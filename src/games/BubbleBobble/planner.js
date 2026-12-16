@@ -283,7 +283,7 @@ function bossJumpThreat(gs, p, boss, horizon = 46) {
 // already called the cell safe (and the same blind spot wears the deaths 1-5
 // costume — a row 12->10 commit whose mid-air drift flip met the row's zenchan).
 // So before 6a commits a cell, price the flight: project the EXACT jump arc with
-// the drift toward the cell and reject any cell whose rising flight enters a
+// the drift toward the hop and reject any flight whose rising arc enters a
 // walker's band while that walker is within contact reach (|dx|<18 = the 14 px
 // band plus slack; the same patrol speeds the drop-guard uses). It is a RANKING,
 // not a veto — 6a picks another cell, or waits the patrol out, instead of jumping
@@ -314,10 +314,27 @@ function climbFlightThreat(gs, p, cx) {
         let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
         if (w.snail) sp = 0.3
         sp *= w.angry ? CFG.angryMul : 1
+        // The projection WALKS the patrol, not a ray (#7607 stage 8). Two
+        // sim laws the ray missed, both of which fire only on climb ticks:
+        // the tongling's CHARGE (sim: |dy|<10 and facing → max(sp, 1.7·mul))
+        // — the linear ray read the apex leg clear and the charge took it
+        // (iso t=402, the census wall's last costume) — and the span bounce,
+        // which brings a walker that projects past its end back into the
+        // lane instead of letting the ray walk it into empty air.
+        const mul = w.angry ? CFG.angryMul : 1
+        const lo = w.span ? w.span.c0 * CELL + HALF : -1e9
+        const hi = w.span ? w.span.c1 * CELL + HALF : 1e9
+        let wx = w.x, wdir = w.dir
         for (let k = 1; k < arc.length; k++) {
             if (arc[k] >= p.y) break // back at/below takeoff: the flight is done
+            let step = sp
+            if (w.kind === 'tongling' && !w.snail && Math.abs(arc[k] - w.y) < 10 &&
+                Math.sign(p.x + drift * k - wx) === wdir) step = Math.max(sp, 1.7 * mul)
+            wx += wdir * step
+            if (wx <= lo) { wx = lo; wdir = 1 }
+            else if (wx >= hi) { wx = hi; wdir = -1 }
             if (Math.abs(arc[k] - w.y) >= 13) continue // not in this walker's band
-            if (Math.abs(p.x + drift * k - (w.x + w.dir * sp * k)) < 18) return true
+            if (Math.abs(p.x + drift * k - wx) < 18) return true
         }
     }
     return false
@@ -340,7 +357,7 @@ function climbFlightThreat(gs, p, cx) {
 // out of reach and escapes ANGRY — the first cut of this hunt fired from 200px
 // out and turned every clear into an escape cascade (54 escapes, deaths to the
 // angry families it created).
-function huntPlan(gs, p, e) {
+function huntPlan(gs, p, e, idx, prove = true) {
     if (gs.lv.water && p.inWater) return null
     const grounded = p.onGround
     const path = floatPath(e, gs.levelT, 170)
@@ -394,7 +411,145 @@ function huntPlan(gs, p, e) {
             if (Math.abs(path[t + 1].x - px) < 14 && Math.abs(path[t + 1].y - arc[t + 1]) < 13) { unsafe = true; break }
         }
         if (unsafe) continue
-        return { jump: grounded, fireIn: f, dir, trapIn: trapped }
+        const plan = { jump: grounded, fireIn: f, dir, trapIn: trapped }
+        // THE POP-PROOF GATE (#7607 stage 8, the L20 wall): the gates above
+        // prove the trap CLOSES near the pilot — never that tactic 3 can LAND
+        // the pop. The trapped bubble rises at floatV and sine-drifts while
+        // the pilot lands (~30t); by then it can have left branch A's window
+        // (dy -48..-8) or reachX, and a cave with no climb row (L20: the top
+        // platform is row 5, the ceiling bubble at y34 opens no jump window on
+        // any cell) escapes BY DESIGN — the census measured 7 byte-identical
+        // boss deaths at lt=1492: both pulppuls trapped then escaped
+        // (638→938, 1177→1477), the pop never landed in the 300t window, and
+        // the angry families ended the run. So the gate rolls the REAL sim
+        // from this fire input — trap, land, pop-or-escape — and the hunt only
+        // fires a trap tactic 3's own geometry lands. Unproven means
+        // uncommitted: the plan re-derives every tick, so the jump fires on
+        // the first phase whose trap IS poppable, and the escape cascade that
+        // fed the angry families never starts.
+        // The proof enforces on BOSS levels only: there the escaped angry
+        // families feed the boss fight (L20's death was boss contact at
+        // lt=1492 after both pulppuls trapped-then-escaped walled), so a
+        // demonstrably unlandable pop must never commit. Non-boss caves keep
+        // the baseline behavior — their census wins ride the re-trap roulette
+        // (the trap escapes, the phase re-presents, the re-trap pops: the L3
+        // win at lt=4014 and the L6 clears are exactly that shape), and a
+        // wall refusal there starves the held pilot instead (measured: the
+        // wall gate on every level stalled L6 at 4 traps/4 pops and the run
+        // died to Blubba at 6577t — 6145 wall refusals on the held pulppul).
+        if (prove && isBossLevel(gs.level) && !popProof(gs, p, idx, plan, e.id)) continue
+        return plan
+    }
+    return null
+}
+
+// The pop-proof rollout: phase 1 plays the committed hunt on the real sim with
+// the commit's OWN fire timing — jump at tick 0 (the grounded commit), hold the
+// arc, then the same in-air re-derivation decide plays every tick (cheap gates
+// only, prove=false: no nested rollouts), firing on the tick it says
+// fireIn === 0 with its direction (the 1.1 px fire-tick drift the contact scan
+// models). A proof computed at a fire tick the commit never plays proves
+// nothing — the pop windows are px-tight and the sweep is a sine: ±2 ticks of
+// fire drift moved the trap out of every window the real fire would have
+// landed (the census's L6 stall: the held pilot's pulppul traps were all
+// refused on a rollout whose fire tick was never the one played). Phase 2 then
+// asks the one question the cheap gates never did: is this trap's pop
+// DEMONSTRABLY unlandable? The script runs tactic 3's ballistic branches
+// (contact pops with no input; the jump window — grounded, dy -48..-8 — jumps
+// at it, the climb's own 44+reach drift law closing the horizontal gap;
+// same-level walks in), and the answer is the sim's. A pop removes the enemy:
+// true. The wall — the bubble clamped at the ceiling and tactic 3's own climb
+// scan finding NO cell whose jump window opens on it (L20: the top platform is
+// row 5, rows 3-4 empty, the y34 bubble opens nothing) — refuses the fire:
+// false. Everything else the minimal script fails to pop is tactic 3's
+// business, not a refusal: the climb walk, the re-trap and the phase drift it
+// owns all land pops this script cannot see (the census's L3 win rode exactly
+// that path — two escapes, a re-trap, a pop at lt=4014), so an escape WITHOUT
+// the wall shown allows the commit. The budget is the escape clock plus the
+// flight.
+function popProof(gs, p, idx, plan, eId) {
+    const c = clone(gs)
+    const roll = (cand) => c.players.map((_, i2) => (i2 === idx ? cand : null))
+    // phase 1 — the committed hunt, on the commit's own timing
+    const maxK = plan.fireIn + 56
+    let fired = false
+    for (let k = 0; k <= maxK && !fired; k++) {
+        let cand = null
+        if (k === 0 && plan.jump) cand = { ...INP(), up: true }
+        else {
+            const cpk = c.players[idx]
+            if (cpk && !cpk.onGround) {
+                const eCur = c.enemies.find((x) => x.id === eId)
+                if (eCur) {
+                    const re = huntPlan(c, cpk, eCur, idx, false)
+                    if (re && re.fireIn === 0) {
+                        cand = { ...INP(), fire: true }
+                        if (re.dir > 0) cand.right = true
+                        else if (re.dir < 0) cand.left = true
+                    }
+                }
+            }
+        }
+        step(c, roll(cand))
+        if (cand && cand.fire) fired = true
+        const cp = c.players[idx]
+        if (!cp || cp.deadT > 0 || c.end) return false
+    }
+    if (!fired) return false // the re-derivation never found the fire — refuse
+    let wall = false
+    const budget = CFG.escapeTicks + 45
+    for (let k = 0; k < budget; k++) {
+        let cand = null
+        const cp = c.players[idx]
+        if (!cp || cp.deadT > 0 || c.end) return false
+        const e2 = c.enemies.find((x) => x.id === eId)
+        if (!e2) return true // popped — the roster lost it
+        if (e2.state === 'trap') {
+            const bb = c.bubbles.find((b) => b.trapped === eId)
+            if (!bb || bb.dead) return false
+            const dx = bb.x - cp.x
+            const dy = bb.y - cp.y
+            const reachX = bb.r + CFG.popR - 4
+            if (Math.abs(dx) < reachX && Math.abs(dy) < 13) {
+                // contact band — the sim pops on touch, no input needed
+            } else if (cp.onGround && dy < -8 && dy >= -48 && Math.abs(dx) <= 44 + reachX) {
+                cand = { ...INP(), up: true }
+                if (dx > 4) cand.right = true
+                else if (dx < -4) cand.left = true
+            } else if (Math.abs(dy) < 13 && Math.abs(dx) <= 26) {
+                cand = { ...INP() }
+                if (dx > 0) cand.right = true
+                else if (dx < -4) cand.left = true
+            }
+            // the wall: clamped at the ceiling, tactic 3's own climb scan
+            // (branch C's law — a stand cell whose jump window opens on the
+            // bubble, the 44+reach drift limit) finds nothing. The bubble
+            // waits at the ceiling for a climb that does not exist; the
+            // escape that follows is by design, and the fire must not feed it.
+            if (bb.y <= FIELD_Y0 + 19 && !climbCell(c, cp, bb)) wall = true
+        } else if (e2.angry) {
+            return !wall // escaped: the wall refuses, anything else allows
+        }
+        // else: the bubble is still in flight — wait for the trap
+        step(c, roll(cand))
+    }
+    return !wall
+}
+
+// Tactic 3 branch C's own scan, on the rollout's state: a stand cell whose
+// jump window opens on the bubble (w = b.y - (platTop(r)-8) in [-48,-8]) and
+// whose column the jump drift can close (|dx| <= 44+reach). Null = the climb
+// has no landing — the wall.
+function climbCell(c, cp, bb) {
+    const reach = bb.r + CFG.popR - 4
+    for (let r = 1; r <= FLOOR_ROW; r++) {
+        const w = bb.y - (platTop(r) - 8)
+        if (w < -48 || w > -8) continue
+        for (let col = 0; col < COLS; col++) {
+            if (!stand(c.lv, r, col)) continue
+            if (Math.abs(col * CELL + 8 - bb.x) > 44 + reach) continue
+            return { r, col }
+        }
     }
     return null
 }
@@ -461,6 +616,35 @@ function bfsPath(gs, sr, sc, tr, tc) {
 }
 
 const INP = () => ({ left: false, right: false, up: false, down: false, fire: false })
+
+// THE GIFT'S FLIGHT IS PRICED, NOT HOPED (#7607 stage 8 — the L23 deflect).
+// Measured: seam 2's fire at L23 t=332 (gate passed, hd=95) sailed into a
+// left-walking zenchan standing in the corridor and trapped IT (t=351, x=88)
+// — the slot locked on a far bubble while the hot monsta kept converging,
+// seam 1 handed the pop to tactic 3, and tactic 3's rollout — every route
+// pricing dead inside its 70-tick horizon — walked the pilot into the wall
+// corner the horizon could not see (death@422, the census's L23 wall).
+// Engage's own fire deflects the same way: the nearest walker was moving
+// AWAY and a second one behind it crossed the flight first. The price: roll
+// the REAL sim from the fire input — the gift fires only when the FIRST trap
+// names the intended target. A deflecting fire is held: the slot stays free
+// for the gift that can land, and the corridor re-prices every tick as the
+// patrol moves. kMax 72 covers the 130px fire ranges at flight speed plus
+// the patrol's closing; no trap inside it is a stray, and a stray is never
+// a gift (#7117).
+function firePricesHit(gs, idx, cand, targetId) {
+    const c = clone(gs)
+    let evFrom = c.events.length
+    for (let k = 0; k < 72; k++) {
+        step(c, c.players.map((_, i2) => (i2 === idx ? cand : null)))
+        for (let j = evFrom; j < c.events.length; j++) {
+            if (c.events[j].type === 'trap') return c.events[j].id === targetId
+        }
+        evFrom = c.events.length
+        if (c.end) return false
+    }
+    return false
+}
 
 export function decide(gs, idx = 0) {
     const inp = INP()
@@ -564,7 +748,7 @@ export function decide(gs, idx = 0) {
                 // engage fire branch's job); airborne: near the arc's band.
                 if (p.onGround ? e.y >= p.y - 20 : e.y >= p.y + 30 || e.y < p.y - 64) continue
                 if (Math.abs(e.x - p.x) > 200) continue
-                const plan = huntPlan(gs, p, e)
+                const plan = huntPlan(gs, p, e, idx)
                 if (plan) { hunt = { e, plan }; break }
             }
             if (hunt) {
@@ -850,12 +1034,24 @@ export function decide(gs, idx = 0) {
         const slotFree = !gs.bubbles.some((b) => b.owner === p.id)
         const hd = Math.abs(hunter.x - p.x)
         if (slotFree && p.onGround && hd >= 16 && hd < 130 && Math.abs(hunter.y - p.y) < 14
-            && free.every((t) => t === hunter || Math.hypot(t.x - p.x, t.y - p.y) > 60)) {
+            && free.every((t) => t === hunter || Math.hypot(t.x - p.x, t.y - p.y) > 60
+                || Math.hypot(t.x - p.x, t.y - p.y) > hd)) {
             // Seam 2 — the trap gift: fire at the converging hunter. A closer
             // free enemy inside 60 still owns the dodge (the fire would leave
             // it free to connect), and the 16px floor keeps the pilot out of
-            // the contact band while it blows.
-            return { left: hunter.x < p.x, right: hunter.x > p.x, up: false, down: false, fire: true }
+            // the contact band while it blows. The gift's flight is PRICED
+            // (#7607 stage 8 — the L23 deflect): a corridor walker turns the
+            // gift into a far trap and the locked slot is what kills the
+            // pilot — hold the fire and let the corridor re-price every tick.
+            // And the 60px clause only blocks an enemy CLOSER than the hunter
+            // (#7607 stage 8, measured): one standing BEYOND the hunter's
+            // column cannot take the gift — the flight traps the hunter first
+            // and the price proves it on the real sim. L23 t=382: a zenchan
+            // at 48.2px, 1px beyond the monsta's 47.2, failed the bare clause;
+            // the held gift left the dodge's distance score to pick the corner
+            // flee and the monsta collected at t=422.
+            const gift = { left: hunter.x < p.x, right: hunter.x > p.x, up: false, down: false, fire: true }
+            if (firePricesHit(gs, idx, gift, hunter.id)) return gift
         }
         if (!slotFree && gs.bubbles.some((b) => b.trapped) && near.length) {
             // Seam 1 — the slot is locked by a riding trapped bubble: the
@@ -866,6 +1062,25 @@ export function decide(gs, idx = 0) {
             dodgeYields = true
         }
     }
+    // Seam 3 — THE POP IS THE PROGRESS, NOT A DETOUR (#7607 stage 8). Measured
+    // L23 (index 22): the pilot walked in on its trapped zenchan (dx 22-29 in
+    // the floor pop band |dy|<13, pop at ~+9t) while a 0.55/t zenchan 52px
+    // out tripped the dodge's near filter — the flee won 7 of 10 ticks, the
+    // pilot oscillated, jumped away at t=227, the bubble rode to its 300-t
+    // escape, and the climb that chased it died in the tongling's lane
+    // (7 × Dtongling@428). A walker BEYOND the riding bubble is the next
+    // trap, not a hazard to flee: pop first (the pop resets the stall
+    // price), then answer it with the freed slot. Same-row only — the flee
+    // that breaks a walk-in is the same-row one; a walker BETWEEN pilot and
+    // bubble still owns the dodge (walking in is contact death there).
+    if (!dodgeYields && near.length) {
+        const ride = gs.bubbles.find((b) => b.owner === p.id && b.trapped)
+        if (ride && p.onGround && Math.abs(ride.y - p.y) < 26 && Math.abs(ride.x - p.x) < 40
+            && near.some((n) => n.state === 'walk' && Math.abs(n.y - p.y) < 14
+                && ((n.x > ride.x + 8 && ride.x > p.x + 8) || (n.x < ride.x - 8 && ride.x < p.x - 8)))) {
+            dodgeYields = true
+        }
+    }
     if (near.length && !dodgeYields) {
         const candidates = []
         for (const cx2 of [-1, 0, 1]) {
@@ -873,6 +1088,19 @@ export function decide(gs, idx = 0) {
                 if (cx2 === 0 && cy2 === 0) continue
                 if (cy2 > 0 && p.onGround && p.y + 8 < H - 2) continue // never drop through our own platform
                 if (cy2 < 0 && !p.onGround) continue // no jump in mid-air
+                // The dodge's jump must not launch while the hunter owns our
+                // row (the drop-guard's own pin law, applied to the dodge): a
+                // LU from a grounded row below a converging hot monsta rises
+                // through its band and the fall lands back IN it — measured
+                // L23 t=383: the distance score picked LU (the rise grows dy,
+                // the fall-landing at k≈47 is past the 30-t horizon), apex
+                // 162, the fall met the monsta band at t=420 while the
+                // grounded line kept the gift window open at t≈398. With the
+                // veto the L/R flee remains (the dodge can never end up
+                // candidate-less) and the pilot stays grounded for the price.
+                // hunter is null in every cave without a converging hot
+                // monsta, so those keep their census line byte-identical.
+                if (cy2 < 0 && p.onGround && hunter && Math.abs(hunter.y - p.y) < 13) continue
                 candidates.push({ left: cx2 < 0, right: cx2 > 0, up: cy2 < 0, down: cy2 > 0, fire: false })
             }
         }
@@ -918,7 +1146,25 @@ export function decide(gs, idx = 0) {
             if (cand.fire && c.bubbles.some((b) => b.owner === c.players[idx].id && b.kind !== 'flame' && !b.trapped && !b.dead)) score -= 40
             if (score > bestScore) { bestScore = score; bestIn = cand }
         }
-        if (bestIn) return bestIn
+        if (bestIn) {
+            // THE DOOR-JUMP IS PRICED, NOT FLED (#7607 stage 8). The 6c ladder
+            // took this flight at a column whose straight-up landing prices
+            // clear (doorAt: flight clear + standable landing + +48 clearance
+            // >= 20). The dodge's own horizontal flee is what un-priced it:
+            // measured, all 10 of L22's r10c9 door-takes drifted RIGHT at
+            // rise/apex (the row-10 tongling closes 6-22px), carried the pilot
+            // past c9's edge (x>159), and dropped it back to row 12 — the climb
+            // never committed, the stall breaker ate the cave (6 × Dtongling).
+            // The dodge's distance score prefers the drift (away from the
+            // walker) and never re-prices the landing the door already priced.
+            // While the committed jump is in the air the pilot rises and falls
+            // STRAIGHT: the landing column is the priced one. Cleared on landing.
+            if (gs._dj) {
+                if (p.onGround) gs._dj = null
+                else if (gs.levelT - gs._dj.t < 44) bestIn = { ...bestIn, left: false, right: false }
+            }
+            return bestIn
+        }
         if (diedBest) return diedBest
     }
 
@@ -1156,6 +1402,85 @@ export function decide(gs, idx = 0) {
         return inp
     }
 
+    // 5b) THE FLOATER POSTURE (#7607 stage 8) — the measured L3 wall, the
+    // census's first first-presentation death under the cave-clock law. All
+    // five walkers cleared by lt=925; the survivor was the floating pulppul
+    // (sweep band y 28-85), and for the next 6000 ticks NO law owned the
+    // state: 1b's hunt could not commit from any row the pilot stood on (the
+    // sweep bottoms 35 px above row 7 — the highest shelf), the engage fire
+    // branch needs |e.y - p.y| < 14 and the sweep never reaches a stand
+    // band, 6a prices waiting for WALKERS only, and tactic 6's floatRow chase
+    // steered at the floater's COLUMN — which walks off the shelf edge
+    // whenever the sweep drifts past it (the goal cell is not standable, BFS
+    // answers null, the fallback walks right — off the platform). The pilot
+    // roamed rows 6-13 for 6000 ticks while the committable shelf (row 7
+    // c9-13, where huntPlan commits at some phase every ~100-400 ticks —
+    // probe-bb-floatcommit.mjs) sat 2 cells away. Blubba arrived on budget
+    // and collected. The posture: when the only free enemies are floaters
+    // HIGH above the pilot (1b's own grounded gate) and the hunt cannot
+    // commit from here, walk to the nearest cell the hunt's OWN geometry
+    // commits from — huntPlan on a synthetic grounded pilot, sampled over
+    // the sweep window — and HOLD: 1b commits the moment the phase aligns.
+    // The dodge (2) still owns anything closing within 52 px; the hold is
+    // empty input, never a refusal to move. Grounded, no owned bubble,
+    // Blubba far, no pop debt — the same gates as 1b/1c. Water caves keep
+    // the old tactics (the hunt's geometry is out of scope there, #7315).
+    {
+        const ownsBubble = gs.bubbles.some((b) => b.owner === p.id && b.kind !== 'flame')
+        const blubbaNear = gs.blubbas.some((bb) => Math.hypot(bb.x - p.x, bb.y - p.y) < 70)
+        const popDebt = gs.enemies.some((e) => e.state === 'trap' && e.trapT > CFG.escapeTicks - 120)
+        if (p.onGround && !gs.lv.water && !ownsBubble && !blubbaNear && !popDebt
+            && free.length && free.every((e) => e.state === 'float' && e.y < p.y - 20)) {
+            const roster = free.map((e) => e.id).sort().join(',')
+            let posture = gs._fposture
+            if (!posture || posture.level !== gs.level || posture.roster !== roster) {
+                // the hunt's own scan, on a synthetic grounded pilot at every
+                // standable cell, over the sweep window (step 6: the windows
+                // run 40-200 ticks wide, probe-bb-floatcommit). Cached per
+                // roster — the set is phase-stable over the sweep period.
+                const cells = []
+                const paths = free.map((e) => floatPath(e, gs.levelT, 900))
+                const fake = { lv: gs.lv, levelT: gs.levelT }
+                for (let r = 1; r <= FLOOR_ROW; r++) {
+                    for (let c = 0; c < COLS; c++) {
+                        if (!stand(gs.lv, r, c)) continue
+                        const hp = { x: c * CELL + 8, y: platTop(r) - 8, onGround: true, vy: 0, inWater: false }
+                        let commit = false
+                        for (let k = 0; k < 900 && !commit; k += 6) {
+                            fake.levelT = gs.levelT + k
+                            for (let fi = 0; fi < free.length; fi++) {
+                                const ePh = { ...free[fi], x: paths[fi][k].x, y: paths[fi][k].y }
+                                // prove=false: the audit prices COMMIT GEOMETRY on a
+                                // synthetic state (no players, no bubbles — the real
+                                // sim cannot step it). The pop-proof gate runs at the
+                                // commit itself (1b), on the live state.
+                                if (huntPlan(fake, hp, ePh, undefined, false)) { commit = true; break }
+                            }
+                        }
+                        if (commit) cells.push({ r, c })
+                    }
+                }
+                posture = { level: gs.level, roster, cells }
+                gs._fposture = posture
+            }
+            if (posture.cells.length) {
+                // ON the posture: hold — falling through to the engage would
+                // chase the floater's column off the shelf edge (the wall).
+                if (posture.cells.some((cell) => cell.r === pr && Math.abs(cell.c - pc) <= 1)) {
+                    return inp // hold — empty input; 1b owns the commit
+                }
+                let best = null
+                for (const cell of posture.cells) {
+                    const d = Math.abs(cell.c - pc) + Math.abs(cell.r - pr)
+                    if (!best || d < best.d) best = { ...cell, d }
+                }
+                steer(gs, p, pr, pc, best.r, best.c, inp)
+                return inp
+            }
+            // empty posture — the sweep tops every shelf: the old tactics stand.
+        }
+    }
+
     // 6) engage nearest enemy: line up and blow. The boss is NOT a walk
     // target (#7321): steering to its row walked the pilot into the sweep —
     // the column track held it overhead and the bob collected (7 of the 9
@@ -1174,9 +1499,28 @@ export function decide(gs, idx = 0) {
         // walk-block) — the pilot stood on L2's floor row for 5000 ticks
         // firing nothing while four floor zen-chans went unpopped (#7117).
         if (p.onGround && Math.abs(e.y - p.y) < 14 && Math.abs(e.x - p.x) < 130 && !gs.bubbles.some((b) => b.owner === p.id)) {
-            if (e.x > p.x) { inp.right = true; inp.fire = true }
-            else { inp.left = true; inp.fire = true }
-            return inp
+            // While the hot hunter converges the engage's gift is priced too
+            // (#7607 stage 8 — the L23 deflect re-arms here: the nearest
+            // walker was moving AWAY and a second one behind it crossed the
+            // flight first, trapping the wrong enemy and locking the slot the
+            // seam-2 gift needed). No hunter: the old bare fire stands — every
+            // cave without a converging hot monsta keeps its census line.
+            // And a WALKER is never the gift while the hunter converges
+            // (#7607 stage 8, measured): the price said "z8 traps" and it was
+            // TRUE — and the pilot still died of the lock. A trapped walker
+            // rides 300t while the monsta closes in ~40t; the slot gate
+            // (mine<1) locks every re-fire. t=366 RF → trap z8 t=379 → LU
+            // fall → contact t=422, all three attempts. Seam 2 owns the
+            // hunter's gift and re-prices the corridor every tick; the
+            // engage holds until the geometry frees it. Only the hunter
+            // itself, priced, may fire through the convergence.
+            const gift = { left: e.x < p.x, right: e.x > p.x, up: false, down: false, fire: true }
+            if (!hunter || (e.id === hunter.id && firePricesHit(gs, idx, gift, e.id))) {
+                inp.right = gift.right
+                inp.left = gift.left
+                inp.fire = true
+                return inp
+            }
         }
         // 6a) THE CLOCK PRICES WAITING (#7607): the linger clock punishes
         // stalling — the pilot's own holds carry the same price. progressT is
@@ -1211,8 +1555,26 @@ export function decide(gs, idx = 0) {
             && gs.levelT - gs.progressT >= CFG.stallTicks) {
             const sx0 = e.span ? e.span.c0 * CELL : e.x - 8
             const sx1 = e.span ? (e.span.c1 + 1) * CELL : e.x + 8
+            // The commit's flight is the ROUTE'S FIRST HOP from the current
+            // cell — steer hops the BFS path, it never walks to the cell
+            // first (measured: L22 t=949 priced the far cell's OWN column
+            // clear and steer hopped from the current column straight into
+            // the charge lane — apex 169.8, deep in the row-10 band, the
+            // priced lane never flown). Price the hop the pilot actually
+            // makes; threatened, no cell is committable — the ladder (6c,
+            // the same price on the same route) owns the climb from here.
+            let firstHopThreat = false
+            if (targetRow < pr) {
+                const route6a = bfsPath(gs, pr, pc, targetRow, clamp(Math.floor(e.x / CELL), 0, COLS - 1))
+                let legC = -1
+                if (route6a && route6a.length) {
+                    const nk = route6a[0]
+                    if (Math.floor(nk / 100) < pr) legC = nk % 100
+                }
+                firstHopThreat = legC >= 0 && climbFlightThreat(gs, p, legC * CELL + HALF)
+            }
             let bestC = -1, bestClear = -1
-            for (let c = 0; c < COLS; c++) {
+            for (let c = 0; c < COLS && !firstHopThreat; c++) {
                 if (!stand(gs.lv, targetRow, c)) continue
                 const cx = c * CELL + 8
                 const dx = cx - e.x
@@ -1227,13 +1589,11 @@ export function decide(gs, idx = 0) {
                 if (Math.abs(dx) < 16) continue
                 const away = (dx > 0 && e.dir < 0) || (dx < 0 && e.dir > 0)
                 if (Math.abs(dx) < 34 && !away) continue
-                // flight-window price (#7607 stage 3): the jump that GETS to this
-                // cell crosses the row's contact band before the landing ever
-                // happens — reject a cell whose rising flight enters a walker's
-                // band. The tick+48 clearance below prices the landing, never the
-                // flight (the attempt-6 zenchan@apex blind spot). Climbs only: a
-                // drop (targetRow > pr) has no jump to price.
-                if (targetRow < pr && climbFlightThreat(gs, p, cx)) continue
+                // (the flight-window price of stage 3 moved UP to the
+                // first-hop gate: the hop the pilot actually makes, not a
+                // column it never jumps from — #7607 stage 8's t=949
+                // measurement. The tick+48 clearance below still prices the
+                // landing.)
                 let clear = Infinity
                 for (const w of free) {
                     if (w.state !== 'walk' || !w.span || w.span.row !== targetRow) continue
@@ -1259,6 +1619,133 @@ export function decide(gs, idx = 0) {
             if (bestC >= 0 && bestClear >= 20) { steer(gs, p, pr, pc, targetRow, bestC, inp); return inp }
         }
         const tc = clamp(Math.floor(e.x / CELL), 0, COLS - 1)
+        // 6c) THE CLIMB PRICES ITS ROUTE (#7607 stage 8 — the L22 density
+        // wall). The measured wall: GRAVEYARD 02 opens with the floor pair
+        // trapped and popped (t=62-233), and every survivor then sits on
+        // rows 6/8/10 — the fire branch is same-row only, so the cave is
+        // won by the ladder: floor → row 12 (walker-free) → row 10 → row 8
+        // → row 6. The hop-optimal BFS picked the LEFT door (the (13,2)→
+        // (12,4) jump edge — one hop, against twelve walking right), and
+        // the left door sits INSIDE the row-10 patrol span [40,152]: every
+        // floor→row-12 hop crosses the row-10 contact band (155-181) for
+        // ~19 ticks at apex 172, a tongling closes head-on at 1.0, the
+        // dodge rollout prices the continuation as the apex death it is and
+        // flips the leg to L — the airborne commitment's own law (#7395:
+        // the gates priced the jump before it started) honored by nobody,
+        // because the generic steer never priced it. The flip lands the
+        // pilot back at the wall; the cycle repeats every ~64 ticks until
+        // the stall breaker's blind commit clips a tongling at the apex
+        // (6 × Dtongling@2785, maxSil 2551 — the census's new end).
+        // The window census (probe-bb-l22win) says the patrol owns its span
+        // and NOT the room around it: straight-up flight lines at floor
+        // c10-c14 (x ≥ 168) stay clear of every walker the whole window
+        // (walkers ≤ 152, +18 band = 170), and a straight-up jump from
+        // c10-c14 LANDS on row 12 (c4-14) — the clear door a hop-count BFS
+        // never picks. So the climb becomes a priced ladder: when the
+        // route's next node is the jump, price the flight
+        // (climbFlightThreat's own law, breaker included); threatened, walk
+        // this row — walkers are pinned to their span rows, the hold's own
+        // premise — to the nearest DOOR: a column whose straight-up flight
+        // prices clear, whose row above holds a standable landing (pr-1,
+        // else pr-2), and whose landing cell clears the +48 projection ≥ 20
+        // (6a's law). Standing on a door, take it straight up. No door on
+        // the row: hold — the clock still prices, and the breaker still
+        // yields the priced-risk commit at four prices. Doors are the
+        // STRAIGHT-UP, same-column kind: the census's r12c13/c14 "99% open"
+        // was overcounted — 33px of drift cannot reach row 10's c2-9 from
+        // x=216 — and a drifting door hands the airborne leg to the dodge's
+        // flip (#7395's wall).
+        // THE ARM IS THE CAVE CLOCK (#7607 stage 8's measured wall).
+        // The first cut armed on every threatened climb — and L2 died: its
+        // generic climb clears at t=880 with sil under 600, but the door
+        // walk landed the pilot on row 11's patrolled column early and the
+        // late melee took it (3 × Dzenchan@1081). The sil ≥ stallTicks gate
+        // is the fix — L2 never gets there (L8's 640 is the one graze, and
+        // the census owns its verdict). The delay to TWO prices (1200) was
+        // built to keep L20's "sil=600 6a recovery" — but that recovery was
+        // never 6a's: 6a stands down while a boss lives (#7321), L20's clear
+        // is the boss hunt's own, and the unguarded 6c at 1200 broke it (a
+        // 3-attempt sil=9381 hang; the boss guard below restored C4559).
+        // And with the VERTICAL flight price, 6a rejects EVERY row-10 cell
+        // of L22's floor — the patrol span [40,152] owns c2-9 whole — so the
+        // fall-through hands the pilot to the generic steer's unpriced jump,
+        // which dies in the band before a 1200 arm can engage (3 ×
+        // Dzenchan@1151, sil=918). The door walk arms on 6a's OWN clock:
+        // when the climb prices threatened and 6a has no cell, the ladder
+        // takes the wheel — the generic steer's unpriced hop is #7395's wall
+        // and it is nobody's answer. A leg that prices CLEAR falls through
+        // to the generic steer — the proven commit.
+        // THE BOSS GUARD is 6a's own law (#7321, planner's 6a header): the
+        // priced ladder is the WALKER caves' answer — a boss cave's hunt owns
+        // the cave, and 6c holding or door-walking mid-hunt breaks its
+        // progress (measured: L20's baseline C4559 clear became a 3-attempt
+        // sil=9381 hang — the hold starved the hunt of its trap window and
+        // the generic steer never recovered). No boss, no ladder.
+        if (targetRow < pr && e.state === 'walk' && p.onGround
+            && !gs.enemies.some((x) => x.kind === 'boss')
+            && gs.levelT - gs.progressT >= CFG.stallTicks) {
+            const route = bfsPath(gs, pr, pc, targetRow, tc)
+            let legC = -1
+            if (route && route.length) {
+                const nk = route[0]
+                if (Math.floor(nk / 100) < pr) legC = nk % 100
+            }
+            const thr = legC >= 0 && climbFlightThreat(gs, p, legC * CELL + HALF)
+            if (thr) {
+                const doorAt = (c2) => {
+                    if (!stand(gs.lv, pr, c2)) return null
+                    const px = c2 * CELL + HALF
+                    let lr = -1
+                    if (pr - 1 >= 1 && stand(gs.lv, pr - 1, c2)) lr = pr - 1
+                    else if (pr - 2 >= 1 && stand(gs.lv, pr - 2, c2)) lr = pr - 2
+                    if (lr < 0) return null
+                    if (climbFlightThreat(gs, { ...p, x: px }, px)) return null
+                    let clear = Infinity
+                    for (const w of free) {
+                        if (w.state !== 'walk' || !w.span || w.span.row !== lr) continue
+                        let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+                        if (w.snail) sp = 0.3
+                        sp *= w.angry ? CFG.angryMul : 1
+                        clear = Math.min(clear, Math.abs(w.x + w.dir * sp * 48 - px))
+                    }
+                    if (clear < 20) return null
+                    return { c: c2, lr }
+                }
+                // the walk to a door must stay on standable ground: a gap
+                // between here and the door is a fall, not a route
+                const walkable = (c2) => {
+                    const lo = Math.min(pc, c2), hi = Math.max(pc, c2)
+                    for (let c = lo; c <= hi; c++) if (!stand(gs.lv, pr, c)) return false
+                    return true
+                }
+                let door = null
+                for (let off = 0; off < COLS && !door; off++) {
+                    for (const s of off === 0 ? [0] : [1, -1]) {
+                        const c2 = pc + off * s
+                        if (c2 < 0 || c2 >= COLS) continue
+                        if (!walkable(c2)) continue
+                        const d = doorAt(c2)
+                        if (d) { door = d; break }
+                    }
+                }
+                if (door) {
+                    if (door.c === pc) {
+                        // the boss owns the air above a climb (#7335's law,
+                        // steer's own gate): a dip sweeping the door's flight
+                        // vetoes the take — hold on the safe row until it passes.
+                        const boss = gs.enemies.find((x) => x.kind === 'boss')
+                        if (boss && bossJumpThreat(gs, p, boss)) return inp
+                        gs._dj = { t: gs.levelT, c: door.c, r: door.lr }
+                        inp.up = true
+                        return inp
+                    }
+                    if (door.c > pc) inp.right = true
+                    else inp.left = true
+                    return inp
+                }
+                return inp // no door on this row: hold — own row is safe, the clock prices
+            }
+        }
         if (targetRow > pr) {
             // enemy UNDER: contact kills at |dx|<14, and BFS re-picks the
             // fall column — the shortest path drops through the enemy's
@@ -1553,4 +2040,4 @@ function hashOf(gs) {
     return JSON.stringify([gs.tick, gs.score, gs.level, gs.lives, gs.kills, gs.end, gs.players[0]?.x.toFixed(2)])
 }
 
-export { isBossLevel, bossPlan, bossPath, dipComing, floatPath }
+export { isBossLevel, bossPlan, bossPath, dipComing, floatPath, huntPlan }

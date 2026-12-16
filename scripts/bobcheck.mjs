@@ -234,9 +234,29 @@ function walkIntoAndPop(gs) {
     rig(gs, P.row, 2, 8, 'tongling')
     gs.chain = 0
     ok(trapOnce(gs), 'a tongling gets TRAPPED')
+    // The chase lands the pilot ON the bubble: a chain<4 pop always drops a
+    // fruit at the enemy's spot (releaseDrop), and a same-tick pickup pays it
+    // too (#7607 stage 8 — the old wobble phase chased from slightly off, so
+    // the pickup never landed on the pop tick; under the cave-clock law the
+    // chase arrives exactly on the bubble and the drop is the norm). The pay
+    // table is the pop event's pts; the score delta is the pop plus the
+    // standing pickup — the ledger, not the table.
     const before2 = gs.score
-    ok(walkIntoAndPop(gs), 'the player pops the trapped tongling')
-    ok(gs.score - before2 === BASE_PAY.tongling * CHAIN_LADDER[0], `tongling pop pays ${BASE_PAY.tongling * CHAIN_LADDER[0]} (base × ladder)`, `got ${gs.score - before2}`)
+    let popPts = 0, dropPts = 0, popped = false
+    for (let i = 0; i < 260; i++) {
+        const b = gs.bubbles.find((x) => x.trapped)
+        if (!b) { popped = true; break }
+        const p = gs.players[0]
+        step(gs, { left: b.x < p.x - 2, right: b.x > p.x + 2, up: b.y < p.y - 12 })
+        for (const ev of gs.events) {
+            if (ev.type === 'pop') popPts += ev.pts
+            else if (ev.pts && ev.type !== 'score') dropPts += ev.pts
+        }
+        gs.events.length = 0
+    }
+    ok(popped, 'the player pops the trapped tongling')
+    ok(popPts === BASE_PAY.tongling * CHAIN_LADDER[0], `tongling pop pays ${BASE_PAY.tongling * CHAIN_LADDER[0]} (base × ladder)`, `popPts=${popPts}`)
+    ok(gs.score - before2 === popPts + dropPts, 'the delta is the pop plus the same-tick drop pickup (the ledger, not the table)', `delta=${gs.score - before2} pop=${popPts} drop=${dropPts}`)
     ok(chainPay(5, BASE_PAY.pulppul) === 2000 && chainPay(5, BASE_PAY.tongling) === 3000, 'the ladder scales the per-enemy base (chain-6: 2000 / 3000)')
 }
 {
@@ -1288,6 +1308,46 @@ console.log('determinism')
         ok(snap(early) === snap(late), 'every cave entry presents the same sweep (the cave clock)',
             `early=${snap(early).slice(0, 48)}… late=${snap(late).slice(0, 48)}…`)
     }
+    // #7607 stage 8 — bubble-flight identity: the cave-clock law's other
+    // half. The enemies' sweep got arrival determinism (the pin above), but
+    // the trapped bubble's wobble still rode the GLOBAL tick and a global id
+    // phase — so every entry, and every retry after a death, presented a
+    // different flight: the L21 butterfly trapped a zenchan, let it ESCAPE
+    // angry at a phase the previous retry never showed, and died on contact
+    // ×4. The wobble now rides gs.levelT and a per-level fire index
+    // (levelFire, reset at startLevel); b.id only backs hand-laid bubbles.
+    // Proof: the same cave entered 4000 global ticks apart, fired by the same
+    // script, must present a byte-identical flight — trap, wobble and all.
+    // Under the old law this check fails (the tick term shifts the phase by
+    // 4080/34 ≈ 120 rad), and the mutant restores it.
+    {
+        const flightOf = (late) => {
+            const g = makeGame(0)
+            S.startLevel(g, 0) // L1: seven zenchans, no boss — a trappable walker
+            if (late) g.tick = 4080
+            const p = g.players[0]
+            const e = g.enemies[0]
+            p.x = e.x - 40; p.y = e.y; p.vx = 0; p.vy = 0; p.dir = 1
+            p.invuln = 999999 // the trace cannot death-reset mid-window
+            p.power = 'cyan'  // two bubbles in flight: the wobble index walks
+            const trace = []
+            for (let t = 0; t < 200; t++) {
+                step(g, [{ fire: t === 0 || t === 40 }])
+                trace.push(g.bubbles.map((b) => `${b.x.toFixed(6)},${b.y.toFixed(6)},${b.trapped ? 1 : 0}`).join(';'))
+                for (const ev of g.events) {
+                    if (ev.type === 'trap' || ev.type === 'escape' || ev.type === 'pop' || ev.type === 'popFree') trace.push(`ev:${ev.type}:${ev.id ?? ''}@${g.levelT}`)
+                }
+                g.events.length = 0
+            }
+            return trace.join('|')
+        }
+        const early = flightOf(false)
+        const late = flightOf(true)
+        const traps = (s) => (s.match(/ev:trap/g) || []).length
+        ok(early === late && traps(early) >= 1,
+            'two cave entries present the same bubble flight — the wobble rides the cave clock (#7607 stage 8)',
+            `early==late: ${early === late}, traps=${traps(early)} (the old law's 4080-tick head start shifts every phase)`)
+    }
 }
 
 // --------------------------------------------------------------- win path ----
@@ -1327,7 +1387,8 @@ if (process.argv.includes('--mutate')) {
         ['lightning clears Blubba again', SIM, '    // von Blubba is unkillable — the lightning passes right through him\n}', '    if (gs.blubbas.length) { gs.blubbas = []; gs.events.push({ type: \'blubbaGone\' }) }\n}'],
         ['Blubba clock runs during chains', SIM, '    if (!gs.bubbles.some((b) => b.trapped)) {', '    if (true) {'],
         ['bubbles stick to the side walls', SIM, 'if (b.vx < 0) b.vx = -b.vx * 0.5', 'b.vx = 0'],
-        ['ceiling bubbles stop drifting', SIM, 'b.vx = Math.sin((gs.tick + b.id * 31) / 34) * 0.28', 'b.vx = 0'],
+        ['ceiling bubbles stop drifting', SIM, 'b.vx = Math.sin((gs.levelT + (b.wob ?? b.id) * 31) / 34) * 0.28', 'b.vx = 0'],
+        ['the bubble flight rides the global tick again (#7607)', SIM, 'b.vx = Math.sin((gs.levelT + (b.wob ?? b.id) * 31) / 34) * 0.28', 'b.vx = Math.sin((gs.tick + b.id * 31) / 34) * 0.28'],
         ['Blubba outruns the green power', SIM, 'blubbaSpd: 1.3,', 'blubbaSpd: 2.05,'],
         ['Blubba ramp outruns the green power', SIM, 'blubbaRampCap: 1.45,', 'blubbaRampCap: 2.05,'],
         ['the escape promise breaks again (90t warn)', SIM, 'hurryTicks: 300,', 'hurryTicks: 90,'],

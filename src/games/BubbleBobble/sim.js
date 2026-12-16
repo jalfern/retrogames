@@ -175,6 +175,7 @@ export function startLevel(gs, level) {
     gs.levelT = 0
     gs.progressT = 0 // the clock prices waiting (#7607): every entry starts silent
     gs.lingerT = 0
+    gs.levelFire = 0 // the per-level wobble index (#7607 stage 8): bubble flight is per-cave, never per-entry
     gs.bubbles = []
     gs.items = []
     gs.blubbas = []
@@ -286,11 +287,12 @@ function updatePlayer(gs, p, inp) {
             const long = p.power === 'pink'
             const letterIdx = gs.bubbleSeq = (gs.bubbleSeq || 0) + 1
             const hasLetter = letterIdx % 7 === 3 && gs.letterProg < 6
+            const wob = gs.levelFire = (gs.levelFire || 0) + 1
             gs.bubbles.push({
                 id: gs._nextId++, kind: gs.lv.water && p.inWater ? 'water' : 'bubble', owner: p.id,
                 x: p.x + p.dir * 10, y: p.y - 2, vx: p.dir * (long ? CFG.bubbleV * 1.7 : CFG.bubbleV), vy: gs.lv.water && p.inWater ? -0.8 : 0,
                 r: 5, max: long ? 12 : CFG.bubbleMax, life: CFG.bubbleLife,
-                letter: hasLetter ? LETTERS[gs.letterProg] : null, trapped: null, hitIds: null,
+                letter: hasLetter ? LETTERS[gs.letterProg] : null, trapped: null, hitIds: null, wob,
             })
             p.cool = CFG.bubbleCool
             gs.events.push({ type: 'blow', x: p.x, y: p.y })
@@ -358,7 +360,11 @@ function updateBubbles(gs) {
         b.r = Math.min(b.max, b.r + CFG.bubbleGrow)
         if (b.trapped) {
             b.vy = CFG.floatV
-            b.vx = Math.sin((gs.tick + b.id * 31) / 34) * 0.28
+            // The wobble rides the CAVE clock and the per-level fire index
+            // (#7607 stage 8, completing #7395's law): every entry into a
+            // cave — and every retry after a death — presents the same
+            // flight. The global id only backs hand-laid bubbles (tests).
+            b.vx = Math.sin((gs.levelT + (b.wob ?? b.id) * 31) / 34) * 0.28
             if (b.y < FIELD_Y0 + 18) { b.y = FIELD_Y0 + 18; b.vy = 0 }
             const e = gs.enemies.find((x) => x.id === b.trapped)
             if (!e) { b.dead = true; continue }
