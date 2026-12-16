@@ -59,6 +59,17 @@ export const SFX = {
         { k: 'tone', f: 165, d: 0.05, w: 'square', v: 0.13 },
         { k: 'tone', f: 110, d: 0.08, w: 'square', v: 0.11, delay: 0.05 },
     ],
+    // slice 19: the secret's break — stone over mortar. The pot's dry crack
+    // dropped a register deeper and a shade rougher: the niche is bigger than
+    // the pot and it lives in the WALL, so the crack carries a stone tail and
+    // the shard cache lands as two cool upper partials (the find, not the fall)
+    secretbreak: [
+        { k: 'noise', d: 0.1, v: 0.2 },
+        { k: 'tone', f: 131, d: 0.06, w: 'square', v: 0.15 },
+        { k: 'tone', f: 98, d: 0.1, w: 'square', v: 0.13, delay: 0.05 },
+        { k: 'tone', f: 659, d: 0.07, w: 'triangle', v: 0.09, delay: 0.09 },
+        { k: 'tone', f: 880, d: 0.1, w: 'triangle', v: 0.08, delay: 0.15 },
+    ],
     over: [
         { k: 'tone', f: 294, d: 0.16, w: 'square', v: 0.2 },
         { k: 'tone', f: 233, d: 0.16, w: 'square', v: 0.2, delay: 0.18 },

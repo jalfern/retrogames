@@ -82,6 +82,17 @@ export const CFG = {
   POT_HIT_H: 14,     // …and the vertical band reads the same datum the contact
                      // law reads: the pot's base against the knight's feet
   POT_SCORE: 50,     // a shard pot pays this; a gift pot pays the gift
+  // ---- slice 19: the hidden secrets — niches in the wall, off the march path ----
+  SECRET_HIT_W: 9,   // the same contact law the pots read: the knight's body is
+                     // the hammer (law 1 — nothing in flight touches a niche)
+  SECRET_HIT_H: 14,  // the niche's base against the knight's feet — the datum the
+                     // contact law reads: the band is (94, 122). A ground jump
+                     // apexes at 132.7 (clears the edge by 10.7 px, never
+                     // touching); a platform jump (tops 144–148, apexes
+                     // 86.7–90.7) passes straight through — only a deliberate
+                     // second jump from a platform breaks one
+  SECRET_SCORE: 150, // the shard cache — three pots' worth; score-only, the pots
+                     // precedent (no gift, no icon, no rng spent)
   // ---- slice 3: the loop escalation — law 4: "clear it once and it starts over, harder" ----
   LOOP_STEP: 0.06,   // the march quickens ×(1 + STEP·act)…
   LOOP_CAP: 2.08,    // …capped at act 19. Slice 4 unlocked it (×1.5); slice 6
@@ -333,6 +344,21 @@ export const STAGE = {
     { x: 270, gift: null },     // before the first pit
     { x: 540, gift: null },     // before the second pit
     { x: 670, gift: null },     // under the last platform (ground-reachable)
+  ],
+  // Slice 19: the hidden secrets — three niches AUTHORED into the wall face
+  // above the three platforms (law 3 extends: literal, seed-independent), each
+  // offset from its bell so the bell route stays clean. They live OFF the
+  // proven march path by geometry: the contact band is (94, 122) — a ground
+  // jump apexes at 132.7 feet (Euler-exact: 190 − Σ(5.7 − 0.27n), n=1..21),
+  // clearing the band's lower edge by 10.7 px, never touching; a platform
+  // jump (tops 144–148, apexes 86.7–90.7) passes straight through. The
+  // march — every pinned run walks the knight east over every ground x — can
+  // never break one; only a deliberate second jump from a platform can. All
+  // three sit west of the gate (the boss phase clamps k.x ≥ EXIT_X).
+  secrets: [
+    { x: 202, y: 108 },  // above the first platform, west of bell 1 (Δ20)
+    { x: 466, y: 108 },  // above the middle, east of bell 2 (Δ22 — it hangs low)
+    { x: 676, y: 108 },  // above the last platform, east of bell 3 (Δ16)
   ],
   // The second watch (law 4): one authored ledge watch joins per act, west to
   // east — the direction of the player's own march. Each paces directly under
@@ -706,6 +732,7 @@ export function makeGame(opts = {}) {
     power: { spread: false, shield: false, invT: 0 }, // the gifts — death reverts
     bells: STAGE.bells.map((b) => ({ x: b.x, y: b.y, alive: true })),
     pots: STAGE.pots.map((p) => ({ x: p.x, y: CFG.GROUND_Y, gift: p.gift, alive: true })),
+    secrets: STAGE.secrets.map((s) => ({ x: s.x, y: s.y, alive: true })),
     icons: [],             // dropped gifts: falling, settled, or taken
     bones: [],             // slice 5: the keeper's bone volley — pure arcs, no RNG
     keeper: null,          // slice 5: the colossus that caps the act — see stepKeeper
@@ -985,6 +1012,25 @@ export function smashPotAt(gs, i) {
   const p = gs.pots[i]
   if (!p || !p.alive) return false
   smashPot(gs, p)
+  return true
+}
+
+// The secret's contents: the shard cache — score only, never rolled, and the
+// seed stream is never spent (law 3: no nextRand call, so every pin holds).
+// The pots precedent carries over whole: the reward for finding a niche is the
+// bonus + the break, not a power — the gift/tier economy stays untouched.
+function smashSecret(gs, secret) {
+  secret.alive = false
+  gs.fx.push({ t: 'secretbreak', x: secret.x, y: secret.y })
+  gs.score += CFG.SECRET_SCORE
+}
+
+// Break secret i through the sim's own laws (the DEV panel and the harness's
+// shortcut — a real platform jump is the proof; this is the convenience).
+export function smashSecretAt(gs, i) {
+  const s = gs.secrets[i]
+  if (!s || !s.alive) return false
+  smashSecret(gs, s)
   return true
 }
 
@@ -1471,6 +1517,18 @@ export function step(gs, input = {}) {
     }
   }
 
+  // ---- the secrets (slice 19): the same law the pots read — the knight's
+  // body is the hammer, death cannot smash, and the band reads the feet against
+  // the niche's base. The geometry keeps them off the march path: a ground
+  // jump never reaches the band (apex 132.7 vs edge 122), only a platform jump
+  // passes through it — the off-path proof rides armorcheck's section 39.
+  if (!k.dead) {
+    for (const s of gs.secrets) {
+      if (!s.alive) continue
+      if (Math.abs(s.x - k.x) < CFG.SECRET_HIT_W && Math.abs(s.y - k.y) < CFG.SECRET_HIT_H) smashSecret(gs, s)
+    }
+  }
+
   // ---- the gate (slice 5) ---- crossing it SEALS the act behind you and
   // the keeper's yard opens beyond: the colossus that caps every act rises
   // to meet you. The clear bonus moved with the seal — the FINALE pays it.
@@ -1524,6 +1582,9 @@ export function stateHash(gs) {
   for (const b of gs.bells) mix(b.alive ? 1 : 0)
   // the pots ride the hash too (polish pass) — their alive flags are sim truth
   for (const p of gs.pots) mix(p.alive ? 1 : 0)
+  // the secrets ride the hash too (slice 19) — their alive flags are stage
+  // truth, the pots' precedent
+  for (const s of gs.secrets) mix(s.alive ? 1 : 0)
   for (const ic of gs.icons) { mix(ICON_TYPES.indexOf(ic.type)); mix(ic.x); mix(ic.y) }
   for (const f of gs.fan) { mix(f.x); mix(f.y); mix(f.vx); mix(f.vy) }
   // slice 5's truth: the keeper and the volley ride the hash — slice 18: the
@@ -1560,6 +1621,7 @@ export function publicState(gs) {
     invT: gs.power.invT,
     bells: gs.bells.filter((b) => b.alive).length,
     pots: gs.pots.filter((p) => p.alive).length,
+    secrets: gs.secrets.filter((s) => s.alive).length,
     icons: gs.icons.map((ic) => ic.type),
     fan: gs.fan.length,
     keeper: gs.keeper

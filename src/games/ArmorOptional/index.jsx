@@ -17,7 +17,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, publicState, ringBellAt, smashPotAt, grantPower, CFG, W, H, FIXED_DT } from './sim.js'
+import { makeGame, step, stateHash, publicState, ringBellAt, smashPotAt, smashSecretAt, grantPower, CFG, W, H, FIXED_DT } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
 import { paintWorld, paintHud, paintKnight, drawText, textWidth, camXOf } from './art.js'
@@ -119,6 +119,15 @@ const ArmorOptionalGame = () => {
                     burst(e.x, e.y - 5, '#576070', 6, 0.8)
                     shake = Math.max(shake, 3)
                     if (audible) playSfx('potbreak')
+                } else if (e.t === 'secretbreak') {
+                    // the niche gives (slice 19): mortar dust over stone
+                    // shards, a shard-cache glint, the wall's own shake —
+                    // bigger than the pot's, quieter than the bell's
+                    burst(e.x, e.y - 6, '#687080', 10, 1.1)
+                    burst(e.x, e.y - 8, '#a8b0c0', 6, 0.9)
+                    burst(e.x, e.y - 6, '#c8d0e0', 4, 0.7)
+                    shake = Math.max(shake, 4)
+                    if (audible) playSfx('secretbreak')
                 } else if (e.t === 'pickup') {
                     // the gift takes hold — one line per gift, our own
                     const col = e.type === 'spread' ? '#f08020' : e.type === 'shield' ? '#a8d8f8' : '#f8f8b0'
@@ -472,6 +481,7 @@ const ArmorOptionalGame = () => {
                         spread: s.power.spread, shield: s.power.shield, invT: s.power.invT,
                         bells: s.bells.filter((b) => b.alive).length,
                         pots: s.pots.filter((p) => p.alive).length,
+                        secrets: s.secrets.filter((sec) => sec.alive).length,
                         icons: s.icons.length, fan: s.fan.length,
                         hash: stateHash(s),
                     }
@@ -485,6 +495,9 @@ const ArmorOptionalGame = () => {
                 // the same convenience the bells get (a real walk-in is the
                 // proof; this is the harness shortcut)
                 smash: (i) => (gs ? smashPotAt(gs, i) : false),
+                // slice 19: the same convenience for the hidden niches — a real
+                // platform jump is the proof; this is the harness shortcut
+                secret: (i) => (gs ? smashSecretAt(gs, i) : false),
                 give: (type) => { if (!gs) return false; grantPower(gs, type); return true },
                 // the browser drive's deterministic game over: one life,
                 // plates off, one contact — then the LIVE loop runs the death
@@ -553,6 +566,7 @@ const ArmorOptionalGame = () => {
                     { label: 'RING BELL 2', run: () => (gs && ringBellAt(gs, 1) ? 'the bell drops its gift' : 'no bell / no run') },
                     { label: 'RING BELL 3', run: () => (gs && ringBellAt(gs, 2) ? 'the bell drops its gift' : 'no bell / no run') },
                     { label: 'SMASH POT', run: () => { if (!gs) return 'no run'; for (let i = 0; i < gs.pots.length; i++) if (smashPotAt(gs, i)) return 'the pot breaks'; return 'no pot / no run' } },
+                    { label: 'SMASH SECRET', run: () => { if (!gs) return 'no run'; for (let i = 0; i < gs.secrets.length; i++) if (smashSecretAt(gs, i)) return 'the niche gives'; return 'no secret / no run' } },
                     { label: 'GIVE: SPREAD', run: () => { if (!gs) return 'no run'; grantPower(gs, 'spread'); return 'the fan rides every throw' } },
                     { label: 'GIVE: SHIELD', run: () => { if (!gs) return 'no run'; grantPower(gs, 'shield'); return 'the next hit is somebody else\'s' } },
                     { label: 'GIVE: HOLY LIGHT', run: () => { if (!gs) return 'no run'; grantPower(gs, 'inv'); return 'nothing lands for six seconds' } },
