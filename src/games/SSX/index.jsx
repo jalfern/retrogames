@@ -17,6 +17,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS, push, rankLabel, ROSTER } from './sim.js'
+import { loadUnlocks, saveUnlocks, qualifies } from './progress.js'
 import { decide } from './planner.js'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { seatIds, encodeState, decodeState, applyGhost, computeStandings, pruneGhosts } from './net.js'
@@ -51,6 +52,11 @@ const SSXGame = () => {
     const [selIdx, setSelIdx] = useState(0)
     const selIdxRef = useRef(0)
     const riderSelRef = useRef(0)
+    // #8002 item 4 stage 2 — the unlock ladder's owned set: the starters on
+    // a fresh device, earned riders persisting across sessions (progress.js).
+    const [unlocked, setUnlocked] = useState(loadUnlocks)
+    const unlockedRef = useRef(unlocked)
+    const refuseRef = useRef(null) // the locked-card refusal blip (assigned in the effect)
     const pendingModeRef = useRef('race')
     const startPlayRef = useRef(null)
     const confirmSelRef = useRef(null)
@@ -775,11 +781,26 @@ const SSXGame = () => {
                 // HEAT row; the sheet is tricks, bails and the run's own score.
                 const solo = net.racing || g.mode === 'showoff' || g.mode === 'freeride'
                 const heatsRow = solo ? null : (g.heatPlaces || []).filter(Boolean)
+                // #8002 item 4 stage 2 — the earned-rider law reads the run's
+                // book: the tournament's own place (g.place — the final
+                // standings' rank, not the best-heat place the sheet shows),
+                // a cleared house. Warmup and freeride bank nothing, so they
+                // open no gate; the grants persist and the sheet names them.
+                const fresh = qualifies({ mode: g.mode, end: g.end, place: g.place })
+                    .filter((i) => !unlockedRef.current.includes(i))
+                if (fresh.length) {
+                    const next = [...unlockedRef.current, ...fresh]
+                    unlockedRef.current = next
+                    setUnlocked(next)
+                    saveUnlocks(next)
+                    audioController.playSweep(392, 784, 0.3, 'square', 0.06)
+                }
                 setResult({
                     mode: g.mode,
                     end: g.end, why: g.why, tricks: g.totTricks, crashes: g.totCrashes,
                     place: heatsRow && heatsRow.length ? Math.min(...heatsRow) : p.place,
                     score: p.score, online: net.racing,
+                    earned: fresh.map((i) => ROSTER[i].name),
                     // #7588: the tournament table rule 6 promises — final
                     // standings plus each heat's place, offline only (online
                     // keeps the FRIENDS podium; showoff never scores).
@@ -1276,9 +1297,17 @@ const SSXGame = () => {
             audioController.playSweep(220, 660, 0.3, 'square', 0.07)
         }
         startPlayRef.current = startPlay
+        // #8002 item 4 stage 2: the locked-card refusal — a low double blip;
+        // the card's LOCKED header already names the gate.
+        const refuse = () => { audioController.playTone(130, 0.09, 'square', 0.06); audioController.playTone(98, 0.12, 'square', 0.06, 0.1) }
+        refuseRef.current = refuse
         // #8002 item 4: the select screen's confirm — bridges the JSX cards
         // (tap = browse + ride) to the effect's startPlay.
+        // #8002 item 4 stage 2: the ladder gates the ride HERE — the one
+        // place riderSelRef is written from the browse, so a locked seat
+        // never starts (Space/Enter and the card tap both route through).
         confirmSelRef.current = () => {
+            if (!unlockedRef.current.includes(selIdxRef.current)) { refuse(); return }
             riderSelRef.current = selIdxRef.current
             startPlay(pendingModeRef.current)
         }
@@ -1922,12 +1951,24 @@ const SSXGame = () => {
                     <div className="text-[10px] tracking-[0.4em] text-cyan-300/80">CHARACTER SELECT</div>
                     <div className="text-2xl font-black tracking-widest text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{ROSTER[selIdx].name}</div>
                     <div className="text-[10px] tracking-[0.3em] text-cyan-200/70">{ROSTER[selIdx].klass}</div>
+                    {/* #8002 item 4 stage 2 — the ladder on the header: a
+                        locked seat names its gate, the way the select teaches
+                        the earn law without a menu. */}
+                    {!unlocked.includes(selIdx) && (
+                        <div className="text-[10px] tracking-[0.2em] text-yellow-300" style={{ textShadow: '1px 1px 0 #000' }}>LOCKED — EARN: {ROSTER[selIdx].earn}</div>
+                    )}
                     <div className="flex gap-2 flex-wrap justify-center max-w-2xl mt-1">
-                        {ROSTER.map((r, i) => (
-                            <button key={r.name} type="button" data-rider={r.name}
-                                onPointerDown={(e) => { e.stopPropagation(); selIdxRef.current = i; setSelIdx(i); confirmSelRef.current?.() }}
-                                className={`pointer-events-auto w-24 rounded border px-2 py-1.5 text-left transition-colors ${i === selIdx ? 'bg-cyan-950/80 border-yellow-300' : 'bg-black/60 border-cyan-300/30'}`}
-                                style={{ boxShadow: i === selIdx ? '0 0 12px rgba(253,224,71,0.35)' : undefined }}>
+                        {ROSTER.map((r, i) => {
+                            // #8002 item 4 stage 2 — an earned seat rides dim
+                            // with its gate named; browsing still cycles
+                            // through the locks (the lock is the tease) and
+                            // tapping one refuses with the blip.
+                            const locked = !unlocked.includes(i)
+                            return (
+                            <button key={r.name} type="button" data-rider={r.name} data-locked={locked ? '1' : undefined}
+                                onPointerDown={(e) => { e.stopPropagation(); selIdxRef.current = i; setSelIdx(i); if (locked) refuseRef.current?.(); else confirmSelRef.current?.() }}
+                                className={`pointer-events-auto w-24 rounded border px-2 py-1.5 text-left transition-colors ${locked ? 'bg-black/60 border-cyan-300/15 opacity-55' : i === selIdx ? 'bg-cyan-950/80 border-yellow-300' : 'bg-black/60 border-cyan-300/30'}`}
+                                style={{ boxShadow: !locked && i === selIdx ? '0 0 12px rgba(253,224,71,0.35)' : undefined }}>
                                 <div className="flex items-center gap-1.5">
                                     <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: `#${RIDER_COLORS[i].toString(16).padStart(6, '0')}` }} />
                                     <span className={`text-[11px] font-bold tracking-wider ${i === selIdx ? 'text-yellow-200' : 'text-cyan-100'}`}>{r.name}</span>
@@ -1941,8 +1982,10 @@ const SSXGame = () => {
                                         </span>
                                     </div>
                                 ))}
+                                {locked && <div className="text-[7px] tracking-[0.14em] text-yellow-300/90 mt-1">LOCKED — EARN: {r.earn}</div>}
                             </button>
-                        ))}
+                            )
+                        })}
                     </div>
                     <div className="text-[9px] tracking-[0.3em] text-cyan-200/60 mt-1">
                         ← → BROWSE · SPACE RIDE · ESC BACK{pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}
@@ -1962,6 +2005,14 @@ const SSXGame = () => {
                         tricks banked: {result.tricks} · bails: {result.crashes}
                         {result.mode !== 'freeride' ? ` · best finish P${result.place}` : ''}
                     </p>
+                    {/* #8002 item 4 stage 2 — the earned-rider moment: the
+                        gate opens on the book that earned it, named here. */}
+                    {result.earned && result.earned.length > 0 && (
+                        <div className="mb-3 bg-black/50 border border-yellow-300/70 rounded px-5 py-2 text-center animate-pulse">
+                            <div className="text-[9px] tracking-[0.3em] text-yellow-200/80">NEW RIDER{result.earned.length > 1 ? 'S' : ''} EARNED</div>
+                            <div className="text-lg font-black text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.earned.join(' · ')} {result.earned.length > 1 ? 'JOIN' : 'JOINS'} THE CIRCUIT</div>
+                        </div>
+                    )}
                     {/* #7588: the tournament table — final standings and each
                         heat's place, so the race ends on where the field landed. */}
                     {result.standings && (

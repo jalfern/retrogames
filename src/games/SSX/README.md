@@ -652,6 +652,22 @@ play and the CPU seats keep the plain pace law. `ssxcheck`'s roster section
 proves the table, the pick, the per-heat survival and the multiplier wiring
 (tuck + spin dynamic, top/flip pinned at the source).
 
+**Stage 2 — the unlock ladder (#8002 item 4).** The original did not hand out
+its roster — riders were EARNED with World Circuit results. The ladder is the
+same law on the six seats: one rider per class rides from the first boot
+(JEFF / RIFF / TYRONE), the other three are won off the run's own books —
+`WIN THE MOUNTAIN` opens MAC (the tournament win), `CLEAR THE HOUSE` opens
+SIG (showoff cleared), `PODIUM IN THE CIRCUIT` opens KAELI (P1–P3 of the
+final standings; the win stands on its podium). The laws live in
+`progress.js` as pure functions of `{mode, end, place}` exactly as the sim
+ends it; warmup and freeride bank nothing, so they open no gate. A locked
+seat rides dim on the select card with its gate named and a low double-blip
+refusal; grants persist per device in `localStorage` (`ssx.riders.v1`,
+guarded — a corrupted book falls back to the starters and the ladder never
+takes a rider back). The result sheet names the earned rider(s). `ssxcheck`'s
+unlock section proves the table's shape, every law, and the persistence
+round-trip (prove-red: the podium law's `<= 3` broken → one red, named).
+
 ## Honest gaps (filed as the polish pass)
 
 ### Scout #7294 round 2 (forge slot d, 2026-12-16) — played session: attract,

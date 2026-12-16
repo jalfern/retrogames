@@ -135,13 +135,17 @@ const NAMES = ['JEFF', 'MAC', 'RIFF', 'SIG', 'TYRONE', 'KAELI']
 // push on the hill). Seat 0 is the neutral all-rounder, so makeGame('race')
 // with no pick is byte-identical play; the CPU seats keep their pace caps.
 export const RIDER_CLASSES = ['ALLAROUND', 'FREESTYLER', 'DOWNHILLER']
+// #8002 item 4 stage 2 — the unlock ladder: `earn` marks an EARNED seat and
+// names its gate (progress.js tests the law against the run's book); the
+// seats without it ride from the first boot, one per class. The earned law
+// is the original's — riders are won with circuit results, not handed out.
 export const ROSTER = [
     { name: 'JEFF', klass: 'ALLAROUND', stats: { top: 1.0, spin: 1.0, tuck: 1.0 } },
-    { name: 'MAC', klass: 'ALLAROUND', stats: { top: 1.02, spin: 1.02, tuck: 1.0 } },
+    { name: 'MAC', klass: 'ALLAROUND', stats: { top: 1.02, spin: 1.02, tuck: 1.0 }, earn: 'WIN THE MOUNTAIN' },
     { name: 'RIFF', klass: 'FREESTYLER', stats: { top: 0.98, spin: 1.06, tuck: 1.0 } },
-    { name: 'SIG', klass: 'FREESTYLER', stats: { top: 1.0, spin: 1.05, tuck: 1.02 } },
+    { name: 'SIG', klass: 'FREESTYLER', stats: { top: 1.0, spin: 1.05, tuck: 1.02 }, earn: 'CLEAR THE HOUSE' },
     { name: 'TYRONE', klass: 'DOWNHILLER', stats: { top: 1.04, spin: 0.97, tuck: 1.05 } },
-    { name: 'KAELI', klass: 'DOWNHILLER', stats: { top: 1.03, spin: 0.98, tuck: 1.04 } },
+    { name: 'KAELI', klass: 'DOWNHILLER', stats: { top: 1.03, spin: 0.98, tuck: 1.04 }, earn: 'PODIUM IN THE CIRCUIT' },
 ]
 export const RIDER_COLORS = [0x3ec8ff, 0xff4fa3, 0xffc23e, 0x7bff5e, 0xb381ff, 0xff7a3e]
 
