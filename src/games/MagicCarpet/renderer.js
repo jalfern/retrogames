@@ -513,6 +513,15 @@ void main(){
         (r0 - vnoise((vWorld.xz + vec2(1.2, 0.0)) * 0.55 + 3.1)) * 0.5,
         0.0,
         (r0 - vnoise((vWorld.xz + vec2(0.0, 1.2)) * 0.55 + 3.1)) * 0.5) * exp(-vDist * 0.0016);
+    // ART pass (#8184 gap #1): a fourth octave at ~2.5x the fine band. The
+    // 0.22/0.55/1.1 octaves leave 100u+ slopes as a smooth gradient, so the
+    // hills a flight actually looks at read soft. Low amplitude on a fade
+    // between octaves 2 and 3: crisp facets 30-220u, horizon handed to fog.
+    r0 = vnoise(vWorld.xz * 2.8 + 13.9);
+    bend += vec3(
+        (r0 - vnoise((vWorld.xz + vec2(0.36, 0.0)) * 2.8 + 13.9)) * 0.10,
+        0.0,
+        (r0 - vnoise((vWorld.xz + vec2(0.0, 0.36)) * 2.8 + 13.9)) * 0.10) * exp(-vDist * 0.003);
     nrm = normalize(nrm + bend);
     // ART pass (#7062 gap #1): the high sun left gentle hills with almost no
     // shading gradient (dot ~0.74 everywhere), so relief that did survive read
@@ -557,6 +566,14 @@ void main(){
     float slopeM = smoothstep(0.16, 0.42, slope);
     float tex = 0.80 + 0.32 * grain + (blotch - 0.5) * 0.10 + fine * 0.13 * exp(-vDist * 0.008);
     tex *= (0.84 + 0.36 * strata * sFade) * (1.0 - 0.26 * streak * slopeM * sFade);
+    // ART pass (#8184 gap #1): high-frequency albedo detail. The existing
+    // fine term (2.3, fade 0.008) is gone past ~120u, leaving the 60-250u
+    // band smooth. Two crisper octaves on a slower fade keep surface speckle
+    // at flight distance; the detB octave gets a steeper fade so the 11.3/u
+    // term never shimmers where fog hasn't taken over yet.
+    float detA = vnoise(vWorld.xz * 5.4 + 33.7);
+    float detB = vnoise(vWorld.xz * 11.3 + 5.2);
+    tex *= 1.0 + ((detA - 0.5) * 0.6 + (detB - 0.5) * 0.4) * 0.22 * exp(-vDist * 0.0032);
     land = land * tex;
     vec3 col = land * diff * mix(vec3(1.0), uSunCol, 0.25);
     vec3 V = normalize(uCamPos - vWorld);
