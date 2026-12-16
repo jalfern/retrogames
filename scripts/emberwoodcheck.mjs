@@ -1385,6 +1385,32 @@ if (!SKIP_BROWSER) {
         const st0 = await page.evaluate(() => window.__emberwoodTest.state())
         cok(typeof st0.tick === 'number', `game entered play (tick=${st0.tick}, screen=${st0.screen})`)
 
+        // #8042 the item row wraps BETWEEN entries, never inside one. With the
+        // #1063 worst-case kit (KEY x5 · BOMB x3 · ARROW x12) the 220px column
+        // genuinely wraps to two lines — the lines>=2 assert keeps the entry
+        // checks below from passing vacuously on a row that never wrapped — and
+        // every [data-hud-entry] span must keep "LABEL xN" on ONE line, or a
+        // count reads as the wrong item's (BOMB on one line, x3 on the next).
+        await page.evaluate(() => window.__emberwoodTest.give({ keys: 5, bombs: 3, arrows: 12, bow: true }))
+        await page.waitForTimeout(250) // the HUD state syncs on a 120ms tick
+        const hudWrap = await page.evaluate(() => {
+            const row = document.querySelector('[data-hud="ember"]')
+            if (!row) return null
+            const cs = getComputedStyle(row)
+            const rect = row.getBoundingClientRect()
+            return {
+                text: row.textContent,
+                lines: Math.round(rect.height / parseFloat(cs.lineHeight)),
+                entries: [...row.querySelectorAll('[data-hud-entry]')].map(el => ({ text: el.textContent, rects: el.getClientRects().length })),
+            }
+        })
+        cok(hudWrap && /EMBER x\d+/.test(hudWrap.text) && /KEY x5/.test(hudWrap.text) && /BOMB x3/.test(hudWrap.text) && /ARROW x12/.test(hudWrap.text),
+            `the full-kit HUD row lists EMBER/KEY x5/BOMB x3/ARROW x12 (${hudWrap ? JSON.stringify(hudWrap.text) : 'row missing'})`)
+        cok(hudWrap && hudWrap.lines >= 2,
+            `the #1063 kit really wraps the 220px column (lines=${hudWrap ? hudWrap.lines : '?'} — anti-vacuous: an unwrapped row would pass the entry checks below for free)`)
+        cok(hudWrap && hudWrap.entries.length === 4 && hudWrap.entries.every(e => e.rects === 1),
+            `every entry keeps label+count on ONE line (${hudWrap ? hudWrap.entries.map(e => `${e.text}:${e.rects}rect`).join(' ') : 'no entries'})`)
+
         // walk: hold up, expect the hero to move (drawn sprite tracks logical state)
         const before = await page.evaluate(() => window.__emberwoodTest.state())
         await page.keyboard.down('ArrowUp')
