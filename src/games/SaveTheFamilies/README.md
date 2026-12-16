@@ -1,7 +1,7 @@
 # SAVE THE FAMILIES — *one room, two verbs*
 
 Slice 1: one room, two verbs. Slice 2: the BLOCKER GLOOM. Slice 3: the
-CARAPACE GLOOM. The first slices
+CARAPACE GLOOM. Slice 4: the TELEPORTER GLOOM. The first slices
 of the shelf's dual-stick horde game, in the spirit of
 Robotron: 2084 (Williams, 1982) — **our own cast, our own house, our own
 look**. The mechanics are rebuilt to the classic's bar; the characters, the
@@ -21,8 +21,8 @@ original's sprites or art).
 - **The one thing with real care:** the GLOOM lurch — a two-frame squash on
   a seeded walk cycle, every shambler out of phase, so the horde breathes
   instead of slides. The plated castes ride the same lurch in their own ink
-  (the blocker's steel crest, the carapace's sealed bone shell): the horde
-  reads as a caste, never as noise.
+  (the blocker's steel crest, the carapace's sealed bone shell, the
+  teleporter's void-violet rune): the horde reads as a caste, never as noise.
 - **Must NOT look like:** JOUST's bright arena sky (our field IS the dark —
   the shapes are legible by what they are, not by a sky) and BUBBLE BOBBLE's
   saturated cave glow (our dark is warm wood and one doorway, not cave light).
@@ -121,6 +121,56 @@ tense, and the two-hit shell stays distinct from the blocker's WHERE).
   garrison stand byte-identical (the round-1 hash pin is the regression
   witness; the plan pins prove rounds 1-2 carapace-free).
 
+## What slice 4 is — THE TELEPORTER GLOOM
+
+The horde is not one enemy, and not three. From **round 4** the garrison
+carries one blinker too (`garrisonPlan` — **capped at ONE**: the bomb never
+multiplies, one per room is the law) — the issue's fourth named law: *"one
+teleports and explodes"*.
+
+- **The blink**: the teleporter rides slice 1's drift law unchanged, then on
+  a seeded cadence (110+[0,70) ticks) it **blinks** — it repositions **beside
+  the family** (the hero, when nobody is at the door) at `blinkDist` 18 and
+  **never on top** of them: the landing is outside contact range, so the
+  telegraph can never be skipped by a touch. A cornered target falls back to
+  the room-center direction — the guarantee holds unconditionally.
+- **The fuse**: the blink lights it — the GLOOM **stands still** for
+  `telegraphTicks` 66 (the standstill is the law: it cannot drift into the
+  family mid-fuse), flashing white-hot on an accelerating cadence, with two
+  drawn rings: the outer at **exactly** `blastR` 30 ("this far"), the inner
+  contracting to the body as the beat runs out. The outrun window, drawn and
+  heard (a slow rise through the whole window — when it stops, the ring
+  lands).
+- **The ring**: at detonation, kin inside are **lost** — by `'blast'`, the
+  same ledger as any loss (the flash, the streak, the horde grows); the hero
+  inside (unprotected) pays a life through the death path. Other GLOOM
+  **stand**: the blast is the GLOOM's against the family and YOU, never a
+  horde weapon. The teleporter **survives its own ring** and starts the
+  cadence over — a persistent hazard, not a one-shot.
+- **The outrun law, measured**: the hero at full speed covers ~138px inside
+  the 66-tick wind-up — the ring is 30. The check pins the promise: the hero
+  holds RUN and the ring never catches him. The family often flees it too
+  (kin flee at 1.2) — cornered kin is why the kill window matters.
+- **The defuse**: ONE bolt kills it at any time — mid-fuse the kill lands and
+  the ring never does. The bolt is the answer.
+- **The read**: void-violet ink with a pulsing rune at the heart and a ghost
+  a step away — the blinker is never quite here. Fused: the white-hot flash
+  and the drawn rings own the room's attention. The sound split: a fall-then-
+  snap warble for the blink, a slow rise for the fuse, noise and a low body
+  for the ring — the loudest thing in the house since a rescue was lost.
+- **The autopilot learned the fuse**: a fused teleporter is a **ring, not a
+  body** — the bot's threat reach becomes `blastR + 12` and it outruns the
+  reach; a target bonus makes the defuse the first shot (the hold-fire laws
+  still rule — a line across the family is never drawn, even at a bomb). The
+  stress proof rides it live: hold fire and the bombs ARM — across seeds 0-4
+  the bot's feet still outrun every ring (zero deaths), with blinks and
+  booms in the run.
+- **Rounds 1-3 are untouched**: the pure-drifter room and slices 2-3's
+  garrisons stand byte-identical (the round-1 hash pin is the regression
+  witness; the plan pins prove rounds 1-3 blinker-free). From round 4 the
+  castes eat the whole slate (the founding drifters hit zero) — a lost rescue
+  still feeds plain drifters back in through the respawns.
+
 ## Engine notes
 
 - `sim.js` is **pure and deterministic**: no `Math.random`, no `Date`, no
@@ -157,16 +207,29 @@ tense, and the two-hit shell stays distinct from the blocker's WHERE).
   is **sim state, not sight**: `stateHash` carries the carapace's kind AND
   its cracked state (`,C0`/`,C1`), because whether the next bolt pays is the
   run's truth. The pure-drifter room's hash still never moves.
+- Slice 4's blinker law lives in the same places again (`garrisonPlan`'s
+  teleporters, the cadence branch of the horde loop) — and the fuse is
+  **sim state, not sight**: `stateHash` carries the blinker's kind AND its
+  fuse (`,T0,<blinkT>` while it drifts, `,T1,<tg>` while the ring is coming).
+  The art only READS the fuse (the rings, the flash); the pure-drifter room's
+  hash still never moves. DEV benches: the `teleFront(dist)` hook and the
+  `BLINK A GLOOM` DebugKit seat.
 
 ## Verify
 
 ```bash
-npm run savefamiliescheck     # 88 pins: boot, the GLOOM law, the rules,
+npm run savefamiliescheck     # 123 pins: boot, the GLOOM law, the rules,
                               # the BLOCKER law (garrison plan, front-eaten /
                               # flank-killed, plated containment), the CARAPACE
                               # law (garrison ramp, crack-from-four-directions,
                               # omnidirectional-never-a-plate, the hash watches
-                              # the seal), the ledger, the win proof (seeds
+                              # the seal), the TELEPORTER law (garrison ramp,
+                              # the blink beside the kin / the hero and never
+                              # on top, the standstill, the ring by 'blast',
+                              # the MEASURED outrun, the defuse, the hash
+                              # watches the fuse, containment, and the live
+                              # stress — hold fire, the bombs arm, the feet
+                              # outrun them), the ledger, the win proof (seeds
                               # 0-4), the determinism law and the round-1 hash
                               # pin — plain Node, no browser
 CONTRACT_ONLY=save-the-families npm run contractcheck   # the __game contract
@@ -180,22 +243,23 @@ bolt pins (62/3); restored, it is green again. Slice 3: flipping the
 carapace's crack condition (`!e.cracked` → `e.cracked`) turns exactly the
 fourteen crack-law pins red (74/14) — the plan, containment and round-1
 hash pins stand, because the flip touches only the crack branch; restored,
-it is green again.
+it is green again. Slice 4: flipping the standstill (`e.tg > 0` → `e.tg < 0`
+— a fused bomb that keeps drifting) turns exactly the fifteen fuse-law pins
+red (108/15) — the stress seeds die with it, because a drifting bomb catches
+the family — the plan, blink, containment and round-1 hash pins stand;
+restored, it is green again.
 
 ## Honest gaps (the issue's remaining laws — one slice each)
 
-1. **The teleporter GLOOM** — "one teleports and explodes": blink-repositions
-   beside the family (or the hero) and detonates — a telegraphed blast the
-   player can outrun.
-2. **A family worth herding** — the game rescues ONE person at a time; the
+1. **A family worth herding** — the game rescues ONE person at a time; the
    classic's wave is a crowd of humanoids, and the herding play (mass the
    GLOOM, then mow) needs the crowd. Multi-kin rooms are the next slice.
-3. **GLOOM reactions** — the classic's horde presses and scatters around a
+2. **GLOOM reactions** — the classic's horde presses and scatters around a
    confident hero; the GLOOM is blind to you (its law is the drift).
    Threat-aware movement (and the herding it enables) is a gap.
-4. **The house beyond the room** — the original's signature look is the
+3. **The house beyond the room** — the original's signature look is the
    split view of the arena; our room is one screen. Doors onward (a house
    with rooms behind it, or a second viewport on the horde) are a look gap.
-5. **Per-member flavor** — the roster rotates palettes and lines, but each
+4. **Per-member flavor** — the roster rotates palettes and lines, but each
    family member could carry a small habit (the KID bolts for the door, GRAN
    hides) — readability of WHO is at risk is a feel gap.
