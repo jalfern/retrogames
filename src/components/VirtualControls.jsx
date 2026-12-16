@@ -38,7 +38,7 @@ const IconBolt = ({ s }) => (
 // direction. Below this a touch is a tap (tap-to-start keeps its own meaning).
 const SWIPE_MIN = 24
 
-const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, visible = true, diag = false, skin = null }) => {
+const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, visible = true, diag = false, skin = null }) => {
     const [held, setHeld] = useState(() => new Set())
     const [diagKeysState, setDiagKeysState] = useState(() => new Set())
 
@@ -199,6 +199,8 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const bBtnRef = useRef(null)
     const cBtnRef = useRef(null)
     const cPtr = useRef(null)
+    const fBtnRef = useRef(null) // #8117 the fourth verb (WEAR) rides the same law
+    const fPtr = useRef(null)
     const dirCodes = useRef([])
     const actCode = useRef(null)
     const dPtr = useRef(null)
@@ -300,7 +302,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                 vv.removeEventListener('scroll', measureFit)
             }
         }
-    }, [vp, ptype, visible, hidden, secondPad, thirdAction, secondActionProp, diag, skin, measureFit])
+    }, [vp, ptype, visible, hidden, secondPad, thirdAction, fourthAction, secondActionProp, diag, skin, measureFit])
 
     const fire = useCallback((code, type) => {
         window.dispatchEvent(new KeyboardEvent(type, {
@@ -318,10 +320,11 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         const s = new Set(dirCodes.current)
         if (actCode.current) s.add(actCode.current)
         if (thirdAction && cPtr.current !== null) s.add(thirdAction.code)
+        if (fourthAction && fPtr.current !== null) s.add(fourthAction.code) // #8117
         for (const c of p2Codes.current) s.add(c)
         for (const c of diagCodes.current) s.add(c)
         setHeld(s)
-    }, [thirdAction])
+    }, [thirdAction, fourthAction])
 
     const setDirCodes = useCallback((codes) => {
         const prev = new Set(dirCodes.current)
@@ -388,6 +391,10 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             cPtr.current = null
             if (thirdAction) fire(thirdAction.code, 'keyup')
         }
+        if (fPtr.current !== null) { // #8117 the fourth verb releases with everything else
+            fPtr.current = null
+            if (fourthAction) fire(fourthAction.code, 'keyup')
+        }
         for (const c of p2Codes.current) fire(c, 'keyup')
         p2Codes.current = new Set()
         for (const c of diagCodes.current) fire(c, 'keyup')
@@ -423,7 +430,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         clearHeld()
         setStickUI({ active: false, ax: 0, ay: 0 })
         syncHeld()
-    }, [fire, syncHeld, thirdAction, fsReGhost])
+    }, [fire, syncHeld, thirdAction, fourthAction, fsReGhost])
 
     useEffect(() => {
         const onBlur = () => releaseAll()
@@ -806,6 +813,27 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const cTE = (e) => { for (const t of e.changedTouches) if (t.identifier === cPtr.current) cUp() }
     const cMD = (e) => { e.preventDefault(); cDown('m') }
     const cMU = () => { cUp() }
+
+    // --- Fourth action (#8117): the same held-button law one verb further out —
+    // R-TYPE's WEAR (T) turns the Force around. Own pointer, same synthesized
+    // keydown/keyup contract; a game that does not pass the prop never sees it.
+    const fDown = (id) => {
+        if (!fourthAction || fPtr.current !== null) return
+        fPtr.current = id
+        tick()
+        fire(fourthAction.code, 'keydown')
+        syncHeld()
+    }
+    const fUp = () => {
+        if (fPtr.current === null) return
+        fPtr.current = null
+        if (fourthAction) fire(fourthAction.code, 'keyup')
+        syncHeld()
+    }
+    const fTS = (e) => { e.preventDefault(); for (const t of e.changedTouches) if (fPtr.current === null) fDown(t.identifier) }
+    const fTE = (e) => { for (const t of e.changedTouches) if (t.identifier === fPtr.current) fUp() }
+    const fMD = (e) => { e.preventDefault(); fDown('m') }
+    const fMU = () => { fUp() }
 
     // --- #3108 extras: shoulder / diamond buttons, each with its own pointer.
     // The actzone law (#2324) pins ONE pointer per zone; the full pad's extra
@@ -1292,7 +1320,8 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     selector) and its gap/padding scale with the pad (sz).
                     #2324: thirdAction renders a held button BESIDE the actzone
                     (never inside — the zone's single-pointer hit-test is
-                    vpadcheck-pinned). A game that does not pass the prop
+                    vpadcheck-pinned). #8117: fourthAction rides the same law one
+                    verb further out (WEAR). A game that passes neither prop
                     renders this subtree byte-for-byte as before. */}
                 {/* #3108 FULL PAD right cluster: R shoulders above the face
                     diamond (△ top, □ left, ○ right, ✕ bottom — the DualShock
@@ -1306,23 +1335,42 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                         ) : null}
                         {faceGrid}
                     </div>
-                ) : thirdAction ? (
+                ) : thirdAction || fourthAction ? (
                     <div className="pointer-events-auto flex items-end select-none" style={{ gap: sz.gap }}>
-                        <div
-                            ref={cBtnRef}
-                            data-vc="c"
-                            data-key={thirdAction.code}
-                            style={btnStyle}
-                            className={`${actBase} touch-none ${isHeld(thirdAction.code) ? 'bg-sky-400/40 ring-white/90 scale-95 brightness-150' : 'bg-sky-500/25 ring-white/60'}`}
-                            onTouchStart={cTS}
-                            onTouchEnd={cTE}
-                            onTouchCancel={cTE}
-                            onMouseDown={cMD}
-                            onMouseUp={cMU}
-                            onMouseLeave={cMU}
-                        >
-                            <span className="text-white font-bold leading-none" style={{ fontSize: sz.font((thirdAction.label || 'C').length) }}>{thirdAction.label || 'C'}</span>
-                        </div>
+                        {fourthAction && (
+                            <div
+                                ref={fBtnRef}
+                                data-vc="d"
+                                data-key={fourthAction.code}
+                                style={btnStyle}
+                                className={`${actBase} touch-none ${isHeld(fourthAction.code) ? 'bg-emerald-400/40 ring-white/90 scale-95 brightness-150' : 'bg-emerald-500/25 ring-white/60'}`}
+                                onTouchStart={fTS}
+                                onTouchEnd={fTE}
+                                onTouchCancel={fTE}
+                                onMouseDown={fMD}
+                                onMouseUp={fMU}
+                                onMouseLeave={fMU}
+                            >
+                                <span className="text-white font-bold leading-none" style={{ fontSize: sz.font((fourthAction.label || 'D').length) }}>{fourthAction.label || 'D'}</span>
+                            </div>
+                        )}
+                        {thirdAction && (
+                            <div
+                                ref={cBtnRef}
+                                data-vc="c"
+                                data-key={thirdAction.code}
+                                style={btnStyle}
+                                className={`${actBase} touch-none ${isHeld(thirdAction.code) ? 'bg-sky-400/40 ring-white/90 scale-95 brightness-150' : 'bg-sky-500/25 ring-white/60'}`}
+                                onTouchStart={cTS}
+                                onTouchEnd={cTE}
+                                onTouchCancel={cTE}
+                                onMouseDown={cMD}
+                                onMouseUp={cMU}
+                                onMouseLeave={cMU}
+                            >
+                                <span className="text-white font-bold leading-none" style={{ fontSize: sz.font((thirdAction.label || 'C').length) }}>{thirdAction.label || 'C'}</span>
+                            </div>
+                        )}
                         {(showA || secondAction) ? (
                             <div
                                 data-vc="actzone"

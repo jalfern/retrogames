@@ -11,8 +11,8 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
-import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, autopilot, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, FINALE } from './sim.js'
-import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond } from './art.js'
+import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, autopilot, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE } from './sim.js'
+import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
@@ -64,6 +64,7 @@ export default function RType() {
         const keys = { l: false, r: false, u: false, d: false, f: false }
         let podQ = false // POD is a press-verb: latch so sub-frame taps (bots) still reach the sim
         let launchQ = false // #2925 Options-launch (N/M) — press-verb, seat one
+        let wearQ = false // #8117 WEAR (T) flips the worn end — press-verb, seat one
         // seat two (S4): WASD + F fire + G pod, V relieves the human. No second
         // touchpad — Jon's multiplayer rule: the pad stays seat one's.
         const keys2 = { l: false, r: false, u: false, d: false, f: false }
@@ -188,6 +189,12 @@ export default function RType() {
             wbitslost: () => audioController.playSweep(440, 110, 0.22, 'triangle', 0.08),
             warn: () => audioController.playTone(500, 0.05, 'square', 0.06),
             tsfire: () => audioController.playTone(340, 0.04, 'square', 0.06),
+            // #8117 the crawler speaks from behind: arrival is a low skitter
+            // under the field, its guns a heavier report than a turret's —
+            // and WEAR is the shell swinging round, a zip with a clank under it
+            crawlarrive: () => audioController.playSweep(180, 90, 0.2, 'sawtooth', 0.07),
+            crawlfire: () => { audioController.playTone(300, 0.04, 'square', 0.06); audioController.playNoise(0.02, 0.03) },
+            wear: () => { audioController.playSweep(240, 720, 0.1, 'square', 0.07); audioController.playTone(180, 0.05, 'triangle', 0.06, 0.08) },
             // #2934 the duel speaks: its arrival is a hungry two-tone dive,
             // its gun is a sharper report than a turret's, and the crouch
             // before the pass rises like a held breath.
@@ -250,6 +257,7 @@ export default function RType() {
                     converge(8, gs.ship.x + 14 - sx, gs.ship.y, 3)
                     attachFlash = 14
                 }
+                else if (ev === 'wear') bursts(8, (gs.pod ? gs.pod.x : gs.ship.x) - sx, gs.pod ? gs.pod.y : gs.ship.y, 3) // #8117: the flip sparks where the shell wears
                 // seat two (S4): its wrecks and ceremonies read at ITS position
                 else if (ev === 'wingdie') bursts(18, (gs.lastWreckX ?? gs.ship.x) - sx, gs.lastWreckY ?? gs.ship.y, 2)
                 else if (ev === 'wingin') { const w = gs.wing; if (w) bursts(8, w.x - sx, w.y, 3) }
@@ -286,6 +294,7 @@ export default function RType() {
             podQ2 = false
             launchQ = false // #2925 press-latches die with the run
             launchQ2 = false
+            wearQ = false // #8117 the flip is a press too
             setMode('play')
             screen = 'play'
             startBed() // #7730 the fight has its bed from the first tick
@@ -334,9 +343,10 @@ export default function RType() {
         }
 
         const simPad = () => {
-            const p = { left: keys.l, right: keys.r, up: keys.u, down: keys.d, a: keys.f, b: podQ, l: launchQ }
+            const p = { left: keys.l, right: keys.r, up: keys.u, down: keys.d, a: keys.f, b: podQ, l: launchQ, wear: wearQ }
             podQ = false
             launchQ = false // #2925 the throw is a press too — drain the latch
+            wearQ = false // #8117 the flip drains the same way
             return p
         }
 
@@ -370,6 +380,7 @@ export default function RType() {
                 else if (e.kind === 'bitpod') drawBitPod(ctx, e, gs.camX)
                 else if (e.kind === 'duelist') drawDuelist(ctx, e, gs.camX) // #2934
                 else if (e.kind === 'sting') drawSting(ctx, e, gs.camX) // #2937
+                else if (e.kind === 'crawler') drawCrawler(ctx, e, gs.camX) // #8117 the mob from behind
                 else if (e.kind === 'gond') drawGond(ctx, e, gs.camX) // #7981 the ring
             }
             for (const c of gs.caps) drawCap(ctx, c, gs.camX)
@@ -503,6 +514,8 @@ export default function RType() {
             if ((e.code === 'KeyB' || e.code === 'KeyC') && !e.repeat) podQ = true
             // #2925 Options-launch: N/M throw the shield-guns (beside the POD cluster)
             if ((e.code === 'KeyN' || e.code === 'KeyM') && !e.repeat) launchQ = true
+            // #8117 WEAR: T turns the Force around — nose to tail, tail to nose
+            if (e.code === 'KeyT' && !e.repeat) wearQ = true
             // seat two (S4): any press at the seat takes it (drop-in); V relieves
             if (e.code === 'KeyW') { keys2.u = true; takeSeat2() }
             if (e.code === 'KeyA') { keys2.l = true; takeSeat2() }
@@ -565,6 +578,9 @@ export default function RType() {
                     enemies: gs.enemies.length, bullets: gs.bullets.length,
                     missiles: gs.missiles.length, shots: gs.shots.length,
                     pod: gs.pod ? gs.pod.state : '-', podX: gs.pod ? Math.round(gs.pod.x) : 0,
+                    podMount: gs.pod ? (gs.pod.mount === 'tail' ? 'tail' : 'nose') : '-', // #8117 the worn end
+                    crawlers: gs.enemies.filter((e) => e.kind === 'crawler').length, // #8117 mobs from behind
+                    crawlerState: (gs.enemies.find((e) => e.kind === 'crawler') || { state: '-' }).state,
                     p1: gs.p1 ? `${gs.p1.mouth}:${gs.p1.coreHp}` : '-',
                     // #2901 fixtures: the desperation latch and its timer —
                     // hot: 1 latched, 0 cold-and-live, -1 no hull; heat counts
@@ -711,6 +727,10 @@ export default function RType() {
                         const dy = opts.spawnDuelist.y ?? gs.ship.y
                         gs.enemies.push({ id: gs.nextId++, kind: 'duelist', x: gs.ship.x + (opts.spawnDuelist.x ?? DUEL.range), y: dy, baseY: dy, hp: DUEL.hp, t: opts.spawnDuelist.t ?? 0, cd: opts.spawnDuelist.cd ?? DUEL.fireCd, vx: 0, vy: 0, state: opts.spawnDuelist.state || 'hunt', stateT: 0, inv: 0, anim: 0 })
                     }
+                    // #8117 crawler fixture: the mob enters from BEHIND on its own
+                    // clock (spawnCrawler owns the entry geometry), so the fixture
+                    // only picks the lane it climbs in on.
+                    if (opts.spawnCrawler && screen === 'play') spawnCrawler(gs, { y: opts.spawnCrawler.y ?? gs.ship.y })
                     if (opts.p2Port !== undefined && gs.p2) gs.p2.port = opts.p2Port
                     return true
                 },
@@ -720,7 +740,7 @@ export default function RType() {
                 getState: () => [
                     `x ${Math.round(gs.ship.x)} (screen ${Math.round(gs.ship.x - gs.camX)})  y ${Math.round(gs.ship.y)}  cam ${Math.round(gs.camX)}${gs.camLock ? ' LOCK' : ''}`,
                     `score ${gs.score}  hi ${Math.max(hiscore, gs.score)}  lives ${gs.lives}  arm ${gs.ship.weapon}${gs.ship.charge ? ` charge ${gs.ship.charge}` : ''}  inv ${gs.ship.inv}  mode ${gs.mode}`,
-                    `pod ${gs.pod ? `${gs.pod.state} @${Math.round(gs.pod.x - gs.camX)}` : 'none'}  enemies ${gs.enemies.length}  bullets ${gs.bullets.length}  missiles ${gs.missiles.length}  shots ${gs.shots.length}  phase1 ${gs.p1 ? `${gs.p1.mouth} core ${gs.p1.coreHp}/${gs.p1.coreMax}${gs.p1.hot ? ' HOT' : ''} heat ${gs.tick - gs.p1.lockAt}/${HEAT_AT}` : 'field'}`,
+                    `pod ${gs.pod ? `${gs.pod.state}${gs.pod.mount === 'tail' ? ' TAIL' : ' nose'} @${Math.round(gs.pod.x - gs.camX)}` : 'none'}  enemies ${gs.enemies.length}  bullets ${gs.bullets.length}  missiles ${gs.missiles.length}  shots ${gs.shots.length}  crawlers ${gs.enemies.filter((e) => e.kind === 'crawler').length}  phase1 ${gs.p1 ? `${gs.p1.mouth} core ${gs.p1.coreHp}/${gs.p1.coreMax}${gs.p1.hot ? ' HOT' : ''} heat ${gs.tick - gs.p1.lockAt}/${HEAT_AT}` : 'field'}`,
                     `leg ${gs.leg}  bits ${gs.bits.length}${shieldOn(gs) ? ' SHIELD' : ''}  opts ${gs.ship.opts ? `${gs.ship.opts.filter((o) => o.docked).length}/2 docked${gs.ship.opts.some((o) => o.fly) ? ` +${gs.ship.opts.filter((o) => o.fly).length} away` : ''}` : 'none'}  phase2 ${gs.p2 ? `cores ${gs.p2.cores.map((c) => (c.hp <= 0 ? 'DOWN' : `${c.mouth}:${c.hp}`)).join(' ')}${gs.p2.cores.some((c) => c.enraged) ? ' ENRAGED' : ''}  sway ${Math.round(gs.p2.swayOff)}px salvo-port ${gs.p2.port}${gs.p2.dyingT > 0 ? `  WALK ${gs.p2.dyingT} from port ${gs.p2.lastCore}` : ''}` : (gs.leg === 2 ? 'inbound' : '-')}  carriers ${gs.enemies.filter((e) => e.kind === 'bitpod').length}  stings ${gs.enemies.filter((e) => e.kind === 'sting').length}  duels ${gs.enemies.filter((e) => e.kind === 'duelist').length}`,
                     `wing ${gs.wing ? `${gs.wing.out ? 'OUT' : gs.wing.dead ? 'DOWN' : `(${Math.round(gs.wing.x - gs.camX)},${Math.round(gs.wing.y)})`}  lives ${gs.wing.lives}  ${gs.wing.human ? 'HUMAN' : 'CPU'}  arm ${gs.wing.weapon}  pod ${gs.wing.pod ? gs.wing.pod.state : 'none'}  bits ${gs.wing.bits.length}` : 'off'}  p1out ${gs.ship.out ? 'yes' : 'no'}`,
                     `screen ${screen}  paused ${pausedRef.current}`,
@@ -731,6 +751,7 @@ export default function RType() {
                     { label: 'GIVE LASER', run: () => { gs.ship.weapon = 'laser'; return 'laser lance armed' } },
                     { label: 'GIVE POD', run: () => { if (!gs.pod) gs.pod = { id: gs.nextId++, state: 'attached', x: gs.ship.x + POD.noseX, y: gs.ship.y }; return gs.pod.state === 'attached' ? 'force pod on the nose' : 'pod already riding' } },
                     { label: 'POD OUT/IN', run: () => { if (!gs.pod) return 'no pod — GIVE POD first'; gs.pod.state = gs.pod.state === 'attached' ? 'fly' : 'return'; return `pod → ${gs.pod.state}` } },
+                    { label: 'WEAR TAIL/NOSE', run: () => { if (!gs.pod) return 'no pod — GIVE POD first'; if (gs.pod.state !== 'attached') return 'the shell is away — recall it first'; gs.pod.mount = gs.pod.mount === 'tail' ? 'nose' : 'tail'; gs.events.push('wear'); return gs.pod.mount === 'tail' ? 'the Force rides the TAIL — rear lead plugs' : 'the Force rides the nose' } },
                     { label: 'GIVE BITS', run: () => { if (shieldOn(gs)) return 'shield already up'; while (gs.bits.length < 4) gs.bits.unshift({ id: gs.nextId++ }); return shieldOn(gs) ? 'shield — four bits orbiting' : 'bits chained' } },
                     { label: 'TO PHASE-2', run: () => { window.__rTest.setup({ toPhase2: true }); return 'the twin-core fortress looms' } },
                     { label: 'TO DOBK', run: () => { window.__rTest.setup({ toDobk: true }); return 'the bridgehead — something enormous walks in' } },
@@ -739,6 +760,7 @@ export default function RType() {
                     { label: 'OPEN VENTS', run: () => { if (!gs.p2) return 'no fortress on screen — TO PHASE-2 first'; window.__rTest.setup({ openVents: true }); return 'both vents gape' } },
                     { label: 'SPAWN BIT POD', run: () => { window.__rTest.setup({ spawnBitPod: { y: Math.round(gs.ship.y) } }); return 'a bit carrier closes in — feed it fire' } },
                     { label: 'SPAWN DUELIST', run: () => { window.__rTest.setup({ spawnDuelist: { y: Math.round(gs.ship.y) } }); return 'a crimson hunter takes the stand-off — it is hunting YOU' } },
+                    { label: 'SPAWN CRAWLER', run: () => { window.__rTest.setup({ spawnCrawler: { y: Math.round(gs.ship.y) } }); return 'something crawls in from BEHIND — the nose cannot answer it' } },
                     { label: 'SPAWN VOLLEY', run: () => { window.__rTest.setup({ spawnVolley: true }); return 'three marked rounds cross the yard — leave the line' } },
                     { label: 'GIVE DOUBLE', run: () => { window.__rTest.setup({ giveDouble: true }); return 'twin vulcan — one press, two rounds' } },
                     { label: 'GIVE SPEED UP', run: () => { window.__rTest.setup({ giveSpeed: (gs.ship.spd || 0) + 1 }); return `speed ${Math.min(2, (gs.ship.spd || 0))} — the stick answers quicker` } },
@@ -759,7 +781,7 @@ export default function RType() {
             })
             exposeGame({
                 id: 'r-type',
-                buttons: ['left', 'right', 'up', 'down', 'a', 'b', 'l'],
+                buttons: ['left', 'right', 'up', 'down', 'a', 'b', 'l', 'wear'], // #8117 the flip joins the contract
                 reset: (seed) => {
                     gs = makeGame(seed >>> 0)
                     enableCoop(gs) // the shipped default: co-op from tick one
@@ -771,11 +793,12 @@ export default function RType() {
                     podQ2 = false
                     launchQ = false // #2925
                     launchQ2 = false
+                    wearQ = false // #8117
                     screen = 'play'
                     setMode('play')
                 },
                 tick: (pad) => {
-                    step(gs, { left: !!pad.left, right: !!pad.right, up: !!pad.up, down: !!pad.down, a: !!pad.a, b: !!pad.b, l: !!pad.l })
+                    step(gs, { left: !!pad.left, right: !!pad.right, up: !!pad.up, down: !!pad.down, a: !!pad.a, b: !!pad.b, l: !!pad.l, wear: !!pad.wear })
                     drain()
                 },
                 state: () => ({
@@ -826,7 +849,7 @@ export default function RType() {
                 (established by Double Dragon/PoP/Excitebike — still ONE pad, Jon's
                 no-second-pad rule), dispatching the exact KeyN the keyboard path
                 already hears. With no orbs aboard the press is silence, per law. */}
-            <VirtualControls visible={mode === 'play' && !paused} secondAction={{ label: 'POD', code: 'KeyB' }} thirdAction={{ label: 'THROW', code: 'KeyN' }} />
+            <VirtualControls visible={mode === 'play' && !paused} secondAction={{ label: 'POD', code: 'KeyB' }} thirdAction={{ label: 'THROW', code: 'KeyN' }} fourthAction={{ label: 'WEAR', code: 'KeyT' }} />
         </div>
     )
 }
