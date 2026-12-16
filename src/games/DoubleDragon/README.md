@@ -540,7 +540,7 @@ to survive the phone:
   reads — the friend who left knows they left; the flare names the moment,
   the tag names the state. No change is the answer, on the record.
 
-#7775 roster gaps 2-5 (forge) — Linda, Roper and Mibobo walk in:
+#7775 roster gaps 2-5 (forge) — Linda, Roper, Mibobo and Jeff walk in:
 
 - **The whip woman answers the alarm (site wave 2).** Linda carries her own
   leather — `hasWhip` is hers at spawn, the wave table never says it — and
@@ -561,11 +561,27 @@ to survive the phone:
   cousin — the charge windup, the shoulder dash and the giant-family grab in
   a 0.95 px/t green frame worth 1500. The hideout pairs him with a BARE
   Williams: the proven giant pairing's shape, in the green man's hands.
+- **The rival copies (JEFF).** Jeff is the arcade's copy-cat — the biggest
+  AI item on the shelf. The read is the buffer: the newest bare strike
+  (either seat, punch or kick — the prop verbs, the spin and the steel never
+  enter it) stays copyable for a beat, and an engaged Jeff answers it with
+  the SAME move after a human reaction (`CFG.jeffMirror`: react 10 ticks,
+  window 80, range 44, cool 70). The buffer is spent on the answer — one
+  copy per strike — and the answer rides the existing windup(12)→attack
+  pipeline, so the bare-hand hit law and the depth-dodge hold verbatim:
+  leave the belt axis during his windup and the copied strike whooses past.
+  He fights CLEAN — the grab law never touches him (the grapple game is
+  absent; the "breaks your grabs" answer rides the grapple family's own
+  session). The hideout pairs him with a BARE Williams in the proven
+  pairing's shape, between the giant and the lieutenant. Original look per
+  docs/ART.md — deep violet gi, black belt, a color no one else on the
+  board wears; 1.06 scale, 1.2 knock mass.
 - **The yard stops fielding generic pairs (#7775 gap 2).** The hideout's
   mid-waves answer with the roster's named hands — whip woman leads, the
-  heavy fetches, the green giant clears — five waves now, and the duel and
-  Willy keep their places exactly (#7745's ending stands; the rescue gate
-  reads the table's length, not a number).
+  heavy fetches, the green giant clears, the rival walks the middle with
+  him — six waves now, and the duel and Willy keep their places exactly
+  (#7745's ending stands; the rescue gate reads the table's length, not a
+  number).
 - **The brain learns the new reads — and three old lies.** The autopilot
   answers the heavy's `aim` at hoist range and the heavy drum's slow walk
   like any cast. But the winnable sweep bled three honest-brain gaps out of
@@ -589,7 +605,7 @@ to survive the phone:
 
 ```bash
 npm run dev -- --port 5173 --strictPort   # one terminal
-npm run ddragoncheck                    # 362 checks: boots, laws, casters, duel, rescue, co-op seats, personality (guardian/release/cadence), p2 pad seat, stage pill (#7755: table names all four chapters + pixel-exact decode + unknown-stage fallback), yard art (cast/swarf/drip), partner read (glint/relief/flair/jab/wobble/ropes-phase), the opening movie (gates/story-order/curtain-hash/skip/grace + #2897 flash/hold/straggler pins and settle/flash/box/jitter/stride pixel legs), weight-true knockback (ladder/mass/depth/outward/wood/bounds/shove/hash), #2889 tells (chevron geometry/reach/shimmer, strut drift curve, KO squash gate/ease, relief clock + 2P-tag ink, phone-mix source-law, + browser legs for every tell), #2942 phone-scale QA (strut cut-continuity + edge clamp, chevron non-fuse at dock zoom, tag-blink duty, squash beat width, offline-rendered mix dB), #2944 carrier rotation (escalation order, whip/stick reach + depth, airborne + point-blank folds, telegraph beat, KO payout, hash truth, brain reads the loop, heard telegraphs), #3005 idle seat hand-back (threshold 299→300, nudge-holds-at-4s, stream re-seat + steering after resume, never-held seats, fallen-seat edge, hash purity, + a real-key browser leg seat→silence→CPU→grey ink→re-seat), #3007 hand-back phone pass (arm geometry/plates/ink-lum pins, 4.5-s thinking nudge, seat-join grammar, + browser legs: frozen-scene grey contrast native & binned, offline seatBack-vs-burst dB, P2-BACK banner on a live re-seat), #7775 roster (Linda/Roper/Mibobo: wave tables, the whip law verbatim, the fetch-hoist-heave chain, the giant-family charge + grab, the brain's three laws — plus cabinet legs on a ?solo=1 street where the CPU seat can't steal the wave), winnable, browser legs
+npm run ddragoncheck                    # 402 checks: boots, laws, casters, duel, rescue, co-op seats, personality (guardian/release/cadence), p2 pad seat, stage pill (#7755: table names all four chapters + pixel-exact decode + unknown-stage fallback), yard art (cast/swarf/drip), partner read (glint/relief/flair/jab/wobble/ropes-phase), the opening movie (gates/story-order/curtain-hash/skip/grace + #2897 flash/hold/straggler pins and settle/flash/box/jitter/stride pixel legs), weight-true knockback (ladder/mass/depth/outward/wood/bounds/shove/hash), #2889 tells (chevron geometry/reach/shimmer, strut drift curve, KO squash gate/ease, relief clock + 2P-tag ink, phone-mix source-law, + browser legs for every tell), #2942 phone-scale QA (strut cut-continuity + edge clamp, chevron non-fuse at dock zoom, tag-blink duty, squash beat width, offline-rendered mix dB), #2944 carrier rotation (escalation order, whip/stick reach + depth, airborne + point-blank folds, telegraph beat, KO payout, hash truth, brain reads the loop, heard telegraphs), #3005 idle seat hand-back (threshold 299→300, nudge-holds-at-4s, stream re-seat + steering after resume, never-held seats, fallen-seat edge, hash purity, + a real-key browser leg seat→silence→CPU→grey ink→re-seat), #3007 hand-back phone pass (arm geometry/plates/ink-lum pins, 4.5-s thinking nudge, seat-join grammar, + browser legs: frozen-scene grey contrast native & binned, offline seatBack-vs-burst dB, P2-BACK banner on a live re-seat), #7775 roster (Linda/Roper/Mibobo/Jeff: wave tables, the whip law verbatim, the fetch-hoist-heave chain, the giant-family charge + grab, the rival's mirror law — react/window/cool gates, the buffer spent on the answer, the clean fight — plus the brain's three laws and cabinet legs on a ?solo=1 street where the CPU seat can't steal the wave), winnable, browser legs
 npm run ddragoncheck -- --mutant     # depth/charge/blade-blind, barrel-ghost, rescue-blind, ally-blind, seat-blind, guardian-deaf, grip-permanent, cadence-mirror, seat-swap, same-phase, street-on, shimmer, chain-frozen, glint-deaf, flair-dead, movie-frozen, skip-deaf, crime-unnamed, curtain-stuck, straggle-gone, knock-flat, bounds-off, glint-flat, strut-frozen, strut-pop, squash-missing, tag-deaf, mix-clash, leather-short, carrier-thrift, escalation-flat, loop-cheap, idle-deaf, no-resume, grey-thin, reseat-blind, seat-deaf, pill-blind, linda-plain, roper-coward, mibobo-flat, roper-dead, whip-dead must go RED (named)
 CONTRACT_ONLY=double-dragon npm run contractcheck   # window.__game contract leg
 ```
@@ -625,15 +641,19 @@ of nightly 44762398189).
   fallback) and the pixels (drawHud rendered per stage, the pill zone decoded
   back against FONT glyph for glyph). `pill-blind` puts the fourth chapter back
   on the first chapter's tag and the pin names it.
-- **OPEN — two of the arcade's Black Warriors never walked**: Jeff (the rival
-  martial artist who copies the dragons' moves and breaks your grabs) and the
-  Zack/Jack Abobo twins. **STRUCK — shipped this session (#7775)**: Linda (the
-  whip woman — her leather is hers from spawn day), Roper (the heavy-thrower —
-  drums, rocks and crates hauled overhead and heaved down the lane) and
-  Mibobo (the fast green Abobo — the family's charge and grab) join the board;
-  the hideout's mid-waves answer with the roster's named hands instead of
-  generic Williams pairs, and Walnuts Street stays the learning stage. Jeff —
-  the biggest AI item on the shelf — is the next session's.
+- **OPEN — the Abobo twins never walked**: Zack and Jack, the last of the
+  scout's named six. **STRUCK — shipped across #7775**: Linda (the whip
+  woman — her leather is hers from spawn day), Roper (the heavy-thrower —
+  drums, rocks and crates hauled overhead and heaved down the lane), Mibobo
+  (the fast green Abobo — the family's charge and grab) and JEFF, THE RIVAL
+  (the copy-cat — he answers the dragons' bare strikes with their own moves
+  after a human reaction; one copy per strike, the buffer spent on the
+  answer) join the board; the hideout's mid-waves answer with the roster's
+  named hands instead of generic Williams pairs, and Walnuts Street stays
+  the learning stage. The scout's "breaks your grabs" has no referent yet —
+  our grapple game is absent (the gap below); Jeff fights CLEAN (the grab
+  law never touches him), and the break-free answer rides the grapple
+  family's own session.
 - **PARTLY CLOSED by #7775 gap 3 — the weapon table is three deep where the
   arcade had seven**: knife, dynamite, bat, whip, carton, drum, rock — heavy
   objects picked up and thrown (barrels and rocks roll, crates bounce), and a

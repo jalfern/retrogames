@@ -1438,6 +1438,11 @@ const PAL = {
     linda: { head: '#c98d5e', body: '#7a2f44', trim: '#521e2e', legs: '#2c2f3c', shoes: '#1c1e26', band: null },
     roper: { head: '#c98d5e', body: '#8a6a3a', trim: '#5f4626', legs: '#3a3529', shoes: '#20242c', band: null },
     mibobo: { head: '#6a4a2c', body: '#3f7a38', trim: '#26521f', legs: '#1e2e1c', shoes: '#121a10', band: '#5aa04a' },
+    // JEFF the rival (#7775) wears the one colour the yard has never worn —
+    // a deep violet gi over darker violet, black belt, bare head: a fellow
+    // fighter's read, not rank-and-file (the dragons' white stays theirs, the
+    // crowd's green stays the crowd's). Original per docs/ART.md.
+    jeff: { head: '#c08a58', body: '#4a3568', trim: '#2e2140', legs: '#42305e', shoes: '#1c1e26', band: null },
 }
 
 // #7179 QA art pass: hex tint helper — a 1px highlight/shadow strip turns the
@@ -1607,6 +1612,13 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
         R(-5 + hx, -32 + bob, 10, 2, '#4a3423')                       // pushed back + a workman's brow
         R(-5 + hx, -30 + bob, 10, 1, '#3a2a1c')
         R(-4 + hx, -26 + bob, 8, 2, SKIN_D)
+    }
+    if (pal === PAL.jeff) {      // #7775: the rival's gi — the crossed collar
+        R(-4 + hx, -22 + bob, 2, 4, pal.trim)                         // and the black belt are
+        R(1 + hx, -22 + bob, 2, 4, pal.trim)                          // the read; the head stays
+        R(-2 + hx, -19 + bob, 3, 2, pal.trim)                         // bare (no band, no cap)
+        R(-5 + hx, -13 + bob, 10 + 2 * bulk, 2, '#17151f')
+        R(-1 + hx, -13 + bob, 2, 3, '#0e0d14')
     }
     if (pal === PAL.foreman) {   // #7365: hard hat (crown, band, front brim) + grey stubble
         R(-5 + hx, -33 + bob, 10, 2, pal.band)
@@ -1945,7 +1957,9 @@ export function drawEnemy(ctx, e, camX) {
     const def = { williams: 1, amon: 1.12, abobo: 1.38, duel: 1.18, chief: 1.22, foreman: 1.15, vance: 1.17, willy: 1.2,
         // #7775 the roster: the whip woman a shade above the grunt, the
         // heavy a cut under the giant, the green giant between his two selves
-        linda: 1.02, roper: 1.3, mibobo: 1.34 }[e.kind]
+        linda: 1.02, roper: 1.3, mibobo: 1.34,
+        // #7775 the rival: an athlete's build — a shade over the whip woman
+        jeff: 1.06 }[e.kind]
     let pose = 'walk'
     if (e.state === 'idle') pose = 'idle'
     else if (e.state === 'windup') pose = 'windup'

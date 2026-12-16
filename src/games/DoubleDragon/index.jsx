@@ -252,6 +252,13 @@ export default function DoubleDragon() {
                 audioController.playSweep(500, 220, 0.08, 'triangle', 0.06)
                 audioController.playTone(148, 0.05, 'square', 0.05, 0.02)
             },
+            // #7775: the rival's answer — a crisp reply-whoosh an octave over
+            // the dragons' own: the copied move is HEARD coming, and it is not
+            // their voice.
+            jeff_mirror: () => {
+                audioController.playSweep(760, 320, 0.09, 'triangle', 0.07)
+                audioController.playTone(210, 0.05, 'square', 0.05)
+            },
             blade_wood: () => { audioController.playTone(120, 0.05, 'square', 0.12); shake = Math.max(shake, 2) },
             blade_hit: () => { audioController.playSweep(300, 60, 0.3, 'sawtooth', 0.16); shake = Math.max(shake, 4) },
             rope: () => audioController.playNoise(0.05, 0.08),
@@ -785,7 +792,7 @@ export default function DoubleDragon() {
                     if (opts.willy) {
                         if (gs.stage !== 4) enterStage4(gs)
                         gs.billy.x = gs.camX + 180
-                        // #7775: the yard runs five waves now — Willy is the LAST
+                        // #7775: the yard runs six waves now — Willy is the LAST
                         // of them; clearing him opens the ropes (rescueReady reads
                         // the table's length, never a hardcoded index).
                         gs.waveIdx = WAVES_S3.length - 1; gs.waveActive = true; gs.camLock = true
@@ -805,9 +812,12 @@ export default function DoubleDragon() {
                         gs.enemies.push({ id: gs.nextId++, kind: 'roper', x: gs.billy.x + 90, y: gs.billy.y, face: -1, hp: 9, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false })
                         if (gs.barrels.length === 0) gs.barrels.push({ id: 97, x: gs.billy.x + 55, y: gs.billy.y, hp: 3, shake: 0 })
                     }
+                    if (opts.jeff) {
+                        gs.enemies.push({ id: gs.nextId++, kind: 'jeff', x: gs.billy.x + 70, y: gs.billy.y, face: -1, hp: 11, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, hasWhip: false, castCooldown: 0, attackCooldown: 40, inv: 0, spinHit: false, mirrorCool: 0 })
+                    }
                     if (opts.warp === 'marian') {
                         if (gs.stage !== 4) enterStage4(gs)
-                        // #7745: the yard's waves run five deep now (#7775) — the ropes
+                        // #7745: the yard's waves run six deep now (#7775) — the ropes
                         // wait for the leader's wave, so the doorstep opens past it.
                         gs.waveIdx = WAVES_S3.length; gs.waveActive = false; gs.camLock = false
                         gs.enemies.length = 0
@@ -888,6 +898,7 @@ export default function DoubleDragon() {
                     { label: 'TO LINDA', run: () => { window.__ddTest.setup({ linda: true }); return 'the whip woman steps in — leather at her hip' } },
                     { label: 'TO ROPER', run: () => { window.__ddTest.setup({ roper: true }); return 'the heavy-thrower fetches the nearest prop' } },
                     { label: 'TO MIBOBO', run: () => { window.__ddTest.setup({ mibobo: true }); return 'the green giant clears the lane' } },
+                    { label: 'TO JEFF', run: () => { window.__ddTest.setup({ jeff: true }); return "the rival steps in — strike near him and he copies it" } },
                     { label: 'TO MARIAN', run: () => { window.__ddTest.setup({ warp: 'marian' }); return 'the duel is won — the ropes await' } },
                     { label: 'TO THE DUEL', run: () => { window.__ddTest.setup({ warp: 'marian', duel: true }); return 'Williams himself steps into the light' } },
                     { label: 'FREE MARIAN', run: () => { window.__ddTest.setup({ warp: 'marian', marianFree: true }); return 'ropes cut — the cheer' } },
