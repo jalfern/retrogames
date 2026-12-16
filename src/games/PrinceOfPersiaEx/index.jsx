@@ -198,11 +198,14 @@ const PrinceOfPersiaExGame = () => {
                 else if (ev.type === 'drop') audioController.playSweep(400, 220, 0.1, 'triangle', 0.06)
                 // the flasks (stage 3 slice 1 of #7243): a glug for every drink,
                 // then the verdict — a bright note for red, a rising pair for
-                // the big flask, a sickly fall for the blue one
+                // the big flask, a sickly fall for the blue one, and (stage 6
+                // of #8201) a sinking sine for the violet one — the world turns
+                // over under it
                 else if (ev.type === 'flask') {
                     audioController.playSweep(150, 210, 0.07, 'triangle', 0.08)
                     if (ev.kind === '+') { audioController.playTone(660, 0.09, 'square', 0.09); audioController.playSweep(660, 1180, 0.24, 'triangle', 0.08) }
                     else if (ev.kind === 'b') audioController.playSweep(320, 70, 0.36, 'sawtooth', 0.11)
+                    else if (ev.kind === 'u') audioController.playSweep(660, 110, 0.5, 'sine', 0.1)
                     else audioController.playTone(784, 0.11, 'square', 0.09)
                 }
                 else if (ev.type === 'hurt') audioController.playSweep(300, 120, 0.22, 'sawtooth', 0.12)
@@ -430,6 +433,9 @@ const PrinceOfPersiaExGame = () => {
                     music: trackFor(g),
                     // stage 2b: the duel's visible state for the browser driver
                     strikeT: g.p.strikeT, block: g.p.block,
+                    // stage 6 of #8201: the upside-down's turn, ticks left — the
+                    // browser driver watches the court turn over at the Guard Post
+                    flip: g.p.flip,
                     guards: g.guards.map((gd) => ({ state: gd.state, hp: gd.hp, dead: gd.dead, x: +gd.x.toFixed(1), windT: gd.windT })),
                 }),
                 hash: () => stateHash(g),
@@ -505,7 +511,7 @@ const PrinceOfPersiaExGame = () => {
         const unmountDbg = mountDbg({
             title: 'PRINCE OF PERSIA EX',
             getState: () => [
-                `status=${g.status} level=${g.levelIndex} hp=${g.p.hp}/${g.p.maxHP} clock=${clockText(g)}`,
+                `status=${g.status} level=${g.levelIndex} hp=${g.p.hp}/${g.p.maxHP} clock=${clockText(g)} flip=${g.p.flip}`,
                 `pos=${g.p.x.toFixed(1)},${g.p.y.toFixed(1)} vx=${g.p.vx.toFixed(2)} vy=${g.p.vy.toFixed(2)} state=${g.p.state}`,
                 `hang=${g.p.state === 'hang' ? `${g.p.hangCol},${g.p.hangRow}` : '-'} clip=${anim.clip} facing=${g.p.facing}`,
                 `events=${g.events.length} attract=${attract ? 'y' : 'n'}`,

@@ -139,9 +139,10 @@ the last door.
   lost; at zero, death by poison — it sits where a walker drinks it). One of
   each on a court's walkable row: Night Court teaches, Moon Terrace rewards,
   Guard Post kills. The parse throws when a flask has no floor under it — the
-  same law as P, E and G. The flasks' other brothers are honest cuts of this
-  slice: EX's grid is one floor thick with no water, so `f` (fire aura) and `u`
-  (water reverse) have no EX home yet.
+  same law as P, E and G. The flasks' other brothers were honest cuts of this
+  slice — the EX cut note here long mislabeled them (the rebuild's `f` is the
+  slow-fall, `u` the upside-down; neither touches water). #8201's stage 6 landed
+  `u`; `f` stays cut for its true reason — see the honest-gaps note below.
 - `sim.js` — the pickup geometry verbatim from the 1989 rebuild: an 18 px grab
   radius (BODY_W/2 + 8) and a one-floor row window (`|stand − pot.r| ≤ 1`),
   **no ground check** — a fall into the range drinks in the air. The effects
@@ -522,10 +523,50 @@ scheduled jaws.
   hearts and still ends at full health; the brain clears the throne room
   unhit with the phase live (popexcheck's champion pins, unchanged).
 
+## Stage 6 of #8201 — the upside-down flask
+
+The 1989 set's turn, ported from the untouched rebuild (`src/games/PrinceOfPersia/`):
+drink the violet flask and the court turns over for `FLIP_TICKS` (600 — the
+rebuild's `flipDur`) ticks. It is **sight-only**: the sim keeps the count and
+nothing else; the physics never know it, so the brain's measured hops and the
+champion runs stand unchanged.
+
+- `sim.js` — `FLIP_TICKS: 600`, `p.flip` on the body, the drink branch
+  (`pot.type === 'u'` sets the count, the event fires, the flask empties,
+  `drinkT` rides as ever), the countdown in `step`, `flip` in `stateHash` (the
+  harness can watch the turn from outside), and the reset law: death and the
+  advance regenerate the body, so the turn never rides either.
+- `levels.js` — the legend's `u` glyph, parsed with the flask floor law. The
+  Guard Post carries it at col 27, three columns before the guard: the
+  rebuild's L1 stands its `u` on the same ground-floor row as its green guard,
+  and EX's Guard Post floor is whole by that court's law — the turned-over
+  world never punishes the footing. The old cut note here mislabeled the
+  rebuild's potions (`f`/`u` as "fire aura"/"water reverse"); corrected — the
+  rebuild's legend says `f` slow-fall, `u` upside-down, and neither touches
+  water.
+- `art.js` — the turn's scope is the court: `drawScene` wraps everything after
+  `drawSky` in a save/rotate/restore while `p.flip > 0`, so the masonry, the
+  prince, the guard and the torches hang from the sky — the sky gradient itself
+  stays upright (the rebuild's law). `drawHUD` is outside the turn: the hearts
+  and the hour stay upright with an `UPSIDE-DOWN` label bottom-right in the
+  flask's violet (`#c060e0` — the rebuild's `FLASK_INK.u`), and `drawFlasks`
+  paints `u` in that violet.
+- `index.jsx` — the drink sting (`playSweep(660 → 110 Hz, 0.5 s, sine)` — a
+  fall that isn't), `probe().flip` for the browser driver, the DebugKit `flip=`
+  token. `contractState` deliberately untouched: the turn is not contract
+  state, it is sight.
+- **Measured.** 13c's twelve pins: the drink fills the turn at full length;
+  the countdown drains one tick at a time to zero while the prince lives; the
+  sight-only law — two identical runs, one carrying the turn, position,
+  velocity, health and state identical to the tick while the hash differs; the
+  shaft takes the turned prince and the restarts (death and advance) drop the
+  count; the brain drinks the upside-down on its route and still clears the
+  Guard Post unhit with the turn live.
+
 ## Verify
 
 ```bash
-npm run popexcheck     # 294 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 306 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
                        # grab, spike flank and crown, solid-but-lethal), the
                        # duel (telegraph, parry, riposte, the body wall, the
@@ -577,14 +618,19 @@ npm run popexcheck     # 294 pins: boots, the rules, the fall tiers, the hour,
                         # the beat and its etiquette wake, one phase per
                         # fight, the guards that never phase, the full duel's
                         # single flip at full health, the hash watching the
-                        # phase), all twelve courts winnable by
+                        # phase), the upside-down pins (the drink at full
+                        # length, the countdown, the sight-only twin-run law,
+                        # the hash watching the turn, the restarts dropping
+                        # it, the brain drinking and clearing unhit), all
+                        # twelve courts winnable by
                         # the brain, the full run to won on one clock at full
                         # health, deterministic to the hash, the animation
                         # system, the determinism grep
 npm run contractcheck -- prince-of-persia-ex   # the __game contract drives it
 npm run popexplay      # advisory browser drive: the shaft and spike deaths and
                        # the whole duel in real keys — parry, riposte, the
-                       # fallen post clearing the court
+                       # fallen post clearing the court — and the Guard Post's
+                       # violet flask turning the court under the upright HUD
 ```
 
 `popexcheck` is proven able to fail: breaking `FALL_HURT` (2 → 99) reddens
@@ -603,7 +649,10 @@ the throne door (the boss-gate clause removed from the exit check) reddens
 "the throne stays shut while the vizier lives"; restoring it greens the suite.
 Stage 5b adds its own: lifting the fury (`JAFFAR_PHASE2_HP` 3 → 6, so the
 flip fires on the first cut) reddens six of the fury pins; restoring it
-greens the suite.
+greens the suite. Stage 6 adds its own: neutralising the drink branch
+(`p.flip = CFG.FLIP_TICKS` → `0`) reddens "the drink fills the turn" and "the
+brain drinks the upside-down on its route"; setting `FLIP_TICKS` to 599
+reddens the drink pin's length law; restoring both greens the suite.
 
 ## Honest gaps (stage 5b of #8189)
 
@@ -614,14 +663,19 @@ greens the suite.
   Jaffar is two selves: six hearts at the standing grammar, then the fury at
   three hearts (stage 5b — the cancelled blade, the rage beat, the short
   fuse, the quick pace; one flip per fight, the guards' never). What the
-  throne room still lacks is set-dressing beyond torch and banner, and the
-  fire and water flasks (`f`, `u`) remain honest cuts until the grid has
-  water to fall into. The gallery and the no-escape court
+  throne room still lacks is set-dressing beyond torch and banner. The
+  upside-down flask (`u`) landed with stage 6 of #8201 — the Guard Post's
+  violet drink turns the court for FLIP_TICKS under an upright HUD, the
+  rebuild's L1 pairing with its guard. The slow-fall (`f`) stays cut for its
+  true reason, not the cut note's: EX's one-floor-thick grid has no counted
+  lethal fall (the tallest reachable drop is Night Court's two-floor ledge —
+  bleed, not death; FALL_DEATH is three floors), and levG gravity would
+  un-price the brain's measured hops. The gallery and the no-escape court
   landed with stage 4 slice 4; the magic mirror with stage 3 slice 3 (THE
   HALL OF GLASS: walk in, the far side takes you, once per court entry, the
   pillar barring the corridor behind); the room-flip chains (two rooms per
   court) with slice 2; the sword and the first duel with 2b; the flasks
-  (`r`, `+`, `b`) with slice 1.
+  (`r`, `+`, `b`) with slice 1, the upside-down (`u`) with stage 6 of #8201.
 - **Two guards, one field.** The duel etiquette landed with stage 4 slice 4 —
   the gallery is its first field (the closest guard duels, the other escorts
   at the standoff, promotion on the fall, the wind committed). The full level

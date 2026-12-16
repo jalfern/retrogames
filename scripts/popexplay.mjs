@@ -7,7 +7,8 @@
 // kills him and clears the post; then the twelfth: the vizier's bed waking
 // near him, the telegraph at his pace, the parry and one gated cut — with
 // zero page errors and screenshots for the eye — and the fury at three
-// hearts: three cuts, the 'rage' beat in the browser.
+// hearts: three cuts, the 'rage' beat in the browser — and the Guard Post's
+// upside-down flask turning the court under an upright HUD.
 // Needs `npm run dev` (or POPEX_URL).
 import { launch, openGame, Report, opt } from './lib/harness.mjs'
 
@@ -188,6 +189,42 @@ for (let i = 0; i < 200 && !postCleared; i++) {
 await page.keyboard.up('ArrowRight')
 r.check('the fallen post clears the court', postCleared, `status=${p.status} level=${p.level}`)
 await page.screenshot({ path: 'scripts/.shots/popex-post-cleared.png' })
+
+// 6c. #8201: the upside-down flask — the Guard Post's walk-row drink turns
+// the court in the browser too. Real keys east along the walk row (the blue
+// flask on the way is the poison — the prince takes it, as the faithful walk
+// does), the probe watches the count, and the frame shows the inverted court
+// under an upright HUD.
+await page.evaluate(() => window.__popexTest.goto(2))
+await page.waitForTimeout(250)
+p = await probe()
+r.check('the driver reaches the guard post for the flask', p.level === 2 && p.status === 'play', `level=${p.level}`)
+await page.keyboard.down('ArrowRight')
+let turned = false
+// the low ledge at cols 10–11 breaks the walk (the court's own comment: "a
+// low ledge breaks the walk so the duel is not a straight line") — hop it
+// whenever the prince stalls against it
+let lastX = -1
+let stuck = 0
+for (let i = 0; i < 500 && !turned; i++) {
+    await page.waitForTimeout(50)
+    p = await probe()
+    turned = p.flip > 0
+    if (!turned) {
+        stuck = Math.abs(p.x - lastX) < 1 ? stuck + 1 : 0
+        lastX = p.x
+        if (stuck > 8) {
+            await page.keyboard.down('Space')
+            await page.waitForTimeout(80)
+            await page.keyboard.up('Space')
+            stuck = 0
+        }
+    }
+}
+await page.keyboard.up('ArrowRight')
+r.check('the violet flask turns the court — the probe watches the count', turned && p.flip > 500, `flip=${p.flip}`)
+r.check('the turn is sight-only — the prince still runs', p.onGround && p.vx > 0, `state=${p.state} vx=${p.vx.toFixed(1)}`)
+await page.screenshot({ path: 'scripts/.shots/popex-flip.png' })
 
 // 6b. the twelfth court: the vizier — the waking bed, the telegraph at his
 // pace, the parry and one cut of his six (the full duel is the Node audit's;

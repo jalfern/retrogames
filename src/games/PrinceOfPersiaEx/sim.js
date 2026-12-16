@@ -95,12 +95,20 @@ export const CFG = {
     STRIKE_LUNGE_T: 10,
     STRIKE_REACH: 44,
     // ---- stage 3 slice 1 of #7243: the flasks (the 1989 rebuild, ported) ------
-    // Three of the rebuild's five potions land here: 'r' red (one heart back,
+    // Four of the rebuild's five potions land here: 'r' red (one heart back,
     // capped), '+' large red (a heart AND a max-heart — the reward), 'b' blue
-    // poison (a heart lost; at zero, death by poison). The rebuild's 'f'
-    // (fire aura) and 'u' (water reverse) are honest cuts — the EX grid is one
-    // floor thick and has no water for them to live in. drinkT is animation-
-    // only, as in the rebuild: drinking never locks the input.
+    // poison (a heart lost; at zero, death by poison), and — stage 6 of #8201 —
+    // 'u' upside-down (the rebuild's flipDur: the whole court turns over for
+    // FLIP_TICKS ticks while the HUD stays upright; the turn is sight-only,
+    // the physics never know it — the rebuild's sim only sets and decrements
+    // flip, its art rotates the scene). The rebuild's 'f' is slow-fall, not a
+    // fire aura, and it stays an honest cut: EX's grid is one floor thick — the
+    // tallest reachable fall is the Night Court's two-floor ledge, a bleed,
+    // never the counted death FALL_DEATH asks of — so there is no killing drop
+    // for levitation to soften, and its levG gravity would un-price the brain's
+    // measured hops. Its home comes with the full level set's verticality.
+    // drinkT is animation-only, as in the rebuild: drinking never locks input.
+    FLIP_TICKS: 600,        // the rebuild's flipDur — the upside-down's turn length
     DRINK_TICKS: 26,
     FLASK_REACH: 8,        // px of grab slack past the body half-width (rebuild: HW + 8)
     MIRROR_REACH: 24,      // px of glass reach from the mirror's centre (the rebuild's mirrorReach, verbatim)
@@ -174,6 +182,7 @@ export function makeGame(levelIndex = 0, opts = {}) {
             hp: opts.hp ?? CFG.startHP,
             maxHP: opts.maxHP ?? CFG.startHP,
             drinkT: 0,
+            flip: 0,                 // stage 6 of #8201: the upside-down's turn, ticks left (sight-only)
             jumpHeld: false,
             deathReason: null,
             // stage 2b: the second verb. strikeT counts the swing's elapsed
@@ -1117,6 +1126,7 @@ export function step(g, inp = {}) {
     if (p.hurtT > 0) p.hurtT--
     if (p.grabCD > 0) p.grabCD--
     if (p.drinkT > 0) p.drinkT--
+    if (p.flip > 0) p.flip--
 
     // stage 2b: the second verb. Strike is edge-triggered (X / B) and roots
     // the prince; Block is the grounded Up stance — held inside the guard's
@@ -1208,6 +1218,9 @@ export function step(g, inp = {}) {
                     p.hp -= 1
                     if (p.hp <= 0) die(g, 'poison')
                 }
+                // stage 6 of #8201: the upside-down — the rebuild's flip law,
+                // verbatim: the turn is the art's; the sim only keeps the count
+                else if (pot.type === 'u') p.flip = CFG.FLIP_TICKS
             }
         }
     }
@@ -1346,7 +1359,7 @@ export function clockText(g) {
 
 export function stateHash(g) {
     const p = g.p
-    const s = `${g.tick}|${g.clock}|${g.status}|${g.mirrorUsed ? 1 : 0}|${g.levelIndex}|${p.x.toFixed(2)}|${p.y.toFixed(2)}|${p.vx.toFixed(2)}|${p.vy.toFixed(2)}|${p.hp}|${p.maxHP}|${p.drinkT}|${p.state}|${p.facing}|${p.hangCol}|${p.hangRow}|${p.climbT}|${p.deathReason || ''}|${p.strikeT}|${p.block ? 1 : 0}|${g.pots.map((pot) => (pot.taken ? 1 : 0)).join('')}|${g.guards.map((gd) => `${gd.state}${gd.hp}${gd.dead ? 1 : 0}${gd.x.toFixed(2)}${gd.windT}${gd.coolT}${gd.stunT}${gd.hurtT}${gd.dir}${gd.phase2 ? 1 : 0}${gd.rageT}`).join(',')}|${g.merged ? 1 : 0}|${g.shadow ? `${g.shadow.dead ? 1 : 0}${g.shadow.dieWhy}${g.shadow.x.toFixed(2)}${g.shadow.y.toFixed(2)}${g.shadow.hp}${g.shadow.animT}` : ''}|${g.gateOpen.toFixed(3)}|${g.mouse ? `${g.mouse.onButton ? 1 : 0}${g.mouse.x.toFixed(2)}${g.mouse.dir}` : ''}|${g.traps.map((t) => `${t.warnT}${t.open ? 1 : 0}`).join('')}`
+    const s = `${g.tick}|${g.clock}|${g.status}|${g.mirrorUsed ? 1 : 0}|${g.levelIndex}|${p.x.toFixed(2)}|${p.y.toFixed(2)}|${p.vx.toFixed(2)}|${p.vy.toFixed(2)}|${p.hp}|${p.maxHP}|${p.drinkT}|${p.flip}|${p.state}|${p.facing}|${p.hangCol}|${p.hangRow}|${p.climbT}|${p.deathReason || ''}|${p.strikeT}|${p.block ? 1 : 0}|${g.pots.map((pot) => (pot.taken ? 1 : 0)).join('')}|${g.guards.map((gd) => `${gd.state}${gd.hp}${gd.dead ? 1 : 0}${gd.x.toFixed(2)}${gd.windT}${gd.coolT}${gd.stunT}${gd.hurtT}${gd.dir}${gd.phase2 ? 1 : 0}${gd.rageT}`).join(',')}|${g.merged ? 1 : 0}|${g.shadow ? `${g.shadow.dead ? 1 : 0}${g.shadow.dieWhy}${g.shadow.x.toFixed(2)}${g.shadow.y.toFixed(2)}${g.shadow.hp}${g.shadow.animT}` : ''}|${g.gateOpen.toFixed(3)}|${g.mouse ? `${g.mouse.onButton ? 1 : 0}${g.mouse.x.toFixed(2)}${g.mouse.dir}` : ''}|${g.traps.map((t) => `${t.warnT}${t.open ? 1 : 0}`).join('')}`
     let h = 5381
     for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0
     return h >>> 0

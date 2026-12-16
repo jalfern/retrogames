@@ -29,6 +29,12 @@
 //   b  blue poison flask: one heart lost; at zero, death by poison. It sits
 //      where a walker drinks it — the brain measures its own hop over it
 //      (EX's jump carries ~3.9 tiles, so the 1989 hop window does not fit)
+//   u  upside-down flask (stage 6 of #8201): the rebuild's flipDur — the whole
+//      court turns over for FLIP_TICKS ticks while the HUD stays upright. The
+//      rebuild's L1 stands its 'u' on the same ground-floor row as the green
+//      guard; EX's Guard Post carries the pairing — the first duel happens
+//      with the world turned over, and the floor stays whole by that court's
+//      law, so the turn never punishes the footing
 //   m  magic mirror (stage 3 slice 3 of #7243): the 1989 rebuild's mirror —
 //      walk into the glass and it carries you to its twin 'M'. The mirror's
 //      tile is NOT solid (the rebuild's MIRROR is not in SOLIDISH — the
@@ -75,9 +81,15 @@
 // EX's grid is one floor thick, so the shaft IS the hole). Level 1's two-wide
 // gap in its floor row was a staged drop under bedrock; it is now a real pit.
 //
-// The flasks' other brothers are honest cuts: the EX grid is one floor thick
-// with no water, so 'f' (fire aura) and 'u' (water reverse) have no EX home
-// yet. The courts grew with the stages — the spike walk and the broken span
+// The flasks' brothers: 'u' (upside-down) landed with stage 6 of #8201 — the
+// cut comments used to call it and 'f' "fire aura" and "water reverse" needing
+// water; the rebuild's legend says they are slow-fall and upside-down, and
+// neither touches water. 'f' slow-fall stays an honest cut for its true
+// reason: EX's grid is one floor thick, the tallest reachable fall is a
+// two-floor bleed (never the counted death), so there is no killing drop for
+// levitation to soften — and its levG gravity would un-price the brain's
+// measured hops. Its home comes with the full level set's verticality. The
+// courts grew with the stages — the spike walk and the broken span
 // arrived in stage 4 slice 1, the shadow's lair in stage 4 slice 2, the
 // princess's mouse and the chomper's walk in stage 4 slice 3, the guards'
 // gallery and the no-escape court in stage 4 slice 4, and the throne room
@@ -136,7 +148,11 @@ const RAW = [
         // between the prince and the door: the iconic wall you answer with
         // steel (strike on X/B, block on Up). A low ledge breaks the walk so
         // the duel is not a straight line, but the floor is whole — the fight,
-        // not the footing, is the lesson here.
+        // not the footing, is the lesson here. Stage 6 of #8201 stands the
+        // rebuild's upside-down flask three columns before the guard — the
+        // rebuild's L1 puts its 'u' on the same ground-floor row as the green
+        // guard, and the court's whole floor means the turned-over world never
+        // punishes the footing: the first duel happens with the sky under it.
         name: 'THE GUARD POST',
         rows: [
             '........................................',
@@ -147,7 +163,7 @@ const RAW = [
             '..........T.............................',
             '........................................',
             '........................................',
-            '.P........##....b.............G.......E.',
+            '.P........##....b..........u..G.......E.',
             '########################################',
         ],
     },
@@ -410,7 +426,7 @@ export function parse(def) {
             else if (ch === 'd') dropButton = { c, r, kind: 'd' }
             else if (ch === '=') { solid[i] = 3; traps.push({ c, r }) } // a plank: solid until the prince's weight opens it
             else if (ch === 'x') chomps.push({ c, r, phase: (c % 3) * 22, room: Math.floor(c / ROOM_W) })
-            else if (ch === 'r' || ch === '+' || ch === 'b') pots.push({ c, r, type: ch })
+            else if (ch === 'r' || ch === '+' || ch === 'b' || ch === 'u') pots.push({ c, r, type: ch })
             else if (ch === 'm') mirrors.push({ c, r, to: null })
             else if (ch === 'M') mirrorEnds.push({ c, r })
         }
