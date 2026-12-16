@@ -23,7 +23,8 @@ import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resum
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
-import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
+import { SLOTS, SHOP_KEY, SHOP_KEY_V2, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
+import { RIDERS, RIDER_KEY, isRider, loadRider, packRider, applyRider, defaultRider } from './riders.js'   // #7970 — the rider-select half: a stance on the rig, never a new body
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
 
 // #7780 (SQUADS 2/5) — the judging camera, landed properly from the #7554
@@ -185,6 +186,12 @@ const DECK_MARKS = {
         <circle cx="6.2" cy="13.4" r="0.5" fill="#ffffff" opacity="0.6" />
     </>),
     game: <path d="M12.2 13.8 V10.6 L14.1 12 L15.2 9.8 L16.3 12 L18.2 10.6 V13.8 Z" fill="#ff5ea8" />,   // the crown, pink as its wheels
+    credits: <path d="M8 15.2 V11.2 M12 15.2 V9.2 M16 15.2 V11.2" stroke="#ffd700" strokeWidth="1.1" strokeLinecap="round" opacity="0.9" />,   // slice 218: the credits roll — three gold lines climbing the silver
+    nightbus: (<>
+        <rect x="6.2" y="10.4" width="4.2" height="2.2" rx="0.6" fill="#f7d948" />
+        <rect x="13.6" y="10.4" width="4.2" height="2.2" rx="0.6" fill="#f7d948" />
+    </>),   // slice 218: the night bus's lit windows, yellow as its wheels
+    city: <path d="M5 15 V12 H8 V15 M9.6 15 V9.6 H12.8 V15 M14.4 15 V11.2 H17.6 V15" fill="#36e0ff" opacity="0.85" />,   // slice 218: the whole plaza skyline, cyan as its wheels
 }
 // #3941 slice 34 — the other three racks hang brands too (the honest gap since
 // #4173: the deck earned its marks, but helm, pad and skate rows shared one
@@ -361,6 +368,9 @@ const GrindCityGame = () => {
     // for the chips/screen (the closure owns the truth); `shopOpen` is the till.
     const [shopV, setShopV] = useState(null)   // null = store not read yet
     const [shopOpen, setShopOpen] = useState(false)
+    // #7970 — who you ride as: one stance over the gear rig (multipliers, never
+    // free units). Mirrors for the shop screen; the loop closure owns the truth.
+    const [riderV, setRiderV] = useState(defaultRider)
     // #7429 — the phone-HUD gate: on a touch phone the pad owns the bottom
     // band (App.jsx #885: 84px buttons + the stick span), so the centered
     // coach pill and the bottom-right tell cluster (special/rig/switch) would
@@ -825,11 +835,16 @@ const GrindCityGame = () => {
         // mutation rides the closure, only persistence is skipped.
         let shop = freshShop()
         try {
-            const raw = window.localStorage.getItem(SHOP_KEY) ?? window.localStorage.getItem(SHOP_KEY_V1)   // v2 first; yesterday's card at the v1 key still shops
-            const loaded = loadShop(raw)   // v2 kept; an honest slice-16 v1 store migrates (slice 17)
+            const raw = window.localStorage.getItem(SHOP_KEY) ?? window.localStorage.getItem(SHOP_KEY_V2) ?? window.localStorage.getItem(SHOP_KEY_V1)   // v3 first; yesterday's cards at the v2/v1 keys still shop (slice 218)
+            const loaded = loadShop(raw)   // v3 kept; honest v2/v1 stores migrate through the v1→v2 precedent (#7970)
             if (loaded) shop = loaded
         } catch { /* no storage — a fresh card waits at the counter */ }
         setShopV({ ...shop })
+        // #7970 — the rider's own store (grindcity.rider.v1): who you ride as is
+        // not what you bought, so the card stays untouched. Junk rides THE LOCAL.
+        let rider = defaultRider
+        try { rider = loadRider(window.localStorage.getItem(RIDER_KEY)) } catch { /* no storage — today's ride is the default */ }
+        setRiderV(rider)
         applyDeck(rig, styleOf(shop))   // yesterday's purchase rides today's board
         applyWear(rig, wornSet(shop))   // …and the rest of the fitout does too
         const persistShop = () => {
@@ -905,7 +920,18 @@ const GrindCityGame = () => {
             audioController.playTone(660, 0.08, 'square', 0.05, 0.06)
             say(keeperSell(r), 'skate')   // #3941 slice 191 — the keeper never claims gems the till did not hand over
         }
-        hud.shopFn.current = { open: openShop, close: closeShop, buy: doBuy, equip: doEquip, sell: doSell }
+        // #7970 — pick the rider: a stance MULTIPLIES the gear rig (pop/roll/
+        // land), granting nothing of its own, so barefoot stays barefoot under
+        // every persona. The next drop carries it — runRig is frozen at run
+        // start, so today's line is already rolling. SAVE rides untouched.
+        const doRider = (id) => {
+            rider = isRider(id) ? id : defaultRider
+            setRiderV(rider)
+            try { window.localStorage.setItem(RIDER_KEY, packRider(rider)) } catch { /* today's ride still counts */ }
+            audioController.playTone(520, 0.05, 'square', 0.05)
+            audioController.playTone(390, 0.07, 'square', 0.05, 0.05)
+        }
+        hud.shopFn.current = { open: openShop, close: closeShop, buy: doBuy, equip: doEquip, sell: doSell, rider: doRider }
         // #3941 slice 13: the attract demo — which beats the riding bot has
         // demonstrated this visit (memory only, never stored: watching is not
         // practice). demoId/demoT mirror the live chip's latch for the demo.
@@ -1422,7 +1448,9 @@ const GrindCityGame = () => {
             // units in, the sim's own numbers out (slice 22: the units ride on
             // the label — each row's own stat vector, sum == its rung).
             // Born-wearing kit is all-zero: the barefoot plaza rides exactly as before.
-            runRig = rigOf(shop)
+            // #7970: the rider's stance multiplies the rig here — the only door
+            // it ever enters. Zero times any stance is still zero (slice 20 holds).
+            runRig = applyRider(rigOf(shop), rider)
             applyRig(sim, runRig)
             bot = makeBot()
             dropTour()   // #3941 slice 72 skip law: your own line starts where the tour stood
@@ -5655,7 +5683,7 @@ const GrindCityGame = () => {
                     wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset(); resetParticleSeed()   // #3941 slice 170: the harness reset drops in on clean concrete; slice 198: on standing water; slice 202: and on still rings; #7780: and on a fresh particle RNG — two drives of one page throw the same sparks
                     polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: the harness reset drops in on clean steel
                     sim.phase = 'play'
-                    runRig = rigOf(shop)   // #3941 slice 20: a harness reset drops in on today's kit (empty card = barefoot)
+                    runRig = applyRider(rigOf(shop), rider)   // #3941 slice 20: a harness reset drops in on today's kit (empty card = barefoot); #7970: under the chosen rider's stance too
                     applyRig(sim, runRig)
                     bot = makeBot()
                     attractMode = false
@@ -6281,6 +6309,31 @@ const GrindCityGame = () => {
                             </div>
                         </div>
                     )}
+                    {/* #7970 — the rider shelf: a stance over the gear rig, never a
+                        new body (docs/MODELS.md holds the line). Every persona pays
+                        for its specialty in another channel — no free units, no
+                        dominance — and the stance MULTIPLIES what you earned, so
+                        barefoot stays barefoot under every rider. */}
+                    <div data-q="rider-shelf" className="mt-3 w-[min(92vw,430px)] md:w-[min(92vw,640px)]">
+                        <div className="px-1 pb-1 text-[9px] font-black tracking-[0.3em] text-white/40">RIDER — ONE STANCE, ONE TRADE</div>
+                        <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2 md:gap-x-3">
+                            {RIDERS.map((r) => {
+                                const on = riderV === r.id
+                                const trade = ['pop', 'roll', 'land'].filter((k) => r.k[k] !== 1)
+                                    .map((k) => `${k.toUpperCase()} ×${r.k[k]}`).join(' · ') || 'NO TRADE — THE BASELINE'
+                                return (
+                                    <div key={r.id} data-rider={r.id} className={`gc-press flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${on ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
+                                        <div className="min-w-0">
+                                            <div className={`truncate text-xs font-black italic tracking-[0.16em] ${on ? 'text-[#ffd35e]' : 'text-white'}`}>{r.name}</div>
+                                            <div className="text-[9px] tracking-[0.14em] text-white/40">{r.tag.toUpperCase()} · {trade}</div>
+                                        </div>
+                                        <span role="button" tabIndex={0} onPointerDown={(e) => { e.stopPropagation(); hud.shopFn.current.rider(r.id) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); hud.shopFn.current.rider(r.id) } }} className={`shrink-0 rounded border px-2 py-1 text-[10px] font-black italic tracking-[0.14em] ${on ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-[#7dffb0]/60 text-[#7dffb0]'}`}>{on ? 'RIDING' : 'RIDE'}</span>
+                                    </div>
+                                )
+                            })}
+                        </div>
+                        <div className="px-1 pt-1 text-[8px] tracking-[0.14em] text-white/30">THE STANCE RIDES THE NEXT DROP — TODAY'S LINE IS ALREADY ROLLING.</div>
+                    </div>
                     {/* #4126 — the wall reads like a wall: at ≥768px the till
                         widens and every shelf sets its rows in two columns (the
                         original's rack), with the slot header spanning both.

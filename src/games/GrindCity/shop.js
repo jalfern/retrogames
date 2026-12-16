@@ -1,17 +1,20 @@
 // GRIND CITY — the skate shop (#3941 slice 16, #4080's "come back for it" gap;
 // shelf v2 from slice 17: the store dresses the skater, not just the board;
-// slice 19 deepens it: 24 rows, wall-to-wall, ladder gaps filled).
+// slice 19 deepens it: 24 rows, wall-to-wall, ladder gaps filled; slice 218
+// (#7970) opens the deck ladder past THE GAME and the store card answers v3).
 // THPS's meta, ours: the gems you grab outlive the run. A strict, tiny store
-// (grindcity.shop.v2) holds a gem wallet, four gear slots — decks, helms,
+// (grindcity.shop.v3) holds a gem wallet, four gear slots — decks, helms,
 // pads, skates — what you own per slot and what you're wearing; the cabinet
 // owns the timers and the paint, the sim never hears about any of this
 // (presentation-by-construction — RUN_V stays 7).
-// The homage is doubled: own every deck and you have bought back the game;
+// The homage is doubled: own THE GAME and you have bought back the game;
 // sell your socks and you've made your first skate money.
 
-export const SHOP_KEY = 'grindcity.shop.v2'
-// yesterday's key: slice 16 lived at v1 — the cabinet probes it when the v2
-// store is absent, so real players keep their wallets across the upgrade.
+export const SHOP_KEY = 'grindcity.shop.v3'
+// yesterday's keys: the cabinet probes v2, then v1, when the v3 store is
+// absent — slice 218's door is the v1→v2 precedent (slice 17) one rung
+// further out, so real players keep their wallets across the upgrade.
+export const SHOP_KEY_V2 = 'grindcity.shop.v2'
 export const SHOP_KEY_V1 = 'grindcity.shop.v1'
 export const WALLET_CAP = 999
 export const SOCKS_PRICE = 2 // the create-a-skater's genesis asset (THPS1)
@@ -48,6 +51,20 @@ export const GEAR = [
     { id: 'violet', voice: 'SPEED CRAZE', name: 'VIOLET ALLEY', cost: 22, deck: 0x8f6bff, tape: 0x161033, wheels: 0x36e0ff, metal: 0.1, glow: 0x1c1050, st: { pop: 3, roll: 3 } },
     { id: 'midnight', voice: 'QUIET PLAZA', name: 'MEGA MIDNIGHT', cost: 26, deck: 0x232a4d, tape: 0x0b0e1c, wheels: 0x8f6bff, metal: 0.2, glow: 0x141c44, st: { pop: 5, roll: 2 } },
     { id: 'game', voice: 'BUY IT BACK', name: 'THE GAME', cost: 40, deck: 0xffd700, tape: 0x1a1200, wheels: 0xff5ea8, metal: 0.9, glow: 0x3a2a00, st: { pop: 6, roll: 2 } },
+    // Slice 218 (#7970) — the ladder opens PAST the crown. THE GAME keeps its
+    // joke, its price and its single badge flip; these three ride past it with
+    // differences you can feel (pop 8 = +0.40 m/s on the first ollie, roll 9 =
+    // +36% pump gain — RIG_POP/RIG_ROLL in sim.js carry the units, no caps).
+    // The badge law narrows to the CROWN: buyback === owns('game') — the badge
+    // means "bought THE GAME", stable under catalog growth, so a saved finale
+    // of any era grandfathers through the v2→v3 door below. allOwned stays the
+    // WALL law (the counter greets "The whole wall is yours" by it) — badge and
+    // wall part ways on purpose. 12 rows is the hard shelf ceiling: music.js's chime
+    // caps the rung at 12 and the top rung must stay under one octave
+    // (k < 2) — deck rung 11 gives 2^(11/12), a 13th row would break both.
+    { id: 'credits', voice: 'THE SHOW GOES ON', name: 'AFTER CREDITS', cost: 52, deck: 0xcfd6de, tape: 0x23262e, wheels: 0xffd700, metal: 0.6, glow: 0x2a2410, st: { pop: 8, roll: 1 } },
+    { id: 'nightbus', voice: 'NO STOPS TONIGHT', name: 'NIGHT BUS', cost: 70, deck: 0x1c2740, tape: 0x0b0e1c, wheels: 0xf7d948, metal: 0.1, glow: 0x101a2e, st: { pop: 1, roll: 9 } },
+    { id: 'city', voice: 'THE WHOLE PLAZA', name: 'GRIND CITY', cost: 92, deck: 0x14161c, tape: 0x0a0c12, wheels: 0x36e0ff, metal: 0.35, glow: 0x0a1a22, st: { pop: 5, roll: 6 } },
 ]
 
 // Slice 17 — the rest of the counter. Every slot opens with what the skater
@@ -93,7 +110,7 @@ export const isKnown = (id) => gearOf(id) !== null
  *  the socks. Carries its version so it passes the same strict codec every
  *  store must. */
 export const freshShop = () => ({
-    v: 2, wallet: 0, socks: true, deck: 'plain', buyback: false,
+    v: 3, wallet: 0, socks: true, deck: 'plain', buyback: false,
     owned: { deck: [], helm: [], pad: [], skate: [] },
     wear: { helm: 'cap', pad: 'none', skate: 'socks' },
 })
@@ -106,8 +123,9 @@ export const owns = (shop, id) => {
     return !!(shop && shop.owned && Array.isArray(shop.owned[slot.key]) && shop.owned[slot.key].includes(id))
 }
 
-/** Every paid deck on the shelf? The THE GAME badge may only mean this —
- *  slice 17 adds slots, it does not move the buy-back joke. */
+/** Every deck on the shelf? THE WALL law — the counter greets "The whole wall
+ *  is yours" by it (slice 218: the buy-back badge and the wall part ways; the
+ *  badge is the crown law, owns('game'), in validShop and buy below). */
 export const allOwned = (shop) => GEAR.every((g) => owns(shop, g.id))
 
 const okList = (arr, slot) => {
@@ -120,12 +138,12 @@ const okList = (arr, slot) => {
     return true
 }
 
-/** Strict read of the CURRENT version: a store may be missing, never lying.
- *  Junk reads as null so the cabinet falls back to a fresh shop (every gc
- *  store earns its trust). An older honest v1 is junk *here* — migrateShop /
- *  loadShop are the door it actually walks through. */
-export function validShop(o) {
-    if (!o || typeof o !== 'object' || o.v !== 2) return false
+/** The structural half of the codec, shared by the strict read and both
+ *  migration doors: everything except the version stamp and the badge law.
+ *  A store may be missing, never lying — every field present, honest and
+ *  checked against its slot. */
+function honestShape(o) {
+    if (!o || typeof o !== 'object') return false
     if (!Number.isInteger(o.wallet) || o.wallet < 0 || o.wallet > WALLET_CAP) return false
     if (typeof o.socks !== 'boolean') return false
     if (!o.owned || typeof o.owned !== 'object') return false
@@ -135,33 +153,64 @@ export function validShop(o) {
     if (!gearIn('helm', o.wear.helm) || !owns(o, o.wear.helm)) return false
     if (!gearIn('pad', o.wear.pad) || !owns(o, o.wear.pad)) return false
     if (!gearIn('skate', o.wear.skate) || !owns(o, o.wear.skate)) return false
-    if (typeof o.buyback !== 'boolean' || o.buyback !== allOwned(o)) return false
     return true
 }
 
-/** Honest slice-16 stores still speak to us: wallet, decks and the badge carry
- *  over; the new slots open born-wearing and the socks stay on. Junk v1
- *  returns null — the same trust bar, one version back. */
-export function migrateShop(o) {
-    if (!o || typeof o !== 'object' || o.v !== 1) return null
-    if (!Number.isInteger(o.wallet) || o.wallet < 0 || o.wallet > WALLET_CAP) return null
-    if (!Array.isArray(o.owned)) return null
-    const seen = new Set()
-    for (const id of o.owned) {
-        if (gearIn('deck', id) === null || id === 'plain' || seen.has(id)) return null
-        seen.add(id)
-    }
-    if (!gearIn('deck', o.deck) || (o.deck !== 'plain' && !seen.has(o.deck))) return null
-    if (typeof o.buyback !== 'boolean' || o.buyback !== GEAR.every((g) => owns({ owned: { deck: o.owned } }, g.id))) return null
-    return {
-        v: 2, wallet: o.wallet, socks: true, deck: o.deck, buyback: o.buyback,
-        owned: { deck: [...o.owned], helm: [], pad: [], skate: [] },
-        wear: { helm: 'cap', pad: 'none', skate: 'socks' },
-    }
+/** Strict read of the CURRENT version: a store may be missing, never lying.
+ *  Junk reads as null so the cabinet falls back to a fresh shop (every gc
+ *  store earns its trust). The badge is the CROWN law — buyback === owns
+ *  ('game') — derived, never stored truth: a v3 store whose badge lies is
+ *  junk here (tamper = reset, and the game itself can never write one). An
+ *  older honest v2/v1 is junk *here* — migrateShop / loadShop are the door
+ *  it actually walks through. */
+export function validShop(o) {
+    if (!o || typeof o !== 'object' || o.v !== 3) return false
+    if (!honestShape(o)) return false
+    if (typeof o.buyback !== 'boolean' || o.buyback !== owns(o, 'game')) return false
+    return true
 }
 
-/** The load door: parse what's in storage, keep v2, migrate honest v1, and
- *  answer null for anything that lies. */
+/** Honest older stores still speak to us — slice 17's v1→v2 precedent, one
+ *  rung further out (#7970). A v2 finale grandfathers through here: wallet,
+ *  shelf and wear carry over whole, and the badge is RE-DERIVED by the crown
+ *  law, so any era's saved finale (6-deck or 9-deck, badge true) lands v3
+ *  with the badge it earned — a saved finale never breaks. A lying or
+ *  missing badge is healed, never refused; structural junk (bad wallet,
+ *  ghost deck, unowned wear) still returns null, the same trust bar one
+ *  version back. The v1 door keeps its structural checks but drops the old
+ *  buyback-consistency demand: the badge is derived from what's owned. */
+export function migrateShop(o) {
+    if (!o || typeof o !== 'object') return null
+    if (o.v === 2) {
+        if (!honestShape(o)) return null
+        return {
+            v: 3, wallet: o.wallet, socks: o.socks, deck: o.deck,
+            buyback: owns(o, 'game'),
+            owned: { deck: [...o.owned.deck], helm: [...o.owned.helm], pad: [...o.owned.pad], skate: [...o.owned.skate] },
+            wear: { helm: o.wear.helm, pad: o.wear.pad, skate: o.wear.skate },
+        }
+    }
+    if (o.v === 1) {
+        if (!Number.isInteger(o.wallet) || o.wallet < 0 || o.wallet > WALLET_CAP) return null
+        if (!Array.isArray(o.owned)) return null
+        const seen = new Set()
+        for (const id of o.owned) {
+            if (gearIn('deck', id) === null || id === 'plain' || seen.has(id)) return null
+            seen.add(id)
+        }
+        if (!gearIn('deck', o.deck) || (o.deck !== 'plain' && !seen.has(o.deck))) return null
+        return {
+            v: 3, wallet: o.wallet, socks: true, deck: o.deck,
+            buyback: owns({ owned: { deck: o.owned } }, 'game'),
+            owned: { deck: [...o.owned], helm: [], pad: [], skate: [] },
+            wear: { helm: 'cap', pad: 'none', skate: 'socks' },
+        }
+    }
+    return null
+}
+
+/** The load door: parse what's in storage, keep v3, migrate honest v2 and
+ *  v1, and answer null for anything that lies. */
 export function loadShop(raw) {
     if (typeof raw !== 'string') return null
     let o
@@ -171,7 +220,7 @@ export function loadShop(raw) {
 }
 
 export const packShop = (s) => JSON.stringify({
-    v: 2, wallet: s.wallet, socks: s.socks, deck: s.deck, buyback: s.buyback,
+    v: 3, wallet: s.wallet, socks: s.socks, deck: s.deck, buyback: s.buyback,
     owned: { deck: s.owned.deck, helm: s.owned.helm, pad: s.owned.pad, skate: s.owned.skate },
     wear: { helm: s.wear.helm, pad: s.wear.pad, skate: s.wear.skate },
 })
@@ -227,7 +276,8 @@ export const canBuy = (shop, id) => {
 
 /** Buy and wear it — the classic shop joy is leaving the store dressed. The
  *  purchase auto-equips its own slot (and only its slot); the buy-back badge
- *  still means decks-only and flips exactly on the tick the last deck lands. */
+ *  is the crown law: it flips on the tick THE GAME lands and stays earned on
+ *  the rungs past it (slice 218 — the badge means THE GAME, not the wall). */
 export function buy(shop, id) {
     if (!canBuy(shop, id)) return null
     const slot = slotOf(id)
@@ -239,7 +289,7 @@ export function buy(shop, id) {
     }
     if (slot.key === 'deck') next.deck = id
     else next.wear = { ...shop.wear, [slot.key]: id }
-    next.buyback = allOwned(next)
+    next.buyback = owns(next, 'game')
     return next
 }
 

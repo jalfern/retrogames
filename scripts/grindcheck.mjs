@@ -38,6 +38,7 @@ import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../sr
 import { PUDDLES, puddleAt, makePuddles, puddleReset, puddleTick, puddleSplash, PUDDLE_MIN_SPEED, PUDDLE_COOLDOWN_S } from '../src/games/GrindCity/puddles.js' // #3941 slice 198 — the park holds water: the law module under test
 import * as COACH from '../src/games/GrindCity/coach.js'
 import * as SHOP from '../src/games/GrindCity/shop.js'
+import * as RIDERS_MOD from '../src/games/GrindCity/riders.js'   // #7970 — the rider-select half: stance multipliers over the gear rig
 import { loadHabit, habitEff, habitBank, HABIT_HALF_MS, HABIT_MAX, loadDwell, dwellCredit, dwellSee, DWELL_CAP_MS, storeLost } from '../src/games/GrindCity/habit.js'
 import { readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -192,7 +193,8 @@ if (MUTI > -1 && !MUT) {
         'flatfilm', 'originwrong', 'nonormal', 'sharedgeo',
         'ownonly', 'crosswrong', 'spawnflat',
         'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner', 'strayslot', 'fbblind', 'inkdead', 'swellwide',
-        'steelpop', 'steelwobble', 'endpop', 'linelost', 'linewindow', 'linewire', 'seatmute']
+        'steelpop', 'steelwobble', 'endpop', 'linelost', 'linewindow', 'linewire', 'seatmute',
+        'riderflat', 'ridersaveclobber', 'riderjunkaccept', 'riderunwire']
     const survived = []
     const crashed = []
     for (const rule of RULES) {
@@ -4983,18 +4985,24 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // slice 19 mutants: the wall loses a row, and two rungs tie.
     if (MUT === 'shelldens') shopMut16 = shopRaw16.replace(/^.*HIGHWAY HIGH.*\n/m, '')
     if (MUT === 'shelfladder') shopMut16 = shopRaw16.replace("MAPLE DISTRICT', cost: 8", "MAPLE DISTRICT', cost: 10")
+    // slice 218 mutants: the badge stops being the crown's, and the v2 door
+    // refuses the saved finale it exists to grandfather.
+    if (MUT === 'crownflip') shopMut16 = shopRaw16.replace("next.buyback = owns(next, 'game')", 'next.buyback = false')
+    if (MUT === 'v2refuse') shopMut16 = shopRaw16.replace('if (o.v === 2) {', 'if (false) {')
     const url16 = (src) => 'data:text/javascript;base64,' + Buffer.from(src).toString('base64')
     const SH = shopMut16 === shopRaw16 ? SHOP : await import(url16(shopMut16))
-    ok('the shelf: nine decks, the plaza board free and first, costs strictly up, and the climb tops out at the buy-back gag (total 144 — slice 19 filled the gaps, the crown stays THE GAME)',
-        SH.GEAR.length === 9 && SH.GEAR[0].id === 'plain' && SH.GEAR[0].cost === 0
+    ok('the shelf: twelve decks, the plaza board free and first, costs strictly up, THE GAME holding rung 8 and the wall topping out at GRIND CITY (total 358 — slice 218 opened the ladder past the crown; #7801\'s four laws rewritten for the deep shelf)',
+        SH.GEAR.length === 12 && SH.GEAR[0].id === 'plain' && SH.GEAR[0].cost === 0
         && SH.GEAR.every((g, i) => i === 0 || g.cost > SH.GEAR[i - 1].cost)
-        && SH.GEAR.reduce((t, g) => t + g.cost, 0) === 144
-        && SH.GEAR[SH.GEAR.length - 1].name === 'THE GAME'
-        && new Set(SH.GEAR.map((g) => g.id)).size === 9)
-    ok('store codec honesty v2: every honest card round-trips, and a lying store refuses — bad version, the old flat shape, junk wallet, plain in owned, dupes, wearing what was never bought, a foreign id on a shelf, a board it does not own, non-boolean socks, and a badge that does not match the shelf',
+        && SH.GEAR.reduce((t, g) => t + g.cost, 0) === 358
+        && SH.GEAR[8].id === 'game' && SH.GEAR[8].cost === 40
+        && SH.GEAR[SH.GEAR.length - 1].id === 'city'
+        && new Set(SH.GEAR.map((g) => g.id)).size === 12)
+    ok('store codec honesty v3: every honest card round-trips, and a lying store refuses — bad version, the old flat shape, junk wallet, plain in owned, dupes, wearing what was never bought, a foreign id on a shelf, a board it does not own, non-boolean socks — while the badge is the CROWN law (slice 218): own THE GAME or the badge lies, and a past-the-game shelf may not wear it unearned',
         SH.validShop(SH.freshShop()) && SH.validShop(JSON.parse(SH.packShop(SH.freshShop())))
-        && !SH.validShop({ ...SH.freshShop(), v: 3 })
-        && !SH.validShop({ v: 2, wallet: 4, owned: [], deck: 'plain', buyback: false })
+        && !SH.validShop({ ...SH.freshShop(), v: 2 })
+        && !SH.validShop({ ...SH.freshShop(), v: 4 })
+        && !SH.validShop({ v: 3, wallet: 4, owned: [], deck: 'plain', buyback: false })
         && !SH.validShop({ ...SH.freshShop(), wallet: -1 })
         && !SH.validShop({ ...SH.freshShop(), wallet: 1.5 })
         && !SH.validShop({ ...SH.freshShop(), wallet: SH.WALLET_CAP + 1 })
@@ -5004,16 +5012,41 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && !SH.validShop({ ...SH.freshShop(), wear: { helm: 'cranium', pad: 'none', skate: 'socks' } })
         && !SH.validShop({ ...SH.freshShop(), owned: { deck: [], helm: [], pad: [], skate: ['midnight'] } })
         && !SH.validShop({ ...SH.freshShop(), deck: 'game' })
-        && !SH.validShop({ ...SH.freshShop(), buyback: true }))
-    ok('the v1 door (slice 17): an honest slice-16 store walks through migration carrying wallet, decks, board and badge — the new slots open born-wearing — while lying v1 stores, junk text and the old shape at the strict door all stay refused',
-        (() => { const m = SH.migrateShop({ v: 1, wallet: 7, owned: ['neon'], deck: 'neon', buyback: false }); return m && m.v === 2 && m.wallet === 7 && m.deck === 'neon' && m.owned.deck.join(',') === 'neon' && m.socks === true && m.wear.helm === 'cap' && m.wear.pad === 'none' && m.wear.skate === 'socks' && SH.validShop(m) })()
+        && !SH.validShop({ ...SH.freshShop(), buyback: true })
+        && SH.validShop({ ...SH.freshShop(), owned: { ...SH.freshShop().owned, deck: ['game'] }, deck: 'game', buyback: true })
+        && !SH.validShop({ ...SH.freshShop(), owned: { ...SH.freshShop().owned, deck: ['game'] }, deck: 'game', buyback: false })
+        && SH.validShop({ ...SH.freshShop(), owned: { ...SH.freshShop().owned, deck: ['credits'] }, buyback: false }))
+    ok('the v1 door (slice 17, widened by slice 218): an honest slice-16 store walks through migration carrying wallet, decks, board and badge — the new slots open born-wearing — and the badge is RE-DERIVED by the crown law (a v1 finale lands badge-true, a lying v1 badge is healed false), while lying v1 stores, junk text and the old shape at the strict door all stay refused',
+        (() => { const m = SH.migrateShop({ v: 1, wallet: 7, owned: ['neon'], deck: 'neon', buyback: false }); return m && m.v === 3 && m.wallet === 7 && m.deck === 'neon' && m.owned.deck.join(',') === 'neon' && m.socks === true && m.wear.helm === 'cap' && m.wear.pad === 'none' && m.wear.skate === 'socks' && m.buyback === false && SH.validShop(m) })()
+        && (() => { const m = SH.migrateShop({ v: 1, wallet: 7, owned: ['neon', 'game'], deck: 'neon', buyback: false }); return m && m.v === 3 && m.buyback === true && m.wallet === 7 && SH.validShop(m) })()
+        && (() => { const m = SH.migrateShop({ v: 1, wallet: 7, owned: ['neon'], deck: 'neon', buyback: true }); return m && m.v === 3 && m.buyback === false && SH.validShop(m) })()
         && SH.loadShop(JSON.stringify({ v: 1, wallet: 7, owned: ['neon'], deck: 'neon', buyback: false })) !== null
         && SH.loadShop(JSON.stringify({ v: 1, wallet: 7, owned: ['neon'], deck: 'feeble', buyback: false })) === null
         && SH.loadShop(JSON.stringify({ v: 1, wallet: 7, owned: ['neon', 'neon'], deck: 'neon', buyback: false })) === null
         && SH.loadShop('not json') === null && SH.loadShop(null) === null && SH.loadShop(JSON.stringify({ v: 9 })) === null
         && SH.validShop({ v: 1, wallet: 7, owned: ['neon'], deck: 'neon', buyback: false }) === false
-        && /export const SHOP_KEY = 'grindcity\.shop\.v2'/.test(shopRaw16) && /export const SHOP_KEY_V1 = 'grindcity\.shop\.v1'/.test(shopRaw16)
-        && /window\.localStorage\.getItem\(SHOP_KEY\) \?\? window\.localStorage\.getItem\(SHOP_KEY_V1\)/.test(readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')))
+        && /export const SHOP_KEY = 'grindcity\.shop\.v3'/.test(shopRaw16) && /export const SHOP_KEY_V1 = 'grindcity\.shop\.v1'/.test(shopRaw16) && /export const SHOP_KEY_V2 = 'grindcity\.shop\.v2'/.test(shopRaw16)
+        && /window\.localStorage\.getItem\(SHOP_KEY\) \?\? window\.localStorage\.getItem\(SHOP_KEY_V2\) \?\? window\.localStorage\.getItem\(SHOP_KEY_V1\)/.test(readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')))
+    {
+        // #7970 — the v2→v3 door: a saved v2 finale grandfathers whole. The
+        // badge is RE-DERIVED by the crown law (own THE GAME or it heals),
+        // wallet/shelf/wear carry over untouched, and structural junk still
+        // dies at the door. The migrated store is NOT re-persisted on load —
+        // the migration is the door, not a rewrite of the save.
+        const v2fin = {
+            v: 2, wallet: 12, socks: true, deck: 'game', buyback: true,
+            owned: { deck: ['neon', 'maple', 'canary', 'panda', 'feeble', 'violet', 'midnight', 'game'], helm: [], pad: [], skate: [] },
+            wear: { helm: 'cap', pad: 'none', skate: 'socks' },
+        }
+        ok('the v2 door (slice 218): a saved v2 finale walks through to v3 carrying wallet, shelf, wear and its earned badge — the crown law re-derives it, a v2 that owns THE GAME under a false badge is healed true, a v2 without the game lands badge-false with its wallet whole, and junk v2 (bad wallet, ghost deck) still reads null at the strict door',
+            (() => { const m = SH.migrateShop(v2fin); return m && m.v === 3 && m.wallet === 12 && m.buyback === true && m.deck === 'game' && m.owned.deck.length === 8 && m.wear.skate === 'socks' && SH.validShop(m) })()
+            && SH.loadShop(JSON.stringify(v2fin)) !== null
+            && (() => { const healed = SH.migrateShop({ ...v2fin, buyback: false }); return healed && healed.buyback === true })()
+            && (() => { const poor = SH.migrateShop({ ...v2fin, owned: { deck: ['neon', 'maple'], helm: [], pad: [], skate: [] }, deck: 'neon', buyback: false }); return poor && poor.buyback === false && poor.wallet === 12 && SH.validShop(poor) })()
+            && SH.loadShop(JSON.stringify({ ...v2fin, wallet: -5 })) === null
+            && SH.loadShop(JSON.stringify({ ...v2fin, owned: { ...v2fin.owned, deck: [...v2fin.owned.deck, 'ghostdeck'] } })) === null
+            && SH.validShop(v2fin) === false)
+    }
     {
         // bank lands whole, rounds down, never overflows the cap, and the card
         // prints what actually landed (read = commit — the +n on the over card).
@@ -5041,8 +5074,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         let climb = SH.bankGems(SH.freshShop(), SH.GEAR.reduce((t, g) => t + g.cost, 0)).shop
         const badgeAt = []
         for (const g of SH.GEAR.slice(1)) { climb = SH.buy(climb, g.id); badgeAt.push(climb.buyback) }
-        ok('the homage is a law: every deck but the crown wears the plain badge-free face, and THE GAME flips buy-back exactly once — allOwned and the badge agree at every step of the climb (the count rides the shelf, slice 19 deepened it)',
-            badgeAt.join(',') === SH.GEAR.slice(1, -1).map(() => 'false').concat('true').join(',') && climb.wallet === 0
+        ok('the homage is a law: the badge flips EXACTLY once — on the tick THE GAME is paid for — and stays earned on every rung past it (the crown law, slice 218), while the wall law rides to the last deck: the climb ends owning all twelve, wallet at zero, store valid',
+            badgeAt.length === SH.GEAR.length - 1
+            && badgeAt.slice(0, SH.GEAR.findIndex((g) => g.id === 'game') - 1).every((b) => b === false)
+            && badgeAt[SH.GEAR.findIndex((g) => g.id === 'game') - 1] === true
+            && badgeAt.slice(SH.GEAR.findIndex((g) => g.id === 'game')).every((b) => b === true)
+            && climb.wallet === 0
             && SH.allOwned(climb) === true && SH.validShop(climb))
     }
     const simSrc16 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
@@ -5081,7 +5118,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             (cab16.match(/applyWear\(rig, wornSet\(shop\)\)/g) || []).length === 4)
         ok('the socks beat is wired: doSell spends nothing it cannot pay, persists, repaints — and the till bridge carries sell next to buy and equip',
             /const doSell = \(\) => \{[\s\S]{0,400}?sellSocks\(shop\)[\s\S]{0,200}?persistShop\(\)[\s\S]{0,200}?applyWear\(rig, wornSet\(shop\)\)/.test(cab16)
-            && /hud\.shopFn\.current = \{ open: openShop, close: closeShop, buy: doBuy, equip: doEquip, sell: doSell \}/.test(cab16)
+            && /hud\.shopFn\.current = \{ open: openShop, close: closeShop, buy: doBuy, equip: doEquip, sell: doSell[^}]*\}/.test(cab16)
             && /const act = sold \? null : sellable \? \(\) => hud\.shopFn\.current\.sell\(\) : worn \? null/.test(cab16))
     }
 
@@ -5144,6 +5181,24 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 && rig.mats.foot.color.hex === AW.SKIN_HEX && rig.mats.sole.color.hex === AW.SKIN_HEX
             return dressed && stripped
         })())
+    // #7970 — the paint contract rides the whole ladder: every GEAR row, old
+    // and new, dresses the rig through the SAME applyDeck law — deck/tape/
+    // wheels hex, metalness, roughness, glow — and the #4315 underside stripe
+    // wears the row's glow. The wheel-spin law stays row-agnostic (it reads
+    // w.position / w.rotation, never the paint), so the contract extends by
+    // row, not by law.
+    ok('#7970 the paint contract spans the ladder: all twelve rows dress deck, tape, wheels, metal and glow through one applyDeck law — the after-hours trio included — and the art stripe wears each row\'s glow (or white when the row glows nothing)',
+        SH.GEAR.length === 12 && SH.GEAR.every((g) => {
+            const mkMat = () => ({ color: { hex: -1, setHex(h) { this.hex = h } }, metalness: 0, roughness: 1, emissive: { hex: -1, setHex(h) { this.hex = h } } })
+            const rig = { mats: { deck: mkMat(), grip: mkMat(), wheel: mkMat(), art: mkMat() } }
+            AW.applyDeck(rig, g)
+            const m = rig.mats
+            return m.deck.color.hex === g.deck && m.deck.metalness === g.metal && m.deck.roughness === 0.55 - 0.3 * g.metal
+                && m.deck.emissive.hex === g.glow
+                && m.grip.color.hex === g.tape
+                && m.wheel.color.hex === g.wheels
+                && m.art.color.hex === (g.glow ? g.glow : 0xffffff) && m.art.emissive.hex === g.glow
+        }))
     ok('the rig wears its hardware: feet hang off ankle nodes that undo the crouch squash, armour rides legs and arms, and the dome turns with the look',
         /ankle\.position\.set\(0, -0\.21, 0\)/.test(artRaw16)
         && /a\.scale\.y = cq > 0\.01 \? 1 \/ cq : 100/.test(artRaw16)
@@ -5173,13 +5228,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             bare: { ...SH.freshShop(), socks: false },
             rich: SH.bankGems(SH.freshShop(), 50).shop,
             reg: SH.buy(SH.bankGems(SH.freshShop(), 10).shop, 'neon'),
-            buyback: (() => { let c = SH.bankGems(SH.freshShop(), 200).shop; for (const g of SH.GEAR) { const n = SH.buy(c, g.id); if (n) c = n } return c })(),
+            buyback: (() => { let c = SH.bankGems(SH.freshShop(), 500).shop; for (const g of SH.GEAR) { const n = SH.buy(c, g.id); if (n) c = n } return c })(),
             // #4121 item 6 — the fitout: cranium+shell+foam are the cheapest paid
             // helm/pads/skates (13 ◆). fit is dressed-but-poor, fitrich is dressed
             // AND wallet-rich (the precedence probe), wall is the whole store.
             fit: (() => { let c = SH.bankGems(SH.freshShop(), 20).shop; for (const id of ['cranium', 'shell', 'foam']) c = SH.buy(c, id); return c })(),
             fitrich: (() => { let c = SH.bankGems(SH.freshShop(), 200).shop; for (const id of ['cranium', 'shell', 'foam']) c = SH.buy(c, id); return c })(),
-            wall: (() => { let c = SH.bankGems(SH.freshShop(), 300).shop; for (const s of SH.SLOTS) for (const g of s.items) { const n = SH.buy(c, g.id); if (n) c = n } return c })(),
+            wall: (() => { let c = SH.bankGems(SH.freshShop(), 600).shop; for (const s of SH.SLOTS) for (const g of s.items) { const n = SH.buy(c, g.id); if (n) c = n } return c })(),
         }
         const emitted18 = []
         for (const s of Object.values(shops18)) for (const v of [1, 2]) emitted18.push(KP.keeperGreet(s, v))
@@ -5282,27 +5337,28 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         const shopUrl19 = new URL('../src/games/GrindCity/shop.js', import.meta.url).href
         const KEEP19 = await import(new URL('../src/games/GrindCity/keeper.js', import.meta.url).href)
         const KP = keepMut19 === keepRaw19 ? KEEP19 : await import('data:text/javascript;base64,' + Buffer.from(keepMut19.replace("from './shop.js'", `from '${shopUrl19}'`)).toString('base64'))
-        ok('slice 19 wall-to-wall: at least 24 rows in stock — nine decks deep, five tiers at least on helms, pads and skates — every ladder strictly up AND dense (no rung doubles the one below), and no id is shared across the four shelves',
+        ok('slice 19 wall-to-wall (slice 218 deepened it): at least 24 rows in stock — twelve decks deep, five tiers at least on helms, pads and skates — every ladder strictly up AND dense (no rung doubles the one below), and no id is shared across the four shelves',
             SH.SLOTS.reduce((t, s) => t + s.items.length, 0) >= 24
             && SH.GEAR.length >= 9 && SH.SLOTS.filter((s) => s.key !== 'deck').every((s) => s.items.length >= 5)
             && SH.SLOTS.every((s) => s.items.every((g, i) => i === 0 || g.cost > s.items[i - 1].cost)
                 && s.items.every((g, i) => i < 2 || g.cost <= s.items[i - 1].cost * 2))
             && new Set(allIds19).size === allIds19.length)
-        ok('the crowns are pinned: the named-awe tier is exactly the max-cost rung of each non-deck shelf (halo, fullkit, flats) and THE GAME still wears the deck crown — every other row on every shelf speaks by slot or by its own brand voice (the two hero decks earned named voices in #4121, the nine deep-shelf brands in #4126), so nine new rungs entered the wall without moving a single crown',
+        ok('the crowns are pinned: the named-awe tier is exactly the max-cost rung of each non-deck shelf (halo, fullkit, flats); the deck crown moved with the ladder — GRIND CITY is the last and priciest row, THE GAME keeps its price and its badge — and every other row on every shelf speaks by slot or by its own brand voice (the two hero decks earned named voices in #4121, the nine deep-shelf brands in #4126), so the after-hours trio entered the wall without moving a single non-deck crown',
             SH.gearOf('game').cost === 40
+            && SHOP.GEAR[SHOP.GEAR.length - 1].id === 'city' && SH.GEAR[8].id === 'game'
             && SHOP.SLOTS.every((s) => {
                 const crown = s.items[s.items.length - 1]
                 if (KP.keeperBuy(crown.id, false).id !== (s.key === 'deck' ? 'buy-deck' : `buy-top-${crown.id}`)) return false
                 return s.items.slice(0, -1).every((g) => KP.keeperBuy(g.id, false).id === (g.id === 'neon' || g.id === 'midnight' ? `buy-hero-${g.id}` : BRANDS26.includes(g.id) ? `buy-brand-${g.id}` : `buy-${s.key}`))
             })
             && ['halo', 'fullkit', 'flats'].every((id) => KP.keeperBuy(id, false).text.includes(SHOP.gearOf(id).name)))
-        ok('the whole wall is real stock: one maxed till buys every row in shelf order for an exact 249 ◆ (wallet lands at zero, inside the cap), each purchase dresses its own slot, the store stays valid, and the badge still means decks-only (eight paid decks)',
-            wallCost === 249 && wallCost <= SHOP.WALLET_CAP
+        ok('the whole wall is real stock: one maxed till buys every row in shelf order for an exact 463 ◆ (wallet lands at zero, inside the cap), each purchase dresses its own slot, the store stays valid, and the badge means THE GAME while the wall law rides to the last row (the deck crown is now GRIND CITY)',
+            wallCost === 463 && wallCost <= SHOP.WALLET_CAP
             && (() => {
                 let c = SHOP.bankGems(SHOP.freshShop(), wallCost).shop
                 for (const s of SHOP.SLOTS) for (const g of s.items) { const n = SHOP.buy(c, g.id); if (n) c = n }
                 return c.wallet === 0 && c.buyback === true && SHOP.validShop(c)
-                    && c.deck === 'game' && c.wear.helm === 'halo' && c.wear.pad === 'fullkit' && c.wear.skate === 'flats'
+                    && c.deck === 'city' && c.wear.helm === 'halo' && c.wear.pad === 'fullkit' && c.wear.skate === 'flats'
                     && SHOP.SLOTS.reduce((t, s) => t + c.owned[s.key].length, 0) === allIds19.length - 4
             })())
         ok('new rungs are honest at the till: all nine slice-19 ids exist, cost real gems, refuse an empty wallet through canBuy AND buy(), and each refusal prints its own true shortfall — the deep shelf never oversells',
@@ -5478,13 +5534,17 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const t = Object.values(g.st || {}).reduce((a, b) => a + b, 0)
             return t === i && (i === 0 ? !g.st : !!g.st)
         })))
-    ok('#3941 slice 22 brands have personalities: CANARY is pure pop (rigOf wears pop 3 / roll 0), HIGHWAY is pure road (roll 2 / pop 0), the crown tops pop at 6 yet VIOLET ALLEY keeps the speed niche (roll 3) — no board does everything',
+    ok('#3941 slice 22 brands have personalities (slice 218 extended the cast): CANARY is pure pop (rigOf wears pop 3 / roll 0), HIGHWAY is pure road (roll 2 / pop 0), the crown tops pop at 6 yet VIOLET ALLEY keeps the speed niche (roll 3), and the after-hours trio keeps its own faces — AFTER CREDITS is pop-heavy (8/1), NIGHT BUS is roll-heavy (1/9), GRIND CITY balances (5/6) — no board does everything',
         (() => {
             const worn = (id) => { const s = SHOP.bankGems(SHOP.freshShop(), 999).shop; const n = SHOP.buy(s, id); return SH22.rigOf(n) }
             const canary = worn('canary'), hiway = worn('hiway'), game = worn('game'), violet = worn('violet')
+            const credits = worn('credits'), nightbus = worn('nightbus'), city = worn('city')
             return canary.pop === 3 && canary.roll === 0
                 && hiway.roll === 2 && hiway.pop === 0
                 && game.pop === 6 && violet.roll === game.roll + 1
+                && credits.pop === 8 && credits.roll === 1
+                && nightbus.roll === 9 && nightbus.pop === 1
+                && city.pop === 5 && city.roll === 6
         })())
     ok('#3941 slice 22 no cheaper row dominates a pricier one on its shelf: whatever the price, a cheaper brand always keeps a stat the pricier one traded away — the shelf never tells you to skip a row',
         SHOP.SLOTS.filter((s) => s.key !== 'helm').every((s) => s.items.every((g, i) =>
@@ -5512,7 +5572,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         })
         && /const winkLine = wink/.test(cab23)
         && /\$\{g\.voice\} · \$\{wink\}/.test(cab23))
-    ok('#3941 slice 22 the kit stacks flavor across slots: canary + hiway + shell rides pop 3 / roll 2 / land 1, and the full top fitout is exact — pop 6 / save 1 / land 6 / roll 4',
+    ok('#3941 slice 22 the kit stacks flavor across slots: canary + hiway + shell rides pop 3 / roll 2 / land 1, and the full top fitout is exact — slice 218 put GRIND CITY on the deck crown: pop 5 / save 1 / land 6 / roll 8',
         (() => {
             let s = SHOP.bankGems(SHOP.freshShop(), 999).shop
             for (const id of ['canary', 'hiway', 'shell']) s = SHOP.buy(s, id) || s
@@ -5520,7 +5580,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const top = SHOP.SLOTS.reduce((c, sl) => SHOP.buy(c, sl.items[sl.items.length - 1].id) || c, SHOP.bankGems(SHOP.freshShop(), 999).shop)
             const r = SH22.rigOf(top)
             return mid.pop === 3 && mid.roll === 2 && mid.land === 1 && mid.save === 0
-                && r.pop === 6 && r.save === 1 && r.land === 6 && r.roll === 4
+                && r.pop === 5 && r.save === 1 && r.land === 6 && r.roll === 8
         })())
     ok('#3941 slice 22 physics reads the label, not the ladder: the neon board (which sells only roll) throws the SAME first ollie as barefoot, while CANARY adds exactly 0.15 m/s — POP +N on the row is the whole story',
         (() => {
@@ -25554,6 +25614,92 @@ const WORDS62 = {
         && cnt7920(spot7920, 'SPOT \\u00b7 LAND IT \\u2192 MANUAL +${SPOT_LINE_PTS}') === 1
         && cnt7920(spot7920, 'SPOT \\u00b7 GRIND IT \\u2192 LAND OUT +${SPOT_LINE_PTS}') === 1
         && !/\\\\u[0-9a-fA-F]{4}/.test(spot7920))
+}
+
+// ── #7970 — THE RIDER SELECT: a persona is a STANCE over the gear rig, never
+// a new body (docs/MODELS.md holds the line — the shelf carries two bodies and
+// one of them is the rival ghost's). The stance MULTIPLIES the wink units the
+// rig pays (pop/roll/land); it grants nothing of its own, so barefoot rides
+// zero under every persona (#3941 slice 20 holds byte-exact). Every non-local
+// pays for its specialty in another channel — one up, one down — so no stance
+// is a free upgrade and none strictly dominates. SAVE rides untouched (the
+// helmet law): the stance never scales it. The rider is its own store
+// (grindcity.rider.v1), never the shop card — who you ride as is not what you
+// bought. The stance enters the sim through ONE door: applyRider at the two
+// run-start sites; the rival ghost never rides a persona. ──
+{
+    const rdRaw70 = readFileSync(new URL('../src/games/GrindCity/riders.js', import.meta.url), 'utf8')
+    const cabRaw70 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    let rdSrc70 = rdRaw70, cabSrc70 = cabRaw70
+    if (MUT === 'riderflat') rdSrc70 = rdSrc70.replace('pop: 1.6, roll: 0.85', 'pop: 1.6, roll: 1')
+    if (MUT === 'ridersaveclobber') rdSrc70 = rdSrc70.replace('save: rig?.save > 0 ? 1 : 0,', 'save: 0,')
+    if (MUT === 'riderjunkaccept') rdSrc70 = rdSrc70.replace('isRider(raw) ? raw : defaultRider', 'raw || defaultRider')
+    if (MUT === 'riderunwire') cabSrc70 = cabSrc70.replace(/applyRider\(rigOf\(shop\), rider\)/g, 'rigOf(shop)')
+    // The driven pins below run the MUTATED module when a plant fired (the
+    // slice-29 data-URL pattern — a source pin alone proves nothing; riders.js
+    // imports nothing, so the source is the whole module).
+    const RID70 = rdSrc70 === rdRaw70 ? RIDERS_MOD : await import(
+        'data:text/javascript;base64,' + Buffer.from(rdSrc70).toString('base64'))
+    const cnt70 = (hay, needle) => hay.split(needle).length - 1
+
+    // L1 — the roster: four stances, one trade each, no dominance.
+    ok('#7970 the roster is four stances and every non-local rides ONE UP ONE DOWN — THE LOCAL is the flat baseline (k = 1 on every channel), THE BOMBER { pop 1.6, roll 0.85, land 1 }, THE FLOWRIDER { pop 0.85, roll 1.5, land 1 } and THE GRINDER { pop 1, roll 0.9, land 1.5 } each carry exactly one channel above 1 and exactly one below, the third stays at 1 — a stance is a trade, never a free upgrade. And NO PAIR DOMINATES: for any two personas, one is never >= on all three channels with a strict win somewhere — a hierarchy of stances would make the shelf a tax, so the trade is the point',
+        RID70.RIDER_IDS.join(',') === 'local,bomber,flow,grinder'
+        && RID70.defaultRider === 'local'
+        && RID70.RIDERS.every((r) => ['pop', 'roll', 'land'].every((k) => Number.isFinite(r.k[k]) && r.k[k] > 0))
+        && (() => {
+            for (const r of RID70.RIDERS) {
+                const ks = ['pop', 'roll', 'land'].map((k) => r.k[k])
+                if (r.id === 'local') { if (ks.some((v) => v !== 1)) return false; continue }
+                if (ks.filter((v) => v > 1).length !== 1 || ks.filter((v) => v < 1).length !== 1) return false
+            }
+            for (const a of RID70.RIDERS) for (const b of RID70.RIDERS) {
+                if (a.id === b.id) continue
+                if (['pop', 'roll', 'land'].every((k) => a.k[k] >= b.k[k])
+                    && ['pop', 'roll', 'land'].some((k) => a.k[k] > b.k[k])) return false
+            }
+            return true
+        })())
+
+    // L2 — the stance scales what you earned: multipliers only, save untouched,
+    // barefoot zero under every persona, junk reads the floor.
+    const rig70 = { pop: RIG_POP * 2, roll: RIG_ROLL * 3, land: RIG_LAND * 1, save: 1 }
+    const bom70 = RID70.applyRider(rig70, 'bomber')
+    ok('#7970 the stance MULTIPLIES the rig and grants nothing — applyRider scales pop/roll/land by the catalog (bomber on a 2-deck/3-skate rig: pop ×1.6, roll ×0.85, land untouched), normalizes save exactly the way applyRig does (rig?.save > 0 ? 1 : 0 — the helmet law: the stance never scales the save), reads an unknown id as THE LOCAL (k = 1, byte-identical rig), reads junk units as the floor (non-finite/negative pop/roll/land -> 0), and a BARE rig rides ZERO under every persona on the roster — zero times any stance is still zero, so #3941 slice 20 (the barefoot plaza rides exactly as before) holds under every rider',
+        Math.abs(bom70.pop - RIG_POP * 2 * 1.6) < 1e-12
+        && Math.abs(bom70.roll - RIG_ROLL * 3 * 0.85) < 1e-12
+        && bom70.land === RIG_LAND && bom70.save === 1
+        && RID70.applyRider(rig70, 'local').pop === rig70.pop
+        && RID70.applyRider(rig70, 'local').roll === rig70.roll
+        && RID70.applyRider(rig70, 'local').land === rig70.land
+        && RID70.applyRider(rig70, 'local').save === 1
+        && RID70.applyRider(rig70, 'nobody').pop === rig70.pop
+        && RID70.applyRider({ pop: -5, roll: NaN, land: Infinity, save: 'yes' }, 'local').pop === 0
+        && RID70.applyRider({ pop: -5, roll: NaN, land: Infinity, save: 'yes' }, 'local').save === 0
+        && RID70.applyRider(null, 'flow').pop === 0
+        && RIDERS_MOD.RIDER_IDS.every((id) => {
+            const r = RID70.applyRider({ pop: 0, roll: 0, land: 0, save: 0 }, id)
+            return r.pop === 0 && r.roll === 0 && r.land === 0 && r.save === 0
+        })
+        && (() => { const s = makeGame(11, 'run'); applyRig(s, RID70.applyRider({ pop: 0, roll: 0, land: 0, save: 0 }, 'grinder')); return s.rig.pop === 0 && s.rig.roll === 0 && s.rig.land === 0 })())
+
+    // L3 — the rider's own store: one honest string, junk rides THE LOCAL.
+    ok('#7970 the rider is its own store, not the card — grindcity.rider.v1 holds one honest id string: loadRider round-trips every roster id, packRider writes only roster ids, and junk (null, a JSON object, an off-roster name, undefined) rides THE LOCAL — the same trust bar the shop door holds. The store is separate from the shop card on purpose: who you ride as is not what you bought, so the v3 codec and its pins never move',
+        RID70.RIDER_KEY === 'grindcity.rider.v1'
+        && RID70.RIDER_IDS.every((id) => RID70.loadRider(id) === id && RID70.packRider(id) === id)
+        && RID70.loadRider(null) === 'local' && RID70.loadRider('nobody') === 'local'
+        && RID70.loadRider('{"id":"bomber"}') === 'local' && RID70.packRider(undefined) === 'local'
+        && RID70.isRider('flow') === true && RID70.isRider('ghost') === false)
+
+    // L4 — the cabinet: one door, both run sites, the shelf on the wall.
+    ok('#7970 the stance enters through ONE door — applyRider(rigOf(shop), rider) stands at BOTH run-start sites (the live drop-in and the harness reset) and nowhere else: applyRider is called exactly twice in the cabinet and both calls are the pinned run-start string (the rival ghost takes no rig, so it can never ride a persona), the roster comes from riders.js by named import, the pick hangs off hud.shopFn (rider: doRider), the shelf section carries data-q="rider-shelf", and the shop codec never hears the rider key — the card stays untouched by the choice',
+        cnt70(cabSrc70, 'applyRider(rigOf(shop), rider)') === 2
+        && cnt70(cabSrc70, 'applyRider(') === 2
+        && cnt70(cabSrc70, "import { RIDERS, RIDER_KEY, isRider, loadRider, packRider, applyRider, defaultRider } from './riders.js'") === 1
+        && cnt70(cabSrc70, 'sell: doSell, rider: doRider }') === 1
+        && cnt70(cabSrc70, 'data-q="rider-shelf"') === 1
+        && cnt70(cabSrc70, 'RIDER_KEY') >= 2
+        && !readFileSync(new URL('../src/games/GrindCity/shop.js', import.meta.url), 'utf8').includes('grindcity.rider.v1'))
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the

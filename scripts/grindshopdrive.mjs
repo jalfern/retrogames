@@ -6,8 +6,12 @@
 //   - the socks beat: cash the born-wearing socks in, once, and the till says
 //     SOLD forever,
 //   - purchases spend exactly, auto-equip their own slot, persist through the
-//     page, and the store carries socks + wear in v2 shape,
+//     page, and the store carries socks + wear in v3 shape,
 //   - an honest slice-16 v1 store migrates on load — wallet, decks, badge,
+//   - the ladder opens past THE GAME (slice 218, #7970): a saved v2 finale
+//     grandfathers through the v2→v3 door — badge re-derived by the crown law,
+//     wallet whole, the saved store never rewritten — and the wall's top rung
+//     buys, equips and rides from that grandfathered shelf,
 //   - keys wait at the counter (Space never starts a run through an open till),
 //   - the keeper (#3941 slice 18): greets by context with pinned precedence,
 //     refuses honestly, celebrates the socks sale, blesses each slot's buy,
@@ -53,7 +57,7 @@ const bankLine = () => page.evaluate(() => {
     return b ? b.textContent.replace(/\s+/g, ' ').trim() : null
 })
 const shopStore = () => page.evaluate(() => {
-    try { return JSON.parse(window.localStorage.getItem('grindcity.shop.v2')) } catch { return null }
+    try { return JSON.parse(window.localStorage.getItem('grindcity.shop.v3')) } catch { return null }
 })
 const rowText = (id) => page.evaluate((gid) => {
     const row = document.querySelector(`[data-q="gear-${gid}"]`)
@@ -91,7 +95,7 @@ const skateGems = async (gems, total) => {
 
 // clean slate for the till — both store generations
 await page.evaluate(() => {
-    try { window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') } catch { /* no store */ }
+    try { window.localStorage.removeItem('grindcity.shop.v3'); window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') } catch { /* no store */ }
 })
 await page.reload()
 await waitForHook()
@@ -112,8 +116,8 @@ const b1 = await bankLine()
 r.check('the over card prints what landed', (b1 || '').includes('+2'), b1)
 r.check('the wallet chip lights: 2 ◆ and an open invite', (await chipText())?.includes('2') === true, await chipText())
 const s1 = await shopStore()
-r.check('the store round-trips the banked wallet in v2 shape',
-    s1 && s1.v === 2 && s1.wallet === 2 && s1.deck === 'plain' && s1.socks === true
+r.check('the store round-trips the banked wallet in v3 shape',
+    s1 && s1.v === 3 && s1.wallet === 2 && s1.deck === 'plain' && s1.socks === true
     && s1.wear.skate === 'socks', JSON.stringify(s1))
 
 // open the till from the chip (real pointer)
@@ -240,7 +244,7 @@ await page.waitForFunction(() => window.__grindTest.state().shop.wear.helm === '
     r.check('a visit buys across slots: helm and skates both worn, deck untouched, each price spent exactly',
         o.shop.wallet === 0 && o.shop.wear.helm === 'cranium' && o.shop.wear.skate === 'foam'
         && o.shop.deck === 'plain' && o.shop.owned === 2, JSON.stringify(o.shop))
-    r.check('the v2 store carries the whole fitout', s2 && s2.wallet === 0 && s2.socks === false
+    r.check('the v3 store carries the whole fitout', s2 && s2.wallet === 0 && s2.socks === false
         && s2.wear.helm === 'cranium' && s2.wear.skate === 'foam' && s2.owned.helm.join(',') === 'cranium'
         && s2.owned.skate.join(',') === 'foam', JSON.stringify(s2))
 }
@@ -259,7 +263,7 @@ await waitForHook()
 // the v1 door: yesterday's store migrates today — wallet, decks and all
 await page.evaluate(() => {
     try { window.localStorage.setItem('grindcity.shop.v1', JSON.stringify({ v: 1, wallet: 7, owned: ['neon'], deck: 'neon', buyback: false }))
-        ; window.localStorage.removeItem('grindcity.shop.v2') } catch { /* no store */ }
+        ; window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v3') } catch { /* no store */ }
 })
 await page.reload()
 await waitForHook()
@@ -375,14 +379,14 @@ await page.click('[data-q="shop-chip"]')
 await page.keyboard.press('Escape')
 await page.waitForTimeout(150)
 // honest seeds: the drive paints its own stores, then reloads through the real load door
-const seedV2 = async (shop) => {
-    await page.evaluate((raw) => { try { window.localStorage.setItem('grindcity.shop.v2', raw) } catch { /* no store */ } }, packShop(shop))
+const seedV3 = async (shop) => {
+    await page.evaluate((raw) => { try { window.localStorage.setItem('grindcity.shop.v3', raw) } catch { /* no store */ } }, packShop(shop))
     await page.reload()
     await waitForHook()
     await page.waitForTimeout(250)
 }
 // hero decks speak for themselves
-await seedV2(bankGems(freshShop(), 20).shop)
+await seedV3(bankGems(freshShop(), 20).shop)
 await page.click('[data-q="shop-chip"]')
 await page.click('[data-q="gear-neon"] [role="button"]')
 await page.waitForFunction(() => window.__grindTest.state().shop.deck === 'neon', { timeout: 3000 })
@@ -396,7 +400,7 @@ await page.keyboard.press('Escape')
 await page.waitForTimeout(150)
 
 // ── #4126 — DRESSED SHELF: brand voices, the two-column wall, phone fit ─────
-await seedV2(bankGems(freshShop(), 20).shop)
+await seedV3(bankGems(freshShop(), 20).shop)
 await page.click('[data-q="shop-chip"]')
 await page.click('[data-q="gear-maple"] [role="button"]')
 await page.waitForFunction(() => window.__grindTest.state().shop.deck === 'maple', { timeout: 3000 })
@@ -454,7 +458,7 @@ await page.waitForTimeout(150)
 // third purchase completes the fitout and gets the wow, and walking back in
 // greets it (a gem left in the pocket keeps the chip lit: a 0-wallet lobby
 // honestly hides the till — existing law, not this slice)
-await seedV2(bankGems(freshShop(), 14).shop)
+await seedV3(bankGems(freshShop(), 14).shop)
 await page.click('[data-q="shop-chip"]')
 for (const [id, expect, slotKey, wornId] of [['cranium', 'buy-helm', 'helm', 'cranium'], ['shell', 'buy-brand-shell', 'pad', 'shell']]) {
     await page.click(`[data-q="gear-${id}"] [role="button"]`)
@@ -499,7 +503,7 @@ const chipRig = () => page.evaluate(() => {
         },
         wear: { helm: 'halo', pad: 'fullkit', skate: 'flats' },
     }
-    await page.evaluate((k) => { window.localStorage.setItem('grindcity.shop.v2', JSON.stringify(k)) }, kit)
+    await page.evaluate((k) => { window.localStorage.removeItem('grindcity.shop.v3'); window.localStorage.removeItem('grindcity.shop.v1'); window.localStorage.setItem('grindcity.shop.v2', JSON.stringify(k)) }, kit)
     await page.reload()
     await waitForHook()
     await page.evaluate(() => window.__grindTest.start())
@@ -514,7 +518,7 @@ const chipRig = () => page.evaluate(() => {
         c1 && Number(c1.op) > 0 && c1.text.includes('POP +0.30') && c1.text.includes('ROLL +16%')
         && c1.text.includes('LAND +24°') && c1.text.includes('SAVE READY'),
         JSON.stringify(c1))
-    await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
+    await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v3'); window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
     await page.reload()
     await waitForHook()
     await page.evaluate(() => window.__grindTest.start())
@@ -563,7 +567,7 @@ const chipRig = () => page.evaluate(() => {
         p2.saveCnt === 1 && p2.saveLeft === 0 && p3.phase === 'play'
         && pc2 && /BANK 20%/.test(pc2.text) && !/SPENT|READY/.test(pc2.text),
         JSON.stringify({ saveCnt: p2.saveCnt, saveLeft: p2.saveLeft, pc2 }))
-    await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
+    await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v3'); window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
 }
 
 // #3941 slice 22 — the label rides one board: a canary-only card pays its
@@ -586,7 +590,7 @@ const chipRig = () => page.evaluate(() => {
         bw.rig.pop === 3 && bw.rig.roll === 0 && bw.rig.land === 0 && bw.rig.save === 0
         && cb && Number(cb.op) > 0 && cb.text === 'POP +0.15',
         JSON.stringify({ rig: bw.rig, cb }))
-    await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
+    await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v3'); window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
     await page.reload()
     await waitForHook()
 }
@@ -698,7 +702,7 @@ const chipRig = () => page.evaluate(() => {
 // rides the till width, the rack hangs graphics, branded try-ons speak, and the
 // socks sale gets its one-shot strike (chime + bijection laws are grindcheck's;
 // these are the claims only a driven page can make) ─────────────────────────
-await seedV2(bankGems(freshShop(), 300).shop)
+await seedV3(bankGems(freshShop(), 300).shop)
 await page.click('[data-q="shop-chip"]')
 await page.waitForTimeout(200)
 {
@@ -714,7 +718,7 @@ await page.waitForTimeout(200)
     })
     r.check('#4173 — the wall keeps its headers and carries its clerk: scrolled 160px the DECKS plate sticks to the till top on solid ink (rows slide under, the label stays), and the keeper bubble rides the till width — no narrower than the wall it talks over',
         geo.stuck && geo.pos === 'sticky' && geo.solid && geo.scrollable && geo.kw === geo.sw && geo.sw >= 640, JSON.stringify(geo))
-    const marks = { neon: 1, maple: 2, canary: 2, panda: 3, feeble: 1, violet: 2, midnight: 3, game: 1 }
+    const marks = { neon: 1, maple: 2, canary: 2, panda: 3, feeble: 1, violet: 2, midnight: 3, game: 1, credits: 1, nightbus: 2, city: 1 }
     const kids = await page.evaluate((m) => {
         const out = { plain: document.querySelectorAll('[data-q="icon-plain"] *').length }
         for (const id of Object.keys(m)) out[id] = document.querySelectorAll(`[data-q="icon-${id}"] *`).length
@@ -783,6 +787,58 @@ await page.waitForTimeout(200)
     })
     r.check('#4173 — a reopen never replays a dead sale: the strike is gone with its flash, but the truth stays on the row (SOLD still struck through)',
         !replay.strike && replay.struck, JSON.stringify(replay))
+}
+
+// ── slice 218 (#7970) — the ladder opens PAST THE GAME ─────────────────────
+// A saved v2 finale grandfathers through the migration door — the crown law
+// re-derives the badge, the wallet lands whole, the saved store is never
+// rewritten on load — and from that grandfathered shelf the wall's top rung
+// buys, equips and rides. Badge and wall part ways on purpose: the badge
+// means BOUGHT THE GAME, so a past-the-game buy cannot steal it. ───────────
+{
+    const finale = {
+        v: 2, wallet: 142, socks: true, deck: 'game', buyback: true,
+        owned: {
+            deck: ['neon', 'maple', 'canary', 'panda', 'feeble', 'violet', 'midnight', 'game'],
+            helm: ['cranium'], pad: ['shell'], skate: ['foam'],
+        },
+        wear: { helm: 'cranium', pad: 'shell', skate: 'foam' },
+    }
+    await page.evaluate((k) => {
+        try { window.localStorage.setItem('grindcity.shop.v2', JSON.stringify(k))
+            ; window.localStorage.removeItem('grindcity.shop.v3'); window.localStorage.removeItem('grindcity.shop.v1') } catch { /* no store */ }
+    }, finale)
+    await page.reload()
+    await waitForHook()
+    {
+        const o = await st()
+        const raw = await page.evaluate(() => window.localStorage.getItem('grindcity.shop.v2'))
+        r.check('slice 218 — a saved v2 finale grandfathers through the door: the crown law re-derives the badge true, the wallet lands whole, THE GAME still rides, and the saved store is never rewritten on load',
+            o.shop.buyback === true && o.shop.wallet === 142 && o.shop.deck === 'game' && o.shop.owned === 11
+            && raw === JSON.stringify(finale), JSON.stringify({ shop: o.shop }))
+    }
+    await page.click('[data-q="shop-chip"]')
+    await page.click('[data-q="gear-city"] [role="button"]')
+    await page.waitForFunction(() => window.__grindTest.state().shop.deck === 'city', { timeout: 3000 })
+    {
+        const o = await st()
+        const s3 = await shopStore()
+        r.check('slice 218 — from the grandfathered shelf the wall tops out: GRIND CITY buys for 92 (wallet 50) and rides the foot, the v3 store carries it, and the crown badge survives the past-the-game buy — it means BOUGHT THE GAME, not owned everything',
+            o.shop.wallet === 50 && o.shop.deck === 'city' && o.shop.buyback === true && o.shop.owned === 12
+            && s3 && s3.v === 3 && s3.deck === 'city' && s3.buyback === true, JSON.stringify({ shop: o.shop, s3 }))
+    }
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(150)
+    await page.evaluate(() => window.__grindTest.start())
+    await page.waitForFunction(() => window.__grindTest.state().screen === 'play', { timeout: 5000 })
+    {
+        const w = await st()
+        r.check('slice 218 — and the new board rides: the run carries GRIND CITY\'s own face (pop 5 / roll 6) into the sim',
+            w.rig.pop === 5 && w.rig.roll === 6, JSON.stringify({ rig: w.rig }))
+    }
+    await page.evaluate(() => { window.localStorage.removeItem('grindcity.shop.v3'); window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') })
+    await page.reload()
+    await waitForHook()
 }
 
 r.check('zero page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
