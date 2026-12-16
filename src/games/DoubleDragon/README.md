@@ -576,12 +576,24 @@ to survive the phone:
   pairing's shape, between the giant and the lieutenant. Original look per
   docs/ART.md — deep violet gi, black belt, a color no one else on the
   board wears; 1.06 scale, 1.2 knock mass.
+- **The twins take turns (ZACK & JACK).** The last of the scout's six walk
+  as a pair — the pincer is their entrance (one from each side; the pair IS
+  the wave, the crowd law holds at two). They ride the giant family's hands
+  verbatim — the shoulder charge from mid-distance, the grab at point-blank
+  — in two coats no other body wears (burnt orange, deep teal; one 1.36
+  build, identical numbers: hp 10, speed 0.85, score 900 each, mass 1.55).
+  Their law is the pair's: **the volley** — one charge is live at a time,
+  the partner holds his run-up while a charge walks the lane — and **the
+  fury**: one falls, the other answers (+0.25 px/t on the feet, the read
+  shortens 16 → 10 ticks, the rest halves, 240 ticks; a growl under the ko,
+  two ember beats over the bandana). The fury rides the hash — the survivor
+  and the calm twin at the same pixel differ in what comes next.
 - **The yard stops fielding generic pairs (#7775 gap 2).** The hideout's
   mid-waves answer with the roster's named hands — whip woman leads, the
-  heavy fetches, the green giant clears, the rival walks the middle with
-  him — six waves now, and the duel and Willy keep their places exactly
-  (#7745's ending stands; the rescue gate reads the table's length, not a
-  number).
+  heavy fetches, the green giant clears, the twins walk as a pair, the
+  rival walks the middle with him — seven waves now, and the duel and
+  Willy keep their places exactly (#7745's ending stands; the rescue gate
+  reads the table's length, not a number).
 - **The brain learns the new reads — and three old lies.** The autopilot
   answers the heavy's `aim` at hoist range and the heavy drum's slow walk
   like any cast. But the winnable sweep bled three honest-brain gaps out of
@@ -596,6 +608,20 @@ to survive the phone:
   toward the mark is already turning (seed 6). Winnability re-measured on
   the roster shelf: street seeds 1..12 12/12, full run 1..12 12/12, an
   unpinned sweep 13..24 12/12, co-op seeds 1..6 6/6.
+- **The twins' wave bled two more out of the same sweep — and the pair's
+  own pressure is why.** **The charge's read horizon**: a kick is a 19-tick
+  lock with no steering and a charging giant closes 2.8 px/t, so the old
+  60px threat read let the brain press a swing with a shoulder already
+  inside the lock's horizon — the kick locked, the slip started a breath
+  late, and the charge met it one pixel short of the lane (seed 1); the
+  read now covers the lock at 96px. **The blade's wall commitment**: the
+  slip off a thrown lane is a 4px commitment, not a 14px veto (the charge
+  branch's own #7365 law — the old veto flipped a brain near the near edge
+  UP through the knife's own lane, seed 6), and when the wall truly pins
+  the feet ON the blade's lane the slip has no legs — the jump is the
+  arcade's answer, because the blade reads z ≤ 6 and a hopping body is
+  above the steel (seed 6, the same knife twice). Full run re-measured:
+  seeds 1..12 12/12 with the twins' wave in the yard.
 - The `roper-dead` and `whip-dead` mutants name the two ways the roster
   rots: the heavy forgetting his ammunition, and the leather that never
   winds up. Browser legs watch the hoist, the heave and the pair on a live
@@ -605,8 +631,8 @@ to survive the phone:
 
 ```bash
 npm run dev -- --port 5173 --strictPort   # one terminal
-npm run ddragoncheck                    # 402 checks: boots, laws, casters, duel, rescue, co-op seats, personality (guardian/release/cadence), p2 pad seat, stage pill (#7755: table names all four chapters + pixel-exact decode + unknown-stage fallback), yard art (cast/swarf/drip), partner read (glint/relief/flair/jab/wobble/ropes-phase), the opening movie (gates/story-order/curtain-hash/skip/grace + #2897 flash/hold/straggler pins and settle/flash/box/jitter/stride pixel legs), weight-true knockback (ladder/mass/depth/outward/wood/bounds/shove/hash), #2889 tells (chevron geometry/reach/shimmer, strut drift curve, KO squash gate/ease, relief clock + 2P-tag ink, phone-mix source-law, + browser legs for every tell), #2942 phone-scale QA (strut cut-continuity + edge clamp, chevron non-fuse at dock zoom, tag-blink duty, squash beat width, offline-rendered mix dB), #2944 carrier rotation (escalation order, whip/stick reach + depth, airborne + point-blank folds, telegraph beat, KO payout, hash truth, brain reads the loop, heard telegraphs), #3005 idle seat hand-back (threshold 299→300, nudge-holds-at-4s, stream re-seat + steering after resume, never-held seats, fallen-seat edge, hash purity, + a real-key browser leg seat→silence→CPU→grey ink→re-seat), #3007 hand-back phone pass (arm geometry/plates/ink-lum pins, 4.5-s thinking nudge, seat-join grammar, + browser legs: frozen-scene grey contrast native & binned, offline seatBack-vs-burst dB, P2-BACK banner on a live re-seat), #7775 roster (Linda/Roper/Mibobo/Jeff: wave tables, the whip law verbatim, the fetch-hoist-heave chain, the giant-family charge + grab, the rival's mirror law — react/window/cool gates, the buffer spent on the answer, the clean fight — plus the brain's three laws and cabinet legs on a ?solo=1 street where the CPU seat can't steal the wave), winnable, browser legs
-npm run ddragoncheck -- --mutant     # depth/charge/blade-blind, barrel-ghost, rescue-blind, ally-blind, seat-blind, guardian-deaf, grip-permanent, cadence-mirror, seat-swap, same-phase, street-on, shimmer, chain-frozen, glint-deaf, flair-dead, movie-frozen, skip-deaf, crime-unnamed, curtain-stuck, straggle-gone, knock-flat, bounds-off, glint-flat, strut-frozen, strut-pop, squash-missing, tag-deaf, mix-clash, leather-short, carrier-thrift, escalation-flat, loop-cheap, idle-deaf, no-resume, grey-thin, reseat-blind, seat-deaf, pill-blind, linda-plain, roper-coward, mibobo-flat, roper-dead, whip-dead must go RED (named)
+npm run ddragoncheck                    # 409 checks: boots, laws, casters, duel, rescue, co-op seats, personality (guardian/release/cadence), p2 pad seat, stage pill (#7755: table names all four chapters + pixel-exact decode + unknown-stage fallback), yard art (cast/swarf/drip), partner read (glint/relief/flair/jab/wobble/ropes-phase), the opening movie (gates/story-order/curtain-hash/skip/grace + #2897 flash/hold/straggler pins and settle/flash/box/jitter/stride pixel legs), weight-true knockback (ladder/mass/depth/outward/wood/bounds/shove/hash), #2889 tells (chevron geometry/reach/shimmer, strut drift curve, KO squash gate/ease, relief clock + 2P-tag ink, phone-mix source-law, + browser legs for every tell), #2942 phone-scale QA (strut cut-continuity + edge clamp, chevron non-fuse at dock zoom, tag-blink duty, squash beat width, offline-rendered mix dB), #2944 carrier rotation (escalation order, whip/stick reach + depth, airborne + point-blank folds, telegraph beat, KO payout, hash truth, brain reads the loop, heard telegraphs), #3005 idle seat hand-back (threshold 299→300, nudge-holds-at-4s, stream re-seat + steering after resume, never-held seats, fallen-seat edge, hash purity, + a real-key browser leg seat→silence→CPU→grey ink→re-seat), #3007 hand-back phone pass (arm geometry/plates/ink-lum pins, 4.5-s thinking nudge, seat-join grammar, + browser legs: frozen-scene grey contrast native & binned, offline seatBack-vs-burst dB, P2-BACK banner on a live re-seat), #7775 roster (Linda/Roper/Mibobo/Jeff/Zack&Jack: wave tables, the whip law verbatim, the fetch-hoist-heave chain, the giant-family charge + grab, the rival's mirror law — react/window/cool gates, the buffer spent on the answer, the clean fight — the twins' pair law: the volley (one charge live at a time, the partner holds his run-up), the fury (the growl under the ko, the survivor's clock, the snapped read, the faster legs, the fury rides the hash), the pincer entrance and the seven-wave yard — plus the brain's laws and cabinet legs on a ?solo=1 street where the CPU seat can't steal the wave), winnable, browser legs
+npm run ddragoncheck -- --mutant     # depth/charge/blade-blind, barrel-ghost, rescue-blind, ally-blind, seat-blind, guardian-deaf, grip-permanent, cadence-mirror, seat-swap, same-phase, street-on, shimmer, chain-frozen, glint-deaf, flair-dead, movie-frozen, skip-deaf, crime-unnamed, curtain-stuck, straggle-gone, knock-flat, bounds-off, glint-flat, strut-frozen, strut-pop, squash-missing, tag-deaf, mix-clash, leather-short, carrier-thrift, escalation-flat, loop-cheap, idle-deaf, no-resume, grey-thin, reseat-blind, seat-deaf, pill-blind, linda-plain, roper-coward, mibobo-flat, twin-volley-blind, twin-fury-dead, roper-dead, whip-dead must go RED (named)
 CONTRACT_ONLY=double-dragon npm run contractcheck   # window.__game contract leg
 ```
 
@@ -641,19 +667,21 @@ of nightly 44762398189).
   fallback) and the pixels (drawHud rendered per stage, the pill zone decoded
   back against FONT glyph for glyph). `pill-blind` puts the fourth chapter back
   on the first chapter's tag and the pin names it.
-- **OPEN — the Abobo twins never walked**: Zack and Jack, the last of the
+- **CLOSED by #7775 — the Abobo twins never walked**: Zack and Jack, the last of the
   scout's named six. **STRUCK — shipped across #7775**: Linda (the whip
   woman — her leather is hers from spawn day), Roper (the heavy-thrower —
   drums, rocks and crates hauled overhead and heaved down the lane), Mibobo
-  (the fast green Abobo — the family's charge and grab) and JEFF, THE RIVAL
-  (the copy-cat — he answers the dragons' bare strikes with their own moves
-  after a human reaction; one copy per strike, the buffer spent on the
-  answer) join the board; the hideout's mid-waves answer with the roster's
-  named hands instead of generic Williams pairs, and Walnuts Street stays
-  the learning stage. The scout's "breaks your grabs" has no referent yet —
-  our grapple game is absent (the gap below); Jeff fights CLEAN (the grab
-  law never touches him), and the break-free answer rides the grapple
-  family's own session.
+  (the fast green Abobo — the family's charge and grab), ZACK & JACK (the
+  Abobo twins — the pair that walks one wave with the volley and the fury,
+  the pincer entrance, the family's charge and grab verbatim) and JEFF, THE
+  RIVAL (the copy-cat — he answers the dragons' bare strikes with their own
+  moves after a human reaction; one copy per strike, the buffer spent on
+  the answer) join the board; the hideout's mid-waves answer with the
+  roster's named hands instead of generic Williams pairs, and Walnuts
+  Street stays the learning stage. The scout's "breaks your grabs" has no
+  referent yet — our grapple game is absent (the gap below); Jeff fights
+  CLEAN (the grab law never touches him), and the break-free answer rides
+  the grapple family's own session.
 - **PARTLY CLOSED by #7775 gap 3 — the weapon table is three deep where the
   arcade had seven**: knife, dynamite, bat, whip, carton, drum, rock — heavy
   objects picked up and thrown (barrels and rocks roll, crates bounce), and a
