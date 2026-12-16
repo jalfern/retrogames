@@ -95,11 +95,11 @@ export const CFG = {
                      // precedent (no gift, no icon, no rng spent)
   // ---- slice 3: the loop escalation — law 4: "clear it once and it starts over, harder" ----
   LOOP_STEP: 0.06,   // the march quickens ×(1 + STEP·act)…
-  LOOP_CAP: 2.26,    // …capped at ×2.26 from act 22 — act 22 rides the LITERAL
-                     // (Slice 24 below: no tail this rise either — loop 21's
-                     // ladder lands on 2.26 exactly); act 21 still rides the
-                     // literal 2.2 on [18] — min(2.2, 2.26) = 2.2, the rise
-                     // leaves the ride untouched (Slice 23). Slice 4 unlocked
+  LOOP_CAP: 2.32,    // …capped at ×2.32 from act 23 — act 23 rides the LITERAL
+                     // (Slice 25 below: no tail this rise either — loop 22's
+                     // ladder lands on 2.32 exactly); act 22 still rides the
+                     // literal 2.26 on [19] — min(2.26, 2.32) = 2.26, the rise
+                     // leaves the ride untouched (Slice 24). Slice 4 unlocked
                      // it (×1.5); slice 6
                      // raised it (×1.6); slice 7 raised it again (×1.66); slice
                      // 8 raised it once more (×1.72); slice 10 raised it again:
@@ -356,6 +356,50 @@ export const CFG = {
                      // authored geometry. The cast is identical at loops
                      // 21/22 (fourteen spikers — ledges, leapers and shrikes
                      // cap at 3 each), so [19] is valid for act 23+ as-is.
+                     // Slice 25 raised it again: act 22 keeps the literal
+                     // 2.26 on [19] (loop 21's ladder lands on 2.26 exactly
+                     // — min(2.26, 2.32) = 2.26, the rise leaves the ride
+                     // untouched) and act 23+ rides ×2.32 — and this rise
+                     // carries NO tail either: loop 22's ladder lands on
+                     // 1 + 0.06·22 = 2.32 EXACTLY, so the cap pins the
+                     // literal and the new march IS the literal 2.32 (loop
+                     // 23's ladder is 2.38, above the cap — act 24+'s min()
+                     // takes the cap literal). TIER_TABLES[19] does NOT
+                     // thread the literal march (measured: the ground needle
+                     // S4 626[600-676] catches the knight (632.9, 184.6) at
+                     // tick 469 — minDy 0.57, identical trace across all
+                     // seven probe seeds; the control does not clear — 4
+                     // hits, 2 lives spent, it stalls in the yard at t2200).
+                     // The one-jump story is ALIVE at this cap (slice 16's
+                     // shape): 3 clean C0s of 60 single patches, all at
+                     // minDy 33.15 — S4's west end +2, S5's west end −2 and
+                     // S5's east end +2 — and the 1770-combination pair
+                     // screen finds 149 clean C0 candidates (delta 4:33,
+                     // 6:40, 8:50, 10:16, 12:10), every one riding the same
+                     // three fixers. The winner is the smallest delta and
+                     // the only single carrying the slice-4 law's END (east)
+                     // AND direction (outward): S5's east end reaches +2 px
+                     // (680-754 → 680-756). The new table threads the
+                     // literal 2.32's exact march contact-aware (minDy 33.15
+                     // at the ground needle 384[352-446] — the knight passes
+                     // (381.8, 150.8) against (391.5, 184) at tick 264;
+                     // clear at tick 1236 on act 23's Gate Keeper / 1151 on
+                     // act 24's husk — the parity law's two forms; the audit
+                     // never trips, a clean C0 across seeds
+                     // 1/7/42/2/13/99/2024 and both loops, 14/14) and rides
+                     // ×2.26/×2.20/×2.14/×2.08 downward clean
+                     // (33.15/36.15/33.15/36.38); ×2.02/×1.96 take one hit
+                     // each (MOOT in-game: those marches belong to
+                     // [15]/[14] via the resolver — no table is borrowed
+                     // across marches); ×1.90 the audit repairs (minDy
+                     // 44.5); ×1.84 rides clean (17.67); ×1.78/×1.72/×1.66
+                     // take one hit each (MOOT — those marches belong to
+                     // [11]/[10] via the resolver). Act 22 keeps the literal
+                     // 2.26 on [19] — the resolver keeps the split because
+                     // each tier's marches stay pinned at their own authored
+                     // geometry. The cast is identical at loops 22/23
+                     // (fourteen spikers — ledges, leapers and shrikes cap
+                     // at 3 each), so [20] is valid for act 24+ as-is.
    // ---- slice 11: the planner's measured audit (planner.js) ----
    PLANNER_AUDIT: true, // the second look: a jump that lands the knight on a
                         // platform is re-run on clones of the live state
@@ -819,6 +863,38 @@ export const TIER_TABLES = {
     { x: 626, x0: 600, x1: 676 },
     { x: 704, x0: 680, x1: 754 },
   ],
+  20: [ // act 23+ — the ×2.32 cap tier (slice 25): TIER_TABLES[19] does NOT
+        // thread the LITERAL march (measured: the ground needle S4
+        // 626[600-676] catches the knight (632.9, 184.6) at tick 469 —
+        // minDy 0.57, identical trace across all seven probe seeds; the
+        // control does not clear — 4 hits, 2 lives spent, it stalls in the
+        // yard at t2200). The one-jump story is ALIVE at this cap (slice
+        // 16's shape): 3 clean C0s of 60 single patches, all at minDy
+        // 33.15 — S4's west end +2, S5's west end −2 and S5's east end +2
+        // — and the 1770-combination pair screen finds 149 clean C0
+        // candidates (delta 4:33, 6:40, 8:50, 10:16, 12:10), every one
+        // riding the same three fixers. The winner is the smallest delta
+        // and the only single carrying the slice-4 law's END (east) AND
+        // direction (outward): S5's east end reaches +2 px (680-754 →
+        // 680-756). The table threads the literal 2.32's exact march
+        // contact-aware (minDy 33.15 at the ground needle 384[352-446] —
+        // the knight passes (381.8, 150.8) against (391.5, 184) at tick
+        // 264; clear t1236 on act 23's Gate Keeper / t1151 on act 24's
+        // husk — the parity law's two forms; the audit never trips, a
+        // clean C0 across seeds 1/7/42/2/13/99/2024 and both loops, 14/14
+        // with loop 21's persistence pin on [19] untouched) and rides
+        // ×2.26/×2.20/×2.14/×2.08 downward clean (33.15/36.15/33.15/36.38);
+        // ×2.02/×1.96/×1.78/×1.72/×1.66 take one hit each (MOOT in-game —
+        // those marches belong to lower tables via the resolver); ×1.90 the
+        // audit repairs (minDy 44.5); ×1.84 rides clean (17.67). The cast
+        // is identical at loops 22/23 (fourteen spikers), so [20] is valid
+        // for act 24+ as-is.
+    { x: 150, x0: 118, x1: 186 },
+    { x: 384, x0: 352, x1: 446 },
+    { x: 476, x0: 448, x1: 524 },
+    { x: 626, x0: 600, x1: 676 },
+    { x: 704, x0: 680, x1: 756 },
+  ],
 }
 
 // The tier's ground watch set, or null when the act-1 stage threads as-is
@@ -865,6 +941,15 @@ export const TIER_TABLES = {
 // 21 (the literal 2.2 — min(2.2, 2.26) leaves the ride untouched) keeps [18]
 // and act 22+ rides its OWN authored one — the pair S4's east end +4 px AND
 // S5's east end +2 px, measured at the literal's exact march.
+// Slice 25 splits it again: [19] does NOT thread the literal ×2.32 march
+// (measured — the ground needle S4 626[600-676] catches the knight at tick
+// 469, minDy 0.57, identical trace across all seven probe seeds; the control
+// stalls in the yard at t2200), and the one-jump story is ALIVE at this cap
+// (3 clean C0s of 60 singles — slice 16's shape; the 1770-pair screen finds
+// 149 clean candidates riding the same three fixers), so act 22 (the literal
+// 2.26 — min(2.26, 2.32) leaves the ride untouched) keeps [19] and act 23+
+// rides its OWN authored one — the single patch S5's east end +2 px, measured
+// at the literal's exact march.
 export function tierSpikers(loop) {
   if (loop <= 5) return null
   if (loop === 6) return TIER_TABLES[6]
@@ -909,19 +994,26 @@ export function tierSpikers(loop) {
                                           // on [18] — min(2.2, 2.26) = 2.2, the
                                           // cap rise leaves the ride untouched
                                           // (slice 24)
-  return TIER_TABLES[19]                 // act 22+ rides the ×2.26 tier —
-                                         // loop 21's ladder lands on 2.26
+  if (loop === 21) return TIER_TABLES[19] // act 22 keeps the literal 2.26's march
+                                          // on [19] — min(2.26, 2.32) = 2.26, the
+                                          // cap rise leaves the ride untouched
+                                          // (slice 25)
+  return TIER_TABLES[20]                 // act 23+ rides the ×2.32 tier —
+                                         // loop 22's ladder lands on 2.32
                                          // EXACTLY (no tail), so the march
                                          // IS the literal, through its OWN
-                                         // table (slice 24): [18] does not
-                                         // thread it (measured: the east
-                                         // ledge watch catches at tick 473;
-                                         // the control clears with one hit;
-                                         // no single patch threads clean, the
-                                         // triple screen's smallest delta is
-                                         // 8 and all 120 delta-6 triples are
-                                         // dead — the pair winner is S4's
-                                         // east end +4 AND S5's east end +2)
+                                         // table (slice 25): [19] does not
+                                         // thread it (measured: the ground
+                                         // needle S4 catches at tick 469,
+                                         // minDy 0.57 — identical trace
+                                         // across all seven probe seeds; the
+                                         // control stalls in the yard at
+                                         // t2200). The one-jump story is
+                                         // ALIVE at this cap (3 clean C0s of
+                                         // 60 — slice 16's shape) and the
+                                         // winner is the law's shape: S5's
+                                         // east end reaches +2 px
+                                         // (680-754 → 680-756)
 }
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
