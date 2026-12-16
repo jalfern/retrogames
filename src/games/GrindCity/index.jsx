@@ -2907,18 +2907,21 @@ const GrindCityGame = () => {
                 qMiss = gap84 > 32 ? qMiss + 1 : 0
                 if (qArmed && qStep < Q_MAX && (qMiss >= 40 || qLost >= Q_LOST_STEP_MS)) { qualityStepDown(); qMiss = 0 }
             }
-            // SPECIAL slow-mo (#3941 slice 4): while the spell burns, the world
-            // advances at half real speed — the replay's own half-speed grammar.
-            // Sim ticks and the input log keep their exact order and content, so
-            // replays, waiting lines, shared codes and pins stay byte-identical;
-            // the player just lives inside the trick twice as long.
             const raw84 = Math.min(now - last, PRES_CLAMP_MS)
-            // #3941 slice 86 (#4621 item 2): the slow-mo factor comes from the
-            // actor sim ACTUALLY stepping — a replay of a SPECIAL run halves the
-            // card timers with the tape, and a run that ends mid-spell no longer
-            // drags the whole replay at half speed (the frozen live specialT
-            // pinned slow84 at 0.5 for every frame of the tape).
-            const slow84 = (replayMode && replaySim ? replaySim.specialT : sim.specialT) > 0 ? 0.5 : 1
+            // #7950 — THE WORLD-RATE LAW: nothing in the game shapes world
+            // time. slow84 is the constant 1. The SPECIAL spell (#3941 slice 4)
+            // used to halve the accumulator while it burned — Jon played a build
+            // where it fired every ~13 s for ~6 s each ("the game slows down
+            // intermittently … drops to 1/2–1/4 speed … almost every token"):
+            // a third of an active run lived at ~0.45× tempo while the render
+            // stayed at 60 fps. The spell keeps its whole identity — ×2 points
+            // (the sim's pay()), the chip countdown, the warm tint, the
+            // "SPECIAL! SCORE ×2" voice — and pays in MONEY, never in TIME.
+            // Sim ticks, input logs, packs and pins are untouched: this constant
+            // was already 1 on every frame without a burning spell, so no byte
+            // of a run changes. (Slice 86's frozen-tape drag stays dead by
+            // construction — the tape can no longer read a slow-mo at all.)
+            const slow84 = 1
             // #3941 slice 86 (#4621 item 1): while the game is HELD (pause
             // overlay or a contract hold) the presentation waits WITH the world:
             // acc stops refilling and pdt84 is 0 — a lease card spends its
