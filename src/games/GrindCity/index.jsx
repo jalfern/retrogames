@@ -659,13 +659,26 @@ const GrindCityGame = () => {
         // #7817 slice 4 — the park wears its district: ONE grade layer re-paints
         // sky dome, fog, sun, hemisphere and IBL per park identity (art.js).
         // `?look=east|plaza` forces the grade anywhere — the East District's
-        // harbour haze is cold-judgeable before the stage exists; the stage
-        // binding rides slice 1's `park` field through lookKeyForStage (inert
-        // until a stage declares one). Presentation only — zero sim bytes.
+        // harbour haze is cold-judgeable before the stage exists.
+        // #7814 — THE BINDING LANDED: the grade rides the card the player
+        // picks or the rung the player rides — lookKeyForStage off the stage's
+        // own `park` field (slice 1's schema; 'east-district' IS the bind).
+        // The lobby previews the selected card's district, the drop-in wears
+        // it, and the forced URL key still wins over everything. A same-park
+        // cycle is free — the IBL rebuild fires only when the key changes.
+        // Presentation only — zero sim bytes.
         const forcedLook = GLQ.get('look')
-        applyLookGrade(scene, renderer,
-            forcedLook === 'east' || forcedLook === 'plaza' ? forcedLook : lookKeyForStage(STAGES[0]),
-            { sun, hemi })
+        let lookKeyNow = null
+        const lookGrade = (idx) => {
+            const k = forcedLook === 'east' || forcedLook === 'plaza'
+                ? forcedLook
+                : lookKeyForStage(STAGES[idx] ?? STAGES[0])
+            if (k === lookKeyNow) return k
+            lookKeyNow = k
+            applyLookGrade(scene, renderer, k, { sun, hemi })
+            return k
+        }
+        lookGrade(0)
 
         // #3381 saved/shared runs — read the store and a ?line= deep link
         // before the first attract sim exists, so yesterday's record or a
@@ -1417,6 +1430,7 @@ const GrindCityGame = () => {
             // #3941 slice 7: the lobby's rung is the run's rung (free skate
             // rides the whole park on its own clock; the stage chip hides).
             sim = makeGame(seedFromQuery() ?? freshSeed(), m, stageSelRef.current)
+            lookGrade(stageSelRef.current)   // #7814 — the run wears the rung it rides
             sim.phase = 'play'
             // #3941 slice 20: what you wear rigs what you ride — the shelf's
             // units in, the sim's own numbers out (slice 22: the units ride on
@@ -1536,6 +1550,7 @@ const GrindCityGame = () => {
             const n = (stageSelRef.current + d + top + 1) % (top + 1)
             stageSelRef.current = n
             setStageSel(n)
+            lookGrade(n)   // #7814 — the lobby previews the district the card rides
             audioController.playTone(520 + d * 160, 0.05, 'square', 0.07)
         }
 

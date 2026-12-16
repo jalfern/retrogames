@@ -20482,6 +20482,20 @@ const WORDS62 = {
         && n169(cabRaw169, 'const topRung = st.stage === STAGES.length - 1') === 1
         && n169(cabRaw169, 'import { STAGES, LADDER, PARKS } from') === 1)
 
+    // #7814 slice 2 — THE GRADE BINDING: the scene's look rides the card the
+    // player picks or the rung they ride — lookKeyForStage off the ridden
+    // stage's own `park` field, never a hardcoded STAGES[0]. The lobby's
+    // cycle previews the district; the drop-in wears it; the forced ?look=
+    // key still wins over everything (the cold-judge law outlives the bind).
+    ok('#7814 grade binding: the look grades off the selected/ridden stage\'s park, and the forced URL key still wins',
+        n169(cabRaw169, 'const lookGrade = (idx) =>') === 1
+        && n169(cabRaw169, 'lookKeyForStage(STAGES[idx] ?? STAGES[0])') === 1
+        && n169(cabRaw169, 'lookGrade(0)') === 1
+        && n169(cabRaw169, 'lookGrade(n)') === 1
+        && n169(cabRaw169, 'lookGrade(stageSelRef.current)') === 1
+        && n169(cabRaw169, "forcedLook === 'east' || forcedLook === 'plaza'") === 1
+        && !/lookKeyForStage\(STAGES\[0\]\)/.test(cabRaw169))
+
     ok('#3941 slice 169 sim discipline — the finale adds no sim state the hash could see: RUN_V stays 12, the validator line is the codec\'s whole done-law (`undefined` stays valid, a boolean passes, anything else refuses), and the sim carries no cabinet byte — the word ladderDone never reaches sim.js (the finale is the cabinet\'s alone)',
         RUN_V === 12
         && n169(simRaw169, "(o.done === undefined || typeof o.done === 'boolean')") === 1
