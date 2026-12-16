@@ -508,8 +508,10 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     ok('the moon terrace carries the large red and the red', LEVELS[1].pots.length === 2 &&
         LEVELS[1].pots[0].type === '+' && LEVELS[1].pots[0].c === 17 && LEVELS[1].pots[0].r === 8 &&
         LEVELS[1].pots[1].type === 'r' && LEVELS[1].pots[1].c === 30 && LEVELS[1].pots[1].r === 8)
-    ok('the guard post carries the poison flask', LEVELS[2].pots.length === 1 &&
-        LEVELS[2].pots[0].type === 'b' && LEVELS[2].pots[0].c === 16 && LEVELS[2].pots[0].r === 8)
+    ok('the guard post carries the poison and the upside-down (stage 6 of #8201)',
+        LEVELS[2].pots.length === 2 &&
+        LEVELS[2].pots[0].type === 'b' && LEVELS[2].pots[0].c === 16 && LEVELS[2].pots[0].r === 8 &&
+        LEVELS[2].pots[1].type === 'u' && LEVELS[2].pots[1].c === 27 && LEVELS[2].pots[1].r === 8)
     // every flask stands where the prince walks: solid floor under it, or the
     // parse fails loudly (the same law as P, E and G)
     let flaskThrew = false
