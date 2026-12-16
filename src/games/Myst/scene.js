@@ -731,6 +731,59 @@ function forechamber(group, view, x, z) {
   return g
 }
 
+// The island one boat, built once and reused (#7963): the stoneship
+// pier view promised a ship the island could not show, so the hull now
+// doubles as the moored hull in the +x roadstead. Untagged — no
+// userData.ship — dressSea’s float pass leaves it dead still on the
+// glass sea; stoneDeck tags its copy and rides it on the swell.
+function mooredHull() {
+  const ship = new THREE.Group()
+  // #7955 — the hull is a curved plank-built section, not a slab: an
+  // extruded rounded-bilge cross-section with a keel, a raked transom,
+  // bulwark rails and chine strakes, so the planking reads from the pier.
+  // The shipFloat law still rides this group, untouched.
+  const hs = new THREE.Shape()
+  hs.moveTo(-1.45, 1.2)
+  hs.lineTo(-1.6, -0.3)
+  hs.quadraticCurveTo(-1.6, -1.2, -0.7, -1.2)
+  hs.lineTo(0.7, -1.2)
+  hs.quadraticCurveTo(1.6, -1.2, 1.6, -0.3)
+  hs.lineTo(1.45, 1.2)
+  hs.closePath()
+  const hullG = new THREE.ExtrudeGeometry(hs, { depth: 10.6, bevelEnabled: false, curveSegments: 6 })
+  hullG.translate(0, 0, -5.3)
+  const hull = mesh(hullG, mat(TX.plank, { roughness: 0.85 }), 0, 0, 0, ship)
+  hull.userData.noPick = true
+  mesh(new THREE.BoxGeometry(0.26, 0.34, 10.9), mat(TX.wood, { roughness: 0.9 }), 0, -1.3, 0, ship).userData.noPick = true // keel
+  // the transom wears the same curved section as the hull, not a flat box,
+  // with three strake grooves across it — the stern reads curved from astern
+  const stern = new THREE.Group()
+  const trG = new THREE.ExtrudeGeometry(hs, { depth: 0.24, bevelEnabled: false, curveSegments: 6 })
+  trG.translate(0, 0, -0.24)
+  mesh(trG, mat(TX.plank, { roughness: 0.85 }), 0, 0, -5.3, stern).userData.noPick = true
+  for (const gy of [-0.5, 0.1, 0.7]) mesh(new THREE.BoxGeometry(2.7, 0.09, 0.08), mat(TX.wood, { color: 0x4a3220, roughness: 0.95 }), 0, gy, -5.56, stern).userData.noPick = true
+  stern.rotation.x = -0.08
+  ship.add(stern)
+  mesh(new THREE.BoxGeometry(0.3, 1.5, 0.3), mat(TX.wood, { roughness: 0.9 }), 0, -1.6, -5.45, ship).userData.noPick = true // sternpost
+  for (const rx of [-1.42, 1.42]) {
+    mesh(new THREE.BoxGeometry(0.14, 0.5, 10.6), mat(TX.plank, { roughness: 0.9 }), rx, 1.55, 0, ship).userData.noPick = true
+    mesh(new THREE.BoxGeometry(0.24, 0.1, 10.7), mat(TX.wood, { roughness: 0.9 }), rx, 1.84, 0, ship).userData.noPick = true
+  }
+  for (const sz of [-4.4, -1.5, 1.5, 4.4]) for (const rx of [-1.42, 1.42]) mesh(new THREE.BoxGeometry(0.1, 0.34, 0.1), mat(TX.wood), rx, 1.62, sz, ship).userData.noPick = true
+  const bow = mesh(new THREE.ConeGeometry(1.6, 3.2, 4), mat(TX.plank, { roughness: 0.85 }), 0, 0, 7, ship)
+  bow.rotation.x = Math.PI / 2; bow.rotation.z = Math.PI / 4; bow.userData.noPick = true
+  const deckF = mesh(new THREE.BoxGeometry(3.0, 0.2, 10.6), mat(TX.plank, { roughness: 0.9 }), 0, 1.3, 0, ship); deckF.userData.noPick = true
+  const castle = mesh(new THREE.BoxGeometry(2.6, 1.3, 2.2), mat(TX.plank, { roughness: 0.85 }), 0, 2.0, -3.6, ship); castle.userData.noPick = true
+  const mast = mesh(new THREE.CylinderGeometry(0.16, 0.22, 9, 8), mat(TX.wood), 0, 5.6, 0.4, ship)
+  mast.userData.landmark = 'shipMast'
+  const yard = mesh(new THREE.BoxGeometry(4.6, 0.16, 0.16), mat(TX.wood), 0, 8.2, 0.4, ship); yard.userData.landmark = 'shipMast'; yard.userData.noPick = true
+  const yard2 = mesh(new THREE.BoxGeometry(3.2, 0.14, 0.14), mat(TX.wood), 0, 6.4, 0.4, ship); yard2.userData.landmark = 'shipMast'; yard2.userData.noPick = true
+  // cargo lives WITH the hull (#838 item 12) — both seats carry their own
+  crate(ship, -3.6, 0.7, -1.6, 1, 0.3); barrel(ship, 3.1, 0.8, -3, 0.8); crate(ship, -2.6, 0.6, -4.6, 0.8, 0.9)
+  lantern(ship, 2.4, 0.4, 0.4)
+  return ship
+}
+
 const BUILDERS = {
   dock(g) {
     terrainField(g, TX.rock, 'dock')
@@ -1152,18 +1205,36 @@ const BUILDERS = {
   stoneship(g) {
     terrainField(g, TX.stoneG, 'stoneship')
     seaPlane(g, -0.3, SEA_EXTENT, 0.9)
-    // a low grey ridge: the observatory sits on top and is the island's clear landmark
-    rocks(g, TX.grey, [[0, 2, -14, 14, 4, 8, 0], [-10, 2, -8, 6, 4, 4, 0.4], [11, 2.4, -9, 5, 5, 4, -0.5]])
-    const tower = mesh(new THREE.CylinderGeometry(1.8, 2.2, 3.8, 12), mat(TX.grey), 0, 5.9, -14, g)
+    // a low grey ridge: the observatory sits on top and is the island's clear
+    // landmark. Both east masses are out of the pier-to-hull corridor (#7963):
+    // the east shoulder stood in it outright, and the main ridge's east half
+    // (x up to +7) sat between the pier camera (z -24) and any hull beyond —
+    // a ray at yaw t clears it only past 49 deg, while the default frame ends
+    // at 52. The ridge now ends at x +2 (island reads left of the sightline),
+    // the shoulder stays west; the moored hull owns the right half of the view.
+    rocks(g, TX.grey, [[-3, 2, -14, 10, 4, 8, 0], [-10, 2, -8, 6, 4, 4, 0.4]])
+    const tower = mesh(new THREE.CylinderGeometry(1.8, 2.2, 3.8, 12), mat(TX.grey), -3, 5.9, -14, g)
     tower.userData.landmark = 'observatory'
-    const dome = mesh(new THREE.SphereGeometry(2.4, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(TX.grey), 0, 7.8, -14, g)
+    const dome = mesh(new THREE.SphereGeometry(2.4, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(TX.grey), -3, 7.8, -14, g)
     dome.userData.landmark = 'observatory'
     for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(0.6, 0.3, 1.6), mat(TX.plank), -2 + i * 1.2, 0.2, -4 + i * 0.9, g)
     crate(g, -3.4, 0.3, -1.4, 1, 0.4); barrel(g, 3.2, 0.4, -2, 0.8); crate(g, 4.4, 0.28, 0.4, 0.8, 1.1)
     lantern(g, -4.6, 0, -2.8)
     // shore rocks where the coast meets the sea, flanking the sightline
-    boulder(g, TX.grey, -18, 0.9, 4, 1.3, 0.7); boulder(g, TX.grey, 18, 1.1, 4, 1.5, 0.2)
+    boulder(g, TX.grey, -18, 0.9, 4, 1.3, 0.7); boulder(g, TX.grey, 14, 1.1, 5, 1.5, 0.2)
     tuft(g, -8, 0.04, -2, 1.2); tuft(g, 8, 0.04, -1, 1)
+    // the moored hull in the +x roadstead (#7963): the caption promises a
+    // ship and the toShipDeck spot promises a crossing — now both are drawn.
+    // Seated BEYOND the coast bar (the field drops under the waterline past
+    // d 36 from the pier), on the same 40 deg bearing at d 50, broadside
+    // (rotation.y 2.269) — at the old seat (23, 3.5) the coast silhouette
+    // rose through the hull's waist and the shore boulder hid the stern.
+    // Untagged — no userData.ship — so dressSea's float pass leaves it dead
+    // still: the glass sea stays glass and the hull reads moored.
+    const moored = mooredHull()
+    moored.position.set(32, 0.75, 14.5)
+    moored.rotation.y = 2.269
+    g.add(moored)
     gullBirds(g, 'stoneship') // #838 item 15 — the pier sits under the ring
   },
   stoneDeck(g) {
@@ -1171,55 +1242,13 @@ const BUILDERS = {
     terrainField(g, TX.stoneG, 'stoneDeck')
     seaPlane(g, -0.3, SEA_EXTENT, 0.9)
     rocks(g, TX.grey, [[0, 1.4, -16, 18, 3, 5, 0], [-11, 1.2, -4, 6, 3, 4, 0.3], [12, 1.5, -5, 5, 3.5, 4, -0.4]])
-    const ship = new THREE.Group()
-    // #7955 — the hull is a curved plank-built section, not a slab: an
-    // extruded rounded-bilge cross-section with a keel, a raked transom,
-    // bulwark rails and chine strakes, so the planking reads from the pier.
-    // The shipFloat law still rides this group, untouched.
-    const hs = new THREE.Shape()
-    hs.moveTo(-1.45, 1.2)
-    hs.lineTo(-1.6, -0.3)
-    hs.quadraticCurveTo(-1.6, -1.2, -0.7, -1.2)
-    hs.lineTo(0.7, -1.2)
-    hs.quadraticCurveTo(1.6, -1.2, 1.6, -0.3)
-    hs.lineTo(1.45, 1.2)
-    hs.closePath()
-    const hullG = new THREE.ExtrudeGeometry(hs, { depth: 10.6, bevelEnabled: false, curveSegments: 6 })
-    hullG.translate(0, 0, -5.3)
-    const hull = mesh(hullG, mat(TX.plank, { roughness: 0.85 }), 0, 0, 0, ship)
-    hull.userData.noPick = true
-    mesh(new THREE.BoxGeometry(0.26, 0.34, 10.9), mat(TX.wood, { roughness: 0.9 }), 0, -1.3, 0, ship).userData.noPick = true // keel
-    // the transom wears the same curved section as the hull, not a flat box,
-    // with three strake grooves across it — the stern reads curved from astern
-    const stern = new THREE.Group()
-    const trG = new THREE.ExtrudeGeometry(hs, { depth: 0.24, bevelEnabled: false, curveSegments: 6 })
-    trG.translate(0, 0, -0.24)
-    mesh(trG, mat(TX.plank, { roughness: 0.85 }), 0, 0, -5.3, stern).userData.noPick = true
-    for (const gy of [-0.5, 0.1, 0.7]) mesh(new THREE.BoxGeometry(2.7, 0.09, 0.08), mat(TX.wood, { color: 0x4a3220, roughness: 0.95 }), 0, gy, -5.56, stern).userData.noPick = true
-    stern.rotation.x = -0.08
-    ship.add(stern)
-    mesh(new THREE.BoxGeometry(0.3, 1.5, 0.3), mat(TX.wood, { roughness: 0.9 }), 0, -1.6, -5.45, ship).userData.noPick = true // sternpost
-    for (const rx of [-1.42, 1.42]) {
-      mesh(new THREE.BoxGeometry(0.14, 0.5, 10.6), mat(TX.plank, { roughness: 0.9 }), rx, 1.55, 0, ship).userData.noPick = true
-      mesh(new THREE.BoxGeometry(0.24, 0.1, 10.7), mat(TX.wood, { roughness: 0.9 }), rx, 1.84, 0, ship).userData.noPick = true
-    }
-    for (const sz of [-4.4, -1.5, 1.5, 4.4]) for (const rx of [-1.42, 1.42]) mesh(new THREE.BoxGeometry(0.1, 0.34, 0.1), mat(TX.wood), rx, 1.62, sz, ship).userData.noPick = true
-    const bow = mesh(new THREE.ConeGeometry(1.6, 3.2, 4), mat(TX.plank, { roughness: 0.85 }), 0, 0, 7, ship)
-    bow.rotation.x = Math.PI / 2; bow.rotation.z = Math.PI / 4; bow.userData.noPick = true
-    const deckF = mesh(new THREE.BoxGeometry(3.0, 0.2, 10.6), mat(TX.plank, { roughness: 0.9 }), 0, 1.3, 0, ship); deckF.userData.noPick = true
-    const castle = mesh(new THREE.BoxGeometry(2.6, 1.3, 2.2), mat(TX.plank, { roughness: 0.85 }), 0, 2.0, -3.6, ship); castle.userData.noPick = true
-    const mast = mesh(new THREE.CylinderGeometry(0.16, 0.22, 9, 8), mat(TX.wood), 0, 5.6, 0.4, ship)
-    mast.userData.landmark = 'shipMast'
-    const yard = mesh(new THREE.BoxGeometry(4.6, 0.16, 0.16), mat(TX.wood), 0, 8.2, 0.4, ship); yard.userData.landmark = 'shipMast'; yard.userData.noPick = true
-    const yard2 = mesh(new THREE.BoxGeometry(3.2, 0.14, 0.14), mat(TX.wood), 0, 6.4, 0.4, ship); yard2.userData.landmark = 'shipMast'; yard2.userData.noPick = true
+    const ship = mooredHull()
     ship.position.set(0, 2.0, 2)
     // #838 item 12 — the hull floats (see sea.js shipFloat): dressSea rides
     // this group on the water under its footprint. Cargo lives WITH the hull —
     // a deck that heels and leaves its barrels standing is a prop, not a ship.
     ship.userData.ship = true
     ship.userData.baseY = 2.0
-    crate(ship, -3.6, 0.7, -1.6, 1, 0.3); barrel(ship, 3.1, 0.8, -3, 0.8); crate(ship, -2.6, 0.6, -4.6, 0.8, 0.9)
-    lantern(ship, 2.4, 0.4, 0.4)
     g.add(ship)
     for (const [px, pz] of [[-1.3, 4.4], [1.3, 4.4]]) mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.4), mat(TX.wood), px, 3.6, pz, g).userData.noPick = true
     boulder(g, TX.grey, -6.5, 1.4, -8, 1.4, 0.5); boulder(g, TX.grey, 7, 1.6, -7, 1.5, 1.2)

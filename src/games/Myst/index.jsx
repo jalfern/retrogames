@@ -799,6 +799,40 @@ const MystGame = () => {
           })
           return out
         },
+        // #7963 — the occlusion probe steles() grew a general form: cast the
+        // camera's ray through an NDC point and name the first surfaces it
+        // meets (geometry, userData keys, top-level group), so "what hides
+        // what" in any view is measured, not guessed.
+        proj: (x, y, z) => {
+          root.updateMatrixWorld(true)
+          camera.updateMatrixWorld(true)
+          const p = new THREE.Vector3(x, y, z).project(camera)
+          return [+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3)]
+        },
+        ray: (x, y) => {
+          root.updateMatrixWorld(true)
+          camera.updateMatrixWorld(true)
+          const camPos = new THREE.Vector3()
+          camera.getWorldPosition(camPos)
+          const dir = new THREE.Vector3(x, y, 0.5).unproject(camera).sub(camPos).normalize()
+          const rc = new THREE.Raycaster(camPos.clone(), dir)
+          rc.near = 0.05
+          rc.far = 600
+          const topOf = (o) => { let q = o; while (q.parent && q.parent !== root) q = q.parent; return q }
+          return {
+            cam: camPos.toArray().map((v) => +v.toFixed(2)),
+            hits: rc.intersectObject(root, true).slice(0, 4).map((h) => {
+              const top = topOf(h.object)
+              return {
+                d: +h.distance.toFixed(1),
+                geo: (h.object.geometry && h.object.geometry.type) || '?',
+                ud: h.object.userData ? Object.keys(h.object.userData).join(',') : '',
+                top: top === root ? 'root' : (top.name || top.type) + '#' + root.children.indexOf(top),
+                at: [+h.point.x.toFixed(1), +h.point.y.toFixed(2), +h.point.z.toFixed(1)],
+              }
+            }),
+          }
+        },
         // #1024 — park in the control room at the SPECTATOR. 'all' thaws every
         // lens (a returning explorer); the default keeps only what the walk to
         // Mechanical discovered, so the harness sees sealed lenses too.

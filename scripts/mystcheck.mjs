@@ -3068,11 +3068,15 @@ console.log('MYST — structures wear their bones (#7955: mounted gears, curved 
   }
   // the strut helper carries the pedestal legs and the face braces
   ok(/function bar\(/.test(sc) && (sc.match(/bar\(group,/g) || []).length >= 5, '#7955 struts carry the pedestals and the braces')
-  // the hull is a curved plank-built section, not a slab
-  const sd = block('stoneDeck')
-  ok(!/BoxGeometry\(3\.2, 2\.4, 11\)/.test(sd) && /ExtrudeGeometry/.test(sd) && /keel/.test(sd) && /sternpost/.test(sd) && /strake grooves/.test(sd),
+  // the hull is a curved plank-built section, not a slab — since #7963 one
+  // builder feeds both Stoneship hulls (quarterdeck tagged + floating, pier
+  // moored-still), so the law is pinned on the builder, not on either view
+  const hull = body('function mooredHull(')
+  ok(!/BoxGeometry\(3\.2, 2\.4, 11\)/.test(hull) && /ExtrudeGeometry/.test(hull) && /keel/.test(hull) && /sternpost/.test(hull) && /strake grooves/.test(hull),
     '#7955 the stoneDeck hull is an extruded rounded-bilge section with keel, sternpost and straked transom — not a flat box')
-  ok((sd.match(/ExtrudeGeometry/g) || []).length >= 2, '#7955 the transom wears the same curved section as the hull')
+  ok((hull.match(/ExtrudeGeometry/g) || []).length >= 2, '#7955 the transom wears the same curved section as the hull')
+  ok(/mooredHull\(\)/.test(block('stoneship')) && /mooredHull\(\)/.test(block('stoneDeck')),
+    '#7963 both Stoneship views ride the one mooredHull() builder — the pier sees the ship')
   // the buildings wear windows on every face — and none of them glows warm
   const paneBody = body('function windowPane(')
   ok(!/emissive/.test(paneBody), '#7955 window panes are dark glass — the island keeps its one warm light (the lantern)')
