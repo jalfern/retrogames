@@ -738,6 +738,31 @@ const DashGame = () => {
                 const f = pFace
                 const moving = gs.tick <= pMoveUntil
                 const swinging = gs.tick <= pDigUntil
+                // #8140 art pass: the neckerchief — ART.md Rule 2's trailing
+                // element for the hero. The tail streams opposite the facing
+                // while the step runs and waves with the stride, then damps
+                // over 14 CA ticks (measured from pMoveUntil) into a hang.
+                // Renderer-only: derived from existing shell state, no new
+                // state, sim and stateHash untouched.
+                const since = gs.tick - pMoveUntil
+                const nx = f > 0 ? px + 3 : px + 12
+                const ny = py + 7
+                for (let i = 1; i <= 3; i++) {
+                    let off, tx
+                    if (moving) {
+                        off = (gs.tick % 2 === 0 ? 1 : -1) * (i === 2 ? 0 : 1)
+                        tx = f > 0 ? nx - i * 2 + 1 : nx + i * 2 - 2
+                    } else if (since >= 14) {
+                        off = i
+                        tx = f > 0 ? nx - 1 : nx + 1
+                    } else {
+                        const amp = (14 - since) / 14
+                        off = Math.round(amp * Math.sin(since * 0.8 + i) * 2)
+                        tx = f > 0 ? nx - i * 2 + 1 : nx + i * 2 - 2
+                    }
+                    ctx.fillStyle = i === 3 ? '#7e2c1c' : '#b0402a'
+                    ctx.fillRect(tx, ny + off, 2, 2)
+                }
                 ctx.fillStyle = '#8a5c1a'; ctx.fillRect(px + 3, py + 1, 10, 2)             // brim
                 ctx.fillStyle = '#d99b35'; ctx.fillRect(px + 4, py, 8, 2)                  // crown
                 ctx.fillStyle = '#ffd9a0'; ctx.fillRect(px + 4, py + 2, 8, 5)              // head
@@ -747,6 +772,7 @@ const DashGame = () => {
                 ctx.fillStyle = f > 0 ? '#1d4573' : '#3d7ac2'                              // far side shade, near side light
                 ctx.fillRect(px + (f > 0 ? 4 : 11), py + 8, 1, 5)
                 ctx.fillStyle = '#2a5f9e'; ctx.fillRect(px + 5, py + 7, 1, 1); ctx.fillRect(px + 10, py + 7, 1, 1)  // straps
+                ctx.fillStyle = '#b0402a'; ctx.fillRect(px + 7, py + 7, 2, 2)              // #8140: kerchief knot at the neck
                 const ax = px + (f > 0 ? 12 : 3)                                           // arm column
                 ctx.fillStyle = '#ffd9a0'
                 if (swinging) {
