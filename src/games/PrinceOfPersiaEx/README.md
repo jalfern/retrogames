@@ -17,6 +17,30 @@ merge, the raise button's gate, the chomper's scheduled jaws, the trapdoor
 field, the drop-button's slam, the duel's etiquette and the vizier Jaffar at
 the last door.
 
+## The look (Rule 1, #7548)
+
+- **What the player should remember seeing:** a palace at night that owns its
+  own light — every court lit by torch pools under one moon, and the last
+  court lit in the vizier's ink-and-gold.
+- **Technique:** screen-resolution vector shapes on canvas 2D — layered
+  parallax night, analytic cloth and flame, a procedural-skeleton prince;
+  no pixel grid, no assets.
+- **Palette and light:** night over the palace: sky `#0a0a1e → #2a2040`,
+  stone `#3a3a58`, one moon; torch orange `#ffb04a / #ff8a2a` pools the
+  trembling light. Each actor carries the court's own colors — the prince
+  white tunic and crimson sash, the guard iron over night, the vizier ink
+  `#241436` over gold `#c8a038` — so a fight reads as light answering dark.
+- **The one thing that gets real care:** the prince's motion — a procedural
+  skeleton with per-joint easing, the crimson sash and beard verlet chains
+  that trail every stride. The run's stride is the best animation on the
+  shelf and the house's named reference (ART.md Rule 2).
+- **What it must not look like:** the 1989 rebuild `/prince-of-persia` (flat
+  silhouette blocks on a single flat palette) and GRIND CITY (daylit 3D
+  steel) — this is a night palace in vector layers, motion-carried, one
+  light source per court.
+- **Ours.** The vizier, the twelve courts and their dressing are our own;
+  PoP 1989 is the bar for feel and depth, never a model sheet.
+
 ## Stage 1 of #7243 — the rules of 1989, taken further
 
 - `sim.js` — the pure deterministic engine, `step(g, input)` at 60 Hz. No
@@ -563,6 +587,36 @@ champion runs stand unchanged.
   count; the brain drinks the upside-down on its route and still clears the
   Guard Post unhit with the turn live.
 
+## Stage 7 of #8212 — the throne room wears its own colors
+
+- `art.js` — the final court's wall-plane dressing, and no other court's: an
+  ink alcove arch with double gold trim behind the throne, ink pilasters with
+  the court's gold caps flanking it, a two-step stone dais (warm on the
+  tread), and the throne itself — ink over gold, the crown on its pediment
+  (gold band, three points, one sash jewel) — plus a gold frame around the
+  last door's warm arch. The floor plane carries a crimson carpet runner with
+  a gold selvedge from the entry to the door's sill, under every actor. The
+  court's torches burn in the court's own gold-white (`255,214,120`), and
+  when `jaffarPhase2` wakes the room holds its breath with the vizier: the
+  gold smoulders to his ember (`#d47a2e`), the alcove's glow swells behind
+  the crown, the torch pools dim to 55 % and breathe slower, and embers rise
+  where sparks were. `drawThroneCourt` / `drawThroneCarpet` gate on
+  `LEVEL_COUNT - 1`; nothing here feeds the sim.
+- `index.jsx` — the `fury()` DEV hook: the vizier's phase flipped by hand so
+  the browser driver can photograph the beat (the sim's own flip rides the
+  three-heart cut).
+- `scripts/popexdressingcheck.mjs` (`npm run popexdressingcheck`) — the
+  dressing law on a recording stub ctx: ten pins — the other eleven courts
+  wear no ink; the throne room paints the ink-and-gold wall and the carpet;
+  the fury smoulders the trim while the calm court carries no ember; the
+  layer is tick arithmetic (same tick, same ops). Fail-proven by hand:
+  opening the court gate reddens the two "wears no ink" pins (8 pass, 2
+  fail); restoring greens them.
+- **Measured.** No sim movement: the wall layer rides behind the torch light
+  and the carpet under every actor, so the duel's readability — light
+  answering dark — is exactly what the room now reinforces. The look page
+  (ART.md Rule 1) lands first in the same PR: the game had none.
+
 ## Verify
 
 ```bash
@@ -631,6 +685,9 @@ npm run popexplay      # advisory browser drive: the shaft and spike deaths and
                        # the whole duel in real keys — parry, riposte, the
                        # fallen post clearing the court — and the Guard Post's
                        # violet flask turning the court under the upright HUD
+npm run popexdressingcheck  # 10 pins: the throne room's dressing law (#8212) —
+                            # the last court alone wears ink over gold, and its
+                            # light answers the fury (Node-only, stub ctx)
 ```
 
 `popexcheck` is proven able to fail: breaking `FALL_HURT` (2 → 99) reddens
@@ -663,7 +720,9 @@ reddens the drink pin's length law; restoring both greens the suite.
   Jaffar is two selves: six hearts at the standing grammar, then the fury at
   three hearts (stage 5b — the cancelled blade, the rage beat, the short
   fuse, the quick pace; one flip per fight, the guards' never). What the
-  throne room still lacks is set-dressing beyond torch and banner. The
+  throne room still lacked is set-dressing beyond torch and banner — CLOSED
+  (#8212): the court now wears its own ink over gold — alcove, pilasters,
+  throne on its dais, the carpet runner, and light that answers the fury. The
   upside-down flask (`u`) landed with stage 6 of #8201 — the Guard Post's
   violet drink turns the court for FLIP_TICKS under an upright HUD, the
   rebuild's L1 pairing with its guard. The slow-fall (`f`) stays cut for its
