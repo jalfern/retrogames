@@ -156,6 +156,47 @@ if (MUTATE_ZIG && !SKIP_BROWSER) {
     console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
 }
 
+// #8047 attracthud mutant: un-gate the instrument panels — the title screen
+// carries the demo race's HUD again (POS / speed / LAP / minimap over the
+// menu), exactly the pre-#8047 hole. The law pin AND the browser clean-race
+// gates MUST report a FAIL under this run.
+const AHLINE = "if (st.screen === 'attract') { zigDrawn = false; return }"
+const AHUTIL = "if (false && st.screen === 'attract') { zigDrawn = false; return }"
+let attracthudmutat = false
+if (args.includes('--mutate-attracthud')) {
+    const asrc = readFileSync(SHARD, 'utf8')
+    if (!asrc.includes(AHLINE)) { console.error('MUTATE_ATTRACTHUD: gate not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, asrc.replace(AHLINE, AHUTIL))
+    attracthudmutat = true
+    console.log('  ..    mutated: the instrument panels ride the attract again — the law pin + browser gates MUST report a FAIL')
+    process.on('exit', () => {
+        if (attracthudmutat) {
+            pull(SHARD)
+            console.log('  ..    attracthud mutation restored')
+        }
+    })
+}
+
+// #8047 delivery proof: like #7894/#7927's — the mutation only means anything
+// if the dev server hands the BROWSER the broken module (the #2047/stale-cache
+// lesson). esbuild re-quotes string literals in the served form, so both quote
+// styles are accepted.
+if (args.includes('--mutate-attracthud') && !SKIP_BROWSER) {
+    const pageUrl = process.env.HD_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/comet-drift-hd`
+    const modUrl = pageUrl.split('?')[0].replace('/comet-drift-hd', '') + '/src/games/CometDriftHD/index.jsx'
+    const servedMut = (s) => s.includes('false && st.screen === "attract"') || s.includes("false && st.screen === 'attract'")
+    let served = ''
+    for (let i = 0; i < 20 && !servedMut(served); i++) {
+        try { served = await (await fetch(modUrl)).text() } catch { served = '' }
+        if (!servedMut(served)) await new Promise((r) => setTimeout(r, 1000))
+    }
+    if (!servedMut(served)) {
+        console.error(`MUTATE_ATTRACTHUD: ${modUrl} served module never carried the mutation for 20s — restart the dev server and rerun.`)
+        process.exit(2)
+    }
+    console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
+}
+
 // chime mutant (#478 item 5): flatten the gold bell's sparkle so the ladder's
 // chime stops rising — the gold-bell gate MUST go red under this run.
 const AUDIO = resolve(HERE, '../src/games/CometDriftHD/audio.js')
@@ -1377,6 +1418,26 @@ console.log('the off-road drift lesson (#7927 — #517 law, Node half):')
     ok(jsx.includes('zigLesson: () =>'), 'the harness reads the lesson via __cometHDTest.zigLesson()')
 }
 
+// #8047: the attract-clean HUD law — the GP twin hides the HUD on attract
+// (`if (st.screen !== 'attract') drawHud()`); HD called drawHud unconditionally,
+// so the demo's own state (0 KM/H through its countdown, a ticking LAP clock,
+// POS 7th) painted around the menu as a stale/broken race HUD. The gate must
+// sit AFTER the contract layout + wipe (hudRects is read by the probes on any
+// screen — #7910's one-geometry law — and drawAttract stacks on the canvas
+// without clearing it, #7683) and BEFORE the first instrument panel.
+console.log('attract-clean HUD (#8047 — the title rides a clean demo race):')
+{
+    const jsx = readFileSync(SHARD, 'utf8')
+    const AH = "if (st.screen === 'attract') { zigDrawn = false; return }"
+    ok(jsx.includes(AH), 'drawHud is gated on attract — no instrument panel rides the demo (the twin\'s own law)')
+    const iLayout = jsx.indexOf('hudRects = layoutOf(u, W, H, TOP)')
+    const iWipe = jsx.indexOf('hctx.clearRect(0, 0, W, H)')
+    const iGate = jsx.indexOf(AH)
+    const iPos = jsx.indexOf('const POSR = { x: 2 * u')
+    ok(iGate > 0 && iLayout > 0 && iWipe > 0 && iPos > 0 && iLayout < iWipe && iWipe < iGate && iGate < iPos,
+        'the gate rides after the layout + wipe and before the first panel — hudRects cannot drift and the wipe keeps running on attract (#7910/#7683 laws)')
+}
+
 // ---------------------------------------------------------------- bank voices
 // #478 item 5: GOLD banks with a rising bell chime the lower tiers never ring.
 console.log('bank voices (#478 item 5 — gold bell chime):')
@@ -2446,6 +2507,40 @@ if (!SKIP_BROWSER) {
         await b3.close()
     }
 
+    // #8047: the title rides a clean demo race — the four instrument rects are
+    // contract geometry (t.hud()), so the gate samples exactly where the POS /
+    // speed / LAP / minimap panels ride: a point just inside each rect's top
+    // edge (above the attract band, whose top sits under the LAP pill + the
+    // watch hint). On attract all four must read TRANSPARENT — the demo's own
+    // state (0 KM/H, a ticking LAP clock, POS 7th) never paints over the menu;
+    // the moment the race starts the same four points must read PAINTED (the
+    // fix never kills the race HUD — the non-vacuous half).
+    const bAH = await launch()
+    try {
+        const pageAH = await openGame(bAH, { url: URL, viewport: { width: 840, height: 420 }, hook: '__cometHDTest', wait: 500 })
+        await pageAH.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        const sampleAH = () => pageAH.evaluate(() => {
+            const t = window.__cometHDTest
+            const H = t.hud()
+            const pt = (r) => t.hudPixel(r.x + r.w / 2, r.y + Math.min(6, r.h * 0.15))
+            return { screen: t.screen(), pos: pt(H.pos), speed: pt(H.speed), lap: pt(H.lap), mini: pt(H.mini) }
+        })
+        await pageAH.waitForTimeout(400)
+        const attractPx = await sampleAH()
+        ok(attractPx.screen === 'attract', `the #8047 page sits on attract (${attractPx.screen})`)
+        const paintedOnAttract = ['pos', 'speed', 'lap', 'mini'].filter((k) => attractPx[k].a !== 0)
+        ok(paintedOnAttract.length === 0,
+            `no instrument panel paints over the attract — all four contract rects read transparent at their samples${paintedOnAttract.length ? ` (painted: ${paintedOnAttract.join('+')})` : ''}`)
+        await pageAH.keyboard.press('Space')
+        await pageAH.waitForFunction(() => window.__cometHDTest.screen() === 'race', null, { timeout: 8000 })
+        await pageAH.waitForTimeout(600)
+        const racePx = await sampleAH()
+        const paintedOnRace = ['pos', 'speed', 'lap', 'mini'].filter((k) => racePx[k].a > 0)
+        ok(paintedOnRace.length === 4, `the race HUD is alive — the same four points read painted once the race starts (${paintedOnRace.join('+') || 'none'})`)
+    } finally {
+        await bAH.close()
+    }
+
     // #478 item 8: a portrait phone (390x844) must draw a readable cluster that
     // stays clear of the #437 corner chrome. Chrome rects come from the DOM,
     // panel rects from the shell's own layout — both in CSS px over one canvas.
@@ -2782,5 +2877,5 @@ console.log('floor vs elevation (#718 — nothing drives under the sand):')
 }
 
 console.log(`\ncometdrifthdcheck: ${pass} pass, ${fail} fail`)
-if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || MUTATE_WHO || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat) process.exit(fail > 0 ? 0 : 1)
+if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || MUTATE_WHO || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat || attracthudmutat) process.exit(fail > 0 ? 0 : 1)
 process.exit(fail > 0 ? 1 : 0)

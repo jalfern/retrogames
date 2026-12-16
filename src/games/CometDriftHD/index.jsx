@@ -1308,6 +1308,17 @@ export default function CometDriftHD() {
             const TOP = hudTop(safeTop)
             hudRects = layoutOf(u, W, H, TOP)
             hctx.clearRect(0, 0, W, H)
+            // #8047: the title rides a clean demo race — the GP twin's law
+            // (`if (st.screen !== 'attract') drawHud()`): no POS / speed / LAP /
+            // minimap panels over the attract, where the demo's own state (0 KM/H
+            // through its countdown, a ticking LAP clock, POS 7th) read as a
+            // stale/broken race HUD around the menu. The layout and the wipe still
+            // run every frame: hudRects IS the contract rect (#7910 — one geometry,
+            // it cannot drift, and the test probes read it on any screen), and
+            // drawAttract stacks on this canvas without clearing it, so the wipe
+            // is load-bearing on attract too. zigDrawn answers false here exactly
+            // as the full path would (#7927: zigOn is attract-gated).
+            if (st.screen === 'attract') { zigDrawn = false; return }
             // speed streaks at the frame edges: density + tint ride v and boost
             if (P.boostT > 0 || P.v > 7.9) {
                 const boost = P.boostT > 0
