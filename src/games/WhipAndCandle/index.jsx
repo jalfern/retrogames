@@ -237,6 +237,13 @@ const WhipAndCandleGame = () => {
                     burst(s.player.x, s.player.y - 16, '#b8b8c8', 12)
                     say('THE AXE BANKED — DOWN+B THROWS', '#b8b8c8')
                     if (audible) playSfx('axeget')
+                } else if (e.t === 'hwget') {
+                    // the knight's second prize banks the holy water — two
+                    // flasks, and the pillar denies the ground. Glass-blue,
+                    // never sand-gold. (#8127 stage 8)
+                    burst(s.player.x, s.player.y - 16, '#c8dce8', 12)
+                    say('THE HOLY WATER BANKED — DOWN+B KINDLES', '#c8dce8')
+                    if (audible) playSfx('hwget')
                 } else if (e.t === 'stopget') {
                     // the watch niche's payout banks the stopwatch — three
                     // holds of stopped time. Steel, never sand-gold. (#7904)
@@ -349,6 +356,13 @@ const WhipAndCandleGame = () => {
                     if (audible) playSfx('cross')
                 } else if (e.t === 'axe') {
                     if (audible) playSfx('axe')
+                } else if (e.t === 'hw') {
+                    if (audible) playSfx('hw')
+                } else if (e.t === 'shatter') {
+                    // the glass breaks and the pillar kindles — a pale burst at
+                    // the break, the water's voice under the hiss (#8127 stage 8)
+                    burst(e.x, e.y, '#c8dce8', 8)
+                    if (audible) playSfx('shatter')
                 } else if (e.t === 'stopfire') {
                     // the hold: the hall stops; only the player keeps time (#7904)
                     say('TIME HELD', '#f4f4f8')
@@ -600,7 +614,7 @@ const WhipAndCandleGame = () => {
                         knightX: Math.round(s.knight.x), knightHp: s.knight.hp,
                         candle: s.candle.alive, ironCandle: s.ironCandle.alive,
                         hearts: s.hearts, score: s.score,
-                        niche: s.niche.alive, glass: s.glass, orb: s.orb, cross: s.cross, slowT: s.slowT,
+                        niche: s.niche.alive, glass: s.glass, orb: s.orb, cross: s.cross, slowT: s.slowT, hw: s.hw, bottles: s.bottles.length, flames: s.flames.length,
                         stop: s.stop, stopT: s.stopT, stopNiche: s.stopNiche.alive,
                         bossHp: s.boss.hp, bossPhase: s.boss.phase,
                         bossState: s.boss.state, bossX: Math.round(s.boss.x),
@@ -641,7 +655,7 @@ const WhipAndCandleGame = () => {
                     knightX: Math.round(gs.knight.x), knightHp: gs.knight.hp,
                     candle: gs.candle.alive, ironCandle: gs.ironCandle.alive,
                     hearts: gs.hearts, lives: gs.lives,
-                    niche: gs.niche.alive, glass: gs.glass, orb: gs.orb, cross: gs.cross, slowT: gs.slowT,
+                    niche: gs.niche.alive, glass: gs.glass, orb: gs.orb, cross: gs.cross, slowT: gs.slowT, hw: gs.hw, bottles: gs.bottles.length, flames: gs.flames.length,
                     stop: gs.stop, stopT: gs.stopT, stopNiche: gs.stopNiche.alive,
                     bossHp: gs.boss.hp, bossPhase: gs.boss.phase,
                     bossState: gs.boss.state, bossX: Math.round(gs.boss.x),
