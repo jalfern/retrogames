@@ -28,6 +28,14 @@ export function makeSky(pal) {
             uLow: { value: new THREE.Color(pal.low) },
             uSunDir: { value: new THREE.Vector3(0.4, 0.22, 1).normalize() },
             uSunCol: { value: new THREE.Color(pal.sun) },
+            // #8380 gap 1: the void below the horizon was a single uLow fill —
+            // a flat wall under the ribbon, so "hung in the sky" never read.
+            // uDeep is the depth colour the void sinks to (derived from the
+            // palette, never a second table): low pulled toward the fog hue
+            // and down in value, so each sky keeps its own family. Probe #8380
+            // measured the old sink too shallow to read at play distance —
+            // 0.6 toward fog at 0.62 value darkens the void band visibly.
+            uDeep: { value: new THREE.Color(pal.low).lerp(new THREE.Color(pal.fog), 0.6).multiplyScalar(0.62) },
         },
         vertexShader: `
             varying vec3 vP;
@@ -36,16 +44,46 @@ export function makeSky(pal) {
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
             }`,
         fragmentShader: `
-            uniform vec3 uTop, uMid, uLow, uSunCol;
+            uniform vec3 uTop, uMid, uLow, uSunCol, uDeep;
             uniform vec3 uSunDir;
             varying vec3 vP;
             void main() {
                 float h = vP.y * 0.5 + 0.5;
                 vec3 col = mix(uLow, uMid, smoothstep(0.42, 0.62, h));
                 col = mix(col, uTop, smoothstep(0.58, 0.92, h));
+                // --- the void below the horizon (#8380 gap 1) ---
+                // (forward smoothsteps only — inverted edges are undefined
+                // in GLSL and read as zero on some drivers)
+                // depth: the further below the horizon, the darker the air.
+                // Probe #8380 (h as 1/16 grey bands, chased-cam view): the
+                // void the frame actually shows spans h 0.5 down to 0.19 —
+                // bands 0.4375/0.375/0.3125/0.25/0.1875. A ramp parked below
+                // 0.25 lands off-frame and the field reads flat, so the ramp
+                // is centred on the measured band. Linear, not smoothstep:
+                // an S-curve puts ~all its strength in the last two bands and
+                // the middle void (the big one) stays flat — measured twice.
+                float below = clamp((0.50 - h) / 0.30, 0.0, 1.0) * (1.0 - smoothstep(0.46, 0.50, h));
+                col = mix(col, uDeep, below * 0.85);
+                // horizon haze: a thin warm band straddling the line where the
+                // shelf hangs, so the edge reads as distance, not a seam.
+                // Narrow on purpose — a wide band cancels the depth ramp
+                // right below the horizon (that was the flat-field bug).
+                float haze = (1.0 - smoothstep(0.475, 0.545, h)) * smoothstep(0.43, 0.49, h);
+                col = mix(col, uLow * 1.06 + vec3(0.045), haze * 0.45);
+                // cloud sea far below: broken lobes in the lower third of the
+                // visible void (probe band 0.19-0.36), the weather the shelves
+                // hang above (the fall's mist deck's own lore) — wide, soft,
+                // slow-varying, never a stripe
+                float sea = (1.0 - smoothstep(0.185, 0.36, h)) * smoothstep(0.08, 0.20, h);
+                float lobes = sin(vP.x * 13.0 + vP.z * 8.0) * sin(vP.z * 9.0 - vP.x * 6.0);
+                lobes = smoothstep(0.25, 0.95, lobes * 0.5 + 0.5);
+                col = mix(col, uDeep * 1.35 + vec3(0.05, 0.04, 0.045), sea * lobes * 0.4);
                 float d = max(dot(vP, normalize(uSunDir)), 0.0);
                 col += uSunCol * pow(d, 420.0) * 2.0;               // disc
                 col += uSunCol * pow(d, 60.0) * 0.16;                // soft halo
+                // dither: kills gradient banding in the void (bar #3 — texture,
+                // not flat fills; a clean ramp bands on 8-bit displays)
+                col += (fract(sin(dot(vP.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012;
                 gl_FragColor = vec4(col, 1.0);
             }`,
     })
