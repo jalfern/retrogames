@@ -136,9 +136,25 @@ function poll(dir, fn, ms = 20000) {
     return false
 }
 function trackRunner(dir) {
-    const w = win(dir)
+    // #8417 red-night: `start` spawns the runner as a subprocess and the window
+    // lands a beat later; on a loaded CI box that beat can outlast a single read
+    // of state.json (the 13:13Z nightly crash dereferenced a window that had not
+    // landed yet). Wait for the window to EXIST instead of racing it — and never
+    // hand back null: a window that never appears is a failed gate below, not a
+    // crashed suite taking the other 100 with it. The pid is claimed a beat after
+    // the window, so callers that need it use pidOf() rather than a stale read.
+    let w = win(dir)
+    const t0 = Date.now()
+    while (!w && Date.now() - t0 < 10000) { nap(0.1); w = win(dir) }
     if (w?.runnerPid) runnerPids.add(w.runnerPid)
     return w
+}
+// The pid of a window's runner, polled: the window lands first, the pid a beat
+// later. Returns null when the window (or its pid) never appears, so callers
+// fail a gate instead of dereferencing null.
+function pidOf(dir, id, ms = 8000) {
+    const got = poll(dir, () => { const w = win(dir, id); if (w?.runnerPid) { runnerPids.add(w.runnerPid); return true } return false }, ms)
+    return got ? win(dir, id)?.runnerPid || null : null
 }
 function cleanup() {
     for (const pid of runnerPids) { try { process.kill(pid, 'SIGKILL') } catch { /* gone */ } }
@@ -258,7 +274,7 @@ try {
         const st = tw(dir, ['start', 'sandbox', '--experiment', 'sandbox-ctx', '--minutes', '30'])
         ok(st.rc === 0 && /WINDOW/.test(st.out) && /DRAIN: zx, zy out/.test(st.out), 'start: window opened, drain announced')
         const w0 = trackRunner(dir)
-        ok(w0 && w0.phase === 'draining' && w0.outLanes.join() === 'zx,zy', 'state: draining, lanes recorded')
+        ok(w0 && w0.phase === 'draining' && (w0.outLanes || []).join() === 'zx,zy', 'state: draining, lanes recorded')
         ok(poll(dir, () => win(dir)?.phase === 'active', 20000), 'runner drains (no live sessions) and applies')
         ok(cfg(dir) === 200000, 'experiment applied: cap is 200000')
         const out1 = tw(dir, ['out', '--shell'])
@@ -267,9 +283,10 @@ try {
         ok(wjq === 'zx zy', 'the WARDEN\'s own jq reader sees the same lanes', String(wjq))
         // Kill the experiment halfway: SIGKILL fires no trap — the state stays
         // active with the experiment applied. That is the shape the tick must rescue.
-        try { process.kill(w0.runnerPid, 'SIGKILL') } catch { /* already gone */ }
+        const killPid = w0?.runnerPid || pidOf(dir, w0?.id)
+        if (killPid) { try { process.kill(killPid, 'SIGKILL') } catch { /* already gone */ } }
         nap(0.3)
-        ok(!pidAlive(w0.runnerPid), 'runner is dead (SIGKILL)')
+        ok(!!killPid && !pidAlive(killPid), 'runner is dead (SIGKILL)')
         ok(cfg(dir) === 200000, 'kill fires no trap: settings still the experiment\'s')
         ok(win(dir)?.phase === 'active', 'state still active — the tick owes a rescue')
         // The warden's tick restores.
@@ -311,17 +328,18 @@ try {
         tw(dir, ['start', 'sandbox', '--experiment', 'sandbox-ctx', '--minutes', '30'])
         const w = trackRunner(dir)
         ok(poll(dir, () => win(dir)?.phase === 'active', 20000), 'S5a: active')
-        writeState(dir, (st) => { const x = st.windows.find((y) => y.id === w.id); x.untilSec = Math.floor(Date.now() / 1000) + 1 })
+        const sPid = w?.runnerPid || pidOf(dir, w?.id)
+        writeState(dir, (st) => { const x = st.windows.find((y) => y.id === w?.id); if (x) x.untilSec = Math.floor(Date.now() / 1000) + 1 })
         ok(poll(dir, () => win(dir)?.phase === 'restored', 15000), 'S5a: the timebox passes — the runner\'s trap restores on its own')
         ok(cfg(dir) === 262144, 'S5a: snapshot back after the clean-exit trap')
-        ok(poll(dir, () => !pidAlive(w.runnerPid), 8000), 'S5a: the runner exits after restoring')
+        ok(!!sPid && poll(dir, () => !pidAlive(sPid), 8000), 'S5a: the runner exits after restoring')
         // S5b: an EXPIRED window with the runner still alive — the tick restores.
         const dir2 = mkSandbox()
         sandboxRegistry(dir2)
         tw(dir2, ['start', 'sandbox', '--experiment', 'sandbox-ctx', '--minutes', '30'])
         const w2 = trackRunner(dir2)
         ok(poll(dir2, () => win(dir2)?.phase === 'active', 20000), 'S5b: active')
-        writeState(dir2, (st) => { const x = st.windows.find((y) => y.id === w2.id); x.untilSec = Math.floor(Date.now() / 1000) - 10 })
+        writeState(dir2, (st) => { const x = st.windows.find((y) => y.id === w2?.id); if (x) x.untilSec = Math.floor(Date.now() / 1000) - 10 })
         const t = tw(dir2, ['tick'])
         ok(/restored\(expired\)/.test(t.out), 'S5b: tick restores an expired window', t.out.slice(0, 100))
         ok(cfg(dir2) === 262144 && win(dir2)?.phase === 'restored', 'S5b: settings back, window restored')
@@ -359,7 +377,7 @@ try {
         tw(dir, ['start', 'sandbox', '--experiment', 'sandbox-ctx', '--minutes', '30'])
         const w = trackRunner(dir)
         ok(poll(dir, () => win(dir)?.phase === 'active', 20000), 'active')
-        writeState(dir, (st) => { const x = st.windows.find((y) => y.id === w.id); x.untilSec = Math.floor(Date.now() / 1000) - 10 })
+        writeState(dir, (st) => { const x = st.windows.find((y) => y.id === w?.id); if (x) x.untilSec = Math.floor(Date.now() / 1000) - 10 })
         const t1 = tw(dir, ['tick'])
         ok(/RESTORE-FAILED/.test(t1.out), 'tick: restore failure named', t1.out.slice(0, 140))
         ok(win(dir)?.phase === 'active' && win(dir)?.restoreAttempts === 1 && win(dir)?.restoreError, 'window stays ACTIVE with attempts + error — never a silent close')
