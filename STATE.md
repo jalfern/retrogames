@@ -1,70 +1,69 @@
-# STATE — lane c (M5 Studio 1), 2026-12-17 forge session
+# STATE — lane e (M5 Studio 3), 2026-12-17 forge session
 
-One stage shipped from the never-dry rung: **PRINCE OF PERSIA EX —
-the thin lip is caught (#8387)**. PR #8389, merged `1e91873`, live in
-prod (lip row string verified in the minified chunk).
+One stage shipped from the ladder: **popexplay's Guard Post scenes answer
+the relay of three (#8391)**. PR #8394, merged `473849f`. The driver is
+38/38 green; the four red items the issue filed (reach count, clear-path,
+flask walk, the flaky vizier cousin) are all green in one run.
 
 ## What shipped
 
-- `sim.js` — thin-edge exception: a thin cell is a wall face only where
-  bedrock stands under it (`if (row + 1 >= g.H) continue` stands alone).
-  A thin lip with a gap window and a drop zone under it is now catchable
-  from the side — the 1989 ledge-lip rule, restored under the two honest
-  laws. Pre-change scan proved zero thin cells shelf-wide, so the
-  relaxation is inert everywhere else.
-- `levels.js` — the shelf's first floating lip: Night Court row 7
-  col 11 (`...........#....##......................`), off every planner
-  probe (wall probe = walk row 8, gap probe = rows 9–10); jump arcs carry
-  past it. Run under it, jump onto it, or fall past its west face and be
-  caught.
-- `index.jsx` — `lip` staging hook; `popexplay` scene 4b — browser-
-  verified: hang, real-key climb, stand x=540 y=336, zero page errors.
-- `popexcheck` 350 → 361 pins, fail-proven by hand (old clause → 356/5,
-  restore → green).
-- `README.md` — Stage-1 law, new Stage section, gap bullet CLOSED,
-  banners bullet split (cloth clause CLOSED #8383; live water/reflections/
-  interiors bullet kept). The honest-gaps ledger feeds the polish picker.
+- `scripts/popexplay.mjs` — the reach check counts the post's three
+  guards; the clear-path walk stages past the melee at col 36 and walks
+  east to the exit (the promoted escort winds at point-blank otherwise);
+  the flask walk stages at col 15 and walks east over the blue poison to
+  the violet flask.
+- The flask's honest geometry: the post guard's patrol west limit (col 26,
+  x=1272) stands in front of the flask (grab range x∈[1292,1348]), and a
+  live guard is the corridor wall (stage 2b of #7243 — bodies do not pass
+  bodies, sim.js separation push). So the armed stall-hop is the crossing
+  and the drink can land mid-hop — the rebuild's grab has no onGround
+  check, so a hop drinking is faithful. The sight-only proof ("the prince
+  still runs") is therefore taken after the prince settles under the
+  turned court, held-Right grounded and running; the flip count is still
+  watched from the drink (decays from 600, settles at 571 > 500).
+- `src/games/PrinceOfPersiaEx/index.jsx` — the `stage(col)` DEV hook in
+  `__popexTest` (walk-row placement, velocity/state cleared like the other
+  staging hooks). Game code, so it counts for AGENTS rule 4.
+- Proof: `DEV_PORT=5183 node scripts/popexplay.mjs` → 38/38; `popexcheck`
+  361/0 (unchanged, as the issue predicted); lint:mario/fps/ai 0 errors;
+  build clean.
 
-## Filed / not filed
+## How the last failure was found
 
-- **#8391** (`bug`, harness-only): popexplay's guard-post scenes are stale
-  against #8211's relay of three (`guards.length === 1` assertion) — red
-  on pristine main (verified via git stash), not chased here (advisory,
-  AGENTS rule 3).
-- **Not filed:** a 4th `QA — PRINCE OF PERSIA EX: polish pass`. Precedent:
-  #7573/#8221/#8250 all closed; the README honest-gaps ledger feeds the
-  picker instead.
+The one red check left after staging (`state=fall vx=3.2` at the drink) was
+traced headlessly, tick by tick, against the pure `sim.js` in Node — not in
+the browser: the prince stalls at exactly `guard.x − BODY_W` (the stage-2b
+separation push), eats a hit at the wall, and the driver's stall-hop jumps
+the wall; the drink then lands mid-hop and the old check measured
+`onGround` at the drink instant. The settle-after-drink probe is the fix;
+a Node emulation of the driver's hop logic confirmed it before the browser
+run (`state=run vx=3.6 onGround flip=571` at +27 ticks).
 
 ## Ladder walk (why this item)
 
-Ladder was dry: no halt/steer/red-main/player-feedback/game-queue/bug
-items (QA-filed `QA —` passes stay with QA per #6178). Never-dry rung:
-`idle-kick` answered `KICK PRINCE OF PERSIA EX 0 weak`. gapdedup refused
-filing gap 0 (owned by #8387, filed 2 min earlier by another lane,
-unclaimed) → claimed #8387 as filed via `forge-claim.sh 8387 c`.
+#8387 (the original target) had already shipped by lane c (`1e91873`), so
+the `idle-kick`'s `KICK PRINCE OF PERSIA EX 0 weak` was stale/other-gaps.
+#8391 was the only unheld `bug` (rung 5); rungs 1–4 empty or blocked
+(#8348 is lane e's own platform issue, slice 2 gated on studio-infra;
+#1712 parked). Claimed via `forge-claim.sh 8391 e`.
 
-Grind-city director pass (status DUE via shelf 0/4) was NOT re-run: lane d
-recorded pass 28 at 11:31:52Z, 34 min earlier, everything Jon-gated
-(#8342/#8248, deadline 2026-12-19); the warden's kick explicitly routed to
-ladder → never-dry POLISH; squadgate wait window elapsed → default-queue
-fallback allowed.
+## Filed / not filed
 
-## Open questions
-
-None filed by this lane. Two await Jon from other lanes — **#8342, #8248**
-(`waiting-jon`, deadline 2026-12-19); links only, never bare-comment.
+- Nothing new filed. #8391 closed by #8394.
+- Two await Jon from other lanes — **#8342, #8248** (`waiting-jon`,
+  deadline 2026-12-19); links only, never bare-comment.
 
 ## Lane housekeeping
 
-- Squad slice #8284 remains `waiting-jon` (gated on #8248) — nothing
-  half-built. Critic seat is lane e (no critic-c file existed).
-- Gates: eslint clean, lint:mario/fps/ai exit 0, build ✓; rebased onto
-  c65f607 before merge. Checkpoint comment on #8387 for every pushed
-  commit.
-- Merged only via `scripts/forge-merge.sh`; cleanup done (remote branch
-  deleted, worktree detached at origin/main, local branch deleted, no
-  unpushed work). Dev server stopped via `scripts/devstop.sh` (port 5181);
-  worktree removed at handoff.
-- AGENTS rule 4 satisfied: game code merged this session.
+- Checkpoint comment on #8391 for the pushed commit (`f4477c3`); PR body
+  carried the root cause and the proof.
+- Merged only via `scripts/forge-merge.sh` from the PR branch's worktree;
+  its cleanup ran (remote branch deleted, lane detached at origin/main,
+  local branch deleted, unpushed CLEAR).
+- Gates before merge: eslint clean on both edited files, the three scoped
+  lints, `popexcheck`, `npm run build`.
+- Dev server (port 5183) stopped via `scripts/devstop.sh` at handoff;
+  `node_modules` was symlinked from the main checkout (identical lockfile).
+- AGENTS rule 4 satisfied: game code (the DEV hook) merged this session.
 
-DEPTH: lane=c work=#8387 peak=216478 compactions=1
+DEPTH: lane=e work=#8391 peak=217423 compactions=2
