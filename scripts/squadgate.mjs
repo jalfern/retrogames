@@ -13,8 +13,10 @@
 //   2. a lane inside a squad claims ONLY that squad's issues — with ONE
 //      exception (#7557 item 6): when the squad's shelf holds no open,
 //      claimable `squad:<game>` issue (not built, not parked — #8257) the
-//      lane falls back to the default queue until brief 4's director exists,
-//      and the warden pulse says so.
+//      lane falls back to the default queue — but first it WAITS for the
+//      replan the dry shelf triggered (#8295): while a director pass is
+//      running (fresh hat), or one warden pass past the shelf stamping dry.
+//      The warden pulse says so.
 //
 // Output: one line — `ALLOW`, or `REFUSE <reason>`. Always exit 0: the
 // verdict is the first word, the caller's job. FAIL-OPEN by law (same as
@@ -31,9 +33,15 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { parseSquadsDir, squadSlug, titleSquadSlug } from './lib/squads.mjs'
-import { parked } from './lib/lanes.mjs'
+import { shelfOpen } from './lib/lanes.mjs'
+import { directorOf, norm, readSquadJson, storeRoot } from './lib/squadplan.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+// #8295: one warden pass — launchd runs the warden every 10 minutes (the
+// header of scripts/warden.sh). The grace a laneless squad lane waits for
+// the replan its dry shelf triggered before the default-queue fallback may
+// resume; FORGE_FALLBACK_WAIT_MS overrides it (fixture tests).
+const WARDEN_PASS_MS = 10 * 60 * 1000
 const argv = process.argv.slice(2)
 const flag = (name, dflt) => {
     const i = argv.indexOf(`--${name}`)
@@ -99,13 +107,13 @@ if (!sq) allow() // no squad: the whole queue is yours, as today
 // the STALLED: title prefix keep that work off EVERY lane's ladder; counting
 // it wet stranded a squad lane on a game whose squad work was all held or
 // parked while the plain queue waited — the #8220 lane-b deadlock). The
-// predicate is SHARED with the planner (lib/lanes.mjs), never copied: gate
-// and ladder must not disagree about what is claimable. A broken count fails
-// open (ALLOW) rather than stranding the lane.
+// predicate is SHARED with the planner (lib/lanes.mjs — `shelfOpen`), never
+// copied: gate and ladder must not disagree about what is claimable. A broken
+// count fails open (ALLOW) rather than stranding the lane.
 try {
     // Rows, not counts: gh's built-in jq emits one TSV line per issue —
     // number, labels, title, title LAST so a tab inside it cannot shift the
-    // fields. Filtering is client-side so the shared parked() is the only
+    // fields. Filtering is client-side so the shared shelfOpen() is the only
     // source of the predicate. --paginate concatenates the pages' lines.
     const rows = gh(['api', '--paginate',
         `repos/${flag('repo', 'jalfern/retrogames')}/issues?state=open&labels=squad%3A${encodeURIComponent(sq.game)}&per_page=100`,
@@ -116,12 +124,32 @@ try {
         const [num, labelField, ...titleParts] = row.split('\t')
         if (!num) continue
         const labels = labelField ? labelField.split('|') : []
-        if (labels.includes('building') || labels.includes('building-qa')) continue
-        if (parked({ title: titleParts.join('\t'), labels })) continue
+        if (!shelfOpen({ title: titleParts.join('\t'), labels })) continue
         shelf += 1
     }
     if (shelf > 0) {
         refuse(`lane ${lane} is on squad "${sq.game}" — take its squad:${sq.game} issues (the shelf is not dry)`)
+    }
+    // #8295: a laneless squad lane WAITS for the replan the dry shelf
+    // triggered before it falls back to the default queue — while a director
+    // pass is actively planning (a fresh hat), or inside one warden pass of
+    // the shelf being stamped dry. The warden's pulse stamps `shelfDryAt`
+    // (director.mjs stampShelfDry); `record` clears it when the replan is
+    // answered. Fail-open everywhere: no store, no stamp, a dead hat → the
+    // old immediate fallback stands — the gate must never strand a lane.
+    const squadJson = readSquadJson(storeRoot(sq.game, { root: flag('store') }))
+    if (squadJson) {
+        const hat = directorOf(squadJson)
+        if (hat) {
+            refuse(norm(hat) === norm(lane)
+                ? `lane ${lane} holds the ${sq.game} hat — finish the pass or \`end\` it; the director claims no queue work`
+                : `lane ${lane} is on squad "${sq.game}" — a director pass is running (lane ${hat}); wait for the replan, not the default queue`)
+        }
+        const dryAt = squadJson.shelfDryAt ? Date.parse(squadJson.shelfDryAt) : NaN
+        const waitMs = Number(process.env.FORGE_FALLBACK_WAIT_MS || WARDEN_PASS_MS)
+        if (Number.isFinite(dryAt) && Date.now() - dryAt < waitMs) {
+            refuse(`lane ${lane} is on squad "${sq.game}" — the dry shelf triggered a replan at ${squadJson.shelfDryAt}; wait one warden pass before falling back`)
+        }
     }
 } catch { /* fail open */ }
 allow()

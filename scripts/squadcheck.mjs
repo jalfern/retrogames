@@ -240,13 +240,19 @@ if [[ -z "\$ISSUE" ]]; then ISSUE='{"title":"x","labels":[]}'; fi
 printf '%s' "\$ISSUE"
 `);
 chmodSync(stub, 0o755);
-const gate = (lane, issueObj, { shelfRows = null, fail = false, squads = squadsDir } = {}) => {
+const gate = (lane, issueObj, { shelfRows = null, fail = false, squads = squadsDir, store = null } = {}) => {
     const r = spawnSync(process.execPath,
         [join(ROOT, 'scripts', 'squadgate.mjs'), String(issueObj.number), lane, '--squads', squads],
         {
             encoding: 'utf8',
             env: {
                 ...process.env, GH: stub,
+                // #8295: the wait rule reads the squad store, so the harness
+                // pins FORGE_SQUADS to a dir that never exists by default —
+                // no store → fail-open ALLOW, and the shelf/fence cases never
+                // touch the live ~/Dev/forge-squads. Cases that exercise the
+                // wait rule pass a fixture `store`.
+                FORGE_SQUADS: store || join(dir, 'nostore'),
                 GH_STUB_ISSUE: JSON.stringify({ title: issueObj.title, labels: issueObj.labels.map((l) => l.name) }),
                 // TSV rows exactly as the real gh emits them (#8257): the
                 // gate parses these, so the fixture faces the real filter.
@@ -275,6 +281,59 @@ ok(gate('c', plainFb, { shelfRows: [...WET, { number: 8221, title: 'parked too',
 ok(gate('c', squadQ, { squads: join(dir, 'gone') }) === 'ALLOW', 'gate: a stale squad label with no config is plain work (unfocus restores)');
 ok(gate('c', squadQ, { squads: badDir }) === 'ALLOW', 'gate fails open on a malformed config dir');
 ok(gate('c', squadQ, { fail: true }) === 'ALLOW', 'gate fails open when gh is down');
+
+// #8295: the fallback wait — a laneless squad lane whose shelf just ran low
+// WAITS one warden pass before falling back to the default queue. The wait is
+// driven by the squad store: a fresh `directing` hat, or a fresh `shelfDryAt`
+// stamp (the warden's dry-shelf clock). Fail-open everywhere: no store (the
+// default `nostore` above), a dead hat, or a stale stamp → the old immediate
+// fallback stands. A dry shelf must never strand the lane forever.
+const waitStore = join(dir, 'waitstore');
+mkdirSync(join(waitStore, 'grind-city'), { recursive: true });
+const waitSquadPath = join(waitStore, 'grind-city', 'squad.json');
+const writeWaitSquad = (over) => writeFileSync(waitSquadPath,
+    `${JSON.stringify({ game: 'grind-city', lanes: ['c', 'd', 'e', 'mini'], ...over }, null, 2)}\n`);
+const DRY = []; // a dry shelf: rule 2 passes, the wait rule is reached
+// a fresh hat held by ANOTHER lane → the claimant waits for the replan
+writeWaitSquad({ directing: { lane: 'd', at: new Date().toISOString() } });
+ok(gate('c', plainFb, { shelfRows: DRY, store: waitStore }).startsWith('REFUSE')
+    && /wait for the replan/.test(gate('c', plainFb, { shelfRows: DRY, store: waitStore })),
+    '#8295: a fresh hat on another lane makes a laneless lane wait, not fall back');
+// a fresh hat held by the claimant ITSELF → finish the pass or end it
+writeWaitSquad({ directing: { lane: 'c', at: new Date().toISOString() } });
+ok(gate('c', plainFb, { shelfRows: DRY, store: waitStore }).startsWith('REFUSE')
+    && /finish the pass/.test(gate('c', plainFb, { shelfRows: DRY, store: waitStore })),
+    '#8295: the hat holder is told to finish the pass, not claim the queue');
+// a dead hat (stale lock) is no one's → the wait lifts, the fallback stands
+writeWaitSquad({ directing: { lane: 'd', at: new Date(Date.now() - 3 * 3600 * 1000).toISOString() } });
+ok(gate('c', plainFb, { shelfRows: DRY, store: waitStore }) === 'ALLOW',
+    '#8295: a stale hat is no one\'s — the fallback is claimable again');
+// a fresh shelfDryAt stamp (no hat) → wait one warden pass
+writeWaitSquad({ shelfDryAt: new Date().toISOString() });
+ok(gate('c', plainFb, { shelfRows: DRY, store: waitStore }).startsWith('REFUSE')
+    && /wait one warden pass/.test(gate('c', plainFb, { shelfRows: DRY, store: waitStore })),
+    '#8295: a fresh dry-shelf stamp makes the lane wait one warden pass');
+// the window is configurable (FORGE_FALLBACK_WAIT_MS): a 5-minute-old stamp
+// is fresh under the default 10-minute window (would REFUSE) but stale under
+// a 1ms window → ALLOW. Same stamp, opposite verdicts, so the override binds.
+writeWaitSquad({ shelfDryAt: new Date(Date.now() - 5 * 60 * 1000).toISOString() });
+{
+    const r = spawnSync(process.execPath,
+        [join(ROOT, 'scripts', 'squadgate.mjs'), String(plainFb.number), 'c', '--squads', squadsDir],
+        { encoding: 'utf8', env: { ...process.env, GH: stub, FORGE_SQUADS: waitStore, FORGE_FALLBACK_WAIT_MS: '1',
+            GH_STUB_ISSUE: JSON.stringify({ title: plainFb.title, labels: plainFb.labels.map((l) => l.name) }),
+            GH_STUB_SHELF_ROWS: '', GH_STUB_FAIL: '0' } });
+    ok(`${r.stdout || ''}`.trim() === 'ALLOW', '#8295: FORGE_FALLBACK_WAIT_MS shrinks the wait window (a 5-min stamp is stale under 1ms)');
+    ok(gate('c', plainFb, { shelfRows: DRY, store: waitStore }).startsWith('REFUSE'),
+        '#8295: the same 5-min stamp is fresh under the default window — the override is what lifts it');
+}
+// a stale stamp (older than the window) → the fallback is claimable
+writeWaitSquad({ shelfDryAt: new Date(Date.now() - 11 * 60 * 1000).toISOString() });
+ok(gate('c', plainFb, { shelfRows: DRY, store: waitStore }) === 'ALLOW',
+    '#8295: a stamp older than the warden-pass window lifts the wait');
+// no store at all (the hermetic default) → fail-open, immediate fallback
+ok(gate('c', plainFb, { shelfRows: DRY }) === 'ALLOW',
+    '#8295: with no squad store the gate fails open — the wait never strands a lane');
 
 // ---------- 9. the CLI (squadcli): focus/unfocus, and no session can die ----------
 const cliDir = mkdtempSync(join(tmpdir(), 'squadcheck-cli-'));
@@ -329,6 +388,8 @@ if (spawnSync('zsh', ['-c', 'true'], { stdio: 'ignore' }).status === 0) {
 const warden = readFileSync(join(ROOT, 'scripts', 'warden.sh'), 'utf8');
 ok(warden.includes('lib/squads.mjs'), 'the warden materialises lib/squads.mjs with the lane-table closure');
 ok(warden.includes('SQUAD_FALLBACK'), 'the warden pulse names squad-dry lanes (item 6)');
+ok(warden.includes('squad-replan:'), 'the warden names the shelf/clock-due-with-no-hat trigger (#8295)');
+ok(warden.includes('director=none'), 'the trigger fires only when no director holds the hat (#8295)');
 ok(warden.includes('squad:'), 'the warden pulse shows each squad + its open count (item 5)');
 ok(forgeSrc.includes('lib/squads.mjs'), 'forge status materialises lib/squads.mjs with the lane-table closure');
 ok(forgeSrc.includes('scripts/squads'), 'forge status reads the checkout\'s squads dir (item 5)');
@@ -581,4 +642,4 @@ if (fails.length) {
     for (const f of fails) console.error(`  ✗ ${f}`);
     process.exit(1);
 }
-console.log('squadcheck: OK — #7557 done-whens + #7941 seat law proven');
+console.log('squadcheck: OK — #7557 done-whens + #7941 seat law + #8295 fallback wait proven');

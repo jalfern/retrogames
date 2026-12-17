@@ -7,14 +7,16 @@
 // overrules the critic once one exists. The procedure the hat follows lives
 // in docs/SQUAD-DIRECTOR.md; this file is the machinery:
 //
-//   status   — is a replan due? (reads squad.json's lastPass vs replanHours)
+//   status   — is a replan due? (#8295: the clock OR the shelf — open,
+//              unheld squad slices fewer than the squad's lanes)
 //   begin    — take the director hat (#7806): refuses when no pass is due or
 //              another lane holds a fresh `directing` lock — one director at
 //              a time is law, and the lock is squad.json's, not a lane's.
 //   end      — lift the hat without recording (a pass abandoned mid-way).
 //   pulse    — ONE line for the warden's squad loop (#7806): passes, last
 //              pass, open slices, replan DUE/not-due, the director, and the
-//              squad lanes holding no slice while a replan is NOT due.
+//              squad lanes holding no slice while a replan is NOT due. Also
+//              stamps the dry-shelf clock (#8295) the fallback wait reads.
 //   context  — the pass's inputs as one digest: squad state, plan validity,
 //              the goal issue (Jon's words), what merged since the last pass,
 //              open slices, the critic's latest gaps when a critic exists,
@@ -25,6 +27,9 @@
 //              the lane already holds an open slice or the area is taken
 //              (the two invariants, enforced structurally).
 //   record   — stamp the pass (lastPass + passCount) when the pass completes.
+//   sheet    — the daily sheet (#8295): what shipped in the last 24 h, one
+//              line each, on the goal issue — once a day, contact-sheet
+//              attempt + gist hosting, degrading to text when it can't.
 //   init     — create the squad store (squad.json); formation fields optional.
 //   dry-run  — a no-squad rehearsal: store + plan file, never any GitHub call.
 //
@@ -42,9 +47,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { parseRegistry } from './lib/idle.mjs';
+import { shelfOpen } from './lib/lanes.mjs';
 import {
-    QUALITIES, checkSliceInvariants, dirWords, norm, normArea, normalizeQuality,
-    parsePlan, parseSliceMeta, readFixtureIssues, readPlan, readSquadJson,
+    DIRECT_LOCK_MS, QUALITIES, checkSliceInvariants, dirWords, directorOf, norm, normArea, normalizeQuality,
+    parsePlan, parseSliceMeta, passState, readFixtureIssues, readPlan, readSquadJson,
     renderSliceMeta, slugify, sliceMetaErrors, storeRoot, writeFixtureIssues,
     writePlan, writeSquadJson,
 } from './lib/squadplan.mjs';
@@ -142,15 +148,21 @@ function registryEntry(game) {
 }
 
 // ---------- slice listing (live or fixture) ----------
+// labels ride along so the #8295 shelf count (shelfOpen) can read the same
+// objects the pulse prints — one list, two readers.
 function listSlices(slug, { fixture, root }) {
     const label = `squad:${slug}`;
     const issues = fixture ? readFixtureIssues(root).issues.filter((i) => i.state === 'open' && (i.labels || []).includes(label))
         : ghOpenByLabel(label);
     return issues.map((i) => {
         const meta = parseSliceMeta(i.body) || {};
-        return { number: i.number, title: i.title || '', lane: meta.lane || '?', quality: meta.quality || '?', area: meta.area || '?', run: meta.run || '' };
+        return { number: i.number, title: i.title || '', labels: i.labels || [], lane: meta.lane || '?', quality: meta.quality || '?', area: meta.area || '?', run: meta.run || '' };
     });
 }
+
+// #8295: the open, claimable slices — the shelf. Held (building/building-qa)
+// and parked issues stay off it: a slice a lane is working is not work waiting.
+const unheldOf = (slices) => slices.filter(shelfOpen).length;
 
 // ---------- git context ----------
 function mergesSince(dir, sinceISO) {
@@ -169,31 +181,28 @@ function ghRawRef(ref) {
     } catch { return null; }
 }
 
-// ---------- pass timing + the hat (#7806) ----------
-// One director at a time: `begin` writes squad.json's `directing` lock. A
-// lock older than this is a dead session's hat and may be taken over — the
-// same shape as the liveness namespace's timeouts, sized to a replan scale.
-const DIRECT_LOCK_MS = 2 * 3600 * 1000;
+// ---------- pass timing + the hat (#7806, #8295) ----------
+// passState / directorOf / DIRECT_LOCK_MS live in lib/squadplan.mjs now, so
+// squadgate shares the same laws at claim time (#8295): one definition of
+// due-ness and of the hat, read by the engine and the gate alike.
 
-// When is the next replan due? Shared by status/begin/pulse so the three can
-// never disagree about the same squad.json (#7806 done-when).
-function passState(squad, now = Date.now()) {
-    let due = true;
-    let next = null;
-    if (squad.lastPass) {
-        next = new Date(new Date(squad.lastPass).getTime() + (squad.replanHours || 4) * 3600 * 1000);
-        due = now >= next.getTime();
+// #8295: the dry-shelf clock — squadgate's fallback wait reads it. Stamped
+// when the shelf rule first makes a replan due and nothing has stamped it
+// since the last record; cleared by `record` (the replan was answered) and by
+// any reader that sees the shelf wet again. Written ONLY through the store
+// helpers (the WRITE LAW), and only when the value actually changes.
+const isoNow = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+function stampShelfDry(root, squad, shelfDue) {
+    if (shelfDue && !squad.shelfDryAt) {
+        squad.shelfDryAt = isoNow();
+        writeSquadJson(root, squad);
+        return squad;
     }
-    return { due, next };
-}
-
-// The lane holding the hat right now, or null (a stale lock is no one's).
-function directorOf(squad, now = Date.now()) {
-    const d = squad && squad.directing;
-    if (!d || !d.lane) return null;
-    const at = new Date(d.at).getTime();
-    if (!Number.isFinite(at) || now - at >= DIRECT_LOCK_MS) return null;
-    return d.lane;
+    if (!shelfDue && squad.shelfDryAt) {
+        squad.shelfDryAt = null;
+        writeSquadJson(root, squad);
+    }
+    return squad;
 }
 
 // ---------- commands ----------
@@ -231,6 +240,10 @@ function cmdInit(flags) {
         lastPass: prev.lastPass ?? null,
         passCount: prev.passCount ?? 0,
         directing: prev.directing ?? null,
+        // #8295: the dry-shelf clock (squadgate's fallback wait reads it) and
+        // the daily-sheet stamp — both survive a re-init untouched.
+        shelfDryAt: prev.shelfDryAt ?? null,
+        lastSheet: prev.lastSheet ?? null,
     };
     writeSquadJson(root, squad);
     console.log(`squad store: ${root}`);
@@ -318,8 +331,13 @@ function cmdRecord(flags) {
     const { root } = resolveStore(flags);
     const squad = readSquadJson(root);
     if (!squad) die('no squad.json — run `init` first');
-    squad.lastPass = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    squad.lastPass = isoNow();
     squad.passCount = (squad.passCount || 0) + 1;
+    // #8295: a recorded pass ANSWERS the replan the dry shelf triggered — the
+    // wait window clears with it. A still-dry shelf starts a fresh window at
+    // the next reader (pulse/status), so a pass that filed nothing earns the
+    // lanes one more warden pass before the fallback may resume.
+    squad.shelfDryAt = null;
     // A completed pass ends the hat (#7806): record lifts the lock, so the
     // squad is never left "directing" by a pass that finished.
     if (squad.directing) {
@@ -334,15 +352,19 @@ function cmdRecord(flags) {
 function cmdBegin(flags) {
     const { game, root } = resolveStore(flags);
     const lane = need(flags, 'lane');
+    const fixture = flags.issues != null && flags.issues !== 'false';
     const squad = readSquadJson(root);
     if (!squad) die('no squad.json — run `init` first');
-    const { due } = passState(squad);
+    // #8295: due is the clock OR the shelf — begin reads the SAME passState
+    // status and pulse print, so a dry shelf opens the hat inside the clock.
+    const { due, shelfDue } = passState(squad, { unheld: unheldOf(listSlices(game, { fixture, root })) });
     if (!due) die('NOT-DUE — no replan due; squad lanes take their slices');
+    stampShelfDry(root, squad, shelfDue);
     const holder = directorOf(squad);
     if (holder && norm(holder) !== norm(lane)) {
         die(`lane ${holder} holds the hat (since ${squad.directing.at}) — one director at a time; take a slice instead`);
     }
-    squad.directing = { lane, at: new Date().toISOString().replace(/\.\d+Z$/, 'Z') };
+    squad.directing = { lane, at: isoNow() };
     writeSquadJson(root, squad);
     console.log(`DIRECTOR: lane ${lane} holds the hat for ${game} — a lock stale after ${DIRECT_LOCK_MS / 3600000}h may be taken; \`record\` or \`end\` lifts it`);
     return 0;
@@ -370,19 +392,25 @@ function cmdPulse(flags) {
     const squad = readSquadJson(root);
     if (!squad) return 0;
     const fixture = flags.issues != null && flags.issues !== 'false';
-    const { due, next } = passState(squad);
     const open = listSlices(game, { fixture, root });
+    // #8295: the pulse is the warden's every-10-minutes reader — it stamps the
+    // dry-shelf clock here (idempotent: only when the value changes), so the
+    // wait window starts on the first tick that sees the shelf low.
+    const { due, next, shelfDue, clockDue, unheld, lanes } = passState(squad, { unheld: unheldOf(open) });
+    stampShelfDry(root, squad, shelfDue);
     const held = new Set(open.map((s) => norm(s.lane)));
     const laneless = due ? [] : (squad.lanes || []).map(norm).filter((l) => l && !held.has(l));
     const director = directorOf(squad);
+    const reason = shelfDue && !clockDue ? `shelf ${unheld}/${lanes}` : clockDue && !shelfDue ? 'clock' : 'clock+shelf';
     const parts = [
         `squad ${game}`,
         `passes=${squad.passCount || 0}`,
         `lastPass=${squad.lastPass ?? 'never'}`,
-        due ? 'replan DUE' : `replan not-due (next ${next ? next.toISOString().replace(/\.\d+Z$/, 'Z') : '?'})`,
+        due ? `replan DUE (${reason})` : `replan not-due (next ${next ? next.toISOString().replace(/\.\d+Z$/, 'Z') : '?'})`,
         `openSlices=${open.length}${open.length ? ` (${open.map((s) => `#${s.number}/lane ${s.lane}`).join(', ')})` : ''}`,
         `director=${director ?? 'none'}`,
     ];
+    if (squad.shelfDryAt) parts.push(`shelfDryAt=${squad.shelfDryAt}`);
     if (laneless.length) parts.push(`laneless=${laneless.join(',')}`);
     console.log(parts.join(' — '));
     return 0;
@@ -396,14 +424,20 @@ function cmdStatus(flags) {
     const planText = readPlan(root);
     const plan = planText ? parsePlan(planText) : null;
     const open = listSlices(game, { fixture, root });
-    const { due, next } = passState(squad);
+    // #8295: status prints the shelf beside the clock — a lane at step 1a
+    // sees WHY a replan is due, and the stamp starts the wait window here too
+    // (the warden's pulse may have missed ticks while the box slept).
+    const { due, next, shelfDue, clockDue, unheld, lanes } = passState(squad, { unheld: unheldOf(open) });
+    stampShelfDry(root, squad, shelfDue);
+    const reason = shelfDue && !clockDue ? `shelf ${unheld}/${lanes}` : clockDue && !shelfDue ? 'clock' : 'clock+shelf';
     console.log(`SQUAD ${game} — ${root}`);
     console.log(`formed=${squad.formed} dryRun=${squad.dryRun} replanHours=${squad.replanHours} passes=${squad.passCount}`);
     console.log(`lastPass=${squad.lastPass ?? 'never'} nextDue=${next ? next.toISOString() : 'NOW'}`);
+    console.log(`shelf=${unheld ?? '?'}/${lanes} unheld slice(s)${shelfDue ? ' — low, replan due' : ''}`);
     console.log(`director=${directorOf(squad) ?? 'none'}`);
     console.log(`plan: ${planText ? (plan.ok ? 'valid' : `INVALID (${plan.errors.length}): ${plan.errors[0]}`) : 'MISSING'}`);
     console.log(`openSlices=${open.length}${open.length ? ` (${open.map((s) => `#${s.number}/lane ${s.lane}`).join(', ')})` : ''}`);
-    console.log(due ? 'DUE' : 'NOT-DUE');
+    console.log(due ? `DUE (${reason})` : 'NOT-DUE');
     return 0;
 }
 
@@ -415,6 +449,11 @@ function cmdContext(flags) {
     console.log(`== SQUAD ${game} ==`);
     console.log(`formed=${squad.formed} dryRun=${squad.dryRun} replanHours=${squad.replanHours} passCount=${squad.passCount} lastPass=${squad.lastPass ?? 'never'}`);
     console.log(`goalIssue=${squad.goalIssue ?? '-'} criticIssue=${squad.criticIssue ?? '-'} lanes=[${(squad.lanes || []).join(',')}]`);
+    // #8295: the shelf and the sheet, where the pass reads them.
+    const open = listSlices(game, { fixture, root });
+    const shelf = passState(squad, { unheld: unheldOf(open) });
+    console.log(`shelf=${shelf.unheld ?? '?'}/${shelf.lanes} unheld${shelf.shelfDue ? ' — LOW: the replan is due on the shelf, not the clock' : ''}`);
+    console.log(`lastSheet=${squad.lastSheet ?? 'never'} — daily sheet: \`sheet --game ${game}\` posts the last 24 h on the goal issue (once per 24 h)`);
 
     console.log('== PLAN ==');
     const planText = readPlan(root);
@@ -451,9 +490,15 @@ function cmdContext(flags) {
     else for (const m of merges) console.log(`  ${m}`);
 
     console.log('== OPEN SLICES ==');
-    const open = listSlices(game, { fixture, root });
     if (!open.length) console.log('none');
     for (const s of open) console.log(`  #${s.number} lane ${s.lane} · ${s.quality} · ${s.area}${s.run ? ` · run ${s.run}` : ''} — ${s.title.slice(0, 70)}`);
+    // #8295: the filing target — every lane covered, one spare so a fast lane
+    // cannot drain the shelf between replans.
+    const lanesN = (squad.lanes || []).length;
+    if (lanesN) {
+        console.log(`file target: ${lanesN + 1} slice(s) at the next replan — every lane covered, one spare;`
+            + ' file the spare `--lane any` (the first lane to free takes it; both #7558 invariants hold)');
+    }
 
     console.log('== CRITIC ==');
     if (squad.criticIssue && !fixture) {
@@ -475,6 +520,113 @@ function cmdContext(flags) {
             for (const i of items.slice(0, 3)) console.log(`  #${i.number} ${i.title} (comments ${i.comments})`);
         } catch { console.log('steer search unavailable'); }
     }
+    return 0;
+}
+
+// ---------- the daily sheet (#8295) ----------
+// The registry's route slug for a game dir — contactsheet navigates to
+// `/retrogames/<slug>` and the store only knows the dir. The `path:` window
+// naming the dir's component alias is the registry's own answer (the shape
+// parseRegistry reads, narrowed to dir→path).
+function routeSlugForDir(dir) {
+    if (!dir) return null;
+    try {
+        const src = readFileSync(join(ROOT, 'src', 'config', 'games.js'), 'utf8');
+        const aliasDir = new Map();
+        for (const m of src.matchAll(/(\w+)\s*=\s*lazy\(\(\)\s*=>\s*import\('\.\.\/games\/(\w+)'\)\)/g)) aliasDir.set(m[1], m[2]);
+        for (const m of src.matchAll(/import\s*\{([^}]*)\}\s*from\s*'\.\.\/games\/(\w+)'/g)) {
+            for (const a of m[1].split(',')) {
+                const name = a.trim().split(/\s+as\s+/).pop();
+                if (name) aliasDir.set(name, m[2]);
+            }
+        }
+        const starts = [];
+        const re = /\n {8}path: '\/([^']+)'/g;
+        let m2;
+        while ((m2 = re.exec(src))) starts.push({ slug: m2[1], at: m2.index });
+        for (let i = 0; i < starts.length; i += 1) {
+            const end = i + 1 < starts.length ? starts[i + 1].at : src.length;
+            const cm = src.slice(starts[i].at, end).match(/component:\s*(\w+)/);
+            if (cm && aliasDir.get(cm[1]) === dir) return starts[i].slug;
+        }
+    } catch { /* registry unreadable — the heuristic below stands */ }
+    return slugify(dirWords(dir));
+}
+
+// The picture half of the sheet: contactsheet.mjs (#7548) shoots the game as
+// it stands — OUR OWN game only, never reference footage, the repo is public —
+// and the PNG rides a gh gist so the issue comment can embed it. Every
+// failure degrades to the text sheet with a one-line note: the lines are the
+// point, the picture helps Jon, and no picture may kill the post.
+function sheetImage(squad, dateStr) {
+    const script = join(ROOT, 'scripts', 'contactsheet.mjs');
+    if (!existsSync(script)) return { note: 'contactsheet script absent — text-only sheet' };
+    const slug = routeSlugForDir(squad.dir);
+    if (!slug) return { note: 'no registry slug for the squad dir — text-only sheet' };
+    const out = join(ROOT, 'scripts', '.shots', `sheet-${dateStr}.png`);
+    try {
+        execFileSync(process.execPath, [script, '--games', slug, '--out', out], {
+            timeout: 180000, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
+        });
+    } catch {
+        return { note: 'contact sheet unavailable (dev server or Chrome down on this box?) — text-only sheet' };
+    }
+    if (!existsSync(out)) return { note: 'contact sheet produced no file — text-only sheet' };
+    try {
+        const url = execFileSync('gh', ['gist', 'create', '--public', out], {
+            encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'],
+        }).trim();
+        const m = String(url).match(/gist\.github\.com\/[^/]+\/([0-9a-fA-F]+)/);
+        if (!m) return { note: 'gist created but its URL is unreadable — text-only sheet' };
+        const info = ghJson([`gists/${m[1]}`]);
+        const file = info && info.files ? Object.values(info.files)[0] : null;
+        if (!file || !file.raw_url) return { note: 'gist hosted but no raw URL — text-only sheet' };
+        return { url: file.raw_url };
+    } catch {
+        return { note: 'sheet image could not be hosted — text-only sheet' };
+    }
+}
+
+// #8295: the daily sheet — what shipped in the last 24 hours, one line each,
+// on the squad's goal issue, once a day. The director runs it as part of the
+// pass; the once-a-day guard (lastSheet in squad.json, through the store
+// helpers — the WRITE LAW holds) makes extra passes a no-op. Fixture mode
+// (--issues): compose + print + stamp, never a gh call, never a capture.
+function cmdSheet(flags) {
+    const { game, root } = resolveStore(flags);
+    const fixture = flags.issues != null && flags.issues !== 'false';
+    const squad = readSquadJson(root);
+    if (!squad) { console.log(`NO-SQUAD ${root}`); return 0; }
+    if (squad.lastSheet) {
+        const at = Date.parse(squad.lastSheet);
+        if (Number.isFinite(at) && Date.now() - at < 24 * 3600 * 1000) {
+            console.log(`sheet already posted ${squad.lastSheet} — once a day; nothing to do`);
+            return 0;
+        }
+    }
+    if (!fixture && !squad.goalIssue) die('no goalIssue in squad.json — `init --goal-issue <n>` before the sheet can post');
+    const dir = squad.dir || (registryEntry(game) || {}).dir || null;
+    const ships = dir ? mergesSince(dir, new Date(Date.now() - 24 * 3600 * 1000).toISOString()) : [];
+    const lines = ships.length ? ships.map((m) => `- ${m}`) : ['- nothing shipped in the last 24 h'];
+    const dateStr = new Date().toISOString().slice(0, 10);
+    let body = `**DAILY SHEET — ${squad.label || game} — ${dateStr}**\n\n`
+        + `Shipped in the last 24 h${dir ? ` (origin/main, src/games/${dir}/)` : ''}:\n${lines.join('\n')}\n`;
+    let imgLine = 'no';
+    if (!fixture) {
+        const img = sheetImage(squad, dateStr);
+        if (img.url) body += `\n![${squad.label || game} as it stands](${img.url})\n`;
+        if (img.note) body += `\n_${img.note}_\n`;
+        imgLine = img.url ? 'yes' : `no (${img.note})`;
+    }
+    body += '\n_(per-change before/after shots live in each PR; the sheet is the game as it stands — #8295)_\n';
+    if (fixture) {
+        console.log(body);
+    } else {
+        ghApi([`repos/${REPO}/issues/${squad.goalIssue}/comments`, '--method', 'POST'], JSON.stringify({ body }));
+        console.log(`sheet posted on #${squad.goalIssue} — ${ships.length} line(s), image: ${imgLine}`);
+    }
+    squad.lastSheet = isoNow();
+    writeSquadJson(root, squad);
     return 0;
 }
 
@@ -511,9 +663,10 @@ switch (cmd) {
     case 'pulse': process.exit(cmdPulse(flags));
     case 'status': process.exit(cmdStatus(flags));
     case 'context': process.exit(cmdContext(flags));
+    case 'sheet': process.exit(cmdSheet(flags));
     case 'dry-run': process.exit(cmdDryRun(flags));
     default:
-        console.error('usage: director.mjs <init|plan|slice|record|begin|end|pulse|status|context|dry-run> --game <slug> [flags]');
+        console.error('usage: director.mjs <init|plan|slice|record|begin|end|pulse|status|context|sheet|dry-run> --game <slug> [flags]');
         console.error('  init       [--replan-hours N] [--goal-issue N] [--lanes a,b] [--critic-issue N] [--formed]');
         console.error('  plan       --body-file <f|->');
         console.error('  slice      --lane <l> --quality <q> --area <a> --title <t> [--body-file <f>] [--issues]');
@@ -523,6 +676,7 @@ switch (cmd) {
         console.error('  pulse      [--issues]           (one warden line: passes, slices, DUE, laneless)');
         console.error('  status     [--issues]');
         console.error('  context    [--issues]');
+        console.error('  sheet      [--issues]           (the daily sheet: 24 h of ships on the goal issue, once a day)');
         console.error('  dry-run    --replan-hours N --body-file <f|->');
         process.exit(2);
 }

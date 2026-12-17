@@ -14,7 +14,7 @@ machinery plus a GRIND CITY dry run, so the hat is ready the day a squad forms.
 ```
 ~/Dev/forge-squads/<slug>/
   squad.json   — game, label, dir, goalIssue, replanHours, lanes, criticIssue,
-                 formed, dryRun, lastPass, passCount
+                 formed, dryRun, lastPass, passCount, shelfDryAt, lastSheet
   PLAN.md      — the plan: ONE short file per squad, not an issue thread
                  (the Grind City steer thread carries 995 comments)
 ```
@@ -27,7 +27,7 @@ the root; `--issues` serves a fake GitHub from `<store>/<slug>/issues.json`.
 ## The pass
 
 ```
-node scripts/director.mjs status  --game <slug>     # DUE / NOT-DUE — is it time?
+node scripts/director.mjs status  --game <slug>     # DUE (reason) / NOT-DUE — is it time?
 node scripts/director.mjs begin   --game <slug> --lane <l>  # take the hat (one director at a time)
 node scripts/director.mjs context --game <slug>     # the inputs as one digest
 # … the director judges (below) …
@@ -35,7 +35,16 @@ node scripts/director.mjs plan    --game <slug> --body-file plan.md
 node scripts/director.mjs slice   --game <slug> --lane <l> --quality <q> --area <a> --title "…" [--body-file slice.md]
 node scripts/director.mjs record  --game <slug>     # stamp the pass when it completes (lifts the hat)
 node scripts/director.mjs end     --game <slug>     # lift the hat without recording (pass abandoned)
+node scripts/director.mjs sheet   --game <slug>     # the daily sheet on the goal issue (#8295)
 ```
+
+**When a replan is due (#8295).** The clock (`lastPass + replanHours`) **or**
+the shelf: when fewer than `lanes` squad lanes hold an open slice, the
+replan is due immediately — a squad whose work lands fast must not idle on
+the clock. `status` prints the reason (`DUE (shelf 0/2)`, `DUE (clock)`,
+`DUE (clock+shelf)`). The shelf rule is measured by the warden's pulse every
+10 minutes; the first tick that sees the shelf low stamps `shelfDryAt`, and
+`record` (or the clock passing the window) clears it.
 
 **The hat (#7806).** A squad lane runs the pass only when `status` says
 `DUE`, and `begin` is the lock that makes one-director-at-a-time law: it
@@ -46,13 +55,26 @@ squad lane to check is `scripts/LANES.md` step 1a. `pulse --game <slug>`
 prints one line for the warden's squad loop — passes, last pass, open
 slices, `replan DUE`/`not-due`, the director, and the squad lanes holding no
 slice while a replan is not due — and prints nothing at all when the squad
-store does not exist (fail-open).
+store does not exist (fail-open). When the pulse says `replan DUE` with
+`director=none`, the warden logs a `squad-replan:` trigger line: the next
+free squad lane runs the director pass.
+
+**The wait rule (#8295).** A squad lane with no slice of its own does not
+drift to the default queue while a replan is merely *pending*: the warden's
+first dry-shelf tick stamps `shelfDryAt`, and `squadgate` refuses the
+fallback for lanes with a fresh stamp (10-minute warden-pass window, or
+`FORGE_FALLBACK_WAIT_MS`) unless they hold the hat themselves. After the
+window, the fallback is allowed — a dry shelf must never stall the factory.
 
 `context` prints exactly the four inputs the pass reads, nothing else: the
 goal issue (Jon's words), what merged since the last pass (the squad game's
 directory), the open slices with their lane/quality/area, and the critic's
 latest gaps **when a critic exists** (it does not yet — the digest says so).
-It also lists any open `steer` issue naming the game.
+It also lists any open `steer` issue naming the game. When the shelf is wet
+it prints the **filing target**: `lanes + 1` slices at the next replan —
+every lane covered plus one spare, filed `--lane any` (the first lane to
+free takes it; both #7558 invariants hold — the spare names no lane, so it
+cannot collide with a lane's slice, and its area is distinct like any other).
 
 **Judging the gap list:** Jon's direction outranks anything found by
 scouting. The gap list is ordered — index 0 is the next slice. A slice that
@@ -81,7 +103,25 @@ feedback-effects — or `breadth`), **changes something a player notices**, and
 **touches a different area of the code from the other open slices**. The
 filing engine refuses at creation time if the lane already holds an open
 slice or the area is taken; `npm run directorcheck` re-proves both, live
-where a store exists.
+where a store exists. The one exception is the spare: `lane: any` (#8295),
+filed so a fast lane never idles between replans — see the filing target in
+`context`.
+
+## The daily sheet (#8295)
+
+```
+node scripts/director.mjs sheet --game <slug>   # once per day, posts to the goal issue
+```
+
+The director's standing report to Jon: the last 24 h of merged work in the
+squad game's directory (git log on `origin/main`, capped), composed as a
+contact sheet image (`scripts/contactsheet.mjs`, #7548) when a dev server and
+Chrome are available, posted to the squad's **goal issue** with `gh`. Once a
+day, stamped in `squad.json`'s `lastSheet`. It degrades to a text-only
+comment (the same lines, no image) when the capture is unavailable — the
+sheet never blocks on the screenshot. Fixture mode (`--issues`) composes and
+prints but never posts or captures, so `directorcheck` can prove the shape
+without touching GitHub.
 
 ## The three invariants (done-when, #7558)
 

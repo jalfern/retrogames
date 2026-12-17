@@ -390,7 +390,9 @@ Then the rungs, in order:
     ladder item, touch no game code. `NOT-DUE` (or a refused `begin`) →
     continue to step 2 as usual; the warden's pulse line reports squad lanes
     holding no open slice while a replan is not due, so an idle squad lane
-    never reads as a dead factory.
+    never reads as a dead factory. A laneless squad lane whose shelf just
+    ran low WAITS one warden pass for the replan before falling back to the
+    default queue — `squadgate` enforces the wait (#8295).
  1b. **Critic seat hat (#7941).** A squad config may name a `critic` lane
     (`critic` in `scripts/squads/*.json`) — the seat that judges every
     player-visible squad slice. If your slot is a seat for some squad and

@@ -37,6 +37,13 @@
 //      squad lane(s) holding no open slice while a replan is not due;
 //      `init --formed` clears a dry-run's flag; pulse is fail-open (no
 //      store → silence, not an error).
+//   9. #8295's shelf rule + daily sheet: a replan is due on the SHELF (open,
+//      claimable slices < lanes), not only the clock — a held (building) slice
+//      leaves the shelf and makes the replan due even with a fresh clock; the
+//      warden's first dry-shelf reader stamps `shelfDryAt` (the wait window
+//      squadgate reads) and `record` clears it; the daily sheet composes and
+//      stamps `lastSheet` in fixture mode and is a no-op a second time within
+//      24 h. (squadcheck proves squadgate's side of the wait.)
 //
 // The fixture proofs run everywhere (CI-safe: no gh, no store needed). The
 // live proofs skip themselves when no store exists. Proven able to fail:
@@ -252,7 +259,7 @@ try {
         // --- a pass DUE: exactly one lane directs ---
         setSquad({ lastPass: new Date(Date.now() - 5 * 3600 * 1000).toISOString(), passCount: 1 });
         const dueR = run(['status', '--game', 'hat-city', '--store', hatStore, '--issues']);
-        ok(dueR.status === 0 && /(^|\n)DUE(\n|$)/.test(dueR.stdout), `an old lastPass must read DUE: ${dueR.stdout}`);
+        ok(dueR.status === 0 && /(^|\n)DUE( |\n|$)/.test(dueR.stdout), `an old lastPass must read DUE (with a reason): ${dueR.stdout}`);
         const pulseDue = run(['pulse', '--game', 'hat-city', '--store', hatStore, '--issues']);
         ok(pulseDue.status === 0 && /replan DUE/.test(pulseDue.stdout), `pulse must report the DUE state: ${pulseDue.stdout}${pulseDue.stderr}`);
 
@@ -282,18 +289,25 @@ try {
         sq = JSON.parse(readFileSync(squadPath, 'utf8'));
         ok(sq.directing === null && sq.passCount === 2, `record must stamp the pass and clear the hat, got directing=${JSON.stringify(sq.directing)} passCount=${sq.passCount}`);
 
+        // #8295: the not-due scenario below needs a WET shelf (every lane
+        // holds a slice) — a sliceless squad lane is exactly the shelf-low
+        // state that makes a replan due, so it cannot double as not-due.
+        // File lane b's slice to bring the shelf to 3/3.
+        const hb = run(['slice', '--game', 'hat-city', '--lane', 'b', '--quality', 'look', '--area', 'hud-and-feedback', '--title', 'SLICE HAT CITY: hud', '--store', hatStore, '--issues']);
+        ok(hb.status === 0, `lane b's slice must file to wet the shelf: ${hb.stdout}${hb.stderr}`);
+
         // --- no pass due: squad lanes take their slices ---
         const nd = run(['status', '--game', 'hat-city', '--store', hatStore, '--issues']);
-        ok(/NOT-DUE/.test(nd.stdout), `status after record must read NOT-DUE: ${nd.stdout}`);
-        const b5 = run(['begin', '--game', 'hat-city', '--lane', 'e', '--store', hatStore]);
+        ok(/NOT-DUE/.test(nd.stdout) && /shelf=3\/3/.test(nd.stdout), `status after record (wet shelf, fresh clock) must read NOT-DUE: ${nd.stdout}`);
+        const b5 = run(['begin', '--game', 'hat-city', '--lane', 'e', '--store', hatStore, '--issues']);
         ok(b5.status !== 0 && /NOT-DUE/.test(b5.stderr), `begin must refuse when no pass is due, got ${b5.status}: ${b5.stderr}`);
 
-        // pulse reports the not-due state AND names the sliceless squad
-        // lane: c and d hold slices, b holds none → laneless=b, never c.
+        // pulse reports the not-due state. With a wet shelf no squad lane is
+        // idle, so the pulse carries no `laneless` field (#8295: a sliceless
+        // squad lane now reads as shelf-due, never as not-due-with-a-hole).
         const pulseNd = run(['pulse', '--game', 'hat-city', '--store', hatStore, '--issues']);
         ok(pulseNd.status === 0 && /replan not-due/.test(pulseNd.stdout), `pulse must report the not-due state: ${pulseNd.stdout}${pulseNd.stderr}`);
-        ok(/laneless=b(\s|$)/.test(pulseNd.stdout), `pulse must name the sliceless squad lane (b), got: ${pulseNd.stdout}`);
-        ok(!/laneless=[^—]*\bc\b/.test(pulseNd.stdout), `a lane holding a slice must not read as laneless, got: ${pulseNd.stdout}`);
+        ok(!/laneless=/.test(pulseNd.stdout), `a wet shelf leaves no idle squad lane, so the pulse must carry no laneless field, got: ${pulseNd.stdout}`);
 
         // fail-open: no squad.json → no line at all, exit 0 (the warden's
         // own diagnostic still stands when the store is absent).
@@ -309,6 +323,69 @@ try {
     } finally {
         rmSync(hatStore, { recursive: true, force: true });
         rmSync(hatInputs, { recursive: true, force: true });
+    }
+}
+
+// ---------- 9. #8295: the shelf rule, the wait stamp, and the daily sheet ----------
+// The replan is due on the SHELF, not only the clock: a squad whose open,
+// claimable slices run low (unheld < lanes) is due immediately even with a
+// fresh clock; a held (building) slice is NOT shelf work. The warden's first
+// dry-shelf reader stamps `shelfDryAt` — the window squadgate's fallback wait
+// reads — and `record` clears it. The daily sheet composes without GitHub in
+// fixture mode and posts at most once a day (`lastSheet`).
+{
+    const shelfStore = mkdtempSync(join(tmpdir(), 'directorcheck-shelf-'));
+    const shelfGame = join(shelfStore, 'shelf-city');
+    try {
+        const squadPath = join(shelfGame, 'squad.json');
+        const issuesPath = join(shelfGame, 'issues.json');
+        const readSquad = () => JSON.parse(readFileSync(squadPath, 'utf8'));
+        const setSquad = (over) => { const sq = { ...readSquad(), ...over }; writeFileSync(squadPath, `${JSON.stringify(sq, null, 2)}\n`); };
+        // patch a fixture issue's labels — simulate a lane picking the slice up
+        const patchLabels = (number, add) => {
+            const fx = readFixtureIssues(shelfGame);
+            const it = fx.issues.find((i) => i.number === number);
+            it.labels = [...new Set([...(it.labels || []), ...add])];
+            writeFileSync(issuesPath, `${JSON.stringify(fx, null, 2)}\n`);
+        };
+
+        const initR = run(['init', '--game', 'shelf-city', '--replan-hours', '4', '--lanes', 'c,d', '--formed', '--store', shelfStore]);
+        ok(initR.status === 0, `init must succeed: ${initR.stderr}`);
+        // a fresh clock: the last pass just happened, so the CLOCK says not due.
+        setSquad({ lastPass: new Date().toISOString(), passCount: 0 });
+
+        // Two open slices, one per lane → the shelf is WET (2 unheld of 2 lanes).
+        const sc = run(['slice', '--game', 'shelf-city', '--lane', 'c', '--quality', 'tricks and combos', '--area', 'rails-and-grinding', '--title', 'SLICE SHELF CITY: rails', '--store', shelfStore, '--issues']);
+        ok(sc.status === 0, `lane c slice must file: ${sc.stdout}${sc.stderr}`);
+        const sd = run(['slice', '--game', 'shelf-city', '--lane', 'd', '--quality', 'park', '--area', 'level-geometry', '--title', 'SLICE SHELF CITY: level', '--store', shelfStore, '--issues']);
+        ok(sd.status === 0, `lane d slice must file: ${sd.stdout}${sd.stderr}`);
+        const numD = Number((sd.stdout.match(/SLICE #(\d+)/) || [])[1]);
+
+        // wet shelf + fresh clock → NOT-DUE (the clock rule alone is satisfied).
+        const wet = run(['status', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
+        ok(/NOT-DUE/.test(wet.stdout) && /shelf=2\/2/.test(wet.stdout), `a wet shelf with a fresh clock must read NOT-DUE: ${wet.stdout}`);
+
+        // A lane picks its slice up (building) → it leaves the shelf, and the
+        // replan is DUE on the shelf even though the clock is still fresh.
+        patchLabels(numD, ['building']);
+        const held = run(['status', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
+        ok(/(^|\n)DUE \(shelf 1\/2\)/.test(held.stdout), `a held slice must leave the shelf and make the replan DUE (shelf 1/2): ${held.stdout}`);
+
+        // The warden's reader stamps the dry-shelf window; record clears it.
+        const pulse = run(['pulse', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
+        ok(pulse.status === 0 && /replan DUE \(shelf 1\/2\)/.test(pulse.stdout), `pulse must report the shelf-due state: ${pulse.stdout}${pulse.stderr}`);
+        ok(Number.isFinite(Date.parse(readSquad().shelfDryAt)), `pulse must stamp shelfDryAt on the dry shelf, got: ${readSquad().shelfDryAt}`);
+        const rec = run(['record', '--game', 'shelf-city', '--store', shelfStore]);
+        ok(rec.status === 0 && readSquad().shelfDryAt === null, `record must clear the dry-shelf stamp, got: ${readSquad().shelfDryAt}`);
+
+        // --- the daily sheet: composes in fixture mode, posts once a day ---
+        const sheet1 = run(['sheet', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
+        ok(sheet1.status === 0 && /DAILY SHEET/.test(sheet1.stdout), `sheet must compose and print in fixture mode: ${sheet1.stdout}${sheet1.stderr}`);
+        ok(Number.isFinite(Date.parse(readSquad().lastSheet)), `sheet must stamp lastSheet, got: ${readSquad().lastSheet}`);
+        const sheet2 = run(['sheet', '--game', 'shelf-city', '--store', shelfStore, '--issues']);
+        ok(sheet2.status === 0 && /already posted/.test(sheet2.stdout), `a second sheet within 24 h must be a no-op: ${sheet2.stdout}${sheet2.stderr}`);
+    } finally {
+        rmSync(shelfStore, { recursive: true, force: true });
     }
 }
 
@@ -412,4 +489,4 @@ if (fails.length) {
     for (const f of fails) console.error(`  ✗ ${f}`);
     process.exit(1);
 }
-console.log('directorcheck: OK — #7558 done-whens proven (one slice per lane, one area per slice, no game-code change) + #7806 (one hat at a time, pulse reports both states)');
+console.log('directorcheck: OK — #7558 done-whens proven (one slice per lane, one area per slice, no game-code change) + #7806 (one hat at a time, pulse reports both states) + #8295 (shelf rule, wait stamp, daily sheet)');
