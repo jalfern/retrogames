@@ -313,7 +313,7 @@ try {
         const r = recs[0] || {}
         ok(r.proven === true && r.killedMidway === true && r.machine === 'sandbox' && /restored\+proven/.test(r.verdict), 'record: proven, killed midway, one per window', JSON.stringify(r).slice(0, 140))
         const db = r.depthBaseline
-        ok(db && db.machine === 'sandbox' && db.perLane?.find((x) => x.lane === 'zx')?.med === 150000 && db.perLane?.find((x) => x.lane === 'zy')?.n === 1, 'record carries the real-depth baseline — the numbers before', JSON.stringify(db).slice(0, 160))
+        ok(db && db.machine === 'sandbox' && db.perLane?.find((x) => x.lane === 'zx')?.med === 150000 && db.perLane?.find((x) => x.lane === 'zy')?.n === 1, 'record carries the real-depth baseline — the numbers before', JSON.stringify(db ?? null).slice(0, 160))
         ok(rdState(dir).windows.length === 0, 'state: window closed after proof')
         const h = tw(dir, ['history'])
         ok(/sandbox-ctx/.test(h.out) && /\[proven\]/.test(h.out), 'history shows the record')
