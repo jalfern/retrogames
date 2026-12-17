@@ -1066,7 +1066,7 @@ const MystGame = () => {
       {hud.panel === 'markers' && screen === 'play' && (
         <Panel title="THE FORECHAMBER PANEL — the island's count" onClose={() => closeHud(false)} skin="stone" ink="#e8c37a">
           <div className="text-center text-[11px] tracking-widest text-amber-100/70 mb-1 uppercase">How many markers stand about the shore?</div>
-          <div className="flex gap-6 justify-center my-2 items-center">
+          <div className="flex flex-wrap gap-6 justify-center my-2 items-center">
             <button className="px-4 py-2 border border-amber-500 text-amber-200 text-2xl" onClick={() => ctl.current?.action({ t: 'dial', pad: 'markers', i: 0 })}>
               {hud.markerDial}
             </button>
@@ -1074,48 +1074,48 @@ const MystGame = () => {
               SET THE COUNT
             </button>
           </div>
-          <div className="text-xs text-amber-200/60">walk the shore and count the markers that hold light · the lever throws only the count you set · A / Enter closes</div>
+          <div className="text-sm text-amber-200/75">walk the shore and count the markers that hold light · the lever throws only the count you set · A / Enter closes</div>
         </Panel>
       )}
       {hud.panel === 'safe' && screen === 'play' && (
         <Panel title="IRON SAFE — three dials" onClose={() => closeHud(false)} skin="iron" ink="#fbbf24">
-          <div className="flex gap-6 justify-center my-2">
+          <div className="flex flex-wrap gap-6 justify-center my-2">
             {[0, 1, 2].map((i) => (
               <button key={i} className="px-4 py-2 border border-amber-500 text-amber-200 text-2xl" onClick={() => ctl.current?.action({ t: 'dial', pad: 'safe', i, v: (Number(hud.dial[i]) + 1) % 10 })}>
                 {hud.dial[i]}
               </button>
             ))}
           </div>
-          <div className="text-xs text-amber-200/60">tap a dial to click it forward · A / Enter closes</div>
+          <div className="text-sm text-amber-200/75">tap a dial to click it forward · A / Enter closes</div>
         </Panel>
       )}
       {hud.panel === 'sphere' && screen === 'play' && (
         <Panel title="THE SPHERE — four ring dials" onClose={() => closeHud(false)} skin="stone" ink="#34d399">
-          <div className="flex gap-4 justify-center my-2 items-center">
+          <div className="flex flex-wrap gap-4 justify-center my-2 items-center">
             {(hud.sphere || []).map((v, i) => (
               <button key={i} className={`px-3 py-2 border text-xl ${singRing === i ? 'border-amber-300 bg-emerald-500/40 text-amber-100' : 'border-emerald-500 text-emerald-200'}`} onClick={() => { sfxTone((v + 1) % 4); ctl.current?.action({ t: 'dial', pad: 'sphere', i }) }}>
                 {v < 0 ? '·' : v + 1}
               </button>
             ))}
           </div>
-          <div className="text-xs text-emerald-200/60">listen to the four posts, set the rings to match · the ring that lights answers the post that sings</div>
+          <div className="text-sm text-emerald-200/75">listen to the four posts, set the rings to match · the ring that lights answers the post that sings</div>
         </Panel>
       )}
       {hud.panel === 'star' && screen === 'play' && (
         <Panel title="STAR PANEL — points of light" onClose={() => closeHud(false)} skin="stone" ink="#7dd3fc">
-          <div className="flex gap-4 justify-center my-2">
+          <div className="flex flex-wrap gap-4 justify-center my-2">
             {(hud.star || []).map((v, i) => (
               <button key={i} className="px-3 py-2 border border-sky-400 text-sky-200 text-xl" onClick={() => ctl.current?.action({ t: 'dial', pad: 'star', i })}>
                 {'✦'.repeat(v || 0) || '·'}
               </button>
             ))}
           </div>
-          <div className="text-xs text-sky-200/60">the dome over the panel holds this save's four true stars — set each dial to its star's size</div>
+          <div className="text-sm text-sky-200/75">the dome over the panel holds this save's four true stars — set each dial to its star's size</div>
         </Panel>
       )}
       {hud.panel === 'wheel' && screen === 'play' && (
         <Panel title="THE STAR WHEEL — three rings of stars" onClose={() => closeHud(false)} skin="stone" ink="#2dd4bf">
-          <div className="flex gap-4 justify-center my-2">
+          <div className="flex flex-wrap gap-4 justify-center my-2">
             {(hud.wheel || new Array(WHEEL_RINGS).fill(0)).map((v, i) => (
               <button key={i} className="px-3 py-2 border border-teal-400 text-teal-100" onClick={() => ctl.current?.action({ t: 'dial', pad: 'wheel', i })}>
                 <span className="block text-[10px] uppercase tracking-widest text-teal-300/70">{['outer', 'middle', 'inner'][i]}</span>
@@ -1123,19 +1123,19 @@ const MystGame = () => {
               </button>
             ))}
           </div>
-          <div className="text-xs text-teal-200/60">click a ring to turn it one notch · the drum in the observatory keeps this island's sky: outer, middle, inner — the points must match the stars · A / Enter closes</div>
+          <div className="text-sm text-teal-200/75">click a ring to turn it one notch · the drum in the observatory keeps this island's sky: outer, middle, inner — the points must match the stars · A / Enter closes</div>
         </Panel>
       )}
       {hud.panel === 'switches' && screen === 'play' && (
         <Panel title="SWITCH PANEL — five iron levers" onClose={() => closeHud(false)} skin="iron" ink="#f59e0b">
-          <div className="flex gap-4 justify-center my-2">
+          <div className="flex flex-wrap gap-4 justify-center my-2">
             {(hud.switches || []).map((v, i) => (
               <button key={i} className={`px-3 py-3 border text-lg ${v ? 'bg-amber-500/40 border-amber-300 text-amber-100' : 'border-zinc-500 text-zinc-400'}`} onClick={() => ctl.current?.action({ t: 'toggle', i })}>
                 {v ? '▲' : '▼'}
               </button>
             ))}
           </div>
-          <div className="text-xs text-amber-200/60">each lever throws its neighbours too — light them all</div>
+          <div className="text-sm text-amber-200/75">each lever throws its neighbours too — light them all</div>
         </Panel>
       )}
       {hud.panel === 'gears' && screen === 'play' && (
@@ -1151,7 +1151,7 @@ const MystGame = () => {
               </button>
             ))}
           </div>
-          <div className="text-xs text-amber-200/60">a gear drops only into the slot it is stamped for · five ride the drive, and behind them something counts · A / Enter closes</div>
+          <div className="text-sm text-amber-200/75">a gear drops only into the slot it is stamped for · five ride the drive, and behind them something counts · A / Enter closes</div>
         </Panel>
       )}
       {hud.panel === 'spectator' && screen === 'play' && (
@@ -1211,19 +1211,19 @@ const MystGame = () => {
               </div>
             ))}
           </div>
-          <div className="text-xs text-sky-200/60">ages, all of them — worlds inside books · a lens clears when you walk its age · the portraits heal as pages come home · A / Enter closes</div>
+          <div className="text-sm text-sky-200/75">ages, all of them — worlds inside books · a lens clears when you walk its age · the portraits heal as pages come home · A / Enter closes</div>
         </Panel>
       )}
       {hud.panel === 'soundbook' && screen === 'play' && (
         <Panel title="THE SOUND-BOOK — six painted pages" onClose={() => closeHud(false)} skin="stone" ink="#34d399">
-          <div className="flex gap-3 justify-center my-2 items-baseline">
+          <div className="flex flex-wrap gap-3 justify-center my-2 items-baseline">
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <button key={i} className="px-2 py-2 border border-emerald-600 text-emerald-200" style={{ fontSize: `${26 - i * 3}px` }} onClick={() => ctl.current?.action({ t: 'echo', i })}>
                 ●
               </button>
             ))}
           </div>
-          <div className="text-xs text-emerald-200/60">biggest stone, lowest note — the path's order, page by page · A / Enter closes</div>
+          <div className="text-sm text-emerald-200/75">biggest stone, lowest note — the path's order, page by page · A / Enter closes</div>
         </Panel>
       )}
       {hud.book && screen === 'play' && (
@@ -1326,6 +1326,7 @@ const PANEL_CSS = `
 @keyframes myst-seam{0%,100%{opacity:.45}50%{opacity:.95}}
 .myst-rivet{position:absolute;width:7px;height:7px;border-radius:9999px;background:radial-gradient(circle at 35% 30%,#d9d9de,#63666d 55%,#232327);box-shadow:0 1px 2px rgba(0,0,0,.8)}
 .myst-gutter{position:absolute;top:6px;bottom:6px;left:50%;width:9px;margin-left:-4.5px;background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.18) 45%,rgba(0,0,0,.26) 50%,rgba(0,0,0,.18) 55%,rgba(0,0,0,0));pointer-events:none}
+.myst-panel button{min-height:44px;min-width:44px}
 @media (prefers-reduced-motion:reduce){.myst-seam{animation:none;opacity:.8}}
 `
 const tintHex = (age) => `#${(LINK_PALETTE[age] || LINK_PALETTE.myst).tint.map((v) => v.toString(16).padStart(2, '0')).join('')}`
@@ -1335,10 +1336,10 @@ function Panel({ title, children, onClose, skin = 'stone', ink = '#f59e0b', seam
   const f = PANEL_FRAME[skin] || PANEL_FRAME.stone
   const light = seam || ink
   return (
-    <div className="absolute inset-0 bg-black/75 flex items-center justify-center z-40" onPointerDown={onClose}>
+    <div className="absolute inset-0 bg-black/75 flex items-center justify-center z-40 p-3" onPointerDown={onClose}>
       <style>{PANEL_CSS}</style>
       <div
-        className="relative rounded-md px-6 py-4 max-w-md text-center"
+        className="myst-panel relative rounded-md px-5 py-4 sm:px-6 w-full sm:w-auto max-w-md max-h-full overflow-y-auto text-center"
         onPointerDown={(e) => e.stopPropagation()}
         style={{
           backgroundImage: `url(${tex})`,
