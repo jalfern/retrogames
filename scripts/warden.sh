@@ -319,6 +319,10 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
     # fail-open shape. Missing on old mains = harmless (no import there).
     git -C "$REPO" show origin/main:scripts/lib/squads.mjs > "$LOG_DIR/lib/squads.mjs" 2>/dev/null \
         || cp "$REPO/scripts/lib/squads.mjs" "$LOG_DIR/lib/squads.mjs" 2>/dev/null || true
+    # #8462: criticseat.mjs imports lib/zerocall.mjs (the artifact proof) —
+    # same closure rule, same fail-open shape.
+    git -C "$REPO" show origin/main:scripts/lib/zerocall.mjs > "$LOG_DIR/lib/zerocall.mjs" 2>/dev/null \
+        || cp "$REPO/scripts/lib/zerocall.mjs" "$LOG_DIR/lib/zerocall.mjs" 2>/dev/null || true
     LANE_TABLE=""
     if [[ -s "$LOG_DIR/lanes-bin.mjs" && -s "$LOG_DIR/lib/lanes.mjs" ]]; then
         # </dev/null: a pre-step-2 bin ignores --lane-table and reads stdin —
@@ -874,7 +878,7 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
                 CSJS="$LOG_DIR/criticseat-run.mjs"
                 git -C "$REPO" show origin/main:scripts/criticseat.mjs > "$CSJS" 2>/dev/null \
                     || cp "$REPO/scripts/criticseat.mjs" "$CSJS" 2>/dev/null || true
-                if [[ -n "$sq_critic" && -s "$CSJS" && -s "$LOG_DIR/lib/squads.mjs" ]]; then
+                if [[ -n "$sq_critic" && -s "$CSJS" && -s "$LOG_DIR/lib/squads.mjs" && -s "$LOG_DIR/lib/zerocall.mjs" ]]; then
                     CS_DRY=""
                     [[ "$DRY" == 1 ]] && CS_DRY=--dry
                     # --squads names the repo's dir: $CSJS runs from $LOG_DIR

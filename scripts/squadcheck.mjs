@@ -35,6 +35,7 @@
 // work from the squad by construction — and both displays (forge status, the
 // warden pulse) carry it. The trigger's own proofs ride section 13.
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -570,6 +571,28 @@ csFresh();
 r = cs({ CS_PR_COMMENTS: '[{"body":"CRITIC: PASS\\nhead: aaaaaaaa","createdAt":"2026-12-16T02:00:00Z","author_association":"NONE","user":{"login":"stranger"}}]' });
 ok(csOut(r).includes('DRY-KICK') && !csOut(r).includes('VERDICT pr'),
     'criticseat: a stranger-shaped CRITIC: PASS is not a verdict — the kick stands');
+// 6b. #8462: a marker whose store record proves ZERO successful judge calls
+// is an artifact — no judgment — so the SAME head stays a kick candidate;
+// a store-backed healthy marker at the current head still needs nothing.
+const csStore = join(csDir, 'store');
+const csArtDir = join(csStore, 'grind-city', 'verdicts', 'a'.repeat(40));
+mkdirSync(csArtDir, { recursive: true });
+const csArtRec = { stamp: 'fixture', verdict: 'REJECT', headSha: 'a'.repeat(40), pr: 100, barReject: null, meta: { calls: 33, secs: 0, promptTokens: 0, completionTokens: 0, errors: 33 } };
+writeFileSync(join(csArtDir, 'verdict-artifact.json'), JSON.stringify(csArtRec, null, 2));
+const csArtSha = createHash('sha256').update(readFileSync(join(csArtDir, 'verdict-artifact.json'))).digest('hex');
+const csArtMarker = `CRITIC: REJECT (head aaaaaaa)\nhead: ${'a'.repeat(40)}\nstore: grind-city/verdicts/${'a'.repeat(40)}/verdict-artifact.json\nsha256: ${csArtSha}`;
+csFresh();
+r = cs({ CS_PR_COMMENTS: JSON.stringify([{ body: csArtMarker, createdAt: '2026-12-16T03:00:00Z', author_association: 'OWNER', user: { login: 'jalfern' } }]), FORGE_SQUAD_STORE: csStore });
+ok(csOut(r).includes('ARTIFACT pr #100') && csOut(r).includes('DRY-KICK') && !csOut(r).includes('VERDICT pr'),
+    'criticseat: a zero-call artifact at the current head re-arms the kick (#8462)');
+const csOkRec = { ...csArtRec, meta: { ...csArtRec.meta, errors: 0 } };
+writeFileSync(join(csArtDir, 'verdict-healthy.json'), JSON.stringify(csOkRec, null, 2));
+const csOkSha = createHash('sha256').update(readFileSync(join(csArtDir, 'verdict-healthy.json'))).digest('hex');
+const csOkMarker = `CRITIC: REJECT (head aaaaaaa)\nhead: ${'a'.repeat(40)}\nstore: grind-city/verdicts/${'a'.repeat(40)}/verdict-healthy.json\nsha256: ${csOkSha}`;
+csFresh();
+r = cs({ CS_PR_COMMENTS: JSON.stringify([{ body: csOkMarker, createdAt: '2026-12-16T03:00:00Z', author_association: 'OWNER', user: { login: 'jalfern' } }]), FORGE_SQUAD_STORE: csStore });
+ok(csOut(r).includes('VERDICT pr #100') && !csOut(r).includes('KICK') && !csOut(r).includes('ARTIFACT'),
+    'criticseat: a store-backed healthy verdict at the current head still needs nothing (#8462 keeps the conservative read)');
 // 7. a stale head re-arms the kick (a stale verdict never gates — criticgate's law).
 csFresh();
 r = cs({ CS_PR_COMMENTS: '[{"body":"CRITIC: REJECT (head bbbbbbb)\\nhead: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\\n\\nVERDICT: REJECT","createdAt":"2026-12-16T02:00:00Z","author_association":"OWNER","user":{"login":"jalfern"}}]' });
@@ -621,6 +644,8 @@ copyFileSync(join(ROOT, 'scripts', 'criticseat.mjs'), join(csMimic, 'criticseat-
 // the warden's materialisation closure: squads.mjs imports laneNames.mjs
 copyFileSync(join(ROOT, 'scripts', 'lib', 'squads.mjs'), join(csMimic, 'lib', 'squads.mjs'));
 copyFileSync(join(ROOT, 'scripts', 'lib', 'laneNames.mjs'), join(csMimic, 'lib', 'laneNames.mjs'));
+// #8462: criticseat imports lib/zerocall.mjs — the closure must carry it
+copyFileSync(join(ROOT, 'scripts', 'lib', 'zerocall.mjs'), join(csMimic, 'lib', 'zerocall.mjs'));
 csFresh();
 r = spawnSync(process.execPath,
     [join(csMimic, 'criticseat-run.mjs'), '--squad', 'grind-city', '--lane', 'e', '--job', 'com.jalfern.forge-e',

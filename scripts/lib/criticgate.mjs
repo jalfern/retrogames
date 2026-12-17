@@ -58,7 +58,7 @@ import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
-import { zeroCallRecord } from './critic.mjs'
+import { zeroCallRecord } from './zerocall.mjs'
 
 const GH = process.env.GH || 'gh'
 const argv = process.argv.slice(2)

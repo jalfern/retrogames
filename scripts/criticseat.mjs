@@ -50,7 +50,7 @@ import { join, dirname } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { parseSquadsDir } from './lib/squads.mjs'
-import { zeroCallRecord } from './lib/critic.mjs'
+import { zeroCallRecord } from './lib/zerocall.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const argv = process.argv.slice(2)

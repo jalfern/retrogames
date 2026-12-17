@@ -78,9 +78,10 @@ import {
   QUALITIES, RUBRIC, pairQuestion, absoluteQuestion, pairCallParts, parseVerdict, parseScore,
   normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule,
   resolveEndpoint, judgeCall, buildSheet, recordingFrames, recordingRuns, recordingCamSplit,
-  referenceSheets, formatVerdict, zeroCallRecord,
+  referenceSheets, formatVerdict,
   markerLine, postComment, pool,
 } from './lib/critic.mjs'
+import { zeroCallRecord } from './lib/zerocall.mjs'
 import { parseSliceMeta } from './lib/squadplan.mjs'
 import { scrub } from './lib/scrub.mjs'
 

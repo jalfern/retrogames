@@ -63,6 +63,7 @@ import {
   resolveEndpoint, judgeCall, buildSheet, fmtTick, markerLine, pool,
   recordingRuns, recordingCamSplit, referenceSheets,
 } from './lib/critic.mjs'
+import { zeroCallRecord } from './lib/zerocall.mjs'
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 let pass = 0, fail = 0
@@ -143,7 +144,7 @@ function buildSandbox(tag, { labels, files, comments }) {
   if (git(['clone', '-q', origin, 'plumb'], root, env).status !== 0) throw new Error('clone failed')
   fs.writeFileSync(path.join(plumb, 'README.md'), '# mini arcade\n')
   fs.mkdirSync(path.join(plumb, 'scripts', 'lib'), { recursive: true })
-  for (const f of ['scripts/main-ok.sh', 'scripts/forge-merge.sh', 'scripts/lib/mergeclean.mjs', 'scripts/lib/plumbguard.mjs', 'scripts/lib/criticgate.mjs', 'scripts/lib/unpushed.mjs']) {
+  for (const f of ['scripts/main-ok.sh', 'scripts/forge-merge.sh', 'scripts/lib/mergeclean.mjs', 'scripts/lib/plumbguard.mjs', 'scripts/lib/criticgate.mjs', 'scripts/lib/zerocall.mjs', 'scripts/lib/unpushed.mjs']) {
     fs.copyFileSync(path.join(SRC, f), path.join(plumb, f))
   }
   git(['add', '-A'], plumb, env); git(['commit', '-qm', 'seed'], plumb, env)
@@ -279,6 +280,26 @@ function sectionA() {
   const mk = markerLine('PASS', 'abcdef1234567890')
   ok(mk.startsWith('CRITIC: PASS') && mk.includes('head: abcdef1234567890'), 'marker: CRITIC: PASS + the head it was judged at')
   ok(markerLine('REJECT', 'abc').startsWith('CRITIC: REJECT'), 'marker: REJECT carries the same shape')
+  // #8462: zeroCallRecord — the artifact proof, conservative on everything else.
+  {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'criticcheck-zcr-'))
+    const rel = 'grind-city/verdicts/head1234567'
+    fs.mkdirSync(path.join(dir, rel), { recursive: true })
+    const write = (name, rec) => {
+      fs.writeFileSync(path.join(dir, rel, name), JSON.stringify(rec, null, 2))
+      return createHash('sha256').update(fs.readFileSync(path.join(dir, rel, name))).digest('hex')
+    }
+    const artSha = write('verdict-art.json', { stamp: 'f', verdict: 'REJECT', barReject: null, meta: { calls: 33, secs: 0, errors: 33 } })
+    const okSha = write('verdict-ok.json', { stamp: 'f', verdict: 'REJECT', barReject: null, meta: { calls: 33, secs: 0, errors: 0 } })
+    const barSha = write('verdict-bar.json', { stamp: 'f', verdict: 'REJECT', barReject: 'the slice names no run', meta: null })
+    ok(zeroCallRecord(dir, `${rel}/verdict-art.json`, artSha), 'zeroCallRecord: a zero-call record (33 calls / 33 errors) is proven an artifact (#8462)')
+    ok(!zeroCallRecord(dir, `${rel}/verdict-ok.json`, okSha), 'zeroCallRecord: a healthy record (0 errors) is not an artifact — it still gates')
+    ok(!zeroCallRecord(dir, `${rel}/verdict-bar.json`, barSha), 'zeroCallRecord: a #8294 barReject record makes no calls BY LAW — never an artifact')
+    ok(!zeroCallRecord(dir, `${rel}/verdict-art.json`, 'a'.repeat(64)), 'zeroCallRecord: a tampered sha is never PROVEN an artifact — the conservative read stands')
+    ok(!zeroCallRecord(dir, `${rel}/verdict-missing.json`, artSha), 'zeroCallRecord: a missing record is never proven an artifact')
+    ok(!zeroCallRecord(dir, '', ''), 'zeroCallRecord: a marker with no store line is never proven an artifact')
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 }
 
 // ------------------------------------------------------------ section B
@@ -712,17 +733,19 @@ function mkNativeRec(dir, runIds) {
   }
 }
 
-function mockJudgeServer() {
+function mockJudgeServer({ sick = false } = {}) {
   // The engine's three question shapes, answered deterministically: the pair
   // question -> SAME (the honest read of two identical fixture recordings),
   // the absolute question -> SCORE: 3, the gap question -> three numbered
   // gaps (and the image count is recorded: ours + EVERY frozen sheet).
+  // sick: the #8462 window — /models answers, every chat call 500s.
   const state = { gapImages: 0, calls: 0 }
   const server = http.createServer((req, res) => {
     if (req.url === '/models') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ data: [{ id: 'mock-judge' }] })); return }
     let body = ''
     req.on('data', (c) => { body += c })
     req.on('end', () => {
+      if (sick) { res.statusCode = 500; res.end('the judge endpoint is down'); return }
       state.calls++
       let answer = 'SAME'
       try {
@@ -776,8 +799,8 @@ async function sectionD() {
   // Async spawn, NOT run()/spawnSync: the judge child talks back to the mock
   // server in THIS process (curl -> 127.0.0.1), and a blocking parent freezes
   // the server — the child hangs on -m 600 and the whole check times out.
-  const judgeRun = (outName, extra) => new Promise((resolve) => {
-    const cp = spawn('node', [path.join(SRC, 'scripts', 'critic.mjs'), 'judge', '--before', baseDir, '--after', headDir, '--target', 'park', '--out', path.join(root, outName), ...extra], { cwd: root, env: { ...process.env, ...env } })
+  const judgeRun = (outName, extra, envOver = {}) => new Promise((resolve) => {
+    const cp = spawn('node', [path.join(SRC, 'scripts', 'critic.mjs'), 'judge', '--before', baseDir, '--after', headDir, '--target', 'park', '--out', path.join(root, outName), ...extra], { cwd: root, env: { ...process.env, ...env, ...envOver } })
     let stdout = ''
     let stderr = ''
     cp.stdout.on('data', (c) => { stdout += c })
@@ -856,6 +879,47 @@ async function sectionD() {
     // 5. A manual --run the recording does not carry is a setup error, not a slice.
     const r5 = await judgeRun('v5.json', ['--strictness', 'medium', '--run', 'flip'])
     ok(r5.status === 2 && /re-record with --runs flip/.test(r5.stderr || ''), 'a manual --run the recording does not carry dies with the fix named (#7995)')
+
+    // 6. #8462: the endpoint dies mid-fire — every call 500s (the 19:19Z
+    //    window). The fire fails: exit 3, a local fireFailed record, NO
+    //    marker posted, NO store record filed. The head stays re-kickable.
+    const sick = await mockJudgeServer({ sick: true })
+    try {
+      const storeCount = () => (fs.existsSync(storeDir) ? fs.readdirSync(storeDir).filter((f) => /^verdict-.*\.json$/.test(f)).length : 0)
+      const storesBefore = storeCount()
+      const postedBefore = fs.readFileSync(postedFile, 'utf8').length
+      const r6 = await judgeRun('v6.json', ['--strictness', 'medium', '--run', 'rail', '--pr', '4242', '--post', '--store', 'grind-city'], { CRITIC_URL: `http://127.0.0.1:${sick.port}` })
+      const v6 = readRec('v6.json')
+      ok(r6.status === 3 && /JUDGE FIRE FAILED \(#8462\)/.test(r6.stderr || ''), 'a fire whose endpoint died mid-call exits 3 — it fails instead of rendering a verdict (#8462)')
+      ok(v6 && v6.verdict === null && /zero successful judge calls/.test(v6.fireFailed || ''), 'the dead fire leaves a local fireFailed record with the call tally — never store-backed, never posted')
+      ok(!fs.readFileSync(postedFile, 'utf8').slice(postedBefore).includes('CRITIC:'), 'no CRITIC marker posted for the dead fire (#8462: silence never gates)')
+      ok(storeCount() === storesBefore, 'no store record filed for the dead fire — the seat can re-kick the same head')
+    } finally { sick.server.close() }
+
+    // 7. #8462 at the gate: an artifact-backed REJECT (store record proves
+    //    zero successful calls) is dropped — the merge reads no-verdict
+    //    (exit 2), not REJECT (exit 1). A tampered sha and a #8294 barReject
+    //    record keep the conservative read: they still block.
+    const writeGateRec = (file, rec) => {
+      fs.mkdirSync(path.join(storeRoot, 'grind-city', 'verdicts', headOid), { recursive: true })
+      const p = path.join(storeRoot, 'grind-city', 'verdicts', headOid, file)
+      fs.writeFileSync(p, JSON.stringify(rec, null, 2))
+      return createHash('sha256').update(fs.readFileSync(p)).digest('hex')
+    }
+    const gateMarker = (file, sha) => `CRITIC: REJECT (head ${headOid.slice(0, 7)})\nhead: ${headOid}\nstore: grind-city/verdicts/${headOid}/${file}\nsha256: ${sha}`
+    const gateComments = (body) => fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify([{ body, createdAt: '2026-12-17T19:40:15Z', author_association: 'OWNER', user: { login: 'jalfern' } }]))
+    const gateRun = () => run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
+    const artSha = writeGateRec('verdict-artifact.json', { stamp: 'fixture', verdict: 'REJECT', headSha: headOid, pr: 4242, barReject: null, meta: { calls: 33, secs: 0, promptTokens: 0, completionTokens: 0, errors: 33 } })
+    gateComments(gateMarker('verdict-artifact.json', artSha))
+    const gArt = gateRun()
+    ok(gArt.status === 2 && /artifact|zero successful/i.test(gArt.stderr || ''), 'the gate drops an artifact-backed REJECT — exit 2 (no verdict), not exit 1 (#8462: silence never gates)')
+    gateComments(gateMarker('verdict-artifact.json', 'a'.repeat(64)))
+    const gTamper = gateRun()
+    ok(gTamper.status === 1 && /BLOCKED/.test(gTamper.stderr || ''), 'a tampered-sha artifact marker keeps the conservative read — it still blocks (exit 1)')
+    const barSha = writeGateRec('verdict-bar.json', { stamp: 'fixture', verdict: 'REJECT', headSha: headOid, pr: 4242, barReject: 'the slice names no run', meta: null })
+    gateComments(gateMarker('verdict-bar.json', barSha))
+    const gBar = gateRun()
+    ok(gBar.status === 1 && /BLOCKED/.test(gBar.stderr || ''), 'a #8294 barReject REJECT still gates (exit 1) — it makes no calls BY LAW (#8462 exempts dead fires only)')
 
     mock.server.close()
     fs.rmSync(s.root, { recursive: true, force: true })
