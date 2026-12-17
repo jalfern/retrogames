@@ -449,11 +449,15 @@ scheduled jaws.
 - **The etiquette.** `duelistOf` — the closest live guard in the same room,
   within GUARD_SIGHT — takes the field; every other guard that sees the prince
   enters `escort`: it walks to the standoff `GUARD_REACH + GUARD_ESCORT`
-  (52 + 24 px) and waits, never winding. Promotion is automatic (the
-  per-tick recompute: the duelist falls and the closest escort becomes the
-  alert); a wind in the air is committed — the etiquette arbitrates approaches,
-  never the blade already flying. The cool and stunned wakes answer the
-  etiquette too. One `guardEscort` per escort entry.
+  (52 + 24 px) and HOLDS it, both ways (#8211) — an escort whose gap shrinks
+  walks the ring back out, so a promotion never winds at point-blank inside
+  the prince's committed swing's lockout — never winding while it waits.
+  Promotion is automatic (the per-tick recompute: the duelist falls and the
+  closest escort becomes the alert); a wind in the air is committed — the
+  etiquette arbitrates approaches, never the blade already flying. The cool and
+  stunned wakes answer the etiquette too. One `guardEscort` per escort entry.
+  The guard post's relay (#8211) is the law's second field: three guards, two
+  posts, the room split keeping the etiquettes independent.
 - **The brain.** Three planner laws: walk the field, never stand on it (the
   probe runs before the chomper's — the jaws' wait must never freeze the brain
   on a plank; watchdog and hop suspended); wait at a drop-button door for the
@@ -561,13 +565,14 @@ champion runs stand unchanged.
   harness can watch the turn from outside), and the reset law: death and the
   advance regenerate the body, so the turn never rides either.
 - `levels.js` — the legend's `u` glyph, parsed with the flask floor law. The
-  Guard Post carries it at col 27, three columns before the guard: the
-  rebuild's L1 stands its `u` on the same ground-floor row as its green guard,
-  and EX's Guard Post floor is whole by that court's law — the turned-over
-  world never punishes the footing. The old cut note here mislabeled the
-  rebuild's potions (`f`/`u` as "fire aura"/"water reverse"); corrected — the
-  rebuild's legend says `f` slow-fall, `u` upside-down, and neither touches
-  water.
+  Guard Post carries it at col 27, three columns before the POST guard (#8211
+  re-shaped the court: the gate pair's duel, west of the ledge, is the upright
+  one): the rebuild's L1 stands its `u` on the same ground-floor row as its
+  green guard, and EX's Guard Post floor is whole by that court's law — the
+  turned-over world never punishes the footing. The old cut note here
+  mislabeled the rebuild's potions (`f`/`u` as "fire aura"/"water reverse");
+  corrected — the rebuild's legend says `f` slow-fall, `u` upside-down, and
+  neither touches water.
 - `art.js` — the turn's scope is the court: `drawScene` wraps everything after
   `drawSky` in a save/rotate/restore while `p.flip > 0`, so the masonry, the
   prince, the guard and the torches hang from the sky — the sky gradient itself
@@ -617,14 +622,66 @@ champion runs stand unchanged.
   answering dark — is exactly what the room now reinforces. The look page
   (ART.md Rule 1) lands first in the same PR: the game had none.
 
+## Stage #8211 — the guard post's full post
+
+- `levels.js` — the walk row becomes the post its name promises:
+  `.P..G....G##....b..........u..G.......E.` — a relay of three. The gallery
+  pair at the gate (room 0): duelist col 4, escort col 9 — the gallery's
+  five-column spacing — penned to cols 0–9 by the ledge wall (a guard's body
+  row never crosses the `##`), so the fight is contained clear of the poison
+  flask's grab zone (col 16) and the brain's measured hop over it stays
+  exactly as pinned. The post guard stays (room 1, col 30): the upside-down
+  flask at col 27 still stands three columns before him — his duel still
+  happens with the sky under it (the rebuild's L1 pairing, #8201 stage 6).
+  The gate pair's duel, west of the ledge, is the upright one — the court's
+  first steel. The room split keeps the two posts' etiquettes independent:
+  `duelistOf` is per-room, and no escort stacks across the doorway. The
+  legend's `G` grows its plural: a row may carry several — a relay post, each
+  with its own patrol and its own etiquette.
+- `sim.js` — the escort's ring is held BOTH ways. An escort that only walked
+  IN stood where the prince closed to — inside its own wind trigger — so the
+  promotion after the duelist's fall wound at point-blank, inside the
+  prince's committed swing's lockout, where no Block could answer it. Held,
+  the promoted escort must cover the ring first: past the swing's 16-tick
+  tail, the window always opens after the blade is sheathed.
+- `planner.js` — the duel's stand-off IS the riposte gate (STRIKE_REACH − 4).
+  A band between the old stand-off (GUARD_REACH − 10) and the riposte gate
+  existed where the brain could neither swing nor close — and a guard penned
+  to a ledge that cannot reel away froze the relay there: the promoted escort
+  reeled into the ledge face at adx 41, the prince stood at 42, and the
+  stunned/wind cycle ran forever under an unkillable guard.
+- The issue predicted no sim or brain change — `duelistOf` and the brain's
+  target pick already recompute the nearest live guard every tick, and the
+  relay does work as-is (duelist falls → escort promoted → cool/stun wakes
+  answer the etiquette → the promoted guard's fall hands the court to the
+  post). The penned pair exposed the two laws above; both fixes are minimal,
+  both serve the issue's own pins, and the disagreement is recorded here and
+  on the issue.
+- Pins: the post's shape (three guards, cols 4/9/30, rooms 0,0,1, floor under
+  each); the relay (the closest guard duels and the other escorts; the escort
+  inside the standoff walks the ring back out; the promotion on the fall; the
+  promoted escort covers the ring before its first wind); the brain clears all
+  three at full health on its route (poison untouched, upside-down drunk,
+  court cleared unhit); the full-run determinism.
+- **Measured.** The relay trace: the duelist falls at x≈347, the escort is
+  promoted and dies at the ledge face (x≈470), the post guard falls under the
+  inverted sky — the brain exits at full health, the poison untouched, the
+  upside-down drunk. Fail-proven by hand: folding the planner's close-in back
+  to GUARD_REACH − 10 reddens the brain-clear pins (the freeze returns, 6
+  pins); folding the ring-hold back reddens the full-health pins (the
+  point-blank promotion returns, 4 pins); restoring both greens 310.
+
 ## Verify
 
 ```bash
-npm run popexcheck     # 306 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 310 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
                        # grab, spike flank and crown, solid-but-lethal), the
                        # duel (telegraph, parry, riposte, the body wall, the
-                       # guard's fall, the bed duck under the clash), the
+                       # guard's fall, the bed duck under the clash, the
+                       # post's relay — the shape of three, the closest
+                       # guard duels and the other escorts, the ring held
+                       # both ways, the promotion covering before it winds), the
                        # flasks (legend and floor law, the
                        # pickup radius and row rule, all three kinds, max hearts
                        # carried through death and the advance, the brain's
@@ -709,7 +766,11 @@ flip fires on the first cut) reddens six of the fury pins; restoring it
 greens the suite. Stage 6 adds its own: neutralising the drink branch
 (`p.flip = CFG.FLIP_TICKS` → `0`) reddens "the drink fills the turn" and "the
 brain drinks the upside-down on its route"; setting `FLIP_TICKS` to 599
-reddens the drink pin's length law; restoring both greens the suite.
+reddens the drink pin's length law; restoring both greens the suite. Stage
+#8211 adds its own: folding the planner's duel close-in back to GUARD_REACH −
+10 reddens the brain-clears-the-post pins (the penned pair's freeze returns);
+folding the escort's ring-hold back reddens the full-health pins (the
+point-blank promotion returns); restoring both greens the suite.
 
 ## Honest gaps (stage 5b of #8189)
 
@@ -725,7 +786,7 @@ reddens the drink pin's length law; restoring both greens the suite.
   throne on its dais, the carpet runner, and light that answers the fury. The
   upside-down flask (`u`) landed with stage 6 of #8201 — the Guard Post's
   violet drink turns the court for FLIP_TICKS under an upright HUD, the
-  rebuild's L1 pairing with its guard. The slow-fall (`f`) stays cut for its
+  rebuild's L1 pairing with its post guard. The slow-fall (`f`) stays cut for its
   true reason, not the cut note's: EX's one-floor-thick grid has no counted
   lethal fall (the tallest reachable drop is Night Court's two-floor ledge —
   bleed, not death; FALL_DEATH is three floors), and levG gravity would
@@ -735,11 +796,15 @@ reddens the drink pin's length law; restoring both greens the suite.
   pillar barring the corridor behind); the room-flip chains (two rooms per
   court) with slice 2; the sword and the first duel with 2b; the flasks
   (`r`, `+`, `b`) with slice 1, the upside-down (`u`) with stage 6 of #8201.
-- **Two guards, one field.** The duel etiquette landed with stage 4 slice 4 —
-  the gallery is its first field (the closest guard duels, the other escorts
-  at the standoff, promotion on the fall, the wind committed). The full level
-  set's posts — three guards and more per room, escorts cycling through the
-  cool and stun wakes — are still ahead.
+- **Two guards, one field — CLOSED (#8211).** The duel etiquette landed with
+  stage 4 slice 4 — the gallery is its first field (the closest guard duels,
+  the other escorts at the standoff, promotion on the fall, the wind
+  committed). The guard post now wears its own name's post: a relay of three —
+  the gallery pair penned west of the ledge, the post guard holding the
+  inverted sky east of it — and the escort's ring is held both ways, so the
+  promotion never winds at point-blank. The gallery keeps its pair (the
+  etiquette's first field — two guards, one field, by design) and the throne
+  room keeps its vizier.
 - **Thin platform edges are not grabbable** — the grab needs a wall face (a
   course below the ledge). One-way tiles and edge-catches come with the level
   set.

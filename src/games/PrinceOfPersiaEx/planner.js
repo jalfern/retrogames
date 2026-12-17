@@ -227,8 +227,11 @@ function duelInput(d, g, gd, inp) {
     // the parry: hold Block through the whole telegraph (the hit window is
     // the wind-up's last ticks; holding from its first covers all of them)
     if (gd.state === 'wind') { inp.up = true; return inp }
-    // the cooldown and the wake: keep standing ground just outside the
-    // trigger range, facing the guard, until it commits again
-    if (adx > CFG.GUARD_REACH - 10) inp[dx > 0 ? 'right' : 'left'] = true
+    // the cooldown and the wake: stand at the riposte's own range and wait for
+    // the guard to commit again. The stand-off must BE the riposte gate
+    // (STRIKE_REACH - 4): a band between the two used to exist where the brain
+    // could neither swing nor close — and a guard penned to a ledge that
+    // cannot reel away froze the relay there (#8211, the guard post's pair)
+    if (adx > CFG.STRIKE_REACH - 4) inp[dx > 0 ? 'right' : 'left'] = true
     return inp
 }
