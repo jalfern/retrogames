@@ -47,8 +47,8 @@ const POSE = {
 // pure function of the cave layout (Chebyshev BFS from open ground through
 // rock) — so the wall never gambles: same cave, same paint, every seed. But
 // now rock touching a dig face sits in a higher band than deep field, and the
-// bands are disjoint (face ≥ 7, deep ≤ 5), so the face is strictly brighter
-// than anything untouched — depth reads at a glance and the field lights up as
+// bands are disjoint (face ≥ 7, near 3–6, deep ≤ 2), so the face is strictly
+// brighter than anything untouched — depth reads at a glance and the field lights up as
 // the colony carves into it. All shades cool (blue > red): outpostplay pins
 // cool rock, warm zero.
 const ROCK_SHADES = [
@@ -93,9 +93,11 @@ const rockHalo = (t) => {
     }
     return d
 }
-// Bands are disjoint and strictly ordered: deep ≤ idx 5 < near 3–6 < face 7–9
-// (near may reach idx 6, never a face's 7+), so lit rock always reads brighter.
-const rockTone = (halo, grain) => (halo === 1 ? 7 + grain % 3 : halo === 2 ? 3 + grain % 4 : grain % 6)
+// Bands are disjoint and strictly ordered: deep ≤ idx 2 < near 3–6 < face 7–9
+// (near may reach idx 6, never a face's 7+), so lit rock always reads brighter
+// and the untouched field stays quiet behind it (#8384: the old deep band was
+// grain % 6, which overlapped the near band and wallpapered the frame).
+const rockTone = (halo, grain) => (halo === 1 ? 7 + grain % 3 : halo === 2 ? 3 + grain % 4 : grain % 3)
 
 // #5948 mass pass: solid tile bodies behind the glyph field, so the rock reads
 // as a mass and dug space reads as carved ground instead of ink on a void.
@@ -246,6 +248,14 @@ const OutpostGame = () => {
                     } else {
                         bgx.fillStyle = FLOOR_BODIES[grainAt(x, y) % FLOOR_BODIES.length]
                         bgx.fillRect(px, py, CW, CH)
+                        // Carved edge: a warm lit sliver on every side that
+                        // touches rock, so the dug network reads as one carved
+                        // mass against the quiet field (#8384).
+                        bgx.fillStyle = '#8a6a3d'
+                        if (y > 0 && gs.cave.t[i - W] === ROCK) bgx.fillRect(px, py, CW, 2)
+                        if (y < H - 1 && gs.cave.t[i + W] === ROCK) bgx.fillRect(px, py + CH - 2, CW, 2)
+                        if (x > 0 && gs.cave.t[i - 1] === ROCK) bgx.fillRect(px, py, 2, CH)
+                        if (x < W - 1 && gs.cave.t[i + 1] === ROCK) bgx.fillRect(px + CW - 2, py, 2, CH)
                         bgx.fillStyle = t === STAIRS ? '#ffd23e' : '#6b5433'
                         bgx.fillText(t === STAIRS ? '>' : '.', px + CW / 2, py + CH - 7)
                     }
