@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -3202,6 +3202,210 @@ export function buildCity(scene) {
         }
         g.add(m)
     })
+    // ── #8320 — the street wall: shopfronts between road and towers ─────────
+    // Inward-facing low-rise boxes: a facade clone tinted per block, parapet,
+    // awning, sign band and a dark ground-floor glass strip on the face that
+    // looks at the plaza. Tangential width, radial depth — a street wall
+    // reads as a ribbon, not a scatter. Children ride the block's transform
+    // like the towers' rooftop machinery; unlit flat so the fog grades them
+    // with the rest of the horizon.
+    const hueMats = AWNING_HUES.map((h) => new THREE.MeshBasicMaterial({ color: h }))
+    const glassMat = new THREE.MeshBasicMaterial({ color: 0x2b3540 })
+    SHOPFRONTS.forEach((s, i) => {
+        const tex = facades[s.style].clone()
+        tex.needsUpdate = true
+        tex.repeat.set(Math.max(1, Math.round(s.w / 5)), Math.max(1, Math.round(s.h / 5)))
+        const tint = 0.66 + s.tone * 0.3
+        const ft = FACADE_TINT[s.style]
+        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0], tint * ft[1], tint * ft[2]) })
+        const m = new THREE.Mesh(new THREE.BoxGeometry(s.dp, s.h, s.w), mat)
+        m.position.set(Math.cos(s.a) * s.r, s.h / 2, Math.sin(s.a) * s.r)
+        m.rotation.y = -s.a
+        const para = new THREE.Mesh(new THREE.BoxGeometry(s.dp * 1.05, 0.35, s.w * 1.02), roofMat)
+        para.position.y = s.h / 2 + 0.18
+        m.add(para)
+        if (s.awning >= 0) {
+            const aw = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.1, s.w * 0.82), hueMats[s.awning])
+            aw.position.set(-s.dp / 2 - 0.5, 2.5, 0)
+            aw.rotation.z = 0.18
+            m.add(aw)
+        }
+        if (s.sign) {
+            const sg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.85, s.w * 0.66), hueMats[(i + 1) % hueMats.length])
+            sg.position.set(-s.dp / 2 - 0.08, s.h - 1.0, 0)
+            m.add(sg)
+        }
+        const gl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.1, s.w * 0.86), glassMat)
+        gl.position.set(-s.dp / 2 - 0.04, 1.15, 0)
+        m.add(gl)
+        g.add(m)
+    })
+    // ── #8320 — the verge and the margin: trees, bins, benches, hydrants ────
+    // Two rings: the planted verge between road and street wall, and planters/
+    // bins on the plaza's own sidewalk margin (#7407's band). `r < 52` seats
+    // on the sidewalk plane, else the city floor — ambience.js owns the switch.
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.95 })
+    const leafMats = TREE_HUES.map((h) => new THREE.MeshStandardMaterial({ color: h, roughness: 0.9 }))
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x565c66, roughness: 0.55, metalness: 0.5 })
+    const hydrantMat = new THREE.MeshStandardMaterial({ color: 0xa83a28, roughness: 0.7 })
+    const concreteMat = new THREE.MeshStandardMaterial({ color: 0x7d766a, roughness: 1 })
+    STREET_KIT.forEach((k) => {
+        const y = k.r < 52 ? 0.02 : 0
+        const grp = new THREE.Group()
+        grp.position.set(Math.cos(k.a) * k.r, y, Math.sin(k.a) * k.r)
+        grp.rotation.y = k.ry
+        grp.scale.setScalar(k.s)
+        if (k.kind === 'tree') {
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.17, 1.7, 6), trunkMat)
+            trunk.position.y = 0.85
+            const c1 = new THREE.Mesh(new THREE.IcosahedronGeometry(1.05, 1), leafMats[k.hue])
+            c1.position.y = 2.1
+            const c2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.72, 1), leafMats[k.hue])
+            c2.position.set(0.4, 2.7, 0.2)
+            grp.add(trunk, c1, c2)
+        } else if (k.kind === 'bin') {
+            const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.85, 10), steelMat)
+            b.position.y = 0.43
+            const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 10), steelMat)
+            lid.position.y = 0.88
+            grp.add(b, lid)
+        } else if (k.kind === 'bench') {
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.09, 0.45), trunkMat)
+            seat.position.y = 0.45
+            const back = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.4, 0.07), trunkMat)
+            back.position.set(0, 0.72, -0.2)
+            grp.add(seat, back)
+            for (const sx of [-0.6, 0.6]) {
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.45, 0.4), steelMat)
+                leg.position.set(sx, 0.22, 0)
+                grp.add(leg)
+            }
+        } else if (k.kind === 'hydrant') {
+            const hy = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.55, 8), hydrantMat)
+            hy.position.y = 0.28
+            const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), hydrantMat)
+            cap.position.y = 0.58
+            grp.add(hy, cap)
+        } else if (k.kind === 'newsbox') {
+            const nb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.95, 0.34), hueMats[k.hue])
+            nb.position.y = 0.48
+            const top = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.1, 0.36), steelMat)
+            top.position.y = 1.0
+            grp.add(nb, top)
+        } else {
+            const pl = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 0.55), concreteMat)
+            pl.position.y = 0.25
+            const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), leafMats[k.hue])
+            bush.position.y = 0.68
+            grp.add(pl, bush)
+        }
+        g.add(grp)
+    })
+    // road-side lamps: the ring road's own light line, taller than the plaza's
+    ROAD_LAMPS.forEach((l) => {
+        const x = Math.cos(l.a) * l.r, z = Math.sin(l.a) * l.r
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, l.h, 6), steelMat)
+        pole.position.set(x, l.h / 2, z)
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8),
+            new THREE.MeshBasicMaterial({ color: 0xffd98a }))
+        bulb.position.set(x, l.h + 0.1, z)
+        g.add(pole, bulb)
+    })
+    // ── #8320 slice 2 — THE TRAM LINE: rails, sleepers, catenary on the east
+    // corridor (district edge 104 → road band 114.5): the fifth sheet's tram,
+    // our own line. Static furniture only — the cars ride buildLife/stepLife.
+    {
+        const railMat = new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.4, metalness: 0.7 })
+        const sleeperMat = new THREE.MeshStandardMaterial({ color: 0x4a4438, roughness: 1 })
+        const mastMat = new THREE.MeshStandardMaterial({ color: 0x3d424d, roughness: 0.7, metalness: 0.4 })
+        const wireMat = new THREE.MeshBasicMaterial({ color: 0x2e333c })
+        const zLen = TRAM_Z1 - TRAM_Z0 + 6
+        const zMid = (TRAM_Z0 + TRAM_Z1) / 2
+        for (const gx of [-0.72, 0.72]) {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, zLen), railMat)
+            rail.position.set(TRAM_X + gx, 0.045, zMid)
+            g.add(rail)
+        }
+        const sleeperGeo = new THREE.BoxGeometry(2.1, 0.05, 0.26)
+        for (let z = TRAM_Z0 - 2; z <= TRAM_Z1 + 2; z += 2.4) {
+            const sl = new THREE.Mesh(sleeperGeo, sleeperMat)
+            sl.position.set(TRAM_X, 0.025, z)
+            g.add(sl)
+        }
+        // catenary: one trolley wire on masts every 16 m, arm + stay over the track
+        const wire = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, zLen), wireMat)
+        wire.position.set(TRAM_X, 5.35, zMid)
+        g.add(wire)
+        for (let z = TRAM_Z0 - 2; z <= TRAM_Z1 + 2; z += 16) {
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 5.6, 6), mastMat)
+            pole.position.set(TRAM_X + 1.7, 2.8, z)
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.07, 0.07), mastMat)
+            arm.position.set(TRAM_X + 0.85, 5.45, z)
+            const stay = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 0.05), mastMat)
+            stay.position.set(TRAM_X + 1.35, 5.05, z)
+            stay.rotation.z = 0.7
+            g.add(pole, arm, stay)
+        }
+    }
+    // ── #8320 slice 2 — THE QUAY: bollards, crates, barrels and moorings
+    // lining both edges of the district's drained canal. Seated on parkHeight
+    // like every other prop; the trench itself stays bare (it reads damp).
+    {
+        const quaySteel = new THREE.MeshStandardMaterial({ color: 0x3f4a52, roughness: 0.6, metalness: 0.45 })
+        const crateMat = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.95 })
+        const barrelHues = [0x7a4a32, 0x3f5a66, 0x6a6a3a].map((h) =>
+            new THREE.MeshStandardMaterial({ color: h, roughness: 0.75 }))
+        CANAL_KIT.forEach((k) => {
+            const grp = new THREE.Group()
+            grp.position.set(k.x, parkHeight(k.x, k.z), k.z)
+            grp.rotation.y = k.ry
+            grp.scale.setScalar(k.s)
+            if (k.kind === 'bollard') {
+                const b = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.75, 8), quaySteel)
+                b.position.y = 0.38
+                const cap = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), quaySteel)
+                cap.position.y = 0.78
+                grp.add(b, cap)
+            } else if (k.kind === 'crate') {
+                const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), crateMat)
+                c1.position.y = 0.43
+                grp.add(c1)
+                if (k.hue === 0) {
+                    const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), crateMat)
+                    c2.position.set(0.12, 1.15, -0.08)
+                    c2.rotation.y = 0.4
+                    grp.add(c2)
+                }
+            } else if (k.kind === 'barrel') {
+                const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.95, 10), barrelHues[k.hue])
+                b.position.y = 0.48
+                const rim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 6, 12), quaySteel)
+                rim.position.y = 0.7
+                rim.rotation.x = Math.PI / 2
+                grp.add(b, rim)
+            } else {
+                const m = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.55, 8), quaySteel)
+                m.position.y = 0.28
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), quaySteel)
+                head.position.y = 0.6
+                grp.add(m, head)
+            }
+            g.add(grp)
+        })
+    }
+    // ── #8320 — the far ring: a hazier skyline behind the first ─────────────
+    // Flat boxes past the first ring, colour lerped into the haze band by
+    // distance — depth without detail, the fog does the rest.
+    const hazeCol = new THREE.Color(0xa9b4bc)
+    FAR_RING.forEach((b) => {
+        const d = (b.r - 152) / 26
+        const col = new THREE.Color(0x8d99a4).lerp(hazeCol, Math.min(0.9, 0.35 + d * 0.5 + b.tone * 0.1))
+        const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.dp),
+            new THREE.MeshBasicMaterial({ color: col }))
+        m.position.set(Math.cos(b.a) * b.r, b.h / 2, Math.sin(b.a) * b.r)
+        m.rotation.y = -b.a
+        g.add(m)
+    })
     // lamp posts — pole, arm, warm bulb (static; the plaza keeps its own light rig)
     LAMPS.forEach((l) => {
         const base = parkHeight(l.x, l.z)
@@ -3301,9 +3505,10 @@ export function buildEdge(scene) {
 // per walker from shared dimensions; the walk cycle (stepLife) swings the
 // joints off the gait phase ambience.js owns.
 export function buildLife(scene) {
-    const life = { walkers: [], cars: [] }
-    WALKERS.forEach((w, wi) => {
-        const look = WALKER_LOOKS[wi % WALKER_LOOKS.length]
+    const life = { walkers: [], cars: [], standers: [], trams: [] }
+    // #8320 — one figure builder for walkers and standers: same proportions,
+    // same wardrobe law, same joints; only the poses differ (stepLife).
+    const makeFigure = (look) => {
         const mat = (color, rough = 0.88) => new THREE.MeshStandardMaterial({ color, roughness: rough })
         const grp = new THREE.Group()
         grp.scale.set(look.build, look.height, look.build)
@@ -3407,12 +3612,22 @@ export function buildLife(scene) {
         const armL = arm(-1), armR = arm(1)
         grp.add(torso)
         grp.traverse(o => { if (o.isMesh) o.castShadow = true })
-        scene.add(grp)
-        life.walkers.push({
+        return {
             g: grp, torso, head: headG,
             thighL: legL.hipG, thighR: legR.hipG, kneeL: legL.kneeG, kneeR: legR.kneeG,
             shL: armL.shG, shR: armR.shG, elL: armL.elG, elR: armR.elG,
-        })
+        }
+    }
+    WALKERS.forEach((w, wi) => {
+        const fig = makeFigure(WALKER_LOOKS[wi % WALKER_LOOKS.length])
+        scene.add(fig.g)
+        life.walkers.push(fig)
+    })
+    // #8320 — standers at the line: the same people, standing
+    STANDERS.forEach((s, si) => {
+        const fig = makeFigure(STANDER_LOOKS[si % STANDER_LOOKS.length])
+        scene.add(fig.g)
+        life.standers.push(fig)
     })
     CARS.forEach((c) => {
         const grp = new THREE.Group()
@@ -3427,6 +3642,45 @@ export function buildLife(scene) {
         scene.add(grp)
         life.cars.push({ g: grp })
     })
+    // #8320 slice 2 — the tram cars: boxy bodies on the east corridor, window
+    // band, skirt, roof, a pantograph Z reaching the trolley wire, dark
+    // bogies. Length runs along z, like the cars' own axes.
+    {
+        const tramBody = TRAM_HUES.map((h) =>
+            new THREE.MeshStandardMaterial({ color: h, roughness: 0.5, metalness: 0.25 }))
+        const tramGlass = new THREE.MeshStandardMaterial({ color: 0x22303c, roughness: 0.2, metalness: 0.4 })
+        const tramRoof = new THREE.MeshStandardMaterial({ color: 0x565c66, roughness: 0.8 })
+        const pgMat = new THREE.MeshStandardMaterial({ color: 0x2e333c, roughness: 0.5, metalness: 0.6 })
+        TRAMS.forEach((c) => {
+            const grp = new THREE.Group()
+            const body = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.5, 9.6), tramBody[c.hue % tramBody.length])
+            body.position.y = 1.75
+            const band = new THREE.Mesh(new THREE.BoxGeometry(2.36, 0.9, 8.8), tramGlass)
+            band.position.y = 2.2
+            const skirt = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.5, 9.62), tramRoof)
+            skirt.position.y = 0.72
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.2, 9.2), tramRoof)
+            roof.position.y = 3.1
+            grp.add(body, band, skirt, roof)
+            const lo = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.5, 0.07), pgMat)
+            lo.position.set(0, 3.85, -0.6)
+            lo.rotation.x = 0.62
+            const hi = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.5, 0.07), pgMat)
+            hi.position.set(0, 4.75, 0.35)
+            hi.rotation.x = -0.5
+            const shoe = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 0.3), pgMat)
+            shoe.position.set(0, 5.32, 0.7)
+            grp.add(lo, hi, shoe)
+            for (const bz of [-3.2, 3.2]) {
+                const bog = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.5, 1.8), pgMat)
+                bog.position.set(0, 0.35, bz)
+                grp.add(bog)
+            }
+            grp.traverse((o) => { if (o.isMesh) o.castShadow = true })
+            scene.add(grp)
+            life.trams.push({ g: grp })
+        })
+    }
     return life
 }
 
@@ -3490,9 +3744,43 @@ export function stepLife(life, t, react) {
         w.torso.rotation.x = -0.05
         w.head.rotation.x = 0.05
     })
+    // #8320 — standers idle at the line: breathing, a slow weight shift, a
+    // head turn that widens for the watchers; the lean kind settles back on
+    // the curb and the phone kind holds a hand at the face. Placement-only.
+    life.standers.forEach((w, i) => {
+        const p = standerPose(i, t)
+        w.g.position.set(p.x, p.y + p.breathe, p.z)
+        w.g.rotation.y = p.ry
+        w.torso.rotation.x = p.lean - 0.03
+        w.torso.rotation.z = (p.shift - 0.5) * 0.07
+        w.head.rotation.y = p.headTurn
+        w.head.rotation.x = 0.04
+        w.thighL.rotation.x = p.lean * 0.3
+        w.thighR.rotation.x = -p.lean * 0.15
+        w.kneeL.rotation.x = 0.06
+        w.kneeR.rotation.x = 0.06
+        w.elL.rotation.x = -0.12
+        w.shL.rotation.x = 0.05 + p.breathe * 2
+        if (p.kind === 'phone') {
+            w.shR.rotation.x = -1.15
+            w.elR.rotation.x = -1.15
+        } else {
+            w.shR.rotation.x = 0.05 - p.breathe * 2
+            w.elR.rotation.x = -0.12
+        }
+    })
     life.cars.forEach((c, j) => {
         const p = carPose(j, t)
         c.g.position.set(p.x, p.y, p.z)
         c.g.rotation.y = p.heading
+    })
+    // #8320 slice 2 — the trams shuttle the east straight on the world clock:
+    // position, the heading flip at the turnarounds, a slow suspension sway.
+    // Placement-only like the rest of this function — the sim is never told.
+    life.trams.forEach((c, j) => {
+        const p = tramPose(j, t)
+        c.g.position.set(p.x, p.y, p.z)
+        c.g.rotation.y = p.heading
+        c.g.rotation.z = p.sway
     })
 }

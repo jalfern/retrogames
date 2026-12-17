@@ -127,6 +127,15 @@ export const WALKERS = [
     { path: [[-47, -14], [-47, 6]], speed: 1.2, hue: 3 },
     { path: [[-8, 30], [24, 30]], speed: 1.6, hue: 4 },
     { path: [[-44, -40], [-16, -40]], speed: 1.3, hue: 5 },
+    // #8320 — three more rounds for the moving crowd, on the same wall-
+    // hugging lines the first six proved (bounds ±48, seated, doubling back)
+    { path: [[-36, -46], [-8, -46]], speed: 1.25, hue: 1 },
+    { path: [[-46, 12], [-46, 34]], speed: 1.35, hue: 3 },
+    { path: [[-28, 46], [0, 46]], speed: 1.45, hue: 5 },
+    // #8320 slice 2 — the density pass against the fifth sheet: pedestrians
+    // near the line, two more rounds on the proven wall-hugging lines
+    { path: [[12, -46], [40, -46]], speed: 1.3, hue: 2 },
+    { path: [[-46, -32], [-46, -6]], speed: 1.2, hue: 4 },
 ]
 
 const segLen = (p) => Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1])
@@ -265,3 +274,185 @@ export const EAST_LOOK = {
     // the loading-dock aprons read oil-stained
     docks: { x0: 60, x1: 85, z0: 20, z1: 30, darken: 0.78 },
 }
+
+// ── #8320 — THE STREET WALL: shopfronts arced outside the ring road ─────────
+// The grey band between the road's outer edge and the tower ring was dead
+// ground: a real plaza's horizon is a street wall FIRST, towers behind it.
+// Low-rise commercial blocks (2–4 storeys), inward-facing, one facade style
+// each from the renderer's own makers, an awning and a sign band on most.
+// The east arc stays empty on purpose: that horizon belongs to the East
+// District (#7817 / #8284), not to this wall — the same law #8181 wrote for
+// the towers, applied to the street. Pure data: one hash, zero randomness.
+export const AWNING_HUES = [0xc4553b, 0x3b7fc4, 0x4aa06a, 0xd7a03c]
+export const SHOPFRONTS = Array.from({ length: 44 }, (_, i) => {
+    const a = (i / 44) * Math.PI * 2 + (fr(i, 51) - 0.5) * 0.1
+    if (Math.cos(a) * 67 > 50) return null   // the district owns the east horizon
+    return {
+        a,
+        r: 67 + fr(i, 53) * 2.5,
+        w: 6 + fr(i, 55) * 8,
+        h: 4.5 + Math.pow(fr(i, 57), 1.3) * 5,
+        dp: 4 + fr(i, 59) * 1.5,
+        style: Math.floor(fr(i, 61) * 3) % 3,
+        tint: 0.7 + fr(i, 63) * 0.28,
+        awning: fr(i, 65) < 0.72 ? Math.floor(fr(i, 67) * 4) % 4 : -1,
+        sign: fr(i, 69) < 0.6,
+        tone: fr(i, 71),
+    }
+}).filter(Boolean)
+
+// ── #8320 — street furniture: the verge and the plaza margin ────────────────
+// Trees, bins, benches, hydrants, news boxes and planters in two rings: the
+// planted verge between road and street wall, and a few planters/bins on the
+// plaza's own sidewalk margin (#7407's band) so the curb line is lived-in.
+// `r < 52` seats on the sidewalk plane, else the city floor — the renderer
+// reads the same switch.
+export const TREE_HUES = [0x4a7a3a, 0x5d8a44, 0x3a6a34, 0x6a9450]
+export const STREET_KIT = Array.from({ length: 64 }, (_, i) => {
+    const verge = fr(i, 81) < 0.68
+    const a = (i / 64) * Math.PI * 2 + (fr(i, 83) - 0.5) * 0.16
+    if (Math.cos(a) * 64 > 50) return null
+    const kinds = ['tree', 'bin', 'bench', 'hydrant', 'newsbox', 'planter']
+    return {
+        kind: kinds[Math.floor(fr(i, 85) * 6) % 6],
+        a,
+        r: verge ? 63.7 + fr(i, 87) * 0.6 : 50.1 + fr(i, 89) * 1.3,
+        ry: -a + (fr(i, 91) - 0.5) * 0.6,
+        hue: Math.floor(fr(i, 93) * 4) % 4,
+        s: 0.9 + fr(i, 95) * 0.25,
+    }
+}).filter(Boolean)
+
+// road-side lamps: the ring road's own light line, taller than the plaza's
+export const ROAD_LAMPS = Array.from({ length: 14 }, (_, i) => {
+    const a = (i / 14) * Math.PI * 2 + 0.13
+    if (Math.cos(a) * 64 > 50) return null
+    return { a, r: 63.9, h: 5.6 + fr(i, 97) * 0.8 }
+}).filter(Boolean)
+
+// ── #8320 — the far ring: skyline depth behind the first ────────────────────
+// A second, slimmer, hazier ring past the first (r 152–178, inside the city
+// floor's 180 and the sky dome's 260): the fog band does the rest. Flat
+// boxes, no machinery — depth, not detail.
+export const FAR_RING = Array.from({ length: 34 }, (_, i) => {
+    const a = (i / 34) * Math.PI * 2 + (fr(i, 101) - 0.5) * 0.3
+    return {
+        a,
+        r: 152 + fr(i, 103) * 26,
+        w: 10 + fr(i, 105) * 16,
+        dp: 8 + fr(i, 107) * 10,
+        h: 9 + Math.pow(fr(i, 109), 1.4) * 30,
+        tone: fr(i, 111),
+    }
+})
+
+// ── #8320 — STANDERS: people AT the line, not only on their rounds ──────────
+// The reference's pedestrians stand as well as walk: leaning on the curb,
+// watching a run, thumb in a pocket. Inside the walls (the walker law's own
+// ±48), seated on parkHeight like every other person. Pure idle math.
+export const STANDERS = [
+    { x: -45.5, z: -8, ry: Math.PI / 2, kind: 'lean' },
+    { x: -44, z: 22, ry: Math.PI * 0.75, kind: 'watch' },
+    { x: 45.5, z: -2, ry: -Math.PI / 2, kind: 'lean' },
+    { x: 44.5, z: 26, ry: -Math.PI * 0.7, kind: 'phone' },
+    { x: -12, z: 45.5, ry: Math.PI, kind: 'watch' },
+    { x: 16, z: 45, ry: Math.PI * 0.95, kind: 'lean' },
+    { x: -20, z: -45.5, ry: 0, kind: 'phone' },
+    { x: 24, z: -45, ry: 0.1, kind: 'watch' },
+    // #8320 slice 2 — the density pass: more people AT the line, on the same
+    // wall-hugging spots the first eight proved (inside ±48, seated, idle)
+    { x: -30, z: -46, ry: 0.05, kind: 'watch' },
+    { x: 34, z: 44.5, ry: Math.PI * 1.05, kind: 'lean' },
+    { x: 46, z: -24, ry: -Math.PI / 2, kind: 'phone' },
+    { x: -46.5, z: -30, ry: Math.PI / 2, kind: 'watch' },
+]
+
+/** Pose of stander i at world time t: breathing, a slow weight shift, and a
+ *  head turn that widens for the watchers. Pure function of t. */
+export function standerPose(i, t) {
+    const s = STANDERS[i % STANDERS.length]
+    const ph = t * 1.7 + i * 2.9
+    return {
+        x: s.x,
+        z: s.z,
+        y: parkHeight(s.x, s.z),
+        ry: s.ry,
+        kind: s.kind,
+        breathe: Math.sin(ph) * 0.012,
+        shift: Math.sin(ph * 0.43 + 1.2) * 0.5 + 0.5,
+        headTurn: Math.sin(ph * 0.31 + i) * (s.kind === 'watch' ? 0.55 : 0.22),
+        lean: s.kind === 'lean' ? 0.16 : 0,
+    }
+}
+
+export const STANDER_LOOKS = STANDERS.map((s, i) => {
+    const pick = (salt, arr) => arr[Math.min(arr.length - 1, Math.floor(fr(i, salt) * arr.length))]
+    return {
+        skin: pick(121, SKIN_TONES),
+        shirt: LIFE_HUES[(i + 2) % LIFE_HUES.length],
+        pants: pick(122, PANT_HUES),
+        shoe: pick(124, SHOE_HUES),
+        hair: pick(125, HAIR_HUES),
+        hat: pick(123, HAT_KINDS),
+        hatHue: pick(126, HAT_HUES),
+        jacket: fr(i, 127) < 0.4 ? pick(128, JACKET_HUES) : null,
+        longSleeve: fr(i, 129) < 0.5,
+        height: 0.95 + fr(i, 130) * 0.13,
+        build: 0.92 + fr(i, 131) * 0.16,
+    }
+})
+
+// ── #8320 slice 2 — THE TRAM: the east side's own street ────────────────────
+// The fifth sheet's horizon carries a tram between the park and the skyline;
+// the East District's east edge (x 104) and the ring road's east band (114.5)
+// leave a 10 m corridor that was dead ground. A dedicated tram line runs it:
+// rails on the city floor, catenary masts, two cars shuttling the straight.
+// Pure data + shuttle math like the walkers' — one hash, zero randomness,
+// Node-safe; the sim never imports this file.
+export const TRAM_X = 109.5
+export const TRAM_Z0 = -52
+export const TRAM_Z1 = 52
+// sun-faded brick + harbour blue — the same street palette the cars wear
+export const TRAM_HUES = [0xa84a32, 0x3d6e7a]
+export const TRAMS = [
+    { speed: 7.5, phase: 0, hue: 0 },
+    { speed: 6.2, phase: 400, hue: 1 },
+]
+
+/** Pose of tram i at world time t: back-and-forth along the east straight —
+ *  a triangle-wave shuttle, the walkers' own doubling-back law — facing the
+ *  direction of travel, with a slow suspension sway. Pure function of t. */
+export function tramPose(i, t) {
+    const c = TRAMS[i % TRAMS.length]
+    const L = TRAM_Z1 - TRAM_Z0
+    const u = ((t * c.speed + c.phase) % (2 * L) + 2 * L) % (2 * L)
+    const s = Math.abs(u - L)
+    const dir = u <= L ? 1 : -1
+    return {
+        x: TRAM_X,
+        z: TRAM_Z0 + s,
+        y: 0,
+        heading: dir > 0 ? 0 : Math.PI,
+        sway: Math.sin(t * 2.2 + i * 1.7) * 0.018,
+    }
+}
+
+// ── #8320 slice 2 — THE QUAY: canal furniture in the East District ──────────
+// The drained trench (EAST_LOOK.canal, z −3.5..−0.5) had no furniture: a real
+// port's canal is lined with bollards, mooring posts, crates and barrels on
+// both quays. The renderer seats them on parkHeight like every other prop;
+// x stays inside the district's bounds (58..102), one strip per quay edge.
+export const CANAL_KIT = Array.from({ length: 26 }, (_, i) => {
+    const north = fr(i, 141) < 0.5
+    const kinds = ['bollard', 'crate', 'barrel', 'mooring', 'crate', 'bollard']
+    return {
+        kind: kinds[Math.floor(fr(i, 142) * 6) % 6],
+        x: 58 + fr(i, 143) * 44,
+        z: north ? -4.25 - fr(i, 144) * 0.7 : 0.25 + fr(i, 145) * 0.7,
+        ry: fr(i, 146) * Math.PI,
+        s: 0.9 + fr(i, 147) * 0.3,
+        hue: Math.floor(fr(i, 148) * 3) % 3,
+    }
+})
+
+
