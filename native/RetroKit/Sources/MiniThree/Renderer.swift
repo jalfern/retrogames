@@ -269,6 +269,7 @@ public final class WebGLRenderer {
         func project(_ o: Object3D) {
             guard o.visible else { return }
             if let l = o as? Light { lights.append(l) }
+            if let sk = o as? SkinnedMesh { sk.updateSkin() } // CPU skinning: the colour and shadow passes both draw the posed vertices
             var mat: Material? = nil
             if let m = o as? Mesh { mat = m.material } else if let s = o as? Sprite { mat = s.material }
             else if let p = o as? Points { mat = p.material } else if let l = o as? Line { mat = l.material }
