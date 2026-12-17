@@ -63,6 +63,21 @@ export function riderSprite(kind, frame) {
         wing(-1)
         wing(1)
 
+        // Glide underside (#8388): the spread frame was a 6 px fringe — depth-
+        // less at play distance. Give the airfoil a shadow line under the inner
+        // wing and drooped primaries at the tips, so the spread reads as a wing
+        // seen slightly from above instead of a flat slab. Visual only.
+        if (frame === 1) {
+            // shadow line under the inner wing (body paints over the inner end)
+            px(g, cx - 19, cy + 1, 13, 1, p.mountDark)
+            px(g, cx + 7, cy + 1, 13, 1, p.mountDark)
+            // drooped primaries at the tips + a dark trailing edge under them
+            px(g, cx - 22, cy + 1, 4, 2, p.wing)
+            px(g, cx + 19, cy + 1, 4, 2, p.wing)
+            px(g, cx - 21, cy + 3, 3, 1, p.mountDark)
+            px(g, cx + 19, cy + 3, 3, 1, p.mountDark)
+        }
+
         // tail tapers back from the body
         px(g, cx - 12, cy - 2, 3, 2, p.mount)
         px(g, cx - 14, cy - 1, 2, 2, p.mountDark)
