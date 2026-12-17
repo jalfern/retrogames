@@ -216,6 +216,17 @@ export const STOP_TICKS = 300                // one activation: 5 world-seconds 
 export const STOP_CHARGES = 3                // charges a dropped watch banks
 export const STOP_NICHE = { x: 224, y: 134 } // the cracked sconce, east gallery — past the iron candle and the gilded block, left of the hidden stair
 
+// ── THE AXE ──────────────────────────────────────────────────────────────────
+// The iron knight's own weapon, now the keeper's too. ↓+B spends one heart and
+// one charge (the cross's own law) to hurl a faster, flatter arc — the knight's
+// steel thrown back at him. Like the keeper's daggers and crosses it does not
+// hold for the stopwatch: what leaves his hand belongs to no clock. The drop
+// banks three charges on a walk-over; CONTINUE clears it, the banked axe stays.
+export const AXE_CHARGES = 3
+export const PAXE_VX = 2.2                   // the knight's own is 1.7 — thrown back harder
+export const PAXE_VY = -3.2                  // and flatter than a dagger, truer than a cross
+export const PAXE_GRAV = 0.15
+
 // ── Slice 5: THE HOURGLASS ──────────────────────────────────────────────────
 // The original's law: the hourglass slows time. A cracked sconce on the Gate
 // Hall ledge hides the charge; the whip or the dagger breaks it open and the
@@ -300,7 +311,7 @@ export const FOES = {
         windup: KNIGHT_WINDUP, throw: KNIGHT_THROW, cooldown: KNIGHT_COOLDOWN,
         hurt: KNIGHT_HURT, dead: KNIGHT_DEAD, score: KNIGHT_SCORE,
         arcLow: KNIGHT_ARC_LOW, arcHigh: KNIGHT_ARC_HIGH,
-        deadEvent: 'knightdead', halls: true, crossDrop: true,
+        deadEvent: 'knightdead', halls: true, crossDrop: true, axeDrop: true,
     },
 }
 
@@ -389,21 +400,24 @@ export function makeGame() {
         orb: 0,                          // blessed dagger volleys banked (clock-room payout)
         cross: 0,                        // blessed boomerang charges banked (knight's fall)
         stop: 0,                         // watch charges banked (sconce drop)
+        axe: 0,                          // axe charges banked (knight's fall)
         glassdrop: null,                 // { x, y, vy, restY, landed, room } while it exists
         crossdrop: null,                 // { x, y, vy, restY, landed, room } while it exists
         stopdrop: null,                  // { x, y, vy, restY, landed, room } while it exists
         msdrop: null,                    // { x, y, vy, restY, landed, room } — the morning star orb
+        axedrop: null,                   // { x, y, vy, restY, landed, room } while it exists
         slowT: 0,                        // ticks of slowed hall left; 0 = normal time
         stopT: 0,                        // ticks of frozen world left; 0 = normal time
         heart: null,                      // { x, y, vy, restY, landed } while it exists
         axes: [],                         // { x, y, vx, vy, spin }
         daggers: [],                      // { x, y, vx } — the keeper's thrown steel
         crosses: [],                      // { x, y, vx, dir, x0, t, hitOut, hitBack } — the boomerang
+        paxes: [],                        // { x, y, vx, vy, spin } — the axe hurled back
         room: 0,                          // 0 = Gate Hall, 1 = Vigil Hall
         trans: null,                      // { t, to } mid-descent; null otherwise
         events: [],                       // drained by the shell for SFX/paint
         prevA: false, prevB: false, prevUp: false,
-        stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0, thrown: 0, flips: 0, crosses: 0, stops: 0 },
+        stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0, thrown: 0, flips: 0, crosses: 0, stops: 0, axes: 0 },
         _hitSet: null,
     }
 }
@@ -471,6 +485,7 @@ function respawn(gs) {
     gs.axes = []
     gs.daggers = []
     gs.crosses = []
+    gs.paxes = []
     gs.bolts = []
     gs.events.push({ t: 'respawn' })
 }
@@ -561,6 +576,7 @@ export function step(gs, input = {}) {
             gs.axes = []
             gs.daggers = []
             gs.crosses = []
+            gs.paxes = []
             gs.bolts = []
             gs.events.push({ t: 'arrive', room: gs.room })
         }
@@ -591,6 +607,7 @@ export function step(gs, input = {}) {
         stepProjectiles(gs)
         stepDaggers(gs)
         stepCrosses(gs)
+        stepPaxes(gs)
         return
     }
 
@@ -606,6 +623,7 @@ export function step(gs, input = {}) {
         stepProjectiles(gs)
         stepDaggers(gs)
         stepCrosses(gs)
+        stepPaxes(gs)
         return
     }
 
@@ -635,6 +653,7 @@ export function step(gs, input = {}) {
         stepProjectiles(gs)
         stepDaggers(gs)
         stepCrosses(gs)
+        stepPaxes(gs)
         return
     }
 
@@ -712,6 +731,7 @@ export function step(gs, input = {}) {
             // and no hearts no raise. Up is the watch's own intent — B alone
             // stays the utility hand's.
             if (input.up && gs.stop > 0 && gs.hearts > 0 && gs.stopT === 0) raiseStopwatch(gs)
+            else if (input.down && gs.axe > 0 && gs.hearts > 0 && gs.paxes.length === 0) throwAxe(gs)
             else if (gs.glass > 0) {
                 gs.glass--
                 gs.slowT = GLASS_TICKS
@@ -921,6 +941,24 @@ export function step(gs, input = {}) {
         }
     }
 
+    // the axe's drop — the knight's own weapon falls beside his cross, nine px
+    // west of where he fell, and banks when the keeper stands on it. No score:
+    // the steel is the prize. AXE_CHARGES land in hand per drop.
+    if (gs.axedrop && !gs.axedrop.taken) {
+        const d = gs.axedrop
+        if (!d.landed) {
+            d.vy += 0.2
+            d.y += d.vy
+            if (d.y >= d.restY) { d.y = d.restY; d.landed = true; d.vy = 0 }
+        }
+        if (d.landed && d.room === gs.room && Math.abs(p.x - d.x) < 11 && Math.abs(p.y - d.y) < 24) {
+            d.taken = true
+            gs.axedrop = null
+            gs.axe += AXE_CHARGES
+            gs.events.push({ t: 'axeget' })
+        }
+    }
+
     // the watch's drop — the same promise as the glass: it falls onto the
     // gallery it broke from, waits in its hall, and banks when the keeper
     // stands on it. No score: the watch is the prize (the niche's law).
@@ -1007,6 +1045,7 @@ export function step(gs, input = {}) {
     stepProjectiles(gs)
     stepDaggers(gs)
     stepCrosses(gs)
+    stepPaxes(gs)
 }
 
 function heartRestY(room, x) {
@@ -1515,6 +1554,133 @@ function raiseStopwatch(gs) {
     gs.events.push({ t: 'stopfire' })
 }
 
+// ↓+B with an axe in hand: one heart and one charge become one axe hurled
+// back — the knight's own steel, faster and flatter than his. The body locks
+// the throw pose exactly as the dagger's does; the axe keeps its spawn-time
+// flight whatever the keeper does next. It arcs like any thrown axe (the
+// enemy's law — walls kill it, the ground takes it with a stick), breaks the
+// scenery like the dagger does (the dagger's own law), and spends itself on
+// the first foe it touches. No hallHold/stopHold gate: the keeper's steel
+// answers to no clock — the dagger's and cross's own law.
+function throwAxe(gs) {
+    const p = gs.player
+    gs.hearts--
+    gs.axe--
+    gs.stats.axes++
+    p.state = 'throw'
+    p.stateT = 0
+    p.vx = 0
+    gs.paxes.push({ x: p.x + p.facing * 8, y: p.y - 26, vx: p.facing * PAXE_VX, vy: PAXE_VY, spin: 0 })
+    gs.events.push({ t: 'axe' })
+}
+
+function stepPaxes(gs) {
+    // the keeper's axe: an arc, not a line — gravity from the first tick, spin
+    // with it. Scenery and foes answer it under the dagger's own law; the walls
+    // kill it and the ground takes it (the enemy axes' law: axegone on the
+    // stick). It never slows for the glass and never holds for the watch.
+    const c = gs.room === 0 ? gs.candle : gs.room === 1 ? gs.ironCandle : null
+    const n = gs.room === 0 ? gs.niche : null
+    const foe = gs.room === 0 ? gs.skeleton : gs.room === 1 ? gs.knight : null
+    const cfg = gs.room === 0 ? FOES.skel : FOES.knight
+    const keep = []
+    for (const ax of gs.paxes) {
+        ax.x += ax.vx
+        ax.y += ax.vy
+        ax.vy += PAXE_GRAV
+        ax.spin += 0.25
+        if (ax.x < WALL_L - 6 || ax.x > WALL_R + 6) continue
+        if (c && c.alive && overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, c.x - 7, c.x + 7, c.y - 7, c.y + 7)) {
+            breakCandle(gs, c)
+            continue
+        }
+        if (n && n.alive && overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, n.x - 8, n.x + 8, n.y - 8, n.y + 8)) {
+            breakNiche(gs)
+            continue
+        }
+        // the bone door and the gilded block answer steel too (the dagger's law)
+        if (gs.room === 0 && gs.boneDoor.alive &&
+            overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, BONE_DOOR_X - 8, BONE_DOOR_X + 8, GROUND_Y - 40, GROUND_Y)) {
+            breakBoneDoor(gs)
+            continue
+        }
+        if (gs.room === 1 && gs.clockBlock.alive &&
+            overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, gs.clockBlock.x - 8, gs.clockBlock.x + 8, gs.clockBlock.y - 8, gs.clockBlock.y + 8)) {
+            breakClockBlock(gs)
+            continue
+        }
+        if (gs.room === 1 && gs.stopNiche.alive &&
+            overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, gs.stopNiche.x - 8, gs.stopNiche.x + 8, gs.stopNiche.y - 8, gs.stopNiche.y + 8)) {
+            breakStopNiche(gs)
+            continue
+        }
+        // the clock room: steel breaks the gilded candles too — spent on them
+        if (gs.room === 3) {
+            let spent = false
+            for (const tc of gs.clock.candles) {
+                if (tc.alive && overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, tc.x - 7, tc.x + 7, tc.y - 7, tc.y + 7)) {
+                    breakTimeCandle(gs, tc)
+                    spent = true
+                    break
+                }
+            }
+            if (spent) continue
+            keep.push(ax)
+            continue
+        }
+        if (gs.room === 2) {
+            // the same law as the whip: the bare crown pays, the robed body
+            // rings. An axe spent on steel is an axe gone.
+            const b = gs.boss
+            if (b.hp > 0 && b.state !== 'dead' && b.state !== 'vanish' && b.state !== 'unveil') {
+                const crown = overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, b.x - 8, b.x + 8, b.y - 38, b.y - 28)
+                const body = overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, b.x - 8, b.x + 8, b.y - 28, b.y)
+                if (crown && BOSS_EXPOSED.has(b.state)) {
+                    hitBoss(gs)
+                    continue
+                }
+                if (body) {
+                    gs.events.push({ t: 'clang' })
+                    continue
+                }
+            }
+            keep.push(ax)
+            continue
+        }
+        if (gs.room === 4) {
+            // the corridor: the axe breaks the bone pillars (spent on them) and
+            // the bonewright takes the hit — one point, the same toll as any foe
+            let spent = false
+            for (let i = 0; i < gs.corridor.pillars.length; i++) {
+                if (gs.corridor.pillars[i] && overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3,
+                    CORRIDOR_PILLAR_XS[i] - 8, CORRIDOR_PILLAR_XS[i] + 8, GROUND_Y - 40, GROUND_Y)) {
+                    breakCorridorPillar(gs, i)
+                    spent = true
+                    break
+                }
+            }
+            if (spent) continue
+            const foe4 = gs.corridorFoe
+            if (foe4.hp > 0 && foe4.state !== 'dead' &&
+                overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, foe4.x - 8, foe4.x + 8, foe4.y - 28, foe4.y)) {
+                hitFoe(gs, foe4, FOES.skel, ax.vx > 0 ? 1 : -1)
+                continue
+            }
+            keep.push(ax)
+            continue
+        }
+        if (foe.hp > 0 && foe.state !== 'dead' &&
+            overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
+            hitFoe(gs, foe, cfg, ax.vx > 0 ? 1 : -1)
+            continue
+        }
+        // the enemy axes' law: the ground takes it — it sticks, and is gone
+        if (ax.y >= GROUND_Y - 2) { gs.events.push({ t: 'axegone' }); continue }
+        keep.push(ax)
+    }
+    gs.paxes = keep
+}
+
 // One point of damage, from whip or dagger alike — the knockback is the
 // striker's direction, the toll the same.
 function hitFoe(gs, foe, cfg, dir) {
@@ -1534,6 +1700,12 @@ function hitFoe(gs, foe, cfg, dir) {
         // the cross rests on the floor beneath him, like any drop.
         if (cfg.crossDrop) {
             gs.crossdrop = { x: foe.x, y: foe.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 1 }
+        }
+        // and his own steel answers his fall: the axe drops beside the cross —
+        // nine px west, the morning star's own offset, so the two prizes never
+        // stack. Same floor law, same hall promise.
+        if (cfg.axeDrop) {
+            gs.axedrop = { x: foe.x - 9, y: foe.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 1 }
         }
     }
 }
@@ -1679,15 +1851,18 @@ export function continueRun(gs) {
     gs.axes = []
     gs.daggers = []
     gs.crosses = []
+    gs.paxes = []
     gs.bolts = []
     gs.heart = null
     // a glass lying where you fell is gone; the charge you banked is yours.
     // The cross keeps its law: the drop on the floor is gone, the banked
     // charges (gs.cross) carry on. The watch keeps its law too — and a freeze
-    // running at the end does not survive the run's reset.
+    // running at the end does not survive the run's reset. The axe keeps its
+    // law as well: the drop is gone, the banked axe (gs.axe) carries on.
     gs.glassdrop = null
     gs.crossdrop = null
     gs.stopdrop = null
+    gs.axedrop = null
     // the morning star breaks the drop law, on purpose: the candles stay
     // broken for the run, so a star left on the gallery must not vanish with
     // the death — it waits where it landed, and p.ms is never reset either.
@@ -1731,6 +1906,9 @@ export function stateHash(gs) {
     put(gs.stop)
     put(gs.stopdrop ? (gs.stopdrop.x + (gs.stopdrop.landed ? 1000 : 0)) : -1)
     put(gs.stopdrop ? gs.stopdrop.y : -1)
+    put(gs.axe)
+    put(gs.axedrop ? (gs.axedrop.x + (gs.axedrop.landed ? 1000 : 0)) : -1)
+    put(gs.axedrop ? gs.axedrop.y : -1)
     put(p.ms)
     put(gs.msdrop ? (gs.msdrop.x + (gs.msdrop.landed ? 1000 : 0)) : -1)
     put(gs.msdrop ? gs.msdrop.y : -1)
@@ -1742,12 +1920,14 @@ export function stateHash(gs) {
     for (const d of gs.daggers) { put(d.x); put(d.y) }
     put(gs.crosses.length)
     for (const c of gs.crosses) { put(c.x); put(c.y); put(c.vx); put(c.t); put(c.hitOut ? 1 : 0); put(c.hitBack ? 1 : 0) }
+    put(gs.paxes.length)
+    for (const ax of gs.paxes) { put(ax.x); put(ax.y); put(ax.vy) }
     put(gs.bolts.length)
     for (const bo of gs.bolts) { put(bo.x); put(bo.y) }
     put(gs.halls ? gs.halls.tick : -1)
     put(gs.clockBlock.alive ? 1 : 0)
     put(gs.clock.done ? 1 : 0); put(gs.clock.left); put(gs.clock.broken)
     for (const tc of gs.clock.candles) put(tc.alive ? 1 : 0)
-    put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown); put(gs.stats.flips); put(gs.stats.crosses); put(gs.stats.stops)
+    put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown); put(gs.stats.flips); put(gs.stats.crosses); put(gs.stats.stops); put(gs.stats.axes)
     return h >>> 0
 }

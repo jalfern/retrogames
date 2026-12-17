@@ -1367,6 +1367,27 @@ function drawCrossdrop(g, d, tick) {
     g.fillRect(x - 1, y - 8, 1, 2)            // the catch-light on the shaft
 }
 
+// The banked axe of the knight's drop: the same bob the cross rides, the same
+// faint catch-light — but the blade in the Iron Knight's own plate-tint, so
+// held steel reads apart from the blessed cross (#8127 item 2).
+function drawAxedrop(g, d, tick) {
+    const x = Math.round(d.x)
+    const y = Math.round(d.landed ? d.restY : d.y) + (d.landed ? Math.round(Math.sin(tick * 0.12) * 1.5) : 0)
+    if (d.landed) {
+        g.globalAlpha = 0.14 + 0.07 * Math.sin(tick * 0.12)
+        g.fillStyle = IRON_L
+        g.fillRect(x - 7, y - 12, 14, 18)
+        g.globalAlpha = 1
+    }
+    g.fillStyle = AXE_H                       // the haft
+    g.fillRect(x - 1, y - 7, 2, 11)
+    g.fillStyle = IRON_L                      // the double blade
+    g.fillRect(x - 4, y - 9, 3, 4)
+    g.fillRect(x + 1, y - 9, 3, 4)
+    g.fillStyle = '#fff'
+    g.fillRect(x - 1, y - 7, 1, 2)            // the catch-light on the haft
+}
+
 // ── the stopwatch (#7904 stage 3) ───────────────────────────────────────────
 // A steel pocket watch: the orb's own grey made clocklike — iron-ringed face,
 // a crown on top, two white hands. One object, two homes: the sconce and the
@@ -1754,6 +1775,30 @@ function drawDaggers(g, gs) {
     }
 }
 
+// The keeper's own hurled axe: the knight's steel arcing under its own weight,
+// turning end over end — one heart and one banked charge bought this throw
+// (#8127 item 2). The blade rides the plate-tint, apart from the cross's
+// blessed steel, so two kinds of thrown steel never read alike.
+function drawPaxes(g, gs) {
+    for (const a of gs.paxes) {
+        const px = Math.round(a.x)
+        const py = Math.round(a.y)
+        g.globalAlpha = 0.35                          // the whiff of speed
+        g.fillStyle = IRON_L
+        g.fillRect(px - (a.vx >= 0 ? 8 : -4), py, 4, 1)
+        g.globalAlpha = 1
+        g.save()
+        g.translate(px, py)
+        g.rotate(a.spin)
+        g.fillStyle = AXE_H                          // the haft
+        g.fillRect(-1, -5, 2, 10)
+        g.fillStyle = IRON_L                        // the double blade
+        g.fillRect(1, -5, 3, 3)
+        g.fillRect(-4, -5, 3, 3)
+        g.restore()
+    }
+}
+
 // The hurled cross: the same steel cross turning as it flies, the whiff of
 // speed trailing behind it — one heart bought this throw too (#7904 stage 2).
 function drawCrosses(g, gs) {
@@ -1833,11 +1878,13 @@ export function paintWorld(ctx, gs, tick) {
     if (gs.heart) drawHeart(ctx, gs.heart, tick)
     if (gs.glassdrop) drawGlassdrop(ctx, gs.glassdrop, tick)
     if (gs.crossdrop) drawCrossdrop(ctx, gs.crossdrop, tick)
+    if (gs.axedrop) drawAxedrop(ctx, gs.axedrop, tick)
     if (gs.stopdrop) drawStopdrop(ctx, gs.stopdrop, tick)
     if (gs.msdrop) drawMsdrop(ctx, gs.msdrop, tick)
     drawAxes(ctx, gs)
     drawDaggers(ctx, gs)
     drawCrosses(ctx, gs)
+    drawPaxes(ctx, gs)
     drawKeeper(ctx, gs.player, tick)
 
     // the slowed hall: a pale wash over everything while the glass runs —
@@ -1938,6 +1985,20 @@ function stopPip(g, x, y, on) {
     }
 }
 
+function axePip(g, x, y, on) {
+    // the knight's axe: a haft with a double blade — the Iron Knight's own
+    // steel, a shade down from the cross's, so held steel reads apart
+    g.fillStyle = on ? AXE_H : '#3a3a40'
+    g.fillRect(x + 2, y + 1, 1, 5)               // the haft
+    g.fillStyle = on ? IRON_L : '#3a3a46'
+    g.fillRect(x, y, 2, 3)                       // the left blade
+    g.fillRect(x + 3, y, 2, 3)                   // the right blade
+    if (on) {
+        g.fillStyle = '#f8f8f8'
+        g.fillRect(x + 2, y + 1, 1, 1)           // the catch-light on the haft
+    }
+}
+
 export function paintHud(ctx, gs, topScore, payT = 0) {
     // score strip — one row of text, pips beneath, all inside y<=17
     text5(ctx, 'SCORE', 4, 3, '#8888a8', 1)
@@ -1997,6 +2058,13 @@ export function paintHud(ctx, gs, topScore, payT = 0) {
     if (gs.stop > 0) {
         stopPip(ctx, 130, 18, true)
         text5(ctx, 'X' + gs.stop, 138, 19, ORB, 1)
+    }
+    // the banked axe — the knight's own drop (#8127 item 2). Its pip rides the
+    // stopwatch's sub-row: the axe pip at 148 with its count beneath at 156,
+    // the count's row clear of the room names above.
+    if (gs.axe > 0) {
+        axePip(ctx, 148, 18, true)
+        text5(ctx, 'X' + gs.axe, 156, 19, IRON_L, 1)
     }
     // the room's foe's stance, once it is awake
     if (gs.room === 2) {

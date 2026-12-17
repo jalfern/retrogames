@@ -107,7 +107,8 @@ const run = (gs, inputFn, ticks) => {
     // the ledger, recomputed by hand — room 0: candle 100 + heart 100 +
     // bonewright 500; room 1: iron candle 100 + iron heart 100 + Iron
     // Knight 750; the throne: the Sovereign 2000 = 3650. The knight's cross
-    // banks on the walk-over — scoreless, so the ledger stands.
+    // banks on the walk-over — scoreless, so the ledger stands. His axe
+    // banks the same way, and the autopilot never hurls it.
     ok('score ledger is exactly 3650', gs.score === 3650, `score ${gs.score}`)
     ok('the demo used the FULL charge', gs.stats.t3 >= 1, `t3 ×${gs.stats.t3}`)
     ok('the hourglass the run found was spent', gs.stats.flips >= 1, `flips ×${gs.stats.flips}`)
@@ -117,6 +118,9 @@ const run = (gs, inputFn, ticks) => {
     ok('the ledger run banks the knight\'s cross on the walk-over and never hurls it',
         gs.cross === 3 && gs.stats.crosses === 0 && gs.crossdrop === null,
         `cross ${gs.cross}, thrown ${gs.stats.crosses}`)
+    ok('the ledger run banks the axe on the walk-over and never hurls it',
+        gs.axe === 3 && gs.stats.axes === 0 && gs.axedrop === null,
+        `axe ${gs.axe}, thrown ${gs.stats.axes}`)
     // the corridor's law: no plan enters — the ledger stands outside room 4
     ok('the ledger run never sees the corridor', !rooms.has(4), `rooms {${[...rooms]}}`)
 }
@@ -1936,6 +1940,318 @@ const run = (gs, inputFn, ticks) => {
     }
 }
 
+// ---------------------------------------------------------------- 19. the axe — the knight's sub-weapon, stage 4 of #8127
+{
+    // The Iron Knight's fall arms two prizes: the blessed cross and his own
+    // steel — the axe drops nine px west of the cross, same floor law, same
+    // hall promise, and standing on it banks three charges silently. ↓+B with
+    // a banked axe (hearts left, none in flight) is the HURL: one heart and
+    // one charge become one axe that arcs like any thrown axe — walls kill it
+    // silently, the ground takes it with a stick, scenery and foes answer it
+    // under the dagger's own law, the glass never slows it, the watch never
+    // holds it, and only one flies at a time. Literal numbers throughout,
+    // measured against the same sim the tab runs.
+
+    // 19a. the payout — the knight's fall arms the axe beside the cross
+    {
+        const gs = makeGame()
+        gs.room = 1
+        gs.hearts = 3
+        gs.player.x = 100; gs.player.facing = 1
+        gs.knight.x = 130; gs.knight.hp = 1; gs.knight.cooldown = 9999
+        for (let i = 0; i < 40; i++) step(gs, { a: true })   // the full charge
+        step(gs, { a: false })                               // the kill
+        gs.player.x = 70          // out of the pickup window before the drop lands
+        for (let i = 0; i < 30; i++) { step(gs, {}); gs.events.length = 0 }
+        ok('the knight\'s fall drops the axe beside the cross — nine px west, never stacked',
+            gs.knight.hp === 0 && gs.score === 750 && !!gs.axedrop &&
+            gs.axedrop.landed && gs.axedrop.room === 1 &&
+            gs.axedrop.y === 203 && gs.axedrop.restY === 203 &&
+            Math.abs(gs.axedrop.x - 110.95) < 0.01 &&
+            !!gs.crossdrop && Math.abs(gs.crossdrop.x - 119.95) < 0.01,
+            `axe x ${gs.axedrop && gs.axedrop.x.toFixed(2)}, cross x ${gs.crossdrop && gs.crossdrop.x.toFixed(2)}`)
+
+        // the drop waits in its own hall — room 0 standing on it banks nothing
+        {
+            const g = makeGame()
+            g.room = 0
+            g.axedrop = { x: 120, y: 203, vy: 0, landed: true, restY: 203, room: 1 }
+            g.player.x = 120; g.player.y = GROUND_Y; g.player.onGround = true
+            for (let i = 0; i < 60; i++) { step(g, {}); g.events.length = 0 }
+            ok('the axe waits in its own hall', !!g.axedrop && g.axe === 0, `axe ${g.axe}`)
+        }
+
+        // walking over it banks the charges — silently, no score (the steel is the prize)
+        {
+            const evs = []
+            const scoreBefore = gs.score
+            for (let i = 0; i < 180 && gs.axedrop; i++) {
+                step(gs, { right: gs.player.x < gs.axedrop.x - 2 })
+                for (const e of gs.events) evs.push(e.t)
+                gs.events.length = 0
+            }
+            ok('walking over the axe banks the charges, silently',
+                gs.axe === 3 && gs.axedrop === null && evs.includes('axeget') &&
+                gs.score === scoreBefore,
+                `axe ${gs.axe}, score delta ${gs.score - scoreBefore}`)
+        }
+    }
+
+    // 19b. the hurl — one heart, one charge, one axe leaving the hand
+    {
+        const g = makeGame()
+        g.room = 0
+        g.hearts = 3
+        g.axe = 3
+        g.player.x = 60; g.player.facing = 1
+        g.skeleton.cooldown = 9999
+        step(g, { down: true, b: true })
+        ok('↓+B hurls the banked axe — one heart, one charge, one arc from the hand',
+            g.hearts === 2 && g.axe === 2 && g.stats.axes === 1 &&
+            g.player.state === 'throw' &&
+            g.events.map((e) => e.t).join(',') === 'axe' &&
+            g.paxes.length === 1 &&
+            Math.abs(g.paxes[0].x - 70.2) < 0.01 && Math.abs(g.paxes[0].y - 178.8) < 0.01 &&
+            g.paxes[0].vx === 2.2 && Math.abs(g.paxes[0].vy + 3.05) < 1e-9 &&
+            g.paxes[0].spin === 0.25,
+            `paxes ${JSON.stringify(g.paxes[0])}`)
+    }
+
+    // 19c. the ground takes it — the stick, and the axe is gone
+    {
+        const g = makeGame()
+        g.room = 0
+        g.hearts = 3
+        g.axe = 3
+        g.player.x = 60; g.player.facing = 1
+        g.skeleton.hp = 0; g.skeleton.state = 'dead'; g.skeleton.deadT = 0
+        g.candle.alive = false   // the sconce at (86,176) sits in the lane — dark it for a clean flight
+        step(g, { down: true, b: true })   // the throw tick
+        let stickStep = -1
+        const evs = []
+        for (let i = 1; g.paxes.length && i < 200; i++) {
+            step(g, {})
+            for (const e of g.events) { evs.push(e.t); if (e.t === 'axegone' && stickStep < 0) stickStep = i }
+            g.events.length = 0
+        }
+        ok('the ground takes the axe — it sticks at step 50 and is gone',
+            stickStep === 50 && g.paxes.length === 0 &&
+            [...new Set(evs)].join(',') === 'axe,axegone',
+            `stick step ${stickStep}, evs [${[...new Set(evs)]}]`)
+    }
+
+    // 19d. the walls kill it — silently, no event, the mirrored arc
+    {
+        const g = makeGame()
+        g.room = 0
+        g.hearts = 3
+        g.axe = 3
+        g.player.x = 60; g.player.facing = -1
+        g.skeleton.cooldown = 9999
+        step(g, { down: true, b: true })
+        const spawn = { ...g.paxes[0] }
+        g.events.length = 0
+        let killStep = -1
+        const evs = []
+        for (let i = 1; g.paxes.length && i < 200; i++) {
+            step(g, {})
+            for (const e of g.events) evs.push(e.t)
+            if (g.paxes.length === 0 && killStep < 0) killStep = i   // the wall kill is silent — checked outside the events loop
+            g.events.length = 0
+        }
+        ok('the west wall kills the axe at step 19 — silently, the spawn mirrored',
+            Math.abs(spawn.x - 49.8) < 0.01 && Math.abs(spawn.y - 178.8) < 0.01 &&
+            spawn.vx === -2.2 && Math.abs(spawn.vy + 3.05) < 1e-9 && spawn.spin === 0.25 &&
+            killStep === 19 && evs.length === 0,
+            `spawn ${JSON.stringify(spawn)}, kill step ${killStep}, evs [${evs}]`)
+    }
+
+    // 19e. the glass never slows it, the watch never holds it — the keeper's steel answers to no clock
+    {
+        const flight = (mut) => {
+            const g = makeGame()
+            g.room = 0; g.hearts = 3; g.axe = 3
+            g.player.x = 60; g.player.facing = 1
+            g.skeleton.hp = 0; g.skeleton.state = 'dead'; g.skeleton.deadT = 0
+            g.candle.alive = false   // dark sconce — the flight law, unobstructed
+            mut(g)
+            step(g, { down: true, b: true })
+            let n = 0
+            while (g.paxes.length && n < 200) { step(g, {}); g.events.length = 0; n++ }
+            return n  // steps after the throw tick
+        }
+        const baseline = flight(() => {})
+        const glass = flight((g) => { g.slowT = 100 })
+        const watch = flight((g) => { g.stopT = 100 })
+        ok('the glass never slows the axe and the watch never holds it — the flight is the same 50 ticks',
+            baseline === 50 && glass === 50 && watch === 50,
+            `baseline ${baseline}, glass ${glass}, watch ${watch}`)
+    }
+
+    // 19f. the clock room: steel breaks the gilded candles too — the dagger's own promise
+    {
+        const g = makeGame()
+        g.room = 3
+        g.hearts = 3
+        g.axe = 3
+        g.player.x = 30; g.player.facing = 1
+        const scoreBefore = g.score
+        step(g, { down: true, b: true })
+        const evs = g.events.map((e) => e.t)
+        g.events.length = 0
+        ok('the axe breaks the first gilded candle on the throw tick — +150, spent on the scenery',
+            !g.clock.candles[0].alive && g.clock.broken === 1 &&
+            g.score === scoreBefore + 150 && g.paxes.length === 0 &&
+            g.axe === 2 && g.hearts === 2 &&
+            evs.join(',') === 'axe,clockcandle' &&
+            g.clock.candles.slice(1).every((c) => c.alive),
+            `evs [${evs}], score delta ${g.score - scoreBefore}`)
+    }
+
+    // 19g. the skeleton pays the toll — one hit, one point, exactly one 'hurt'
+    {
+        const g = makeGame()
+        g.room = 0
+        g.hearts = 3
+        g.axe = 3
+        g.player.x = 60; g.player.facing = 1
+        g.skeleton.x = 160; g.skeleton.cooldown = 9999
+        g.candle.alive = false   // dark sconce — the toll, unobstructed
+        step(g, { down: true, b: true })
+        let hurts = 0, hurtStep = -1
+        const evs = []
+        for (let i = 1; g.paxes.length && i < 100; i++) {
+            g.skeleton.x = 160   // the pin: the knockback would walk him off the line
+            step(g, {})
+            for (const e of g.events) { evs.push(e.t); if (e.t === 'hurt') { hurts++; if (hurtStep < 0) hurtStep = i } }
+            g.events.length = 0
+        }
+        ok('the skeleton pays the toll — one hurt at step 42, one point, the axe spent',
+            hurtStep === 42 && hurts === 1 && g.skeleton.hp === 2 &&
+            g.paxes.length === 0 && g.axe === 2 &&
+            evs.join(',') === 'axe,hurt',
+            `hurt step ${hurtStep}, hp ${g.skeleton.hp}`)
+    }
+
+    // 19h. the throne — the robed body rings, the bare crown pays
+    {
+        // clang: the robed body rings, the axe is spent, no damage
+        const g = makeGame()
+        g.room = 2; g.hearts = 3; g.axe = 3
+        g.player.x = 60; g.player.facing = 1
+        const b = g.boss
+        b.x = 165; b.y = GROUND_Y; b.state = 'recover'; b.stateT = 0; b.facing = -1; b.hp = 5
+        step(g, { down: true, b: true })
+        let clangStep = g.events.some((e) => e.t === 'clang') ? 1 : -1
+        const evs = clangStep > 0 ? g.events.map((e) => e.t) : []
+        g.events.length = 0
+        for (let i = 2; clangStep < 0 && g.paxes.length && i < 100; i++) {
+            b.x = 165; b.state = 'recover'; b.stateT = 0   // the pin
+            step(g, {})
+            for (const e of g.events) { evs.push(e.t); if (e.t === 'clang' && clangStep < 0) clangStep = i }
+            g.events.length = 0
+        }
+        ok('the robed body rings — clang at step 43, no toll, the axe spent on the hood',
+            clangStep === 43 && b.hp === 5 && g.paxes.length === 0 &&
+            evs.join(',') === 'clang',
+            `clang step ${clangStep}, boss hp ${b.hp}`)
+
+        // crown: the bare crown pays when exposed
+        const g2 = makeGame()
+        g2.room = 2; g2.hearts = 3; g2.axe = 3
+        g2.player.x = 60; g2.player.facing = 1
+        const b2 = g2.boss
+        b2.x = 156; b2.y = GROUND_Y; b2.state = 'windup2'; b2.stateT = 0; b2.facing = -1; b2.hp = 5
+        step(g2, { down: true, b: true })
+        let hitStep = g2.events.some((e) => e.t === 'hurt') ? 1 : -1
+        const evs2 = hitStep > 0 ? g2.events.map((e) => e.t) : []
+        g2.events.length = 0
+        for (let i = 2; hitStep < 0 && g2.paxes.length && i < 100; i++) {
+            b2.x = 156; b2.state = 'windup2'; b2.stateT = 0
+            step(g2, {})
+            for (const e of g2.events) { evs2.push(e.t); if (e.t === 'hurt' && hitStep < 0) hitStep = i }
+            g2.events.length = 0
+        }
+        ok('the bare crown pays — one point off the king at step 39, no clang',
+            hitStep === 39 && b2.hp === 4 && g2.paxes.length === 0 &&
+            evs2.join(',') === 'hurt',
+            `hit step ${hitStep}, boss hp ${b2.hp}`)
+    }
+
+    // 19i. one axe in flight at a time — the gate holds the second ↓+B
+    {
+        // one in flight: ↓+B falls through to the jump (no glass in hand)
+        const g = makeGame()
+        g.room = 0; g.hearts = 3; g.axe = 3; g.glass = 0
+        g.player.x = 60; g.player.facing = 1
+        g.skeleton.cooldown = 9999
+        g.candle.alive = false   // dark sconce — the first axe must survive to the second press
+        step(g, { down: true, b: true })            // the hurl
+        for (let i = 0; i < 16; i++) { step(g, { down: true }); g.events.length = 0 }  // release + the throw lock
+        step(g, { down: true, b: true })            // ↓+B again
+        ok('a second ↓+B while one flies falls through to the jump — nothing spent',
+            g.hearts === 2 && g.axe === 2 && g.paxes.length === 1 &&
+            g.player.state === 'air' && g.events.map((e) => e.t).join(',') === 'jump',
+            `state ${g.player.state}, paxes ${g.paxes.length}`)
+
+        // one in flight, a glass in hand: the flip, not the hurl
+        const g2 = makeGame()
+        g2.room = 0; g2.hearts = 3; g2.axe = 3; g2.glass = 1
+        g2.player.x = 60; g2.player.facing = 1
+        g2.skeleton.cooldown = 9999
+        g2.candle.alive = false   // dark sconce — the first axe must survive to the second press
+        step(g2, { down: true, b: true })
+        for (let i = 0; i < 16; i++) { step(g2, { down: true }); g2.events.length = 0 }
+        step(g2, { down: true, b: true })
+        ok('with a glass in hand the second ↓+B flips the glass — the axe stays banked',
+            g2.hearts === 2 && g2.axe === 2 && g2.glass === 0 && g2.slowT > 0 &&
+            g2.stats.flips === 1 && g2.paxes.length === 1 &&
+            g2.events.map((e) => e.t).join(',') === 'glass',
+            `glass ${g2.glass}, paxes ${g2.paxes.length}`)
+
+        // empty hand: ↓+B is the flip — the axe branch never fires
+        const g3 = makeGame()
+        g3.room = 0; g3.hearts = 3; g3.axe = 0; g3.glass = 1
+        g3.player.x = 60
+        step(g3, { down: true, b: true })
+        ok('at zero banked axe ↓+B is still the flip — the axe branch never fires',
+            g3.hearts === 3 && g3.axe === 0 && g3.glass === 0 && g3.slowT > 0 &&
+            g3.stats.flips === 1 && g3.paxes.length === 0 &&
+            g3.events.map((e) => e.t).join(',') === 'glass',
+            `glass ${g3.glass}, hearts ${g3.hearts}`)
+
+        // ↑+B wins the hand: the watch raises, the axe stays banked
+        const g4 = makeGame()
+        g4.room = 0; g4.hearts = 3; g4.axe = 3; g4.stop = 1
+        g4.player.x = 60
+        step(g4, { up: true, down: true, b: true })
+        ok('↑ wins the hand — the watch raises, the banked axe is untouched',
+            g4.stop === 0 && g4.stopT > 0 && g4.axe === 3 && g4.hearts === 2 &&
+            g4.stats.stops === 1 && g4.paxes.length === 0 &&
+            g4.events.map((e) => e.t).join(',') === 'stopfire',
+            `stop ${g4.stop}, axe ${g4.axe}`)
+    }
+
+    // 19j. the banked axe survives CONTINUE — the drop on the floor does not
+    {
+        const g = makeGame()
+        g.room = 1; g.axe = 2
+        g.axedrop = { x: 120, y: 203, vy: 0, landed: true, restY: 203, room: 1 }
+        g.paxes.push({ x: 100, y: 182, vx: 2.2, vy: -3, spin: 0 })
+        g.phase = 'lost'; g.end = { reason: 'slain' }
+        const cont = continueRun(g)
+        ok('continue keeps the banked axe and clears the floor',
+            cont === true && g.axe === 2 && g.axedrop === null && g.paxes.length === 0,
+            `continued ${cont}, axe ${g.axe}`)
+
+        const ha = makeGame()
+        const hb = makeGame(); hb.axe = 3
+        ok('the state hash sees the banked axe', stateHash(ha) !== stateHash(hb), `${stateHash(ha)} vs ${stateHash(hb)}`)
+        const hc = makeGame(); hc.paxes.push({ x: 100, y: 182, vx: 2.2, vy: -3, spin: 0 })
+        ok('the state hash sees the axe in flight', stateHash(ha) !== stateHash(hc), `${stateHash(ha)} vs ${stateHash(hc)}`)
+    }
+}
+
 // ---------------------------------------------------------------- mutants: prove the checks can fail
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -2036,6 +2352,17 @@ if (process.argv.includes('--mutate')) {
             'gs.room === 2 ? gs.boss : null'],
         ['the plan rewrites the hand in the corridor', 'src/games/WhipAndCandle/planner.js',
             'if (gs.room === 4) return inp', 'if (gs.room === 4) return { ...inp, left: !inp.left }'],
+        // the axe's own law (stage 4 of #8127)
+        ['the hurl never spends a charge', 'src/games/WhipAndCandle/sim.js',
+            'gs.axe--', 'gs.axe -= 0'],
+        ['the flight gate never holds', 'src/games/WhipAndCandle/sim.js',
+            'gs.axe > 0 && gs.hearts > 0 && gs.paxes.length === 0',
+            'gs.axe > 0 && gs.hearts > 0'],
+        ['the axe drop survives CONTINUE', 'src/games/WhipAndCandle/sim.js',
+            '    gs.stopdrop = null\n    gs.axedrop = null', '    gs.stopdrop = null'],
+        ['the walls never kill the axe', 'src/games/WhipAndCandle/sim.js',
+            '        ax.vy += PAXE_GRAV\n        ax.spin += 0.25\n        if (ax.x < WALL_L - 6 || ax.x > WALL_R + 6) continue',
+            '        ax.vy += PAXE_GRAV\n        ax.spin += 0.25\n        if (false) continue'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

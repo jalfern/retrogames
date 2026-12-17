@@ -231,6 +231,12 @@ const WhipAndCandleGame = () => {
                     burst(s.player.x, s.player.y - 16, '#c8c8d8', 12)
                     say('THE CROSS BANKED — UP+A HURLS', '#c8c8d8')
                     if (audible) playSfx('crossget')
+                } else if (e.t === 'axeget') {
+                    // the knight's own drop banks the axe — three throws of his
+                    // steel that come home. Plate-tint, never sand-gold.
+                    burst(s.player.x, s.player.y - 16, '#b8b8c8', 12)
+                    say('THE AXE BANKED — DOWN+B THROWS', '#b8b8c8')
+                    if (audible) playSfx('axeget')
                 } else if (e.t === 'stopget') {
                     // the watch niche's payout banks the stopwatch — three
                     // holds of stopped time. Steel, never sand-gold. (#7904)
@@ -319,6 +325,8 @@ const WhipAndCandleGame = () => {
                     if (audible) playSfx(e.triple ? 'dagger3' : 'dagger')
                 } else if (e.t === 'cross') {
                     if (audible) playSfx('cross')
+                } else if (e.t === 'axe') {
+                    if (audible) playSfx('axe')
                 } else if (e.t === 'stopfire') {
                     // the hold: the hall stops; only the player keeps time (#7904)
                     say('TIME HELD', '#f4f4f8')
