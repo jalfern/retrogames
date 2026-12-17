@@ -64,6 +64,11 @@ export const rememberSkin = (skin) => { try { window.localStorage.setItem('tidyb
 // ---------------------------------------------------------------- classic ----
 const makeClassic = () => {
     const bg = makeBg()
+    // bot motion & settle memory (#8355 art pass, ART.md Rule 2 house bar):
+    // lean eases into travel, the antenna is a damped spring that settles
+    // after motion ends, treads scroll only under drive, and a stop squashes.
+    // Presentation-only — sim.js never sees any of this.
+    const botM = { x: null, y: null, walk: -1, leanX: 0, leanY: 0, antX: 0, antV: 0, squash: 0, tread: 0 }
     // one household item, centered on (x, y) — cores all mutually distinct so the
     // harness can prove each kind is painted exactly where the sim puts it
     const drawItem = (ctx, kind, x, y, s = 1) => {
@@ -115,6 +120,10 @@ const makeClassic = () => {
         ctx.restore()
     }
     return {
+        // #8355: quiet() calls this — snap the motion memory to rest so a frozen
+        // sim paints a constant frame (the pinned-frame hash must not depend on
+        // how many rAF frames elapsed since the last reset).
+        settle: () => { botM.x = null; botM.y = null; botM.walk = -1; botM.leanX = 0; botM.leanY = 0; botM.antX = 0; botM.antV = 0; botM.squash = 0; botM.tread = 0 },
         chrome: {
             ring: 'rgba(95,200,222,0.85)', ringSoft: 'rgba(95,200,222,0.35)', dot: 'rgba(143,224,238,0.8)',
             bracket: 'rgba(95,200,222,0.9)', tag: 'rgba(143,224,238,0.9)',
@@ -428,30 +437,55 @@ const makeClassic = () => {
         paintRobot: (ctx, gs2, tick, pullKind) => {
             const x = gs2.rx, y = gs2.ry
             const wob = gs2.walk % 16 < 8 ? 0.6 : -0.6
+            // motion & settle (#8355, ART.md Rule 2): lean eases into travel and
+            // bleeds off on stop, a stop squashes the chassis, treads scroll only
+            // under drive, and the antenna spring kicks against travel then
+            // settles — the trailing element the house bar asks for
+            const dx = x - botM.x, dy = y - botM.y
+            const moving = botM.x !== null && (dx !== 0 || dy !== 0 || gs2.walk !== botM.walk)
+            const spd = Math.hypot(dx, dy)
+            if (moving) {
+                botM.tread += 0.6 + spd * 0.9
+                const tl = Math.min(1, 0.35 + spd * 0.8)
+                botM.leanX += ((dx / (spd || 1)) * 1.2 * tl - botM.leanX) * 0.22
+                botM.leanY += ((dy / (spd || 1)) * 1.0 * tl - botM.leanY) * 0.22
+                botM.squash *= 0.8
+            } else {
+                botM.squash = Math.max(botM.squash * 0.82, Math.min(1, Math.hypot(botM.leanX, botM.leanY) * 0.5))
+                botM.leanX *= 0.72
+                botM.leanY *= 0.72
+            }
+            botM.x = x; botM.y = y; botM.walk = gs2.walk
+            const antTarget = (moving ? -botM.leanX * 0.9 : 0) + Math.sin(tick * 0.08) * (moving ? 0.5 : 0.35)
+            botM.antV = (botM.antV + (antTarget - botM.antX) * 0.16) * 0.78
+            botM.antX += botM.antV
+            const lx = botM.leanX, ly = botM.leanY, sq = botM.squash
             // shadow — soft contact ellipse, same grounding language as the props (#7235)
-            contactEllipse(ctx, x, y + 7, 8.5, 3.2)
-            // treads
+            contactEllipse(ctx, x, y + 7, 8.5 + sq, 3.2)
+            // treads — the band scroll only while the bot actually drives
             ctx.fillStyle = '#12262e'
             ctx.fillRect(x - 7, y - 6, 3, 12); ctx.fillRect(x + 4, y - 6, 3, 12)
             ctx.fillStyle = '#274652'
-            const treadOff = (tick * 1.4) % 4
+            const treadOff = botM.tread % 4
             for (let t = -6; t < 6; t += 4) {
                 const ty = y + t + (treadOff % 4)
                 ctx.fillRect(x - 7, ty, 3, 1.4); ctx.fillRect(x + 4, ty, 3, 1.4)
             }
-            // chassis
-            ctx.fillStyle = '#1d3d4a'; ctx.fillRect(x - 5, y - 5.5 + wob * 0.3, 10, 11)
-            ctx.fillStyle = '#5fc8de'; ctx.fillRect(x - 4, y - 4.5 + wob * 0.3, 8, 9)
-            ctx.fillStyle = '#8fe0ee'; ctx.fillRect(x - 4, y - 4.5 + wob * 0.3, 8, 2)
-            // visor + eye (looks where it walks)
+            // chassis — leans into travel, squashes on the stop
+            const cy0 = y - 5.5 + wob * 0.3 + ly + sq * 0.9
+            const chw = 5 + sq * 0.6
+            ctx.fillStyle = '#1d3d4a'; ctx.fillRect(x - chw + lx * 0.5, cy0, chw * 2, 11 - sq * 1.4)
+            ctx.fillStyle = '#5fc8de'; ctx.fillRect(x - 4 + lx * 0.6, cy0 + 1, 8 - sq * 0.4, 9 - sq * 1.2)
+            ctx.fillStyle = '#8fe0ee'; ctx.fillRect(x - 4 + lx * 0.6, cy0 + 1, 8 - sq * 0.4, 2)
+            // visor + eye (looks where it walks, rides the lean)
             const d = { up: [0, -1.4], down: [0, 1.4], left: [-1.4, 0], right: [1.4, 0] }[gs2.facing]
-            ctx.fillStyle = '#0e2028'; ctx.fillRect(x - 3, y - 2.5 + wob * 0.3, 6, 3.4)
+            ctx.fillStyle = '#0e2028'; ctx.fillRect(x - 3 + lx * 0.7, y - 2.5 + wob * 0.3 + ly + sq * 0.7, 6, 3.4)
             ctx.fillStyle = tick % 90 < 6 ? '#fff2a0' : '#ffc23f'
-            circle(ctx, x + d[0], y - 0.8 + d[1] + wob * 0.3, 1.3); ctx.fill()
-            // antenna bob
+            circle(ctx, x + d[0] + lx * 0.7, y - 0.8 + d[1] + wob * 0.3 + ly + sq * 0.7, 1.3); ctx.fill()
+            // antenna — damped spring: kicks against travel, settles after the stop
             ctx.strokeStyle = '#2c5f6e'; ctx.lineWidth = 1
-            ctx.beginPath(); ctx.moveTo(x + 2.5, y - 5); ctx.lineTo(x + 3.5 + Math.sin(tick * 0.08) * 1.2, y - 9.5); ctx.stroke()
-            ctx.fillStyle = '#ff6a5c'; circle(ctx, x + 3.5 + Math.sin(tick * 0.08) * 1.2, y - 10, 1.3); ctx.fill()
+            ctx.beginPath(); ctx.moveTo(x + 2.5 + lx * 0.6, y - 5 + ly); ctx.lineTo(x + 3.5 + botM.antX + lx, y - 9.5 + ly * 0.6); ctx.stroke()
+            ctx.fillStyle = '#ff6a5c'; circle(ctx, x + 3.5 + botM.antX + lx, y - 10 + ly * 0.6, 1.3); ctx.fill()
             // held cargo (#2266): front arm floats over the head with a bob;
             // the tray arm holds a steel serving tray out front that tilts
             // with every step — carrying two reads as HEAVY at a glance

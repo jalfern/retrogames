@@ -740,7 +740,7 @@ const TidyBotGame = () => {
                 // cannot depend on rAF speed while a demo burst decays. The
                 // attract flourish is a transient too: after a makeGame its old
                 // item id can alias a fresh stow and paint brackets over the rack.
-                quiet: () => { parts.length = 0; gs.fx.length = 0; shake = 0; flash = 0; pullAnim = null; ringPop = null; flourish = null; flourishT = 0 },
+                quiet: () => { parts.length = 0; gs.fx.length = 0; shake = 0; flash = 0; pullAnim = null; ringPop = null; flourish = null; flourishT = 0; if (PA.settle) PA.settle() },
                 // #2250 GLIDE: harness taps (world coords) + glide introspection.
                 glide: (x, y) => {
                     const r = routeDir(gs, x, y)
