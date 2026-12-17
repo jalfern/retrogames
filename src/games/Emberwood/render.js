@@ -983,6 +983,42 @@ void main(){
     arcMesh.quaternion.copy(camera.quaternion)
     arcMesh.visible = false
     scene.add(arcMesh)
+    // #8444 the bow draw-charge tell: the 12-tick hold that flips tap-slash into
+    // a fired arrow had no readable cue at play distance — a 2-particle blip at
+    // draw START and a ~2px pose shift, so a player could not tell the bow was
+    // drawn. This ring fills over the hold and snaps bright at the threshold.
+    // Render-only: it reads sim.holdT / sim.drawing and owns a fade/flash timer;
+    // the sim, solver, bot, save and hash never see it.
+    const DRAW_TICKS = 12
+    const cueCnv = document.createElement('canvas'); cueCnv.width = 32; cueCnv.height = 32
+    const cueTex = makeTex(cueCnv)
+    let cueStep = -1
+    let cueLock = false
+    const paintCue = (step, locked) => {
+        if (step === cueStep && locked === cueLock) return
+        cueStep = step; cueLock = locked
+        const g = cueCnv.getContext('2d')
+        g.clearRect(0, 0, 32, 32)
+        g.lineCap = 'round'
+        const frac = Math.min(1, step / DRAW_TICKS)
+        g.strokeStyle = locked ? 'rgba(255,244,210,0.95)' : 'rgba(140,224,255,0.5)'
+        g.lineWidth = locked ? 4 : 3
+        g.beginPath(); g.arc(16, 16, 13, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); g.stroke()
+        if (locked) {
+            g.strokeStyle = 'rgba(255,244,210,0.85)'
+            g.lineWidth = 1.5
+            g.beginPath(); g.arc(16, 16, 13, 0, Math.PI * 2); g.stroke()
+        }
+        cueTex.needsUpdate = true
+    }
+    const cueMat = new THREE.MeshBasicMaterial({ map: cueTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })
+    const cueMesh = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), cueMat)
+    cueMesh.quaternion.copy(camera.quaternion)
+    cueMesh.visible = false
+    scene.add(cueMesh)
+    let cueFade = 0
+    let cueFlash = 0
+    let cueWasDrawing = false
     const bbPool = []
     for (let i = 0; i < 12; i++) bbPool.push(mkBillboard(16, 16))
     const projPool = []
@@ -1393,6 +1429,32 @@ void main(){
             arcMesh.visible = false
         }
 
+        // #8444 the draw-charge ring: fills over the 12-tick hold, snaps bright
+        // at the threshold (the flash pop), fades out on release. Render-local
+        // timers only — no sim state is written here.
+        {
+            const holdT = sim.holdT || 0
+            const drawing = !!sim.drawing
+            if (drawing && !cueWasDrawing) cueFlash = 10
+            cueWasDrawing = drawing
+            if (cueFlash > 0) cueFlash--
+            if (drawing || holdT > 0) cueFade = 14
+            else if (cueFade > 0) cueFade--
+            const live = (drawing || holdT > 0 || cueFade > 0) && !sim.death && !sim.win
+            cueMesh.visible = live
+            if (live) {
+                const step = drawing ? DRAW_TICKS : Math.min(DRAW_TICKS, holdT)
+                paintCue(step, drawing)
+                cueMesh.quaternion.copy(camera.quaternion)
+                const pop = cueFlash > 0 ? 1 + cueFlash * 0.035 : 1
+                cueMesh.scale.set(pop, pop, 1)
+                cueMesh.position.set(FX(hx), hy, 9.8)
+                const base = drawing ? 0.95 : 0.3 + 0.55 * (step / DRAW_TICKS)
+                cueMat.opacity = base * (cueFade > 0 && !drawing && holdT === 0 ? cueFade / 14 : 1)
+                cueMat.color.setRGB(drawing ? 1.3 : 1, drawing ? 1.15 : 1, drawing ? 0.95 : 1)
+            }
+        }
+
         for (let i = 0; i < bbPool.length; i++) {
             const b = bbPool[i]
             const e = sim.enemies[i]
@@ -1649,6 +1711,10 @@ void main(){
 
     return {
         loadTex, buildScreen, sync, draw, onFx, setFocus, screenPos, dispose, resize, attachShelf,
+        // #8444 draw-charge probe: what the ring is showing right now — fill
+        // 0..1 over the 12-tick hold, locked at the threshold, flash/fade timers
+        // for the snap and the release. Render state only; gates read it live.
+        drawCue: () => ({ fill: cueStep < 0 ? 0 : Math.min(1, cueStep / DRAW_TICKS), locked: cueLock, visible: cueMesh.visible, flash: cueFlash, fade: cueFade }),
         // #1063 act-two polish tells for the audit: rune flutters + vent tints
         switchTells: () => [...dynamic.switches.entries()].map(([id, m]) => ({ id, gust: !!m.userData.gustRune, rot: m.rotation.z, z: m.position.z })),
         ventTints: () => vents.map(v => ({ off: v.mesh.material.map === T('ventSealed'), r: v.mesh.material.color.r, g: v.mesh.material.color.g, b: v.mesh.material.color.b })),

@@ -2398,6 +2398,39 @@ if (!SKIP_BROWSER) {
             `?lite=1 portrait follows the box aspect at 640 tall (buffer=${pl.bufferW}x${pl.bufferH}, viewW=${pl.viewW.toFixed(1)})`)
         await withBudget(portLite.close(), 10000, 'portLite close')
     })
+
+    await phoneLeg('#8444 bow draw-charge cue', async (br) => {
+        // The scout's gate: the 12-tick draw threshold reads at play distance —
+        // a ring fills over the hold, locks bright at the twelfth tick, fades on
+        // release. Render state only; the sim never sees it. Proved red once by
+        // lifting the cue update in render.js draw().
+        const pd = await openGame(br, { url: URL, viewport: { width: 900, height: 760 }, start: true, hook: '__emberwoodTest' })
+        await pd.waitForTimeout(600)
+        await pd.evaluate(() => {
+            const t = window.__emberwoodTest
+            t.reset(11)
+            t.give({ bow: true, arrows: 12 })
+            t.goto('ow-01', 7, 5)
+            t.hold(true)
+        })
+        await pd.waitForTimeout(250)
+        await pd.evaluate(() => window.__emberwoodTest.step(6, { a: true }))
+        await pd.waitForTimeout(300)
+        const mid = await pd.evaluate(() => window.__emberwoodTest.drawCue())
+        cok(mid.visible && mid.fill > 0.3 && mid.fill < 0.9 && !mid.locked,
+            `the ring fills over the hold and is not yet locked (fill=${mid.fill.toFixed(2)}, locked=${mid.locked}, visible=${mid.visible})`)
+        await pd.evaluate(() => window.__emberwoodTest.step(8, { a: true }))
+        await pd.waitForTimeout(300)
+        const lock = await pd.evaluate(() => window.__emberwoodTest.drawCue())
+        cok(lock.visible && lock.locked && lock.fill >= 1,
+            `the ring locks bright at the 12-tick threshold (fill=${lock.fill.toFixed(2)}, locked=${lock.locked})`)
+        await pd.evaluate(() => { window.__emberwoodTest.step(2, {}); window.__emberwoodTest.hold(false) })
+        await pd.waitForTimeout(500)
+        const gone = await pd.evaluate(() => window.__emberwoodTest.drawCue())
+        cok(!gone.locked && !gone.visible,
+            `the release fades the ring out (visible=${gone.visible}, locked=${gone.locked})`)
+        await withBudget(pd.close(), 10000, 'draw-cue page close')
+    })
 } else {
     console.log('(Chrome leg skipped: EMBERWOOD_NO_BROWSER=1)')
 }
@@ -2441,6 +2474,33 @@ if (!SKIP_BROWSER) {
     ok(tickFx(inp({ ap: true })).some(e => e.k === 'ready'), '#3148 an A-press ticks the grip the same frame')
     ok(!tickFx(inp({ a: true })).some(e => e.k === 'ready'), '#3148 a held A ticks the grip only once')
     ok(tickFx(inp({ ar: true })).some(e => e.k === 'sword'), '#3148 the tap still pays its sword on release')
+}
+
+// #8444 the draw threshold is a rule, not a vibe: holdT 12 with bow+arrows is
+// the only flip from tap-slash to fired arrow, and the scout's cue (the charge
+// ring) only SHOWS what these pins hold. Eleven ticks stay a tap; the twelfth
+// draws; a late release spends an arrow, an early one slashes.
+{
+    const s = createSim(11)
+    s.items.bow = true; s.items.arrows = 12
+    stepSim(s, inp({ a: true, ap: true }))
+    for (let i = 0; i < 10; i++) stepSim(s, inp({ a: true }))
+    ok(s.holdT === 11 && !s.drawing, '#8444 eleven held ticks are still a tap — no draw yet')
+    stepSim(s, inp({ a: true }))
+    ok(s.holdT === 12 && s.drawing, '#8444 the twelfth tick flips the draw (the threshold the ring locks at)')
+    const before = s.items.arrows
+    stepSim(s, inp({ ar: true }))
+    ok(s.items.arrows === before - 1 && s.projectiles.some(p => p.kind === 'arrow'), '#8444 releasing past the threshold spends an arrow')
+    stepSim(s, inp({ a: true, ap: true }))
+    for (let i = 0; i < 5; i++) stepSim(s, inp({ a: true }))
+    const mid = s.items.arrows
+    stepSim(s, inp({ ar: true }))
+    ok(s.items.arrows === mid && !s.drawing, '#8444 releasing early slashes instead — no arrow spent')
+    const nb = createSim(11)
+    nb.items.arrows = 12
+    stepSim(nb, inp({ a: true, ap: true }))
+    for (let i = 0; i < 11; i++) stepSim(nb, inp({ a: true }))
+    ok(!nb.drawing, '#8444 without a bow the twelfth tick says so, it does not draw')
 }
 
 // ---- #6125 art: the tilt-shift focus must not cover the playfield ----
