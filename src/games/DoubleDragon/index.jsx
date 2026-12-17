@@ -62,6 +62,11 @@ export default function DoubleDragon() {
         let overAt = 0
         let contT = 0    // #7364: countdown ms left in the CONTINUE window
         let shake = 0
+        // #8093 hit-stop: ticks left frozen after a heavy landing — shell
+        // state only (the #2863 law: juice never enters gs, so stateHash stays
+        // byte-stable). The rAF accumulator consumes it; the exposed tick
+        // bypasses the accumulator, so contract replays never see it.
+        let hitstop = 0
         // #1712 S2: the tick the blue seat went HUMAN (-1 while it is the
         // CPU's). Rides the take's rules so a replay seats Jimmy at the exact
         // tick the drop-in law did — the seed alone cannot know when a friend
@@ -148,6 +153,10 @@ export default function DoubleDragon() {
             uppercut: () => { audioController.playSweep(180, 720, 0.16, 'square', 0.13); audioController.playNoise(0.04, 0.06) },
             uppercut_b: () => { audioController.playSweep(196, 784, 0.16, 'square', 0.13); audioController.playNoise(0.04, 0.055) },
             thud: () => { audioController.playTone(60, 0.12, 'square', 0.15); shake = Math.max(shake, 2) },
+            // #8093: the giant family's landing — deeper and longer than the
+            // flung-man thud, a noise slab under it, and four ticks of
+            // hit-stop so the mass reads in the hands. Shell state only.
+            thud_heavy: () => { audioController.playTone(48, 0.18, 'square', 0.17); audioController.playNoise(0.09, 0.09); shake = Math.max(shake, 5); hitstop = Math.max(hitstop, 4) },
             // #8314: the tail's own voices — the spin kick is the heel's whoosh
             // with the jump under it, the butt lands with the crown's snap and
             // the shake; the blue seat keeps his detuned voice (#2833's law).
@@ -571,6 +580,7 @@ export default function DoubleDragon() {
                 demoHold = 0
                 takenSeen = false
                 seat2At = -1
+                hitstop = 0
                 keys.l = keys.r = keys.u = keys.d = keys.j = keys.k = keys.p = false
                 keys2.l = keys2.r = keys2.u = keys2.d = keys2.j = keys2.k = keys2.p = false
                 jumpQ = kickQ = punchQ = jumpQ2 = kickQ2 = punchQ2 = false
@@ -654,6 +664,15 @@ export default function DoubleDragon() {
                     while (acc >= SIM_MS) {
                         if (joinFx > 0) joinFx -= 1
                         if (cpuFx > 0) cpuFx -= 1
+                        // #8093: hit-stop — a heavy landing freezes the world
+                        // for a beat. The accumulator still pays (the freeze
+                        // costs real time, not a skipped step) and the sim
+                        // never knows: only the loop holds its breath.
+                        if (hitstop > 0) {
+                            hitstop -= 1
+                            acc -= SIM_MS
+                            continue
+                        }
                         if (screen === 'play') {
                             // #2860 drop-in: any live pad-2 input takes the blue
                             // seat, the same law the WASD keys obey, chime and all.

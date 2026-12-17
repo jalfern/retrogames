@@ -410,6 +410,15 @@ S4 (the second dragon, #2807):
   Attract stays quiet; the opening movie runs on its own voices and the theme
   drops when the street opens.
 
+#8093 the heavy landing (QA) — the giants answer their own weight: a
+knockdown on the heavy family (`CFG.knock.mass` >= 1.45 — abobo, zack, jack,
+roper, mibobo) pushes a `thud_heavy` event; the carriers and small fry (duel
+and below) stay silent, the line authored off the mass table. The shell answers
+with a low square thud, a shake bump and a 4-tick hit-stop — shell state only,
+never `gs` (the #2857 juice-law pin holds; the exposed `tick` steps the sim
+directly, so replays are untouched). `ddragoncheck` pins the mass line, the
+silent street and the hash parity of identical heavy landings.
+
 ## Controls
 
 Arrows walk (UP/DOWN = depth) · SPACE jump · X kick · Z punch · ? ops card.
