@@ -48,6 +48,11 @@
 //      the engine refuses `slice` without `--run` or without `--quality`,
 //      refuses a hand-written body meta block without the run line, and every
 //      slice it does file names its run.
+//   11. #8353: PR-shaped open items are not slices — two PR-shaped items
+//      carrying the squad label must not collide as lane '?', the shelf count
+//      stays honest beside them, and a filing with a free lane + distinct
+//      area + valid quality/run must be ACCEPTED while the real refusals
+//      (lane law, area law) still fire on real slices.
 //
 // The fixture proofs run everywhere (CI-safe: no gh, no store needed). The
 // live proofs skip themselves when no store exists. Proven able to fail:
@@ -61,9 +66,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { isOpenIssue } from './lib/lanes.mjs';
 import {
     QUALITIES, checkSliceInvariants, normalizeQuality, parsePlan, parseSliceMeta,
-    readFixtureIssues, renderSliceMeta, sliceMetaErrors,
+    readFixtureIssues, renderSliceMeta, sliceMetaErrors, writeFixtureIssues,
 } from './lib/squadplan.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -407,6 +413,50 @@ try {
     }
 }
 
+// ---------- 11. #8353: PR-shaped items are not slices ----------
+// The REST issues endpoint serves open PRs with the squad label too; a PR
+// carries no <!-- squad-slice --> meta, so the old reader mapped it to lane
+// '?' — and two '?'s collided, refusing EVERY filing (pass 22, lane mini:
+// #8334 × #8229 red the live leg and blocked the director's own filings).
+// Proof it can fail: drop isOpenIssue from listSlices' filter — the filing
+// below reds on the '?' collision (the live leg is the same shape).
+{
+    const prStore = mkdtempSync(join(tmpdir(), 'directorcheck-pr-'));
+    try {
+        const initR = run(['init', '--game', 'pr-city', '--replan-hours', '4', '--lanes', 'c,d', '--formed', '--store', prStore]);
+        ok(initR.status === 0, `init must succeed: ${initR.stderr}`);
+        const prGame = join(prStore, 'pr-city');
+        // two PR-shaped open items with the squad label — the exact shape
+        // #8334/#8229 have on the live repo: no meta block, pull_request key
+        const fx = readFixtureIssues(prGame);
+        fx.issues.push(
+            { number: 8334, title: 'PR-shaped A: gate-blocked stage select', body: 'a PR body with no slice meta', labels: ['squad:pr-city'], state: 'open', pull_request: { url: 'https://api.github.com/repos/jalfern/retrogames/pulls/8334' } },
+            { number: 8229, title: 'PR-shaped B: the linker WIP', body: 'another PR body, no meta', labels: ['squad:pr-city'], state: 'open', pull_request: { url: 'https://api.github.com/repos/jalfern/retrogames/pulls/8229' } },
+        );
+        writeFixtureIssues(prGame, fx);
+        // the honest shelf: two PR-shaped items, zero real slices → 0/2 and
+        // no lane '?' anywhere in the print (the old reader said 2/4-style
+        // unheld slices with two '?' lanes)
+        const st = run(['status', '--game', 'pr-city', '--store', prStore, '--issues']);
+        ok(st.status === 0 && /shelf=0\/2/.test(st.stdout) && !/lane \?/.test(st.stdout),
+            `status must read PR-shaped items as no-ones slices (shelf=0/2, no lane '?'), got: ${st.stdout}${st.stderr}`);
+        // a filing with a free lane + distinct area + valid quality/run is
+        // ACCEPTED despite the two PR-shaped open items
+        const s1 = run(['slice', '--game', 'pr-city', '--lane', 'c', '--quality', 'tricks and combos', '--area', 'rails-and-grinding', '--run', 'rail', '--title', 'SLICE PR CITY: filed past the PRs', '--store', prStore, '--issues']);
+        ok(s1.status === 0 && /SLICE #\d+ filed/.test(s1.stdout),
+            `a filing must be ACCEPTED with two PR-shaped open items, got ${s1.status}: ${s1.stdout}${s1.stderr}`);
+        // the real refusals still fire on real slices — the laws did not move
+        const s2 = run(['slice', '--game', 'pr-city', '--lane', 'c', '--quality', 'camera', '--area', 'camera-rig', '--run', 'rail', '--title', 'SLICE PR CITY: second for lane c', '--store', prStore, '--issues']);
+        ok(s2.status !== 0 && /refused/.test(s2.stderr) && /lane/.test(s2.stderr),
+            `the lane law must still refuse a second slice for lane c, got ${s2.status}: ${s2.stdout}${s2.stderr}`);
+        const s3 = run(['slice', '--game', 'pr-city', '--lane', 'd', '--quality', 'park', '--area', 'RAILS and grinding', '--run', 'flat', '--title', 'SLICE PR CITY: same area again', '--store', prStore, '--issues']);
+        ok(s3.status !== 0 && /refused/.test(s3.stderr) && /area/.test(s3.stderr),
+            `the area law must still refuse a duplicate area (normalized), got ${s3.status}: ${s3.stdout}${s3.stderr}`);
+    } finally {
+        rmSync(prStore, { recursive: true, force: true });
+    }
+}
+
 // ---------- 6/7. live proofs where a store exists ----------
 const liveFlag = process.argv.includes('--live');
 const storeRoot = process.env.FORGE_SQUADS || join(process.env.HOME || '~', 'Dev', 'forge-squads');
@@ -426,7 +476,9 @@ if (liveGames.length) {
         const label = `squad:${game}`;
         const out = gh([`repos/jalfern/retrogames/issues?state=open&labels=${encodeURIComponent(label)}&per_page=100`]);
         if (out === null) { notes.push(`live: gh unavailable for ${game} — live re-proof skipped for it`); continue; }
-        const slices = JSON.parse(out || '[]').map((i) => {
+        // #8353: this leg reads gh directly — drop the PR-shaped items with
+        // the engine's own predicate (listSlices filters them there).
+        const slices = JSON.parse(out || '[]').filter(isOpenIssue).map((i) => {
             const m = parseSliceMeta(i.body) || {};
             return { number: i.number, lane: m.lane || '?', area: m.area || '?' };
         });
@@ -507,4 +559,4 @@ if (fails.length) {
     for (const f of fails) console.error(`  ✗ ${f}`);
     process.exit(1);
 }
-console.log('directorcheck: OK — #7558 done-whens proven (one slice per lane, one area per slice, no game-code change) + #7806 (one hat at a time, pulse reports both states) + #8295 (shelf rule, wait stamp, daily sheet)');
+console.log('directorcheck: OK — #7558 done-whens proven (one slice per lane, one area per slice, no game-code change) + #7806 (one hat at a time, pulse reports both states) + #8295 (shelf rule, wait stamp, daily sheet) + #8353 (PR-shaped items are not slices)');

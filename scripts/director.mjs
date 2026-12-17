@@ -48,7 +48,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { parseRegistry } from './lib/idle.mjs';
-import { shelfOpen } from './lib/lanes.mjs';
+import { isOpenIssue, shelfOpen } from './lib/lanes.mjs';
 import {
     DIRECT_LOCK_MS, QUALITIES, checkSliceInvariants, dirWords, directorOf, norm, normArea, normalizeQuality,
     parsePlan, parseSliceMeta, passState, readFixtureIssues, readPlan, readSquadJson,
@@ -153,8 +153,14 @@ function registryEntry(game) {
 // objects the pulse prints — one list, two readers.
 function listSlices(slug, { fixture, root }) {
     const label = `squad:${slug}`;
-    const issues = fixture ? readFixtureIssues(root).issues.filter((i) => i.state === 'open' && (i.labels || []).includes(label))
-        : ghOpenByLabel(label);
+    // #8353: the REST issues endpoint serves open PRs alongside issues (a PR
+    // item carries a `pull_request` key), and a PR has no slice-meta block —
+    // the old reader mapped two of them (#8334 × #8229) to lane '?' and the
+    // two '?'s collided, refusing EVERY filing. The filter lives HERE, not in
+    // ghOpenByLabel, so the fixture path shares the same law: one predicate
+    // (isOpenIssue — the planner's own), two readers, they never disagree.
+    const issues = (fixture ? readFixtureIssues(root).issues : ghOpenByLabel(label))
+        .filter((i) => isOpenIssue(i) && (i.labels || []).includes(label));
     return issues.map((i) => {
         const meta = parseSliceMeta(i.body) || {};
         return { number: i.number, title: i.title || '', labels: i.labels || [], lane: meta.lane || '?', quality: meta.quality || '?', area: meta.area || '?', run: meta.run || '' };
