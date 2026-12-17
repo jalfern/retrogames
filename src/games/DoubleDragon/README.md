@@ -391,6 +391,24 @@ S4 (the second dragon, #2807):
   movie), and the hash carries the grip (bit + knees), the chain (+ window),
   the flight's history, and the spin and the butt (each an explicit mix — an
   8-char state name cannot ride the generic mix) — same pixel, different future.
+- **The music under the fight (#8324)**: three ORIGINAL beds ride the
+  AudioController MUSIC table — "WALNUTS STREET" (the E-Phrygian hook for the
+  plain brawl), "THE CLOSER" (a quarter faster, the E–Bb tritone taunt for the
+  named man's walk-in) and "THE RESCUE" (the fight's E minor opens to its
+  relative major for the ending run). Header law: every bed is synthesized new
+  work — never a transcription of the cabinet's theme (the
+  joust/marble/contra/rtype precedent). The law is pure: `bedFor(gs)` in
+  sim.js names the bed from the live state every tick — null = silence (the
+  movie, the clear banner and the game over own their own voices), the closer
+  set is the wave tables' own (#7354's law made checkable), and his fall holds
+  the boss bed until the field is truly clean. The shell director only notices
+  the change, so the shift lands on the walk-in frame itself; the bed is shell
+  state — it never enters `gs` and the stateHash stays byte-stable. The
+  clear jingle owns the clear beat (the director names silence while the
+  banner reads); pause ducks the bus to 0.15 (#3047's law) and unmount stops
+  the bed (#2336's law).
+  Attract stays quiet; the opening movie runs on its own voices and the theme
+  drops when the street opens.
 
 ## Controls
 
@@ -805,9 +823,20 @@ of nightly 44762398189).
   grounded-only, the spin is air-only). The head-butt is the double-tap: two
   presses of one direction inside 13 ticks, the crown's forward window,
   knockdown; the grip outranks it. The close play is whole.
-- **OPEN — no music under the fight**: the cabinet plays its theme and shifts the
-  music when a boss walks in; ours is synthesized effects only (AudioController
-  tones), so every brawl, duel and the ending run in silence.
+- **CLOSED by #8324 — no music under the fight**: the cabinet plays its theme
+  and shifts the music when a boss walks in; ours was synthesized effects only
+  (AudioController tones), so every brawl, duel and the ending run in silence.
+  **STRUCK — shipped (#8324, branch `forge/dd-music`)**: three ORIGINAL beds
+  now ride under the fight — "WALNUTS STREET" for the plain brawl, "THE
+  CLOSER" the frame a named man walks in (his fall holds it until the field is
+  clean), and "THE RESCUE" for the ending run. The pure `bedFor(gs)` law names
+  the bed from the live state every tick; the director only notices the change,
+  the clear jingle owns the clear beat, pause ducks the bus, and the bed never
+  enters `gs` (the hash stays byte-stable). The opening movie stays silent —
+  the theme drops when the street opens. Pinned by ddragoncheck: the table,
+  the originals promise, every branch of the law, the closer set against the
+  wave tables' own, and a browser leg that reads the ENGINE playing each bed
+  off the live cabinet.
 
 - **CLOSED by #7354 — the street closed without the arcade's boss** (scout #7294,
   2026-12-14):

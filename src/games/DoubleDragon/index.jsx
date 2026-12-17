@@ -14,7 +14,7 @@ import { initAutoRecord, askConsent, beginRun, endRun, startBusy, setStartBusy }
 import { slotPad, slotActive, connectedSlots } from '../../utils/onePad'
 import { rumble, rumbleSlot } from '../../components/gamepadMap'
 import { p2Merge, p2Seat, isReSeat } from './p2pad.js'
-import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, enterStage3, enterStage4, INTRO, endIntro, TIP, TIP_TOUCH, continueRun, WAVES_S3 } from './sim.js'
+import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, enterStage3, enterStage4, INTRO, endIntro, TIP, TIP_TOUCH, continueRun, WAVES_S3, bedFor } from './sim.js'
 import { drawBackground, drawBilly, drawJimmy, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, PROPS_SITE, PROPS_FACTORY, drawHud, drawBanner, drawContinue, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
 
 const SIM_MS = 1000 / 60
@@ -440,6 +440,27 @@ export default function DoubleDragon() {
             } else dripCycle = -1
         }
 
+        // #8324: the cabinet's music law — the theme rides under the fight,
+        // shifts when a named closer walks in, lifts for the ending run.
+        // bedFor (sim.js) names the bed from the live state every tick; the
+        // director only notices the change, so the shift lands on the walk-in
+        // frame itself. The bed is shell state — it never enters gs, and
+        // stateHash stays byte-stable (#2863's law). Attract stays quiet; the
+        // movie runs on its own voices; the clear jingle owns the clear beat
+        // (the director names silence while the banner reads).
+        let bedNow = null
+        const music = () => {
+            if (screen !== 'play') {
+                if (bedNow) { audioController.stopMusic(); bedNow = null }
+                return
+            }
+            const want = bedFor(gs)
+            if (want === bedNow) return
+            bedNow = want
+            if (want) audioController.startMusic(want)
+            else audioController.stopMusic()
+        }
+
         const simPad = () => {
             const pad = { left: keys.l, right: keys.r, up: keys.u, down: keys.d, a: keys.j || jumpQ, b: keys.k || kickQ, punch: keys.p || punchQ }
             jumpQ = kickQ = punchQ = false
@@ -504,6 +525,7 @@ export default function DoubleDragon() {
             step(gs, pad, p2)
             drain()
             ambience()
+            music()
             if (screen === 'play') {
                 // #1712 S2: bank exactly what THIS tick consumed (attract demo
                 // ticks never enter a take), and latch the drop-in tick for the
@@ -659,7 +681,7 @@ export default function DoubleDragon() {
 
         const onDown = (e) => {
             const code = e.shiftKey && e.code === 'Slash' ? 'Question' : e.code
-            if (code === 'Question') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current); return }
+            if (code === 'Question') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current); audioController.setMusicLevel(pausedRef.current ? 0.15 : 1); return }   // #8324: the bed steps back while the help reads (#3047's law)
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault()
             if (screen === 'attract') { humanStart(); return }
             if (screen === 'over') { if (performance.now() - overAt > 900) endTo('attract'); return }
@@ -746,6 +768,8 @@ export default function DoubleDragon() {
             window.__ddTest = {
                 probe: () => ({
                     screen, tick: gs.tick, x: +gs.billy.x.toFixed(2), y: gs.billy.y, z: +gs.billy.z.toFixed(2),
+                    bed: bedNow,   // #8324: the music legs read the bed the director names
+                    music: { ...audioController._musicState(), bed: bedNow },   // #7730's law: the bed is OBSERVABLE — engine truth beside the director's name
                     cam: Math.round(gs.camX * 100) / 100,   // #2877: pixel legs need the screen mapping
                     lives: gs.billy.lives, score: gs.score, weapon: gs.billy.weapon,
                     chain: gs.chain, chainT: gs.chainT,   // #2882: chain legs read the streak
@@ -1047,6 +1071,7 @@ export default function DoubleDragon() {
 
         return () => {
             unexposeFeedbackState()
+            audioController.stopMusic() // #8324: the bed belongs to this mount, not the tab (#2336's law)
             endRun() // #1711: an unmount mid-run ends the take (no-op when idle)
             if (import.meta.env.DEV) { if (window.__ddTest) delete window.__ddTest; unexposeGame(); unmountDbg() }
             window.removeEventListener('keydown', onDown)
@@ -1059,7 +1084,7 @@ export default function DoubleDragon() {
         }
     }, [])
 
-    const handleResume = () => { pausedRef.current = false; setPaused(false) }
+    const handleResume = () => { pausedRef.current = false; setPaused(false); audioController.setMusicLevel(1) }   // #8324: the bed comes back with the fight
 
     return (
         <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>

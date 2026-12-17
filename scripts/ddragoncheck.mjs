@@ -46,7 +46,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, TIP, continueRun, makeTable, WEAPON_HASH } from '../src/games/DoubleDragon/sim.js'
+import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, TIP, continueRun, makeTable, WEAPON_HASH, bedFor, CLOSERS } from '../src/games/DoubleDragon/sim.js'
 import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
@@ -3206,6 +3206,89 @@ console.log('p2 pad seat (#2860)')
         src.includes("mix(p.state === 'spinkick' ? 1 : 0)") && src.includes("mix(p.state === 'headbutt' ? 1 : 0)"), 'hash bits')
 }
 
+// --------------------------------------------- #8324 the music under the fight ---
+// The cabinet's music law: three ORIGINAL beds in AudioController's MUSIC
+// table ("WALNUTS STREET", "THE CLOSER", "THE RESCUE"), the pure bedFor law
+// in sim.js, and the shell director that only notices the change. The ears
+// are ears — the browser leg below proves the ENGINE plays what the law
+// names. Node pins what can be pinned without ears: the table, the originals
+// promise, every branch of the law, the closer set against the wave tables'
+// own, and the seam the hash law protects (the bed is shell state — it never
+// enters gs, so stateHash stays byte-stable).
+{
+    const { MUSIC } = await import('../src/utils/AudioController.js')
+    const beds = ['ddStreet', 'ddBoss', 'ddEnd']
+    const tableOk = beds.every((k) => {
+        const t = MUSIC[k]
+        return t && t.step > 0 && t.lead.length === 32 && t.bass.length === 32 && t.perc.length === 32 &&
+            t.lead.every((n) => Number.isInteger(n) && n >= 0 && n <= 108) &&
+            t.bass.every((n) => Number.isInteger(n) && n >= 0 && n <= 108) &&
+            t.perc.every((n) => n === 0 || n === 1 || n === 2)
+    })
+    r.check('#8324 the bed table is sound — three 32-step tracks, MIDI-clean lanes, live steps',
+        tableOk,
+        beds.map((k) => `${k}:${MUSIC[k] ? `${MUSIC[k].lead.length}/${MUSIC[k].bass.length}/${MUSIC[k].perc.length}@${MUSIC[k].step}` : 'MISSING'}`).join(' '))
+    // header law: no transcribed cabinet themes — the mechanical half of the
+    // promise is that these melodies are NEW work, not the shelf's own tracks
+    // re-labeled (the joust/marble/contra/rtype precedent). The ears can check
+    // the idiom; this leg proves the copy didn't happen.
+    const others = Object.entries(MUSIC).filter(([k]) => !beds.includes(k)).map(([, t]) => JSON.stringify(t))
+    const fresh = beds.every((k) => !others.includes(JSON.stringify(MUSIC[k])))
+    r.check('#8324 the beds are originals — no melody is a copy of any bed already on the shelf',
+        fresh, `shelfTracks=${others.length}`)
+    // the closer set IS the wave tables' own (#7354's law made checkable):
+    // every table closes with ONE named man, and every named man walks a table.
+    const tables = [WAVES, WAVES_S2, WAVES_FACTORY, WAVES_S3]
+    const closes = tables.map((t) => t[t.length - 1].spawns.map((s) => s.kind))
+    const tableKinds = tables.flatMap((t) => t.flatMap((w) => w.spawns.map((s) => s.kind)))
+    r.check('#8324 the closer set is the wave tables\' own — every table closes with one named man, and every named man walks a table',
+        closes.every((m) => m.length === 1 && CLOSERS.includes(m[0])) && CLOSERS.every((k) => tableKinds.includes(k)),
+        `closes=${closes.map((m) => m[0]).join(',')} set=${CLOSERS.join(',')}`)
+    // the law itself, every branch, from the sim's own state shapes:
+    const street = makeGame(41)
+    r.check('#8324 bedFor — the plain fight rides the street theme',
+        bedFor(street) === 'ddStreet', `bed=${bedFor(street)}`)
+    const movie = makeGame(42, { intro: true })
+    r.check('#8324 bedFor — the opening movie runs on its own voices: silence under the curtain',
+        bedFor(movie) === null, `bed=${bedFor(movie)}`)
+    const boss = makeGame(43)
+    boss.enemies.push({ kind: 'chief', state: 'walk' })
+    const bossBed = bedFor(boss)
+    boss.enemies[0].state = 'dying'
+    r.check('#8324 bedFor — the named closer shifts the bed, and his fall holds it until the field is clean',
+        bossBed === 'ddBoss' && bedFor(boss) === 'ddBoss', `walk=${bossBed} dying=${bedFor(boss)}`)
+    const allClosers = CLOSERS.every((kind) => {
+        const gs = makeGame(44)
+        gs.enemies.push({ kind, state: 'walk' })
+        return bedFor(gs) === 'ddBoss'
+    })
+    r.check('#8324 bedFor — every named man in the set shifts the bed, not just the champion',
+        allClosers, CLOSERS.join(','))
+    const end = makeGame(45)
+    end.stage = 4
+    end.marian = { x: 912, y: 170, freed: false, cuts: 0, cutT: 0, cheer: 0 }
+    end.waveIdx = WAVES_S3.length
+    end.enemies.length = 0
+    const ropes = bedFor(end)
+    end.marian.freed = true
+    r.check('#8324 bedFor — the ropes lift the ending bed, and the cheer keeps it until the banner',
+        ropes === 'ddEnd' && bedFor(end) === 'ddEnd', `ropes=${ropes} cheer=${bedFor(end)}`)
+    const cleared = makeGame(46)
+    cleared.mode = 'clear'
+    r.check('#8324 bedFor — the clear banner hands the beat to the clear jingle: silence',
+        bedFor(cleared) === null, `bed=${bedFor(cleared)}`)
+    r.check('#8324 every bed the law names resolves in the engine (cross-file contract)',
+        beds.every((k) => !!MUSIC[k]), beds.join(','))
+    // the hash law: the bed is presentation OUTSIDE the sim — gs never holds
+    // it, so a run hashes byte-identical with or without the music (the
+    // #3047 referee law's shape, pinned where it lives).
+    const simSrc = readFileSync(SIM, 'utf8')
+    const idxSrc = readFileSync(join(ROOT, 'src/games/DoubleDragon/index.jsx'), 'utf8')
+    r.check('#8324 the bed never enters the sim — gs stays clean and the director keeps bedNow as shell state (#2863\'s law)',
+        !simSrc.includes('gs.bed') && idxSrc.includes('let bedNow = null') && !idxSrc.includes('gs.bed'),
+        'no gs.bed in sim or shell; bedNow lives in the director')
+}
+
 // ------------------------------------------------------------- the mutants ---
 if (MUTANT) {
     const src = readFileSync(SIM, 'utf8')
@@ -4051,6 +4134,20 @@ if (MUTANT) {
                 for (let i = 0; i < 8; i++) mod.step(gs, {})
                 return z.state === 'dying' && j.fury === 0
                     ? 'HARM NAMED: one twin falls and the other stands calm — the pair\'s answer has no legs: the fury (faster on the feet, a shorter read, a shorter rest) is the twins\' whole reason to walk as a pair, and without it the second twin is mown down at the same pace as the first, and the yard never hears the growl under the ko'
+                    : null
+            },
+        },
+        {
+            // #8324: the bed law goes deaf — the state never names a bed, so
+            // no bed ever starts and the cabinet ships silent under the fight.
+            name: 'bed-deaf',
+            anchor: "export function bedFor(gs) {\n    if (!gs || gs.mode !== 'play') return null",
+            plant: "export function bedFor(gs) {\n    if (true) return null /* MUTANT(bed-deaf): the state never names a bed — the fight ships silent */\n    if (!gs || gs.mode !== 'play') return null",
+            harm: async (mod) => {
+                const gs = mod.makeGame(47)
+                const bed = mod.bedFor(gs)
+                return bed === null
+                    ? 'HARM NAMED: bedFor answers silence for the plain street fight — no bed ever starts, the closer walk-in never shifts, the ending never lifts: #8324\'s music ships dead and the cabinet runs mute under the fight'
                     : null
             },
         },
@@ -5721,6 +5818,61 @@ const defuseConsent = async (page) => {
         seated && handed && reseated && b.join >= 1 && b.back >= 1 && b.joinAgain === 0,
         `join=${b.join} back=${b.back} joinAgain=${b.joinAgain}`)
     r.check('#3007 shout-grammar leg clean: zero page errors', errs.length === 0, errs.join(' | ') || 'clean')
+    await page.close()
+}
+
+// ------------------------- #8324 browser leg: the bed rides under the fight ---
+// The director names the bed (probe().bed) and the ENGINE plays it
+// (probe().music — #7730's law: the bed is observable). One page, four
+// shifts: the street theme with the seat, the champion's walk-in, the
+// hideout's Willy, and the ropes — each read off the live cabinet, with the
+// engine's own truth (playing + track) beside the director's name.
+{
+    const page = await openGame(browser, { url: `${BASE}/double-dragon?solo=1`, hook: '__ddTest', wait: 600 })
+    const errs = []
+    page.on('pageerror', (e) => errs.push(e.stack || e.message))
+    await page.keyboard.press('Space')
+    await defuseConsent(page)
+    // start() takes the #2891 idiom straight to the street — no movie, so the
+    // theme drops on the first play frame and the bed is the fight's breath.
+    await page.evaluate(() => window.__ddTest.start())
+    const waitOr = async (fn, ms) => {
+        try { await page.waitForFunction(fn, null, { timeout: ms }); return true } catch { return false }
+    }
+    const streetBed = await waitOr(() => {
+        const p = window.__ddTest.probe()
+        return p.bed === 'ddStreet' && p.music.playing && p.music.track === 'ddStreet'
+    }, 8000)
+    r.check('#8324 browser: the street bed rides under the fight — ddStreet named AND playing in the engine',
+        streetBed, streetBed ? 'ddStreet playing' : 'timeout — no street bed')
+    // the closer's walk-in: the champion announces himself and the bed shifts
+    // on the spawn frame (#7354's law gets its shift).
+    await page.evaluate(() => window.__ddTest.setup({ chief: true }))
+    const bossBed = await waitOr(() => {
+        const p = window.__ddTest.probe()
+        return p.bed === 'ddBoss' && p.music.track === 'ddBoss'
+    }, 8000)
+    r.check('#8324 browser: the closer shifts the bed — the champion\'s walk-in revokes to ddBoss',
+        bossBed, bossBed ? 'ddBoss playing' : 'timeout — no shift')
+    // the hideout's true closer: Willy, the magazine — same shift, fourth chapter.
+    await page.evaluate(() => window.__ddTest.setup({ willy: true }))
+    const willyBed = await waitOr(() => {
+        const p = window.__ddTest.probe()
+        return p.bed === 'ddBoss' && p.music.track === 'ddBoss'
+    }, 8000)
+    r.check('#8324 browser: the hideout closer holds the boss bed — Willy walks in on ddBoss',
+        willyBed, willyBed ? 'ddBoss playing' : 'timeout — no shift')
+    // the ropes: clear the yard's last wave and the ending bed lifts — the
+    // wave clears, rescueReady reads the table's length, the cheer runs under
+    // ddEnd until the banner hands the beat to the clear jingle.
+    await page.evaluate(() => window.__ddTest.setup({ clearEnemies: true }))
+    const endBed = await waitOr(() => {
+        const p = window.__ddTest.probe()
+        return p.bed === 'ddEnd' && p.music.track === 'ddEnd'
+    }, 8000)
+    r.check('#8324 browser: the ropes lift the ending bed — the cleared yard runs under ddEnd',
+        endBed, endBed ? 'ddEnd playing' : 'timeout — no lift')
+    r.check('#8324 music leg clean: zero page errors', errs.length === 0, errs.join(' | ') || 'clean')
     await page.close()
 }
 
