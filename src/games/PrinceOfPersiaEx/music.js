@@ -3,7 +3,8 @@
 // (`trackFor`) and the hour's anxiety as tempo (`stepFor`). The beds live in
 // AudioController's MUSIC — original melodies in the Hijaz mode (D Eb F# G A
 // Bb C#) composed for this build: the dungeon drip, the throne room, the
-// vizier's grind, and (#8276) the lair's chase. Stage 5 slice 1 wakes the
+// vizier's grind, (#8276) the lair's chase, and (#8431) the full score — a
+// bed of its own for every court between the two. Stage 5 slice 1 woke the
 // third: `popJaffar` plays while the vizier stands between the prince and
 // the door (trackFor's vizier law, ported from the rebuild). No DOM, no
 // audio calls here — the component reads the decisions and applies them.
@@ -24,14 +25,27 @@ export function stepFor(clock, base) {
     return base
 }
 
+// #8431: the full score — a bed of its own for every court. The dungeon drip
+// keeps the night court (the run's home voice, zero regression); the throne
+// room keeps the throne; courts 1–10 answer their own place — the terrace's
+// air, the post's march, the glass's shimmer, the walk's tiptoe, the span's
+// fragile leaps, the lair's dread, the mouse's scurry, the chomper's pacing,
+// the gallery's paired taps, the no-escape press. Seated by levelIndex; the
+// standing laws below still outrank every bed.
+export const COURT_BEDS = [
+    'pop', 'popMoon', 'popGuard', 'popGlass', 'popSpike', 'popSpan',
+    'popLair', 'popMouse', 'popChomper', 'popGallery', 'popNoEscape',
+]
+
 // the bed for a moment: silence on the attract and on the death / end cards
 // (the original drops to silence when you die; the fanfare outranks the bed),
 // the vizier's theme while Jaffar stands between the prince and the door
 // (stage 5 slice 1, the rebuild's law verbatim: same room, within eight
 // tiles), the lair's chase while the shadow hunts in the merge court
 // (#8276), the throne room for the run's last court once he falls — and the
-// dungeon drip everywhere else. Status-keyed like the brother's, in EX's own
-// vocabulary ('won', not 'win').
+// court's own bed everywhere else (#8431; the dungeon drip for the night
+// court). Status-keyed like the brother's, in EX's own vocabulary ('won',
+// not 'win').
 export function trackFor(g) {
     if (!g || g.status === 'won' || g.status === 'lost' || g.status === 'dying') return null
     const vizier = (g.guards || []).some((q) => !q.dead && q.boss && q.room === g.room &&
@@ -44,7 +58,8 @@ export function trackFor(g) {
     // the chase is the shadow's, but the hunt is his.
     if (g.level && g.level.merge && g.shadow && !g.shadow.dead &&
         g.tick > g.shadow.bornAt + CFG.SHADOW_DELAY) return 'popChase'
-    return g.levelIndex === LEVEL_COUNT - 1 ? 'popThrone' : 'pop'
+    if (g.levelIndex === LEVEL_COUNT - 1) return 'popThrone'
+    return COURT_BEDS[g.levelIndex] || 'pop'
 }
 
 // #7595: the bed ducks under the sword clash — the brother's #2667 held duel
