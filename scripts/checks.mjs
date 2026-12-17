@@ -340,6 +340,9 @@ export const MANUAL_CHECKS = [
   // seat: npm run criticcheck. Promote to CORE.checks once it has proven
   // itself on the Studios (the park comment above is the promotion law).
   "scripts/criticcheck.mjs",
+  // #8347: the critic key-leak gate — Node builtins only, dead-port fetch,
+  // no install or dev server; advisory from the lane: npm run critickeycheck.
+  "scripts/critickeycheck.mjs",
   "scripts/cometdrifthdcheck.mjs",
   // #7660: COMET DRIFT HD cup-mode gate (browser-driven; needs the dev
   // server); advisory from the lane: npm run cometdrifthdcupcheck.
