@@ -1044,8 +1044,8 @@ function paintBoard(g, w, h, read, area = 1) {
 
 // buildSeaMesh(sea): the water. The vertex shader carries SEA_GLSL verbatim
 // (sea.js owns the formula; skyhookcheck pins this source against it), and
-// the fragment grades trough-to-crest, adds moon glitter, fresnel sky and
-// broken-edge crest foam.
+// the fragment mirrors the sky gradient off every swell face, adds trough/
+// crest relief, a two-lobe moon glitter and swell-aligned crest foam.
 export function buildSeaMesh(sea) {
     const uniforms = THREE.UniformsUtils.merge([
         THREE.UniformsLib.fog,
@@ -1061,6 +1061,8 @@ export function buildSeaMesh(sea) {
             uShallow: { value: new THREE.Color(PALETTE.shallow) },
             uFoam: { value: new THREE.Color(PALETTE.foam) },
             uSky: { value: new THREE.Color(PALETTE.skyHorizon) },
+            uSkyZen: { value: new THREE.Color(PALETTE.skyZenith) },
+            uSwell: { value: new THREE.Vector2(Math.cos(sea.comps[0].dir), Math.sin(sea.comps[0].dir)) },
             uMoon: { value: new THREE.Color(PALETTE.moon) },
             uMoonDir: { value: MOON_DIR.clone() },
             uFoamLo: { value: 0.55 },
@@ -1103,6 +1105,8 @@ export function buildSeaMesh(sea) {
             uniform vec3 uShallow;
             uniform vec3 uFoam;
             uniform vec3 uSky;
+            uniform vec3 uSkyZen;
+            uniform vec2 uSwell;
             uniform vec3 uMoon;
             uniform vec3 uMoonDir;
             uniform float uFoamLo;
@@ -1147,19 +1151,48 @@ export function buildSeaMesh(sea) {
                 // crest tops at every rung of the ladder instead of clipping
                 // half the sea at the top rung.
                 float cn = fh / max(0.001, uAmpMax);
-                float diff = max(dot(n, uMoonDir), 0.0);
-                vec3 base = mix(uDeep, uShallow, clamp(cn * 0.5 + 0.5, 0.0, 1.0));
-                vec3 col = base * (0.44 + 0.56 * diff);
-                vec3 hf = normalize(uMoonDir + v);
-                col += uMoon * pow(max(dot(n, hf), 0.0), 45.0) * 0.9;
+                // The night sea reads by MIRRORING the sky (#8307 gap 3): every
+                // swell face tilts and samples its own band of the sky gradient,
+                // so the swell shows as light-and-dark bands instead of a black
+                // void with foam freckles dropped on it.
+                vec3 r = reflect(-v, n);
+                float ry = clamp(r.y, 0.0, 1.0);
+                vec3 skyRefl = mix(uSky, uSkyZen, ry * ry);
                 float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-                col = mix(col, uSky, fr * 0.5);
-                float nz = vnoise(vWorld.xz * 0.8);
-                float foam = smoothstep(uFoamLo, uFoamHi, cn + (nz - 0.5) * 0.6)
-                           * (0.35 + 0.65 * uStorm);
-                col = mix(col, uFoam, foam * 0.85);
+                // body water: troughs sink darker, crests lift, moon-side faces
+                // catch more — the three together give the swell its relief
+                vec3 base = mix(uDeep, uShallow, clamp(cn * 0.5 + 0.5, 0.0, 1.0));
+                base *= 0.72 + 0.28 * smoothstep(-0.8, 0.8, cn);
+                float diff = max(dot(n, uMoonDir), 0.0);
+                vec3 col = base * (0.5 + 0.5 * diff);
+                // a standing sky ambient under the fresnel mix: at steep view
+                // angles the fresnel term vanishes and body colour alone is a
+                // black void, but the reflected sky still varies with swell tilt
+                // (flat water mirrors the dark zenith, tilted faces the brighter
+                // horizon band), so the ambient keeps the relief reading under
+                // the ship. Under the mix, so grazing angles stay pure sky.
+                col += skyRefl * 0.3;
+                col = mix(col, skyRefl, clamp(fr * 0.9, 0.0, 0.9));
+                // moon glitter: a tight core plus a wide sheen lobe, so the
+                // swell faces toward the moon's azimuth carry a path, not a
+                // pinhole
+                vec3 hf = normalize(uMoonDir + v);
+                float ndh = max(dot(n, hf), 0.0);
+                col += uMoon * (pow(ndh, 45.0) * 0.9 + pow(ndh, 10.0) * 0.16);
+                // foam: crest caps stretched ALONG the main swell — windrows,
+                // not snow. Cross-swell frequency is high, along-swell low.
+                vec2 q = vec2(dot(vWorld.xz, uSwell), dot(vWorld.xz, vec2(-uSwell.y, uSwell.x)));
+                float nz = vnoise(vec2(q.x * 0.22, q.y * 1.6));
+                float foam = smoothstep(uFoamLo, uFoamHi, cn + (nz - 0.5) * 0.3)
+                           * (0.3 + 0.7 * uStorm);
+                col = mix(col, uFoam, foam * 0.8);
                 gl_FragColor = vec4(col, 1.0);
                 #include <fog_fragment>
+                // The sea writes its own colour (ShaderMaterial, no built-in
+                // output chunk): without this the linear palette values land in
+                // the 8-bit buffer raw and the whole water reads as a black
+                // void (#8307 gap 3 — deep 0x081c28 is 0.002..0.02 in linear).
+                #include <colorspace_fragment>
             }
         `,
     })
