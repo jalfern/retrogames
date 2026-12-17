@@ -300,6 +300,10 @@ void main(){
     // animated from waterTime in draw(), cleared per screen in disposeScreen.
     const foamStrips = []
     const glintStrips = []
+    // #8268 ripple rings: one expanding ring per glint, thrown at the glint's
+    // peak in draw() — the shimmer reads as an event on the water. Cleared per
+    // screen in disposeScreen, like the strips above. Render-only.
+    const rippleRings = []
     // #7844 pond-life pass: per-tile water clones (each crests on its own
     // phase, so the surface never slides as one slab), the gliding sun sheen,
     // and the live pond bbox (frame pixels, for the harness) — all cleared
@@ -553,7 +557,17 @@ void main(){
                 // #7844: a paler tint — under the diorama's dim light the old
                 // '#9fc8e8' multiplied down to a dark-teal slab; water should
                 // read as water even at chase distance.
-                if (ch === '~') m.material.color.set('#c6e4f5')
+                // #8268: region tints + body lift. The snowline (#7752) wears
+                // its own cold light but its ponds followed the vale's global
+                // tint — cold-country water now wears a colder, deeper blue.
+                // And the pale tint still multiplied down to navy at chase
+                // distance: a faint emissive of the water's own hue keeps the
+                // interior reading between glides instead of sitting dark.
+                // Render-only: the sim, solver and bot never see render state.
+                if (ch === '~') {
+                    m.material.color.set(snow ? '#a9cbe2' : '#d9eefb')
+                    m.material.emissive.set(snow ? '#12202b' : '#16252f')
+                }
                 if (ch === '~') {
                     // #7844 pond-life pass: each water tile wears its own clone
                     // of the water texture with a seeded phase, so draw() drifts
@@ -709,6 +723,10 @@ void main(){
         // 5-13u slivers at opacity 0 half the time vanished into the tile.
         if (waterBox && T('glint')) {
             const rndG = lcg(seedOf(id + ':glints'))
+            // #8268: the rings' own sizes/lifetimes come from a NEW seeded
+            // stream (':ripples'), so the ':glints' sequence above and the
+            // sim's seedN order never shift. Render-only.
+            const rndR = lcg(seedOf(id + ':ripples'))
             const gw = waterBox.x1 - waterBox.x0, gh = waterBox.y1 - waterBox.y0
             for (let i = 0; i < 9; i++) {
                 const gm = new THREE.Mesh(new THREE.PlaneGeometry(8 + rndG() * 10, 2.4),
@@ -718,6 +736,19 @@ void main(){
                 gm.position.set(FX(gx), gy, -0.45)
                 screenGroup.add(gm)
                 glintStrips.push({ mesh: gm, x: gx, y: gy, sp: 0.4 + rndG() * 0.7, amp: 4 + rndG() * 8, ph: rndG() * Math.PI * 2, ph2: rndG() * Math.PI * 2 })
+                // #8268 ripple rings: one ring per glint, opened at the
+                // glint's peak in draw() and travelled out from its live
+                // position — the sparkle finally reads as cause and effect.
+                // Sits a hair above the glint (-0.43 vs -0.45) so the ring
+                // draws over the dash it came from.
+                if (T('ripple')) {
+                    const rm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+                        new THREE.MeshBasicMaterial({ map: T('ripple'), transparent: true, depthWrite: false, opacity: 0 }))
+                    rm.position.set(FX(gx), gy, -0.43)
+                    rm.visible = false
+                    screenGroup.add(rm)
+                    rippleRings.push({ mesh: rm, base: 2.5 + rndR() * 2, grow: 6 + rndR() * 5, life: 1.2 + rndR() * 0.6, op: 0.5 + rndR() * 0.25 })
+                }
             }
         }
         // #7752 snowline: 24 flakes drift down the whole frame on snow screens.
@@ -869,6 +900,7 @@ void main(){
         grassTiles.length = 0
         foamStrips.length = 0
         glintStrips.length = 0
+        rippleRings.length = 0
         waterTiles.length = 0
         sheen = null
         waterBoxLive = null
@@ -1542,6 +1574,26 @@ void main(){
             // dashes some shimmer is always on the water, never all-dark
             gp.mesh.material.opacity = env > 0 ? 0.15 + env * env * 0.75 : 0
         }
+        // #8268 ripple rings: each glint's sine envelope peaks once per cycle;
+        // at the peak its ring opens at the glint's live position and travels
+        // out, fading — the shimmer reads as cause and effect (a sparkle tied
+        // to the water) instead of decoration. Phase-locked to the glint's own
+        // envelope (same 1.3 + ph2, peak at sin = 1), render clock, so it
+        // survives ?lite=1 like the foam and glints above.
+        const TAU = Math.PI * 2
+        for (let i = 0; i < glintStrips.length; i++) {
+            const gp = glintStrips[i], rg = rippleRings[i]
+            if (!rg) continue
+            const since = ((((waterTime * 1.3 + gp.ph2 - Math.PI / 2) % TAU) + TAU) % TAU) / 1.3
+            const p = since / rg.life
+            if (p >= 1) { rg.mesh.visible = false; rg.mesh.material.opacity = 0; continue }
+            rg.mesh.visible = true
+            rg.mesh.position.x = gp.mesh.position.x
+            rg.mesh.position.y = gp.mesh.position.y
+            const s = rg.base + p * rg.grow
+            rg.mesh.scale.set(s, s, 1)
+            rg.mesh.material.opacity = rg.op * (1 - p) * (1 - p) * Math.min(1, p * 10)
+        }
         // #7752 snowline: flakes fall on a wrapped column (waterTime is in
         // seconds; the ×6 scale turns the 2.5–6.0 design fall into a calm
         // 8–20 s traverse of the 184-unit frame) and sway on a slow sine.
@@ -1645,6 +1697,13 @@ void main(){
                 // blinks. Render state only; the sim never sees it.
                 foam: foamStrips.length,
                 foamOff: foamStrips.slice(0, 8).map(f => +f.tex.offset.x.toFixed(3)),
+                // #8268 ripple probe: one ring per glint; ringOp/ringScale
+                // sampled over a window prove a glint's peak opens a ring and
+                // it travels out (scale grows while opacity fades). Render
+                // state only; the sim never sees it.
+                rings: rippleRings.length,
+                ringOp: rippleRings.map(r => +r.mesh.material.opacity.toFixed(3)),
+                ringScale: rippleRings.map(r => +r.mesh.scale.x.toFixed(2)),
                 box,
             }
         },

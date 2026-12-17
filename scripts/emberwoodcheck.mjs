@@ -1900,6 +1900,31 @@ if (!SKIP_BROWSER) {
                 `the shore foam laps along the bank (${f0.foam} strips, ${moved}/${offs.length} slid between samples, ${distinct} distinct offsets)`)
         }
 
+        // #8268 ripple rings: a glint's peak throws one expanding, fading ring
+        // at the glint's live position — the shimmer reads as an event on the
+        // water, not decoration (the top remaining gap of the #7862 critique).
+        // Structural pin: one ring per glint. Fire pin: over a 3s window at
+        // least one ring opens (opacity past 0) — a ring that never fires, or
+        // fires off-phase with its glint, reads 0 at every sample, exactly the
+        // pre-fix decoration read. Still on the town pond (ow-11).
+        {
+            const r0 = await page.evaluate(() => window.__emberwoodTest.water())
+            await page.waitForTimeout(1000)
+            const r1 = await page.evaluate(() => window.__emberwoodTest.water())
+            await page.waitForTimeout(1000)
+            const r2 = await page.evaluate(() => window.__emberwoodTest.water())
+            await page.waitForTimeout(1000)
+            const r3 = await page.evaluate(() => window.__emberwoodTest.water())
+            const gcount = (await page.evaluate(() => window.__emberwoodTest.foliage())).glint
+            const rings = r0.rings || 0
+            const ops = [...(r0.ringOp || []), ...(r1.ringOp || []), ...(r2.ringOp || []), ...(r3.ringOp || [])]
+            const maxOp = ops.length ? Math.max(...ops) : 0
+            cok(gcount > 0 && rings === gcount,
+                `every glint carries a ripple ring (${rings} rings for ${gcount} glints)`)
+            cok(maxOp > 0.02,
+                `a glint's peak throws a ring on the water (max ring opacity ${maxOp.toFixed(3)} over a 3s window, floor 0.02)`)
+        }
+
         // drive to a fight and swing: use goto + step to spawn next to a monster
         const fought = await page.evaluate(() => {
             const T = window.__emberwoodTest

@@ -1076,6 +1076,23 @@ export function makeTextures() {
         g.fillRect(-32, -96, 64, 192)
         return c
     })()
+    // #8268 ripple rings: the expanding ring a glint's peak throws on the
+    // water — the shimmer finally tied to cause and effect. A soft annulus:
+    // transparent core, bright band, fading rim. Pure gradient math, zero
+    // rnd() calls: the seeded sequence above must never shift. The renderer
+    // scales it out from the glint's position as the ring travels.
+    T.ripple = (() => {
+        const [c, g] = mk(32, 32)
+        const grad = g.createRadialGradient(16, 16, 1, 16, 16, 16)
+        grad.addColorStop(0, 'rgba(214,240,252,0)')
+        grad.addColorStop(0.62, 'rgba(214,240,252,0)')
+        grad.addColorStop(0.74, 'rgba(228,248,255,0.9)')
+        grad.addColorStop(0.84, 'rgba(186,228,248,0.4)')
+        grad.addColorStop(1, 'rgba(186,228,248,0)')
+        g.fillStyle = grad
+        g.fillRect(0, 0, 32, 32)
+        return c
+    })()
     return doubleTree(gradeTree(T))
 }
 
