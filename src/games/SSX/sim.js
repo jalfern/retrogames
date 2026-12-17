@@ -62,6 +62,20 @@ export const CFG = {
                                // of going over the bars — seats miss lines, not just landings
     bobbleDrag: 0.82,          // fraction of speed kept past a clip
     bobbleKick: 0.55,          // lateral knock off the clip, piste fractions
+    contactS: 1.05,            // #8455 boardercross contact: half-length of the
+                               // longitudinal overlap window between two boards (m)
+    contactX: 0.85,            // lateral overlap window (m) — inside it the pack
+                               // rides like the original, not like phantoms
+    contactDrag: 0.96,         // fraction of speed the TRAILING rider keeps in a
+                               // bump — the shove scrubs the rider who lands on it
+    contactCd: 45,             // ticks of immunity after a bump: one collision is
+                               // one event, not a per-tick drag
+    contactGrace: 90,          // the gun bunches the grid; the first 1.5 s of the
+                               // run is stagger, not competition — no bumps there
+    contactPop: 0.35,          // lateral shove fraction added on top of the push-apart
+    contactClose: 0.4,         // m/s of closing speed before boards count as a bump —
+                               // the start grid rides at equal speed and must not
+                               // phantom-bump into a scrub before the gun
     bobbleMeter: 12,           // meter scrubbed off by the obstacle
     bobbleT: 34,               // frames of off-balance wobble after a clip
     invertRate: 420,           // #791 slice 12: deg/s the board rolls about its long
@@ -181,6 +195,7 @@ function newRider(i, isP, gridBack, stats) {
         bounceOb: -1,
         miss: false,
         bobble: 0, bobbleOb: -1,
+        hitT: 0, // #8455 ticks of bump immunity left — one collision, one event
         jumpHeld: false, steerSm: 0, press: 0, takeSpin: 0, seedPhase: i * 1.7 + 0.4,
     }
 }
@@ -745,6 +760,46 @@ function coachWarmup(g, r) {
     }
 }
 
+// #8455: the pack rides like the original — SSX (2000) is boardercross and
+// "contact is part of the competition": a rider who lands on another shoves
+// them off their line. A pairwise pass after the per-rider step: overlapping
+// boards push each other apart laterally, the TRAILING rider pays a speed
+// scrub into the bump, spray flies and a thunk sounds — and nobody crashes,
+// because contact is competition, not failure. Solo modes (freeride, warmup)
+// carry one rider, so the pass is a no-op there. Deterministic: fixed pair
+// order, no randomness, so stateHash stays replayable.
+export function contactPass(g) {
+    const rs = g.riders
+    for (const r of rs) if (r.hitT > 0) r.hitT--
+    for (let i = 0; i < rs.length; i++) {
+        for (let j = i + 1; j < rs.length; j++) {
+            const a = rs[i], b = rs[j]
+            if (a.tumble || b.tumble) continue
+            if (a.air || b.air) continue // airborne riders pass over the pack
+            if (a.hitT > 0 || b.hitT > 0) continue // one collision, one event
+            const ds = b.s - a.s
+            if (Math.abs(ds) >= CFG.contactS) continue
+            const dx = b.x - a.x
+            if (Math.abs(dx) >= CFG.contactX) continue
+            // a bump needs closing speed: the start grid rides at equal speed and
+            // must not phantom-bump into a scrub before the gun
+            const closing = ds > 0 ? a.v - b.v : ds < 0 ? b.v - a.v : 0
+            if (closing <= CFG.contactClose) continue
+            const side = dx === 0 ? (a.id < b.id ? 1 : -1) : Math.sign(dx)
+            const shove = (CFG.contactX - Math.abs(dx)) * 0.5 + CFG.contactPop * 0.5
+            a.x -= side * shove
+            b.x += side * shove
+            a.x = Math.max(-WALL_X + 0.2, Math.min(WALL_X - 0.2, a.x))
+            b.x = Math.max(-WALL_X + 0.2, Math.min(WALL_X - 0.2, b.x))
+            // the rider catching up lands on the board in front: the bump scrubs them
+            const trailing = ds > 0 ? a : b
+            trailing.v *= CFG.contactDrag
+            a.hitT = b.hitT = CFG.contactCd
+            push(g, { type: 'contact', who: trailing ? trailing.id : a.id, at: b.id, s: (a.s + b.s) / 2, x: (a.x + b.x) / 2 })
+        }
+    }
+}
+
 export function step(g, inp = {}) {
     if (g.end) return
     g.tick++
@@ -795,6 +850,9 @@ export function step(g, inp = {}) {
         riderStep(g, r, decide(g, r))
         finishCheck(g, r)
     }
+    // #8455: boards bump — the pack is physical, like the original. The gun's
+    // stagger is not competition: no bumps in the first 1.5 s of the run.
+    if (g.runT >= CFG.contactGrace) contactPass(g)
 
     if (g.mode === 'showoff') {
         g.showoffLeft -= 1 / 60
