@@ -136,6 +136,12 @@ export const WALKERS = [
     // near the line, two more rounds on the proven wall-hugging lines
     { path: [[12, -46], [40, -46]], speed: 1.3, hue: 2 },
     { path: [[-46, -32], [-46, -6]], speed: 1.2, hue: 4 },
+    // #8359 — the density pass: three more rounds on the proven wall-hugging
+    // lines (inside ±48, two-point shuttles so the reversal law holds), one
+    // per open wall side so the crowd reads continuous around the plaza.
+    { path: [[-16, 44], [16, 44]], speed: 1.3, hue: 0 },
+    { path: [[44, -30], [44, -2]], speed: 1.4, hue: 3 },
+    { path: [[-44, -4], [-44, 20]], speed: 1.25, hue: 1 },
 ]
 
 const segLen = (p) => Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1])
@@ -308,9 +314,13 @@ export const SHOPFRONTS = Array.from({ length: 44 }, (_, i) => {
 // `r < 52` seats on the sidewalk plane, else the city floor — the renderer
 // reads the same switch.
 export const TREE_HUES = [0x4a7a3a, 0x5d8a44, 0x3a6a34, 0x6a9450]
-export const STREET_KIT = Array.from({ length: 64 }, (_, i) => {
-    const verge = fr(i, 81) < 0.68
-    const a = (i / 64) * Math.PI * 2 + (fr(i, 83) - 0.5) * 0.16
+export const STREET_KIT = Array.from({ length: 88 }, (_, i) => {
+    // #8359 — the density pass: a longer kit AND a fatter sidewalk share, so
+    // the curb line near the ridden line reads lived-in, not empty (the fifth
+    // sheet's bar). The verge keeps the road edge; the sidewalk ring (r<52)
+    // carries the bins/benches/planters a player passes at speed.
+    const verge = fr(i, 81) < 0.55
+    const a = (i / 88) * Math.PI * 2 + (fr(i, 83) - 0.5) * 0.16
     if (Math.cos(a) * 64 > 50) return null
     const kinds = ['tree', 'bin', 'bench', 'hydrant', 'newsbox', 'planter']
     return {
@@ -365,6 +375,17 @@ export const STANDERS = [
     { x: 34, z: 44.5, ry: Math.PI * 1.05, kind: 'lean' },
     { x: 46, z: -24, ry: -Math.PI / 2, kind: 'phone' },
     { x: -46.5, z: -30, ry: Math.PI / 2, kind: 'watch' },
+    // #8359 — the density pass: more people AT the line, seated on the same
+    // wall-hugging ring (inside ±48), plus a few crossing the plaza margin so
+    // the run's mid-ground is never empty of life.
+    { x: -8, z: -44, ry: 0.1, kind: 'watch' },
+    { x: 6, z: -45, ry: -0.05, kind: 'lean' },
+    { x: -34, z: 40, ry: Math.PI * 0.6, kind: 'watch' },
+    { x: 30, z: -40, ry: Math.PI * 0.2, kind: 'phone' },
+    { x: -46, z: 8, ry: Math.PI / 2, kind: 'lean' },
+    { x: 46, z: 12, ry: -Math.PI / 2, kind: 'watch' },
+    { x: 12, z: 44, ry: Math.PI, kind: 'phone' },
+    { x: -16, z: 44, ry: Math.PI * 1.05, kind: 'lean' },
 ]
 
 /** Pose of stander i at world time t: breathing, a slow weight shift, and a
