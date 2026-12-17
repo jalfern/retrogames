@@ -4,7 +4,7 @@
 // The sim owns the world; this file only paints it. The camera arrives as
 // camX and every world-coordinate mark leaves by it (the HUD never does).
 
-import { W, H, CFG, STAGE } from './sim.js'
+import { W, H, CFG, STAGE, yardArena } from './sim.js'
 
 // ---------------------------------------------------------------- the font --
 // Our own 3×5 pixel face for the HUD and the popups: five rows of three,
@@ -110,6 +110,15 @@ export function camXOf(gs) {
 
 // ------------------------------------------------------------------- world --
 export function paintWorld(ctx, gs, tick, camX) {
+    // slice 32: the second arena (#8306 item 1) — the parity law picks the
+    // ground as well as the colossus: odd acts the Gate Keeper on the
+    // moonlit rampart yard, even acts the husk in the crypt under it. The
+    // selector is the sim's authored truth; when the crypt is the ground the
+    // night stops at the vault.
+    const crypt = yardArena(gs) === 'crypt'
+    if (crypt) {
+        paintCryptSky(ctx, tick, camX)
+    } else {
     // the night sky band
     const sky = ctx.createLinearGradient(0, 0, 0, H)
     sky.addColorStop(0, '#07071e')
@@ -248,10 +257,14 @@ export function paintWorld(ctx, gs, tick, camX) {
         ctx.fillRect(ax + 14, 160, 6, 3)
         ctx.fillRect(ax + 22, 163, 8, 3)
     }
+    } // the night keeps its sky outside the crypt
 
     const x0 = camX - 8
     const x1 = camX + W + 8
 
+    if (crypt) {
+        paintCryptFace(ctx, x0, x1, camX)
+    } else {
     // the wall face below the walkway — staggered blocks, mortar lines, and
     // the rampart's shape language (#7753 item 1): each section's courses
     // carry their own history — seams on their own grid, repair patches of
@@ -350,28 +363,36 @@ export function paintWorld(ctx, gs, tick, camX) {
             ctx.fillRect(rx, ry, 2 + (i % 2), 2)
         }
     }
+    } // the rampart keeps its face outside the crypt
 
     // the walkway cap, per ground segment — slabs with grain, and the cap's
     // own wear (#7753 item 1): slab seams follow the section's grid, and the
     // east end's cap is chipped where the march has worn it — 1 px of worn
     // stone at the top highlight, never a gap in the silhouette.
+    // the cap's palette — moon-grey stone on the rampart, sunken earth-stone
+    // in the crypt (slice 32): the same slabs, the same wear law, one ground
+    const capTop = crypt ? '#8a8270' : '#a8b0c0'
+    const capSeamC = crypt ? '#544d3e' : '#687080'
+    const capUnder = crypt ? '#3a342a' : '#485060'
+    const capGrain = crypt ? '#6e6754' : '#8890a0'
+    const capChip = crypt ? '#5f5847' : '#788090'
     for (const g of STAGE.ground) {
         const gx0 = Math.max(g.x0, x0)
         const gx1 = Math.min(g.x1, x1)
         if (gx1 <= gx0) continue
         const sx0 = gx0 - camX
-        ctx.fillStyle = '#a8b0c0'
+        ctx.fillStyle = capTop
         ctx.fillRect(sx0, CFG.GROUND_Y, gx1 - gx0, 2)
-        ctx.fillStyle = '#687080'
+        ctx.fillStyle = capSeamC
         for (let sx = Math.floor(gx0 / SEC_W) * SEC_W; sx < gx1; sx += SEC_W) {
             const seam = secAt(sx).capSeam
             for (let wx = Math.floor(Math.max(sx, gx0) / seam) * seam; wx < Math.min(sx + SEC_W, gx1); wx += seam) {
                 ctx.fillRect(wx - camX, CFG.GROUND_Y, 1, 2)
             }
         }
-        ctx.fillStyle = '#485060'
+        ctx.fillStyle = capUnder
         ctx.fillRect(sx0, CFG.GROUND_Y + 2, gx1 - gx0, 1)
-        ctx.fillStyle = '#8890a0'
+        ctx.fillStyle = capGrain
         for (let wx = Math.ceil(gx0 / 7) * 7; wx < gx1; wx += 7) {
             if ((wx * 31) % 13 < 2) ctx.fillRect(wx - camX, CFG.GROUND_Y + 1, 1, 1)
         }
@@ -380,18 +401,34 @@ export function paintWorld(ctx, gs, tick, camX) {
             for (let c = 0; c < sec.chips; c++) {
                 const cx = sx + Math.floor(h1(sx * 13 + c * 29) * 122)
                 if (cx < gx0 || cx >= gx1) continue
-                ctx.fillStyle = '#788090'
+                ctx.fillStyle = capChip
                 ctx.fillRect(cx - camX, CFG.GROUND_Y, 2, 1)
+            }
+        }
+    }
+    // the crypt's cap carries its own settle: three authored cracks where the
+    // fall cracked the slab — ink in the highlight, never a gap (slice 32)
+    if (crypt) {
+        for (const cxw of [812, 894, 968]) {
+            let ccx = cxw - camX
+            let ccy = CFG.GROUND_Y
+            if (ccx < -4 || ccx > W + 4) continue
+            ctx.fillStyle = '#211c15'
+            for (let d = 0; d < 2; d++) {
+                ctx.fillRect(ccx, ccy, 1, 1)
+                ccx += d % 2 ? 1 : -1
+                ccy += 1
             }
         }
     }
 
     // low mist over the walkway — two drifting dash bands at a breath of
     // alpha (#7672): the ground breathing into the night, and the night
-    // reaching down to it. Screen-space drift, 1px ink, no gradients.
+    // reaching down to it. Screen-space drift, 1px ink, no gradients. In the
+    // crypt the same bands read as dust in the torch-light (slice 32).
     const drift = (tick >> 2) % 64
     ctx.globalAlpha = 0.06
-    ctx.fillStyle = '#a8b0d8'
+    ctx.fillStyle = crypt ? '#9a8f78' : '#a8b0d8'
     for (let i = 0; i < 26; i++) {
         const mx = (((i * 41 + 7 - drift) % 268) + 268) % 268 - 6
         ctx.fillRect(mx, CFG.GROUND_Y - 5 - ((i * 17) % 6), 3 + (i % 3), 1)
@@ -452,28 +489,60 @@ export function paintWorld(ctx, gs, tick, camX) {
 
     // the gate that ends the act — slice 5: in the yard it is SEALED behind
     // the knight (the portcullis is down), and the yard's far wall closes
-    // the arena beyond the colossus
-    paintGate(ctx, CFG.EXIT_X - camX, tick, gs.phase === 'boss')
-    paintGate(ctx, CFG.STAGE_W - 8 - camX, tick, true)
+    // the arena beyond the colossus. Slice 32: in the crypt the seal reads
+    // as what fell — a lintel slab down across the door.
+    paintGate(ctx, CFG.EXIT_X - camX, tick, gs.phase === 'boss', crypt)
+    paintGate(ctx, CFG.STAGE_W - 8 - camX, tick, true, crypt)
 
-    // the yard's dressing (slice 5): old bones stuck in the walkway — the
-    // keeper's yard remembers every fight it has ended
-    for (const bx of [792, 856, 1002]) {
-        const sx = bx - camX
-        if (sx < -12 || sx > W + 12) continue
-        ctx.save()
-        ctx.translate(sx, CFG.GROUND_Y)
-        ctx.rotate((((bx * 7) % 5) - 2) * 0.22)
-        ctx.fillStyle = '#b0a890'
-        ctx.fillRect(-1, -9, 2, 9)
-        ctx.fillStyle = '#e8e0d0'
-        ctx.fillRect(-2, -11, 4, 3)
-        ctx.restore()
-        ctx.fillStyle = '#e8e0d0'
-        ctx.fillRect(sx + 4, CFG.GROUND_Y - 2, 6, 2)
-        ctx.fillStyle = '#b0a890'
-        ctx.fillRect(sx + 3, CFG.GROUND_Y - 3, 2, 1)
-        ctx.fillRect(sx + 9, CFG.GROUND_Y - 3, 2, 1)
+    // the yard's dressing — the keeper's yard remembers every fight it has
+    // ended (old bones stuck in the walkway, slice 5); the crypt's corners
+    // hold the bones it was given, and the column drum the fall brought down
+    // (slice 32 — low profile, the fight reads over it)
+    if (crypt) {
+        for (const bx of [778, 1014]) {
+            const sx = bx - camX
+            if (sx < -14 || sx > W + 14) continue
+            // the heap: three bones stacked at the wall's foot
+            ctx.fillStyle = '#b0a890'
+            ctx.fillRect(sx - 4, CFG.GROUND_Y - 3, 7, 2)
+            ctx.fillRect(sx + 1, CFG.GROUND_Y - 6, 6, 2)
+            ctx.fillStyle = '#e8e0d0'
+            ctx.fillRect(sx - 5, CFG.GROUND_Y - 4, 3, 3)
+            ctx.fillRect(sx + 6, CFG.GROUND_Y - 7, 3, 3)
+            ctx.fillStyle = '#8f8870'
+            ctx.fillRect(sx - 1, CFG.GROUND_Y - 1, 5, 1)
+        }
+        // the fallen column drum — a cylinder on its side, cracked once
+        const dx = 936 - camX
+        if (dx > -12 && dx < W + 12) {
+            ctx.fillStyle = '#4a4335'
+            ctx.fillRect(dx - 6, CFG.GROUND_Y - 5, 12, 5)
+            ctx.fillStyle = '#5c5546'
+            ctx.fillRect(dx - 6, CFG.GROUND_Y - 5, 12, 1)
+            ctx.fillStyle = '#37312a'
+            ctx.fillRect(dx - 6, CFG.GROUND_Y - 1, 12, 1)
+            ctx.fillRect(dx - 1, CFG.GROUND_Y - 5, 1, 5)
+            ctx.fillStyle = '#241f18'
+            ctx.fillRect(dx + 3, CFG.GROUND_Y - 4, 1, 3)
+        }
+    } else {
+        for (const bx of [792, 856, 1002]) {
+            const sx = bx - camX
+            if (sx < -12 || sx > W + 12) continue
+            ctx.save()
+            ctx.translate(sx, CFG.GROUND_Y)
+            ctx.rotate((((bx * 7) % 5) - 2) * 0.22)
+            ctx.fillStyle = '#b0a890'
+            ctx.fillRect(-1, -9, 2, 9)
+            ctx.fillStyle = '#e8e0d0'
+            ctx.fillRect(-2, -11, 4, 3)
+            ctx.restore()
+            ctx.fillStyle = '#e8e0d0'
+            ctx.fillRect(sx + 4, CFG.GROUND_Y - 2, 6, 2)
+            ctx.fillStyle = '#b0a890'
+            ctx.fillRect(sx + 3, CFG.GROUND_Y - 3, 2, 1)
+            ctx.fillRect(sx + 9, CFG.GROUND_Y - 3, 2, 1)
+        }
     }
 
     // wall torches on the face — every ~200px, flickering on the tick clock
@@ -481,6 +550,26 @@ export function paintWorld(ctx, gs, tick, camX) {
         const sx = tx - camX
         if (sx < -8 || sx > W + 8) continue
         wallTorch(ctx, sx, 198, tick + tx)
+    }
+
+    // the crypt's own lights (slice 32): torches where the rampart had none
+    // east of the gate, and the light pools they cast — down here the torch
+    // is the only warm light there is, so it says so
+    if (crypt) {
+        for (const tx of [812, 908, 996]) {
+            const sx = tx - camX
+            if (sx < -20 || sx > W + 20) continue
+            ctx.globalAlpha = 0.05
+            disc(ctx, sx, 200, 15, '#f8d048')
+            ctx.globalAlpha = 1
+            wallTorch(ctx, sx, 198, tick + tx)
+        }
+        // the knight's own torch pools the walkway warm around him
+        if (!gs.k.dead) {
+            ctx.globalAlpha = 0.08
+            disc(ctx, Math.round(gs.k.x - camX), CFG.GROUND_Y - 4, 26, '#f8d048')
+            ctx.globalAlpha = 1
+        }
     }
 
     // the warning bells — the stage's item surface (slice 2): struck by the
@@ -539,6 +628,165 @@ export function paintWorld(ctx, gs, tick, camX) {
     for (const f of gs.fan) paintTorch(ctx, f, camX)
     // the volley (slice 5) — in flight, over everything
     for (const b of gs.bones) paintBone(ctx, b, camX)
+}
+
+// Slice 32: the crypt under the rampart (#8306 item 1) — the husk's arena.
+// The night stops at the vault: earth and broken stone above, the one rib
+// that held, chains that sway a breath on the tick clock (one of them
+// broken — the crypt does not hold everything), a thread of moon through
+// the collapse's eye, and vault water finding the floor. The earth gradient
+// keeps the sky band's one gradient slot; every mark is fillRect ink or a
+// pixel disc, hashed — no RNG anywhere, and the landmarks ride the world
+// (camX) like the architecture they are.
+function paintCryptSky(ctx, tick, camX) {
+    const earth = ctx.createLinearGradient(0, 0, 0, H)
+    earth.addColorStop(0, '#0a0812')
+    earth.addColorStop(0.5, '#131019')
+    earth.addColorStop(1, '#1d1721')
+    ctx.fillStyle = earth
+    ctx.fillRect(0, 0, W, H)
+
+    // the strata — the earth's own courses, broken up, one step at a time
+    for (let i = 0; i < 5; i++) {
+        const sy = 16 + i * 27
+        ctx.fillStyle = i % 2 ? '#100d17' : '#161220'
+        for (let sx = 0; sx < W; sx += 3) {
+            if (h1(sx * 13 + i * 71) < 0.22) continue
+            ctx.fillRect(sx, sy + Math.floor(h1(sx * 7 + i) * 3), 3, 1)
+        }
+    }
+
+    // the collapsed ceiling — teeth of broken stone along the top, fracture
+    // rims, and hanging shards; the earth is overhead everywhere, hashed
+    for (let sx = 0; sx < W; sx += 4) {
+        const th = 5 + Math.floor(h1(sx * 31 + 5) * 13)
+        ctx.fillStyle = '#0e0b14'
+        ctx.fillRect(sx, 0, 4, th)
+        ctx.fillStyle = '#2e2738'
+        ctx.fillRect(sx, th - 1, 4, 1)
+        if (h1(sx * 17 + 3) < 0.28) {
+            ctx.fillStyle = '#241d2e'
+            ctx.fillRect(sx + 1, th, 2, 2 + Math.floor(h1(sx * 11) * 3))
+        }
+    }
+
+    // the one rib of the vault still whole — a stepped arc of stone blocks
+    // over the fight's middle ground (world-fixed: the duel stands under it)
+    for (let i = 0; i <= 16; i++) {
+        const a = (i / 16) * Math.PI
+        const bx = Math.round(864 + Math.cos(a) * 52) - camX
+        const by = Math.round(52 - Math.sin(a) * 38)
+        if (bx < -6 || bx > W + 6) continue
+        ctx.fillStyle = '#4a4234'
+        ctx.fillRect(bx - 2, by, 6, 5)
+        ctx.fillStyle = '#6b6250'
+        ctx.fillRect(bx - 2, by, 6, 1)
+    }
+
+    // the chains — world-fixed, swaying more toward the hook; the third one
+    // lost a link at two-thirds length
+    let ci = 0
+    for (const cxw of [782, 878, 962, 1018]) {
+        const sway = Math.round(Math.sin(tick * 0.015 + ci * 2.1) * 2)
+        const len = 58 + ((ci * 37) % 46)
+        const gapAt = ci === 2 ? Math.floor((len * 0.6) / 4) : -1
+        const bx = cxw - camX
+        if (bx > -6 && bx < W + 6) {
+            for (let li = 0; li * 4 < len; li++) {
+                if (li === gapAt) continue
+                const t = (li * 4) / len
+                const lx = bx + Math.round(sway * t * t)
+                ctx.fillStyle = li % 3 ? '#4a4438' : '#5f584a'
+                ctx.fillRect(lx - 1, 12 + li * 4, 2, 3)
+            }
+            ctx.fillStyle = '#57503f'
+            ctx.fillRect(bx + sway - 1, 12 + len, 3, 2)
+        }
+        ci++
+    }
+
+    // the thread of night — a crack in the vault at the collapse's eye: the
+    // moon's cold answer to the torch, with motes drifting down through it
+    const crackX = 934 - camX
+    if (crackX > -20 && crackX < W + 20) {
+        ctx.globalAlpha = 0.09
+        disc(ctx, crackX, 22, 12, '#8890c0')
+        ctx.globalAlpha = 1
+        for (let d = 0; d < 10; d++) {
+            ctx.fillStyle = d % 3 ? '#414a78' : '#565f92'
+            ctx.fillRect(crackX - Math.floor(d * 0.8), 6 + d * 3, 2, 3)
+        }
+        for (let m = 0; m < 3; m++) {
+            const my = 8 + ((tick * 0.35 + m * 17) % 40)
+            ctx.fillStyle = '#8890c0'
+            ctx.fillRect(crackX - 2 + ((m * 5) % 7), my, 1, 1)
+        }
+    }
+
+    // the drips — vault water finding the floor, on the tick clock
+    for (let i = 0; i < 2; i++) {
+        const dxw = (i ? 990 : 806) - camX
+        const p = (tick * 3 + i * 47) % 120
+        if (p < 40 && dxw > -2 && dxw < W + 2) {
+            ctx.fillStyle = '#5a6488'
+            ctx.fillRect(dxw, 16 + Math.floor(p * 4.2), 1, 2)
+        }
+    }
+}
+
+// Slice 32: the crypt's face below the walkway — the rampart's masonry
+// sunken: one step warmer and darker, the courses rougher, and the face's
+// own history — a rubble foot of fallen stone, mineral damp one step greener
+// than the rampart's, and the buried arches of the room this stone once
+// held. Same section grid as the face it answers (secAt), so the crypt keeps
+// the rampart's shape language under a different sky.
+function paintCryptFace(ctx, x0, x1, camX) {
+    ctx.fillStyle = '#332d27'
+    ctx.fillRect(x0 - camX, CFG.GROUND_Y + 2, x1 - x0, H - CFG.GROUND_Y - 2)
+    let rowI = 0
+    for (let wy = CFG.GROUND_Y + 4; wy < H - 16; wy += 6, rowI++) {
+        ctx.fillStyle = '#252019'
+        ctx.fillRect(x0 - camX, wy, x1 - x0, 1)
+        ctx.fillStyle = '#2c2620'
+        for (let sx = Math.floor(x0 / SEC_W) * SEC_W; sx < x1; sx += SEC_W) {
+            const sec = secAt(sx)
+            const off = (rowI + sec.phase) % 2 ? sec.seam >> 1 : 0
+            for (let wx = Math.floor(Math.max(sx, x0) / sec.seam) * sec.seam + off; wx < Math.min(sx + SEC_W, x1); wx += sec.seam) {
+                ctx.fillRect(wx - camX, wy, 1, 6)
+            }
+        }
+    }
+    for (let sx = Math.floor(x0 / SEC_W) * SEC_W; sx < x1; sx += SEC_W) {
+        // the rubble foot — the rampart above, fallen into the room below
+        for (let i = 0; i < 5; i++) {
+            const rx = sx + Math.floor(h1(sx * 41 + i * 13) * 120) - camX
+            const ry = CFG.GROUND_Y + 3 + Math.floor(h1(sx * 23 + i * 7) * 10)
+            if (rx < -4 || rx > W + 4) continue
+            ctx.fillStyle = ['#3d362d', '#453e33', '#37312a'][i % 3]
+            ctx.fillRect(rx, ry, 2 + (i % 3), 2)
+        }
+        // the mineral damp — cold streaks, one step greener than the rampart's
+        if (h1(sx * 19 + 3) < 0.6) {
+            for (let d = 0; d < 3; d++) {
+                const dx = sx + Math.floor(h1(sx * 29 + d * 61) * 110) - camX
+                if (dx < -2 || dx > W + 2) continue
+                ctx.fillStyle = '#2b2c22'
+                ctx.fillRect(dx, CFG.GROUND_Y + 3, 1, 7 + Math.floor(h1(sx * 37 + d) * 9))
+            }
+        }
+        // a buried arch — the face remembers the room it once held
+        if (h1(sx * 43 + 11) < 0.5) {
+            const ax = sx + 30 - camX
+            if (ax > -20 && ax < W + 20) {
+                ctx.fillStyle = '#1d1913'
+                ctx.fillRect(ax, CFG.GROUND_Y + 8, 18, H - CFG.GROUND_Y - 8)
+                ctx.fillStyle = '#282219'
+                ctx.fillRect(ax - 1, CFG.GROUND_Y + 7, 20, 1)
+                ctx.fillRect(ax - 1, CFG.GROUND_Y + 8, 1, 6)
+                ctx.fillRect(ax + 18, CFG.GROUND_Y + 8, 1, 6)
+            }
+        }
+    }
 }
 
 // A pixel ring outline (an arc would antialias; this is a pixel title).
@@ -744,39 +992,64 @@ function wallTorch(ctx, x, y, phase) {
     ctx.fillRect(x - 1 + (f === 2 ? 1 : 0), y, 1, 1)
 }
 
-function paintGate(ctx, gx, tick, sealed = false) {
+function paintGate(ctx, gx, tick, sealed = false, crypt = false) {
     if (gx < -40 || gx > W + 40) return
-    // posts
-    ctx.fillStyle = '#78808f'
+    // posts — moonlit stone on the rampart, sunken earth-stone in the crypt
+    ctx.fillStyle = crypt ? '#5f584a' : '#78808f'
     ctx.fillRect(gx - 14, 150, 8, 40)
     ctx.fillRect(gx + 6, 150, 8, 40)
-    ctx.fillStyle = '#5a6270'
+    ctx.fillStyle = crypt ? '#4a4438' : '#5a6270'
     for (let wy = 156; wy < 190; wy += 8) {
         ctx.fillRect(gx - 14, wy, 8, 1)
         ctx.fillRect(gx + 6, wy, 8, 1)
     }
     // lintel + cap
-    ctx.fillStyle = '#78808f'
+    ctx.fillStyle = crypt ? '#5f584a' : '#78808f'
     ctx.fillRect(gx - 16, 144, 32, 6)
-    ctx.fillStyle = '#8890a0'
+    ctx.fillStyle = crypt ? '#6e6754' : '#8890a0'
     ctx.fillRect(gx - 18, 142, 36, 2)
     // the doorway
-    ctx.fillStyle = '#0a0a18'
+    ctx.fillStyle = crypt ? '#08060c' : '#0a0a18'
     ctx.fillRect(gx - 6, 150, 12, 40)
-    // the banner — our crest: a gold chevron on red
-    ctx.fillStyle = '#a02830'
-    ctx.fillRect(gx - 4, 160, 8, 16)
-    ctx.fillStyle = '#f8d048'
-    ctx.fillRect(gx - 2, 164, 4, 2)
-    ctx.fillRect(gx - 1, 166, 2, 4)
-    // the portcullis — raised in peace; slice 5: DOWN when the act is sealed
-    ctx.fillStyle = '#404858'
-    if (sealed) {
-        for (let by = 151; by < 190; by += 5) ctx.fillRect(gx - 6, by, 12, 2)
-        for (let bx = gx - 5; bx < gx + 6; bx += 3) ctx.fillRect(bx, 150, 1, 40)
+    // the banner — our crest: a gold chevron on red. The crypt remembers no
+    // crest (slice 32): the fallen seal stands where the banner hung.
+    if (!crypt) {
+        ctx.fillStyle = '#a02830'
+        ctx.fillRect(gx - 4, 160, 8, 16)
+        ctx.fillStyle = '#f8d048'
+        ctx.fillRect(gx - 2, 164, 4, 2)
+        ctx.fillRect(gx - 1, 166, 2, 4)
+    }
+    // the portcullis — raised in peace; slice 5: DOWN when the act is sealed.
+    // Slice 32: in the crypt the seal reads as what fell — a lintel slab down
+    // across the doorway, rubble at its foot, the fracture across the slab.
+    if (sealed && crypt) {
+        ctx.fillStyle = '#453e33'
+        ctx.fillRect(gx - 8, 152, 16, 38)
+        ctx.fillStyle = '#57503f'
+        ctx.fillRect(gx - 8, 152, 16, 2)
+        ctx.fillStyle = '#37312a'
+        ctx.fillRect(gx - 8, 152, 2, 38)
+        ctx.fillStyle = '#241f18'
+        let fy = 157
+        for (let fx = gx - 5; fx < gx + 6; fx += 2) {
+            ctx.fillRect(fx, fy, 2, 1)
+            fy += 4
+        }
+        ctx.fillStyle = '#3d362d'
+        ctx.fillRect(gx - 13, 186, 6, 4)
+        ctx.fillRect(gx + 8, 184, 5, 6)
+        ctx.fillStyle = '#4a4335'
+        ctx.fillRect(gx - 4, 188, 8, 2)
     } else {
-        ctx.fillRect(gx - 6, 150, 12, 2)
-        for (let bx = gx - 5; bx < gx + 6; bx += 3) ctx.fillRect(bx, 152, 1, 5)
+        ctx.fillStyle = '#404858'
+        if (sealed) {
+            for (let by = 151; by < 190; by += 5) ctx.fillRect(gx - 6, by, 12, 2)
+            for (let bx = gx - 5; bx < gx + 6; bx += 3) ctx.fillRect(bx, 150, 1, 40)
+        } else {
+            ctx.fillRect(gx - 6, 150, 12, 2)
+            for (let bx = gx - 5; bx < gx + 6; bx += 3) ctx.fillRect(bx, 152, 1, 5)
+        }
     }
     // post torches
     wallTorch(ctx, gx - 18, 156, tick)
