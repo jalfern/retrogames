@@ -14989,6 +14989,6 @@ land 0.85 }` (the trade law holds across six), `sig: { manualKeep: 0.35 }`.
   the spot line the dead sig rode (that run read manualTicks 0, deepManual
   0: the stance, never the ability — replaced, not extended; git holds it).
 - **Honest gaps left**: the rival ghost takes no rig (the #7970 law), so it
-  never rides the carry. The geometry path Jon closed stays closed — a
-  later lane may reopen it on its own merits (#8424), and the Linker's
-  carry works with or without it.
+  never rides the carry. The geometry path Jon closed stays closed — the
+  link-chain slice is #8284 (CLOSED); a later lane may reopen it on its own
+  merits, and the carry works with or without it.
