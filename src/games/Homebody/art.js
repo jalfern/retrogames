@@ -136,6 +136,23 @@ const plankGrain = (g, x, y, r, c) => {
     g.globalAlpha = 1
 }
 
+// #8252 art pass — the wall tile, one recipe for house and wings alike. The old
+// flat brown band + brick seams read brown-on-brown at play zoom: rooms blurred
+// into corridors between dark bands. The original's interiors read BRIGHT — a
+// papered wall face between dark trim lines. Same palette idiom as the rest of
+// the bake: dark wood trim cap, striped paper face (P.paper / P.paperStripe —
+// the wallpaper hue the old floor-side strips used), dark baseboard where the
+// floor meets the wall. Draw-only: nothing here touches the sim.
+const bakeWallTile = (g, x, y) => {
+    g.fillStyle = P.paper; g.fillRect(x, y, TILE, TILE)
+    g.fillStyle = P.paperStripe
+    for (let i = 4; i < TILE - 4; i += 7) g.fillRect(x + i, y + 8, 2, TILE - 12)
+    g.fillStyle = P.wall; g.fillRect(x, y, TILE, 6)       // trim cap
+    g.fillStyle = P.wallLine
+    g.fillRect(x, y + 6, TILE, 1)                          // cap seam
+    g.fillRect(x, y + TILE - 3, TILE, 3)                   // baseboard
+}
+
 let groundLayer = null
 export function groundCanvas() {
     if (groundLayer) return groundLayer
@@ -174,22 +191,10 @@ export function groundCanvas() {
                 g.fillRect(x + (r % 2 ? 10 : 22), y, 1, TILE)
                 for (let i = 0; i < 3; i++) if (rnd() < 0.5) g.fillRect(x + Math.floor(rnd() * TILE), y + 8 + Math.floor(rnd() * 20), 3, 1)
             } else {
-                // wall: brick-ish band with lighter cap
-                g.fillStyle = P.wall; g.fillRect(x, y, TILE, TILE)
-                g.fillStyle = P.wallTop; g.fillRect(x, y, TILE, 8)
-                g.fillStyle = P.wallLine
-                g.fillRect(x, y + 8, TILE, 1)
-                g.fillRect(x + (r % 2 ? 8 : 20), y + 8, 1, TILE - 8)
-                g.fillRect(x, y + 20, TILE, 1)
+                // wall: papered face between trim and baseboard (#8252 pass)
+                bakeWallTile(g, x, y)
             }
         }
-    }
-    // wallpaper strip just inside the house north edge
-    for (let c = 2; c <= 10; c++) {
-        const x = tileX(c)
-        g.fillStyle = P.paper; g.fillRect(x, tileY(1) + TILE - 8, TILE, 8)
-        g.fillStyle = P.paperStripe
-        for (let i = 0; i < 4; i++) g.fillRect(x + 3 + i * 8, tileY(1) + TILE - 8, 2, 8)
     }
     groundLayer = cv
     return cv
@@ -215,14 +220,6 @@ function wingCanvas(geom) {
     cv = document.createElement('canvas')
     cv.width = W; cv.height = H
     const g = cv.getContext('2d')
-    const bakeWall = (x, y, r) => {
-        g.fillStyle = P.wall; g.fillRect(x, y, TILE, TILE)
-        g.fillStyle = P.wallTop; g.fillRect(x, y, TILE, 8)
-        g.fillStyle = P.wallLine
-        g.fillRect(x, y + 8, TILE, 1)
-        g.fillRect(x + (r % 2 ? 8 : 20), y + 8, 1, TILE - 8)
-        g.fillRect(x, y + 20, TILE, 1)
-    }
     const bakeFloor = (x, y, r, c) => {
         g.fillStyle = P.floor; g.fillRect(x, y, TILE, TILE)
         plankGrain(g, x, y, r, c)   // #4035: same grain language as the house floor — a new room reads native
@@ -230,7 +227,7 @@ function wingCanvas(geom) {
         g.fillRect(x, y, TILE, 1)
         g.fillRect(x + (r % 2 ? 10 : 22), y, 1, TILE)
     }
-    for (const [r, c] of geom.walls) bakeWall(tileX(c), tileY(r), r)
+    for (const [r, c] of geom.walls) bakeWallTile(g, tileX(c), tileY(r))
     for (const [r, c] of geom.floor) bakeFloor(tileX(c), tileY(r), r, c)
     // doorway in the shared wall: planked threshold, slab swung into the room
     {
@@ -246,7 +243,7 @@ function wingCanvas(geom) {
     // the night-lit pass lights up after dusk)
     for (const [r, c] of geom.windows) {
         const x = tileX(c), y = tileY(r)
-        bakeWall(x, y, r)
+        bakeWallTile(g, x, y)
         g.fillStyle = '#5f3c22'; g.fillRect(x + 4, y + 8, 20, 14)
         g.fillStyle = '#a8d4ee'; g.fillRect(x + 6, y + 10, 16, 10)
         g.fillStyle = '#5f3c22'
@@ -254,15 +251,7 @@ function wingCanvas(geom) {
         g.fillStyle = '#96653f'; g.fillRect(x + 3, y + 22, 22, 2)
         g.fillStyle = 'rgba(255,240,170,0.35)'; g.fillRect(x + 7, y + 11, 5, 2)
     }
-    if (geom.id === 'east') {
-        // wallpaper strip along the room's north wall, matching the house's own
-        for (const c of [12, 13, 14]) {
-            const x = tileX(c)
-            g.fillStyle = P.paper; g.fillRect(x, tileY(geom.r0) + TILE - 8, TILE, 8)
-            g.fillStyle = P.paperStripe
-            for (let i = 0; i < 4; i++) g.fillRect(x + 3 + i * 8, tileY(geom.r0) + TILE - 8, 2, 8)
-        }
-    } else {
+    if (geom.id === 'garden') {
         // #2689 the garden cottage: a potting bench along the north wall — clay
         // pots and a green row, so the room reads garden the moment it stands
         for (const c of [0, 1, 3]) {

@@ -5147,7 +5147,7 @@ section('POLISH 3 (#2704): the walking word wears legs; the garden arrives worke
         && /g\.fillStyle = '#8a6134'; g\.fillRect\(x \+ 5, y \+ 7, 12, 10\)/.test(plArt)
         && /g\.fillStyle = '#4a7a8c'; g\.fillRect\(x2 \+ 6, y \+ 9, 9, 7\)/.test(plArt))
     check('the props are baked INSIDE the garden branch only — the east wing stays as it shipped',
-        /if \(geom\.id === 'east'\)[\s\S]*?#2704 tail 6[\s\S]*?wingLayers\.set\(key, cv\)/.test(plArt))
+        /if \(geom\.id === 'garden'\)[\s\S]*?#2704 tail 6[\s\S]*?wingLayers\.set\(key, cv\)/.test(plArt))
     check('draw-only doctrine: the paint lives only in art.js and the garden geometry is byte-untouched (#2689 site stands)',
         plArt.includes('x2 + 6, y + 9, 9, 7') && !plSim.includes('x2 + 6, y + 9, 9, 7')
         && JSON.stringify(GARDEN.floor) === JSON.stringify([[9, 0], [9, 1], [9, 2], [9, 3], [10, 0], [10, 1], [10, 2], [10, 3]])
