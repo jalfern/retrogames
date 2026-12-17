@@ -229,6 +229,11 @@ jobs:
       # claim gate, CLI) proven against fixtures, the wiring pinned. Node-only.
       - run: npm run squadcheck
         if: contains(fromJSON(env.KEYS), 'core')
+      # #8337: squad saturation — the stopped-moving rule replayed on a fixture
+      # store (flat×3 → saturated, BETTER in the third → not), the surfaces and
+      # the wiring pinned. Node-only.
+      - run: npm run saturationcheck
+        if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run sleepwatchcheck
         if: contains(fromJSON(env.KEYS), 'core')
       # #7524: the name-lookup witness — done-when simulation (injected
