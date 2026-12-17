@@ -1743,7 +1743,7 @@ export default function CometDrift() {
             {padOn && watching && <WatchToast className="absolute z-50" />}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
             {attractUi && !paused && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
+                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '21%' }}>
                     <AttractWatchButton />
                 </div>
             )}
