@@ -452,6 +452,20 @@ const PrinceOfPersiaExGame = () => {
                     g.p.state = 'fall'
                     g.p.fallFrom = 4 * CFG.TILE
                 },
+                // #8262: stage the shaft repro — a fall down the Night Court's
+                // col-18 shaft with the prince pressing the ledge's east face
+                // (the issue's own staging; the sim does the rest — the browser
+                // driver watches the landing: no hang, the step catches him)
+                shaft: () => {
+                    g.p.x = 18 * CFG.TILE + 10
+                    g.p.y = 300
+                    g.p.vx = 0
+                    g.p.vy = 2
+                    g.p.onGround = false
+                    g.p.state = 'fall'
+                    g.p.facing = -1
+                    g.p.fallFrom = 300
+                },
                 // stage the guard duel — the prince stands a stride from the
                 // post's guard (same staging the audit's scripted-duel pin uses)
                 duel: () => {
