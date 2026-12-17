@@ -423,6 +423,8 @@
     "dnscheck": "node scripts/dnscheck.mjs --selftest",
     "settledcheck": "node scripts/settledcheck.mjs",
     "scoutcheck": "node scripts/scoutcheck.mjs",
+    "squadchampion": "node scripts/squadchampion.mjs",
+    "squadchampioncheck": "node scripts/squadchampioncheck.mjs",
     "squadcheck": "node scripts/squadcheck.mjs",
     "sleepwatchcheck": "node scripts/sleepwatchcheck.mjs",
     "tapstartcheck": "node scripts/tapstart.mjs",
