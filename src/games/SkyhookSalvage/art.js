@@ -165,6 +165,29 @@ export function envelopeTexture() {
             g.fillStyle = rg
             g.fillRect(x - r, y - r, r * 2, r * 2)
         }
+        // Livery, under the weathering so the seams and rust cut across it:
+        // a signal-orange belt around the hull and a darkened underside. At
+        // chase-cam distance the sage-on-sage fabric mip-blurs to a grey egg;
+        // the belt is the ship's colour identity from any angle, and the dark
+        // belly grounds the silhouette so the moon rim reads against it.
+        const belly = g.createLinearGradient(0, h * 0.72, 0, h)
+        belly.addColorStop(0, 'rgba(36,42,34,0)')
+        belly.addColorStop(1, 'rgba(36,42,34,0.62)')
+        g.fillStyle = belly
+        g.fillRect(0, h * 0.72, w, h * 0.28)
+        const beltTop = h * 0.26, beltBot = h * 0.42
+        const belt = g.createLinearGradient(0, beltTop, 0, beltBot)
+        belt.addColorStop(0, '#cf6226')
+        belt.addColorStop(0.45, '#ff8b3d')
+        belt.addColorStop(1, '#a8511f')
+        g.fillStyle = belt
+        g.fillRect(0, beltTop, w, beltBot - beltTop)
+        // pinstripes framing the belt + a lit sheen along its top edge
+        g.fillStyle = 'rgba(30,34,28,0.85)'
+        g.fillRect(0, beltTop - 4, w, 4)
+        g.fillRect(0, beltBot, w, 4)
+        g.fillStyle = 'rgba(240,170,110,0.5)'
+        g.fillRect(0, beltTop + 2, w, 2)
         // panel seams (meridians) + weld rings (latitudes) — drawn as relief:
         // a dark groove with a lit edge beside it, at a scale mip-blur cannot
         // erase. 512 px over a 44 m hull means 64 px is ~5.5 m of fabric.
@@ -303,7 +326,7 @@ export function buildAirship() {
                 vec3 n = normalize(vN); vec3 v = normalize(vV);
                 float fres = pow(1.0 - abs(dot(n, v)), 2.6);
                 float facing = clamp(dot(n, moonDir), 0.0, 1.0);
-                float a = fres * (0.22 + 0.78 * facing) * 0.85;
+                float a = fres * (0.38 + 0.62 * facing) * 0.85;
                 gl_FragColor = vec4(rimColor, a);
             }`,
         transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
@@ -343,6 +366,11 @@ export function buildAirship() {
     const fin = new THREE.Mesh(new THREE.BoxGeometry(0.35, 5.5, 3.6), strutMat)
     fin.position.set(0, 2.6, -19.5)
     group.add(fin)
+    // orange cap on the fin crown — the dead-aft chase view lives on the tail,
+    // so the vertical fin carries the livery too, not just the stabilizer tips
+    const finCap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 3.6), orangeMat)
+    finCap.position.set(0, 5.1, -19.5)
+    group.add(finCap)
     const stab = new THREE.Mesh(new THREE.BoxGeometry(8, 0.3, 3.2), strutMat)
     stab.position.set(0, 0.6, -19.5)
     group.add(stab)
