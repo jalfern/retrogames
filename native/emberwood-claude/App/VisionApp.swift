@@ -21,8 +21,16 @@ struct EmberwoodVisionApp: App {
 
 private struct GameWindow: View {
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
+    @Environment(\.scenePhase) private var phase
     var body: some View {
         GameHost().ignoresSafeArea().task { _ = await openImmersiveSpace(id: "diorama") }
+            // The system closes the space when the app leaves the foreground
+            // (crown press, another app); bring the model back on return.
+            .onChange(of: phase) { _, now in
+                if now == .active, SpatialDiorama.shared == nil {
+                    Task { _ = await openImmersiveSpace(id: "diorama") }
+                }
+            }
             .ornament(attachmentAnchor: .scene(.bottom)) {
                 Button("Bring the model here") { SpatialDiorama.shared?.recentre() }
                     .padding(8)
