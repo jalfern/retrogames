@@ -1,7 +1,7 @@
 // grindbaseline — #7780 (SQUADS 2/5): the GRIND CITY baseline recorder.
 // One command re-records the critic's inputs on any commit:
 //   npm run grindbaseline -- <commit-or-worktree> <outdir> [--runs a,b] [--port P] [--keep] [--flags A B]
-// Five fixed runs (same seed, same pad stream every time — the pad stream is a
+// The fixed runs (same seed, same pad stream every time — the pad stream is a
 // per-tick char string over a 64-char alphabet, bit 1=left 2=right 4=up
 // 8=down 16=a 32=b, so a run is reproducible on any commit), TWO recordings
 // per run (the ?judgecam=1 side-on lens for animation/board/tricks/effects,
@@ -22,9 +22,9 @@ import { STREAMS, CHARS } from './lib/grindbaseline-streams.mjs'
 
 const REPO = resolve(dirname(new URL(import.meta.url).pathname), '..')
 
-// The five runs the rubric's breadth asks for. Each stream is recorded ONCE
+// The runs the rubric's breadth asks for. Each stream is recorded ONCE
 // from the game's own driving brains at seed 7 (scripts/lib/grindbaseline-
-// streams.mjs — planner v0/v4/v5/v10, search bot v3) and frozen as text: the
+// streams.mjs — planner v0/v4/v5/v10/v12, search bot v3) and frozen as text: the
 // same pads feed the same sim on any commit, so a run is reproducible
 // everywhere, and a commit that changes the route under the same pads earns
 // its route-changed flag honestly. The mark window seats the 12 frames
@@ -59,6 +59,17 @@ const RUNS = [
     // 0.22 s grace, held a+right through the climb, Manual1080 pays @558.
     // ?rider=pivot seats the stance on the harness reset (index.jsx's boot).
     { id: 'ladder', feature: 'THE PIVOT\'s manual ladder — the climb to Manual1080', seed: 7, stream: 'man', ticks: 575, markFrom: 226, rider: 'pivot' },
+    // #8096 — the bar detour: the dare brain's own steel ride.
+    // v12 is makeBot(12) at seed 7, frozen: the pop-sweep lands the latch at
+    // 1533 (Boardslide, vt 4.26 — the bar's EXTRA deposit), the chosen hop
+    // leaves the steel at 1538 (x ≥ 16.65, east of tryLatch's tip guard — the
+    // hop can never re-bite), the landing at 1584 walks out MANUAL_GRACE on
+    // neutral pads, and the ollie-flip press at 1598 (a + right ONE tick —
+    // the sweep freezes at 180, never a short-rotation bail) lands 1645 at
+    // (19.7, 6.9) heading west ≈4.2 — the south floor, 6 m east of the
+    // trench, 1.5 m west of the bowl. The mark window seats the frames ON the
+    // detour: 1535 rides the steel, 1565 the hop's flight, 1625 the flip's.
+    { id: 'bar', feature: 'the bar detour — ride, chosen hop, grace walk-out, ollie flip', seed: 7, stream: 'v12', ticks: 2200, markFrom: 1505 },
 ]
 
 const runMarks = (run) => Array.from({ length: 12 }, (_, i) => run.markFrom + i * 30)

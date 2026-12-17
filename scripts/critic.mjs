@@ -184,7 +184,7 @@ async function judge() {
       before: recordingFrames(beforeDir, cam, filterRun),
       after: recordingFrames(afterDir, cam, filterRun),
     }
-    if (!frames[cam].before.length || !frames[cam].after.length) die(`no frames for camera "${cam}"${filterRun ? ` on run "${filterRun}"` : ''} (before: ${frames[cam].before.length}, after: ${frames[cam].after.length}) — record both sides with --runs ${filterRun || 'flat,rail,flip,ramp,line'}`)
+    if (!frames[cam].before.length || !frames[cam].after.length) die(`no frames for camera "${cam}"${filterRun ? ` on run "${filterRun}"` : ''} (before: ${frames[cam].before.length}, after: ${frames[cam].after.length}) — record both sides with --runs ${filterRun || 'flat,rail,flip,ramp,line,bar'}`)
   }
   if (!frames.judging) die('no judging-camera frames')
 

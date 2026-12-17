@@ -11,7 +11,7 @@
 // It also proves the critic-input shape (12 frames + sheet + pad stream +
 // trace per run per camera) and reports the feature counters each run showed.
 //   node scripts/grindbaselinecheck.mjs [--full] [--cross <ref>]
-// --full records all five runs instead of the one fast run. --cross records
+// --full records every run in the list instead of the one fast run. --cross records
 // the outdir B side at <ref> instead and asserts the sides DIFFER in sim
 // hash — the comparator's prove-red: a different commit must never read as
 // the same route.
@@ -26,17 +26,18 @@ const args = process.argv.slice(2)
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null }
 const full = args.includes('--full')
 const cross = opt('--cross')
-const runs = full ? 'flat,rail,flip,ramp,line' : 'flat'
+const runs = full ? 'flat,rail,flip,ramp,line,bar' : 'flat'
 const ROOT = '/tmp/forge/grindbaseline-check'
 const A = join(ROOT, 'a'), B = join(ROOT, 'b')
 rmSync(A, { recursive: true, force: true }); rmSync(B, { recursive: true, force: true })
 
 // #7780 item 2: between the runs they must show flat-ground riding, a rail
-// grind, a flip trick with its landing, a ramp or transition, and a full line
-// at speed. The counters the drive measured assert each law, so coverage is
-// checked, not hoped for: flat shows NO grind and NO flip (pure riding), rail
-// shows grind ticks, flip shows flip ticks, ramp shows transition slope AND
-// air (the kicker), line shows the win line's speed and distance.
+// grind, a flip trick with its landing, a ramp or transition, a full line
+// at speed, and the bar detour's steel ride (#8096). The counters the drive
+// measured assert each law, so coverage is checked, not hoped for: flat
+// shows NO grind and NO flip (pure riding), rail shows grind ticks, flip
+// shows flip ticks, ramp shows transition slope AND air (the kicker), line
+// shows the win line's speed and distance, bar shows the detour's grind.
 const COVERAGE = {
     flat: (s) => s.grind === 0 && s.flip === 0,
     rail: (s) => s.grind > 0,
@@ -44,6 +45,7 @@ const COVERAGE = {
     ramp: (s) => s.slope > 0 && s.airTicks > 0,
     line: (s) => s.maxSpeed >= 10 && s.dist > 100,
     ladder: (s) => s.deepManual >= 1080 && s.manualTicks > 0,   // #8097: THE PIVOT's climb — the chip really showed MANUAL 1080 while the steer was held
+    bar: (s) => s.grind > 0,   // #8096: the bar detour — the mark window seats ON the steel (1535 rides it, the sheet shows the ride); the run's grind counter is the proof the steel was ridden (the tour's later rails add to it — the detour is the seated feature, not the only one)
 }
 
 const port = process.env.DEV_PORT || ''
@@ -66,7 +68,7 @@ ok(!!shaA && !!shaB, `both outdirs hold a sha dir (${shaA} / ${shaB})`)
 if (cross) ok(shaA !== shaB, 'cross mode: the two sides are different commits')
 const dirs = (root, sha) => readdirSync(join(root, sha)).filter((d) => d.startsWith('run-')).sort()
 const dA = dirs(A, shaA), dB = dirs(B, shaB)
-ok(dA.length === (full ? 10 : 2), `${dA.length} run/cam dirs in A (expect ${full ? 10 : 2})`)
+ok(dA.length === (full ? 12 : 2), `${dA.length} run/cam dirs in A (expect ${full ? 12 : 2})`)
 ok(JSON.stringify(dA) === JSON.stringify(dB), 'B recorded the same run/cam dirs')
 
 for (const d of dA) {
