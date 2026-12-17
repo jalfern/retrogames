@@ -1,5 +1,26 @@
 # GRAVEL YARD — engine notes (#1253)
 
+## Look page (ART.md Rule 1, #8266)
+
+- **Remember:** a low western sun rakes a worked gravel yard — warm light on
+  the pile face, long shadows thrown east off the plant and every machine,
+  cool shade gathering toward the dock.
+- **Technique:** pixel sprites at 32 px tiles on a 512x344 canvas, smoothing
+  off; the ground's material structure (pads, ruts, drifts, light pools) is
+  baked once into a world-space overlay and blitted per open cell.
+- **Palette and light:** tan gravel (`#b08e60`–`#ecd198`) carries the yard,
+  earth browns for ruts and packed pads; the green screen plant and the red
+  customer trailer are the two machine accents. Golden hour: sun low in the
+  west, a warm-to-cool wash across the ground plane, dithered sun pools where
+  light hits open gravel.
+- **The one thing that gets real care:** the haul lane — sunken rut grooves,
+  sunlit shoulders, stones thrown from the edges, raked brighter by every haul.
+- **Must not look like:** MINESWEEPER's flat bordered grid or IRON KEEP's
+  masonry — no tile borders, no stone walls; every surface is loose clast or
+  packed dirt lit from one side.
+- **Ours:** the yard, plant, machines and orders are invented for this game;
+  the golden-hour bar is feel, not a model sheet from any classic.
+
 Original co-op heavy-metal sandbox: a golden-hour gravel yard where the
 information is cut three ways. The DIGGER sees the pile and its wet seams, the
 SCREEN plant wears the grade chart but knows no orders, the TRUCK owns the order
