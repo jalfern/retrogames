@@ -527,6 +527,22 @@ const SSXGame = () => {
                     }
                     audioController.playFilteredNoise(0.22, 0.07, 220)
                 }
+                // #8455: boards bump — the pack is physical now. A spray burst at
+                // the contact point and a low thunk; the shove itself rides in the
+                // sim (contactPass), this is only the read.
+                if (e.type === 'contact') {
+                    const rp = slopePos(g.course, e.s, e.x)
+                    for (let k = 0; k < 5; k++) {
+                        const fan = (Math.random() - 0.5) * 1.2
+                        putSpray(
+                            rp.x + Math.cos(rp.th) * fan, rp.y + 0.12, rp.z - Math.sin(rp.th) * fan,
+                            Math.cos(rp.th) * fan * 2 + (Math.random() - 0.5) * 1.6,
+                            1.2 + Math.random() * 1.4,
+                            Math.sin(rp.th) * fan * 2 + (Math.random() - 0.5) * 1.6,
+                        )
+                    }
+                    audioController.playFilteredNoise(0.16, 0.09, 180)
+                }
                 if (e.type === 'up' && mine) audioController.playTone(330, 0.08, 'square', 0.05)
                 if (e.type === 'boost' && mine) audioController.playSweep(80, 190, 0.22, 'sawtooth', 0.09)
                 if (e.type === 'grind' && mine) audioController.playTone(1100, 0.08, 'square', 0.05)

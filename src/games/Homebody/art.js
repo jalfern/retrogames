@@ -136,6 +136,36 @@ const plankGrain = (g, x, y, r, c) => {
     g.globalAlpha = 1
 }
 
+// #8252 gap 4 art pass — the lawn grain did not register at 1×: seven 2×1
+// speckles in near-base greens, and the mown stripes carried the lot alone.
+// One recipe for every '.' tile, tile-local hash like plankGrain (#4035), NOT
+// the shared rnd — the grain is a function of the tile and never shifts with
+// bake order (the floor speckle's noise seats move; no structure moves). Three
+// moves inside the era and the palette: vertical blade ticks (1×3 / 1×4 — the
+// silhouette the flat speckle lacked), the speckle in both register greens,
+// and a rare three-blade tuft so some tiles carry a cluster, not just noise.
+// Draw-only: stripes, casts and the sim are untouched.
+const lawnGrain = (g, x, y, r, c) => {
+    let h = (Math.imul(r + 7, 374761393) + Math.imul(c + 3, 668265263)) >>> 0
+    const spin = () => { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; return h / 4294967296 }
+    for (let i = 0; i < 9; i++) {
+        const bx = x + 1 + Math.floor(spin() * (TILE - 2))
+        const by = y + 2 + Math.floor(spin() * (TILE - 5))
+        const roll = spin()
+        if (roll < 0.42) { g.fillStyle = P.grass2; g.fillRect(bx, by, 1, 3 + Math.floor(spin() * 2)) }  // dark blade tick
+        else if (roll < 0.72) { g.fillStyle = P.grass3; g.fillRect(bx, by, 1, 3) }                        // light blade tick
+        else { g.fillStyle = roll < 0.86 ? P.grass2 : P.grass3; g.fillRect(bx, by, 2, 1) }               // flat speckle
+    }
+    if (spin() < 0.22) {                                                                                 // rare tuft: three blades, one cluster
+        const tx = x + 3 + Math.floor(spin() * (TILE - 7))
+        const ty = y + 3 + Math.floor(spin() * (TILE - 9))
+        g.fillStyle = P.grass2
+        g.fillRect(tx, ty, 1, 4); g.fillRect(tx + 2, ty + 1, 1, 4); g.fillRect(tx + 4, ty, 1, 3)
+        g.fillStyle = P.grass3
+        g.fillRect(tx + 1, ty + 1, 1, 3); g.fillRect(tx + 3, ty + 2, 1, 3)
+    }
+}
+
 // #8252 art pass — the wall tile, one recipe for house and wings alike. The old
 // flat brown band + brick seams read brown-on-brown at play zoom: rooms blurred
 // into corridors between dark bands. The original's interiors read BRIGHT — a
@@ -175,10 +205,7 @@ export function groundCanvas() {
                 if (r >= 9 && r <= 11 && MAP[8][c] !== '.') cast = [0.12, 0.07, 0.03][r - 9]   // south face of the house
                 if (r >= 1 && r <= 8 && (c === 12 || c === 13)) cast = c === 12 ? 0.10 : 0.05   // east face
                 if (cast > 0) { g.fillStyle = `rgba(24,38,14,${cast})`; g.fillRect(x, y, TILE, TILE) }
-                for (let i = 0; i < 7; i++) {
-                    g.fillStyle = rnd() < 0.5 ? P.grass2 : P.grass3
-                    g.fillRect(x + Math.floor(rnd() * TILE), y + Math.floor(rnd() * TILE), 2, 1)
-                }
+                lawnGrain(g, x, y, r, c)   // #8252 gap 4: grain that registers at 1× — blade ticks + tufts, tile-local hash
             } else if (ch === 'p') {
                 g.fillStyle = P.path; g.fillRect(x, y, TILE, TILE)
                 g.fillStyle = P.path2

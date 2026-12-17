@@ -539,6 +539,11 @@ export function markerLine(verdict, headSha, storeRel = '', sha256 = '') {
   return lines.join('\n')
 }
 
+// #8462: the artifact proof (does a store record show a zero-call judge
+// fire?) lives in the dependency-free leaf ./zerocall.mjs — it rides into
+// the merge sandboxes next to criticgate.mjs without dragging the judge
+// engine (and its Chrome ladder) into a plumbing copy.
+
 export function postComment({ pr, body, repo = process.env.REPO || 'jalfern/retrogames' }) {
   execFileSync('gh', ['pr', 'comment', String(pr), '--repo', repo, '--body-file', '-'], { input: body, encoding: 'utf8' })
 }

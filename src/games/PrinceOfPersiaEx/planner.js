@@ -11,8 +11,15 @@ const T = CFG.TILE
 
 export const makeDemo = () => ({ jumpT: 0, lastX: -1, stuckT: 0, strikeCD: 0 })
 
-const solidAt = (g, c, r) =>
-    c < 0 || c >= g.W ? true : r < 0 || r >= g.H ? false : g.level.solid[r * g.W + c] !== 0
+const solidAt = (g, c, r) => {
+    if (c < 0 || c >= g.W) return true
+    if (r < 0 || r >= g.H) return false
+    const v = g.level.solid[r * g.W + c]
+    // #8396: water is not a wall — the brain wades the pool; and the floor
+    // under the water is the floor the gap probes read, so the pool is never
+    // a gap either (the pool bottom law keeps bedrock under every drop)
+    return v !== 0 && v !== 4
+}
 
 const tileAt = (g, c, r) =>
     c < 0 || c >= g.W || r < 0 || r >= g.H ? 0 : g.level.solid[r * g.W + c]

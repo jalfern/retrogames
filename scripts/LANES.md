@@ -577,15 +577,32 @@ Then the rungs, in order:
    on 2026-10-13 four sessions in a row resumed #180 only to write "still
    parked on your review", and the queue behind it sat untouched for hours.
    When what you need is a **decision**, not a review (#605), do not just
-   park — ask decidable: forge slots `node scripts/jonq.mjs ask --lane games
-   --title "…" --question "…" --option "<A>" --option "<B>" --default "<what
-   you'll do anyway>"`, QA nodes `node scripts/jonq.mjs ask --lane qa --title
+   park — ask decidable, in the readable shape of #8424: forge slots
+   `node scripts/jonq.mjs ask --lane games --title "<the decision in plain
+   words>" --question "<what we built, what went wrong, what the player
+   would notice — three sentences at most>" --option "<outcome A>" --option
+   "<outcome B>" --recommend "<which one, and why, one sentence>" --default
+   "<what you'll do anyway>" [--details "<issue links, files,
+   measurements>"]`, QA nodes `node scripts/jonq.mjs ask --lane qa --title
    "…" …` (Options + Default + 48 h deadline; one issue per question
    (`waiting-jon` + `question` + `lane:games`/`lane:qa`); ≤3 open per lane —
    taste/priority/hard-to-undo only, ask rarely, then keep building; the
    warden's sweep takes the default if the deadline passes and records
    `FORGE: no answer by <date>, took <default>`; a reply from Jon at any time,
    even late, beats the default).
+   **The ask must be readable (#8424).** `ask` refuses: a title carrying
+   issue numbers, file names, run names or forge words (law, slice, seat,
+   gate, verb, shelf, bar, strictness); an opener over three sentences;
+   options that are not one-line outcomes; a missing or two-sentence
+   `--recommend`; issue links, file names or big measurements in the
+   question or the options — those ride `--details` and render under
+   **Details for the forge**. Before filing, a second model (shown only
+   what Jon sees) must say what is decided and name the options; if the
+   model server is down the ask files with a loud warning (fail-open — an
+   outage must not park every lane), and `--no-read-check` skips the gate
+   deliberately. **Do not park more than needed (#8424 rule 6):** one
+   question blocks one item — file the decision that unblocks your next
+   step, not the whole backlog of doubts.
    **Never comment bare on a `question` issue** (#3087 — three false ANSWERED
    closes came from unprefixed lane comments): factual updates go through
    `node scripts/jonq.mjs note <n> --text "…"`, which stamps `FORGE (<lane>):`
@@ -663,7 +680,11 @@ Then the rungs, in order:
   branch (AGENTS.md, "Don't stack").
 - Time-box: your prompt names it — forge slots 3 hours (4 hours max, then
   report, AGENTS.md #6), QA nodes 60 minutes (watchdog at the cap) — then
-  report even mid-game.
+  report even mid-game. The builder cap is enforced, not just asked (#8423):
+  forge.sh's watchdog (`FORGE_CAP_MIN`, default 180 min) warns your log near
+  the cap, then saves your worktree, releases your claim and ends the session
+  — checkpoint and push as you go, and a session that ends on its own is
+  never capped.
 - If the same CI check fails your PR three times in a row: stop, write the
   diagnosis in the PR, exit. A human decides the fourth attempt.
 - If 3 consecutive forge sessions produce no merged game code, the loop is

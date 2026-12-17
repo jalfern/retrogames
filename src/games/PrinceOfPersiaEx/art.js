@@ -11,6 +11,7 @@
 import { CFG, chompDown } from './sim.js'
 import { ROOM_W, LEVEL_COUNT } from './levels.js'
 import { JOINTS, sampleClip } from './anim.js'
+import { makeCloth, stepCloth, COLS, ROWS, restWidth } from './cloth.js'
 
 export const VW = 960
 export const VH = 540
@@ -43,6 +44,9 @@ const PAL = {
     // night, so the duel reads at a glance: light answers dark.
     armor: '#50506e', armorShade: '#383850', armorDark: '#2a2a40',
     helm: '#62627e', helmDark: '#44445c',
+    // #8250: the era's shading language — one cool rim of light (the torch
+    // side) that reads the harness as metal at court distance
+    helmRim: '#9a9ac2',
     guardCloth: '#3c3450',
     // the vizier (stage 5 slice 1 of #7243): ink over gold — the throne
     // room's own colors worn against the prince's white and crimson. No
@@ -623,48 +627,77 @@ function drawTorches(ctx, g, camX, opts) {
     ctx.restore()
 }
 
+// hanging banners — simulated cloth (#7573): each banner owns a small verlet
+// grid (cloth.js), pinned to its rod, pushed by a torch draft whose phase
+// drifts per column, so the hem flutters unevenly and folds open and close.
+// Quads shade by compression: a closing fold darkens, a stretch lightens.
+// Display-only — the sim never reads the cloth — and a run that resets
+// (tick backwards) re-hangs it from rest.
+const bannerCloths = new Map()
+
+function bannerClothFor(g, i, b) {
+    const key = `${g.levelIndex}:${i}`
+    const ax = b.c * T + T / 2
+    const ay = b.r * T
+    let s = bannerCloths.get(key)
+    if (!s || g.tick < s.tick) {
+        s = { cloth: makeCloth(ax, ay, i * 2.6) }
+        bannerCloths.set(key, s)
+    }
+    // step the cloth to the drawn tick, at most two ticks of catch-up
+    for (let t = s.cloth.tick + 1; t <= g.tick && t <= s.cloth.tick + 2; t++) {
+        stepCloth(s.cloth, t)
+    }
+    return s.cloth
+}
+
 function drawBanners(ctx, g, camX) {
-    // hanging banners — analytic cloth: the sway grows toward the free hem,
-    // folds shade by their slope. Dense ambient motion without a sim.
     ctx.save()
     ctx.translate(-camX, GRID_Y)
     for (let i = 0; i < g.level.banners.length; i++) {
         const b = g.level.banners[i]
         const ax = b.c * T + T / 2
         const ay = b.r * T
-        const rows = 7
-        const rh = 26
-        const phase = i * 2.6
         // rod
         ctx.fillStyle = '#4a3a28'
         ctx.fillRect(ax - 16, ay - 3, 32, 4)
-        for (let r = 0; r < rows; r++) {
-            const y0 = ay + r * rh
-            const y1 = ay + (r + 1) * rh
-            const droop = r / rows
-            const sway0 = Math.sin(g.tick * 0.028 + phase + r * 0.55) * 7 * droop
-            const sway1 = Math.sin(g.tick * 0.028 + phase + (r + 1) * 0.55) * 7 * ((r + 1) / rows)
-            const w0 = 26 - r * 1.4
-            const w1 = 26 - (r + 1) * 1.4
-            const fold = Math.cos(g.tick * 0.028 + phase + r * 0.55)
-            const shade = 0.72 + 0.28 * fold
-            ctx.fillStyle = `rgba(${Math.round(122 * shade)},${Math.round(34 * shade)},${Math.round(48 * shade)},0.94)`
+        const cloth = bannerClothFor(g, i, b)
+        // bands: quads shaded by the draft's third axis (a column swung toward
+        // the viewer lightens, away darkens) plus how hard it closes the column
+        const fx = (p) => p.x + p.z * 0.3
+        for (let r = 0; r + 1 < ROWS; r++) {
+            const rest = restWidth(r) / (COLS - 1)
+            for (let c = 0; c + 1 < COLS; c++) {
+                const p00 = cloth.pts[r * COLS + c]
+                const p01 = cloth.pts[r * COLS + c + 1]
+                const p10 = cloth.pts[(r + 1) * COLS + c]
+                const p11 = cloth.pts[(r + 1) * COLS + c + 1]
+                const fold = Math.min(1.2, Math.max(0.6, Math.abs(p01.x - p00.x) / rest))
+                const light = Math.min(1, Math.max(-1, p00.z / 4))
+                const shade = Math.min(1.08, Math.max(0.5, 0.58 + 0.34 * light + 0.2 * (fold - 1)))
+                ctx.fillStyle = `rgba(${Math.round(122 * shade)},${Math.round(34 * shade)},${Math.round(48 * shade)},0.94)`
+                ctx.beginPath()
+                ctx.moveTo(fx(p00), p00.y)
+                ctx.lineTo(fx(p01), p01.y)
+                ctx.lineTo(fx(p11), p11.y)
+                ctx.lineTo(fx(p10), p10.y)
+                ctx.closePath()
+                ctx.fill()
+            }
+        }
+        // hem weight: a 7px strip under the last row, following its swing
+        ctx.fillStyle = PAL.sashDark
+        for (let c = 0; c + 1 < COLS; c++) {
+            const p0 = cloth.pts[(ROWS - 1) * COLS + c]
+            const p1 = cloth.pts[(ROWS - 1) * COLS + c + 1]
             ctx.beginPath()
-            ctx.moveTo(ax - w0 / 2 + sway0, y0)
-            ctx.lineTo(ax + w0 / 2 + sway0, y0)
-            ctx.lineTo(ax + w1 / 2 + sway1, y1)
-            ctx.lineTo(ax - w1 / 2 + sway1, y1)
+            ctx.moveTo(fx(p0), p0.y)
+            ctx.lineTo(fx(p1), p1.y)
+            ctx.lineTo(fx(p1), p1.y + 7)
+            ctx.lineTo(fx(p0), p0.y + 7)
             ctx.closePath()
             ctx.fill()
         }
-        // hem weight
-        const hemSway = Math.sin(g.tick * 0.028 + phase + rows * 0.55) * 7
-        ctx.fillStyle = PAL.sashDark
-        ctx.beginPath()
-        ctx.moveTo(ax - 16 + hemSway, ay + rows * rh)
-        ctx.lineTo(ax + 16 + hemSway, ay + rows * rh)
-        ctx.lineTo(ax + hemSway, ay + rows * rh + 7)
-        ctx.closePath(); ctx.fill()
     }
     ctx.restore()
 }
@@ -1246,6 +1279,12 @@ function drawGuardAt(ctx, gd, ga) {
     ctx.closePath(); ctx.fill()
     // breast plate: a lit band across the chest
     limbPath(ctx, { x: sk.chest.x - 3, y: sk.chest.y + 1 }, { x: sk.chest.x + 4, y: sk.chest.y + 6 }, 6, flash ? '#c0c4e0' : PAL.helm)
+    // #8250: a lit shoulder ridge across the top of the harness, so the
+    // shoulders read apart from the torso instead of merging into one grey
+    // mass at court distance
+    ctx.strokeStyle = flash ? '#c8cce6' : PAL.helmRim
+    ctx.lineWidth = 1.4
+    ctx.beginPath(); ctx.moveTo(sk.chest.x - 5, sk.chest.y - 3.5); ctx.lineTo(sk.chest.x + 4, sk.chest.y - 2.5); ctx.stroke()
     // belt
     ctx.fillStyle = PAL.armorDark
     ctx.fillRect(sk.hip.x - 7.5, sk.hip.y - 4, 15, 4.5)
@@ -1272,6 +1311,12 @@ function drawGuardAt(ctx, gd, ga) {
     ctx.strokeStyle = PAL.helmDark
     ctx.lineWidth = 2.2
     ctx.beginPath(); ctx.moveTo(sk.head.x - 5, sk.head.y - 5.4); ctx.quadraticCurveTo(sk.head.x, sk.head.y - 9.4, sk.head.x + 5, sk.head.y - 5.4); ctx.stroke()
+    // #8250: the helm's back dome catches the torch — one cool rim stroke on
+    // the upper-rear arc, inside the dome's edge, so the helm reads as metal
+    // and not a grey silhouette from across the court
+    ctx.strokeStyle = flash ? '#d8dcf2' : PAL.helmRim
+    ctx.lineWidth = 1.6
+    ctx.beginPath(); ctx.arc(sk.head.x, sk.head.y, 6.2, Math.PI * 1.06, Math.PI * 1.44); ctx.stroke()
 
     // near arm over the torso — the sword arm
     limbPath(ctx, sk.chest, sk.elbL, 5.4, cloth)
@@ -1296,15 +1341,19 @@ function drawGuardAt(ctx, gd, ga) {
     ctx.moveTo(hx + dx * 2, hy + dy * 2)
     ctx.quadraticCurveTo(hx + dx * 13 + px * 2.5, hy + dy * 13 + py * 2.5, hx + dx * 25, hy + dy * 25)
     ctx.stroke()
+    // #8250: the held beat's glint pulses on the guard's own fuse — the tip
+    // swells and fades every ~9 ticks through the hold, so the telegraph
+    // reads as a signal from across the court instead of waiting on a static
+    // dot. Tick arithmetic, deterministic, the torch family's own warm.
     if (ga.clip === 'guardWind' && CFG.GUARD_WIND - gd.windT >= 8 && !gd.dead) {
-        // the held beat: the tip catches the torch light
         const gx = hx + dx * 25
         const gy = hy + dy * 25
-        ctx.fillStyle = 'rgba(255,240,200,0.85)'
-        ctx.beginPath(); ctx.arc(gx, gy, 1.8, 0, 6.283); ctx.fill()
-        ctx.strokeStyle = 'rgba(255,240,200,0.35)'
+        const pulse = 0.5 + 0.5 * Math.sin(gd.windT * 0.7)
+        ctx.fillStyle = `rgba(255,240,200,${(0.6 + 0.3 * pulse).toFixed(3)})`
+        ctx.beginPath(); ctx.arc(gx, gy, 1.5 + 1.1 * pulse, 0, 6.283); ctx.fill()
+        ctx.strokeStyle = `rgba(255,240,200,${(0.18 + 0.3 * pulse).toFixed(3)})`
         ctx.lineWidth = 1
-        ctx.beginPath(); ctx.arc(gx, gy, 4.4, 0, 6.283); ctx.stroke()
+        ctx.beginPath(); ctx.arc(gx, gy, 3.6 + 2.4 * pulse, 0, 6.283); ctx.stroke()
     }
 
     // the round shield rides the far forearm, a half-step outside it
@@ -1630,6 +1679,104 @@ function drawSlam(ctx, slam, lite) {
 
 // ---- the scene --------------------------------------------------------------------
 
+// ---- #8396 — the pool's look ---------------------------------------------------------
+// Water is never stone: a translucent body over the water cells (drawn OVER
+// the actors, so a wading prince reads through it), a living surface line —
+// the ripple is tick arithmetic, deterministic like the banners' wind — the
+// prince's reflection riding the surface while he is airborne over the pool
+// (the surface answering the leap), and the splash's droplets on the catch.
+function waterSurface(g, c) {
+    // the topmost water row of column c, or -1
+    for (let r = 0; r < g.H; r++) {
+        if (g.level.solid[r * g.W + c] === 4) return r
+    }
+    return -1
+}
+
+function drawWater(ctx, g, camX, a, opts) {
+    const c0 = Math.max(0, Math.floor(camX / T))
+    const c1 = Math.min(g.W - 1, Math.ceil((camX + VW) / T))
+    const tick = g.tick
+    // the body: translucent water over every water cell
+    for (let r = 0; r < g.H; r++) {
+        for (let c = c0; c <= c1; c++) {
+            if (g.level.solid[r * g.W + c] !== 4) continue
+            const x = c * T, y = r * T
+            ctx.fillStyle = 'rgba(38,84,140,0.42)'
+            ctx.fillRect(x, y, T, T)
+            // the surface cell catches the light; depth reads darker below
+            const above = r === 0 ? false : g.level.solid[(r - 1) * g.W + c] === 4
+            if (!above) {
+                ctx.fillStyle = 'rgba(120,190,230,0.18)'
+                ctx.fillRect(x, y, T, 6)
+            }
+        }
+    }
+    // the surface: a living line on the topmost water row — two sine terms
+    // and a sliding shimmer dash, all tick arithmetic (no randomness here)
+    for (let c = c0; c <= c1; c++) {
+        const r = waterSurface(g, c)
+        if (r < 0) continue
+        const x = c * T
+        const y = r * T
+        const wob = Math.sin(tick * 0.11 + c * 1.9) * 1.4 + Math.sin(tick * 0.043 + c * 0.7) * 0.9
+        ctx.fillStyle = 'rgba(150,215,255,0.75)'
+        ctx.fillRect(x, y + wob, T, 2)
+        const sh = (tick * 2 + c * 37) % 96
+        if (sh < 26) {
+            ctx.fillStyle = 'rgba(230,250,255,0.5)'
+            ctx.fillRect(x + sh - 8, y + wob, 10, 2)
+        }
+    }
+    // the reflection: the prince's mirrored self rides the surface while he
+    // is airborne over the pool — clipped to the water body, sheared by a
+    // slow shimmer. Submerged (wading), the body tint carries the look and
+    // the surface stays quiet — physics honest, juice where it reads.
+    const p = g.p
+    const pc = Math.floor(p.x / T)
+    const sr = waterSurface(g, pc)
+    if (sr >= 0 && (p.state === 'jump' || p.state === 'fall') && p.y <= sr * T + 2) {
+        const surfY = sr * T
+        ctx.save()
+        const cL = Math.max(0, pc - 1), cR = Math.min(g.W - 1, pc + 1)
+        ctx.beginPath()
+        ctx.rect(cL * T, surfY, (cR - cL + 1) * T, T)
+        ctx.clip()
+        ctx.globalAlpha = 0.2
+        const shear = Math.sin(tick * 0.09) * 0.08
+        ctx.translate(0, 2 * surfY)
+        ctx.transform(1, 0, shear, 1, 0, 0)
+        ctx.scale(1, -1)
+        drawPrinceAt(ctx, g, a)
+        ctx.restore()
+    }
+    // the splash: a widening ring on the surface and eight deterministic
+    // droplet arcs, fading over 24 ticks (the slam timer's shape)
+    const sp = opts.splash
+    if (sp) {
+        const sc = Math.max(0, Math.min(g.W - 1, Math.floor(sp.x / T)))
+        const sr2 = waterSurface(g, sc)
+        const surfY = (sr2 >= 0 ? sr2 : g.H - 1) * T
+        const t = sp.t
+        const alpha = Math.max(0, 1 - t / 24)
+        ctx.strokeStyle = `rgba(190,230,255,${(alpha * 0.7).toFixed(3)})`
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.ellipse(sp.x, surfY + 2, 6 + t * 2.2, 2 + t * 0.5, 0, 0, Math.PI * 2)
+        ctx.stroke()
+        for (let i = 0; i < 8; i++) {
+            const ang = -Math.PI / 2 + (i - 3.5) * 0.32
+            const v = 5.5 + (i % 3) * 1.7 + (sp.fall || 0) * 0.6
+            const dx = Math.cos(ang) * v * t
+            const dy = Math.sin(ang) * v * t + 0.42 * t * t
+            const py = surfY + dy
+            if (py > surfY + 6) continue // already back under the surface
+            ctx.fillStyle = `rgba(210,240,255,${(alpha * 0.9).toFixed(3)})`
+            ctx.fillRect(sp.x + dx - 1.5, py - 1.5, 3, 3)
+        }
+    }
+}
+
 export function drawScene(ctx, g, a, opts = {}) {
     // stage 3 slice 2: the camera locks to the prince's room — a room is
     // exactly one viewport wide (ROOM_W * T === VW), so camX is the room's
@@ -1690,6 +1837,9 @@ export function drawScene(ctx, g, a, opts = {}) {
     }
     drawPrinceAt(ctx, g, a)
     drawChomps(ctx, g)
+    // #8396: the pool rides over the actors — a wading prince reads through
+    // the water, the surface answers the leap, the splash marks the catch
+    drawWater(ctx, g, camX, a, opts)
     ctx.restore()
     // the room flip's stone slabs (stage 3 slice 2): screen-space, they close
     // from the edges over 6 ticks, the camera cuts under full cover, and they

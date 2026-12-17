@@ -1031,6 +1031,23 @@ const MomentumGame = () => {
                 ctx.beginPath(); ctx.moveTo(gr, lipR); ctx.lineTo(gr, lipR - 14); ctx.stroke()
             }
 
+            // #8450: the abyss below the kill plane. Segments and pit shafts clip
+            // at deathY, so when the camera clamps low the band under that line
+            // was bare sky — a flat slab where the world's true floor should read
+            // as depth. One full-width continuation of the same baked void backdrop
+            // (world-locked, so it seams with every void column above it) plus the
+            // shafts' deep fade. Pure decor: the sim's spatial contract sees none.
+            const voidTop = z.deathY - dy0
+            if (voidTop < VIEW_H) {
+                const voidDepth = VIEW_H - voidTop
+                fillVoid(ctx, gs.zone, P, dx0, dy0, 0, voidTop, VIEW_W, voidDepth)
+                const vdeep = ctx.createLinearGradient(0, voidTop + voidDepth * 0.4, 0, VIEW_H)
+                vdeep.addColorStop(0, 'rgba(0,0,0,0)')
+                vdeep.addColorStop(1, 'rgba(0,0,0,0.52)')
+                ctx.fillStyle = vdeep
+                ctx.fillRect(0, voidTop + voidDepth * 0.4, VIEW_W, voidDepth * 0.6)
+            }
+
             // #6576: screen-anchored floor fog. The old falloff was anchored to
             // deathY, far below the view, so the frame's bottom never darkened
             // and the void read as a flat slab. This always shows: the void gains

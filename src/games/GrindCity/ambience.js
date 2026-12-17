@@ -136,6 +136,12 @@ export const WALKERS = [
     // near the line, two more rounds on the proven wall-hugging lines
     { path: [[12, -46], [40, -46]], speed: 1.3, hue: 2 },
     { path: [[-46, -32], [-46, -6]], speed: 1.2, hue: 4 },
+    // #8359 — the density pass: three more rounds on the proven wall-hugging
+    // lines (inside ±48, two-point shuttles so the reversal law holds), one
+    // per open wall side so the crowd reads continuous around the plaza.
+    { path: [[-16, 44], [16, 44]], speed: 1.3, hue: 0 },
+    { path: [[44, -30], [44, -2]], speed: 1.4, hue: 3 },
+    { path: [[-44, -4], [-44, 20]], speed: 1.25, hue: 1 },
 ]
 
 const segLen = (p) => Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1])
@@ -275,6 +281,38 @@ export const EAST_LOOK = {
     docks: { x0: 60, x1: 85, z0: 20, z1: 30, darken: 0.78 },
 }
 
+// #7770 — THE QUARRY's grade: golden hour over the pit. The ladder of places
+// keeps descending — plaza is a clean blue day, the district a cold marine
+// layer curdled with sodium, and the quarry is dust, bone and amber: a dusk
+// that reads WARMER and DUSTIER than the plaza at the same sheet scale, so
+// the #7851 sameness test passes at a glance (three grades, three climates —
+// never two parks wearing one sky). Same shape as EAST_LOOK: one object, the
+// renderer's own readers (lookKeyForStage → applyLookGrade → concreteColor),
+// zero new machinery.
+export const QUARRY_LOOK = {
+    key: 'quarry',
+    parkKey: 'the-quarry',             // the stage field #7770 sets to bind
+    // dusk zenith → amber-brown mid → golden-hour band → dust-bone horizon:
+    // the plaza's blue-and-sand ladder, sun-down and full of pit dust
+    sky: [
+        [0, '#4a3a5e'],
+        [0.45, '#9a6a52'],
+        [0.75, '#d8a86a'],
+        [1, '#e8c88a'],
+    ],
+    sunSkyCol: '#ffce7a',              // the disc, low and gold
+    glowTint: 0xd8a86a,                // the glow plane's material tint
+    fog: { color: 0xd8b88a, near: 30, far: 130 },   // warm dust, pulled in
+    envIntensity: 0.38,                // golden hour: between the plaza's 0.5 and the district's 0.3
+    sunTint: 0xffb86a, sunIntensity: 2.4,           // low gold sun, stronger than the district's sodium
+    hemiSky: 0xd8b088, hemiGround: 0x6a5a48, hemiIntensity: 1.1,
+    // the quarry footprint (x 104–152, z −48..48 — east of the tram corridor)
+    footprint: { x0: 104, x1: 152, z0: -48, z1: 48 },
+    // crushed-stone dust: warmer than the plaza's sun-baked neutral, drier
+    // and browner than the district's marine cool — bone and amber concrete.
+    concrete: { r: 0.80, g: 0.74, b: 0.62 },
+}
+
 // ── #8320 — THE STREET WALL: shopfronts arced outside the ring road ─────────
 // The grey band between the road's outer edge and the tower ring was dead
 // ground: a real plaza's horizon is a street wall FIRST, towers behind it.
@@ -308,9 +346,13 @@ export const SHOPFRONTS = Array.from({ length: 44 }, (_, i) => {
 // `r < 52` seats on the sidewalk plane, else the city floor — the renderer
 // reads the same switch.
 export const TREE_HUES = [0x4a7a3a, 0x5d8a44, 0x3a6a34, 0x6a9450]
-export const STREET_KIT = Array.from({ length: 64 }, (_, i) => {
-    const verge = fr(i, 81) < 0.68
-    const a = (i / 64) * Math.PI * 2 + (fr(i, 83) - 0.5) * 0.16
+export const STREET_KIT = Array.from({ length: 88 }, (_, i) => {
+    // #8359 — the density pass: a longer kit AND a fatter sidewalk share, so
+    // the curb line near the ridden line reads lived-in, not empty (the fifth
+    // sheet's bar). The verge keeps the road edge; the sidewalk ring (r<52)
+    // carries the bins/benches/planters a player passes at speed.
+    const verge = fr(i, 81) < 0.55
+    const a = (i / 88) * Math.PI * 2 + (fr(i, 83) - 0.5) * 0.16
     if (Math.cos(a) * 64 > 50) return null
     const kinds = ['tree', 'bin', 'bench', 'hydrant', 'newsbox', 'planter']
     return {
@@ -365,6 +407,17 @@ export const STANDERS = [
     { x: 34, z: 44.5, ry: Math.PI * 1.05, kind: 'lean' },
     { x: 46, z: -24, ry: -Math.PI / 2, kind: 'phone' },
     { x: -46.5, z: -30, ry: Math.PI / 2, kind: 'watch' },
+    // #8359 — the density pass: more people AT the line, seated on the same
+    // wall-hugging ring (inside ±48), plus a few crossing the plaza margin so
+    // the run's mid-ground is never empty of life.
+    { x: -8, z: -44, ry: 0.1, kind: 'watch' },
+    { x: 6, z: -45, ry: -0.05, kind: 'lean' },
+    { x: -34, z: 40, ry: Math.PI * 0.6, kind: 'watch' },
+    { x: 30, z: -40, ry: Math.PI * 0.2, kind: 'phone' },
+    { x: -46, z: 8, ry: Math.PI / 2, kind: 'lean' },
+    { x: 46, z: 12, ry: -Math.PI / 2, kind: 'watch' },
+    { x: 12, z: 44, ry: Math.PI, kind: 'phone' },
+    { x: -16, z: 44, ry: Math.PI * 1.05, kind: 'lean' },
 ]
 
 /** Pose of stander i at world time t: breathing, a slow weight shift, and a
@@ -454,5 +507,45 @@ export const CANAL_KIT = Array.from({ length: 26 }, (_, i) => {
         hue: Math.floor(fr(i, 148) * 3) % 3,
     }
 })
+
+// ── #8351 — THE QUAY DRESSING: work clusters + the quay's light line ─────────
+// The fifth sheet's waterfront carries clutter and shopfront light along the
+// water; the drained canal's quays held only CANAL_KIT's sparse 26 props and
+// nothing between them, so the corridor read as a bare slab at chase distance.
+// A working port's quay is never empty: pallet stacks, rope coils, cable reels
+// and hand trolleys gather in work clusters on the quay strips, and a line of
+// short quay lamps with warm bulbs runs both water edges so the corridor reads
+// inhabited at the district's dusk grade. Both stay OFF the canal flight: the
+// kicker's ramp and the trench it launches (x 64..80, KICKER2 + CANAL2) carry
+// no dressing — the district's own gap must fly clean. Pure data: one hash,
+// zero randomness, Node-safe like the rest of this file; the sim never imports
+// it, so nothing here can touch a rule.
+export const QUAY_CLUSTERS = Array.from({ length: 7 }, (_, i) => {
+    const west = i < 2
+    const north = fr(i, 161) < 0.5
+    const n = 2 + Math.floor(fr(i, 170) * 2)
+    return {
+        kind: ['pallets', 'rope', 'reel', 'trolley'][Math.floor(fr(i, 162) * 4) % 4],
+        x: west ? 58.5 + fr(i, 163) * 5 : 81 + fr(i, 164) * 20,
+        z: north ? -4.4 - fr(i, 165) * 0.7 : 0.3 + fr(i, 166) * 0.7,
+        ry: fr(i, 167) * Math.PI * 2,
+        s: 0.9 + fr(i, 168) * 0.25,
+        hue: Math.floor(fr(i, 169) * 3) % 3,
+        items: Array.from({ length: n }, (_, j) => ({
+            dx: (fr(i * 7 + j, 173) - 0.5) * 2.2,
+            dz: (fr(i * 7 + j, 174) - 0.5) * 0.8,
+            r: fr(i * 7 + j, 175) * Math.PI,
+        })),
+    }
+})
+// The light line: short posts at both water edges (0.4 m off the trench lip),
+// alternating sides so the line reads continuous around the flight the lamps
+// skip. The bulb is the road lamps' own sodium warm — one light language.
+const NORTH_LAMP_X = [59, 63.5, 81, 85.5, 90, 94.5, 99]
+const SOUTH_LAMP_X = [61, 83, 87.5, 92, 96.5, 101]
+export const QUAY_LAMPS = [
+    ...NORTH_LAMP_X.map((x, i) => ({ x, z: -3.9, h: 1.45 + fr(i, 171) * 0.25 })),
+    ...SOUTH_LAMP_X.map((x, i) => ({ x, z: -0.1, h: 1.45 + fr(i + 40, 172) * 0.25 })),
+]
 
 

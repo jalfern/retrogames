@@ -21,7 +21,7 @@ import { makeGame, step, stateHash, publicState, ringBellAt, smashPotAt, smashSe
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
 import { paintWorld, paintHud, paintKnight, drawText, textWidth, camXOf, RIVAL_SKIN, P2_SKIN } from './art.js'
-import { ORRIC_FALL, ORRIC_CRY, KEEPER_FALL, HUSK_FALL, ORRIC_SEAL, ORRIC_HOLD, cycle } from './voice.js'
+import { ORRIC_FALL, ORRIC_CRY, KEEPER_FALL, HUSK_FALL, ORRIC_SEAL, ORRIC_HOLD, SENTRY_FALL, SHRIKE_FALL, cycle } from './voice.js'
 
 const SIM_MS = FIXED_DT
 
@@ -80,6 +80,10 @@ const ArmorOptionalGame = () => {
         let voiceHusk = 0
         let voiceSeal = 0
         let voiceHold = 0
+        // the sentries' murmur counters (#8306, item 3): one per kind that
+        // speaks its own fall, cycled deterministically like the rest
+        let voiceSentry = 0
+        let voiceShrike = 0
         let parts = []
         let topScore = 0
         try { topScore = Number(localStorage.getItem('arcade.armoroptional.top') || 0) || 0 } catch { /* private mode */ }
@@ -140,6 +144,10 @@ const ArmorOptionalGame = () => {
                     burst(e.x, e.y - 6, '#f04040', 4, 0.8)
                     shake = Math.max(shake, 3)
                     if (audible) playSfx('pop')
+                    // the ground sentries answer their own fall (#8306,
+                    // item 3) — a low murmur under the main line, pushed
+                    // not assigned, so a banner never loses its voice
+                    popups.push({ msg: cycle(SENTRY_FALL, voiceSentry++), ttl: 60, col: '#909aa8', y: 70 })
                 } else if (e.t === 'shrikedie') {
                     // the sky kind falls (slice 17): iron fragments over the
                     // eye's red — the pop's slam, a register thinner
@@ -147,6 +155,9 @@ const ArmorOptionalGame = () => {
                     burst(e.x, e.y, '#f04040', 4, 0.8)
                     shake = Math.max(shake, 3)
                     if (audible) playSfx('shrikedie')
+                    // and the sky kind speaks its own name as it falls
+                    // (#8306, item 3) — in its red-eye red
+                    popups.push({ msg: cycle(SHRIKE_FALL, voiceShrike++), ttl: 60, col: '#f04040', y: 70 })
                 } else if (e.t === 'bellbreak') {
                     // the bell takes the bite: bronze shards, a ring, a shake
                     burst(e.x, e.y + 6, '#c89848', 10, 1.0)
@@ -394,6 +405,8 @@ const ArmorOptionalGame = () => {
             voiceHusk = 0
             voiceSeal = 0
             voiceHold = 0
+            voiceSentry = 0
+            voiceShrike = 0
             keys = { l: false, r: false, u: false, b: false }
             keys2 = { l: false, r: false, u: false, b: false }
             setFinalInfo(null)
@@ -700,6 +713,16 @@ const ArmorOptionalGame = () => {
                 // the gate's edge and let the LIVE loop resolve the race (the
                 // same discipline the drain hook keeps for the curtain)
                 p2warp: () => { if (twoP && p2G) { p2G.k.x = CFG.EXIT_X - 8; return true } return false },
+                // slice 32: the second arena's harness shortcuts — seat the
+                // knight at the seal (the same discipline p2warp keeps) and
+                // set the act, so the browser drive can photograph BOTH
+                // arenas without walking the march. The seat is EXIT_X exactly
+                // (armorcheck's atGate): the spiker loop runs before the gate
+                // check inside step(), so a short grace covers the one tick
+                // between seat and seal — after the seal the watch holds its
+                // breath and the fight's own laws keep the knight safe.
+                warpGate: () => { if (gs && gs.phase === 'play') { gs.k.x = CFG.EXIT_X; gs.k.grace = 24; return true } return false },
+                setAct: (n) => { if (gs) { gs.loop = n >>> 0; return true } return false },
                 raceResult: () => raceRes,
                 notch,
                 // slice 2's knobs: ring a bell through the sim's own laws, or
@@ -745,7 +768,7 @@ const ArmorOptionalGame = () => {
                     gs = makeGame({ seed: contractSeed })
                     parts = []; popups = []; shake = 0; flash = 0
                     voiceFall = 0; voiceCryAct = -1; voiceKeeper = 0; voiceHusk = 0
-                    voiceSeal = 0; voiceHold = 0
+                    voiceSeal = 0; voiceHold = 0; voiceSentry = 0; voiceShrike = 0
                     keys = { l: false, r: false, u: false, b: false }
                     setSc('play')
                 },
@@ -788,7 +811,8 @@ const ArmorOptionalGame = () => {
                     { label: 'GIVE: SPREAD', run: () => { if (!gs) return 'no run'; grantPower(gs, 'spread'); return 'the fan rides every throw' } },
                     { label: 'GIVE: SHIELD', run: () => { if (!gs) return 'no run'; grantPower(gs, 'shield'); return 'the next hit is somebody else\'s' } },
                     { label: 'GIVE: HOLY LIGHT', run: () => { if (!gs) return 'no run'; grantPower(gs, 'inv'); return 'nothing lands for six seconds' } },
-                    { label: 'WARP: GATE', run: () => { if (gs) { gs.k.x = CFG.EXIT_X - 8; return 'at the gate' } return 'no run' } },
+                    { label: 'WARP: GATE', run: () => { if (gs) { gs.k.x = CFG.EXIT_X; return 'at the gate' } return 'no run' } },
+                    { label: 'ACT: NEXT', run: () => { if (gs) { gs.loop++; return `act ${gs.loop + 1}` } return 'no run' } },
                     { label: 'P2: WARP TO GATE', run: () => { if (twoP && p2G) { p2G.k.x = CFG.EXIT_X - 8; return 'P2 at the gate' } return 'no two-player run' } },
                     { label: 'PLANNER ×60', run: () => { if (!gs) return 'no run'; for (let i = 0; i < 60; i++) step(gs, plan(gs)); return `tick ${gs.tick}` } },
                 ],

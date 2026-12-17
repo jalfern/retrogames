@@ -319,6 +319,10 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
     # fail-open shape. Missing on old mains = harmless (no import there).
     git -C "$REPO" show origin/main:scripts/lib/squads.mjs > "$LOG_DIR/lib/squads.mjs" 2>/dev/null \
         || cp "$REPO/scripts/lib/squads.mjs" "$LOG_DIR/lib/squads.mjs" 2>/dev/null || true
+    # #8462: criticseat.mjs imports lib/zerocall.mjs (the artifact proof) —
+    # same closure rule, same fail-open shape.
+    git -C "$REPO" show origin/main:scripts/lib/zerocall.mjs > "$LOG_DIR/lib/zerocall.mjs" 2>/dev/null \
+        || cp "$REPO/scripts/lib/zerocall.mjs" "$LOG_DIR/lib/zerocall.mjs" 2>/dev/null || true
     LANE_TABLE=""
     if [[ -s "$LOG_DIR/lanes-bin.mjs" && -s "$LOG_DIR/lib/lanes.mjs" ]]; then
         # </dev/null: a pre-step-2 bin ignores --lane-table and reads stdin —
@@ -666,8 +670,26 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
                 log "installed $ljob (lane $lid)"
                 ACTIONS+=("lane-installed:$lid")
             else
-                log "$ljob bootstrap failed"
-                rm -f "$HOME/Library/LaunchAgents/$ljob.plist"
+                # #8457: a stale `launchctl disable` on the label makes every
+                # bootstrap fail with I/O error 5, and from inside this loop
+                # that is indistinguishable from a missing plist — the lane
+                # stays dead forever (forge-b/e on the 2026-12-17 box, ~19 h).
+                # Nothing in the factory writes `disable`, so clear it once and
+                # retry; either way the log line says WHY it failed.
+                if launchctl print-disabled "gui/$(id -u)" 2>/dev/null | grep -q "\"$ljob\" => disabled"; then
+                    log "$ljob bootstrap failed: disabled in gui domain — enabling, retrying once"
+                    launchctl enable "gui/$(id -u)/$ljob" >> "$LOG" 2>&1
+                    if launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$ljob.plist" >> "$LOG" 2>&1; then
+                        log "installed $ljob (lane $lid) after clearing stale disable"
+                        ACTIONS+=("lane-installed:$lid")
+                    else
+                        log "$ljob bootstrap failed even after enable — see $LOG"
+                        rm -f "$HOME/Library/LaunchAgents/$ljob.plist"
+                    fi
+                else
+                    log "$ljob bootstrap failed (not a gui-domain disable; see $LOG)"
+                    rm -f "$HOME/Library/LaunchAgents/$ljob.plist"
+                fi
             fi
         else
             log "no $ljob.plist on origin/main (pre-step-2 main?)"
@@ -677,6 +699,34 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
     # A QA item running in the builder's slot (node builder) holds slot a; it
     # finishes first, the game builds on the next tick after it ends.
     if pgrep -f "opencode run.*QA MASTER on node builder\\." >/dev/null; then BSLOT_QA=1; else BSLOT_QA=0; fi
+
+    # #8348: test windows — a machine that left the lanes for a fixed window
+    # to try a model, setting or version. TWO reads, both fail-open:
+    #   1. the tick runs the window trap's suspenders (an expired or
+    #      SIGKILLed runner is restored HERE — the runner's own trap cannot
+    #      fire on a SIGKILL). Materialised from origin/main (the merge =
+    #      install pattern); a missing lib or no state file = no windows, no
+    #      movement, the tick never blocks a kick.
+    #   2. TW_OUT names the lanes the live windows have taken OUT (the drain
+    #      carrier): the warden does not restart them and does not count them
+    #      idle or broken — freeness, kick_lane, the QA loop and the launchers
+    #      all read this one list. System jq, empty on any failure (#7524
+    #      shape: a broken reader never hides a window behind a wrong claim).
+    TWJS="$LOG_DIR/testwindow.mjs"
+    git -C "$REPO" show origin/main:scripts/testwindow.mjs > "$TWJS" 2>/dev/null \
+        || cp "$REPO/scripts/testwindow.mjs" "$TWJS" 2>/dev/null || true
+    mkdir -p "$LOG_DIR/lib"
+    git -C "$REPO" show origin/main:scripts/lib/testwindow.mjs > "$LOG_DIR/lib/testwindow.mjs" 2>/dev/null \
+        || cp "$REPO/scripts/lib/testwindow.mjs" "$LOG_DIR/lib/testwindow.mjs" 2>/dev/null || true
+    git -C "$REPO" show origin/main:scripts/testwindows.json > "$LOG_DIR/testwindows.json" 2>/dev/null \
+        || cp "$REPO/scripts/testwindows.json" "$LOG_DIR/testwindows.json" 2>/dev/null || true
+    if [[ -s "$TWJS" && -s "$LOG_DIR/lib/testwindow.mjs" && -s "$LOG_DIR/testwindows.json" && -s "$LOG_DIR/testwindows-state.json" ]]; then
+        log "testwindow: $(node "$TWJS" tick --registry "$LOG_DIR/testwindows.json" --state "$LOG_DIR/testwindows-state.json" --record "$LOG_DIR/testwindow-records.jsonl" --log-dir "$LOG_DIR" 2>&1 | tail -1)"
+    fi
+    TW_OUT=""
+    if [[ -s "$LOG_DIR/testwindows-state.json" ]] && command -v jq >/dev/null 2>&1; then
+        TW_OUT=$(jq -r '[(.windows[]? | select(.phase == "draining" or .phase == "active") | (.outLanes // [])[])] | unique | join(" ")' "$LOG_DIR/testwindows-state.json" 2>/dev/null) || TW_OUT=""
+    fi
 
     # #6156: the M5 lanes answer their own endpoint; probe it once per tick
     # (forge.sh holds the same literal; lanecheck pins the two together).
@@ -718,6 +768,10 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         # lanes added the two witnesses above).
         pgrep -f "$(lane_get "$lid" PAT)" >/dev/null 2>&1 && idle=0
         [[ "$(lane_get "$lid" QASPILL)" == 1 && "$BSLOT_QA" == 1 ]] && idle=0
+        # #8348: a lane on a machine with a live test window is OUT — not
+        # free (no target, no never-dry kick) and never counted idle or
+        # broken; the drain holds until the window's restore lifts it.
+        [[ " ${=TW_OUT} " == *" $lid "* ]] && idle=0
         case "$lid" in
             a) A_IDLE=$idle ;; b) B_IDLE=$idle ;; c) C_IDLE=$idle ;; d) D_IDLE=$idle ;; e) E_IDLE=$idle ;;
         esac
@@ -735,6 +789,9 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
        && launchctl print "gui/$(id -u)/com.jalfern.forge-qa-studio" >/dev/null 2>&1; then
         STUDIO_UP=1
     fi
+    # #8348: a node on a machine with a live test window is OUT — it reserves
+    # nothing and takes nothing this tick.
+    [[ " ${=TW_OUT} " == *" studio "* ]] && STUDIO_UP=0
     # #2280: same question for the mini lane, so mini2 reserves mini's share.
     MINI_UP=0
     if ! pgrep -f "opencode run.*QA MASTER on node mini\\." >/dev/null 2>&1 \
@@ -742,6 +799,7 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
        && launchctl print "gui/$(id -u)/com.jalfern.forge-qa" >/dev/null 2>&1; then
         MINI_UP=1
     fi
+    [[ " ${=TW_OUT} " == *" mini "* ]] && MINI_UP=0
     # #6156 follow-up: the M5 lanes c, d ride the same plan as a, b — each
     # free one gets its own ladder target, and the QA lanes' queue shares
     # count them. Their freeness (job loaded, endpoint answering, witnesses)
@@ -820,7 +878,7 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
                 CSJS="$LOG_DIR/criticseat-run.mjs"
                 git -C "$REPO" show origin/main:scripts/criticseat.mjs > "$CSJS" 2>/dev/null \
                     || cp "$REPO/scripts/criticseat.mjs" "$CSJS" 2>/dev/null || true
-                if [[ -n "$sq_critic" && -s "$CSJS" && -s "$LOG_DIR/lib/squads.mjs" ]]; then
+                if [[ -n "$sq_critic" && -s "$CSJS" && -s "$LOG_DIR/lib/squads.mjs" && -s "$LOG_DIR/lib/zerocall.mjs" ]]; then
                     CS_DRY=""
                     [[ "$DRY" == 1 ]] && CS_DRY=--dry
                     # --squads names the repo's dir: $CSJS runs from $LOG_DIR
@@ -886,6 +944,16 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
     kick_lane() {   # $1 = lane id (a–e), $2 = issue number, $3 = launchd job
         local s=$1 n=$2 job=$3
         [[ -z "$n" ]] && return 0
+        # #8348: a lane on a machine with a live test window is OUT — the
+        # warden neither restarts it nor counts it idle or broken. The target
+        # goes back to the board for another free slot (a skipped target is
+        # not owned work, the #2797 rule).
+        if [[ " ${=TW_OUT} " == *" $s "* ]]; then
+            log "#$n: slot $s skip-kick — out: test window on its machine (#8348)"
+            ACTIONS+=("testwindow-out:$s")
+            clear_target "$s"
+            return 0
+        fi
         # #5094 step 2: ONE kick path for every builder lane — pattern, log
         # and pinned dev port come from the lane table. The c/d lanes gain
         # the guards a/b always had (orphan witness #6163, holder-skip
@@ -1370,6 +1438,14 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
     for spec in "${LANES[@]}"; do
         lane=(${=spec}); node=${lane[1]} port=${lane[2]} var=${lane[3]} need=${lane[4]} job=${lane[5]} dev=${lane[6]}
         have=${(P)var}
+        # #8348: a node on a machine with a live test window is OUT — skip,
+        # never restart, never count idle or broken. Squads keep their other
+        # lanes: only this machine's lanes drain.
+        if [[ " ${=TW_OUT} " == *" $node "* ]]; then
+            log "QA $node skip-kick — out: test window on its machine (#8348)"
+            ACTIONS+=("testwindow-out:qa-$node")
+            continue
+        fi
         curl -s -m 3 "http://127.0.0.1:$port/v1/models" >/dev/null 2>&1 || continue
         pgrep -f "opencode run.*QA MASTER on node $node\\." >/dev/null && continue
         # #2121: the port witness catches what pgrep cannot — a serve-hosted

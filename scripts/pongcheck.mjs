@@ -412,7 +412,7 @@ console.log('serve: the first return of a point (#3536)')
     const idx = readFileSync('src/games/Pong/index.jsx', 'utf8')
     ok(/servePending = true/.test(idx) && /serveFlash/.test(idx), 'the shell arms the serve at match start and flashes the ball')
     ok(/visible=\{screen === 'play' && !paused\}/.test(idx), 'the pad + chip rail live only in play (menu/death stay chip-free)')
-    ok(/WATCH_ATTRACT_HINT, state\.width \/ 2, state\.height \* 0\.62/.test(idx), 'the attract WATCH hint sits clear of the pill (0.62h)')
+    ok(/drawBlockLine\(ctx, state\.width \/ 2, state\.height \* 0\.62 - 11, WATCH_ATTRACT_HINT/.test(idx), 'the attract WATCH hint sits clear of the pill (0.62h)')
 }
 
 // --------------------------------------------------------------- #3536 voice ----

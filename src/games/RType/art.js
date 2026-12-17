@@ -488,6 +488,23 @@ const RIDGE = (() => {
     for (let x = 0; x < W; x += 6) pts.push({ x, h: 5 + Math.round(r() * 18) })
     return pts
 })()
+// #8404 leg 1's mid-ground: the cabinet's signature parallax. The star layers
+// and gradient washes alone faked depth — a real marrow has tissue at every
+// distance. Seeded mounds rise off the field floor and vein-ribs hang from the
+// ceiling, scrolling at 0.24× the camera and drifting with the tick, wrapping
+// on a 640px period. Dark marrow umbers with one warm rim on each crest — the
+// same pixel language as leg 3's RIDGE.
+const MIDGROUND = (() => {
+    const r = mulberry(0x8406)
+    const items = []
+    let x = 0
+    while (x < 640) {
+        const w = 26 + r() * 30
+        items.push({ x, w, h: 26 + r() * 16, rib: r() > 0.6, rh: 26 + r() * 30 })
+        x += w + 30 + r() * 70
+    }
+    return items
+})()
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
 
 export function drawBackground(ctx, camX, tick, leg = 1, loop = 0) {
@@ -546,6 +563,44 @@ export function drawBackground(ctx, camX, tick, leg = 1, loop = 0) {
         breath.addColorStop(1, 'rgba(168,88,56,0)')
         ctx.fillStyle = breath
         ctx.fillRect(0, 0, W, H)
+    }
+    // #8404 leg 1's mid-ground: marrow mounds rising off the field floor and
+    // vein-ribs hanging from the ceiling — a true middle layer between the
+    // gradient wash and the spore field, scrolling slower than the near stars
+    // (0.24× camX) and wrapping on a 640px period. The parallax signature the
+    // wash alone could not carry.
+    if (leg === 1) {
+        const off = (camX * 0.24 + tick * 0.008) % 640
+        for (const m of MIDGROUND) {
+            for (let k = -1; k <= 1; k++) {
+                const bx = Math.round(m.x - off + k * 640)
+                if (bx + m.w < 0 || bx > W) continue
+                const mw = Math.round(m.w)
+                const mh = Math.round(m.h)
+                // mound: stacked rects narrowing upward, three marrow umbers,
+                // a 1px warm rim on the crest where the wound's light catches
+                ctx.fillStyle = '#241009'
+                ctx.fillRect(bx, FIELD_BOT - Math.round(mh * 0.55), mw, Math.round(mh * 0.55))
+                ctx.fillStyle = '#2b140c'
+                ctx.fillRect(bx + 3, FIELD_BOT - Math.round(mh * 0.8), mw - 6, Math.round(mh * 0.8) - Math.round(mh * 0.55))
+                const cw = Math.max(4, mw - 12)
+                const cx = bx + Math.round((mw - cw) / 2)
+                ctx.fillStyle = '#331a10'
+                ctx.fillRect(cx, FIELD_BOT - mh, cw, Math.round(mh * 0.2))
+                ctx.fillStyle = 'rgba(198,90,45,0.30)'
+                ctx.fillRect(cx, FIELD_BOT - mh, cw, 1)
+                // vein-rib: a 2px strand out of the ceiling flesh, its tip
+                // glowing in the open corridor below the wall band
+                if (m.rib) {
+                    const rx = bx + Math.round(mw / 2)
+                    const rh = Math.round(m.rh)
+                    ctx.fillStyle = '#241009'
+                    ctx.fillRect(rx, FIELD_TOP, 2, rh)
+                    ctx.fillStyle = 'rgba(255,138,80,0.22)'
+                    ctx.fillRect(rx - 1, FIELD_TOP + rh, 4, 2)
+                }
+            }
+        }
     }
     // four parallax layers, far to near: far = sparse, small, dim blue-gray;
     // near = dense, large, bright white-cyan; about a third of the near

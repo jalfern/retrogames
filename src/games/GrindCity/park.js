@@ -415,6 +415,37 @@ export const DOCK2 = { z0: 20, z1: 30, hiX0: 60, hiX1: 71, loX0: 71, loX1: 85 }
 export const CANAL2 = { z0: -3.5, z1: -0.5, depth: 1.6 }
 export const KICKER2 = { x0: 66, x1: 78, z0: -7, z1: -3.5, h: 1.0 }
 
+// #7770 — THE QUARRY: the third park, east of the district across the tram
+// corridor. The district's edge (104) is the seam; the corridor itself
+// (TRAM_X 109.5, #8320's line) stays flat apron so the fifth sheet's
+// furniture keeps its seating — every feature lives east of x = 116. The
+// quarry is terrain, not steel: PARK2_RAILS ships dormant by pin (#7816 —
+// "the wiring rides with slices 1–2") and the quarry follows the same law.
+// Its identity is the pit and the light (QUARRY_LOOK), and the card that
+// rides it commutes west to the plaza's steel for the crown — the stage-6
+// pattern, honestly repeated.
+export const PARK3 = {
+    key: 'the-quarry',
+    name: 'THE QUARRY',
+    x0: 104, x1: 152, z0: -48, z1: 48,
+}
+
+// THE PIT: the plaza's bowl law (rounded, pow(1 - r2, 0.7)), elliptical to
+// the quarry — the district's drain bowl at 4.5 m, this one at 5.5. The rim
+// IS the flow line: the rounded lip pops a rider who carries speed over it,
+// and the apron west of the rim carries the kicker so the pit can be flown,
+// not just ridden. No shelf, no bench: two features, honest and rideable —
+// the look carries the rest.
+export const BOWL3 = { x: 134, z: 0, rx: 16, rz: 30, floor: -5.5 }
+
+// THE KICKER: K2's law (a pow(ss, 2) wedge) facing the pit (+x) from the
+// apron — launch lane z −4.5..4.5 at the bowl's waist, cresting at 117.4
+// just west of the rim (118 at the waist), so a rider who pops it launches
+// off the apron, over the lip, and drops the far transition. The wedge's
+// zero grade at the west end is the roll-on; the crest's step-off is the
+// launch (K2's own character).
+export const KICKER3 = { x0: 111, x1: 117.5, z0: -4.5, z1: 4.5, h: 1.1 }
+
 /** The East District's surface height at (x, z). Same laws as parkHeight,
  *  a different park: pure, deterministic, every feature blends to its
  *  neighbours or steps crisp where the steel says so. */
@@ -481,6 +512,46 @@ export function park2ShadeAt(x, z) {
         s += park2Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
     }
     const conc = (s - 8 * park2Height(x, z)) / 8
+    return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
+}
+
+/** The Quarry's surface height at (x, z). Same laws as park2Height, a
+ *  different park: the pit's rounded bowl and the rim kicker, everything
+ *  else flat apron. Pure and deterministic like both fields. */
+export function park3Height(x, z) {
+    let h = 0
+    // The pit — the plaza's rounded law, elliptical to the quarry. The rim
+    // is the flow line: the pow curve rounds the lip so a fast rider pops
+    // over it instead of catching a step.
+    const b2 = ((x - BOWL3.x) / BOWL3.rx) ** 2 + ((z - BOWL3.z) / BOWL3.rz) ** 2
+    if (b2 < 1) h += BOWL3.floor * Math.pow(1 - b2, 0.7)
+    // The kicker — K2's law facing the pit (+x), west rim, z-flanks faded.
+    if (x > KICKER3.x0 && x < KICKER3.x1 + 0.001) {
+        h += KICKER3.h * Math.pow(ss(KICKER3.x0, KICKER3.x1 - 0.1, x), 2) * band(z, KICKER3.z0, KICKER3.z0 + 1.2, KICKER3.z1 - 1.2, KICKER3.z1)
+    }
+    return h
+}
+
+/** The quarry's gradient — park2GradAt's central-difference law on
+ *  park3Height. */
+export function park3GradAt(x, z) {
+    const e = 0.22
+    return {
+        gx: (park3Height(x + e, z) - park3Height(x - e, z)) / (2 * e),
+        gz: (park3Height(x, z + e) - park3Height(x, z - e)) / (2 * e),
+    }
+}
+
+/** The quarry's baked shading — park2ShadeAt's ring-curvature law on
+ *  park3Height (VISUAL ONLY, the sim never sees it). */
+export function park3ShadeAt(x, z) {
+    const R = 1.7
+    let s = 0
+    for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4
+        s += park3Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
+    }
+    const conc = (s - 8 * park3Height(x, z)) / 8
     return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
 }
 
@@ -1559,21 +1630,31 @@ export const MESH_STEP = 0.8
 // district's. The plaza's own sampling never crosses the seam (its clamp is
 // 48, the seam 52), so every plaza pin stays byte-identical; the east stage
 // rides the district's ground the moment its gate opens.
-export const MESH_EAST = PARK2.x1
+// #7770 — THE QUARRY extends the same law: MESH_EAST is now the WORLD's east
+// edge (PARK3.x1), the grid runs on past the district across the tram
+// corridor (flat apron — the corridor's furniture keeps its seating), and the
+// seam law gains its third field east of PARK2.x1. Every district and plaza
+// column keeps its node heights byte-identical: columns are added only at the
+// far east, and the seam column at PARK2.x1 still reads park2Height (its
+// features end there, flat 0 — the same height the quarry's apron pours).
+export const MESH_EAST = PARK3.x1
 /** The ground the sim rides and the mesh draws — ONE law, one source (the
  *  slice-69 standing): the plaza's field west of the seam, the district's
- *  east of it. Pure and deterministic like both fields. */
+ *  east of it, the quarry's east of the district's edge. Pure and
+ *  deterministic like all three fields. */
 export function groundHeightAt(x, z) {
-    return x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
+    return x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
 }
-/** The gradient half of the same seam law — gradAt west, park2GradAt east. */
+/** The gradient half of the same seam law — gradAt west, park2GradAt
+ *  middle, park3GradAt east. */
 export function groundGradAt(x, z) {
-    return x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
+    return x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
 }
 /** The baked-shading half of the same seam law (VISUAL ONLY, like shadeAt):
- *  shadeAt west, park2ShadeAt east — the district ages by its own curvature. */
+ *  shadeAt west, park2ShadeAt middle, park3ShadeAt east — the quarry ages by
+ *  its own curvature. */
 export function groundShadeAt(x, z) {
-    return x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
+    return x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
 }
 // #8161 — THE GATE opens: the district's own east edge is the east branch's
 // bound. The plaza's clamp (±BOUND = 48) sits inside the seam (52) — the
@@ -1588,6 +1669,14 @@ export const EAST_BOUND = PARK2.x1
 // carries (6.0 m over the slab's crisp south edge; the plaza's is 3.2 m).
 // The plaza's seat (6, -31.5) is untouched: plaza runs stay byte-identical.
 export const DISTRICT_SEAT = { x: 68, z: -27 }
+// #7770 — THE QUARRY's gate: its own east edge is its bound, and its seat is
+// the north rim's flat apron (2 m north of the pit's crisp-rounded lip at
+// z = −30, west of the kicker's lane), facing +z the same heading law both
+// parks use — the rider rolls south off the apron and down into the pit.
+// The plaza's and district's seats never move: byte-identical by
+// construction, each park's cards dropping on their own ground.
+export const QUARRY_BOUND = PARK3.x1
+export const QUARRY_SEAT = { x: 130, z: -33 }
 export function meshHeightAt(x, z) {
     // #8161 — the district grid: the same MESH_STEP lattice running east from
     // the seam column to MESH_EAST. Node heights come from groundHeightAt —

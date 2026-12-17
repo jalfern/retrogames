@@ -33,6 +33,10 @@ export const PARKS = [
     // EAST DISTRICT — the second park. Its geometry is slice 2 (#7815, lane d);
     // its cards join LADDER's EAST branch as they land (one entry each).
     { id: 'EAST', name: 'EAST DISTRICT' },
+    // THE QUARRY — the third park (#7770, lane d): terrain east of the
+    // district across the tram corridor. Its card joins LADDER's QUARRY
+    // branch as it lands (one entry each).
+    { id: 'QUARRY', name: 'THE QUARRY' },
 ]
 
 // The ladder's shape, as data: each branch names its park, the STAGES indices
@@ -48,6 +52,11 @@ export const LADDER = [
     // second and third cards joined and the crown moved with each — the
     // branch's LAST card caps.
     { park: 'EAST', branch: 1, cards: [6, 7, 8], capstone: 8 },
+    // THE QUARRY (#7770): the descent's third park. One card hangs here —
+    // with one card, that card crowns the branch (the EAST branch's own
+    // first-card law). Its capstone rides the pit's flow line west to the
+    // plaza's steel; the branch deepens as the quarry's ground does.
+    { park: 'QUARRY', branch: 2, cards: [9], capstone: 9 },
 ]
 
 export const STAGES = [
@@ -213,6 +222,34 @@ export const STAGES = [
             { id: 'switch2', name: 'FAKIE THE BANK · 2 SWITCH TRICKS', short: 'SWITCH ×2',   pts: 1000 },
             { id: 'twinRev', name: 'TWIN FLOW · 2 REVERTS',           short: 'TWIN REVERTS', pts: 1400 },
             { id: 'grab2',   name: 'DOCK STEEL TWICE · 2 RAIL GRABS', short: 'GRAB ×2',      pts: 1800 },
+        ],
+    },
+    {
+        // #7770 (lane d — the levels axis of Jon's direction 2): the QUARRY's
+        // first card, and the ladder's descent past the district. The park is
+        // terrain, not steel (PARK2_RAILS ships dormant by pin — #7816), so
+        // the card asks what the pit's own ground closes: three reverts down
+        // the rounded transitions (the rim IS the flow line), two specials
+        // fed by the same flow (paid commits deposit charge, Reverts double —
+        // the meter fills from the pit alone). The crown, grab2, is the
+        // stage-6 commute honestly repeated: the clamps run [−BOUND, xHi]
+        // and the seam is open ground, so the capstone sends the rider west
+        // across the whole world to crown on the plaza's own steel. The
+        // quarry is the first card whose first two gates the park's own
+        // ground closes — a different place to ride, not a re-skin.
+        // Objectives REUSE established ids (the OBJ_TARGETS table stays
+        // pinned — no new gate ships with the card), and the clock keeps
+        // descending (50 — the ladder runs 65/60/55).
+        park: 'the-quarry',
+        capstone: true,
+        name: 'THE QUARRY LINE',
+        short: 'QUARRY',
+        time: 50,
+        blurb: 'THE PIT OPENS — flow the bowl, burn the spell, crown on old steel',
+        objs: [
+            { id: 'rev3',   name: 'TRIPLE FLOW · 3 REVERTS',      short: 'REVERT ×3', pts: 1200 },
+            { id: 'spell2', name: 'CAST TWICE · 2 SPECIALS',      short: 'SPELL ×2',  pts: 1600 },
+            { id: 'grab2',  name: 'OLD STEEL TWICE · 2 RAIL GRABS', short: 'GRAB ×2', pts: 2000 },
         ],
     },
 ]

@@ -8,8 +8,9 @@ The Sims (PC 2000) read from above, in our own palette: warm suburban greens
 outside, wood-plank floors and BRIGHT papered walls inside. A wall is the
 room's frame and must parse at a glance — dark wood trim cap, striped paper
 face (`#e8d9ae` over `#d9c18c`), dark baseboard at the floor line; never
-brown-on-brown. Floor planks carry grain and knots, the lawn mows in
-two-tile stripes, solids wear soft contact shadows. People are chunky little
+brown-on-brown. Floor planks carry grain and knots, the lawn mows in two-tile stripes and wears
+code-baked grass grain — blade ticks, speckle and rare tufts in the two register
+greens — that registers at play zoom (#8252 gap 4); solids wear soft contact shadows. People are chunky little
 figures with walk cycles and a spinning mood kite; the HUD is a blue-bar
 needs panel on the right. Every pixel is generated in code (`art.js` bakes
 the ground once at module load) — no assets, no tracing. Compare against

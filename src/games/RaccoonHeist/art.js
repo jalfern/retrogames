@@ -734,7 +734,11 @@ export function makeRaccoon(opts = {}) {
         ear.position.set(sgn * 0.115, 0.16, -0.01)
         ear.rotation.z = -sgn * 0.4
         head.add(ear)
-        put(ear, new THREE.ConeGeometry(0.075, 0.14, 6), darkM, 0, 0.03, 0)
+        // Pale-rimmed ear: a raccoon's ear reads from behind as a dark cone with a
+        // cream edge, and the follow cam watches exactly this side — the rim is what
+        // makes the head read as a raccoon and not a grey blob (#8438 art pass).
+        put(ear, new THREE.ConeGeometry(0.098, 0.13, 6), creamM, 0, 0.02, 0)
+        put(ear, new THREE.ConeGeometry(0.08, 0.16, 6), darkM, 0, 0.035, 0)
         put(ear, new THREE.ConeGeometry(0.045, 0.09, 6), mat('earpink', { color: 0xcf8f92, roughness: 1 }), sgn * 0.005, 0.02, 0.03)
         ears.push(ear)
     }
@@ -765,7 +769,9 @@ export function makeRaccoon(opts = {}) {
         seg.position.set(0, i === 0 ? 0.34 : 0, i === 0 ? -0.3 : -0.115)
         node.add(seg)
         const r = 0.115 - i * 0.012
-        put(seg, new THREE.CylinderGeometry(r, r * (i === 4 ? 0.5 : 0.94), 0.12, 7), i % 2 || i === 4 ? darkM : liteM, 0, 0, -0.05, [1, 1, 1]).rotation.x = Math.PI / 2
+        // Light rings in cream, not furLite: at play distance grey-on-grey read as one
+        // stripe; the cream bands are the species read from behind (#8438 art pass).
+        put(seg, new THREE.CylinderGeometry(r, r * (i === 4 ? 0.5 : 0.94), 0.12, 7), i % 2 || i === 4 ? darkM : creamM, 0, 0, -0.05, [1, 1, 1]).rotation.x = Math.PI / 2
         tail.push(seg)
         node = seg
     }

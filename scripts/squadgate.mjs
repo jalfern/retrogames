@@ -24,6 +24,14 @@
 // answers ALLOW and never stops the factory — squadcheck is the LOUD half
 // that fails CI on a malformed config instead.
 //
+// #8464 — the scout-claim exemption: with `FORGE_SCOUT=1` in the environment
+// (a warden-kicked session sets it; both claim scripts inherit it) the
+// item-6 fallback does NOT fence an issue FRESH within
+// `FORGE_SCOUT_WINDOW_MS` (default 6 h) of creation — the warden's kick is
+// the more specific, more recent directive than the standing shelf fence.
+// Rule 1, the claim scripts' live-holder and gapdedup checks, and the fence
+// itself for stale issues all stand.
+//
 // usage: squadgate.mjs <issue> <lane-id> [--squads <dir>] [--repo <owner/name>]
 //        (--squads/--repo exist for squadcheck's fixtures; production callers
 //        pass just the two positions and the gate reads the checkout's own
@@ -42,6 +50,13 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 // the replan its dry shelf triggered before the default-queue fallback may
 // resume; FORGE_FALLBACK_WAIT_MS overrides it (fixture tests).
 const WARDEN_PASS_MS = 10 * 60 * 1000
+// #8464: freshness is the mechanical proxy for "filed this session" — all
+// lanes share the jalfern account, so the creator cannot distinguish them.
+// 6 h covers one LANES time-box plus a build-and-ship tail; the fixture
+// tests override it (FORGE_SCOUT_WINDOW_MS).
+const SCOUT_WINDOW_MS = 6 * 3600 * 1000
+const scout = /^(1|true|yes|on)$/i.test(process.env.FORGE_SCOUT || '')
+const scoutWindowMs = Number(process.env.FORGE_SCOUT_WINDOW_MS || SCOUT_WINDOW_MS)
 const argv = process.argv.slice(2)
 const flag = (name, dflt) => {
     const i = argv.indexOf(`--${name}`)
@@ -68,7 +83,7 @@ try { squads = parseSquadsDir(flag('squads', join(ROOT, 'scripts', 'squads'))) }
 
 let fetched
 try {
-    fetched = JSON.parse(gh(['api', `repos/${flag('repo', 'jalfern/retrogames')}/issues/${n}`, '--jq', '{title, labels: [.labels[].name]}']))
+    fetched = JSON.parse(gh(['api', `repos/${flag('repo', 'jalfern/retrogames')}/issues/${n}`, '--jq', '{title, labels: [.labels[].name], createdAt: .created_at}']))
 } catch { allow() }
 const labels = fetched && Array.isArray(fetched.labels) ? fetched.labels : null
 if (!labels) allow()
@@ -100,6 +115,17 @@ if (mine) {
 // Rule 2: this lane is inside a squad and reaches for a plain issue.
 const sq = squads.find((s) => s.lanes.includes(lane))
 if (!sq) allow() // no squad: the whole queue is yours, as today
+
+// #8464 scout exemption: a warden-kicked session sets FORGE_SCOUT=1; with it,
+// an issue FRESH within the window skips the item-6 shelf fence entirely —
+// the kick is the more specific, more recent directive than the standing
+// fence. Rule 1 (above), the claim scripts' live-holder/gapdedup checks, and
+// the fence for stale issues all stand. Freshness is the mechanical proxy for
+// "filed this session"; a missing/unparseable timestamp fails OPEN (law).
+if (scout) {
+    const created = Date.parse(fetched.createdAt || '')
+    if (!Number.isFinite(created) || Date.now() - created < scoutWindowMs) allow()
+}
 
 // Item 6 fallback: allowed only while the squad's shelf is dry. The shelf is
 // the open `squad:<game>` issues a lane can actually CLAIM: not a PR (#7991),

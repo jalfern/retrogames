@@ -257,6 +257,33 @@ export const SFX = {
         { k: 'tone', f: 494, d: 0.06, w: 'square', v: 0.07 },
         { k: 'tone', f: 659, d: 0.13, w: 'square', v: 0.07 },
     ],
+    // the coin caught: struck metal's short chime — the keep's pay, never
+    // the heart's chime's climb (#8127 item 3)
+    coin: [
+        { k: 'tone', f: 1319, d: 0.05, w: 'square', v: 0.06 },
+        { k: 'tone', f: 1760, d: 0.09, w: 'square', v: 0.06 },
+    ],
+    // the ancestral bell: the corridor's toll — a deep strike under its
+    // overtone, bone's own voice made heavy (#8127 item 3)
+    bell: [
+        { k: 'tone', f: 220, d: 0.4, w: 'triangle', v: 0.09 },
+        { k: 'tone', f: 440, d: 0.3, w: 'triangle', v: 0.05 },
+        { k: 'tone', f: 660, d: 0.2, w: 'sine', v: 0.03 },
+    ],
+    // the ring worn: the morning star's climb crowned an octave higher —
+    // the keep's gold has found its keeper (#8127 item 3)
+    ringget: [
+        { k: 'tone', f: 392, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'tone', f: 523, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'tone', f: 659, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'tone', f: 784, d: 0.16, w: 'square', v: 0.08 },
+    ],
+    // the ring takes a blow: a bright ping of steel on gold — the hit lands,
+    // the blood does not (#8127 item 3)
+    ringblock: [
+        { k: 'tone', f: 1568, d: 0.04, w: 'square', v: 0.06 },
+        { k: 'tone', f: 2093, d: 0.07, w: 'triangle', v: 0.05 },
+    ],
     // the banked axe caught: the cross's climb with the knight's own weight
     // under it — three banked throws in the first chord (#8127 item 2)
     axeget: [
@@ -264,6 +291,26 @@ export const SFX = {
         { k: 'noise', d: 0.02, v: 0.03 },
         { k: 'tone', f: 659, d: 0.06, w: 'square', v: 0.07 },
         { k: 'tone', f: 880, d: 0.13, w: 'square', v: 0.07 },
+    ],
+    // the flask leaves the hand: a wet whiff — air under glass, the lob's own
+    // rise, lighter than the axe's heavier steel (#8127 stage 8)
+    hw: [
+        { k: 'noise', d: 0.04, v: 0.04 },
+        { k: 'sweep', f0: 400, f1: 700, d: 0.1, w: 'sine', v: 0.05 },
+    ],
+    // the glass breaks: a bright shatter under the water's hiss — the pillar
+    // kindles where the flask fell (#8127 stage 8)
+    shatter: [
+        { k: 'noise', d: 0.09, v: 0.09 },
+        { k: 'tone', f: 1568, d: 0.04, w: 'square', v: 0.06 },
+        { k: 'tone', f: 2093, d: 0.06, w: 'square', v: 0.05 },
+    ],
+    // the banked holy water caught: the cross's climb in glass tones — water
+    // under the steel, two flasks banked for the kindling (#8127 stage 8)
+    hwget: [
+        { k: 'tone', f: 523, d: 0.06, w: 'triangle', v: 0.08 },
+        { k: 'tone', f: 784, d: 0.06, w: 'triangle', v: 0.08 },
+        { k: 'tone', f: 1047, d: 0.13, w: 'triangle', v: 0.08 },
     ],
     // the watch fires: tick-tock — a dry tick under a lower tock, the hall's
     // own clock answering the keeper
@@ -314,6 +361,15 @@ export const SFX = {
         { k: 'noise', d: 0.1, v: 0.05 },
         { k: 'sweep', f0: 240, f1: 720, d: 0.12, w: 'triangle', v: 0.04 },
     ],
+    // the Sovereign's landing (#8127 stage 9): the fold-away's arrival, the
+    // charge's end, the bare king's rise — a dead thud of boot on stone with
+    // the room's low body under it. Heavier than the bolt's snap, lighter
+    // than the crumble: a landing is weight, not ruin.
+    bossland: [
+        { k: 'noise', d: 0.07, v: 0.09 },
+        { k: 'sweep', f0: 150, f1: 52, d: 0.13, w: 'triangle', v: 0.08 },
+        { k: 'tone', f: 78, d: 0.1, w: 'square', v: 0.06 },
+    ],
     // the veil burns away: a curse sigh tearing open into a rising chime
     unveil: [
         { k: 'sweep', f0: 180, f1: 900, d: 0.4, w: 'sawtooth', v: 0.06 },
@@ -333,6 +389,23 @@ export const SFX = {
         { k: 'tone', f: 660, d: 0.08, w: 'triangle', v: 0.05 },
         { k: 'tone', f: 990, d: 0.14, w: 'triangle', v: 0.05 },
     ],
+    // the Sovereign's throne room: the entry toll — a low A bell under a
+    // fifth, and the curse's shimmer falling to E♭3, the throne bed's own
+    // dissonance. The shell ducks the bed so the toll peaks over it.
+    thronesting: [
+        { k: 'tone', f: 110, d: 0.55, w: 'triangle', v: 0.13 },
+        { k: 'tone', f: 164.81, d: 0.4, w: 'sine', v: 0.07 },
+        { k: 'sweep', f0: 1244.51, f1: 155.56, d: 0.6, w: 'triangle', v: 0.06 },
+        { k: 'noise', d: 0.25, v: 0.05 },
+    ],
 }
+
+// The keep's area law (#8127 stage 7): one bed per space. The halls share
+// the keep's underground loop; the Sovereign's arena gets its own heavy bed
+// and the clock room its own burning one — the original changed music per
+// area, and one loop for five rooms read as flat. Pure data; the shell reads
+// it on `arrive` (and on CONTINUE, which restores the hall you died in).
+// Pinned in whipcandlecheck section 21.
+export const ROOM_BEDS = { 0: 'underground', 1: 'underground', 2: 'throne', 3: 'clocktower', 4: 'underground' }
 
 export const SFX_IDS = Object.keys(SFX)

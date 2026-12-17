@@ -34,7 +34,8 @@ import { makeGame, step, cloneGame, stateHash, clockText, isSolid, chompDown, du
 import { makeDemo, demoInput } from '../src/games/PrinceOfPersiaEx/planner.js'
 import { makeAnim, stepAnim, sampleClip, CLIPS, JOINTS } from '../src/games/PrinceOfPersiaEx/anim.js'
 import { LEVELS, LEVEL_COUNT, ROOM_W, parse } from '../src/games/PrinceOfPersiaEx/levels.js'
-import { trackFor, stepFor, PRESSURE_MIN, PRESSURE_RISER, FINAL_MIN, FINAL_RISER, duelHold, DUEL_DUCK, DUEL_CUES, DUEL_HELD } from '../src/games/PrinceOfPersiaEx/music.js'
+import { trackFor, stepFor, COURT_BEDS, PRESSURE_MIN, PRESSURE_RISER, FINAL_MIN, FINAL_RISER, duelHold, DUEL_DUCK, DUEL_CUES, DUEL_HELD } from '../src/games/PrinceOfPersiaEx/music.js'
+import { makeCloth, stepCloth, topPinned, COLS, ROWS, BAND_H, restWidth } from '../src/games/PrinceOfPersiaEx/cloth.js'
 import { MUSIC } from '../src/utils/AudioController.js'
 
 let pass = 0, fail = 0
@@ -327,6 +328,89 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     }
 }
 
+// ---- 4c. the thin lip is caught (#8387) ------------------------------------------------
+{
+    // The wall-face law used to require stone a course below the ledge top:
+    // a one-tile lip with open air under it had no face to press, and the
+    // prince fell straight past its edge. The 1989 ledge lip is catchable
+    // from the side — the relaxation binds the thin case to the same two
+    // laws that bind the wall face: the press/landing gap window, and the
+    // drop zone that asks (#8262). The bedrock row still refuses: the floor
+    // he is about to land on is never a grab, and a shaft's floor edge stays
+    // no ledge to grab. The shelf carries one floating lip to meet — Night
+    // Court row 7 col 11, open air under it, off every probe the brain
+    // steers by (the wall probe reads the walk row, the gap probe the floors
+    // below them), so the route is untouched.
+    ok('the shelf carries its one floating lip',
+        LEVELS[0].solid[7 * LEVELS[0].W + 11] === 1 &&
+        LEVELS[0].solid[6 * LEVELS[0].W + 11] === 0 &&
+        LEVELS[0].solid[8 * LEVELS[0].W + 11] === 0)
+    const stageLipFall = (x, side, y = 200) => {
+        const g = makeGame(0)
+        g.p.x = x; g.p.y = y; g.p.vx = 0; g.p.vy = 2
+        g.p.onGround = false; g.p.state = 'fall'; g.p.facing = side; g.p.fallFrom = y
+        let t = 0
+        while (g.p.state !== 'hang' && t++ < 60) step(g, {})
+        return g
+    }
+    // the catch: the west face, the edge 4px clear — where the wall-face law
+    // used to drop him, the lip is caught and the climb-over stands him on it
+    {
+        const g = stageLipFall(11 * T - 14, 1)
+        ok('the thin lip is caught as you fall', g.p.state === 'hang' && hasEv(g, 'grab'))
+        ok('the hang pins to the lip top', g.p.hangCol === 11 && g.p.hangRow === 7)
+        run(g, 14, {})
+        ok('the body settles into the hang under the lip', Math.abs(g.p.y - (7 * T + CFG.HANG_DROP)) < 6)
+        clearEv(g)
+        run(g, CFG.CLIMB_TICKS + 4, { up: true })
+        ok('the climb-over stands him on the lip', g.p.state === 'idle' && g.p.onGround && Math.abs(g.p.y - 7 * T) < 1)
+        ok('the stand is on the lip tile', g.p.x >= 11 * T - 2 && g.p.x <= 12 * T + 2)
+    }
+    // the gap window still binds the thin case: falling with the body over the
+    // lip is a LANDING on its top, never a grab
+    {
+        const g = makeGame(0)
+        g.p.x = 11 * T + T / 2
+        g.p.y = 7 * T - 40
+        g.p.vx = 0; g.p.vy = 2
+        g.p.onGround = false; g.p.state = 'fall'; g.p.facing = 1; g.p.fallFrom = 7 * T - 40
+        clearEv(g)
+        let t = 0
+        while (g.p.state === 'fall' && t++ < 60) step(g, {})
+        ok('falling onto the lip lands, never grabs', !hasEv(g, 'grab') && g.p.state !== 'hang')
+        ok('the landing is the lip top, unhurt', g.p.onGround && Math.abs(g.p.y - 7 * T) < 1 && g.p.hp === CFG.startHP)
+    }
+    // steering away mid-fall is still the leap of faith: no grab on the lip
+    {
+        const g = makeGame(0)
+        g.p.x = 11 * T - 14
+        g.p.y = 7 * T - 40
+        g.p.vx = 0; g.p.vy = 2
+        g.p.onGround = false; g.p.state = 'fall'; g.p.facing = 1; g.p.fallFrom = 7 * T - 40
+        clearEv(g)
+        let t = 0
+        while (g.p.state === 'fall' && g.p.y < 7 * T + 60 && t++ < 60) step(g, { left: true })
+        ok('steering away refuses the grab on the lip too', !hasEv(g, 'grab') && g.p.y > 7 * T)
+    }
+    // the bedrock row still refuses: the floor's own edge is never a grab —
+    // staged at the east shaft's west lip (col 25, floor row; the body lands
+    // on whole floor either way), where the wall-face law and the bedrock
+    // clause both used to answer no
+    {
+        const g = makeGame(0)
+        g.p.x = 26 * T + 9
+        g.p.y = 8 * T
+        g.p.vx = 0; g.p.vy = 2
+        g.p.onGround = false; g.p.state = 'fall'; g.p.facing = -1; g.p.fallFrom = 8 * T
+        clearEv(g)
+        let t = 0
+        while (g.p.state === 'fall' && t++ < 60) step(g, {})
+        ok('the floor edge gives no hang (bedrock refuses)', g.p.state !== 'hang' && !hasEv(g, 'grab'))
+        ok('the floor-edge fall lands safe', g.p.state === 'idle' && g.p.onGround &&
+            Math.abs(g.p.y - 9 * T) < 1 && g.p.hp === CFG.startHP)
+    }
+}
+
 // ---- 5. falls are measured in floors --------------------------------------------------
 {
     // one floor: safe
@@ -370,6 +454,90 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     run(k, CFG.DYING_TICKS + 4, {})
     ok('death restarts the court', k.status === 'play' && k.p.hp === k.p.maxHP && Math.round(k.p.y) === (k.level.start.r + 1) * T)
     ok('the hour kept running through the death', k.clock < clockAtDeath && k.clock > clockAtDeath - 200)
+}
+
+// ---- 5b. the pool's law: water breaks what bedrock counts (#8396) --------------------
+{
+    // the court wears its first pool: row 8, cols 30-32 water over bedrock
+    const L = LEVELS[0]
+    ok('the night court wears its pool',
+        [30, 31, 32].every((c) => L.solid[8 * L.W + c] === 4) &&
+        [30, 31, 32].every((c) => L.solid[9 * L.W + c] === 1))
+    // water is never solid — the move laws, the guards' blocked() and the
+    // brain's wall probe all read it open (isSolid is the one law they share)
+    const g = makeGame(0)
+    ok('water is not solid', !isSolid(g, 30, 8) && !isSolid(g, 31, 8) && !isSolid(g, 32, 8))
+
+    // the third honest landing: a THREE-floor fall into the pool is caught —
+    // no blood, no death, a splash (white-box: the prince hangs three floors
+    // over the pool's middle column and lets go)
+    const w = makeGame(0)
+    w.p.x = 31 * T + T / 2
+    w.p.y = 6 * T
+    w.p.vx = 0
+    w.p.vy = 2
+    w.p.onGround = false
+    w.p.state = 'fall'
+    w.p.fallFrom = 6 * T
+    clearEv(w)
+    let t = 0
+    while (w.p.state === 'fall' && t++ < 120) step(w, {})
+    ok('the pool catches a three-floor fall',
+        w.status === 'play' && w.p.hp === CFG.startHP &&
+        hasEv(w, 'splash', (e) => e.fall >= 3) && !hasEv(w, 'hurt') && !hasEv(w, 'die'))
+    // and the pool bottom is a floor: he jumps straight back out
+    step(w, { jump: true })
+    ok('the pool bottom is a floor — he jumps out', w.p.state === 'jump' && w.p.vy < 0)
+
+    // the law's teeth: the same three floors over dry bedrock (col 15 — the
+    // section-5 column, one floor higher), kill — a check that cannot see the
+    // difference proves nothing
+    const b = makeGame(0)
+    b.p.x = 15 * T + T / 2
+    b.p.y = 6 * T
+    b.p.vx = 0
+    b.p.vy = 2
+    b.p.onGround = false
+    b.p.state = 'fall'
+    b.p.fallFrom = 6 * T
+    clearEv(b)
+    let t2 = 0
+    while (b.status === 'play' && t2++ < 120) step(b, {})
+    ok('bedrock still counts the floors', b.status === 'dying' && b.p.deathReason === 'fall')
+
+    // wading is silent: walking through the pool is floor physics over the
+    // bottom — no fall math, no splash, no blood (the '+' flask at col 33 may
+    // be drunk on the way out — a gain is not a wound)
+    const d = makeGame(0)
+    d.p.x = 31 * T + T / 2
+    clearEv(d)
+    let t3 = 0
+    while (d.p.x <= 33 * T && t3++ < 200) step(d, { right: true })
+    ok('wading is silent — the pool is floor, not fall',
+        d.p.hp >= CFG.startHP && d.status === 'play' && !hasEv(d, 'splash') && !hasEv(d, 'hurt') &&
+        d.p.x > 33 * T)
+
+    // the parse law: water over the void is refused loudly — the #8387
+    // thin-lip law's shape (a real surface only where the bottom stands)
+    let threw = false
+    try {
+        parse({
+            name: 'THE TEST COURT',
+            rows: [
+                '....................',
+                '....................',
+                '....................',
+                '....................',
+                '....................',
+                '....................',
+                '....................',
+                '....................',
+                '.P.................E',
+                '##########~#########',
+            ],
+        })
+    } catch { threw = true }
+    ok('water over the void is refused', threw)
 }
 
 // ---- 6. the hour -----------------------------------------------------------------------
@@ -1413,17 +1581,22 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 // ---- 11. the music spine: the bed and the hour's tempo (#7573) -------------------
 {
     const mk = (levelIndex, status = 'play') => ({ levelIndex, status })
-    // every court but the last runs under the dungeon drip; the run's last
-    // court — the palace's interior, the run's climax — answers the throne bed
-    for (let i = 0; i < LEVEL_COUNT - 1; i++) ok(`court ${i} wants the dungeon bed`, trackFor(mk(i)) === 'pop')
+    // #8431: the full score — every court wears its own bed; the night court
+    // keeps the dungeon drip (the run's home voice), the middles answer their
+    // own place, and the run's last court — the palace's interior, the run's
+    // climax — answers the throne bed
+    for (let i = 0; i < LEVEL_COUNT - 1; i++) ok(`court ${i} wants its own bed`, trackFor(mk(i)) === COURT_BEDS[i])
     ok('the last court wants the throne bed', trackFor(mk(LEVEL_COUNT - 1)) === 'popThrone')
+    // the score's shape: twelve courts, twelve distinct beds — no court
+    // doubled, no bed orphaned
+    ok('the score seats a distinct bed per court', new Set([...COURT_BEDS, 'popThrone']).size === LEVEL_COUNT)
     // the original drops to silence when you die; the fanfare outranks the bed
     ok('death is silent', trackFor(mk(0, 'dying')) === null)
     ok('the end cards are silent', trackFor(mk(2, 'won')) === null && trackFor(mk(2, 'lost')) === null)
     ok('no game is silent', trackFor(null) === null)
     // the clear countdown runs over the bed, not under silence — the next
     // court's bed seats when the sim advances
-    ok('the clear countdown keeps the bed', trackFor(mk(1, 'clear')) === 'pop')
+    ok('the clear countdown keeps the bed', trackFor(mk(1, 'clear')) === 'popMoon')
     // the brother's #326-5 ladder on the same clock scale: base until five
     // minutes remain, tighter under them, fastest in the last minute
     // (boundaries inclusive)
@@ -1435,26 +1608,43 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     ok('the last second is the fastest', stepFor(0, base) === base * FINAL_RISER)
     // the map names beds the synth engine must actually hold — a renamed bed
     // would make startMusic no-op into silence (the brother's S4, EX's cut)
-    ok('the beds the map names live in the synth engine', ['pop', 'popThrone', 'popChase'].every((t) => t in MUSIC))
+    ok('the beds the map names live in the synth engine',
+        [...COURT_BEDS, 'popThrone', 'popJaffar', 'popChase'].every((t) => t in MUSIC))
     ok('the throne bed runs tighter than the dungeon drip', MUSIC.popThrone.step < MUSIC.pop.step)
+    // #8431: the new beds never leave the mode they were composed in — D Eb
+    // F# G A Bb C# (pitch classes 2 3 6 7 9 10 1). The old beds are history
+    // (popChase's B-natural shipped before this law); the score's new voices
+    // are pinned to the mode from the first note.
+    const HIJAZ = new Set([1, 2, 3, 6, 7, 9, 10])
+    const newBeds = COURT_BEDS.filter((b) => b !== 'pop')
+    ok('the new beds never leave the Hijaz mode', newBeds.length === 10 && newBeds.every((b) =>
+        MUSIC[b].lead.concat(MUSIC[b].bass).every((n) => n === 0 || HIJAZ.has(n % 12))))
+    // and every voice of a bed shares one length — the engine indexes lead,
+    // bass and perc by the lead's step; a short voice would silently rest
+    ok("every new bed's voices share one length", newBeds.every((b) =>
+        MUSIC[b].lead.length === MUSIC[b].bass.length
+        && MUSIC[b].lead.length === MUSIC[b].perc.length && MUSIC[b].lead.length > 0))
+    // the vizier keeps the fastest pulse in the palace: no new bed outruns
+    // his grind — scurry and press are quickness, not his anxiety
+    ok('no new bed outruns the vizier', newBeds.every((b) => MUSIC[b].step > MUSIC.popJaffar.step))
     // #8276: the lair's chase gets a voice of its own — the merge court's bed
-    // is the drip while the shadow seeps, the chase bed once it wakes, and the
-    // drip again after the merge folds it away
+    // is the lair's own (#8431) while the shadow seeps, the chase bed once it
+    // wakes, and the lair's bed again after the merge folds it away
     const lairAt = (tick, shadow, over = {}) => ({
         levelIndex: LEVELS.findIndex((l) => l.merge), status: 'play', tick,
         level: { merge: true }, guards: [], p: { x: 0 }, room: 0, shadow, ...over,
     })
-    ok('the seep-in window keeps the lair on the drip',
-        trackFor(lairAt(100, { dead: false, bornAt: 0 })) === 'pop')
+    ok('the seep-in window keeps the lair on its bed',
+        trackFor(lairAt(100, { dead: false, bornAt: 0 })) === 'popLair')
     ok('the delay tick itself is still seeped in',
-        trackFor(lairAt(CFG.SHADOW_DELAY, { dead: false, bornAt: 0 })) === 'pop')
+        trackFor(lairAt(CFG.SHADOW_DELAY, { dead: false, bornAt: 0 })) === 'popLair')
     ok('the shadow wakes on the tick past the delay',
         trackFor(lairAt(CFG.SHADOW_DELAY + 1, { dead: false, bornAt: 0 })) === 'popChase')
     ok('the awakened shadow pulls the lair into the chase',
         trackFor(lairAt(300, { dead: false, bornAt: 0 })) === 'popChase')
-    ok('the merge hands the lair back to the drip',
-        trackFor(lairAt(300, { dead: true, bornAt: 0, dieWhy: 'merge' })) === 'pop')
-    ok('a lair without its shadow keeps the drip', trackFor(lairAt(300, null)) === 'pop')
+    ok('the merge hands the lair back to its bed',
+        trackFor(lairAt(300, { dead: true, bornAt: 0, dieWhy: 'merge' })) === 'popLair')
+    ok('a lair without its shadow keeps its bed', trackFor(lairAt(300, null)) === 'popLair')
     ok("the vizier's laugh still outranks the chase", trackFor(lairAt(300, { dead: false, bornAt: 0 }, {
         guards: [{ dead: false, boss: true, room: 0, x: 100 }], p: { x: 150 },
     })) === 'popJaffar')
@@ -2419,6 +2609,45 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
             `sawFlip=${sawFlip} taken=${pot.taken} ticks=${t}`)
         ok('the brain clears the turned-over court unhit',
             g.status === 'clear' && g.p.hp === CFG.startHP, `status=${g.status} hp=${g.p.hp}`)
+    }
+    // ---- #7573: the banner cloth — simulated, not posed ----------------------
+    {
+        const ax = 100, ay = 50
+        const c1 = makeCloth(ax, ay, 2.6)
+        const c2 = makeCloth(ax, ay, 2.6)
+        for (let t = 0; t < 300; t++) { stepCloth(c1, t); stepCloth(c2, t) }
+        ok('the cloth is deterministic — same phase, same hour, same cloth',
+            c1.pts.every((p, i) => p.x === c2.pts[i].x && p.y === c2.pts[i].y))
+        ok('the rod holds — the top row never leaves it', topPinned(c1, ax, ay))
+        const hem = []
+        for (let c = 0; c < COLS; c++) hem.push(c1.pts[(ROWS - 1) * COLS + c].x)
+        const swing = Math.max(...hem.map((x) => Math.abs(x - ax)))
+        const spread = Math.max(...hem) - Math.min(...hem)
+        ok('the hem billows — the free end moves more than a breath off the rod line',
+            swing > 3, `swing=${swing.toFixed(2)}`)
+        ok('the hem flutters unevenly — the columns do not sway as one',
+            spread > 1, `spread=${spread.toFixed(2)}`)
+        let finite = true, box = 0
+        for (const p of c1.pts) {
+            if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) finite = false
+            if (p.y < ay - 1 || p.y > ay + ROWS * BAND_H + 30 ||
+                Math.abs(p.x - ax) > 40) box = 999
+        }
+        ok('the cloth stays in its box — no drift, no explosion', finite && box < 999)
+        let worst = 0, slack = 1
+        for (let r = 0; r < ROWS; r++) {
+            const w = restWidth(r) / (COLS - 1)
+            for (let c = 0; c + 1 < COLS; c++) {
+                const a = c1.pts[r * COLS + c], b = c1.pts[r * COLS + c + 1]
+                const d = Math.hypot(b.x - a.x, b.y - a.y)
+                worst = Math.max(worst, Math.max(0, d - w) / w)
+                slack = Math.min(slack, d / w)
+            }
+        }
+        ok('the weave holds — no link stretched past a fifth under 300 ticks of draft',
+            worst < 0.2, `worst=${(worst * 100).toFixed(1)}%`)
+        ok('the folds stay folds — the weave never collapses to a stack',
+            slack > 0.35, `slack=${(slack * 100).toFixed(0)}%`)
     }
 }
 

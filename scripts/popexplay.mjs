@@ -76,6 +76,53 @@ r.check('the hour kept running through the death', p.clock < clock0, `clock ${cl
 r.check('he is back at the start marker', Math.abs(p.x - 72) < 2 && Math.abs(p.y - 432) < 2, `x=${p.x.toFixed(1)} y=${p.y.toFixed(1)}`)
 await page.screenshot({ path: 'scripts/.shots/popex-restart.png' })
 
+// 4b. #8387: the thin lip is caught in the browser — the staged fall past the
+// Night Court's floating lip (row 7 col 11, open air under it) hangs on its
+// west face where the wall-face law used to drop him, and a real held Up
+// climbs over onto the lip
+await page.evaluate(() => window.__popexTest.lip())
+let hung = false
+for (let i = 0; i < 40 && !hung; i++) {
+    await page.waitForTimeout(100)
+    p = await probe()
+    if (p.hang) hung = true
+}
+r.check('the thin lip catches the fall', hung, `state=${p.state} y=${p.y.toFixed(1)}`)
+await page.screenshot({ path: 'scripts/.shots/popex-lip-hang.png' })
+await page.keyboard.down('ArrowUp')
+await page.waitForTimeout(600)
+await page.keyboard.up('ArrowUp')
+p = await probe()
+r.check('the climb-over stands him on the lip', p.onGround && Math.abs(p.y - 7 * 48) < 2 &&
+    p.x >= 11 * 48 - 2 && p.x <= 12 * 48 + 2,
+    `state=${p.state} x=${p.x.toFixed(1)} y=${p.y.toFixed(1)}`)
+await page.screenshot({ path: 'scripts/.shots/popex-lip-stand.png' })
+
+// 4c. #8396: the pool's law in the browser — the staged three-floor fall over
+// the Night Court's pool (row 8 cols 30-32, bedrock under it) is caught by
+// the water at full health, and a real Space jump leaves the pool bottom the
+// way floor should: upward
+await page.evaluate(() => window.__popexTest.pool())
+await page.waitForTimeout(250)
+await page.screenshot({ path: 'scripts/.shots/popex-pool-air.png' })
+let caught = false
+for (let i = 0; i < 40 && !caught; i++) {
+    await page.waitForTimeout(100)
+    p = await probe()
+    if (p.onGround && p.state !== 'fall' && p.state !== 'jump') caught = true
+}
+r.check('the pool catches the three-floor fall', caught && p.hp === 3 &&
+    Math.abs(p.y - 9 * 48) < 2 && !p.deathReason,
+    `hp=${p.hp} y=${p.y.toFixed(1)} state=${p.state}`)
+await page.screenshot({ path: 'scripts/.shots/popex-pool-catch.png' })
+await page.keyboard.down('Space')
+await page.waitForTimeout(120)
+await page.keyboard.up('Space')
+await page.waitForTimeout(300)
+p = await probe()
+r.check('the pool bottom is a floor — a real jump leaves it', p.y < 9 * 48 - 20,
+    `state=${p.state} y=${p.y.toFixed(1)}`)
+
 // 5. the second court: the shaft and the spikes kill in the browser too
 await page.evaluate(() => window.__popexTest.goto(1))
 await page.waitForTimeout(250)
@@ -117,7 +164,7 @@ await page.screenshot({ path: 'scripts/.shots/popex-spikes.png' })
 await page.evaluate(() => window.__popexTest.goto(2))
 await page.waitForTimeout(250)
 p = await probe()
-r.check('the driver reaches the guard post', p.level === 2 && p.status === 'play' && p.guards.length === 1, `level=${p.level} guards=${p.guards.length}`)
+r.check('the driver reaches the guard post', p.level === 2 && p.status === 'play' && p.guards.length === 3, `level=${p.level} guards=${p.guards.length}`)
 // stage the prince a stride from the post (the audit's own staging), then let
 // the guard notice him. Block goes up and stays up: the parry is sampled
 // inside the swing window, so a held block catches the first wind-up (and
@@ -176,9 +223,17 @@ r.check('the riposte bites: three swings, three hearts', p.guards[0].hp === 0 &&
     `hp=${p.guards[0].hp} swings=${swings} states=${JSON.stringify(seenStates)} end=${JSON.stringify(p.guards[0])} prince=${p.x.toFixed(0)},hp${p.hp},block=${p.block},strikeT=${p.strikeT}`)
 r.check('the prince stands unharmed over the fallen guard', p.hp === 3, `hp=${p.hp}`)
 await page.screenshot({ path: 'scripts/.shots/popex-guarddown.png' })
-// and the post clears: walk east to the exit. The clear card lifts on its own
-// clock into the next court, so the held ArrowRight walks on — the proof is
-// the clear itself (status 'clear', or the level already advanced past it).
+// and the post clears: the relay of three promoted the escort the moment the
+// duelist fell (#8211), and a promoted escort winds at point-blank — so the
+// walk answers the relay the way the issue sanctions, with a staging hop past
+// the melee: the prince stands east of the whole post (col 36, room 1), where
+// the escort (room 0) cannot see him and the post guard is past its 240px
+// sight, and the real-key walk east finishes the court at the exit (col 38).
+// The clear card lifts on its own clock into the next court, so the held
+// ArrowRight walks on — the proof is the clear itself (status 'clear', or the
+// level already advanced past it).
+await page.evaluate(() => window.__popexTest.stage(36))
+await page.waitForTimeout(120)
 await page.keyboard.down('ArrowRight')
 let postCleared = false
 for (let i = 0; i < 200 && !postCleared; i++) {
@@ -191,19 +246,27 @@ r.check('the fallen post clears the court', postCleared, `status=${p.status} lev
 await page.screenshot({ path: 'scripts/.shots/popex-post-cleared.png' })
 
 // 6c. #8201: the upside-down flask — the Guard Post's walk-row drink turns
-// the court in the browser too. Real keys east along the walk row (the blue
-// flask on the way is the poison — the prince takes it, as the faithful walk
-// does), the probe watches the count, and the frame shows the inverted court
-// under an upright HUD.
+// the court in the browser too. The relay of three turns the cols 1–27 walk
+// into a duel maze (the duelist, the promoted escort, the standoff), so the
+// walk answers it with the issue's staging hop: the prince stands at col 15,
+// past the room-0 guards' 240px sight, and the real-key walk east carries him
+// over the blue poison (the faithful drink), through the doorway and toward
+// the violet flask at col 27 — but the post guard's patrol west limit stands
+// in front of the flask, and a live guard is the corridor wall, so the armed
+// stall-hop is the crossing and the drink can land mid-hop (the rebuild's
+// grab has no onGround check). The probe watches the count, and the frame
+// shows the inverted court under an upright HUD.
 await page.evaluate(() => window.__popexTest.goto(2))
 await page.waitForTimeout(250)
 p = await probe()
 r.check('the driver reaches the guard post for the flask', p.level === 2 && p.status === 'play', `level=${p.level}`)
+await page.evaluate(() => window.__popexTest.stage(15))
+await page.waitForTimeout(120)
 await page.keyboard.down('ArrowRight')
 let turned = false
-// the low ledge at cols 10–11 breaks the walk (the court's own comment: "a
-// low ledge breaks the walk so the duel is not a straight line") — hop it
-// whenever the prince stalls against it
+// the staging put the prince east of the low ledge (cols 10–11), so the walk
+// to the flask runs clear of it — but the stall-hop stays armed: a prince
+// stuck against anything hops free rather than waiting out the budget
 let lastX = -1
 let stuck = 0
 for (let i = 0; i < 500 && !turned; i++) {
@@ -221,6 +284,17 @@ for (let i = 0; i < 500 && !turned; i++) {
         }
     }
 }
+// the drink can land mid-hop, and that is the rebuild's own geometry: the
+// post guard's patrol west limit stands in front of the flask, and a live
+// guard is the corridor wall (stage 2b of #7243 — bodies do not pass
+// bodies), so the stall-hop's hop is the crossing; the rebuild's grab has
+// no onGround check, so a hop drinking near the apex is faithful. The
+// sight-only proof is therefore taken after the prince settles: held Right
+// keeps him running under the turned court, and the probe reads the
+// grounded run the turn left untouched (the flip count still decays from
+// 600, so the settled probe reads well above 500).
+await page.waitForTimeout(450)
+p = await probe()
 await page.keyboard.up('ArrowRight')
 r.check('the violet flask turns the court — the probe watches the count', turned && p.flip > 500, `flip=${p.flip}`)
 r.check('the turn is sight-only — the prince still runs', p.onGround && p.vx > 0, `state=${p.state} vx=${p.vx.toFixed(1)}`)

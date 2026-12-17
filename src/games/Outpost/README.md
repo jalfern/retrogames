@@ -4,6 +4,27 @@ Route `/outpost`. You are the **foreman**: you never touch a dwarf. You
 designate jobs (DIG / FARM / RALLY) and the colony runs itself — idle
 colonists claim work off a priority queue and A-star to it.
 
+## The look — RETRO
+
+- **Remember:** a candle-lit ASCII burrow — one carved network of warm dirt
+  rooms glowing out of a dark slate rock field, tiny gold `@` dwarves moving
+  through it.
+- **Technique:** monospace glyph grid. Every tile, worker and marker is one
+  character on a solid tile body; screen-resolution canvas, no sprite sheets.
+- **Palette and light:** night underground, one light source — the colony's own
+  dig halo. Cool slate rock (blue > red) banded by Chebyshev rings from open
+  ground: dig faces lit, deep field the darkest slates. Warm brown floor is
+  the only warm hue; gold carries workers, ore and the beacon.
+- **The one thing that gets real care:** the carved edge. Every dug tile that
+  touches rock carries a warm lit rim sliver, so the colony reads as one
+  carved mass instead of scattered pockets.
+- **Must not look like:** BRITANNIA (pixel terrain map — ours is a glyph grid
+  with solid bodies, no sprite tiles) and FOURHALLS (wireframe maze on black —
+  ours is lit mass, not lines).
+- **Ours:** the foreman, the dwarves and the beacon are our own colony-sim
+  cast; the 1994 classic named in the brief is the bar for feel, never a model
+  sheet.
+
 ## File boundaries (the honest seams)
 
 | file | owns | never touches |

@@ -372,6 +372,24 @@ item of SSX/Emberwood/COMET DRIFT HD/Myst/DOUBLE DRAGON/R-TYPE (the last two
 by Jon's answered #2795), skipping games QA holds `building-qa`, filed as
 its own `game-queue` issue then claimed normally) → only then STOP. The pick logic is
 pure Node; `jonqcheck` pins the order and skips.
+**The builder hard cap (#8423):** "Time-box yourself to 3 hours" was only a
+sentence until 2026-12-17 — slot a ran 7 h 40 min on #8253 holding its item,
+because nothing could stop it. The QA lanes have had a real watchdog since
+2026-10-14 (`QA_CAP_MIN`); `scripts/lib/capwatch.mjs` (spawned by `forge.sh`,
+`FORGE_CAP_MIN` default 180) is the builder half, same mechanism: it warns the
+session's log at cap−15 min, then at the cap saves the session's worktree
+(commit+push — the QA watchdog's save-first rule; a `--mutant`-frozen tree is
+never committed, #2047), releases the claim the session made (`claim dead` +
+the `building` label off — the unified namespace's explicit release, so the
+item is back in the pool at once) and ends the session. A session that ended
+on its own is never capped (the liveness check runs before the cap check), and
+another lane's claim or an old session's claim is never released by our cap.
+`forge status` flags any builder session past the cap in plain words — the
+watchdog should have ended it, and the flag names the pid to end by hand.
+Gate: `npm run forgecapcheck` — sandboxed (fake gh, throwaway git repos, a
+`sleep` stand-in, a fake HOME): a 1-minute-cap session ends, its claim is
+released and the item says why. Proven able to fail: gutting the label-delete
+or moving the cap check ahead of the liveness check reddens it.
 **The warden** (`scripts/warden.sh`, launchd every 10 min) is a plain shell script, not an
 agent: pulse line, trust gate + triage, kick an idle lane, `stalled` after 3
 kicks with no progress. An empty queue no longer means sleep (#869): when a lane is
@@ -384,6 +402,23 @@ first, like sleepwatch — the lagging main checkout tree is not the prod path),
 "never-dry: pick the weakest game" on the
 pulse, and `forge.sh` passes the stage it saw into the session prompt. It never calls a model, so it never slows a lane or hangs on oMLX.
 Test any change with `WARDEN_DRY=1 zsh scripts/warden.sh` (reads everything, changes nothing).
+**Test windows (#8348):** a machine can leave the lanes for a fixed window to try one
+model/setting/version change. `scripts/testwindow.mjs` (start/status/out/tick/runner/
+end/history) owns the lifecycle — refuse-if-it-does-not-fit (probe: avail/swap/ceiling),
+drain, apply ONE change, hard timebox, restore the SNAPSHOT, then proof = a real lane
+session completing after restore. The registry `scripts/testwindows.json` names the
+machines, the experiment shelf and the order (M3 Studio last); state and records live
+under `/tmp/forge/` (runtime, never committed). The runner traps EXIT/TERM/INT but
+SIGKILL fires nothing — the warden's `testwindow tick` (every tick, materialised from
+origin/main like sleepwatch) is the rescue: runner-lost or expired → restore; a failed
+restore keeps the window ACTIVE with attempts + error and alarms, never closes silent.
+The drain rides one jq carrier (`TW_OUT`) that freeness, kick_lane, the QA loop and the
+forge/forge-qa launch gates all read — fail-open everywhere (#7524 shape: a broken reader
+never hides a window). Gate: `npm run testwindowcheck` (87 gates, fully sandboxed — fake
+machine, fake lanes zx/zy, no ssh, no network; it runs the issue's own check: start a
+window, SIGKILL the experiment halfway, assert the lane is back and a session completes.
+Proven able to fail: gutting `outLanes`'s phase filter in lib/testwindow.mjs to count
+`restored` windows reddens "THE LANE IS BACK").
 **The daily log** (#516): `scripts/dailylog.mjs` cuts the day at 07:00 Pacific (DST-safe)
 and pushes `log.json` to forge-telemetry with every telemetry tick — shipped (with
 `docs/shots/issue-<n>/` screenshots), stalled, regressed (only `static` failures count),

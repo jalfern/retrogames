@@ -673,6 +673,47 @@ round-trip (prove-red: the podium law's `<= 3` broken → one red, named).
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #7294 round 3 (forge slot c, 2026-12-17) — played session: attract,
+desktop race leg (warmup + instructor lines + an air trick), SHOWOFF leg
+(TARGET 8000 on the dusk basin), phone portrait 390×844 and landscape
+844×390 legs with the pad live, against SSX (2000, EA Canada) and the
+docs/ART.md bar
+
+- **The race field ghosts — riders pass through each other, no contact at
+  all.** The original is boardercross: the rider "must not only maintain a
+  racing line on the course, you must also push, shove, and otherwise
+  intimidate any racer that gets in your way", and "contact is part of the
+  competition, so a well-timed shove can disrupt a rival's run" (SSX (2000)
+  previews; the genre Rechtschaffner invented). `sim.js` steps every rider
+  independently and nothing ever compares two riders — six phantoms on one
+  mountain: at the start line and in every catch-up they overlap and slide
+  through each other, so a race has no traffic, no bump, no shove. **CLOSED
+  by #8455**: `contactPass(g)` runs after the per-rider step in `step()` —
+  overlapping boards with closing speed over `contactClose` (both grounded,
+  neither in the `hitT` cooldown) push apart laterally inside the piste
+  walls, the catching-up rider keeps `contactDrag` of its speed into the
+  bump, and a `contact` read sprays and thunks. The gun's stagger is grace
+  (`contactGrace`): no bumps in the first 1.5 s of the run. Airborne riders
+  pass over the pack; tumbled riders are cones; nobody ever crashes from a
+  shove — contact is competition, not failure. Solo modes carry one rider,
+  so the pass is a no-op there. `ssxcheck` gates it (11 gates,
+  mutant-proved: the live-loop call commented → the two `step()` gates red,
+  restored → 449/449), and the autopilot champion sweep (seeds 0–3) still
+  wins every seed with the pack riding physical.
+- **SHOWOFF has no snowflake multipliers — the trick bank is flat.** The
+  original's Showoff put colored snow crystals in the air: "whenever you see
+  colored snowflakes floating in the air, pull a trick before hitting them
+  to times your score by 2, 3 or 5!" (SSX (2000) walkthrough). That
+  multiplier layer is what made a Showoff run a chain, not a grind — ours is
+  90 s of flat trick points against `showoffTarget`, so the air has nothing
+  to aim for and a clean chain pays the same as the first one.
+- **Phone landscape: the instructor card covers the course banner and the
+  SCORE + mode chips.** At 844×390 the coach card is wider than the corridor
+  between the HUD corners and paints over `WARMUP · CLASSIC SIDE · <COURSE>`,
+  the SCORE chip and the mode chip at once — mid-run the player reads the
+  lesson and loses the clock-side furniture (seen on the warmup leg,
+  landscape). Portrait clears it (the card sits under the banner stack).
+
 ### Scout #7294 round 2 (forge slot d, 2026-12-16) — played session: attract,
 desktop legs (race, air trick, showoff, finish interlude), phone portrait
 (stand, play, pad) + phone landscape leg, against SSX (2000, EA Canada) and

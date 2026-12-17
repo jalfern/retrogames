@@ -7,6 +7,12 @@
 #                         or explicit ids go on the squad (#7557, item 1)
 #   forge unfocus <game>  remove the squad config; its lanes return to the
 #                         whole queue. Neither command kills a session.
+#   forge testwindow ...  #8348: a machine leaves the lanes for a fixed
+#                         window to try a model/setting/version —
+#                         start <machine> --experiment <id> [--minutes N]
+#                         [--dry] | status | end <machine> | history [-n N].
+#                         Status shows out lanes as "out: test window until
+#                         HH:MM"; the warden skips them and the tick restores.
 #   forge stop [reason]   open a `halt` issue: warden, forge.sh and forge-qa.sh start
 #                         nothing new (#605). Sessions already running finish.
 #   forge stop --now      same, then end the running sessions (unpushed work is lost)
@@ -36,30 +42,56 @@ lane_label() {
 }
 
 sessions() {
-    local pid etime args lane node nm v
+    local pid etime args lane node nm v slot_id note
+    # #8423: builder sessions carry a hard cap (forge.sh's FORGE_CAP_MIN,
+    # default 180, enforced by scripts/lib/capwatch.mjs). A session past the
+    # cap means the watchdog failed to end it — say so in plain words and
+    # name the pid to end by hand. The capwarn file is forge.sh's own near-
+    # cap warning; both readers fail open (no lib, no flag, session as before).
+    local cap_min=${FORGE_CAP_MIN:-180}
+    local capwatch="$HOME/Dev/retrogames/scripts/lib/capwatch.mjs"
     for pid in $(pgrep -f "$PAT"); do
         etime=$(ps -o etime= -p $pid 2>/dev/null | tr -d ' ') || continue
         args=$(ps -o args= -p $pid 2>/dev/null)
+        slot_id=""
+        note=""
         case "$args" in
             *"QA MASTER on node "*)
                 # [a-z0-9]+ — the old [a-z]+ dropped the digits of gpu3090.
                 node=$(print -r -- "$args" | sed -E 's/.*QA MASTER on node ([a-z0-9]+).*/\1/')
                 v="LANE_${node:u}_NAME"; nm="${(P)v}"
                 [[ -n "$nm" ]] && lane="$nm ($node)" || lane="QA $node" ;;
-            *"THE FORGE on slot b"*) lane="$(lane_label b)" ;;
-            *"THE FORGE on slot c"*) lane="$(lane_label c)" ;;
-            *"THE FORGE on slot d"*) lane="$(lane_label d)" ;;
-            *"THE FORGE on slot e"*) lane="$(lane_label e)" ;;
-            *"THE FORGE"*)          lane="$(lane_label a)" ;;
+            *"THE FORGE on slot b"*) lane="$(lane_label b)"; slot_id=b ;;
+            *"THE FORGE on slot c"*) lane="$(lane_label c)"; slot_id=c ;;
+            *"THE FORGE on slot d"*) lane="$(lane_label d)"; slot_id=d ;;
+            *"THE FORGE on slot e"*) lane="$(lane_label e)"; slot_id=e ;;
+            *"THE FORGE"*)          lane="$(lane_label a)"; slot_id=a ;;
             *)                      lane="other opencode run" ;;
         esac
-        printf '  %-10s %-22s up %s\n' $pid "$lane" $etime
+        if [[ -n "$slot_id" ]]; then
+            if [[ -s "/tmp/forge/capwarn-$slot_id" ]]; then
+                note=" — CAP WARN: the ${cap_min}-minute hard cap ends it soon"
+            elif [[ -f "$capwatch" ]]; then
+                note=$(node "$capwatch" overcap --etime "$etime" --cap "$cap_min" --pid "$pid" 2>/dev/null) || note=""
+                [[ -n "$note" ]] && note=" — $note"
+            fi
+        fi
+        printf '  %-10s %-22s up %s%s\n' $pid "$lane" $etime "$note"
     done
 }
 
 show() {
     local h=$(halts | paste -sd' ' -)
     if [[ -n "$h" ]]; then echo "forge: HALTED (#${h// / #})"; else echo "forge: running"; fi
+    # #8348: test windows — the drain carrier the warden and the launchers
+    # read: "lane|until-HH:MM" for every lane a live window took out.
+    # Fail-open: no state file, no jq, or a broken read -> nobody is out
+    # (the diagnostic never hides a window behind a wrong claim, and never
+    # invents one either).
+    local tw_state="/tmp/forge/testwindows-state.json" tw_map=""
+    if [[ -s "$tw_state" ]] && command -v jq >/dev/null 2>&1; then
+        tw_map=$(jq -r '.windows[]? | select(.phase == "draining" or .phase == "active") | ((.until // "?")[11:16]) as $u | (.outLanes // [])[] | "\(.)|\($u)"' "$tw_state" 2>/dev/null) || tw_map=""
+    fi
     # #5094 step 2: the builder lanes are TABLE-driven (scripts/lib/lanes.mjs
     # via `lanes.mjs --lane-table`): one line per lane, busy/idle, M5 lanes
     # marked, and a lane whose job is not loaded called out. The table is
@@ -96,6 +128,17 @@ show() {
             for lid in ${=LANE_IDS}; do
                 tot=$((tot + 1))
                 v="LANE_${lid:u}_PAT"
+                # #8348: an out lane shows the window, not busy/idle — and is
+                # counted as neither (it is on neither: the machine is trying
+                # something, not working the queue).
+                local tw_line tw_u=""
+                tw_line=$(print -r -- "$tw_map" | grep "^$lid|" | head -1)
+                if [[ -n "$tw_line" ]]; then
+                    tw_u="${tw_line#*|}"
+                    line="$line
+  $(lane_label "$lid"): out: test window until ${tw_u}Z"
+                    continue
+                fi
                 if pgrep -f "${(P)v}" >/dev/null 2>&1; then
                     busy="busy"; nb=$((nb + 1))
                 else
@@ -113,13 +156,23 @@ show() {
             echo "lanes: $nb/$tot busy$line"
         fi
     fi
+    # #8348: the windows themselves — machine, phase, the lanes out and the
+    # timebox. Covers the QA nodes too (mini is not in the builder table);
+    # a restored-but-unproven window still shows until its proof lands.
+    if [[ -n "$tw_map" ]] || [[ -s "$tw_state" ]]; then
+        local tw_lines
+        tw_lines=$(jq -r '.windows[]? | select(.phase != "proven") | "  \(.machine): \(.phase) — lanes \((.outLanes // []) | join(", ")) — until \((.until // "?")[11:16])Z\(.killedMidway ? " — KILLED MIDWAY" : "")\(.restoreError ? " — RESTORE ERROR" : "")"' "$tw_state" 2>/dev/null) || tw_lines=""
+        if [[ -n "$tw_lines" ]]; then
+            echo "test windows:$tw_lines"
+        fi
+    fi
     # #7557 item 5: every squad that exists in the main checkout, its named
     # lanes and its open squad:<game> count. `forge focus` writes the config
     # UNCOMMITTED into the checkout and status must show it at once, so this
     # reads the working tree (unlike the lane table, which judges with
     # origin/main). A diagnostic: it degrades to "squads: none", never hides
     # a broken table behind a plausible number.
-    local sq_f sq_game sq_lanes sq_open sq_id sq_named sq_critic sq_critic_id sq_line=""
+    local sq_f sq_game sq_lanes sq_open sq_id sq_named sq_critic sq_critic_id sq_sat sq_line=""
     if [[ -d "$HOME/Dev/retrogames/scripts/squads" ]] && command -v jq >/dev/null 2>&1; then
         for sq_f in "$HOME/Dev/retrogames/scripts/squads"/*.json; do
             [[ -e "$sq_f" ]] || continue
@@ -141,8 +194,11 @@ show() {
             done
             sq_named=${sq_named%, }
             sq_open=$(gh issue list -R $R -l "squad:${sq_game}" --state open --json number -q '.[].number' 2>/dev/null | grep -c '')
+            # #8337: the saturation marker — the director's pure store read;
+            # no store or a dead reader → empty → the line stands unmarked.
+            sq_sat=$(node "$HOME/Dev/retrogames/scripts/director.mjs" saturate --game "$sq_game" 2>/dev/null || true)
             sq_line="$sq_line
-  ${sq_game:-?}: lanes ${sq_named:-(unparsed)}${sq_critic}— ${sq_open:-?} open squad:${sq_game} issue(s)"
+  ${sq_game:-?}: lanes ${sq_named:-(unparsed)}${sq_critic}— ${sq_open:-?} open squad:${sq_game} issue(s)${sq_sat:+ — $sq_sat}"
         done
     fi
     if [[ -n "$sq_line" ]]; then print -r -- "squads:$sq_line"; else echo "squads: none"; fi
@@ -192,5 +248,18 @@ case "$1" in
         fi
         exec node "$sq_cli" "$@"
         ;;
-    *) echo "usage: forge status | focus <game> --lanes <N|ids> | unfocus <game> | stop [--now] [reason] | start"; exit 2 ;;
+    testwindow)
+        # #8348: `forge testwindow start <machine> --experiment <id> …` and
+        # friends delegate to testwindow in the main checkout (the merged
+        # code judges — the squadcli pattern). The state lives in
+        # /tmp/forge/testwindows-state.json; records append to
+        # /tmp/forge/testwindow-records.jsonl.
+        tw_cli="$HOME/Dev/retrogames/scripts/testwindow.mjs"
+        if [[ ! -f "$tw_cli" ]]; then
+            echo "forge: testwindow not in the main checkout yet — 'forge testwindow' ships with #8348"
+            exit 1
+        fi
+        exec node "$tw_cli" "$@"
+        ;;
+    *) echo "usage: forge status | focus <game> --lanes <N|ids> | unfocus <game> | testwindow <start|status|end|history> … | stop [--now] [reason] | start"; exit 2 ;;
 esac

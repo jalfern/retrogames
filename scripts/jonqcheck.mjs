@@ -15,14 +15,17 @@
 //
 // Mutant proof (the one required per LANES.md's harness rule): flip `isOverdue`'s
 // comparison in scripts/lib/jonq.mjs (`>` -> `<`) -> OVERDUE cases go red.
+// #8424 second proof: flip validateAsk's opener cap (`intro > 3` -> `> 4`) ->
+// the four-sentence fixture goes red.
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import {
-    claimOrder, decide, defaultComment, formatQuestion, halted, isAnswer,
+    claimOrder, decide, defaultComment, formatQuestion, firstParagraph, halted, isAnswer,
     openQuestions, capReached, parseQuestion, steerIssue, validateAsk,
-    AUDIT_SHAPE, isDefaultNote, isLabelMissing, ledgerIdSet, noteStamp,
+    AUDIT_SHAPE, countSentences, isDefaultNote, isLabelMissing, ledgerIdSet, noteStamp,
+    techShapeHits, titleInternalHits,
 } from './lib/jonq.mjs'
 import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, ownsGap, flagshipStage, heldGames, qaIdleStage, neverDrySlots } from './lib/idle.mjs'
 import { parseQuarantine as qpParse, invalidQuarantine as qpInvalid, isQuarantined } from './lib/quarantine.mjs'
@@ -42,6 +45,7 @@ const Q = (n, over = {}) => ({
     labels: ['waiting-jon', 'question', 'lane:games'],
     body: formatQuestion({
         lane: 'games', question: `rider body? q${n}`, options: ['keep the duplicate', 'fetch a sixth body'],
+        recommendText: 'keep the duplicate — a sixth body costs art days',
         defaultText: 'keep the duplicate', now: NOW, ...over,
     }),
     comments: [],
@@ -64,15 +68,63 @@ ok(iso(back.deadline) === '2026-10-22T12:00:00.000Z', 'parse: deadline round-tri
 ok(back.lane === 'games', 'parse: lane round-trips')
 ok(iso(parseQuestion(formatQuestion({ lane: 'qa', question: 'q', options: ['a', 'b'], defaultText: 'a', hours: 6, now: NOW })).deadline) === '2026-10-20T18:00:00.000Z', 'ask honors --hours')
 
+// #8424: the body carries the recommendation and the details section.
+const shaped = formatQuestion({
+    lane: 'platform', question: 'Which digest time?', options: ['9am', '6pm'],
+    recommendText: 'keep 9am — fresh news beats reach', details: 'the analytics issue is #8424',
+    defaultText: 'keep 9am', now: NOW,
+})
+ok(shaped.includes('**Recommendation:** keep 9am — fresh news beats reach'), 'recommendation line renders (#8424)')
+ok(shaped.indexOf('**Recommendation:**') < shaped.indexOf('**Default:**'), 'recommendation sits with the ask, above the default')
+ok(shaped.includes('## Details for the forge') && shaped.includes('the analytics issue is #8424'), 'details section renders at the bottom (#8424)')
+ok(parseQuestion(shaped).recommendation === 'keep 9am — fresh news beats reach', 'parse: recommendation round-trips')
+ok(parseQuestion(formatQuestion({ lane: 'qa', question: 'q', options: ['a'], defaultText: 'a', now: NOW })).recommendation === null, 'parse: no recommendation line reads as null')
+
 ok(validateAsk({ lane: 'games', question: 'q?', options: ['a'], defaultText: 'a' }).length > 0, 'refuses a one-option question (an order, not a decision)')
 ok(validateAsk({ lane: 'games', question: 'q?', options: ['a', 'b'] }).length > 0, 'refuses a question with no Default')
 ok(validateAsk({ lane: null, question: 'q?', options: ['a', 'b'], defaultText: 'a' }).length > 0, 'refuses a question with no lane')
-ok(validateAsk({ lane: 'qa', question: 'q?', options: ['a', 'b'], defaultText: 'a' }).length === 0, 'accepts a complete ask')
+ok(validateAsk({ lane: 'qa', title: 'Merge the rider fix?', question: 'q?', options: ['a', 'b'], defaultText: 'a', recommendText: 'merge it' }).length === 0, 'accepts a complete ask')
 
 // #2176 clause 2: harness-only calls are the lane's, not Jon's — jonq refuses.
-ok(validateAsk({ lane: 'games', title: 'Bump watchcheck timeout threshold?', question: 'CI chrome is flaky on the resume window; calibrate the timing budget?', options: ['a', 'b'], defaultText: 'a' }).length > 0, '#2176 refuses a harness-only question (threshold/calibration/flaky)')
-ok(validateAsk({ lane: 'platform', title: 'Quarantine a nightly check?', question: 'let the lane quarantine the check while it is fixed', options: ['a', 'b'], defaultText: 'a' }).length > 0, '#2176 refuses a quarantine ask too')
-ok(validateAsk({ lane: 'games', title: 'Merge #2181 to unfreeze main?', question: 'the fix PR is static-green and mergeable; merge directly while main is frozen?', options: ['a', 'b'], defaultText: 'a' }).length === 0, '#2176 refusal does not swallow a real merge-authority question')
+ok(validateAsk({ lane: 'games', title: 'Bump watchcheck timeout threshold?', question: 'CI chrome is flaky on the resume window; calibrate the timing budget?', options: ['a', 'b'], defaultText: 'a', recommendText: 'raise it' }).some((e) => e.includes('#2176')), '#2176 refuses a harness-only question (threshold/calibration/flaky)')
+ok(validateAsk({ lane: 'platform', title: 'Quarantine a nightly check?', question: 'let the lane quarantine the check while it is fixed', options: ['a', 'b'], defaultText: 'a', recommendText: 'quarantine it' }).some((e) => e.includes('#2176')), '#2176 refuses a quarantine ask too')
+ok(validateAsk({ lane: 'games', title: 'Unfreeze main by merging the fix?', question: 'the fix PR is static-green and mergeable; merge directly while main is frozen?', options: ['a', 'b'], defaultText: 'a', recommendText: 'merge it, the fix is green' }).length === 0, '#2176 refusal does not swallow a real merge-authority question')
+
+// #8424: the readable question shape — refuse-and-rewrite at filing time.
+// The base ask is what a clean filing looks like: plain title, three-sentence
+// opener, outcome options, one-sentence recommendation, nothing technical.
+{
+    const base = {
+        lane: 'platform', title: 'Should the daily digest go out at 9am or 6pm?',
+        question: 'The digest ships every morning. Players asked when it arrives. Morning mail is stale by evening.',
+        options: ['Keep 9am — fresh news, but the evening crowd misses it', 'Move to 6pm — everyone sees it, but the news is 9 hours old'],
+        defaultText: 'keep 9am', recommendText: 'Keep 9am, because fresh news beats a wider audience.',
+    }
+    const errs = (over) => validateAsk({ ...base, ...over })
+    ok(errs().length === 0, '#8424: a clean readable ask passes')
+    ok(errs({ title: 'Fix the digest slice #8424' }).some((e) => e.includes('title')), '#8424: an issue number in the title is refused')
+    ok(errs({ title: 'Strictness of the gate seat' }).some((e) => e.includes('forge word')), '#8424: forge words in the title are refused')
+    ok(errs({ question: 'One. Two. Three. Four.' }).some((e) => e.includes('three sentences')), '#8424: a four-sentence opener is refused')
+    ok(errs({ question: 'Main froze because of #2176.' }).some((e) => e.includes('Details for the forge')), '#8424: an issue link in the question is refused')
+    ok(errs({ question: 'Edit scripts/lib/jonq.mjs to fix it.' }).some((e) => e.includes('Details for the forge')), '#8424: a file name in the question is refused')
+    ok(errs({ options: ['Keep 9am.\nMove to 6pm.'] }).some((e) => e.includes('one line')), '#8424: multi-line options are refused')
+    ok(errs({ recommendText: '' }).some((e) => e.includes('--recommend')), '#8424: a missing recommendation is refused')
+    ok(errs({ recommendText: 'Merge it.\nThe test is green.' }).some((e) => e.includes('one sentence')), '#8424: a two-sentence recommendation is refused')
+    ok(errs({ details: '#2176 — technical content rides here, outside the ask' }).length === 0, '#8424: details are optional and never validated')
+}
+// #8424 helpers, pinned individually
+ok(countSentences('One. Two. Three.') === 3, 'countSentences counts simple sentences')
+ok(countSentences('No period at all') === 1, 'countSentences: a text without a period is one sentence')
+ok(countSentences('Use i.e. Latin vs. etc (Mr. Smith said no.)') === 1, 'countSentences: abbreviations and decimals do not split sentences')
+ok(firstParagraph('Body one.\nBody two.\n\n## H\nMore') === 'Body one.\nBody two.', 'firstParagraph grabs the text before the first blank line')
+ok(firstParagraph('Only a body') === 'Only a body', 'firstParagraph of a bodyless text is the body')
+ok(titleInternalHits('Fix the slice #8424').includes('an issue number'), 'titleInternalHits finds issue numbers')
+ok(titleInternalHits('the strictness of the seat').includes('the forge word "strictness"'), 'titleInternalHits finds forge words')
+ok(titleInternalHits('A plain title?').length === 0, 'titleInternalHits is silent on plain titles')
+ok(techShapeHits('Main froze because of #2176.').some((h) => h.includes('an issue link')), 'techShapeHits finds issue links')
+ok(techShapeHits('Edit scripts/lib/jonq.mjs.').includes('a file name'), 'techShapeHits finds file names')
+ok(techShapeHits('The run took 120000 ms.').includes('a long measurement number'), 'techShapeHits finds big measurements')
+ok(techShapeHits('Plain prose, no numbers here.').length === 0, 'techShapeHits is silent on plain prose')
 
 const LATE = new Date('2026-10-22T12:00:01Z')
 ok(decide(Q(1), NOW).state === 'AWAITING', 'inside the deadline: AWAITING')
@@ -506,6 +558,12 @@ ok(playbook.includes('Halt first') && playbook.includes('steer') && playbook.inc
 ok(!playbook.includes('three questions for Jon') && playbook.includes('jonq.mjs ask'), 'LANES.md step 7: STATE links questions, never carries them')
 ok(read('LANES.md').includes('jonq.mjs ask --lane qa'), 'LANES.md step 6: decisions ask decidable')
 ok(read('LANES.md').includes('jonq.mjs note'), 'LANES.md: a factual update on a question issue goes through `jonq.mjs note` — never a bare comment (#3087)')
+ok(playbook.includes('--recommend') && playbook.includes('Details for the forge'),
+    '#8424: LANES.md step 6 carries the readable ask shape — the recommendation flag and the details section')
+ok(law.includes('--recommend'), '#8424: AGENTS.md rule 7 ask snippet carries --recommend')
+const jqSrc8424 = read('jonq.mjs')
+ok(jqSrc8424.includes('readabilityGate') && jqSrc8424.includes('no-read-check'),
+    '#8424: jonq.mjs runs the second-model readability gate before filing, skippable only on purpose (--no-read-check)')
 ok(read('LANES.md').includes('idle-kick.mjs qa') && read('LANES.md').includes('Unified queue') && read('LANES.md').includes('#878'),
     '#878: LANES.md rung 6 carries the unified-queue flagship borrow (never idle a free lane)')
 

@@ -1,66 +1,88 @@
-# STATE — lane c (M5 Studio 1), 2026-12-17 session
+# STATE — lane d (M5 Studio 2), 2026-12-17 forge session
 
-One ship: **GRIND CITY — the East District's black hole is gone
-(#8339)**: the wear slate was still the plaza's `(N+1)²` grid while #8161
-grew the park mesh east to `MESH_EAST`, so every district vertex read an
-`undefined` alpha in `wearComposite` → NaN vertex colors → half the frame
-black at the tram edge. The slate now rides the mesh's own grid
-(`NX = ceil((MESH_EAST + MESH_RANGE) / MESH_STEP)`), the east stamp clamp
-follows `NX`, and a new pure-Node check pins the alignment with three
-mutants. PR #8350, merged a2c0153; prod-verified (deployed bundle
-`index-Div2OgOB.js` carries the fix; seam view lit concrete to the horizon,
-phone viewport included).
+**Game code merged this session: #7770 — THE QUARRY, the third district,
+and card 9 (STAGE 10/10, THE QUARRY LINE) ride Grind City (PR #8472,
+merged as 9dededf). STATE.md is committed per step 7 (a game merged).**
 
-## What shipped (PR #8350, merged a2c0153)
+## What the session did
 
-- `src/games/GrindCity/wear.js` — `NX` derived from `MESH_EAST`/`MESH_RANGE`
-  /`MESH_STEP` instead of the plaza constant; `WEAR_COLS`/`WEAR_ROWS`
-  exported; planes `(NX+1)·(N+1)`; the east stamp clamp rides `NX`.
-- `scripts/gcwearcheck.mjs` + `npm run gcwearcheck` — alignment,
-  east-paint, endpoint/span, dissolve-window and mesh-edge laws, ALL GREEN.
-  Mutants `slateplaza` (the bug itself), `clampwest`, `stridecols` each
-  CAUGHT (bare `--mutate` runs the roster in children).
-- `scripts/checks.mjs` — registered in the skate scope (`ciscope` had
-  flagged "alias but no scope runs it" on the first CI pass; fixed in
-  f0172be before merge).
-- `scripts/grindcheck.mjs` — the two `wear.js` import pins updated to the
-  park constants; grindcheck stays ALL GREEN. Game README note appended.
+- **Claim:** #7770 (the levels axis) was the one claimable ladder item at
+  claim time (20:23Z, `building` label). The design comment pinned the
+  shape before a line of terrain: seat, seam, commute crown, dormant steel.
+- **The land.** park.js: PARK3 (x 104..152 — MESH_EAST follows it, so the
+  mesh grid extends generically and every plaza/district column keeps its
+  node heights byte-identical), BOWL3 (the plaza bowl law pow(1−r², 0.7),
+  elliptical to the quarry: rx 16, rz 30, floor −5.5), KICKER3 (K2's
+  pow(ss,2) wedge, launch lane z −4.5..4.5 at the bowl's waist, crest just
+  west of the rim) and park3Height. The seam column (x=104) reads
+  park2Height — flat 0.000 on both sides — the districts continuous by
+  construction, not by a weld. QUARRY_SEAT (130, −33) on the north rim
+  apron; QUARRY_BOUND = PARK3.x1.
+- **The card.** levels.js: PARKS += QUARRY, LADDER branch 2 (cards [9],
+  capstone 9), STAGES[9] THE QUARRY LINE at time 50 — rev3 → spell2 →
+  grab2, all established ids: the bowl walls ARE transitions (a revert is a
+  tricked landing on one at ≥4 m/s, landedTrick needs no paid-air tier),
+  the charge rides paid commits (Revert=2, SPECIAL_MAX=6), and grab2 is the
+  stage-6 commute crown west to the plaza's steel. NO new rails — district
+  steel (PARK2_RAILS) stays dormant by the #7816 pin and the sim iterates
+  only the plaza RAILS.
+- **The look.** QUARRY_LOOK (golden hour: warm r>g>b, fog warmer and pulled
+  in) joins applyLookGrade's three climates (plaza blue day, district
+  marine, quarry amber); the quarry concrete pour takes the seam vertex
+  (x ≥ footprint.x0); lookKeyForStage binds rung 9; forcedLook names
+  'quarry' for the A/B legs.
+- **Laws.** grindcheck grows three law families — the quarry field law
+  (bounds, seam byte-identity across a sampled grid, tram-corridor flat,
+  no-steel), the grade-binding law (three climates, field-set mirror), the
+  gate law (quarrySeatOK [9], eastSeatOK [6,7,8], holdAt(9) at
+  QUARRY_BOUND, the X_HI_OF/DROPIN_OF shapes, MESH_EAST === PARK3.x1).
+  ALL GREEN, 1470 PASS; lint:mario/fps/ai 0 errors; build ok.
+- **Bare mutant sweep at 2f6955a:** 650/653 caught; 2 SURVIVED (lanes,
+  shelfcols) + 1 ANCHOR-MISSING (tourskip) — the leg is QUARANTINED under
+  #8234 and shelfcols/tourskip are its named debt verbatim; `lanes` is
+  attributed NOT to this diff (ambience diff additive-only; the mutant
+  target and the catching mean-lane-radius law byte-identical base→head;
+  no grindcheck hunk touches the ambience section). Facts filed on #8234
+  and the PR thread; no lane acted on the quarantined leg.
+- **Drive.** 8/8 browser checks, zero page errors: the seeded shelf lands
+  the hub with three parks, ArrowDown hops `▶ THE QUARRY · 1 OF 1 CARD`,
+  the lobby wears `👑 STAGE 10/10 · THE QUARRY LINE` + the BRANCH 3 OF 3
+  chip, Space drops onto the pit's own seat (130, −33, y 0, stage 9), and
+  a held-forward ride rolls 29.8 m into the bowl (minY −5.22 against the
+  −5.5 floor). Screenshots: quarry amber golden-hour vs plaza blue day /
+  district marine.
+- **Honest gaps (PR body + README).** The design comment's shelf and chute
+  did not ship — bowl + kicker only, the look carries the rest. mega2
+  rejected: MEGA_RISE 1.90 m wants a vy≈7.1 pump/ramp launch, unprovable in
+  the time-box. Menu reachability of card 9 rides #8334 (lane b).
+  grindstagesc stays pinned to the two-park hub (manual-only alias) — named
+  follow-up.
+- **Dev server:** port 5182 for the drive only; stopped with
+  scripts/devstop.sh before the mutant sweep (the sweep rewrites tracked
+  files in place; a live Vite would hot-reload mutated source).
 
-## How it was found (probes, not guesses)
+## Ladder record
 
-- `?glshadow=0` kept the hole → not shadows.
-- `__grindTest.wear(false)` clean palette lit the seam → not the base bake.
-- The `wear.js` slate dims vs the mesh bounds closed it: plaza-sized grid,
-  mesh grown east, `undefined` alpha at district vertices.
-
-## Lane housekeeping
-
-- **#8321 (stage select)** — built (PR #8334, `static` + Vercel green) but
-  CRITIC-REJECTED and gated on Jon's answer at **#8342** (AWAITING,
-  deadline 2026-12-19; default B = leave PR #8334 open untouched). Claim
-  released `building` → `waiting-jon` so kicks stop re-targeting it; the
-  answer brings #8321 back FIRST.
-- **#8329 (first-run controls card)** — closed with `shipped` after
-  prod-verification (lane a shipped it, ended before the close).
-- Director hat was DUE (shelf 2/4) but lane mini held it (`begin` refused
-  07:23:04Z) → ladder item per step 1a.
-- Squad fence respected: owned `wear.js` only — lane d's `sim.js` (#8322,
-  `forge/gc-stall-speed`) and mini's `ambience.js`/`art.js` (#8320, merged
-  9bf199d) untouched. GRIND CITY polish pass #7770 already open — no new
-  pass filed.
-
-## Open questions
-
-- **#8342** (lane c, `waiting-jon`, deadline 2026-12-19): how to settle the
-  stage-select meta — A) name a run, judge PR #8334 at head, rule-5 merge
-  from `forge/gc-stage-select`; B/deadline → PR stays open untouched.
-  Until answered, #8321 stays released; nothing touches #8334.
+- Claim: #7770, 20:23Z — the one claimable ladder item; squad title carrier.
+- Checkpoints on #7770: design comment, 2f6955a, the proof, this wrap.
+- Shipped: PR #8472 → main 9dededf; the issue closes on merge. This STATE
+  wrap rides its own docs PR (step 7: committed because a game merged).
+- `jonq list` at claim time: #8465 AWAITING only — never wait on an
+  AWAITING one; its recorded default (#8220 stays parked, work the ladder)
+  stands.
 
 ## Next queued
 
-- Ladder rung 5 continues: fresh QA-filed GRIND CITY bugs (avoid #8322's
-  `sim.js` until lane d merges).
-- If #8342 answers A: amend #8321 meta with the named run, judge PR #8334
-  at head, merge via `scripts/forge-merge.sh`.
+1. #8334's menu amendment (lane b) picks card 9 up in the arcade menu —
+   not this lane's; when it merges, the demo surface follows.
+2. grindstagesc three-park hub update — manual-only alias, named follow-up
+   in the PR body; a good small rung for a future session.
+3. Otherwise the normal ladder next session: rung 5 (oldest unheld `bug`)
+   first while the squad fence holds the grind-city shelf (#8464's
+   stranding); then feedback/queue rungs.
 
-DEPTH: lane=c work=#8339 peak=214971 compactions=0
+## Open questions
+
+- (none filed this session — no lane-d question issues are open)
+
+DEPTH: lane=d work=#7770 peak=215762 compactions=2

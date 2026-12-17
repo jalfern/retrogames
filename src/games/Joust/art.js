@@ -63,14 +63,33 @@ export function riderSprite(kind, frame) {
         wing(-1)
         wing(1)
 
-        // tail tapers back from the body
-        px(g, cx - 12, cy - 2, 3, 2, p.mount)
-        px(g, cx - 14, cy - 1, 2, 2, p.mountDark)
+        // Glide underside (#8388): the spread frame was a 6 px fringe — depth-
+        // less at play distance. Give the airfoil a shadow line under the inner
+        // wing and drooped primaries at the tips, so the spread reads as a wing
+        // seen slightly from above instead of a flat slab. Visual only.
+        if (frame === 1) {
+            // shadow line under the inner wing (body paints over the inner end)
+            px(g, cx - 19, cy + 1, 13, 1, p.mountDark)
+            px(g, cx + 7, cy + 1, 13, 1, p.mountDark)
+            // drooped primaries at the tips + a dark trailing edge under them
+            px(g, cx - 22, cy + 1, 4, 2, p.wing)
+            px(g, cx + 19, cy + 1, 4, 2, p.wing)
+            px(g, cx - 21, cy + 3, 3, 1, p.mountDark)
+            px(g, cx + 19, cy + 3, 3, 1, p.mountDark)
+        }
 
-        // mount body — hi shoulder cap + dark belly line
-        px(g, cx - 9, cy - 3, 18, 6, p.mount)
+        // tail tapers back from the body (#8388: the old 2-px stubs vanished at
+        // play distance — a longer taper with a dark tip reads as a tail)
+        px(g, cx - 14, cy - 2, 5, 2, p.mount)
+        px(g, cx - 16, cy - 1, 2, 2, p.mountDark)
+
+        // mount body — hi shoulder cap + dark belly line. 8 px tall, not 6:
+        // under the knight's 10 px torso the old body read as a thin plank
+        // (#8388). Hitboxes are the abstract ellipse in sim.js (CFG.rx/ry),
+        // so this is visual mass only.
+        px(g, cx - 9, cy - 3, 18, 8, p.mount)
         px(g, cx - 9, cy - 3, 18, 1, p.mountHi)
-        px(g, cx - 9, cy + 2, 18, 1, p.mountDark)
+        px(g, cx - 9, cy + 4, 18, 1, p.mountDark)
 
         // saddle block + strap: the knight sits ON something, not glued to the
         // mount's back (#7312)
@@ -93,12 +112,13 @@ export function riderSprite(kind, frame) {
 
         // legs tucked back in flight — short angled thighs with trailing feet,
         // not straight table-leg posts (#7312)
-        px(g, cx - 4, cy + 3, 2, 2, p.wing)
-        px(g, cx - 6, cy + 4, 2, 2, p.wing)
-        px(g, cx - 7, cy + 5, 3, 1, p.mountDark)
-        px(g, cx + 2, cy + 3, 2, 2, p.wing)
-        px(g, cx + 1, cy + 5, 2, 2, p.wing)
-        px(g, cx, cy + 6, 3, 1, p.mountDark)
+        // (legs ride 2 px lower so they stay clear of the taller body, #8388)
+        px(g, cx - 4, cy + 5, 2, 2, p.wing)
+        px(g, cx - 6, cy + 6, 2, 2, p.wing)
+        px(g, cx - 7, cy + 7, 3, 1, p.mountDark)
+        px(g, cx + 2, cy + 5, 2, 2, p.wing)
+        px(g, cx + 1, cy + 7, 2, 2, p.wing)
+        px(g, cx, cy + 8, 3, 1, p.mountDark)
 
         // knight torso with shoulder highlight + belt line (#7312)
         px(g, cx - 4, cy - 13, 7, 10, p.knight)
@@ -157,7 +177,7 @@ export function eggSprite(kind, cracked) {
 // when the whole hand is visible under the ledge. Stone stays cold; only the
 // wrist carries warmth.
 export function handSprite() {
-    return sprite('hand', 20, 34, (g) => {
+    const raw = sprite('hand', 20, 34, (g) => {
         const g1 = '#b8b8c8'   // lit stone
         const g2 = '#787888'   // shade
         const g3 = '#484858'   // cleft / claw
@@ -218,6 +238,86 @@ export function handSprite() {
         px(g, 7, 12, 3, 1, h1)
         px(g, 11, 12, 3, 1, h1)
     })
+    // #8388: a 1 px dark silhouette ring around the raw sprite, computed once.
+    // At play scale the pale stone had no edge of its own, so against sky or
+    // rock the hand read as ambiguous scenery; the ring separates it from
+    // anything behind it. Raw stays at (1,1) so callers' width/2 centering holds.
+    return sprite('hand-edge', 22, 36, (g) => {
+        g.drawImage(raw, 1, 1)
+        const d = raw.getContext('2d').getImageData(0, 0, 20, 34).data
+        const solid = (xx, yy) => xx >= 0 && yy >= 0 && xx < 20 && yy < 34 && d[(yy * 20 + xx) * 4 + 3] > 0
+        g.fillStyle = '#101018'
+        for (let oy = 0; oy < 36; oy++) {
+            for (let ox = 0; ox < 22; ox++) {
+                const rx = ox - 1
+                const ry = oy - 1
+                if (solid(rx, ry)) continue
+                let edge = false
+                for (let dy = -1; dy <= 1 && !edge; dy++)
+                    for (let dx = -1; dx <= 1 && !edge; dx++) edge = solid(rx + dx, ry + dy)
+                if (edge) g.fillRect(ox, oy, 1, 1)
+            }
+        }
+    })
+}
+
+// #8388 — the emergence anchor. The hand read as scenery because it hung in
+// open air: no hole, no rubble, nothing tying it to the surface it climbs
+// through. The fissure is the hole's lip (jagged, dark, deepest mid-span), the
+// chips are stone the hand shoved aside when it broke through, and the embers
+// are the hole still breathing heat. Paint-only: every hitbox stays in sim.js.
+export function paintHandAnchor(ctx, x, surfY, t, out, lava) {
+    const seed = (x * 7919) >>> 0
+    const rnd = (n) => ((Math.imul(seed + n * 31, 2654435761) >>> 16) & 255) / 255
+    // fissure lip: 13 px of jagged crack, one px deeper through the middle
+    ctx.fillStyle = '#101018'
+    for (let i = 0; i < 13; i++) {
+        const d = 1 + Math.round(rnd(i) * 2) + (i > 4 && i < 9 ? 1 : 0)
+        ctx.fillRect(x - 6 + i, surfY, 1, d)
+    }
+    // the far wall catches a shade pixel, so the crack has depth, not a slot
+    ctx.fillStyle = '#383848'
+    for (let i = 4; i < 9; i += 2) ctx.fillRect(x - 6 + i, surfY + 1, 1, 1)
+    if (lava) {
+        // over a well the lip is scorched black, not chipped stone
+        ctx.fillStyle = '#282838'
+        ctx.fillRect(x - 9, surfY, 2, 1)
+        ctx.fillRect(x + 8, surfY, 2, 1)
+    } else {
+        ctx.fillStyle = '#8c7458'
+        ctx.fillRect(x - 9, surfY - 1, 2, 1)
+        ctx.fillRect(x + 8, surfY - 1, 2, 1)
+        ctx.fillStyle = '#6c5848'
+        ctx.fillRect(x - 11, surfY - 1, 1, 1)
+        ctx.fillRect(x + 10, surfY - 1, 1, 1)
+    }
+    // rising embers: more while the hand is out, guttering to two when it rests
+    const n = out ? 5 : 2
+    for (let k = 0; k < n; k++) {
+        const cyc = ((t * 0.9 + k * 53 + x) % 64) / 64
+        if ((t + k * 7 + x) % 5 === 0) continue // gutter
+        ctx.fillStyle = cyc > 0.66 ? '#f83800' : cyc > 0.33 ? '#f8a800' : '#f8d800'
+        ctx.fillRect(x - 4 + ((rnd(k + 40) * 9) | 0), surfY - 1 - Math.round(cyc * 8), 1, cyc < 0.5 ? 2 : 1)
+    }
+}
+
+// #8388 — while a hold leaves the forearm adrift above the surface, a narrow
+// shadowed shaft ties the hand to its fissure: the limb's own shade falling
+// into the hole, with heat crawling up one edge. Drawn only while the gap
+// exists; never a hitbox, never a rule.
+export function paintHandShaft(ctx, x, yTop, yBot, t) {
+    const h = yBot - yTop
+    for (let y = 0; y < h; y++) {
+        const d = y / h
+        ctx.fillStyle = d < 0.4 ? '#383848' : d < 0.75 ? '#282838' : '#181820'
+        const w = d < 0.5 ? 3 : 2
+        ctx.fillRect(x - (w >> 1), yTop + y, w, 1)
+    }
+    for (let k = 0; k < 2; k++) {
+        if ((t + k * 3) % 4 === 0) continue // gutter
+        ctx.fillStyle = k === 0 ? '#f85800' : '#f8a800'
+        ctx.fillRect(x + (k === 0 ? -2 : 2), yTop + (((t * 0.7 + k * 41) % h) | 0), 1, 1)
+    }
 }
 
 // Carved-rock derivation, pure of any canvas so joustcheck can audit it in
@@ -534,7 +634,10 @@ export function paintSky(ctx, W, H, groundY, t) {
         ctx.fillStyle = rim
         for (let x = 0; x < W; x++) ctx.fillRect(x, tops[x], 1, 1)
     }
-    far('#6f4c7e', '#7d5789', 'rgba(252,178,88,0.30)', 31337, groundY - 12, 1.25)
+    // Hue sits at blue-violet (~258°), not mauve (~282°): P1's mount magenta
+    // (~276°) flew into the old band and vanished against it (#8388). Value
+    // and warm rim unchanged — aerial perspective still holds.
+    far('#615089', '#71609a', 'rgba(252,178,88,0.30)', 31337, groundY - 12, 1.25)
     ridge('#241c50', '#2e2560', '#1b1440', 'rgba(252,178,88,0.40)', 7919, groundY - 10, 1)
     ridge('#2e2258', '#392b6a', '#251b48', 'rgba(252,178,88,0.26)', 104729, groundY - 6, 0.62)
 }

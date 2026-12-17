@@ -28,6 +28,14 @@ export function makeSky(pal) {
             uLow: { value: new THREE.Color(pal.low) },
             uSunDir: { value: new THREE.Vector3(0.4, 0.22, 1).normalize() },
             uSunCol: { value: new THREE.Color(pal.sun) },
+            // #8380 gap 1: the void below the horizon was a single uLow fill —
+            // a flat wall under the ribbon, so "hung in the sky" never read.
+            // uDeep is the depth colour the void sinks to (derived from the
+            // palette, never a second table): low pulled toward the fog hue
+            // and down in value, so each sky keeps its own family. Probe #8380
+            // measured the old sink too shallow to read at play distance —
+            // 0.6 toward fog at 0.62 value darkens the void band visibly.
+            uDeep: { value: new THREE.Color(pal.low).lerp(new THREE.Color(pal.fog), 0.6).multiplyScalar(0.62) },
         },
         vertexShader: `
             varying vec3 vP;
@@ -36,16 +44,46 @@ export function makeSky(pal) {
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
             }`,
         fragmentShader: `
-            uniform vec3 uTop, uMid, uLow, uSunCol;
+            uniform vec3 uTop, uMid, uLow, uSunCol, uDeep;
             uniform vec3 uSunDir;
             varying vec3 vP;
             void main() {
                 float h = vP.y * 0.5 + 0.5;
                 vec3 col = mix(uLow, uMid, smoothstep(0.42, 0.62, h));
                 col = mix(col, uTop, smoothstep(0.58, 0.92, h));
+                // --- the void below the horizon (#8380 gap 1) ---
+                // (forward smoothsteps only — inverted edges are undefined
+                // in GLSL and read as zero on some drivers)
+                // depth: the further below the horizon, the darker the air.
+                // Probe #8380 (h as 1/16 grey bands, chased-cam view): the
+                // void the frame actually shows spans h 0.5 down to 0.19 —
+                // bands 0.4375/0.375/0.3125/0.25/0.1875. A ramp parked below
+                // 0.25 lands off-frame and the field reads flat, so the ramp
+                // is centred on the measured band. Linear, not smoothstep:
+                // an S-curve puts ~all its strength in the last two bands and
+                // the middle void (the big one) stays flat — measured twice.
+                float below = clamp((0.50 - h) / 0.30, 0.0, 1.0) * (1.0 - smoothstep(0.46, 0.50, h));
+                col = mix(col, uDeep, below * 0.85);
+                // horizon haze: a thin warm band straddling the line where the
+                // shelf hangs, so the edge reads as distance, not a seam.
+                // Narrow on purpose — a wide band cancels the depth ramp
+                // right below the horizon (that was the flat-field bug).
+                float haze = (1.0 - smoothstep(0.475, 0.545, h)) * smoothstep(0.43, 0.49, h);
+                col = mix(col, uLow * 1.06 + vec3(0.045), haze * 0.45);
+                // cloud sea far below: broken lobes in the lower third of the
+                // visible void (probe band 0.19-0.36), the weather the shelves
+                // hang above (the fall's mist deck's own lore) — wide, soft,
+                // slow-varying, never a stripe
+                float sea = (1.0 - smoothstep(0.185, 0.36, h)) * smoothstep(0.08, 0.20, h);
+                float lobes = sin(vP.x * 13.0 + vP.z * 8.0) * sin(vP.z * 9.0 - vP.x * 6.0);
+                lobes = smoothstep(0.25, 0.95, lobes * 0.5 + 0.5);
+                col = mix(col, uDeep * 1.35 + vec3(0.05, 0.04, 0.045), sea * lobes * 0.4);
                 float d = max(dot(vP, normalize(uSunDir)), 0.0);
                 col += uSunCol * pow(d, 420.0) * 2.0;               // disc
                 col += uSunCol * pow(d, 60.0) * 0.16;                // soft halo
+                // dither: kills gradient banding in the void (bar #3 — texture,
+                // not flat fills; a clean ramp bands on 8-bit displays)
+                col += (fract(sin(dot(vP.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012;
                 gl_FragColor = vec4(col, 1.0);
             }`,
     })
@@ -91,25 +129,69 @@ export function makeEnv(renderer, pal) {
 }
 
 // ---------- clouds ----------
-// One soft puff sprite: four overlapping lobes, drawn once and shared by the
-// high sky banks and the fall's mist deck (#7149 item 3).
+// One puff sprite, drawn once and shared by the high sky banks and the fall's
+// mist deck (#7149 item 3). #8416 item 1: the old sprite was four soft radial
+// blobs — at play size a stretched smear read as lens dirt, not cloud. The new
+// one is built like a cumulus: a wide lobe row with a flat-ish base, a crisper
+// core pass so the silhouette reads as distinct lobes, a cool underbelly
+// (source-atop tint inside the silhouette — volume, never a new hue), a lit
+// top rim per billow (the sun is high) and a dense soft core. 256x128 so the
+// sprite's wide stretch lands on a texture designed wide. Pure render.
 function makePuffTexture() {
     const c = document.createElement('canvas')
-    c.width = 128
+    c.width = 256
     c.height = 128
     const g = c.getContext('2d')
-    function lobe(x, y, r, a) {
-        const lg = g.createRadialGradient(x, y, 1, x, y, r)
-        lg.addColorStop(0, `rgba(255,255,255,${a})`)
-        lg.addColorStop(0.55, `rgba(255,255,255,${a * 0.45})`)
+    // [x, y, r] — base row then billows; base sits near y 100 like a real cloud
+    const lobes = [
+        [40, 96, 26], [78, 88, 30], [120, 80, 36], [164, 86, 32], [204, 94, 26], [232, 100, 18],
+        [70, 64, 24], [112, 52, 30], [152, 58, 26], [188, 70, 20],
+    ]
+    // 1) halo: a wide feather so the body blends into sky instead of clipping
+    for (const [x, y, r] of lobes) {
+        const hg = g.createRadialGradient(x, y, r * 0.5, x, y, r * 1.6)
+        hg.addColorStop(0, 'rgba(255,255,255,0.30)')
+        hg.addColorStop(1, 'rgba(255,255,255,0)')
+        g.fillStyle = hg
+        g.fillRect(0, 0, 256, 128)
+    }
+    // 2) core pass: crisper lobes — the silhouette. Light centre offset up-left
+    //    (sun high) so each lobe carries its own shading, not one flat blob.
+    for (const [x, y, r] of lobes) {
+        const lg = g.createRadialGradient(x - r * 0.25, y - r * 0.35, r * 0.15, x, y, r)
+        lg.addColorStop(0, 'rgba(255,255,255,0.98)')
+        lg.addColorStop(0.55, 'rgba(255,255,255,0.92)')
+        lg.addColorStop(0.8, 'rgba(255,255,255,0.66)')
         lg.addColorStop(1, 'rgba(255,255,255,0)')
         g.fillStyle = lg
-        g.fillRect(0, 0, 128, 128)
+        g.beginPath()
+        g.arc(x, y, r, 0, Math.PI * 2)
+        g.fill()
     }
-    lobe(64, 66, 46, 0.9)
-    lobe(46, 62, 26, 0.72)
-    lobe(84, 60, 24, 0.66)
-    lobe(64, 44, 22, 0.62)
+    // 3) underbelly: cool tint inside the silhouette only (source-atop) — the
+    //    cloud's shadow side, in the sky family's own cool, never a new hue
+    g.globalCompositeOperation = 'source-atop'
+    const ug = g.createLinearGradient(0, 30, 0, 128)
+    ug.addColorStop(0, 'rgba(150,170,196,0)')
+    ug.addColorStop(0.55, 'rgba(150,170,196,0)')
+    ug.addColorStop(1, 'rgba(142,163,192,0.42)')
+    g.fillStyle = ug
+    g.fillRect(0, 0, 256, 128)
+    // 4) lit rim: a bright crescent on the top edge of each billow
+    g.strokeStyle = 'rgba(255,255,255,0.85)'
+    g.lineWidth = 3.5
+    for (const [x, y, r] of lobes.slice(6)) {
+        g.beginPath()
+        g.arc(x, y, r * 0.8, Math.PI * 1.05, Math.PI * 1.95)
+        g.stroke()
+    }
+    // 5) soft core: one dense bright centre so the body has a heart
+    const cg = g.createRadialGradient(120, 76, 4, 120, 76, 44)
+    cg.addColorStop(0, 'rgba(255,255,255,0.55)')
+    cg.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = cg
+    g.fillRect(0, 0, 256, 128)
+    g.globalCompositeOperation = 'source-over'
     return new THREE.CanvasTexture(c)
 }
 

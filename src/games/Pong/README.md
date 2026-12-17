@@ -1,5 +1,20 @@
 # PONG — engine notes
 
+## Look (the declared bar)
+
+RETRO, per `docs/ART.md` and the #7330 ruling: the 1972 tube re-staged at
+screen resolution — one phosphor color on black, luminance-only ramps, amber
+`#ffd23f` as the single chrome accent (dials, FIRST TO chip, cap beat). No
+hue the phosphor field never shows.
+
+Three machine type voices, all code-drawn in `numerals.js`, no browser text:
+the 5×7 block video type for every chrome label and the P·O·N·G word-mark
+(body at a 2 px cell, whole-step shrink to fit the phone cabinet), the
+seven-segment score face, and nothing else. The field is the declared #4153-art
+charcoal wash + vignette; the portrait 3:4 cabinet is declared geometry the
+sim and harness depend on. Motion: ball trail, strike sparks, serve flash,
+cap blink — the table always answers.
+
 The 1972 machine (Atari Pong, "Table Tennis"): two paddles, one square ball,
 big faint numerals, dashed net. First version. Ours is the same table.
 
