@@ -3,6 +3,19 @@
 Own IP, names and art — no EA/Maxis assets or trademarks. Two residents, five
 needs, one suburban lot, one clock. Tap to command; lifetime wish = win.
 
+## Look (the bar, docs/ART.md Rule 1)
+The Sims (PC 2000) read from above, in our own palette: warm suburban greens
+outside, wood-plank floors and BRIGHT papered walls inside. A wall is the
+room's frame and must parse at a glance — dark wood trim cap, striped paper
+face (`#e8d9ae` over `#d9c18c`), dark baseboard at the floor line; never
+brown-on-brown. Floor planks carry grain and knots, the lawn mows in
+two-tile stripes, solids wear soft contact shadows. People are chunky little
+figures with walk cycles and a spinning mood kite; the HUD is a blue-bar
+needs panel on the right. Every pixel is generated in code (`art.js` bakes
+the ground once at module load) — no assets, no tracing. Compare against
+docs/ART.md's exemplars (SuperMario, IronKeep, RaccoonHeist), never the
+original game's sprites.
+
 ## Files
 - `sim.js` — the whole game as pure rules (browser-free): map, needs decay per
   sim-hour, BFS point-and-command, interactions, work/pay/career, buy mode with
