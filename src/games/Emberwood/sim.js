@@ -525,7 +525,22 @@ function hurtEnemy(sim, e, dmg, dx, dy) {
     e.hp -= dmg
     e.hitT = 8
     if (e.stagger > 0 && e.hp <= 0) e.stagger = 0
-    e.x += dx * 5; e.y += dy * 5
+    // #8271: the knockback asks blocked() like everything that moves (AGENTS
+    // law). Before this it was the one movement path in the sim that did not
+    // ask — moveEnemy, the gust push and the hero contact push all do — and
+    // it also bypassed moveEnemy's floor clamp. A slash beside a wall pinned
+    // the enemy inside the solid tile for the 8-tick hit-flash, then
+    // moveEnemy refused every blocked destination: stuck in the rock, still
+    // dealing contact damage THROUGH the wall (the contact check has no
+    // line-of-sight). Now the 5px push slides along the wall (full -> x-only
+    // -> y-only, the hero contact-push idiom) or does not move at all; a
+    // cardinal push into a wall is a no-op, a diagonal bomb push slides.
+    // Wisps (phase: true) are untouched — phasing is their design.
+    const kx = dx * 5, ky = dy * 5
+    const spec = ENEMY_SPEC[e.type]
+    if (!blocked(sim, e.x + kx, e.y + ky, spec.w, spec.h, spec.phase)) { e.x += kx; e.y += ky }
+    else if (!blocked(sim, e.x + kx, e.y, spec.w, spec.h, spec.phase)) e.x += kx
+    else if (!blocked(sim, e.x, e.y + ky, spec.w, spec.h, spec.phase)) e.y += ky
     emit(sim, 'hit', e.x, e.y)
     if (e.hp <= 0) killEnemy(sim, e)
 }
