@@ -66,6 +66,12 @@ const LIGHT = '#f8ecd0'      // the emerge column: the pale light that hardens
 const SHAFT = '#fff8e6'      // the unfold's core — the same pale light, near-white at its heart
 const ASH = '#6a6470'        // what the king is when he crumbles
 
+// the item economy (#8127 stage 3): the keep's own gold — deeper and more
+// struck than spent time's sand, the coin's home color in every hall. The
+// accent law still holds: this gold is the keep's pay, never the curse's.
+const GOLD = '#f8c848'      // the keep's coin
+const GOLD_D = '#a07020'    // struck metal in shadow — the coin's rim
+
 // ── our own 5x5 font (every game owns its glyphs; these are ours) ─────────
 const FONT_ROWS = {
     A: '01110 10001 11111 10001 10001', B: '11110 10001 11110 10001 11110',
@@ -1494,6 +1500,73 @@ function drawMsdrop(g, d, tick) {
     msBall(g, x, y)
 }
 
+// ── the item economy (#8127 stage 3) ────────────────────────────────────────
+// The keep's pay, drawn in the shared drop grammar: the landed bob, the
+// breathing glow, the catch-light. The coin is struck metal; the bell is the
+// corridor's bone made tollable; the ring is the Sovereign's own — his gold,
+// his violet, the one prize the throne room keeps for itself.
+function drawCoin(g, d, tick) {
+    const x = Math.round(d.x)
+    const y = Math.round(d.landed ? d.restY : d.y) + (d.landed ? Math.round(Math.sin(tick * 0.12) * 1.5) : 0)
+    if (d.landed) {
+        g.globalAlpha = 0.14 + 0.07 * Math.sin(tick * 0.12)
+        g.fillStyle = GOLD
+        g.fillRect(x - 5, y - 8, 10, 12)
+        g.globalAlpha = 1
+    }
+    g.fillStyle = GOLD_D                      // the rim — struck metal in shadow
+    g.beginPath(); g.arc(x, y - 3, 4, 0, Math.PI * 2); g.fill()
+    g.fillStyle = GOLD                        // the struck face
+    g.beginPath(); g.arc(x, y - 3, 3, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#fff8e6'
+    g.fillRect(x - 1, y - 5, 1, 2)            // the catch-light on the face
+}
+
+// The ancestral bell: the bonewright's own toll — bone-white, the corridor's
+// color, with the keep's gold clapper at its heart. One per run; it hangs in
+// the air where the wright fell, like any drop.
+function drawBell(g, d, tick) {
+    const x = Math.round(d.x)
+    const y = Math.round(d.landed ? d.restY : d.y) + (d.landed ? Math.round(Math.sin(tick * 0.12) * 1.5) : 0)
+    if (d.landed) {
+        g.globalAlpha = 0.14 + 0.07 * Math.sin(tick * 0.12)
+        g.fillStyle = BONE
+        g.fillRect(x - 6, y - 10, 12, 14)
+        g.globalAlpha = 1
+    }
+    const by = y - 5                          // the bell's body, above its rest point
+    g.fillStyle = BONE_D                      // the far side, in shadow
+    g.beginPath(); g.moveTo(x - 4, by + 3); g.quadraticCurveTo(x, by - 6, x + 4, by + 3); g.closePath(); g.fill()
+    g.fillStyle = BONE                        // the bone-white face
+    g.beginPath(); g.moveTo(x - 3, by + 3); g.quadraticCurveTo(x - 0.5, by - 5, x + 2, by + 3); g.closePath(); g.fill()
+    g.fillStyle = GOLD                        // the clapper — the toll's heart
+    g.beginPath(); g.arc(x, by + 4, 1.4, 0, Math.PI * 2); g.fill()
+    g.fillStyle = BONE_D
+    g.fillRect(x - 1, by - 6, 2, 2)           // the hanger loop
+}
+
+// The Sovereign's ring: his gold band, his violet gem — the throne room's own
+// prize, dropped where the veil burned. No glow box beyond the shared grammar:
+// the ring is small, and it knows what it is.
+function drawRingdrop(g, d, tick) {
+    const x = Math.round(d.x)
+    const y = Math.round(d.landed ? d.restY : d.y) + (d.landed ? Math.round(Math.sin(tick * 0.12) * 1.5) : 0)
+    if (d.landed) {
+        g.globalAlpha = 0.14 + 0.07 * Math.sin(tick * 0.12)
+        g.fillStyle = GOLD
+        g.fillRect(x - 5, y - 9, 10, 12)
+        g.globalAlpha = 1
+    }
+    const ry = y - 3
+    g.strokeStyle = GOLD                      // the band
+    g.lineWidth = 2
+    g.beginPath(); g.arc(x, ry, 3.4, 0, Math.PI * 2); g.stroke()
+    g.fillStyle = CURSE                       // the gem — the Sovereign's own violet
+    g.beginPath(); g.arc(x, ry - 4, 1.8, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#fff8e6'
+    g.fillRect(x - 1, ry - 5, 1, 1)           // the gem's catch-light
+}
+
 // ── the clock room (slice 7) ────────────────────────────────────────────────
 // The pendulum: the room's one moving piece of scenery — deterministic like
 // everything here (a sine of the tick, no rng), sand-gold under the frozen
@@ -1881,6 +1954,9 @@ export function paintWorld(ctx, gs, tick) {
     if (gs.axedrop) drawAxedrop(ctx, gs.axedrop, tick)
     if (gs.stopdrop) drawStopdrop(ctx, gs.stopdrop, tick)
     if (gs.msdrop) drawMsdrop(ctx, gs.msdrop, tick)
+    for (const c of gs.coins) drawCoin(ctx, c, tick)
+    if (gs.bell) drawBell(ctx, gs.bell, tick)
+    if (gs.ringdrop) drawRingdrop(ctx, gs.ringdrop, tick)
     drawAxes(ctx, gs)
     drawDaggers(ctx, gs)
     drawCrosses(ctx, gs)
