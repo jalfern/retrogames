@@ -271,7 +271,8 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
-- **OPEN (#8285, scout slot e 2026-12-17, #7294 rotation):** the chase
+- **CLOSED (#8285, scout slot e 2026-12-17, #7294 rotation; shipped
+  b5201ee / PR #8291):** the chase
   camera has no law of its own — the placement law (`place()`) clears every
   track point and the sim clamp, but not the envelope the chase camera
   sweeps when a kart escapes into the run-off: the band is 220-300px while
@@ -290,7 +291,17 @@ brain gate). See the GP README for the full seat design and mutant history.
   source pins, a browser gate that seats the kart at the run-off clamp
   beside the nearest structure and reads the cull probe (culled seated,
   zero culled on the certified line), and `--mutate-cull` — which must
-  redden them.
+  redden them. Shipped (#8291, b5201ee): the gate seat SOLVES it —
+  `cullSeat` walks BACK px past each BIG structure along the track, seats
+  on the sand side of the wall law (`wallLatAt − 2` — the surface the sim
+  holds), pins `camA`/`fovK`/`crestK`/`dipK`/`shake`, and verifies
+  `camCullHit` at BOTH fovK-slide ends before committing (a circle is
+  convex — both ends in means the whole slide is in); landing: the
+  start-line grandstand (off 430, side 1, wallLat 300) — camera 139.8px
+  from the centre vs a 151.2px reach. The seated gate asserts the solved
+  seat, the camera holding the geometry 2s, culled ≥ 1, and the certified
+  autopilot line culling 0; `--mutate-cull` reddens exactly the two cull
+  gates. Prod-verified by content marker.
 
 - **CLOSED (#7894):** the player's race feedback never fired — the shared
   sim names the player kart `COMET` (`PLAYER = { name: 'COMET' }`, every
