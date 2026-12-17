@@ -82,6 +82,14 @@ export const SFX = {
         { k: 'tone', f: 1760, d: 0.05, w: 'square', v: 0.035 },
         { k: 'noise', d: 0.05, v: 0.05 },
     ],
+    // the keeper's axe leaves the hand: the knight's own whiff an octave down —
+    // heavier steel arcing under its own weight, one heart and one banked
+    // charge spent in the throw (#8127 item 2)
+    axe: [
+        { k: 'sweep', f0: 170, f1: 560, d: 0.12, w: 'sawtooth', v: 0.06 },
+        { k: 'tone', f: 585, d: 0.05, w: 'square', v: 0.04 },
+        { k: 'noise', d: 0.05, v: 0.05 },
+    ],
     // the axe lands: a steel clink
     axegone: [
         { k: 'tone', f: 1240, d: 0.04, w: 'square', v: 0.06 },
@@ -248,6 +256,14 @@ export const SFX = {
         { k: 'noise', d: 0.02, v: 0.03 },
         { k: 'tone', f: 494, d: 0.06, w: 'square', v: 0.07 },
         { k: 'tone', f: 659, d: 0.13, w: 'square', v: 0.07 },
+    ],
+    // the banked axe caught: the cross's climb with the knight's own weight
+    // under it — three banked throws in the first chord (#8127 item 2)
+    axeget: [
+        { k: 'tone', f: 440, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'noise', d: 0.02, v: 0.03 },
+        { k: 'tone', f: 659, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'tone', f: 880, d: 0.13, w: 'square', v: 0.07 },
     ],
     // the watch fires: tick-tock — a dry tick under a lower tock, the hall's
     // own clock answering the keeper
