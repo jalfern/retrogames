@@ -18,6 +18,9 @@ export const CORE = {
 // --mutate path survives the rewrite), so it froze the browser-free nightly
 // static job red every night from 2026-11-06 (#601). Smoke carries it now.
 'runwaycheck', 'claimcheck', 'lanelivecheck', 'neverbudrycheck', 'outcapcheck', 'robokitcheck', 'tpscheck', 'lanecheck', 'testwindowcheck', 'settledcheck', 'directorcheck', 'scoutcheck', 'squadcheck', 'saturationcheck', 'sleepwatchcheck', 'dnscheck', 'rewritecheck', 'watchsoakcheck', 'watchphonecheck', 'watchpillcheck', 'watchrespawncheck', 'watchlayoutcheck', 'watchbudgetcheck', 'nightlyverdictcheck', 'worktreepurgecheck', 'mergecheck', 'plumbingcheck', ['muteguardcheck', true], 'reactcheck', ['keycheck', true], 'auditbotcheck',
+    // #8443: the lane side-call routing assertion — node-only, no dev server,
+    // fail-open without lane route records; scoped so ciscope's audit stays green.
+    'laneconfigcheck',
     // #1711: the take-grader's offline proof (relaysim + synth takes, loopback
     // only, no gh, no browser — verified #601-safe) on the nightly board.
     'gradeselftest'],
