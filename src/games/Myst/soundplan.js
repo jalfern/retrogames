@@ -290,6 +290,11 @@ export function plan(ev) {
     case 'pickup': P.push({ type: 'tone', f: 587, dur: 0.1, wave: 'square', vol: 0.06 }); break
     case 'dial': P.push({ type: 'tone', f: 150 + Math.random() * 40, dur: 0.04, wave: 'square', vol: 0.05 }); break
     case 'safeOpen': P.push({ type: 'sweep', f0: 90, f1: 300, dur: 0.6, wave: 'sawtooth', vol: 0.1 }, { type: 'noise', dur: 0.3, vol: 0.12 }); break
+    // The iron switch panel's per-toggle clack: a bright mechanical snap over a
+    // low thunk of the lever bottoming out. Fires on EVERY toggle; the solved
+    // arpeggio below is the panel's reward, this is the lever's own voice.
+    // Distinct from the latch's double click, the plate's tick, the bolt's clank.
+    case 'switch': P.push({ type: 'tone', f: 740, dur: 0.035, wave: 'square', vol: 0.07 }, { type: 'noise', dur: 0.05, vol: 0.09 }, { type: 'tone', f: 110, dur: 0.13, wave: 'square', vol: 0.07, delay: 0.04 }); break
     case 'switchSolved': P.push({ type: 'tone', f: 196, dur: 0.1, wave: 'square', vol: 0.07 }, { type: 'tone', f: 294, dur: 0.1, wave: 'square', vol: 0.07, delay: 0.09 }, { type: 'tone', f: 392, dur: 0.16, wave: 'square', vol: 0.07, delay: 0.18 }); break
     case 'starSolved': P.push({ type: 'sweep', f0: 300, f1: 900, dur: 0.7, wave: 'sine', vol: 0.08 }); break
     case 'sphereSolved': P.push({ type: 'tone', f: 262, dur: 0.25, wave: 'sine', vol: 0.08 }, { type: 'tone', f: 330, dur: 0.25, wave: 'sine', vol: 0.08, delay: 0.1 }, { type: 'tone', f: 392, dur: 0.3, wave: 'sine', vol: 0.08, delay: 0.2 }, { type: 'noise', dur: 0.4, vol: 0.1 }); break
@@ -302,6 +307,12 @@ export function plan(ev) {
     // it reads as paper rather than static. Fired on every open and close.
     case 'page': P.push({ type: 'fnoise', dur: 0.16, vol: 0.08, freq: 1400 }); break
     case 'panel': P.push({ type: 'fnoise', dur: 0.2, vol: 0.09, freq: 1100 }, { type: 'tone', f: 240, dur: 0.1, wave: 'sine', vol: 0.05, delay: 0.03 }); break
+    // The reading stand's book SPEAKS (fired with `page` when a brother's line
+    // arrives): a low descending murmur with a soft overtone — the island's
+    // written voice given a throat. A triangle sweep, not the paper-turn's
+    // fnoise nor the book-opening chord's bright sines, and never the field's
+    // sustained hum (a static drone, not a falling intonation).
+    case 'bookVoice': P.push({ type: 'sweep', f0: 130, f1: 98, dur: 0.8, wave: 'triangle', vol: 0.06 }, { type: 'tone', f: 196, dur: 0.5, wave: 'sine', vol: 0.035, delay: 0.2 }); break
     // The Mechanical cage and door: the cage motor is a low cable-hiss under a
     // rising brake whine; bolts are a hard clank; the plates thud; the latch
     // bites with a double click. Each distinct, so the harness can tell them.
