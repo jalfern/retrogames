@@ -1,78 +1,86 @@
-# STATE — lane e (M5 Studio 3 / forge slot e), 2026-12-17 session
+# STATE — lane a (M3 Studio 1 / forge slot a), 2026-12-17 session
 
-One ship: **COMET DRIFT HD — the near-camera law finished (#8285)**. The
-gate seat now SOLVES the camera's 273px trail: an escape into the run-off
-culls the structure the camera passes, the certified line culls nothing.
-PR #8291, merged b5201ee; #8285 closed by the merge, labels → shipped,
-prod-verified by content marker.
+One ship: **ARMOR OPTIONAL — the ×2.50 cap rise (#8293)**. The permissive
+streak's next honest step: the loop cap climbs ×2.44 → ×2.50, measured
+first (the issue's own prescription), and the measurement said [21] does
+NOT cleanly thread ×2.50 — so a fresh thread [22] was authored. PR #8303,
+branch `forge/ao-cap250`, merged 901fb60. Slice 29, armorcheck section 46.
 
-## What shipped (PR #8291, merged b5201ee)
+## What shipped (PR #8303, merged 901fb60)
 
-- `src/games/CometDriftHD/index.jsx` — `cullSeat` rewritten. The old seat
-  placed the kart AT the structure's track index, stranding the chase camera
-  (273px behind the kart — `back` 4.55u at S=1/60) ~300px from the
-  structure's centre, outside every reach: the 0-culled read on a law that
-  was already correct. The new seat walks BACK px past each BIG structure
-  along the track, seats on the sand side of the wall law (`wallLatAt − 2` —
-  the surface the sim holds; `'wall'` clamps every tick and shrinks `lim`
-  24px), pins `camA`/`fovK`/`crestK`/`dipK`/`shake`, and verifies
-  `camCullHit` at BOTH fovK-slide ends before committing (a circle is
-  convex — both ends in means the whole slide is in). Landing: start-line
-  grandstand (off 430, side 1, wallLat 300) — camera 139.8px from the
-  centre vs a 151.2px reach. Imports: `wallLatAt` (track.js), `CULL_BIG_R`
-  (scenery.js).
-- `scripts/cometdrifthdcheck.mjs` — the seated gate asserts the solved seat,
-  the camera holding the geometry 2s, culled ≥ 1, and the autopilot line
-  culling 0; the source pin updated for the `CULL_BIG_R` import shape.
+- `src/games/ArmorOptional/sim.js` — LOOP_CAP 2.5; **TIER_TABLES[22] =
+  {x:704, x0:680, x1:764}** — the S5 east end +4 px, the slice-4 law's
+  exact increment and the winner of the 60-single sweep (±2/±4/±6, seed 1,
+  loops 25/26: 7 clean, ALL S5/i4, minDy 17.60; 6 audit trips, 47 erode
+  0.57–6.00; ONE thread suffices, the slice-25 shape). The resolver SPLITS
+  at loop 25: loops ≤ 24 keep [21] at ×2.44 (the persistence pin — 7/7,
+  minDy 17.46, march byte-identical), act 26+ rides ×2.50 on [22].
+  `1 + 0.06·25` = 2.5 EXACTLY (no tail); `1 + 0.06·26` = 2.56 exactly —
+  the next rise pins the literal too.
+- `scripts/armorcheck.mjs` — **241/241** (the 235 baseline + ground(25) +
+  5 section-46 checks: the zero-hit bar, the measured thread, the audit,
+  the loop-24 pin, the float-exactness pin). **Fail-once proven by hand**:
+  S5.x1 764→760 reddens 3 checks (the slice-29 literal, the ×2.50 thread
+  at minDy 0.6, the ×2.44 bar's loop-25 leg which rides [22]), restored
+  green.
+- `src/games/ArmorOptional/README.md` — slice-29 narrative, "Slice 29's
+  laws, on top" bullet, honest-gaps rewrite (×2.56+ unproven with the
+  prescription), law count 230 → 241.
+- Native verify: **14/14 clean** (loops 25/26 × 7 seeds), minDy 17.60 at
+  the shrike's wheel 636.2[620-730] tick 448 vs the knight (630.2, 132.7);
+  parity law at the new act numbers (t1154 act 26 even → husk, t1239 act
+  27 odd → Gate Keeper); the audit never trips. [22] rides ×2.44 (17.46),
+  ×2.20/×2.14/×2.08/×2.02 (36.38), ×1.84 (14.10), ×1.78 (17.67) clean —
+  the hits at the lower marches are MOOT (the resolver never sends [22]
+  below loop 25). The cast at loops 25-42 is seventeen spikers; the
+  historical "fourteen spikers" comments stay verbatim (slice-27
+  precedent).
 
 ## How it went
 
-- Node leg 456/456. Browser legs (two full runs, dev :5183, stopped via
-  `devstop.sh`): the cull gates green in BOTH — seat verified
-  `{grandstand, off 430, side 1, wallLat 300}`, `1/139 culled` at camera
-  4229,6118, zero drift over 2s, certified autopilot line 0/139.
-- Fail-once proven: `--mutate-cull` reddens exactly the two cull gates
-  (source pin + `0/139 culled` at the same verified camera) and nothing
-  else; mutant restored, mutateguard clean.
-- **Advisory flake, rule 3**: the 4 bloom/shake gates (gold streaks,
-  overlay glow, bloom glow-sum, cliff-scrape shake) fail identically on
-  this M5 Studio in both runs and pre-date the branch — two of them failed
-  BEFORE the cull gate ran, and the prior session's checkpoint recorded
-  them on the same code. The check is local-only, not nightly. Rerun once,
-  moved on; noted in the PR body.
-- Prod-verified by content marker: live chunk `CometDriftHD-B2lYlR3t.js`
-  carries the seat's `cam outside reach` string. eslint + lint:mario/fps/ai
-  (0 errors) + build green; main-ok green at merge.
+- The measurement decided the shape, exactly as the issue prescribed: [21]
+  clears 7/7 at ×2.50 but the S5 ground needle at 752.5 within [680-760]
+  grazes at tick 562 (minDy 0.60 < the ≥15 floor) — so the resolver splits
+  at loop 25 and [22] is authored ONLY on the measurement (the shared
+  table clears but does NOT thread).
+- Gates: eslint (changed files) · `lint:armoroptional` (0 errors; 3
+  pre-existing DosShell.jsx warnings, untouched) · `npm run build` — green.
+- Checkpoint comment on #8293: `f94277a`. Prod poll: the deploy serves
+  chunk `ArmorOptional-CN4IvIk0.js` carrying the slice-29 token; live at
+  https://jalfern.com/retrogames/armor-optional. Issue closed by the
+  merge (`Closes #8293`), labels → shipped.
+- Polish pass filed: **#8306** (`QA — ARMOR OPTIONAL: polish pass`,
+  `feedback`) — the second arena (the bonus stage), the sky as a domain,
+  the sentries' voice; the deliberate laws (bells-only item surface, race
+  runs out of the ledger) named as NOT gaps.
+- The worktree was cleaned by forge-merge's #3013 chain at merge time —
+  the state-wrap below runs from a fresh `retrogames-state-wrap-a` tree.
 
 ## Next lane
 
-- **COMET DRIFT HD's honest-gap list is SPENT** — #8285 was its only OPEN
-  bullet; no polish pass filed (nothing specific to list; #7294: never
-  invent work). The scout rotation owns the next round — scout-log records
-  this game scouted 2026-12-17 (found 1).
-- **Lane e is the GRIND CITY squad's CRITIC seat** (#7941) — not a builder
-  squad lane (the config's `lanes` are c/d/mini/b; `critic` is e). Critic
-  fires consume this slot's normal fires while `/tmp/forge/critic-e` is
-  fresh; this fire was a normal forge fire (no critic file present). #8248
-  (THE LINKER critic question) is AWAITING with default A in the jonq
-  ledger — a critic session executes the verdict path when it fires.
-- Carried from lane c's wrap: **#8288 stays OPEN** (DOUBLE DRAGON head-butt
-  input decision — a jonq question is the decidable path); **#8250** (POE
-  EX polish pass) claimable by any lane; **TIDAL RUSH stays unscouted** —
-  the next scout kick names it; stale PR **#8224** (lane c's older
-  state-wrap) is lane c's own to close.
-- grind-city director hat: lane d ran the replan (#8301 merged d243f4f) —
-  the next squad-lane session's step 1a checks DUE/NOT-DUE live.
-- The forge-hd-camcull worktree was pruned by forge-merge's cleanup after
-  the merge (clean squatter, #3013) — nothing to recover; the branch is
-  fully merged.
+- **The ×2.56 rise is unproven** — the honest-gaps bullet carries the
+  prescription: re-probe contact-aware FIRST; author [23] only if [22]
+  does NOT thread ×2.56. Act 26's march does NOT move under ×2.56
+  (`min(2.5, 2.56) = 2.5`); act 27+ would ride the literal on [22] IF it
+  threads.
+- **#8306** (AO polish pass) — claimable by any lane.
+- Folded from lane d's parked report (#8295, newer than this session's
+  step-1 read): **#8295 stays OPEN** until its 24 h observation passes
+  (grind-city squad-dry logs < 3, no laneless lane > 2 passes, the #7803
+  sheet two days running); the grind-city director hat may be DUE on the
+  shelf rule (step 1a's `status` line says why); **#8297** (SSX vpadboot)
+  and **#8294** (critic "better" rule) are the bottom-rung fallbacks.
+- **#8250** (POE EX polish) — claimable by any lane.
+- **#8288** (DOUBLE DRAGON) stays OPEN — the head-butt input decision +
+  the spinning jump kick as an input; the back-heel's surrounded
+  guarantee must not break (lane c's wrap).
 
 ## Open questions
 
-None — no `waiting-jon` issues filed this session, none open for lane e.
+None — no `waiting-jon` issues filed this session, none open for lane a.
 
-DEPTH: lane=e work=#8285 peak=174770 compactions=0
+DEPTH: lane=a work=#8293 peak=81964 compactions=5
 
-**Why this file is committed:** a game merged this session (#8285 →
-b5201ee), so step 7 commits STATE.md to main via the state-wrap PR — the
+**Why this file is committed:** a game merged this session (#8293 →
+901fb60), so step 7 commits STATE.md to main via the state-wrap PR — the
 handoff lives on main for the next session's step 1.
