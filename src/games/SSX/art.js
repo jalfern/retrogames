@@ -932,17 +932,76 @@ export function animateDecor(group, tick, hype = 1) {
 // A gradient sky dome, a sun and a ring of distant peaks, all centred on the
 // sky group's origin — index.jsx parks that origin on the camera every frame,
 // so the range never runs out: the run always falls away into peaks.
+
+// #8240 gap 3: the day dome was a 2px vertical gradient — a flat blue field
+// with no horizontal character at all, so the sky read as a painted backdrop.
+// The original carries high cirrus: thin filaments banded across the upper
+// sky. Pure field (checks pin it): every u frequency is an integer or a
+// periodic warp, so the dome's wrap seam never shows; world-fixed like the
+// peak ring — the sun disc is re-anchored to the rider's heading each frame
+// (index.jsx #665), so nothing in the dome may chase it. v runs 0 at the
+// zenith to 1 at the nadir of the dome canvas; wisps live between them.
+const CIRRUS_BANDS = Array.from({ length: 6 }, (_, b) => ({
+    cb: 26 + hash(b * 7.13 + 1) * 86,             // centre row
+    hb: 6 + hash(b * 3.71 + 2) * 10,              // half height, rows
+    fu: 1 + Math.floor(hash(b * 5.37 + 3) * 3),   // integer u cycles → wraps
+    fv: (Math.PI * 2) / (2.5 + hash(b * 9.11 + 4) * 4), // filament period, rows
+    ph: hash(b * 1.97 + 5) * Math.PI * 2,
+    ph2: hash(b * 4.53 + 6) * Math.PI * 2,
+    a: 0.14 + hash(b * 6.19 + 7) * 0.22,
+}))
+export function cirrusMask(u, v) {
+    const TAU = Math.PI * 2
+    const env = smooth01((v - 0.06) / 0.10) * smooth01((0.52 - v) / 0.16)
+    if (env <= 0) return 0
+    let m = 0
+    for (let b = 0; b < CIRRUS_BANDS.length; b++) {
+        const B = CIRRUS_BANDS[b]
+        const band = Math.exp(-(((v * 256 - B.cb) / B.hb) ** 2))
+        if (band < 0.02) continue
+        const warp = TAU * (B.fu * u + 0.18 * Math.sin(TAU * 2 * u + B.ph2))
+        const f = Math.sin(v * 256 * B.fv + warp + B.ph)
+        m += B.a * band * smooth01((f - 0.25) / 0.7)
+    }
+    return Math.min(0.35, m) * env
+}
+// Lerp the dome's base gradient toward a warm white (white pulled a third of
+// the way to the theme's sun tint) by the cirrus alpha — high cloud catches
+// the sun's colour, not the zenith's.
+function paintCirrus(ctx, W, T) {
+    const sr = (T.sun >> 16) & 255, sg = (T.sun >> 8) & 255, sb = T.sun & 255
+    const tr = 255 + (sr - 255) * 0.35, tg = 255 + (sg - 255) * 0.35, tb = 255 + (sb - 255) * 0.35
+    const img = ctx.getImageData(0, 0, W, 256)
+    const d = img.data
+    for (let y = 0; y < 256; y++) {
+        const v = y / 255
+        for (let x = 0; x < W; x++) {
+            const a = cirrusMask(x / W, v)
+            if (a <= 0.004) continue
+            const o = (y * W + x) * 4
+            d[o] += (tr - d[o]) * a
+            d[o + 1] += (tg - d[o + 1]) * a
+            d[o + 2] += (tb - d[o + 2]) * a
+        }
+    }
+    ctx.putImageData(img, 0, 0)
+}
+
 export function buildSky(course) {
     const T = THEMES[course.theme]
     const g = new THREE.Group()
 
     const cvs = document.createElement('canvas')
-    cvs.width = 2; cvs.height = 256
+    // #8240 gap 3: 1024px on the day theme so the cirrus has somewhere to
+    // live; night/dusk keep the 2px column (their sky work is its own gap).
+    const wide = course.theme === 'day'
+    cvs.width = wide ? 1024 : 2; cvs.height = 256
     const ctx = cvs.getContext('2d')
     const grad = ctx.createLinearGradient(0, 0, 0, 256)
     const hex = (v) => `#${v.toString(16).padStart(6, '0')}`
     grad.addColorStop(0, hex(T.skyTop)); grad.addColorStop(0.62, hex(T.sky)); grad.addColorStop(1, hex(T.fog))
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, 2, 256)
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, cvs.width, 256)
+    if (wide) paintCirrus(ctx, cvs.width, T)
     const skyTex = new THREE.CanvasTexture(cvs)
     skyTex.colorSpace = THREE.SRGBColorSpace
     const dome = new THREE.Mesh(new THREE.SphereGeometry(800, 20, 14), new THREE.MeshBasicMaterial({
@@ -962,11 +1021,18 @@ export function buildSky(course) {
     discCvs.width = discCvs.height = 128
     const dctx = discCvs.getContext('2d')
     const sunHex = hex(T.sun)
+    // #8240 gap 3: the white core used to run out to r=0.34 and the tint to
+    // r=0.9, so at chase-cam size the disc read as a plain white oval. Smaller
+    // hot core, tint through the body, one darker limb stop (0.86 of the tint)
+    // so the edge falls off like a ball of light instead of a decal.
+    const limbHex = hex(((Math.round(((T.sun >> 16) & 255) * 0.86) << 16)
+        | (Math.round(((T.sun >> 8) & 255) * 0.86) << 8)
+        | Math.round((T.sun & 255) * 0.86)))
     const dg = dctx.createRadialGradient(64, 64, 0, 64, 64, 64)
     dg.addColorStop(0, 'rgba(255,255,255,1)')
-    dg.addColorStop(0.34, 'rgba(255,255,255,0.92)')
-    dg.addColorStop(0.72, sunHex)
-    dg.addColorStop(0.9, sunHex)
+    dg.addColorStop(0.22, 'rgba(255,255,255,0.95)')
+    dg.addColorStop(0.5, sunHex)
+    dg.addColorStop(0.82, limbHex)
     dg.addColorStop(1, `${sunHex}00`)
     dctx.fillStyle = dg
     dctx.fillRect(0, 0, 128, 128)

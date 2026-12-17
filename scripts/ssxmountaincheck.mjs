@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { buildCourse, terrainY, openness, undulate, bankTurn, sceneryPlan, COURSE_COUNT, DS, WALL_X, SHELF_PROPS, slopePos } from '../src/games/SSX/course.js'
-import { snowColor, buildTerrain, THEMES, GRIDS, SUN, GROOVE, TRACK_DARKEN, surfaceInfo, peaksRing, CLOUD_LAYER, cloudPlan, aerialHaze, hazeTier, peakSkinLuma, peakTone, PEAK_TINT, PEAK_SUN_AZ, SASTRUGI } from '../src/games/SSX/art.js'
+import { snowColor, buildTerrain, THEMES, GRIDS, SUN, GROOVE, TRACK_DARKEN, surfaceInfo, peaksRing, CLOUD_LAYER, cloudPlan, aerialHaze, hazeTier, peakSkinLuma, peakTone, PEAK_TINT, PEAK_SUN_AZ, SASTRUGI, cirrusMask } from '../src/games/SSX/art.js'
 import { makeGame, step } from '../src/games/SSX/sim.js'
 import { decide } from '../src/games/SSX/planner.js'
 
@@ -390,6 +390,39 @@ for (const f of ['course.js', 'sim.js', 'planner.js']) {
             && /map: peakTex\[ti\]/.test(artSrc))
         ok('#8240: peakSkinLuma untouched — gap 2 is look-only',
             /function peakSkinLuma\(u, v\)/.test(artSrc))
+    }
+    // #8240 gap 3: cirrus on the day dome + a limb-darkened sun disc. The dome
+    // was a 2px vertical gradient — a flat blue field with no horizontal
+    // character; the disc read as a plain white oval at chase-cam size. cirrus
+    // is a pure field, so wrap/range/zero pin without a DOM; the dome width and
+    // the disc limb are pinned from source.
+    {
+        const artSrc = readFileSync(join(here, '..', 'src', 'games', 'SSX', 'art.js'), 'utf8')
+        let wrapOk = true, rangeOk = true
+        for (let i = 0; i <= 64; i++) {
+            const v = i / 64
+            if (Math.abs(cirrusMask(0, v) - cirrusMask(1, v)) > 1e-9) wrapOk = false
+            for (let j = 0; j <= 32; j++) {
+                const m = cirrusMask(j / 32, v)
+                if (m < 0 || m > 0.35) rangeOk = false
+            }
+        }
+        ok('#8240: cirrus wraps the dome seam exactly (u=0 == u=1, every row)', wrapOk)
+        ok('#8240: cirrus stays in [0, 0.35] for every u, v', rangeOk)
+        let mid = 0
+        for (const u of [0.13, 0.37, 0.61, 0.89]) {
+            for (let i = 0; i <= 512; i++) mid = Math.max(mid, cirrusMask(u, i / 512))
+        }
+        ok('#8240: cirrus lives between zenith and horizon, zero outside',
+            cirrusMask(0.3, 0) === 0 && cirrusMask(0.3, 0.55) === 0 && mid > 0.05)
+        ok('#8240: day dome paints cirrus at 1024px; night/dusk keep the 2px column',
+            /cvs\.width = wide \? 1024 : 2/.test(artSrc)
+            && /if \(wide\) paintCirrus\(ctx, cvs\.width, T\)/.test(artSrc))
+        ok('#8240: sun disc carries a darker limb stop — ball of light, not white oval',
+            /dg\.addColorStop\(0\.82, limbHex\)/.test(artSrc)
+            && /const limbHex = hex\(/.test(artSrc))
+        ok('#8240: halo + additive blending untouched — gap 3 is sky/disc only',
+            /sunDisc\.add\(halo\)/.test(artSrc) && /AdditiveBlending/.test(artSrc))
     }
     // #665 item 6: race-day grandstands at the finish, clear of gullies
     for (let c = 0; c < COURSE_COUNT; c++) {
