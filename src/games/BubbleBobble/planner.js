@@ -554,6 +554,54 @@ function climbCell(c, cp, bb) {
     return null
 }
 
+// THE CLIMB SEARCH, FACTORED (#8253 seam 6). The nearest stand cell whose
+// jump window opens on the bubble (w = b.y - (platTop(r)-8) in [-48,-8]),
+// whose column the jump drift can close (|c*CELL+8-b.x| <= 44+reach), and
+// whose cell a live BFS path reaches from (pr,pc). Same gates the C branch
+// ran inline; null = the climb has no landing — the wall, or the bubble
+// above EVERY window (aboveEveryWindow's domain: seam 5 owns those).
+function climbTarget(gs, pr, pc, b) {
+    const reach = b.r + CFG.popR - 4
+    let climb = null
+    for (let r = 1; r <= FLOOR_ROW; r++) {
+        const w = b.y - (platTop(r) - 8) // dy a jump from this row opens with
+        if (w < -48 || w > -8) continue
+        for (let c = 0; c < COLS; c++) {
+            if (!stand(gs.lv, r, c)) continue
+            if (Math.abs(c * CELL + 8 - b.x) > 44 + reach) continue // jump drift cannot close it
+            const path = bfsPath(gs, pr, pc, r, c)
+            if (!path) continue
+            if (!climb || path.length < climb.len) climb = { r, c, len: path.length }
+        }
+    }
+    return climb
+}
+
+// THE DOOM PREDICATE (#8253). The bubble has risen above EVERY stand row's
+// reach — w = b.y - (platTop(r)-8) < -58 for every row with stand cells.
+// The margin is the MEASURED true reach, not the conservative climb window's
+// -48: a grounded jump rises 44px (jumpV 4.4² / 2·gravity 0.22) and pop
+// contact opens at |dy|<13 (sim.js:446), so a row pops anything up to
+// w = -57; -58 is that reach with 1px of integration slack. The climb
+// window's -48 is WRONG here because it dooms bubbles a row can still pop —
+// measured L3: the trapped pulppul rides at w = -49 off row 7 (L21's at
+// w = -54 off row 5), both genuinely poppable, and a -48 margin rewrote L3
+// (clear 4044 → 2907). A grounded pilot's own-row window IS its dy band
+// (landing pins p.y = platTop(r)-8), and the bubble only rises (floatV)
+// until the ceiling, so once true, true forever: no climb, no repositioning,
+// no jump opens the pop again. Distinct from climbCell's null, which also
+// covers "a window is open but no stand column is in BFS reach" — there,
+// repositioning can still pop, and the rollout keeps owning the tick.
+function aboveEveryWindow(lv, bb) {
+    for (let r = 1; r <= FLOOR_ROW; r++) {
+        if (bb.y - (platTop(r) - 8) < -58) continue // above this row's reach
+        for (let col = 0; col < COLS; col++) {
+            if (stand(lv, r, col)) return false // a stand row still opens (or sits below)
+        }
+    }
+    return true
+}
+
 export function graphOf(lv) {
     if (lv._g) return lv._g
     const edges = new Map()
@@ -615,6 +663,53 @@ function bfsPath(gs, sr, sc, tr, tc) {
     return null
 }
 
+// THE SAME-ROW WALK (#8253), fall-first only (the caller gates it). A same-row
+// goal reached by the full graph's fall-jump shortcut is walked instead: the
+// hop-count BFS found a 3-node fall-jump route (row 8 → row 12 → row 10 →
+// goal) for a 4-hop walk along an unbroken row 8, and the steer's vertical
+// leg read the first node as a drop — measured L24 t=600: the pilot left his
+// OWN row (the fire row, bubble in flight toward the floater he was trapping)
+// to chase a floater five columns left on the same row, dropped to row 12,
+// and the climb back cost the ~60 ticks the pop window did not have — the
+// death family's opening move. The row-restricted BFS (walk edges only, the
+// same stand() test graphOf's walk edges use) answers the unbroken case; a
+// gapped row (goal across a hole) answers null and the full graph takes the
+// wheel, where the fall-jump IS the only route — the ladder keeps its
+// shortcut, the walk stops borrowing it. Jump-first routes are NOT overridden
+// (the always-on form broke L3's shelf hop at t=865, measured: the trap chase
+// lost its pop and the level died x4). The law speaks ONLY from a true stand
+// cell: a platform-edge start (pc one column past the span, the sim's ±2
+// landing tolerance keeping the pilot grounded on a cell the grid calls
+// floorless) answered a row walk the feet cannot honour — measured: raw L2's
+// fire at (7,8), one column short of the r7:c9-13 span, overrode the graph's
+// snap-down and died the level (census L3 C4224→game-over). There the full
+// graph's drop IS the priced truth.
+function bfsPathRow(lv, r, pc, tc) {
+    if (globalThis.process?.env?.BB_NOLAW) return null // TEMP A/B: disable the same-row walk law
+    if (!stand(lv, r, pc)) return null
+    if (pc === tc) return []
+    const start = r * 100 + pc, goal = r * 100 + tc
+    const prev = new Map([[start, null]])
+    const q = [start]
+    while (q.length) {
+        const k = q.shift()
+        if (k === goal) {
+            const path = []
+            let x = k
+            while (x !== null && x !== start) { path.unshift(x); x = prev.get(x) }
+            return path
+        }
+        for (const nc of [(k % 100) + 1, (k % 100) - 1]) {
+            if (nc < 0 || nc >= COLS) continue
+            const n = r * 100 + nc
+            if (prev.has(n) || !stand(lv, r, nc)) continue
+            prev.set(n, k)
+            q.push(n)
+        }
+    }
+    return null
+}
+
 const INP = () => ({ left: false, right: false, up: false, down: false, fire: false })
 
 // THE GIFT'S FLIGHT IS PRICED, NOT HOPED (#7607 stage 8 — the L23 deflect).
@@ -653,6 +748,11 @@ export function decide(gs, idx = 0) {
     const pr = clamp(rowFeet(p.y + 8), 1, FLOOR_ROW)
     const pc = clamp(Math.floor(p.x / CELL), 0, COLS - 1)
     const free = gs.enemies.filter((e) => e.state !== 'trap')
+    // TEMP TTAG (#8253 diagnosis): env-gated tactic-ownership trace, Node-only.
+    // REMOVE before ship.
+    const tt = (tag) => {
+        if (globalThis.process?.env?.BB_TTAG) console.error(`TTAG t=${gs.levelT} L${gs.level} ${tag} p=(${p.x.toFixed(1)},${p.y.toFixed(1)}) g=${p.onGround ? 1 : 0} pr=${pr} pc=${pc}`)
+    }
 
     // The dip danger for this tick (#7335), computed once: 1b's flight has no
     // boss-safe scan, 1c's reposition must not climb into a loaded dip, and
@@ -783,14 +883,16 @@ export function decide(gs, idx = 0) {
                 // re-derived every tick.
                 if (!threatened && !dipDanger) {
                     const pl = hunt.plan
-                    if (pl.jump) { inp.up = true; return inp }
+                    if (pl.jump) { tt('1b-jump'); inp.up = true; return inp }
                     if (!p.onGround) {
                         if (pl.fireIn === 0) {
                             if (pl.dir > 0) inp.right = true
                             else if (pl.dir < 0) inp.left = true
                             inp.fire = true
+                            tt('1b-fire')
                             return inp
                         }
+                        tt('1b-hold')
                         return inp // hold the arc — vertical, no drift — until the fire tick
                     }
                 }
@@ -1059,7 +1161,30 @@ export function decide(gs, idx = 0) {
             // here; its rollout prices the routes honestly (diedAt → the
             // survive-longest pick), and the bubble's own escape deadline is
             // the price the dodge could never see.
-            dodgeYields = true
+            // THE DOOM CAVEAT (#8253). The yield hands the tick to tactic 3,
+            // which is honest while the pop is ALIVE — but a doomed ride
+            // (aboveEveryWindow, past the horizon cap) has no pop, and
+            // tactic 3 then falls to the doom hold, whose premise is that the
+            // DODGE keeps owning anything crossing the kill band. This seam
+            // broke that premise: measured L24 t=816-870, the hot floor
+            // monsta (dx≈1) kept the hunter alive, seam 1 yielded EVERY tick
+            // of the 54-tick freeze, and the hold returned idle while a
+            // pulppul floater swept from (126,177) into the band — the gate
+            // at dy 13.x held at the decide and the floater's own step
+            // (sin·0.55, sim.js:496) crossed it before the next decide:
+            // contact death t=870 at (139,149). Under the doom gate the yield
+            // takes the row-lock law (seam 5/6's): only walkers pinned
+            // outside |dy|<13 keep the hold honest; a floater or boss near —
+            // or any threat inside the band — re-owns the dodge, which
+            // prices the sweep on the real sim. Airborne ticks keep the bare
+            // yield (the hold requires onGround; the fall rollout prices
+            // itself).
+            const ride = gs.bubbles.find((b) => b.owner === p.id && b.trapped)
+            const rider = ride && gs.enemies.find((e) => e.id === ride.trapped)
+            const holdUnsafe = ride && rider && p.onGround
+                && aboveEveryWindow(gs.lv, ride) && CFG.escapeTicks - rider.trapT > 64
+                && !near.every((n) => n.state === 'walk' && Math.abs(n.y - p.y) >= 13)
+            if (!holdUnsafe) dodgeYields = true
         }
     }
     // Seam 3 — THE POP IS THE PROGRESS, NOT A DETOUR (#7607 stage 8). Measured
@@ -1078,6 +1203,73 @@ export function decide(gs, idx = 0) {
         if (ride && p.onGround && Math.abs(ride.y - p.y) < 26 && Math.abs(ride.x - p.x) < 40
             && near.some((n) => n.state === 'walk' && Math.abs(n.y - p.y) < 14
                 && ((n.x > ride.x + 8 && ride.x > p.x + 8) || (n.x < ride.x - 8 && ride.x < p.x - 8)))) {
+            dodgeYields = true
+        }
+    }
+    // Seam 5 — THE DOOMED RIDE OWNS NO DODGE (#8253). Measured L24: the
+    // trapped pulppul out-rises every stand row's reach (L24 carries no
+    // platforms rows 1-7 — a ceiling-parked bubble is un-poppable from ANY
+    // row, aboveEveryWindow from the tick the last one closes, t≈778), and
+    // the dodge's distance-only rollout (30t, and the ≈166-t escape deadline
+    // is past its 70-t horizon cap, so the release is unpriceable) is a
+    // corner spiral: the t=710 flip took R over L at 124.8 vs a tick+3
+    // collision, cornered at x=248 by t=782, and 90 ticks of corner
+    // bouncing ended on the floor monsta at t=877 — the census's whole L24
+    // family, the t=944 escape deadline never reached. The doom gate:
+    // aboveEveryWindow AND deadline > 64 — past the horizon cap, the rollout
+    // cannot price the escape, so the honest price is the wait (tactic 3's
+    // doom hold). At L3 the deadline is ≈13: the rollout SEES the escape and
+    // the baseline behavior stands (byte-identical, census-verified).
+    // The yield: every near threat is a ROW-LOCKED WALKER outside the kill
+    // band |dy|<13 (contact kills at |dx|<14 && |dy|<13, sim.js:549). A
+    // walker's y is recomputed from its span row every tick (sim.js:541) —
+    // |dy| cannot change — so a grounded pilot on another row is safe this
+    // tick AND every tick after. Floaters and the boss are NOT row-locked,
+    // and a one-tick band gate is stale by one step of their motion: the
+    // floater sweep moves y by sin·0.55 EVERY tick (sim.js:496), so a
+    // floater at dy 13.0 at the decide crosses INTO the band inside the
+    // step it decides, before the next decide can revoke the yield.
+    // The measured L24 t=816-870 freeze that proved the law ran through
+    // SEAM 1 (the hot floor monsta kept the hunter alive and this seam never
+    // evaluated — see seam 1's doom caveat); this seam carries the identical
+    // dy-only staleness in the no-hunter context, so it takes seam 6's law
+    // too: floaters keep the dodge (they change rows, and no finite dy
+    // margin is safe against a quasi-periodic sweep that also drifts
+    // horizontally), and the distance rollout answers what it can. Threats
+    // beyond the near filter (hypot ≥ 52) never owned the dodge anyway.
+    if (!dodgeYields && near.length && p.onGround) {
+        const ride = gs.bubbles.find((b) => b.owner === p.id && b.trapped)
+        const rider = ride && gs.enemies.find((e) => e.id === ride.trapped)
+        if (ride && rider && aboveEveryWindow(gs.lv, ride)
+            && CFG.escapeTicks - rider.trapT > 64
+            && near.every((n) => n.state === 'walk' && Math.abs(n.y - p.y) >= 13)) {
+            dodgeYields = true
+        }
+    }
+    // Seam 6 — THE CLIMB ARBITRATES THE PHANTOM DISTANCE (#8253). Measured
+    // L24 t=709: the trapped pulppul rides at dy -93 with row 8's window
+    // still open (w=-13), so the climb is the only pop the geometry allows
+    // — and the dodge's 30-tick distance roll flips RU at 127.9 over L at
+    // 97.0, because the jump's RISE inflates the vertical distance term
+    // (phantom distance) while the drift carries the pilot off row 12's
+    // right edge (x=168) onto the floor monsta's patrol. The t=710 flip is
+    // the whole L24 death family: cornered x=248 by t=780, floor fall
+    // t=797, death t=849. The yield: every near threat is a WALKER outside
+    // the kill band (|dy|>=13 — pinned to its span row, it cannot touch a
+    // grounded pilot on another row, and the climb only gains row) AND a
+    // climb landing exists (climbTarget non-null). Tactic 3 then expresses
+    // what the dodge could never price: the C steer's committed climb
+    // hop (the _cj strip keeps that flight on its column), the doom
+    // hold when the window cannot be reached — either way the
+    // phantom-distance flip loses. Floaters
+    // keep the dodge (they change rows; a climb is many ticks long), and a
+    // doomed ride keeps seam 5 (aboveEveryWindow → climbTarget null here:
+    // every window has closed).
+    if (!dodgeYields && near.length && p.onGround) {
+        const ride = gs.bubbles.find((b) => b.owner === p.id && b.trapped)
+        if (ride && ride.y - p.y < -48
+            && near.every((n) => n.state === 'walk' && Math.abs(n.y - p.y) >= 13)
+            && climbTarget(gs, pr, pc, ride)) {
             dodgeYields = true
         }
     }
@@ -1163,6 +1355,50 @@ export function decide(gs, idx = 0) {
                 if (p.onGround) gs._dj = null
                 else if (gs.levelT - gs._dj.t < 44) bestIn = { ...bestIn, left: false, right: false }
             }
+            // THE CLIMB HOP IS STRIPPED ONLY WHILE THE FLIGHT STILL CLIMBS
+            // (#8253). Measured L24 t=710-711: the un-stripped LU hop's
+            // R-flee (zenchan dy 23 — a PHANTOM, outside the kill band, out
+            // of contact reach) carried the pilot off row 12's right edge
+            // onto the floor monsta's patrol: the census's whole death
+            // family. The strip keeps the flight on its column — but only
+            // while the hop's priced landing is still alive, and that is
+            // priced on the REAL sim, not guessed: roll the no-input flight,
+            // and the strip holds iff the pilot lands on a stand row ABOVE
+            // the commit row. A flight that lands back on the commit row,
+            // below it, or dies mid-air is the dodge's honest dance to
+            // answer. Two measured scopes fall out of that law:
+            // 1. SAME LEVEL ONLY. The stamp's levelT resets per cave, so a
+            //    previous level's stamp reads NEGATIVE against this level's
+            //    clock and the window never expires: measured L4 t=40 — the
+            //    level-start drop (never grounded, no fresh stamp possible)
+            //    stripped by L3's t=562 stamp (40-562 = -522 < 44), the
+            //    landing dance changed, the clear moved (C2959 → C3680).
+            // 2. THE FLIGHT MUST CLIMB. Measured L8 t=1039: the climb
+            //    dance's RU hop (fresh stamp, levelT 1015) met a tongling
+            //    mid-fall; a stripped vertical flight from there lands the
+            //    FLOOR at t=1057 — no stand row above at col 12 — and the
+            //    next RU re-commit jumped into its lane (Dtongling@1175,
+            //    clear C1538 lost). The roll from that state lands the
+            //    commit row, so the strip yields and the dodge's L-flee is
+            //    the baseline dance that clears. (A threat-geometry gate —
+            //    the kill band — was measured first and still corrupted the
+            //    L8 dance later (C1601) and stalled L16 into Dblubba@7902:
+            //    the strip must promise the LANDING, not referee threats.)
+            if (gs._cj) {
+                if (p.onGround) gs._cj = null
+                else if (gs._cj.lvl === gs.level && gs.levelT - gs._cj.t < 44) {
+                    const c = clone(gs)
+                    const idle = INP()
+                    let climbs = false
+                    for (let k = 0; k < 60; k++) {
+                        step(c, c.players.map((_, i2) => (i2 === idx ? idle : null)))
+                        const cp = c.players[idx]
+                        if (!cp || cp.deadT > 0 || c.end) break
+                        if (cp.onGround) { climbs = cp.y < platTop(gs._cj.r0) - 8; break }
+                    }
+                    if (climbs) bestIn = { ...bestIn, left: false, right: false }
+                }
+            }
             return bestIn
         }
         if (diedBest) return diedBest
@@ -1246,18 +1482,32 @@ export function decide(gs, idx = 0) {
         //    ANGRY). Route to the nearest stand cell whose jump window opens
         //    on the bubble — BFS walks the climb, A pops on arrival.
         if (dy < -48) {
-            const reach = b.r + CFG.popR - 4
-            let climb = null
-            for (let r = 1; r <= FLOOR_ROW; r++) {
-                const w = b.y - (platTop(r) - 8) // dy a jump from this row opens with
-                if (w < -48 || w > -8) continue
-                for (let c = 0; c < COLS; c++) {
-                    if (!stand(gs.lv, r, c)) continue
-                    if (Math.abs(c * CELL + 8 - b.x) > 44 + reach) continue // jump drift cannot close it
-                    const path = bfsPath(gs, pr, pc, r, c)
-                    if (!path) continue
-                    if (!climb || path.length < climb.len) climb = { r, c, len: path.length }
-                }
+            const climb = climbTarget(gs, pr, pc, b)
+            // DOOM HOLD (#8253) — the measured L24 chain's last link. With
+            // the bubble above every row's reach (aboveEveryWindow, -58 =
+            // true apex+contact) the climb search above skipped EVERY row —
+            // climb is null by construction — and the rollout below can
+            // never see a pop: its distance score instead BOUNCES the pilot
+            // (every jump survives the horizon and closes air on an
+            // unreachable bubble) — 90 ticks of corner bouncing, then the
+            // fall onto the floor monsta at t=877. The deadline gate (>64,
+            // past the horizon cap) keeps this off every tick where the
+            // rollout still sees the escape — L3's ≈13 never reaches it.
+            // The honest price is the wait: hold the row (INP() = stand)
+            // until the passenger escapes ANGRY (chain reset — an enemy the
+            // pilot can answer beats a corner the pilot cannot). The hold is
+            // only honest while the DODGE keeps owning anything that can
+            // touch the frozen pilot — and that is a premise the yielding
+            // seams must keep: seam 1 yielded it unconditionally (the hot
+            // floor monsta at dx≈1 kept the hunter alive through the whole
+            // L24 t=816-870 freeze) and the hold died to a floater sweep
+            // (sim.js:496 moves y by sin·0.55 every tick, so a dy≥13 gate is
+            // stale by one step of floater motion). Both seams now take the
+            // row-lock law under the doom gate: the dodge re-owns the tick a
+            // floater/boss is near or a walker crosses into |dy|<13.
+            if (!climb && p.onGround && aboveEveryWindow(gs.lv, b)
+                && CFG.escapeTicks - (trappedOf(b)?.trapT ?? 0) > 64) {
+                return inp
             }
             if (climb) {
                 const here = climb.r === pr && Math.abs(climb.c - pc) <= 1
@@ -1275,6 +1525,21 @@ export function decide(gs, idx = 0) {
                     const boss = gs.enemies.find((e) => e.kind === 'boss')
                     if (boss && climb.r < pr && bossJumpThreat(gs, p, boss)) return inp
                     steer(gs, p, pr, pc, climb.r, climb.c, inp)
+                    // THE CLIMB HOP IS COMMITTED, NOT FLED (#8253). Measured
+                    // L24 t=710: this steer's LU left row 12 — and at t=711
+                    // the row-10 zenchan tripped the near filter MID-AIR
+                    // (dy 23, hypot 26), the dodge re-owned (seam 6's
+                    // onGround gate cannot protect a flight), and its
+                    // R-flee carried the pilot off row 12's right edge onto
+                    // the floor monsta — the census's whole death family.
+                    // The stamp arms the dodge's strip (above) for this
+                    // flight; the strip's two scopes — same level only, and
+                    // the flight must CLIMB — are each one measured loss
+                    // (L4's stale cross-level stamp, L8's floor-landing
+                    // dance). r0 is the commit row: the strip rolls the
+                    // no-input flight and holds only while the pilot lands
+                    // on a stand row ABOVE it.
+                    if (inp.up && p.onGround) gs._cj = { t: gs.levelT, lvl: gs.level, r0: pr }
                     return inp
                 }
                 // on the climb row already: the rollout below owns the hop —
@@ -1822,7 +2087,10 @@ export function decide(gs, idx = 0) {
                 const px = isHot ? clamp(targetX, wlo, whi) : w.x + w.dir * sp * ft
                 if (Math.abs(px - targetX) < 26) { threatened = true; if (isHot) hotThreat = true }
             }
-            if (!threatened) { steer(gs, p, pr, pc, lr, pc, inp); return inp }
+            if (!threatened) {
+                steer(gs, p, pr, pc, lr, pc, inp)
+                return inp
+            }
             // 6b) A COMMITTED FALL PRICES ITS LANDING — THE HUNTER'S PRICE
             // (#7607 stage 4): the hold above is a lie in the air — a falling
             // pilot cannot stop, and "empty input" just picks the straight-down
@@ -1937,7 +2205,29 @@ function steer(gs, p, pr, pc, tr, tc, inp) {
         else if (tc < pc) inp.left = true
         return
     }
-    const path = bfsPath(gs, pr, pc, tr, tc)
+    // Same-row goals walk (the same-row walk law, #8253) — FALL-FIRST ONLY:
+    // the override fires when the full graph's FIRST step is a drop below the
+    // pilot's row and an unbroken row walk exists. The L24 t=600 artifact was
+    // exactly that: a 3-node fall-jump shortcut (row 8 -> row 12 -> row 10 ->
+    // goal) beating a 4-hop walk along unbroken row 8, the steer's vertical
+    // leg reading the first node as a drop and abandoning the fire row. A
+    // JUMP-first route is the planner's priced choice and stays — measured:
+    // the always-on form also overrode L3's shelf hop at t=865 (jump-right to
+    // the (193,184) shelf became a floor walk), the trap chase lost its pop
+    // and the level died x4. A gapped row answers null and the full graph
+    // keeps the wheel, where the fall-jump IS the only route. Grounded only:
+    // mid-air the snap re-plans from the landing cell and the jump in flight
+    // keeps its planned leg (#7395). The law speaks only from a true stand
+    // cell — a platform-edge start gets the full graph's snap-down, not a
+    // row walk the feet cannot honour (raw L2, measured).
+    let path = bfsPath(gs, pr, pc, tr, tc)
+    if (path && path.length && p.onGround && pr === tr && Math.floor(path[0] / 100) > pr) {
+        const rowPath = bfsPathRow(gs.lv, pr, pc, tc)
+        if (rowPath) {
+            if (globalThis.process?.env?.BB_LAWFIRE) console.error(`LAWFIRE L${gs.level} t=${gs.levelT} pr=${pr} pc=${pc} tr=${tr} tc=${tc} full0=${path[0]} row0=${rowPath[0]} len=${path.length}->${rowPath.length}`)
+            path = rowPath
+        }
+    }
     if (!path) {
         if (tc > pc) inp.right = true
         else if (tc < pc) inp.left = true
