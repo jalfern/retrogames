@@ -50,7 +50,7 @@ import {
 import {
     PALETTE, buildAirship, buildWreck, buildSeaMesh, buildSky, rustTexture,
     buildWinchRig, buildRig, cloudTexture, wallTexture, stormCurtainGeometry,
-    tierBeacon, tierFlare,
+    buildCloudMaterial, tierBeacon, tierFlare,
 } from './art.js'
 
 const SIM_MS = 1000 / 60
@@ -409,19 +409,21 @@ export default function SkyhookSalvageGame() {
         const wallTmp = new THREE.Color()
         const clouds = []
         const walls = []
+        // one shared moonDim uniform for every deck and wall (gap 2 of #8307):
+        // the slice-7 write below dims the cloud rims with the sky disc, the
+        // hull light and the sea's silver edge — one law, one value
+        const cloudMoonDim = { value: 0 }
         for (let i = 0; i < CELLS_MAX; i++) {
-            const mat = new THREE.MeshBasicMaterial({
-                color: PALETTE.cell, map: cloudTex, transparent: true, opacity: 0.5,
-                depthWrite: false, side: THREE.DoubleSide, fog: false,
-            })
+            const mat = buildCloudMaterial(cloudTex, cloudMoonDim)
+            mat.uniforms.uTint.value.set(PALETTE.cell)
+            mat.uniforms.uOpacity.value = 0.5
             const m = new THREE.Mesh(cloudGeo, mat)
             m.visible = false
             scene.add(m)
             clouds.push(m)
-            const wallMat = new THREE.MeshBasicMaterial({
-                color: PALETTE.cellWall, map: cloudWallTex, transparent: true, opacity: 0.5,
-                depthWrite: false, side: THREE.DoubleSide, fog: false,
-            })
+            const wallMat = buildCloudMaterial(cloudWallTex, cloudMoonDim)
+            wallMat.uniforms.uTint.value.set(PALETTE.cellWall)
+            wallMat.uniforms.uOpacity.value = 0.5
             const wall = new THREE.Mesh(wallGeos[i], wallMat)
             wall.visible = false
             scene.add(wall)
@@ -901,6 +903,7 @@ export default function SkyhookSalvageGame() {
             const dimNow = moonDim(gs.cells, s.x, s.z)
             moonEase.v += (dimNow - moonEase.v) * (1 - Math.exp(-dt * 1.4))
             sky.uniforms.uMoonDim.value = moonEase.v
+            cloudMoonDim.value = moonEase.v
             moon.intensity = 1.15 * (1 - moonEase.v * 0.8) + flash * 2.2
             hemi.intensity = 0.85 * (1 - moonEase.v * 0.35)
             sea.uniforms.uMoon.value.copy(MOON_COL).multiplyScalar(1 - moonEase.v * 0.85)
@@ -918,24 +921,24 @@ export default function SkyhookSalvageGame() {
                 wall.visible = true
                 wall.position.set(c.x, 0, c.z)
                 wall.scale.set(c.r, CLOUD_Y, c.r)
-                const base = 0.5 + Math.min(0.35, gs.storm * 0.35)
+                const base = 0.55 + Math.min(0.35, gs.storm * 0.35)
                 // the walls carry the read at gameplay altitude — opaque enough
                 // to cut the horizon band at any range, thinner than the deck
-                const wallBase = 0.45 + Math.min(0.2, gs.storm * 0.2)
+                const wallBase = 0.52 + Math.min(0.2, gs.storm * 0.2)
                 if (i === flickCell && cellFlick > 0.02) {
                     // the crackle: the mass lights from inside toward the
                     // bolt's white, then settles back to charcoal
                     cloudTmp.copy(cloudBase).lerp(cloudFlash, cellFlick * 0.55)
-                    m.material.color.copy(cloudTmp)
-                    m.material.opacity = base + cellFlick * 0.3
+                    m.material.uniforms.uTint.value.copy(cloudTmp)
+                    m.material.uniforms.uOpacity.value = base + cellFlick * 0.3
                     wallTmp.copy(wallBaseCol).lerp(cloudFlash, cellFlick * 0.55)
-                    wall.material.color.copy(wallTmp)
-                    wall.material.opacity = Math.min(0.85, wallBase + cellFlick * 0.25)
+                    wall.material.uniforms.uTint.value.copy(wallTmp)
+                    wall.material.uniforms.uOpacity.value = Math.min(0.85, wallBase + cellFlick * 0.25)
                 } else {
-                    m.material.color.copy(cloudBase)
-                    m.material.opacity = base
-                    wall.material.color.copy(wallBaseCol)
-                    wall.material.opacity = wallBase
+                    m.material.uniforms.uTint.value.copy(cloudBase)
+                    m.material.uniforms.uOpacity.value = base
+                    wall.material.uniforms.uTint.value.copy(wallBaseCol)
+                    wall.material.uniforms.uOpacity.value = wallBase
                 }
             }
 
@@ -1577,13 +1580,22 @@ export default function SkyhookSalvageGame() {
                 // shadow this one — duplicate keys, last wins, the documented
                 // core-park dead; merged into one hook.) Cells drift with their
                 // wind, so re-warp right before the capture, not before a drive.
-                warpCell: (i = 0, dist = 0) => {
+                warpCell: (i = 0, dist = 0, bearing = null) => {
                     const c = gs.cells[i]
                     if (!c) return 'no cells'
                     const s = gs.ship
                     if (dist > 0) {
-                        s.x = c.x + dist; s.z = c.z
-                        s.heading = -Math.PI / 2   // forward is (sin h, cos h) → at the cell
+                        if (bearing == null) {
+                            s.x = c.x + dist; s.z = c.z
+                            s.heading = -Math.PI / 2   // forward is (sin h, cos h) → at the cell
+                        } else {
+                            // optional bearing (#8307 gap-2 proof): park on the
+                            // given azimuth from the cell, still facing it — a
+                            // proof can shoot the curtain from the moon side.
+                            s.x = c.x + Math.sin(bearing) * dist
+                            s.z = c.z + Math.cos(bearing) * dist
+                            s.heading = bearing + Math.PI
+                        }
                     } else {
                         s.x = c.x; s.z = c.z
                     }
