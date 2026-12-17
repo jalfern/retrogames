@@ -535,6 +535,11 @@ void main(){
         // #7844: per-tile crest phases from a per-screen seeded stream (never
         // the global rnd() — the sim's seeded sequence stays untouched).
         const rndW = lcg(seedOf(id + ':water'))
+        // #7862 foam-lap pass: each shore strip's lap motion comes from its own
+        // seeded stream — a new ':foam' key, so the ':water' / ':glints' /
+        // ':sheen' sequences and the sim's seedN order never shift. Render-only:
+        // the sim, solver and bot never see it.
+        const rndF = lcg(seedOf(id + ':foam'))
         for (let y = 0; y < SH; y++) {
             for (let x = 0; x < SW; x++) {
                 const ch = tileAt(s, x, y)
@@ -580,11 +585,30 @@ void main(){
                         ]
                         for (const [nx, ny, px, py, w, h] of edges) {
                             if (tileAt(s, nx, ny) === '~') continue
+                            // #7862 foam-lap pass: each strip wears its own clone of
+                            // the foam texture so draw() can slide the fringe pattern
+                            // along the shore. The lap lives in the texture, not the
+                            // mesh: a mesh wash toward the bank would clip under the
+                            // land floor (foam sits at z -0.5, land at 0, water sunk
+                            // at -0.6) and read as a hard cut at the tile boundary.
+                            const fc = ft.clone()
+                            fc.wrapS = fc.wrapT = THREE.RepeatWrapping
+                            fc.needsUpdate = true
                             const fm = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-                                new THREE.MeshBasicMaterial({ map: ft, transparent: true, depthWrite: false, opacity: 0.7 }))
+                                new THREE.MeshBasicMaterial({ map: fc, transparent: true, depthWrite: false, opacity: 0.7 }))
                             fm.position.set(FX(px), py, -0.5)
                             screenGroup.add(fm)
-                            foamStrips.push({ mesh: fm, ph: ((x * 7 + y * 13 + nx * 3 + ny * 5) % 12) / 12 * Math.PI * 2 })
+                            foamStrips.push({
+                                mesh: fm, tex: fc,
+                                ph: ((x * 7 + y * 13 + nx * 3 + ny * 5) % 12) / 12 * Math.PI * 2,
+                                // seeded slide speed + direction along the shore and a
+                                // slow cross-band undulation, so no two strips lap in
+                                // lockstep and the fringe reads as water, not a border.
+                                sp: (0.05 + rndF() * 0.09) * (rndF() < 0.5 ? -1 : 1),
+                                sp2: 0.5 + rndF() * 0.7,
+                                und: 0.04 + rndF() * 0.05,
+                                ph2: rndF() * Math.PI * 2,
+                            })
                         }
                     }
                 }
@@ -1500,7 +1524,16 @@ void main(){
         // #7754 pond pass: the foam bands breathe and the glints drift and
         // shimmer off waterTime — driven here (not in the wind pass) so the
         // motion survives ?lite=1, which returns below.
-        for (const f of foamStrips) f.mesh.material.opacity = 0.55 + 0.3 * Math.sin(waterTime * 2.1 + f.ph)
+        for (const f of foamStrips) {
+            f.mesh.material.opacity = 0.55 + 0.3 * Math.sin(waterTime * 2.1 + f.ph)
+            // #7862 foam-lap pass: the fringe slides along the shore on its own
+            // seeded speed and direction, with a slow cross-band undulation —
+            // the bank reads as water lapping, not a border blinking. Linear
+            // slide over RepeatWrapping, so any two samples see motion (the
+            // sheen's law above); render clock, so ?lite=1 keeps it.
+            f.tex.offset.x = waterTime * f.sp
+            f.tex.offset.y = Math.sin(waterTime * f.sp2 + f.ph2) * f.und
+        }
         for (const gp of glintStrips) {
             gp.mesh.position.x = FX(gp.x + Math.sin(waterTime * gp.sp + gp.ph) * gp.amp)
             gp.mesh.position.y = gp.y + Math.cos(waterTime * gp.sp * 0.6 + gp.ph) * 2
@@ -1607,6 +1640,11 @@ void main(){
                 ph: waterTiles.slice(0, 8).map(w => +w.ph.toFixed(3)),
                 sheenX: sheen ? +sheen.mesh.position.x.toFixed(2) : null,
                 sheenOp: sheen ? +sheen.mesh.material.opacity.toFixed(3) : null,
+                // #7862 foam-lap probe: strip count + per-strip slide offsets —
+                // distinct and moving between samples = the fringe laps, not
+                // blinks. Render state only; the sim never sees it.
+                foam: foamStrips.length,
+                foamOff: foamStrips.slice(0, 8).map(f => +f.tex.offset.x.toFixed(3)),
                 box,
             }
         },

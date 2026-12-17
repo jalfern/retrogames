@@ -1823,6 +1823,24 @@ if (!SKIP_BROWSER) {
                 `the pond interior carries a bright moving highlight at play distance (peak luma ${peak.toFixed(0)} floor 170, mean drift ${drift.toFixed(2)} floor 1.5)`)
         }
 
+        // #7862 foam-lap: the shore fringe must LAP, not blink — every strip
+        // slides its own foam texture along the shore on a seeded speed and
+        // direction, so two samples see distinct, moving offsets. A frozen
+        // fringe (the pre-#7862 blink-only pass) reads identical offsets at
+        // any window; the gate reddens on it.
+        {
+            await page.evaluate(() => window.__emberwoodTest.goto('ow-11'))
+            await page.waitForTimeout(450)
+            const f0 = await page.evaluate(() => window.__emberwoodTest.water())
+            await page.waitForTimeout(1300)
+            const f1 = await page.evaluate(() => window.__emberwoodTest.water())
+            const offs = f0.foamOff || []
+            const moved = offs.filter((v, i) => f1.foamOff && f1.foamOff[i] !== undefined && Math.abs(f1.foamOff[i] - v) > 0.02).length
+            const distinct = new Set(offs.map(v => Math.round(v * 1000))).size
+            cok(f0.foam > 0 && moved === offs.length && distinct >= 2,
+                `the shore foam laps along the bank (${f0.foam} strips, ${moved}/${offs.length} slid between samples, ${distinct} distinct offsets)`)
+        }
+
         // drive to a fight and swing: use goto + step to spawn next to a monster
         const fought = await page.evaluate(() => {
             const T = window.__emberwoodTest
