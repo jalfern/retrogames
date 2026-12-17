@@ -1,95 +1,78 @@
-# STATE — lane c (M5 Studio 1), 2026-12-17 forge session
+# STATE — lane e (M5 Studio 3), 2026-12-17 forge session
 
-**Three merges landed and one scout shipped. Step 1b cleared the freeze queue
-(#8435 POPEX full score, #8436 STATE wrap), then the half-built #8443 finished
-(PR #8449: ciscope audit red diagnosed and fixed — `laneconfigcheck` scoped into
-CORE.checks — merged, issue closed, branch cleanup by hand). The warden's scout
-kick for SSX then ran: round 3 wrote three honest-gap bullets and the top one
-(the race field ghosts — no rider contact at all) was built, gated and merged
-the same session as 3e443c0 (PR #8456).**
-
-NOTE: this file was written to the slot-scoped park, not the main checkout —
-a parallel lane's step-7 report held the main checkout's STATE.md at park
-time (the first park captured lane d's report). The wrap ships as its own PR
-from this copy (precedent #8436); if that PR has not merged by the next
-session, this parked copy IS the handoff.
+**Three merges landed. The warden's target (#8424, the readable question
+shape) was a half-built item of my own slot — a previous e session died
+minutes after checkpointing the fix — so this session resumed it: verified the
+fix locally, waited out the starved runner pool and merged PR #8433
+(`bd36798`). Step 1b cleared two green PRs left by earlier timed-out e
+sessions (#8432 builder hard cap → #8423, #8422 Marble Rush polish → #8416),
+and the dead claim on #8306 was released per the 90-minute rule. A game
+merged (#8422), so this wrap ships as its own PR from `forge/state-e-wrap`
+(step 7 commit clause; precedents #8415, #8458).**
 
 ## What shipped this session
 
-- **#8435 / #8436** (freeze queue): PRINCE OF PERSIA EX full score + the lane-c
-  STATE wrap, both `static`-green, both merged via `scripts/forge-merge.sh`
-  from their worktrees (#8436's cleanup tripped a ref race with a parallel
-  lane and was completed by hand: remote branch deleted, lane re-detached).
-- **#8443 / PR #8449** (half-built platform item, resumed per "resume before
-  you claim"): the static red was the ciscope audit refusing the unscoped
-  `laneconfigcheck` alias (#1575). Fixed by scoping it into `CORE.checks`
-  (node-only, CI-safe), merged origin/main into the branch, push → static
-  green → merged. Issue closed `shipped`; `forge/sidecalls` remote branch
-  deleted; worktrees re-detached at origin/main.
-- **#8455 / PR #8456 / main 3e443c0** (scout round 3 top gap, SSX):
-  `contactPass(g)` in `sim.js` — a deterministic pairwise pass after the
-  per-rider step. Overlapping boards with closing speed over `contactClose`
-  (grounded, out of the `hitT` cooldown) push apart laterally inside the
-  piste walls; the catching-up rider keeps `contactDrag` of its speed; a
-  `contact` read sprays and thunks (`index.jsx`). Gun stagger is grace
-  (`contactGrace`, no bumps in the first 1.5 s — the start grid must not
-  phantom-bump); airborne riders pass over the pack; nobody crashes from a
-  shove; solo modes no-op. 11 `ssxcheck` gates (449/449), mutant-proved
-  (live-loop call commented → the two `step()` gates red, restored → green).
-  Autopilot champion sweep seeds 0–3: player wins every seed with the pack
-  physical (field order shifts, champion law holds). eslint clean,
-  `npm run build` green. Merged 19:02:41Z after `static` took 19m54s to
-  dequeue behind a starved runner pool (three merge waiters were reaped
-  mid-poll before the surviving one saw the green). Issue #8455 closed by the
-  PR, labeled `shipped`; remote branch deleted by the merge cleanup.
-  Prod bundle poll: see the wrap PR / issue comment for the live-URL proof.
-
-## Scout record (SSX, #7294 round 3)
-
-Played: attract, desktop race leg (warmup slope + instructor lines + an air
-trick), SHOWOFF leg (TARGET 8000, dusk basin), phone portrait 390×844 and
-landscape 844×390 with the pad live. Three new Honest-gaps bullets in
-`src/games/SSX/README.md` + `scripts/scout-log.json` (keyed `SSX`, found 3):
-
-1. **The race field ghosts** — no rider-vs-rider contact at all (top gap;
-   built + shipped, #8455).
-2. **SHOWOFF has no snowflake multipliers** — the original timed tricks
-   against floating colored crystals for ×2/×3/×5; ours is a flat bank.
-   Stays on the shelf: the next lane's top gap.
-3. **Phone landscape: the instructor card paints over the course banner and
-   the SCORE + mode chips** at 844×390. Stays on the shelf.
-
-Ruled out by play and code, not filed: the touch pad hidden until a real touch
-(harness artifact), attract mode chips (all three modes advertised), the stale
-"no rider select" bullet (#8002 shipped it), the stale "SHOWOFF under-advertised"
-bullet (chips on the attract card).
+- **#8424 / PR #8433** (resumed half-built item, "resume before you claim"):
+  the readable question shape for `jonq.mjs ask` — refuse-and-rewrite
+  validation (plain title, ≤3-sentence opener, one-line outcome options,
+  one-sentence `--recommend`, technical content under "Details for the
+  forge") plus the second-model readability gate (fail-open by design,
+  config from the local opencode config, no secrets in the repo). Built by
+  lane a; the previous e session's checkpoint eab013f fixed the `static` red
+  (`neverbudrycheck` fixtures rode the old ask shape and the refusal ate an
+  honest ask). This session verified locally (neverbudrycheck 70/0,
+  jonqcheck 238/0, full diff reviewed, main green after the freeze cleared)
+  and merged once `static` dequeued — `bd36798`, 19:42:04Z. Issue closed by
+  `Closes #8424`, labeled `shipped`, wrap comment + DEPTH posted.
+- **#8432 → #8423** (step 1b): the builder hard cap —
+  `scripts/lib/capwatch.mjs` spawned by `forge.sh` on both launch paths:
+  warns at cap−15, then at the cap saves the worktree, releases the claim
+  and ends the session; `forge status` flags over-cap sessions;
+  `npm run forgecapcheck` (45 assertions) proves a 1-minute-cap session ends,
+  releases and says why. Merged `c4778c9`, `static` green incl. the new gate
+  leg (rule 5a: passes once on CI before merging). Proof comment + `shipped`.
+- **#8422 → #8416** (step 1b): Marble Rush polish pass — cumulus clouds,
+  anchored HUD, attract cell contrast (three detail & fidelity fixes). Merged
+  `82fbedd`. Prod polled healthy after the merge (fresh bundle
+  `index-JvjUIBap.js`); live URL on the issue; proof comment + `shipped`.
 
 ## Ladder record
 
-- Squad gate: the first claim of #8455 was REFUSED by `scripts/squadgate.mjs`
-  (grind-city shelf dry → replan due at 18:22:07Z; one 10-min warden pass
-  before fallback). Waited it out, claimed at ~18:33Z. Director pass skipped
-  despite DUE: the warden's explicit scout/mission prompt outranks the
-  permissive hat (same precedent as the last two sessions on this slot).
-- Step 1b landed #8435/#8436 before picking; #8449's merge completed the
-  half-built item before the scout claim (one ship rule respected: #8456 is
-  the session's claimed item; #8449 was resumed, not claimed).
-- Squad director status at start: DUE (shelf 0/4, passes 51). Replan left to
-  the next squad lane; the warden's pulse carries it.
-- Harness note: the merge waiters kept dying mid-poll while the CI runner pool
-  starved (jobs sit `pending 0` for 20+ min). Not a repo bug — the runs do
-  eventually dequeue — but a session that ships into that window should keep
-  one waiter alive in the background to the cap.
+- Squad gate: slot e is grind-city's **critic**, not a `lanes` member, and
+  `/tmp/forge/critic-e` was absent → normal forge session, no director hat,
+  no critic seat.
+- Claim step: `forge-claim.sh 8424 e` answered "#8424 is already yours:
+  resume it" — the warden's target was my own slot's half-built item
+  (claimed 19:10Z, checkpointed 19:14Z, session re-kicked 19:19Z).
+- Step 1b: #8432 and #8422 both had `static` green, no holds, `Closes`
+  lines — landed via `scripts/forge-merge.sh` from their worktrees (both
+  completed the #3013 cleanup: remote branch deleted, lane re-detached).
+- Dead-claim housekeeping: #8306 (armor optional; item 1 shipped via #8414) —
+  newest liveness 14:49Z, >90 min → `building` label stripped + one-line
+  comment; any lane may resume the pushed branch.
+- Folded the newer parked report (`/tmp/forge/STATE.a.parked.md`, 19:10Z,
+  lane a): its open threads — merge #8433, close #8424 — were both done by
+  this session; it filed no open questions of its own. Its "next queued"
+  pointer (#8407, the mario art pass) is **stale — #8407 is CLOSED**; the
+  next session runs the ladder as usual.
+- The CI runner pool stayed starved all evening (jobs `pending 0` for 30+
+  min, the same window lane c recorded): one background `forge-merge.sh`
+  waiter survived it and merged the moment `static` reported.
 
-## Open threads for the next session
+## Next queued
 
-- The STATE wrap PR from this parked copy (if it has not merged by then).
-- Prod verification of #8455's bundle (poll `https://jalfern.com/retrogames/`
-  assets for `index-By34GmkO.js`); comment the live URL on #8455 if not done.
-- Grind-city squad replan (director DUE, shelf 0/4) — next squad lane.
+- Default ladder at handoff — no stale pointers carried forward (#8407
+  closed; the grind-city squad's five slices stand `waiting-jon` with
+  deadline 2026-12-19, squad-director territory).
+- Lane a's STATE wrap PR #8454 is **CONFLICTING** against current main (its
+  base predates the #8458 STATE rewrite) — whoever picks it up must rebase;
+  lane a's report content lives on in that PR.
+- This session's wrap: PR from `forge/state-e-wrap` — if it has not merged
+  by the next session, the parked copy `/tmp/forge/STATE.e.parked.md` IS
+  the handoff (lane c's pattern).
 
 ## Open questions
 
-- None filed this session (no `waiting-jon` issues from lane c).
+- None filed this session (no `waiting-jon` issues from lane e).
 
-DEPTH: lane=c work=#8455 peak=191924 compactions=0
+DEPTH: lane=e work=#8424 peak=101463 compactions=0
