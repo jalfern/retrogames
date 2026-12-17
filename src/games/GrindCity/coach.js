@@ -235,6 +235,79 @@ export function pickHint(st, flags) {
     return null
 }
 
+// ── #8364 — MOMENT-AWARE TEACHING (the phone-controls slice) ─────────────
+// Jon on his iPhone: "it's not clear what buttons are what tricks." Two
+// fixes live here, both pure (the cabinet owns the timers, the store and
+// the chip; the sim never hears about any of this):
+//
+// chipText(id, st) — the LIVE chip's sentence. HINTS.text stays the beat's
+// card voice untouched (the demo loops, the tally and grindcheck read it
+// verbatim); the chip itself names the button the way the pad face shows
+// it RIGHT NOW — the #8296 situation verbs ride the same words — at the
+// moment it applies. ≤34 chars, the phone-brief cap the roster law pins.
+// Total over junk: an unknown id reads the first card word (the render's
+// own fallback), an unreadable state reads the beat's base text.
+//
+// padVerbsFor(st) — the face verbs for the visible moment, or null when
+// the registry declaration already says it (the slope/pump rest faces):
+// air rides GRAB + FLIP/DOUBLE, the rail GRIND, the landing grace MANUAL,
+// the steep wall PLANT, the flat crawl PUSH. The cabinet publishes it on
+// change (setPadVerbs dedupes); VirtualControls swaps the faces without a
+// re-render cascade through the game tree.
+
+// The phone-brief cap — the roster law's ≤34 (slice-154's bite trimmed to
+// it; every chipText output obeys the same law).
+export const CHIP_CAP = 34
+
+export function chipText(id, st) {
+    const h = HINTS.find((x) => x.id === id)
+    if (!h) return HINTS[0].text   // the render's own fallback, pinned here
+    const ok = st && typeof st === 'object'
+    // The manual's two honest moments, in the grace's own words: falling
+    // toward a landing vs the sim's own press-still-pays window.
+    if (h.id === 'manual' && ok) {
+        if (st.air && Number.isFinite(st.vy) && st.vy < -0.6) return 'TAP MANUAL AS YOU LAND'
+        if (!st.air && !st.grinding && !st.stall && !st.manual
+            && Number.isFinite(st.manualT) && st.manualT > 0) return 'TAP MANUAL NOW'
+        return h.text
+    }
+    // The revert's arc moment: the plant ride is already flying — the
+    // lesson is the landing, not the wall.
+    if (h.id === 'revert' && ok && st.air && st.airPlant === true) return 'REVERT AS YOU LAND'
+    // The flip family names the button the face shows, at the ask's own
+    // window: the single while a full turn still catches, the double while
+    // the hold is alive and a second turn still fits.
+    if (h.id === 'flip') return 'TAP FLIP — CATCH IT'
+    if (h.id === 'dflip') return 'HOLD — DOUBLE FLIP'
+    if (!ok) return h.text
+    switch (h.id) {
+        case 'pump': return Number.isFinite(st.slope) && st.slope > 0.18 ? 'HOLD PUMP — BUILD SPEED' : h.text
+        case 'ollie': return 'TAP OLLIE — FLY THE GAP'
+        case 'grab': return 'HOLD GRAB — REACH PAYS'
+        case 'grind': return 'HOLD GRIND — STEADY THE METER'
+        case 'spot': return 'CLEAN LANDING — SPOT +600'
+        case 'push': return 'HOLD PUSH — GET ROLLING'
+        case 'plant': return 'TAP PLANT — BIG AIR'
+        default: return h.text   // manspin/rung/dare/bite: no button ask to rename
+    }
+}
+
+export function padVerbsFor(st) {
+    if (!st || typeof st !== 'object') return null
+    // Air first — the air verbs own the face while the board flies.
+    if (st.air) return { a: 'GRAB', b: st.dflipAsk === true ? 'DOUBLE' : 'FLIP' }
+    if (st.grinding) return { b: 'GRIND' }
+    if (!st.stall && !st.manual && Number.isFinite(st.manualT) && st.manualT > 0) return { a: 'MANUAL' }
+    const grounded = !st.air && !st.grinding && !st.stall && !st.manual
+    // The steep wall (the plant's own gate) before the slope/pump rest.
+    if (grounded && Number.isFinite(st.slope) && st.slope >= 0.70
+        && Number.isFinite(st.speed) && st.speed >= 3) return { a: 'PLANT' }
+    // The stalled flat crawl — the push's own gate.
+    if (grounded && Number.isFinite(st.slope) && Math.abs(st.slope) < 0.18
+        && Number.isFinite(st.speed) && st.speed < 5) return { b: 'PUSH' }
+    return null   // the slope/pump moment and everything else: the registry faces already say it
+}
+
 /** Immutably mark a beat as demonstrated; returns the new flags object. */
 export function eatBeat(flags, id) {
     const f = flags && typeof flags === 'object' ? { ...flags } : {}
