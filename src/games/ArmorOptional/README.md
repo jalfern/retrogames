@@ -55,6 +55,20 @@
   plates, tabard and crest at full opacity, so the pair reads at a glance even
   when both knights are armored. Sir Orric's own heraldry never moves: a race
   paints beside him, not over him.
+- **The crypt under the rampart (slice 32):** the second arena (#8306 item 1)
+  — the parity law picks the ground as well as the colossus: odd acts the
+  Gate Keeper on the moonlit rampart yard, even acts the husk in the crypt
+  under it. The night stops at the vault: earth and broken stone overhead,
+  the one rib of the vault still whole (a stepped arc over the fight's middle
+  ground, world-fixed), four swaying chains — one has lost a link — a thread
+  of moon through the collapse's eye with motes drifting down through it, and
+  vault water finding the floor. Below the walkway the rampart's masonry is
+  sunken: the same section grid and shape language, one step warmer and
+  darker, with a rubble foot, mineral damp, and the buried arches of the room
+  the stone once held. The seal reads as what fell — a lintel slab down across
+  the doorway, rubble at its foot, no crest: the crypt remembers none. The
+  torch is the only warm light down here, so it says so — a pool under every
+  flame, and the knight's own torch pools the walkway warm around him.
 - **Must not look like:** CAPSULE CHAIN and CRATER HOP — the nearest shelf
   neighbours, small faceless figures adrift on a navy field. Ours is one named
   knight in profile, one saturated heraldic accent, cloth that obeys physics,
@@ -468,6 +482,22 @@ that rise measures float-exactness FIRST, then re-probes contact-aware
 (slice 31's shape: measure before authoring — the shared table may
 clear but trip the audit).
 
+Slice 32 lands the second arena — **the parity law picks the ground as well
+as the colossus** (#8306 item 1): odd acts the Gate Keeper on the moonlit
+rampart yard, even acts the husk in the crypt under it. The selector is the
+sim's authored truth (`yardArena`, sim.js) and the fight's kinematics are
+byte-identical — same floor, same wall stops, same beat, same HP economy;
+only the sky changed. The crypt paints in fillRect ink and pixel discs, all
+hashed, no RNG anywhere: the earth's strata, the collapsed ceiling's teeth,
+the one rib of the vault still whole, four swaying chains (one has lost a
+link), a thread of moon through the collapse's eye, vault water finding the
+floor, and below the walkway the rampart's masonry sunken — a rubble foot,
+mineral damp, and the buried arches of the room the stone once held. The
+yard's corners hold the bones it was given and the column drum the fall
+brought down; the seal reads as what fell — a lintel slab down across the
+doorway, no crest. Armorcheck section 49 pins the parity: both arenas are
+the same floor, and the selector rides the act, not the seed.
+
 ## Engine
 
 - `sim.js` — pure, deterministic, pad-driven (`{left, right, up, b}`): the
@@ -479,7 +509,10 @@ clear but trip the audit).
   from act 2 (slice 17), one hunter per act from act 2 (slice 28, #8142
   item 2) — the gate at x=744),
   the run clock (monotonic across the act's restart), and the fx event queue
-  the shell drains for juice. `stateHash` covers sim truth only.
+  the shell drains for juice. `stateHash` covers sim truth only. Slice 32
+  adds `yardArena(gs)` — the authored parity selector (odd acts the rampart
+  yard, even acts the crypt under it): sim truth, display-side only — it
+  picks the ground that paints, and no kinematics ride it.
 - Slice 2's laws, on top: three **warning bells** authored above the three
   platforms (28 px over each ledge — a ground-thrown torch peaks at y≈166 and
   can never reach a bell band, so the attract bar stays pure; only a ledge
@@ -1121,6 +1154,18 @@ clear but trip the audit).
   CARRIES THE FLOAT TAIL, so that rise measures float-exactness FIRST,
   then re-probes contact-aware: slice 31's shape is measure-before-author
   — split only if the shared table does NOT thread natively.
+- Slice 32's laws, on top — **the arena is the sim's authored truth, and the
+  fight does not move**: `yardArena(gs)` (sim.js) is the parity selector —
+  odd acts the rampart yard, even acts the crypt under it — and it is
+  display-side only. The sim's kinematics are byte-identical on both grounds:
+  the same GROUND_Y (190), the same wall stops (756/1028), the same beat
+  (804-1004), the same HP economy; armorcheck section 49 pins the parity and
+  the selector's seed-independence. What changed is only what the player
+  sees — the earth's vault instead of the night — so every proven march,
+  thread and clear survives the second arena untouched. The DEV hooks follow
+  p2warp's discipline: `warpGate` seats the knight at EXIT_X exactly (the
+  atGate idiom) with a 24-tick grace — the spiker loop runs before the gate
+  check inside step(), and the fight's own laws keep him safe after the seal.
 - The pot laws, on top — **pots are a score surface, nothing else**. Four
   smashable pots (x=90, 270, 540, 670) sit on the ground west of the gate
   (the keeper's yard at x≥744 is unreachable — the boss phase clamps `k.x`).
@@ -1337,12 +1382,20 @@ AHEAD/BEHIND tag. art.js grew the palette hook the opponents ride through:
 steel and a blue crest under the ghost's translucency, or `P2_SKIN`, green
 plates, tabard and crest. The solo path is byte-identical: no skin is passed,
 and the contract, armorcheck's pins and the top-score ledger never see the
-race.
+race. Slice 32 paints the second arena: `paintWorld` branches on the sim's
+`yardArena` — in the crypt the night stops at the vault (earth gradient and
+strata, the collapsed ceiling's teeth, the one rib of the vault still whole,
+swaying chains, the thread of moon through the collapse's eye, vault water
+finding the floor), the face sunken one step warmer (rubble foot, mineral
+damp, the buried arches of the room the stone once held), the seal a fallen
+lintel with no crest, bone heaps at the wall's foot, the column drum the
+fall brought down, and torches east of the gate with the light pools they
+cast — all hashed ink, no RNG anywhere.
 
 ## Verify
 
 ```bash
-npm run armorcheck        # 253 laws in plain Node: the economy, the torch arc,
+npm run armorcheck        # 257 laws in plain Node: the economy, the torch arc,
                           # the one-torch law, the fixed sequence, the no-hit
                           # autopilot clear, seed+pads determinism — plus the
                           # slice-2 laws: the bite-and-spend, the settle-and-
@@ -1494,7 +1547,16 @@ npm run armorcheck        # 253 laws in plain Node: the economy, the torch arc,
                           # rng spent), death keeping the stage truth, the
                           # loop restoring the wall whole, the hash covering
                           # the alive flags, and the public state counting
-                          # the sealed ones
+                          # the sealed ones — plus the slice-32 laws: the
+                          # arena selector (yardArena is the sim's authored
+                          # parity truth — odd acts the rampart yard, even
+                          # acts the crypt under it — and it is seed-
+                          # independent), the parity that both arenas are the
+                          # SAME floor (GROUND_Y, the wall stops 756/1028 and
+                          # the beat 804-1004 ride the shared constants; the
+                          # keepers stand at y=190 on both grounds), and the
+                          # fight byte-identical under the second sky — the
+                          # selector moves only the ink
 npm run lint:armoroptional
 ```
 
@@ -1556,11 +1618,18 @@ npm run lint:armoroptional
   ladder carries the FLOAT TAIL (2.6799999999999997, below the literal
   — slice 22's shape): the next rise (×2.68) measures float-exactness
   FIRST, then re-probes contact-aware.
-- **One stage, two colossi** — slice 18 gave the second boss its seat: odd
-  acts the Gate Keeper, even acts the empty suit (the parity law). But both
-  cap the SAME yard — same gate, same stone, same clear; the colossi scale in
-  HP and bite economy, not in arena. The bonus stage is still owed: the
-  original gives every stage its own ground, and ours is one yard for all.
+- **CLOSED (#8306) — the crypt under the rampart shipped: slice 32 gave the
+  even acts their own ground** — the parity law now picks the ground as well
+  as the colossus: odd acts the Gate Keeper on the moonlit rampart yard, even
+  acts the husk in the crypt under it (earth vault, chains, sunken masonry,
+  the fallen-lintel seal). The fight's kinematics are byte-identical — the
+  selector is display-side truth and armorcheck §49 proves both arenas are
+  the same floor. The original body, for the record: slice 18 gave the second
+  boss its seat: odd acts the Gate Keeper, even acts the empty suit (the
+  parity law). But both cap the SAME yard — same gate, same stone, same
+  clear; the colossi scale in HP and bite economy, not in arena. The bonus
+  stage is still owed: the original gives every stage its own ground, and
+  ours is one yard for all.
 - **Four kinds deep** — the needle (ground and ledge), the bound, the shrike
   and the keeper. The shrike (#7753 item 2) took the sky's seat — the bells
   gave the platforms a reason to exist, the watches put them to work, the
