@@ -77,6 +77,7 @@ import {
   markerLine, postComment, pool,
 } from './lib/critic.mjs'
 import { parseSliceMeta } from './lib/squadplan.mjs'
+import { scrub } from './lib/scrub.mjs'
 
 const argv = process.argv.slice(2)
 const cmd = argv[0]
@@ -178,7 +179,7 @@ async function judge() {
   const filterRun = runBoth ? runId : ''
   const barOnly = !!barReject
 
-  const ep = barOnly ? null : resolveEndpoint(arg('provider', 'omlx'))
+  const ep = barOnly ? null : await resolveEndpoint(arg('provider', 'omlx'))
   if (ep) console.error(`critic: judge ${ep.model} on ${ep.machine} via ${ep.base} — ${quals.length} qualities, strictness ${strictness}${strictness !== strictnessGiven ? ` (given ${strictnessGiven}, downgraded: ${lowWhy})` : ''}${routeChanged ? ', route-changed (absolute only)' : ''}${filterRun ? `, run "${filterRun}"` : ''}`)
   else console.error(`critic: REJECT before any judge call — ${barReject}`)
 
@@ -334,8 +335,12 @@ async function judge() {
     }
   }
 
-  const meta = ep ? { ...ep, ...callMeta, machine: ep.machine } : null
-  const body = formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, cantToJon, lowWhy, run: filterRun, barReject, reasons: rule.reasons })
+  // #8347: the endpoint object carries the provider's API key — only the
+  // judge metadata (model/machine/base + call counts) may ride into the
+  // verdict record and the PR comment. The key stays in `ep`, in memory.
+  const { key: _epKey, ...epSafe } = ep || {}
+  const meta = ep ? { ...epSafe, ...callMeta, machine: epSafe.machine } : null
+  const body = scrub(formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, cantToJon, lowWhy, run: filterRun, barReject, reasons: rule.reasons }))
   if (!barOnly && !camSplit) body += '\n\nnote: single-camera recording — the game-camera qualities judged from the judging camera (the recorder #7780 splits them).'
 
   // #7995 item 5: the store record is filed FIRST and hashed, and the marker
@@ -355,7 +360,9 @@ async function judge() {
     pairVerdicts, pairRuns, absScores, gaps, meta, headSha: headSha || null, pr: pr || null,
     body,
   }
-  writeFileSync(out, JSON.stringify(record, null, 2))
+  // #8347: defense in depth — even with the key stripped from meta and the
+  // transport moved off argv, nothing token-shaped leaves in the record.
+  writeFileSync(out, scrub(JSON.stringify(record, null, 2)))
 
   let storeRel = ''
   let sha256 = ''
@@ -450,7 +457,7 @@ async function score() {
   const quality = arg('quality', 'skater animation')
   if (!RUBRIC[quality]) die(`unknown quality "${quality}"`)
   const calls = Math.max(1, +arg('calls', 3))
-  const ep = resolveEndpoint(arg('provider', 'omlx'))
+  const ep = await resolveEndpoint(arg('provider', 'omlx'))
   console.error(`critic: score ${sheets.length} sheets x ${calls} fresh calls on "${quality}" — ${ep.model} on ${ep.machine}`)
 
   const jobs = []
