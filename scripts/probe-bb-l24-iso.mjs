@@ -27,7 +27,8 @@ for (const inp of r.script) {
         const monsta = gs.enemies.find((e) => e.kind === 'monsta')
         const bub = gs.bubbles.map((b) => `(${Math.round(b.x)},${Math.round(b.y)})${b.trapped ? 'T' : ''}${b.kind === 'flame' ? 'F' : ''}`).join(' ')
         const en = gs.enemies.map((e) => `${e.kind}@(${Math.round(e.x)},${Math.round(e.y)})${e.state === 'walk' ? '' : ':' + e.state}`).join(' ')
-        console.log(`t=${gs.levelT} p=(${Math.round(p.x)},${Math.round(p.y)})${p.onGround ? 'g' : 'a'} vx=${p.vx.toFixed(1)} dir=${p.dir} mon=${monsta ? `(${Math.round(monsta.x)},${Math.round(monsta.y)})${monsta.state}` : '-'} bub=${bub} en=${en} in=${now}`)
+        const it = gs.items.map((i) => `${i.kind}@(${Math.round(i.x)},${Math.round(i.y)})`).join(' ')
+        console.log(`t=${gs.levelT} p=(${Math.round(p.x)},${Math.round(p.y)})${p.onGround ? 'g' : 'a'} vx=${p.vx.toFixed(1)} dir=${p.dir} mon=${monsta ? `(${Math.round(monsta.x)},${Math.round(monsta.y)})${monsta.state}${monsta.hot ? 'H' : ''}` : '-'} bub=${bub} en=${en} it=[${it}] door=${gs.door.open ? 1 : 0} prog=${gs.progressT} in=${now}`)
     }
     lastIn = now
     let done = false

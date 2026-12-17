@@ -121,7 +121,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 ## Harness honesty
 
-`bobcheck.mjs` (129 checks, in the CI `static` gate as `bobcheck -- --mutate`):
+`bobcheck.mjs` (134 checks, in the CI `static` gate as `bobcheck -- --mutate`):
 
 - an **independent** geometry pass over all 100 caves (it re-derives
   reachability from the platform graph **by jumps alone** — no ladders exist —
@@ -423,13 +423,33 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
     fire; an enemy beyond the hunter's column can no longer block seam 2, the
     60px clause relaxed). The wall breaks: **L23 clears FIRST TRY** — gift
     t=382 from the corner, monsta trap t=393, pop t=485, letter E, doorOpen
-    t=709, **levelClear t=975** (census pin `levelsCleared >= 23`, bobcheck
-    **PASS 134**). What stands past the pin is live game work, not polish:
-    the wall is **L24** (pulppul×3 + monsta×2 + zenchan×2) — six byte-identical
-    monsta@877t deaths, one trap / no pops each — and `scripts/probe-bbcensus.mjs`
-    is the instrument that measures it; the #7607 checkpoint comments
-    (7786631819 door-jump, 7787169208 seam 3 + diagnosis, 7787844612 the wall
-    broken) carry the measured trail.
+    t=709, **levelClear t=975** (the census pin read `levelsCleared >= 23`
+    then); the #7607 checkpoint comments (7786631819 door-jump, 7787169208
+    seam 3 + diagnosis, 7787844612 the wall broken) carry the measured trail.
+    **Stage 9 answered the L24 climb** (#8253) — the wall stage 8 named, and
+    this bullet once mis-described it: the family was six byte-identical
+    **monsta@1233t** deaths (traps=3 / pops=2 each — the old text's "monsta@877,
+    one trap / no pops" was never what the census measured; #8242's stale
+    bullet, corrected here). The shape was the one stage 6 predicted: the
+    pilot traps a pulppul at 644t, the bubble rides to the ceiling while two
+    hot monsta converge on the wall-pinned AIRBORNE pilot — but the kill
+    mechanism was the dodge's own price: the drift was priced on a landing+48
+    projection, and the cold-row walker near the drift's ACTUAL landing was
+    invisible to that price, so the pilot dodge-fell past row 12's right edge
+    onto the floor monsta (the drift landing sat 16px from it). The law yields
+    the dodge at LANDING time: an effOver pre-filter drops drift that
+    overshoots the priced span, the drift is rolled out in the real sim (pure
+    horizontal away from t0, ≤ 90 ticks), and a cold-row walker within 18px of
+    the drift landing AT landing (or a rollout death) sets `dodgeYields` — the
+    pilot keeps the ballistic straight fall and lands row 12 col 11, inside
+    the row's span. The +48 projection is gone: it was the sole cause of all
+    five perturbed fires (every perturbing fire had dNear ≥ 23.8; the L24
+    discriminator is 16.2). Measured on seed 0: **24 clears / 6 deaths**,
+    score **229900** (was 217200); the L24 family collapses 6 deaths → **1
+    clear** (**C2324**, maxSil=87) and L1–L23 is byte-identical (census pin
+    `levelsCleared >= 24`, bobcheck **PASS 134**). The wall moves to **L25**
+    (zenchan@2369 ×6 — the deep-cave frontier, the next law);
+    `scripts/probe-bbcensus.mjs` is the instrument that measures it.
 3. Caves 1–20 are hand-authored rooms (cave 1 the arcade's round-1 cave;
    caves 2–10 the first authored slice, #7378 bullet 3 — signature layouts:
    the throne, the cross beam, the staggered climb, the bridge, the twin

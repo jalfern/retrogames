@@ -685,7 +685,6 @@ function bfsPath(gs, sr, sc, tr, tc) {
 // snap-down and died the level (census L3 C4224→game-over). There the full
 // graph's drop IS the priced truth.
 function bfsPathRow(lv, r, pc, tc) {
-    if (globalThis.process?.env?.BB_NOLAW) return null // TEMP A/B: disable the same-row walk law
     if (!stand(lv, r, pc)) return null
     if (pc === tc) return []
     const start = r * 100 + pc, goal = r * 100 + tc
@@ -748,11 +747,6 @@ export function decide(gs, idx = 0) {
     const pr = clamp(rowFeet(p.y + 8), 1, FLOOR_ROW)
     const pc = clamp(Math.floor(p.x / CELL), 0, COLS - 1)
     const free = gs.enemies.filter((e) => e.state !== 'trap')
-    // TEMP TTAG (#8253 diagnosis): env-gated tactic-ownership trace, Node-only.
-    // REMOVE before ship.
-    const tt = (tag) => {
-        if (globalThis.process?.env?.BB_TTAG) console.error(`TTAG t=${gs.levelT} L${gs.level} ${tag} p=(${p.x.toFixed(1)},${p.y.toFixed(1)}) g=${p.onGround ? 1 : 0} pr=${pr} pc=${pc}`)
-    }
 
     // The dip danger for this tick (#7335), computed once: 1b's flight has no
     // boss-safe scan, 1c's reposition must not climb into a loaded dip, and
@@ -883,16 +877,14 @@ export function decide(gs, idx = 0) {
                 // re-derived every tick.
                 if (!threatened && !dipDanger) {
                     const pl = hunt.plan
-                    if (pl.jump) { tt('1b-jump'); inp.up = true; return inp }
+                    if (pl.jump) { inp.up = true; return inp }
                     if (!p.onGround) {
                         if (pl.fireIn === 0) {
                             if (pl.dir > 0) inp.right = true
                             else if (pl.dir < 0) inp.left = true
                             inp.fire = true
-                            tt('1b-fire')
                             return inp
                         }
-                        tt('1b-hold')
                         return inp // hold the arc — vertical, no drift — until the fire tick
                     }
                 }
@@ -1271,6 +1263,101 @@ export function decide(gs, idx = 0) {
             && near.every((n) => n.state === 'walk' && Math.abs(n.y - p.y) >= 13)
             && climbTarget(gs, pr, pc, ride)) {
             dodgeYields = true
+        }
+    }
+    // THE FALL-LANDING YIELD (#8253). Measured L24 t=1124: the drop law had
+    // priced the clear-column drop — lr=12, thr=0 (walker-clear) at col 11 —
+    // but the dodge owned the frame (zenchan a row-10 walker 30px left, dy 32,
+    // a PHANTOM: the pilot falls through row-10's gap at col 11 and lands on
+    // row 12, BELOW the walker's span row) and its distance roll picked the
+    // R-drift (s91) over the straight drop (D, s78) — horizontal distance beats
+    // row separation in the score. The drift carried the pilot x=176→208 across
+    // the whole fall, MISSING row 12's platform and landing the floor (y=216)
+    // where monsta patrolled — the floor-corner → monsta@1233 death family.
+    // The yield: a FALLING pilot (vy>0) whose first standable row below is
+    // walker-clear at the landing projection keeps the dodge off, so the steer's
+    // straight drop is honored and the pilot lands on the priced row. The price
+    // is the drop guard's own (2097-2140), tick-for-tick, so the yield fires
+    // exactly when the drop law would drop; a threatened landing keeps the dodge
+    // (the ledge hold / 6b-drift answer). Grounded frames are untouched (the
+    // shuffle and the ledge hold own those), and a float threat is not priced
+    // here any more than the drop guard prices it.
+    if (!dodgeYields && near.length && !p.onGround && (p.vy || 0) > 0) {
+        let lr = FLOOR_ROW
+        for (let r2 = pr + 1; r2 <= FLOOR_ROW; r2++) if (stand(gs.lv, r2, pc)) { lr = r2; break }
+        const landY = platTop(lr) - 8
+        const targetX = pc * CELL + 8
+        let fy = p.y, fvy = Math.max(0, p.vy || 0), ft = 0
+        while (fy < landY && ft < 64) { fvy = Math.min(3.6, fvy + 0.22); fy += fvy; ft++ }
+        const drift = ft * CFG.walkSpd // the drift the dodge's distance roll would carry
+        ft += 3
+        let clear = true
+        for (const w of free) {
+            if (w.state !== 'walk' || !w.span || w.span.row !== lr) continue
+            let sp = w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
+            if (w.snail) sp = 0.3
+            sp *= w.angry ? 1.6 : 1
+            const isHot = w.kind === 'monsta' && w.hot && !w.snail
+            const wlo = w.span.c0 * CELL + HALF, whi = w.span.c1 * CELL + HALF
+            const px = isHot ? clamp(targetX, wlo, whi) : w.x + w.dir * sp * ft
+            if (Math.abs(px - targetX) < 26) { clear = false; break }
+        }
+        if (clear) {
+            // THE DIRECTION-AWARE OVERSHOOT PRE-FILTER (#8253). The dodge's
+            // distance roll drifts the pilot AWAY from the nearest threat; that
+            // drift is only a candidate for the yield when it carries the pilot
+            // off the priced landing span. A drift that stays on the platform
+            // is the dodge's to make (the landing is safe either way), so the
+            // yield stands down and the common falls keep their dodge.
+            const pl2 = lr === FLOOR_ROW ? { c0: 0, c1: COLS - 1 } : gs.lv.platforms.find((q) => q.row === lr && pc >= q.c0 && pc <= q.c1)
+            const sc0 = pl2 ? pl2.c0 : 0, sc1 = pl2 ? pl2.c1 : COLS - 1
+            const overR = targetX + drift > sc1 * CELL + 16
+            const overL = targetX - drift < sc0 * CELL
+            const t0 = near.slice().sort((a, b2) => Math.abs(a.x - p.x) - Math.abs(b2.x - p.x))[0]
+            const effOver = !!t0 && ((t0.x < p.x && overR) || (t0.x > p.x && overL))
+            // THE ROLLOUT PRICES THE LANDING (#8253). effOver alone is too
+            // blind: measured, the overshoot gate fired 730×/census and broke
+            // the L14 opening (564 fires — its L-drift landing is safe and the
+            // baseline clears; the gate yielded the frame anyway). The
+            // discriminator is WHERE the overshoot lands, so the flight is
+            // rolled on the REAL sim (the _cj idiom): the drift input is the
+            // one the dodge's distance roll would pick — away from t0 in x
+            // (measured picks: L24 t=1124 R s91 every tick of the fall; L13
+            // opening L s178-186) — and the landing is priced AT LANDING
+            // TIME: a cold walker standing within the hit span (18px) of the
+            // drift landing kills the pilot, and the yield stands up so the
+            // straight fall takes the priced row. No projection: measured, a
+            // landing+48 window fired 86×/census where the baseline dance
+            // escaped (the L8/L11/L14/L22 census perturbations — every one of
+            // those fires had its nearest walker ≥23.8px away at landing),
+            // while the L24 discriminator is the floor monsta 16px away AT
+            // the drift landing. A drift that lands clear keeps the dodge:
+            // the baseline dance is byte-identical wherever the landing is
+            // honest.
+            let dDead = false, dLand = false, dThreat = false
+            let dRow = -1, dX = 0
+            if (effOver && t0) {
+                const dirR = t0.x < p.x
+                const dinp = { left: !dirR, right: dirR, up: false, down: false, fire: false }
+                const c = clone(gs)
+                for (let k = 0; k < 90; k++) {
+                    step(c, c.players.map((_, i2) => (i2 === idx ? dinp : null)))
+                    const cp = c.players[idx]
+                    if (!cp || cp.deadT > 0 || c.end) { dDead = true; break }
+                    if (cp.onGround) { dLand = true; dRow = clamp(rowFeet(cp.y + 8), 1, FLOOR_ROW); dX = cp.x; break }
+                }
+                if (dLand) {
+                    for (const w of c.enemies) {
+                        if (w.state !== 'walk' || !w.span || w.span.row !== dRow) continue
+                        if (w.kind === 'hot' || w.kind === 'vel') continue
+                        // AT-landing price: a cold walker inside the hit
+                        // span at the landing kills the pilot (see above —
+                        // no projection).
+                        if (Math.abs(w.x - dX) <= 18) { dThreat = true; break }
+                    }
+                }
+            }
+            if (dDead || dThreat) dodgeYields = true
         }
     }
     if (near.length && !dodgeYields) {
@@ -1754,7 +1841,8 @@ export function decide(gs, idx = 0) {
     // (1c) owns the boss; the roster keeps the engage.
     const engage = free.filter((x) => x.kind !== 'boss')
     if (engage.length) {
-        const e = engage.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
+        const byDist = engage.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))
+        const e = byDist[0]
         const targetRow = e.state === 'walk' ? clamp(e.span.row, 1, FLOOR_ROW) : e.state === 'float' ? floatRow(gs.lv, e.y) : clamp(rowFeet(e.y + 8), 1, FLOOR_ROW)
         // fire whenever roughly aligned horizontally — but only ON THE GROUND:
         // a bubble blown mid-fall/mid-jump sails at the wrong height, never
@@ -1763,7 +1851,34 @@ export function decide(gs, idx = 0) {
         // re-fire AND its own max-size body shoves the pilot back (sim.js
         // walk-block) — the pilot stood on L2's floor row for 5000 ticks
         // firing nothing while four floor zen-chans went unpopped (#7117).
-        if (p.onGround && Math.abs(e.y - p.y) < 14 && Math.abs(e.x - p.x) < 130 && !gs.bubbles.some((b) => b.owner === p.id)) {
+        // THE ROW-LOCKED HUNTER LAWS (#8253 A+B). Measured L24 t=937-1061:
+        // a row-8 pilot on the door shelf, the hot monsta hunter pinned 80px
+        // BELOW it on the floor — outside the fire band (un-fireable: dy 80),
+        // outside seam-2's row alignment (never opens), and the drop guard
+        // holding the ledge because the hunter's span-clamped price owns every
+        // landing column. The engage then deadlocked twice over: the geometry
+        // gate read the NEAREST enemy (a row-10 monsta, dy 32, unfireable) and
+        // vetoed the fire even with a pulppul floater 82px off IN the band
+        // (law B); and the #7607 identity veto refused any non-hunter gift
+        // while that hunter lived — a hunter on ANOTHER row is pinned to its
+        // span row (sim.js) and cannot close a row-band fight, it can only
+        // wait (law A). Both laws arm ONLY in that configuration — a hot
+        // hunter outside |dy|<14 — so every hunter-less cave and every
+        // in-lane convergence (L23's fight, #7607's whole census line) keep
+        // their old behavior by construction. Law B: the fire reads the
+        // nearest enemy that PASSES the geometry gate (the nearest keeps
+        // owning targetRow and the steer). Law A: the identity veto yields to
+        // the PRICE — the corridor is still rolled on the real sim, because a
+        // row-band overlap from an adjacent row can cross the flight (the
+        // deflect risk is the price's job, not the identity's).
+        const hunterLocked = !!hunter && Math.abs(hunter.y - p.y) >= 14
+        const fireable = (x) => p.onGround && Math.abs(x.y - p.y) < 14 && Math.abs(x.x - p.x) < 130
+        let ef = e
+        if (hunterLocked && !fireable(e)) {
+            const alt = byDist.find(fireable)
+            if (alt) ef = alt
+        }
+        if (fireable(ef) && !gs.bubbles.some((b) => b.owner === p.id)) {
             // While the hot hunter converges the engage's gift is priced too
             // (#7607 stage 8 — the L23 deflect re-arms here: the nearest
             // walker was moving AWAY and a second one behind it crossed the
@@ -1779,8 +1894,13 @@ export function decide(gs, idx = 0) {
             // hunter's gift and re-prices the corridor every tick; the
             // engage holds until the geometry frees it. Only the hunter
             // itself, priced, may fire through the convergence.
-            const gift = { left: e.x < p.x, right: e.x > p.x, up: false, down: false, fire: true }
-            if (!hunter || (e.id === hunter.id && firePricesHit(gs, idx, gift, e.id))) {
+            // (law A's gate, below: row-locked hunter → the price alone
+            // guards the gift; hunter absent or in-lane → #7607 stands.)
+            const gift = { left: ef.x < p.x, right: ef.x > p.x, up: false, down: false, fire: true }
+            const fireOk = !hunter
+                || (!hunterLocked && ef.id === hunter.id && firePricesHit(gs, idx, gift, ef.id))
+                || (hunterLocked && firePricesHit(gs, idx, gift, ef.id))
+            if (fireOk) {
                 inp.right = gift.right
                 inp.left = gift.left
                 inp.fire = true
@@ -2224,7 +2344,6 @@ function steer(gs, p, pr, pc, tr, tc, inp) {
     if (path && path.length && p.onGround && pr === tr && Math.floor(path[0] / 100) > pr) {
         const rowPath = bfsPathRow(gs.lv, pr, pc, tc)
         if (rowPath) {
-            if (globalThis.process?.env?.BB_LAWFIRE) console.error(`LAWFIRE L${gs.level} t=${gs.levelT} pr=${pr} pc=${pc} tr=${tr} tc=${tc} full0=${path[0]} row0=${rowPath[0]} len=${path.length}->${rowPath.length}`)
             path = rowPath
         }
     }
