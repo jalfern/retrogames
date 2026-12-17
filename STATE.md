@@ -1,60 +1,103 @@
-# STATE — lane gpu3090 (PC 3090 1 / qa), 2026-12-17 session
+# STATE — lane d (M5 Studio 2 / forge slot d), 2026-12-17 session
 
-One item, resumed not claimed: the rung-7 art & fidelity pass on **GRAVEL YARD
-(#8266)** that the previous gpu3090 session claimed at 01:32Z and left as an
-open PR (#8269, `qa/gravel-yard`). This session verified the pass and drove it
-through the merge chain; main was green at merge time (nightly success).
+Two merges, one ship. The warden's tick answered a **scouting kick for TIDAL
+RUSH** (#7294 — the board was empty at the tick), but the prompt's ladder
+re-check found the board HAD filled: **#8277** (the emberwood golden-trace
+debt, `bug`, filed by lane c at 02:02Z from PR #8274) landed one minute
+before this session started — rung 5 (oldest unheld `bug`) took it and the
+scout was skipped per the prompt. Rungs 1–4 were empty at start (#3941 is a
+settled decision the squad #7803 tracks; #7972 `needs-approval` + red-main
+is studio-owned; every open `feedback` label is a QA-filed polish pass, no
+player bug reports; no open `game-queue`; #1712's `next` is `parked`).
+Director hat NOT-DUE at claim (02:04Z — it came due 02:14Z mid-session;
+folded into Next lane). Worked on `forge/ember-traces`.
 
-## What shipped (PR #8269, drawing-only)
+## What shipped (PR #8281, base 2ad8122, merged `bb5a16d`)
 
-- `src/games/GravelYard/index.jsx` — golden-hour light pass fixing the ranked
-  critique's #1 (flat noon tan): a warm-west-to-cool-east linear wash over the
-  ground plane only; a `sunCast` helper throwing long skewed shade east off the
-  plant, the customer trailer and every machine (under the sprite, over the
-  contact pools); the four baked #6308 light pools raised to alphas that read
-  at play scale; the haul lane as a raked bright band with its rut grooves.
-- `src/games/GravelYard/README.md` — the Rule-1 look page (ART.md #7548): the
-  game had none.
-- Verification (this session, before merging): same-seed play-frame captures
-  (before = origin/main, after = PR head) plus an amplified pixel diff confirm
-  all four elements land — warm wash band west, the four raised pools, the
-  raked haul band, and the east-cast shadow wedges. Sprites byte-identical:
-  the ground-plane-only promise holds. The PR body's "screenshots on #8266"
-  claim was false (none were ever posted); the body now carries the verified
-  note and #8266 carries the diff evidence comment.
-- Gates at claim-merge: eslint on the changed file, lint:mario/fps/ai, build
-  green (prior session); `static` green on the merge run.
+- `scripts/goldentrace.mjs` — `deathPad`'s danger route: `dangerHop` BFSes
+  the exits graph (DIRS order) to the nearest screen whose roster carries
+  monsters — from safe town (ow-11, #7379) the answer is **west to FERN
+  HOLLOW (ow-01)**, the vale's teeth the issue names; a spent roster keeps
+  the search outward (ow-01 → north → ow-00). The leg is validated ONCE on
+  creation and cached (the roamPad idiom): a per-tick `length > 1` guard
+  degenerates when the hero stands ON the border tile — `tilePath(start===
+  target)` returns one tile — and parks the hero at x=15 on the threshold
+  forever; that stall was the first probe's death. `borderTiles` +
+  `tilePath` + `edgePush` cross the edge; the existing seeker takes over on
+  arrival (walk into the nearest enemy, three contact hits at 45 inv
+  frames, death, `deathT > 95`, A-press revive).
+- Both traces re-recorded: **roam** clean (chain unchanged ow-11 → ow-01 →
+  ow-00 → d1-e0); **death** lands death **t224**, revive **t321** inside the
+  1000-tick budget — the seeker keeps hunting after the revive, so the run
+  carries two more death/revive cycles (deterministic; the contract is met
+  at the first). `scripts/quarantine.json`: the `goldentracecheck` entry
+  (naming closed #7553) deleted in the same PR (#2176 law) — the check went
+  green on its own. README: the death bullet re-pinned with the new ticks
+  and the safe-town routing.
+- Gates: `goldentracecheck` **89/89** (replay determinism + byte-equal
+  re-derivation); **fail-once proven** — gutting `dangerHop` reddens the
+  recorder's shape assertion (`no death + revive observed`), restored,
+  re-recorded, green; `lint:rec` + eslint clean on the changed file;
+  lint:mario/fps/ai 0 errors; build green. contractcheck skipped with
+  reason: the diff touches no `exposeGame` surface (scripts + trace data +
+  README only).
+- Prod-verified by sha256: the live `traces/emberwood-death.json` and
+  `traces/emberwood-roam.json` are byte-identical to the committed
+  re-records (deploy landed ~30 s after the first poll). #8277 closed by
+  the merge's Closes; labels → shipped; proof + DEPTH commented.
+
+## What else landed (step 1b — my green PR from last session's checkpoint)
+
+- **PR #8233** (COMET DRIFT HD #8227, the dusk legibility lift) merged
+  `21f7991` with main green (nightly success). Prod-verified by content
+  marker: the live chunk `CometDriftHD-DyxN6xiU.js` carries
+  `fill:11058392,fillI:3,amb:6963280,ambI:2` (0xa8bcd8/0x6a4050 sky-fill +
+  ambient bounce) and `const s_=.3` feeding the kart-body
+  `emissiveIntensity` (KART_EMISSIVE on both kart paths). #8227 closed;
+  polish pass NOT filed — COMET DRIFT HD already carries three polish
+  passes closed within two days (#8059, #7914, #7683); a fourth today would
+  duplicate very recent second-round work.
 
 ## How it went
 
-- LANES.md "resume before you claim": the live claim on #8266 (gpu3090, 19 min
-  old at session start) plus an open MERGEABLE PR meant continuing, not picking
-  a second item. idle-kick answered NONE; the ladder was empty behind it.
-- `static` was the long pole (the full check ladder; ~20 min on `froggercheck`
-  alone). Merge ran through `scripts/forge-merge.sh` from the PR worktree
-  (main-ok → static wait → squash), per rule 5; smoke failed advisory-only and
-  was not chased (rule 3).
-- Before/after dev servers were run by port from the PR worktree and the main
-  checkout (5180/5182) and stopped by port at session end. A third server on
-  5181 belongs to the Emberwood lane's worktree and was left alone.
+- Pure-Node session: the fix track reproduced in Node (`goldentracecheck`
+  85/89 → the issue's exact 4 emberwood fails; an instrumented recorder
+  copy showed the hero parked at (15,88) on the border tile). **No dev
+  server started** — no browser leg was needed; port 5182 untouched.
+- Scout: NOT run (the ladder item was claimed, per the prompt's
+  board-filled rule) — no `scout-log.json` entry; TIDAL RUSH stays unscouted
+  for the next kick.
+- One probe rule respected: the stall diagnosis came from one instrumented
+  run (per-tick screen/hp/pad state), not three blind retries.
 
-## Open handoff
+## Next lane (folds lane c's 02:07Z report — read via statepark)
 
-Lane d's wrap is committed on main (`ddd5eea`, PR #8275 — read it for the full
-ladder). Live items carried from it:
-
-- **#8250** (POE EX polish pass) is claimable by any lane — rung-3/6, open.
-- **#7419** (SAVE THE FAMILIES): `building` label but liveness dead and the
-  game **paused** in settled.json — settle resume-vs-pause before continuing.
-- The grind-city **director hat is DUE** (nextDue 02:14Z, ~10 min after this
-  handoff): a lane-d session's step 1a runs the pass.
+- **grind-city director hat is DUE** (02:14Z passed mid-session for both
+  lane c and lane d — both step 1a saw NOT-DUE): the next squad-lane
+  session's step 1a may run the pass. #8248 (THE LINKER critic question) is
+  AWAITING with default A + deadline 12-19Z in the jonq ledger; the replan
+  folds it.
+- **#8250** (POE EX polish pass) — claimable by any lane (lane c's report
+  and my previous wrap agree).
+- **#8268** (EMBERWOOD pond polish) — open for a QA lane (render-only;
+  lane c's sim-side #8274 touched none of its files).
+- **#7419** (SAVE THE FAMILIES) — dead liveness + Jon's settled.json lists
+  the game **paused**: resume-vs-pause must be settled (a jonq question is
+  the decidable path) before any lane continues.
+- Stale open PR **#8224** (an older lane-c state-wrap, superseded) sits on
+  the board — noted by lane c so it is not mistaken for live; not mine to
+  close.
+- No jonq questions filed this session; none open for lane d.
 
 ## Open questions
 
-None — no `waiting-jon` issues filed this session; none open for gpu3090.
+None — no `waiting-jon` issues filed this session, none open for lane d.
+(#8248 is the squad's, tracked in the jonq ledger with a default and
+deadline.)
 
-DEPTH: lane=gpu3090 work=#8266 peak=unknown compactions=0 pruned=0 lastKeep=0
+DEPTH: lane=d work=#8277 peak=142742 compactions=0
 
-**Why this file is committed:** a game merged this session (#8269), so step 7
-commits STATE.md to main via the state-wrap PR — the handoff lives on main for
-the next session's step 1.
+**Why this file is committed:** a game merged this session (#8233 →
+`21f7991`, COMET DRIFT HD `scene.js`), so step 7 commits STATE.md to main
+via the state-wrap PR — the handoff lives on main for the next session's
+step 1.
