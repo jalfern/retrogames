@@ -996,15 +996,22 @@ settle into the stone); restoring greens the suite.
   brain, the living surface, the reflection answering the leap and the
   splash on the catch. What is still ahead is the interior rooms themselves
   — the palace's inside courts, the water's deeper homes.
-- **The music bed is per-court, not the full score.** Each court now runs its
-  own bed (`music.js`: the dungeon drip for the middles, the throne bed for
-  the last court), the vizier's bed woke with him (stage 5 slice 1:
-  `trackFor`'s vizier law — `popJaffar` while Jaffar stands alive between the
-  prince and the door, the throne bed once he falls), the lair's chase woke
-  with the shadow (#8276: `trackFor`'s chase law — `popChase` while the
-  shadow hunts the merge court, its bass the lead re-enacted an octave down
-  one step late), and the hour's tempo tightens the step as the sand runs out
-  (`stepFor`). The bed ducks under the sword clash (#7595's held layback).
+- **The music bed is per-court, not the full score — CLOSED (#8431).** The
+  full score landed: every court between the dungeon and the throne wears a
+  bed of its own (`music.js`'s `COURT_BEDS`, seated by `trackFor` — the moon
+  terrace's air, the guard post's march, the hall of glass's shimmer, the
+  spike walk's tiptoe, the broken span's fragile leaps, the lair's dread,
+  the princess's mouse's scurry, the chomper's pacing, the guards' gallery's
+  paired taps, the no-escape press), each composed in the dungeon's own
+  Hijaz mode and pinned to it. The night court keeps the dungeon drip (the
+  run's home voice) and the throne room keeps the throne; the vizier's bed
+  woke with him (stage 5 slice 1: `trackFor`'s vizier law — `popJaffar`
+  while Jaffar stands alive between the prince and the door, the throne bed
+  once he falls), the lair's chase woke with the shadow (#8276: `trackFor`'s
+  chase law — `popChase` while the shadow hunts the merge court, its bass the
+  lead re-enacted an octave down one step late), and the hour's tempo
+  tightens the step as the sand runs out (`stepFor`). The bed ducks under
+  the sword clash (#7595's held layback).
 - **The climb-over's corner sweep — CLOSED (#8221).** The tuck-and-swing
   landed: the body pulls in clear of the face, rises beside the column and
   swings over the corner above the stone — the ledge is never intersected

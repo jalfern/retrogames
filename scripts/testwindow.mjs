@@ -62,7 +62,18 @@ const recordPath = has('--record') ? arg('--record') : (reg.recordFile || '/tmp/
 const depthLogPath = arg('--depth-log', process.env.DEPTH_LOG || DEPTH_LOG_DEFAULT)
 
 // --- small IO helpers ---------------------------------------------------------
-const sh = (script) => execFileSync('/bin/zsh', ['-c', script], { encoding: 'utf8', timeout: 120000 })
+// The registry's machine commands run in zsh where zsh exists (every lane
+// machine is a Mac — the warden's production shell); the CI ubuntu runners
+// have NO zsh, so a hardcoded /bin/zsh dies ENOENT there and reddened the
+// night (#8419, nightly 50096394634) — fall back to bash, the same
+// detection lanecheck.mjs uses since its own first zsh-less red run. The
+// check's sandbox fixture commands are POSIX (they run on CI); the real
+// registry commands (zsh-specific `print -r --`) only ever run on the Macs
+// that have zsh.
+const SHELL = (() => {
+    try { execFileSync('zsh', ['-c', 'true'], { stdio: 'ignore', timeout: 5000 }); return 'zsh' } catch { return 'bash' }
+})()
+const sh = (script) => execFileSync(SHELL, ['-c', script], { encoding: 'utf8', timeout: 120000 })
 const runCmds = (cmds) => (cmds || []).map((c) => sh(c))
 const pidAlive = (pid) => {
     if (!pid) return false

@@ -34,7 +34,7 @@ import { makeGame, step, cloneGame, stateHash, clockText, isSolid, chompDown, du
 import { makeDemo, demoInput } from '../src/games/PrinceOfPersiaEx/planner.js'
 import { makeAnim, stepAnim, sampleClip, CLIPS, JOINTS } from '../src/games/PrinceOfPersiaEx/anim.js'
 import { LEVELS, LEVEL_COUNT, ROOM_W, parse } from '../src/games/PrinceOfPersiaEx/levels.js'
-import { trackFor, stepFor, PRESSURE_MIN, PRESSURE_RISER, FINAL_MIN, FINAL_RISER, duelHold, DUEL_DUCK, DUEL_CUES, DUEL_HELD } from '../src/games/PrinceOfPersiaEx/music.js'
+import { trackFor, stepFor, COURT_BEDS, PRESSURE_MIN, PRESSURE_RISER, FINAL_MIN, FINAL_RISER, duelHold, DUEL_DUCK, DUEL_CUES, DUEL_HELD } from '../src/games/PrinceOfPersiaEx/music.js'
 import { makeCloth, stepCloth, topPinned, COLS, ROWS, BAND_H, restWidth } from '../src/games/PrinceOfPersiaEx/cloth.js'
 import { MUSIC } from '../src/utils/AudioController.js'
 
@@ -1581,17 +1581,22 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 // ---- 11. the music spine: the bed and the hour's tempo (#7573) -------------------
 {
     const mk = (levelIndex, status = 'play') => ({ levelIndex, status })
-    // every court but the last runs under the dungeon drip; the run's last
-    // court — the palace's interior, the run's climax — answers the throne bed
-    for (let i = 0; i < LEVEL_COUNT - 1; i++) ok(`court ${i} wants the dungeon bed`, trackFor(mk(i)) === 'pop')
+    // #8431: the full score — every court wears its own bed; the night court
+    // keeps the dungeon drip (the run's home voice), the middles answer their
+    // own place, and the run's last court — the palace's interior, the run's
+    // climax — answers the throne bed
+    for (let i = 0; i < LEVEL_COUNT - 1; i++) ok(`court ${i} wants its own bed`, trackFor(mk(i)) === COURT_BEDS[i])
     ok('the last court wants the throne bed', trackFor(mk(LEVEL_COUNT - 1)) === 'popThrone')
+    // the score's shape: twelve courts, twelve distinct beds — no court
+    // doubled, no bed orphaned
+    ok('the score seats a distinct bed per court', new Set([...COURT_BEDS, 'popThrone']).size === LEVEL_COUNT)
     // the original drops to silence when you die; the fanfare outranks the bed
     ok('death is silent', trackFor(mk(0, 'dying')) === null)
     ok('the end cards are silent', trackFor(mk(2, 'won')) === null && trackFor(mk(2, 'lost')) === null)
     ok('no game is silent', trackFor(null) === null)
     // the clear countdown runs over the bed, not under silence — the next
     // court's bed seats when the sim advances
-    ok('the clear countdown keeps the bed', trackFor(mk(1, 'clear')) === 'pop')
+    ok('the clear countdown keeps the bed', trackFor(mk(1, 'clear')) === 'popMoon')
     // the brother's #326-5 ladder on the same clock scale: base until five
     // minutes remain, tighter under them, fastest in the last minute
     // (boundaries inclusive)
@@ -1603,26 +1608,43 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     ok('the last second is the fastest', stepFor(0, base) === base * FINAL_RISER)
     // the map names beds the synth engine must actually hold — a renamed bed
     // would make startMusic no-op into silence (the brother's S4, EX's cut)
-    ok('the beds the map names live in the synth engine', ['pop', 'popThrone', 'popChase'].every((t) => t in MUSIC))
+    ok('the beds the map names live in the synth engine',
+        [...COURT_BEDS, 'popThrone', 'popJaffar', 'popChase'].every((t) => t in MUSIC))
     ok('the throne bed runs tighter than the dungeon drip', MUSIC.popThrone.step < MUSIC.pop.step)
+    // #8431: the new beds never leave the mode they were composed in — D Eb
+    // F# G A Bb C# (pitch classes 2 3 6 7 9 10 1). The old beds are history
+    // (popChase's B-natural shipped before this law); the score's new voices
+    // are pinned to the mode from the first note.
+    const HIJAZ = new Set([1, 2, 3, 6, 7, 9, 10])
+    const newBeds = COURT_BEDS.filter((b) => b !== 'pop')
+    ok('the new beds never leave the Hijaz mode', newBeds.length === 10 && newBeds.every((b) =>
+        MUSIC[b].lead.concat(MUSIC[b].bass).every((n) => n === 0 || HIJAZ.has(n % 12))))
+    // and every voice of a bed shares one length — the engine indexes lead,
+    // bass and perc by the lead's step; a short voice would silently rest
+    ok("every new bed's voices share one length", newBeds.every((b) =>
+        MUSIC[b].lead.length === MUSIC[b].bass.length
+        && MUSIC[b].lead.length === MUSIC[b].perc.length && MUSIC[b].lead.length > 0))
+    // the vizier keeps the fastest pulse in the palace: no new bed outruns
+    // his grind — scurry and press are quickness, not his anxiety
+    ok('no new bed outruns the vizier', newBeds.every((b) => MUSIC[b].step > MUSIC.popJaffar.step))
     // #8276: the lair's chase gets a voice of its own — the merge court's bed
-    // is the drip while the shadow seeps, the chase bed once it wakes, and the
-    // drip again after the merge folds it away
+    // is the lair's own (#8431) while the shadow seeps, the chase bed once it
+    // wakes, and the lair's bed again after the merge folds it away
     const lairAt = (tick, shadow, over = {}) => ({
         levelIndex: LEVELS.findIndex((l) => l.merge), status: 'play', tick,
         level: { merge: true }, guards: [], p: { x: 0 }, room: 0, shadow, ...over,
     })
-    ok('the seep-in window keeps the lair on the drip',
-        trackFor(lairAt(100, { dead: false, bornAt: 0 })) === 'pop')
+    ok('the seep-in window keeps the lair on its bed',
+        trackFor(lairAt(100, { dead: false, bornAt: 0 })) === 'popLair')
     ok('the delay tick itself is still seeped in',
-        trackFor(lairAt(CFG.SHADOW_DELAY, { dead: false, bornAt: 0 })) === 'pop')
+        trackFor(lairAt(CFG.SHADOW_DELAY, { dead: false, bornAt: 0 })) === 'popLair')
     ok('the shadow wakes on the tick past the delay',
         trackFor(lairAt(CFG.SHADOW_DELAY + 1, { dead: false, bornAt: 0 })) === 'popChase')
     ok('the awakened shadow pulls the lair into the chase',
         trackFor(lairAt(300, { dead: false, bornAt: 0 })) === 'popChase')
-    ok('the merge hands the lair back to the drip',
-        trackFor(lairAt(300, { dead: true, bornAt: 0, dieWhy: 'merge' })) === 'pop')
-    ok('a lair without its shadow keeps the drip', trackFor(lairAt(300, null)) === 'pop')
+    ok('the merge hands the lair back to its bed',
+        trackFor(lairAt(300, { dead: true, bornAt: 0, dieWhy: 'merge' })) === 'popLair')
+    ok('a lair without its shadow keeps its bed', trackFor(lairAt(300, null)) === 'popLair')
     ok("the vizier's laugh still outranks the chase", trackFor(lairAt(300, { dead: false, bornAt: 0 }, {
         guards: [{ dead: false, boss: true, room: 0, x: 100 }], p: { x: 150 },
     })) === 'popJaffar')
