@@ -228,16 +228,29 @@ const stub = join(dir, 'gh-stub');
 // bash closes the expansion at the first `}` inside the default and appends
 // the rest, corrupting the value whenever the env IS set (the JSON.parse
 // failure would then fail-open every gate case into a false ALLOW).
+// GH_STUB_ISSUES (a JSON array of issues) makes the --paginate branch apply
+// the REAL --jq filter squadgate passes (via jq) to the fixture list, so the
+// tests prove the filter itself (#8255), not a pre-baked count. Without it,
+// the branch echoes GH_STUB_SHELF as before.
 writeFileSync(stub, `#!/bin/bash
-# squadcheck fixture gh: issue JSON for reads, a count for the shelf query.
+# squadcheck fixture gh: issue JSON for reads, a count (or real-filtered list) for the shelf query.
 if [[ "\${GH_STUB_FAIL:-0}" == 1 ]]; then exit 1; fi
-if [[ "$*" == *--paginate* ]]; then echo "\${GH_STUB_SHELF:-0}"; exit 0; fi
+if [[ "$*" == *--paginate* ]]; then
+  if [[ -n "\${GH_STUB_ISSUES:-}" ]]; then
+    F=""; P=""
+    for A in "$@"; do [[ "$P" == "--jq" ]] && F="$A"; P="$A"; done
+    if [[ -z "$F" ]] || ! command -v jq >/dev/null 2>&1; then exit 1; fi
+    printf '%s' "\$GH_STUB_ISSUES" | jq "$F" || exit 1
+    exit 0
+  fi
+  echo "\${GH_STUB_SHELF:-0}"; exit 0
+fi
 ISSUE="\${GH_STUB_ISSUE:-}"
 if [[ -z "\$ISSUE" ]]; then ISSUE='{"title":"x","labels":[]}'; fi
 printf '%s' "\$ISSUE"
 `);
 chmodSync(stub, 0o755);
-const gate = (lane, issueObj, { shelfCount = 0, fail = false, squads = squadsDir } = {}) => {
+const gate = (lane, issueObj, { shelfCount = 0, fail = false, squads = squadsDir, issues = null } = {}) => {
     const r = spawnSync(process.execPath,
         [join(ROOT, 'scripts', 'squadgate.mjs'), String(issueObj.number), lane, '--squads', squads],
         {
@@ -246,6 +259,7 @@ const gate = (lane, issueObj, { shelfCount = 0, fail = false, squads = squadsDir
                 ...process.env, GH: stub,
                 GH_STUB_ISSUE: JSON.stringify({ title: issueObj.title, labels: issueObj.labels.map((l) => l.name) }),
                 GH_STUB_SHELF: String(shelfCount), GH_STUB_FAIL: fail ? '1' : '0',
+                GH_STUB_ISSUES: issues ? JSON.stringify(issues) : '',
             },
         });
     return `${r.stdout || ''}`.trim();
@@ -258,6 +272,24 @@ ok(gate('e', squadFbTitle) === 'ALLOW', 'gate rule 1: a squad lane claims the ti
 ok(gate('a', plainFb, { shelfCount: 1 }) === 'ALLOW', 'gate rule 2: an outside lane on plain work');
 ok(gate('c', plainFb, { shelfCount: 1 }).startsWith('REFUSE'), 'gate rule 2: a squad lane on plain work while the shelf is wet');
 ok(gate('c', plainFb, { shelfCount: 0 }) === 'ALLOW', 'gate item 6: the dry-shelf fallback is claimable');
+// #8255: the shelf count must run the REAL filter over a fixture list (stub applies --jq),
+// so these prove the filter excludes unclaimable issues — not a pre-baked count.
+// Fixture shape matches the gh issues API: labels are [{name}], PRs carry .pull_request.
+const lab = (...names) => names.map((name) => ({ name }));
+const shelfFenced = [
+    { number: 8220, title: 'a question', labels: lab('squad:grind-city', 'question', 'waiting-jon') },
+    { number: 8221, title: 'waiting on Jon', labels: lab('squad:grind-city', 'waiting-jon') },
+];
+const shelfWet = [{ number: 8222, title: 'free squad work', labels: lab('squad:grind-city') }];
+const shelfBuilt = [
+    { number: 8223, title: 'in flight', labels: lab('squad:grind-city', 'building') },
+    { number: 8224, title: 'in QA', labels: lab('squad:grind-city', 'building-qa') },
+];
+const shelfPR = [{ number: 8225, title: 'a PR', labels: lab('squad:grind-city'), pull_request: { url: 'x' } }];
+ok(gate('c', plainFb, { issues: shelfFenced }) === 'ALLOW', 'gate item 6 (#8255): a shelf of only waiting-jon/question issues is dry — a fenced lane is not stranded');
+ok(gate('c', plainFb, { issues: [...shelfFenced, ...shelfWet] }).startsWith('REFUSE'), 'gate item 6 (#8255 control): one plain open squad issue still wets the shelf');
+ok(gate('c', plainFb, { issues: shelfBuilt }) === 'ALLOW', 'gate item 6: building/building-qa issues are not free shelf items');
+ok(gate('c', plainFb, { issues: shelfPR }) === 'ALLOW', 'gate item 6 (#7991): a squad-labeled open PR is not a free shelf issue');
 ok(gate('c', squadQ, { squads: join(dir, 'gone') }) === 'ALLOW', 'gate: a stale squad label with no config is plain work (unfocus restores)');
 ok(gate('c', squadQ, { squads: badDir }) === 'ALLOW', 'gate fails open on a malformed config dir');
 ok(gate('c', squadQ, { fail: true }) === 'ALLOW', 'gate fails open when gh is down');

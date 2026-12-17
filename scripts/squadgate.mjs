@@ -100,9 +100,14 @@ try {
     // label on an open PR (work in flight on a pushed branch) is not a free
     // squad ISSUE, and counting it fenced lanes off warden-kicked items while
     // the shelf held nothing claimable. select(.pull_request == null) first.
+    // #8255: an issue that is itself unclaimable is not a free shelf item —
+    // `waiting-jon`/`question` issues (fenced by definition: nobody can claim
+    // them, and a question may sit for days on a jonq deadline) must not keep
+    // a squad lane fenced off from plain work. Exclude building, building-qa,
+    // waiting-jon and question (OR semantics — any one of them disqualifies).
     const pages = gh(['api', '--paginate',
         `repos/${flag('repo', 'jalfern/retrogames')}/issues?state=open&labels=squad%3A${encodeURIComponent(sq.game)}&per_page=100`,
-        '--jq', '[.[] | select(.pull_request == null) | select((.labels | map(.name) | contains(["building"]) | not) and (.labels | map(.name) | contains(["building-qa"]) | not))] | length'])
+        '--jq', '[.[] | select(.pull_request == null) | select((.labels | map(.name) | map(. == "building" or . == "building-qa" or . == "waiting-jon" or . == "question") | any) | not)] | length'])
     const shelf = pages.split('\n').map((s) => Number(s.trim())).filter(Number.isFinite)
         .reduce((a, b) => a + b, 0)
     if (shelf > 0) {
