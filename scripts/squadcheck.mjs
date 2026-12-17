@@ -241,7 +241,8 @@ if [[ -z "\$ISSUE" ]]; then ISSUE='{"title":"x","labels":[]}'; fi
 printf '%s' "\$ISSUE"
 `);
 chmodSync(stub, 0o755);
-const gate = (lane, issueObj, { shelfRows = null, fail = false, squads = squadsDir, store = null } = {}) => {
+const gate = (lane, issueObj, { shelfRows = null, fail = false, squads = squadsDir, store = null,
+    scout = false, createdAt = new Date().toISOString(), omitCreated = false, windowMs = null } = {}) => {
     const r = spawnSync(process.execPath,
         [join(ROOT, 'scripts', 'squadgate.mjs'), String(issueObj.number), lane, '--squads', squads],
         {
@@ -254,12 +255,18 @@ const gate = (lane, issueObj, { shelfRows = null, fail = false, squads = squadsD
                 // touch the live ~/Dev/forge-squads. Cases that exercise the
                 // wait rule pass a fixture `store`.
                 FORGE_SQUADS: store || join(dir, 'nostore'),
-                GH_STUB_ISSUE: JSON.stringify({ title: issueObj.title, labels: issueObj.labels.map((l) => l.name) }),
+                GH_STUB_ISSUE: JSON.stringify(omitCreated
+                    ? { title: issueObj.title, labels: issueObj.labels.map((l) => l.name) }
+                    : { title: issueObj.title, labels: issueObj.labels.map((l) => l.name), createdAt }),
                 // TSV rows exactly as the real gh emits them (#8257): the
                 // gate parses these, so the fixture faces the real filter.
                 GH_STUB_SHELF_ROWS: shelfRows === null ? ''
                     : shelfRows.map((row) => [row.number, (row.labels || []).join('|'), row.title].join('\t')).join('\n'),
                 GH_STUB_FAIL: fail ? '1' : '0',
+                // #8464: pin BOTH scout vars — an exported FORGE_SCOUT on the
+                // host would otherwise flip the wet-shelf REFUSE cases above.
+                FORGE_SCOUT: scout ? '1' : '0',
+                FORGE_SCOUT_WINDOW_MS: windowMs === null ? '' : String(windowMs),
             },
         });
     return `${r.stdout || ''}`.trim();
@@ -322,6 +329,7 @@ writeWaitSquad({ shelfDryAt: new Date(Date.now() - 5 * 60 * 1000).toISOString() 
     const r = spawnSync(process.execPath,
         [join(ROOT, 'scripts', 'squadgate.mjs'), String(plainFb.number), 'c', '--squads', squadsDir],
         { encoding: 'utf8', env: { ...process.env, GH: stub, FORGE_SQUADS: waitStore, FORGE_FALLBACK_WAIT_MS: '1',
+            FORGE_SCOUT: '0', FORGE_SCOUT_WINDOW_MS: '', // #8464: hermetic, same as gate()
             GH_STUB_ISSUE: JSON.stringify({ title: plainFb.title, labels: plainFb.labels.map((l) => l.name) }),
             GH_STUB_SHELF_ROWS: '', GH_STUB_FAIL: '0' } });
     ok(`${r.stdout || ''}`.trim() === 'ALLOW', '#8295: FORGE_FALLBACK_WAIT_MS shrinks the wait window (a 5-min stamp is stale under 1ms)');
@@ -335,6 +343,38 @@ ok(gate('c', plainFb, { shelfRows: DRY, store: waitStore }) === 'ALLOW',
 // no store at all (the hermetic default) → fail-open, immediate fallback
 ok(gate('c', plainFb, { shelfRows: DRY }) === 'ALLOW',
     '#8295: with no squad store the gate fails open — the wait never strands a lane');
+
+// #8464: the scout-claim exemption — a warden-kicked session (FORGE_SCOUT=1)
+// reaches a plain issue even while the squad's shelf is wet: the kick is the
+// more specific, more recent directive than the standing fence. Freshness
+// (createdAt within FORGE_SCOUT_WINDOW_MS, default 6 h) is the mechanical
+// proxy for "filed this session". Mutant-proofing: drop the scout block and
+// the first case fails; drop the freshness test and the stale case fails;
+// drop the `if (scout)` guard and the control fails; hoist the block above
+// rule 1 and the rule-1 case fails.
+ok(gate('c', plainFb, { shelfRows: WET, scout: true }) === 'ALLOW',
+    '#8464: a scout on a fresh issue claims through a wet shelf');
+ok(gate('c', plainFb, { shelfRows: WET, scout: true, createdAt: new Date(Date.now() - 24 * 3600 * 1000).toISOString() }).startsWith('REFUSE'),
+    '#8464: a stale issue keeps the full fence — a stray flag cannot open the queue');
+ok(gate('c', plainFb, { shelfRows: WET }).startsWith('REFUSE'),
+    '#8464 control: without FORGE_SCOUT the same fresh issue is fenced — the flag is the switch');
+ok(gate('a', squadQ, { scout: true }).startsWith('REFUSE'),
+    '#8464: the exemption never lifts rule 1 — squad work stays with the squad');
+// the exemption outranks the #8295 wait too: the kick postdates the replan clock
+writeWaitSquad({ directing: { lane: 'd', at: new Date().toISOString() } });
+ok(gate('c', plainFb, { shelfRows: DRY, store: waitStore, scout: true }) === 'ALLOW',
+    '#8464: a scout does not wait for a director pass the kick supersedes');
+// the window binds both ways: a 7 h-old issue is stale under the default 6 h,
+// fresh under an 8 h override — same issue, opposite verdicts, so the knob works.
+{
+    const old = new Date(Date.now() - 7 * 3600 * 1000).toISOString();
+    ok(gate('c', plainFb, { shelfRows: WET, scout: true, createdAt: old }).startsWith('REFUSE'),
+        '#8464: a 7 h-old issue is outside the default 6 h window');
+    ok(gate('c', plainFb, { shelfRows: WET, scout: true, createdAt: old, windowMs: 8 * 3600 * 1000 }) === 'ALLOW',
+        '#8464: FORGE_SCOUT_WINDOW_MS widens the window and the same issue is fresh');
+}
+ok(gate('c', plainFb, { shelfRows: WET, scout: true, omitCreated: true }) === 'ALLOW',
+    '#8464: a missing createdAt fails OPEN — the gate\'s law');
 
 // ---------- 9. the CLI (squadcli): focus/unfocus, and no session can die ----------
 const cliDir = mkdtempSync(join(tmpdir(), 'squadcheck-cli-'));

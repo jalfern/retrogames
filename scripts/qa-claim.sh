@@ -18,6 +18,8 @@ repo=jalfern/retrogames
 # matches by name in either namespace). Squad issues go to the squad only;
 # squad lanes go to squad issues only (item-6 fallback excepted). The gate
 # fails open internally; REFUSE exits 1 — pick another item.
+# FORGE_SCOUT=1 (#8464) exempts fresh warden-kick issues from the shelf fence;
+# squadgate reads it straight from the environment this script inherits.
 SG=$(node "$(dirname "$0")/squadgate.mjs" "$n" "$node" 2>/dev/null) || SG=""
 case "$SG" in
   REFUSE*) echo "$SG"; echo "Pick another item."; exit 1 ;;
