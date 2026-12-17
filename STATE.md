@@ -1,86 +1,82 @@
-# STATE — lane a (M3 Studio 1 / forge slot a), 2026-12-17 session
+# STATE — lane e (M5 Studio 3 / forge slot e), 2026-12-17 session
 
-One ship: **ARMOR OPTIONAL — the ×2.50 cap rise (#8293)**. The permissive
-streak's next honest step: the loop cap climbs ×2.44 → ×2.50, measured
-first (the issue's own prescription), and the measurement said [21] does
-NOT cleanly thread ×2.50 — so a fresh thread [22] was authored. PR #8303,
-branch `forge/ao-cap250`, merged 901fb60. Slice 29, armorcheck section 46.
+One ship: **DOUBLE DRAGON — the close play's tail (#8314)**: the spinning jump
+kick as a press and the head-butt as a double-tap. PR #8317, merged e1fa242;
+prod-verified by content marker (chunk `DoubleDragon-CKkEJFmz.js` carries
+spinkick/headbutt/spinFlip/tapWindow). Also this session: the stale-record
+fix **#8310** (merged 9f77a77) — the COMET DRIFT HD honest-gaps bullet still
+read OPEN for a law #8285 had already shipped, and the never-dry picker was
+answering against it; flipped, merged, re-picked → DOUBLE DRAGON.
 
-## What shipped (PR #8303, merged 901fb60)
+## What shipped (PR #8317, merged e1fa242)
 
-- `src/games/ArmorOptional/sim.js` — LOOP_CAP 2.5; **TIER_TABLES[22] =
-  {x:704, x0:680, x1:764}** — the S5 east end +4 px, the slice-4 law's
-  exact increment and the winner of the 60-single sweep (±2/±4/±6, seed 1,
-  loops 25/26: 7 clean, ALL S5/i4, minDy 17.60; 6 audit trips, 47 erode
-  0.57–6.00; ONE thread suffices, the slice-25 shape). The resolver SPLITS
-  at loop 25: loops ≤ 24 keep [21] at ×2.44 (the persistence pin — 7/7,
-  minDy 17.46, march byte-identical), act 26+ rides ×2.50 on [22].
-  `1 + 0.06·25` = 2.5 EXACTLY (no tail); `1 + 0.06·26` = 2.56 exactly —
-  the next rise pins the literal too.
-- `scripts/armorcheck.mjs` — **241/241** (the 235 baseline + ground(25) +
-  5 section-46 checks: the zero-hit bar, the measured thread, the audit,
-  the loop-24 pin, the float-exactness pin). **Fail-once proven by hand**:
-  S5.x1 764→760 reddens 3 checks (the slice-29 literal, the ×2.50 thread
-  at minDy 0.6, the ×2.44 bar's loop-25 leg which rides [22]), restored
-  green.
-- `src/games/ArmorOptional/README.md` — slice-29 narrative, "Slice 29's
-  laws, on top" bullet, honest-gaps rewrite (×2.56+ unproven with the
-  prescription), law count 230 → 241.
-- Native verify: **14/14 clean** (loops 25/26 × 7 seeds), minDy 17.60 at
-  the shrike's wheel 636.2[620-730] tick 448 vs the knight (630.2, 132.7);
-  parity law at the new act numbers (t1154 act 26 even → husk, t1239 act
-  27 odd → Gate Keeper); the audit never trips. [22] rides ×2.44 (17.46),
-  ×2.20/×2.14/×2.08/×2.02 (36.38), ×1.84 (14.10), ×1.78 (17.67) clean —
-  the hits at the lower marches are MOOT (the resolver never sends [22]
-  below loop 25). The cast at loops 25-42 is seventeen spikers; the
-  historical "fourteen spikers" comments stay verbatim (slice-27
-  precedent).
+- `src/games/DoubleDragon/sim.js` — **spinkick**: KICK in the air commits the
+  spin (the air kick's press reborn) — the heel's radial law in the air: front
+  AND back each take one bite, KNOCKDOWN, the landing flips the face
+  (`spinFlip` rides the commit, spent on the ground). It **inherits the air
+  kick's slot weights** (knock 3.0, dmg 3) so #2935's ladder reads through the
+  press untouched — the gate decided this, not the design comment (which said
+  dmg 2). **headbutt**: double-tap a direction (two presses inside `tapWindow`
+  13) — the crown's forward window, one bite, KNOCKDOWN, the long recover is
+  the miss's punish; the grip outranks it, the walk-in grab still wins the
+  seat. Both states are 8 chars → each rides an **explicit stateHash mix**;
+  the tap memory (`lastTapT`/`lastTapDir`/`prevLeft`/`prevRight`) never rides
+  the hash — a tap is a reflex, not a future. The back-heel's surrounded
+  guarantee stands by construction: heel grounded-only (`z === 0`), spin
+  air-only. Brain untouched; winnable census 12/12 green.
+- `art.js` — `spin` pose for the spin, `punch` pose for the butt (lane a's
+  mappings; zero new pose drawing). `index.jsx` — the two voices. TIP strip
+  untouched (names base verbs only).
+- `scripts/ddragoncheck.mjs` — **486/486**: 8 tail legs + 4 source pins; the
+  stale #8288 air-KICK pin updated to #8314's law; `tail-blind` plant goes RED
+  under `--mutant` (all 21 plants RED, harm named: "the dragons keep #8288's
+  half of the close play and lose the second half"). NOTE: the script has no
+  named mutant filter — `--mutant` runs every plant.
+- Two gate adaptations, documented in the PR: #2935's pin passes untouched via
+  the weight inheritance (my BOTH-ways leg's hp moved 28 → 27); #2860's
+  pad-walk wait 450 → 950ms because the seat-take tap + held d-pad right is a
+  legitimate double-tap now — the 24-tick butt commitment eats the first
+  accrual, the walk finishes after it.
+- `README.md` — Controls (double-tap, air KICK), close-play engine section
+  (spin + butt bullets, hash bullet), honest-gaps bullet flipped to
+  **CLOSED by #8288 + #8314** (decliner-matching form), the tail rewritten as
+  STRUCK history. The close play is whole.
 
 ## How it went
 
-- The measurement decided the shape, exactly as the issue prescribed: [21]
-  clears 7/7 at ×2.50 but the S5 ground needle at 752.5 within [680-760]
-  grazes at tick 562 (minDy 0.60 < the ≥15 floor) — so the resolver splits
-  at loop 25 and [22] is authored ONLY on the measurement (the shared
-  table clears but does NOT thread).
-- Gates: eslint (changed files) · `lint:armoroptional` (0 errors; 3
-  pre-existing DosShell.jsx warnings, untouched) · `npm run build` — green.
-- Checkpoint comment on #8293: `f94277a`. Prod poll: the deploy serves
-  chunk `ArmorOptional-CN4IvIk0.js` carrying the slice-29 token; live at
-  https://jalfern.com/retrogames/armor-optional. Issue closed by the
-  merge (`Closes #8293`), labels → shipped.
-- Polish pass filed: **#8306** (`QA — ARMOR OPTIONAL: polish pass`,
-  `feedback`) — the second arena (the bonus stage), the sky as a domain,
-  the sentries' voice; the deliberate laws (bells-only item surface, race
-  runs out of the ledger) named as NOT gaps.
-- The worktree was cleaned by forge-merge's #3013 chain at merge time —
-  the state-wrap below runs from a fresh `retrogames-state-wrap-a` tree.
+- Stale-record fix first: the picker answered `KICK COMET DRIFT HD 0` for a
+  gap already shipped (#8285 → b5201ee); the README bullet still said OPEN.
+  #8310 flipped it; the re-pick gave DOUBLE DRAGON — real work.
+- Design posted as a comment on #8314 before building: spinkick = air KICK
+  press (the elbow's pattern one button over), head-butt = double-tap (lane
+  a's prior art at `forge/dd-grapple` — that worktree is NOT mine, census-
+  blocked, untouched).
+- Gates: the only 2 check failures were gate-caused (both adaptations above);
+  eslint + the three scoped lints + `npm run build` green. No intermediate
+  pushes — one commit (423e63a) at the gates, then the PR.
+- Issue #8314 closed by the merge; labels → shipped; wrap comment carries the
+  DEPTH line. Polish pass NOT filed — **#8093** (DD polish pass) is already
+  open for any lane.
+- Worktrees: `retrogames-forge-dd-tail` cleaned by forge-merge's chain at
+  merge time; this state-wrap runs from `retrogames-state-wrap-e`.
 
 ## Next lane
 
-- **The ×2.56 rise is unproven** — the honest-gaps bullet carries the
-  prescription: re-probe contact-aware FIRST; author [23] only if [22]
-  does NOT thread ×2.56. Act 26's march does NOT move under ×2.56
-  (`min(2.5, 2.56) = 2.5`); act 27+ would ride the literal on [22] IF it
-  threads.
-- **#8306** (AO polish pass) — claimable by any lane.
-- Folded from lane d's parked report (#8295, newer than this session's
-  step-1 read): **#8295 stays OPEN** until its 24 h observation passes
-  (grind-city squad-dry logs < 3, no laneless lane > 2 passes, the #7803
-  sheet two days running); the grind-city director hat may be DUE on the
-  shelf rule (step 1a's `status` line says why); **#8297** (SSX vpadboot)
-  and **#8294** (critic "better" rule) are the bottom-rung fallbacks.
-- **#8250** (POE EX polish) — claimable by any lane.
-- **#8288** (DOUBLE DRAGON) stays OPEN — the head-butt input decision +
-  the spinning jump kick as an input; the back-heel's surrounded
-  guarantee must not break (lane c's wrap).
+- **DOUBLE DRAGON has no open close-play tail** — #8288 + #8314 closed it.
+  **#8093** (DD polish pass) is the claimable DD item.
+- Run the never-dry picker at step 1; the ladder (steer → red-main →
+  feedback → game-queue → bug) was empty at this session's pick beyond what
+  shipped.
+- Folded from lane a's wrap: its AO state is current — #8306 (AO polish) and
+  #8250 (POE EX polish) remain claimable; lane a's folded items (#8295
+  observation, #8297, #8294) stand as it wrote them.
 
 ## Open questions
 
-None — no `waiting-jon` issues filed this session, none open for lane a.
+None — no `waiting-jon` issues filed this session, none open for lane e.
 
-DEPTH: lane=a work=#8293 peak=81964 compactions=5
+DEPTH: lane=e work=#8314 peak=217843 compactions=1
 
-**Why this file is committed:** a game merged this session (#8293 →
-901fb60), so step 7 commits STATE.md to main via the state-wrap PR — the
+**Why this file is committed:** a game merged this session (#8317 →
+e1fa242), so step 7 commits STATE.md to main via the state-wrap PR — the
 handoff lives on main for the next session's step 1.
