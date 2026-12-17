@@ -64,8 +64,10 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         LEVELS[7].name === "THE PRINCESS'S MOUSE" && LEVELS[8].name === "THE CHOMPER'S WALK" &&
         LEVELS[9].name === "THE GUARDS' GALLERY" && LEVELS[10].name === 'THE NO-ESCAPE COURT' &&
         LEVELS[11].name === 'THE THRONE ROOM')
-    ok('the guard post stations its guard', LEVELS[2].guards.length === 1 &&
-        LEVELS[2].solid[(LEVELS[2].guards[0].r + 1) * LEVELS[2].W + LEVELS[2].guards[0].c] === 1)
+    ok('the guard post stations its relay of three', LEVELS[2].guards.length === 3 &&
+        LEVELS[2].guards[0].c === 4 && LEVELS[2].guards[1].c === 9 && LEVELS[2].guards[2].c === 30 &&
+        LEVELS[2].guards.every((gd) => LEVELS[2].solid[(gd.r + 1) * LEVELS[2].W + gd.c] === 1) &&
+        LEVELS[2].guards.map((gd) => Math.floor(gd.c / ROOM_W)).join(',') === '0,0,1')
     // the guard glyph obeys the same floor law as P and E — a guard with no
     // floor under it fails loudly at parse time (start/exit get valid floors
     // here, so the guard is the only thing that can throw)
@@ -355,6 +357,8 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
 {
     // Park the prince on the guard's floor, 30 px from the post — inside the
     // trigger range, outside the body wall. The guard starts patrolling.
+    // guards[0] is the gate DUELIST (col 4, #8211) — these pins duel him;
+    // the escort (col 9) waits its turn at the standoff, out of this dance.
     const post = () => {
         const g = makeGame(2)
         const gd = g.guards[0]
@@ -474,21 +478,78 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         while (g.status === 'play' && t++ < 10) step(g, {})
         ok('the void kills below the grid', g.status === 'dying' && g.p.deathReason === 'void')
         while (g.status !== 'play' && t++ < CFG.DYING_TICKS + 30) step(g, {})
-        ok('death restores the guard post', !g.guards[0].dead && g.guards[0].hp === CFG.GUARD_HP,
-            `hp=${g.guards[0].hp} dead=${g.guards[0].dead}`)
+        ok('death restores the guard post', g.guards.every((q) => !q.dead && q.hp === CFG.GUARD_HP),
+            `hp=${g.guards.map((q) => q.hp).join(',')} dead=${g.guards.map((q) => q.dead).join(',')}`)
     }
 
     // the brain alone clears the guard post at full health — the duel is part
-    // of the game's own lesson, not an exception to its brain
+    // of the game's own lesson, not an exception to its brain. The post is a
+    // relay of three (#8211): the brain answers the gate pair with the
+    // gallery's etiquette and the post guard with the inverted sky — all
+    // three down, the prince unhit
     {
         const b = makeGame(2)
         const ticks = pilot(b)
         ok('the brain clears the guard post', b.status === 'clear', `status=${b.status} ticks=${ticks}`)
         ok('the brain clears it at full health', b.p.hp === CFG.startHP, `hp=${b.p.hp}`)
-        ok('the brain puts the guard down', b.guards[0].dead)
+        ok('the brain puts all three guards down', b.guards.every((q) => q.dead),
+            `dead=${b.guards.map((q) => q.dead).join(',')}`)
         // and the poison flask is left untouched: the brain's hop over it is
-        // real, measured against EX's longer jump (stage 3 slice 1)
+        // real, measured against EX's longer jump (stage 3 slice 1). The gate
+        // pair's fight is penned west of the ledge (cols 0-9), clear of the
+        // poison's grab zone at col 16 — the hop stays exactly as pinned
         ok('the brain never drinks the poison', !b.pots[0].taken && b.p.maxHP === CFG.startHP)
+    }
+
+    // the relay (#8211): the gate pair's etiquette is the gallery's law in the
+    // post's own court — the closest guard duels, the other escorts at the
+    // standoff; the duelist falls and the escort is promoted; the ring is
+    // held BOTH ways, so the promotion never winds at point-blank inside the
+    // prince's committed swing's lockout
+    {
+        const g = makeGame(2)
+        const [duelist, escort] = g.guards
+        // the prince stands at the pair's gate — inside BOTH guards' sight
+        // (the escort's sight reaches west to the duelist's own post): the
+        // duelist (col 4) is closest and takes the field; the escort (col 9)
+        // sees him and escorts. (West of the duelist the prince is out of the
+        // escort's sight — the pair's spacing is five columns, 240 px.)
+        g.p.x = duelist.x + 30
+        g.p.y = duelist.y
+        g.p.onGround = true
+        g.p.state = 'idle'
+        g.p.facing = 1
+        clearEv(g)
+        run(g, 3)
+        ok('the relay: the closest guard duels, the other escorts',
+            duelistOf(g) === duelist && duelist.state !== 'patrol' && escort.state === 'escort')
+        // the ring is held both ways: park the escort inside the standoff and
+        // it walks the gap back out (it never winds while it waits)
+        escort.x = g.p.x + 40
+        const x0 = escort.x
+        let wound = false
+        for (let i = 0; i < 20; i++) { step(g, {}); if (escort.state === 'wind') wound = true }
+        ok('the relay: the escort inside the standoff walks it back out',
+            escort.x > x0 + 12 && !wound, `dx=${(escort.x - x0).toFixed(1)} wound=${wound}`)
+        // the duelist falls — the escort is promoted, and promoted at the
+        // standoff it must COVER the ring before its first wind: past the
+        // swing's 16-tick tail, so the window always opens after the blade
+        // is sheathed and a Block can answer it
+        duelist.dead = true
+        duelist.state = 'dead'
+        clearEv(g)
+        escort.x = g.p.x + CFG.GUARD_REACH + CFG.GUARD_ESCORT   // at the standoff
+        escort.state = 'escort'
+        run(g, 3)
+        ok('the relay: the escort is promoted when the duelist falls',
+            duelistOf(g) === escort && escort.state !== 'escort')
+        let windAt = -1
+        for (let i = 0; i < 60 && windAt < 0; i++) {
+            step(g, {})
+            if (hasEv(g, 'guardWind')) windAt = i
+        }
+        ok('the relay: the promoted escort covers the ring before it winds',
+            windAt >= 17, `windAt=${windAt}`)
     }
 }
 
@@ -757,9 +818,17 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     // even when the prince flees through it
     {
         const g = makeGame(2)
-        ok('the post guard owns room 1', g.guards.length === 1 && g.guards[0].room === 1)
+        // the relay: three guards, but only the post guard owns room 1 —
+        // the gallery pair stays penned to the far court (cols 4 and 9, west
+        // of the ledge), so the two posts' etiquettes stay independent
+        const posts = g.guards.filter((q) => q.room === 1)
+        ok('the post guard owns room 1', g.guards.length === 3 && posts.length === 1)
         const g2 = makeGame(2)
-        g2.p.x = 4 * T // the prince waits far away in room 0
+        const post = g2.guards.find((q) => q.room === 1)
+        // the prince waits at the doorway of room 0 — past the pair's penned
+        // beat (the ledge walls them west of col 10) and out of every sight:
+        // no guard in either room may raise the alert
+        g2.p.x = 19.5 * T
         g2.p.y = (g2.H - 1) * T
         g2.p.onGround = true
         g2.p.state = 'idle'
@@ -767,8 +836,8 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         let minX = Infinity, maxX = -Infinity
         for (let i = 0; i < 900; i++) {
             step(g2, {})
-            minX = Math.min(minX, g2.guards[0].x)
-            maxX = Math.max(maxX, g2.guards[0].x)
+            minX = Math.min(minX, post.x)
+            maxX = Math.max(maxX, post.x)
         }
         ok('the patrol never leaves the room',
             minX >= ROOM_W * T && maxX < 2 * ROOM_W * T, `min=${minX} max=${maxX}`)
@@ -777,8 +846,9 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     {
         const g = makeGame(2)
         // the prince stands just inside room 1, near the doorway — within the
-        // guard's sight once the patrol walks him close (the guard starts
+        // post guard's sight once the patrol walks him close (the guard starts
         // facing the doorway, dir -1)
+        const post = g.guards.find((q) => q.room === 1)
         g.p.x = ROOM_W * T + 80 // 1040: col 21.7
         g.p.y = (g.H - 1) * T
         g.p.onGround = true
@@ -795,14 +865,14 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         ok('the prince can flee through the doorway', g.room === 0 &&
             hasEv(g, 'room', (e) => e.room === 0 && e.from === 1))
         for (let i = 0; i < 300; i++) step(g, {})
-        ok('the chase stops at the room line', g.guards[0].x >= ROOM_W * T, `x=${g.guards[0].x}`)
+        ok('the chase stops at the room line', post.x >= ROOM_W * T, `x=${post.x}`)
     }
 
     // the knockback asks the room too: a reeling guard at the room's edge,
     // struck from the open side, does not move through the doorway
     {
         const g = makeGame(2)
-        const gd = g.guards[0]
+        const gd = g.guards.find((q) => q.room === 1)   // the post guard — the one that owns this edge
         gd.x = ROOM_W * T + 10 // hard against the doorway-side edge
         gd.state = 'stunned'   // a reeling guard neither walks nor swings
         gd.stunT = 60

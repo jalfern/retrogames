@@ -10,7 +10,9 @@
 //   T  wall torch (sconce on the back wall — light, no collision)
 //   B  hanging banner (cloth simulated from its top row — no collision)
 //   G  guard post (stage 2b of #7243): a guard stands on the floor below it
-//      (same convention as P and E) and patrols from there — steel only
+//      (same convention as P and E) and patrols from there — steel only. A
+//      row may carry several G — a relay post, each with its own patrol and
+//      its own etiquette (#8211)
 //   J  the vizier's post (stage 5 slice 1 of #7243): Jaffar stands on the
 //      floor below it (same convention as P and E) and is the court's boss —
 //      six hearts, the rebuild's faster draw. The court's door answers only
@@ -32,9 +34,10 @@
 //   u  upside-down flask (stage 6 of #8201): the rebuild's flipDur — the whole
 //      court turns over for FLIP_TICKS ticks while the HUD stays upright. The
 //      rebuild's L1 stands its 'u' on the same ground-floor row as the green
-//      guard; EX's Guard Post carries the pairing — the first duel happens
-//      with the world turned over, and the floor stays whole by that court's
-//      law, so the turn never punishes the footing
+//      guard; EX's Guard Post carries the pairing — the POST guard's duel
+//      (east of the u, #8211) happens with the world turned over, and the
+//      floor stays whole by that court's law, so the turn never punishes
+//      the footing. The gate pair's duel (#8211) is the upright one
 //   m  magic mirror (stage 3 slice 3 of #7243): the 1989 rebuild's mirror —
 //      walk into the glass and it carries you to its twin 'M'. The mirror's
 //      tile is NOT solid (the rebuild's MIRROR is not in SOLIDISH — the
@@ -144,15 +147,20 @@ const RAW = [
         ],
     },
     {
-        // stage 2b of #7243: the third court — the guard post. One guard walks
-        // between the prince and the door: the iconic wall you answer with
-        // steel (strike on X/B, block on Up). A low ledge breaks the walk so
-        // the duel is not a straight line, but the floor is whole — the fight,
-        // not the footing, is the lesson here. Stage 6 of #8201 stands the
-        // rebuild's upside-down flask three columns before the guard — the
-        // rebuild's L1 puts its 'u' on the same ground-floor row as the green
-        // guard, and the court's whole floor means the turned-over world never
-        // punishes the footing: the first duel happens with the sky under it.
+        // stage 2b of #7243: the third court — the guard post. A real post,
+        // a relay of three (#8211): the gallery pair (duelist + escort) stands
+        // penned west of the low ledge, and the lone post guard holds the far
+        // side east of the u flask. The prince answers each with steel (strike
+        // on X/B, block on Up) — the iconic wall, now with a second and third
+        // voice. The low ledge breaks the walk so the duels are not a straight
+        // line, but the floor is whole — the fight, not the footing, is the
+        // lesson here. Stage 6 of #8201 stands the rebuild's upside-down flask
+        // three columns before the post guard — the rebuild's L1 puts its 'u'
+        // on the same ground-floor row as the green guard, and the court's
+        // whole floor means the turned-over world never punishes the footing:
+        // the POST guard's duel happens with the sky under it. The gate pair's
+        // duel, west of the ledge, is the upright one — the court's first
+        // steel.
         name: 'THE GUARD POST',
         rows: [
             '........................................',
@@ -163,7 +171,7 @@ const RAW = [
             '..........T.............................',
             '........................................',
             '........................................',
-            '.P........##....b..........u..G.......E.',
+            '.P..G....G##....b..........u..G.......E.',
             '########################################',
         ],
     },

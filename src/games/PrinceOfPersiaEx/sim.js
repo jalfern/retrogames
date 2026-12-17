@@ -763,11 +763,11 @@ function guardWalk(g, gd, nx) {
 // ---- stage 4 slice 4 of #7243: the etiquette (the 1989 gallery law) -----------
 // Two guards and one prince: the closest live guard on the prince's floor,
 // inside sight, takes the field (the DUELIST); the others ESCORT — they walk
-// to a standoff of GUARD_REACH + GUARD_ESCORT past the prince and wait their
-// turn, never winding. When the duelist falls, the closest escort is promoted
-// and takes the field. A swing already in the air is committed: the etiquette
-// arbitrates approaches, not blades. Tie → first index (the guards array's
-// own order — the post's priority).
+// to a standoff of GUARD_REACH + GUARD_ESCORT past the prince and hold it
+// (both ways, #8211), never winding, until the duelist falls and it is
+// promoted and takes the field. A swing already in the air is committed: the
+// etiquette arbitrates approaches, not blades. Tie → first index (the guards
+// array's own order — the post's priority).
 export function duelistOf(g) {
     const p = g.p
     if (g.status !== 'play' || p.state === 'dying') return null
@@ -818,13 +818,20 @@ function stepGuard(g, gd, duelist) {
             // promoted: the duelist fell — the closest escort takes the field
             if (gd === duelist) { gd.state = 'alert'; g.events.push({ type: 'guardAlert' }); break }
             // the standoff: GUARD_REACH + GUARD_ESCORT past the prince — walk
-            // to it and wait. Never winding: the etiquette waits its turn, and
-            // the standoff sits past the prince's own strike reach, so the
-            // duel is one cut at a time.
+            // to it and hold it, BOTH ways (#8211): an escort that only walked
+            // IN stood where the prince closed to — inside its own wind
+            // trigger — so the promotion after the duelist's fall wound at
+            // point-blank, inside the prince's committed swing's lockout,
+            // where no Block could answer it. Held, the promoted escort must
+            // cover the ring first: past the swing's 16-tick tail, the window
+            // always opens after the blade is sheathed. Never winding: the
+            // etiquette waits its turn, and the standoff sits past the
+            // prince's own strike reach, so the duel is one cut at a time.
             gd.facing = sign(dx) || gd.facing
             const standoff = CFG.GUARD_REACH + CFG.GUARD_ESCORT
-            if (Math.abs(dx) > standoff) {
-                const nx = gd.x + gd.facing * gd.walk
+            const gap = Math.abs(dx)
+            if (gap !== standoff) {
+                const nx = gd.x + (gap > standoff ? gd.facing : -gd.facing) * gd.walk
                 if (!guardWalk(g, gd, nx)) gd.x = nx
             }
             break
