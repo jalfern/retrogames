@@ -196,6 +196,7 @@
     "lint:forge": "eslint src/pages scripts",
     "forgecheck": "node scripts/forgecheck.mjs",
     "forgecapcheck": "node scripts/forgecapcheck.mjs",
+    "scratchprunecheck": "node scripts/scratchprunecheck.mjs",
     "dailylogcheck": "node scripts/dailylogcheck.mjs",
     "jonqcheck": "node scripts/jonqcheck.mjs",
     "pulsecheck": "node scripts/pulsecheck.mjs",

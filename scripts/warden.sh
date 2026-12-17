@@ -1618,6 +1618,45 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         fi
     fi
 
+    # ---- 5d. SCRATCH PRUNE (#8473) -----------------------------------------
+    # /tmp/forge fills up: lane scratch folders and critic sheets (33 GB and
+    # 5,673 top-level items measured 2026-12-17). scratch-prune.mjs reclaims
+    # only provably dead things — scratch folders 3+ days old whose lane is
+    # dead (pgrep) with nothing open inside (lsof +D), and critic sheets
+    # outside the newest 20 whose verdict is confirmed in the squad store —
+    # one folder at a time by explicit path, symlinks never followed, and a
+    # root guard that refuses anything outside /tmp/forge. Deletion is a human
+    # decision: the pruner is dry-run by default and only deletes under
+    # --apply, which the warden passes solely when a human has touched
+    # $LOG_DIR/scratch-prune-apply (first week is dry-run; #8473). Gated daily
+    # via $LOG_DIR/scratch-prune.last. Merge = install, same as worktreepurge:
+    # the pruner rides origin/main, never the lagging tree.
+    if [[ "$HALTED" != yes ]]; then
+        SPJ="$LOG_DIR/scratch-prune.mjs"
+        git -C "$REPO" show origin/main:scripts/lib/scratch-prune.mjs > "$SPJ" 2>/dev/null \
+            || cp "$REPO/scripts/lib/scratch-prune.mjs" "$SPJ" 2>/dev/null || true
+        if [[ -s "$SPJ" ]]; then
+            SPTN=$EPOCHSECONDS
+            SPLAST=0
+            [[ -f "$LOG_DIR/scratch-prune.last" ]] && SPLAST=$(cat "$LOG_DIR/scratch-prune.last" 2>/dev/null || echo 0)
+            [[ "$SPLAST" == <-> ]] || SPLAST=0
+            if (( SPTN - SPLAST >= 20 * 3600 )); then
+                SPA=""
+                [[ "$DRY" != 1 && -f "$LOG_DIR/scratch-prune-apply" ]] && SPA="--apply"
+                SPDOUT=$(node "$SPJ" $SPA 2>>"$LOG")
+                SPDONE=$(print -r -- "$SPDOUT" | grep '^scratch-prune:' | tail -1)
+                log "scratch-prune: ${SPDONE:-no summary}${SPA:+ — apply mode}"
+                # Audit trail, capped: what went (or would go), what was
+                # refused, and the "kept, verdict not confirmed" say-so.
+                print -r -- "$SPDOUT" | grep -E '^(DELETED|WOULD DELETE|REFUSED)' | head -50 >> "$LOG" 2>/dev/null || true
+                print -r -- "$SPDOUT" | grep 'not confirmed' | head -10 >> "$LOG" 2>/dev/null || true
+                SPDDEL=$(print -r -- "$SPDOUT" | sed -n 's/.*deleted=\([0-9]*\).*/\1/p')
+                [[ -n "$SPDDEL" && "$SPDDEL" != 0 && "$DRY" != 1 ]] && ACTIONS+=("prune:$SPDDEL")
+                [[ "$DRY" != 1 ]] && print -r -- "$SPTN" > "$LOG_DIR/scratch-prune.last"
+            fi
+        fi
+    fi
+
     # ---- 6. FOLLOW-UP PULSE -----------------------------------------------
     if (( ${#ACTIONS[@]} > 0 )); then
         comment "$PULSE" "$(pulse_line "$ALIVE" "${(j:,:)ACTIONS}")"
