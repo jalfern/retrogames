@@ -44,6 +44,19 @@
 // direction needs no proof (and a REJECT that merely exists is already the
 // conservative read).
 //
+// #8342/#8459 — the automated-evidence class: when the slice's meta names
+// `evidence: automated` + `check: <npm alias>` (the DOM-UI slices the canvas
+// pair-leg cannot see — the recorder tiles the game canvas, so a DOM delta is
+// byte-identical and the visual leg reads SAME mechanically), the verdict
+// source is the EVIDENCE record instead: store-backed under
+// <slug>/evidence/<head>/, re-hashed, bound to THIS PR, THIS head and the
+// slice's named check (validateEvidenceRecord, lib/evidence.mjs). The
+// conservative direction is kept: a trusted CRITIC: REJECT at the current head
+// NEWER than the evidence still blocks, and a REJECT with no evidence at all
+// blocks as today. The slice meta is read from the closing issue (the judge's
+// own GraphQL source); unreadable meta -> the automated path is simply not
+// taken (fail-closed to the logic above).
+//
 // usage: criticgate.mjs [<pr>] [--repo owner/name]
 // (no <pr>: gh infers the PR from the current branch — the forge-merge shape;
 //  with --repo and no positional, real gh refuses, so the repo flag is only
@@ -59,6 +72,8 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { zeroCallRecord } from './zerocall.mjs'
+import { validateEvidenceRecord } from './evidence.mjs'
+import { parseSliceMeta } from './squadplan.mjs'
 
 const GH = process.env.GH || 'gh'
 const argv = process.argv.slice(2)
@@ -143,6 +158,70 @@ const markers = comments
 const storeRoot = process.env.FORGE_SQUAD_STORE || join(homedir(), 'Dev', 'forge-squads')
 const artifacts = markers.filter((m) => zeroCallRecord(storeRoot, m.store, m.sha256))
 const trusted = markers.filter((m) => !artifacts.includes(m))
+
+// #8342/#8459: the automated-evidence path. The EVIDENCE markers (trusted
+// authors only — the trust gate's shape) and the slice's meta decide whether
+// this merge is judged on an automated-check record instead of the canvas
+// pair-leg. Unreadable meta -> not the class -> the logic below stands.
+const evidenceMarkers = comments
+  .filter((c) => TRUSTED.has((c.author_association || '').toUpperCase()))
+  .map((c) => {
+    if (!/^\s*EVIDENCE:\s*automated\b/i.test(c.body || '')) return null
+    const head = /^head:\s*([0-9a-f]{7,40})/im.exec(c.body || '')
+    const store = /^store:\s*(\S+)/im.exec(c.body || '')
+    const sha = /^sha256:\s*([0-9a-f]{64})/im.exec(c.body || '')
+    const check = /^check:\s*(\S+)/im.exec(c.body || '')
+    return {
+      head: head ? head[1].toLowerCase() : null,
+      store: store ? store[1] : '', sha256: sha ? sha[1].toLowerCase() : '',
+      check: check ? check[1] : '', at: c.createdAt,
+    }
+  })
+  .filter(Boolean)
+  .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+
+let sliceMeta = null
+try {
+  const [owner, name] = repo.split('/')
+  const q = 'query($owner:String!,$name:String!,$num:Int!){repository(owner:$owner,name:$name){pullRequest(number:$num){closingIssuesReferences(first:10){nodes{number}}}}}'
+  const res = JSON.parse(gh(['api', 'graphql', '-f', `query=${q}`, '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `num=${view.number}`]))
+  const issues = res?.data?.repository?.pullRequest?.closingIssuesReferences?.nodes || []
+  if (issues.length) {
+    sliceMeta = parseSliceMeta(gh(['api', `repos/${repo}/issues/${issues[0].number}`, '--jq', '.body']))
+  }
+} catch { sliceMeta = null }
+
+const autoEvidence = !!sliceMeta
+  && String(sliceMeta.evidence || '').trim().toLowerCase() === 'automated'
+  && /^[\w:-]+$/.test(String(sliceMeta.check || '').trim())
+
+if (autoEvidence) {
+  const check = String(sliceMeta.check).trim()
+  const head = String(view.headRefOid || '').toLowerCase()
+  const headOk = (h) => !h || !head || head.startsWith(h) || h.startsWith(head)
+  const newestEvidence = evidenceMarkers[0] || null
+  // The conservative direction (#7995): a trusted CRITIC: REJECT at the
+  // current head that is NEWER than the evidence — or any of them when there
+  // is no evidence yet — still blocks. A stale-head REJECT is not a judgment
+  // on this code and never gates (today's law).
+  const reject = trusted.find((m) => m.verdict === 'REJECT' && headOk(m.head))
+  if (reject && (!newestEvidence || String(reject.at) > String(newestEvidence.at))) {
+    const rejects = trusted.filter((m) => m.verdict === 'REJECT').length
+    console.error(`criticgate: CRITIC: REJECT at head ${reject.head || head.slice(0, 7)} is newer than the automated evidence — the merge is BLOCKED (#7781 item 7; #8342 keeps the conservative direction: a safe direction needs no proof)`)
+    if (rejects >= 3) console.error('criticgate: three rejects on this slice — label its issue `waiting-jon` and the lane takes another slice (#7781 item 8). It does not sit.')
+    process.exit(1)
+  }
+  if (!newestEvidence) {
+    block(2, `squad slice "${squad}" names automated evidence (check "${check}") but the PR carries no EVIDENCE marker — run scripts/critic.mjs evidence --pr ${view.number} --store <slug> from the PR branch's worktree; on this class the automated check IS the judgment (#8342)`)
+  }
+  if (newestEvidence.head && head && !head.startsWith(newestEvidence.head) && !newestEvidence.head.startsWith(head)) {
+    block(2, `the newest EVIDENCE marker is at head ${newestEvidence.head} — this PR's head is ${head.slice(0, 7)}; stale evidence never gates a merge. Re-run: scripts/critic.mjs evidence --pr ${view.number} --store <slug>`)
+  }
+  const v = validateEvidenceRecord({ storeRoot, storeRel: newestEvidence.store, sha256: newestEvidence.sha256, pr: view.number, headSha: head, check })
+  if (!v.ok) block(2, `the automated-evidence record does not verify — ${v.why}`)
+  console.log(`criticgate: PASS at head ${(newestEvidence.head || head).slice(0, 7)} — automated evidence (check "${check}": the store record re-hashed and bound to this PR, this head and the slice's named check — #8342) — squad slice "${squad}" may merge`)
+  process.exit(0)
+}
 
 if (!trusted.length) {
   if (artifacts.length) {

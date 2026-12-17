@@ -301,6 +301,11 @@ function buildSandbox(tag, { dirtySquat = false, merge = 'trap', withSquat = tru
     // carry it or the gate dies on its own import (forge-merge runs it on
     // every merge scenario).
     fs.copyFileSync(path.join(SRC, 'scripts', 'lib', 'zerocall.mjs'), path.join(plumb, 'scripts', 'lib', 'zerocall.mjs'));
+    // #8459: the gate's automated-evidence verification (evidence.mjs) and the
+    // slice-meta parser it reads with (squadplan.mjs) — same leaf shape, same
+    // fail-closed import law.
+    fs.copyFileSync(path.join(SRC, 'scripts', 'lib', 'evidence.mjs'), path.join(plumb, 'scripts', 'lib', 'evidence.mjs'));
+    fs.copyFileSync(path.join(SRC, 'scripts', 'lib', 'squadplan.mjs'), path.join(plumb, 'scripts', 'lib', 'squadplan.mjs'));
     // #7928: the unpushed-work witness — same fail-closed shape.
     fs.copyFileSync(path.join(SRC, 'scripts', 'lib', 'unpushed.mjs'), path.join(plumb, 'scripts', 'lib', 'unpushed.mjs'));
     git(['add', '-A'], plumb, env); git(['commit', '-qm', 'seed'], plumb, env);
