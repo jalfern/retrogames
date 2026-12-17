@@ -188,7 +188,7 @@ export const SOLID_PROPS = ['barrier', 'tire_wall']
 // camera plus a margin is hidden that tick; everywhere else the look is
 // untouched. Pure data in, pure booleans out — index.jsx applies them to the
 // prop groups every tick, and the audit below pins both directions.
-export const CAM_CULL_MARGIN_PX = 70
+export const CAM_CULL_MARGIN_PX = 50
 export const camCullHit = (cx, cz, c) => {
     const dx = c.x - cx; const dz = c.z - cz
     const r = c.r + CAM_CULL_MARGIN_PX
