@@ -366,11 +366,20 @@ ok(heldDirs(GS, [{ labels: ['building-qa'], title: 'QA — HELD GAME: polish pas
 '#2571: heldDirs matches TITLES only — a why-weakest body that verbatim-names skipped titles must not phantom-hold them')
 
 // ------------------------------------------------------ jonq pure fixtures ----
-ok(validateAsk({ lane: 'games', question: 'The queue is empty — what should we build next?', options: ['a', 'b'], defaultText: 'a' }).length > 0,
-'jonq must refuse a dry-queue question (#1571)')
-ok(validateAsk({ lane: 'games', question: 'What next, boss?', options: ['a', 'b'], defaultText: 'a' }).length > 0,
-'"what next" is the dry shape too')
-ok(validateAsk({ lane: 'games', question: 'SSX rider 5 body — keep the duplicate or fetch a sixth CC0 body?', options: ['a', 'b'], defaultText: 'a' }).length === 0,
+// #8424: ask now carries a plain title and a one-sentence recommendation, so
+// every fixture passes those too — each one must trip exactly the rule it
+// names (a fixture that only "fails" for missing fields proves nothing).
+{
+    const dry = validateAsk({ lane: 'games', title: 'Which game should we build next?', question: 'The queue is empty — what should we build next?', options: ['a', 'b'], defaultText: 'a', recommendText: 'Pick the oldest gap.' })
+    ok(dry.length > 0 && dry.some((e) => /dry queue/.test(e)),
+        'jonq must refuse a dry-queue question (#1571) — by that rule, not the shape rules')
+}
+{
+    const next = validateAsk({ lane: 'games', title: 'What is the next build decision?', question: 'What next, boss?', options: ['a', 'b'], defaultText: 'a', recommendText: 'Pick the oldest gap.' })
+    ok(next.length > 0 && next.some((e) => /dry queue/.test(e)),
+        '"what next" is the dry shape too')
+}
+ok(validateAsk({ lane: 'games', title: 'Keep the duplicate rider body, or fetch a sixth one?', question: 'SSX rider 5 body — keep the duplicate or fetch a sixth CC0 body?', options: ['Keep the duplicate: no new download, the body stays as-is.', 'Fetch a sixth CC0 body: a fresh asset, one more file to check.'], defaultText: 'keep it', recommendText: 'Keep the duplicate — it already plays and costs nothing.' }).length === 0,
 'a real decision must still pass (the refusal must not eat honest asks)')
 const now = new Date('2026-11-04T12:00:00Z')
 ok(titleAskBlocked([{ labels: ['question', 'lane:games'], title: 'New flagship title?', body: 'x', created_at: '2026-11-01T00:00:00Z' }], 'games', now),
