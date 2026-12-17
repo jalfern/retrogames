@@ -6,9 +6,26 @@
 // scripts/lib/jonq.mjs + scripts/jonqcheck.mjs; this file only speaks gh.
 //
 //   node scripts/jonq.mjs ask   --lane games --title "SSX rider 5 body?" \
-//                           --question "…prose…" --option "keep the duplicate" \
+//                           --question "…prose, ≤3 sentences…" \
+//                           --option "keep the duplicate" \
 //                           --option "fetch a sixth CC0 body" \
-//                           --default "keep the duplicate" [--hours 48] [--dry]
+//                           --recommend "keep it — a sixth body costs art days" \
+//                           --default "keep the duplicate" [--details "…"] \
+//                           [--hours 48] [--dry] [--no-read-check]
+//                           #   the readable shape of #8424 (Jon, 2026-12-17):
+//                           #   title = the decision in plain words; question =
+//                           #   the first paragraph (≤3 sentences); options =
+//                           #   outcomes; --recommend = which one + why, one
+//                           #   sentence; technical content rides --details and
+//                           #   renders under "Details for the forge". Before
+//                           #   filing, a second model (Inkling by default, the
+//                           #   handbook's second point of view) is shown ONLY
+//                           #   the title + first paragraph + options and must
+//                           #   be able to say what is being decided and name
+//                           #   the options — if it cannot, the ask is refused.
+//                           #   A dead/unconfigured model server warns and
+//                           #   never blocks (the shape rules are deterministic);
+//                           #   --no-read-check skips the gate deliberately.
 //   node scripts/jonq.mjs note <n> [--lane <lane>] --text "…"   # a lane's
 //                           #   factual update on #<n>, stamped FORGE (#3087)
 //                           #   — never comment bare on a question issue
@@ -22,14 +39,19 @@
 //
 // `ask` refuses (exit 2) when the decision is not decidable — fewer than two
 // options, no default, or the lane already carries 3 open questions: ask
-// rarely is a cap, not an aspiration.
+// rarely is a cap, not an aspiration. Since #8424 it also refuses what Jon
+// cannot READ — forge words in the title, an intro over three sentences,
+// technical detail outside --details, no one-sentence recommendation — and
+// runs the readability gate below before filing.
 
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { homedir } from 'node:os'
 import {
     DEFAULT_DEADLINE_HOURS, MAX_OPEN_PER_LANE, WAITING_LABEL, QUESTION_LABEL,
-    claimOrder, decide, defaultComment, formatQuestion, halted, isAnswer, isLabelMissing,
+    claimOrder, decide, defaultComment, formatQuestion, firstParagraph, halted,
+    isAnswer, isLabelMissing,
     laneLabel, openQuestions, steerIssue, validateAsk,
     TITLE_ASK_SHAPE, TITLE_ASK_DAYS, titleAskBlocked,
     hasDefaultLine, unlabeledQuestions, UNLABELED_FLAG,
@@ -123,7 +145,7 @@ function parseArgs(argv) {
     const opts = { options: [] }
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i]
-        if (a === '--dry' || a === '--json') opts[a.slice(2)] = true
+        if (a === '--dry' || a === '--json' || a === '--no-read-check') opts[a.slice(2)] = true
         else if (a === '--option') opts.options.push(argv[++i])
         else if (a.startsWith('--')) opts[a.slice(2)] = argv[++i]
         else (opts._ ||= []).push(a) // positional: `note <n> [text…]`
@@ -131,12 +153,101 @@ function parseArgs(argv) {
     return opts
 }
 
-function cmdAsk(opts, now) {
+// ---- #8424 rule 5: the readability gate ---------------------------------
+// A second model, shown ONLY what Jon sees — the title, the first paragraph
+// and the options, never the Details section or the sweep markers — must be
+// able to say what is being decided and name the options. If it cannot, the
+// ask is refused and the lane rewrites. The model is Inkling by default: the
+// handbook keeps it as the second point of view, and it is a different model
+// family from the Qwen4 lanes that file asks. Config comes from the same
+// opencode config the lanes themselves run on (no secret in this repo);
+// JONQ_READ_URL / JONQ_READ_KEY / JONQ_READ_MODEL override.
+//
+// Fail-open BY DESIGN: a dead or unconfigured model server warns loudly and
+// the ask files anyway — the shape rules in validateAsk are deterministic and
+// never skip, so a server outage must not park every lane behind questions.
+// --no-read-check skips the gate deliberately.
+const READ_MODEL_DEFAULT = 'Inkling-2-Mini-oQ4e-mtp'
+
+function readGateConfig() {
+    const url = process.env.JONQ_READ_URL
+    if (url) return { url: url.replace(/\/$/, ''), key: process.env.JONQ_READ_KEY || '', model: process.env.JONQ_READ_MODEL || READ_MODEL_DEFAULT }
+    try {
+        const cfg = JSON.parse(readFileSync(`${homedir()}/.config/opencode/opencode.json`, 'utf8'))
+        const o = cfg?.provider?.omlx?.options
+        if (o?.baseURL) {
+            return {
+                url: o.baseURL.replace(/\/$/, ''),
+                key: process.env.JONQ_READ_KEY || o.apiKey || '',
+                model: process.env.JONQ_READ_MODEL || READ_MODEL_DEFAULT,
+            }
+        }
+    } catch { /* no config on this box: the gate skips with a warning */ }
+    return null
+}
+
+async function readabilityGate(title, intro, options) {
+    const cfg = readGateConfig()
+    if (!cfg) return { pass: true, skipped: 'no oMLX config on this box' }
+    const prompt = [
+        'You are a player of a retro game arcade, reading one question its builder wants to ask the owner. You have seen none of the work behind it.',
+        '',
+        `TITLE: ${title}`,
+        '',
+        `FIRST PARAGRAPH: ${intro}`,
+        '',
+        'OPTIONS:',
+        ...options.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}`),
+        '',
+        'Answer in exactly this form:',
+        'DECISION: <one sentence, your own words, saying what is being decided>',
+        'OPTIONS: <the options you can name, one per line>',
+        'If anything was unclear or used words you did not understand, add:',
+        'UNCLEAR: <what confused you>',
+        'If you cannot tell what is being decided from the title and first paragraph alone, write DECISION: CANNOT TELL and explain why in one line.',
+    ].join('\n')
+    try {
+        const res = await fetch(`${cfg.url}/chat/completions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.key}` },
+            // 2000, not 400: the gate model is a reasoning model — it spends a
+        // few hundred tokens on reasoning_content before the answer, and a
+        // 400-token budget comes back empty with finish_reason "length"
+        // (observed 2026-12-17: 398 reasoning tokens, no content).
+        body: JSON.stringify({ model: cfg.model, max_tokens: 2000, messages: [{ role: 'user', content: prompt }] }),
+            signal: AbortSignal.timeout(60000),
+        })
+        if (!res.ok) return { pass: true, skipped: `model server answered HTTP ${res.status}` }
+        const data = await res.json()
+        const reply = String(data?.choices?.[0]?.message?.content || '').trim()
+        const dec = reply.match(/DECISION:\s*(.+)/i)
+        if (!dec) return { pass: true, skipped: 'the gate reply was not in the required shape' }
+        if (/CANNOT TELL/i.test(dec[1])) return { pass: false, reason: `a stranger could not tell what is being decided — ${reply.slice(0, 300)}` }
+        if (/UNCLEAR:/i.test(reply)) return { pass: false, reason: `the gate found it unclear — ${reply.slice(0, 300)}` }
+        if (!/OPTIONS:/i.test(reply)) return { pass: false, reason: `the gate could not name the options — ${reply.slice(0, 300)}` }
+        return { pass: true }
+    } catch (err) {
+        return { pass: true, skipped: `the gate could not run (${err?.message || err})` }
+    }
+}
+
+async function cmdAsk(opts, now) {
     if (opts.file) opts.question = readFileSync(opts.file, 'utf8')
-    const errors = validateAsk({ lane: opts.lane, title: opts.title, question: opts.question, options: opts.options, defaultText: opts.default })
+    const errors = validateAsk({ lane: opts.lane, title: opts.title, question: opts.question, options: opts.options, defaultText: opts.default, recommendText: opts.recommend })
     if (errors.length) {
         for (const e of errors) console.error(`jonq ask refused: ${e}`)
         process.exit(2)
+    }
+    // #8424 rule 5 — the readability gate runs even on --dry (it is part of
+    // "would file"), unless --no-read-check skips it deliberately.
+    if (!opts['no-read-check']) {
+        const gate = await readabilityGate(opts.title, firstParagraph(opts.question), opts.options)
+        if (gate.skipped) console.error(`jonq: readability gate skipped — ${gate.skipped} (the shape rules still applied)`)
+        else if (!gate.pass) {
+            console.error(`jonq ask refused: the readability gate could not read this question — ${gate.reason}`)
+            console.error('rewrite it: the title is the decision in plain words; the first paragraph is at most three sentences — what we built, what went wrong, what the player would notice.')
+            process.exit(2)
+        }
     }
     const lane = opts.lane
     ensureLabel(WAITING_LABEL, 'ededed'); ensureLabel(QUESTION_LABEL, 'ededed'); ensureLabel(laneLabel(lane), 'c5def5')
@@ -160,6 +271,8 @@ function cmdAsk(opts, now) {
         lane,
         question: opts.question,
         options: opts.options,
+        recommendText: opts.recommend,
+        details: opts.details,
         defaultText: opts.default,
         hours: Number(opts.hours) || DEFAULT_DEADLINE_HOURS,
         now,
@@ -294,7 +407,7 @@ const cmd = argv[0]
 const opts = parseArgs(argv.slice(1))
 const now = new Date()
 switch (cmd) {
-    case 'ask': cmdAsk(opts, now); break
+    case 'ask': await cmdAsk(opts, now); break
     case 'note': cmdNote(opts, now); break
     case 'sweep': cmdSweep(opts, now); break
     case 'list': cmdList(opts); break

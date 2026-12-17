@@ -76,33 +76,49 @@ export const isWaiting = (issue) => has(issue, WAITING_LABEL)
 // ---- body format ------------------------------------------------------
 // The markers are machine-parsed; a question without them cannot be swept,
 // so `ask` refuses to file one (validateAsk). Layout (parseQuestion's
-// counterpart, and the source of truth for the fixtures):
+// counterpart, and the source of truth for the fixtures) — the readable
+// shape of #8424 (Jon, 2026-12-17): the question is the first paragraph
+// (three sentences at most: what we built, what went wrong, what the player
+// would notice), the options are outcomes, the recommendation says which one
+// the lane recommends and why, and everything technical (issue links, files,
+// measurements) rides under "Details for the forge" at the bottom:
 //
-//   <the question, prose>
+//   <the question, prose — first paragraph, ≤3 sentences>
 //
 //   **Options:**
-//   A) …
+//   A) <what the player gets, what it costs>
 //   B) …
 //
+//   **Recommendation:** <one sentence: which one, and why>
 //   **Default:** <what the lane does if nobody answers>
 //   **Deadline:** 2026-10-22T12:00:00.000Z
 //   **Lane:** games
+//
+//   No answer by the deadline = …
+//
+//   ## Details for the forge
+//   <issue links, files, measurements>
 
-export function formatQuestion({ lane, question, options = [], defaultText, hours = DEFAULT_DEADLINE_HOURS, now = new Date() }) {
+export function formatQuestion({ lane, question, options = [], defaultText, recommendText, details, hours = DEFAULT_DEADLINE_HOURS, now = new Date() }) {
     const deadline = new Date(now.getTime() + hours * 3600 * 1000)
-    return [
+    const lines = [
         question.trim(),
         '',
         '**Options:**',
         ...options.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}`),
         '',
+    ]
+    if (recommendText && recommendText.trim()) lines.push(`**Recommendation:** ${recommendText.trim()}`, '')
+    lines.push(
         `**Default:** ${defaultText.trim()}`,
         `**Deadline:** ${deadline.toISOString()}`,
         `**Lane:** ${lane}`,
         '',
         `No answer by the deadline = the default is taken automatically (warden sweep, scripts/jonq.mjs). Reply here any time — your word beats the default, even late.`,
         '',
-    ].join('\n')
+    )
+    if (details && details.trim()) lines.push('## Details for the forge', '', details.trim(), '')
+    return lines.join('\n')
 }
 
 export function parseQuestion(body) {
@@ -117,19 +133,105 @@ export function parseQuestion(body) {
     return {
         question: text.split(/\n\s*\n/)[0].trim(),
         options: optBlock ? optBlock[1].split('\n').filter((l) => /^[A-Z]\)/.test(l)).map((l) => l.replace(/^[A-Z]\)\s*/, '')) : [],
+        recommendation: grab('Recommendation'),
         defaultText: grab('Default'),
         deadline: deadline && !Number.isNaN(deadline.getTime()) ? deadline : null,
         lane: grab('Lane'),
     }
 }
 
-// `ask` refuses anything the sweep could not resolve on its own.
-export function validateAsk({ lane, title, question, options = [], defaultText }) {
+// ---- the readable question shape (#8424, Jon 2026-12-17) ----------------
+// "you guys are talking in a language that we don't understand honestly —
+// you make up terms. I can't answer these questions." A question Jon cannot
+// read parks a lane forever (#8248/#8342 stalled the GRIND CITY squad 14+ h
+// behind forge words). The shape rules below are the deterministic half of
+// the fix; the readability gate (a second model shown only what Jon sees)
+// lives in scripts/jonq.mjs, where the gh/model calls live.
+//
+// Sentence counting is forgiving: a period after a known abbreviation is not
+// a sentence end, and terminal punctuation at the end of the text does not
+// open a new sentence.
+const ABBREV_END = /\b(?:e\.g|i\.e|vs|etc|Mr|Ms|Dr)\.$/i
+export function countSentences(text) {
+    const s = String(text || '').trim()
+    if (!s) return 0
+    let count = 1
+    const re = /[.!?]+(?=\s|$)/g
+    let m
+    while ((m = re.exec(s))) {
+        const before = s.slice(0, m.index + m[0].length)
+        if (ABBREV_END.test(before)) continue // "e.g." style — not a break
+        const after = s.slice(m.index + m[0].length).trimStart()
+        if (!after) continue // end of the text
+        count++
+    }
+    return count
+}
+
+export const firstParagraph = (text) => String(text || '').split(/\n\s*\n/)[0].trim()
+
+// Rule 1 — the title is the decision in plain words, as a player or owner
+// would say it. No issue numbers, no internal names (law, slice, seat, gate,
+// verb, shelf, bar, strictness, run names), no file names. Returns what the
+// title carries that it should not, so the error can name it.
+export function titleInternalHits(title) {
+    const t = String(title || '')
+    const hits = []
+    if (/#\d+/.test(t)) hits.push('an issue number')
+    if (/[\w./-]+\.(?:mjs|jsx|js|json|md|sh|yml)\b/i.test(t)) hits.push('a file name')
+    const term = t.match(/\b(?:law|slice|seat|gate|verb|shelf|bar|strictness)\b/i)
+    if (term) hits.push(`the forge word "${term[0]}"`)
+    if (/\brun \d+\b|\b\d{5,}\b/.test(t)) hits.push('a run name or number')
+    return hits
+}
+
+// Rule 4 — issue links, files and big measurements (run ids, ms values) are
+// forge content: they belong under "Details for the forge", never in the
+// question prose or the options Jon has to read to answer.
+export function techShapeHits(text) {
+    const t = String(text || '')
+    const hits = []
+    if (/#\d+/.test(t)) hits.push('an issue link (#…)')
+    if (/[\w./-]+\.(?:mjs|jsx|js|json|md|sh|yml)\b/i.test(t)) hits.push('a file name')
+    if (/\b\d{5,}\b/.test(t)) hits.push('a long measurement number')
+    return hits
+}
+
+// `ask` refuses anything the sweep could not resolve on its own — and, since
+// #8424, anything Jon could not read.
+export function validateAsk({ lane, title, question, options = [], defaultText, recommendText }) {
     const errors = []
     if (!lane) errors.push('a question needs a lane (--lane games|qa|demos|platform)')
+    if (!title || !title.trim()) errors.push('a question needs a title (--title): the decision in plain words, as a player or owner would say it (#8424)')
     if (!question || !question.trim()) errors.push('a question needs the question text')
     if (options.length < 2) errors.push('a question needs Options A/B — a question with one option is an order, not a decision')
     if (!defaultText || !defaultText.trim()) errors.push('a question needs a Default: what the lane does if nobody answers')
+    // #8424 rule 1: the title carries no issue numbers, file names, run names
+    // or forge words — those live under "Details for the forge".
+    for (const hit of titleInternalHits(title)) {
+        errors.push(`the title carries ${hit} — the title is the decision in plain words (#8424); issue numbers, file names and forge words (law, slice, seat, gate, verb, shelf, bar, strictness, run names) belong in the body's Details section`)
+    }
+    // #8424 rule 2: the first paragraph is three sentences at most — what we
+    // built, what went wrong, what the player would notice.
+    const intro = countSentences(question)
+    if (intro > 3) {
+        errors.push(`the question is the first paragraph and it is at most three sentences (#8424): what we built, what went wrong, what the player would notice — this one has ${intro}; move the rest under --details`)
+    }
+    // #8424 rule 3: options are outcomes, one line each — what the player
+    // gets and what it costs — and the lane recommends one, in one sentence.
+    for (const o of options) {
+        if (/\n/.test(String(o))) errors.push('each option is one line (#8424): what the player gets and what it costs')
+    }
+    if (!recommendText || !recommendText.trim()) {
+        errors.push('a question needs a recommendation (--recommend "…"): which option the lane recommends and why, in one sentence (#8424)')
+    } else if (countSentences(recommendText) > 1) {
+        errors.push('the recommendation is one sentence (#8424): which option the lane recommends and why')
+    }
+    // #8424 rule 4: technical content lives under --details, not in what Jon reads.
+    const tech = [...techShapeHits(question), ...options.flatMap((o) => techShapeHits(o))]
+    if (tech.length) {
+        errors.push(`issue links, file names and big measurements belong under the "Details for the forge" section (--details), not in the question or the options (#8424): found ${[...new Set(tech)].join(', ')}`)
+    }
     // #1571: a dry queue is not a question — the never-dry rung decides.
     if (DRY_QUEUE_SHAPE.test(String(question || ''))) {
         errors.push('a dry queue is not a question for Jon (#1571): run the never-dry rung — pick the weakest game on the shelf and ship one gameplay fix (LANES.md rung 6); ask only for a NEW FLAGSHIP TITLE when the whole shelf is gap-free')
