@@ -494,6 +494,25 @@ const PrinceOfPersiaExGame = () => {
                     g.p.state = 'idle'
                     g.p.facing = 1
                 },
+                // #8391: stage the prince on the walk row at a column — the
+                // driver's clear-path and flask walks answer the relay of
+                // three (the duelist, the promoted escort, the standoff) by
+                // standing him past the melee the issue sanctions, then the
+                // real-key walk finishes the court or drinks the flask. The
+                // floor y is the post's own: every guard stands on the
+                // walk-row floor, so guards[0].y is a valid standing y even
+                // after the duelist has fallen.
+                stage: (col) => {
+                    const gd = g.guards[0]
+                    g.p.x = col * CFG.TILE + CFG.TILE / 2
+                    g.p.y = gd ? gd.y : (g.H - 1) * CFG.TILE
+                    g.p.vx = 0
+                    g.p.vy = 0
+                    g.p.onGround = true
+                    g.p.state = 'idle'
+                    g.p.facing = 1
+                    g.p.hurtT = 0
+                },
                 // #8212: stage the fury — the vizier's phase flipped by hand
                 // so the browser driver can photograph the room holding its
                 // breath (the sim's own flip rides the cut at three hearts)
