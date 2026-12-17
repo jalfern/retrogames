@@ -36,7 +36,6 @@ export const CFG = {
     stickKickReach: 27,
     stickDmg: 2,
     spin: { total: 26, reach: 24, dmg: 2 },
-    jumpKickDmg: 3,
     hitstun: 14,          // enemy stagger on a non-knockdown hit
     downTime: 44,         // ticks flat on the street
     // #3005 idle seat (Jon's #2908/#2930 — "yes cpu takes over"): a human-
@@ -48,12 +47,19 @@ export const CFG = {
     // (the depth axis stays the dodge answer); props hold (blocked(), no
     // k-slip — a shoved body never changes lanes). A bare jab travels about
     // what the old uniform shuffle did (5-6 px — law-neutral); the weight is
-    // in the heavier strikes: kick, spin, jump kick, and the down-slide.
+    // in the heavier strikes: kick, spin, and the down-slide (the grapple
+    // family's own weights ride in their block below).
     knock: {
-        punch: 0.75, kick: 2.25, jumpkick: 3.0, spin: 1.8, whip: 0.85, stomp: 0, // the foot pinning a downed man holds him — it does not shove him
+        punch: 0.75, kick: 2.25, spin: 1.8, whip: 0.85, stomp: 0, // the foot pinning a downed man holds him — it does not shove him
         prop: 2.4,      // #7775 gap 3: a heavy hurled at a man shoves like a kick's parent — heavier than the boot, lighter than the fall
         bat: 1.8,       // #7775 gap 3: the table's swing — a solid shove between the whip's snap and the prop's weight
         dynamite: 3.2,  // #7775 gap 3: the blast throws a man — harder than any kick's parent
+        // #7775 gap 4: the grapple family's own weights. The knee rocks without
+        // shoving (the body stays in the hands); the hair-throw is the heaviest
+        // bare travel in the game; the uppercut rises with the fist; the elbow
+        // and the spinning kick carry the turn's weight; the butt is a head's
+        // worth of shove — short and sharp.
+        knee: 0, hairthrow: 5.5, uppercut: 3.0, elbow: 3.0, spinkick: 2.4, headbutt: 2.0,
         stickMul: 1.3,   // steel adds bite to every pushed pound
         downMul: 1.15,   // a knockdown skids further than the man was rocking
         friction: 0.86,  // total travel ≈ v * friction / (1 - friction) ≈ 6.1 v
@@ -137,6 +143,31 @@ export const CFG = {
     propKickRing: 20, propKickDepth: 12,          // the foot's own ring
     propThrow: { startup: 6, total: 16, dmg: 3 }, // the overhead heave
     propKick: { startup: 4, total: 12, dmg: 2 },  // the foot shove
+    // --- #7775 gap 4: the grapple family — the dragons' signature close play. ---
+    // The arcade has NO grab button: you take the man by walking into him, and
+    // the grip answers KICK with the knee (three and the body collapses — the
+    // arcade's own limit, forced release) and PUNCH with the hair-throw (3 dmg,
+    // knockdown, the thrower turns). The jump IS the windup for the air verbs:
+    // air PUNCH is the elbow, air KICK the spinning jump kick — both reach
+    // BEHIND the turn, both knock down, and the spin's landing flips the face.
+    // Double-tap a direction is the head-butt: short reach, knockdown on the
+    // meet, a long recover on the miss. The third rapid bare punch on a man
+    // still rocking from two is the uppercut. The family law: the giants, the
+    // twins and Linda's leather are never taken (grabbable() owns the list);
+    // the rival and Willy answer on mercy's clock — once the pride / the
+    // magazine runs low. The body slips free if the grip idles out
+    // (holdTimeout).
+    grapple: {
+        grabRange: 14, grabDepth: 8,   // the walk-in ring — the grip's own reach
+        holdOff: 11, holdTimeout: 110, // the body rides this far ahead; the grip's patience
+        kneeMax: 3, kneeHit: 5, kneeTotal: 14, kneeDmg: 1,        // three knees and the collapse
+        throwRelease: 8, throwTotal: 22, throwDmg: 3,             // the hair-throw's delivery beat
+        chainWindow: 46, uppercutDmg: 3,                          // the uppercut chain's clock
+        elbowHit: 4, elbowTotal: 20, elbowDmg: 3, elbowReach: 24, // the longest reach of the bare hand
+        spinkickHit: 4, spinkickTotal: 22, spinkickDmg: 2, spinkickReach: 20,
+        headbuttHit: 6, headbuttTotal: 24, headbuttDmg: 2, headbuttReach: 13, // the miss's own punish
+        tapWindow: 13,                   // two presses of one direction inside this many ticks
+    },
     propRollSpeed: 3.4,                           // the roll's walk — faster than a cast
     propKickSpeed: 2.7,                           // the shove is a foot's push, not an arm's
     propCrate: { vz: 2.1, kickVz: 1.1, grav: 0.23, bounce: 0.55, slow: 0.85, hops: 3 },
@@ -367,8 +398,8 @@ export const ENEMY_DEF = {
     // JEFF — the rival martial artist (#7775): the yard's first copy-cat.
     // Quicker than the crowd's best and tougher than anyone but the giants'
     // family; he answers the dragons' own bare strikes with their own moves
-    // (the mirror law in 'walk'), and he fights CLEAN — the grab law never
-    // touches him, the way a rival never wrestles.
+    // (the mirror law in 'walk'). He fights CLEAN — until the pride runs low:
+    // the grab law takes him once hp <= 4 (mercy's clock, grabbable()'s own).
     jeff: { hp: 11, speed: 1.05, score: 1600, reach: 18, tall: 36, color: 'jeff' },
     // S3 duel: Williams the lieutenant (the arcade's stage-2 boss) — faster,
     // tougher than his cap-wearing namesakes, and he fights with steel.
@@ -513,6 +544,13 @@ function makeFighter(tag) {
         // between hoist and release, null in every other truth. Sim truth like
         // every carry: it rides stateHash.
         hoist: null,
+        // #7775 gap 4: the grapple family — the body in hand (enemy id, null in
+        // every other truth), the knee count, the grip's own clock, the tick the
+        // jump started on (the air verbs' window), the spin's landing flip, and
+        // the double-tap's memory (last tap's tick + direction, previous pad
+        // edges). Sim truth like every carry: the grip rides stateHash.
+        holdId: null, knees: 0, holdT: 0, jumpT: -999, spinFlip: false,
+        lastTapT: -999, lastTapDir: 0, prevLeft: false, prevRight: false,
         grabFrom: null,   // enemy id holding him
         presses: 0, pressCooldown: 0,
         lash: 0,          // #2819: white crack-flash ticks left on the whip
@@ -645,6 +683,10 @@ function spawnEnemy(gs, kind, side, stick) {
         lash: 0,                            // #2944: crack-flash ticks on a whip bite (juice)
         wob: 0,                             // #2857: stagger wobble juice (never hashed)
         kb: 0,                              // #2935: knockback velocity, px/t (sim truth)
+        // #7775 gap 4: the uppercut chain — how many bare punches have landed on
+        // this man and how long the window stays open. The third within the
+        // window rises as the uppercut. Sim truth: it rides stateHash.
+        punchHits: 0, punchChainT: 0,
     }
     gs.enemies.push(e)
     return e
@@ -978,6 +1020,15 @@ function playerDies(gs, p) {
     p.weapon = null
     p.throwKind = null   // #7775 gap 3: the delivery dies with the seat — no lingering kind
     dropProp(gs, p)   // #7775 gap 3: a life spent drops the load where it fell
+    // #7775 gap 4: a life spent drops the BODY too — the grip does not outlive
+    // the hand that took it (the drop law's own sibling, grapple edition). The
+    // freed man reels where he stood; the brief stagger is the arcade's mercy
+    // beat, not a punish.
+    if (p.holdId != null) {
+        const held = gs.enemies.find((e) => e.id === p.holdId)
+        if (held && held.state === 'held') { held.state = 'stagger'; held.stateT = CFG.hitstun; held.kb = (Math.sign(held.x - p.x) || -p.face) * 1.2 }
+        p.holdId = null; p.knees = 0; p.holdT = 0
+    }
     // #2882: damage is the full stop — whoever eats the blow, the shared
     // score board cools its chain (the arcade rewards pressing on untouched).
     gs.chain = 0; gs.chainT = 0
@@ -1072,7 +1123,23 @@ function hurtEnemy(gs, e, dmg, knockdown, onDowned, seat, kind) {
 
 function fighterAttack(gs, p, kind) {
     if (p.state === 'punch' || p.state === 'kick' || p.state === 'spin' || p.state === 'throw' || p.state === 'whip'
-        || p.state === 'bat' || p.state === 'hoist' || p.state === 'heave' || p.state === 'kickprop') return
+        || p.state === 'bat' || p.state === 'hoist' || p.state === 'heave' || p.state === 'kickprop'
+        // #7775 gap 4: the grapple family owns its own states — a press inside
+        // a grip, a knee, a throw, an air special or a butt never re-triggers
+        // the street's verbs (and never enters the rival's buffer: the specials
+        // are not the bare strike Jeff copies — lastStrike stays punch/kick).
+        || p.state === 'hold' || p.state === 'knee' || p.state === 'hairthrow'
+        || p.state === 'elbow' || p.state === 'spinkick' || p.state === 'headbutt') return
+    // #7775 gap 4: the air specials — the jump IS the windup (the arcade's air
+    // verbs): air PUNCH is the elbow, air KICK the spinning jump kick. Both
+    // reach BEHIND the turn (applyBehindHit's own law) and both drop the man
+    // they meet; the spin's landing flips the face (the landing block's flip).
+    // The grip outranks the air: a body in hand never leaves the hands for a
+    // jump (the jump condition itself refuses the hold).
+    if (p.z > 0 && !p.holdId) {
+        if (kind === 'punch') { p.state = 'elbow'; p.stateT = 0; p.attackHit = new Set(); gs.events.push(blue(p.tag, 'elbow')); return }
+        if (kind === 'kick') { p.state = 'spinkick'; p.stateT = 0; p.spinFlip = true; p.attackHit = new Set(); gs.events.push(blue(p.tag, 'spinkick')); return }
+    }
     // #7775 gap 3: the heavy in hand answers the press first — PUNCH heaves it
     // overhead, KICK shoves it from the hands (the foot's own laws). The carry
     // outranks the spin: a load overhead is committed, and the surround heel is
@@ -1082,8 +1149,10 @@ function fighterAttack(gs, p, kind) {
         if (kind === 'kick') { p.state = 'kickprop'; p.stateT = 0; return }
     }
     // the signature spin back-heel: a swing asked for while surrounded —
-    // surround counts radially (the heel boots BOTH ways), unlike a aimed swing
-    const grounded = gs.enemies.filter((e) => e.state !== 'dying' && e.state !== 'down' && e.inv <= 0)
+    // surround counts radially (the heel boots BOTH ways), unlike a aimed swing.
+    // #7775 gap 4: a held body is not a surround's mark — the street passes
+    // through the grip (applySwing's law, surround edition).
+    const grounded = gs.enemies.filter((e) => e.state !== 'dying' && e.state !== 'down' && e.state !== 'held' && e.inv <= 0)
     const near = grounded.filter((e) => Math.abs(e.x - p.x) <= CFG.spin.reach + 6 && Math.abs(e.y - p.y) <= 10)
     if (p.z === 0 && near.length >= 2) {
         p.state = 'spin'; p.stateT = 0; p.attackHit = new Set()
@@ -1141,11 +1210,11 @@ function fighterAttack(gs, p, kind) {
         gs.events.push(blue(p.tag, 'whip'))
         return
     }
-    // #7775: the rival's buffer — the bare strike (either seat, grounded or
-    // air) is the read Jeff copies. The prop verbs, the spin and the steel
-    // returned above and never enter it; the buffer is one strike deep.
+    // #7775: the rival's buffer — the bare strike (GROUNDED; the air specials
+    // returned above and never enter it) is the read Jeff copies. The prop
+    // verbs, the spin and the steel returned above and never enter it; the
+    // buffer is one strike deep.
     gs.lastStrike = { seat: p.tag, kind, t: gs.tick }
-    if (p.z > 0) { p.state = kind === 'punch' ? 'punch' : 'kick'; p.attackHit = new Set(); gs.events.push(blue(p.tag, 'whoosh')); return }
     p.state = kind
     p.stateT = 0
     p.attackHit = new Set()
@@ -1173,10 +1242,26 @@ function applySwing(gs, p) {
         if (p.attackHit.has(e.id)) continue
         if (e.state === 'dying') continue
         if (e.state === 'down') continue   // standing swings do not stomp
+        if (e.state === 'held') continue   // #7775 gap 4: a body in somebody's hands is not a swing's mark — the street passes through the grip
         const dx = (e.x - p.x) * p.face
         if (dx > -6 && dx <= reach && Math.abs(e.y - p.y) <= tol) {
             p.attackHit.add(e.id)
-            hurtEnemy(gs, e, dmg, down, undefined, p.tag, p.state)
+            // #7775 gap 4: the uppercut — the third rapid bare punch on a man
+            // still rocking from the first two rises as the arcade's finisher
+            // (3 dmg, knockdown), and the chain resets on the rise. Any other
+            // blow (a kick, the spin, the steel) spends the chain; the window's
+            // own clock cools it in updateEnemy. The chain is per-man sim
+            // truth: it rides stateHash.
+            const chained = p.state === 'punch' && !stick && (e.punchHits || 0) >= 2 && (e.punchChainT || 0) > 0
+            if (chained) {
+                e.punchHits = 0; e.punchChainT = 0
+                hurtEnemy(gs, e, CFG.grapple.uppercutDmg, true, undefined, p.tag, 'uppercut')
+                gs.events.push(blue(p.tag, 'uppercut'))
+            } else {
+                hurtEnemy(gs, e, dmg, down, undefined, p.tag, p.state)
+                if (p.state === 'punch' && !stick) { e.punchHits = (e.punchHits || 0) + 1; e.punchChainT = CFG.grapple.chainWindow }
+                else if (p.state !== 'punch') { e.punchHits = 0; e.punchChainT = 0 }
+            }
             if (p.state === 'whip') p.lash = CFG.whipFlash   // #2819: crack on the bite tick
         }
     }
@@ -1193,20 +1278,10 @@ function applySwing(gs, p) {
     }
 }
 
-function applyJumpKick(gs, p) {
-    if (p.z <= 2) return
-    for (const e of gs.enemies) {
-        if (p.attackHit.has(e.id) || e.state === 'dying' || e.state === 'down') continue
-        if (Math.abs(e.x - p.x) <= 18 && Math.abs(e.y - p.y) <= CFG.punch.depth) {
-            p.attackHit.add(e.id)
-            hurtEnemy(gs, e, CFG.jumpKickDmg, true, undefined, p.tag, 'jumpkick')
-        }
-    }
-}
-
 function applySpin(gs, p) {
     for (const e of gs.enemies) {
         if (p.attackHit.has(e.id) || e.state === 'dying' || e.state === 'down') continue
+        if (e.state === 'held') continue   // #7775 gap 4: the grip owns the body — the heel passes through it
         const dx = Math.abs(e.x - p.x)
         if (dx <= CFG.spin.reach && Math.abs(e.y - p.y) <= 10) {
             p.attackHit.add(e.id)
@@ -1237,9 +1312,35 @@ function applyStomp(gs, p) {
     }
 }
 
+// #7775 gap 4: the air specials' own reach law — the elbow and the spinning
+// jump kick both strike BEHIND the turn: the body passed the mark, the limb
+// answers the street it came from (dx = (e.x - p.x) * p.face in [-reach, -3]).
+// Depth 8, one mark per special (attackHit), and both drop the man they meet
+// (the knock table's own weights). The held body is not a mark — the street
+// passes through the grip (applySwing's law, air edition).
+function applyBehindHit(gs, p, kind, reach, dmg) {
+    for (const e of gs.enemies) {
+        if (p.attackHit.has(e.id) || e.state === 'dying' || e.state === 'down' || e.state === 'held') continue
+        const dx = (e.x - p.x) * p.face
+        if (dx >= -reach && dx <= -3 && Math.abs(e.y - p.y) <= 8) {
+            p.attackHit.add(e.id)
+            hurtEnemy(gs, e, dmg, true, undefined, p.tag, kind)
+        }
+    }
+}
+
 export function updateFighter(gs, p, pad) {
     // #2819: a bitten whip keeps its crack-flash a beat past the bite tick
     if (p.lash > 0) p.lash -= 1
+    // #7775 gap 4: the double-tap edges — captured before ANY early return so
+    // the tap memory never rots in a state the machine skips (dying, out,
+    // knock). A rising edge is a fresh press of that direction this tick; the
+    // memory itself (lastTapT/Dir) is juice-adjacent input state and never
+    // rides stateHash (the presses/pressCooldown precedent).
+    const tapLEdge = !!pad.left && !p.prevLeft
+    const tapREdge = !!pad.right && !p.prevRight
+    p.prevLeft = !!pad.left
+    p.prevRight = !!pad.right
     if (p.out) { if (p.state === 'dying') p.stateT += 1; return }
     if (p.state === 'dying') { p.stateT += 1; return }
     // #2874 knockdown beat: flat on the boards, off the input stream, until
@@ -1268,6 +1369,20 @@ export function updateFighter(gs, p, pad) {
     const px0 = p.x, py0 = p.y
     if (p.inv > 0) p.inv -= 1
     if (p.pressCooldown > 0) p.pressCooldown -= 1
+
+    // #7775 gap 4: the grip reconciliation — the hold family's safety net. If
+    // the grip broke outside its own branches (a state the machine left while
+    // a body was still in hand), the held man comes loose on his own: the
+    // street passes through the grip again. playerDies covers the lethal hit;
+    // this catches every other path.
+    if (p.holdId != null && p.state !== 'hold' && p.state !== 'knee' && p.state !== 'hairthrow') {
+        const held = heldEnemy(gs, p)
+        if (held && held.state === 'held') {
+            held.state = 'walk'; held.stateT = 0; held.inv = 16; held.attackCooldown = 30
+            held.kb = (Math.sign(held.x - p.x) || -p.face) * 1.2
+        }
+        p.holdId = null; p.knees = 0; p.holdT = 0
+    }
 
     // grabbed: mash B (kick) to break free
     if (p.state === 'grabbed') {
@@ -1312,7 +1427,7 @@ export function updateFighter(gs, p, pad) {
         p.stateT += 1
         const cfg = CFG[p.state]
         applySwing(gs, p)
-        if (p.state !== 'whip' && p.state !== 'bat') { applyJumpKick(gs, p); applyStomp(gs, p) }
+        if (p.state !== 'whip' && p.state !== 'bat') applyStomp(gs, p)
         if (p.stateT >= cfg.startup + cfg.active + cfg.recover) { p.state = p.z > 0 ? 'jump' : 'idle'; p.stateT = 0 }
     } else if (p.state === 'throw') {
         p.stateT += 1
@@ -1343,6 +1458,102 @@ export function updateFighter(gs, p, pad) {
         p.stateT += 1
         if (p.stateT === CFG.propKick.startup) releaseProp(gs, p, 'kick')
         if (p.stateT >= CFG.propKick.total) { p.state = 'idle'; p.stateT = 0 }
+    } else if (p.state === 'hold') {
+        // #7775 gap 4: the grip — the body rides ahead of the turn, facing the
+        // dragon (the arcade's hold pose). PUNCH is the hair-throw, KICK the
+        // knee; the grip's own clock (holdTimeout) is its patience. The presses
+        // answer only after the grab's beat (pressCooldown) — the arcade's own
+        // pause before a held button speaks.
+        p.stateT += 1
+        p.holdT += 1
+        const held = heldEnemy(gs, p)
+        if (!held || held.state !== 'held') { p.state = 'idle'; p.stateT = 0; p.holdId = null; p.knees = 0; p.holdT = 0 }
+        else {
+            held.x = clamp(p.x + p.face * CFG.grapple.holdOff, 8, STAGE_W - 8)
+            held.y = p.y
+            held.face = -p.face
+            held.kb = 0
+            if (p.holdT >= CFG.grapple.holdTimeout) {
+                // the grip idles out — the body slips free with a shove (the
+                // arcade's own patience: a hold that goes nowhere ends)
+                held.state = 'walk'; held.stateT = 0; held.inv = 16; held.attackCooldown = 30
+                held.kb = (Math.sign(held.x - p.x) || -p.face) * 1.2
+                p.holdId = null; p.knees = 0; p.holdT = 0
+                p.state = 'idle'; p.stateT = 0; p.pressCooldown = 8
+                gs.events.push(blue(p.tag, 'escape'))
+            } else if (p.pressCooldown <= 0 && (pad.b || pad.punch)) {
+                if (pad.b) {
+                    p.knees += 1
+                    p.state = 'knee'; p.stateT = 0; p.pressCooldown = 8
+                    gs.events.push(blue(p.tag, 'knee'))
+                } else {
+                    p.state = 'hairthrow'; p.stateT = 0; p.attackHit = new Set(); p.pressCooldown = 8
+                    gs.events.push(blue(p.tag, 'hairthrow'))
+                }
+            }
+        }
+    } else if (p.state === 'knee') {
+        // the knee lands on the delivery beat; the body STAYS in the hands
+        // (K.knee = 0 — the knee rocks without shoving) unless it dies. Three
+        // knees and the body collapses — the arcade's forced release.
+        p.stateT += 1
+        const held = heldEnemy(gs, p)
+        if (p.stateT === CFG.grapple.kneeHit && held && held.state === 'held') {
+            hurtEnemy(gs, held, CFG.grapple.kneeDmg, false, undefined, p.tag, 'knee')
+            if (held.hp > 0) { if (held.state !== 'held') { held.state = 'held'; held.stateT = 0 } }
+            else { p.holdId = null; p.knees = 0; p.holdT = 0; p.state = 'idle'; p.stateT = 0 }
+        }
+        if (p.state === 'knee' && p.stateT >= CFG.grapple.kneeTotal) {
+            if (p.knees >= CFG.grapple.kneeMax && held && held.state === 'held') {
+                held.state = 'down'; held.stateT = 0
+                held.kb = (Math.sign(held.x - p.x) || p.face) * CFG.knock.kick / (CFG.knock.mass[held.kind] || 1)
+                gs.events.push(blue(p.tag, 'hit_hard'))
+                p.holdId = null; p.knees = 0; p.holdT = 0
+                p.state = 'idle'
+            } else {
+                p.state = held && held.state === 'held' ? 'hold' : 'idle'
+            }
+            p.stateT = 0
+        }
+    } else if (p.state === 'hairthrow') {
+        // the hair-throw — the release on the delivery beat (3 dmg, the
+        // heaviest bare travel in the game), and the thrower TURNS (the
+        // arcade's own read: the dragon faces the street the man went).
+        p.stateT += 1
+        if (p.stateT === CFG.grapple.throwRelease) {
+            const held = heldEnemy(gs, p)
+            if (held && held.state === 'held') hurtEnemy(gs, held, CFG.grapple.throwDmg, true, undefined, p.tag, 'hairthrow')
+            p.face = -p.face
+            p.holdId = null; p.knees = 0; p.holdT = 0
+            gs.events.push(blue(p.tag, 'release'))
+        }
+        if (p.stateT >= CFG.grapple.throwTotal) { p.state = 'idle'; p.stateT = 0 }
+    } else if (p.state === 'elbow' || p.state === 'spinkick') {
+        // the air specials — the limb answers the street BEHIND the turn
+        // (applyBehindHit's law) on the delivery beat; the spin's landing
+        // flips the face (the landing block's spinFlip). A grounded special
+        // (the landing came early) still runs its recover — no jump-cancel.
+        p.stateT += 1
+        if (p.stateT === (p.state === 'elbow' ? CFG.grapple.elbowHit : CFG.grapple.spinkickHit)) {
+            applyBehindHit(gs, p, p.state, p.state === 'elbow' ? CFG.grapple.elbowReach : CFG.grapple.spinkickReach,
+                p.state === 'elbow' ? CFG.grapple.elbowDmg : CFG.grapple.spinkickDmg)
+        }
+        if (p.stateT >= (p.state === 'elbow' ? CFG.grapple.elbowTotal : CFG.grapple.spinkickTotal)) { p.state = p.z > 0 ? 'jump' : 'idle'; p.stateT = 0 }
+    } else if (p.state === 'headbutt') {
+        // the head-butt — short reach, FORWARD only, knockdown on the meet;
+        // the miss's own punish is the long recover (headbuttTotal).
+        p.stateT += 1
+        if (p.stateT === CFG.grapple.headbuttHit) {
+            for (const e of gs.enemies) {
+                if (p.attackHit.has(e.id) || e.state === 'dying' || e.state === 'down' || e.state === 'held') continue
+                const dx = (e.x - p.x) * p.face
+                if (dx >= 1 && dx <= CFG.grapple.headbuttReach && Math.abs(e.y - p.y) <= 8) {
+                    p.attackHit.add(e.id)
+                    hurtEnemy(gs, e, CFG.grapple.headbuttDmg, true, undefined, p.tag, 'headbutt')
+                }
+            }
+        }
+        if (p.stateT >= CFG.grapple.headbuttTotal) { p.state = 'idle'; p.stateT = 0 }
     }
 
     // new attack inputs
@@ -1352,7 +1563,11 @@ export function updateFighter(gs, p, pad) {
     // jump: the A verb (Space / pad.a). ArrowUp/Down are the DEPTH axis —
     // in a belt-scroller the stick walks the street, the buttons do the tricks.
     // #7775 gap 3: no jump under a load — the carry's own states hold the feet.
-    if ((pad.a || pad.jump) && p.z === 0 && !p.hoist && p.state !== 'punch' && p.state !== 'kick' && p.state !== 'spin' && p.state !== 'throw' && p.state !== 'whip' && p.state !== 'bat') {
+    // #7775 gap 4: no jump out of the grip (the hold family owns the feet) and
+    // no jump-cancel of an air special's recover (a grounded elbow/spinkick
+    // still runs its beat).
+    if ((pad.a || pad.jump) && p.z === 0 && !p.hoist && p.holdId == null && p.state !== 'punch' && p.state !== 'kick' && p.state !== 'spin' && p.state !== 'throw' && p.state !== 'whip' && p.state !== 'bat'
+        && p.state !== 'hold' && p.state !== 'knee' && p.state !== 'hairthrow' && p.state !== 'elbow' && p.state !== 'spinkick' && p.state !== 'headbutt') {
         p.z = 0.001; p.zv = CFG.jumpV
         p.state = 'jump'; p.stateT = 0
         gs.events.push(blue(p.tag, 'jump'))
@@ -1363,6 +1578,9 @@ export function updateFighter(gs, p, pad) {
         if (p.z <= 0) {
             p.z = 0; p.zv = 0
             if (p.state === 'jump') { p.state = 'idle'; p.stateT = 0 }
+            // #7775 gap 4: the spinning jump kick's landing flips the face —
+            // consumed here, whatever state the special left the seat in.
+            if (p.spinFlip) { p.face = -p.face; p.spinFlip = false }
             gs.events.push(blue(p.tag, 'land'))
         }
     }
@@ -1383,6 +1601,46 @@ export function updateFighter(gs, p, pad) {
     if (p.z <= 8) stuckFree(gs, p)
     if (p.z === 0) p.state = moving ? 'walk' : (p.state === 'walk' ? 'idle' : p.state)
     if (moving || p.state !== 'idle') p.anim += 1
+
+    // #7775 gap 4: the walk-in grab — the arcade has NO grab button: you take
+    // the man by walking into him. The grip answers from the walk itself (no
+    // press), so the beat before it (pressCooldown) keeps a mash-walk-in from
+    // becoming an instant hair-throw, and the target's own i-frames keep an
+    // escaped body from being re-taken on the spot.
+    if (moving && p.z === 0 && p.holdId == null && !p.hoist && !p.weapon && p.pressCooldown <= 0
+        && gs.duelIntro <= 0 && (p.state === 'idle' || p.state === 'walk')) {
+        for (const e of gs.enemies) {
+            if (!grabbable(e) || e.inv > 0) continue
+            if (Math.abs(e.x - p.x) <= CFG.grapple.grabRange && Math.abs(e.y - p.y) <= CFG.grapple.grabDepth) {
+                e.state = 'held'; e.stateT = 0; e.face = -p.face; e.kb = 0
+                e.attackCooldown = Math.max(e.attackCooldown || 0, 20)
+                e.punchHits = 0; e.punchChainT = 0
+                p.holdId = e.id; p.knees = 0; p.holdT = 0
+                p.state = 'hold'; p.stateT = 0; p.pressCooldown = 8
+                gs.events.push(blue(p.tag, 'grab'))
+                break
+            }
+        }
+    }
+
+    // #7775 gap 4: the head-butt — double-tap a direction. The tap is recorded
+    // only on the feet (idle/walk); the trigger spends the memory (lastTapT /
+    // lastTapDir reset) so one double-tap is one butt, and the miss's own
+    // punish is the long recover (headbuttTotal). The grip outranks the butt:
+    // a walk-in grab on this same tick owns the seat first.
+    const tapDir = tapLEdge ? -1 : tapREdge ? 1 : 0
+    if (tapDir !== 0 && (p.state === 'idle' || p.state === 'walk')) {
+        if (p.lastTapDir === tapDir && gs.tick - p.lastTapT <= CFG.grapple.tapWindow) {
+            p.lastTapT = -999; p.lastTapDir = 0
+            if (p.z === 0 && p.holdId == null && !p.hoist && !p.weapon && p.pressCooldown <= 0) {
+                p.face = tapDir
+                p.state = 'headbutt'; p.stateT = 0; p.attackHit = new Set(); p.pressCooldown = 8
+                gs.events.push(blue(p.tag, 'headbutt'))
+            }
+        } else {
+            p.lastTapT = gs.tick; p.lastTapDir = tapDir
+        }
+    }
 
     // #2857 guardian telegraph: a dragon sprinting the thug who holds his
     // brother wears a glint trail — help is visibly on the way before it
@@ -1431,6 +1689,25 @@ const twinVolleys = (gs, e) => {
     return !!(p && (p.state === 'chargewind' || p.state === 'charge'))
 }
 
+// #7775 gap 4: the grab law — the arcade's close play has a family it never
+// touches. The giants are too heavy to take (and the twins' hands are the
+// family's hands); Linda's leather keeps her out of reach. The wounded are
+// taken on mercy's clock: Jeff — the rival who fights CLEAN — once his pride
+// is spent (hp <= 4), Willy once the magazine runs low (hp <= 6).
+// A grabbable man is on his FEET or reelting — walk / enter / stagger / back;
+// a man mid-swing, committed to a charge or already spent is nobody's grip.
+const GRAB_IMMUNE = new Set(['abobo', 'mibobo', 'zack', 'jack', 'linda'])
+export function grabbable(e) {
+    if (e.kind === 'jeff') return e.hp <= 4
+    if (e.kind === 'willy') return e.hp <= 6
+    if (GRAB_IMMUNE.has(e.kind)) return false
+    return e.state === 'walk' || e.state === 'enter' || e.state === 'stagger' || e.state === 'back'
+}
+
+// #7775 gap 4: the body in hand — the held enemy by id, or null in every other
+// truth (the grip's read, the carry's hoist in enemy edition).
+const heldEnemy = (gs, p) => (p.holdId == null ? null : gs.enemies.find((e) => e.id === p.holdId) || null)
+
 function nearestEnemy(gs, self) {
     let best = null, bd = 1e9
     for (const e of gs.enemies) {
@@ -1439,7 +1716,9 @@ function nearestEnemy(gs, self) {
         // swingOk's exclusion list) and locks itself kick-deep while the real
         // threat casts (seed 2: a roper's body 2px off, a williams' knife 140px
         // off, the locked body ate the cast). Position against the standing.
-        if (e.state === 'dying' || e.state === 'enter' || e.state === 'down') continue
+        // #7775 gap 4: a held body is not the mark either — it is already in
+        // somebody's hands (the grip's own branch in the brain owns it).
+        if (e.state === 'dying' || e.state === 'enter' || e.state === 'down' || e.state === 'held') continue
         const d = Math.abs(e.x - self.x) + Math.abs(e.y - self.y) * 0.6
         if (d < bd) { bd = d; best = e }
     }
@@ -1464,9 +1743,16 @@ function updateEnemy(gs, e) {
     if (e.flash > 0) e.flash -= 1 // #2874: the hit-light fades fast — a flash, not a glow
     if (e.lash > 0) e.lash -= 1   // #2944: the whip's crack-flash decays (juice)
     if (e.fury > 0) e.fury -= 1   // #7775: the survivor's fury cools — the pair's answer has a clock
+    if (e.punchChainT > 0) e.punchChainT -= 1   // #7775 gap 4: the uppercut chain's window cools on its own clock
     // #2944: the telegraph exists only while a swing is cooking — a staggered
     // or grounded thug starts its next turn bare again, and the hash says so.
     if (e.atkKind && e.state !== 'windup' && e.state !== 'attack') e.atkKind = null
+    // #7775 gap 4: the held body — the grip owns it. No state machine, no
+    // face-setting, no slide: the hold branch in updateFighter positions it
+    // every tick (the arcade's held pose). kb is zeroed so a stale shove
+    // never competes with the grip. The anim/wobble/flash decays above still
+    // run — the held man's struggle wobble rides them.
+    if (e.state === 'held') { e.kb = 0; return }
 
     // #2825 item 4: the duel intro — the lieutenant holds his pose at the
     // frame edge while the banner says his name. He marches IN (the arcade
@@ -1683,9 +1969,9 @@ function updateEnemy(gs, e) {
         // human reaction — the windup's own 12 ticks are the tell, and depth
         // still decides (the belt axis is the dodge, as ever). The buffer is
         // spent on the answer: one copy per strike, a new strike re-buffers.
-        // He fights CLEAN: the grab law below never touches him, the way a
-        // rival never wrestles (the break-free answer rides the grapple
-        // family's own session — there is no player grab to break yet).
+        // He fights CLEAN — until the pride runs low (hp <= 4): then the grab
+        // law takes him like any other man (grabbable()'s mercy clock), and a
+        // held Jeff is out of the mirror game — the grip's own branch owns him.
         if (e.kind === 'jeff' && gs.lastStrike && e.mirrorCool <= 0
             && b.z === 0 && b.inv <= 0 && b.state !== 'dying' && b.state !== 'grabbed'
             && adx <= CFG.jeffMirror.range && Math.abs(dy) <= 8
@@ -1705,8 +1991,10 @@ function updateEnemy(gs, e) {
         // father's hands, and the twins' hands are the family's hands too.
         // #7775: the rival is NOT in the family — Jeff fights
         // clean; the grab law is the thugs' tool and never his.
+        // #7775 gap 4: a dragon with a body of his own in hand is not free to
+        // take — the grip outranks the grip (the player's hold family's law).
         const grabOk = (e.kind === 'amon' || e.kind === 'abobo' || e.kind === 'mibobo' || isTwin(e.kind))
-        if (grabOk && b.z === 0 && b.inv <= 0 && b.state !== 'grabbed'
+        if (grabOk && b.z === 0 && b.inv <= 0 && b.holdId == null && b.state !== 'grabbed'
             && b.state !== 'dying' && adx <= CFG.grabRange && Math.abs(dy) <= 5 && e.attackCooldown <= 0
             && attackerCount(gs) < attackerCap(gs)) {
             e.state = 'grab'; e.stateT = 0
@@ -2311,6 +2599,11 @@ export function dragonBrain(gs, b, ally = null) {
         if (b.state === 'grabbed' && gs.tick % 4 === 0) pad.b = true // mash free
         return pad
     }
+    // #7775 gap 4: the brain's answer to a live grip — the hair-throw (the
+    // shortest exposure: the body leaves the hands on the delivery beat). The
+    // walk-in grab itself needs no pad answer (updateFighter owns it), so this
+    // branch only fires once the grip is already live.
+    if (b.holdId != null && b.state === 'hold') { pad.punch = true; return pad }
     // S4: the duel is won and the ropes are waiting — walk to Marian and cut
     if (gs.stage === 4 && rescueReady(gs)) {
         const m = gs.marian
@@ -2408,6 +2701,16 @@ export function dragonBrain(gs, b, ally = null) {
             // lane's far edge flipped every tick and danced inside the charge's depth
             // (#7775 seed 6 — Abobo's shoulder landed on a brain oscillating 147.4/148.3).
             let dir = b.y > threat.y ? 1 : b.y < threat.y ? -1 : 1
+            // #7775: the 4px flip still pins the feet ON the lane's edge — one
+            // pixel under the line the away direction IS the wall, the flip
+            // re-dances every tick, and the charge's depth finds the feet
+            // (seeds 1/3: the brain oscillated 135.7/136.6 under DEEP_TOP and
+            // Abobo's shoulder landed). The blade branch's answer, same law:
+            // when the away direction is the wall the feet cannot slip, so
+            // leave the ground — the charge reads z <= 6, the hop IS the dodge,
+            // and the slip returns the tick the wall lets go.
+            const pinned = (dir > 0 && b.y + 8 >= DEEP_BOT) || (dir < 0 && b.y - 8 <= DEEP_TOP)
+            if (pinned) { pad.a = true; return pad }
             if (b.y + dir * 4 < DEEP_TOP || b.y + dir * 4 > DEEP_BOT) dir = -dir
             pad[dir < 0 ? 'up' : 'down'] = true
             return pad
@@ -2493,7 +2796,13 @@ export function dragonBrain(gs, b, ally = null) {
             target.state !== 'getup' && target.state !== 'dying' &&
             target.state !== 'windup' && target.state !== 'attack' &&
             target.state !== 'aim' && target.state !== 'chargewind' && target.state !== 'charge'
-        if (swingOk) {
+        // #7775 gap 4: the air specials ride these same cadences (jump+punch
+        // is the elbow, jump+kick the spinning kick) — a brain mid-dodge-hop
+        // that flung a cadence press would buy a 20-22-tick air lock and land
+        // beside the next swing (seed 3: a kick fired at the hop's apex, the
+        // spin kicked in on the roper's windup). The demo keeps its swings on
+        // the feet; the air verbs belong to the hand, not the cadence.
+        if (swingOk && b.z === 0) {
             // #2833: the blue seat goes for the showy spin a notch sooner than the
             // player's own brain would, and snaps it out faster — flamboyant, but
             // the heel still only boots when two are genuinely within reach.
@@ -2587,6 +2896,13 @@ export function stateHash(gs) {
         // next (#7775's hoistTarget law, player edition).
         mix(p.hoist ? 1 : 0)
         mix(p.hoist && p.hoist.kind === 'crate' ? 1 : 0)
+        // #7775 gap 4: the grip is the future — the body in hand, the knee
+        // count and the grip's own clock differ in what comes next (the hold
+        // family's sim truth), and so does the spin's pending face-flip.
+        mix(p.holdId || 0)
+        mix(p.knees || 0)
+        mix(p.holdT || 0)
+        mix(p.spinFlip ? 1 : 0)
     }
     mixFighter(gs.billy)
     mix(gs.jimmy ? 1 : 0)
@@ -2613,6 +2929,12 @@ export function stateHash(gs) {
         // the calm twin at the same pixel differ in what comes next.
         mix(e.fury || 0)
         mix(e.atkKind === 'whip' ? 1 : e.atkKind === 'stick' ? 2 : 0)
+        // #7775 gap 4: the held body and the uppercut chain are sim truth —
+        // the man in somebody's hands and the rocking man under a chain differ
+        // in future at the same pixel.
+        mix(e.state === 'held' ? 1 : 0)
+        mix(e.punchHits || 0)
+        mix(e.punchChainT || 0)
     }
     // #7775: the rival's buffer is the future — the strike Jeff read, and how
     // long ago, differ in what he answers with (the windup's own law).

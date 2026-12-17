@@ -299,6 +299,27 @@ export default function DoubleDragon() {
                 const notes = [523, 659, 784, 1046, 784, 1046]
                 notes.forEach((f, i) => audioController.playTone(f, 0.12, 'square', 0.12, i * 0.12))
             },
+            // #7775 gap 4: the grapple family's own voice — the grip's low
+            // clamp, the knee's dull thud, the throw's heavy arc and its
+            // release, the elbow's snap, the spin kick's whirl, the head-butt's
+            // blunt crack, and the uppercut's rising punch. The blue seat
+            // answers detuned, as everything of his does (#2833).
+            grab: () => { audioController.playTone(120, 0.08, 'square', 0.11); audioController.playNoise(0.04, 0.06) },
+            grab_b: () => { audioController.playTone(128, 0.08, 'square', 0.10); audioController.playNoise(0.04, 0.055) },
+            knee: () => audioController.playTone(105, 0.07, 'square', 0.13),
+            knee_b: () => audioController.playTone(112, 0.07, 'square', 0.115),
+            hairthrow: () => { audioController.playSweep(560, 110, 0.18, 'sawtooth', 0.12); shake = Math.max(shake, 2) },
+            hairthrow_b: () => { audioController.playSweep(600, 118, 0.18, 'sawtooth', 0.10); shake = Math.max(shake, 2) },
+            release: () => audioController.playNoise(0.05, 0.07),
+            release_b: () => audioController.playNoise(0.05, 0.065),
+            elbow: () => { audioController.playNoise(0.05, 0.10); audioController.playTone(260, 0.06, 'square', 0.10) },
+            elbow_b: () => { audioController.playNoise(0.05, 0.09); audioController.playTone(276, 0.06, 'square', 0.09) },
+            spinkick: () => audioController.playFilteredNoise(0.09, 0.09, 800),
+            spinkick_b: () => audioController.playFilteredNoise(0.09, 0.08, 860),
+            headbutt: () => { audioController.playTone(150, 0.09, 'square', 0.15); shake = Math.max(shake, 2) },
+            headbutt_b: () => { audioController.playTone(160, 0.09, 'square', 0.13); shake = Math.max(shake, 2) },
+            uppercut: () => { audioController.playSweep(220, 660, 0.14, 'square', 0.12); shake = Math.max(shake, 2) },
+            uppercut_b: () => { audioController.playSweep(234, 700, 0.14, 'square', 0.10); shake = Math.max(shake, 2) },
         }
 
         // #2863: one join ritual for every way the seat changes hands — chime,

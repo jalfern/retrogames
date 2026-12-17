@@ -1588,7 +1588,15 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
     } else if (pose === 'jump') {
         L(-4, -12, 4, 7, shade(pal.legs, -20)); L(1, -12, 4, 7, pal.legs)
         R(-5, -6, 5, 3, pal.shoes); R(1, -6, 5, 3, pal.shoes)
-    } else if (pose === 'throw' || pose === 'throwb') {
+    } else if (pose === 'knee') {
+        // #7775 gap 4: the knee — one leg planted, the other driven up and
+        // forward into the body in the hands; the foot hangs below the knee.
+        L(-2, -10, 4, 10, shade(pal.legs, -26))
+        R(-3, -1, 5, 2, shade(pal.shoes, -20))
+        L(2, -15, 8, 4, pal.legs)                                // thigh driven up
+        R(8, -12, 3, 5, shade(pal.legs, -14))                    // shin hanging
+        R(7, -8, 5, 2, pal.shoes)                                // the dangling foot
+    } else if (pose === 'throw' || pose === 'throwb' || pose === 'hairthrow') {
         // #7188 item 4: the delivery commits the feet — the heavy overhand
         // strides wide, the flat flick steps short.
         const sp = pose === 'throwb' ? 1 : 2
@@ -1695,6 +1703,13 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
         R(3, -21 + bob, 11, 3, SKIN)
         R(13, -22 + bob, 3, 4, SKIN_D)
         R(-6, -19 + bob, 3, 7, SKIN)
+    } else if (pose === 'hairthrow') {
+        // #7775 gap 4: the release — both arms flung up and over after the
+        // body; the thrower's whole weight went with it.
+        R(2, -29 + bob, 3, 10, SKIN)
+        R(3, -32 + bob, 4, 3, SKIN_D)
+        R(-5, -28 + bob, 3, 9, SKIN)
+        R(-5, -31 + bob, 3, 3, SKIN_D)
     } else if (pose === 'punch') {
         R(3, -20 + bob, 11, 3, SKIN)                 // jab out
         R(13, -21 + bob, 3, 4, SKIN_D)
@@ -1865,6 +1880,16 @@ function drawFighter(ctx, b, camX, pal, props) {
     else if (b.state === 'throw') pose = throwBeat(b.state, b.stateT, b.tag)   // #7188 item 4: the seat-specific delivery
     else if (b.state === 'whip') pose = b.stateT >= 8 ? 'attack' : 'windup'
     else if (b.state === 'bat') pose = b.stateT >= CFG.bat.startup ? 'attack' : 'windup'   // #7775 gap 3: the table's swing
+    // #7775 gap 4: the grapple family — the grip's own reach, the knee's
+    // drive, the throw's release; the three air/turn specials ride the
+    // nearest standing read (elbow = the committed swing, spin = the turn,
+    // head-butt = the committed jab).
+    else if (b.state === 'hold') pose = 'grab'
+    else if (b.state === 'knee') pose = 'knee'
+    else if (b.state === 'hairthrow') pose = 'hairthrow'
+    else if (b.state === 'elbow') pose = 'attack'
+    else if (b.state === 'spinkick') pose = 'spin'
+    else if (b.state === 'headbutt') pose = 'punch'
     else if (b.state === 'grabbed') pose = 'grabbed'
     else if (b.state === 'down') pose = 'down'   // #2891: the movie leaves them sprawled
     else if (b.state === 'dying') pose = 'dying'
@@ -1880,7 +1905,7 @@ function drawFighter(ctx, b, camX, pal, props) {
     else if (b.flourish > 0 && (pose === 'idle' || pose === 'walk')) pose = 'flourish'
     // attack poses lean into the strike — windup braces back, punch/attack
     // pitch shoulders forward — the read is the body loading the shot
-    const poseLean = { punch: 2, attack: 3, kick: 1, spin: 2, windup: -2, grabbed: 1, hurt: -2, throwwind: -2, throw: 3, throwb: 2 }
+    const poseLean = { punch: 2, attack: 3, kick: 1, spin: 2, windup: -2, grabbed: 1, hurt: -2, throwwind: -2, throw: 3, throwb: 2, knee: 1, hairthrow: 2 }
     // #2889 item 3 / #2942 item 4: the arcade strut WALKED — the pose rode a
     // step-back. The drift is render-only (x truth untouched, juice law) and
     // rides the flourish CLOCK (strutDrift), so a swing that clips the strut
@@ -2076,13 +2101,18 @@ export function drawEnemy(ctx, e, camX) {
     else if (e.state === 'dying') pose = 'dying'
     else if (e.state === 'getup') pose = 'getup'
     else if (e.state === 'grab') pose = 'grab'
+    // #7775 gap 4: the held body wears the hurt read — the struggle wobble
+    // below rides the anim clock, which ticks even in the grip's hands.
+    else if (e.state === 'held') pose = 'hurt'
     else if (e.state === 'chargewind') pose = 'windup'
     else if (e.state === 'charge') pose = 'charge'
     if ((e.state === 'getup') && Math.floor(e.inv / 3) % 2 === 0) return
     // #2857 cadence readability: the blue seat's jabs rock a man wider than
     // the red's do — a 3 px wobble vs 2, read at a glance over the yard.
-    // The shadow stays planted; only the body sways.
-    const jx = pose === 'hurt' && e.wob > 0 ? ((Math.floor(e.anim / 2) % 2) ? 1 : -1) * (e.wob > 5 ? 3 : 2) : 0
+    // The shadow stays planted; only the body sways. #7775 gap 4: a held man
+    // struggles at the full 3 px for as long as the grip owns him.
+    const jx = pose === 'hurt' && (e.wob > 0 || e.state === 'held')
+        ? ((Math.floor(e.anim / 2) % 2) ? 1 : -1) * (e.wob > 5 || e.state === 'held' ? 3 : 2) : 0
     drawShadow(ctx, sx + castPx(e.x), sy + 1, 14 * def, 0.35)
     if (e.state === 'dying') {
         if (e.stateT > 30) return
