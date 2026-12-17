@@ -11,6 +11,7 @@
 import { CFG, chompDown } from './sim.js'
 import { ROOM_W, LEVEL_COUNT } from './levels.js'
 import { JOINTS, sampleClip } from './anim.js'
+import { makeCloth, stepCloth, COLS, ROWS, restWidth } from './cloth.js'
 
 export const VW = 960
 export const VH = 540
@@ -626,48 +627,77 @@ function drawTorches(ctx, g, camX, opts) {
     ctx.restore()
 }
 
+// hanging banners — simulated cloth (#7573): each banner owns a small verlet
+// grid (cloth.js), pinned to its rod, pushed by a torch draft whose phase
+// drifts per column, so the hem flutters unevenly and folds open and close.
+// Quads shade by compression: a closing fold darkens, a stretch lightens.
+// Display-only — the sim never reads the cloth — and a run that resets
+// (tick backwards) re-hangs it from rest.
+const bannerCloths = new Map()
+
+function bannerClothFor(g, i, b) {
+    const key = `${g.levelIndex}:${i}`
+    const ax = b.c * T + T / 2
+    const ay = b.r * T
+    let s = bannerCloths.get(key)
+    if (!s || g.tick < s.tick) {
+        s = { cloth: makeCloth(ax, ay, i * 2.6) }
+        bannerCloths.set(key, s)
+    }
+    // step the cloth to the drawn tick, at most two ticks of catch-up
+    for (let t = s.cloth.tick + 1; t <= g.tick && t <= s.cloth.tick + 2; t++) {
+        stepCloth(s.cloth, t)
+    }
+    return s.cloth
+}
+
 function drawBanners(ctx, g, camX) {
-    // hanging banners — analytic cloth: the sway grows toward the free hem,
-    // folds shade by their slope. Dense ambient motion without a sim.
     ctx.save()
     ctx.translate(-camX, GRID_Y)
     for (let i = 0; i < g.level.banners.length; i++) {
         const b = g.level.banners[i]
         const ax = b.c * T + T / 2
         const ay = b.r * T
-        const rows = 7
-        const rh = 26
-        const phase = i * 2.6
         // rod
         ctx.fillStyle = '#4a3a28'
         ctx.fillRect(ax - 16, ay - 3, 32, 4)
-        for (let r = 0; r < rows; r++) {
-            const y0 = ay + r * rh
-            const y1 = ay + (r + 1) * rh
-            const droop = r / rows
-            const sway0 = Math.sin(g.tick * 0.028 + phase + r * 0.55) * 7 * droop
-            const sway1 = Math.sin(g.tick * 0.028 + phase + (r + 1) * 0.55) * 7 * ((r + 1) / rows)
-            const w0 = 26 - r * 1.4
-            const w1 = 26 - (r + 1) * 1.4
-            const fold = Math.cos(g.tick * 0.028 + phase + r * 0.55)
-            const shade = 0.72 + 0.28 * fold
-            ctx.fillStyle = `rgba(${Math.round(122 * shade)},${Math.round(34 * shade)},${Math.round(48 * shade)},0.94)`
+        const cloth = bannerClothFor(g, i, b)
+        // bands: quads shaded by the draft's third axis (a column swung toward
+        // the viewer lightens, away darkens) plus how hard it closes the column
+        const fx = (p) => p.x + p.z * 0.3
+        for (let r = 0; r + 1 < ROWS; r++) {
+            const rest = restWidth(r) / (COLS - 1)
+            for (let c = 0; c + 1 < COLS; c++) {
+                const p00 = cloth.pts[r * COLS + c]
+                const p01 = cloth.pts[r * COLS + c + 1]
+                const p10 = cloth.pts[(r + 1) * COLS + c]
+                const p11 = cloth.pts[(r + 1) * COLS + c + 1]
+                const fold = Math.min(1.2, Math.max(0.6, Math.abs(p01.x - p00.x) / rest))
+                const light = Math.min(1, Math.max(-1, p00.z / 4))
+                const shade = Math.min(1.08, Math.max(0.5, 0.58 + 0.34 * light + 0.2 * (fold - 1)))
+                ctx.fillStyle = `rgba(${Math.round(122 * shade)},${Math.round(34 * shade)},${Math.round(48 * shade)},0.94)`
+                ctx.beginPath()
+                ctx.moveTo(fx(p00), p00.y)
+                ctx.lineTo(fx(p01), p01.y)
+                ctx.lineTo(fx(p11), p11.y)
+                ctx.lineTo(fx(p10), p10.y)
+                ctx.closePath()
+                ctx.fill()
+            }
+        }
+        // hem weight: a 7px strip under the last row, following its swing
+        ctx.fillStyle = PAL.sashDark
+        for (let c = 0; c + 1 < COLS; c++) {
+            const p0 = cloth.pts[(ROWS - 1) * COLS + c]
+            const p1 = cloth.pts[(ROWS - 1) * COLS + c + 1]
             ctx.beginPath()
-            ctx.moveTo(ax - w0 / 2 + sway0, y0)
-            ctx.lineTo(ax + w0 / 2 + sway0, y0)
-            ctx.lineTo(ax + w1 / 2 + sway1, y1)
-            ctx.lineTo(ax - w1 / 2 + sway1, y1)
+            ctx.moveTo(fx(p0), p0.y)
+            ctx.lineTo(fx(p1), p1.y)
+            ctx.lineTo(fx(p1), p1.y + 7)
+            ctx.lineTo(fx(p0), p0.y + 7)
             ctx.closePath()
             ctx.fill()
         }
-        // hem weight
-        const hemSway = Math.sin(g.tick * 0.028 + phase + rows * 0.55) * 7
-        ctx.fillStyle = PAL.sashDark
-        ctx.beginPath()
-        ctx.moveTo(ax - 16 + hemSway, ay + rows * rh)
-        ctx.lineTo(ax + 16 + hemSway, ay + rows * rh)
-        ctx.lineTo(ax + hemSway, ay + rows * rh + 7)
-        ctx.closePath(); ctx.fill()
     }
     ctx.restore()
 }
