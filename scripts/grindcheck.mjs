@@ -14,6 +14,8 @@
 // v5 keeps its SPOT sentence gate byte-exact (grind → land → MANUAL is the
 // sim's own payout condition). Narrow momentum set shipped: MAXV 11.5,
 // PUMP_GAIN 1.15, ROLL 0.015, PUSH_GAIN 1.3, PUSH_CAP 8.0, RAIL_TOLL 0.94.
+// #8322 moved two of them (the stall numbers): ROLL 0.015 -> 0.012,
+// PUSH_GAIN 1.3 -> 1.5 — measured by scripts/gcstall.mjs, README slice 221.
 // The MAXV 12.5 raise was MEASURED and DEFERRED: it breaks the v2/v5 TIP-lease
 // arms by <1 m (seed 7 swaps letters A and T; v2 rides the shared WP table —
 // v0's graded line — so fixing it means moving the witness itself). Rail order
@@ -6751,8 +6753,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 
 // ── PUSH OFF (#3941 slice 29) — the plazas finally have a verb (#3406:
 // "need more inherent momentum. i kinda stall out."). A held crouch on FLAT
-// (gm < 0.18) is a kick-push: PUSH_GAIN 1.3 m/s² (#7800: pushing flat ground
-// now pays MORE than the pump's 1.15 — Jon's ask, the domains stay disjoint),
+// (gm < 0.18) is a kick-push: PUSH_GAIN 1.5 m/s² (#7800: pushing flat ground
+// now pays MORE than the pump's 1.15 — Jon's ask, the domains stay disjoint;
+// #8322: 1.3 -> 1.5 — "hard to get going fast again", the ordering holds)
 // capped at PUSH_CAP 8.0 (nobody kicks
 // efficiently at speed), off mid-manual, and the slice-20 roll wink rides the
 // gain. The domains are disjoint by construction — pump needs slope > 0.18
@@ -6811,8 +6814,8 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         return s.speed
     }
 
-    ok('#3941 slice 29 PUSH OFF — a held crouch on flat ground is a kick-push: ~1.3 m/s per second from a crawl, seed-invariant, and no coast does it',
-        [5, 7, 11, 23, 42].every((sd) => { const d = pushRun29(sd, 1, true) - pushRun29(sd, 1, false); return d >= 1.15 && d <= 1.40 }),
+    ok('#3941 slice 29 PUSH OFF — a held crouch on flat ground is a kick-push: ~1.5 m/s per second from a crawl, seed-invariant, and no coast does it (#8322 re-ground: PUSH_GAIN 1.3 -> 1.5 — Jon\'s "hard to get going fast again"; the measured one-second delta moved to 1.491 on all five witnesses, the band re-centered on the measurement)',
+        [5, 7, 11, 23, 42].every((sd) => { const d = pushRun29(sd, 1, true) - pushRun29(sd, 1, false); return d >= 1.40 && d <= 1.60 }),
         JSON.stringify([5, 7, 11, 23, 42].map((sd) => (pushRun29(sd, 1, true) - pushRun29(sd, 1, false)).toFixed(2))))
 
     ok('#3941 slice 29 the push is capped — long-held kicks converge to PUSH_CAP 8.0 and never cross it (momentum is earned, not free speed), while a board already above the cap coasts exactly as if B were never pressed',
@@ -7041,7 +7044,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const simRaw31 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const srchRaw31 = readFileSync(new URL('../src/games/GrindCity/search.js', import.meta.url), 'utf8')
     const simMut31 = MUT === 'carryroll'
-        ? simRaw31.replace('const ROLL = 0.015', 'const ROLL = 0.03')
+        ? simRaw31.replace('const ROLL = 0.012', 'const ROLL = 0.03')
         : simRaw31
     const S31 = simMut31 === simRaw31 ? { makeGame, step, stateOf } : await import(
         'data:text/javascript;base64,' + Buffer.from(rerootImports(simMut31)).toString('base64'))
@@ -7067,13 +7070,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         Object.assign(s, over)
         return s
     }
-    ok('#3941 slice 31 the carry is real — ROLL halves in exactly one place, and a one-second flat coast at cruise 6.5 keeps 98.5% of it (±0.1): the plaza holds speed instead of leaking it',
-        (simRaw31.match(/const ROLL = 0\.015/g) || []).length === 1 && !/const ROLL = 0\.03/.test(simRaw31)
+    ok('#3941 slice 31 the carry is real — ROLL is pinned in exactly one place (#8322 moved it 0.015 → 0.012, the stall-speed slice), and a one-second flat coast at cruise 6.5 keeps 98.8% of it (±0.1): the plaza holds speed instead of leaking it',
+        (simRaw31.match(/const ROLL = 0\.012/g) || []).length === 1 && !/const ROLL = 0\.03/.test(simRaw31)
         && [5, 7, 11, 23, 42].every((sd) => {
             const s = flat31(sd)
             for (let t = 0; t < 60; t++) S31.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
             const r = s.speed / 6.5
-            return r > 0.983 && r < 0.987
+            return r > 0.986 && r < 0.990
         }),
         JSON.stringify([5, 7, 11].map((sd) => { const s = flat31(sd); for (let t = 0; t < 60; t++) S31.step(s, { left: false, right: false, up: false, down: false, a: false, b: false }); return (s.speed / 6.5).toFixed(4) })))
 
