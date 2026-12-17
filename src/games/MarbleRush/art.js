@@ -28,6 +28,12 @@ export function makeSky(pal) {
             uLow: { value: new THREE.Color(pal.low) },
             uSunDir: { value: new THREE.Vector3(0.4, 0.22, 1).normalize() },
             uSunCol: { value: new THREE.Color(pal.sun) },
+            // #8380 gap 1: the void below the horizon was a single uLow fill —
+            // a flat wall under the ribbon, so "hung in the sky" never read.
+            // uDeep is the depth colour the void sinks to (derived from the
+            // palette, never a second table): low pulled toward the fog hue
+            // and down in value, so each sky keeps its own family.
+            uDeep: { value: new THREE.Color(pal.low).lerp(new THREE.Color(pal.fog), 0.7).multiplyScalar(0.72) },
         },
         vertexShader: `
             varying vec3 vP;
@@ -36,16 +42,39 @@ export function makeSky(pal) {
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
             }`,
         fragmentShader: `
-            uniform vec3 uTop, uMid, uLow, uSunCol;
+            uniform vec3 uTop, uMid, uLow, uSunCol, uDeep;
             uniform vec3 uSunDir;
             varying vec3 vP;
             void main() {
                 float h = vP.y * 0.5 + 0.5;
                 vec3 col = mix(uLow, uMid, smoothstep(0.42, 0.62, h));
                 col = mix(col, uTop, smoothstep(0.58, 0.92, h));
+                // --- the void below the horizon (#8380 gap 1) ---
+                // (forward smoothsteps only — inverted edges are undefined
+                // in GLSL and read as zero on some drivers)
+                // depth: the further below the horizon, the darker the air.
+                // The ramp covers the band the chase cam actually shows
+                // (the void reads from h~0.45 down; a ramp parked below that
+                // leaves the field flat — probe #8380)
+                float below = 1.0 - smoothstep(0.06, 0.50, h);
+                col = mix(col, uDeep, below * 0.75);
+                // horizon haze: a warm band straddling the line where the
+                // shelf hangs, so the edge reads as distance, not a seam
+                float haze = (1.0 - smoothstep(0.44, 0.52, h)) * smoothstep(0.36, 0.44, h);
+                col = mix(col, uLow * 1.06 + vec3(0.045), haze * 0.5);
+                // cloud sea far below: broken lobes in a zone under the deck,
+                // the weather the shelves hang above (the fall's mist deck's
+                // own lore) — wide, soft, slow-varying, never a stripe
+                float sea = (1.0 - smoothstep(0.14, 0.38, h)) * smoothstep(0.02, 0.12, h);
+                float lobes = sin(vP.x * 13.0 + vP.z * 8.0) * sin(vP.z * 9.0 - vP.x * 6.0);
+                lobes = smoothstep(0.25, 0.95, lobes * 0.5 + 0.5);
+                col = mix(col, uDeep * 1.35 + vec3(0.05, 0.04, 0.045), sea * lobes * 0.34);
                 float d = max(dot(vP, normalize(uSunDir)), 0.0);
                 col += uSunCol * pow(d, 420.0) * 2.0;               // disc
                 col += uSunCol * pow(d, 60.0) * 0.16;                // soft halo
+                // dither: kills gradient banding in the void (bar #3 — texture,
+                // not flat fills; a clean ramp bands on 8-bit displays)
+                col += (fract(sin(dot(vP.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012;
                 gl_FragColor = vec4(col, 1.0);
             }`,
     })
