@@ -1,7 +1,7 @@
 {
   "schema": "retrogames-model-libraries/1",
   "version": 2,
-  "updated": "2026-12-16",
+  "updated": "2026-12-17",
   "policy": "Link, never mirror. The shelf (public/models/shelf.json) holds what the arcade OWNS (CC0, GLB, iPhone-sized); this index holds where to LOOK before modelling anything. Only models a game actually uses may be pulled in — converted to GLB and sized for iPhone — and every pull re-checks the license at the source. CI never downloads from these sources.",
   "gate": {
     "ship": "CC0 / public domain — may be added to the shelf directly (keep the LICENSE beside it)",
@@ -52,7 +52,7 @@
       "formats": ["glb", "gltf", "blend", "hdr", "exr", "png"],
       "physics": false,
       "pull": "per-asset download from polyhaven.com (choose glTF/GLB export; HDRIs come .hdr) — files are large, decimate + recompress for iPhone; manual step outside CI",
-      "status": "link-list — nothing fetched yet"
+      "status": "asphalt_02 texture plate pulled 2026-12-17 → public/models/textures/asphalt_02/ (512² color/normal/rough via texturize.py)"
     },
     {
       "id": "khronos-samples",
@@ -65,7 +65,7 @@
       "formats": ["glb", "gltf", "glb-draco"],
       "physics": false,
       "pull": "raw.githubusercontent.com IS CI-allowed (GitHub); still check the asset's metadata.json legal[] — licenses differ per model (CC0 to SCEA)",
-      "status": "link-list; shortlist below is license-verified against metadata.json"
+      "status": "boom_box pulled 2026-12-17 → shelf props/boom_box.glb (23.7 KB); shortlist below is license-verified against metadata.json"
     },
     {
       "id": "nvidia-simready",
@@ -92,7 +92,7 @@
       "formats": ["glb", "gltf", "fbx", "blend"],
       "physics": false,
       "pull": "GitHub IS CI-allowed: clone the pack repo (or raw.githubusercontent per file); .glb files live under each repo's addons/ tree",
-      "status": "link-list; org verified 2026-12-16 (10 public repos, LICENSE.txt per repo)"
+      "status": "firehydrant pulled 2026-12-17 → shelf props/fire_hydrant.glb (7.3 KB); org verified 2026-12-16 (10 public repos, LICENSE.txt per repo)"
     },
     {
       "id": "ambientcg",
@@ -267,12 +267,12 @@
       "credit": "Microsoft",
       "gate": "ship",
       "format": "glb",
-      "sizeBytes": 10616832,
+      "sizeBytes": 10614184,
       "heavy": true,
-      "reduce": "decimate + texture budget for iPhone before shelf entry",
+      "reduce": "done 2026-12-17: decimated 6,036→1,509 tris, textures→256² webp, Draco → shelf props/boom_box.glb (23.7 KB)",
       "physics": false,
       "use": "modern-bar prop with working sheen/clearcoat — jukebox/city scenes",
-      "verified": { "date": "2026-10-28", "method": "Models/BoomBox/metadata.json on main" }
+      "verified": { "date": "2026-12-17", "method": "Models/BoomBox/metadata.json on main — re-checked at pull time" }
     },
     {
       "id": "cesium_milk_truck",

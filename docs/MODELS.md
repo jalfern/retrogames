@@ -89,6 +89,20 @@ budget; its baseColor extracted from the packed GLB (3,158,729 B) and run
 through texturize at 512² yields color+normal+roughness sets (272 KB + 204 KB
 + 103 KB). Recipes and numbers live in the #8313 thread.
 
+Stage 2 run (2026-12-17, three sources in one lane): Khronos **BoomBox**
+(10,614,184 B → `--ratio 0.25 --texsize 256 --fit 0.25 --ground --webp
+--draco` → **23,728 B / 1,509 tris**; the source mesh is 0.02 u tall, so
+`--fit` brings it to a believable 0.25 m) and KayKit **City Builder Bits
+firehydrant** (atlas → 512² webp → **7,272 B / 180 tris**, native pack scale
+kept) land under the shelf's new `props/` category — textured PBR props that
+carry no COLOR_0, so the scenery vertex-colour budgets do not apply and their
+facing declarations ship `facingVerified: false`. Poly Haven's **asphalt_02**
+plate proves the texture arm: `texturize.py --size 512 --normal --roughness
+--jpg` → `public/models/textures/asphalt_02/` (color JPEG + lossless normal/
+rough PNGs). Textures are not shelf entries — the shelf indexes GLBs; their
+provenance lives in the directory README. Licenses beside both props:
+`props/BoomBox-LICENSE.md`, `props/LICENSE.txt`.
+
 ## The diversity rule
 A scene may not be built from one pack. When a game pulls ≥3 assets from the
 index, they must come from **≥2 different library sources** (shelf-owned kit

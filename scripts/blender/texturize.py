@@ -66,7 +66,12 @@ def main():
     jpg = o.get("jpg") is not None
     quality = int(o["quality"]) if o.get("quality") not in (None, True) else 85
     if jpg:
-        bpy.context.scene.render.image_settings.jpeg_quality = quality
+        iset = bpy.context.scene.render.image_settings
+        # Blender 4.4 renamed the JPEG knob: jpeg_quality -> quality
+        if hasattr(iset, "quality"):
+            iset.quality = quality
+        else:
+            iset.jpeg_quality = quality
 
     img = bpy.data.images.load(src)
     w, h = img.size

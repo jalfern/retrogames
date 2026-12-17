@@ -54,10 +54,14 @@ function validateGlb(path) {
     if (json.buffers[0].byteLength > buf.length) return 'buffer byteLength exceeds file'
     const prim = json.meshes[0].primitives[0]
     if (prim.attributes.POSITION === undefined) return 'no POSITION'
+    // Draco-compressed geometry lives in the primitive's extension stream,
+    // not in per-attribute bufferViews; accessors still carry min/max.
+    const draco = prim.extensions && prim.extensions.KHR_draco_mesh_compression
     for (const name of ['POSITION', 'NORMAL']) {
         const idx = prim.attributes[name]
         if (idx === undefined) continue
         const a = json.accessors[idx]
+        if (draco) continue
         const bv = json.bufferViews[a.bufferView]
         const comp = a.componentType === 5126 ? 4 : 0
         if (!comp) return `${name} not float`

@@ -102,6 +102,7 @@ def main():
             ob.location = center + (ob.location - center) * s
             ob.scale = ob.scale * s
         if o.get("ground"):
+            bpy.context.view_layer.update()  # matrix_world is stale after the fit
             lo2, _ = world_bounds(meshes)
             dz = -lo2.z
             for ob in objs:

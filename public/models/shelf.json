@@ -1,20 +1,21 @@
 {
   "schema": "retrogames-model-shelf/1",
   "version": 1,
-  "updated": "2026-10-23",
+  "updated": "2026-12-17",
   "units": "metres (1 unit = 1 m)",
   "licensePolicy": "CC0 / public domain only",
   "browse": "fetch /retrogames/models/shelf.json, or import src/utils/modelShelf.js and call browse()",
   "facing": "forward = local +Z, up = +Y; \"fronted\" models face +Z, \"radial\" have no meaningful front, \"rigged\" carry facing in the pose",
   "note": "Scenery is Forge-authored CC0 in the KayKit voxel idiom — itch.io pack downloads are outside the GitHub/npm-only network rule. Rigged characters and the buggy keep their original pack provenance. Every static model declares a facing (#901); vertex-coloured kit pieces have it proven from geometry, rigged/textured pieces carry it by convention.",
   "totals": {
-    "count": 47,
-    "bytes": 2589232,
-    "triangles": 4072,
+    "count": 49,
+    "bytes": 2620232,
+    "triangles": 5761,
     "categories": [
       "characters",
       "vehicles",
-      "scenery"
+      "scenery",
+      "props"
     ]
   },
   "entries": [
@@ -1528,6 +1529,68 @@
         "racing"
       ],
       "facing": "+z",
+      "facingVerified": false
+    },
+    {
+      "id": "boom_box",
+      "name": "boom box",
+      "summary": "Textured PBR boombox (Draco + webp)",
+      "category": "props",
+      "pack": "Khronos glTF Sample Assets: BoomBox",
+      "author": "Microsoft",
+      "license": "CC0-1.0",
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BoomBox",
+      "note": "Pulled 2026-12-17, license re-checked via metadata.json legal[]; decimated 6,036->1,509 tris, textures->256^2 webp, fitted to 0.25 m + grounded (source mesh is 0.02 u); see public/models/props/BoomBox-LICENSE.md",
+      "path": "models/props/boom_box.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 23728,
+      "triangles": 1509,
+      "vertices": 1061,
+      "meters": {
+        "w": 0.26,
+        "h": 0.25,
+        "d": 0.26
+      },
+      "tags": [
+        "prop",
+        "electronics",
+        "city"
+      ],
+      "facing": "+z",
+      "facingVerified": false
+    },
+    {
+      "id": "fire_hydrant",
+      "name": "fire hydrant",
+      "summary": "Voxel fire hydrant, textured citybits atlas",
+      "category": "props",
+      "pack": "KayKit: City Builder Bits 1.0",
+      "author": "Kay Lousberg (kaylousberg.com)",
+      "license": "CC0-1.0",
+      "source": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+      "note": "Pulled 2026-12-17 from the pack's .gltf+.bin + shared citybits atlas; atlas->512^2 webp; native pack scale kept (0.225 m); see public/models/props/LICENSE.txt",
+      "path": "models/props/fire_hydrant.glb",
+      "format": "glb",
+      "solid": true,
+      "rigged": false,
+      "units": "metres",
+      "sizeBytes": 7272,
+      "triangles": 180,
+      "vertices": 231,
+      "meters": {
+        "w": 0.14,
+        "h": 0.23,
+        "d": 0.13
+      },
+      "tags": [
+        "prop",
+        "street",
+        "city"
+      ],
+      "facing": "radial",
       "facingVerified": false
     }
   ]
