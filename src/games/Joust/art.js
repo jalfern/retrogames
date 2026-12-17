@@ -78,14 +78,18 @@ export function riderSprite(kind, frame) {
             px(g, cx + 19, cy + 3, 3, 1, p.mountDark)
         }
 
-        // tail tapers back from the body
-        px(g, cx - 12, cy - 2, 3, 2, p.mount)
-        px(g, cx - 14, cy - 1, 2, 2, p.mountDark)
+        // tail tapers back from the body (#8388: the old 2-px stubs vanished at
+        // play distance — a longer taper with a dark tip reads as a tail)
+        px(g, cx - 14, cy - 2, 5, 2, p.mount)
+        px(g, cx - 16, cy - 1, 2, 2, p.mountDark)
 
-        // mount body — hi shoulder cap + dark belly line
-        px(g, cx - 9, cy - 3, 18, 6, p.mount)
+        // mount body — hi shoulder cap + dark belly line. 8 px tall, not 6:
+        // under the knight's 10 px torso the old body read as a thin plank
+        // (#8388). Hitboxes are the abstract ellipse in sim.js (CFG.rx/ry),
+        // so this is visual mass only.
+        px(g, cx - 9, cy - 3, 18, 8, p.mount)
         px(g, cx - 9, cy - 3, 18, 1, p.mountHi)
-        px(g, cx - 9, cy + 2, 18, 1, p.mountDark)
+        px(g, cx - 9, cy + 4, 18, 1, p.mountDark)
 
         // saddle block + strap: the knight sits ON something, not glued to the
         // mount's back (#7312)
@@ -108,12 +112,13 @@ export function riderSprite(kind, frame) {
 
         // legs tucked back in flight — short angled thighs with trailing feet,
         // not straight table-leg posts (#7312)
-        px(g, cx - 4, cy + 3, 2, 2, p.wing)
-        px(g, cx - 6, cy + 4, 2, 2, p.wing)
-        px(g, cx - 7, cy + 5, 3, 1, p.mountDark)
-        px(g, cx + 2, cy + 3, 2, 2, p.wing)
-        px(g, cx + 1, cy + 5, 2, 2, p.wing)
-        px(g, cx, cy + 6, 3, 1, p.mountDark)
+        // (legs ride 2 px lower so they stay clear of the taller body, #8388)
+        px(g, cx - 4, cy + 5, 2, 2, p.wing)
+        px(g, cx - 6, cy + 6, 2, 2, p.wing)
+        px(g, cx - 7, cy + 7, 3, 1, p.mountDark)
+        px(g, cx + 2, cy + 5, 2, 2, p.wing)
+        px(g, cx + 1, cy + 7, 2, 2, p.wing)
+        px(g, cx, cy + 8, 3, 1, p.mountDark)
 
         // knight torso with shoulder highlight + belt line (#7312)
         px(g, cx - 4, cy - 13, 7, 10, p.knight)
@@ -549,7 +554,10 @@ export function paintSky(ctx, W, H, groundY, t) {
         ctx.fillStyle = rim
         for (let x = 0; x < W; x++) ctx.fillRect(x, tops[x], 1, 1)
     }
-    far('#6f4c7e', '#7d5789', 'rgba(252,178,88,0.30)', 31337, groundY - 12, 1.25)
+    // Hue sits at blue-violet (~258°), not mauve (~282°): P1's mount magenta
+    // (~276°) flew into the old band and vanished against it (#8388). Value
+    // and warm rim unchanged — aerial perspective still holds.
+    far('#615089', '#71609a', 'rgba(252,178,88,0.30)', 31337, groundY - 12, 1.25)
     ridge('#241c50', '#2e2560', '#1b1440', 'rgba(252,178,88,0.40)', 7919, groundY - 10, 1)
     ridge('#2e2258', '#392b6a', '#251b48', 'rgba(252,178,88,0.26)', 104729, groundY - 6, 0.62)
 }
