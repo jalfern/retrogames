@@ -14826,3 +14826,34 @@ rad off the frozen tables (tolerance 0.01), so re-deriving them is a
 two tables are re-derived** — the fence forces the coordination: lane c
 (#8284) or Jon owns the park.js SADDLE re-ground. The touched game's check
 rides `static`, so the PR cannot merge red.
+
+**The amended bill — Jon's four feel targets (#7803, his 07:59Z word on the
+feel reference clip).** The instrument grew with the bill: `gcstall` M1
+carries the half-speed cut, M2 counts presses (the held kick IS one press —
+the streams' own kick style confirms it: 7–46-tick strokes; the tap rhythms
+are counted and labelled, and both 50%-duty rhythms pay the same count, so
+the seconds are duty-driven, not rhythm-driven), M4 counts the streams'
+input share at 60 Hz, and M5 sweeps the three forgiveness windows live
+against the sim's own gates. Before = `origin/main`, after = this branch;
+seeds 5/7/11/23/42, every number seed-invariant. Posted on #7803.
+
+| target | before | after | the reference |
+|---|---|---|---|
+| T1 coast — 6.5 → half speed (3.25), no input | 46.2 s | **57.8 s** (+25%) | holds line speed 7+ s untouched — ours holds half speed 8.3× that window |
+| T2 recover — stall floor → 6.5 | 3.5 s, 1 press (held) | **2.98 s, 1 press** (−15%) | "two pushes, full speed" |
+| T2 taps — 1-tick tap / 5 Hz | 221 presses, 7.35 s | **185 presses, 6.15 / 6.08 s** | duty-driven, not rhythm-driven |
+| T3 line cost — button-down share | 42% mean | **41%** (rail's window drifted 1400→1069 ticks under the move — #7800 vocabulary) | 55–60% by eye; ours are hand-crafted efficiency lines — a floor, not a census |
+| T3 simultaneity — among down ticks | — | **1 btn 81% / 2 btn 18% / 3+ 1%** | "direction + one face button, seldom more than two" — holds |
+| T4 landing grace | 13 frames | **13 frames (0.217 s)** — swept live, all seeds | ~20-frame buffer idea — ours is 0.65×, the narrowest window we have |
+| T4 rail latch | press-free | **press-free** — 0.59 m catch radius swept; rising / too-high / too-slow gates hold | ~20-frame trigger — ours needs no timing at all |
+| T4 stomp compress | 30-frame window | **30 frames** — full refund ≤ 0.30 s held age, linear fade, gone by 0.50 s (live vt trace 6.305 → 6.11) | 1.5× the 20-frame idea |
+
+T4's windows are identical on both commits — the slice moved the speed laws,
+not the input windows; the movement is T1–T2. The gap T4 names (the
+13-frame landing grace vs the ~20-frame idea) is the director's sim-side-
+slice candidate if Jon wants it widened — this slice measures, it does not
+move windows. And the recordings now carry the inputs: `grindbaseline`'s
+contact sheet burns a text track beside every frame — time · speed · the
+buttons held at the tick, plus the last ~0.5 s of held buttons one glyph per
+tick — so the critic can read "two pushes, full speed" without guessing
+(Jon, 07:59Z; the #8294 class: a recording that cannot show what changed).
