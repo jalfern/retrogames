@@ -197,6 +197,7 @@ async function judge() {
   const pairRuns = {}
   const absScores = { before: {}, after: {} }
   let gaps = []
+  const sheets = {} // #8294: hoisted out of the !barOnly guard — the gap call below reads it
   const callMeta = { calls: 0, secs: 0, promptTokens: 0, completionTokens: 0, errors: 0 }
   const note = (r) => { callMeta.calls++; callMeta.secs = +(callMeta.secs + r.secs).toFixed(1); callMeta.promptTokens += r.promptTokens || 0; callMeta.completionTokens += r.completionTokens || 0; if (r.error) callMeta.errors++ }
 
@@ -222,8 +223,8 @@ async function judge() {
 
   // Sheets: per camera per side, the two comparison words plus one neutral
   // sheet for the absolute leg (a stray NORTH on a single-sheet score would
-  // re-import the pair framing #7554 buried).
-  const sheets = {}
+  // re-import the pair framing #7554 buried). `sheets` is the hoisted map —
+  // the gap call below (outside this guard) reads the judging sheet from it.
   const jobs = []
   for (const cam of Object.keys(frames)) {
     for (const side of ['before', 'after']) {
@@ -334,7 +335,7 @@ async function judge() {
   }
 
   const meta = ep ? { ...ep, ...callMeta, machine: ep.machine } : null
-  const body = formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, cantToJon, lowWhy, run: filterRun, barReject })
+  const body = formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, cantToJon, lowWhy, run: filterRun, barReject, reasons: rule.reasons })
   if (!barOnly && !camSplit) body += '\n\nnote: single-camera recording — the game-camera qualities judged from the judging camera (the recorder #7780 splits them).'
 
   // #7995 item 5: the store record is filed FIRST and hashed, and the marker

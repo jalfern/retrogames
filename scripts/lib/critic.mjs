@@ -466,7 +466,7 @@ const fmtScores = (scores) => QUALITIES.map((q) => `${q.key} ${scores?.[q.key] ?
 // leg (applyPassRule — which never reads absScores) is what decides. The one
 // exception is a route-changed pair, where the absolute leg is the only
 // mechanism (#7554's recipe) — the verdict says so on its face.
-export function formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, cantToJon, lowWhy = '', run = '', barReject = '' }) {
+export function formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, cantToJon, lowWhy = '', run = '', barReject = '', reasons = [] }) {
   const lines = []
   lines.push(`VERDICT: ${verdict}`)
   // #8294: every verdict states the named quality and its word — the ten
@@ -487,6 +487,14 @@ export function formatVerdict({ verdict, pairVerdicts, absScores, target, strict
     lines.push('GAPS:')
     if (gaps?.length) gaps.forEach((g, i) => lines.push(`${i + 1}. ${g}`))
     else lines.push('1. no reference on file — gaps not judged (the critic lane pulls the reference per the squad config)')
+  }
+  // #8294: a REJECT says WHY — the pass rule's reasons, on the face of the
+  // verdict, so the squad reads the bar it missed without digging the record.
+  // (A barReject already states its reason as "no pass possible" above, so it
+  // is not repeated here.)
+  if (verdict !== 'PASS' && reasons.length && !barReject) {
+    lines.push('REASONS:')
+    reasons.forEach((r, i) => lines.push(`${i + 1}. ${r}`))
   }
   lines.push('')
   lines.push(`— ${verdict === 'PASS' ? 'pass' : 'reject'} under ${strictness} strictness${barReject ? ', rejected before any judge call — the slice cannot show its change (#8294)' : ''}${routeChanged ? ', route-changed: absolute judging only (the verdict says so)' : ''}${cantToJon ? ', CAN\'T TELL on the target — goes to Jon with the sheets' : ''}`)
