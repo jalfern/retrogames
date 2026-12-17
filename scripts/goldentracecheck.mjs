@@ -27,6 +27,7 @@ import { createSim, stepSim, hashState } from '../src/games/Emberwood/sim.js'
 import { padToInput } from '../src/games/Emberwood/input.js'
 import { step as gStep, stateHash as gHash } from '../src/games/Gauntlet/sim.js'
 import { heroFromPad, p2FromPad, newGame as gNewGame } from './plaicraft-export.mjs'
+import { ssxAdapter } from './lib/ssxtrace.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const DIR = join(here, '..', 'public', 'traces')
@@ -43,6 +44,9 @@ const EXPECT = [
     { rec: 'gauntlet-1p.json', trace: 'gauntlet-1p.trace.json', shape: 'planner clears hall 1 (level change)' },
     { rec: 'gauntlet-2p.json', trace: 'gauntlet-2p.trace.json', shape: 'two seats clear hall 1 together' },
     { rec: 'gauntlet-death.json', trace: 'gauntlet-death.trace.json', shape: 'swarm death + respawn' },
+    { rec: 'ssx-race.json', trace: 'ssx-race.trace.json', shape: 'heat 1 against the field, classify, heat 2 loads' },
+    { rec: 'ssx-tricks.json', trace: 'ssx-tricks.trace.json', shape: 'showoff: flips, inverts, manuals, OVER' },
+    { rec: 'ssx-crash.json', trace: 'ssx-crash.trace.json', shape: 'warmup: wall + bail + crevasse crashes, the practice line' },
 ]
 
 const GAMES = {
@@ -76,6 +80,8 @@ const GAMES = {
         hash: (ctx) => gHash(ctx.gs),
         state: (ctx) => ctx.gs,
     },
+    // the one-pad fold + `rules` (mode, rider): scripts/lib/ssxtrace.mjs
+    ssx: ssxAdapter,
 }
 
 const readJSON = (p) => JSON.parse(readFileSync(p, 'utf8'))
@@ -104,7 +110,7 @@ function stampOk(stamp) {
 
 function replay(file) {
     const game = GAMES[file.game]
-    const ctx = game.create(file.seed, file.players)
+    const ctx = game.create(file.seed, file.players, file)
     const perTick = []
     const hashes = []
     const want = new Map(file.hashes.map((x) => [x.t, x.h]))
@@ -190,6 +196,7 @@ const MUTANTS = [
     ['joust gravity 0.045 -> 0.0449', '../src/games/Joust/sim.js', 'gravity: 0.045,', 'gravity: 0.0449,'],
     ['emberwood hero speed 1.45 -> 1.47', '../src/games/Emberwood/sim.js', 'speed: 1.45 }', 'speed: 1.47 }'],
     ['gauntlet walk 0.045 -> 0.0451', '../src/games/Gauntlet/sim.js', 'walk: 0.045,', 'walk: 0.0451,'],
+    ['ssx carve drag 0.028 -> 0.0281', '../src/games/SSX/sim.js', 'Math.abs(steer) * 0.028 +', 'Math.abs(steer) * 0.0281 +'],
 ]
 if (!CHILD) {
     if (MUTATE) {

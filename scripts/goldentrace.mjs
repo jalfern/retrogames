@@ -31,6 +31,8 @@ import { tilePath } from '../src/games/Emberwood/solver.js'
 import { step as gStep, stateHash as gHash } from '../src/games/Gauntlet/sim.js'
 import { decide as gDecide, partnerPad as gPartnerPad } from '../src/games/Gauntlet/planner.js'
 import { makeHeroPadCodec, heroFromPad, p2FromPad, newGame as gNewGame } from './plaicraft-export.mjs'
+import { decide as sDecide } from '../src/games/SSX/planner.js'
+import { ssxAdapter, ssxPad } from './lib/ssxtrace.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const OUT_DIR = join(here, '..', 'public', 'traces')
@@ -95,6 +97,10 @@ const GAMES = {
         tick: (ctx) => ctx.gs.tick,
         state: (ctx) => ctx.gs,
     },
+    // SSX rides the one-pad fold in scripts/lib/ssxtrace.mjs (steer on x, the
+    // flip stick on ay, invert on ax); the mode and the picked rider ride the
+    // recording's `rules`.
+    ssx: ssxAdapter,
 }
 
 // --- gauntlet steerers: the planner on seat 1 (aim rides ax/ay), the CPU
@@ -162,6 +168,21 @@ const SCENARIOS = {
         why: 'an idle hero is worn down by the swarm (death t794) and respawns (t894)',
         pad: () => [{}],
     },
+    'ssx-race': {
+        seed: 1, players: 1, ticks: 5100, kinds: ['cpu'], rules: { mode: 'race', rider: 0 },
+        why: 'the cold witness line against the field of five down BACKCOUNTRY BOWL: kickers, rails, CPU misses, a crevasse crash, the line, the ride-out and classify, and heat 2 loading (the level-change shape)',
+        pad: (ctx) => [ssxPad(sDecide(ctx.g, ctx.g.riders[0]))],
+    },
+    'ssx-tricks': {
+        seed: 0, players: 1, ticks: 2760, kinds: ['model'], rules: { mode: 'showoff', rider: 2 },
+        why: 'showoff in the basin on RIFF: the hot line plus scripted front flips, grabbed inverts, tucks and landed manuals; OVER takeoffs',
+        pad: ssxTricksPad,
+    },
+    'ssx-crash': {
+        seed: 0, players: 1, ticks: 2960, kinds: ['human'], rules: { mode: 'warmup', rider: 4 },
+        why: 'warmup on TYRONE: keyed into the wall, a half-done flip bail, an ollie, then the practice line, the warmEnd beat and the end',
+        pad: ssxCrashPad,
+    },
     'emberwood-roam': {
         seed: 7, players: 1, ticks: 900, kinds: ['model'],
         why: 'steered overworld travel across screen edges (the level-change shape)',
@@ -172,6 +193,44 @@ const SCENARIOS = {
         why: 'walked into the vale until HP hit zero, then the A-press revive (death + revive contract)',
         pad: deathPad,
     },
+}
+
+// --- ssx steerers (pure readers of sim state; they only emit pads) ---
+// The hot attract line (minus its fuel, which no pad carries) with the verbs
+// the planner never throws laid over it, one flavour per jump.
+function ssxTricksPad(ctx) {
+    const g = ctx.g
+    const r = g.riders[0]
+    const inp = sDecide(g, r, true)
+    inp.boost = false // bank the meter: a full tank at the lip is an OVER takeoff
+    if (r.air && !ctx.wasAir) { ctx.jumps = (ctx.jumps || 0) + 1; ctx.big = r.vy > 6.5 }
+    ctx.wasAir = r.air
+    const k = (ctx.jumps || 0) % 3
+    if (r.air) {
+        if (k === 1) { inp.flip = false; inp.grab = true; inp.invert = !!r.grab && Math.abs(r.invert) < 350 } // a grabbed roll
+        else if (ctx.big) inp.flip = Math.abs(r.flip) < 340 ? (k === 2 ? 2 : 1) : 0 // one full flip off the big lips: forward on k 2, back on k 0
+        inp.scrub = r.vy < 0 // edge down on the way in: a paid landing rolls into a manual
+    } else if (r.manual) {
+        inp.scrub = r.manualT < 0.8 // hold it, then release clean
+    } else if (k === 0) {
+        inp.tuck = true
+    }
+    return [ssxPad(inp)]
+}
+
+// Keys only (no stick): into the right wall, then the witness line with one
+// flip let go half-done and one keyed ollie.
+function ssxCrashPad(ctx, t) {
+    const g = ctx.g
+    const r = g.riders[0]
+    if (g.phase === 'run' && r.crashes === 0 && r.tumble === 0) return [{ right: true, up: true }]
+    const pad = ssxPad(sDecide(g, r))
+    if (r.air && r.crashes === 1) { pad.ay = r.airT < 0.5 ? 1 : 0; delete pad.b } // half a back flip
+    if (!r.air && r.crashes === 2 && r.tumble === 0) {
+        ctx.ollieT = ctx.ollieT || t
+        if (t - ctx.ollieT < 30) { pad.a = true; pad.left = true; delete pad.x }
+    }
+    return [pad]
 }
 
 // --- emberwood steerers (pure readers of sim state; they only emit pads) ---
@@ -274,10 +333,10 @@ function recordRun(name) {
     const sc = SCENARIOS[name]
     const gameName = name.split('-')[0]
     const game = GAMES[gameName]
-    const ctx = game.create(sc.seed, sc.players)
+    const ctx = game.create(sc.seed, sc.players, { rules: sc.rules })
     const rec = createRecorder({
         gameId: gameName, method: 'stick', seed: sc.seed, players: sc.players,
-        build: buildStamp(), hashEvery: 30,
+        build: buildStamp(), hashEvery: 30, rules: sc.rules || null,
         sources: sc.kinds.map((k) => ({ kind: k })),
     })
     const notes = {}
@@ -298,7 +357,7 @@ function traceRun(gameName, file) {
     const game = GAMES[gameName]
     const bad = validate(file)
     if (bad) throw new Error(`invalid recording: ${bad}`)
-    const ctx = game.create(file.seed, file.players)
+    const ctx = game.create(file.seed, file.players, file)
     const perTick = []
     const hashes = []
     const want = new Map(file.hashes.map((x) => [x.t, x.h]))
@@ -335,6 +394,21 @@ function observe(name, ctx, notes) {
         if (ctx.gs.deaths > 0) notes.death = true
         if (notes.death && ctx.gs.hero.deadT === 0) notes.respawned = true
     }
+    if (name.startsWith('ssx-')) {
+        const g = ctx.g
+        for (const e of ctx.ev) {
+            const mine = e.who === 0
+            if (e.type === 'crash') notes[`crash:${e.what}${mine ? '@P' : ''}`] = true
+            else if (e.type === 'land' && mine) {
+                notes.land = true
+                if (e.over) notes.over = true
+                if (e.invert > 0) notes.invert = true
+                if (e.name.includes('FRONTFLIP')) notes.front = true
+            } else if (e.type === 'manual' && e.pts > 0) notes.manual = true
+            else notes[e.type + (mine ? '@P' : '')] = true
+        }
+        if (g.end) notes.end = g.end
+    }
     if (name === 'emberwood-roam') {
         notes.screens = notes.screens || new Set()
         notes.screens.add(ctx.sim.screen)
@@ -352,6 +426,9 @@ const REQUIRED = {
     'gauntlet-1p': (n) => n.level || 'never cleared hall 1 (level change)',
     'gauntlet-2p': (n) => (n.level && n.partner) || 'no two-seat hall-1 clear',
     'gauntlet-death': (n) => (n.death && n.respawned) || 'no death + respawn observed',
+    'ssx-race': (n) => (n.land && n['grind@P'] && n['crash:miss'] && n.up && n['boost@P'] && n['crash:gap'] && n['finish@P'] && n.classified && n.heat) || `missing a race shape: ${JSON.stringify(n)}`,
+    'ssx-tricks': (n) => (n.over && n.invert && n.front && n.manual) || `missing a trick shape: ${JSON.stringify(n)}`,
+    'ssx-crash': (n) => (n['crash:wall@P'] && n['crash:bail@P'] && n['up@P'] && n.warmDone && n.end === 'warm') || `missing a crash/finish shape: ${JSON.stringify(n)}`,
     'emberwood-roam': (n) => n.screens.size >= 3 || `only visited ${n.screens.size} screens`,
     'emberwood-death': (n) => (n.death && n.revived) || 'no death + revive observed',
 }
