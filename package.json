@@ -424,6 +424,7 @@
     "settledcheck": "node scripts/settledcheck.mjs",
     "scoutcheck": "node scripts/scoutcheck.mjs",
     "squadcheck": "node scripts/squadcheck.mjs",
+    "saturationcheck": "node scripts/saturationcheck.mjs",
     "sleepwatchcheck": "node scripts/sleepwatchcheck.mjs",
     "tapstartcheck": "node scripts/tapstart.mjs",
     "landerreplay": "node scripts/landerreplaycheck.mjs",

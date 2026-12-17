@@ -28,6 +28,10 @@
 //              slice names no quality or run (#8294 — the invariants, enforced
 //              structurally).
 //   record   — stamp the pass (lastPass + passCount) when the pass completes.
+//   saturate — #8337: has the squad stopped moving? One line over the store's
+//              scores.jsonl + history windows: three recorded passes in a row
+//              with no `NAMED: … — BETTER` verdict → SATURATED. Pure read;
+//              the pulse, status and context digests carry the same state.
 //   sheet    — the daily sheet (#8295): what shipped in the last 24 h, one
 //              line each, on the goal issue — once a day, contact-sheet
 //              attempt + gist hosting, degrading to text when it can't.
@@ -55,6 +59,9 @@ import {
     renderSliceMeta, slugify, sliceMetaErrors, storeRoot, writeFixtureIssues,
     writePlan, writeSquadJson,
 } from './lib/squadplan.mjs';
+// #8337: the saturation rule — pure store read (scores.jsonl + history
+// windows + verdict records), no gh, no writes.
+import { MIN_FLAT_PASSES, saturationLine, saturationState } from './lib/saturation.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = 'jalfern/retrogames';
@@ -362,6 +369,16 @@ function cmdRecord(flags) {
     return 0;
 }
 
+// #8337: the saturation rule as one line — the surface `forge status` and the
+// warden read. No store → no line (fail-open, same as the pulse).
+function cmdSaturate(flags) {
+    const { root } = resolveStore(flags);
+    const sat = saturationState({ root });
+    if (!sat) return 0;
+    console.log(saturationLine(sat));
+    return 0;
+}
+
 function cmdBegin(flags) {
     const { game, root } = resolveStore(flags);
     const lane = need(flags, 'lane');
@@ -425,6 +442,10 @@ function cmdPulse(flags) {
     ];
     if (squad.shelfDryAt) parts.push(`shelfDryAt=${squad.shelfDryAt}`);
     if (laneless.length) parts.push(`laneless=${laneless.join(',')}`);
+    // #8337: the warden's squad line says so — compact form; the digest in
+    // `context` carries the per-window detail and the two laws.
+    const sat = saturationState({ root });
+    if (sat) parts.push(`saturation=${sat.saturated ? 'SATURATED' : 'ok'} flat ${sat.flatPasses}/${MIN_FLAT_PASSES}${sat.unassignedBetter ? ` +${sat.unassignedBetter}-BETTER-in-flight` : ''}`);
     console.log(parts.join(' — '));
     return 0;
 }
@@ -450,6 +471,10 @@ function cmdStatus(flags) {
     console.log(`director=${directorOf(squad) ?? 'none'}`);
     console.log(`plan: ${planText ? (plan.ok ? 'valid' : `INVALID (${plan.errors.length}): ${plan.errors[0]}`) : 'MISSING'}`);
     console.log(`openSlices=${open.length}${open.length ? ` (${open.map((s) => `#${s.number}/lane ${s.lane}`).join(', ')})` : ''}`);
+    // #8337: the saturation state beside the shelf — a lane at step 1a sees
+    // whether the squad has stopped moving while it reads the shelf.
+    const sat = saturationState({ root });
+    if (sat) console.log(`saturation=${saturationLine(sat)}`);
     console.log(due ? `DUE (${reason})` : 'NOT-DUE');
     return 0;
 }
@@ -521,6 +546,51 @@ function cmdContext(flags) {
             : `#${squad.criticIssue} has no comments yet`);
     } else {
         console.log('no critic yet (brief 5 unfiled) — the pass reads gaps from Jon\'s direction and the merged history');
+    }
+
+    // #8337: the saturation digest — the state, the trailing flat run window
+    // by window, what merged across it, which qualities ever moved, and the
+    // two laws when the state is SATURATED. The tool reports the data; the
+    // director writes the guess on the goal issue.
+    console.log('== SATURATION ==');
+    const sat = saturationState({ root });
+    if (!sat) console.log('no store — nothing to read');
+    else {
+        console.log(saturationLine(sat));
+        if (!sat.passCount) console.log('no recorded passes yet — the rule needs three');
+        if (sat.flatPasses > 0) {
+            const run = sat.windows.slice(-sat.flatPasses);
+            const silent = run.filter((w) => w.silent).length;
+            console.log(`trailing flat run: passes ${run[0].pass}–${run[run.length - 1].pass} (${run.length} window(s)${silent ? `, ${silent} silent — nothing judged in them` : ''})`);
+            for (const w of run.slice(-5)) {
+                const words = Object.entries(w.words).map(([k, v]) => `${k}×${v}`).join(', ') || 'no verdicts';
+                console.log(`  window ${w.pass}: judged ${w.judged}, BETTER ${w.better}${w.silent ? ' (silent)' : ''} — ${words}`);
+            }
+            const from = run[0].fromISO;
+            const merges = from ? mergesSince(squad.dir, from) : [];
+            console.log(`merged across the flat run (src/games/${squad.dir || '?'}/)${from ? ` since ${from}` : ' — no floor: the run starts at the first recorded pass'}: ${merges.length ? '' : 'none'}`);
+            for (const m of merges) console.log(`  ${m}`);
+        }
+        const movedEntries = Object.entries(sat.moved || {});
+        if (movedEntries.length) {
+            for (const [t, iso] of movedEntries) console.log(`moved: ${t} — last BETTER ${iso}`);
+        } else {
+            console.log('moved: no quality has ever earned a BETTER verdict');
+        }
+        if (sat.unassigned) console.log(`${sat.unassigned} verdict(s) since the last record — in flight, not yet a recorded pass${sat.unassignedBetter ? `, ${sat.unassignedBetter} BETTER` : ''}`);
+        const notes = [];
+        if (sat.noRecord) notes.push(`${sat.noRecord} scores row(s) without a verdict record (read CAN'T TELL)`);
+        if (sat.orphaned) notes.push(`${sat.orphaned} row(s) with an unreadable stamp (orphaned)`);
+        if (sat.malformed) notes.push(`${sat.malformed} malformed scores line(s)`);
+        if (sat.skippedSnapshots.length) notes.push(`pass snapshot(s) ${sat.skippedSnapshots.join(', ')} without a record time (skipped)`);
+        if (notes.length) console.log(`store notes: ${notes.join('; ')}`);
+        if (sat.saturated) {
+            console.log('LAW 1 (#8337): the goal issue gets waiting-jon + ONE comment — what merged in the flat');
+            console.log('  windows (above), what the critic said (the words above), and the director\'s own best');
+            console.log('  guess at why. The tool reports the data; the director writes the guess.');
+            console.log('LAW 2 (#8337): the next plan names what the squad NEEDS (a new run, a new reference,');
+            console.log('  a decision from Jon, or to be unfocused) — never easier slices.');
+        }
     }
 
     console.log('== JON\'S NEWEST WORD ==');
@@ -671,6 +741,7 @@ switch (cmd) {
     case 'plan': process.exit(cmdPlan(flags));
     case 'slice': process.exit(cmdSlice(flags));
     case 'record': process.exit(cmdRecord(flags));
+    case 'saturate': process.exit(cmdSaturate(flags));
     case 'begin': process.exit(cmdBegin(flags));
     case 'end': process.exit(cmdEnd(flags));
     case 'pulse': process.exit(cmdPulse(flags));
@@ -679,7 +750,7 @@ switch (cmd) {
     case 'sheet': process.exit(cmdSheet(flags));
     case 'dry-run': process.exit(cmdDryRun(flags));
     default:
-        console.error('usage: director.mjs <init|plan|slice|record|begin|end|pulse|status|context|sheet|dry-run> --game <slug> [flags]');
+        console.error('usage: director.mjs <init|plan|slice|record|begin|end|pulse|status|context|saturate|sheet|dry-run> --game <slug> [flags]');
         console.error('  init       [--replan-hours N] [--goal-issue N] [--lanes a,b] [--critic-issue N] [--formed]');
         console.error('  plan       --body-file <f|->');
         console.error('  slice      --lane <l> --quality <q> --area <a> --run <id> --title <t> [--body-file <f>] [--issues]');
@@ -689,6 +760,7 @@ switch (cmd) {
         console.error('  pulse      [--issues]           (one warden line: passes, slices, DUE, laneless)');
         console.error('  status     [--issues]');
         console.error('  context    [--issues]');
+        console.error('  saturate                                (#8337: one line — has the squad stopped moving?)');
         console.error('  sheet      [--issues]           (the daily sheet: 24 h of ships on the goal issue, once a day)');
         console.error('  dry-run    --replan-hours N --body-file <f|->');
         process.exit(2);

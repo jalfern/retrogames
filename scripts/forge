@@ -119,7 +119,7 @@ show() {
     # reads the working tree (unlike the lane table, which judges with
     # origin/main). A diagnostic: it degrades to "squads: none", never hides
     # a broken table behind a plausible number.
-    local sq_f sq_game sq_lanes sq_open sq_id sq_named sq_critic sq_critic_id sq_line=""
+    local sq_f sq_game sq_lanes sq_open sq_id sq_named sq_critic sq_critic_id sq_sat sq_line=""
     if [[ -d "$HOME/Dev/retrogames/scripts/squads" ]] && command -v jq >/dev/null 2>&1; then
         for sq_f in "$HOME/Dev/retrogames/scripts/squads"/*.json; do
             [[ -e "$sq_f" ]] || continue
@@ -141,8 +141,11 @@ show() {
             done
             sq_named=${sq_named%, }
             sq_open=$(gh issue list -R $R -l "squad:${sq_game}" --state open --json number -q '.[].number' 2>/dev/null | grep -c '')
+            # #8337: the saturation marker — the director's pure store read;
+            # no store or a dead reader → empty → the line stands unmarked.
+            sq_sat=$(node "$HOME/Dev/retrogames/scripts/director.mjs" saturate --game "$sq_game" 2>/dev/null || true)
             sq_line="$sq_line
-  ${sq_game:-?}: lanes ${sq_named:-(unparsed)}${sq_critic}— ${sq_open:-?} open squad:${sq_game} issue(s)"
+  ${sq_game:-?}: lanes ${sq_named:-(unparsed)}${sq_critic}— ${sq_open:-?} open squad:${sq_game} issue(s)${sq_sat:+ — $sq_sat}"
         done
     fi
     if [[ -n "$sq_line" ]]; then print -r -- "squads:$sq_line"; else echo "squads: none"; fi
