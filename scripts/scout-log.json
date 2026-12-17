@@ -1,8 +1,8 @@
 {
   "RType": {
-    "last": "2026-12-16T06:20:00Z",
-    "found": 1,
-    "note": "scout (SCOUT R-TYPE, #7294, slot b): attract cards + a desktop run (organic S1→S2, the WARNING DOBKERATOPS walk-in and death cascade, loop escalation hpMul 1.12/1.36, CONTINUE take + expiry, the finale curtain's ride-home) + the phone legs (390x844 dsf 2: tap-to-start, pad FIRE/POD/unified dpad, typecycle, portrait rotate-card) against the cabinet; 1 player-visible bullet — the opening pockets two of three lives from a basic run (top gap, #7982 filed with the sim-level measurement and the drafted retune @270→@350; slot b is squad-fenced to grind-city, so a free lane builds it — it shipped: 0bd4dd6 via #8019, and the remaining aimed-round edge closed by #8024 item 3). Ruled out by play, not filed: the HUD-less frame at the ending is the curtain's ride-home beat by design (screen 'ending'), and the wingman draw is correct. Prior scout same day 06:15Z (lane e) found 3 — the Stage-1 ring Gondran shipped #7981; the nose-only Force and the open-starfield Stage 1 stay open in the README; the 2026-12-15 scout's 3 all shipped (#7717, #7730)."
+    "last": "2026-12-16T23:35:00Z",
+    "found": 0,
+    "note": "scout (SCOUT R-TYPE, slot b, 23:15Z box): attract + a full desktop run on real keys (organic weave run: three early deaths, CONTINUE take, the PHASE 2 : TWIN CORES arena over the planet horizon, bit drift, loop-1 stage-1 revisit at 36350) + the phone leg (390x844 dsf 2: rotate card, PLAY IN PORTRAIT, tap-to-start, pad FIRE/THROW/POD/WEAR taps) held against the Irem cabinet and the ART.md bar; found: 0 — nothing player-visible is new, so nothing was filed and no work invented. Ruled out by play and code, not invented: the standing 'SEAT 2 : WASD+F' HUD invite is deliberate and touch-aware (#7730; art.js draws it only on !TOUCH while seat two is free); the portrait ROTATE-YOUR-PHONE modal and the FULL PAD button layout are the shared shell (RotateHint / VirtualControls), not R-Type; the 1x portrait canvas is the ART.md integer-scale floor every pixel title obeys. The opening pockets that ate lives in the 06:20Z scout are tuned (#7982/#8024), and this run's early deaths were the bot's own random weave meeting dive-larva and aimed fire, not a new pocket measurement. Picker rotates."
   },
   "Arkanoid": {
     "last": "2026-12-15T15:10:00Z",
