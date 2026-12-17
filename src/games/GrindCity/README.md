@@ -14808,10 +14808,21 @@ ordering #7800 set); the cap (8.0), the floor (2.2), MAXV (11.5) and CARVE
 (0.05) are untouched — the smallest change that moves the measured numbers.
 
 **What the move owes (the honest residual).** Any speed-constant move re-
-rolls the frozen-pin web: `npm run grindcheck` reads **72 FAILURES** on this
-branch — the witness/searched/word-bank/attract/ladder families (the same
+rolls the frozen-pin web: the stall move opened **72 grindcheck FAILURES** on
+this branch — the witness/searched/word-bank/attract/ladder families (the same
 web #7857 re-grounded when it moved these very constants: 620 check lines +
-the park.js SADDLE re-derivation). The re-ground is this slice's remaining
-work, owned by the next session on `forge/gc-stall-speed` — the draft PR
-carries the bill. The draft PR does NOT merge until grindcheck is green
-again (the touched game's check rides `static`).
+the park.js SADDLE re-derivation). **This session re-grounded it** on
+`forge/gc-stall-speed`: the code pins, law names and banner now read the
+measured stall-speed build, and the two planner consequences ride with it —
+the BIG loop's drop-in re-aimed to the lane's east shoulder (WP_AIR leg 0:
+4.6 → 4.8; the stall feed moved the lane's quantization and the old aim rides
+a dead pop, so the rise reads 1.32 solo) and the RAIL v4 entry brake holding
+the hotter feed under the latch band. grindcheck now reads **2 FAILURES** —
+the SADDLE pair (slices 66/67): SADDLE_YAWS/SADDLE_ARCS live in `park.js`,
+which #8322's fence puts off-limits (#8284, lane c, waiting-jon). The
+stall-speed feed rotated the saddle headings at the letter bank ticks ~0.039
+rad off the frozen tables (tolerance 0.01), so re-deriving them is a
+`park.js` edit this slice may not make. **The draft PR stays draft until those
+two tables are re-derived** — the fence forces the coordination: lane c
+(#8284) or Jon owns the park.js SADDLE re-ground. The touched game's check
+rides `static`, so the PR cannot merge red.
