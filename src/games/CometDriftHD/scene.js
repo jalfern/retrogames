@@ -210,9 +210,14 @@ export const COURSE_TINTS = {
         fog: 0x8a4a3c, fogD: 0.0072,
         sun: 0xffc090, sunI: 3.6, sunElev: 0.12,
         hemiSky: 0xd06a50, hemiGround: 0x553018, hemiI: 1.8,
-        amb: 0x6a4050, ambI: 0.95,
         // #4904: sky-fill — cool dome bounce so horizontal surfaces read
-        fill: 0xa8bcd8, fillI: 1.0,
+        // #8227: the dusk legibility lift. The dusk sun sits at ~7°, so the
+        // horizontal asphalt took ~12% of it and read as a black void (the
+        // road band measured 21/255 against the 2D twin's 80). The fill is the
+        // light that exists to lift horizontal surfaces; the ambient bounce
+        // lifts the shade with it. Same hues — the palette does not move.
+        fill: 0xa8bcd8, fillI: 3.0,
+        amb: 0x6a4050, ambI: 2.0,
         mesa: 0x4e222c, floor: 0xa87850, plateau: 0xd8a888, hills: 0x6e3a44,
         starGain: 1, sunWash: 0xffffff,
         sky: ['#1a0f24', '#452038', '#7c3030', '#c05830', '#ff9050', '#e07038', '#8a3a28', '#40201a'],
@@ -532,9 +537,16 @@ export function buildNoseArt(accentHex, variant) {
 
 // ---- karts: exposed-wheel buggies assembled from primitives, livery per
 // driver. Node-safe: plain materials, no textures.
+// #8227: the livery glow. In canyon shade at a ~7° dusk sun a kart body reads
+// as a silhouette whatever its livery, so every body material carries a low
+// emissive of its own colour — the field reads by colour in shade. Low enough
+// that lit surfaces stay lit by the sun, not by the paint; the ghost smear
+// inherits it ×GHOST.emissive (0.12), well under the reflection's own law.
+export const KART_EMISSIVE = 0.3
+
 export function buildKart(hex, accentHex, variant = 0) {
     const g = new THREE.Group()
-    const body = new THREE.MeshStandardMaterial({ color: hex, metalness: 0.3, roughness: 0.32 })
+    const body = new THREE.MeshStandardMaterial({ color: hex, metalness: 0.3, roughness: 0.32, emissive: new THREE.Color(hex), emissiveIntensity: KART_EMISSIVE })
     body.userData.ghost = true // #1002: the livery is what the asphalt mirrors
     const dark = new THREE.MeshStandardMaterial({ color: 0x1c161e, metalness: 0.2, roughness: 0.7 })
     const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 1.0), body)
@@ -763,7 +775,7 @@ export function decorateBuggy(root, hex, accentHex) {
         const m = matCache.get(o.material)
         o.material = m
         const nm = m.name || ''
-        if (nm === 'Paint_Orange') { m.color = new THREE.Color(hex); m.userData.ghost = true; body = m }
+        if (nm === 'Paint_Orange') { m.color = new THREE.Color(hex); m.emissive = new THREE.Color(hex); m.emissiveIntensity = KART_EMISSIVE; m.userData.ghost = true; body = m }
         else if (nm === 'Accent_Yellow') { m.color = new THREE.Color(accentHex); m.emissive = new THREE.Color(accentHex); m.emissiveIntensity = 0.22; m.userData.ghost = true }
         else if (nm === 'Taillight_Red') { m.emissive = new THREE.Color(0xff2010); m.emissiveIntensity = BRAKE_IDLE; brakeMat = m }
     })

@@ -298,6 +298,7 @@
     "cometplay": "node scripts/cometplay.mjs",
     "cometcupplay": "node scripts/cometcupplay.mjs",
     "cometdrifthdcheck": "node scripts/cometdrifthdcheck.mjs",
+    "cometdrifthdlegcheck": "node scripts/cometdrifthdlegcheck.mjs",
     "cometdrifthdcupcheck": "node scripts/cometdrifthdcupcheck.mjs",
     "cometdrifthdendcheck": "node scripts/cometdrifthdendcheck.mjs",
     "cometdrifthdphonecheck": "node scripts/cometdrifthdphonecheck.mjs",
