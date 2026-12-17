@@ -1106,25 +1106,36 @@ void main() {
     vec2 flow = vec2(uT * 0.55, -uT * 0.85);
     float g = wNoise(vW.xz * 2.6 + flow) * 0.62 + wNoise(vW.xz * 6.3 - flow * 1.6) * 0.38;
     float grain = mix(1.0, 0.58 + 0.42 * g, uGrain);
-    gl_FragColor = vec4(vColor.rgb, vColor.a * grain);
+    // #8461 scout leg — a COARSE octave under the fine grain. The two fine
+    // octaves (2.6 / 6.3 per metre) vanish at chase-cam distance: the trail
+    // averaged into one uniform translucent sheet. This third octave runs at
+    // ~1.2 m patches — big enough to survive the compression — so the foam
+    // keeps bubble texture at the distance the game is actually watched from.
+    // Same law as the fine grain: light-adding, uGrain-gated (?lite=1 flat),
+    // deterministic world-point hash, never a new blend.
+    float coarse = 0.72 + 0.28 * wNoise(vW.xz * 1.15 - flow * 0.45);
+    gl_FragColor = vec4(vColor.rgb, vColor.a * grain * mix(1.0, coarse, uGrain));
 }`
 
 export function makeWake(n = 44) {
-    // #3337 — the FOAM V. Five lanes per section: bright crest LINES at the
+    // #3337 — the FOAM V. SEVEN lanes per section: bright crest LINES at the
     // arms, a shoulder falling off inward, and a calm channel down the middle
-    // (what a wake actually looks like: two foam lines, quiet water between).
+    // (what a wake actually looks like: two foam lines, quiet water between),
+    // plus #8461's FEATHER lanes: one zero-alpha lane outside each arm, so the
+    // crest line falls off into the water instead of ending on the quad's cut
+    // edge — at the shallow chase angle that cut edge read as a glass sheet.
     // `seq` hands every point its own twinkle phase at emit time —
     // deterministic (no Math.random downstream), and never renumbered, so the
     // shimmer rides with the water instead of popping when the tail shifts.
-    const pos = new Float32Array(n * 5 * 3)
-    const col = new Float32Array(n * 5 * 4)
+    const pos = new Float32Array(n * 7 * 3)
+    const col = new Float32Array(n * 7 * 4)
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
     geo.setAttribute('color', new THREE.BufferAttribute(col, 4))
     const idx = []
     for (let i = 0; i < n - 1; i++) {
-        const a = i * 5, b = a + 5
-        for (let l = 0; l < 4; l++) idx.push(a + l, b + l, b + l + 1, a + l, b + l + 1, a + l + 1)
+        const a = i * 7, b = a + 7
+        for (let l = 0; l < 6; l++) idx.push(a + l, b + l, b + l + 1, a + l, b + l + 1, a + l + 1)
     }
     geo.setIndex(idx)
     geo.setDrawRange(0, 0)
@@ -1355,17 +1366,23 @@ export function wakeStep(w, dt, storm = 0, budget = 1, ctx = null) {
         // crests stretch it thin (fm < 1) — the foam samples the sea it cut.
         const ride = ctx ? wakeRideY(p.x, p.z, ctx.t, ctx.a, ctx.b, frontW(p.x, p.z, ctx.fr)) : p.y
         const ea = foam * tw * 0.70 * (1 - storm * 0.38) * budget * p.fm // crest-line alpha (the bright V arms); storm keeps headroom (#3349), convergence steps back (#3368), the swell it was cut through modulates (#6168 rung 10)
-        const j = i * 5
+        const j = i * 7
         // #3342 crest emphasis: the shoulder falls off HARDER (0.34→0.22) and
         // the channel goes quieter (0.10→0.07) — at the shallow chase angle the
         // cross-section compresses to pixels, and a 0.34 shoulder filled the gap
         // between the arms into one band. Thin hot arms + dark centre resolve.
-        const lanes = [[-hw, ea], [-hw * 0.68, ea * 0.22], [0, ea * 0.07], [hw * 0.68, ea * 0.22], [hw, ea]]
-        for (let l = 0; l < 5; l++) {
+        // #8461 scout leg — the FEATHER: one zero-alpha lane outside each arm.
+        // The arms used to end on the ribbon's cut edge, and at chase distance
+        // the whole compressed V read as one translucent glass sheet with hard
+        // borders; a zero lane outside the crest line lets the foam fall off
+        // into the water the way real bubbles thin out. Crest/shoulder/channel
+        // ratios above are UNTOUCHED — the feather only softens the border.
+        const lanes = [[-hw * 1.3, 0], [-hw, ea], [-hw * 0.68, ea * 0.22], [0, ea * 0.07], [hw * 0.68, ea * 0.22], [hw, ea], [hw * 1.3, 0]]
+        for (let l = 0; l < 7; l++) {
             const o = lanes[l][0]
             pos[(j + l) * 3] = p.x + px * o; pos[(j + l) * 3 + 1] = ride; pos[(j + l) * 3 + 2] = p.z + pz * o
-            col[(j + l) * 4] = l === 2 ? r * 0.94 : r
-            col[(j + l) * 4 + 1] = l === 2 ? g * 0.98 : g
+            col[(j + l) * 4] = l === 3 ? r * 0.94 : r
+            col[(j + l) * 4 + 1] = l === 3 ? g * 0.98 : g
             col[(j + l) * 4 + 2] = bb
             col[(j + l) * 4 + 3] = lanes[l][1]
         }
@@ -1382,7 +1399,7 @@ export function wakeStep(w, dt, storm = 0, budget = 1, ctx = null) {
         dCol[(q + 1) * 4] = 0.40; dCol[(q + 1) * 4 + 1] = 0.66; dCol[(q + 1) * 4 + 2] = 0.85; dCol[(q + 1) * 4 + 3] = ga
     }
     if (ctx) w.mat.uniforms.uT.value = ctx.t // the grain drifts with world time
-    w.geo.setDrawRange(0, m >= 2 ? (m - 1) * 24 : 0)
+    w.geo.setDrawRange(0, m >= 2 ? (m - 1) * 36 : 0)
     w.geo.attributes.position.needsUpdate = true
     w.geo.attributes.color.needsUpdate = true
     w.glowGeo.setDrawRange(0, m >= 2 ? (m - 1) * 6 : 0)
