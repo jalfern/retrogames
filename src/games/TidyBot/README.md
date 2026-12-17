@@ -1,4 +1,23 @@
-# TIDY BOT — engine notes (issue #1143)
+# TIDY BOT
+
+## Look page (#8355 art pass)
+
+- **Remember seeing**: a little teal caretaker bot trundling a cutaway
+  dollhouse at night, its antenna springing against its travel and settling
+  after every stop.
+- **Technique**: code-drawn pixels at 320×240, `screen = world` (no camera);
+  two presentation skins — the classic dollhouse and a papercraft diorama.
+- **Palette and light**: one warm bulb story — kraft-wood dining room against
+  sage tile kitchen, brass HUD, soft contact shadow under every prop, rooms
+  lit like interiors at evening, not daylight exteriors.
+- **The one thing that gets real care**: the bot's motion — lean into travel,
+  treads that scroll only under drive, stop squash, and the damped-spring
+  antenna (the PRINCE's sash, in robot form).
+- **Must not look like**: ROBOT LAB's steel bench lab or MARBLE RUSH's course
+  view — TIDY BOT is an interior home at dollhouse scale, lit like a room.
+- **Ours**: original bot, original house, original chore list.
+
+## Engine notes (issue #1143)
 
 An original chores game: a household robot works a printed chore list in a
 dollhouse cutaway at 320×240. The issue framed it on the robot sim kit (#1141);
