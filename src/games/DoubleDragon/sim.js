@@ -2422,6 +2422,25 @@ export function rescueReady(gs) {
         gs.waveIdx >= WAVES_S3.length && gs.enemies.length === 0
 }
 
+// #8324 — the cabinet's music law, pure: the shell asks which bed the live
+// state names at this instant, so the check can prove every shift without a
+// browser. null = silence — the opening movie, the clear banner and the game
+// over own their own voices (the clear jingle owns the 'clear' event; the
+// theme drops when the street opens). The closer set is the wave table's own
+// (#7354's law: every stage ends with ONE named man walking in alone); his
+// fall is still the boss's moment — `dying` keeps the boss bed until the
+// field is truly clean, so no street-bed gap opens under a corpse. The
+// ending run is rescueReady (the ropes) plus the cheer it pays (freed).
+export const CLOSERS = ['duel', 'chief', 'foreman', 'vance', 'willy']
+
+export function bedFor(gs) {
+    if (!gs || gs.mode !== 'play') return null
+    if (gs.intro) return null
+    if (gs.enemies.some((e) => CLOSERS.includes(e.kind))) return 'ddBoss'
+    if (gs.stage === 4 && gs.marian && (gs.marian.freed || rescueReady(gs))) return 'ddEnd'
+    return 'ddStreet'
+}
+
 export function step(gs, pad = {}, pad2 = {}) {
     gs.tick += 1
     if (gs.mode === 'play' && gs.banner > 0) gs.banner -= 1

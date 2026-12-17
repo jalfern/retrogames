@@ -792,6 +792,70 @@ export const MUSIC = {
             1, 0, 2, 0, 1, 0, 2, 2,
         ],
     },
+    // DOUBLE DRAGON (#8324) — three ORIGINAL beds for the cabinet's music law
+    // (the theme rides under the fight, shifts when a named closer walks in,
+    // lifts for the ending run), composed for this build: the header law keeps
+    // the 1987 cabinet's own theme out of here — same drive, same register,
+    // same effect, not a transcription (the joust/marble/contra/rtype law).
+    // "WALNUTS STREET" — the fight theme: an E-Phrygian hook (the F bite is
+    // the street's grit) over an octave-pumping bass with a walk-home; kick on
+    // the beat, tek off it. The rests keep the bites the loudest thing on the
+    // mix — the bed is the street's breath, not a second drummer.
+    ddStreet: {
+        step: 0.12,
+        lead: [
+            64, 0, 64, 67, 71, 0, 69, 67, 65, 0, 64, 0, 62, 0, 64, 0,
+            64, 0, 64, 67, 72, 0, 71, 69, 67, 0, 65, 67, 64, 0, 0, 0,
+        ],
+        bass: [
+            40, 52, 40, 52, 41, 53, 41, 53, 38, 50, 38, 50, 40, 52, 40, 52,
+            40, 52, 40, 52, 43, 55, 43, 55, 41, 53, 41, 53, 40, 52, 40, 52,
+        ],
+        perc: [
+            1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 2, 1, 0,
+            1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 2, 1, 2, 1, 2,
+        ],
+    },
+    // "THE CLOSER" — the shift: a quarter faster than the street, the E–Bb
+    // tritone taunt (the "who's there" cry) over a grinding Bb floor and an
+    // Eb–D chromatic fall home, snare-forward. The announced walk-in (#7354's
+    // law) gets this the frame he spawns; his fall is still the boss's moment
+    // — the bed holds until the field is clean (bedFor, sim.js).
+    ddBoss: {
+        step: 0.095,
+        lead: [
+            64, 70, 64, 70, 64, 0, 65, 0, 67, 0, 70, 0, 69, 0, 70, 0,
+            64, 70, 64, 70, 64, 0, 65, 64, 62, 0, 64, 0, 70, 0, 64, 0,
+        ],
+        bass: [
+            40, 52, 40, 52, 40, 52, 40, 52, 34, 46, 34, 46, 34, 46, 34, 46,
+            40, 52, 40, 52, 40, 52, 40, 52, 39, 51, 39, 51, 38, 50, 40, 52,
+        ],
+        perc: [
+            1, 0, 2, 2, 1, 0, 2, 1, 1, 0, 2, 2, 1, 0, 2, 2,
+            1, 0, 2, 2, 1, 0, 2, 1, 1, 0, 2, 2, 1, 2, 2, 2,
+        ],
+    },
+    // "THE RESCUE" — the lift: the fight's E minor opens to its relative
+    // major (G), wider and warmer — the walk to the ropes, the cuts, the
+    // cheer. A fifth-leap peak (G–B–E–G5) over a walking root/fifth bass with
+    // an A-side lift, stepwise fall home; light kick, sparse tek: the cheer
+    // is not a march.
+    ddEnd: {
+        step: 0.135,
+        lead: [
+            67, 0, 71, 0, 74, 0, 76, 74, 71, 0, 74, 0, 72, 0, 71, 0,
+            67, 0, 71, 0, 76, 0, 79, 76, 74, 0, 72, 0, 71, 0, 0, 0,
+        ],
+        bass: [
+            43, 55, 43, 55, 38, 50, 38, 50, 43, 55, 43, 55, 38, 50, 38, 50,
+            43, 55, 43, 55, 38, 50, 38, 50, 45, 57, 45, 57, 43, 55, 43, 55,
+        ],
+        perc: [
+            1, 0, 0, 2, 1, 0, 0, 2, 1, 0, 0, 2, 1, 0, 2, 0,
+            1, 0, 0, 2, 1, 0, 0, 2, 1, 0, 0, 2, 1, 0, 2, 2,
+        ],
+    },
 }
 
 class AudioController {
