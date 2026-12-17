@@ -292,6 +292,26 @@ export const SFX = {
         { k: 'tone', f: 659, d: 0.06, w: 'square', v: 0.07 },
         { k: 'tone', f: 880, d: 0.13, w: 'square', v: 0.07 },
     ],
+    // the flask leaves the hand: a wet whiff — air under glass, the lob's own
+    // rise, lighter than the axe's heavier steel (#8127 stage 8)
+    hw: [
+        { k: 'noise', d: 0.04, v: 0.04 },
+        { k: 'sweep', f0: 400, f1: 700, d: 0.1, w: 'sine', v: 0.05 },
+    ],
+    // the glass breaks: a bright shatter under the water's hiss — the pillar
+    // kindles where the flask fell (#8127 stage 8)
+    shatter: [
+        { k: 'noise', d: 0.09, v: 0.09 },
+        { k: 'tone', f: 1568, d: 0.04, w: 'square', v: 0.06 },
+        { k: 'tone', f: 2093, d: 0.06, w: 'square', v: 0.05 },
+    ],
+    // the banked holy water caught: the cross's climb in glass tones — water
+    // under the steel, two flasks banked for the kindling (#8127 stage 8)
+    hwget: [
+        { k: 'tone', f: 523, d: 0.06, w: 'triangle', v: 0.08 },
+        { k: 'tone', f: 784, d: 0.06, w: 'triangle', v: 0.08 },
+        { k: 'tone', f: 1047, d: 0.13, w: 'triangle', v: 0.08 },
+    ],
     // the watch fires: tick-tock — a dry tick under a lower tock, the hall's
     // own clock answering the keeper
     stopfire: [

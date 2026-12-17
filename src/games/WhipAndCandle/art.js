@@ -1501,6 +1501,28 @@ function drawAxedrop(g, d, tick) {
     g.fillRect(x - 1, y - 7, 1, 2)            // the catch-light on the haft
 }
 
+// The holy water's drop: a corked flask of blessed water lying on the stone —
+// the knight's second prize, pale glass where the axe is iron. It waits in its
+// hall and banks on the walk-over, like every drop (#8127 stage 8).
+function drawHwdrop(g, d, tick) {
+    const x = Math.round(d.x)
+    const y = Math.round(d.landed ? d.restY : d.y) + (d.landed ? Math.round(Math.sin(tick * 0.12) * 1.5) : 0)
+    if (d.landed) {
+        g.globalAlpha = 0.14 + 0.07 * Math.sin(tick * 0.12)
+        g.fillStyle = '#c8dce8'
+        g.fillRect(x - 7, y - 12, 14, 18)
+        g.globalAlpha = 1
+    }
+    g.fillStyle = '#5c4a38'                    // the cork
+    g.fillRect(x - 1, y - 10, 2, 3)
+    g.fillStyle = '#c8dce8'                    // the glass
+    g.fillRect(x - 3, y - 7, 6, 9)
+    g.fillStyle = '#8fb8cc'                    // the water inside
+    g.fillRect(x - 3, y - 3, 6, 5)
+    g.fillStyle = '#e8f4fc'
+    g.fillRect(x - 2, y - 6, 1, 2)            // the catch-light on the glass
+}
+
 // ── the stopwatch (#7904 stage 3) ───────────────────────────────────────────
 // A steel pocket watch: the orb's own grey made clocklike — iron-ringed face,
 // a crown on top, two white hands. One object, two homes: the sconce and the
@@ -1979,6 +2001,51 @@ function drawPaxes(g, gs) {
     }
 }
 
+// The keeper's flask: glass and cork turning end over end, the water inside
+// sloshing pale — one heart and one banked charge bought this lob (#8127
+// stage 8). The whiff of speed trails it like the axe's, but the glass is its
+// own color: water, never steel.
+function drawBottles(g, gs) {
+    for (const b of gs.bottles) {
+        const bx = Math.round(b.x)
+        const by = Math.round(b.y)
+        g.globalAlpha = 0.35                          // the whiff of speed
+        g.fillStyle = '#c8dce8'
+        g.fillRect(bx - (b.vx >= 0 ? 8 : -4), by, 4, 1)
+        g.globalAlpha = 1
+        g.save()
+        g.translate(bx, by)
+        g.rotate(b.spin)
+        g.fillStyle = '#5c4a38'                       // the cork
+        g.fillRect(-1, -7, 2, 3)
+        g.fillStyle = '#c8dce8'                       // the glass
+        g.fillRect(-3, -4, 6, 9)
+        g.fillStyle = '#8fb8cc'                       // the water inside
+        g.fillRect(-3, -1, 6, 6)
+        g.fillStyle = '#e8f4fc'
+        g.fillRect(-2, -3, 1, 2)                      // the catch-light
+        g.restore()
+    }
+}
+
+// The holy water's pillar: blessed fire, pale gold where the hall's own flame
+// is iron-orange — the water's voice in light. It gutters with its last ticks
+// and the base glow thins with it (#8127 stage 8).
+const HW_FLAME = ['#f8c860', '#f8e0a0', '#fff8d8']
+function drawFlames(g, gs, tick) {
+    for (const fl of gs.flames) {
+        const life = Math.min(1, fl.t / 30)           // gutters in the last half-second
+        const size = 0.5 + 1.3 * life
+        g.globalAlpha = 0.10 + 0.08 * life
+        g.fillStyle = '#f8e0a0'
+        g.fillRect(fl.x - 8, GROUND_Y - 5, 16, 5)     // the base glow on the stone
+        g.globalAlpha = 1
+        flame(g, fl.x, GROUND_Y, tick, fl.x * 0.7, size, HW_FLAME)
+        flame(g, fl.x - 3, GROUND_Y, tick * 1.13, fl.x * 0.7 + 2.1, size * 0.65, HW_FLAME)
+        flame(g, fl.x + 3, GROUND_Y, tick * 0.87, fl.x * 0.7 + 4.2, size * 0.65, HW_FLAME)
+    }
+}
+
 // The hurled cross: the same steel cross turning as it flies, the whiff of
 // speed trailing behind it — one heart bought this throw too (#7904 stage 2).
 function drawCrosses(g, gs) {
@@ -2059,6 +2126,7 @@ export function paintWorld(ctx, gs, tick) {
     if (gs.glassdrop) drawGlassdrop(ctx, gs.glassdrop, tick)
     if (gs.crossdrop) drawCrossdrop(ctx, gs.crossdrop, tick)
     if (gs.axedrop) drawAxedrop(ctx, gs.axedrop, tick)
+    if (gs.hwdrop) drawHwdrop(ctx, gs.hwdrop, tick)
     if (gs.stopdrop) drawStopdrop(ctx, gs.stopdrop, tick)
     if (gs.msdrop) drawMsdrop(ctx, gs.msdrop, tick)
     for (const c of gs.coins) drawCoin(ctx, c, tick)
@@ -2068,6 +2136,8 @@ export function paintWorld(ctx, gs, tick) {
     drawDaggers(ctx, gs)
     drawCrosses(ctx, gs)
     drawPaxes(ctx, gs)
+    drawBottles(ctx, gs)
+    drawFlames(ctx, gs, tick)
     drawKeeper(ctx, gs.player, tick)
 
     // the slowed hall: a pale wash over everything while the glass runs —
