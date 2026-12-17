@@ -139,20 +139,50 @@ export function botPad(gs) {
         const d = dist(e, p)
         if (d < ringReach(e) && d < td) { td = d; threat = e }
     }
+    // blink vigilance (slice 5's crowd): a bomb about to blink lands BESIDE
+    // its target kin — the bot chasing that kin is caught at point-blank when
+    // it lands on them. The landing point is a threat before it exists: the
+    // sim's own target rule (nearest kin, the hero when none) says where.
+    for (const e of gs.horde) {
+        if (e.kind !== 'teleporter' || e.tg > 0 || e.blinkT > 12) continue
+        let t = null, tdd = Infinity
+        for (const k of gs.kinList) {
+            const d = Math.hypot(k.x - e.x, k.y - e.y)
+            if (d < tdd) { tdd = d; t = k }
+        }
+        const ghost = t || gs.player
+        const d = dist(ghost, p)
+        if (d < CFG.blastR + 12 && d < td) { td = d; threat = ghost }
+    }
     if (threat) {
         // flee the GLOOM, biased along the wall-free axis so corners don't trap it
         let ax = p.x - threat.x, ay = p.y - threat.y
         const al = Math.hypot(ax, ay) || 1
         ax /= al; ay /= al
-        // if fleeing pins us against a wall, slide along it instead
-        if ((ax < 0 && p.x < AX0 + 24) || (ax > 0 && p.x > AX1 - 24)) ay += (p.y < (AY0 + AY1) / 2 ? 1 : -1) * 0.8
-        if ((ay < 0 && p.y < AY0 + 24) || (ay > 0 && p.y > AY1 - 24)) ax += (p.x < (AX0 + AX1) / 2 ? 1 : -1) * 0.8
+        // if fleeing pins us against a wall, slide along it instead — away from
+        // the threat's own row, so the slide never walks back into its reach
+        if ((ax < 0 && p.x < AX0 + 24) || (ax > 0 && p.x > AX1 - 24)) ay += (p.y < threat.y ? -1 : 1) * 0.8
+        if ((ay < 0 && p.y < AY0 + 24) || (ay > 0 && p.y > AY1 - 24)) ax += (p.x < threat.x ? -1 : 1) * 0.8
         const l = Math.hypot(ax, ay) || 1
         out.mx = ax / l; out.my = ay / l
     } else if (kinAlive) {
         const dx = kin.x - p.x, dy = kin.y - p.y
         const l = Math.hypot(dx, dy) || 1
         out.mx = dx / l; out.my = dy / l
+        // soft avoidance (slice 5's crowd): the path to the kin curves AROUND
+        // GLOOM in the way — the rescue never walks through a reach, which is
+        // what turned the old chase into a boundary oscillation that drifted
+        // the bot into the wall corner.
+        for (const e of gs.horde) {
+            const d = dist(e, p)
+            const reach = ringReach(e) + 14
+            if (d >= reach || d < 0.01) continue
+            const w = 0.9 * (reach - d) / reach
+            out.mx += ((p.x - e.x) / d) * w
+            out.my += ((p.y - e.y) / d) * w
+        }
+        const al = Math.hypot(out.mx, out.my) || 1
+        out.mx /= al; out.my /= al
         // the orbit: a plated GLOOM guards the family and nothing else is
         // shootable — swing around its plate (the tangent, on the side with
         // room) until the flank opens. A soft blend: the kin stays the pull.
