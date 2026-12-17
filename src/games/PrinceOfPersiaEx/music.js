@@ -1,8 +1,9 @@
 // PRINCE OF PERSIA EX — the sound spine (pure, testable), shaped after the
 // brother's (PrinceOfPersia/music.js): WHICH bed the moment deserves
 // (`trackFor`) and the hour's anxiety as tempo (`stepFor`). The beds live in
-// AudioController's MUSIC — three original melodies in the Hijaz mode
-// (D Eb F# G A Bb C#) composed for this build. Stage 5 slice 1 wakes the
+// AudioController's MUSIC — original melodies in the Hijaz mode (D Eb F# G A
+// Bb C#) composed for this build: the dungeon drip, the throne room, the
+// vizier's grind, and (#8276) the lair's chase. Stage 5 slice 1 wakes the
 // third: `popJaffar` plays while the vizier stands between the prince and
 // the door (trackFor's vizier law, ported from the rebuild). No DOM, no
 // audio calls here — the component reads the decisions and applies them.
@@ -27,7 +28,8 @@ export function stepFor(clock, base) {
 // (the original drops to silence when you die; the fanfare outranks the bed),
 // the vizier's theme while Jaffar stands between the prince and the door
 // (stage 5 slice 1, the rebuild's law verbatim: same room, within eight
-// tiles), the throne room for the run's last court once he falls — and the
+// tiles), the lair's chase while the shadow hunts in the merge court
+// (#8276), the throne room for the run's last court once he falls — and the
 // dungeon drip everywhere else. Status-keyed like the brother's, in EX's own
 // vocabulary ('won', not 'win').
 export function trackFor(g) {
@@ -35,6 +37,13 @@ export function trackFor(g) {
     const vizier = (g.guards || []).some((q) => !q.dead && q.boss && q.room === g.room &&
         Math.abs(q.x - g.p.x) < 8 * CFG.TILE)
     if (vizier) return 'popJaffar'
+    // #8276: the lair's chase gets a voice of its own. In the merge court,
+    // once the shadow is awake (the sim's own seep-in check, to the tick) and
+    // alive, the drip yields to the chase bed; the merge folds the shadow away
+    // and the lair returns to the drip. The vizier's laugh still outranks it —
+    // the chase is the shadow's, but the hunt is his.
+    if (g.level && g.level.merge && g.shadow && !g.shadow.dead &&
+        g.tick > g.shadow.bornAt + CFG.SHADOW_DELAY) return 'popChase'
     return g.levelIndex === LEVEL_COUNT - 1 ? 'popThrone' : 'pop'
 }
 
