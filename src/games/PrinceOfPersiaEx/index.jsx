@@ -491,6 +491,21 @@ const PrinceOfPersiaExGame = () => {
                     g.p.facing = 1
                     g.p.fallFrom = 200
                 },
+                // #8396: stage the pool repro — a three-floor fall over the
+                // Night Court's pool (row 8 cols 30-32, bedrock under it);
+                // the sim does the rest — the browser driver watches the
+                // catch: splash, full health, the prince standing at the pool
+                // bottom, and a real jump leaving it as floor, not fall
+                pool: () => {
+                    g.p.x = 31 * CFG.TILE + CFG.TILE / 2
+                    g.p.y = 6 * CFG.TILE
+                    g.p.vx = 0
+                    g.p.vy = 2
+                    g.p.onGround = false
+                    g.p.state = 'fall'
+                    g.p.facing = 1
+                    g.p.fallFrom = 6 * CFG.TILE
+                },
                 // stage the guard duel — the prince stands a stride from the
                 // post's guard (same staging the audit's scripted-duel pin uses)
                 duel: () => {
