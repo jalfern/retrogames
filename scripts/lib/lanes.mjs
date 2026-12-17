@@ -115,7 +115,9 @@ export const isOpenIssue = (i) => i.state === 'open' && !i.pull_request
 // in a comment (#1712) is invisible to this pure core — the warden's $ISSUES
 // carries no comments — so the park must be applied as the `parked` label to
 // be honored; the label is the sanctioned carrier for comment parks.
-const parked = (i) => has(i, 'needs-approval') || has(i, 'waiting-jon') || has(i, 'question') || has(i, 'stalled')
+// squadgate.mjs SHARES this predicate for its squad-shelf count (#8257): a
+// parked issue is Jon's ball or a declared breaker, never claimable shelf.
+export const parked = (i) => has(i, 'needs-approval') || has(i, 'waiting-jon') || has(i, 'question') || has(i, 'stalled')
     || has(i, 'parked') || String(i.title || '').startsWith('STALLED:')
 const qaHeld = (i) => has(i, 'building-qa')
 // #6178: the QA lane files its own feedback items titled "QA — <GAME>: …"

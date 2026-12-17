@@ -229,15 +229,18 @@ const stub = join(dir, 'gh-stub');
 // the rest, corrupting the value whenever the env IS set (the JSON.parse
 // failure would then fail-open every gate case into a false ALLOW).
 writeFileSync(stub, `#!/bin/bash
-# squadcheck fixture gh: issue JSON for reads, a count for the shelf query.
+# squadcheck fixture gh: issue JSON for reads, TSV rows for the shelf query.
+# The rows ride the SAME shape the real gh emits (number, labels, title per
+# line) so the gate parses the parsed code — #8257: the old stub echoed a raw
+# count and never faced the shelf filter at all.
 if [[ "\${GH_STUB_FAIL:-0}" == 1 ]]; then exit 1; fi
-if [[ "$*" == *--paginate* ]]; then echo "\${GH_STUB_SHELF:-0}"; exit 0; fi
+if [[ "$*" == *--paginate* ]]; then printf '%s' "\${GH_STUB_SHELF_ROWS:-}"; exit 0; fi
 ISSUE="\${GH_STUB_ISSUE:-}"
 if [[ -z "\$ISSUE" ]]; then ISSUE='{"title":"x","labels":[]}'; fi
 printf '%s' "\$ISSUE"
 `);
 chmodSync(stub, 0o755);
-const gate = (lane, issueObj, { shelfCount = 0, fail = false, squads = squadsDir } = {}) => {
+const gate = (lane, issueObj, { shelfRows = null, fail = false, squads = squadsDir } = {}) => {
     const r = spawnSync(process.execPath,
         [join(ROOT, 'scripts', 'squadgate.mjs'), String(issueObj.number), lane, '--squads', squads],
         {
@@ -245,7 +248,11 @@ const gate = (lane, issueObj, { shelfCount = 0, fail = false, squads = squadsDir
             env: {
                 ...process.env, GH: stub,
                 GH_STUB_ISSUE: JSON.stringify({ title: issueObj.title, labels: issueObj.labels.map((l) => l.name) }),
-                GH_STUB_SHELF: String(shelfCount), GH_STUB_FAIL: fail ? '1' : '0',
+                // TSV rows exactly as the real gh emits them (#8257): the
+                // gate parses these, so the fixture faces the real filter.
+                GH_STUB_SHELF_ROWS: shelfRows === null ? ''
+                    : shelfRows.map((row) => [row.number, (row.labels || []).join('|'), row.title].join('\t')).join('\n'),
+                GH_STUB_FAIL: fail ? '1' : '0',
             },
         });
     return `${r.stdout || ''}`.trim();
@@ -255,9 +262,16 @@ ok(gate('c', squadQ) === 'ALLOW', 'gate rule 1: a squad lane claims its own squa
 ok(gate('mini', squadQ) === 'ALLOW', 'gate rule 1: the fence matches by lane id in either namespace');
 ok(gate('a', squadFbTitle).startsWith('REFUSE'), 'gate rule 1: the TITLE carrier — an unlabeled squad-game report is squad work');
 ok(gate('e', squadFbTitle) === 'ALLOW', 'gate rule 1: a squad lane claims the title-carried report');
-ok(gate('a', plainFb, { shelfCount: 1 }) === 'ALLOW', 'gate rule 2: an outside lane on plain work');
-ok(gate('c', plainFb, { shelfCount: 1 }).startsWith('REFUSE'), 'gate rule 2: a squad lane on plain work while the shelf is wet');
-ok(gate('c', plainFb, { shelfCount: 0 }) === 'ALLOW', 'gate item 6: the dry-shelf fallback is claimable');
+const WET = [{ number: 900, title: 'a free squad issue', labels: ['squad:grind-city'] }];
+ok(gate('a', plainFb, { shelfRows: WET }) === 'ALLOW', 'gate rule 2: an outside lane on plain work');
+ok(gate('c', plainFb, { shelfRows: WET }).startsWith('REFUSE'), 'gate rule 2: a squad lane on plain work while the shelf is wet');
+ok(gate('c', plainFb, { shelfRows: [] }) === 'ALLOW', 'gate item 6: the dry-shelf fallback is claimable');
+// #8257: parked work is Jon's ball or a declared breaker — never claimable
+// shelf, so it must not fence a squad lane off the queue.
+ok(gate('c', plainFb, { shelfRows: [{ number: 8220, title: 'GRIND CITY squad — the roster grows', labels: ['waiting-jon', 'squad:grind-city'] }] }) === 'ALLOW', 'gate #8257: a waiting-jon issue does not wet the shelf');
+ok(gate('c', plainFb, { shelfRows: [{ number: 901, title: 'STALLED: a declared breaker', labels: ['squad:grind-city'] }] }) === 'ALLOW', 'gate #8257: a STALLED: title does not wet the shelf');
+ok(gate('c', plainFb, { shelfRows: [{ number: 902, title: 'held by a lane', labels: ['building', 'squad:grind-city'] }] }) === 'ALLOW', 'gate: a building issue is not free shelf (unchanged)');
+ok(gate('c', plainFb, { shelfRows: [...WET, { number: 8221, title: 'parked too', labels: ['question', 'squad:grind-city'] }] }).startsWith('REFUSE'), 'gate: one claimable row still wets the shelf beside parked rows');
 ok(gate('c', squadQ, { squads: join(dir, 'gone') }) === 'ALLOW', 'gate: a stale squad label with no config is plain work (unfocus restores)');
 ok(gate('c', squadQ, { squads: badDir }) === 'ALLOW', 'gate fails open on a malformed config dir');
 ok(gate('c', squadQ, { fail: true }) === 'ALLOW', 'gate fails open when gh is down');
