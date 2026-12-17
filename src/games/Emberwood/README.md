@@ -115,6 +115,18 @@ Bar: **MODERN** (docs/ART.md): pixel art inside a lit 3D diorama.
   `tick++`, so the hero/enemies/bombs/particles hold while the tick advances.
   Deterministic (seed-preserved); `emberwoodcheck` asserts the freeze, the hero
   pin, its release, seed-equality, and a blast with nothing to kill.
+- **#8271 knockback asks `blocked()`**: the hit push obeys the movement law like
+  everything that moves — the 5px shove slides along the wall (full → x-only →
+  y-only, the hero contact-push idiom) or does not move at all; a cardinal push
+  into a rock is a no-op, a diagonal bomb push slides. Before this it was the
+  one movement path in the sim that never asked (and bypassed `moveEnemy`'s
+  floor clamp): a slash beside a wall pinned the enemy inside the solid tile
+  for the 8-tick hit-flash and stranded it there — contact damage reaching
+  THROUGH the wall, since the contact check has no line-of-sight. The #1511
+  gate still pins the exact 5px push on open floor; `emberwoodcheck` gates the
+  wall case (proved red once by reverting the check). Wisps keep phasing —
+  `phase: true` is their design. No rng consumed: drop tables, kill schedules
+  and the golden traces are untouched.
 - **Swipe arc**: a slash sets `sim.arc` to 12 frames — two longer than the
   10-frame blade — in `sim.arcDir`/`sim.arcId`, so the render draws an additive
   crescent (`render.js` `arcMesh`) that sweeps past the hero after the sword has

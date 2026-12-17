@@ -170,6 +170,65 @@ function knockScript(seed) {
     ok(JSON.stringify(knockScript(7)) === JSON.stringify(knockScript(7)), 'knock + flash is seed-deterministic')
 }
 
+// #8271 knockback asks blocked(): a slash beside a rock wall must NOT shove
+// the enemy into the solid tile — hurtEnemy pushed 5px blind (the one movement
+// path in the sim that never asked), pinning the enemy inside the rock for the
+// hit-flash and then stranding it there (moveEnemy refuses blocked destinations)
+// with contact damage reaching THROUGH the wall. The open-floor law is the #1511
+// gate above (exact 5px); this is the wall case.
+function embedScript(seed) {
+    const s = createSim(seed)
+    spawnRoom(s, 'd1-e0', [7, 8])
+    const e = s.enemies.find(x => x.type === 'cinderling' && !x.dead)
+    if (!e) return 'noenemy'
+    // a solid wall tile with open floor east of it; enemy on the floor tile,
+    // hero one tile further east facing west — the swing pushes west, into the wall
+    const scr = SCREENS['d1-e0']
+    let spot = null
+    for (let ty = 1; ty < SH - 1 && !spot; ty++) {
+        for (let tx = 1; tx < SW - 2; tx++) {
+            if (isSolidTile(scr.rows[ty][tx]) && scr.rows[ty][tx + 1] === '.' && scr.rows[ty][tx + 2] === '.') { spot = { tx, ty }; break }
+        }
+    }
+    if (!spot) return 'nospot'
+    const { tx, ty } = spot
+    e.hitT = 80 // freeze its AI so the push reads exact (knockScript idiom)
+    e.x = (tx + 1) * TS + 8
+    e.y = ty * TS + 8
+    s.hero.x = (tx + 2) * TS + 8
+    s.hero.y = e.y
+    s.hero.dir = 'left'
+    s.cool = 0
+    const hp0 = e.hp
+    stepSim(s, inp({ ap: true }))
+    stepSim(s, inp({ ar: true }))
+    let hit = false
+    for (let i = 0; i < 12 && !hit; i++) {
+        if (e.hp < hp0) hit = true
+        stepSim(s, inp({}))
+    }
+    if (!hit) return 'nohit'
+    // the enemy's box (cinderling spec 11x11) must overlap NO solid tile
+    const w = 11, h = 11
+    const tileOf = (v) => Math.floor(v / TS)
+    let inside = false
+    for (let by = tileOf(e.y - h / 2); by <= tileOf(e.y + h / 2 - 0.001); by++) {
+        for (let bx = tileOf(e.x - w / 2); bx <= tileOf(e.x + w / 2 - 0.001); bx++) {
+            const ch = (scr.rows[by] || '')[bx]
+            if (ch === undefined || isSolidTile(ch)) inside = true
+        }
+    }
+    return { inside, x: +e.x.toFixed(1), y: +e.y.toFixed(1), x0: (tx + 1) * TS + 8, y0: ty * TS + 8, hp: e.hp }
+}
+{
+    const k = embedScript(7)
+    const ran = k !== 'noenemy' && k !== 'nospot' && k !== 'nohit'
+    ok(ran, 'the wall-case slash lands (cinderling on the floor tile beside a wall)')
+    ok(ran && !k.inside, `the knockback never embeds the enemy in the rock (x=${k.x}, y=${k.y}, hp=${k.hp})`)
+    ok(ran && k.x === k.x0 && k.y === k.y0, `the westward push into the wall is a no-op — the enemy holds its floor tile (x=${k.x}, placed at ${k.x0})`)
+    ok(JSON.stringify(embedScript(7)) === JSON.stringify(embedScript(7)), 'the wall-case knock is seed-deterministic')
+}
+
 // ---- 4c. swipe arc: a sword swing leaves a deterministic directional trail ----
 function arcScript(seed) {
     const s = createSim(seed)
