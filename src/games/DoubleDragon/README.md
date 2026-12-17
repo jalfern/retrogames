@@ -369,18 +369,34 @@ S4 (the second dragon, #2807):
   their own presses.
 - **The elbow**: jump + PUNCH. The close sweep — a radial in x (front AND back
   of the dragon), the depth law untouched, no knockdown (the elbow rocks; the
-  finisher and the boot drop). The air KICK keeps the jump-kick's own law.
-  The buffer took the elbow in as the punch-family strike Jeff answers.
+  finisher and the boot drop). The air KICK kept the jump-kick's own law until
+  #8314 made it the spinning jump kick (below). The buffer took the elbow in
+  as the punch-family strike Jeff answers.
+- **The spin kick (#8314)**: KICK in the air — the air kick's press reborn as
+  the spin. The heel's radial law in the air: front AND back each take one
+  bite (three points, KNOCKDOWN — the spin carries the jump kick's weight,
+  #2935's ladder reads through it), and the landing flips the face
+  (`spinFlip` rides the commit, spent on the ground). The grounded back-heel's
+  guarantee stands by construction: the heel is grounded-only (`z === 0`), the
+  spin is air-only — the press never touches the surround law.
+- **The head-butt (#8314)**: double-tap a direction — two presses of one
+  direction inside 13 ticks. The crown's forward window: one bite, two points,
+  KNOCKDOWN, and the long recover is the miss's punish. The grip outranks the
+  butt (a seated hands owns the presses); the tap memory never rides the
+  stateHash — a tap is a reflex, not a future.
 - **The held and the flung are no one's target**: standing swings do not stomp
   them, the boot and the heel do not aim at them, the brain does not mark
   them, the pocket law does not push them, and the surround count does not
   count them. `flightHits` is JSON-safe sim truth (the snapshot carries the
-  movie), and the hash carries the grip (bit + knees), the chain (+ window)
-  and the flight's history — same pixel, different future.
+  movie), and the hash carries the grip (bit + knees), the chain (+ window),
+  the flight's history, and the spin and the butt (each an explicit mix — an
+  8-char state name cannot ride the generic mix) — same pixel, different future.
 
 ## Controls
 
 Arrows walk (UP/DOWN = depth) · SPACE jump · X kick · Z punch · ? ops card.
+Double-tap a direction = head-butt (#8314) · KICK in the air = spinning jump
+kick (#8314 — the grounded kick press is the back-heel, the air one the spin).
 Pad: JUMP / KICK / PUNCH (`thirdAction`, #2324).
 2P drop-in (keyboard): WASD walk · F punch · G kick · V jump.
 2P drop-in (pad/phone, #2860): a second gamepad or a linked phone (`?pads=1`
@@ -765,7 +781,7 @@ of nightly 44762398189).
   `nearestEnemy` no longer fixates on a downed man: the brain that kicked a
   corpse kick-deep while a williams cast 140px off is the trade a real player
   never makes.
-- **CLOSED in part by #8288 — the dragons' signature close play**: the arcade's
+- **CLOSED by #8288 + #8314 — the dragons' signature close play**: the arcade's
   grab (hair-grab a leaning enemy, knee him three times, throw him over the
   shoulder), the uppercut that finishes a punch chain, and the elbow (jump +
   punch, strikes behind) are in. **STRUCK — shipped this session (#8288, branch
@@ -780,10 +796,15 @@ of nightly 44762398189).
   stagger; the re-grab is earned. The uppercut is the punch chain's finisher
   (three landed bare punches — the next press is the rising strike that knocks
   him down); the elbow is jump + PUNCH, the close sweep that strikes BEHIND.
-  Still OPEN: the head-butt (the gap named no input for it) and the spinning
-  jump kick as an INPUT (jump + kick — ours fires only as the automatic
-  surrounded back-heel, and making it a press must not break that guarantee).
-  Checkpoint for the next session.
+  The tail the #8288 checkpoint left open — the head-butt (the gap that named
+  no input for it) and the spinning jump kick as an INPUT — is **STRUCK —
+  shipped (#8314, branch `forge/dd-closeplay-tail`)**: the spinning jump kick
+  is a press — KICK in the air commits the spin, the heel's radial law in the
+  air (front AND back each take a bite, knockdown, the landing flips the
+  face), and the back-heel's guarantee stands by construction (the heel is
+  grounded-only, the spin is air-only). The head-butt is the double-tap: two
+  presses of one direction inside 13 ticks, the crown's forward window,
+  knockdown; the grip outranks it. The close play is whole.
 - **OPEN — no music under the fight**: the cabinet plays its theme and shifts the
   music when a boss walks in; ours is synthesized effects only (AudioController
   tones), so every brawl, duel and the ending run in silence.
