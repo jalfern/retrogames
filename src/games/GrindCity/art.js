@@ -3111,6 +3111,55 @@ function makeSignTexture(kind) {
     return tex
 }
 
+// ── #8320 CC0 pass — library street furniture on the curb line ──────────────
+// The asset law (Jon, #7803): surrounds come from public-domain libraries,
+// several sources, recorded per asset in the shelf. KayKit City Builder Bits
+// (CC0, GitHub mirror — the pull path libraries.json sanctions) supplies the
+// bench and the two bin variants; the shelf's fire_hydrant (same pack, pulled
+// 2026-12-17) finally rides the street it was pulled for. The code-drawn kit
+// stays as the fallback until — or if — the GLBs arrive: a failed fetch keeps
+// the boxes, so the street never pops empty. Native pack scale is toy-scale
+// (see the shelf's meters); the street scale below is an art call per prop.
+const STREET_PROP_IDS = ['bench_city', 'trash_a', 'trash_b', 'fire_hydrant']
+const STREET_PROP_SCALE = { bench_city: 3.75, trash_a: 4.3, trash_b: 8.1, fire_hydrant: 2.6 }
+let streetPropsCache = null
+function loadStreetProps() {
+    if (!streetPropsCache) {
+        const base = (import.meta.env && import.meta.env.BASE_URL) || '/'
+        streetPropsCache = Promise.all([
+            import('three/examples/jsm/loaders/GLTFLoader.js'),
+            ...STREET_PROP_IDS.map((id) =>
+                fetch(`${base}models/props/${id}.glb`).then((r) => {
+                    if (!r.ok) throw new Error(`street prop ${id} ${r.status}`)
+                    return r.arrayBuffer()
+                })),
+        ])
+            .then(async ([mod, ...bufs]) => {
+                const out = {}
+                await Promise.all(bufs.map((b, i) =>
+                    new mod.GLTFLoader().parseAsync(b, '').then((g) => { out[STREET_PROP_IDS[i]] = g.scene })))
+                return out
+            })
+            .catch(() => null)
+    }
+    return streetPropsCache
+}
+function swapStreetProps(entries) {
+    loadStreetProps().then((props) => {
+        if (!props) return
+        for (const { grp, kind, i } of entries) {
+            const id = kind === 'bench' ? 'bench_city'
+                : kind === 'bin' ? (i % 2 ? 'trash_b' : 'trash_a')
+                    : kind === 'hydrant' ? 'fire_hydrant' : null
+            if (!id || !props[id]) continue
+            while (grp.children.length) grp.remove(grp.children[0])
+            const clone = props[id].clone(true)
+            clone.scale.setScalar(STREET_PROP_SCALE[id])
+            grp.add(clone)
+        }
+    })
+}
+
 export function buildCity(scene) {
     const g = new THREE.Group()
     // The ground the city stands on: the park mesh ends at ±52 m, and the sky
@@ -3249,7 +3298,8 @@ export function buildCity(scene) {
     const steelMat = new THREE.MeshStandardMaterial({ color: 0x565c66, roughness: 0.55, metalness: 0.5 })
     const hydrantMat = new THREE.MeshStandardMaterial({ color: 0xa83a28, roughness: 0.7 })
     const concreteMat = new THREE.MeshStandardMaterial({ color: 0x7d766a, roughness: 1 })
-    STREET_KIT.forEach((k) => {
+    const streetSwaps = []
+    STREET_KIT.forEach((k, ki) => {
         const y = k.r < 52 ? 0.02 : 0
         const grp = new THREE.Group()
         grp.position.set(Math.cos(k.a) * k.r, y, Math.sin(k.a) * k.r)
@@ -3299,8 +3349,12 @@ export function buildCity(scene) {
             bush.position.y = 0.68
             grp.add(pl, bush)
         }
+        if (k.kind === 'bench' || k.kind === 'bin' || k.kind === 'hydrant') {
+            streetSwaps.push({ grp, kind: k.kind, i: ki })
+        }
         g.add(grp)
     })
+    swapStreetProps(streetSwaps)
     // road-side lamps: the ring road's own light line, taller than the plaza's
     ROAD_LAMPS.forEach((l) => {
         const x = Math.cos(l.a) * l.r, z = Math.sin(l.a) * l.r
