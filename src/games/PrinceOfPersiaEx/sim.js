@@ -620,9 +620,17 @@ function stepHang(g, inp, jumpEdge) {
         g.events.push({ type: 'drop' })
         return
     }
-    // shimmy along the ledge edge
+    // shimmy along the ledge edge — the wall asks: the shimmy never presses
+    // the body past the face it hangs on (#8221; the catch's own press is the
+    // climb's pull-in to answer, the shimmy must not deepen it)
     const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0)
-    if (dir !== 0) p.x = clamp(p.x + dir * 0.7, p.hangX - 9, p.hangX + 9)
+    if (dir !== 0) {
+        let nx = clamp(p.x + dir * 0.7, p.hangX - 9, p.hangX + 9)
+        const faceX = p.facing > 0 ? p.hangCol * CFG.TILE : (p.hangCol + 1) * CFG.TILE
+        if (p.facing > 0) nx = Math.min(nx, faceX - CFG.BODY_W / 2)
+        else nx = Math.max(nx, faceX + CFG.BODY_W / 2)
+        p.x = nx
+    }
     p.vx = 0
 }
 
@@ -631,15 +639,34 @@ function stepClimb(g) {
     const T = CFG.TILE
     p.climbT++
     const k = clamp(p.climbT / CFG.CLIMB_TICKS, 0, 1)
-    const e = k * k * (3 - 2 * k) // smoothstep — the fluid pull-over
-    // the body rises first and swings over the top last, so it never clips
-    // the ledge corner mid-climb
-    const kx = clamp((k - 0.55) / 0.45, 0, 1)
-    const ex = kx * kx
     const topY = p.hangRow * T
-    const landX = clamp(p.x, p.hangCol * T + CFG.BODY_W / 2 + 2, (p.hangCol + 1) * T - CFG.BODY_W / 2 - 2)
-    p.y = p.climbFromY + (topY - p.climbFromY) * e
-    p.x = p.climbFromX + (landX - p.climbFromX) * ex
+    // the tuck-and-swing (#8221): the old path slid the body over the corner
+    // while the feet were still below the ledge top — a few px of the body
+    // swept the stone at speed. The climb is now three beats on the sim's own
+    // clock: pull in (the body's edge settles half a pixel clear of the wall
+    // face — the catch's press comes out first), rise (the feet climb beside
+    // the column, never crossing it, until they are at the ledge top), and
+    // swing (the body crosses the corner above the stone to the stand). The
+    // body never intersects the ledge it climbs.
+    const side = p.facing >= 0 ? 1 : -1
+    const faceX = side > 0 ? p.hangCol * T : (p.hangCol + 1) * T
+    const safeX = faceX - side * (CFG.BODY_W / 2 + 0.5)
+    const landX = clamp(p.climbFromX, p.hangCol * T + CFG.BODY_W / 2 + 2, (p.hangCol + 1) * T - CFG.BODY_W / 2 - 2)
+    // pull-in over the first quarter, ease-out — the press leaves fast
+    const pk = clamp(k / 0.25, 0, 1)
+    const px = 1 - (1 - pk) * (1 - pk)
+    // rise over the first 62% — smoothstep, the feet to the ledge top
+    const rk = clamp(k / 0.62, 0, 1)
+    const re = rk * rk * (3 - 2 * rk)
+    p.x = p.climbFromX + (safeX - p.climbFromX) * px
+    p.y = p.climbFromY + (topY - 3 - p.climbFromY) * re
+    if (k > 0.62) {
+        // swing over: the feet stay at or above the stone the whole crossing
+        const sk = (k - 0.62) / 0.38
+        const se = sk * sk * (3 - 2 * sk)
+        p.x = safeX + (landX - safeX) * se
+        p.y = topY - 3 + 3 * se
+    }
     if (p.climbT >= CFG.CLIMB_TICKS) {
         p.y = topY - 0.01
         p.x = landX

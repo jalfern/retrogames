@@ -181,6 +181,97 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     ok('release has a cooldown', d.p.state === 'fall' && !hasEv(d, 'grab'))
 }
 
+// ---- 4b. the climb-over's tuck-and-swing (#8221) -----------------------------------
+{
+    // The honest gap's law: the body never intersects the ledge it climbs.
+    // The old path slid the body over the corner while the feet were still
+    // below the top — a few px of sweep at speed (28-43 px² measured on the
+    // Night Court ledge, and up to 176 px² when the catch pressed the edge
+    // into the face). The climb is now three beats on the sim's own clock:
+    // pull-in (the edge settles half a pixel clear of the face), rise (the
+    // feet climb beside the column, never crossing it), swing (the body
+    // crosses the corner above the stone to the stand).
+    const bodyOver = (g, col) => {
+        const p = g.p
+        const x0 = p.x - CFG.BODY_W / 2, x1 = p.x + CFG.BODY_W / 2
+        if (x1 <= col * T || x0 >= (col + 1) * T) return 0
+        const ox = Math.min(x1, (col + 1) * T) - Math.max(x0, col * T)
+        let oy = 0
+        for (let r = 0; r < g.H; r++) {
+            if (!isSolid(g, col, r)) continue
+            const o = Math.min(p.y, (r + 1) * T) - Math.max(p.y - CFG.BODY_H, r * T)
+            if (o > 0) oy += o
+        }
+        return ox * oy
+    }
+    const stageFall = (x, side) => {
+        const g = makeGame(0)
+        g.p.x = x; g.p.y = 300; g.p.vx = 0; g.p.vy = 2
+        g.p.onGround = false; g.p.state = 'fall'; g.p.facing = side; g.p.fallFrom = 300
+        let t = 0
+        while (g.p.state !== 'hang' && t++ < 30) step(g, {})
+        run(g, 14, {})
+        return g
+    }
+    // the whole catch range — the edge from 4px inside the face (the "at
+    // speed" catch) to 4px clear — on both faces of the ledge (cols 16-17,
+    // top row 7). Every climb tick from the pull-in's end is measured.
+    const cases = [
+        ['west face, edge 4px clear', 16 * T - 14, 1],
+        ['west face, edge at the face', 16 * T - 10, 1],
+        ['west face, edge 4px inside', 16 * T - 6, 1],
+        ['east face, edge 4px inside', 18 * T + 6, -1],
+        ['east face, edge at the face', 18 * T + 10, -1],
+        ['east face, edge 3px clear', 18 * T + 13, -1],
+    ]
+    for (const [name, x, side] of cases) {
+        const g = stageFall(x, side)
+        ok(`the ledge is caught (${name})`, g.p.state === 'hang')
+        const faceX = side > 0 ? g.p.hangCol * T : (g.p.hangCol + 1) * T
+        const topY = g.p.hangRow * T
+        let sweep = 0, below = 0, ticks = 0
+        for (let i = 0; i < CFG.CLIMB_TICKS + 2; i++) {
+            step(g, { up: true })
+            if (g.p.state === 'idle') break
+            if (g.p.state !== 'climb') continue
+            const ct = g.p.climbT
+            if (ct < 7) continue // the pull-in's own transient is the catch's press
+            ticks++
+            if (bodyOver(g, g.p.hangCol) > 0) sweep++                       // the corner law
+            if (ct <= 16) {                                                  // the rise: clear of the face
+                const edge = side > 0 ? g.p.x + CFG.BODY_W / 2 : g.p.x - CFG.BODY_W / 2
+                if (side > 0 ? edge > faceX - 0.4 : edge < faceX + 0.4) sweep++
+            }
+            if (ct >= 17 && g.p.y > topY + 0.01) below++                     // the swing: above the stone
+        }
+        ok(`the climb never sweeps the corner (${name})`, ticks >= 19 && sweep === 0 && below === 0)
+        ok(`the climb-over stands him on the ledge (${name})`, g.p.state === 'idle' && g.p.onGround && Math.abs(g.p.y - topY) < 1)
+    }
+    // the catch's press is the grab's own — and the pull-in takes it out
+    {
+        const g = stageFall(16 * T - 6, 1) // the edge 4px inside the face
+        let press = 0, out = -1
+        for (let i = 0; i < CFG.CLIMB_TICKS + 2; i++) {
+            step(g, { up: true })
+            if (g.p.state === 'idle') break
+            if (g.p.state !== 'climb') continue
+            if (g.p.climbT === 0) press = bodyOver(g, g.p.hangCol)
+            if (g.p.climbT === 6) out = bodyOver(g, g.p.hangCol)
+        }
+        ok("the catch's press is real and the pull-in takes it out by tick 6", press > 50 && out === 0)
+    }
+    // the shimmy asks the wall: it never presses the body past the face
+    {
+        const g = stageFall(16 * T - 14, 1) // the edge 4px clear — room to shimmy in
+        let inside = 0
+        for (let i = 0; i < 20; i++) {
+            step(g, { right: true }) // toward the wall
+            if (g.p.x + CFG.BODY_W / 2 > 16 * T + 0.01) inside++
+        }
+        ok('the shimmy never presses the body into the wall', inside === 0 && g.p.x > 16 * T - 14)
+    }
+}
+
 // ---- 5. falls are measured in floors --------------------------------------------------
 {
     // one floor: safe
