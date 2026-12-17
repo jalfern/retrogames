@@ -372,6 +372,24 @@ item of SSX/Emberwood/COMET DRIFT HD/Myst/DOUBLE DRAGON/R-TYPE (the last two
 by Jon's answered #2795), skipping games QA holds `building-qa`, filed as
 its own `game-queue` issue then claimed normally) → only then STOP. The pick logic is
 pure Node; `jonqcheck` pins the order and skips.
+**The builder hard cap (#8423):** "Time-box yourself to 3 hours" was only a
+sentence until 2026-12-17 — slot a ran 7 h 40 min on #8253 holding its item,
+because nothing could stop it. The QA lanes have had a real watchdog since
+2026-10-14 (`QA_CAP_MIN`); `scripts/lib/capwatch.mjs` (spawned by `forge.sh`,
+`FORGE_CAP_MIN` default 180) is the builder half, same mechanism: it warns the
+session's log at cap−15 min, then at the cap saves the session's worktree
+(commit+push — the QA watchdog's save-first rule; a `--mutant`-frozen tree is
+never committed, #2047), releases the claim the session made (`claim dead` +
+the `building` label off — the unified namespace's explicit release, so the
+item is back in the pool at once) and ends the session. A session that ended
+on its own is never capped (the liveness check runs before the cap check), and
+another lane's claim or an old session's claim is never released by our cap.
+`forge status` flags any builder session past the cap in plain words — the
+watchdog should have ended it, and the flag names the pid to end by hand.
+Gate: `npm run forgecapcheck` — sandboxed (fake gh, throwaway git repos, a
+`sleep` stand-in, a fake HOME): a 1-minute-cap session ends, its claim is
+released and the item says why. Proven able to fail: gutting the label-delete
+or moving the cap check ahead of the liveness check reddens it.
 **The warden** (`scripts/warden.sh`, launchd every 10 min) is a plain shell script, not an
 agent: pulse line, trust gate + triage, kick an idle lane, `stalled` after 3
 kicks with no progress. An empty queue no longer means sleep (#869): when a lane is
