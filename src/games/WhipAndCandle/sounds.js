@@ -360,6 +360,23 @@ export const SFX = {
         { k: 'tone', f: 660, d: 0.08, w: 'triangle', v: 0.05 },
         { k: 'tone', f: 990, d: 0.14, w: 'triangle', v: 0.05 },
     ],
+    // the Sovereign's throne room: the entry toll — a low A bell under a
+    // fifth, and the curse's shimmer falling to E♭3, the throne bed's own
+    // dissonance. The shell ducks the bed so the toll peaks over it.
+    thronesting: [
+        { k: 'tone', f: 110, d: 0.55, w: 'triangle', v: 0.13 },
+        { k: 'tone', f: 164.81, d: 0.4, w: 'sine', v: 0.07 },
+        { k: 'sweep', f0: 1244.51, f1: 155.56, d: 0.6, w: 'triangle', v: 0.06 },
+        { k: 'noise', d: 0.25, v: 0.05 },
+    ],
 }
+
+// The keep's area law (#8127 stage 7): one bed per space. The halls share
+// the keep's underground loop; the Sovereign's arena gets its own heavy bed
+// and the clock room its own burning one — the original changed music per
+// area, and one loop for five rooms read as flat. Pure data; the shell reads
+// it on `arrive` (and on CONTINUE, which restores the hall you died in).
+// Pinned in whipcandlecheck section 21.
+export const ROOM_BEDS = { 0: 'underground', 1: 'underground', 2: 'throne', 3: 'clocktower', 4: 'underground' }
 
 export const SFX_IDS = Object.keys(SFX)

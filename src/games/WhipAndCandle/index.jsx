@@ -17,7 +17,7 @@ import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexp
 import { fitFill } from '../../utils/fitCanvas'
 import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT, NICHE, CLOCK_TICKS, CLOCK_REFUND, STOP_NICHE } from './sim.js'
 import { plan } from './planner.js'
-import { SFX } from './sounds.js'
+import { SFX, ROOM_BEDS } from './sounds.js'
 import { paintWorld, paintHud, text5, textWidth } from './art.js'
 import { makeBanners, pushBanner, tickBanners, clearBanners } from './banners.js'
 
@@ -365,7 +365,14 @@ const WhipAndCandleGame = () => {
                     if (audible) playSfx('descend')
                 } else if (e.t === 'arrive') {
                     say(e.room === 4 ? 'THE BONE CORRIDOR' : e.room === 3 ? 'THE CLOCK ROOM' : e.room === 2 ? 'THE THRONE ROOM' : e.room === 1 ? 'THE VIGIL HALL' : 'THE GATE HALL', '#58d8f8')
-                    if (audible) playSfx('banner')
+                    // the area law (#8127 stage 7): the bed follows the keeper
+                    // into the room — a same-track re-arrival is a no-op. The
+                    // throne room tolls under a duck so the sting peaks over it.
+                    if (audible) {
+                        audioController.startMusic(ROOM_BEDS[e.room] || 'underground')
+                        if (e.room === 2) { audioController.duckMusic(0.35, 0.6); playSfx('thronesting') }
+                        playSfx('banner')
+                    }
                 } else if (e.t === 'continue') {
                     say('THE VIGIL RESUMES', '#f8d800')
                     if (audible) playSfx('continue')
@@ -414,7 +421,7 @@ const WhipAndCandleGame = () => {
                 keys = { l: false, r: false, up: false, down: false, whip: false, jump: false }
                 shake = 0; flash = 0; payT = 0; parts = []; clearBanners(banners)
                 setSc('play')
-                audioController.startMusic('underground')
+                audioController.startMusic(ROOM_BEDS[gs.room] || 'underground')
                 return
             }
             startPlay()
@@ -431,7 +438,7 @@ const WhipAndCandleGame = () => {
             payT = 0
             setFinalInfo(null)
             setSc('play')
-            audioController.startMusic('underground')
+            audioController.startMusic(ROOM_BEDS[gs.room] || 'underground')
             playSfx('banner')
         }
 
