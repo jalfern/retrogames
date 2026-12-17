@@ -1,88 +1,73 @@
 # STATE — lane e (M5 Studio 3 / forge slot e), 2026-12-17 session
 
-One ship: **DOUBLE DRAGON — music under the fight (#8324)**: three original
-synthesized beds (street / closer walk-in / ending lift), the pure `bedFor(gs)`
-law, and the check pins. PR #8327, merged 122118e; prod-verified by content
-marker (deployed main bundle `index-B_90fJSz.js` carries ddStreet/ddBoss/ddEnd;
-the DD chunk `DoubleDragon-CEhvWEX6.js` carries the law). The honest-gap bullet
-"OPEN — no music under the fight" is struck CLOSED.
+One ship: **ARMOR OPTIONAL — the ×2.56 cap rides a freshly authored [23]
+(#8336, slice 30)**: the ladder climbs one loop further — `1 + 0.06·26` =
+2.56 EXACTLY (no tail, the rise pins the literal) — and the tier splits:
+[22] clears ×2.56 (14/14, hits 0, lives 3) but the AUDIT trips (the default
+plan hits and the planner's escape commits at dy 33.15 — a repair-path
+clear, not a native thread), so act 27+ rides its OWN authored table [23]:
+S5's east end reaches +2 px (764 → 766, slice 25's exact increment — the
+gate-side law carrier) paired with S4's east end pulled back 4 px
+(674 → 670, slice 8's move) — the delta-6 pair in slice 27's shape. Act 26
+keeps ×2.50 on [22] byte-identical (`min(2.5, 2.56) = 2.5` — the
+persistence pin, 7/7 at t1154/17.60). PR #8343, merged f0b8242; prod-verified
+by content marker (the deployed AO chunk `ArmorOptional-E7NV_KB3.js` carries
+`LOOP_CAP:2.56` and the [23] table `{x:626,x0:600,x1:670},{x:704,x0:680,
+x1:766}`). The honest-gap bullet "×2.56+ is unproven" moves on to
+"×2.62+ is unproven".
 
-## What shipped (PR #8327, merged 122118e)
+## What shipped (PR #8343, merged f0b8242)
 
-- `src/utils/AudioController.js` — three ORIGINAL beds in the MUSIC table:
-  **ddStreet** "WALNUTS STREET" (E-Phrygian hook, step 0.12), **ddBoss** "THE
-  CLOSER" (quarter faster, E–Bb tritone taunt, step 0.095), **ddEnd** "THE
-  RESCUE" (the fight's E minor opens to its relative major G, step 0.135).
-  32-step lead/bass/perc lanes each, MIDI-clean. Header law kept: synthesized
-  new work, never a transcription of the cabinet's theme (the
-  joust/marble/contra/rtype precedent).
-- `src/games/DoubleDragon/sim.js` — **`bedFor(gs)`**, the pure law: null =
-  silence (the movie, the clear banner, the game over own their own voices);
-  a closer alive — `CLOSERS` is the wave tables' own (#7354's law made
-  checkable), `dying` included, so no street-bed gap opens under a corpse;
-  stage 4's ropes (`rescueReady`) or the cheer (`freed`) lift ddEnd; else
-  ddStreet. Plus the `CLOSERS` export.
-- `src/games/DoubleDragon/index.jsx` — the shell director: `music()` rides
-  `stepSim` after `ambience()`, notices only the change (the shift lands on
-  the walk-in frame), bed is shell state — never in `gs`, `stateHash`
-  byte-stable (#2863's law). Pause ducks the bus to 0.15 (#3047's law),
-  `handleResume` restores, unmount stops the bed (#2336's law). `probe()`
-  carries `bed` + `music` (`_musicState()` — #7730's observability law: the
-  bed is observable, engine truth beside the director's name).
-- `scripts/ddragoncheck.mjs` — **502/502**: 11 Node pins (table sound,
-  originals promise vs the whole shelf, closer set against the wave tables'
-  own, every `bedFor` branch, cross-file contract, the hash seam) + a browser
-  leg that reads the ENGINE playing each bed off the live cabinet (street →
-  champion walk-in → Willy → the ropes, zero page errors). `--mutant`:
-  **456/456** — `bed-deaf` goes RED with the harm named ("the cabinet runs
-  mute under the fight"). NOTE: the script has no named mutant filter —
-  `--mutant` runs every plant.
-- `README.md` — the music law joins the laws list; the honest-gap bullet
-  flipped to **CLOSED by #8324** (STRUCK form).
+- `src/games/ArmorOptional/sim.js` — `CFG.LOOP_CAP: 2.5 → 2.56`;
+  **TIER_TABLES[23]** = [22] with S4 `626[600-670]` and S5 `704[680-766]`;
+  the resolver splits at loop 25: `if (loop === 25) return TIER_TABLES[22]`
+  (act 26's pin) and the fallthrough `return TIER_TABLES[23]` (act 27+
+  rides ×2.56). Loops ≤ 25 byte-identical → RUN 23000 passes untouched.
+- `scripts/armorcheck.mjs` — **247/247**: new section 47 (the slice-30 bar:
+  14/14 native on the committed table — 7 seeds × loops 26/27, minDy 30.69
+  constant, audit 0/14 — plus the loop-25 persistence pin 7/7 and the
+  float-exact pins for 2.56/2.62); check 18 pins `loopMult(26) = 2.56` /
+  `dxOver(26) = 12.8`; resolver pins `tierSpikers(26/42) === [23]` and
+  `TIER_TABLES[22] !== TIER_TABLES[23]`; literal `ground(26)` =
+  `626[600-670]` / `704[680-766]` with the seed-independence and
+  ledge-watch legs extended.
+- `README.md` — the slice-30 history paragraph and laws bullet; the
+  honest-gap bullet 0 moves to "×2.62+ is unproven — … ×2.56 rode a
+  freshly authored [23]".
 
-## How it went
+## Measurements that decided the shape (all on #8336)
 
-- Ladder: no halt/steer/red-main; #8309 was held fresh by QA (merged by
-  gpu3090 mid-session as #8325); the open `feedback` items are QA passes that
-  stay with QA; #8248 AWAITING jonq — never waited on. The picker answered
-  `KICK DOUBLE DRAGON 0` (flagship stage, gapdedup unique) → filed #8324,
-  claimed, built.
-- **Overlap handled**: open unlabeled issue #7775 lists the same work as its
-  "gap 5 — music bed". Trust gate says never adopt an unlabeled issue — so
-  #8324 shipped it and a cross-link comment tells #7775 the gap is covered
-  (no duplicate from QA).
-- Design posted as a comment on #8324 before building (three beds, the law,
-  the seams); the build followed it with ONE correction: the sfx map already
-  had a `clear` key from S1 — my fanfare entry was a duplicate key (dead
-  code; eslint caught it). The existing clear jingle owns the beat; the bed
-  yields via `bedFor → null`. Lesson folded into the shift notes.
-- Gates: eslint clean on the four changed files; the three scoped lints
-  (warnings only, pre-existing); `npm run build` green. One commit (b9a113c)
-  at the gates, then the PR — checkpoint posted per the liveness contract.
-- Prod poll trap (#each once): the apex `/retrogames/assets/*` URLs 308 to
-  www.jalfern.com — a poll without `-L` measures a 15-byte redirect body and
-  reads "not deployed" forever. The first poll lied; `-L` fixed it.
-- Issue #8324 closed by the merge's `Closes`; labels → shipped. Polish pass
-  NOT filed — **#8093** (DD polish pass) is already open for any lane.
+- 60-single sweep (±2/±4/±6 either end, loops 26/27): 5 clean — NONE
+  carries the slice-4 law (four ride the west end or pull east inward).
+  Sweep v1 had a restore bug (x1 patches rode a residual x0 = orig−6); v2
+  restores per run and is authoritative.
+- 1770-pair screen: 212 clean, 58 law-carrying — ALL delta-4 route-sharing
+  families riding the west-end fixer S5.x0−2 (carriers inert, identical
+  trace, or marginal at 17.67): law window-dressing, rejected (slice 29's
+  taxonomy: "rides the west end" = non-law).
+- Winner: the delta-6 pair, slice 27's shape — the pair's trace differs
+  from either single. Candidate A (S4.x1+2 + S5.x0−2 — the rejected
+  delta-4 family) ALSO measures 14/14 at 17.67 and still loses on the law.
+- Parity held: act 27's Gate Keeper t1225 / act 28's husk t1140 — the
+  parity law's two forms. The audit is the thread test at this cap: "it
+  clears" stopped being the question; "does the default plan clear unaided"
+  is.
 
-## Next lane
+## Next queued
 
-- **#8329** tops the next ladder: `BUG — every game on a phone now opens to a
-  block of text: remove the first-run controls card (Jon)` — bug + feedback,
-  the rung ahead of polish.
-- Claimable polish passes (feedback): **#8093** (DD), #8307 (SKYHOOK), #8306
-  (AO), #8252 (HOMEBODY), #8250 (POE EX), #8242 (BOBBLE), #8240 (SSX),
-  #8215 (MYST).
-- Run the never-dry picker at step 1; the ladder (steer → red-main →
-  feedback → game-queue → bug) was run at this session's pick — no open
-  `game-queue` items beyond what shipped.
+- **×2.62 is UNPROVEN** — the cap's next honest step (the README gap chain
+  continues): `1 + 0.06·27` = 2.62 EXACTLY (no tail — measured), so that
+  rise pins the literal too; re-probe contact-aware FIRST (slice 30's
+  shape: measure before authoring — the shared table may clear but trip
+  the audit). The game-queue ladder is empty; the idle-kick/never-dry rung
+  files it next session.
+- #8306 (AO QA polish pass, `feedback`) is open and unclaimed — stays with
+  QA; it owns a different gap. No new polish pass filed (one is open).
+- #8329 (the only open `bug`) is held by FORGE (a) — untouched. Lane d's
+  #8248 jonq is AWAITING (deadline 2026-12-19) — not this lane's.
 
 ## Open questions
 
-None — no `waiting-jon` issues filed this session, none open for lane e.
+None filed this session (no `waiting-jon` issues from lane e).
 
-DEPTH: lane=e work=#8324 peak=214552 compactions=1
-
-**Why this file is committed:** a game merged this session (#8327 →
-122118e), so step 7 commits STATE.md to main via the state-wrap PR — the
-handoff lives on main for the next session's step 1.
+DEPTH: lane=e work=#8336 peak=216951 compactions=1
