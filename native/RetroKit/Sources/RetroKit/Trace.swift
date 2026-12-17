@@ -104,3 +104,45 @@ public func compare(golden data: Data, port: [[String: TV]]) throws -> (ticks: I
     }
     return (rows.count, fields.count + consts.count, nil)
 }
+
+/// The same comparison one tick at a time, for runs too long to hold every
+/// flattened state at once (SSX: ~3000 fields a tick, with the course): decode
+/// the golden once, then `check` each tick's state in order as the sim makes it.
+public final class GoldenTrace {
+    public let ticks: Int
+    /// the golden's field count (fields + consts)
+    public let fields: Int
+    private let names: [String]
+    private let rows: [[Any]]
+    private var cur: [String: TV]
+    private var next = 0
+
+    public init(data: Data) throws {
+        guard let o = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              (o["format"] as? String) == "retrogames-trace/v1" else { throw TraceError.bad("not retrogames-trace/v1") }
+        names = o["fields"] as? [String] ?? []
+        let consts = (o["consts"] as? [String: Any] ?? [:]).mapValues(tv)
+        rows = o["rows"] as? [[Any]] ?? []
+        ticks = rows.count
+        fields = names.count + consts.count
+        cur = consts
+        for f in names { cur[f] = .null }
+    }
+
+    /// The next tick's port state against the golden's (call once per tick, in
+    /// order). nil = every field matches; a path missing on either side counts
+    /// as null, and the first differing field in sorted order is the one named,
+    /// as `compare` names it.
+    public func check(_ port: [String: TV]) -> Divergence? {
+        guard next < rows.count else { return Divergence(tick: next + 1, field: "(tick count)", golden: .null, port: .null) }
+        let row = rows[next]
+        var i = 0
+        while i + 1 < row.count { cur[names[(row[i] as? NSNumber)?.intValue ?? 0]] = tv(row[i + 1]); i += 2 }
+        next += 1
+        var bad: String? = nil
+        for (k, g) in cur where g != (port[k] ?? .null) { if bad == nil || k < bad! { bad = k } }
+        for (k, p) in port where p != .null && cur[k] == nil { if bad == nil || k < bad! { bad = k } }
+        guard let k = bad else { return nil }
+        return Divergence(tick: next, field: k, golden: cur[k] ?? .null, port: port[k] ?? .null)
+    }
+}

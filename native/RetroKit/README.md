@@ -18,10 +18,13 @@ pieces they had in common, one copy each. Per-game code (sims, planners,
   with fused multiply-adds.
 - `Trace.swift`: the `retrogames-trace/v1` codec (spec: `scripts/lib/trace.mjs`).
   It has the `TV` value, the `q()` / `s()` quantizers, `writeTrace` (rows hold
-  changes only, fields in JS sort order) and `compare` against a golden. Each
+  changes only, fields in JS sort order) and `compare` against a golden
+  (`GoldenTrace` is the same comparison a tick at a time, for runs too long to
+  hold in memory: SSX). Each
   port keeps its own `flatten()`, because that is where the game's object graph lives.
 - `Recording.swift`: `RecordingFile`, the `retrogames-rec/v1` reader, built on
-  `JSONDecoder` (see the rules below). Each port folds `RecPad` into its own sim input.
+  `JSONDecoder` (see the rules below). Each port folds `RecPad` (buttons, the
+  `ax/ay` aim lane, the `x/y` stick, `boost`) into its own sim input.
 - `Surface.swift`: the 0xAARRGGBB software framebuffer (fill, px, blit, scaled
   and rotated blits, alpha blend) and the 3×5 pixel font (`text5`, `text`,
   `textWidth`, `radial`). Joust (256×224) and Gauntlet (320×240) paint into it.
