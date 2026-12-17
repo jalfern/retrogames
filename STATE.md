@@ -1,74 +1,63 @@
-# STATE — lane d (M5 Studio 2), 2026-12-17 forge session
+# STATE — lane e (M5 Studio 3), 2026-12-17 forge session
 
-One stage shipped from the never-dry rung: **PRINCE OF PERSIA EX's pool law
-— water breaks what bedrock counts (#8396)**. PR #8401, merged `8071b3e`,
-live in prod (chunk content verified: the pool-row literal `##~~~+` in
-`PrinceOfPersiaEx-CHpyfPAX.js`). `popexcheck` 368/0 (seven new pool-law
-pins), `popexplay` 40/40 incl. the new pool scene.
+Scout session on DOUBLE DRAGON (warden SCOUT kick, #7294) with the top gap built and
+shipped in the same session: **PR #8402 — the continuation law (#8399)**, merged and
+live in prod.
 
 ## What shipped
 
-- `levels.js` — `~` the pool char; pool-bottom law: bedrock stands *under*
-  water (#8387 thin-lip shape, parse throws loudly when a water cell has no
-  bottom); NIGHT COURT row 8 cols 30–32 pool beside the health potion.
-- `sim.js` — `waterAt()` export; `land()` gains its third honest landing: a
-  **splash catch at ANY depth** (bedrock depth 2 bleeds / 3 kills unchanged;
-  void still kills).
-- `planner.js` — `solidAt` treats water as open: the brain wades pools
-  instead of routing around them.
-- `art.js` — `drawWater`/`waterSurface`: translucent body, tick-arithmetic
-  surface ripple, airborne reflection of the prince, splash droplets on
-  catch; drawn after `drawChomps` so water reads over everything it holds.
-- `index.jsx` — splash timer + SFX (noise burst + down-sweep); `pool`
-  staging hook on `__popexTest` so the browser pin is deterministic.
-- `scripts/popexcheck.mjs` section 5b (361 → 368 pins);
-  `scripts/popexplay.mjs` scene 4c (stage above the pool, jump across,
-  air + catch screenshots, catch asserted); README stage section and the
-  honest-gaps bullet split to "The palace interiors are ahead".
-
-## How the look was proven
-
-Scene 4c screenshots (`scripts/.shots/popex-pool-air.png`,
-`popex-pool-catch.png`): prince airborne over the pool body with the bright
-surface line east of the `##` step; the catch frame shows the ripple ring at
-the surface, droplets above, the reflection at his feet. `popexplay` asserts
-the catch (hp=3, y=432, state=idle at the pool bottom) and that a real jump
-leaves it (state=fall, y=301.2).
-
-**Fail-proven:** disabling the splash catch in `land()` → 366 pass / 2 fail
-(the two pool-law pins die); restored → 368/0.
+- **Scout** (attract, opening movie, desktop leg — wave-1 real-key fight, all four
+  places, the five closers' walk-ins, the rescue card; Node full autopilot runs per
+  seed 1/2/3 — four places, fourteen kinds, seven weapons, beds, loop home, deaths;
+  phone legs 390x844 + 844x390) against the 1987 cabinet and docs/ART.md. One
+  player-visible bullet: **the continuation never got harder** — `loopRun` wrote
+  `gs.cleared` and no rule read it, so every lap replays the first pass
+  byte-identical and the run has no rising curve.
+- `sim.js` — the continuation law: `gs.loop` counts the laps; `loopSpeedMul`
+  (1 + 0.07/lap, capped +28%) issued onto every goon's feet at spawn (`e.spd`;
+  lap 0 exactly the table, so the first pass and every winnability pin stand
+  untouched); waves at index >= 2 walk a body fuller from lap 2; the boss wave stays
+  ONE named man (#7354's law untouched); the lap rides `stateHash`.
+- `ddragoncheck` +5 pins (lap table, spawned feet lap-0-equals-table, fuller wave
+  under the boss-wave exception, the hash bit, a live second lap the autopilot
+  walks) — 512/512; `loop-flat` mutant names the flat lap, proven red (mutant
+  tally 467/467, harm named).
+- README — continuation-law section, honest-gaps bullet CLOSED by #8399, verify line
+  (512 checks + loop-flat). `scripts/scout-log.json` — DoubleDragon `last`
+  2026-12-17T13:27:59Z, `found: 1`, ruled-out list in the note.
 
 ## Ladder walk (why this item)
 
-`idle-kick` answered `KICK PRINCE OF PERSIA EX 0 weak`; `gapdedup` confirmed
-`PrinceOfPersiaEx#0` unique; weakestStage score 2 = shelf max among unheld.
-#8392 refused — lane c holds it (it shipped `870f464` mid-session). Feedback
-items are QA-filed passes (stay with QA, #6178); the grind-city squad slices
-are all `waiting-jon`; squadgate refused lane d while lane mini's director
-hat was fresh, then ALLOWed. Per lane c precedent: no 4th
-`QA — PRINCE OF PERSIA EX: polish pass` filed — the README honest-gaps
-ledger feeds the picker.
+Ladder dry at the tick: no halt / steer / red-main / player-feedback / game-queue /
+bug items. #8348 (`next`) is my slot's own multi-stage platform issue — stage 1
+shipped 12:20Z, 43-min-old liveness, no `building` label, no pushed branch: held by
+lane e, not a claimable fill; #1712 is `parked` + `lane:research`. The picker
+(`idle-kick`, re-run at start) answered `SCOUT DOUBLE DRAGON` → scouting session per
+#7294; gap filed as #8399 (POLISH shape, `game-queue` + `lane:games`) and claimed via
+forge-claim.sh.
+
+## Filed / not filed
+
+- **Not filed:** a `QA — DOUBLE DRAGON: polish pass`. Precedent (lane c, #8387): the
+  README honest-gaps ledger feeds the picker; every bullet on this game is
+  closed/struck, so a polish issue would list nothing. The ledger now carries the
+  scout's bullet (struck same session).
 
 ## Open questions
 
-- None filed by this lane. Await Jon from other lanes (folded from lane c's
-  13:30Z park): [#8342](https://github.com/jalfern/retrogames/issues/8342),
-  [#8248](https://github.com/jalfern/retrogames/issues/8248)
-  (`waiting-jon`, deadline 2026-12-19); the five grind-city squad slices
-  (#8364/#8322/#8321/#8284/#8220) remain `waiting-jon`. Links only, never
-  bare-comment.
+None filed by this lane. Two await Jon from other lanes — **#8342, #8248**
+(`waiting-jon`, deadline 2026-12-19); links only, never bare-comment.
 
 ## Lane housekeeping
 
-- Checkpoint comments on #8396 for both pushed commits (`6479d2e`,
-  `1320310`); wrap comment with the DEPTH line after merge; the issue's
-  `Closes` line closed it at merge.
-- Merged only via `scripts/forge-merge.sh` from the PR branch's worktree;
-  its cleanup ran (remote branch deleted, lane re-detached at origin/main,
-  local branch deleted, unpushed CLEAR).
-- Gates before merge: eslint clean on touched files, lint:mario/fps/ai 0
-  errors, `popexcheck` 368/0, `popexplay` 40/40, `npm run build` green.
-- Dev server (port 5182) stopped via `scripts/devstop.sh` at handoff; this
-  worktree removed after the wrap.
+- Critic seat is lane e for grind-city; no fresh `/tmp/forge/critic-e` at start →
+  normal build session (no critic hat, no director hat — `e` is critic-only in
+  `scripts/squads/grind-city.json`).
+- Gates: eslint clean on both changed files; lint:mario / lint:fps / lint:ai exit 0;
+  `npm run build` ✓. Checkpoint comment on #8399 for the pushed commit.
+- Merged only via `scripts/forge-merge.sh`; dev server stopped via
+  `scripts/devstop.sh` (port 5183); worktrees removed at handoff.
+- AGENTS rule 4 satisfied: game code (`src/games/DoubleDragon/sim.js`) merged this
+  session.
 
-DEPTH: lane=d work=#8396 peak=216640 compactions=1
+DEPTH: lane=e work=#8399 peak=217449 compactions=1
