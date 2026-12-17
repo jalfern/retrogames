@@ -509,9 +509,11 @@ diffs its own state field-by-field:
 - `emberwood-roam` — seed 7, 900 ticks: steerer walks the overworld chain
   ow-11 → ow-01 → ow-00 → **d1-e0** (a warp-tile dungeon entry) — the
   level-change shape with screen edges, warps and NPCs.
-- `emberwood-death` — seed 7, 1000 ticks: walked into the vale's teeth until
-  HP hit zero (t138), then the A-press revive (t235) — the death/revive
-  contract.
+- `emberwood-death` — seed 7, 1000 ticks: safe town (#7379) carries no
+  monsters, so the pad routes west out of ow-11 to the vale's teeth — FERN
+  HOLLOW (ow-01) — and seeks there: death at t224, the A-press revive at
+  t321; the seeker keeps hunting after the revive, so the run carries two
+  more death/revive cycles (#8277 re-record).
 
 Regenerate: `npm run goldentrace record emberwood` (deterministic — byte-
 identical output; branch captures stamp `unknown` per the #527 stamp law).
