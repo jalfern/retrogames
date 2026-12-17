@@ -48,7 +48,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { parseRegistry } from './lib/idle.mjs';
-import { isOpenIssue, shelfOpen } from './lib/lanes.mjs';
+import { has, isOpenIssue, shelfOpen } from './lib/lanes.mjs';
 import {
     DIRECT_LOCK_MS, QUALITIES, checkSliceInvariants, dirWords, directorOf, norm, normArea, normalizeQuality,
     parsePlan, parseSliceMeta, passState, readFixtureIssues, readPlan, readSquadJson,
@@ -159,8 +159,13 @@ function listSlices(slug, { fixture, root }) {
     // two '?'s collided, refusing EVERY filing. The filter lives HERE, not in
     // ghOpenByLabel, so the fixture path shares the same law: one predicate
     // (isOpenIssue — the planner's own), two readers, they never disagree.
+    // #8360: labels ride in from REST as OBJECTS ({id,name,...}), but the
+    // fixtures and older callers use plain strings — `.includes(label)` only
+    // ever matches strings, so live returned [] and every filing looked
+    // invariant-clean. `has` (lanes.mjs, shared with the shelf predicates)
+    // reads both shapes through one predicate.
     const issues = (fixture ? readFixtureIssues(root).issues : ghOpenByLabel(label))
-        .filter((i) => isOpenIssue(i) && (i.labels || []).includes(label));
+        .filter((i) => isOpenIssue(i) && has(i, label));
     return issues.map((i) => {
         const meta = parseSliceMeta(i.body) || {};
         return { number: i.number, title: i.title || '', labels: i.labels || [], lane: meta.lane || '?', quality: meta.quality || '?', area: meta.area || '?', run: meta.run || '' };
