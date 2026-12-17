@@ -128,10 +128,12 @@ for (const g of ['MagicCarpet', 'CivilizationV']) {
 // #1748 fix — hide centered attract copy while data-rotate-hint is published
 // — must stay wired on the titles that went red (#5010 added blob-battle,
 // whose "TAP CPU · ARROWS PICK THE OPPONENT" line covered the dismiss button
-// at phone-portrait).
+// at phone-portrait; #8316 added blue-blur/era-hop/big-loop/save-the-families/
+// crater-hop/autobattle, whose centered PRESS-ANY-KEY copy did the same).
 const rh = readFileSync(resolve(ROOT, 'src/components/useRotateHint.js'), 'utf8')
 ok('the #1748 hide-hook exists', /export function useRotateHint/.test(rh))
-for (const g of ['FireCrew', 'MetroidLite', 'RobotLab', 'BlobBattle']) {
+for (const g of ['FireCrew', 'MetroidLite', 'RobotLab', 'BlobBattle',
+    'BlueBlur', 'EraHop', 'BigLoop', 'SaveTheFamilies', 'CraterHop', 'Autobattle']) {
     const src = readFileSync(resolve(ROOT, `src/games/${g}/index.jsx`), 'utf8')
     ok(`${g}: attract copy steps aside for the rotate hint (#2187)`,
         /useRotateHint/.test(src) && /!rotHint/.test(src))

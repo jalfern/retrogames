@@ -14,6 +14,7 @@ import { GAMES } from '../../config/games'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import AttractMessage from '../../components/AttractMessage'
+import { useRotateHint } from '../../components/useRotateHint'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import {
     exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery,
@@ -69,6 +70,9 @@ function padToInp(pad) {
 
 export default function SaveTheFamiliesGame() {
     const [screen, setScreen] = useState('attract') // attract | play | over
+    // #8316: attract copy steps aside while the rotate card is up — its
+    // dismiss button is centered chrome the copy landed on at phone-portrait.
+    const rotHint = useRotateHint()
     const [paused, setPaused] = useState(false)
     const [end, setEnd] = useState(null)
 
@@ -431,7 +435,7 @@ export default function SaveTheFamiliesGame() {
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
-            {screen === 'attract' && (
+            {screen === 'attract' && !rotHint && (
                 <div className="absolute inset-0 bg-black/45 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
                     <h1 className="text-4xl font-black mb-2" style={{ color: '#ffd23e', textShadow: '3px 0 0 #7a2f4a, -3px 0 0 #2f3a5c, 0 10px 24px #000' }}>SAVE THE FAMILIES</h1>
                     <div className="font-mono mb-6" style={{ fontSize: 10, letterSpacing: '.4em', color: 'rgba(255,255,255,.55)' }}>ONE ROOM · TWO VERBS · THE FAMILY IS THE HARD PART</div>

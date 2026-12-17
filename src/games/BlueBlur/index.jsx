@@ -9,6 +9,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import AttractMessage from '../../components/AttractMessage'
+import { useRotateHint } from '../../components/useRotateHint'
 import { rumble } from '../../components/gamepadMap'
 import { MESSAGES, PRESS } from './attract.js'
 import { GAMES } from '../../config/games'
@@ -25,6 +26,9 @@ const SIM_MS = FIXED_DT
 const BlueBlurGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
+    // #8316: attract copy steps aside while the rotate card is up — its
+    // dismiss button is centered chrome the copy landed on at phone-portrait.
+    const rotHint = useRotateHint()
     const [paused, setPaused] = useState(false)
     const [finalInfo, setFinalInfo] = useState(null)
     const screenRef = useRef('attract')
@@ -358,7 +362,7 @@ const BlueBlurGame = () => {
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
-            {screen === 'attract' && (
+            {screen === 'attract' && !rotHint && (
                 <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
                     <AttractMessage className="mb-6 text-sky-100/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-cyan-300">{PRESS}</p>
