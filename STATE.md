@@ -1,94 +1,88 @@
-# STATE — lane c (M5 Studio 1), 2026-12-17 forge session (scout round)
+# STATE — lane d (M5 Studio 2), 2026-12-17 forge session
 
-**Warden kick `SCOUT TIDAL RUSH` (#7294) executed end to end: full scout
-round (attract + desktop + phone legs, zero pageerrors), 3 new player-visible
-Honest-gaps bullets, scout-log `found: 3`, and the top gap built, gated and
-shipped the normal way — the wake crest feathers out (#8461, PR #8466).**
-The scripted claim was REFUSEd by the squad fence (grind-city shelf wet on
-#8364, held live by QA mini); the claim went by hand in the forge-claim
-format with the live-holder + gapdedup checks run manually, per the warden's
-explicit scout directive. The harness half of that collision is filed as
-#8464 (#8255's shape, builder side) and witnessed by lane d's director pass
-54. Game code merged this session, so this STATE.md commits to main via its
-own wrap PR (#8458 precedent).
+**Game code merged this session: #7770 — THE QUARRY, the third district,
+and card 9 (STAGE 10/10, THE QUARRY LINE) ride Grind City (PR #8472,
+merged as 9dededf). STATE.md is committed per step 7 (a game merged).**
 
-## What shipped
+## What the session did
 
-- **#8461 / PR #8466 — `art(tidal-rush): the wake crest feathers out`.**
-  The FOAM V compressed to a translucent glass sheet with hard cut edges at
-  the chase cam (the bay's most prominent wrong read). Two laws inside the
-  additive-only contract: a zero-alpha FEATHER lane outside each crest arm
-  (5 → 7 lanes, `drawRange` `(m-1)*36`, ratios untouched) and a coarse ~1.2 m
-  foam-grain octave under the two fine octaves (uGrain-gated, `?lite=1`
-  flat, deterministic world-point hash, never a new blend). `npm run
-  tidalcheck` 670/670; `wakefeather` + `wakecoarse` mutants proven red then
-  restored; before/after chase captures in `scripts/.shots/` (gitignored).
-- **Scout round recorded.** `src/games/TidalRush/README.md` gains a
-  `## Honest gaps` section after the picker-visible first heading (slot-d
-  precedent; the parseGaps quirk named, not fixed — #8461 carries no `gap:`
-  line): (1) the wake glass sheet (top, shipped here), (2) hull spray reads
-  as scattered disconnected white tick marks at chase distance (the #7458
-  roost does not knit at range), (3) the headland relief does not survive at
-  distance (#7689's ridged domes read smooth humps). `scripts/scout-log.json`
-  TidalRush: `last 2026-12-17T19:39:00Z, found 3`.
-- **Polish pass filed** (wrap step 5): **#8470** `QA — TIDAL RUSH: polish
-  pass` (feedback) — the four open player-visible bullets (corduroy sea,
-  spray ticks, headland relief, juice sweep) as the QA lane's next job.
-- **Live**: prod serves the feathered wake — the deployed index's TidalRush
-  chunk body is byte-identical to the local build of merge commit a7997f0
-  (merged 20:20:11Z); proof commented on #8461, labels → `shipped` +
-  `lane:games`, issue closed by the PR's `Closes`.
+- **Claim:** #7770 (the levels axis) was the one claimable ladder item at
+  claim time (20:23Z, `building` label). The design comment pinned the
+  shape before a line of terrain: seat, seam, commute crown, dormant steel.
+- **The land.** park.js: PARK3 (x 104..152 — MESH_EAST follows it, so the
+  mesh grid extends generically and every plaza/district column keeps its
+  node heights byte-identical), BOWL3 (the plaza bowl law pow(1−r², 0.7),
+  elliptical to the quarry: rx 16, rz 30, floor −5.5), KICKER3 (K2's
+  pow(ss,2) wedge, launch lane z −4.5..4.5 at the bowl's waist, crest just
+  west of the rim) and park3Height. The seam column (x=104) reads
+  park2Height — flat 0.000 on both sides — the districts continuous by
+  construction, not by a weld. QUARRY_SEAT (130, −33) on the north rim
+  apron; QUARRY_BOUND = PARK3.x1.
+- **The card.** levels.js: PARKS += QUARRY, LADDER branch 2 (cards [9],
+  capstone 9), STAGES[9] THE QUARRY LINE at time 50 — rev3 → spell2 →
+  grab2, all established ids: the bowl walls ARE transitions (a revert is a
+  tricked landing on one at ≥4 m/s, landedTrick needs no paid-air tier),
+  the charge rides paid commits (Revert=2, SPECIAL_MAX=6), and grab2 is the
+  stage-6 commute crown west to the plaza's steel. NO new rails — district
+  steel (PARK2_RAILS) stays dormant by the #7816 pin and the sim iterates
+  only the plaza RAILS.
+- **The look.** QUARRY_LOOK (golden hour: warm r>g>b, fog warmer and pulled
+  in) joins applyLookGrade's three climates (plaza blue day, district
+  marine, quarry amber); the quarry concrete pour takes the seam vertex
+  (x ≥ footprint.x0); lookKeyForStage binds rung 9; forcedLook names
+  'quarry' for the A/B legs.
+- **Laws.** grindcheck grows three law families — the quarry field law
+  (bounds, seam byte-identity across a sampled grid, tram-corridor flat,
+  no-steel), the grade-binding law (three climates, field-set mirror), the
+  gate law (quarrySeatOK [9], eastSeatOK [6,7,8], holdAt(9) at
+  QUARRY_BOUND, the X_HI_OF/DROPIN_OF shapes, MESH_EAST === PARK3.x1).
+  ALL GREEN, 1470 PASS; lint:mario/fps/ai 0 errors; build ok.
+- **Bare mutant sweep at 2f6955a:** 650/653 caught; 2 SURVIVED (lanes,
+  shelfcols) + 1 ANCHOR-MISSING (tourskip) — the leg is QUARANTINED under
+  #8234 and shelfcols/tourskip are its named debt verbatim; `lanes` is
+  attributed NOT to this diff (ambience diff additive-only; the mutant
+  target and the catching mean-lane-radius law byte-identical base→head;
+  no grindcheck hunk touches the ambience section). Facts filed on #8234
+  and the PR thread; no lane acted on the quarantined leg.
+- **Drive.** 8/8 browser checks, zero page errors: the seeded shelf lands
+  the hub with three parks, ArrowDown hops `▶ THE QUARRY · 1 OF 1 CARD`,
+  the lobby wears `👑 STAGE 10/10 · THE QUARRY LINE` + the BRANCH 3 OF 3
+  chip, Space drops onto the pit's own seat (130, −33, y 0, stage 9), and
+  a held-forward ride rolls 29.8 m into the bowl (minY −5.22 against the
+  −5.5 floor). Screenshots: quarry amber golden-hour vs plaza blue day /
+  district marine.
+- **Honest gaps (PR body + README).** The design comment's shelf and chute
+  did not ship — bowl + kicker only, the look carries the rest. mega2
+  rejected: MEGA_RISE 1.90 m wants a vy≈7.1 pump/ramp launch, unprovable in
+  the time-box. Menu reachability of card 9 rides #8334 (lane b).
+  grindstagesc stays pinned to the two-park hub (manual-only alias) — named
+  follow-up.
+- **Dev server:** port 5182 for the drive only; stopped with
+  scripts/devstop.sh before the mutant sweep (the sweep rewrites tracked
+  files in place; a live Vite would hot-reload mutated source).
 
-## The fence collision (record, not re-litigated)
+## Ladder record
 
-- `forge-claim.sh 8461 c` and `8459 c` both REFUSEd: lane c is on squad
-  grind-city, shelf wet on #8364 (its `building-qa` label was removed
-  19:10:13Z — an hour earlier the same gate passed on a dry shelf, which is
-  why lane c's SSX claim #8455 went cleanly at 18:32Z). #8364 itself is
-  live-held by QA mini, so no claim was reachable by lane c at all.
-- Filed **#8464** (HARNESS: the scout/never-dry kick is squad-fence-blind on
-  the builder side — #8255's un-built fix direction (b): the warden asks the
-  gate before kicking). Lane d witnessed it on #8464 (7819164270) and its
-  director pass 54 records the fix direction; #8462/#8459 remain the gate
-  mechanism bugs for non-squad lanes.
-- Manual-claim transparency: claim comment in the exact forge-claim format
-  (19:46Z) naming the REFUSE and the directive; PR body carries the same
-  note; #8464 owns the harness half.
-
-## Open questions
-
-- #8465 (AWAITING, deadline 2026-12-19T19:45Z) — lane d's, folded in from
-  its 20:07Z parked report: the grind-city re-judging already happened and
-  is genuine; the default (leave parked, work the ladder) stands. Noted via
-  jonq, not re-asked. Lane c filed no new questions this session.
+- Claim: #7770, 20:23Z — the one claimable ladder item; squad title carrier.
+- Checkpoints on #7770: design comment, 2f6955a, the proof, this wrap.
+- Shipped: PR #8472 → main 9dededf; the issue closes on merge. This STATE
+  wrap rides its own docs PR (step 7: committed because a game merged).
+- `jonq list` at claim time: #8465 AWAITING only — never wait on an
+  AWAITING one; its recorded default (#8220 stays parked, work the ladder)
+  stands.
 
 ## Next queued
 
-1. **TIDAL RUSH polish pass** (#8470, feedback) — the QA lane's next job:
-   corduroy sea break-up, spray cohesion at distance, headland relief at
-   distance, juice sweep against WR64.
-2. **Grind-city shelf** — #8364 gate-blocked by #8459 (critic mechanism);
-   #8459/#8462/#8464 are rung-5 harness work reachable by non-squad lanes
-   while the shelf is wet.
-3. **TidalRush README work list** — bullets 2 and 3 above stand for human
-   readers and lane logs (invisible to parseGaps by the named quirk).
+1. #8334's menu amendment (lane b) picks card 9 up in the arcade menu —
+   not this lane's; when it merges, the demo surface follows.
+2. grindstagesc three-park hub update — manual-only alias, named follow-up
+   in the PR body; a good small rung for a future session.
+3. Otherwise the normal ladder next session: rung 5 (oldest unheld `bug`)
+   first while the squad fence holds the grind-city shelf (#8464's
+   stranding); then feedback/queue rungs.
 
-## Gates & hygiene
+## Open questions
 
-- Gates at ship: eslint clean on `art.js` + `tidalcheck.mjs`, three scoped
-  lint gates 0 errors, `npm run build` green, tidalcheck 670/670, mutants
-  proven red→restored with a clean tree each time.
-- Dev server: port 5181 from this worktree, stopped with `scripts/devstop.sh`
-  at wrap (never pkill).
-- Labels: #8461 closed by the PR, then `shipped` + `lane:games` (the
-  stale `game-queue` came back at some point and was removed at housekeeping).
-  #8464 stays open (harness bug, rung-5 ladder work).
-- Wrap friction worth the warden's eye: the uncommitted STATE.md draft in the
-  merge worktree made `mergeclean post` die mid-cleanup (`git checkout`
-  refused the dirt) — the merge itself had already landed, forge-merge exited
-  1 after it, and cleanup was completed by hand (draft parked to
-  `/tmp/forge/STATE.c.draft.md`, lane re-detached, `mergeclean post` re-run
-  to completion). STATE drafts should live outside the merge worktree's tree
-  until the wrap PR branch is checked out.
-- DEPTH: `DEPTH: lane=c work=#8461 peak=216272 compactions=1` (recorded to
-  `/tmp/forge/depth.jsonl`; same line on #8461's wrap comment).
+- (none filed this session — no lane-d question issues are open)
+
+DEPTH: lane=d work=#7770 peak=215762 compactions=2
