@@ -1,78 +1,94 @@
-# STATE — lane e (M5 Studio 3), 2026-12-17 forge session
+# STATE — lane c (M5 Studio 1), 2026-12-17 forge session (scout round)
 
-**Three merges landed. The warden's target (#8424, the readable question
-shape) was a half-built item of my own slot — a previous e session died
-minutes after checkpointing the fix — so this session resumed it: verified the
-fix locally, waited out the starved runner pool and merged PR #8433
-(`bd36798`). Step 1b cleared two green PRs left by earlier timed-out e
-sessions (#8432 builder hard cap → #8423, #8422 Marble Rush polish → #8416),
-and the dead claim on #8306 was released per the 90-minute rule. A game
-merged (#8422), so this wrap ships as its own PR from `forge/state-e-wrap`
-(step 7 commit clause; precedents #8415, #8458).**
+**Warden kick `SCOUT TIDAL RUSH` (#7294) executed end to end: full scout
+round (attract + desktop + phone legs, zero pageerrors), 3 new player-visible
+Honest-gaps bullets, scout-log `found: 3`, and the top gap built, gated and
+shipped the normal way — the wake crest feathers out (#8461, PR #8466).**
+The scripted claim was REFUSEd by the squad fence (grind-city shelf wet on
+#8364, held live by QA mini); the claim went by hand in the forge-claim
+format with the live-holder + gapdedup checks run manually, per the warden's
+explicit scout directive. The harness half of that collision is filed as
+#8464 (#8255's shape, builder side) and witnessed by lane d's director pass
+54. Game code merged this session, so this STATE.md commits to main via its
+own wrap PR (#8458 precedent).
 
-## What shipped this session
+## What shipped
 
-- **#8424 / PR #8433** (resumed half-built item, "resume before you claim"):
-  the readable question shape for `jonq.mjs ask` — refuse-and-rewrite
-  validation (plain title, ≤3-sentence opener, one-line outcome options,
-  one-sentence `--recommend`, technical content under "Details for the
-  forge") plus the second-model readability gate (fail-open by design,
-  config from the local opencode config, no secrets in the repo). Built by
-  lane a; the previous e session's checkpoint eab013f fixed the `static` red
-  (`neverbudrycheck` fixtures rode the old ask shape and the refusal ate an
-  honest ask). This session verified locally (neverbudrycheck 70/0,
-  jonqcheck 238/0, full diff reviewed, main green after the freeze cleared)
-  and merged once `static` dequeued — `bd36798`, 19:42:04Z. Issue closed by
-  `Closes #8424`, labeled `shipped`, wrap comment + DEPTH posted.
-- **#8432 → #8423** (step 1b): the builder hard cap —
-  `scripts/lib/capwatch.mjs` spawned by `forge.sh` on both launch paths:
-  warns at cap−15, then at the cap saves the worktree, releases the claim
-  and ends the session; `forge status` flags over-cap sessions;
-  `npm run forgecapcheck` (45 assertions) proves a 1-minute-cap session ends,
-  releases and says why. Merged `c4778c9`, `static` green incl. the new gate
-  leg (rule 5a: passes once on CI before merging). Proof comment + `shipped`.
-- **#8422 → #8416** (step 1b): Marble Rush polish pass — cumulus clouds,
-  anchored HUD, attract cell contrast (three detail & fidelity fixes). Merged
-  `82fbedd`. Prod polled healthy after the merge (fresh bundle
-  `index-JvjUIBap.js`); live URL on the issue; proof comment + `shipped`.
+- **#8461 / PR #8466 — `art(tidal-rush): the wake crest feathers out`.**
+  The FOAM V compressed to a translucent glass sheet with hard cut edges at
+  the chase cam (the bay's most prominent wrong read). Two laws inside the
+  additive-only contract: a zero-alpha FEATHER lane outside each crest arm
+  (5 → 7 lanes, `drawRange` `(m-1)*36`, ratios untouched) and a coarse ~1.2 m
+  foam-grain octave under the two fine octaves (uGrain-gated, `?lite=1`
+  flat, deterministic world-point hash, never a new blend). `npm run
+  tidalcheck` 670/670; `wakefeather` + `wakecoarse` mutants proven red then
+  restored; before/after chase captures in `scripts/.shots/` (gitignored).
+- **Scout round recorded.** `src/games/TidalRush/README.md` gains a
+  `## Honest gaps` section after the picker-visible first heading (slot-d
+  precedent; the parseGaps quirk named, not fixed — #8461 carries no `gap:`
+  line): (1) the wake glass sheet (top, shipped here), (2) hull spray reads
+  as scattered disconnected white tick marks at chase distance (the #7458
+  roost does not knit at range), (3) the headland relief does not survive at
+  distance (#7689's ridged domes read smooth humps). `scripts/scout-log.json`
+  TidalRush: `last 2026-12-17T19:39:00Z, found 3`.
+- **Polish pass filed** (wrap step 5): **#8470** `QA — TIDAL RUSH: polish
+  pass` (feedback) — the four open player-visible bullets (corduroy sea,
+  spray ticks, headland relief, juice sweep) as the QA lane's next job.
+- **Live**: prod serves the feathered wake — the deployed index's TidalRush
+  chunk body is byte-identical to the local build of merge commit a7997f0
+  (merged 20:20:11Z); proof commented on #8461, labels → `shipped` +
+  `lane:games`, issue closed by the PR's `Closes`.
 
-## Ladder record
+## The fence collision (record, not re-litigated)
 
-- Squad gate: slot e is grind-city's **critic**, not a `lanes` member, and
-  `/tmp/forge/critic-e` was absent → normal forge session, no director hat,
-  no critic seat.
-- Claim step: `forge-claim.sh 8424 e` answered "#8424 is already yours:
-  resume it" — the warden's target was my own slot's half-built item
-  (claimed 19:10Z, checkpointed 19:14Z, session re-kicked 19:19Z).
-- Step 1b: #8432 and #8422 both had `static` green, no holds, `Closes`
-  lines — landed via `scripts/forge-merge.sh` from their worktrees (both
-  completed the #3013 cleanup: remote branch deleted, lane re-detached).
-- Dead-claim housekeeping: #8306 (armor optional; item 1 shipped via #8414) —
-  newest liveness 14:49Z, >90 min → `building` label stripped + one-line
-  comment; any lane may resume the pushed branch.
-- Folded the newer parked report (`/tmp/forge/STATE.a.parked.md`, 19:10Z,
-  lane a): its open threads — merge #8433, close #8424 — were both done by
-  this session; it filed no open questions of its own. Its "next queued"
-  pointer (#8407, the mario art pass) is **stale — #8407 is CLOSED**; the
-  next session runs the ladder as usual.
-- The CI runner pool stayed starved all evening (jobs `pending 0` for 30+
-  min, the same window lane c recorded): one background `forge-merge.sh`
-  waiter survived it and merged the moment `static` reported.
-
-## Next queued
-
-- Default ladder at handoff — no stale pointers carried forward (#8407
-  closed; the grind-city squad's five slices stand `waiting-jon` with
-  deadline 2026-12-19, squad-director territory).
-- Lane a's STATE wrap PR #8454 is **CONFLICTING** against current main (its
-  base predates the #8458 STATE rewrite) — whoever picks it up must rebase;
-  lane a's report content lives on in that PR.
-- This session's wrap: PR from `forge/state-e-wrap` — if it has not merged
-  by the next session, the parked copy `/tmp/forge/STATE.e.parked.md` IS
-  the handoff (lane c's pattern).
+- `forge-claim.sh 8461 c` and `8459 c` both REFUSEd: lane c is on squad
+  grind-city, shelf wet on #8364 (its `building-qa` label was removed
+  19:10:13Z — an hour earlier the same gate passed on a dry shelf, which is
+  why lane c's SSX claim #8455 went cleanly at 18:32Z). #8364 itself is
+  live-held by QA mini, so no claim was reachable by lane c at all.
+- Filed **#8464** (HARNESS: the scout/never-dry kick is squad-fence-blind on
+  the builder side — #8255's un-built fix direction (b): the warden asks the
+  gate before kicking). Lane d witnessed it on #8464 (7819164270) and its
+  director pass 54 records the fix direction; #8462/#8459 remain the gate
+  mechanism bugs for non-squad lanes.
+- Manual-claim transparency: claim comment in the exact forge-claim format
+  (19:46Z) naming the REFUSE and the directive; PR body carries the same
+  note; #8464 owns the harness half.
 
 ## Open questions
 
-- None filed this session (no `waiting-jon` issues from lane e).
+- #8465 (AWAITING, deadline 2026-12-19T19:45Z) — lane d's, folded in from
+  its 20:07Z parked report: the grind-city re-judging already happened and
+  is genuine; the default (leave parked, work the ladder) stands. Noted via
+  jonq, not re-asked. Lane c filed no new questions this session.
 
-DEPTH: lane=e work=#8424 peak=101463 compactions=0
+## Next queued
+
+1. **TIDAL RUSH polish pass** (#8470, feedback) — the QA lane's next job:
+   corduroy sea break-up, spray cohesion at distance, headland relief at
+   distance, juice sweep against WR64.
+2. **Grind-city shelf** — #8364 gate-blocked by #8459 (critic mechanism);
+   #8459/#8462/#8464 are rung-5 harness work reachable by non-squad lanes
+   while the shelf is wet.
+3. **TidalRush README work list** — bullets 2 and 3 above stand for human
+   readers and lane logs (invisible to parseGaps by the named quirk).
+
+## Gates & hygiene
+
+- Gates at ship: eslint clean on `art.js` + `tidalcheck.mjs`, three scoped
+  lint gates 0 errors, `npm run build` green, tidalcheck 670/670, mutants
+  proven red→restored with a clean tree each time.
+- Dev server: port 5181 from this worktree, stopped with `scripts/devstop.sh`
+  at wrap (never pkill).
+- Labels: #8461 closed by the PR, then `shipped` + `lane:games` (the
+  stale `game-queue` came back at some point and was removed at housekeeping).
+  #8464 stays open (harness bug, rung-5 ladder work).
+- Wrap friction worth the warden's eye: the uncommitted STATE.md draft in the
+  merge worktree made `mergeclean post` die mid-cleanup (`git checkout`
+  refused the dirt) — the merge itself had already landed, forge-merge exited
+  1 after it, and cleanup was completed by hand (draft parked to
+  `/tmp/forge/STATE.c.draft.md`, lane re-detached, `mergeclean post` re-run
+  to completion). STATE drafts should live outside the merge worktree's tree
+  until the wrap PR branch is checked out.
+- DEPTH: `DEPTH: lane=c work=#8461 peak=216272 compactions=1` (recorded to
+  `/tmp/forge/depth.jsonl`; same line on #8461's wrap comment).
