@@ -663,7 +663,11 @@ Then the rungs, in order:
   branch (AGENTS.md, "Don't stack").
 - Time-box: your prompt names it — forge slots 3 hours (4 hours max, then
   report, AGENTS.md #6), QA nodes 60 minutes (watchdog at the cap) — then
-  report even mid-game.
+  report even mid-game. The builder cap is enforced, not just asked (#8423):
+  forge.sh's watchdog (`FORGE_CAP_MIN`, default 180 min) warns your log near
+  the cap, then saves your worktree, releases your claim and ends the session
+  — checkpoint and push as you go, and a session that ends on its own is
+  never capped.
 - If the same CI check fails your PR three times in a row: stop, write the
   diagnosis in the PR, exit. A human decides the fourth attempt.
 - If 3 consecutive forge sessions produce no merged game code, the loop is

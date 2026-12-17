@@ -42,24 +42,41 @@ lane_label() {
 }
 
 sessions() {
-    local pid etime args lane node nm v
+    local pid etime args lane node nm v slot_id note
+    # #8423: builder sessions carry a hard cap (forge.sh's FORGE_CAP_MIN,
+    # default 180, enforced by scripts/lib/capwatch.mjs). A session past the
+    # cap means the watchdog failed to end it — say so in plain words and
+    # name the pid to end by hand. The capwarn file is forge.sh's own near-
+    # cap warning; both readers fail open (no lib, no flag, session as before).
+    local cap_min=${FORGE_CAP_MIN:-180}
+    local capwatch="$HOME/Dev/retrogames/scripts/lib/capwatch.mjs"
     for pid in $(pgrep -f "$PAT"); do
         etime=$(ps -o etime= -p $pid 2>/dev/null | tr -d ' ') || continue
         args=$(ps -o args= -p $pid 2>/dev/null)
+        slot_id=""
+        note=""
         case "$args" in
             *"QA MASTER on node "*)
                 # [a-z0-9]+ — the old [a-z]+ dropped the digits of gpu3090.
                 node=$(print -r -- "$args" | sed -E 's/.*QA MASTER on node ([a-z0-9]+).*/\1/')
                 v="LANE_${node:u}_NAME"; nm="${(P)v}"
                 [[ -n "$nm" ]] && lane="$nm ($node)" || lane="QA $node" ;;
-            *"THE FORGE on slot b"*) lane="$(lane_label b)" ;;
-            *"THE FORGE on slot c"*) lane="$(lane_label c)" ;;
-            *"THE FORGE on slot d"*) lane="$(lane_label d)" ;;
-            *"THE FORGE on slot e"*) lane="$(lane_label e)" ;;
-            *"THE FORGE"*)          lane="$(lane_label a)" ;;
+            *"THE FORGE on slot b"*) lane="$(lane_label b)"; slot_id=b ;;
+            *"THE FORGE on slot c"*) lane="$(lane_label c)"; slot_id=c ;;
+            *"THE FORGE on slot d"*) lane="$(lane_label d)"; slot_id=d ;;
+            *"THE FORGE on slot e"*) lane="$(lane_label e)"; slot_id=e ;;
+            *"THE FORGE"*)          lane="$(lane_label a)"; slot_id=a ;;
             *)                      lane="other opencode run" ;;
         esac
-        printf '  %-10s %-22s up %s\n' $pid "$lane" $etime
+        if [[ -n "$slot_id" ]]; then
+            if [[ -s "/tmp/forge/capwarn-$slot_id" ]]; then
+                note=" — CAP WARN: the ${cap_min}-minute hard cap ends it soon"
+            elif [[ -f "$capwatch" ]]; then
+                note=$(node "$capwatch" overcap --etime "$etime" --cap "$cap_min" --pid "$pid" 2>/dev/null) || note=""
+                [[ -n "$note" ]] && note=" — $note"
+            fi
+        fi
+        printf '  %-10s %-22s up %s%s\n' $pid "$lane" $etime "$note"
     done
 }
 
