@@ -2456,6 +2456,56 @@ console.log('p2 pad seat (#2860)')
         })())
 }
 
+// ----------------------------------------- #8093 the heavy landing ---
+// The giant family's knockdown owns a deeper voice: mass >= 1.45 (Abobo 1.7,
+// the twins 1.55, the roper 1.5, mibobo 1.45) pushes `thud_heavy` on the way
+// down — the shell's hit-stop cue. The duelists and everyone lighter (1.35 and
+// below) stay silent: the mass line is the law, pinned here. The jump kick is
+// the probe's hammer — it always knocks down, and hp 60 survives it.
+{
+    const thudRun = (seed, kind) => {
+        const gs = makeGame(seed)
+        gs.billy.inv = CFG.respawnIFrames
+        const e = mk(kind, gs.billy.x + 14, gs.billy.y, { hp: 60, attackCooldown: 9999, castCooldown: 99999 })
+        gs.enemies.push(e)
+        let thuds = 0
+        let sawDown = false
+        for (let i = 0; i < 50; i++) {
+            step(gs, i === 0 ? { a: true } : i === 9 ? { b: true } : {})
+            thuds += gs.events.filter((ev) => ev === 'thud_heavy').length
+            if (e.state === 'down') sawDown = true
+            gs.events.length = 0
+        }
+        return { thuds, sawDown, hp: e.hp }
+    }
+
+    const heavy = thudRun(71, 'abobo')
+    const twin = thudRun(71, 'zack')
+    const light = thudRun(71, 'williams')
+    r.check('#8093 the heavy line lands with its own voice — a knocked-down Abobo pushes thud_heavy, the hit-stop cue',
+        heavy.sawDown && heavy.thuds >= 1 && heavy.hp > 0, `down=${heavy.sawDown} thuds=${heavy.thuds} hp=${heavy.hp}`)
+    r.check('#8093 the twins weigh in too — Zack answers the same heavy thud on the way down',
+        twin.sawDown && twin.thuds >= 1, `down=${twin.sawDown} thuds=${twin.thuds}`)
+    r.check('#8093 the street stays light — a knocked-down Williams never pushes thud_heavy (the mass line: 1.35 and below stay silent)',
+        light.sawDown && light.thuds === 0, `down=${light.sawDown} thuds=${light.thuds}`)
+    r.check('#8093 the mass line is authored — the heavy family sits at or above 1.45, the carriers below it',
+        CFG.knock.mass.abobo >= 1.45 && CFG.knock.mass.zack >= 1.45 && CFG.knock.mass.jack >= 1.45
+        && CFG.knock.mass.roper >= 1.45 && CFG.knock.mass.mibobo >= 1.45
+        && CFG.knock.mass.duel < 1.45 && CFG.knock.mass.chief < 1.45 && CFG.knock.mass.williams < 1.45)
+    r.check('#8093 the thud rides the sim truth, not the juice — identical heavy landings hash the same, event stream cleared',
+        (() => {
+            const drive = () => {
+                const gs = makeGame(72)
+                gs.billy.inv = CFG.respawnIFrames
+                const e = mk('abobo', gs.billy.x + 14, gs.billy.y, { hp: 60, attackCooldown: 9999, castCooldown: 99999 })
+                gs.enemies.push(e)
+                for (let i = 0; i < 50; i++) { step(gs, i === 0 ? { a: true } : i === 9 ? { b: true } : {}); gs.events.length = 0 }
+                return stateHash(gs)
+            }
+            return drive() === drive()
+        })())
+}
+
 // ------------------------------------------- #2944 the carrier rotation ---
 // The later arcade waves fight back with the weapons the dragons find: steel
 // that reaches past a fist, a whip that owns a long line, carriers that PAY

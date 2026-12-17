@@ -1120,7 +1120,15 @@ function hurtEnemy(gs, e, dmg, knockdown, onDowned, seat, kind) {
         killEnemy(gs, e, seat)
         return true
     }
-    if (knockdown) { e.state = 'down'; e.stateT = 0 }
+    if (knockdown) {
+        e.state = 'down'; e.stateT = 0
+        // #8093: the heavy family owns a deeper landing — a knockdown on a
+        // giant (Abobo 1.7, the twins 1.55, the roper 1.5, mibobo 1.45)
+        // announces itself with `thud_heavy`, the shell's hit-stop cue. The
+        // mass line is the law: duel (1.35) and every lighter carrier never
+        // push it. Deterministic sim output; drain() clears events each step.
+        if ((CFG.knock.mass[e.kind] || 1) >= 1.45) gs.events.push('thud_heavy')
+    }
     else if (held) {
         // #8288: the knee lands IN THE GRIP — the man reels where he is
         // held (the wobble is the read; the grip's lock is the truth, so
