@@ -3131,6 +3131,15 @@ console.log('MYST — structures wear their bones (#7955: mounted gears, curved 
   const paneAll = (sc.match(/windowPane\(/g) || []).length
   ok(paneAll >= 15, '#8215 every face of the island buildings wears glass or a door — fifteen panes stand', String(paneAll))
   ok(/chipped caps/.test(block('dock')), '#8215 the pier-head stacks wear chipped caps and foot boulders — no monolith boxes at the waterline')
+  // #8215 bullet 2 — the pier's ridge is rock the observatory stands on: a
+  // chain of crags, not the one flat dark box that filled half the frame
+  const ss = block('stoneship')
+  ok(!/rocks\(g,/.test(ss), '#8215 the pier frame carries no slab rocks() — the ridge is crags, not a wall')
+  ok((ss.match(/crag\(g,/g) || []).length >= 4 && /crag\(g, TX\.rockS, -3, 4\.35, -14/.test(ss),
+    '#8215 the ridge is a chain of four crags and the summit crag seats the observatory tower')
+  ok(/function crag\(group, tex, x, topY, z, sx, sz/.test(sc) && /CRAG_SINK/.test(sc) && /battered base/.test(sc),
+    '#8215 the crag builder seats its crown on topY and buries its base — a seat, not a slab')
+  ok(/talus/i.test(ss) && /boulder\(g, TX\.grey, bx, bs \* 0\.32, bz, bs, br/.test(ss), '#8215 talus lies at the crags\u2019 feet — the ridge meets the shore, it does not hover')
 }
 
 console.log(`\n${pass} pass, ${fail} fail`)
