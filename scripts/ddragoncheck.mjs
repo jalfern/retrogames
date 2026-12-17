@@ -3073,15 +3073,17 @@ console.log('p2 pad seat (#2860)')
         behind.hp === 28, `hp=${behind.hp}`)
     r.check('#8288 the elbow rocks, never drops — no knockdown on the sweep (the finisher and the boot do that)',
         behind.state !== 'down', `state=${behind.state}`)
-    // the air KICK keeps the jump-kick's own law — the elbow took the punch, not the boot
+    // #8314: the tail took the boot — the air KICK press is the spinning jump
+    // kick now (the elbow's own pattern one button over); #8288's "untouched"
+    // note was about what IT did not take, and this is what takes it.
     const gs2 = makeGame(52)
     gs2.waveIdx = 99; gs2.enemies.length = 0; gs2.barrels.length = 0; gs2.pickups.length = 0; gs2.projectiles.length = 0
     gs2.billy.x = 100; gs2.billy.y = 160; gs2.billy.face = 1; gs2.billy.inv = 0; gs2.billy.pressCooldown = 9999
     step(gs2, { a: true })
     for (let i = 0; i < 6; i++) { step(gs2, {}); gs2.events.length = 0 }
     step(gs2, { b: true })
-    r.check('#8288 the air KICK is untouched — jump + kick is still the jump-kick',
-        gs2.billy.state === 'kick', `state=${gs2.billy.state}`)
+    r.check('#8314 the air KICK press is the spinning jump kick — the flat boot\'s law retired with the tail',
+        gs2.billy.state === 'spinkick', `state=${gs2.billy.state}`)
 }
 
 { // the hash carries the grip — same pixel, different future
@@ -3126,10 +3128,108 @@ console.log('p2 pad seat (#2860)')
         a === b, `${a} vs ${b}`)
 }
 
+{ // #8314: the tail — the spin kick as a press (jump + KICK) and the head-butt (double-tap)
+    // The air KICK press commits the spin: the heel's radial law in the air.
+    const gs = makeGame(55)
+    gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+    gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0; gs.billy.pressCooldown = 9999
+    const front = mk('williams', 116, 160, { hp: 30, attackCooldown: 99999, state: 'idle', rest: { id: 5018 } })
+    const back = mk('williams', 84, 160, { hp: 30, attackCooldown: 99999, state: 'idle', rest: { id: 5019 } })
+    gs.enemies.push(front, back)
+    step(gs, { a: true })
+    for (let i = 0; i < 4; i++) { step(gs, {}); gs.events.length = 0 }
+    step(gs, { b: true })
+    r.check('#8314 jump + KICK is the spinning jump kick — the air kick press takes the spin',
+        gs.billy.state === 'spinkick' && gs.billy.z > 0, `state=${gs.billy.state} z=${gs.billy.z.toFixed(1)}`)
+    r.check('#8314 the spin carries the landing flip — spinFlip rides the commit',
+        gs.billy.spinFlip === true, `spinFlip=${gs.billy.spinFlip}`)
+    for (let i = 0; i < 12; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#8314 the spin kick sweeps BOTH ways — the heel\'s own radial law: front and back each take one bite',
+        front.hp === 27 && back.hp === 27, `front=${front.hp} back=${back.hp}`)
+    r.check('#8314 the spin kick DROPS — knockdown is the bite\'s law (the elbow rocks; the spin kicks down)',
+        front.state === 'down' && back.state === 'down', `front=${front.state} back=${back.state}`)
+    for (let i = 0; i < 60 && gs.billy.z > 0; i++) { step(gs, {}); gs.events.length = 0 }
+    for (let i = 0; i < 4; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#8314 the landing flips the face — consumed on the ground, whatever state the special left',
+        gs.billy.face === -1, `face=${gs.billy.face}`)
+
+    // The head-butt — double-tap a direction; the trigger spends the memory.
+    const gs2 = makeGame(56)
+    gs2.waveIdx = 99; gs2.enemies.length = 0; gs2.barrels.length = 0; gs2.pickups.length = 0; gs2.projectiles.length = 0
+    gs2.billy.x = 100; gs2.billy.y = 160; gs2.billy.face = 1; gs2.billy.inv = 0; gs2.billy.pressCooldown = 0
+    const mark = mk('williams', 112, 160, { hp: 30, attackCooldown: 99999, state: 'idle', rest: { id: 5020 } })
+    gs2.enemies.push(mark)
+    step(gs2, { right: true })
+    step(gs2, {})
+    for (let i = 0; i < 4; i++) { step(gs2, {}); gs2.events.length = 0 }
+    step(gs2, { right: true })
+    r.check('#8314 double-tap is the head-butt — the trigger spends the memory',
+        gs2.billy.state === 'headbutt', `state=${gs2.billy.state}`)
+    for (let i = 0; i < 6; i++) { step(gs2, {}); gs2.events.length = 0 }
+    r.check('#8314 the crown leads the FORWARD window — the man in front takes the bite',
+        mark.hp === 28, `hp=${mark.hp}`)
+    r.check('#8314 the butt DROPS — knockdown is the bite\'s law', mark.state === 'down', `state=${mark.state}`)
+
+    // The heel's guarantee stands by construction: grounded + surrounded, the
+    // kick press is the back-heel — never the spin kick (that is air-only).
+    const gs3 = makeGame(57)
+    gs3.waveIdx = 99; gs3.enemies.length = 0; gs3.barrels.length = 0; gs3.pickups.length = 0; gs3.projectiles.length = 0
+    gs3.billy.x = 100; gs3.billy.y = 160; gs3.billy.face = 1; gs3.billy.inv = 0; gs3.billy.pressCooldown = 9999
+    gs3.enemies.push(mk('williams', 92, 160, { hp: 30, attackCooldown: 99999, state: 'idle', rest: { id: 5021 } }),
+        mk('williams', 110, 160, { hp: 30, attackCooldown: 99999, state: 'idle', rest: { id: 5022 } }))
+    step(gs3, { b: true })
+    r.check('#8314 the back-heel\'s guarantee stands — grounded and surrounded, the kick press is still the spin heel',
+        gs3.billy.state === 'spin', `state=${gs3.billy.state}`)
+
+    // The hash carries the tail — both states are eight characters, so the
+    // length mix alone collides; each rides its own bit.
+    const gs4 = makeGame(58)
+    gs4.waveIdx = 99; gs4.enemies.length = 0; gs4.barrels.length = 0; gs4.pickups.length = 0; gs4.projectiles.length = 0
+    gs4.billy.x = 100; gs4.billy.y = 160; gs4.billy.face = 1
+    const h0 = stateHash(gs4)
+    gs4.billy.state = 'spinkick'
+    const h1 = stateHash(gs4)
+    gs4.billy.state = 'headbutt'
+    const h2 = stateHash(gs4)
+    r.check('#8314 the hash carries the tail — spinkick and headbutt at the same pixel differ in future',
+        h1 !== h0 && h2 !== h1 && h2 !== h0, `${h0} -> ${h1} -> ${h2}`)
+
+    // Source pins — the laws' own text, pinned where they live.
+    const src = readFileSync(SIM, 'utf8')
+    r.check('#8314 source pin: the air KICK press commits the spin kick with the flip flag',
+        src.includes("p.state = 'spinkick'; p.stateT = 0; p.spinFlip = true"), 'air branch')
+    r.check('#8314 source pin: the back-heel stays grounded-only — the guarantee by construction',
+        src.includes('if (p.z === 0 && near.length >= 2) {'), 'heel law')
+    r.check('#8314 source pin: the butt trigger spends the tap memory inside the window',
+        src.includes('gs.tick - p.lastTapT <= CFG.closePlay.tapWindow'), 'tap window')
+    r.check('#8314 source pin: the hash carries both tail states',
+        src.includes("mix(p.state === 'spinkick' ? 1 : 0)") && src.includes("mix(p.state === 'headbutt' ? 1 : 0)"), 'hash bits')
+}
+
 // ------------------------------------------------------------- the mutants ---
 if (MUTANT) {
     const src = readFileSync(SIM, 'utf8')
     const plants = [
+        {
+            // #8314: the tail never joined — the air kick press stays the flat
+            // boot and the spinning jump kick is unreachable.
+            name: 'tail-blind',
+            anchor: "        p.state = 'spinkick'; p.stateT = 0; p.spinFlip = true; p.attackHit = new Set()",
+            plant: "        p.state = 'kick'; p.stateT = 0; p.attackHit = new Set() /* MUTANT(tail-blind): the air kick press stays the flat boot */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(14)
+                gs.waveIdx = 99
+                gs.enemies.length = 0
+                gs.barrels.length = 0
+                gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0; gs.billy.pressCooldown = 9999
+                mod.step(gs, { a: true })
+                for (let i = 0; i < 4; i++) { mod.step(gs, {}); gs.events.length = 0 }
+                mod.step(gs, { b: true })
+                return gs.billy.state !== 'spinkick'
+                    ? 'HARM NAMED: the air kick press stays the flat boot — the spinning jump kick is unreachable as a move, the spin never answers the press, and the gap\'s tail stays open in the shipped game: the dragons keep #8288\'s half of the close play and lose the second half'
+                    : null
+            },
+        },
         {
             // #7775 gap 3: the table never stands in the world — the chapters
             // stay bare and the seven-deep armory stays three-deep forever.
@@ -4811,7 +4911,7 @@ const defuseConsent = async (page) => {
     try {
         await page.waitForFunction(() => window.__game.state().jimmyHuman === 1, { timeout: 4000 })
     } catch { padErr = 'seat never taken' }
-    await page.waitForTimeout(450) // keep the thumb on d-pad right and let the walk accrue
+    await page.waitForTimeout(950) // keep the thumb on d-pad right and let the walk accrue — #8314: the seat-take tap + the held right is a legitimate double-tap, so the 24-tick head-butt commitment can eat the first ~450ms; the longer window lets the walk finish after it
     const padWalk = await page.evaluate(() => ({ ...window.__ddTest.probe(), s: window.__game.state() }))
     r.check('#2860 a live second pad seats the human through the real bridge — no keyboard touched',
         padErr === null && padWalk.s.jimmyHuman === 1, padErr || `jimmy=${padWalk.jimmy}`)

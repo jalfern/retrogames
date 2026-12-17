@@ -53,6 +53,8 @@ export const CFG = {
         punch: 0.75, kick: 2.25, jumpkick: 3.0, spin: 1.8, whip: 0.85, stomp: 0, // the foot pinning a downed man holds him — it does not shove him
         uppercut: 1.8,   // #8288: the finisher's rise — a rising blow shoves harder than the jab that built it
         elbow: 1.0,      // #8288: the sweep's shove — a shade past the jab, under the boot
+        spinkick: 3.0,   // #8314: the spin kick's shove — it IS the air kick's press, so it carries the jump kick's weight (#2935's ladder reads through it)
+        headbutt: 2.0,   // #8314: the crown's shove — a committed lunge's weight
         prop: 2.4,      // #7775 gap 3: a heavy hurled at a man shoves like a kick's parent — heavier than the boot, lighter than the fall
         bat: 1.8,       // #7775 gap 3: the table's swing — a solid shove between the whip's snap and the prop's weight
         dynamite: 3.2,  // #7775 gap 3: the blast throws a man — harder than any kick's parent
@@ -105,6 +107,10 @@ export const CFG = {
         chainFinish: 3,   // three landed punches — the next press is the uppercut that finishes them
         uppercut: { startup: 5, active: 4, recover: 10, reach: 16, dmg: 2 }, // the finisher: a rising strike that KNOCKS DOWN
         elbow: { startup: 3, active: 4, recover: 6, reach: 15, depth: 8, dmg: 2 }, // jump + punch — the close sweep that strikes BEHIND
+        // #8314: the tail — the spin as a press, and the head-butt.
+        spinkick: { startup: 3, active: 8, recover: 8, reach: 20, depth: 10, dmg: 3 }, // jump + kick — the air kick's press reborn as the spin: radial, both ways, KD; dmg 3 = the boot's air weight (#2935 reads through it)
+        headbutt: { hit: 6, total: 24, reach: 13, depth: 8, dmg: 2 }, // double-tap — the crown's forward window; the miss's punish is the long recover
+        tapWindow: 13,    // two presses of one direction inside this many ticks = the butt
     },
     attackersMax: 2,      // crowd law: never three at once
     lives: 3,
@@ -541,6 +547,9 @@ function makeFighter(tag) {
         // clock. And the punch chain: landed bare punches, the window's
         // remaining ticks — the uppercut finishes what the chain built.
         holdId: null, knees: 0, holdT: 0,
+        // #8314: the tail's own input state — the spin's landing flip and the
+        // double-tap memory (juice-adjacent; the memory never rides stateHash).
+        spinFlip: false, lastTapT: -999, lastTapDir: 0, prevLeft: false, prevRight: false,
         chain: 0, chainT: 0,
         presses: 0, pressCooldown: 0,
         lash: 0,          // #2819: white crack-flash ticks left on the whip
@@ -1136,7 +1145,9 @@ function fighterAttack(gs, p, kind) {
         // #8288: the grip and the close play answer their own presses — the
         // generic strike never sees them (the grip branch owns those inputs).
         || p.state === 'grab' || p.state === 'knee' || p.state === 'shoulder'
-        || p.state === 'uppercut' || p.state === 'elbow') return
+        || p.state === 'uppercut' || p.state === 'elbow'
+        // #8314: the tail's committed beats own their own presses too.
+        || p.state === 'spinkick' || p.state === 'headbutt') return
     // #7775 gap 3: the heavy in hand answers the press first — PUNCH heaves it
     // overhead, KICK shoves it from the hands (the foot's own laws). The carry
     // outranks the spin: a load overhead is committed, and the surround heel is
@@ -1224,11 +1235,19 @@ function fighterAttack(gs, p, kind) {
     // air) is the read Jeff copies. The prop verbs, the spin and the steel
     // returned above and never enter it; the buffer is one strike deep.
     gs.lastStrike = { seat: p.tag, kind, t: gs.tick }
-    // #8288: jump + PUNCH is the elbow now — the close sweep that strikes
-    // BEHIND (its own state machine and apply law below). The air KICK keeps
-    // the jump-kick's own law untouched, and the buffer above already took
-    // the elbow in as the punch-family strike Jeff answers.
-    if (p.z > 0) { p.state = kind === 'punch' ? 'elbow' : 'kick'; p.attackHit = new Set(); gs.events.push(blue(p.tag, 'whoosh')); return }
+    // #8288: jump + PUNCH is the elbow — the close sweep that strikes
+    // BEHIND (its own state machine and apply law below). #8314: the tail —
+    // jump + KICK is the spinning jump kick now: the air KICK press takes the
+    // spin (the elbow's own pattern one button over), and the flat air kick's
+    // law retires with it. The heel's guarantee stands BY CONSTRUCTION — the
+    // back-heel answers a grounded swing (p.z === 0, surround >= 2), the spin
+    // kick is air-only (p.z > 0): the two can never answer the same press.
+    if (p.z > 0) {
+        if (kind === 'punch') { p.state = 'elbow'; p.attackHit = new Set(); gs.events.push(blue(p.tag, 'whoosh')); return }
+        p.state = 'spinkick'; p.stateT = 0; p.spinFlip = true; p.attackHit = new Set()
+        gs.events.push(blue(p.tag, 'spinkick'))
+        return
+    }
     p.state = kind
     p.stateT = 0
     p.attackHit = new Set()
@@ -1317,6 +1336,48 @@ function applyElbow(gs, p) {
     }
 }
 
+// #8314: the spinning jump kick — jump + KICK. The air sibling of the heel:
+// the radial sweep (BOTH ways, the heel's own law — the spin kicks behind and
+// before), knockdown on the bite, and the wood takes the blow too. The face
+// flip rides the landing (the landing block consumes spinFlip).
+function applySpinkick(gs, p) {
+    const S = CFG.closePlay.spinkick
+    if (p.stateT < S.startup || p.stateT >= S.startup + S.active) return
+    for (const e of gs.enemies) {
+        if (p.attackHit.has(e.id) || e.state === 'dying' || e.state === 'down') continue
+        if (e.state === 'held' || e.state === 'flung') continue
+        if (Math.abs(e.x - p.x) <= S.reach && Math.abs(e.y - p.y) <= S.depth) {
+            p.attackHit.add(e.id)
+            hurtEnemy(gs, e, S.dmg, true, undefined, p.tag, 'spinkick')
+        }
+    }
+    for (const bar of gs.barrels) {
+        const key = 'b' + bar.id
+        if (p.attackHit.has(key)) continue
+        if (Math.abs(bar.x - p.x) <= S.reach && Math.abs(bar.y - p.y) <= S.depth) {
+            p.attackHit.add(key)
+            hurtBarrel(gs, bar)
+        }
+    }
+}
+
+// #8314: the head-butt — double-tap a direction. The committed lunge: the
+// crown leads the FORWARD window (the grip's own contact range reads close),
+// knockdown on the bite, and the miss's own punish is the long recover.
+function applyHeadbutt(gs, p) {
+    const H = CFG.closePlay.headbutt
+    if (p.stateT !== H.hit) return
+    for (const e of gs.enemies) {
+        if (p.attackHit.has(e.id) || e.state === 'dying' || e.state === 'down') continue
+        if (e.state === 'held' || e.state === 'flung') continue
+        const dx = (e.x - p.x) * p.face
+        if (dx >= 1 && dx <= H.reach && Math.abs(e.y - p.y) <= H.depth) {
+            p.attackHit.add(e.id)
+            hurtEnemy(gs, e, H.dmg, true, undefined, p.tag, 'headbutt')
+        }
+    }
+}
+
 function applySpin(gs, p) {
     for (const e of gs.enemies) {
         if (p.attackHit.has(e.id) || e.state === 'dying' || e.state === 'down') continue
@@ -1379,6 +1440,15 @@ function flingHeld(gs, p, e) {
 }
 
 export function updateFighter(gs, p, pad) {
+    // #8314: the double-tap edges — captured before ANY early return so the
+    // tap memory never rots in a state the machine skips (dying, out, knock).
+    // A rising edge is a fresh press of that direction this tick; the memory
+    // itself (lastTapT/lastTapDir) is juice-adjacent input state and never
+    // rides stateHash (the presses/pressCooldown precedent).
+    const tapLEdge = !!pad.left && !p.prevLeft
+    const tapREdge = !!pad.right && !p.prevRight
+    p.prevLeft = !!pad.left
+    p.prevRight = !!pad.right
     // #2819: a bitten whip keeps its crack-flash a beat past the bite tick
     if (p.lash > 0) p.lash -= 1
     if (p.out) { if (p.state === 'dying') p.stateT += 1; return }
@@ -1523,6 +1593,19 @@ export function updateFighter(gs, p, pad) {
         p.stateT += 1
         applyElbow(gs, p)
         if (p.stateT >= CFG.closePlay.elbow.startup + CFG.closePlay.elbow.active + CFG.closePlay.elbow.recover) { p.state = p.z > 0 ? 'jump' : 'idle'; p.stateT = 0 }
+    } else if (p.state === 'spinkick') {
+        // #8314: the spin kick's beat — the heel's radial sweep in the air on
+        // its own clock; the landing flips the face (the landing block's
+        // spinFlip), whatever state the special left the seat in.
+        p.stateT += 1
+        applySpinkick(gs, p)
+        if (p.stateT >= CFG.closePlay.spinkick.startup + CFG.closePlay.spinkick.active + CFG.closePlay.spinkick.recover) { p.state = p.z > 0 ? 'jump' : 'idle'; p.stateT = 0 }
+    } else if (p.state === 'headbutt') {
+        // #8314: the butt's beat — the crown lands on its own tick, and the
+        // long recover is the miss's own punish.
+        p.stateT += 1
+        applyHeadbutt(gs, p)
+        if (p.stateT >= CFG.closePlay.headbutt.total) { p.state = 'idle'; p.stateT = 0 }
     } else if (p.state === 'throw') {
         p.stateT += 1
         // #7775 gap 3: the delivery beat answers for the whole table — the
@@ -1564,7 +1647,9 @@ export function updateFighter(gs, p, pad) {
     // #8288: no jump out of the grip or the finisher's rise — the hold and
     // the uppercut are committed beats.
     if ((pad.a || pad.jump) && p.z === 0 && !p.hoist && p.state !== 'punch' && p.state !== 'kick' && p.state !== 'spin' && p.state !== 'throw' && p.state !== 'whip' && p.state !== 'bat'
-        && p.state !== 'grab' && p.state !== 'knee' && p.state !== 'shoulder' && p.state !== 'uppercut') {
+        && p.state !== 'grab' && p.state !== 'knee' && p.state !== 'shoulder' && p.state !== 'uppercut'
+        // #8314: no jump out of the tail's committed beats either.
+        && p.state !== 'spinkick' && p.state !== 'headbutt') {
         p.z = 0.001; p.zv = CFG.jumpV
         p.state = 'jump'; p.stateT = 0
         gs.events.push(blue(p.tag, 'jump'))
@@ -1575,6 +1660,9 @@ export function updateFighter(gs, p, pad) {
         if (p.z <= 0) {
             p.z = 0; p.zv = 0
             if (p.state === 'jump') { p.state = 'idle'; p.stateT = 0 }
+            // #8314: the spin kick's landing flips the face — consumed here,
+            // whatever state the special left the seat in.
+            if (p.spinFlip) { p.face = -p.face; p.spinFlip = false }
             gs.events.push(blue(p.tag, 'land'))
         }
     }
@@ -1620,6 +1708,25 @@ export function updateFighter(gs, p, pad) {
             mark.state = 'held'; mark.stateT = 0; mark.kb = 0; mark.wob = 0
             p.state = 'grab'; p.stateT = 0; p.knees = 0; p.holdT = 0; p.holdId = mark.id
             gs.events.push(blue(p.tag, 'grabhold'))
+        }
+    }
+
+    // #8314: the head-butt — double-tap a direction. The trigger spends the
+    // memory (one double-tap is one butt), the grip outranks the butt (the
+    // walk-in above owns the seat on this same tick — its state law does the
+    // ranking), and the miss's own punish is the long recover in the state
+    // machine. The tap faces the lunge: the crown leads where the feet point.
+    const tapDir = tapLEdge ? -1 : tapREdge ? 1 : 0
+    if (tapDir !== 0 && (p.state === 'idle' || p.state === 'walk')) {
+        if (p.lastTapDir === tapDir && gs.tick - p.lastTapT <= CFG.closePlay.tapWindow) {
+            p.lastTapT = -999; p.lastTapDir = 0
+            if (p.z === 0 && !p.hoist && !p.weapon && p.pressCooldown <= 0) {
+                p.face = tapDir
+                p.state = 'headbutt'; p.stateT = 0; p.attackHit = new Set(); p.pressCooldown = 8
+                gs.events.push(blue(p.tag, 'headbutt'))
+            }
+        } else {
+            p.lastTapT = gs.tick; p.lastTapDir = tapDir
         }
     }
 
@@ -2892,6 +2999,11 @@ export function stateHash(gs) {
         mix(p.state === 'grab' || p.state === 'knee' || p.state === 'shoulder' ? 1 : 0)
         mix(p.knees || 0)
         mix(p.chain || 0); mix(p.chainT || 0)
+        // #8314: the tail rides the hash — both new states are eight
+        // characters (the length mix alone collides), so each carries its own
+        // bit; the tap memory never rides it (the presses precedent).
+        mix(p.state === 'spinkick' ? 1 : 0)
+        mix(p.state === 'headbutt' ? 1 : 0)
     }
     mixFighter(gs.billy)
     mix(gs.jimmy ? 1 : 0)

@@ -148,6 +148,13 @@ export default function DoubleDragon() {
             uppercut: () => { audioController.playSweep(180, 720, 0.16, 'square', 0.13); audioController.playNoise(0.04, 0.06) },
             uppercut_b: () => { audioController.playSweep(196, 784, 0.16, 'square', 0.13); audioController.playNoise(0.04, 0.055) },
             thud: () => { audioController.playTone(60, 0.12, 'square', 0.15); shake = Math.max(shake, 2) },
+            // #8314: the tail's own voices — the spin kick is the heel's whoosh
+            // with the jump under it, the butt lands with the crown's snap and
+            // the shake; the blue seat keeps his detuned voice (#2833's law).
+            spinkick: () => { audioController.playSweep(240, 720, 0.14, 'square', 0.12); audioController.playNoise(0.04, 0.05) },
+            spinkick_b: () => { audioController.playSweep(264, 792, 0.14, 'square', 0.12); audioController.playNoise(0.04, 0.045) },
+            headbutt: () => { audioController.playTone(140, 0.07, 'square', 0.14); audioController.playNoise(0.03, 0.06); shake = Math.max(shake, 2) },
+            headbutt_b: () => { audioController.playTone(150, 0.07, 'square', 0.14); audioController.playNoise(0.03, 0.055); shake = Math.max(shake, 2) },
             die: () => { audioController.playSweep(400, 60, 0.5, 'sawtooth', 0.18); shake = Math.max(shake, 6) },
             // S4 co-op cues: the blue seat falling, a seat down but the run
             // alive, and the drop-in chime when a human takes the second dragon

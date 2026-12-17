@@ -1884,6 +1884,10 @@ function drawFighter(ctx, b, camX, pal, props) {
     else if (b.state === 'shoulder') pose = b.stateT < SIMCFG.closePlay.shoulderWind ? 'windup' : 'throwb'
     else if (b.state === 'uppercut') pose = 'uppercut'
     else if (b.state === 'elbow') pose = 'attack'
+    // #8314: the tail rides the existing beats — the spin kick IS the spin
+    // (the heel's own pose, in the air), the butt is the committed punch.
+    else if (b.state === 'spinkick') pose = 'spin'
+    else if (b.state === 'headbutt') pose = 'punch'
     else if (b.state === 'down') pose = 'down'   // #2891: the movie leaves them sprawled
     else if (b.state === 'dying') pose = 'dying'
     // #7775 gap 3: the load's own beats — the grab braces, the heave commits
