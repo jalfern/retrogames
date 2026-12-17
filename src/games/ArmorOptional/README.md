@@ -1166,6 +1166,33 @@ the same floor, and the selector rides the act, not the seed.
   p2warp's discipline: `warpGate` seats the knight at EXIT_X exactly (the
   atGate idiom) with a 24-tick grace — the spiker loop runs before the gate
   check inside step(), and the fight's own laws keep him safe after the seal.
+- Slice 33's laws, on top — **the sky is a domain now: the walk line punishes
+  the step too** (#8306 item 2). The hunter (#8142 item 2) already cruised the
+  walk line at y 90-102, but its dive committed only on the watch — 60
+  straight still ticks — and the planner's longest stand-run is 56, so on the
+  march the hunter threatened only campers: a camper is hunted, a walker is
+  missed. Slice 33's mover clause closes that: the dive commits on EITHER the
+  watch expiring OR the watched knight's next step (watchX >= 0, |dx| >= 0.05
+  — the first in-window tick never commits, watchX = -1, so walk-in-and-stop
+  is the camper's case and every step of a march is a mover commit). Standing
+  still is no longer shelter, and neither is stepping. Whether a dive LANDS is
+  the drift math: contact is |dx| < 10, dy < 14, and the dive is solved ONCE
+  against the commit position — a steady walker drifts 1.35 x fall ≈ 27 px
+  clear (measured: a steady march's dive lands 27.76 px behind — the hunter
+  never bites it), while the marches whose rhythm breaks inside a window eat
+  the dive (loop 21's band #2: the march slowed to 0.61 px/tick over
+  t340-358, ~11 px of drift, eaten at dy 13.26). Measured on the planner
+  (loops 19-28, seed 1): the watch path NEVER fires — every march commit is a
+  mover commit — and the bites land where the rhythm breaks (hits 1 on loops
+  21/24-28, 0 on 19/20/22/23; armor absorbs, no life lost). The bars
+  re-baselined: the per-act bar is `clear && lives === 3 && hits <= 1`
+  (minDy now reads the NON-hunter kinds only — the hunter's dive clearance
+  gets its own minHunter, so the needle floor is never read through a dive),
+  and the sixteen-act march bar is `hits <= 2` (RUN 23000, seed 1: clears 16,
+  hits 2, lives 3 — both bites hunter dives, dy 13.26). The census plus the
+  three clauses (camper, tap-step, steady walker) are pinned by armorcheck
+  section 45; the planner stays sky-blind — no new look, the audit's
+  clone-and-step simulates the dive for free.
 - The pot laws, on top — **pots are a score surface, nothing else**. Four
   smashable pots (x=90, 270, 540, 670) sit on the ground west of the gate
   (the keeper's yard at x≥744 is unreachable — the boss phase clamps `k.x`).
@@ -1630,14 +1657,26 @@ npm run lint:armoroptional
   clear; the colossi scale in HP and bite economy, not in arena. The bonus
   stage is still owed: the original gives every stage its own ground, and
   ours is one yard for all.
-- **Four kinds deep** — the needle (ground and ledge), the bound, the shrike
-  and the keeper. The shrike (#7753 item 2) took the sky's seat — the bells
+- **CLOSED (#8306) — the sky is a domain: slice 33 gave the walk line its
+  second clause** — the shrike (#7753 item 2) took the sky's seat — the bells
   gave the platforms a reason to exist, the watches put them to work, the
   bounds guard the gate approach, and the rampart's stone carries five depths
-  of its own (#7772, item 1) — but the sky is a band, not a domain: one
-  wheeling foe per act that threatens only at the jump apex. Nothing strikes
-  the knight who simply walks; the vertical dimension is a timing lesson, not
-  a pressure.
+  of its own (#7772, item 1) — but the sky stayed a band: one wheeling foe per
+  act that threatens only at the jump apex, and the hunter that took the walk
+  line (#8142 item 2) dived only on the watch, so nothing struck the knight
+  who simply walked. Slice 33 (#8306 item 2) gave the walk line its mover
+  clause — the dive commits on the watched knight's next step as well as on
+  watch expiry — so the vertical dimension is a pressure on the march too:
+  standing still is no longer shelter, and neither is stepping. The shelter
+  that remains is earned geometry, not immunity: the dive is solved ONCE
+  against the commit position, so a steady march drifts clear (measured
+  27.76 px, outside the |dx| < 10 contact window) while rhythm breaks inside a
+  window eat the dive. The planner stays sky-blind, and armorcheck section 45
+  pins the census (loops 19-28: every band commits exactly once, every commit
+  a mover commit) and the three clauses by hand. The original body, for the
+  record: one wheeling foe per act threatening only at the jump apex; nothing
+  striking the knight who simply walks; the vertical dimension reading as a
+  timing lesson, not a threat.
 - **The bells are the only item surface** — the polish pass added four hidden
   smashable pots, and slice 19 added three secret niches, but all of them are
   SCORE surfaces, not item surfaces, and that is a law: the march path is

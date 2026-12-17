@@ -476,27 +476,31 @@ export const CFG = {
   // ---- slice 28: the hunter — the fifth kind, the walk-line diver (#8142 item 2) ----
   // The shrike owns the jump apex; the hunter owns the WALK LINE. It cruises
   // above everything the knight can reach by jumping from the ground (crown
-  // band 115-127, ground-jump apex ≈ 129.8) at y 90-102. The dive is the
-  // CAMPER'S PUNISHMENT, not the jumper's: the hunter WATCHES a grounded
-  // knight under it and commits only once that knight has stood STILL inside
-  // the window for HUNTER_WATCH straight ticks. A moving knight already
-  // out-drifts the pure solution, so a dive committed against a walker would
-  // miss — the watch is what makes the dive honest. The dive itself is a PURE
-  // SOLUTION like the leaper's bound — solved ONCE against the knight's
-  // position at commit and flown Euler-exact, no tracking, no RNG (law 3):
-  // a knight still walking (WALK 1.35 px/tick) drifts ≥ 24 px clear of the
-  // impact point by touchdown; a camper eats the strike. The sky pressures the
-  // walk line — standing still is the mistake, not jumping.
+  // band 115-127, ground-jump apex ≈ 129.8) at y 90-102. The sky is a DOMAIN
+  // over the walk line (#8306 item 2): the hunter WATCHES a grounded knight
+  // under it and commits against TWO knights — the CAMPER (stood STILL inside
+  // the window for HUNTER_WATCH straight ticks) and the MOVER (moved this
+  // tick, watched since the last tick inside the window). The dive itself is
+  // a PURE SOLUTION like the leaper's bound — solved ONCE against the
+  // knight's position at commit and flown Euler-exact, no tracking, no RNG
+  // (law 3) — so the two commits land differently: the camper's dive lands ON
+  // him; the steady walker's dive lands in his PAST (WALK 1.35 px/tick drifts
+  // ≥ 24 px clear of the impact by touchdown — the walker survives by keeping
+  // rhythm). Break rhythm inside the window — tap, stop, reverse-then-stand —
+  // and the dive takes you. The sky pressures the walk line at every cool
+  // cycle: standing still is the mistake, and so is breaking stride.
   HUNTER_SCORE: 300,  // between the bound (250) and the crown (350)
   HUNTER_VX: 1.1,     // the cruise's ground speed — its own clock, never ×mult
   HUNTER_Y: 96,       // the cruise datum — above the crown band and both jump apexes
   HUNTER_WHEEL: 6,    // the wheel's amplitude (y ∈ 90-102)
   HUNTER_WSTEP: 0.07, // the wheel's phase step (rad/tick) — pure, no RNG anywhere
   HUNTER_TRIGGER: 40, // the |dx| window the watch counts inside
-  HUNTER_WATCH: 60,   // straight still ticks under the window before the commit —
-                      //   above the planner's longest stand-run (56, measured on
-                      //   acts 5/10/12), so the bar checks stay honest; a real
-                      //   camper standing a full second still eats the dive
+  HUNTER_WATCH: 60,   // straight still ticks under the window before the CAMPER
+                      //   commit — above the planner's longest stand-run (56,
+                      //   measured on acts 5/10/12), so the bar checks stay
+                      //   honest; a real camper standing a full second still
+                      //   eats the dive. The MOVER commit (#8306) needs no
+                      //   watch — it fires on the first moved tick in-window
   HUNTER_DVY: 4.4,    // the dive's fall speed px/tick (the shrike's plunge is 3.6)
   HUNTER_COOL: 90,    // ticks before it will commit again
   HUNTER_STRIKE: 6,   // the hover beat at the walk line — the torch's window
@@ -2084,15 +2088,20 @@ function stepShrike(gs, s) {
 // horizontal speed is solved once at commit so the diver arrives at the
 // knight's position at commit exactly when the fall completes, then flown
 // Euler-exact — no tracking, no second thought, zero randomness spent (law 3).
-// The WATCH is what makes the commit honest: the diver only solves against a
-// knight that has stood still under it for HUNTER_WATCH straight ticks — a
-// walker out-drifts the solution (≥24px by touchdown), so a dive fired at a
-// moving knight is a lie the sim refuses to tell. The counter is the KNIGHT's
-// immobility, not the hunter's patience: it resets the instant the knight
-// moves, leaves the ground, or leaves the window, and it rides the hash (it is
-// future truth — it decides when the next commit can fire).
-// The strike beat is the hover at the walk line; the climb goes straight home
-// and the wheel resumes where the phase left it.
+// Sky-as-domain (#8306 item 2): the commit reads TWO knights. The CAMPER —
+// one who has stood still under it for HUNTER_WATCH straight ticks — gets the
+// dive solved onto his position: the strike lands. The MOVER — one who moved
+// this tick, watched since the last tick inside the window — gets the same
+// pure solution against his position at commit: the dive lands in his PAST,
+// and a steady walker (WALK 1.35 px/tick) out-drifts it (≥24px by touchdown),
+// so the walk is no longer safe ground by default — it is safe only while the
+// rhythm holds. Tap, stop or reverse-then-stand inside the window and the
+// dive takes you. The counter is the KNIGHT's immobility, not the hunter's
+// patience: it resets the instant the knight moves, leaves the ground, or
+// leaves the window, and it rides the hash (it is future truth — it decides
+// when the next CAMPER commit can fire). The strike beat is the hover at the
+// walk line; the climb goes straight home and the wheel resumes where the
+// phase left it.
 function stepHunter(gs, s) {
   if (s.cool > 0) s.cool--
   if (s.st === 'cruise') {
@@ -2104,15 +2113,19 @@ function stepHunter(gs, s) {
     const k = gs.k
     // the watch: a grounded knight ON THE WALK LINE — the ground itself,
     // platform tops don't count — inside the window. Still = its x hasn't
-    // moved since the last watched tick. The dive commits only when the watch
-    // expires: pure solution, solved once against THIS instant's position,
-    // never tracked.
+    // moved since the last watched tick. The camper commit rides the expired
+    // watch; the mover commit (#8306) rides the first moved tick inside the
+    // window (watched since the last tick — the first in-window tick never
+    // commits, so a knight who walks in and stops is the camper's case, not
+    // the mover's). Both are pure solutions, solved once against THIS
+    // instant's position, never tracked.
     const inWin = !k.dead && k.onGround && k.y >= CFG.GROUND_Y - 0.5
         && Math.abs(k.x - s.x) < CFG.HUNTER_TRIGGER
     const still = inWin && s.watchX >= 0 && Math.abs(k.x - s.watchX) < 0.05
+    const mover = inWin && s.watchX >= 0 && !still
     s.watch = still ? s.watch + 1 : 0
     s.watchX = inWin ? k.x : -1
-    if (inWin && s.cool <= 0 && s.watch >= CFG.HUNTER_WATCH) {
+    if (inWin && s.cool <= 0 && (s.watch >= CFG.HUNTER_WATCH || mover)) {
       s.st = 'dive'
       s.stT = 0
       s.watch = 0
