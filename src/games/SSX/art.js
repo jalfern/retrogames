@@ -812,6 +812,27 @@ export function peakSkinLuma(u, v) {
     return Math.min(1, base + snow + strata)
 }
 
+// #8240 gap 2: at race distance the far range read as flat grey pyramids —
+// facet normals gave a whisper of light and one tone swallowed the range.
+// Give every body a sun-facing / far-side two-tone: peakTone is a pure cosine
+// field locked per-peak to the scene sun's azimuth, a sharp terminator with a
+// small wobble so the boundary never rings true around the cone. PEAK_SUN_AZ
+// mirrors index.jsx's directional light (rider + (-80, 160, 60)) so the
+// texture's lit meridian and the light's lit facet agree.
+export const PEAK_SUN_AZ = Math.atan2(-80, 60)
+
+// Multiplied into the skin luma per channel: the lit flank runs warm and
+// bright, the far flank cool and deep. Pure data — ssxmountaincheck pins it.
+export const PEAK_TINT = { lit: [1.12, 1.04, 0.9], shadow: [0.76, 0.84, 1.05] }
+
+// 1 on the sun-facing meridian, 0 on the far side; u wraps the cone, phase
+// locks the lit meridian to the sun azimuth (buildSky derives it per peak).
+export function peakTone(u, phase) {
+    const c = Math.cos((u + phase) * Math.PI * 2)
+    const wobble = 0.035 * Math.sin(u * Math.PI * 10 + 1.7) + 0.018 * Math.sin(u * Math.PI * 26 + 0.4)
+    return smooth01((c * 0.5 + 0.5 - 0.42) / 0.3 + wobble)
+}
+
 // ---- wind + crowd life (#791 slice 11) --------------------------------------
 // The original's course flags snapped in the breeze and the grandstands at
 // the line were a shimmer of spectators. All of it is pure functions of
@@ -988,25 +1009,38 @@ export function buildSky(course) {
     // peaks ring (#665): rocky bodies with snow caps on the taller, luckier
     // peaks — varied silhouettes so the horizon range reads as mountains, not
     // sugar loaves. Bodies pick hazed rock; a lit minority catches the sun.
-    // #3900: the skin is one shared strata canvas (snow-bright summit over a
-    // banded rock body, snowline jittered by peakSkinLuma) and every body and
-    // cap lerps toward the fog tint with aerialHaze — flat white single-tone
-    // cones read as toys at MODERN; banding plus haze reads as distance.
-    const ptx = document.createElement('canvas')
-    ptx.width = 96; ptx.height = 128
-    const pctx = ptx.getContext('2d')
-    const img = pctx.createImageData(96, 128)
-    for (let py = 0; py < 128; py++) {
-        const v = 1 - py / 127
-        for (let px = 0; px < 96; px++) {
-            const l = clamp255(255 * peakSkinLuma(px / 95, v))
-            const o = (py * 96 + px) * 4
-            img.data[o] = l; img.data[o + 1] = l; img.data[o + 2] = l; img.data[o + 3] = 255
+    // #3900: the skin is a strata canvas (snow-bright summit over a banded
+    // rock body, snowline jittered by peakSkinLuma) and every body and cap
+    // lerps toward the fog tint with aerialHaze — flat white single-tone cones
+    // read as toys at MODERN; banding plus haze reads as distance.
+    // #8240 gap 2: one skin per peak, each phase-locked so its lit meridian
+    // faces PEAK_SUN_AZ whatever the cone's random spin — peakTone warms the
+    // sun flank and cools the far one, so the range reads as lit mass.
+    const peaks = peaksRing()
+    const peakTex = peaks.map((pk) => {
+        const phase = (((hash(pk.ang * 5.3) * Math.PI - PEAK_SUN_AZ) / (Math.PI * 2)) % 1 + 1) % 1
+        const ptx = document.createElement('canvas')
+        ptx.width = 96; ptx.height = 128
+        const pctx = ptx.getContext('2d')
+        const img = pctx.createImageData(96, 128)
+        for (let py = 0; py < 128; py++) {
+            const v = 1 - py / 127
+            for (let px = 0; px < 96; px++) {
+                const u = px / 95
+                const l = peakSkinLuma(u, v)
+                const t = peakTone(u, phase)
+                const o = (py * 96 + px) * 4
+                img.data[o] = clamp255(255 * l * (PEAK_TINT.shadow[0] + (PEAK_TINT.lit[0] - PEAK_TINT.shadow[0]) * t))
+                img.data[o + 1] = clamp255(255 * l * (PEAK_TINT.shadow[1] + (PEAK_TINT.lit[1] - PEAK_TINT.shadow[1]) * t))
+                img.data[o + 2] = clamp255(255 * l * (PEAK_TINT.shadow[2] + (PEAK_TINT.lit[2] - PEAK_TINT.shadow[2]) * t))
+                img.data[o + 3] = 255
+            }
         }
-    }
-    pctx.putImageData(img, 0, 0)
-    const peakTex = new THREE.CanvasTexture(ptx)
-    peakTex.colorSpace = THREE.SRGBColorSpace
+        pctx.putImageData(img, 0, 0)
+        const tex = new THREE.CanvasTexture(ptx)
+        tex.colorSpace = THREE.SRGBColorSpace
+        return tex
+    })
     const fogC = new THREE.Color(T.fog)
     const capCol = course.theme === 'night' ? 0x9aa4d8 : course.theme === 'dusk' ? 0xffe8dc : 0xf4f8ff
     const mixHex = (c, k) => {
@@ -1014,7 +1048,8 @@ export function buildSky(course) {
         col.lerp(fogC, k)
         return col
     }
-    for (const pk of peaksRing()) {
+    for (let ti = 0; ti < peaks.length; ti++) {
+        const pk = peaks[ti]
         // #6916 gap 2: tiered haze + flat-shaded facets — smooth normals on a
         // 3..6-seg cone melt the facets into one soft gradient (paper cut-out),
         // per-face normals make each flank a plane the sun either catches or
@@ -1022,7 +1057,7 @@ export function buildSky(course) {
         const haze = hazeTier(aerialHaze(pk.dist))
         const peak = new THREE.Mesh(
             new THREE.ConeGeometry(pk.rad, pk.h, pk.segs),
-            new THREE.MeshLambertMaterial({ color: mixHex(pk.lit ? T.peakSun : pk.cap ? T.peak : T.peakRock, haze), map: peakTex, flatShading: true }),
+            new THREE.MeshLambertMaterial({ color: mixHex(pk.lit ? T.peakSun : pk.cap ? T.peak : T.peakRock, haze), map: peakTex[ti], flatShading: true }),
         )
         peak.position.set(Math.sin(pk.ang) * pk.dist, -pk.h + pk.tip + pk.h / 2, Math.cos(pk.ang) * pk.dist)
         peak.scale.set(pk.sx, 1, pk.sz)
