@@ -98,6 +98,117 @@ const skyGradient = (ctx) => {
     return skyGrad
 }
 
+// #8376 art pass — the city row was one stamp repeated six times, and a
+// burned city painted NOTHING: the skyline got an empty gap exactly where a
+// wave took something. Two fixes, both paint-only (the sim hits an anchor
+// radius and never sees these pixels — same law as #5749):
+//   * CITY_PROFILES — six deterministic skylines. Tower heights, widths, mast
+//     height and the mid tower's window columns differ per city, so the row
+//     reads as six towns. Every profile stays inside the #5749 32×26
+//     footprint box, so board density and the hit law are untouched.
+//   * drawRuins — a dead city leaves a wasteland: charred slab, tilted broken
+//     stumps, a snapped mast, slow embers. Destruction keeps red/white/charcoal
+//     (#3753's language rule: construction is cyan). The sim still counts the
+//     city dead and never targets it; the revive FX (#3753) rises over it.
+const CITY_PROFILES = [
+    { lh: 8, lw: 7, mh: 12, mw: 10, rh: 6, rw: 9, mast: 5, cols: 1 },
+    { lh: 9, lw: 8, mh: 11, mw: 9, rh: 5, rw: 8, mast: 4, cols: 2 },
+    { lh: 6, lw: 6, mh: 12, mw: 11, rh: 8, rw: 7, mast: 6, cols: 1 },
+    { lh: 10, lw: 8, mh: 10, mw: 10, rh: 7, rw: 8, mast: 3, cols: 2 },
+    { lh: 7, lw: 7, mh: 12, mw: 9, rh: 9, rw: 9, mast: 5, cols: 1 },
+    { lh: 9, lw: 8, mh: 11, mw: 11, rh: 6, rw: 7, mast: 6, cols: 2 },
+]
+
+// Towers sit on the base slab (bottom at G-6, as in #5749); heights/widths
+// come from the profile. Windows step up each tower from the slab line —
+// deterministic, no dice, same discipline as #5393's lit windows.
+const drawTown = (ctx, x, i, G, beaconOn) => {
+    const P = CITY_PROFILES[i % CITY_PROFILES.length]
+    const lx = x - 14
+    const mx = x - 6
+    const rx = x + 5
+    ctx.fillStyle = '#0000ff'
+    ctx.fillRect(x - 16, G - 6, 32, 6) // base slab
+    ctx.fillRect(lx, G - 6 - P.lh, P.lw, P.lh) // left tower
+    ctx.fillRect(mx, G - 6 - P.mh, P.mw, P.mh) // mid tower
+    ctx.fillRect(rx, G - 6 - P.rh, P.rw, P.rh) // right tower
+    ctx.fillStyle = '#0000a8' // shaded right faces give the masses volume
+    ctx.fillRect(lx + P.lw - 3, G - 6 - P.lh, 3, P.lh)
+    ctx.fillRect(mx + P.mw - 3, G - 6 - P.mh, 3, P.mh)
+    ctx.fillRect(rx + P.rw - 3, G - 6 - P.rh, 3, P.rh)
+    ctx.fillStyle = '#4d4dff' // rooflight edges
+    ctx.fillRect(lx, G - 7 - P.lh, P.lw, 1)
+    ctx.fillRect(mx, G - 7 - P.mh, P.mw, 1)
+    ctx.fillRect(rx, G - 7 - P.rh, P.rw, 1)
+    // mast + beacon on the mid tower; the profile's mast length varies the
+    // skyline's top edge town by town.
+    const mcx = mx + Math.floor(P.mw / 2)
+    const mt = G - 6 - P.mh - 1
+    ctx.strokeStyle = '#0000ff'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(mcx, mt)
+    ctx.lineTo(mcx, mt - P.mast)
+    ctx.stroke()
+    ctx.fillStyle = beaconOn ? '#ff4040' : '#7a1010'
+    ctx.fillRect(mcx - 1, mt - P.mast - 2, 2, 2)
+    // lit windows: hearth rows step up each tower; `cols` adds a second
+    // column to the mid tower when it is wide enough to carry one.
+    ctx.fillStyle = '#ffd23d'
+    for (let wy = G - 9; wy >= G - 5 - P.lh; wy -= 4) ctx.fillRect(lx + 1, wy, 3, 2)
+    for (let wy = G - 9; wy >= G - 5 - P.mh; wy -= 4) {
+        ctx.fillRect(mx + 1, wy, 3, 2)
+        if (P.cols === 2 && P.mw >= 10) ctx.fillRect(mx + P.mw - 6, wy, 3, 2)
+    }
+    for (let wy = G - 9; wy >= G - 5 - P.rh; wy -= 4) ctx.fillRect(rx + 1, wy, 3, 2)
+    ctx.fillStyle = '#9fd0ff' // one cool spire window on the mid tower
+    ctx.fillRect(mx + 1, G - 5 - P.mh, 2, 2)
+}
+
+// The wasteland a burned city leaves. Stump heights follow the profile that
+// owned the site, so a rebuilt town rises with the same silhouette it lost;
+// the lean alternates sign per city. Embers beat slowly (tick/40) — a burn
+// site glows, it does not blink.
+const drawRuins = (ctx, x, i, G, tick) => {
+    const P = CITY_PROFILES[i % CITY_PROFILES.length]
+    const lean = [-0.18, 0.22, -0.3, 0.16, -0.24, 0.28][i % 6]
+    ctx.fillStyle = '#26262e' // charred foundation slab
+    ctx.fillRect(x - 14, G - 4, 28, 4)
+    ctx.save()
+    ctx.translate(x - 9, G - 4)
+    ctx.rotate(lean)
+    ctx.fillStyle = '#3f3f4a'
+    ctx.fillRect(0, -Math.max(4, P.lh - 4), 5, Math.max(4, P.lh - 4))
+    ctx.restore()
+    ctx.save()
+    ctx.translate(x + 1, G - 4)
+    ctx.rotate(-lean * 0.8)
+    ctx.fillStyle = '#33333c'
+    ctx.fillRect(0, -Math.max(3, P.mh - 6), 6, Math.max(3, P.mh - 6))
+    ctx.restore()
+    ctx.save()
+    ctx.translate(x + 8, G - 4)
+    ctx.rotate(lean * 0.6)
+    ctx.fillStyle = '#4a4a55'
+    ctx.fillRect(0, -Math.max(3, P.rh - 3), 4, Math.max(3, P.rh - 3))
+    ctx.restore()
+    ctx.strokeStyle = '#55555f' // snapped mast lying across the slab
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(x - 12, G - 4)
+    ctx.lineTo(x - 2, G - 8)
+    ctx.stroke()
+    const beat = Math.floor(tick / 40) % 2 === 0
+    ctx.fillStyle = beat ? '#ff4040' : '#7a1010' // slow ember, red family
+    ctx.fillRect(x - 5, G - 6, 2, 2)
+    ctx.fillStyle = beat ? '#ffffff' : '#aaaaaa' // and a white-hot coal
+    ctx.fillRect(x + 5, G - 5, 2, 2)
+    ctx.fillStyle = '#4a4a55' // scattered debris grain
+    ctx.fillRect(x - 13, G - 2, 2, 1)
+    ctx.fillRect(x + 11, G - 3, 2, 1)
+    ctx.fillRect(x + 2, G - 2, 1, 1)
+}
+
 const MissileCommandGame = () => {
     const canvasRef = useRef(null)
     const containerRef = useRef(null)
@@ -539,77 +650,46 @@ const MissileCommandGame = () => {
             ctx.fillStyle = '#ffff00' // Yellow ground line
             ctx.fillRect(0, GROUND_Y, SCREEN_WIDTH, 5)
 
-            ctx.fillStyle = '#0000ff' // Blue cities
-            gs.cities.forEach((c) => {
-                if (c.alive) {
-                    // #3753 — the bonus city rises in over the wave break:
-                    // scale-up from the ground plus a cyan ring and a label.
-                    // The rebuild language is construction (cyan, upward);
-                    // destruction stays red/white.
-                    const fx = gs.reviveFx.find((f) => f.x === c.x)
-                    if (fx) {
-                        const p = 1 - fx.t / REVIVE_FX_TICKS
-                        ctx.save()
-                        ctx.translate(c.x, GROUND_Y)
-                        ctx.scale(1, Math.max(0.15, p))
-                        ctx.translate(-c.x, -GROUND_Y)
-                    }
-                    // #5749 — skyline pass: a town is a cluster of stepped
-                    // towers under an antenna mast, not one spired hut. Three
-                    // masses over a base slab read as a city at a glance even
-                    // at the ~0.72 phone letterbox; the darker right faces and
-                    // rooflight edges give the masses volume. Footprint is
-                    // paint-only (sim hits are anchor-radius), so the board's
-                    // density and the hit law are untouched.
-                    const G = GROUND_Y
-                    ctx.fillRect(c.x - 16, G - 6, 32, 6) // base slab
-                    ctx.fillRect(c.x - 14, G - 14, 7, 8) // left tower
-                    ctx.fillRect(c.x - 6, G - 18, 10, 12) // mid tower
-                    ctx.fillRect(c.x + 5, G - 12, 9, 6) // right tower
-                    ctx.fillStyle = '#0000a8' // shaded right faces
-                    ctx.fillRect(c.x - 10, G - 14, 3, 8)
-                    ctx.fillRect(c.x + 1, G - 18, 3, 12)
-                    ctx.fillRect(c.x + 11, G - 12, 3, 6)
-                    ctx.fillStyle = '#4d4dff' // rooflight edges
-                    ctx.fillRect(c.x - 14, G - 15, 7, 1)
-                    ctx.fillRect(c.x - 6, G - 19, 10, 1)
-                    ctx.fillRect(c.x + 5, G - 13, 9, 1)
-                    ctx.strokeStyle = '#0000ff' // antenna mast
-                    ctx.lineWidth = 1
+            // Blue cities — #8376: six towns, six skylines (drawTown's
+            // per-city profile), and a burned city is a wasteland, not an
+            // empty gap (drawRuins). Paint-only, sim law untouched.
+            gs.cities.forEach((c, i) => {
+                if (!c.alive) {
+                    drawRuins(ctx, c.x, i, GROUND_Y, gs.tick)
+                    return
+                }
+                // #3753 — the bonus city rises in over the wave break:
+                // scale-up from the ground plus a cyan ring and a label.
+                // The rebuild language is construction (cyan, upward);
+                // destruction stays red/white.
+                const fx = gs.reviveFx.find((f) => f.x === c.x)
+                if (fx) {
+                    const p = 1 - fx.t / REVIVE_FX_TICKS
+                    ctx.save()
+                    ctx.translate(c.x, GROUND_Y)
+                    ctx.scale(1, Math.max(0.15, p))
+                    ctx.translate(-c.x, -GROUND_Y)
+                }
+                // #5749 gave the town its masses; #8376 gives each town its
+                // own face — profile heights/widths/mast/window columns vary
+                // the silhouette town by town inside the same footprint box.
+                drawTown(ctx, c.x, i, GROUND_Y, gs.tick % 60 < 30)
+                if (fx) {
+                    ctx.restore()
+                    const rr = 8 + fx.t * 0.6
+                    ctx.globalAlpha = Math.min(1, fx.t / 20)
+                    ctx.strokeStyle = '#00e5ff'
+                    ctx.lineWidth = 1.5
                     ctx.beginPath()
-                    ctx.moveTo(c.x - 1, G - 19)
-                    ctx.lineTo(c.x - 1, G - 24)
+                    ctx.arc(c.x, GROUND_Y - 12, rr, 0, Math.PI * 2)
                     ctx.stroke()
-                    ctx.fillStyle = gs.tick % 60 < 30 ? '#ff4040' : '#7a1010' // beacon
-                    ctx.fillRect(c.x - 2, G - 26, 2, 2)
-                    // #5393 — lit windows: the town reads as populated, not a
-                    // flat road sign. Warm for the hearth rooms, one cool
-                    // window for the spire edge — deterministic, fixed pattern.
-                    ctx.fillStyle = '#ffd23d'
-                    ctx.fillRect(c.x - 13, G - 11, 3, 2)
-                    ctx.fillRect(c.x - 4, G - 15, 3, 2)
-                    ctx.fillRect(c.x - 4, G - 9, 3, 2)
-                    ctx.fillRect(c.x + 7, G - 9, 3, 2)
-                    ctx.fillStyle = '#9fd0ff'
-                    ctx.fillRect(c.x - 1, G - 17, 2, 2)
-                    ctx.fillStyle = '#0000ff'
-                    if (fx) {
-                        ctx.restore()
-                        const rr = 8 + fx.t * 0.6
-                        ctx.globalAlpha = Math.min(1, fx.t / 20)
-                        ctx.strokeStyle = '#00e5ff'
-                        ctx.lineWidth = 1.5
-                        ctx.beginPath()
-                        ctx.arc(c.x, GROUND_Y - 12, rr, 0, Math.PI * 2)
-                        ctx.stroke()
-                        if (fx.t % 8 < 5) {
-                            ctx.font = '9px monospace'
-                            ctx.textAlign = 'center'
-                            ctx.fillStyle = '#00e5ff'
-                            ctx.fillText('CITY RESTORED', c.x, GROUND_Y - 34)
-                        }
-                        ctx.globalAlpha = 1
+                    if (fx.t % 8 < 5) {
+                        ctx.font = '9px monospace'
+                        ctx.textAlign = 'center'
+                        ctx.fillStyle = '#00e5ff'
+                        ctx.fillText('CITY RESTORED', c.x, GROUND_Y - 34)
                     }
+                    ctx.globalAlpha = 1
                 }
             })
 
