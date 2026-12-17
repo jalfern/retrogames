@@ -19,6 +19,10 @@
 // Emulator titles (Zork, King's Quest, Rogue) have no attract card: the
 // gate verifies they boot and survive the tap.
 //
+// #8329 adds a third proof ahead of the tap: on every canvas route, nothing
+// full-screen and text-heavy may mount before the first input (TEXTWALL) —
+// the shape of the first-run controls card this repo removed.
+//
 // Run: npm run dev in another terminal, then `npm run tapstartcheck`.
 // TAP_ONLY=1 checks only the tapStart-flagged games (the fix itself).
 // TAP_CANVAS=1 additionally drops the emulator (dos) routes — with TAP_ONLY=1
@@ -142,6 +146,81 @@ const SAMPLE = () => {
     }
     return { bytes, min, max, cx: r.left + r.width / 2, cy: r.top + r.height / 2 }
 }
+// #8329 — the full-screen text-wall probe. Jon on his iPhone: "every game on
+// a phone now opens to a block of text." Before the FIRST tap, a chrome sheet
+// — position fixed/absolute, >=75% of the viewport, opaque background, >=60
+// chars of text — sitting over the game's canvas is a block of text between
+// the player and the game, whichever component builds it (the first-run
+// controls card was its shape). Three exemptions, all "the game, not chrome":
+// an element that contains, or is contained by, the biggest canvas IS the
+// game (stage roots are fixed inset-0 too); an ABSOLUTE element riding inside
+// the stage (a positioned >=75% ancestor) is stage content — a DOM-drawn
+// attract overlay (fixed walls are chrome by shape: they pin to the viewport,
+// past any stage); transparent full-screen layers (the pad's input gate) are
+// not sheets. Emulator (dos) routes are not probed: they boot their own
+// full-screen UI (the DosShell boot card, the Zork/Rogue terminals) that
+// coverage alone cannot tell from chrome.
+const TEXTWALL = () => {
+    // Background alpha of a computed backgroundColor: Tailwind 4 hands back
+    // oklab()/color(srgb …) with a '/ alpha' component, legacy builds
+    // rgba(..., a), a bare rgb()/color() is opaque, 'transparent'/unset is 0.
+    // (Inside the page function: page.evaluate has no closure over module scope.)
+    const alphaOf = (bgc) => {
+        if (!bgc || bgc === 'transparent') return 0
+        const slash = bgc.match(/\/\s*([\d.]+)\s*\)/)
+        if (slash) return Number(slash[1])
+        if (bgc.startsWith('rgba(')) return Number(bgc.slice(5, -1).split(',')[3])
+        return 1
+    }
+    const area = window.innerWidth * window.innerHeight
+    const cs = [...document.querySelectorAll('canvas')].filter(c => {
+        const r = c.getBoundingClientRect()
+        return r.width > 50 && r.height > 50
+    })
+    let surface = null
+    if (cs.length) {
+        cs.sort((a, b) => {
+            const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect()
+            return rb.width * rb.height - ra.width * ra.height
+        })
+        surface = cs[0]
+    }
+    for (const el of document.querySelectorAll('body *')) {
+        const st = getComputedStyle(el)
+        if (st.position !== 'fixed' && st.position !== 'absolute') continue
+        if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) < 0.1) continue
+        const r = el.getBoundingClientRect()
+        if (r.width * r.height < area * 0.75) continue
+        const alpha = alphaOf(st.backgroundColor)
+        if (alpha < 0.5) continue
+        const text = (el.innerText || '').trim()
+        if (text.length < 60) continue
+        if (surface && (el.contains(surface) || surface.contains(el))) continue
+        // Riding inside the game stage? An ABSOLUTE wall positions against a
+        // stage box: a positioned (relative/absolute/fixed) >=75% ancestor
+        // means DOM-drawn attract content — Boulder Dash's title over its
+        // canvas, Fire Crew's `relative` stage root, Q*bert's PRESS-ANY-KEY —
+        // the game's own screen, not chrome. FIXED walls are never exempted
+        // this way: fixed pins to the viewport, ignoring the stage — the
+        // controls card's shape (a child of the relative shell-viewport, over
+        // the game tree). A fixed full-screen text sheet IS the regression.
+        if (st.position === 'absolute') {
+            let inStage = false
+            for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+                const ast = getComputedStyle(a)
+                if (ast.position === 'static') continue
+                const ar = a.getBoundingClientRect()
+                if (ar.width * ar.height >= area * 0.75) { inStage = true; break }
+            }
+            if (inStage) continue
+        }
+        const cls = String(el.className || '').split(' ')[0] || el.tagName.toLowerCase()
+        return `${el.tagName.toLowerCase()}.${cls} — ${text.length} chars over ` +
+            `${Math.round((r.width * r.height / area) * 100)}% of the viewport`
+    }
+    return null
+}
+
 const uniform = (s) => !!s && !s.tainted && (s.max - s.min) < 2
 const diff = (a, b) => {
     let sum = 0
@@ -199,6 +278,14 @@ for (const [path, kind, label] of GAMES) {
             await page.waitForSelector('canvas', { timeout: 25000 })
         } catch {
             report.check(label, false, `no canvas ever appeared${errors.length ? ' — pageerror: ' + errors[0] : ''}`)
+            continue
+        }
+
+        // #8329: before the first tap, no full-screen text wall may stand
+        // between the player and the game (the first-run controls card's shape).
+        const wall = await page.evaluate(TEXTWALL)
+        if (wall) {
+            report.check(label, false, `full-screen text wall before first input — ${wall}`)
             continue
         }
 
