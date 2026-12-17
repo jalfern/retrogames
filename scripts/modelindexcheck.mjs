@@ -4,8 +4,9 @@
 // verified{} stamp records that). Proves: the index boots (parses, schema), its
 // law holds (all five required libraries, per-entry fields, https-only links,
 // link-only — no committed paths, iPhone budget notes, SimReady physics caveats,
-// doc links exist), and the gate is the same code everywhere (every declared
-// gate recomputes to the same verdict from src/utils/modelLibrary.js).
+// doc links exist, and the #8313 diversity bar: ≥12 CC0/PD sources with every
+// asset kind covered by ≥2 of them), and the gate is the same code everywhere
+// (every declared gate recomputes to the same verdict from modelLibrary.js).
 // The built-in mutant rewrites one CC0 candidate to SCEA in memory and demands
 // the verdict flip — the tool must be able to fail.
 import { readFileSync, existsSync } from 'node:fs'

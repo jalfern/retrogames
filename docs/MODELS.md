@@ -11,16 +11,30 @@ regenerates the Forge kit; `npm run shelfcheck` gates it.
 
 ## The library index — where to look first
 `public/models/libraries.json`: a **link list** (never a mirror) of free-model
-sources, each with what it holds, its license scope, formats, and whether its
-assets carry physics data:
+sources — 14 of them, 12 CC0/public-domain — each with what it holds, its
+license scope, the asset **kinds** it covers (models / textures / sky / motion),
+formats, and whether its assets carry physics data:
 
-| id | fit | license | physics |
-|---|---|---|---|
-| kenney | retro/stylised characters, cars, props | CC0 (check per pack) | no |
-| quaternius | retro/stylised everything, animated | CC0 | no |
-| polyhaven | MODERN bar: realistic props, textures, sky HDRIs | CC0 | no |
-| khronos-samples | renderer/loader testing corpus | **mixed per-asset** | no |
-| nvidia-simready | ~2,000 USD robot/warehouse/household assets | **per supplier** | **yes** — mass, friction, colliders |
+| id | kinds | fit | license | physics |
+|---|---|---|---|---|
+| kenney | models | retro/stylised characters, cars, props | CC0 (check per pack) | no |
+| quaternius | models, motion | retro/stylised everything, universal animations | CC0 | no |
+| polyhaven | models, textures, sky | MODERN bar: realistic props, textures, sky HDRIs | CC0 | no |
+| khronos-samples | models, motion | renderer/loader testing corpus | **mixed per-asset** | no |
+| nvidia-simready | models | ~2,000 USD robot/warehouse/household assets | **per supplier** | **yes** — mass, friction, colliders |
+| kaykit | models, motion | Kay Lousberg CC0 kit packs (GitHub mirror, animated character packs) | CC0 (per-repo LICENSE.txt) | no |
+| ambientcg | textures, sky, models | CC0 PBR texture library + HDRIs | CC0 | no |
+| cgbookcase | textures | CC0 seamless PBR material sets | CC0 | no |
+| nasa | textures, sky, models | PD solar-system maps, star fields, 3D resources | PD (US Gov) | no |
+| usgs | textures | PD Landsat imagery, terrain/elevation | PD (US Gov) | no |
+| noaa | textures, sky | PD cloud/sea/sky plates | PD (US Gov) | no |
+| smithsonian | models, textures | CC0 Open Access 3D scans + artwork | CC0 (per page) | no |
+| publicdomainpictures | textures | PDM photo/illustration plates | PDM | no |
+| poly-pizza | models | CC0 low-poly prop aggregator | CC0 (per page) | no |
+
+`scripts/modelindexcheck.mjs` holds the line: ≥12 ship-gated sources, every
+kind covered by ≥2 of them, and every shelf entry's `source` provenance (an
+https pull URL or a `forge:` build pointer) resolvable.
 
 `src/utils/modelLibrary.js` gives `browseLibraries / library / shortlist` and
 the law itself: `licenseGate(spdx)` ranks `ship(CC0) < credit(CC-BY) <
@@ -38,7 +52,56 @@ deliberate human-visible step — CI never downloads from them. Khronos samples
 are on GitHub, but **check each asset's `metadata.json legal[]`** — licenses
 there range CC0 to SCEA (the index's shortlist is already license-verified).
 
+## The Blender pipeline (lane-side, #8313)
+Free-library assets arrive heavy and in whatever axis/units the source chose.
+Blender (any recent version; `scripts/blender.sh` finds it on PATH or in
+/Applications) is the lane-side tool that turns a pull into a shelf candidate.
+Never run in CI — it is a deliberate human/lane step, like the pull rule above.
+
+```bash
+scripts/blender.sh optimize_glb.py -- --in raw.glb --out lean.glb \
+    [--tris 60000 | --ratio 0.3] [--texsize 512] [--fit 1.75] [--ground] \
+    [--webp] [--draco] [--report report.json]
+scripts/blender.sh texturize.py -- --in plate.png --outdir tex/ \
+    [--size 512] [--normal] [--roughness] [--jpg] [--normal-strength 2.0]
+scripts/blender.sh render.py -- --in lean.glb --outdir preview/ \
+    [--frames 8] [--res 512] [--elev 25] [--bg 202430] [--stills-only]
+```
+
+- **optimize_glb.py** — import → decimate to a triangle target (or ratio) →
+  downscale every embedded texture to `--texsize` → optional uniform `--fit`
+  (height in metres) and `--ground` (bottom on the ground plane; the glTF
+  exporter's +Y-up flip makes that the shelf's origin-on-ground law) → export
+  GLB. `--report` writes before/after bytes and triangles: the numbers a shelf
+  entry's `sizeBytes`/`triangles` must be honest about.
+- **texturize.py** — the texture-from-image pipeline: any plate (library
+  texture, photo, extracted GLB image) → budget-sized baseColor plus, on
+  request, an approximate tangent-space normal map (Sobel of luminance) and a
+  roughness map (inverted luminance). Starting points for stylised work, not
+  photoreal bakes — check them in the target renderer before a shelf trusts them.
+- **render.py** — orbit/still PNGs of a GLB: the cheap way to prove silhouette,
+  facing law and texture survival before a model ships.
+
+Proven run (2026-12-16, Avocado — CC0, Khronos glTF-Sample-Assets, credit
+Microsoft): 8,110,040 B / 682 tris / 3×2048² PNG textures → `--texsize 512
+--ground --webp --draco` → **22,604 B (−99.7%)**, inside the 512 KB iPhone
+budget; its baseColor extracted from the packed GLB (3,158,729 B) and run
+through texturize at 512² yields color+normal+roughness sets (272 KB + 204 KB
++ 103 KB). Recipes and numbers live in the #8313 thread.
+
+## The diversity rule
+A scene may not be built from one pack. When a game pulls ≥3 assets from the
+index, they must come from **≥2 different library sources** (shelf-owned kit
+counts as one), and every adopted asset records its pull in the shelf entry's
+`source` field — an https URL or a `forge:` pointer to the build script that
+authored it. `shelfcheck` enforces the field and that forge pointers resolve;
+the per-game source tally belongs in that game's README, next to its engine
+notes. One pack family in a whole scene reads as a kit bash; two families
+reading together is the look this shelf exists for.
+
 ## Proven first use
+
+
 SSX's riders and boards (#548/#975) ship from shelf KayKit rigs — a CC0 pack
 that was hand-pulled from GitHub, exactly the workflow this index formalises —
 and `npm run ssxmodelcheck` proves the rig pipeline in the browser. When the
