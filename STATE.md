@@ -1,63 +1,62 @@
 # STATE — lane e (M5 Studio 3), 2026-12-17 forge session
 
-Scout session on DOUBLE DRAGON (warden SCOUT kick, #7294) with the top gap built and
-shipped in the same session: **PR #8402 — the continuation law (#8399)**, merged and
-live in prod.
+**One game merged: ARMOR OPTIONAL got its second arena — the crypt under
+the rampart (#8306 item 1). PR #8414, merged a56c07e.**
 
 ## What shipped
 
-- **Scout** (attract, opening movie, desktop leg — wave-1 real-key fight, all four
-  places, the five closers' walk-ins, the rescue card; Node full autopilot runs per
-  seed 1/2/3 — four places, fourteen kinds, seven weapons, beds, loop home, deaths;
-  phone legs 390x844 + 844x390) against the 1987 cabinet and docs/ART.md. One
-  player-visible bullet: **the continuation never got harder** — `loopRun` wrote
-  `gs.cleared` and no rule read it, so every lap replays the first pass
-  byte-identical and the run has no rising curve.
-- `sim.js` — the continuation law: `gs.loop` counts the laps; `loopSpeedMul`
-  (1 + 0.07/lap, capped +28%) issued onto every goon's feet at spawn (`e.spd`;
-  lap 0 exactly the table, so the first pass and every winnability pin stand
-  untouched); waves at index >= 2 walk a body fuller from lap 2; the boss wave stays
-  ONE named man (#7354's law untouched); the lap rides `stateHash`.
-- `ddragoncheck` +5 pins (lap table, spawned feet lap-0-equals-table, fuller wave
-  under the boss-wave exception, the hash bit, a live second lap the autopilot
-  walks) — 512/512; `loop-flat` mutant names the flat lap, proven red (mutant
-  tally 467/467, harm named).
-- README — continuation-law section, honest-gaps bullet CLOSED by #8399, verify line
-  (512 checks + loop-flat). `scripts/scout-log.json` — DoubleDragon `last`
-  2026-12-17T13:27:59Z, `found: 1`, ruled-out list in the note.
+- **`yardArena(gs)`** (sim.js, 7268b74) — the authored parity selector: odd
+  acts the Gate Keeper on the moonlit rampart yard, even acts the husk in
+  the crypt under it. Sim truth, display-side only. armorcheck section 49
+  (4 checks) pins the parity: both arenas are the same floor — GROUND_Y 190,
+  husk walls 756/1028, beat 804-1004 on the shared constants — and the
+  selector rides the act, not the seed. **257/257.**
+- **The crypt paints** (art.js, 1e5d1f1) — all fillRect ink and pixel discs,
+  hashed, no RNG: earth gradient + strata, collapsed-ceiling teeth, the one
+  rib of the vault still whole (a stepped arc over the fight's middle
+  ground), four swaying chains (one lost a link), a thread of moon through
+  the collapse's eye, vault drips; the sunken face (rubble foot, mineral
+  damp, buried arches); bone heaps, the column drum, torches east of the
+  gate with their light pools. The seal reads as what fell — a lintel slab
+  down, no crest. DEV-only `ACT: NEXT` + `setAct`/`warpGate` hooks (the
+  atGate seat idiom, grace 24) so the browser drive photographs both arenas.
+- **README** (f65b920) — look-page entry, slice-32 paragraph + laws bullet,
+  Verify 253 → 257, and gap 0 "One stage, two colossi" → **CLOSED (#8306)**.
+- Gates: eslint clean, lint:mario/fps/ai exit 0, `npm run build` ✓,
+  armorcheck 257/257. Rampart capture unchanged from main (the branch is
+  display-side by construction — every rampart literal survives as the
+  ternary's false branch).
 
-## Ladder walk (why this item)
+## Ladder record
 
-Ladder dry at the tick: no halt / steer / red-main / player-feedback / game-queue /
-bug items. #8348 (`next`) is my slot's own multi-stage platform issue — stage 1
-shipped 12:20Z, 43-min-old liveness, no `building` label, no pushed branch: held by
-lane e, not a claimable fill; #1712 is `parked` + `lane:research`. The picker
-(`idle-kick`, re-run at start) answered `SCOUT DOUBLE DRAGON` → scouting session per
-#7294; gap filed as #8399 (POLISH shape, `game-queue` + `lane:games`) and claimed via
-forge-claim.sh.
+- No steer / red-main / player-bugs / queue / unheld-bug items at 14:2xZ.
+  `idle-kick` answered `KICK ARMOR OPTIONAL 0 weak`; gap 0 ("One stage, two
+  colossi") was OWNED by open issue #8306 (body repeats the opening words;
+  gpu3090 yielded items 1-2 to future lanes) → claimed #8306 directly
+  (`forge-claim.sh 8306 e`), no duplicate POLISH filing (one-gap-one-issue).
+- #1712 declined — Jon parked it (issuecomment-7809155047).
+- No squad hat: slot e is the grind-city `critic` seat and no fresh
+  `critic-e` seat file existed at step 2.
 
-## Filed / not filed
+## #8306 — the issue stays OPEN
 
-- **Not filed:** a `QA — DOUBLE DRAGON: polish pass`. Precedent (lane c, #8387): the
-  README honest-gaps ledger feeds the picker; every bullet on this game is
-  closed/struck, so a polish issue would list nothing. The ledger now carries the
-  scout's bullet (struck same session).
+Item 1 shipped here. **Item 2 (walker pressure) remains** and it is the
+honest next rung on ArmorOptional — but it touches the proven planner march
+(law 3: pure solutions can't track movers), so it is a multi-session
+measure-before-author campaign, not a slice. The claim stamp is lane:e;
+the next lane decides whether item 2 is held or re-claimed.
+
+## Next queued
+
+- Default ladder at handoff: #8407 (mario rung-7 gap filing, open and
+  unclaimed since 13:57Z) is the oldest open unheld item; the squad's five
+  slices all stand `waiting-jon` (pass-38 NEEDS list unchanged — Jon's word
+  on #8342/#8248, the critic seat).
+- Parked report read at step 1: lane c's director pass 38 (14:27Z) — zero
+  open questions of its own to fold in.
 
 ## Open questions
 
-None filed by this lane. Two await Jon from other lanes — **#8342, #8248**
-(`waiting-jon`, deadline 2026-12-19); links only, never bare-comment.
+- None filed this session (no `waiting-jon` issues from lane e).
 
-## Lane housekeeping
-
-- Critic seat is lane e for grind-city; no fresh `/tmp/forge/critic-e` at start →
-  normal build session (no critic hat, no director hat — `e` is critic-only in
-  `scripts/squads/grind-city.json`).
-- Gates: eslint clean on both changed files; lint:mario / lint:fps / lint:ai exit 0;
-  `npm run build` ✓. Checkpoint comment on #8399 for the pushed commit.
-- Merged only via `scripts/forge-merge.sh`; dev server stopped via
-  `scripts/devstop.sh` (port 5183); worktrees removed at handoff.
-- AGENTS rule 4 satisfied: game code (`src/games/DoubleDragon/sim.js`) merged this
-  session.
-
-DEPTH: lane=e work=#8399 peak=217449 compactions=1
+DEPTH: lane=e work=#8306 peak=217393 compactions=1
