@@ -95,26 +95,25 @@ export const CFG = {
                      // precedent (no gift, no icon, no rng spent)
   // ---- slice 3: the loop escalation — law 4: "clear it once and it starts over, harder" ----
   LOOP_STEP: 0.06,   // the march quickens ×(1 + STEP·act)…
-  LOOP_CAP: 2.44,    // …capped at ×2.44 from act 25 — act 25 rides the LITERAL
-                     // (Slice 27 below: no tail this rise either — loop 24's
-                     // ladder lands on 2.44 exactly — but [20] does NOT thread
-                     // the new march (measured: the ledge watch catches the
-                     // knight mid-jump at tick 473, dy 4.59, identical trace
-                     // across all seven probe seeds — the sky keeps its own
-                     // clock, so it is the planner's knight path that moves),
-                     // and the tier got its OWN authored table [21]: S5's east
-                     // end reaches +4 px (the slice-4 law's exact increment)
-                     // paired with S4's east end pulled back 2 px (slice 8's
-                     // move on the needle under the watch that caught the
-                     // control); the resolver splits at loop 24 — act 24 keeps
-                     // ×2.38 on [20] (min(2.38, 2.44) = 2.38, the march
-                     // byte-identical — the persistence pin, 7/7 at t1197/36.15)
-                     // and act 25+ rides ×2.44 on [21] (14/14 native, minDy
-                     // 17.46, the audit never trips); act 23 still rides the
-                     // literal 2.32 on [20] — min(2.32, 2.44) = 2.32, the rise
-                     // leaves that ride untouched (Slice 25/26). Slice 26 rides
-                     // ×2.38 on [20] (two marches, one proven thread). Slice 4 unlocked
-                     // it (×1.5); slice 6
+  LOOP_CAP: 2.5,     // …capped at ×2.50 from act 26 — act 26 rides the LITERAL
+                     // (Slice 29 below: no tail this rise either — loop 25's
+                     // ladder lands on 2.5 exactly — but [21] does NOT thread
+                     // the new march (measured: it clears 7/7 but the S5 ground
+                     // needle 752.5[680-760] grazes the knight at tick 562, dy
+                     // 0.60, identical trace across all seven probe seeds —
+                     // below the ≥15 bar floor, the same erosion slice 27
+                     // rejected at ×2.44), so the tier got its OWN authored
+                     // table [22]: S5's east end reaches +4 px (760 → 764 —
+                     // the slice-4 law's exact increment, the same move slice
+                     // 27 made one tier earlier); the resolver splits at loop
+                     // 24 — act 25 keeps ×2.44 on [21] (min(2.44, 2.5) = 2.44,
+                     // the march byte-identical — the persistence pin, 7/7 at
+                     // t1234/17.46) and act 26+ rides ×2.50 on [22] (14/14
+                     // native, minDy 17.60, the audit never trips); act 24
+                     // still rides the literal 2.38 on [20] — min(2.38, 2.5) =
+                     // 2.38, the rise leaves that ride untouched (Slice 27).
+                     // Slice 27 rides ×2.44 on [21] (the tier's second march).
+                     // Slice 4 unlocked it (×1.5); slice 6
                      // raised it (×1.6); slice 7 raised it again (×1.66); slice
                      // 8 raised it once more (×1.72); slice 10 raised it again:
                      // act 13 runs ×1.72 uncapped and act 14+ rides the new cap
@@ -997,6 +996,39 @@ export const TIER_TABLES = {
     { x: 626, x0: 600, x1: 674 },
     { x: 704, x0: 680, x1: 760 },
   ],
+  22: [ // act 26+ — the ×2.50 cap tier (slice 29): TIER_TABLES[21] does NOT
+        // thread the LITERAL march (measured: [21] clears 7/7 at ×2.50 — hits
+        // 0, lives 3 — but the S5 ground needle 752.5[680-760] GRAZES the
+        // knight at tick 562, dy 0.60, identical trace across all seven probe
+        // seeds; below the ≥15 bar floor, the same erosion slice 27 rejected
+        // at ×2.44). The 60-patch single screen (±2/±4/±6 on either end, seed
+        // 1, loops 25/26) returns 7 clean candidates — ALL of them S5 patches
+        // at |Δ| ∈ {4, 6}, minDy 17.60 — and the ±2 class either trips the
+        // audit (S5.x1+2, dy 33.15) or erodes to 6.00/0.60. The winner is the
+        // smallest delta carrying the slice-4 law's END (east) AND direction
+        // (outward): S5's east end reaches +4 px (760 → 764) — the law's exact
+        // increment, the same move slice 27 made one tier earlier ([20] →
+        // [21]: 756 → 760). This rise needs NO pair: the single thread
+        // suffices (slice 25's shape). Measured: 14/14 native, minDy 17.60,
+        // the audit never trips; parity act 26's husk t1154 (even) / act 27's
+        // Gate Keeper t1239 (odd). The cast is identical at loops 25-42
+        // (seventeen spikers — hunters capped at the three authored), so the
+        // one thread covers act 26+ as-is. Downward: [22] rides ×2.44 clean
+        // (17.46); ×2.20/×2.14/×2.08/×2.02 clean (36.38); ×1.84 clean
+        // (14.10); ×1.78 clean (17.67); the hits at ×2.38/×2.32/×2.26/×1.96/
+        // ×1.90/×1.72/×1.66/×1.60 are MOOT in-game — those marches belong to
+        // lower tables via the resolver. The streak's next step (×2.56 = 1 +
+        // 0.06·26) is UNPROVEN: loop 26's ladder lands on 2.56 EXACTLY (no
+        // tail), so that rise pins the literal too — act 26 keeps ×2.50 on
+        // [22] and act 27+ would ride the literal 2.56; the next rise must
+        // re-probe contact-aware FIRST (slice 29's measurement: the shared
+        // table clears but does NOT thread — split only on the measurement).
+    { x: 150, x0: 118, x1: 186 },
+    { x: 384, x0: 352, x1: 446 },
+    { x: 476, x0: 448, x1: 524 },
+    { x: 626, x0: 600, x1: 674 },
+    { x: 704, x0: 680, x1: 764 },
+  ],
 }
 
 // The tier's ground watch set, or null when the act-1 stage threads as-is
@@ -1142,7 +1174,36 @@ export function tierSpikers(loop) {
                                           // rise leaves the ride untouched
                                           // (slice 27; slice 26's thread stays
                                           // pinned — 7/7 at t1197/36.15)
-  return TIER_TABLES[21]                 // act 25+ rides the cap tier — and
+  if (loop === 24) return TIER_TABLES[21] // loops ≤ 24 keep the ×2.44 ceiling's
+                                          // table byte-identical: min(2.44, 2.5)
+                                          // = 2.44 exactly, and loops 22-24's
+                                          // seats measured 7/7 clean on [21]
+                                          // under the raised cap (seed 1:
+                                          // minDy 17.46, t1234) — the slice-29
+                                          // bar's loop-24 persistence pin
+   // SLICE 29 · THE CAP TIER'S FOURTH MARCH — LOOP 25+ ×2.50 RIDES ITS OWN [22].
+   //   ×2.50 = 1 + 0.06·25 EXACTLY (the float-exactness pin; loop 24's
+   //   min(2.44, 2.5) = 2.44 stays, so loops ≤ 24 keep [21] byte-identical).
+   //   WHY A NEW TABLE AND NOT A WIDENED [21]: the seed-1 sweep of 60 single-
+   //   knob probes (±2/±4/±6 either end of the loop-21 band, loops 25/26)
+   //   found 7 clean threads, ALL on the S5 needle (minDy 17.60): x0−4, x1−4,
+   //   x0−6, x1−6, x0+4, x1+4, x0+6. Six of them ride the west end or pull
+   //   east inward; only x1+4 (S5.x1 760 → 764, +4) carries the law's END
+   //   (east) AND direction (outward) — the slice-4 law winner — so
+   //   [22] = {x:704, x0:680, x1:764}. The other 47 probes all clear-phase-
+   //   erode to 0.57-6.00, and 6 trip the audit (i4.x1+2 / i4.x0−2 / i4.x1+6
+   //   at dy 33.15; i2.x1−4 0.16, i2.x0+4 0.55, i2.x0+6 0.16). ONE thread
+   //   suffices — the slice-25 shape, no pair. The cast at loops 25-42 is
+   //   SEVENTEEN spikers (5 ground needles + 3 ledges + 3 leapers + 3 shrikes
+   //   + 3 hunters — hunters ride gs.spikers since slice 28); 7/7 clean at
+   //   loops 25/26, minDy 17.60, the audit never trips, and the parity law
+   //   holds (t1154 act 26 even → husk, t1239 act 27 odd → Gate Keeper).
+   //   DOWNWARD, [22] measured clean at ×2.44 (17.46), ×2.20/×2.14/×2.08/
+   //   ×2.02 (36.38) and ×1.84/×1.78 (14.10/17.67) — MOOT in-game: the
+   //   resolver never sends [22] below loop 25. The NEXT rise, ×2.56 =
+   //   1 + 0.06·26 exactly, is UNPROVEN — re-probe contact-aware before any
+   //   table is written.
+   return TIER_TABLES[22]                 // act 25+ rides the cap tier — and
                                          // slice 27 splits the tier: [20] does
                                          // NOT thread the literal ×2.44 march
                                          // (measured — the ledge watch catches
