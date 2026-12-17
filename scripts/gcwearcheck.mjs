@@ -21,7 +21,11 @@ import { MESH_EAST, MESH_RANGE, MESH_STEP } from '../src/games/GrindCity/park.js
 import * as REAL from '../src/games/GrindCity/wear.js'
 import { readFileSync } from 'node:fs'
 
-const MUT = (process.argv.find((a, i) => a === '--mutate') ? process.argv[process.argv.indexOf('--mutate') + 1] : null)
+const SELF_URL = new URL(import.meta.url)
+const mi = process.argv.indexOf('--mutate')
+// bare --mutate (the #601 nightly form) runs the roster in fresh children —
+// each mutant must turn the law rows RED; the child exits 0 when it does.
+const MUT = mi === -1 ? null : (process.argv[mi + 1] && !process.argv[mi + 1].startsWith('--') ? process.argv[mi + 1] : 'ROSTER')
 
 const MUTANTS = {
     slateplaza: [
@@ -40,6 +44,17 @@ const MUTANTS = {
 
 let W = REAL
 let fails = 0
+if (MUT === 'ROSTER') {
+    const { spawnSync } = await import('node:child_process')
+    const names = Object.keys(MUTANTS)
+    let caught = 0
+    for (const name of names) {
+        const r = spawnSync(process.execPath, [process.argv[1], '--mutate', name], { stdio: 'ignore' })
+        if (r.status === 0) caught++
+    }
+    console.log(`\ngcwearcheck roster: ${caught}/${names.length} mutants CAUGHT${caught === names.length ? '' : ' — check is toothless'}`)
+    process.exit(caught === names.length ? 0 : 1)
+}
 if (MUT) {
     const pair = MUTANTS[MUT]
     if (!pair) { console.log(`unknown mutant ${MUT}`); process.exit(2) }
