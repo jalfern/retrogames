@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -3311,6 +3311,88 @@ export function buildCity(scene) {
         bulb.position.set(x, l.h + 0.1, z)
         g.add(pole, bulb)
     })
+    // ── #8320 slice 2 — THE TRAM LINE: rails, sleepers, catenary on the east
+    // corridor (district edge 104 → road band 114.5): the fifth sheet's tram,
+    // our own line. Static furniture only — the cars ride buildLife/stepLife.
+    {
+        const railMat = new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.4, metalness: 0.7 })
+        const sleeperMat = new THREE.MeshStandardMaterial({ color: 0x4a4438, roughness: 1 })
+        const mastMat = new THREE.MeshStandardMaterial({ color: 0x3d424d, roughness: 0.7, metalness: 0.4 })
+        const wireMat = new THREE.MeshBasicMaterial({ color: 0x2e333c })
+        const zLen = TRAM_Z1 - TRAM_Z0 + 6
+        const zMid = (TRAM_Z0 + TRAM_Z1) / 2
+        for (const gx of [-0.72, 0.72]) {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, zLen), railMat)
+            rail.position.set(TRAM_X + gx, 0.045, zMid)
+            g.add(rail)
+        }
+        const sleeperGeo = new THREE.BoxGeometry(2.1, 0.05, 0.26)
+        for (let z = TRAM_Z0 - 2; z <= TRAM_Z1 + 2; z += 2.4) {
+            const sl = new THREE.Mesh(sleeperGeo, sleeperMat)
+            sl.position.set(TRAM_X, 0.025, z)
+            g.add(sl)
+        }
+        // catenary: one trolley wire on masts every 16 m, arm + stay over the track
+        const wire = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, zLen), wireMat)
+        wire.position.set(TRAM_X, 5.35, zMid)
+        g.add(wire)
+        for (let z = TRAM_Z0 - 2; z <= TRAM_Z1 + 2; z += 16) {
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 5.6, 6), mastMat)
+            pole.position.set(TRAM_X + 1.7, 2.8, z)
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.07, 0.07), mastMat)
+            arm.position.set(TRAM_X + 0.85, 5.45, z)
+            const stay = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 0.05), mastMat)
+            stay.position.set(TRAM_X + 1.35, 5.05, z)
+            stay.rotation.z = 0.7
+            g.add(pole, arm, stay)
+        }
+    }
+    // ── #8320 slice 2 — THE QUAY: bollards, crates, barrels and moorings
+    // lining both edges of the district's drained canal. Seated on parkHeight
+    // like every other prop; the trench itself stays bare (it reads damp).
+    {
+        const quaySteel = new THREE.MeshStandardMaterial({ color: 0x3f4a52, roughness: 0.6, metalness: 0.45 })
+        const crateMat = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.95 })
+        const barrelHues = [0x7a4a32, 0x3f5a66, 0x6a6a3a].map((h) =>
+            new THREE.MeshStandardMaterial({ color: h, roughness: 0.75 }))
+        CANAL_KIT.forEach((k) => {
+            const grp = new THREE.Group()
+            grp.position.set(k.x, parkHeight(k.x, k.z), k.z)
+            grp.rotation.y = k.ry
+            grp.scale.setScalar(k.s)
+            if (k.kind === 'bollard') {
+                const b = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.75, 8), quaySteel)
+                b.position.y = 0.38
+                const cap = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), quaySteel)
+                cap.position.y = 0.78
+                grp.add(b, cap)
+            } else if (k.kind === 'crate') {
+                const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), crateMat)
+                c1.position.y = 0.43
+                grp.add(c1)
+                if (k.hue === 0) {
+                    const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), crateMat)
+                    c2.position.set(0.12, 1.15, -0.08)
+                    c2.rotation.y = 0.4
+                    grp.add(c2)
+                }
+            } else if (k.kind === 'barrel') {
+                const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.95, 10), barrelHues[k.hue])
+                b.position.y = 0.48
+                const rim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 6, 12), quaySteel)
+                rim.position.y = 0.7
+                rim.rotation.x = Math.PI / 2
+                grp.add(b, rim)
+            } else {
+                const m = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.55, 8), quaySteel)
+                m.position.y = 0.28
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), quaySteel)
+                head.position.y = 0.6
+                grp.add(m, head)
+            }
+            g.add(grp)
+        })
+    }
     // ── #8320 — the far ring: a hazier skyline behind the first ─────────────
     // Flat boxes past the first ring, colour lerped into the haze band by
     // distance — depth without detail, the fog does the rest.
@@ -3423,7 +3505,7 @@ export function buildEdge(scene) {
 // per walker from shared dimensions; the walk cycle (stepLife) swings the
 // joints off the gait phase ambience.js owns.
 export function buildLife(scene) {
-    const life = { walkers: [], cars: [], standers: [] }
+    const life = { walkers: [], cars: [], standers: [], trams: [] }
     // #8320 — one figure builder for walkers and standers: same proportions,
     // same wardrobe law, same joints; only the poses differ (stepLife).
     const makeFigure = (look) => {
@@ -3560,6 +3642,45 @@ export function buildLife(scene) {
         scene.add(grp)
         life.cars.push({ g: grp })
     })
+    // #8320 slice 2 — the tram cars: boxy bodies on the east corridor, window
+    // band, skirt, roof, a pantograph Z reaching the trolley wire, dark
+    // bogies. Length runs along z, like the cars' own axes.
+    {
+        const tramBody = TRAM_HUES.map((h) =>
+            new THREE.MeshStandardMaterial({ color: h, roughness: 0.5, metalness: 0.25 }))
+        const tramGlass = new THREE.MeshStandardMaterial({ color: 0x22303c, roughness: 0.2, metalness: 0.4 })
+        const tramRoof = new THREE.MeshStandardMaterial({ color: 0x565c66, roughness: 0.8 })
+        const pgMat = new THREE.MeshStandardMaterial({ color: 0x2e333c, roughness: 0.5, metalness: 0.6 })
+        TRAMS.forEach((c) => {
+            const grp = new THREE.Group()
+            const body = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.5, 9.6), tramBody[c.hue % tramBody.length])
+            body.position.y = 1.75
+            const band = new THREE.Mesh(new THREE.BoxGeometry(2.36, 0.9, 8.8), tramGlass)
+            band.position.y = 2.2
+            const skirt = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.5, 9.62), tramRoof)
+            skirt.position.y = 0.72
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.2, 9.2), tramRoof)
+            roof.position.y = 3.1
+            grp.add(body, band, skirt, roof)
+            const lo = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.5, 0.07), pgMat)
+            lo.position.set(0, 3.85, -0.6)
+            lo.rotation.x = 0.62
+            const hi = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.5, 0.07), pgMat)
+            hi.position.set(0, 4.75, 0.35)
+            hi.rotation.x = -0.5
+            const shoe = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 0.3), pgMat)
+            shoe.position.set(0, 5.32, 0.7)
+            grp.add(lo, hi, shoe)
+            for (const bz of [-3.2, 3.2]) {
+                const bog = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.5, 1.8), pgMat)
+                bog.position.set(0, 0.35, bz)
+                grp.add(bog)
+            }
+            grp.traverse((o) => { if (o.isMesh) o.castShadow = true })
+            scene.add(grp)
+            life.trams.push({ g: grp })
+        })
+    }
     return life
 }
 
@@ -3652,5 +3773,14 @@ export function stepLife(life, t, react) {
         const p = carPose(j, t)
         c.g.position.set(p.x, p.y, p.z)
         c.g.rotation.y = p.heading
+    })
+    // #8320 slice 2 — the trams shuttle the east straight on the world clock:
+    // position, the heading flip at the turnarounds, a slow suspension sway.
+    // Placement-only like the rest of this function — the sim is never told.
+    life.trams.forEach((c, j) => {
+        const p = tramPose(j, t)
+        c.g.position.set(p.x, p.y, p.z)
+        c.g.rotation.y = p.heading
+        c.g.rotation.z = p.sway
     })
 }

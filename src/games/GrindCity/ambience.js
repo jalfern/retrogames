@@ -132,6 +132,10 @@ export const WALKERS = [
     { path: [[-36, -46], [-8, -46]], speed: 1.25, hue: 1 },
     { path: [[-46, 12], [-46, 34]], speed: 1.35, hue: 3 },
     { path: [[-28, 46], [0, 46]], speed: 1.45, hue: 5 },
+    // #8320 slice 2 — the density pass against the fifth sheet: pedestrians
+    // near the line, two more rounds on the proven wall-hugging lines
+    { path: [[12, -46], [40, -46]], speed: 1.3, hue: 2 },
+    { path: [[-46, -32], [-46, -6]], speed: 1.2, hue: 4 },
 ]
 
 const segLen = (p) => Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1])
@@ -355,6 +359,12 @@ export const STANDERS = [
     { x: 16, z: 45, ry: Math.PI * 0.95, kind: 'lean' },
     { x: -20, z: -45.5, ry: 0, kind: 'phone' },
     { x: 24, z: -45, ry: 0.1, kind: 'watch' },
+    // #8320 slice 2 — the density pass: more people AT the line, on the same
+    // wall-hugging spots the first eight proved (inside ±48, seated, idle)
+    { x: -30, z: -46, ry: 0.05, kind: 'watch' },
+    { x: 34, z: 44.5, ry: Math.PI * 1.05, kind: 'lean' },
+    { x: 46, z: -24, ry: -Math.PI / 2, kind: 'phone' },
+    { x: -46.5, z: -30, ry: Math.PI / 2, kind: 'watch' },
 ]
 
 /** Pose of stander i at world time t: breathing, a slow weight shift, and a
@@ -389,6 +399,59 @@ export const STANDER_LOOKS = STANDERS.map((s, i) => {
         longSleeve: fr(i, 129) < 0.5,
         height: 0.95 + fr(i, 130) * 0.13,
         build: 0.92 + fr(i, 131) * 0.16,
+    }
+})
+
+// ── #8320 slice 2 — THE TRAM: the east side's own street ────────────────────
+// The fifth sheet's horizon carries a tram between the park and the skyline;
+// the East District's east edge (x 104) and the ring road's east band (114.5)
+// leave a 10 m corridor that was dead ground. A dedicated tram line runs it:
+// rails on the city floor, catenary masts, two cars shuttling the straight.
+// Pure data + shuttle math like the walkers' — one hash, zero randomness,
+// Node-safe; the sim never imports this file.
+export const TRAM_X = 109.5
+export const TRAM_Z0 = -52
+export const TRAM_Z1 = 52
+// sun-faded brick + harbour blue — the same street palette the cars wear
+export const TRAM_HUES = [0xa84a32, 0x3d6e7a]
+export const TRAMS = [
+    { speed: 7.5, phase: 0, hue: 0 },
+    { speed: 6.2, phase: 400, hue: 1 },
+]
+
+/** Pose of tram i at world time t: back-and-forth along the east straight —
+ *  a triangle-wave shuttle, the walkers' own doubling-back law — facing the
+ *  direction of travel, with a slow suspension sway. Pure function of t. */
+export function tramPose(i, t) {
+    const c = TRAMS[i % TRAMS.length]
+    const L = TRAM_Z1 - TRAM_Z0
+    const u = ((t * c.speed + c.phase) % (2 * L) + 2 * L) % (2 * L)
+    const s = Math.abs(u - L)
+    const dir = u <= L ? 1 : -1
+    return {
+        x: TRAM_X,
+        z: TRAM_Z0 + s,
+        y: 0,
+        heading: dir > 0 ? 0 : Math.PI,
+        sway: Math.sin(t * 2.2 + i * 1.7) * 0.018,
+    }
+}
+
+// ── #8320 slice 2 — THE QUAY: canal furniture in the East District ──────────
+// The drained trench (EAST_LOOK.canal, z −3.5..−0.5) had no furniture: a real
+// port's canal is lined with bollards, mooring posts, crates and barrels on
+// both quays. The renderer seats them on parkHeight like every other prop;
+// x stays inside the district's bounds (58..102), one strip per quay edge.
+export const CANAL_KIT = Array.from({ length: 26 }, (_, i) => {
+    const north = fr(i, 141) < 0.5
+    const kinds = ['bollard', 'crate', 'barrel', 'mooring', 'crate', 'bollard']
+    return {
+        kind: kinds[Math.floor(fr(i, 142) * 6) % 6],
+        x: 58 + fr(i, 143) * 44,
+        z: north ? -4.25 - fr(i, 144) * 0.7 : 0.25 + fr(i, 145) * 0.7,
+        ry: fr(i, 146) * Math.PI,
+        s: 0.9 + fr(i, 147) * 0.3,
+        hue: Math.floor(fr(i, 148) * 3) % 3,
     }
 })
 
