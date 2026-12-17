@@ -1435,8 +1435,43 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     ok('the last second is the fastest', stepFor(0, base) === base * FINAL_RISER)
     // the map names beds the synth engine must actually hold — a renamed bed
     // would make startMusic no-op into silence (the brother's S4, EX's cut)
-    ok('the beds the map names live in the synth engine', ['pop', 'popThrone'].every((t) => t in MUSIC))
+    ok('the beds the map names live in the synth engine', ['pop', 'popThrone', 'popChase'].every((t) => t in MUSIC))
     ok('the throne bed runs tighter than the dungeon drip', MUSIC.popThrone.step < MUSIC.pop.step)
+    // #8276: the lair's chase gets a voice of its own — the merge court's bed
+    // is the drip while the shadow seeps, the chase bed once it wakes, and the
+    // drip again after the merge folds it away
+    const lairAt = (tick, shadow, over = {}) => ({
+        levelIndex: LEVELS.findIndex((l) => l.merge), status: 'play', tick,
+        level: { merge: true }, guards: [], p: { x: 0 }, room: 0, shadow, ...over,
+    })
+    ok('the seep-in window keeps the lair on the drip',
+        trackFor(lairAt(100, { dead: false, bornAt: 0 })) === 'pop')
+    ok('the delay tick itself is still seeped in',
+        trackFor(lairAt(CFG.SHADOW_DELAY, { dead: false, bornAt: 0 })) === 'pop')
+    ok('the shadow wakes on the tick past the delay',
+        trackFor(lairAt(CFG.SHADOW_DELAY + 1, { dead: false, bornAt: 0 })) === 'popChase')
+    ok('the awakened shadow pulls the lair into the chase',
+        trackFor(lairAt(300, { dead: false, bornAt: 0 })) === 'popChase')
+    ok('the merge hands the lair back to the drip',
+        trackFor(lairAt(300, { dead: true, bornAt: 0, dieWhy: 'merge' })) === 'pop')
+    ok('a lair without its shadow keeps the drip', trackFor(lairAt(300, null)) === 'pop')
+    ok("the vizier's laugh still outranks the chase", trackFor(lairAt(300, { dead: false, bornAt: 0 }, {
+        guards: [{ dead: false, boss: true, room: 0, x: 100 }], p: { x: 150 },
+    })) === 'popJaffar')
+    ok('the end cards stay silent over the chase',
+        trackFor(lairAt(300, { dead: false, bornAt: 0 }, { status: 'won' })) === null &&
+        trackFor(lairAt(300, { dead: false, bornAt: 0 }, { status: 'lost' })) === null)
+    ok('the chase bed runs between the throne and the vizier',
+        MUSIC.popChase.step < MUSIC.popThrone.step && MUSIC.popChase.step > MUSIC.popJaffar.step)
+    // the canon is the bed's identity: the bass re-enacts the lead an octave
+    // down, one step late — the pin proves the design comment
+    const chase = MUSIC.popChase
+    let canon = chase.lead.length === chase.bass.length && chase.lead.length > 0
+    for (let i = 0; canon && i < chase.lead.length; i++) {
+        const prev = chase.lead[(i + chase.lead.length - 1) % chase.lead.length]
+        canon = chase.bass[i] === (prev === 0 ? 0 : prev - 12)
+    }
+    ok('the chase bass re-enacts the lead an octave down, one step late', canon)
     // the tempo ladder is wired for real: the shell climbs the step with the hour
     const here = dirname(fileURLToPath(import.meta.url))
     const idxSrc = readFileSync(join(here, '../src/games/PrinceOfPersiaEx/index.jsx'), 'utf8')

@@ -900,10 +900,11 @@ settle into the stone); restoring greens the suite.
   own bed (`music.js`: the dungeon drip for the middles, the throne bed for
   the last court), the vizier's bed woke with him (stage 5 slice 1:
   `trackFor`'s vizier law — `popJaffar` while Jaffar stands alive between the
-  prince and the door, the throne bed once he falls), and the hour's tempo
-  tightens the step as the sand runs out (`stepFor`). The bed ducks under the
-  sword clash (#7595's held layback). What's still ahead: a voice of its own
-  for the lair's chase.
+  prince and the door, the throne bed once he falls), the lair's chase woke
+  with the shadow (#8276: `trackFor`'s chase law — `popChase` while the
+  shadow hunts the merge court, its bass the lead re-enacted an octave down
+  one step late), and the hour's tempo tightens the step as the sand runs out
+  (`stepFor`). The bed ducks under the sword clash (#7595's held layback).
 - **The climb-over's corner sweep — CLOSED (#8221).** The tuck-and-swing
   landed: the body pulls in clear of the face, rises beside the column and
   swings over the corner above the stone — the ledge is never intersected

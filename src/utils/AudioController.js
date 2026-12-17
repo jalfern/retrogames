@@ -187,7 +187,7 @@ export const MUSIC = {
             38, 50, 38, 50, 38, 50, 38, 50, 38, 50, 38, 50, 38, 50, 38, 50,
         ],
     },
-    // PRINCE OF PERSIA — three original beds in the Hijaz mode (D Eb F# G A Bb C#),
+    // PRINCE OF PERSIA — four original beds in the Hijaz mode (D Eb F# G A Bb C#),
     // composed for this build. Silence stays the default voice of the dungeon:
     // these run under it, sparse and slow, with a darbuka pulse (1=dum 2=tek).
     // "THE DUNGEON" — drip-stone slow, wide rests, root pedal.
@@ -237,6 +237,34 @@ export const MUSIC = {
         perc: [
             1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 1,
             1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 1, 2, 1, 2, 1,
+        ],
+    },
+    // "THE SHADOW'S CHASE" — the lair's pursuit (#8276, gap PrinceOfPersiaEx#2):
+    // the throne's grandeur stripped to a run. The lead is the chase — a
+    // stepwise climb-and-fall, twice, with a cadence home; the bass is that
+    // same line an octave down, ONE STEP LATE: a canon in which the shadow
+    // re-enacts the prince's steps behind him, the lair's merge made audible.
+    // Darbuka drive (dum-tek-tek-dum), no rests to hide in. The 1989 original
+    // scores no chase at all — sound effects and silence only — so this is the
+    // build's own voice for the moment, designed from the vizier's "hunted"
+    // register minus his chromatic grind (#237).
+    popChase: {
+        step: 0.15,
+        lead: [
+            74, 75, 74, 71, 70, 69, 67, 66,
+            67, 66, 63, 62, 63, 66, 67, 69,
+            74, 75, 74, 71, 70, 69, 67, 66,
+            63, 62, 63, 66, 62, 0, 62, 0,
+        ],
+        bass: [
+            0, 62, 63, 62, 59, 58, 57, 55,
+            54, 55, 54, 51, 50, 51, 54, 55,
+            57, 62, 63, 62, 59, 58, 57, 55,
+            54, 51, 50, 51, 54, 50, 0, 50,
+        ],
+        perc: [
+            1, 2, 2, 1, 1, 2, 2, 1, 1, 2, 2, 1, 1, 2, 2, 2,
+            1, 2, 2, 1, 1, 2, 2, 1, 1, 2, 2, 1, 1, 2, 1, 2,
         ],
     },
     // OUT RUN radio — three ORIGINAL tunes composed for this build in the sunlit
