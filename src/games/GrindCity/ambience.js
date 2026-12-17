@@ -127,6 +127,11 @@ export const WALKERS = [
     { path: [[-47, -14], [-47, 6]], speed: 1.2, hue: 3 },
     { path: [[-8, 30], [24, 30]], speed: 1.6, hue: 4 },
     { path: [[-44, -40], [-16, -40]], speed: 1.3, hue: 5 },
+    // #8320 — three more rounds for the moving crowd, on the same wall-
+    // hugging lines the first six proved (bounds ±48, seated, doubling back)
+    { path: [[-36, -46], [-8, -46]], speed: 1.25, hue: 1 },
+    { path: [[-46, 12], [-46, 34]], speed: 1.35, hue: 3 },
+    { path: [[-28, 46], [0, 46]], speed: 1.45, hue: 5 },
 ]
 
 const segLen = (p) => Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1])
@@ -265,3 +270,126 @@ export const EAST_LOOK = {
     // the loading-dock aprons read oil-stained
     docks: { x0: 60, x1: 85, z0: 20, z1: 30, darken: 0.78 },
 }
+
+// ── #8320 — THE STREET WALL: shopfronts arced outside the ring road ─────────
+// The grey band between the road's outer edge and the tower ring was dead
+// ground: a real plaza's horizon is a street wall FIRST, towers behind it.
+// Low-rise commercial blocks (2–4 storeys), inward-facing, one facade style
+// each from the renderer's own makers, an awning and a sign band on most.
+// The east arc stays empty on purpose: that horizon belongs to the East
+// District (#7817 / #8284), not to this wall — the same law #8181 wrote for
+// the towers, applied to the street. Pure data: one hash, zero randomness.
+export const AWNING_HUES = [0xc4553b, 0x3b7fc4, 0x4aa06a, 0xd7a03c]
+export const SHOPFRONTS = Array.from({ length: 44 }, (_, i) => {
+    const a = (i / 44) * Math.PI * 2 + (fr(i, 51) - 0.5) * 0.1
+    if (Math.cos(a) * 67 > 50) return null   // the district owns the east horizon
+    return {
+        a,
+        r: 67 + fr(i, 53) * 2.5,
+        w: 6 + fr(i, 55) * 8,
+        h: 4.5 + Math.pow(fr(i, 57), 1.3) * 5,
+        dp: 4 + fr(i, 59) * 1.5,
+        style: Math.floor(fr(i, 61) * 3) % 3,
+        tint: 0.7 + fr(i, 63) * 0.28,
+        awning: fr(i, 65) < 0.72 ? Math.floor(fr(i, 67) * 4) % 4 : -1,
+        sign: fr(i, 69) < 0.6,
+        tone: fr(i, 71),
+    }
+}).filter(Boolean)
+
+// ── #8320 — street furniture: the verge and the plaza margin ────────────────
+// Trees, bins, benches, hydrants, news boxes and planters in two rings: the
+// planted verge between road and street wall, and a few planters/bins on the
+// plaza's own sidewalk margin (#7407's band) so the curb line is lived-in.
+// `r < 52` seats on the sidewalk plane, else the city floor — the renderer
+// reads the same switch.
+export const TREE_HUES = [0x4a7a3a, 0x5d8a44, 0x3a6a34, 0x6a9450]
+export const STREET_KIT = Array.from({ length: 64 }, (_, i) => {
+    const verge = fr(i, 81) < 0.68
+    const a = (i / 64) * Math.PI * 2 + (fr(i, 83) - 0.5) * 0.16
+    if (Math.cos(a) * 64 > 50) return null
+    const kinds = ['tree', 'bin', 'bench', 'hydrant', 'newsbox', 'planter']
+    return {
+        kind: kinds[Math.floor(fr(i, 85) * 6) % 6],
+        a,
+        r: verge ? 63.7 + fr(i, 87) * 0.6 : 50.1 + fr(i, 89) * 1.3,
+        ry: -a + (fr(i, 91) - 0.5) * 0.6,
+        hue: Math.floor(fr(i, 93) * 4) % 4,
+        s: 0.9 + fr(i, 95) * 0.25,
+    }
+}).filter(Boolean)
+
+// road-side lamps: the ring road's own light line, taller than the plaza's
+export const ROAD_LAMPS = Array.from({ length: 14 }, (_, i) => {
+    const a = (i / 14) * Math.PI * 2 + 0.13
+    if (Math.cos(a) * 64 > 50) return null
+    return { a, r: 63.9, h: 5.6 + fr(i, 97) * 0.8 }
+}).filter(Boolean)
+
+// ── #8320 — the far ring: skyline depth behind the first ────────────────────
+// A second, slimmer, hazier ring past the first (r 152–178, inside the city
+// floor's 180 and the sky dome's 260): the fog band does the rest. Flat
+// boxes, no machinery — depth, not detail.
+export const FAR_RING = Array.from({ length: 34 }, (_, i) => {
+    const a = (i / 34) * Math.PI * 2 + (fr(i, 101) - 0.5) * 0.3
+    return {
+        a,
+        r: 152 + fr(i, 103) * 26,
+        w: 10 + fr(i, 105) * 16,
+        dp: 8 + fr(i, 107) * 10,
+        h: 9 + Math.pow(fr(i, 109), 1.4) * 30,
+        tone: fr(i, 111),
+    }
+})
+
+// ── #8320 — STANDERS: people AT the line, not only on their rounds ──────────
+// The reference's pedestrians stand as well as walk: leaning on the curb,
+// watching a run, thumb in a pocket. Inside the walls (the walker law's own
+// ±48), seated on parkHeight like every other person. Pure idle math.
+export const STANDERS = [
+    { x: -45.5, z: -8, ry: Math.PI / 2, kind: 'lean' },
+    { x: -44, z: 22, ry: Math.PI * 0.75, kind: 'watch' },
+    { x: 45.5, z: -2, ry: -Math.PI / 2, kind: 'lean' },
+    { x: 44.5, z: 26, ry: -Math.PI * 0.7, kind: 'phone' },
+    { x: -12, z: 45.5, ry: Math.PI, kind: 'watch' },
+    { x: 16, z: 45, ry: Math.PI * 0.95, kind: 'lean' },
+    { x: -20, z: -45.5, ry: 0, kind: 'phone' },
+    { x: 24, z: -45, ry: 0.1, kind: 'watch' },
+]
+
+/** Pose of stander i at world time t: breathing, a slow weight shift, and a
+ *  head turn that widens for the watchers. Pure function of t. */
+export function standerPose(i, t) {
+    const s = STANDERS[i % STANDERS.length]
+    const ph = t * 1.7 + i * 2.9
+    return {
+        x: s.x,
+        z: s.z,
+        y: parkHeight(s.x, s.z),
+        ry: s.ry,
+        kind: s.kind,
+        breathe: Math.sin(ph) * 0.012,
+        shift: Math.sin(ph * 0.43 + 1.2) * 0.5 + 0.5,
+        headTurn: Math.sin(ph * 0.31 + i) * (s.kind === 'watch' ? 0.55 : 0.22),
+        lean: s.kind === 'lean' ? 0.16 : 0,
+    }
+}
+
+export const STANDER_LOOKS = STANDERS.map((s, i) => {
+    const pick = (salt, arr) => arr[Math.min(arr.length - 1, Math.floor(fr(i, salt) * arr.length))]
+    return {
+        skin: pick(121, SKIN_TONES),
+        shirt: LIFE_HUES[(i + 2) % LIFE_HUES.length],
+        pants: pick(122, PANT_HUES),
+        shoe: pick(124, SHOE_HUES),
+        hair: pick(125, HAIR_HUES),
+        hat: pick(123, HAT_KINDS),
+        hatHue: pick(126, HAT_HUES),
+        jacket: fr(i, 127) < 0.4 ? pick(128, JACKET_HUES) : null,
+        longSleeve: fr(i, 129) < 0.5,
+        height: 0.95 + fr(i, 130) * 0.13,
+        build: 0.92 + fr(i, 131) * 0.16,
+    }
+})
+
+
