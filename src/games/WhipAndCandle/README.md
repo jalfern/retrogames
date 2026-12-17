@@ -197,6 +197,24 @@ not from its siblings:
   the keeper's lash ends in a spiked ball in both the standing arc and the
   low sweep.
 
+### Stage-9 addendum — the Sovereign's body language (#8127, revises the page, reason: the landings and the crumble's dust)
+
+- **The landing is heard before it is seen.** Every landing of the Sovereign
+  — the fold-away's arrival in the next column of the BOSS_TP table, the
+  charge's end against the wall or its own ticks, the bare king's rise into
+  phase two — lands with weight: a seven-tick shake, a dead thud of boot on
+  stone (`bossland`: noise, a 150→52 Hz triangle, a 78 Hz square), a kick in
+  the pad. The dash's launch stays the whoosh (`bossetel`); the landing is
+  its answer.
+- **The crumble pays dust.** The king comes apart over BOSS_DEAD ticks; ash
+  (`#6a6470` / `#8a8490`) drifts off the failing body every fourth tick, and
+  when the pile forms (kk 0.8, `deadT` 48) a settling puff rings it low and
+  wide. The sprite's own ash and the opening burst are unchanged — the dust
+  is the room's breath under them.
+- **Presentation only.** Both laws are read by the shell off the sim's own
+  state — the transition and the `deadT` it already counts — so the audited
+  sim never learns it happened (the clock-voice precedent, #7887 item 1).
+
 ## Engine notes
 
 - **256×240**, drawn at the original's resolution with

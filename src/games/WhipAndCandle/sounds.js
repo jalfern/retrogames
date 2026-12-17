@@ -361,6 +361,15 @@ export const SFX = {
         { k: 'noise', d: 0.1, v: 0.05 },
         { k: 'sweep', f0: 240, f1: 720, d: 0.12, w: 'triangle', v: 0.04 },
     ],
+    // the Sovereign's landing (#8127 stage 9): the fold-away's arrival, the
+    // charge's end, the bare king's rise — a dead thud of boot on stone with
+    // the room's low body under it. Heavier than the bolt's snap, lighter
+    // than the crumble: a landing is weight, not ruin.
+    bossland: [
+        { k: 'noise', d: 0.07, v: 0.09 },
+        { k: 'sweep', f0: 150, f1: 52, d: 0.13, w: 'triangle', v: 0.08 },
+        { k: 'tone', f: 78, d: 0.1, w: 'square', v: 0.06 },
+    ],
     // the veil burns away: a curse sigh tearing open into a rising chime
     unveil: [
         { k: 'sweep', f0: 180, f1: 900, d: 0.4, w: 'sawtooth', v: 0.06 },

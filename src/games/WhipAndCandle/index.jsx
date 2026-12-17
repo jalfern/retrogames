@@ -67,6 +67,12 @@ const WhipAndCandleGame = () => {
         // sim never learns it happened.
         let clockLeft = -1
         let clockBeat = 0, clockSide = 0
+        // the Sovereign's body language (#8127 stage 9): bossPrev is the last
+        // boss state the shell saw (the landing is the transition); dustT the
+        // last crumble tick that paid dust. Presentation only — the audited
+        // sim never learns either happened (the clock-voice precedent).
+        let bossPrev = ''
+        let dustT = -1
         const banners = makeBanners()
         let parts = []
         let topScore = 0
@@ -102,6 +108,51 @@ const WhipAndCandleGame = () => {
                 clockBeat = 0
                 playSfx(clockSide ? 'clocktock' : 'clocktick')
                 clockSide ^= 1
+            }
+        }
+
+        // the Sovereign's body language (#8127 stage 9): the landing is a
+        // state transition the shell reads — vanish→emerge is the fold-away's
+        // arrival in the next column of the table, dash→recover2 the charge's
+        // end against the wall or its own ticks, unveil→stalk the bare king's
+        // rise into phase two. Each lands with weight: a shake, a thud, a
+        // kick in the pad. The crumble's dust rides the deadT the sim already
+        // counts: ash drifts off the failing body every fourth tick, and the
+        // pile's forming (kk 0.8, deadT 48) pays a settling puff low and
+        // wide. Presentation only; the audited sim never learns it happened.
+        const bossJuice = (s) => {
+            const b = s.boss
+            if (b.state !== bossPrev) {
+                if ((bossPrev === 'vanish' && b.state === 'emerge') ||
+                    (bossPrev === 'dash' && b.state === 'recover2') ||
+                    (bossPrev === 'unveil' && b.state === 'stalk')) {
+                    shake = 7
+                    rumble(200, 1)
+                    playSfx('bossland')
+                }
+                bossPrev = b.state
+            }
+            if (b.state === 'dead') {
+                if (b.deadT % 4 === 0 && b.deadT !== dustT) {
+                    dustT = b.deadT
+                    for (let i = 0; i < 3; i++) {
+                        const seed = b.deadT * 7 + i * 31
+                        parts.push({
+                            x: b.x - 8 + (seed % 17), y: b.y - 22 + ((seed * 3) % 18),
+                            vx: ((seed % 5) - 2) * 0.14, vy: -(0.15 + (seed % 3) * 0.12),
+                            ttl: 24 + (seed % 4) * 6, col: seed % 3 ? '#6a6470' : '#8a8490',
+                        })
+                    }
+                }
+                if (b.deadT === 48) {
+                    // the pile forms under the wash: dust settles around it
+                    for (let i = 0; i < 10; i++) {
+                        const a = (i / 10) * Math.PI * 2
+                        parts.push({ x: b.x + Math.cos(a) * 7, y: b.y - 3, vx: Math.cos(a) * 0.4, vy: -(0.2 + (i % 3) * 0.1), ttl: 28 + (i % 4) * 6, col: i % 2 ? '#6a6470' : '#9a94a0' })
+                    }
+                }
+            } else if (dustT !== -1) {
+                dustT = -1
             }
         }
 
@@ -434,6 +485,7 @@ const WhipAndCandleGame = () => {
                 setFinalInfo(null)
                 keys = { l: false, r: false, up: false, down: false, whip: false, jump: false }
                 shake = 0; flash = 0; payT = 0; parts = []; clearBanners(banners)
+                bossPrev = ''; dustT = -1
                 setSc('play')
                 audioController.startMusic(ROOM_BEDS[gs.room] || 'underground')
                 return
@@ -450,6 +502,8 @@ const WhipAndCandleGame = () => {
             shake = 0
             flash = 0
             payT = 0
+            bossPrev = ''
+            dustT = -1
             setFinalInfo(null)
             setSc('play')
             audioController.startMusic(ROOM_BEDS[gs.room] || 'underground')
@@ -530,6 +584,7 @@ const WhipAndCandleGame = () => {
                             })
                             handleEvents(gs, true)
                             clockVoice(gs)
+                            bossJuice(gs)
                         }
                         finish(gs)   // also catches an end set outside the loop (contract step)
                     }
@@ -638,6 +693,7 @@ const WhipAndCandleGame = () => {
                     contractSeed = seed >>> 0
                     gs = makeGame()
                     parts = []; clearBanners(banners); shake = 0; flash = 0
+                    bossPrev = ''; dustT = -1
                     keys = { l: false, r: false, up: false, down: false, whip: false, jump: false }
                     setSc('play')
                 },
