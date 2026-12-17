@@ -10,7 +10,7 @@
 // #8161 — the GATE: EAST_BOUND + DISTRICT_SEAT open the east branch's cards
 // onto the district's own ground and bound (the plaza's clamp and seat never
 // move — plaza runs stay byte-identical).
-import { groundHeightAt, groundGradAt, RAILS, LETTERS, lettersAt, GAP, BOUND, EAST_BOUND, DISTRICT_SEAT, PARK2, GEMS, GEM_PTS, SECRET, railClosest, railAt, railLen, overVoid } from './park.js'
+import { groundHeightAt, groundGradAt, RAILS, LETTERS, lettersAt, GAP, BOUND, EAST_BOUND, DISTRICT_SEAT, PARK2, PARK3, QUARRY_SEAT, QUARRY_BOUND, GEMS, GEM_PTS, SECRET, railClosest, railAt, railLen, overVoid } from './park.js'
 import { STAGES, OBJ_TARGETS, STAGE_BONUS, clampStage } from './levels.js'
 
 // #8161 — THE GATE LAW: the east branch's cards ride the merged world east to
@@ -18,7 +18,11 @@ import { STAGES, OBJ_TARGETS, STAGE_BONUS, clampStage } from './levels.js'
 // clamp (±BOUND — inside the seam, so the plaza never samples the district).
 // The stage is the pack's own field (slice 7), so the law survives resume;
 // junk stages fall back to the plaza through clampStage.
-const xHiOf = (stage) => (STAGES[clampStage(stage)].park === PARK2.key ? EAST_BOUND : BOUND)
+// #7770 — the law grows a third park: the quarry's cards ride east to the
+// quarry's own edge (PARK3.x1), past the tram corridor and into the pit.
+// One map, one lookup — the data lives with the field it gates (park.js).
+const X_HI_OF = { [PARK2.key]: EAST_BOUND, [PARK3.key]: QUARRY_BOUND }
+const xHiOf = (stage) => X_HI_OF[STAGES[clampStage(stage)].park] ?? BOUND
 
 export const G = 9.8 * 1.35     // game gravity (snappier than real) — #4316: exported so the
                                 // camera's landing projection is the SAME parabola land() rides
@@ -713,7 +717,13 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
     // ground — the district's drop-in seat on the roof butte where the 14 m
     // ramp lands. The plaza's cards keep the plaza's seat, byte-identical.
     // Same heading law both: +z, down the drop-in.
-    const seat = st.park === PARK2.key ? DISTRICT_SEAT : { x: 6, z: -31.5 }
+    // #7770 — the dispatch grows a third park: the quarry's cards drop on the
+    // pit's own north rim apron. One map, one lookup — the seats live with
+    // the fields they seat (park.js), the plaza's literal stays the fallback.
+    // (The map's name stays off the seat vocabulary the slice-69 law walls
+    // off in this file — physics pays nothing for seats.)
+    const DROPIN_OF = { [PARK2.key]: DISTRICT_SEAT, [PARK3.key]: QUARRY_SEAT }
+    const seat = DROPIN_OF[st.park] ?? { x: 6, z: -31.5 }
     const s = {
         seed, mode, tick: 0, score: 0, done: false, won: false,
         phase: 'menu',            // menu | play | tumble | over
