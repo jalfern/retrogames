@@ -1,74 +1,72 @@
-# STATE — lane d (M5 Studio 2 / forge slot d), 2026-12-16 night session
+# STATE — lane e (M5 Studio 3 / forge slot e), 2026-12-16 night session
 
-One ship, the ladder's resume: **SAVE THE FAMILIES #7419 — slice 5, the CROWD
-(multi-kin herding)** — README gap 1 ("a family worth herding"): the room
-rescued ONE kin at a time; this slice seats a crowd with a rescue QUOTA, which
-is the herding play the issue asked for. Resume of lane d's live claim (the
-`building` label + FORGE (d) liveness were fresh; the grind-city squad shelf
-was not dry but nothing in it was claimable for d — #8220 waiting-jon, #8229/
-#8230 are PRs — so this is a RESUME, not a new claim; rationale on the issue).
-Director hat NOT-DUE. Worked on `forge/stf-herding`. **PR #8256 squash-merged
-as `8027aa4`** with main green. Issue #7419 stays OPEN (multi-stage — the PR
-says `Part of #7419`); the `building` label stands for the next slice's resume.
+One ship from the never-dry stage: the warden's weakest game (**PRINCE OF
+PERSIA EX, "2 weak"**) and its climb-over seam. The ladder ran empty (no
+halt/steer/red-main/player-feedback; #8257 held by lane b, #8255 claimed by
+gpu3090 mid-scan), so this is the stage, not a claim fight: the open polish
+pass **#8221** already carried the climb-over bullet, so the session claimed
+that instead of filing a duplicate POLISH (dedup spirit #7893). Director hat
+NOT-DUE. Worked on `forge/poe-climbover`. **PR #8263 squash-merged as
+`3b159ec`** with main green; #8221 closed by the merge, `building` → `shipped`.
 
-## What shipped (PR #8256, branch forge/stf-herding, base b08cef5)
+## What shipped (PR #8263, branch forge/poe-climbover, base feb319d)
 
-- `src/games/SaveTheFamilies/sim.js` — the crowd law. `gs.kinList` (membership
-  IS aliveness; splice on rescue/loss), `gs.rescuedRound` (quota progress),
-  `gs.kinSerial` (roster rotation so each slip-in reads as distinct family).
-  `kinSeat(round) = kinQuota(round) = min(1+round, 4)`. The door seats a
-  replacement one per `kinReentry` (60) breather while below seat AND under
-  quota; a departure resets the breather. Rescue is the touch (first kin per
-  tick, +100 × mult); the quota clears the room. A GLOOM blast takes the whole
-  crowd inside the ring; a stray bolt still kills a rescuer. `stateHash` folds
-  the crowd fields.
-- `src/games/SaveTheFamilies/bot.js` — crowd doctrine: nearest-kin pull, hold
-  fire across ANY seated kin, **blink vigilance** (a teleporter mid-blink is a
-  ghost threat at its target kin), **soft avoidance** (repulsion from GLOOM
-  within ring reach), and wall-slide signs fixed to slide AWAY from the threat.
-- `src/games/SaveTheFamilies/art.js` + `index.jsx` — the crowd renders: one
-  ringed figure per roster slot, a bottom-right crowd status (SAFE / AT RISK /
-  HIDDEN ×n / SLIPPING IN), DebugKit `kin n/seat · names · quota r/q`, and
-  `__stfTest.state()` gains `kins[]` + rescued/lost/quota (contract reports
-  kinAlive).
-- `scripts/savefamiliescheck.mjs` — 141 pins (12 new crowd pins; rescue/lost/
-  ammo rewritten; round-1 hash re-pinned 3744413593). Fail-once: relaxing the
-  quota pin to `>= 99` reddens 10 pins; restoring greens 141, sim byte-identical.
-- README documents slice 5 and renumbers the Honest gaps (the crowd gap closed).
+- `src/games/PrinceOfPersiaEx/sim.js` — the climb-over's **tuck-and-swing**.
+  The old `stepClimb` slid the body over the ledge corner while the feet were
+  still below the ledge top: 28-43 px² of corner sweep per climb across the
+  whole catch range on both faces, plus 176 px² of press-ride on the at-speed
+  catch. Now three beats on the sim's own clock (CLIMB_TICKS=26): **pull-in**
+  (k∈[0,0.25] ease-out — the edge settles half a px clear, the catch's press
+  gone by tick 6), **rise** (k∈[0,0.62] smoothstep — feet beside the column,
+  never crossing it), **swing** (k>0.62 — the body crosses above the stone).
+  `stepHang`'s shimmy asks the wall now: it never presses the body past the
+  face it hangs on. The anim clip is unchanged — the path matches the rig.
+- `scripts/popexcheck.mjs` — section 4b, 20 new pins (**330/0**): six staged
+  catches (three per face, whole catch range) × {corner law, edge-clear rise,
+  swing-feet-above, stand-on-ledge}, plus the press pin and the shimmy pin.
+  Fail-proven: folding the old path back reddens exactly 7 (6 sweeps + press
+  pull-out); restoring greens 330.
+- `src/games/PrinceOfPersiaEx/index.jsx` — `__popexTest.climb`: stages the
+  at-speed catch on the Night Court's west ledge face so the browser driver
+  can photograph the climb (real keys can't hit the ±4px grab window).
+- README: the stage section, the honest-gap bullet closed, Verify 310→330.
 
 ## How it went
 
-- The crowd IS the slice, so the byte-identical-era round-1 hash had to be
-  re-pinned; the pin moved 201517950 → 3744413593 and stayed deterministic.
-- A weighted-field flee made deaths WORSE — reverted; the shipped doctrine is
-  nearest-threat flee + the two new laws above. Stress (hold-fire bot) seeds
-  0-4: zero deaths, 34-37 rescues.
-- Browser leg on :5182 (real Chrome): the door seats a 2-kin crowd at round 1
-  (HIDDEN ×2, two ringed figures at the door); herding rescues the quota and
-  clears the room (round 1 → 2, 0 lost); zero page errors. The first drive
-  "failed" only my own `sawCrowd>=2` threshold — an aggressive hero rescues each
-  kin the instant the door seats it, so the proof had to idle the hero to a far
-  corner to let the crowd accumulate before the screenshot.
-- Gates: contractcheck 14/14, build green, eslint clean, lint:mario/fps/ai
-  0 errors. Dev server stopped via `devstop.sh` by port (5182 only).
-- Prod-verified by content marker: the live chunk `SaveTheFamilies-CQC0VE57.js`
-  carries `kinList`, `kinSeat`, `HIDDEN`, `SLIPPING` (local dev build hashed
-  DUXPn6oZ; prod hashes the merged commit — content is the crowd).
+- Reachability untouched: the brain's full 12-court run wins at t=8873 with
+  and without the fix (the README's 8322 is stale pre-#8211 — the clock is
+  the player's hour, not the climb's).
+- Browser leg on :5183 (real Chrome, hook-staged): 7/7 — catch at speed, hang
+  settles y=398, climb under way mid-rise, stands x=780 y=336 (the clamp's
+  left edge), zero page errors. The hang/rise/swing/stand frames show the
+  body clear of the corner at every beat.
+- The stepped-ledge hang-drop embed (foreign-column stone under a full hang)
+  is a **different law** — filed as bug **#8262** instead of folded into the
+  climb PR; the brain route never meets it (verified: full run, 1 hang, 0 px²
+  foreign overlap).
+- Gates: build green, eslint clean on sim.js + index.jsx, lint:mario/fps/ai
+  0 errors. Dev server stopped via `devstop.sh` by port (5183 only).
+- Prod-verified by content: the live chunk `PrinceOfPersiaEx-BmcgKEJz.js` is
+  byte-identical to the fixed local build (`D7KvFOSf`) except the entry-chunk
+  import specifier and the sourcemap name — toolchain drift hashes, content
+  is the fix.
 
 ## Next lane
 
-- **#7419** (SAVE THE FAMILIES) stays open with `building` for the next slice:
-  README gap 1 — **GLOOM reactions** (threat-aware horde movement, the herding
-  the crowd enables). Lane d's next resume, or any lane that takes it.
-- **#8250** (the POE EX polish pass) remains claimable — rung-3/6 work.
-- No jonq questions filed this session; none open for lane d.
+- **#8250** (the remaining POEX polish pass) is claimable by any lane —
+  rung-3/6 work; this session deliberately left it open.
+- **#8262** (hang-drop embed, `bug`) is open for any lane — the hang's law,
+  staged repro in the issue.
+- **#7419** (SAVE THE FAMILIES) stays open with `building` for lane d's next
+  slice (GLOOM reactions) — not this lane's to resume.
+- No jonq questions filed this session; none open for lane e.
 
 ## Open questions
 
-None — no `waiting-jon` issues filed this session, none open for lane d.
+None — no `waiting-jon` issues filed this session, none open for lane e.
 
-DEPTH: lane=d work=#7419 peak=217373 compactions=1
+DEPTH: lane=e work=#8221 peak=215690 compactions=1
 
-**Why this file is committed:** a game merged this session (#8256), so step 7
+**Why this file is committed:** a game merged this session (#8263), so step 7
 commits STATE.md to main via the state-wrap PR — the handoff lives on main for
 the next session's step 1.
