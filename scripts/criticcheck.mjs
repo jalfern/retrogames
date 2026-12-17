@@ -908,7 +908,11 @@ async function sectionD() {
     }
     const gateMarker = (file, sha) => `CRITIC: REJECT (head ${headOid.slice(0, 7)})\nhead: ${headOid}\nstore: grind-city/verdicts/${headOid}/${file}\nsha256: ${sha}`
     const gateComments = (body) => fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify([{ body, createdAt: '2026-12-17T19:40:15Z', author_association: 'OWNER', user: { login: 'jalfern' } }]))
-    const gateRun = () => run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
+    // The gate must see the SAME store root the records were filed under —
+    // FORGE_SQUAD_STORE rides section D's local env (the judge children),
+    // not s.env; without it the gate falls back to $HOME/Dev/forge-squads
+    // and reads an empty sandbox store (every marker then looks unverifiable).
+    const gateRun = () => run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, { ...s.env, FORGE_SQUAD_STORE: storeRoot })
     const artSha = writeGateRec('verdict-artifact.json', { stamp: 'fixture', verdict: 'REJECT', headSha: headOid, pr: 4242, barReject: null, meta: { calls: 33, secs: 0, promptTokens: 0, completionTokens: 0, errors: 33 } })
     gateComments(gateMarker('verdict-artifact.json', artSha))
     const gArt = gateRun()
