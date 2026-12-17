@@ -466,6 +466,21 @@ const PrinceOfPersiaExGame = () => {
                     g.p.facing = -1
                     g.p.fallFrom = 300
                 },
+                // #8387: stage the thin-lip repro — a fall past the Night
+                // Court's floating lip (row 7 col 11, open air under it) with
+                // the prince pressing its west face (the audit's own staging;
+                // the sim does the rest — the browser driver watches the catch
+                // and the real-key climb-over onto the lip)
+                lip: () => {
+                    g.p.x = 11 * CFG.TILE - 14
+                    g.p.y = 200
+                    g.p.vx = 0
+                    g.p.vy = 2
+                    g.p.onGround = false
+                    g.p.state = 'fall'
+                    g.p.facing = 1
+                    g.p.fallFrom = 200
+                },
                 // stage the guard duel — the prince stands a stride from the
                 // post's guard (same staging the audit's scripted-duel pin uses)
                 duel: () => {
