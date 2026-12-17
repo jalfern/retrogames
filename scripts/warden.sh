@@ -666,8 +666,26 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
                 log "installed $ljob (lane $lid)"
                 ACTIONS+=("lane-installed:$lid")
             else
-                log "$ljob bootstrap failed"
-                rm -f "$HOME/Library/LaunchAgents/$ljob.plist"
+                # #8457: a stale `launchctl disable` on the label makes every
+                # bootstrap fail with I/O error 5, and from inside this loop
+                # that is indistinguishable from a missing plist — the lane
+                # stays dead forever (forge-b/e on the 2026-12-17 box, ~19 h).
+                # Nothing in the factory writes `disable`, so clear it once and
+                # retry; either way the log line says WHY it failed.
+                if launchctl print-disabled "gui/$(id -u)" 2>/dev/null | grep -q "\"$ljob\" => disabled"; then
+                    log "$ljob bootstrap failed: disabled in gui domain — enabling, retrying once"
+                    launchctl enable "gui/$(id -u)/$ljob" >> "$LOG" 2>&1
+                    if launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$ljob.plist" >> "$LOG" 2>&1; then
+                        log "installed $ljob (lane $lid) after clearing stale disable"
+                        ACTIONS+=("lane-installed:$lid")
+                    else
+                        log "$ljob bootstrap failed even after enable — see $LOG"
+                        rm -f "$HOME/Library/LaunchAgents/$ljob.plist"
+                    fi
+                else
+                    log "$ljob bootstrap failed (not a gui-domain disable; see $LOG)"
+                    rm -f "$HOME/Library/LaunchAgents/$ljob.plist"
+                fi
             fi
         else
             log "no $ljob.plist on origin/main (pre-step-2 main?)"
