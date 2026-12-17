@@ -9,6 +9,24 @@
 //   M3 — how often a normal line ends in a stall (baseline runs, one per
 //        level card that carries a frozen baseline).
 //
+// The amended bill (director pass 22, Jon's 07:59Z word on #7803 — the feel
+// reference clip's four targets, measured the same way):
+//
+//   T1 coast      — seconds from line speed (6.5) to HALF speed (3.25), no
+//                   input (the reference holds line speed 7+ s untouched);
+//                   rides M1's instrument (the half-speed crossing).
+//   T2 recover    — presses AND seconds from the stall floor back to line
+//                   speed; rides M2 (the held kick = one press; the tap
+//                   rhythms are counted, labelled).
+//   T3 line cost  — share of time a button is down and how many at once,
+//                   over the recorded streams (the reference: a little over
+//                   half the time once the line starts, usually direction +
+//                   one face button, seldom more than two); M4.
+//   T4 forgiveness — how late can a press be and still count (before a
+//                   landing, before reaching a rail); the reference idea is
+//                   THPS1's ~20-frame input buffer / wallride trigger; M5.
+//
+//
 // Node-first and headless: the sim is pure (sim.js + park.js, zero deps, zero
 // Math.random), and the baseline runs are the repo's OWN frozen pad streams
 // (scripts/lib/grindbaseline-streams.mjs — recorded headless in Node at seed 7
@@ -35,8 +53,8 @@
 // Run: npm run gcstall [--json]
 
 import { readFileSync } from 'node:fs'
-import { makeGame, step, stateOf, CRUISE_MIN, PUSH_CAP } from '../src/games/GrindCity/sim.js'
-import { parkHeight, gradAt } from '../src/games/GrindCity/park.js'
+import { makeGame, step, stateOf, CRUISE_MIN, PUSH_CAP, compressFresh, COMPRESS_HOLD, COMPRESS_FADE } from '../src/games/GrindCity/sim.js'
+import { parkHeight, gradAt, RAILS } from '../src/games/GrindCity/park.js'
 import { makeBot, botPad } from '../src/games/GrindCity/planner.js'
 import { makeSearchBot, searchPad } from '../src/games/GrindCity/search.js'
 import { CHARS, STREAMS } from './lib/grindbaseline-streams.mjs'
@@ -91,15 +109,19 @@ const seatFlat = (() => {
 
 // ---- M1: coast time, no input, from cruise ----------------------------------
 // Measured directly: the rider coasts on the re-seated flat until the crawl
-// floor takes them. Per-seed, then the band across seeds.
+// floor takes them. Per-seed, then the band across seeds. T1 rides the same
+// sweep at the HALF-speed cut (CRUISE/2 = 3.25 m/s — Jon's reference target).
+const HALF_AT = CRUISE / 2
 const coastToStall = (sd, v0) => {
     const s = flatGame(sd, v0)
+    let halfTicks = -1
     for (let t = 0; t < 60 * 240; t++) {          // 240 s cap — the law reaches the floor near 72–90 s
         step(s, {})
         reseated(s)
-        if (s.speed < STALL_AT) return { ticks: t + 1, secs: (t + 1) / 60, v0 }
+        if (halfTicks < 0 && s.speed < HALF_AT) halfTicks = t + 1
+        if (s.speed < STALL_AT) return { ticks: t + 1, secs: (t + 1) / 60, halfTicks, v0 }
     }
-    return { ticks: -1, secs: Infinity, v0 }
+    return { ticks: -1, secs: Infinity, halfTicks, v0 }
 }
 const retain1s = (sd, v0) => {                     // the slice-31 cross-check: 60 ticks of coast
     const s = flatGame(sd, v0)
@@ -111,6 +133,12 @@ const retain1s = (sd, v0) => {                     // the slice-31 cross-check: 
 // The sim's push is a HELD kick (B, continuous while held and under the cap),
 // so the honest unit is seconds of kick. From the crawl floor (2.2 = the stall
 // state) to cruise (6.5) and to the push cap's edge (PUSH_CAP − 0.1).
+// T2 (Jon's "how many PUSHES"): the held kick IS one press — the streams' own
+// kick style confirms it (the frozen runs hold B in 7–46-tick strokes, v12's
+// bar run mashes 1-tick taps). The tap rhythms below count presses the way a
+// player who taps instead of holding would pay: a press = H ticks held, then
+// R ticks released. The seconds are the rhythm-free number; the press count
+// rides the labelled rhythm.
 const pushTime = (sd, target) => {
     const s = flatGame(sd, CRUISE_MIN)
     for (let t = 0; t < 60 * 30; t++) {
@@ -119,6 +147,21 @@ const pushTime = (sd, target) => {
         if (s.speed >= target) return (t + 1) / 60
     }
     return Infinity
+}
+const pushTaps = (sd, target, H, R) => {
+    const s = flatGame(sd, CRUISE_MIN)
+    for (let c = 0; c < 4000; c++) {                 // 4000 cycles cap (~66 s at the 5 Hz rhythm)
+        for (let k = 0; k < H; k++) {
+            step(s, { b: true }); reseated(s)
+            // a press = one held stroke of H ticks: cycle c contributes H of them
+            if (s.speed >= target) return { presses: c * H + k + 1, secs: (c * (H + R) + k + 1) / 60 }
+        }
+        for (let k = 0; k < R; k++) {
+            step(s, {}); reseated(s)
+            if (s.speed >= target) return { presses: (c + 1) * H, secs: (c * (H + R) + H + k + 1) / 60 }
+        }
+    }
+    return { presses: -1, secs: Infinity }
 }
 
 // ---- M3: stall-termination over the frozen baseline runs ---------------------
@@ -207,10 +250,16 @@ const m1 = {}
 for (const v0 of [CRUISE, 8.0]) {
     const per = SEEDS.map((sd) => coastToStall(sd, v0))
     const secs = per.map((r) => r.secs)
+    const half = per.map((r) => r.halfTicks / 60)
     m1[v0] = {
         perSeedSecs: per.map((r) => +r.secs.toFixed(1)),
         secs: +(secs.reduce((a, b) => a + b, 0) / secs.length).toFixed(1),
         seedInvariant: Math.max(...secs) - Math.min(...secs) < 0.2,
+        // T1 — the half-speed cut (3.25 m/s): the reference's "holds line
+        // speed" question, in our own seconds.
+        halfAt: HALF_AT,
+        perSeedHalfSecs: half.map((v) => +v.toFixed(1)),
+        halfSecs: +(half.reduce((a, b) => a + b, 0) / half.length).toFixed(1),
     }
 }
 const retain = SEEDS.map((sd) => +retain1s(sd, CRUISE).toFixed(4))
@@ -218,10 +267,19 @@ const retain = SEEDS.map((sd) => +retain1s(sd, CRUISE).toFixed(4))
 const m2 = {}
 for (const [label, target] of [['toCruise6.5', CRUISE], ['toCapEdge', PUSH_CAP - 0.1]]) {
     const per = SEEDS.map((sd) => pushTime(sd, target))
+    // T2 — the held kick is ONE press; the tap rhythms count the presses a
+    // tapper pays (labelled: the count rides the rhythm, the seconds don't).
+    const tapsV12 = SEEDS.map((sd) => pushTaps(sd, target, 1, 1))   // the streams' own 1-tick tap (v12's bar-run style)
+    const taps5hz = SEEDS.map((sd) => pushTaps(sd, target, 6, 6))   // a steady 5-press-per-second rhythm
     m2[label] = {
         target, perSeedSecs: per.map((v) => +v.toFixed(2)),
         secs: +(per.reduce((a, b) => a + b, 0) / per.length).toFixed(2),
         seedInvariant: Math.max(...per) - Math.min(...per) < 0.15,
+        heldPresses: 1,
+        taps: {
+            v12: { rhythm: '1-tick tap / 1-tick rest (the frozen streams\' own tap style)', presses: tapsV12.map((r) => r.presses), secs: +(tapsV12.reduce((a, r) => a + r.secs, 0) / tapsV12.length).toFixed(2) },
+            steady5hz: { rhythm: '6-tick press / 6-tick rest (~5 presses/s)', presses: taps5hz.map((r) => r.presses), secs: +(taps5hz.reduce((a, r) => a + r.secs, 0) / taps5hz.length).toFixed(2) },
+        },
     }
 }
 
@@ -242,9 +300,121 @@ const m3Search = (() => {
     return { id: 'searcher', ...closedRun(0, (g) => searchPad(g, sb)) }
 })()
 
+// ---- M4: line cost — the recorded lines' own input share (T3) -----------------
+// Jon's feel reference (CLIPS.md, sampled by eye at 4 Hz): once a line starts,
+// a button is held a little over half the time (55–60%), usually a direction
+// plus one face button, seldom more than two at once. The frozen streams hold
+// EVERY input tick at 60 Hz, so ours is counted exactly, not sampled. Honest
+// label: the streams are the repo's hand-crafted witness pads, not human play —
+// the share is a floor, not a census. Physics-independent: the same text feeds
+// the same sim on any commit, so this measures the recorded pads, not the roll
+// law (before = after by construction; the label says so).
+const runCost = (run) => {
+    const pat = STREAMS[run.stream]
+    const g = makeGame(run.seed, 'run', run.stage)
+    g.phase = 'play'
+    let playTicks = 0, downTicks = 0
+    const hist = [0, 0, 0, 0]                     // 0, 1, 2, 3+ buttons down
+    for (let t = 0; t < run.ticks; t++) {
+        const p = padAt(pat, t)
+        step(g, p)
+        if (g.phase !== 'play') break
+        playTicks++
+        const n = (p.left ? 1 : 0) + (p.right ? 1 : 0) + (p.up ? 1 : 0) + (p.down ? 1 : 0) + (p.a ? 1 : 0) + (p.b ? 1 : 0)
+        if (n > 0) downTicks++
+        hist[Math.min(3, n)]++
+    }
+    return {
+        id: run.id, stream: run.stream, playTicks,
+        downShare: +(downTicks / playTicks).toFixed(3),
+        histShare: hist.map((h) => +(h / playTicks).toFixed(3)),
+    }
+}
+const m4 = RUNS.map(runCost)
+
+// ---- M5: forgiveness — how late can a press still count (T4) ------------------
+// The reference idea (THPS1 mechanics guide, via the director's mapping): an
+// input buffer and a ~20-frame wallride trigger window. Three windows live in
+// our sim, measured here — not read off constants:
+//   F1 the landing grace: a manual press within MANUAL_GRACE of touchdown
+//      still counts (sweep the press lateness; the window is measured, and the
+//      armed manualT is read off the state as the cross-check).
+//   F2 the rail latch: the trigger is PRESS-FREE — the rail catches a
+//      descending rider inside GRIND_LL/GRIND_DY with |along| >= 1.6 (sweep
+//      the offset and the gates; the window in metres/frames is measured).
+//   F3 the stomp press: the optional ↓ at the bite is priced by hold age —
+//      COMPRESS_HOLD full, COMPRESS_FADE linear to zero (compressFresh is the
+//      sim's own exported law; the live vt trace below proves the bite pays
+//      it).
+const graceRun = (sd, d) => {
+    // ollie on the proven flat (pure vertical: x/z re-seated, y/vy/air free),
+    // then press a for ONE tick at landed + d; the manual must start on it.
+    const s = flatGame(sd, CRUISE)
+    step(s, { a: true })
+    if (!s.air) throw new Error('gcstall M5: the ollie never left the ground — the instrument moved')
+    let landed = -1
+    for (let t = 1; t < 60 * 30; t++) {
+        step(s, {})
+        s.x = ANCHOR.x; s.z = ANCHOR.z
+        if (s.grind) throw new Error('gcstall M5: the anchor latched a rail mid-flight — the instrument moved')
+        if (!s.air) { landed = t; break }
+    }
+    if (landed < 0) throw new Error('gcstall M5: the rider never landed')
+    const armed = s.manualT                       // the grace the sim armed at land()
+    for (let t = 1; t <= d; t++) {
+        step(s, t === d ? { a: true } : {})
+        s.x = ANCHOR.x; s.z = ANCHOR.z
+    }
+    return { manual: !!s.manual, armed }
+}
+const m5f1 = SEEDS.map((sd) => {
+    let maxD = 0, armed = null
+    for (let d = 1; d <= 24; d++) {
+        const r = graceRun(sd, d)
+        if (armed === null) armed = r.armed
+        if (r.manual) maxD = d
+    }
+    return { seed: sd, windowFrames: maxD, windowSecs: +(maxD / 60).toFixed(3), armedGrace: armed }
+})
+const latchSeat = (sd, d, opts = {}) => {
+    // airborne, offset d m perpendicular from the plaza rail's midpoint,
+    // descending, riding ALONG the rail — the seat tryLatch's own gates read
+    const g = makeGame(sd, 'run')
+    g.phase = 'play'
+    const r = RAILS.find((rr) => rr.id === 'plaza')
+    const mx = (r.ax + r.bx) / 2, mz = (r.az + r.bz) / 2, my = (r.ay + r.by) / 2
+    const L = Math.hypot(r.bx - r.ax, r.bz - r.az)
+    const dx = (r.bx - r.ax) / L, dz = (r.bz - r.az) / L
+    g.x = mx + d * -dz; g.z = mz + d * dx; g.y = my + (opts.dy ?? 0.25)
+    g.heading = Math.atan2(dz, dx)
+    g.speed = opts.speed ?? CRUISE; g.vy = opts.vy ?? -0.3; g.air = true
+    if (opts.cAge !== undefined) g.cAge = opts.cAge
+    step(g, opts.down ? { down: true } : {})
+    return g.grind ? { latched: true, vt: +g.grind.vt.toFixed(3) } : { latched: false }
+}
+const m5f2 = (() => {
+    const sweep = [0.3, 0.5, 0.59, 0.61, 0.7, 0.9].map((d) => ({ d, latched: latchSeat(7, d).latched }))
+    const maxLatched = Math.max(...sweep.filter((r) => r.latched).map((r) => r.d))
+    const gates = {
+        rising: latchSeat(7, 0.3, { vy: 1.5 }).latched,       // the gate reads the POST-GRAVITY vy: a rising rider (1.5 − G/60 > 0.6) is refused — the latch waits for the descent
+        tooHigh: latchSeat(7, 0.3, { dy: 0.5 }).latched,      // over the 0.42 m vertical tolerance
+        tooSlow: latchSeat(7, 0.3, { speed: 1.5 }).latched,   // |along| < 1.6 — no ride to catch
+    }
+    return { sweep, maxLatchedM: maxLatched, gates }
+})()
+const m5f3 = (() => {
+    const ages = [0, 0.1, 0.25, 0.35, 0.45, 0.55, 0.7]
+    const bare = latchSeat(7, 0.3, { down: false })
+    const rows = ages.map((age) => ({
+        age, fresh: +compressFresh(age).toFixed(3),
+        vt: latchSeat(7, 0.3, { down: true, cAge: age }).vt,
+    }))
+    return { bareVt: bare.vt, rows, holdS: COMPRESS_HOLD, fadeS: COMPRESS_FADE }
+})()
+
 // ---- report -------------------------------------------------------------------
 if (JSON_OUT) {
-    console.log(JSON.stringify({ anchorFlatnessGm: +seatFlat.toFixed(4), cruise: CRUISE, stallAt: +STALL_AT.toFixed(3), cruiseMin: CRUISE_MIN, pushCap: PUSH_CAP, m1Coast: m1, retain1sFromCruise: retain, m2Push: m2, m3Runs: m3, m3StalledEnds: stalled.length, m3Total: m3.length, m3Drifted: drifted.length, m3bPlazaCards: m3b, m3bSearcher: m3Search }, null, 2))
+    console.log(JSON.stringify({ anchorFlatnessGm: +seatFlat.toFixed(4), cruise: CRUISE, stallAt: +STALL_AT.toFixed(3), cruiseMin: CRUISE_MIN, pushCap: PUSH_CAP, m1Coast: m1, retain1sFromCruise: retain, m2Push: m2, m3Runs: m3, m3StalledEnds: stalled.length, m3Total: m3.length, m3Drifted: drifted.length, m3bPlazaCards: m3b, m3bSearcher: m3Search, m4LineCost: m4, m5Forgiveness: { landingGrace: m5f1, railLatch: m5f2, stompCompress: m5f3 } }, null, 2))
     process.exit(0)
 }
 
@@ -253,12 +423,14 @@ console.log(`\nM1 COAST — no input, from the re-seated dead-flat stretch until
 for (const v0 of [CRUISE, 8.0]) {
     const r = m1[v0]
     console.log(`  from ${v0} m/s: ${r.secs}s to stall  (per seed ${r.perSeedSecs.join(', ')}; seed-invariant ${r.seedInvariant ? 'yes' : 'NO'})`)
+    console.log(`  T1 half-speed cut (${r.halfAt} m/s): ${r.halfSecs}s  (per seed ${r.perSeedHalfSecs.join(', ')})`)
 }
 console.log(`  1 s retention at cruise ${CRUISE}: ${retain.join(', ')}  (slice-31's law: 98.5% ±0.1)`)
 console.log(`\nM2 PUSH — held kick (B) from the stall floor (${CRUISE_MIN} m/s):`)
 for (const label of ['toCruise6.5', 'toCapEdge']) {
     const r = m2[label]
-    console.log(`  stall → ${r.target} m/s: ${r.secs}s  (per seed ${r.perSeedSecs.join(', ')}; seed-invariant ${r.seedInvariant ? 'yes' : 'NO'})`)
+    console.log(`  stall → ${r.target} m/s: ${r.secs}s = ${r.heldPresses} press (held)  (per seed ${r.perSeedSecs.join(', ')}; seed-invariant ${r.seedInvariant ? 'yes' : 'NO'})`)
+    console.log(`  T2 taps: 1-tick tap → ${r.taps.v12.presses.join('/')} presses, ${r.taps.v12.secs}s | 5 Hz rhythm → ${r.taps.steady5hz.presses.join('/')} presses, ${r.taps.steady5hz.secs}s`)
 }
 console.log(`\nM3 STALL-RATE — the frozen baseline runs replayed in Node (terminal = last play tick):`)
 for (const r of m3) {
@@ -272,3 +444,24 @@ for (const r of m3b) {
 console.log(`  searcher (stage 0):     ticks ${String(m3Search.ticks).padStart(4)}  score ${String(m3Search.score).padStart(6)}  ${m3Search.won ? 'WON' : m3Search.done ? 'done' : 'TIMEOUT'}  end ${String(m3Search.endSpeed).padStart(5)}  ${m3Search.endsStalled ? 'ENDS STALLED' : 'flows'}  floor ${(m3Search.floorFrac * 100).toFixed(1)}%`)
 const closedStalled = [...m3b, m3Search].filter((r) => r.endsStalled).length
 console.log(`  ${closedStalled}/${m3b.length + 1} closed-loop runs end in a stall; all ${m3b.filter((r) => r.won).length}/6 plaza witness runs won: ${m3b.every((r) => r.won) ? 'yes' : 'NO'}; searcher won: ${m3Search.won ? 'yes' : 'NO'}`)
+console.log(`\nM4 LINE COST (T3) — the frozen witness pads, counted at 60 Hz (hand-crafted pads: a floor, not a census; physics-independent):`)
+for (const r of m4) {
+    console.log(`  ${r.id.padEnd(7)} down ${(r.downShare * 100).toFixed(1)}% of ${r.playTicks} play ticks  (0/1/2/3+: ${(r.histShare.map((h) => (h * 100).toFixed(0)).join('/'))}%)`)
+}
+const meanDown = m4.reduce((a, r) => a + r.downShare, 0) / m4.length
+// the reference compares AMONG the down ticks: 1 button, 2, 3+ at once
+const among = m4.map((r) => (r.downShare > 0 ? [r.histShare[1] / r.downShare, r.histShare[2] / r.downShare, r.histShare[3] / r.downShare] : [0, 0, 0]))
+const meanAmong = (i) => among.reduce((a, v) => a + v[i], 0) / among.length
+console.log(`  mean down-share ${(meanDown * 100).toFixed(1)}% (the reference: 55–60% by eye); among the down ticks: 1 button ${(meanAmong(0) * 100).toFixed(0)}%, 2 buttons ${(meanAmong(1) * 100).toFixed(0)}%, 3+ ${(meanAmong(2) * 100).toFixed(0)}% (the reference: "usually direction + one face button, seldom more than two")`)
+console.log(`\nM5 FORGIVENESS (T4) — how late can a press still count (the reference idea: THPS1's ~20-frame buffer / wallride trigger):`)
+for (const r of m5f1) {
+    console.log(`  F1 landing grace (seed ${r.seed}): ${r.windowFrames} frames (${r.windowSecs}s) — a manual press this late after touchdown still counts; the sim armed ${r.armedGrace}s (MANUAL_GRACE)`)
+}
+const f1w = m5f1[0].windowFrames
+console.log(`  F1 window: ${f1w} frames = ${(f1w / 20).toFixed(2)}× the reference's 20-frame idea`)
+console.log(`  F2 rail latch: PRESS-FREE — the sweep latches out to ${m5f2.maxLatchedM} m of offset (GRIND_LL's own radius); at cruise that is ${(m5f2.maxLatchedM / CRUISE * 60).toFixed(1)} frames of catch, but no press is ever needed. Gates hold: rising vy ${m5f2.gates.rising ? 'LATCHES (law moved!)' : 'does not latch'}, 0.5 m high ${m5f2.gates.tooHigh ? 'LATCHES (law moved!)' : 'does not latch'}, 1.5 m/s ${m5f2.gates.tooSlow ? 'LATCHES (law moved!)' : 'does not latch'}`)
+console.log(`  F3 stomp press (the optional ↓ at the bite): bare vt ${m5f3.bareVt}; held-age freshness:`)
+for (const r of m5f3.rows) {
+    console.log(`     age ${r.age.toFixed(2)}s → fresh ${r.fresh} → vt ${r.vt}`)
+}
+console.log(`     window: full refund to ${m5f3.holdS}s (COMPRESS_HOLD), gone by ${m5f3.holdS + m5f3.fadeS}s (${((m5f3.holdS + m5f3.fadeS) * 60).toFixed(0)} frames) — ${((m5f3.holdS + m5f3.fadeS) * 60 / 20).toFixed(1)}× the reference's 20-frame idea`)
