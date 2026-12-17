@@ -19,7 +19,9 @@ let COLS: [Double] = [-26, -22, -19, -16, -13, -11, -9, -7, -5.5, -4.2, -3.2, -2
 let ROW_BACK = -12
 
 @inline(__always) func hash(_ n: Double) -> Double { let v = jsSin(n * 12.9898) * 43758.5453; return v - v.rounded(.down) }
+#if canImport(SSXCore) // the app compiles both folders as one module: SSXCore's own smooth01 serves
 @inline(__always) func smooth01(_ t: Double) -> Double { let u = max(0, min(1, t)); return u * u * (3 - 2 * u) }
+#endif
 @inline(__always) func clamp255(_ v: Double) -> Double { max(0, min(255, v)) }
 
 public struct Theme {

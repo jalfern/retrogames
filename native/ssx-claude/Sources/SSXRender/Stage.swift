@@ -59,7 +59,7 @@ public struct SSXHeld: Equatable {
 public enum SSXKey { case left, right, confirm, escape, digit2, digit3, pause, watch, other }
 
 /// What the HUD shows, refreshed by syncHud (~15 Hz, as the web throttles it)
-public struct SSXHud {
+public struct SSXHud: Equatable {
     public var score = "0", mult = "x1", multOn = false
     public var meter = 0.0, meterFull = 0.0
     public var speed = "0", rank = "P1/6", heat = "", clock = "0:00.00"
@@ -125,7 +125,8 @@ public final class SSXStage {
     /// native quality beyond the web (never used by the parity gate)
     public var shadowMapSize = 1024.0
 
-    var riderSel = 0, pendingMode = "race"
+    var riderSel = 0
+    public private(set) var pendingMode = "race"
     var warmupDone = false, warmShown = false
     var heatEndSig = ""
     var nowMs = 0.0, overAt = 0.0, lastHud = -1000.0

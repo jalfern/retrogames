@@ -1,0 +1,14 @@
+{ "size": [960, 540], "dt": 16.668, "scenes": [
+  { "name": "vista", "script": [ {"frames": 60} ] },
+  { "name": "chase", "script": [ {"frames": 420} ] },
+  { "name": "later", "script": [ {"frames": 1200} ] },
+  { "name": "lower", "script": [ {"frames": 4000} ] },
+  { "name": "heat2", "script": [ {"frames": 6000} ] },
+  { "name": "heat3", "script": [ {"frames": 9000} ] },
+  { "name": "backcountry", "seed": 1, "script": [ {"key": "Space"}, {"frames": 5}, {"key": "Space"}, {"frames": 900} ] },
+  { "name": "crouch", "script": [ {"key": "Space"}, {"frames": 5}, {"key": "Space"}, {"frames": 520}, {"hold": ["Space"]}, {"frames": 30} ] },
+  { "name": "tuck", "script": [ {"key": "Space"}, {"frames": 5}, {"key": "Space"}, {"frames": 520}, {"hold": ["ArrowUp", "ArrowLeft"]}, {"frames": 30} ] },
+  { "name": "air", "script": [ {"key": "Space"}, {"frames": 5}, {"key": "Space"}, {"frames": 520}, {"hold": ["Space"]}, {"frames": 40}, {"hold": []}, {"frames": 14} ] },
+  { "name": "grab", "script": [ {"key": "Space"}, {"frames": 5}, {"key": "Space"}, {"frames": 520}, {"hold": ["Space"]}, {"frames": 40}, {"hold": ["KeyX"]}, {"frames": 22} ] },
+  { "name": "tumble", "script": [ {"key": "Space"}, {"frames": 5}, {"key": "Space"}, {"frames": 520}, {"hold": ["Space"]}, {"frames": 40}, {"hold": ["KeyX", "KeyZ"]}, {"frames": 75} ] }
+] }
