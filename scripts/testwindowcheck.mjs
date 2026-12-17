@@ -10,7 +10,7 @@
 // lane ids no real session can ever match (the drain's pgrep is safe here).
 // NO ssh, NO network, NO real machine, NO real lane is touched.
 //
-// It proves three things (the harness law, platform shape):
+// It proves four things (the harness law, platform shape):
 //   BOOTS   — every subcommand answers; empty state fails open (nobody out).
 //   RULES   — refuse-if-it-does-not-fit (all three item-4 conditions),
 //             one machine at a time, the M3-Studio-last order gate, one
@@ -19,6 +19,10 @@
 //             the restore that puts back the SNAPSHOT, a failed restore that
 //             alarms instead of closing silent, and the wiring pins across
 //             warden.sh / forge / forge.sh / forge-qa.sh.
+//   MEASURES — measurement at real depth (#8348 stage 2): the lanes' own
+//             recorded prompt peaks (depth.mjs's ledger), the last-day
+//             window, the LANES.md alias map, cap stress, honest-empty,
+//             and the baseline the record carries as its numbers before.
 //   WINS    — the full lifecycle: start → drain → apply → SIGKILL the
 //             experiment halfway → the warden's tick restores (killed
 //             midway) → the lane is BACK → a real lane session completing
@@ -110,7 +114,10 @@ const rdRecords = (dir) => {
     try { return readFileSync(join(dir, 'records.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) } catch { return [] }
 }
 function tw(dir, args) {
-    const r = spawnSync(process.execPath, [BIN, ...args, '--registry', join(dir, 'registry.json'), '--state', join(dir, 'state.json'), '--record', join(dir, 'records.jsonl'), '--log-dir', dir], { encoding: 'utf8', timeout: 60000 })
+    // --depth-log keeps every invocation hermetic: the sandbox owns the depth
+    // log, so measurement never reads the real /tmp/forge/depth.jsonl (#8348
+    // stage 2 — a missing fixture log answers honest-empty, law 5).
+    const r = spawnSync(process.execPath, [BIN, ...args, '--registry', join(dir, 'registry.json'), '--state', join(dir, 'state.json'), '--record', join(dir, 'records.jsonl'), '--log-dir', dir, '--depth-log', join(dir, 'depth.jsonl')], { encoding: 'utf8', timeout: 60000 })
     return { rc: r.status ?? -1, out: (r.stdout || '') + (r.stderr || '') }
 }
 function writeState(dir, mutate) {
@@ -168,6 +175,8 @@ try {
         ok(h.rc === 0 && /no windows recorded/.test(h.out), 'history on no records')
         const bad = tw(dir, ['nonsense'])
         ok(bad.rc === 2, 'unknown subcommand: usage, rc 2')
+        const ms = tw(dir, ['measure', 'sandbox'])
+        ok(ms.rc === 0 && /could not be read/.test(ms.out) && /zx: n=0/.test(ms.out), 'measure on no depth log: honest-empty, rc 0, nothing invented', ms.out.slice(0, 120))
         rmSync(reg) // the registry path is per-sandbox; cleanup covers the dir
     }
 
@@ -239,6 +248,13 @@ try {
     {
         const dir = mkSandbox()
         sandboxRegistry(dir)
+        // Measurement at real depth (#8348 stage 2): the sandbox's own depth
+        // fixture — the record's "numbers before" must carry the real peaks.
+        const fxNow = Date.now()
+        writeFileSync(join(dir, 'depth.jsonl'), [
+            JSON.stringify({ ts: new Date(fxNow - 3600e3).toISOString(), lane: 'zx', peak: 150000, issue: 1, game: 'X' }),
+            JSON.stringify({ ts: new Date(fxNow - 7200e3).toISOString(), lane: 'zy', peak: 90000 }),
+        ].join('\n') + '\n')
         const st = tw(dir, ['start', 'sandbox', '--experiment', 'sandbox-ctx', '--minutes', '30'])
         ok(st.rc === 0 && /WINDOW/.test(st.out) && /DRAIN: zx, zy out/.test(st.out), 'start: window opened, drain announced')
         const w0 = trackRunner(dir)
@@ -279,6 +295,8 @@ try {
         ok(recs.length === 1, 'exactly one record written at the close')
         const r = recs[0] || {}
         ok(r.proven === true && r.killedMidway === true && r.machine === 'sandbox' && /restored\+proven/.test(r.verdict), 'record: proven, killed midway, one per window', JSON.stringify(r).slice(0, 140))
+        const db = r.depthBaseline
+        ok(db && db.machine === 'sandbox' && db.perLane?.find((x) => x.lane === 'zx')?.med === 150000 && db.perLane?.find((x) => x.lane === 'zy')?.n === 1, 'record carries the real-depth baseline — the numbers before', JSON.stringify(db).slice(0, 160))
         ok(rdState(dir).windows.length === 0, 'state: window closed after proof')
         const h = tw(dir, ['history'])
         ok(/sandbox-ctx/.test(h.out) && /\[proven\]/.test(h.out), 'history shows the record')
@@ -401,6 +419,74 @@ try {
         const ctx = reg.experiments.find((e) => e.id === 'ctx-256k-vs-200k')
         ok(ctx && ctx.machine === 'm5mini' && ctx.value === 200000, 'the fixed experiment: context cap 256K vs 200K on the M5 mini')
         ok(reg.stateFile?.startsWith('/tmp/forge/') && reg.recordFile?.startsWith('/tmp/forge/'), 'state + records live under /tmp/forge (runtime, never committed)')
+    }
+
+    // === S10 — measurement at real depth (#8348 "Measure at the depth the lanes really run") ====
+    console.log('S10. measurement at real depth')
+    {
+        const M = await import('./lib/testwindow-measure.mjs')
+        // Pins: the depth-log contract and the alias map come from the repo's own sources.
+        const depthSrc = readFileSync(join(HERE, 'depth.mjs'), 'utf8')
+        ok(M.DEPTH_LOG_DEFAULT === '/tmp/forge/depth.jsonl' && depthSrc.includes(M.DEPTH_LOG_DEFAULT), "the depth-log contract is depth.mjs's own (path pinned)")
+        const lanesDoc = readFileSync(join(HERE, 'LANES.md'), 'utf8')
+        ok(lanesDoc.includes('forge-qa') && lanesDoc.includes('pc3090-1'), "the alias map's ids come from LANES.md's own table")
+        ok(M.canonicalLane('forge-qa') === 'mini' && M.canonicalLane('mini') === 'mini', 'forge-qa is mini (the LANES.md job name)')
+        ok(M.canonicalLane('pc3090-1') === 'gpu3090' && M.canonicalLane('qa') === null, 'pc3090-1 is gpu3090; an unknown id is never guessed into a lane')
+        // Parse: malformed is counted, never silent.
+        const parsed = M.parseDepthLog([
+            JSON.stringify({ ts: new Date().toISOString(), lane: 'mini', peak: 100 }),
+            'not json',
+            JSON.stringify({ ts: 'nope', lane: 'mini', peak: 1 }),
+            JSON.stringify({ ts: new Date().toISOString(), lane: 'mini' }),
+            '',
+        ].join('\n'))
+        ok(parsed.entries.length === 1 && parsed.malformed === 3, 'parse: good entry kept, malformed counted', JSON.stringify({ e: parsed.entries.length, m: parsed.malformed }))
+        // Window + stats + stress on fixtures: the 30h-old entry must NOT count.
+        const nowMs = Date.now()
+        const iso = (msAgo) => new Date(nowMs - msAgo).toISOString()
+        const entries = M.parseDepthLog([
+            JSON.stringify({ ts: iso(3600e3), lane: 'mini', peak: 100000 }),
+            JSON.stringify({ ts: iso(2 * 3600e3), lane: 'mini', peak: 190000 }),
+            JSON.stringify({ ts: iso(3 * 3600e3), lane: 'forge-qa', peak: 300000 }),
+            JSON.stringify({ ts: iso(30 * 3600e3), lane: 'mini', peak: 999999 }),
+            JSON.stringify({ ts: iso(4 * 3600e3), lane: 'zzz', peak: 5000 }),
+        ].join('\n'))
+        const lanes = ['mini', 'mini2']
+        const stats = M.depthForLanes(entries.entries, lanes, { nowMs, days: 1 })
+        const mini = stats.perLane.find((x) => x.lane === 'mini')
+        ok(mini.n === 3 && mini.med === 190000 && mini.max === 300000, 'window: last day only, alias folded in (n=3 med=190000 max=300000)', JSON.stringify(mini))
+        ok(stats.perLane.find((x) => x.lane === 'mini2').n === 0, 'a lane with no records says n=0 — borrows nothing')
+        ok(stats.unmatched.length === 1 && stats.unmatched[0].lane === 'zzz', 'unmatched id reported, never dropped')
+        const stress = M.capStress(entries.entries, lanes, { cap: 200000, nowMs, days: 1 })
+        ok(stress.over === 1 && stress.near === 1 && stress.maxPeak === 300000 && stress.headroomPct === -50, 'cap stress: over=1 near=1 headroom=-50%', JSON.stringify(stress))
+        // Bin level: the CLI on a sandbox with its own fixture log.
+        const dir = mkSandbox()
+        sandboxRegistry(dir, { machines: [{ id: 'sandbox', name: 'Sandbox', host: 'localhost', lanes: ['mini', 'mini2'], totalMemGb: 64, marginGb: 8 }] })
+        writeFileSync(join(dir, 'depth.jsonl'), [
+            JSON.stringify({ ts: iso(3600e3), lane: 'mini', peak: 100000 }),
+            JSON.stringify({ ts: iso(2 * 3600e3), lane: 'mini', peak: 150000 }),
+            JSON.stringify({ ts: iso(3 * 3600e3), lane: 'forge-qa', peak: 190000 }),
+            JSON.stringify({ ts: iso(5 * 3600e3), lane: 'mini2', peak: 80000 }),
+            JSON.stringify({ ts: iso(30 * 3600e3), lane: 'mini', peak: 999999 }),
+            JSON.stringify({ ts: iso(4 * 3600e3), lane: 'zzz', peak: 5000 }),
+            'not json at all',
+            JSON.stringify({ ts: 'bad', lane: 'mini', peak: 5 }),
+        ].join('\n') + '\n')
+        const m1 = tw(dir, ['measure', 'sandbox', '--experiment', 'sandbox-ctx'])
+        ok(m1.rc === 0 && /mini: n=3 med=150000 max=190000/.test(m1.out), 'measure: per-lane stats, alias folded, window applied', m1.out.slice(0, 200))
+        ok(/mini2: n=1 med=80000/.test(m1.out) && /zzz: n=1 max=5000/.test(m1.out) && /2 malformed/.test(m1.out), 'measure: second lane counted, unmatched report, malformed count', m1.out.slice(0, 200))
+        ok(/cap stress vs 200000 \(sandbox-ctx\): over=0 near=1 max=190000 headroom=5%/.test(m1.out), 'measure: cap stress line', m1.out.slice(0, 240))
+        ok(/promptDepthGb declared 24/.test(m1.out) && /studio-infra confirms/.test(m1.out), 'measure: the confirmation seam is named, not invented')
+        const mj = tw(dir, ['measure', 'sandbox', '--experiment', 'sandbox-ctx', '--json'])
+        let j = null
+        try { j = JSON.parse(mj.out) } catch { /* the gate below says so */ }
+        ok(j && j.machine === 'sandbox' && j.stress?.over === 0 && j.experiment?.id === 'sandbox-ctx', 'measure --json: machine-readable for records and scoring')
+        const mbad = tw(dir, ['measure', 'nosuch'])
+        ok(mbad.rc === 2 && /unknown machine/.test(mbad.out), "measure: unknown machine refused with the registry's names")
+        const mex = tw(dir, ['measure', 'sandbox', '--experiment', 'nosuch'])
+        ok(mex.rc === 2 && /unknown experiment/.test(mex.out), 'measure: unknown experiment refused')
+        const mdry = tw(dir, ['start', 'sandbox', '--experiment', 'sandbox-ctx', '--dry'])
+        ok(mdry.rc === 0 && /DRY: FITS/.test(mdry.out) && /MEASURE sandbox/.test(mdry.out) && /mini: n=3/.test(mdry.out), 'start --dry prints the depth line beside the fit verdict', mdry.out.slice(0, 160))
     }
 
     console.log(`\ntestwindowcheck: ${passes} gates, ${fails} failures`)
