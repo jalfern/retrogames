@@ -89,6 +89,19 @@ function withLock(fn) {
     }
 }
 
+// The runner's mutating paths wait for the lock instead of racing the tick
+// (a restore that crosses a tick must serialize, or a stale copy re-arms a
+// restore that already ran — a false alarm loop). 20 x 1.5 s covers a tick's
+// ssh restore; past that the window stays active and the next tick rescues.
+function withLockRetry(fn, tries = 20) {
+    for (let i = 0; ; i++) {
+        try { return withLock(fn) } catch (e) {
+            if (!/state lock held/.test(String(e.message)) || i >= tries) throw e
+            execFileSync('/bin/sleep', ['1.5'])
+        }
+    }
+}
+
 // State helpers that always write through the CURRENT state file (the state
 // is the owner; in-memory copies go stale — the runner's trap handlers read
 // the phase from here, never from a closure).
@@ -104,6 +117,9 @@ function persistWin(w) {
 // { ok, error }. A failed restore leaves the window ACTIVE (retry next tick,
 // alarm on the record); it never closes silently.
 function doRestore(w) {
+    // Idempotent: a window that already carries a restore is restored —
+    // never re-run the commands over a settings file that is already back.
+    if (w.restoredAt) return { ok: true, already: true }
     const e = expOf(reg, w.experiment)
     try {
         runCmds(e?.restore)
@@ -221,22 +237,28 @@ function runner() {
     const finishBare = (phase, extra) => {
         if (finished) return
         finished = true
-        const w = curWin(id)
-        if (!w) return // ended by hand or by the tick — the state is the owner
-        w.phase = phase
-        closeWindow(w, { title: e.title, source: e.source, ...extra })
+        withLockRetry(() => {
+            const w = curWin(id)
+            if (!w) return // ended by hand or by the tick — the state is the owner
+            w.phase = phase
+            closeWindow(w, { title: e.title, source: e.source, ...extra })
+        })
     }
     // The trap's restore hand: reload the window (the phase lives in the
-    // state, never in a closure), run the restore, persist, close on success.
+    // state, never in a closure), run the restore, persist. The window stays
+    // `restored` — the warden's tick proves it (a real lane session
+    // completing) and writes the record at the close.
     const finishRestore = (extra) => {
         if (finished) return
         finished = true
-        const w = curWin(id)
-        if (!w) return
-        const r = doRestore(w)
-        persistWin(w)
-        if (r.ok) closeWindow(w, { title: e.title, source: e.source, ...extra })
-        else console.log(`runner ${id}: RESTORE FAILED (${r.error}) — the window stays active, the tick retries`)
+        withLockRetry(() => {
+            const w = curWin(id)
+            if (!w) return
+            const r = doRestore(w)
+            persistWin(w)
+            if (r.ok) console.log(`runner ${id}: settings restored — proof pending (the tick records a completed lane session as the proof)`)
+            else console.log(`runner ${id}: RESTORE FAILED (${r.error}) — the window stays active, the tick retries`)
+        })
     }
     // The trap: clean exit and TERM/INT restore whatever was applied; a
     // SIGKILL fires nothing — the warden's tick rescues that shape. The
@@ -269,33 +291,55 @@ function runner() {
     }
     // 2. Snapshot the current settings, THEN apply the one change (item 6).
     //    The restore puts the snapshot back — whatever the cap was before.
+    //    Under the lock: snapshot→apply→active is one atomic experiment
+    //    start, and the tick can never interleave a restore mid-apply.
+    let diedIn = 'snapshot'
     try {
-        runCmds(e.snapshot)
+        withLockRetry(() => {
+            try { runCmds(e.snapshot) } catch (err) { diedIn = 'snapshot'; throw err }
+            diedIn = 'apply'
+            runCmds(e.apply)
+            const w = curWin(id)
+            if (w) { w.phase = 'active'; w.appliedAt = new Date().toISOString(); persistWin(w) }
+        })
     } catch (err) {
-        finishBare('cancelled', { verdict: `cancelled: snapshot failed (${String(err.message || err).slice(0, 160)}) — nothing changed`, notes: 'snapshot' })
+        if (diedIn === 'snapshot') {
+            // Nothing changed — close honest, no restore to run.
+            finishBare('cancelled', { verdict: `cancelled: snapshot failed (${String(err.message || err).slice(0, 160)}) — nothing changed`, notes: 'snapshot' })
+            return
+        }
+        // The experiment may be half-applied — still an applied experiment:
+        // restore first. Restore OK -> close honest. Restore FAILED -> the
+        // window stays ACTIVE (the tick retries; the lanes stay out until
+        // the settings are back — an alarm, never a silent close).
+        let restored = false
+        try {
+            withLockRetry(() => {
+                const w = curWin(id)
+                if (!w) return
+                const r = doRestore(w)
+                persistWin(w)
+                restored = r.ok
+            })
+        } catch { restored = false }
+        if (restored) {
+            finishBare('cancelled', { verdict: `failed: apply error (${String(err.message || err).slice(0, 160)}) — settings restored`, notes: 'apply' })
+        } else {
+            console.log(`runner ${id}: apply failed AND restore did not complete (${String(err.message || err).slice(0, 160)}) — the window stays active, the tick retries`)
+        }
         return
     }
-    try {
-        runCmds(e.apply)
-    } catch (err) {
-        // A half-applied experiment is still an applied experiment: restore,
-        // then close honest.
-        const r = doRestore(cur)
-        persistWin(cur)
-        finishBare(r.ok ? 'cancelled' : 'active', { verdict: r.ok ? `failed: apply error (${String(err.message || err).slice(0, 160)}) — settings restored` : `failed: apply AND restore error — the tick retries the restore`, notes: 'apply' })
-        return
-    }
-    cur = curWin(id)
-    if (!cur) return
-    cur.phase = 'active'
-    cur.appliedAt = new Date().toISOString()
-    persistWin(cur)
-    console.log(`runner ${id}: experiment APPLIED (${e.title}) — holding to ${hhmm(cur.untilSec)}Z`)
-    // 3. Hold to the timebox. The trap restores on the way out.
-    while (nowSec() < cur.untilSec) {
+    const applied = curWin(id)
+    if (!applied) return
+    console.log(`runner ${id}: experiment APPLIED (${e.title}) — holding to ${hhmm(applied.untilSec)}Z`)
+    // 3. Hold to the timebox. The trap restores on the way out. The state
+    //    is re-read every wake: an external timebox change (`end`, a hand
+    //    edit) takes effect on the next wake, never on a stale copy.
+    for (;;) {
         const c2 = curWin(id)
         if (!c2 || (c2.phase !== 'active' && c2.phase !== 'draining')) return // ended by hand / tick
-        execFileSync('/bin/sleep', ['60'])
+        if (nowSec() >= c2.untilSec) break
+        execFileSync('/bin/sleep', ['5'])
     }
     finishRestore({ verdict: 'restored', notes: 'trap: timebox reached' })
 }
@@ -332,8 +376,11 @@ function tick() {
                     const r = doRestore(w)
                     persistWin(w)
                     if (r.ok) {
-                        closeWindow(w, { verdict: 'restored', notes: dead ? 'tick: runner lost — restored (killed midway)' : 'tick: timebox — restored' })
-                        moved.push(`${w.id}:restored${dead ? '(killed-midway)' : '(expired)'}`)
+                        // Restored, NOT closed: the window waits in `restored`
+                        // until a real lane session completes (the proof —
+                        // "the server answers" is not it) or the 24 h proof
+                        // timeout closes it honest. The record rides the close.
+                        moved.push(`${w.id}:restored${dead ? '(killed-midway)' : '(expired)'} — proof pending`)
                     } else {
                         moved.push(`${w.id}:RESTORE-FAILED(${r.error})`)
                     }
@@ -394,9 +441,11 @@ function end() {
             const r = doRestore(w)
             persistWin(w)
             if (!r.ok) { console.log(`end: RESTORE FAILED (${r.error}) — the window stays active, the tick retries; the lanes stay out until the settings are back`); return }
+            console.log(`end: ${machineId} settings restored, lanes back — proof pending: a real lane session must complete on the machine (the tick records it)`)
+            return
         }
-        closeWindow(w, { verdict: killed ? 'restored (ended by hand)' : 'cancelled (ended by hand, nothing applied)', notes: `end ${machineId}` })
-        console.log(`end: ${machineId} closed — ${killed ? 'settings restored, lanes back' : 'nothing was applied, lanes back'}`)
+        closeWindow(w, { verdict: 'cancelled (ended by hand, nothing applied)', notes: `end ${machineId}` })
+        console.log(`end: ${machineId} closed — nothing was applied, lanes back`)
     })
 }
 

@@ -2,7 +2,7 @@
   "_comment": "#8348 — test windows: a scheduled, forge-aware slot where one machine leaves the lanes to try models, settings and updates. This file is the REGISTRY (data): machines, their lanes, and the experiment shelf. Runtime state lives in stateFile; one record per window appends to recordFile. The machine-side commands (ssh/jq/cp/restart) are REVIEWED AND OWNED BY studio-infra — the forge side only orchestrates them. First machine is the M5 mini (one lane's model); the M3 Studio goes last and only after the others have run clean for a week (#8348 item 3, enforced by orderGate).",
   "stateFile": "/tmp/forge/testwindows-state.json",
   "recordFile": "/tmp/forge/testwindow-records.jsonl",
-  "order": ["m5mini", "m5studio", "m3studio", "pc3090"],
+  "order": ["m5mini", "m5studio", "pc3090", "m3studio"],
   "machines": [
     {
       "id": "m5mini",
