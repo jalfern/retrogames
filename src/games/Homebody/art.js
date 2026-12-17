@@ -305,6 +305,14 @@ const solidFace = (ctx, x, y, w, h, dark, lite, face = true) => {
     ctx.fillRect(x + 1, y + 1, w - 2, 1)
 }
 
+// #8252 gap 3: contact shadow — the same rgba(58,40,22,0.30) pool the rug
+// already wears, so every solid piece sits IN the room instead of hovering
+// over it. Drawn first; the piece's own base buries the upper half.
+const groundShadow = (ctx, cx, by, rw) => {
+    ctx.fillStyle = 'rgba(58,40,22,0.30)'
+    ctx.beginPath(); ctx.ellipse(cx, by, rw, 2.6, 0, 0, 7); ctx.fill()
+}
+
 export function drawItemAt(ctx, id, x, y, t, night = 0) {
     switch (id) {
         case 'petkit': {
@@ -350,19 +358,25 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
             break
         }
         case 'bed': {
+            groundShadow(ctx, x + 16, y + 30, 14)                         // #8252: grounds the frame
             ctx.fillStyle = '#7a4a28'; ctx.fillRect(x + 2, y + 2, 28, 28)
+            ctx.fillStyle = '#5f3618'; ctx.fillRect(x + 2, y + 5, 3, 23); ctx.fillRect(x + 27, y + 5, 3, 23)  // #8252: side rails in shade
             ctx.fillStyle = '#d8e6f0'; ctx.fillRect(x + 5, y + 5, 22, 8)
             ctx.fillStyle = '#f6fcff'; ctx.fillRect(x + 6, y + 5, 20, 1)   // #5049: pillow crown light
-            ctx.fillStyle = '#4f7fc4'; ctx.fillRect(x + 5, y + 13, 22, 16)
-            ctx.fillStyle = '#5d8fd6'; ctx.fillRect(x + 5, y + 13, 22, 3)
+            ctx.fillStyle = '#b8cede'; ctx.fillRect(x + 5, y + 12, 22, 1)  // #8252: pillow south shade
+            ctx.fillStyle = '#eef6fb'; ctx.fillRect(x + 5, y + 13, 22, 1)  // #8252: turned-down sheet
+            ctx.fillStyle = '#4f7fc4'; ctx.fillRect(x + 5, y + 14, 22, 15)
+            ctx.fillStyle = '#5d8fd6'; ctx.fillRect(x + 5, y + 14, 22, 3)
+            ctx.fillStyle = '#5f86c4'; ctx.fillRect(x + 5, y + 19, 22, 1)  // #8252: quilt stitch row
             ctx.fillStyle = '#3c5f92'; ctx.fillRect(x + 5, y + 24, 22, 2)
             ctx.fillStyle = '#2c4a76'; ctx.fillRect(x + 5, y + 27, 22, 2)  // #5049: quilt south face
-            solidFace(ctx, x + 2, y + 2, 28, 28, '#4f2f18', '#a8794a', false)
+            solidFace(ctx, x + 2, y + 2, 28, 28, '#3a2212', '#a8794a', false)  // #8252: outline deepened
             break
         }
         case 'canopy': {
             // #2272: four walnut posts, gold finials, a wine canopy with a
             // scalloped hem, rose quilt — reads bedroom at a glance.
+            groundShadow(ctx, x + 16, y + 30, 14)                         // #8252: grounds the posts
             ctx.fillStyle = '#4a2f1b'
             ctx.fillRect(x + 2, y + 1, 3, 29); ctx.fillRect(x + 27, y + 1, 3, 29)
             ctx.fillStyle = '#ffd24a'; ctx.fillRect(x + 2, y, 3, 2); ctx.fillRect(x + 27, y, 3, 2)
@@ -377,38 +391,52 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
             break
         }
         case 'fridge': {
+            groundShadow(ctx, x + 16, y + 29, 10)                         // #8252: grounds the box
             ctx.fillStyle = '#e8eef2'; ctx.fillRect(x + 6, y + 3, 20, 26)
+            ctx.fillStyle = '#f8fbfd'; ctx.fillRect(x + 7, y + 4, 2, 24)   // #8252: west edge catches the light
             ctx.fillStyle = '#d2dce3'; ctx.fillRect(x + 23, y + 4, 2, 22)   // #5049: east side in shade
-            ctx.fillStyle = '#c2cdd6'; ctx.fillRect(x + 6, y + 12, 20, 2)
+            ctx.fillStyle = '#98a6b3'; ctx.fillRect(x + 6, y + 12, 20, 2)  // #8252: door gap deepened
+            ctx.fillStyle = '#f8fbfd'; ctx.fillRect(x + 6, y + 14, 20, 1)  // #8252: lower door crown light
             ctx.fillStyle = '#c2cdd6'; ctx.fillRect(x + 9, y + 22, 10, 1); ctx.fillRect(x + 9, y + 24, 10, 1)  // #5049: vent grille
-            ctx.fillStyle = '#8a99a8'; ctx.fillRect(x + 20, y + 6, 2, 5); ctx.fillRect(x + 20, y + 16, 2, 5)
+            ctx.fillStyle = '#5f6a76'; ctx.fillRect(x + 20, y + 6, 2, 5); ctx.fillRect(x + 20, y + 16, 2, 5)  // #8252: handles darkened
             solidFace(ctx, x + 6, y + 3, 20, 26, '#8494a2', '#ffffff')
             break
         }
         case 'stove': {
+            groundShadow(ctx, x + 16, y + 27, 11)                         // #8252: grounds the range
             ctx.fillStyle = '#c9cdd4'; ctx.fillRect(x + 5, y + 5, 22, 22)
             ctx.fillStyle = '#b7bcc6'; ctx.fillRect(x + 24, y + 6, 2, 18)   // #5049: east side in shade
             ctx.fillStyle = '#5c626c'
             ctx.beginPath(); ctx.arc(x + 11, y + 11, 3.4, 0, 7); ctx.fill()
             ctx.beginPath(); ctx.arc(x + 21, y + 11, 3.4, 0, 7); ctx.fill()
+            ctx.fillStyle = '#5c626c'; ctx.fillRect(x + 9, y + 16, 3, 2); ctx.fillRect(x + 20, y + 16, 3, 2)  // #8252: control knobs
             ctx.fillStyle = '#8f96a2'; ctx.fillRect(x + 8, y + 19, 16, 6)
+            ctx.fillStyle = '#3f444d'; ctx.fillRect(x + 9, y + 21, 14, 3)  // #8252: oven window
+            ctx.fillStyle = '#a8542a'; ctx.fillRect(x + 10, y + 22, 12, 2) // #8252: ember bed
             ctx.fillStyle = '#dfe3e8'; ctx.fillRect(x + 9, y + 20, 14, 1)   // #5049: oven-door handle
-            if (Math.floor(t * 2) % 2 === 0) { ctx.fillStyle = '#ff8a3a'; ctx.fillRect(x + 10, y + 20, 3, 3) }
+            if (Math.floor(t * 2) % 2 === 0) { ctx.fillStyle = '#ffc060'; ctx.fillRect(x + 11, y + 22, 10, 1) }  // #8252: ember flicker
             solidFace(ctx, x + 5, y + 5, 22, 22, '#6a707a', '#e6e9ee', false)
             break
         }
         case 'toilet': {
+            groundShadow(ctx, x + 16, y + 28, 8)                          // #8252: grounds the bowl
             ctx.fillStyle = '#f0f4f7'; ctx.fillRect(x + 9, y + 4, 14, 10)
+            ctx.fillStyle = '#c2cdd6'; ctx.fillRect(x + 20, y + 5, 3, 8)   // #8252: tank east side in shade
+            ctx.fillStyle = '#aeb9c4'; ctx.fillRect(x + 9, y + 7, 14, 1)   // #8252: tank lid seam
             ctx.fillStyle = '#c2cdd6'; ctx.fillRect(x + 9, y + 12, 14, 2)   // #5049: tank casts on the bowl
             ctx.beginPath(); ctx.ellipse(x + 16, y + 20, 8, 8, 0, 0, 7); ctx.fillStyle = '#f0f4f7'; ctx.fill()
-            ctx.fillStyle = '#c2cdd6'
-            ctx.beginPath(); ctx.ellipse(x + 16, y + 20, 5, 5, 0, 0, 7); ctx.fill()
-            ctx.strokeStyle = '#aeb9c4'; ctx.lineWidth = 1                  // #5049: bowl rim
+            ctx.fillStyle = '#dfe9f0'
+            ctx.beginPath(); ctx.ellipse(x + 16, y + 20, 5, 5, 0, 0, 7); ctx.fill()   // #8252: seat ring
+            ctx.fillStyle = '#9fc0d4'
+            ctx.beginPath(); ctx.ellipse(x + 16, y + 20.5, 3, 3, 0, 0, 7); ctx.fill() // #8252: water under the seat
+            ctx.fillStyle = '#eef6fb'; ctx.fillRect(x + 14, y + 19, 2, 1)              // #8252: water glint
+            ctx.strokeStyle = '#8a99a8'; ctx.lineWidth = 1                 // #8252: bowl rim deepened
             ctx.beginPath(); ctx.arc(x + 16, y + 20, 8, 0, 7); ctx.stroke()
             solidFace(ctx, x + 9, y + 4, 14, 10, '#aeb9c4', '#ffffff', false)
             break
         }
         case 'tv': {
+            groundShadow(ctx, x + 16, y + 29, 6)                          // #8252: grounds the stand
             ctx.fillStyle = '#4c3a26'; ctx.fillRect(x + 3, y + 6, 26, 20)
             const flick = Math.floor(t * 6) % 3
             ctx.fillStyle = ['#3f6ad1', '#57a0d8', '#7fc6e8'][flick]
@@ -420,6 +448,7 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
             break
         }
         case 'radio': {
+            groundShadow(ctx, x + 16, y + 24, 10)                         // #8252: grounds the box
             ctx.fillStyle = '#8a5a30'; ctx.fillRect(x + 6, y + 8, 20, 16)
             ctx.fillStyle = '#5f3c22'; ctx.fillRect(x + 9, y + 11, 8, 10)
             for (let i = 0; i < 3; i++) { ctx.fillStyle = '#d8c79a'; ctx.fillRect(x + 19, y + 12 + i * 4, 4, 2) }
@@ -437,6 +466,7 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
             break
         }
         case 'shower': {
+            groundShadow(ctx, x + 16, y + 28, 12)                         // #8252: grounds the stall
             ctx.fillStyle = '#cfe3ee'; ctx.fillRect(x + 4, y + 4, 24, 24)
             ctx.fillStyle = '#a8c8dc'; ctx.fillRect(x + 4, y + 4, 24, 3)
             ctx.fillStyle = '#7fb2cc'
@@ -447,15 +477,19 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
             break
         }
         case 'sofa': {
+            groundShadow(ctx, x + 16, y + 28, 13)                         // #8252: grounds the sofa
             ctx.fillStyle = '#8c4f6f'; ctx.fillRect(x + 3, y + 4, 26, 24)
             ctx.fillStyle = '#a8628a'; ctx.fillRect(x + 6, y + 8, 20, 14)
             ctx.fillStyle = '#7a3f5e'; ctx.fillRect(x + 3, y + 4, 26, 5)
+            ctx.fillStyle = '#6b3a54'; ctx.fillRect(x + 3, y + 7, 4, 19); ctx.fillRect(x + 25, y + 7, 4, 19)  // #8252: arm columns
+            ctx.fillStyle = '#8c4f6f'; ctx.fillRect(x + 3, y + 7, 4, 1); ctx.fillRect(x + 25, y + 7, 4, 1)    // #8252: arm crown light
             ctx.fillStyle = '#c47aa6'; ctx.fillRect(x + 8, y + 11, 6, 8); ctx.fillRect(x + 18, y + 11, 6, 8)
             ctx.fillStyle = '#7a3f5e'; ctx.fillRect(x + 16, y + 9, 1, 12)   // #5049: cushion seam
             solidFace(ctx, x + 3, y + 4, 26, 24, '#5e3049', '#c47aa6')
             break
         }
         case 'plant': {
+            groundShadow(ctx, x + 16, y + 28, 6)                          // #8252: grounds the pot
             ctx.fillStyle = '#a05c36'; ctx.fillRect(x + 11, y + 19, 10, 9)
             ctx.fillStyle = '#8a4a28'; ctx.fillRect(x + 10, y + 19, 12, 2)  // #5049: pot rim
             solidFace(ctx, x + 11, y + 19, 10, 9, '#6e3c20', '#c47a4a')
@@ -497,6 +531,7 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
             break
         }
         case 'lamp': {
+            groundShadow(ctx, x + 16, y + 29, 5)                          // #8252: grounds the foot
             ctx.fillStyle = '#5d4426'; ctx.fillRect(x + 15, y + 10, 3, 18)
             ctx.fillStyle = '#4a3520'; ctx.fillRect(x + 17, y + 10, 1, 17)   // #5049: pole in shade
             ctx.fillStyle = '#4a3520'; ctx.fillRect(x + 13, y + 27, 7, 2)    // #5049: foot
@@ -506,6 +541,7 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
             break
         }
         case 'mail': {
+            groundShadow(ctx, x + 16, y + 28, 5)                          // #8252: grounds the post
             ctx.fillStyle = '#5d4426'; ctx.fillRect(x + 14, y + 12, 4, 16)
             ctx.fillStyle = '#3f7fd1'; ctx.fillRect(x + 8, y + 4, 16, 11)
             ctx.fillStyle = '#2c5aa0'; ctx.fillRect(x + 8, y + 4, 16, 3)
