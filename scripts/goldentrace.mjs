@@ -250,6 +250,26 @@ function borderTiles(s, dir, st) {
 import { tileAt as _tileAt, isSolidTile as _isSolid } from '../src/games/Emberwood/world.js'
 const worldFns = { tileAt: _tileAt, isSolidTile: _isSolid }
 
+// #8277: the first hop toward the nearest screen whose roster still has teeth.
+// BFS over the exits graph in DIRS order — from safe town (ow-11) the answer
+// is west to FERN HOLLOW (ow-01), one hop, the vale's teeth the #8277 issue
+// names; if a screen's own roster runs out, the search continues outward
+// (ow-01 -> north -> ow-00 THE WOOD).
+function dangerHop(screen) {
+    const q = [[screen, null]]
+    const seen = new Set([screen])
+    while (q.length) {
+        const [id, dir] = q.shift()
+        const s = SCREENS[id]
+        if (id !== screen && s.enemies && s.enemies.length) return dir
+        for (const d of DIRS) {
+            const ex = s.exits && s.exits[d]
+            if (ex && !seen.has(ex.to)) { seen.add(ex.to); q.push([ex.to, d]) }
+        }
+    }
+    return null
+}
+
 function deathPad(ctx) {
     const sim = ctx.sim
     const h = sim.hero
@@ -265,8 +285,35 @@ function deathPad(ctx) {
         const d = Math.hypot(e.x - h.x, e.y - h.y)
         if (d < bd) { bd = d; best = e }
     }
-    if (!best) return [{}] // stand and take an enemy's approach
-    return [{ ...steerTo(h, best.x, best.y) }]
+    if (best) return [{ ...steerTo(h, best.x, best.y) }]
+    // #8277: safe town (#7379) carries no monsters, so "stand and take an
+    // enemy's approach" waited forever from the home screen — the pad never
+    // left town and the death+revive contract went unrecorded. Walk to the
+    // nearest screen that has teeth instead: tilePath to that exit's border
+    // tile, edge-push across (the roamPad idiom — the leg is validated ONCE
+    // on creation, because on the border tile itself tilePath(start===target)
+    // degenerates and a per-tick length>1 guard would stall the hero on the
+    // threshold); the seeker above takes over on arrival.
+    if (!ctx.dangerLeg || ctx.dangerLeg.screen !== sim.screen) {
+        const dir = dangerHop(sim.screen)
+        if (dir) {
+            const s = SCREENS[sim.screen]
+            for (const [bx, by] of borderTiles(s, dir, st)) {
+                const p = tilePath(sim.screen, [tileOf(h.x), tileOf(h.y)], [bx, by], st)
+                if (p && p.length > 1 && p.length < 60) { ctx.dangerLeg = { screen: sim.screen, dir, target: [bx, by] }; break }
+            }
+        }
+    }
+    const leg = ctx.dangerLeg
+    if (!leg || leg.screen !== sim.screen) return [{}]
+    const [bx, by] = leg.target
+    const p = tilePath(sim.screen, [tileOf(h.x), tileOf(h.y)], [bx, by], st)
+    const wp = p && p.length > 1 ? p[1] : [bx, by]
+    let tx = wp[0] * TS + TS / 2, ty = wp[1] * TS + TS / 2
+    const [ex, ey] = edgePush(leg.dir)
+    if (ex !== null && tileOf(h.x) === bx) tx = ex
+    if (ey !== null && tileOf(h.y) === by) ty = ey
+    return [{ ...steerTo(h, tx, ty, 1) }]
 }
 
 // ------------------------------------------------------- record + replay ----
