@@ -21,7 +21,7 @@ import { fitFill } from '../../utils/fitCanvas'
 import { makeGame, step, stateHash, WAVES, LAVA_TOP, GROUND_Y, FIXED_DT } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
-import { riderSprite, eggSprite, handSprite, stoneTile, slabUnderside, text5, textWidth, paintSky, paintLava, paintBedrock, lifeGlyph } from './art.js'
+import { riderSprite, eggSprite, handSprite, stoneTile, slabUnderside, text5, textWidth, paintSky, paintLava, paintBedrock, lifeGlyph, paintHandAnchor, paintHandShaft } from './art.js'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 
 const SIM_MS = FIXED_DT
@@ -202,6 +202,15 @@ const JoustGame = () => {
                     // needs none
                     if (g.y < GROUND_Y) ctx.drawImage(slabUnderside(crumbled, heat, x >> 4), x, g.y + 8, w, 3)
                 }
+            }
+            // #8388 emergence anchors: the fissure, chips and rising embers at
+            // the surface each hand climbs through — drawn after the stone so
+            // the crack is never tiled over — plus the shadow shaft only while
+            // a hold leaves the forearm adrift. Paint-only; hitboxes stay in sim.
+            for (const h of s.hands) {
+                const surfY = s.segs.some((g) => !g.gone && g.y === GROUND_Y && h.x >= g.x0 && h.x < g.x1) ? GROUND_Y : LAVA_TOP
+                paintHandAnchor(ctx, h.x, surfY, t, h.out, surfY === LAVA_TOP)
+                if (h.out && h.y + 28 < surfY - 4) paintHandShaft(ctx, h.x, h.y + 28, surfY - 1, t)
             }
             // eggs
             for (const e of s.eggs) {
