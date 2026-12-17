@@ -24,8 +24,9 @@
 //   plan     — validate a plan file's shape and write it (four sections,
 //              ordered gaps, breadth counts).
 //   slice    — file ONE slice issue for a lane, refusing at creation time if
-//              the lane already holds an open slice or the area is taken
-//              (the two invariants, enforced structurally).
+//              the lane already holds an open slice, the area is taken, or the
+//              slice names no quality or run (#8294 — the invariants, enforced
+//              structurally).
 //   record   — stamp the pass (lastPass + passCount) when the pass completes.
 //   sheet    — the daily sheet (#8295): what shipped in the last 24 h, one
 //              line each, on the goal issue — once a day, contact-sheet
@@ -277,18 +278,19 @@ function cmdSlice(flags) {
     if (!quality) die(`quality "${rawQuality}" is not a rubric quality (${Object.keys(QUALITIES).join(', ')}) or breadth`);
     const area = normArea(rawArea);
     if (!area) die('area must not be empty');
-    // #7995: the optional run the slice's change shows on. Shape-checked
-    // here, membership never — the recorder's run set grows when a PR adds a
-    // pad stream, and the judge downgrades to low when the named run is not
-    // in the recording.
-    const run = String(flags.run || '').trim();
-    if (run && !/^[\w-]+$/.test(run)) die(`run "${run}" is not a run id (word chars and dash) — the recorder's runs are flat, rail, flip, ramp, line, or a stream a PR added`);
+    // #8294 (Jon, 2026-12-16): the run the slice's change shows on is REQUIRED
+    // at filing — a slice naming no quality or run is not filed; the director
+    // fixes it first. Shape-checked here, membership never — the recorder's run
+    // set grows when a PR adds a pad stream, and the judge rejects a slice
+    // whose named run the recording does not carry (#8294).
+    const run = need(flags, 'run');
+    if (!/^[\w-]+$/.test(run)) die(`run "${run}" is not a run id (word chars and dash) — the recorder's runs are flat, rail, flip, ramp, line, or a stream a PR added`);
 
-    const meta = { lane, quality, area, ...(run ? { run } : {}) };
+    const meta = { lane, quality, area, run };
     let body = flags['body-file'] && flags['body-file'] !== '-' ? readFileSync(flags['body-file'], 'utf8') : null;
     if (body == null) {
         body = `Squad slice for ${game} — one quality, one code area, something a player notices.\n\n`
-            + `Target quality: ${quality}. Code area: ${area}. Lane: ${lane}.\n`;
+            + `Target quality: ${quality}. Recorded run: ${run}. Code area: ${area}. Lane: ${lane}.\n`;
     }
     const existing = parseSliceMeta(body);
     if (existing) {
@@ -323,7 +325,7 @@ function cmdSlice(flags) {
         ghEnsureLabel(label);
         number = ghCreateIssue({ title, body, labels: [label] });
     }
-    console.log(`SLICE #${number} filed — lane ${lane}, quality ${quality}, area ${area}${run ? `, run ${run}` : ''}`);
+    console.log(`SLICE #${number} filed — lane ${lane}, quality ${quality}, area ${area}, run ${run}`);
     return 0;
 }
 
@@ -669,7 +671,7 @@ switch (cmd) {
         console.error('usage: director.mjs <init|plan|slice|record|begin|end|pulse|status|context|sheet|dry-run> --game <slug> [flags]');
         console.error('  init       [--replan-hours N] [--goal-issue N] [--lanes a,b] [--critic-issue N] [--formed]');
         console.error('  plan       --body-file <f|->');
-        console.error('  slice      --lane <l> --quality <q> --area <a> --title <t> [--body-file <f>] [--issues]');
+        console.error('  slice      --lane <l> --quality <q> --area <a> --run <id> --title <t> [--body-file <f>] [--issues]');
         console.error('  record');
         console.error('  begin      --lane <l>          (take the hat; refuses NOT-DUE or a held lock)');
         console.error('  end                                    (lift the hat without recording)');

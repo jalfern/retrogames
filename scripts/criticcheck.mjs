@@ -5,7 +5,9 @@
 //      on them); the camera map; verdict parsing (the LAST verdict-shaped
 //      mention wins — the description comes first); the order-swap agreement
 //      rule; the pass rules at low/medium/high ("can't tell" on the target is
-//      not a pass); the absolute-scored rule for route-changed pairs; the
+//      not a pass; #8294: "same" on the target rejects with the reason the
+//      law names, above low too); the NAMED word every verdict states; the
+//      absolute-scored rule for route-changed pairs; the
 //      marker line the gate reads.
 //   B  the merge gate, against the REAL scripts/forge-merge.sh in a sandbox
 //      (mergecheck's pattern: bare origin + plumbing clone + lane worktree +
@@ -28,14 +30,16 @@
 //      Needs the local oMLX judge (the 8-bit build — Jon's #7836 answer) and
 //      the frames (/tmp/forge/squads1b); without them the leg SKIPs and the
 //      offline legs still prove the machine.
-//   D  #7995 — the judge on the recorder's NATIVE layout (run-<id>-judge/ +
+//   D  #7995 + #8294 — the judge on the recorder's NATIVE layout (run-<id>-judge/ +
 //      run-<id>-game/ fixture dirs — the shape that crashed it), the run/bug
-//      pass law (a run: line judges on that run; a bug PR or a slice naming
-//      no showable run is judged at LOW and the verdict says so), the gap step
-//      against the frozen sheets, and the store-backed marker end to end:
+//      pass law and #8294's bar (a run: line judges on that run; a bug PR
+//      keeps the LOW bar; a slice naming no run — or a run the recording does
+//      not carry — REJECTS before any judge call, no calls spent), the gap
+//      step against the frozen sheets, and the store-backed marker end to end:
 //      judge files the record, hashes it, posts the marker, and the gate
 //      re-reads it. Runs through a MOCK endpoint (CRITIC_URL/KEY/MODEL) — no
-//      oMLX, no game, no dev server; it needs Chrome for the sheet stage.
+//      oMLX, no game, no dev server; it needs Chrome for the sheet stage
+//      (the #8294 reject legs need none and run first).
 //
 // Prove-red (run once by hand, then restore): flip normalizeRun's NORTH arm
 // in scripts/lib/critic.mjs and section A goes red on the agreement pins;
@@ -55,7 +59,7 @@ import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import {
   QUALITIES, RUBRIC, pairQuestion, absoluteQuestion, pairCallParts, pairCallPartsA, parseVerdict, parseVerdictA, parseScore,
-  normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule,
+  normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule, namedVerdictWord, formatVerdict,
   resolveEndpoint, judgeCall, buildSheet, fmtTick, markerLine, pool,
   recordingRuns, recordingCamSplit, referenceSheets,
 } from './lib/critic.mjs'
@@ -244,11 +248,27 @@ function sectionA() {
   const cantTarget = applyPassRule({ pairVerdicts: pair({ animation: { side: 'cant' } }), target: 'skater animation', strictness: 'medium' })
   ok(!cantTarget.pass && cantTarget.reasons.join(' ').includes('Jon'), 'medium: "can\'t tell" on the target is not a pass — it goes to Jon with the sheets')
   ok(!applyPassRule({ pairVerdicts: pair({ board: { side: 'before' } }), target: 'skater animation', strictness: 'medium' }).pass, 'medium: any quality down -> REJECT even with the target up')
-  ok(!applyPassRule({ pairVerdicts: pair({ animation: { side: 'same' } }), target: 'skater animation', strictness: 'medium' }).pass, 'medium: target flat is not "went up" -> REJECT')
-  ok(applyPassRule({ pairVerdicts: pair({ animation: { side: 'same' } }), target: 'skater animation', strictness: 'low' }).pass, 'low: only "none went down" is required')
+  // #8294 (Jon, 2026-12-16): the bar is "better", not "not worse" — "same"
+  // on the named quality rejects with the reason the law names.
+  const flatTarget = applyPassRule({ pairVerdicts: pair({ animation: { side: 'same' } }), target: 'skater animation', strictness: 'medium' })
+  ok(!flatTarget.pass && /no visible change on the quality it named/.test(flatTarget.reasons.join(' ')), 'medium: "same" on the target rejects with the reason #8294 names')
+  ok(applyPassRule({ pairVerdicts: pair({ animation: { side: 'same' } }), target: 'skater animation', strictness: 'low' }).pass, 'low: only "none went down" is required (the bug-PR bar, #7995)')
   const highNoGap = applyPassRule({ pairVerdicts: pair({ animation: { side: 'after' } }), target: 'skater animation', strictness: 'high' })
   ok(!highNoGap.pass, 'high: without a closed gap it is not a pass')
   ok(applyPassRule({ pairVerdicts: pair({ animation: { side: 'after' } }), target: 'skater animation', strictness: 'high', gapsClosed: true }).pass, 'high: gap closed + none down -> PASS')
+  const highSame = applyPassRule({ pairVerdicts: pair({ animation: { side: 'same' } }), target: 'skater animation', strictness: 'high', gapsClosed: true })
+  ok(!highSame.pass && /no visible change/.test(highSame.reasons.join(' ')), 'high: "same" on the target rejects too — the law holds above low (#8294)')
+  // #8294: the NAMED word every verdict states — the ten verdicts can be counted.
+  ok(namedVerdictWord({ pairVerdicts: pair({ animation: { side: 'after' } }), target: 'skater animation' }) === 'BETTER', 'named: target up -> BETTER')
+  ok(namedVerdictWord({ pairVerdicts: pair({ animation: { side: 'same' } }), target: 'skater animation' }) === 'SAME', 'named: target flat -> SAME')
+  ok(namedVerdictWord({ pairVerdicts: pair({ animation: { side: 'before' } }), target: 'skater animation' }) === 'WORSE', 'named: target down -> WORSE')
+  ok(namedVerdictWord({ pairVerdicts: {}, target: 'skater animation' }) === "CAN'T TELL", 'named: nothing judged -> CAN\'T TELL')
+  ok(namedVerdictWord({ absScores: { before: { park: 3 }, after: { park: 4 } }, target: 'park', routeChanged: true }) === 'BETTER', 'named: route-changed reads the absolute scores')
+  const fvSame = formatVerdict({ verdict: 'REJECT', pairVerdicts: pair({ park: { side: 'same' } }), absScores: { before: {}, after: {} }, target: 'park', strictness: 'medium', routeChanged: false, gaps: null, meta: null, cantToJon: false, lowWhy: '', run: 'line' })
+  ok(fvSame.includes('NAMED: park — SAME on run "line"'), 'format: every verdict states the named quality and its word (#8294)')
+  const fvBar = formatVerdict({ verdict: 'REJECT', pairVerdicts: {}, absScores: { before: {}, after: {} }, target: 'park', strictness: 'medium', routeChanged: false, gaps: null, meta: null, cantToJon: false, lowWhy: '', run: '', barReject: 'the slice names no run that shows its change' })
+  ok(/no pass possible: the slice names no run/.test(fvBar) && /NAMED: park — CAN'T TELL/.test(fvBar) && /GAPS: not judged/.test(fvBar),
+      'format: a barReject verdict says no pass possible, states CAN\'T TELL, and skips the gaps')
   // Route-changed pairs: absolute judging only (#7554: the route moved).
   const abs = { before: { animation: 3, board: 3 }, after: { animation: 4, board: 3 } }
   const ar = applyAbsoluteRule({ absScores: abs, target: 'skater animation', strictness: 'medium' })
@@ -719,7 +739,7 @@ function mockJudgeServer() {
 }
 
 async function sectionD() {
-  say('D — #7995: native-layout judge, the run/bug law, frozen-sheet gaps, store-backed marker (mock endpoint)')
+  say('D — #7995 + #8294: native-layout judge, the run/bug law, the better-bar rejects, frozen-sheet gaps, store-backed marker (mock endpoint)')
   const s = buildSandbox('judgelaw', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
   const root = s.root
   const headOid = s.headOid
@@ -767,6 +787,29 @@ async function sectionD() {
   const readRec = (n) => { try { return JSON.parse(fs.readFileSync(path.join(root, n), 'utf8')) } catch { return null } }
 
   try {
+    // 0. #8294: the bar is "better", not "not worse" — a slice that cannot
+    //    show a better-on-its-named-run change is REJECTED before any judge
+    //    call. These proofs need no Chrome (no sheets are composed), so they
+    //    run first and prove even on a Chrome-less runner.
+    const callsAt = mock.state.calls
+    writeIssue('')
+    const r3 = await judgeRun('v3.json', ['--strictness', 'medium', '--pr', '4242'])
+    const v3 = readRec('v3.json')
+    ok(v3 && v3.verdict === 'REJECT' && /names no run/.test(v3.barReject || ''), 'a slice naming no run REJECTS — the low bar no longer rescues it (#8294)')
+    ok(v3 && !v3.run && mock.state.calls === callsAt, 'the reject is decided by the slice meta — no sheets, no judge calls spent (#8294)')
+    ok(v3 && /no pass possible/.test(v3.body || '') && /NAMED: park — CAN'T TELL/.test(v3.body || ''), 'the verdict body says no pass possible and states the named quality (#8294)')
+    // a hand-written slice carrying no meta block at all: the same law.
+    fs.writeFileSync(path.join(root, 'ghissue.json'), JSON.stringify({ body: 'Squad slice — hand-written, no meta block\n' }))
+    await judgeRun('v3b.json', ['--strictness', 'medium', '--pr', '4242'])
+    const v3b = readRec('v3b.json')
+    ok(v3b && v3b.verdict === 'REJECT' && /no squad-slice meta block/.test(v3b.barReject || ''), 'a slice carrying no meta block REJECTS too — #8294 refuses such slices at filing')
+    // a slice naming a run the recording does not carry: REJECT, fix named.
+    writeIssue('flip')
+    await judgeRun('v4.json', ['--strictness', 'medium', '--pr', '4242'])
+    const v4 = readRec('v4.json')
+    ok(v4 && v4.verdict === 'REJECT' && /flip/.test(v4.barReject || '') && /re-record/.test(v4.barReject || ''), 'a named run the recording does not carry REJECTS with the fix named (#8294)')
+    ok(mock.state.calls === callsAt, 'still zero judge calls — the rejects above were decided by the slice meta alone')
+
     // 1. Native layout + the slice's run: line — judged, filed, posted.
     writeIssue('rail')
     const r1 = await judgeRun('v1.json', ['--strictness', 'medium', '--reference', refDir, '--pr', '4242', '--post', '--store', 'grind-city'])
@@ -781,6 +824,8 @@ async function sectionD() {
     ok(v1 && Object.keys(v1.pairVerdicts || {}).length === QUALITIES.length, `all ${QUALITIES.length} qualities judged — the game-camera qualities included (their sheets were never composed before)`)
     ok(v1 && v1.run === 'rail', 'the slice\'s run: line judged on run "rail" alone (#7995 item 1)')
     ok(v1 && v1.strictness === 'medium' && !v1.lowWhy, 'a slice naming a run the recording carries keeps its strictness — no downgrade')
+    ok(v1 && /no visible change on the quality it named/.test(v1.body || ''), '"same" on the target rejects with the reason #8294 names (the mock reads SAME everywhere)')
+    ok(v1 && /NAMED: park — SAME on run "rail"/.test(v1.body || ''), 'the verdict states the named quality and its word (#8294 — the ten verdicts can be counted)')
     ok(v1 && (v1.gaps || []).length === 3 && mock.state.gapImages === 3, `the gap call carried ours + every frozen sheet (${mock.state.gapImages} images) and named three gaps (#7995 item 3)`)
     ok(v1 && v1.headSha === headOid, 'the record carries the PR head')
 
@@ -807,19 +852,6 @@ async function sectionD() {
     ok(v2 && v2.strictness === 'low' && /bug/i.test(v2.lowWhy || ''), 'a bug-labelled PR is judged at LOW — a fix is not a quality slice (#7995)')
     ok(v2 && /judged at LOW/.test(v2.body || ''), 'the verdict SAYS the downgrade out loud')
     fs.writeFileSync(s.env.FAKE_LABELS, JSON.stringify(SQUAD_LABELS))
-
-    // 3. A slice naming no run is judged at LOW — and says so.
-    writeIssue('')
-    await judgeRun('v3.json', ['--strictness', 'medium', '--pr', '4242'])
-    const v3 = readRec('v3.json')
-    ok(v3 && v3.strictness === 'low' && /names no run/.test(v3.lowWhy || ''), 'a slice naming no run that shows its change is judged at LOW (#7995)')
-    ok(v3 && !v3.run, 'no run filter — the whole recording is judged at the low bar')
-
-    // 4. A slice naming a run the recording does not carry: LOW, not a crash.
-    writeIssue('flip')
-    await judgeRun('v4.json', ['--strictness', 'medium', '--pr', '4242'])
-    const v4 = readRec('v4.json')
-    ok(v4 && v4.strictness === 'low' && /flip/.test(v4.lowWhy || ''), 'a named run the recording does not carry downgrades to LOW with the reason named (#7995)')
 
     // 5. A manual --run the recording does not carry is a setup error, not a slice.
     const r5 = await judgeRun('v5.json', ['--strictness', 'medium', '--run', 'flip'])
