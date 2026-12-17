@@ -86,15 +86,18 @@ export const DEMO_PLAN = [
 export const DEMO_PAIR = { r: SPAWN_R, c: SPAWN_C, rot: 0, cols: [3, 2] }
 
 // ---- seeded RNG (the sim's only randomness — mulberry32) -------------------
-export function mulberry32(seed) {
-    let a = seed >>> 0
-    return function () {
-        a = (a + 0x6D2B79F5) >>> 0
-        let t = a
-        t = Math.imul(t ^ (t >>> 15), t | 1)
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-    }
+// #8232: the stream rides INSIDE the state — one integer on gs (the law
+// Asteroids/RType/DoubleDragon keep), so the contract's JSON snapshot/restore
+// round-trips byte-exact instead of dropping a closure. The arithmetic is the
+// classic mulberry32 bit for bit: chainreactioncheck pins literal numbers off
+// this stream, so not one bit may drift.
+export function rng(s) {
+    let a = (s.rngState + 0x6D2B79F5) >>> 0
+    s.rngState = a
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
 }
 
 export function randomSeed() { return (Math.random() * 0x7fffffff) | 0 }
@@ -162,19 +165,20 @@ export function settle(grid) {
 }
 
 // ---- the game ---------------------------------------------------------------
-function makeSide(rng, grid = null) {
-    const pairCols = () => {
-        const a = 1 + Math.floor(rng() * PALETTE)
-        // the classic's pairs are two DIFFERENT colors — ours always are
-        const b = 1 + ((a + Math.floor(rng() * (PALETTE - 1)) + 1) % PALETTE)
-        return [a, b]
-    }
-    const spawn = () => ({ r: SPAWN_R, c: SPAWN_C, rot: 0, cols: pairCols() })
+// The pair queue: two DIFFERENT colors, drawn off the game's shared stream.
+export function pairCols(s) {
+    const a = 1 + Math.floor(rng(s) * PALETTE)
+    // the classic's pairs are two DIFFERENT colors — ours always are
+    const b = 1 + ((a + Math.floor(rng(s) * (PALETTE - 1)) + 1) % PALETTE)
+    return [a, b]
+}
+
+function makeSide(s, grid = null) {
     return {
         grid: grid || emptyGrid(),
-        pair: spawn(),
-        next: pairCols(),
-        next2: pairCols(), // slice 3: the classic shows two ahead
+        pair: { r: SPAWN_R, c: SPAWN_C, rot: 0, cols: pairCols(s) },
+        next: pairCols(s),
+        next2: pairCols(s), // slice 3: the classic shows two ahead
         hold: null,        // slice 3: the one-slot hold
         holdUsed: false,   // the hold law: once per pair
         phase: 'spawn', // spawn → fall → land → (pop → settle)* → spawn
@@ -189,17 +193,20 @@ function makeSide(rng, grid = null) {
         plan: null,     // the CPU's per-pair plan
         prev: { left: false, right: false, up: false, down: false, a: false, b: false },
         moveT: 0,
-        rng, pairCols,
+        // #8232: no functions here — the state is pure JSON, and the stream
+        // lives on gs.rngState (shared by both wells, as the closure was)
     }
 }
 
 export function makeGame(seed = randomSeed()) {
-    const rng = mulberry32(seed)
     const s = {
         tick: 0, seed: seed >>> 0, end: null, winner: null,
-        p: makeSide(rng), c: makeSide(rng),
+        rngState: seed >>> 0, // #8232: the stream rides in the state — JSON-safe
+        p: null, c: null,
         events: [],
     }
+    s.p = makeSide(s)
+    s.c = makeSide(s)
     emit(s, { t: 'spawn', side: 'p' })
     emit(s, { t: 'spawn', side: 'c' })
     return s
@@ -255,7 +262,7 @@ export function evalLanding(grid, cols, col, rot) {
     return { popped, chains, danger }
 }
 
-export function bestMove(side) {
+export function bestMove(s, side) {
     // the SIMPLE CPU: it wants the pop and nothing else — no height
     // discipline, no chain lookahead. It builds, it pops, and sometimes it
     // tops itself out. The strong bot (the harness's, built on evalLanding)
@@ -265,7 +272,7 @@ export function bestMove(side) {
     for (let rot = 0; rot < 4; rot++) for (let col = 0; col < COLS; col++) {
         const res = evalLanding(grid, pair.cols, col, rot)
         if (!res) continue
-        const score = res.popped * 10 + side.rng() * 8
+        const score = res.popped * 10 + rng(s) * 8
         if (!best || score > best.score) best = { col, rot, score }
     }
     return best || { col: pair.c, rot: pair.rot, score: 0 }
@@ -273,7 +280,7 @@ export function bestMove(side) {
 
 export function cpuPad(s, side) {
     if (!side.pair) return normPad({}) // resolving — nothing to steer
-    if (!side.plan) side.plan = bestMove(side)
+    if (!side.plan) side.plan = bestMove(s, side)
     const pair = side.pair
     if (pair.c !== side.plan.col) {
         // hold toward the plan column — slide() owns the DAS pacing
@@ -414,7 +421,7 @@ function holdPair(side, s) {
     } else {
         side.pair = { r: SPAWN_R, c: SPAWN_C, rot: 0, cols: side.next }
         side.next = side.next2
-        side.next2 = side.pairCols()
+        side.next2 = pairCols(s)
     }
     side.phase = 'spawn'
     side.phaseT = SPAWN_TICKS
@@ -519,7 +526,7 @@ function nextPair(side, s) {
     landGarbage(side, s)
     side.pair = { r: SPAWN_R, c: SPAWN_C, rot: 0, cols: side.next }
     side.next = side.next2
-    side.next2 = side.pairCols()
+    side.next2 = pairCols(s)
     side.holdUsed = false // the slot re-arms with the new pair
     side.phase = 'spawn'
     side.phaseT = SPAWN_TICKS
