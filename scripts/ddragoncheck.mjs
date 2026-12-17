@@ -2858,6 +2858,274 @@ console.log('p2 pad seat (#2860)')
         Object.values(WEAPON_HASH).length === 7 && new Set(Object.values(WEAPON_HASH)).size === 7, Object.keys(WEAPON_HASH).join(','))
 }
 
+// ------------------------------------------------- #8288 the close play ---
+{ // the hair-grab is a WALK-IN — the lean is the invite, never a button
+    const gs = makeGame(41)
+    gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+    gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0; gs.billy.pressCooldown = 0
+    // a STANDING man inside the window is never grabbed — the lean is the invite
+    const stand = mk('williams', 108, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5001 } })
+    gs.enemies.push(stand)
+    for (let i = 0; i < 4; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#8288 a standing man is never grabbed — the walk-in reads the LEAN, not the body',
+        gs.billy.state !== 'grab' && stand.state !== 'held', `billy=${gs.billy.state} e=${stand.state}`)
+    // the same man LEANING (staggered) in front IS the grip — on the contact tick
+    stand.state = 'stagger'; stand.stateT = CFG.hitstun; stand.inv = 0
+    gs.billy.state = 'idle'; gs.billy.stateT = 0; gs.billy.pressCooldown = 0; gs.billy.holdId = null
+    step(gs, {})
+    r.check('#8288 walking a LEANING man into the hands lands the hair-grab — held, in the grip, on the contact tick',
+        gs.billy.state === 'grab' && gs.billy.holdId === 5001 && stand.state === 'held',
+        `billy=${gs.billy.state} hold=${gs.billy.holdId} e=${stand.state}`)
+    // the grip's lock IS the position truth: the man rides in front, kb held at zero
+    r.check('#8288 the man rides the grip — locked in front on the holder\'s lane, the hold never slides',
+        Math.abs(stand.x - (gs.billy.x + gs.billy.face * 9)) < 1.5 && stand.y === gs.billy.y && stand.kb === 0,
+        `dx=${(stand.x - gs.billy.x).toFixed(1)} kb=${stand.kb}`)
+}
+
+{ // the grip's sequence — knees rock the hold, three and the punch IS the shoulder
+    const gs = makeGame(42)
+    gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+    gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0
+    const e = mk('williams', 108, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5002 } })
+    gs.enemies.push(e)
+    e.state = 'held'; e.stateT = 0; e.kb = 0
+    gs.billy.state = 'grab'; gs.billy.stateT = 0; gs.billy.holdId = 5002; gs.billy.knees = 0; gs.billy.holdT = 0
+    // PUNCH in the grip is the knee — the blow lands on the beat's tick 2, the hold HOLDS
+    step(gs, { punch: true })
+    r.check('#8288 PUNCH in the grip is the knee — the beat commits, the generic swing never sees it',
+        gs.billy.state === 'knee' && e.state === 'held', `billy=${gs.billy.state} e=${e.state}`)
+    for (let i = 0; i < 2; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#8288 the knee bites — one point, the man reels WHERE he is held, the count climbs',
+        e.hp === 29 && gs.billy.knees === 1 && e.state === 'held' && e.kb === 0, `hp=${e.hp} knees=${gs.billy.knees} e=${e.state}`)
+    // ride the beat out, two more knees, and the fourth press IS the shoulder
+    for (let i = 0; i < 7; i++) { step(gs, {}); gs.events.length = 0 }
+    step(gs, { punch: true }); for (let i = 0; i < 9; i++) { step(gs, {}); gs.events.length = 0 }
+    step(gs, { punch: true }); for (let i = 0; i < 9; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#8288 three knees land — the count says three', gs.billy.knees === 3 && e.hp === 27, `knees=${gs.billy.knees} hp=${e.hp}`)
+    step(gs, { punch: true })
+    r.check('#8288 the fourth punch IS the shoulder — the grip commits the throw',
+        gs.billy.state === 'shoulder', `state=${gs.billy.state}`)
+    for (let i = 0; i < CFG.closePlay.shoulderWind; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#8288 the shoulder\'s release — the man leaves the hands FLUNG, the grip empties',
+        e.state === 'flung' && gs.billy.holdId === null && e.flingBy === 'billy', `e=${e.state} hold=${gs.billy.holdId}`)
+}
+
+{ // KICK in the grip is the shoulder AT ANY TIME — no knees needed
+    const gs = makeGame(43)
+    gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+    gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0
+    const e = mk('williams', 108, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5003 } })
+    gs.enemies.push(e)
+    e.state = 'held'; e.stateT = 0; e.kb = 0
+    gs.billy.state = 'grab'; gs.billy.holdId = 5003; gs.billy.knees = 0; gs.billy.holdT = 0
+    step(gs, { b: true })
+    r.check('#8288 KICK in the grip is the shoulder at any time — the foot never needs the count',
+        gs.billy.state === 'shoulder', `state=${gs.billy.state}`)
+    for (let i = 0; i < CFG.closePlay.shoulderWind; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#8288 the KICK\'s shoulder throws too — two points off the release',
+        e.state === 'flung' && e.hp === 28, `e=${e.state} hp=${e.hp}`)
+}
+
+{ // the thrown body is a weapon — the flight crosses, once each, by the man's weight
+    const drive = (kind, markerX) => {
+        const gs = makeGame(44)
+        gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+        gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0
+        const t = mk(kind, 108, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5004 } })
+        const m = mk('williams', markerX, 160, { hp: 30, attackCooldown: 99999, state: 'idle', rest: { id: 5005 } })
+        gs.enemies.push(t, m)
+        t.state = 'held'; t.stateT = 0; t.kb = 0
+        gs.billy.state = 'grab'; gs.billy.holdId = 5004; gs.billy.knees = 3; gs.billy.holdT = 0
+        step(gs, { b: true })
+        for (let i = 0; i < CFG.closePlay.shoulderWind; i++) { step(gs, {}); gs.events.length = 0 }
+        for (let i = 0; i < 80 && t.state === 'flung'; i++) { step(gs, {}); gs.events.length = 0 }
+        return { gs, t, m }
+    }
+    const light = drive('williams', 140)
+    r.check('#8288 the flight crosses the standing man — ONE knockdown blow, once each (the list says so)',
+        light.m.hp === 29 && light.m.state === 'down' && light.t.flightHits.length === 1 && light.t.flightHits[0] === 5005,
+        `hp=${light.m.hp} state=${light.m.state} hits=${JSON.stringify(light.t.flightHits)}`)
+    r.check('#8288 the flight ends flat — the body lands DOWN where the velocity died',
+        light.t.state === 'down' && light.t.x > 135, `state=${light.t.state} x=${light.t.x.toFixed(1)}`)
+    const heavy = drive('abobo', 140)
+    r.check('#8288 the giant flies SHORT — the weight law rides the arm (#2935\'s mass under the throw)',
+        heavy.t.x < 135 && heavy.m.hp === 30, `x=${heavy.t.x.toFixed(1)} markerHp=${heavy.m.hp}`)
+}
+
+{ // the slip-free — the grip's clock frees the man, and the re-grab is earned
+    const gs = makeGame(45)
+    gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+    gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0; gs.billy.pressCooldown = 9999
+    const e = mk('williams', 108, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5006 } })
+    gs.enemies.push(e)
+    e.state = 'held'; e.stateT = 0; e.kb = 0
+    gs.billy.state = 'grab'; gs.billy.holdId = 5006; gs.billy.knees = 0; gs.billy.holdT = 0
+    gs.billy.pressCooldown = 0
+    for (let i = 0; i < CFG.closePlay.hold; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#8288 the grip\'s clock runs out — the man slips free into a reeling stagger',
+        e.state === 'stagger' && gs.billy.state === 'idle' && gs.billy.holdId === null,
+        `e=${e.state} billy=${gs.billy.state} hold=${gs.billy.holdId}`)
+    r.check('#8288 the slip buys a beat — the press cooldown keeps the re-grab earned',
+        gs.billy.pressCooldown === 12, `cd=${gs.billy.pressCooldown}`)
+    // the earned beat: a fresh lean INSIDE the cooldown cannot be re-grabbed…
+    e.x = 108; e.stateT = CFG.hitstun
+    step(gs, {})
+    r.check('#8288 …the cooldown holds the hand even with the lean back in reach',
+        gs.billy.state !== 'grab', `billy=${gs.billy.state}`)
+    // …and once the beat expires, the earned re-grab lands
+    for (let i = 0; i < 11; i++) { step(gs, {}); gs.events.length = 0; e.x = 108 }
+    r.check('#8288 the beat expires — the earned re-grab lands on the leaning man',
+        gs.billy.state === 'grab' && e.state === 'held', `billy=${gs.billy.state} e=${e.state}`)
+}
+
+{ // the grip's drop law — a life spent (or any other road) puts the man back on his feet
+    const gs = makeGame(46)
+    gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+    gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0; gs.billy.pressCooldown = 9999
+    const held = mk('williams', 109, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5007 } })
+    held.state = 'held'; held.kb = 0
+    const killer = mk('williams', 104, 160, { hp: 4, attackCooldown: 0, state: 'attack', stateT: 2, rest: { id: 5008 } })
+    gs.enemies.push(held, killer)
+    gs.billy.state = 'grab'; gs.billy.holdId = 5007; gs.billy.lives = 1; gs.billy.inv = 0
+    step(gs, {})
+    r.check('#8288 a life spent mid-grip puts the man back on his feet — even on the last life\'s early return',
+        held.state === 'stagger' && gs.billy.holdId === null && gs.mode === 'gameover',
+        `held=${held.state} hold=${gs.billy.holdId} mode=${gs.mode}`)
+    // the safety net: a seat that leaves the grip by ANY other road
+    const gs2 = makeGame(47)
+    gs2.waveIdx = 99; gs2.enemies.length = 0; gs2.barrels.length = 0; gs2.pickups.length = 0; gs2.projectiles.length = 0
+    gs2.billy.x = 100; gs2.billy.y = 160; gs2.billy.face = 1; gs2.billy.inv = 0; gs2.billy.pressCooldown = 9999
+    const h2 = mk('williams', 109, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5009 } })
+    h2.state = 'held'; h2.kb = 0
+    gs2.enemies.push(h2)
+    gs2.billy.state = 'grab'; gs2.billy.holdId = 5009
+    gs2.billy.state = 'down'   // a state flip — the net's road
+    step(gs2, {})
+    r.check('#8288 the safety net catches every other road — a state flip puts the man back on his feet',
+        h2.state === 'stagger' && gs2.billy.holdId === null && h2.kb === 0, `held=${h2.state} hold=${gs2.billy.holdId}`)
+    // the enemy's grab law never touches a seat already busy with a man of its own
+    const gs3 = makeGame(48)
+    gs3.waveIdx = 99; gs3.enemies.length = 0; gs3.barrels.length = 0; gs3.pickups.length = 0; gs3.projectiles.length = 0
+    gs3.billy.x = 100; gs3.billy.y = 160; gs3.billy.face = 1; gs3.billy.inv = 0; gs3.billy.pressCooldown = 9999
+    const h3 = mk('williams', 109, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5010 } })
+    h3.state = 'held'; h3.kb = 0
+    const grabber = mk('amon', 106, 160, { hp: 30, attackCooldown: 0, rest: { id: 5011 } })
+    gs3.enemies.push(h3, grabber)
+    gs3.billy.state = 'grab'; gs3.billy.holdId = 5010
+    for (let i = 0; i < 10; i++) { step(gs3, {}); gs3.events.length = 0 }
+    r.check('#8288 the thug\'s hands find an empty seat — a dragon busy with a man of its own is never re-grabbed',
+        grabber.state !== 'grab' && gs3.billy.state === 'grab', `grabber=${grabber.state} billy=${gs3.billy.state}`)
+}
+
+{ // the uppercut — the chain's finisher
+    const gs = makeGame(49)
+    gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+    gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0
+    // the grip's walk-in is fenced off for this pin — the chain law is tested alone
+    gs.billy.pressCooldown = 9999
+    const e = mk('williams', 112, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5012 } })
+    gs.enemies.push(e)
+    for (let k = 0; k < 3; k++) {
+        for (let i = 0; i < 60 && gs.billy.chain < k + 1; i++) {
+            step(gs, { punch: gs.billy.state === 'idle' || gs.billy.state === 'walk' }); gs.events.length = 0
+        }
+    }
+    r.check('#8288 three landed bare punches build the chain — the window rides with it',
+        gs.billy.chain === 3 && gs.billy.chainT > 0, `chain=${gs.billy.chain} window=${gs.billy.chainT}`)
+    for (let i = 0; i < 60 && gs.billy.state !== 'uppercut'; i++) {
+        step(gs, { punch: gs.billy.state === 'idle' || gs.billy.state === 'walk' }); gs.events.length = 0
+    }
+    r.check('#8288 the chain\'s next press is the uppercut — the finisher commits, the chain SPENTS on the commit',
+        gs.billy.state === 'uppercut' && gs.billy.chain === 0, `state=${gs.billy.state} chain=${gs.billy.chain}`)
+    for (let i = 0; i < 30 && e.state !== 'down'; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#8288 the uppercut KNOCKS DOWN — the finisher\'s payoff: two points and the man on his back',
+        e.state === 'down' && e.hp === 25, `state=${e.state} hp=${e.hp}`)
+    // the window cools: a chain left untended lapses
+    gs.billy.chain = 2; gs.billy.chainT = 3
+    for (let i = 0; i < 5; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#8288 the window lapses — a chain left untended cools back to nothing',
+        gs.billy.chain === 0 && gs.billy.chainT === 0, `chain=${gs.billy.chain} window=${gs.billy.chainT}`)
+    // the spin's surround answered FIRST — the back-heel's guarantee stands
+    const gs2 = makeGame(50)
+    gs2.waveIdx = 99; gs2.enemies.length = 0; gs2.barrels.length = 0; gs2.pickups.length = 0; gs2.projectiles.length = 0
+    gs2.billy.x = 100; gs2.billy.y = 160; gs2.billy.face = 1; gs2.billy.inv = 0; gs2.billy.pressCooldown = 9999
+    gs2.billy.chain = 3
+    gs2.enemies.push(mk('williams', 106, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5013 } }))
+    gs2.enemies.push(mk('williams', 114, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5014 } }))
+    step(gs2, { punch: true })
+    r.check('#8288 the surround still answers first — two men close, the press is the back-heel, never the finisher',
+        gs2.billy.state === 'spin', `state=${gs2.billy.state}`)
+}
+
+{ // the elbow — jump + PUNCH, the sweep that strikes BEHIND
+    const gs = makeGame(51)
+    gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+    gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0; gs.billy.pressCooldown = 9999
+    const behind = mk('williams', 92, 160, { hp: 30, attackCooldown: 99999, state: 'idle', rest: { id: 5015 } })
+    gs.enemies.push(behind)
+    step(gs, { a: true })
+    for (let i = 0; i < 6; i++) { step(gs, {}); gs.events.length = 0 }
+    step(gs, { punch: true })
+    r.check('#8288 jump + PUNCH is the elbow — the air punch leaves the boot\'s law',
+        gs.billy.state === 'elbow' && gs.billy.z > 0, `state=${gs.billy.state} z=${gs.billy.z.toFixed(1)}`)
+    for (let i = 0; i < 20; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#8288 the elbow strikes BEHIND — the close radial reads front AND back',
+        behind.hp === 28, `hp=${behind.hp}`)
+    r.check('#8288 the elbow rocks, never drops — no knockdown on the sweep (the finisher and the boot do that)',
+        behind.state !== 'down', `state=${behind.state}`)
+    // the air KICK keeps the jump-kick's own law — the elbow took the punch, not the boot
+    const gs2 = makeGame(52)
+    gs2.waveIdx = 99; gs2.enemies.length = 0; gs2.barrels.length = 0; gs2.pickups.length = 0; gs2.projectiles.length = 0
+    gs2.billy.x = 100; gs2.billy.y = 160; gs2.billy.face = 1; gs2.billy.inv = 0; gs2.billy.pressCooldown = 9999
+    step(gs2, { a: true })
+    for (let i = 0; i < 6; i++) { step(gs2, {}); gs2.events.length = 0 }
+    step(gs2, { b: true })
+    r.check('#8288 the air KICK is untouched — jump + kick is still the jump-kick',
+        gs2.billy.state === 'kick', `state=${gs2.billy.state}`)
+}
+
+{ // the hash carries the grip — same pixel, different future
+    const gs = makeGame(53)
+    gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+    gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1
+    const e = mk('williams', 108, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5016 } })
+    gs.enemies.push(e)
+    const h0 = stateHash(gs)
+    e.state = 'held'; e.stateT = 0; e.kb = 0
+    gs.billy.state = 'grab'; gs.billy.holdId = 5016; gs.billy.knees = 0; gs.billy.holdT = 0
+    const h1 = stateHash(gs)
+    r.check('#8288 the hash carries the grip — a hold at the same pixel differs in future', h1 !== h0, `${h0} -> ${h1}`)
+    gs.billy.knees = 3
+    const h2 = stateHash(gs)
+    r.check('#8288 the hash carries the knee count — three knees in the hold differ from none', h2 !== h1, `${h1} -> ${h2}`)
+    gs.billy.state = 'idle'; gs.billy.holdId = null; e.state = 'walk'
+    const h3 = stateHash(gs)
+    gs.billy.chain = 2; gs.billy.chainT = 30
+    const h4 = stateHash(gs)
+    r.check('#8288 the hash carries the hot chain — a chain at the same pixel differs in future', h4 !== h3, `${h3} -> ${h4}`)
+}
+
+{ // determinism: the close play replays identically — no rng rides the grip
+    const drive = () => {
+        const gs = makeGame(54)
+        gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+        gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0; gs.billy.pressCooldown = 0
+        const e = mk('williams', 108, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5017 } })
+        e.state = 'stagger'; e.stateT = CFG.hitstun
+        gs.enemies.push(e)
+        for (let i = 0; i < 120; i++) {
+            const pad = {}
+            if (gs.billy.state === 'grab' && gs.tick % 6 < 2) pad.punch = true
+            step(gs, pad)
+            gs.events.length = 0
+        }
+        return stateHash(gs)
+    }
+    const a = drive(), b = drive()
+    r.check('#8288 determinism: the whole close play replays to the same hash — grab, knees, throw, flight and all',
+        a === b, `${a} vs ${b}`)
+}
+
 // ------------------------------------------------------------- the mutants ---
 if (MUTANT) {
     const src = readFileSync(SIM, 'utf8')
@@ -2900,8 +3168,8 @@ if (MUTANT) {
             // #7775 gap 3: the bat bites but never drops the man — the
             // table's swing loses its knockdown authority.
             name: 'bat-soft',
-            anchor: "const down = p.state === 'kick' || stick || p.state === 'whip' || p.state === 'bat'",
-            plant: "const down = p.state === 'kick' || stick || p.state === 'whip' /* MUTANT(bat-soft): the bat's swing never floors a man */",
+            anchor: "const down = p.state === 'kick' || stick || p.state === 'whip' || p.state === 'bat' || p.state === 'uppercut'",
+            plant: "const down = p.state === 'kick' || stick || p.state === 'whip' || p.state === 'uppercut' /* MUTANT(bat-soft): the bat's swing never floors a man */",
             harm: async (mod) => {
                 const gs = mod.makeGame(12)
                 gs.waveIdx = 99
@@ -2912,6 +3180,24 @@ if (MUTANT) {
                 for (let i = 0; i < 16; i++) { mod.step(gs, {}); gs.events.length = 0 }
                 return e.hp === 5 && e.state !== 'down'
                     ? 'HARM NAMED: the arc bites (9 -> 5) but the man stays on his feet — the bat swings like a wet noodle, the knockdown law forgets the table, and a swung bat becomes a slower, weaker jab: the melee answer loses its authority'
+                    : null
+            },
+        },
+        {
+            // #8288: the lean never lands the grip — the hair-grab's walk-in
+            // trigger goes dark and the signature close play stays a phantom.
+            name: 'grip-blind',
+            anchor: "        if (mark) {\n            mark.state = 'held'; mark.stateT = 0; mark.kb = 0; mark.wob = 0",
+            plant: "        if (mark && false) {\n            mark.state = 'held'; mark.stateT = 0; mark.kb = 0; mark.wob = 0 /* MUTANT(grip-blind): the lean never lands the grip */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(61)
+                gs.waveIdx = 99
+                gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+                gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0; gs.billy.pressCooldown = 0; gs.billy.state = 'idle'
+                gs.enemies.push({ id: 6001, kind: 'williams', x: 108, y: 160, face: -1, hp: 4, state: 'stagger', stateT: 14, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, hasWhip: false, atkKind: null, lash: 0, castCooldown: 0, attackCooldown: 99999, mirrorCool: 0, fury: 0, inv: 0, spinHit: false })
+                mod.step(gs, {})
+                return gs.billy.state !== 'grab' && gs.enemies[0].state !== 'held'
+                    ? 'HARM NAMED: the lean never lands the grip — a staggered man walked into by a grounded dragon is never grabbed, the hair-grab stays a phantom, and the arcade\u2019s signature close play never enters the fight: the grapple game is absent'
                     : null
             },
         },
