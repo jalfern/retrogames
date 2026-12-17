@@ -1581,7 +1581,7 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
         R(-3, -1, 5, 2, shade(pal.shoes, -20))
         L(2, -14, 12, 4, pal.legs)                               // kicking leg
         R(13, -15, 4, 3, pal.shoes); R(15, -15, 2, 1, shade(pal.shoes, 40)) // heel + lit toe
-    } else if (pose === 'punch' || pose === 'attack') {
+    } else if (pose === 'punch' || pose === 'attack' || pose === 'uppercut') {
         L(-6, -10, 4, 10, shade(pal.legs, -26))                  // rear leg drives
         L(2, -10, 4, 10, pal.legs)                               // lead leg braces
         R(-7, -1, 5, 2, shade(pal.shoes, -20)); R(1, -1, 5, 2, pal.shoes)
@@ -1699,6 +1699,14 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
         R(3, -20 + bob, 11, 3, SKIN)                 // jab out
         R(13, -21 + bob, 3, 4, SKIN_D)
         R(-6, -19 + bob, 3, 7, SKIN)                 // back arm guard
+    } else if (pose === 'uppercut') {
+        // #8288: the finisher — the lead arm drives UP past the crown, the
+        // fist above the headband; the back arm stays home by the chin. The
+        // rise is the whole read: the chain's third blow ends the man on his
+        // back, and the pose says the fist went with him.
+        R(4, -31 + bob, 3, 12, SKIN)
+        R(4, -36 + bob, 3, 4, SKIN_D)
+        R(-6, -19 + bob, 3, 7, SKIN)
     } else if (pose === 'windup') {
         R(-8, -21 + bob, 4, 8, SKIN)                 // cocked back
         R(-4, -19 + bob, 3, 6, SKIN)
@@ -1752,6 +1760,8 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
     if (pose === 'punch') arc([[16, -21 + bob, 2, 2], [18, -20 + bob, 1, 2]], 0.38)
     else if (pose === 'attack') arc([[19, -20 + bob, 2, 3], [21, -19 + bob, 1, 2]], 0.45)
     else if (pose === 'kick') arc([[17, -16 + bob, 2, 2], [19, -15 + bob, 1, 2]], 0.38)
+    // #8288: the uppercut's path is VERTICAL — the streak climbs past the fist
+    else if (pose === 'uppercut') arc([[7, -38 + bob, 2, 3], [8, -32 + bob, 1, 2]], 0.45)
     ctx.restore()
 }
 
@@ -1866,6 +1876,14 @@ function drawFighter(ctx, b, camX, pal, props) {
     else if (b.state === 'whip') pose = b.stateT >= 8 ? 'attack' : 'windup'
     else if (b.state === 'bat') pose = b.stateT >= CFG.bat.startup ? 'attack' : 'windup'   // #7775 gap 3: the table's swing
     else if (b.state === 'grabbed') pose = 'grabbed'
+    // #8288: the close play's own beats — the grip braces with the man in it,
+    // the knee drives on the blow's tick, the shoulder winds then releases,
+    // the uppercut rises, the elbow sweeps (the attack's own arc).
+    else if (b.state === 'grab') pose = 'grab'
+    else if (b.state === 'knee') pose = b.stateT >= 2 ? 'punch' : 'grab'
+    else if (b.state === 'shoulder') pose = b.stateT < SIMCFG.closePlay.shoulderWind ? 'windup' : 'throwb'
+    else if (b.state === 'uppercut') pose = 'uppercut'
+    else if (b.state === 'elbow') pose = 'attack'
     else if (b.state === 'down') pose = 'down'   // #2891: the movie leaves them sprawled
     else if (b.state === 'dying') pose = 'dying'
     // #7775 gap 3: the load's own beats — the grab braces, the heave commits
@@ -1880,7 +1898,7 @@ function drawFighter(ctx, b, camX, pal, props) {
     else if (b.flourish > 0 && (pose === 'idle' || pose === 'walk')) pose = 'flourish'
     // attack poses lean into the strike — windup braces back, punch/attack
     // pitch shoulders forward — the read is the body loading the shot
-    const poseLean = { punch: 2, attack: 3, kick: 1, spin: 2, windup: -2, grabbed: 1, hurt: -2, throwwind: -2, throw: 3, throwb: 2 }
+    const poseLean = { punch: 2, attack: 3, kick: 1, spin: 2, windup: -2, grabbed: 1, hurt: -2, throwwind: -2, throw: 3, throwb: 2, grab: 1, uppercut: -1 }
     // #2889 item 3 / #2942 item 4: the arcade strut WALKED — the pose rode a
     // step-back. The drift is render-only (x truth untouched, juice law) and
     // rides the flourish CLOCK (strutDrift), so a swing that clips the strut
@@ -2076,13 +2094,20 @@ export function drawEnemy(ctx, e, camX) {
     else if (e.state === 'dying') pose = 'dying'
     else if (e.state === 'getup') pose = 'getup'
     else if (e.state === 'grab') pose = 'grab'
+    // #8288: the held man struggles in the grip; the flung body flies flat
+    else if (e.state === 'held') pose = 'grabbed'
+    else if (e.state === 'flung') pose = 'down'
     else if (e.state === 'chargewind') pose = 'windup'
     else if (e.state === 'charge') pose = 'charge'
     if ((e.state === 'getup') && Math.floor(e.inv / 3) % 2 === 0) return
     // #2857 cadence readability: the blue seat's jabs rock a man wider than
     // the red's do — a 3 px wobble vs 2, read at a glance over the yard.
     // The shadow stays planted; only the body sways.
-    const jx = pose === 'hurt' && e.wob > 0 ? ((Math.floor(e.anim / 2) % 2) ? 1 : -1) * (e.wob > 5 ? 3 : 2) : 0
+    // #8288: the held man fights the grip with a slow 1px sway — the hold's
+    // own struggle, quieter than the hurt wobble because the hold is winning.
+    let jx = 0
+    if (pose === 'hurt' && e.wob > 0) jx = ((Math.floor(e.anim / 2) % 2) ? 1 : -1) * (e.wob > 5 ? 3 : 2)
+    else if (pose === 'grabbed') jx = (Math.floor(e.anim / 4) % 2) ? 1 : -1
     drawShadow(ctx, sx + castPx(e.x), sy + 1, 14 * def, 0.35)
     if (e.state === 'dying') {
         if (e.stateT > 30) return
@@ -2095,7 +2120,7 @@ export function drawEnemy(ctx, e, camX) {
     // and the man's position are untouched.
     const sq = koSquash(e.state, e.stateT)
     if (sq) { ctx.save(); ctx.translate(sx, sy); ctx.scale(sq.w, sq.h); ctx.translate(-sx, -sy) }
-    const lean = ({ windup: -2, attack: 3, spin: 2, grab: 1, hurt: -2, charge: 0 })[pose] ?? 0
+    const lean = ({ windup: -2, attack: 3, spin: 2, grab: 1, hurt: -2, charge: 0, grabbed: 1 })[pose] ?? 0
     fighter(ctx, sx + jx, sy, e.face, pose === 'getup' ? 'jump' : pose, pose === 'dying' ? e.stateT : e.anim, PAL[e.kind], def, lean)
     if (sq) ctx.restore()
     // #7775: the hoist — Roper's aim is the prop over the crown, rising with

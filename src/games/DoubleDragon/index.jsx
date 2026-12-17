@@ -91,7 +91,7 @@ export default function DoubleDragon() {
             whoosh: () => audioController.playNoise(0.05, 0.08),
             drip: () => audioController.playSweep(1250, 720, 0.05, 'sine', 0.045),
             hit: () => audioController.playTone(220, 0.08, 'square', 0.12),
-            hitHard: () => { audioController.playTone(140, 0.14, 'square', 0.16); shake = Math.max(shake, 3) },
+            hit_hard: () => { audioController.playTone(140, 0.14, 'square', 0.16); shake = Math.max(shake, 3) },
             ko: () => { audioController.playSweep(520, 90, 0.28, 'square', 0.14); shake = Math.max(shake, 4) },
             // #2882: the chain blip climbs with the multiplier — ×2 answers a
             // little higher than ×1's KO tail, ×4 rings the loudest of them all
@@ -134,6 +134,20 @@ export default function DoubleDragon() {
             grabbed: () => audioController.playTone(90, 0.16, 'sawtooth', 0.14),
             struggle: () => audioController.playNoise(0.03, 0.05),
             escape: () => audioController.playSweep(300, 700, 0.12, 'square', 0.12),
+            // #8288: the close play's own voices — the hair-grab snaps tight
+            // on the contact, the knee is a short snap under the hold, the
+            // shoulder's release is a heavy sweep out, the uppercut RISES with
+            // the fist, and a thrown body lands with a thud. The blue seat
+            // keeps his detuned voice on every one of them (#2833's law).
+            grabhold: () => { audioController.playTone(160, 0.06, 'square', 0.12); audioController.playNoise(0.03, 0.05) },
+            grabhold_b: () => { audioController.playTone(170, 0.06, 'square', 0.12); audioController.playNoise(0.03, 0.045) },
+            knee: () => audioController.playTone(196, 0.05, 'square', 0.11),
+            knee_b: () => audioController.playTone(208, 0.05, 'square', 0.11),
+            shoulder: () => { audioController.playSweep(420, 90, 0.18, 'sawtooth', 0.13); shake = Math.max(shake, 3) },
+            shoulder_b: () => { audioController.playSweep(460, 100, 0.18, 'sawtooth', 0.13); shake = Math.max(shake, 2) },
+            uppercut: () => { audioController.playSweep(180, 720, 0.16, 'square', 0.13); audioController.playNoise(0.04, 0.06) },
+            uppercut_b: () => { audioController.playSweep(196, 784, 0.16, 'square', 0.13); audioController.playNoise(0.04, 0.055) },
+            thud: () => { audioController.playTone(60, 0.12, 'square', 0.15); shake = Math.max(shake, 2) },
             die: () => { audioController.playSweep(400, 60, 0.5, 'sawtooth', 0.18); shake = Math.max(shake, 6) },
             // S4 co-op cues: the blue seat falling, a seat down but the run
             // alive, and the drop-in chime when a human takes the second dragon

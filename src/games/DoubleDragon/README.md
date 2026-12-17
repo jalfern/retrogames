@@ -335,6 +335,49 @@ S4 (the second dragon, #2807):
   human ears says otherwise.)
 - All five remain juice: none move `stateHash` (the #2857 juice-law pin holds).
 
+#8288 the close play (forge) — the grapple game, walked not pressed:
+
+- **The grab is a walk-in**: grounded, bare-handed, no prop in hand, no grip
+  yet, idle or walking, a STAGGERED man in front inside the contact window
+  (12 px x, 7 px depth). A standing man is never grabbed — the lean is the
+  invite, and the stagger's own 14-tick window is the rhythm: hit, lean, grab.
+  The trigger never fires on a press, so the move set's window law is untouched.
+- **The grip's sequence**: PUNCH in the grip is the knee (one point, the man
+  reels WHERE he is held — the wobble is the read, the hold never slides);
+  three knees and the next punch IS the shoulder. KICK in the grip is the
+  shoulder at any time. The generic `fighterAttack` never sees a grip press —
+  the grip branch owns the seat's inputs while the hold lives.
+- **The slip-free**: hold the grip 90 ticks and the man slips out onto his
+  feet, reeling into a stagger with a 12-tick press cooldown — the re-grab is
+  earned, never a loop. Any other road out of the grip (a knockdown landing,
+  a state flip, a life spent) drops him by the grip's own safety net; the
+  enemy's grab law never touches a seat already busy with a man of its own.
+- **The shoulder**: the man leaves the hands at the dragon's facing, hurled at
+  `throwSpeed / mass` (#2935's weight law rides the arm — the giant flies
+  short), gliding at the flight's own friction, `blocked()` holding him at
+  wood. Every standing man the flight crosses (9 px window, 8 px depth) takes
+  ONE knockdown blow each, his slide re-aimed along the hurl — the thrown body
+  is a weapon. A kill on the release rides `killEnemy` whole (payout, fury,
+  flair, dropped steel); the body still leaves the hands either way. When the
+  velocity dies he lands flat with a thud.
+- **The uppercut**: landed bare punches build the chain (3), and the next press
+  is the rising strike that finishes it — two points, KNOCKDOWN. The chain is
+  spent on the COMMIT, not the landing (a whiffed finisher costs the flurry it
+  never paid for); the window cools after 40 ticks without a landed punch;
+  steel never builds it. The spin's surround answered BEFORE the chain (the
+  back-heel's guarantee stands), and the grip, the load and the steel keep
+  their own presses.
+- **The elbow**: jump + PUNCH. The close sweep — a radial in x (front AND back
+  of the dragon), the depth law untouched, no knockdown (the elbow rocks; the
+  finisher and the boot drop). The air KICK keeps the jump-kick's own law.
+  The buffer took the elbow in as the punch-family strike Jeff answers.
+- **The held and the flung are no one's target**: standing swings do not stomp
+  them, the boot and the heel do not aim at them, the brain does not mark
+  them, the pocket law does not push them, and the surround count does not
+  count them. `flightHits` is JSON-safe sim truth (the snapshot carries the
+  movie), and the hash carries the grip (bit + knees), the chain (+ window)
+  and the flight's history — same pixel, different future.
+
 ## Controls
 
 Arrows walk (UP/DOWN = depth) · SPACE jump · X kick · Z punch · ? ops card.
@@ -722,12 +765,25 @@ of nightly 44762398189).
   `nearestEnemy` no longer fixates on a downed man: the brain that kicked a
   corpse kick-deep while a williams cast 140px off is the trade a real player
   never makes.
-- **OPEN — the dragons' signature close play is missing**: the arcade's grab
-  (hair-grab a leaning enemy, knee him three times, throw him over the shoulder),
-  the elbow (jump + punch, strikes behind), the spinning jump kick as an INPUT
-  (jump + kick — ours fires only as the automatic surrounded back-heel), the
-  uppercut that finishes a punch chain, and the head-butt. Our move set is
-  punch / kick / jump-kick / spin / steel; the grapple game is absent.
+- **CLOSED in part by #8288 — the dragons' signature close play**: the arcade's
+  grab (hair-grab a leaning enemy, knee him three times, throw him over the
+  shoulder), the uppercut that finishes a punch chain, and the elbow (jump +
+  punch, strikes behind) are in. **STRUCK — shipped this session (#8288, branch
+  `forge/dd-closeplay`)**: the hair-grab is a WALK-IN — the arcade never gave it
+  a button, so neither do we: a grounded, bare-handed dragon who walks a
+  staggered (leaning) man into his hands inside the contact window gets the
+  grip. From there PUNCH is the knee (three of them — each rocks the man in the
+  hold), the fourth punch — or a KICK at any time — is the shoulder: the man
+  leaves the hands at his own weight's speed (the giant flies short) and every
+  standing man the flight crosses takes ONE knockdown blow each — the thrown
+  body is a weapon. Hold the grip 90 ticks and the man slips free into a reeling
+  stagger; the re-grab is earned. The uppercut is the punch chain's finisher
+  (three landed bare punches — the next press is the rising strike that knocks
+  him down); the elbow is jump + PUNCH, the close sweep that strikes BEHIND.
+  Still OPEN: the head-butt (the gap named no input for it) and the spinning
+  jump kick as an INPUT (jump + kick — ours fires only as the automatic
+  surrounded back-heel, and making it a press must not break that guarantee).
+  Checkpoint for the next session.
 - **OPEN — no music under the fight**: the cabinet plays its theme and shifts the
   music when a boss walks in; ours is synthesized effects only (AudioController
   tones), so every brawl, duel and the ending run in silence.

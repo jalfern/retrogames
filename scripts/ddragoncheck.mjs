@@ -1717,11 +1717,21 @@ const runFull = (seed, max = 120000) => {
     gs3.jimmy.x = 192; gs3.jimmy.y = 180; gs3.jimmy.inv = 999; gs3.jimmy.human = true
     gs3.billy.x = 188; gs3.billy.y = 180; gs3.billy.inv = 999
     const ev3 = []
-    for (let i = 0; i < 12; i++) { step(gs3, { punch: true }, {}); ev3.push(...gs3.events); gs3.events.length = 0 }
+    // #8288: the release is read AT THE MOMENT it lands. A freed seat standing
+    // idle in front of the reeling holder walk-in grabs him on the very next
+    // tick — the close play's own law — so the end-of-loop state is no longer
+    // the release's; the release law itself is unchanged (idle, unstuck,
+    // iframed, blue sweep, all true on the escape tick).
+    let rel3 = null
+    for (let i = 0; i < 12; i++) {
+        step(gs3, { punch: true }, {}); ev3.push(...gs3.events)
+        if (!rel3 && ev3.includes('escape_b')) rel3 = { state: gs3.jimmy.state, grabFrom: gs3.jimmy.grabFrom, inv: gs3.jimmy.inv }
+        gs3.events.length = 0
+    }
     r.check('#2851 release: the holder takes a red fist and drops his prize — idle, unstuck, iframed, blue sweep',
-        gs3.jimmy.state === 'idle' && gs3.jimmy.grabFrom === null && gs3.jimmy.inv >= 24 &&
+        !!rel3 && rel3.state === 'idle' && rel3.grabFrom === null && rel3.inv >= 24 &&
         ev3.includes('hit') && ev3.includes('escape_b'),
-        `state=${gs3.jimmy.state} grab=${gs3.jimmy.grabFrom} inv=${gs3.jimmy.inv} ev=${ev3.join(',')}`)
+        `rel=${JSON.stringify(rel3)} ev=${ev3.join(',')}`)
 
     // cadence split: Billy's hammer is a 9-beat kick; the blue seat jabs-jabs-
     // crosses on a 13-beat (13 ⊥ 9) — at the top of the bar the dragons answer
