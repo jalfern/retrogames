@@ -528,6 +528,24 @@ export const CFG = {
   HUSK_RECOVER_ENRAGED: 22, // …and the window shrinks with it
 }
 
+// Slice 32: the second arena (#8306 item 1) — the parity law's second form.
+// The original gives every stage its own ground (forest, graveyard, the
+// underground); ours was one yard for all acts — both colossi capped the
+// SAME yard, scaling in HP and bite economy, not in arena. Now the parity
+// law picks the ground as well as the colossus: odd acts the Gate Keeper
+// caps the knight on the moonlit rampart yard ('rampart'), even acts the
+// husk caps him in the crypt under the rampart ('crypt'). Authored (law 3
+// extends: a pure function of the parity law, never rolled, seed-
+// independent) and DISPLAY-SIDE ONLY: both arenas are the same honest
+// stone — the same floor at GROUND_Y, the same wall stops, the same pace
+// beat, the same charge kinematics — so every pinned march, every bar and
+// every parity measurement holds by construction, and the seed stream is
+// untouched (the selector adds no state and rides no hash). The sim owns
+// the truth of which ground the fight takes place on; art.js paints it.
+export function yardArena(gs) {
+  return gs.phase === 'boss' && gs.keeper && gs.keeper.kind === 'husk' ? 'crypt' : 'rampart'
+}
+
 // The fixed sequence — authored, never rolled (law 3). Ground segments with
 // two pits between them; three platforms; five spikers on bounded patrols.
 export const STAGE = {

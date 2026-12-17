@@ -497,7 +497,7 @@
 // untouched. Gaps: the ×2.68 table is UNPROVEN and its ladder carries a float tail — the next
 // rise measures float-exactness FIRST, then re-probes contact-aware (slice 31's shape).
 
-import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, smashPotAt, smashSecretAt, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
+import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, smashPotAt, smashSecretAt, yardArena, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
 import { plan } from '../src/games/ArmorOptional/planner.js'
 import { Report } from './lib/harness.mjs'
 
@@ -3764,6 +3764,47 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         1 + CFG.LOOP_STEP * 27 === 2.62 && loopMult(27) === 2.62
             && 1 + CFG.LOOP_STEP * 28 === 2.6799999999999997 && loopMult(28) === 2.62,
         `1+0.06·27 = 2.62, 1+0.06·28 = 2.6799999999999997 — loopMult(27/28) = 2.62/2.62 (loop 27's ladder IS the cap; loop 28's min() takes the cap literal over its float tail — the next rise measures float-exactness first)`)
+}
+
+// ---------- 49. slice 32: the second arena — the parity law's second form (#8306 item 1) ----------
+{
+    // yardArena is authored display truth: odd acts the keeper caps the
+    // knight on the moonlit rampart yard, even acts the husk caps him in
+    // the crypt under it. The split is a pure function of the parity law —
+    // never rolled, seed-independent — and display-side only: the fight's
+    // kinematics are the same honest stone in both arenas, which every bar
+    // above proves by staying green (the sim's traces are byte-identical).
+    const atGate = (loop, seed = 1) => {
+        const gs = makeGame({ seed })
+        gs.loop = loop
+        gs.k.x = CFG.EXIT_X
+        step(gs, {})
+        return gs
+    }
+    const a1 = atGate(0)
+    const a2 = atGate(1)
+    r.check('slice 32: the second arena — act 1 the keeper on the rampart, act 2 the husk in the crypt',
+        a1.phase === 'boss' && a1.keeper.kind === 'keeper' && yardArena(a1) === 'rampart' &&
+        a2.phase === 'boss' && a2.keeper.kind === 'husk' && yardArena(a2) === 'crypt',
+        `act1=${a1.keeper ? a1.keeper.kind : 'none'}/${yardArena(a1)} act2=${a2.keeper ? a2.keeper.kind : 'none'}/${yardArena(a2)}`)
+    const b7 = atGate(1, 7)
+    const c99 = atGate(1, 99)
+    const d0 = atGate(0, 7)
+    r.check('slice 32: the arena is authored, never rolled — seed-independent',
+        yardArena(b7) === 'crypt' && yardArena(c99) === 'crypt' && yardArena(d0) === 'rampart',
+        `s7act2=${yardArena(b7)} s99act2=${yardArena(c99)} s7act1=${yardArena(d0)}`)
+    r.check('slice 32: the crypt is the fight\'s ground alone — the march, the seal and the keeper\'s yard all read rampart',
+        yardArena({ phase: 'play', keeper: null }) === 'rampart' &&
+        yardArena({ phase: 'boss', keeper: { kind: 'keeper' } }) === 'rampart' &&
+        yardArena({ phase: 'over', keeper: { kind: 'husk' } }) === 'rampart',
+        'play-phase, keeper fight and the clear all read rampart — the crypt belongs to the husk\'s fight alone')
+    // the arenas are the same honest stone: the fight's kinematics ride the
+    // shared constants in BOTH — the selector moves no number the fight reads
+    r.check('slice 32: both arenas are the same floor — GROUND_Y, the wall stops and the beat ride the shared constants',
+        a1.keeper.y === CFG.GROUND_Y && a2.keeper.y === CFG.GROUND_Y &&
+        CFG.HUSK_WALL_W === 756 && CFG.HUSK_WALL_E === 1028 &&
+        JSON.stringify(a2.keeper.beat) === JSON.stringify(CFG.HUSK_BEAT),
+        `keepers at y=${a1.keeper.y}/${a2.keeper.y} (GROUND_Y=${CFG.GROUND_Y}); husk walls ${CFG.HUSK_WALL_W}/${CFG.HUSK_WALL_E}; beat ${JSON.stringify(a2.keeper.beat)}`)
 }
 
 r.exit()
