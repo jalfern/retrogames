@@ -28,7 +28,10 @@ takeoff throws OVER.
   the harness pins they agree.
 - `art.js` — vertex-coloured snow ribbon (#638: smooth analytic shading —
   hollows darken blue, crests catch light, wind grain, groomed trail line), a
-  sky-following horizon of distant peaks + sun (#638), shelf scenery models
+  sky-following horizon of distant peaks + sun (#638; #8240: day-theme cirrus
+  dome — seamless `cirrusMask(u, v)` export painted once into the 1024px dome
+  canvas, night/dusk keep the flat column — and a sun disc with hot white core
+  and darkened limb instead of a flat white oval), shelf scenery models
   (`attachShelf`, tree_pine/oak, rock, boulder, fence, flag — primitive
   fallback so nothing blocks; #975: the plan is the single source — the day
   glade and the crash-obstacle trees/rocks are plan entries, their primitives
