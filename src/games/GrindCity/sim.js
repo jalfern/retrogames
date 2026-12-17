@@ -185,11 +185,11 @@ export function applyRig(s, rig) {
     const unit = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
     s.rig = { pop: unit(rig?.pop), roll: unit(rig?.roll), save: rig?.save > 0 ? 1 : 0, land: unit(rig?.land) }
     if (Number.isFinite(rig?.ladderMax) && rig.ladderMax > 0) s.rig.ladderMax = rig.ladderMax
-    // #8220: THE LINKER's sig rides through the same way — `railWindow` only
-    // when the rig carries a finite positive one, so the flat personas' rigs
-    // stay byte-identical (no new key) and the sim's line-window reads go back
-    // through lineWindow (junk-safe to the standard 1.5 s).
-    if (Number.isFinite(rig?.railWindow) && rig.railWindow > 0) s.rig.railWindow = rig.railWindow
+    // #8220 (Jon's #8248-C answer): THE LINKER's sig rides through the same way
+    // — `manualKeep` only when the rig carries a finite positive one, so the
+    // flat personas' rigs stay byte-identical (no new key) and the sim's manual
+    // losses read back through manualKeepOf (junk-safe to the standard toll).
+    if (Number.isFinite(rig?.manualKeep) && rig.manualKeep > 0) s.rig.manualKeep = rig.manualKeep
     s.saveLeft = s.rig.save
     s.saveCnt = 0
     s.saveBank = 0
@@ -348,16 +348,22 @@ export const railJuice = (speed) => Math.max(0, Math.min(1, speed / RAIL_FAST))
 // paces the shortest pop (~0.4 s), so 1.5 s is reach, not slack.
 export const RAIL_LINE_PTS = 250
 export const RAIL_LINE_WINDOW = 1.5
-// #8220 — THE LINKER's sig is the line's own reach: a finite `railWindow` on
-// the rig ABOVE the standard raises it (2.5 → 2.5); everything else reads the
-// standard — the standard itself, a LOWER sig (1.0 → 1.5: the sig widens the
-// reach, never narrows it), junk (NaN, a string, missing key, null, undefined)
-// all → 1.5. Same junk-safe ceiling shape as ladderCap (#8097): a rig that
-// never heard of the key resumes the standard window, which is what makes old
-// packs and the five other personas resume byte-identically. The reach is
-// REACH, not a gift — it grants no points and no speed, it only decides how
-// long the steel-to-steel link stays catchable.
-export const lineWindow = (rig) => (Number.isFinite(rig?.railWindow) && rig.railWindow > RAIL_LINE_WINDOW ? rig.railWindow : RAIL_LINE_WINDOW)
+// #8220 — THE MANUAL CARRIES THE LINE (Jon's #8248-C answer: "give the sixth
+// skater a different ability, one that visibly works in the park as it is
+// today (for example carrying speed through a manual)"). The railWindow reach
+// this slot first carried is CLOSED — the park has no steel-to-steel geometry
+// to span (measured, #8284's death) — and the sig is re-cut to the manual's own
+// losses: `manualKeep` is the share of them that SURVIVES while the rider is
+// committed (finite, > 0 and < 1 → that factor; the standard, a HIGHER sig
+// (1.0 → 1: the refusal never overshoots), junk (NaN, a string, missing key,
+// null, undefined) all → 1 = the standard toll and drag whole). Same junk-safe
+// ceiling shape as ladderCap (#8097): a rig that never heard of the key loses
+// speed exactly as it always did, which is what makes old packs and the five
+// other personas resume byte-identically. The factor is a REFUSAL, never a
+// gift — it shrinks losses the manual already imposes; nothing here adds
+// speed, and the rung kick stays the game's only exit kick.
+export const MANUAL_TAX = 0.96      // the manual's honest entry toll — every rider pays it; the Linker's manual refuses 65% of it
+export const manualKeepOf = (rig) => (Number.isFinite(rig?.manualKeep) && rig.manualKeep > 0 && rig.manualKeep < 1 ? rig.manualKeep : 1)
 // #3941 TRIPLE LINE (Jon's #6841 DEPTH: "reasons to seek the next one") — the
 // line ESCALATES: the second steel pays RAIL_LINE as before; every steel after
 // it (a third, a fourth — the line keeps growing, ledge→link→ledge is a real
@@ -1428,7 +1434,7 @@ function tryLatch(s, down) {
         // retire it, a same-rail re-latch is not a line). The paid value is
         // what addTrick returned — stance ×1.25 and spell ×2 ride it, and the
         // banner can't over-promise (read = commit, #3233).
-        if (s.lastRail >= 0 && s.lastRail !== ri && s.lastRailT <= lineWindow(s.rig)) {
+        if (s.lastRail >= 0 && s.lastRail !== ri && s.lastRailT <= RAIL_LINE_WINDOW) {
             // #3941 TRIPLE LINE — the count advances on the PAID link: the
             // second steel pays RAIL_LINE exactly as before; every steel after
             // it pays TRIPLE_LINE (double), the line's own escalation.
@@ -1825,7 +1831,12 @@ export function step(s, input, dt = 1 / 60) {
         s.manual = { t: 0.001 }
         manualStarted = true
         s.chainClean = 0
-        s.speed *= 0.96
+        // #8220 (Jon's #8248-C answer) — the toll is the manual's honest tax,
+        // and THE LINKER's manual REFUSES 65% of it: the line carries in. Every
+        // other rider pays the whole 0.96 byte-exact (manualKeepOf reads 1 off
+        // a rig that never heard of the key). A refusal, never a gift: the
+        // multiplier stays ≤ 1, exit speed never exceeds entry.
+        s.speed *= 1 - (1 - MANUAL_TAX) * manualKeepOf(s.rig)
         ev(s, 'manual:start')
         // SPOT LINE pays (#3941 slice 21): grind a spot rail → land out →
         // manual, all in one live chain. Raw money outside pay() — the gem
@@ -1859,7 +1870,12 @@ export function step(s, input, dt = 1 / 60) {
     // state, no edge flag — a pure function of this tick, like the push it
     // shares the crouch key with.
     const crouch = input.down && !s.manual && gm < 0.18 && s.speed >= CROUCH_MIN
-    const keep = crouch ? CROUCH_KEEP : 1
+    // #8220 (Jon's #8248-C answer) — slice 139's law spoken at the manual: the
+    // committed posture refuses the losses it would otherwise pay. Crouch and
+    // manual are disjoint by construction (the crouch gate reads !s.manual), so
+    // the two refusals never stack; a rig without the key reads 1 and the hold
+    // bleeds exactly as it always did.
+    const keep = crouch ? CROUCH_KEEP : s.manual ? manualKeepOf(s.rig) : 1
     s.speed -= G * slope * dt
     // pump: crouch on a transition adds speed (THPS pumping); a rig's roll
     // multiplier (#3941 slice 20) rides that same gain — nicer wheels roll.
@@ -2106,11 +2122,12 @@ export function stateOf(s) {
         // stateOf's JSON — the determinism laws re-hash both sides in-version;
         // RUN_V and the replay wire stay frozen.)
         lineN: s.railLineN || 0,
-        // #8220 — the chip's window reads the rig's OWN reach (lineWindow), so
-        // under THE LINKER the line stays named for the whole 2.5 s it is still
-        // catchable: read = commit, the readout never goes quiet on a link the
-        // sim would still pay.
-        lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 && s.lastRailT <= lineWindow(s.rig) ? 1 : 0,
+        // #8220 (Jon's #8248-C answer) — the line's window is the STANDARD law
+        // for every rider: the Linker's sig moved to the manual's own losses
+        // (manualKeepOf above), so the chip's window reads the one window the
+        // sim links by — read = commit, the readout never goes quiet on a link
+        // the sim would still pay.
+        lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 && s.lastRailT <= RAIL_LINE_WINDOW ? 1 : 0,
         // #4080 item 6: the live AIR grab name (the cruise→pose ease target),
         // presentation-channel additive like railGrab above — hashState hashes
         // the raw sim, so RUN_V, pins and the replay wire stay frozen.

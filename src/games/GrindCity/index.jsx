@@ -6548,11 +6548,13 @@ const GrindCityGame = () => {
                                     .map((k) => `${k.toUpperCase()} ×${r.k[k]}`).join(' · ') || 'NO TRADE — THE BASELINE'
                                 // #8097 — the signature verb reads = commit: the shelf
                                 // names the rider's own ladder ceiling, the same number
-                                // the sim clamps by (sig.manualMax → ladderCap). #8220:
-                                // THE LINKER's verb is the line's reach — the shelf names
-                                // the window the sim links by (sig.railWindow → lineWindow).
+                                // the sim clamps by (sig.manualMax → ladderCap). #8220
+                                // (Jon's #8248-C answer): THE LINKER's verb is the carry
+                                // — the shelf names it in the player's language (the
+                                // factor itself is the sim's law: sig.manualKeep →
+                                // manualKeepOf, the manual's refused losses).
                                 const sig = r.sig?.manualMax ? ` · LADDER TO ${r.sig.manualMax}°`
-                                    : r.sig?.railWindow ? ` · LINE REACH ${r.sig.railWindow}s` : ''
+                                    : r.sig?.manualKeep ? ' · MANUALS CARRY' : ''
                                 return (
                                     <div key={r.id} data-rider={r.id} className={`gc-press flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${on ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
                                         <div className="min-w-0">

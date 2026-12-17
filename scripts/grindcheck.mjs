@@ -32,7 +32,7 @@
 // (WP_AIR leg 0: 4.6 → 4.8 — the stall feed moved the lane's quantization and the
 // old aim rides a dead pop): the rise reads 1.32 m, solo, inside the band.
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, lineWindow, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { EAST_LOOK, QUARRY_LOOK } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
@@ -17242,7 +17242,7 @@ const WORDS62 = {
             : MUT === 'rungflowuncap'
                 ? simRaw135.replace('Math.min(RUNG_FLOW_CAP, RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2))', 'RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2) + 2')
                 : MUT === 'rungflowtax'
-                    ? simRaw135.replace('s.speed *= 0.96', 's.speed *= 1')
+                    ? simRaw135.replace('s.speed *= 1 - (1 - MANUAL_TAX) * manualKeepOf(s.rig)', 's.speed *= 1')
                     : simRaw135
     const S135 = simMut135 === simRaw135
         ? { makeGame, step, stateOf, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP }
@@ -17574,7 +17574,7 @@ const WORDS62 = {
     // Mutants — one red each: gift the speed the verb may only refuse, keep the
     // trucks' authority, let the legs drive AND hold, drop the floor out of the
     // posture, teach the attract a key it must never learn, or blind the rig.
-    if (MUT === 'crouchgift') simSrc139 = simSrc139.replace('const keep = crouch ? CROUCH_KEEP : 1', 'const keep = crouch ? CROUCH_KEEP : 1; if (crouch) s.speed += 0.2')
+    if (MUT === 'crouchgift') simSrc139 = simSrc139.replace('const keep = crouch ? CROUCH_KEEP : s.manual ? manualKeepOf(s.rig) : 1', 'const keep = crouch ? CROUCH_KEEP : s.manual ? manualKeepOf(s.rig) : 1; if (crouch) s.speed += 0.2')
     if (MUT === 'crouchsteer') simSrc139 = simSrc139.replace('export const CROUCH_STEER = 0.55', 'export const CROUCH_STEER = 1')
     if (MUT === 'crouchnofork') simSrc139 = simSrc139.replace('gm < 0.18 && s.speed < PUSH_CAP && !crouch', 'gm < 0.18 && s.speed < PUSH_CAP')
     if (MUT === 'crouchfloor') simSrc139 = simSrc139.replace('export const CROUCH_MIN = 5.5', 'export const CROUCH_MIN = 0')
@@ -17586,9 +17586,9 @@ const WORDS62 = {
     // scaled by `keep`. None adds, none assigns.
     const crouchLines139 = simSrc139.split('\n').filter((l) => /crouch/.test(l) && /s\.speed/.test(l) && !/^\s*\/\//.test(l))
     const keepLines139 = simSrc139.split('\n').filter((l) => /\bkeep\b/.test(l) && /s\.speed/.test(l) && !/^\s*\/\//.test(l))
-    ok('#3941 slice 139 source and site — THE LONG CROUCH lives in one gate: `const crouch = input.down && !s.manual && gm < 0.18 && s.speed >= CROUCH_MIN` (grounded — grind/stall returned above; flat by the pump/push literal 0.18; not mid-manual), one factor `const keep = crouch ? CROUCH_KEEP : 1` wired to BOTH drag lines (`* keep` on the CARVE burn and on ROLL), and one authority term `(crouch ? CROUCH_STEER : 1)` on the turn. Honest by construction: the three lines naming the posture and the speed are exactly the floor comparison, the push gated behind `&& !crouch` (the posture can only REMOVE that gain, never add one), and the steer-authority scale — there is no `if (crouch)` gift branch and no unconditional write, so the verb cannot add m/s and cannot outrun MAXV; the manual rung (slice 135) stays the only exit kick. Constants: 0 < CROUCH_KEEP < 1, 0 < CROUCH_STEER < 1, CRUISE_MIN < CROUCH_MIN < 11.5, and RUN_V stays 11 (zero new persistent state)',
+    ok('#3941 slice 139 source and site — THE LONG CROUCH lives in one gate: `const crouch = input.down && !s.manual && gm < 0.18 && s.speed >= CROUCH_MIN` (grounded — grind/stall returned above; flat by the pump/push literal 0.18; not mid-manual), one factor `const keep = crouch ? CROUCH_KEEP : s.manual ? manualKeepOf(s.rig) : 1` wired to BOTH drag lines (`* keep` on the CARVE burn and on ROLL) — and since #8220 (Jon\'s #8248-C answer) the same one factor carries the manual\'s twin refusal: a committed manual reads `manualKeepOf(s.rig)` (1 for every rig without the sig key — byte-identical), so the two refusals are disjoint by construction (the crouch gate reads !s.manual) and both only ever SHRINK losses the verb already pays. And one authority term `(crouch ? CROUCH_STEER : 1)` on the turn. Honest by construction: the three lines naming the posture and the speed are exactly the floor comparison, the push gated behind `&& !crouch` (the posture can only REMOVE that gain, never add one), and the steer-authority scale — there is no `if (crouch)` gift branch and no unconditional write, so the verb cannot add m/s and cannot outrun MAXV; the manual rung (slice 135) stays the only exit kick. Constants: 0 < CROUCH_KEEP < 1, 0 < CROUCH_STEER < 1, CRUISE_MIN < CROUCH_MIN < 11.5, and RUN_V stays 11 (zero new persistent state)',
         (simSrc139.match(/const crouch = input\.down && !s\.manual && gm < 0\.18 && s\.speed >= CROUCH_MIN/g) || []).length === 1
-        && /const keep = crouch \? CROUCH_KEEP : 1/.test(simSrc139)
+        && /const keep = crouch \? CROUCH_KEEP : s\.manual \? manualKeepOf\(s\.rig\) : 1/.test(simSrc139)
         && /s\.speed -= Math\.abs\(turn\) \* Math\.min\(s\.speed, 8\) \* CARVE \* keep/.test(simSrc139)
         && /s\.speed -= s\.speed \* ROLL \* dt \* keep/.test(simSrc139)
         && crouchLines139.length === 3 && crouchLines139.every((l) => /s\.speed >= CROUCH_MIN$/.test(l.trim())
@@ -25955,7 +25955,7 @@ const WORDS62 = {
     if (MUT === 'steelwobble') simSrc217 = simSrc217.replace('export const STEEL_WOBBLE = { coping: 0.8, rail: 1, deck: 1.25 }', 'export const STEEL_WOBBLE = { coping: 1, rail: 1, deck: 1 }')
     if (MUT === 'endpop') simSrc217 = simSrc217.replace('s.air = true; s.vy = 1.2', 's.air = true; s.vy = 1.2 * steelPop(r)')
     if (MUT === 'linelost') simSrc217 = simSrc217.replace("if (s.railLineN >= 1) { say(s, 'LINE LOST'); ev(s, 'linelost') }", '')
-    if (MUT === 'linewindow') simSrc217 = simSrc217.replace('lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 && s.lastRailT <= lineWindow(s.rig) ? 1 : 0,', 'lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 ? 1 : 0,')
+    if (MUT === 'linewindow') simSrc217 = simSrc217.replace('lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 && s.lastRailT <= RAIL_LINE_WINDOW ? 1 : 0,', 'lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 ? 1 : 0,')
     if (MUT === 'linewire') cabSrc217 = cabSrc217.replace('const lineTxt = st.lineLive && st.lineN >= 1', 'const lineTxt = false')
     if (MUT === 'seatmute') cabSrc217 = cabSrc217.replace('if (!orbit && latchBeat > 0) camera.position.y -= latchBeat * 0.045', '')
     // The driven rigs below run the MUTATED module when a plant fired (the
@@ -25993,7 +25993,7 @@ const WORDS62 = {
         })()
         && count217(simSrc217, 's.lastRail = -1; s.lastRailT = 0; s.railLineN = 0') === 2
         && count217(simSrc217, 'lineN: s.railLineN || 0,') === 1
-        && count217(simSrc217, 'lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 && s.lastRailT <= lineWindow(s.rig) ? 1 : 0,') === 1
+        && count217(simSrc217, 'lineLive: (s.railLineN || 0) >= 1 && s.lastRail >= 0 && s.lastRailT <= RAIL_LINE_WINDOW ? 1 : 0,') === 1
         && STEEL_WOBBLE.coping < STEEL_WOBBLE.rail && STEEL_WOBBLE.rail < STEEL_WOBBLE.deck
         && STEEL_POP.deck < STEEL_POP.rail && STEEL_POP.rail < STEEL_POP.coping
         && STEEL_WOBBLE.rail === 1 && STEEL_POP.rail === 1
@@ -26292,7 +26292,7 @@ const WORDS62 = {
     const rdRaw80 = readFileSync(new URL('../src/games/GrindCity/riders.js', import.meta.url), 'utf8')
     const rig80 = { pop: RIG_POP * 2, roll: RIG_ROLL * 3, land: RIG_LAND * 1, save: 1 }
 
-    ok('#8097 the sig is ONE conditional key — applyRider grows `ladderMax` ONLY for a rider whose sig carries manualMax (THE PIVOT: sig.manualMax 1080 → rig.ladderMax 1080), and every other rider on the roster — the four flat personas plus THE LINKER (#8220, whose sig is railWindow, not manualMax) — carries NO such key at all (`\'ladderMax\' in out === false`) — the byte-identity argument: every existing output is untouched, so every #7970 law, every old pack and the barefoot plaza read the rig they always did. The riders source pins the conditional (finite AND > 0 — a junk sig never grows the key)',
+    ok('#8097 the sig is ONE conditional key — applyRider grows `ladderMax` ONLY for a rider whose sig carries manualMax (THE PIVOT: sig.manualMax 1080 → rig.ladderMax 1080), and every other rider on the roster — the four flat personas plus THE LINKER (#8220, whose sig is manualKeep, not manualMax) — carries NO such key at all (`\'ladderMax\' in out === false`) — the byte-identity argument: every existing output is untouched, so every #7970 law, every old pack and the barefoot plaza read the rig they always did. The riders source pins the conditional (finite AND > 0 — a junk sig never grows the key)',
         RIDERS_MOD.RIDERS.find((r) => r.id === 'pivot')?.sig?.manualMax === 1080
         && RIDERS_MOD.applyRider(rig80, 'pivot').ladderMax === 1080
         && RIDERS_MOD.RIDER_IDS.filter((id) => id !== 'pivot')
@@ -26322,50 +26322,91 @@ const WORDS62 = {
         && RUN_V === 12)
 }
 
-// ── THE LINKER's sig (#8220) — the roster's second verb: the rail line's own
-// reach. The sig rides ONE conditional key (railWindow) through applyRider, so
-// the five other personas' rigs stay byte-identical (no new key); applyRig
-// copies it into s.rig only when it rides; lineWindow is the junk-safe read at
-// the sim's TWO window sites — the link law and the lineLive presentation wire
-// (read = commit: the chip never goes quiet on a link the sim would still pay)
-// — anything that is not a finite number ABOVE the standard 1.5 s reads 1.5,
-// so old packs (no such key), junk rigs and the five flat/ceiling personas all
-// resume the standard window. ──
+// ── THE LINKER's sig (#8220) — the roster's second verb: the manual carries
+// the line. Jon's #8248-C answer re-cut this slot: "give the sixth skater a
+// different ability, one that visibly works in the park as it is today (for
+// example carrying speed through a manual)" — the railWindow reach this slot
+// first carried is CLOSED (measured: #8284 died — the park has no
+// steel-to-steel geometry to span). The sig rides ONE conditional key
+// (manualKeep) through applyRider, so the five other personas' rigs stay
+// byte-identical (no new key); applyRig copies it into s.rig only when it
+// rides; manualKeepOf is the junk-safe read at the sim's TWO loss sites — the
+// manual's entry toll and the hold's carve/roll resistance — anything that is
+// not a finite number in (0, 1) reads 1, so old packs (no such key), junk
+// rigs and the five flat/ceiling personas all resume the standard toll and
+// drag byte-exactly (MANUAL_TAX is float-exact on the standard path). ──
 {
     const rdRaw82 = readFileSync(new URL('../src/games/GrindCity/riders.js', import.meta.url), 'utf8')
     const simRaw82 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const rig82 = { pop: RIG_POP * 2, roll: RIG_ROLL * 3, land: RIG_LAND * 1, save: 1 }
 
-    ok('#8220 the sig is the line\'s reach — applyRider grows `railWindow` ONLY for a rider whose sig carries it (THE LINKER: sig.railWindow 2.5 → rig.railWindow 2.5), and the five other personas\' rigs carry NO such key at all (`\'railWindow\' in out === false`) — the byte-identity argument holds for the second sig key exactly as #8097 proved it for the first. The riders source pins the conditional (finite AND > 0 — a junk sig never grows the key)',
-        RIDERS_MOD.RIDERS.find((r) => r.id === 'linker')?.sig?.railWindow === 2.5
-        && RIDERS_MOD.applyRider(rig82, 'linker').railWindow === 2.5
+    ok('#8220 the sig is the carry — applyRider grows `manualKeep` ONLY for a rider whose sig carries it (THE LINKER: sig.manualKeep 0.35 → rig.manualKeep 0.35), and the five other personas\' rigs carry NO such key at all (`\'manualKeep\' in out === false`) — the byte-identity argument holds for the second sig key exactly as #8097 proved it for the first. The riders source pins the conditional (finite AND > 0 — a junk sig never grows the key)',
+        RIDERS_MOD.RIDERS.find((r) => r.id === 'linker')?.sig?.manualKeep === 0.35
+        && RIDERS_MOD.applyRider(rig82, 'linker').manualKeep === 0.35
         && RIDERS_MOD.RIDER_IDS.filter((id) => id !== 'linker')
-            .every((id) => !('railWindow' in RIDERS_MOD.applyRider(rig82, id)))
-        && /if \(Number\.isFinite\(r\.sig\?\.railWindow\) && r\.sig\.railWindow > 0\) out\.railWindow = r\.sig\.railWindow/.test(rdRaw82))
+            .every((id) => !('manualKeep' in RIDERS_MOD.applyRider(rig82, id)))
+        && /if \(Number\.isFinite\(r\.sig\?\.manualKeep\) && r\.sig\.manualKeep > 0\) out\.manualKeep = r\.sig\.manualKeep/.test(rdRaw82))
 
-    ok('#8220 lineWindow is the junk-safe reach — the sim\'s window sites read it: a finite railWindow ABOVE the standard raises it (2.5 → 2.5); everything else reads the standard — the standard itself (1.5), a LOWER sig (1.0 → 1.5: the sig widens the reach, never narrows it), junk (NaN, a string, missing key, null, undefined) all → 1.5. A rig that never heard of the key resumes the standard line, which is what makes old packs and the five other personas resume byte-identically',
-        lineWindow({ railWindow: 2.5 }) === 2.5
-        && lineWindow({ railWindow: 4 }) === 4
-        && lineWindow({ railWindow: 1.5 }) === 1.5
-        && lineWindow({ railWindow: 1.0 }) === 1.5
-        && lineWindow({ railWindow: NaN }) === 1.5
-        && lineWindow({ railWindow: 'yes' }) === 1.5
-        && lineWindow({}) === 1.5
-        && lineWindow(null) === 1.5
-        && lineWindow(undefined) === 1.5
+    ok('#8220 manualKeepOf is the junk-safe refusal factor — the sim\'s loss sites read it: a finite factor in (0, 1) refuses that share of the manual\'s OWN losses (0.35 → 0.35, 0.5 → 0.5); everything else reads the standard 1 — the standard itself (1 → 1: the refusal never overshoots), a HIGHER sig (1.5 → 1), junk (NaN, a string, missing key, null, undefined) all → 1. A rig that never heard of the key loses speed exactly as it always did, which is what makes old packs and the five other personas resume byte-identically. MANUAL_TAX is the honest toll every rider pays, and the toll site\'s standard path reads it back FLOAT-EXACT (1 − (1 − 0.96) × 1 === 0.96, bit for bit — the hash laws for the five never moved)',
+        manualKeepOf({ manualKeep: 0.35 }) === 0.35
+        && manualKeepOf({ manualKeep: 0.5 }) === 0.5
+        && manualKeepOf({ manualKeep: 1 }) === 1
+        && manualKeepOf({ manualKeep: 1.5 }) === 1
+        && manualKeepOf({ manualKeep: NaN }) === 1
+        && manualKeepOf({ manualKeep: 'yes' }) === 1
+        && manualKeepOf({}) === 1
+        && manualKeepOf(null) === 1
+        && manualKeepOf(undefined) === 1
+        && MANUAL_TAX === 0.96
+        && 1 - (1 - MANUAL_TAX) * manualKeepOf({}) === MANUAL_TAX
         && RAIL_LINE_WINDOW === 1.5)
 
-    ok('#8220 the reach rides into the sim through applyRig — applyRig copies railWindow into s.rig ONLY when the rig carries a finite positive one: THE LINKER\'s rig lands at 2.5, THE LOCAL\'s rig has no such key (so stateOf\'s rig spread carries nothing new and the hash laws for the other five never moved), and a junk railWindow (\'yes\') on an otherwise full rig is refused. The sim adds NO top-level field for it — makeGame\'s shape is exactly the validRun schema it always was — and BOTH window sites read the helper: the link law and the lineLive wire (read = commit)',
+    ok('#8220 the factor rides into the sim through applyRig — applyRig copies manualKeep into s.rig ONLY when the rig carries a finite positive one: THE LINKER\'s rig lands at 0.35, THE LOCAL\'s rig has no such key (so stateOf\'s rig spread carries nothing new and the hash laws for the other five never moved), and a junk manualKeep (\'yes\') on an otherwise full rig is refused. The sim adds NO top-level field for it — makeGame\'s shape is exactly the validRun schema it always was — and BOTH loss sites read the helper (the entry toll and the hold\'s keep factor), while BOTH rail-line window sites read the standard RAIL_LINE_WINDOW directly: the line\'s law is one window for every rider',
         (() => {
             const a = makeGame(11, 'run'); applyRig(a, RIDERS_MOD.applyRider(rig82, 'linker'))
             const b = makeGame(11, 'run'); applyRig(b, RIDERS_MOD.applyRider(rig82, 'local'))
-            const c = makeGame(11, 'run'); applyRig(c, { pop: 1, roll: 1, land: 1, save: 1, railWindow: 'yes' })
-            return a.rig.railWindow === 2.5 && !('railWindow' in b.rig) && !('railWindow' in c.rig)
+            const c = makeGame(11, 'run'); applyRig(c, { pop: 1, roll: 1, land: 1, save: 1, manualKeep: 'yes' })
+            return a.rig.manualKeep === 0.35 && !('manualKeep' in b.rig) && !('manualKeep' in c.rig)
         })()
-        && !Object.keys(makeGame(3, 'run')).includes('railWindow')
-        && /s\.lastRail !== ri && s\.lastRailT <= lineWindow\(s\.rig\)/.test(simRaw82)
-        && /s\.lastRailT <= lineWindow\(s\.rig\) \? 1 : 0/.test(simRaw82)
+        && !Object.keys(makeGame(3, 'run')).includes('manualKeep')
+        && /s\.speed \*= 1 - \(1 - MANUAL_TAX\) \* manualKeepOf\(s\.rig\)/.test(simRaw82)
+        && /s\.manual \? manualKeepOf\(s\.rig\) : 1/.test(simRaw82)
+        && /s\.lastRail !== ri && s\.lastRailT <= RAIL_LINE_WINDOW/.test(simRaw82)
+        && /s\.lastRailT <= RAIL_LINE_WINDOW \? 1 : 0/.test(simRaw82)
         && RUN_V === 12)
+
+    ok('#8220 the carry is real and measured — same ollie, same landing, same press on the slice-38 plaza flat (seed 9), three rigs that differ ONLY in the sig key: the Linker\'s manual refuses its own losses at BOTH sites — the entry toll lands higher (strictly) and the held manual bleeds less (the gap widens tick by tick) — while the junk rig (manualKeep \'yes\') rides BIT-IDENTICALLY to the standard rig, every tick equal. The refusal never adds: the Linker\'s speed never rises through toll or hold, and the standard toll is the bit the 0.96 literal always paid',
+        (() => {
+            const carryRun82 = (rig) => {
+                const s = makeGame(9, 'run'); s.phase = 'play'
+                s.x = 10; s.z = -14; s.y = parkHeight(10, -14); s.heading = 0; s.speed = 6
+                if (rig) applyRig(s, rig)
+                const tick = (pad) => { step(s, pad, dt); s.events.length = 0 }
+                tick({ a: true })
+                let t = 0
+                while (t++ < 40 && !s.air) tick({ a: true })
+                while (t++ < 200 && s.air) tick({ a: true })
+                tick({ a: false })
+                const entry = s.speed
+                tick({ a: true })                          // manual starts — the toll
+                const taxed = s.speed
+                const trail = [taxed]
+                for (let k = 0; k < 60 && s.manual; k++) { tick({ a: true }); trail.push(s.speed) }
+                return { entry, taxed, trail, manual: !!s.manual }
+            }
+            const std = { pop: 1, roll: 1, land: 1, save: 1 }
+            const link = carryRun82({ ...std, manualKeep: 0.35 })
+            const local = carryRun82(std)
+            const junk = carryRun82({ ...std, manualKeep: 'yes' })
+            const endL = link.trail[link.trail.length - 1]
+            const endS = local.trail[local.trail.length - 1]
+            return link.manual && local.manual && junk.manual
+                && link.entry === local.entry && junk.entry === local.entry
+                && link.taxed > local.taxed && link.taxed <= link.entry
+                && endL > endS && endL - endS > link.trail[0] - local.trail[0]
+                && link.trail.every((v, i) => i === 0 || v <= link.trail[i - 1] + 1e-12)
+                && junk.trail.every((v, i) => v === local.trail[i])
+        })(), 'the manual carries the line')
 }
 
 // Verdict contract (#6203, #7978): these tail lines are the only signal the

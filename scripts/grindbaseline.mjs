@@ -76,17 +76,19 @@ const RUNS = [
     // trench, 1.5 m west of the bowl. The mark window seats the frames ON the
     // detour: 1535 rides the steel, 1565 the hop's flight, 1625 the flip's.
     { id: 'bar', feature: 'the bar detour — ride, chosen hop, grace walk-out, ollie flip', seed: 7, stream: 'v12', ticks: 2200, markFrom: 1505 },
-    // #8220 — the roster's sixth ride: THE LINKER on the spot line's stair.
-    // The stream is the game's own SPOT-route brain (makeBot(5)) at seed 7,
-    // frozen under the Linker's stance — the run RIDES the rider (the breadth
-    // law, one run per new rider like #8097's ladder). The sig's own window
-    // (2.5 s reach) has no park geometry to span YET: the designed chain
-    // (ledge → link → rim) links at 0.4-0.6 s for any rider (measured, #8220
-    // — the 0.4 s grind cooldown plus the fall owns the gap), so this run
-    // shows the stance on steel, not the window; the rim's end pop into the
-    // bowl is the candidate geometry for a window-spanning link. ?rider=linker
-    // seats the rig on the harness reset (index.jsx's boot).
-    { id: 'roster', feature: 'THE LINKER rides the spot line — the roster\'s sixth rider on steel', seed: 7, stream: 'spot', ticks: 1050, markFrom: 700, rider: 'linker' },
+    // #8220 — the roster's sixth ride, re-cut by Jon's #8248-C answer: THE
+    // LINKER's verb is the CARRY — the manual refuses its own losses (the
+    // entry toll and the hold's carve/roll drag, one factor). The pads are
+    // the ladder run's own verified geometry (ollie @200, land @256, the
+    // press @256 one tick inside the grace) with the hold cut to the
+    // Linker's 720 cap: the spin climbs to Manual720 @390, the rung pays CAP
+    // on the release @391, a 17-tick ride-out ends on the plaza flat (the
+    // full 5 s hold rides straight into the bowl's transition — measured,
+    // dirty). The trace's speed column IS the carry: the Linker holds ~8.5
+    // through the hold where the standard rider bleeds to ~6.8 (measured,
+    // same pads). ?rider=linker seats the rig on the harness reset
+    // (index.jsx's boot).
+    { id: 'roster', feature: 'THE LINKER carries the manual — the roster\'s sixth rider\'s own verb', seed: 7, stream: 'carry', ticks: 408, markFrom: 78, rider: 'linker' },
 ]
 
 const runMarks = (run) => Array.from({ length: 12 }, (_, i) => run.markFrom + i * 30)

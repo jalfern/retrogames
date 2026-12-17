@@ -46,7 +46,7 @@ const COVERAGE = {
     line: (s) => s.maxSpeed >= 10 && s.dist > 100,
     ladder: (s) => s.deepManual >= 1080 && s.manualTicks > 0,   // #8097: THE PIVOT's climb — the chip really showed MANUAL 1080 while the steer was held
     bar: (s) => s.grind > 0,   // #8096: the bar detour — the mark window seats ON the steel (1535 rides it, the sheet shows the ride); the run's grind counter is the proof the steel was ridden (the tour's later rails add to it — the detour is the seated feature, not the only one)
-    roster: (s) => s.grind > 0 && s.railLine === 0,   // #8220: THE LINKER rides the spot line's stair — the run shows the stance on steel; railLine 0 is the honest measure (the park has no 1.5-2.5 s link gap yet — the sig's window demo is the filed follow-up)
+    roster: (s) => s.manualTicks > 0 && s.deepManual >= 720 && s.grind === 0,   // #8220: THE LINKER carries the manual — the hold really ran (manualTicks: the held steer's own counter) and the chip really showed the Linker's ceiling MANUAL 720; no steel (the run shows the verb, not the spot line the dead railWindow sig rode)
 }
 
 const port = process.env.DEV_PORT || ''
