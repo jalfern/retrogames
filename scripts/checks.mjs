@@ -513,6 +513,12 @@ export const MANUAL_CHECKS = [
   // pure-data city; advisory from the lane: npm run simcitysnapcheck.
   "scripts/simcitysnapcheck.mjs",
   "scripts/slotcheck.mjs",
+  // #8338: the champion replay's proof — leg A is the pure machine (runs
+  // anywhere, no store/network/Chrome), leg B the CLI end to end through the
+  // mock judge (SKIPs without Chrome, criticcheck's precedent), leg C the
+  // live store read-only; advisory from the lane: npm run squadchampioncheck.
+  // Promote to CORE.checks once it has proven itself on the Studios.
+  "scripts/squadchampioncheck.mjs",
   // #3076: STARRY NIGHT — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run starrynightcheck.
   "scripts/starrynightcheck.mjs",
