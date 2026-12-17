@@ -533,6 +533,22 @@ function botInner(st, bot) {
     if (bot.v !== 4 && bot.i === 7 && bot.v !== 5 && !st.air && st.speed > 4 && Math.hypot(st.x - WP[7].x, st.z - WP[7].z) < 2.6 && bot.seq < 0 && bot.gseq === 0) {
         bot.rpulse = 2
     }
+    // #8322 re-ground — the RAIL loop's entry brake (the slice-33 pattern, v4's
+    // own). The hotter feed (ROLL 0.015→0.012, PUSH_GAIN 1.3→1.5) carries the
+    // pipe-exit leg faster than the pop gate was tuned for; vt rides the approach
+    // speed (|along|·RAIL_TOLL), so the extra speed both apexes the arc over the
+    // latch band and shortens the ride out the rail. A real skater slashes across
+    // the line before the commit — this brakes the leg back to the tuned approach,
+    // west of the pop window so the heading re-settles into the deadband before
+    // the press (the pop captures any held steer as a 180 spin — sim.js ollie
+    // `spin: steer*180`). Measured: the leg bleeds 7.6+ down to ~7.2 m/s before
+    // the pop — all five RAIL seeds latch at t≈1069 and grind 127 ticks (the
+    // law's 120 floor), E@1641 after the rail end, win at 21730.
+    if (bot.v === 4 && !st.air && !st.grinding && st.speed > 7.6 && st.x < -20 && st.x > -26) {
+        pad.right = true
+        bot.wasAir = st.air
+        return pad
+    }
     // #4080 slice 15 — the RAIL loop's pop onto the plaza rail. Fires on the
     // first ground tick of the pipe-exit leg once the rail's line (z = 0.8x +
     // 5.2) is 1.2–2.6 m ahead: the ollie's descent crosses the line mid-span
