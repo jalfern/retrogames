@@ -84,7 +84,10 @@ export const SUN = {
 // catches a touch of light — so the groove reads as cut into the surface
 // instead of an ink quad pasted on it.
 export const GROOVE = { color: [0.05, 0.07, 0.13], alpha: 0.66, lipColor: [0.38, 0.46, 0.68], lipAlpha: 0.30 }
-export const TRACK_DARKEN = 0.12
+// #8240: 0.12 washed out at chase distance — the groomed line vanished into
+// the snowfield. 0.24 pressed-snow darkening (cap 0.26: the groove pin above
+// needs GROOVE.alpha - TRACK_DARKEN >= 0.4) against a wider, less-blue target.
+export const TRACK_DARKEN = 0.24
 
 // #3900: sastrugi cords bite harder the flatter the face (grad below `loose`
 // is fully open snow, `tight` metres steeper and they fade to the base
@@ -321,11 +324,20 @@ export function surfaceInfo(c, s, x) {
         * (1 - smooth01((grad - 0.42) / 0.25))
     rockT *= 1 - 0.9 * capT
     if (a < 1.05) {
-        // groomed trail down the natural line + piste edge stripe — a soft light
-        // tint, so fresh carve grooves (#665) read as a darker, crisper line
+        // groomed trail down the natural line + piste edge stripe — a pressed
+        // snow ribbon, so fresh carve grooves (#665) read as a darker, crisper
+        // line on top of it
         const tc = Math.sin(s * 0.011) * 0.35 + Math.sin(s * 0.004 + 1.3) * 0.25
-        const track = smooth01(1 - Math.abs(x - tc) / 0.55)
-        rgb = rgb.map((v, k) => v * (1 - track * TRACK_DARKEN) + T.snowB[k] * 0.8 * track * TRACK_DARKEN)
+        // #8240: wider shoulder (0.55 → 0.8) so the ribbon reads at chase
+        // distance without steepening the ramp past the continuity fence, and
+        // the target is pressed snow — snowB darkened with its blue excess cut
+        // (and never below red, so a dusk trough lane under the shoulder keeps
+        // its b >= r pin) instead of the old near-white snowB wash.
+        const track = smooth01(1 - Math.abs(x - tc) / 0.8)
+        const pb = 0.78
+        const packed = [T.snowB[0] * pb, T.snowB[1] * pb,
+            Math.max(T.snowB[0], T.snowB[0] + 0.25 * (T.snowB[2] - T.snowB[0])) * pb]
+        rgb = rgb.map((v, k) => v * (1 - track * TRACK_DARKEN) + packed[k] * track * TRACK_DARKEN)
         // #6363 feathered edge: the old 50/50 band at |x|≈0.92–1.06 left a hard
         // cyan decal at chase distance. A wide sin² ramp (|x| 0.86→1.35, peak
         // ≈0.55 at |x|≈1.10) still marks the piste but bleeds into the snow on
