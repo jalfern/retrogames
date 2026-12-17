@@ -888,7 +888,25 @@ console.log('pilot')
     // this bound — the stub run compensates to the same 23 clears on a
     // different trajectory (measured: score 214350 vs 211300, hot-monsta
     // traps 4 vs 3) — the activation pin below is seam 2's proof.
-    ok(r.levelsCleared >= 23, 'the answered convergence clears the deep cave (#7607 stage 6)', `cleared=${r.levelsCleared} — the L23 family is behind the run, the wall is L24`)
+    // #8253 — THE FALL LANDING PRICES ITSELF. The L24 wall was the
+    // monsta@1233 family (×6): the dodge's drift was priced on a landing+48
+    // projection, and every cold-row walker near the drift's actual landing
+    // was invisible to that price — the pilot dodge-fell past row 12's right
+    // edge onto the floor monsta (the drift landing sat 16px from it). The
+    // law yields the dodge at LANDING time: an effOver pre-filter drops drift
+    // that overshoots the priced span, the dodge's drift is rolled out in the
+    // real sim (pure horizontal away from t0, <= 90 ticks), and a cold-row
+    // walker within 18px of the drift landing AT landing (or a rollout death)
+    // sets dodgeYields — the pilot keeps the ballistic straight fall and lands
+    // row 12 col 11, inside the row's span. The +48 projection is gone: it was
+    // the sole cause of all five perturbed fires (every perturbing fire had
+    // dNear >= 23.8; the L24 discriminator is 16.2). Measured: the L24 family
+    // collapses 6 deaths → 1 clear (C2324, maxSil=87) and L1–L23 is
+    // byte-identical — the seed-0 run pushes through to 24 caves and the wall
+    // moves to L25 (zenchan@2369 ×6, the deep-cave frontier — the NEXT law,
+    // out of scope here). >= 24 locks the new ceiling in: a run that stubs the
+    // landing-time yield reverts to 23 clears and dies in this suite.
+    ok(r.levelsCleared >= 24, 'the fall landing prices itself (#8253)', `cleared=${r.levelsCleared} — the L24 monsta@1233 family is behind the run (C2324), the wall is L25 (zenchan@2369)`)
     // The clock prices waiting (#7607): the hold-out stall is tactic-6's
     // mechanism — the pilot shadows a walker's column while the fire window
     // never opens and the cave falls silent (the measured wall: L7 held the
@@ -913,7 +931,7 @@ console.log('pilot')
     // that dies with ZERO traps and ZERO pops (the pilot never engaged; the
     // hunter collected the spawn fall at the shield's expiry tick, six
     // byte-identical retries). Stage 6 widened the signature to traps: the
-    // run now reaches L24, where the monsta cave dies with one trap (the
+    // run then reached L24, where the monsta cave died with one trap (the
     // pulppul at 644t) and zero pops — engaged, and the death is the NEXT
     // law's shape (the riding slot + the double convergence), not the
     // un-answered convergence this pin owns. A cave that dies having never
