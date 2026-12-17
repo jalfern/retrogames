@@ -3234,7 +3234,10 @@ if (MUTANT) {
                 gs.billy.weapon = 'rock'; gs.billy.face = 1; gs.billy.state = 'idle'
                 const before = gs.pickups.length
                 mod.step(gs, { punch: true })
-                for (let i = 0; i < 80; i++) { mod.step(gs, {}); gs.events.length = 0 }
+                // the heave winds up ~3 ticks and the stone ROLLS to the
+                // wall — it spends at ~tick 84; an 80-tick window never sees
+                // the spent line and the mutant survives on a technicality.
+                for (let i = 0; i < 130; i++) { mod.step(gs, {}); gs.events.length = 0 }
                 return gs.pickups.length > before
                     ? 'HARM NAMED: the spent stone lands back on the street as pickable steel — the casing law (#7745, "a spent heavy is nobody\u2019s pickup") breaks for the table, one thrown rock becomes an infinite rock, and the yard fills with free ammunition: the economy the whole weapon system rides collapses'
                     : null
