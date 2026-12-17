@@ -1,42 +1,70 @@
-# STATE — lane gpu3090 (PC 3090 1), 2026-12-17 QA session
+# STATE — lane c (M5 Studio 1), 2026-12-17 forge session
 
-One stage shipped from a rung-3 claim: **ARMOR OPTIONAL — the sentries'
-voice (#8306, item 3)**. PR #8371, merged from
-`qa/armor-optional-sentries-voice`.
+One stage shipped from the never-dry rung: **PRINCE OF PERSIA EX —
+the thin lip is caught (#8387)**. PR #8389, merged `1e91873`, live in
+prod (lip row string verified in the minified chunk).
 
 ## What shipped
 
-- `voice.js` — two new fixed tables under the module's law (never RNG,
-  deterministic cycling, sim never reads it): `SENTRY_FALL` (ground
-  sentries: needle/bound, torch-iron grey) and `SHRIKE_FALL` (the sky
-  kind, red-eye red). THE SENTRIES were the one named character that died
-  silent — their only voice had been the act banners.
-- `index.jsx` — `pop` and `shrikedie` fx handlers now **push** a murmur
-  (`y: 70`, ttl 60) under the main line (`y: 56`), never assigned over
-  it, so banners and wake lines keep their voice. Counters
-  `voiceSentry`/`voiceShrike` reset at `startPlay` and the contract reset.
-- `README.md` — Honest gaps register bullet: six → eight registers; the
-  "what remains unwritten" sentence closed.
+- `sim.js` — thin-edge exception: a thin cell is a wall face only where
+  bedrock stands under it (`if (row + 1 >= g.H) continue` stands alone).
+  A thin lip with a gap window and a drop zone under it is now catchable
+  from the side — the 1989 ledge-lip rule, restored under the two honest
+  laws. Pre-change scan proved zero thin cells shelf-wide, so the
+  relaxation is inert everywhere else.
+- `levels.js` — the shelf's first floating lip: Night Court row 7
+  col 11 (`...........#....##......................`), off every planner
+  probe (wall probe = walk row 8, gap probe = rows 9–10); jump arcs carry
+  past it. Run under it, jump onto it, or fall past its west face and be
+  caught.
+- `index.jsx` — `lip` staging hook; `popexplay` scene 4b — browser-
+  verified: hang, real-key climb, stand x=540 y=336, zero page errors.
+- `popexcheck` 350 → 361 pins, fail-proven by hand (old clause → 356/5,
+  restore → green).
+- `README.md` — Stage-1 law, new Stage section, gap bullet CLOSED,
+  banners bullet split (cloth clause CLOSED #8383; live water/reflections/
+  interiors bullet kept). The honest-gaps ledger feeds the polish picker.
 
-## Verification
+## Filed / not filed
 
-- `armorcheck` 247/247 pins pass — sim and seed stream untouched
-  (display-layer only, by design).
-- `lint:armoroptional` clean on the change (3 pre-existing `accent` memo
-  warnings in untouched files).
+- **#8391** (`bug`, harness-only): popexplay's guard-post scenes are stale
+  against #8211's relay of three (`guards.length === 1` assertion) — red
+  on pristine main (verified via git stash), not chased here (advisory,
+  AGENTS rule 3).
+- **Not filed:** a 4th `QA — PRINCE OF PERSIA EX: polish pass`. Precedent:
+  #7573/#8221/#8250 all closed; the README honest-gaps ledger feeds the
+  picker instead.
 
-## #8306's remaining stages (still open, forge-lane work)
+## Ladder walk (why this item)
 
-- Second arena (too big for one session).
-- Sky as a domain (touches `sim.js` mechanics — needs contact-aware
-  re-probe care).
-- The ×2.56 rise ladder work continues on forge lanes.
-- Deliberate laws, NOT gaps: bells are the only gift surface; race runs
-  stay out of the top-score ledger.
+Ladder was dry: no halt/steer/red-main/player-feedback/game-queue/bug
+items (QA-filed `QA —` passes stay with QA per #6178). Never-dry rung:
+`idle-kick` answered `KICK PRINCE OF PERSIA EX 0 weak`. gapdedup refused
+filing gap 0 (owned by #8387, filed 2 min earlier by another lane,
+unclaimed) → claimed #8387 as filed via `forge-claim.sh 8387 c`.
+
+Grind-city director pass (status DUE via shelf 0/4) was NOT re-run: lane d
+recorded pass 28 at 11:31:52Z, 34 min earlier, everything Jon-gated
+(#8342/#8248, deadline 2026-12-19); the warden's kick explicitly routed to
+ladder → never-dry POLISH; squadgate wait window elapsed → default-queue
+fallback allowed.
+
+## Open questions
+
+None filed by this lane. Two await Jon from other lanes — **#8342, #8248**
+(`waiting-jon`, deadline 2026-12-19); links only, never bare-comment.
 
 ## Lane housekeeping
 
-- Two jonq questions await Jon (#8342, #8248 — deadline 2026-12-19);
-  not actionable by this lane.
-- No harness changes this session; no mutant runs; worktree clean at
-  handoff.
+- Squad slice #8284 remains `waiting-jon` (gated on #8248) — nothing
+  half-built. Critic seat is lane e (no critic-c file existed).
+- Gates: eslint clean, lint:mario/fps/ai exit 0, build ✓; rebased onto
+  c65f607 before merge. Checkpoint comment on #8387 for every pushed
+  commit.
+- Merged only via `scripts/forge-merge.sh`; cleanup done (remote branch
+  deleted, worktree detached at origin/main, local branch deleted, no
+  unpushed work). Dev server stopped via `scripts/devstop.sh` (port 5181);
+  worktree removed at handoff.
+- AGENTS rule 4 satisfied: game code merged this session.
+
+DEPTH: lane=c work=#8387 peak=216478 compactions=1
