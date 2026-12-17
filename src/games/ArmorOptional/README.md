@@ -329,6 +329,32 @@ marches belong to lower tables via the resolver). The next honest step
 is ×2.50, UNPROVEN — loop 25's ladder is 2.5 exactly, so that rise pins
 the literal too; it must re-probe contact-aware FIRST (slice 27's shape:
 measure before authoring — the shared table may already thread).
+Slice 28 adds **the hunter** (#8142 item 2): one authored sky kind per act,
+west to east like the bound and the shrike before it — but its life is a
+different shape. It cruises a fixed altitude wheel (y 90–102: above the
+shrike crown band, above the ground-jump apex ≈129.8), and the trigger is the
+knight's own immobility — the **watch law**: a grounded knight ON THE WALK
+LINE (y ≥ GROUND_Y − 0.5), inside 40 px, whose x has not moved ≥0.05 px for
+HUNTER_WATCH = 60 consecutive ticks (the watch resets the instant he moves,
+leaves the ground, or leaves the window), torch cooled. The number is
+measured, not guessed: a full sweep of the planner's runs (loops 0–30, seeds
+1/7/42 identical) tops out at a 56-tick stand-run, so 60 clears every
+solution with margin — while a real camper standing one second still is dived
+(hit at ~t 79: 60 watch + 18–21 fall). Then it commits — a ballistic dive
+solved ONCE at the trigger (`dvx = dx/fall`, `fall` from the strike altitude),
+Euler-exact, no tracking, no RNG (law 3: the sky is authored, seed-independent).
+The math is the design: WALK 1.35 px/tick drifts ≥24 px clear of every
+touchdown for every trigger offset in the gate, and the watch never even
+starts for a moving knight — **a camper is hunted, a walker is missed**.
+Strike beat at
+y 182 (six ticks), climb straight home on the frozen wheel base, 90-tick
+cool. Bands authored clean of pit lips, pit apexes and platforms: act 2 x 128
+(clean west ground), act 3 x 372 (between pit 1 and the bell platform), act 4
+x 508 (shares pressure with the bound's band 2 by design — the audit's
+zero-hit clears are the referee). Kills pay 300; the torch pops it like any
+flyer; the planner needs no new look — cruise altitude sits outside the scan
+window (|dy| ≥ 14 is scenery), and the audit's clone-and-step simulates the
+dive for free.
 
 ## Engine
 
@@ -338,7 +364,8 @@ measure before authoring — the shared table may already thread).
   for the last to land or expire), the fixed stage (three ground segments, two
   pits, three platforms, the authored cast — five ground needles on patrols,
   one ledge watch per act, one bound per act (slice 11), one shrike per act
-  from act 2 (slice 17) — the gate at x=744),
+  from act 2 (slice 17), one hunter per act from act 2 (slice 28, #8142
+  item 2) — the gate at x=744),
   the run clock (monotonic across the act's restart), and the fx event queue
   the shell drains for juice. `stateHash` covers sim truth only.
 - Slice 2's laws, on top: three **warning bells** authored above the three

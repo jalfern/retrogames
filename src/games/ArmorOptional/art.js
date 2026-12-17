@@ -508,6 +508,7 @@ export function paintWorld(ctx, gs, tick, camX) {
         if (s.x < x0 - 16 || s.x > x1 + 16) continue
         if (s.kind === 'leaper') paintLeaper(ctx, s, camX)
         else if (s.kind === 'shrike') paintShrike(ctx, s, camX)
+        else if (s.kind === 'hunter') paintHunter(ctx, s, camX)
         else paintSpiker(ctx, s, camX)
     }
     // the holy light rides BEHIND the knight (slice 2) — and it blinks out in
@@ -964,6 +965,93 @@ function paintShrike(ctx, s, camX) {
     // the eye — the cast's threat red, lit through the wheel
     ctx.fillStyle = '#f04040'
     ctx.fillRect(sx + (dir > 0 ? 1 : -3), sy - 1, 2, 2)
+}
+
+// Slice 28: the hunter — the fifth kind, the walk-line diver. A long-billed
+// iron kite: the shrike is a hooded wedge that owns the jump apex; the hunter
+// is a dart that owns the walk line — a longer body, a longer bill, wings
+// swept like a kite's tail. The same palette family as the shrike (the sky
+// kinds are cousins — shell darker than the bound's cold steel, the moon's
+// glint on the leading edge, the cast's threat red for the eye); the
+// silhouette and the bill carry the species. The pose rides the state: cruise
+// wheels level with the bill leading, the dive stacks beak-down like a stoop
+// (the pose IS the telegraph — the dive's peel-off is the only warning the
+// walk line gets), the strike flares the wings wide at the touchdown, the
+// climb pulls level with the wings raised. The wing beat rides animT — no
+// ice-skating (law 4: the legs and wings keep pace with the march).
+function paintHunter(ctx, s, camX) {
+    const sx = Math.round(s.x - camX)
+    const sy = Math.round(s.y)
+    const dir = s.dir > 0 ? 1 : -1
+    const SHELL = '#2c3444'  // dark iron — the sky kind is farther from the moon
+    const PLATE = '#4c5a70'  // the moon's glint on the leading edge
+    const SHADE = '#1c2230'  // the underside against the indigo band
+    const WING = '#38445a'   // the wing membrane, between shell and glint
+    const BEAK = '#78889c'   // the bright bill tip — longer than the shrike's
+    const st = s.st
+    if (st === 'dive' || st === 'strike') {
+        // the stoop: body vertical, beak straight down. The wings sweep back
+        // along the stoop (diving) or flare wide (striking — the brake at the
+        // walk line). No facing needed: the stoop reads in any direction.
+        ctx.fillStyle = WING
+        if (st === 'strike') {
+            ctx.fillRect(sx - 7, sy - 1, 5, 2)
+            ctx.fillRect(sx + 3, sy - 1, 5, 2)
+        } else {
+            ctx.fillRect(sx - 4, sy + 1, 2, 5)
+            ctx.fillRect(sx + 3, sy + 1, 2, 5)
+        }
+        // the vertical dart: shell core, shade trailing edge, the glint on top
+        ctx.fillStyle = SHADE
+        ctx.fillRect(sx + 1, sy - 4, 2, 6)
+        ctx.fillStyle = SHELL
+        ctx.fillRect(sx - 2, sy - 5, 3, 7)
+        ctx.fillStyle = PLATE
+        ctx.fillRect(sx - 2, sy - 6, 3, 1)
+        // the long bill — straight down, the strike's point
+        ctx.fillStyle = BEAK
+        ctx.fillRect(sx - 1, sy + 3, 2, 3)
+        ctx.fillRect(sx - 1, sy + 6, 1, 2)
+        // the eye — threat red, lit through the stoop
+        ctx.fillStyle = '#f04040'
+        ctx.fillRect(sx - 2, sy - 3, 2, 2)
+        return
+    }
+    // the level poses — cruise wheels level, the climb pulls level with the
+    // wings raised; both read as the same dart, the bill leading
+    const beat = (s.animT >> 2) % 2
+    // the kite tail — two long segments trailing, lagging on a slow sine
+    const w1 = Math.round(Math.sin(s.animT * 0.25) * 1.5)
+    ctx.fillStyle = SHADE
+    ctx.fillRect(sx - dir * 8 - (dir > 0 ? 1 : 0), sy + 2 + w1, 3, 1)
+    ctx.fillRect(sx - dir * 12 - (dir > 0 ? 1 : 0), sy + 3 - w1, 3, 1)
+    // the wings — swept back from the shoulder, raised on the climb
+    ctx.fillStyle = WING
+    if (st === 'climb') {
+        ctx.fillRect(sx + (dir > 0 ? -5 : 0), sy - 6, 5, 2)
+        ctx.fillRect(sx + (dir > 0 ? -9 : 4), sy - 8, 5, 2)
+    } else if (beat === 0) {
+        ctx.fillRect(sx + (dir > 0 ? -5 : 0), sy - 4, 5, 2)
+        ctx.fillRect(sx + (dir > 0 ? -9 : 4), sy - 5, 5, 2)
+    } else {
+        ctx.fillRect(sx + (dir > 0 ? -5 : 0), sy + 2, 5, 2)
+        ctx.fillRect(sx + (dir > 0 ? -9 : 4), sy + 3, 5, 2)
+    }
+    // the dart body — longer than the shrike's wedge: shade underside, shell
+    // core, the glint on top
+    ctx.fillStyle = SHADE
+    ctx.fillRect(sx - 5, sy + 2, 10, 1)
+    ctx.fillStyle = SHELL
+    ctx.fillRect(sx - 5, sy - 1, 10, 3)
+    ctx.fillStyle = PLATE
+    ctx.fillRect(sx - 4, sy - 2, 8, 1)
+    // the long bill — leading the wheel, longer than the shrike's
+    ctx.fillStyle = BEAK
+    ctx.fillRect(sx + (dir > 0 ? 5 : -8), sy, 3, 1)
+    ctx.fillRect(sx + (dir > 0 ? 8 : -10), sy, 2, 1)
+    // the eye — the cast's threat red, lit through the wheel
+    ctx.fillStyle = '#f04040'
+    ctx.fillRect(sx + (dir > 0 ? 2 : -4), sy - 1, 2, 2)
 }
 
 // The torch in flight: a spinning brand with a live flame at its head.
