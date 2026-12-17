@@ -44,6 +44,10 @@
 //      squadgate reads) and `record` clears it; the daily sheet composes and
 //      stamps `lastSheet` in fixture mode and is a no-op a second time within
 //      24 h. (squadcheck proves squadgate's side of the wait.)
+//   10. #8294's filing law: a slice naming no quality or run is NOT filed —
+//      the engine refuses `slice` without `--run` or without `--quality`,
+//      refuses a hand-written body meta block without the run line, and every
+//      slice it does file names its run.
 //
 // The fixture proofs run everywhere (CI-safe: no gh, no store needed). The
 // live proofs skip themselves when no store exists. Proven able to fail:
@@ -132,9 +136,13 @@ function treeHash(dir) {
     ok(normalizeQuality('breadth') === 'breadth', 'breadth must be a legal (counted) target');
     ok(normalizeQuality('vibes') === null, 'a made-up quality must not fold');
 
-    const meta = parseSliceMeta(`body text\n\n${renderSliceMeta({ lane: 'e', quality: 'camera', area: 'camera rig' })}`);
-    ok(meta && meta.lane === 'e' && meta.quality === 'camera' && meta.area === 'camera rig', 'slice meta must round-trip');
-    ok(sliceMetaErrors({ lane: 'e' }).length === 2, 'meta missing quality+area must report both');
+    const meta = parseSliceMeta(`body text\n\n${renderSliceMeta({ lane: 'e', quality: 'camera', area: 'camera rig', run: 'rail' })}`);
+    ok(meta && meta.lane === 'e' && meta.quality === 'camera' && meta.area === 'camera rig' && meta.run === 'rail', 'slice meta must round-trip');
+    ok(sliceMetaErrors({ lane: 'e' }).length === 3, 'meta missing quality+area+run must report all three (#8294)');
+    ok(sliceMetaErrors({ lane: 'e', quality: 'camera', area: 'camera rig' }).some((e) => /run missing/.test(e)),
+        'a meta naming no run must report the missing run (#8294 — the run is required at filing)');
+    ok(sliceMetaErrors({ lane: 'e', quality: 'camera', area: 'camera rig', run: 'rail' }).length === 0,
+        'a complete meta (lane, quality, area, run) must pass clean');
     ok(sliceMetaErrors(null).length === 1, 'missing meta block must be reported');
 
     const inv = checkSliceInvariants([
@@ -184,21 +192,30 @@ try {
     }
 
     // 1. a slice for lane e files; a SECOND slice for lane e is refused.
+    //    #8294 first: a slice naming no quality or run is NOT filed at all.
+    const noRun = run(['slice', '--game', 'test-city', '--lane', 'e', '--quality', 'tricks and combos', '--area', 'rails-and-grinding', '--title', 'SLICE TEST CITY: no run named', '--store', store, '--issues'], { cwd: sandbox });
+    ok(noRun.status !== 0 && /--run is required/.test(noRun.stderr), `a slice with no --run must be REFUSED at filing (#8294), got status ${noRun.status}: ${noRun.stdout}${noRun.stderr}`);
+    const noQuality = run(['slice', '--game', 'test-city', '--lane', 'e', '--area', 'rails-and-grinding', '--run', 'rail', '--title', 'SLICE TEST CITY: no quality named', '--store', store, '--issues'], { cwd: sandbox });
+    ok(noQuality.status !== 0 && /--quality is required/.test(noQuality.stderr), `a slice with no --quality must be REFUSED at filing (#8294), got status ${noQuality.status}: ${noQuality.stdout}${noQuality.stderr}`);
+    const badMetaFile = join(inputs, 'bad-meta-slice.md');
+    writeFileSync(badMetaFile, 'slice body\n\n<!-- squad-slice\nlane: e\nquality: camera\narea: camera-rig\n-->\n');
+    const badMeta = run(['slice', '--game', 'test-city', '--lane', 'e', '--quality', 'camera', '--area', 'camera-rig', '--run', 'rail', '--title', 'SLICE TEST CITY: body meta without run', '--body-file', badMetaFile, '--store', store, '--issues'], { cwd: sandbox });
+    ok(badMeta.status !== 0 && /run missing/.test(badMeta.stderr), `a hand-written body meta naming no run must be refused (#8294), got status ${badMeta.status}: ${badMeta.stdout}${badMeta.stderr}`);
     const planFile = join(inputs, 'plan-input.md');
     writeFileSync(planFile, VALID_PLAN);
     const initR = run(['init', '--game', 'test-city', '--replan-hours', '4', '--store', store], { cwd: sandbox });
     ok(initR.status === 0, `init must succeed: ${initR.stderr}`);
     const planR = run(['plan', '--game', 'test-city', '--body-file', planFile, '--store', store], { cwd: sandbox });
     ok(planR.status === 0, `plan must succeed: ${planR.stderr}`);
-    const s1 = run(['slice', '--game', 'test-city', '--lane', 'e', '--quality', 'tricks and combos', '--area', 'rails-and-grinding', '--title', 'SLICE TEST CITY: rails read as decoration', '--store', store, '--issues'], { cwd: sandbox });
+    const s1 = run(['slice', '--game', 'test-city', '--lane', 'e', '--quality', 'tricks and combos', '--area', 'rails-and-grinding', '--run', 'rail', '--title', 'SLICE TEST CITY: rails read as decoration', '--store', store, '--issues'], { cwd: sandbox });
     ok(s1.status === 0 && /SLICE #\d+ filed/.test(s1.stdout), `first slice must file: ${s1.stdout}${s1.stderr}`);
-    const s2 = run(['slice', '--game', 'test-city', '--lane', 'e', '--quality', 'camera', '--area', 'camera-rig', '--title', 'SLICE TEST CITY: second for lane e', '--store', store, '--issues'], { cwd: sandbox });
+    const s2 = run(['slice', '--game', 'test-city', '--lane', 'e', '--quality', 'camera', '--area', 'camera-rig', '--run', 'rail', '--title', 'SLICE TEST CITY: second for lane e', '--store', store, '--issues'], { cwd: sandbox });
     ok(s2.status !== 0 && /refused/.test(s2.stderr), `a second open slice for lane e must be REFUSED, got status ${s2.status}: ${s2.stdout}${s2.stderr}`);
 
     // 2. lane f files on a fresh area; the SAME area on lane g is refused.
-    const s3 = run(['slice', '--game', 'test-city', '--lane', 'f', '--quality', 'park', '--area', 'level-geometry', '--title', 'SLICE TEST CITY: a second level', '--store', store, '--issues'], { cwd: sandbox });
+    const s3 = run(['slice', '--game', 'test-city', '--lane', 'f', '--quality', 'park', '--area', 'level-geometry', '--run', 'flat', '--title', 'SLICE TEST CITY: a second level', '--store', store, '--issues'], { cwd: sandbox });
     ok(s3.status === 0, `slice on a fresh area must file: ${s3.stdout}${s3.stderr}`);
-    const s4 = run(['slice', '--game', 'test-city', '--lane', 'g', '--quality', 'park', '--area', 'LEVEL geometry', '--title', 'SLICE TEST CITY: same area again', '--store', store, '--issues'], { cwd: sandbox });
+    const s4 = run(['slice', '--game', 'test-city', '--lane', 'g', '--quality', 'park', '--area', 'LEVEL geometry', '--run', 'flat', '--title', 'SLICE TEST CITY: same area again', '--store', store, '--issues'], { cwd: sandbox });
     ok(s4.status !== 0 && /refused/.test(s4.stderr), `a second open slice on one area must be REFUSED (normalized), got status ${s4.status}: ${s4.stdout}${s4.stderr}`);
 
     // 3b. behavioral: the pass completes, the sandbox tree is byte-identical,
@@ -214,6 +231,7 @@ try {
     const fx = readFixtureIssues(gameStore);
     ok(fx.issues.length === 2, `the fixture store must carry exactly the two filed slices, got ${fx.issues.length}`);
     ok(fx.issues.every((i) => (i.labels || []).includes('squad:test-city')), 'every slice carries its squad label');
+    ok(fx.issues.every((i) => /run: [\w-]+/.test(i.body || '')), 'every filed slice names its run (#8294)');
 
     // status/context read the fixture store without gh.
     const stR = run(['status', '--game', 'test-city', '--store', store, '--issues'], { cwd: sandbox });
@@ -271,11 +289,11 @@ try {
         ok(b3.status === 0, `the holder must be able to refresh its own hat: ${b3.stderr}`);
 
         // ... and files at most one slice per lane while directing.
-        const h1 = run(['slice', '--game', 'hat-city', '--lane', 'c', '--quality', 'tricks and combos', '--area', 'rails-and-grinding', '--title', 'SLICE HAT CITY: rails', '--store', hatStore, '--issues']);
+        const h1 = run(['slice', '--game', 'hat-city', '--lane', 'c', '--quality', 'tricks and combos', '--area', 'rails-and-grinding', '--run', 'rail', '--title', 'SLICE HAT CITY: rails', '--store', hatStore, '--issues']);
         ok(h1.status === 0, `the directing pass must file lane c's slice: ${h1.stdout}${h1.stderr}`);
-        const h2 = run(['slice', '--game', 'hat-city', '--lane', 'c', '--quality', 'camera', '--area', 'camera-rig', '--title', 'SLICE HAT CITY: second for c', '--store', hatStore, '--issues']);
+        const h2 = run(['slice', '--game', 'hat-city', '--lane', 'c', '--quality', 'camera', '--area', 'camera-rig', '--run', 'rail', '--title', 'SLICE HAT CITY: second for c', '--store', hatStore, '--issues']);
         ok(h2.status !== 0 && /refused/.test(h2.stderr), `at most one slice per lane, got ${h2.status}: ${h2.stdout}${h2.stderr}`);
-        const h3 = run(['slice', '--game', 'hat-city', '--lane', 'd', '--quality', 'park', '--area', 'level-geometry', '--title', 'SLICE HAT CITY: level', '--store', hatStore, '--issues']);
+        const h3 = run(['slice', '--game', 'hat-city', '--lane', 'd', '--quality', 'park', '--area', 'level-geometry', '--run', 'flat', '--title', 'SLICE HAT CITY: level', '--store', hatStore, '--issues']);
         ok(h3.status === 0, `a second lane files its own slice: ${h3.stdout}${h3.stderr}`);
 
         // a stale lock is a dead session's hat — another lane may take it.
@@ -293,7 +311,7 @@ try {
         // holds a slice) — a sliceless squad lane is exactly the shelf-low
         // state that makes a replan due, so it cannot double as not-due.
         // File lane b's slice to bring the shelf to 3/3.
-        const hb = run(['slice', '--game', 'hat-city', '--lane', 'b', '--quality', 'look', '--area', 'hud-and-feedback', '--title', 'SLICE HAT CITY: hud', '--store', hatStore, '--issues']);
+        const hb = run(['slice', '--game', 'hat-city', '--lane', 'b', '--quality', 'look', '--area', 'hud-and-feedback', '--run', 'flat', '--title', 'SLICE HAT CITY: hud', '--store', hatStore, '--issues']);
         ok(hb.status === 0, `lane b's slice must file to wet the shelf: ${hb.stdout}${hb.stderr}`);
 
         // --- no pass due: squad lanes take their slices ---
@@ -355,9 +373,9 @@ try {
         setSquad({ lastPass: new Date().toISOString(), passCount: 0 });
 
         // Two open slices, one per lane → the shelf is WET (2 unheld of 2 lanes).
-        const sc = run(['slice', '--game', 'shelf-city', '--lane', 'c', '--quality', 'tricks and combos', '--area', 'rails-and-grinding', '--title', 'SLICE SHELF CITY: rails', '--store', shelfStore, '--issues']);
+        const sc = run(['slice', '--game', 'shelf-city', '--lane', 'c', '--quality', 'tricks and combos', '--area', 'rails-and-grinding', '--run', 'rail', '--title', 'SLICE SHELF CITY: rails', '--store', shelfStore, '--issues']);
         ok(sc.status === 0, `lane c slice must file: ${sc.stdout}${sc.stderr}`);
-        const sd = run(['slice', '--game', 'shelf-city', '--lane', 'd', '--quality', 'park', '--area', 'level-geometry', '--title', 'SLICE SHELF CITY: level', '--store', shelfStore, '--issues']);
+        const sd = run(['slice', '--game', 'shelf-city', '--lane', 'd', '--quality', 'park', '--area', 'level-geometry', '--run', 'flat', '--title', 'SLICE SHELF CITY: level', '--store', shelfStore, '--issues']);
         ok(sd.status === 0, `lane d slice must file: ${sd.stdout}${sd.stderr}`);
         const numD = Number((sd.stdout.match(/SLICE #(\d+)/) || [])[1]);
 
@@ -455,7 +473,7 @@ if (liveFlag) {
         const initR = run(['init', '--game', probeSlug, '--replan-hours', '4', '--store', probeStore]);
         ok(initR.status === 0, `live write leg: init must succeed: ${initR.stderr}`);
         const sliceR = run(['slice', '--game', probeSlug, '--lane', 'qa-probe', '--quality', 'camera',
-            '--area', 'live-write-probe', '--title', 'DIRECTORCHECK LIVE PROBE — auto-close (#7818)',
+            '--area', 'live-write-probe', '--run', 'rail', '--title', 'DIRECTORCHECK LIVE PROBE — auto-close (#7818)',
             '--store', probeStore]);
         const filed = /SLICE #(\d+) filed/.exec(sliceR.stdout || '');
         ok(sliceR.status === 0 && filed,

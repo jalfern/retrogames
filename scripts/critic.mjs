@@ -8,12 +8,18 @@
 //                            [--out <json>] [--provider omlx]
 //                            [--only animation,board] [--runs 2]
 //
-// #7995's pass law, mechanical: with --pr the judge reads the closing slice
-// issue's meta block and the PR's labels. A `run:` line (or --run) names the
-// run that shows the slice's change and the judge composes its sheets from
-// THAT run only; a `bug`-labelled PR is always judged at low ("a fix is not
-// a quality slice"); a slice naming no run the recording carries is judged at
-// low — and the verdict says so ("judged at LOW: …"). The marker the gate
+// #7995's pass law + #8294's bar, mechanical: with --pr the judge reads the
+// closing slice issue's meta block and the PR's labels. A `run:` line (or
+// --run) names the run that shows the slice's change and the judge composes
+// its sheets from THAT run only. #8294 (Jon, 2026-12-16): the bar is
+// "better", not "not worse" — a slice passes only when its named quality is
+// visibly BETTER on its named run and nothing else got worse; "same" rejects
+// ("no visible change on the quality it named"); a slice naming no run — or a
+// run the recording does not carry — cannot show that, so it is REJECTED
+// before any judge call, naming the fix (re-file / re-record). A `bug`-labelled
+// PR keeps the #7995 low bar ("a fix is not a quality slice"); an unreadable
+// slice body stays a fail-open low. Every verdict states the named quality:
+// `NAMED: <quality> — BETTER | SAME | WORSE | CAN'T TELL`. The marker the gate
 // reads is store-backed: judge files the verdict record under
 // $FORGE_SQUAD_STORE/<slug>/verdicts/<head>/ FIRST, then posts a marker
 // carrying its path + sha256, and criticgate re-hashes the file at merge
@@ -138,37 +144,64 @@ async function judge() {
   const runsAfter = runId ? recordingRuns(afterDir) : []
   const runBoth = !!(runId && runsBefore.includes(runId) && runsAfter.includes(runId))
 
-  // #7995's strictness law, mechanical — the verdict SAYS the downgrade:
+  // #7995's strictness law + #8294's bar, mechanical — the verdict SAYS which:
   //   a bug-labelled PR is always judged at low (a fix is not a quality slice);
-  //   a slice naming a run the recording does not carry cannot show its
-  //   change through any run -> low;
-  //   a slice naming no run at all -> low ("nothing got worse" is the bar).
+  //   a slice naming a run the recording does not carry cannot show its change
+  //     on the named run -> REJECT before any call (re-record both sides);
+  //   a slice naming no run at all (or carrying no meta block) cannot show a
+  //     change on any run -> REJECT before any call — #8294 refuses such
+  //     slices at filing, and one reaching the judge is re-filed naming the run;
+  //   an unreadable slice body is gh trouble, not the slice's fault ->
+  //     fail-open at low, the verdict says so, the next kick re-reads it.
   // Manual runs (no --pr) keep the strictness they were given; a manual
   // --run that the recording does not carry is a setup error, not a slice.
   let strictness = strictnessGiven
   let lowWhy = ''
+  let barReject = ''
   if (pr && prLabels.includes('bug')) {
     strictness = 'low'
     lowWhy = 'a bug-labelled PR — a fix is not a quality slice (#7995)'
   } else if (runId && !runBoth && runArg && !pr) {
     die(`run "${runArg}" is not in the recording (before: ${runsBefore.join(', ') || '—'}, after: ${runsAfter.join(', ') || '—'}) — re-record with --runs ${runArg}`)
   } else if (runId && !runBoth) {
-    strictness = 'low'
-    lowWhy = `the slice names run "${runId}" but the recording does not carry it on both sides (before: ${runsBefore.join(', ') || '—'}, after: ${runsAfter.join(', ') || '—'}) — no run can show the change (#7995)`
+    barReject = `the slice names run "${runId}" but the recording does not carry it on both sides (before: ${runsBefore.join(', ') || '—'}, after: ${runsAfter.join(', ') || '—'}) — the change cannot be shown on its named run; re-record both sides with --runs ${runId}`
   } else if (pr && !runId && sliceFound) {
-    strictness = 'low'
-    lowWhy = sliceRead ? 'the slice names no run that shows its change (#7995)' : 'the slice carries no squad-slice meta block — no run can be named (#7995)'
+    if (sliceRead) {
+      barReject = sliceMeta
+        ? 'the slice names no run that shows its change — #8294 refuses such slices at filing; re-file it naming the recorded run that shows the change'
+        : 'the slice carries no squad-slice meta block — #8294 refuses such slices at filing; the director files it with quality + run'
+    } else {
+      strictness = 'low'
+      lowWhy = 'the slice body is unread (gh trouble) — fail-open at the low bar (#7995); the next kick re-reads it'
+    }
   }
   const filterRun = runBoth ? runId : ''
+  const barOnly = !!barReject
 
-  const ep = resolveEndpoint(arg('provider', 'omlx'))
-  console.error(`critic: judge ${ep.model} on ${ep.machine} via ${ep.base} — ${quals.length} qualities, strictness ${strictness}${strictness !== strictnessGiven ? ` (given ${strictnessGiven}, downgraded: ${lowWhy})` : ''}${routeChanged ? ', route-changed (absolute only)' : ''}${filterRun ? `, run "${filterRun}"` : ''}`)
+  const ep = barOnly ? null : resolveEndpoint(arg('provider', 'omlx'))
+  if (ep) console.error(`critic: judge ${ep.model} on ${ep.machine} via ${ep.base} — ${quals.length} qualities, strictness ${strictness}${strictness !== strictnessGiven ? ` (given ${strictnessGiven}, downgraded: ${lowWhy})` : ''}${routeChanged ? ', route-changed (absolute only)' : ''}${filterRun ? `, run "${filterRun}"` : ''}`)
+  else console.error(`critic: REJECT before any judge call — ${barReject}`)
 
   mkdirSync(OUT_DIR, { recursive: true })
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
   const sheetDir = join(OUT_DIR, `sheets-${stamp}`)
   mkdirSync(sheetDir, { recursive: true })
 
+  // #8294: a barReject verdict is decided by the slice's own meta — no frames,
+  // no sheets, no judge calls (a slice that names no run, or a run the
+  // recording does not carry, cannot show "visibly better on its named run").
+  // The judging stages below are skipped whole and the empty verdict inputs
+  // flow through the unchanged record/store/post path.
+  let camSplit = false
+  const pairVerdicts = {}
+  const pairRuns = {}
+  const absScores = { before: {}, after: {} }
+  let gaps = []
+  const sheets = {} // #8294: hoisted out of the !barOnly guard — the gap call below reads it
+  const callMeta = { calls: 0, secs: 0, promptTokens: 0, completionTokens: 0, errors: 0 }
+  const note = (r) => { callMeta.calls++; callMeta.secs = +(callMeta.secs + r.secs).toFixed(1); callMeta.promptTokens += r.promptTokens || 0; callMeta.completionTokens += r.completionTokens || 0; if (r.error) callMeta.errors++ }
+
+  if (!barOnly) {
   // Frames per camera per side. A missing game camera falls back to the
   // judging frames and the verdict says the cameras were not split.
   // #7995 item 2: the recorder's native layout counts as split — grind-
@@ -176,7 +209,7 @@ async function judge() {
   // subdir; the old literal test read a native recording as single-camera,
   // skipped the game camera and then died composing sheets for the game
   // qualities (camera, park, momentum, look).
-  const camSplit = recordingCamSplit(beforeDir) || recordingCamSplit(afterDir)
+  camSplit = recordingCamSplit(beforeDir) || recordingCamSplit(afterDir)
   const frames = {}
   for (const cam of ['judging', 'game']) {
     if (cam === 'game' && !camSplit) continue
@@ -190,8 +223,8 @@ async function judge() {
 
   // Sheets: per camera per side, the two comparison words plus one neutral
   // sheet for the absolute leg (a stray NORTH on a single-sheet score would
-  // re-import the pair framing #7554 buried).
-  const sheets = {}
+  // re-import the pair framing #7554 buried). `sheets` is the hoisted map —
+  // the gap call below (outside this guard) reads the judging sheet from it.
   const jobs = []
   for (const cam of Object.keys(frames)) {
     for (const side of ['before', 'after']) {
@@ -204,14 +237,9 @@ async function judge() {
   await Promise.all(jobs)
   console.error(`critic: ${jobs.length} sheets composed in ${sheetDir}`)
 
-  const callMeta = { calls: 0, secs: 0, promptTokens: 0, completionTokens: 0, errors: 0 }
-  const note = (r) => { callMeta.calls++; callMeta.secs = +(callMeta.secs + r.secs).toFixed(1); callMeta.promptTokens += r.promptTokens || 0; callMeta.completionTokens += r.completionTokens || 0; if (r.error) callMeta.errors++ }
-
   // Pair leg (#7554's recipe): per quality, `runs` calls — the order swaps
   // every run (run 0: NORTH=before, SOUTH=after; run 1 inverted; …). Both
   // sheets go in ONE call, named by the word printed on them.
-  const pairVerdicts = {}
-  const pairRuns = {}
   if (!routeChanged) {
     const pairJobs = []
     for (const q of quals) {
@@ -245,7 +273,6 @@ async function judge() {
   // Absolute leg: one fresh call per sheet per quality (SCORE: N against the
   // rubric line). Fills the brief's SCORES lines, and IS the whole judgement
   // for route-changed pairs.
-  const absScores = { before: {}, after: {} }
   const absJobs = []
   for (const q of quals) {
     for (const side of ['before', 'after']) {
@@ -265,16 +292,21 @@ async function judge() {
     absScores[r.side][r.q.key] = r.score
     console.error(`critic: abs ${r.q.key} ${r.side} -> ${r.score ?? 'cant'} (${r.secs}s)`)
   }
+  } // end if (!barOnly) — #8294: the judging stages, skipped whole for a barReject
 
   // Pass rule.
   let rule
-  if (routeChanged) {
+  if (barReject) {
+    // #8294: the slice cannot meet the bar — it names no run, or a run the
+    // recording does not carry — so it cannot pass. The reason IS the verdict.
+    rule = { pass: false, reasons: [barReject] }
+  } else if (routeChanged) {
     rule = applyAbsoluteRule({ absScores, target, strictness })
   } else {
     rule = applyPassRule({ pairVerdicts, absScores, target, strictness })
   }
   const targetKey = QUALITIES.find((q) => q.name === target || q.key === target)?.key || target
-  const cantToJon = !routeChanged && (!pairVerdicts[targetKey] || pairVerdicts[targetKey].side === 'cant')
+  const cantToJon = !barOnly && !routeChanged && (!pairVerdicts[targetKey] || pairVerdicts[targetKey].side === 'cant')
   const verdict = rule.pass ? 'PASS' : 'REJECT'
 
   // Gaps (#7781 item 6): ours vs the reference, biggest first, with the
@@ -284,8 +316,7 @@ async function judge() {
   // frozen clip (studio-infra, 2026-12-15) — and the gap step reads the
   // SHEETS: ours against ALL of them in the one call, so the three gaps are
   // named against the frozen set, not against whichever sheet sorted first.
-  let gaps = []
-  if (refDir && existsSync(refDir)) {
+  if (!barOnly && refDir && existsSync(refDir)) {
     const refSheets = referenceSheets(refDir)
     if (refSheets.length) {
       const ours = sheets[`judging|after|`]
@@ -303,9 +334,9 @@ async function judge() {
     }
   }
 
-  const meta = { ...ep, ...callMeta, machine: ep.machine }
-  const body = formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, cantToJon, lowWhy, run: filterRun })
-  if (!camSplit) body += '\n\nnote: single-camera recording — the game-camera qualities judged from the judging camera (the recorder #7780 splits them).'
+  const meta = ep ? { ...ep, ...callMeta, machine: ep.machine } : null
+  const body = formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, cantToJon, lowWhy, run: filterRun, barReject, reasons: rule.reasons })
+  if (!barOnly && !camSplit) body += '\n\nnote: single-camera recording — the game-camera qualities judged from the judging camera (the recorder #7780 splits them).'
 
   // #7995 item 5: the store record is filed FIRST and hashed, and the marker
   // carries the record's path + sha256 — the gate re-reads the file under
@@ -319,7 +350,7 @@ async function judge() {
   const storeRoot = process.env.FORGE_SQUAD_STORE || join(homedir(), 'Dev', 'forge-squads')
   const out = arg('out', join(OUT_DIR, `verdict-${stamp}.json`))
   const record = {
-    stamp, verdict, target, strictness, strictnessGiven, run: filterRun || null, lowWhy: lowWhy || null,
+    stamp, verdict, target, strictness, strictnessGiven, run: filterRun || null, lowWhy: lowWhy || null, barReject: barReject || null,
     routeChanged, cantToJon,
     pairVerdicts, pairRuns, absScores, gaps, meta, headSha: headSha || null, pr: pr || null,
     body,
@@ -337,10 +368,10 @@ async function judge() {
       for (const f of readdirSync(sheetDir)) if (/\.png$/i.test(f)) copyFileSync(join(sheetDir, f), join(dir, f))
       appendFileSync(join(storeRoot, slug, 'scores.jsonl'), JSON.stringify({
         stamp, pr: pr ? Number(pr) : null, head: headSha || null, verdict, target, strictness,
-        run: filterRun || null, lowWhy: lowWhy || null,
+        run: filterRun || null, lowWhy: lowWhy || null, barReject: barReject || null,
         routeChanged, cantToJon, calls: callMeta.calls, secs: callMeta.secs,
         promptTokens: callMeta.promptTokens, completionTokens: callMeta.completionTokens,
-        machine: ep.machine, model: ep.model,
+        machine: ep?.machine ?? null, model: ep?.model ?? null,
       }) + '\n')
       storeRel = `${slug}/verdicts/${headSha || 'no-head'}/${storeFile}`
       sha256 = createHash('sha256').update(readFileSync(join(dir, storeFile))).digest('hex')
@@ -355,7 +386,7 @@ async function judge() {
   console.log(posted ? markerLine(verdict, headSha, storeRel, sha256) : '')
   console.log(body)
   console.log('')
-  console.error(`critic: verdict ${verdict} — ${callMeta.calls} calls, ${callMeta.secs}s, ${callMeta.promptTokens} prompt tokens on ${ep.machine}; record: ${out}`)
+  console.error(`critic: verdict ${verdict} — ${callMeta.calls} calls, ${callMeta.secs}s, ${callMeta.promptTokens} prompt tokens${ep ? ` on ${ep.machine}` : ' (no judge call — the slice cannot show its change, #8294)'}; record: ${out}`)
   if (posted) {
     if (!sha256) console.error('critic: WARNING — no store record behind this marker: the merge gate refuses a PASS that is not store-backed (#7995); re-run with --store <slug>')
     postComment({ pr, body: posted })
