@@ -4,11 +4,11 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { GAMES } from '../../config/games'
-import { attractFrame, estWidth, DIM } from './attract.js'
+import { attractFrame, DIM } from './attract.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { serveBall, tickPong, BASE_SPEED, PADDLE_HEIGHT, BALL_SIZE, DIFFS, RANGES } from './sim.js'
 import { rallyVoice, serveEcho, wallVoice, scoreThud, detentVoice } from './voice.js'
-import { drawBlockScore, drawBlockTitle, scorePairCx, titleFit } from './numerals.js'
+import { blockLineFit, drawBlockLine, drawBlockScore, drawBlockTitle, scorePairCx, titleFit } from './numerals.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 
 // PONG (#1473 batch 16) — the Feb port had no terminal, no restart and dice
@@ -445,7 +445,6 @@ const PongGame = () => {
 
             // Score numerals — the original's big faint digits, kept on screen
             // through the quit screen like the table kept showing them.
-            ctx.textAlign = 'center'
             if (isAttractMode) {
                 attractTick++
                 ctx.fillStyle = DIM
@@ -455,11 +454,14 @@ const PongGame = () => {
                     // #5913-art — one voice on the tube: white machine text on
                     // a dark plate (the cycling line collided with the live
                     // paddles/ball behind it); the blinking PRESS keeps amber.
-                    ctx.font = `${l.size}px monospace`
+                    // #8447-art — plate and line share ONE type: the machine's
+                    // 5×7 blocks (the word-mark's face), measured with the same
+                    // arithmetic the plate is filled from, never the browser's.
+                    const m = blockLineFit(l.text, l.size, state.width * 0.92)
                     ctx.fillStyle = 'rgba(4, 5, 10, 0.78)'
-                    ctx.fillRect(Math.round(l.x - (estWidth(l) + 16) / 2), Math.round(l.y - l.size - 5), estWidth(l) + 16, l.size + 10)
+                    ctx.fillRect(Math.round(l.x - m.w / 2) - 8, Math.round(l.y - m.h) - 5, Math.round(m.w) + 16, Math.round(m.h) + 10)
                     ctx.fillStyle = l.blink ? l.col : 'rgba(255, 255, 255, 0.78)'
-                    ctx.fillText(l.text, l.x, l.y)
+                    drawBlockLine(ctx, l.x, l.y - m.h, l.text, m.h, ctx.fillStyle, state.width * 0.92)
                 }
                 // #3536 — the video word-mark: block P·O·N·G, the machine's
                 // type instead of the browser's, sized to fit the cabinet.
@@ -468,9 +470,9 @@ const PongGame = () => {
                 // GravelYard does it — the rule-6 audit owns the cycling lines.
                 // #3536 — 0.66→0.62: at phone height the big WATCH pill covers
                 // the hint at 0.66 (measured 667×375); above it both read.
-                ctx.font = '11px monospace'
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.7)'
-                ctx.fillText(WATCH_ATTRACT_HINT, state.width / 2, state.height * 0.62)
+                // #8447-art — the hint joins the machine's type (top-anchored:
+                // the old baseline sat at 0.62, the block line's top does too).
+                drawBlockLine(ctx, state.width / 2, state.height * 0.62 - 11, WATCH_ATTRACT_HINT, 11, 'rgba(255, 255, 255, 0.7)', state.width * 0.92)
                 // #3502 — the AUTO/RANGE selector, drawn here for the same
                 // reason: the rule-6 audit owns attract.js, this is chrome.
                 // #3565 — the bank is two dials side by side: GAME (←/→) and
@@ -480,14 +482,13 @@ const PongGame = () => {
                 // (the rail ran 12 px above it and grazed the glyph tops at phone
                 // height): labels/values/rails moved up as one block, the PRESS
                 // line (attract.js, rule-6 audited) stays put.
-                ctx.font = '11px monospace'
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.6)'
-                ctx.fillText('SELECT GAME', state.width * 0.28, state.height * 0.452)
-                ctx.fillText('SELECT RANGE', state.width * 0.72, state.height * 0.452)
-                ctx.font = '14px monospace'
-                ctx.fillStyle = '#ffd23f'
-                ctx.fillText(`< ${DIFFS[diff]} >`, state.width * 0.28, state.height * 0.49)
-                ctx.fillText(`< ${RANGES[rangeIdx]} >`, state.width * 0.72, state.height * 0.49)
+                // #8447-art — the bank's labels and dials are set in the
+                // machine's type too; each column gets its own half of the
+                // tube as fit budget so neither dial clips the other.
+                drawBlockLine(ctx, state.width * 0.28, state.height * 0.452 - 11, 'SELECT GAME', 11, 'rgba(255, 255, 255, 0.6)', state.width * 0.44)
+                drawBlockLine(ctx, state.width * 0.72, state.height * 0.452 - 11, 'SELECT RANGE', 11, 'rgba(255, 255, 255, 0.6)', state.width * 0.44)
+                drawBlockLine(ctx, state.width * 0.28, state.height * 0.49 - 14, `< ${DIFFS[diff]} >`, 14, '#ffd23f', state.width * 0.44)
+                drawBlockLine(ctx, state.width * 0.72, state.height * 0.49 - 14, `< ${RANGES[rangeIdx]} >`, 14, '#ffd23f', state.width * 0.44)
                 ctx.save()
                 ctx.setLineDash([3, 4])
                 ctx.strokeStyle = 'rgba(255, 210, 63, 0.4)'
@@ -520,9 +521,9 @@ const PongGame = () => {
                 // The 1972 table had none of this chrome; this is QA honesty
                 // — the chip is the contract the match played, never a sixth seat.
                 if (state.range !== null && (!state.over || flashTicks > 0)) {
-                    ctx.font = '10px monospace'
-                    ctx.fillStyle = 'rgba(255, 210, 63, 0.55)'
-                    ctx.fillText('FIRST TO', state.width / 2, 12 + scoreH + 14)
+                    // #8447-art — the chip's label is machine type; the digit
+                    // below was already block face (#3576), now they match.
+                    drawBlockLine(ctx, state.width / 2, 12 + scoreH + 4, 'FIRST TO', 10, 'rgba(255, 210, 63, 0.55)', state.width * 0.5)
                     drawBlockScore(ctx, state.width / 2, 12 + scoreH + 18, state.range, 22, '#ffd23f')
                 }
                 // #3576 — the cap beat: the conceded edge blinks net-dash, one blink
@@ -542,9 +543,9 @@ const PongGame = () => {
                 }
                 if (state.diff === 'TWO') {
                     // #3502 — the second seat needs to know its keys.
-                    ctx.font = '10px monospace'
-                    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'
-                    ctx.fillText('2P — LEFT: ARROWS   RIGHT: W/S', state.width / 2, state.height * 0.92)
+                    // #8447-art — in the machine's type (the em-dash and colon
+                    // are its own glyphs now, not the browser's).
+                    drawBlockLine(ctx, state.width / 2, state.height * 0.92 - 10, '2P — LEFT: ARROWS   RIGHT: W/S', 10, 'rgba(255, 255, 255, 0.35)', state.width * 0.92)
                 }
                 // #3536 — the serve-flash: a net-dash ring rides the ball while
                 // the point is fresh. The #3532 paddle-hold reads as intent,
@@ -578,31 +579,26 @@ const PongGame = () => {
                     ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)'
                     ctx.strokeRect(cx + 4, cy + 4, cw - 8, chh - 8)
                     ctx.restore()
-                    ctx.font = '14px monospace'
-                    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'
-                    ctx.fillText('MATCH OVER', state.width / 2, cy + 26)
+                    // #8447-art — the card is cabinet through and through: its
+                    // headline, verdict and prompts are set in the machine's
+                    // type, the same blocks as the score faces they frame.
+                    drawBlockLine(ctx, state.width / 2, cy + 12, 'MATCH OVER', 14, 'rgba(255, 255, 255, 0.9)', cw - 24)
                     const leftWins = state.left.score > state.right.score
                     const rightWins = state.right.score > state.left.score
                     const result = state.diff === 'TWO'
                         ? (leftWins ? 'PLAYER ONE WINS' : rightWins ? 'PLAYER TWO WINS' : 'MATCH TIED')
                         : (leftWins ? 'YOU WIN' : rightWins ? 'YOU LOSE' : 'MATCH TIED')
-                    ctx.font = '13px monospace'
-                    ctx.fillStyle = '#ffd23f'
-                    ctx.fillText(result, state.width / 2, cy + 48)
+                    drawBlockLine(ctx, state.width / 2, cy + 35, result, 13, '#ffd23f', cw - 24)
                     drawBlockScore(ctx, state.width / 2 - cw * 0.16, cy + 62, state.left.score, 42, 'rgba(255, 255, 255, 0.85)')
                     drawBlockScore(ctx, state.width / 2 + cw * 0.16, cy + 62, state.right.score, 42, 'rgba(255, 255, 255, 0.85)')
                     ctx.fillRect(state.width / 2 - 8, cy + 84, 16, 4) // the net between the scores
                     // #3565 — a capped match names its contract: this terminal
                     // was the target you set, not a quit.
                     if (state.range !== null) {
-                        ctx.font = '10px monospace'
-                        ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'
-                        ctx.fillText(`FIRST TO ${state.range}`, state.width / 2, cy + 120)
+                        drawBlockLine(ctx, state.width / 2, cy + 110, `FIRST TO ${state.range}`, 10, 'rgba(255, 255, 255, 0.5)', cw - 24)
                     }
                     if (Math.floor(tickN / 30) % 2 === 0) {
-                        ctx.font = '11px monospace'
-                        ctx.fillStyle = '#ffffff'
-                        ctx.fillText('PRESS ANY KEY TO PLAY AGAIN', state.width / 2, cy + chh - 14)
+                        drawBlockLine(ctx, state.width / 2, cy + chh - 25, 'PRESS ANY KEY TO PLAY AGAIN', 11, '#ffffff', cw - 24)
                     }
                 }
             }
