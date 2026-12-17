@@ -65,6 +65,16 @@ function concreteColor(x, z, y, out, worn) {
         r = EAST_LOOK.concrete.r; gr = EAST_LOOK.concrete.g; b = EAST_LOOK.concrete.b
         if (z > EAST_LOOK.canal.z0 && z < EAST_LOOK.canal.z1) { r *= EAST_LOOK.canal.darken; gr *= EAST_LOOK.canal.darken; b *= EAST_LOOK.canal.darken }
         if (x > EAST_LOOK.docks.x0 && x < EAST_LOOK.docks.x1 && z > EAST_LOOK.docks.z0 && z < EAST_LOOK.docks.z1) { r *= EAST_LOOK.docks.darken; gr *= EAST_LOOK.docks.darken; b *= EAST_LOOK.docks.darken }
+        // #8359 — THE QUAY AGES: a bare flat tan pour read as a parking lot, not
+        // a working waterfront. Coarse apron mottle, oil blotches and damp tide
+        // staining, all deterministic from the ground hash (the same n2 the plaza
+        // mottle uses) so the district weathers by its own laws. Inside the EAST
+        // branch only: the plaza's bytes never see these coordinates.
+        const dq = n2(Math.round(x * 0.9) + 71, Math.round(z * 0.9) - 13)
+        const dr = n2(Math.round(x * 0.23) - 5, Math.round(z * 0.23) + 9)
+        r *= 0.9 + dq * 0.16; gr *= 0.9 + dq * 0.15; b *= 0.9 + dq * 0.13
+        if (dq > 0.72) { const k = 1 - (dq - 0.72) * 0.9; r *= k; gr *= k * 0.97; b *= k * 0.9 }
+        if (dr > 0.66) { const k = 1 - (dr - 0.66) * 0.5; r *= k * 0.98; gr *= k; b *= k * 1.02 }
     }
     if (y < -0.2) { const d = Math.min(1, -y / 5); r -= d * 0.34; gr -= d * 0.30; b -= d * 0.14 }  // bowls darken cool
     if (y > 1.5) { r += 0.05; gr += 0.04 }                 // decks catch sun
@@ -3009,12 +3019,22 @@ function makeBrickFacade() {
     for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 3; c++) {
             const lit = (r * 5 + c * 11 + ((r * c) % 4)) % 4 === 0
+            // #8359 — facade articulation: a recess shadow frame behind each
+            // punched window so the opening reads cut-in, not painted on.
+            g.fillStyle = 'rgba(34,22,17,0.55)'
+            g.fillRect(7 + c * 18, 7 + r * 15, 12, 11)
             g.fillStyle = lit ? '#ffd98a' : '#2c2320'
             g.fillRect(8 + c * 18, 8 + r * 15, 10, 9)
             g.fillStyle = 'rgba(214,190,160,0.8)'
             g.fillRect(7 + c * 18, 17 + r * 15, 12, 2)
         }
     }
+    // #8359 — vertical pilasters between the window bays + a belt course every
+    // tile: the horizontal/vertical read that makes a tower a building.
+    g.fillStyle = 'rgba(122,82,66,0.5)'
+    for (let x = 4; x < 64; x += 18) g.fillRect(x, 0, 2, 128)
+    g.fillStyle = 'rgba(58,36,28,0.6)'
+    g.fillRect(0, 0, 64, 2)
     const tex = new THREE.CanvasTexture(cv)
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping
     tex.colorSpace = THREE.SRGBColorSpace
@@ -3032,6 +3052,12 @@ function makeGlassFacade() {
     g.fillStyle = 'rgba(38,50,64,0.85)'
     for (let x = 0; x < 64; x += 8) g.fillRect(x, 0, 2, 128)
     for (let y = 12; y < 128; y += 16) g.fillRect(0, y, 64, 3)
+    // #8359 — facade articulation: a sun-side highlight on each mullion fin and
+    // a shadow under each slab band, so the stripe grid reads as relief.
+    g.fillStyle = 'rgba(190,214,238,0.5)'
+    for (let x = 2; x < 64; x += 8) g.fillRect(x, 0, 1, 128)
+    g.fillStyle = 'rgba(24,34,46,0.6)'
+    for (let y = 15; y < 128; y += 16) g.fillRect(0, y, 64, 1)
     // sparse lit panes read as offices still burning
     for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
@@ -3055,15 +3081,22 @@ function makeConcreteFacade() {
     for (let y = 0; y < 128; y += 16) {
         g.fillStyle = 'rgba(122,118,110,0.9)'; g.fillRect(0, y + 10, 64, 6)
         g.fillStyle = 'rgba(70,66,60,0.55)'; g.fillRect(0, y + 15, 64, 1)
+        // #8359 — facade articulation: a lit ledge lip over each shadow line.
+        g.fillStyle = 'rgba(178,174,164,0.5)'; g.fillRect(0, y + 9, 64, 1)
     }
     // punched window grid
     for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 4; c++) {
             const lit = (r * 7 + c * 13 + ((r * c) % 5)) % 3 === 0
+            // #8359 — recess shadow frame so the punch reads cut-in.
+            g.fillStyle = 'rgba(52,50,46,0.5)'; g.fillRect(5 + c * 14, 3 + r * 16, 11, 10)
             g.fillStyle = lit ? '#ffe3a1' : '#39435a'
             g.fillRect(6 + c * 14, 4 + r * 16, 9, 8)
         }
     }
+    // #8359 — vertical pilasters between the window bays.
+    g.fillStyle = 'rgba(140,136,128,0.5)'
+    for (let x = 2; x < 64; x += 14) g.fillRect(x, 0, 2, 128)
     const tex = new THREE.CanvasTexture(cv)
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping
     tex.colorSpace = THREE.SRGBColorSpace
