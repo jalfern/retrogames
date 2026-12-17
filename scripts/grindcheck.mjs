@@ -21009,7 +21009,7 @@ const WORDS62 = {
     ok('#3941 slice 170 sim discipline — the park remembers with zero new sim state: RUN_V stays 12, no wear vocabulary reaches sim.js (the sim keeps owning the world; the slate is wear.js\'s and the cabinet\'s alone), and the wear module stays pure — its only import is the park grid\'s own stride, never three',
         RUN_V === 12
         && !/wearFromEvents|wearReset|makeWear|WEAR_/.test(simRaw170)
-        && n170(wearRaw170, "import { MESH_RANGE, MESH_STEP } from './park.js'") === 1
+        && n170(wearRaw170, "import { MESH_EAST, MESH_RANGE, MESH_STEP } from './park.js'") === 1
         && !/from 'three'/.test(wearRaw170))
 }
 
@@ -21977,7 +21977,7 @@ const WORDS62 = {
     ok('#3941 slice 179 law module anchors — the window is pinned in the law modules and the cap is single-sourced: WEAR_FADE_S / POLISH_FADE_S export 0.9 once each (nothing lingers past the window), both modules stay pure (wear.js\'s only import is the grid\'s stride, polish.js\'s the rail table — never three), and the caps ride the law modules — slice 199 moved the concrete\'s cap into wear.js\'s wearWeight (the composite\'s single source, imported by art.js), the strips keep art.js\'s own Math.min(POLISH_SAT, a + g), with the caps imported, never re-declared',
         n179(wearRaw179, 'export const WEAR_FADE_S = 0.9') === 1
         && n179(polishRaw179, 'export const POLISH_FADE_S = 0.9') === 1
-        && n179(wearRaw179, "import { MESH_RANGE, MESH_STEP } from './park.js'") === 1
+        && n179(wearRaw179, "import { MESH_EAST, MESH_RANGE, MESH_STEP } from './park.js'") === 1
         && !/from 'three'/.test(wearRaw179)
         && n179(polishRaw179, "import { RAILS, railLen, railClosest } from './park.js'") === 1
         && !/from 'three'/.test(polishRaw179)

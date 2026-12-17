@@ -12,12 +12,14 @@
 // sitting on top as an unlit overlay. Painted == ridden, the #638 lesson
 // now living inside the grid itself.
 //
-// State: one Float32Array of alpha over the MESH grid (131×131), plus the
+// State: one Float32Array of alpha over the MESH grid — the mesh's own span,
+// (WEAR_COLS)×(WEAR_ROWS) = (NX+1)·(N+1), x running −MESH_RANGE..MESH_EAST
+// (#8339: the slate grew east with the mesh in #8161) — plus the
 // two line anchors (last grind point, last manual point) so a line paints as
 // SEGMENTS — no gaps at speed, and never a line between disconnected states
 // (grind:end disarms; manual:start re-anchors; a stale anchor can't jump).
 
-import { MESH_RANGE, MESH_STEP } from './park.js'
+import { MESH_EAST, MESH_RANGE, MESH_STEP } from './park.js'
 
 export const WEAR_SAT = 1         // alpha saturates — the park can never wear THROUGH
 
@@ -81,9 +83,23 @@ export const WEAR_BAIL_R = 1.4
 export const WEAR_SEG = MESH_STEP / 2
 
 const N = Math.ceil((MESH_RANGE * 2) / MESH_STEP)   // the park grid's own count
+// #8339 — THE SLATE FOLLOWS THE MESH EAST: #8161 grew the park mesh from the
+// plaza's ±MESH_RANGE to MESH_EAST (art.buildPark's NX), but the wear slate
+// stayed (N+1)² — wearComposite walks the MESH palette and indexes the slate
+// by mesh vertex, so every district vertex (x > MESH_RANGE) read an
+// undefined alpha, wearWeight turned it into NaN, and the shipped live
+// palette rendered the whole district black under a bright sky (the #7402
+// zero-palette shape, one grid east). The slate is now the mesh's own grid:
+// (NX+1)·(N+1), row stride unchanged at (N+1), so the plaza's bytes are
+// byte-identical and the district finally paints what it rides.
+const NX = Math.ceil((MESH_EAST + MESH_RANGE) / MESH_STEP)
+/** The slate's own grid law — x columns and z rows, single-sourced so the
+ *  checks probe the mesh grid through the module instead of re-deriving it. */
+export const WEAR_COLS = NX + 1
+export const WEAR_ROWS = N + 1
 
 export function makeWear() {
-    return { lastLine: null, lastManual: null, alpha: new Float32Array((N + 1) * (N + 1)), ghost: new Float32Array((N + 1) * (N + 1)), fading: false, fadeRate: 0 }
+    return { lastLine: null, lastManual: null, alpha: new Float32Array(WEAR_COLS * WEAR_ROWS), ghost: new Float32Array(WEAR_COLS * WEAR_ROWS), fading: false, fadeRate: 0 }
 }
 
 // A new line wipes the concrete: the park remembers the RUN, not the page.
@@ -136,7 +152,7 @@ export function wearFade(w, dt) {
 // One stamp: linear falloff to zero at the rim, saturating at WEAR_SAT.
 function stamp(w, x, z, r, a) {
     const i0 = Math.max(0, Math.floor((x - r + MESH_RANGE) / MESH_STEP))
-    const i1 = Math.min(N, Math.ceil((x + r + MESH_RANGE) / MESH_STEP))
+    const i1 = Math.min(NX, Math.ceil((x + r + MESH_RANGE) / MESH_STEP))
     const j0 = Math.max(0, Math.floor((z - r + MESH_RANGE) / MESH_STEP))
     const j1 = Math.min(N, Math.ceil((z + r + MESH_RANGE) / MESH_STEP))
     let hit = false
