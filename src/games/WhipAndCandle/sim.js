@@ -292,7 +292,7 @@ export const TIME_CANDLE_XS = [40, 84, 128, 172, 216]  // five gilded candles, f
 // ledger. The clock room pays time and score; the corridor pays ammo — two
 // optional halls, two different temptations. A bonewright walks the corridor
 // (the Gate Hall's own foe, FOES.skel), and no plan enters: the autopilot
-// never breaks the door, so the 3650/5400 ledgers stand (the clock room's
+// never breaks the door, so the 3850/5600 ledgers stand (the clock room's
 // precedent).
 export const BONE_DOOR_X = 22                        // the bone pillar door, Gate Hall's west corner
 export const CORRIDOR_DOOR_X = 24                    // hold left at x <= this (door broken) to enter

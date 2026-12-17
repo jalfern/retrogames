@@ -174,8 +174,8 @@ not from its siblings:
 - **The chain grows, the bite does not.** With the star banked, every whip
   charge tier fires 12 px longer (`MS_REACH`) and 3 ticks quicker
   (`MS_DUR_CUT`) — reach flows into the hitbox, damage unchanged. The tier
-  ordering (26 < 38 < 50) holds in fresh worlds; the ledger's pins (3650 /
-  5400) never move, the star being scoreless.
+  ordering (26 < 38 < 50) holds in fresh worlds; the ledger's pins (3850 /
+  5600) never move — the star pays in reach, never score.
 - **The relic survives death.** Unlike the dropped cross, the morning star
   is not cleared on CONTINUE: the candles stay broken for the run, so a
   cleared drop would be an unrecoverable dead end. An orb left on the
@@ -194,7 +194,7 @@ not from its siblings:
 - **Pure sim** (`sim.js`): deterministic, no `Math.random`, fixed timestep
   (`FIXED_DT = 1000/60`). Every rule is audited by
   `scripts/whipcandlecheck.mjs` (`npm run whipcandlecheck`, Node-only), and
-  `--mutate` plants forty-eight sim mutants the audits must kill.
+  `--mutate` plants fifty-two sim mutants the audits must kill.
 - **The whip** is the whole game: tap = 26px lash, hold ≥14 ticks = 38px,
   hold ≥32 = 50px full charge (`WHIP_TIERS`). Charging is a state — you
   cannot walk while wound up, and the release commits. Charge glows by tier
@@ -262,7 +262,7 @@ not from its siblings:
   death and transitions; the niche stays broken across respawn, and continue
   clears a dropped glass but keeps the banked charge. No score for scenery —
   the glass is the prize.
-- **The clock room is the timing bonus** (slice 7, #7869): a gilded block set in the Vigil Hall's gallery at the throw line (just right of the stair head) — any lash tier or a dagger breaks it, no score for scenery (the niche's law), and the broken block leaves the gallery's left end open (hold left there, on the gallery, to enter — a plain edge without it, the audit knows). Inside, the room runs its own `CLOCK_TICKS` (600 ≈ 10 world seconds) countdown that burns only while the keeper stands in it and slows through `hallHold` like every hall clock — the slice-5 glass finally has somewhere to spend itself (a flip inside stretches the budget by ~210 real ticks). Five gilded time-candles: each pays `CLOCK_CANDLE_SCORE` (150) and buys `CLOCK_REFUND` (120) ticks of the room clock back (capped); the fifth clears the room and **the clock pays out** — `CLOCK_CLEAR_SCORE` (1000) and `CLOCK_CLEAR_TIME` (1800 = 30 s) of torch-clock, capped at `TIME_LIMIT`: the one refund of time in the run. No hearts in the room — the keep's economy stays the keep's. Cleared OR expired (`clock.done`), the door seals for the run; expiry spits the keeper back to the gallery with no payout. The room holds no foe (the throne does not act across the wall, and no steel reaches it from inside — both audited); the way back is a door (hold right at x ≥ `CLOCK_EXIT_X`). Death inside respawns in it with the clock refilled and the candles still broken. The proof autopilot never enters — its ledger (3650) is untouched, the throne room's own precedent. The attract demo runs a **variant**, `plan(gs, 1)` (#7887 item 7): the same autopilot with the detour — after the iron heart is banked, turn into the gilded block, break it, hold left through the doorway, clear the room (the fifth candle's payout seals the door, so the walk out is the walk out) and rejoin the standard plan — so the attract shows players the secret while the ledger never moves. The slash law applies inside: the keeper faces where he walks, and the door lands him facing west, so the variant turns into every lash. The witness is whipcandlecheck 3b: the variant run is won, rooms {0,1,3,2}, 5/5 candles, ledger exactly 5400 (3650 + 750 + 1000), the same hearts and kills as the proof.
+- **The clock room is the timing bonus** (slice 7, #7869): a gilded block set in the Vigil Hall's gallery at the throw line (just right of the stair head) — any lash tier or a dagger breaks it, no score for scenery (the niche's law), and the broken block leaves the gallery's left end open (hold left there, on the gallery, to enter — a plain edge without it, the audit knows). Inside, the room runs its own `CLOCK_TICKS` (600 ≈ 10 world seconds) countdown that burns only while the keeper stands in it and slows through `hallHold` like every hall clock — the slice-5 glass finally has somewhere to spend itself (a flip inside stretches the budget by ~210 real ticks). Five gilded time-candles: each pays `CLOCK_CANDLE_SCORE` (150) and buys `CLOCK_REFUND` (120) ticks of the room clock back (capped); the fifth clears the room and **the clock pays out** — `CLOCK_CLEAR_SCORE` (1000) and `CLOCK_CLEAR_TIME` (1800 = 30 s) of torch-clock, capped at `TIME_LIMIT`: the one refund of time in the run. No hearts in the room — the keep's economy stays the keep's. Cleared OR expired (`clock.done`), the door seals for the run; expiry spits the keeper back to the gallery with no payout. The room holds no foe (the throne does not act across the wall, and no steel reaches it from inside — both audited); the way back is a door (hold right at x ≥ `CLOCK_EXIT_X`). Death inside respawns in it with the clock refilled and the candles still broken. The proof autopilot never enters — its ledger (3850) is untouched, the throne room's own precedent. The attract demo runs a **variant**, `plan(gs, 1)` (#7887 item 7): the same autopilot with the detour — after the iron heart is banked, turn into the gilded block, break it, hold left through the doorway, clear the room (the fifth candle's payout seals the door, so the walk out is the walk out) and rejoin the standard plan — so the attract shows players the secret while the ledger never moves. The slash law applies inside: the keeper faces where he walks, and the door lands him facing west, so the variant turns into every lash. The witness is whipcandlecheck 3b: the variant run is won, rooms {0,1,3,2}, 5/5 candles, ledger exactly 5600 (3850 + 750 + 1000), the same hearts and kills as the proof.
 - **The clock payout arms the quiver** (slice 8, #7904): clearing the clock
   room sets `gs.orb` to `ORB_VOLLEYS` (5) blessings. A ↓+A with charges left
   spends one heart **and one charge** and throws a **three-dagger volley** —
@@ -330,7 +330,7 @@ not from its siblings:
   never slows it and the watch never holds it — the flight is the same 50
   ticks under both. CONTINUE keeps the banked charges but clears the drop
   and any axe in flight. The autopilot walks over the drop and banks it
-  silently — `stats.axes` stays 0 and the 3650 ledger never moves. The
+  silently — `stats.axes` stays 0 and the 3850 ledger never moves. The
   witness is whipcandlecheck section 19 — ten scenarios (19a–19j) across
   the payout, the hurl, the stick, the walls, the two clocks, the toll,
   the throne, the gate and CONTINUE.
@@ -348,16 +348,32 @@ not from its siblings:
   (`corridorFoe`, the `FOES.skel` shape, +500) guards the middle at
   `CORRIDOR_FOE_X` 128 — the room steps him like any hall, and his death law
   is his own: dying in the corridor resets HIM (post, hp, walk), a kill
-  stands, the broken pillars stay broken. The way back is a door (hold right
+  stands, the broken pillars stay broken. His fall pays the **ancestral
+  bell** in place of a coin (stage 5 of #8127) — +1000 of score waiting in
+  the corridor no plan ever enters. The way back is a door (hold right
   at x ≥ `ROOM4_EXIT_X` 226) and it lands at the Gate Hall's WEST end
   (`SPAWN_X` 28) — the door you came through, not the east edge. The pillars
   are architecture: the cross passes through them unbroken while still
   striking the foe (one strike per leg), the dagger spends itself on them
   like the clock candles. NO plan enters — not the proof's, not the demo's
-  (`plan` returns its empty hand in room 4): the 3650/5400 ledgers never
+  (`plan` returns its empty hand in room 4): the 3850/5600 ledgers never
   move, the clock room's precedent doubled. The witness is whipcandlecheck
   section 18 — twenty-three literal pins across the door, the pillars, the
   cache, the guard, the return, the exclusion and the cross's law.
+- **The keep pays its fallen** (stage 5 of #8127): every foe that dies in a
+  hall drops a **coin** where it stood — `COIN_SCORE` (100) on the
+  walk-over, score never ammo; the corridor's bonewright pays the
+  **ancestral bell** in place of a coin — `BELL_SCORE` (1000), pure score
+  (the keep's law); the Sovereign drops his **ring** as the veil burns — no
+  score, the ring IS the prize (the niche's law). Drops obey the shared
+  law — they fall where the source stood, wait in their own room, bank on
+  the walk-over, and CONTINUE sweeps the floor — with one exception the
+  morning star set: the **worn ring** stays. The ring is the original's
+  halved damage made discrete: worn, the first wound of each pair costs no
+  blood (`ringblock`, the second pays the hp — eight hp, sixteen beats),
+  the count resetting on respawn and CONTINUE, and a re-veiled king drops
+  nothing for a keeper who already wears it. The witness is
+  whipcandlecheck section 20 (20a–20g) and four economy mutants.
 - **Lives, then the end — and the end offers CONTINUE**: a death spends a
   life and resets the hall you died in (a kill you already banked stays
   banked); at the last life the over screen counts nine seconds and
@@ -368,10 +384,11 @@ not from its siblings:
   discipline, a reach-gated dash dodge (lean up inside 41 px, walk away
   outside it, corner takeoff when the charge would clamp on the wall), and a
   niche detour for the hourglass it actually finds. It wins the whole keep
-  in one sitting — **4154 ticks, ledger 3650** (1650 halls + 2000
-  Sovereign), three lives left, the throne room untouched — the demo and
+  in one sitting — **4077 ticks, ledger 3850** (1650 halls + 2000
+  Sovereign + 200 in two fallen coins), three lives left, the throne room
+  untouched — the demo and
   the winnability proof are the same run, reproducible tick for tick.
-- **Sensitivity**: the check's mutant leg plants forty-eight sim bugs and
+- **Sensitivity**: the check's mutant leg plants fifty-two sim bugs and
   demands the audits fail — eight on the halls (the descent never swaps, a
   heart banks from any hall, the crumble never ends, lives are infinite, the
   candle never breaks, the dagger never spends hearts, the flip never spends
@@ -394,9 +411,11 @@ not from its siblings:
   corridor (the bone door never breaks, a pillar pays nothing, the cache
   never pays the hearts, the corridor stays one-way, the return lands at
   the hall's east edge, the corridor's foe is out of the whip's reach, the
-  plan rewrites the hand in the corridor) and four on the axe (the hurl
+  plan rewrites the hand in the corridor), four on the axe (the hurl
   never spends a charge, the flight gate never holds, the axe drop survives
-  CONTINUE, the walls never kill it). Test 6 arms the autopilot
+  CONTINUE, the walls never kill it) and four on the keep's economy (the
+  coin never pays, the bell pays the coin's wage, the ring's promise never
+  holds, the worn ring is lost on CONTINUE). Test 6 arms the autopilot
   against a
   60-hp Iron Knight and demands the run does NOT clear. The check proves it
   can fail.
@@ -437,7 +456,7 @@ This is five rooms, not the keep. What Castlevania has that this slice does
   finally spends itself somewhere), five gilded time-candles pay score and buy
   the clock back, and clearing all five pays the torch-clock 30 seconds — the
   one refund of time in the run. Cleared or expired, the room seals; the
-  proof autopilot never enters (the 3650-ledger proof is untouched) — the
+  proof autopilot never enters (the 3850-ledger proof is untouched) — the
   attract demo's variant does (#7887 item 7: `plan(gs, 1)`, witness 3b — the
   room is shown, the ledger never moves). The fidelity
   reading is recorded on #7869: the original's bonus language is hidden
@@ -479,16 +498,28 @@ This is five rooms, not the keep. What Castlevania has that this slice does
   lands at the Gate Hall's WEST door — the one you came through. The pillars
   are architecture: the cross passes through them unbroken while still
   striking the foe. No plan enters — not the proof's, not the demo's — so
-  the 3650/5400 ledgers never move (the clock room's precedent, doubled).
+  the 3850/5600 ledgers never move (the clock room's precedent, doubled).
 - **PARTIALLY closed by #8127** — stage 4 arms the keeper with the **axe**:
   the Iron Knight's own steel drops nine px west of the cross and ↓+B hurls
   it (the sub-weapon bullet above carries the law — walls kill it, the
   ground takes it, the glass never slows it; the proof's walk-over banks it
-  silently, the 3650 ledger never moves). The whip upgrade chain begins
+  silently, the 3850 ledger never moves). The whip upgrade chain begins
   here too: the Vigil's iron candle drops the **morning star**, and the
   banked star makes every tier's lash 12 px longer and 3 ticks quicker
   (bite unchanged; the relic survives death, the candles having stayed
   broken). #8127's remaining polish items stay open on the issue.
+- **CLOSED by #8127 (stage 5)** — the item economy beyond candles and
+  niches: every foe that falls in a hall drops a **coin** where it stood
+  (+100 on the walk-over — score, never ammo), the corridor's wright pays
+  the **ancestral bell** in place of his coin (+1000), and the Sovereign
+  drops his **ring** as the veil burns — no score, the ring IS the prize.
+  The worn ring is the original's halved damage made discrete: the first
+  wound of each pair costs no blood (eight hp, sixteen beats), and it
+  survives death like the morning star. Drops obey the shared drop law —
+  fall where the source stood, wait in their own room, bank on the
+  walk-over, CONTINUE sweeps the floor — and no plan enters the corridor,
+  so the ledgers never move. The witness is whipcandlecheck section 20
+  (20a–20g) and four economy mutants.
 - **The cathedral top, and Dracula proper** — the corridor of optional rooms
   is begun (the clock room #7869, the bone-pillar corridor #8135); the
   classic's cathedral top with Dracula proper is still ahead. The Sovereign
