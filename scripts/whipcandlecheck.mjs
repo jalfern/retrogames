@@ -108,8 +108,12 @@ const run = (gs, inputFn, ticks) => {
     // bonewright 500; room 1: iron candle 100 + iron heart 100 + Iron
     // Knight 750; the throne: the Sovereign 2000 = 3650. The knight's cross
     // banks on the walk-over — scoreless, so the ledger stands. His axe
-    // banks the same way, and the autopilot never hurls it.
-    ok('score ledger is exactly 3650', gs.score === 3650, `score ${gs.score}`)
+    // banks the same way, and the autopilot never hurls it. The fallen pay
+    // their wage: the skeleton's coin (100) and the knight's coin (100), both
+    // banked on the walk-over = 3850.
+    ok('score ledger is exactly 3850', gs.score === 3850, `score ${gs.score}`)
+    ok('the run banked both fallen coins', gs.stats.coins === 2 && gs.coins.length === 0,
+        `coins ×${gs.stats.coins}, floor ${gs.coins.length}`)
     ok('the demo used the FULL charge', gs.stats.t3 >= 1, `t3 ×${gs.stats.t3}`)
     ok('the hourglass the run found was spent', gs.stats.flips >= 1, `flips ×${gs.stats.flips}`)
     ok('no lives were lost', gs.lives === 3, `lives ${gs.lives}`)
@@ -147,14 +151,15 @@ const run = (gs, inputFn, ticks) => {
         `rooms {${[...rooms]}}`)
     ok('the variant cleared the room — five candles, the payout sealed it',
         gs.clock.done && gs.clock.broken === 5, `done ${gs.clock.done}, broken ${gs.clock.broken}`)
-    // the ledger, recomputed: the proof's 3650 + five gilded candles (750) +
-    // the clear payout (1000) = 5400 — the detour adds the room, never takes
-    ok('the variant ledger is the proof ledger plus the room — 5400',
-        gs.score === 5400, `score ${gs.score}`)
+    // the ledger, recomputed: the proof's 3850 (the detour banks the same two
+    // coins) + five gilded candles (750) + the clear payout (1000) = 5600 —
+    // the detour adds the room, never takes
+    ok('the variant ledger is the proof ledger plus the room — 5600',
+        gs.score === 5600, `score ${gs.score}`)
     ok('the variant banks the same hearts and kills as the proof',
         gs.hearts === 2 && gs.stats.kills === 3, `hearts ${gs.hearts}, kills ${gs.stats.kills}`)
     ok('the payout armed the quiver the ledger run never sees', gs.orb > 0, `orb ${gs.orb}`)
-    // the detour visits the clock room and only the clock room — 5400 stands
+    // the detour visits the clock room and only the clock room — 5600 stands
     ok('the variant never detours to the corridor either', !rooms.has(4), `rooms {${[...rooms]}}`)
 }
 

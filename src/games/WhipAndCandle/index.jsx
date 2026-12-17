@@ -249,6 +249,28 @@ const WhipAndCandleGame = () => {
                     burst(e.x, e.y - 12, '#c8c8d8', 12)
                     say('THE MORNING STAR — LONGER FASTER WHIP', '#c8c8d8')
                     if (audible) playSfx('msget')
+                } else if (e.t === 'coin') {
+                    // the fallen's pay: the keep's gold — score, never ammo.
+                    // Frequent by design; a burst and a chime, no words. (#8127)
+                    burst(s.player.x, s.player.y - 16, '#f8c848', 8)
+                    if (audible) playSfx('coin')
+                } else if (e.t === 'bell') {
+                    // the ancestral bell: the corridor's toll, worth ten
+                    // coins — one per run, and the keeper hears it ring. (#8127)
+                    burst(s.player.x, s.player.y - 20, '#e8e0c8', 12)
+                    say('THE ANCESTRAL BELL — +1000', '#e8e0c8')
+                    if (audible) playSfx('bell')
+                } else if (e.t === 'ringget') {
+                    // the Sovereign's ring: worn once found, for the rest of
+                    // the run — the first wound of each pair costs no blood. (#8127)
+                    burst(e.x, e.y - 12, '#f8c848', 12)
+                    say("THE SOVEREIGN'S RING — THE FIRST BLOWS COST NO BLOOD", '#f8c848')
+                    if (audible) playSfx('ringget')
+                } else if (e.t === 'ringblock') {
+                    // the ring takes the blow: the hit lands, the blood does
+                    // not — a ping of steel on gold. (#8127)
+                    burst(s.player.x, s.player.y - 16, '#f8c848', 6)
+                    if (audible) playSfx('ringblock')
                 } else if (e.t === 'clockexpire') {
                     // the room clock dies: the door spits you out, no payout
                     say('THE CLOCK DIES', '#8888a8')

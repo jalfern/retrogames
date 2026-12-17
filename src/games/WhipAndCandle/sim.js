@@ -227,6 +227,16 @@ export const PAXE_VX = 2.2                   // the knight's own is 1.7 — thro
 export const PAXE_VY = -3.2                  // and flatter than a dagger, truer than a cross
 export const PAXE_GRAV = 0.15
 
+// ── THE ITEM ECONOMY ─────────────────────────────────────────────────────────
+// The keep pays its fallen: every foe that falls in the halls drops a coin,
+// the bonewright drops the ancestral bell, and the Sovereign drops his ring
+// as the veil burns away. Coins and bells are score; the ring is armour —
+// its law lives in hurtPlayer. All drops obey the shared drop law: they fall
+// where the source stood, wait in their room, bank on the walk-over, and
+// CONTINUE sweeps the floor (the worn ring stays, like the morning star).
+export const COIN_SCORE = 100
+export const BELL_SCORE = 1000
+
 // ── Slice 5: THE HOURGLASS ──────────────────────────────────────────────────
 // The original's law: the hourglass slows time. A cracked sconce on the Gate
 // Hall ledge hides the charge; the whip or the dagger breaks it open and the
@@ -304,14 +314,14 @@ export const FOES = {
         windup: SKEL_WINDUP, throw: SKEL_THROW, cooldown: SKEL_COOLDOWN,
         hurt: SKEL_HURT, dead: SKEL_DEAD, score: 500,
         arc: { vx: AXE_VX, vy: AXE_VY },
-        deadEvent: 'skeldead', halls: false,
+        deadEvent: 'skeldead', halls: false, coinDrop: true,
     },
     knight: {
         hp: KNIGHT_HP, walk: KNIGHT_WALK, range: KNIGHT_RANGE, throwMin: KNIGHT_THROW_MIN,
         windup: KNIGHT_WINDUP, throw: KNIGHT_THROW, cooldown: KNIGHT_COOLDOWN,
         hurt: KNIGHT_HURT, dead: KNIGHT_DEAD, score: KNIGHT_SCORE,
         arcLow: KNIGHT_ARC_LOW, arcHigh: KNIGHT_ARC_HIGH,
-        deadEvent: 'knightdead', halls: true, crossDrop: true, axeDrop: true,
+        deadEvent: 'knightdead', halls: true, crossDrop: true, axeDrop: true, coinDrop: true,
     },
 }
 
@@ -356,6 +366,8 @@ export function makeGame() {
             whipLow: false,              // the lash in flight is the low sweep
             whipT: 0, whipDur: 0, whipReach: 0, whipTier: 0,
             ms: 0,                         // the morning star worn — 0 | 1 (iron candle's relic)
+            ring: false,                   // the Sovereign's ring worn — halves the damage taken
+            wound: 0,                      // beats taken since the ring's last payment (0 | 1)
             deadT: 0,
         },
         skeleton: {
@@ -406,6 +418,9 @@ export function makeGame() {
         stopdrop: null,                  // { x, y, vy, restY, landed, room } while it exists
         msdrop: null,                    // { x, y, vy, restY, landed, room } — the morning star orb
         axedrop: null,                   // { x, y, vy, restY, landed, room } while it exists
+        coins: [],                       // [{ x, y, vy, restY, landed, room }] — the fallen's pay
+        bell: null,                      // { x, y, vy, restY, landed, room } — the bonewright's toll
+        ringdrop: null,                  // { x, y, vy, restY, landed, room } — the Sovereign's ring
         slowT: 0,                        // ticks of slowed hall left; 0 = normal time
         stopT: 0,                        // ticks of frozen world left; 0 = normal time
         heart: null,                      // { x, y, vy, restY, landed } while it exists
@@ -417,7 +432,7 @@ export function makeGame() {
         trans: null,                      // { t, to } mid-descent; null otherwise
         events: [],                       // drained by the shell for SFX/paint
         prevA: false, prevB: false, prevUp: false,
-        stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0, thrown: 0, flips: 0, crosses: 0, stops: 0, axes: 0 },
+        stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0, thrown: 0, flips: 0, crosses: 0, stops: 0, axes: 0, coins: 0 },
         _hitSet: null,
     }
 }
@@ -425,9 +440,19 @@ export function makeGame() {
 function hurtPlayer(gs, src) {
     const p = gs.player
     if (p.inv > 0 || p.state === 'dead') return
-    p.hp--
-    gs.events.push({ t: 'hit', src })
-    if (p.hp <= 0) { killPlayer(gs, src); return }
+    // The ring's law: worn, the first wound of each pair costs no blood — the
+    // blow still lands (knockback, grace, the hurt beat), only the hp does not
+    // move. The second wound spends the promise: the count resets and the hp
+    // goes. Eight hp, sixteen beats — the damage halved (the original's rule).
+    if (p.ring) p.wound++
+    if (p.ring && p.wound < 2) {
+        gs.events.push({ t: 'ringblock', src })
+    } else {
+        if (p.ring) p.wound = 0
+        p.hp--
+        gs.events.push({ t: 'hit', src })
+        if (p.hp <= 0) { killPlayer(gs, src); return }
+    }
     p.state = 'hurt'
     p.stateT = 0
     p.inv = INV_TICKS
@@ -457,6 +482,7 @@ function respawn(gs) {
     p.hp = PLAYER_HP; p.inv = 90
     p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0
     p.low = false; p.whipLow = false
+    p.wound = 0                           // a fresh body: the ring's count starts clean
     // the hall you died in resets its foe — unless the foe is already dead
     // (a kill stands; deadT keeps counting toward the win). The clock room
     // has no foe: its law is the clock, and the clock refills — a fresh
@@ -999,6 +1025,60 @@ export function step(gs, input = {}) {
         }
     }
 
+    // the coins — the fallen's pay, in the hall they fell in. They wait like
+    // any drop and bank on the walk-over: score, never ammo. No randomness:
+    // the foe's fall is the drop, deterministic as the sim's every beat.
+    for (let i = gs.coins.length - 1; i >= 0; i--) {
+        const d = gs.coins[i]
+        if (!d.landed) {
+            d.vy += 0.2
+            d.y += d.vy
+            if (d.y >= d.restY) { d.y = d.restY; d.landed = true; d.vy = 0 }
+        }
+        if (d.landed && d.room === gs.room && Math.abs(p.x - d.x) < 11 && Math.abs(p.y - d.y) < 24) {
+            gs.coins.splice(i, 1)
+            gs.score += COIN_SCORE
+            gs.stats.coins++
+            gs.events.push({ t: 'coin' })
+        }
+    }
+
+    // the ancestral bell — the bonewright's own toll, worth ten coins. Once
+    // per run; it waits in the corridor like any drop, and banks on the
+    // walk-over. No ammo, no bank: the bell is pure score (the keep's law).
+    if (gs.bell) {
+        const d = gs.bell
+        if (!d.landed) {
+            d.vy += 0.2
+            d.y += d.vy
+            if (d.y >= d.restY) { d.y = d.restY; d.landed = true; d.vy = 0 }
+        }
+        if (d.landed && d.room === gs.room && Math.abs(p.x - d.x) < 11 && Math.abs(p.y - d.y) < 24) {
+            gs.bell = null
+            gs.score += BELL_SCORE
+            gs.events.push({ t: 'bell' })
+        }
+    }
+
+    // the ring — the Sovereign's own, dropped where the veil burned. No
+    // score: the ring is the prize. Worn once found, for the rest of the run
+    // (the morning star's law): its promise halves the damage taken, and the
+    // count resets on every fresh body.
+    if (gs.ringdrop) {
+        const d = gs.ringdrop
+        if (!d.landed) {
+            d.vy += 0.2
+            d.y += d.vy
+            if (d.y >= d.restY) { d.y = d.restY; d.landed = true; d.vy = 0 }
+        }
+        if (d.landed && d.room === gs.room && Math.abs(p.x - d.x) < 11 && Math.abs(p.y - d.y) < 24) {
+            gs.ringdrop = null
+            p.ring = true
+            p.wound = 0
+            gs.events.push({ t: 'ringget', x: d.x, y: d.y })
+        }
+    }
+
     // ------------------------------------------------------ clock room --
     // The room's own clock burns only while the keeper stands inside it, and
     // the glass slows it like every hall clock (hallHold — the slice-5 glass
@@ -1140,6 +1220,7 @@ function stepFoe(gs, foe, cfg) {
 // never on a coin-flip: the throne is deterministic, so the proof is too.
 export function hitBoss(gs) {
     const b = gs.boss
+    const p = gs.player
     b.hp--
     b.flash = 8
     gs.events.push({ t: 'hurt' })
@@ -1148,6 +1229,14 @@ export function hitBoss(gs) {
             // the veil burns away; the king rises bare above the throne
             b.state = 'unveil'; b.stateT = 0
             gs.events.push({ t: 'unveil' })
+            // The ring's promise: as the veil burns, the Sovereign's ring
+            // falls at his feet — the throne room's own prize, waiting on the
+            // floor it dropped from. One ring per keeper: none drops while one
+            // is worn or lying; a re-veiled king drops it again only for a
+            // keeper who never found it.
+            if (!gs.ringdrop && !p.ring) {
+                gs.ringdrop = { x: b.x, y: b.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 2 }
+            }
         } else {
             b.state = 'dead'; b.stateT = 0; b.deadT = 0
             gs.events.push({ t: 'bosscrumble' })
@@ -1707,6 +1796,20 @@ function hitFoe(gs, foe, cfg, dir) {
         if (cfg.axeDrop) {
             gs.axedrop = { x: foe.x - 9, y: foe.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 1 }
         }
+        // The keep pays its fallen: the coin drops east of the knight's steel
+        // (the axe lies west, the cross where he fell) so no two prizes stack.
+        // The corridor's bonewright pays a greater toll — the ancestral bell,
+        // once per run, in place of a coin.
+        if (cfg.coinDrop) {
+            if (gs.room === 4) {
+                if (!gs.bell) {
+                    gs.bell = { x: foe.x, y: foe.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 4 }
+                }
+            } else {
+                const cx = foe.x + (cfg.axeDrop ? 9 : 0)
+                gs.coins.push({ x: cx, y: foe.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: gs.room })
+            }
+        }
     }
 }
 
@@ -1827,6 +1930,7 @@ export function continueRun(gs) {
     p.facing = 1; p.hp = PLAYER_HP; p.inv = 90
     p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0; p.deadT = 0
     p.low = false; p.whipLow = false
+    p.wound = 0                           // a fresh body: the ring's count starts clean
     if (gs.room === 2) {
         if (gs.boss.state !== 'dead') resetBoss(gs)
     } else if (gs.room === 3) {
@@ -1863,6 +1967,13 @@ export function continueRun(gs) {
     gs.crossdrop = null
     gs.stopdrop = null
     gs.axedrop = null
+    // the economy obeys the same drop law: the coins, the bell and the ring
+    // lying where you fell are gone with the death. The worn ring breaks the
+    // law like the morning star — p.ring is never reset, and a re-veiled king
+    // drops it again only for a keeper who never found it.
+    gs.coins = []
+    gs.bell = null
+    gs.ringdrop = null
     // the morning star breaks the drop law, on purpose: the candles stay
     // broken for the run, so a star left on the gallery must not vanish with
     // the death — it waits where it landed, and p.ms is never reset either.
@@ -1912,6 +2023,14 @@ export function stateHash(gs) {
     put(p.ms)
     put(gs.msdrop ? (gs.msdrop.x + (gs.msdrop.landed ? 1000 : 0)) : -1)
     put(gs.msdrop ? gs.msdrop.y : -1)
+    put(p.ring ? 1 : 0)
+    put(p.wound)
+    put(gs.bell ? (gs.bell.x + (gs.bell.landed ? 1000 : 0)) : -1)
+    put(gs.bell ? gs.bell.y : -1)
+    put(gs.ringdrop ? (gs.ringdrop.x + (gs.ringdrop.landed ? 1000 : 0)) : -1)
+    put(gs.ringdrop ? gs.ringdrop.y : -1)
+    put(gs.coins.length)
+    for (const c of gs.coins) { put(c.x); put(c.y) }
     put(gs.stopT)
     put(gs.stopNiche.alive ? 1 : 0)
     put(gs.axes.length)
@@ -1928,6 +2047,6 @@ export function stateHash(gs) {
     put(gs.clockBlock.alive ? 1 : 0)
     put(gs.clock.done ? 1 : 0); put(gs.clock.left); put(gs.clock.broken)
     for (const tc of gs.clock.candles) put(tc.alive ? 1 : 0)
-    put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown); put(gs.stats.flips); put(gs.stats.crosses); put(gs.stats.stops); put(gs.stats.axes)
+    put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown); put(gs.stats.flips); put(gs.stats.crosses); put(gs.stats.stops); put(gs.stats.axes); put(gs.stats.coins)
     return h >>> 0
 }

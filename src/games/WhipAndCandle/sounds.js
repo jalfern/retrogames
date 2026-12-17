@@ -257,6 +257,33 @@ export const SFX = {
         { k: 'tone', f: 494, d: 0.06, w: 'square', v: 0.07 },
         { k: 'tone', f: 659, d: 0.13, w: 'square', v: 0.07 },
     ],
+    // the coin caught: struck metal's short chime — the keep's pay, never
+    // the heart's chime's climb (#8127 item 3)
+    coin: [
+        { k: 'tone', f: 1319, d: 0.05, w: 'square', v: 0.06 },
+        { k: 'tone', f: 1760, d: 0.09, w: 'square', v: 0.06 },
+    ],
+    // the ancestral bell: the corridor's toll — a deep strike under its
+    // overtone, bone's own voice made heavy (#8127 item 3)
+    bell: [
+        { k: 'tone', f: 220, d: 0.4, w: 'triangle', v: 0.09 },
+        { k: 'tone', f: 440, d: 0.3, w: 'triangle', v: 0.05 },
+        { k: 'tone', f: 660, d: 0.2, w: 'sine', v: 0.03 },
+    ],
+    // the ring worn: the morning star's climb crowned an octave higher —
+    // the keep's gold has found its keeper (#8127 item 3)
+    ringget: [
+        { k: 'tone', f: 392, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'tone', f: 523, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'tone', f: 659, d: 0.06, w: 'square', v: 0.07 },
+        { k: 'tone', f: 784, d: 0.16, w: 'square', v: 0.08 },
+    ],
+    // the ring takes a blow: a bright ping of steel on gold — the hit lands,
+    // the blood does not (#8127 item 3)
+    ringblock: [
+        { k: 'tone', f: 1568, d: 0.04, w: 'square', v: 0.06 },
+        { k: 'tone', f: 2093, d: 0.07, w: 'triangle', v: 0.05 },
+    ],
     // the banked axe caught: the cross's climb with the knight's own weight
     // under it — three banked throws in the first chord (#8127 item 2)
     axeget: [
