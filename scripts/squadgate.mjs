@@ -12,8 +12,9 @@
 //      that game's squad;
 //   2. a lane inside a squad claims ONLY that squad's issues — with ONE
 //      exception (#7557 item 6): when the squad's shelf holds no open,
-//      unbuilt `squad:<game>` issue the lane falls back to the default
-//      queue until brief 4's director exists, and the warden pulse says so.
+//      claimable `squad:<game>` issue (not built, not parked — #8257) the
+//      lane falls back to the default queue until brief 4's director exists,
+//      and the warden pulse says so.
 //
 // Output: one line — `ALLOW`, or `REFUSE <reason>`. Always exit 0: the
 // verdict is the first word, the caller's job. FAIL-OPEN by law (same as
@@ -30,6 +31,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { parseSquadsDir, squadSlug, titleSquadSlug } from './lib/squads.mjs'
+import { parked } from './lib/lanes.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const argv = process.argv.slice(2)
@@ -91,20 +93,33 @@ if (mine) {
 const sq = squads.find((s) => s.lanes.includes(lane))
 if (!sq) allow() // no squad: the whole queue is yours, as today
 
-// Item 6 fallback: allowed only while the squad's shelf is dry. Count the
-// open `squad:<game>` issues that are not yet being built; a broken count
-// fails open (ALLOW) rather than stranding the lane.
+// Item 6 fallback: allowed only while the squad's shelf is dry. The shelf is
+// the open `squad:<game>` issues a lane can actually CLAIM: not a PR (#7991),
+// not being built, and not parked (#8257 — the planner's parked() labels and
+// the STALLED: title prefix keep that work off EVERY lane's ladder; counting
+// it wet stranded a squad lane on a game whose squad work was all held or
+// parked while the plain queue waited — the #8220 lane-b deadlock). The
+// predicate is SHARED with the planner (lib/lanes.mjs), never copied: gate
+// and ladder must not disagree about what is claimable. A broken count fails
+// open (ALLOW) rather than stranding the lane.
 try {
-    // --paginate + --jq emits one count per page — sum them.
-    // #7991: the issues API returns PULL REQUESTS in the same list — a squad
-    // label on an open PR (work in flight on a pushed branch) is not a free
-    // squad ISSUE, and counting it fenced lanes off warden-kicked items while
-    // the shelf held nothing claimable. select(.pull_request == null) first.
-    const pages = gh(['api', '--paginate',
+    // Rows, not counts: gh's built-in jq emits one TSV line per issue —
+    // number, labels, title, title LAST so a tab inside it cannot shift the
+    // fields. Filtering is client-side so the shared parked() is the only
+    // source of the predicate. --paginate concatenates the pages' lines.
+    const rows = gh(['api', '--paginate',
         `repos/${flag('repo', 'jalfern/retrogames')}/issues?state=open&labels=squad%3A${encodeURIComponent(sq.game)}&per_page=100`,
-        '--jq', '[.[] | select(.pull_request == null) | select((.labels | map(.name) | contains(["building"]) | not) and (.labels | map(.name) | contains(["building-qa"]) | not))] | length'])
-    const shelf = pages.split('\n').map((s) => Number(s.trim())).filter(Number.isFinite)
-        .reduce((a, b) => a + b, 0)
+        '--jq', '.[] | select(.pull_request == null) | [(.number | tostring), ([.labels[].name] | join("|")), .title] | join("\t")'])
+    let shelf = 0
+    for (const row of rows.split('\n')) {
+        if (!row.trim()) continue
+        const [num, labelField, ...titleParts] = row.split('\t')
+        if (!num) continue
+        const labels = labelField ? labelField.split('|') : []
+        if (labels.includes('building') || labels.includes('building-qa')) continue
+        if (parked({ title: titleParts.join('\t'), labels })) continue
+        shelf += 1
+    }
     if (shelf > 0) {
         refuse(`lane ${lane} is on squad "${sq.game}" — take its squad:${sq.game} issues (the shelf is not dry)`)
     }
