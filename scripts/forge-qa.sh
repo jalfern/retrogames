@@ -41,7 +41,12 @@ for a in "$@"; do
 done
 
 REPO="$HOME/Dev/retrogames"
-STUDIO_MODEL=$(jq -r '.model' "$REPO/opencode.json" 2>/dev/null)
+# #8443: the model NAME comes from the tracked template (opencode.template.json —
+# permissions + model name); the project opencode.json at $REPO is generated per
+# launch (scripts/lib/laneconfig.mjs) so side calls ride this node's own server.
+# Last fallback: the old tracked opencode.json until the rename lands here.
+STUDIO_MODEL=$(git -C "$REPO" show origin/main:opencode.template.json 2>/dev/null | jq -r '.model' 2>/dev/null)
+[[ -z "$STUDIO_MODEL" || "$STUDIO_MODEL" == "null" ]] && STUDIO_MODEL=$(jq -r '.model' "$REPO/opencode.json" 2>/dev/null)
 EXTRA=""
 case "$NODE" in
     # 2026-11-22 (Jon): both mini slots on Inkling 2 Mini oQ4e, on oMLX 0.8.3. Same-load test on the mini
@@ -263,6 +268,25 @@ if [[ -n "$TAPPORT" ]]; then
     fi
 fi
 echo "$(date): model route: ${MODEL_ARGS[*]}" >> "$LOG"
+
+# #8443: same generation as forge.sh — id is the node name. The route record +
+# the generated project opencode.json are what the warden's pulse reads and what
+# this session's side calls ride. merge = install + fail-open: no lib -> route
+# exactly as before.
+LC="$LOG_DIR/laneconfig.mjs"
+git -C "$REPO" show origin/main:scripts/lib/laneconfig.mjs > "$LC" 2>/dev/null \
+    || cp "$REPO/scripts/lib/laneconfig.mjs" "$LC" 2>/dev/null || true
+if [[ -s "$LC" ]]; then
+    TPL="$LOG_DIR/opencode.template.json"
+    git -C "$REPO" show origin/main:opencode.template.json > "$TPL" 2>/dev/null \
+        || cp "$REPO/opencode.template.json" "$TPL" 2>/dev/null || true
+    ROUTE=""
+    (( ${#MODEL_ARGS} )) && ROUTE="${MODEL_ARGS[-1]}"
+    if [[ -s "$TPL" ]]; then
+        node "$LC" write --template "$TPL" --out "$REPO/opencode.json" --route "$ROUTE" --id "$NODE" --records "$LOG_DIR" >> "$LOG" 2>&1 \
+            || echo "$(date): laneconfig write failed — fail-open (side calls ride the global small_model)" >> "$LOG"
+    fi
+fi
 
 # #601 red-main freeze + #6192 one owner: main red means the QA studio lane
 # owns the fix. No lane but the owner re-runs the failing check — a freeze

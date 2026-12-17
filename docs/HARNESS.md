@@ -456,8 +456,9 @@ lives in its prompt ("THE FORGE on slot c|d."), dev ports are 5181/5182, logs la
 `/tmp/forge/forge-<slot><stamp>.log` (newest symlinked at `last-forge-<slot>.log`).
 Inference goes through provider `omlxm5` in `~/.config/opencode/opencode.json`, which holds
 the M5's OWN oMLX key (the omlxmini pattern — keysync never touches it; no script reads or
-logs the value), with the repo `opencode.json` `.model` re-pointed at it
-(`--model omlxm5/…`). No provider, or M5 unreachable (curl code 000), = the slot skips —
+logs the value), with the model name taken from the tracked `opencode.template.json`
+`.model` (`--model omlxm5/…`; #8443 renamed the repo config — see "Lane side-call routing"
+below). No provider, or M5 unreachable (curl code 000), = the slot skips —
 never a fallback to the studio's model. Warden step 4a kicks a free slot UNTARGETED
 (`launchctl kickstart com.jalfern.forge-<slot>`; install = bootstrap from origin/main's
 plist, RunAtLoad false — so merging #6156 is the install), deliberately outside
@@ -482,6 +483,31 @@ launch), plists `com.jalfern.forge-e` + `com.jalfern.tap-buildere`, pulse `m5=K/
 `omlxtape` provider entry and the first live session are Jon's side of the trial; removing
 lane e afterwards is a table row, two plists and the forge.sh branches — nothing else
 carries it.
+
+**Lane side-call routing (#8443):** OpenCode 2.2.4 takes the MAIN model from the `--model`
+CLI flag but its side calls (session naming, titles, at least one other small call) from
+`small_model` — which no CLI flag sets. Every machine's global `~/.config/opencode/opencode.json`
+points `small_model` at the M3 Studio's server (`omlx`, :8000), so every lane whose model runs
+elsewhere (M5 builders c/d/e, the minis, the 3090) depended on the M3 Studio being up and
+loaded a second Qwen4 onto it nobody accounted for. The fix studio-infra measured on
+2026-12-17: a project-level `opencode.json` in the session's working directory carrying
+`model` AND `small_model` moves every side call to that provider (env-var config
+`OPENCODE_CONFIG` did NOT take effect on 2.2.4 — the file is the only lever). So the repo
+config was renamed to the tracked **`opencode.template.json`** (guard-rail permissions +
+model name), and every lane start — `forge.sh` (slots a–e, critic fires) and `forge-qa.sh`
+(QA nodes) — calls **`scripts/lib/laneconfig.mjs write`** right before `opencode run`:
+template → stamp `model` + `small_model` with the lane's own route (empty route = riding
+direct, so the template's model is the route) → atomic write to `$REPO/opencode.json`
+(**untracked + gitignored**: every session starts in the main checkout, whose tree must stay
+clean) → a route record `/tmp/forge/route-<id>.json`. The warden's pulse reads the records
+(`laneconfig.mjs pulse`, materialised from origin/main like sleepwatch) and rides
+`sidecalls=ok` / `sidecalls=DRIFT(<lane>:<provider>)` — a DRIFT names a lane whose requests
+land on another machine's server. HOMES in the lib is semantic (a tap's baseURL is local but
+c/d/e's taps forward upstream to the M5); `npm run laneconfigcheck` pins the table, the
+stamp, the fail-open edges and the wiring, and proves the M3 servers are named by no
+non-M3 lane. Merge = install + fail-open everywhere (the keysync pattern): no lib, no
+template, bad route — the session routes exactly as before the fix. `forge status` lives in
+the infra repo; the pulse field is this repo's half of the report.
 
 **Aggregate throughput measured (#1299):** the #1258 trial report could answer "tokens/hr with
 N streams" honestly. `tps.mjs` sums `tokens_per_second` over EVERY generating stream (was

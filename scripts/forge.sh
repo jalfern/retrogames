@@ -230,6 +230,20 @@ if [[ -n "$TAPJOB" ]]; then
     fi
 fi
 OCFG="$HOME/.config/opencode/opencode.json"
+# #8443: the model NAME comes from the tracked template (opencode.template.json —
+# permissions + model name); the project opencode.json OpenCode reads at $REPO is
+# GENERATED per launch (block below), so side calls (small_model) ride this lane's
+# own server instead of falling through to the global small_model. merge = install,
+# fail-open (the keysync pattern): origin/main first, the working tree as fallback;
+# the old tracked opencode.json stays the last fallback until the rename lands.
+TPL="$LOG_DIR/opencode.template.json"
+git -C "$REPO" show origin/main:opencode.template.json > "$TPL" 2>/dev/null \
+    || cp "$REPO/opencode.template.json" "$TPL" 2>/dev/null || true
+M=""
+if [[ -s "$TPL" ]]; then
+    M=$(jq -r '.model' "$TPL" 2>/dev/null)
+    [[ -z "$M" || "$M" == "null" ]] && M=$(jq -r '.model' "$REPO/opencode.json" 2>/dev/null)
+fi
 MODEL_ARGS=()
 # (Any HTTP answer counts, even a 401 from oMLX's key check; 000 = tap down,
 # 502 = tap up but oMLX behind it down.)
@@ -243,9 +257,9 @@ if [[ "$SLOT" == c || "$SLOT" == d || "$SLOT" == e ]]; then
         echo "$(date): no provider $M5_PROV in opencode.json, slot $SLOT skipping" >> "$LOG"
         exit 0
     fi
-    M=$(jq -r '.model' "$REPO/opencode.json")
     # #6156: ride the slot's tap when it answers and its provider exists
     # (same fail-open rule as a/b); otherwise straight to M5's oMLX.
+    # M (the model name) is computed from the template above (#8443).
     TAP_CODE=$(curl -s -o /dev/null -m 2 -w '%{http_code}' "http://127.0.0.1:$TAPPORT/v1/models")
     if [[ "$TAP_CODE" != 000 && "$TAP_CODE" != 502 ]] \
        && jq -e ".provider.$TAPPROV" "$OCFG" >/dev/null 2>&1; then
@@ -257,11 +271,26 @@ else
 TAP_CODE=$(curl -s -o /dev/null -m 2 -w '%{http_code}' "http://127.0.0.1:$TAPPORT/v1/models")
 if [[ "$TAP_CODE" != 000 && "$TAP_CODE" != 502 ]] \
    && jq -e ".provider.$TAPPROV" "$OCFG" >/dev/null 2>&1; then
-    M=$(jq -r '.model' "$REPO/opencode.json")
     MODEL_ARGS=(--model "$TAPPROV/${M#*/}")
 fi
 fi
 echo "$(date): model route: ${MODEL_ARGS[*]:-direct (no tap)}" >> "$LOG"
+
+# #8443: generate THIS session's project opencode.json — model + small_model =
+# this lane's route — right before opencode reads it, so every side call
+# (session naming, titles) stays on this lane's own model server instead of
+# falling through to the global small_model (the M3 Studio's). The generated
+# file is untracked + gitignored: the main checkout's tree stays clean.
+# merge = install + fail-open: no lib -> the session routes exactly as before.
+LC="$LOG_DIR/laneconfig.mjs"
+git -C "$REPO" show origin/main:scripts/lib/laneconfig.mjs > "$LC" 2>/dev/null \
+    || cp "$REPO/scripts/lib/laneconfig.mjs" "$LC" 2>/dev/null || true
+if [[ -s "$LC" && -s "$TPL" ]]; then
+    ROUTE=""
+    (( ${#MODEL_ARGS} )) && ROUTE="${MODEL_ARGS[-1]}"
+    node "$LC" write --template "$TPL" --out "$REPO/opencode.json" --route "$ROUTE" --id "$SLOT" --records "$LOG_DIR" >> "$LOG" 2>&1 \
+        || echo "$(date): laneconfig write failed — fail-open (side calls ride the global small_model)" >> "$LOG"
+fi
 
 PROMPT="You are THE FORGE on slot $SLOT. Open scripts/LANES.md and execute its session procedure exactly, end to end, without asking questions. AGENTS.md is the law. Time-box yourself to 3 hours."
 # #1258: the slot names its port and its claim script — the playbook's ladder

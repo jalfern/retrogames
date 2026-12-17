@@ -49,3 +49,7 @@ qa-art/
 # plant() rewrites TRACKED files in place — never stage while it exists)
 .mutant-running
 node_modules
+# #8443: the project opencode.json is GENERATED per lane launch (scripts/lib/
+# laneconfig.mjs) so side calls ride the lane's own model server — machine- and
+# lane-specific, never tracked. The tracked source is opencode.template.json.
+/opencode.json

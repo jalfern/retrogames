@@ -85,6 +85,7 @@
     "neverbudrycheck": "node scripts/neverbudrycheck.mjs",
     "outcapcheck": "node scripts/outcapcheck.mjs",
     "keycheck": "node scripts/keycheck.mjs",
+    "laneconfigcheck": "node scripts/laneconfigcheck.mjs",
     "pickcheck": "node scripts/pickcheck.mjs",
     "pickrush-export": "node scripts/pickrush-export.mjs",
     "tidycheck": "node scripts/tidycheck.mjs",

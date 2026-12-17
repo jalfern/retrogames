@@ -504,6 +504,19 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         [[ "$SHOTS" == shots=* ]] || SHOTS=""
     fi
 
+    # #8443: sidecalls=ok / sidecalls=DRIFT(<lane>:<provider>) — every lane
+    # start writes a route record (/tmp/forge/route-<id>.json) beside the
+    # generated project opencode.json; this compares each fresh record's
+    # provider against the lane's home machine. A DRIFT names a lane whose
+    # requests are landing on another machine's server — the #8443 bug, seen
+    # live. No fresh records = field omitted, fail-open. Materialised from
+    # origin/main (the sleepwatch pattern).
+    SIDECALLS=""
+    LC="$LOG_DIR/laneconfig.mjs"
+    git -C "$REPO" show origin/main:scripts/lib/laneconfig.mjs > "$LC" 2>/dev/null \
+        || cp "$REPO/scripts/lib/laneconfig.mjs" "$LC" 2>/dev/null || true
+    [[ -s "$LC" ]] && SIDECALLS=$(node "$LC" pulse --records "$LOG_DIR" 2>>"$LOG" | tail -1)
+
     pulse_line() {   # $1 = alive word, $2 = actions
         # #1258: `builders=N/2` — how many builder slots are running right now
         # (#5094 step 2: counted through the lane table, format unchanged —
@@ -535,6 +548,9 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         # is down: the field rides every pulse line, and dns:dead joins the
         # follow-up actions below.
         [[ -n "$DNSFIELD" ]] && suf="$suf $DNSFIELD"
+        # #8443: sidecalls=ok / sidecalls=DRIFT(...) — computed once per tick
+        # above; a DRIFT means a lane's requests land on another machine.
+        [[ -n "$SIDECALLS" ]] && suf="$suf $SIDECALLS"
         echo "$(date +%H:%M) alive=$1 queue=$QUEUE building=$BUILDING shipped=$SHIPPED main=$MAIN qa=$QA_OPEN mini=$MINI gate=$GATE halted=$HALTED questions=$QWAIT manual=$MANUAL builders=$nb/2$suf actions=$2"
     }
     comment() {      # $1 = issue number, $2 = text
