@@ -46,7 +46,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, TIP, continueRun, makeTable, WEAPON_HASH, bedFor, CLOSERS } from '../src/games/DoubleDragon/sim.js'
+import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, TIP, continueRun, makeTable, WEAPON_HASH, bedFor, CLOSERS, loopSpeedMul } from '../src/games/DoubleDragon/sim.js'
 import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
@@ -454,6 +454,39 @@ const runFull = (seed, max = 120000) => {
     const g2 = runFull(10)
     for (let i = 0; i < 300 && !(g2.mode === 'play' && g2.stage === 1); i++) { step(g2, autopilot(g2)); g2.events.length = 0 }
     r.check('the loop re-arms Walnuts Street: barrels refill for the next pass', g2.mode === 'play' && g2.stage === 1 && g2.barrels.length === 3 && g2.barrels.every((q) => q.hp === CFG.barrelHp), `mode=${g2.mode} stage=${g2.stage} barrels=${g2.barrels.map((q) => q.hp).join('/')}`)
+}
+
+{ // #8399 scout — the continuation law: the lap counts, the feet ride it,
+// the later waves walk a body fuller, and the boss stays ONE named man
+    r.check('#8399 the lap table: lap zero is exactly one, each lap adds its step, capped',
+        loopSpeedMul({ loop: 0 }) === 1 &&
+        Math.abs(loopSpeedMul({ loop: 1 }) - (1 + CFG.loopSpeed.mul)) < 1e-9 &&
+        loopSpeedMul({ loop: 99 }) === 1 + CFG.loopSpeed.mul * CFG.loopSpeed.cap,
+        `mul(0)=${loopSpeedMul({ loop: 0 })} mul(1)=${loopSpeedMul({ loop: 1 })} mul(99)=${loopSpeedMul({ loop: 99 })}`)
+    const f0 = makeGame(31); f0.billy.x = 120; step(f0, {}); f0.events.length = 0
+    const f1 = makeGame(31); f1.loop = 1; f1.billy.x = 120; step(f1, {}); f1.events.length = 0
+    const w0 = f0.enemies[0], w1 = f1.enemies[0]
+    r.check('#8399 the feet are issued at the door: lap zero walks the table exactly, lap one walks the lap',
+        f0.enemies.length >= 2 && !!w0 && !!w1 &&
+        w0.spd === ENEMY_DEF[w0.kind].speed &&
+        Math.abs(w1.spd - ENEMY_DEF[w1.kind].speed * (1 + CFG.loopSpeed.mul)) < 1e-9,
+        `lap0 spd=${w0 && w0.spd} vs table ${w0 && ENEMY_DEF[w0.kind].speed} · lap1 spd=${w1 && w1.spd}`)
+    const b2 = makeGame(31); b2.loop = 1; b2.waveIdx = 2; b2.billy.x = 600; step(b2, {}); b2.events.length = 0
+    const b3 = makeGame(31); b3.loop = 1; b3.waveIdx = 3; b3.billy.x = 760; step(b3, {}); b3.events.length = 0
+    r.check('#8399 the later waves walk a body fuller — and the boss wave stays ONE named man',
+        b2.enemies.length === WAVES[2].spawns.length + 1 && b3.enemies.length === 1 && b3.enemies[0].kind === 'chief',
+        `wave3=${b2.enemies.length} (table ${WAVES[2].spawns.length}) · boss wave=${b3.enemies.length} (${b3.enemies[0] && b3.enemies[0].kind})`)
+    const hA = makeGame(31); const hB = makeGame(31); hB.loop = 1
+    r.check('#8399 the lap rides the hash — same pixel, different lap, different future',
+        stateHash(hA) !== stateHash(hB), `${stateHash(hA)} vs ${stateHash(hB)}`)
+    const lap = runFull(10)
+    let finite = lap.loop === 1 && lap.mode === 'play' && lap.stage === 1
+    for (let i = 0; i < 900 && finite; i++) {
+        step(lap, autopilot(lap)); lap.events.length = 0
+        finite = lap.enemies.every((e) => Number.isFinite(e.x) && Number.isFinite(e.y) && Number.isFinite(e.spd))
+    }
+    r.check('#8399 the second lap opens and walks — the rescue loops, the street re-arms under the new lap, the feet stay finite',
+        finite, `loop=${lap.loop} stage=${lap.stage} mode=${lap.mode}`)
 }
 
 { // #2819 S2 polish laws: the blade sticks before it is steel again, the whip
@@ -4198,6 +4231,23 @@ if (MUTANT) {
                 const bed = mod.bedFor(gs)
                 return bed === null
                     ? 'HARM NAMED: bedFor answers silence for the plain street fight — no bed ever starts, the closer walk-in never shifts, the ending never lifts: #8324\'s music ships dead and the cabinet runs mute under the fight'
+                    : null
+            },
+        },
+        {
+            // #8399: the lap never lifts the feet — every lap replays the
+            // first pass at the first pass's pace, forever.
+            name: 'loop-flat',
+            anchor: "export const loopSpeedMul = (gs) => 1 + CFG.loopSpeed.mul * Math.min(gs && gs.loop ? gs.loop : 0, CFG.loopSpeed.cap)",
+            plant: "export const loopSpeedMul = (gs) => 1 /* MUTANT(loop-flat): the continuation never gets harder — every lap walks the first lap's pace */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(31)
+                gs.loop = 1
+                gs.billy.x = 120
+                mod.step(gs, {})
+                const e = gs.enemies[0]
+                return e && e.spd === mod.ENEMY_DEF[e.kind].speed
+                    ? 'HARM NAMED: lap two\'s feet walk lap one\'s pace — the continuation never gets harder, the loop replays the first pass forever and the run has no rising curve'
                     : null
             },
         },

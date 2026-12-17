@@ -115,6 +115,10 @@ export const CFG = {
     attackersMax: 2,      // crowd law: never three at once
     lives: 3,
     clearHold: 150,       // STAGE CLEAR banner ticks before the loop re-runs
+    // #8399 scout: the continuation law — the cabinet's loop made each lap
+    // after the rescue meaner. One multiplier per lap, capped; lap 0 is
+    // exactly 1, so the first pass stays byte-identical to the table.
+    loopSpeed: { mul: 0.07, cap: 4 },
     // --- S2 weapons wall (#2807) ---
     throwK: { startup: 4, total: 14 },   // PUNCH with a knife: the delivery
     knifeSpeed: 3.6,
@@ -625,6 +629,7 @@ export function makeGame(seed = 1, opts = {}) {
         lastStrike: null,
         score: 0, hi: 0,
         cleared: false,
+        loop: 0,              // #8399: the laps walked — the feet and the waves read it
         stage: 1,               // 1 Walnuts Street · 2 the building site (#7365) · 3 the factory floor (#7526) · 4 the hideout (#2807 S3)
         camX: 0, camLock: false,
         coop,                   // S4: Jimmy Lee fights beside Billy (#2807)
@@ -653,10 +658,20 @@ export function makeGame(seed = 1, opts = {}) {
     return gs
 }
 
+// #8399 scout: the continuation law, pure — the lap's feet multiplier. Lap 0
+// is exactly 1 (the first pass stays the table); each lap after the rescue
+// adds 7% to every goon's walk, capped at +28% so the fourth lap is still a
+// street a trained hand walks, not a wall.
+export const loopSpeedMul = (gs) => 1 + CFG.loopSpeed.mul * Math.min(gs && gs.loop ? gs.loop : 0, CFG.loopSpeed.cap)
+
 function spawnEnemy(gs, kind, side, stick) {
     const def = ENEMY_DEF[kind]
     const e = {
         id: gs.nextId++, kind,
+        // #8399: the feet are issued at the door, not read off the table —
+        // the lap rides the body from its first tick (the fallback keeps the
+        // shell's inline debug spawns honest).
+        spd: def.speed * loopSpeedMul(gs),
         // #2810 item 5: spawn well off-screen so the enter FSM is actually
         // SEEN marching in — the old ±20 px faded in at the very pixel edge.
         x: side === 'left' ? gs.camX - 44 : gs.camX + W + 44,
@@ -1809,6 +1824,10 @@ function updateEnemy(gs, e) {
     // not Billy by name — with two seats on the street the crowd splits.
     const b = targetOf(gs, e)
     const def = ENEMY_DEF[e.kind]
+    // #8399: the walk reads the issued feet (e.spd), never the bare table —
+    // the lap's multiplier rides every step, the chase, the strafe and the
+    // retreat alike. The table fallback keeps inline debug spawns honest.
+    const espd = e.spd || def.speed
     // Solidity is center-line: a body-radius INFLATES the footprint until the
     // pocket between barrel and street-edge has no open step — bodies re-pin
     // (seeds 7/8/10/19/21/23 all froze this way). Center-line + k-slip keeps
@@ -1859,7 +1878,7 @@ function updateEnemy(gs, e) {
         // runs deep into the frame — 70 px of visible march, not a edge-fade)
         const tx = e.x < b.x ? gs.camX + 26 : gs.camX + W - 26
         const dx = Math.sign(tx - e.x)
-        const sp = def.speed + 0.5
+        const sp = espd + 0.5
         if (dx > 0 && !blocked(gs, e.x + sp, e.y, rad)) { e.x += sp; e.dodge = 0 }
         else if (dx < 0 && !blocked(gs, e.x - sp, e.y, rad)) { e.x -= sp; e.dodge = 0 }
         else {
@@ -1940,8 +1959,8 @@ function updateEnemy(gs, e) {
                     break
                 }
                 const rx = bar.x - e.x, ry = bar.y - e.y
-                const stepX = Math.abs(rx) > 2 ? clamp(rx, -def.speed, def.speed) : 0
-                const stepY = Math.abs(ry) > 2 ? clamp(ry, -def.speed * 0.8, def.speed * 0.8) : 0
+                const stepX = Math.abs(rx) > 2 ? clamp(rx, -espd, espd) : 0
+                const stepY = Math.abs(ry) > 2 ? clamp(ry, -espd * 0.8, espd * 0.8) : 0
                 const px = e.x, py = e.y
                 moveEntity(gs, e, stepX, stepY, rad)
                 if ((stepX !== 0 && e.x === px) || (stepY !== 0 && e.y === py)) depthSlip(gs, e, rad)
@@ -2007,8 +2026,8 @@ function updateEnemy(gs, e) {
                     gs.events.push('goon_rearm')
                 } else {
                     const rx = steel.x - e.x, ry = steel.y - e.y
-                    const stepX = Math.abs(rx) > 2 ? clamp(rx, -def.speed, def.speed) : 0
-                    const stepY = Math.abs(ry) > 2 ? clamp(ry, -def.speed * 0.8, def.speed * 0.8) : 0
+                    const stepX = Math.abs(rx) > 2 ? clamp(rx, -espd, espd) : 0
+                    const stepY = Math.abs(ry) > 2 ? clamp(ry, -espd * 0.8, espd * 0.8) : 0
                     const px = e.x, py = e.y
                     moveEntity(gs, e, stepX, stepY, rad)
                     if ((stepX !== 0 && e.x === px) || (stepY !== 0 && e.y === py)) depthSlip(gs, e, rad)
@@ -2025,13 +2044,13 @@ function updateEnemy(gs, e) {
         if (e.hasKnife && (e.kind === 'duel' || e.castCooldown <= 0)
             && adx < CFG.goonKnife.keep && !(e.kind === 'amon' || e.kind === 'abobo')) {
             const retreat = -Math.sign(dx || 1)
-            const nx = e.x + retreat * def.speed * 0.9
+            const nx = e.x + retreat * espd * 0.9
             if (nx >= gs.camX + 16 && nx <= gs.camX + W - 16 && !blocked(gs, nx, e.y, rad)) {
                 const px = e.x, py = e.y
                 const strafe = Math.abs(dy) > 3
-                    ? clamp(dy, -def.speed * 0.5, def.speed * 0.5)
+                    ? clamp(dy, -espd * 0.5, espd * 0.5)
                     : (gs.tick % 60 < 30 ? CFG.deepSpeed : -CFG.deepSpeed)
-                moveEntity(gs, e, retreat * def.speed * 0.9, strafe, rad)
+                moveEntity(gs, e, retreat * espd * 0.9, strafe, rad)
                 if ((e.x === px) || (strafe !== 0 && e.y === py)) depthSlip(gs, e, rad)
                 break
             }
@@ -2091,7 +2110,7 @@ function updateEnemy(gs, e) {
         // approach: close x and match depth; back-row thugs hang slightly off.
         // #7775: the fury — the survivor of a fallen twin walks faster (the
         // pair's answer has legs; the clock is the fury's own).
-        const spd = e.fury > 0 ? def.speed + CFG.twinFury.speedAdd : def.speed
+        const spd = e.fury > 0 ? espd + CFG.twinFury.speedAdd : espd
         const slot = gs.enemies.filter((o) => o !== e && o.state !== 'dying' && Math.sign(o.x - b.x) === Math.sign(e.x - b.x) && Math.abs(o.x - b.x) < 26).length
         const wantX = b.x - Math.sign(dx || 1) * (def.reach - 4 + slot * 14)
         const stepX = Math.abs(wantX - e.x) > 3 ? clamp(wantX - e.x, -spd, spd) : 0
@@ -2115,7 +2134,7 @@ function updateEnemy(gs, e) {
         // two running frames + a dip — the read before the body-check lands
         e.stateT += 1
         e.face = Math.sign(b.x - e.x) || e.face
-        if (Math.abs(b.y - e.y) > 2) e.y += clamp(b.y - e.y, -def.speed * 0.6, def.speed * 0.6)
+        if (Math.abs(b.y - e.y) > 2) e.y += clamp(b.y - e.y, -espd * 0.6, espd * 0.6)
         e.y = clamp(e.y, DEEP_TOP, DEEP_BOT)
         stuckFree(gs, e, rad)
         // #7775: the fury shortens the read — the survivor's run-up is a snap
@@ -2151,7 +2170,7 @@ function updateEnemy(gs, e) {
         e.stateT += 1
         e.face = Math.sign(b.x - e.x) || e.face
         if (Math.abs(b.y - e.y) > 3) {
-            const stepY = clamp(b.y - e.y, -def.speed * 0.5, def.speed * 0.5)
+            const stepY = clamp(b.y - e.y, -espd * 0.5, espd * 0.5)
             if (!blocked(gs, e.x, e.y + stepY, rad)) e.y += stepY
         }
         e.y = clamp(e.y, DEEP_TOP, DEEP_BOT)
@@ -2230,7 +2249,7 @@ function updateEnemy(gs, e) {
     }
     case 'back': {
         e.stateT += 1
-        moveEntity(gs, e, -e.face * def.speed * 0.7, 0, rad)
+        moveEntity(gs, e, -e.face * espd * 0.7, 0, rad)
         if (e.stateT >= 24) { e.state = 'walk'; e.stateT = 0 }
         break
     }
@@ -2416,6 +2435,7 @@ export function continueRun(gs) {
 function loopRun(gs) {
     gs.mode = 'play'
     gs.cleared = true
+    gs.loop = (gs.loop || 0) + 1   // #8399: the lap counts — the feet and the waves read it
     gs.stage = 1
     gs.marian = null
     gs.rescueT = 0
@@ -2529,6 +2549,14 @@ export function step(gs, pad = {}, pad2 = {}) {
             // #7354: the champion announces himself the same way on the street.
             if (s.kind === 'duel' || s.kind === 'chief' || s.kind === 'foreman' || s.kind === 'vance' || s.kind === 'willy') { gs.duelIntro = 90; gs.events.push('duel') }
         })
+        // #8399 scout: the continuation law — from the second lap on the later
+        // waves walk a body fuller (the cabinet's loop meant); the boss wave
+        // stays ONE named man (#7354's law untouched) and the crowd law caps
+        // the swing, not the street.
+        if ((gs.loop || 0) >= 1 && gs.waveIdx >= 2 &&
+            !w.spawns.some((s) => CLOSERS.includes(s.kind))) {
+            spawnEnemy(gs, 'williams', w.spawns[0].side === 'left' ? 'right' : 'left')
+        }
         gs.events.push('wave')
     }
 
@@ -3005,6 +3033,7 @@ export function stateHash(gs) {
     mix(gs.camX)
     mix(gs.waveIdx)
     mix(gs.stage)
+    mix(gs.loop || 0)   // #8399: the lap is the future — lap two's street is not lap one's
     mix(gs.marian ? (gs.marian.freed ? 2 : 1) : 0)
     mix(gs.coop ? 1 : 0)
     const mixFighter = (p) => {
