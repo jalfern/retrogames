@@ -32,7 +32,7 @@ node scripts/director.mjs begin   --game <slug> --lane <l>  # take the hat (one 
 node scripts/director.mjs context --game <slug>     # the inputs as one digest
 # … the director judges (below) …
 node scripts/director.mjs plan    --game <slug> --body-file plan.md
-node scripts/director.mjs slice   --game <slug> --lane <l> --quality <q> --area <a> --title "…" [--body-file slice.md]
+node scripts/director.mjs slice   --game <slug> --lane <l> --quality <q> --area <a> --run <id> --title "…" [--body-file slice.md]
 node scripts/director.mjs record  --game <slug>     # stamp the pass when it completes (lifts the hat)
 node scripts/director.mjs end     --game <slug>     # lift the hat without recording (pass abandoned)
 node scripts/director.mjs sheet   --game <slug>     # the daily sheet on the goal issue (#8295)
@@ -94,18 +94,28 @@ block — the flags to `slice` are the law, the block is stamped for you:
 lane: e
 quality: tricks-and-combos
 area: rails-and-grinding
+run: rail
 -->
 ```
 
 Each slice names **the one quality it targets** (a rubric quality —
 skater-animation, board, camera, park, momentum, tricks-and-combos, look,
-feedback-effects — or `breadth`), **changes something a player notices**, and
+feedback-effects — or `breadth`), **the recorded run that shows its change**
+(#8294 — `--run`: one of the recorder's runs, flat, rail, flip, ramp, line,
+or a stream a PR added), **changes something a player notices**, and
 **touches a different area of the code from the other open slices**. The
 filing engine refuses at creation time if the lane already holds an open
-slice or the area is taken; `npm run directorcheck` re-proves both, live
-where a store exists. The one exception is the spare: `lane: any` (#8295),
-filed so a fast lane never idles between replans — see the filing target in
-`context`.
+slice, the area is taken, or the slice names no quality or run (#8294: a
+slice without both is not filed — the director fixes it first); `npm run
+directorcheck` re-proves the refusals, live where a store exists. The one
+exception is the spare: `lane: any` (#8295), filed so a fast lane never idles
+between replans — see the filing target in `context`.
+
+The critic then holds the slice to its name (#8294): it passes only when the
+named quality is **visibly better** in the after run than the before run on
+that named run, and nothing else got worse — "same" is a reject ("no visible
+change on the quality it named"). A slice a player cannot see is still
+skipped; three rejects move the lane to another slice, never stop it.
 
 ## The daily sheet (#8295)
 

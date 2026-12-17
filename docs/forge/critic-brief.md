@@ -12,10 +12,20 @@ critic step lives in `scripts/lib/critic.mjs` (the judging engine), `scripts/cri
 outside Jon's verbatim text): the frozen set in `~/Dev/forge-reference/<game>/` carries one
 4x3 contact sheet (`.png`, tiled from the same clip, same windows) beside each frozen clip
 (`.mp4`); a `FROZEN` file dates the set. The gap step reads the **sheets** — ours against
-all of them in the one call — and the clips stay on disk for Jon. The engine's pass law is
-also mechanical now (#7995): a slice's `run:` meta line names the run judged, a `bug` PR or
-a slice naming no run that shows its change is judged at **low**, the verdict says so, and
-a PASS marker is only as good as the store record its `sha256:` line re-hashes to.
+all of them in the one call — and the clips stay on disk for Jon.
+
+**The bar is "better", not "not worse"** (#8294, Jon 2026-12-16 — infra note, carried by
+Jon's word in that issue): every squad slice names, at filing, the one rubric quality it is
+meant to raise **and** the recorded run that shows it — the director refuses a slice missing
+either. The critic passes a slice only when the named quality is **visibly better** in the
+after run than the before run on that named run and nothing else got worse; **"same" is a
+reject** ("no visible change on the quality it named"). A slice naming no run — or a run the
+recording does not carry — cannot show that, so it is REJECTED before any judge call, naming
+the fix (re-file / re-record); the **low** bar survives for `bug`-labelled PRs only (a fix
+is not a quality slice, #7995). Every verdict states the named quality and its word —
+`NAMED: <quality> — BETTER | SAME | WORSE | CAN'T TELL` — so the verdicts after the law can
+be counted against the bar. A PASS marker is only as good as the store record its `sha256:`
+line re-hashes to (#7995 item 5).
 
 ## Critic brief: GRIND CITY
 Draft, written by hand. The critic lane runs this in a fresh session on every squad merge and never edits it.
@@ -76,6 +86,7 @@ The brief above is written at medium. Changing the dial changes line 2 of the br
 ### Verdict format
 ```
 VERDICT: PASS or REJECT
+NAMED: <quality> — BETTER | SAME | WORSE | CAN'T TELL on run <id>   (#8294 — the bar is visibly better on the named run; "same" rejects)
 SCORES after:  animation N, board N, camera N, park N, momentum N, tricks N, look N, effects N
 SCORES before: animation N, board N, camera N, park N, momentum N, tricks N, look N, effects N
 GAPS:
