@@ -51,6 +51,12 @@ const RUNS = [
     // what the run shows is the card itself — the STAGE 8/8 · ROOFS chip and
     // the card's own tour (ROOF MEGA / STALL ×2 / CANAL FLIGHT) ride the HUD.
     { id: 'east2', feature: 'the EAST district\'s second card — THE ROOF LINE', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 7 },
+    // #8219 — the district deepened again: the THIRD card gets its own run
+    // (the same breadth law — one run in every level). The pads are open-loop,
+    // so the route is v5's flat cruise on the district's ground; what the run
+    // shows is the card itself — the STAGE 9/9 · BOWL chip and the card's own
+    // tour (SWITCH ×2 / TWIN REVERTS / GRAB ×2) ride the HUD.
+    { id: 'east3', feature: 'the EAST district\'s third card — THE BOWL LINE', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 8 },
     // #8097 — the rider whose difference is a verb: THE PIVOT's manual ladder
     // climbs past the standard ceiling (five extends, Manual1080, the 900!/1080!
     // words). The pads are hand-crafted open-loop — recorded ONCE headless

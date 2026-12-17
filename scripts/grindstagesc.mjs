@@ -87,8 +87,9 @@ const RUNGS = [
     { n: 3, name: 'RUSH HOUR', short: 'RUSH', seed: { chal: 2, railGrabCnt: 2 }, park: 'DOWNTOWN PLAZA · BRANCH 1 OF 2 · 6 CARDS' },                  // GRAB ×2
     { n: 4, name: 'OVERTIME', short: 'OVERTIME', seed: { chal: 2, megaCnt: 3 }, park: 'DOWNTOWN PLAZA · BRANCH 1 OF 2 · 6 CARDS' },                   // TRIPLE DECKER · MEGA ×3
     { n: 5, name: 'THE FINAL CARD', short: 'CARD', seed: { chal: 2, spotDone: true }, park: 'DOWNTOWN PLAZA · BRANCH 1 OF 2 · 6 CARDS' },             // THE SENTENCE · SPOT LINE — PLAZA's capstone
-    { n: 6, name: 'THE DOCKS LINE', short: 'DOCKS', seed: { chal: 2, specialCount: 2 }, park: 'EAST DISTRICT · BRANCH 2 OF 2 · 2 CARDS' },            // SODIUM NIGHT · SPELL ×2 — the EAST branch's first card (#7814); the branch deepened and the crown moved on (#8095)
-    { n: 7, name: 'THE ROOF LINE', short: 'ROOFS', wire: true, launch: LAUNCH_GAP, park: 'EAST DISTRICT · BRANCH 2 OF 2 · 2 CARDS' },                // THE CANAL FLIGHT · BIG AIR — the EAST branch's second card and crown (#8095); the gap gate is a landing-context gate, the launch rides the resume wire
+    { n: 6, name: 'THE DOCKS LINE', short: 'DOCKS', seed: { chal: 2, specialCount: 2 }, park: 'EAST DISTRICT · BRANCH 2 OF 2 · 3 CARDS' },            // SODIUM NIGHT · SPELL ×2 — the EAST branch's first card (#7814); the branch deepened twice and the crown moved on (#8095, #8219)
+    { n: 7, name: 'THE ROOF LINE', short: 'ROOFS', wire: true, launch: LAUNCH_GAP, park: 'EAST DISTRICT · BRANCH 2 OF 2 · 3 CARDS' },                // THE CANAL FLIGHT · BIG AIR — the EAST branch's second card (#8095); the gap gate is a landing-context gate, the launch rides the resume wire
+    { n: 8, name: 'THE BOWL LINE', short: 'BOWL', park: 'EAST DISTRICT · BRANCH 2 OF 2 · 3 CARDS' },                                                 // DOCK STEEL TWICE · GRAB ×2 — the EAST branch's third card and crown (#8219); the flow verbs ride the ground's own faces, no launch wire
 ]
 
 const waitOr = async (page, fn, arg, timeout) => {
@@ -113,7 +114,7 @@ for (const g of RUNGS) {
     if (g.n === 0) {
         // fresh shelf: no hub — Space drops straight into rung 1
     } else {
-        if (g.n === 6 || g.n === 7) { await page.keyboard.press('ArrowUp'); await page.waitForTimeout(50) }   // hub: PLAZA → EAST (both district cards hop the branch)
+        if (g.n === 6 || g.n === 7 || g.n === 8) { await page.keyboard.press('ArrowUp'); await page.waitForTimeout(50) }   // hub: PLAZA → EAST (all district cards hop the branch)
         try { await page.waitForFunction(() => !!document.querySelector('[data-q="park-select"]'), { timeout: 5000 }) } catch { /* the checks below report it */ }
         const hub = await page.evaluate(() => ({
             sel: document.querySelector('[data-q="park-select"]')?.textContent || '',
@@ -122,13 +123,15 @@ for (const g of RUNGS) {
         r.check(`rung ${g.n + 1}: the living ladder opens the park hub`,
             hub.sel.includes('CHOOSE YOUR PARK') && hub.rows.length === 2, JSON.stringify(hub.rows))
         r.check(`rung ${g.n + 1}: the hub names the parks, their cards and the seat`,
-            (hub.rows[0] || '').startsWith(g.n === 6 || g.n === 7 ? 'DOWNTOWN PLAZA' : '▶ DOWNTOWN PLAZA') &&
+            (hub.rows[0] || '').startsWith(g.n === 6 || g.n === 7 || g.n === 8 ? 'DOWNTOWN PLAZA' : '▶ DOWNTOWN PLAZA') &&
             /DOWNTOWN PLAZA · \d OF 6 CARDS/.test(hub.rows[0] || '') &&
             (g.n === 6
-                ? (hub.rows[1] || '').startsWith('▶ EAST DISTRICT') && /EAST DISTRICT · 1 OF 2 CARDS/.test(hub.rows[1] || '')
+                ? (hub.rows[1] || '').startsWith('▶ EAST DISTRICT') && /EAST DISTRICT · 1 OF 3 CARDS/.test(hub.rows[1] || '')
                 : g.n === 7
-                    ? (hub.rows[1] || '').startsWith('▶ EAST DISTRICT') && /EAST DISTRICT · 2 OF 2 CARDS/.test(hub.rows[1] || '')
-                    : /EAST DISTRICT · LOCKED/.test(hub.rows[1] || '')),
+                    ? (hub.rows[1] || '').startsWith('▶ EAST DISTRICT') && /EAST DISTRICT · 2 OF 3 CARDS/.test(hub.rows[1] || '')
+                    : g.n === 8
+                        ? (hub.rows[1] || '').startsWith('▶ EAST DISTRICT') && /EAST DISTRICT · 3 OF 3 CARDS/.test(hub.rows[1] || '')
+                        : /EAST DISTRICT · LOCKED/.test(hub.rows[1] || '')),
             JSON.stringify(hub.rows))
         await page.keyboard.press('Space'); await page.waitForTimeout(50)   // descend: hub → the park's ladder
     }
@@ -142,17 +145,18 @@ for (const g of RUNGS) {
         park: document.querySelector('[data-q="stage-park"]')?.textContent || '',
     }))
     r.check(`rung ${g.n + 1}: the lobby line names the rung`,
-        lobby.line.includes(`STAGE ${g.n + 1}/8 · ${g.name}`), `"${lobby.line}"`)
+        lobby.line.includes(`STAGE ${g.n + 1}/9 · ${g.name}`), `"${lobby.line}"`)
     const parkWant = g.n === 0 ? g.park : `${g.park} · ESC PARKS`
     r.check(`rung ${g.n + 1}: the lobby reads the branch the card rides`,
         lobby.park === parkWant, `"${lobby.park}" want "${parkWant}"`)
-    if (g.n === 5 || g.n === 7) {
+    if (g.n === 5 || g.n === 8) {
         r.check(`rung ${g.n + 1}: the lobby line wears the crown (#5697 + #7814 — a capstone reads as picking THE moment)`,
             lobby.final.includes('👑') && lobby.final.includes(g.name), `"${lobby.final}"`)
     }
-    if (g.n === 6) {
-        // #8095 — the crown moved: rung 7's lobby line is a plain rung now
-        r.check('rung 7: the lobby line wears no crown (#8095 — the branch\'s crown moved to its last card)',
+    if (g.n === 6 || g.n === 7) {
+        // #8219 — the crown moved again: rungs 7 and 8's lobby lines are plain
+        // rungs now (the branch's crown rides its last card)
+        r.check(`rung ${g.n + 1}: the lobby line wears no crown (#8219 — the branch's crown moved to its last card)`,
             lobby.final === '', `"${lobby.final}"`)
     }
     await page.keyboard.press('Space')
@@ -164,14 +168,14 @@ for (const g of RUNGS) {
     // the in-play chip wears the rung's own name — the TOP rung (the ladder's
     // end — the district's second card, #8095) wears the 👑 in pure gold;
     // PLAZA's capstone and the branch's FIRST card keep plain-rung chips now
-    const chipWant = g.n === 7 ? '👑 STAGE 8/8 · ROOFS' : `STAGE ${g.n + 1}/8 · ${g.short}`
+    const chipWant = g.n === 8 ? '👑 STAGE 9/9 · BOWL' : `STAGE ${g.n + 1}/9 · ${g.short}`
     const chipGot = await waitOr(page,
         (w) => { const el = document.querySelector('[data-q="stage-chip"]'); return (el?.textContent || '') === w ? el.textContent : null },
         chipWant, 5000)
     r.check(`rung ${g.n + 1}: the stage chip wears the rung's face`, chipGot === chipWant, `got "${chipGot}" want "${chipWant}"`)
-    if (g.n === 7) {
+    if (g.n === 8) {
         const gold = await page.evaluate(() => getComputedStyle(document.querySelector('[data-q="stage-chip"]')).color)
-        r.check('rung 8: the chip wears pure gold (#8095 — the ladder\'s end card no longer looks like a plain rung)',
+        r.check('rung 9: the chip wears pure gold (#8219 — the ladder\'s end card no longer looks like a plain rung)',
             gold === 'rgb(255, 215, 0)', gold)
     }
     // close the tour through the REAL gate
