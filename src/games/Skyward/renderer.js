@@ -271,6 +271,18 @@ void main(){
             else if (hb < 52) c.setHex(0x58843f).lerp(ROCK, (hb - 9) / 43)
             else if (hb < 82) c.setHex(0x8b7f6d)
             else c.setHex(0x8b7f6d).lerp(SNOW, clamp((hb - 82) / 18, 0, 1))
+            // #8375 — slope-aware rock: the height bands alone leave every
+            // steep face and ridge flank grass-green, so the isle reads as
+            // untextured clay at a glance. Sample the height field on a 3 m
+            // cross and let steep ground above the tide line carry rock at
+            // ANY height (a cliff is rock whatever its altitude); snowfields
+            // keep their own law. Texture-only: same vertex colors, no new
+            // meshes, one boot-time cost.
+            const e = 3
+            const gx = (world.terrainHeight(x + e, z) - world.terrainHeight(x - e, z)) / (2 * e)
+            const gz = (world.terrainHeight(x, z + e) - world.terrainHeight(x, z - e)) / (2 * e)
+            const slopeRock = hb > 0.6 ? clamp((Math.hypot(gx, gz) - 0.5) / 0.8, 0, 1) * (hb < 82 ? 0.85 : 0.3) : 0
+            if (slopeRock > 0) c.lerp(ROCK, slopeRock)
             // #5426 — mottle: broad patches (~18 m) ±13 %, fine speckle (~1.7 m)
             // ±7 %, on top of the old slow sine wash (kept, quieter).
             const mottle = 0.78 + 0.44 * fbm2(x * 0.055 + 40, z * 0.055 - 17)
