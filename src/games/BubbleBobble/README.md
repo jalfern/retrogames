@@ -358,6 +358,26 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    arrival into a boss-contact death (the old law clears the same cave at 0
    deaths). Floater and boss caves keep their own clocks (#7315/#7321) —
    the pin scopes to all-walker rosters for exactly that reason.
+    **Stage 4 priced the hunter's fall** (#7738) — the wall's six byte-identical
+    retries (`monsta@91t`, sil 90, zero traps/pops) were the spawn shield's own
+    expiry collecting a straight drop: no platform under the spawn column, the
+    fall passing the empty door shelf (row 8) onto the fully-patrolled floor,
+    the hot monsta tracking the column to the wall corner (x≈24) and going cold
+    there at t=76 — the dodge's 30-tick distance roll blind to the expiry (the
+    monsta rides 1.2 over the 1.1 walk), so fleeing only chose WHICH corner.
+    Tactic 6's drop guard now prices a HOT monsta AT the landing column
+    (span-clamped), and law 6b drifts to the standable cell below when that
+    hunter owns an airborne landing — hunter-gated, because the ungated drift
+    (every projection span-clamped) reshuffled L22 into a 7-death wall at 2824t
+    and never reached L23. Measured on seed 0: the census stays **22/8** (L22
+    byte-identical) and the six retries move to **430–455t** with 2–3 traps /
+    1–2 pops — the drift lands the pilot 22px from the old col-1 corner, the
+    hot monsta meets him mid-fall, and the point-blank fire (t=51, airborne,
+    shield up) traps at t=69 and pops at t=70, before the expiry tick could
+    collect; the pin `no monsta cave dies un-engaged` locks the wall's own
+    signature out. Two residuals named, neither smuggled into the law: 6b's
+    2px stop-band misses the shelf landing by 1.1px, and the pilot cannot
+    finish the last monsta while it is hot.
    **Stage 6 answered the convergence** (#7607) — the L23 monsta family's own
    law: a hot monsta tracks the pilot's column at 1.2, over ANY drift, so the
    dodge's 30-tick distance roll cannot see the arrival (stage 4's own
@@ -386,6 +406,30 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    211300) — so seam 2 is priced by an activation pin instead: the census
    replay must fire at a hot hunter inside the band at least once (measured:
    twice, L22 lt=340 and lt=767; the stub fires zero times).
+    **Stage 8 closed the ladder** (#7951, closing #7607) — the trapped-bubble
+    wobble finally rode the cave clock (`gs.levelT` + the per-level `levelFire`
+    index; #7395's law, pinned by a retry-identity check presenting two entries
+    4000 global ticks apart byte-identical). That re-rolled the seed-0
+    trajectory (23/8 → 2/4 — the butterfly's luck is gone; every cave reached
+    must clear on first presentation), and the rebuilt run prices the ladder
+    the L23 wall stood on: the door-jump is priced not fled (`gs._dj` strips
+    the dodge's horizontal while the committed jump is fresh — all 10 of L22's
+    r10c9 door-takes had drifted RIGHT past the platform edge, so **L22 =
+    C4701**, census 21 → 22); seam 3 makes the pop the progress (a walker
+    BEYOND the riding bubble is the next trap, not a hazard to flee — the pop
+    lands at t=226, deterministic ×3); and the cave clock prices the gift's
+    flight path (`firePricesHit` — the fire's first trap event must name the
+    intended target; while the hunter converges only the hunter itself may
+    fire; an enemy beyond the hunter's column can no longer block seam 2, the
+    60px clause relaxed). The wall breaks: **L23 clears FIRST TRY** — gift
+    t=382 from the corner, monsta trap t=393, pop t=485, letter E, doorOpen
+    t=709, **levelClear t=975** (census pin `levelsCleared >= 23`, bobcheck
+    **PASS 134**). What stands past the pin is live game work, not polish:
+    the wall is **L24** (pulppul×3 + monsta×2 + zenchan×2) — six byte-identical
+    monsta@877t deaths, one trap / no pops each — and `scripts/probe-bbcensus.mjs`
+    is the instrument that measures it; the #7607 checkpoint comments
+    (7786631819 door-jump, 7787169208 seam 3 + diagnosis, 7787844612 the wall
+    broken) carry the measured trail.
 3. Caves 1–20 are hand-authored rooms (cave 1 the arcade's round-1 cave;
    caves 2–10 the first authored slice, #7378 bullet 3 — signature layouts:
    the throne, the cross beam, the staggered climb, the bridge, the twin
@@ -417,8 +461,8 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 ## Verify
 
 ```bash
-npm run bobcheck            # Node, 132 checks
-npm run bobcheck -- --mutate  # + 23 mutants that must die
+npm run bobcheck            # Node, 134 checks
+npm run bobcheck -- --mutate  # + 24 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)
 npm run lint:bob
