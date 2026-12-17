@@ -38,7 +38,9 @@ at runtime; no assets.
 ## Engine notes
 
 - `sim.js` is the whole game in pure deterministic ticks (no DOM, no
-  `Math.random` — the sim's only randomness is `mulberry32(seed)`); the shell
+  `Math.random` — the sim's only randomness is `rng(s)`, a mulberry32 stream
+  whose state rides INSIDE `gs.rngState`, #8232: the state is pure JSON, so
+  the contract's snapshot/restore round-trips byte-exact); the shell
   (`index.jsx`) paints and listens. Fixed timestep `1000/60`, catch-up cap,
   `contractHoldsLoop` for the harness clock.
 - Phase machine per side: `spawn → fall → land → (pop → settle)* → spawn`.

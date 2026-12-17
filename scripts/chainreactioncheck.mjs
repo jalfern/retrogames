@@ -348,6 +348,31 @@ check('the nuisance is stone 5, outside the jelly palette', NUISANCE === 5 && NU
     check('the attract copy cycles real lines', typeof PRESS === 'string' && PRESS.length > 0 && MESSAGES.length >= 6 && MESSAGES.every((m) => typeof m === 'string' && m.length > 0), `${MESSAGES.length} messages`)
 }
 
+// ---- #8232: the state is pure JSON — a restored game continues byte-exact ---------
+// The contract's snapshot is JSON.parse(JSON.stringify(gs)): the day a function
+// re-enters the state, the restored game dies on the first pair draw (that was
+// the bug — side.rng/side.pairCols dropped, nextPair threw). This pin restores
+// mid-game and runs it tick-for-tick against an identical twin; the in-browser
+// contractcheck round-trip (snapshot → step → restore) is the second half.
+{
+    const a = makeGame(4242)
+    for (let i = 0; i < 300; i++) step(a, { down: i % 7 === 0 })
+    const b = JSON.parse(JSON.stringify(a)) // the contract's snapshot
+    const c = JSON.parse(JSON.stringify(a)) // an identical twin
+    let diverged = -1
+    for (let i = 0; i < 300; i++) {
+        const pad = { down: i % 7 === 0 }
+        step(b, pad); step(c, pad)
+        if (diverged < 0 && (stateHash(b) !== stateHash(c) || b.end !== c.end)) diverged = i
+    }
+    check('the JSON snapshot continues byte-exact (#8232)',
+        diverged === -1 && typeof a.rngState === 'number' && JSON.stringify(JSON.parse(JSON.stringify(a))) === JSON.stringify(a),
+        diverged === -1 ? `rngState ${a.rngState}` : `diverged at tick ${diverged}`)
+    const g1 = makeGame(77), g2 = makeGame(77)
+    check('the seeded stream is deterministic (#8232)',
+        g1.p.next.join() === g2.p.next.join() && g1.p.next2.join() === g2.p.next2.join() && g1.rngState === g2.rngState)
+}
+
 // ---- mutants: prove the checks can fail ---------------------------------------------
 if (process.argv.includes('--mutate')) {
     const CHILD = 'scripts/chainreactioncheck.mjs'
