@@ -181,7 +181,7 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     ok('release has a cooldown', d.p.state === 'fall' && !hasEv(d, 'grab'))
 }
 
-// ---- 4b. the climb-over's tuck-and-swing (#8221) -----------------------------------
+// ---- 4b. the climb-over's tuck-and-swing (#8221) and the drop zone that asks (#8262) ----
 {
     // The honest gap's law: the body never intersects the ledge it climbs.
     // The old path slid the body over the corner while the feet were still
@@ -191,6 +191,12 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     // pull-in (the edge settles half a pixel clear of the face), rise (the
     // feet climb beside the column, never crossing it), swing (the body
     // crosses the corner above the stone to the stand).
+    // #8262's law is the hang side of the same family: the catch asks the
+    // drop zone — a face with FOREIGN stone at the hang's landing depth
+    // (stepped masonry, a floor row beside the face, the ledge's own mass
+    // under a buried face) gives no hang at all, and the prince lands where
+    // he was already going. The 1989 set's ledges never embed; the grabbed
+    // column's own press is exempt — the pull-in above owns it.
     const bodyOver = (g, col) => {
         const p = g.p
         const x0 = p.x - CFG.BODY_W / 2, x1 = p.x + CFG.BODY_W / 2
@@ -204,25 +210,23 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         }
         return ox * oy
     }
-    const stageFall = (x, side) => {
+    const stageFall = (x, side, y = 300) => {
         const g = makeGame(0)
-        g.p.x = x; g.p.y = 300; g.p.vx = 0; g.p.vy = 2
-        g.p.onGround = false; g.p.state = 'fall'; g.p.facing = side; g.p.fallFrom = 300
+        g.p.x = x; g.p.y = y; g.p.vx = 0; g.p.vy = 2
+        g.p.onGround = false; g.p.state = 'fall'; g.p.facing = side; g.p.fallFrom = y
         let t = 0
         while (g.p.state !== 'hang' && t++ < 30) step(g, {})
         run(g, 14, {})
         return g
     }
-    // the whole catch range — the edge from 4px inside the face (the "at
-    // speed" catch) to 4px clear — on both faces of the ledge (cols 16-17,
-    // top row 7). Every climb tick from the pull-in's end is measured.
+    // the catch range on a face whose DROP ZONE IS CLEAR — the edge from 4px
+    // inside the face (the "at speed" catch) to 4px clear, on the ledge's
+    // west face (cols 16-17, top row 7; col 15 is open at the hang's depth).
+    // Every climb tick from the pull-in's end is measured.
     const cases = [
         ['west face, edge 4px clear', 16 * T - 14, 1],
         ['west face, edge at the face', 16 * T - 10, 1],
         ['west face, edge 4px inside', 16 * T - 6, 1],
-        ['east face, edge 4px inside', 18 * T + 6, -1],
-        ['east face, edge at the face', 18 * T + 10, -1],
-        ['east face, edge 3px clear', 18 * T + 13, -1],
     ]
     for (const [name, x, side] of cases) {
         const g = stageFall(x, side)
@@ -246,6 +250,57 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
         }
         ok(`the climb never sweeps the corner (${name})`, ticks >= 19 && sweep === 0 && below === 0)
         ok(`the climb-over stands him on the ledge (${name})`, g.p.state === 'idle' && g.p.onGround && Math.abs(g.p.y - topY) < 1)
+    }
+    // #8262 — the drop zone asks. The same catch range on the ledge's EAST
+    // face is stepped masonry: col 18 is solid a course below the face (row
+    // 8), so the hang's landing box settles into the step (measured: 252
+    // px²) — the catch refuses and the prince lands where he was already
+    // going. The 1989 set's ledges never embed; the grabbed column's own
+    // press (the west gap-4 case above) is exempt — #8221's pull-in owns it.
+    const stepped = [
+        // edge 4px inside: the feet probe spans cols 17-18 — the ledge top catches him
+        ['east face, edge 4px inside', 18 * T + 6, -1, 7 * T],
+        // edge at the face (the issue's repro): the feet probe is col 18 — the step
+        ['east face, edge at the face', 18 * T + 10, -1, 8 * T],
+        ['east face, edge 3px clear', 18 * T + 13, -1, 8 * T],
+    ]
+    for (const [name, x, side, landY] of stepped) {
+        const g = stageFall(x, side)
+        ok(`the stepped face gives no hang (${name})`, g.p.state !== 'hang' && !hasEv(g, 'grab'))
+        ok(`the prince lands where he was going (${name})`,
+            g.p.state === 'idle' && g.p.onGround && Math.abs(g.p.y - landY) < 1 && g.p.hp === CFG.startHP)
+    }
+    // the buried face: the ledge's own mass. A fall over the ledge's east
+    // half, hugging col 16's east face — a face buried under col 17 — used
+    // to anchor the catch at col 16 and settle the body 880 px² INTO the
+    // ledge's mass. The drop zone asks: no hang, and the landing is the
+    // ledge top he was falling onto.
+    {
+        const g = stageFall(17 * T + 10, -1)
+        ok('the face buried under the ledge mass gives no hang', g.p.state !== 'hang' && !hasEv(g, 'grab'))
+        ok('the buried-face fall lands on the ledge', g.p.state === 'idle' && g.p.onGround && Math.abs(g.p.y - 7 * T) < 1)
+    }
+    // the floor-level step, court-wide: a row-8 step whose floor row runs on
+    // beside the face puts the floor band inside the hang's box (252 px² at
+    // every such step in eight courts). Staged one course up so the landing
+    // is the floor law's own: no hang, floor under the feet, no blood.
+    {
+        const g = stageFall(28 * T - 10, 1, 8 * T - 20)
+        ok('the floor-level step gives no hang', g.p.state !== 'hang' && !hasEv(g, 'grab'))
+        ok('the step-side fall lands on the floor unhurt',
+            g.p.state === 'idle' && g.p.onGround && Math.abs(g.p.y - 9 * T) < 1 && g.p.hp === CFG.startHP)
+    }
+    // and the law is not the Night Court's: the Moon Terrace's first step
+    // refuses the same way (the scan found stepped faces in eight courts).
+    {
+        const m = makeGame(1)
+        m.p.x = 5 * T - 10; m.p.y = 8 * T - 20; m.p.vx = 0; m.p.vy = 2
+        m.p.onGround = false; m.p.state = 'fall'; m.p.facing = 1; m.p.fallFrom = 8 * T - 20
+        let t = 0
+        while (m.p.state !== 'hang' && t++ < 30) step(m, {})
+        run(m, 14, {})
+        ok('the Moon Terrace step gives no hang', m.p.state !== 'hang' && !hasEv(m, 'grab'))
+        ok('the Moon Terrace step-side fall lands on the floor', m.p.state === 'idle' && m.p.onGround && Math.abs(m.p.y - 9 * T) < 1)
     }
     // the catch's press is the grab's own — and the pull-in takes it out
     {

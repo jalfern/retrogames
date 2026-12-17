@@ -704,15 +704,60 @@ champion runs stand unchanged.
   brain's measured route never meets it (its one hang carries zero
   foreign-stone overlap), a player fall does.
 
+## Stage #8262 — the drop zone asks
+
+- `sim.js` — the hang's own law, landed: **the catch asks the drop zone**.
+  `hangBoxClear` checks the box the body will settle into (feet `HANG_DROP`
+  below the ledge top, the body at the x it hangs from) against every column
+  but the grabbed one; foreign stone in the box refuses the catch, the scan
+  moves on, and the prince lands where he was already going. The stepped
+  masonry the issue white-boxed (Night Court cols 16-17 row 7, col 18 solid
+  at row 8) measured 252 px² of settled embed on the east face — the 1989
+  set's ledges never embed, and the void rule's precedent ("no ledge to
+  grab") is the shape: a catch the world cannot receive is no catch. The
+  grabbed column's OWN press is exempt — #8221's pull-in owns it (pinned);
+  a foreign column's stone answers to no pull-in.
+- The blast radius the scan measured (all 12 courts, every grabbable face,
+  both sides, gap 0 and −4): **80 staged embeds in eight courts**, in two
+  families. The floor-band family (252/201 px²): every floor-level step
+  whose floor row runs on beside the face — the hang's feet settle 14px
+  into the floor band. The buried-face family (880/704 px²): a face under
+  the ledge's own mass (the Night Court ledge's east half, every two-wide
+  step) — the catch anchored the far column and settled the body into the
+  near column's mass. Every refused catch's no-grab outcome is the landing
+  the prince was already making (safe, full health, in every staged case).
+  The clamped-hang alternative was measured and declined: on the buried
+  face its "nearest clear depth" is the ledge top itself — a hang with the
+  body above the ledge it hangs from, a broken sprite — so it degenerates
+  to the refusal anyway, with a ride-up search on top.
+- Pins: `popexcheck` 330 → 333. The #8221 catch-range section splits by
+  drop zone: the three west-face cases (col 15 open at the hang's depth)
+  keep the climb law unchanged — caught, no sweep, stood on the ledge; the
+  three east-face cases now pin the refusal (no hang, no grab event, the
+  prince lands on the step or the ledge top at full health — the issue's
+  own repro is the middle case). Two family pins: the buried face (fall
+  over the ledge's east half hugging col 16's face — no hang, lands on the
+  ledge) and the floor-level step (staged one course up — no hang, floor
+  under the feet, no blood), plus the Moon Terrace's first step (the law
+  is not the Night Court's). The brain's twelve-court route is untouched:
+  its one hang's drop zone is clear, so the full run wins at the same tick
+  with the same hashes — the issue's prediction, measured.
+- Fail-proven by hand: disabling the `hangBoxClear` call reddens exactly
+  the twelve new pins (321/12); restoring greens 333.
+
 ## Verify
 
 ```bash
-npm run popexcheck     # 330 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 333 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
                        # grab, spike flank and crown, solid-but-lethal), the
-                       # climb-over's tuck-and-swing (six staged climbs never
+                       # climb-over's tuck-and-swing (staged climbs never
                        # sweep the corner, the catch's press pulled out by
-                       # tick 6, the shimmy never presses into the wall), the
+                       # tick 6, the shimmy never presses into the wall) and
+                       # the drop zone that asks (the stepped face gives no
+                       # hang, the buried face and the floor-level step
+                       # refuse too, every refusal lands the prince where he
+                       # was going at full health), the
                        # duel (telegraph, parry, riposte, the body wall, the
                        # guard's fall, the bed duck under the clash, the
                        # post's relay — the shape of three, the closest
@@ -809,7 +854,9 @@ folding the escort's ring-hold back reddens the full-health pins (the
 point-blank promotion returns); restoring both greens the suite. Stage #8221
 adds its own: folding the climb path back to the old interpolation reddens
 seven pins (the six corner sweeps and the press pull-out); restoring greens
-the suite.
+the suite. Stage #8262 adds its own: disabling the `hangBoxClear` call
+reddens exactly the twelve drop-zone pins (the stepped faces hang again and
+settle into the stone); restoring greens the suite.
 
 ## Honest gaps (stage 5b of #8189)
 
@@ -860,6 +907,10 @@ the suite.
 - **The climb-over's corner sweep — CLOSED (#8221).** The tuck-and-swing
   landed: the body pulls in clear of the face, rises beside the column and
   swings over the corner above the stone — the ledge is never intersected
-  (pinned, six staged climbs, both faces, the whole catch range). What the
-  hang side still owes is #8262: the 62px drop settles the body into a step
-  beside the face on stepped masonry.
+  (pinned, staged climbs over the whole catch range on every clear-drop
+  face). The hang side's debt — **#8262, the 62px drop settling the body
+  into a step beside the face on stepped masonry — is CLOSED too**: the
+  catch asks the drop zone, foreign stone refuses the hang, and the prince
+  lands where he was already going (pinned — the issue's repro, the buried
+  face, the floor-level step, a second court; the eight-court scan measures
+  zero embeds).

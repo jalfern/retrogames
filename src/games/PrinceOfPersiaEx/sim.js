@@ -548,6 +548,32 @@ function advance(g) {
 
 // ---- the ledge grammar -----------------------------------------------------
 
+// #8262 — the hang's landing box (feet HANG_DROP below the ledge top, the
+// body at the x it hangs from) against every column but the grabbed one: the
+// same overlap math the climb law's pins use. True when no foreign cell
+// intersects the box the settle will arrive at.
+function hangBoxClear(g, col, topY, x) {
+    const top = topY + CFG.HANG_DROP - CFG.BODY_H
+    const bot = topY + CFG.HANG_DROP
+    const x0 = x - CFG.BODY_W / 2
+    const x1 = x + CFG.BODY_W / 2
+    const c0 = Math.max(0, Math.floor(x0 / CFG.TILE))
+    const c1 = Math.min(g.W - 1, Math.floor((x1 - 0.001) / CFG.TILE))
+    const r0 = Math.max(0, Math.floor(top / CFG.TILE))
+    const r1 = Math.min(g.H - 1, Math.floor((bot - 0.001) / CFG.TILE))
+    for (let c = c0; c <= c1; c++) {
+        if (c === col) continue
+        for (let r = r0; r <= r1; r++) {
+            if (!isSolid(g, c, r)) continue
+            const oy = Math.min(bot, (r + 1) * CFG.TILE) - Math.max(top, r * CFG.TILE)
+            if (oy <= 0) continue
+            const ox = Math.min(x1, (c + 1) * CFG.TILE) - Math.max(x0, c * CFG.TILE)
+            if (ox > 0) return false
+        }
+    }
+    return true
+}
+
 function tryGrab(g) {
     const p = g.p
     const T = CFG.TILE
@@ -573,6 +599,17 @@ function tryGrab(g) {
         const faceX = side > 0 ? col * T : (col + 1) * T
         const gap = side > 0 ? faceX - edge : edge - faceX
         if (gap < -4 || gap > CFG.HANG_REACH) continue
+        // #8262 — the drop zone asks: the box the body will settle into must
+        // be clear of FOREIGN stone. A stepped ledge — a face with stone a
+        // course below and beside it — would settle the hang INTO the step
+        // (measured: 252 px² on the Night Court ledge's east face, 880 where
+        // the face is buried under the ledge's own mass). The 1989 set's
+        // ledges never embed; the void rule's precedent ("no ledge to grab")
+        // is the shape — a catch the world cannot receive is no catch, and
+        // the prince lands where he was already going. The grabbed column's
+        // own press is exempt: #8221's pull-in owns it (pinned); a foreign
+        // column's stone answers to no pull-in.
+        if (!hangBoxClear(g, col, topY, p.x)) continue
         // caught it: settle into the hang over the next ticks (no teleport)
         p.state = 'hang'
         p.hangCol = col
