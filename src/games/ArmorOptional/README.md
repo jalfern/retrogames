@@ -387,6 +387,42 @@ resolver never sends [22] below loop 25. The next honest step is ×2.56,
 UNPROVEN — loop 26's ladder is 2.56 exactly, so that rise pins the literal
 too; it must re-probe contact-aware FIRST (slice 29's shape: measure before
 authoring — the shared table may already thread).
+Slice 30 lands ×2.56 — the prescription's measurement decides the shape
+again: **the cap tier's fifth march, and [22] does NOT thread it
+NATIVELY** (clears 14/14 — hits 0, lives 3 — but the AUDIT trips: the
+default plan hits and the escape commits at dy 33.15, so the clear rides
+the repair path, not the native thread), so [23] is authored. The rise
+re-probed contact-aware FIRST (slice 29's shape): the seed-1 sweep of 60
+single-knob probes (±2/±4/±6 either end of the loop-22 band, loops 26/27)
+finds 5 clean threads — S4.x0+6, S4.x1−4, S4.x1−6 at minDy 33.15
+(t1281/1196), S5.x0−2 at 17.60 (t1239/1154), S5.x1−6 at 17.60
+(t1262/1177) — and NONE carries the slice-4 law (the east end moving
+outward): four ride the west end or pull east inward. The 1770-pair
+screen's 212 clean candidates hold 58 law-carrying pairs, and EVERY one
+is a delta-4 route-sharing family riding the west-end fixer S5.x0−2
+(carriers inert — identical trace — or marginal at 17.67): law
+window-dressing, rejected (slice 29's taxonomy). The winner is the
+delta-6 pair in slice 27's shape: the gate-side law carrier S5.x1+2 (764
+→ 766, +2 — slice 25's exact increment) paired with S4's east end pulled
+back 4 px (674 → 670 — slice 8's move), so [23] = [22] with S4's band
+626[600-670] and S5's 704[680-766] — the pair whose trace differs from
+either single. The tier SPLITS at loop 25: **the rampart marches ×2.56
+from act 27** through its OWN authored table [23], and loops ≤ 25 keep
+[22] at ×2.50 (`min(2.5, 2.56) = 2.5` — the march byte-identical, the
+persistence pin: loop 25's seven-seed clear measured 17.60/t1154). The
+rise carries NO tail — `1 + 0.06·26` = 2.56 exactly — so the cap pins the
+literal. The cast at loops 26-42 is SEVENTEEN spikers (unchanged —
+hunters capped at the three authored), and the bar re-verifies natively
+on the committed table: 14/14 across seven seeds × loops 26/27 (minDy
+30.69 constant — the pair's needle geometry is deterministic; the audit
+never trips; act 27's Gate Keeper t1225 / act 28's husk t1140, the
+parity law's two forms). The candidate-A shape (S4.x1+2 + S5.x0−2 — the
+rejected delta-4 family) ALSO measures 14/14 at 17.67 but is rejected on
+the law: its carrier rides the west end. The next honest step is ×2.62,
+UNPROVEN — loop 27's ladder is 2.62 exactly, so that rise pins the
+literal too; it must re-probe contact-aware FIRST (slice 30's shape:
+measure before authoring — the shared table may clear but trip the
+audit).
 
 ## Engine
 
@@ -955,6 +991,49 @@ authoring — the shared table may already thread).
   ×2.56, UNPROVEN — loop 26's ladder is 2.56 exactly, so that rise pins the
   literal too and must re-probe contact-aware FIRST: slice 29's shape is
   measure-before-author — split only if the shared table does NOT thread.
+- Slice 30's laws, on top — **the cap rose ×2.50 → ×2.56, the rise pinned
+  the literal again, and the incumbent table did NOT thread the new march
+  NATIVELY — the tier split again**: loop 26's ladder lands on 1 + 0.06·26
+  = 2.56 EXACTLY (no tail), so act 27+ rides the literal 2.56; [22] at
+  ×2.56 clears 14/14 (hits 0, lives 3) but the AUDIT trips (the default
+  plan hits and the escape commits at dy 33.15 — the clear rides the
+  repair path, not the native thread), so the tier gets its OWN authoring
+  per the slice-4 law: [23] = [22] with S5's east end reaching +2 px (764
+  → 766 — slice 25's exact increment, the gate-side law carrier) AND S4's
+  east end pulled back 4 px (674 → 670 — slice 8's move), {S4:
+  626[600-670], S5: 704[680-766]} — the delta-6 pair in slice 27's shape,
+  the pair whose trace differs from either single. The measurement slice
+  29 prescribed: the 60-single sweep (±2/±4/±6 either end of the loop-22
+  band, loops 26/27, seed 1) returns 5 clean threads — NONE carrying the
+  law (the east end moving outward): S4.x0+6, S4.x1−4, S4.x1−6 at 33.15
+  (t1281/1196), S5.x0−2 at 17.60 (t1239/1154), S5.x1−6 at 17.60
+  (t1262/1177). The 1770-pair screen returns 212 clean candidates, 58
+  law-carrying — and EVERY law-carrying pair is a delta-4 route-sharing
+  family riding the west-end fixer S5.x0−2 (S1/S2/S3/S4.x1+2 carriers —
+  inert, identical trace, or marginal at 17.67): law window-dressing,
+  rejected (slice 29's taxonomy: "rides the west end" = non-law). The
+  resolver SPLITS at loop 25: loops ≤ 25 keep [22] at ×2.50 (`min(2.5,
+  2.56) = 2.5` — the march does not move; act 26 keeps ×2.50 on [22],
+  loop 25's seven-seed clear is the persistence pin, t1154/17.60) and
+  loop 26+ rides ×2.56 on its OWN [23]. The literal ladder: dx 12.8 from
+  loop 26 (loop 25 keeps ×2.50 — dx 12.5; loop 27's ladder is 2.62 —
+  above the cap, min() takes 2.56). The zero-hit bar rides the new cap:
+  **acts 27-28 clear at ×2.56** (minDy 30.69 constant across all 14 runs
+  — the pair's needle geometry is deterministic; the audit never trips;
+  re-verified natively on the committed table, 14/14 across seven seeds ×
+  loops 26/27, plus loop 25's persistence pin on the ×2.50 march, 7/7;
+  act 27's Gate Keeper clears at t1225, act 28's husk at t1140 — the
+  parity law's two forms). The candidate-A shape (S4.x1+2 + S5.x0−2 — the
+  rejected delta-4 family) ALSO measures 14/14 at 17.67 but is rejected
+  on the law: its carrier rides the west end. The cast is SEVENTEEN
+  spikers at loops 26-42 (unchanged — hunters capped at the three
+  authored), so the one thread covers act 27+ as-is. Loops ≤ 25 stay
+  byte-identical so RUN 23000 passes untouched (the bar ends on loop 16 —
+  act 27's clear lives above the window's edge, as every cap rise has).
+  The next honest step is ×2.62, UNPROVEN — loop 27's ladder is 2.62
+  exactly, so that rise pins the literal too and must re-probe
+  contact-aware FIRST: slice 30's shape is measure-before-author — split
+  only if the shared table does NOT thread natively.
 - The pot laws, on top — **pots are a score surface, nothing else**. Four
   smashable pots (x=90, 270, 540, 670) sit on the ground west of the gate
   (the keeper's yard at x≥744 is unreachable — the boss phase clamps `k.x`).
@@ -1334,39 +1413,38 @@ npm run lint:armoroptional
 
 ## Honest gaps
 
-- **×2.56+ is unproven — the permissive streak ended at ×2.38; ×2.44 rode
-  [21] and ×2.50 rode a freshly authored [22]** — slice 29's measurement:
-  the 60-single sweep (±2/±4/±6 either end of the loop-21 band, loops
-  25/26, seed 1) finds 7 clean threads, ALL on the S5 needle (minDy 17.60)
-  — x0−4, x1−4, x0−6, x1−6, x0+4, x1+4, x0+6 — six ride the west end or
-  pull east inward, and only x1+4 (S5.x1 760 → 764, +4) carries the
-  slice-4 law's END (east) AND direction (outward), so [22] = {x:704,
-  x0:680, x1:764} — the loop-21 march widened +4 px east. [21] itself does
-  NOT cleanly thread ×2.50 (clears 7/7 but the S5 ground needle at 752.5
-  within [680-760] grazes at tick 562 — minDy 0.60, below the ≥15 floor),
-  and the other 47 probes clear-phase-erode to 0.57-6.00 (6 trip the
-  audit) — ONE thread suffices, the slice-25 shape, no pair. The tier
-  SPLITS at loop 25: loops ≤ 24 keep [21] at ×2.44 (`min(2.44, 2.5) =
-  2.44` — the persistence pin: loop 24's seven-seed clear, 17.46/t1234)
-  and act 26+ rides ×2.50 on [22] (the bar: 14/14 native across seven
-  seeds × loops 25/26 — act 26's husk t1154, act 27's Gate Keeper t1239,
-  the parity law's two forms; minDy 17.60 at the shrike's wheel
-  636.2[620-730] tick 448 — the sky kind is this march's needle; the
-  audit never trips). The rise pinned the LITERAL again — `1 + 0.06·25` =
-  2.5 exactly, no float tail. [22] rides ×2.44 clean (17.46),
-  ×2.20/×2.14/×2.08/×2.02 clean (36.38), ×1.84 clean (14.10), ×1.78 clean
-  (17.67); the hits at ×2.38/×2.32/×2.26/×1.96/×1.90/×1.72/×1.66/×1.60 are
-  MOOT in-game (the resolver never sends [22] below loop 25). The cast at
-  loops 25-42 is SEVENTEEN spikers (5 ground needles + 3 ledges + 3 leapers
-  + 3 shrikes + 3 hunters — hunters ride gs.spikers since slice 28), and
-  loopMult caps at the literal for every loop 25+, so the one thread
-  covers act 26+ as-is. The next rise (×2.56 — the cap's next honest step)
-  must FIRST measure float-exactness: loop 26's ladder lands on
-  `1 + 0.06·26` = 2.56 exactly (NO tail — the rise would pin the literal),
-  but loop 25's ladder is 2.5 (below ANY cap ≥ 2.5), so act 26's march does
-  NOT move under ×2.56 — `min(2.5, 2.56) = 2.5` — and act 27+ would ride
-  the literal 2.56 on the shared [22] IF the re-probe says it threads
-  (slice 29's shape: measure FIRST, author [23] only if [22] does NOT).
+- **×2.62+ is unproven — the permissive streak ended at ×2.38; ×2.44 rode
+  [21], ×2.50 rode a freshly authored [22] and ×2.56 rode a freshly
+  authored [23]** — slice 30's measurement: [22] does NOT thread ×2.56
+  NATIVELY (clears 14/14 — hits 0, lives 3 — but the AUDIT trips: the
+  default plan hits and the escape commits at dy 33.15, so the clear rides
+  the repair path, not the native thread), and the 60-single sweep (±2/±4
+  /±6 either end of the loop-22 band, loops 26/27, seed 1) finds 5 clean
+  threads — NONE carrying the slice-4 law (the east end moving outward):
+  S4.x0+6, S4.x1−4, S4.x1−6 at 33.15, S5.x0−2, S5.x1−6 at 17.60. The
+  1770-pair screen's 58 law-carrying pairs are ALL delta-4 route-sharing
+  families riding the west-end fixer S5.x0−2 (carriers inert — identical
+  trace — or marginal at 17.67): law window-dressing, rejected. The
+  winner is the delta-6 pair in slice 27's shape: the gate-side law
+  carrier S5.x1+2 (764 → 766, slice 25's exact increment) paired with
+  S4's east end pulled back 4 px (674 → 670 — slice 8's move), so [23] =
+  [22] with 626[600-670] and 704[680-766]. The tier SPLITS at loop 25:
+  loops ≤ 25 keep [22] at ×2.50 (`min(2.5, 2.56) = 2.5` — the persistence
+  pin: loop 25's seven-seed clear, 17.60/t1154) and act 27+ rides ×2.56
+  on [23] (the bar: 14/14 native across seven seeds × loops 26/27 — act
+  27's Gate Keeper t1225, act 28's husk t1140, the parity law's two
+  forms; minDy 30.69 constant; the audit never trips). The rise pinned
+  the LITERAL again — `1 + 0.06·26` = 2.56 exactly, no float tail. The
+  cast at loops 26-42 is SEVENTEEN spikers (unchanged), and loopMult caps
+  at the literal for every loop 26+, so the one thread covers act 27+
+  as-is. The next rise (×2.62 — the cap's next honest step) must FIRST
+  measure float-exactness: loop 27's ladder lands on `1 + 0.06·27` = 2.62
+  exactly (NO tail — the rise would pin the literal), but loop 25's
+  ladder is 2.5 (below ANY cap ≥ 2.5) and loop 26's is 2.56, so act 27's
+  march does NOT move under ×2.62 — `min(2.56, 2.62) = 2.56` — and act
+  28+ would ride the literal 2.62 on the shared [23] IF the re-probe says
+  it threads natively (slice 30's shape: measure FIRST, author [24] only
+  if [23] does NOT thread).
 - **One stage, two colossi** — slice 18 gave the second boss its seat: odd
   acts the Gate Keeper, even acts the empty suit (the parity law). But both
   cap the SAME yard — same gate, same stone, same clear; the colossi scale in

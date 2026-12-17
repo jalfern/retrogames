@@ -95,24 +95,26 @@ export const CFG = {
                      // precedent (no gift, no icon, no rng spent)
   // ---- slice 3: the loop escalation — law 4: "clear it once and it starts over, harder" ----
   LOOP_STEP: 0.06,   // the march quickens ×(1 + STEP·act)…
-  LOOP_CAP: 2.5,     // …capped at ×2.50 from act 26 — act 26 rides the LITERAL
-                     // (Slice 29 below: no tail this rise either — loop 25's
-                     // ladder lands on 2.5 exactly — but [21] does NOT thread
-                     // the new march (measured: it clears 7/7 but the S5 ground
-                     // needle 752.5[680-760] grazes the knight at tick 562, dy
-                     // 0.60, identical trace across all seven probe seeds —
-                     // below the ≥15 bar floor, the same erosion slice 27
-                     // rejected at ×2.44), so the tier got its OWN authored
-                     // table [22]: S5's east end reaches +4 px (760 → 764 —
-                     // the slice-4 law's exact increment, the same move slice
-                     // 27 made one tier earlier); the resolver splits at loop
-                     // 24 — act 25 keeps ×2.44 on [21] (min(2.44, 2.5) = 2.44,
-                     // the march byte-identical — the persistence pin, 7/7 at
-                     // t1234/17.46) and act 26+ rides ×2.50 on [22] (14/14
-                     // native, minDy 17.60, the audit never trips); act 24
-                     // still rides the literal 2.38 on [20] — min(2.38, 2.5) =
-                     // 2.38, the rise leaves that ride untouched (Slice 27).
-                     // Slice 27 rides ×2.44 on [21] (the tier's second march).
+  LOOP_CAP: 2.56,    // …capped at ×2.56 from act 27 — act 27 rides the LITERAL
+                     // (Slice 30 below: no tail this rise either — loop 26's
+                     // ladder lands on 2.56 exactly — but [22] does NOT thread
+                     // the new march NATIVELY (measured: it clears 14/14 at
+                     // ×2.56 — hits 0, lives 3 — but the AUDIT trips: the
+                     // default plan hits and the escape commits at dy 33.15,
+                     // so the clear rides the repair path, not the native
+                     // thread; the bar requires the audit never to trip), so
+                     // the tier got its OWN authored table [23]: S5's east end
+                     // reaches +2 px (764 → 766 — slice 25's exact increment)
+                     // paired with S4's east end pulled back 4 px (674 → 670 —
+                     // slice 8's move; slice 27's winner shape); the resolver
+                     // splits at loop 25 — act 26 keeps ×2.50 on [22]
+                     // (min(2.5, 2.56) = 2.5, the march byte-identical — the
+                     // persistence pin, 7/7 at t1154/17.60) and act 27+ rides
+                     // ×2.56 on [23] (14/14 native, minDy 30.69, the audit
+                     // never trips); act 25 still rides the literal 2.44 on
+                     // [21] — min(2.44, 2.56) = 2.44, the rise leaves that
+                     // ride untouched (Slice 29).
+                     // Slice 29 rides ×2.50 on [22] (the tier's fourth march).
                      // Slice 4 unlocked it (×1.5); slice 6
                      // raised it (×1.6); slice 7 raised it again (×1.66); slice
                      // 8 raised it once more (×1.72); slice 10 raised it again:
@@ -1029,6 +1031,45 @@ export const TIER_TABLES = {
     { x: 626, x0: 600, x1: 674 },
     { x: 704, x0: 680, x1: 764 },
   ],
+  23: [ // act 27+ — the ×2.56 cap tier (slice 30): TIER_TABLES[22] does NOT
+        // thread the LITERAL march NATIVELY (measured: [22] clears 14/14 at
+        // ×2.56 — hits 0, lives 3 — but the AUDIT trips: the default plan
+        // hits and the escape commits at dy 33.15, so the clear rides the
+        // repair path, not the native thread; the bar requires the audit
+        // never to trip, the same law slice 29's erosion test reads). The
+        // 60-sweep of single-knob probes (±2/±4/±6 either end, seed 1, loops
+        // 26/27) returns 5 clean candidates — S4.x0+6, S4.x1−4, S4.x1−6 at
+        // 33.15 (t1281/1196), S5.x0−2 at 17.60 (t1239/1154), S5.x1−6 at
+        // 17.60 (t1262/1177) — and NONE carries the slice-4 law (the east
+        // end x1 moving outward): four ride the west end or pull east
+        // inward. The 1770-pair screen's 58 law-carrying pairs are ALL
+        // delta-4 route-sharing families riding the west-end fixer S5.x0−2
+        // (S1/S2/S3/S4.x1+2 carriers) — the carriers are inert (identical
+        // trace) or marginal (S4: 17.67): law window-dressing, rejected
+        // (slice 29's taxonomy: "rides the west end" = non-law). The winner
+        // is the delta-6 pair in slice 27's shape: the gate-side law carrier
+        // S5.x1+2 (764 → 766 — the east end reaching OUTWARD, slice 25's
+        // exact increment) paired with S4's east end pulled back 4 px
+        // (674 → 670 — slice 8's move on the needle), the pair whose trace
+        // differs from either single. Measured: 14/14 native (7 seeds ×
+        // loops 26/27), minDy 30.69 constant, the audit never trips; parity
+        // act 27's Gate Keeper t1225 (odd) / act 28's husk t1140 (even). The
+        // candidate-A
+        // shape (S4.x1+2 + S5.x0−2 — the rejected delta-4 family) ALSO
+        // measures 14/14 at 17.67 but is rejected on the law: its carrier
+        // rides the west end. The cast is identical at loops 26-42
+        // (seventeen spikers — hunters capped at the three authored), so the
+        // one thread covers act 27+ as-is. The streak's next step (×2.62 =
+        // 1 + 0.06·27) is UNPROVEN: loop 27's ladder lands on 2.62 EXACTLY
+        // (no tail), so that rise pins the literal too — re-probe
+        // contact-aware FIRST (slice 30's measurement: the shared table
+        // clears but the audit trips — split only on the measurement).
+    { x: 150, x0: 118, x1: 186 },
+    { x: 384, x0: 352, x1: 446 },
+    { x: 476, x0: 448, x1: 524 },
+    { x: 626, x0: 600, x1: 670 },
+    { x: 704, x0: 680, x1: 766 },
+  ],
 }
 
 // The tier's ground watch set, or null when the act-1 stage threads as-is
@@ -1181,6 +1222,13 @@ export function tierSpikers(loop) {
                                           // under the raised cap (seed 1:
                                           // minDy 17.46, t1234) — the slice-29
                                           // bar's loop-24 persistence pin
+  if (loop === 25) return TIER_TABLES[22] // act 26 keeps the literal ×2.50's
+                                          // march on [22] — min(2.5, 2.56) =
+                                          // 2.5 exactly, the cap rise leaves
+                                          // the ride untouched: the slice-30
+                                          // bar's loop-25 persistence pin
+                                          // (7/7 clean, minDy 17.60, t1154,
+                                          // the audit never trips)
    // SLICE 29 · THE CAP TIER'S FOURTH MARCH — LOOP 25+ ×2.50 RIDES ITS OWN [22].
    //   ×2.50 = 1 + 0.06·25 EXACTLY (the float-exactness pin; loop 24's
    //   min(2.44, 2.5) = 2.44 stays, so loops ≤ 24 keep [21] byte-identical).
@@ -1203,7 +1251,33 @@ export function tierSpikers(loop) {
    //   resolver never sends [22] below loop 25. The NEXT rise, ×2.56 =
    //   1 + 0.06·26 exactly, is UNPROVEN — re-probe contact-aware before any
    //   table is written.
-   return TIER_TABLES[22]                 // act 25+ rides the cap tier — and
+   // SLICE 30 · THE CAP TIER'S FIFTH MARCH — LOOP 26+ ×2.56 RIDES ITS OWN [23].
+   //   ×2.56 = 1 + 0.06·26 EXACTLY (the float-exactness pin; loop 25's
+   //   min(2.5, 2.56) = 2.5 stays, so loops ≤ 25 keep [22] byte-identical —
+   //   the persistence pin above). WHY A NEW TABLE AND NOT A RAISED [22]:
+   //   [22] does NOT thread ×2.56 NATIVELY (measured: it clears 14/14 —
+   //   hits 0, lives 3 — but the AUDIT trips: the default plan hits and the
+   //   escape commits at dy 33.15, so the clear rides the repair path). The
+   //   seed-1 sweep of 60 single-knob probes (±2/±4/±6 either end, loops
+   //   26/27) returns 5 clean candidates — S4.x0+6, S4.x1−4, S4.x1−6 at
+   //   33.15, S5.x0−2, S5.x1−6 at 17.60 — NONE carrying the slice-4 law
+   //   (the east end moving outward); the 1770-pair screen's 58 law-carrying
+   //   pairs are ALL delta-4 route-sharing families riding the west-end
+   //   fixer S5.x0−2 (carriers inert — identical trace — or marginal at
+   //   17.67): law window-dressing, rejected (slice 29's taxonomy). The
+   //   winner is the delta-6 pair in slice 27's shape: the gate-side law
+   //   carrier S5.x1+2 (764 → 766 — the east end reaching OUTWARD, slice
+   //   25's exact increment) paired with S4's east end pulled back 4 px
+   //   (674 → 670 — slice 8's move), the pair whose trace differs from
+   //   either single. The cast at loops 26-42 is SEVENTEEN spikers; 14/14
+   //   native (7 seeds × loops 26/27), minDy 30.69 constant, the audit
+   //   never trips, and the parity law holds (act 27's Gate Keeper t1225 /
+   //   act 28's husk t1140). The candidate-A shape (S4.x1+2 + S5.x0−2 — the
+   //   rejected delta-4 family) ALSO measures 14/14 at 17.67 but is
+   //   rejected on the law: its carrier rides the west end. The NEXT rise,
+   //   ×2.62 = 1 + 0.06·27 exactly, is UNPROVEN — re-probe contact-aware
+   //   before any table is written.
+   return TIER_TABLES[23]                 // act 27+ rides the cap tier — and
                                          // slice 27 splits the tier: [20] does
                                          // NOT thread the literal ×2.44 march
                                          // (measured — the ledge watch catches
