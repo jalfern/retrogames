@@ -476,4 +476,44 @@ export const CANAL_KIT = Array.from({ length: 26 }, (_, i) => {
     }
 })
 
+// ── #8351 — THE QUAY DRESSING: work clusters + the quay's light line ─────────
+// The fifth sheet's waterfront carries clutter and shopfront light along the
+// water; the drained canal's quays held only CANAL_KIT's sparse 26 props and
+// nothing between them, so the corridor read as a bare slab at chase distance.
+// A working port's quay is never empty: pallet stacks, rope coils, cable reels
+// and hand trolleys gather in work clusters on the quay strips, and a line of
+// short quay lamps with warm bulbs runs both water edges so the corridor reads
+// inhabited at the district's dusk grade. Both stay OFF the canal flight: the
+// kicker's ramp and the trench it launches (x 64..80, KICKER2 + CANAL2) carry
+// no dressing — the district's own gap must fly clean. Pure data: one hash,
+// zero randomness, Node-safe like the rest of this file; the sim never imports
+// it, so nothing here can touch a rule.
+export const QUAY_CLUSTERS = Array.from({ length: 7 }, (_, i) => {
+    const west = i < 2
+    const north = fr(i, 161) < 0.5
+    const n = 2 + Math.floor(fr(i, 170) * 2)
+    return {
+        kind: ['pallets', 'rope', 'reel', 'trolley'][Math.floor(fr(i, 162) * 4) % 4],
+        x: west ? 58.5 + fr(i, 163) * 5 : 81 + fr(i, 164) * 20,
+        z: north ? -4.4 - fr(i, 165) * 0.7 : 0.3 + fr(i, 166) * 0.7,
+        ry: fr(i, 167) * Math.PI * 2,
+        s: 0.9 + fr(i, 168) * 0.25,
+        hue: Math.floor(fr(i, 169) * 3) % 3,
+        items: Array.from({ length: n }, (_, j) => ({
+            dx: (fr(i * 7 + j, 173) - 0.5) * 2.2,
+            dz: (fr(i * 7 + j, 174) - 0.5) * 0.8,
+            r: fr(i * 7 + j, 175) * Math.PI,
+        })),
+    }
+})
+// The light line: short posts at both water edges (0.4 m off the trench lip),
+// alternating sides so the line reads continuous around the flight the lamps
+// skip. The bulb is the road lamps' own sodium warm — one light language.
+const NORTH_LAMP_X = [59, 63.5, 81, 85.5, 90, 94.5, 99]
+const SOUTH_LAMP_X = [61, 83, 87.5, 92, 96.5, 101]
+export const QUAY_LAMPS = [
+    ...NORTH_LAMP_X.map((x, i) => ({ x, z: -3.9, h: 1.45 + fr(i, 171) * 0.25 })),
+    ...SOUTH_LAMP_X.map((x, i) => ({ x, z: -0.1, h: 1.45 + fr(i + 40, 172) * 0.25 })),
+]
+
 
