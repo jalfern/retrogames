@@ -1,8 +1,8 @@
 # SAVE THE FAMILIES — *one room, two verbs*
 
 Slice 1: one room, two verbs. Slice 2: the BLOCKER GLOOM. Slice 3: the
-CARAPACE GLOOM. Slice 4: the TELEPORTER GLOOM. The first slices
-of the shelf's dual-stick horde game, in the spirit of
+CARAPACE GLOOM. Slice 4: the TELEPORTER GLOOM. Slice 5: THE CROWD. The first
+slices of the shelf's dual-stick horde game, in the spirit of
 Robotron: 2084 (Williams, 1982) — **our own cast, our own house, our own
 look**. The mechanics are rebuilt to the classic's bar; the characters, the
 stages and the names are invented here (docs/ART.md: never copy the
@@ -171,6 +171,41 @@ teleports and explodes"*.
   castes eat the whole slate (the founding drifters hit zero) — a lost rescue
   still feeds plain drifters back in through the respawns.
 
+## What slice 5 is — THE CROWD (multi-kin herding)
+
+The room rescued ONE person at a time; the classic's wave is a crowd. Now the
+MARLOW family seats a **crowd**: `kinSeat(round) = min(1+round, 4)` slip in
+through the door — the first at round start, the rest one per `kinReentry`
+breather while the room seats below the crowd AND the round still needs
+saving — and the room clears when `kinQuota(round) = kinSeat(round)` rescues
+land: **rescue the whole seated crowd**.
+
+- **Every kin carries slice 1's law** — wander, and FLEE the nearest GLOOM
+  within `kinFleeR`: the crowd scatters the moment the horde presses and
+  clusters while it doesn't. The panic "!" and the halo ride EVERY kin.
+- **The loss ledger is per-kin**: a GLOOM, your own bolt, or a blinker's ring
+  takes THAT kin — the streak dies, the horde grows by one (capped), and the
+  door seats the replacement after the breather. The ring takes **every** kin
+  inside it, one ledger line each.
+- **The herding play** (the gap's namesake): the crowd is the fuel. Stand
+  between a GLOOM and a kin and the fleeing kin runs to your arms; mass the
+  GLOOM at the cluster and mow them while the crowd scatters outward. Every
+  MARLOW is a line your own ammo must not draw — the issue's tension, scaled
+  by the crowd.
+- **The teleporter's law is unchanged**: it blinks BESIDE the **nearest** kin
+  (the hero when none is in the room), never on top, fuse lit, ring the same.
+- **The bot grew two laws from the crowd** (attract + win proof): blink
+  vigilance — a bomb about to blink lands beside its target kin, so the
+  landing point is a threat **before it exists** (the bot reads `blinkT`);
+  and soft avoidance — the rescue path curves AROUND GLOOM instead of
+  oscillating at the threat boundary into the wall corner. The stress proof
+  rides it live: hold fire, seeds 0-4, zero deaths.
+- **The HUD reads the crowd**: the bottom-right family status carries the
+  count (`HIDDEN ×2`), and AT RISK means ANY kin is under a GLOOM's nose.
+- **The garrison laws stand**: slices 2-4's plans are untouched — round 1
+  reseats (the crowd IS the slice), and the round-1 hash pin retires with the
+  byte-identical era it witnessed.
+
 ## Engine notes
 
 - `sim.js` is **pure and deterministic**: no `Math.random`, no `Date`, no
@@ -214,24 +249,36 @@ teleports and explodes"*.
   The art only READS the fuse (the rings, the flash); the pure-drifter room's
   hash still never moves. DEV benches: the `teleFront(dist)` hook and the
   `BLINK A GLOOM` DebugKit seat.
+- Slice 5's crowd law lives in the sim (`kinList`, `kinSeat`/`kinQuota`, the
+  door's breather cadence) — membership IS aliveness (a kin leaves the list
+  the moment it is rescued or lost; the re-entry timer seats the
+  replacement). The art and the HUD only READ the list. `stateHash` carries
+  every kin's live fields AND `rescuedRound` — the crowd and the quota are
+  the run's truth. DEV hooks: `__stfTest.state().kins` (the crowd's positions)
+  and the DebugKit's quota readout.
 
 ## Verify
 
 ```bash
-npm run savefamiliescheck     # 123 pins: boot, the GLOOM law, the rules,
-                              # the BLOCKER law (garrison plan, front-eaten /
-                              # flank-killed, plated containment), the CARAPACE
-                              # law (garrison ramp, crack-from-four-directions,
-                              # omnidirectional-never-a-plate, the hash watches
-                              # the seal), the TELEPORTER law (garrison ramp,
-                              # the blink beside the kin / the hero and never
-                              # on top, the standstill, the ring by 'blast',
-                              # the MEASURED outrun, the defuse, the hash
-                              # watches the fuse, containment, and the live
-                              # stress — hold fire, the bombs arm, the feet
-                              # outrun them), the ledger, the win proof (seeds
-                              # 0-4), the determinism law and the round-1 hash
-                              # pin — plain Node, no browser
+npm run savefamiliescheck     # 141 pins: boot, the GLOOM law, the rules,
+                              # the CROWD law (the seat ramps 2/3/4 and caps,
+                              # the quota is the whole seated crowd, the
+                              # door's breather seats and resets on a
+                              # departure, the per-kin flee, the ring-takes-
+                              # the-crowd ledger), the BLOCKER law (garrison
+                              # plan, front-eaten / flank-killed, plated
+                              # containment), the CARAPACE law (garrison ramp,
+                              # crack-from-four-directions, omnidirectional-
+                              # never-a-plate, the hash watches the seal), the
+                              # TELEPORTER law (garrison ramp, the blink beside
+                              # the nearest kin / the hero and never on top,
+                              # the standstill, the ring by 'blast', the
+                              # MEASURED outrun, the defuse, the hash watches
+                              # the fuse, containment, and the live stress —
+                              # hold fire, the bombs arm, the feet outrun
+                              # them), the ledger, the win proof (seeds 0-4),
+                              # the determinism law and the round-1 hash pin —
+                              # plain Node, no browser
 CONTRACT_ONLY=save-the-families npm run contractcheck   # the __game contract
 ```
 
@@ -247,19 +294,20 @@ it is green again. Slice 4: flipping the standstill (`e.tg > 0` → `e.tg < 0`
 — a fused bomb that keeps drifting) turns exactly the fifteen fuse-law pins
 red (108/15) — the stress seeds die with it, because a drifting bomb catches
 the family — the plan, blink, containment and round-1 hash pins stand;
-restored, it is green again.
+restored, it is green again. Slice 5: pinning the quota check
+(`rescuedRound >= kinQuota` → `>= 99` — the room never clears) turns ten pins
+red — the rescue/quota law and everything downstream of round progression
+(the stress and win proofs die with it, because no round ever deepens);
+restored, 141/141 green again.
 
 ## Honest gaps (the issue's remaining laws — one slice each)
 
-1. **A family worth herding** — the game rescues ONE person at a time; the
-   classic's wave is a crowd of humanoids, and the herding play (mass the
-   GLOOM, then mow) needs the crowd. Multi-kin rooms are the next slice.
-2. **GLOOM reactions** — the classic's horde presses and scatters around a
+1. **GLOOM reactions** — the classic's horde presses and scatters around a
    confident hero; the GLOOM is blind to you (its law is the drift).
    Threat-aware movement (and the herding it enables) is a gap.
-3. **The house beyond the room** — the original's signature look is the
+2. **The house beyond the room** — the original's signature look is the
    split view of the arena; our room is one screen. Doors onward (a house
    with rooms behind it, or a second viewport on the horde) are a look gap.
-4. **Per-member flavor** — the roster rotates palettes and lines, but each
+3. **Per-member flavor** — the roster rotates palettes and lines, but each
    family member could carry a small habit (the KID bolts for the door, GRAN
    hides) — readability of WHO is at risk is a feel gap.

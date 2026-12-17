@@ -4,11 +4,12 @@
 // the issue's law: the autopilot attract proves a room can be cleared.
 //
 // The doctrine: protect the family first, shoot second.
-//   * move: away from any GLOOM within 30px (survive), else toward the kin
-//     (the rescue is the room).
-//   * fire: the GLOOM nearest the KIN within 110px — never a shot that passes
-//     near the family (our own ammo kills them, so the bot holds fire when the
-//     line of fire crosses them, and never fires with the kin at its feet).
+//   * move: away from any GLOOM within 30px (survive), else toward the
+//     NEAREST kin (slice 5's crowd — the rescue pull is the closest family).
+//   * fire: the GLOOM nearest the family within 110px — never a shot that
+//     passes near ANY of them (our own ammo kills them, so the bot holds fire
+//     when the line of fire crosses the crowd, and never fires with a kin at
+//     its feet).
 //   * the plate (slice 2): a BLOCKER facing us EATS the bolt — the bot never
 //     fires at a facing plate (direction-dot test, the sim's own law). When a
 //     plated GLOOM is the only thing guarding the family, it ORBITS: a tangent
@@ -71,18 +72,32 @@ export function botPad(gs) {
     const out = { mx: 0, my: 0, fx: 0, fy: 0, fire: false }
     if (gs.phase === 'over') return out
 
-    const kin = gs.kin
-    const kinAlive = !!(kin && kin.alive)
+    // the crowd (slice 5): the NEAREST MARLOW is the rescue pull; every kin
+    // is a line the bot must not draw and a family it protects.
+    let kin = null, kd = Infinity
+    for (const k of gs.kinList) {
+        const d = dist(k, p)
+        if (d < kd) { kd = d; kin = k }
+    }
+    const kinAlive = !!kin
 
     // --- the shot: the GLOOM nearest the family, if the line is clean ---------
     let target = null, tScore = Infinity
     let blocked = null, bScore = Infinity   // a plated GLOOM whose plate faces us
     if (kinAlive) {
         for (const e of gs.horde) {
-            const dk = dist(e, kin)
+            let dk = Infinity
+            for (const k of gs.kinList) {
+                const d = dist(e, k)
+                if (d < dk) dk = d
+            }
             if (dk > 110) continue
-            // a shot across the family is a killed family: hold fire
-            if (segDist(kin, p, e) < 12) continue
+            // a shot across ANY family is a killed family: hold fire
+            let across = false
+            for (const k of gs.kinList) {
+                if (segDist(k, p, e) < 12) { across = true; break }
+            }
+            if (across) continue
             // a shot at the plate is an eaten bolt: hold fire, orbit instead
             if (e.kind === 'blocker' && plateFacing(p, e) < PLATE_MARGIN) {
                 if (dk < bScore) { bScore = dk; blocked = e }
@@ -107,7 +122,7 @@ export function botPad(gs) {
         }
     }
     // never fire with the family at the bot's feet (the bolt spawns 7px out)
-    if (target && kinAlive && dist(kin, p) < 16) target = null
+    if (target && kinAlive && kd < 16) target = null
     if (target) {
         const dx = target.x - p.x, dy = target.y - p.y
         const l = Math.hypot(dx, dy) || 1
@@ -124,20 +139,50 @@ export function botPad(gs) {
         const d = dist(e, p)
         if (d < ringReach(e) && d < td) { td = d; threat = e }
     }
+    // blink vigilance (slice 5's crowd): a bomb about to blink lands BESIDE
+    // its target kin — the bot chasing that kin is caught at point-blank when
+    // it lands on them. The landing point is a threat before it exists: the
+    // sim's own target rule (nearest kin, the hero when none) says where.
+    for (const e of gs.horde) {
+        if (e.kind !== 'teleporter' || e.tg > 0 || e.blinkT > 12) continue
+        let t = null, tdd = Infinity
+        for (const k of gs.kinList) {
+            const d = Math.hypot(k.x - e.x, k.y - e.y)
+            if (d < tdd) { tdd = d; t = k }
+        }
+        const ghost = t || gs.player
+        const d = dist(ghost, p)
+        if (d < CFG.blastR + 12 && d < td) { td = d; threat = ghost }
+    }
     if (threat) {
         // flee the GLOOM, biased along the wall-free axis so corners don't trap it
         let ax = p.x - threat.x, ay = p.y - threat.y
         const al = Math.hypot(ax, ay) || 1
         ax /= al; ay /= al
-        // if fleeing pins us against a wall, slide along it instead
-        if ((ax < 0 && p.x < AX0 + 24) || (ax > 0 && p.x > AX1 - 24)) ay += (p.y < (AY0 + AY1) / 2 ? 1 : -1) * 0.8
-        if ((ay < 0 && p.y < AY0 + 24) || (ay > 0 && p.y > AY1 - 24)) ax += (p.x < (AX0 + AX1) / 2 ? 1 : -1) * 0.8
+        // if fleeing pins us against a wall, slide along it instead — away from
+        // the threat's own row, so the slide never walks back into its reach
+        if ((ax < 0 && p.x < AX0 + 24) || (ax > 0 && p.x > AX1 - 24)) ay += (p.y < threat.y ? -1 : 1) * 0.8
+        if ((ay < 0 && p.y < AY0 + 24) || (ay > 0 && p.y > AY1 - 24)) ax += (p.x < threat.x ? -1 : 1) * 0.8
         const l = Math.hypot(ax, ay) || 1
         out.mx = ax / l; out.my = ay / l
     } else if (kinAlive) {
         const dx = kin.x - p.x, dy = kin.y - p.y
         const l = Math.hypot(dx, dy) || 1
         out.mx = dx / l; out.my = dy / l
+        // soft avoidance (slice 5's crowd): the path to the kin curves AROUND
+        // GLOOM in the way — the rescue never walks through a reach, which is
+        // what turned the old chase into a boundary oscillation that drifted
+        // the bot into the wall corner.
+        for (const e of gs.horde) {
+            const d = dist(e, p)
+            const reach = ringReach(e) + 14
+            if (d >= reach || d < 0.01) continue
+            const w = 0.9 * (reach - d) / reach
+            out.mx += ((p.x - e.x) / d) * w
+            out.my += ((p.y - e.y) / d) * w
+        }
+        const al = Math.hypot(out.mx, out.my) || 1
+        out.mx /= al; out.my /= al
         // the orbit: a plated GLOOM guards the family and nothing else is
         // shootable — swing around its plate (the tangent, on the side with
         // room) until the flank opens. A soft blend: the kin stays the pull.

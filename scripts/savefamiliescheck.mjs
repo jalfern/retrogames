@@ -65,12 +65,23 @@ const ok = (cond, msg) => {
 }
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
 
+// slice 5 bench helpers: park ONE kin of the crowd at a spot (the bench's
+// subject, frozen so the door cannot grow the crowd under the test), or
+// empty the room of family entirely.
+const parkKin = (gs, x, y) => {
+    gs.kinList.length = 0
+    gs.kinList.push({ who: 0, x, y, dx: 0, dy: 0, turnT: 99999, panic: 0 })
+    gs.reentryT = 99999
+}
+const noKin = (gs) => { gs.kinList.length = 0; gs.reentryT = 99999 }
+
 // ------------------------------------------------------------------ boot ----
 {
     const gs = makeGame(0)
     ok(gs.tick === 0 && gs.phase === 'play' && !gs.end, 'boot: a fresh room opens in play')
     ok(gs.lives === CFG.lives && gs.lives === 3, 'boot: three lives')
-    ok(gs.kin && gs.kin.alive, 'boot: one family member is in the room')
+    ok(gs.kinList.length === 1 && gs.kinList[0].panic === 0, 'boot: the crowd\'s first MARLOW is in the room')
+    ok(gs.rescuedRound === 0 && CFG.kinQuota(1) === 2, 'boot: round 1 needs two rescues — the quota is the seat')
     ok(gs.horde.length === CFG.roundHorde(1) && gs.horde.length === 2, 'boot: the round-1 garrison is 2 GLOOM')
     const p = gs.player
     ok(p.x > AX0 && p.x < AX1 && p.y > AY0 && p.y < AY1, 'boot: the hero is inside the walls')
@@ -118,27 +129,38 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
 
 // ------------------------------------------------------------------ rules ----
 {
-    // touch = rescue: the score, the streak, the clear, the next round
+    // touch = rescue (slice 5): the score, the streak — and the QUOTA: round 1
+    // seats 2, so one rescue does NOT clear the room; the whole seated crowd
+    // does. The banner ends in round 2, which reseats.
     const gs = makeGame(2)
     gs.hordeMax = 0; gs.horde.length = 0
-    const kin = gs.kin
+    const kin = gs.kinList[0]
     gs.player.x = kin.x; gs.player.y = kin.y
     step(gs, {})
     const rescueEv = gs.events.find((e) => e.k === 'rescue')
-    ok(!!rescueEv, 'rescue: touching the family member saves them')
+    ok(!!rescueEv, 'rescue: touching a family member saves them')
     ok(gs.score === CFG.rescuePts * 1, 'rescue: pays 100 × the multiplier at payout')
-    ok(gs.mult === 2 && gs.rescued === 1, 'rescue: the streak climbs to ×2')
-    ok(gs.phase === 'clear', 'rescue: the room clears')
+    ok(gs.mult === 2 && gs.rescued === 1 && gs.rescuedRound === 1, 'rescue: the streak climbs to ×2, the quota climbs')
+    ok(gs.phase === 'play', 'rescue: one of two is not the room cleared — the crowd keeps the room')
+    // the hero steps away; the door seats the replacement after the breather
+    gs.player.x = AX0 + 12; gs.player.y = AY0 + 12
+    for (let t = 0; t < CFG.kinReentry + 1; t++) step(gs, {})
+    ok(gs.kinList.length === 1, 'rescue: the door seats the replacement after the breather')
+    const kin2 = gs.kinList[0]
+    gs.player.x = kin2.x; gs.player.y = kin2.y
+    step(gs, {})
+    ok(gs.rescuedRound === 2 && gs.phase === 'clear', 'rescue: the whole seated crowd clears the room')
     for (let t = 0; t < CFG.clearBanner; t++) step(gs, {})
     ok(gs.round === 2 && gs.phase === 'play', 'rescue: the banner ends in round 2')
     ok(gs.horde.length === CFG.roundHorde(2) && gs.horde.length === 3, 'rescue: round 2 garrisons 3 GLOOM')
-    ok(gs.kin && gs.kin.alive, 'rescue: the next family member is already at the door')
+    ok(gs.rescuedRound === 0 && gs.kinList.length === 1, 'rescue: round 2 reseats the crowd, the quota resets')
 }
 {
-    // a GLOOM that reaches the family loses them — the flash, the streak, the growth
+    // a GLOOM that reaches the family loses THAT kin — the flash, the streak,
+    // the growth; the door seats the replacement after the breather
     const gs = makeGame(3)
     gs.player.x = AX0 + 12; gs.player.y = AY0 + 12 // park the hero far away
-    const kin = gs.kin
+    const kin = gs.kinList[0]
     const maxBefore = gs.hordeMax
     gs.horde[0].x = kin.x; gs.horde[0].y = kin.y
     gs.mult = 4
@@ -147,17 +169,19 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
     ok(!!lostEv && lostEv.by === 'horde', 'kin lost: a GLOOM that reaches them takes them')
     ok(gs.mult === 1, 'kin lost: the streak dies')
     ok(gs.lost === 1 && gs.hordeMax === maxBefore + 1, 'kin lost: the horde grows by one')
-    ok(!gs.kin.alive, 'kin lost: they are gone from the room')
+    ok(gs.kinList.length === 0, 'kin lost: they are gone from the room')
+    gs.horde.length = 0; gs.hordeMax = 0 // the breather witnesses the door alone
     for (let t = 0; t < CFG.kinReentry; t++) step(gs, {})
-    ok(gs.kin.alive, 'kin lost: another slips in through the door after the breather')
+    ok(gs.kinList.length === 1, 'kin lost: another slips in through the door after the breather')
 }
 {
-    // YOUR OWN AMMO kills the rescuers — the issue's named tension
+    // YOUR OWN AMMO kills the rescuers — the issue's named tension (the crowd
+    // scales it: every MARLOW is a line you must not draw)
     const gs = makeGame(4)
     gs.hordeMax = 0; gs.horde.length = 0
-    const kin = gs.kin
+    parkKin(gs, 200, 120)
     // the hero stands left of the family member and fires right through them
-    gs.player.x = kin.x - 40; gs.player.y = kin.y
+    gs.player.x = 160; gs.player.y = 120
     gs.player.face.dx = 1; gs.player.face.dy = 0
     let lost = null
     for (let t = 0; t < 40 && !lost; t++) {
@@ -166,6 +190,7 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
     }
     ok(!!lost && lost.by === 'bullet', 'kin lost: the hero\'s own bolt kills the rescuer')
     ok(gs.mult === 1 && gs.lost === 1, 'kin lost: by bullet the streak dies the same')
+    ok(gs.kinList.length === 0, 'kin lost: the bolt empties the seat')
 }
 {
     // a GLOOM that reaches the hero costs a life; zero is game over
@@ -199,6 +224,74 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
     ok(shots === 4, `fire cadence: 4 bolts in 30 held ticks (got ${shots})`)
 }
 
+// ------------------------------------------------------------- the crowd ----
+{
+    // the seat law (slice 5): kinSeat(round) = min(1+round, 4) — the room
+    // seats a CROWD, and the quota is the whole seated crowd.
+    ok(CFG.kinSeat(1) === 2 && CFG.kinSeat(2) === 3 && CFG.kinSeat(3) === 4
+        && CFG.kinSeat(4) === 4 && CFG.kinSeat(9) === 4,
+        'crowd: the seat ramps 2, 3, 4 and caps at 4')
+    ok(CFG.kinQuota(1) === 2 && CFG.kinQuota(3) === 4 && CFG.kinQuota(9) === 4,
+        'crowd: the quota is the whole seated crowd — rescue them all and the room clears')
+    const gs = makeGame(8)
+    gs.hordeMax = 0; gs.horde.length = 0
+    ok(gs.kinList.length === 1, 'crowd: the first MARLOW is already in at round start')
+    for (let t = 0; t < CFG.kinReentry; t++) step(gs, {})
+    ok(gs.kinList.length === 2, 'crowd: the breather seats the second')
+    for (let t = 0; t < 2 * CFG.kinReentry; t++) step(gs, {})
+    ok(gs.kinList.length === 2, 'crowd: the seat holds — no over-seating')
+}
+{
+    // the door law: the breather counts down while the room seats below the
+    // crowd AND the round still needs saving; a departure resets it.
+    const gs = makeGame(12)
+    gs.hordeMax = 0; gs.horde.length = 0
+    ok(gs.reentryT === CFG.kinReentry, 'door: round start — the breather is running')
+    for (let t = 0; t < CFG.kinReentry - 1; t++) step(gs, {})
+    ok(gs.kinList.length === 1, 'door: the breather is a breather — not yet')
+    step(gs, {})
+    ok(gs.kinList.length === 2, 'door: the breather ends in a slip-in')
+    const kin = gs.kinList[0]
+    gs.player.x = kin.x; gs.player.y = kin.y
+    step(gs, {})
+    ok(gs.kinList.length === 1 && gs.rescuedRound === 1 && gs.reentryT === CFG.kinReentry,
+        'door: a rescue empties a seat and resets the breather')
+}
+{
+    // the per-kin flee law: the crowd shares slice 1's law — the kin nearest a
+    // GLOOM flees it; the others wander on. Both parked (frozen): only the
+    // one under threat may move.
+    const gs = makeGame(9)
+    gs.hordeMax = 0; gs.horde.length = 0
+    gs.kinList.length = 0
+    gs.kinList.push({ who: 0, x: 160, y: 120, dx: 0, dy: 0, turnT: 99999, panic: 0 })
+    gs.kinList.push({ who: 1, x: 260, y: 200, dx: 0, dy: 0, turnT: 99999, panic: 0 })
+    gs.reentryT = 99999
+    gs.player.x = AX0 + 14; gs.player.y = AY0 + 14
+    gs.horde.push({ x: 160, y: 80, dx: 0, dy: 0, turnT: 99999, walk: 0 })  // 40px above kin A
+    step(gs, {})
+    const a = gs.kinList.find((k) => k.who === 0), b = gs.kinList.find((k) => k.who === 1)
+    ok(!!a && a.panic === 12 && a.y > 120, 'crowd: the kin nearest the GLOOM flees it — panic lit, away it runs')
+    ok(!!b && b.x === 260 && b.y === 200 && b.panic === 0, 'crowd: the far kin stands — the law rides each one alone')
+}
+{
+    // the ring takes the WHOLE crowd inside it — one ledger line per kin, the
+    // streak dies once, the horde grows per loss.
+    const gs = makeGame(10)
+    gs.hordeMax = 0; gs.horde.length = 0
+    gs.kinList.length = 0
+    gs.kinList.push({ who: 0, x: 150, y: 120, dx: 0, dy: 0, turnT: 99999, panic: 0 })
+    gs.kinList.push({ who: 1, x: 170, y: 120, dx: 0, dy: 0, turnT: 99999, panic: 0 })
+    gs.reentryT = 99999
+    gs.player.x = AX0 + 14; gs.player.y = AY0 + 14
+    gs.horde.push({ x: 160, y: 120, dx: 0, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: 1 })
+    step(gs, {})
+    ok(gs.events.filter((e) => e.k === 'kinLost').length === 2 && gs.lost === 2,
+        'crowd: the ring takes every kin inside it — two ledger lines')
+    ok(gs.kinList.length === 0 && gs.mult === 1, 'crowd: the blast empties the seat, the streak dies')
+    ok(gs.hordeMax === 2, 'crowd: the horde grows per loss — the capped ledger')
+}
+
 // --------------------------------------------------------------- blocker ----
 {
     // the garrison plan: round 1 is the pure-drifter room; from round 2 the
@@ -224,7 +317,7 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
         const gs = makeGame(21)
         gs.hordeMax = 0; gs.horde.length = 0; gs.bullets.length = 0
         gs.horde.push({ x: 160, y: 120, dx: fdx, dy: fdy, turnT: 99999, walk: 0, kind: 'blocker' })
-        gs.kin.x = AX0 + 10; gs.kin.y = AY0 + 10
+        parkKin(gs, AX0 + 10, AY0 + 10)
         gs.player.x = AX0 + 14; gs.player.y = AY1 - 14
         return gs
     }
@@ -301,7 +394,7 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
         const gs = makeGame(22)
         gs.hordeMax = 0; gs.horde.length = 0; gs.bullets.length = 0
         gs.horde.push({ x: 160, y: 120, dx: 1, dy: 0, turnT: 99999, walk: 0, kind: 'carapace', cracked: false })
-        gs.kin.x = AX0 + 10; gs.kin.y = AY0 + 10
+        parkKin(gs, AX0 + 10, AY0 + 10)
         gs.player.x = AX0 + 14; gs.player.y = AY1 - 14
         return gs
     }
@@ -335,7 +428,7 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
     const gs = makeGame(23)
     gs.hordeMax = 0; gs.horde.length = 0; gs.bullets.length = 0
     gs.horde.push({ x: 160, y: 120, dx: 1, dy: 0, turnT: 99999, walk: 0, kind: 'carapace', cracked: false })
-    gs.kin.x = AX0 + 10; gs.kin.y = AY0 + 10
+    parkKin(gs, AX0 + 10, AY0 + 10)
     gs.player.x = AX0 + 14; gs.player.y = AY1 - 14
     const hSealed = stateHash(gs)
     gs.bullets.push({ x: 166, y: 120, dx: -1, dy: 0, t: 0 })
@@ -362,13 +455,15 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
     ok(gs.horde.some((e) => e.kind === 'carapace'), 'carapace: the round-3 garrison carries the shell')
 }
 {
-    // round 1 is byte-identical to slice 1 — the pin was taken from the
-    // slice-1 sim (seed 0, 120 idle ticks): slice 2 may not touch the
-    // pure-drifter room, its hash or its law
+    // round 1 reseats in slice 5 — the crowd IS the slice, so the old
+    // byte-identical pin retires; this pin (taken from the crowd-era sim,
+    // seed 0, 120 idle ticks) witnesses the pure-drifter room's determinism
+    // from slice 5 on: the garrison is still drifters-only, the room still
+    // hashes clean.
     const gs = makeGame(0)
     for (let t = 0; t < 120; t++) step(gs, {})
-    ok(gs.round === 1 && stateHash(gs) === 201517950,
-        'determinism: the round-1 hash pin holds — slice 2 left the pure-drifter room byte-identical')
+    ok(gs.round === 1 && gs.kinList.length === 2 && stateHash(gs) === 3744413593,
+        'determinism: the round-1 hash pin holds — the crowd-era pure-drifter room')
 }
 
 // ------------------------------------------------------------- teleporter ----
@@ -397,10 +492,10 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
     // the wind-up is lit.
     const gs = makeGame(41)
     gs.hordeMax = 0; gs.horde.length = 0; gs.bullets.length = 0
-    gs.kin.x = 160; gs.kin.y = 120; gs.kin.dx = 0; gs.kin.dy = 0; gs.kin.turnT = 99999
+    parkKin(gs, 160, 120)
     gs.player.x = AX0 + 14; gs.player.y = AY1 - 14
     gs.horde.push({ x: 60, y: 60, dx: 1, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: 0, blinkT: 1 })
-    const kx = gs.kin.x, ky = gs.kin.y
+    const kx = 160, ky = 120
     step(gs, {})
     const blink = gs.events.find((e) => e.k === 'blink')
     const e = gs.horde[0]
@@ -415,7 +510,7 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
     // in the law ("beside the family (or the hero)"), at exactly blinkDist.
     const gs = makeGame(42)
     gs.hordeMax = 0; gs.horde.length = 0
-    gs.kin.alive = false; gs.reentryT = 99999   // nobody to protect this tick
+    noKin(gs)   // nobody to protect this tick
     gs.player.x = 160; gs.player.y = 120
     gs.horde.push({ x: 60, y: 60, dx: 1, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: 0, blinkT: 1 })
     step(gs, {})
@@ -429,7 +524,7 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
     // the fuse counts down one tick per step.
     const gs = makeGame(43)
     gs.hordeMax = 0; gs.horde.length = 0
-    gs.kin.x = 160; gs.kin.y = 120; gs.kin.dx = 0; gs.kin.dy = 0; gs.kin.turnT = 99999
+    parkKin(gs, 160, 120)
     gs.player.x = AX0 + 14; gs.player.y = AY1 - 14
     gs.horde.push({ x: 60, y: 60, dx: 1, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: 0, blinkT: 1 })
     step(gs, {})
@@ -450,9 +545,9 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
     // wall (fleeing into it) make the geometry deterministic.
     const gs = makeGame(44)
     gs.hordeMax = 0; gs.horde.length = 0
-    gs.kin.x = AX0 + CFG.kinR; gs.kin.y = 120; gs.kin.dx = -1; gs.kin.dy = 0; gs.kin.turnT = 99999
+    parkKin(gs, AX0 + CFG.kinR, 120)
     gs.player.x = AX1 - 14; gs.player.y = AY0 + 14
-    gs.horde.push({ x: gs.kin.x + CFG.blinkDist, y: 120, dx: 0, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: 1 })
+    gs.horde.push({ x: AX0 + CFG.kinR + CFG.blinkDist, y: 120, dx: 0, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: 1 })
     step(gs, {})
     const lost = gs.events.find((e) => e.k === 'kinLost')
     ok(!!gs.events.find((e) => e.k === 'boom') && !!lost && lost.by === 'blast', 'teleporter: kin inside the ring are lost — by blast')
@@ -467,7 +562,7 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
     const mk = (hx) => {
         const gs = makeGame(45)
         gs.hordeMax = 0; gs.horde.length = 0
-        gs.kin.x = AX0 + CFG.kinR; gs.kin.y = AY0 + CFG.kinR; gs.kin.turnT = 99999 // cornered, far away
+        parkKin(gs, AX0 + CFG.kinR, AY0 + CFG.kinR) // cornered, far away
         gs.player.x = hx; gs.player.y = 120
         gs.horde.push({ x: 160, y: 120, dx: 0, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: 1 })
         return gs
@@ -484,7 +579,7 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
         step(gs, {})
         ok(!!gs.events.find((e) => e.k === 'boom') && !gs.events.find((e) => e.k === 'death') && gs.lives === 3,
             'teleporter: outside the ring the blast is a lesson — no life')
-        ok(gs.kin.alive && gs.lost === 0, 'teleporter: kin outside the ring stand')
+        ok(gs.kinList.length === 1 && gs.lost === 0, 'teleporter: kin outside the ring stand')
     }
 }
 {
@@ -493,7 +588,7 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
     // player can outrun").
     const gs = makeGame(46)
     gs.hordeMax = 0; gs.horde.length = 0
-    gs.kin.alive = false; gs.reentryT = 99999
+    noKin(gs)
     gs.player.x = 176; gs.player.y = 120   // 16px from the heart — inside the ring
     gs.horde.push({ x: 160, y: 120, dx: 0, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: CFG.telegraphTicks })
     for (let t = 0; t < CFG.telegraphTicks; t++) step(gs, { mx: 1, my: 0 })
@@ -505,7 +600,7 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
     // never does. The bolt is the answer.
     const gs = makeGame(47)
     gs.hordeMax = 0; gs.horde.length = 0
-    gs.kin.x = AX0 + CFG.kinR; gs.kin.y = AY0 + CFG.kinR; gs.kin.turnT = 99999
+    parkKin(gs, AX0 + CFG.kinR, AY0 + CFG.kinR)
     gs.player.x = 126; gs.player.y = 120   // 34px left of the heart
     gs.horde.push({ x: 160, y: 120, dx: 0, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: CFG.telegraphTicks })
     let killed = false, boomed = false
@@ -522,7 +617,7 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps
     // the ring is coming is the run's truth, not sight.
     const gs = makeGame(48)
     gs.hordeMax = 0; gs.horde.length = 0
-    gs.kin.x = 160; gs.kin.y = 120; gs.kin.dx = 0; gs.kin.dy = 0; gs.kin.turnT = 99999
+    parkKin(gs, 160, 120)
     gs.player.x = AX0 + 14; gs.player.y = AY1 - 14
     gs.horde.push({ x: 60, y: 60, dx: 1, dy: 0, turnT: 99999, walk: 0, kind: 'teleporter', tg: 0, blinkT: 1 })
     const hDrift = stateHash(gs)

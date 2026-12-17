@@ -43,6 +43,20 @@
 // it at any time: a mid-fuse kill is the DEFUSE. The fuse rides the hash
 // (`,T0,<blinkT>` / `,T1,<tg>`): whether the ring is coming is the run's
 // truth, not sight. Rounds 1-3 stay exactly as slice 3 left them.
+//
+// Slice 5 — THE CROWD (README gap 1, MULTI-KIN HERDING): the room seats a
+// CROWD of family, not one. kinSeat(round) = min(1+round, 4) MARLOWs slip
+// in through the door — the first at round start, the rest one per
+// kinReentry breather while the room seats below the crowd AND the round
+// still needs saving (kinQuota(round) = kinSeat(round): rescue the whole
+// seated crowd and the room clears). Slice 1's wander+flee law rides EVERY
+// kin; touch = rescue (+100 × mult, the streak climbs); GLOOM, bolt or ring
+// takes THAT kin (the streak dies, the horde grows, the door sends a
+// replacement after the breather). The teleporter blinks beside the NEAREST
+// kin (the hero when none is in the room). The crowd is the herding play's
+// fuel: stand between a GLOOM and a kin and the fleeing kin runs to your
+// arms; mass the GLOOM and mow while the crowd scatters. The garrison laws
+// (slices 2-4) are untouched — round 1 reseats, that is the slice.
 
 export const VIEW_W = 320
 export const VIEW_H = 240
@@ -57,6 +71,8 @@ export const CFG = {
     playerR: 5, kinR: 4, hordeR: 5, bulletR: 2,
     playerSpeed: 2.1,
     kinWander: 0.55, kinFlee: 1.2, kinFleeR: 52,
+    kinSeat: (round) => Math.min(1 + round, 4),   // slice 5: the crowd the room seats
+    kinQuota: (round) => Math.min(1 + round, 4),  // rescues that clear the room — the whole seated crowd
     hordeBase: 0.85, hordeStep: 0.06, hordeSpeedCap: 1.25,
     bulletSpeed: 6.5, fireEvery: 9, bulletLife: 200,
     invuln: 90,
@@ -124,31 +140,35 @@ function clampArena(e, r) {
     if (e.y > AY1 - r) { e.y = AY1 - r; if (e.dy !== undefined) e.dy = -Math.abs(e.dy) }
 }
 
-// Spawn a point at least minP from the player and minK from the kin, on a
-// seeded border-leaning spot inside the arena.
+// Spawn a point at least minP from the player and minK from EVERY kin (the
+// crowd shares the law), on a seeded border-leaning spot inside the arena.
 function spawnPoint(gs, minP, minK) {
     for (let tries = 0; tries < 40; tries++) {
         const x = AX0 + 14 + lcg(gs.rng) * (AX1 - AX0 - 28)
         const y = AY0 + 14 + lcg(gs.rng) * (AY1 - AY0 - 28)
         if (Math.hypot(x - gs.player.x, y - gs.player.y) >= minP
-            && (!gs.kin || !gs.kin.alive || Math.hypot(x - gs.kin.x, y - gs.kin.y) >= minK)) {
+            && gs.kinList.every((kin) => Math.hypot(x - kin.x, y - kin.y) >= minK)) {
             return { x, y }
         }
     }
     return { x: AX0 + 20, y: AY0 + 20 }
 }
 
+// The crowd slips in through the door — the door is where the room answers.
+// Membership IS aliveness: a kin leaves the list the moment it is rescued or
+// lost (the re-entry timer seats the replacement). Each slip-in takes the
+// next roster slot (kinSerial), so a crowd reads as distinct family.
 function spawnKin(gs) {
-    // They slip in through the door — the door is where the room answers.
     const off = (lcg(gs.rng) * 2 - 1) * (DOOR.half - 4)
-    gs.kin = {
-        who: gs.rescued % FAMILY.length,
+    const kin = {
+        who: gs.kinSerial++ % FAMILY.length,
         x: AX1 - 12, y: DOOR.y + off,
         dx: -1, dy: 0,
         turnT: 70 + Math.floor(lcg(gs.rng) * 60),
-        alive: true, panic: 0,
+        panic: 0,
     }
-    gs.events.push({ k: 'reenter', x: gs.kin.x, y: gs.kin.y, who: gs.kin.who })
+    gs.kinList.push(kin)
+    gs.events.push({ k: 'reenter', x: kin.x, y: kin.y, who: kin.who })
 }
 
 function spawnHorde(gs, kind) {
@@ -188,13 +208,17 @@ export function makeGame(seed = 0) {
         hordeMax: CFG.roundHorde(1),
         spawnT: CFG.spawnEvery, reentryT: 0,
         player: { x: (AX0 + AX1) / 2, y: (AY0 + AY1) / 2, face: { dx: 1, dy: 0 }, cool: 0, invuln: 0 },
-        kin: null,
+        kinList: [],
+        rescuedRound: 0,
+        kinSerial: 0,
         horde: [],
         bullets: [],
         events: [],
         end: false,
     }
+    // the crowd's first seat is already in — the rest slip in on the breather
     spawnKin(gs)
+    gs.reentryT = CFG.kinReentry
     const plan = garrisonPlan(gs.round)
     for (let i = 0; i < plan.total; i++) spawnHorde(gs)
     return gs
@@ -207,7 +231,12 @@ export function nextRound(gs) {
     gs.hordeMax = CFG.roundHorde(gs.round)
     gs.spawnT = CFG.spawnEvery
     gs.phase = 'play'
+    // the new round reseats the crowd: the quota resets, the first MARLOW is
+    // already in, the door starts the breather cadence for the rest
+    gs.kinList.length = 0
+    gs.rescuedRound = 0
     spawnKin(gs)
+    gs.reentryT = CFG.kinReentry
     // drifters first, the plated ones after, the blinkers last — the garrison's
     // shape is the plan. From round 4 the castes eat the whole slate (drifters
     // can hit zero); a lost rescue still feeds plain drifters back in through
@@ -221,25 +250,35 @@ export function nextRound(gs) {
     gs.events.push({ k: 'round', round: gs.round })
 }
 
-function loseKin(gs, x, y, by) {
-    gs.kin.alive = false
+// A kin leaves the crowd — the slot empties and the door schedules the
+// replacement (the breather). The ledger is the same for every cause: the
+// streak dies, the lost count climbs, the horde grows by one (capped).
+function loseKin(gs, kin, by) {
+    const i = gs.kinList.indexOf(kin)
+    if (i >= 0) gs.kinList.splice(i, 1)
     gs.mult = 1
     gs.lost += 1
     gs.hordeMax = Math.min(gs.hordeMax + 1, CFG.lostHordeCap)
     gs.reentryT = CFG.kinReentry
-    gs.events.push({ k: 'kinLost', x, y, by })
+    gs.events.push({ k: 'kinLost', x: kin.x, y: kin.y, by })
 }
 
-// THE BLINK (slice 4): the teleporter repositions BESIDE its target — the kin
-// when someone is at the door, the hero when nobody is — and lights its fuse.
-// The landing is never on top of the target (contact would skip the telegraph:
-// the law is the RING, not the touch). Seeded angles first; a cornered target
-// falls back to the room-center direction, which is always inside the arena
-// and always at blinkDist — the guarantee holds unconditionally.
+// THE BLINK (slice 4): the teleporter repositions BESIDE its target — the
+// NEAREST kin of the crowd (slice 5) when the family is in the room, the hero
+// when nobody is — and lights its fuse. The landing is never on top of the
+// target (contact would skip the telegraph: the law is the RING, not the
+// touch). Seeded angles first; a cornered target falls back to the
+// room-center direction, which is always inside the arena and always at
+// blinkDist — the guarantee holds unconditionally.
 function blinkTo(gs, e) {
     const fromX = e.x, fromY = e.y
-    const isKin = !!(gs.kin && gs.kin.alive)
-    const t = isKin ? gs.kin : gs.player
+    let t = null, td = Infinity
+    for (const kin of gs.kinList) {
+        const d = Math.hypot(kin.x - e.x, kin.y - e.y)
+        if (d < td) { td = d; t = kin }
+    }
+    const isKin = !!t
+    if (!t) t = gs.player
     const minD = CFG.hordeR + (isKin ? CFG.kinR : CFG.playerR) + 2
     let bx = 0, by = 0, found = false
     for (let i = 0; i < 8 && !found; i++) {
@@ -264,17 +303,19 @@ function blinkTo(gs, e) {
     gs.events.push({ k: 'fuse', x: bx, y: by })
 }
 
-// THE RING (slice 4): the fuse runs out. Kin inside it are lost — by 'blast',
-// the same ledger as any loss; the hero inside it (unprotected) pays a life
-// through the death path. Other GLOOM stand: the blast is the GLOOM's against
-// the family and YOU, never a horde weapon. The teleporter SURVIVES its own
-// ring and starts the cadence over — the bomb is a persistent hazard, and one
-// bolt is still the answer.
+// THE RING (slice 4): the fuse runs out. EVERY kin inside the crowd's ring is
+// lost — by 'blast', the same ledger as any loss, one after another; the hero
+// inside it (unprotected) pays a life through the death path. Other GLOOM
+// stand: the blast is the GLOOM's against the family and YOU, never a horde
+// weapon. The teleporter SURVIVES its own ring and starts the cadence over —
+// the bomb is a persistent hazard, and one bolt is still the answer.
 function detonate(gs, e) {
     gs.events.push({ k: 'boom', x: e.x, y: e.y, r: CFG.blastR })
-    const kin = gs.kin
-    if (kin && kin.alive && Math.hypot(kin.x - e.x, kin.y - e.y) < CFG.blastR) {
-        loseKin(gs, kin.x, kin.y, 'blast')
+    for (let j = gs.kinList.length - 1; j >= 0; j--) {
+        const kin = gs.kinList[j]
+        if (Math.hypot(kin.x - e.x, kin.y - e.y) < CFG.blastR) {
+            loseKin(gs, kin, 'blast')
+        }
     }
     const p = gs.player
     if (p.invuln <= 0 && Math.hypot(p.x - e.x, p.y - e.y) < CFG.blastR) {
@@ -342,6 +383,16 @@ export function step(gs, inp = {}) {
         if (gs.spawnT <= 0) { spawnHorde(gs); gs.spawnT = CFG.spawnEvery }
     }
 
+    // --- the door: the crowd keeps seating while the room needs saving -------
+    // (slice 5) Below the seat AND under the quota, the breather counts down
+    // and the next MARLOW slips in; a departure resets the breather, so the
+    // replacement always lands after kinReentry ticks — the same law the lone
+    // kin had, now the crowd's.
+    if (gs.kinList.length < CFG.kinSeat(gs.round) && gs.rescuedRound < CFG.kinQuota(gs.round)) {
+        gs.reentryT -= 1
+        if (gs.reentryT <= 0) { spawnKin(gs); gs.reentryT = CFG.kinReentry }
+    }
+
     // --- GLOOM law: constant-velocity drift, wall bounces, seeded turns -------
     // The TELEPORTER (slice 4) rides this law while it drifts — the blink
     // changes how it REPOSITIONS, never how it shuffles. Fused (tg > 0) it
@@ -374,9 +425,8 @@ export function step(gs, inp = {}) {
         if (e.y > AY1 - CFG.hordeR) { e.y = AY1 - CFG.hordeR; e.dy = -Math.abs(e.dy) }
     }
 
-    // --- the family: wander, and FLEE the GLOOM ------------------------------
-    const kin = gs.kin
-    if (kin && kin.alive) {
+    // --- the family: wander, and FLEE the GLOOM — the law rides EVERY kin -----
+    for (const kin of gs.kinList) {
         // nearest shambler decides flee-vs-wander
         let near = null, nd = CFG.kinFleeR
         for (const e of gs.horde) {
@@ -405,9 +455,6 @@ export function step(gs, inp = {}) {
         if (kin.x > AX1 - CFG.kinR) { kin.x = AX1 - CFG.kinR; kin.dx = -Math.abs(kin.dx) }
         if (kin.y < AY0 + CFG.kinR) { kin.y = AY0 + CFG.kinR; kin.dy = Math.abs(kin.dy) }
         if (kin.y > AY1 - CFG.kinR) { kin.y = AY1 - CFG.kinR; kin.dy = -Math.abs(kin.dy) }
-    } else if (kin && !kin.alive) {
-        gs.reentryT -= 1
-        if (gs.reentryT <= 0) spawnKin(gs)
     }
 
     // --- bullets ---------------------------------------------------------------
@@ -423,17 +470,26 @@ export function step(gs, inp = {}) {
     }
 
     // --- collisions (rescue mercy first: the touch that saves beats the one that costs) ---
-    if (kin && kin.alive) {
-        // player × kin — RESCUED
-        if (Math.hypot(p.x - kin.x, p.y - kin.y) < CFG.playerR + CFG.kinR) {
-            gs.score += CFG.rescuePts * gs.mult
-            gs.events.push({ k: 'rescue', x: kin.x, y: kin.y, mult: gs.mult, who: kin.who })
-            gs.mult = Math.min(gs.mult + 1, CFG.multCap)
-            gs.rescued += 1
-            kin.alive = false
-            gs.phase = 'clear'
-            gs.phaseT = CFG.clearBanner
-            return gs
+    if (gs.kinList.length) {
+        // player × kin — RESCUED (slice 5: the first touch of the tick; the
+        // crowd waits its turn, and the QUOTA decides — rescue the whole
+        // seated crowd and the room clears)
+        for (let i = 0; i < gs.kinList.length; i++) {
+            const kin = gs.kinList[i]
+            if (Math.hypot(p.x - kin.x, p.y - kin.y) < CFG.playerR + CFG.kinR) {
+                gs.score += CFG.rescuePts * gs.mult
+                gs.events.push({ k: 'rescue', x: kin.x, y: kin.y, mult: gs.mult, who: kin.who })
+                gs.mult = Math.min(gs.mult + 1, CFG.multCap)
+                gs.rescued += 1
+                gs.rescuedRound += 1
+                gs.kinList.splice(i, 1)
+                gs.reentryT = CFG.kinReentry
+                if (gs.rescuedRound >= CFG.kinQuota(gs.round)) {
+                    gs.phase = 'clear'
+                    gs.phaseT = CFG.clearBanner
+                }
+                return gs
+            }
         }
         // bullet × horde — a GLOOM falls; the BLOCKER's plate EATS front bolts
         for (let i = gs.bullets.length - 1; i >= 0; i--) {
@@ -467,20 +523,25 @@ export function step(gs, inp = {}) {
                 }
             }
         }
-        // bullet × kin — YOUR AMMO kills the rescuers (the issue's tension)
+        // bullet × kin — YOUR AMMO kills the rescuers (the issue's tension;
+        // the crowd scales it: every MARLOW is a line you must not draw)
         for (let i = gs.bullets.length - 1; i >= 0; i--) {
             const b = gs.bullets[i]
-            if (Math.hypot(b.x - kin.x, b.y - kin.y) < CFG.bulletR + CFG.kinR) {
-                gs.bullets.splice(i, 1)
-                loseKin(gs, kin.x, kin.y, 'bullet')
-                break
+            for (let j = 0; j < gs.kinList.length; j++) {
+                const kin = gs.kinList[j]
+                if (Math.hypot(b.x - kin.x, b.y - kin.y) < CFG.bulletR + CFG.kinR) {
+                    gs.bullets.splice(i, 1)
+                    loseKin(gs, kin, 'bullet')
+                    break
+                }
             }
         }
-        // horde × kin — the GLOOM reaches them
-        if (gs.kin.alive) {
-            for (const e of gs.horde) {
+        // horde × kin — the GLOOM reaches them (one kin per shambler per tick)
+        for (const e of gs.horde) {
+            for (let j = 0; j < gs.kinList.length; j++) {
+                const kin = gs.kinList[j]
                 if (Math.hypot(e.x - kin.x, e.y - kin.y) < CFG.hordeR + CFG.kinR) {
-                    loseKin(gs, kin.x, kin.y, 'horde')
+                    loseKin(gs, kin, 'horde')
                     break
                 }
             }
@@ -515,9 +576,9 @@ export function stateHash(gs) {
     const put = (s) => {
         for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) }
     }
-    put(`${gs.tick}|${gs.score}|${gs.lives}|${gs.round}|${gs.mult}|${gs.lost}|${gs.phase}|${gs.phaseT}|${gs.rescued}|${gs.rng.v}|${gs.hordeMax}|${gs.spawnT}|${gs.reentryT}|${gs.end ? 1 : 0}`)
+    put(`${gs.tick}|${gs.score}|${gs.lives}|${gs.round}|${gs.mult}|${gs.lost}|${gs.phase}|${gs.phaseT}|${gs.rescued}|${gs.rescuedRound}|${gs.rng.v}|${gs.hordeMax}|${gs.spawnT}|${gs.reentryT}|${gs.end ? 1 : 0}`)
     put(`p${gs.player.x},${gs.player.y},${gs.player.face.dx},${gs.player.face.dy},${gs.player.cool},${gs.player.invuln}`)
-    if (gs.kin) put(`k${gs.kin.alive ? 1 : 0},${gs.kin.x},${gs.kin.y},${gs.kin.dx},${gs.kin.dy},${gs.kin.turnT},${gs.kin.who},${gs.kin.panic}`)
+    for (const kin of gs.kinList) put(`k${kin.x},${kin.y},${kin.dx},${kin.dy},${kin.turnT},${kin.who},${kin.panic}`)
     for (const e of gs.horde) put(`h${e.x},${e.y},${e.dx},${e.dy},${e.turnT},${e.walk}${e.kind === 'blocker' ? ',B' : e.kind === 'carapace' ? (e.cracked ? ',C1' : ',C0') : e.kind === 'teleporter' ? (e.tg > 0 ? `,T1,${e.tg}` : `,T0,${e.blinkT}`) : ''}`)
     for (const b of gs.bullets) put(`b${b.x},${b.y},${b.dx},${b.dy},${b.t}`)
     return h >>> 0

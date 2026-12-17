@@ -263,7 +263,7 @@ export default function SaveTheFamiliesGame() {
                 getState: () => gs ? [
                     `tick ${gs.tick} · phase ${gs.phase} · round ${gs.round}`,
                     `score ${gs.score} · ×${gs.mult} · lives ${gs.lives} · rescued ${gs.rescued} · lost ${gs.lost}`,
-                    `horde ${gs.horde.length}/${gs.hordeMax} · kin ${gs.kin && gs.kin.alive ? 'alive' : 'gone'} (${gs.kin ? FAMILY[gs.kin.who % FAMILY.length].name : '-'})`,
+                    `horde ${gs.horde.length}/${gs.hordeMax} · kin ${gs.kinList.length}/${CFG.kinSeat(gs.round)}${gs.kinList.length ? ' · ' + gs.kinList.map((k) => FAMILY[k.who % FAMILY.length].name.split(' ')[0]).join(' ') : ''} · quota ${gs.rescuedRound}/${CFG.kinQuota(gs.round)}`,
                     `player ${gs.player.x.toFixed(1)},${gs.player.y.toFixed(1)} invuln ${gs.player.invuln}`,
                     `hash ${stateHash(gs)}`,
                 ] : ['no game yet'],
@@ -321,7 +321,7 @@ export default function SaveTheFamiliesGame() {
                             gs.horde.push({ x: gs.player.x + 40, y: gs.player.y, dx: 1, dy: 0, turnT: 9999, walk: 0, kind: 'teleporter', tg: 0, blinkT: 30 })
                         }
                     } },
-                    { label: 'THE KIN IS LOST', run: () => { if (gs && gs.kin && gs.kin.alive) { gs.kin.alive = false; gs.mult = 1; gs.lost += 1; gs.reentryT = 30; gs.events.push({ k: 'kinLost', x: gs.kin.x, y: gs.kin.y, by: 'debug' }) } } },
+                    { label: 'THE KIN IS LOST', run: () => { if (gs && gs.kinList.length) { const kin = gs.kinList.shift(); gs.mult = 1; gs.lost += 1; gs.reentryT = 30; gs.events.push({ k: 'kinLost', x: kin.x, y: kin.y, by: 'debug' }) } } },
                     { label: 'CLEAR THE ROOM', run: () => { if (gs && gs.phase === 'play') { gs.phase = 'clear'; gs.phaseT = 40 } } },
                     { label: 'NEXT ROUND', run: () => { if (gs) { gs.round += 1; gs.horde.length = 0; gs.hordeMax = Math.min(1 + gs.round, 6) } } },
                     { label: 'LAST LIFE', run: cheatLastLife },
@@ -333,8 +333,10 @@ export default function SaveTheFamiliesGame() {
                 state: () => (gs ? {
                     tick: gs.tick, score: gs.score, round: gs.round, lives: gs.lives, mult: gs.mult,
                     phase: gs.phase, horde: gs.horde.length, hash: stateHash(gs),
+                    rescued: gs.rescued, lost: gs.lost, quota: gs.rescuedRound,
                     x: +gs.player.x.toFixed(1), y: +gs.player.y.toFixed(1),
-                    kin: gs.kin ? { x: +gs.kin.x.toFixed(1), y: +gs.kin.y.toFixed(1), alive: gs.kin.alive } : null,
+                    kin: gs.kinList.length ? { x: +gs.kinList[0].x.toFixed(1), y: +gs.kinList[0].y.toFixed(1), alive: true } : null,
+                    kins: gs.kinList.map((k) => ({ x: +k.x.toFixed(1), y: +k.y.toFixed(1) })),
                     glooms: gs.horde.map((e) => ({ x: +e.x.toFixed(1), y: +e.y.toFixed(1), kind: e.kind || 'drifter', ...(e.kind === 'carapace' ? { cracked: !!e.cracked } : {}), ...(e.kind === 'teleporter' ? { tg: e.tg, blinkT: e.blinkT } : {}) })),
                 } : null),
                 hash: () => (gs ? stateHash(gs) : 0),
@@ -399,7 +401,7 @@ export default function SaveTheFamiliesGame() {
                 seed: gs ? gs.seed : 0, round: gs ? gs.round : 0, lives: gs ? gs.lives : 0,
                 mult: gs ? gs.mult : 0, rescued: gs ? gs.rescued : 0, lost: gs ? gs.lost : 0,
                 phase: gs ? gs.phase : '-', horde: gs ? gs.horde.length : 0,
-                kinAlive: !!(gs && gs.kin && gs.kin.alive),
+                kinAlive: !!(gs && gs.kinList.length),
                 hash: gs ? stateHash(gs) : 0,
             }),
             canvas: () => canvas,
