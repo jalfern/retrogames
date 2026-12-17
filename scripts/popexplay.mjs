@@ -76,6 +76,28 @@ r.check('the hour kept running through the death', p.clock < clock0, `clock ${cl
 r.check('he is back at the start marker', Math.abs(p.x - 72) < 2 && Math.abs(p.y - 432) < 2, `x=${p.x.toFixed(1)} y=${p.y.toFixed(1)}`)
 await page.screenshot({ path: 'scripts/.shots/popex-restart.png' })
 
+// 4b. #8387: the thin lip is caught in the browser — the staged fall past the
+// Night Court's floating lip (row 7 col 11, open air under it) hangs on its
+// west face where the wall-face law used to drop him, and a real held Up
+// climbs over onto the lip
+await page.evaluate(() => window.__popexTest.lip())
+let hung = false
+for (let i = 0; i < 40 && !hung; i++) {
+    await page.waitForTimeout(100)
+    p = await probe()
+    if (p.hang) hung = true
+}
+r.check('the thin lip catches the fall', hung, `state=${p.state} y=${p.y.toFixed(1)}`)
+await page.screenshot({ path: 'scripts/.shots/popex-lip-hang.png' })
+await page.keyboard.down('ArrowUp')
+await page.waitForTimeout(600)
+await page.keyboard.up('ArrowUp')
+p = await probe()
+r.check('the climb-over stands him on the lip', p.onGround && Math.abs(p.y - 7 * 48) < 2 &&
+    p.x >= 11 * 48 - 2 && p.x <= 12 * 48 + 2,
+    `state=${p.state} x=${p.x.toFixed(1)} y=${p.y.toFixed(1)}`)
+await page.screenshot({ path: 'scripts/.shots/popex-lip-stand.png' })
+
 // 5. the second court: the shaft and the spikes kill in the browser too
 await page.evaluate(() => window.__popexTest.goto(1))
 await page.waitForTimeout(250)

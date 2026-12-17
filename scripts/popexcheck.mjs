@@ -328,6 +328,89 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     }
 }
 
+// ---- 4c. the thin lip is caught (#8387) ------------------------------------------------
+{
+    // The wall-face law used to require stone a course below the ledge top:
+    // a one-tile lip with open air under it had no face to press, and the
+    // prince fell straight past its edge. The 1989 ledge lip is catchable
+    // from the side — the relaxation binds the thin case to the same two
+    // laws that bind the wall face: the press/landing gap window, and the
+    // drop zone that asks (#8262). The bedrock row still refuses: the floor
+    // he is about to land on is never a grab, and a shaft's floor edge stays
+    // no ledge to grab. The shelf carries one floating lip to meet — Night
+    // Court row 7 col 11, open air under it, off every probe the brain
+    // steers by (the wall probe reads the walk row, the gap probe the floors
+    // below them), so the route is untouched.
+    ok('the shelf carries its one floating lip',
+        LEVELS[0].solid[7 * LEVELS[0].W + 11] === 1 &&
+        LEVELS[0].solid[6 * LEVELS[0].W + 11] === 0 &&
+        LEVELS[0].solid[8 * LEVELS[0].W + 11] === 0)
+    const stageLipFall = (x, side, y = 200) => {
+        const g = makeGame(0)
+        g.p.x = x; g.p.y = y; g.p.vx = 0; g.p.vy = 2
+        g.p.onGround = false; g.p.state = 'fall'; g.p.facing = side; g.p.fallFrom = y
+        let t = 0
+        while (g.p.state !== 'hang' && t++ < 60) step(g, {})
+        return g
+    }
+    // the catch: the west face, the edge 4px clear — where the wall-face law
+    // used to drop him, the lip is caught and the climb-over stands him on it
+    {
+        const g = stageLipFall(11 * T - 14, 1)
+        ok('the thin lip is caught as you fall', g.p.state === 'hang' && hasEv(g, 'grab'))
+        ok('the hang pins to the lip top', g.p.hangCol === 11 && g.p.hangRow === 7)
+        run(g, 14, {})
+        ok('the body settles into the hang under the lip', Math.abs(g.p.y - (7 * T + CFG.HANG_DROP)) < 6)
+        clearEv(g)
+        run(g, CFG.CLIMB_TICKS + 4, { up: true })
+        ok('the climb-over stands him on the lip', g.p.state === 'idle' && g.p.onGround && Math.abs(g.p.y - 7 * T) < 1)
+        ok('the stand is on the lip tile', g.p.x >= 11 * T - 2 && g.p.x <= 12 * T + 2)
+    }
+    // the gap window still binds the thin case: falling with the body over the
+    // lip is a LANDING on its top, never a grab
+    {
+        const g = makeGame(0)
+        g.p.x = 11 * T + T / 2
+        g.p.y = 7 * T - 40
+        g.p.vx = 0; g.p.vy = 2
+        g.p.onGround = false; g.p.state = 'fall'; g.p.facing = 1; g.p.fallFrom = 7 * T - 40
+        clearEv(g)
+        let t = 0
+        while (g.p.state === 'fall' && t++ < 60) step(g, {})
+        ok('falling onto the lip lands, never grabs', !hasEv(g, 'grab') && g.p.state !== 'hang')
+        ok('the landing is the lip top, unhurt', g.p.onGround && Math.abs(g.p.y - 7 * T) < 1 && g.p.hp === CFG.startHP)
+    }
+    // steering away mid-fall is still the leap of faith: no grab on the lip
+    {
+        const g = makeGame(0)
+        g.p.x = 11 * T - 14
+        g.p.y = 7 * T - 40
+        g.p.vx = 0; g.p.vy = 2
+        g.p.onGround = false; g.p.state = 'fall'; g.p.facing = 1; g.p.fallFrom = 7 * T - 40
+        clearEv(g)
+        let t = 0
+        while (g.p.state === 'fall' && g.p.y < 7 * T + 60 && t++ < 60) step(g, { left: true })
+        ok('steering away refuses the grab on the lip too', !hasEv(g, 'grab') && g.p.y > 7 * T)
+    }
+    // the bedrock row still refuses: the floor's own edge is never a grab —
+    // staged at the east shaft's west lip (col 25, floor row; the body lands
+    // on whole floor either way), where the wall-face law and the bedrock
+    // clause both used to answer no
+    {
+        const g = makeGame(0)
+        g.p.x = 26 * T + 9
+        g.p.y = 8 * T
+        g.p.vx = 0; g.p.vy = 2
+        g.p.onGround = false; g.p.state = 'fall'; g.p.facing = -1; g.p.fallFrom = 8 * T
+        clearEv(g)
+        let t = 0
+        while (g.p.state === 'fall' && t++ < 60) step(g, {})
+        ok('the floor edge gives no hang (bedrock refuses)', g.p.state !== 'hang' && !hasEv(g, 'grab'))
+        ok('the floor-edge fall lands safe', g.p.state === 'idle' && g.p.onGround &&
+            Math.abs(g.p.y - 9 * T) < 1 && g.p.hp === CFG.startHP)
+    }
+}
+
 // ---- 5. falls are measured in floors --------------------------------------------------
 {
     // one floor: safe

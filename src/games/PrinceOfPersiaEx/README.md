@@ -52,9 +52,12 @@ the last door.
   per the issue's recent-PoP guidance: the ledge is **caught automatically**
   as you fall toward it (no button-hold grab) and the climb-over is one fluid
   26-tick pull; steering away mid-fall refuses the grab — that is the leap of
-  faith, and the floors are measured. The grab is a WALL face, never the floor
-  you are landing on (the candidate column must be solid a course below the
-  ledge top, inside the grid).
+  faith, and the floors are measured. The grab is never the floor you are
+  landing on: the bedrock under the bottom row does not count as a course —
+  and since #8387 a course that is MISSING inside the grid no longer refuses
+  either: a one-tile lip with open air under it is caught from the side (the
+  thin-edge exception), the two honest laws binding it exactly as they bind
+  the wall face.
 - `anim.js` — the animation system, the ask's centre ("the biggest animation
   jump on the shelf"): the prince is a procedural skeleton driven by keyframed
   pose tables (idle/walk/run/jump/fall/land/hang/climb/hurt + two deaths),
@@ -745,19 +748,59 @@ champion runs stand unchanged.
 - Fail-proven by hand: disabling the `hangBoxClear` call reddens exactly
   the twelve new pins (321/12); restoring greens 333.
 
+## Stage #8387 — the thin lip is caught
+
+- `sim.js` — the wall-face law, grown into the thin-edge exception: the grab
+  used to require stone a course below the ledge top, so a one-tile lip with
+  open air under it had no face to press and the prince fell straight past
+  its edge. The 1989 ledge lip is catchable from the side — the bedrock law
+  stands alone now (the floor he is about to land on is never a grab, and a
+  shaft's floor edge stays no ledge to grab), and the thin case binds to the
+  same two laws that keep the wall-face catch honest: the press/landing gap
+  window and the drop zone that asks (#8262). The scan measured the blast
+  radius BEFORE the change: **zero thin cells on the whole shelf** — every
+  existing pin and the brain's twelve-court route passed untouched, the
+  relaxation inert everywhere except the lip this stage adds.
+- `levels.js` — the shelf's first floating lip: Night Court row 7 col 11, one
+  tile of stone with open air under it, over the open walk between the red
+  flask and the west shaft. It is off every probe the brain steers by (the
+  wall probe reads the walk row, the gap probe the floors below them, the
+  jump arcs carry past it), so the route wins at the same tick with the same
+  hashes; for the player it is a real option — run under it (4 px of head-
+  room, exact as the sim), jump onto it, or fall past its west face and be
+  caught. Stepping off costs two floors: blood, not death.
+- `index.jsx` + `popexplay.mjs` — the #8262 pattern: a `lip` staging hook
+  (the audit's own staging) and the browser driver's scene — the staged fall
+  hangs on the lip's west face, a real held Up climbs over, and the prince
+  stands on the lip (measured: x 540, y 336). The driver's guard-post scenes
+  are red on main before this change (three pre-existing advisory failures,
+  re-measured on a stashed tree) — noted, not chased.
+- Pins: `popexcheck` 350 → 361. The lip geometry pin (one tile, open above
+  and below), the catch family (caught as you fall, pinned to the lip top,
+  settles, the climb-over stands him on the lip tile), the two refusals that
+  must still bind the thin case (falling onto the lip LANDS, never grabs;
+  steering away is still the leap of faith), and the bedrock pin (the floor
+  edge gives no hang — staged at the east shaft's west lip, landing safe at
+  full health).
+- Fail-proven by hand: restoring the old wall-face clause reddens exactly the
+  five catch-family pins (356/5); restoring greens 361.
+
 ## Verify
 
 ```bash
-npm run popexcheck     # 333 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 361 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
                        # grab, spike flank and crown, solid-but-lethal), the
                        # climb-over's tuck-and-swing (staged climbs never
                        # sweep the corner, the catch's press pulled out by
-                       # tick 6, the shimmy never presses into the wall) and
+                       # tick 6, the shimmy never presses into the wall),
                        # the drop zone that asks (the stepped face gives no
                        # hang, the buried face and the floor-level step
                        # refuse too, every refusal lands the prince where he
-                       # was going at full health), the
+                       # was going at full health), the thin lip is caught
+                       # (the catch family on a one-tile lip, the landing and
+                       # the leap-of-faith refusals binding it, the bedrock
+                       # floor edge giving no hang), the
                        # duel (telegraph, parry, riposte, the body wall, the
                        # guard's fall, the bed duck under the clash, the
                        # post's relay — the shape of three, the closest
@@ -891,11 +934,14 @@ settle into the stone); restoring greens the suite.
   promotion never winds at point-blank. The gallery keeps its pair (the
   etiquette's first field — two guards, one field, by design) and the throne
   room keeps its vizier.
-- **Thin platform edges are not grabbable** — the grab needs a wall face (a
-  course below the ledge). One-way tiles and edge-catches come with the level
-  set.
-- **Banners are analytic cloth**, not a simulated grid; water, reflections and
-  the palace interiors are ahead.
+- **Thin platform edges are not grabbable — CLOSED (#8387).** The edge-catch
+  landed: the bedrock law stands alone, and a one-tile lip with open air under
+  it is caught from the side under the two honest laws (the gap window, the
+  drop zone that asks) — the shelf's first floating lip hangs over the Night
+  Court's walk (row 7, col 11). One-way tiles still come with the level set.
+- **Banners are analytic cloth, not a simulated grid — CLOSED (#8383).** The
+  banners wear a verlet grid per banner, folds from the draft.
+- **Water, reflections and the palace interiors are ahead.**
 - **The music bed is per-court, not the full score.** Each court now runs its
   own bed (`music.js`: the dungeon drip for the middles, the throne bed for
   the last court), the vizier's bed woke with him (stage 5 slice 1:

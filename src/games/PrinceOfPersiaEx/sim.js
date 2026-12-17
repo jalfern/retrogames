@@ -586,10 +586,18 @@ function tryGrab(g) {
     for (let row = Math.floor(topLo / T); row <= Math.floor(topHi / T); row++) {
         if (!isSolid(g, col, row)) continue
         if (isSolid(g, col, row - 1)) continue          // not a ledge top
-        // it must be a WALL face, not the floor he is about to land on: the
-        // course below the ledge top has to exist inside the grid (the court's
-        // bedrock under the bottom row does not count)
-        if (row + 1 >= g.H || !isSolid(g, col, row + 1)) continue
+        // The bedrock law stands alone: the floor he is about to land on is
+        // never a grab — the course below the ledge top must exist INSIDE the
+        // grid (the court's bedrock under the bottom row does not count; this
+        // is also why a shaft's floor edge cannot be caught). The wall-face
+        // clause is gone, grown into the thin-edge exception (#8387): a course
+        // that is MISSING inside the grid no longer refuses — a one-tile lip
+        // with open air under it has no face to press, and the 1989 ledge lip
+        // is catchable from the side. The two laws that keep the grab honest
+        // bind the thin case exactly as they bind the wall face: the press/
+        // landing gap window below, and the drop zone that asks (#8262) — a
+        // catch the world cannot receive is still no catch.
+        if (row + 1 >= g.H) continue
         const topY = row * T
         if (topY < topLo || topY > topHi) continue
         // the gap between the body edge and the wall face: pressing the face
