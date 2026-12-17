@@ -269,8 +269,11 @@ const MarbleRushGame = () => {
             const pal = SKY_PALETTES[course.sky] || SKY_PALETTES.day
             // Linear fog in the palette's fog tone so distant shelf edges sink
             // into atmosphere instead of reading as sharp props. The sky dome is
-            // a fog-free ShaderMaterial; only lit materials fade.
-            if (!scene.fog) scene.fog = new THREE.Fog(pal.fog, 70, 300)
+            // a fog-free ShaderMaterial; only lit materials fade. #8416 item 3:
+            // the band was 70→300, which at attract-camera distance washed the
+            // ribbon toward the fog tone — pale against a blue-grey sky. 90→380
+            // keeps the far-edge sink and lets the ribbon keep its own colour.
+            if (!scene.fog) scene.fog = new THREE.Fog(pal.fog, 90, 380)
             else scene.fog.color.set(pal.fog)
             if (envStage !== course.sky) {
                 if (env) env.dispose()
@@ -1117,11 +1120,11 @@ const MarbleRushGame = () => {
             </div>
 
             {screen === 'attract' && (
-                <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 pointer-events-none" style={{ background: 'radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.44) 55%, rgba(0,0,0,0.30) 100%)' }}>
                     <h1 className="text-6xl font-black italic mb-2 text-white" style={{ textShadow: '4px 0 0 #2a7fd0, -4px 0 0 #ff9a3c, 0 12px 30px #000' }}>MARBLE RUSH</h1>
-                    <p className="text-[10px] tracking-[0.35em] text-sky-200/60 mb-5">TEN SHELVES HUNG IN THE SKY · ONE STICK · MEDALS FOR MERCY</p>
+                    <p className="text-[10px] tracking-[0.35em] text-sky-200/80 mb-5">TEN SHELVES HUNG IN THE SKY · ONE STICK · MEDALS FOR MERCY</p>
                     <div className="flex w-full max-w-[640px] items-center gap-2 mb-5">
-                        <button type="button" onPointerDown={(e) => { e.stopPropagation(); selRef.current = (selRef.current + STAGE_COUNT - 1) % STAGE_COUNT; setStageSel(selRef.current); if (attractRef.current) attractRef.current() }} className="pointer-events-auto shrink-0 px-2 py-1 border border-sky-300/30 rounded text-sky-200/70">◀</button>
+                        <button type="button" onPointerDown={(e) => { e.stopPropagation(); selRef.current = (selRef.current + STAGE_COUNT - 1) % STAGE_COUNT; setStageSel(selRef.current); if (attractRef.current) attractRef.current() }} className="pointer-events-auto shrink-0 px-2 py-1 border border-sky-300/50 rounded text-sky-200/90">◀</button>
                         <div className="flex flex-1 flex-col gap-1">
                             <div className="grid grid-cols-5 gap-1.5">
                                 {STAGES.map((s, i) => {
@@ -1132,7 +1135,7 @@ const MarbleRushGame = () => {
                                             key={s.name}
                                             type="button"
                                             onPointerDown={(e) => { if (sel) return; e.stopPropagation(); selRef.current = i; setStageSel(i); if (attractRef.current) attractRef.current() }}
-                                            className={`pointer-events-auto flex flex-col items-center gap-0.5 rounded border px-1 py-1 transition-colors ${sel ? 'border-amber-300/60 bg-amber-300/15' : 'border-sky-300/25 bg-black/45'}`}
+                                            className={`pointer-events-auto flex flex-col items-center gap-0.5 rounded border px-1 py-1 transition-colors ${sel ? 'border-amber-300/60 bg-amber-300/15' : 'border-sky-300/45 bg-black/80'}`}
                                         >
                                             <span className="flex w-full items-center justify-between px-0.5">
                                                 <span className={`text-[12px] font-black leading-none ${sel ? 'text-amber-200' : 'text-sky-100/85'}`}>{i + 1}</span>
@@ -1141,19 +1144,19 @@ const MarbleRushGame = () => {
                                                     <span className="h-1.5 w-1.5 rounded-full" style={{ background: MEDAL_COL[medal], opacity: medal === 'none' ? 0.4 : 1, boxShadow: medal === 'none' ? 'none' : `0 0 6px ${MEDAL_COL[medal]}` }} />
                                                 </span>
                                             </span>
-                                            <span className="w-full truncate text-center text-[7px] leading-tight tracking-wider text-sky-200/70">{s.name}</span>
-                                            <span className={`text-[8px] leading-none ${best[i] != null ? 'text-amber-200/90' : 'text-sky-200/40'}`}>{best[i] != null ? fmt(best[i]) : '—'}</span>
+                                            <span className="w-full truncate text-center text-[8px] leading-tight tracking-wider text-sky-100/90">{s.name}</span>
+                                            <span className={`text-[8px] leading-none ${best[i] != null ? 'text-amber-200/90' : 'text-sky-200/70'}`}>{best[i] != null ? fmt(best[i]) : '—'}</span>
                                         </button>
                                     )
                                 })}
                             </div>
-                            <div className="flex items-center justify-center gap-3 text-[7px] tracking-[0.2em] text-sky-200/50">
+                            <div className="flex items-center justify-center gap-3 text-[8px] tracking-[0.2em] text-sky-200/80">
                                 <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full" style={{ background: MEDAL_COL.gold }} /> MEDAL</span>
                                 <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full border border-sky-100/80" /> GHOST RUN</span>
                                 <span>BEST TIME</span>
                             </div>
                         </div>
-                        <button type="button" onPointerDown={(e) => { e.stopPropagation(); selRef.current = (selRef.current + 1) % STAGE_COUNT; setStageSel(selRef.current); if (attractRef.current) attractRef.current() }} className="pointer-events-auto shrink-0 px-2 py-1 border border-sky-300/30 rounded text-sky-200/70">▶</button>
+                        <button type="button" onPointerDown={(e) => { e.stopPropagation(); selRef.current = (selRef.current + 1) % STAGE_COUNT; setStageSel(selRef.current); if (attractRef.current) attractRef.current() }} className="pointer-events-auto shrink-0 px-2 py-1 border border-sky-300/50 rounded text-sky-200/90">▶</button>
                     </div>
                     <AttractMessage className="mb-6 text-sky-50/85" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-amber-300">{PRESS}</p>
