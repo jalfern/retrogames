@@ -18,6 +18,8 @@ const STONE = '#3a4150'     // brick body
 const STONE_L = '#4b5364'   // brick highlight
 const STONE_H = '#5f6a7e'   // ledge top / brightest stone
 const FLOOR = '#2a303c'
+const FLOOR_L = '#343b4a'   // floor slab tone, lit half
+const FLOOR_D = '#232834'   // floor slab tone, sunk half
 const NIGHT = '#0a0e20'     // window night
 const MOON = '#c8d4e8'
 const FLAME_A = '#f8d800'
@@ -162,17 +164,63 @@ function paintBricks(g) {
     }
 }
 
+// the floor is walked on, so it is worn: a chipped lit lip, two staggered
+// courses of slabs in three tones, foot-sheen, grain specks and the rare
+// crack — all deterministic (brickHash), all drawn once into the cached bg.
 function paintFloor(g) {
+    // the lit lip — the top face catching the torches, chipped by use
     g.fillStyle = STONE_H
     g.fillRect(0, GROUND_Y, W, 2)
-    g.fillStyle = FLOOR
-    g.fillRect(0, GROUND_Y + 2, W, H - GROUND_Y - 2)
-    for (let x = 0; x < W; x += 24) {
-        g.fillStyle = STONE_D
-        g.fillRect(x, GROUND_Y + 2, 1, H - GROUND_Y - 2)
+    for (let x = 0; x < W; x++) {
+        const h = brickHash(GROUND_Y, x)
+        if (h > 0.95) { g.fillStyle = STONE_D; g.fillRect(x, GROUND_Y, 1, 2) }
+        else if (h > 0.86) { g.fillStyle = STONE_D; g.fillRect(x, GROUND_Y + 1, 1, 1) }
     }
+    // mortar base — the joints read as the wall's own darkness
+    g.fillStyle = STONE_D
+    g.fillRect(0, GROUND_Y + 2, W, 20)
+    // two staggered courses of slabs (24x10 pitch, the wall's own rhythm)
+    for (let r = 0; r < 2; r++) {
+        const y0 = GROUND_Y + 2 + r * 10
+        const off = r * 12
+        for (let c = -1; c * 24 + off < W; c++) {
+            const x0 = c * 24 + off
+            const h = brickHash(r + 40, c)
+            g.fillStyle = h > 0.78 ? FLOOR_L : h > 0.3 ? FLOOR : FLOOR_D
+            g.fillRect(x0 + 1, y0 + 1, 22, 8)
+            // foot-sheen on the worn top of the slab
+            const hs = brickHash(r + 60, c)
+            if (hs > 0.7) {
+                g.fillStyle = STONE_L
+                g.fillRect(x0 + 2 + Math.floor(hs * 2) * 6, y0 + 1, 4 + Math.floor(hs * 4), 1)
+            }
+            // grain — deterministic specks, light and dark
+            for (let i = 0; i < 3; i++) {
+                const hx = brickHash(r * 7 + i, c * 3 + 11 + i)
+                const hy = brickHash(r * 7 + 31 + i, c * 3 + 53 + i)
+                g.fillStyle = hx > 0.5 ? FLOOR_L : FLOOR_D
+                g.fillRect(x0 + 2 + Math.floor(hx * 19), y0 + 2 + Math.floor(hy * 6), 1, 1)
+            }
+            // the rare crack
+            const hc = brickHash(r + 80, c)
+            if (hc > 0.9) {
+                g.fillStyle = STONE_D
+                const cx = x0 + 4 + Math.floor(hc * 4) * 4
+                g.fillRect(cx, y0 + 2, 1, 3)
+                g.fillRect(cx + 1, y0 + 5, 1, 2)
+            }
+        }
+    }
+    // the plinth band — the floor's shadowed foot, kept dark, faint grain
     g.fillStyle = '#1c202b'
     g.fillRect(0, H - 10, W, 10)
+    for (let i = 0; i < 40; i++) {
+        const hx = brickHash(200 + i, i * 5 + 3)
+        if (hx > 0.62) {
+            g.fillStyle = hx > 0.85 ? '#2a3040' : '#242a38'
+            g.fillRect(Math.floor(hx * W), H - 9 + Math.floor(brickHash(i, 900 + i) * 8), 1, 1)
+        }
+    }
 }
 
 // the keeper's door — oak planks with iron bands in the warm hall (room 0),
