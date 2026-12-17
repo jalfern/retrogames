@@ -281,6 +281,38 @@ export const EAST_LOOK = {
     docks: { x0: 60, x1: 85, z0: 20, z1: 30, darken: 0.78 },
 }
 
+// #7770 — THE QUARRY's grade: golden hour over the pit. The ladder of places
+// keeps descending — plaza is a clean blue day, the district a cold marine
+// layer curdled with sodium, and the quarry is dust, bone and amber: a dusk
+// that reads WARMER and DUSTIER than the plaza at the same sheet scale, so
+// the #7851 sameness test passes at a glance (three grades, three climates —
+// never two parks wearing one sky). Same shape as EAST_LOOK: one object, the
+// renderer's own readers (lookKeyForStage → applyLookGrade → concreteColor),
+// zero new machinery.
+export const QUARRY_LOOK = {
+    key: 'quarry',
+    parkKey: 'the-quarry',             // the stage field #7770 sets to bind
+    // dusk zenith → amber-brown mid → golden-hour band → dust-bone horizon:
+    // the plaza's blue-and-sand ladder, sun-down and full of pit dust
+    sky: [
+        [0, '#4a3a5e'],
+        [0.45, '#9a6a52'],
+        [0.75, '#d8a86a'],
+        [1, '#e8c88a'],
+    ],
+    sunSkyCol: '#ffce7a',              // the disc, low and gold
+    glowTint: 0xd8a86a,                // the glow plane's material tint
+    fog: { color: 0xd8b88a, near: 30, far: 130 },   // warm dust, pulled in
+    envIntensity: 0.38,                // golden hour: between the plaza's 0.5 and the district's 0.3
+    sunTint: 0xffb86a, sunIntensity: 2.4,           // low gold sun, stronger than the district's sodium
+    hemiSky: 0xd8b088, hemiGround: 0x6a5a48, hemiIntensity: 1.1,
+    // the quarry footprint (x 104–152, z −48..48 — east of the tram corridor)
+    footprint: { x0: 104, x1: 152, z0: -48, z1: 48 },
+    // crushed-stone dust: warmer than the plaza's sun-baked neutral, drier
+    // and browner than the district's marine cool — bone and amber concrete.
+    concrete: { r: 0.80, g: 0.74, b: 0.62 },
+}
+
 // ── #8320 — THE STREET WALL: shopfronts arced outside the ring road ─────────
 // The grey band between the road's outer edge and the tower ring was dead
 // ground: a real plaza's horizon is a street wall FIRST, towers behind it.
