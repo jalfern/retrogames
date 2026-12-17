@@ -43,6 +43,9 @@ const PAL = {
     // night, so the duel reads at a glance: light answers dark.
     armor: '#50506e', armorShade: '#383850', armorDark: '#2a2a40',
     helm: '#62627e', helmDark: '#44445c',
+    // #8250: the era's shading language — one cool rim of light (the torch
+    // side) that reads the harness as metal at court distance
+    helmRim: '#9a9ac2',
     guardCloth: '#3c3450',
     // the vizier (stage 5 slice 1 of #7243): ink over gold — the throne
     // room's own colors worn against the prince's white and crimson. No
@@ -1246,6 +1249,12 @@ function drawGuardAt(ctx, gd, ga) {
     ctx.closePath(); ctx.fill()
     // breast plate: a lit band across the chest
     limbPath(ctx, { x: sk.chest.x - 3, y: sk.chest.y + 1 }, { x: sk.chest.x + 4, y: sk.chest.y + 6 }, 6, flash ? '#c0c4e0' : PAL.helm)
+    // #8250: a lit shoulder ridge across the top of the harness, so the
+    // shoulders read apart from the torso instead of merging into one grey
+    // mass at court distance
+    ctx.strokeStyle = flash ? '#c8cce6' : PAL.helmRim
+    ctx.lineWidth = 1.4
+    ctx.beginPath(); ctx.moveTo(sk.chest.x - 5, sk.chest.y - 3.5); ctx.lineTo(sk.chest.x + 4, sk.chest.y - 2.5); ctx.stroke()
     // belt
     ctx.fillStyle = PAL.armorDark
     ctx.fillRect(sk.hip.x - 7.5, sk.hip.y - 4, 15, 4.5)
@@ -1272,6 +1281,12 @@ function drawGuardAt(ctx, gd, ga) {
     ctx.strokeStyle = PAL.helmDark
     ctx.lineWidth = 2.2
     ctx.beginPath(); ctx.moveTo(sk.head.x - 5, sk.head.y - 5.4); ctx.quadraticCurveTo(sk.head.x, sk.head.y - 9.4, sk.head.x + 5, sk.head.y - 5.4); ctx.stroke()
+    // #8250: the helm's back dome catches the torch — one cool rim stroke on
+    // the upper-rear arc, inside the dome's edge, so the helm reads as metal
+    // and not a grey silhouette from across the court
+    ctx.strokeStyle = flash ? '#d8dcf2' : PAL.helmRim
+    ctx.lineWidth = 1.6
+    ctx.beginPath(); ctx.arc(sk.head.x, sk.head.y, 6.2, Math.PI * 1.06, Math.PI * 1.44); ctx.stroke()
 
     // near arm over the torso — the sword arm
     limbPath(ctx, sk.chest, sk.elbL, 5.4, cloth)
@@ -1296,15 +1311,19 @@ function drawGuardAt(ctx, gd, ga) {
     ctx.moveTo(hx + dx * 2, hy + dy * 2)
     ctx.quadraticCurveTo(hx + dx * 13 + px * 2.5, hy + dy * 13 + py * 2.5, hx + dx * 25, hy + dy * 25)
     ctx.stroke()
+    // #8250: the held beat's glint pulses on the guard's own fuse — the tip
+    // swells and fades every ~9 ticks through the hold, so the telegraph
+    // reads as a signal from across the court instead of waiting on a static
+    // dot. Tick arithmetic, deterministic, the torch family's own warm.
     if (ga.clip === 'guardWind' && CFG.GUARD_WIND - gd.windT >= 8 && !gd.dead) {
-        // the held beat: the tip catches the torch light
         const gx = hx + dx * 25
         const gy = hy + dy * 25
-        ctx.fillStyle = 'rgba(255,240,200,0.85)'
-        ctx.beginPath(); ctx.arc(gx, gy, 1.8, 0, 6.283); ctx.fill()
-        ctx.strokeStyle = 'rgba(255,240,200,0.35)'
+        const pulse = 0.5 + 0.5 * Math.sin(gd.windT * 0.7)
+        ctx.fillStyle = `rgba(255,240,200,${(0.6 + 0.3 * pulse).toFixed(3)})`
+        ctx.beginPath(); ctx.arc(gx, gy, 1.5 + 1.1 * pulse, 0, 6.283); ctx.fill()
+        ctx.strokeStyle = `rgba(255,240,200,${(0.18 + 0.3 * pulse).toFixed(3)})`
         ctx.lineWidth = 1
-        ctx.beginPath(); ctx.arc(gx, gy, 4.4, 0, 6.283); ctx.stroke()
+        ctx.beginPath(); ctx.arc(gx, gy, 3.6 + 2.4 * pulse, 0, 6.283); ctx.stroke()
     }
 
     // the round shield rides the far forearm, a half-step outside it
