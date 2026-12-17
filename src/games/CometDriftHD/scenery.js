@@ -177,6 +177,25 @@ export const SHELF_PROPS = [
 ]
 export const SOLID_PROPS = ['barrier', 'tire_wall']
 
+// ---- #8285: the near-camera law -----------------------------------------------
+// The placement law above clears every track point and the sim clamp — but
+// not the envelope the chase camera sweeps when a kart escapes into the
+// run-off: the band is 220-300px while the stands' inner edge sits at 338px
+// and pit buildings at 360px, so an escaping kart drags the camera to within
+// a few dozen px of a structure's back wall and the frame fills with
+// untextured back panels — the road disappears (the 2D twin never loses it).
+// The law: a prop whose footprint circle (scaled to world px) contains the
+// camera plus a margin is hidden that tick; everywhere else the look is
+// untouched. Pure data in, pure booleans out — index.jsx applies them to the
+// prop groups every tick, and the audit below pins both directions.
+export const CAM_CULL_MARGIN_PX = 70
+export const camCullHit = (cx, cz, c) => {
+    const dx = c.x - cx; const dz = c.z - cz
+    const r = c.r + CAM_CULL_MARGIN_PX
+    return dx * dx + dz * dz < r * r
+}
+export const camCulls = (cx, cz, props) => props.map((c) => camCullHit(cx, cz, c))
+
 // clearance test in px: a prop footprint r must be clear of every track point
 // AND outside the sim clamp. Returns the centre in px or null if it collides.
 function place(i, side, off, r) {
@@ -427,6 +446,7 @@ export function buildTracksidePrimitives(plan) {
         const m = primitiveProp(e.id, e.i * 31 + e.side * 7)
         m.userData.ph = 1
         m.userData.phId = e.id
+        m.userData.cull = { x: e.wx, z: e.wz, r: (e.r || 60) * e.scale } // #8285
         const p = T.pts[e.i % T.N]
         m.position.set(e.wx * S, e.baseY - 0.05, e.wz * S)
         m.scale.setScalar(e.scale)
@@ -464,6 +484,7 @@ export async function attachShelfProps(plan, group, alive = () => true) {
         if (!src) continue
         const m = src.clone(true)
         m.userData.keepGeo = 1
+        m.userData.cull = { x: e.wx, z: e.wz, r: (e.r || 60) * e.scale } // #8285
         const p = T.pts[e.i % T.N]
         m.position.set(e.wx * S, e.baseY - 0.05, e.wz * S)
         m.scale.setScalar(e.scale)

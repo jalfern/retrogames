@@ -25,7 +25,7 @@ import {
     buildKartGhost, GHOST, buildMesaShadows, MESA_SHADOW,
     bloomDiscs, BLOOM2D_MIN_LUMA,
 } from './scene.js'
-import { tracksidePlan, buildTracksidePrimitives, attachShelfProps } from './scenery.js'
+import { tracksidePlan, buildTracksidePrimitives, attachShelfProps, camCullHit } from './scenery.js'
 import { makeWear, stampKarts, decayWear, deformGeo, scarStats, SAND_WEAR, STAMP_PLUME, syncMarks, simStats } from './sand.js'
 
 // =====================================================================
@@ -1200,6 +1200,19 @@ export default function CometDriftHD() {
                 shake *= 0.86
                 if (shake < 0.05) shake = 0
             }
+            // #8285: the near-camera law — a trackside prop whose footprint
+            // circle contains the chase camera plus the margin is hidden this
+            // tick, so an escape into the run-off keeps the road in frame
+            // instead of filling it with the structure's back panel. The look
+            // everywhere else is untouched (the line never comes close).
+            if (propsGroup) {
+                const cx = camera.position.x / S
+                const cz = camera.position.z / S
+                for (const ch of propsGroup.children) {
+                    const c = ch.userData.cull
+                    if (c) ch.visible = !camCullHit(cx, cz, c)
+                }
+            }
             camera.up.set(0, 1, 0)
             camera.lookAt(hx + fx0 * 11, hp + 0.95 + camLift * 0.5, hz + fz0 * 11)
             camera.fov = 64 + fovK
@@ -2332,6 +2345,19 @@ export default function CometDriftHD() {
             setCourse: (id) => { selectCourse(id); buildTrackMeshes(); applyCourseTint(); buildHorizon(); Object.assign(g, makeGame(0)); camA = g.karts[0].a; return COURSE.id },
             cycleCourse: (dir) => { cycleCourse(dir | 0); return COURSE.id },
             best: () => st.best,
+            // #8285: the cull law as DRAWN — how many prop groups the
+            // near-camera law hides this tick, and the camera in px
+            // track-space the law was asked about.
+            cullProbe: () => {
+                if (!propsGroup) return { culled: -1, props: -1, cam: null }
+                let culled = 0; let props = 0
+                for (const ch of propsGroup.children) {
+                    if (!ch.userData.cull) continue
+                    props += 1
+                    if (!ch.visible) culled += 1
+                }
+                return { culled, props, cam: [Math.round(camera.position.x / S), Math.round(camera.position.z / S)] }
+            },
             fx: () => {
                 const P = g.karts[0]
                 return { sparks: sparks.aliveCount, dust: dust.aliveCount, streaks: streaks.aliveCount, driftT: P.driftT, charge: Math.round(P.charge), boostT: P.boostT, spinT: P.spinT, shake: Math.round(shake * 10) / 10, v: P.v }
