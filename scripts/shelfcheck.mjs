@@ -72,8 +72,21 @@ function validateGlb(path) {
 }
 
 for (const e of shelf.entries) {
-    for (const k of ['id', 'name', 'category', 'pack', 'author', 'license', 'path', 'format', 'sizeBytes', 'triangles']) {
+    for (const k of ['id', 'name', 'category', 'pack', 'author', 'license', 'source', 'path', 'format', 'sizeBytes', 'triangles']) {
         if (e[k] === undefined || e[k] === null) { bad(`entry ${e.id || '?'} missing field "${k}"`); }
+    }
+    // provenance: every shelf entry names WHERE its model came from (#8313) —
+    // either an https URL (pulled from a library index source) or a `forge:`
+    // pointer to the in-repo build script / README that authored it. A forge
+    // pointer must reference a path that actually exists in this repo.
+    if (e.source !== undefined) {
+        const src = String(e.source)
+        if (/^https:\/\//.test(src)) { /* library pull — fine */ }
+        else if (/^forge:/.test(src)) {
+            const refs = src.match(/(?:scripts|public|docs|src)\/[\w./-]+\.(?:mjs|js|jsx|md|json)/g) || []
+            if (!refs.length) bad(`entry ${e.id}: forge source "${src}" names no repo path`)
+            for (const r of refs) if (!existsSync(join(ROOT, r))) bad(`entry ${e.id}: forge source points at missing ${r}`)
+        } else bad(`entry ${e.id}: source "${src}" is neither an https URL nor a forge: pointer`)
     }
     if (ids.has(e.id)) bad(`duplicate id "${e.id}"`)
     ids.add(e.id)

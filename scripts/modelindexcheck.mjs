@@ -43,12 +43,14 @@ const REQUIRED = ['kenney', 'quaternius', 'polyhaven', 'khronos-samples', 'nvidi
 const libIds = (idx.libraries || []).map((l) => l.id)
 check(REQUIRED.every((id) => libIds.includes(id)), `all five libraries present (${libIds.join(', ')})`)
 check(new Set(libIds).size === libIds.length, 'library ids unique')
+const KINDS = ['models', 'textures', 'sky', 'motion']
 for (const l of idx.libraries || []) {
     const has = (f) => l[f] !== undefined && l[f] !== ''
     const https = /^https:\/\//.test(l.url || '')
     const fmts = Array.isArray(l.formats) && l.formats.length > 0
-    check(has('id') && has('name') && https && has('what') && has('license') && has('licenseScope') && fmts && typeof l.physics === 'boolean' && has('pull') && has('status'),
-        `library ${l.id}: all fields (https url, formats, physics, pull, status)`)
+    const kindsOk = Array.isArray(l.kinds) && l.kinds.length > 0 && l.kinds.every((k) => KINDS.includes(k))
+    check(has('id') && has('name') && https && has('what') && has('license') && has('licenseScope') && fmts && kindsOk && typeof l.physics === 'boolean' && has('pull') && has('status'),
+        `library ${l.id}: all fields (https url, kinds, formats, physics, pull, status)`)
 }
 const simready = idx.libraries?.find((l) => l.id === 'nvidia-simready')
 check(simready && simready.physics === true, 'simready flagged physics:true')
@@ -57,6 +59,16 @@ check(simready && /mass/.test(simready.physicsData || '') && /GLB carries no phy
 check(simready && /per.supplier|per.asset/i.test(simready.licenseScope || ''), 'simready license is per-supplier, check each asset')
 const khronos = idx.libraries?.find((l) => l.id === 'khronos-samples')
 check(khronos && /metadata/i.test(khronos.licenseScope || ''), 'khronos scope tells you to read per-asset metadata.json')
+
+// ---- 2b. Diversity (#8313): ≥12 CC0/public-domain sources, and every asset
+// kind a game needs (models / textures / sky / motion) covered by ≥2 of them —
+// a scene must never end up built from one pack family.
+const shipLibs = (idx.libraries || []).filter((l) => licenseGate(l.license) === 'ship')
+check(shipLibs.length >= 12, `${shipLibs.length} CC0/public-domain sources (≥12)`)
+for (const kind of KINDS) {
+    const holders = (idx.libraries || []).filter((l) => Array.isArray(l.kinds) && l.kinds.includes(kind))
+    check(holders.length >= 2, `kind "${kind}" covered by ${holders.length} sources (≥2): ${holders.map((l) => l.id).join(', ')}`)
+}
 
 // ---- 3. Shortlist: fields, link-only, budget, provenance.
 const models = idx.models || []
@@ -124,6 +136,12 @@ check(tripped, 'mutant (CC0 -> SCEA on a shortlist entry) flips the verdict')
 const mut2 = JSON.parse(JSON.stringify(idx))
 mut2.libraries = mut2.libraries.filter((l) => l.id !== 'polyhaven')
 check(!REQUIRED.every((id) => mut2.libraries.map((l) => l.id).includes(id)), 'mutant (drop a required library) breaks the five-library gate')
+const mut3 = JSON.parse(JSON.stringify(idx))
+mut3.libraries.find((l) => l.id === 'kaykit').license = 'ARR'
+check(mut3.libraries.filter((l) => licenseGate(l.license) === 'ship').length < 12, 'mutant (relicense a CC0 source to ARR) breaks the twelve-source gate')
+const mut4 = JSON.parse(JSON.stringify(idx))
+for (const l of mut4.libraries) if (l.id !== 'polyhaven') l.kinds = (l.kinds || []).filter((k) => k !== 'sky')
+check(mut4.libraries.filter((l) => (l.kinds || []).includes('sky')).length < 2, 'mutant (strip sky from every source but one) breaks the kind-coverage gate')
 
 console.log(`\nmodelindexcheck: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
