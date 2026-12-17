@@ -423,8 +423,8 @@ export function paint(ctx, gs, fx, tick, attract = false) {
     }
 
     // the family — roster palette, wobble, panic shiver + the "!" and a halo
-    const kin = gs.kin
-    if (kin && kin.alive) {
+    // (slice 5: the CROWD — every MARLOW in the room carries the law)
+    for (const kin of gs.kinList) {
         const fam = FAMILY[kin.who % FAMILY.length]
         const shiver = kin.panic > 0 ? (Math.sin(tick * 1.4) > 0 ? 1 : -1) : 0
         ctx.fillStyle = 'rgba(0,0,0,0.3)'
@@ -524,14 +524,13 @@ function drawHud(ctx, gs, fx, tick, attract) {
     }
     ctx.fillStyle = '#9a8fb0'
     ctx.fillText(`ROUND ${gs.round}`, 160, 236)
-    // family status, bottom-right
+    // family status, bottom-right (slice 5: the crowd — the count rides the
+    // status, and AT RISK means ANY of them is under a GLOOM's nose)
     let status = '', col = '#7fd8c4'
-    const kin = gs.kin
     if (gs.phase === 'clear') { status = 'SAFE'; col = '#ffe9a8' }
-    else if (kin && kin.alive) {
-        if (kin.panic > 0) { status = 'AT RISK'; col = (tick >> 3) % 2 ? '#ff6b6b' : '#ffb0b0' }
-        else { status = 'HIDDEN'; col = '#7fd8c4' }
-    } else { status = 'SLIPPING IN'; col = '#f0c987' }
+    else if (gs.kinList.some((k) => k.panic > 0)) { status = 'AT RISK'; col = (tick >> 3) % 2 ? '#ff6b6b' : '#ffb0b0' }
+    else if (gs.kinList.length) { status = `HIDDEN ×${gs.kinList.length}`; col = '#7fd8c4' }
+    else { status = 'SLIPPING IN'; col = '#f0c987' }
     ctx.fillStyle = col
     ctx.textAlign = 'right'
     ctx.fillText(status, VIEW_W - 10, 236)
