@@ -276,6 +276,15 @@ export const RAILS = [
     // Appended LAST so every old grind.ri index (stair 6, ledge 7, link 8)
     // rides untouched.
     { id: 'rim', ax: 28.0, ay: 0.8, az: -5.5, bx: 30.6, by: 0.8, bz: -5.5, kind: 'rail' },
+    // #8096 (squad slice 2/4, lane mini) — THE BAR FEEDS THE METER: the park's
+    // first `bar` steel and its first grind-derived verb (sim.js tryLatch — every
+    // bar bite deposits one EXTRA special charge, so a bar line fills the meter
+    // twice as fast). A flat bar on the south pad at the plaza rail's own latch
+    // height (0.72 over flat ground — the apex law the whole plaza is placed by),
+    // a few metres south of the stair: roll or ollie onto it from the pad and the
+    // meter starts paying itself back. Appended LAST so every stored grind.ri
+    // index (stair 6, ledge 7, link 8, rim 9) rides untouched.
+    { id: 'bar', ax: 13, ay: 0.72, az: 5.5, bx: 19, by: 0.72, bz: 5.5, kind: 'bar' },
 ]
 
 // #7816 (squad slice 3/4, lane mini) — THE EAST DISTRICT: the second park's
@@ -327,6 +336,18 @@ export const PARK2_RAILS = [
     // LINE B — THE DECK PAIR (collinear at z = 20)
     { id: 'deck-lip', ax: 62, ay: 2.35, az: 20, bx: 70, by: 2.35, bz: 20, kind: 'rail' },
     { id: 'deck-edge', ax: 71, ay: 1.7, az: 20, bx: 83, by: 1.7, bz: 20, kind: 'coping' },
+    // #8096 (squad slice 2/4, lane mini) — THE BAR FEEDS THE METER, on the
+    // district's own ray: LINE B grows a third steel. deck-bar runs on from
+    // deck-edge's end down the district's east drop (collinear at z = 20, the
+    // LINK LAW's two laws: it DROPS — 1.45 → 0.90 over 7 m, and deck-edge's end
+    // pop falls 0.25 m onto its high end inside the ±0.42 m latch window, the
+    // same arc family as deck-lip → deck-edge's 0.65). The ground under it is
+    // the drop the steel names (1.00 at x 84 falling to 0.00 by x 92 — probed
+    // against park2Height before ship), and its own end pop lands the rider on
+    // the flats. The first `bar` steel of the district: same verb as the plaza's
+    // (one extra special charge at the bite), appended LAST so every stored
+    // grind.ri index into PARK2_RAILS rides untouched.
+    { id: 'deck-bar', ax: 84, ay: 1.45, az: 20, bx: 92, by: 0.85, bz: 20, kind: 'bar' },
 ]
 
 // ── PARK 2 — THE EAST DISTRICT (#7815, squad slice 2/4) ───────────────────

@@ -181,7 +181,7 @@ if (MUTI > -1 && !MUT) {
         'crouchgift', 'crouchsteer', 'crouchnofork', 'crouchfloor', 'crouchattract', 'crouchblind',
         'stompgreed', 'stompgift', 'stomptoll', 'stompattract', 'stompblind',
         'compresslock', 'compressdead', 'compressgift', 'compressstale', 'compressblind',
-        'steelflat', 'steelinvert', 'steelblind', 'steelwaive', 'steelsilent', 'steelceiling', 'steelmute',
+        'steelflat', 'steelinvert', 'steelblind', 'steelwaive', 'steelsilent', 'steelceiling', 'steelmute', 'bardrop', 'barflip',
         'sparkflat', 'sparkinvert', 'sparkblind', 'sparkhush', 'sparkgrit', 'sparkbyte',
         'lipflat', 'lipinvert', 'lipfloorless',
         'dareflat', 'dareall', 'dareafterwreck', 'darenomon',
@@ -6000,8 +6000,8 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     {
         const ledgeRi = RAILS.findIndex((r) => r.id === 'ledge')
         const linkRi = RAILS.findIndex((r) => r.id === 'link')
-        ok('#3941 RAIL LINE: the link exists at its untouched index — stair 6, ledge 7 and link 8 ride under every rail appended after them (THE LONG LINE\'s `rim` now carries the last index), bare kind at deck height, dead east of the spot, no spot flag',
-            linkRi === 8 && RAILS[linkRi].id === 'link' && RAILS[RAILS.length - 1].id === 'rim'
+        ok('#3941 RAIL LINE: the link exists at its untouched index — stair 6, ledge 7 and link 8 ride under every rail appended after them (the plaza\'s `bar` now carries the last index — `rim` rides under it), bare kind at deck height, dead east of the spot, no spot flag',
+            linkRi === 8 && RAILS[linkRi].id === 'link' && RAILS[RAILS.length - 1].id === 'bar'
             && linkRi > ledgeRi && RAILS[linkRi].kind === 'rail' && RAILS[linkRi].spot !== true
             && Math.abs(RAILS[linkRi].ay - LEDGE_Y) < 1e-9 && Math.abs(RAILS[linkRi].by - LEDGE_Y) < 1e-9
             && RAILS[linkRi].az === RAILS[linkRi].bz && RAILS[linkRi].ax >= 21 && RAILS[linkRi].bx > RAILS[linkRi].ax)
@@ -17784,6 +17784,11 @@ const WORDS62 = {
     if (MUT === 'steelsilent') simSrc142 = simSrc142.replace("        ev(s, 'steel:' + steelOf(r))\n", '')
     if (MUT === 'steelceiling') simSrc142 = simSrc142.replace('const kept = stomp ? base + (STOMP_KEEP - base) * fresh : base', 'const kept = stomp ? base + (RAIL_TOLL - base) * fresh : base')
     if (MUT === 'steelmute') cabSrc142 = cabSrc142.replace('AC.playTone(1200 + 600 * jr + ring, 0.06', 'AC.playTone(1200 + 600 * jr, 0.06')
+    // #8096 fail-once proof: drop the bar site's deposit in tryLatch — the
+    // verb leg's bar half dies HERE by name (+2 becomes +1, the cap-crossing
+    // never fires). The rail half stands either way: slice 4's economy is the
+    // floor, the bite's EXTRA is the amendment.
+    if (MUT === 'bardrop') simSrc142 = simSrc142.replace("        if (r.kind === 'bar' && s.charge < SPECIAL_MAX) {\n            s.charge = Math.min(SPECIAL_MAX, s.charge + 1)\n            if (s.charge >= SPECIAL_MAX) ev(s, 'special:ready')\n        }\n", '')
     // The driven rigs below run the MUTATED module when a plant fired (the
     // slice-29 data-URL pattern — HARNESS.md's survivor law: economics and the
     // wire need the child to drive, text pins alone prove nothing about the sim).
@@ -17809,10 +17814,10 @@ const WORDS62 = {
         && RUN_V === 12)
 
     // L2 — the census: the plaza the sim prices is the plaza park builds.
-    ok('#3941 slice 142 the census — the plaza is exactly three steels: the four polished lips (deckedge, pipe-far, pipe-near, roof — kind coping) charge STEEL_COPING, ONE concrete lip (the spot\'s `ledge`, flagged `deck: true` on its own line in park.js) charges STEEL_DECK, and the five standard pipes (dropin, plaza, stair, the RAIL LINE\'s `link`, and THE LONG LINE\'s `rim` — the plaza\'s standard pipe, appended last) charge the shipped RAIL_TOLL byte-exact. Every rail is priced inside (0.85, 1) — no rail is free and none takes the whole board — and the census reads the SAME steelOf the latch spends',
+    ok('#3941 slice 142 the census — the plaza is exactly three steels: the four polished lips (deckedge, pipe-far, pipe-near, roof — kind coping) charge STEEL_COPING, ONE concrete lip (the spot\'s `ledge`, flagged `deck: true` on its own line in park.js) charges STEEL_DECK, and the six standard steels (dropin, plaza, stair, the RAIL LINE\'s `link`, THE LONG LINE\'s `rim`, and the plaza\'s `bar` — appended last) charge the shipped RAIL_TOLL byte-exact — the bar rides the rail\'s steel byte (steelOf\'s else arm), the vocabulary\'s one growth (#8096). Every rail is priced inside (0.85, 1) — no rail is free and none takes the whole board — and the census reads the SAME steelOf the latch spends',
         RAILS.filter((r) => r.deck === true).map((r) => r.id).join(',') === 'ledge'
         && RAILS.filter((r) => r.kind === 'coping').map((r) => r.id).sort().join(',') === 'deckedge,pipe-far,pipe-near,roof'
-        && RAILS.filter((r) => steelOf(r) === 'rail').map((r) => r.id).sort().join(',') === 'dropin,link,plaza,rim,stair'
+        && RAILS.filter((r) => steelOf(r) === 'rail').map((r) => r.id).sort().join(',') === 'bar,dropin,link,plaza,rim,stair'
         && RAILS.every((r) => steelToll(r) > 0.85 && steelToll(r) < 1)
         && RAILS.filter((r) => steelOf(r) === 'rail').every((r) => steelToll(r) === RAIL_TOLL)
         && steelToll({ kind: 'coping' }) === STEEL_COPING && steelToll({ kind: 'rail', deck: true }) === STEEL_DECK
@@ -17869,6 +17874,39 @@ const WORDS62 = {
             if (!(Math.abs(rc - (STOMP_KEEP - STEEL_COPING)) < 0.01 && Math.abs(rd - (STOMP_KEEP - STEEL_DECK)) < 0.01)) return false
             return [cop.g.vt, dec.g.vt, std.g.vt].every((v) => v < 8 + 1e-9)
         })())
+
+    // ── #8096 (squad slice 2/4, lane mini) — THE BAR FEEDS THE METER: the
+    // bar's verb leg, the slice's own gate. Slice 4's law stands as written —
+    // every paid commit deposits (+1; Revert/Mega Air +2) — amended at ONE
+    // site: the bar bite deposits one EXTRA charge on top of the latch's own
+    // commit. So a bare bar latch pays +2, every other steel +1, and the
+    // cap-crossing says READY once like every other deposit. The grind name
+    // stays the steel's own ('50-50'/'Boardslide' — TRICK_PTS untouched): the
+    // bar rides the rail's economy, the meter is the only new voice.
+    // MUT: drop the bar site's deposit in sim.js tryLatch → the bar half dies
+    // here by name (prove-red before ship).
+    {
+        const barLatch = (R, pre) => {
+            const s = S142.makeGame(7, 'run'); s.phase = 'play'
+            s.charge = pre
+            const L = Math.hypot(R.bx - R.ax, R.bz - R.az)
+            const rx = (R.bx - R.ax) / L, rz = (R.bz - R.az) / L
+            const p = railAt(R, 0.5)
+            s.x = p.x; s.z = p.z; s.y = p.y + 0.519; s.heading = Math.atan2(rz, rx)
+            s.speed = 8; s.vy = -0.5; s.air = true; s.grindCd = 0
+            let t = 0
+            while (!s.grind && s.air && t++ < 480) S142.step(s, {}, dt)
+            return s.grind ? { charge: s.charge, readies: s.events.filter((e) => e === 'special:ready').length } : null
+        }
+        const RB8096 = RAILS.find((r) => r.id === 'bar')
+        const RP8096 = RAILS.find((r) => r.id === 'plaza')
+        const b8096 = barLatch(RB8096, 0), p8096 = barLatch(RP8096, 0)
+        ok('#8096 THE BAR FEEDS THE METER — a bare bar latch deposits +2 (the commit plus the bite\'s EXTRA), a bare rail latch +1, and slice 4\'s economy stands everywhere else (the trickle and the letters/gems still never touch the meter)',
+            !!b8096 && !!p8096 && b8096.charge === 2 && p8096.charge === 1 && b8096.readies === 0 && p8096.readies === 0)
+        const bc8096 = barLatch(RB8096, SPECIAL_MAX - 2)
+        ok('#8096 the bar\'s cap-crossing says READY once — pre-filled to SPECIAL_MAX−2, one bar bite lands the meter at the cap (the commit stops at 5, the bite\'s EXTRA crosses it) and fires special:ready exactly once',
+            !!bc8096 && bc8096.charge === SPECIAL_MAX && bc8096.readies === 1)
+    }
 
     // L5 — stale ≡ bare ON each steel's own line: the refund closes to zero at
     // the steel you bit, not at some global average.
@@ -19367,12 +19405,18 @@ const WORDS62 = {
     if (MUT === 'darepop') plannerSrc152 = plannerSrc152.replace(GATE152, 'st.z >= -99 && st.z <= -98')
     if (MUT === 'dareband') plannerSrc152 = plannerSrc152.replace(HI152, 'if (st.grindBal > 0.95) pad.left = true').replace(LO152, 'else if (st.grindBal < 0.05) pad.right = true')
     if (MUT === 'dareplate') plannerSrc152 = plannerSrc152.replace(RESET152, '{ bot.i++ }')
+    // #8096 — barflip: the hop never fires (the threshold moves past the steel)
+    // — the ride runs to the tip, the end pop lands 0.7 m from the bowl rim,
+    // and the board crawls the drain: the tour's minSpd/holes legs AND the
+    // detour law below both die.
+    if (MUT === 'barflip') plannerSrc152 = plannerSrc152.replace('if (bot.barP === 20 && st.x >= 16.65) {', 'if (bot.barP === 20 && st.x >= 99) {')
     const P152 = plannerSrc152 === plannerRaw152
         ? { botPad, makeBot, WP_DARE }
         : await import('data:text/javascript;base64,' + Buffer.from(plannerSrc152
             .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
 
     const DECKEDGE_RI152 = RAILS.findIndex((r) => r.id === 'deckedge')
+    const BAR_RI152 = RAILS.findIndex((r) => r.id === 'bar')
     // one ride per seed through the REAL sim: the hunt marks (press/latch/cash),
     // the ride's tell/band range (post-ramp — the first 30 ticks are the tell's
     // rise into the band), the wire's spoken dare, and the tour's honesty.
@@ -19384,8 +19428,14 @@ const WORDS62 = {
         let postTellMin = 999, postTellMax = 0, postBalMin = 9, postBalMax = -9, loudTicks = 0
         let wireMono = true, firstWire = -1, lastWire = -1
         let bail = false, holes = 0, stalls = 0, frozen = 0, laps = 0, lastI = 0, minSpd = 99, maxH = -99
+        // #8096 — the bar detour: the latch (+ the EXTRA deposit), the chosen
+        // hop's mid-rail exit, episodes/exits (one grind, one exit — no
+        // re-latch), the hop landing and the flip's landing on the south floor.
+        let wasBar = false, air2 = false
+        const bar = { latch: 0, x: 0, name: '', vt: 0, travel: 0, dCharge: 0, episodes: 0, exits: 0, exitT: 0, exitX: 0, exitZ: 0, land1: null, land2: null }
         while (!s.done && t++ < 7200) {
             const scorePrev = s.score
+            const chargePrev = s.charge
             step(s, P152.botPad(stateOf(s), bot))
             const st = stateOf(s)
             for (const e of s.events) {
@@ -19398,6 +19448,24 @@ const WORDS62 = {
             s.events.length = 0
             if (!m.press && bot.dareFired) m.press = t
             if (!m.latch && s.grind && s.grind.ri === DECKEDGE_RI152) { m.latch = t; m.latchName = s.grind.name; m.latchVt = s.grind.vt }
+            // #8096 — the bar detour's marks: latch, episodes (a re-latch would
+            // count a second), the exit (the hop leaves the steel mid-rail),
+            // the hop landing and the flip's south-floor landing.
+            if (!bar.latch && s.grind && s.grind.ri === BAR_RI152) {
+                bar.latch = t; bar.x = s.x; bar.name = s.grind.name; bar.vt = s.grind.vt
+                bar.travel = s.grind.travel; bar.dCharge = s.charge - chargePrev
+            }
+            const onBar152 = !!s.grind && s.grind.ri === BAR_RI152
+            if (onBar152 && !wasBar && bar.latch) bar.episodes++
+            if (wasBar && !onBar152 && bar.latch && !bar.exits) { bar.exits = 1; bar.exitT = t; bar.exitX = s.x; bar.exitZ = s.z }
+            wasBar = onBar152
+            if (bar.exits && !bar.land1 && !st.air && !s.grind && t >= bar.exitT + 3) {
+                bar.land1 = { t, x: s.x, z: s.z, h: parkHeight(s.x, s.z), spd: s.speed }
+            }
+            if (bar.land1 && !air2 && st.air) air2 = true
+            if (air2 && !bar.land2 && !st.air && !s.grind) {
+                bar.land2 = { t, x: s.x, z: s.z, h: parkHeight(s.x, s.z), spd: s.speed, hdg: st.heading }
+            }
             if (s.phase === 'tumble') bail = true
             if (m.latch && !m.cash && s.grind && t - m.latch >= 30) {
                 loudTicks++
@@ -19421,7 +19489,7 @@ const WORDS62 = {
                 lastI = bot.i
             }
         }
-        return { m, postTellMin, postTellMax, postBalMin, postBalMax, loudTicks, wireMono, firstWire, lastWire, bail, holes, stalls, frozen, laps, minSpd, maxH }
+        return { m, postTellMin, postTellMax, postBalMin, postBalMax, loudTicks, wireMono, firstWire, lastWire, bail, holes, stalls, frozen, laps, minSpd, maxH, bar }
     }
     const R152 = [ride152(1), ride152(7), ride152(42)]
     const BYTE152 = [336, 288, 336]
@@ -19467,6 +19535,31 @@ const WORDS62 = {
             }
             return voids === 0 && maxH <= 0.8 && maxG < 1.3
         })())
+
+    ok('#8096 the bar hunt\'s choreography is the planner\'s OWN — source and site: the gate\'s bite window stands exactly once — z 5.5-6.2, x 14.5-16.5, heading -1.4..-2.3 (the return chord\'s own corridor, south of the bar); the ride mark `if (bot.barP === 9) bot.barP = 20` exactly once (the grind branch — the ride-out block never sees a grind tick, it returns above); the hop press `if (bot.barP === 20 && st.x >= 16.65)` exactly once (the mid-rail exit — the threshold keeps the hop\'s descent east of tryLatch\'s tip guard, t 0.97 = x 18.82, so the bar can never re-latch the steel it just left); the hop landing `bot.barP === 21 && !st.air && !st.grinding` exactly once; the grace walk `bot.barP >= 22 && bot.barP <= 34` exactly once (13 neutral ticks — every landing arms MANUAL_GRACE 0.22 s and a press inside it starts a manual, never the ollie: measured, the landing-tick press paid a one-tick manual and the board rolled off the rim unpopped); the flip press `bot.barP === 35` exactly once (A + right, ONE tick — the hold dies before the rot-180 boundary and the target freezes at 180, no 360 extension); the flight window `bot.barP >= 36 && bot.barP < 90` exactly once (landing seen at ≥ 45 → 90 = the detour is done; the gate reads barP 0, so nothing re-arms — one detour per ride); and sim.js stays SOLITARY: not one barP anywhere in the engine — the choreography is the planner\'s',
+        plannerSrc152 === plannerRaw152
+        && (plannerRaw152.match(/st\.z >= 5\.5 && st\.z <= 6\.2/g) || []).length === 1
+        && (plannerRaw152.match(/st\.x >= 14\.5 && st\.x <= 16\.5/g) || []).length === 1
+        && (plannerRaw152.match(/st\.heading < -1\.4 && st\.heading > -2\.3/g) || []).length === 1
+        && (plannerRaw152.match(/if \(bot\.barP === 9\) bot\.barP = 20/g) || []).length === 1
+        && (plannerRaw152.match(/if \(bot\.barP === 20 && st\.x >= 16\.65\) \{/g) || []).length === 1
+        && (plannerRaw152.match(/if \(bot\.barP === 21 && !st\.air && !st\.grinding\) \{/g) || []).length === 1
+        && (plannerRaw152.match(/bot\.barP >= 22 && bot\.barP <= 34/g) || []).length === 1
+        && (plannerRaw152.match(/bot\.barP === 35/g) || []).length === 1
+        && (plannerRaw152.match(/bot\.barP >= 36 && bot\.barP < 90/g) || []).length === 1
+        && !/barP/.test(simRaw152))
+
+    ok('#8096 the detour rides the bar and lands it — on seeds 1, 7 AND 42: the return chord\'s pop bites the bar as a Boardslide at x 16.2-16.6 riding EAST (travel +1, vt ≥ 4.2 — the EXTRA deposit pays +2 at the bite), ONE grind and ONE exit per ride (the bot CHOSES THE HOP mid-rail — exit x ≤ 18.5, never the tip: the end pop lands 0.7 m from the bowl rim where no press can save it, the landing\'s MANUAL_GRACE eating the ollie until the board is over the drain), the hop lands flat at x 19.5-20.5 (z 5.5 ±0.3, ground ≤ 0.05), the grace is walked out and the ollie flip — ≈61 ticks later, the 13-tick walk inside the window — puts the board on the south floor: z ≥ 6.5, x 18.5-21.5, ground ≤ 0.1, speed ≥ 3.5, heading west within 28° of 180° — and the tour\'s own legs above stay clean from there (measured: exit x 16.72-16.75, hop landing (20.01, 5.50), flip landing (19.74, 6.87) hdg 183°, laps 6, minSpd 4.0+ on every seed)',
+        R152.every((r) => r.bar.latch > 0 && r.bar.name === 'Boardslide' && r.bar.vt >= 4.2 && r.bar.travel === 1
+            && r.bar.dCharge === 2 && r.bar.x >= 16.2 && r.bar.x <= 16.6
+            && r.bar.episodes === 1 && r.bar.exits === 1 && r.bar.exitX <= 18.5
+            && r.bar.exitZ >= 5.2 && r.bar.exitZ <= 5.8
+            && r.bar.land1 && r.bar.land1.x >= 19.5 && r.bar.land1.x <= 20.5
+            && r.bar.land1.z >= 5.2 && r.bar.land1.z <= 5.8 && r.bar.land1.h <= 0.05
+            && r.bar.land2 && r.bar.land2.z >= 6.5 && r.bar.land2.x >= 18.5 && r.bar.land2.x <= 21.5
+            && r.bar.land2.h <= 0.1 && r.bar.land2.spd >= 3.5
+            && r.bar.land2.t - r.bar.land1.t >= 55 && r.bar.land2.t - r.bar.land1.t <= 70
+            && Math.abs(Math.atan2(Math.sin(r.bar.land2.hdg - Math.PI), Math.cos(r.bar.land2.hdg - Math.PI))) <= 0.5))
 }
 
 // ── #3941 slice 153 — THE SIMMER NAMES ITS KITCHEN: the purse is ONE (slice
@@ -21225,11 +21318,11 @@ const WORDS62 = {
             return holds === 0 && span && rN > r0
         })())
 
-    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the longest rail\'s ring count is pinned (281 rings × 5 arc points — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 1453 (THE LONG LINE\'s `rim` added its 28 named rings — 1425 → 1453, re-measured from the law module; the blit\'s cost is law, not luck: any future rail re-measures this pin)',
+    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the longest rail\'s ring count is pinned (281 rings × 5 arc points — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 1514 (THE LONG LINE\'s `rim` added its 28 named rings — 1425 → 1453 — and the plaza\'s `bar` its 61 — 1453 → 1514, re-measured from the law module; the blit\'s cost is law, not luck: any future rail re-measures this pin)',
         P174.POLISH_SEG === 0.1
         && RAILS.every((r) => P174.polishRings(r) === Math.max(2, Math.ceil(Math.hypot(r.bx - r.ax, r.bz - r.az) / 0.1) + 1))
         && P174.polishRings(DECK) === 281
-        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 1453)
+        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 1514)
 
     ok('#3941 slice 174 freeze-dot law — one stall\'s mark is a decimetre dot, not a quarter-metre band: a single stall on the 28 m deckedge paints exactly ONE ring, and that ring\'s cell width — the mark\'s width in metres — is ≤ 0.1 m (slice 173\'s own gap sharpened: the freeze remembers a point; segcoarse widens the dot back to a 0.25 m band — this law is what dies)',
         (() => {
@@ -25380,8 +25473,8 @@ const WORDS62 = {
         !!gM, gM ? gM[0] : 'MISSING')
     const GM = gM ? parseFloat(gM[1]) * parseFloat(gM[2]) : NaN
 
-    ok('#7816 the plaza\'s steel rides byte-untouched — ten rails, the shipped ids in the shipped order — and PARK2_RAILS is its OWN export the sim has not adopted yet (the wiring rides with slices 1–2)',
-        RAILS.map((r) => r.id).join(',') === 'deckedge,dropin,plaza,pipe-near,pipe-far,roof,stair,ledge,link,rim'
+    ok('#7816 the plaza\'s steel rides byte-untouched — eleven rails, the shipped ids in the shipped order — and PARK2_RAILS is its OWN export the sim has not adopted yet (the wiring rides with slices 1–2)',
+        RAILS.map((r) => r.id).join(',') === 'deckedge,dropin,plaza,pipe-near,pipe-far,roof,stair,ledge,link,rim,bar'
         && /export const PARK2_RAILS = \[/.test(parkSrc)
         && !/PARK2_RAILS/.test(simSrc))
 
@@ -25394,13 +25487,14 @@ const WORDS62 = {
             && [r.ay, r.by].every((y) => y > 0))
         && PARK2_RAILS.every((r) => !RAILS.some((p) => p.id === r.id)))
 
-    ok('#7816 the vocabulary is the shipped one — kind ∈ {rail, coping}, and the district carries NO lip/deck/spot flags: park.js keeps exactly one `lip: true` and one `deck: true` (the plaza\'s ledge\'s — the census pins of slice 28 and slice 142 L2 pass untouched), the ledge\'s stone-drag pay waiting for the slice that amends the census; and the bank spur is the district\'s ONLY angled steel, descending 4.6 m over its 12 m span (the geometry the plaza never used outside dropin)',
-        PARK2_RAILS.every((r) => ['rail', 'coping'].includes(r.kind)
+    ok('#7816 the vocabulary is the shipped one — kind ∈ {rail, coping, bar} (#8096 grew it by one), and the district carries NO lip/deck/spot flags: park.js keeps exactly one `lip: true` and one `deck: true` (the plaza\'s ledge\'s — the census pins of slice 28 and slice 142 L2 pass untouched), the ledge\'s stone-drag pay waiting for the slice that amends the census; and the district\'s angled steels are the bank spur and the new bar — the spur the steep one, descending 4.6 m over its 12 m span (the geometry the plaza never used outside dropin), the bar a gentle 0.6 m over its 8 m',
+        PARK2_RAILS.every((r) => ['rail', 'coping', 'bar'].includes(r.kind)
             && Object.keys(r).every((k) => ['id', 'ax', 'ay', 'az', 'bx', 'by', 'bz', 'kind', 'lip', 'deck', 'spot'].includes(k))
             && r.lip === undefined && r.deck === undefined && r.spot === undefined)
-        && PARK2_RAILS.filter((r) => r.ay !== r.by).length === 1
+        && PARK2_RAILS.filter((r) => r.ay !== r.by).length === 2
         && byId['bank-spur'].by < byId['bank-spur'].ay
-        && Math.abs((byId['bank-spur'].ay - byId['bank-spur'].by) / railLen(byId['bank-spur']) - 4.6 / 12) < 1e-9)
+        && Math.abs((byId['bank-spur'].ay - byId['bank-spur'].by) / railLen(byId['bank-spur']) - 4.6 / 12) < 1e-9
+        && byId['deck-bar'].by < byId['deck-bar'].ay)
 
     ok('#7816 the projection laws hold on the new steel — railAt pins both ends and the midpoint, railClosest reads a point ON a rail as d≈0 at its own t and clamps past the tip',
         PARK2_RAILS.every((r) => {

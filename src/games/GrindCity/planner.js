@@ -62,7 +62,7 @@ export const WP = [
 // lands clean to cash the dare the wire spoke (288–336 measured, seed-invariant
 // press and latch). See the slice-152 block in botInner and WP_DARE's ride-out.
 export function makeBot(v = 0) {
-    return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, gb2: -1, rFired: false, hFired: false, hpulse: 0, hFlip: false, pF: false, pT: 0, rungDone: false, dareFired: false, dareDone: false }
+    return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, gb2: -1, rFired: false, hFired: false, hpulse: 0, hFlip: false, pF: false, pT: 0, rungDone: false, dareFired: false, dareDone: false, barP: 0 }
 }
 
 // #3941 slice 129 — THE BIG route (RESTORED by #7850): v0's drain with the
@@ -237,6 +237,27 @@ function botInner(st, bot) {
         if (bot.v === 12) {
             if (st.grindBal > 0.65) pad.left = true
             else if (st.grindBal < 0.5) pad.right = true
+            // #8096 — the bar hunt's ride leg: barP 9 is the post-sweep state
+            // (the gate's window just ended); the FIRST grind after it is the
+            // bar's (the corridor holds no other steel), so the mark rides here
+            // — the ride-out block never sees a grind tick (this branch returns
+            // above it) and could not count the ride from the air alone.
+            if (bot.barP === 9) bot.barP = 20
+            // #8096 — THE HOP: the ride's own exit, chosen mid-rail at x ≥ 16.65
+            // (the sim's grind-block aEdge — vy ≈ 4.14, heading locked east).
+            // Measured why not the tip: the end pop lands the board at
+            // ≈(20.9, 5.5) — flat, but 0.7 m from the bowl rim, and every
+            // landing arms MANUAL_GRACE 0.22 s (a press inside it starts a
+            // manual, never the ollie): by the grace's expiry the board has
+            // rolled off the rim (drop-away launch at x 21.55, 12 ticks after
+            // touchdown — measured). The hop's 3.3 m arc lands ≈20.0 on the
+            // flat with the grace still walkable; the 16.65 threshold keeps the
+            // descent east of tryLatch's tip guard (never bites past t 0.97 —
+            // x 18.82), so the hop can never re-latch the bar it just left.
+            if (bot.barP === 20 && st.x >= 16.65) {
+                pad.a = true
+                bot.barP = 21
+            }
             bot.wasAir = false
             bot.wasGrind = true
             return pad
@@ -283,6 +304,94 @@ function botInner(st, bot) {
             // trench). Arrival at the last waypoint (the east bank) resets the
             // table to leg 0 — laps repeat until the loop's own clock ends the
             // ride, so the board never coasts straight into a wall and freezes.
+            // #8096 (squad slice 2/4, lane mini) — THE BAR HUNT: the return chord
+            // crosses the bar's line on the GROUND (measured seed 7: t 1517,
+            // x 15.03, z 5.53, y 0.00 — and at heading ≈ -102° the steel's
+            // along-share is |along| ≈ 1.05, under the latch's 1.6 floor, so the
+            // crossing alone can never bite: the latch wants the rider AIR,
+            // vy ≤ 0.6, inside the bar top's 0.72 ± 0.42 window, AND moving
+            // along the steel). The air has NO steer — the heading only turns
+            // through the pop's own airTrick spin (steer·180 at 340°/s ≈ 5.7°
+            // per tick, set at the press) — so the gate pops ONE per ride just
+            // south of the bar (z 5.5-6.2, the return leg's own corridor,
+            // x 14.5-16.5) holding RIGHT: the sweep carries the heading from
+            // -102° through north-east to ≈ +34° at the tick vy crosses 0.6 —
+            // the bite lands on all pin seeds at x ≈ 16.4 as a Boardslide
+            // riding EAST (measured: vt 4.26-4.29, travel +1, the bar's EXTRA
+            // deposit pays +2 at the bite). The grind branch above rides the
+            // meter out to the east tip. WHY THE RIDE IS EAST, measured: the
+            // bar sits between two holes — the trench (x -3..13, z 4..10.5,
+            // floor -2.2) hugs its WEST end and the secret bowl (center 26,6
+            // r 4.5) the EAST — and every exit from a rail keeps the heading
+            // locked to the rail axis (the end pop and the chosen hop both fly
+            // ballistic, no airTrick to steer). A WEST exit therefore lands in
+            // the trench at best (tip pop from x 13: ≈(11.5, 5.5), overVoid
+            // and a 0.5 m/s climb-crawl — the slice-152 tour's holes and
+            // minSpd legs both die); an EAST tip pop lands flat at ≈(20.9,
+            // 5.5) but 0.7 m from the bowl's rim, where at ≈4.3 m/s the board
+            // cannot turn the ≈90° before the drop-away launch carries it over
+            // the rim into the bowl (measured: 0.48 m/s crawl at (25.6, 2.2) —
+            // the tour's floor is CRUISE_MIN 2.2). So the ride east ends in
+            // THE HOP + GRACE + LANDING FLIP below: the board hops the bar
+            // mid-rail, walks out the landing's MANUAL_GRACE, and the ollie
+            // flip puts it on the flat SOUTH FLOOR (z ≥ 6.5 east of the
+            // trench's fade, west of the bowl — all 0.0) heading west at
+            // ≈4 m/s, and the waypoint steer takes it from there. One detour
+            // per ride, the lap law and every dare pin stand
+            // by construction (press 23, latch 44, cash 452 all land BEFORE
+            // dareDone; the gate reads no waypoint table and opens no new v12
+            // site).
+            if (bot.barP === 0 && !st.air && !st.grinding &&
+                st.z >= 5.5 && st.z <= 6.2 && st.x >= 14.5 && st.x <= 16.5 &&
+                st.heading < -1.4 && st.heading > -2.3) {
+                bot.barP = 1
+            }
+            if (bot.barP > 0 && bot.barP <= 8) {
+                if (bot.barP === 1) pad.a = true   // the pop — one tick, the sim's own aEdge; the held RIGHT rides the pop's 180° sweep through east
+                pad.right = true                   // the sweep is the steer — hold it through the flight's rise
+                bot.barP++
+                return pad
+            }
+            // #8096 — THE HOP + GRACE + LANDING FLIP. The ride's exit is the
+            // hop the grind branch chose at x ≥ 16.65 (the law lives there):
+            // it lands ≈(20.0, 5.5) heading EAST at ≈4.3 — flat, but every
+            // landing arms MANUAL_GRACE 0.22 s, and a press inside it starts a
+            // manual, never the ollie (measured: the landing-tick press paid a
+            // one-tick manual and the board rolled off the rim unpoped). So the
+            // grace is walked out on the ground — 13 neutral ticks (22-34: no
+            // steer, the roll keeps the speed the hop landed with) — and the
+            // ollie (35: a clean aEdge, the deck flat, slope ≈ 0) pops the
+            // 180° sweep: RIGHT is held ONE tick only, so hold-to-spin dies
+            // before the rot-180 boundary (≈ tick 32) — the target freezes at
+            // 180, no 360 extension — and |rot| = 180 ≥ 180 − 35 − pad at the
+            // ≈48-tick landing: the spin completes, never a short-rotation
+            // bail. The arc carries the heading east → SOUTH → west (radius
+            // ≈0.72 m at 4.3 m/s; the rot-90 bulge reaches x ≈ 21.7 at
+            // y ≈ 0.95, over the rim shoulder's ≈ −0.2 — airborne, never the
+            // bowl) and lands on the south floor at ≈(19.8, 7.0) heading west
+            // at ≈4.2 m/s — 1.5 m west of the rim, 6 m east of the trench.
+            // barP: 20 the ride (grind branch), 21 the hop flight, 22-34 the
+            // grace, 35 the press, 36-89 the flight (landing seen at ≥ 45 →
+            // 90 = the detour is done; the gate reads barP 0, so nothing
+            // re-arms — one detour per ride).
+            if (bot.barP === 21 && !st.air && !st.grinding) {
+                bot.barP = 22
+            }
+            if (bot.barP >= 22 && bot.barP <= 34) {
+                bot.barP++   // the grace walk — a neutral pad rides out MANUAL_GRACE
+                return pad
+            }
+            if (bot.barP === 35) {
+                pad.a = true     // the flip's press — the ollie's own aEdge (grace spent, deck flat)
+                pad.right = true // the sweep's steer — ONE tick: the hold dies before the rot-180 boundary
+                bot.barP = 36
+                return pad
+            }
+            if (bot.barP >= 36 && bot.barP < 90) {
+                if (!st.air && !st.grinding && bot.barP >= 45) bot.barP = 90
+                else bot.barP++
+                return pad
+            }
             if (bot.i < WP_DARE.length) {
                 const w = WP_DARE[bot.i]
                 if (Math.hypot(st.x - w.x, st.z - w.z) < w.r) { bot.i++; if (bot.i >= WP_DARE.length) bot.i = 0 }

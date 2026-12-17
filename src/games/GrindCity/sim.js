@@ -1432,6 +1432,22 @@ function tryLatch(s, down) {
         // before the ring fires). Identity, not economy — the toll itself was already
         // spent on vt above; the byte lets the cabinet and the harness read = commit.
         ev(s, 'steel:' + steelOf(r))
+        // #8096 (squad slice 2/4, lane mini) — THE BAR FEEDS THE METER: the bar is
+        // the park's first steel with a verb of its own. Every bar bite deposits one
+        // EXTRA charge on top of the latch's own commit (slice 4's addTrick deposit),
+        // so a bar line fills the SPECIAL meter twice as fast as any other steel —
+        // the reason to seek the next one. The one grind-derived deposit in the
+        // house: slice 4's law stands as written (the trickle and the letters/gems
+        // still never touch the meter), amended at this one site only. Economy at
+        // the bite, no s.speed written, no new persistent state (charge is the
+        // meter's own field), and the cap-crossing says READY once like every other
+        // deposit. Bars ride the rail's steel byte (steelOf's else arm) — the toll,
+        // ring, wobble and pop tables are untouched, so every pin cut before this
+        // slice stands byte-exact on the shipped steel.
+        if (r.kind === 'bar' && s.charge < SPECIAL_MAX) {
+            s.charge = Math.min(SPECIAL_MAX, s.charge + 1)
+            if (s.charge >= SPECIAL_MAX) ev(s, 'special:ready')
+        }
         if (stomp) ev(s, 'stomp:' + Math.round(fresh * 100))   // #3941 slice 140 — ONE additive byte, only on a hit; the planner never sends ↓, so attract bytes are untouched. #3941 slice 141 — the byte now CARRIES the refused share (0..100): the clang the cabinet rings is the economy the rail actually took (precedent: rungflow rides its m/s)
         ev(s, 'grind:start')
         return
