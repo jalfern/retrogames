@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { buildCourse, terrainY, openness, undulate, bankTurn, sceneryPlan, COURSE_COUNT, DS, WALL_X, SHELF_PROPS, slopePos } from '../src/games/SSX/course.js'
-import { snowColor, buildTerrain, THEMES, GRIDS, SUN, GROOVE, TRACK_DARKEN, surfaceInfo, peaksRing, CLOUD_LAYER, cloudPlan, aerialHaze, hazeTier, peakSkinLuma, SASTRUGI } from '../src/games/SSX/art.js'
+import { snowColor, buildTerrain, THEMES, GRIDS, SUN, GROOVE, TRACK_DARKEN, surfaceInfo, peaksRing, CLOUD_LAYER, cloudPlan, aerialHaze, hazeTier, peakSkinLuma, peakTone, PEAK_TINT, PEAK_SUN_AZ, SASTRUGI } from '../src/games/SSX/art.js'
 import { makeGame, step } from '../src/games/SSX/sim.js'
 import { decide } from '../src/games/SSX/planner.js'
 
@@ -320,7 +320,7 @@ for (const f of ['course.js', 'sim.js', 'planner.js']) {
         const artSrc = readFileSync(join(here, '..', 'src', 'games', 'SSX', 'art.js'), 'utf8')
         ok('#6916: peak cones and caps shade facet-flat, not smooth',
             (artSrc.match(/flatShading: true/g) || []).length >= 2
-            && /map: peakTex, flatShading: true/.test(artSrc))
+            && /map: peakTex\[ti\], flatShading: true/.test(artSrc))
         ok('#6916: haze tiers into bands — zero at the near ridge, stepped above',
             hazeTier(0) === 0 && hazeTier(0.52) > 0.3 && hazeTier(0.52) <= 0.52)
         let tmono = true, jump = 0
@@ -332,6 +332,64 @@ for (const f of ['course.js', 'sim.js', 'planner.js']) {
         ok('#6916: the tier curve never descends and steps at a band edge', tmono && jump > 0.08)
         ok('#6916: buildSky renders haze through the tier curve',
             /hazeTier\(aerialHaze\(pk\.dist\)\)/.test(artSrc))
+    }
+    // #8240 gap 2: two-tone distant peaks — a lit face and a shadow face per
+    // cone, phase-locked per peak so the terminator never lands on all 16 at
+    // once, and locked to the world-fixed directional light (one sun).
+    {
+        const artSrc = readFileSync(join(here, '..', 'src', 'games', 'SSX', 'art.js'), 'utf8')
+        const idxSrc = readFileSync(join(here, '..', 'src', 'games', 'SSX', 'index.jsx'), 'utf8')
+        const litMean = (ph) => {
+            let s = 0, n = 0
+            for (let u = 0; u < 1; u += 0.005) {
+                if (Math.cos((u + ph) * 2 * Math.PI) > 0.5) { s += peakTone(u, ph); n++ }
+            }
+            return s / n
+        }
+        const farMean = (ph) => {
+            let s = 0, n = 0
+            for (let u = 0; u < 1; u += 0.005) {
+                if (Math.cos((u + ph) * 2 * Math.PI) < -0.5) { s += peakTone(u, ph); n++ }
+            }
+            return s / n
+        }
+        ok('#8240: tone endpoints — u=0 lit, u=.5 far at phase 0',
+            peakTone(0, 0) > 0.9 && peakTone(0.5, 0) < 0.1)
+        ok('#8240: endpoints swap at phase .5',
+            peakTone(0, 0.5) < 0.1 && peakTone(0.5, 0.5) > 0.9)
+        ok('#8240: lit hemisphere mean high, far hemisphere mean ~0, any phase',
+            litMean(0) > 0.85 && farMean(0) < 0.15
+            && litMean(0.3) > 0.85 && farMean(0.3) < 0.15
+            && litMean(0.6) > 0.85 && farMean(0.6) < 0.15)
+        ok('#8240: lit-to-far fall > 0.8 — two tones, not one muddy grey',
+            peakTone(0, 0) - peakTone(0.5, 0) > 0.8)
+        let texelOk = true
+        for (const ph of [0, 0.3, 0.6]) {
+            for (let i = 0; i < 96; i++) {
+                if (Math.abs(peakTone((i + 1) / 96, ph) - peakTone(i / 96, ph)) > 0.35) texelOk = false
+            }
+        }
+        ok('#8240: terminator is per-texel, no vertical band (max step < 0.35)', texelOk)
+        let rangeOk = true
+        for (let p = 0; p < 1; p += 0.05) {
+            for (let u = 0; u <= 1.0001; u += 0.005) {
+                const t = peakTone(u, p)
+                if (t < 0 || t > 1) rangeOk = false
+            }
+        }
+        ok('#8240: tone stays in [0,1] for every phase', rangeOk)
+        ok('#8240: tints — lit warms (R>1, R>B), shadow cools (R<1, B>R)',
+            PEAK_TINT.lit[0] > 1 && PEAK_TINT.lit[0] > PEAK_TINT.lit[2]
+            && PEAK_TINT.shadow[0] < 1 && PEAK_TINT.shadow[2] > PEAK_TINT.shadow[0])
+        ok('#8240: PEAK_SUN_AZ is the world-fixed light azimuth atan2(-80,60)',
+            /PEAK_SUN_AZ = Math\.atan2\(-80, 60\)/.test(artSrc)
+            && /position\.set\(pp\.x - 80, pp\.y \+ 160, pp\.z \+ 60\)/.test(idxSrc))
+        ok('#8240: per-peak phase shares PEAK_SUN_AZ — texture welded to the light',
+            /hash\(pk\.ang \* 5\.3\) \* Math\.PI - PEAK_SUN_AZ/.test(artSrc)
+            && /peakTone\(u, phase\)/.test(artSrc)
+            && /map: peakTex\[ti\]/.test(artSrc))
+        ok('#8240: peakSkinLuma untouched — gap 2 is look-only',
+            /function peakSkinLuma\(u, v\)/.test(artSrc))
     }
     // #665 item 6: race-day grandstands at the finish, clear of gullies
     for (let c = 0; c < COURSE_COUNT; c++) {
