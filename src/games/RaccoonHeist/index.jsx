@@ -196,6 +196,15 @@ const RaccoonHeistGame = () => {
         const hemi = new THREE.HemisphereLight(0x4d7dab, 0x16283a, 1.5)
         scene.add(hemi)
 
+        // #8442 item 2: a faint ambient floor, orientation-independent. The hemi and
+        // the anti-moon bounce above both key off face direction, so a face angled
+        // away from both still landed in ACES' toe and crushed to a void. This is the
+        // silhouette floor the critique asked for: shadowed geometry keeps a hint of
+        // night-blue and never reaches pure black, while the add is far under the lit
+        // band so lit windows and lamp pools keep their contrast.
+        const floor = new THREE.AmbientLight(0x32404e, 0.7)
+        scene.add(floor)
+
         // Street bounce: a dim cool fill from opposite the moon, and NOT a second
         // shadow caster. The hemisphere alone gives a vertical face in moon shadow a
         // 50/50 sky/ground mix, which the brick map's albedo then crushes into
@@ -204,7 +213,11 @@ const RaccoonHeistGame = () => {
         // space. A grazing fill from the anti-moon keeps those faces in the
         // brick/window language; it stays horizontal enough that undersides remain
         // nearly black, so the lit-window contrast the rig exists for survives.
-        const bounce = new THREE.DirectionalLight(0x6c8cab, 0.55)
+        // #8442 item 2: the fill was tuned to keep undersides black, but at chase
+        // distance the shadowed half still crushed to a void — ACES' toe eats a
+        // 0.55 grazing fill on brick albedo. Raised to a floor: shadowed faces keep
+        // brick grain and window frames, undersides stay under the lit side.
+        const bounce = new THREE.DirectionalLight(0x6c8cab, 0.95)
         bounce.position.set(-MOON.x, 4, -MOON.z)
         bounce.castShadow = false
         scene.add(bounce)
@@ -243,7 +256,11 @@ const RaccoonHeistGame = () => {
         const pool = []
         const POOL = touch ? 2 : 3
         for (let i = 0; i < POOL; i++) {
-            const pl = new THREE.PointLight(0xffb968, 0, 9, 1.9)
+            // #8442 item 3: radius 9 stopped the warm pool at the lamp post, so the
+            // ground between pools stayed one saturated blue and the wet night read
+            // as blue daylight. Widened so each pool lays amber on the street around
+            // it (intensity untouched — the pool must not blow out any further).
+            const pl = new THREE.PointLight(0xffb968, 0, 13, 1.9)
             pl.castShadow = false
             scene.add(pl)
             pool.push(pl)
