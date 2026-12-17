@@ -105,7 +105,7 @@ export const lanePattern = (id) => (id === 'a'
 export const LOCAL_MODEL_URL = 'http://127.0.0.1:8000/v1'
 export const M5_MODEL_URL = 'http://100.65.45.116:8000/v1'
 
-const has = (i, name) => (i.labels || []).some((l) => (typeof l === 'string' ? l : l.name) === name)
+export const has = (i, name) => (i.labels || []).some((l) => (typeof l === 'string' ? l : l.name) === name)
 export const isOpenIssue = (i) => i.state === 'open' && !i.pull_request
 // #6745: park evidence has two mechanical carriers the planner must honor —
 // the `parked` label ("Jon: not now, not killed. No lane picks it up.", live

@@ -53,6 +53,12 @@
 //      stays honest beside them, and a filing with a free lane + distinct
 //      area + valid quality/run must be ACCEPTED while the real refusals
 //      (lane law, area law) still fire on real slices.
+//   12. #8360: REST-shaped (OBJECT) labels list too — the fixtures' string
+//      labels are rewritten into the {id,name,...} shape gh actually serves,
+//      and the lane law + the context digest must still see the slice; the
+//      live leg compares the CLI reader's OPEN SLICES against the raw REST
+//      count. A string-only `.includes(label)` filter reads the live shelf
+//      empty and every filing sails through unchallenged.
 //
 // The fixture proofs run everywhere (CI-safe: no gh, no store needed). The
 // live proofs skip themselves when no store exists. Proven able to fail:
@@ -457,6 +463,45 @@ try {
     }
 }
 
+// ---------- 12. #8360: OBJECT-shaped labels (the REST shape) list too ----------
+// gh's issues endpoint serves labels as OBJECTS ({id,node_id,name,...}); the
+// fixtures and older callers use plain strings. listSlices' old filter was
+// `.includes(label)` — string-only — so the LIVE shelf read empty,
+// checkSliceInvariants saw zero open slices, and EVERY filing was accepted
+// unconditionally (the #8354 over-correction this issue records). Proof it
+// can fail: restore `.includes(label)` in listSlices — the refusal below
+// reds (the second slice is ACCEPTED because the shelf reads empty).
+{
+    const objStore = mkdtempSync(join(tmpdir(), 'directorcheck-objlabels-'));
+    try {
+        const initR = run(['init', '--game', 'obj-city', '--replan-hours', '4', '--lanes', 'e,f', '--formed', '--store', objStore]);
+        ok(initR.status === 0, `init must succeed: ${initR.stderr}`);
+        const s1 = run(['slice', '--game', 'obj-city', '--lane', 'e', '--quality', 'tricks and combos', '--area', 'rails-and-grinding', '--run', 'rail', '--title', 'SLICE OBJ CITY: the shelf slice', '--store', objStore, '--issues']);
+        ok(s1.status === 0 && /SLICE #\d+ filed/.test(s1.stdout), `first slice must file: ${s1.stdout}${s1.stderr}`);
+        const filedN = (/SLICE #(\d+)/.exec(s1.stdout || '') || [])[1];
+        // rewrite the fixture's string labels into the REST OBJECT shape —
+        // what ghOpenByLabel serves live ({id,node_id,name,...})
+        const objGame = join(objStore, 'obj-city');
+        const fx = readFixtureIssues(objGame);
+        fx.issues = fx.issues.map((i) => ({
+            ...i,
+            labels: (i.labels || []).map((name, k) => ({ id: 5000 + k, node_id: `LAB_${name}`, name, color: '5319e7', default: false })),
+        }));
+        writeFixtureIssues(objGame, fx);
+        // the lane law must fire on the OBJECT-shaped shelf: a second slice
+        // for lane e is REFUSED (pre-fix this was ACCEPTED — empty shelf)
+        const s2 = run(['slice', '--game', 'obj-city', '--lane', 'e', '--quality', 'camera', '--area', 'camera-rig', '--run', 'rail', '--title', 'SLICE OBJ CITY: second for lane e', '--store', objStore, '--issues']);
+        ok(s2.status !== 0 && /refused/.test(s2.stderr),
+            `a second slice for lane e must be REFUSED with REST-shaped labels (#8360), got ${s2.status}: ${s2.stdout}${s2.stderr}`);
+        // the digest reader sees the same shelf
+        const ctx = run(['context', '--game', 'obj-city', '--store', objStore, '--issues']);
+        ok(ctx.status === 0 && filedN && ctx.stdout.includes(`#${filedN}`),
+            `context must digest the OBJECT-labelled slice #${filedN}, got: ${ctx.stdout}${ctx.stderr}`);
+    } finally {
+        rmSync(objStore, { recursive: true, force: true });
+    }
+}
+
 // ---------- 6/7. live proofs where a store exists ----------
 const liveFlag = process.argv.includes('--live');
 const storeRoot = process.env.FORGE_SQUADS || join(process.env.HOME || '~', 'Dev', 'forge-squads');
@@ -485,6 +530,17 @@ if (liveGames.length) {
         const violations = checkSliceInvariants(slices);
         ok(violations.length === 0, `LIVE ${game}: ${violations.join('; ')}`);
         notes.push(`live ${game}: ${slices.length} open slice(s), invariants hold`);
+        // #8360: the CLI reader (context, live mode) must agree with the raw
+        // REST count — gh serves OBJECT-shaped labels, and a string-only
+        // filter in listSlices reads the live shelf empty while REST carries
+        // the slices. Both readers filter with isOpenIssue, so the number
+        // sets must be identical.
+        const ctxL = run(['context', '--game', game, '--store', storeRoot]);
+        const sec = /== OPEN SLICES ==([\s\S]*?)(?=\n== |$)/.exec(ctxL.stdout || '');
+        const listed = sec ? [...sec[1].matchAll(/^\s+#(\d+)/gm)].map((m) => m[1]) : [];
+        const rest = slices.map((s) => String(s.number));
+        ok(ctxL.status === 0 && listed.length === rest.length && rest.every((n) => listed.includes(n)),
+            `LIVE ${game}: context's OPEN SLICES must match raw REST (#8360) — CLI listed [${listed.join(',')}] vs REST [${rest.join(',')}]${ctxL.status !== 0 ? ` (exit ${ctxL.status}: ${ctxL.stderr})` : ''}`);
         // 7. the GRIND CITY dry-run artifact (Jon's order, #7558 done-when)
         if (game === 'grind-city') {
             const planPath = join(storeRoot, game, 'PLAN.md');
@@ -559,4 +615,4 @@ if (fails.length) {
     for (const f of fails) console.error(`  ✗ ${f}`);
     process.exit(1);
 }
-console.log('directorcheck: OK — #7558 done-whens proven (one slice per lane, one area per slice, no game-code change) + #7806 (one hat at a time, pulse reports both states) + #8295 (shelf rule, wait stamp, daily sheet) + #8353 (PR-shaped items are not slices)');
+console.log('directorcheck: OK — #7558 done-whens proven (one slice per lane, one area per slice, no game-code change) + #7806 (one hat at a time, pulse reports both states) + #8295 (shelf rule, wait stamp, daily sheet) + #8353 (PR-shaped items are not slices) + #8360 (OBJECT-shaped labels list)');
