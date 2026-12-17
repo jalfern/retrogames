@@ -2234,7 +2234,7 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
     ok(JSON.stringify(camCulls(300, 0, line)) === JSON.stringify(camCulls(300, 0, line)), 'the law is deterministic')
     const hd = readFileSync(SHARD, 'utf8')
     ok(hd.includes('ch.visible = !camCullHit(cx, cz, c)'), 'index.jsx applies the cull law to every prop group each frame')
-    ok(hd.includes('camCullHit } from'), 'index.jsx imports the law from scenery.js')
+    ok(hd.includes('camCullHit, CULL_BIG_R } from'), 'index.jsx imports the law from scenery.js')
     const sc = readFileSync(resolve(HERE, '../src/games/CometDriftHD/scenery.js'), 'utf8')
     ok(sc.includes('m.userData.cull = { x: e.wx, z: e.wz'), 'every prop group — primitives and shelf clones alike — carries its footprint circle')
 }
@@ -2567,17 +2567,20 @@ if (!SKIP_BROWSER) {
         ok(await scr() === 'race', 'a tap on the name (centre start zone) still launches the race')
 
         // #8285: the near-camera law live. SANDBANK's run-off is where the
-        // scout watched the frame fill with a pit building's back panel; gas
-        // plus full lock clamps the kart into the 220-300px band and the
-        // camera sweeps it, so the law must cull — and the certified
-        // autopilot on the line must never.
+        // scout watched the frame fill with a pit building's back panel — the
+        // camera trails 273px behind the kart, so the gate seats the kart BACK
+        // at the structure (the hook walks the arc and verifies the camera
+        // formula before committing), and the chase camera passes ALONGSIDE
+        // the structure's footprint+margin: the law must cull — and the
+        // certified autopilot on the line must never.
         await page.evaluate(() => { window.__cometHDTest.setCourse('sandbank'); window.__cometHDTest.game().count = 1 })
         await page.waitForTimeout(600)
         const seat = await page.evaluate(() => window.__cometHDTest.cullSeat())
-        ok(!!seat && seat.off <= 530, `the gate seats the kart at the run-off clamp beside the nearest big structure (${seat && seat.id} off ${seat && seat.off})`)
+        ok(!!seat && seat.ok !== false && seat.off <= 530, `the gate seats the kart 273px past the nearest big structure so the camera passes alongside it (${JSON.stringify(seat).slice(0, 260)})`)
         await page.waitForTimeout(2000)
         const esc = await page.evaluate(() => window.__cometHDTest.cullProbe())
-        ok(esc.culled >= 1, `the seated camera culls the structure it sits in (${esc.culled}/${esc.props} culled, cam ${esc.cam ? esc.cam.join(',') : 'n/a'})`)
+        ok(esc.culled >= 1, `the seated camera culls the structure it passes (${esc.culled}/${esc.props} culled, cam ${esc.cam ? esc.cam.join(',') : 'n/a'})`)
+        ok(esc.cam && seat.cam && Math.hypot(esc.cam[0] - seat.cam[0], esc.cam[1] - seat.cam[1]) <= 12, `the pinned camera held the seated geometry for 2s (seat cam ${seat.cam ? seat.cam.join(',') : 'n/a'} → probe cam ${esc.cam ? esc.cam.join(',') : 'n/a'})`)
         await page.evaluate(() => { window.__cometHDTest.setPlan(true) })
         await page.waitForTimeout(6000)
         const lineCull = await page.evaluate(() => window.__cometHDTest.cullProbe())
