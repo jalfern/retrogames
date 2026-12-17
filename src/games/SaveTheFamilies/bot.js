@@ -4,11 +4,12 @@
 // the issue's law: the autopilot attract proves a room can be cleared.
 //
 // The doctrine: protect the family first, shoot second.
-//   * move: away from any GLOOM within 30px (survive), else toward the kin
-//     (the rescue is the room).
-//   * fire: the GLOOM nearest the KIN within 110px — never a shot that passes
-//     near the family (our own ammo kills them, so the bot holds fire when the
-//     line of fire crosses them, and never fires with the kin at its feet).
+//   * move: away from any GLOOM within 30px (survive), else toward the
+//     NEAREST kin (slice 5's crowd — the rescue pull is the closest family).
+//   * fire: the GLOOM nearest the family within 110px — never a shot that
+//     passes near ANY of them (our own ammo kills them, so the bot holds fire
+//     when the line of fire crosses the crowd, and never fires with a kin at
+//     its feet).
 //   * the plate (slice 2): a BLOCKER facing us EATS the bolt — the bot never
 //     fires at a facing plate (direction-dot test, the sim's own law). When a
 //     plated GLOOM is the only thing guarding the family, it ORBITS: a tangent
@@ -71,18 +72,32 @@ export function botPad(gs) {
     const out = { mx: 0, my: 0, fx: 0, fy: 0, fire: false }
     if (gs.phase === 'over') return out
 
-    const kin = gs.kin
-    const kinAlive = !!(kin && kin.alive)
+    // the crowd (slice 5): the NEAREST MARLOW is the rescue pull; every kin
+    // is a line the bot must not draw and a family it protects.
+    let kin = null, kd = Infinity
+    for (const k of gs.kinList) {
+        const d = dist(k, p)
+        if (d < kd) { kd = d; kin = k }
+    }
+    const kinAlive = !!kin
 
     // --- the shot: the GLOOM nearest the family, if the line is clean ---------
     let target = null, tScore = Infinity
     let blocked = null, bScore = Infinity   // a plated GLOOM whose plate faces us
     if (kinAlive) {
         for (const e of gs.horde) {
-            const dk = dist(e, kin)
+            let dk = Infinity
+            for (const k of gs.kinList) {
+                const d = dist(e, k)
+                if (d < dk) dk = d
+            }
             if (dk > 110) continue
-            // a shot across the family is a killed family: hold fire
-            if (segDist(kin, p, e) < 12) continue
+            // a shot across ANY family is a killed family: hold fire
+            let across = false
+            for (const k of gs.kinList) {
+                if (segDist(k, p, e) < 12) { across = true; break }
+            }
+            if (across) continue
             // a shot at the plate is an eaten bolt: hold fire, orbit instead
             if (e.kind === 'blocker' && plateFacing(p, e) < PLATE_MARGIN) {
                 if (dk < bScore) { bScore = dk; blocked = e }
@@ -107,7 +122,7 @@ export function botPad(gs) {
         }
     }
     // never fire with the family at the bot's feet (the bolt spawns 7px out)
-    if (target && kinAlive && dist(kin, p) < 16) target = null
+    if (target && kinAlive && kd < 16) target = null
     if (target) {
         const dx = target.x - p.x, dy = target.y - p.y
         const l = Math.hypot(dx, dy) || 1
