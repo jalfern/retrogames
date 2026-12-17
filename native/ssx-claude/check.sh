@@ -11,6 +11,11 @@
 #     cold and the hot line, clean and fuzzed — the hash streams must be byte-equal.
 #  5. Pad-lane races: the web's recording + per-tick trace of whole fuzzed
 #     runs, replayed in Swift — every field, every tick.
+#  6. Render parity: ssx-render replays parity/scenes.json through SSXRender and
+#     compares each frame with the web's own (parity/web, captured by
+#     scripts/parity.sh --web). Needs a Metal device.
+#  7. With --app: the Xcode project builds for macOS, tvOS, visionOS and iOS
+#     (simulators), unsigned.
 set -e
 cd "${0:A:h}"
 root=../..
@@ -53,4 +58,18 @@ race --mode showoff --rider 2 --fuzz 3
 race --mode freeride --seed 1 --rider 4 --fuzz 19
 echo "races: $rruns runs (every field, every tick), $rfails differ"
 rm -rf $tmp
-[ $fails -eq 0 ] && [ $rfails -eq 0 ]
+swift build -q -c release --product ssx-render
+.build/release/ssx-render frames | sed 's/  (.*//'
+pfail=0
+.build/release/ssx-render compare || pfail=1
+afail=0
+if [[ "$1" == "--app" ]]; then
+    dd=$(mktemp -d)
+    for d in 'platform=macOS' 'generic/platform=tvOS Simulator' 'generic/platform=visionOS Simulator' 'generic/platform=iOS Simulator'; do
+        if xcodebuild -project SSX.xcodeproj -scheme SSX -configuration Release -destination "$d" -derivedDataPath $dd \
+            CODE_SIGNING_ALLOWED=NO build >$dd/log.txt 2>&1; then echo "app build OK: $d"
+        else afail=1; echo "app build FAILED: $d"; grep -E "error" $dd/log.txt | sort -u | head -10; fi
+    done
+    rm -rf $dd
+fi
+[ $fails -eq 0 ] && [ $rfails -eq 0 ] && [ $pfail -eq 0 ] && [ $afail -eq 0 ]
