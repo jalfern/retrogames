@@ -270,6 +270,23 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **OPEN (#8285, scout slot e 2026-12-17, #7294 rotation):** the chase
+  camera has no law of its own — the placement law (`place()`) clears every
+  track point and the sim clamp, but not the envelope the chase camera
+  sweeps when a kart escapes into the run-off: the band is 220-300px while
+  the grandstands' inner edge sits at 338px and pit buildings at 360px, so
+  an escaping kart drags the camera to within a few dozen px of a
+  structure's back wall — half the frame an untextured grey back panel and
+  a black roof band, and the road disappears (observed: a first-corner
+  escape on SANDBANK's front straight). The 2D twin's scanline view never
+  loses the road. Fix: a near-camera law — each tick cull (hide) any
+  trackside prop whose footprint circle contains the chase camera plus a
+  margin, so the frame always keeps the road; the look everywhere else is
+  untouched. Gates: a Node law gate on the pure cull function, a browser
+  gate that drives a deterministic escape and reads the cull probe (props
+  culled off-road, zero culled on the certified line), and `--mutate-cull`
+  — which must redden all of them.
+
 - **CLOSED (#7894):** the player's race feedback never fired — the shared
   sim names the player kart `COMET` (`PLAYER = { name: 'COMET' }`, every
   event carries `who: k.name`), yet HD gated the wall-bump thud (noise +
