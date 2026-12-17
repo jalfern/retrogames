@@ -494,6 +494,21 @@ const PrinceOfPersiaExGame = () => {
                         return
                     }
                 },
+                // #8221: stage the climb-over — drop the prince along the Night
+                // Court's west ledge face (cols 16-17, top row 7) at the "at
+                // speed" catch (the body edge 4px inside the face). The sim
+                // grabs on the first fall tick; the driver holds up to
+                // photograph the tuck-and-swing onto the ledge.
+                climb: () => {
+                    g.p.x = 16 * CFG.TILE - 6
+                    g.p.y = 300
+                    g.p.vx = 0
+                    g.p.vy = 2
+                    g.p.onGround = false
+                    g.p.state = 'fall'
+                    g.p.facing = 1
+                    g.p.fallFrom = 300
+                },
             }
         }
 

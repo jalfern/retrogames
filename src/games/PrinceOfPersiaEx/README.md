@@ -671,12 +671,48 @@ champion runs stand unchanged.
   pins); folding the ring-hold back reddens the full-health pins (the
   point-blank promotion returns, 4 pins); restoring both greens 310.
 
+## Stage #8221 — the climb-over's tuck-and-swing
+
+- `sim.js` — the climb is now three beats on its own clock, and the body
+  never intersects the ledge it climbs. The old path slid the body over the
+  corner while the feet were still below the ledge top — measured 28-43 px²
+  of sweep on the Night Court ledge (both faces, the whole catch range), and
+  up to 176 px² when a fast fall caught the body's edge 4px inside the wall
+  face, the press riding the stone for half the climb. The new path:
+  **pull-in** (the first quarter — the edge settles half a pixel clear of the
+  face, the catch's press is out by tick 6), **rise** (to 62% — the feet
+  climb beside the column, never crossing it, until they are at the ledge
+  top), **swing** (the last 38% — the body crosses the corner above the
+  stone, feet at or above the top, to the stand). The climb clip's
+  tuck-and-swing already told this story; the path now matches the rig. 26
+  ticks, the same stand, the same events — the brain's twelve-court route
+  wins at the same tick with and without the change.
+- `sim.js` — the shimmy asks the wall: it never presses the body past the
+  face it hangs on (the standing law — anything that moves asks `blocked()`;
+  the shimmy was the one hang move that did not).
+- Pins: `popexcheck` 310 → 330 — six staged climbs (both faces of the ledge,
+  the edge from 4px inside the face to 4px clear) measure every tick from the
+  pull-in's end: the body never overlaps the grabbed column, the edge stays
+  clear of the face through the rise, the swing's feet never drop below the
+  ledge top; the catch's press is real (>50 px²) and pulled out by tick 6;
+  the shimmy never presses into the wall. Fail-proven by hand: folding the
+  path back to the old interpolation reddens 7 pins (the six sweeps and the
+  pull-out); restoring greens 330.
+- Filed on the way: **#8262** — a stepped ledge lets the 62px hang drop
+  settle the body into the step beside the face (white-boxed 20×13px for the
+  first ticks of the climb). That is the hang's law, not the climb's; the
+  brain's measured route never meets it (its one hang carries zero
+  foreign-stone overlap), a player fall does.
+
 ## Verify
 
 ```bash
-npm run popexcheck     # 310 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 330 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
                        # grab, spike flank and crown, solid-but-lethal), the
+                       # climb-over's tuck-and-swing (six staged climbs never
+                       # sweep the corner, the catch's press pulled out by
+                       # tick 6, the shimmy never presses into the wall), the
                        # duel (telegraph, parry, riposte, the body wall, the
                        # guard's fall, the bed duck under the clash, the
                        # post's relay — the shape of three, the closest
@@ -770,7 +806,10 @@ reddens the drink pin's length law; restoring both greens the suite. Stage
 #8211 adds its own: folding the planner's duel close-in back to GUARD_REACH −
 10 reddens the brain-clears-the-post pins (the penned pair's freeze returns);
 folding the escort's ring-hold back reddens the full-health pins (the
-point-blank promotion returns); restoring both greens the suite.
+point-blank promotion returns); restoring both greens the suite. Stage #8221
+adds its own: folding the climb path back to the old interpolation reddens
+seven pins (the six corner sweeps and the press pull-out); restoring greens
+the suite.
 
 ## Honest gaps (stage 5b of #8189)
 
@@ -818,5 +857,9 @@ point-blank promotion returns); restoring both greens the suite.
   tightens the step as the sand runs out (`stepFor`). The bed ducks under the
   sword clash (#7595's held layback). What's still ahead: a voice of its own
   for the lair's chase.
-- The climb-over interpolates the body over the ledge corner (a few px of
-  overlap at speed); a tuck-and-swing rig pass will clean it.
+- **The climb-over's corner sweep — CLOSED (#8221).** The tuck-and-swing
+  landed: the body pulls in clear of the face, rises beside the column and
+  swings over the corner above the stone — the ledge is never intersected
+  (pinned, six staged climbs, both faces, the whole catch range). What the
+  hang side still owes is #8262: the 62px drop settles the body into a step
+  beside the face on stepped masonry.
