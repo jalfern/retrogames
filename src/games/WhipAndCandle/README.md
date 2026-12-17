@@ -116,6 +116,13 @@ not from its siblings:
   never sand-gold (spent time belongs to the hourglass and the clock room),
   never the curse's violet. Mid-freeze the TIME readout goes pale-steel while
   the world is held.
+- **The axe wears the knight's plate** (#8127 stage 4): the drop and the
+  flying blade ride the Iron Knight's own plate-tint (`IRON_L`) over a
+  wooden haft (`AXE_H`), with the drop's faint catch-light as the cross
+  rides — but held apart from the blessed cross's cool steel, so two kinds
+  of thrown steel never read alike. Never sand-gold, never the curse's
+  violet. Its HUD pip rides the stopwatch's sub-row: the pip at x=148, the
+  count beneath at y=19.
 
 ### The squat's-lash addendum — two keeper poses (#8070, revises the page, reason: the crouch-whip charges from the crouch)
 
@@ -187,7 +194,7 @@ not from its siblings:
 - **Pure sim** (`sim.js`): deterministic, no `Math.random`, fixed timestep
   (`FIXED_DT = 1000/60`). Every rule is audited by
   `scripts/whipcandlecheck.mjs` (`npm run whipcandlecheck`, Node-only), and
-  `--mutate` plants thirty-five sim mutants the audits must kill.
+  `--mutate` plants forty-eight sim mutants the audits must kill.
 - **The whip** is the whole game: tap = 26px lash, hold ≥14 ticks = 38px,
   hold ≥32 = 50px full charge (`WHIP_TIERS`). Charging is a state — you
   cannot walk while wound up, and the release commits. Charge glows by tier
@@ -305,6 +312,28 @@ not from its siblings:
   banked charges but clears the dropped watch and any running freeze. The
   autopilot never raises it, so the ledger run's `stats.stops` stays 0 — the pin
   is in the check.
+- **The knight drops the axe** (#8127 stage 4): the Iron Knight's death
+  branch drops `gs.axedrop` nine px west of where he falls
+  (`FOES.knight.axeDrop`) — the cross's own floor law: it lands at
+  `GROUND_Y - 5`, room-locked, and CONTINUE clears it. Catch it and
+  `gs.axe` banks `AXE_CHARGES` (3) — no score, the glass's pickup law.
+  **↓+B hurls it** (grounded, hearts > 0, charges > 0, none in flight —
+  the utility hand's law again: ↑+B is the watch, ↓+B is the axe, then the
+  flip, then the jump): one heart **and one charge** per volley
+  (`throwAxe`, the body locks 'throw' as the cross's does). The flight
+  law: `PAXE_VX` 2.2 out, `PAXE_VY` −3.2, `PAXE_GRAV` (0.15) pulling it
+  down, spin 0.25 a tick — an arc, not a boomerang: the walls kill it
+  silently (`WALL_L−6` / `WALL_R+6`) and the ground takes it (it sticks,
+  then `axegone`). The dagger's own law on what it meets: the clock room's
+  gilded candles break for +150, the skeleton pays one hurt, the robed
+  body rings clang (no toll), the bare crown pays when exposed. The glass
+  never slows it and the watch never holds it — the flight is the same 50
+  ticks under both. CONTINUE keeps the banked charges but clears the drop
+  and any axe in flight. The autopilot walks over the drop and banks it
+  silently — `stats.axes` stays 0 and the 3650 ledger never moves. The
+  witness is whipcandlecheck section 19 — ten scenarios (19a–19j) across
+  the payout, the hurl, the stick, the walls, the two clocks, the toll,
+  the throne, the gate and CONTINUE.
 - **The bone corridor is the deeper keep's first stair** (#8135): the Gate
   Hall's west corner holds a bone pillar (`BONE_DOOR_X` 22) — any whip tier
   or a dagger breaks it, no score for scenery (the clock block's own law),
@@ -342,7 +371,7 @@ not from its siblings:
   in one sitting — **4154 ticks, ledger 3650** (1650 halls + 2000
   Sovereign), three lives left, the throne room untouched — the demo and
   the winnability proof are the same run, reproducible tick for tick.
-- **Sensitivity**: the check's mutant leg plants forty-four sim bugs and
+- **Sensitivity**: the check's mutant leg plants forty-eight sim bugs and
   demands the audits fail — eight on the halls (the descent never swaps, a
   heart banks from any hall, the crumble never ends, lives are infinite, the
   candle never breaks, the dagger never spends hearts, the flip never spends
@@ -365,7 +394,9 @@ not from its siblings:
   corridor (the bone door never breaks, a pillar pays nothing, the cache
   never pays the hearts, the corridor stays one-way, the return lands at
   the hall's east edge, the corridor's foe is out of the whip's reach, the
-  plan rewrites the hand in the corridor). Test 6 arms the autopilot
+  plan rewrites the hand in the corridor) and four on the axe (the hurl
+  never spends a charge, the flight gate never holds, the axe drop survives
+  CONTINUE, the walls never kill it). Test 6 arms the autopilot
   against a
   60-hp Iron Knight and demands the run does NOT clear. The check proves it
   can fail.
@@ -390,6 +421,7 @@ not from its siblings:
 | ↓ + A | **dagger** — spends one heart: 1 damage, flat flight (no arc). With a blessed quiver (the clock room's payout) it spends a charge instead and throws a **three-dagger volley**; at 0 hearts this is the **crouch-whip** — you charge from the squat without standing, and the release sweeps **low**: it takes floor-standing foes but misses the candle and the crown (the standing whip is still the answer to high targets) |
 | ↑ + A | **hurl the banked cross** (the Iron Knight drops it) — one heart and one of its three charges per volley; turned at the wall, it comes home. At the stair strip it mounts the stair (the strip's law comes first) |
 | ↑ + B (grounded, watch charge, hearts left) | **raise the stopwatch** (the east-gallery sconce pays it) — one heart and one of its three charges: the world holds ~5 world-seconds (living foes and axes hang, both clocks freeze; the Sovereign and his bolts do not). One freeze at a time; the keeper keeps his own time |
+| ↓ + B (grounded, axe banked, hearts left, none in flight) | **hurl the banked axe** (the Iron Knight drops it nine px west of the cross) — one heart and one of its three charges per volley: an arcing steel the walls kill silently and the ground takes (it sticks, then is gone). The dagger's own law — the clock room's gilded candles break for +150, the skeleton pays a hurt, the robed body rings clang while the bare crown pays. The glass never slows it, the watch never holds it. With no axe banked or one already flying, ↓ + B is the flip, then the jump |
 | X / B (grounded, charge in hand) | **flip the hourglass** — spends a banked charge: no jump, the hall runs at half rate for ~7 world-seconds (clock included) |
 | X / B (grounded, empty hand) | jump — onto the ledge where the bonewright stands; the glass never eats the jump |
 | ? | pause + rules |
@@ -412,16 +444,20 @@ This is five rooms, not the keep. What Castlevania has that this slice does
   point-blocks ("whip the block for 1000 pts") and its clock tower is a route,
   not a bonus room — this game's own gap text ("timing-bonus room", "the
   clock room") was the spec.
-- **Sub-weapon variety — mostly closed by #7904**: stage 1 (slice 8) armed
-  the blessed three-dagger volley (↓+A, five charges, survives CONTINUE);
-  stage 2 adds the boomerang **cross** — the Iron Knight drops it, ↑+A hurls
-  it, one heart and one charge per volley, turned at the wall and come home
-  (survives death like every drop; CONTINUE clears the dropped cross, keeps
-  the banked charges); stage 3 closes the rest — the **stopwatch**: the
-  east-gallery sconce pays three charges, ↑+B raises five frozen seconds
-  (living foes and axes hold, both clocks freeze; the Sovereign and his bolts
-  do not; CONTINUE keeps the banked charges, clears a running freeze). Still
-  missing: the axe as your weapon (it stays the foe's).
+- **Sub-weapon variety — closed by #7904 and #8127 (stage 4)**: stage 1
+  (slice 8) armed the blessed three-dagger volley (↓+A, five charges,
+  survives CONTINUE); stage 2 adds the boomerang **cross** — the Iron Knight
+  drops it, ↑+A hurls it, one heart and one charge per volley, turned at the
+  wall and come home (survives death like every drop; CONTINUE clears the
+  dropped cross, keeps the banked charges); stage 3 closes the rest — the
+  **stopwatch**: the east-gallery sconce pays three charges, ↑+B raises five
+  frozen seconds (living foes and axes hold, both clocks freeze; the
+  Sovereign and his bolts do not; CONTINUE keeps the banked charges, clears
+  a running freeze); stage 4 (#8127) arms the **axe** — the knight's own
+  steel drops nine px west of the cross, ↓+B hurls it: an arc the walls kill
+  silently and the ground takes, the dagger's law on scenery and foes alike,
+  never slowed by the glass nor held by the watch, one in flight at a time
+  (CONTINUE clears the drop and the flying axe, keeps the banked charges).
 - **CLOSED by #8070** — the crouch-whip charges from the crouch: ↓+A at
   0 hearts no longer stands you up; the keeper winds the coil from the squat
   and the release sweeps low along the floor — ground foes fall, the candle
@@ -444,12 +480,15 @@ This is five rooms, not the keep. What Castlevania has that this slice does
   are architecture: the cross passes through them unbroken while still
   striking the foe. No plan enters — not the proof's, not the demo's — so
   the 3650/5400 ledgers never move (the clock room's precedent, doubled).
-- **PARTIALLY closed by #8127** — the whip upgrade chain begins: the Vigil's
-  iron candle drops the **morning star**, and the banked star makes every
-  tier's lash 12 px longer and 3 ticks quicker (bite unchanged; the relic
-  survives death, the candles having stayed broken). The chain starts here;
-  the axe as your weapon is still missing (see the sub-weapon bullet above),
-  and #8127's remaining polish items stay open on the issue.
+- **PARTIALLY closed by #8127** — stage 4 arms the keeper with the **axe**:
+  the Iron Knight's own steel drops nine px west of the cross and ↓+B hurls
+  it (the sub-weapon bullet above carries the law — walls kill it, the
+  ground takes it, the glass never slows it; the proof's walk-over banks it
+  silently, the 3650 ledger never moves). The whip upgrade chain begins
+  here too: the Vigil's iron candle drops the **morning star**, and the
+  banked star makes every tier's lash 12 px longer and 3 ticks quicker
+  (bite unchanged; the relic survives death, the candles having stayed
+  broken). #8127's remaining polish items stay open on the issue.
 - **The cathedral top, and Dracula proper** — the corridor of optional rooms
   is begun (the clock room #7869, the bone-pillar corridor #8135); the
   classic's cathedral top with Dracula proper is still ahead. The Sovereign
