@@ -177,7 +177,7 @@ export function eggSprite(kind, cracked) {
 // when the whole hand is visible under the ledge. Stone stays cold; only the
 // wrist carries warmth.
 export function handSprite() {
-    return sprite('hand', 20, 34, (g) => {
+    const raw = sprite('hand', 20, 34, (g) => {
         const g1 = '#b8b8c8'   // lit stone
         const g2 = '#787888'   // shade
         const g3 = '#484858'   // cleft / claw
@@ -238,6 +238,86 @@ export function handSprite() {
         px(g, 7, 12, 3, 1, h1)
         px(g, 11, 12, 3, 1, h1)
     })
+    // #8388: a 1 px dark silhouette ring around the raw sprite, computed once.
+    // At play scale the pale stone had no edge of its own, so against sky or
+    // rock the hand read as ambiguous scenery; the ring separates it from
+    // anything behind it. Raw stays at (1,1) so callers' width/2 centering holds.
+    return sprite('hand-edge', 22, 36, (g) => {
+        g.drawImage(raw, 1, 1)
+        const d = raw.getContext('2d').getImageData(0, 0, 20, 34).data
+        const solid = (xx, yy) => xx >= 0 && yy >= 0 && xx < 20 && yy < 34 && d[(yy * 20 + xx) * 4 + 3] > 0
+        g.fillStyle = '#101018'
+        for (let oy = 0; oy < 36; oy++) {
+            for (let ox = 0; ox < 22; ox++) {
+                const rx = ox - 1
+                const ry = oy - 1
+                if (solid(rx, ry)) continue
+                let edge = false
+                for (let dy = -1; dy <= 1 && !edge; dy++)
+                    for (let dx = -1; dx <= 1 && !edge; dx++) edge = solid(rx + dx, ry + dy)
+                if (edge) g.fillRect(ox, oy, 1, 1)
+            }
+        }
+    })
+}
+
+// #8388 — the emergence anchor. The hand read as scenery because it hung in
+// open air: no hole, no rubble, nothing tying it to the surface it climbs
+// through. The fissure is the hole's lip (jagged, dark, deepest mid-span), the
+// chips are stone the hand shoved aside when it broke through, and the embers
+// are the hole still breathing heat. Paint-only: every hitbox stays in sim.js.
+export function paintHandAnchor(ctx, x, surfY, t, out, lava) {
+    const seed = (x * 7919) >>> 0
+    const rnd = (n) => ((Math.imul(seed + n * 31, 2654435761) >>> 16) & 255) / 255
+    // fissure lip: 13 px of jagged crack, one px deeper through the middle
+    ctx.fillStyle = '#101018'
+    for (let i = 0; i < 13; i++) {
+        const d = 1 + Math.round(rnd(i) * 2) + (i > 4 && i < 9 ? 1 : 0)
+        ctx.fillRect(x - 6 + i, surfY, 1, d)
+    }
+    // the far wall catches a shade pixel, so the crack has depth, not a slot
+    ctx.fillStyle = '#383848'
+    for (let i = 4; i < 9; i += 2) ctx.fillRect(x - 6 + i, surfY + 1, 1, 1)
+    if (lava) {
+        // over a well the lip is scorched black, not chipped stone
+        ctx.fillStyle = '#282838'
+        ctx.fillRect(x - 9, surfY, 2, 1)
+        ctx.fillRect(x + 8, surfY, 2, 1)
+    } else {
+        ctx.fillStyle = '#8c7458'
+        ctx.fillRect(x - 9, surfY - 1, 2, 1)
+        ctx.fillRect(x + 8, surfY - 1, 2, 1)
+        ctx.fillStyle = '#6c5848'
+        ctx.fillRect(x - 11, surfY - 1, 1, 1)
+        ctx.fillRect(x + 10, surfY - 1, 1, 1)
+    }
+    // rising embers: more while the hand is out, guttering to two when it rests
+    const n = out ? 5 : 2
+    for (let k = 0; k < n; k++) {
+        const cyc = ((t * 0.9 + k * 53 + x) % 64) / 64
+        if ((t + k * 7 + x) % 5 === 0) continue // gutter
+        ctx.fillStyle = cyc > 0.66 ? '#f83800' : cyc > 0.33 ? '#f8a800' : '#f8d800'
+        ctx.fillRect(x - 4 + ((rnd(k + 40) * 9) | 0), surfY - 1 - Math.round(cyc * 8), 1, cyc < 0.5 ? 2 : 1)
+    }
+}
+
+// #8388 — while a hold leaves the forearm adrift above the surface, a narrow
+// shadowed shaft ties the hand to its fissure: the limb's own shade falling
+// into the hole, with heat crawling up one edge. Drawn only while the gap
+// exists; never a hitbox, never a rule.
+export function paintHandShaft(ctx, x, yTop, yBot, t) {
+    const h = yBot - yTop
+    for (let y = 0; y < h; y++) {
+        const d = y / h
+        ctx.fillStyle = d < 0.4 ? '#383848' : d < 0.75 ? '#282838' : '#181820'
+        const w = d < 0.5 ? 3 : 2
+        ctx.fillRect(x - (w >> 1), yTop + y, w, 1)
+    }
+    for (let k = 0; k < 2; k++) {
+        if ((t + k * 3) % 4 === 0) continue // gutter
+        ctx.fillStyle = k === 0 ? '#f85800' : '#f8a800'
+        ctx.fillRect(x + (k === 0 ? -2 : 2), yTop + (((t * 0.7 + k * 41) % h) | 0), 1, 1)
+    }
 }
 
 // Carved-rock derivation, pure of any canvas so joustcheck can audit it in
