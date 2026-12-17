@@ -297,6 +297,10 @@ function buildSandbox(tag, { dirtySquat = false, merge = 'trap', withSquat = tru
     // carry it or every merge scenario dies on the existence check (the fake
     // gh answers a label-less PR view, so the gate SKIPs, exit 0).
     fs.copyFileSync(path.join(SRC, 'scripts', 'lib', 'criticgate.mjs'), path.join(plumb, 'scripts', 'lib', 'criticgate.mjs'));
+    // #8462: the gate's artifact proof is a leaf module — the sandbox must
+    // carry it or the gate dies on its own import (forge-merge runs it on
+    // every merge scenario).
+    fs.copyFileSync(path.join(SRC, 'scripts', 'lib', 'zerocall.mjs'), path.join(plumb, 'scripts', 'lib', 'zerocall.mjs'));
     // #7928: the unpushed-work witness — same fail-closed shape.
     fs.copyFileSync(path.join(SRC, 'scripts', 'lib', 'unpushed.mjs'), path.join(plumb, 'scripts', 'lib', 'unpushed.mjs'));
     git(['add', '-A'], plumb, env); git(['commit', '-qm', 'seed'], plumb, env);

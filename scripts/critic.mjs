@@ -46,7 +46,12 @@
 // A third trusted CRITIC: REJECT posted on the PR escalates the slice's
 // closing issue to Jon (`waiting-jon` + a CRITIC SEAT note) — #7781 item 8,
 // done where the third reject is posted, not where a lane later reads the
-// gate's warning.
+// gate's warning. A REJECT whose store record proves zero successful judge
+// calls is an artifact and never escalates (#8462).
+//
+// Exit codes: 0 pass — 1 reject — 2 setup/usage — 3 judge-fire failure
+// (#8462: the endpoint produced zero successful calls; nothing posted, no
+// record filed, nothing counted — the seat re-kicks when it answers).
 //
 // `score` is #7511's open leg, run once and reported: three shipped sheets,
 // 1–5 on one quality, in fresh calls each — the spread tracked against the
@@ -76,6 +81,7 @@ import {
   referenceSheets, formatVerdict,
   markerLine, postComment, pool,
 } from './lib/critic.mjs'
+import { zeroCallRecord } from './lib/zerocall.mjs'
 import { parseSliceMeta } from './lib/squadplan.mjs'
 import { scrub } from './lib/scrub.mjs'
 
@@ -354,6 +360,27 @@ async function judge() {
   const slug = arg('store', '')
   const storeRoot = process.env.FORGE_SQUAD_STORE || join(homedir(), 'Dev', 'forge-squads')
   const out = arg('out', join(OUT_DIR, `verdict-${stamp}.json`))
+  // #8462: a fire whose endpoint produced ZERO successful judge calls rendered
+  // no judgment — it fails the fire HERE: no verdict marker, no store record,
+  // no reject count, exit 3. The seat's fire died on infrastructure (the
+  // 19:19Z window: every call `fetch failed` / HTTP 500), and a REJECT it
+  // posted would cost the slice a reject count it did not earn and strand it
+  // on an artifact. The next warden tick re-kicks the same head. A barReject
+  // (#8294) is exempt: it makes no judge calls BY LAW and IS a judgment of
+  // the slice's own meta. The failure leaves a local record only — nothing
+  // store-backed, nothing posted, nothing counted.
+  if (!barOnly && (callMeta.calls === 0 || callMeta.errors >= callMeta.calls)) {
+    const { key: _fk, ...epFailSafe } = ep || {}
+    const failRec = {
+      stamp, verdict: null, fireFailed: `zero successful judge calls (${callMeta.calls} made, ${callMeta.errors} errored)`,
+      target, strictness, strictnessGiven, run: filterRun || null, routeChanged,
+      headSha: headSha || null, pr: pr || null, callMeta,
+      ep: ep ? { model: epFailSafe.model, machine: epFailSafe.machine, base: epFailSafe.base } : null,
+    }
+    writeFileSync(out, scrub(JSON.stringify(failRec, null, 2)))
+    console.error(`critic: JUDGE FIRE FAILED (#8462) — ${callMeta.calls} calls, ${callMeta.errors} errors, ZERO successful judge calls${ep ? ` on ${ep.base}` : ''}. No judgment was rendered: no marker posted, no store record filed, no reject counted. Re-fire when the endpoint answers — the seat can re-kick the same head. Record: ${out}`)
+    process.exit(3)
+  }
   const record = {
     stamp, verdict, target, strictness, strictnessGiven, run: filterRun || null, lowWhy: lowWhy || null, barReject: barReject || null,
     routeChanged, cantToJon,
@@ -411,7 +438,19 @@ async function judge() {
       const repo = process.env.REPO || 'jalfern/retrogames'
       const comments = JSON.parse(execFileSync('gh', ['api', `repos/${repo}/issues/${pr}/comments`, '--jq', '[.[] | {body, author_association}]'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }))
       const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
-      const rejects = comments.filter((c) => TRUSTED.has((c.author_association || '').toUpperCase()) && /^\s*CRITIC:\s*REJECT\b/i.test(c.body || '')).length
+      // #8462: a REJECT whose store record proves ZERO successful judge calls
+      // is an infrastructure artifact, not a judgment — it never counts
+      // toward the three-reject rule. Unverifiable markers keep counting
+      // (the conservative read; only a sha256-verified zero-call record is
+      // proven an artifact).
+      const countRoot = process.env.FORGE_SQUAD_STORE || join(homedir(), 'Dev', 'forge-squads')
+      const rejects = comments.filter((c) => {
+        if (!TRUSTED.has((c.author_association || '').toUpperCase())) return false
+        if (!/^\s*CRITIC:\s*REJECT\b/i.test(c.body || '')) return false
+        const st = /^store:\s*(\S+)/im.exec(c.body || '')
+        const sh = /^sha256:\s*([0-9a-f]{64})/im.exec(c.body || '')
+        return !zeroCallRecord(countRoot, st ? st[1] : '', sh ? sh[1] : '')
+      }).length
       if (rejects >= 3) {
         const [owner, name] = repo.split('/')
         const q = 'query($owner:String!,$name:String!,$num:Int!){repository(owner:$owner,name:$name){pullRequest(number:$num){closingIssuesReferences(first:10){nodes{number}}}}}'
