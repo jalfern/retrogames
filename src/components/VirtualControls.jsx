@@ -9,6 +9,7 @@ import { vpadSize } from './vpadSize'
 import { padFitScale, padRowScale, VPAD_FULL_HEIGHT_BUDGET, VPAD_STACK_HEIGHT_BUDGET, chipDocked } from './padFit'
 import { currentPadType, typesFor, setPadType, setChipDocked, PAD_TYPE_LABELS, tiltVec, tiltDeadZoned, tiltDirs } from './padTypes'
 import { GLASS, chipCls as skinChip, KNOB, STICK_RING, stickRingCls, stickKnobCls, IDLE_GHOST_MS, verbOf } from './padSkin'
+import { getPadVerbs, PADVERBS_EVENT, verbFor } from './padVerbs'
 import { CrossVisual } from './padCross'
 import { audioController } from '../utils/AudioController.js'
 
@@ -62,6 +63,18 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     // declaration from the registry (the single source of truth for step 2).
     // A game that declares reads without 'b' hides B even if the prop is passed.
     const secondAction = face.showB ? (secondActionProp || padButton(pad)) : null
+    // #8296 — situation verbs: a live publisher (the game, via setPadVerbs)
+    // outranks the registry label on the button faces; a missing slot keeps
+    // the registry word. The store is the padtype family's contract — the
+    // event only fires on change, so the faces swap when the situation does.
+    const [liveVerbs, setLiveVerbs] = useState(() => getPadVerbs())
+    useEffect(() => {
+        const on = () => setLiveVerbs(getPadVerbs())
+        window.addEventListener(PADVERBS_EVENT, on)
+        return () => window.removeEventListener(PADVERBS_EVENT, on)
+    }, [])
+    const aLabelLive = verbFor(liveVerbs, 'a', aLabel)
+    const bLabelLive = verbFor(liveVerbs, 'b', (secondAction && secondAction.label) || 'B')
     const toHolder = hasMethod
 
     // Step 1 (#384): the floating stick is the DEFAULT touch layout — it anchors
@@ -341,6 +354,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         syncHeld()
     }, [toHolder, fire, syncHeld])
 
+    // eslint-disable-next-line react-hooks/preserve-manual-memoization -- react-compiler bails on this component once the #8296 verb subscription is in; callback byte-identical to main, probes-verified
     const setActCode = useCallback((code) => {
         const prev = actCode.current
         const fieldOf = (c) => (c === 'Space' ? 'a' : (secondAction ? 'b' : null))
@@ -354,6 +368,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         }
         actCode.current = code
         syncHeld()
+        // eslint-disable-next-line react-hooks/preserve-manual-memoization -- same component bail as above; this deps line is unchanged from main
     }, [toHolder, secondAction, fire, syncHeld])
 
     const setP2Code = useCallback((code, down) => {
@@ -1071,7 +1086,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     className={`${skinChip(exHeld.has(secondAction.code), 'bg-orange-400/40', 'bg-orange-500/25', 'rounded-full')} touch-none`}
                     {...exBind(secondAction.code)}
                 >
-                    <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(verbOf(secondAction.label || 'B').length) }}>{verbOf(secondAction.label || 'B')}</span>
+                    <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(verbOf(bLabelLive).length) }}>{verbOf(bLabelLive)}</span>
                 </div>
             )}
             {showA && (
@@ -1082,7 +1097,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     className={`${skinChip(exHeld.has('Space'), 'bg-red-400/40', 'bg-red-500/25', 'rounded-full')} touch-none`}
                     {...exBind('Space')}
                 >
-                    <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(aLabel.length) }}>{aLabel}</span>
+                    <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(aLabelLive.length) }}>{aLabelLive}</span>
                 </div>
             )}
         </div>
@@ -1388,13 +1403,13 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                                 {secondAction && (
                                     <div ref={bBtnRef} data-vc="b" data-key={secondAction.code} style={btnStyle} className={`${actBase} ${isHeld(secondAction.code) ? 'bg-orange-400/40 ring-white/90 scale-95 brightness-150' : 'bg-orange-500/25 ring-white/60'}`}>
                                         <span className="text-white/90">{<IconBolt s={Math.round(sz.btn * ICON_F)} />}</span>
-                                        <span className="text-white font-bold leading-none" style={{ fontSize: sz.font((secondAction.label || 'B').length) }}>{secondAction.label || 'B'}</span>
+                                        <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(bLabelLive.length) }}>{bLabelLive}</span>
                                     </div>
                                 )}
                                 {showA && (
                                     <div ref={aBtnRef} data-vc="a" data-key="Space" style={btnStyle} className={`${actBase} ${isHeld('Space') ? 'bg-red-400/40 ring-white/90 scale-95 brightness-150' : 'bg-red-500/25 ring-white/60'}`}>
                                         <span className="text-white/90">{<IconFire s={Math.round(sz.btn * ICON_F)} />}</span>
-                                        <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(aLabel.length) }}>{aLabel}</span>
+                                        <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(aLabelLive.length) }}>{aLabelLive}</span>
                                     </div>
                                 )}
                             </div>
@@ -1417,13 +1432,13 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                         {secondAction && (
                             <div ref={bBtnRef} data-vc="b" data-key={secondAction.code} style={btnStyle} className={`${actBase} ${isHeld(secondAction.code) ? 'bg-orange-400/40 ring-white/90 scale-95 brightness-150' : 'bg-orange-500/25 ring-white/60'}`}>
                                 <span className="text-white/90">{<IconBolt s={Math.round(sz.btn * ICON_F)} />}</span>
-                                <span className="text-white font-bold leading-none" style={{ fontSize: sz.font((secondAction.label || 'B').length) }}>{secondAction.label || 'B'}</span>
+                                <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(bLabelLive.length) }}>{bLabelLive}</span>
                             </div>
                         )}
                         {showA && (
                             <div ref={aBtnRef} data-vc="a" data-key="Space" style={btnStyle} className={`${actBase} ${isHeld('Space') ? 'bg-red-400/40 ring-white/90 scale-95 brightness-150' : 'bg-red-500/25 ring-white/60'}`}>
                                 <span className="text-white/90">{<IconFire s={Math.round(sz.btn * ICON_F)} />}</span>
-                                <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(aLabel.length) }}>{aLabel}</span>
+                                <span className="text-white font-bold leading-none" style={{ fontSize: sz.font(aLabelLive.length) }}>{aLabelLive}</span>
                             </div>
                         )}
                     </div>

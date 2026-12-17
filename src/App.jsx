@@ -10,6 +10,9 @@ import ClapTest from './pages/ClapTest'
 import { PadContext } from './components/padContext'
 import { GameLabelContext } from './components/gameLabelContext'
 import { padButton, extraButtonsOf } from './components/gamepadMap'
+import { clearPadVerbs } from './components/padVerbs'
+import ControlsCard from './components/ControlsCard'
+import { shouldShowControlsCard, markControlsCardSeen } from './components/controlsCardStore'
 import { configurePadTypes, getChipDocked, subscribeChipDocked } from './components/padTypes'
 import { footerYields } from './components/padFit'
 import { methodOf } from './utils/onePad'
@@ -74,7 +77,7 @@ function useTapStart(game) {
     if (pad && methodOf(pad) === 'pointer') return
     const onPointerDown = (e) => {
       const t = e.target
-      if (t instanceof Element && t.closest('[data-vc], button, a, input, select, textarea')) return
+      if (t instanceof Element && t.closest('[data-vc], [data-controls-card], button, a, input, select, textarea')) return
       window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true }))
       window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', key: ' ', bubbles: true }))
     }
@@ -97,9 +100,16 @@ function GameRoute({ game }) {
   // VirtualControls / PauseOverlay read + switch through it.
   useEffect(() => {
     configurePadTypes(game.path, game.pad || null)
+    // #8296: situation verbs belong to the game that published them — on a
+    // route change the button faces fall back to the registry declaration.
+    clearPadVerbs()
   }, [game.path, game.pad])
 
   useTapStart(game)
+
+  // #8296: first run of a game on a phone shows the controls card once
+  // before play (dismissible; the pause sheet keeps the rows reachable).
+  const [showControlsCard, setShowControlsCard] = useState(() => shouldShowControlsCard(game))
 
   // #4321 — the phone sends a switch request; the host validates against its own
   // allow-list (utils/padlink.js) and only then navigates. The phone never
@@ -115,6 +125,12 @@ function GameRoute({ game }) {
       <Suspense fallback={<LoadingCard />}>
         <Component />
       </Suspense>
+      {showControlsCard && (
+        <ControlsCard
+          game={game}
+          onDismiss={() => { markControlsCardSeen(game.path); setShowControlsCard(false) }}
+        />
+      )}
     </PadContext.Provider>
   )
 }
