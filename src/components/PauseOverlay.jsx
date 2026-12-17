@@ -27,7 +27,6 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, act
     const [showHint, setShowHint] = useState(true)
     const prevPage = useRef(0)
 
-    const controls = game?.controls || []
     // #3108 — per-game controller choice. Games list the types they support
     // in the registry (`pad.supports`); touch players switch here and the
     // choice is remembered per game. The row only exists when there IS a
@@ -35,6 +34,12 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, act
     const pad = game?.pad || null
     const padTypes = typesFor(pad)
     const isTouch = typeof window !== 'undefined' && ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0)
+    // #8296 — the phone form: a game that declares `touchControls` shows
+    // those rows on a touch device (what the ON-SCREEN buttons do), and the
+    // keyboard rows stay for the keyboard. No declaration = byte-identical.
+    const controls = (isTouch && Array.isArray(game?.touchControls) && game.touchControls.length)
+        ? game.touchControls
+        : (game?.controls || [])
     const [padType, setPadTypeNow] = useState(() => currentPadType(pad))
     useEffect(() => {
         const on = () => setPadTypeNow(currentPadType(pad))

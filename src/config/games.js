@@ -422,7 +422,8 @@ export const GAMES = [
     },
     {
         path: '/sonar',
-        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        // #8296: the A key IS the PING — the pad face says so (aLabel law).
+        pad: { layout: 'stick', buttons: [], aLabel: 'PING', analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
         genre: 'adventure',
         added: '2026-10-10',
@@ -430,7 +431,10 @@ export const GAMES = [
         label: 'SONAR ABYSS',
         theme: 'dark',
         description: 'You only see what sound reveals. Pitch-black seeded sea caves: every PING sends a wavefront through the water, lighting rock and pearl exactly as it reaches them — sound does not cross stone, so pockets behind walls stay dark until the echo walks in through the door. The light fades in seconds; the map lives in your head. Pearls score, the teal swirl is the vent to the next, darker depth, and the eels out there are real whether or not you just heard one. Die, and the abyss reshuffles its seed.',
-        controls: ['Arrow Keys / D-pad: Swim (one stroke per tap, hold to keep going)', 'Space / A button / tap: PING — see with sound', 'Lit cells FADE — remember the cave, then swim to the vent', 'Pearls score; the swirl marks the way down', 'Eels only show as fading sonar contacts — a remembered eel is not where it is', WATCH_HELP + ' — the wavefront planner that maps the dark swims its own route', '?: Pause and read the controls']
+        controls: ['Arrow Keys / D-pad: Swim (one stroke per tap, hold to keep going)', 'Space / A button / tap: PING — see with sound', 'Lit cells FADE — remember the cave, then swim to the vent', 'Pearls score; the swirl marks the way down', 'Eels only show as fading sonar contacts — a remembered eel is not where it is', WATCH_HELP + ' — the wavefront planner that maps the dark swims its own route', '?: Pause and read the controls'],
+        // #8296: phone form — what the ON-SCREEN buttons do. The pause sheet
+        // shows these on a touch device; the keyboard rows stay for the keyboard.
+        touchControls: ['Stick / D-pad: Swim — one stroke per tap, hold to keep going', 'A button: PING — see with sound (tapping the water works too)', 'Lit cells FADE — remember the cave, then swim to the vent', 'Pearls score; the swirl marks the way down', 'Eels only show as fading sonar contacts — a remembered eel is not where it is'],
     },
     {
         path: '/metroid',
@@ -506,6 +510,8 @@ export const GAMES = [
         theme: 'dark',
         description: 'The fighting formation of the bee species. Every dive is a SCRIPTED flight path — readable, dodgeable, and audited tick by tick by the harness that ships with this repo. The red Flagship drops a tractor beam: dodge it or lose a fighter. A captured fighter flies the next stage as an escort — shoot your own escort down and CATCH the falling fighter to win a DOUBLE fighter. Three challenging stages; the attract demo is the autopilot\'s own proven run, tick for tick.',
         controls: ['Arrow Keys / D-pad: Fly (you own the bottom band — the walls are death traps)', 'Space / A: Fire (two shots — a DOUBLE fighter fires two PAIRS)', 'Divers hunt your lane: read the path, dodge early, not last-second', 'The Flagship\'s tractor beam captures you — dodge it, or let it take you and win the fighter back', WATCH_HELP, '?: Pause and read the controls'],
+        // #8296: phone form — what the ON-SCREEN buttons do.
+        touchControls: ['Stick: Fly — you own the bottom band; the walls are death traps', 'A button: FIRE — two shots; a DOUBLE fighter fires two PAIRS', 'Divers hunt your lane: read the path, dodge early, not last-second', "The Flagship's tractor beam captures you — dodge it, or let it take you and win the fighter back"],
     },
     {
         path: '/polarity',
@@ -713,7 +719,8 @@ export const GAMES = [
     },
     {
         path: '/tetris',
-        pad: { layout: 'dpad', buttons: [], analog: false, reason: 'grid piece placement — slide/rotate/soft-drop, no analog · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
+        // #8296: the A key IS the rotate — the pad face says so (aLabel law).
+        pad: { layout: 'dpad', buttons: [], aLabel: 'ROTATE', analog: false, reason: 'grid piece placement — slide/rotate/soft-drop, no analog · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         genre: 'puzzle',
         added: '2026-10-13',
@@ -722,6 +729,8 @@ export const GAMES = [
         theme: 'dark',
         description: 'The 1989 NES cartridge, rebuilt honest: the NTSC gravity table (48 frames a row at level 0 down to 6 at level 9), DAS 16/6, soft drop every 2 frames — and none of the modern crutches: no hard drop, no hold, no ghost, no rotation kicks. 40/100/300/1200 points times the level, a new level every 10 lines, start at any level 0-9. The well does not negotiate: the piece locks the instant a downward move fails, and a blocked spawn ends the game. The attract demo is the same autopilot a Node harness audits gravity, DAS and the score ledger against, live.',
         controls: ['Arrow Left/Right: slide (16-frame DAS delay, every 6 after — exactly like the NES)', 'UP / X / SPACE: rotate clockwise — the NES had one rotate button and no kicks', 'Arrow Down: soft drop, one row every 2 frames — there is NO hard drop', '?: pause and read the rules · 0-9 on the title pick the start level', '40 / 100 / 300 / 1200 x (level+1) — and gravity only speeds up', WATCH_HELP + ' — the planner that clears the rows stacks the well'],
+        // #8296: phone form — what the ON-SCREEN buttons do.
+        touchControls: ['Stick / D-pad left-right: Slide — hold to repeat (the NES DAS, 16/6)', 'A button or D-pad up: Rotate clockwise — one rotate button, no kicks', 'D-pad down: Soft drop — there is NO hard drop'],
     },
     {
         path: '/joust',
