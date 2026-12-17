@@ -41,6 +41,9 @@ const TX = {
   stoneG: texNoise(256, 4, 163, PAL.stoneG, { freq: 2, mortar: 0.05 }),
   shelf: texNoise(128, 3, 131, PAL.shelf, { freq: 2, streak: 0.4 }),
   strata: texNoise(256, 4, 137, PAL.grey, { freq: 2, strata: 0.55 }),
+  // #8215 — the ridge rock: the warm dressed-stone palette banded with strata,
+  // so the crags read as lit rock against the wet slate shore instead of foil
+  rockS: texNoise(256, 4, 167, PAL.rock, { freq: 2, strata: 0.55 }),
   pageR: texPages('red'),
   pageB: texPages('blue'),
 }
@@ -391,6 +394,43 @@ function rocks(group, tex, list) {
     const o = mesh(new THREE.BoxGeometry(sx, sy, sz), mat(tex), x, y, z, group)
     o.rotation.y = ry || 0
   }
+}
+
+// #8215 — crag: one faceted rock mass, the ridge's building block. A unit
+// icosahedron pushed off-round by a position-seeded noise (shared vertices
+// move together, so the shell never cracks), a crown squashed to a seated
+// plateau and a base battered outward so the mass sits ON the ground instead
+// of resting on one point. The call site names the seat: the crown lands
+// exactly on topY and the base buries CRAG_SINK below it, so a tower placed
+// at topY - 0.3 is set into stone, not balanced on a slab. Deterministic per
+// seed — the same crag grows every load (the harness replays it).
+const CRAG_SINK = 0.9
+function cragNoise(x, y, z) {
+  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453
+  return s - Math.floor(s)
+}
+function crag(group, tex, x, topY, z, sx, sz, seed = 1) {
+  const geo = new THREE.IcosahedronGeometry(1, 1)
+  const pos = geo.attributes.position
+  const v = new THREE.Vector3()
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i)
+    const n = cragNoise(v.x * 7.3 + seed * 13.7, v.y * 7.3 - seed * 5.1, v.z * 7.3 + seed * 2.9) - 0.5
+    v.multiplyScalar(1 + n * 0.24)
+    if (v.y > 0.42) v.y = 0.42 + (v.y - 0.42) * 0.38 // the crown: a plateau, not a spike
+    if (v.y < -0.1) { const b = 1 + (-v.y - 0.1) * 0.6; v.x *= b; v.z *= b } // battered base
+    pos.setXYZ(i, v.x, v.y, v.z)
+  }
+  geo.computeVertexNormals()
+  geo.computeBoundingBox()
+  let bb = geo.boundingBox
+  geo.scale(sx / (bb.max.x - bb.min.x), (topY + CRAG_SINK) / (bb.max.y - bb.min.y), sz / (bb.max.z - bb.min.z))
+  geo.computeBoundingBox()
+  bb = geo.boundingBox
+  geo.translate(x - (bb.max.x + bb.min.x) / 2, topY - bb.max.y, z - (bb.max.z + bb.min.z) / 2)
+  const o = mesh(geo, mat(tex, { flatShading: true }), 0, 0, 0, group)
+  o.userData.noPick = true
+  return o
 }
 
 // #1033 + #838 item 1 — the Age heightfields: a subdivided plane displaced by
@@ -1283,14 +1323,18 @@ const BUILDERS = {
   stoneship(g) {
     terrainField(g, TX.stoneG, 'stoneship')
     seaPlane(g, -0.3, SEA_EXTENT, 0.9)
-    // a low grey ridge: the observatory sits on top and is the island's clear
-    // landmark. Both east masses are out of the pier-to-hull corridor (#7963):
-    // the east shoulder stood in it outright, and the main ridge's east half
-    // (x up to +7) sat between the pier camera (z -24) and any hull beyond —
-    // a ray at yaw t clears it only past 49 deg, while the default frame ends
-    // at 52. The ridge now ends at x +2 (island reads left of the sightline),
-    // the shoulder stays west; the moored hull owns the right half of the view.
-    rocks(g, TX.grey, [[-3, 2, -14, 10, 4, 8, 0], [-10, 2, -8, 6, 4, 4, 0.4]])
+    // the ridge as rock the observatory stands on (#8215): a chain of crags —
+    // a long west ridge, a summit crag carrying the tower, a west shoulder and
+    // a low east crag — with talus at the waterline, instead of the one flat
+    // dark box that filled half the pier frame. Both east masses stay out of
+    // the pier-to-hull corridor (#7963 law untouched): nothing stands east of
+    // x +2 and the east crag tops out low, so the sightline to the moored hull
+    // (bearing 40 deg, d 50) clears every mass; the hull owns the right half.
+    crag(g, TX.rockS, -4.5, 3, -13.5, 10, 7, 3) // the long ridge, banded strata
+    crag(g, TX.rockS, -3, 4.35, -14, 4.6, 4.4, 17) // the summit the tower seats in
+    crag(g, TX.rock, -10, 2.4, -9.5, 4.6, 4, 7) // west shoulder
+    crag(g, TX.rock, 0.6, 1.8, -11.5, 3.2, 3, 11) // east crag, low, ends at x +2
+    for (const [bx, bz, bs, br] of [[-6.5, -10.2, 1.1, 0.6], [-0.5, -9.6, 0.9, 1.4], [-9.5, -12.5, 1.3, 0.2], [1.5, -10.5, 0.8, 0.9], [-12, -7.5, 1.0, 2.1]]) boulder(g, TX.grey, bx, bs * 0.32, bz, bs, br)
     const tower = mesh(new THREE.CylinderGeometry(1.8, 2.2, 3.8, 12), mat(TX.grey), -3, 5.9, -14, g)
     tower.userData.landmark = 'observatory'
     const dome = mesh(new THREE.SphereGeometry(2.4, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(TX.grey), -3, 7.8, -14, g)

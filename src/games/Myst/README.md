@@ -383,9 +383,22 @@ mirroring clouds or seating land — each turns the suite red.
   by three mystcheck pins (1098/0): the forechamber body carries pilasters,
   cornice and sea-side glass; fifteen panes stand across the island
   buildings; the dock block carries the chipped caps.
-- **OPEN — Stoneship's ridge slab fills half the pier frame.** One flat dark
-  wall dominates the `stoneship` view beside the moored hull; the ridge reads
-  as a slab, not a rock the observatory stands on.
+- **CLOSED by #8215** — Stoneship's ridge slab filled half the pier frame: one
+  flat dark box (`rocks()`'s 10×4×8 slab) dominated the `stoneship` view beside
+  the moored hull, and the ridge read as a slab, not a rock the observatory
+  stands on. The fix is a new `crag()` builder in `scene.js`: one faceted rock
+  mass per call — a unit icosahedron pushed off-round by position-seeded noise
+  (shared vertices move together, so the shell never cracks and the same crag
+  grows every load), a crown squashed to a seated plateau and a base battered
+  outward; the call names the seat (`topY`) and the crown lands on it while the
+  base buries `CRAG_SINK` below the ground, so a tower set at `topY - 0.3` is
+  set into stone. The pier's ridge is now a chain of four crags on the warm
+  banded `rockS`/`rock` textures — long ridge, summit crag carrying the tower,
+  west shoulder, low east crag — with talus boulders at their feet. #7963's
+  corridor law is untouched: nothing stands east of x +2 and the east crag tops
+  out low, so the sightline to the moored hull clears every mass. Spots, acts,
+  landmarks and the light law are untouched — every crag is `noPick`. Proven by
+  four mystcheck pins (1102/0) and before/after shots of the pier frame.
 - **CLOSED by #7885** — the four Ages read as four color grades of one prairie
   (scout 2026-12-15, top gap, built same session): every Age was one hue across
   sky, ground, props and light — Selenitic green everywhere, Mechanical amber
