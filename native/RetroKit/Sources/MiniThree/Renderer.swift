@@ -421,6 +421,8 @@ public final class WebGLRenderer {
         }
         var U = objUniforms(o, m, camera)
         enc.setDepthStencilState(depthState(test: m.depthTest && hasDepth, write: m.depthWrite && hasDepth))
+        if m.polygonOffset { enc.setDepthBias(Float(m.polygonOffsetUnits), slopeScale: Float(m.polygonOffsetFactor), clamp: 0) }
+        else { enc.setDepthBias(0, slopeScale: 0, clamp: 0) }
         let flip = o.matrixWorld.determinant < 0
         enc.setFrontFacing(flip ? .clockwise : .counterClockwise)
         switch m.side { case .front: enc.setCullMode(.back); case .back: enc.setCullMode(.front); case .double: enc.setCullMode(.none) }
@@ -468,8 +470,11 @@ public final class WebGLRenderer {
             else { enc.drawPrimitives(type: lt, vertexStart: 0, vertexCount: n) }
             return
         }
-        if let ib = ib { enc.drawIndexedPrimitives(type: .triangle, indexCount: n, indexType: .uint32, indexBuffer: ib, indexBufferOffset: 0, instanceCount: count) }
-        else { enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: n, instanceCount: count) }
+        // geometry.drawRange (setDrawRange): the default covers everything
+        let first = min(g.drawRange.lowerBound, n), cnt = min(n - first, g.drawRange.count)
+        if cnt <= 0 { return }
+        if let ib = ib { enc.drawIndexedPrimitives(type: .triangle, indexCount: cnt, indexType: .uint32, indexBuffer: ib, indexBufferOffset: first * 4, instanceCount: count) }
+        else { enc.drawPrimitives(type: .triangle, vertexStart: first, vertexCount: cnt, instanceCount: count) }
     }
 
     // ShaderMaterial: compile the GLSL-shaped MSL body once per material
