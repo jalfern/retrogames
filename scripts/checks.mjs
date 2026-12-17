@@ -174,7 +174,7 @@ export const SCOPES = {
   // DIAGNOSTIC: the calibration dispatches have not produced a green clause
   // pass, and the runtime pop knob snaps only the wind-channel composition,
   // not the #4315 clip crossfade that dominates the pixels (see #4327).
-  skate: { dirs: ['src/games/GrindCity'], lint: [], checks: ['grindcheck', ['grindcheck', true], 'grindcamcheck'], smoke: ['grindposedrive'] },
+  skate: { dirs: ['src/games/GrindCity'], lint: [], checks: ['grindcheck', ['grindcheck', true], 'grindcamcheck', 'gcwearcheck', ['gcwearcheck', true]], smoke: ['grindposedrive'] },
   // SKYHOOK SALVAGE (#6166): cargo airship over the storm sea; the sim is pure
   // and the survey loop is its own witness, so skyhookcheck is Node-only —
   // 29 tests pin the field brake, the survey earn, the storm ladder and

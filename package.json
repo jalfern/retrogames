@@ -533,6 +533,7 @@
     "grindface4": "node scripts/grindface4.mjs",
     "grindgrabdrive": "node scripts/grindgrabdrive.mjs",
     "grindcamcheck": "node scripts/grindcamcheck.mjs",
+    "gcwearcheck": "node scripts/gcwearcheck.mjs",
     "grindbankdrive": "node scripts/grindbankdrive.mjs",
     "grindwreckdrive": "node scripts/grindwreckdrive.mjs",
     "grindfallprice": "node scripts/grindfallprice.mjs",

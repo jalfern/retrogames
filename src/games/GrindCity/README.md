@@ -14730,3 +14730,39 @@ touching anyone else's bytes.
   silence, and the four flat riders read 720 byte-identically. The slice-132/
   133 pins re-aimed at the new gates; the rungcap mutant now walks the gate
   back to the standard ceiling and dies on the pivot truth-table case.
+
+## The slate rides the mesh east (#8339 — the district's black hole)
+
+QA mini filed it at the district's east edge (x = 104, the sim's own clamp):
+looking along the tram corridor, the district side of the frame was a black
+hole with torn tan islands — half the frame at 1280×720, on phone too. Not
+shadows (the hole survived `?glshadow=0`), not the base bake (the `wear(false)`
+clean palette rendered the district fine): the shipped LIVE palette. #8161
+grew the park mesh east to MESH_EAST (art.buildPark's NX = 195 columns), but
+wear.js's slate stayed the plaza's (N+1)² — wearComposite walks the MESH
+palette and indexes the slate by mesh vertex, so every district vertex read
+an undefined alpha, wearWeight turned it into NaN, and NaN vertex colors
+render black. The #7402 zero-palette shape, one grid east.
+
+- **THE FIX.** wear.js's slate is now the mesh's own grid: `NX =
+  ceil((MESH_EAST + MESH_RANGE) / MESH_STEP)`, both planes `(NX+1)·(N+1)`,
+  row stride unchanged at `(N+1)` — so the plaza's bytes are byte-identical
+  and the district finally paints what it rides. `WEAR_COLS`/`WEAR_ROWS` are
+  exported so checks probe the mesh grid through the module instead of
+  re-deriving it; stamp's east clamp follows NX; the slate ends where the
+  mesh ends (a stamp past MESH_EAST paints nothing — the ground is not there
+  to remember).
+- **THE CHECK.** `npm run gcwearcheck` — pure Node (wear.js + park.js are
+  pure): grid law, alignment law (the #8339 shape pinned: finite at EVERY
+  vertex, exact on the worn bake at zero weight), east paint law (a grind
+  line x 60..100 wears the vertices under it and nothing else), endpoint +
+  span law, reset/window law east, mesh-edge law, and the plaza's s170 laws
+  unchanged at the (N+1) stride. Three mutants — `slateplaza` (the slate back
+  to the plaza's, #8339 itself), `clampwest` (district stamps dropped),
+  `stridecols` (decode lies) — each turns it red; grindcheck's two import
+  pins follow the extended import (still pure, still park.js only).
+- **PROOF.** Before/after at the filed repro angle, desktop 1280×720 and
+  phone 390×780: the hole was half the frame, after the fix the district is
+  lit concrete to the horizon with its wear speckle; from inside the district
+  (x = 75 facing west) the ground is lit too — the NaN was view-independent,
+  the seam angle was just where it was seen.
