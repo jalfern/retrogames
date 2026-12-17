@@ -336,6 +336,59 @@ drifting past the fog, or floating 60 units up like a boulder, and a scene that 
 mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
+
+Scout notes (SCOUT MYST rotation #4, #7294, slot e, 2026-12-17): the island
+was played as a player would — attract, the full proven route on real actions
+at player pace (every message, panel and book read), all 27 reached node views
+and the six panels at 1280×720, the atrus ending, and the 390×844 phone leg;
+zero pageerrors. Player-visible only. Bullet 1 is the top gap: filed #8478 and
+built + shipped in this PR; 2 and 3 are the work list.
+
+1. ~~**The cave's four dome stars — the star code's only in-world clue — were
+   outside every frame the cave node can produce.** The true stars rode at
+   y 4.9-6.4, z -8.0: outside the radius-9 dome shell and at 61-65° elevation
+   from the cave pose, above the top of the frame at every yaw (the camera
+   pitch is fixed and turning is yaw-only), while the arrival frame held the
+   star panel's blank back face — the `views()` probe named `starPanel` as
+   the cave's dominant surface at 40% of the frame. A player arriving in the
+   cave saw a stone monolith over the fall pool and specks where the clue
+   should be; the room's only clue to its own lock was lit, twinkling and
+   never seen, and no control brought it into frame. The 1993 cave view framed
+   the star-chart dome overhead.~~
+   **CLOSED by #8478 (slot e, this PR)** — the cave pose moved back to
+   (0, 1.7, -14.5) so the room reads (the panel a device in the middle
+   distance, the fall and the wood door inside the frame), the four true
+   stars re-seated inside the shell on the dome face (x ±1.6 tight enough for
+   the phone's narrow horizontal fov, y 3.2-4.0, z -6.6 — 12-18° elevation,
+   inside the arrival cone at every aspect), and the panel face dressed with
+   four brass dial bosses and a carved star so it reads as the dial device the
+   star code asks of. `mystviewcheck` grew the clue law: all four true stars
+   projected inside the arrival frame (`starsInFrame` on the `views()` probe)
+   and the cave's dominant share under 0.35; fail-proven by hand (the old
+   seats turned both laws red at 0/4 and 0.4).
+2. **The island changes weather mid-walk: the plateau views wear a noon-blue
+   sky over a dusk island.** `dock`, `cliffPath` and `beach` wear the declared
+   dusk rose, but `landing` and `stairTop` — the same island, the walk between
+   them minutes apart — wear `sky: 'day'`, a blue gradient with white clouds
+   against the rose bay behind the player. This README's own look page says
+   "the island is dusk — rose sky over a teal sea", and `ISLAND_GROUND`'s own
+   law counts stairTop among the four dusk views (foam line, sculpt, skirt).
+   At the top of the stairway the weather has silently changed, and the dead
+   flat grey plateau at the camera's feet (the #7632 residual, still unfiled
+   until this note) reads worse in noon light than it would in the dusk the
+   rest of the island wears. One sky family per island, as the look page
+   promises. Look, not mechanics.
+3. **Stoneship's sea reads as two waters meeting at a hard straight seam.**
+   From the pier the near water wears the Age's teal with live swell and the
+   far water a flat matte grey-teal, and the boundary between them is a
+   straight line across the frame — not a depth gradient but a material
+   change, the coast-band plane meeting the deep plane with the deep ladder's
+   ramp landing on a cut edge. The caption promises "a still, glass sea" and
+   the look page "teal Stoneship ocean (the biggest swell)"; what the player
+   sees is a two-tone tabletop. The ladder needs to ramp across the seam (or
+   the planes need to share the tint at their boundary) so the ocean reads as
+   one water. Look, not mechanics.
+
 - **CLOSED by #8203** — the island's interiors read as blackness (scout
   2026-12-16, top gap, built same session): the library — the hub where the red
   and blue books, the fireplace, the pedestal and the ladder all live — rendered

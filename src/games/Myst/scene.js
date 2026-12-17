@@ -1059,9 +1059,15 @@ const BUILDERS = {
     // save's star code (dial rank 1-4, small to large), so the dome is the
     // clue and a walkthrough from another save is worthless. Sizes ride the
     // seed via updateTrueStars().
+    // #8478 — the seats are the clue's whole job: the four stars were at
+    // y 4.9-6.4, z -8 — OUTSIDE the radius-9 shell and at 61-65 deg elevation
+    // from the cave pose, above every frame the node can produce, so the
+    // star code's only clue was lit, twinkling and never seen. They now sit
+    // inside the shell on the dome face, inside the arrival frame's cone at
+    // every aspect (x tight enough for the phone's narrow hfov).
     const trueStars = new THREE.Group()
     for (let i = 0; i < 4; i++) {
-      const s = mesh(starGeometry(STAR_SHAPES[i]), new THREE.MeshStandardMaterial({ color: 0xe8f0ff, emissive: 0x9db8ff, emissiveIntensity: 3, side: THREE.DoubleSide }), [-2.6, -0.9, 0.9, 2.6][i], [5.4, 6.1, 5.7, 4.9][i], -8.0, trueStars)
+      const s = mesh(starGeometry(STAR_SHAPES[i]), new THREE.MeshStandardMaterial({ color: 0xe8f0ff, emissive: 0x9db8ff, emissiveIntensity: 3, side: THREE.DoubleSide }), [-1.6, -0.55, 0.55, 1.6][i], [3.4, 4.0, 3.6, 3.2][i], -6.6, trueStars)
       s.userData.trueStar = i
       s.userData.twinkleStar = i
       s.userData.noPick = true
@@ -1070,6 +1076,16 @@ const BUILDERS = {
     const panel = mesh(new THREE.BoxGeometry(2.2, 1.6, 0.2), mat(TX.stoneD), 0, 1.6, -8.4, g)
     panel.userData.spot = 'starPanel'
     panel.userData.landmark = 'starPanel'
+    // #8478 — the panel face was blank stone, so from the water of the room it
+    // read as a slab, not the device the star code asks of. Four brass dial
+    // bosses in a row and a carved star over them: the face says dial-panel.
+    for (const bx of [-0.66, -0.22, 0.22, 0.66]) {
+      const boss = mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.07, 12), mat(TX.brass, { metalness: 0.6 }), bx, 1.45, -8.27, g)
+      boss.rotation.x = Math.PI / 2
+      boss.userData.noPick = true
+    }
+    const pglyph = mesh(starGeometry(4), new THREE.MeshBasicMaterial({ color: 0xe8c37a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }), 0, 2.05, -8.28, g)
+    pglyph.userData.noPick = true
     const wd = mesh(new THREE.BoxGeometry(1.8, 2.6, 0.3), mat(TX.plank), 4.8, 1.3, -6.8, g)
     wd.rotation.y = -0.6; wd.userData.spot = 'channelwoodDoor'
     const fall = seaPlane(g, 0.1, 16, 0.55)

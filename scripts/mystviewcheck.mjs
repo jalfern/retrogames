@@ -30,5 +30,12 @@ for (const id of ROOMS) {
   const lit = s && s.lit
   r.check(`${id}: every hot spot reads (interior light law)`, !!lit && lit.min >= 0.25 && lit.n >= 2, `min ${lit ? lit.min : '-'} over ${lit ? lit.n : 0} lights`)
 }
+// #8478 — the cave's clue law: the dome's four true stars ARE the star code's
+// only in-world clue, so all four must land inside the arrival frame (they used
+// to ride at 61-65 deg elevation, above every pose the node could produce), and
+// the star panel must read as a device in the room, not a slab at the lens.
+const cv = (v || {}).cave
+r.check('cave: all four true stars land in the arrival frame', !!cv && cv.starsInFrame === 4, `${cv ? cv.starsInFrame : '-'}/4`)
+r.check('cave: the panel reads as a device, not a slab', !!cv && cv.maxFrac < 0.35, `${cv ? cv.maxFrac : '-'} — gate is 0.35`)
 r.info('worst single-surface share', `${Math.round(worst * 100)}% — gate is 80%`)
 r.exit(browser)
