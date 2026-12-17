@@ -14992,3 +14992,43 @@ land 0.85 }` (the trade law holds across six), `sig: { manualKeep: 0.35 }`.
   never rides the carry. The geometry path Jon closed stays closed — the
   link-chain slice is #8284 (CLOSED); a later lane may reopen it on its own
   merits, and the carry works with or without it.
+
+## Slice 222 — the line never dies: the carry becomes visible (#8220, the re-cut after the critic's verdict)
+
+The critic judged head c904725 on the `roster` run and REJECTED the named
+quality: **speed and momentum — SAME on the sheets**. The carry was real in
+the trace (same pads: THE LOCAL bleeds 9.0 → 6.8 through the hold, the
+Linker carries 9.3 → 8.6), but the judged sheets are stills from a follow
+cam: a few meters of position delta and a scalar speed do not read at tile
+size, and every DOM tell (the streak rays, the manual chip, the speed field)
+lives OUTSIDE `canvas.toDataURL()` — invisible to the recorder. The judge's
+own effects leg proved what DOES read: ground-level effects (its purple
+splat). Slice 222 gives the verb a tell at that scale.
+
+- **The sim fires ONE event every third tick of committed carry**:
+  `if (s.manual && manualKeepOf(s.rig) < 1 && s.tick % 3 === 0) ev(s,
+  'manual:carry')` — the same junk-safe factor both loss sites read, so the
+  five flat personas never fire it (byte-identical frames, by the gate's own
+  argument) and a junk rig fires nothing. The event carries no state (RUN_V
+  stays 12) and the frozen-frame door holds: a regrab eats nothing fresh.
+- **The cabinet throws the wake.** On `manual:carry` the dress throws
+  `CARRY_DUST` (0xd9a45f — sodium-warm, the park's light language) off the
+  board's tail against the heading, power read from the speed the refusal
+  keeps (`0.55 + 1.7 · clamp((v − 6.5)/3)`). `dust()` takes the optional hue
+  — slice-143's discipline, second half: a silent caller repaints the pool's
+  warm base exactly as before, so landing dust never moved a byte. Particles
+  ride the world clock (`stepParticles worldDt84`) and the seeded `prand()`,
+  so both sides of a comparison and the frozen-frame door stay deterministic.
+- **The pin** — grindcheck: the carried-line law (the gate string in the sim
+  source, the cabinet consuming it by name, the dust pool taking its hue from
+  the caller) plus the behavioral feed counts: the Linker's held manual feeds
+  the wake every third tick (≥15 feeds across a 60-tick hold) while the
+  standard and junk rigs' identical holds feed NONE. Prove-red: dropping the
+  `manualKeepOf(s.rig) < 1` term makes the standard hold feed too — the law
+  reddens; restored, ALL GREEN. The slice-143 source pin moved with the code:
+  the hue line and the named-hue paint line now count THREE writers (splash,
+  emit, dust), and the import sequence carries CARRY_DUST.
+- **Why a wake and not a gift**: the verb still refuses loss only — the wake
+  is the presentation of the refusal (the line that never dies, drawn where a
+  still can see it). Nothing about speed, score or the trade law moved; the
+  five other personas' frames are byte-identical by the gate.

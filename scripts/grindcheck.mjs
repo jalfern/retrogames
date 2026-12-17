@@ -18205,7 +18205,7 @@ const WORDS62 = {
     // L1 — source & site: one table in art.js keyed by the steel kind, a color
     // attribute on every pool, and sites that thread the exported lookup — never
     // a parallel hex in the cabinet.
-    ok('#3941 slice 143 source and site — THE STEEL DYES ITS SPARKS is one exported table keyed by the steel physics names: STEEL_SPARK { coping: 0xfff2d2, rail: 0xffc850 BYTE-EXACT, deck: 0xaec0e0 } + steelSpark(k) = STEEL_SPARK[k] || STEEL_SPARK.rail (an unknown byte lies → amber, the steelV cache mirror) + STEEL_DUST { deck: 0xa8b4c4 }. The spark POOL IS BUILT from the table (`mk(N(220), STEEL_SPARK.rail, 0.14)`) and 0xffc850 appears EXACTLY ONCE in art.js — the plaza default and the standard-rail hue are one literal, so pipe sparks are byte-identical to every frame since slice 3. The vertex-color channel is wired: a color BufferAttribute, vertexColors:true, a white material, and every particle pre-filled at the pool base. emit() paints its own birth particles (`col = color === undefined ? p.base : _sparkCol.set(color)`, setXYZ with the flare `j`), dust() repaints its slots to the pool base — every writer carries its own hue into a shared pool. The cabinet threads it read=commit: steelK from steelOf(RAILS[sim.grind.ri]) (slice 142 law), `const sparkT = steelSpark(steelK)` ONCE, both speed sprays carry sparkT, the coping fan carries sparkT at pw·0.8, the deck lays grit at 0.8+pw·0.35 tinted STEEL_DUST.deck — and index.jsx contains NOT ONE raw steel hex. Honest by construction: sim.js never mentions STEEL_SPARK/steelSpark/STEEL_DUST/the amber hex, so RUN_V stays 12 and no economics moved',
+    ok('#3941 slice 143 source and site — THE STEEL DYES ITS SPARKS is one exported table keyed by the steel physics names: STEEL_SPARK { coping: 0xfff2d2, rail: 0xffc850 BYTE-EXACT, deck: 0xaec0e0 } + steelSpark(k) = STEEL_SPARK[k] || STEEL_SPARK.rail (an unknown byte lies → amber, the steelV cache mirror) + STEEL_DUST { deck: 0xa8b4c4 }. The spark POOL IS BUILT from the table (`mk(N(220), STEEL_SPARK.rail, 0.14)`) and 0xffc850 appears EXACTLY ONCE in art.js — the plaza default and the standard-rail hue are one literal, so pipe sparks are byte-identical to every frame since slice 3. The vertex-color channel is wired: a color BufferAttribute, vertexColors:true, a white material, and every particle pre-filled at the pool base. emit() paints its own birth particles (`col = color === undefined ? p.base : _sparkCol.set(color)`, setXYZ with the flare `j`), and dust() takes the same optional hue — a silent caller repaints its slots to the pool base exactly as before, so landing dust never moved a byte, while the carried line (#8220) hands over CARRY_DUST — every writer carries its own hue into a shared pool. The cabinet threads it read=commit: steelK from steelOf(RAILS[sim.grind.ri]) (slice 142 law), `const sparkT = steelSpark(steelK)` ONCE, both speed sprays carry sparkT, the coping fan carries sparkT at pw·0.8, the deck lays grit at 0.8+pw·0.35 tinted STEEL_DUST.deck — and index.jsx contains NOT ONE raw steel hex. Honest by construction: sim.js never mentions STEEL_SPARK/steelSpark/STEEL_DUST/the amber hex, so RUN_V stays 12 and no economics moved',
         /export const STEEL_SPARK = \{[\s\S]*?coping: 0xfff2d2,[\s\S]*?rail: 0xffc850,[\s\S]*?deck: 0xaec0e0,[\s\S]*?\}/.test(artSrc143)
         && (artSrc143.match(/export const steelSpark = \(k\) => STEEL_SPARK\[k\] \|\| STEEL_SPARK\.rail/g) || []).length === 1
         && /export const STEEL_DUST = \{ deck: 0xa8b4c4 \}/.test(artSrc143)
@@ -18214,10 +18214,9 @@ const WORDS62 = {
         && (artSrc143.match(/setAttribute\('color', cols\)/g) || []).length === 1
         && /PointsMaterial\(\{ color: 0xffffff,[^}]*vertexColors: true/.test(artSrc143)   // the PARTICLE material runs white-on-vertex-colors (the concrete mesh's own vertexColors predates this slice and is not the clause)
         && /cols\.setXYZ\(i, c0\.r, c0\.g, c0\.b\)/.test(artSrc143)
-        && /const col = color === undefined \? p\.base : _sparkCol\.set\(color\)/.test(artSrc143)
-        && /p\.cols\.setXYZ\(idx, col\.r \* j, col\.g \* j, col\.b \* j\)/.test(artSrc143)
-        && /p\.cols\.setXYZ\(idx, p\.base\.r \* j, p\.base\.g \* j, p\.base\.b \* j\)/.test(artSrc143)
-        && /steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE[^}]*\} from '\.\/art\.js'/.test(cabSrc143)   // slice-166 re-anchor: the tuck laws ride the same import; #7780 grew it with resetParticleSeed
+        && (artSrc143.match(/const col = color === undefined \? p\.base : _sparkCol\.set\(color\)/g) || []).length === 3   // the three particle writers — splash, emit, and since #8220 dust: the caller's hue or the pool base
+        && (artSrc143.match(/p\.cols\.setXYZ\(idx, col\.r \* j, col\.g \* j, col\.b \* j\)/g) || []).length === 3   // all three paint through the same named-hue line
+        && /steelSpark, STEEL_DUST, CARRY_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE[^}]*\} from '\.\/art\.js'/.test(cabSrc143)   // slice-166 re-anchor: the tuck laws ride the same import; #7780 grew it with resetParticleSeed; #8220 with the carried line's hue
         && (cabSrc143.match(/const sparkT = steelSpark\(steelK\)/g) || []).length === 1
         && (cabSrc143.match(/emit\(fx\.sparks,[^)]*pw, sparkT\)/g) || []).length === 2
         && /emit\(fx\.sparks,[^)]*pw \* 0\.8, sparkT\)/.test(cabSrc143)
@@ -26407,6 +26406,36 @@ const WORDS62 = {
                 && link.trail.every((v, i) => i === 0 || v <= link.trail[i - 1] + 1e-12)
                 && junk.trail.every((v, i) => v === local.trail[i])
         })(), 'the manual carries the line')
+    ok('#8220 the carried line is the verb\'s own tell — the sim fires `manual:carry` ONLY while a rig that CARRIES the sig key is committed (`s.manual && manualKeepOf(s.rig) < 1 && s.tick % 3 === 0` — the same junk-safe factor both loss sites read): the Linker\'s held manual feeds the dress a wake every third tick while the standard and junk rigs\' identical holds feed NONE, so the five flat personas\' frames stay byte-identical by the gate\'s own argument; the event adds no sim state (RUN_V and the hash laws never moved); the cabinet consumes it by name and throws CARRY_DUST off the board\'s tail; the dust pool takes its hue from the caller (slice-143 discipline — a silent caller keeps the warm base, so landing dust never moved a byte). Prove-red: drop the `manualKeepOf(s.rig) < 1` term and the standard hold feeds too',
+        (() => {
+            const carryFeed82 = (rig) => {
+                const s = makeGame(9, 'run'); s.phase = 'play'
+                s.x = 10; s.z = -14; s.y = parkHeight(10, -14); s.heading = 0; s.speed = 6
+                if (rig) applyRig(s, rig)
+                let feeds = 0
+                const tick = (pad) => { step(s, pad, dt); for (const e of s.events) if (e === 'manual:carry') feeds++; s.events.length = 0 }
+                tick({ a: true })
+                let t = 0
+                while (t++ < 40 && !s.air) tick({ a: true })
+                while (t++ < 200 && s.air) tick({ a: true })
+                tick({ a: false })
+                tick({ a: true })
+                for (let k = 0; k < 60 && s.manual; k++) tick({ a: true })
+                return { feeds, manual: !!s.manual }
+            }
+            const std82 = { pop: 1, roll: 1, land: 1, save: 1 }
+            const link82 = carryFeed82({ ...std82, manualKeep: 0.35 })
+            const local82 = carryFeed82(std82)
+            const junk82 = carryFeed82({ ...std82, manualKeep: 'yes' })
+            const sim82 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+            const cab82 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+            const art82 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+            return link82.manual && local82.manual && junk82.manual
+                && link82.feeds >= 15 && local82.feeds === 0 && junk82.feeds === 0
+                && /s\.manual && manualKeepOf\(s\.rig\) < 1 && s\.tick % 3 === 0/.test(sim82)
+                && /e === 'manual:carry'/.test(cab82)
+                && /CARRY_DUST = 0x/.test(art82) && /power, color\)/.test(art82)
+        })(), 'the carried line feeds the wake')
 }
 
 // Verdict contract (#6203, #7978): these tail lines are the only signal the

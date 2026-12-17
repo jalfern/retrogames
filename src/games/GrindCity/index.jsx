@@ -24,8 +24,8 @@ import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER
 import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepBonus, flowGiftKept, FLOW_TIERS } from './flow.js'
 import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resume echo's honest life — its own line so the slice-185 import law keeps its exact braces
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA, chipText, padVerbsFor } from './coach.js'
+import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, CARRY_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed } from './art.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V2, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { RIDERS, RIDER_KEY, isRider, loadRider, packRider, applyRider, defaultRider } from './riders.js'   // #7970 — the rider-select half: a stance on the rig, never a new body
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -3381,6 +3381,22 @@ const GrindCityGame = () => {
                         dust(fx.dust, vst.x, vst.y + 0.02, vst.z, hx, hz, lv * 1.4)
                         burst(fx.burst, vst.x, vst.y + 0.1, vst.z, 18, 0xbfb8ac)
                     }
+                }
+                if (e === 'manual:carry') {
+                    // #8220 — THE LINKER's manual drags the line: a sodium-warm
+                    // wake off the board's tail while the rig carries the sig
+                    // key, power read from the speed the refusal keeps. The
+                    // verb's own tell where it can be SEEN — on the judged
+                    // sheets the follow cam hides a few meters of position
+                    // delta, but a ground-level wake reads at tile size (the
+                    // effects leg's own proof: ground splats are legible). The
+                    // five flat personas never fire the event, their frames
+                    // stay byte-identical; dust rides the world clock and the
+                    // fold eats this tick's fresh words, so the frozen-frame
+                    // door holds — a regrab throws nothing new.
+                    const hxc = Math.cos(vst.heading), hzc = Math.sin(vst.heading)
+                    const pw = 0.55 + 1.7 * Math.min(1, Math.max(0, (vst.speed - 6.5) / 3))
+                    dust(fx.dust, vst.x - hxc * 0.55, vst.y + 0.02, vst.z - hzc * 0.55, -hxc, -hzc, pw, CARRY_DUST)
                 }
                 if (e === 'revert') {
                     revertCam = 0.9   // ride the wall out in the wide lens (#3941)

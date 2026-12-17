@@ -1876,6 +1876,14 @@ export function step(s, input, dt = 1 / 60) {
     // the two refusals never stack; a rig without the key reads 1 and the hold
     // bleeds exactly as it always did.
     const keep = crouch ? CROUCH_KEEP : s.manual ? manualKeepOf(s.rig) : 1
+    // #8220 — the line never dies: while a rig that CARRIES the sig key is
+    // committed (manualKeepOf < 1 — the same junk-safe factor both loss sites
+    // read), the held manual drags the line and the dress throws the wake off
+    // the board's tail. Every third tick on the sim clock: a pure function of
+    // the step, so the frozen-frame door and the trace never see it twice, and
+    // the five flat personas never fire it — their frames stay byte-identical.
+    // The event is the verb's own tell; the sim adds no state for it.
+    if (s.manual && manualKeepOf(s.rig) < 1 && s.tick % 3 === 0) ev(s, 'manual:carry')
     s.speed -= G * slope * dt
     // pump: crouch on a transition adds speed (THPS pumping); a rig's roll
     // multiplier (#3941 slice 20) rides that same gain — nicer wheels roll.
