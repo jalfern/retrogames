@@ -29,6 +29,7 @@ const MUTATE_BLOOM = args.includes('--mutate-bloom')
 const MUTATE_MUSIC = args.includes('--mutate-music')
 const MUTATE_WHO = args.includes('--mutate-who')
 const MUTATE_ZIG = args.includes('--mutate-zig')
+const MUTATE_CULL = args.includes('--mutate-cull')
 const SKIP_BROWSER = args.includes('--skip-browser')
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SHARD = resolve(HERE, '../src/games/CometDriftHD/index.jsx')
@@ -89,6 +90,25 @@ if (MUTATE_WHO) {
         if (whomutat) {
             pull(SHARD)
             console.log('  ..    who mutation restored')
+        }
+    })
+}
+
+// #8285 cull mutant: fold the near-camera law's apply back to "everything
+// visible" — the pre-fix build WAS this mutant. The escape browser gate and
+// the source pin MUST report a FAIL on this run.
+const CULL_L = 'if (c) ch.visible = !camCullHit(cx, cz, c)'
+let cullmutat = false
+if (MUTATE_CULL) {
+    const csrc = readFileSync(SHARD, 'utf8')
+    if (!csrc.includes(CULL_L)) { console.error('MUTATE_CULL: cull apply line not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, csrc.replace(CULL_L, 'if (c) ch.visible = true'))
+    cullmutat = true
+    console.log('  ..    mutated: the near-camera law is dead — the escape gate + pin MUST report a FAIL')
+    process.on('exit', () => {
+        if (cullmutat) {
+            pull(SHARD)
+            console.log('  ..    cull mutation restored')
         }
     })
 }
@@ -2195,6 +2215,30 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
     ok(BLOOM2D_MIN_LUMA > 0.43 && BLOOM2D_MIN_LUMA < 0.68, `the gate sits above blue and below gold (${BLOOM2D_MIN_LUMA})`)
 }
 
+// ---- #8285: the near-camera law ------------------------------------------------
+// The placement law clears the track points and the sim clamp but not the
+// envelope the chase camera sweeps in the run-off (220-300px) — the stands'
+// inner edge is 338px, pit buildings 360px, so an escaping kart drags the
+// camera against a structure's back panel and the frame loses the road. The
+// cull law hides a prop whose footprint + margin contains the camera; the
+// gates pin both directions: culled in the run-off, never on the line.
+{
+    const { camCullHit, camCulls, CAM_CULL_MARGIN_PX } = await import('../src/games/CometDriftHD/scenery.js')
+    ok(CAM_CULL_MARGIN_PX === 50, 'the cull margin is the measured 50px — line-side props keep >=20px of headroom at the racing line')
+    const pit = { x: 470, z: 0, r: 143 }
+    ok(camCullHit(300, 0, pit) === true, 'the escape camera (run-off, 170px from the pit centre) culls the pit')
+    ok(camCullHit(470 - (143 + CAM_CULL_MARGIN_PX) - 1, 0, pit) === false, 'one px beyond footprint+margin the pit stands')
+    ok(camCullHit(200, 0, { x: 252, z: 0, r: 48 }) === false, 'the thin line-side family never culls — a barrier at the sand-skim (200px lateral) stands: no popping mid-race')
+    const line = [{ x: 252, z: 0, r: 48 }, { x: 250, z: 0, r: 60 }, { x: 300, z: 0, r: 56 }, { x: 470, z: 0, r: 143 }, { x: 430, z: 0, r: 106 }]
+    ok(camCulls(216, 0, line).every((v) => !v), 'the certified line\'s widest sand-skim (216px lateral) culls nothing')
+    ok(JSON.stringify(camCulls(300, 0, line)) === JSON.stringify(camCulls(300, 0, line)), 'the law is deterministic')
+    const hd = readFileSync(SHARD, 'utf8')
+    ok(hd.includes('ch.visible = !camCullHit(cx, cz, c)'), 'index.jsx applies the cull law to every prop group each frame')
+    ok(hd.includes('camCullHit, CULL_BIG_R } from'), 'index.jsx imports the law from scenery.js')
+    const sc = readFileSync(resolve(HERE, '../src/games/CometDriftHD/scenery.js'), 'utf8')
+    ok(sc.includes('m.userData.cull = { x: e.wx, z: e.wz'), 'every prop group — primitives and shelf clones alike — carries its footprint circle')
+}
+
 // ---------------------------------------------------------------- browser
 if (!SKIP_BROWSER) {
     const { launch, openGame, requireDevServer } = await import('./lib/harness.mjs')
@@ -2521,6 +2565,26 @@ if (!SKIP_BROWSER) {
         ok((await cur()) === cWrap && await scr() === 'attract', `chevron cycling walks every circuit and wraps (${ids.length} circuits — the 4th survives #784)`)
         await clickCentre()
         ok(await scr() === 'race', 'a tap on the name (centre start zone) still launches the race')
+
+        // #8285: the near-camera law live. SANDBANK's run-off is where the
+        // scout watched the frame fill with a pit building's back panel — the
+        // camera trails 273px behind the kart, so the gate seats the kart BACK
+        // at the structure (the hook walks the arc and verifies the camera
+        // formula before committing), and the chase camera passes ALONGSIDE
+        // the structure's footprint+margin: the law must cull — and the
+        // certified autopilot on the line must never.
+        await page.evaluate(() => { window.__cometHDTest.setCourse('sandbank'); window.__cometHDTest.game().count = 1 })
+        await page.waitForTimeout(600)
+        const seat = await page.evaluate(() => window.__cometHDTest.cullSeat())
+        ok(!!seat && seat.ok !== false && seat.off <= 530, `the gate seats the kart 273px past the nearest big structure so the camera passes alongside it (${JSON.stringify(seat).slice(0, 260)})`)
+        await page.waitForTimeout(2000)
+        const esc = await page.evaluate(() => window.__cometHDTest.cullProbe())
+        ok(esc.culled >= 1, `the seated camera culls the structure it passes (${esc.culled}/${esc.props} culled, cam ${esc.cam ? esc.cam.join(',') : 'n/a'})`)
+        ok(esc.cam && seat.cam && Math.hypot(esc.cam[0] - seat.cam[0], esc.cam[1] - seat.cam[1]) <= 12, `the pinned camera held the seated geometry for 2s (seat cam ${seat.cam ? seat.cam.join(',') : 'n/a'} → probe cam ${esc.cam ? esc.cam.join(',') : 'n/a'})`)
+        await page.evaluate(() => { window.__cometHDTest.setPlan(true) })
+        await page.waitForTimeout(6000)
+        const lineCull = await page.evaluate(() => window.__cometHDTest.cullProbe())
+        ok(lineCull.culled === 0, `the certified autopilot holds the line with nothing culled (${lineCull.culled}/${lineCull.props})`)
     } finally {
         await browser.close()
     }

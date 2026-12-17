@@ -10,7 +10,7 @@ import { mountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { makeGame, step, decide, stateHash, fmtTime, CFG, LAPS, TIERS, RUBBER } from '../CometDrift/sim.js'
 import { bankVoices, engineRegister, crowdSwellGain, nearestStandPx, CROWD_GAIN, CROWD_PERIOD, CROWD_BURST, CROWD_FREQ } from './audio.js'
-import { TRACK, surfaceAt, SCENERY, COURSE, COURSES, selectCourse, crestDust, TEX, TX, TY, rutTexel } from '../CometDrift/track.js'
+import { TRACK, surfaceAt, wallLatAt, SCENERY, COURSE, COURSES, selectCourse, crestDust, TEX, TX, TY, rutTexel } from '../CometDrift/track.js'
 import { selectorHit, cupBadgeGeom, cupBadgeHit } from '../CometDrift/selector.js'
 import { CUP, CUP_RACES, makeCup, tally, standings, leaderName, cupDone } from '../CometDrift/cup.js'
 import { padState, steerPedals, smoothSteer, STEER_PIPELINE, setStick } from '../../utils/padState'
@@ -25,7 +25,7 @@ import {
     buildKartGhost, GHOST, buildMesaShadows, MESA_SHADOW,
     bloomDiscs, BLOOM2D_MIN_LUMA,
 } from './scene.js'
-import { tracksidePlan, buildTracksidePrimitives, attachShelfProps } from './scenery.js'
+import { tracksidePlan, buildTracksidePrimitives, attachShelfProps, camCullHit, CULL_BIG_R } from './scenery.js'
 import { makeWear, stampKarts, decayWear, deformGeo, scarStats, SAND_WEAR, STAMP_PLUME, syncMarks, simStats } from './sand.js'
 
 // =====================================================================
@@ -1200,6 +1200,19 @@ export default function CometDriftHD() {
                 shake *= 0.86
                 if (shake < 0.05) shake = 0
             }
+            // #8285: the near-camera law — a trackside prop whose footprint
+            // circle contains the chase camera plus the margin is hidden this
+            // tick, so an escape into the run-off keeps the road in frame
+            // instead of filling it with the structure's back panel. The look
+            // everywhere else is untouched (the line never comes close).
+            if (propsGroup) {
+                const cx = camera.position.x / S
+                const cz = camera.position.z / S
+                for (const ch of propsGroup.children) {
+                    const c = ch.userData.cull
+                    if (c) ch.visible = !camCullHit(cx, cz, c)
+                }
+            }
             camera.up.set(0, 1, 0)
             camera.lookAt(hx + fx0 * 11, hp + 0.95 + camLift * 0.5, hz + fz0 * 11)
             camera.fov = 64 + fovK
@@ -2332,6 +2345,75 @@ export default function CometDriftHD() {
             setCourse: (id) => { selectCourse(id); buildTrackMeshes(); applyCourseTint(); buildHorizon(); Object.assign(g, makeGame(0)); camA = g.karts[0].a; return COURSE.id },
             cycleCourse: (dir) => { cycleCourse(dir | 0); return COURSE.id },
             best: () => st.best,
+            // #8285: the cull law as DRAWN — how many prop groups the
+            // near-camera law hides this tick, and the camera in px
+            // track-space the law was asked about.
+            cullProbe: () => {
+                if (!propsGroup) return { culled: -1, props: -1, cam: null }
+                let culled = 0; let props = 0
+                for (const ch of propsGroup.children) {
+                    if (!ch.userData.cull) continue
+                    props += 1
+                    if (!ch.visible) culled += 1
+                }
+                return { culled, props, cam: [Math.round(camera.position.x / S), Math.round(camera.position.z / S)] }
+            },
+            // #8285: seat the player kart in the run-off BESIDE a BIG
+            // structure so the chase camera — which trails 273px behind the
+            // kart (back 4.55u at S=1/60, fovK pinned to 0) — passes ALONGSIDE
+            // the structure's footprint+margin: the scout's SANDBANK front-
+            // straight escape geometry, made deterministic. The seat is SOLVED,
+            // not guessed — the old seat placed the kart AT the structure's
+            // track index, which strands the camera 273px behind it, outside
+            // every reach (the 0-culled read). For each BIG structure (nearest
+            // first): walk BACK px past it along the track, seat the kart on
+            // the sand side of the wall law (lat = wallLatAt − 2; 'wall' would
+            // clamp every tick and shrink lim by 24px), pin every camera input
+            // (camA/fovK/crestK/dipK/shake), and verify with the renderer's
+            // own camera formula that camCullHit fires at BOTH ends of the
+            // fovK slide (a circle is convex — both ends in means the whole
+            // slide is in). Returns the seated+verified geometry, or
+            // { ok: false, tried } naming why no candidate verified.
+            cullSeat: () => {
+                if (!propsPlan) return false
+                const big = propsPlan.filter((e) => (e.r || 60) * e.scale >= CULL_BIG_R)
+                if (!big.length) return false
+                big.sort((a, b) => a.off - b.off)
+                const k = g.karts[0]
+                const N = TRACK.N
+                const BACK = 4.55 * 60       // the camera's trail in px at fovK=0
+                const BACK_MAX = 4.58 * 60   // fovK ≤ 0.6 (crest/dip ≤ 0.1) — slide cap
+                const tried = []
+                for (const e of big) {
+                    // walk BACK px past the structure along the track (wrap-safe)
+                    const s0 = TRACK.pts[e.i % N].s
+                    let j = -1
+                    for (let w = 1; w <= N; w++) {
+                        const q = TRACK.pts[(e.i + w) % N]
+                        if (q.s - s0 + (q.s < s0 ? TRACK.len : 0) >= BACK) { j = (e.i + w) % N; break }
+                    }
+                    if (j < 0) { tried.push({ id: e.id, off: e.off, why: 'no arc' }); continue }
+                    const p = TRACK.pts[j]
+                    if (Math.abs(p.crest || 0) > 0.1 || Math.abs(p.dip || 0) > 0.1) { tried.push({ id: e.id, off: e.off, why: 'not flat' }); continue }
+                    const lat = wallLatAt(j, e.side) - 2 // sand side of the wall law — the sim holds it
+                    const ux = -Math.sin(p.a); const uy = Math.cos(p.a)
+                    const sx = p.x + ux * e.side * lat
+                    const sy = p.y + uy * e.side * lat
+                    if (surfaceAt(sx, sy, j).surf !== 'sand') { tried.push({ id: e.id, off: e.off, why: 'not sand' }); continue }
+                    const cull = { x: e.wx, z: e.wz, r: (e.r || 60) * e.scale }
+                    const camAt = (back) => [sx - Math.cos(p.a) * back, sy - Math.sin(p.a) * back]
+                    const [cx, cz] = camAt(BACK)
+                    const [mx, mz] = camAt(BACK_MAX)
+                    if (!camCullHit(cx, cz, cull) || !camCullHit(mx, mz, cull)) { tried.push({ id: e.id, off: e.off, why: 'cam outside reach' }); continue }
+                    // seat: the kart, its heading, and every camera input
+                    // pinned so the tick's camera is exactly (cx, cz)
+                    k.x = sx; k.y = sy; k.a = p.a; k.v = 0; k.spinT = 0; k.boostT = 0
+                    k.hint = j; k.idx = j
+                    camA = p.a; fovK = 0; crestK = 0; dipK = 0; shake = 0
+                    return { ok: true, id: e.id, off: e.off, side: e.side, seat: [Math.round(sx), Math.round(sy)], cam: [Math.round(cx), Math.round(cz)], wallLat: Math.round(wallLatAt(j, e.side)) }
+                }
+                return { ok: false, tried }
+            },
             fx: () => {
                 const P = g.karts[0]
                 return { sparks: sparks.aliveCount, dust: dust.aliveCount, streaks: streaks.aliveCount, driftT: P.driftT, charge: Math.round(P.charge), boostT: P.boostT, spinT: P.spinT, shake: Math.round(shake * 10) / 10, v: P.v }
