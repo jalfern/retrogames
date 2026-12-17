@@ -46,6 +46,7 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, statSy
 import { join, resolve, dirname, extname } from 'node:path'
 import { hostname } from 'node:os'
 import { launchChrome } from './chromeboot.mjs'
+import { scrub } from './scrub.mjs'
 
 // The eight rubric qualities, in the brief's order, with the short keys the
 // verdict format uses and the camera that may judge each (#7781 item 2).
@@ -253,7 +254,7 @@ export function namedVerdictWord({ pairVerdicts, absScores, target, routeChanged
 
 // ---------------------------------------------------------------- endpoint
 
-export function resolveEndpoint(provider = 'omlx') {
+export async function resolveEndpoint(provider = 'omlx') {
   const cfgPath = join(process.env.HOME || '', '.config', 'opencode', 'opencode.json')
   let opts = null
   if (existsSync(cfgPath)) {
@@ -265,7 +266,11 @@ export function resolveEndpoint(provider = 'omlx') {
   if (!base || !key) throw new Error(`critic: no endpoint for provider "${provider}" (set CRITIC_URL/CRITIC_KEY or configure provider.${provider} in opencode.json)`)
   let model = process.env.CRITIC_MODEL || ''
   if (!model) {
-    const models = JSON.parse(httpGet(`${base}/models`, key)).data.map((m) => m.id)
+    // #8347: fetch, not curl — the key rides a request header, never argv,
+    // so a failed call cannot leak it through an exec error message.
+    const res = await fetch(`${base}/models`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(30_000) })
+    if (!res.ok) throw new Error(`critic: ${base}/models answered HTTP ${res.status}`)
+    const models = (await res.json()).data.map((m) => m.id)
     // Jon's #7836 answer (2026-12-15): the 8-bit build IS the judge —
     // 9/12 vs 5/12 on the pinned-frames replay, and a critic does not need
     // to be fast. Served from mac-studio's oMLX (Jon's serving constraint).
@@ -281,12 +286,10 @@ export function resolveEndpoint(provider = 'omlx') {
   return { base, key, model, machine: hostname(), provider }
 }
 
-function httpGet(url, key) {
-  return execFileSync('curl', ['-s', '-m', '30', '-H', `Authorization: Bearer ${key}`, url], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
-}
-
 // One fresh stateless call, no tools by construction. Returns the text plus
 // the timing and usage the verdict must report (#7781 "Done when").
+// #8347: fetch, not curl — the key rides a request header, never argv, so a
+// failed call cannot leak it through the exec error's command line.
 export async function judgeCall({ ep, parts, maxTokens = 400, temperature = 0, timeoutS = 600 }) {
   const body = JSON.stringify({
     model: ep.model,
@@ -297,11 +300,14 @@ export async function judgeCall({ ep, parts, maxTokens = 400, temperature = 0, t
   })
   const t0 = Date.now()
   try {
-    const out = execFileSync('curl', ['-s', '-m', String(timeoutS), '-X', 'POST',
-      '-H', 'Content-Type: application/json', '-H', `Authorization: Bearer ${ep.key}`,
-      '--data-binary', '@-', `${ep.base}/chat/completions`],
-      { input: body, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-    const r = JSON.parse(out)
+    const res = await fetch(`${ep.base}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ep.key}` },
+      body,
+      signal: AbortSignal.timeout(timeoutS * 1000),
+    })
+    if (!res.ok) throw new Error(`endpoint answered HTTP ${res.status}`)
+    const r = await res.json()
     if (r.error) throw new Error(r.error.message || 'endpoint error')
     const u = r.usage || {}
     return {
@@ -311,7 +317,9 @@ export async function judgeCall({ ep, parts, maxTokens = 400, temperature = 0, t
       completionTokens: u.completion_tokens ?? null,
     }
   } catch (e) {
-    return { text: '', secs: +((Date.now() - t0) / 1000).toFixed(1), promptTokens: null, completionTokens: null, error: String(e.message).slice(0, 200) }
+    // Short reason only — never a command line, and scrubbed on top of that
+    // so a future transport change cannot carry a key into the verdict.
+    return { text: '', secs: +((Date.now() - t0) / 1000).toFixed(1), promptTokens: null, completionTokens: null, error: scrub(String(e.message).slice(0, 200)) }
   }
 }
 

@@ -505,7 +505,7 @@ async function sectionC() {
   if (pinned.err) { ok(false, `frames pin: ${pinned.err}`); return }
   ok(true, `frames pin: ${pinned.legacy ? 'the #7554 artifact set (report-7554.md provenance — the frames predate capture.json)' : 'capture sha matches the pin'} — captured at ${String(pinned.pin.gameSha).slice(0, 7)} on ${pinned.pin.branch}`)
   let ep
-  try { ep = resolveEndpoint(process.env.CRITIC_PROVIDER || 'omlx') } catch (e) {
+  try { ep = await resolveEndpoint(process.env.CRITIC_PROVIDER || 'omlx') } catch (e) {
     say(`  SKIP — no judge endpoint (${String(e.message).split('\n')[0].slice(0, 90)})`)
     return
   }
