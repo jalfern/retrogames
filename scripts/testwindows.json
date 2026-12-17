@@ -1,0 +1,97 @@
+{
+  "_comment": "#8348 — test windows: a scheduled, forge-aware slot where one machine leaves the lanes to try models, settings and updates. This file is the REGISTRY (data): machines, their lanes, and the experiment shelf. Runtime state lives in stateFile; one record per window appends to recordFile. The machine-side commands (ssh/jq/cp/restart) are REVIEWED AND OWNED BY studio-infra — the forge side only orchestrates them. First machine is the M5 mini (one lane's model); the M3 Studio goes last and only after the others have run clean for a week (#8348 item 3, enforced by orderGate).",
+  "stateFile": "/tmp/forge/testwindows-state.json",
+  "recordFile": "/tmp/forge/testwindow-records.jsonl",
+  "order": [
+    "m5mini",
+    "m5studio",
+    "pc3090",
+    "m3studio"
+  ],
+  "machines": [
+    {
+      "id": "m5mini",
+      "name": "M5 mini",
+      "host": "sfm5mini",
+      "lanes": [
+        "mini",
+        "mini2"
+      ],
+      "modelUrl": "http://127.0.0.1:18000/v1",
+      "totalMemGb": 64,
+      "marginGb": 8,
+      "note": "First machine (#8348 item 3): garage, headless, 64 GB. mini2 shares the mini's inference (#2280), so a window on this machine drains both lanes."
+    },
+    {
+      "id": "m5studio",
+      "name": "M5 Studio",
+      "host": "sfm5studio",
+      "lanes": [
+        "c",
+        "d",
+        "e"
+      ],
+      "modelUrl": "http://100.65.45.116:8000/v1",
+      "totalMemGb": 256,
+      "marginGb": 16,
+      "note": "Hosts the model for builder slots c/d/e (sessions run on the M3 Studio; only inference is remote). A window here drains the M5 lanes."
+    },
+    {
+      "id": "m3studio",
+      "name": "M3 Studio",
+      "host": "mac-studio",
+      "lanes": [
+        "a",
+        "b",
+        "studio"
+      ],
+      "modelUrl": "http://127.0.0.1:8000/v1",
+      "totalMemGb": 64,
+      "marginGb": 8,
+      "note": "Forge home — serves the critic's judge. LAST, and only when the others have run clean for a week (#8348 item 3); orderGate refuses it until every earlier machine has a proven window."
+    },
+    {
+      "id": "pc3090",
+      "name": "PC 3090 1",
+      "host": "jonubuntubox-3090",
+      "lanes": [
+        "gpu3090"
+      ],
+      "modelUrl": "http://127.0.0.1:18091/v1",
+      "totalMemGb": 24,
+      "marginGb": 4,
+      "note": "Idle-time only (#4821): training always wins the GPU. Never window it while training holds the GPU."
+    }
+  ],
+  "experiments": [
+    {
+      "id": "ctx-256k-vs-200k",
+      "machine": "m5mini",
+      "title": "context cap 256K vs 200K",
+      "value": 200000,
+      "promptDepthGb": 24,
+      "nearCapGb": 4,
+      "modelDir": "~/.omlx/models",
+      "_modelDirNote": "studio-infra: point this at the lane model's own weights dir (Qwen4-35B-A3B-oQ4e-mtp) once the exact path is confirmed; the whole-dir du is the conservative first value.",
+      "_machineSideNote": "studio-infra owns and reviews these commands (pattern: ~/Dev/infra/omlx/switch-mini-inkling.sh). snapshot backs the files up; apply sets sampling.max_context_window on the mini and the studio-side client cap, then restarts the mini's oMLX; restore puts the backups back and restarts again. The trap restores the SNAPSHOT, never a hardcoded value — whatever the cap was before the window is what comes back.",
+      "snapshot": [
+        "cp \"$HOME/.config/opencode/opencode.json\" \"$HOME/.config/opencode/opencode.json.testwindow-bak\"",
+        "ssh sfm5mini 'cp ~/.omlx/settings.json ~/.omlx/settings.json.testwindow-bak'"
+      ],
+      "apply": [
+        "T=$(mktemp) && jq '.provider.omlxmini.models[\"Qwen4-35B-A3B-oQ4e-mtp\"].limit.context = 200000 | .provider.omlxtapmini.models[\"Qwen4-35B-A3B-oQ4e-mtp\"].limit.context = 200000' \"$HOME/.config/opencode/opencode.json\" > \"$T\" && mv \"$T\" \"$HOME/.config/opencode/opencode.json\"",
+        "ssh sfm5mini 'T=$(mktemp) && jq \".sampling.max_context_window = 200000\" ~/.omlx/settings.json > \"$T\" && mv \"$T\" ~/.omlx/settings.json'",
+        "ssh sfm5mini 'S=$(pgrep -f \"^omlx-server\" | head -1); A=$(pgrep -f \"MacOS/oMLX$\" | head -1); [ -n \"$S\" ] && kill -TERM $S; [ -n \"$A\" ] && kill -TERM $A; sleep 5; open -g /Applications/oMLX.app; for i in $(seq 1 40); do c=$(curl -s -m 3 -o /dev/null -w \"%{http_code}\" localhost:8000/v1/models || true); [ \"$c\" = 401 ] && break; sleep 3; done; echo \"mini oMLX back: http=$c\"'"
+      ],
+      "restore": [
+        "mv \"$HOME/.config/opencode/opencode.json.testwindow-bak\" \"$HOME/.config/opencode/opencode.json\"",
+        "ssh sfm5mini 'mv ~/.omlx/settings.json.testwindow-bak ~/.omlx/settings.json'",
+        "ssh sfm5mini 'S=$(pgrep -f \"^omlx-server\" | head -1); A=$(pgrep -f \"MacOS/oMLX$\" | head -1); [ -n \"$S\" ] && kill -TERM $S; [ -n \"$A\" ] && kill -TERM $A; sleep 5; open -g /Applications/oMLX.app; for i in $(seq 1 40); do c=$(curl -s -m 3 -o /dev/null -w \"%{http_code}\" localhost:8000/v1/models || true); [ \"$c\" = 401 ] && break; sleep 3; done; echo \"mini oMLX back on restored settings: http=$c\"'"
+      ],
+      "probe": "ssh sfm5mini 'P=$(sysctl -n hw.pagesize); CAP=$(sysctl -n hw.memsize 2>/dev/null); VM=$(vm_stat); FREE=$(print -r -- \"$VM\" | awk \"/Pages free/ {gsub(/\\./,\\\"\\\",\\$3); print \\$3}\"); INACT=$(print -r -- \"$VM\" | awk \"/Pages inactive/ {gsub(/\\./,\\\"\\\",\\$3); print \\$3}\"); SWAP=$(sysctl -n vm.swapusage 2>/dev/null | awk -F\"used = \" \"{split(\\$2,a,\\\"M\\\"); print a[1]+0}\"); MG=$(du -sk __MODELDIR__ 2>/dev/null | awk \"{s+=\\$1} END {print s/1048576}\"); python3 -c \"import json,sys; p=$P; f=${FREE:-0}; i=${INACT:-0}; print(json.dumps({\\\"availGb\\\": round((f+i)*p/1e9 + ${MG:-0}, 1), \\\"modelGb\\\": round(${MG:-0},1), \\\"swapUsedGb\\\": round(${SWAP:-0}/1024,1), \\\"serverCapGb\\\": round(${CAP:-0}/1e9,1)}))\"'",
+      "_probeNote": "studio-infra: verify the vm_stat/swap parsing on the mini (non-interactive ssh has no .zshrc path — the 2026-11-13 401 lesson). availGb = reclaimable free+inactive PLUS the weights dir size (the machine can hold the model in RAM again even while it is resident); serverCapGb = the machine's memory ceiling. __MODELDIR__ is substituted with the experiment's modelDir. serverCapGb is derived from the machine's own hw.memsize — never a hardcoded constant. awk field refs are remote-shell-escaped (\\$N): the remote shell eats bare $N inside double quotes (proven on the first real --dry run). modelGb is the WHOLE modelDir — the mini's dir holds many models (134 GB total, 2026-12-17): narrow modelDir to the served model before the first real window (studio-infra). modelDir already carries the ~ — the probe must not prefix another (~/__MODELDIR__ made a literal second ~; proven on the real --dry).",
+      "source": "Jon's idea 2026-12-16 (#8348); the 256K cap itself: sfm5mini.md 2026-12-13 + ~/Dev/infra/omlx/UPGRADES.md (rc2 long-context probe: 243,818-token one-shot clean at 256K alongside resident Inkling).",
+      "_numbersNote": "studio-infra: promptDepthGb (KV+prefill headroom for a 200K-context Qwen4-35B-A3B session) is the first measured number to confirm before the first real window; the mechanism refuses on any of the three #8348 item-4 conditions and --dry prints the verdict without draining."
+    }
+  ]
+}

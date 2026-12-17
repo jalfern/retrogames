@@ -384,6 +384,23 @@ first, like sleepwatch — the lagging main checkout tree is not the prod path),
 "never-dry: pick the weakest game" on the
 pulse, and `forge.sh` passes the stage it saw into the session prompt. It never calls a model, so it never slows a lane or hangs on oMLX.
 Test any change with `WARDEN_DRY=1 zsh scripts/warden.sh` (reads everything, changes nothing).
+**Test windows (#8348):** a machine can leave the lanes for a fixed window to try one
+model/setting/version change. `scripts/testwindow.mjs` (start/status/out/tick/runner/
+end/history) owns the lifecycle — refuse-if-it-does-not-fit (probe: avail/swap/ceiling),
+drain, apply ONE change, hard timebox, restore the SNAPSHOT, then proof = a real lane
+session completing after restore. The registry `scripts/testwindows.json` names the
+machines, the experiment shelf and the order (M3 Studio last); state and records live
+under `/tmp/forge/` (runtime, never committed). The runner traps EXIT/TERM/INT but
+SIGKILL fires nothing — the warden's `testwindow tick` (every tick, materialised from
+origin/main like sleepwatch) is the rescue: runner-lost or expired → restore; a failed
+restore keeps the window ACTIVE with attempts + error and alarms, never closes silent.
+The drain rides one jq carrier (`TW_OUT`) that freeness, kick_lane, the QA loop and the
+forge/forge-qa launch gates all read — fail-open everywhere (#7524 shape: a broken reader
+never hides a window). Gate: `npm run testwindowcheck` (87 gates, fully sandboxed — fake
+machine, fake lanes zx/zy, no ssh, no network; it runs the issue's own check: start a
+window, SIGKILL the experiment halfway, assert the lane is back and a session completes.
+Proven able to fail: gutting `outLanes`'s phase filter in lib/testwindow.mjs to count
+`restored` windows reddens "THE LANE IS BACK").
 **The daily log** (#516): `scripts/dailylog.mjs` cuts the day at 07:00 Pacific (DST-safe)
 and pushes `log.json` to forge-telemetry with every telemetry tick — shipped (with
 `docs/shots/issue-<n>/` screenshots), stalled, regressed (only `static` failures count),
