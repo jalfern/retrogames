@@ -345,15 +345,42 @@ function buildBackground1() {
     return cv
 }
 
+// The throne room's own stone (#8127 stage 6, the sameness pass): carved
+// ashlar — great drafted blocks in two courses' depth, joints two pixels deep,
+// a violet cast in every shadow. The halls above speak in small brick; down
+// here the keep's heart has gone out and the masonry was cut for it, so the
+// room reads as a place at a glance and not the vigil hall with the lights
+// lowered (docs/ART.md Rule 3).
+function paintAshlar(g) {
+    g.fillStyle = '#16131f'                     // the joint — violet-black, deep
+    g.fillRect(0, 0, W, GROUND_Y)
+    for (let r = 0; r * 14 < GROUND_Y; r++) {
+        const off = r % 2 ? 16 : 0
+        for (let c = -1; c * 32 + off < W; c++) {
+            const x = c * 32 + off, y = r * 14
+            const hsh = brickHash(r, c)
+            g.fillStyle = hsh > 0.86 ? '#39324c' : hsh > 0.5 ? '#2c2739' : '#262132'
+            g.fillRect(x + 2, y + 2, 28, 10)
+            g.fillStyle = hsh > 0.93 ? '#463e5e' : '#342e45'   // the drafted top
+            g.fillRect(x + 2, y + 2, 28, 1)
+            g.fillStyle = '#1a1624'                     // the drafted under-shadow
+            g.fillRect(x + 2, y + 11, 28, 1)
+            if (hsh > 0.95) { g.fillStyle = '#4e4568'; g.fillRect(x + 4, y + 4, 4, 1) }  // a chisel mark
+            if (hsh < 0.08) { g.fillStyle = '#131019'; g.fillRect(x + 20, y + 6, 6, 3) } // a pit in the cut
+        }
+    }
+}
+
 // ── the throne room (room 2): under the keep, windowless, lit only by the
-//    Sovereign — an ash wash over the same stone, his alcove, his throne,
-//    his two violet sconces, and the dark stair arch he arrived by (look
-//    page, slice-6 addendum: a third temperature, the keep's heart gone out)
+//    Sovereign — his own carved ashlar under an ash wash, his alcove under a
+//    relieving arch, his throne, his two violet sconces on hung banners, and
+//    the dark stair arch he arrived by (look page, slice-6 addendum: a third
+//    temperature, the keep's heart gone out; stage 6: a fourth masonry)
 function buildBackground2() {
     const cv = newCanvas()
     const g = cv.getContext('2d')
 
-    paintBricks(g)
+    paintAshlar(g)
     g.fillStyle = 'rgba(8,6,16,0.42)'   // the ash wash — colder than the cold hall
     g.fillRect(0, 0, W, GROUND_Y)
 
@@ -395,6 +422,49 @@ function buildBackground2() {
     g.lineTo(ax + 26, 104)
     g.lineTo(ax + 26, GROUND_Y)
     g.stroke()
+    // the relieving arch's voussoirs — wedge stones radiating down both haunches,
+    // one keystone crowning the apex with the curse's own seam through it: the
+    // alcove was built, not drawn
+    const aLen = Math.hypot(26, 34)
+    for (const side of [-1, 1]) {
+        const x0 = ax + side * 26, y0 = 104
+        const dx = ax - x0, dy = 70 - y0
+        const nx = side * -dy / aLen, ny = side * dx / aLen   // outward normal
+        for (let i = 0; i < 6; i++) {
+            const t0 = 0.05 + i * 0.15, t1 = t0 + 0.12
+            const bx0 = x0 + dx * t0, by0 = y0 + dy * t0
+            const bx1 = x0 + dx * t1, by1 = y0 + dy * t1
+            const hsh = brickHash(i + 3, side + 1)
+            g.fillStyle = hsh > 0.5 ? STONE : '#333a48'
+            g.beginPath()
+            g.moveTo(bx0, by0)
+            g.lineTo(bx1, by1)
+            g.lineTo(bx1 + nx * 5, by1 + ny * 5)
+            g.lineTo(bx0 + nx * 5, by0 + ny * 5)
+            g.closePath()
+            g.fill()
+            g.fillStyle = STONE_H                             // the outer arris catches light
+            g.beginPath()
+            g.moveTo(bx1 + nx * 5, by1 + ny * 5)
+            g.lineTo(bx0 + nx * 5, by0 + ny * 5)
+            g.lineTo(bx0 + nx * 4, by0 + ny * 4)
+            g.lineTo(bx1 + nx * 4, by1 + ny * 4)
+            g.closePath()
+            g.fill()
+        }
+    }
+    g.fillStyle = STONE_L                                     // the keystone — wider than its stones
+    g.beginPath()
+    g.moveTo(ax - 5, 62)
+    g.lineTo(ax + 5, 62)
+    g.lineTo(ax + 4, 74)
+    g.lineTo(ax - 4, 74)
+    g.closePath()
+    g.fill()
+    g.fillStyle = STONE_D
+    g.fillRect(ax - 4, 73, 8, 1)
+    g.fillStyle = CURSE_D
+    g.fillRect(ax, 63, 1, 10)                                 // the seam — the curse's mark
     // a curse seep at the alcove's floor — the violet waits under the throne
     g.globalAlpha = 0.14
     g.fillStyle = CURSE
@@ -442,7 +512,44 @@ function buildBackground2() {
         g.fillRect(px - 4, 122, 8, 3)
     }
 
+    // the violet banners hung from the capitals — the keep's only cloth, and the
+    // Sovereign's fire burns against them: swallowtail hems, a curse-diamond at
+    // each heart. The court dresses the keep's wound in violet.
+    for (const px of [132, 220]) {
+        g.fillStyle = IRON_D                        // the hanging rod, under the capital
+        g.fillRect(px - 7, 45, 14, 1)
+        g.fillStyle = '#2a1548'                     // the cloth — dark violet
+        g.fillRect(px - 5, 46, 10, 96)
+        g.fillStyle = '#1e0f36'                     // the fold's shadow
+        g.fillRect(px - 2, 46, 2, 96)
+        g.fillStyle = '#4a2488'                     // the lit edge
+        g.fillRect(px + 4, 46, 1, 96)
+        g.beginPath()                               // the swallowtail hem
+        g.moveTo(px - 5, 142)
+        g.lineTo(px + 5, 142)
+        g.lineTo(px, 152)
+        g.closePath()
+        g.fillStyle = '#2a1548'
+        g.fill()
+        g.fillStyle = CURSE_D                       // the diamond — the curse's mark
+        g.fillRect(px - 2, 62, 4, 4)
+        g.fillStyle = CURSE
+        g.fillRect(px - 1, 63, 2, 2)
+    }
+
     paintFloor(g)
+    // the throne room's own floor: a violet cast over the keeper's stone, and
+    // the Sovereign's inlay line — diamonds of the curse set into the march
+    g.fillStyle = 'rgba(88,40,160,0.10)'
+    g.fillRect(0, GROUND_Y + 2, W, H - GROUND_Y - 2)
+    g.fillStyle = CURSE_D
+    g.fillRect(0, GROUND_Y + 4, W, 1)
+    for (let x = 16; x < W; x += 32) {
+        g.fillRect(x - 1, GROUND_Y + 3, 3, 3)
+        g.fillStyle = CURSE
+        g.fillRect(x, GROUND_Y + 4, 1, 1)
+        g.fillStyle = CURSE_D
+    }
     paintWallShadow(g)
     return cv
 }
