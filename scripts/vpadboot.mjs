@@ -90,9 +90,34 @@ const DECLINED_CONSENT = () => {
     try { localStorage.setItem('retrogames-consent-v1', JSON.stringify({ anon: { motion: false, voice: false, at: Date.now() } })) } catch { /* private mode */ }
 }
 
+// #8297: a title whose select flow is deeper than the four generic gestures
+// gets bounded rescue steps of its own here. SSX opens its character select
+// on any start (#8002 item 4): the ladder's ArrowRight browses the 3x2 phone
+// grid onto a LOCKED seat, the blind confirm tap lands above the grid, and
+// the Enter that follows inherits the locked seat — the refusal blip parks
+// the ladder on the select screen forever, so no pad ever mounts. A real
+// phone user never meets the trap (tap IS browse + ride: they tap an
+// unlocked card directly — #8297's probe walked it: the card tap reaches
+// screen 'play' with the stick mounted). The rescue is that same gesture:
+// tap the first unlocked rider card. Bounded like the rest of the ladder —
+// one tap, and a no-op when the selector finds nothing.
+const EXTRA_STEPS = {
+    '/ssx': [
+        async (page) => {
+            const card = await page.evaluate(() => {
+                const b = document.querySelector('[data-rider]:not([data-locked])')
+                if (!b) return null
+                const r = b.getBoundingClientRect()
+                return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+            })
+            if (card) await page.touchscreen.tap(card.x, card.y)
+        },
+    ],
+}
+
 // Try generic start gestures until a left control is on screen. Bounded, so a
 // title that never gets there fails loudly instead of hanging the gate.
-async function enterPlay(page) {
+async function enterPlay(page, path) {
     const steps = [
         async () => page.touchscreen.tap(215, 320),          // touch start
         async () => page.evaluate(() => {                    // keyboard start (non-isTrusted)
@@ -104,9 +129,10 @@ async function enterPlay(page) {
             window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', bubbles: true }))
             window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Enter', bubbles: true }))
         }),
+        ...(EXTRA_STEPS[path] || []),
     ]
     for (const step of steps) {
-        await step()
+        await step(page)
         await page.waitForTimeout(1200)
         if ((await leftCtrl(page)).any) return
     }
@@ -129,7 +155,7 @@ for (const [path, method] of TOUCHED) {
         await page.goto(BASE + path, { waitUntil: 'load' })
         await page.waitForSelector('canvas', { timeout: 20000 })
         await page.waitForTimeout(800) // let the mount settle past the first frames
-        await enterPlay(page)
+        await enterPlay(page, path)
         const { stick, any } = await leftCtrl(page)
         const pageErrors = errors.filter(e => !e.startsWith('console:'))
         r.check(`${path} boots with zero page errors`, pageErrors.length === 0, pageErrors.join(' | ').slice(0, 300))
