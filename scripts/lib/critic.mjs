@@ -42,6 +42,7 @@
 // JSON and the posted comment (#7781 "Done when").
 
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, statSync } from 'node:fs'
 import { join, resolve, dirname, extname } from 'node:path'
 import { hostname } from 'node:os'
@@ -537,6 +538,33 @@ export function markerLine(verdict, headSha, storeRel = '', sha256 = '') {
   if (storeRel) lines.push(`store: ${storeRel}`)
   if (sha256) lines.push(`sha256: ${sha256}`)
   return lines.join('\n')
+}
+
+// #8462: does a store record prove a judge fire that rendered NO judgment —
+// zero successful calls? A fire whose endpoint died (every call errored, or
+// none was made) is infrastructure failure, not a verdict: the marker it
+// posted gates nothing and counts no reject. Two exclusions keep the law
+// honest: a #8294 barReject record makes NO judge calls by design and IS a
+// judgment (of the slice's own meta), and a record that is missing,
+// unreadable, non-JSON or hash-mismatched is never PROVEN an artifact —
+// callers keep their conservative read (an unverifiable marker still gates).
+// Returns true only for a sha256-verified zero-call record.
+export function zeroCallRecord(storeRoot, storeRel, sha256) {
+  if (!storeRel || !sha256) return false
+  if (!/^[\w.-]+\/verdicts\/[\w.-]+\/verdict-[\w.-]+\.json$/.test(storeRel)) return false
+  let bytes
+  try {
+    bytes = readFileSync(join(storeRoot, storeRel))
+  } catch { return false }
+  if (createHash('sha256').update(bytes).digest('hex') !== String(sha256).toLowerCase()) return false
+  let rec
+  try {
+    rec = JSON.parse(bytes.toString('utf8'))
+  } catch { return false }
+  if (!rec || rec.barReject || !rec.meta) return false
+  const calls = Number(rec.meta.calls) || 0
+  const errors = Number(rec.meta.errors) || 0
+  return calls === 0 || errors >= calls
 }
 
 export function postComment({ pr, body, repo = process.env.REPO || 'jalfern/retrogames' }) {

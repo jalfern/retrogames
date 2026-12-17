@@ -21,6 +21,12 @@
 //        missing / stale head / unreadable -> exit 2: the critic runs on every
 //          squad merge, so a visible squad PR without a fresh verdict never
 //          merges (same shape as #3120: silence never merges).
+//        #8462: a marker whose store record proves ZERO successful judge
+//          calls is an infrastructure artifact — no judgment was rendered —
+//          so it is dropped from the verdict pick and the reject count, and
+//          the merge reads "no verdict" (exit 2): silence never gates. An
+//          unverifiable marker (no store line, hash mismatch) keeps the
+//          conservative read: a REJECT that merely exists still blocks.
 //
 // Trust: only comments whose author is OWNER/MEMBER/COLLABORATOR count — the
 // repo is public, and a stranger-shaped "CRITIC: PASS" must not open a merge
@@ -52,6 +58,7 @@ import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
+import { zeroCallRecord } from './critic.mjs'
 
 const GH = process.env.GH || 'gh'
 const argv = process.argv.slice(2)
@@ -125,18 +132,33 @@ const markers = comments
   .filter(Boolean)
   .sort((a, b) => String(b.at).localeCompare(String(a.at)))
 
-if (!markers.length) {
+// #8462: a marker whose store record proves a judge fire with ZERO
+// successful calls rendered no judgment — it is infrastructure failure, and
+// silence never gates (#3120's shape). Such markers are dropped from the
+// verdict pick AND the reject count; the merge then reads "no verdict" and
+// the seat re-fires at the same head. A marker with no store line, or a
+// record that is missing/unreadable/hash-mismatched, is never PROVEN an
+// artifact — it keeps the conservative read (a REJECT that merely exists
+// still blocks, per the #7995 law above).
+const storeRoot = process.env.FORGE_SQUAD_STORE || join(homedir(), 'Dev', 'forge-squads')
+const artifacts = markers.filter((m) => zeroCallRecord(storeRoot, m.store, m.sha256))
+const trusted = markers.filter((m) => !artifacts.includes(m))
+
+if (!trusted.length) {
+  if (artifacts.length) {
+    block(2, `the CRITIC marker(s) on this PR are artifacts — their store records prove ZERO successful judge calls (#8462): no judgment was rendered, and silence never gates. Re-run the critic at the current head: scripts/critic.mjs judge --pr ${view.number} --post --store <slug>`)
+  }
   block(2, `squad slice "${squad}" is player-visible and carries no CRITIC verdict — run scripts/critic.mjs judge --pr ${view.number} --post first; the critic runs on every squad merge (#7781 item 7)`)
 }
 
-const newest = markers[0]
+const newest = trusted[0]
 const head = String(view.headRefOid || '').toLowerCase()
 if (newest.head && head && !head.startsWith(newest.head) && !newest.head.startsWith(head)) {
   block(2, `the newest CRITIC verdict (${newest.verdict}) is at head ${newest.head} — this PR's head is ${head.slice(0, 7)}; a stale verdict never gates a merge. Re-run the critic at the current head.`)
 }
 
 if (newest.verdict === 'REJECT') {
-  const rejects = markers.filter((m) => m.verdict === 'REJECT').length
+  const rejects = trusted.filter((m) => m.verdict === 'REJECT').length
   console.error(`criticgate: CRITIC: REJECT at head ${newest.head || head.slice(0, 7)} — the merge is BLOCKED (#7781 item 7)`)
   if (rejects >= 3) console.error('criticgate: three rejects on this slice — label its issue `waiting-jon` and the lane takes another slice (#7781 item 8). It does not sit.')
   process.exit(1)
@@ -146,7 +168,6 @@ if (newest.verdict === 'REJECT') {
 // record's store-relative path and sha256, and the gate re-reads and
 // re-hashes it. The record's verdict/head/pr must agree with the marker and
 // with THIS PR: a verdict filed for another head or another PR never gates.
-const storeRoot = process.env.FORGE_SQUAD_STORE || join(homedir(), 'Dev', 'forge-squads')
 if (!newest.store || !/^[\w.-]+\/verdicts\/[\w.-]+\/verdict-[\w.-]+\.json$/.test(newest.store)) {
   block(2, `the newest CRITIC: PASS is not store-backed (no valid store:/sha256: lines) — a comment is not a verdict (#7995). The seat's run files the record under ${storeRoot}/<slug>/verdicts/<head>/ and posts the marker with its hash; re-run: scripts/critic.mjs judge --pr ${view.number} --post --store <slug>`)
 }

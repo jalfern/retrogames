@@ -24,7 +24,9 @@
 //      seat: write <dir>/critic-<lane> (PR number + squad slug; forge.sh
 //      consumes it as a CRITIC-SEAT prompt) and `launchctl kickstart` the
 //      seat's OWN job (the warden's kick law — never a direct forge.sh run).
-//      One kick per invocation: one seat, one verdict per fire.
+//      One kick per invocation: one seat, one verdict per fire. A marker
+//      whose store record proves ZERO successful judge calls is an artifact,
+//      not a verdict (#8462): the same head stays a kick candidate.
 //   4. every visible PR whose verdict is missing or stale and whose kick was
 //      SUPPRESSED prints a WAITING/SELF line — the pulse says so (item 5: a
 //      build lane waiting on a verdict does not idle, it says so).
@@ -45,8 +47,10 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
+import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { parseSquadsDir } from './lib/squads.mjs'
+import { zeroCallRecord } from './lib/critic.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const argv = process.argv.slice(2)
@@ -107,10 +111,22 @@ const newestVerdict = (comments) => comments
         const m = /^\s*CRITIC:\s*(PASS|REJECT)\b/im.exec(c.body || '')
         if (!m) return null
         const h = /^head:\s*([0-9a-f]{7,40})/im.exec(c.body || '')
-        return { verdict: m[1].toUpperCase(), head: h ? h[1].toLowerCase() : null, at: c.createdAt }
+        const st = /^store:\s*(\S+)/im.exec(c.body || '')
+        const sh = /^sha256:\s*([0-9a-f]{64})/im.exec(c.body || '')
+        return { verdict: m[1].toUpperCase(), head: h ? h[1].toLowerCase() : null, at: c.createdAt, store: st ? st[1] : '', sha256: sh ? sh[1].toLowerCase() : '' }
     })
     .filter(Boolean)
     .sort((a, b) => String(b.at).localeCompare(String(a.at)))[0] || null
+// #8462: a marker whose store record proves ZERO successful judge calls
+// rendered no judgment — an infrastructure artifact, not a verdict. The
+// trigger must be able to re-kick the SAME head on one; an unverifiable
+// marker (no store line, hash mismatch, unreadable record) keeps the
+// conservative read and still counts as "nothing to do".
+const isArtifact = (v) => {
+    if (!v || !v.store || !v.sha256) return false
+    const root = process.env.FORGE_SQUAD_STORE || join(homedir(), 'Dev', 'forge-squads')
+    return zeroCallRecord(root, v.store, v.sha256)
+}
 // The newest non-release claim on an issue -> its lane, or null (#1234's
 // namespace, widened by #3072; the releases free the item, exactly like
 // kick_lane's holder() and forge-claim.sh read them).
@@ -226,13 +242,20 @@ for (const p of prs) {
     }
 
     // A trusted verdict at the CURRENT head is the only state that needs
-    // nothing. Stale or missing -> kick candidate.
+    // nothing. Stale or missing -> kick candidate. #8462: a verdict whose
+    // store record proves zero successful judge calls is an artifact — no
+    // judgment was rendered — so the same head stays a kick candidate.
     const v = newestVerdict(commentsOf(p.number))
-    if (v && v.head && (head.startsWith(v.head) || v.head.startsWith(head))) {
+    const vAtHead = !!(v && v.head && (head.startsWith(v.head) || v.head.startsWith(head)))
+    const artifact = vAtHead && isArtifact(v)
+    if (vAtHead && !artifact) {
         out(`VERDICT pr #${p.number} — CRITIC: ${v.verdict} at head ${head7}: nothing to do`)
         continue
     }
-    const why = v ? `stale ${v.verdict} at ${String(v.head || '?').slice(0, 7)}` : 'no verdict'
+    const why = artifact
+        ? `artifact ${v.verdict} at ${head7} — its store record proves zero successful judge calls (#8462): no judgment`
+        : v ? `stale ${v.verdict} at ${String(v.head || '?').slice(0, 7)}` : 'no verdict'
+    if (artifact) out(`ARTIFACT pr #${p.number} slice #${slice.number} — ${why}; kick candidate`)
 
     // Throttle: a kick for THIS head inside the window is not repeated.
     const st = state[String(p.number)]
