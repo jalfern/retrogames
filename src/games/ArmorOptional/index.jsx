@@ -21,7 +21,7 @@ import { makeGame, step, stateHash, publicState, ringBellAt, smashPotAt, smashSe
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
 import { paintWorld, paintHud, paintKnight, drawText, textWidth, camXOf, RIVAL_SKIN, P2_SKIN } from './art.js'
-import { ORRIC_FALL, ORRIC_CRY, KEEPER_FALL, HUSK_FALL, ORRIC_SEAL, ORRIC_HOLD, cycle } from './voice.js'
+import { ORRIC_FALL, ORRIC_CRY, KEEPER_FALL, HUSK_FALL, ORRIC_SEAL, ORRIC_HOLD, SENTRY_FALL, SHRIKE_FALL, cycle } from './voice.js'
 
 const SIM_MS = FIXED_DT
 
@@ -80,6 +80,10 @@ const ArmorOptionalGame = () => {
         let voiceHusk = 0
         let voiceSeal = 0
         let voiceHold = 0
+        // the sentries' murmur counters (#8306, item 3): one per kind that
+        // speaks its own fall, cycled deterministically like the rest
+        let voiceSentry = 0
+        let voiceShrike = 0
         let parts = []
         let topScore = 0
         try { topScore = Number(localStorage.getItem('arcade.armoroptional.top') || 0) || 0 } catch { /* private mode */ }
@@ -140,6 +144,10 @@ const ArmorOptionalGame = () => {
                     burst(e.x, e.y - 6, '#f04040', 4, 0.8)
                     shake = Math.max(shake, 3)
                     if (audible) playSfx('pop')
+                    // the ground sentries answer their own fall (#8306,
+                    // item 3) — a low murmur under the main line, pushed
+                    // not assigned, so a banner never loses its voice
+                    popups.push({ msg: cycle(SENTRY_FALL, voiceSentry++), ttl: 60, col: '#909aa8', y: 70 })
                 } else if (e.t === 'shrikedie') {
                     // the sky kind falls (slice 17): iron fragments over the
                     // eye's red — the pop's slam, a register thinner
@@ -147,6 +155,9 @@ const ArmorOptionalGame = () => {
                     burst(e.x, e.y, '#f04040', 4, 0.8)
                     shake = Math.max(shake, 3)
                     if (audible) playSfx('shrikedie')
+                    // and the sky kind speaks its own name as it falls
+                    // (#8306, item 3) — in its red-eye red
+                    popups.push({ msg: cycle(SHRIKE_FALL, voiceShrike++), ttl: 60, col: '#f04040', y: 70 })
                 } else if (e.t === 'bellbreak') {
                     // the bell takes the bite: bronze shards, a ring, a shake
                     burst(e.x, e.y + 6, '#c89848', 10, 1.0)
@@ -394,6 +405,8 @@ const ArmorOptionalGame = () => {
             voiceHusk = 0
             voiceSeal = 0
             voiceHold = 0
+            voiceSentry = 0
+            voiceShrike = 0
             keys = { l: false, r: false, u: false, b: false }
             keys2 = { l: false, r: false, u: false, b: false }
             setFinalInfo(null)
@@ -745,7 +758,7 @@ const ArmorOptionalGame = () => {
                     gs = makeGame({ seed: contractSeed })
                     parts = []; popups = []; shake = 0; flash = 0
                     voiceFall = 0; voiceCryAct = -1; voiceKeeper = 0; voiceHusk = 0
-                    voiceSeal = 0; voiceHold = 0
+                    voiceSeal = 0; voiceHold = 0; voiceSentry = 0; voiceShrike = 0
                     keys = { l: false, r: false, u: false, b: false }
                     setSc('play')
                 },

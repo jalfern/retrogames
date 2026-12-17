@@ -1469,7 +1469,7 @@ npm run lint:armoroptional
   knight's body breaks them, the torch never does (law 1), no RNG is spent,
   and the bells stay the only source of gifts. No candles; the original hides
   more than bells.
-- **The named cast speaks in six registers** — the polish pass (#8067 item 4)
+- **The named cast speaks in eight registers** — the polish pass (#8067 item 4)
   gave the cast authored lines on four formerly-silent events, cycled by
   display-layer counters (no RNG, the seed stream untouched): SIR ORRIC's fall
   when the torch goes out (`death`), his cry on the first throw of each act,
@@ -1478,9 +1478,13 @@ npm run lint:armoroptional
   speaks last). The two peaks followed (#8142): the gate's seal and the held
   stage each carry a SIR ORRIC register (`ORRIC_SEAL`, `ORRIC_HOLD`), drawn on
   their own line beneath the wake banner and the clear bonus, cycled by their
-  own counters. The rival run and P2 share the tables — the voice belongs to
-  the cast, not the instance. What remains unwritten: the sentries still speak
-  only in the loop cries.
+  own counters. The sentries answered last (#8306 item 3): they were the one
+  named character that died silent, their voice being nothing but the act
+  banners — now the ground sentries murmur their own falls (`SENTRY_FALL` on
+  `pop`, torch-iron grey) and the sky kind answers in its red-eye red
+  (`SHRIKE_FALL` on `shrikedie`), each pushed as a low murmur under the main
+  line so a banner never loses its voice. The rival run and P2 share the
+  tables — the voice belongs to the cast, not the instance.
 - **Race runs stay out of the top-score ledger** — deliberate, not a gap: a
   race is a duel, not a score chase, so neither the rival run (#7753 item 6,
   slice 20) nor the two-player race (slice 21 — press `3`, P2 on WASD + F)
