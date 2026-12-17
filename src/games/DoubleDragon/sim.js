@@ -51,6 +51,8 @@ export const CFG = {
     // in the heavier strikes: kick, spin, jump kick, and the down-slide.
     knock: {
         punch: 0.75, kick: 2.25, jumpkick: 3.0, spin: 1.8, whip: 0.85, stomp: 0, // the foot pinning a downed man holds him — it does not shove him
+        uppercut: 1.8,   // #8288: the finisher's rise — a rising blow shoves harder than the jab that built it
+        elbow: 1.0,      // #8288: the sweep's shove — a shade past the jab, under the boot
         prop: 2.4,      // #7775 gap 3: a heavy hurled at a man shoves like a kick's parent — heavier than the boot, lighter than the fall
         bat: 1.8,       // #7775 gap 3: the table's swing — a solid shove between the whip's snap and the prop's weight
         dynamite: 3.2,  // #7775 gap 3: the blast throws a man — harder than any kick's parent
@@ -84,6 +86,26 @@ export const CFG = {
     grabRange: 15,
     grabEscape: 3,        // presses to break free
     grabTimeout: 52,      // ticks held before the thug's knee lands (a life)
+    // --- #8288: the dragons' close play — the grapple game. The arcade's
+    // grab was never a button: you WALKED a leaning man into your hands. ---
+    closePlay: {
+        gripRange: 12,    // the walk-in window — contact, not reach (the snap is the hair-grab pulling him in)
+        hold: 90,         // ticks of grip before the man slips free into a stagger
+        kneeDmg: 1,       // one knee — the man reels in the hold, the hold holds
+        knees: 3,         // knee him THREE times — then the punch IS the shoulder
+        kneeTotal: 9,     // the knee's beat: the blow lands on tick 2, the grip reclaims at 9
+        shoulderWind: 5,  // the shoulder's read — the man leaves the hands on this tick
+        shoulderTotal: 12,// the throw's pose holds a beat past the release
+        throwDmg: 2,      // the shoulder's impact
+        throwSpeed: 4.6,  // the hurl's velocity — divided by the man's MASS (#2935's weight law rides the arm: the giant flies short)
+        throwFriction: 0.88, // the flight's glide — a thrown body travels (~7× v) and lands flat
+        crossDmg: 1,      // a standing man the flight crosses takes one knockdown blow, once each
+        crossReach: 9,    // the crossing's x-window — the body is a lane event
+        chainWindow: 40,  // a hot punch chain cools after this many ticks without a landed punch
+        chainFinish: 3,   // three landed punches — the next press is the uppercut that finishes them
+        uppercut: { startup: 5, active: 4, recover: 10, reach: 16, dmg: 2 }, // the finisher: a rising strike that KNOCKS DOWN
+        elbow: { startup: 3, active: 4, recover: 6, reach: 15, depth: 8, dmg: 2 }, // jump + punch — the close sweep that strikes BEHIND
+    },
     attackersMax: 2,      // crowd law: never three at once
     lives: 3,
     clearHold: 150,       // STAGE CLEAR banner ticks before the loop re-runs
@@ -503,7 +525,7 @@ function makeFighter(tag) {
         tag,
         x: tag === 'billy' ? 40 : 24, y: (DEEP_TOP + DEEP_BOT) / 2 | 0, face: 1,
         z: 0, zv: 0,
-        state: 'idle',    // idle|walk|jump|punch|kick|spin|throw|whip|bat|hoist|carry|heave|kickprop|grabbed|dying
+        state: 'idle',    // idle|walk|jump|punch|kick|spin|throw|whip|bat|hoist|carry|heave|kickprop|grab|knee|shoulder|uppercut|elbow|grabbed|dying
         stateT: 0, anim: 0,
         attackHit: null,  // set of enemy ids hit by the current swing
         inv: CFG.respawnIFrames, // merciful flicker at the start
@@ -514,6 +536,12 @@ function makeFighter(tag) {
         // every carry: it rides stateHash.
         hoist: null,
         grabFrom: null,   // enemy id holding him
+        // #8288: the grip's own truth — the held man's id, the knees landed
+        // in this hold (three and the punch IS the shoulder), the grip's
+        // clock. And the punch chain: landed bare punches, the window's
+        // remaining ticks — the uppercut finishes what the chain built.
+        holdId: null, knees: 0, holdT: 0,
+        chain: 0, chainT: 0,
         presses: 0, pressCooldown: 0,
         lash: 0,          // #2819: white crack-flash ticks left on the whip
         lives: CFG.lives,
@@ -978,9 +1006,22 @@ function playerDies(gs, p) {
     p.weapon = null
     p.throwKind = null   // #7775 gap 3: the delivery dies with the seat — no lingering kind
     dropProp(gs, p)   // #7775 gap 3: a life spent drops the load where it fell
+    // #8288: a life spent mid-grip puts the man back on his feet — the drop
+    // law, the hoist's own (a load never outlives the hand that held it).
+    // BEFORE the lives branch: a seat on its last life returns early (dying /
+    // seat_down), and a dying seat never runs updateFighter's safety net —
+    // the grip's release has to ride the death itself.
+    if (p.holdId != null) {
+        const held = gs.enemies.find((e) => e.id === p.holdId && e.state === 'held')
+        if (held) { held.state = 'stagger'; held.stateT = CFG.hitstun; held.kb = 0 }
+        p.holdId = null; p.knees = 0; p.holdT = 0
+    }
     // #2882: damage is the full stop — whoever eats the blow, the shared
     // score board cools its chain (the arcade rewards pressing on untouched).
     gs.chain = 0; gs.chainT = 0
+    // #8288: and the seat's own punch chain cools with it — the flurry died
+    // on the blow that dropped him.
+    p.chain = 0; p.chainT = 0
     gs.events.push(p.tag === 'billy' ? 'billy_die' : 'jimmy_die')
     if (p.lives <= 0) {
         p.out = true
@@ -1003,6 +1044,42 @@ function playerDies(gs, p) {
 }
 
 // hit an enemy; returns true if it died
+// #8288: the fall — extracted verbatim from hurtEnemy's death branch so the
+// shoulder throw's kill rides the same payout, fury, flair and dropped steel
+// as any other takedown. Pure move: the law it carries is untouched.
+function killEnemy(gs, e, seat) {
+    e.state = 'dying'; e.stateT = 0
+    const v = payTakedown(gs, ENEMY_DEF[e.kind].score)
+    gs.scoreFlash = { v, t: 48, m: gs.chain } // #2810 item 6, #2882 rides the tag
+    gs.events.push('ko')
+    // #7775: the fury — one twin falls, the other answers. The survivor
+    // carries the pair's grief as a clock: faster on the feet, a shorter
+    // read, a shorter rest — and the yard HEARS it (a growl under the ko).
+    if (isTwin(e.kind)) {
+        const p = twinPartner(gs, e)
+        if (p) { p.fury = CFG.twinFury.ticks; gs.events.push('twin_fury') }
+    }
+    // #2857 post-KO flair: the seat that dropped him poses over the body —
+    // the arcade strut. A barrel's splinter pays score but never the pose.
+    const hero = fighters(gs).find((pp) => pp.tag === seat)
+    if (hero) { hero.flourish = CFG.flourishTicks; gs.events.push(blue(seat, 'flair')) }
+    if (e.hasStick && !e.stickDropped) {
+        e.hasStick = false
+        gs.pickups.push({ x: e.x, y: e.y, kind: 'stick', bob: 0 })
+    }
+    // S3: armed goons pay out their steel when they go down
+    if (e.hasKnife) {
+        e.hasKnife = false
+        gs.pickups.push({ x: e.x, y: e.y, kind: 'knife', bob: 0 })
+    }
+    // #2944: the whip carrier pays the arcade's reward loop too — kill the
+    // man, take his leather. It clatters down like steel spat from wood.
+    if (e.hasWhip) {
+        e.hasWhip = false
+        gs.pickups.push({ x: e.x, y: e.y, kind: 'whip', bob: 0, clatter: CFG.clatterTicks })
+    }
+}
+
 function hurtEnemy(gs, e, dmg, knockdown, onDowned, seat, kind) {
     if (e.inv > 0 || e.state === 'dying' || e.state === 'getup') return false
     if (e.state === 'down' && !onDowned) return false
@@ -1010,8 +1087,12 @@ function hurtEnemy(gs, e, dmg, knockdown, onDowned, seat, kind) {
     // #2857 cadence readability: the blue seat's bare jab bites with its own
     // voice — a snap, not a slam — so technique reads apart from power at an
     // ear. Billy's sounds and every knockdown keep the shared hit/hit_hard.
-    const jab = seat === 'jimmy' && kind === 'punch' && !knockdown
-    gs.events.push(blue(seat, jab ? 'jab' : knockdown ? 'hit_hard' : 'hit'))
+    // #8288: the knee in the grip gets its own voice — a short snap under
+    // the hold, not the street's hit.
+    const held = e.state === 'held'
+    const knee = held && kind === 'knee'
+    const jab = seat === 'jimmy' && kind === 'punch' && !knockdown && !held
+    gs.events.push(blue(seat, knee ? 'knee' : jab ? 'jab' : knockdown ? 'hit_hard' : 'hit'))
     // #2935 weight-true knockback: the blow imparts velocity by ITS weight,
     // divided by the man's MASS (giants barely rock), away from the striker's
     // x — the direction of the fist, not whatever way the goon faces. The
@@ -1027,39 +1108,18 @@ function hurtEnemy(gs, e, dmg, knockdown, onDowned, seat, kind) {
         e.kb = dir * base * (steel ? K.stickMul : 1) * (knockdown ? K.downMul : 1) / mass
     }
     if (e.hp <= 0) {
-        e.state = 'dying'; e.stateT = 0
-        const v = payTakedown(gs, ENEMY_DEF[e.kind].score)
-        gs.scoreFlash = { v, t: 48, m: gs.chain } // #2810 item 6, #2882 rides the tag
-        gs.events.push('ko')
-        // #7775: the fury — one twin falls, the other answers. The survivor
-        // carries the pair's grief as a clock: faster on the feet, a shorter
-        // read, a shorter rest — and the yard HEARS it (a growl under the ko).
-        if (isTwin(e.kind)) {
-            const p = twinPartner(gs, e)
-            if (p) { p.fury = CFG.twinFury.ticks; gs.events.push('twin_fury') }
-        }
-        // #2857 post-KO flair: the seat that dropped him poses over the body —
-        // the arcade strut. A barrel's splinter pays score but never the pose.
-        const hero = fighters(gs).find((pp) => pp.tag === seat)
-        if (hero) { hero.flourish = CFG.flourishTicks; gs.events.push(blue(seat, 'flair')) }
-        if (e.hasStick && !e.stickDropped) {
-            e.hasStick = false
-            gs.pickups.push({ x: e.x, y: e.y, kind: 'stick', bob: 0 })
-        }
-        // S3: armed goons pay out their steel when they go down
-        if (e.hasKnife) {
-            e.hasKnife = false
-            gs.pickups.push({ x: e.x, y: e.y, kind: 'knife', bob: 0 })
-        }
-        // #2944: the whip carrier pays the arcade's reward loop too — kill the
-        // man, take his leather. It clatters down like steel spat from wood.
-        if (e.hasWhip) {
-            e.hasWhip = false
-            gs.pickups.push({ x: e.x, y: e.y, kind: 'whip', bob: 0, clatter: CFG.clatterTicks })
-        }
+        killEnemy(gs, e, seat)
         return true
     }
     if (knockdown) { e.state = 'down'; e.stateT = 0 }
+    else if (held) {
+        // #8288: the knee lands IN THE GRIP — the man reels where he is
+        // held (the wobble is the read; the grip's lock is the truth, so
+        // the hold never slides). A knockdown blow rips him loose instead —
+        // the state falls to 'down' above and the grip empties itself.
+        e.wob = seat === 'jimmy' ? 7 : 5
+        e.kb = 0
+    }
     else {
         e.state = 'stagger'; e.stateT = CFG.hitstun
         // #2857: the technician's jabs leave a wider wobble on the man they
@@ -1072,7 +1132,11 @@ function hurtEnemy(gs, e, dmg, knockdown, onDowned, seat, kind) {
 
 function fighterAttack(gs, p, kind) {
     if (p.state === 'punch' || p.state === 'kick' || p.state === 'spin' || p.state === 'throw' || p.state === 'whip'
-        || p.state === 'bat' || p.state === 'hoist' || p.state === 'heave' || p.state === 'kickprop') return
+        || p.state === 'bat' || p.state === 'hoist' || p.state === 'heave' || p.state === 'kickprop'
+        // #8288: the grip and the close play answer their own presses — the
+        // generic strike never sees them (the grip branch owns those inputs).
+        || p.state === 'grab' || p.state === 'knee' || p.state === 'shoulder'
+        || p.state === 'uppercut' || p.state === 'elbow') return
     // #7775 gap 3: the heavy in hand answers the press first — PUNCH heaves it
     // overhead, KICK shoves it from the hands (the foot's own laws). The carry
     // outranks the spin: a load overhead is committed, and the surround heel is
@@ -1083,11 +1147,26 @@ function fighterAttack(gs, p, kind) {
     }
     // the signature spin back-heel: a swing asked for while surrounded —
     // surround counts radially (the heel boots BOTH ways), unlike a aimed swing
-    const grounded = gs.enemies.filter((e) => e.state !== 'dying' && e.state !== 'down' && e.inv <= 0)
+    // #8288: the grip and the flight are not surround — a held man is in the
+    // holder's arms and a flung body is air; the heel answers the standing.
+    const grounded = gs.enemies.filter((e) => e.state !== 'dying' && e.state !== 'down'
+        && e.state !== 'held' && e.state !== 'flung' && e.inv <= 0)
     const near = grounded.filter((e) => Math.abs(e.x - p.x) <= CFG.spin.reach + 6 && Math.abs(e.y - p.y) <= 10)
     if (p.z === 0 && near.length >= 2) {
         p.state = 'spin'; p.stateT = 0; p.attackHit = new Set()
         gs.events.push(blue(p.tag, 'whoosh'))
+        return
+    }
+    // #8288: the uppercut finisher — three landed bare punches build the
+    // chain, and the next press is the rising strike that finishes it. The
+    // spin's surround answered above (the back-heel's guarantee stands);
+    // the grip, the load and the steel keep their own presses. The chain is
+    // spent on the COMMIT, not on the landing — a whiffed finisher costs the
+    // flurry it never paid for.
+    if (kind === 'punch' && p.z === 0 && !p.weapon && !p.hoist && p.chain >= CFG.closePlay.chainFinish) {
+        p.chain = 0; p.chainT = 0
+        p.state = 'uppercut'; p.stateT = 0; p.attackHit = new Set()
+        gs.events.push(blue(p.tag, 'uppercut'))
         return
     }
     // #7775 gap 3: the hoist — the quiet street's verb. Empty hands, no enemy
@@ -1145,7 +1224,11 @@ function fighterAttack(gs, p, kind) {
     // air) is the read Jeff copies. The prop verbs, the spin and the steel
     // returned above and never enter it; the buffer is one strike deep.
     gs.lastStrike = { seat: p.tag, kind, t: gs.tick }
-    if (p.z > 0) { p.state = kind === 'punch' ? 'punch' : 'kick'; p.attackHit = new Set(); gs.events.push(blue(p.tag, 'whoosh')); return }
+    // #8288: jump + PUNCH is the elbow now — the close sweep that strikes
+    // BEHIND (its own state machine and apply law below). The air KICK keeps
+    // the jump-kick's own law untouched, and the buffer above already took
+    // the elbow in as the punch-family strike Jeff answers.
+    if (p.z > 0) { p.state = kind === 'punch' ? 'elbow' : 'kick'; p.attackHit = new Set(); gs.events.push(blue(p.tag, 'whoosh')); return }
     p.state = kind
     p.stateT = 0
     p.attackHit = new Set()
@@ -1155,28 +1238,39 @@ function fighterAttack(gs, p, kind) {
 function reachFor(p, kind) {
     if (kind === 'whip') return CFG.whip.reach
     if (kind === 'bat') return CFG.bat.reach   // #7775 gap 3: the table's swing owns its own arc
+    if (kind === 'uppercut') return CFG.closePlay.uppercut.reach   // #8288: the finisher's own rise
     const stick = p.weapon === 'stick'
     if (kind === 'punch') return stick ? CFG.stickPunchReach : CFG.punch.reach
     return stick ? CFG.stickKickReach : CFG.kick.reach
 }
 
 function applySwing(gs, p) {
-    const cfg = CFG[p.state]
+    // #8288: the uppercut's own config lives under closePlay — resolve it here
+    // so the finisher rides the swing law whole (its reach, its dmg, its window)
+    const cfg = p.state === 'uppercut' ? CFG.closePlay.uppercut : CFG[p.state]
     if (!cfg) return
     if (p.stateT < cfg.startup || p.stateT >= cfg.startup + cfg.active) return
     const reach = reachFor(p, p.state)
     const stick = p.weapon === 'stick'
     const dmg = stick ? CFG.stickDmg : p.state === 'whip' ? CFG.whip.dmg : cfg.dmg
-    const down = p.state === 'kick' || stick || p.state === 'whip' || p.state === 'bat'
+    // #8288: the uppercut is a KNOCKDOWN — the finisher's payoff (the punch
+    // chain's whole point: the third blow ends the man on his back).
+    const down = p.state === 'kick' || stick || p.state === 'whip' || p.state === 'bat' || p.state === 'uppercut'
     const tol = p.state === 'whip' ? CFG.whip.depth : p.state === 'bat' ? CFG.bat.depth : CFG.punch.depth + 2
     for (const e of gs.enemies) {
         if (p.attackHit.has(e.id)) continue
         if (e.state === 'dying') continue
-        if (e.state === 'down') continue   // standing swings do not stomp
+        // #8288: standing swings do not stomp, and the grip and the flight
+        // are no one's target — the held man is in the holder's arms and a
+        // flung body is already spent steel in the air.
+        if (e.state === 'down' || e.state === 'held' || e.state === 'flung') continue
         const dx = (e.x - p.x) * p.face
         if (dx > -6 && dx <= reach && Math.abs(e.y - p.y) <= tol) {
             p.attackHit.add(e.id)
             hurtEnemy(gs, e, dmg, down, undefined, p.tag, p.state)
+            // #8288: a landed BARE punch builds the chain — the uppercut
+            // finishes what the chain built (the steel never does)
+            if (p.state === 'punch' && !stick) { p.chain += 1; p.chainT = CFG.closePlay.chainWindow }
             if (p.state === 'whip') p.lash = CFG.whipFlash   // #2819: crack on the bite tick
         }
     }
@@ -1197,6 +1291,8 @@ function applyJumpKick(gs, p) {
     if (p.z <= 2) return
     for (const e of gs.enemies) {
         if (p.attackHit.has(e.id) || e.state === 'dying' || e.state === 'down') continue
+        // #8288: the grip and the flight are not the boot's target
+        if (e.state === 'held' || e.state === 'flung') continue
         if (Math.abs(e.x - p.x) <= 18 && Math.abs(e.y - p.y) <= CFG.punch.depth) {
             p.attackHit.add(e.id)
             hurtEnemy(gs, e, CFG.jumpKickDmg, true, undefined, p.tag, 'jumpkick')
@@ -1204,9 +1300,28 @@ function applyJumpKick(gs, p) {
     }
 }
 
+// #8288: the elbow — jump + PUNCH. The close sweep that strikes BEHIND:
+// radial in x (front AND back of the dragon, the arcade's own read of the
+// move), the depth law untouched. No below-hit (that is the boot's law), no
+// knockdown (the elbow rocks; the finisher and the boot drop).
+function applyElbow(gs, p) {
+    const E = CFG.closePlay.elbow
+    if (p.stateT < E.startup || p.stateT >= E.startup + E.active) return
+    for (const e of gs.enemies) {
+        if (p.attackHit.has(e.id) || e.state === 'dying' || e.state === 'down') continue
+        if (e.state === 'held' || e.state === 'flung') continue
+        if (Math.abs(e.x - p.x) <= E.reach && Math.abs(e.y - p.y) <= E.depth) {
+            p.attackHit.add(e.id)
+            hurtEnemy(gs, e, E.dmg, false, undefined, p.tag, 'elbow')
+        }
+    }
+}
+
 function applySpin(gs, p) {
     for (const e of gs.enemies) {
         if (p.attackHit.has(e.id) || e.state === 'dying' || e.state === 'down') continue
+        // #8288: the heel sweeps the street, not the grip or the flight
+        if (e.state === 'held' || e.state === 'flung') continue
         const dx = Math.abs(e.x - p.x)
         if (dx <= CFG.spin.reach && Math.abs(e.y - p.y) <= 10) {
             p.attackHit.add(e.id)
@@ -1237,6 +1352,32 @@ function applyStomp(gs, p) {
     }
 }
 
+// #8288: the shoulder throw — the man leaves the hands at the dragon's
+// facing, at his own weight's speed (#2935's weight law rides the arm: the
+// giant flies short). The flight is the kb's own slide at the throw's
+// friction, blocked() holds it at wood, and every standing man it crosses
+// takes ONE knockdown blow each — the thrown body is a weapon, the arcade's
+// own read. A kill on the release rides killEnemy's law whole (payout,
+// fury, flair, dropped steel); the body still leaves the hands either way.
+function flingHeld(gs, p, e) {
+    const C = CFG.closePlay
+    const dir = p.face
+    e.hp -= C.throwDmg
+    e.flash = 6
+    e.flingDir = dir
+    e.flightHits = []
+    e.kb = 0
+    if (e.hp <= 0) {
+        killEnemy(gs, e, p.tag)
+        e.kb = dir * C.throwSpeed / (CFG.knock.mass[e.kind] || 1)
+        return
+    }
+    e.state = 'flung'; e.stateT = 0
+    e.kb = dir * C.throwSpeed / (CFG.knock.mass[e.kind] || 1)
+    e.flingBy = p.tag   // the crossing's payout rides the thrower's tag
+    gs.events.push(blue(p.tag, 'shoulder'))
+}
+
 export function updateFighter(gs, p, pad) {
     // #2819: a bitten whip keeps its crack-flash a beat past the bite tick
     if (p.lash > 0) p.lash -= 1
@@ -1264,6 +1405,15 @@ export function updateFighter(gs, p, pad) {
     if (p.hoist && (p.state === 'grabbed' || p.state === 'down' || p.knock > 0)) {
         dropProp(gs, p)
         if (p.state === 'hoist' || p.state === 'carry' || p.state === 'heave' || p.state === 'kickprop') { p.state = 'idle'; p.stateT = 0 }
+    }
+    // #8288: the grip's drop law — a seat that leaves the grip by ANY road
+    // but the grip's own sequence (a knockdown landing here, a state flip)
+    // puts the man back on his feet. playerDies releases his own directly;
+    // this is the safety net for every other road.
+    if (p.holdId != null && p.state !== 'grab' && p.state !== 'knee' && p.state !== 'shoulder') {
+        const h = gs.enemies.find((e) => e.id === p.holdId && e.state === 'held')
+        if (h) { h.state = 'stagger'; h.stateT = CFG.hitstun; h.kb = 0 }
+        p.holdId = null; p.knees = 0; p.holdT = 0
     }
     const px0 = p.x, py0 = p.y
     if (p.inv > 0) p.inv -= 1
@@ -1307,13 +1457,72 @@ export function updateFighter(gs, p, pad) {
         return
     }
 
-    // attack state machines
-    if (p.state === 'punch' || p.state === 'kick' || p.state === 'whip' || p.state === 'bat') {
+    // #8288: the grip — the dragons' close play. The walk-in landed it (the
+    // trigger below); from here the grip owns the seat's inputs: PUNCH is
+    // the knee (three of them, and then the punch IS the shoulder), KICK is
+    // the shoulder at any time, and the grip walks the lane with the man
+    // locked in front. The generic fighterAttack never sees a grip press.
+    if (p.state === 'grab' || p.state === 'knee') {
+        const held = gs.enemies.find((e) => e.id === p.holdId && e.state === 'held')
+        if (!held) {
+            // the man slipped away or fell elsewhere — the grip is empty
+            p.state = 'idle'; p.stateT = 0; p.knees = 0; p.holdT = 0; p.holdId = null
+        } else {
+            p.stateT += 1
+            p.holdT += 1
+            if (p.state === 'grab') {
+                if (pad.b && p.pressCooldown <= 0) {
+                    p.state = 'shoulder'; p.stateT = 0; p.pressCooldown = 6
+                } else if (pad.punch && p.pressCooldown <= 0) {
+                    p.pressCooldown = 4
+                    if (p.knees >= CFG.closePlay.knees) { p.state = 'shoulder'; p.stateT = 0 }  // the sequence finished — the punch IS the shoulder
+                    else { p.state = 'knee'; p.stateT = 0 }
+                } else if (p.holdT >= CFG.closePlay.hold) {
+                    // the man slips free — onto his feet, reeling, and out
+                    // of the grip's reach for a beat (the re-grab is earned)
+                    held.state = 'stagger'; held.stateT = CFG.hitstun
+                    held.kb = (Math.sign(held.x - p.x) || -held.face) * CFG.knock.punch / (CFG.knock.mass[held.kind] || 1)
+                    p.state = 'idle'; p.stateT = 0; p.knees = 0; p.holdT = 0; p.holdId = null
+                    p.pressCooldown = 12
+                    gs.events.push(blue(p.tag, 'escape'))
+                }
+            } else { // the knee's beat — the blow lands on tick 2, the grip reclaims
+                if (p.stateT === 2) {
+                    hurtEnemy(gs, held, CFG.closePlay.kneeDmg, false, undefined, p.tag, 'knee')
+                    if (held.state === 'held') p.knees += 1
+                    else { p.state = 'idle'; p.stateT = 0; p.knees = 0; p.holdT = 0; p.holdId = null }  // the knee ended him
+                }
+                if (p.state === 'knee' && p.stateT >= CFG.closePlay.kneeTotal) { p.state = 'grab'; p.stateT = 0 }
+            }
+        }
+    } else if (p.state === 'shoulder') {
+        // #8288: the shoulder's read — the wind-up, then the man leaves the
+        // hands on the wind tick; the pose holds a beat past the release.
         p.stateT += 1
-        const cfg = CFG[p.state]
+        if (p.stateT === CFG.closePlay.shoulderWind && p.holdId != null) {
+            const held = gs.enemies.find((e) => e.id === p.holdId && e.state === 'held')
+            if (held) flingHeld(gs, p, held)
+            p.holdId = null; p.knees = 0; p.holdT = 0
+        }
+        if (p.stateT >= CFG.closePlay.shoulderTotal) { p.state = 'idle'; p.stateT = 0 }
+    }
+
+    // attack state machines
+    if (p.state === 'punch' || p.state === 'kick' || p.state === 'whip' || p.state === 'bat' || p.state === 'uppercut') {
+        p.stateT += 1
+        // #8288: the uppercut's config lives under closePlay — the finisher's
+        // own window, or the state machine reads an undefined cfg and crashes
+        const cfg = p.state === 'uppercut' ? CFG.closePlay.uppercut : CFG[p.state]
         applySwing(gs, p)
-        if (p.state !== 'whip' && p.state !== 'bat') { applyJumpKick(gs, p); applyStomp(gs, p) }
+        // #8288: the uppercut is a fist, not a foot — no stomp under the rise
+        if (p.state !== 'whip' && p.state !== 'bat' && p.state !== 'uppercut') { applyJumpKick(gs, p); applyStomp(gs, p) }
         if (p.stateT >= cfg.startup + cfg.active + cfg.recover) { p.state = p.z > 0 ? 'jump' : 'idle'; p.stateT = 0 }
+    } else if (p.state === 'elbow') {
+        // #8288: the elbow's beat — its own sweep law (applyElbow): the close
+        // radial that strikes behind. No below-hit — that is the boot's law.
+        p.stateT += 1
+        applyElbow(gs, p)
+        if (p.stateT >= CFG.closePlay.elbow.startup + CFG.closePlay.elbow.active + CFG.closePlay.elbow.recover) { p.state = p.z > 0 ? 'jump' : 'idle'; p.stateT = 0 }
     } else if (p.state === 'throw') {
         p.stateT += 1
         // #7775 gap 3: the delivery beat answers for the whole table — the
@@ -1352,7 +1561,10 @@ export function updateFighter(gs, p, pad) {
     // jump: the A verb (Space / pad.a). ArrowUp/Down are the DEPTH axis —
     // in a belt-scroller the stick walks the street, the buttons do the tricks.
     // #7775 gap 3: no jump under a load — the carry's own states hold the feet.
-    if ((pad.a || pad.jump) && p.z === 0 && !p.hoist && p.state !== 'punch' && p.state !== 'kick' && p.state !== 'spin' && p.state !== 'throw' && p.state !== 'whip' && p.state !== 'bat') {
+    // #8288: no jump out of the grip or the finisher's rise — the hold and
+    // the uppercut are committed beats.
+    if ((pad.a || pad.jump) && p.z === 0 && !p.hoist && p.state !== 'punch' && p.state !== 'kick' && p.state !== 'spin' && p.state !== 'throw' && p.state !== 'whip' && p.state !== 'bat'
+        && p.state !== 'grab' && p.state !== 'knee' && p.state !== 'shoulder' && p.state !== 'uppercut') {
         p.z = 0.001; p.zv = CFG.jumpV
         p.state = 'jump'; p.stateT = 0
         gs.events.push(blue(p.tag, 'jump'))
@@ -1370,7 +1582,8 @@ export function updateFighter(gs, p, pad) {
     // walking (locked out mid-swing on the ground; air keeps drift).
     // Barrels are solid to grounded bodies — walk round them, hop over them.
     let moving = false
-    const canWalk = p.z > 0 || p.state === 'idle' || p.state === 'walk' || p.state === 'carry' // #7775 gap 3: the carry walks the lane
+    // #8288: the grip walks the lane — the hold drags the man with it
+    const canWalk = p.z > 0 || p.state === 'idle' || p.state === 'walk' || p.state === 'carry' || p.state === 'grab' // #7775 gap 3: the carry walks the lane
     const solid = p.z <= 8
     if (canWalk) {
         if (pad.left) { p.face = -1; if (!(solid && blocked(gs, p.x - CFG.walkSpeed, p.y))) { p.x -= CFG.walkSpeed; moving = true } }
@@ -1381,8 +1594,34 @@ export function updateFighter(gs, p, pad) {
     p.x = clamp(p.x, 8, STAGE_W - 8)
     p.y = clamp(p.y, DEEP_TOP, DEEP_BOT)
     if (p.z <= 8) stuckFree(gs, p)
-    if (p.z === 0) p.state = moving ? 'walk' : (p.state === 'walk' ? 'idle' : p.state)
+    // #8288: the grip is not a walk state — the hold survives the stride
+    // (the drag reads through the pose; the grip's clock keeps running).
+    if (p.z === 0 && p.state !== 'grab') p.state = moving ? 'walk' : (p.state === 'walk' ? 'idle' : p.state)
     if (moving || p.state !== 'idle') p.anim += 1
+
+    // #8288: the man rides the grip — locked in front of the dragon, on the
+    // dragon's lane, facing his holder. The grip's lock IS the position
+    // truth (the held law forces his kb to zero; the slide never moves him).
+    if (p.holdId != null && (p.state === 'grab' || p.state === 'knee')) {
+        const held = gs.enemies.find((e) => e.id === p.holdId && e.state === 'held')
+        if (held) { held.x = clamp(p.x + p.face * 9, 8, STAGE_W - 8); held.y = p.y; held.face = -p.face; held.kb = 0 }
+    }
+
+    // #8288: the hair-grab is a WALK-IN — the arcade never gave it a button.
+    // A staggered (leaning) man walked into by a grounded, bare-handed
+    // dragon, in the facing lane inside the contact window, is the grip's
+    // invite. A standing man is never grabbed — the lean is the invite, and
+    // the stagger's own window is the rhythm: hit, lean, grab.
+    if (p.z === 0 && !p.weapon && !p.hoist && p.holdId == null && p.pressCooldown <= 0
+        && (p.state === 'idle' || p.state === 'walk')) {
+        const mark = gs.enemies.find((e) => e.state === 'stagger' && e.inv <= 0 &&
+            (e.x - p.x) * p.face > 0 && Math.abs(e.x - p.x) <= CFG.closePlay.gripRange && Math.abs(e.y - p.y) <= 7)
+        if (mark) {
+            mark.state = 'held'; mark.stateT = 0; mark.kb = 0; mark.wob = 0
+            p.state = 'grab'; p.stateT = 0; p.knees = 0; p.holdT = 0; p.holdId = mark.id
+            gs.events.push(blue(p.tag, 'grabhold'))
+        }
+    }
 
     // #2857 guardian telegraph: a dragon sprinting the thug who holds his
     // brother wears a glint trail — help is visibly on the way before it
@@ -1439,7 +1678,11 @@ function nearestEnemy(gs, self) {
         // swingOk's exclusion list) and locks itself kick-deep while the real
         // threat casts (seed 2: a roper's body 2px off, a williams' knife 140px
         // off, the locked body ate the cast). Position against the standing.
-        if (e.state === 'dying' || e.state === 'enter' || e.state === 'down') continue
+        // #8288: the grip and the flight are not marks either — the held man
+        // is in a holder's arms (his own seat's, in co-op) and a flung body
+        // is already spent steel in the air.
+        if (e.state === 'dying' || e.state === 'enter' || e.state === 'down'
+            || e.state === 'held' || e.state === 'flung') continue
         const d = Math.abs(e.x - self.x) + Math.abs(e.y - self.y) * 0.6
         if (d < bd) { bd = d; best = e }
     }
@@ -1489,7 +1732,9 @@ function updateEnemy(gs, e) {
     if (e.kb) {
         let nx = e.x + e.kb
         if (!blocked(gs, nx, e.y, rad)) e.x = nx
-        e.kb *= (e.state === 'down' || e.state === 'dying') ? CFG.knock.downFriction : CFG.knock.friction
+        e.kb *= (e.state === 'down' || e.state === 'dying') ? CFG.knock.downFriction
+            : e.state === 'flung' ? CFG.closePlay.throwFriction   // #8288: the flight glides
+            : CFG.knock.friction
         if (Math.abs(e.kb) < CFG.knock.min) e.kb = 0
     }
 
@@ -1706,8 +1951,12 @@ function updateEnemy(gs, e) {
         // #7775: the rival is NOT in the family — Jeff fights
         // clean; the grab law is the thugs' tool and never his.
         const grabOk = (e.kind === 'amon' || e.kind === 'abobo' || e.kind === 'mibobo' || isTwin(e.kind))
+        // #8288: a dragon working the grip is not free stock — the thug's
+        // hands find an empty seat, never one already busy with a man of his
+        // own (the grip's drop law would only untangle it a tick later).
         if (grabOk && b.z === 0 && b.inv <= 0 && b.state !== 'grabbed'
-            && b.state !== 'dying' && adx <= CFG.grabRange && Math.abs(dy) <= 5 && e.attackCooldown <= 0
+            && b.state !== 'dying' && b.state !== 'grab' && b.state !== 'knee' && b.state !== 'shoulder'
+            && adx <= CFG.grabRange && Math.abs(dy) <= 5 && e.attackCooldown <= 0
             && attackerCount(gs) < attackerCap(gs)) {
             e.state = 'grab'; e.stateT = 0
             b.state = 'grabbed'; b.stateT = 0; b.presses = 0; b.grabFrom = e.id
@@ -1884,6 +2133,39 @@ function updateEnemy(gs, e) {
         if (e.stateT <= 0) { e.state = 'walk'; e.stateT = 0 }
         break
     }
+    case 'held': {
+        // #8288: in the holder's arms — the grip's lock IS his position truth
+        // (the holder's drag law sets it every tick, his kb held at zero);
+        // the man's body does nothing but reel inside the hold (the wobble).
+        break
+    }
+    case 'flung': {
+        // #8288: the flight — the body rides the throw's kb at the throw's
+        // friction (the slide law above), face locked to the hurl, and every
+        // standing man it crosses takes ONE knockdown blow each (the thrown
+        // body is a weapon — the flightHits list is the once-each law, and
+        // it is JSON-safe truth: the snapshot carries the movie). The flight
+        // ends when the velocity dies: flat on the boards, with a thud.
+        e.stateT += 1
+        e.face = e.flingDir || e.face
+        if (!e.flightHits) e.flightHits = []
+        const C = CFG.closePlay
+        for (const o of gs.enemies) {
+            if (o === e || o.state === 'dying' || o.state === 'down' || o.state === 'held' || o.state === 'flung') continue
+            if (e.flightHits.includes(o.id)) continue
+            if (Math.abs(o.x - e.x) <= C.crossReach && Math.abs(o.y - e.y) <= 8) {
+                e.flightHits.push(o.id)
+                hurtEnemy(gs, o, C.crossDmg, true, undefined, e.flingBy || null, 'throw')
+                // the crossing re-aims the fallen man's slide along the hurl
+                o.kb = (e.flingDir || 1) * CFG.knock.kick * 1.2 / (CFG.knock.mass[o.kind] || 1)
+            }
+        }
+        if (Math.abs(e.kb) < CFG.knock.min) {
+            e.state = 'down'; e.stateT = 0; e.kb = 0
+            gs.events.push('thud')
+        }
+        break
+    }
     case 'down': {
         e.stateT += 1
         if (e.stateT >= CFG.downTime) { e.state = 'getup'; e.stateT = 0; e.inv = CFG.getupTime }
@@ -1900,7 +2182,11 @@ function updateEnemy(gs, e) {
     }
     }
     e.y = clamp(e.y, DEEP_TOP, DEEP_BOT)
-    if (e.state !== 'dying' && e.state !== 'down' && e.state !== 'getup') stuckFree(gs, e, rad)
+    // #8288: the held man's position is the grip's lock, and the flung body
+    // is the kb slide's own law (blocked() holds it at wood) — neither is
+    // pushed by the pocket law.
+    if (e.state !== 'dying' && e.state !== 'down' && e.state !== 'getup'
+        && e.state !== 'held' && e.state !== 'flung') stuckFree(gs, e, rad)
     // #2935 field bounds: a thug that has entered the screen LIVES inside it —
     // the thrower-retreat margins (camX±16) are the arena for every engaged
     // state. Knockback presses a body against the wall of the screen; nothing
@@ -2037,6 +2323,8 @@ export function step(gs, pad = {}, pad2 = {}) {
     if (gs.livesFx && --gs.livesFx.t <= 0) gs.livesFx = null // #2874
     if (gs.tipT > 0 && !gs.intro && gs.mode === 'play') gs.tipT -= 1 // #2874
     if (gs.chainT > 0 && --gs.chainT <= 0) gs.chain = 0   // #2882: the window lapses, the chain cools
+    // #8288: the punch chain's own window — the same cooling law, per seat
+    for (const p of fighters(gs)) { if (p.chainT > 0 && --p.chainT <= 0) p.chain = 0 }
 
     // #2891: the movie owns the street — waves, physics and the collision laws
     // stay behind this gate until the curtain lifts (or a hand skips it).
@@ -2311,6 +2599,17 @@ export function dragonBrain(gs, b, ally = null) {
         if (b.state === 'grabbed' && gs.tick % 4 === 0) pad.b = true // mash free
         return pad
     }
+    // #8288: the grip owns the seat — the brain works the sequence it landed:
+    // a burst of knees (three of them), and the fourth press IS the shoulder.
+    // The sequence fits inside the grip's 90-tick hold (~40 ticks), so the
+    // slip-free never fires under the brain's own hand. The finishers commit;
+    // no buttons ride a committed state.
+    if (b.state === 'grab' || b.state === 'knee') {
+        const g = { left: false, right: false, up: false, down: false, a: false, b: false, punch: false }
+        if (gs.tick % 6 < 2) g.punch = true
+        return g
+    }
+    if (b.state === 'shoulder' || b.state === 'uppercut' || b.state === 'elbow') return pad
     // S4: the duel is won and the ropes are waiting — walk to Marian and cut
     if (gs.stage === 4 && rescueReady(gs)) {
         const m = gs.marian
@@ -2587,6 +2886,12 @@ export function stateHash(gs) {
         // next (#7775's hoistTarget law, player edition).
         mix(p.hoist ? 1 : 0)
         mix(p.hoist && p.hoist.kind === 'crate' ? 1 : 0)
+        // #8288: the grip is the future — the man in the hold, the knees
+        // landed in this grip, and the hot punch chain (the uppercut's own
+        // clock) differ in what comes next at the same pixel.
+        mix(p.state === 'grab' || p.state === 'knee' || p.state === 'shoulder' ? 1 : 0)
+        mix(p.knees || 0)
+        mix(p.chain || 0); mix(p.chainT || 0)
     }
     mixFighter(gs.billy)
     mix(gs.jimmy ? 1 : 0)
@@ -2613,6 +2918,11 @@ export function stateHash(gs) {
         // the calm twin at the same pixel differ in what comes next.
         mix(e.fury || 0)
         mix(e.atkKind === 'whip' ? 1 : e.atkKind === 'stick' ? 2 : 0)
+        // #8288: the flight's once-each law is truth — a thrown body that has
+        // already crossed a man will not cross him again, and the same pixel
+        // with a different flight history differs in future. (The hurl's
+        // direction rides kb's own sign, mixed above.)
+        mix((e.flightHits || []).reduce((s, id) => s + id, 0))
     }
     // #7775: the rival's buffer is the future — the strike Jeff read, and how
     // long ago, differ in what he answers with (the windup's own law).
