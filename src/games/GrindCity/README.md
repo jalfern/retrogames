@@ -14919,3 +14919,76 @@ contact sheet burns a text track beside every frame — time · speed · the
 buttons held at the tick, plus the last ~0.5 s of held buttons one glyph per
 tick — so the critic can read "two pushes, full speed" without guessing
 (Jon, 07:59Z; the #8294 class: a recording that cannot show what changed).
+
+## Slice 221 — THE LINKER: the manual carries the line (#8220, squad slice of the rider roster)
+
+THE SIXTH RIDER, re-cut by Jon's #8248-C answer: "give the sixth skater a
+different ability, one that visibly works in the park as it is today (for
+example carrying speed through a manual). An ability nobody can see is not
+worth shipping." The slot first carried a `railWindow` reach — the rail
+line's link window — and that path is CLOSED: the park has no steel-to-steel
+geometry to span (measured, #8284's death), and Jon's answer says stop
+waiting on the geometry and close the path. The sig is re-cut to the
+manual's OWN losses: while THE LINKER is committed to a manual, the
+manual's losses are **refused** — the line carries in. `{ pop 1.15, roll 1,
+land 0.85 }` (the trade law holds across six), `sig: { manualKeep: 0.35 }`.
+
+- **The sig rides ONE conditional key.** `applyRider` grows `manualKeep` only
+  for a rider whose sig carries it (finite AND > 0): THE LINKER's rig lands
+  at 0.35, the five other personas' rigs carry NO such key at all. The
+  byte-identity argument is #8097's, second sig key: every existing output is
+  untouched, so every law, every old pack and the barefoot plaza read the rig
+  they always did. `applyRig` copies the key under the same finite-positive
+  gate; **no new top-level state field**, RUN_V stays 12.
+- **manualKeepOf is the junk-safe refusal factor** — and it reads at the sim's
+  TWO loss sites, nowhere else. (1) The entry toll: `s.speed *= 1 - (1 -
+  MANUAL_TAX) * manualKeepOf(s.rig)` — every rider pays the honest 0.96 tax;
+  the Linker's manual refuses 65% of it (0.986), and the standard path is
+  FLOAT-EXACT (`1 - (1 - 0.96) × 1 === 0.96`, bit for bit — the hash laws for
+  the five never moved). (2) The hold: slice 139's law spoken at the manual —
+  `const keep = crouch ? CROUCH_KEEP : s.manual ? manualKeepOf(s.rig) : 1`
+  shrinks the hold's carve/roll resistance by the same one factor. Crouch and
+  manual are disjoint by construction (the crouch gate reads `!s.manual`), so
+  the two refusals never stack. A finite factor in (0, 1) refuses that share;
+  everything else — the standard 1, a HIGHER sig (1.5 → 1: the refusal never
+  overshoots), NaN, strings, missing keys, null, undefined — reads 1, the
+  standard toll and drag whole. **Refusal only, never a gift**: the multiplier
+  stays ≤ 1, exit speed never exceeds entry, and the rung kick stays the
+  game's only exit kick. The rail line's own window is ONE law for every
+  rider again: both window sites read `RAIL_LINE_WINDOW` directly.
+- **The shelf speaks the sig.** The rider row carries ` · MANUALS CARRY`
+  under the stance's trade — the shelf names the verb in the player's
+  language before you drop in.
+- **The carry, measured.** Three rigs differing ONLY in the sig key run the
+  same ollie, landing and press on the plaza flat: the Linker's toll lands
+  higher and the held manual bleeds less — the gap widens tick by tick —
+  while the junk rig (`manualKeep: 'yes'`) rides BIT-IDENTICALLY to the
+  standard, every tick equal, and the Linker's speed never rises through
+  toll or hold. On the baseline pads the same pads bleed THE LOCAL 9.0 →
+  6.8 through the hold while the Linker carries 9.3 → 8.6 (+1.7 m/s at the
+  release, +1.67 at the ride-out) — identical score (396), because the verb
+  is speed and points stay the terrain's word.
+- **The pins** — grindcheck: the #8220 block (the sig passthrough + the
+  riders source conditional, the manualKeepOf junk table + the float-exact
+  toll path, the applyRig copy-or-refuse + both loss sites and both window
+  sites reading the one law), and the measured three-rig carry pin above.
+  Prove-red: the toll walked back to `*= 1` reddened the source pin; the
+  keep walked back to `: 1` reddened the source pin AND the measured carry
+  (the gap stops widening — the pin sees the refusal leave). Both restored,
+  ALL GREEN.
+- **The baseline** — the `roster` run is re-cut WITH the verb: the `carry`
+  stream is the ladder run's own verified geometry (cruise, ollie @200, land
+  @256, the press @256 one tick inside the grace) with the a+right hold cut
+  to the Linker's 720 cap — the spin climbs to `Manual720` @390 (the chip's
+  own ceiling, the Pivot's 1080 twin), the rung pays CAP on the release
+  @391, a 17-tick ride-out ends on the plaza flat. The full 5 s hold is NOT
+  used: past 720 the heading freezes and the straight ride-out reaches the
+  bowl's transition (measured: v 8.5 → 0.3, dirty). The coverage law is
+  measured, not claimed: `manualTicks > 0` (the held steer's own counter)
+  and `deepManual >= 720` and `grind === 0` — the run shows the verb, not
+  the spot line the dead sig rode (that run read manualTicks 0, deepManual
+  0: the stance, never the ability — replaced, not extended; git holds it).
+- **Honest gaps left**: the rival ghost takes no rig (the #7970 law), so it
+  never rides the carry. The geometry path Jon closed stays closed — a
+  later lane may reopen it on its own merits (#8424), and the Linker's
+  carry works with or without it.
