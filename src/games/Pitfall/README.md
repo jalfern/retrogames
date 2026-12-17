@@ -12,6 +12,23 @@ drawn at runtime from byte-tables; all sound is synthesized via
 `audioController` — no assets, no entropy (`Math.random` appears nowhere: the
 jungle and its treasures are the authentic room LFSR, seed `0xC4`).
 
+## Look (Rule 1, #8290)
+
+- **Remember seeing:** a lone explorer in olive and teal standing on a dark
+  pool in a daylight jungle cross-section, vines overhead, pits in the ground.
+- **Technique:** pixel sprites from byte-tables at 3× on an 800×600 virtual
+  screen; the world is stepped color-RAM bands, never gradients or curves.
+- **Palette and light:** olive dirt `#848424` carries the frame; teal sky and
+  water `#4A7CA8`, canopy green, black cave depth. Midday: light reads from the
+  horizon haze and the contact pools under feet and trunks, not cast shadows.
+- **Real care:** the vine swing — grab, pendulum arc, release lead — the move
+  every screen is built around, and the hero's full pose set behind it.
+- **Must not look like:** SUPER MARIO BROS (bright primary cartoon bounce) or
+  WHIP & CANDLE (gothic night castle). Ours is muted daylight, stepped bands,
+  weight and stillness over bounce.
+- **Ours:** Harry in olive and teal in a 255-screen LFSR cross-section jungle —
+  the 2600 game is the feel bar, never the model sheet.
+
 ## The world
 
 - 255 screens walk in a cycle, each from the authentic LFSR room byte

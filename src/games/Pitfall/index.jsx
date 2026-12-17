@@ -3038,6 +3038,20 @@ const PitfallGame = () => {
                     pSprite = 'harry_jump'
                 }
 
+                // #8290 — contact shadow: a stepped dark pool under grounded
+                // Harry, the same language as the trunk-root pools above. His
+                // feet stood in the soil band with no line to stand ON, so he
+                // read as pasted into the dirt; the pool gives the feet a floor.
+                // Jump/swim/climb/spin stay shadowless — the pool only appears
+                // where the feet meet the ground, and it never follows the hop.
+                if (player.onGround && (player.state === 'idle' || player.state === 'run'
+                    || player.state === 'stun')) {
+                    ctx.fillStyle = '#646410'
+                    ctx.fillRect(player.x - 15, player.y - 2, 30, 3)
+                    ctx.fillStyle = '#444400'
+                    ctx.fillRect(player.x - 10, player.y + 1, 20, 2)
+                }
+
                 if (player.state === 'swim') {
                     // chest above the blue field, arms stroking, wake each side
                     const strokeFrame = Math.floor(gameTime / 7) % 2
