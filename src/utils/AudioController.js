@@ -40,6 +40,26 @@ export const MUSIC = {
         lead: [57, 0, 60, 0, 63, 0, 60, 63, 65, 0, 63, 60, 57, 0, 55, 52],
         bass: [45, 0, 0, 0, 45, 0, 0, 0, 43, 0, 0, 0, 41, 0, 0, 0],
     },
+    // WHIP & CANDLE (#8127 stage 7): the Sovereign's throne room — the keep's
+    // own heavy bed. A minor under the curse's tritone (E♭ against the A),
+    // step 0.22 — slower than the halls' 0.16, the arena drags — with the bass
+    // pumping a heartbeat every half-bar and dipping to the curse's G♯ on the
+    // third beat. The original changed music per area; this is the throne's.
+    throne: {
+        step: 0.22,
+        lead: [57, 0, 60, 0, 51, 0, 52, 0, 53, 0, 55, 0, 57, 0, 0, 0],
+        bass: [33, 0, 33, 0, 32, 0, 33, 0, 29, 0, 31, 0, 33, 0, 0, 0],
+    },
+    // WHIP & CANDLE (#8127 stage 7): the clock room — time burning. E minor,
+    // a different key from every hall the way the original's clock tower was
+    // its own area; step 0.12, urgent but gapped so the room's own tick-tock
+    // escapement still speaks on top. An E-pedal hammer with a D swing: the
+    // cell never resolves, because the clock never does.
+    clocktower: {
+        step: 0.12,
+        lead: [64, 0, 64, 0, 67, 0, 64, 0, 62, 0, 62, 0, 64, 0, 67, 0],
+        bass: [40, 0, 40, 0, 40, 0, 40, 0, 38, 0, 38, 0, 40, 0, 40, 0],
+    },
     // IRONKEEP: slow Phrygian drone for the torch-lit halls. Long gaps on purpose —
     // a busy loop fights the gunfire, and the silences are what read as "dungeon".
     keep: {

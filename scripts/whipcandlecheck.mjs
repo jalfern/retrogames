@@ -23,6 +23,8 @@ import { makeGame, step, stateHash, continueRun, hitBoss, SPAWN_X, SKEL_HP,
     BONE_DOOR_X, ROOM4_SPAWN_X, ROOM4_EXIT_X, CORRIDOR_PILLAR_XS, CORRIDOR_FOE_X } from '../src/games/WhipAndCandle/sim.js'
 import { plan } from '../src/games/WhipAndCandle/planner.js'
 import { makeBanners, pushBanner, tickBanners, clearBanners } from '../src/games/WhipAndCandle/banners.js'
+import { MUSIC } from '../src/utils/AudioController.js'
+import { ROOM_BEDS, SFX } from '../src/games/WhipAndCandle/sounds.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
 let failures = 0
@@ -2420,6 +2422,53 @@ const run = (gs, inputFn, ticks) => {
     }
 }
 
+// ---------------------------------------------------------------- 21. the area law (#8127 stage 7)
+// One bed per space: ROOM_BEDS is pure data the shell reads on `arrive`; the
+// beds live in the shared MUSIC table. Literals throughout — the check must
+// see a moved bed, a swapped key or a flattened recipe, and the shell must
+// still be reading the law.
+{
+    const rooms = Object.keys(ROOM_BEDS).map(Number).sort((a, b) => a - b)
+    ok('ROOM_BEDS covers the five rooms', rooms.join() === '0,1,2,3,4', rooms.join())
+    ok('the halls keep the underground loop',
+        ROOM_BEDS[0] === 'underground' && ROOM_BEDS[1] === 'underground' && ROOM_BEDS[4] === 'underground')
+    ok('the throne room has its own bed', ROOM_BEDS[2] === 'throne', ROOM_BEDS[2])
+    ok('the clock room has its own bed', ROOM_BEDS[3] === 'clocktower', ROOM_BEDS[3])
+    ok('every bed resolves in MUSIC', Object.values(ROOM_BEDS).every((b) => !!MUSIC[b]))
+
+    const bedOk = (name, bed, step, lead0, bass0) => {
+        const P = MUSIC[bed]
+        const midi = (n) => Number.isInteger(n) && (n === 0 || (n >= 21 && n <= 108))
+        const shape = P && P.step === step && Array.isArray(P.lead) && Array.isArray(P.bass)
+            && P.lead.length === 16 && P.bass.length === 16
+            && P.lead.every(midi) && P.bass.every(midi)
+        ok(`${name} shape`, !!shape, `step ${P && P.step}`)
+        ok(`${name} motif`, P.lead[0] === lead0 && P.bass[0] === bass0, `lead[0] ${P.lead[0]}, bass[0] ${P.bass[0]}`)
+    }
+    bedOk('throne', 'throne', 0.22, 57, 33)
+    ok('the throne bed carries the curse', MUSIC.throne.lead[4] === 51 && MUSIC.throne.bass[4] === 32,
+        `E♭ at ${MUSIC.throne.lead[4]}, G♯ dip at ${MUSIC.throne.bass[4]}`)
+    bedOk('clocktower', 'clocktower', 0.12, 64, 40)
+    ok('the clock bed never resolves', MUSIC.clocktower.lead[8] === 62 && MUSIC.clocktower.bass[8] === 38,
+        `D swing at ${MUSIC.clocktower.lead[8]}/${MUSIC.clocktower.bass[8]}`)
+    ok('the throne bed is its own voice',
+        MUSIC.throne.step !== MUSIC.underground.step && MUSIC.throne.lead.join() !== MUSIC.underground.lead.join())
+    ok('the clock bed is its own voice',
+        MUSIC.clocktower.step !== MUSIC.underground.step && MUSIC.clocktower.lead.join() !== MUSIC.underground.lead.join())
+
+    const sting = SFX.thronesting
+    ok('the throne sting exists', Array.isArray(sting) && sting.length === 4, sting && sting.length)
+    ok('the sting is well-formed', sting.every((v) =>
+        (v.k === 'tone' && v.f > 0 && v.d > 0 && v.v > 0)
+        || (v.k === 'sweep' && v.f0 > 0 && v.f1 > 0 && v.d > 0 && v.v > 0)
+        || (v.k === 'noise' && v.d > 0 && v.v > 0)))
+    ok('the sting falls the tritone', sting[2].f1 === 155.56, `lands at ${sting[2].f1} Hz (E♭3)`)
+
+    const shell = readFileSync('src/games/WhipAndCandle/index.jsx', 'utf8')
+    ok('the shell reads the area law',
+        shell.includes('ROOM_BEDS[e.room]') && shell.includes('ROOM_BEDS[gs.room]'))
+}
+
 // ---------------------------------------------------------------- mutants: prove the checks can fail
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -2541,6 +2590,10 @@ if (process.argv.includes('--mutate')) {
         ['the worn ring is lost on CONTINUE', 'src/games/WhipAndCandle/sim.js',
             '    gs.coins = []\n    gs.bell = null\n    gs.ringdrop = null',
             '    gs.coins = []\n    gs.bell = null\n    gs.ringdrop = null\n    p.ring = false'],
+        ['the throne room keeps the shared bed', 'src/games/WhipAndCandle/sounds.js',
+            "2: 'throne'", "2: 'underground'"],
+        ['the clock room keeps the shared bed', 'src/games/WhipAndCandle/sounds.js',
+            "3: 'clocktower'", "3: 'underground'"],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

@@ -434,9 +434,13 @@ not from its siblings:
 - Shell: Karateka-pattern (`index.jsx`) — one RAF loop, `contractHoldsLoop`
   gate, `topHud: true` (the game owns the top band, chrome pills recede,
   #4715), `footer: 'none'`, plus the continue countdown on the over screen.
-  Music: `underground` loop, started on play, stopped on finish/unmount. SFX
-  are data recipes (`sounds.js`) played voice-by-voice through
-  `audioController`.
+  Music: the area law (#8127 stage 7) — one bed per space via `ROOM_BEDS`
+  (`sounds.js`, pinned in whipcandlecheck section 21): the halls share the
+  `underground` loop, the throne room its own `throne` bed (entered under a
+  ducked `thronesting` toll), the clock room its own `clocktower` bed. Beds
+  start on play and on CONTINUE (the hall you died in re-asserts its bed),
+  stop on finish/unmount. SFX are data recipes (`sounds.js`) played
+  voice-by-voice through `audioController`.
 - DEV hooks: `window.__whipCandleTest` (probe/start/hash/gameTime/simSleep)
   + `exposeGame({ id: 'whip-candle', buttons: ['left','right','up','down',
   'a','b'], snapshot, restore })`. The sim state is plain JSON-copyable data.
