@@ -64,6 +64,12 @@ export const WHIP_CHARGE_CAP = 80
 export const WHIP_HIT_FROM = 3            // active window of the slash
 export const WHIP_HIT_TO = -2             // (relative to dur)
 
+// The morning star (#8127): the iron candle's relic, worn once banked. The
+// chain lengthens the lash and quickens the swing — the bite does not grow
+// (the original's rule: the chain grows, the bite does not).
+export const MS_REACH = 12
+export const MS_DUR_CUT = 3
+
 // The bonewright.
 export const SKEL_HP = 3
 export const SKEL_WALK = 0.45
@@ -338,6 +344,7 @@ export function makeGame() {
             low: false,                  // crouch-charge in progress (the squat's lash)
             whipLow: false,              // the lash in flight is the low sweep
             whipT: 0, whipDur: 0, whipReach: 0, whipTier: 0,
+            ms: 0,                         // the morning star worn — 0 | 1 (iron candle's relic)
             deadT: 0,
         },
         skeleton: {
@@ -385,6 +392,7 @@ export function makeGame() {
         glassdrop: null,                 // { x, y, vy, restY, landed, room } while it exists
         crossdrop: null,                 // { x, y, vy, restY, landed, room } while it exists
         stopdrop: null,                  // { x, y, vy, restY, landed, room } while it exists
+        msdrop: null,                    // { x, y, vy, restY, landed, room } — the morning star orb
         slowT: 0,                        // ticks of slowed hall left; 0 = normal time
         stopT: 0,                        // ticks of frozen world left; 0 = normal time
         heart: null,                      // { x, y, vy, restY, landed } while it exists
@@ -637,8 +645,10 @@ export function step(gs, input = {}) {
         } else {
             const tier = tierFor(p.charge)
             p.whipTier = tier
-            p.whipDur = WHIP_TIERS[tier].dur
-            p.whipReach = WHIP_TIERS[tier].reach
+            // the morning star's chain: longer lash, quicker swing — the bite
+            // does not grow (the original's rule)
+            p.whipDur = WHIP_TIERS[tier].dur - (p.ms ? MS_DUR_CUT : 0)
+            p.whipReach = WHIP_TIERS[tier].reach + (p.ms ? MS_REACH : 0)
             p.whipT = 0
             p.vx = 0                    // stand and swing — the feet stay planted
             p.state = 'whip'
@@ -928,6 +938,26 @@ export function step(gs, input = {}) {
             gs.stopdrop = null
             gs.stop += STOP_CHARGES
             gs.events.push({ t: 'stopget' })
+        }
+    }
+
+    // the iron candle's drop — the morning star falls beside the heart it
+    // guards, waits in the Vigil Hall, and banks on the walk-over. No score:
+    // the chain is the prize (the niche's law). Once worn it is worn for the
+    // rest of the run: MS_REACH px of extra lash, MS_DUR_CUT ticks off the
+    // swing, and the bite does not grow (the original's rule).
+    if (gs.msdrop && !gs.msdrop.taken) {
+        const d = gs.msdrop
+        if (!d.landed) {
+            d.vy += 0.2
+            d.y += d.vy
+            if (d.y >= d.restY) { d.y = d.restY; d.landed = true; d.vy = 0 }
+        }
+        if (d.landed && d.room === gs.room && Math.abs(p.x - d.x) < 11 && Math.abs(p.y - d.y) < 24) {
+            d.taken = true
+            gs.msdrop = null
+            p.ms = 1
+            gs.events.push({ t: 'msget', x: d.x, y: d.y })
         }
     }
 
@@ -1512,6 +1542,13 @@ function hitFoe(gs, foe, cfg, dir) {
 function breakCandle(gs, c) {
     c.alive = false
     gs.heart = { x: c.x, y: c.y, vy: -1.2, landed: false, restY: heartRestY(gs.room, c.x), room: gs.room }
+    // the iron candle's secret: the morning star rolls out west of the flame,
+    // beside the heart — on the keeper's walk-over, never past the gallery
+    // edge. One per run; once worn the relic never leaves the keeper.
+    if (c === gs.ironCandle && !gs.msdrop) {
+        const ox = c.x - 9
+        gs.msdrop = { x: ox, y: c.y, vy: -1.2, landed: false, restY: heartRestY(gs.room, ox), room: gs.room }
+    }
     gs.score += 100
     gs.events.push({ t: 'candle' })
 }
@@ -1651,6 +1688,10 @@ export function continueRun(gs) {
     gs.glassdrop = null
     gs.crossdrop = null
     gs.stopdrop = null
+    // the morning star breaks the drop law, on purpose: the candles stay
+    // broken for the run, so a star left on the gallery must not vanish with
+    // the death — it waits where it landed, and p.ms is never reset either.
+    // The relic is worn once found, for the rest of the run.
     gs.slowT = 0
     gs.stopT = 0
     gs._hitSet = null
@@ -1690,6 +1731,9 @@ export function stateHash(gs) {
     put(gs.stop)
     put(gs.stopdrop ? (gs.stopdrop.x + (gs.stopdrop.landed ? 1000 : 0)) : -1)
     put(gs.stopdrop ? gs.stopdrop.y : -1)
+    put(p.ms)
+    put(gs.msdrop ? (gs.msdrop.x + (gs.msdrop.landed ? 1000 : 0)) : -1)
+    put(gs.msdrop ? gs.msdrop.y : -1)
     put(gs.stopT)
     put(gs.stopNiche.alive ? 1 : 0)
     put(gs.axes.length)

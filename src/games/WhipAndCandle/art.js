@@ -721,6 +721,7 @@ function drawKeeper(g, p, tick) {
             g.fillStyle = '#f8f8f8'
             g.fillRect(6 + reach, -13, 3, 5)
         }
+        if (p.ms) msBall(g, 8 + reach, -10)     // the morning star ends the lash
         g.restore()
         return
     }
@@ -783,6 +784,7 @@ function drawKeeper(g, p, tick) {
             g.fillStyle = '#f8f8f8'
             g.fillRect(6 + reach, shoulderY - 2, 3, 5)
         }
+        if (p.ms) msBall(g, 8 + reach, shoulderY - 1)  // the morning star ends the lash
     } else if (t === 'throw') {
         // the hurl: body-locked; arm winds back over the first third, then
         // drives forward — the dagger is already its own sprite in flight
@@ -1438,6 +1440,39 @@ function drawStopdrop(g, d, tick) {
     drawWatch(g, x, y)
 }
 
+// ── the morning star (#8127) ────────────────────────────────────────────────
+// The iron candle's relic: a steel orb with four iron flanges and one
+// catch-light — the ORB's own grey, never sand-gold. One head, two homes:
+// the drop on the gallery floor, and the ball that ends the keeper's lash
+// once it is banked.
+function msBall(g, x, y) {
+    g.fillStyle = ORB
+    g.fillRect(x - 2, y - 2, 5, 5)
+    g.fillStyle = IRON_D
+    g.fillRect(x - 3, y, 7, 1)             // the flanges, four directions
+    g.fillRect(x, y - 3, 1, 7)
+    g.fillRect(x - 3, y - 3, 1, 1)
+    g.fillRect(x + 2, y - 3, 1, 1)
+    g.fillRect(x - 3, y + 2, 1, 1)
+    g.fillRect(x + 2, y + 2, 1, 1)
+    g.fillStyle = '#fff'
+    g.fillRect(x - 1, y - 1, 1, 1)         // the catch-light
+}
+
+// The morning star's drop: the same bob the hourglass, the cross and the
+// watch ride, under the same faint catch-light — steel, not glass.
+function drawMsdrop(g, d, tick) {
+    const x = Math.round(d.x)
+    const y = Math.round(d.landed ? d.restY : d.y) + (d.landed ? Math.round(Math.sin(tick * 0.12) * 1.5) : 0)
+    if (d.landed) {
+        g.globalAlpha = 0.14 + 0.07 * Math.sin(tick * 0.12)
+        g.fillStyle = ORB
+        g.fillRect(x - 6, y - 8, 12, 14)
+        g.globalAlpha = 1
+    }
+    msBall(g, x, y)
+}
+
 // ── the clock room (slice 7) ────────────────────────────────────────────────
 // The pendulum: the room's one moving piece of scenery — deterministic like
 // everything here (a sine of the tick, no rng), sand-gold under the frozen
@@ -1799,6 +1834,7 @@ export function paintWorld(ctx, gs, tick) {
     if (gs.glassdrop) drawGlassdrop(ctx, gs.glassdrop, tick)
     if (gs.crossdrop) drawCrossdrop(ctx, gs.crossdrop, tick)
     if (gs.stopdrop) drawStopdrop(ctx, gs.stopdrop, tick)
+    if (gs.msdrop) drawMsdrop(ctx, gs.msdrop, tick)
     drawAxes(ctx, gs)
     drawDaggers(ctx, gs)
     drawCrosses(ctx, gs)
