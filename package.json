@@ -523,6 +523,7 @@
     "plaicraft:outbox": "node scripts/plaicraft-outbox.mjs",
     "furlongcheck": "node scripts/furlongcheck.mjs",
     "foxcheck": "node scripts/foxcheck.mjs",
+    "gcstall": "node scripts/gcstall.mjs",
     "grindcheck": "node scripts/grindcheck.mjs",
     "grindcoldcheck": "node scripts/grindcoldcheck.mjs",
     "grindoverdrive": "node scripts/grindoverdrive.mjs",
