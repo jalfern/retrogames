@@ -876,7 +876,7 @@ const HomebodyGame = () => {
             drawGround(ctx, g)
             drawPurposeView(ctx, g)   // #2705: the garden's bed + the hamper at its door, ground level under the furniture
             drawGate(ctx, g.sec)
-            drawClouds(ctx, g.sec)
+            drawClouds(ctx, g.sec, g)   // #8252 gap 2: shade obeys the roof — no smudges over the rooms
             // #2508 item 1: the truck's paint tick — poll cone presence so a restore
             // or any missed exit event still ends in a drive-off, never a vanish.
             if (g.cone) {
