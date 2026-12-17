@@ -44,6 +44,11 @@ open class SynthEngine {
     /// (Joust's port used 0.01, Emberwood's and Gauntlet's 0.02)
     private let noteRelease: Double
 
+    // persistent noise beds (AudioController's loop-wind / loop-noise): a
+    // lowpassed noise loop whose gain and cutoff ease to their targets (0.12 s)
+    struct Loop { var on = false; var maxGain = 0.0; var gain = 0.0, gainTo = 0.0; var cut = 300.0, cutTo = 300.0; var z = 0.0 }
+    private var loops = [Loop](repeating: Loop(), count: 2)
+
     // music bus gain (render thread reads, main thread writes under the lock)
     private var duckFrom = 1.0, duckTo = 1.0, duckT0 = 0.0, duckHold = 0.0
     public var musicLevel = 1.0 // held fraction of MUSIC_BUS (Emberwood's attract runs the bed at 0.45)
@@ -146,6 +151,19 @@ open class SynthEngine {
             }
             if end <= t0 + n { voices.remove(at: k) } else { voices[k] = v; k += 1 }
         }
+        for li in 0..<loops.count where loops[li].on || loops[li].gain > 0.0002 {
+            var l = loops[li]
+            let ease = 1 - exp(-1 / (0.12 * sr))
+            for i in 0..<n {
+                l.gain += (l.gainTo - l.gain) * ease
+                l.cut += (l.cutTo - l.cut) * ease
+                rng = rng &* 1664525 &+ 1013904223
+                let s = Double(rng >> 8) / Double(1 << 23) - 1
+                l.z += (1 - exp(-2 * .pi * l.cut / sr)) * (s - l.z)
+                out[i] += Float(l.z * l.gain)
+            }
+            loops[li] = l
+        }
         for i in 0..<n { out[i] = max(-1, min(1, out[i])) }
         now += n
         lock.unlock()
@@ -163,9 +181,25 @@ open class SynthEngine {
     public func noise(_ d: Double, _ vol: Double = 0.2) {
         add(Voice(start: samples(clock + 0.005), len: samples(d), f0: 0, f1: 0, wave: nil, vol: vol, env: .exp))
     }
-    public func filteredNoise(_ d: Double, _ vol: Double = 0.2, _ freq: Double = 800) {
-        add(Voice(start: samples(clock + 0.005), len: samples(d), f0: 0, f1: 0, wave: nil, vol: vol, env: .exp, filter: .lowpass(freq)))
+    public func filteredNoise(_ d: Double, _ vol: Double = 0.2, _ freq: Double = 800, _ delay: Double = 0) {
+        add(Voice(start: samples(clock + delay + 0.005), len: samples(d), f0: 0, f1: 0, wave: nil, vol: vol, env: .exp, filter: .lowpass(freq)))
     }
+    // ---- persistent noise beds: slot 0 = startLoopNoise, 1 = startLoopWind ----
+    public func hasLoop(_ slot: Int) -> Bool { lock.lock(); defer { lock.unlock() }; return loops[slot].on }
+    public func startLoop(_ slot: Int, maxGain: Double, cutoff: Double) {
+        lock.lock(); defer { lock.unlock() }
+        if loops[slot].on { return }
+        loops[slot].on = true; loops[slot].maxGain = max(0, maxGain); loops[slot].gainTo = 0
+        loops[slot].cut = cutoff; loops[slot].cutTo = cutoff
+    }
+    public func setLoop(_ slot: Int, gain: Double, cutoff: Double) {
+        lock.lock(); defer { lock.unlock() }
+        guard loops[slot].on else { return }
+        loops[slot].gainTo = max(0, min(loops[slot].maxGain, gain.isFinite ? gain : 0))
+        if cutoff.isFinite && cutoff > 0 { loops[slot].cutTo = cutoff }
+    }
+    public func stopLoop(_ slot: Int) { lock.lock(); loops[slot].on = false; loops[slot].gainTo = 0; lock.unlock() }
+
     /// dip the music bus to `to` (× MUSIC_BUS) for `hold` seconds
     public func duck(_ to: Double, _ hold: Double = 0.35) {
         lock.lock()
