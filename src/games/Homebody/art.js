@@ -471,12 +471,29 @@ export function drawItemAt(ctx, id, x, y, t, night = 0) {
             break
         }
         case 'rug': {
+            // #8252 gap 2: the rug was three flat ellipses — the same smudge the
+            // lawn took. Now it wears the house's stroke language: a contact
+            // shadow under the south rim, a dark rim ring, woven bands with
+            // radial stitch ticks, a diamond medallion with a cream stitch and
+            // the north-edge highlight every solid already wears.
+            ctx.fillStyle = 'rgba(58,40,22,0.30)'
+            ctx.beginPath(); ctx.ellipse(x + 16, y + 18, 14, 10.5, 0, 0, 7); ctx.fill()
+            ctx.fillStyle = '#5e3a6e'
+            ctx.beginPath(); ctx.ellipse(x + 16, y + 16, 13, 10, 0, 0, 7); ctx.fill()      // rim
             ctx.fillStyle = '#7d4f8c'
-            ctx.beginPath(); ctx.ellipse(x + 16, y + 16, 13, 10, 0, 0, 7); ctx.fill()
-            ctx.fillStyle = '#9a6cab'
-            ctx.beginPath(); ctx.ellipse(x + 16, y + 16, 9, 6.6, 0, 0, 7); ctx.fill()
+            ctx.beginPath(); ctx.ellipse(x + 16, y + 16, 11, 8.2, 0, 0, 7); ctx.fill()     // weave band
             ctx.fillStyle = '#c49ad4'
-            ctx.beginPath(); ctx.ellipse(x + 16, y + 16, 4.4, 3, 0, 0, 7); ctx.fill()
+            for (let i = 0; i < 8; i++) {                                                    // stitch ticks ride the rim
+                const a = i * Math.PI / 4 + 0.39
+                ctx.fillRect(x + 15 + Math.round(Math.cos(a) * 12), y + 15 + Math.round(Math.sin(a) * 9), 2, 2)
+            }
+            ctx.fillStyle = '#9a6cab'
+            ctx.beginPath(); ctx.ellipse(x + 16, y + 16, 7.5, 5.4, 0, 0, 7); ctx.fill()
+            ctx.fillStyle = '#5e3a6e'                                                        // medallion
+            ctx.beginPath(); ctx.moveTo(x + 16, y + 12.5); ctx.lineTo(x + 19.5, y + 16); ctx.lineTo(x + 16, y + 19.5); ctx.lineTo(x + 12.5, y + 16); ctx.closePath(); ctx.fill()
+            ctx.fillStyle = '#e8d9ae'; ctx.fillRect(x + 15, y + 15, 2, 2)
+            ctx.strokeStyle = 'rgba(232,217,174,0.4)'; ctx.lineWidth = 1                      // north edge highlight
+            ctx.beginPath(); ctx.ellipse(x + 16, y + 16, 12, 9, 0, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke()
             break
         }
         case 'lamp': {
@@ -2235,12 +2252,42 @@ export function drawCurbKids(ctx, px, y, t, day, flee) {
 }
 
 // --------------------------------------------------------------- atmo -----
-export function drawClouds(ctx, t) {
-    ctx.fillStyle = 'rgba(255,255,255,0.16)'
+// #8252 gap 2 — the cloud pass fell on everything: three hard-edged white
+// ellipses at a flat alpha, over the rooms too, so the interiors wore smudges
+// under their own roof and the lawn took airbrush marks. Shade now obeys the
+// roof: a puff whose centre sits over the house (or a built wing) footprint is
+// skipped — those cells have their sky taken by timber — and the rest are
+// feathered with a radial falloff instead of a flat fill, so what remains over
+// the lawn reads as drifting shade. Same drift law, same clock: draw-only.
+const puff = (ctx, cx, cy, rx, ry, a) => {
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.scale(1, ry / rx)
+    const gr = ctx.createRadialGradient(0, 0, rx * 0.2, 0, 0, rx)
+    gr.addColorStop(0, `rgba(255,255,255,${a})`)
+    gr.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = gr
+    ctx.beginPath(); ctx.arc(0, 0, rx, 0, 7); ctx.fill()
+    ctx.restore()
+}
+const overRoof = (s, px, py) => {
+    if (px >= tileX(0) - 20 && px <= tileX(12) + 20 && py >= tileY(1) - 20 && py <= tileY(9) + 20) return true
+    if (s && s.ext) for (const w of s.wings) {                       // built rooms take their sky too
+        const gm = wingGeom(w)
+        let r0 = 99, c0 = 99, r1 = -1, c1 = -1
+        for (const [r, c] of gm.walls) { r0 = Math.min(r0, r); c0 = Math.min(c0, c); r1 = Math.max(r1, r); c1 = Math.max(c1, c) }
+        for (const [r, c] of gm.floor) { r0 = Math.min(r0, r); c0 = Math.min(c0, c); r1 = Math.max(r1, r); c1 = Math.max(c1, c) }
+        if (r1 >= 0 && px >= tileX(c0) - 20 && px <= tileX(c1 + 1) + 20 && py >= tileY(r0) - 20 && py <= tileY(r1 + 1) + 20) return true
+    }
+    return false
+}
+
+export function drawClouds(ctx, t, s = null) {
     for (let i = 0; i < 3; i++) {
         const cx = ((t * 6 + i * 230) % (W + 120)) - 60
         const cy = 70 + i * 120
-        ctx.beginPath(); ctx.ellipse(cx, cy, 34, 12, 0, 0, 7); ctx.fill()
-        ctx.beginPath(); ctx.ellipse(cx + 22, cy + 4, 22, 9, 0, 0, 7); ctx.fill()
+        if (overRoof(s, cx, cy)) continue
+        puff(ctx, cx, cy, 34, 12, 0.15)
+        puff(ctx, cx + 22, cy + 4, 22, 9, 0.11)
     }
 }
