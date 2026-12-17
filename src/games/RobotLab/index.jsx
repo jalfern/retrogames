@@ -880,9 +880,13 @@ export default function RobotLab() {
                 wd.set(0, -1, 0).applyQuaternion(meshes.hand.quaternion)
                 wu.set(0, 0, -1).applyQuaternion(meshes.hand.quaternion)
                 const hp = meshes.hand.position
-                wcam.position.set(hp.x + wd.x * 0.03, hp.y + wd.y * 0.03, hp.z + wd.z * 0.03)
+                // #8356 art pass: seat the camera behind and above the gripper so the
+                // PIP shows the hand and the workspace ahead. At +0.03 m ahead it sat
+                // centimetres from bench steel at bench range and the feed blew out
+                // to a blank white rectangle (~25% of the frame). Draw-only.
+                wcam.position.set(hp.x - wd.x * 0.09 + wu.x * 0.07, hp.y - wd.y * 0.09 + wu.y * 0.07, hp.z - wd.z * 0.09 + wu.z * 0.07)
                 wcam.up.copy(wu)
-                wcam.lookAt(hp.x + wd.x * 0.28, hp.y + wd.y * 0.28, hp.z + wd.z * 0.28)
+                wcam.lookAt(hp.x + wd.x * 0.42 + wu.x * 0.02, hp.y + wd.y * 0.42 + wu.y * 0.02, hp.z + wd.z * 0.42 + wu.z * 0.02)
                 const pw = Math.max(120, Math.round(W() * 0.28))
                 const ph = Math.round(pw * 0.75)
                 const px = W() - pw - 8 - railInsetRef.current
