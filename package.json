@@ -552,6 +552,7 @@
     "grindrungcoach": "node scripts/grindrungcoach.mjs",
     "grindrungteach": "node scripts/grindrungteach.mjs",
     "grindflipcoach": "node scripts/grindflipcoach.mjs",
+    "grindphonecheck": "node scripts/grindphonecheck.mjs",
     "grindspindrive": "node scripts/grindspindrive.mjs",
     "grindmanspin": "node scripts/grindmanspin.mjs",
     "grindspincoach": "node scripts/grindspincoach.mjs",
