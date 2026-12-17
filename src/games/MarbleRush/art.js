@@ -129,25 +129,69 @@ export function makeEnv(renderer, pal) {
 }
 
 // ---------- clouds ----------
-// One soft puff sprite: four overlapping lobes, drawn once and shared by the
-// high sky banks and the fall's mist deck (#7149 item 3).
+// One puff sprite, drawn once and shared by the high sky banks and the fall's
+// mist deck (#7149 item 3). #8416 item 1: the old sprite was four soft radial
+// blobs — at play size a stretched smear read as lens dirt, not cloud. The new
+// one is built like a cumulus: a wide lobe row with a flat-ish base, a crisper
+// core pass so the silhouette reads as distinct lobes, a cool underbelly
+// (source-atop tint inside the silhouette — volume, never a new hue), a lit
+// top rim per billow (the sun is high) and a dense soft core. 256x128 so the
+// sprite's wide stretch lands on a texture designed wide. Pure render.
 function makePuffTexture() {
     const c = document.createElement('canvas')
-    c.width = 128
+    c.width = 256
     c.height = 128
     const g = c.getContext('2d')
-    function lobe(x, y, r, a) {
-        const lg = g.createRadialGradient(x, y, 1, x, y, r)
-        lg.addColorStop(0, `rgba(255,255,255,${a})`)
-        lg.addColorStop(0.55, `rgba(255,255,255,${a * 0.45})`)
+    // [x, y, r] — base row then billows; base sits near y 100 like a real cloud
+    const lobes = [
+        [40, 96, 26], [78, 88, 30], [120, 80, 36], [164, 86, 32], [204, 94, 26], [232, 100, 18],
+        [70, 64, 24], [112, 52, 30], [152, 58, 26], [188, 70, 20],
+    ]
+    // 1) halo: a wide feather so the body blends into sky instead of clipping
+    for (const [x, y, r] of lobes) {
+        const hg = g.createRadialGradient(x, y, r * 0.5, x, y, r * 1.6)
+        hg.addColorStop(0, 'rgba(255,255,255,0.30)')
+        hg.addColorStop(1, 'rgba(255,255,255,0)')
+        g.fillStyle = hg
+        g.fillRect(0, 0, 256, 128)
+    }
+    // 2) core pass: crisper lobes — the silhouette. Light centre offset up-left
+    //    (sun high) so each lobe carries its own shading, not one flat blob.
+    for (const [x, y, r] of lobes) {
+        const lg = g.createRadialGradient(x - r * 0.25, y - r * 0.35, r * 0.15, x, y, r)
+        lg.addColorStop(0, 'rgba(255,255,255,0.98)')
+        lg.addColorStop(0.55, 'rgba(255,255,255,0.92)')
+        lg.addColorStop(0.8, 'rgba(255,255,255,0.66)')
         lg.addColorStop(1, 'rgba(255,255,255,0)')
         g.fillStyle = lg
-        g.fillRect(0, 0, 128, 128)
+        g.beginPath()
+        g.arc(x, y, r, 0, Math.PI * 2)
+        g.fill()
     }
-    lobe(64, 66, 46, 0.9)
-    lobe(46, 62, 26, 0.72)
-    lobe(84, 60, 24, 0.66)
-    lobe(64, 44, 22, 0.62)
+    // 3) underbelly: cool tint inside the silhouette only (source-atop) — the
+    //    cloud's shadow side, in the sky family's own cool, never a new hue
+    g.globalCompositeOperation = 'source-atop'
+    const ug = g.createLinearGradient(0, 30, 0, 128)
+    ug.addColorStop(0, 'rgba(150,170,196,0)')
+    ug.addColorStop(0.55, 'rgba(150,170,196,0)')
+    ug.addColorStop(1, 'rgba(142,163,192,0.42)')
+    g.fillStyle = ug
+    g.fillRect(0, 0, 256, 128)
+    // 4) lit rim: a bright crescent on the top edge of each billow
+    g.strokeStyle = 'rgba(255,255,255,0.85)'
+    g.lineWidth = 3.5
+    for (const [x, y, r] of lobes.slice(6)) {
+        g.beginPath()
+        g.arc(x, y, r * 0.8, Math.PI * 1.05, Math.PI * 1.95)
+        g.stroke()
+    }
+    // 5) soft core: one dense bright centre so the body has a heart
+    const cg = g.createRadialGradient(120, 76, 4, 120, 76, 44)
+    cg.addColorStop(0, 'rgba(255,255,255,0.55)')
+    cg.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = cg
+    g.fillRect(0, 0, 256, 128)
+    g.globalCompositeOperation = 'source-over'
     return new THREE.CanvasTexture(c)
 }
 
