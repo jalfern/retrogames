@@ -161,8 +161,9 @@ const CASTLE_GRAIN = [
 // ---- Hill grain (#6109 art pass) ----------------------------------------
 // The same packed-grain idea as GRAIN, but for the foliage mounds: speckles in
 // the mound's OWN frame ([dx, up-from-base, light?]) so parallax never shimmers
-// them. Each set stays inside its tier's silhouette (base 64/32 wide, mid
-// 48/16, crown 24), so no speckle floats in sky.
+// them. Each set stays inside the dome silhouette (#8407: the dome is a
+// superset of the old tier stack — base 64/32 wide at the foot, narrowing
+// along the curve to the 24/12 crown), so no speckle floats in sky.
 const HILL_GRAIN_BIG = [
     [6, 4, 0], [16, 10, 1], [30, 6, 0], [44, 11, 0], [56, 5, 1], [10, 13, 0], [38, 14, 1],
     [14, 20, 0], [26, 24, 1], [40, 19, 0], [50, 26, 0], [20, 29, 1],
@@ -2023,33 +2024,50 @@ const SuperMarioGame = () => {
                 ctx.fillRect(x + 14, y - 2, 8, 6)    // centre fill, closes the nick
             }
         }
-        // Three-hump scallop shrub (#6092 gap 1): 2px-stepped rounded crowns over a
-        // continuous mass, one green family (bush / plantLight crowns / plantDark base).
-        // No face decals — the old eye squares read as a creature. Bottom row sits on
-        // the ground surface (y+16), not 4px above it.
+        // Three-hump shrub (#6092 gap 1, #8407 gap 1): each hump is a rounded
+        // crown — 2px rows inset toward the top along a step-in curve — over a
+        // continuous mass, one green family (bush / plantLight crowns /
+        // plantDark base). The old rectangular crowns read as stepped
+        // terraces; the rounded lobes read as shrubbery. No face decals — the
+        // old eye squares read as a creature. Bottom row sits on the ground
+        // surface (y+16), not 4px above it.
         const drawBush = (x, y) => {
+            // Rounded crown: inset 3 / 1 / 0 stepping toward the top, so each
+            // hump curves instead of stacking rectangles.
+            // One union path for the whole foliage mass: stacked same-colour
+            // fillRects each anti-alias their own edges at fractional device
+            // scale, and the blend gaps read as horizontal striation across the
+            // lobes. A single fill() unions the humps and the mass so only the
+            // silhouette edge blends.
+            ctx.beginPath()
+            const lobe = (lx, lw, top) => {
+                for (let i = top; i < 12; i += 2) {
+                    const inset = i === top ? 3 : i === top + 2 ? 1 : 0
+                    ctx.rect(x + lx + inset, y + i, lw - inset * 2, 2)
+                }
+            }
+            lobe(0, 12, 2)   // left hump
+            lobe(10, 16, 0)  // middle hump (tallest)
+            lobe(24, 12, 2)  // right hump
+            ctx.rect(x, y + 12, 36, 4)       // continuous mass the humps seat on
             ctx.fillStyle = C.bush
-            ctx.fillRect(x, y + 12, 36, 4)
-            ctx.fillRect(x + 2, y + 6, 32, 6)
-            ctx.fillRect(x + 4, y + 4, 8, 2)
-            ctx.fillRect(x + 12, y + 2, 12, 4)
-            ctx.fillRect(x + 24, y + 4, 8, 2)
+            ctx.fill()
+            // #7292 round 3 shade language (#7285) on the rounded lobes: a
+            // light lip on every crown top, a dark brow directly under it so
+            // each lobe reads as a volume, a junction under-shade where the
+            // humps seat on the mass, 1px side shade on the hump and mass
+            // edges where the bush meets sky. The 2px dark foot seats the
+            // shrub on the ground.
             ctx.fillStyle = C.plantLight
-            ctx.fillRect(x + 5, y + 4, 6, 2)
-            ctx.fillRect(x + 13, y + 2, 10, 2)
-            ctx.fillRect(x + 25, y + 4, 6, 2)
-            // #7292 round 3 — the goomba's shade language (#7285) on the shrub:
-            // a dark brow band directly under every light lip so each scallop
-            // reads as a volume, a tier-junction under-shade where the crowns
-            // seat on the middle band, and 1px side shade on the mass edges
-            // where the bush meets sky. The 2px dark foot already seats it on
-            // the ground.
+            ctx.fillRect(x + 3, y + 2, 6, 2); ctx.fillRect(x + 13, y, 10, 2); ctx.fillRect(x + 27, y + 2, 6, 2)
             ctx.fillStyle = C.plantDark
-            ctx.fillRect(x + 5, y + 6, 6, 1); ctx.fillRect(x + 13, y + 4, 10, 1); ctx.fillRect(x + 25, y + 6, 6, 1)
-            ctx.fillRect(x + 2, y + 11, 32, 1)
-            ctx.fillRect(x, y + 12, 1, 4); ctx.fillRect(x + 35, y + 12, 1, 4)
-            ctx.fillStyle = C.plantDark
-            ctx.fillRect(x, y + 14, 36, 2)
+            ctx.beginPath()
+            ctx.rect(x + 3, y + 4, 6, 1); ctx.rect(x + 13, y + 2, 10, 1); ctx.rect(x + 27, y + 4, 6, 1)
+            ctx.rect(x + 2, y + 11, 32, 1)
+            ctx.rect(x, y + 6, 1, 6); ctx.rect(x + 35, y + 6, 1, 6)
+            ctx.rect(x, y + 12, 1, 4); ctx.rect(x + 35, y + 12, 1, 4)
+            ctx.rect(x, y + 14, 36, 2)
+            ctx.fill()
             // #6109 gap 1 — packed grain in the foliage body, the same texture
             // language the ground band speaks, so the shrub reads as mass and not
             // a flat stamp. Crowns stay the top lip, base the dark foot.
@@ -2061,55 +2079,47 @@ const SuperMarioGame = () => {
 
         const drawHill = (x, big) => {
             const g = 13 * TILE
+            const W = big ? 64 : 32
+            const H = big ? 44 : 22
+            const crown = big ? 24 : 12
+            const top = g - H
+            const cox = (W - crown) >> 1
             // No face decals (#6092 gap 1): paired dots on the tiers read as eyes
             // and turn the foliage into a creature. Silhouette carries the read.
-            ctx.fillStyle = big ? '#00a800' : '#2fbf2f'
-            if (big) {
-                ctx.fillRect(x, g - 16, 64, 16)
-                ctx.fillRect(x + 8, g - 32, 48, 16)
-                ctx.fillRect(x + 20, g - 44, 24, 12)
-            } else {
-                ctx.fillRect(x, g - 12, 32, 12)
-                ctx.fillRect(x + 8, g - 22, 16, 10)
+            // Rounded dome (#8407 gap 1): the three rectangular tiers read as a
+            // stepped staircase and mis-signalled the terrain. Row width now
+            // follows a sqrt curve from crown to full foot — a mound, the way
+            // ground reads — with the same 1px/2px stroke language as
+            // BRICK/GROUND (#6109): dark silhouette edges down the curve, a
+            // light crown lip + dark brow on top, a seated dark foot, and the
+            // packed grain below (every speckle verified inside the dome).
+            // One union path per colour (same reason as drawBush): stacked
+            // row fillRects each AA their own edges and the gaps striate the
+            // dome; a single fill() unions the rows, silhouette edge only.
+            ctx.beginPath()
+            const edges = []
+            for (let i = 0; i < H; i += 2) {
+                const w = Math.round((crown + (W - crown) * Math.sqrt(i / (H - 2))) / 2) * 2
+                const ox = (W - w) >> 1
+                ctx.rect(x + ox, top + i, w, 2)
+                edges.push(x + ox, top + i, x + ox + w - 1)
             }
-            // #6109 gap 1 — one pixel/stroke language with BRICK/GROUND/SOLID:
-            // a light top lip on every exposed horizontal (crown + shoulders), a
-            // dark seam down the vertical risers and a dark foot at the base, and
-            // packed grain in the body so the mound is never a flat fill
-            // (ART.md bar #3). Same 1px/2px strokes the tiles speak.
-            ctx.fillStyle = C.plantLight
-            if (big) {
-                ctx.fillRect(x + 20, g - 44, 24, 2)
-                ctx.fillRect(x + 8, g - 32, 12, 2); ctx.fillRect(x + 44, g - 32, 12, 2)
-                ctx.fillRect(x, g - 16, 8, 2); ctx.fillRect(x + 56, g - 16, 8, 2)
-            } else {
-                ctx.fillRect(x + 8, g - 22, 16, 2)
-                ctx.fillRect(x, g - 12, 8, 2); ctx.fillRect(x + 24, g - 12, 8, 2)
+            ctx.fillStyle = big ? '#00a800' : '#2fbf2f'
+            ctx.fill()
+            ctx.beginPath()
+            for (let e = 0; e < edges.length; e += 3) {
+                ctx.rect(edges[e], edges[e + 1], 1, 2)
+                ctx.rect(edges[e + 2], edges[e + 1], 1, 2)
             }
             ctx.fillStyle = C.plantDark
-            if (big) {
-                // #7292 round 3 — seated 2px foot (the goomba's feet seat with a
-                // dark top edge), a brow band under every light lip, and a
-                // tier-junction under-shade where each mass seats on the tier
-                // below: the mound stops reading as one flat stair stamp.
-                ctx.fillRect(x, g - 2, 64, 2)
-                ctx.fillRect(x + 20, g - 42, 24, 1)
-                ctx.fillRect(x + 8, g - 30, 12, 1); ctx.fillRect(x + 44, g - 30, 12, 1)
-                ctx.fillRect(x, g - 14, 8, 1); ctx.fillRect(x + 56, g - 14, 8, 1)
-                ctx.fillRect(x + 20, g - 33, 24, 1); ctx.fillRect(x + 8, g - 17, 48, 1)
-                ctx.fillRect(x, g - 1, 64, 1)
-                ctx.fillRect(x + 20, g - 42, 1, 10); ctx.fillRect(x + 43, g - 42, 1, 10)
-                ctx.fillRect(x + 8, g - 30, 1, 14); ctx.fillRect(x + 55, g - 30, 1, 14)
-                ctx.fillRect(x, g - 14, 1, 13); ctx.fillRect(x + 63, g - 14, 1, 13)
-            } else {
-                ctx.fillRect(x, g - 2, 32, 2)
-                ctx.fillRect(x + 8, g - 20, 16, 1)
-                ctx.fillRect(x, g - 10, 8, 1); ctx.fillRect(x + 24, g - 10, 8, 1)
-                ctx.fillRect(x + 8, g - 13, 16, 1)
-                ctx.fillRect(x, g - 1, 32, 1)
-                ctx.fillRect(x + 8, g - 20, 1, 8); ctx.fillRect(x + 23, g - 20, 1, 8)
-                ctx.fillRect(x, g - 10, 1, 9); ctx.fillRect(x + 31, g - 10, 1, 9)
-            }
+            ctx.fill()
+            // light crown lip on the dome top, dark brow directly under it
+            ctx.fillStyle = C.plantLight
+            ctx.fillRect(x + cox + 2, top, crown - 4, 2)
+            ctx.fillStyle = C.plantDark
+            ctx.fillRect(x + cox + 2, top + 2, crown - 4, 1)
+            // seated dark foot where the mound meets the ground
+            ctx.fillRect(x, g - 2, W, 2)
             for (const [dx, up, light] of (big ? HILL_GRAIN_BIG : HILL_GRAIN_SMALL)) {
                 ctx.fillStyle = light ? C.plantLight : C.plantDark
                 ctx.fillRect(x + dx, g - up, 1, 1)
