@@ -1900,13 +1900,25 @@ export default function SkyhookSalvageGame() {
                         <div ref={(el) => { hudRef.current.storm = el }} style={{ height: '100%', width: '12%', borderRadius: 3, background: '#59d7e6' }} />
                     </div>
                 </div>
+                {/* gap 4 of #8307: the centre column was six visual lines with
+                    three pixels between them — the pay table broke mid-token
+                    ("SET-" / "DOWN") and the live winch order sat flush under
+                    it. The pay table is reference ink: it gets its own breath
+                    below the counter, tighter tracking so it holds one line at
+                    common widths, and — where it must wrap — wraps only at the
+                    · separators. The live lines below get a hair more room so
+                    reference and order read as two groups, not one pile. */}
                 <div style={{ textAlign: 'center', color: '#e8f2f7', fontSize: 13, letterSpacing: 1.5, flex: 1, minWidth: 0 }}>
                     <div ref={(el) => { hudRef.current.wrecks = el }}>WRECKS 0/5</div>
-                    <div style={{ color: '#ffd9a0', fontSize: narrowUI ? 9 : 10, marginTop: 3 }}>
-                        +{SURVEY_PAY} SURVEY · +{RIG_PAY} SET-DOWN · +{AREA_PAY}×AREA CLEAR
+                    <div style={{ color: '#ffd9a0', fontSize: narrowUI ? 9 : 10, letterSpacing: 0.5, marginTop: 5, lineHeight: 1.45 }}>
+                        <span style={{ whiteSpace: 'nowrap' }}>+{SURVEY_PAY} SURVEY</span>
+                        {' · '}
+                        <span style={{ whiteSpace: 'nowrap' }}>+{RIG_PAY} SET-DOWN</span>
+                        {' · '}
+                        <span style={{ whiteSpace: 'nowrap' }}>+{AREA_PAY}×AREA CLEAR</span>
                     </div>
-                    <div ref={(el) => { hudRef.current.winch = el }} style={{ color: '#5f7683', fontSize: 11, marginTop: 3, whiteSpace: 'normal', lineHeight: 1.35 }}>WINCH STOWED</div>
-                    <div ref={(el) => { hudRef.current.carry = el }} style={{ color: '#8fa8b5', fontSize: narrowUI ? 8 : 10, marginTop: 2, whiteSpace: 'normal', lineHeight: 1.3, letterSpacing: 0.8, opacity: 0, transition: 'opacity 120ms' }}></div>
+                    <div ref={(el) => { hudRef.current.winch = el }} style={{ color: '#5f7683', fontSize: 11, marginTop: 7, whiteSpace: 'normal', lineHeight: 1.35 }}>WINCH STOWED</div>
+                    <div ref={(el) => { hudRef.current.carry = el }} style={{ color: '#8fa8b5', fontSize: narrowUI ? 8 : 10, marginTop: 3, whiteSpace: 'normal', lineHeight: 1.3, letterSpacing: 0.8, opacity: 0, transition: 'opacity 120ms' }}></div>
                 </div>
                 <div style={{ textAlign: 'right', color: '#8fa8b5', fontSize: 11, letterSpacing: 1, whiteSpace: 'nowrap', flex: '0 0 auto', minWidth: narrowUI ? 82 : 120 }}>
                     <div ref={(el) => { hudRef.current.score = el }} style={{ color: '#e8f2f7', fontSize: narrowUI ? 11 : 13, fontWeight: 700, letterSpacing: 2, marginBottom: 2 }}>SCORE 0</div>
