@@ -286,7 +286,23 @@ void main() {
   vec2 rgrad = vec2(
     0.85 * cos(ra) + 0.93 * cos(rb) + 1.06 * cos(rc),
     0.55 * cos(ra) - 0.69 * cos(rb) + 1.06 * cos(rc));
-  float ripK = 0.14 * clamp(1.0 - length(uCam - vWorld) / 150.0, 0.0, 1.0) * (1.0 - uStorm * 0.35);
+  // #8470 — distance-domain corduroy breaker. The Gerstner sum is plane waves:
+  // their crest lines are regular, and past ~40 m the foam and crest glow repeat
+  // on that rhythm until, at chase-cam distance, the sea reads as corduroy rows
+  // (README slot-d honest gap 1). A coarse two-octave value-noise field
+  // (cells ~110/48 m — longer than the swell's own wavelengths, so it never
+  // aliases) on a second wind axis gates the ripple tilt and the crest terms
+  // with DISTANCE only: bk is 0 inside 40 m, so the kicker the player has to
+  // read is untouched, and by 160 m the far field breaks into irregular patches
+  // instead of full rows. Intensity only — heights, the analytic gradient and
+  // the ridden table are unchanged, and no new uniform.
+  float bd = length(uCam - vWorld);
+  float bk = clamp((bd - 40.0) / 120.0, 0.0, 1.0);
+  vec2 bp1 = vWorld.xz * 0.009 + vec2(uT * 0.028, -uT * 0.016);
+  vec2 bp2 = vWorld.xz * 0.021 - vec2(uT * 0.045, uT * 0.030);
+  float bN = gNoise(bp1) * 0.60 + gNoise(bp2 + 11.3) * 0.40;
+  float swellBreak = 1.0 - bk * 0.58 * (1.0 - smoothstep(0.34, 0.72, bN));
+  float ripK = 0.14 * clamp(1.0 - length(uCam - vWorld) / 150.0, 0.0, 1.0) * (1.0 - uStorm * 0.35) * swellBreak;
   n = normalize(n + vec3(-rgrad.x, 0.0, -rgrad.y) * ripK);
   vec3 v = normalize(uCam - vWorld);
   float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
@@ -324,7 +340,7 @@ void main() {
   col += uSunCol * (spec * (0.22 + 1.70 * sparkle) + sheen * 0.30) * (1.0 - uStorm * 0.8);
   // crest subsurface glow — teal-green at thin crest tops, under the foam;
   // the bruised storm sea swallows it, glitter and glow both fade with weather
-  float crestGlow = smoothstep(0.62 - uStorm * 0.10, 1.30, vH);
+  float crestGlow = smoothstep(0.62 - uStorm * 0.10, 1.30, vH) * swellBreak;
   col += vec3(0.16, 0.46, 0.42) * crestGlow * 0.38 * (1.0 - uStorm * 0.65);
   // foam rides crest tops (height) with a softened band + a gentle slope term;
   // storms foam harder — crests must read white so the next kicker is visible.
@@ -334,7 +350,7 @@ void main() {
   // race speed. The gate still drops with weather — kicker tops must read —
   // but the slope term barely grows: in a storm the spray lives on the crests,
   // not on every face, and the sea body keeps its slate between them.
-  float crest = smoothstep(0.95 - uStorm * 0.30, 1.42 - uStorm * 0.25, vH);
+  float crest = smoothstep(0.95 - uStorm * 0.30, 1.42 - uStorm * 0.25, vH) * swellBreak;
   float face = smoothstep(0.30, 0.60, 1.0 - n.y);
   float foam = clamp(crest * 0.85 + face * (0.22 + uStorm * 0.08), 0.0, 1.0);
   // #6016 — wind-ripple whitecaps: thin streaks where a chop crest rides a
@@ -360,7 +376,7 @@ void main() {
   float sC = 5.3 * (sp.x + sp.y) - uT * 4.4 + 4.2;
   float sH = 0.5 * sin(sA) + 0.3 * sin(sB) + 0.2 * sin(sC);
   float cap = smoothstep(0.60, 0.88, sH) * smoothstep(0.15, 0.60, vH) * (0.55 - uStorm * 0.25);
-  cap *= clamp(1.0 - length(uCam - vWorld) / 170.0, 0.0, 1.0);
+  cap *= clamp(1.0 - length(uCam - vWorld) / 170.0, 0.0, 1.0) * swellBreak; // #8470: far streaks break with the field
   foam = clamp(foam + cap, 0.0, 1.0);
   float tw = 0.85 + 0.15 * sin(vWorld.x * 7.3 + vWorld.z * 5.1 + uT * 9.0);
   // #3329 — BEAT cue: where the two crossing seas stack ABOVE both swells a
