@@ -119,6 +119,14 @@ export const isOpenIssue = (i) => i.state === 'open' && !i.pull_request
 // parked issue is Jon's ball or a declared breaker, never claimable shelf.
 export const parked = (i) => has(i, 'needs-approval') || has(i, 'waiting-jon') || has(i, 'question') || has(i, 'stalled')
     || has(i, 'parked') || String(i.title || '').startsWith('STALLED:')
+// #8295: the SHELF predicate — an issue a squad lane can actually CLAIM: not
+// held (`building`/`building-qa`) and not parked. Callers feed it OPEN,
+// non-PR issues (both readers query state=open and drop PRs — squadgate's TSV
+// rows carry no state field). squadgate counts the squad's shelf with it
+// (#8257 made the count shared with the planner); the director's replan-due
+// rule counts it too (`passState` in lib/squadplan.mjs): one predicate, three
+// readers — gate, ladder and director never disagree about what is claimable.
+export const shelfOpen = (i) => !has(i, 'building') && !has(i, 'building-qa') && !parked(i)
 const qaHeld = (i) => has(i, 'building-qa')
 // #6178: the QA lane files its own feedback items titled "QA — <GAME>: …"
 // (the warden's triage uses the same QA* title discriminator). Those stay

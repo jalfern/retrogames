@@ -128,6 +128,42 @@ export function checkSliceInvariants(slices) {
     return violations;
 }
 
+// ---------- pass timing + the hat (#7806, #8295) ----------
+// Moved out of director.mjs so squadgate shares the SAME laws at claim time —
+// gate and engine must never disagree about due-ness or the hat. One director
+// at a time: `begin` writes squad.json's `directing` lock; a lock older than
+// this is a dead session's hat and may be taken over — the same shape as the
+// liveness namespace's timeouts, sized to a replan scale.
+export const DIRECT_LOCK_MS = 2 * 3600 * 1000;
+
+// When is the next replan due? Shared by status/begin/pulse (#7806 done-when)
+// and by squadgate's fallback wait (#8295). #8295: a replan is due when the
+// CLOCK says so OR when the shelf runs low — `unheld` open, claimable squad
+// slices (the shelfOpen predicate from lib/lanes.mjs, fed by the caller)
+// fewer than the squad's lanes. A fast lane draining the shelf must not wait
+// hours for the clock; `unheld: null` (the count is unknown) keeps the clock
+// rule alone.
+export function passState(squad, { unheld = null, now = Date.now() } = {}) {
+    let clockDue = true;
+    let next = null;
+    if (squad.lastPass) {
+        next = new Date(new Date(squad.lastPass).getTime() + (squad.replanHours || 4) * 3600 * 1000);
+        clockDue = now >= next.getTime();
+    }
+    const lanes = (squad.lanes || []).length;
+    const shelfDue = unheld != null && lanes > 0 && unheld < lanes;
+    return { due: clockDue || shelfDue, next, clockDue, shelfDue, unheld, lanes };
+}
+
+// The lane holding the hat right now, or null (a stale lock is no one's).
+export function directorOf(squad, now = Date.now()) {
+    const d = squad && squad.directing;
+    if (!d || !d.lane) return null;
+    const at = new Date(d.at).getTime();
+    if (!Number.isFinite(at) || now - at >= DIRECT_LOCK_MS) return null;
+    return d.lane;
+}
+
 // ---------- the plan file ----------
 export const PLAN_SECTIONS = ['## Goal', '## Gap list', '## Lanes', '## Breadth'];
 

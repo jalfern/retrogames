@@ -803,6 +803,13 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
                 if [[ -n "$sq_game" ]]; then
                     sq_pulse=$(node "$REPO/scripts/director.mjs" pulse --game "$sq_game" 2>/dev/null || true)
                     if [[ -n "$sq_pulse" ]]; then log "$sq_pulse"; fi
+                    # #8295: the shelf rule's trigger — a replan DUE (clock OR
+                    # low shelf) with nobody holding the hat means the next free
+                    # squad lane runs the director pass. Diagnostic only: the
+                    # pulse above stands alone if this never matches.
+                    if grep -q 'replan DUE' <<< "$sq_pulse" && grep -q 'director=none' <<< "$sq_pulse"; then
+                        log "squad-replan: ${sq_game} — DUE with no hat; the next free squad lane runs the director pass"
+                    fi
                 fi
                 # #7941 item 2: the critic seat's trigger — label the squad's
                 # visible slice PRs and kick the seat when no trusted verdict
