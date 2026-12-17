@@ -35,6 +35,7 @@ import { makeDemo, demoInput } from '../src/games/PrinceOfPersiaEx/planner.js'
 import { makeAnim, stepAnim, sampleClip, CLIPS, JOINTS } from '../src/games/PrinceOfPersiaEx/anim.js'
 import { LEVELS, LEVEL_COUNT, ROOM_W, parse } from '../src/games/PrinceOfPersiaEx/levels.js'
 import { trackFor, stepFor, PRESSURE_MIN, PRESSURE_RISER, FINAL_MIN, FINAL_RISER, duelHold, DUEL_DUCK, DUEL_CUES, DUEL_HELD } from '../src/games/PrinceOfPersiaEx/music.js'
+import { makeCloth, stepCloth, topPinned, COLS, ROWS, BAND_H, restWidth } from '../src/games/PrinceOfPersiaEx/cloth.js'
 import { MUSIC } from '../src/utils/AudioController.js'
 
 let pass = 0, fail = 0
@@ -2419,6 +2420,45 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
             `sawFlip=${sawFlip} taken=${pot.taken} ticks=${t}`)
         ok('the brain clears the turned-over court unhit',
             g.status === 'clear' && g.p.hp === CFG.startHP, `status=${g.status} hp=${g.p.hp}`)
+    }
+    // ---- #7573: the banner cloth — simulated, not posed ----------------------
+    {
+        const ax = 100, ay = 50
+        const c1 = makeCloth(ax, ay, 2.6)
+        const c2 = makeCloth(ax, ay, 2.6)
+        for (let t = 0; t < 300; t++) { stepCloth(c1, t); stepCloth(c2, t) }
+        ok('the cloth is deterministic — same phase, same hour, same cloth',
+            c1.pts.every((p, i) => p.x === c2.pts[i].x && p.y === c2.pts[i].y))
+        ok('the rod holds — the top row never leaves it', topPinned(c1, ax, ay))
+        const hem = []
+        for (let c = 0; c < COLS; c++) hem.push(c1.pts[(ROWS - 1) * COLS + c].x)
+        const swing = Math.max(...hem.map((x) => Math.abs(x - ax)))
+        const spread = Math.max(...hem) - Math.min(...hem)
+        ok('the hem billows — the free end moves more than a breath off the rod line',
+            swing > 3, `swing=${swing.toFixed(2)}`)
+        ok('the hem flutters unevenly — the columns do not sway as one',
+            spread > 1, `spread=${spread.toFixed(2)}`)
+        let finite = true, box = 0
+        for (const p of c1.pts) {
+            if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) finite = false
+            if (p.y < ay - 1 || p.y > ay + ROWS * BAND_H + 30 ||
+                Math.abs(p.x - ax) > 40) box = 999
+        }
+        ok('the cloth stays in its box — no drift, no explosion', finite && box < 999)
+        let worst = 0, slack = 1
+        for (let r = 0; r < ROWS; r++) {
+            const w = restWidth(r) / (COLS - 1)
+            for (let c = 0; c + 1 < COLS; c++) {
+                const a = c1.pts[r * COLS + c], b = c1.pts[r * COLS + c + 1]
+                const d = Math.hypot(b.x - a.x, b.y - a.y)
+                worst = Math.max(worst, Math.max(0, d - w) / w)
+                slack = Math.min(slack, d / w)
+            }
+        }
+        ok('the weave holds — no link stretched past a fifth under 300 ticks of draft',
+            worst < 0.2, `worst=${(worst * 100).toFixed(1)}%`)
+        ok('the folds stay folds — the weave never collapses to a stack',
+            slack > 0.35, `slack=${(slack * 100).toFixed(0)}%`)
     }
 }
 
