@@ -1146,8 +1146,14 @@ const PILOTS = [
     {
         id: 'ssx', url: `${BASE}/ssx`, hook: '__ssxTest',
         async run(page, rep) {
-            await key(page, 'Space')                       // attract -> race (count)
-            await page.waitForTimeout(500)
+            // #8155 (#8002 item 4): a start from attract rides through the
+            // character select — Space leaves attract, Space confirms the seat
+            // (the default seat is always unlocked, so no refusal), then Y
+            // starts the watcher once the run is under way.
+            await key(page, 'Space')                       // attract -> select
+            await page.waitForTimeout(400)
+            await key(page, 'Space')                       // select -> play (confirm seat)
+            await page.waitForTimeout(400)
             await key(page, 'KeyY')
             rep.check('SSX: Y starts the watcher', await page.evaluate(() => window.__ssxTest.watching()))
             rep.check('SSX: handoff blip at start',
