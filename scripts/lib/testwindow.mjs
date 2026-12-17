@@ -166,6 +166,7 @@ export function recordFor(w, extra = {}) {
         verdict: extra.verdict || 'restored',
         restoreAttempts: w.restoreAttempts || 0,
         restoreError: w.restoreError || null,
+        depthBaseline: w.depthBaseline || null,
         notes: extra.notes || '',
         source: extra.source || '',
         ...extra.record,

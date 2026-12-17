@@ -14,6 +14,11 @@
 //                             applies, holds to the timebox, restores on trap)
 //   testwindow out [--shell|--json]   (readers: which lanes are out)
 //   testwindow history [-n N]
+//   testwindow measure <machine> [--days N] [--experiment <id>] [--json]
+//                             (measurement at real depth: the lanes' own
+//                             recorded prompt peaks — #8348 "Measure at the
+//                             depth the lanes really run"; lib/testwindow-
+//                             measure.mjs is the pure core)
 //
 // State: /tmp/forge/testwindows-state.json (runtime, never committed);
 // records append to /tmp/forge/testwindow-records.jsonl. Registry (machines,
@@ -38,6 +43,7 @@ import {
     runnerLost, sessionCompletedAfter, recordFor,
     loadState, saveState, appendRecord,
 } from './lib/testwindow.mjs'
+import { measureMachine, measureLines, DEPTH_LOG_DEFAULT } from './lib/testwindow-measure.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const argv = process.argv.slice(2)
@@ -51,6 +57,9 @@ const nowSec = () => Math.floor(Date.now() / 1000)
 const reg = JSON.parse(readFileSync(REG, 'utf8'))
 const statePath = has('--state') ? arg('--state') : (reg.stateFile || '/tmp/forge/testwindows-state.json')
 const recordPath = has('--record') ? arg('--record') : (reg.recordFile || '/tmp/forge/testwindow-records.jsonl')
+// The depth.mjs contract: --depth-log overrides, then DEPTH_LOG, then the
+// same default depth.mjs itself reads (lib/testwindow-measure.mjs pins it).
+const depthLogPath = arg('--depth-log', process.env.DEPTH_LOG || DEPTH_LOG_DEFAULT)
 
 // --- small IO helpers ---------------------------------------------------------
 const sh = (script) => execFileSync('/bin/zsh', ['-c', script], { encoding: 'utf8', timeout: 120000 })
@@ -187,9 +196,17 @@ function start() {
         process.exit(1)
     }
     const verdict = fitVerdict(probe, e, m)
+    // Measurement at real depth (#8348): the machine's lanes' own recorded
+    // prompt peaks — the record's "numbers before" and the confirmation
+    // input for the experiment's declared promptDepthGb. Fail-open: a depth
+    // log that cannot be read annotates honest-empty, it never blocks.
+    let baseline = null
+    try { baseline = measureMachine(depthLogPath, reg, machineId, { days: 1, experiment: e }) }
+    catch (err) { baseline = { machine: machineId, error: String(err.message || err).slice(0, 120) } }
     if (has('--dry')) {
         console.log(`DRY: ${machineId} / ${expId} — needs ${verdict.needsGb.toFixed(1)} GB (model ${probe.modelGb} + depth ${e.promptDepthGb}), avail ${probe.availGb} GB, swap ${probe.swapUsedGb} GB, ceiling ${probe.serverCapGb} GB`)
         console.log(verdict.fit ? 'DRY: FITS — the window would start' : `DRY: DOES NOT FIT — ${verdict.reasons.join('; ')}`)
+        if (baseline && !baseline.error) for (const line of measureLines(baseline)) console.log(line)
         process.exit(verdict.fit ? 0 : 1)
     }
     if (!verdict.fit) { console.log(`REFUSED: the experiment does not fit ${machineId} — ${verdict.reasons.join('; ')} (item 4)`); process.exit(1) }
@@ -205,6 +222,7 @@ function start() {
         untilSec: nowSec() + minutes * 60,
         phase: 'draining',
         outLanes: lanesOfMachine(reg, machineId),
+        depthBaseline: baseline,
         runnerPid: null,
         restoreAttempts: 0,
         killedMidway: false,
@@ -470,6 +488,24 @@ function history() {
     }
 }
 
+// --- measure: real depth for one machine's lanes (#8348 What runs inside) ------
+function measure() {
+    const machineId = argv[1]
+    if (!machineId) { console.log('usage: testwindow measure <machine> [--days N] [--experiment <id>] [--json] [--depth-log path]'); process.exit(2) }
+    if (!machineOf(reg, machineId)) { console.log(`REFUSED: unknown machine "${machineId}" — the registry names ${reg.machines.map((m) => m.id).join(', ')}`); process.exit(2) }
+    let exp = null
+    const expId = arg('--experiment')
+    if (expId) {
+        exp = expOf(reg, expId)
+        if (!exp) { console.log(`REFUSED: unknown experiment "${expId}" — the shelf holds ${reg.experiments.map((e) => e.id).join(', ')}`); process.exit(2) }
+        if (exp.machine !== machineId) { console.log(`REFUSED: experiment "${expId}" belongs to ${exp.machine}, not ${machineId} — measurement follows the same one-change-per-machine law`) ; process.exit(2) }
+    }
+    const days = Number(arg('--days', 1))
+    const m = measureMachine(depthLogPath, reg, machineId, { days: days > 0 ? days : 1, experiment: exp })
+    if (has('--json')) { console.log(JSON.stringify(m)); return }
+    for (const line of measureLines(m)) console.log(line)
+}
+
 if (cmd === 'start') start()
 else if (cmd === 'runner') runner()
 else if (cmd === 'tick') tick()
@@ -477,4 +513,5 @@ else if (cmd === 'status') status()
 else if (cmd === 'end') end()
 else if (cmd === 'out') out()
 else if (cmd === 'history') history()
-else { console.log('usage: testwindow start <machine> --experiment <id> [--minutes N] [--dry] | status | end <machine> | tick | out [--shell|--json] | history [-n N]'); process.exit(2) }
+else if (cmd === 'measure') measure()
+else { console.log('usage: testwindow start <machine> --experiment <id> [--minutes N] [--dry] | status | end <machine> | tick | out [--shell|--json] | history [-n N] | measure <machine> [--days N] [--experiment <id>] [--json]'); process.exit(2) }
