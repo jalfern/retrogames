@@ -60,33 +60,97 @@ function canvasTex(w, h, draw) {
     return t
 }
 
-// The storm decks (slice 4): a soft radial mass, white so the material can
-// tint it PALETTE.cell — and lerp it toward the bolt's white when a system
-// crackles from inside. Edges fade to nothing so the deck has no rim.
+// The storm decks (slice 4, gap 2 of #8307): a layered puff mass, not one
+// radial blob. Seeded cumulus puffs composite into an uneven core with soft
+// shoulders, then a destination-in radial fade guarantees the deck edge dies
+// to nothing — puffy inside, rimless outside. White so the material can tint
+// it PALETTE.cell, and lerp toward the bolt's white when a system crackles.
 export function cloudTexture() {
-    return canvasTex(128, 128, (g, w, h) => {
-        const grad = g.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2)
-        grad.addColorStop(0, 'rgba(255,255,255,0.95)')
-        grad.addColorStop(0.5, 'rgba(255,255,255,0.72)')
-        grad.addColorStop(0.8, 'rgba(255,255,255,0.28)')
-        grad.addColorStop(1, 'rgba(255,255,255,0)')
-        g.fillStyle = grad
+    return canvasTex(256, 256, (g, w, h) => {
+        const rng = mulberry32(0xc10d)
+        // the puff field: a dense core, shoulders that break the circle
+        const puffs = 22
+        for (let i = 0; i < puffs; i++) {
+            // clustered around the middle, spread grows toward the rim
+            const a = rng() * Math.PI * 2
+            const rr = Math.pow(rng(), 0.62) * w * 0.30
+            const x = w / 2 + Math.cos(a) * rr
+            const y = h / 2 + Math.sin(a) * rr
+            const pr = w * (0.13 + rng() * 0.18) * (1 - rr / (w * 0.46))
+            if (pr < 4) continue
+            const grad = g.createRadialGradient(x, y, pr * 0.15, x, y, pr)
+            const core = 0.48 + rng() * 0.34
+            grad.addColorStop(0, `rgba(255,255,255,${core.toFixed(3)})`)
+            grad.addColorStop(0.62, `rgba(255,255,255,${(core * 0.62).toFixed(3)})`)
+            grad.addColorStop(1, 'rgba(255,255,255,0)')
+            g.fillStyle = grad
+            g.fillRect(x - pr, y - pr, pr * 2, pr * 2)
+        }
+        // a few brighter inner puffs — the mass has depth, not just a shape
+        for (let i = 0; i < 8; i++) {
+            const a = rng() * Math.PI * 2
+            const rr = rng() * w * 0.16
+            const x = w / 2 + Math.cos(a) * rr
+            const y = h / 2 + Math.sin(a) * rr
+            const pr = w * (0.07 + rng() * 0.10)
+            const grad = g.createRadialGradient(x, y, 1, x, y, pr)
+            grad.addColorStop(0, 'rgba(255,255,255,0.62)')
+            grad.addColorStop(1, 'rgba(255,255,255,0)')
+            g.fillStyle = grad
+            g.fillRect(x - pr, y - pr, pr * 2, pr * 2)
+        }
+        // the law of the deck: every alpha dies before the texture edge, so
+        // no matter how the puffs land there is no hard rim to see
+        g.globalCompositeOperation = 'destination-in'
+        const fade = g.createRadialGradient(w / 2, h / 2, w * 0.12, w / 2, h / 2, w * 0.5)
+        fade.addColorStop(0, 'rgba(0,0,0,1)')
+        fade.addColorStop(0.66, 'rgba(0,0,0,0.6)')
+        fade.addColorStop(1, 'rgba(0,0,0,0)')
+        g.fillStyle = fade
         g.fillRect(0, 0, w, h)
+        g.globalCompositeOperation = 'source-over'
     })
 }
 
-// The storm wall (slice 4): dense at the waterline, fading to nothing at the
-// deck — so the curtain reads as cloud mass, not a cylinder with a hard top
-// edge. Vertical linear gradient; v=0 is the bottom of the cylinder UVs.
+// The storm wall (slice 4, gap 2 of #8307): dense at the waterline, fading
+// to nothing at the deck — so the curtain reads as cloud mass, not a cylinder
+// with a hard top edge. The vertical grade carries that; seeded horizontal
+// billows break the uniform stripe so the column has weather in it. Every
+// streak is drawn three times (x-w, x, x+w) so the cylinder seam stays
+// watertight. v=0 is the bottom of the cylinder UVs.
 export function wallTexture() {
-    return canvasTex(16, 128, (g, w, h) => {
+    return canvasTex(128, 128, (g, w, h) => {
+        const rng = mulberry32(0xa110)
         const grad = g.createLinearGradient(0, h, 0, 0) // canvas y is flipped: bottom of texture = v 0
-        grad.addColorStop(0, 'rgba(255,255,255,0.9)')
-        grad.addColorStop(0.45, 'rgba(255,255,255,0.55)')
-        grad.addColorStop(0.8, 'rgba(255,255,255,0.18)')
+        grad.addColorStop(0, 'rgba(255,255,255,0.95)')
+        grad.addColorStop(0.45, 'rgba(255,255,255,0.72)')
+        grad.addColorStop(0.8, 'rgba(255,255,255,0.30)')
         grad.addColorStop(1, 'rgba(255,255,255,0)')
         g.fillStyle = grad
         g.fillRect(0, 0, w, h)
+        // billows: soft vertical streaks of thicker cloud, brighter where the
+        // mass piles up. Bright-only — the streaks add alpha, never darken the
+        // tint, so the curtain keeps its moonlit grey and the shader's rim
+        // (which keys off texel thinness) is not muddied by dark gaps.
+        for (let i = 0; i < 16; i++) {
+            const x = rng() * w
+            const y = h * (0.15 + rng() * 0.6)
+            const rw = w * (0.05 + rng() * 0.09)
+            const rh = h * (0.10 + rng() * 0.16)
+            const a = 0.12 + rng() * 0.16
+            for (const dx of [-w, 0, w]) {
+                const rg = g.createRadialGradient(x + dx, y, 1, x + dx, y, Math.max(rw, rh))
+                rg.addColorStop(0, `rgba(255,255,255,${a.toFixed(3)})`)
+                rg.addColorStop(1, 'rgba(255,255,255,0)')
+                g.fillStyle = rg
+                // squash into a streak: scale y around the centre
+                g.save()
+                g.translate(x + dx, y)
+                g.scale(rw / Math.max(rw, rh), rh / Math.max(rw, rh))
+                g.fillRect(-Math.max(rw, rh), -Math.max(rw, rh), Math.max(rw, rh) * 2, Math.max(rw, rh) * 2)
+                g.restore()
+            }
+        }
     })
 }
 
@@ -134,6 +198,79 @@ export function stormCurtainGeometry(seed = 1) {
     }
     pos.needsUpdate = true
     return geo
+}
+
+// The cloud material (gap 2 of #8307): the old MeshBasicMaterial could only
+// tint a flat silhouette. This shades the same texture with a moon rim — the
+// side of the mass facing the moon catches PALETTE.moon silver, weighted to
+// the thin/torn parts of the texture so the light rides the silhouette
+// instead of washing the slab — and obeys the slice-7 moonDim law through a
+// SHARED uniform object (one .value write dims every deck and wall together,
+// with the sky disc and the sea's silver edge). No fog: these are masses
+// against the sky, as before.
+export function buildCloudMaterial(map, moonDimUniform) {
+    return new THREE.ShaderMaterial({
+        uniforms: {
+            uMap: { value: map },
+            uTint: { value: new THREE.Color(0xffffff) },
+            uOpacity: { value: 0.5 },
+            uRimCol: { value: new THREE.Color(PALETTE.moon) },
+            uMoonXZ: { value: new THREE.Vector2(MOON_DIR.x, MOON_DIR.z).normalize() },
+            uMoonDim: moonDimUniform,   // shared by reference — never cloned
+        },
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false,
+        vertexShader: `
+            varying vec2 vUv;
+            varying vec3 vLocal;
+            void main() {
+                vUv = uv;
+                vLocal = position;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `,
+        fragmentShader: `
+            uniform sampler2D uMap;
+            uniform vec3 uTint;
+            uniform float uOpacity;
+            uniform vec3 uRimCol;
+            uniform vec2 uMoonXZ;
+            uniform float uMoonDim;
+            varying vec2 vUv;
+            varying vec3 vLocal;
+            void main() {
+                vec4 tex = texture2D(uMap, vUv);
+                float a = tex.a * uOpacity;
+                if (a < 0.004) discard;
+                // Which side of the mass faces the moon, from its OWN radial
+                // direction: view-independent, so the lit side is the moon's
+                // side from every angle and both faces of the sheet agree.
+                float rl = length(vLocal.xz);
+                vec2 dir = rl > 0.001 ? vLocal.xz / rl : vec2(0.0);
+                float md = dot(dir, uMoonXZ) * 0.5 + 0.5;
+                // Silver lives ONLY on the torn fringe: a linear thin term
+                // still lit the dense core (tex.a 0.5-0.8) at ~0.5 weight and
+                // the whole moon-side face washed into a fog veil. The
+                // smoothstep floors the core at zero rim, so the mass keeps
+                // its charcoal tint and the silver reads as a rim on the
+                // crown and shoulders. The gain must survive the blend
+                // (src*a) at the low alpha of the fringe to be seen.
+                float thin = smoothstep(0.45, 0.95, 1.0 - tex.a);
+                float rim = pow(md, 2.0) * thin;
+                rim *= 1.0 - uMoonDim * 0.85;   // slice 7: the systems' shadow
+                // Moonlight on the MASS, not only on its fringe: a 1px silver
+                // line dies in the fade shoulder at any real distance. The md
+                // fan mixes the core from charcoal (anti-moon side) to a
+                // silver-grey lit face, so the deck reads as a mass with a lit
+                // side and a dark side; the fringe rim still sparks the crown.
+                vec3 col = mix(uTint, uTint + uRimCol * 0.35, md) * tex.rgb
+                         + uRimCol * (rim * 1.6);
+                gl_FragColor = vec4(col, a);
+            }
+        `,
+    })
 }
 
 // The envelope: weathered fabric panels, weld rings, rivets, rust weeps and
