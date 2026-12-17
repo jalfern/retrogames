@@ -713,6 +713,16 @@ const ArmorOptionalGame = () => {
                 // the gate's edge and let the LIVE loop resolve the race (the
                 // same discipline the drain hook keeps for the curtain)
                 p2warp: () => { if (twoP && p2G) { p2G.k.x = CFG.EXIT_X - 8; return true } return false },
+                // slice 32: the second arena's harness shortcuts — seat the
+                // knight at the seal (the same discipline p2warp keeps) and
+                // set the act, so the browser drive can photograph BOTH
+                // arenas without walking the march. The seat is EXIT_X exactly
+                // (armorcheck's atGate): the spiker loop runs before the gate
+                // check inside step(), so a short grace covers the one tick
+                // between seat and seal — after the seal the watch holds its
+                // breath and the fight's own laws keep the knight safe.
+                warpGate: () => { if (gs && gs.phase === 'play') { gs.k.x = CFG.EXIT_X; gs.k.grace = 24; return true } return false },
+                setAct: (n) => { if (gs) { gs.loop = n >>> 0; return true } return false },
                 raceResult: () => raceRes,
                 notch,
                 // slice 2's knobs: ring a bell through the sim's own laws, or
@@ -801,7 +811,8 @@ const ArmorOptionalGame = () => {
                     { label: 'GIVE: SPREAD', run: () => { if (!gs) return 'no run'; grantPower(gs, 'spread'); return 'the fan rides every throw' } },
                     { label: 'GIVE: SHIELD', run: () => { if (!gs) return 'no run'; grantPower(gs, 'shield'); return 'the next hit is somebody else\'s' } },
                     { label: 'GIVE: HOLY LIGHT', run: () => { if (!gs) return 'no run'; grantPower(gs, 'inv'); return 'nothing lands for six seconds' } },
-                    { label: 'WARP: GATE', run: () => { if (gs) { gs.k.x = CFG.EXIT_X - 8; return 'at the gate' } return 'no run' } },
+                    { label: 'WARP: GATE', run: () => { if (gs) { gs.k.x = CFG.EXIT_X; return 'at the gate' } return 'no run' } },
+                    { label: 'ACT: NEXT', run: () => { if (gs) { gs.loop++; return `act ${gs.loop + 1}` } return 'no run' } },
                     { label: 'P2: WARP TO GATE', run: () => { if (twoP && p2G) { p2G.k.x = CFG.EXIT_X - 8; return 'P2 at the gate' } return 'no two-player run' } },
                     { label: 'PLANNER ×60', run: () => { if (!gs) return 'no run'; for (let i = 0; i < 60; i++) step(gs, plan(gs)); return `tick ${gs.tick}` } },
                 ],
