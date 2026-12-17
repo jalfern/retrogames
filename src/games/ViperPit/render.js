@@ -108,8 +108,13 @@ function fenceTex() {
 export function buildFighter(def) {
     const c = def.color, b = def.build
     const H = b.h, B = b.bulk
-    const skin = std(c.skin, { rough: 0.55, emissive: 0x140c06, ei: 0.55 }), top = std(c.top, { rough: 0.8, emissive: 0x090a12, ei: 0.5 })
-    const pants = std(c.pants, { rough: 0.85, emissive: 0x08070c, ei: 0.5 }), hair = std(c.hair, { emissive: 0x08070c, ei: 0.5 })
+    // Light story (#8305): the pit's clay look came from a flat emissive floor
+    // under a sky-heavy hemisphere — every surface carried the same constant
+    // glow, so the key and rim had nothing to model against. Lower the floor
+    // and tighten roughness so skin and cloth take a specular sheen, and let
+    // the stage key/rim do the modeling (createScene / buildStage).
+    const skin = std(c.skin, { rough: 0.42, emissive: 0x140c06, ei: 0.35 }), top = std(c.top, { rough: 0.62, emissive: 0x090a12, ei: 0.32 })
+    const pants = std(c.pants, { rough: 0.72, emissive: 0x08070c, ei: 0.32 }), hair = std(c.hair, { emissive: 0x08070c, ei: 0.32 })
     const accent = std(c.accent, { rough: 0.35, metal: b.gear === 'chain' ? 0.7 : 0.15, emissive: c.accent, ei: 0.38 })
     const dark = std(0x14161c, { rough: 0.9 })
 
@@ -719,7 +724,7 @@ export function buildStage(scene, stage) {
     // Per-stage key/rim/fog: the stage data always carried these but the pit
     // scene never read them — every pit lit the fighters as silhouettes. These
     // lights ride the stage group, so a stage rebuild retires them whole.
-    const key = new THREE.DirectionalLight(stage.key, stage.keyI * 2.3)
+    const key = new THREE.DirectionalLight(stage.key, stage.keyI * 2.7)
     key.position.set(4.5, 7.5, 6.5)
     grp.add(key)
     const rim = new THREE.DirectionalLight(stage.rim, 1.7)
@@ -740,15 +745,19 @@ export function createScene(canvas) {
     const cam = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 120)
     cam.position.set(0, 2.4, 13)
 
-    scene.add(new THREE.HemisphereLight(0x4a5468, 0x1a1408, 1.55))
+    // Light story (#8305): the hemisphere was carrying the frame at 1.55 — a
+    // flat sky-ground wash that reads as clay on every surface. Drop it, keep
+    // the camera fill lower, and push the rim so the fighters' edges carry the
+    // separation the pit's darkness used to eat. Draw-side only.
+    scene.add(new THREE.HemisphereLight(0x4a5468, 0x1a1408, 1.15))
     // Camera-side soft fill — lifts the camera-side faces (the backs we see)
     // out of the dark so the fighters read as objects, not silhouettes.
-    const fill = new THREE.DirectionalLight(0xd6ecff, 1.05)
+    const fill = new THREE.DirectionalLight(0xd6ecff, 0.9)
     fill.position.set(0, 2.6, 9)
     scene.add(fill)
     // Rim edge from behind — separates the fighters' backs off the dark pit.
     // Draw-side only.
-    const rim = new THREE.DirectionalLight(0x9fd8e8, 1.15)
+    const rim = new THREE.DirectionalLight(0x9fd8e8, 1.7)
     rim.position.set(-2.8, 2.1, -4)
     scene.add(rim)
 
