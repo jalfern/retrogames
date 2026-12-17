@@ -57,6 +57,18 @@ not from its siblings:
   batch (the look page's standing ban), nor like the Vigil Hall with a boss
   pasted in — it is darker, windowless, and lit only by curse and crown.
 
+### Stage-6 addendum — the throne room's own stone (#8127, revises the page, reason: the sameness pass)
+
+- **A fourth masonry.** The slice-6 page hung the Vigil Hall's brick under an
+  ash wash and the room read as that hall with the lights lowered; the sameness
+  pass (docs/ART.md Rule 3) cut it its own stone instead — great drafted
+  ashlar, joints two pixels deep with a violet cast in every shadow, still
+  under the ash wash. The alcove is a built relieving arch (voussoirs down
+  both haunches, one keystone with the curse's seam through it), the pillars
+  carry hung violet banners the Sovereign's fire burns against, and the floor
+  takes a violet cast with the curse's diamond inlay at the march. Draw-only:
+  no rule, control or difficulty moves.
+
 ### Slice-7 addendum — the clock room (revises the page, reason: a fourth, optional room)
 
 - **A fourth temperature: spent time.** The clock room is neither the warm
