@@ -88,9 +88,13 @@ export function parseSliceMeta(body) {
     return meta;
 }
 
-export function renderSliceMeta({ lane, quality, area, run = '' }) {
+export function renderSliceMeta({ lane, quality, area, run = '', evidence = '', check = '' }) {
     const runLine = run ? `\nrun: ${run}` : '';
-    return `<!-- squad-slice\nlane: ${lane}\nquality: ${quality}\narea: ${area}${runLine}\n-->`;
+    // #8342/#8459: the automated-evidence class — a DOM slice names the check
+    // that is its judgment instead of the canvas pair-leg it cannot show.
+    const evidenceLine = evidence ? `\nevidence: ${evidence}` : '';
+    const checkLine = check ? `\ncheck: ${check}` : '';
+    return `<!-- squad-slice\nlane: ${lane}\nquality: ${quality}\narea: ${area}${runLine}${evidenceLine}${checkLine}\n-->`;
 }
 
 export function sliceMetaErrors(meta) {
@@ -110,6 +114,16 @@ export function sliceMetaErrors(meta) {
         errs.push('meta: run missing — name the recorded run that shows the change (flat, rail, flip, ramp, line, or a stream a PR added) (#8294)');
     } else if (!/^[\w-]+$/.test(String(meta.run).trim())) {
         errs.push(`meta: run "${meta.run}" is not a run id (word chars and dash)`);
+    }
+    // #8342/#8459: the automated-evidence class. Optional — a slice without
+    // it is judged on the canvas pair-leg as today — but when named it must
+    // be the one class the gate knows, and it must name the check that runs.
+    if (meta.evidence != null && String(meta.evidence).trim() !== '') {
+        if (String(meta.evidence).trim().toLowerCase() !== 'automated') {
+            errs.push(`meta: evidence "${meta.evidence}" is not a known evidence class (only "automated" — #8342)`);
+        } else if (!meta.check || !/^[\w:-]+$/.test(String(meta.check).trim())) {
+            errs.push('meta: evidence automated needs `check: <npm alias>` — the automated check that proves the change is really there and reachable (#8342)');
+        }
     }
     return errs;
 }

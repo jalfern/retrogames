@@ -304,7 +304,18 @@ function cmdSlice(flags) {
     const run = need(flags, 'run');
     if (!/^[\w-]+$/.test(run)) die(`run "${run}" is not a run id (word chars and dash) — the recorder's runs are flat, rail, flip, ramp, line, or a stream a PR added`);
 
+    // #8342/#8459: the automated-evidence class is optional at filing — a DOM
+    // slice (menus, pad faces, lobby) whose delta the canvas recorder cannot
+    // see names the check that IS its judgment instead of the pair-leg.
+    const evidence = flags.evidence || '';
+    const check = flags.check || '';
+    if (evidence && String(evidence).trim().toLowerCase() !== 'automated') die(`evidence "${evidence}" is not a known evidence class (only "automated" — #8342)`);
+    if (check && !/^[\w:-]+$/.test(check)) die(`check "${check}" is not an npm alias shape (word chars, dash, colon)`);
+    if (!evidence && check) die('check needs evidence: automated — the class decides what the check proves (#8342)');
+
     const meta = { lane, quality, area, run };
+    if (evidence) meta.evidence = String(evidence).trim().toLowerCase();
+    if (check) meta.check = check;
     let body = flags['body-file'] && flags['body-file'] !== '-' ? readFileSync(flags['body-file'], 'utf8') : null;
     if (body == null) {
         body = `Squad slice for ${game} — one quality, one code area, something a player notices.\n\n`
@@ -314,7 +325,8 @@ function cmdSlice(flags) {
     if (existing) {
         const errs = sliceMetaErrors(existing);
         if (errs.length) die(`body meta block invalid: ${errs.join('; ')}`);
-        if (norm(existing.lane) !== norm(lane) || normalizeQuality(existing.quality) !== quality || normArea(existing.area) !== area || (existing.run || '') !== run) {
+        if (norm(existing.lane) !== norm(lane) || normalizeQuality(existing.quality) !== quality || normArea(existing.area) !== area || (existing.run || '') !== run
+            || (flags.evidence && String(existing.evidence || '').trim().toLowerCase() !== meta.evidence) || (flags.check && (existing.check || '') !== check)) {
             die('body meta block disagrees with the flags — the flags are the law');
         }
     } else {
@@ -343,7 +355,7 @@ function cmdSlice(flags) {
         ghEnsureLabel(label);
         number = ghCreateIssue({ title, body, labels: [label] });
     }
-    console.log(`SLICE #${number} filed — lane ${lane}, quality ${quality}, area ${area}, run ${run}`);
+    console.log(`SLICE #${number} filed — lane ${lane}, quality ${quality}, area ${area}, run ${run}${evidence ? `, evidence ${evidence} (${check})` : ''}`);
     return 0;
 }
 
@@ -753,7 +765,7 @@ switch (cmd) {
         console.error('usage: director.mjs <init|plan|slice|record|begin|end|pulse|status|context|saturate|sheet|dry-run> --game <slug> [flags]');
         console.error('  init       [--replan-hours N] [--goal-issue N] [--lanes a,b] [--critic-issue N] [--formed]');
         console.error('  plan       --body-file <f|->');
-        console.error('  slice      --lane <l> --quality <q> --area <a> --run <id> --title <t> [--body-file <f>] [--issues]');
+        console.error('  slice      --lane <l> --quality <q> --area <a> --run <id> --title <t> [--evidence automated --check <alias>] [--body-file <f>] [--issues]');
         console.error('  record');
         console.error('  begin      --lane <l>          (take the hat; refuses NOT-DUE or a held lock)');
         console.error('  end                                    (lift the hat without recording)');
