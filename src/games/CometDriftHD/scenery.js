@@ -189,7 +189,14 @@ export const SOLID_PROPS = ['barrier', 'tire_wall']
 // untouched. Pure data in, pure booleans out — index.jsx applies them to the
 // prop groups every tick, and the audit below pins both directions.
 export const CAM_CULL_MARGIN_PX = 50
+// Only the BIG structures cull (stands, pit buildings — footprint >= 100px
+// scaled): they are the ones whose back panel fills the frame, and their
+// cull reach starts 254px+ of lateral, beyond the certified line's widest
+// sand-skim (~216px). The thin line-side family (barrier/tire walls at
+// 250-252px) never culls: hiding them at the skim would pop mid-race.
+export const CULL_BIG_R = 100
 export const camCullHit = (cx, cz, c) => {
+    if (c.r < CULL_BIG_R) return false
     const dx = c.x - cx; const dz = c.z - cz
     const r = c.r + CAM_CULL_MARGIN_PX
     return dx * dx + dz * dz < r * r

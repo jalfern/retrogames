@@ -2358,6 +2358,25 @@ export default function CometDriftHD() {
                 }
                 return { culled, props, cam: [Math.round(camera.position.x / S), Math.round(camera.position.z / S)] }
             },
+            // #8285: seat the player kart at the run-off clamp (300px lateral,
+            // the sim's own ceiling) beside the nearest BIG structure, so the
+            // live cull gate is geometry, not a driving repro: the chase
+            // camera follows into the structure's footprint + margin and the
+            // law must cull it. Returns what it seated.
+            cullSeat: () => {
+                if (!propsPlan) return false
+                const big = propsPlan.filter((e) => (e.r || 60) * e.scale >= 100)
+                if (!big.length) return false
+                const e = big.reduce((a, b) => (a.off < b.off ? a : b))
+                const p = TRACK.pts[e.i % TRACK.N]
+                const ux = -Math.sin(p.a); const uy = Math.cos(p.a)
+                const k = g.karts[0]
+                k.x = p.x + ux * e.side * 300
+                k.y = p.y + uy * e.side * 300
+                k.a = p.a
+                k.v = 0
+                return { id: e.id, off: e.off, side: e.side }
+            },
             fx: () => {
                 const P = g.karts[0]
                 return { sparks: sparks.aliveCount, dust: dust.aliveCount, streaks: streaks.aliveCount, driftT: P.driftT, charge: Math.round(P.charge), boostT: P.boostT, spinT: P.spinT, shake: Math.round(shake * 10) / 10, v: P.v }

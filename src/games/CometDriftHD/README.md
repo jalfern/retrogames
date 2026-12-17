@@ -223,6 +223,7 @@ npm run cometdrifthdcheck -- --mutate-spin  # freezes the wheel-blur law, demand
 npm run cometdrifthdcheck -- --mutate-mapdock # folds the map dock back to the row
                                             # top (the pill covers the map), demands RED
 npm run cometdrifthdcheck -- --mutate-heal # disarms device-loss self-heal, demands RED
+npm run cometdrifthdcheck -- --mutate-cull # kills the near-camera law, demands RED
 npm run cometdrifthdcheck -- --mutate-bloom2d # refuge 2D bloom never paints, demands RED
 npm run cometdrifthdphonecheck    # #987 phone audit: navigator.gpu killed BEFORE page
                                   # scripts — AUTO fallback engages unpinned, refuge armed,
@@ -279,13 +280,17 @@ brain gate). See the GP README for the full seat design and mutant history.
   structure's back wall — half the frame an untextured grey back panel and
   a black roof band, and the road disappears (observed: a first-corner
   escape on SANDBANK's front straight). The 2D twin's scanline view never
-  loses the road. Fix: a near-camera law — each tick cull (hide) any
-  trackside prop whose footprint circle contains the chase camera plus a
-  margin, so the frame always keeps the road; the look everywhere else is
-  untouched. Gates: a Node law gate on the pure cull function, a browser
-  gate that drives a deterministic escape and reads the cull probe (props
-  culled off-road, zero culled on the certified line), and `--mutate-cull`
-  — which must redden all of them.
+  loses the road. Fix: a near-camera law — each tick cull (hide) any BIG
+  trackside structure (footprint ≥ 100px scaled: stands, pit buildings —
+  the thin line-side family never culls, or the certified line's sand-skim
+  would pop mid-race) whose footprint circle contains the chase camera plus
+  a 50px margin, so the frame always keeps the road; the look everywhere
+  else is untouched. Gates: a Node law gate on the pure cull function
+  (escape culls, one px beyond stands, the 216px skim culls nothing),
+  source pins, a browser gate that seats the kart at the run-off clamp
+  beside the nearest structure and reads the cull probe (culled seated,
+  zero culled on the certified line), and `--mutate-cull` — which must
+  redden them.
 
 - **CLOSED (#7894):** the player's race feedback never fired — the shared
   sim names the player kart `COMET` (`PLAYER = { name: 'COMET' }`, every
