@@ -121,7 +121,7 @@ const RAW = [
             '..........T.............................',
             '........................................',
             '...........#....##......................',  // row 7: the thin lip (#8387) — one tile, open air under it
-            '.P...r..........###.........##...+....E.',
+            '.P...r..........###.........##~~~+....E.',  // row 8: the pool (#8396) — cols 30-32 water over the solid floor row; the step's fall and the leap both land soft
             '#############..########..###############',
         ],
     },
@@ -433,6 +433,7 @@ export function parse(def) {
             else if (ch === 'k') button = { c, r, kind: 'k' }
             else if (ch === 'd') dropButton = { c, r, kind: 'd' }
             else if (ch === '=') { solid[i] = 3; traps.push({ c, r }) } // a plank: solid until the prince's weight opens it
+            else if (ch === '~') solid[i] = 4 // #8396: water — never solid; the pool catches what the bedrock counts
             else if (ch === 'x') chomps.push({ c, r, phase: (c % 3) * 22, room: Math.floor(c / ROOM_W) })
             else if (ch === 'r' || ch === '+' || ch === 'b' || ch === 'u') pots.push({ c, r, type: ch })
             else if (ch === 'm') mirrors.push({ c, r, to: null })
@@ -462,6 +463,16 @@ export function parse(def) {
     for (const pot of pots) {
         if (pot.r + 1 >= H || solid[(pot.r + 1) * W + pot.c] !== 1) {
             throw new Error(`level ${def.name}: flask has no floor under it`)
+        }
+    }
+    // #8396 — the pool's law, the #8387 thin-lip law's shape: water is a real
+    // surface only where the pool bottom stands under it. A water cell with no
+    // bedrock directly below is water over the void — the fall law's third
+    // honest landing would catch nothing. Refused loudly, as ever.
+    for (let i = 0; i < solid.length; i++) {
+        if (solid[i] !== 4) continue
+        if (Math.floor(i / W) + 1 >= H || solid[i + W] !== 1) {
+            throw new Error(`level ${def.name}: water at column ${i % W} row ${Math.floor(i / W)} has no pool bottom — bedrock must stand under it`)
         }
     }
     // stage 3 slice 3: the mirror pair. 'm' is the glass the prince walks

@@ -1679,6 +1679,104 @@ function drawSlam(ctx, slam, lite) {
 
 // ---- the scene --------------------------------------------------------------------
 
+// ---- #8396 — the pool's look ---------------------------------------------------------
+// Water is never stone: a translucent body over the water cells (drawn OVER
+// the actors, so a wading prince reads through it), a living surface line —
+// the ripple is tick arithmetic, deterministic like the banners' wind — the
+// prince's reflection riding the surface while he is airborne over the pool
+// (the surface answering the leap), and the splash's droplets on the catch.
+function waterSurface(g, c) {
+    // the topmost water row of column c, or -1
+    for (let r = 0; r < g.H; r++) {
+        if (g.level.solid[r * g.W + c] === 4) return r
+    }
+    return -1
+}
+
+function drawWater(ctx, g, camX, a, opts) {
+    const c0 = Math.max(0, Math.floor(camX / T))
+    const c1 = Math.min(g.W - 1, Math.ceil((camX + VW) / T))
+    const tick = g.tick
+    // the body: translucent water over every water cell
+    for (let r = 0; r < g.H; r++) {
+        for (let c = c0; c <= c1; c++) {
+            if (g.level.solid[r * g.W + c] !== 4) continue
+            const x = c * T, y = r * T
+            ctx.fillStyle = 'rgba(38,84,140,0.42)'
+            ctx.fillRect(x, y, T, T)
+            // the surface cell catches the light; depth reads darker below
+            const above = r === 0 ? false : g.level.solid[(r - 1) * g.W + c] === 4
+            if (!above) {
+                ctx.fillStyle = 'rgba(120,190,230,0.18)'
+                ctx.fillRect(x, y, T, 6)
+            }
+        }
+    }
+    // the surface: a living line on the topmost water row — two sine terms
+    // and a sliding shimmer dash, all tick arithmetic (no randomness here)
+    for (let c = c0; c <= c1; c++) {
+        const r = waterSurface(g, c)
+        if (r < 0) continue
+        const x = c * T
+        const y = r * T
+        const wob = Math.sin(tick * 0.11 + c * 1.9) * 1.4 + Math.sin(tick * 0.043 + c * 0.7) * 0.9
+        ctx.fillStyle = 'rgba(150,215,255,0.75)'
+        ctx.fillRect(x, y + wob, T, 2)
+        const sh = (tick * 2 + c * 37) % 96
+        if (sh < 26) {
+            ctx.fillStyle = 'rgba(230,250,255,0.5)'
+            ctx.fillRect(x + sh - 8, y + wob, 10, 2)
+        }
+    }
+    // the reflection: the prince's mirrored self rides the surface while he
+    // is airborne over the pool — clipped to the water body, sheared by a
+    // slow shimmer. Submerged (wading), the body tint carries the look and
+    // the surface stays quiet — physics honest, juice where it reads.
+    const p = g.p
+    const pc = Math.floor(p.x / T)
+    const sr = waterSurface(g, pc)
+    if (sr >= 0 && (p.state === 'jump' || p.state === 'fall') && p.y <= sr * T + 2) {
+        const surfY = sr * T
+        ctx.save()
+        const cL = Math.max(0, pc - 1), cR = Math.min(g.W - 1, pc + 1)
+        ctx.beginPath()
+        ctx.rect(cL * T, surfY, (cR - cL + 1) * T, T)
+        ctx.clip()
+        ctx.globalAlpha = 0.2
+        const shear = Math.sin(tick * 0.09) * 0.08
+        ctx.translate(0, 2 * surfY)
+        ctx.transform(1, 0, shear, 1, 0, 0)
+        ctx.scale(1, -1)
+        drawPrinceAt(ctx, g, a)
+        ctx.restore()
+    }
+    // the splash: a widening ring on the surface and eight deterministic
+    // droplet arcs, fading over 24 ticks (the slam timer's shape)
+    const sp = opts.splash
+    if (sp) {
+        const sc = Math.max(0, Math.min(g.W - 1, Math.floor(sp.x / T)))
+        const sr2 = waterSurface(g, sc)
+        const surfY = (sr2 >= 0 ? sr2 : g.H - 1) * T
+        const t = sp.t
+        const alpha = Math.max(0, 1 - t / 24)
+        ctx.strokeStyle = `rgba(190,230,255,${(alpha * 0.7).toFixed(3)})`
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.ellipse(sp.x, surfY + 2, 6 + t * 2.2, 2 + t * 0.5, 0, 0, Math.PI * 2)
+        ctx.stroke()
+        for (let i = 0; i < 8; i++) {
+            const ang = -Math.PI / 2 + (i - 3.5) * 0.32
+            const v = 5.5 + (i % 3) * 1.7 + (sp.fall || 0) * 0.6
+            const dx = Math.cos(ang) * v * t
+            const dy = Math.sin(ang) * v * t + 0.42 * t * t
+            const py = surfY + dy
+            if (py > surfY + 6) continue // already back under the surface
+            ctx.fillStyle = `rgba(210,240,255,${(alpha * 0.9).toFixed(3)})`
+            ctx.fillRect(sp.x + dx - 1.5, py - 1.5, 3, 3)
+        }
+    }
+}
+
 export function drawScene(ctx, g, a, opts = {}) {
     // stage 3 slice 2: the camera locks to the prince's room — a room is
     // exactly one viewport wide (ROOM_W * T === VW), so camX is the room's
@@ -1739,6 +1837,9 @@ export function drawScene(ctx, g, a, opts = {}) {
     }
     drawPrinceAt(ctx, g, a)
     drawChomps(ctx, g)
+    // #8396: the pool rides over the actors — a wading prince reads through
+    // the water, the surface answers the leap, the splash marks the catch
+    drawWater(ctx, g, camX, a, opts)
     ctx.restore()
     // the room flip's stone slabs (stage 3 slice 2): screen-space, they close
     // from the edges over 6 ticks, the camera cuts under full cover, and they

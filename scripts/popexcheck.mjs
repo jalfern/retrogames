@@ -456,6 +456,90 @@ const pilot = (g, maxT = 60 * 60 * 2) => {
     ok('the hour kept running through the death', k.clock < clockAtDeath && k.clock > clockAtDeath - 200)
 }
 
+// ---- 5b. the pool's law: water breaks what bedrock counts (#8396) --------------------
+{
+    // the court wears its first pool: row 8, cols 30-32 water over bedrock
+    const L = LEVELS[0]
+    ok('the night court wears its pool',
+        [30, 31, 32].every((c) => L.solid[8 * L.W + c] === 4) &&
+        [30, 31, 32].every((c) => L.solid[9 * L.W + c] === 1))
+    // water is never solid — the move laws, the guards' blocked() and the
+    // brain's wall probe all read it open (isSolid is the one law they share)
+    const g = makeGame(0)
+    ok('water is not solid', !isSolid(g, 30, 8) && !isSolid(g, 31, 8) && !isSolid(g, 32, 8))
+
+    // the third honest landing: a THREE-floor fall into the pool is caught —
+    // no blood, no death, a splash (white-box: the prince hangs three floors
+    // over the pool's middle column and lets go)
+    const w = makeGame(0)
+    w.p.x = 31 * T + T / 2
+    w.p.y = 6 * T
+    w.p.vx = 0
+    w.p.vy = 2
+    w.p.onGround = false
+    w.p.state = 'fall'
+    w.p.fallFrom = 6 * T
+    clearEv(w)
+    let t = 0
+    while (w.p.state === 'fall' && t++ < 120) step(w, {})
+    ok('the pool catches a three-floor fall',
+        w.status === 'play' && w.p.hp === CFG.startHP &&
+        hasEv(w, 'splash', (e) => e.fall >= 3) && !hasEv(w, 'hurt') && !hasEv(w, 'die'))
+    // and the pool bottom is a floor: he jumps straight back out
+    step(w, { jump: true })
+    ok('the pool bottom is a floor — he jumps out', w.p.state === 'jump' && w.p.vy < 0)
+
+    // the law's teeth: the same three floors over dry bedrock (col 15 — the
+    // section-5 column, one floor higher), kill — a check that cannot see the
+    // difference proves nothing
+    const b = makeGame(0)
+    b.p.x = 15 * T + T / 2
+    b.p.y = 6 * T
+    b.p.vx = 0
+    b.p.vy = 2
+    b.p.onGround = false
+    b.p.state = 'fall'
+    b.p.fallFrom = 6 * T
+    clearEv(b)
+    let t2 = 0
+    while (b.status === 'play' && t2++ < 120) step(b, {})
+    ok('bedrock still counts the floors', b.status === 'dying' && b.p.deathReason === 'fall')
+
+    // wading is silent: walking through the pool is floor physics over the
+    // bottom — no fall math, no splash, no blood (the '+' flask at col 33 may
+    // be drunk on the way out — a gain is not a wound)
+    const d = makeGame(0)
+    d.p.x = 31 * T + T / 2
+    clearEv(d)
+    let t3 = 0
+    while (d.p.x <= 33 * T && t3++ < 200) step(d, { right: true })
+    ok('wading is silent — the pool is floor, not fall',
+        d.p.hp >= CFG.startHP && d.status === 'play' && !hasEv(d, 'splash') && !hasEv(d, 'hurt') &&
+        d.p.x > 33 * T)
+
+    // the parse law: water over the void is refused loudly — the #8387
+    // thin-lip law's shape (a real surface only where the bottom stands)
+    let threw = false
+    try {
+        parse({
+            name: 'THE TEST COURT',
+            rows: [
+                '....................',
+                '....................',
+                '....................',
+                '....................',
+                '....................',
+                '....................',
+                '....................',
+                '....................',
+                '.P.................E',
+                '##########~#########',
+            ],
+        })
+    } catch { threw = true }
+    ok('water over the void is refused', threw)
+}
+
 // ---- 6. the hour -----------------------------------------------------------------------
 {
     const g = makeGame(0, { clock: 90 })

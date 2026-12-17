@@ -79,6 +79,9 @@ const PrinceOfPersiaExGame = () => {
         // pair closes and re-opens over the camera cut (12 ticks, cut at 6
         // under full cover); null between flips
         let slam = null
+        // #8396: the pool's splash — {t, x, fall} for 24 ticks after the
+        // catch arms it (the slam timer's shape); null between splashes
+        let splash = null
         // stage 2b: one animation controller per guard, indexed like g.guards —
         // rebuilt only when the guard count changes (a restart within a court
         // keeps the controller; the pose blends from whatever it was doing)
@@ -193,6 +196,7 @@ const PrinceOfPersiaExGame = () => {
             for (const ev of events) {
                 if (ev.type === 'jump') audioController.playSweep(220, 520, 0.14, 'square', 0.09)
                 else if (ev.type === 'land') audioController.playNoise(0.05 + Math.min(0.08, ev.fall * 0.02), 0.05)
+                else if (ev.type === 'splash') { audioController.playNoise(0.16, 0.15); audioController.playSweep(620, 110, 0.24, 'sine', 0.09) }
                 else if (ev.type === 'grab') audioController.playTone(340, 0.06, 'square', 0.08)
                 else if (ev.type === 'climb') audioController.playSweep(300, 460, 0.12, 'triangle', 0.07)
                 else if (ev.type === 'drop') audioController.playSweep(400, 220, 0.1, 'triangle', 0.06)
@@ -301,7 +305,7 @@ const PrinceOfPersiaExGame = () => {
                 step(g, demoInput(demo, g))
                 if (g.status === 'won' || g.status === 'lost') {
                     endAttract++
-                    if (endAttract > 130 || attractT > 60 * 60 * 3) { g = makeGame(0); anim = makeAnim(); Object.assign(demo, makeDemo()); attractT = 0; endAttract = 0; slam = null }
+                    if (endAttract > 130 || attractT > 60 * 60 * 3) { g = makeGame(0); anim = makeAnim(); Object.assign(demo, makeDemo()); attractT = 0; endAttract = 0; slam = null; splash = null }
                 } else endAttract = 0
             } else {
                 if ((g.status === 'won' || g.status === 'lost') && !endSeen) endSeen = true
@@ -326,11 +330,17 @@ const PrinceOfPersiaExGame = () => {
             const roomEv = evs.find((ev) => ev.type === 'room')
             if (roomEv) slam = { t: 0, from: roomEv.from, to: roomEv.room }
             else if (slam && ++slam.t > 12) slam = null
+            // #8396: arm the splash on the pool's catch (the fall law's third
+            // honest landing), tick it down — the droplets and the ring ride
+            // the surface for 24 ticks (art.js)
+            const splashEv = evs.find((ev) => ev.type === 'splash')
+            if (splashEv) splash = { t: 0, x: g.p.x, fall: splashEv.fall }
+            else if (splash && ++splash.t > 24) splash = null
         }
 
         const draw = () => {
             ctx.clearRect(0, 0, VW, VH)
-            drawScene(ctx, g, anim, { attract, lite: LITE, guardAnims, slam })
+            drawScene(ctx, g, anim, { attract, lite: LITE, guardAnims, slam, splash })
             ctx.textAlign = 'center'
             if (attract) {
                 const msg = ATTRACT_MSGS[Math.floor(attractT / 150) % ATTRACT_MSGS.length]
@@ -480,6 +490,21 @@ const PrinceOfPersiaExGame = () => {
                     g.p.state = 'fall'
                     g.p.facing = 1
                     g.p.fallFrom = 200
+                },
+                // #8396: stage the pool repro — a three-floor fall over the
+                // Night Court's pool (row 8 cols 30-32, bedrock under it);
+                // the sim does the rest — the browser driver watches the
+                // catch: splash, full health, the prince standing at the pool
+                // bottom, and a real jump leaving it as floor, not fall
+                pool: () => {
+                    g.p.x = 31 * CFG.TILE + CFG.TILE / 2
+                    g.p.y = 6 * CFG.TILE
+                    g.p.vx = 0
+                    g.p.vy = 2
+                    g.p.onGround = false
+                    g.p.state = 'fall'
+                    g.p.facing = 1
+                    g.p.fallFrom = 6 * CFG.TILE
                 },
                 // stage the guard duel — the prince stands a stride from the
                 // post's guard (same staging the audit's scripted-duel pin uses)

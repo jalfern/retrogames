@@ -98,6 +98,31 @@ r.check('the climb-over stands him on the lip', p.onGround && Math.abs(p.y - 7 *
     `state=${p.state} x=${p.x.toFixed(1)} y=${p.y.toFixed(1)}`)
 await page.screenshot({ path: 'scripts/.shots/popex-lip-stand.png' })
 
+// 4c. #8396: the pool's law in the browser — the staged three-floor fall over
+// the Night Court's pool (row 8 cols 30-32, bedrock under it) is caught by
+// the water at full health, and a real Space jump leaves the pool bottom the
+// way floor should: upward
+await page.evaluate(() => window.__popexTest.pool())
+await page.waitForTimeout(250)
+await page.screenshot({ path: 'scripts/.shots/popex-pool-air.png' })
+let caught = false
+for (let i = 0; i < 40 && !caught; i++) {
+    await page.waitForTimeout(100)
+    p = await probe()
+    if (p.onGround && p.state !== 'fall' && p.state !== 'jump') caught = true
+}
+r.check('the pool catches the three-floor fall', caught && p.hp === 3 &&
+    Math.abs(p.y - 9 * 48) < 2 && !p.deathReason,
+    `hp=${p.hp} y=${p.y.toFixed(1)} state=${p.state}`)
+await page.screenshot({ path: 'scripts/.shots/popex-pool-catch.png' })
+await page.keyboard.down('Space')
+await page.waitForTimeout(120)
+await page.keyboard.up('Space')
+await page.waitForTimeout(300)
+p = await probe()
+r.check('the pool bottom is a floor — a real jump leaves it', p.y < 9 * 48 - 20,
+    `state=${p.state} y=${p.y.toFixed(1)}`)
+
 // 5. the second court: the shaft and the spikes kill in the browser too
 await page.evaluate(() => window.__popexTest.goto(1))
 await page.waitForTimeout(250)

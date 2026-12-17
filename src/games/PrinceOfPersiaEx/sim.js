@@ -387,6 +387,27 @@ function spikeAt(g) {
     return false
 }
 
+// #8396 — the pool's law: does the prince's body box touch water? The fall
+// law's third honest landing — bedrock counts floors, the void kills, water
+// catches at ANY depth. Water is never solid (isSolid's own law reads it
+// open), so guards ask blocked() through it and wade, and the brain's wall
+// probe passes it; this ask is the fall's and the art's.
+export function waterAt(g) {
+    const p = g.p
+    const c0 = Math.floor((p.x - CFG.BODY_W / 2) / CFG.TILE)
+    const c1 = Math.floor((p.x + CFG.BODY_W / 2) / CFG.TILE)
+    const r0 = Math.floor((p.y - CFG.BODY_H) / CFG.TILE)
+    const r1 = Math.floor((p.y + 1) / CFG.TILE)
+    for (let r = r0; r <= r1; r++) {
+        if (r < 0 || r >= g.H) continue
+        for (let c = c0; c <= c1; c++) {
+            if (c < 0 || c >= g.W) continue
+            if (g.level.solid[r * g.W + c] === 4) return true
+        }
+    }
+    return false
+}
+
 // ---- stage 4 slice 3: the chomper and the mouse --------------------------------
 
 // The rebuild's chompDown, verbatim: the jaws are down from CHOMP_WAIT through
@@ -462,6 +483,14 @@ function land(g) {
     p.onGround = true
     p.state = 'idle'
     p.vy = 0
+    if (waterAt(g)) {
+        // #8396 — the pool's law: water breaks what bedrock counts. The third
+        // honest landing — bedrock measures the floors, the void kills the
+        // fall, the pool catches it at ANY depth: no blood, no death, a splash
+        // the art and the SFX hang on.
+        g.events.push({ type: 'splash', fall: +fall.toFixed(1) })
+        return
+    }
     if (fall >= CFG.FALL_DEATH) { die(g, 'fall'); return }
     if (fall >= CFG.FALL_HURT) {
         p.hp--
