@@ -1074,10 +1074,30 @@ export function roostSpawn(sp, x, y, z, dirX, dirZ, opts = {}) {
     }
 }
 
-export function sprayStep(sp, dt) {
+// #8775 item 3 — NEAR-CAMERA DISSOLVE. A rival roosting past within a few
+// metres of the low chase cam throws droplets that project ABOVE the horizon
+// and read as stray white ticks in the sky (README honest-gap 3): the
+// projection is physically right — the cam sits 2–3 m over the water — but
+// the read is noise. Droplets inside SPRAY_NEAR_R of the lens now burn their
+// remaining life faster (the closer, the harder; zero burn at the rim, so
+// the handoff is seamless), dissipating before they can balloon into sky
+// ticks. The player's own spray fires from the hull, ~8 m ahead of the chase
+// cam, outside the radius — untouched. Pure renderer-side: no `cam` argument
+// → byte-identical to the old step (the tidalcheck fixtures and every
+// camera-less caller are safe), and the census (life > 0 slots) is unchanged
+// for camera-less runs.
+export const SPRAY_NEAR_R = 5
+export function sprayStep(sp, dt, cam) {
     for (let i = 0; i < sp.n; i++) {
         if (sp.life[i] <= 0) continue
         sp.life[i] -= dt
+        if (cam) {
+            const dx = sp.pos[i * 3] - cam.x
+            const dy = sp.pos[i * 3 + 1] - cam.y
+            const dz = sp.pos[i * 3 + 2] - cam.z
+            const d = Math.sqrt(dx * dx + dy * dy + dz * dz)
+            if (d < SPRAY_NEAR_R) sp.life[i] -= dt * 7 * (1 - d / SPRAY_NEAR_R)
+        }
         if (sp.life[i] <= 0) { sp.pos[i * 3 + 1] = -40; continue }
         sp.vel[i * 3 + 1] -= (sp.wake[i] ? 1.2 : 7.5) * dt
         sp.pos[i * 3] += sp.vel[i * 3] * dt

@@ -3828,8 +3828,9 @@ finish (3 laps, P1), a desktop STORM leg with the squall front live (rain and
 swell on the probe, front spent by the leg's end), the BAY SERIES and TIME
 TRIAL menus, the pause card, and the 390×844 phone legs in portrait and
 landscape on the real touch path (stick + BOOST tapped, hull driven at
-45 km/h); zero pageerrors. Player-visible only. Bullet 1 is the top gap:
-filed #8760 and built + shipped in this PR; 2–4 are the work list.
+45 km/h); zero pageerrors. Player-visible only. Bullet 1 was the top gap:
+filed #8760 and shipped there; bullet 3 closed by #8775 (QA lane); 2 and 4
+remain the work list.
 
 1. ~~**The roost never knits — the hull spray reads as loose white ticks at
    chase distance.**~~ Open since the 2026-12-17 scout and re-confirmed on all
@@ -3856,12 +3857,23 @@ filed #8760 and built + shipped in this PR; 2–4 are the work list.
    and more coherent than before, but not yet WR64's sheet. The bullet's
    second option, a distance-domain sheet alpha that thickens under
    compression, is the later pass. Readability, not mechanics.
-3. **Roost droplets from a hull passing within a few metres of the low chase
+3. ~~**Roost droplets from a hull passing within a few metres of the low chase
    cam project above the horizon** and read as stray white ticks in the sky
    (seen this session when a rival rammed past at the camera's shoulder). The
    projection is physically right — the cam sits two to three metres over the
    water — but the read is noise. A near-camera fade or a lift clamp would
-   settle it. Readability, not mechanics.
+   settle it. Readability, not mechanics.~~ **CLOSED by #8775 (QA lane)** —
+   the bullet's own first option, a near-camera fade: `sprayStep` takes an
+   optional `cam` (the chase cam's world position) and droplets within 5 m of
+   the lens burn their remaining life faster — the closer, the harder, zero
+   burn at the rim, so the handoff is seamless and the droplet dissipates
+   before it can balloon into a sky tick. The player's own spray fires from
+   the hull ~8 m ahead of the chase cam, outside the radius — untouched.
+   Renderer-side only: no launch velocity, ring or lockstep-stream change, and
+   the camera-less step is byte-identical (fixtures, census and hash laws all
+   ride it). Pinned by 4 tidalcheck laws (near-lens droplet burns out; rim and
+   beyond age by dt only; no-cam is the old step; a far cam is byte-identical)
+   and one mutant (`nearspray`, the dissolve dead) proven red.
 4. **The phone legs carry layout wrinkles.** Portrait: the stick ring sits hard
    against the left edge at 390 px. Landscape: the bottom hint band floats
    mid-frame and the pad pill overlaps the bay label. The touch path itself
