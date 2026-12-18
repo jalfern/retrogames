@@ -5157,6 +5157,104 @@ const GrindCityGame = () => {
                         buf: BUF, aa: AA, lite: LITE, shadow: SHA,
                         cw: renderer.domElement.width, ch: renderer.domElement.height }
                 },
+                // #8519 — shadow-pass diagnostic: walks the chain a shadow has
+                // to survive (renderer flag → light in scene → casters in the
+                // light's frustum → the map's own pixels → the ground's read)
+                // and reports which link is dead, so a floating-rider report
+                // is one probe instead of one session.
+                shadowdiag: () => {
+                    const gl = renderer.getContext()
+                    const out = {
+                        enabled: renderer.shadowMap.enabled, type: renderer.shadowMap.type,
+                        autoUpdate: renderer.shadowMap.autoUpdate,
+                        sunCast: sun.castShadow, sunInScene: !!sun.parent,
+                        map: sun.shadow.map ? [sun.shadow.map.width, sun.shadow.map.height] : null,
+                        near: sun.shadow.camera.near, far: sun.shadow.camera.far,
+                        lightPos: sun.position.toArray().map(v => Math.round(v * 10) / 10),
+                        groundRecv: parkMesh.receiveShadow, groundMat: parkMesh.material.type,
+                        glErr: gl.getError(),
+                    }
+                    // casters: meshes that cast AND sit inside the light's frustum
+                    let cast = 0, inFrustum = 0
+                    const fc = new THREE.Frustum()
+                    const m4 = new THREE.Matrix4()
+                    m4.multiplyMatrices(sun.shadow.camera.projectionMatrix, sun.shadow.camera.matrixWorldInverse)
+                    fc.setFromProjectionMatrix(m4)
+                    scene.traverse(o => {
+                        if (!o.isMesh || !o.castShadow || !o.visible) return
+                        cast++
+                        if (fc.containsPoint(o.getWorldPosition(new THREE.Vector3()))) inFrustum++
+                    })
+                    out.casters = { cast, inFrustum }
+                    // the map's own pixels: uniform = nothing was rendered into it
+                    if (sun.shadow.map) {
+                        try {
+                            const w = sun.shadow.map.width, h = sun.shadow.map.height
+                            const buf = new Uint8Array(w * h * 4)
+                            renderer.readRenderTargetPixels(sun.shadow.map, 0, 0, w, h, buf)
+                            let min = 255, max = 0
+                            for (let i = 0; i < buf.length; i += 4) { const v = buf[i]; if (v < min) min = v; if (v > max) max = v }
+                            out.mapPx = [min, max]
+                        } catch (e) { out.mapPx = 'ERR ' + e.message }
+                    }
+                    // the sampling half: the shadow matrix the ground's shader
+                    // multiplies by, and the light-space camera's own pose
+                    out.shadowMatrix = sun.shadow.matrix.elements.map(v => Math.round(v * 1000) / 1000)
+                    out.shadowCamPos = sun.shadow.camera.getWorldPosition(new THREE.Vector3()).toArray().map(v => Math.round(v * 10) / 10)
+                    return out
+                },
+                // #8519 — live bisection of the shadow chain: each mode flips one
+                // link and the diag re-reads, so a floating-rider report narrows
+                // in one probe run instead of one session per hypothesis.
+                shadowtest: (mode) => {
+                    const recompile = () => scene.traverse(o => {
+                        if (!o.isMesh || !o.material) return
+                        const ms = Array.isArray(o.material) ? o.material : [o.material]
+                        ms.forEach(m => { m.needsUpdate = true })
+                    })
+                    if (mode === 'recompile') recompile()
+                    if (mode === 'pcf') { renderer.shadowMap.type = THREE.PCFShadowMap; recompile() }
+                    if (mode === 'basic') { renderer.shadowMap.type = THREE.BasicShadowMap; recompile() }
+                    if (mode === 'bias') { sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0 }
+                    if (mode === 'nomap') { if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null } }
+                    if (mode === 'bigbox') {
+                        // an unmistakable caster: a slab high over the plaza's
+                        // centre. If the concrete shows no shadow under THIS,
+                        // the receiver side is dead, not the caster side.
+                        const box = new THREE.Mesh(new THREE.BoxGeometry(10, 0.5, 10), new THREE.MeshStandardMaterial({ color: 0x202020 }))
+                        box.castShadow = true
+                        box.position.set(0, 9, 0)
+                        box.name = 'shadowtest-box'
+                        scene.add(box)
+                    }
+                    if (mode === 'lights') {
+                        const info = {}
+                        info.lights = scene.children.filter(o => o.isLight).map(o => ({ t: o.type, i: o.intensity, cast: !!o.castShadow }))
+                        info.envInt = scene.environmentIntensity
+                        info.toneMapping = renderer.toneMapping
+                        info.overlays = []
+                        scene.traverse(o => {
+                            if (!o.isMesh || o === parkMesh) return
+                            const p = o.getWorldPosition(new THREE.Vector3())
+                            if (p.y > -0.2 && p.y < 0.8 && o.material && o.material.transparent) info.overlays.push({ n: o.name || o.material.type, y: Math.round(p.y * 100) / 100, op: o.material.opacity })
+                        })
+                        return Object.assign(window.__grindTest.shadowdiag(), info)
+                    }
+                    if (mode === 'groundlit') {
+                        // fresh program, fresh material: if shadows land on THIS
+                        // concrete, the shipped material's program is the dead link
+                        parkMesh.material = new THREE.MeshStandardMaterial({ color: 0x9a9a9a, roughness: 0.95 })
+                        parkMesh.receiveShadow = true
+                    }
+                    if (mode === 'frontside') {
+                        // shipped config minus DoubleSide: isolates the winding flag
+                        const m = parkMesh.material
+                        parkMesh.material = new THREE.MeshStandardMaterial({ map: m.map, bumpMap: m.bumpMap, bumpScale: 0.5, vertexColors: true, roughness: 0.92, metalness: 0.02 })
+                        parkMesh.receiveShadow = true
+                    }
+                    if (mode === 'nopark') { parkMesh.visible = false }
+                    return window.__grindTest.shadowdiag()
+                },
                 state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, bedG: Math.round(bedGain * 1000) / 1000, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick, lead: raceDelta({ score: sim.score, letters: Object.keys(sim.letters).length }, { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length }).lead, overtake: raceOvertakeN, paceFlip, paceFlipN, ...paceReads() } : null, race: lastRace ? { ...lastRace } : null, flow: { ...flowRead(sim), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGiftKept(flowHolds), kept: flowKeptTier(flowHolds), bonus: flowKeepBonus(flowHolds, flowKeptTier(flowHolds)) }, flowEcho: flowEcho ? { tier: flowEcho.tier, tick0: flowEcho.tick0 } : null }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
