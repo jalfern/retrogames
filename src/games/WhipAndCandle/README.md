@@ -285,6 +285,43 @@ not from its siblings:
 - **Draw-only.** No rule, control, difficulty or hash moves; the gallery,
   stair strip, door and candles draw exactly as before.
 
+### The demon addendum — the demon beneath the crown (#8629, revises the page, reason: the king was a vessel)
+
+- **The wash is interrupted.** The stage's one cared-for moment: when the
+  unveiled king's last hp falls, the pale-gold win wash that should end the
+  run gutters out — the shaft dies, violet embers fall INWARD to the crown's
+  ash (fourteen particles, their radius shrinking with the beat, one
+  pale-gold point at the heart of the gathering), and the king's figure
+  thins into the gathering. Forty-eight beats of converge, then fifty-six
+  of rise: the column is FIRE now — the look page's flame law (the torch's
+  own `FLAME_A/B/C` family) replaces the king's pale light, white-hot core
+  and a pool laid on the throne's base — and the demon rises through it,
+  the crown fused between the horns catching the light last.
+- **The crown never dims.** The king's crown gleams only while bare
+  (`BOSS_EXPOSED`) — the demon's is fused between the horns and it never
+  dims: there is no hood left to hide it and no weak point left to guard.
+  The vulnerability inversion is drawn as a law of the crown itself.
+- **Fire is his light.** The curse's violet is gone from the demon: the
+  sockets burn `FLAME_C` with `FLAME_A` cores, the hem's underglow is
+  flame, and the volley's charge gathers at the leading hand in flame —
+  the white-hot heart reading before the release (#8127 rule 2's law, the
+  demon's own color). The flame rides the curse bolts' own list and
+  hitbox (±4, ±3), drawn in the flame family: glow, body, hot center.
+- **The fold is dark, not light.** The king folds away INTO the shaft; the
+  demon sinks into his own shadow — no shaft, the figure sinking and
+  thinning while the alcove's dark closes back over the throne. The rise
+  is fire; the fold is dark; the two forms' teleports read apart by design.
+- **The crumble keeps the ending.** The demon comes apart as the king did —
+  ash over `BOSS_DEAD` beats, the crown outliving him on the pile under the
+  wash — bone where the king had bone, the robe's deeper ash
+  (`#2a2038`/`#161020`, horns `#181226`) where he had robe, and a few
+  flame embers riding his ash because fire was his light. The gold wash and
+  the win are unchanged: `gs.end.reason === 'sovereign'`.
+- **The HUD burns.** The demon's pips are flame (`#f85800`), seven of them —
+  the name steps left with the longer row. The landing chain gains
+  `rise→stalk`: the demon's rise into the third form lands with the same
+  weight as the king's (shake, thud, pad kick).
+
 ## Engine notes
 
 - **256×240**, drawn at the original's resolution with
@@ -294,7 +331,7 @@ not from its siblings:
 - **Pure sim** (`sim.js`): deterministic, no `Math.random`, fixed timestep
   (`FIXED_DT = 1000/60`). Every rule is audited by
   `scripts/whipcandlecheck.mjs` (`npm run whipcandlecheck`, Node-only), and
-  `--mutate` plants fifty-two sim mutants the audits must kill.
+  `--mutate` plants sixty-one sim mutants the audits must kill.
 - **The whip** is the whole game: tap = 26px lash, hold ≥14 ticks = 38px,
   hold ≥32 = 50px full charge (`WHIP_TIERS`). Charging is a state — you
   cannot walk while wound up, and the release commits. Charge glows by tier
@@ -334,8 +371,9 @@ not from its siblings:
   on his own floor and a **high arc** (`KNIGHT_ARC_HIGH`) at one above him —
   the gallery is not safe, it is only safer. Neither throws point-blank; the
   arc needs room, and that stance is what the autopilot's charge gate reads.
-- **The Ashen Sovereign — two forms, one law: the crown is the only weak
-  point.** Steel on the robed body rings (clang, no toll); the crown pays
+- **The Ashen Sovereign — the king's two forms, one law: the crown is the
+  only weak point.** Steel on the robed body rings (clang, no toll); the
+  crown pays
   only while it is bare — `BOSS_EXPOSED` = {emerge, windup, windup2,
   recover2}, one set read by whip, dagger and audit alike. Veiled (3 hp) he
   stalks at `BOSS_STALK`, folds away along the fixed `BOSS_TP` table every
@@ -350,6 +388,33 @@ not from its siblings:
   first 8 ticks (`BOSS_EMERGE_GRACE`). Fall him and the crumble runs
   `BOSS_DEAD + WIN_HOLD` (120) before the win — ledger +2000, reason
   `sovereign`.
+- **The demon beneath the crown — the third form, the law inverted**
+  (#8629, stage 1). The king was a vessel: when his last hp falls the
+  pale-gold win wash is **interrupted** — `converge` (48 ticks, the curse
+  gathers on the crown's ash) then `rise` (56 ticks, the true form rises
+  through a fire column) — and the demon stands at `BOSS_HP_DEMON` 7. His
+  laws: **every part tolls** — `bossSteel` reads the inversion, one answer
+  for whip, dagger, cross, axe and flask alike, and the clang never sounds
+  again (the king's hood law is untouched in phases 1–2); the stalk is
+  `BOSS_DEMON_STALK` 0.8 — faster than the king's 0.7, slower than the
+  keeper's walk 0.9, so the proof's band stays a band the keeper can hold;
+  the fold-away lands on the **same** fixed `BOSS_TP` table, never a
+  coin-flip; and at range (`adx ≥ 56` — the king's close-window law kept:
+  no volley when the keeper stands near) he answers with a **triple flame
+  volley**: three beats (8/13/18 of the 24-tick windup) but **aimed once** —
+  the first flame sets the line (`aimY`, the keeper's column and height at
+  the first beat, the pair's own "where he stood" law), the other two
+  inherit it, at `FIRE_VX` 3.0 — so ONE jump carries the whole volley (a
+  flame re-aimed at the keeper's current height would find him in the air
+  over the first: the volley is a unit, not three duels). No dash — the
+  charge was the king's. Contact bites as every foe's, the held-breath
+  forms (converge / rise) joining vanish / unveil in the exemption. His
+  fall is the win: the same crumble, the same ledger (+2000), the same
+  reason `sovereign` — the demon IS the Sovereign's true form. The
+  autopilot's proof clears him (whipcandlecheck 3: the run wins in ~5700
+  ticks at three lives, the demon phase taking zero hits) — the plan's
+  throne tactics gain the volley's `recover` as a tap window, the same
+  ≤ 8 beats the king's recoil keeps.
 - **The hourglass slows time** (slice 5): a cracked sconce on the Gate Hall
   ledge (`NICHE`) hides one charge per run; any whip tier or dagger breaks it
   and the glass drops like any drop (room-locked, same pickup promise). B
@@ -549,7 +614,7 @@ not from its siblings:
 | X / B (grounded, empty hand) | jump — onto the ledge where the bonewright stands; the glass never eats the jump |
 | ? | pause + rules |
 
-## Honest gaps (after #8135)
+## Honest gaps (after #8629)
 
 This is five rooms, not the keep. What Castlevania has that this slice does
 **not**:
@@ -624,10 +689,14 @@ This is five rooms, not the keep. What Castlevania has that this slice does
   walk-over, CONTINUE sweeps the floor — and no plan enters the corridor,
   so the ledgers never move. The witness is whipcandlecheck section 20
   (20a–20g) and four economy mutants.
-- **The cathedral top, and Dracula proper** — the corridor of optional rooms
-  is begun (the clock room #7869, the bone-pillar corridor #8135); the
-  classic's cathedral top with Dracula proper is still ahead. The Sovereign
-  is this keep's own king, not the original's final form.
+- **PARTIALLY closed by #8629 (stage 1)** — the demon beneath the crown:
+  the Sovereign's third form IS here now (the king was a vessel; his fall
+  converges and the horned, crown-fused demon rises — every part tolls, the
+  flame volley, the same fold table, the win unchanged), and the corridor of
+  optional rooms goes on from there (the clock room #7869, the bone-pillar
+  corridor #8135). What remains is the classic's own stage: the **cathedral
+  top** — the ascent above the keep, Dracula's lair proper, the original's
+  final arena. #8629 stays open for it.
 
 Every gap above is a deliberate slice boundary, not an oversight; the issue
 thread (#7415) tracks them for later slices.
