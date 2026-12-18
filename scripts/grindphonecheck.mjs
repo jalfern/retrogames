@@ -170,4 +170,7 @@ r.check('the moment closes — no settled grounded sample wears the air verbs; t
 r.check('zero page errors across the run', errors.length === 0, `errors=${errors.length}`)
 
 await browser.close()
-process.exit(r.ok ? 0 : 1)
+// Report has no `ok` getter (rows/failed are the law — harness.mjs) — r.ok is
+// undefined and exited 1 on a green run; the evidence writer (#8459) gates on
+// the exit code, so a green 6/6 must actually exit 0.
+process.exit(r.failed ? 1 : 0)
