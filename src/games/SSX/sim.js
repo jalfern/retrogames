@@ -225,7 +225,7 @@ export function makeGame(mode = 'race', seed = 0, riderId = 0) {
         // #7989: tournament totals — loadHeat rebuilds the riders per heat
         // (tricksLanded/crashes reset to 0), so the end summary reads these
         // accumulated books instead of the final heat's leftovers.
-        totTricks: 0, totCrashes: 0, heatPlaces: [],
+        totTricks: 0, totCrashes: 0, heatPlaces: [], heatTimes: [],
         end: null, why: '', place: 0,
         showoffLeft: mode === 'showoff' ? CFG.showoffTime : 0,
         lastHeatPlace: 0, flash: {},
@@ -741,6 +741,12 @@ function finishCheck(g, r) {
             // is crossed — the final table's "each heat" row reads it back.
             g.heatPlaces = g.heatPlaces || []
             g.heatPlaces[g.heat] = r.place
+            // #8650: the time is the race's own number — the sim has always
+            // booked r.finishT at the line, and the interlude/final sheet now
+            // read it back. Player-only book, mirroring heatPlaces; a DNF'd
+            // heat banks no time (the sheet renders it as a dash).
+            g.heatTimes = g.heatTimes || []
+            g.heatTimes[g.heat] = r.finishT
             g.phase = 'heatEnd'; g.heatT = 0
         }
     }
