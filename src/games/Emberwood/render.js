@@ -304,6 +304,11 @@ void main(){
     // peak in draw() — the shimmer reads as an event on the water. Cleared per
     // screen in disposeScreen, like the strips above. Render-only.
     const rippleRings = []
+    // #8488 dark-room floor seams: dark&&!snow floor tiles wear T.floorSeam as
+    // an emissive map whose intensity sync() eases with the hero's distance
+    // from the lantern, so the stone grid reads a few tiles around the player
+    // and the room stays dark beyond. Render-only; cleared per screen.
+    const darkFloorSeams = []
     // #7844 pond-life pass: per-tile water clones (each crests on its own
     // phase, so the surface never slides as one slab), the gliding sun sheen,
     // and the live pond bbox (frame pixels, for the harness) — all cleared
@@ -634,6 +639,23 @@ void main(){
                     m.material.map = cl
                     grassTiles.push({ tex: cl, x: x * TS + 8, y: y * TS + 8 })
                 }
+                // #8488: the dark rooms read as a black void — the dungeonFloor
+                // seam stroke (#2a2731) is DARKER than the stone (#37333f), so
+                // under hemi 0.62 / sun 0.12 the grid reads at zero contrast
+                // and the path is guesswork. These tiles wear the seam pattern
+                // (black stone, pale strokes) as an emissive map at intensity
+                // 0; sync() eases it up with the hero's distance so the grid
+                // reads around the lantern and stays dark beyond. Render-only:
+                // the sim, solver and bot never see render state.
+                if (dark && !snow && ch === '.') {
+                    const seamTex = T('floorSeam')
+                    if (seamTex) {
+                        m.material.emissive.set('#d9d2ec')
+                        m.material.emissiveMap = seamTex
+                        m.material.emissiveIntensity = 0
+                        darkFloorSeams.push({ m, fx: FX(x * TS + 8), fy: y * TS + 8 })
+                    }
+                }
                 screenGroup.add(m); staticMeshes.push(m)
                 if (ch === '.') {
                     const nearTree = tileAt(s, x - 1, y) === 'T' || tileAt(s, x + 1, y) === 'T' || tileAt(s, x, y - 1) === 'T' || tileAt(s, x, y + 1) === 'T'
@@ -905,6 +927,7 @@ void main(){
         sheen = null
         waterBoxLive = null
         snowStrips.length = 0
+        darkFloorSeams.length = 0
         braziers.length = 0
         vents.length = 0
         dynamic.doors.clear(); dynamic.cracks.clear(); dynamic.chests.clear(); dynamic.switches.clear(); dynamic.npcs.clear()
@@ -1366,6 +1389,18 @@ void main(){
             shake *= 0.82
         }
         lantern.position.set(FX(hx), hy, 12)
+        // #8488: the dark-room floor seams follow the lantern — intensity
+        // smoothsteps from full at the hero's tile to zero at R = 3.5 tiles,
+        // so the pool has no hard rim. The room stays dark beyond it; the fear
+        // penalty is sim-side and untouched.
+        if (dark && darkFloorSeams.length) {
+            const lfx = FX(hx), lfy = hy, R = 3.5 * TS
+            for (const fs of darkFloorSeams) {
+                const d = Math.hypot(fs.fx - lfx, fs.fy - lfy) / R
+                const t = d >= 1 ? 0 : 1 - d
+                fs.m.material.emissiveIntensity = 0.62 * t * t * (3 - 2 * t)
+            }
+        }
 
         // #8054 — stop/turn accents. Priority matches the PRINCE's ladder: the
         // story verbs (slash, draw) outrank the accents; the accents outrank the

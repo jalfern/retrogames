@@ -414,6 +414,23 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   twelfth draws, a late release spends an arrow, an early one slashes, no bow
   says so) and the ring live via `__emberwoodTest.drawCue()`; proved red by
   lifting the cue update.)
+- The dark rooms read as a black void: the dungeon floor's seam stroke
+  (#2a2731) is DARKER than the stone (#37333f), and the dark screens run
+  hemi 0.62 / sun 0.12, so the tile grid renders at near-zero contrast and
+  the hero's lantern pool is about two tiles wide — where the walls stop,
+  where the pillars stand, which way the path runs is guesswork: you walk
+  into obstacles instead of reading them. This is not the designed fear —
+  the walls glow (the emissive ring), the interior is unlit stone, and a
+  path you cannot read is not difficulty. — **CLOSED by #8488** (the floor
+  seams: a new `T.floorSeam` texture — black stone, pale seam strokes —
+  worn as an emissiveMap by every dark&&!snow floor tile at intensity 0;
+  `sync()` smoothsteps each tile's emissiveIntensity from full at the
+  hero's tile to zero at 3.5 tiles, so the stone grid reads in a pool
+  around the lantern and the room stays dark beyond. Render-only: sim,
+  solver and bot never see it, the fear penalty untouched. The prior scout
+  (slot d, 18:40Z) had adjudicated the darkness as #7752 mood — re-examined
+  here because the seam/stone contrast measures at zero under the dark rig:
+  a readability failure, not a mood choice.)
 
 ## Hero poses: gait + stop/turn accents (#8054)
 

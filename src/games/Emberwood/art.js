@@ -191,6 +191,23 @@ export function makeTextures() {
         speckle(g, 16, 16, '#3d3947', 18, 14)
         return c
     })()
+    // #8488 dark-room floor seams: the dungeonFloor's own seam stroke is DARKER
+    // than the stone (#2a2731 on #37333f), so under the dark rooms' hemi 0.62 /
+    // sun 0.12 the grid reads at zero contrast and the path is guesswork. This
+    // is the emissive twin — black stone, pale seam strokes — worn as an
+    // emissiveMap by dark-room floor tiles whose intensity sync() eases with
+    // the hero's distance, so the stone grid reads a few tiles around the
+    // player and the room stays dark beyond. Dots are FIXED coordinates, never
+    // speckle(): the seeded art stream must not shift for the textures below.
+    T.floorSeam = (() => {
+        const [c, g] = mk(16, 16)
+        g.fillStyle = '#000000'; g.fillRect(0, 0, 16, 16)
+        g.strokeStyle = '#8d84a6'; g.lineWidth = 1
+        g.strokeRect(0.5, 0.5, 15, 15)
+        g.fillStyle = '#464152'
+        g.fillRect(5, 6, 1, 1); g.fillRect(11, 4, 1, 1); g.fillRect(7, 12, 1, 1)
+        return c
+    })()
     T.wall = (() => {
         const [c, g] = mk(16, 16)
         g.fillStyle = '#3a3745'; g.fillRect(0, 0, 16, 16)
