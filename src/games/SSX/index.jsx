@@ -1824,6 +1824,17 @@ const SSXGame = () => {
         mq.addEventListener('change', on)
         return () => mq.removeEventListener('change', on)
     }, [])
+    // #8543 — the compact coach slot needs the band under the top stack to be
+    // free: at toolbar-short heights (~283px) the WATCH pill rides up into
+    // 176px (measured 207px top), so those arms keep the 15% slot they have
+    // today. 340px is the measured floor where the pill clears the card.
+    const [roomy, setRoomy] = useState(() => window.matchMedia('(min-height: 340px)').matches)
+    useEffect(() => {
+        const mq = window.matchMedia('(min-height: 340px)')
+        const on = (e) => setRoomy(e.matches)
+        mq.addEventListener('change', on)
+        return () => mq.removeEventListener('change', on)
+    }, [])
     // #8002 item 3 — short landscape: the bottom band belongs to the pad, the
     // stick ring and the rider's corridor (the chase cam puts the rider
     // low-centre, exactly where a bottom-centre meter measured over the
@@ -1875,8 +1886,16 @@ const SSXGame = () => {
                 </div>
                 <div ref={setHud('count')} className="absolute top-[34%] left-1/2 -translate-x-1/2 text-8xl font-black italic text-yellow-300 transition-opacity duration-100" style={{ opacity: 0, textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #b0147a' }} />
                 {/* #8002 item 5: the instructor — the warmup's voice rides a
-                    card of its own under the top band, where nothing else lives. */}
-                <div data-hud="coach" ref={setHud('coach')} className="absolute top-[15%] left-1/2 -translate-x-1/2 max-w-[92%] text-center pointer-events-none transition-opacity duration-300" style={{ opacity: 0 }}>
+                    card of its own under the top band, where nothing else lives.
+                    #8543: compact landscape GROWS the top band (three chips in
+                    one row plus the pop/air rows and the right column's meter),
+                    so the 15% slot painted the card over the banner and the
+                    SCORE/mode chips at 844x390. The compact anchor drops the
+                    card under the whole stack — measured clear of chips (~108px),
+                    pop/air (~164px), the meter (~170px) and the WATCH pill at
+                    340px+ — while toolbar-short arms (the WATCH pill rides up
+                    into the band) and portrait and desktop keep 15% untouched. */}
+                <div data-hud="coach" ref={setHud('coach')} className="absolute left-1/2 -translate-x-1/2 max-w-[92%] text-center pointer-events-none transition-opacity duration-300" style={{ opacity: 0, top: compact && roomy ? 'calc(11rem + var(--sat, 0px))' : '15%' }}>
                     <div className="bg-black/60 border border-cyan-300/40 rounded px-4 py-2">
                         <div className="text-[8px] tracking-[0.35em] text-cyan-300/70 mb-0.5">INSTRUCTOR</div>
                         <div ref={setHud('coachText')} className="text-[11px] tracking-widest text-cyan-50" />
