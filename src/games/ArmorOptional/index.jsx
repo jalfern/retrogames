@@ -807,7 +807,7 @@ const ArmorOptionalGame = () => {
                     { label: 'RING BELL 2', run: () => (gs && ringBellAt(gs, 1) ? 'the bell drops its gift' : 'no bell / no run') },
                     { label: 'RING BELL 3', run: () => (gs && ringBellAt(gs, 2) ? 'the bell drops its gift' : 'no bell / no run') },
                     { label: 'SMASH POT', run: () => { if (!gs) return 'no run'; for (let i = 0; i < gs.pots.length; i++) if (smashPotAt(gs, i)) return 'the pot breaks'; return 'no pot / no run' } },
-                    { label: 'SMASH SECRET', run: () => { if (!gs) return 'no run'; for (let i = 0; i < gs.secrets.length; i++) if (smashSecretAt(gs, i)) return 'the niche gives'; return 'no secret / no run' } },
+                    { label: 'SMASH SECRET', run: () => { if (!gs) return 'no run'; for (let i = 0; i < gs.secrets.length; i++) if (smashSecretAt(gs, i)) return 'the niche gives: gift drops, +150 shards'; return 'no secret / no run' } },
                     { label: 'GIVE: SPREAD', run: () => { if (!gs) return 'no run'; grantPower(gs, 'spread'); return 'the fan rides every throw' } },
                     { label: 'GIVE: SHIELD', run: () => { if (!gs) return 'no run'; grantPower(gs, 'shield'); return 'the next hit is somebody else\'s' } },
                     { label: 'GIVE: HOLY LIGHT', run: () => { if (!gs) return 'no run'; grantPower(gs, 'inv'); return 'nothing lands for six seconds' } },

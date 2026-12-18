@@ -978,6 +978,32 @@ function paintIcon(ctx, ic, camX, tick) {
         ctx.fillRect(sx - 1, sy - 6, 1, 12)
         ctx.fillRect(sx - 4, sy - 3, 9, 1)
     }
+    // #8531 item 2 — the settle glint: a settled gift rests against the wall's
+    // own stone (the niche's stele stands right behind it, the platform edge a
+    // few px past the glow), so a settled icon earns one specular twinkle every
+    // 96 ticks — a pale four-point star over the sprite with the gift's hue at
+    // the tips, the arcade's "something is here" shine. Purely paint: no
+    // physics, no geometry, the off-march proof (§39.4) never sees it. The
+    // per-x phase keeps the three niches from twinkling in unison.
+    if (ic.settled) {
+        const ph = (tick + Math.round(ic.x * 7)) % 96
+        if (ph < 16) {
+            const hue = ic.type === 'spread' ? '#f08020' : ic.type === 'shield' ? '#a8d8f8' : '#f8f8b0'
+            const a = Math.sin((ph / 16) * Math.PI)
+            ctx.globalAlpha = a
+            ctx.fillStyle = '#f8f8f0'
+            ctx.fillRect(sx, sy - 7, 1, 14)
+            ctx.fillRect(sx - 7, sy, 14, 1)
+            ctx.fillRect(sx - 1, sy - 1, 2, 2)
+            ctx.globalAlpha = a * 0.6
+            ctx.fillStyle = hue
+            ctx.fillRect(sx - 4, sy - 4, 1, 1)
+            ctx.fillRect(sx + 3, sy - 4, 1, 1)
+            ctx.fillRect(sx - 4, sy + 3, 1, 1)
+            ctx.fillRect(sx + 3, sy + 3, 1, 1)
+            ctx.globalAlpha = 1
+        }
+    }
 }
 
 function wallTorch(ctx, x, y, phase) {

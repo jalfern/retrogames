@@ -23,6 +23,18 @@
 // before it commits, and a maneuver that measurably reaches the gate takes
 // over the one that measurably dies. Deaths are repaired; survivors are never
 // re-choreographed (the probe is on #7417).
+//
+// #8531 item 3 — the decision on "attract never shows the niche gifts":
+// HIDDEN IS THE POINT, no authored beat. The attract demo IS the planner's
+// no-hit proof run (README:90, seed 1), and the proof's law is that the
+// march is byte-identical geometry — a ground-thrown torch can never reach
+// the bell band, so the attract bar stays pure (README:516-518). An authored
+// niche-breaking beat would have to deviate from the march, and the march IS
+// the artifact: the niches stay secret in the reel the way they stay secret
+// on the walk (armorcheck §39.4 proves the pinned march never breaks one —
+// the contact band y≈94-122 vs the jump apex 132.7). The finding of a niche
+// is a discovery for the player, not a beat for the screen; the settle glint
+// (#8531 item 2) is the reveal when one falls in play.
 
 import { surfacesAt, step, CFG, STAGE } from './sim.js'
 
