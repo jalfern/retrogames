@@ -847,26 +847,27 @@ export const DROPIN_CREST = { x: 5.5, z: -29.5 }
 // rot; physics re-audits them every run. sim.js never mentions yaw, so the
 // witness 20896/t1044 and searched 36530/t2672 pins stay byte-identical.
 export const SADDLE_YAWS = [
-    // THE DRAIN — S@t69 · K@t252 (slice 80: paint slid down the lip row; #7800
-    // momentum re-timed the bank and the saddle heading with it — 0.0104) ·
-    // A@t322 · T@t890 · E@t1045. #8322 re-ground: the stall-speed feed (ROLL
-    // 0.015→0.012, PUSH_GAIN 1.3→1.5) moved the T/FLOOR bank heading
-    // 1.319383 → 1.280046 (0.0393 rad — the U-turn spend is caught a step
-    // later on the faster line); every other entry held to ≤ 0.0002.
-    // Re-derived by scripts/gcsaddle.mjs (the laws' own witness drive),
-    // WORDS66 re-audits it every run.
-    [-0.068140, 0.010194, 0.049360, 1.280046, 1.554212],
-    // THE TIP — S@t28 · K@t322 · A@t890 · T@t930 · E@t1045. #8322: the A/FLOOR
+    // THE DRAIN — S@t44 · K@t235 · A@t306 · T@t867 · E@t1023 (slice 80 slid K
+    // half a metre down the lip row; #7800 momentum re-timed the bank; #8322
+    // moved T/FLOOR 1.319383 → 1.280046 — the U-turn spend is caught a step
+    // later on the faster line). #8520 FOLD re-ground: ROLL 0.012 + the hill
+    // relief band moved every bank tick again (S 69→44, K 252→235, A 322→306,
+    // T 890→867, E 1045→1023) and the headings with them — A drifts the most
+    // (0.119 rad: the bank fires 16 ticks earlier, mid U-turn spend), FLOOR
+    // 0.038, the rest ≤ 0.002. Re-derived by scripts/gcsaddle.mjs (the laws'
+    // own witness drive), WORDS66 re-audits it every run.
+    [-0.069619, 0.008715, -0.069619, 1.317733, 1.552733],
+    // THE TIP — S@t14 · K@t303 · A@t867 · T@t915 · E@t1023. #8322: the A/FLOOR
     // heading fell to meet the T/RAIL one (1.319383/1.280216 → 1.280046 both —
-    // the faster line spends the U-turn before the rail bank); the rest held.
-    [-0.030428, 0.049360, 1.280046, 1.280046, 1.554212],
-    // THE FOOT — S@t97 · K@t252 · A@t322 · T@t890 · E@t1045 (the drain's own
-    // committed crossings, re-hung under a word that opens at the foot —
-    // #4583 B). #8322: the K/LIP crossing now measures the same flat heading
-    // as the drain's (−0.028803 → 0.010194 — both K banks land on the lip
-    // row's flat at t252 under the faster feed), so the row equals the
-    // drain's exactly.
-    [-0.068140, 0.010194, 0.049360, 1.280046, 1.554212],
+    // the faster line spends the U-turn before the rail bank). #8520 fold:
+    // under the folded feed they separate again (A 1.317733 / T 1.278567).
+    [-0.030452, 0.047881, 1.317733, 1.278567, 1.552733],
+    // THE FOOT — S@t70 · K@t235 · A@t306 · T@t867 · E@t1023 (the drain's own
+    // committed crossings, re-hung under a foot-open word — #4583 B). #8322:
+    // the K/LIP crossing now measures the same flat heading as the drain's.
+    // #8520 fold: the row still equals the drain's exactly — both K banks land
+    // on the lip row's flat at the folded tick.
+    [-0.069619, 0.008715, -0.069619, 1.317733, 1.552733],
 ]
 // #3941 slice 67 — BEND IT LIKE THE LINE. A frozen yaw is one angle, but the
 // driven line CARVES across the plate: off the witness, the saddle turns 11.2°
@@ -900,33 +901,39 @@ export const SADDLE_YAWS = [
 // line spends it before centre) and 6.7° on TIP, whose landing crosses the
 // first two planes ahead of the ±40 window (the rule's own fallback reads
 // them at the late-window heading — observation, not invention).
+// #8520 fold: the merged feed (ROLL 0.012 + the relief band, PUSH 2.0/11.0)
+// re-drove every crossing again — LAND sweeps 13.5° on DRAIN/FOOT and 11.2°
+// on TIP, and TIP's landing now crosses all five planes inside the window
+// (the #8322 front-flat fallback no longer triggers); RAIL keeps its 9.0°
+// sweep; the faces, the lip and the floor stay flat (≤ 0.002), FLOOR's pose
+// moves 0.038 with its bank tick. gcsaddle re-derived, WORDS67 re-audits.
 export const ARC_D = [-0.36, -0.18, 0, 0.18, 0.36]
 export const SADDLE_ARCS = [
     // THE DRAIN — rows S · K · A(LAND) · T(FLOOR) · E(DOOR)
     [
-        [-0.068140, -0.068140, -0.068140, -0.068140, -0.068140],
-        [0.088527, 0.088527, 0.088527, 0.088527, 0.088527],
-        [-0.107306, -0.185640, -0.224806, -0.263973, -0.303140],
-        [1.280046, 1.280046, 1.280046, 1.280046, 1.280046],
-        [1.554212, 1.554212, 1.554212, 1.554212, 1.554212],
+        [-0.069619, -0.069619, -0.069619, -0.069619, -0.069619],
+        [0.087048, 0.087048, 0.087048, 0.087048, 0.087048],
+        [-0.343785, -0.382952, -0.461285, -0.500452, -0.578785],
+        [1.317733, 1.317733, 1.317733, 1.317733, 1.317733],
+        [1.552733, 1.552733, 1.552733, 1.552733, 1.552733],
     ],
     // THE TIP
     [
-        [-0.030428, -0.030428, -0.030428, -0.030428, -0.030428],
-        [0.088527, 0.088527, 0.049360, 0.010194, -0.028973],
-        [1.280046, 1.280046, 1.280046, 1.280046, 1.280046],
-        [1.358379, 1.397546, 1.436712, 1.475879, 1.515046],
-        [1.554212, 1.554212, 1.554212, 1.554212, 1.554212],
+        [-0.030452, -0.030452, -0.030452, -0.030452, -0.030452],
+        [-0.069619, -0.108785, -0.187119, -0.226285, -0.265452],
+        [1.317733, 1.317733, 1.317733, 1.317733, 1.317733],
+        [1.356900, 1.396067, 1.435233, 1.474400, 1.513567],
+        [1.552733, 1.552733, 1.552733, 1.552733, 1.552733],
     ],
     // THE FOOT — rows S · K(LIP) · A(LAND) · T(FLOOR) · E(DOOR): the drain's
     // crossings under a foot-open word (#4583 B), so rows 1–3 are the DRAIN's
     // measured rows at the same ticks the line already pays them
     [
-        [-0.068140, -0.068140, -0.068140, -0.068140, -0.068140],
-        [0.088527, 0.088527, 0.088527, 0.088527, 0.088527],
-        [-0.107306, -0.185640, -0.224806, -0.263973, -0.303140],
-        [1.280046, 1.280046, 1.280046, 1.280046, 1.280046],
-        [1.554212, 1.554212, 1.554212, 1.554212, 1.554212],
+        [-0.069619, -0.069619, -0.069619, -0.069619, -0.069619],
+        [0.087048, 0.087048, 0.087048, 0.087048, 0.087048],
+        [-0.343785, -0.382952, -0.461285, -0.500452, -0.578785],
+        [1.317733, 1.317733, 1.317733, 1.317733, 1.317733],
+        [1.552733, 1.552733, 1.552733, 1.552733, 1.552733],
     ],
 ]
 export const deckWordsAt = (seed) => {
