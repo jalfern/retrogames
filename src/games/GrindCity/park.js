@@ -847,15 +847,26 @@ export const DROPIN_CREST = { x: 5.5, z: -29.5 }
 // rot; physics re-audits them every run. sim.js never mentions yaw, so the
 // witness 20896/t1044 and searched 36530/t2672 pins stay byte-identical.
 export const SADDLE_YAWS = [
-    // THE DRAIN — S@t70 · K@t256 (slice 80: paint slid down the lip row; #7800
+    // THE DRAIN — S@t69 · K@t252 (slice 80: paint slid down the lip row; #7800
     // momentum re-timed the bank and the saddle heading with it — 0.0104) ·
-    // A@t324 · T@t882 · E@t1043
-    [-0.067969, 0.010364, 0.049531, 1.319383, 1.554383],
-    // THE TIP — S@t28 · K@t324 · A@t882 · T@t924 · E@t1043
-    [-0.030418, 0.049531, 1.319383, 1.280216, 1.554383],
-    // THE FOOT — S@t99 · K@t255 · A@t324 · T@t882 · E@t1043 (the drain's own
-    // committed crossings, re-hung under a word that opens at the foot — #4583 B)
-    [-0.067969, -0.028803, 0.049531, 1.319383, 1.554383],
+    // A@t322 · T@t890 · E@t1045. #8322 re-ground: the stall-speed feed (ROLL
+    // 0.015→0.012, PUSH_GAIN 1.3→1.5) moved the T/FLOOR bank heading
+    // 1.319383 → 1.280046 (0.0393 rad — the U-turn spend is caught a step
+    // later on the faster line); every other entry held to ≤ 0.0002.
+    // Re-derived by scripts/gcsaddle.mjs (the laws' own witness drive),
+    // WORDS66 re-audits it every run.
+    [-0.068140, 0.010194, 0.049360, 1.280046, 1.554212],
+    // THE TIP — S@t28 · K@t322 · A@t890 · T@t930 · E@t1045. #8322: the A/FLOOR
+    // heading fell to meet the T/RAIL one (1.319383/1.280216 → 1.280046 both —
+    // the faster line spends the U-turn before the rail bank); the rest held.
+    [-0.030428, 0.049360, 1.280046, 1.280046, 1.554212],
+    // THE FOOT — S@t97 · K@t252 · A@t322 · T@t890 · E@t1045 (the drain's own
+    // committed crossings, re-hung under a word that opens at the foot —
+    // #4583 B). #8322: the K/LIP crossing now measures the same flat heading
+    // as the drain's (−0.028803 → 0.010194 — both K banks land on the lip
+    // row's flat at t252 under the faster feed), so the row equals the
+    // drain's exactly.
+    [-0.068140, 0.010194, 0.049360, 1.280046, 1.554212],
 ]
 // #3941 slice 67 — BEND IT LIKE THE LINE. A frozen yaw is one angle, but the
 // driven line CARVES across the plate: off the witness, the saddle turns 11.2°
@@ -882,33 +893,40 @@ export const SADDLE_YAWS = [
 // 75 audited numbers), pins the bend where the line bends (LAND monotone,
 // sweep ≥ 0.15 every lease) and the flat where it doesn't, and keeps both
 // sim pins byte-identical — sim.js never mentions the arcs.
+// #8322 re-ground: the stall-speed feed re-drove every crossing (the bill:
+// scripts/gcsaddle.mjs). The faces, the lip and the floor stay dead flat
+// (≤ 0.0002); RAIL keeps its ~9° sweep; LAND keeps 11.2° on DRAIN/FOOT with
+// the U-turn's double step now at the FRONT of the plate (k0→k1 — the faster
+// line spends it before centre) and 6.7° on TIP, whose landing crosses the
+// first two planes ahead of the ±40 window (the rule's own fallback reads
+// them at the late-window heading — observation, not invention).
 export const ARC_D = [-0.36, -0.18, 0, 0.18, 0.36]
 export const SADDLE_ARCS = [
     // THE DRAIN — rows S · K · A(LAND) · T(FLOOR) · E(DOOR)
     [
-        [-0.067969, -0.067969, -0.067969, -0.067969, -0.067969],
-        [0.088697, 0.088697, 0.088697, 0.088697, 0.088697],
-        [-0.224636, -0.263803, -0.302969, -0.342136, -0.420469],
-        [1.319383, 1.319383, 1.319383, 1.319383, 1.319383],
-        [1.554383, 1.554383, 1.554383, 1.554383, 1.554383],
+        [-0.068140, -0.068140, -0.068140, -0.068140, -0.068140],
+        [0.088527, 0.088527, 0.088527, 0.088527, 0.088527],
+        [-0.107306, -0.185640, -0.224806, -0.263973, -0.303140],
+        [1.280046, 1.280046, 1.280046, 1.280046, 1.280046],
+        [1.554212, 1.554212, 1.554212, 1.554212, 1.554212],
     ],
     // THE TIP
     [
-        [-0.030418, -0.030418, -0.030418, -0.030418, -0.030418],
-        [0.049531, 0.010364, -0.028803, -0.067969, -0.146303],
-        [1.319383, 1.319383, 1.319383, 1.319383, 1.319383],
-        [1.358549, 1.397716, 1.436883, 1.476049, 1.515216],
-        [1.554383, 1.554383, 1.554383, 1.554383, 1.554383],
+        [-0.030428, -0.030428, -0.030428, -0.030428, -0.030428],
+        [0.088527, 0.088527, 0.049360, 0.010194, -0.028973],
+        [1.280046, 1.280046, 1.280046, 1.280046, 1.280046],
+        [1.358379, 1.397546, 1.436712, 1.475879, 1.515046],
+        [1.554212, 1.554212, 1.554212, 1.554212, 1.554212],
     ],
     // THE FOOT — rows S · K(LIP) · A(LAND) · T(FLOOR) · E(DOOR): the drain's
     // crossings under a foot-open word (#4583 B), so rows 1–3 are the DRAIN's
     // measured rows at the same ticks the line already pays them
     [
-        [-0.067969, -0.067969, -0.067969, -0.067969, -0.067969],
-        [0.088697, 0.088697, 0.088697, 0.088697, 0.088697],
-        [-0.224636, -0.263803, -0.302969, -0.342136, -0.420469],
-        [1.319383, 1.319383, 1.319383, 1.319383, 1.319383],
-        [1.554383, 1.554383, 1.554383, 1.554383, 1.554383],
+        [-0.068140, -0.068140, -0.068140, -0.068140, -0.068140],
+        [0.088527, 0.088527, 0.088527, 0.088527, 0.088527],
+        [-0.107306, -0.185640, -0.224806, -0.263973, -0.303140],
+        [1.280046, 1.280046, 1.280046, 1.280046, 1.280046],
+        [1.554212, 1.554212, 1.554212, 1.554212, 1.554212],
     ],
 ]
 export const deckWordsAt = (seed) => {

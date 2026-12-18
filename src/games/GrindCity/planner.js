@@ -42,13 +42,14 @@ export const WP = [
 // Heelflip law — no brake. The crest's downhill switches pump AND push off, so
 // B is free for a true rising edge on the first airborne tick; cool swallows
 // the landing manual. The showcase banks the heel flick it shows (slice 119).
-// v = 10 is the BIG loop (#3941 slice 129, RESTORED by #7850): v0's drain
-// aimed straighter into the gap lane (WP_AIR), the lip pop at the CLASSIC
-// gate 10 — the straighter line carries ~8.8 m/s into the ollie, so the
-// landing pays Big Air (rise 1.30) and shouts it UNACCOMPANIED. The tier
-// rides SOLO on the straighter lane, no combo to compete with; v10's
-// signature is the solo tier at 1.30, not centimetres over v0 (the gap
-// itself rides 1.31 now — momentum carried the classic line past the miss).
+// v = 10 is the BIG loop (#3941 slice 129, RESTORED by #7850, re-aimed by
+// #8322): v0's drain aimed into the gap lane's EAST shoulder (WP_AIR), the
+// lip pop at the CLASSIC gate 10 — the straighter line carries ~9.0 m/s into
+// the ollie, so the landing pays Big Air (rise 1.32) and shouts it
+// UNACCOMPANIED. The tier rides SOLO on the straighter lane, no combo to
+// compete with; v10's signature is the solo tier, not centimetres over v0
+// (the gap itself rides 1.32 now — the stall-speed feed lifted the classic
+// line two quantization steps into the band).
 // v = 11 is the RUNG loop (#3941 slice 131): the manual showcase with its
 // thumb ON the ladder — v2's drain, but steer held while the tail is down, so
 // the sim's ground ladder (slice 38) extends ask-by-ask to its 720° ceiling and
@@ -65,17 +66,22 @@ export function makeBot(v = 0) {
     return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, gb2: -1, rFired: false, hFired: false, hpulse: 0, hFlip: false, pF: false, pT: 0, rungDone: false, dareFired: false, dareDone: false, barP: 0 }
 }
 
-// #3941 slice 129 — THE BIG route (RESTORED by #7850): v0's drain with the
-// drop-in aimed AT the gap lane instead of at the plaza edge it later curves
-// to. The straighter line carries more speed into the kicker lip than v0's
-// curving drain — the restored classic press (gate 10, see botInner) measures
-// ~8.8 m/s into the ollie — and that samples the apex INSIDE the band: rise
-// 1.30 at the shipped aim, the Big Air band, riding SOLO. The ladder law
-// pays the whole aim lane (x 4.30–5.00, every aim ≥ 1.30). Legs 1–9 are WP
+// #3941 slice 129 — THE BIG route (RESTORED by #7850), re-aimed by #8322:
+// v0's drain with the drop-in aimed into the gap lane's EAST shoulder
+// instead of at the plaza edge it later curves to. The straighter line
+// carries more speed into the kicker lip than v0's curving drain — the
+// classic press (gate 10, see botInner) measures ~9.0 m/s into the ollie —
+// and that samples the apex INSIDE the band: rise 1.32 at the shipped aim
+// (4.8), the Big Air band, riding SOLO. The stall-speed feed (ROLL 0.012,
+// PUSH_GAIN 1.5) moved the lane's quantization: the west shoulder
+// (4.30–4.50) pays 1.31, the east shoulder (4.75–5.00) pays 1.32, and the
+// middle (4.55–4.70) reads below the band floor — the shipped press at the
+// old aim 4.6 rides a dead pop (the arc lands one tick after it leaves).
+// 4.8 sits inside the east shoulder, clear of the dead zone. Legs 1–9 are WP
 // verbatim, so every letter, the trench, the pipe and the far-coping pop ride
-// exactly where v0 rides them; only leg 0 moved, and only 0.4 m inward.
+// exactly where v0 rides them; only leg 0 moved.
 // v0–v9 never read this table: pins hold.
-export const WP_AIR = [{ x: 4.6, z: -16, r: 3.0 }].concat(WP.slice(1))
+export const WP_AIR = [{ x: 4.8, z: -16, r: 3.0 }].concat(WP.slice(1))
 
 // #4080 slice 15 — the RAIL route fixes the dead-rail finding: on WP the win
 // is the last letter, and the pipe-exit letter sits ~30 ticks BEFORE the rail
@@ -520,7 +526,12 @@ function botInner(st, bot) {
         // is TWO ticks wide on the late side: deny the press one tick and
         // the climb absorbs it (still 1.30), deny two and it is a 1.29 fall
         // out of the band. The classic timing is the shipped press that
-        // pays. See the WP_AIR header and the ladder law in grindcheck.
+        // pays. #8322 re-ground moved the AIM, not the gate: the stall-speed
+        // feed put the old aim 4.6 in the lane's dead zone (a dead pop), the
+        // shipped aim is the east shoulder 4.8, and the late side is now a
+        // CUSHION — deny the press one tick (1.31) or two (1.30) and the band
+        // still pays at the shipped aim. See the WP_AIR header and the ladder
+        // law in grindcheck.
         if (bot.gseq >= 10 && st.z < 8.2) pad.a = true
         if (bot.gseq > 70) { bot.gseq = 0; bot.flipF = false }
     } else if (bot.i === 2 && !st.air && st.z > 1.6 && st.z < 3.6 && st.speed > 4 && bot.seq < 0) {
@@ -532,6 +543,22 @@ function botInner(st, bot) {
     // v4 owns its own honest pop below, this line stays byte-stable for the pins)
     if (bot.v !== 4 && bot.i === 7 && bot.v !== 5 && !st.air && st.speed > 4 && Math.hypot(st.x - WP[7].x, st.z - WP[7].z) < 2.6 && bot.seq < 0 && bot.gseq === 0) {
         bot.rpulse = 2
+    }
+    // #8322 re-ground — the RAIL loop's entry brake (the slice-33 pattern, v4's
+    // own). The hotter feed (ROLL 0.015→0.012, PUSH_GAIN 1.3→1.5) carries the
+    // pipe-exit leg faster than the pop gate was tuned for; vt rides the approach
+    // speed (|along|·RAIL_TOLL), so the extra speed both apexes the arc over the
+    // latch band and shortens the ride out the rail. A real skater slashes across
+    // the line before the commit — this brakes the leg back to the tuned approach,
+    // west of the pop window so the heading re-settles into the deadband before
+    // the press (the pop captures any held steer as a 180 spin — sim.js ollie
+    // `spin: steer*180`). Measured: the leg bleeds 7.6+ down to ~7.2 m/s before
+    // the pop — all five RAIL seeds latch at t≈1069 and grind 127 ticks (the
+    // law's 120 floor), E@1641 after the rail end, win at 21730.
+    if (bot.v === 4 && !st.air && !st.grinding && st.speed > 7.6 && st.x < -20 && st.x > -26) {
+        pad.right = true
+        bot.wasAir = st.air
+        return pad
     }
     // #4080 slice 15 — the RAIL loop's pop onto the plaza rail. Fires on the
     // first ground tick of the pipe-exit leg once the rail's line (z = 0.8x +
@@ -736,12 +763,14 @@ function botInner(st, bot) {
     // #7850 — this slice once shipped a one-tick-earlier press, but the
     // hotter momentum feed reads ≤1.29 on the early press across the whole
     // aim lane, the paid plateau went EMPTY, while the classic pop pays):
-    // the straighter WP_AIR aim carries ~8.8 m/s into the ollie and the
-    // sampled rise lands inside the band — 1.30 at the shipped aim. The sim
+    // the straighter WP_AIR aim carries ~9.0 m/s into the ollie and the
+    // sampled rise lands inside the band — 1.32 at the shipped aim (#8322
+    // re-ground: the stall-speed feed moved the lane's quantization and put
+    // the old aim 4.6 into its dead zone; 4.8 rides the east shoulder). The sim
     // samples the apex at tick granularity (the true parabola shaves
-    // ~vy·dt/2), so the press razor is TWO ticks wide on the late side: one
-    // tick of slip is absorbed (still 1.30), two is a 1.29 fall out of the
-    // band. The press never steers — v0's lane arrives under the WP dead-
+    // ~vy·dt/2), so the press's late side is a TWO-tick CUSHION at the
+    // shipped aim: one tick of slip still reads 1.31, two reads 1.30 — both
+    // inside the band. The press never steers — v0's lane arrives under the WP dead-
     // band, rot stays 0, no spin word exists to compete, and land() pays Gap
     // → Big Air in one tick with Gap off the whitelist by design (slice 127):
     // the TIER is the tick's first vocabulary word, so BIG AIR! stands

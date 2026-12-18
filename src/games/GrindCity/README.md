@@ -14828,3 +14828,94 @@ The look carries the rest.
   lobby wears 👑 STAGE 10/10 · THE QUARRY LINE, Space drops onto the pit's
   own seat (130, −33, y 0), and a held-forward ride rolls 29.8 m into the
   bowl (minY −5.22 against the −5.5 floor) under the amber grade.
+
+## Slice 221 — the stall numbers (#8322, squad slice of #7803's "the ride feels faster")
+
+Jon's words (#7803, Added item 1 — "the biggest one"): **"It needs to feel a
+bit faster, you still stall too quickly and it's hard to get going fast
+again."** The slice prescribed the measurement, then the move: *"Then move
+those numbers and say what they were before and after."*
+
+**The instrument.** `scripts/gcstall.mjs` (`npm run gcstall`, `--json` for
+the table) — Node-first, headless, no browser: the sim is pure, and the
+baseline runs are the repo's OWN frozen pad streams
+(`scripts/lib/grindbaseline-streams.mjs`). Vocabulary: cruise = 6.5 m/s (the
+README's own), stall = the crawl floor (`< CRUISE_MIN·1.02` — the floor law
+lifts any board under CRUISE_MIN back to it, so a rider at the floor has zero
+momentum headroom). M1/M2 ride slice 29/31's proven dead-flat stretch
+(x −24, z −12) re-seated per tick — the anchor's flatness is asserted, not
+assumed — so the measured law is the roll/push law, not the terrain. M3 is
+the frozen baseline table replayed open-loop (DRIFT-flagged against the
+BEFORE snapshot — #7800's route-changed vocabulary: a physics move staleness
+the pads, not feel); M3b is the closed-loop truth — the game's own brains
+live (the v0 witness on every PLAZA card, the searcher on stage 0), because
+a player adapts and frozen pads cannot.
+
+**The three numbers, before → after** (ROLL 0.015 → 0.012, PUSH_GAIN 1.3 →
+1.5 — the same gradual trajectory as #3406/slice 31/#7800; measured, seed-
+invariant across slice-31's five witnesses):
+
+| number | before | after | moved |
+|---|---|---|---|
+| M1 coast, no input, cruise 6.5 → crawl floor | 70.9 s | 88.6 s | +25% carry |
+| M1 coast, from 8 m/s (the fast-line reference) | 84.8 s | 105.9 s | +25% carry |
+| M2 held kick, stall floor → cruise 6.5 | 3.50 s | 2.98 s | −15% recovery |
+| M2 held kick, stall floor → cap edge 7.9 | 4.67 s | 3.97 s | −15% recovery |
+| M3b closed-loop runs ending in a stall | — | 0/7 | the witness wins all six PLAZA cards (t≈1045, end 7.73 m/s, floor 1.3%) and the searcher wins (36813/t2629) |
+| M3 frozen baseline runs ending in a stall | 2/10 | 5/10 | 8/10 routes DRIFTED — open-loop pad staleness, the honest label, not the feel metric |
+
+The 1 s retention at cruise moved 98.51% → 98.81% (slice-31's law re-bands
+with the slice). Push still pays more than the pump (1.5 > 1.15 — the
+ordering #7800 set); the cap (8.0), the floor (2.2), MAXV (11.5) and CARVE
+(0.05) are untouched — the smallest change that moves the measured numbers.
+
+**What the move owes (the honest residual).** Any speed-constant move re-
+rolls the frozen-pin web: the stall move opened **72 grindcheck FAILURES** on
+this branch — the witness/searched/word-bank/attract/ladder families (the same
+web #7857 re-grounded when it moved these very constants: 620 check lines +
+the park.js SADDLE re-derivation). **This session re-grounded it** on
+`forge/gc-stall-speed`: the code pins, law names and banner now read the
+measured stall-speed build, and the two planner consequences ride with it —
+the BIG loop's drop-in re-aimed to the lane's east shoulder (WP_AIR leg 0:
+4.6 → 4.8; the stall feed moved the lane's quantization and the old aim rides
+a dead pop, so the rise reads 1.32 solo) and the RAIL v4 entry brake holding
+the hotter feed under the latch band. grindcheck now reads **2 FAILURES** —
+the SADDLE pair (slices 66/67): SADDLE_YAWS/SADDLE_ARCS live in `park.js`,
+which #8322's fence puts off-limits (#8284, lane c, waiting-jon). The
+stall-speed feed rotated the saddle headings at the letter bank ticks ~0.039
+rad off the frozen tables (tolerance 0.01), so re-deriving them is a
+`park.js` edit this slice may not make. **The draft PR stays draft until those
+two tables are re-derived** — the fence forces the coordination: lane c
+(#8284) or Jon owns the park.js SADDLE re-ground. The touched game's check
+rides `static`, so the PR cannot merge red.
+
+**The amended bill — Jon's four feel targets (#7803, his 07:59Z word on the
+feel reference clip).** The instrument grew with the bill: `gcstall` M1
+carries the half-speed cut, M2 counts presses (the held kick IS one press —
+the streams' own kick style confirms it: 7–46-tick strokes; the tap rhythms
+are counted and labelled, and both 50%-duty rhythms pay the same count, so
+the seconds are duty-driven, not rhythm-driven), M4 counts the streams'
+input share at 60 Hz, and M5 sweeps the three forgiveness windows live
+against the sim's own gates. Before = `origin/main`, after = this branch;
+seeds 5/7/11/23/42, every number seed-invariant. Posted on #7803.
+
+| target | before | after | the reference |
+|---|---|---|---|
+| T1 coast — 6.5 → half speed (3.25), no input | 46.2 s | **57.8 s** (+25%) | holds line speed 7+ s untouched — ours holds half speed 8.3× that window |
+| T2 recover — stall floor → 6.5 | 3.5 s, 1 press (held) | **2.98 s, 1 press** (−15%) | "two pushes, full speed" |
+| T2 taps — 1-tick tap / 5 Hz | 221 presses, 7.35 s | **185 presses, 6.15 / 6.08 s** | duty-driven, not rhythm-driven |
+| T3 line cost — button-down share | 42% mean | **41%** (rail's window drifted 1400→1069 ticks under the move — #7800 vocabulary) | 55–60% by eye; ours are hand-crafted efficiency lines — a floor, not a census |
+| T3 simultaneity — among down ticks | — | **1 btn 81% / 2 btn 18% / 3+ 1%** | "direction + one face button, seldom more than two" — holds |
+| T4 landing grace | 13 frames | **13 frames (0.217 s)** — swept live, all seeds | ~20-frame buffer idea — ours is 0.65×, the narrowest window we have |
+| T4 rail latch | press-free | **press-free** — 0.59 m catch radius swept; rising / too-high / too-slow gates hold | ~20-frame trigger — ours needs no timing at all |
+| T4 stomp compress | 30-frame window | **30 frames** — full refund ≤ 0.30 s held age, linear fade, gone by 0.50 s (live vt trace 6.305 → 6.11) | 1.5× the 20-frame idea |
+
+T4's windows are identical on both commits — the slice moved the speed laws,
+not the input windows; the movement is T1–T2. The gap T4 names (the
+13-frame landing grace vs the ~20-frame idea) is the director's sim-side-
+slice candidate if Jon wants it widened — this slice measures, it does not
+move windows. And the recordings now carry the inputs: `grindbaseline`'s
+contact sheet burns a text track beside every frame — time · speed · the
+buttons held at the tick, plus the last ~0.5 s of held buttons one glyph per
+tick — so the critic can read "two pushes, full speed" without guessing
+(Jon, 07:59Z; the #8294 class: a recording that cannot show what changed).
