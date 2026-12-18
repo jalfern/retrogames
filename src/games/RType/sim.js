@@ -53,6 +53,11 @@ export const CORE_Y = [92, 148]  // the twin cores' lanes on the Phase-2 face
 // #2911 LEG 3 — the arcade's Stage 2: the convoy's last stretch ends at the
 // gate that walks. STAGE_END3 is short on purpose: the dread IS the run.
 export const STAGE_END3 = 340 // camX where the Dobkeratops locks the screen
+// #8493 the fork at the leg-1 gate: the cabinet's disc hole. It opens the
+// tick the Phase-1 heart stops and stays open through the death cascade —
+// dive into it and the next leg runs as the hidden road; miss it and the
+// straight road runs exactly as pinned (the portal is inert decor otherwise).
+export const PORTAL = { r: 26, x: W - 36, y: 48 }
 export const DOBK = {
     hp: 26,           // whole-hull armour pool — the tank has no vent, only flesh
     bodyTop: 46,      // slab the guns bite into (below it, the leg alley is flyable)
@@ -585,6 +590,9 @@ export function makeGame(seed = 1) {
         schedule: WAVES.map((w, i) => ({ ...w, idx: i, fired: false })),
         waveIdx: 0,
         colony: null,                  // #8024 leg 1's wall state {cNext,fNext,tF,tC} — null until the colony opens
+        portal: null,                  // #8493 the fork at the leg-1 gate: {t,x,y} while the disc turns
+        route: 0,                      // #8493 0 the straight road, 1 the hidden road (once taken, the run's road)
+        routeSky: 0,                   // #8493 the hidden road paints leg 2 its own sky
         banner: 0,
         p1: null,                  // Phase-1 hull
         next1up: CFG.oneUpEvery,
@@ -977,7 +985,12 @@ function startPhase2(gs) {
     gs.missiles.length = 0
     gs.p2 = {
         x: gs.camX + W + 170, targetX: gs.camX + 176, vx: -0.9,
-        cores: [
+        cores: gs.route === 1
+            ? [ // #8493 the hidden road's fortress arrives mid-gape: vents already cycling
+                { hp: Math.round(8 * gs.hpMul), max: Math.round(8 * gs.hpMul), mouth: 'open', mouthT: 70, enraged: false },
+                { hp: Math.round(8 * gs.hpMul), max: Math.round(8 * gs.hpMul), mouth: 'opening', mouthT: 120, enraged: false },
+              ]
+            : [
             { hp: Math.round(8 * gs.hpMul), max: Math.round(8 * gs.hpMul), mouth: 'closed', mouthT: 130, enraged: false },
             { hp: Math.round(8 * gs.hpMul), max: Math.round(8 * gs.hpMul), mouth: 'closed', mouthT: 185, enraged: false },
         ],
@@ -1049,6 +1062,65 @@ function startLeg2(gs) {
     if (gs.wing && gs.wing.pod && gs.wing.pod.state === 'park') gs.wing.pod.x = gs.camX + W - POD.parkPad
     gs.legAt = gs.tick
     gs.events.push('leg2')
+}
+
+// #8493 the fork opens with the heart's cascade: the disc turns at the gate
+// where the hull locked. Zero rng, tick arithmetic — the straight road's
+// stream never sees it unless the pilot flies into it.
+export function openPortal(gs) {
+    if (gs.portal || gs.route) return
+    gs.portal = { t: 0, x: gs.camX + PORTAL.x, y: PORTAL.y }
+}
+
+// #8493 THE HIDDEN ROAD: the leg the hole leads to. The wound follows the
+// convoy — slab bands with mounted guns ride the field, the crawler hunt from
+// behind the left edge (the WEAR answer, #8117), a missile pod and a duelist
+// stand the lane — and the fortress arrives mid-gape: its vents already
+// cycling when it locks. Authored from the shelf's own spawners: new play,
+// not new plumbing.
+export const WAVES_ALT2 = [
+    { at: 40, spawn: [
+        { kind: 'larva', d: 0, y: 96 }, { kind: 'larva', d: 22, y: 142 },
+        { kind: 'larva', d: 44, y: 70 }, { kind: 'larva', d: 66, y: 170 } ] },
+    { at: 80, seg: { y0: FIELD_TOP, y1: 86, len: 150 } },
+    { at: 150, rear: { y: 150 } },
+    { at: 200, seg: { y0: 132, y1: FIELD_BOT, len: 150 }, fcap: 1 },
+    { at: 260, spawn: [
+        { kind: 'larva', d: 0, y: 60, dive: 1 }, { kind: 'larva', d: 16, y: 120 },
+        { kind: 'larva', d: 32, y: 180, dive: 1 }, { kind: 'larva', d: 48, y: 96 } ] },
+    { at: 300, pod: { y: 84, missiles: 2 } },
+    { at: 340, rear: { y: 90 } },
+    { at: 380, dlc: { y: 120 } },
+    { at: 420, ocap: { y: 100 } },
+    { at: 460, seg: { y0: FIELD_TOP, y1: 80, len: 130 }, spawn: [
+        { kind: 'larva', d: 0, y: 150 }, { kind: 'larva', d: 20, y: 100 } ] },
+]
+
+export function scheduleForAlt2(loop) {
+    if (Math.min(loop, RAMP.cap) < 1) return WAVES_ALT2.map((w, i) => ({ ...w, idx: i, fired: false }))
+    const merged = [...WAVES_ALT2, ...(LOOP_EXTRA[1] || [])].sort((a, b) => a.at - b.at)
+    return merged.map((w, i) => ({ ...w, idx: i, fired: false }))
+}
+
+// #8493 the hidden road's leg 2: same lock, same fortress — but the field
+// behind it is the wound's own and the sky is the road's own step.
+export function startLeg2Alt(gs) {
+    gs.leg = 2
+    gs.camX = 0
+    gs.camLock = false
+    gs.enemies.length = 0
+    gs.bullets.length = 0
+    gs.missiles.length = 0
+    gs.shots.length = 0
+    gs.caps.length = 0
+    gs.pending.length = 0
+    gs.schedule = scheduleForAlt2(gs.loop)
+    gs.banner = 0
+    gs.routeSky = 1
+    if (gs.pod && gs.pod.state === 'park') gs.pod.x = gs.camX + W - POD.parkPad
+    if (gs.wing && gs.wing.pod && gs.wing.pod.state === 'park') gs.wing.pod.x = gs.camX + W - POD.parkPad
+    gs.legAt = gs.tick
+    gs.events.push('leg2alt')
 }
 
 // #2911: the fortress's wreck does not end the fight — the convoy presses on
@@ -1645,7 +1717,19 @@ function runWorld(gs, pad, frozen, pad2) {
             gs.lastHitY = 40 + ((gs.tick * 61) % 156)
             gs.events.push('boom')
         }
-        if (p1.dyingT <= 0) { gs.p1 = null; startLeg2(gs) }
+        if (p1.dyingT <= 0) { gs.p1 = null; gs.portal = null; if (gs.route === 1) startLeg2Alt(gs); else startLeg2(gs) }
+    }
+
+    // #8493 the fork: while the disc turns at the gate, fly into it and the
+    // road changes. Tick arithmetic, zero rng — the straight road never
+    // touches it, and once taken the road stays taken for the run.
+    if (gs.portal) {
+        gs.portal.t += 1
+        if (sAlive && !frozen && Math.abs(s.x - gs.portal.x) < PORTAL.r && Math.abs(s.y - gs.portal.y) < PORTAL.r) {
+            gs.portal = null
+            gs.route = 1
+            gs.events.push('portalin')
+        }
     }
 
     // --- Phase-2 fortress (S3): twin cores, staggered vents, enraged survivor
@@ -2180,6 +2264,7 @@ function runWorld(gs, pad, frozen, pad2) {
                 gs.events.push('corehit')
                 if (p1.coreHp <= 0) {
                     p1.dyingT = 170
+                    openPortal(gs) // #8493 the fork opens with the death cascade
                     addScore(gs, 2000)
                     gs.events.push('bigboom')
                     gs.enemies = gs.enemies.filter((e) => !(e.on === 'p1'))

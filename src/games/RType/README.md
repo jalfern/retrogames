@@ -8,11 +8,33 @@ Phase-2 twin-core fortress. S4 "the second pilot": co-op, per R-Type II (Irem
 1989) where simultaneous two-player play was born — a CPU wingman by default,
 a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 
+## The look (ART.md Rule 1)
+
+- **What the player should remember seeing:** the convoy run under a living
+  sky — indigo space with parallax marrow, the colony's ribbed interior, the
+  fortress's steel orbit, the bridgehead's ember descent — and one chunky
+  white-blue-red R-7C against it all.
+- **Technique:** 320x224 pixel art at the cabinet's resolution,
+  `imageSmoothingEnabled = false`; every sprite, sky and effect drawn in code
+  from the M-72's palette language — hard pixels, rim light, no gradients on
+  sprites.
+- **Palette and light:** leg 1 deep indigo under green Bydo flesh and rust
+  hull plates; leg 2 cold steel and nebula blue; leg 3 ember wash and a seeded
+  jagged crust; the hidden road (#8493) paints leg 2 bruised violet — the
+  road's own atmosphere once the disc is taken.
+- **The one thing that gets real care:** readability at play distance — the
+  maw's glow, the vent cycle, the disc's turn: every threat telegraphs in the
+  frame's own light before it bites.
+- **What it must not look like:** smooth vector or HD remaster; no borrowed
+  Irem assets — the look is designed from the cabinet, never extracted.
+- **Ours:** the R-7C, the S.E.E.D. pod, Dobkeratops and every sky are this
+  rebuild's own reading of 1987, generated in code.
+
 ## Verified
 ```bash
 npm run dev -- --port 5178 &      # or any free port + RTYPE_URL / DEV_PORT
-node scripts/rtypecheck.mjs       # sim + browser: 371 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior)
-node scripts/rtypecheck.mjs --mutant   # red as `armour-blind` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak` + `core-soft` + `ring-still` + `answer-deaf` + `cycle-deaf` + `half-blind` + `wear-deaf`
+node scripts/rtypecheck.mjs       # sim + browser: 382 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks)
+node scripts/rtypecheck.mjs --mutant   # red as `armour-blind` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak` + `core-soft` + `ring-still` + `answer-deaf` + `cycle-deaf` + `half-blind` + `wear-deaf` + `route-deaf`
 ```
 `rtypecheck` covers the S1 laws — camera right-only + the grinding left edge,
 one-hit death + mercy + death-reverts-the-arm, capsule cycle, wave charge
@@ -414,6 +436,23 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   Measured: 359/359, prove-red 8 reds on a broken flip guard.
 
 ## Honest gaps (S5+)
+
+- **OPEN — the road forks, but only once (scout, SCOUT R-TYPE #7294, slot d;
+  #8493 slice 1 shipped):** the cabinet's hidden alternate routes were absent
+  — every run walked the same spine and a player who knew R-Type reached the
+  first clear banner looking for the disc hole and found none. Slice 1 gives
+  the fork its spine: the disc turns at the leg-1 gate when the Phase-1 heart
+  stops, fly into it and the next leg runs as the hidden road — slab bands
+  with mounted guns ride the field, the crawler hunt from behind (the WEAR
+  answer, #8117), a pod and a duelist stand the lane, the fortress arrives
+  mid-gape with its vents already cycling, and leg 2 wears the road's own
+  violet sky. The straight road stays byte-identical (hash pins), the hidden
+  road is winnable on its own measure (a third of seeds — the fork is a
+  gamble, as in the cabinet), and the laws pin the whole fork. **Still owed:**
+  the cabinet's alternate areas are whole areas — their own fields and their
+  own bosses. Here the hidden road's leg 3 is still the same Dobkeratops on
+  the same field; a second road, or the hidden road's own bridgehead, is the
+  next round.
 
 - **CLOSED by #7372 item 4** — the campaign ends now (scout, SCOUT R-TYPE
   #7294): the cabinet's finale is live. Irem's six areas end on a final heart

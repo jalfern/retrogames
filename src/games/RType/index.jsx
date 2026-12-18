@@ -11,8 +11,8 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
-import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, autopilot, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE } from './sim.js'
-import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler } from './art.js'
+import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, autopilot, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal } from './sim.js'
+import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
@@ -370,7 +370,7 @@ export default function RType() {
             shake = Math.max(0, shake - 0.45)
             const sxo = shake > 0 ? Math.round((Math.random() - 0.5) * shake) : 0
             const syo = shake > 0 ? Math.round((Math.random() - 0.5) * shake) : 0
-            drawBackground(ctx, gs.camX, gs.tick, gs.leg, gs.loop)
+            drawBackground(ctx, gs.camX, gs.tick, gs.leg, gs.loop, gs.routeSky)
             ctx.save()
             ctx.translate(sxo, syo)
             if (gs.p1) drawP1(ctx, gs.p1, gs.camX, gs.tick)
@@ -379,6 +379,7 @@ export default function RType() {
             for (const e of gs.enemies) {
                 if (e.kind === 'hullseg') drawSeg(ctx, e, gs.camX)
             }
+            if (gs.portal) drawPortal(ctx, gs.portal, gs.camX, gs.tick) // #8493 the disc at the gate
             for (const e of gs.enemies) {
                 if (e.kind === 'larva') drawLarva(ctx, e, gs.camX)
                 else if (e.kind === 'turret') drawTurret(ctx, e, gs.camX)
@@ -645,6 +646,8 @@ export default function RType() {
                     seatAnn: gs.seatAnn || 0, seatIn: gs.seatIn || 0, wingOut: gs.wing && gs.wing.out ? 1 : 0,
                     wingOpts: gs.wing && gs.wing.opts ? gs.wing.opts.filter((o) => o.docked).length : 0, // #2919 per-hull orbs
                     wingOptsFly: gs.wing && gs.wing.opts ? gs.wing.opts.filter((o) => o.fly).length : 0, // #2925
+                    // #8493 the fork: the disc's life, the road taken, the road's sky
+                    portal: gs.portal ? 1 : 0, route: gs.route, routeSky: gs.routeSky,
                 }),
                 start: startPlay,
                 music: () => ({ ...audioController._musicState() }), // #7730: the bed is observable — track, playing, step
@@ -708,6 +711,13 @@ export default function RType() {
                     // #7372 item 4 — the final heart's cascade, already running
                     // (the exact death state: hp 0, the 240-tick wreck stagger)
                     if (opts.dobkDie && gs.dobk) { gs.dobk.hp = 0; gs.dobk.dyingT = 240 }
+                    // #8493 — the heart's cascade already running (the exact death
+                    // state: core down, the 170-tick stagger, the fork open)
+                    if (opts.p1Die && gs.p1) {
+                        gs.p1.coreHp = 0; gs.p1.dyingT = 170; openPortal(gs)
+                        gs.enemies = gs.enemies.filter((e) => !(e.on === 'p1'))
+                        gs.bullets.length = 0; gs.missiles.length = 0
+                    }
                     if (opts.openMouth && gs.p1) { gs.p1.mouth = 'open'; gs.p1.mouthT = 10000 }
                     if (opts.coreHp !== undefined && gs.p1) gs.p1.coreHp = opts.coreHp
                     // #2901 fixture: wind the desperation timer — `heat: n` puts
@@ -745,6 +755,9 @@ export default function RType() {
                     // only picks the lane it climbs in on.
                     if (opts.spawnCrawler && screen === 'play') spawnCrawler(gs, { y: opts.spawnCrawler.y ?? gs.ship.y })
                     if (opts.p2Port !== undefined && gs.p2) gs.p2.port = opts.p2Port
+                    // #8493 the fork fixture: the disc turns at the gate, law's
+                    // and QA's — fly into it and the road changes
+                    if (opts.openPortal) openPortal(gs)
                     return true
                 },
             }
