@@ -817,7 +817,7 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   untouched — the gentleness is the Stage 1's, not the ring's; the tuned rng
   streams are byte-identical (authored y only, the turret's x draw unchanged).
 
-- **OPEN — the rotate card never yields to a live run: a portrait pilot taps to
+- **SHIPPED (#8732, PR #8735) — the rotate card never yields to a live run: a portrait pilot taps to
   start and flies blind under it (scout, SCOUT R-TYPE #7294, slot e):** on a
   390x844 phone the cabinet's 320x224 letterboxes to a band, and the ROTATE YOUR
   PHONE card (#1147) covers that band whole; the shell's universal tap-to-start
@@ -833,7 +833,7 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   tap-through (a mount-time pointerdown listener), and rtypecheck gained the
   three laws — the card stands over the attract face, the one tap starts the
   run AND clears it, and the tap that beats the scan still answers it.
-- **OPEN — a burned seat one goes silent: the wing carries the stage and the
+- **SHIPPED (#8757) — a burned seat one goes silent: the wing carries the stage and the
   frame never says so (scout, SCOUT R-TYPE #7294, slot e):** every other seat
   transition names itself — the wing joining (`wingin` + the 2P row), the wing
   hanging (`DOWN`), the wing burning out (`winglost` + `SEAT DARK`), a dark seat
@@ -844,8 +844,13 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   dark carry lasted 47 s, 34 s and 35 s across one 3.5-minute run — a third of
   it spectating the CPU with no word on the frame — until the wing also burned
   and the CONTINUE card landed on a player never told their seat went dark.
-  Mirror #2980: a `seatdark` voice at the burn-out and a blinking word over the
-  pip row while seat one is out and the wing flies. Work list.
+  Mirror #2980 shipped: `seatdark` rings at the burn-out (a lower, longer slide
+  than the wing's report — seat one sits below seat two's register, and it only
+  rings while the wing can still carry: solo and both-dark rides go to the
+  curtain in silence) with a red blink of `PILOT OUT` over the empty lives line
+  while the wing flies (`PILOT OUT` ↔ `PILOT IN`, the seats' own pairing), and
+  the wreck smokes where it fell. rtypecheck pins the event, the silence laws
+  and the word.
 
 The registry entry is `private` until Jon promotes it (#379).
 
