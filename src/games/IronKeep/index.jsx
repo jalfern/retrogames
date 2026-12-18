@@ -972,6 +972,7 @@ const IronKeepGame = () => {
             // ---- billboards ----
             const inv = 1 / (planeX * dirY - dirX * planeY)
             const list = []
+            const rimHounds = []   // hound screen rects, for the post-vignette rim light (#8549)
             for (const e of enemies) {
                 const dead = e.state === 'dead'
                 const s = art.sprites[dead ? e.kind + 'Corpse' : e.kind]
@@ -981,7 +982,7 @@ const IronKeepGame = () => {
                         : (e.awake && e.moving ? (Math.floor(clock * 6 + e.id) % 2 ? 'run1' : 'run0') : 'stand')
                 const v = s.variants[frame] || s.variants.stand || s.variants.base
                 if (!v) continue
-                list.push({ x: e.x, y: e.y, v, h: s.meta.worldH, z: 0, sink: dead ? e.sink : 0, flash: e.flash > 0 && !dead, dead })
+                list.push({ x: e.x, y: e.y, v, h: s.meta.worldH, z: 0, sink: dead ? e.sink : 0, flash: e.flash > 0 && !dead, dead, rim: !dead && e.kind === 'hound' })
             }
             for (const p of props) {
                 if (p.gone) continue
@@ -1017,6 +1018,13 @@ const IronKeepGame = () => {
                 if (x1 < 0 || x0 >= RW || hPix < 1) continue
                 if (x0 < 0) x0 = 0
                 if (x1 > RW) x1 = RW
+                if (b.rim) {
+                    // Only lift hounds the player can actually see: sample the
+                    // depth buffer so a wall-occluded hound gets no halo.
+                    let vis = 0, n = 0
+                    for (let x = x0; x < x1; x += 8) { n++; if (b.ty < zbuf[x]) vis++ }
+                    if (n > 0 && vis / n >= 0.25) rimHounds.push({ cx, top, bot: bottom, h: hPix })
+                }
                 const lev = shadeLevel(b.ty)
                 const sh = b.flash ? b.v.hot : b.v.shades[lev]
                 const yTop = Math.max(0, Math.round(top)), yBot = Math.min(RH, Math.round(bottom))
@@ -1059,6 +1067,27 @@ const IronKeepGame = () => {
             // torch vignette (cheap depth cue around the viewport edges):
             // soft elliptical falloff baked once in the assets block (#7307)
             ctx.drawImage(vigCanvas, 0, 0)
+
+            // ---- hound rim light (#8549) ----
+            // The baked vignette sinks near-black hound silhouettes into the murk
+            // at the viewport edge. A faint warm halo, biased toward the edges,
+            // lifts them back — the vignette itself stays exactly as baked.
+            if (rimHounds.length) {
+                ctx.save()
+                ctx.globalCompositeOperation = 'lighter'
+                for (const rh of rimHounds) {
+                    const edge = Math.min(1, Math.abs(rh.cx - RW / 2) / (RW * 0.5))
+                    const a = 0.08 + 0.26 * edge * edge
+                    const cy = (rh.top + rh.bot) / 2
+                    const rad = Math.max(10, rh.h * 0.75)
+                    const gr = ctx.createRadialGradient(rh.cx, cy, rad * 0.25, rh.cx, cy, rad)
+                    gr.addColorStop(0, `rgba(255,190,120,${a.toFixed(3)})`)
+                    gr.addColorStop(1, 'rgba(255,190,120,0)')
+                    ctx.fillStyle = gr
+                    ctx.beginPath(); ctx.arc(rh.cx, cy, rad, 0, 7); ctx.fill()
+                }
+                ctx.restore()
+            }
 
             // ---- weapon ----
             if (mode === 'play' || mode === 'clear') {

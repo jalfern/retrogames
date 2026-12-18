@@ -665,9 +665,13 @@ function buildTextures() {
                 g.fillRect(x + 1, y + 1, 14, 6)
             }
         }
-        for (let i = 0; i < 26; i++) {
-            const x = r() * TEX, y = r() * TEX, rad = 4 + r() * 12
-            g.fillStyle = `rgba(${50 + r() * 40 | 0},${90 + r() * 60 | 0},${40 + r() * 30 | 0},0.42)`
+        // Moss sits ON the masonry, not over it (#8549): fewer, smaller, fainter
+        // blobs so the brick grid and mortar seams still read at 4–8 tiles —
+        // 26 fat blobs at 0.42 alpha outvoted the grid and the wall turned to
+        // a flat green band at mid range (found by screenshot).
+        for (let i = 0; i < 15; i++) {
+            const x = r() * TEX, y = r() * TEX, rad = 3 + r() * 7
+            g.fillStyle = `rgba(${50 + r() * 40 | 0},${90 + r() * 60 | 0},${40 + r() * 30 | 0},0.26)`
             g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill()
         }
         for (let y = 0; y < TEX; y += 8) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(0, y, TEX, 2) }
