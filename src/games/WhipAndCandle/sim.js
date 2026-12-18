@@ -946,7 +946,6 @@ export function step(gs, input = {}) {
             // only weak point while the king stands — and every part of the
             // demon beneath the crown tolls. One answer per swing, like any
             // other foe.
-            const b = gs.boss
             if (!gs._hitSet.has('boss')) {
                 const answer = bossSteel(gs, r.x0, r.x1, r.y0, r.y1)
                 if (answer === 'toll') {
