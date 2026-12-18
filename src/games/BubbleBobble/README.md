@@ -121,7 +121,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 ## Harness honesty
 
-`bobcheck.mjs` (134 checks, in the CI `static` gate as `bobcheck -- --mutate`):
+`bobcheck.mjs` (135 checks, in the CI `static` gate as `bobcheck -- --mutate`):
 
 - an **independent** geometry pass over all 100 caves (it re-derives
   reachability from the platform graph **by jumps alone** — no ladders exist —
@@ -482,9 +482,18 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
     pins recalibrated with it: the lives ledger generalizes to
     `deaths === 3 + effective − lives` (the run now SURVIVES the wall — the
     budget expires mid-attempt with lives in hand), the walker-cave silence
-    max is 1131t, the seam-2 activation fires once (L23 lt=382 hd=49.6), and
-    the `climbFlightThreat` mutant anchor carries the margin parameter.
-    bobcheck **PASS 134**.
+    max is 1131t, and the `climbFlightThreat` mutant anchor carries the
+    margin parameter. The diverged trajectory (the veto fires from L8 on)
+    also turned two #7607 signature pins inert against their stubs — the
+    first mutant run measured **22/24** — so both now read the laws' OWN
+    outputs: seam-2 reads the gift's own tick (L23 lt=382 hd=49.6; the
+    stub-conv compensates with a DIFFERENT law's fire at lt=400 hd=38.5 —
+    the count alone cannot isolate the seam), and a new landing pin reads
+    where the spawn falls land (priced cells 46.0/63.1; the unpriced stub
+    drops straight to the corners 17.4/10.3 — the old wall's shape without
+    its death; the un-engaged-death signature had gone inert the same way).
+    CI's touched-game mutant legs (#6193) would have red on the survivors;
+    with the strengthened pins **24/24** die. bobcheck **PASS 135**.
 3. Caves 1–20 are hand-authored rooms (cave 1 the arcade's round-1 cave;
    caves 2–10 the first authored slice, #7378 bullet 3 — signature layouts:
    the throne, the cross beam, the staggered climb, the bridge, the twin
@@ -516,7 +525,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 ## Verify
 
 ```bash
-npm run bobcheck            # Node, 134 checks
+npm run bobcheck            # Node, 135 checks
 npm run bobcheck -- --mutate  # + 24 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)
