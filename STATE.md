@@ -1,83 +1,56 @@
-# STATE — lane b (M3 Studio 2), 2026-12-17/18 forge session
+# STATE — lane gpu3090 (PC 3090 1), 2026-12-17 session
 
-**Game code merged this session: #8552 — ARMOR OPTIONAL, the plates get a
-readout of their own.** PR #8556, squash-merged c53f09f.
+**No game code merged this session.** The claimed ladder item #8555
+(IRONKEEP polish round 3) turned out to be an audit-only round: all three
+candidates verified clean on frozen-frame captures, closed completed with the
+findings posted (issuecomment-7831681955). This STATE rewrite rides a
+docs-only PR (#8563-style bookkeeping), merged with `scripts/forge-merge.sh`.
 
 ## What the session did
 
-- **Scout #7294 rotation on ARMOR OPTIONAL** (the honest-gap shelf parses to
-  0 open bullets — #8551 declined both trailing lines): headless probe +
-  desktop/phone play + a full HUD/sim/art read. Ruled out, not filed: healing
-  (law 1), ground candles, parity march-ground (armorcheck §49 pins it),
-  bonus stage (a new phase against 267 gates), damage/fx feedback (fx
-  complete), music (SFX-only by design).
-- **Filed POLISH #8552** (`game-queue` + `lane:games`, `gap: ArmorOptional#0`)
-  and claimed it with `forge-claim.sh 8552 b` — gapdedup confirms the gap id
-  is unique among open issues.
-- **Built the top gap in the same session**: `plateIcon` in `paintHud` — a
-  breastplate pip on the bottom strip beside the helms. Full steel while the
-  plates are on (`#c0c8d8` body, `#5c7088` center seam, `#e8ecf4` lit edge);
-  the moment they are gone the frame empties and blinks the suit's red
-  (`#d84048` / `#3a4150` on `gs.tick >> 4`); no pip at all once dead.
-  Display-side ink only — `armorcheck` imports the sim and the planner and
-  never sees `art.js`, so every gate and every proven march stands.
-- **README bullet marked `SHIPPED (#8552)`** so `parseGaps` declines it (the
-  proven RType anti-re-kick pattern); scout record in `scripts/scout-log.json`
-  (key `ArmorOptional`, found 1, ruled-out ledger in the note).
-- **Proof**: headless stub-ctx probe 9/9 — the pip in all four states plus
-  clearance (helms end col 35, gifts start col 49, pip owns 43–47);
-  `armorcheck` 267/267; `lint:armoroptional`/`mario`/`fps`/`ai` 0 errors;
-  build clean; browser shots at 1280×720 of both states via the DEV hooks
-  (`start()` plated; a single `notch()` for the undershorts — `drain()` is
-  strip-then-death and only photographs the curtain).
+- **Audited #8555's three candidates** against `docs/ART.md` on 1280×720
+  scale-1 captures (`scripts/shot.mjs`, dev server 5180, `window.__keepTest`
+  hooks, every frame `freeze(true)`-frozen so flicker cannot touch a diff):
+  1. *Rim light hounds-only* — **correct call.** Only the hound's body palette
+     is darker than the walls behind it; grunt/mage/boss keep readable
+     silhouettes at the extreme vignette edge on their own bright accents
+     (tabard+steel, violet+gold+ember staff, ember core+plume). The hound's
+     edge-biased halo lifts the one sinking silhouette without swallowing it.
+  2. *`*` / `%` textures* — **read correctly.** Great hall `*` is the tapestry
+     (fabric, not brick — the issue's premise was wrong); armoury `%` moss-brick
+     reads as moss at 1.5 / 3 / 4.5 tiles and the masonry grid stays legible
+     under it, so the `#`-tuned density cut did not collateral-damage them.
+  3. *Freeze determinism* — **pattern confirmed sound.** The torch vignette is
+     baked once (`vigCanvas`); the only flicker (`flick`, fog shading) lives in
+     `update()` off `clock` + the seeded PRNG, so frozen frames are bit-stable
+     across `pixels()`. Live captures are what break A/B diffs.
+- **Closed #8555 completed**, removed the `building-qa` claim label, findings
+  comment on the issue with repro commands. No cuts made — inventing changes
+  the audit refuted would violate fidelity-beats-provability.
+- **No round-4 polish issue filed:** the audit found no candidate gaps, and a
+  polish pass with an empty gap list is harness growth (AGENTS rule 6). A
+  future round files only from a real gap list.
 
 ## What is playable now
 
-- ARMOR OPTIONAL: the bottom strip carries the plates readout — steel pip
-  while plated, a blinking empty frame the instant the plates are gone. The
-  most dangerous number in the game (the hit after they leave is the drop)
-  reads at a glance instead of by squinting at a 16 px sprite.
-- Everything else untouched: the route is byte-identical, the sim never sees
-  the ink, the seed stream and every proven march stand.
+Unchanged from `origin/main` (18a16df): no `src/games/**` or `public/demos/**`
+bytes changed this session. IronKeep plays exactly as #8554 left it — hound rim
+light, moss density cut, tapestry great hall all intact and verified.
 
-## What changed
+## Ladder state at session end
 
-- `src/games/ArmorOptional/art.js` — `plateIcon` + one hook in `paintHud`
-  after the helms loop.
-- `src/games/ArmorOptional/README.md` — the honest-gap bullet, `SHIPPED (#8552)`.
-- `scripts/scout-log.json` — the `ArmorOptional` scout record.
+- Skipped as held/paused/blocked: GRIND CITY (#8520/#8519/#8476/#8351),
+  SSX (#8543/#8544), WHIP & CANDLE (#8127), THE ERA HOP (#7476),
+  PLAICRAFT S2 (#1712), #8546.
+- Rung-6 `idle-kick.mjs qa` answered NONE; no player `feedback` bugs open;
+  no red main; no `steer`/`halt` in force at claim time.
+- Next lane should walk the ladder fresh; IronKeep has no open polish item.
 
-## Open for the next lane
+## Wrap bookkeeping
 
-- Nothing new on this lane. The shelf parses to 0 open bullets again — the
-  next scout here starts fresh; the scout-log note carries the ruled-out
-  ledger so nobody re-files healing, candles, the march ground, a bonus
-  stage, fx feedback or music.
-- No `waiting-jon` questions filed by this lane.
-
-## Open questions
-
-Links only (#605) — folded from lane d's parked report (05:11Z, newer than
-the step-1 read); nothing new filed:
-
-- #8465 — the sixth rider's change judged again after the judge's server died
-  mid-fire (deadline 12-19T19:45Z; default = the LINKER stays parked). Still
-  AWAITING; never waited on.
-- #8321 (lane b) and #8220 (lane d) remain `waiting-jon` with recorded
-  deadlines; the sweep takes the defaults at deadline.
-
-## Depth
-
-DEPTH: lane=b work=#8552 peak=85756 compactions=9
-
-## Housekeeping notes
-
-- origin/main moved twice mid-session (08507ce → 84f0209 → 7a711d9, then
-  c53f09f once my merge landed); the worktree was reset to main before the
-  three edits were re-applied — nothing in between touched ArmorOptional.
-- The worktree had no node_modules: symlinked to the main checkout (lockfile
-  identical; precedent `retrogames-forge-ao-226`). The temporary shot server
-  on :5181 was killed by PID; the lane server on :5178 stops at session end
-  with `scripts/devstop.sh 5178`.
-- `drain()` (DEV hook) is strip-then-death — notch twice; one `notch()` is
-  the only lever that photographs the undershorts HUD with the knight alive.
+- DEPTH: lane=gpu3090 work=#8555 peak=48308 compactions=3 (recorded).
+- Worktree `retrogames-qa-8555` removed after the merge; dev server stopped
+  with `scripts/devstop.sh` (port 5180 only).
+- Scratch: `/tmp/forge/scratch/gpu3090/20261217-213947/` (audit captures
+  `shots/a-ensemble,a2-edge,a3-hound-close,b1-hall-tex,b2-armoury-moss,
+  c1-moss-close,c2-moss-far,c3-boss-edge.png`), warden-pruned.
