@@ -50,7 +50,7 @@ export const NODES = {
     ],
   },
   landing: {
-    pos: [0, 8.3, 13.5], yaw: 180, sky: 'day', amb: 'wind',
+    pos: [0, 8.3, 13.5], yaw: 180, sky: 'dusk', amb: 'wind',
     caption: 'The great stone stairway rises into the trees',
     expect: ['landingStair', 'landingTree'],
     spots: [
@@ -60,7 +60,7 @@ export const NODES = {
     ],
   },
   stairTop: {
-    pos: [0, 10.5, -10], yaw: 0, sky: 'day', amb: 'birds',
+    pos: [0, 10.5, -10], yaw: 0, sky: 'dusk', amb: 'birds',
     caption: 'At the top of the stairway, Myst\'s library stands open',
     expect: ['library'],
     spots: [

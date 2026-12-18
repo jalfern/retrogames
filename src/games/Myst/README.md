@@ -342,7 +342,7 @@ was played as a player would — attract, the full proven route on real actions
 at player pace (every message, panel and book read), all 27 reached node views
 and the six panels at 1280×720, the atrus ending, and the 390×844 phone leg;
 zero pageerrors. Player-visible only. Bullet 1 is the top gap: filed #8478 and
-built + shipped in this PR; 2 and 3 are the work list.
+built + shipped in this PR; 2 closed by #8500; 3 diagnosed by #8500, fix still open.
 
 1. ~~**The cave's four dome stars — the star code's only in-world clue — were
    outside every frame the cave node can produce.** The true stars rode at
@@ -366,7 +366,7 @@ built + shipped in this PR; 2 and 3 are the work list.
    projected inside the arrival frame (`starsInFrame` on the `views()` probe)
    and the cave's dominant share under 0.35; fail-proven by hand (the old
    seats turned both laws red at 0/4 and 0.4).
-2. **The island changes weather mid-walk: the plateau views wear a noon-blue
+2. ~~**The island changes weather mid-walk: the plateau views wear a noon-blue
    sky over a dusk island.** `dock`, `cliffPath` and `beach` wear the declared
    dusk rose, but `landing` and `stairTop` — the same island, the walk between
    them minutes apart — wear `sky: 'day'`, a blue gradient with white clouds
@@ -377,7 +377,12 @@ built + shipped in this PR; 2 and 3 are the work list.
    flat grey plateau at the camera's feet (the #7632 residual, still unfiled
    until this note) reads worse in noon light than it would in the dusk the
    rest of the island wears. One sky family per island, as the look page
-   promises. Look, not mechanics.
+   promises. Look, not mechanics.~~
+   **CLOSED by #8500 (QA gpu3090)** — `landing` and `stairTop` wear `sky:
+   'dusk'` like `dock`, `cliffPath` and `beach`, and `idSky's ext branch
+   returns the same dusk for every ext view, so the whole island — plateau
+   and bay — reads in one sky family. The grey plateau (#7632 residual) is
+   untouched; in dusk light it now reads as stone rather than dead noon grey.
 3. **Stoneship's sea reads as two waters meeting at a hard straight seam.**
    From the pier the near water wears the Age's teal with live swell and the
    far water a flat matte grey-teal, and the boundary between them is a
@@ -388,6 +393,14 @@ built + shipped in this PR; 2 and 3 are the work list.
    sees is a two-tone tabletop. The ladder needs to ramp across the seam (or
    the planes need to share the tint at their boundary) so the ocean reads as
    one water. Look, not mechanics.
+   **DIAGNOSED by #8500 (QA gpu3090, not yet fixed)** — a world-position A/B
+   hide test at the Stoneship pier attributes the seam: the teal chop is the
+   96-unit sheet, the grey band above it is terrainField's stone ground
+   exposed over the waterline — the coastline seen edge-on, one hard straight
+   step, no tint overlap. seaPlane, sky dome, foam and spot contribute nothing
+   in the band. A vertex-colour shore ramp in terrainField was tried and
+   reverted (tint softened, geometric step remained). The fix needs the
+   terrain edge itself to break up and share the water tint, not just colour.
 
 - **CLOSED by #8203** — the island's interiors read as blackness (scout
   2026-12-16, top gap, built same session): the library — the hub where the red
