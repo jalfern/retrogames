@@ -525,9 +525,13 @@ const DefenderGame = () => {
                 ctx.lineTo(off, viewHeight)
                 ctx.closePath()
                 const mass = ctx.createLinearGradient(0, 0, 0, viewHeight)
-                mass.addColorStop(0.55, '#121b2e')
-                mass.addColorStop(0.8, '#0a1120')
-                mass.addColorStop(1, '#04070d')
+                // #8743: the mass sat darker than the sky's horizon stops, so at
+                // 1x the crust read as a wireframe trace over a void — the
+                // original's ground is a solid body. Lifted a step above the
+                // horizon haze, still deepening with depth.
+                mass.addColorStop(0.55, '#1c2a44')
+                mass.addColorStop(0.8, '#121c30')
+                mass.addColorStop(1, '#070c16')
                 ctx.fillStyle = mass
                 ctx.fill()
                 ctx.save()
