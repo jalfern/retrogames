@@ -707,6 +707,12 @@ const MystGame = () => {
         stars: () => { const out = []; root.traverse((o) => { if (o.userData && o.userData.trueStar != null) out[o.userData.trueStar] = +o.scale.x.toFixed(3) }); return out },
         fresh: (seed) => { gs = freshState(seed); storeSeed(gs.seed); storeExpedition(gs); lastSaved = gs; syncStars(); gotoNode('dock'); aim(); sing = null; singRingRef.current = -1; setSingRing(-1); return gs.seed },
         goto: (id) => { gs.node = id; gs.turn = 0; gs.link = null; gs.linkT = 0; gotoNode(id); aim(); hudStamp = -1; return gs.node },
+        // #8593 — the seam audit's A/B arm: hide every mesh whose plane width
+        // matches (96 = chop sheet, 400 = terrain field, 2400 = horizon sea) so
+        // a before/after pair attributes a band to its layer, the way #8500's
+        // hide test did. show() brings the world back.
+        hide: (w) => { let n = 0; root.traverse((o) => { if (o.isMesh && o.geometry.parameters && o.geometry.parameters.width === w) { o.visible = false; n++ } }); return n },
+        show: () => { root.traverse((o) => { if (o.isMesh) o.visible = true }); return true },
         notebook: () => ({ stored: loadSeed(), current: gs.seed }),
         sing: () => ({ ring: singRingRef.current, ticks: sing ? sing.ticks : null }),
         nearRocket: () => {
@@ -830,6 +836,12 @@ const MystGame = () => {
               return {
                 d: +h.distance.toFixed(1),
                 geo: (h.object.geometry && h.object.geometry.type) || '?',
+                // #8593 — the seam audit: name the surface by its own size and
+                // tint, not just its type ("PlaneGeometry" alone cannot tell the
+                // 96-unit chop sheet from the 400 field from the 2400 sea).
+                w: (h.object.geometry && h.object.geometry.parameters && h.object.geometry.parameters.width) || 0,
+                col: h.object.material && h.object.material.color ? h.object.material.color.getHexString() : '',
+                op: h.object.material ? h.object.material.opacity : 1,
                 ud: h.object.userData ? Object.keys(h.object.userData).join(',') : '',
                 top: top === root ? 'root' : (top.name || top.type) + '#' + root.children.indexOf(top),
                 at: [+h.point.x.toFixed(1), +h.point.y.toFixed(2), +h.point.z.toFixed(1)],
