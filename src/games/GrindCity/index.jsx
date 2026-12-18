@@ -5408,6 +5408,170 @@ const GrindCityGame = () => {
                         return out
                     }
                     if (mode === 'nopark') { parkMesh.visible = false }
+                    if (mode === 'stubzero') {
+                        // #8519 — NEXT probe 2, the bisect that names the dead
+                        // link: stub getShadow to return 0.0 (FULL shadow) on the
+                        // park material. The frame darkens = the call site runs
+                        // and the INPUTS (coord/struct/receiveShadow) are dead at
+                        // draw time; nothing changes = the call site is not
+                        // running at all. customProgramCacheKey forces a fresh
+                        // program so the stub cannot be served from cache.
+                        parkMesh.material.onBeforeCompile = (shader) => {
+                            // onBeforeCompile runs BEFORE #include resolution —
+                            // the chunk's inner lines (the getShadow definition)
+                            // are NOT in the source yet; a replace keyed on them
+                            // finds nothing and the stub is inert (the first run
+                            // of this mode proved that: frame unchanged). Replace
+                            // the include itself with a full-shadow stub.
+                            shader.fragmentShader = shader.fragmentShader.replace(
+                                '#include <shadowmap_pars_fragment>',
+                                'float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) { return 0.0; }'
+                            )
+                        }
+                        parkMesh.material.customProgramCacheKey = () => 'stubzero-8519'
+                        parkMesh.material.needsUpdate = true
+                    }
+                    if (mode === 'shcam') {
+                        // #8519 — NEXT probes 0+1 in ONE run. (0) the shadow
+                        // camera's own truth — parameters, both matrices, the
+                        // target pose — next to what index.jsx configures; if
+                        // the live camera is not the configured one, whoever
+                        // reconfigures it owns the fix. (1) the receiver-side
+                        // arithmetic the FRAGMENT shader runs, on a grid of
+                        // ground points across the plaza: shadowCoord from
+                        // shadow.matrix, the shader's own frustum test, the
+                        // stored depth unpacked from the map, and
+                        // `stored < coord.z` (three's texture2DCompare:
+                        // step(compare, depth) — occluded when stored < z).
+                        // Grid says should-shadow while the frame renders lit
+                        // = the compiled fragment code is the dead link; grid
+                        // says outside-frustum = the live camera misses the
+                        // view. Points are also projected through the main
+                        // camera so the stats split into VISIBLE vs off-screen.
+                        const cam = sun.shadow.camera
+                        const out = {
+                            cfg: { left: cam.left, right: cam.right, top: cam.top, bottom: cam.bottom, near: cam.near, far: cam.far, zoom: cam.zoom },
+                            camPos: cam.getWorldPosition(new THREE.Vector3()).toArray().map(v => Math.round(v * 100) / 100),
+                            targetPos: sun.target.getWorldPosition(new THREE.Vector3()).toArray().map(v => Math.round(v * 100) / 100),
+                            targetInScene: !!sun.target.parent,
+                            lightPos: sun.position.toArray().map(v => Math.round(v * 100) / 100),
+                            proj: cam.projectionMatrix.elements.map(v => Math.round(v * 1e6) / 1e6),
+                            shadowMatrix: sun.shadow.matrix.elements.map(v => Math.round(v * 1e6) / 1e6),
+                        }
+                        const w = sun.shadow.map.width, h = sun.shadow.map.height
+                        const buf = new Uint8Array(w * h * 4)
+                        renderer.readRenderTargetPixels(sun.shadow.map, 0, 0, w, h, buf)
+                        // three's own RGBADepthPacking unpack factors (mapread's)
+                        const UF0 = 255 / 256, UF1 = 255 / 256 / 256, UF2 = 255 / 256 / 65536, UF3 = 1 / 16777216
+                        const unpack = i => (buf[i] * UF0 + buf[i + 1] * UF1 + buf[i + 2] * UF2 + buf[i + 3] * UF3) / 255
+                        const m = sun.shadow.matrix.elements
+                        // main-camera projection: which grid points are on screen
+                        const vp = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+                        const pv = new THREE.Vector3()
+                        const onScreen = (x, y, z) => {
+                            pv.set(x, y, z).applyMatrix4(vp)
+                            return pv.x >= -1 && pv.x <= 1 && pv.y >= -1 && pv.y <= 1 && pv.z > -1 && pv.z < 1
+                        }
+                        const st = { total: 0, visTotal: 0, outXY: 0, outZ: 0, inFrustum: 0, shouldShadow: 0, lit: 0, visShouldShadow: 0, visLit: 0, visOut: 0, outsideSamples: [], shadowedPoints: [] }
+                        const probePoint = (x, y, z) => {
+                            st.total++
+                            const vis = onScreen(x, y, z)
+                            if (vis) st.visTotal++
+                            const sx = m[0] * x + m[4] * y + m[8] * z + m[12]
+                            const sy = m[1] * x + m[5] * y + m[9] * z + m[13]
+                            const sz = m[2] * x + m[6] * y + m[10] * z + m[14]
+                            if (sx < 0 || sx > 1 || sy < 0 || sy > 1) {
+                                st.outXY++
+                                if (vis) st.visOut++
+                                if (st.outsideSamples.length < 6) st.outsideSamples.push({ x, y, z, vis, sx: +sx.toFixed(4), sy: +sy.toFixed(4), sz: +sz.toFixed(4) })
+                                return { vis, frustum: false }
+                            }
+                            if (sz < 0 || sz > 1) { st.outZ++; if (vis) st.visOut++; return { vis, frustum: false, zOut: +sz.toFixed(4) } }
+                            st.inFrustum++
+                            const tx = Math.min(w - 1, Math.max(0, Math.floor(sx * w)))
+                            const ty = Math.min(h - 1, Math.max(0, Math.floor(sy * h)))
+                            const stored = unpack((ty * w + tx) * 4)
+                            const shadowed = stored < sz
+                            if (shadowed) { st.shouldShadow++; if (st.shadowedPoints.length < 12) st.shadowedPoints.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10, +stored.toFixed(4), +sz.toFixed(4)]) } else st.lit++
+                            if (vis) { if (shadowed) st.visShouldShadow++; else st.visLit++ }
+                            return { vis, frustum: true, sx: +sx.toFixed(4), sy: +sy.toFixed(4), sz: +sz.toFixed(4), stored: +stored.toFixed(4), shadowed }
+                        }
+                        const N = 11
+                        for (let ix = 0; ix < N; ix++) for (let iz = 0; iz < N; iz++) {
+                            probePoint(-30 + 60 * ix / (N - 1), 0.05, -30 + 60 * iz / (N - 1))
+                        }
+                        out.grid = st
+                        // the slab leg in arithmetic: bigbox drops a 10x0.5x10 slab
+                        // at (0,9,0); the sun direction (40,-55,-40) puts its ground
+                        // shadow centre at ~(6.7,-6.7). No slab in the scene = stored
+                        // 1 there is correct; slab present + stored 1 = casters never
+                        // reach the map; slab present + stored ~0.36 = the receiver
+                        // side is ALIVE end to end and the earlier legs were false
+                        // negatives (no caster where they looked).
+                        out.slabShadowCentre = probePoint(6.7, 0.05, -6.7)
+                        // the rider's own shadow: offset (+x,-z) by ~0.727 per unit
+                        // of height, so the footprint runs from the feet to ~(7.2,
+                        // -21.7) for a 1.7-tall rider. A 9x9 neighbourhood at 0.25
+                        // spacing covers it; every shadowed point is logged.
+                        const rp = rig.g.getWorldPosition(new THREE.Vector3())
+                        const hood = { cx: Math.round(rp.x * 10) / 10, cz: Math.round(rp.z * 10) / 10, shadowed: [], lit: 0, total: 0 }
+                        for (let ix = -4; ix <= 4; ix++) for (let iz = -4; iz <= 4; iz++) {
+                            const r = probePoint(rp.x + ix * 0.25, 0.05, rp.z + iz * 0.25)
+                            hood.total++
+                            if (r && r.shadowed) hood.shadowed.push([Math.round((rp.x + ix * 0.25) * 10) / 10, Math.round((rp.z + iz * 0.25) * 10) / 10, r.stored, r.sz])
+                            else if (r && r.frustum) hood.lit++
+                        }
+                        out.riderHood = hood
+                        // the rider's own state: did the GLB land, is it visible,
+                        // does it carry casters at all?
+                        let riderMeshes = 0, riderCast = 0, riderVisCast = 0
+                        rig.g.traverse(o => {
+                            if (!o.isMesh) return
+                            riderMeshes++
+                            if (o.castShadow) riderCast++
+                            if (o.castShadow && o.visible) riderVisCast++
+                        })
+                        out.rider = {
+                            world: rp.toArray().map(v => Math.round(v * 10) / 10),
+                            gVisible: rig.g.visible,
+                            glbLoaded: !!rig.hero, glbFailed: !!rig.heroFailed,
+                            meshes: riderMeshes, castShadow: riderCast, visCastShadow: riderVisCast,
+                        }
+                        // (3-ready) the compiled fragment code's truth: does the
+                        // park program's shader source actually carry the shadow
+                        // sampling block? gl.getShaderSource on the live GL object.
+                        // The chunk set promises THREE getShadow sites (definition +
+                        // the spot + directional calls in lights_fragment_begin);
+                        // the first run counted TWO — so log every line that says
+                        // getShadow, verbatim, and the material's own identity.
+                        const props = renderer.properties.get(parkMesh.material)
+                        const prog = props && props.currentProgram
+                        const mat = parkMesh.material
+                        out.parkMat = {
+                            type: mat.type,
+                            customOnBeforeCompile: typeof mat.onBeforeCompile === 'function' && mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile,
+                            shadowSide: mat.shadowSide, side: mat.side,
+                        }
+                        if (prog) {
+                            try {
+                                const src = renderer.getContext().getShaderSource(prog.fragmentShader) || ''
+                                const lines = src.split('\n')
+                                const gsLines = []
+                                lines.forEach((ln, i) => { if (ln.indexOf('getShadow') >= 0) gsLines.push(i + ': ' + ln.trim().slice(0, 160)) })
+                                out.frag = {
+                                    len: src.length,
+                                    getShadowOccurrences: (src.match(/getShadow/g) || []).length,
+                                    getShadowLines: gsLines,
+                                    hasUSE_SHADOWMAP: src.indexOf('#define USE_SHADOWMAP') >= 0,
+                                    hasShadowType: /#define SHADOWMAP_TYPE_\w+/.test(src) ? (src.match(/#define SHADOWMAP_TYPE_\w+/) || ['?'])[0] : false,
+                                    numDirShadowMentions: (src.match(/NUM_DIR_LIGHT_SHADOWS/g) || []).length,
+                                    unpackRGBAToDepth: src.indexOf('unpackRGBAToDepth') >= 0,
+                                    receiveShadowUniform: src.indexOf('uniform bool receiveShadow') >= 0,
+                                }
+                            } catch (e) { out.frag = 'ERR ' + e.message }
+                        } else out.frag = 'no program'
+                        return out
+                    }
                     if (mode === 'mapread') {
                         // #8519 — "the map has content" as a NUMBER: read the map
                         // back and unpack with three's own RGBADepthPacking factors
