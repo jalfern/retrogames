@@ -1444,10 +1444,14 @@ const TidalRushGame = () => {
                     const sideZ = c.z + lz * 0.8
                     const hard = Math.min(1, (Math.abs(c.steer) - 0.55) / 0.45)
                     const bx = Math.sin(c.heading), bz = Math.cos(c.heading)
+                    // #8760: the base is STITCHED along the hull axis (the fan's
+                    // launch direction is 0.9 lateral / 0.4 aft, so its rail runs
+                    // fore-aft along the pod) — consecutive 2-tick bursts overlap
+                    // into one curtain instead of loose ticks at chase distance.
                     roostSpawn(spray, sideX, c.y + 0.22, sideZ,
                         lx * 0.9 - bx * 0.4, lz * 0.9 - bz * 0.4,
-                        { count: 2 + Math.round(4 * hard), speed: 3.5 + 2.5 * hard + c.speed * 0.05,
-                          lift: 2.6 + 1.6 * hard, cone: 0.5, life: 0.55 })
+                        { count: 3 + Math.round(5 * hard), speed: 3.5 + 2.5 * hard + c.speed * 0.05,
+                          lift: 2.6 + 1.6 * hard, cone: 0.5, life: 0.55, line: 1.0 })
                 }
                 // #6882: the settle-grab receipt — when the rung-42 law nudged
                 // this hull back onto the line, the lean side leaks a spray
@@ -1508,9 +1512,12 @@ const TidalRushGame = () => {
                 if (!c.airborne && c.throttle > 0.55 && c.speed > 6 && gs.tick % 3 === 0) {
                     const bx = Math.sin(c.heading), bz = Math.cos(c.heading)
                     const t = Math.min(1, c.throttle) * (c.boosting ? 1.25 : 1)
+                    // #8760: launch is straight aft, so the stitch rail is the
+                    // transom's own width — the sheet's root spans the beam and
+                    // the 3-tick bursts knit into one trailing curtain.
                     roostSpawn(spray, sternX, c.y + 0.18, sternZ, -bx * 0.8, -bz * 0.8,
-                        { count: 2 + Math.round(3 * Math.min(1, t)), speed: 3 + 2.5 * Math.min(1, t),
-                          lift: 2.2 + 1.4 * Math.min(1, t), cone: 0.7, life: 0.6 })
+                        { count: 3 + Math.round(4 * Math.min(1, t)), speed: 3 + 2.5 * Math.min(1, t),
+                          lift: 2.2 + 1.4 * Math.min(1, t), cone: 0.7, life: 0.6, line: 1.2 })
                 }
                 if (c.boosting && gs.tick % 2 === 0) spraySpawn(spray, sternX, c.y + 0.2, sternZ, 2, 0.5, 1.6, false)
                 // ribbon wake: the solid WR64 streak — stitched stern points,

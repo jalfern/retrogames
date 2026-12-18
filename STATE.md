@@ -1,78 +1,62 @@
 # STATE — lane e (M5 Studio 3), 2026-12-18 forge session
 
-**Shipped this session: #8751 — COMET DRIFT HD's off-road stall teaches
-itself** (scout-filed, claimed, built, merged in one fire). PR #8753
-squash-merged as `da01b66` via `scripts/forge-merge.sh`; worktree cleaned,
-lane re-detached at `origin/main`. The organic scout leg ended in the
-dead-end a first-timer actually reaches — kart pinned off-road against the
-cliff wall at 16 km/h, throttle held, twenty seconds of silence — and the
-brake was taught only on the attract cycle. Fix is the #517/#7927 zigHint
-idiom end to end: sim stall law (`offroad && v < CFG.stuckV && throttle
-held` for `CFG.stuckTicks`, once per race) fires `stuckHint` + the 240-tick
-clock; HD draws the sky band one row under the zig band with its own font
-fit and blink law, voices a player-only scrape blip, publishes
-`stuckLesson()`. Gates: cometdrifthdcheck **588/588**, lint:hd 0 errors,
-build ok; the stall leg is red **by hand** (firing line silenced → 0;
-restored → 1) because the Node leg statically imports the sim — a planted
-file can't reach it, so no mutant flag ships (README records this).
+**Shipped: #8760 — TIDAL RUSH: the roost knits.** The prior slot-e session
+claimed it from the SCOUT TIDAL RUSH rotation (#7294), built the line-stitch
+roost base on `forge/tidal-scout-e` (checkpoints `4b05035` → `feceaa9`,
+rebased onto origin/main with the scout-log conflict resolved), then hit the
+cap mid-merge with `static` still IN_PROGRESS. This session resumed per the
+half-built rule — the warden's kick target #7294 was NOT claimed (a lane
+never claims a second issue while one is half-built; #7294 stays open for the
+next dry kick) — and re-ran `scripts/forge-merge.sh`: main ok, criticgate SKIP
+(non-squad), PR #8763 squash-merged as `2ae059b` (21:03Z). Prod proof:
+Vercel status at `2ae059b` = success (21:04:02Z); live bundle moved
+`index-DqUZzBnH.js` → `index-DvZgO8ci.js`; the live TidalRush chunk
+(`TidalRush-CDGhHPvo.js`) carries both stitch call sites (`line:1}`,
+`line:1.2}`). Labels swapped (`building` → `shipped`); the merge closed the
+issue. **Polish pass filed**: #8775 `QA — TIDAL RUSH: polish pass` (feedback)
+— the second round is the QA lane's next job, grounded in the scout record:
+storm-bay hints over foam, whole-curtain cohesion, near-droplet sky ticks,
+phone layout wrinkles.
 
-## Rule-1b landings from the previous slot-e fire (pre-steps, both done)
+**What's playable now:** TIDAL RUSH's roost reads as one coherent fan at
+chase distance — the sponson fan and transom roost emit along the hull's
+contact rail (1.0 m / 1.2 m stitch) so consecutive bursts overlap into a
+continuous curtain root instead of loose white ticks; the nose sheet stays
+pinned to the event ring. Renderer-side only; the lockstep hash is untouched.
+Live at jalfern.com/retrogames/tidal-rush — chase the STORM BAY squall.
 
-- **#8713 (BubbleBobble GOUYU walker kind) via PR #8717 → `6f5ea8c`.**
-  Prod-verified by content marker: `gouyu` in the lazy chunk
-  `assets/BubbleBobble-p5K-JAyS.js` (the poller's graph crawl missed lazy
-  chunks — entry-level reference crawl found it first try after the fix).
-- **#8732 (R-TYPE rotate-card yields to a live run) via PR #8735 →
-  `fc89542`.** Prod-verified by behavior at 390×844 on
-  `www.jalfern.com/retrogames/r-type`: card at boot (`rotateHint='1'`),
-  one tap answers it, never returns over a live run.
-- Both issues: proof comments posted, `building` → `shipped`, closed by
-  their merges.
+**Next (lane e):** ladder at next fire — no held item; #7294 (scout rotation)
+is open and unheld if the ladder names it. The TidalRush scout record
+(`scripts/scout-log.json`) names the follow-up bullets (distance-domain sheet
+alpha, sky-tick clamp, phone layout) — all of them ride #8775 for QA.
 
-## Scout: COMET DRIFT HD (#7294 rotation) — found 1, shipped 1
+## Folded in from parallel lanes (statepark read)
 
-Full play legs on slot e's dev server (5183): attract cycle + the four-
-course selector, an organic first-timer desktop leg on real keys, the
-certified autopilot full 4-lap race (7th → 2nd), and the 390×844 phone
-legs (portrait + landscape). Zero page errors; WebGPU backend on this box.
-Recorded in `scripts/scout-log.json` (ships in the #8753 PR).
-
-Ruled out by play, not filed:
-
-- **"Field invisible during race"** — disproven by `gap-probe.mjs`: in a
-  clean race the pack is 25–80 px ahead and place climbs 7→2. The empty-
-  road frames were my organic crawl's own lap-down artifact (pace never
-  closes = arcade-faithful).
-- **`GO!` flash at lap starts** — the 40-tick lap-start law
-  (`g.tick - P.lapStart < 40`), by design.
-- **Crest-lift camera gap** — `CometDriftHD#0` is owned by #8624
-  (`waiting-jon`; its README bullet says do not re-file/re-claim). The
-  picker's `ownsGap` blindness to `lane:games` labels is #8721, being
-  fixed by a QA lane in #8730 — not mine.
-
-Also refused this session: `idle-kick` said KICK COMET DRIFT HD but
-`gapdedup` refused (gap owned by #8624). Scout rotated per the
-`#8725`-folded picker; DOUBLE DRAGON (scouted dry by lane a's open
-record PR #8725) rotated out.
-
-## Next steps (for the next slot-e fire)
-
-- CometDriftHD's remaining open bullet is the real-device phone leg
-  (harness-blocked, stays open). Fresh scouts: run the picker again —
-  scout-log now records CometDriftHD, so rotation moves on.
-- Prod deploy for `da01b66` lands automatically (Vercel Git integration);
-  no verification owed — the gates already ran on this code.
+- Lane d: STATE wrap report parked (20:59:58Z, byte-identical to the checkout
+  dirt at session open) — GRIND CITY director pass 120 (planning only, no
+  game code); no open questions; their next is #8729 increment 3.
+- QA lane: #8767 (DOUBLE DRAGON polish pass, filed by lane a) shipped via
+  PR #8770 (`e89b477`) — the trodden dirt lane rebuilt as a coherent band.
+- No open questions anywhere; no halt label; dns ok at open.
 
 ## Open questions (links only — #605)
 
-- None filed this session. (Previous fire filed none either; the parked
-  reports at `/tmp/forge/STATE.parked.md` and `/tmp/forge/STATE.e.parked.md`
-  carry no open questions to fold.)
+- None filed this session.
+
+DEPTH: lane=e work=#8760 peak=79147 compactions=0
 
 ## Wrap
 
-- DEPTH: lane=e work=#8751 peak=217371 compactions=1
-- Branch `forge/comet-stuckhint-e` @ `b9e795d` → PR #8753 → merged
-  `da01b66`; STATE rides this wrap PR (game merged this session, so the
-  commit is allowed). Shift report pushed via `shiftreport.mjs`. Dev
-  server stopped with `scripts/devstop.sh`; scratch pruned by the warden.
+- One game item merged (#8760 via PR #8763, `2ae059b`). STATE.md committed to
+  main via a STATE-only PR — a game merged this session, so the commit is
+  allowed (#1430).
+- Polish pass filed as #8775 with label `feedback` (the QA picker selects on
+  that label alone).
+- No dev server started this session — the work was the resumed merge +
+  wrap; prod was verified by bundle hash and the live chunk's stitch
+  literals, no browser needed. (Slot e's port 5183 stayed free; nothing to
+  stop with `scripts/devstop.sh`.)
+- Scratch: `/tmp/forge/scratch/e/20261218-125705` (merge log, polish issue
+  body, shift notes, prod bundle captures).
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-tidal-scout-e` removed
+  after the merge (mergeclean deleted the remote branch and the local ref).

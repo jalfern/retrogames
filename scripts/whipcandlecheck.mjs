@@ -15,7 +15,7 @@
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { makeGame, step, stateHash, continueRun, hitBoss, SPAWN_X, SKEL_HP,
-    GALLERY, GROUND_Y, DESCENT_TICKS, TIME_LIMIT,
+    GALLERY, GROUND_Y, WALL_L, WALL_R, HURT_TICKS, DESCENT_TICKS, TIME_LIMIT,
     CLOCK_BLOCK, CLOCK_DOOR_X, ROOM3_SPAWN_X, CLOCK_EXIT_X, ROOM1_GALLERY_X,
     CLOCK_TICKS, CLOCK_REFUND, CLOCK_CANDLE_SCORE, CLOCK_CLEAR_SCORE, CLOCK_CLEAR_TIME,
     // the corridor (#8135) — constants position the audit; every expectation
@@ -668,6 +668,34 @@ const run = (gs, inputFn, ticks) => {
         step(g2, { left: true })
         ok('knockback at the arch is no door — the state gate holds', g2.trans === null,
             `trans ${g2.trans === null ? 'null' : JSON.stringify(g2.trans)}`)
+    }
+
+    // ── the stagger keeps the wall law (#8708): a blow near a wall never
+    //    carries the keeper through it. The normal path clamps x to the band
+    //    [WALL_L + 7, WALL_R − 7]; the hurt path used to return before that
+    //    clamp, so an 18-tick stagger at vx ±1.5 (up to 27 px) hurled the
+    //    keeper off the 256 px canvas and snapped him back. Same manual-state
+    //    style as the arch test above: inv kept high so nothing re-hits him
+    //    mid-stagger, and the hurt block returns before any room exit ──
+    {
+        // west wall: staggered hard left from the clamp floor, he must stay at it
+        const gl = makeGame()
+        gl.player.x = WALL_L + 7; gl.player.y = GROUND_Y; gl.player.onGround = true
+        gl.player.state = 'hurt'; gl.player.stateT = 0
+        gl.player.vx = -1.5; gl.player.vy = 0; gl.player.inv = 9999
+        let minX = Infinity
+        for (let i = 0; i < HURT_TICKS + 2; i++) { step(gl, {}); minX = Math.min(minX, gl.player.x) }
+        ok('a leftward stagger cannot cross the west wall — the clamp holds',
+            minX >= WALL_L + 7, `min x ${minX.toFixed(1)} (floor ${WALL_L + 7})`)
+        // east wall: the mirror
+        const gr = makeGame()
+        gr.player.x = WALL_R - 7; gr.player.y = GROUND_Y; gr.player.onGround = true
+        gr.player.state = 'hurt'; gr.player.stateT = 0
+        gr.player.vx = 1.5; gr.player.vy = 0; gr.player.inv = 9999
+        let maxX = -Infinity
+        for (let i = 0; i < HURT_TICKS + 2; i++) { step(gr, {}); maxX = Math.max(maxX, gr.player.x) }
+        ok('a rightward stagger cannot cross the east wall — the clamp holds',
+            maxX <= WALL_R - 7, `max x ${maxX.toFixed(1)} (ceiling ${WALL_R - 7})`)
     }
 
     // ── the pale light hardens on a beat count: no bite in the emerge's first

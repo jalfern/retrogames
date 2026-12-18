@@ -224,6 +224,11 @@ export function applyRig(s, rig) {
     // flat personas' rigs stay byte-identical (no new key) and the sim's manual
     // losses read back through manualKeepOf (junk-safe to the standard toll).
     if (Number.isFinite(rig?.manualKeep) && rig.manualKeep > 0) s.rig.manualKeep = rig.manualKeep
+    // #8764: THE BUFFER's sig rides through the same way — `biteKeep` only
+    // when the rig carries a finite positive one, so the six other personas'
+    // rigs stay byte-identical (no new key) and the latch's kept share reads
+    // it back through biteKeepOf (junk-safe to the standard toll).
+    if (Number.isFinite(rig?.biteKeep) && rig.biteKeep > 0) s.rig.biteKeep = rig.biteKeep
     s.saveLeft = s.rig.save
     s.saveCnt = 0
     s.saveBank = 0
@@ -398,6 +403,15 @@ export const RAIL_LINE_WINDOW = 1.5
 // speed, and the rung kick stays the game's only exit kick.
 export const MANUAL_TAX = 0.96      // the manual's honest entry toll — every rider pays it; the Linker's manual refuses 65% of it
 export const manualKeepOf = (rig) => (Number.isFinite(rig?.manualKeep) && rig.manualKeep > 0 && rig.manualKeep < 1 ? rig.manualKeep : 1)
+
+// #8764 — THE BUFFER's junk-safe refusal factor, read at the latch's ONE site:
+// a finite factor in (0, 1) refuses that share of the bite's OWN loss (the
+// kept share the slice-140/141/142 curve priced); everything else — the
+// standard 1, a HIGHER sig (the refusal never overshoots), NaN, strings,
+// missing keys, null, undefined — reads 1 and the steel charges whole,
+// byte-exact, exactly as it always did. Refusal only, never a gift: the
+// refused loss shrinks the share toward 1 but never reaches it.
+export const biteKeepOf = (rig) => (Number.isFinite(rig?.biteKeep) && rig.biteKeep > 0 && rig.biteKeep < 1 ? rig.biteKeep : 1)
 // #3941 TRIPLE LINE (Jon's #6841 DEPTH: "reasons to seek the next one") — the
 // line ESCALATES: the second steel pays RAIL_LINE as before; every steel after
 // it (a third, a fourth — the line keeps growing, ledge→link→ledge is a real
@@ -1420,12 +1434,25 @@ function tryLatch(s, down) {
         // window to the same STOMP_KEEP ceiling — legs, not steel, do the absorbing.
         const base = steelToll(r)
         const kept = stomp ? base + (STOMP_KEEP - base) * fresh : base
+        // #8764 — THE BUFFER: the bite refuses its own loss. The curve above
+        // prices the share the steel keeps; the BUFFER's one factor refuses
+        // half of whatever loss is left (the factor is the share that SURVIVES
+        // — the Linker's shape spoken at the steel). Refusal only, never a
+        // gift: the share stays < 1 on every steel, exit never exceeds entry,
+        // the curve's literals and the `sq` wire never move, and the factor-1
+        // path hands the curve back BIT-FOR-BIT — the six other personas'
+        // bites, every pinned attract line and every frozen stream read the
+        // share they always did. The event is the verb's own tell; the sim
+        // adds no state for it.
+        const biteF = biteKeepOf(s.rig)
+        const bite = biteF === 1 ? kept : 1 - (1 - kept) * biteF
+        if (biteF < 1) ev(s, 'bite:refuse')
         s.grind = {
             ri, t: c.t, travel,
             // the toll: 0.92 was the inline literal since rails first paid (slice
             // 3 era); the stomp refuses most of it, fresh legs most of all. Both
             // shares < 1 — grants nothing.
-            vt: Math.max(2.2, Math.abs(along) * kept),
+            vt: Math.max(2.2, Math.abs(along) * bite),
             bal: 0, drift: (rnd(s) - 0.5) * 0.5 * steelWobble(r),   // #3941 slice 217 — the steel seeds the fight (STEEL_WOBBLE; rail neutral = byte-exact)
             name: ang < 18 ? (r.kind === 'coping' ? '50-50' : '50-50') : 'Boardslide',
             trickle: 0,

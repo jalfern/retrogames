@@ -190,6 +190,10 @@ export default function RType() {
             p1back: () => { const n = [392, 523, 698]; n.forEach((f, i) => audioController.playTone(f, 0.08, 'triangle', 0.1, i * 0.09)) },
             wingback: () => { const n = [523, 659, 880]; n.forEach((f, i) => audioController.playTone(f, 0.08, 'triangle', 0.1, i * 0.09)) },
             winglost: () => { audioController.playSweep(300, 40, 0.7, 'triangle', 0.12); audioController.playNoise(0.2, 0.08) },
+            // #8757: seat one's own burn-out speaks — the seat that taught the
+            // first notes goes quiet with a longer, lower slide than the wing's
+            // report (the seats' registers: seat one sits below seat two)
+            seatdark: () => { audioController.playSweep(260, 30, 0.9, 'triangle', 0.12); audioController.playNoise(0.3, 0.07) },
             wforce: () => { const n = [440, 660, 880, 1320]; n.forEach((f, i) => audioController.playTone(f, 0.07, 'triangle', 0.09, i * 0.05)) },
             wbitslost: () => audioController.playSweep(440, 110, 0.22, 'triangle', 0.08),
             warn: () => audioController.playTone(500, 0.05, 'square', 0.06),
@@ -271,6 +275,7 @@ export default function RType() {
                 else if (ev === 'p1back') bursts(10, gs.ship.x - sx, gs.ship.y, 3) // #2980 sparks at the returned nose
                 else if (ev === 'wingback') { const w = gs.wing; if (w) bursts(10, w.x - sx, w.y, 3) }
                 else if (ev === 'winglost') { const w = gs.wing; if (w) bursts(14, w.x - sx, w.y, 0) }
+                else if (ev === 'seatdark') bursts(10, (gs.lastHitX ?? gs.ship.x + 40) - sx, gs.lastHitY ?? gs.ship.y, 2) // #8757: the dark seat's own wreck smokes where it fell
                 else if (ev === 'wforce') { const w = gs.wing; if (w) { bursts(12, w.x + 14 - sx, w.y, 3); converge(8, w.x + 14 - sx, w.y, 3) } }
                 else if (ev === 'wbit') { const w = gs.wing; if (w) bursts(8, w.x - sx, w.y, 1) }
                 else if (ev === 'wshield') { const w = gs.wing; if (w) bursts(14, w.x - sx, w.y, 1) }

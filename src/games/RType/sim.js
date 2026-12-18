@@ -1509,7 +1509,15 @@ export function step(gs, pad, pad2) {
         runWorld(gs, pad, !wc, pad2)
         if (gs.dyingT <= 0) {
             if (gs.lives > 0) respawn(gs)
-            else gs.ship.out = true // dark seat: the wing carries the run
+            else if (!gs.ship.out) {
+                gs.ship.out = true // dark seat: the wing carries the run
+                // #8757: the burn-out names itself — every other seat transition
+                // speaks (wingin/winglost/wingback/p1back), but seat one's own
+                // dark ride was silent: no event, no voice, no word. Ring it —
+                // once (this branch re-runs while the hull stays dead), and only
+                // while there is still someone to carry (solo has nobody).
+                if (gs.wing && !gs.wing.out && gs.wing.lives > 0) gs.events.push('seatdark')
+            }
         }
         if (gs.mode === 'play' && seatsGone(gs)) gs.mode = 'gameover'
         return

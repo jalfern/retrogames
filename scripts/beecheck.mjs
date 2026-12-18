@@ -555,6 +555,64 @@ const stingAt = (g, bx, by, bz, load) => {
     }
 }
 
+// ------------------------------------------------------------------ gecko law ----
+// #8709: the hive-rock gecko taxes loiterers — but hurt()'s own law says the
+// cost of carelessness is the trip, not the life. Pin a loiterer INSIDE the
+// lash band and time the lashes: the gecko reaches 1.9 m of its rock at
+// (4.6, 0.5), a band spanning 2.73–6.53 m from the hive; the deliver disk
+// (hd < 2.6) is provably gecko-safe — its nearest point to the rock is
+// 2.03 m. Velocity cancels the wind every tick (ground speed ≈ 0 < 1.5), the
+// pin holds y = 1.2 < 2.6, and wasps/webs/bird are cleared so the gecko is
+// the only sting source. Returns the g.t of each gecko sting (up to two).
+const geckoLash = (g, load, maxSec) => {
+    g.world.wasps.length = 0; g.world.webs.length = 0
+    g.bird.on = false; g.bird.t = 1e6
+    const b = g.bee
+    b.nectar = load; b.pollen = load
+    b.grace = 0; b.stuck = 0
+    g.world.gecko.cool = 0
+    const stings = []
+    for (let i = 0; i < maxSec * 60 && stings.length < 2; i++) {
+        const [wx, wz] = windAt(g.world, g.t)
+        b.x = 5.6; b.y = 1.2; b.z = 0.5
+        b.vx = -wx; b.vy = 0; b.vz = -wz
+        step(g, {})
+        if (g.events.some(e => e.type === 'sting' && e.by === 'gecko')) stings.push(g.t)
+    }
+    return stings
+}
+
+{
+    section('GECKO LAW (#8709 — the cost of carelessness is the trip, not the life)')
+    // The rock's tax and the rock's mercy, pinned from both sides: a lash that
+    // SPILLS a load extends the gecko's cool (CFG.geckoSpillCool) so the
+    // spilled bee flies home unharried — and an EMPTY loiterer is still taxed
+    // on the normal 2.5–4.5 s cadence, so the gecko never becomes soft scenery.
+
+    // (1) a spilled loiterer gets the trip-back window: no second lash inside
+    // 6 s (the normal cool tops out at 4.5), and the hazard is not removed —
+    // the second lash still comes, inside the extended cool's reach (≤ 9 s).
+    {
+        const g = newGame(0)
+        const stings = geckoLash(g, 3, 10)
+        ok(stings.length === 2, `the pinned loiterer drew ${stings.length} lashes in 10 s — the gecko pin is broken`)
+        const gap = stings[1] - stings[0]
+        ok(gap >= 6, `a spilled bee was re-lashed ${gap.toFixed(1)} s after the spill — the trip became the life (#8709 spiral)`)
+        ok(gap <= 9, `the spilled loiterer was never re-lashed within 9 s — the extension removed the hazard instead of spacing it`)
+        ok(g.bee.nectar === 0 && g.bee.pollen === 0, 'the gecko lash did not spill the load (#6932 stands)')
+    }
+
+    // (2) an empty loiterer keeps the normal cadence: the second lash lands
+    // inside 5 s (cool 2.5–4.5). The mercy is for the spilled trip, not the bee.
+    {
+        const g = newGame(0)
+        const stings = geckoLash(g, 0, 10)
+        ok(stings.length === 2, `the empty loiterer drew ${stings.length} lashes in 10 s — the cadence pin is broken`)
+        const gap = stings[1] - stings[0]
+        ok(gap <= 5, `an empty loiterer was re-lashed ${gap.toFixed(1)} s later — the normal cadence is 2.5–4.5 s; the rock went soft`)
+    }
+}
+
 // ------------------------------------------------------------------ mutations ----
 if (MUT) {
     section('MUTATIONS — each one MUST make a real check go red')
@@ -640,6 +698,14 @@ if (MUT) {
         const amb = Math.max(0, g.world.windBase + (Math.sin(peakT * 0.35) * 0.5 + Math.sin(peakT * 0.11 + 2) * 0.5) * g.world.windGust)
         const [px, pz] = windAt(g.world, peakT)
         return Math.hypot(px, pz) / amb >= 2.0 // honest gustGain is 2.4; flattened is 1.0
+    })
+    tryMut('geckoSpillCool flattened (execution spiral returns)', c => { c.geckoSpillCool = 0 }, () => {
+        // #8709: with the extension flattened the normal 2.5–4.5 s cadence
+        // taxes a spilled loiterer inside 6 s again — the trip becomes the
+        // life. The honest-world window (≥ 6 s) must go red.
+        const g = newGame(0)
+        const stings = geckoLash(g, 3, 10)
+        return stings.length === 2 && stings[1] - stings[0] >= 6
     })
 }
 

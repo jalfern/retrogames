@@ -1641,6 +1641,13 @@ export function drawHud(ctx, gs) {
         const px = 8 + Math.min(Math.max(gs.lives - 1, 0), 5) * 15 + 6
         drawText(ctx, 'PILOT IN', px, H - 7, ((gs.tick >> 2) % 2) ? '#ffe066' : '#6b5a1a')
     }
+    // #8757 (mirror of #2980): the seat that went dark says so — while the
+    // wing carries the stage, a word blinks over the empty lives line
+    // (PILOT OUT ↔ PILOT IN, the seats' own pairing). Only while there is
+    // someone to carry: solo and both-dark runs go to the curtain, not here.
+    else if (gs.ship.out && gs.wing && !gs.wing.out && gs.wing.lives > 0) {
+        drawText(ctx, 'PILOT OUT', 8, H - 7, (gs.tick % 30) < 20 ? '#e03030' : '#701818')
+    }
     const wl = gs.ship.weapon === 'wave' ? 'WAVE' : gs.ship.weapon === 'laser' ? 'LASER' : gs.ship.weapon === 'double' ? 'DOUBLE' : 'VULCAN'
     const wcol = gs.ship.weapon === 'wave' ? '#37d0ff' : gs.ship.weapon === 'laser' ? '#ff5a7a' : '#9ac93c'
     drawText(ctx, wl, 90, H - 7, wcol)

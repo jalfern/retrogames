@@ -104,6 +104,15 @@ const RUNS = [
     // to ~6.8 (measured, same pads). ?rider=linker seats the rig on the
     // harness reset (index.jsx's boot).
     { id: 'roster', feature: 'THE LINKER carries the manual — the roster\'s sixth rider\'s own verb', seed: 7, stream: 'carry', ticks: 408, markFrom: 78, rider: 'linker' },
+    // #8764 — the roster's seventh ride: THE BUFFER's bite refusal. The pads
+    // are the rail run's OWN frozen v4 geometry (the same open-loop stream the
+    // `rail` run rides — the planner RAIL loop, the latch at 1069), so the A/B
+    // pair is the cleanest the recorder carries: same seed, same pads, the
+    // rider the only difference. The trace's vt column IS the refusal: the
+    // Buffer's latch keeps more than the rail run's standard latch at the same
+    // tick (its loss halved by the one factor), and `bite:refuse` is the
+    // verb's own tell. ?rider=buffer seats the rig on the harness reset.
+    { id: 'bite', feature: 'THE BUFFER refuses the bite — the roster\'s seventh rider\'s own verb (the rail run\'s v4 geometry, the rider the only difference)', seed: 7, stream: 'v4', ticks: 1400, markFrom: 1030, rider: 'buffer' },
 ]
 
 const runMarks = (run) => Array.from({ length: 12 }, (_, i) => run.markFrom + i * 30)

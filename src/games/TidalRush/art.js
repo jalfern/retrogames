@@ -1031,12 +1031,23 @@ export function spraySpawn(sp, x, y, z, count, spread, up, isWake, life = 0, eve
 // counters as spraySpawn (#5558: still one pooled Points draw) — only the
 // launch velocity is shaped. Pure renderer-side: nothing here feeds the
 // lockstep stream, and the churn stays out of the hash like the rest.
+//
+// #8760 — LINE STITCH: `opts.line` lays the emission base along a lateral
+// segment (the hull's contact rail, perpendicular to the launch direction in
+// XZ) instead of one point, so consecutive bursts overlap into a continuous
+// curtain base — "wider stitch overlap", the #8564 bullet's own first option.
+// Without it the base is the old ±0.25 m point jitter and, at chase distance,
+// each 2–3-tick burst reads as a loose white tick (the #8564 bullet 2 gap).
+// Launch velocity, cone, rings and counters are untouched — placement only.
 export function roostSpawn(sp, x, y, z, dirX, dirZ, opts = {}) {
     const count = opts.count ?? 5
     const speed = opts.speed ?? 4.5
     const lift = opts.lift ?? 3.2
     const cone = opts.cone ?? 0.55 // ±radians of the fan
     const life = opts.life ?? 0
+    const line = opts.line ?? 0 // #8760 stitch rail length (metres), 0 = point
+    const rl = Math.hypot(dirX, dirZ) || 1 // normalized rail: line is true metres
+    const rx = -dirZ / rl, rz = dirX / rl
     const ev0 = sp.ev0 ?? sp.n
     const event = !!opts.event && ev0 < sp.n
     for (let k = 0; k < count; k++) {
@@ -1049,9 +1060,12 @@ export function roostSpawn(sp, x, y, z, dirX, dirZ, opts = {}) {
         const dx = dirX * ca - dirZ * sa
         const dz = dirX * sa + dirZ * ca
         const v = speed * (0.65 + Math.random() * 0.7)
-        sp.pos[i * 3] = x + (Math.random() - 0.5) * 0.5
+        // #8760: the base rides the stitch rail — t spans ±line/2 along it,
+        // so the fan's root is a segment and the next burst lands on it.
+        const t = line > 0 ? (Math.random() - 0.5) * line : 0
+        sp.pos[i * 3] = x + rx * t + (Math.random() - 0.5) * 0.5
         sp.pos[i * 3 + 1] = y + Math.random() * 0.15
-        sp.pos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.5
+        sp.pos[i * 3 + 2] = z + rz * t + (Math.random() - 0.5) * 0.5
         sp.vel[i * 3] = dx * v + (Math.random() - 0.5) * 1.2
         sp.vel[i * 3 + 1] = lift * (0.6 + Math.random() * 0.9)
         sp.vel[i * 3 + 2] = dz * v + (Math.random() - 0.5) * 1.2
