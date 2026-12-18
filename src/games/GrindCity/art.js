@@ -3239,16 +3239,20 @@ function swapStreetProps(entries) {
     })
 }
 
-// ── #8351 library pedestrian pass — walkers ride real CC0 rigged bodies ─────
+// ── #8351 library pedestrian pass — the crowd rides real CC0 rigged bodies ──
 // Jon's asset law (#7803): surrounds come from public-domain libraries,
 // several sources, recorded per asset in the shelf. The curb furniture is
-// KayKit City Builder Bits (#8320 — one pack family); the people now come
+// KayKit City Builder Bits (#8320 — one pack family); the people come
 // from the SECOND source: Kenney Mini Skate (shelf characters/skater-boy —
 // CC0, rigged, a 7-bone walk cycle). The code-drawn wardrobes stay as the
 // fallback until — or if — the GLB arrives: a failed fetch keeps the figures,
-// so the crowd never pops empty. Walkers only this pass: standers keep their
-// kind poses (lean/watch/phone), which a bare idle would lose — the library
-// body for standers is the next pass's work.
+// so the crowd never pops empty. Slice 1 put the walkers on the rig; slice 2
+// puts the standers on it too — the idle clip under the pose law, the kind
+// poses (lean/watch/phone) rewired onto the bones so they survive the swap —
+// and fixes the height law both crowds ride: the clone takes the world
+// height of the figure it replaces, measured off the code figure itself.
+// The first cut scaled the clone inside the wardrobe carrier, so the crowd
+// stood at look.height² — children beside the adults and the cars.
 const PEDESTRIAN_ID = 'skater-boy'
 // The shelf declares facingVerified: false; the yaw is now VERIFIED, not
 // guessed (#8351 resume): the head mesh's bind-pose bounds run z -0.187 →
@@ -3278,6 +3282,44 @@ function loadPedestrian() {
     }
     return pedestrianCache
 }
+// #8351 slice 2 — one mount for both crowds. The code figure's world height
+// is measured off the figure itself (its box at the carrier's wardrobe scale,
+// hat included); the carrier's scale comes off with the wardrobe; the clone
+// is scaled to exactly that height — the law slice 1 meant to write. `bones`
+// rewires the pose law's refs onto rig bones by name (the standers); refs the
+// seven-bone rig has no joint for (knees, elbows) stay detached no-ops,
+// exactly as the walkers' limb refs do.
+function mountRig(fig, look, ped, clip, phase, bones) {
+    fig.g.updateMatrixWorld(true)
+    const codeBox = new THREE.Box3().setFromObject(fig.g) // still the code figure
+    const target = Math.max(0.001, codeBox.max.y - codeBox.min.y)
+    const clone = ped.clone(ped.scene)
+    clone.updateMatrixWorld(true)
+    const box = new THREE.Box3().setFromObject(clone)
+    const h = Math.max(0.001, box.max.y - box.min.y)
+    const s = target / h
+    clone.scale.setScalar(s)
+    clone.position.y = -box.min.y * s // origin on the ground, shelf law
+    clone.rotation.y = PEDESTRIAN_YAW
+    clone.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+    const mixer = new THREE.AnimationMixer(clone)
+    const action = mixer.clipAction(clip)
+    action.play()
+    action.time = phase % (clip.duration || 1) // deterministic phase
+    mixer.update(0) // apply the bind frame now, not on first motion
+    fig.g.scale.set(1, 1, 1) // the carrier no longer scales its body
+    while (fig.g.children.length) fig.g.remove(fig.g.children[0])
+    fig.g.add(clone)
+    if (bones) {
+        for (const [ref, boneName] of Object.entries(bones)) {
+            let bone = null
+            clone.traverse((o) => { if (!bone && o.name === boneName) bone = o })
+            if (bone) fig[ref] = bone
+        }
+    }
+    fig.mixer = mixer
+    fig.action = action
+}
 function swapWalkers(entries) {
     loadPedestrian().then((ped) => {
         if (!ped) return
@@ -3288,34 +3330,31 @@ function swapWalkers(entries) {
         // limbs only, the carrier keeps the pose law's position.
         const gait = new THREE.AnimationClip(walk.name, walk.duration,
             walk.tracks.filter((tr) => !tr.name.endsWith('.position')))
-        const dur = gait.duration || 0.667
         for (const { fig, i, look } of entries) {
             // One skeleton per walker (SkeletonUtils, not clone()): the phase
             // offsets read as a crowd, not a choir singing one pose.
-            const clone = ped.clone(ped.scene)
-            clone.updateMatrixWorld(true)
-            const box = new THREE.Box3().setFromObject(clone)
-            const h = Math.max(0.001, box.max.y - box.min.y)
-            // The shelf's meters: 0.37 m at native pack scale — the code
-            // figures stand 0.95–1.08, so each clone matches its own look's
-            // height law instead of the pack's toy scale.
-            const s = look.height / h
-            clone.scale.setScalar(s)
-            clone.position.y = -box.min.y * s // origin on the ground, shelf law
-            clone.rotation.y = PEDESTRIAN_YAW
-            clone.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
-            const mixer = new THREE.AnimationMixer(clone)
-            const action = mixer.clipAction(gait)
-            action.play()
-            action.time = (i * 0.37) % dur // deterministic per-walker phase
-            mixer.update(0) // apply the bind frame now, not on first motion
-            // The code figure's wardrobe comes off; its carrier group stays —
-            // the pose law owns position/heading/hop on it, and the limb
-            // refs the update loop still writes are detached no-ops now.
-            while (fig.g.children.length) fig.g.remove(fig.g.children[0])
-            fig.g.add(clone)
-            fig.mixer = mixer
-            fig.action = action
+            mountRig(fig, look, ped, gait, i * 0.37, null)
+        }
+    })
+}
+// #8351 slice 2 — standers ride the same rig on the idle clip, per-stander
+// phase so the crowd does not breathe in unison. stepLife runs the mixer
+// FIRST and the pose law writes onto the bones after it, so lean/head-turn/
+// weight-shift/phone land on top of the idle frame. The rig has no knee or
+// elbow joint: the phone kind's raise is shoulder-only, which at ring-road
+// distance reads as the phone it was.
+function swapStanders(entries) {
+    loadPedestrian().then((ped) => {
+        if (!ped) return
+        const idle = ped.clips.find((c) => c.name === 'idle') || ped.clips[0]
+        if (!idle) return
+        const bones = {
+            torso: 'torso', head: 'head',
+            thighL: 'leg-left', thighR: 'leg-right',
+            shL: 'arm-left', shR: 'arm-right',
+        }
+        for (const { fig, i, look } of entries) {
+            mountRig(fig, look, ped, idle, i * 0.61, bones)
         }
     })
 }
@@ -4067,6 +4106,7 @@ export function buildLife(scene) {
         }
     }
     const pedSwaps = []
+    const standerSwaps = []
     WALKERS.forEach((w, wi) => {
         const look = WALKER_LOOKS[wi % WALKER_LOOKS.length]
         const fig = makeFigure(look)
@@ -4076,14 +4116,17 @@ export function buildLife(scene) {
     })
     // #8320 — standers at the line: the same people, standing
     STANDERS.forEach((s, si) => {
-        const fig = makeFigure(STANDER_LOOKS[si % STANDER_LOOKS.length])
+        const look = STANDER_LOOKS[si % STANDER_LOOKS.length]
+        const fig = makeFigure(look)
         scene.add(fig.g)
         life.standers.push(fig)
+        standerSwaps.push({ fig, i: si, look })
     })
-    // #8351 — the library pedestrian pass: the walkers ride the shelf's
-    // Kenney rig once the GLB lands; the code wardrobes above are the
-    // fallback until — or if — it does.
+    // #8351 — the library pedestrian pass: the walkers AND the standers ride
+    // the shelf's Kenney rig once the GLB lands; the code wardrobes above are
+    // the fallback until — or if — it does.
     swapWalkers(pedSwaps)
+    swapStanders(standerSwaps)
     CARS.forEach((c) => {
         const grp = new THREE.Group()
         const hue = CAR_HUES[c.hue % CAR_HUES.length]
@@ -4215,7 +4258,15 @@ export function stepLife(life, t, react) {
     // #8320 — standers idle at the line: breathing, a slow weight shift, a
     // head turn that widens for the watchers; the lean kind settles back on
     // the curb and the phone kind holds a hand at the face. Placement-only.
+    // #8351 slice 2 — when the rig landed, the mixer runs FIRST and the law
+    // below writes onto the bones on top of the idle frame (pause freezes
+    // the gait like everything else — dt comes off the world clock).
     life.standers.forEach((w, i) => {
+        if (w.mixer) {
+            const dt = w._lifeT === undefined ? 0 : Math.max(0, t - w._lifeT)
+            w._lifeT = t
+            if (dt > 0) w.mixer.update(dt)
+        }
         const p = standerPose(i, t)
         w.g.position.set(p.x, p.y + p.breathe, p.z)
         w.g.rotation.y = p.ry
