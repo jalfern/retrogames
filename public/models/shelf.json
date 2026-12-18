@@ -9,7 +9,7 @@
   "note": "Scenery is Forge-authored CC0 in the KayKit voxel idiom — itch.io pack downloads are outside the GitHub/npm-only network rule. Rigged characters and the buggy keep their original pack provenance. Every static model declares a facing (#901); vertex-coloured kit pieces have it proven from geometry, rigged/textured pieces carry it by convention.",
   "totals": {
     "count": 51,
-    "bytes": 2616132,
+    "bytes": 2622556,
     "triangles": 4332,
     "categories": [
       "characters",
@@ -1540,13 +1540,13 @@
       "author": "Kay Lousberg (kaylousberg.com)",
       "license": "CC0-1.0",
       "source": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
-      "note": "Pulled 2026-12-17 from the pack's .gltf+.bin + shared citybits atlas; atlas->512^2 webp; native pack scale kept (0.225 m); see public/models/props/LICENSE.txt",
+      "note": "Pulled 2026-12-17 from the pack's .gltf+.bin + shared citybits atlas; atlas->512^2 webp; native pack scale kept (0.225 m); de-draco re-exported 2026-12-18 via scripts/blender.sh optimize_glb.py (geometry uncompressed, 180 tris / 231 verts / bounds unchanged) so the plain-GLTFLoader street swap parses it (#8734); see public/models/props/LICENSE.txt",
       "path": "models/props/fire_hydrant.glb",
       "format": "glb",
       "solid": true,
       "rigged": false,
       "units": "metres",
-      "sizeBytes": 7272,
+      "sizeBytes": 13696,
       "triangles": 180,
       "vertices": 231,
       "meters": {
