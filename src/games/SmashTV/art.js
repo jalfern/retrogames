@@ -230,12 +230,15 @@ function player(f, pal = PLAYER_PAL[0]) {
     return rim(c, pal.rim)
 }
 
-// glass weapon crate with the gun silhouette inside
+// glass weapon crate with the gun silhouette inside — #8577: the crate wears
+// the squad's stroke language. Same 1px rim weight as the per-kind outlines,
+// in the equipment accent (cyan, the turret's rim colour): the lamp reads on
+// the lid via key(), cyan retreats inside the glass as the side reflection.
 function crate(weapon, f) {
     const [c, g] = sheet(16, 16)
     px(g, 1, 2, 14, 12, '#1d3a52')
     px(g, 2, 3, 12, 10, 'rgba(93,200,255,0.25)')
-    px(g, 1, 2, 14, 1, '#5dc8ff'); px(g, 1, 13, 14, 1, '#2b5a7a')
+    px(g, 1, 13, 14, 1, '#2b5a7a')
     px(g, 1, 2, 1, 12, '#5dc8ff'); px(g, 14, 2, 1, 12, '#2b5a7a')
     const cols = { spread: '#ffd23f', laser: '#ff4f4f', gun: '#8fff9f', homing: '#ffb04f', flame: '#ff8a3f' }
     px(g, 4, 7, 8, 2, cols[weapon] || '#8d99b5')
@@ -243,7 +246,7 @@ function crate(weapon, f) {
     if (weapon === 'homing') px(g, 3, 5, 2, 2, '#ffe9cf') // warhead tip in the glass
     if (weapon === 'flame') px(g, 3, 5, 2, 2, '#ffd23f') // a flame licks inside
     if (f % 2) { px(g, 3, 4, 2, 1, '#e9f7ff'); px(g, 11, 10, 2, 1, '#e9f7ff') }
-    return c
+    return rim(key(c, KEY), '#5dc8ff')
 }
 
 // weapon icon for the HUD
