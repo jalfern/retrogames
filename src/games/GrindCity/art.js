@@ -3293,7 +3293,8 @@ function swapStreetProps(entries) {
 // ── #8729 — the baked streetscape: the city floor stops being a void ────────
 // One 1024² bake over the ground frame's square (planar UVs in buildCity):
 // sidewalk bands, ring streets and radial avenues with lane paint, seeded lot
-// tones per block and an outer-district band past the far ring. The facade
+// tones per block, crosswalks at every avenue × ring intersection and an
+// outer-district band past the far ring. The facade
 // pattern's law: a whole streetscape costs one bake; sun and fog do the rest.
 // Canvas angles mirror world angles (flipY puts canvas row 0 at z=+F), so every
 // world angle a is drawn at −a here.
@@ -3389,6 +3390,35 @@ function makeCityGroundTexture(F) {
         g.lineWidth = Math.max(1, rad(0.3))
         g.stroke()
         g.setLineDash([])
+    })
+    // ── #8729 inc 2 — crosswalks: the intersection reads as one ─────────────
+    // Zebra bars cross every avenue just past each ring's sidewalk band, on
+    // both sides of the ring street. The bars are brighter than the lane paint
+    // (same hue family — palette law): at ledge distance they are the bake's
+    // scale tell, the detail that says "streets", not "stripes on a parking
+    // lot". One pass over the grid — the facade pattern's law holds: a whole
+    // streetscape still costs one bake. Canvas angles mirror world angles, so
+    // each avenue is drawn in its own rotated frame (+x runs along the avenue).
+    const CW = 'rgba(216,206,172,0.7)'
+    const CW_BAR = 0.5, CW_GAP = 0.5, CW_LEN = 2.4
+    GRID_RINGS.forEach((s) => {
+        const hw = s.w / 2
+        GRID_AVENUES.forEach((v) => {
+            g.save()
+            g.translate(C, C)
+            g.rotate(-v.a)
+            const n = Math.max(3, Math.floor((v.w - 0.6) / (CW_BAR + CW_GAP)))
+            const span = n * CW_BAR + (n - 1) * CW_GAP
+            g.fillStyle = CW
+            for (const sgn of [-1, 1]) {
+                const rc = s.r + sgn * (hw + SW + 1.6)
+                for (let b = 0; b < n; b++) {
+                    const y = -span / 2 + b * (CW_BAR + CW_GAP)
+                    g.fillRect(rad(rc - CW_LEN / 2), rad(y), rad(CW_LEN), rad(CW_BAR))
+                }
+            }
+            g.restore()
+        })
     })
     const tex = new THREE.CanvasTexture(cv)
     tex.colorSpace = THREE.SRGBColorSpace
