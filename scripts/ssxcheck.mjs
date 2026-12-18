@@ -1582,9 +1582,22 @@ for (let c = 0; c < COURSE_COUNT; c++) {
 // the physical stick rides the analog steer line beside the canvas drag.
 {
     const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/SSX/index.jsx'), 'utf8')
-    ok(/e\.key === '\?' \? 'Question'/.test(src), '#828 "?" pauses by key, not only shift+Slash (layout-proof pause)')
-    ok(/import \{ padState \}/.test(src) && /padState\.engaged \? padState\.x/.test(src),
-        '#828 left stick analog steer: index.jsx reads padState.x on the steer line')
+    ok('#828 "?" pauses by key, not only shift+Slash (layout-proof pause)', /e\.key === '\?' \? 'Question'/.test(src))
+    ok('#828 left stick analog steer: index.jsx reads padState.x on the steer line',
+        /import \{ padState \}/.test(src) && /padState\.engaged \? padState\.x/.test(src))
+}
+
+// #8543 (phone landscape): the warmup lesson card is HUD furniture too — at
+// 844x390 the compact top band is a three-chip row plus the pop/air rows and
+// the card's old 15% slot painted the banner and the SCORE/mode chips over.
+// The pin keeps the compact+roomy anchor (11rem, under the stack) and the 15%
+// fallback (toolbar-short arms where the WATCH pill rides into the band,
+// portrait, desktop) in one place, so neither leg can drift back alone.
+{
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/SSX/index.jsx'), 'utf8')
+    ok('#8543 the compact coach card anchors under the top band (11rem) with the 15% fallback and the 340px roomy floor intact',
+        /top: compact && roomy \? 'calc\(11rem \+ var\(--sat, 0px\)\)' : '15%'/.test(src) &&
+        /window\.matchMedia\('\(min-height: 340px\)'\)/.test(src))
 }
 
 // ---- #904 (Jon, phone): flips somersault front/back, inverts/carves roll ----

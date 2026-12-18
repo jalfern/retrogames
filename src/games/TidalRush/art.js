@@ -500,8 +500,18 @@ void main(){
     const C_ROCK = new THREE.Color(0x7b857c)
     const C_SAND = new THREE.Color(0xe4cf9a)
     const ridge = (a, s) => 0.55 * Math.sin(a * 3 + s) + 0.3 * Math.sin(a * 7 + s * 1.7) + 0.15 * Math.sin(a * 13 + s * 2.3)
+    // #8564 bullet 3: the fine ridge line. The old three-term ridge sampled at
+    // 18 azimuth segments aliased its a*13 term away and left the skyline a
+    // smooth arc — and FogExp2 eats 57% (sunny) to 96% (storm) of the dome's
+    // internal relief at 210 m, so the silhouette is the ONLY signal that
+    // survives the horizon. These harmonics stay under the 40-segment Nyquist
+    // (20 cycles/turn) and ride one-sided (peaks only): a two-sided fine term
+    // cut thin V notches out of the cap that read as cracks, not crags.
+    // Incommensurate periods — the rim never repeats around the turn.
+    const pos0 = (v) => (v > 0 ? v : 0)
+    const ridgeFine = (a, s) => 0.5 * pos0(Math.sin(a * 9 + s * 3.1)) + 0.32 * pos0(Math.sin(a * 15 + s * 1.9)) + 0.18 * pos0(Math.sin(a * 19 + s * 2.7))
     const mkHill = (x, z, r, h, beach, si) => {
-        const g = new THREE.SphereGeometry(r, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2)
+        const g = new THREE.SphereGeometry(r, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2)
         const pos = g.attributes.position
         const col = new Float32Array(pos.count * 3)
         const tmp = new THREE.Color()
@@ -511,8 +521,9 @@ void main(){
             const rad = Math.min(1, Math.hypot(vx, vz) / r)
             const yN = Math.max(0, vy / r)
             const rg = ridge(a, si * 1.7)
-            const hs = 1 + 0.22 * rg * (0.35 + 0.65 * yN)
-            const hy = 1 + 0.3 * ridge(a * 1.3 + 2.1, si * 2.9) * yN * (1 - rad * 0.4)
+            const rf = ridgeFine(a, si * 2.2)
+            const hs = 1 + 0.22 * rg * (0.35 + 0.65 * yN) + 0.05 * rf * rad * (0.4 + 0.6 * yN)
+            const hy = 1 + (0.3 * ridge(a * 1.3 + 2.1, si * 2.9) + 0.13 * rf) * yN * (1 - rad * 0.4)
             pos.setXYZ(i, vx * hs, vy * hy, vz * hs)
             const rock = yN > 0.62 + 0.1 * rg
             const sand = beach && yN < 0.22
@@ -739,7 +750,11 @@ export function makeSki(colorHex) {
     tilt.add(wheel)
 
     // rider: torso/head/arms/legs — a crouched figure that leans with `lean`
-    const suitMat = new THREE.MeshStandardMaterial({ color: 0x20272e, roughness: 0.55 })
+    // #8560 — the suit was a near-black 0x20272e: against bright water the
+    // sleeves and shins merged with the yoke into one dark mass at chase-cam
+    // distance (the dominant view). A mid slate keeps the suit a suit and lets
+    // the limb chains read as limbs; extent, chains and sim untouched.
+    const suitMat = new THREE.MeshStandardMaterial({ color: 0x4d5a66, roughness: 0.55 })
     // #4129 item 5 — two-tone jersey: a dark yoke (the dark suit, as shoulders)
     // over a bright hex chest so the mass reads two-tone from the chase cam
     // instead of one flat box; the total height/extent is unchanged.
@@ -750,6 +765,16 @@ export function makeSki(colorHex) {
     // layer on top (absorb sinks, pop springs).
     yoke.position.set(0, 1.28, 0.14)
     yoke.rotation.x = 0.34
+    // #8560 — the chase cam lives on the -z side and #4129's bright half of
+    // the jersey is the CHEST: from the dominant view the rider read as one
+    // dark lump (near-black yoke + dark sleeves over bright water). A thin
+    // bright panel on the yoke's back face gives the shoulder mass its second
+    // tone from behind — the same two-tone intent, on the side the camera
+    // actually sees. Child of the yoke, so it inherits the riding pitch;
+    // material-only, no extent/chain/sim change.
+    const backPanel = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.03), new THREE.MeshStandardMaterial({ color: 0xe8eef2, roughness: 0.5 }))
+    backPanel.position.set(0, 0.01, -0.19)
+    yoke.add(backPanel)
     lean.add(yoke)
     const vest = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.4, 0.34), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.5 }))
     vest.position.set(0, 1.06, 0.06)

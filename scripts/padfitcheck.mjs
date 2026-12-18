@@ -431,5 +431,61 @@ async function chromeCollisions(engine, label) {
 if (haveChromium) await chromeCollisions(chromium, 'chrome')
 if (haveWebkit) await chromeCollisions(webkit, 'webkit')
 
+// ---- 4. #8543 coach-card fit ------------------------------------------
+// The warmup lesson card is [data-hud] furniture: at phone landscape the
+// compact top band is a three-chip row plus the pop/air rows, and the card's
+// old 15% slot painted the banner and the SCORE/mode chips at 844x390. The
+// card's 4.2s window is sim-timed, so this leg POLLS until the card is
+// actually visible with text, then asserts the visible card clears every
+// top-band chip — landscape 844x390 (the reported repro) and portrait
+// 390x844 (the slot that was already clean must stay clean).
+async function coachFit(engine, label) {
+    const browser = quietBrowser(await engine.launch(launchOpts(engine)))
+    for (const [w, h] of [[844, 390], [390, 844]]) {
+        const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true })
+        const page = await ctx.newPage()
+        const errs = []
+        page.on('pageerror', (e) => errs.push(String(e)))
+        await page.goto(`${BASE}/ssx`, { waitUntil: 'load' })
+        await page.waitForTimeout(1100)
+        await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts -> select
+        await page.waitForTimeout(400)
+        await page.keyboard.press('Space') // select -> play: the session's first race is the warmup slope
+        const tag = `${label} ssx ${w}x${h} (#8543)`
+        const rep = await page.evaluate(() => new Promise((resolve) => {
+            const t0 = performance.now()
+            const rect = (s) => { const el = document.querySelector(s); if (!el) return null; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? r : null }
+            const tick = () => {
+                const card = document.querySelector('[data-hud="coach"]')
+                const op = card ? +getComputedStyle(card).opacity : 0
+                const txt = (document.querySelector('[data-hud="coachText"]') || {}).textContent || ''
+                if (op > 0.9 && txt.length > 10) {
+                    const cr = rect('[data-hud="coach"]')
+                    const chips = ['heat', 'score', 'rank'].map((k) => ({ k, r: rect(`[data-hud="${k}"]`) })).filter((c) => c.r)
+                    const hit = chips.filter(({ r }) => cr.left < r.right - 0.5 && cr.right > r.left + 0.5 && cr.top < r.bottom - 0.5 && cr.bottom > r.top + 0.5)
+                    resolve({
+                        n: chips.length, hit: hit.map((x) => x.k),
+                        card: cr && [Math.round(cr.top), Math.round(cr.bottom)],
+                        chips: chips.map(({ k, r }) => `${k}:${Math.round(r.top)}-${Math.round(r.bottom)}`),
+                    })
+                    return
+                }
+                if (performance.now() - t0 > 25000) { resolve({ timeout: true }); return }
+                setTimeout(tick, 200)
+            }
+            tick()
+        }))
+        ok(!rep.timeout, `${tag}: the instructor card became visible inside the warmup window`)
+        ok(!rep.timeout && rep.n === 3 && rep.hit.length === 0,
+            `${tag}: the visible card clears the banner + SCORE/mode chips${rep.hit.length ? ' — over ' + rep.hit.join(', ') : ''}${rep.card ? ` (card ${rep.card[0]}-${rep.card[1]}px vs ${rep.chips.join(' ')})` : ''}`)
+        ok(errs.length === 0, `${tag}: zero page errors${errs.length ? ' — ' + errs[0].slice(0, 120) : ''}`)
+        await ctx.close()
+    }
+    await browser.close()
+}
+if (haveChromium) await coachFit(chromium, 'chrome')
+if (haveWebkit) await coachFit(webkit, 'webkit')
+else skip('webkit is not installed here — the #8543 coach fit needs it')
+
 console.log(fails ? `PADFITCHECK red — ${fails} failed${skips ? `, ${skips} skipped` : ''}` : `PADFITCHECK green — portrait and landscape fit in ${haveChromium ? 'chromium' : ''}${haveChromium && haveWebkit ? ' and ' : ''}${haveWebkit ? 'webkit' : ''}${skips ? ` (${skips} skipped)` : ''}`)
 process.exit(fails ? 1 : 0)

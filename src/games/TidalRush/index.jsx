@@ -2982,7 +2982,12 @@ const TidalRushGame = () => {
                     <div className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
                         <div ref={setHud('boost')} className="h-full bg-gradient-to-r from-cyan-300 to-sky-500" style={{ width: '0%' }} />
                     </div>
-                    <div className="text-center text-[8px] tracking-normal text-cyan-200/70 mt-1 leading-snug">
+                    {/* #8564: the legend wore bare cyan ink — fine over the
+                        sunny bay's blue, washed out to nothing over STORM
+                        BAY's white foam. It now rides the same plate as the
+                        boost bar above it (bg-black/50, the chip idiom), so
+                        the control hints read in both bays. */}
+                    <div className="mx-auto w-fit text-center text-[8px] tracking-normal text-cyan-200/80 mt-1 leading-snug bg-black/50 border border-cyan-300/30 rounded px-2 py-1">
                         <div>SPRINT — HOLD BOOST</div>
                         <div>AIR — BRAKE FLIP · BRAKE+GAS HANDSTAND</div>
                     </div>

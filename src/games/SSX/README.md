@@ -707,12 +707,17 @@ docs/ART.md bar
   multiplier layer is what made a Showoff run a chain, not a grind — ours is
   90 s of flat trick points against `showoffTarget`, so the air has nothing
   to aim for and a clean chain pays the same as the first one.
-- **Phone landscape: the instructor card covers the course banner and the
-  SCORE + mode chips.** At 844×390 the coach card is wider than the corridor
-  between the HUD corners and paints over `WARMUP · CLASSIC SIDE · <COURSE>`,
-  the SCORE chip and the mode chip at once — mid-run the player reads the
-  lesson and loses the clock-side furniture (seen on the warmup leg,
-  landscape). Portrait clears it (the card sits under the banner stack).
+- **CLOSED (#8543, scout round 3, forge slot c 2026-12-17; shipped
+  f74c8b3 / PR #8585):** the instructor card covered the course banner and
+  the SCORE + mode chips. At 844×390 the coach card is wider than the
+  corridor between the HUD corners and paints over
+  `WARMUP · CLASSIC SIDE · <COURSE>`, the SCORE chip and the mode chip at
+  once — mid-run the player reads the lesson and loses the clock-side
+  furniture (seen on the warmup leg, landscape). Portrait clears it (the
+  card sits under the banner stack). The compact card now anchors under the
+  whole top stack (11rem, roomy floor 340px so toolbar-short arms keep the
+  old slot where the WATCH pill rides into the band); `padfitcheck`'s #8543
+  leg polls the visible card and asserts it clears every chip.
 
 ### Scout #7294 round 2 (forge slot d, 2026-12-16) — played session: attract,
 desktop legs (race, air trick, showoff, finish interlude), phone portrait
@@ -739,7 +744,9 @@ the docs/ART.md bar
   World Circuit gold medals) across three classes (Freestyle / BX / Alpine),
   each with own statistics and boarding style. Here the six seats are CPU
   pace caps only and the player's rider is fixed: no choice, no statistics,
-  no class, no unlocks.
+  no class, no unlocks. **CLOSED by #8002 item 4**: the character select
+  ships — six riders, three classes, statistics that ride (#8155), and the
+  unlock ladder earns riders by play (#8160); see "The rider select" above.
 - **No warmup — the first run starts untaught.** The original opened on a
   Warmup stage where an instructor rider walked the controls before the
   circuit. Here a new player drops straight into heat 1/3; the trick book
@@ -760,7 +767,9 @@ the docs/ART.md bar
   DOM trick-meter bar and its `TRICK METER · FULL ARMS OVER` caption sit
   bottom-centre — the bar cuts through the rider and the field around them
   all run. Portrait clears it (#7778 moved the meter above the pad band);
-  landscape keeps the meter at bottom-centre over the action.
+  landscape keeps the meter at bottom-centre over the action. **CLOSED by
+  #8002**: the trick meter leaves the rider's corridor in short landscape
+  (#8031).
 
 ### Scout (forge slot a, 2026-12-16) — played session: attract, full desktop
 tournament, showoff leg, phone portrait + landscape legs, against SSX (2000)
@@ -785,11 +794,15 @@ and the docs/ART.md bar
 - **The rank chip reads `P0/6` during the countdown.** `place: 0` until the
   sim computes live places, and the rAF loop overwrites the static `P1/6`
   markup on the first frame — for the ~3 s countdown the HUD shows a place that
-  does not exist (both desktop and phone legs).
+  does not exist (both desktop and phone legs). **CLOSED by #8002**: the rank
+  chip never reads a place that does not exist (#8007).
 - **SHOWOFF is barely advertised.** The pulsing attract prompt is `PRESS ANY
   KEY OR TAP`, which always starts RACE; `PRESS 2 FOR SHOWOFF` lives only as
   one rotating attract message, so most players never see mode 2 exist. The
-  original SSX gave Tricky mode equal billing in its mode select.
+  original SSX gave Tricky mode equal billing in its mode select. **CLOSED by
+  #8002 item 2**: the mode-select chip row rides the attract card on every
+  screen — desktop billing for SHOWOFF/FREERIDE (#8057) — and the title
+  card's mode chips put both modes on a phone (#8046).
 
 Verified working, dropped: the sparkle dots above the horizon are the #685
 sun-glitter layer (art, not an artifact); `Digit2` on attract does start

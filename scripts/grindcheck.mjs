@@ -32,12 +32,12 @@
 // (WP_AIR leg 0: 4.6 → 4.8 — the stall feed moved the lane's quantization and the
 // old aim rides a dead pop): the rise reads 1.32 m, solo, inside the band.
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { EAST_LOOK, QUARRY_LOOK } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
-import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, PARK3, park3Height, BOWL3, KICKER3, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, QUARRY_SEAT, QUARRY_BOUND, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
+import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, PARK3, park3Height, BOWL3, KICKER3, SHELF3, CHUTE3, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, QUARRY_SEAT, QUARRY_BOUND, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime, rollVoice, rollRuns, ROLL_MAX, ROLL_TOP, ROLL_FLOOR, ROLL_CUT_LO, ROLL_CUT_HI, ROLL_AIR_K, ROLL_AIR_CUT, ROLL_GRIND_K, ROLL_GRIND_CUT, ROLL_TUMBLE_K, ROLL_TUMBLE_CUT, ROLL_ATTRACT_K, rollSlip, ROLL_SLIP_T, ROLL_SLIP_ATK } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import { PUDDLES, puddleAt, makePuddles, puddleReset, puddleTick, puddleSplash, PUDDLE_MIN_SPEED, PUDDLE_COOLDOWN_S } from '../src/games/GrindCity/puddles.js' // #3941 slice 198 — the park holds water: the law module under test
@@ -4890,6 +4890,142 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             land.x > BOWL3.x - BOWL3.rx + 2 && land.y < -2 && land.speed >= REVERT_SPEED &&
             land.grabPaid,
             `launch=${JSON.stringify(launch)} rim=${JSON.stringify(rim)} land=${JSON.stringify(land)}`)
+    }
+
+    // #8476 item 1 — THE QUARRY's signature geometry: the basin owed two
+    // features and shipped none ("No shelf, no bench" was #7770's time-box
+    // call; the design note's "dug coping shelf rings the rim" never landed).
+    // The issue names the ground: benches, shelves, ledges to ride in the
+    // empty strip between the tram corridor and the rim. THE BENCHES (SHELF3)
+    // are two cut terraces flanking the kicker's flight lane — roll-on ramps
+    // on the west face and the z ends, flat tops that carry a ledge line, a
+    // crisp east lip that pops a rider toward the rim. THE CHUTE (CHUTE3) is
+    // the pit's debris gully cut down the bowl's east wall, mouth at the east
+    // lip: the cut is the wall's own depth above the chute floor, clamped, so
+    // the channel merges into the wall where it runs deep and the pit's floor
+    // stays the pit's deepest point. Every pin below is measured off the
+    // field and the sim, not promised — and the placement law amends by the
+    // issue's own word: features live east of x = 112, the corridor's flat
+    // line (109.5) and every #7770 pin stay exactly what they were.
+    {
+        // the wall's own depth at a point — the chute's clamp reference
+        const wallAt = (x, z) => BOWL3.floor * Math.pow(1 - (((x - BOWL3.x) / BOWL3.rx) ** 2 + (z / BOWL3.rz) ** 2), 0.7)
+        ok('#8476 the quarry ships its signature geometry — the benches pour flat tops at SHELF3.h on both flanks with roll-on ramps and a crisp east lip, the flight lane between them stays the kicker\'s (bench reads zero at the lane, the lane rises under it), and the chute cuts the east wall exactly CHUTE3.cut where the wall runs above its floor, merging where it runs below — never passing the pit\'s floor',
+            // placement: east of the corridor, west of the rim, outside the
+            // kicker's flanks, inside the park
+            SHELF3.x0 >= 112 && SHELF3.x1 < BOWL3.x - BOWL3.rx &&
+            SHELF3.z0 > KICKER3.z1 && SHELF3.z1 < 48 &&
+            CHUTE3.x0 > BOWL3.x && CHUTE3.floor > BOWL3.floor && CHUTE3.hw > CHUTE3.fade &&
+            // the tops pour flat — six points across both terraces read h
+            // exactly (no kicker, no bowl, no chute at these coordinates)
+            [-27, -20, -13, 13, 20, 27].every((z) => [113.6, 114.8, 116].every((x) =>
+                Math.abs(park3Height(x, z) - SHELF3.h) < 1e-9)) &&
+            // roll-on ramps: the west face climbs mid-ramp, the z ends climb
+            Math.abs(park3Height(112.7, 20) - SHELF3.h / 2) < 0.15 &&
+            park3Height(114.8, 9) > SHELF3.h * 0.2 && park3Height(114.8, -9) > SHELF3.h * 0.2 &&
+            // the crisp east lip: full height 0.1 m in, zero 0.2 m out — the
+            // step IS the window
+            Math.abs(park3Height(117.3, 20) - SHELF3.h) < 1e-9 && Math.abs(park3Height(117.6, 20)) < 1e-9 &&
+            // the flight lane stays the kicker's: bench reads zero at the
+            // lane's edges (|z| just inside z0) and at the kicker's flank
+            // gap, the lane itself rises under the flight line
+            Math.abs(park3Height(114.8, 7.9)) < 1e-9 && Math.abs(park3Height(114.8, -7.9)) < 1e-9 &&
+            Math.abs(park3Height(115, 6)) < 1e-9 && park3Height(114.8, 0) > KICKER3.h * 0.35 &&
+            // the chute: mouth cut into the rim, center deeper than the wall
+            // beside it; mid-channel the cut is exactly CHUTE3.cut off the
+            // wall; full cut at z = 2, zero beyond the half-width; the wall
+            // below the floor merges (no cut, no trench)
+            park3Height(149.6, 0) < park3Height(149.6, 3.4) - 0.5 &&
+            Math.abs(park3Height(145, 0) - (wallAt(145, 0) - CHUTE3.cut)) < 1e-9 &&
+            Math.abs(park3Height(145, 2) - (wallAt(145, 2) - CHUTE3.cut)) < 1e-9 &&
+            Math.abs(park3Height(145, 3.05) - wallAt(145, 3.05)) < 1e-9 &&
+            Math.abs(park3Height(145, 3.6) - wallAt(145, 3.6)) < 1e-9 &&
+            Math.abs(park3Height(139, 0) - wallAt(139, 0)) < 1e-9 &&
+            park3Height(139, 0) < CHUTE3.floor &&
+            // and the scan: nothing in the channel's span passes the pit's
+            // floor — the bowl stays the deepest point it always was
+            (() => {
+                for (let x = CHUTE3.x0; x <= 151.6; x += 0.4) for (let z = -CHUTE3.hw; z <= CHUTE3.hw + 1e-9; z += 0.4) {
+                    if (park3Height(x, z) < BOWL3.floor - 1e-9) return false
+                }
+                return true
+            })(),
+            `topN=${park3Height(114.8, -20)} topS=${park3Height(114.8, 20)} lipIn=${park3Height(117.3, 20)} lipOut=${park3Height(117.6, 20)} lane=${park3Height(114.8, 0)} mouth=${park3Height(149.6, 0)} mid=${park3Height(145, 0)} merge=${park3Height(139, 0)}`)
+    }
+
+    // #8476 item 1 — the bench carry: a ledge line is a line you can ride.
+    // A rider dropping onto the north terrace's flat top carries it south at
+    // cruise — zero air ticks across the whole run, y pinned to the top while
+    // the flat band holds — downs the z-end ramp and crosses the flight lane
+    // ON THE GROUND (the lane is the kicker's, not a chasm: the carry law is
+    // that the terrace never pops the rider). The pop is the OTHER law's
+    // business — the east lip, below.
+    {
+        const s = makeGame(5, 'run', 9)
+        s.phase = 'play'
+        s.x = 114.8; s.z = -27; s.y = SHELF3.h; s.heading = Math.PI / 2; s.speed = 6
+        s.air = false; s.vy = 0
+        let airTicks = 0, dev = 0, downed = false
+        for (let t = 0; t < 220; t++) {
+            step(s, {})
+            if (s.air) airTicks++
+            if (!s.air && Math.abs(s.z) >= 10.5 && Math.abs(s.z) <= 29.5) dev = Math.max(dev, Math.abs(s.y - SHELF3.h))
+            if (!s.air && s.z > -8 && s.y < 0.05) downed = true
+            s.events.length = 0
+        }
+        ok('#8476 the bench carries — the north terrace\'s flat top holds the rider at SHELF3.h with zero deviation and zero air ticks, the z-end ramp downs to the lane and the flight lane is crossed on the ground',
+            airTicks === 0 && dev < 1e-3 && downed && !s.air && s.z > -8 && Math.abs(s.y) < 0.05,
+            `air=${airTicks} dev=${dev.toFixed(6)} endZ=${s.z.toFixed(2)} endY=${s.y.toFixed(3)} downed=${downed}`)
+    }
+
+    // #8476 item 1 — the lip pop: rolling east along the top, the crisp lip
+    // (a 0.85 m step inside a 0.002 m window — sub-mesh, exact in the field)
+    // throws the rider: launch AT the lip (x = SHELF3.x1 ± 0.15, y = the top,
+    // vy the terrace's own throw), hang, and land PAST it on the ground — the
+    // pop toward the rim the design note owed. Measured, not promised.
+    {
+        const s = makeGame(5, 'run', 9)
+        s.phase = 'play'
+        s.x = 114.2; s.z = -20; s.y = SHELF3.h; s.heading = 0; s.speed = 6.5
+        s.air = false; s.vy = 0
+        let launch = null, land = null, sinceLaunch = 0
+        for (let t = 0; t < 200 && !land; t++) {
+            const wasAir = s.air
+            step(s, {})
+            if (!wasAir && s.air && !launch) { launch = { x: s.x, y: s.y, vy: s.vy }; sinceLaunch = 0 }
+            if (launch !== null && !land) sinceLaunch++
+            if (wasAir && !s.air && launch !== null) land = { x: s.x, y: s.y, speed: s.speed }
+            s.events.length = 0
+        }
+        ok('#8476 the bench lip pops — the east step launches at the lip (x = SHELF3.x1, y = the top, vy 0.2–0.6), the rider hangs under 40 ticks and lands past the lip on the ground with the fall\'s speed back',
+            launch !== null && land !== null &&
+            Math.abs(launch.x - SHELF3.x1) < 0.15 && Math.abs(launch.y - SHELF3.h) < 1e-3 &&
+            launch.vy > 0.2 && launch.vy < 0.6 &&
+            sinceLaunch < 40 && land.x > SHELF3.x1 + 2 && land.y < 0.1 && land.speed > 6.5,
+            `launch=${JSON.stringify(launch)} land=${JSON.stringify(land)} ticks=${sinceLaunch}`)
+    }
+
+    // #8476 item 1 — the chute ride: committing west off the east lip into
+    // the gully's mouth, the channel funnels — below the rim's shoulder by
+    // mid-channel, speed GAINED on the grade (gravity's own payment), never a
+    // metre below the pit's floor (the clamp's promise), and carried deep
+    // into the bowl (x < 130) where the wall merge lets the rider roll on.
+    {
+        const s = makeGame(5, 'run', 9)
+        s.phase = 'play'
+        s.x = 150.8; s.z = 0; s.y = 0; s.heading = Math.PI; s.speed = 5.5
+        s.air = false; s.vy = 0
+        let funnel = null, minX = 999, minY = 99
+        for (let t = 0; t < 300; t++) {
+            step(s, {})
+            if (funnel === null && s.x <= 144) funnel = { y: s.y, speed: s.speed }
+            minX = Math.min(minX, s.x); minY = Math.min(minY, s.y)
+            s.events.length = 0
+        }
+        ok('#8476 the chute funnels — committing off the east lip the rider is below −3.4 by mid-channel with speed gained on the grade (> 5.8), never passes the pit\'s floor (the clamp holds), and the merge rolls them deep into the bowl (x < 130)',
+            funnel !== null && funnel.y <= -3.4 && funnel.speed > 5.8 &&
+            minY >= BOWL3.floor - 1e-4 && minX < 130,
+            `funnel=${JSON.stringify(funnel)} minY=${minY.toFixed(3)} minX=${minX.toFixed(1)}`)
     }
 
     // #7770 — THE GRADE BINDING: the quarry's stage IS what lookKeyForStage
@@ -17242,7 +17378,7 @@ const WORDS62 = {
             : MUT === 'rungflowuncap'
                 ? simRaw135.replace('Math.min(RUNG_FLOW_CAP, RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2))', 'RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2) + 2')
                 : MUT === 'rungflowtax'
-                    ? simRaw135.replace('s.speed *= 0.96', 's.speed *= 1')
+                    ? simRaw135.replace('s.speed *= 1 - (1 - MANUAL_TAX) * manualKeepOf(s.rig)', 's.speed *= 1')
                     : simRaw135
     const S135 = simMut135 === simRaw135
         ? { makeGame, step, stateOf, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP }
@@ -17574,7 +17710,7 @@ const WORDS62 = {
     // Mutants — one red each: gift the speed the verb may only refuse, keep the
     // trucks' authority, let the legs drive AND hold, drop the floor out of the
     // posture, teach the attract a key it must never learn, or blind the rig.
-    if (MUT === 'crouchgift') simSrc139 = simSrc139.replace('const keep = crouch ? CROUCH_KEEP : 1', 'const keep = crouch ? CROUCH_KEEP : 1; if (crouch) s.speed += 0.2')
+    if (MUT === 'crouchgift') simSrc139 = simSrc139.replace('const keep = crouch ? CROUCH_KEEP : s.manual ? manualKeepOf(s.rig) : 1', 'const keep = crouch ? CROUCH_KEEP : s.manual ? manualKeepOf(s.rig) : 1; if (crouch) s.speed += 0.2')
     if (MUT === 'crouchsteer') simSrc139 = simSrc139.replace('export const CROUCH_STEER = 0.55', 'export const CROUCH_STEER = 1')
     if (MUT === 'crouchnofork') simSrc139 = simSrc139.replace('gm < 0.18 && s.speed < PUSH_CAP && !crouch', 'gm < 0.18 && s.speed < PUSH_CAP')
     if (MUT === 'crouchfloor') simSrc139 = simSrc139.replace('export const CROUCH_MIN = 5.5', 'export const CROUCH_MIN = 0')
@@ -17586,9 +17722,9 @@ const WORDS62 = {
     // scaled by `keep`. None adds, none assigns.
     const crouchLines139 = simSrc139.split('\n').filter((l) => /crouch/.test(l) && /s\.speed/.test(l) && !/^\s*\/\//.test(l))
     const keepLines139 = simSrc139.split('\n').filter((l) => /\bkeep\b/.test(l) && /s\.speed/.test(l) && !/^\s*\/\//.test(l))
-    ok('#3941 slice 139 source and site — THE LONG CROUCH lives in one gate: `const crouch = input.down && !s.manual && gm < 0.18 && s.speed >= CROUCH_MIN` (grounded — grind/stall returned above; flat by the pump/push literal 0.18; not mid-manual), one factor `const keep = crouch ? CROUCH_KEEP : 1` wired to BOTH drag lines (`* keep` on the CARVE burn and on ROLL), and one authority term `(crouch ? CROUCH_STEER : 1)` on the turn. Honest by construction: the three lines naming the posture and the speed are exactly the floor comparison, the push gated behind `&& !crouch` (the posture can only REMOVE that gain, never add one), and the steer-authority scale — there is no `if (crouch)` gift branch and no unconditional write, so the verb cannot add m/s and cannot outrun MAXV; the manual rung (slice 135) stays the only exit kick. Constants: 0 < CROUCH_KEEP < 1, 0 < CROUCH_STEER < 1, CRUISE_MIN < CROUCH_MIN < 11.5, and RUN_V stays 11 (zero new persistent state)',
+    ok('#3941 slice 139 source and site — THE LONG CROUCH lives in one gate: `const crouch = input.down && !s.manual && gm < 0.18 && s.speed >= CROUCH_MIN` (grounded — grind/stall returned above; flat by the pump/push literal 0.18; not mid-manual), one factor `const keep = crouch ? CROUCH_KEEP : s.manual ? manualKeepOf(s.rig) : 1` wired to BOTH drag lines (`* keep` on the CARVE burn and on ROLL) — and since #8220 (Jon\'s #8248-C answer) the same one factor carries the manual\'s twin refusal: a committed manual reads `manualKeepOf(s.rig)` (1 for every rig without the sig key — byte-identical), so the two refusals are disjoint by construction (the crouch gate reads !s.manual) and both only ever SHRINK losses the verb already pays. And one authority term `(crouch ? CROUCH_STEER : 1)` on the turn. Honest by construction: the three lines naming the posture and the speed are exactly the floor comparison, the push gated behind `&& !crouch` (the posture can only REMOVE that gain, never add one), and the steer-authority scale — there is no `if (crouch)` gift branch and no unconditional write, so the verb cannot add m/s and cannot outrun MAXV; the manual rung (slice 135) stays the only exit kick. Constants: 0 < CROUCH_KEEP < 1, 0 < CROUCH_STEER < 1, CRUISE_MIN < CROUCH_MIN < 11.5, and RUN_V stays 11 (zero new persistent state)',
         (simSrc139.match(/const crouch = input\.down && !s\.manual && gm < 0\.18 && s\.speed >= CROUCH_MIN/g) || []).length === 1
-        && /const keep = crouch \? CROUCH_KEEP : 1/.test(simSrc139)
+        && /const keep = crouch \? CROUCH_KEEP : s\.manual \? manualKeepOf\(s\.rig\) : 1/.test(simSrc139)
         && /s\.speed -= Math\.abs\(turn\) \* Math\.min\(s\.speed, 8\) \* CARVE \* keep/.test(simSrc139)
         && /s\.speed -= s\.speed \* ROLL \* dt \* keep/.test(simSrc139)
         && crouchLines139.length === 3 && crouchLines139.every((l) => /s\.speed >= CROUCH_MIN$/.test(l.trim())
@@ -18205,7 +18341,7 @@ const WORDS62 = {
     // L1 — source & site: one table in art.js keyed by the steel kind, a color
     // attribute on every pool, and sites that thread the exported lookup — never
     // a parallel hex in the cabinet.
-    ok('#3941 slice 143 source and site — THE STEEL DYES ITS SPARKS is one exported table keyed by the steel physics names: STEEL_SPARK { coping: 0xfff2d2, rail: 0xffc850 BYTE-EXACT, deck: 0xaec0e0 } + steelSpark(k) = STEEL_SPARK[k] || STEEL_SPARK.rail (an unknown byte lies → amber, the steelV cache mirror) + STEEL_DUST { deck: 0xa8b4c4 }. The spark POOL IS BUILT from the table (`mk(N(220), STEEL_SPARK.rail, 0.14)`) and 0xffc850 appears EXACTLY ONCE in art.js — the plaza default and the standard-rail hue are one literal, so pipe sparks are byte-identical to every frame since slice 3. The vertex-color channel is wired: a color BufferAttribute, vertexColors:true, a white material, and every particle pre-filled at the pool base. emit() paints its own birth particles (`col = color === undefined ? p.base : _sparkCol.set(color)`, setXYZ with the flare `j`), dust() repaints its slots to the pool base — every writer carries its own hue into a shared pool. The cabinet threads it read=commit: steelK from steelOf(RAILS[sim.grind.ri]) (slice 142 law), `const sparkT = steelSpark(steelK)` ONCE, both speed sprays carry sparkT, the coping fan carries sparkT at pw·0.8, the deck lays grit at 0.8+pw·0.35 tinted STEEL_DUST.deck — and index.jsx contains NOT ONE raw steel hex. Honest by construction: sim.js never mentions STEEL_SPARK/steelSpark/STEEL_DUST/the amber hex, so RUN_V stays 12 and no economics moved',
+    ok('#3941 slice 143 source and site — THE STEEL DYES ITS SPARKS is one exported table keyed by the steel physics names: STEEL_SPARK { coping: 0xfff2d2, rail: 0xffc850 BYTE-EXACT, deck: 0xaec0e0 } + steelSpark(k) = STEEL_SPARK[k] || STEEL_SPARK.rail (an unknown byte lies → amber, the steelV cache mirror) + STEEL_DUST { deck: 0xa8b4c4 }. The spark POOL IS BUILT from the table (`mk(N(220), STEEL_SPARK.rail, 0.14)`) and 0xffc850 appears EXACTLY ONCE in art.js — the plaza default and the standard-rail hue are one literal, so pipe sparks are byte-identical to every frame since slice 3. The vertex-color channel is wired: a color BufferAttribute, vertexColors:true, a white material, and every particle pre-filled at the pool base. emit() paints its own birth particles (`col = color === undefined ? p.base : _sparkCol.set(color)`, setXYZ with the flare `j`), and dust() takes the same optional hue — a silent caller repaints its slots to the pool base exactly as before, so landing dust never moved a byte, while the carried line (#8220) hands over CARRY_DUST — every writer carries its own hue into a shared pool. The cabinet threads it read=commit: steelK from steelOf(RAILS[sim.grind.ri]) (slice 142 law), `const sparkT = steelSpark(steelK)` ONCE, both speed sprays carry sparkT, the coping fan carries sparkT at pw·0.8, the deck lays grit at 0.8+pw·0.35 tinted STEEL_DUST.deck — and index.jsx contains NOT ONE raw steel hex. Honest by construction: sim.js never mentions STEEL_SPARK/steelSpark/STEEL_DUST/the amber hex, so RUN_V stays 12 and no economics moved',
         /export const STEEL_SPARK = \{[\s\S]*?coping: 0xfff2d2,[\s\S]*?rail: 0xffc850,[\s\S]*?deck: 0xaec0e0,[\s\S]*?\}/.test(artSrc143)
         && (artSrc143.match(/export const steelSpark = \(k\) => STEEL_SPARK\[k\] \|\| STEEL_SPARK\.rail/g) || []).length === 1
         && /export const STEEL_DUST = \{ deck: 0xa8b4c4 \}/.test(artSrc143)
@@ -18214,10 +18350,9 @@ const WORDS62 = {
         && (artSrc143.match(/setAttribute\('color', cols\)/g) || []).length === 1
         && /PointsMaterial\(\{ color: 0xffffff,[^}]*vertexColors: true/.test(artSrc143)   // the PARTICLE material runs white-on-vertex-colors (the concrete mesh's own vertexColors predates this slice and is not the clause)
         && /cols\.setXYZ\(i, c0\.r, c0\.g, c0\.b\)/.test(artSrc143)
-        && /const col = color === undefined \? p\.base : _sparkCol\.set\(color\)/.test(artSrc143)
-        && /p\.cols\.setXYZ\(idx, col\.r \* j, col\.g \* j, col\.b \* j\)/.test(artSrc143)
-        && /p\.cols\.setXYZ\(idx, p\.base\.r \* j, p\.base\.g \* j, p\.base\.b \* j\)/.test(artSrc143)
-        && /steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE[^}]*\} from '\.\/art\.js'/.test(cabSrc143)   // slice-166 re-anchor: the tuck laws ride the same import; #7780 grew it with resetParticleSeed
+        && (artSrc143.match(/const col = color === undefined \? p\.base : _sparkCol\.set\(color\)/g) || []).length === 3   // the three particle writers — splash, emit, and since #8220 dust: the caller's hue or the pool base
+        && (artSrc143.match(/p\.cols\.setXYZ\(idx, col\.r \* j, col\.g \* j, col\.b \* j\)/g) || []).length === 3   // all three paint through the same named-hue line
+        && /steelSpark, STEEL_DUST, CARRY_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE[^}]*\} from '\.\/art\.js'/.test(cabSrc143)   // slice-166 re-anchor: the tuck laws ride the same import; #7780 grew it with resetParticleSeed; #8220 with the carried line's hue
         && (cabSrc143.match(/const sparkT = steelSpark\(steelK\)/g) || []).length === 1
         && (cabSrc143.match(/emit\(fx\.sparks,[^)]*pw, sparkT\)/g) || []).length === 2
         && /emit\(fx\.sparks,[^)]*pw \* 0\.8, sparkT\)/.test(cabSrc143)
@@ -21028,7 +21163,7 @@ const WORDS62 = {
         && n169(cabRaw169, 'AC.playSweep(523, 2093, 0.7, \'triangle\', 0.05, null, 0.9)') === 1
         && n169(cabRaw169, 'if (o.done) { ladderDoneRef.current = true; setLadderDone(true) }') === 1)
 
-    ok('#3941 slice 169 cabinet surface — the trophy is worn everywhere the ladder is: the over card\'s capstone clear is the finale, not a door (data-q carries stage-clear vs ladder-done by the same `next` the line reads), the lobby wears the ★ and the top rung\'s empty sub-hint speaks (gated to the top rung, coach-card quiet), the attract rotation gains the trophy line ONLY when done, and the stale lines are gone — SIX RUNGS replaces THREE RUNGS in MESSAGES, no LADDER COMPLETE remains anywhere',
+    ok('#3941 slice 169 cabinet surface — the trophy is worn everywhere the ladder is: the over card\'s capstone clear is the finale, not a door (data-q carries stage-clear vs ladder-done by the same `next` the line reads), the lobby wears the ★ and the top rung\'s empty sub-hint speaks (gated to the top rung, coach-card quiet), the attract rotation gains the trophy line ONLY when done, and the stale lines are gone — #8321 replaced SEVEN RUNGS with NINE CARDS in MESSAGES (the gate died with the unlock line), no LADDER COMPLETE remains anywhere',
         n169(cabRaw169, "data-q={next ? 'stage-clear' : 'ladder-done'}") === 1
         && n169(cabRaw169, "'THE PARK IS YOURS · EVERY RUNG CROWNED'") === 1
         && n169(cabRaw169, "{ladderDone ? '★ ' : ''}") === 1
@@ -21037,8 +21172,8 @@ const WORDS62 = {
         && n169(cabRaw169, 'EVERY RUNG CROWNED — THE PARK IS YOURS') === 1
         && n169(cabRaw169, '...(ladderDone ? [LADDER_DONE_MSG] : [])') === 1
         && n169(cabRaw169, "const LADDER_DONE_MSG = 'THE PARK IS YOURS — EVERY RUNG CROWNED'") === 1
-        && n169(cabRaw169, "'CROWN A STAGE TOUR TO UNLOCK THE NEXT — SEVEN RUNGS, SEVEN LINES, SEVEN CLOCKS'") === 1
-        && !/THREE RUNGS/.test(cabRaw169) && !/LADDER COMPLETE/.test(cabRaw169))
+        && n169(cabRaw169, "'TEN CARDS · THREE PARKS — EVERY CARD OPEN FROM THE START · CROWN A TOUR +1500'") === 1
+        && !/THREE RUNGS/.test(cabRaw169) && !/LADDER COMPLETE/.test(cabRaw169) && !/SEVEN RUNGS/.test(cabRaw169))
 
     // #7814 slice 2 — the branch read: the lobby names the park the selection
     // rides. The line reads the branch OFF LADDER (never a hardcoded park or
@@ -21057,13 +21192,15 @@ const WORDS62 = {
     // #7814 slice 2 — THE GRADE BINDING: the scene's look rides the card the
     // player picks or the rung they ride — lookKeyForStage off the ridden
     // stage's own `park` field, never a hardcoded STAGES[0]. The lobby's
-    // cycle previews the district; the drop-in wears it; the forced ?look=
-    // key still wins over everything (the cold-judge law outlives the bind).
+    // cycle AND the grid's chip preview the district (#8321 — two doors onto
+    // the same law: the arrows and the card tap both call lookGrade(n)); the
+    // drop-in wears it; the forced ?look= key still wins over everything (the
+    // cold-judge law outlives the bind).
     ok('#7814 grade binding: the look grades off the selected/ridden stage\'s park, and the forced URL key still wins',
         n169(cabRaw169, 'const lookGrade = (idx) =>') === 1
         && n169(cabRaw169, 'lookKeyForStage(STAGES[idx] ?? STAGES[0])') === 1
         && n169(cabRaw169, 'lookGrade(0)') === 1
-        && n169(cabRaw169, 'lookGrade(n)') === 1
+        && n169(cabRaw169, 'lookGrade(n)') === 2
         && n169(cabRaw169, 'lookGrade(stageSelRef.current)') === 1
         && n169(cabRaw169, "forcedLook === 'east' || forcedLook === 'quarry' || forcedLook === 'plaza'") === 1
         && !/lookKeyForStage\(STAGES\[0\]\)/.test(cabRaw169))
@@ -22460,16 +22597,20 @@ const WORDS62 = {
         kd.indexOf("if (tapSpaceGuard && c === 'Space') { tapSpaceGuard = false; return }") > kd.indexOf('if (pausedRef.current) return')
         && kd.indexOf("if (tapSpaceGuard && c === 'Space')") < kd.indexOf("if (screenRef.current === 'attract') {"))
     ok('#6001 every transition arm carries the guard and the tap\'s own keyup disarms it',
-        tapRaw.includes("if (hubOpenRef.current && unlockedRef.current > 0) { tapSpaceGuard = true; descendPark(); return }")   // #7814 — the hub's descent is a transition arm too: the synthetic Space must not drop into the rung the tap just selected
-        && tapRaw.includes("tapSpaceGuard = true; startGame(modeRef.current)")
+        tapRaw.includes("tapSpaceGuard = true; startGame(modeRef.current)")
         && tapRaw.includes("else if (screenRef.current === 'replay') { tapSpaceGuard = true; finishOver() }")
         && tapRaw.includes("else if (screenRef.current === 'flight') { tapSpaceGuard = true; flightLive = false; commitDwell(); finishOver() }")
         && tapRaw.includes("else if (screenRef.current === 'over') { tapSpaceGuard = true; toAttract() }")
         && tapRaw.includes("if (ev.code === 'Space') tapSpaceGuard = false"))
-    ok('#6001 tap-to-ollie survives — onPointer arms exactly the five transitions, never a play branch',
-        cnt(tapRaw, 'tapSpaceGuard = true') === 5
-        && cnt(op, 'tapSpaceGuard = true') === 5
-        && !op.includes("=== 'play'"))
+    // #8321 — the hub's descent arm died with the hub tier: one tier means the
+    // canvas tap is the ONLY attract transition, so the count is four, and the
+    // grid's cards and the mode chips are real <button>s App's tapStart (#430)
+    // skips — they never need an arm (no synthetic Space ever follows them).
+    ok('#6001 tap-to-ollie survives — onPointer arms exactly the four transitions, never a play branch',
+        cnt(tapRaw, 'tapSpaceGuard = true') === 4
+        && cnt(op, 'tapSpaceGuard = true') === 4
+        && !op.includes("=== 'play'")
+        && !tapRaw.includes('hubOpenRef'))
 }
 
 // ── #3941 slice 196 — THE PARK WEARS ITS SKY ───────────────────────────────
@@ -26221,9 +26362,9 @@ const WORDS62 = {
         'data:text/javascript;base64,' + Buffer.from(rdSrc70).toString('base64'))
     const cnt70 = (hay, needle) => hay.split(needle).length - 1
 
-    // L1 — the roster: five stances, one trade each, no dominance.
-    ok('#7970 the roster is five stances and every non-local rides ONE UP ONE DOWN — THE LOCAL is the flat baseline (k = 1 on every channel), THE BOMBER { pop 1.6, roll 0.85, land 1 }, THE FLOWRIDER { pop 0.85, roll 1.5, land 1 }, THE GRINDER { pop 1, roll 0.9, land 1.5 } and (#8097) THE PIVOT { pop 0.85, roll 1, land 1.15 } each carry exactly one channel above 1 and exactly one below, the third stays at 1 — a stance is a trade, never a free upgrade. And NO PAIR DOMINATES: for any two personas, one is never >= on all three channels with a strict win somewhere — a hierarchy of stances would make the shelf a tax, so the trade is the point',
-        RID70.RIDER_IDS.join(',') === 'local,bomber,flow,grinder,pivot'
+    // L1 — the roster: six stances, one trade each, no dominance.
+    ok('#7970 the roster is six stances and every non-local rides ONE UP ONE DOWN — THE LOCAL is the flat baseline (k = 1 on every channel), THE BOMBER { pop 1.6, roll 0.85, land 1 }, THE FLOWRIDER { pop 0.85, roll 1.5, land 1 }, THE GRINDER { pop 1, roll 0.9, land 1.5 }, (#8097) THE PIVOT { pop 0.85, roll 1, land 1.15 } and (#8220) THE LINKER { pop 1.15, roll 1, land 0.85 } each carry exactly one channel above 1 and exactly one below, the third stays at 1 — a stance is a trade, never a free upgrade. And NO PAIR DOMINATES: for any two personas, one is never >= on all three channels with a strict win somewhere — a hierarchy of stances would make the shelf a tax, so the trade is the point',
+        RID70.RIDER_IDS.join(',') === 'local,bomber,flow,grinder,pivot,linker'
         && RID70.defaultRider === 'local'
         && RID70.RIDERS.every((r) => ['pop', 'roll', 'land'].every((k) => Number.isFinite(r.k[k]) && r.k[k] > 0))
         && (() => {
@@ -26292,7 +26433,7 @@ const WORDS62 = {
     const rdRaw80 = readFileSync(new URL('../src/games/GrindCity/riders.js', import.meta.url), 'utf8')
     const rig80 = { pop: RIG_POP * 2, roll: RIG_ROLL * 3, land: RIG_LAND * 1, save: 1 }
 
-    ok('#8097 the sig is ONE conditional key — applyRider grows `ladderMax` ONLY for a rider whose sig carries manualMax (THE PIVOT: sig.manualMax 1080 → rig.ladderMax 1080), and the four flat personas\' rigs carry NO such key at all (`\'ladderMax\' in out === false`) — the byte-identity argument: the four existing outputs are untouched, so every #7970 law, every old pack and the barefoot plaza read the rig they always did. The riders source pins the conditional (finite AND > 0 — a junk sig never grows the key)',
+    ok('#8097 the sig is ONE conditional key — applyRider grows `ladderMax` ONLY for a rider whose sig carries manualMax (THE PIVOT: sig.manualMax 1080 → rig.ladderMax 1080), and every other rider on the roster — the four flat personas plus THE LINKER (#8220, whose sig is manualKeep, not manualMax) — carries NO such key at all (`\'ladderMax\' in out === false`) — the byte-identity argument: every existing output is untouched, so every #7970 law, every old pack and the barefoot plaza read the rig they always did. The riders source pins the conditional (finite AND > 0 — a junk sig never grows the key)',
         RIDERS_MOD.RIDERS.find((r) => r.id === 'pivot')?.sig?.manualMax === 1080
         && RIDERS_MOD.applyRider(rig80, 'pivot').ladderMax === 1080
         && RIDERS_MOD.RIDER_IDS.filter((id) => id !== 'pivot')
@@ -26320,6 +26461,123 @@ const WORDS62 = {
         })()
         && !Object.keys(makeGame(3, 'run')).includes('ladderMax')
         && RUN_V === 12)
+}
+
+// ── THE LINKER's sig (#8220) — the roster's second verb: the manual carries
+// the line. Jon's #8248-C answer re-cut this slot: "give the sixth skater a
+// different ability, one that visibly works in the park as it is today (for
+// example carrying speed through a manual)" — the railWindow reach this slot
+// first carried is CLOSED (measured: #8284 died — the park has no
+// steel-to-steel geometry to span). The sig rides ONE conditional key
+// (manualKeep) through applyRider, so the five other personas' rigs stay
+// byte-identical (no new key); applyRig copies it into s.rig only when it
+// rides; manualKeepOf is the junk-safe read at the sim's TWO loss sites — the
+// manual's entry toll and the hold's carve/roll resistance — anything that is
+// not a finite number in (0, 1) reads 1, so old packs (no such key), junk
+// rigs and the five flat/ceiling personas all resume the standard toll and
+// drag byte-exactly (MANUAL_TAX is float-exact on the standard path). ──
+{
+    const rdRaw82 = readFileSync(new URL('../src/games/GrindCity/riders.js', import.meta.url), 'utf8')
+    const simRaw82 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const rig82 = { pop: RIG_POP * 2, roll: RIG_ROLL * 3, land: RIG_LAND * 1, save: 1 }
+
+    ok('#8220 the sig is the carry — applyRider grows `manualKeep` ONLY for a rider whose sig carries it (THE LINKER: sig.manualKeep 0.35 → rig.manualKeep 0.35), and the five other personas\' rigs carry NO such key at all (`\'manualKeep\' in out === false`) — the byte-identity argument holds for the second sig key exactly as #8097 proved it for the first. The riders source pins the conditional (finite AND > 0 — a junk sig never grows the key)',
+        RIDERS_MOD.RIDERS.find((r) => r.id === 'linker')?.sig?.manualKeep === 0.35
+        && RIDERS_MOD.applyRider(rig82, 'linker').manualKeep === 0.35
+        && RIDERS_MOD.RIDER_IDS.filter((id) => id !== 'linker')
+            .every((id) => !('manualKeep' in RIDERS_MOD.applyRider(rig82, id)))
+        && /if \(Number\.isFinite\(r\.sig\?\.manualKeep\) && r\.sig\.manualKeep > 0\) out\.manualKeep = r\.sig\.manualKeep/.test(rdRaw82))
+
+    ok('#8220 manualKeepOf is the junk-safe refusal factor — the sim\'s loss sites read it: a finite factor in (0, 1) refuses that share of the manual\'s OWN losses (0.35 → 0.35, 0.5 → 0.5); everything else reads the standard 1 — the standard itself (1 → 1: the refusal never overshoots), a HIGHER sig (1.5 → 1), junk (NaN, a string, missing key, null, undefined) all → 1. A rig that never heard of the key loses speed exactly as it always did, which is what makes old packs and the five other personas resume byte-identically. MANUAL_TAX is the honest toll every rider pays, and the toll site\'s standard path reads it back FLOAT-EXACT (1 − (1 − 0.96) × 1 === 0.96, bit for bit — the hash laws for the five never moved)',
+        manualKeepOf({ manualKeep: 0.35 }) === 0.35
+        && manualKeepOf({ manualKeep: 0.5 }) === 0.5
+        && manualKeepOf({ manualKeep: 1 }) === 1
+        && manualKeepOf({ manualKeep: 1.5 }) === 1
+        && manualKeepOf({ manualKeep: NaN }) === 1
+        && manualKeepOf({ manualKeep: 'yes' }) === 1
+        && manualKeepOf({}) === 1
+        && manualKeepOf(null) === 1
+        && manualKeepOf(undefined) === 1
+        && MANUAL_TAX === 0.96
+        && 1 - (1 - MANUAL_TAX) * manualKeepOf({}) === MANUAL_TAX
+        && RAIL_LINE_WINDOW === 1.5)
+
+    ok('#8220 the factor rides into the sim through applyRig — applyRig copies manualKeep into s.rig ONLY when the rig carries a finite positive one: THE LINKER\'s rig lands at 0.35, THE LOCAL\'s rig has no such key (so stateOf\'s rig spread carries nothing new and the hash laws for the other five never moved), and a junk manualKeep (\'yes\') on an otherwise full rig is refused. The sim adds NO top-level field for it — makeGame\'s shape is exactly the validRun schema it always was — and BOTH loss sites read the helper (the entry toll and the hold\'s keep factor), while BOTH rail-line window sites read the standard RAIL_LINE_WINDOW directly: the line\'s law is one window for every rider',
+        (() => {
+            const a = makeGame(11, 'run'); applyRig(a, RIDERS_MOD.applyRider(rig82, 'linker'))
+            const b = makeGame(11, 'run'); applyRig(b, RIDERS_MOD.applyRider(rig82, 'local'))
+            const c = makeGame(11, 'run'); applyRig(c, { pop: 1, roll: 1, land: 1, save: 1, manualKeep: 'yes' })
+            return a.rig.manualKeep === 0.35 && !('manualKeep' in b.rig) && !('manualKeep' in c.rig)
+        })()
+        && !Object.keys(makeGame(3, 'run')).includes('manualKeep')
+        && /s\.speed \*= 1 - \(1 - MANUAL_TAX\) \* manualKeepOf\(s\.rig\)/.test(simRaw82)
+        && /s\.manual \? manualKeepOf\(s\.rig\) : 1/.test(simRaw82)
+        && /s\.lastRail !== ri && s\.lastRailT <= RAIL_LINE_WINDOW/.test(simRaw82)
+        && /s\.lastRailT <= RAIL_LINE_WINDOW \? 1 : 0/.test(simRaw82)
+        && RUN_V === 12)
+
+    ok('#8220 the carry is real and measured — same ollie, same landing, same press on the slice-38 plaza flat (seed 9), three rigs that differ ONLY in the sig key: the Linker\'s manual refuses its own losses at BOTH sites — the entry toll lands higher (strictly) and the held manual bleeds less (the gap widens tick by tick) — while the junk rig (manualKeep \'yes\') rides BIT-IDENTICALLY to the standard rig, every tick equal. The refusal never adds: the Linker\'s speed never rises through toll or hold, and the standard toll is the bit the 0.96 literal always paid',
+        (() => {
+            const carryRun82 = (rig) => {
+                const s = makeGame(9, 'run'); s.phase = 'play'
+                s.x = 10; s.z = -14; s.y = parkHeight(10, -14); s.heading = 0; s.speed = 6
+                if (rig) applyRig(s, rig)
+                const tick = (pad) => { step(s, pad, dt); s.events.length = 0 }
+                tick({ a: true })
+                let t = 0
+                while (t++ < 40 && !s.air) tick({ a: true })
+                while (t++ < 200 && s.air) tick({ a: true })
+                tick({ a: false })
+                const entry = s.speed
+                tick({ a: true })                          // manual starts — the toll
+                const taxed = s.speed
+                const trail = [taxed]
+                for (let k = 0; k < 60 && s.manual; k++) { tick({ a: true }); trail.push(s.speed) }
+                return { entry, taxed, trail, manual: !!s.manual }
+            }
+            const std = { pop: 1, roll: 1, land: 1, save: 1 }
+            const link = carryRun82({ ...std, manualKeep: 0.35 })
+            const local = carryRun82(std)
+            const junk = carryRun82({ ...std, manualKeep: 'yes' })
+            const endL = link.trail[link.trail.length - 1]
+            const endS = local.trail[local.trail.length - 1]
+            return link.manual && local.manual && junk.manual
+                && link.entry === local.entry && junk.entry === local.entry
+                && link.taxed > local.taxed && link.taxed <= link.entry
+                && endL > endS && endL - endS > link.trail[0] - local.trail[0]
+                && link.trail.every((v, i) => i === 0 || v <= link.trail[i - 1] + 1e-12)
+                && junk.trail.every((v, i) => v === local.trail[i])
+        })(), 'the manual carries the line')
+    ok('#8220 the carried line is the verb\'s own tell — the sim fires `manual:carry` ONLY while a rig that CARRIES the sig key is committed (`s.manual && manualKeepOf(s.rig) < 1 && s.tick % 3 === 0` — the same junk-safe factor both loss sites read): the Linker\'s held manual feeds the dress a wake every third tick while the standard and junk rigs\' identical holds feed NONE, so the five flat personas\' frames stay byte-identical by the gate\'s own argument; the event adds no sim state (RUN_V and the hash laws never moved); the cabinet consumes it by name and throws CARRY_DUST off the board\'s tail; the dust pool takes its hue from the caller (slice-143 discipline — a silent caller keeps the warm base, so landing dust never moved a byte). Prove-red: drop the `manualKeepOf(s.rig) < 1` term and the standard hold feeds too',
+        (() => {
+            const carryFeed82 = (rig) => {
+                const s = makeGame(9, 'run'); s.phase = 'play'
+                s.x = 10; s.z = -14; s.y = parkHeight(10, -14); s.heading = 0; s.speed = 6
+                if (rig) applyRig(s, rig)
+                let feeds = 0
+                const tick = (pad) => { step(s, pad, dt); for (const e of s.events) if (e === 'manual:carry') feeds++; s.events.length = 0 }
+                tick({ a: true })
+                let t = 0
+                while (t++ < 40 && !s.air) tick({ a: true })
+                while (t++ < 200 && s.air) tick({ a: true })
+                tick({ a: false })
+                tick({ a: true })
+                for (let k = 0; k < 60 && s.manual; k++) tick({ a: true })
+                return { feeds, manual: !!s.manual }
+            }
+            const std82 = { pop: 1, roll: 1, land: 1, save: 1 }
+            const link82 = carryFeed82({ ...std82, manualKeep: 0.35 })
+            const local82 = carryFeed82(std82)
+            const junk82 = carryFeed82({ ...std82, manualKeep: 'yes' })
+            const sim82 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+            const cab82 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+            const art82 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+            return link82.manual && local82.manual && junk82.manual
+                && link82.feeds >= 15 && local82.feeds === 0 && junk82.feeds === 0
+                && /s\.manual && manualKeepOf\(s\.rig\) < 1 && s\.tick % 3 === 0/.test(sim82)
+                && /e === 'manual:carry'/.test(cab82)
+                && /CARRY_DUST = 0x/.test(art82) && /power, color\)/.test(art82)
+        })(), 'the carried line feeds the wake')
 }
 
 // Verdict contract (#6203, #7978): these tail lines are the only signal the

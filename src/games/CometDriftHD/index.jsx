@@ -742,7 +742,12 @@ export default function CometDriftHD() {
         let camLift = 0
         let shake = 0
         // #1690: LINK chain callout state (set from the sim's link event)
-        let linkAt = -99; let linkN = 0
+        // #8535: every payer counts — the field's chain pays get their own
+        // sky-band readout; the twin names each pay, and unnamed the hunt is
+        // invisible at ~70% the time it fires (GP's own law, #5769).
+        let linkAt = -99; let linkN = 0; let linkWho = null
+        let rLinkAt = -99; let rLinkN = 0; let rLinkWho = ''
+        let linkCensP = 0; let linkCensR = 0
         // #7914 item 1: best-lap delta read state. paceBase re-bases whenever
         // the odometer crosses a new lap (P.lapStart changes at GO and at every
         // banked lap) or runs backwards (a fresh race swapped in under us, e.g.
@@ -906,11 +911,19 @@ export default function CometDriftHD() {
                 }
                 // #1690: chain chirp climbs with the link count; x3 adds a high
                 // bell on top of the sweep — the same law the GP renderer rings
-                if (ev.e === 'link' && ev.who === 'COMET') {
-                    audioController.playSweep(760 + ev.n * 200, 1560 + ev.n * 300, 0.1 + ev.n * 0.03, 'square', 0.085)
-                    if (ev.n >= 3) audioController.playTone(1760, 0.12, 'square', 0.09, 0.05)
-                    shake = Math.max(shake, 2 + ev.n * 2)
-                    linkAt = g.tick; linkN = ev.n
+                if (ev.e === 'link') {
+                    linkWho = ev.who
+                    if (ev.who === 'COMET') {
+                        audioController.playSweep(760 + ev.n * 200, 1560 + ev.n * 300, 0.1 + ev.n * 0.03, 'square', 0.085)
+                        if (ev.n >= 3) audioController.playTone(1760, 0.12, 'square', 0.09, 0.05)
+                        shake = Math.max(shake, 2 + ev.n * 2)
+                        linkAt = g.tick; linkN = ev.n; linkCensP++
+                    } else {
+                        // #8535: the field's chain pay — the census counts it,
+                        // the sky-band readout names it (the twin's law).
+                        linkCensR++
+                        rLinkAt = g.tick; rLinkN = ev.n; rLinkWho = ev.who
+                    }
                 }
                 if (ev.e === 'spin' && ev.who === 'PLAYER') { audioController.playNoise(0.35, 0.18); audioController.duckMusic(0.35, 0.6); shake = 16; rumble(300, 1) }
                 if (ev.e === 'bump' && ev.who === 'COMET') { audioController.playNoise(0.12, 0.15); audioController.duckMusic(0.5, 0.35); shake = 7; rumble(100, 0.4) }
@@ -1191,6 +1204,32 @@ export default function CometDriftHD() {
             const needCrest = Math.max(0, crest + 0.6 - (hp + baseUp))
             camLift += (Math.max(needWall, needCrest) - camLift) * 0.18
             camera.position.set(hx - fx0 * back, hp + baseUp + camLift, hz - fz0 * back)
+            // #8542: the camera's wall-band law. A spin against the wall swings
+            // the trail camera ~100px outside the terrain ring — the eye ends up
+            // beyond the strata and the frame keeps neither kart nor road for
+            // ~1-2 s (scout repro: pin to wall, forceSpin, burst shots). The
+            // clamp keeps the eye inside a 20px skirt of wallLatAt: clamp only
+            // the lateral component (the along-track offset is preserved, so
+            // normal driving — |lat| never nears the band — is untouched) and
+            // rebuild the camera on the track normal. The skirt is 20, not 0:
+            // riding just outside the band is legitimate and shipped — the
+            // #8285 run-off escape and its cull gate's seat (12.7px out, eye
+            // lifted over the wall top) both live there — while the spin swing
+            // is the order of magnitude that puts the ring's back panel in the
+            // frame. Measured: the seat reads 12.7px out (untouched at 20), the
+            // spin 103.8px out (clamped to the skirt).
+            const cxT = (hx - fx0 * back) / S
+            const czT = (hz - fz0 * back) / S
+            const nCam = TRACK.nearest(cxT, czT, P.hint)
+            const camCap = wallLatAt(nCam.i, nCam.lat >= 0 ? 1 : -1) + 20
+            if (Math.abs(nCam.lat) > camCap) {
+                const p = TRACK.pts[nCam.i]
+                const ca = Math.cos(p.a); const sa = Math.sin(p.a)
+                const along = (cxT - p.x) * ca + (czT - p.y) * sa
+                const lat = Math.sign(nCam.lat) * camCap
+                camera.position.x = (p.x - sa * lat + ca * along) * S
+                camera.position.z = (p.y + ca * lat + sa * along) * S
+            }
             tmpF.set(fx0, 0, fz0)
             tmpR.crossVectors(tmpF, UP).normalize()
             if (shake > 0.05) {
@@ -1221,6 +1260,11 @@ export default function CometDriftHD() {
 
         // ---- HUD overlay: modern glass cluster in the sky band ------------
         const hs = () => hudScale(cssW, cssH)
+        // #8535: the chain pops' seat — the sky band under the HUD row stack
+        // (course name 39u, BEST 48u, zig 50u): open sky above the horizon,
+        // the twin's own off-the-row law for its LINK pops. One geometry
+        // law: drawHud seats here and readout() answers from here.
+        const skyBase = () => Math.round(hudTop(safeTop) + 66 * hs())
         // #7660: HD bottom-anchors the COMET CUP pill. GP's default 0.84H lane
         // runs straight through the attract WATCH button (bottom 22% - 50px,
         // 44px tall, centered); the shared geometry keeps the same size, HD
@@ -1588,14 +1632,36 @@ export default function CometDriftHD() {
                 hctx.shadowBlur = 0
                 hctx.textAlign = 'left'
             }
-            // #1690: the gold chain callout under the lap plate
+            // #1690: the gold chain callout — #8535 seats it in the sky band,
+            // off the HUD row: the 14u glyph at the plate's under-band used to
+            // cover the course-name (39u) and BEST (48u) rows on every chain.
+            const SKY = skyBase()
             if (st.screen !== 'attract' && linkN > 0 && g.tick - linkAt < 55) {
                 const flash = g.tick - linkAt < 12 && (g.tick >> 1) % 2 === 0
                 hctx.textAlign = 'center'
                 hctx.font = fu(14)
                 hctx.fillStyle = flash ? '#ffffff' : '#ffd840'
                 hctx.shadowColor = '#ffb020'; hctx.shadowBlur = (flash ? 14 : 8) * u
-                hctx.fillText(`LINK x${linkN}!`, W / 2, Math.round(TOP + 44 * u))
+                hctx.fillText(`LINK x${linkN}!`, W / 2, SKY)
+                hctx.shadowBlur = 0
+                hctx.textAlign = 'left'
+            }
+            // #8535: the named rival readout — any field chain pay reads with
+            // the driver's name, one row under the player's pop; x3 lands the
+            // white flash the twin lands. The dark offset copy first: the
+            // #7914 readability law over whatever sky the camera swings past.
+            if (st.screen !== 'attract' && rLinkN > 0 && g.tick - rLinkAt < 55) {
+                const age = g.tick - rLinkAt
+                const flash = rLinkN >= 3 && age < 12 && (g.tick >> 1) % 2 === 0
+                const label = `${rLinkWho} LINK x${rLinkN}!`
+                const RB = SKY + Math.round(16 * u)
+                hctx.textAlign = 'center'
+                hctx.font = fu(12)
+                hctx.fillStyle = 'rgba(124,32,16,0.9)'
+                hctx.fillText(label, W / 2 + 1, RB + 1)
+                hctx.fillStyle = flash ? '#ffffff' : '#ffd840'
+                hctx.shadowColor = '#ffb020'; hctx.shadowBlur = 6 * u
+                hctx.fillText(label, W / 2, RB)
                 hctx.shadowBlur = 0
                 hctx.textAlign = 'left'
             }
@@ -2329,6 +2395,24 @@ export default function CometDriftHD() {
             courseIds: () => COURSES.map((c) => c.id),
             press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 150) },
             setPlan: (v) => { st.plan = !!v },
+            // #8535: the chain-readout surface — the census (who paid), the
+            // readout state AS DRAWN (the one-geometry law: drawHud seats the
+            // pops and this answers from the same skyBase), and a test seat
+            // that injects a pay exactly like the drain does.
+            linkCensus: () => ({ player: linkCensP, rivals: linkCensR, lastWho: linkWho, lastN: linkN }),
+            readout: () => ({
+                playerLive: st.screen !== 'attract' && linkN > 0 && g.tick - linkAt < 55,
+                playerLabel: `LINK x${linkN}!`,
+                rivalLive: st.screen !== 'attract' && rLinkN > 0 && g.tick - rLinkAt < 55,
+                rivalLabel: `${rLinkWho} LINK x${rLinkN}!`,
+                playerBase: skyBase(), rivalBase: skyBase() + Math.round(16 * hs()),
+            }),
+            forceLink: (who, n) => {
+                linkWho = who
+                if (who === 'COMET') { linkCensP++; linkAt = g.tick; linkN = Math.max(1, Number(n) || 1) }
+                else { linkCensR++; rLinkAt = g.tick; rLinkN = Math.max(1, Number(n) || 1); rLinkWho = who }
+                return g.tick - linkAt
+            },
             course: () => COURSE.id,
             // #7660: the cup probe — the check drives real KeyC/tap events and
             // reads the logical state (GP's cometcupplay reads t.cup() the same

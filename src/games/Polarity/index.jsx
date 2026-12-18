@@ -66,6 +66,7 @@ const PolarityGame = () => {
         let raf = 0, last = 0, acc = 0
         let contractSeed = 0
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0
+        let fieldMix = 1 // #8559: polarity-field hue — 1 = light pole, 0 = dark; eased per paint
         const keys = { l: false, r: false, u: false, d: false, f: false, fTap: false, sEdge: false }
         const evLog = []
         const parts = []
@@ -364,6 +365,32 @@ const PolarityGame = () => {
             ctx.fillStyle = pool
             ctx.fillRect(0, 0, W, H)
             const tk = gs.tick
+            // #8559 art pass: the polarity field — the void answers the ship's
+            // pole. A radial fog pools under the fighter, hue-lerped between the
+            // light and dark families (nothing new enters the palette) and eased
+            // across every flip, so the decision that names the game is legible
+            // at a glance: flip, and the whole stage answers. Renderer-only —
+            // the sim never sees it, so no hitbox moves.
+            const polT = gs.player.pol === L ? 1 : 0
+            fieldMix += (polT - fieldMix) * 0.07
+            // Endpoints are the declared families: L #cfeaff (207,234,255),
+            // D #d878ff (216,120,255) — nothing new enters the palette.
+            const fogR = Math.round(207 + (216 - 207) * fieldMix)
+            const fogG = Math.round(234 + (120 - 234) * fieldMix)
+            const fogA = 0.11 + 0.02 * Math.sin(tk * 0.06)
+            // Squashed ellipse anchored in the flight band (y 196–274): the
+            // pool stays under the fighter's ground, the upper void keeps its
+            // navy — a tinted half-screen would flatten the stage again.
+            ctx.save()
+            ctx.translate(gs.player.x, gs.player.y + 22)
+            ctx.scale(1, 0.55)
+            const fog = ctx.createRadialGradient(0, 0, 4, 0, 0, 104)
+            fog.addColorStop(0, `rgba(${fogR},${fogG},255,${fogA.toFixed(3)})`)
+            fog.addColorStop(0.65, `rgba(${fogR},${fogG},255,${(fogA * 0.45).toFixed(3)})`)
+            fog.addColorStop(1, `rgba(${fogR},${fogG},255,0)`)
+            ctx.fillStyle = fog
+            ctx.fillRect(-110, -110, 220, 220)
+            ctx.restore()
             for (const st of stars) {
                 const y = (st.y0 + tk * st.sp * 0.35) % H
                 ctx.globalAlpha = st.base * (0.55 + 0.45 * Math.sin(tk * st.rate + st.ph))

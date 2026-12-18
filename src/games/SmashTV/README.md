@@ -1,5 +1,29 @@
 # SMASH TV — engine notes
 
+## Look page (#7548 rule 1 — written at the #8570 art pass)
+
+- **Remember:** a game-show death arena under house lights — a warm spotlight
+  pool on dark studio concrete, a painted stage logo at the centre, gantry cams
+  with tally lights watching from the top edge.
+- **Technique:** top-down original-resolution pixels, smoothing off; flat fills
+  with code-drawn grain, concrete expansion joints and painted stage graphics;
+  the only gradients are the light pool and its wing falloff.
+- **Palette and light:** warm cream pool on dark concrete; red is the hazard and
+  painted-stage language (doors, tally lights, the cracked diamond); cyan is the
+  equipment accent (crate tops, cam glints, HUD glints) and never the floor's;
+  black surround. The squad wears its own value language (#8576): chassis masses
+  in a dark gunmetal ramp (`CHAS`) below the pool's value, a 1px warm tungsten
+  key light (`KEY`) rimming every upward face — the studio lamp reading on the
+  droids — and hot accents (eyes, sights, glints) as each kind's telegraph, so a
+  silhouette separates from the concrete at chase distance.
+- **The one thing with real care:** the stage floor — its pool, joints and
+  painted graphics set every actor's read at play distance (#8570).
+- **Must not look like:** the grid-board titles (CHAIN REACTION / AUTOBATTLE
+  boards, SMILEY WALL's neon lines) — no uniform grid on the play surface; nor
+  IRONKEEP's masonry, nor FLOOR BOSS's lit arena floors.
+- **Ours:** everything drawn in code from our own palette law; the Williams
+  cabinet is the bar for feel (game-show presentation), never a model sheet.
+
 Williams 1990 (Eugene Jarvis) — the game-show death arena, rebuilt top-down.
 The five signature features of the original are the spec:
 

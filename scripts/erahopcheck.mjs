@@ -13,7 +13,7 @@
 // the README "Checks" section names the mutations tried and the pin they red.
 
 import { readFileSync } from 'node:fs'
-import { makeGame, step, stateHash, ERAS, W, H, waveCount, hornetSpeed, scoutKind, wrap, torusDist, LIVES, KILL_SCORE, WAVE_BONUS, HOP_BONUS, CHAIN_WINDOW, CHAIN_BONUS, EXTRA_LIFE_EVERY } from '../src/games/EraHop/sim.js'
+import { makeGame, step, stateHash, ringSchedule, ERAS, W, H, waveCount, hornetSpeed, scoutKind, wrap, torusDist, LIVES, KILL_SCORE, WAVE_BONUS, HOP_BONUS, CHAIN_WINDOW, CHAIN_BONUS, EXTRA_LIFE_EVERY } from '../src/games/EraHop/sim.js'
 import { plan } from '../src/games/EraHop/bot.js'
 import { ENGINE_LAWS, ENGINE_MAX_GAIN, DUCK_TICKS, DUCK_SCALE, speedRatio, engineVoice } from '../src/games/EraHop/engineVoice.js'
 
@@ -406,6 +406,77 @@ const quiet = (g) => { g.spawnQueue = 0; g.spawnCd = 99999; g.hornets = []; g.pl
     'hop2: the second ring transforms into era III — won, ring2 spent (transforms 1 from this era-II fixture; the full-run proof pins 2)')
   ok(late.score === scoreBefore + HOP_BONUS, `hop2: the second hop pays ${HOP_BONUS}`)
   ok(late.events.some((e) => e.t === 'transform' && e.era === 3), 'hop2: the transform event carries era 3')
+}
+
+// --------------------- PROGNOSIS: the probe vs the real ring (#7476 item 7) ----
+{
+  // The DebugKit PROGNOSIS button reads the ring schedule off the sim, and the
+  // law it states is clearWave's — so the pin is behavioral, not table-order:
+  // whatever ringSchedule predicts BEFORE a wave clear is what the ringSpawn
+  // event delivers AFTER. A probe that drifts from the schedule fails here.
+  const schedFixture = (era, wave) => {
+    const g = makeGame({ seed: 44 })
+    quiet(g)
+    g.era = era
+    g.ringSpent = era >= 2
+    g.ring2Spent = false
+    g.ring = null
+    g.wave = wave
+    g.player.x = 100
+    g.player.y = 100
+    g.player.heading = 0
+    g.player.vx = 0
+    g.player.vy = 0
+    g.player.invuln = 999999
+    return g
+  }
+  // One scripted wave clear: a stationary scout, one bolt, run until it dies
+  // (the field emptying is what clears the wave — the spawnQueue clearWave
+  // re-fills is zeroed first, the same trick quiet() uses).
+  const killWave = (g) => {
+    g.spawnQueue = 0
+    g.entryLeft = 0
+    g.spawnCd = 99999
+    g.hornets.push({ id: g.hornetId++, kind: 'hornet', x: 155, y: 100, vx: 0, vy: 0, state: 'orbit', t: 0, dir: 1, speed: 0 })
+    step(g, { a: true })
+    for (let i = 0; i < 40 && g.hornets.length > 0; i++) step(g, {})
+  }
+
+  // Era I: the probe reads pending while the ring is shut, and the very next
+  // clear opens it — at the coordinates the probe then reports.
+  const g1 = schedFixture(1, 1)
+  const pre1 = ringSchedule(g1)
+  ok(pre1.open === false && pre1.pending === true, 'prognosis: era I pre-ring reads pending')
+  killWave(g1)
+  const ev1 = g1.events.find((e) => e.t === 'ringSpawn')
+  ok(!!ev1 && g1.ring !== null, 'prognosis: the era-I wave clear opens the ring')
+  const post1 = ringSchedule(g1)
+  ok(post1.open && post1.x === ev1.x && post1.y === ev1.y,
+    'prognosis: once open, the probe reports the ring at the event\'s own coordinates')
+  ok(ringSchedule(g1).open === true, 'prognosis: the reading follows the ring, no stale pending')
+
+  // Era II: the countdown is real — wave 2 counts two clears, one clear takes
+  // it to one, the next opens the ring at wave 4. Not before.
+  const g2 = schedFixture(2, 2)
+  ok(ringSchedule(g2).wavesAway === 2, 'prognosis: era II at wave 2 counts two clears to the ring')
+  killWave(g2)
+  ok(g2.wave === 3 && g2.ring === null && ringSchedule(g2).wavesAway === 1,
+    'prognosis: one clear down, one to go — the ring stays shut')
+  killWave(g2)
+  ok(g2.wave === 4 && g2.ring !== null && ringSchedule(g2).open === true,
+    'prognosis: the countdown lands — the ring opens at wave 4')
+
+  // Era III: the ladder is complete; the probe says so and no ring returns.
+  const g3 = schedFixture(3, 5)
+  g3.won = true
+  const s3 = ringSchedule(g3)
+  ok(s3.open === false && s3.era3 === true, 'prognosis: era III reads complete — no ring returns')
+
+  // A finished run never gets a promise.
+  const g4 = schedFixture(1, 1)
+  g4.end = true
+  const s4 = ringSchedule(g4)
+  ok(s4.open === false && !s4.pending, 'prognosis: a finished run reads shut, not pending')
 }
 
 // ------------------------------------------- scout expiry (#7476 #1) ----

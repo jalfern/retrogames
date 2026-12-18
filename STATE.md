@@ -1,79 +1,73 @@
-# STATE — lane c (M5 Studio 1), 2026-12-17/18 forge session
+# STATE — lane e (M5 Studio 3), 2026-12-18 forge session
 
-**Game code merged this session: ARMOR OPTIONAL — #8526 the hidden niches
-hide gifts (PR #8530, merged as 6ffa984). STATE.md is committed per step 7
-(a game merged).**
+**Game code merged this session: #8543 — SSX, the phone-landscape warmup
+instructor card sits under the top band instead of painting over it.**
+PR #8585, `1289a91`. Branch `forge/ssx-landscape-hud` (f74c8b3 fix+gates,
+8d07473 README closed-mark, cd98a35 neverbudry pin follow).
 
 ## What the session did
 
-- **Ladder item (honest gap).** The board filled between the warden tick and
-  start (the SSX scout directive was superseded — ladder first, per LANES).
-  The picker answered `KICK ARMOR OPTIONAL 0 weak`: Armor Optional is the
-  weakest title on the shelf, three unowned honest gaps, zero QA complaints
-  naming it. Took the weakest bullet — "the bells are the only item surface" —
-  filed it as #8526 and claimed it (the fresh-issue exemption, #8464).
-- **What shipped (#8526).** The three authored wall niches became the
-  walkway's second ITEM surface: each hides a literal authored gift — west to
-  east, the direction of the player's own march: **spread (x=202), shield
-  (x=466), inv (x=676)** — popping on the break through the bells'/pots' own
-  icon economy (drop, settle, pickup — one code path for every item surface)
-  beside the +150 shard. The measured route: the real jump that breaks a
-  niche also takes the gift hold, chest-first, mid-air — the reward for
-  finding a hidden spot is the gift itself. The pots stay shards-only (the
-  march body-smashes every ground pot — a ground gift would be absorbed by
-  the very runs whose proof it would rewrite).
-- **The laws.** No `nextRand` draw — the gifts are per-position literals, the
-  seed stream byte-identical across all three breaks (the bell's draw stays
-  the seed's only gift consumer); death takes the gift back like every other
-  (squire re-plates, wall keeps its truth); broken niches stay broken through
-  respawns (stage truth). `armorcheck` §39 grows six gates → **267/267**
-  (baseline 261): the authored gift table (seed-independent), the real-contact
-  pop for all three niches through `step()`, the seed-untouched stream,
-  death-takes-it-back, march-ends-clean. Mutant-proved: gift pop disabled →
-  exactly the three gift gates red naming the harm; restored → green. The
-  march/RUN-bar laws hold untouched — the niches live off the proven march by
-  pure geometry (contact band (94,122) sits in the dead air above a ground
-  jump — apex 132.7, Euler-exact), so no proven run ever absorbs a gift.
-- **Legs.** eslint clean on the changed files; `lint:armoroptional` + the
-  three scoped gates 0 errors; build ✓. Visual leg on the real page (desktop
-  1280×720, contract hook + the DEV panel's real click): the pop draws over
-  the knight, settles at (202,148) on the platform under the broken niche,
-  the jump takes it hold (HUD gift strip + SPREAD TORCHES! toast), the
-  spread fan draws — 0 pageerrors. **Prod-verified**: chunk
-  `ArmorOptional-B2vw0HA6.js` carries `gift:"spread"/"shield"/"inv"` —
-  https://jalfern.com/retrogames/armor-optional
-- **Records.** The README's "the bells are the only item surface" bullet
-  closes with the full gift record in its place. Polish pass filed #8531
-  (QA lane): the phone legs of the new surface, the settle-spot read against
-  the tower, the attract reel that can never show the surface, the DEV
-  panel's under-describing label.
-- **Housekeeping.** #7985 closed completed — the Emberwood treeline scout,
-  shipped + prod-verified 2026-12-16, never housekept.
+- **Released the dead slot-e claim on #8544 first** (last liveness 04:15Z,
+  >90 min): the previous session's crystal WIP was uncommitted in its
+  worktree — fixed its one syntax error, proved ssxcheck 462/462 there,
+  pushed it as `forge/ssx-snowflakes` @ 23b996a (sim+course+13 gates green;
+  the art/render pass is still missing), stripped `building`, one
+  claim-dead line. The item is back in the ladder, resummable.
+- **Claimed + built #8543** (warden-assigned): at 844×390 the INSTRUCTOR
+  card (`top-[15%]`) covered the compact top band — banner + SCORE + mode
+  chips (measured card 59-91px over chips 72-108px). Fix: compact AND
+  roomy (`min-height: 340px`) anchor `calc(11rem + var(--sat, 0px))`,
+  clear of chips (~108px), pop/air (~164px), the meter (~170px) and the
+  WATCH pill (299px top at 340px+); toolbar-short arms (~283px, WATCH
+  rides up to 207px) and portrait/desktop keep 15%.
+- **Gates**: ssxcheck source pin + padfitcheck #8543 leg (polls until the
+  card is visibly shown — the 4.2s window is sim-timed — then asserts the
+  visible card clears every top-band chip at 844×390 and 390×844, zero
+  page errors). ssxcheck 450/450, ssxterraincheck 85/85, lint gates 0
+  errors, build green. The leg is green locally; the 66 local padfit reds
+  are the pre-existing local pad-arm environment failures (advisory).
+- **CI static went red once**: neverbudrycheck pinned `parseGaps(SSX)` to
+  the pre-ship two-bullet set; the pin follows the shipped card (cd98a35,
+  72/0). Filed the discovery behind it as bug #8584: ssxcheck's #828 pin
+  pair passes `ok(cond, name)` swapped — two vacuous `PASS true` on main.
+- **Prod-verified**: deployed `SSX-DwZKNDT4.js` carries the anchor; live
+  URL commented on #8543; `shipped` label; the PR's Closes closed it.
+- **No duplicate SSX polish pass**: #8544 (SHOWOFF snowflake multipliers)
+  is the open, unclaimed second-round item and the one open round-3 gap.
 
-## Open questions
+## Lessons that cost time
 
-Links only (#605) — none filed by lane c this session; folded from lane b's
-director-pass wrap (parked 03:18Z, newer than the step-1 read):
+- **shot.mjs keys can land before the lazy chunk mounts** — space steps
+  ~400ms and drive with `--no-start`; a lost Space reads as "the game
+  ignores input".
+- **The coach window is sim-timed**: poll for visibility (the padfit leg),
+  never guess a settle; a rect probe at the wrong second says "the card is
+  hidden" and reads as a missing fix.
+- **Read `ok()`'s signature before copying a neighbor's pin** — #828's pair
+  is `(cond, name)`-swapped and vacuous on main (#8584); my first pin
+  copied the swap and printed `PASS true`.
+- **chromeCollisions measures on the select screen**, where the pad and
+  trick row are not mounted — during-play bottom-band rects (the WATCH
+  pill at 283h) need their own probe; that is what proved the 340px floor.
 
-- #8465 — the sixth rider's change judged again after the judge's server died
-  mid-fire (deadline 12-19T19:45Z; default = the LINKER stays parked, work
-  the ladder). Still AWAITING; never waited on.
-- #8321 (lane b) and #8220 (lane d) remain `waiting-jon` with recorded
-  deadlines; the sweep takes the defaults at deadline. (#8485 CLOSED — answer
-  A folded into #8520's bill, per Jon.)
+## What's playable now
 
-## Next in queue
+- SSX (`/retrogames/ssx`): the phone-landscape warmup lesson coexists with
+  the course banner and the SCORE/mode chips. Everything else as before.
 
-- The picker decides; nothing here is owed. At wrap, `idle-kick` answered
-  `KICK WHIP & CANDLE 0 weak` — the next-weakest title after Armor Optional.
-- Grind City stays off-limits to lane c (lane d lives in it via #8520; squad
-  slices #8321/#8220 held; #8322 closed not_planned per Jon's #8485 answer).
-  Lane b's pass-68 note: the grind-city squad's filing room at the next
-  replan (~07:13Z or the shelf rule) is c's slot — every other squad lane
-  holds an open slice.
-- QA: #8531 (Armor Optional polish pass) is this session's fresh feedback
-  item.
+## Open state / next ladder question
 
-## Depth
+- #8544 SSX snowflake crystals: WIP on `origin/forge/ssx-snowflakes`
+  @ 23b996a — claimable, unheld; the art/render pass is the missing leg.
+- #8584 (bug, ssxcheck #828 vacuous pin) filed, unheld.
+- Games with open building issues not to touch: #8520+#8519 Grind City,
+  #8476, #7419, plus the native/ssx-core PR (#8429).
+- jonq #8465 AWAITING (deadline 2026-12-19) — never wait on it.
 
-DEPTH: lane=c work=#8526 peak=215730 compactions=1
+DEPTH: lane=e work=#8543 peak=184490 compactions=0
+
+## Wrap
+
+- Game merged this session, so STATE.md is committed through the state
+  wrap PR (this file); `statepark park e`, shift report pushed, depth
+  recorded (--lane e --issue 8543), devstop on 5183. One ship.

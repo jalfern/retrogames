@@ -30,6 +30,8 @@ const MUTATE_MUSIC = args.includes('--mutate-music')
 const MUTATE_WHO = args.includes('--mutate-who')
 const MUTATE_ZIG = args.includes('--mutate-zig')
 const MUTATE_CULL = args.includes('--mutate-cull')
+const MUTATE_LINKREAD = args.includes('--mutate-linkread')
+const MUTATE_CWALL = args.includes('--mutate-cwall')
 const SKIP_BROWSER = args.includes('--skip-browser')
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SHARD = resolve(HERE, '../src/games/CometDriftHD/index.jsx')
@@ -113,6 +115,26 @@ if (MUTATE_CULL) {
     })
 }
 
+// #8542 camera-wall mutant: disable the camera's wall-band clamp — the
+// pre-fix build WAS this mutant (a wall-pin spin threw the eye outside the
+// terrain ring). The wall-band browser gate and the source pin MUST report
+// a FAIL on this run.
+const CWALL_L = 'if (Math.abs(nCam.lat) > camCap) {'
+let cwallmutat = false
+if (MUTATE_CWALL) {
+    const wsrc = readFileSync(SHARD, 'utf8')
+    if (!wsrc.includes(CWALL_L)) { console.error('MUTATE_CWALL: camera wall-band clamp not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, wsrc.replace(CWALL_L, 'if (false && Math.abs(nCam.lat) > camCap) {'))
+    cwallmutat = true
+    console.log('  ..    mutated: the camera wall-band law is dead — the wall-band gate + pin MUST report a FAIL')
+    process.on('exit', () => {
+        if (cwallmutat) {
+            pull(SHARD)
+            console.log('  ..    cwall mutation restored')
+        }
+    })
+}
+
 // #8051 delivery proof (replaces the #7894 want-string poll): esbuild
 // constant-folds and re-quotes on serve, so marker strings can never prove
 // delivery — slot c's attracthud proof aborted on exactly that (#8047).
@@ -126,6 +148,40 @@ if (MUTATE_WHO && !SKIP_BROWSER) {
     }
     if (!(await awaitServedChange(whoPrev, modUrl))) {
         console.error(`MUTATE_WHO: ${modUrl} served bytes never changed after the plant in 60s — the plant never reached the browser (no-op mutation, wrong file, or dead server). Restart the dev server and rerun.`)
+        process.exit(2)
+    }
+    console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
+}
+
+// #8535 linkread mutant: kill the named rival readout draw — the census and
+// the readout state stay green (the drain still tracks every payer), but
+// nothing paints, so the named-readout browser gates MUST report a FAIL.
+const LR_LAW = "if (st.screen !== 'attract' && rLinkN > 0 && g.tick - rLinkAt < 55) {"
+let linkreadmutat = false
+let linkPrev = null
+if (MUTATE_LINKREAD) {
+    let lsrc = readFileSync(SHARD, 'utf8')
+    if (!lsrc.includes(LR_LAW)) { console.error(`MUTATE_LINKREAD: gate not found — probing stale code: ${LR_LAW}`); process.exit(2) }
+    lsrc = lsrc.replace(LR_LAW, "if (false && st.screen !== 'attract' && rLinkN > 0 && g.tick - rLinkAt < 55) {")
+    if (!SKIP_BROWSER) linkPrev = await snapshotServed(modUrlFor(SHARD))
+    plant(SHARD, lsrc)
+    linkreadmutat = true
+    console.log('  ..    mutated: the named rival readout never paints — the readout browser gates MUST report a FAIL')
+    process.on('exit', () => {
+        if (linkreadmutat) {
+            pull(SHARD)
+            console.log('  ..    linkread mutation restored')
+        }
+    })
+}
+if (MUTATE_LINKREAD && !SKIP_BROWSER) {
+    const modUrl = modUrlFor(SHARD)
+    if (linkPrev == null) {
+        console.error(`MUTATE_LINKREAD: could not snapshot ${modUrl} before the plant (dev server down?) — delivery unprovable. Start the dev server and rerun.`)
+        process.exit(2)
+    }
+    if (!(await awaitServedChange(linkPrev, modUrl))) {
+        console.error(`MUTATE_LINKREAD: ${modUrl} served bytes never changed after the plant in 60s — the plant never reached the browser (no-op mutation, wrong file, or dead server). Restart the dev server and rerun.`)
         process.exit(2)
     }
     console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
@@ -2239,6 +2295,41 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
     ok(sc.includes('m.userData.cull = { x: e.wx, z: e.wz'), 'every prop group — primitives and shelf clones alike — carries its footprint circle')
 }
 
+// ---- #8535: the named chain readout pins --------------------------------
+{
+    const src = readFileSync(SHARD, 'utf8')
+    ok(src.includes('rLinkAt = g.tick; rLinkN = ev.n; rLinkWho = ev.who'),
+        "the drain tracks every payer — the field's link events set the rival readout state")
+    ok(src.includes('`${rLinkWho} LINK x${rLinkN}!`'),
+        "the readout names the driver that paid (the twin's label law, #5769)")
+    ok(!src.includes('Math.round(TOP + 44 * u)'),
+        'the player callout left the HUD row — no 14u glyph over the course-name/BEST rows')
+    ok(src.includes('const SKY = skyBase()') && src.includes('rivalBase: skyBase() + Math.round(16 * hs())'),
+        'both chain pops seat in the sky band and readout() answers from the same geometry law')
+}
+
+// ---- #8542: the camera wall-band law ------------------------------------------
+// The #8285 law hides props AROUND the camera but never considered the terrain
+// ring itself: a spin against the wall swung the trailing eye OUTSIDE the band
+// (the scout's pin-spin repro lost kart and road for ~1-2 s — the ring's back
+// panel filled the frame). updateCamera now clamps the camera's lateral to a
+// 20px skirt outside wallLatAt. The skirt is not 0: riding just outside the
+// band is legitimate and shipped — the #8285 run-off escape and its cull
+// gate's seat (12.7px out, eye lifted over the wall top) live there — while
+// the spin swing is the order of magnitude that breaks the frame. The live
+// law is the browser pair below (the spin never rides past the skirt; the
+// seated pose is untouched); here the source pins say the law exists and
+// fires ONLY past the skirt. No geometry sweep: a first draft demanded solid
+// ground at wallLatAt + 20 on every point/side and found voids on 3 courses —
+// but the eye's height comes from the track plane, never the ground under
+// it, and the #8285 run-off escape already rides outside the terrain edge by
+// design. A void under a clamped eye is the shipped look, not a defect.
+{
+    const hd = readFileSync(SHARD, 'utf8')
+    ok(hd.includes('const camCap = wallLatAt(nCam.i, nCam.lat >= 0 ? 1 : -1) + 20'), 'index.jsx clamps the chase camera lateral to the wall-band skirt (#8542)')
+    ok(hd.includes(CWALL_L), 'the clamp fires only past the skirt — on the racing line it is the identity')
+}
+
 // ---------------------------------------------------------------- browser
 if (!SKIP_BROWSER) {
     const { launch, openGame, requireDevServer } = await import('./lib/harness.mjs')
@@ -2585,6 +2676,89 @@ if (!SKIP_BROWSER) {
         await page.waitForTimeout(6000)
         const lineCull = await page.evaluate(() => window.__cometHDTest.cullProbe())
         ok(lineCull.culled === 0, `the certified autopilot holds the line with nothing culled (${lineCull.culled}/${lineCull.props})`)
+
+        // #8535: the named chain readout, live. The autopilot race feeds real
+        // link events; the census must see the FIELD pay one during this race,
+        // then a forced named pay must read in the sky band — label AND painted
+        // pixels on the HUD overlay (the mutant kills the paint, not the state).
+        const cens0 = await page.evaluate(() => window.__cometHDTest.linkCensus())
+        await page.waitForFunction(`window.__cometHDTest.linkCensus().rivals > ${cens0.rivals}`, null, { timeout: 30000 }).catch(() => {})
+        const cens = await page.evaluate(() => window.__cometHDTest.linkCensus())
+        ok(cens.rivals > cens0.rivals, `the field pays chains during a live race and the census counts them (${cens.rivals} rival pays after ${cens0.rivals}, ${cens.player} player)`)
+        const ro = await page.evaluate(() => {
+            const t = window.__cometHDTest
+            t.forceLink('REX', 2)
+            return t.readout()
+        })
+        ok(ro.rivalLive && ro.rivalLabel === 'REX LINK x2!', `a rival chain pay reads named in the sky band ("${ro.rivalLabel}")`)
+        const roPx = await page.evaluate(() => {
+            const t = window.__cometHDTest
+            const r = t.readout()
+            const W = t.view().w
+            let lit = 0
+            for (let dx = -44; dx <= 44; dx += 8) {
+                const p = t.hudPixel(Math.round(W / 2 + dx), r.rivalBase - 4)
+                if (p.a > 0.3 && p.r + p.g + p.b > 240) lit++
+            }
+            return { lit, base: r.rivalBase }
+        })
+        ok(roPx.lit >= 2, `the named readout is PAINTED on the HUD overlay at its seated baseline (${roPx.lit} lit samples at y${roPx.base})`)
+
+        // #8542: the camera wall-band law live. The scout's wall-pin spin
+        // swung the trailing camera OUTSIDE the terrain ring — the frame kept
+        // neither kart nor road for ~1-2 s. Re-seat on #8285's seat (the sand
+        // side of the band, lat = wallLatAt - 2, v=0, heading pinned), force
+        // the spin, and sample the live eye every frame: through the whole
+        // spin the camera must never ride past the 20px skirt outside the
+        // wall the sim holds the kart inside. (Without the clamp the camera
+        // swings ~104px out and the ring's back panel fills the frame.)
+        await page.evaluate(() => { window.__cometHDTest.setCourse('sandbank'); window.__cometHDTest.game().count = 1 })
+        await page.waitForTimeout(600)
+        const seat2 = await page.evaluate(() => window.__cometHDTest.cullSeat())
+        ok(!!seat2 && seat2.ok !== false, `the wall-band gate re-seats the kart on the sand side of the band (${JSON.stringify(seat2).slice(0, 160)})`)
+        const spinCam = await page.evaluate(async () => {
+            const T = window.__cometHDTest
+            T.forceSpin()
+            const cams = []
+            for (let n = 0; n < 110; n++) {
+                await new Promise((r) => requestAnimationFrame(r))
+                cams.push({ cam: T.kartWorld().cam, hint: T.game().karts[0].hint })
+            }
+            return cams
+        })
+        // the spin must actually SWING the camera: without the swing the skirt
+        // reading below passes vacuously (a camera that never leaves the band
+        // satisfies "never rides past the skirt" without the law ever being
+        // tested). kartWorld().cam is world units — the travel is px (×60).
+        // Measured: the seated spin orbits the stationary kart at ~93px/frame;
+        // a frozen page or a non-spinning kart reads ~0.
+        let moved = 0
+        for (let n = 1; n < spinCam.length; n++) {
+            moved = Math.max(moved, Math.hypot((spinCam[n].cam[0] - spinCam[n - 1].cam[0]) * 60, (spinCam[n].cam[2] - spinCam[n - 1].cam[2]) * 60))
+        }
+        ok(moved > 5, `the wall-band spin actually swings the camera (${moved.toFixed(0)}px of travel in the worst frame across ${spinCam.length} samples — a still camera would read 0)`)
+        // Reading against the band the game itself associates with the camera
+        // (its hint point): the clamp's own law, verified live through the
+        // rebuild and the rAF cadence. The node-side TRACK MUST be on the
+        // course the page runs — re-projecting a sandbank camera against
+        // another course's bands reads noise (the gate's first draft measured
+        // 1.3px against gulch while the true sandbank reading was 20.3px).
+        // Measured: the clamp fires on 26/110 frames and pins the eye at the
+        // skirt (readings 19.8-20.3); a GLOBAL re-projection over-reads to
+        // ~34px where neighbouring points' bands narrow (wallLat 300 -> 256)
+        // — that is the map, not the law. Unclamped the spin reads ~104px.
+        selectCourse('sandbank')
+        let worstOut = -Infinity
+        for (const f of spinCam) {
+            const n = TRACK.nearest(f.cam[0] * 60, f.cam[2] * 60, f.hint)
+            worstOut = Math.max(worstOut, Math.abs(n.lat) - wallLatAt(n.i, n.lat >= 0 ? 1 : -1))
+        }
+        selectCourse('gulch')
+        // tolerance 6 over the 20px skirt (26): the hint reading pins at the
+        // skirt to within ±0.3px in-run; the margin covers hint drift between
+        // runs. The seat gate above is the other half: it passes only if the
+        // clamp leaves the 12.7px-out seat pose untouched.
+        ok(worstOut <= 26, `through the wall-side spin the eye never leaves the terrain ring by more than the skirt (worst ${worstOut.toFixed(1)}px outside wallLatAt over ${spinCam.length} frames)`)
     } finally {
         await browser.close()
     }

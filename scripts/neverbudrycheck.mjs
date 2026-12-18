@@ -335,12 +335,32 @@ ok(weakestStage({ games: [{ dir: 'Ultima4', label: 'ULTIMA IV', gaps: [] }],
 // `### Restored in …` subsections inside Honest gaps are shipped history. The
 // old parser stopped only at h2 and counted nine restored Adventure bullets as
 // open gaps — ADVENTURE scored 13 on never-dry where the honest count was 1,
-// and idle-kick aimed slot b at a phantom.
+// and idle-kick aimed slot b at a phantom. #8546 narrowed the h3 stop to the
+// Restored CLASS: scout-round h3s stay inside the section, Restored still ends.
 ok(parseGaps('## Honest gaps\n- Real open A.\n- Real open B.\n\n### Restored in the #1545 polish pass\n- the magnet attracts items now\n\n## Other section\n- outside the list\n').join('|')
     === 'Real open A.|Real open B.',
-'h3 subsections end the Honest gaps list — Restored bullets do not score')
+'the Restored-h3 class ends the Honest gaps list — Restored bullets do not score (#3553, narrowed by #8546)')
 ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (see below).').length === 0,
 '"Restored in the #N pass" bullets are CLOSED-class history, not gaps')
+{
+    // #8546: a non-Restored h3 (a scout round) no longer ends the section —
+    // its bullets score, and a later `### Restored …` still stops the count.
+    ok(parseGaps('## Honest gaps\n\n### Scout #1 round 2\n\n- Open scout bullet.\n\n### Restored in the #9 pass\n- shipped bullet\n').join('|')
+        === 'Open scout bullet.',
+    '#8546: scout-round h3 bullets score; the Restored-h3 class still ends the list')
+}
+{
+    // #8546 acceptance on the real README: the five scout-round subsections
+    // are visible, every shipped bullet declines (CLOSED by #N / DISCLAIMER),
+    // and the open round-3 bullets are the ONLY gaps the picker sees for SSX.
+    // #8543 shipped (PR #8585): its instructor-card bullet closes and
+    // declines, leaving #8544's snowflake multipliers as the one open bullet.
+    const gaps = parseGaps(read('src/games/SSX/README.md'))
+    ok(gaps.length === 1
+        && gaps.some((g) => /snowflake multipliers/.test(g))
+        && !gaps.some((g) => /instructor card covers the course banner/.test(g)),
+        '#8546: parseGaps(SSX) === the one open round-3 bullet — the shipped #8543 card declines')
+}
 {
     const md = read('src/games/Adventure/README.md')
     const gaps = parseGaps(md)

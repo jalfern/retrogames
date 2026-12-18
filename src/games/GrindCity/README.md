@@ -14919,3 +14919,149 @@ contact sheet burns a text track beside every frame — time · speed · the
 buttons held at the tick, plus the last ~0.5 s of held buttons one glyph per
 tick — so the critic can read "two pushes, full speed" without guessing
 (Jon, 07:59Z; the #8294 class: a recording that cannot show what changed).
+
+## Slice 221 — THE LINKER: the manual carries the line (#8220, squad slice of the rider roster)
+
+THE SIXTH RIDER, re-cut by Jon's #8248-C answer: "give the sixth skater a
+different ability, one that visibly works in the park as it is today (for
+example carrying speed through a manual). An ability nobody can see is not
+worth shipping." The slot first carried a `railWindow` reach — the rail
+line's link window — and that path is CLOSED: the park has no steel-to-steel
+geometry to span (measured, #8284's death), and Jon's answer says stop
+waiting on the geometry and close the path. The sig is re-cut to the
+manual's OWN losses: while THE LINKER is committed to a manual, the
+manual's losses are **refused** — the line carries in. `{ pop 1.15, roll 1,
+land 0.85 }` (the trade law holds across six), `sig: { manualKeep: 0.35 }`.
+
+- **The sig rides ONE conditional key.** `applyRider` grows `manualKeep` only
+  for a rider whose sig carries it (finite AND > 0): THE LINKER's rig lands
+  at 0.35, the five other personas' rigs carry NO such key at all. The
+  byte-identity argument is #8097's, second sig key: every existing output is
+  untouched, so every law, every old pack and the barefoot plaza read the rig
+  they always did. `applyRig` copies the key under the same finite-positive
+  gate; **no new top-level state field**, RUN_V stays 12.
+- **manualKeepOf is the junk-safe refusal factor** — and it reads at the sim's
+  TWO loss sites, nowhere else. (1) The entry toll: `s.speed *= 1 - (1 -
+  MANUAL_TAX) * manualKeepOf(s.rig)` — every rider pays the honest 0.96 tax;
+  the Linker's manual refuses 65% of it (0.986), and the standard path is
+  FLOAT-EXACT (`1 - (1 - 0.96) × 1 === 0.96`, bit for bit — the hash laws for
+  the five never moved). (2) The hold: slice 139's law spoken at the manual —
+  `const keep = crouch ? CROUCH_KEEP : s.manual ? manualKeepOf(s.rig) : 1`
+  shrinks the hold's carve/roll resistance by the same one factor. Crouch and
+  manual are disjoint by construction (the crouch gate reads `!s.manual`), so
+  the two refusals never stack. A finite factor in (0, 1) refuses that share;
+  everything else — the standard 1, a HIGHER sig (1.5 → 1: the refusal never
+  overshoots), NaN, strings, missing keys, null, undefined — reads 1, the
+  standard toll and drag whole. **Refusal only, never a gift**: the multiplier
+  stays ≤ 1, exit speed never exceeds entry, and the rung kick stays the
+  game's only exit kick. The rail line's own window is ONE law for every
+  rider again: both window sites read `RAIL_LINE_WINDOW` directly.
+- **The shelf speaks the sig.** The rider row carries ` · MANUALS CARRY`
+  under the stance's trade — the shelf names the verb in the player's
+  language before you drop in.
+- **The carry, measured.** Three rigs differing ONLY in the sig key run the
+  same ollie, landing and press on the plaza flat: the Linker's toll lands
+  higher and the held manual bleeds less — the gap widens tick by tick —
+  while the junk rig (`manualKeep: 'yes'`) rides BIT-IDENTICALLY to the
+  standard, every tick equal, and the Linker's speed never rises through
+  toll or hold. On the baseline pads the same pads bleed THE LOCAL 9.0 →
+  6.8 through the hold while the Linker carries 9.3 → 8.6 (+1.7 m/s at the
+  release, +1.67 at the ride-out) — identical score (396), because the verb
+  is speed and points stay the terrain's word.
+- **The pins** — grindcheck: the #8220 block (the sig passthrough + the
+  riders source conditional, the manualKeepOf junk table + the float-exact
+  toll path, the applyRig copy-or-refuse + both loss sites and both window
+  sites reading the one law), and the measured three-rig carry pin above.
+  Prove-red: the toll walked back to `*= 1` reddened the source pin; the
+  keep walked back to `: 1` reddened the source pin AND the measured carry
+  (the gap stops widening — the pin sees the refusal leave). Both restored,
+  ALL GREEN.
+- **The baseline** — the `roster` run is re-cut WITH the verb: the `carry`
+  stream is the ladder run's own verified geometry (cruise, ollie @200, land
+  @256, the press @256 one tick inside the grace) with the a+right hold cut
+  to the Linker's 720 cap — the spin climbs to `Manual720` @390 (the chip's
+  own ceiling, the Pivot's 1080 twin), the rung pays CAP on the release
+  @391, a 17-tick ride-out ends on the plaza flat. The full 5 s hold is NOT
+  used: past 720 the heading freezes and the straight ride-out reaches the
+  bowl's transition (measured: v 8.5 → 0.3, dirty). The coverage law is
+  measured, not claimed: `manualTicks > 0` (the held steer's own counter)
+  and `deepManual >= 720` and `grind === 0` — the run shows the verb, not
+  the spot line the dead sig rode (that run read manualTicks 0, deepManual
+  0: the stance, never the ability — replaced, not extended; git holds it).
+- **Honest gaps left**: the rival ghost takes no rig (the #7970 law), so it
+  never rides the carry. The geometry path Jon closed stays closed — the
+  link-chain slice is #8284 (CLOSED); a later lane may reopen it on its own
+  merits, and the carry works with or without it.
+
+## Slice 222 — the line never dies: the carry becomes visible (#8220, the re-cut after the critic's verdict)
+
+The critic judged head c904725 on the `roster` run and REJECTED the named
+quality: **speed and momentum — SAME on the sheets**. The carry was real in
+the trace (same pads: THE LOCAL bleeds 9.0 → 6.8 through the hold, the
+Linker carries 9.3 → 8.6), but the judged sheets are stills from a follow
+cam: a few meters of position delta and a scalar speed do not read at tile
+size, and every DOM tell (the streak rays, the manual chip, the speed field)
+lives OUTSIDE `canvas.toDataURL()` — invisible to the recorder. The judge's
+own effects leg proved what DOES read: ground-level effects (its purple
+splat). Slice 222 gives the verb a tell at that scale.
+
+- **The sim fires ONE event every third tick of committed carry**:
+  `if (s.manual && manualKeepOf(s.rig) < 1 && s.tick % 3 === 0) ev(s,
+  'manual:carry')` — the same junk-safe factor both loss sites read, so the
+  five flat personas never fire it (byte-identical frames, by the gate's own
+  argument) and a junk rig fires nothing. The event carries no state (RUN_V
+  stays 12) and the frozen-frame door holds: a regrab eats nothing fresh.
+- **The cabinet throws the wake.** On `manual:carry` the dress throws
+  `CARRY_DUST` (0xd9a45f — sodium-warm, the park's light language) off the
+  board's tail against the heading, power read from the speed the refusal
+  keeps (`0.55 + 1.7 · clamp((v − 6.5)/3)`). `dust()` takes the optional hue
+  — slice-143's discipline, second half: a silent caller repaints the pool's
+  warm base exactly as before, so landing dust never moved a byte. Particles
+  ride the world clock (`stepParticles worldDt84`) and the seeded `prand()`,
+  so both sides of a comparison and the frozen-frame door stay deterministic.
+- **The pin** — grindcheck: the carried-line law (the gate string in the sim
+  source, the cabinet consuming it by name, the dust pool taking its hue from
+  the caller) plus the behavioral feed counts: the Linker's held manual feeds
+  the wake every third tick (≥15 feeds across a 60-tick hold) while the
+  standard and junk rigs' identical holds feed NONE. Prove-red: dropping the
+  `manualKeepOf(s.rig) < 1` term makes the standard hold feed too — the law
+  reddens; restored, ALL GREEN. The slice-143 source pin moved with the code:
+  the hue line and the named-hue paint line now count THREE writers (splash,
+  emit, dust), and the import sequence carries CARRY_DUST.
+- **Why a wake and not a gift**: the verb still refuses loss only — the wake
+  is the presentation of the refusal (the line that never dies, drawn where a
+  still can see it). Nothing about speed, score or the trade law moved; the
+  five other personas' frames are byte-identical by the gate.
+## #8321 — the lobby lost its gate (stage-select slice)
+
+The hub tier (#7814's park choice) is **gone**: the lobby is ONE tier, nine
+cards, every card open from the first boot. `cycleStage` is the whole registry
+ring (no gate, wraps at the crown); the lobby wears a 3×3 `stage-row` grid
+inside the dwell-fade cluster (#4555's law — it fades with the crane's shot and
+returns when the board is yours). The grid is the phone's picker: every card is
+a real `<button>` with `pointer-events-auto` (the HUD root is pointer-events-
+none — the shop chip and resume line opt in the same way), so App's tapStart
+(#430 — it skips button targets) never answers a card tap with a synthetic
+Space, and no guard arm lives on them (#6001's arms stay on the canvas tap,
+where the synthetic pair CAN follow — the count there is four, not five: the
+hub's descent arm died with the hub). Enter/Space on a focused card or mode
+chip rides the shop chip's keyboard arm. The mode chips (`mode-run` /
+`mode-free`) ARE the phone's drop-in. The store still RECORDS crowns
+(`grindcity.stages.v1` — the codec, the bonus, the ceremony); it gates nothing.
+The ceremony's sub names the NEXT card (`X TOUR · Y NEXT`), not an unlock; the
+over card's capstone line already read NEXT. ESC in the attract opens nothing —
+the select IS the first tier (the pre-#7814 fresh-shelf behavior, for everyone
+now). The ticker's `SEVEN RUNGS … UNLOCK` line became `NINE CARDS · TWO PARKS
+— EVERY CARD OPEN FROM THE START · CROWN A TOUR +1500`; the `WHOLE WORD MOVES
+HOUSE` line STAYED (it was never false — the slice-61/62/63 pins own it; a
+`WHAT TO PRESS` controls-summary line was added beside it, not instead of it).
+
+**Check truth**: grindstagesc's ladder leg seeds NOTHING now — a fresh shelf
+climbs every rung with ArrowUp ×n, which is the issue's own ask proved per
+rung. The rung-9 baseline failure was the CHECK's own missing seed: RUNGS[8]
+rode `teleport(undefined)` — `Object.assign(sim, undefined)` is a no-op, the
+rider never seeded, the grab2 gate never closed. The seed shape rung 3 rides
+(`{chal:2, railGrabCnt:2}` — same `grab2` counter) closes it; no sim bug, no
+quarantine. The phone leg must dismiss #8296's first-run controls sheet first
+(the sheet rides the lobby once on a fresh touch first run — one tap, and the
+tap is App's own skip; the memory law is proved on the leg's second page).

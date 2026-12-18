@@ -383,6 +383,7 @@ export function makeGame() {
             ring: false,                   // the Sovereign's ring worn — halves the damage taken
             wound: 0,                      // beats taken since the ring's last payment (0 | 1)
             deadT: 0,
+            landT: 0,                      // beats of the landing settle left (presentation only)
         },
         skeleton: {
             x: SKEL_X, y: GROUND_Y, facing: -1,
@@ -746,6 +747,7 @@ export function step(gs, input = {}) {
         if (p.stateT >= THROW_TICKS) { p.state = 'idle'; p.stateT = 0 }
     } else {
         // idle / walk / air / crouch — free to move, charge, jump or crouch
+        if (p.landT > 0) p.landT--
         // Mount the strip: grounded, within its x-range, the strip line close
         // enough to grab (STAIR_GRAB), and the UP EDGE — up is the intention,
         // pressed at the strip's foot. Walking right under the strip never
@@ -826,13 +828,13 @@ export function step(gs, input = {}) {
             // one-way ledge: land only from above, falling
             if (p.vy > 0 && p.y >= PLAT.y && p.y - p.vy <= PLAT.y + 1 && p.x >= PLAT.l - 2 && p.x <= PLAT.r + 2) {
                 p.y = PLAT.y; p.vy = 0; p.onGround = true
-                if (p.state === 'air') p.state = 'idle'
+                if (p.state === 'air') { p.state = 'idle'; p.landT = 6 }
             }
         } else if (gs.room === 1) {
             // the gallery: one-way, land only from above, falling
             if (p.vy > 0 && p.y >= GALLERY.y && p.y - p.vy <= GALLERY.y + 1 && p.x >= GALLERY.l - 2 && p.x <= GALLERY.r + 2) {
                 p.y = GALLERY.y; p.vy = 0; p.onGround = true
-                if (p.state === 'air') p.state = 'idle'
+                if (p.state === 'air') { p.state = 'idle'; p.landT = 6 }
             }
             // the head-bump law: rising under the gallery, the head may not
             // cross the gallery line. The stairs are the ONLY way up — this
@@ -852,7 +854,7 @@ export function step(gs, input = {}) {
                 }
             }
         }
-        if (p.y >= GROUND_Y) { p.y = GROUND_Y; p.vy = 0; p.onGround = true; if (p.state === 'air') p.state = 'idle' }
+        if (p.y >= GROUND_Y) { p.y = GROUND_Y; p.vy = 0; p.onGround = true; if (p.state === 'air') { p.state = 'idle'; p.landT = 6 } }
     } else {
         p.x += p.vx
         const onLedge = gs.room === 0
