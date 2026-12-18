@@ -15,7 +15,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT, NICHE, CLOCK_TICKS, CLOCK_REFUND, STOP_NICHE } from './sim.js'
+import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT, NICHE, CLOCK_TICKS, CLOCK_REFUND, APEX_CANDLE_SCORE, STOP_NICHE } from './sim.js'
 import { plan } from './planner.js'
 import { SFX, ROOM_BEDS } from './sounds.js'
 import { paintWorld, paintHud, text5, textWidth } from './art.js'
@@ -191,6 +191,17 @@ const WhipAndCandleGame = () => {
                     burst(c.x, c.y - 8, '#f0e6d2', 6)
                     shake = 6
                     say(s.room === 1 ? 'THE IRON CURSE BREAKS' : 'THE CURSE BREAKS', '#a058e0')
+                    if (audible) playSfx('candle')
+                } else if (e.t === 'apexcandle') {
+                    // the summit's vigil candles answer with their own language
+                    // (#8661): the dust rises where the candle stood — the top
+                    // holds three, so the event's own coordinates are the only
+                    // honest place to look — and the banner names the payout,
+                    // not a curse that broke halls below
+                    burst(e.x, e.y - 8, '#a058e0', 10)
+                    burst(e.x, e.y - 8, '#f0e6d2', 5)
+                    shake = 4
+                    say('THE VIGIL PAYS +' + APEX_CANDLE_SCORE, '#f8d070')
                     if (audible) playSfx('candle')
                 } else if (e.t === 'heart') {
                     burst(s.player.x, s.player.y - 14, '#f83600', 8)
