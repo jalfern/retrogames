@@ -771,7 +771,7 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
         const wx = 130 * i + 40
         const sx = Math.round(wx - camX)
         if (sx < -4 || sx > W + 4) continue
-        ctx.fillStyle = 'rgba(24,26,38,0.5)'
+        ctx.fillStyle = 'rgba(24,26,38,0.62)'
         for (let y = DEEP_TOP + 2; y < H; y += 10) {
             const wob = Math.round(R(Math.floor(wx / 10) + Math.floor(y / 10)) * 2) - 1
             ctx.fillRect(sx + wob, y, 1, 10)
@@ -786,12 +786,65 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
     // #5342: worn wheel-ruts — two faded tracks down the band with seeded wobble
     // and gaps, so the grey has a direction and a history at cabinet scale
     for (const ry of [DEEP_TOP + 22, DEEP_TOP + 62]) {
-        ctx.fillStyle = 'rgba(18,20,30,0.30)'
+        ctx.fillStyle = 'rgba(16,18,28,0.46)'
         for (let gx = 0; gx < W; gx += 2) {
             const wx = gx + camX
             if (R(Math.floor(wx / 24) + ry * 3) < 0.22) continue
             const wob = Math.round(R(Math.floor(wx / 6) + ry) * 2) - 1
             ctx.fillRect(gx, ry + wob, 2, 1)
+        }
+    }
+    // #8671: the crowd's worn lane — traffic and brawls polish the asphalt
+    // inside the depth band darker and mottled, so the dodge space reads as a
+    // trodden lane and the sheet outside it stays the cleaner stock. Seeded
+    // per world anchor, moonlight palette only: wear, never a painted line.
+    for (let gy = DEEP_TOP + 4; gy < DEEP_BOT - 2; gy += 2) {
+        for (let gx = 0; gx < W; gx += 6) {
+            const wx = Math.floor((gx + camX) / 6)
+            const r = R(wx * 17 + gy * 7)
+            if (r > 0.6) {
+                ctx.fillStyle = r > 0.85 ? 'rgba(12,14,22,0.30)' : 'rgba(16,18,28,0.18)'
+                ctx.fillRect(gx, gy, 4, 2)
+            }
+        }
+    }
+    // #8671: manhole discs — the street's own hardware: dark pixel circle,
+    // hatch bars, a moonlit rim on the top edge and a grounded shadow under
+    // the near lip. World-anchored, seeded per disc.
+    for (let i = 0; i < 3; i++) {
+        const wx = 260 * i + 170
+        const sx = Math.round(wx - camX)
+        if (sx < -20 || sx > W + 20) continue
+        const my = DEEP_TOP + 34 + Math.round(R(i * 11 + 5) * (DEEP_BOT - DEEP_TOP - 52))
+        ctx.fillStyle = 'rgba(8,10,16,0.5)'
+        ctx.fillRect(sx - 8, my + 6, 16, 2)
+        ctx.fillStyle = 'rgba(20,23,34,0.9)'
+        ctx.fillRect(sx - 7, my - 3, 14, 8)
+        ctx.fillRect(sx - 8, my - 2, 16, 6)
+        ctx.fillRect(sx - 6, my - 5, 12, 2)
+        ctx.fillRect(sx - 6, my + 5, 12, 2)
+        ctx.fillStyle = 'rgba(52,58,78,0.8)'
+        ctx.fillRect(sx - 5, my - 2, 10, 1)
+        ctx.fillRect(sx - 5, my + 1, 10, 1)
+        ctx.fillRect(sx - 1, my - 4, 1, 8)
+        ctx.fillStyle = 'rgba(120,128,156,0.55)'
+        ctx.fillRect(sx - 5, my - 5, 10, 1)
+        ctx.fillRect(sx - 7, my - 3, 3, 1)
+        ctx.fillRect(sx + 4, my - 3, 3, 1)
+    }
+    // #8671: hairline cracks — seeded jagged walks across the sheet with a
+    // branch tick, so the grey has a history at 1x instead of reading as one
+    // poured slab. World-anchored: the crack walks with the street.
+    for (let i = 0; i < 4; i++) {
+        let wx = 210 * i + 60 + Math.round(R(i * 23 + 9) * 80)
+        let wy = DEEP_TOP + 8 + Math.round(R(i * 19 + 4) * (H - DEEP_TOP - 24))
+        ctx.fillStyle = 'rgba(14,16,26,0.5)'
+        for (let s = 0; s < 22; s++) {
+            const sx = Math.round(wx - camX)
+            if (sx > -2 && sx < W + 2) ctx.fillRect(sx, wy, 1, 1)
+            wx += R(i * 31 + s) > 0.45 ? 1 : 0
+            wy += R(i * 37 + s * 2) > 0.66 ? 1 : (R(i * 41 + s) > 0.82 ? -1 : 0)
+            if (s === 9) { wx += 1; wy += 1 }
         }
     }
     // #5342: patch wear — resheeted asphalt drawn as thin faded strips with a
