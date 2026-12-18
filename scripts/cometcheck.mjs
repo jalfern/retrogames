@@ -1696,6 +1696,20 @@ selectorGate(await loadSelector())
     check('the cup badge is a thumb-sized pill below the chevrons, hittable, never stealing the selector row (#1737)',
         cbOk, cbWhy.join(' | '))
 
+    // #8440: square viewports re-lane the badge. The relayout square gate
+    // (1 <= aspect < 1.35) always sizes 256x176 at hs=1, where the shared
+    // footer band climbs to source row ~142 at the tightest measured window
+    // (440x420). The square opts seat the plate between the 0.695H prompt
+    // lane (bottom glyph row 121) and that footer line, clear of the chevron
+    // row (ends 112); landscape defaults stay byte-identical (gate above).
+    const sqB = SEL.cupBadgeGeom(256, 176, 1, { cy: Math.round(176 * 0.75), hh: 10 })
+    const sqPromptBottom = Math.round(176 * 0.695) - 1
+    const sqChevronBottom = Math.round(176 * 0.545) + 16
+    const sqLaneOk = sqB.cy - sqB.hh > sqPromptBottom && sqB.cy + sqB.hh <= 142 &&
+        sqB.cy - sqB.hh > sqChevronBottom && sqB.hw * 2 >= 48 && sqB.cx + sqB.hw <= 256
+    check('the square badge lane seats between the chevrons, the prompt and the footer band (#8440)', sqLaneOk,
+        `plate ${sqB.cy - sqB.hh}..${sqB.cy + sqB.hh - 1}, prompt bottom ${sqPromptBottom}, chevron bottom ${sqChevronBottom}, footer line 142`)
+
     // Source pins: the shell wires the pure rules into the loop; the sim cannot
     // see any of these, so the file pins are what keep them honest.
     const idxSrc = readFileSync(IDXJS, 'utf8')
@@ -1708,7 +1722,12 @@ selectorGate(await loadSelector())
     check('the panels guard their first third-of-a-second on both key and tap (#1737)',
         /st\.screen === 'cupbreak' \|\| st\.screen === 'cupfinal'/.test(idxSrc) && /st\.screen === 'cupbreak' && st\.endT > 20/.test(idxSrc))
     check('the badge and C arm the cup on the title (#1737)',
-        /KeyC'\) \{ toggleCup\(\); return \}/.test(idxSrc) && /cupBadgeHit\(cupBadgeGeom\(W, H, hs\), cx, cy\)/.test(idxSrc))
+        /KeyC'\) \{ toggleCup\(\); return \}/.test(idxSrc) && /cupBadgeHit\(badgeGeom\(\), cx, cy\)/.test(idxSrc))
+    check('the badge lane and the WATCH dock re-lane on square viewports only (#8440)',
+        /sqLanes = aspect >= 1 && aspect < 1\.35/.test(idxSrc) &&
+        /const badgeGeom = \(\) => cupBadgeGeom\(W, H, hs, sqLanes \? \{ cy: Math\.round\(H \* 0\.75\), hh: 10 \} : undefined\)/.test(idxSrc) &&
+        /const cb = badgeGeom\(\)/.test(idxSrc) &&
+        /left: 'calc\(0\.75rem \+ var\(--sal, 0px\)\)', bottom: 'calc\(2rem \+ var\(--sab, 0px\)\)'/.test(idxSrc))
 }
 
 // ---- #517: an off-road drift-dump teaches the zig-zag (Jon's call, 'a') ----
