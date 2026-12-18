@@ -201,6 +201,15 @@ if [[ "$NODE" == gpu3090 ]]; then
     fi
 fi
 
+# #8473: scratch discipline — this session's scratch lives ONLY under
+# $LOG_DIR/scratch/<node>/<stamp>/, and FORGE_SCRATCH names it for the session
+# and any tool it runs. Created after every skip gate above, so a skipped fire
+# leaves no folder behind. The warden prunes old folders daily
+# (scripts/lib/scratch-prune.mjs); scripts/scratchprunecheck.mjs proves it.
+SCRATCH="$LOG_DIR/scratch/$NODE/$STAMP"
+mkdir -p "$SCRATCH"
+export FORGE_SCRATCH="$SCRATCH"
+
 # #1614 oMLX key rotation: tap providers hold their own copy of the key; a
 # rotated source makes them stale and kills the session at the first request.
 # Re-sync before the model routing below (merge = install: the lib comes from

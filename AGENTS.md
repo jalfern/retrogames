@@ -67,6 +67,12 @@ lessons below keep games from shipping broken; they are not the goal.
    - Command output: pipe long output through `tail`/`head`/`grep`; never dump a whole log or build.
    - Screenshots for compare loops: 1280×720 at device scale 1. Open a reference image once per stage,
      not every pass. Use full resolution only when judging fine pixel detail (the art & fidelity rung).
+10. **Scratch lives in `$FORGE_SCRATCH`, nowhere else.** Every session's temp files go under
+    `/tmp/forge/scratch/<lane>/<session-start-time>/` — `forge.sh`/`forge-qa.sh` create the folder and
+    export `FORGE_SCRATCH` at start; a skipped fire leaves no folder. Multi-GB temp copies go in a trap
+    that deletes them. The warden prunes old scratch daily (`scripts/lib/scratch-prune.mjs`: dry-run
+    first, deletions by explicit path list only, never a symlink out of `/tmp/forge`, never a live lane
+    or an open file) — full rule in `scripts/LANES.md`, proof in `npm run scratchprunecheck` (#8473).
 
 History: `docs/qwen-run-2026-09-postmortem.md` explains why these rules exist.
 

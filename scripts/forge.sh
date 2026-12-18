@@ -80,6 +80,15 @@ if [[ "$SLOT" == a || "$SLOT" == b ]] && pgrep -f "opencode run.*QA MASTER on no
     exit 0
 fi
 
+# #8473: scratch discipline — this session's scratch lives ONLY under
+# $LOG_DIR/scratch/<slot>/<stamp>/, and FORGE_SCRATCH names it for the session
+# and any tool it runs. Created after every skip gate above, so a skipped fire
+# leaves no folder behind. The warden prunes old folders daily
+# (scripts/lib/scratch-prune.mjs); scripts/scratchprunecheck.mjs proves it.
+SCRATCH="$LOG_DIR/scratch/$SLOT/$STAMP"
+mkdir -p "$SCRATCH"
+export FORGE_SCRATCH="$SCRATCH"
+
 cd "$REPO" || exit 1
 
 # #907 backstop: a killed session can orphan headless Chrome under launchd.

@@ -70,6 +70,19 @@ MAY TAKE, never what it is.
   `.mutant-running` and refuses dirty starts, #2047/#2049): commit your work
   first, then run the suite and wait for its tally — never stage while it is
   live.
+- **Scratch belongs to `$FORGE_SCRATCH`.** Every session's temp files go under
+  `/tmp/forge/scratch/<lane>/<session-start-time>/` — `forge.sh` (forge slots) and
+  `forge-qa.sh` (QA nodes) create the folder and export `FORGE_SCRATCH` after their
+  skip gates, so a skipped fire leaves no folder; never write scratch anywhere else
+  (#8473: `/tmp` was a dumping ground). Multi-GB temp copies belong in a trap that
+  deletes them at session end. The warden prunes daily with
+  `scripts/lib/scratch-prune.mjs`: dry-run for the first week (a human flips deletion
+  on by touching `$LOG_DIR/scratch-prune-apply`), then deletions by explicit path list,
+  one folder at a time — a scratch folder dies only when it is ≥3 days old (newest mtime),
+  its lane is dead (pgrep), and nothing has it open (`lsof +D`); critic sheets/replays
+  keep the newest 20 plus anything <3 days, older only with a confirmed verdict in the
+  squad store; symlinks are refused, never followed out of `/tmp/forge`; anything
+  uncertain is kept and logged. `npm run scratchprunecheck` proves the whole rule.
 
 ## The one ladder (every lane draws from it — a lane takes the top item nobody else holds)
 
