@@ -593,6 +593,101 @@ export function park3ShadeAt(x, z) {
     return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
 }
 
+// #8727 — THE COMMONS: the fourth park, east of the quarry. The quarry's
+// edge (152) is the seam; its features end at 150 (the pit's east lip), so
+// the seam column pours flat 0 and the districts are continuous by
+// construction — the same law #7770 rode. The commons is the city's green
+// edge: a lawn where the other three parks pour concrete, a sunken garden
+// whose rim IS the flow line, a rounded berm the seat's roll crests, a
+// kicker that launches over the garden's west lip, and a poured granite
+// esplanade step along the south edge. Like the quarry it is terrain, not
+// steel: no rail id rides into RAILS (the #7816 dormancy law stands), and
+// the card that rides it commutes west to the plaza's steel for the crown —
+// the stage-6/#7770 pattern, honestly repeated. The kit and the people
+// (ambience.js COMMONS_KIT/COMMONS_WALKERS) carry the rest.
+export const PARK4 = {
+    key: 'the-commons',
+    name: 'THE COMMONS',
+    x0: 152, x1: 196, z0: -48, z1: 48,
+}
+
+// THE GARDEN: the plaza's bowl law (rounded, pow(1 - r2, 0.7)), elliptical
+// to the commons and SHALLOW (1.3 m — a sunken bed, not a pit): the rim is
+// the flow line, the reverts and the flow close on its transitions, and the
+// floor's cool darken is the y law's own (every bowl in the world ages the
+// same way). Dry ground — the water/ripple law is the plaza's (honest gap).
+export const GARDEN4 = { x: 180, z: 8, rx: 11, rz: 14, floor: -1.3 }
+
+// THE BERM: the inverse of the bowl law — a rounded crown 2.3 m up on the
+// west lawn. The seat's south roll crests it and the south face drops the
+// rider back to the flat between berm and garden: the commons' first
+// rise-and-fall, and the flow's warm-up before the garden's rims.
+export const BERM4 = { x: 163, z: -22, rx: 9, rz: 10, h: 2.3 }
+
+// THE KICKER: K3's law (a pow(ss, 2) wedge) facing the garden (+x) from the
+// west lawn — launch lane z 4..12 at the garden's waist, cresting at 168.8
+// a breath west of the rim (169 at the waist), so a rider who pops it
+// launches off the lawn, over the lip, and drops the far transition. The
+// wedge's zero grade at the west end is the roll-on; the crest's step-off
+// is the launch (K3's own character).
+export const KICKER4 = { x0: 163, x1: 168.8, z0: 4, z1: 12, h: 1.15 }
+
+// THE ESPLANADE STEP: poured granite along the south edge — a graded north
+// face (the roll-up from the lawn), a flat 0.9 m top, and a crisp south
+// face (the 0.25 m drop the esplanade answers with). A ledge line, a pop
+// lip and a manual rail-free edge — the commons' own stone.
+export const LEDGE4 = { x0: 154, x1: 194, z0: 40, z1: 42.5, h: 0.9 }
+
+/** The Commons' surface height at (x, z). Same laws as park3Height, a
+ *  different park: the garden's shallow bowl, the berm's rounded crown, the
+ *  kicker wedge and the esplanade step, everything else flat lawn. Pure and
+ *  deterministic like all four fields. */
+export function park4Height(x, z) {
+    let h = 0
+    // The garden — the plaza's rounded law, shallow and elliptical. The rim
+    // is the flow line: the pow curve rounds the lip so a fast rider rides
+    // the transitions instead of catching a step.
+    const g2 = ((x - GARDEN4.x) / GARDEN4.rx) ** 2 + ((z - GARDEN4.z) / GARDEN4.rz) ** 2
+    if (g2 < 1) h += GARDEN4.floor * Math.pow(1 - g2, 0.7)
+    // The berm — the same law inverted: a crown the roll crests and the
+    // south face drops off.
+    const m2 = ((x - BERM4.x) / BERM4.rx) ** 2 + ((z - BERM4.z) / BERM4.rz) ** 2
+    if (m2 < 1) h += BERM4.h * Math.pow(1 - m2, 0.7)
+    // The kicker — K3's law facing the garden (+x), west rim, z-flanks faded.
+    if (x > KICKER4.x0 && x < KICKER4.x1 + 0.001) {
+        h += KICKER4.h * Math.pow(ss(KICKER4.x0, KICKER4.x1 - 0.1, x), 2) * band(z, KICKER4.z0, KICKER4.z0 + 1.2, KICKER4.z1 - 1.2, KICKER4.z1)
+    }
+    // The esplanade step — graded north face, flat top, crisp south drop.
+    if (x > LEDGE4.x0 && x < LEDGE4.x1) {
+        const ex = band(x, LEDGE4.x0, LEDGE4.x0 + 2, LEDGE4.x1 - 2, LEDGE4.x1)
+        h += LEDGE4.h * ex * (ss(LEDGE4.z0 - 2.5, LEDGE4.z0, z) * (1 - ss(LEDGE4.z1, LEDGE4.z1 + 0.25, z)))
+    }
+    return h
+}
+
+/** The commons' gradient — park3GradAt's central-difference law on
+ *  park4Height. */
+export function park4GradAt(x, z) {
+    const e = 0.22
+    return {
+        gx: (park4Height(x + e, z) - park4Height(x - e, z)) / (2 * e),
+        gz: (park4Height(x, z + e) - park4Height(x, z - e)) / (2 * e),
+    }
+}
+
+/** The commons' baked shading — park3ShadeAt's ring-curvature law on
+ *  park4Height (VISUAL ONLY, the sim never sees it). */
+export function park4ShadeAt(x, z) {
+    const R = 1.7
+    let s = 0
+    for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4
+        s += park4Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
+    }
+    const conc = (s - 8 * park4Height(x, z)) / 8
+    return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
+}
+
 export function railAt(rail, t) {
     return {
         x: rail.ax + (rail.bx - rail.ax) * t,
@@ -1675,24 +1770,30 @@ export const MESH_STEP = 0.8
 // column keeps its node heights byte-identical: columns are added only at the
 // far east, and the seam column at PARK2.x1 still reads park2Height (its
 // features end there, flat 0 — the same height the quarry's apron pours).
-export const MESH_EAST = PARK3.x1
+// #8727 — THE COMMONS extends the same law again: MESH_EAST is the WORLD's
+// east edge (PARK4.x1), and the seam law gains its fourth field east of
+// PARK3.x1. Every district, quarry and plaza column keeps its node heights
+// byte-identical: columns are added only at the far east, and the seam
+// column at PARK3.x1 still reads park3Height (its features end at 150,
+// flat 0 — the same height the commons' lawn pours).
+export const MESH_EAST = PARK4.x1
 /** The ground the sim rides and the mesh draws — ONE law, one source (the
  *  slice-69 standing): the plaza's field west of the seam, the district's
- *  east of it, the quarry's east of the district's edge. Pure and
- *  deterministic like all three fields. */
+ *  east of it, the quarry's east of the district's edge, the commons' east
+ *  of the quarry's. Pure and deterministic like all four fields. */
 export function groundHeightAt(x, z) {
-    return x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
+    return x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
 }
 /** The gradient half of the same seam law — gradAt west, park2GradAt
- *  middle, park3GradAt east. */
+ *  second, park3GradAt third, park4GradAt east. */
 export function groundGradAt(x, z) {
-    return x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
+    return x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
 }
 /** The baked-shading half of the same seam law (VISUAL ONLY, like shadeAt):
- *  shadeAt west, park2ShadeAt middle, park3ShadeAt east — the quarry ages by
- *  its own curvature. */
+ *  shadeAt west, park2ShadeAt second, park3ShadeAt third, park4ShadeAt east
+ *  — the commons ages by its own curvature. */
 export function groundShadeAt(x, z) {
-    return x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
+    return x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
 }
 // #8161 — THE GATE opens: the district's own east edge is the east branch's
 // bound. The plaza's clamp (±BOUND = 48) sits inside the seam (52) — the
@@ -1715,6 +1816,14 @@ export const DISTRICT_SEAT = { x: 68, z: -27 }
 // construction, each park's cards dropping on their own ground.
 export const QUARRY_BOUND = PARK3.x1
 export const QUARRY_SEAT = { x: 130, z: -33 }
+// #8727 — THE COMMONS's gate: its own east edge is its bound, and its seat
+// is the north lawn's flat apron (west of the berm, north of the esplanade
+// walk), facing +z the same heading law all parks use — the rider rolls
+// south off the apron, crests the berm and drops into the flow between
+// berm and garden. The other three seats never move: byte-identical by
+// construction, each park's cards dropping on their own ground.
+export const COMMONS_BOUND = PARK4.x1
+export const COMMONS_SEAT = { x: 158, z: -34 }
 export function meshHeightAt(x, z) {
     // #8161 — the district grid: the same MESH_STEP lattice running east from
     // the seam column to MESH_EAST. Node heights come from groundHeightAt —

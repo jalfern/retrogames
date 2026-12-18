@@ -525,9 +525,13 @@ const DefenderGame = () => {
                 ctx.lineTo(off, viewHeight)
                 ctx.closePath()
                 const mass = ctx.createLinearGradient(0, 0, 0, viewHeight)
-                mass.addColorStop(0.55, '#121b2e')
-                mass.addColorStop(0.8, '#0a1120')
-                mass.addColorStop(1, '#04070d')
+                // #8743: the mass sat darker than the sky's horizon stops, so at
+                // 1x the crust read as a wireframe trace over a void — the
+                // original's ground is a solid body. Lifted a step above the
+                // horizon haze, still deepening with depth.
+                mass.addColorStop(0.55, '#1c2a44')
+                mass.addColorStop(0.8, '#121c30')
+                mass.addColorStop(1, '#070c16')
                 ctx.fillStyle = mass
                 ctx.fill()
                 ctx.save()
@@ -728,23 +732,58 @@ const DefenderGame = () => {
                 ctx.beginPath()
                 ctx.arc(3, 0, 2.5, 0, Math.PI * 2)
                 ctx.fill()
+                // #8752: the stern is machinery, not a point. An engine block
+                // gives the silhouette mass — the scale tell at 1x the bare
+                // arrow lacked — and its nozzle is where the plume speaks.
+                ctx.fillStyle = '#38445f'
+                ctx.strokeStyle = '#8fa3cc'
+                ctx.lineWidth = 1
+                ctx.beginPath()
+                ctx.moveTo(-12, -4.5); ctx.lineTo(-19, -2.5); ctx.lineTo(-19, 2.5); ctx.lineTo(-12, 4.5)
+                ctx.closePath()
+                ctx.fill()
+                ctx.stroke()
                 if (thrustFacing === p.facing && thrustFacing !== 0) {
-                    ctx.beginPath()
-                    ctx.moveTo(-18, 0)
-                    ctx.lineTo(-28 - (tickN % 3) * 3, 0)
-                    ctx.strokeStyle = tickN % 2 ? 'white' : 'gray'
-                    ctx.stroke()
-                } else {
-                    // #7954: idle engine shimmer — short (4px vs the 10-13px
-                    // thrust flare) and dim, so it never reads as "thrusting".
-                    const f = 0.35 + 0.25 * Math.sin(tickN * 0.3)
-                    ctx.strokeStyle = `rgba(150,200,255,${f.toFixed(2)})`
+                    // #8752: the plume is the speedometer — its core grows with
+                    // |vx| (the flight clamp is 8), and three layers (white-hot
+                    // core, blue body, cool halo) read thrust at a glance where
+                    // the old single white/gray flicker line did not.
+                    const sp = Math.min(1, Math.abs(p.vx) / 8)
+                    const L = 7 + sp * 13 + (tickN % 3)
+                    ctx.save()
+                    ctx.lineCap = 'round'
+                    ctx.shadowColor = 'rgba(120,190,255,0.9)'
+                    ctx.shadowBlur = 9
+                    ctx.strokeStyle = 'rgba(130,195,255,0.35)'
+                    ctx.lineWidth = 5
+                    ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(-20 - L, 0); ctx.stroke()
+                    ctx.strokeStyle = 'rgba(175,225,255,0.75)'
+                    ctx.lineWidth = 3
+                    ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(-20 - L * 0.72, 0); ctx.stroke()
+                    ctx.shadowBlur = 0
+                    ctx.strokeStyle = 'white'
                     ctx.lineWidth = 1.5
+                    ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(-20 - L * 0.45, 0); ctx.stroke()
+                    ctx.restore()
+                    // #8752: two faint streaks trail only at genuine speed —
+                    // motion read off the silhouette, not guessed from position.
+                    if (sp > 0.55) {
+                        ctx.strokeStyle = `rgba(200,225,255,${(0.15 + 0.3 * sp).toFixed(2)})`
+                        ctx.lineWidth = 1
+                        ctx.beginPath()
+                        ctx.moveTo(-24, -4); ctx.lineTo(-28 - 10 * sp, -4)
+                        ctx.moveTo(-24, 4); ctx.lineTo(-28 - 10 * sp, 4)
+                        ctx.stroke()
+                    }
+                } else {
+                    // #8752 idle: a pilot-light nozzle dot — the engine is lit
+                    // but quiet. The #7954 4px shimmer line read as a stub tail
+                    // on the hull; a dot reads as a machine at rest.
+                    const f = 0.4 + 0.25 * Math.sin(tickN * 0.3)
+                    ctx.fillStyle = `rgba(160,210,255,${f.toFixed(2)})`
                     ctx.beginPath()
-                    ctx.moveTo(-18, 0)
-                    ctx.lineTo(-22 - (tickN % 2), 0)
-                    ctx.stroke()
-                    ctx.lineWidth = 2
+                    ctx.arc(-20, 0, 1.8, 0, Math.PI * 2)
+                    ctx.fill()
                 }
                 ctx.restore()
                 if (sim.carrying !== null) {

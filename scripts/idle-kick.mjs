@@ -26,7 +26,7 @@ import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, flagshipStage, heldGames, qaIdleStage, parseRegistry, weakestStage, scoutStage, heldDirs, ownsGap } from './lib/idle.mjs'
+import { FLAGSHIPS, FLAGSHIP_DIRS, parseGaps, flagshipStage, heldGames, qaIdleStage, parseRegistry, weakestStage, scoutStage, heldDirs, ownsGap, ownedGapIds } from './lib/idle.mjs'
 import { parseSettled, settledState, listState } from './lib/settled.mjs'
 import { parseSquadsDir } from './lib/squads.mjs'
 
@@ -106,8 +106,8 @@ const qaMode = (process.argv[2] || '') === 'qa'
 const builderHeld = heldDirs(shelf, issues.filter((i) => i.labels.includes('building') || i.labels.includes('building-qa')))
 const stage = qaMode
     ? qaIdleStage({ issues, gapsByGame, settled, squadGames })
-    : flagshipStage({ gapsByGame, qaIssues, buildingQa, settled, squadGames })
-      || weakestStage({ games: shelf, qaIssues, heldDirs: builderHeld, settled, squadGames })
+    : flagshipStage({ gapsByGame, qaIssues, buildingQa, settled, squadGames, allIssues: issues })
+      || weakestStage({ games: shelf, qaIssues, heldDirs: builderHeld, settled, squadGames, allIssues: issues })
       // #7294: the written gap list is spent — scout instead of stopping.
       // Builder mode only (see the header): the QA path keeps its NONE.
       || scoutStage({ games: shelf, heldDirs: builderHeld, settled, scoutLog, squadGames })
@@ -127,15 +127,19 @@ const verdict = stage
     : 'NONE'
 if (!stage && settled.length) {
     const named = []
-    const unowned = (name, gaps) => (gaps || []).some((x) => !ownsGap(qaIssues, name, x))
+    // #8721: same id channel as the stages — the explanation must not name a
+    // gap the picker already saw owned by an open issue's `gap:` id.
+    const ownedIds = ownedGapIds(issues)
+    const unowned = (dir, name, gaps) => (gaps || []).some((x, i) => !ownsGap(qaIssues, name, x)
+        && !ownedIds.has(`${String(dir).toLowerCase()}#${i}`))
     for (const g of FLAGSHIPS) {
-        if (settledState(g, settled) && unowned(g, gapsByGame[g])) named.push(g)
+        if (settledState(g, settled) && unowned(FLAGSHIP_DIRS[g], g, gapsByGame[g])) named.push(g)
     }
     if (!qaMode) {
         const held = new Set(heldDirs(shelf, issues.filter((i) => i.labels.includes('building') || i.labels.includes('building-qa'))).map((d) => String(d).toLowerCase()))
         for (const g of shelf) {
             if (FLAGSHIPS.includes(g.label) || held.has(String(g.dir).toLowerCase())) continue
-            if (listState([g.label, g.dir], settled) && unowned(g.label || g.dir, g.gaps)) named.push(g.label || g.dir)
+            if (listState([g.label, g.dir], settled) && unowned(g.dir, g.label || g.dir, g.gaps)) named.push(g.label || g.dir)
         }
     }
     if (named.length) console.log(`DRY-SETTLED: ${named.join('; ')}`)

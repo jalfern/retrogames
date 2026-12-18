@@ -343,7 +343,7 @@ const MESSAGES = [
     'HOLD ◀/▶ THROUGH A SPIN — BIG AIRS COMMIT 360s AND BEYOND · RELEASE TO FREEZE IT',
     'CLEAN TRICKS CHARGE THE SPECIAL METER · REVERTS + MEGA AIRS COUNT DOUBLE · FULL = IT FIRES ON YOUR NEXT AIR — SCORE ×2',
     'THREE CHALLENGES TOUR THE PARK — GAP BIG AIR · 2 REVERTS · ROOF MEGA — EACH PAYS + A TOUR BONUS',
-    'TEN CARDS · THREE PARKS — EVERY CARD OPEN FROM THE START · CROWN A TOUR +1500',
+    'ELEVEN CARDS · FOUR PARKS — EVERY CARD OPEN FROM THE START · CROWN A TOUR +1500',
 ]
 
 // #3941 slice 169 — the trophy: a device that has crowned the top rung rides
@@ -706,9 +706,10 @@ const GrindCityGame = () => {
         const forcedLook = GLQ.get('look')
         let lookKeyNow = null
         const lookGrade = (idx) => {
-            // #7770 — the forced-key whitelist grows the quarry: the judge
-            // can still force any park's grade off the URL, one key per park.
-            const k = forcedLook === 'east' || forcedLook === 'quarry' || forcedLook === 'plaza'
+            // #7770 grew this whitelist for the quarry; #8727 grows it for
+            // the commons: the judge can still force any park's grade off the
+            // URL, one key per park.
+            const k = forcedLook === 'east' || forcedLook === 'quarry' || forcedLook === 'commons' || forcedLook === 'plaza'
                 ? forcedLook
                 : lookKeyForStage(STAGES[idx] ?? STAGES[0])
             if (k === lookKeyNow) return k
@@ -6222,7 +6223,7 @@ const GrindCityGame = () => {
                             on the title. */}
                         <div className="flex max-w-[94vw] flex-col items-center rounded-3xl border border-white/10 bg-black/50 px-2 py-5 backdrop-blur-[2px] sm:px-10 sm:py-6">
                         <div data-q="attract-title" className="text-6xl font-black italic tracking-tight text-[#ffd35e] drop-shadow-[0_4px_0_rgba(0,0,0,.9)]">GRIND CITY</div>
-                        <div className="mt-1 text-sm tracking-[0.5em] text-white/80">THREE PARKS · TEN LINES</div>
+                        <div className="mt-1 text-sm tracking-[0.5em] text-white/80">FOUR PARKS · ELEVEN LINES</div>
                         {best && (
                             <div className={`mt-3 max-w-[88vw] text-center text-sm font-bold tracking-[0.25em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${best.won ? 'text-[#ffd35e]' : 'text-white/85'}`}>
                                 {allTime ? 'ALL-TIME BEST LINE' : 'BEST LINE'} {best.score} PTS · {best.letters}/5{best.won ? ' ★ GOALS' : ''}
@@ -6338,7 +6339,7 @@ const GrindCityGame = () => {
                             The capstones are read off LADDER (the branch
                             crowns — never hardcoded indices) and wear a gold
                             edge + 👑; the seat fills gold. */}
-                        <div data-q="stage-grid-hint" className="mt-3 max-w-[92vw] text-center text-[10px] font-black tracking-[0.16em] text-white/70 drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">TEN CARDS · THREE PARKS — TAP A CARD TO PICK IT</div>
+                        <div data-q="stage-grid-hint" className="mt-3 max-w-[92vw] text-center text-[10px] font-black tracking-[0.16em] text-white/70 drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">ELEVEN CARDS · FOUR PARKS — TAP A CARD TO PICK IT</div>
                         <div data-q="stage-grid" className="mt-2 grid grid-cols-3 gap-1.5">
                             {STAGES.map((_, i) => {
                                 const cap = LADDER.some((b) => b.capstone === i)

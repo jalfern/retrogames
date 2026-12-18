@@ -16,6 +16,7 @@ export default function RotateHint() {
         typeof window !== 'undefined' && window.matchMedia?.('(orientation: portrait)').matches === true)
     const [wide, setWide] = useState(false)
     const [dismissed, setDismissed] = useState(false)
+    const [answered, setAnswered] = useState(false)
 
     useEffect(() => {
         if (typeof window === 'undefined' || !window.matchMedia) return
@@ -44,11 +45,26 @@ export default function RotateHint() {
         return () => { mq.removeEventListener('change', onMq); clearInterval(iv) }
     }, [])
 
+    // #8732: the card answers itself to the first tap-through. #1673 made it
+    // click-through so play taps never vanish under it — a tap that reaches
+    // the game is a tap that chose play over rotation, and the ask is for
+    // BEFORE play: a live run under an unanswered card flies blind (the scout's
+    // phone leg played a whole opening blind under it). The answer is recorded
+    // from MOUNT, not from when the card appears: the wide-canvas scan runs on
+    // a 500ms interval, so on a cold boot the card can land AFTER the player's
+    // first tap — and that tap already started the run. Recording from mount is
+    // what keeps the card an ask-before-play instead of a card-over-live-play.
+    // Rotation still clears it on its own and the dismiss button stays.
+    useEffect(() => {
+        const onDown = () => setAnswered(true)
+        window.addEventListener('pointerdown', onDown)
+        return () => window.removeEventListener('pointerdown', onDown)
+    }, [])
     // #1748: publish the hint state so attract screens can get out of its way —
     // the card lands dead-center, exactly where fixed-resolution titles put
     // their taglines (lemmings/myst/arena-archery text covered the dismiss
     // button). Games hide centered attract copy while this attribute is set.
-    const show = portrait && wide && !dismissed
+    const show = portrait && wide && !dismissed && !answered
     useEffect(() => {
         if (show) document.documentElement.dataset.rotateHint = '1'
         else delete document.documentElement.dataset.rotateHint

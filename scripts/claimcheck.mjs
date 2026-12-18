@@ -293,16 +293,21 @@ ok(fclaim.includes('^(QA|FORGE)') && fclaim.includes('labels[]=building'),
 ok(fclaim.includes(LIVE), 'forge-claim.sh measures the same liveness as qa-claim.sh (#3072)')
 ok(!fclaim.includes('(claimed|checkpoint)'), 'no word-only liveness regex in forge-claim.sh (#3072)')
 const wardenSrc = readFileSync(join(here, 'warden.sh'), 'utf8')
-ok(wardenSrc.includes(LIVE),
-  'warden.sh kick_slot measures the same liveness rule — three readers, one regex (#3072)')
+// #8724 defect 2: warden's holder program moved to scripts/lib/holder.jq —
+// ONE fragment shared by the kick path and the plan-time holder_live
+// prefetch. The "three readers, one regex" law (#3072) reads warden's seat
+// from the fragment; lanecheck F7 pins that warden actually invokes it.
+const holderSrc = readFileSync(join(here, 'lib', 'holder.jq'), 'utf8')
+ok(holderSrc.includes(LIVE),
+  'warden kick_slot measures the same liveness rule — three readers, one regex (#3072; warden seat = lib/holder.jq, #8724)')
 // #7173: a release FREES the item it names (LANES.md dead-claim law) — in all
 // three readers, or a released item stays un-claimable / un-kickable for 90 min.
 ok(claim.includes('$freed1') && claim.includes('$freed2'),
   'qa-claim.sh holder() has the #7173 release-frees branch')
 ok(fclaim.includes('$freed1') && fclaim.includes('$freed2'),
   'forge-claim.sh holder() has the same #7173 branch (#1258: one namespace, one answer)')
-ok(wardenSrc.includes('$freed1') && wardenSrc.includes('$freed2'),
-  'warden.sh kick_slot reads the #7173 branch too — a released item never trips target-held')
+ok(holderSrc.includes('$freed1') && holderSrc.includes('$freed2'),
+  'warden kick_slot reads the #7173 branch too — a released item never trips target-held (lib/holder.jq, #8724)')
 ok(wardenSrc.includes('target-held-live') && wardenSrc.includes('pgrep -f "$HPAT"') && wardenSrc.includes('lane_driven "$HDEV"'),
   'warden skip-kicks when a comment-stale holder is provably alive (session pgrep / pinned port) (#3072)')
 const forgeMd = readFileSync(join(here, 'LANES.md'), 'utf8')

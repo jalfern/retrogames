@@ -26,6 +26,7 @@
 
 import { settledState, listState, namesSettled } from './settled.mjs'
 import { squadMatch, issueSquadSlug, titleSquadSlug } from './squads.mjs'
+import { parseGapId } from './gapdedup.mjs'
 
 export const FLAGSHIPS = ['SSX', 'Emberwood', 'COMET DRIFT HD', 'Myst', 'DOUBLE DRAGON', 'R-TYPE']
 
@@ -175,6 +176,25 @@ export function ownsGap(qaIssues, game, gap, handleLen = 40) {
     })
 }
 
+// #8721: the MECHANICAL ownership channel. `gap: <Dir>#<n>` on its own body
+// line (the gapdedup id law) says "this issue owns that gap" even when the
+// issue's title is about something else and its labels sit outside
+// feedback/building-qa — #8624 owns `gap: CometDriftHD#0` while waiting on
+// Jon under `waiting-jon` + `lane:games`, invisible to the qaIssues filter,
+// and idle-kick still answered `KICK COMET DRIFT HD 0`. So the picker also
+// consults ids, against ALL open issues (the caller's full list), matched on
+// dir (case-insensitive, the parseGapId law) + index. Same safe direction as
+// ownsGap: ownership may only GROW — an id can suppress a kick, never
+// rekindle one (#3074). A missing/unparseable id owns nothing (fail open).
+export function ownedGapIds(issues = []) {
+    const ids = new Set()
+    for (const i of issues) {
+        const id = parseGapId(i.body)
+        if (id) ids.add(`${id.dirLc}#${id.index}`)
+    }
+    return ids
+}
+
 // Flagship names held by open `building-qa` issues — QA is inside those games
 // and the idle stage must never touch them. Derived live (#869: the warden
 // needs the same skip the FORGE playbook promises, from the issue list).
@@ -197,15 +217,20 @@ export function heldGames(buildingQaIssues) {
 // squadGames (#7557): squad slugs — a squad's game declines EVERY stage pick
 // for lanes outside the squad (the fence: no pick, no scout, no polish).
 // Returns { game, gap, index } or null (every gap owned => STOP is finally
-// legal — and so is dry-because-listed).
-export function flagshipStage({ gapsByGame = {}, qaIssues = [], buildingQa = [], settled = [], squadGames = [] } = {}) {
+// legal — and so is dry-because-listed). allIssues (#8721): the FULL open
+// issue list — the mechanical `gap:` id channel reads bodies regardless of
+// label, so the qaIssues filter must not hide an owner.
+export function flagshipStage({ gapsByGame = {}, qaIssues = [], buildingQa = [], settled = [], squadGames = [], allIssues = [] } = {}) {
     const held = new Set(buildingQa.map(norm))
+    const ownedIds = ownedGapIds(allIssues)
     for (const game of FLAGSHIPS) {
         if (held.has(norm(game))) continue
         if (settledState(game, settled)) continue // #7248: Jon's list declines it
         if (squadGames.some((s) => squadMatch({ label: game }, s))) continue // #7557: the squad owns it
         const gaps = gapsByGame[game] || []
+        const dirLc = String(FLAGSHIP_DIRS[game] || game).toLowerCase()
         for (let i = 0; i < gaps.length; i++) {
+            if (ownedIds.has(`${dirLc}#${i}`)) continue // #8721: an open issue's mechanical id owns this gap
             if (!ownsGap(qaIssues, game, gaps[i])) return { game, gap: gaps[i], index: i }
         }
     }
@@ -245,7 +270,9 @@ export function qaIdleStage({ issues = [], gapsByGame = {}, settled = [], squadG
     if (claimableFeedback) return null
     const qaIssues = issues.filter((i) => (lbl(i, 'feedback') || lbl(i, 'building-qa')) && !squadIssue(i))
     const held = heldGames(issues.filter((i) => lbl(i, 'building') || lbl(i, 'building-qa')))
-    return flagshipStage({ gapsByGame, qaIssues, buildingQa: held, settled, squadGames })
+    // #8721: the id channel reads the FULL list — an owner labeled
+    // waiting-jon/lane:games is exactly who the qaIssues filter hides.
+    return flagshipStage({ gapsByGame, qaIssues, buildingQa: held, settled, squadGames, allIssues: issues })
 }
 
 // ---- the never-dry rung (#1571) ----------------------------------------
@@ -331,8 +358,9 @@ const dirWords = (dir) => norm(String(dir).replace(/([a-z0-9])([A-Z])/g, '$1 $2'
 // the oldest UNOWNED README gap (gap null + index -1 when the game is only
 // named by feedback and its gap list is empty), or null when nothing on the
 // shelf is weak enough to matter (every score 0 — only then is STOP legal).
-export function weakestStage({ games = [], qaIssues = [], heldDirs = [], settled = [], squadGames = [] } = {}) {
+export function weakestStage({ games = [], qaIssues = [], heldDirs = [], settled = [], squadGames = [], allIssues = [] } = {}) {
     const held = new Set(heldDirs.map(norm))
+    const ownedIds = ownedGapIds(allIssues) // #8721: mechanical `gap:` ids own gaps, any labels
     let best = null
     for (const g of games) {
         if (held.has(norm(g.dir))) continue
@@ -350,10 +378,13 @@ export function weakestStage({ games = [], qaIssues = [], heldDirs = [], settled
         // parse (#4142 fix A), an issue that owned the gap by dir-form reference
         // (`art(ultima4)` in prose) must KEEP owning it. Ownership may only
         // grow — no suppressed gap rekindles (#3074 law).
-        const owned = (x) => ownsGap(qaIssues, name, x)
+        // #8721: + the mechanical channel — a `gap: <dir>#<n>` id line on any
+        // open issue owns that index, whatever the labels say.
+        const owned = (x, i) => ownsGap(qaIssues, name, x)
             || ownsGap(qaIssues, dirWords(g.dir), x)
             || ownsGap(qaIssues, g.dir, x)
-        const gaps = (g.gaps || []).filter((x) => !owned(x))
+            || ownedIds.has(`${String(g.dir).toLowerCase()}#${i}`)
+        const gaps = (g.gaps || []).filter((x, i) => !owned(x, i))
         // #4142: TWO naming channels, #4146: BOTH title-only. Prose names
         // (the registry label, a camel-split dir — "GrindCity" → "grind city")
         // and unsplit dir identifiers ("ultima1") name the game from its

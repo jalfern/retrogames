@@ -15067,6 +15067,95 @@ quarantine. The phone leg must dismiss #8296's first-run controls sheet first
 (the sheet rides the lobby once on a fresh touch first run — one tap, and the
 tap is App's own skip; the memory law is proved on the leg's second page).
 
+## THE COMMONS OPENS (#8727 — the levels axis: the fourth park and card 10, lane c)
+
+The world had three parks and a fence. #8727 kept the promise: THE COMMONS
+is the fourth — the east edge moves from x 152 to x 196 — and card 10
+(STAGE 11/11, THE COMMONS LINE) is the capstone that rides it. Two features
+ship: THE GARDEN and THE BERM, plus THE KICKER that flies over both and
+THE ESPLANADE the crown rides. The look carries the rest.
+
+- **THE LAND.** park.js grows PARK4 (x0 152, x1 196 — MESH_EAST follows it,
+  so the mesh grid extends generically and every plaza/district/quarry column
+  keeps its node heights byte-identical) and park4Height: GARDEN4 (the
+  plaza's rounded law again, shallow and elliptical: x 180, z 8, rx 11,
+  rz 14, floor −1.3 — the flow line the card's switch tricks ride), BERM4
+  (the same law inverted, a crown the roll crests: x 163, z −22, rx 9, rz
+  10, h 2.3), KICKER4 (K3's pow(ss, 2) wedge facing the garden, +x: the
+  lane z 4..12, climbing from x 163 to the launch face at 168.8, h 1.15)
+  and LEDGE4 (the esplanade step — graded north face, flat top, crisp south
+  drop: x 154..194 at z 40..42.5, h 0.9 — the crown's old steel). The seat
+  (COMMONS_SEAT 158, −34) drops at speed 3.0 heading +z like every seat
+  before it; COMMONS_BOUND = 196 is the sim's new clamp. The seam column
+  (x = 152) reads park3Height — at x = 152.0 the `> 152` test is false, so
+  the two districts are continuous by construction, not by a weld (the
+  quarry's own law, one grid east again).
+- **THE CARD.** STAGES[10]: time 45, the capstone. The card's gates are
+  rev3 → switch3 → grab2 — THE GREEN OPENS, switch ×3 (SWITCH ×3, 1800 pts,
+  FAKIE THE GREEN · 3 SWITCH TRICKS), then the crown on the esplanade.
+  switch3 is the established counter id (card 4's FAKIE TRIPLE rides it):
+  geography-free, provable, no new steel. The ladder's fourth branch names
+  the park and carries the capstone; the shelf, the lobby line, the crown
+  chip and every count string move to ELEVEN CARDS · FOUR PARKS.
+- **THE MEGA THAT IS NOT.** The first cut of the card asked for mega2 on
+  KICKER4. Measured: MEGA needs vy ≥ 7.09 (rise ≥ 1.90 = MEGA_RISE, with
+  G = 9.8·1.35); the ollie tops out at 4.6 + 0.16·speed (OLLIE_VY = 4.6),
+  and the wedge's climb drains the press — `s.speed -= G·slope·dt` on a
+  0.397 crest grade — so the lip press lands at vy ≈ 5.19 and a real lip
+  press in the sim rises 1.02 m (launchY 1.10, apex 2.12). A wall plant
+  needs slope ≥ 0.70 (PLANT_SLOPE); the crest is 0.397. The mega is the
+  plaza roof's verb, not this park's — the quarry README documented the
+  same trap on KICKER3. The card ships switch3 and the kicker stays what
+  it is: a step-off air over the green.
+- **THE PEOPLE.** COMMONS_WALKERS: five walkers on the south walk (z ≈ −42)
+  and the seat apron, seated exactly on park4Height, the reversal law
+  owned, wardrobe inside the same palette pins as every crowd before it
+  (SKIN_TONES / PANT_HUES / SHOE_HUES / HAIR_HUES / HAT_KINDS / HAT_HUES /
+  JACKET_HUES — grindcheck imports them and pins the Commons set against
+  them). ambience.js grows the generic `shuttlePose(w, i, t, heightAt)` so
+  the plaza's shuttle math is byte-identical and the Commons' walkers ride
+  one law with it.
+- **THE KIT.** Code-drawn (the GLB swap is an honest gap below, not a
+  silent one): the commons sign, the lamps, the benches, the pines. The
+  sign anchor moved (155, −38) → (161, −44) — the original sat inside the
+  seat's 6 m drop shoulder and the kit law (r² < 36) refused it; all 31
+  anchors pass after the move. No new rails: #7816's dormancy law stands
+  (steel that nobody rides is furniture, and furniture needs a reason).
+- **THE LOOK.** COMMONS_LOOK is the fourth climate: morning green — the
+  only green pour in the world (the concreteColor footprint chain carries
+  it like EAST/QUARRY before it), fog pulled back, the grade registry's
+  fourth key, lookKeyForStage += commons, the forced-look whitelist grown
+  with it. The green is the park's verb: what you ride is the lawn the
+  walkers walk on.
+- **THE PLATE THAT LIDDED THE EAST.** Found while proving the look: the
+  city floor frame (buildCity) butted a y = 0 plate over the park mesh with
+  its hole at the PLAZA's ±52 square — true since #8161 grew the mesh east
+  (the district and quarry "worked" only by luck: tan plate over tan
+  concrete, their bowls lidded), and fatal here: the commons' green pour
+  z-fought the plate into tan blotches at y = 0. The hole is now the park
+  mesh's own footprint rectangle (−RANGE..MESH_EAST, ±RANGE) and the outer
+  ring's east edge moves out with it (OX = MESH_EAST + 64); west/north/
+  south bytes are unchanged and the butt lines are flush (the terrain is
+  flat 0 on all four edges of the new hole). Measured after: commons lawn
+  continuous green from the seat to the clamp, quarry bowl and kit visible
+  and grounded, district apron grounded with its shadows, the x = 152 seam
+  reading quarry dust into commons green with no seam artifact.
+- **HONEST GAPS.** No steel of its own (#7816's dormancy stands — the card
+  rides counters, not rails); the garden is dry (a water law is another
+  park's promise, not this one's); the kit is code-drawn until the shelf's
+  library pass swaps it (docs/MODELS.md — look before you model); the mega
+  is rejected with measurement above, not deferred.
+- **THE PROOF.** grindcheck ALL GREEN (1488 PASS, 0 FAIL — every pin
+  repinned: the branch law `rev3,switch3,grab2`, the seat law, the kit
+  anchors, the people law, the seam four-way, the grade binding, the
+  forced-look and hint literals). The browser drive (15/15): fresh shelf
+  eleven rows, the hint and crown and lobby line wear the new counts, the
+  branch read names THE COMMONS · BRANCH 4 OF 4, the run rides stage 10,
+  the drop lands on the seat (x 158, z −33.1), the rider turns south off
+  the seat, reaches the south walk (z −41.0), rolls the green to the clamp
+  (maxX 196.0) staying on it (y 0.00 throughout), the lip press pops the
+  step-off air (rise 1.02) and the air carries over the garden, zero page
+  errors. eslint and the three scoped gates: 0 errors. Build green.
 ## The floor becomes a city (#8729, squad slice of #7803 — the look lane's spare)
 
 The city floor was one flat tone from the park's edge to the frame's rim: from
