@@ -2418,7 +2418,7 @@ const SSXGame = () => {
                     <WatchButton on={watching} />
                 </div>
             )}
-            <VirtualControls visible={play && !paused && TOUCH} secondAction={{ label: 'BST', code: 'ShiftLeft' }} />
+            <VirtualControls visible={play && !paused && TOUCH_PAD} secondAction={{ label: 'BST', code: 'ShiftLeft' }} />
         </div>
     )
 }
