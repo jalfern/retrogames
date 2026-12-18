@@ -82,7 +82,7 @@ DEPTH: lane=a work=#8542 peak=82690 compactions=6
 - Prod-verified: the deployed CometDriftHD chunk is byte-identical to a
   local build of the merge commit in all game code (entry-chunk import
   refs differ — a build-env artifact). Live URL commented on #8542;
-  labels cleaned (building -> shipped); polish pass filed as #8574
+  labels cleaned (building -> shipped); polish pass filed as #8572
   (three OPEN scout bullets are its list).
 - STATE rewritten (<150 lines), shift report pushed, depth recorded
   (--lane a --issue 8542), statepark park a, devstop. One ship.
