@@ -698,6 +698,50 @@ const run = (gs, inputFn, ticks) => {
             maxX <= WALL_R - 7, `max x ${maxX.toFixed(1)} (ceiling ${WALL_R - 7})`)
     }
 
+    // ── the wall law beyond the stagger (#8766 job 3): the death-fall is the
+    //    one documented exception — "the body drops as it lists" (#8708's
+    //    note) — so the corpse keeps the walk speed it died at (±0.9) for
+    //    DEAD_TICKS and may slide off the canvas by design. What must never
+    //    happen is stranding: in all six rooms the fall ends with a respawn
+    //    inside the band, and CONTINUE re-places the keeper inside the band
+    //    too. Worst case is both edges — the slide runs up to 90 px, so the
+    //    audit kills him at each clamp floor/ceiling and pins the landing ──
+    {
+        for (const r of [0, 1, 2, 3, 4, 5]) {
+            // the death-fall: killed at each band edge, the fall runs its
+            // DEAD_TICKS, and the respawn must land in the band, on the floor
+            let stranded = null
+            for (const edge of [{ x: WALL_L + 7, vx: -0.9 }, { x: WALL_R - 7, vx: 0.9 }]) {
+                const g = makeGame()
+                g.room = r
+                g.lives = 3
+                g.player.x = edge.x; g.player.y = GROUND_Y; g.player.onGround = true
+                g.player.state = 'dead'; g.player.deadT = 0
+                g.player.vx = edge.vx; g.player.vy = -3.2
+                g.player.inv = 9999                    // the corpse is the corpse — nothing re-hits it
+                for (let i = 0; i < 130; i++) { step(g, {}); g.events.length = 0 }
+                const p = g.player
+                const inBand = p.x >= WALL_L + 7 && p.x <= WALL_R - 7
+                if (!inBand || p.state === 'dead' || p.y !== GROUND_Y || !p.onGround) {
+                    stranded = `edge ${edge.x}: x ${p.x.toFixed(1)}, state ${p.state}, y ${p.y}, onGround ${p.onGround}`
+                }
+            }
+            ok(`room ${r}: the death-fall never strands the keeper — the respawn lands in the band`,
+                stranded === null, stranded ?? `respawns inside [${WALL_L + 7}, ${WALL_R - 7}]`)
+            // CONTINUE: the over-screen retry re-places him in the band too —
+            // every room's spawn constant sits inside the wall law
+            const gc = makeGame()
+            gc.room = r
+            gc.phase = 'lost'; gc.end = { reason: 'slain' }
+            const cont = continueRun(gc)
+            const p = gc.player
+            ok(`room ${r}: CONTINUE re-places the keeper inside the band`,
+                cont === true && p.x >= WALL_L + 7 && p.x <= WALL_R - 7 &&
+                p.y === GROUND_Y && p.onGround && p.state === 'idle',
+                `continued ${cont}, x ${p.x.toFixed(1)}, y ${p.y}, state ${p.state}`)
+        }
+    }
+
     // ── the pale light hardens on a beat count: no bite in the emerge's first
     //    seven beats, the bite arrives on the eighth ──
     {
