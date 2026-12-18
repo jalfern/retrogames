@@ -489,17 +489,31 @@ const Bob = () => {
                 return
             }
             if (e.snail) {
+                // #8737: the angry read was missing here — every other kind
+                // flashes a lighter body tone while angry (blinkA), the snail
+                // drew the same green head calm or hot, so a freed snail was
+                // indistinguishable from a calm one. Head + antenna now flash
+                // the hotter tone and a small anger spark rides above the
+                // shell, so the freed snail reads dangerous at a glance.
+                const headC = blinkA ? '#eaffb0' : '#8fe07f'
                 ctx.fillStyle = '#5a4a1e'
                 ctx.beginPath(); ctx.arc(e.x, e.y, 8, 0, Math.PI * 2); ctx.fill()
-                ctx.fillStyle = '#e0c878'
+                ctx.fillStyle = blinkA ? '#f2dfa0' : '#e0c878'
                 ctx.beginPath(); ctx.arc(e.x, e.y, 7, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#a8842f'
                 ctx.beginPath(); ctx.arc(e.x + 1, e.y, 4, 0, Math.PI * 2); ctx.fill()
-                ctx.fillStyle = '#8fe07f'
+                ctx.fillStyle = headC
                 ctx.fillRect(e.x + e.dir * 6 - 2, e.y + 2, 4, 4)
                 ctx.fillStyle = '#0b0b1c'
                 ctx.fillRect(e.x + e.dir * 6, e.y + 3, 1.4, 1.4)
-                ctx.strokeStyle = '#8fe07f'; ctx.beginPath(); ctx.moveTo(e.x + e.dir * 6, e.y + 1); ctx.lineTo(e.x + e.dir * 8, e.y - 3); ctx.stroke()
+                ctx.strokeStyle = headC; ctx.beginPath(); ctx.moveTo(e.x + e.dir * 6, e.y + 1); ctx.lineTo(e.x + e.dir * 8, e.y - 3); ctx.stroke()
+                if (e.angry) {
+                    ctx.fillStyle = '#ff6f4f'
+                    ctx.globalAlpha = 0.55 + 0.45 * ((gs.tick >> 3) % 2)
+                    ctx.fillRect(e.x - 1, e.y - 16, 2, 4)
+                    ctx.fillRect(e.x - 1, e.y - 10.5, 2, 1.6)
+                    ctx.globalAlpha = 1
+                }
                 return
             }
             if (e.kind === 'pulppul') {
