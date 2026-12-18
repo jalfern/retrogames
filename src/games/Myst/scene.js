@@ -7,8 +7,8 @@ import * as THREE from 'three'
 import { texNoise, texSky, texPages, PAL } from './textures.js'
 import { NODES } from './nodes.js'
 import { STAR_SHAPES, WHEEL_POINTS, WHEEL_RINGS, WHEEL_NOTCH } from './state.js'
-import { groundHeight } from './terrain.js'
-import { seaProfile, seaSwell, foamLine, FOAM_LAG, foamScale, SEA_EXTENT, SEA_VIEWS, glintFor, SEA_DEEP, deepTint, farSwell, cloudMirror, cloudTint, islesFor, landmarksFor, shipFloat, SHIP_ROCK } from './sea.js'
+import { groundHeight, coastBreak } from './terrain.js'
+import { seaProfile, seaSwell, foamLine, FOAM_LAG, foamScale, SEA_EXTENT, SEA_VIEWS, glintFor, SEA_DEEP, deepTint, farSwell, cloudMirror, cloudTint, islesFor, landmarksFor, shipFloat, SHIP_ROCK, shoreTint } from './sea.js'
 import { stormView, skyGain, seaGain, STORM } from './storm.js'
 import { FORGE, FORGE_SEATS, forgeBreath, forgeSparks, ventPuff } from './forge.js'
 import { CLOUD, CLOUD_SEATS, CLOUD_VIEWS, BOUNCE_TINT, cloudBounce, deckLight } from './cloudlight.js'
@@ -250,15 +250,33 @@ function dressSea(group, id, anim) {
         } })
       }
     }
+    // #8593 — the swell never runs over dry land: a per-vertex cap from the
+    // pure ground, so a crest over the pier's shelf or the coast points stays
+    // under the stone instead of filming it (open water keeps its full swell).
+    const caps = new Float32Array(pos.count)
+    for (let i = 0; i < pos.count; i++) {
+      const g = groundHeight(base[i * 3], -base[i * 3 + 1], id)
+      caps[i] = g > prof.water ? g - 0.05 - o.position.y : 1e9
+    }
     anim.push({ o, f: (t) => {
       if (o.material.map) o.material.map.offset.x = (t * prof.drift) % 1
       // near chop everywhere, long ground-swell where the water runs deep (farSwell is 0 at the shore)
-      for (let i = 0; i < pos.count; i++) pos.setZ(i, seaSwell(base[i * 3], -base[i * 3 + 1], t, id) + farSwell(base[i * 3], -base[i * 3 + 1], t, id))
+      for (let i = 0; i < pos.count; i++) {
+        let h = seaSwell(base[i * 3], -base[i * 3 + 1], t, id) + farSwell(base[i * 3], -base[i * 3 + 1], t, id)
+        if (h > caps[i]) h = caps[i]
+        pos.setZ(i, h)
+      }
       pos.needsUpdate = true
       o.geometry.computeVertexNormals() // the swell is geometry — let the sun catch its facets, not a matte sheet
     } })
   })
-  for (const [fx, fz, fi] of foamLine(id)) {
+  // #8593 — the foam line denser: the shore wash is what makes the waterline
+  // read as a coast and not as a cut — at step 2 / cap 64 the ring carried a
+  // sparse handful of puffs and the straight edge won; at step 1.5 / cap 200
+  // the wash runs unbroken along the broken coast. Every puff still satisfies
+  // foamAt > 0 at its own seat (the pure law is untouched; only the sampling
+  // density and the cap grew).
+  for (const [fx, fz, fi] of foamLine(id, 1.5, 200)) {
     const w = 1.7 * foamScale(fx, fz, id)
     const f = mesh(new THREE.PlaneGeometry(w, 0.9),
       new THREE.MeshBasicMaterial({ color: 0xeaf4ee, transparent: true, opacity: 0.25 + 0.35 * fi, fog: true }),
@@ -304,12 +322,22 @@ function dressSea(group, id, anim) {
     // #8500 — the sheet no longer ends in a straight cut: fade its rim to
     // nothing over the outer ring so the near grain hands over to the horizon
     // water gradually instead of meeting it at a seam line.
+    // #8593 — and the sheet no longer films DRY land: its swell crests rode a
+    // third of a unit above the pier's own shelf, a teal film over dry stone.
+    // The alpha now fades to nothing wherever the pure ground stands above the
+    // waterline, so the chop rides water only and the shore reads dry.
     const sa = new Float32Array(sp.count * 4)
+    const cs = Math.cos(sheet.rotation.z), sn = Math.sin(sheet.rotation.z)
     for (let i = 0; i < sp.count; i++) {
       const r = Math.hypot(sb[i * 3], sb[i * 3 + 1])
       const k = Math.min(1, Math.max(0, (r - 18) / 28))
+      let a = 1 - k * k * (3 - 2 * k)
+      const lx = sb[i * 3], ly = sb[i * 3 + 1]
+      const wx = lx * cs - ly * sn, wz = -(lx * sn + ly * cs)
+      const g = groundHeight(wx, wz, id)
+      const land = Math.max(0, Math.min(1, (g - prof.water - 0.12) / 0.5))
       sa[i * 4] = 1; sa[i * 4 + 1] = 1; sa[i * 4 + 2] = 1
-      sa[i * 4 + 3] = 1 - k * k * (3 - 2 * k)
+      sa[i * 4 + 3] = a * (1 - land)
     }
     sheet.geometry.setAttribute('color', new THREE.BufferAttribute(sa, 4))
     sheet.material.vertexColors = true
@@ -459,10 +487,25 @@ function terrainField(group, tex, view, opts = {}) {
   const geo = new THREE.PlaneGeometry(400, 400, 96, 96)
   geo.rotateX(-Math.PI / 2)
   const pos = geo.attributes.position
-  for (let i = 0; i < pos.count; i++) pos.setY(i, groundHeight(pos.getX(i), pos.getZ(i), view))
+  // #8593 — the drawn shore speaks for itself: the coast break swings the
+  // waterline in and out inside the shore band (zero inside every flat carve,
+  // so the beds stay level), and the wet tint ramps the rock into the Age's
+  // water family across the band — the boundary the old straight cut had
+  // becomes a gradient of points, inlets and wet stone. Draw-side only:
+  // groundHeight() never moves, so every pure law keeps its ground truth.
+  const col = new Float32Array(pos.count * 3)
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i)
+    const g = groundHeight(x, z, view)
+    pos.setY(i, g + coastBreak(x, z, view))
+    const c = shoreTint(view, g)
+    col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2]
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
   geo.computeVertexNormals()
   const t = mat(tex, opts)
   t.flatShading = true
+  t.vertexColors = true
   const p = new THREE.Mesh(geo, t)
   p.userData.noPick = true
   group.add(p)

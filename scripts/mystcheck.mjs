@@ -10,8 +10,8 @@ import { deriveCodes, safeWords, seedFromSearch, notebookSeed, storeSeed, loadSe
 import { EXPEDITION_KEY, serialize, loadExpedition, storeExpedition, clearExpedition } from '../src/games/Myst/save.js'
 import { MESSAGES, PRESS } from '../src/games/Myst/attract.js'
 import { plan, TONES, STONE_TONES, THAW_TONES, singTicks, swellCues, thunderCues, gullCues, ambCues, SKY_TUNE, BEDS, bedForSky, bedFor } from '../src/games/Myst/soundplan.js'
-import { domeHeight, SEL_CRESTS, DOME, AGE_GROUND, ISLAND_GROUND, ageHeight, groundHeight } from '../src/games/Myst/terrain.js'
-import { SEA_VIEWS, seaSwell, foamAt, foamLine, FOAM_BAND, FOAM_LAG, foamScale, SEA_EXTENT, glintFor, SEA_DEEP, DEEP_DARK, MIRROR_LIFT, deepTint, FAR_GAIN, farSwell, cloudMirror, cloudTint, SKY_CLOUD, MIRROR_RAMP, islesFor, ISL_LIMIT, landmarksFor, LANDMARK_LAW, shipFloat, SHIP_ROCK, SHIP_VIEWS } from '../src/games/Myst/sea.js'
+import { domeHeight, SEL_CRESTS, DOME, AGE_GROUND, ISLAND_GROUND, ageHeight, groundHeight, groundRaw, coastBreak, flatWeight, SHORE } from '../src/games/Myst/terrain.js'
+import { SEA_VIEWS, seaSwell, foamAt, foamLine, FOAM_BAND, FOAM_LAG, foamScale, SEA_EXTENT, glintFor, SEA_DEEP, DEEP_DARK, MIRROR_LIFT, deepTint, FAR_GAIN, farSwell, cloudMirror, cloudTint, SKY_CLOUD, MIRROR_RAMP, islesFor, ISL_LIMIT, landmarksFor, LANDMARK_LAW, shipFloat, SHIP_ROCK, SHIP_VIEWS, shoreTint } from '../src/games/Myst/sea.js'
 import { STORM, STORM_VIEWS, stormView, stormFlash, skyGain, seaGain } from '../src/games/Myst/storm.js'
 import { GEARS, GEAR_KEYS, GEAR_SLOTS, SEAT_TONES, seatWeight, gearHeld, gearSeated, seatedCount, galleryOpen, gearRows } from '../src/games/Myst/gears.js'
 import { PAL, SKIES } from '../src/games/Myst/textures.js'
@@ -1166,8 +1166,97 @@ console.log('MYST — the sea wears each Age (#838 item 2: per-Age water, swell,
     ok(/p\.userData\.isSea = true/.test(sc), 'sea planes mark themselves for dressing')
     ok(/dressSea\(g, id, anim\)/.test(sc), 'every view dresses its sea at build time')
     ok(/o\.material\.color\.setRGB\(prof\.color/.test(sc) && /seaSwell\(base\[i \* 3\], -base\[i \* 3 \+ 1\], t, id\)/.test(sc) &&
-       /foamLine\(id\)/.test(sc),
+       /foamLine\(id, 1\.5, 200\)/.test(sc),
       'dressSea colours, heaves and foams through sea.js — colour and swell live in the pure law, not the scene')
+  }
+}
+
+console.log('MYST — the shore is a broken line, not a cut (#8593: coast break, wet tint, dry chop)')
+{
+  // the break lives only in the shore band: ground seated off the water — the
+  // dock tufts, the balustrade, the puzzle beds — keeps its pure shape
+  let moved = 0, outOfBand = 0
+  for (const v of Object.keys(AGE_GROUND)) {
+    for (let x = -60; x <= 60; x += 3) for (let z = -60; z <= 60; z += 3) {
+      const cb = coastBreak(x, z, v)
+      if (cb !== 0) { moved++; if (Math.abs(groundHeight(x, z, v) - AGE_GROUND[v].water) >= SHORE.breakBand) outOfBand++ }
+    }
+  }
+  ok(moved > 200 && outOfBand === 0,
+    'the coast break only touches the shore band — nothing seated off the water moves', `${moved} seats moved, ${outOfBand} out of band`)
+  // the flat carves keep their level beds: the pier pad, the deck, the beach
+  ok(coastBreak(0, -20, 'stoneship') === 0 && coastBreak(0, -2, 'stoneDeck') === 0 && coastBreak(-14, 24, 'beach') === 0,
+    'the level beds never break — pier pad, deck and beach carves stay put')
+  ok(coastBreak(0, 60, 'stoneship') === 0 && coastBreak(6, 34, 'mechanical') === 0 && coastBreak(0, -50, 'cave') === 0,
+    'seabed, dry views and rooms carry no break at all')
+  // the drawn waterline is a broken line: around the pure coast ring the pure
+  // sculpt crosses the water once (a circle), the drawn shore crosses it many
+  // times — points and inlets, the read the 1993 coast has and the cut lacked
+  const SHORE_VIEWS = ['stoneship', 'stoneDeck', 'stoneObservatory', 'channelwood', 'chanChannels', 'chanWheel', 'chanObs', 'dock', 'cliffPath', 'beach']
+  let worstRing = 99
+  for (const v of SHORE_VIEWS) {
+    const c = (AGE_GROUND[v] || ISLAND_GROUND[v]).crest
+    const w = SEA_VIEWS[v].water
+    // find the pure coast radius: the crossing itself, fine-stepped — the ring
+    // must sit where the break's mask is strongest, and never ON an exact-zero
+    // sample (fp noise would flip its sign and fake crossings)
+    let r = null, prev = null
+    for (let t = 4; t <= 60; t += 0.25) {
+      const cur = groundRaw(c.x, c.z + t, v) - w
+      if (cur === 0) { r = t + 0.25; break }
+      if (prev !== null && prev > 0 && cur < 0) { r = t; break }
+      prev = cur
+    }
+    if (r === null) { ok(false, `${v}: its coast has a waterline to break`); continue }
+    const crossings = (useBreak) => {
+      let prev2 = null, n = 0
+      for (let a = 0; a < 96; a++) {
+        const th = a / 96 * Math.PI * 2
+        const x = c.x + Math.sin(th) * r, z = c.z + Math.cos(th) * r
+        const d = (useBreak ? groundHeight(x, z, v) + coastBreak(x, z, v) : groundRaw(x, z, v)) - w
+        if (Math.abs(d) < 1e-6) continue // on the water: neither side, carry prev
+        const s = d > 0 ? 1 : -1
+        if (prev2 !== null && s !== prev2) n++
+        prev2 = s
+      }
+      return n
+    }
+    const pure = crossings(false), drawn = crossings(true)
+    ok(pure === 0, `${v}: the pure waterline is one circle — the cut this stage replaces`, `${pure}`)
+    ok(drawn >= 6, `${v}: the drawn waterline breaks into points and inlets`, `${drawn} crossings`)
+    worstRing = Math.min(worstRing, drawn)
+  }
+  ok(worstRing >= 6, 'every coastal view wears a broken waterline', `worst ring ${worstRing}`)
+  // the wet tint: white inland, the Age's family at the waterline, monotone down
+  for (const v of SHORE_VIEWS) {
+    const w = SEA_VIEWS[v].water, col = SEA_VIEWS[v].color
+    const dry = shoreTint(v, w + SHORE.tintBand + 0.5)
+    ok(dry[0] === 1 && dry[1] === 1 && dry[2] === 1, `${v}: dry ground stays the texture's own colour`)
+    const at = shoreTint(v, w)
+    const order = (c) => col[0] >= col[1] && col[1] >= col[2] ? c[0] >= c[1] && c[1] >= c[2] : col[2] >= col[1] && col[1] >= col[0] ? c[2] >= c[1] && c[1] >= c[0] : c[1] >= c[0] && c[1] >= c[2]
+    ok(order(at) && at[0] < 1 && at[1] < 1 && at[2] < 1, `${v}: the waterline wears its own family, darkened to wet stone`)
+    let mono = true, prev = Infinity
+    for (let g = w + SHORE.tintBand; g >= w - SHORE.tintBand; g -= 0.2) {
+      const c = shoreTint(v, g)
+      const lum = c[0] + c[1] + c[2]
+      if (lum > prev + 1e-9) mono = false
+      prev = lum
+    }
+    ok(mono, `${v}: the wet ramp is monotone shore-to-sea — a gradient, not a step`)
+  }
+  ok(shoreTint('mechanical', 0)[0] === 1 && shoreTint('cave', 0)[0] === 1 && shoreTint('stoneship', NaN)[0] === 1,
+    'dry views and bad seats tint nothing — the ramp never bleeds into a room')
+  // the drawn sea stays under the drawn land: the chop sheet and the swell both
+  // yield to the ground (source pins — the mask and the cap are the laws)
+  {
+    const sc = readFileSync('src/games/Myst/scene.js', 'utf8')
+    ok(/const land = Math\.max\(0, Math\.min\(1, \(g - prof\.water - 0\.12\) \/ 0\.5\)\)/.test(sc) &&
+       /sa\[i \* 4 \+ 3\] = a \* \(1 - land\)/.test(sc),
+      'the chop sheet fades to nothing over dry land — no teal film on the pier')
+    ok(/if \(h > caps\[i\]\) h = caps\[i\]/.test(sc) && /const caps = new Float32Array\(pos\.count\)/.test(sc),
+      'the swell is capped under the ground — crests never run over the shore')
+    ok(/pos\.setY\(i, g \+ coastBreak\(x, z, view\)\)/.test(sc) && /t\.vertexColors = true/.test(sc),
+      'the field draws the broken coast with its wet tint')
   }
 }
 

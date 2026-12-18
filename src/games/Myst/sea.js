@@ -14,7 +14,7 @@
 // own sea level: foam exists on the coast only, never on dry ground, never on
 // open water.
 
-import { groundHeight, groundRaw, AGE_GROUND, ISLAND_GROUND } from './terrain.js'
+import { groundHeight, groundRaw, AGE_GROUND, ISLAND_GROUND, SHORE } from './terrain.js'
 
 // views items 1+3 sculpted a bed for: foam can only hug a measured coast.
 const HAS_GROUND = (view) => view === 'selenitic' || view === 'selSound' || !!AGE_GROUND[view] || !!ISLAND_GROUND[view]
@@ -155,6 +155,41 @@ export function deepTint(view, d) {
     return [v.color[0] * f, v.color[1] * f, v.color[2] * f]
   }
   return [v.color[0] * MIRROR_LIFT, v.color[1] * MIRROR_LIFT, v.color[2] * MIRROR_LIFT]
+}
+
+// #8593 — the wet-rock tint: the shore band's share of the water. The seam
+// read as a cut edge because dry slate met teal with nothing between them;
+// this is the gradient the boundary gets. `g` is the ground height at a seat:
+// past `SHORE.tintBand` above the water the vertex stays dry (white — the
+// texture's own colour), at the waterline the rock wears the Age's tint
+// darkened to wet stone, and below it the tint deepens toward the water's
+// family so the ramp hands over to the sea instead of stopping at the cut.
+// Monotone in `g` across the band; pure; mystcheck pins it.
+export function shoreTint(view, g) {
+  const v = SEA_VIEWS[view]
+  const w = v && v.water
+  if (!v || w === null || g === null || g === undefined || Number.isNaN(g)) return [1, 1, 1]
+  const above = g - w
+  if (above >= SHORE.tintBand) return [1, 1, 1]
+  if (above >= 0) {
+    // dry shore → waterline: white ramps down to the wet tint
+    const k = 1 - above / SHORE.tintBand
+    const wet = wetTint(v)
+    return [1 + (wet[0] - 1) * k, 1 + (wet[1] - 1) * k, 1 + (wet[2] - 1) * k]
+  }
+  // below the waterline: keep deepening into the water family
+  const k = Math.min(1, -above / SHORE.tintBand)
+  const wet = wetTint(v)
+  const deep = [v.color[0] * 0.35, v.color[1] * 0.35, v.color[2] * 0.35]
+  return [wet[0] + (deep[0] - wet[0]) * k, wet[1] + (deep[1] - wet[1]) * k, wet[2] + (deep[2] - wet[2]) * k]
+}
+
+// the Age's tint darkened to wet stone — the colour rock wears at the
+// waterline in the look page's own light. Uniform scale, never an offset:
+// an additive floor would skew a tight family (Channelwood's moss holds g
+// over b by 0.04 and an offset flips it), and the order IS the hue.
+function wetTint(v) {
+  return [v.color[0] * 0.45, v.color[1] * 0.45, v.color[2] * 0.45]
 }
 
 // Far ground-swell: long, slow, low-frequency waves the deep ocean rides that
