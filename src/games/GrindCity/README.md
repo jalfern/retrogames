@@ -15033,6 +15033,52 @@ splat). Slice 222 gives the verb a tell at that scale.
   is the presentation of the refusal (the line that never dies, drawn where a
   still can see it). Nothing about speed, score or the trade law moved; the
   five other personas' frames are byte-identical by the gate.
+## THE BUFFER joins the roster (#8764 — squad slice of the rider roster, lane mini)
+
+The goal (#7803) orders the work: levels first, then rails and grinding, then
+riders and boards — riders is the goal's third unstarted item, and this slice
+is it. Jon's words on the goal: *"This is just one level. There could be SO
+many levels, characters, boards, etc."* The roster grows to seven at the
+Linker pattern: a rider whose signature verb changes how the park rides.
+
+- **THE BUFFER — `sig: { biteKeep: 0.5 }`, `{ pop 1, roll 1.15, land 0.85 }`.**
+  The trade law holds across seven: the roster's unused one-up-one-down shape —
+  momentum above, landings rougher, pop untouched. The verb: every latch prices
+  the kept share on the slice-140/141/142 curve (steelToll → STOMP_KEEP, the
+  compress window); the BUFFER's one factor refuses HALF of whatever loss is
+  left — the factor is the share that SURVIVES, the Linker's shape spoken at
+  the steel. A bare latch on the plaza's standard pipe keeps 0.94 for everyone
+  else and 0.97 for the BUFFER; a fresh stomp on concrete keeps 0.97 and 0.985.
+  **Refusal only, never a gift**: the share stays < 1 on every steel, exit
+  never exceeds entry, the curve's literals and the `sq` wire never move, and
+  the manual rung stays the game's only exit kick. SAVE stays the helmet law.
+- **The sig rides ONE conditional key — the third.** `applyRider` grows
+  `biteKeep` only for a rider whose sig carries it (finite AND > 0): the
+  BUFFER's rig lands at 0.5, the six other personas' rigs carry NO such key at
+  all. `applyRig` copies the key under the same gate; no new top-level state
+  field, RUN_V stays 12. `biteKeepOf` is the junk-safe read at the latch's ONE
+  site — everything outside a finite (0, 1) reads 1, and the factor-1 path
+  hands the curve back BIT-FOR-BIT (the ternary's first arm), so every pinned
+  attract line, every frozen stream and the six other personas' bites never
+  moved a byte.
+- **The shelf speaks the sig.** The rider row carries ` · STEEL SLIDES` under
+  the stance's trade — and the sim fires `bite:refuse` at every BUFFER latch,
+  the verb's own tell on the trace (the event adds no sim state).
+- **The baseline** — the `bite` run is the recorder's cleanest A/B pair: the
+  `rail` run's OWN frozen v4 geometry (same seed, same pads — the planner RAIL
+  loop, the latch at 1069), `?rider=buffer` seating the rig on the harness
+  reset. The trace's vt column IS the refusal: the Buffer's latch keeps more
+  than the rail run's standard latch at the same tick.
+- **The pins** — grindcheck: the #8764 block (the biteKeepOf junk table, the
+  one-key roster law through applyRider + applyRig, and the three-bare-rig
+  drive on the frozen v4 stream — standard vs the key vs junk: the junk reads
+  the standard share bit-identically, the refusal widens the latch's vt, and
+  the tell fires only under the finite key). The slice-141/142 pins and
+  plants stand untouched — the curve line never moved; the two vt anchors were
+  re-grounded with reason (`kept` → `bite`, the same value for every rig
+  without the key). Prove-red: walk the factor arm to `kept` and the refusal
+  test reddens; drop the `biteF < 1` gate and the standard bites feed the tell.
+
 ## #8321 — the lobby lost its gate (stage-select slice)
 
 The hub tier (#7814's park choice) is **gone**: the lobby is ONE tier, nine

@@ -129,6 +129,9 @@ if (MUT) {
         // #6168 scout 2026-12-16: the column opens back into a ring — the
         // star stickers return to the water.
         sprayring: { file: 'src/games/TidalRush/art.js', from: 'const x = 32 + Math.cos(a) * (2.0 + d * 0.06)', to: 'const x = 32 + Math.cos(a) * d', note: 'the droplet column opens back into a ring — star stickers return' },
+        // #8760 — the roost stitch dies: the base goes back to one point per
+        // burst, the curtain un-knits into loose white ticks at chase distance.
+        roostplain: { file: 'src/games/TidalRush/art.js', from: 'const t = line > 0 ? (Math.random() - 0.5) * line : 0', to: 'const t = 0', note: 'the roost stitch rail dies — the fan un-knits back into point-burst ticks (#8564 bullet 2)' },
         balloonsize: { file: 'src/games/TidalRush/art.js', from: 'size: 0.30, transparent: true, opacity: 0.9', to: 'size: 0.42, transparent: true, opacity: 0.9', note: '#4569 pool size inflated back — near-camera orbs cover the shot' },
         // #5558: rain drops rasterise as square sprites again — the map comes
         // off and each point is an axis-aligned white square once more.
@@ -2565,6 +2568,84 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     const sizeM = artJs.match(/size:\s*([\d.]+),\s*transparent:\s*true,\s*opacity:\s*0\.9/)
     ok('#4569 pool size caps the orb (size ≤ 0.34 — the balloon shrink)',
         sizeM !== null && parseFloat(sizeM[1]) <= 0.34)
+}
+
+// #8760 — ROOST STITCH: the roost base leaves along a lateral segment (the
+// hull's contact rail) instead of one point, so consecutive bursts overlap
+// into a curtain — not loose white ticks at chase distance (#8564 bullet 2,
+// open since the 2026-12-17 scout, re-confirmed on all three surfaces by the
+// 2026-12-18 slot-e scout leg). The stitch is pool math: pinned by spread
+// (the stitched base spans its rail; the point base doesn't), by the cabinet
+// passing `line` at exactly the two water sites (the nose sheet stays pinned
+// to the event ring — the money moment keeps its single origin), and by the
+// census: the denser fans never evict a money droplet (#6301 item 4's law)
+// and the ambient ring keeps headroom at worst-case density.
+{
+    const { roostSpawn, spraySpawn, sprayStep, wakeSpray } = await import('../src/games/TidalRush/art.js')
+    // fixture pool (house idiom, #3342): plain arrays, no ev0 → all-ambient.
+    const mkPool = (n) => ({
+        pos: new Float32Array(n * 3), life: new Float32Array(n),
+        vel: new Float32Array(n * 3), wake: new Float32Array(n),
+        n, cursor: 0, arm: 1, evictWake: 0, evictMoney: 0,
+        geo: { attributes: { position: {} } }, // sprayStep's needsUpdate touch
+    })
+    // spread of the emission bases along the rail axis. Launch (0, -1) →
+    // rail = +x; project every live particle and take the span.
+    const railSpread = (opts) => {
+        const sp = mkPool(600)
+        for (let r = 0; r < 8; r++) roostSpawn(sp, 0, 0.2, 0, 0, -1, { count: 64, ...opts })
+        const xs = []
+        for (let i = 0; i < sp.n; i++) if (sp.life[i] > 0) xs.push(sp.pos[i * 3])
+        return Math.max(...xs) - Math.min(...xs)
+    }
+    ok('#8760 the stitched roost base spans its rail — a ≥ 1.0 m curtain root, not a point burst',
+        railSpread({ line: 1.2 }) >= 1.0)
+    ok('#8760 unstitched, the base is the old point jitter — ≤ 0.55 m across',
+        railSpread({}) <= 0.55)
+
+    // the cabinet stitches exactly the two water sites; the nose sheet (event
+    // ring) stays pinned.
+    const jsx8760 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'TidalRush', 'index.jsx'), 'utf8')
+    const sites = jsx8760.match(/roostSpawn\(spray,[\s\S]*?\}\)/g) || []
+    const stitched = sites.filter((s) => /line:\s*1\.[02]/.test(s))
+    ok('#8760 the sponson fan and transom roost stitch their bases; the nose sheet stays pinned',
+        sites.length === 3 && stitched.length === 2 &&
+            stitched.every((s) => /sideX|sternX/.test(s)) &&
+            sites.some((s) => /event: true/.test(s) && !/line:/.test(s)))
+
+    // census: the player hull's own planing pattern at worst-case density —
+    // hard carve + full-throttle transom + wake arms + climb + trough bite on
+    // their real cadences, 15 s of world time, plus the sparse money moments
+    // (landing slap + nose sheet every 5 s). The money ring must stay
+    // untouched (#6301 item 4) and the ambient ring must keep headroom.
+    const cs = mkPool(700)
+    cs.ev0 = 700 - Math.min(256, Math.max(128, 700 >> 2)) // 544 — the real reservation
+    cs.cursorE = cs.ev0
+    let peak = 0
+    for (let tick = 0; tick < 900; tick++) {
+        if (tick % 3 === 0) wakeSpray(cs, 0, 0.05, -2, 0, 1.8) // wake arms, ~60 km/h
+        if (tick % 3 === 0) roostSpawn(cs, 0, 0.18, -2, 0, -0.8, // transom roost, full throttle
+            { count: 7, speed: 5.5, lift: 3.6, cone: 0.7, life: 0.6, line: 1.2 })
+        if (tick % 2 === 0) roostSpawn(cs, 0.8, 0.22, 0, -0.9, -0.4, // sponson fan, hard carve
+            { count: 8, speed: 6.75, lift: 4.2, cone: 0.5, life: 0.55, line: 1.0 })
+        if (tick % 3 === 0) spraySpawn(cs, 0, 0.14, 1.8, 2, 0.75, 2.6, false, 0.45) // climb spray
+        if (tick % 3 === 0) spraySpawn(cs, 0, 0.12, 2.0, 3, 0.8, 2.8, false, 0.5) // trough bite
+        if (tick % 300 === 150) { // the money moment: landing slap + nose sheet
+            spraySpawn(cs, 0, 0.2, 0, 30, 3.4, 5.0, false, 0, true)
+            spraySpawn(cs, 0, 0.15, 0, 12, 0.45, 6.4, false, 0.85, true)
+            roostSpawn(cs, 0, 0.16, 1.6, 0, 1, { count: 10, speed: 4.5, lift: 3.4, cone: 0.45, life: 0.6, event: true })
+        }
+        sprayStep(cs, 1 / 60)
+        if (tick % 30 === 0) {
+            let live = 0
+            for (let i = 0; i < cs.ev0; i++) if (cs.life[i] > 0) live++
+            peak = Math.max(peak, live)
+        }
+    }
+    ok('#8760 census: the denser fans never evict a money droplet — evictMoney stays 0',
+        cs.evictMoney === 0)
+    ok('#8760 census: ambient headroom holds at worst-case density (peak < 420 of 544 slots)',
+        peak < 420)
 }
 
 // 6d. the two moments (#3351): launch POP and touchdown ABSORB — cosmetic

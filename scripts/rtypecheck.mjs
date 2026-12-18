@@ -2980,6 +2980,52 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
         stateHash(h1) === stateHash(h2), `${stateHash(h1)} vs ${stateHash(h2)}`)
 }
 
+// ------------------------------------------------- #8757 law set --------
+{ // the burn-out names itself: seat one's dark ride rings `seatdark` once —
+  // voice, spark and the blinking PILOT OUT word — while the wing carries.
+  // Solo and both-dark rides stay silent: the curtain falls, nobody to tell.
+    const quiet = (g) => { g.enemies.length = 0; g.bullets.length = 0; g.missiles.length = 0 }
+    const burnOut = (g) => {
+        quiet(g)
+        g.ship.inv = 0
+        g.lives = 0
+        g.ship.dead = true
+        g.dyingT = 1
+        g.events.length = 0
+        step(g, {})
+        const ev = g.events.splice(0)
+        for (let t = 0; t < 5; t++) { step(g, {}); ev.push(...g.events.splice(0)) } // the branch re-runs while the hull stays dead
+        return ev
+    }
+
+    const a = coopGame(11)
+    const evA = burnOut(a)
+    r.check('#8757 the dark seat speaks: seat one burns with the wing alive — seatdark rings once, the seat goes dark, the run goes on',
+        a.mode === 'play' && a.ship.out && evA.filter((e) => e === 'seatdark').length === 1,
+        `mode=${a.mode} p1out=${a.ship.out} seatdark=${evA.filter((e) => e === 'seatdark').length}`)
+
+    const b = coopGame(11)
+    b.wing = null // solo mirror: the same burn-out has nobody to tell
+    const evB = burnOut(b)
+    r.check('#8757 solo silence: no wing means no seatdark — the curtain falls in silence, S1–S3 untouched',
+        b.mode === 'gameover' && !evB.includes('seatdark') && b.ship.out,
+        `mode=${b.mode} seatdark=${evB.includes('seatdark')}`)
+
+    const c = coopGame(11)
+    c.wing.out = true // the wing already dark: nobody carries, nobody told
+    const evC = burnOut(c)
+    r.check('#8757 the both-dark ride stays silent: wing already out — no seatdark, the curtain still falls',
+        c.mode === 'gameover' && !evC.includes('seatdark'),
+        `mode=${c.mode} seatdark=${evC.includes('seatdark')}`)
+
+    const d = coopGame(11)
+    d.wing.lives = 0; d.wing.out = false; d.wing.dead = true; d.wing.dyingT = 999 // wing mid-death: not yet carrying
+    const evD = burnOut(d)
+    r.check('#8757 a wing that cannot carry is not told: wing burning out too — silence, the curtain is coming',
+        !evD.includes('seatdark'),
+        `seatdark=${evD.includes('seatdark')} mode=${d.mode}`)
+}
+
 // --------------------------------------------------------- art laws (#4060) ---
 // The QA polish pass leaves three presentation promises behind. The pixel proof
 // runs in the browser leg at the end; these static laws keep the promises
@@ -2989,6 +3035,18 @@ const sprSlice = (src, from, to) => src.slice(src.indexOf(from), src.indexOf(to)
 const larvaTones = (src) => tones(sprSlice(src, 'larva: [0, 1]', '    pod: [0, 1]'))
 const podTones = (src) => tones(sprSlice(src, '    pod: [0, 1]', 'missile: [0, 1]'))
 const shipTones = (src) => tones(sprSlice(src, '    ship: [0, 1]', 'larva: [0, 1]'))
+{ // #8757 the frame keeps its side of the promise: the word over the empty
+  // lives line, the voice in the seat table, the spark at the wreck
+    const artSrc8757 = readFileSync(ART, 'utf8')
+    const jsxSrc8757 = readFileSync(SHELL, 'utf8')
+    const hud8757 = sprSlice(artSrc8757, 'export function drawHud', 'export function drawBanner')
+    r.check('#8757 the HUD says it: PILOT OUT blinks over the lives line while seat one is out and the wing flies, and yields to PILOT IN on the return',
+        /drawText\(ctx, 'PILOT OUT', 8, H - 7/.test(hud8757) && /gs\.ship\.out && gs\.wing && !gs\.wing\.out && gs\.wing\.lives > 0/.test(hud8757),
+        `word=${/PILOT OUT/.test(hud8757)} cond=${/gs\.ship\.out && gs\.wing && !gs\.wing\.out/.test(hud8757)}`)
+    r.check('#8757 the seat table speaks: seatdark rings its own lower, longer slide — not the wing report',
+        /seatdark: \(\) => \{ audioController\.playSweep\(260, 30, 0\.9/.test(jsxSrc8757) && /ev === 'seatdark'/.test(jsxSrc8757),
+        `voice=${/seatdark: \(\)/.test(jsxSrc8757)} spark=${/ev === 'seatdark'/.test(jsxSrc8757)}`)
+}
 const cardWired = (src, jsx) =>
     /export function drawAttractPanel/.test(src) &&
     /ctx\.fillRect\(0, BAND\.top, W, BAND\.bot - BAND\.top \+ 1\)/.test(src) &&
