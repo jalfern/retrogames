@@ -288,6 +288,26 @@ const IceGame = () => {
                             if (R) { ctx.fillRect(px + CELL - 4, py + n2, 2, 1); ctx.fillRect(px + CELL - 3, py + n1, 1, 2) }
                             if (U) { ctx.fillRect(px + n1, py + 2, 1, 2); ctx.fillRect(px + n2, py + 2, 2, 1) }
                             if (D) { ctx.fillRect(px + n2, py + CELL - 4, 2, 1); ctx.fillRect(px + n1, py + CELL - 3, 1, 2) }
+                        } else if (y > 0 && gs.grid[(y - 1) * W + x] === ICE) {
+                            // #8692: the air corridor under the massif read as open
+                            // sky — stars and the far ridge showed through the passage
+                            // the climbers walk, so the mountain floated over a void.
+                            // The roofed stretch now wears its own dark: an overhang
+                            // shadow over the background, a faint cool lip on the ice
+                            // edge above, and a seeded icicle drip from the ceiling.
+                            // Authored passage only — punched shaft cells keep their
+                            // cut marks, and the open flanks stay moonlit ground.
+                            ctx.fillStyle = "rgba(7,11,32,0.52)"
+                            ctx.fillRect(px, py, CELL, CELL)
+                            ctx.fillStyle = "rgba(158,200,250,0.30)"
+                            ctx.fillRect(px, py, CELL, 2)
+                            const cs2 = ((x * 31 + y * 17) % 53) / 53
+                            const dl = 3 + Math.floor(cs2 * 4)
+                            const dx2 = 3 + Math.floor(cs2 * (CELL - 8))
+                            ctx.fillStyle = "rgba(190,215,250,0.45)"
+                            ctx.fillRect(px + dx2, py + 2, 2, dl)
+                            ctx.fillStyle = "rgba(234,246,255,0.6)"
+                            ctx.fillRect(px + dx2, py + 2 + dl, 2, 1)
                         }
                         continue
                     }
