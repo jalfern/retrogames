@@ -1001,12 +1001,16 @@ export default function ShortOrderShout() {
             const stepCooks = () => {
                 for (const c of g.cooks) {
                     let a = hud.walk[c.seat]
-                    if (!a) a = hud.walk[c.seat] = { x: c.x, y: c.y, face: c.face, turn: 0, moving: false }
+                    if (!a) a = hud.walk[c.seat] = { x: c.x, y: c.y, face: c.face, turn: 0, moving: false, still: 99 }
                     const ddx = c.x - a.x, ddy = c.y - a.y
                     a.moving = Math.abs(ddx) + Math.abs(ddy) > 0.04
                     a.x += ddx * 0.34; a.y += ddy * 0.34
                     if (a.face !== c.face) { a.turn = 5; a.face = c.face }
                     if (a.turn > 0) a.turn--
+                    // #8683: ticks since the last step — drives the apron-hem
+                    // settle beat (ART.md Rule 2: the cloth settles after the
+                    // motion ends), then hands back to the idle pose
+                    a.still = a.moving ? 0 : a.still + 1
                 }
             }
             const paintCooks = () => {
@@ -1014,8 +1018,13 @@ export default function ShortOrderShout() {
                     const a = hud.walk[c.seat]
                     const moving = a.moving
                     const px = KITCHEN_X + a.x * TILE, py = KITCHEN_Y + a.y * TILE - 6 - (moving ? (((t >> 2) + c.seat) % 2) : 0)
+                    // #8683: walk cycle while stepping, then the apron-hem
+                    // settle beat (swing + crouch, rest) once the cook stops —
+                    // the trailing element Rule 2 asks for on a watched hero
                     const frame = moving ? (Math.floor(t / 4) + c.seat) % 4 : 0
-                    const img = S.cook[c.seat % 4][frame]
+                    const img = moving ? S.cook[c.seat % 4][frame]
+                        : a.still <= 12 ? S.cookSettle[c.seat % 4][a.still < 6 ? 0 : 1]
+                            : S.cook[c.seat % 4][0]
                     const sq = a.turn > 0 ? 0.82 : 1
                     // grounded shadow on the tile ground, outside the bob so the
                     // cook reads as standing ON the floor (#7662 gap #1)

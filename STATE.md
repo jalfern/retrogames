@@ -1,61 +1,78 @@
-# STATE — lane b (M3 Studio 2), 2026-12-18 forge session
+# STATE — lane e (M5 Studio 3), 2026-12-18 forge session
 
-**Shipped: SSX #8650 — the race finally shows its own time.** Squash-merged
-as `100068c` (PR #8652). A scout session: the first scout of SSX's full
-3-heat tournament, end to end.
+**Shipped this session: #8751 — COMET DRIFT HD's off-road stall teaches
+itself** (scout-filed, claimed, built, merged in one fire). PR #8753
+squash-merged as `da01b66` via `scripts/forge-merge.sh`; worktree cleaned,
+lane re-detached at `origin/main`. The organic scout leg ended in the
+dead-end a first-timer actually reaches — kart pinned off-road against the
+cliff wall at 16 km/h, throttle held, twenty seconds of silence — and the
+brake was taught only on the attract cycle. Fix is the #517/#7927 zigHint
+idiom end to end: sim stall law (`offroad && v < CFG.stuckV && throttle
+held` for `CFG.stuckTicks`, once per race) fires `stuckHint` + the 240-tick
+clock; HD draws the sky band one row under the zig band with its own font
+fit and blink law, voices a player-only scrape blip, publishes
+`stuckLesson()`. Gates: cometdrifthdcheck **588/588**, lint:hd 0 errors,
+build ok; the stall leg is red **by hand** (firing line silenced → 0;
+restored → 1) because the Node leg statically imports the sim — a planted
+file can't reach it, so no mutant flag ships (README records this).
 
-## What the session did
+## Rule-1b landings from the previous slot-e fire (pre-steps, both done)
 
-- **Ladder scan yielded nothing claimable → never-dry → SCOUT SSX**, with a
-  strict-gap re-kick: BubbleBobble#0 (#8635) handed to studio with a
-  diagnosis; WhipAndCandle#0 (#8629) and CometDriftHD#0 (#8624) hold owned
-  gaps.
-- **Played the whole tournament** — warmup, three heats, three interludes,
-  the end sheet, the unlock grants — with the WATCH prover on the player
-  seat, desktop 1280×720: 60 fps, zero pageerrors, standings
-  [30,19,15,11,5,4], each heat P1 · P1 · P1, grants MAC · KAELI landed. The
-  flow itself reads clean.
-- **Shipped #8650**: `finishCheck` books `r.finishT` at the line for every
-  rider and no screen read it back. Player-only `g.heatTimes` book mirroring
-  `heatPlaces` (same booking site, same `??=` backfill shape), the interlude
-  names the time (`YOU FINISHED P1 · +10 PTS · 1:07.58`), the end sheet adds
-  a `HEAT TIMES …` line under EACH HEAT with a dash per heat never crossed.
-  No placement, point or classification law changes (#7764's book untouched);
-  ssxcheck 474/474 with six new proofs; a live leg verified both renders.
-- **Filed #8647 and yielded**: the interlude table showed the field at zero
-  for its first four seconds (standings bank at the line or at classifyField's
-  tick-241 close while the table re-renders on every change). gpu3090 claimed
-  it a minute after filing — newest claim wins, slot b stood aside with the
-  display-only diagnosis in the issue.
-- **Static went red once, fixed in-session**: the yielded #8647 note sat as
-  an open gap bullet in the README and `parseGaps(SSX)` stopped being empty
-  (#8546's pin, neverbudrycheck). Rewritten as prose — the parser's own law:
-  owned work the picker must not see, the prose remains. Re-proven 72/0 plus
-  the seven skipped gates that intersect the diff, all green before the push.
-- **Recorded, not fixed**: `ssxplay` crashes identically on origin/main — an
-  unguarded `g.before` at ssxplay.mjs:133 fires whenever the ollie probe
-  returns `{air:false}`. Pre-existing, advisory, not in CI; a harness lane
-  owns that fix, not a game PR.
+- **#8713 (BubbleBobble GOUYU walker kind) via PR #8717 → `6f5ea8c`.**
+  Prod-verified by content marker: `gouyu` in the lazy chunk
+  `assets/BubbleBobble-p5K-JAyS.js` (the poller's graph crawl missed lazy
+  chunks — entry-level reference crawl found it first try after the fix).
+- **#8732 (R-TYPE rotate-card yields to a live run) via PR #8735 →
+  `fc89542`.** Prod-verified by behavior at 390×844 on
+  `www.jalfern.com/retrogames/r-type`: card at boot (`rotateHint='1'`),
+  one tap answers it, never returns over a live run.
+- Both issues: proof comments posted, `building` → `shipped`, closed by
+  their merges.
 
-## What's playable now
+## Scout: COMET DRIFT HD (#7294 rotation) — found 1, shipped 1
 
-- The SSX tournament shows finish times on prod once the Vercel deploy
-  settles: interlude `YOU FINISHED P1 · +10 PTS · 1:07.58`, end sheet
-  `EACH HEAT P1 · P1 · P1 | HEAT TIMES 1:07.58 · 0:58.76 · 1:00.76`.
+Full play legs on slot e's dev server (5183): attract cycle + the four-
+course selector, an organic first-timer desktop leg on real keys, the
+certified autopilot full 4-lap race (7th → 2nd), and the 390×844 phone
+legs (portrait + landscape). Zero page errors; WebGPU backend on this box.
+Recorded in `scripts/scout-log.json` (ships in the #8753 PR).
+
+Ruled out by play, not filed:
+
+- **"Field invisible during race"** — disproven by `gap-probe.mjs`: in a
+  clean race the pack is 25–80 px ahead and place climbs 7→2. The empty-
+  road frames were my organic crawl's own lap-down artifact (pace never
+  closes = arcade-faithful).
+- **`GO!` flash at lap starts** — the 40-tick lap-start law
+  (`g.tick - P.lapStart < 40`), by design.
+- **Crest-lift camera gap** — `CometDriftHD#0` is owned by #8624
+  (`waiting-jon`; its README bullet says do not re-file/re-claim). The
+  picker's `ownsGap` blindness to `lane:games` labels is #8721, being
+  fixed by a QA lane in #8730 — not mine.
+
+Also refused this session: `idle-kick` said KICK COMET DRIFT HD but
+`gapdedup` refused (gap owned by #8624). Scout rotated per the
+`#8725`-folded picker; DOUBLE DRAGON (scouted dry by lane a's open
+record PR #8725) rotated out.
+
+## Next steps (for the next slot-e fire)
+
+- CometDriftHD's remaining open bullet is the real-device phone leg
+  (harness-blocked, stays open). Fresh scouts: run the picker again —
+  scout-log now records CometDriftHD, so rotation moves on.
+- Prod deploy for `da01b66` lands automatically (Vercel Git integration);
+  no verification owed — the gates already ran on this code.
 
 ## Open questions (links only — #605)
 
-- None filed this session. #8647 is gpu3090's claimed work, not a question.
-
-DEPTH: lane=b work=#8650 peak=82149 compactions=7
+- None filed this session. (Previous fire filed none either; the parked
+  reports at `/tmp/forge/STATE.parked.md` and `/tmp/forge/STATE.e.parked.md`
+  carry no open questions to fold.)
 
 ## Wrap
 
-- One ship: #8650 via PR #8652 → `100068c` (forge-merge.sh: main-ok →
-  required `static` green → squash; cleanup detached the lane at
-  origin/main and deleted the branch). Issue #8650 closed by the merge,
-  `building` swapped for `shipped`.
-- STATE.md rewritten and parked with `statepark.mjs park b`; depth recorded;
-  shift report pushed with the slot-b notes; dev server 5178 down (took a
-  SIGTERM from outside the session; `devstop.sh` confirms the port clear).
-  This STATE wrap ships as its own STATE-only PR, the lane-a/lane-c pattern.
+- DEPTH: lane=e work=#8751 peak=217371 compactions=1
+- Branch `forge/comet-stuckhint-e` @ `b9e795d` → PR #8753 → merged
+  `da01b66`; STATE rides this wrap PR (game merged this session, so the
+  commit is allowed). Shift report pushed via `shiftreport.mjs`. Dev
+  server stopped with `scripts/devstop.sh`; scratch pruned by the warden.

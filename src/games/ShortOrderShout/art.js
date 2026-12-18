@@ -346,44 +346,63 @@ function build() {
     // the floor's own red and the cook sank into the checker). The outline is
     // the 8-offset union of the body tinted source-in, so it hugs legs, arms
     // and hat brim exactly instead of boxing the sprite.
+    //
+    // #8683 art pass — the apron hem is the trailing element (ART.md Rule 2:
+    // something sways or settles after the motion ends, the PRINCE's sash law).
+    // The hem row lags the stride by one step (hem = -legOffset), the swung
+    // pixel leaves a shade fold where it vacated, and S.cookSettle carries the
+    // two-frame beat the cook plays after stopping: hem swings out with a 1px
+    // settle-crouch, then rests. The walk bob itself stays in index.jsx (the
+    // whole sprite lifts off the grounded shadow); here only the cloth moves.
+    const cookCanvas = (seat, f, hem, dy) => {
+        const [c, g] = mk(18, 24)
+        const [bc, b] = mk(16, 22)
+        const ap = PAL.apron[seat]
+        b.save()
+        b.translate(0, dy || 0)
+        // legs (walk cycle)
+        b.fillStyle = '#2a2430'
+        const lo = [0, 1, 0, -1][f]
+        b.fillRect(4 + lo, 18, 3, 4); b.fillRect(9 - lo, 18, 3, 4)
+        // shoes
+        b.fillStyle = '#141014'
+        b.fillRect(3 + lo, 21, 4, 1); b.fillRect(9 - lo, 21, 4, 1)
+        // apron body: torso rows, then the hem row swayed by `hem`
+        b.fillStyle = ap; b.fillRect(3, 10, 10, 7)
+        b.fillStyle = 'rgba(255,255,255,0.25)'; b.fillRect(3, 10, 10, 1)
+        b.fillStyle = 'rgba(0,0,0,0.35)'; b.fillRect(3, 17, 10, 1) // shade fold under the hem
+        b.fillStyle = ap; b.fillRect(3 + (hem || 0), 17, 10, 1) // hem row
+        b.fillStyle = 'rgba(0,0,0,0.2)'; b.fillRect(3 + (hem || 0), 17, 10, 1) // hem underside shade
+        // arms
+        b.fillStyle = ap; b.fillRect(1, 11 + (f % 2), 2, 5); b.fillRect(13, 11 + ((f + 1) % 2), 2, 5)
+        // head + hat
+        b.fillStyle = PAL.skin; b.fillRect(4, 5, 8, 6)
+        b.fillStyle = PAL.skinLo; b.fillRect(4, 10, 8, 1)
+        b.fillStyle = PAL.hat; b.fillRect(3, 1, 10, 5); b.fillRect(2, 4, 12, 2)
+        b.fillStyle = 'rgba(0,0,0,0.12)'; b.fillRect(2, 5, 12, 1)
+        // seat number pip
+        b.fillStyle = '#fff'; b.fillRect(7, 12, 2, 2)
+        b.restore()
+        // 8-offset union tinted source-in: ink hugs the silhouette exactly
+        for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]])
+            g.drawImage(bc, ox, oy)
+        g.globalCompositeOperation = 'source-in'
+        g.fillStyle = PAL.ink
+        g.fillRect(0, 0, 18, 24)
+        g.globalCompositeOperation = 'source-over'
+        g.drawImage(bc, 1, 1)
+        return c
+    }
+    // hem lags the stride: legs push lo = [0,1,0,-1], the cloth trails -lo
+    const HEM = [0, -1, 0, 1]
     S.cook = []
+    S.cookSettle = []
     for (let seat = 0; seat < 4; seat++) {
         const frames = []
-        for (let f = 0; f < 4; f++) {
-            const [c, g] = mk(18, 24)
-            const [bc, b] = mk(16, 22)
-            const ap = PAL.apron[seat]
-            // legs (walk cycle)
-            b.fillStyle = '#2a2430'
-            const lo = [0, 1, 0, -1][f]
-            b.fillRect(4 + lo, 18, 3, 4); b.fillRect(9 - lo, 18, 3, 4)
-            // shoes
-            b.fillStyle = '#141014'
-            b.fillRect(3 + lo, 21, 4, 1); b.fillRect(9 - lo, 21, 4, 1)
-            // apron body
-            b.fillStyle = ap; b.fillRect(3, 10, 10, 8)
-            b.fillStyle = 'rgba(255,255,255,0.25)'; b.fillRect(3, 10, 10, 1)
-            b.fillStyle = 'rgba(0,0,0,0.2)'; b.fillRect(3, 17, 10, 1)
-            // arms
-            b.fillStyle = ap; b.fillRect(1, 11 + (f % 2), 2, 5); b.fillRect(13, 11 + ((f + 1) % 2), 2, 5)
-            // head + hat
-            b.fillStyle = PAL.skin; b.fillRect(4, 5, 8, 6)
-            b.fillStyle = PAL.skinLo; b.fillRect(4, 10, 8, 1)
-            b.fillStyle = PAL.hat; b.fillRect(3, 1, 10, 5); b.fillRect(2, 4, 12, 2)
-            b.fillStyle = 'rgba(0,0,0,0.12)'; b.fillRect(2, 5, 12, 1)
-            // seat number pip
-            b.fillStyle = '#fff'; b.fillRect(7, 12, 2, 2)
-            // 8-offset union tinted source-in: ink hugs the silhouette exactly
-            for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]])
-                g.drawImage(bc, ox, oy)
-            g.globalCompositeOperation = 'source-in'
-            g.fillStyle = PAL.ink
-            g.fillRect(0, 0, 18, 24)
-            g.globalCompositeOperation = 'source-over'
-            g.drawImage(bc, 1, 1)
-            frames.push(c)
-        }
+        for (let f = 0; f < 4; f++) frames.push(cookCanvas(seat, f, HEM[f], 0))
         S.cook.push(frames)
+        // settle beat (#8683): hem swings out with the crouch, then rests
+        S.cookSettle.push([cookCanvas(seat, 0, 1, 1), cookCanvas(seat, 0, 0, 0)])
     }
 
     // grounded shadow: two ink rows the cook stands ON, drawn on the tile

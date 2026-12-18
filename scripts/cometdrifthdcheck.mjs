@@ -97,6 +97,7 @@ if (MUTATE_WHO) {
     })
 }
 
+
 // #8285 cull mutant: fold the near-camera law's apply back to "everything
 // visible" — the pre-fix build WAS this mutant. The escape browser gate and
 // the source pin MUST report a FAIL on this run.
@@ -233,8 +234,8 @@ if (MUTATE_ZIG && !SKIP_BROWSER) {
 // carries the demo race's HUD again (POS / speed / LAP / minimap over the
 // menu), exactly the pre-#8047 hole. The law pin AND the browser clean-race
 // gates MUST report a FAIL under this run.
-const AHLINE = "if (st.screen === 'attract') { zigDrawn = false; return }"
-const AHUTIL = "if (false && st.screen === 'attract') { zigDrawn = false; return }"
+const AHLINE = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; return }"
+const AHUTIL = "if (false && st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; return }"
 let attracthudmutat = false
 if (args.includes('--mutate-attracthud')) {
     const asrc = readFileSync(SHARD, 'utf8')
@@ -1581,6 +1582,51 @@ console.log('the off-road drift lesson (#7927 — #517 law, Node half):')
     dump(20)
     ok(g.zigHintT === tAfter - 21 && evs.filter((e) => e.e === 'zigHint').length === 1, `once per race: the second dump never re-fires (clock ${tAfter} -> ${g.zigHintT} — counts down only)`)
 }
+
+// ---------------------------------------------------------------- #8751 stall lesson
+// The zigHint law teaches the off-road drift dump; a kart pinned off-road at
+// walking speed with the throttle held — the dead end a first-timer actually
+// reaches — got silence. Once per race, CFG.stuckTicks of that state fires
+// stuckHint + the 240-tick band clock; the certified line fires zero.
+console.log('the off-road stall lesson (#8751, Node half):')
+{
+    const g = makeGame(5)
+    g.phase = 'race'; g.count = 0
+    const P = g.karts[0]
+    const p = TRACK.pts[40]
+    const lat = TRACK.ROAD_R + (wallLatAt(40, 1) - TRACK.ROAD_R) * 0.6 // inside the sand band
+    const evs = []
+    const pin = () => { P.x = p.x + Math.cos(p.a + Math.PI / 2) * lat; P.y = p.y + Math.sin(p.a + Math.PI / 2) * lat; P.a = p.a; P.idx = 40; P.hint = 40; P.v = 0 }
+    let fired = -1
+    let tAtFire = 0
+    for (let i = 0; i < 200; i++) {
+        pin(); step(g, { u: true }); evs.push(...g.events.splice(0))
+        if (fired < 0 && g.stuckHint === 1) { fired = i; tAtFire = g.stuckHintT }
+    }
+    ok(fired >= 85 && fired <= 100, `the stall law fires at ~90 ticks of off-road hold (tick ${fired}, law ${90})`)
+    ok(tAtFire === 240, `the band clock arms at the fire tick (stuckHintT ${tAtFire}, law 240)`)
+    ok(evs.filter((e) => e.e === 'stuckHint' && e.who === 'COMET').length === 1, 'the sim names the lesson COMET (#7894 law) — exactly one event')
+    const tAfter = g.stuckHintT
+    for (let i = 0; i < 30; i++) { pin(); step(g, { u: true }); evs.push(...g.events.splice(0)) }
+    ok(g.stuckHintT === tAfter - 30 && evs.filter((e) => e.e === 'stuckHint').length === 1, `once per race: the held stall never re-fires (clock ${tAfter} -> ${g.stuckHintT} — counts down only)`)
+}
+{
+    // the certified autopilot line never stalls: 30 s on the proven route
+    const c = makeGame(3)
+    c.phase = 'race'; c.count = 0
+    for (let i = 0; i < 60 * 30; i++) step(c, decide(c))
+    ok(c.stuckHint === 0, `#8751: the certified line fires zero stalls (stuckHint ${c.stuckHint})`)
+}
+{
+    // source pins: the law, the countdown, and HD's band draw + blip + probe
+    const vsrc = readFileSync(SIM, 'utf8')
+    ok(vsrc.includes('const stalled = k.isPlayer && !g.stuckHint && k.offroad && k.v < CFG.stuckV &&'), '#8751: the stall law reads the sim state (offroad, speed, throttle)')
+    ok(vsrc.includes('if (g.stuckHintT > 0) g.stuckHintT--'), '#8751: the band clock decays on the same beat as the zig clock')
+    const jsx2 = readFileSync(SHARD, 'utf8')
+    ok(jsx2.includes("const STUCK_TEXT = 'STALLED — S / STICK-DOWN BACKS OFF'"), '#8751: HD draws the stall lesson (band text)')
+    ok(jsx2.includes('stuckLesson: () => ({ t: g.stuckHintT, drawn: stuckDrawn, rect: hudRects.stuck })'), '#8751: HD publishes the stall contract (probe)')
+    ok(jsx2.includes("if (ev.e === 'stuckHint' && ev.who === 'COMET')"), '#8751: HD voices the stall blip player-only (#7894 law)')
+}
 {
     const jsx = readFileSync(SHARD, 'utf8')
     ok(jsx.includes("ev.e === 'zigHint' && ev.who === 'COMET'"), 'HD consumes the zigHint event under the COMET name law (#7894)')
@@ -1600,7 +1646,7 @@ console.log('the off-road drift lesson (#7927 — #517 law, Node half):')
 console.log('attract-clean HUD (#8047 — the title rides a clean demo race):')
 {
     const jsx = readFileSync(SHARD, 'utf8')
-    const AH = "if (st.screen === 'attract') { zigDrawn = false; return }"
+    const AH = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; return }"
     ok(jsx.includes(AH), 'drawHud is gated on attract — no instrument panel rides the demo (the twin\'s own law)')
     const iLayout = jsx.indexOf('hudRects = layoutOf(u, W, H, TOP)')
     const iWipe = jsx.indexOf('hctx.clearRect(0, 0, W, H)')
@@ -1634,7 +1680,7 @@ console.log('course-name HUD law (#8059 — the race names its course):')
         'the row carries the dark halo (#7914 readability law — legible over whatever sand the camera swings past)')
     ok((jsx.match(/TOP \+ 48 \* u/g) || []).length === 3 && !jsx.includes('TOP + 41 * u'),
         'the BEST row clears the course row (all three fills at 48u, no 41u remnant; the zig band stays 50u)')
-    const iAttractGate = jsx.indexOf("if (st.screen === 'attract') { zigDrawn = false; return }")
+    const iAttractGate = jsx.indexOf("if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; return }")
     ok(iAttractGate > 0 && iAttractGate < iCourse,
         "the row sits behind the #8047 attract gate — the menu never sees the race's course name")
 }

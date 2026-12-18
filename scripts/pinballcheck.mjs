@@ -514,16 +514,22 @@ const setBall = (gs, x, y, vx, vy) => { gs.bx = x; gs.by = y; gs.vx = vx; gs.vy 
 // the bar's "neon-roped rubbers" must cover EVERY strike surface, and the
 // blade was the last flat capsule on the table. Static pin (display lives in
 // the shell): a revert to the single-stroke capsule dies here.
+// #8711: the cord itself follows the lane guide's lit-rubber law (#8676): an
+// under-glow band (lw 3.6) under a sweep-graded core (1.9 mid-sweep, 1.6 at
+// rest) replaces the old 1.1 px hairline — the pin demands the new idiom, so
+// a revert to the ghost hairline or to a flat capsule still dies here.
 {
     const sh = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src/games/Pinball/index.jsx'), 'utf8')
-    r.check('#5307 flippers wear the tube body + rope cord — dark edge over core, far shade, near light, glow cord, ringed pivot',
+    r.check('#5307 flippers wear the tube body + lit-rubber cord — dark edge over core, far shade, near light, under-glow band + sweep core, ringed pivot',
         /#5307: the blade wears the sling's tube body/.test(sh) &&
         /ctx\.lineWidth = f\.halfW \* 2 \+ 2/.test(sh) &&
         /ctx\.lineWidth = f\.halfW \* 0\.9/.test(sh) &&
         /ctx\.lineWidth = 1\.6/.test(sh) && /f\.halfW \* 0\.55/.test(sh) &&
-        /ctx\.lineWidth = 1\.1/.test(sh) && /f\.halfW \* 0\.9, f\.pivotY \+ uy \* f\.halfW \* 0\.9/.test(sh) &&
+        /ctx\.globalAlpha = gs\.tilt \? 0\.14 : \(sweep \? 0\.38 : 0\.2\); ctx\.lineWidth = 3\.6/.test(sh) &&
+        /f\.halfW \* 0\.9, f\.pivotY \+ uy \* f\.halfW \* 0\.9/.test(sh) &&
+        /ctx\.lineWidth = sweep \? 1\.9 : 1\.6/.test(sh) &&
         /ctx\.strokeStyle = 'rgba\(0,0,0,0\.4\)'; ctx\.lineWidth = 1\.2; ctx\.stroke\(\)/.test(sh),
-        'blade = dark edge + core + far shade + near light + rope cord + ringed pivot')
+        'blade = dark edge + core + far shade + near light + lit-rubber cord (under-glow 3.6 + sweep core) + ringed pivot')
 }
 
 // -------------------------------------------------------- flippers ----

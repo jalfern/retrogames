@@ -80,6 +80,19 @@ const CivilizationVGame = () => {
     const [watching, setWatching] = useState(false) // #1637 WATCH: the civcheck autopilot runs the empire
     const watchingRef = useRef(false)
     const overAtRef = useRef(0)
+    // #8697 r3: on touch devices the virtual pad owns the bottom-right corner —
+    // the E/FIRE face grid lands ON the END TURN/CENTER cluster (measured at
+    // 390×844, both in this lane's probe and on any phone). Coarse pointers lift
+    // the cluster above the pad band; 12rem is the watchphonecheck stick-reach
+    // ceiling law (≈11.5rem + margin).
+    const [coarse, setCoarse] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches)
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.matchMedia) return undefined
+        const mq = window.matchMedia('(pointer: coarse)')
+        const on = () => setCoarse(mq.matches)
+        mq.addEventListener?.('change', on)
+        return () => mq.removeEventListener?.('change', on)
+    }, [])
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const hud = useRef({})
     const setHud = (k) => (el) => { hud.current[k] = el }
@@ -95,6 +108,15 @@ const CivilizationVGame = () => {
         renderer.setPixelRatio(LITE ? 1 : Math.min(window.devicePixelRatio || 1, 2))
         renderer.domElement.style.touchAction = 'none'
         renderer.domElement.style.display = 'block'
+        // #8697 r6: resize() calls setSize(w, h, false) — updateStyle false leaves the
+        // canvas layout size at the drawing-buffer size, so at devicePixelRatio > 1
+        // (every phone, every retina desktop) the canvas rendered dpr-times too big and
+        // the stage's overflow-hidden clipped it to the top-left quarter: the centred
+        // settler rode out at the bottom-right corner over half-empty sky. Beezee and
+        // Dogfight pair setSize(false) with w-full h-full for the same reason; pin the
+        // CSS box to the stage here (the buffer keeps the dpr resolution).
+        renderer.domElement.style.width = '100%'
+        renderer.domElement.style.height = '100%'
         wrap.appendChild(renderer.domElement)
         const canvas = renderer.domElement
 
@@ -1218,38 +1240,55 @@ const CivilizationVGame = () => {
                     idiom (4.75rem + safe-area, the same line the pill docks on) and
                     reserve the pill column on the right (pr…8rem, the GrindCity/
                     LodeRunner shape) so no span or button ever reaches x = W−124. */}
-                <div className="absolute left-3 right-3 flex flex-wrap items-center gap-2 pr-[8rem] text-white font-mono text-xs" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
-                    <span className="px-2 py-0.5 rounded bg-red-700/70 border border-red-300/50 text-red-50 font-bold">ROME</span>
-                    <span ref={setHud('turn')} className="text-cyan-200">TURN 1/40</span>
-                    <span ref={setHud('cap')} className="text-amber-200">NO CITY — press E to settle</span>
-                    <span ref={setHud('gold')} className="text-yellow-300">GOLD 0</span>
-                    <span ref={setHud('sci')} className="text-sky-300">SCI 0</span>
-                    <span ref={setHud('cult')} className="text-fuchsia-300">CULT 0</span>
-                    <span ref={setHud('cities')} className="text-emerald-200/80">cities 0</span>
-                    <span ref={setHud('war')} className="text-red-300/90">at peace</span>
-                    <span ref={setHud('victory')} className="text-yellow-200/90">🏆 caps 0/3 · ☼ 0% · ARC 🔒</span>
-                    <span ref={setHud('build')} className="text-white/50" style={{ display: 'none' }} />
-                    <span ref={setHud('research')} className="text-sky-200/90" style={{ display: 'none' }} />
-                    <span ref={setHud('worker')} className="text-lime-200/90" style={{ display: 'none' }} />
-                    <span ref={setHud('lux')} className="text-fuchsia-200/90" style={{ display: 'none' }} />
-                    <span ref={setHud('happy')} className="font-bold">😐 CONTENT 0</span>
-                    <span ref={setHud('marvels')} className="text-amber-200/90" style={{ display: 'none' }}>🏛0</span>
-                    <button onClick={() => actRef.current.togglePanel && actRef.current.togglePanel()} className="pointer-events-auto border border-sky-300/50 rounded px-2 py-0.5 bg-black/40 text-sky-100 text-[11px]">T · RESEARCH</button>
-                    <button onClick={() => actRef.current.toggleWPanel && actRef.current.toggleWPanel()} className="pointer-events-auto border border-lime-300/50 rounded px-2 py-0.5 bg-black/40 text-lime-100 text-[11px]">W · WORK</button>
-                    <button onClick={() => actRef.current.togglePPanel && actRef.current.togglePPanel()} className="pointer-events-auto border border-violet-300/50 rounded px-2 py-0.5 bg-black/40 text-violet-100 text-[11px]">P · POLICY</button>
-                    <button onClick={() => actRef.current.toggleUPanel && actRef.current.toggleUPanel()} className="pointer-events-auto border border-amber-300/50 rounded px-2 py-0.5 bg-black/40 text-amber-100 text-[11px]">U · WONDERS</button>
-                    <button onClick={() => actRef.current.toggleBPanel && actRef.current.toggleBPanel()} className="pointer-events-auto border border-stone-300/50 rounded px-2 py-0.5 bg-black/40 text-stone-100 text-[11px]">A · BUILD</button>
-                    <button onClick={() => actRef.current.toggleGPanel && actRef.current.toggleGPanel()} className="pointer-events-auto border border-rose-300/50 rounded px-2 py-0.5 bg-black/40 text-rose-100 text-[11px]">G · LEGENDS</button>
-                    <button onClick={() => actRef.current.toggleDPanel && actRef.current.toggleDPanel()} className="pointer-events-auto border border-teal-300/50 rounded px-2 py-0.5 bg-black/40 text-teal-100 text-[11px]">D · DIPLOMACY</button>
-                    <button onClick={() => actRef.current.toggleVPanel && actRef.current.toggleVPanel()} className="pointer-events-auto border border-yellow-300/60 rounded px-2 py-0.5 bg-black/40 text-yellow-100 text-[11px]">I · VICTORY</button>
-                    <span ref={setHud('sel')} className="text-white/70 ml-auto">tap a unit</span>
+                {/* #8697 round 2: one flex-wrap soup wrapped to three rows at the
+                    1280x720 harness shape — the third row (D·DIPLOMACY, I·VICTORY
+                    + the sel span) rode the map's sky band. Two explicit rows:
+                    stats wrap inside row 1, panel buttons + sel inside row 2. At
+                    1280 each row sits on one line; at phone shapes each still
+                    wraps on its own, and the pr-8rem WATCH-pill reserve holds.
+                    #8697 round 5: at 390px the reserve + long BUILDING/WORKER/LUX
+                    spans wrapped the strip into a ~15-row wall covering the top
+                    half of the board (and the top-1/3 toast landed inside it).
+                    On phones the strip now docks BELOW the 44px WATCH pill row
+                    (7.75rem) at full width — no reserve needed, the pill is
+                    clear — and the type drops to 10px/tighter gaps, so both
+                    rows fold to ~2-3 lines each and the toast band clears. */}
+                <div className="absolute left-3 right-3 top-[calc(4.75rem+var(--sat,0px))] max-sm:top-[calc(7.75rem+var(--sat,0px))] flex flex-col gap-1 sm:pr-[8rem] text-white font-mono text-xs max-sm:text-[10px]">
+                    <div className="flex flex-wrap items-center gap-2 max-sm:gap-1">
+                        <span className="px-2 py-0.5 rounded bg-red-700/70 border border-red-300/50 text-red-50 font-bold max-sm:px-1.5">ROME</span>
+                        <span ref={setHud('turn')} className="text-cyan-200">TURN 1/40</span>
+                        <span ref={setHud('cap')} className="text-amber-200">NO CITY — press E to settle</span>
+                        <span ref={setHud('gold')} className="text-yellow-300">GOLD 0</span>
+                        <span ref={setHud('sci')} className="text-sky-300">SCI 0</span>
+                        <span ref={setHud('cult')} className="text-fuchsia-300">CULT 0</span>
+                        <span ref={setHud('cities')} className="text-emerald-200/80">cities 0</span>
+                        <span ref={setHud('war')} className="text-red-300/90">at peace</span>
+                        <span ref={setHud('victory')} className="text-yellow-200/90">🏆 caps 0/3 · ☼ 0% · ARC 🔒</span>
+                        <span ref={setHud('build')} className="text-white/50" style={{ display: 'none' }} />
+                        <span ref={setHud('research')} className="text-sky-200/90" style={{ display: 'none' }} />
+                        <span ref={setHud('worker')} className="text-lime-200/90" style={{ display: 'none' }} />
+                        <span ref={setHud('lux')} className="text-fuchsia-200/90" style={{ display: 'none' }} />
+                        <span ref={setHud('happy')} className="font-bold">😐 CONTENT 0</span>
+                        <span ref={setHud('marvels')} className="text-amber-200/90" style={{ display: 'none' }}>🏛0</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 max-sm:gap-1">
+                        <button onClick={() => actRef.current.togglePanel && actRef.current.togglePanel()} className="pointer-events-auto border border-sky-300/50 rounded px-2 py-0.5 bg-black/40 text-sky-100 text-[11px] max-sm:px-1.5">T · RESEARCH</button>
+                        <button onClick={() => actRef.current.toggleWPanel && actRef.current.toggleWPanel()} className="pointer-events-auto border border-lime-300/50 rounded px-2 py-0.5 bg-black/40 text-lime-100 text-[11px] max-sm:px-1.5">W · WORK</button>
+                        <button onClick={() => actRef.current.togglePPanel && actRef.current.togglePPanel()} className="pointer-events-auto border border-violet-300/50 rounded px-2 py-0.5 bg-black/40 text-violet-100 text-[11px] max-sm:px-1.5">P · POLICY</button>
+                        <button onClick={() => actRef.current.toggleUPanel && actRef.current.toggleUPanel()} className="pointer-events-auto border border-amber-300/50 rounded px-2 py-0.5 bg-black/40 text-amber-100 text-[11px] max-sm:px-1.5">U · WONDERS</button>
+                        <button onClick={() => actRef.current.toggleBPanel && actRef.current.toggleBPanel()} className="pointer-events-auto border border-stone-300/50 rounded px-2 py-0.5 bg-black/40 text-stone-100 text-[11px] max-sm:px-1.5">A · BUILD</button>
+                        <button onClick={() => actRef.current.toggleGPanel && actRef.current.toggleGPanel()} className="pointer-events-auto border border-rose-300/50 rounded px-2 py-0.5 bg-black/40 text-rose-100 text-[11px] max-sm:px-1.5">G · LEGENDS</button>
+                        <button onClick={() => actRef.current.toggleDPanel && actRef.current.toggleDPanel()} className="pointer-events-auto border border-teal-300/50 rounded px-2 py-0.5 bg-black/40 text-teal-100 text-[11px] max-sm:px-1.5">D · DIPLOMACY</button>
+                        <button onClick={() => actRef.current.toggleVPanel && actRef.current.toggleVPanel()} className="pointer-events-auto border border-yellow-300/60 rounded px-2 py-0.5 bg-black/40 text-yellow-100 text-[11px] max-sm:px-1.5">I · VICTORY</button>
+                        <span ref={setHud('sel')} className="text-white/70 ml-auto">tap a unit</span>
+                    </div>
                 </div>
                 {/* #6205 e″ pass: docking the strip below the chrome pushed its last
                     row (founded-state) into the toast's old top-1/4 band; top-1/3
                     clears the strip's deepest wrap at desktop shapes. */}
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, color: '#ffe9a8', textShadow: '0 0 12px #c80' }} />
                 <span ref={setHud('hint')} className="absolute left-1/2 top-14 -translate-x-1/2 px-3 py-1 rounded bg-black/60 border border-amber-300/40 text-amber-100 font-mono text-xs font-bold whitespace-nowrap tracking-wider" style={{ display: 'none' }} />
-                <div className="absolute bottom-3 right-3 pointer-events-none flex flex-col items-end gap-1.5">
+                <div className="absolute bottom-3 right-3 pointer-events-none flex flex-col items-end gap-1.5" style={coarse ? { bottom: 'calc(12rem + env(safe-area-inset-bottom))' } : undefined}>
                     <div className="border border-amber-300/50 rounded px-3 py-1 bg-black/50 text-amber-100 font-mono text-[11px]">END TURN · Space</div>
                     <button onClick={() => actRef.current.recenter && actRef.current.recenter()} className="pointer-events-auto border border-cyan-300/50 rounded px-3 py-1 bg-black/50 text-cyan-100 font-mono text-[11px]">◎ CENTER · Home</button>
                 </div>
@@ -1561,13 +1600,25 @@ const CivilizationVGame = () => {
             )}
 
             {screen === 'play' && helpOpen && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-4">
+                /* #8682 art pass: the HOW-YOU-WIN card wrapper carried no z, so the
+                   z-50 HUD strip (#6205 dock) painted OVER the modal — the command
+                   row rode the card's text at the first-launch frame (text-over-text,
+                   ART.md bar 6). The modal is the topmost layer while it is open:
+                   z-[60] clears the chrome stack, and the strip's buttons behind it
+                   are correctly unreachable until GOT IT. */
+                <div className="absolute inset-0 z-[60] flex items-center justify-center pointer-events-none px-4 max-sm:pointer-events-auto max-sm:bg-black/70">
                     {/* #6205 e″ pass: the HOW YOU WIN card auto-opens in startPlay and
                         used to dock at top-16, putting its top edge through the HUD
                         strip row and its top-right corner under the WATCH pill. Center
                         it as a modal so the whole top band (chrome, strip, pill) stays
-                        clear; the card is pointer-events-auto and closes on GOT IT. */}
-                    <div className="pointer-events-auto max-w-[min(92vw,560px)] rounded-lg border border-amber-300/50 bg-black/85 px-4 py-3 font-mono text-amber-100 text-[11px] leading-5 shadow-[0_14px_50px_#000]">
+                        clear; the card is pointer-events-auto and closes on GOT IT.
+                        #8697 r4 (phone): at 390x844 the centered card's top edge sliced
+                        the P/U command row in half and buried A/G/D/I behind it — the
+                        very buttons the card tells you to press. On narrow screens it is
+                        now a true modal: dim backdrop + pointer catch, so no chrome
+                        slices behind the card edge and the strip stays unreachable until
+                        GOT IT (as #8682 intended); max-h/scroll mirrors the panel modals. */}
+                    <div className="pointer-events-auto max-w-[min(92vw,560px)] rounded-lg border border-amber-300/50 bg-black/85 px-4 py-3 font-mono text-amber-100 text-[11px] leading-5 shadow-[0_14px_50px_#000] max-sm:max-h-[80vh] max-sm:overflow-y-auto">
                         <b className="text-amber-300 tracking-widest">HOW YOU WIN</b> — take all 3 rival capitals, or reach Spaceflight and launch the ARK, or out-shimmer every rival in TOURISM; growing your capital to size {GOAL} is the golden shortcut.
                         <div className="opacity-80 mt-1">E settles · 1–4 build · Space ends the turn · drag to pan · right-drag orbits · Home re-centers · I tracks all three races (Q welds an Ark plate).</div>
                         <div className="opacity-80 mt-1 text-rose-200/80">NAVAL SUPPLY — keep a hull within {CFG.navalSupply} sea hexes of a friendly coastal port (own, vassal, or allied city-state); far hulls wear −{CFG.navalAttrition} every turn and sink in the deep.</div>

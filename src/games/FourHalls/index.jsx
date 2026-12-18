@@ -798,9 +798,12 @@ const FourHallsGame = () => {
             drawPanel()
 
             // narrator strip — Gauntlet law: 1UP left, HI right, the level
-            // name centered in the free zone between them (shrunk to fit), no
-            // shared zone in row 2, and the toast rides the bottom of the maze
-            // view as a pill — never over the HUD band.
+            // name centered in the free zone between them, no shared zone in
+            // row 2, and the toast rides the bottom of the maze view as a
+            // pill — never over the HUD band. The name never shrinks below
+            // the 7px legibility floor (the size its siblings proved): below
+            // the floor drop the redundant "LEVEL n · " prefix (the LVL pip
+            // and the narrator carry it), ellipsise only if it still won't fit.
             ctx.fillStyle = '#07070f'
             ctx.fillRect(0, VH, CW, HT)
             ctx.strokeStyle = '#2b3348'
@@ -811,15 +814,20 @@ const FourHallsGame = () => {
             const leftEdge = 12 + ctx.measureText(oneUp).width + 8
             ctx.font = 'bold 7px monospace'
             const rightEdge = VW - 12 - ctx.measureText(hi).width - 8
-            let lvlSize = 8
-            ctx.font = `bold ${lvlSize}px monospace`
-            while (lvlSize > 5 && ctx.measureText(LEVELS[gs.level].name).width > rightEdge - leftEdge) {
-                lvlSize--
-                ctx.font = `bold ${lvlSize}px monospace`
+            const free = rightEdge - leftEdge
+            let lvlName = LEVELS[gs.level].name
+            ctx.font = 'bold 7px monospace'
+            if (ctx.measureText(lvlName).width > free) {
+                const bare = lvlName.replace(/^LEVEL \d+ · /, '')
+                if (ctx.measureText(bare).width <= free) lvlName = bare
+                else {
+                    while (lvlName.length > 3 && ctx.measureText(`${lvlName}…`).width > free) lvlName = lvlName.slice(0, -1)
+                    lvlName += '…'
+                }
             }
             text(oneUp, 12, VH + 12, 8, '#ff5d5d', 3, 'left')
             text(hi, VW - 12, VH + 11, 7, '#ffd23f', 3, 'right')
-            text(LEVELS[gs.level].name, (leftEdge + rightEdge) / 2, VH + 12, lvlSize, '#e9f7ff', 3)
+            text(lvlName, (leftEdge + rightEdge) / 2, VH + 12, 7, '#e9f7ff', 3)
             for (let i = 0; i < gs.lives; i++) {
                 ctx.fillStyle = '#ff5d5d'
                 ctx.beginPath(); ctx.arc(12 + i * 11, VH + 27, 3.5, 0, Math.PI * 2); ctx.fill()

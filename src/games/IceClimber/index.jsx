@@ -288,6 +288,41 @@ const IceGame = () => {
                             if (R) { ctx.fillRect(px + CELL - 4, py + n2, 2, 1); ctx.fillRect(px + CELL - 3, py + n1, 1, 2) }
                             if (U) { ctx.fillRect(px + n1, py + 2, 1, 2); ctx.fillRect(px + n2, py + 2, 2, 1) }
                             if (D) { ctx.fillRect(px + n2, py + CELL - 4, 2, 1); ctx.fillRect(px + n1, py + CELL - 3, 1, 2) }
+                        } else if (y > 0 && gs.grid[(y - 1) * W + x] === ICE) {
+                            // #8692: the air corridor under the massif read as open
+                            // sky — stars and the far ridge showed through the passage
+                            // the climbers walk, so the mountain floated over a void.
+                            // The roofed stretch now wears its own dark: an overhang
+                            // shadow over the background, a faint cool lip on the ice
+                            // edge above, and a seeded icicle drip from the ceiling.
+                            // Authored passage only — punched shaft cells keep their
+                            // cut marks, and the open flanks stay moonlit ground.
+                            ctx.fillStyle = "rgba(7,11,32,0.52)"
+                            ctx.fillRect(px, py, CELL, CELL)
+                            ctx.fillStyle = "rgba(158,200,250,0.30)"
+                            ctx.fillRect(px, py, CELL, 2)
+                            const cs2 = ((x * 31 + y * 17) % 53) / 53
+                            const dl = 3 + Math.floor(cs2 * 4)
+                            const dx2 = 3 + Math.floor(cs2 * (CELL - 8))
+                            ctx.fillStyle = "rgba(190,215,250,0.45)"
+                            ctx.fillRect(px + dx2, py + 2, 2, dl)
+                            ctx.fillStyle = "rgba(234,246,255,0.6)"
+                            ctx.fillRect(px + dx2, py + 2 + dl, 2, 1)
+                        } else {
+                            // #8703: the open flank met the shadowed passage with
+                            // no beat — the overhang's dark band simply ended
+                            // against moonlit sky at the massif's shoulder. The
+                            // passage's own cool lip now continues out past the
+                            // mouth as a single rim on the flank cells at passage
+                            // height, fading into open sky over one cell: one cool
+                            // line that ends where the shadow ends, so the
+                            // overhang's edge reads before a climber walks under it.
+                            const lip = (nx) => nx >= 0 && nx < W && au[y * W + nx] !== ICE && gs.grid[(y - 1) * W + nx] === ICE
+                            const d = (lip(x - 1) || lip(x + 1)) ? 0 : (lip(x - 2) || lip(x + 2)) ? 1 : -1
+                            if (d >= 0) {
+                                ctx.fillStyle = d === 0 ? 'rgba(158,200,250,0.34)' : 'rgba(158,200,250,0.16)'
+                                ctx.fillRect(px, py, CELL, 2)
+                            }
                         }
                         continue
                     }
@@ -439,8 +474,42 @@ const IceGame = () => {
                             ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(px + 4, py + 6, 4, 3); ctx.fillRect(px + 10, py + 11, 3, 3)
                         }
                     } else if (t === PLAT) {
-                        ctx.fillStyle = '#e8f2ff'; ctx.fillRect(px, py, CELL, 6)
-                        ctx.fillStyle = '#7f9fd0'; ctx.fillRect(px, py + 6, CELL, 3)
+                        // #8698: the shelf is the GOAL — the flattest surface on
+                        // the frame was two flat bands while the snowfield floor
+                        // (#5944) wore a jagged drift crest + grain + sparkle.
+                        // The shelf now speaks that language: a jagged drift
+                        // crest per column (3-7px of moon-white over the packed
+                        // body, with its shade line stepping per column), a grain
+                        // band, a moon sparkle on a tick phase, and a shaded ice
+                        // underside with a seeded drip — protruding snow, not a
+                        // floating rule. Draw-only.
+                        const g1 = (x * 29) % 3
+                        ctx.fillStyle = '#c9d7ef'
+                        ctx.fillRect(px, py, CELL, 10)
+                        ctx.fillStyle = '#f4f9ff'
+                        ctx.fillRect(px, py, CELL, 3 + 2 * g1)
+                        ctx.fillStyle = 'rgba(96,116,178,0.4)'
+                        ctx.fillRect(px, py + 3 + 2 * g1, CELL, 1)
+                        ctx.fillStyle = 'rgba(126,146,204,0.5)'
+                        ctx.fillRect(px + 2 + (x * 7) % 9, py + 8, 2, 2)
+                        if ((x * 13) % 3 === 0) ctx.fillRect(px + 10 - (x * 5) % 6, py + 8, 2, 2)
+                        if ((x * 53) % 17 < 3) {
+                            // moon sparkle on a tick phase — the shelf snow lives
+                            ctx.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(gs.tick / 20 + x))
+                            ctx.fillStyle = '#ffffff'
+                            ctx.fillRect(px + 3 + (x * 11) % 10, py + 2, 2, 2)
+                            ctx.globalAlpha = 1
+                        }
+                        ctx.fillStyle = '#7f9fd0'
+                        ctx.fillRect(px, py + 10, CELL, 3)
+                        ctx.fillStyle = 'rgba(20,32,72,0.4)'
+                        ctx.fillRect(px, py + 13, CELL, 1)
+                        const d1 = (x * 31) % 5
+                        if (d1 < 2) {
+                            // seeded icicle drip off the ledge lip
+                            ctx.fillStyle = 'rgba(190,215,250,0.5)'
+                            ctx.fillRect(px + 3 + d1 * 5, py + 14, 2, 1 + d1)
+                        }
                     }
                 }
             }

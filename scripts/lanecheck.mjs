@@ -65,6 +65,14 @@
 // the #3419 shape the caps exist to bound); in scripts/warden.sh drop the
 // `--stream` argument from slot_live — G18 goes red (the table's STREAM
 // feeds nothing, the witness stays dark for every lane — #7903's shape).
+// For #8724 two flips, all verified by hand: in scripts/lib/slotlive.mjs
+// drop the `(ex == null || ex <= streamCap)` clause from the tap witness —
+// G19/G17d go red (post-exit tap writes refresh the rolling cap and pin a
+// dead lane: the 2026-12-18 slot-a shape, ~5 h of skip-kicks on corpses); drop
+// the collector's `exitAgeMin` pairing — G17d goes red (the bound never
+// reaches production, the verdict keeps the rolling window); drop the
+// `saw ${SLOT_LIVE_SEES:-LIVE}` suffix from a warden skip-kick log — G21
+// goes red (the log discards what the witness saw again).
 // For #7930 drop the `== *opencode*` chain HOLD in scripts/portreap.sh — K6
 // goes red (an orphaned listener carrying the serve-host token would be
 // reaped: #2121's live driver killed); drop the age floor — K4b goes red (a
@@ -168,6 +176,25 @@ section('A. pure planner')
     const plan = lanePlan({ issues: [iss(1, ['bug'], { created_at: '2026-10-01T00:00:00Z' })], freeA: true, freeB: false })
     ok(plan.targets.a === 1 && plan.kick.a === true,
         `A1c lanePlan targets the bug rung on an empty board: ${JSON.stringify(plan.targets)}`)
+}
+
+// A1d — #8724 defect 2: holder_live. The warden's plan-time prefetch stamps
+// holder_live=true on open building issues whose holder verdict is a live
+// lane (<90 min). A held issue leaves the ladder ENTIRELY — the ok filter,
+// not just the corpse tier, so a building+game-queue issue cannot leak into
+// the queue tier and be handed to a free slot. Absent field = today's
+// behavior exactly (fail-open; the kick-time target-held check backstops).
+{
+    const issues = [
+        { ...iss(1, ['building']), holder_live: true },
+        { ...iss(2, ['building', 'game-queue']), holder_live: true },
+        { ...iss(3, ['building']), holder_live: false },
+        iss(4, ['building']),
+    ]
+    const ladder = builderLadder(issues).map((i) => i.number)
+    ok(JSON.stringify(ladder) === JSON.stringify([3, 4]), `A1d holder_live issues leave the ladder entirely — no queue-tier leak: got ${ladder}`)
+    const plan = lanePlan({ issues: [{ ...iss(5, ['building']), holder_live: true }, iss(6, ['building'])], freeA: true, freeB: false })
+    ok(plan.targets.a === 6, `A1d lanePlan hands the free slot the unheld building issue: ${JSON.stringify(plan.targets)}`)
 }
 
 // A2 — unclaimable labels never enter the ladder
@@ -640,7 +667,13 @@ ok(warden.includes('kick_lane "$lid"') && warden.includes('for lid in ${=LANE_ID
 ok(warden.includes('launchctl bootstrap') && warden.includes('forge-b'), 'warden self-bootstraps the slot-b job from main')
 ok(warden.includes('origin/main:scripts/$ljob.plist'), 'lane plists are read from origin/main, not the lagging working tree (quiet-never-fire guard)')
 ok(!warden.includes('studio-lanes.verdict'), 'warden no longer reads the trial verdict — retired (#5440)')
-ok(/builder \'"\$s"\' idle|"WARDEN: builder \$s idle"/.test(warden), 'per-slot kick comments (two stall counters, #1258)')
+// #8724 defect 2: the counter half of the kick-comment contract moved to
+// scripts/lib/holder.jq — the pin follows it (warden posts `WARDEN: builder
+// $s idle, kicked a session`; the fragment counts `builder \($slot) idle`;
+// F7 pins the wiring between the two).
+const holderJq = read('lib/holder.jq')
+ok(warden.includes('WARDEN: builder $s idle') && holderJq.includes('builder \\($slot) idle'),
+    'per-slot kick comments (two stall counters, #1258; counter lives in lib/holder.jq, #8724)')
 ok(warden.includes('QA_STUDIO_QUEUE'), 'warden routes studio QA onto the queue')
 ok(warden.includes('QA_MINI_QUEUE') && /node" == mini && "\$QA_MINI_QUEUE"/.test(warden),
     'warden routes mini QA onto the queue (#1290)')
@@ -1075,9 +1108,9 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
 {
     const kick = read('idle-kick.mjs')
     ok(/target-held skip/.test(warden)
-        && warden.includes('^(QA|FORGE) \\\\([a-z0-9-]+\\\\): (?!yielding|claim dead|waiting on Jon)')
+        && holderJq.includes('^(QA|FORGE) \\\\([a-z0-9-]+\\\\): (?!yielding|claim dead|waiting on Jon)')
         && /"\$HAGE" -lt 90/.test(warden),
-        'F1 kick_lane consults forge-claim\'s holder() namespace — any live (QA|FORGE) comment < 90m old on the other lane blocks the kick (#2797, widened #3072)')
+        'F1 kick_lane consults forge-claim\'s holder() namespace — any live (QA|FORGE) comment < 90m old on the other lane blocks the kick (#2797, widened #3072; program in lib/holder.jq, #8724)')
     const skipAt = warden.search(/target held by .*#2797/)
     const stallAt = warden.search(/add_label "\$n" stalled/)
     ok(skipAt > -1 && stallAt > -1 && skipAt < stallAt,
@@ -1105,12 +1138,33 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
     // one answers the holder, and skips when gh dies.
     const hqBlock = (warden.match(/HQ=\$\(set -o pipefail;[\s\S]*?\|\| HQ=""/) || [''])[0]
     // #7499: gh's stderr now rides into a captured reason file between the
-    // URL and the pipe — the pin allows the redirect, keeps the engine and
-    // the single lookahead clause.
+    // URL and the pipe — the pin allows the redirect, keeps the engine.
+    // #8724 defect 2: the program MOVED to scripts/lib/holder.jq — ONE file
+    // feeds the kick path and the plan-time holder_live prefetch, so the two
+    // sites can never drift (the #2921 $b bug shipped in this very string
+    // while F7 pinned its TEXT). The lookahead pin follows the program into
+    // the fragment; the warden pins now pin the WIRING: system jq pipe, the
+    // fragment file, --arg slot at both call sites. The fragment's slot is
+    // interpolated UNQUOTED (\($slot)) — the original '"$s"' was shell string
+    // concatenation, not jq content; fixture-proven both directions.
+    // (holderJq is read once at the #1258 pin above.)
     ok(/per_page=100"[^|]*\| jq -rs/.test(hqBlock)
         && !/--jq/.test(hqBlock)
-        && (hqBlock.match(/\(\?!/g) || []).length === 1,
-        'F7 the liveness program runs under system jq — gh --jq is gojq/RE2 and dies on lookahead, silently failing the skip open (#3836)')
+        && /--arg slot "\$s" -f "\$HJQ"/.test(hqBlock)
+        && warden.includes('HJQ="$LOG_DIR/holder.jq"')
+        && (holderJq.match(/\(\?!/g) || []).length === 1
+        && holderJq.includes('startswith("WARDEN: builder \\($slot) idle")'),
+        'F7 the liveness program runs under system jq from lib/holder.jq — gh --jq is gojq/RE2 and dies on lookahead, silently failing the skip open (#3836); ONE fragment, both call sites, slot unquoted-in-jq (#8724)')
+    // #8724 defect 2 plan-time prefetch: every open building issue gets the
+    // holder verdict BEFORE the PLAN call, holder_live stamped into the JSON;
+    // one retry, then fail OPEN (field absent = today's behavior — the
+    // kick-time target-held check stays the backstop). PLAN reads ISSUES_HL.
+    ok(/HN_LIST=\$\(print -r -- "\$ISSUES" \| jq -r/.test(warden)
+        && /while \(\( _HT < 2 \)\)/.test(warden)
+        && warden.includes('jq -rs --arg slot "" -f "$HJQ"')
+        && warden.includes('fail-open (#8724)')
+        && warden.includes('PLAN=$(print -r -- "$ISSUES_HL" | node'),
+        'F7b the plan-time prefetch stamps holder_live on open building issues with one retry and fails open; PLAN reads ISSUES_HL, never raw ISSUES (#8724)')
     ok(/HQ=\$\(set -o pipefail;/.test(warden) && /\|\| HQ=""/.test(warden)
         && /if \[\[ -z "\$HQ" \]\]/.test(warden)
         && warden.indexOf('holder-query-failed') > -1
@@ -1174,6 +1228,10 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
                     `#!/bin/${shell}`,
                     'sleep() { :; }', // the retry backoff is instant under test
                     `GH="test/repo"; n=4321; s=d; LOG_DIR="${dir}"`,
+                    // #8724: the block's jq program is lib/holder.jq — the
+                    // harness points HJQ at the REAL fragment and runs it
+                    // against the fixtures (the engine pin follows the move).
+                    `HJQ="${join(here, 'lib', 'holder.jq')}"`,
                     'ACTIONS=()',
                     'log() { echo "LOG: $*"; }',
                     'clear_target() { echo "CLEARED"; }',
@@ -1222,7 +1280,7 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
 {
     const caps = { stampCapMin: 120, logCapMin: 45 }
     ok(DEFAULT_STAMP_CAP_MIN === 120 && DEFAULT_LOG_CAP_MIN === 45 && DEFAULT_STREAM_CAP_MIN === 20,
-        'G0 the caps are the documented ones: a 30–60 min sweep stays inside, a crashed lane recovers in ≤45 min of silence, a post-exit tap hold expires in ≤20 min (#7903)')
+        'G0 the caps are the documented ones: a 30–60 min sweep stays inside, a crashed lane recovers in ≤45 min of silence, a post-exit tap hold expires in ≤20 min measured from the exit line (#7903, bound #8724)')
     ok(slotVerdict({ pidAlive: true, stampAgeMin: null, logAgeMin: null }).why === 'pid',
         'G1 the slot\'s own pid outranks every other signal (planner→kick race close)')
     ok(slotVerdict({ pidAlive: false, stampAgeMin: 20, logAgeMin: 32, logExited: false }).why === 'mutant-sweep',
@@ -1302,6 +1360,17 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
         ok(slotVerdict({ pidAlive: false, stampAgeMin: null, logAgeMin: 60, logExited: true,
             streamAgeMin: null, streamPastExit: false }, scaps).busy === false,
             'G16 no tap file = no witness (fail-open): #7575\'s record-only leftover stays kickable')
+        // G19/G20 — #8724 (2026-12-18): the tap hold is bounded FROM THE EXIT
+        // LINE. The rolling cap was refreshed by every post-exit tap write
+        // (the session's own wrap mirroring, keepalives, a long-tail worker)
+        // — slot a sat pinned ~5 h with every session long dead, while the
+        // warden's own orphan path called the lane dead in the same pass.
+        ok(slotVerdict({ pidAlive: false, stampAgeMin: null, logAgeMin: 35, logExited: true,
+            exitAgeMin: 35, streamAgeMin: 3, streamPastExit: true }, scaps).busy === false,
+            'G19 the 2026-12-18 shape: exit 35 min ago, tap written 3 min ago (past exit, inside the cap) ⇒ QUIET — post-exit writes never refresh the hold past exit+cap (#8724)')
+        ok(slotVerdict({ pidAlive: false, stampAgeMin: null, logAgeMin: 7, logExited: true,
+            exitAgeMin: 6.6, streamAgeMin: 0.3, streamPastExit: true }, scaps).why === 'tap-stream',
+            'G20 #7903\'s documented case with an explicit exit age (checkpoint 6.6 min after exit) ⇒ LIVE tap-stream — the bound preserves the witness it was added for')
     }
     // G17 collector end-to-end for the tap pairing (#7903): the exit tail and
     // the tap's mtime decide streamPastExit TOGETHER in the collector — the
@@ -1323,6 +1392,14 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
                 'G17b tap predating the exit line ⇒ QUIET (a finished session never blocks its own resume)')
             ok(slotLive({ pat: 'lanecheck-never-matches-xyz', log }).busy === false,
                 'G17c no --stream arg ⇒ QUIET (fail-open; the QA loop keeps the 2-arg shape, G9)')
+            // #8724: the collector pairs the exit line's age into the signal
+            // set — exit 30 min ago, tap written 5 min ago (past exit, inside
+            // the cap) ⇒ the hold has EXPIRED from the exit line.
+            writeFileSync(log, 'work done\nsession exit=0\n')
+            utimesSync(log, ago(30), ago(30))
+            utimesSync(tap, ago(5), ago(5))
+            ok(slotLive({ pat: 'lanecheck-never-matches-xyz', log, stream: tap }).busy === false,
+                'G17d exit 30 min ago + tap 5 min ago ⇒ QUIET — the exit-line bound fires through the collector (#8724)')
         } finally { rmSync(tmp, { recursive: true, force: true }) }
     }
     // G18 the warden wiring (#7903): slot_live takes the tap log as $3 and
@@ -1331,6 +1408,16 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
     ok(warden.includes('--stream "${3:-}"')
         && (warden.match(/lane_get "\$(lid|s|nd_slot)" STREAM/g) || []).length >= 3,
         'G18 slot_live passes the tap stream at the freeness loop, kick_lane and never-dry — the table feeds all three')
+    // G21 the evidence thread (#8724): the verdict carries its ages, the CLI
+    // prints them, slot_live captures the line, and the skip-kick logs name
+    // it ("saw LIVE tap-stream tap 3m/20 exit 12m") instead of the warden
+    // discarding a bare LIVE. The evidence APPENDS after G8's
+    // `session live beyond pgrep/port (#3419` prefix, which stays intact.
+    const slv = readFileSync(join(here, 'lib', 'slotlive.mjs'), 'utf8')
+    ok(slv.includes('LIVE ${v.why}') && slv.includes('v.detail')
+        && warden.includes('SLOT_LIVE_SEES="$(node "$SLV"')
+        && (warden.match(/saw \$\{SLOT_LIVE_SEES:-LIVE\}/g) || []).length >= 2,
+        'G21 the witness evidence rides the verdict: CLI prints `LIVE <why> <detail>`, slot_live captures it, both skip-kick logs name it (#8724)')
 }
 
 // ---- H. ORPHAN WITNESS (#6163) ----------------------------------------------

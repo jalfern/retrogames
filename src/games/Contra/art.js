@@ -677,39 +677,50 @@ export function drawGround (ctx, cam, tick) {
         ctx.fillRect(tx + 90, 196, 7, 2)
         ctx.fillRect(tx + 99, 197, 5, 1)
         ctx.fillRect(tx + 106, 197, 4, 1)
-        // crown: a scalloped foliage cluster on a trunk stub — canopy blobs
-        // with lit top arcs, leaf notches under the rim and dapple speckle,
-        // the #7596 crown-wall idiom at pillar scale
+        // crown: a scalloped foliage cluster on a trunk stub — the #7596
+        // crown-wall idiom at pillar scale, and this pass it is one for real:
+        // overlapping dome lobes in two depth rows (the near-canopy bump
+        // shape), each lit dome answered by its body dome offset +2,+2 so the
+        // moon catches the top-left rim, deep-tone leaf notches biting the
+        // front rim and dapple on the lit side. Hashed ±1px lobe sizes so no
+        // two pillars scallop alike. (The old crowns were two plain rects —
+        // shelves, not foliage; the scallop comment was ahead of the code.)
         ctx.fillStyle = C.trunk
         ctx.fillRect(tx + 62, 50, 10, 12)
-        ctx.fillStyle = C.canopy
-        ctx.fillRect(tx + 46, 44, 26, 10)
-        ctx.fillRect(tx + 66, 36, 28, 10)
-        ctx.fillStyle = C.canopyLit
-        ctx.fillRect(tx + 48, 44, 20, 2)
-        ctx.fillRect(tx + 68, 36, 22, 2)
-        // #7610 gap 3: shade the right flank of each lit top line so the
-        // pillar crown catches the same top-left moon as the crown wall.
-        ctx.fillStyle = C.canopy
-        ctx.fillRect(tx + 61, 44, 7, 2)
-        ctx.fillRect(tx + 83, 36, 7, 2)
+        const jr = (n) => (s >> n) & 1
+        // back row first so the front row occludes it — depth inside the cluster
+        const back = [[54, 46, 6], [67, 45, 7], [79, 46, 6]]
+        const front = [[48, 52, 7], [61, 52, 9], [74, 52, 9], [86, 52, 7]]
+        for (const [lx, ly, lr0] of back) {
+            const lr = lr0 + jr(3)
+            ctx.fillStyle = C.canopyLit
+            ctx.beginPath(); ctx.arc(tx + lx, ly, lr, Math.PI, 0); ctx.fill()
+            ctx.fillStyle = C.canopy
+            ctx.beginPath(); ctx.arc(tx + lx + 2, ly + 2, lr, Math.PI, 0); ctx.fill()
+        }
+        for (const [lx, ly, lr0] of front) {
+            const lr = lr0 + jr(5)
+            ctx.fillStyle = C.canopyLit
+            ctx.beginPath(); ctx.arc(tx + lx, ly, lr, Math.PI, 0); ctx.fill()
+            ctx.fillStyle = C.canopy
+            ctx.beginPath(); ctx.arc(tx + lx + 2, ly + 2, lr, Math.PI, 0); ctx.fill()
+        }
+        // leaf notches: 1px deep bites up from the front rim, hash-placed
         ctx.fillStyle = C.canopyDeep
-        for (let nx = 46; nx < 72; nx += 3) ctx.fillRect(tx + nx, 53, 1, 2)
-        for (let nx = 66; nx < 94; nx += 3) ctx.fillRect(tx + nx, 45, 1, 2)
+        for (let nx = 44; nx < 92; nx += 4) {
+            if ((((nx + tx) * 48271) >>> 6) % 4 === 0) ctx.fillRect(tx + nx, 50, 1, 2)
+        }
+        // dapple on the lit top-left rim of the two big front lobes
         ctx.fillStyle = C.dapLit
-        ctx.fillRect(tx + 52, 47, 2, 1)
-        ctx.fillRect(tx + 74, 39, 2, 1)
-        // #7610 gap 3: the old third speckle sat at (86,41) — the shade flank;
-        // dapple belongs on the lit side only now.
-        ctx.fillStyle = C.canopyDeep
-        ctx.fillRect(tx + 88, 40, 3, 1)
+        ctx.fillRect(tx + 55, 46, 2, 1)
+        ctx.fillRect(tx + 68, 46, 2, 1)
         // hanging vines from the crown rim, leaning a pixel on the tick; the
         // leaf notches alternate sides so the strand reads as a vine, not a line
         ctx.fillStyle = C.leafDark
         const sway = [0, 1, 0, -1][(((tick >> 4) + (tx >> 7)) % 4 + 4) % 4]
         for (let v = 0; v < 3; v++) {
             const vx = tx + [50, 68, 84][v] + (((tx >> 1) + v * 41) >>> 3) % 5
-            const vy = v === 0 ? 54 : 46
+            const vy = 52 + (v % 2)
             const vl = 12 + ((((tx >> 2) + v * 67) * 7919) >>> 5) % 18
             for (let vv = 0; vv < vl; vv++) {
                 const lean = vv > vl - 4 ? sway : 0

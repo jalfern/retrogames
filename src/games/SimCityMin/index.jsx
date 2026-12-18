@@ -229,8 +229,12 @@ const SimCityMinGame = () => {
         }
 
         // ---------------------------------------------------------------- paint ----
-        // one stroke language: a 1px darker seam on every cell, so the grid
-        // reads as one pixel language — same register as the cursor's 1px stroke.
+        // one stroke language: a 1px darker seam — but ONLY where something is
+        // built (road, plant, zone, park, station, levee). Bare terrain is
+        // seamless like the 1989 map: the old seam on every cell turned the
+        // turf into graph paper (#8719). The river keeps its own boundary —
+        // the #6046 wet seams — and the cursor's 1px stroke still marks the
+        // placement cell, so nothing is lost for alignment.
         const edge = (px, py) => {
             ctx.fillStyle = 'rgba(0,0,0,0.30)'
             ctx.fillRect(px, py, TILE, 1)
@@ -280,7 +284,6 @@ const SimCityMinGame = () => {
                 if (onLand(0, 1)) ctx.fillRect(px, py + TILE - 2, TILE, 2)
                 if (onLand(-1, 0)) ctx.fillRect(px, py, 2, TILE)
                 if (onLand(1, 0)) ctx.fillRect(px + TILE - 2, py, 2, TILE)
-                edge(px, py)
                 return
             }
             if (c.t === T.ROCK) {
@@ -305,7 +308,6 @@ const SimCityMinGame = () => {
                     ctx.fillStyle = '#3a3a44'; ctx.fillRect(bx, by + bh, bw, 2)
                     ctx.fillStyle = '#6e6e7c'; ctx.fillRect(bx + 1 + (tileRand(x, y, 163 + k) % (bw - 2)), by + 1, 2, 1)
                 }
-                edge(px, py)
                 return
             }
             // #5585: one turf tone. The old 3-tone hashNoise base broke the
@@ -559,7 +561,8 @@ const SimCityMinGame = () => {
                     ctx.fillRect(px + 11 + (tileRand(x, y, 72) % 5), py + 10 + (tileRand(x, y, 73) % 6), 1, 1)
                 }
             }
-            edge(px, py)
+            // seam only on built cells — bare turf stays seamless (#8719)
+            if (c.t !== T.GRASS) edge(px, py)
         }
 
         const paint = () => {

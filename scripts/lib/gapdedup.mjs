@@ -25,6 +25,7 @@
 // exit 2 = usage error.
 
 import { execFileSync } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
 
 const REPO = 'jalfern/retrogames'
 
@@ -156,27 +157,32 @@ function selftest() {
 }
 
 // CLI -----------------------------------------------------------------------
-const argv = process.argv.slice(2)
+// Only runs when executed directly — idle.mjs imports parseGapId (#8721),
+// and a top-level process.exit here would kill the importer.
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
 
 function usage() {
     console.error('usage: gapdedup.mjs <issue-number> | --game <dir> --index <n> | --selftest')
     process.exit(2)
 }
 
-try {
-    if (argv[0] === '--selftest') process.exit(selftest())
-    if (argv[0] === '--game') {
-        const dir = argv[1]
-        const ix = argv.indexOf('--index')
-        const index = ix !== -1 ? Number(argv[ix + 1]) : NaN
-        if (!dir || !Number.isInteger(index) || index < 0) usage()
-        process.exit(filingCheck(dir, index))
+if (isMain) {
+    const argv = process.argv.slice(2)
+    try {
+        if (argv[0] === '--selftest') process.exit(selftest())
+        if (argv[0] === '--game') {
+            const dir = argv[1]
+            const ix = argv.indexOf('--index')
+            const index = ix !== -1 ? Number(argv[ix + 1]) : NaN
+            if (!dir || !Number.isInteger(index) || index < 0) usage()
+            process.exit(filingCheck(dir, index))
+        }
+        if (/^\d+$/.test(argv[0] || '')) process.exit(claimCheck(argv[0]))
+        usage()
+    } catch (err) {
+        // Fail-open law (#7893): a gh outage warns and passes, it never refuses.
+        const msg = String(err.stderr || err.message || err).split('\n')[0].slice(0, 120)
+        console.log(`WARN: gapdedup: gh failed (${msg}) — failing open.`)
+        process.exit(0)
     }
-    if (/^\d+$/.test(argv[0] || '')) process.exit(claimCheck(argv[0]))
-    usage()
-} catch (err) {
-    // Fail-open law (#7893): a gh outage warns and passes, it never refuses.
-    const msg = String(err.stderr || err.message || err).split('\n')[0].slice(0, 120)
-    console.log(`WARN: gapdedup: gh failed (${msg}) — failing open.`)
-    process.exit(0)
 }

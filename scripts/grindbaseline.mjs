@@ -33,11 +33,11 @@ const REPO = resolve(dirname(new URL(import.meta.url).pathname), '..')
 // The in-page feature counters report what each run actually showed, and the
 // check ASSERTS the coverage per run — measured, not claimed.
 const RUNS = [
-    { id: 'flat', feature: 'flat-ground riding', seed: 7, stream: 'v5', ticks: 700, markFrom: 340 },   // v5's flat cruise 330-720: no slope, no air, no grind
-    { id: 'rail', feature: 'rail grind', seed: 7, stream: 'v4', ticks: 1400, markFrom: 1030 },        // v4 RAIL loop: pop-on 1030-1050, grind 1060-1180, pop-off + landing 1190-1250
-    { id: 'flip', feature: 'flip trick with its landing', seed: 7, stream: 'v3', ticks: 600, markFrom: 250 }, // v3 search bot: air 270-320, the committed flip 310-320, landing 330-360
-    { id: 'ramp', feature: 'ramp or transition', seed: 7, stream: 'v10', ticks: 1020, markFrom: 660 }, // v10 AIR route: transitions 670-800 + the kicker 790, landing transitions 870-990
-    { id: 'line', feature: 'full line at speed', seed: 7, stream: 'v0', ticks: 1044, markFrom: 700 },  // v0's whole win line (done@1043, max speed 11.26): the fast late line + win approach
+    { id: 'flat', feature: 'flat-ground riding', seed: 7, stream: 'v5', ticks: 700, markFrom: 340 },   // v5's flat cruise 330-700: no slope, no air, no grind (the kickoff hop 265-325 clears before the window)
+    { id: 'rail', feature: 'rail grind', seed: 7, stream: 'v4', ticks: 1400, markFrom: 1030 },        // v4 RAIL loop (re-recorded #8694): pop-on air 1037-1068, the plaza rail grind 1069-1195, pop-off + landing 1196-1272
+    { id: 'flip', feature: 'flip trick with its landing', seed: 7, stream: 'v3', ticks: 600, markFrom: 250 }, // v3 search bot: air 265-325, the committed flip 306-325, landing + manual 348-351
+    { id: 'ramp', feature: 'ramp or transition', seed: 7, stream: 'v10', ticks: 1030, markFrom: 660 }, // v10 AIR route (re-recorded #8694): transitions 630-754 + the kicker air 731-747, landing transitions 816-939, done@1029
+    { id: 'line', feature: 'full line at speed', seed: 7, stream: 'v0', ticks: 1047, markFrom: 700 },  // v0's whole win line (re-recorded #8694: done@1046, max speed 11.47): the fast late line + win approach
     // #7814 — the breadth law (PLAN.md): one run in every level, so the EAST
     // card shows up in front of the critic the day it lands. v5's flat cruise
     // pads ride the EAST district's ground (the sim is stage-aware; the pads
@@ -68,36 +68,41 @@ const RUNS = [
     // holds the old recording.
     { id: 'hill', feature: 'cresting the park\'s hills at momentum — the #8520 move', seed: 7, stream: 'v0h', ticks: 1038, markFrom: 600 },
     // #8097 — the rider whose difference is a verb: THE PIVOT's manual ladder
-    // climbs past the standard ceiling (five extends, Manual1080, the 900!/1080!
-    // words). The pads are hand-crafted open-loop — recorded ONCE headless
-    // against the shipped sim at seed 7 (scripts/lib/grindbaseline-streams.mjs):
-    // ollie on the flats @200, land @256, the press @257 one tick inside the
-    // 0.22 s grace, held a+right through the climb, Manual1080 pays @558.
+    // climbs past the standard ceiling (the ladder words 180→1080, the
+    // 900!/1080! words). The pads are hand-crafted open-loop — recorded ONCE
+    // headless against the shipped sim at seed 7 (scripts/lib/grindbaseline-
+    // streams.mjs): ollie on the flats (air 201-255), land @256, the a+right
+    // press @256 ONE tick inside the 0.22 s grace (the MANUAL word @257),
+    // held through the climb — the words 180/360/540/720/900/1080 @304-442,
+    // Manual1080 pays on the release @558, then a 17-tick ride-out.
     // ?rider=pivot seats the stance on the harness reset (index.jsx's boot).
     { id: 'ladder', feature: 'THE PIVOT\'s manual ladder — the climb to Manual1080', seed: 7, stream: 'man', ticks: 575, markFrom: 226, rider: 'pivot' },
     // #8096 — the bar detour: the dare brain's own steel ride.
-    // v12 is makeBot(12) at seed 7, frozen: the pop-sweep lands the latch at
-    // 1533 (Boardslide, vt 4.26 — the bar's EXTRA deposit), the chosen hop
-    // leaves the steel at 1538 (x ≥ 16.65, east of tryLatch's tip guard — the
-    // hop can never re-bite), the landing at 1584 walks out MANUAL_GRACE on
-    // neutral pads, and the ollie-flip press at 1598 (a + right ONE tick —
-    // the sweep freezes at 180, never a short-rotation bail) lands 1645 at
-    // (19.7, 6.9) heading west ≈4.2 — the south floor, 6 m east of the
-    // trench, 1.5 m west of the bowl. The mark window seats the frames ON the
-    // detour: 1535 rides the steel, 1565 the hop's flight, 1625 the flip's.
-    { id: 'bar', feature: 'the bar detour — ride, chosen hop, grace walk-out, ollie flip', seed: 7, stream: 'v12', ticks: 2200, markFrom: 1505 },
+    // v12 is makeBot(12) at seed 7, frozen (re-recorded #8694): the pop-sweep
+    // lands the latch at 1531 (Boardslide, vt 4.21 — the bar's EXTRA deposit
+    // 100, steel:coping), the chosen hop leaves the steel at 1535 (x ≥ 16.65,
+    // east of tryLatch's tip guard — the hop can never re-bite), the hop
+    // flight 1535-1580 lands at 1581 and walks out MANUAL_GRACE on neutral
+    // pads 1582-1594, and the sweep press at 1595 (a + right ONE tick — the
+    // 180 rotation pays Spin 40 + the switch multiplier, never a
+    // short-rotation bail) lands 1642 at (19.71, 6.85) heading west 4.19 —
+    // the south floor, 6 m east of the trench, 1.5 m west of the bowl. The
+    // mark window seats the frames ON the detour: 1531 rides the steel (the
+    // latch tick), 1561 the hop's flight, 1591 the grace walk-out, 1621 the
+    // sweep's flight.
+    { id: 'bar', feature: 'the bar detour — ride, chosen hop, grace walk-out, ollie sweep', seed: 7, stream: 'v12', ticks: 2200, markFrom: 1501 },
     // #8220 — the roster's sixth ride, re-cut by Jon's #8248-C answer: THE
     // LINKER's verb is the CARRY — the manual refuses its own losses (the
     // entry toll and the hold's carve/roll drag, one factor). The pads are
-    // the ladder run's own verified geometry (ollie @200, land @256, the
-    // press @256 one tick inside the grace) with the hold cut to the
-    // Linker's 720 cap: the spin climbs to Manual720 @390, the rung pays CAP
-    // on the release @391, a 17-tick ride-out ends on the plaza flat (the
-    // full 5 s hold rides straight into the bowl's transition — measured,
-    // dirty). The trace's speed column IS the carry: the Linker holds ~8.5
-    // through the hold where the standard rider bleeds to ~6.8 (measured,
-    // same pads). ?rider=linker seats the rig on the harness reset
-    // (index.jsx's boot).
+    // the ladder run's own verified geometry (ollie on the flats, land @256,
+    // the a+right press @256 one tick inside the grace) with the hold cut to
+    // the Linker's 720 cap: the climb words 180/360/540/720 @304-386, the
+    // rung pays CAP on the release @391 (hold OFF @392), a 17-tick ride-out
+    // ends on the plaza flat (the full 5 s hold rides straight into the bowl's
+    // transition — measured, dirty). The trace's speed column IS the carry:
+    // the Linker holds ~8.5 through the hold where the standard rider bleeds
+    // to ~6.8 (measured, same pads). ?rider=linker seats the rig on the
+    // harness reset (index.jsx's boot).
     { id: 'roster', feature: 'THE LINKER carries the manual — the roster\'s sixth rider\'s own verb', seed: 7, stream: 'carry', ticks: 408, markFrom: 78, rider: 'linker' },
 ]
 

@@ -18,7 +18,7 @@ import { PAL, SKIES } from '../src/games/Myst/textures.js'
 import { FORGE, FORGE_VIEWS, FORGE_SEATS, forgeBreath, forgeLight, ventPuff, VENT, forgeSparks, SPARK } from '../src/games/Myst/forge.js'
 import { CLOUD, CLOUD_VIEWS, CLOUD_SEATS, BOUNCE_TINT, cloudBounce, cloudShade, deckLight } from '../src/games/Myst/cloudlight.js'
 import { STONE_VIEWS, GULLS, GULLCRY, WASH, gullsAt, gullCry, hullWash } from '../src/games/Myst/stone.js'
-import { ISLE_VIEWS, ISLE_GULLS, ISLE_CRY_VIEWS, ISLECRY, PIER_SEATS, PIER_WASH, isleGulls, isleCry, pierWash, dialBreath, DIAL } from '../src/games/Myst/isle.js'
+import { ISLE_VIEWS, ISLE_GULLS, ISLE_CRY_VIEWS, ISLECRY, ISLECRY_LANDING, PIER_SEATS, PIER_WASH, isleGulls, isleCry, pierWash, dialBreath, DIAL } from '../src/games/Myst/isle.js'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -2358,6 +2358,16 @@ console.log('MYST — the island lives (#838 item 16: gulls wheel the bay, the s
   ok(cryHi, 'the island does hear a cry — the cadence actually calls')
   ok(cryZero, 'and it rests between calls — a gull that never stops is a smoke alarm, not a bird')
   ok(alive / tot <= ISLECRY.duty + 0.02, 'duty kept — the island cries slower and shorter than the harbour')
+  // #8687 item 2 — the landing joins the cry scope on a longer leash: the
+  // threshold is not a silent photograph, but it gets one far gull now and
+  // then, not the waterline's chorus.
+  let landHi = false, landZero = false, landAlive = 0, landTot = 0, landMax = 0
+  for (let k = 0; k <= 2400; k++) { const e = isleCry(k / 20, 'landing', 0); landTot++; landMax = Math.max(landMax, e); if (e > 0.5) { landHi = true; landAlive++ } if (e === 0) landZero = true }
+  ok(landHi && landZero, 'the landing hears the bay too — the threshold cry calls and rests (#8687 item 2)')
+  ok(landAlive / landTot <= ISLECRY_LANDING.duty + 0.02, 'the landing keeps its short duty — a far gull, not a chorus')
+  ok(landMax > 0.5 && landMax <= (ISLECRY_LANDING.amp ?? 1), `the landing cry clears the loop's rising-edge gate without overshooting (${landMax.toFixed(2)})`)
+  ok(ISLECRY_LANDING.p0 > ISLECRY.p0 && ISLECRY_LANDING.duty < ISLECRY.duty, 'the landing leash is longer — slower periods and shorter calls than the waterline')
+  ok(isleCry(8.8, 'landing', 2) === isleCry(8.8, 'landing', 2), 'the landing cry is deterministic — the frozen frame still holds at the threshold')
   ok(pierWash(3.1, 'beach') === 0 && pierWash(3.1, 'cliffPath') === 0 && pierWash(3.1, 'stoneship') === 0, 'the wash laps exactly where the pier stands — every other view stays dry')
   let wMin = 9, wMax = -9, wOk = true
   for (let k = 0; k <= 2400; k++) { const w = pierWash(k / 20, 'dock'); if (!Number.isFinite(w)) { wOk = false; break } wMin = Math.min(wMin, w); wMax = Math.max(wMax, w) }
@@ -2385,9 +2395,14 @@ console.log('MYST — the island lives (#838 item 16: gulls wheel the bay, the s
   ok(/pierWashDisks\(g\)/.test(src16) && /if \(o\.userData\.pierWashSeat != null\) anim\.push/.test(src16), 'wash discs seated at the pier foot, and the anim loop laps them')
   ok(/pierWash\(t - \(o\.userData\.pierWashSeat - 30\) \* 0\.18, 'dock'\)/.test(src16), 'the far rows of pilings are hit a beat after the near ones — the wave crosses the pier')
   ok(/dial\.userData\.dial = true/.test(src16) && /if \(o\.userData\.dial\) anim\.push/.test(src16), 'the NEAR tower wears a dial and the anim loop breathes it')
+  // #8687 — the lantern wash, the palm's witness, the deck-lip wind
+  ok(/new THREE\.PointLight\(0xff9a40/.test(src16) && /wash\.userData\.washBase/.test(src16) && /lamp\.add\(wash\)/.test(src16), 'the lantern carries its warm wash inside the glass — one light source, not an emissive lie (#8687 item 1)')
+  ok(/for \(const c of o\.children\) if \(c\.isLight\) c\.intensity = \(c\.userData\.washBase \?\? 1\) \* k/.test(src16), 'the flicker law drives child lights on the glass\u2019s own beat — the wash breathes with the flame')
+  ok(/tell\.userData\.shimmer = windPhase/.test(src16) && /if \(o\.userData\.shimmer != null\) anim\.push/.test(src16) && /opacity = 0\.03 \+ 0\.09 \* Math\.abs\(Math\.sin\(t \* 3\.7/.test(src16), 'the cliff face wears the palm\u2019s tell — a 3.7 Hz shimmer, barely there, on the fronds\u2019 own beat (#8687 item 3)')
+  ok(/tuft\(g, -2\.2, 6\.7, 11,/.test(src16) && /tuft\(g, 2\.2, 6\.7, 11,/.test(src16), 'the deck lip carries the wind where the eye rests — tufts under the stair-foot lantern (#8687 item 4)')
   const srcJX16 = readFileSync('src/games/Myst/index.jsx', 'utf8')
   ok(/ISLE_CRY_VIEWS\.includes\(gs\.node\)/.test(srcJX16) && /isleCry\(wt, gs\.node, gi\)/.test(srcJX16) && /e > 0\.5 && isleCryPrev\[gi\] <= 0\.5\) sfx\('gull'\)/.test(srcJX16), 'the loop fires an island cry on each bird\u2019s rising edge, off the sim clock')
-  ok(ISLE_VIEWS.length === 5 && ISLE_GULLS.n === 3 && ISLE_CRY_VIEWS.length === 3 && ISLE_CRY_VIEWS.every((v) => ISLE_VIEWS.includes(v)) && PIER_SEATS.length === 6 && PIER_WASH.scale > 0 && ISLECRY.duty > 0 && ISLECRY.duty < 0.5, 'the law table is sane — five poses, three bay gulls, three waterline cries, six pilings, short duty')
+  ok(ISLE_VIEWS.length === 5 && ISLE_GULLS.n === 3 && ISLE_CRY_VIEWS.length === 4 && ISLE_CRY_VIEWS.every((v) => ISLE_VIEWS.includes(v)) && PIER_SEATS.length === 6 && PIER_WASH.scale > 0 && ISLECRY.duty > 0 && ISLECRY.duty < 0.5 && ISLECRY_LANDING.duty > 0 && ISLECRY_LANDING.duty < ISLECRY.duty, 'the law table is sane — five poses, three bay gulls, four waterline cries, six pilings, short duties')
 }
 
 console.log('MYST — the expedition notebook (#7193)')
@@ -3080,10 +3095,12 @@ console.log('MYST — mutants (each MUST die)')
     ['the ring is painted, not wheeling (island gulls frozen at birth)', ISL,
       'const a = a0 + dir * ((t / per) % 1) * Math.PI * 2', 'const a = a0'],
     ['the island never hushes (a cry that never rests)', ISL,
-      'if (phase >= ISLECRY.duty) return 0', 'if (phase >= Infinity) return 0'],
+      'if (phase >= law.duty) return 0', 'if (phase >= Infinity) return 0'],
     ['the island gulls double-chirp the terrace', ISL,
-      "export const ISLE_CRY_VIEWS = ['dock', 'cliffPath', 'beach']",
-      "export const ISLE_CRY_VIEWS = ['dock', 'cliffPath', 'beach', 'stairTop']"],
+      "export const ISLE_CRY_VIEWS = ['dock', 'cliffPath', 'beach', 'landing']",
+      "export const ISLE_CRY_VIEWS = ['dock', 'cliffPath', 'beach', 'landing', 'stairTop']"],
+    ['the landing never hears the bay (the threshold stays a silent photograph)', ISL,
+      'if (phase >= law.duty) return 0', 'if (view === \'landing\' || phase >= law.duty) return 0'],
     ['the wash climbs the pilings and stays (the pier drowns standing up)', ISL,
       'return Math.min(1, (s / PIER_SEATS.length) / PIER_WASH.scale)', 'return Math.min(1, 1)'],
     ['the wash forgets the rest line (whole ocean counted, not excess)', ISL,

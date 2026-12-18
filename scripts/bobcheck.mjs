@@ -257,7 +257,7 @@ function walkIntoAndPop(gs) {
     ok(popped, 'the player pops the trapped tongling')
     ok(popPts === BASE_PAY.tongling * CHAIN_LADDER[0], `tongling pop pays ${BASE_PAY.tongling * CHAIN_LADDER[0]} (base × ladder)`, `popPts=${popPts}`)
     ok(gs.score - before2 === popPts + dropPts, 'the delta is the pop plus the same-tick drop pickup (the ledger, not the table)', `delta=${gs.score - before2} pop=${popPts} drop=${dropPts}`)
-    ok(chainPay(5, BASE_PAY.pulppul) === 2000 && chainPay(5, BASE_PAY.tongling) === 3000, 'the ladder scales the per-enemy base (chain-6: 2000 / 3000)')
+    ok(chainPay(5, BASE_PAY.pulppul) === 2000 && chainPay(5, BASE_PAY.tongling) === 3000 && chainPay(5, BASE_PAY.gouyu) === 1500, 'the ladder scales the per-enemy base (chain-6: 1500 / 2000 / 3000)')
 }
 {
     const gs = makeGame(0)
@@ -376,16 +376,49 @@ function walkIntoAndPop(gs) {
     })
     step(gs, {})
     const walkers = gs.enemies.filter((e) => e.state === 'walk')
-    ok(walkers.length > 0 && walkers.every((e) => e.snail), 'floor walkers in water become SNAILS')
-    const x0 = walkers[0].x
-    for (let i = 0; i < 30; i++) { walkers[0].x = x0; step(gs, {}); gs.events.length = 0 }
-    ok(Math.abs(walkers[0].x - x0) < 12, 'snails crawl slowly', `moved ${(walkers[0].x - x0).toFixed(1)}px in 30t`)
+    // The gouyu (#8713) is the rule's one named exception — every OTHER floor
+    // walker wears the shell in the shallows (L31's roster carries two).
+    const shelled = walkers.filter((e) => e.kind !== 'gouyu')
+    ok(walkers.length > 0 && shelled.length > 0 && shelled.every((e) => e.snail), 'floor walkers in water become SNAILS — every kind but the gouyu')
+    const x0 = shelled[0].x
+    for (let i = 0; i < 30; i++) { shelled[0].x = x0; step(gs, {}); gs.events.length = 0 }
+    ok(Math.abs(shelled[0].x - x0) < 12, 'snails crawl slowly', `moved ${(shelled[0].x - x0).toFixed(1)}px in 30t`)
     // trappable
     const p = gs.players[0]
     p.x = x0 - 40; p.y = H - 8; p.onGround = true
     let trapped = false
     for (let i = 0; i < 200 && !trapped; i++) { step(gs, { right: true, fire: i === 0 }); trapped = gs.bubbles.some((b) => b.trapped); gs.events.length = 0 }
     ok(trapped, 'a snail can still be trapped')
+}
+{
+    // The gouyu's law, measured (#8713): the snail rule's one named exception.
+    // In a wet cave the gouyu walks the shallows at its full 0.55 patrol while
+    // the zenchan rigged beside it wears the shell at 0.3. No charge, no hunt,
+    // no pause — every planner site prices it through the ternary default, so
+    // the exception is a sim line, not a planner war (#7738's lesson).
+    const gs = makeGame(0)
+    let wet = null
+    for (let lv = 30; lv < 40 && !wet; lv++) { const l = L.genLevel(lv); if (l.water) wet = l }
+    gs.lv = wet
+    gs.lv._g = null
+    gs.enemies = [
+        { id: 910, kind: 'gouyu', x: 8 * CELL, y: H - 8, dir: 1, state: 'walk', trapT: 0, angry: false, snail: false, hp: 1, span: { row: FLOOR_ROW, c0: 0, c1: COLS - 1 }, phase: 0, diveT: 0, home: { x: 8 * CELL, y: H - 8 } },
+        { id: 911, kind: 'zenchan', x: 8 * CELL, y: H - 8, dir: 1, state: 'walk', trapT: 0, angry: false, snail: false, hp: 1, span: { row: FLOOR_ROW, c0: 0, c1: COLS - 1 }, phase: 0, diveT: 0, home: { x: 8 * CELL, y: H - 8 } },
+    ]
+    gs.bubbles = []
+    gs.items = []
+    gs.blubbas = []
+    gs.players[0].invuln = 9999
+    gs.players[0].x = 2.5 * CELL
+    for (let t = 0; t < 30; t++) { step(gs, {}); gs.events.length = 0 }
+    const g = gs.enemies.find((e) => e.id === 910)
+    const z = gs.enemies.find((e) => e.id === 911)
+    ok(!g.snail && g.state === 'walk' && Math.abs(g.x - 8 * CELL - 16.5) < 1.5,
+        `the wet gouyu never slows: 0.55/tick through the shallows (moved ${(g.x - 8 * CELL).toFixed(1)}px in 30t)`,
+        `snail=${g.snail} state=${g.state}`)
+    ok(z.snail && Math.abs(z.x - 8 * CELL - 9) < 1.5,
+        `the zenchan beside it does: 0.3/tick under the shell (moved ${(z.x - 8 * CELL).toFixed(1)}px in 30t)`,
+        `snail=${z.snail}`)
 }
 {
     // fire power
@@ -679,6 +712,14 @@ console.log('monsta (#7605)')
     let withM = 0
     for (let lv = 20; lv < 100; lv++) if (L.genLevel(lv).spawns.some((s) => s.kind === 'monsta')) withM++
     ok(withM >= 60, `the generated deep game carries monsta — ${withM}/80 rosters hold at least one`, `withM=${withM}`)
+    // The gouyu (#8713) tells the same depth story: the authored rooms keep
+    // their fixed spawns, the generated deep game carries the water-fast walker.
+    let authoredG = 0
+    for (let lv = 0; lv < 20; lv++) authoredG += L.genLevel(lv).spawns.filter((s) => s.kind === 'gouyu').length
+    ok(authoredG === 0, 'no gouyu in the authored caves 1–20 (their spawns are fixed rooms)', `found ${authoredG}`)
+    let withG = 0
+    for (let lv = 20; lv < 100; lv++) if (L.genLevel(lv).spawns.some((s) => s.kind === 'gouyu')) withG++
+    ok(withG >= 60, `the generated deep game carries the gouyu — ${withG}/80 rosters hold at least one`, `withG=${withG}`)
 }
 
 // ------------------------------------------------------------- chase law ----
@@ -922,12 +963,24 @@ console.log('pilot')
     // byte-identical pulppul@439 deaths. Floaters now ride the same sweep 1b
     // prices (#7315): floatPath over the hop's arc on the sim's contact
     // bands, threatened → the climb falls through to the priced rollout. L26
-    // clears (C4139) and L27 follows (C4860); the frontier is L28 now —
-    // zenchan@402 ×6 (the next law) — and L22 still pays one perturbation
-    // death (tongling@3857, an ungated blind rise on the diverged
-    // trajectory) before clearing on retry. >= 27 locks the new ceiling in:
-    // a run that stubs the floater sweep reverts to 25 clears.
-    ok(r.levelsCleared >= 27, 'the fall landing prices itself (#8253)', `cleared=${r.levelsCleared} — the L26 pulppul@439 family is behind the run (C4139; #8651 priced floaters into the climb's flight scan), the wall is L28 (zenchan@402)`)
+    // clears (C4139) and L27 follows (C4860). #8667 then broke the L28
+    // zenchan@402 ×6 wall with two laws in the climb. (1) The climb's clock:
+    // climbTarget's qualifying set flipped to row 7 as the bubble rose out of
+    // row 9's window (w = -48 at t=364) — three hops (~108t) with 38t of
+    // escape clock left — so the blind LU commit was a stroll into the pincer
+    // (the escape clock and the landing tick were the same tick, six
+    // byte-identical deaths); climb.len * 36 > clock now falls through to the
+    // priced rollout. (2) The horizon's deadline+6 padding became real: the
+    // escape used to end the rollout candidate AT the escape tick, so the
+    // slack — the exact ticks the pincer needs to land — was never priced and
+    // the death arrived one tick past the blind ending. L22's perturbation
+    // death (tongling@3857) clears on the diverged trajectory too. The run now
+    // clears through L30; the frontier is L31 (#8693's dead end — the #8713
+    // roster re-roll re-costumed its wall from zenchan@1128 to gouyu@615, the
+    // frontier itself did not move: 30 cleared, 6 deaths, before and after).
+    // >= 28 locks the new ceiling in: a run that stubs the climb's clock
+    // (or the horizon's real slack) reverts to the old 27-clear wall.
+    ok(r.levelsCleared >= 28, 'the fall landing prices itself (#8253)', `cleared=${r.levelsCleared} — the L28/L29/L30 walls are behind the run (#8667: the climb's clock + the horizon's real slack priced the pincer's landing), the frontier is L31 (gouyu@615 — #8693's dead end, re-costumed by the #8713 re-roll)`)
     // The clock prices waiting (#7607): the hold-out stall is tactic-6's
     // mechanism — the pilot shadows a walker's column while the fire window
     // never opens and the cave falls silent (the measured wall: L7 held the
@@ -1482,12 +1535,16 @@ if (process.argv.includes('--mutate')) {
         ['fruit decay never steps down (#7378)', SIM, 'const pts = FRUIT_POINTS[it.fruit % FRUIT_POINTS.length] / (2 ** stage)', 'const pts = FRUIT_POINTS[it.fruit % FRUIT_POINTS.length]'],
         ['monsta never switches (#7605)', SIM, 'hunting = ((gs.levelT + e.phase) % (2 * CFG.monstaSwitch)) < CFG.monstaSwitch', 'hunting = false'],
         ['monsta outruns the fairness band (#7605)', SIM, 'monstaSpd: 1.2,', 'monstaSpd: 2.05,'],
+        ['the water slows the gouyu again (#8713)', SIM, 'e.kind !== \'pulppul\' && e.kind !== \'gouyu\' && e.y + 8 > waterTop', 'e.kind !== \'pulppul\' && e.y + 8 > waterTop'],
+        ['the pool never draws the gouyu (#8713)', LEVELS, 'const pool = [\'zenchan\', \'gouyu\',', 'const pool = [\'zenchan\', \'zenchan\','],
         ['the clock never prices waiting (#7607)', PLANNER, '&& gs.levelT - gs.progressT >= CFG.stallTicks) {', '&& gs.levelT - gs.progressT >= 1e9) {'],
         ['the climb never prices its flight (#7607)', PLANNER, 'function climbFlightThreat(gs, p, cx, margin = 18) {', 'function climbFlightThreat(gs, p, cx, margin = 18) { return false'],
         ['the climb never prices the floater sweep (#8651)', PLANNER, '&& Math.abs(ep[k].y - arc[k]) < 13) return true', '&& Math.abs(ep[k].y - arc[k]) < 13 && false) return true'],
         ['the fall never prices its landing (#7607)', PLANNER, 'if (!p.onGround && hotThreat) {', 'if (!p.onGround && hotThreat && false) {'],
         ['the convergence is never answered (#7607)', PLANNER, 'if (slotFree && p.onGround && hd >= 16 && hd < 130 && Math.abs(hunter.y - p.y) < 14', 'if (slotFree && p.onGround && hd >= 16 && hd < 130 && Math.abs(hunter.y - p.y) < 14 && false'],
         ['the pop never owns the dodge (#7607)', PLANNER, '            dodgeYields = true', '            dodgeYields = false'],
+        ['the climb never prices the escape clock (#8667)', PLANNER, 'const tooLate = climb.r < pr && climb.len * 36 > clock', 'const tooLate = climb.r < pr && climb.len * 36 > clock && false'],
+        ['the horizon forgets the pincer again (#8667)', PLANNER, 'if (t === \'escape\') { score -= 200; escapedAt = k; break }', 'if (t === \'escape\') { score -= 200; escapedAt = k; done = true; break }'],
     ]
     const files = {}
     let died = 0

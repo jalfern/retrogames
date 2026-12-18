@@ -1661,8 +1661,29 @@ export function decide(gs, idx = 0) {
                     // The drift convention is the leg's own: in-column hops
                     // have no drift, out-column hops drift toward the column.
                     const inCol = Math.floor(p.x / CELL) === climb.c
-                    const threatened = climb.r < pr && p.onGround
-                        && climbFlightThreat(gs, p, inCol ? p.x : climb.c * CELL + HALF, 14)
+                    // THE CLIMB'S CLOCK (#8667) — the flight threat above prices
+                    // the corridor as it IS; this prices the corridor as it will
+                    // be when the escape clock runs out. A hop lands in ~32-36
+                    // ticks (jumpV 4.4 / gravity 0.22: apex at +20, the fall
+                    // back through the target row at +32 for two rows, +36 for
+                    // one), so climb.len hops cost ~36·len ticks — and the pop
+                    // needs the pilot ON the row before the escape, not after
+                    // it. L28's ×6 zenchan@402 wall: the bubble rose out of
+                    // row 9's window at t=364 (w = -47.7 → -48) and climbTarget
+                    // switched to row 7 — three hops (r13→r11→r9→r7, ~108
+                    // ticks) with 38 ticks of clock left. The pop could never
+                    // happen: the committed LU hop fell 2px short of row 10's
+                    // stand line, and the 37-tick descent met the escapee
+                    // materialized on the floor at t=402 — the escape clock and
+                    // the landing tick were the same tick, six byte-identical
+                    // deaths. When the route cannot beat the clock the climb is
+                    // not a climb, it is a stroll into the pincer: fall through
+                    // to the rollout, which prices the stand that survives the
+                    // horizon (and tactic 6 owns the post-escape fight).
+                    const clock = CFG.escapeTicks - (trappedOf(b)?.trapT ?? 0)
+                    const tooLate = climb.r < pr && climb.len * 36 > clock
+                    const threatened = (climb.r < pr && p.onGround
+                        && climbFlightThreat(gs, p, inCol ? p.x : climb.c * CELL + HALF, 14)) || tooLate
                     if (!threatened) {
                         steer(gs, p, pr, pc, climb.r, climb.c, inp)
                         // THE CLIMB HOP IS COMMITTED, NOT FLED (#8253). Measured
@@ -1725,13 +1746,14 @@ export function decide(gs, idx = 0) {
             let diedAt = -1
             let done = false
             let popped = -1
+            let escapedAt = -1
             for (let k = 0; k < horizon && !done; k++) {
                 step(c, roll(cand))
-                if (popped < 0) {
+                if (popped < 0 && escapedAt < 0) {
                     for (let j = evFrom; j < c.events.length; j++) {
                         const t = c.events[j].type
                         if (t === 'pop') { score += 1000 + (horizon - k) * 2; popped = k; break }
-                        if (t === 'escape') { score -= 200; done = true; break } // the target is gone angry
+                        if (t === 'escape') { score -= 200; escapedAt = k; break } // the target is gone angry
                     }
                     evFrom = c.events.length
                 }
@@ -1748,6 +1770,24 @@ export function decide(gs, idx = 0) {
                     // the tail prices the candidate as the death it is. Ground
                     // pops stop as before (the dodge owns the row pre-pop).
                     if (cp.onGround || k - popped >= 36) { done = true; break }
+                    continue
+                }
+                if (escapedAt >= 0) {
+                    // THE HORIZON'S +6 BECOMES REAL (#8667). The escape used to
+                    // end the candidate AT the escape tick (`done = true`), so
+                    // the horizon's own deadline+6 padding — exactly the ticks
+                    // the pincer needs to land — was never priced: the freed
+                    // passenger materializes on its span row, the walkers close
+                    // on the landing zone, and the death arrives one tick past
+                    // the blind ending. L28's ×6 zenchan@402 wall: the LU hop
+                    // fell into monsta HOT at dx=1.2 on the escape tick plus
+                    // one (t=403), and the rollout had already called the
+                    // candidate clean at t=402. The -200 for the lost pop
+                    // stands; the approach checkpoints are meaningless now
+                    // (the target is gone — `c.bubbles.find` would score -100
+                    // for a bubble that no longer exists), and the death check
+                    // above prices whatever the slack holds. The candidate
+                    // simply runs out the horizon.
                     continue
                 }
                 if (done) break

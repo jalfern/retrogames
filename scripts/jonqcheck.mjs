@@ -421,6 +421,24 @@ const allOwned = {
     buildingQa: [],
 }
 ok(flagshipStage(allOwned) === null, 'idle: with EVERY gap owned, null — only now is STOP legal')
+// #8721: the mechanical `gap:` id channel. An issue can own a gap by id alone
+// — title about something else, labels outside feedback/building-qa (#8624
+// shape: `waiting-jon` + `lane:games`, body carries `gap: CometDriftHD#0`) —
+// and the picker must see it, or it kicks a gap an open issue already owns.
+const idIssue = (n, id, labels = ['waiting-jon', 'lane:games']) => ({
+    number: n, title: `the crest law needs a ruling`, labels,
+    body: `context prose that never quotes the gap's words\n\ngap: ${id}\n`,
+})
+ok(flagshipStage({ gapsByGame: { 'SSX': ['gap one', 'gap two'], 'Emberwood': [] }, qaIssues: [], buildingQa: [], allIssues: [idIssue(8624, 'SSX#0')] }).gap === 'gap two',
+    '#8721: a `gap: SSX#0` id on ANY open issue owns gap 0 — the stage skips to the next unowned gap')
+ok(flagshipStage({ gapsByGame: { 'SSX': ['gap one', 'gap two'], 'Emberwood': [] }, qaIssues: [], buildingQa: [], allIssues: [idIssue(8625, 'SSX#1')] }).gap === 'gap one',
+    '#8721: the id is positional — `gap: SSX#1` does not own gap 0')
+ok(flagshipStage({ gapsByGame: { 'SSX': ['gap one', 'gap two'], 'Emberwood': [] }, qaIssues: [], buildingQa: [], allIssues: [idIssue(8626, 'ssx#0')] }).gap === 'gap two',
+    '#8721: dir matching is case-insensitive (the parseGapId law) — `gap: ssx#0` owns SSX gap 0')
+ok(flagshipStage({ gapsByGame: { 'SSX': ['gap one', 'gap two'], 'Emberwood': [] }, qaIssues: [], buildingQa: [], allIssues: [idIssue(8627, 'Myst#0')] }).gap === 'gap one',
+    "#8721: another game's id owns nothing here")
+ok(flagshipStage({ gapsByGame: { 'SSX': [], 'Emberwood': [], 'COMET DRIFT HD': ['c0'] }, qaIssues: [], buildingQa: [], allIssues: [idIssue(8628, 'CometDriftHD#0')] }) === null,
+    '#8721 warden replay: the #8624 shelf answers null — FLAGSHIP_DIRS maps the label to its dir, the id owns the only gap, no `KICK COMET DRIFT HD 0`')
 ok(claimOrder([]) === null && flagshipStage({ gapsByGame: FIX_GAPS, qaIssues: [], buildingQa: [] }) !== null,
     'idle: an empty board claims nothing yet has forgeable work — the studio must not idle')
 ok(claimOrder([ST(51, 'jalfern', ['game-queue'])]) === 51,

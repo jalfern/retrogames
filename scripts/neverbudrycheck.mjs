@@ -387,6 +387,37 @@ ok(heldDirs(GS, [{ labels: ['building-qa'], title: 'QA — HELD GAME: polish pas
     body: 'PONG scores 2 but held; Adventure is gap-free — SSX/Emberwood/COMET/Myst gap-free' }]).join() === 'Held',
 '#2571: heldDirs matches TITLES only — a why-weakest body that verbatim-names skipped titles must not phantom-hold them')
 
+// ---- the mechanical gap-id channel (#8721) --------------------------------
+// #8624 (owner of `gap: CometDriftHD#0`) carries `waiting-jon` + `lane:games`
+// and a title about the crest law — invisible to the qaIssues filter AND to
+// ownsGap's wording match, so idle-kick answered `KICK COMET DRIFT HD 0` for
+// a gap an open issue already owns. The stages now also consult mechanical
+// `gap: <Dir>#<n>` ids (gapdedup's parseGapId) over ALL open issues: the id
+// channel may only ADD ownership (#3074 direction), never rekindle.
+const idIssue = (n, id) => ({ number: n, title: 'the crest law needs a ruling',
+    labels: ['waiting-jon', 'lane:games'],
+    body: 'context prose that never quotes the gap words\n\ngap: ' + id + '\n' })
+ok(weakestStage({ games: [
+    { dir: 'Pong', label: 'PONG', gaps: ['a', 'b'] },
+], qaIssues: [], heldDirs: [], allIssues: [idIssue(8624, 'Pong#0')] })?.gap === 'b',
+'#8721: a `gap: Pong#0` id on ANY open issue owns gap 0 — the weakest pick skips to the next unowned gap')
+ok(weakestStage({ games: [
+    { dir: 'Pong', label: 'PONG', gaps: ['a', 'b'] },
+], qaIssues: [], heldDirs: [], allIssues: [idIssue(8625, 'Pong#0'), idIssue(8626, 'Pong#1')] }) === null,
+'#8721: every gap id-owned means nothing is weak — STOP stays legal')
+ok(weakestStage({ games: [
+    { dir: 'Pong', label: 'PONG', gaps: ['a', 'b'] },
+], qaIssues: [], heldDirs: [], allIssues: [idIssue(8627, 'pong#0')] })?.gap === 'b',
+'#8721: dir matching is case-insensitive (the parseGapId law) — `gap: pong#0` owns PONG gap 0')
+ok(weakestStage({ games: [
+    { dir: 'Pong', label: 'PONG', gaps: ['a', 'b'] },
+], qaIssues: [], heldDirs: [], allIssues: [idIssue(8628, 'Adventure#0')] })?.gap === 'a',
+'#8721 boundary: another game\'s id owns nothing here — the id channel is per-dir, not a blanket hold')
+ok(weakestStage({ games: [
+    { dir: 'Pong', label: 'PONG', gaps: ['a', 'b'] },
+], qaIssues: [], heldDirs: [], allIssues: [{ number: 8629, title: 'x', body: 'no id line at all' }] })?.gap === 'a',
+'#8721 boundary: an issue without a `gap:` id line owns nothing (fail open)')
+
 // ------------------------------------------------------ jonq pure fixtures ----
 // #8424: ask now carries a plain title and a one-sentence recommendation, so
 // every fixture passes those too — each one must trip exactly the rule it
