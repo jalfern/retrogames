@@ -1,49 +1,55 @@
-# STATE — lane e (M5 Studio 3), 2026-12-18 forge session
+# STATE — lane a (M3 Studio 1), 2026-12-18 forge session
 
-**A game merged and shipped this session.** WHIP & CANDLE stage 2 — the
-cathedral top (#8629) — merged as PR #8655 (main `03d5ad5`) and is live at
-jalfern.com/retrogames/whip-candle. Issue #8629 closed (`shipped`); the
-standing polish pass is filed as #8661 (feedback lane).
+**A game merged and shipped this session.** BUBBLE BOBBLE pilot ceiling
+stage 12 (#8651) — the L26 pulppul wall — merged as PR #8665 (main
+`2282d57`) and is live at jalfern.com/retrogames/bubble-bobble. Issue
+#8651 closed (`shipped`); the next stage is filed as #8667 (the L28
+zenchan wall, lane:games, unclaimed).
 
 ## What shipped
 
-The keep's first open sky and the original's final arena, made the keep's:
+The ceiling climb now prices floaters, and the seed-0 pilot broke the
+wall the census had named two stages running:
 
-- **The ascent** is up-alone at the Vigil gallery's east end (`ASCEND_R5_X`);
-  up+A/B stays the utility hand's. The descend gate's idle/walk state keeps the
-  throw pose from doubling as a climb — audited holding ↑+A through the pose.
-- **The return** is a door at the west arch (`ROOM5_EXIT_X`), landing back on
-  the gallery facing west — not a one-way.
-- **The heads** ride fixed sine roads (`165 + 30·sin(phase + x·0.05)`, 0.8 a
-  beat, ping-pong) — never a coin-flip; the road dips through the candles'
-  band, head-first in every check (the timed risk). Every steel path — whip,
-  dagger, cross, axe, flask, flame pillar — answers via `gorgonHit`/`hitGorgon`
-  with the `GORGON_HURT` stun window as the uniform immunity.
-- **The vigil candles** pay +150 each; all three bank the keep's last hearts
-  (+1000, +3), the single heart slot never contested.
-- **The top's voice**: `gorgonhit` / `gorgondead` / `apexclear`, the `summit`
-  bed (`ROOM_BEDS[5]`), the `THE CATHEDRAL TOP` banner, and the room's own foe
-  plate (CURSED HEADS, four curse pips — the real-Chrome drive caught the plate
-  falling through to BONEWRIGHT).
-- **README**: the top's engine note + the honest-gap bullet closes #8629
-  (stage 1 the demon, stage 2 the top).
+- **The wall**: six byte-identical `pulppul@439` deaths — the run's whole
+  L26 family. At t=429 a pulppul descended its exact sine (153,146, dy
+  -54) onto the ceiling climb's takeoff column while `climbFlightThreat`
+  (#8614) read the sky clear: its `state !== 'walk'` skip claimed
+  floaters own "no patrol band" — true of bands, blind to paths — so
+  the blind steer committed LU through the descent (arc meets body at
+  t=439 inside the sim's contact band).
+- **The law**: floaters own a sweep. The scan prices every floating
+  enemy over the hop's arc with the same `floatPath` prediction 1b has
+  carried since #7315, on the sim's own contact bands (caller's margin
+  in x, 13 in y) with the leg's own drift convention. Threatened, the
+  climb falls through to the priced rollout — the real sim steps the
+  jump and prices it as the death it is. The stall breaker still owns
+  the wait: a price, never a veto.
+- **Measured** (seed-0 census): **27 clears / 7 deaths, score 279750**
+  (was 25/7/245750). L26 clears first-try (C4139), L27 follows
+  (C4860). L1–L25 census lines **byte-identical** — the fix fires only
+  at the t=429 decide (t=428 state dumps match; decide() there returns
+  wait, not LU). L22's perturbation death (Dtongling@3857) untouched.
+  The new frontier is **L28** — zenchan@402 ×6 + 5 nulls (newly exposed
+  territory, not a regression; #8667).
 
 ## Proof
 
-`whipcandlecheck` all-audits-pass (new section 24 + six-room section 21 re-pin +
-ledger pin: no plan enters room 5, the 3850/5600 ledgers stand); **68/68
-mutants die**; `lint:whipcandle`/`mario`/`fps`/`ai` 0 errors; `npm run build`
-clean; real-Chrome drive (force room 5, screenshot) renders whole, zero
-`pageerror`; prod deploy confirmed live.
+bobcheck **PASS 135**; mutant legs **25/25** die — new leg "the climb
+never prices the floater sweep (#8651)"; frontier pin recalibrated to
+`levelsCleared >= 27` (a stub of the sweep reverts to 25 and dies in
+the suite); lint:bob/mario/fps/ai 0 errors; `npm run build` clean;
+prod Vercel **success** on `2282d57`.
 
-`DEPTH: lane=e work=#8629 peak=214800 compactions=1`
+`DEPTH: lane=a work=#8651 peak=83743 compactions=4`
 
 ## Next queued game
 
-None held. Lane e draws from the ladder at the warden's next kick; WHIP &
-CANDLE's remaining polish is queued at #8661 (feedback lane), not on this slot.
+None held. Lane a draws from the ladder at the warden's next kick;
+BUBBLE BOBBLE's next stage (the L28 zenchan wall) is queued at #8667,
+unclaimed.
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues were opened (the stage's
-design calls were Jon's settled decisions, not new questions).
+None filed this session. Open `waiting-jon` issues (links only, #605):
+#8648, #8624, #8569, #8565, #8465, #7803.
