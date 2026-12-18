@@ -81,15 +81,16 @@ for (const c of CASES) {
 const LAUNCH_ROOF = { x: -4, z: 6, y: 0, heading: Math.PI / 2, speed: 10, airVXZ: 10, air: true, vy: 7.3, launchY: 0, airTop: 0, airTrick: { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 } }
 const LAUNCH_GAP = { x: 0, z: 2.4, y: 0.3500493867804704, heading: Math.PI / 2, speed: 11, airVXZ: 11, air: true, vy: 6.6, launchY: 0.3500493867804704, airTop: 0.3500493867804704, airTrick: { t: 0.1, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0 } }
 const RUNGS = [
-    { n: 0, name: 'DOWNTOWN PLAZA', short: 'PLAZA', wire: true, launch: LAUNCH_ROOF, park: 'DOWNTOWN PLAZA · BRANCH 1 OF 2 · 6 CARDS' },   // roofMega — the resume wire carries the launch
-    { n: 1, name: 'SUNSET BASIN', short: 'BASIN', seed: { chal: 2, railGrabCnt: 1 }, park: 'DOWNTOWN PLAZA · BRANCH 1 OF 2 · 6 CARDS' },              // HOLD THE LINE · RAIL GRAB
-    { n: 2, name: 'MIDNIGHT MEGA', short: 'MEGA', seed: { chal: 2, megaCnt: 2 }, park: 'DOWNTOWN PLAZA · BRANCH 1 OF 2 · 6 CARDS' },                  // DOUBLE DECKER · MEGA ×2
-    { n: 3, name: 'RUSH HOUR', short: 'RUSH', seed: { chal: 2, railGrabCnt: 2 }, park: 'DOWNTOWN PLAZA · BRANCH 1 OF 2 · 6 CARDS' },                  // GRAB ×2
-    { n: 4, name: 'OVERTIME', short: 'OVERTIME', seed: { chal: 2, megaCnt: 3 }, park: 'DOWNTOWN PLAZA · BRANCH 1 OF 2 · 6 CARDS' },                   // TRIPLE DECKER · MEGA ×3
-    { n: 5, name: 'THE FINAL CARD', short: 'CARD', seed: { chal: 2, spotDone: true }, park: 'DOWNTOWN PLAZA · BRANCH 1 OF 2 · 6 CARDS' },             // THE SENTENCE · SPOT LINE — PLAZA's capstone
-    { n: 6, name: 'THE DOCKS LINE', short: 'DOCKS', seed: { chal: 2, specialCount: 2 }, park: 'EAST DISTRICT · BRANCH 2 OF 2 · 3 CARDS' },            // SODIUM NIGHT · SPELL ×2 — the EAST branch's first card (#7814); the branch deepened twice and the crown moved on (#8095, #8219)
-    { n: 7, name: 'THE ROOF LINE', short: 'ROOFS', wire: true, launch: LAUNCH_GAP, park: 'EAST DISTRICT · BRANCH 2 OF 2 · 3 CARDS' },                // THE CANAL FLIGHT · BIG AIR — the EAST branch's second card (#8095); the gap gate is a landing-context gate, the launch rides the resume wire
-    { n: 8, name: 'THE BOWL LINE', short: 'BOWL', seed: { chal: 2, railGrabCnt: 2 }, park: 'EAST DISTRICT · BRANCH 2 OF 2 · 3 CARDS' },               // DOCK STEEL TWICE · GRAB ×2 — the EAST branch's third card and crown (#8219); the grab2 counter gate, the same seed shape rung 3 rides
+    { n: 0, name: 'DOWNTOWN PLAZA', short: 'PLAZA', wire: true, launch: LAUNCH_ROOF, park: 'DOWNTOWN PLAZA · BRANCH 1 OF 3 · 6 CARDS' },   // roofMega — the resume wire carries the launch
+    { n: 1, name: 'SUNSET BASIN', short: 'BASIN', seed: { chal: 2, railGrabCnt: 1 }, park: 'DOWNTOWN PLAZA · BRANCH 1 OF 3 · 6 CARDS' },              // HOLD THE LINE · RAIL GRAB
+    { n: 2, name: 'MIDNIGHT MEGA', short: 'MEGA', seed: { chal: 2, megaCnt: 2 }, park: 'DOWNTOWN PLAZA · BRANCH 1 OF 3 · 6 CARDS' },                  // DOUBLE DECKER · MEGA ×2
+    { n: 3, name: 'RUSH HOUR', short: 'RUSH', seed: { chal: 2, railGrabCnt: 2 }, park: 'DOWNTOWN PLAZA · BRANCH 1 OF 3 · 6 CARDS' },                  // GRAB ×2
+    { n: 4, name: 'OVERTIME', short: 'OVERTIME', seed: { chal: 2, megaCnt: 3 }, park: 'DOWNTOWN PLAZA · BRANCH 1 OF 3 · 6 CARDS' },                   // TRIPLE DECKER · MEGA ×3
+    { n: 5, name: 'THE FINAL CARD', short: 'CARD', seed: { chal: 2, spotDone: true }, park: 'DOWNTOWN PLAZA · BRANCH 1 OF 3 · 6 CARDS' },             // THE SENTENCE · SPOT LINE — PLAZA's capstone
+    { n: 6, name: 'THE DOCKS LINE', short: 'DOCKS', seed: { chal: 2, specialCount: 2 }, park: 'EAST DISTRICT · BRANCH 2 OF 3 · 3 CARDS' },            // SODIUM NIGHT · SPELL ×2 — the EAST branch's first card (#7814); the branch deepened twice and the crown moved on (#8095, #8219)
+    { n: 7, name: 'THE ROOF LINE', short: 'ROOFS', wire: true, launch: LAUNCH_GAP, park: 'EAST DISTRICT · BRANCH 2 OF 3 · 3 CARDS' },                // THE CANAL FLIGHT · BIG AIR — the EAST branch's second card (#8095); the gap gate is a landing-context gate, the launch rides the resume wire
+    { n: 8, name: 'THE BOWL LINE', short: 'BOWL', seed: { chal: 2, railGrabCnt: 2 }, park: 'EAST DISTRICT · BRANCH 2 OF 3 · 3 CARDS' },               // DOCK STEEL TWICE · GRAB ×2 — the EAST branch's third card and crown (#8219); the grab2 counter gate, the same seed shape rung 3 rides
+    { n: 9, name: 'THE QUARRY LINE', short: 'QUARRY', seed: { chal: 2, railGrabCnt: 2 }, park: 'THE QUARRY · BRANCH 3 OF 3 · 1 CARD' },               // OLD STEEL TWICE · GRAB ×2 — THE QUARRY (#7770), the ladder's new end and the quarry branch's capstone; the grab2 counter gate closes the tour               // DOCK STEEL TWICE · GRAB ×2 — the EAST branch's third card and crown (#8219); the grab2 counter gate, the same seed shape rung 3 rides
 ]
 
 const waitOr = async (page, fn, arg, timeout) => {
@@ -117,10 +118,10 @@ for (const g of RUNGS) {
         park: document.querySelector('[data-q="stage-park"]')?.textContent || '',
     }))
     r.check(`rung ${g.n + 1}: the lobby line names the rung`,
-        lobby.line.includes(`STAGE ${g.n + 1}/9 · ${g.name}`), `"${lobby.line}"`)
+        lobby.line.includes(`STAGE ${g.n + 1}/10 · ${g.name}`), `"${lobby.line}"`)
     r.check(`rung ${g.n + 1}: the lobby reads the branch the card rides`,
         lobby.park === g.park, `"${lobby.park}" want "${g.park}"`)
-    if (g.n === 5 || g.n === 8) {
+    if (g.n === 5 || g.n === 8 || g.n === 9) {
         r.check(`rung ${g.n + 1}: the lobby line wears the crown (#5697 + #7814 — a capstone reads as picking THE moment)`,
             lobby.final.includes('👑') && lobby.final.includes(g.name), `"${lobby.final}"`)
     }
@@ -139,14 +140,14 @@ for (const g of RUNGS) {
     // the in-play chip wears the rung's own name — the TOP rung (the ladder's
     // end — the district's third card, #8219) wears the 👑 in pure gold;
     // PLAZA's capstone and the branch's middle cards keep plain-rung chips now
-    const chipWant = g.n === 8 ? '👑 STAGE 9/9 · BOWL' : `STAGE ${g.n + 1}/9 · ${g.short}`
+    const chipWant = g.n === 9 ? '👑 STAGE 10/10 · QUARRY' : `STAGE ${g.n + 1}/10 · ${g.short}`
     const chipGot = await waitOr(page,
         (w) => { const el = document.querySelector('[data-q="stage-chip"]'); return (el?.textContent || '') === w ? el.textContent : null },
         chipWant, 5000)
     r.check(`rung ${g.n + 1}: the stage chip wears the rung's face`, chipGot === chipWant, `got "${chipGot}" want "${chipWant}"`)
-    if (g.n === 8) {
+    if (g.n === 9) {
         const gold = await page.evaluate(() => getComputedStyle(document.querySelector('[data-q="stage-chip"]')).color)
-        r.check('rung 9: the chip wears pure gold (#8219 — the ladder\'s end card no longer looks like a plain rung)',
+        r.check('rung 10: the chip wears pure gold (#8219 — the ladder\'s end card no longer looks like a plain rung; the end moved with #7770\'s quarry)',
             gold === 'rgb(255, 215, 0)', gold)
     }
     // close the tour through the REAL gate
@@ -174,8 +175,8 @@ for (const g of RUNGS) {
     const cleared = await waitOr(page, () => window.__grindTest.state().stageClear === true, null, 8000)
     r.check(`rung ${g.n + 1}: the real gate law crowns the tour`, cleared === true,
         `stageClear=${cleared}${wire ? ` wire=${JSON.stringify(wire)}` : ''}`)
-    // the cleared chip turns green and drops the "/9" — the run's fact
-    const chipCleared = g.n === 8 ? '👑 STAGE 9 ✓ BOWL' : `STAGE ${g.n + 1} ✓ ${g.short}`
+    // the cleared chip turns green and drops the "/10" — the run's fact
+    const chipCleared = g.n === 9 ? '👑 STAGE 10 ✓ QUARRY' : `STAGE ${g.n + 1} ✓ ${g.short}`
     const chipDone = await waitOr(page,
         (w) => { const el = document.querySelector('[data-q="stage-chip"]'); return (el?.textContent || '') === w ? el.textContent : null },
         chipCleared, 5000)
@@ -188,10 +189,10 @@ for (const g of RUNGS) {
         if (!el || parseFloat(getComputedStyle(el).opacity) <= 0.5) return null
         return { title: el.querySelector('[data-q="crown-title"]')?.textContent || '', sub: el.querySelector('[data-q="crown-sub"]')?.textContent || '' }
     }, null, 5000)
-    const titleWant = g.n === 8 ? '★ THE PARK IS YOURS ★' : `RUNG ${g.n + 1} CLEARED — ${g.name} ✓`
+    const titleWant = g.n === 9 ? '★ THE PARK IS YOURS ★' : `RUNG ${g.n + 1} CLEARED — ${g.name} ✓`
     r.check(`rung ${g.n + 1}: the crown card names the crown (#5697)`,
         !!card && card.title === titleWant, card ? `"${card.title}"` : '(no card)')
-    const subWant = g.n === 8 ? 'EVERY RUNG CROWNED · THE LADDER IS YOURS' : `${g.short} TOUR · ${RUNGS[g.n + 1].name} NEXT`
+    const subWant = g.n === 9 ? 'EVERY RUNG CROWNED · THE LADDER IS YOURS' : `${g.short} TOUR · ${RUNGS[g.n + 1].name} NEXT`
     r.check(`rung ${g.n + 1}: the ceremony speaks the next card (#8321 — NEXT, not UNLOCKED)`,
         !!card && card.sub === subWant, card ? `"${card.sub}"` : '(no card)')
     // the shelf remembers: the crown still records (it gates nothing now);
@@ -200,17 +201,17 @@ for (const g of RUNGS) {
         try { return JSON.parse(window.localStorage.getItem('grindcity.stages.v1')) } catch { return null }
     })
     r.check(`rung ${g.n + 1}: the shelf remembers the climb`,
-        !!store && store.v === 1 && store.unlocked === Math.min(g.n + 1, 8) && store.done === (g.n === 8),
+        !!store && store.v === 1 && store.unlocked === Math.min(g.n + 1, 9) && store.done === (g.n === 9),
         JSON.stringify(store))
     r.check(`rung ${g.n + 1}: zero page errors`, errors.length === 0, errors.slice(0, 2).join(' | '))
     await page.close()
 }
 
-// ── #8321 — the ungated select: one tier, nine cards, no hub anywhere ───────
-// The fresh shelf IS the proof: the grid shows all nine cards with the
+// ── #8321 — the ungated select: one tier, ten cards, no hub anywhere ────────
+// The fresh shelf IS the proof: the grid shows all ten cards with the
 // capstones' crowns, ESC opens nothing (the select is the first tier — the
-// pre-#7814 fresh-shelf behavior, for everyone now), ArrowUp ×8 climbs from
-// card 1 to THE BOWL LINE, the ring wraps, and Space drops into the ninth
+// pre-#7814 fresh-shelf behavior, for everyone now), ArrowUp ×9 climbs from
+// card 1 to THE QUARRY LINE, the ring wraps, and Space drops into the tenth
 // card with no crown ever landing.
 {
     const page = await openGame(browser, { url: `${BASE}?seed=7`, hook: '__grindTest', wait: 400 })
@@ -226,19 +227,19 @@ for (const g of RUNGS) {
         hub: !!document.querySelector('[data-q="park-select"]'),
         hint: document.querySelector('[data-q="stage-grid-hint"]')?.textContent || '',
     }))
-    r.check('#8321: the fresh shelf shows all nine cards, none locked',
-        grid.rows.length === 9 && grid.rows.every((x) => x.text.trim() !== '' && !/LOCKED/.test(x.text)),
+    r.check('#8321: the fresh shelf shows all ten cards, none locked',
+        grid.rows.length === 10 && grid.rows.every((x) => x.text.trim() !== '' && !/LOCKED/.test(x.text)),
         JSON.stringify(grid.rows.map((x) => x.text)))
-    r.check('#8321: the grid wears the branch crowns off LADDER (two capstones, never hardcoded)',
-        grid.rows.filter((x) => x.text.includes('👑')).length === 2
-        && grid.rows[5].text.includes('👑') && grid.rows[8].text.includes('👑'),
+    r.check('#8321: the grid wears the branch crowns off LADDER (three capstones, never hardcoded)',
+        grid.rows.filter((x) => x.text.includes('👑')).length === 3
+        && grid.rows[5].text.includes('👑') && grid.rows[8].text.includes('👑') && grid.rows[9].text.includes('👑'),
         JSON.stringify(grid.rows.map((x) => x.text)))
     r.check('#8321: the seat card fills gold, the rest stay plain',
         grid.rows[0].gold && grid.rows.slice(1).every((x) => !x.gold),
         JSON.stringify(grid.rows.map((x) => x.gold)))
     r.check('#8321: the hub tier is gone — no park-select anywhere (#8321)', !grid.hub, `hub=${grid.hub}`)
     r.check('#8321: the grid hint names the open door',
-        grid.hint === 'NINE CARDS · TWO PARKS — TAP A CARD TO PICK IT', `"${grid.hint}"`)
+        grid.hint === 'TEN CARDS · THREE PARKS — TAP A CARD TO PICK IT', `"${grid.hint}"`)
     // ESC in the attract answers nothing — the select IS the first tier
     await page.keyboard.press('Escape'); await page.waitForTimeout(80)
     const esc = await page.evaluate(() => ({
@@ -246,37 +247,37 @@ for (const g of RUNGS) {
         line: document.querySelector('[data-q="stage-select"]')?.textContent || '',
     }))
     r.check('#8321: ESC in the attract opens no hub (#8321 — one tier, no round trip)',
-        !esc.hub && esc.line.includes('STAGE 1/9 · DOWNTOWN PLAZA'), JSON.stringify(esc))
-    // ArrowUp ×8 climbs the whole ring from a fresh shelf — no crown needed
-    for (let i = 0; i < 8; i++) { await page.keyboard.press('ArrowUp'); await page.waitForTimeout(40) }
+        !esc.hub && esc.line.includes('STAGE 1/10 · DOWNTOWN PLAZA'), JSON.stringify(esc))
+    // ArrowUp ×9 climbs the whole ring from a fresh shelf — no crown needed
+    for (let i = 0; i < 9; i++) { await page.keyboard.press('ArrowUp'); await page.waitForTimeout(40) }
     const top = await page.evaluate(() => ({
         line: document.querySelector('[data-q="stage-select"]')?.textContent || '',
         final: document.querySelector('[data-q="stage-final"]')?.textContent || '',
         park: document.querySelector('[data-q="stage-park"]')?.textContent || '',
         gold: [...document.querySelectorAll('[data-q="stage-row"]')].map((el) => el.className.includes('border-[#ffd35e]')),
     }))
-    r.check('#8321: a fresh shelf climbs to THE BOWL LINE (ArrowUp ×8, no crown behind it)',
-        top.line.includes('STAGE 9/9 · THE BOWL LINE') && top.final.includes('👑') && top.final.includes('THE BOWL LINE'),
+    r.check('#8321: a fresh shelf climbs to THE QUARRY LINE (ArrowUp ×9, no crown behind it)',
+        top.line.includes('STAGE 10/10 · THE QUARRY LINE') && top.final.includes('👑') && top.final.includes('THE QUARRY LINE'),
         JSON.stringify(top))
     r.check('#8321: the climb reads the branch it rides',
-        top.park === 'EAST DISTRICT · BRANCH 2 OF 2 · 3 CARDS', `"${top.park}"`)
-    r.check('#8321: the seat fills the ninth card and only the ninth',
-        top.gold[8] === true && top.gold.slice(0, 8).every((x) => !x), JSON.stringify(top.gold))
+        top.park === 'THE QUARRY · BRANCH 3 OF 3 · 1 CARD', `"${top.park}"`)
+    r.check('#8321: the seat fills the tenth card and only the tenth',
+        top.gold[9] === true && top.gold.slice(0, 9).every((x) => !x), JSON.stringify(top.gold))
     // the ring wraps — ArrowUp past the crown lands on card 1
     await page.keyboard.press('ArrowUp'); await page.waitForTimeout(40)
     const wrap = await page.evaluate(() => document.querySelector('[data-q="stage-select"]')?.textContent || '')
-    r.check('#8321: the ring wraps — ArrowUp past the crown lands on STAGE 1/9',
-        wrap.includes('STAGE 1/9 · DOWNTOWN PLAZA'), `"${wrap}"`)
-    // …and Space drops into the ninth card from the fresh shelf: the issue's
+    r.check('#8321: the ring wraps — ArrowUp past the crown lands on STAGE 1/10',
+        wrap.includes('STAGE 1/10 · DOWNTOWN PLAZA'), `"${wrap}"`)
+    // …and Space drops into the tenth card from the fresh shelf: the issue's
     // own ask, end to end, with nothing crowned
-    for (let i = 0; i < 8; i++) { await page.keyboard.press('ArrowUp'); await page.waitForTimeout(40) }
+    for (let i = 0; i < 9; i++) { await page.keyboard.press('ArrowUp'); await page.waitForTimeout(40) }
     await page.keyboard.press('Space')
     const ungated = await waitOr(page, () => {
         const s = window.__grindTest.state()
         return s.screen === 'play' ? { stage: s.stage } : null
     }, null, 15000)
-    r.check('#8321: Space drops into the ninth card from a fresh shelf (the gate is gone)',
-        !!ungated && ungated.stage === 8, JSON.stringify(ungated))
+    r.check('#8321: Space drops into the tenth card from a fresh shelf (the gate is gone)',
+        !!ungated && ungated.stage === 9, JSON.stringify(ungated))
     r.check('#8321: the ungated select leg: zero page errors', errors.length === 0, errors.slice(0, 2).join(' | '))
     await page.close()
 }
@@ -299,16 +300,13 @@ for (const g of RUNGS) {
         await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
         await page.waitForTimeout(150)
     }
-    // #8296 — the first-run sheet: on a phone the controls card rides over the
-    // lobby ONCE (fresh storage = first run). One tap dismisses it, and the
-    // tap is App's own (#430 skips [data-controls-card] targets — no synthetic
-    // Space follows). The grid lives under the sheet; the check dismisses it
-    // the way a player does, then the picker is the first thing the finger meets.
+    // #8341 (#8329) REMOVED the first-run controls card: on a phone the fresh
+    // first run meets the grid directly — the picker is the first thing the
+    // finger meets. (The old #8296 sheet and its tap law are gone with it.)
     const sheet = await page.$('[data-controls-card]')
-    r.check('#8321 phone: the first-run controls sheet rides the lobby once (#8296)', !!sheet, 'no sheet on a fresh touch first run')
-    if (sheet) { await page.touchscreen.tap(195, 700); await page.waitForTimeout(150) }
-    const sheetGone = await page.evaluate(() => !document.querySelector('[data-controls-card]'))
-    r.check('#8321 phone: one tap dismisses the sheet — the grid is live', sheetGone, 'the sheet survived the tap')
+    r.check('#8321 phone: the first-run controls card is gone (#8341 — the lobby meets the grid directly)', !sheet, 'a controls card rode the fresh first run')
+    const gridLive = await page.evaluate(() => document.querySelectorAll('[data-q="stage-row"]').length)
+    r.check('#8321 phone: the grid is live on the fresh first run — no sheet in the way', gridLive === 10, `rows=${gridLive}`)
     // tap the sixth card — PLAZA's capstone — the seat follows the finger
     const cards = await page.$$('[data-q="stage-row"]')
     await tapAt(cards[5])
@@ -318,7 +316,7 @@ for (const g of RUNGS) {
         gold: [...document.querySelectorAll('[data-q="stage-row"]')].map((el) => el.className.includes('border-[#ffd35e]')),
     }))
     r.check('#8321 phone: tapping a card picks it (the seat follows the finger)',
-        picked.line.includes('STAGE 6/9 · THE FINAL CARD') && picked.final.includes('👑')
+        picked.line.includes('STAGE 6/10 · THE FINAL CARD') && picked.final.includes('👑')
         && picked.gold[5] === true && picked.gold.filter(Boolean).length === 1,
         JSON.stringify(picked))
     // tap FREE SKATE — the drop-in rides the tapped card, in free mode
@@ -333,10 +331,10 @@ for (const g of RUNGS) {
     // way home), tap card 3, tap RUN — run mode, card 3
     await page.reload()
     await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
-    // #8296's memory law: the dismissed sheet never nags again — the reload
-    // meets the grid directly, no sheet in the way
+    // #8341 — nothing to remember, nothing to nag: the reload meets the grid
+    // directly, exactly like the first run
     const sheet2 = await page.evaluate(() => !!document.querySelector('[data-controls-card]'))
-    r.check('#8321 phone: the dismissed sheet never nags again (#8296 — remembered per game)', !sheet2, 'the sheet came back')
+    r.check('#8321 phone: the reload keeps the lobby clean (#8341 — no card, nothing to nag)', !sheet2, 'a controls card came back on reload')
     const cards2 = await page.$$('[data-q="stage-row"]')
     await tapAt(cards2[2])
     await tapAt(await page.$('[data-q="mode-run"]'))
@@ -366,7 +364,7 @@ for (const g of RUNGS) {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)   // pick card 4
     await page.waitForTimeout(150)
     const seat = await page.evaluate(() => document.querySelector('[data-q="stage-select"]')?.textContent || '')
-    r.check('#8321: a card click picks the card on desktop too', seat.includes('STAGE 4/9 · RUSH HOUR'), `"${seat}"`)
+    r.check('#8321: a card click picks the card on desktop too', seat.includes('STAGE 4/10 · RUSH HOUR'), `"${seat}"`)
     await page.mouse.click(60, 380)   // open board, left of the plate — a canvas tap
     const canvasDrop = await waitOr(page, () => {
         const s = window.__grindTest.state()
