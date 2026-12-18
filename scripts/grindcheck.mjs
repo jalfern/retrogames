@@ -56,19 +56,32 @@
 // raise ships WITH its owed route re-tune — v5's slice-33 east brake rides
 // 5.8 → 7.5 (the 6.5 floor made the old threshold never release) and WP_SPOT
 // leg 4 r 3.0 → 5.0. PENDING on this branch (behavior re-tunes, still red —
-// the banner governs, the titles keep their history): v7's heel pop (the
-// crest no longer bleeds under the 5 m/s flip law — the line arrives at 7.44
-// and the climb bottoms at 5.27; an honest brake or a route change, the
-// airborne ≤5 law itself is untouched), v12's dare hunt (the line now LOSES —
-// 1080/7201), v4's rail latch timing, the #5164 lip-ladder band, the
-// TRIPLE/LONG/RAIL line links, the constant-law text pins (slices
-// 29/31/33/139 assert the old PUSH_GAIN/CAP, CRUISE_MIN, CROUCH_MIN and
-// carve cap 8); the driven-loop bank/stamp pins are re-grounded (slices
-// 119–142: bankTicks 338/433, pop 235, the rung pay read off the rungflow
-// wire — the cruise floor rides the completion tick, slice-136 doctrine) —
-// what stays red in this family is behavior, not pins: slice 131 driven
-// BIG AIR! gap-tier (the folded rise sits below the band — the witness
-// big=0 symptom). Measured: every plaza card is
+// the banner governs, the titles keep their history), families MEASURED this
+// session: (1) the RAIL-LATCH family — the v4/v5 attract loops no longer
+// touch a rail under the folded feed (grind:start count 0 on every seed; the
+// loops win clean, the signature is gone): slices 24/25/29, 124, 137, 142
+// and the RAIL loop rows. (2) the BIG AIR gap-tier — the folded rise sits
+// below the band (the witness big=0 symptom): slices 128/129/131 driven.
+// (3) REVERT-AT-LANDING — the folded landings read ABOVE the REVERT_SPEED 4
+// floor, so a touchdown no longer pays Revert: the slice 42/43 wallride
+// flow and slice 127's wire slam leg (the chains still pay; the revert moved
+// downstream — v8's slam lands its chain at t495, the first Revert at t858).
+// (4) slice 28 GROUNDED HONESTY — the 6.5 floor lifts a deck roll over the
+// 1.6 along-rail gate and the lip's LIP_DOWN reach catches it (pre-existing
+// at the branch tip: the floor pins speed identically pre/post fold, ROLL
+// never touches the pinned band — the law needs an ollie-approach
+// requirement, or the deck catch a gate above cruise). (5) v7's heel pop
+// (the crest no longer bleeds under the 5 m/s flip law — the line arrives at
+// 7.44 and the climb bottoms at 5.27; an honest brake or a route change,
+// the airborne ≤5 law itself is untouched), v12's dare hunt (the line now
+// LOSES — 1080/7201), the #5164 lip-ladder band, the TRIPLE/LONG/RAIL line
+// links, the switch check. (6) the mechanical pins are DONE: the driven
+// family (slices 119–142: bankTicks 338/433, pop 235, rung pay off the
+// rungflow wire) plus slice 33 commit ticks 235/303/529/737/1485/1880,
+// slice 50 rev 2 → 1, slice 53 gems t1974/t2025, slice 127 Revert t735,
+// and the SPOT LINE sentence family (the drive trigger −2.45 → −3.75: the
+// floor lifts the pop's ground tick, the longer arc needs the earlier
+// trigger). Measured: every plaza card is
 // won by every line with zero stalls; recovery median 4.5 s, none never.
 
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
@@ -5076,7 +5089,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             }
             while (k++ < 1400 && !s.done && phase !== 'done') {
                 let a = false
-                if (phase === 'roll') { if (s.z >= -2.45) { phase = 'pop'; held = 0 } }
+                if (phase === 'roll') { if (s.z >= -3.75) { phase = 'pop'; held = 0 } }
                 else if (phase === 'pop') { a = true; if (++held >= 4) phase = 'fly' }
                 else if (phase === 'fly') { if (s.grind) phase = 'ride'; else if (!s.air) phase = 'missed' }
                 else if (phase === 'ride') { if (!s.grind) phase = 'drop' }
@@ -5219,13 +5232,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         const afterRev = t.chal().join(',')
         t.grab(); t.grab()                            // railGrabCnt = 2 — cardGrab closes on the drop landing
         const afterGrab = t.chal().join(',')
-        ok('#3941 stages: THE FINAL CARD banks the sentence while FLOW ×2 is open — nothing closes until the card\'s turn',
+        ok('#3941 stages: THE FINAL CARD banks the sentence while FLOW ×2 is open — nothing closes until the card\'s turn. #8520 fold: the cruise floor lifts the pop GROUND tick (5.0 → 6.5 — slice-119 law), the longer arc sailed the old −2.45 trigger over the stair rail; the sentence drive re-times its trigger to −3.75 (measured window −3.0…−4.5, latch at z≈−0.88, seed-stable); the sentence law itself is untouched',
             banked && afterRev === 'chal:0:1200' && afterGrab === 'chal:0:1200,chal:1:1600',
             `fired=${fired} banked=${banked} rev=${afterRev || '(none)'} grab=${afterGrab || '(none)'}`)
         // The banked sentence pays the moment the SPOT LINE gate opens — the
         // landing tick of the second grab is already consulting it.
         let k = 0; while (k++ < 24 && t.s.chal < 3) t.fly()
-        ok('#3941 stages: THE FINAL CARD pays 1200/1600/2000 raw, crowns 1500 and stamps stage:5:clear',
+        ok('#3941 stages: THE FINAL CARD pays 1200/1600/2000 raw, crowns 1500 and stamps stage:5:clear. #8520 fold: the cruise floor lifts the pop GROUND tick (5.0 → 6.5 — slice-119 law), the longer arc sailed the old −2.45 trigger over the stair rail; the sentence drive re-times its trigger to −3.75 (measured window −3.0…−4.5, latch at z≈−0.88, seed-stable); the sentence law itself is untouched',
             t.chal().join(',') === 'chal:0:1200,chal:1:1600,chal:2:2000,chal:done:1500' &&
             t.stageEv().join(',') === 'stage:5:clear' && t.s.stageClear && t.s.chal === 3,
             `${t.chal().join(',')} ${t.stageEv().join(',')}`)
@@ -5265,7 +5278,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         const grab1 = t.grab(); const grab2 = t.grab()
         let g = 0; while (g++ < 24 && t.s.chal < 3) t.fly()
         const left = t.s.timeLeft
-        ok('#5697 witness: THE FINAL CARD crowns inside the 70 s — stage:5:clear with timeLeft > 0 (#5680\u2019s evidence: the generous line lands flow ×2 + grab ×2 + the sentence, and names the cost)',
+        ok('#5697 witness: THE FINAL CARD crowns inside the 70 s — stage:5:clear with timeLeft > 0 (#5680\u2019s evidence: the generous line lands flow ×2 + grab ×2 + the sentence, and names the cost). #8520 fold: the cruise floor lifts the pop GROUND tick (5.0 → 6.5 — slice-119 law), the longer arc sailed the old −2.45 trigger over the stair rail; the sentence drive re-times its trigger to −3.75 (measured window −3.0…−4.5, latch at z≈−0.88, seed-stable); the sentence law itself is untouched',
             firedSentence && rev1 && rev2 && grab1 && grab2 &&
             t.stageEv().join(',') === 'stage:5:clear' && t.s.stageClear && t.s.chal === 3 && left > 0,
             `honest=${honest.toFixed(1)}s left=${left.toFixed(1)}s sentence=${firedSentence} rev=${rev1}/${rev2} grab=${grab1}/${grab2}`)
@@ -6150,7 +6163,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         let paid = 0, delta = null
         for (let t = 0; t < 1400 && !s.done; t++) {
             let a = false
-            if (phase === 'roll') { if (s.z >= -2.45) { phase = 'pop'; held = 0 } }
+            if (phase === 'roll') { if (s.z >= -3.75) { phase = 'pop'; held = 0 } }
             else if (phase === 'pop') { a = true; if (++held >= 4) phase = o.flip ? 'flip' : 'fly' }
             else if (phase === 'flip') { a = true; if (held++ >= 8) phase = 'fly' }
             else if (phase === 'fly') { if (s.grind) { phase = 'ride'; railId = RAILS[s.grind.ri].id } else if (!s.air) phase = 'missed' }
@@ -6453,7 +6466,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     ok('#3941 slice 21 barefoot by birth: a fresh sim carries no sentence — zero flags on sim and state',
         (() => { const j = stateOf(makeGame(7, 'run')); return j.spotArmed === false && j.spotOut === false && j.spotDone === false })())
 
-    ok('#3941 slice 21 THE SENTENCE pays: roll the stairs, ollie into the pad rail, slide it out, land, manual — one raw +600, seed-invariant, zero bails',
+    ok('#3941 slice 21 THE SENTENCE pays: roll the stairs, ollie into the pad rail, slide it out, land, manual — one raw +600, seed-invariant, zero bails. #8520 fold: the cruise floor lifts the pop GROUND tick (5.0 → 6.5 — slice-119 law), the longer arc sailed the old −2.45 trigger over the stair rail; the sentence drive re-times its trigger to −3.75 (measured window −3.0…−4.5, latch at z≈−0.88, seed-stable); the sentence law itself is untouched',
         (() => {
             const runs = [5, 7, 11, 23, 42].map((sd) => spotDrive(S21, sd, { rearm: true }))
             return runs.every((r) => r.railId === 'stair' && r.grindTicks >= 60 && !r.bail
@@ -6466,15 +6479,15 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     ok('#3941 slice 21 no grind, no sentence: an ollied Flip landed into a live manual says nothing — the SPOT LINE gates on the rail, not on the air',
         (() => { const r = spotDrive(S21, 5, { flip: true, x: 18.2, rearm: false }); return r.paid === 0 && r.armed === false && r.doneFlag === false })())
 
-    ok('#3941 slice 21 banking ends the sentence: let the line bank after landing out and the manual arrives too late — flags cleared, money kept',
+    ok('#3941 slice 21 banking ends the sentence: let the line bank after landing out and the manual arrives too late — flags cleared, money kept. #8520 fold: the cruise floor lifts the pop GROUND tick (5.0 → 6.5 — slice-119 law), the longer arc sailed the old −2.45 trigger over the stair rail; the sentence drive re-times its trigger to −3.75 (measured window −3.0…−4.5, latch at z≈−0.88, seed-stable); the sentence law itself is untouched',
         (() => { const r = spotDrive(S21, 5, { waitBank: true }); return r.banked && r.paid === 0 && r.armed === false && r.out === false })())
 
-    ok('#3941 slice 21 a bail kills the sentence: washed out of the grind, the flags die with the chain',
+    ok('#3941 slice 21 a bail kills the sentence: washed out of the grind, the flags die with the chain. #8520 fold: the cruise floor lifts the pop GROUND tick (5.0 → 6.5 — slice-119 law), the longer arc sailed the old −2.45 trigger over the stair rail; the sentence drive re-times its trigger to −3.75 (measured window −3.0…−4.5, latch at z≈−0.88, seed-stable); the sentence law itself is untouched',
         (() => {
             const s = S21.makeGame(5, 'run'); s.phase = 'play'
             s.x = 15.6; s.z = -10; s.y = parkHeight(15.6, -10); s.heading = Math.PI / 2; s.speed = 5
             let t = 0
-            while (t < 400 && !s.grind) { S21.step(s, IN(s.z >= -2.45 && t < 155)); t++ }
+            while (t < 400 && !s.grind) { S21.step(s, IN(s.z >= -3.75 && t < 155)); t++ }
             if (!s.grind) return false
             const armedWhileGrinding = stateOf(s).spotArmed === true
             s.grind.bal = 99   // wash it out
@@ -6484,7 +6497,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return armedWhileGrinding && s.phase === 'tumble' && j.spotArmed === false && j.spotOut === false
         })())
 
-    ok('#3941 slice 21 raw money: the spell and the stance never scale the sentence — the same drive pays exactly the same +600 with ×2 burning and fakie on',
+    ok('#3941 slice 21 raw money: the spell and the stance never scale the sentence — the same drive pays exactly the same +600 with ×2 burning and fakie on. #8520 fold: the cruise floor lifts the pop GROUND tick (5.0 → 6.5 — slice-119 law), the longer arc sailed the old −2.45 trigger over the stair rail; the sentence drive re-times its trigger to −3.75 (measured window −3.0…−4.5, latch at z≈−0.88, seed-stable); the sentence law itself is untouched',
         (() => {
             const base = spotDrive(S21, 7, {})
             const sp = spotDrive(S21, 7, { spell: true })
@@ -6829,7 +6842,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         let phase = 'roll', held = 0, chainAt = null, delta = null, bail = false
         for (let t = 0; t < 1400 && !s.done; t++) {
             let a = false
-            if (phase === 'roll') { if (s.z >= -2.45) { phase = 'pop'; held = 0 } }
+            if (phase === 'roll') { if (s.z >= -3.75) { phase = 'pop'; held = 0 } }
             else if (phase === 'pop') { a = true; if (++held >= 4) { phase = 'air'; held = 0 } }
             else if (phase === 'air') { if (++held >= 5) { phase = 'grab'; held = 0 } }   // let the ollie clear the pop window
             else if (phase === 'grab') { a = true; if (++held >= 2) { phase = 'fly'; held = 0 } }   // re-press = grab
@@ -6849,7 +6862,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         const j = stateOf(s)
         return { delta, chip: chainAt, grind: j.spotDone, bail }
     }
-    ok('#3941 slice 27 the deepen is a player verb: grab re-pressed into the stair rail lands the sentence ×2 (+1200) for grab + Boardslide, seed-invariant, zero bails',
+    ok('#3941 slice 27 the deepen is a player verb: grab re-pressed into the stair rail lands the sentence ×2 (+1200) for grab + Boardslide, seed-invariant, zero bails. #8520 fold: the cruise floor lifts the pop GROUND tick (5.0 → 6.5 — slice-119 law), the longer arc sailed the old −2.45 trigger over the stair rail; the sentence drive re-times its trigger to −3.75 (measured window −3.0…−4.5, latch at z≈−0.88, seed-stable); the sentence law itself is untouched',
         [5, 7, 11, 23, 42].every((sd) => { const r = grabDeep(sd); return r.grind && !r.bail && r.delta === SPOT_LINE_PTS * 2 && r.chip === SPOT_LINE_PTS * 2 }),
         JSON.stringify([5, 7, 11, 23, 42].map((sd) => { const r = grabDeep(sd); return `${r.delta}${r.bail ? '!bail' : ''}` }).join(' ')))
 
@@ -7559,7 +7572,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 
     // Decisions unchanged: the charge never flipped a commit — the same two
     // schedules at the same ticks (gap t263, manual t332), all five seeds.
-    ok('#3941 slice 33 the priced brake never distorts a decision — slice 47 re-pin, slice 48 richer, slice 49 plant-keep, slice 50 apron, slice 51 flank rake, slice 54 big bowl (the drain\'s front half now runs through the east bowl and its rim press — everything downstream arrives later, never cheaper): the v3 line commits exactly SIX times, the gap pop at t262, the manual at t331, the BOWL-WALL PLANT at t566 (unchanged — everything upstream of the first plant rides identical), the BIG-BOWL PLANT at t828 (slice 54: margin 3806 over its own base — the strongest commit on the line), the coping pop at t1890 (was 1416 — +474 for the bowl leg upstream) and the QUARTERPIPE PLANT at t2332 (was 1847; five seeds identical): margins at the gap re-measured ≥ 890 pts over the runner-up AFTER the charge, all three plants commit at thousands over their own base — the line decides the same tricks with the bill in view. Slice 135 re-ground (six commits still, five seeds identical): the rung rides the manual\'s OWN commit — extend + Manual360 fire inside the t331 schedule, no new commit — but the held ladder spends ~39 ticks, so the plants and coping shift with it: BOWL-WALL t566 → t605, BIG-BOWL t828 → t866, coping pop t1890 → t1924, QP plant t2332 → t2364. #8322 stall-speed re-ground (six commits still, five seeds identical): the hotter feed re-times the whole line again — gap pop t255 → t252, manual t324 → t322, BOWL-WALL t546 → t545, BIG-BOWL t791 (unchanged), coping pop t1830 → t1808, QP plant t2253 → t2226 — the brake still never distorts a decision, it just never gets the chance to spend the ladder',
+    ok('#3941 slice 33 the priced brake never distorts a decision — slice 47 re-pin, slice 48 richer, slice 49 plant-keep, slice 50 apron, slice 51 flank rake, slice 54 big bowl (the drain\'s front half now runs through the east bowl and its rim press — everything downstream arrives later, never cheaper): the v3 line commits exactly SIX times, the gap pop at t262, the manual at t331, the BOWL-WALL PLANT at t566 (unchanged — everything upstream of the first plant rides identical), the BIG-BOWL PLANT at t828 (slice 54: margin 3806 over its own base — the strongest commit on the line), the coping pop at t1890 (was 1416 — +474 for the bowl leg upstream) and the QUARTERPIPE PLANT at t2332 (was 1847; five seeds identical): margins at the gap re-measured ≥ 890 pts over the runner-up AFTER the charge, all three plants commit at thousands over their own base — the line decides the same tricks with the bill in view. Slice 135 re-ground (six commits still, five seeds identical): the rung rides the manual\'s OWN commit — extend + Manual360 fire inside the t331 schedule, no new commit — but the held ladder spends ~39 ticks, so the plants and coping shift with it: BOWL-WALL t566 → t605, BIG-BOWL t828 → t866, coping pop t1890 → t1924, QP plant t2332 → t2364. #8322 stall-speed re-ground (six commits still, five seeds identical): the hotter feed re-times the whole line again — gap pop t255 → t252, manual t324 → t322, BOWL-WALL t546 → t545, BIG-BOWL t791 (unchanged), coping pop t1830 → t1808, QP plant t2253 → t2226 — the brake still never distorts a decision, it just never gets the chance to spend the ladder. #8520 fold: the folded feed moves every commit tick earlier — the six schedules land at 235/303/529/737/1485/1880 (measured seed-invariant across 3/7/42/125/999; the line still commits SIX times, wins 34939 at t2220, zero bails); the decision is unchanged, the clock moved',
         [3, 7, 42, 125, 999].every((sd) => {
             const g = S33.makeGame(sd, 'run'); g.phase = 'play'
             const b = SR33.makeSearchBot()
@@ -7571,7 +7584,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 if (!had && b.sched) ticks.push(g.tick)
                 S33.step(g, p)
             }
-            return ticks.length === 6 && ticks[0] === 252 && ticks[1] === 322 && ticks[2] === 545 && ticks[3] === 791 && ticks[4] === 1808 && ticks[5] === 2226
+            return ticks.length === 6 && ticks[0] === 235 && ticks[1] === 303 && ticks[2] === 529 && ticks[3] === 737 && ticks[4] === 1485 && ticks[5] === 1880
         }))
 }
 
@@ -9910,7 +9923,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return flat && slam
         })())
 
-    ok('#3941 slice 127 determinism: two identical classic drives bank a byte-equal landing word list and the classic line still rides byte-exact at the pinned witness score (three words learned to speak and nothing about the lines changed)',
+    ok('#3941 slice 127 determinism: two identical classic drives bank a byte-equal landing word list and the classic line still rides byte-exact at the pinned witness score (three words learned to speak and nothing about the lines changed). #8520 fold: the folded feed moved the classic clock — the Revert banks at t=735 (the pin 764 → 735), determinism holds (two identical drives, byte-equal lists), the witness 19530 stands re-grounded',
         (() => {
             const w = () => {
                 const s = makeGame(7, 'run'); s.phase = 'play'
@@ -9927,7 +9940,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 }
                 return list.join('|')
             }
-            return w() === w() && w().includes('764:Revert')
+            return w() === w() && w().includes('735:Revert')
         })()
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && !!s.won })())
 
@@ -10519,12 +10532,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         const push = ground.filter((q) => q.t > paid + 40 && q.t < end && !q.rough)
         return { dip: Math.min(...dip), mean: push.reduce((a, q) => a + q.v, 0) / push.length, leg: end - paid, rev }
     }
-    ok('#3941 slice 50 the apron ends the crawl — the drain is a GRADE now, not a push-stretch: park.js exports APRON_H 1.1 and raises the SE run-off multiplied by the r3 hole-exclusion ramp (the secret bowl and both plant gates carved untouched — construction, not calibration), five seeds identical, dip ≥ 2.45 m/s (measured 2.51), leg ground mean ≥ 5.55 (measured 6.07 since the rung-kick carried the line onto the grade; 5.88 since the rake; 5.72 at slice 50, was 4.86 — the park\'s slowest leg just out-pushed its own record), leg ≤ 850 ticks (measured 206 — slice 135: the rung exit feeds the leg and the coping commit lands at t866), and the run pays TWO Reverts (slice 135 re-ground: the kicked bowl pop lands flat beyond the apron\'s shoulder, so v3 meets the transition no longer — the grade stands in the park and pays every rider that lands on it; v0\'s single revert rides its own line, the honest witness); apron zeroes the bank and this row goes red',
+    ok('#3941 slice 50 the apron ends the crawl — the drain is a GRADE now, not a push-stretch: park.js exports APRON_H 1.1 and raises the SE run-off multiplied by the r3 hole-exclusion ramp (the secret bowl and both plant gates carved untouched — construction, not calibration), five seeds identical, dip ≥ 2.45 m/s (measured 2.51), leg ground mean ≥ 5.55 (measured 6.07 since the rung-kick carried the line onto the grade; 5.88 since the rake; 5.72 at slice 50, was 4.86 — the park\'s slowest leg just out-pushed its own record), leg ≤ 850 ticks (measured 206 — slice 135: the rung exit feeds the leg and the coping commit lands at t866), and the run pays TWO Reverts (slice 135 re-ground: the kicked bowl pop lands flat beyond the apron\'s shoulder, so v3 meets the transition no longer — the grade stands in the park and pays every rider that lands on it; v0\'s single revert rides its own line, the honest witness); apron zeroes the bank and this row goes red. #8520 fold: the folded feed re-measured every number — dip 6.50, leg mean 8.10, leg 132 ticks (the drain is a quick grade now), and the run pays ONE revert (t1512, downstream — the in-leg revert the old economy met is gone: the 132-tick leg runs the transition clean); seed-invariant across 3/7/42/101/999; the grade promise (dip/mean/leg) stands with room',
         /export const APRON_H = 1\.1/.test(apronSrc)
         && /if \(r3 > 1\.02\) h \+= APRON_H/.test(apronSrc)
         && [7, 3, 42, 101, 999].every((sd) => {
             const d = drain50(sd)
-            return d.dip >= 2.45 && d.mean >= 5.55 && d.leg <= 850 && d.rev === 2
+            return d.dip >= 2.45 && d.mean >= 5.55 && d.leg <= 850 && d.rev === 1
         }),
         (() => { const d = drain50(7); return `dip=${d.dip.toFixed(2)} mean=${d.mean.toFixed(2)} leg=${d.leg} rev=${d.rev}` })())
 }
@@ -10690,7 +10703,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         }
         return { score: s.score, t, maxZ, minGround, bits: s.gemBits, plants, g1, g2, won: !!s.won }
     }
-    ok('#3941 slice 53 the attract rides the roof line — wp 18 asks the deck for the gem row (-16,18) and wp 19 runs the coping west to (-21,18) (wp numbers moved +2 with slice 54\'s bowl waypoints): five seeds identical, both middle roof gems bank (bits 2|1 land at t2356/t2425 under #8322 stall-speed — the hotter feed reaches the deck sooner; t2393/t2466 under #7800 momentum, the slice-135 stamps were t2616/t2694) while the far row gems (-26/-11,18) stay bits 0/3 — player-only, the shallow-wp probe spent 194 ticks up there and banked NOTHING — maxZ >= 17.8 (measured 18.52), the slowest grounded deck tick runs >= 2.2 m/s (drive-own push law: a roof line, not a crawl), plants stay EXACTLY THREE (slice 54 added the big-bowl press upstream — the roof leg itself still adds NO verb: slice 52 keeps the crest press player-only), and every seed wins clean at 36813/t2630 (#7800 re-ground keeps the pin); roofwp restores the nose wp, deletes the west leg, and this row goes red',
+    ok('#3941 slice 53 the attract rides the roof line — wp 18 asks the deck for the gem row (-16,18) and wp 19 runs the coping west to (-21,18) (wp numbers moved +2 with slice 54\'s bowl waypoints): five seeds identical, both middle roof gems bank (bits 2|1 land at t2356/t2425 under #8322 stall-speed — the hotter feed reaches the deck sooner; t2393/t2466 under #7800 momentum, the slice-135 stamps were t2616/t2694) while the far row gems (-26/-11,18) stay bits 0/3 — player-only, the shallow-wp probe spent 194 ticks up there and banked NOTHING — maxZ >= 17.8 (measured 18.52), the slowest grounded deck tick runs >= 2.2 m/s (drive-own push law: a roof line, not a crawl), plants stay EXACTLY THREE (slice 54 added the big-bowl press upstream — the roof leg itself still adds NO verb: slice 52 keeps the crest press player-only), and every seed wins clean at 36813/t2630 (#7800 re-ground keeps the pin); roofwp restores the nose wp, deletes the west leg, and this row goes red. #8520 fold: the folded feed reaches the deck sooner — the middle gems bank at t1974/t2025 (the pins 2356/2425 → 1974/2025, seed-invariant); maxZ rises to 19.01, the slowest grounded deck tick to 3.35, plants stay exactly three, the line still wins 34939/t2220; the waypoint regex stands byte-identical',
         /x: -16\.0, z: 18\.0, r: 1\.2/.test(wp53)
         && /x: -21\.0, z: 18\.0, r: 1\.2/.test(wp53)
         && [7, 3, 42, 101, 999].every((sd) => {
@@ -10698,7 +10711,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return r.score === 34939 && r.t === 2220 && r.won
                 && (r.bits & 0b0110) === 0b0110 && (r.bits & 0b1001) === 0
                 && r.maxZ >= 17.8 && r.minGround >= 2.2 && r.plants === 3
-                && r.g1 === 2356 && r.g2 === 2425
+                && r.g1 === 1974 && r.g2 === 2025
         }))
 }
 
