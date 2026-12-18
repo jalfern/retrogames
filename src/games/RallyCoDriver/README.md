@@ -1,4 +1,27 @@
-# RALLY CO-DRIVER — engine notes (#1251)
+# RALLY CO-DRIVER
+
+## Look page (#7548 rule 1)
+
+- **Remember:** a headlight ribbon through night pines — two beams on wet
+  asphalt, amber chevrons bleeding into fog, and a ground that stays dark
+  but never empty.
+- **Technique:** 480x270 world-to-screen quads at SC=1.1, north-up camera;
+  road is per-sample ribbons (shoulder, asphalt, centre line), scenery is
+  code-cut silhouettes (pines, rocks, bushes) and seeded ground blotches —
+  all pinned to road distance, nothing shimmers.
+- **Palette and light:** one dusk law — black sky above the seam, dark green
+  ground below, a single horizon glow band (#7412); headlights are the only
+  light that moves, fog cut is an honesty law (the road stops existing).
+- **The one thing with real care:** the road itself — crest-hiding geometry,
+  severity-scaled mouth posts, tail fade behind the car; every other layer
+  exists to keep the ribbon readable.
+- **Must not look like:** FIRE CREW (city glow and ember particles) or
+  TOYBOX GP (bright kart-track colours). Rally stays near-black: the road
+  and its posts are the only things allowed to catch light.
+- **Ours:** stage geometry, posts and ground law are our own pure-seed code
+  (`stage.js`); V-RALLY's talking co-driver is the feel bar, never a model.
+
+## Engine notes (#1251)
 
 Original 2P night rally: the road hides itself behind crests, and the
 co-driver's pace notes are the only thing that tells you what is over the

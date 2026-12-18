@@ -16,11 +16,11 @@
 import { readFileSync } from 'node:fs'
 import {
     createSim, tickSim, state, stateHash, cpuDriverPad, cpuCoDriverPad,
-    visibleAhead, distAhead, gearOf, slopeAt, lapProgress, postsFor, controlS,
-    STAGE_L, FOG_RANGE, VMAX, OFF_CAP, LATE_WINDOW,
+    visibleAhead, distAhead, gearOf, slopeAt, lapProgress, postsFor, groundFor, controlS,
+    STAGE_L, FOG_RANGE, VMAX, OFF_CAP, LATE_WINDOW, ROAD_HALF, SHOULDER,
     WEATHERS, WEATHER_ORDER, CURATED,
 } from '../src/games/RallyCoDriver/sim.js'
-import { makeStage, kappaAt, cornerAhead } from '../src/games/RallyCoDriver/stage.js'
+import { makeStage, kappaAt, cornerAhead, GROUND_CLEAR } from '../src/games/RallyCoDriver/stage.js'
 import { parseCoCall, coCallFromPad, decideCoCall, applyCallEvent, callLabel, leadDist } from '../src/games/RallyCoDriver/calls.js'
 import { senseRally } from '../src/games/RallyCoDriver/sensors/pacecard.js'
 import { createPaceBrain, modelSeatPad } from '../src/games/RallyCoDriver/agent/pacebrain.js'
@@ -414,6 +414,33 @@ for (const seed of SEEDS) {
         `${crests.length} crest posts`)
     ok(`seed ${seed}: posts vary beyond the amber`,
         posts.some((p) => p.kind === 'exit') && posts.some((p) => p.kind === 'crest'))
+}
+
+// ---- 7b. #8596 ground mottling: the void beyond the verge gets pinned law ----
+// groundFor is pure integer law (same pattern as postsFor): byte-stable per
+// seed, never touches Math.random, and no blotch may land on asphalt or gravel.
+for (const seed of SEEDS) {
+    const st = makeStage(seed)
+    const g1 = JSON.stringify(groundFor(st))
+    const realRandom = Math.random
+    let ground
+    try {
+        Math.random = () => { throw new Error('groundFor used Math.random') }
+        ground = groundFor(st)
+    } finally {
+        Math.random = realRandom
+    }
+    ok(`seed ${seed}: groundFor is deterministic and rng-free`,
+        JSON.stringify(groundFor(st)) === g1 && ground.length > 0)
+    ok(`seed ${seed}: ground blotches sorted, ranged, valid`,
+        ground.every((b, i) => (i === 0 || b.s >= ground[i - 1].s) &&
+            b.s >= 0 && b.s < st.L && [-1, 1].includes(b.side) &&
+            [0, 1, 2].includes(b.tone) && b.w > 0 && b.h > 0 && Number.isFinite(b.off)))
+    ok(`seed ${seed}: no blotch inside road + shoulder + clearance`,
+        ground.every((b) => b.off >= ROAD_HALF + SHOULDER + GROUND_CLEAR),
+        `min off ${Math.min(...ground.map((b) => b.off))}`)
+    ok(`seed ${seed}: ground count bounded (draw cost is stage-proportional)`,
+        ground.length < st.L / 8, `${ground.length} blotches`)
 }
 
 

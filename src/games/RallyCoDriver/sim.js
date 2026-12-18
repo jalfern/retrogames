@@ -10,11 +10,11 @@
 // ribbon never ends, so there is no win-by-reach goal to game — the stage
 // ends when two laps are done, and the only score is the clock.
 
-import { makeStage, stageAt, visibleAhead, distAhead, cornerAhead, kappaAt, slopeAt, postsFor, STAGE_L, ROAD_HALF, SHOULDER, FOG_RANGE } from './stage.js'
+import { makeStage, stageAt, visibleAhead, distAhead, cornerAhead, kappaAt, slopeAt, postsFor, groundFor, STAGE_L, ROAD_HALF, SHOULDER, FOG_RANGE } from './stage.js'
 import { mulberry32 } from './stage.js'
 import { decideCoCall, applyCallEvent, resolvePassed, coCallFromPad, leadDist, LATE_WINDOW, callLabel } from './calls.js'
 
-export { STAGE_L, ROAD_HALF, SHOULDER, FOG_RANGE, visibleAhead, stageAt, distAhead, cornerAhead, kappaAt, slopeAt, postsFor, mulberry32, leadDist, LATE_WINDOW, callLabel }
+export { STAGE_L, ROAD_HALF, SHOULDER, FOG_RANGE, visibleAhead, stageAt, distAhead, cornerAhead, kappaAt, slopeAt, postsFor, groundFor, mulberry32, leadDist, LATE_WINDOW, callLabel }
 
 // physics constants (per tick at 60 Hz)
 export const VMAX = 4.6
