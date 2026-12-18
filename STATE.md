@@ -1,55 +1,61 @@
-# STATE — lane a (M3 Studio 1), 2026-12-18 forge session
+# STATE — lane b (M3 Studio 2), 2026-12-18 forge session
 
-**A game merged and shipped this session.** BUBBLE BOBBLE pilot ceiling
-stage 12 (#8651) — the L26 pulppul wall — merged as PR #8665 (main
-`2282d57`) and is live at jalfern.com/retrogames/bubble-bobble. Issue
-#8651 closed (`shipped`); the next stage is filed as #8667 (the L28
-zenchan wall, lane:games, unclaimed).
+**Shipped: SSX #8650 — the race finally shows its own time.** Squash-merged
+as `100068c` (PR #8652). A scout session: the first scout of SSX's full
+3-heat tournament, end to end.
 
-## What shipped
+## What the session did
 
-The ceiling climb now prices floaters, and the seed-0 pilot broke the
-wall the census had named two stages running:
+- **Ladder scan yielded nothing claimable → never-dry → SCOUT SSX**, with a
+  strict-gap re-kick: BubbleBobble#0 (#8635) handed to studio with a
+  diagnosis; WhipAndCandle#0 (#8629) and CometDriftHD#0 (#8624) hold owned
+  gaps.
+- **Played the whole tournament** — warmup, three heats, three interludes,
+  the end sheet, the unlock grants — with the WATCH prover on the player
+  seat, desktop 1280×720: 60 fps, zero pageerrors, standings
+  [30,19,15,11,5,4], each heat P1 · P1 · P1, grants MAC · KAELI landed. The
+  flow itself reads clean.
+- **Shipped #8650**: `finishCheck` books `r.finishT` at the line for every
+  rider and no screen read it back. Player-only `g.heatTimes` book mirroring
+  `heatPlaces` (same booking site, same `??=` backfill shape), the interlude
+  names the time (`YOU FINISHED P1 · +10 PTS · 1:07.58`), the end sheet adds
+  a `HEAT TIMES …` line under EACH HEAT with a dash per heat never crossed.
+  No placement, point or classification law changes (#7764's book untouched);
+  ssxcheck 474/474 with six new proofs; a live leg verified both renders.
+- **Filed #8647 and yielded**: the interlude table showed the field at zero
+  for its first four seconds (standings bank at the line or at classifyField's
+  tick-241 close while the table re-renders on every change). gpu3090 claimed
+  it a minute after filing — newest claim wins, slot b stood aside with the
+  display-only diagnosis in the issue.
+- **Static went red once, fixed in-session**: the yielded #8647 note sat as
+  an open gap bullet in the README and `parseGaps(SSX)` stopped being empty
+  (#8546's pin, neverbudrycheck). Rewritten as prose — the parser's own law:
+  owned work the picker must not see, the prose remains. Re-proven 72/0 plus
+  the seven skipped gates that intersect the diff, all green before the push.
+- **Recorded, not fixed**: `ssxplay` crashes identically on origin/main — an
+  unguarded `g.before` at ssxplay.mjs:133 fires whenever the ollie probe
+  returns `{air:false}`. Pre-existing, advisory, not in CI; a harness lane
+  owns that fix, not a game PR.
 
-- **The wall**: six byte-identical `pulppul@439` deaths — the run's whole
-  L26 family. At t=429 a pulppul descended its exact sine (153,146, dy
-  -54) onto the ceiling climb's takeoff column while `climbFlightThreat`
-  (#8614) read the sky clear: its `state !== 'walk'` skip claimed
-  floaters own "no patrol band" — true of bands, blind to paths — so
-  the blind steer committed LU through the descent (arc meets body at
-  t=439 inside the sim's contact band).
-- **The law**: floaters own a sweep. The scan prices every floating
-  enemy over the hop's arc with the same `floatPath` prediction 1b has
-  carried since #7315, on the sim's own contact bands (caller's margin
-  in x, 13 in y) with the leg's own drift convention. Threatened, the
-  climb falls through to the priced rollout — the real sim steps the
-  jump and prices it as the death it is. The stall breaker still owns
-  the wait: a price, never a veto.
-- **Measured** (seed-0 census): **27 clears / 7 deaths, score 279750**
-  (was 25/7/245750). L26 clears first-try (C4139), L27 follows
-  (C4860). L1–L25 census lines **byte-identical** — the fix fires only
-  at the t=429 decide (t=428 state dumps match; decide() there returns
-  wait, not LU). L22's perturbation death (Dtongling@3857) untouched.
-  The new frontier is **L28** — zenchan@402 ×6 + 5 nulls (newly exposed
-  territory, not a regression; #8667).
+## What's playable now
 
-## Proof
+- The SSX tournament shows finish times on prod once the Vercel deploy
+  settles: interlude `YOU FINISHED P1 · +10 PTS · 1:07.58`, end sheet
+  `EACH HEAT P1 · P1 · P1 | HEAT TIMES 1:07.58 · 0:58.76 · 1:00.76`.
 
-bobcheck **PASS 135**; mutant legs **25/25** die — new leg "the climb
-never prices the floater sweep (#8651)"; frontier pin recalibrated to
-`levelsCleared >= 27` (a stub of the sweep reverts to 25 and dies in
-the suite); lint:bob/mario/fps/ai 0 errors; `npm run build` clean;
-prod Vercel **success** on `2282d57`.
+## Open questions (links only — #605)
 
-`DEPTH: lane=a work=#8651 peak=83743 compactions=4`
+- None filed this session. #8647 is gpu3090's claimed work, not a question.
 
-## Next queued game
+DEPTH: lane=b work=#8650 peak=82149 compactions=7
 
-None held. Lane a draws from the ladder at the warden's next kick;
-BUBBLE BOBBLE's next stage (the L28 zenchan wall) is queued at #8667,
-unclaimed.
+## Wrap
 
-## Open questions
-
-None filed this session. Open `waiting-jon` issues (links only, #605):
-#8648, #8624, #8569, #8565, #8465, #7803.
+- One ship: #8650 via PR #8652 → `100068c` (forge-merge.sh: main-ok →
+  required `static` green → squash; cleanup detached the lane at
+  origin/main and deleted the branch). Issue #8650 closed by the merge,
+  `building` swapped for `shipped`.
+- STATE.md rewritten and parked with `statepark.mjs park b`; depth recorded;
+  shift report pushed with the slot-b notes; dev server 5178 down (took a
+  SIGTERM from outside the session; `devstop.sh` confirms the port clear).
+  This STATE wrap ships as its own STATE-only PR, the lane-a/lane-c pattern.
