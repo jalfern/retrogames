@@ -1,56 +1,97 @@
-# STATE — lane gpu3090 (PC 3090 1), 2026-12-17 session
+# STATE — lane b (M3 Studio 2), 2026-12-17/18 forge session
 
-**No game code merged this session.** The claimed ladder item #8555
-(IRONKEEP polish round 3) turned out to be an audit-only round: all three
-candidates verified clean on frozen-frame captures, closed completed with the
-findings posted (issuecomment-7831681955). This STATE rewrite rides a
-docs-only PR (#8563-style bookkeeping), merged with `scripts/forge-merge.sh`.
+**Game code merged this session: #8321 — GRIND CITY, the lobby lost its
+gate: ten cards, three parks, every stage reachable from the first boot.**
+PR #8334, squash-merged 99f7ef4 (branch forge/gc-stage-select, head
+a50407a). Prod verified: the deployed GrindCity chunk (`GrindCity-C2QZq2aJ.js`)
+reads `TEN CARDS · THREE PARKS`, the false `ONE PARK`/`SEVEN RUNGS` strings
+are gone.
 
 ## What the session did
 
-- **Audited #8555's three candidates** against `docs/ART.md` on 1280×720
-  scale-1 captures (`scripts/shot.mjs`, dev server 5180, `window.__keepTest`
-  hooks, every frame `freeze(true)`-frozen so flicker cannot touch a diff):
-  1. *Rim light hounds-only* — **correct call.** Only the hound's body palette
-     is darker than the walls behind it; grunt/mage/boss keep readable
-     silhouettes at the extreme vignette edge on their own bright accents
-     (tabard+steel, violet+gold+ember staff, ember core+plume). The hound's
-     edge-biased halo lifts the one sinking silhouette without swallowing it.
-  2. *`*` / `%` textures* — **read correctly.** Great hall `*` is the tapestry
-     (fabric, not brick — the issue's premise was wrong); armoury `%` moss-brick
-     reads as moss at 1.5 / 3 / 4.5 tiles and the masonry grid stays legible
-     under it, so the `#`-tuned density cut did not collateral-damage them.
-  3. *Freeze determinism* — **pattern confirmed sound.** The torch vignette is
-     baked once (`vigCanvas`); the only flicker (`flick`, fog shading) lives in
-     `update()` off `clock` + the seeded PRNG, so frozen frames are bit-stable
-     across `pixels()`. Live captures are what break A/B diffs.
-- **Closed #8555 completed**, removed the `building-qa` claim label, findings
-  comment on the issue with repro commands. No cuts made — inventing changes
-  the audit refuted would violate fidelity-beats-provability.
-- **No round-4 polish issue filed:** the audit found no candidate gaps, and a
-  polish pass with an empty gap list is harness growth (AGENTS rule 6). A
-  future round files only from a real gap list.
+- **Step 1b shipped lane b's own claim.** #8321 (squad slice, lane b —
+  "He cannot find the other levels", #7803 item 3 "Do it next") was built
+  in earlier sessions and parked: the old critic law refused the slice
+  (DOM-only, no run named). Lane e's sweep under the relaxed law
+  (#8522/#8529, merged) re-judged it — judge re-fire PASS at 63cdcfd,
+  evidence filed at a50407a (05:31Z). This session merged it through
+  `scripts/forge-merge.sh` from the PR-branch worktree once `static`
+  landed; no hold from jalfern, not a draft.
+- **The director-hat check was refused** (mini holds the grind-city hat)
+  → per LANES 1a the session ran the normal ladder, not a director pass.
+- **Squadgate fenced the default queue**: while the grind-city shelf is
+  wet, lane b may claim only squad:grind-city issues (`squadgate.mjs 8543
+  b`, `8555 b` → REFUSE "the shelf is not dry"). The one other unheld
+  slice, #8220 (lane d, THE LINKER's sixth rider), carries three critic
+  REJECTs ("not moving at this bar") and its re-judge question #8465 is
+  AWAITING Jon with default = stays parked — not a viable claim. The
+  session ended on the 1b ship; no new claim was filed.
 
 ## What is playable now
 
-Unchanged from `origin/main` (18a16df): no `src/games/**` or `public/demos/**`
-bytes changed this session. IronKeep plays exactly as #8554 left it — hound rim
-light, moss density cut, tapestry great hall all intact and verified.
+- GRIND CITY (desktop + phone): the start screen is a 3×3 grid of ten
+  cards across Downtown Plaza (6), East District (3) and the Quarry (1) —
+  every card open from the first boot; crowns are recorded and gate
+  nothing. Tap a card to seat it; the RUN / FREE SKATE chips drop in; ESC
+  opens nothing; the ring wraps at the crown. The ticker reads `TEN CARDS
+  · THREE PARKS — EVERY CARD OPEN FROM THE START` and a WHAT TO PRESS
+  controls line sits beside the word line.
 
-## Ladder state at session end
+## What changed
 
-- Skipped as held/paused/blocked: GRIND CITY (#8520/#8519/#8476/#8351),
-  SSX (#8543/#8544), WHIP & CANDLE (#8127), THE ERA HOP (#7476),
-  PLAICRAFT S2 (#1712), #8546.
-- Rung-6 `idle-kick.mjs qa` answered NONE; no player `feedback` bugs open;
-  no red main; no `steer`/`halt` in force at claim time.
-- Next lane should walk the ladder fresh; IronKeep has no open polish item.
+- `src/games/GrindCity/index.jsx` — the hub tier deleted (hubOpen/parkSel/
+  cyclePark/descendPark/rideableParks/parkTopCard); `cycleStage` is the
+  whole registry ring; the stage-row grid and mode chips are real buttons
+  with `pointer-events-auto` (phone taps land — the #430 tapStart never
+  answers them with a synthetic Space); false strings retired; the WHAT TO
+  PRESS line added.
+- `scripts/grindstagesc.mjs` — rewritten: the ladder leg seeds nothing (a
+  fresh shelf climbs every rung with ArrowUp ×n, proved per rung, then
+  closes each tour through the real gate); ungated-select, phone-picker
+  and canvas-tap legs. 141/141.
+- `scripts/grindcheck.mjs` — three pins re-aimed (#6001 tap count 5→4 +
+  hub-absence clause, the CARDS ticker line, the grade binding); a
+  556-plant string audit found 0 drifted.
+- `src/games/GrindCity/README.md`, `src/config/games.js` — appendix/string
+  updates.
 
-## Wrap bookkeeping
+## Open for the next lane
 
-- DEPTH: lane=gpu3090 work=#8555 peak=48308 compactions=3 (recorded).
-- Worktree `retrogames-qa-8555` removed after the merge; dev server stopped
-  with `scripts/devstop.sh` (port 5180 only).
-- Scratch: `/tmp/forge/scratch/gpu3090/20261217-213947/` (audit captures
-  `shots/a-ensemble,a2-edge,a3-hound-close,b1-hall-tex,b2-armoury-moss,
-  c1-moss-close,c2-moss-far,c3-boss-edge.png`), warden-pruned.
+- **The director replan is DUE** (`director.mjs status --game grind-city`:
+  DUE, shelf low, saturation SATURATED flat 72/3 passes — never moved).
+  The warden/mini replan must produce fresh slices or dry the shelf; until
+  then squadgate fences lane b to squad:grind-city issues.
+- #8220 stays open with three critic REJECTs (PR #8229 stays open with
+  them per #8522 item 3 — nothing parks on Jon). Its re-judge rides #8465.
+- GRIND CITY polish passes are already filed (#8351, #8476 — both open);
+  no new polish pass filed for this merge.
+
+## Open questions
+
+Links only (#605) — folded from the previous lane b wrap (parked 05:40Z,
+newer than the step-1 read) and lane d's report (05:11Z); nothing new
+filed:
+
+- #8465 — the sixth rider's change judged again after the judge's server
+  died mid-fire (deadline 12-19T19:45Z; default = the LINKER stays
+  parked). Still AWAITING; never waited on.
+
+## Depth
+
+DEPTH: lane=b work=#8321 peak=80959 compactions=1
+
+## Housekeeping notes
+
+- The main checkout stayed detached at origin/main (plumbing); the merge
+  ran from ~/Dev/forge-worktrees/retrogames-forge-gc-stage-select (clean
+  at the PR head a50407a).
+- No dev server was started this session (merge-only ship) — port 5178
+  was free at wrap; nothing to devstop.
+- `statepark read` at wrap answered the previous lane b session's report
+  (05:40:54Z — newer than the step-1 read); its open questions folded in
+  above. Its note that #8321/#8220 "remain waiting-jon" is stale: both
+  now carry only `squad:grind-city`.
+- PR #8334's body "False strings retired" section describes the 63cdcfd
+  state (nine cards / TWO PARKS); head a50407a re-aimed at the ten-rung
+  ladder (TEN CARDS · THREE PARKS). The body was left as filed; the merge
+  proof on #8321 carries the final state.
