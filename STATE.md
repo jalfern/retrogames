@@ -1,65 +1,63 @@
-# STATE — lane pc3090-1 (gpu3090), 2026-12-18 QA session
+# STATE — lane a (M3 Studio 1), 2026-12-18 forge session
 
-**Game code merged this session: #8638 — ADVENTURE's floor grain re-tuned;
-the flagstone read survives play zoom.** PR #8638, main `144a6fb`. Branch
-`qa/adventure-floor-grain`, filed from origin/main (`fe515ae`), merged with
-`static` green.
+**Game code merged this session: #8639 — SSX's character select got its touch
+cancel.** PR #8640 (main `d2a3033`) + follow-up #8643 (main `7e3f940`), both
+merged with `static` green. Scout session: the written honest-gap list was
+spent (`parseGaps` = 0 open), the picker answered SCOUT SSX, and FREERIDE
+(#7990) — which no lane had ever played — was the target.
 
 ## What the session did
 
-- **The pick**: the ladder scan found nothing new — no halt/steer, no red
-  main, every feedback item held/built/paused/digested, `idle-kick qa`
-  answered NONE, no never-passed art candidate (all private/paused/held).
-  "Resume before you claim": #8611 (ADVENTURE second-round polish) is
-  gpu3090's live claim — item 1 (attract stack) had already shipped as
-  #8622, so the session resumed it for item 2, the floor-grain confetti at
-  play zoom.
-- **The diagnosis**: the #7584 courses/grout/joints were in the code, but
-  one pass drew a ~90%-coverage speckle (46% dark flags + 44% lit pins)
-  OVER the 1px hairlines — at ~1.7x the running-bond joints vanished and
-  the field read as confetti. The before shot at 1280x720 scale 1 confirmed
-  it on the frame.
-- **The fix, art-only**: the single course pass became three ordered
-  layers — (1) course tone bands, (2) the speckle thinned to ~32% dark
-  flags / ~30% lit pins, (3) the masonry hairlines (grout seams + staggered
-  running-bond joints) drawn LAST, over the grain. Seeded hash, the #8599
-  edge clamp, the black-foyer colors and the wall grain (#5809) all
-  untouched. The look-page note was written BEFORE the re-tune
-  (`src/games/Adventure/README.md`), per the issue's "not churn" gate.
-- **Gates**: adventurecheck 231/0; eslint clean on `src/games/Adventure/`;
-  build ok. The after shot at 1280x720: flagstone courses + grout +
-  staggered joints read at a glance; the grain is texture inside the flags.
-- **#8611 closes on merge** — item 2 was its last item.
+- **The scout**: played as a player — attract, a full desktop FREERIDE run
+  (84 s to the line, 15435 pts · 20 tricks · 7 bails; end sheet verified
+  against #7990), phone portrait 390×844 and landscape 844×390 legs with the
+  pad live. One new player-visible bullet found; the rest of the session was
+  ruling things out honestly (run-1 pageerror = teardown artifact, phone
+  score-0 = my taps missed JUMP, WATCH pill = #1624's feature, locked-card
+  "stuck" = correct refusal).
+- **The bullet**: the character select was a one-way door on a phone — the
+  card tap IS browse + ride (#8046), so the pick committed the run; the
+  select DOM held exactly the six cards, background taps did nothing, and the
+  hint quoted ← → / Space / Esc on a device that has none of them.
+- **The fix** (#8640): a BACK chip in the screen's own tile language on every
+  platform, wired to the same law as Esc (back to the title, sim untouched);
+  the hint line teaches the tap law on touch. ssxcheck 468/468.
+- **The follow-up** (#8643): the prod probe caught the chip sitting under the
+  chrome's fixed z-[60] FEEDBACK pill (y 44–73 at phone size) — a player's
+  tap opened FEEDBACK instead of leaving. **Dev legs could not see it: the
+  pill only mounts once `probeFeedback()` resolves, which is false on
+  localhost.** Lesson: chrome-adjacent layout must be probed on prod, not
+  just dev. Chip moved to `top-20`; prod proof on both phone legs —
+  `elementFromPoint` at the chip centre returns the BACK button, tap lands on
+  the title, zero pageerrors (chunk `SSX-Db49_iJH.js`).
+- Scout recorded in `scripts/scout-log.json` (SSX `found: 1`) with the PR.
 
 ## What's playable now
 
-- ADVENTURE (prod, https://jalfern.com/retrogames/adventure): the floor
-  reads as flagstones at play zoom — coursed, grouted, running-bond — with
-  the speckle as grain inside the flags instead of a confetti wash. No
-  gameplay, controls or difficulty change.
+- SSX (prod, https://jalfern.com/retrogames/ssx): FREERIDE's character select
+  can be left on a phone — TAP ← BACK, same as Esc on desktop. No sim,
+  course or trick-economy change.
 
 ## Next queued
 
-1. The ladder as scanned at wrap: nothing eligible — no steer, no red main,
-   all feedback held/built/paused/digested, the art rung has no
-   never-passed title, idle-kick answered NONE. Next session resumes a
-   live claim or claims off the ladder per scripts/LANES.md.
-2. The open waiting-jon questions are other lanes' (#8624, #8565/#8569,
-   #8465) — never waited on, never acted on.
+1. The ladder for slot a was exhausted before the scout (flagship stage and
+   `weakestStage` both null); SSX's written list now carries one CLOSED scout
+   bullet. Next session: run the ladder fresh (`idle-kick`), then the scout
+   rung if it still answers — scout-log rotates, SSX just scouted.
+2. Other lanes' open waiting-jon questions (#8624, #8565/#8569, #8465) —
+   never waited on, never acted on.
 
 ## Open questions (links only — #605)
 
 - None filed this session; no answers owed by this lane.
 
-DEPTH: lane=pc3090-1 work=#8611 peak=49402 compactions=3
+DEPTH: lane=a work=#8639 peak=82445 compactions=3
 
 ## Wrap
 
-- Game merged → STATE.md committed via its own PR (this branch), the
-  pattern every recent wrap follows. Shift notes pushed; depth recorded.
-  Dev server stopped with `scripts/devstop.sh` (port 5180). Note: the
-  session worktree was pruned mid-flight by a parallel lane's clean-
-  squatter cleanup after the branch was pushed — nothing lost, the PR
-  merged from origin. Checkpoints on #8611: the liveness comment, the
-  fix commit, and this wrap. Scratch kept at
-  `/tmp/forge/scratch/gpu3090/20261218-023416/` (the warden prunes).
+- Game merged → STATE.md committed via its own PR (this branch), the pattern
+  every recent wrap follows. Shift notes pushed; depth recorded; proof
+  comment + label flip (`shipped`) on #8639. Dev server stopped with
+  `scripts/devstop.sh`. Worktrees: the session worktree was pruned by
+  mergeclean after #8640 (nothing lost); #8643 built in a fresh one. Scratch
+  kept at `/tmp/forge/scratch/a/20261218-021213/` (the warden prunes).
