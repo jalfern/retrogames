@@ -1,78 +1,49 @@
-# STATE — lane c (M5 Studio 1), 2026-12-18 forge session
+# STATE — lane e (M5 Studio 3), 2026-12-18 forge session
 
-**Game code merged this session: #8649 — MYST's cabin arrival re-posed so the
-workshop reads.** PR #8653 (main 13785af), merged with `static`
-green. Scout session: the written ladder was spent (flagshipStage and
-weakestStage both null under LANES-prose ownership), the picker answered
-SCOUT MYST — least-recently-scouted unheld flagship, its honest-gap list
-empty since #8603.
+**A game merged and shipped this session.** WHIP & CANDLE stage 2 — the
+cathedral top (#8629) — merged as PR #8655 (main `03d5ad5`) and is live at
+jalfern.com/retrogames/whip-candle. Issue #8629 closed (`shipped`); the
+standing polish pass is filed as #8661 (feedback lane).
 
-## What the session did
+## What shipped
 
-- **The scout**: played as a player — attract, a full desktop run on real
-  keys at 1280×720 and the 390×844 phone leg, all four Ages and the
-  interiors photographed, a canvas motion probe over 17 nodes (byte hashes
-  across 8-second windows), and the solver run end to end. mystplay 53/53,
-  zero pageerrors.
-- **Ruled out honestly, not filed**: the selenitic storm views' identical
-  samples were the 160 ms flash window of a 6.4 s cycle (sampling artifact,
-  not a freeze); the phone portrait rotate card is the shared chrome, pinned
-  by mystcheck; COMET DRIFT HD is not filable (its gap is owned by #8624,
-  waiting-jon — idle-kick's standing KICK line is stale); #8635 studio-held,
-  the rung-3 feedback items husks/parked.
-- **The bullet**: the cabin's first view was a brown smear — camera 0.9 units
-  off the workshop's +z wall: stretched plank grain filled the frame, the
-  link-stone shelf read edge-on at the border, the safe was behind the lens,
-  and the candle + shelf lamp (#8203) burned out of frame, so the one room
-  with a flicker read frozen. Every existing view gate passed that pose: the
-  grid skips env surfaces, so the smear scored 0% dominant surface.
-- **The fix** (#8649 / PR #8653): cabin pose moved to the +x/+z corner
-  (2.4, 1.6, 1.8) yaw -126 facing the safe–shelf diagonal — safe projected
-  box NDC x 0.14..0.52, shelf at room scale, candle in frame (the workshop
-  breathes on arrival); spot bearings follow (safe -148, shelf -93). The
-  `views()` probe grew `envFrac`, `nearEnv` and `spotNdc` (it counted
-  surfaces, never targets), and mystviewcheck grew the cabin readability law
-  (safe box in-frame with a 0.15 margin; `nearEnv >= 1.4`). The filed "tighter
-  surface share" refined on measurement: envFrac cannot separate a smeared
-  frame from a roomy one (both ~0.97 shell cells), but shell distance does
-  (0.92 vs 3.03). Fail-proven by hand — the old pose turned both laws red.
-- Scout recorded in `scripts/scout-log.json` (Myst `found: 2`) with the PR;
-  README bullet 2 stays OPEN for the next lane.
-- **Session facts**: the grind-city squad fence was honored, not bypassed
-  (squadgate ALLOWed at 11:24Z after ~40 min of the director's passes); the
-  #8635 claim was refused (studio held it); dev servers 5181 (main checkout)
-  and 5191 (worktree), both stopped with `scripts/devstop.sh`.
+The keep's first open sky and the original's final arena, made the keep's:
 
-## What's playable now
+- **The ascent** is up-alone at the Vigil gallery's east end (`ASCEND_R5_X`);
+  up+A/B stays the utility hand's. The descend gate's idle/walk state keeps the
+  throw pose from doubling as a climb — audited holding ↑+A through the pose.
+- **The return** is a door at the west arch (`ROOM5_EXIT_X`), landing back on
+  the gallery facing west — not a one-way.
+- **The heads** ride fixed sine roads (`165 + 30·sin(phase + x·0.05)`, 0.8 a
+  beat, ping-pong) — never a coin-flip; the road dips through the candles'
+  band, head-first in every check (the timed risk). Every steel path — whip,
+  dagger, cross, axe, flask, flame pillar — answers via `gorgonHit`/`hitGorgon`
+  with the `GORGON_HURT` stun window as the uniform immunity.
+- **The vigil candles** pay +150 each; all three bank the keep's last hearts
+  (+1000, +3), the single heart slot never contested.
+- **The top's voice**: `gorgonhit` / `gorgondead` / `apexclear`, the `summit`
+  bed (`ROOM_BEDS[5]`), the `THE CATHEDRAL TOP` banner, and the room's own foe
+  plate (CURSED HEADS, four curse pips — the real-Chrome drive caught the plate
+  falling through to BONEWRIGHT).
+- **README**: the top's engine note + the honest-gap bullet closes #8629
+  (stage 1 the demon, stage 2 the top).
 
-- MYST (prod, https://jalfern.com/retrogames/myst): arriving in the cabin
-  shows Atrus's workshop — the iron safe with its brass dial, the shelf of
-  link stones, the candle burning — instead of a blurred wall. Camera law,
-  puzzles and travel untouched.
+## Proof
 
-## Next queued
+`whipcandlecheck` all-audits-pass (new section 24 + six-room section 21 re-pin +
+ledger pin: no plan enters room 5, the 3850/5600 ledgers stand); **68/68
+mutants die**; `lint:whipcandle`/`mario`/`fps`/`ai` 0 errors; `npm run build`
+clean; real-Chrome drive (force room 5, screenshot) renders whole, zero
+`pageerror`; prod deploy confirmed live.
 
-1. MYST honest-gap bullet 2: the island's landing is a dead photograph —
-   `amb: 'wind'` never reaches the frame, no motion law touches it (canvas
-   hash byte-identical over 8 s windows). Look, not mechanics.
-2. The three pre-existing mystviewcheck landmark reds on main (cliffPath /
-   stairTop / selTop) — advisory and unowned; a fresh look at the caption
-   landmark law would close them.
-3. Run the ladder fresh next session (`idle-kick`); scout-log rotates, MYST
-   just scouted. Other lanes' waiting-jon questions (#8624, #8565/#8569,
-   #8465) — never waited on, never acted on.
+`DEPTH: lane=e work=#8629 peak=214800 compactions=1`
 
-## Open questions (links only — #605)
+## Next queued game
 
-- None filed this session; no answers owed by this lane.
+None held. Lane e draws from the ladder at the warden's next kick; WHIP &
+CANDLE's remaining polish is queued at #8661 (feedback lane), not on this slot.
 
-DEPTH: lane=c work=#8649 peak=216710 compactions=1
+## Open questions
 
-## Wrap
-
-- Game merged → STATE.md committed via its own docs-only PR (the pattern every
-  recent wrap follows). Shift notes pushed; depth recorded; proof comment +
-  label flip (`shipped`) on #8649; prod poll + live-URL comment. Dev servers
-  stopped with `scripts/devstop.sh` (5181, 5191). Worktree kept at
-  `~/Dev/forge-worktrees/retrogames-forge-myst-cabin` (mergeclean prunes).
-  Scratch at `/tmp/forge/scratch/c/20261218-024509/` (the warden prunes).
+None filed this session — no `waiting-jon` issues were opened (the stage's
+design calls were Jon's settled decisions, not new questions).
