@@ -706,7 +706,10 @@ function finishCheck(g, r) {
             g.totTricks = r.tricksLanded
             g.totCrashes = r.crashes
             g.end = 'done'
-            g.why = `FREERIDE DONE — ${r.score} pts · ${r.tricksLanded} tricks · ${r.crashes} bails`
+            // #7294 scout: the practice ride's sheet names the ride time too —
+            // the #8650 law for the solo mode: the clock the HUD just showed is
+            // the number the sheet keeps, not a number that dies at the line.
+            g.why = `FREERIDE DONE — ${r.score} pts · ${r.tricksLanded} tricks · ${r.crashes} bails · ${fmtTime(r.finishT / 60)}`
             push(g, { type: 'finish', who: r.id, place: 1, t: r.finishT })
         }
         return

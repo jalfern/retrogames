@@ -350,18 +350,23 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     '#8546: scout-round h3 bullets score; the Restored-h3 class still ends the list')
 }
 {
-    // #8546 acceptance on the real README: the five scout-round subsections
-    // are visible, every shipped bullet declines (CLOSED by #N / DISCLAIMER),
-    // and the open round-3 bullets are the ONLY gaps the picker sees for SSX.
-    // #8543 shipped (PR #8585): its instructor-card bullet closes and
-    // declines. #8544 shipped (PR #8597): the snowflake-multiplier bullet
-    // closes and declines too — the round-3 list is now empty, so the picker
-    // sees no SSX gaps at all.
+    // #8546 acceptance on the real README: the scout-round subsections are
+    // visible, every shipped bullet declines (CLOSED by #N / DISCLAIMER), and
+    // the open bullets are the ONLY gaps the picker sees for SSX. #8543
+    // shipped (PR #8585): its instructor-card bullet closes and declines.
+    // #8544 shipped (PR #8597): the snowflake-multiplier bullet closes and
+    // declines. #7294 scout round 3 (slot a, 2026-12-18): its two closures
+    // (freeride sheet time + memory, the attract-reset throw) decline and its
+    // one open bullet (kicker lips at chase distance) is the shelf's single
+    // SSX gap — the list is no longer empty, it is exactly one.
     const gaps = parseGaps(read('src/games/SSX/README.md'))
-    ok(gaps.length === 0
+    ok(gaps.length === 1
+        && /kicker lips are hard to spot at chase distance/i.test(gaps[0])
         && !gaps.some((g) => /snowflake multipliers/.test(g))
-        && !gaps.some((g) => /instructor card covers the course banner/.test(g)),
-        '#8546: parseGaps(SSX) === no open round-3 bullets — the #8543 card and the #8544 snowflakes both decline')
+        && !gaps.some((g) => /instructor card covers the course banner/.test(g))
+        && !gaps.some((g) => /freeride end sheet had no run time/.test(g))
+        && !gaps.some((g) => /attract screen threw every frame/.test(g)),
+        '#8546: parseGaps(SSX) === the one open round-3 bullet (kicker lips) — the #8543 card, the #8544 snowflakes and the #7294 closures all decline')
 }
 {
     const md = read('src/games/Adventure/README.md')

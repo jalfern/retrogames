@@ -17,7 +17,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS, push, rankLabel, ROSTER } from './sim.js'
-import { loadUnlocks, saveUnlocks, qualifies, STARTERS } from './progress.js'
+import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest } from './progress.js'
 import { decide } from './planner.js'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { seatIds, encodeState, decodeState, applyGhost, computeStandings, pruneGhosts } from './net.js'
@@ -909,12 +909,26 @@ const SSXGame = () => {
                     saveUnlocks(next)
                     audioController.playSweep(392, 784, 0.3, 'square', 0.06)
                 }
+                // #7294 scout: the freeride memory book — the practice ride's
+                // best is the one number a practice ride should keep. The law
+                // is pure (progress.js beatBest); a beat is named on the sheet.
+                let rideBest = null
+                let rideNewBest = false
+                if (g.mode === 'freeride') {
+                    const prevBest = loadFreerideBest()
+                    rideBest = beatBest(prevBest, { score: p.score, tricks: p.tricksLanded, t: p.finishT })
+                    rideNewBest = !!rideBest && rideBest !== prevBest
+                    if (rideNewBest) saveFreerideBest(rideBest)
+                }
                 setResult({
                     mode: g.mode,
                     end: g.end, why: g.why, tricks: g.totTricks, crashes: g.totCrashes,
                     place: heatsRow && heatsRow.length ? Math.min(...heatsRow) : p.place,
                     score: p.score, online: net.racing,
                     earned: fresh.map((i) => ROSTER[i].name),
+                    // #7294 scout: the ride clock and the mountain's best —
+                    // the practice sheet's own memory (freeride only).
+                    rideT: p.finishT, best: rideBest, newBest: rideNewBest,
                     // #7588: the tournament table rule 6 promises — final
                     // standings plus each heat's place, offline only (online
                     // keeps the FRIENDS podium; showoff never scores).
@@ -929,7 +943,16 @@ const SSXGame = () => {
                 overAt = performance.now()
                 setMode('over')
             }
-            if (g.end && screenRef.current === 'attract') g = makeGame('race')
+            // #7294 scout: the attract reset must rebuild the visuals with it —
+            // a freeride book has ONE rig and makeGame('race') wants six, so
+            // without the rebuild every frame throws on the missing rigs (the
+            // toAttract test hook already does exactly this dance).
+            if (g.end && screenRef.current === 'attract') {
+                g = makeGame('race')
+                shownHeat = 0
+                poseOverride = null
+                setCourseVisuals()
+            }
         }
 
         let overAt = 0
@@ -2239,8 +2262,17 @@ const SSXGame = () => {
                         the race screen's furniture, not the practice sheet's. */}
                     <p className="text-sm text-cyan-200/80 mb-4">
                         tricks banked: {result.tricks} · bails: {result.crashes}
-                        {result.mode !== 'freeride' ? ` · best finish P${result.place}` : ''}
+                        {result.mode !== 'freeride' ? ` · best finish P${result.place}`
+                            : result.best ? ` · mountain best ${result.best.score} pts` : ''}
                     </p>
+                    {/* #7294 scout: the freeride memory moment — the ride the
+                        mountain remembers, named like the earned-rider banner. */}
+                    {result.mode === 'freeride' && result.newBest && result.best && (
+                        <div className="mb-3 bg-black/50 border border-yellow-300/70 rounded px-5 py-2 text-center animate-pulse">
+                            <div className="text-[9px] tracking-[0.3em] text-yellow-200/80">NEW MOUNTAIN BEST</div>
+                            <div className="text-lg font-black text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.best.score} PTS · {fmtTime(result.best.t / 60)}</div>
+                        </div>
+                    )}
                     {/* #8002 item 4 stage 2 — the earned-rider moment: the
                         gate opens on the book that earned it, named here. */}
                     {result.earned && result.earned.length > 0 && (
