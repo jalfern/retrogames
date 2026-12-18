@@ -30,23 +30,26 @@
 //      Needs the local oMLX judge (the 8-bit build — Jon's #7836 answer) and
 //      the frames (/tmp/forge/squads1b); without them the leg SKIPs and the
 //      offline legs still prove the machine.
-//   D  #7995 + #8294 — the judge on the recorder's NATIVE layout (run-<id>-judge/ +
+//   D  #7995 + #8522 — the judge on the recorder's NATIVE layout (run-<id>-judge/ +
 //      run-<id>-game/ fixture dirs — the shape that crashed it), the run/bug
-//      pass law and #8294's bar (a run: line judges on that run; a bug PR
+//      law and #8522's relaxed bar (a run: line judges on that run; a bug PR
 //      keeps the LOW bar; a slice naming no run — or a run the recording does
-//      not carry — REJECTS before any judge call, no calls spent), the gap
-//      step against the frozen sheets, and the store-backed marker end to end:
-//      judge files the record, hashes it, posts the marker, and the gate
-//      re-reads it. Runs through a MOCK endpoint (CRITIC_URL/KEY/MODEL) — no
-//      oMLX, no game, no dev server; it needs Chrome for the sheet stage
-//      (the #8294 reject legs need none and run first).
+//      not carry — is JUDGED on the standard recorded runs at low with a
+//      note: nothing is refused before a judge call anymore), the gap
+//      step against the frozen sheets, and the store-backed marker end to
+//      end: judge files the record, hashes it, posts the marker, and the
+//      gate re-reads it. Runs through a MOCK endpoint (CRITIC_URL/KEY/MODEL)
+//      — no oMLX, no game, no dev server; it needs Chrome for the sheet
+//      stage (every fire composes sheets now, #8522).
 //
 // Prove-red (run once by hand, then restore): flip normalizeRun's NORTH arm
 // in scripts/lib/critic.mjs and section A goes red on the agreement pins;
 // drop the criticgate call from the sandbox's forge-merge.sh copy and section
-// B's REJECT scenario merges; make recordingCamSplit blind to the run-*-game
-// dirs (its old existsSync(dir/'frames-game') shape) and section D's native-
-// layout run crashes the way #7995 item 2 describes. The check is advisory
+// B's REJECT scenario merges; make applyPassRule block on a SAME target again
+// and sections A/D go red on the #8522 pins; make recordingCamSplit blind to
+// the run-*-game dirs (its old existsSync(dir/'frames-game') shape) and
+// section D's native-layout run crashes the way #7995 item 2 describes. The
+// check is advisory
 // (it needs the Studio's oMLX and Chrome): it rides the Studio nightly at
 // most, never CI.
 //npm run criticcheck
@@ -221,21 +224,26 @@ function storeBacked(s, opts = {}) {
 // on purpose — the storeBacked shape, one directory over.
 const AUTO_META = (check = 'fixturecheck') =>
   `Squad slice — the phone teaches\n\n<!-- squad-slice\nlane: mini\nquality: feedback effects\narea: phone controls\nrun: flip\nevidence: automated\ncheck: ${check}\n-->`
+// #8522 item 4: the measured-evidence class — a slice whose change is a
+// measured number passes on the posted before/after numbers from its pinned
+// check. Same machinery as the automated class, one word over.
+const MEASURED_META = (check = 'grindstagesc') =>
+  `Squad slice — the roster grows\n\n<!-- squad-slice\nlane: c\nquality: breadth\narea: stage-select\nrun: flat\nevidence: measured\ncheck: ${check}\n-->`
 const VISUAL_META = `Squad slice — the plaza\n\n<!-- squad-slice\nlane: c\nquality: park\narea: plaza\nrun: flat\n-->`
 const closingIssue = (n) => JSON.stringify({ data: { repository: { pullRequest: { closingIssuesReferences: { nodes: [{ number: n }] } } } } })
 const issueBody = (n, body) => JSON.stringify({ number: n, body })
 
 function evidenceBacked(s, opts = {}) {
-  const { check = 'fixturecheck', head = null, pr = 4242, slug = 'grind-city', file = 'evidence-fixture.json', tamperSha = null, verdict = 'PASS', exit = 0, absent = false } = opts
+  const { check = 'fixturecheck', head = null, pr = 4242, slug = 'grind-city', file = 'evidence-fixture.json', tamperSha = null, verdict = 'PASS', exit = 0, absent = false, evidence = 'automated' } = opts
   const h = head || s.headOid
   const dir = path.join(s.root, 'Dev', 'forge-squads', slug, 'evidence', h)
   fs.mkdirSync(dir, { recursive: true })
   if (!absent) {
-    const rec = { kind: 'evidence', evidence: 'automated', check, pr, headSha: h, verdict, exit, stamp: '2026-12-17T23:00:00.000Z', durationMs: 123, outputSha256: 'a'.repeat(64), outputTail: 'fixture output' }
+    const rec = { kind: 'evidence', evidence, check, pr, headSha: h, verdict, exit, stamp: '2026-12-17T23:00:00.000Z', durationMs: 123, outputSha256: 'a'.repeat(64), outputTail: 'fixture output' }
     fs.writeFileSync(path.join(dir, file), JSON.stringify(rec, null, 2))
   }
   const sha = tamperSha || (absent ? 'a'.repeat(64) : createHash('sha256').update(fs.readFileSync(path.join(dir, file))).digest('hex'))
-  return `EVIDENCE: automated (head ${h.slice(0, 7)})\ncheck: ${check}\nhead: ${h}\nstore: ${slug}/evidence/${h}/${file}\nsha256: ${sha}`
+  return `EVIDENCE: ${evidence} (head ${h.slice(0, 7)})\ncheck: ${check}\nhead: ${h}\nstore: ${slug}/evidence/${h}/${file}\nsha256: ${sha}`
 }
 
 // ------------------------------------------------------------ section A
@@ -280,39 +288,55 @@ function sectionA() {
   ok(runPairVerdict([{ answer: 'SAME', order: r0.order }, { answer: 'SAME', order: r1.order }]).side === 'same', 'agreement: SAME both runs')
   ok(runPairVerdict([r0, { answer: null, order: r1.order }]).side === 'cant', 'an unparseable run is "can\'t tell"')
   ok(normalizeRun('SOUTH', ['after', 'before']) === 'before', 'normalize: SOUTH in a swapped run is the before recording')
-  // Pass rules (medium is the start; "can't tell" on the target is not a pass).
+  // Pass rules (#8522, Jon 2026-12-17 — "that rule is clearly too strict.
+  // Relax it."): the critic advises more than it blocks. It blocks ONLY when
+  // a quality got WORSE (side 'before'); BETTER, SAME and "can't tell" pass
+  // with the note attached. The strictness dial no longer changes the
+  // decision — it rides the record and the verdict for the trend.
   const pair = (over = {}) => ({ ...Object.fromEntries(QUALITIES.map((x) => [x.key, { side: 'same' }])), ...over })
   ok(applyPassRule({ pairVerdicts: pair({ animation: { side: 'after' } }), target: 'skater animation', strictness: 'medium' }).pass, 'medium: target up, none down -> PASS')
   const cantTarget = applyPassRule({ pairVerdicts: pair({ animation: { side: 'cant' } }), target: 'skater animation', strictness: 'medium' })
-  ok(!cantTarget.pass && cantTarget.reasons.join(' ').includes('Jon'), 'medium: "can\'t tell" on the target is not a pass — it goes to Jon with the sheets')
+  ok(cantTarget.pass && cantTarget.reasons.length === 0, 'medium: "can\'t tell" on the target PASSES — it used to go to Jon; #8522 lets it pass with the note')
   ok(!applyPassRule({ pairVerdicts: pair({ board: { side: 'before' } }), target: 'skater animation', strictness: 'medium' }).pass, 'medium: any quality down -> REJECT even with the target up')
-  // #8294 (Jon, 2026-12-16): the bar is "better", not "not worse" — "same"
-  // on the named quality rejects with the reason the law names.
+  // #8522: "same" on the named quality PASSES with the note — the #8294
+  // better-bar reject is gone; the bar is "nothing got worse".
   const flatTarget = applyPassRule({ pairVerdicts: pair({ animation: { side: 'same' } }), target: 'skater animation', strictness: 'medium' })
-  ok(!flatTarget.pass && /no visible change on the quality it named/.test(flatTarget.reasons.join(' ')), 'medium: "same" on the target rejects with the reason #8294 names')
+  ok(flatTarget.pass, 'medium: "same" on the target passes — the bar is "nothing got worse" (#8522, was a reject under #8294)')
   ok(applyPassRule({ pairVerdicts: pair({ animation: { side: 'same' } }), target: 'skater animation', strictness: 'low' }).pass, 'low: only "none went down" is required (the bug-PR bar, #7995)')
-  const highNoGap = applyPassRule({ pairVerdicts: pair({ animation: { side: 'after' } }), target: 'skater animation', strictness: 'high' })
-  ok(!highNoGap.pass, 'high: without a closed gap it is not a pass')
-  ok(applyPassRule({ pairVerdicts: pair({ animation: { side: 'after' } }), target: 'skater animation', strictness: 'high', gapsClosed: true }).pass, 'high: gap closed + none down -> PASS')
-  const highSame = applyPassRule({ pairVerdicts: pair({ animation: { side: 'same' } }), target: 'skater animation', strictness: 'high', gapsClosed: true })
-  ok(!highSame.pass && /no visible change/.test(highSame.reasons.join(' ')), 'high: "same" on the target rejects too — the law holds above low (#8294)')
+  // #8522: the strictness dial no longer tightens the bar — high passes what
+  // low passes; the dial rides the record for the trend (#8521 set low first).
+  ok(applyPassRule({ pairVerdicts: pair({ animation: { side: 'after' } }), target: 'skater animation', strictness: 'high' }).pass, 'high: target up, none down -> PASS (no closed-gap demand anymore)')
+  ok(applyPassRule({ pairVerdicts: pair({ animation: { side: 'same' } }), target: 'skater animation', strictness: 'high' }).pass, 'high: "same" passes too — the bar is "nothing got worse" at EVERY strictness (#8522)')
+  // #8522: a quality that went DOWN is the ONLY reject — at every strictness.
+  for (const st of ['low', 'medium', 'high']) {
+    const w = applyPassRule({ pairVerdicts: pair({ animation: { side: 'before' } }), target: 'skater animation', strictness: st })
+    ok(!w.pass && /went DOWN/.test(w.reasons.join(' ')), `${st}: the target going down rejects with the reason the law names`)
+  }
   // #8294: the NAMED word every verdict states — the ten verdicts can be counted.
   ok(namedVerdictWord({ pairVerdicts: pair({ animation: { side: 'after' } }), target: 'skater animation' }) === 'BETTER', 'named: target up -> BETTER')
   ok(namedVerdictWord({ pairVerdicts: pair({ animation: { side: 'same' } }), target: 'skater animation' }) === 'SAME', 'named: target flat -> SAME')
   ok(namedVerdictWord({ pairVerdicts: pair({ animation: { side: 'before' } }), target: 'skater animation' }) === 'WORSE', 'named: target down -> WORSE')
   ok(namedVerdictWord({ pairVerdicts: {}, target: 'skater animation' }) === "CAN'T TELL", 'named: nothing judged -> CAN\'T TELL')
   ok(namedVerdictWord({ absScores: { before: { park: 3 }, after: { park: 4 } }, target: 'park', routeChanged: true }) === 'BETTER', 'named: route-changed reads the absolute scores')
-  const fvSame = formatVerdict({ verdict: 'REJECT', pairVerdicts: pair({ park: { side: 'same' } }), absScores: { before: {}, after: {} }, target: 'park', strictness: 'medium', routeChanged: false, gaps: null, meta: null, cantToJon: false, lowWhy: '', run: 'line' })
-  ok(fvSame.includes('NAMED: park — SAME on run "line"'), 'format: every verdict states the named quality and its word (#8294)')
-  const fvBar = formatVerdict({ verdict: 'REJECT', pairVerdicts: {}, absScores: { before: {}, after: {} }, target: 'park', strictness: 'medium', routeChanged: false, gaps: null, meta: null, cantToJon: false, lowWhy: '', run: '', barReject: 'the slice names no run that shows its change' })
-  ok(/no pass possible: the slice names no run/.test(fvBar) && /NAMED: park — CAN'T TELL/.test(fvBar) && /GAPS: not judged/.test(fvBar),
-      'format: a barReject verdict says no pass possible, states CAN\'T TELL, and skips the gaps')
+  // #8522: formatVerdict carries the note, not the wall — the NAMED line
+  // states the relaxed bar, a SAME/CAN'T TELL target rides its NOTE, and a
+  // barNote verdict still shows its gaps (nothing is refused at the judge).
+  const fvSame = formatVerdict({ verdict: 'PASS', pairVerdicts: pair({ park: { side: 'same' } }), absScores: { before: {}, after: {} }, target: 'park', strictness: 'medium', routeChanged: false, gaps: null, meta: null, targetCant: false, lowWhy: '', run: 'line' })
+  ok(fvSame.includes('NAMED: park — SAME on run "line"'), 'format: every verdict states the named quality and its word (#8294, kept by #8522)')
+  ok(/only a quality that went WORSE blocks/.test(fvSame), 'format: the NAMED line states the relaxed bar (#8522)')
+  ok(/passes with this note attached/.test(fvSame), 'format: a SAME target passes with the note attached (#8522)')
+  const fvBar = formatVerdict({ verdict: 'PASS', pairVerdicts: {}, absScores: { before: {}, after: {} }, target: 'park', strictness: 'low', routeChanged: false, gaps: null, meta: null, targetCant: true, lowWhy: 'no run named', run: '', barNote: 'the slice names no run that shows its change' })
+  ok(/note: the slice names no run/.test(fvBar) && /a note, not a wall/.test(fvBar) && /NAMED: park — CAN'T TELL/.test(fvBar) && /GAPS:/.test(fvBar),
+      'format: a barNote verdict carries the note, states CAN\'T TELL, and still shows the gaps (#8522 — nothing is refused at the judge)')
+  ok(/CAN'T TELL on the target — it passes with this note/.test(fvBar), 'format: the tail says the can\'t-tell target passes with the note (#8522)')
   // Route-changed pairs: absolute judging only (#7554: the route moved).
+  // #8522: the same relaxation — it blocks ONLY on a score that went DOWN.
   const abs = { before: { animation: 3, board: 3 }, after: { animation: 4, board: 3 } }
   const ar = applyAbsoluteRule({ absScores: abs, target: 'skater animation', strictness: 'medium' })
   ok(ar.pass && ar.absolute === true, 'route-changed: absolute rule passes on target up, none down, and says so')
   ok(!applyAbsoluteRule({ absScores: { before: { animation: 4 }, after: { animation: 3 } }, target: 'skater animation' }).pass, 'route-changed: target down -> REJECT')
   ok(!applyAbsoluteRule({ absScores: { before: { animation: 3, board: 4 }, after: { animation: 4, board: 2 } }, target: 'skater animation' }).pass, 'route-changed: a non-target quality down -> REJECT even with the target up')
+  ok(applyAbsoluteRule({ absScores: { before: { animation: 3 }, after: { animation: 3 } }, target: 'skater animation', strictness: 'medium' }).pass, 'route-changed: flat scores pass — only a DROP blocks (#8522, was "target did not go up")')
   // The marker line the gate reads.
   const mk = markerLine('PASS', 'abcdef1234567890')
   ok(mk.startsWith('CRITIC: PASS') && mk.includes('head: abcdef1234567890'), 'marker: CRITIC: PASS + the head it was judged at')
@@ -337,18 +361,23 @@ function sectionA() {
     ok(!zeroCallRecord(dir, '', ''), 'zeroCallRecord: a marker with no store line is never proven an artifact')
     fs.rmSync(dir, { recursive: true, force: true })
   }
-  // #8342/#8459: the automated-evidence class — the meta shape validates at
-  // filing, round-trips through the parser, and the record verification is the
-  // gate's whole trust rule in one leaf function.
+  // #8342/#8459 + #8522 item 4: the evidence classes — the meta shape
+  // validates at filing, round-trips through the parser, and the record
+  // verification is the gate's whole trust rule in one leaf function.
   {
     const base = { lane: 'mini', quality: 'feedback effects', area: 'phone controls', run: 'flip' }
     ok(sliceMetaErrors({ ...base }).length === 0, 'a visual slice (no evidence lines) validates as today')
     ok(sliceMetaErrors({ ...base, evidence: 'automated' }).some((e) => /check/.test(e)), 'evidence: automated without a check is refused at filing (#8342)')
     ok(sliceMetaErrors({ ...base, evidence: 'visual' }).some((e) => /known evidence class/.test(e)), 'an unknown evidence class is refused (#8342)')
     ok(sliceMetaErrors({ ...base, evidence: 'automated', check: 'grindphonecheck' }).length === 0, 'evidence: automated + check validates')
+    // #8522 item 4: measured — a slice whose change is a measured number.
+    ok(sliceMetaErrors({ ...base, evidence: 'measured', check: 'grindstagesc' }).length === 0, 'evidence: measured + check validates (#8522 item 4)')
+    ok(sliceMetaErrors({ ...base, evidence: 'measured' }).some((e) => /check/.test(e)), 'evidence: measured without a check is refused (#8522)')
     const m = renderSliceMeta({ ...base, evidence: 'automated', check: 'grindphonecheck' })
     const back = parseSliceMeta(`body\n\n${m}`)
     ok(back.evidence === 'automated' && back.check === 'grindphonecheck' && back.run === 'flip', 'renderSliceMeta round-trips the evidence lines through parseSliceMeta')
+    const m2 = renderSliceMeta({ ...base, evidence: 'measured', check: 'grindstagesc' })
+    ok(parseSliceMeta(`body\n\n${m2}`).evidence === 'measured', 'renderSliceMeta round-trips the measured class (#8522)')
   }
   {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'criticcheck-evidence-'))
@@ -366,6 +395,16 @@ function sectionA() {
     ok(!validateEvidenceRecord({ storeRoot: root, storeRel: failRel, sha256: sha2, pr: 4242, headSha: 'abc123def4567890', check: 'fixturecheck' }).ok, 'a FAIL record never gates (and a failing check files none anyway)')
     const marker = evidenceMarker({ check: 'fixturecheck', headSha: 'abc123def4567890', storeRel: rel, sha256 })
     ok(/^EVIDENCE: automated/m.test(marker) && marker.includes(`store: ${rel}`) && marker.includes(`sha256: ${sha256}`) && marker.includes('check: fixturecheck'), 'the marker carries class, check, head, store path and hash')
+    // #8522 item 4: the measured class verifies through the same machinery.
+    const mRec = { ...rec, evidence: 'measured' }
+    const mRel = 'grind-city/evidence/abc123def4567890/evidence-measured.json'
+    const { sha256: mSha } = fileEvidenceRecord(root, mRel, mRec)
+    ok(validateEvidenceRecord({ storeRoot: root, storeRel: mRel, sha256: mSha, pr: 4242, headSha: 'abc123def4567890', check: 'fixturecheck' }).ok, 'a measured-class record re-hashes and verifies like the automated one (#8522 item 4)')
+    const mMarker = evidenceMarker({ check: 'fixturecheck', headSha: 'abc123def4567890', storeRel: mRel, sha256: mSha, evidence: 'measured' })
+    ok(/^EVIDENCE: measured/m.test(mMarker), 'the marker carries the measured class (#8522 item 4)')
+    const badRel = 'grind-city/evidence/abc123def4567890/evidence-badclass.json'
+    const { sha256: bSha } = fileEvidenceRecord(root, badRel, { ...rec, evidence: 'visual' })
+    ok(!validateEvidenceRecord({ storeRoot: root, storeRel: badRel, sha256: bSha, pr: 4242, headSha: 'abc123def4567890', check: 'fixturecheck' }).ok, 'an unknown evidence class never gates (#8522 keeps the class list closed)')
     fs.rmSync(root, { recursive: true, force: true })
   }
 }
@@ -455,7 +494,8 @@ function sectionB() {
     ok(rej.status === 1 && pas.status === 0 && non.status === 2, 'criticgate exit codes: REJECT=1, PASS=0, missing=2')
     fs.rmSync(s.root, { recursive: true, force: true })
   }
-  // 9. Three rejects name Jon's rule (item 8) without blocking differently.
+  // 9. Three rejects name the #8522 rule (item 3: nothing parks on Jon)
+  //    without blocking differently.
   {
     const s = buildSandbox('thrice', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
     const three = [
@@ -465,7 +505,7 @@ function sectionB() {
     ].flat()
     fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(three))
     const r = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
-    ok(r.status === 1 && (r.stderr || '').includes('waiting-jon'), 'three rejects on one slice: the gate names item 8 (waiting-jon, take another slice)')
+    ok(r.status === 1 && (r.stderr || '').includes('#8522 item 3') && !(r.stderr || '').includes('waiting-jon'), 'three rejects on one slice: the gate names the #8522 rule (take another slice, nothing parks on Jon)')
     fs.rmSync(s.root, { recursive: true, force: true })
   }
   // 10. #7995 item 5: a bare hand-written PASS — the old exploit, every lane
@@ -503,6 +543,16 @@ function sectionB() {
     fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(evidenceBacked(s))))
     const r = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
     ok(r.status === 0 && /automated evidence/.test(r.stdout || ''), 'an automated slice with a valid EVIDENCE record passes the gate (#8342: the record IS the judgment)')
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+  // 12b. #8522 item 4: the measured-evidence class — a slice whose change is
+  //      a measured number merges on the posted before/after numbers from
+  //      its pinned check, same machinery one word over.
+  {
+    const s = buildSandbox('mev', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [], graphql: closingIssue(8321), issue: issueBody(8321, MEASURED_META()) })
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(evidenceBacked(s, { evidence: 'measured', check: 'grindstagesc', file: 'evidence-measured.json' }))))
+    const r = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
+    ok(r.status === 0 && /measured evidence/.test(r.stdout || ''), 'a measured slice with a valid EVIDENCE record passes the gate (#8522 item 4: the posted numbers ARE the judgment)')
     fs.rmSync(s.root, { recursive: true, force: true })
   }
   // 13. The class blocks without a record — and names the writer that makes one.
@@ -960,7 +1010,7 @@ function mockJudgeServer({ sick = false } = {}) {
 }
 
 async function sectionD() {
-  say('D — #7995 + #8294: native-layout judge, the run/bug law, the better-bar rejects, frozen-sheet gaps, store-backed marker (mock endpoint)')
+  say('D — #7995 + #8522: native-layout judge, the run/bug law, the relaxed bar (only WORSE blocks), the notes, frozen-sheet gaps, store-backed marker (mock endpoint)')
   const s = buildSandbox('judgelaw', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [] })
   const root = s.root
   const headOid = s.headOid
@@ -1008,30 +1058,9 @@ async function sectionD() {
   const readRec = (n) => { try { return JSON.parse(fs.readFileSync(path.join(root, n), 'utf8')) } catch { return null } }
 
   try {
-    // 0. #8294: the bar is "better", not "not worse" — a slice that cannot
-    //    show a better-on-its-named-run change is REJECTED before any judge
-    //    call. These proofs need no Chrome (no sheets are composed), so they
-    //    run first and prove even on a Chrome-less runner.
-    const callsAt = mock.state.calls
-    writeIssue('')
-    const r3 = await judgeRun('v3.json', ['--strictness', 'medium', '--pr', '4242'])
-    const v3 = readRec('v3.json')
-    ok(v3 && v3.verdict === 'REJECT' && /names no run/.test(v3.barReject || ''), 'a slice naming no run REJECTS — the low bar no longer rescues it (#8294)')
-    ok(v3 && !v3.run && mock.state.calls === callsAt, 'the reject is decided by the slice meta — no sheets, no judge calls spent (#8294)')
-    ok(v3 && /no pass possible/.test(v3.body || '') && /NAMED: park — CAN'T TELL/.test(v3.body || ''), 'the verdict body says no pass possible and states the named quality (#8294)')
-    // a hand-written slice carrying no meta block at all: the same law.
-    fs.writeFileSync(path.join(root, 'ghissue.json'), JSON.stringify({ body: 'Squad slice — hand-written, no meta block\n' }))
-    await judgeRun('v3b.json', ['--strictness', 'medium', '--pr', '4242'])
-    const v3b = readRec('v3b.json')
-    ok(v3b && v3b.verdict === 'REJECT' && /no squad-slice meta block/.test(v3b.barReject || ''), 'a slice carrying no meta block REJECTS too — #8294 refuses such slices at filing')
-    // a slice naming a run the recording does not carry: REJECT, fix named.
-    writeIssue('flip')
-    await judgeRun('v4.json', ['--strictness', 'medium', '--pr', '4242'])
-    const v4 = readRec('v4.json')
-    ok(v4 && v4.verdict === 'REJECT' && /flip/.test(v4.barReject || '') && /re-record/.test(v4.barReject || ''), 'a named run the recording does not carry REJECTS with the fix named (#8294)')
-    ok(mock.state.calls === callsAt, 'still zero judge calls — the rejects above were decided by the slice meta alone')
-
     // 1. Native layout + the slice's run: line — judged, filed, posted.
+    //    Under #8522 the mock's SAME-everywhere read PASSES (only a WORSE
+    //    quality blocks), so this fire proves the relaxed bar end to end.
     writeIssue('rail')
     const r1 = await judgeRun('v1.json', ['--strictness', 'medium', '--reference', refDir, '--pr', '4242', '--post', '--store', 'grind-city'])
     const v1 = readRec('v1.json')
@@ -1045,8 +1074,8 @@ async function sectionD() {
     ok(v1 && Object.keys(v1.pairVerdicts || {}).length === QUALITIES.length, `all ${QUALITIES.length} qualities judged — the game-camera qualities included (their sheets were never composed before)`)
     ok(v1 && v1.run === 'rail', 'the slice\'s run: line judged on run "rail" alone (#7995 item 1)')
     ok(v1 && v1.strictness === 'medium' && !v1.lowWhy, 'a slice naming a run the recording carries keeps its strictness — no downgrade')
-    ok(v1 && /no visible change on the quality it named/.test(v1.body || ''), '"same" on the target rejects with the reason #8294 names (the mock reads SAME everywhere)')
-    ok(v1 && /NAMED: park — SAME on run "rail"/.test(v1.body || ''), 'the verdict states the named quality and its word (#8294 — the ten verdicts can be counted)')
+    ok(v1 && v1.verdict === 'PASS' && /NOTE: the named quality reads SAME/.test(v1.body || ''), '"same" on the target PASSES with the note attached — the mock reads SAME everywhere (#8522: the critic advises, it does not block)')
+    ok(v1 && /NAMED: park — SAME on run "rail"/.test(v1.body || ''), 'the verdict states the named quality and its word (#8294, kept by #8522 — the ten verdicts can be counted)')
     ok(v1 && (v1.gaps || []).length === 3 && mock.state.gapImages === 3, `the gap call carried ours + every frozen sheet (${mock.state.gapImages} images) and named three gaps (#7995 item 3)`)
     ok(v1 && v1.headSha === headOid, 'the record carries the PR head')
 
@@ -1063,8 +1092,35 @@ async function sectionD() {
       && mStore[1] === `grind-city/verdicts/${headOid}/${storeFiles[0]}`,
       'the marker\'s hash matches the store record\'s bytes, path included')
     fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify([{ body: postedBody, createdAt: '2026-12-16T08:00:00Z', author_association: 'OWNER', user: { login: 'jalfern' } }]))
-    const g1 = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
-    ok(g1.status === 1 && /BLOCKED/.test(g1.stderr || ''), 'the gate parses the judge\'s own marker and blocks on its REJECT (the mock reads SAME everywhere — the marker shape is gate-compatible end to end)')
+    // The gate must see the SAME store root the judge child filed under
+    // (FORGE_SQUAD_STORE rides section D's local env, not s.env — otherwise
+    // the gate reads an empty sandbox store and the PASS looks unverifiable).
+    const g1 = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, { ...s.env, FORGE_SQUAD_STORE: storeRoot })
+    ok(g1.status === 0 && /may merge/.test(g1.stdout || ''), 'the gate parses the judge\'s own PASS marker, re-hashes the store record and allows the merge (the marker shape is gate-compatible end to end — under #8522 the mock\'s SAME-everywhere read is a PASS)')
+
+    // 0. #8522 item 1: nothing is refused before a judge call anymore — a
+    //    slice naming no run (or a run the recording does not carry, or no
+    //    meta block at all) is JUDGED on the standard recorded runs at the
+    //    low bar and the verdict carries the note. Every fire composes
+    //    sheets now, so these legs need Chrome like test 1 does.
+    const callsAt = mock.state.calls
+    writeIssue('')
+    const r3 = await judgeRun('v3.json', ['--strictness', 'medium', '--pr', '4242'])
+    const v3 = readRec('v3.json')
+    ok(v3 && v3.verdict === 'PASS' && /names no run/.test(v3.barNote || ''), 'a slice naming no run is JUDGED and passes — the missing run is a note, not a wall (#8522 item 1; #8294 refused it before any call)')
+    ok(v3 && v3.strictness === 'low' && !v3.run && mock.state.calls > callsAt, 'the note fire is judged at LOW on the standard recorded runs — judge calls ARE spent (#8522)')
+    ok(v3 && /a note, not a wall/.test(v3.body || '') && /NAMED: park — SAME/.test(v3.body || ''), 'the verdict carries the note and states the named quality (#8522)')
+    // a hand-written slice carrying no meta block at all: judged the same way.
+    fs.writeFileSync(path.join(root, 'ghissue.json'), JSON.stringify({ body: 'Squad slice — hand-written, no meta block\n' }))
+    await judgeRun('v3b.json', ['--strictness', 'medium', '--pr', '4242'])
+    const v3b = readRec('v3b.json')
+    ok(v3b && v3b.verdict === 'PASS' && /no squad-slice meta block/.test(v3b.barNote || ''), 'a slice carrying no meta block is judged too — filing asks for the meta, the judge refuses nothing (#8522)')
+    // a slice naming a run the recording does not carry: judged on the
+    // standard runs, the note names the fix.
+    writeIssue('flip')
+    await judgeRun('v4.json', ['--strictness', 'medium', '--pr', '4242'])
+    const v4 = readRec('v4.json')
+    ok(v4 && v4.verdict === 'PASS' && /flip/.test(v4.barNote || '') && /re-record/.test(v4.barNote || ''), 'a named run the recording does not carry is judged on the standard runs with the fix named in the note (#8522)')
 
     // 2. A bug-labelled PR is judged at LOW whatever the slice says.
     fs.writeFileSync(s.env.FAKE_LABELS, JSON.stringify([{ name: 'squad:grind-city' }, { name: 'bug' }]))

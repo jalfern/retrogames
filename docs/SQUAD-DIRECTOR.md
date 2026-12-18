@@ -109,13 +109,27 @@ slice, the area is taken, or the slice names no quality or run (#8294: a
 slice without both is not filed — the director fixes it first); `npm run
 directorcheck` re-proves the refusals, live where a store exists. The one
 exception is the spare: `lane: any` (#8295), filed so a fast lane never idles
-between replans — see the filing target in `context`.
+between replans — see the filing target in `context`. A slice whose change a
+picture cannot show may name an evidence class at filing instead of relying
+on the canvas pair-leg: `--evidence automated --check <alias>` (#8342/#8459,
+the DOM-UI menus) or `--evidence measured --check <alias>` (#8522 item 4, a
+slice whose change is a measured number — speed, time to recover, hills
+crested — passes on the posted before/after numbers from its pinned check).
 
-The critic then holds the slice to its name (#8294): it passes only when the
-named quality is **visibly better** in the after run than the before run on
-that named run, and nothing else got worse — "same" is a reject ("no visible
-change on the quality it named"). A slice a player cannot see is still
-skipped; three rejects move the lane to another slice, never stop it.
+The critic then holds the slice to its name (#8522, Jon 2026-12-17 — "that
+rule is clearly too strict. Relax it."): **the critic advises more than it
+blocks.** It blocks a merge only when something a player sees got **worse** —
+a quality reads below its before recording on the slice's named run. BETTER,
+SAME and "can't tell" pass with the critic's note attached, so Jon can read
+what it thought, and BETTER / SAME / WORSE is recorded on every verdict so
+the trend stays visible. A slice that names no run — or a run the recording
+does not carry — is judged on the standard recorded runs at the low bar with
+the note on the verdict (filing still asks for a quality and a run; a missing
+one is a note, not a wall). A slice a player cannot see is still skipped.
+Rejections never park work on Jon (#8522 item 3): three rejects move the lane
+to another slice and leave the PR open with the verdicts on it — no
+`waiting-jon`, no question; Jon is asked only for taste, never to referee
+the gate.
 
 ## The daily sheet (#8295)
 

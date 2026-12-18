@@ -14,7 +14,9 @@
 //
 // The law, and its two exclusions:
 //   - a #8294 barReject record makes NO judge calls by design and IS a
-//     judgment (of the slice's own meta) — never an artifact;
+//     judgment (of the slice's own meta) — never an artifact. (#8522 retired
+//     the class — every fire judges now — but records filed under the old law
+//     stay in the store, so the exemption still reads them.)
 //   - a record that is missing, unreadable, non-JSON or hash-mismatched is
 //     never PROVEN an artifact — callers keep their conservative read (an
 //     unverifiable marker still gates; only a sha256-verified zero-call
