@@ -3252,23 +3252,33 @@ function swapStreetProps(entries) {
 // and fixes the height law both crowds ride: the clone takes the world
 // height of the figure it replaces, measured off the code figure itself.
 // The first cut scaled the clone inside the wardrobe carrier, so the crowd
-// stood at look.height² — children beside the adults and the cars.
+// stood at look.height² — children beside the adults and the cars. Slice 3
+// splits the standers: ~45% of the line rides skater-girl — the same pack's
+// second character — so the crowd reads as two kinds of people, not one kit
+// repeated thirty-five times.
 const PEDESTRIAN_ID = 'skater-boy'
+const PEDESTRIAN_GIRL_ID = 'skater-girl'
 // The shelf declares facingVerified: false; the yaw is now VERIFIED, not
 // guessed (#8351 resume): the head mesh's bind-pose bounds run z -0.187 →
 // +0.274 — the cap brim and face protrude along +Z (the body mesh's -Z
 // excess is the backpack), so the rig's local forward IS the shelf's +Z law
 // and a clone at yaw 0 walks face-first along the carrier heading.
+// Slice 3 verified the girl the same way, not assumed: her head-mesh bind
+// bounds run z -0.323 → +0.190 — the -Z excess is the hair block, not a
+// flipped model — and the orbit renders (scripts/blender/render.py, four
+// frames each) put BOTH faces in frame 0 and both backs in frame 2. One yaw
+// serves both.
 const PEDESTRIAN_YAW = 0
-let pedestrianCache = null
-function loadPedestrian() {
-    if (!pedestrianCache) {
+// Per-id cache: the walkers ride the boy, the standers split across both.
+const PEDESTRIAN_CACHE = new Map()
+function loadPedestrian(id = PEDESTRIAN_ID) {
+    if (!PEDESTRIAN_CACHE.has(id)) {
         const base = (import.meta.env && import.meta.env.BASE_URL) || '/'
-        pedestrianCache = Promise.all([
+        PEDESTRIAN_CACHE.set(id, Promise.all([
             import('three/examples/jsm/loaders/GLTFLoader.js'),
             import('three/examples/jsm/utils/SkeletonUtils.js'),
-            fetch(`${base}models/characters/${PEDESTRIAN_ID}.glb`).then((r) => {
-                if (!r.ok) throw new Error(`pedestrian ${PEDESTRIAN_ID} ${r.status}`)
+            fetch(`${base}models/characters/${id}.glb`).then((r) => {
+                if (!r.ok) throw new Error(`pedestrian ${id} ${r.status}`)
                 return r.arrayBuffer()
             }),
         ])
@@ -3278,9 +3288,9 @@ function loadPedestrian() {
                 // named export, not a .SkeletonUtils property (#8351 first cut).
                 return { scene: gltf.scene, clips: gltf.animations || [], clone: suMod.clone }
             })
-            .catch(() => null)
+            .catch(() => null))
     }
-    return pedestrianCache
+    return PEDESTRIAN_CACHE.get(id)
 }
 // #8351 slice 2 — one mount for both crowds. The code figure's world height
 // is measured off the figure itself (its box at the carrier's wardrobe scale,
@@ -3343,17 +3353,26 @@ function swapWalkers(entries) {
 // weight-shift/phone land on top of the idle frame. The rig has no knee or
 // elbow joint: the phone kind's raise is shoulder-only, which at ring-road
 // distance reads as the phone it was.
+// #8351 slice 3 — the split: ~45% of the line rides skater-girl, picked by a
+// deterministic hash (no Math.random — replays stay byte-exact) so the crowd
+// reads as two kinds of people. The girl GLB carries idle but NO walk clip,
+// which is why the split is standers-only; the bone map is the same (same
+// pack, same rig: torso/head/leg-left/leg-right/arm-left/arm-right). If her
+// fetch fails the girl slots ride the boy rig instead — one missing file
+// never pops the crowd back to code figures.
+const girlStander = (si) => ((((si + 1) * 2654435761) >>> 0) % 100) < 45
 function swapStanders(entries) {
-    loadPedestrian().then((ped) => {
-        if (!ped) return
-        const idle = ped.clips.find((c) => c.name === 'idle') || ped.clips[0]
-        if (!idle) return
+    Promise.all([loadPedestrian(PEDESTRIAN_ID), loadPedestrian(PEDESTRIAN_GIRL_ID)]).then(([boy, girl]) => {
+        if (!boy) return
         const bones = {
             torso: 'torso', head: 'head',
             thighL: 'leg-left', thighR: 'leg-right',
             shL: 'arm-left', shR: 'arm-right',
         }
         for (const { fig, i, look } of entries) {
+            const ped = girl && girlStander(i) ? girl : boy
+            const idle = ped.clips.find((c) => c.name === 'idle') || ped.clips[0]
+            if (!idle) return
             mountRig(fig, look, ped, idle, i * 0.61, bones)
         }
     })
