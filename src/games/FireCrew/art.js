@@ -54,14 +54,31 @@ export function makeBackdrop() {
             g.fillRect(px + T - 1, py, 1, T)
             if (hash(x, y, 3) < 0.3) { g.fillStyle = '#66492c'; g.fillRect(px + 2, py + 3, T - 4, 3) } // knot board
         } else if (tile === FUEL) {
-            g.fillStyle = n < 0.5 ? '#463222' : '#4e3927'
-            g.fillRect(px, py, T, T)
-            g.fillStyle = '#6b4a26' // crate
-            g.fillRect(px + 2, py + 2, T - 4, T - 4)
-            g.fillStyle = '#523a1e'
-            g.fillRect(px + 2, py + 7, T - 4, 2)
-            g.fillStyle = '#805a30'
-            g.fillRect(px + 3, py + 3, 2, 2)
+            if (y <= LOFT_Y1) {
+                // Loft decking (#8631 gap 2): cool, dark boards with a seam
+                // every 4px — a different material family from the warm
+                // mottled ground planks below, so the loft/ground split the
+                // information design leans on reads from the floor itself,
+                // not the ladder line alone. Seam deltas ~30 levels survive
+                // the 0.62 darkness cap like the plank seams above (#6646).
+                g.fillStyle = (x + y) % 2 ? '#3d2d1d' : '#43321f'
+                g.fillRect(px, py, T, T)
+                g.fillStyle = '#1e140a'
+                g.fillRect(px, py + 3, T, 1)
+                g.fillRect(px, py + 7, T, 1)
+                g.fillRect(px, py + 11, T, 1)
+                g.fillRect(px, py + 15, T, 1)
+                if (hash(x, y, 11) < 0.25) { g.fillStyle = '#57412b'; g.fillRect(px + ((n * 10) | 0), py + 4 + ((hash(x, y, 12) * 3) | 0), 3, 1) } // grain
+            } else {
+                g.fillStyle = n < 0.5 ? '#463222' : '#4e3927'
+                g.fillRect(px, py, T, T)
+                g.fillStyle = '#6b4a26' // crate
+                g.fillRect(px + 2, py + 2, T - 4, T - 4)
+                g.fillStyle = '#523a1e'
+                g.fillRect(px + 2, py + 7, T - 4, 2)
+                g.fillStyle = '#805a30'
+                g.fillRect(px + 3, py + 3, 2, 2)
+            }
         }
     }
     // roof edge + door frame
