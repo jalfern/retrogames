@@ -510,7 +510,7 @@
 // untouched. Gaps: the ×2.68 table is UNPROVEN and its ladder carries a float tail — the next
 // rise measures float-exactness FIRST, then re-probes contact-aware (slice 31's shape).
 
-import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, smashPotAt, smashSecretAt, yardArena, CFG, STAGE, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
+import { makeGame, step, stateHash, publicState, loopMult, grantPower, ringBellAt, smashPotAt, smashSecretAt, yardArena, CFG, STAGE, ICON_TYPES, TIER_TABLES, tierSpikers } from '../src/games/ArmorOptional/sim.js'
 import { plan } from '../src/games/ArmorOptional/planner.js'
 import { Report } from './lib/harness.mjs'
 
@@ -3035,18 +3035,21 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
 }
 
 // ---------- 39. slice 19: the hidden secrets — three niches, off the march path (#7753 item 4) ----------
-// The niches are the walkway's third surface, and they are SCORE-ONLY by the
-// same law the pots read: an authored literal, seed-independent, no rng spent.
-// And the law that makes them HIDDEN rather than hazards: they live OFF the
+// The niches are the walkway's third surface and — since #8526 — its second
+// ITEM surface: each hides an authored gift (spread/shield/inv west to east)
+// that pops on the bells'/pots' own icon economy beside the +150 shard. The
+// gifts are literals (law 3 extends: never rolled, no rng spent), and the law
+// that makes them HIDDEN rather than hazards is unchanged: they live OFF the
 // proven march path by pure geometry. The march is every pinned run's spine
 // (the RUN bars, the transfer law, the ×1.78 thread) — a secret on that path
-// would be broken by the very runs whose proof it would absorb. So the contact
-// band (94, 122) sits in the dead air above a ground jump — apex 132.7,
-// Euler-exact (190 − Σ(5.7 − 0.27n), n=1..21) — and only a deliberate second
-// jump from a platform (tops 144–148, apexes 86.7–90.7) passes through it.
-// These checks pin the law from both sides: the break works through the sim's
-// own step(), and no march, no jump-over, no torch in flight, and no death can
-// touch one — while the loop restores the wall whole.
+// would be broken by the very runs whose proof it would absorb, and a gift on
+// it would be absorbed the same way. So the contact band (94, 122) sits in
+// the dead air above a ground jump — apex 132.7, Euler-exact (190 − Σ(5.7 −
+// 0.27n), n=1..21) — and only a deliberate second jump from a platform (tops
+// 144–148, apexes 86.7–90.7) passes through it. These checks pin the law from
+// both sides: the break works through the sim's own step() and pops its gift,
+// and no march, no jump-over, no torch in flight, and no death can touch one —
+// while the loop restores the wall whole.
 {
     // 1. the authored set: three niches, a literal table, never rolled, and all
     //    west of the gate (the boss phase clamps k.x ≥ EXIT_X — the yard gets none).
@@ -3193,6 +3196,94 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     const after = publicState(gc).secrets
     r.check('secrets: the public state counts the niches — 3 sealed, then 2',
         before === 3 && after === 2, `before=${before} after=${after}`)
+
+    // 13. #8526: the niches are the second ITEM surface — the gift table is
+    //     authored per position (law 3 extends: never rolled), west to east
+    //     (the direction of the player's own march) spread → shield → inv,
+    //     every entry a real gift type, and makeGame carries the same literal
+    //     on every seed — the table is stage truth, seed-independent.
+    const gifts = STAGE.secrets.map((s) => s.gift)
+    r.check('secrets: the gift table is authored — spread/shield/inv west to east, every entry a gift type',
+        gifts.join(',') === 'spread,shield,inv' && gifts.every((g) => ICON_TYPES.includes(g)),
+        gifts.join(','))
+    r.check('secrets: every seed carries the same gift literal — the table is stage truth',
+        [7, 42, 2024].every((seed) =>
+            makeGame({ seed }).secrets.map((s) => s.gift).join(',') === 'spread,shield,inv'))
+
+    // 14. #8526: the break pops the niche's gift through the sim's OWN contact
+    //     law — a REAL jump from each niche's platform (the knight stands at
+    //     the niche's column, feet on the top) smashes it and the authored
+    //     gift takes hold on the icon economy beside the +150 (the measured
+    //     route: the pop rides the same jump that breaks, chest-first). The
+    //     bells, the other niches and the shard law stay untouched. No
+    //     shortcut: step() does the breaking (check 6's shape, for every
+    //     niche). The inv probe guards with 100 — the gift's refresh to 360
+    //     is what lands above it (measured ~325 at touchdown).
+    const nicheTops = [148, 144, 148] // the three platform tops under the niches
+    const pops = STAGE.secrets.map((s, i) => {
+        const gp = makeGame({ seed: 1 })
+        gp.power.invT = 100                  // a stray watch cannot end the probe
+        gp.k.x = s.x; gp.k.y = nicheTops[i]; gp.k.onGround = true; gp.k.vy = 0
+        const score0 = gp.score
+        step(gp, { up: true })
+        for (let t = 0; t < 80 && !gp.k.onGround; t++) step(gp, {})
+        const worn = s.gift === 'spread' ? gp.power.spread
+            : s.gift === 'shield' ? gp.power.shield
+            : gp.power.invT > 100
+        return {
+            i, broke: !gp.secrets[i].alive, worn,
+            shard: gp.score === score0 + CFG.SECRET_SCORE,
+            others: gp.secrets.every((o, j) => j === i || o.alive),
+            bells: gp.bells.every((b) => b.alive),
+        }
+    })
+    r.check('secrets: a platform jump breaks each niche and its authored gift takes hold (+150, field untouched)',
+        pops.every((p) => p.broke && p.worn && p.shard && p.others && p.bells),
+        pops.map((p) => `#${p.i} broke=${p.broke} gift=${p.worn} +150=${p.shard}`).join(' '))
+
+    // 15. #8526: the gift pop spends no randomness — the seed stream is
+    //     byte-identical across all three breaks (the bell's draw is the
+    //     seed's only gift consumer; the niches' gifts are literals).
+    const gr = makeGame({ seed: 1 })
+    const rng0 = gr.rng
+    smashSecretAt(gr, 0); smashSecretAt(gr, 1); smashSecretAt(gr, 2)
+    r.check('secrets: the gift pop spends no rng — the seed stream is untouched across all three breaks',
+        gr.rng === rng0 && gr.icons.length === 3 && gr.icons.every((ic) => !ic.taken),
+        `rng ${rng0}->${gr.rng} icons=${gr.icons.length}`)
+
+    // 16. #8526: the niche's gift is a gift like any other — the real jump
+    //     route takes it hold (spread), the pit takes the powered knight, and
+    //     death reverts it (the squire re-plates, back to the torch), while
+    //     the broken niche keeps the stage's truth.
+    const gk = makeGame({ seed: 1 })
+    gk.power.invT = 300
+    gk.k.x = 202; gk.k.y = 148; gk.onGround = true; gk.vy = 0
+    step(gk, { up: true })
+    for (let t = 0; t < 80 && !gk.k.onGround; t++) step(gk, {})
+    const carried = gk.power.spread
+    gk.k.x = 318; gk.k.y = 200; gk.k.vy = 2; gk.k.onGround = false
+    let gguard = 0
+    while (!gk.k.dead && gguard++ < 60) step(gk, {})
+    const died = gk.k.dead
+    for (let t = 0; t < 120; t++) step(gk, {})
+    r.check('death: the niche gift is a gift like any other — death takes it back, the wall keeps its truth',
+        carried === true && died && gguard < 60 && gk.k.armor === 1 &&
+        !gk.power.spread && !gk.power.shield && gk.power.invT === 0 &&
+        !gk.secrets[0].alive && gk.secrets[1].alive,
+        `carried=${carried} died=${died} armor=${gk.k.armor} spread=${gk.power.spread} alive=${gk.secrets.map((s) => s.alive).join(',')}`)
+
+    // 17. #8526: no proven run ever absorbs a gift — the march (the RUN
+    //     bars' own spine) ends with no icon banked and no power worn: the
+    //     off-march geometry keeps the item surface out of the proof.
+    const marchEnd = (seed) => {
+        const gs = makeGame({ seed })
+        for (let t = 0; t < 1600; t++) step(gs, plan(gs))
+        return { icons: gs.icons.length, spread: gs.power.spread, shield: gs.power.shield, invT: gs.power.invT }
+    }
+    const ME = [1, 7, 42].map(marchEnd)
+    r.check('secrets: no proven run absorbs a gift — the march ends clean (no icon, no power)',
+        ME.every((m) => m.icons === 0 && !m.spread && !m.shield && m.invT === 0),
+        ME.map((m) => `icons=${m.icons} spread=${m.spread} shield=${m.shield} inv=${m.invT}`).join(' '))
 }
 
 // ---------- 40. slice 23: the cap tier's own bar — ×2.20 zero hits, the literal's march measured ----------
