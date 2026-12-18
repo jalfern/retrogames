@@ -1566,8 +1566,12 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         ok('beats surface at their moment: a slope asks for the pump, the trench lane for the pop, hanging air for the grab',
             CO.pickHint(roll({ slope: 0.3 }), F()) === 'pump'
             && CO.pickHint(roll({ slope: 0.1 }), F()) === 'ollie'
-            && CO.pickHint(roll({ slope: 0.1, heading: 0 }), F()) === null
-            && CO.pickHint(roll({ slope: 0.1, z: 8.5 }), F()) === null
+            // #8520 fold re-ground: a flat roll OUTSIDE the corridor now names
+            // the PUSH (the true-last beat, moved below every later gate) —
+            // these two probes keep their ollie-gating intent by marking the
+            // push spent, so what they test stays what they were built to test
+            && CO.pickHint(roll({ slope: 0.1, heading: 0 }), F({ push: 1 })) === null
+            && CO.pickHint(roll({ slope: 0.1, z: 8.5 }), F({ push: 1 })) === null
             && CO.pickHint(roll({ air: true, airT: 0.5 }), F({ pump: 1, ollie: 1 })) === 'grab'
             && CO.pickHint(roll({ air: true, airT: 0.05 }), F({ pump: 1, ollie: 1 })) === null)
         ok('speed is the precondition: the pump outranks the other two beats on a hill',
@@ -1761,7 +1765,9 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         && CD.pickDemo(roll13({ slope: 0.3 }), { pump: 1 }) === 'ollie'
         && CD.pickDemo(roll13({ air: true, airT: 0.5 }), { pump: 1, ollie: 1 }) === 'grab'
         && CD.pickDemo(roll13({ air: true, airT: 0.5 }), { pump: 1, ollie: 1, grab: 1 }) === null
-        && CD.pickDemo(roll13({ slope: 0.1, z: 8.5 }), {}) === null
+        // #8520 fold re-ground: the flat roll outside the corridor names the
+        // PUSH now — push marked spent so the probe keeps testing the lobby gate
+        && CD.pickDemo(roll13({ slope: 0.1, z: 8.5 }), { push: 1 }) === null
         && CD.pickDemo(roll13({ slope: NaN, x: NaN, z: NaN }), {}) === null
         && CD.pickDemo(null, {}) === null && CD.pickDemo(undefined, undefined) === null)
     ok('the tally words are honest chip words: each label sits verbatim inside its hint (slice 13; #4080 grew it to five)',
@@ -1906,9 +1912,11 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     ok('manual is taught at the two honest moments: falling toward a landing, and inside the sim\'s own landing grace (item 4)',
         CE.pickHint(roll14({ air: true, vy: -3 }), F14({ pump: 1, ollie: 1, grab: 1 })) === 'manual'
         && CE.pickHint(roll14({ manualT: 0.2 }), F14({ pump: 1, ollie: 1, grab: 1 })) === 'manual'
-        && CE.pickHint(roll14({ vy: -0.2 }), F14({ pump: 1, ollie: 1, grab: 1 })) === null)   // rolling flat — nothing to land
+        // #8520 fold re-ground: the flat roll names the PUSH (true-last gate) —
+        // push spent here so the probe keeps testing the manual gate's silence
+        && CE.pickHint(roll14({ vy: -0.2 }), F14({ pump: 1, ollie: 1, grab: 1, push: 1 })) === null)   // rolling flat — nothing to land
     ok('the manual prompt never outlives the action: grace shut, latched elsewhere, or a manual already running',
-        CE.pickHint(roll14({ manualT: 0 }), F14({ pump: 1, ollie: 1, grab: 1 })) === null
+        CE.pickHint(roll14({ manualT: 0 }), F14({ pump: 1, ollie: 1, grab: 1, push: 1 })) === null   // #8520 fold: push spent, the manual-gate probe unchanged
         && CE.pickHint(roll14({ manualT: 0.2, grinding: true }), F14({ pump: 1, ollie: 1, grab: 1 })) === 'grind'
         && CE.pickHint(roll14({ manualT: 0.2, stall: true }), F14({ pump: 1, ollie: 1, grab: 1 })) === null
         && CE.pickHint(roll14({ manualT: 0.2, manual: true }), F14({ pump: 1, ollie: 1, grab: 1 })) === null)
@@ -1936,7 +1944,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         // slice 24: the spot corridor needs its loop's blessing, and outranks grind
         && CE.pickDemo(roll14({ x: 20, spotArmed: true }), {}, ['grind']) === null
         && CE.pickDemo(roll14({ grinding: true, spotArmed: true }), {}, ['grind', 'spot']) === 'spot'
-        && CE.pickDemo(roll14({ x: 20, spotArmed: true }), { spot: 1 }, ['spot']) === null)
+        && CE.pickDemo(roll14({ x: 20, spotArmed: true }), { spot: 1, push: 1 }, ['spot']) === null)   // #8520 fold: push spent — the spot-spent silence is the probe's subject
     ok('the store codec grows additively: manual + grind ride v1, old stores stay honest, junk still drops',
         JSON.stringify(CE.validFlags({ v: 1, manual: 1, grind: 1, junk: 2, ollie: true })) === '{"manual":1,"grind":1}'
         && JSON.stringify(CE.validFlags({ v: 1, pump: 1, started: 1 })) === '{"pump":1,"started":1}')
@@ -7267,27 +7275,33 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 // ── TEACH THE PUSH (#3941 slice 30) — the verb finally has a name ───────
 // Slice 29 gave the plazas a push; nobody taught it. This slice names it:
 // the coach chip speaks `HOLD B ON FLAT — PUSH OFF` at its honest moment —
-// the stalled flat (|slope| < 0.18, speed < 5, grounded, off-manual), the
-// SAME visible gate the planner presses by — placed LAST in pickHint so the
+// the flat roll below the cap (|slope| < 0.18, speed < 11 = PUSH_CAP, grounded,
+// off-manual — #8520 fold moved the boundary off the dead stall crawl under 5),
+// the SAME visible gate the sim grants by — placed LAST in pickHint so the
 // lesson is strictly additive: no beat that already had a chip loses one.
-// The word joins the honest demo base (every taught loop v0/v2/v4/v5 rides
-// the planner pad and really kicks its crawls), the card grows to seven, and
+// The word joins the honest demo base (#8520 fold: the local rides the verb
+// at its spawn kick — the planner's stall press fires on the first tick,
+// before the cruise floor takes hold — and the player can buy the kick on
+// every flat below the cap, which is the window the chip now names), the
+// card grows to seven, and
 // loop 5 still signs ALL SEVEN in one line. The thinking loop v3 sometimes
 // coasts a long flat under a held pump press and earns the verb by accident,
 // but teachOn never opens on it — no chip is ever promised there.
 {
     const coRaw30 = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
     let coMut30 = coRaw30
-    if (MUT === 'pushchip') coMut30 = coRaw30.replace("st.speed < 5) return 'push'", "st.speed < 5) return null")
+    if (MUT === 'pushchip') coMut30 = coRaw30.replace("st.speed < 11) return 'push'", "st.speed < 11) return null")
     if (MUT === 'pushbase') coMut30 = coRaw30.replace("export const DEMO_BASE = ['pump', 'ollie', 'grab', 'push']", "export const DEMO_BASE = ['pump', 'ollie', 'grab']")
     const CO30 = coMut30 === coRaw30 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut30).toString('base64'))
     const st30 = (o = {}) => ({ phase: 'play', air: false, grinding: false, stall: false, manual: false, speed: 4, x: 4, z: 8.5, heading: 0, slope: 0, vy: 0, manualT: 0, ...o })
     const F30 = (o = {}) => ({ started: 1, pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1, ...o })
-    ok('#3941 slice 30 THE PUSH is taught at its own moment — the stalled flat: crawl under 5 on the flat earns the chip; at cruise speed, on any slope, mid-air, mid-grind, mid-manual or mid-stall it never speaks; total over junk; and earned-quiet like every beat',
+    ok('#3941 slice 30 THE PUSH is taught at its own moment — the flat roll: a grounded flat below the cap earns the chip; at the cap or above, on any slope, mid-air, mid-grind, mid-manual or mid-stall it never speaks; total over junk; and earned-quiet like every beat. #8520 fold re-ground: the boundary is PUSH_CAP 11, not the dead stall crawl under 5 — the 6.5 floor lifted every flat tick above 5, so the old boundary named a moment that no longer exists; the chip now speaks exactly where the sim grants the kick',
         CO30.pickHint(st30(), F30()) === 'push'
         && CO30.pickHint(st30({ slope: -0.1 }), F30()) === 'push'
-        && CO30.pickHint(st30({ speed: 5 }), F30()) === null
-        && CO30.pickHint(st30({ speed: 6.4 }), F30()) === null
+        && CO30.pickHint(st30({ speed: 6.5 }), F30()) === 'push'   // the fold's floor speed speaks — the old gate was dead here
+        && CO30.pickHint(st30({ speed: 10.9 }), F30()) === 'push'
+        && CO30.pickHint(st30({ speed: 11 }), F30()) === null
+        && CO30.pickHint(st30({ speed: 11.5 }), F30()) === null
         && CO30.pickHint(st30({ slope: 0.2 }), F30()) === null
         && CO30.pickHint(st30({ slope: -0.25 }), F30()) === null
         && CO30.pickHint(st30({ air: true, vy: 0.2, airT: 0.3 }), F30()) === null
@@ -7304,10 +7318,10 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && CO30.pickHint(st30({ x: 4, z: 3, heading: Math.PI / 2, speed: 4, air: true, vy: -2, airT: 0.2 }), L30()) === 'grab'
         && CO30.pickHint(st30({ air: true, vy: -0.7 }), L30()) === 'manual'
         && CO30.pickHint(st30({ grinding: true, speed: 2 }), L30()) === 'grind')
-    ok('#3941 slice 30 never over-promised: the chip speaks below 5 m/s — the sim grants the kick to every grounded crouch below PUSH_CAP 8.0, so every moment the lesson names is a moment the board gains speed (read = commit)',
-        /st\.speed < 5\) return 'push'/.test(coRaw30)
+    ok('#3941 slice 30 never over-promised: the chip speaks below the sim\'s own cap — #8520 fold re-ground: the old title had the chip under 5 while the sim granted below PUSH_CAP 8.0 (a margin); the 6.5 floor and #7800\'s cap 11 moved both numbers, and the honest shape now is EQUALITY: the chip promises the kick on exactly the window the board grants it, no wider (read = commit)',
+        /st\.speed < 11\) return 'push'/.test(coRaw30)
         && /if \(b && !s\.manual && gm < 0\.18 && s\.speed < PUSH_CAP( && !crouch)?\)/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
-        && 5 < PUSH_CAP)
+        && 11 <= PUSH_CAP)
     ok('#3941 slice 30 the card wears the word honestly: PUSH is a verbatim word of its hint, sits second in lesson order (speed verbs first), rides the honest demo base, and its readable floor matches its text',
         CO30.DEMO_BASE.join(',') === 'pump,ollie,grab,push'
         && CO30.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
@@ -7571,8 +7585,8 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && /if \(s\.lastSlope > 0\.18 && s\.speed < 10 && !s\.air\) pad\.b = true\n\s+\/\/ #3941 slice 32/.test(srchRaw32)
         && /st\.speed < 5 && !st\.air && !st\.grinding/.test(planRaw32))
 
-    ok('#3941 slice 32 one verb, three modules, one teaching speed — coach chip, planner press and the search mirror all name speed < 5 on |slope| < 0.18; loosen the thinker and the modules drift apart',
-        /st\.speed < 5\) return 'push'/.test(coachRaw32)
+    ok('#3941 slice 32 one verb, TWO duties after the fold — #8520 re-ground: the coach chip mirrors the BOARD\'s grant window (the sim\'s own cap, PUSH_CAP 11 — the only law the player feels; read = commit at equality), and the bot modules keep their stall press (< 5, the route law the cruise floor made vestigial — the spawn kick still rides it). The one teaching speed split because the duties split: the chip promises the player what the sim pays, the thinker presses what the planner presses. Loosen the thinker and the PRESS modules still drift apart (the over-promise check below catches it by count)',
+        /st\.speed < 11\) return 'push'/.test(coachRaw32)
         && /Math\.abs\(st\.slope\) < 0\.18 && st\.speed < 5/.test(planRaw32)
         && /Math\.abs\(s\.lastSlope\) < 0\.18 && s\.speed < 5/.test(srchRaw32))
 
@@ -7989,9 +8003,10 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return s.score === 34939 && s.tick === 2220 && s.won && plants === 3 && pays === 3
         }))
 
-    ok('#3941 slice 35 the eighth word — HINTS gains plant, its gate sits LAST (after push), mirrors the sim gate verbatim (0.70 / speed 3), and the demo set stays honest: plant is in no DEMO_BASE, no LOOP_EXTRA, no DEMO_BEATS — no loop rides it, no loop names it',
+    ok('#3941 slice 35 the eighth word — HINTS gains plant, its gate sits behind the thirteen-beat set — #8520 fold re-ground: slice-35 pinned "after push" because push was then the tail; the fold moved push below EVERYTHING (measured: a live push at seat 7 stole the dare cash-out\'s flat moment), so the order pin now reads plant-behind-the-thirteen AND push-truly-last, below dare. Mirrors the sim gate verbatim (0.70 / speed 3), and the demo set stays honest: plant is in no DEMO_BASE, no LOOP_EXTRA, no DEMO_BEATS — no loop rides it, no loop names it',
         COACH.HINTS.some((h) => h.id === 'plant' && h.text === 'A ON THE WALL — PLANT = BIG AIR')
-        && coachRaw35.indexOf('!f.push') < coachRaw35.indexOf("if (!f.plant")
+        && coachRaw35.indexOf('!f.grind') < coachRaw35.indexOf("if (!f.plant")
+        && coachRaw35.indexOf('!f.dare') < coachRaw35.indexOf('!f.push')
         && /if \(!f\.plant && rolling\(st\) && fin\(st\.slope\) && st\.slope >= 0\.70\s*&& fin\(st\.speed\) && st\.speed >= 3\)/.test(coachRaw35)
         && !COACH.DEMO_BASE.includes('plant') && !Object.values(COACH.LOOP_EXTRA).some((v) => v.includes('plant'))
         && !COACH.DEMO_BEATS.includes('plant'))

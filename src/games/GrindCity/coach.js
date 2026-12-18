@@ -130,16 +130,6 @@ export function pickHint(st, flags) {
     // FEEBLE GRIND card keeps those moments.
     if (!f.spot && st.spotArmed) return 'spot'
     if (!f.grind && st.grinding) return 'grind'
-    // #3941 slice 30 — the push taught at its own moment: the stalled flat.
-    // The gate mirrors the planner's honest press (|slope| < 0.18, speed < 5,
-    // grounded, off-manual — `rolling` covers air/grind/stall/manual), so the
-    // lesson shows exactly where slice 29's verb gains speed. The sim grants
-    // the push below its own cap 8.0; promising it only under 5 can never
-    // over-promise (read = commit — the teach never exceeds the law). And
-    // placed last, no beat that already had a chip loses one: the push fills
-    // the silent crawls, never steals a corridor.
-    if (!f.push && rolling(st) && fin(st.slope) && Math.abs(st.slope) < 0.18
-        && fin(st.speed) && st.speed < 5) return 'push'
     // #3941 slice 35 — the plant taught at its own moment: mid-climb on a
     // STEEP wall. The gate mirrors the sim's verb verbatim (grounded, off
     // manual, slope ≥ 0.70, speed ≥ 3 — the exact press the sim converts), so
@@ -232,6 +222,24 @@ export function pickHint(st, flags) {
     // unpaid death (slam, kit save) leaves it unburned — the next hot ride
     // re-arms. Live-only: the plaza never arms, so no loop can demo it.
     if (!f.dare && fin(st.dare) && st.dare > 0) return 'dare'
+    // #3941 slice 30 — the push taught at its own moment: the flat roll.
+    // #8520 fold re-ground, twice over: the gate used to mirror the planner's
+    // stall press (speed < 5), but the 6.5 cruise floor lifted every flat tick
+    // above it — the "stalled flat" moment the chip named stopped existing,
+    // and the gate went dead (the chip never showed PUSH again; the drive
+    // check caught it at lit.push=0). The VERB survived the fold: the sim
+    // still grants the kick on every grounded flat below PUSH_CAP 11 (#7800),
+    // so 6.5 → 11 is real speed the player buys. The gate now mirrors the
+    // sim's own cap — the same window the cabinet's demoMark reads — and
+    // read = commit holds at equality: the chip promises the kick exactly
+    // where the board grants it, never wider. And it MOVES: slice-30's own
+    // doctrine ("placed last, no beat that already had a chip loses one") was
+    // written while the gate was the roster's seventh — a live gate at that
+    // seat steals the later beats' flat moments (the dare cash-out, measured:
+    // a hot flat roll named PUSH instead of the money). Last means last: the
+    // push names the flat roll only in the moments nobody else claimed.
+    if (!f.push && rolling(st) && fin(st.slope) && Math.abs(st.slope) < 0.18
+        && fin(st.speed) && st.speed < 11) return 'push'
     return null
 }
 
