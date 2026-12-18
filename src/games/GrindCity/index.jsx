@@ -5360,6 +5360,53 @@ const GrindCityGame = () => {
                         }
                         return out
                     }
+                    if (mode === 'matstruct') {
+                        // #8519 — NEXT probe 1, done right: the MATERIAL-side
+                        // wiring (what WebGLUniforms.upload reads) AND the GL
+                        // live value of every struct member, walked correctly —
+                        // an array-of-struct nests: map.directionalLightShadows
+                        // .map['0'].map.shadowIntensity.addr. If the JS side is
+                        // empty/stale or a member reads 0 live, mix(1, shadow, 0)
+                        // erases every shadow under every type.
+                        const props = renderer.properties.get(parkMesh.material)
+                        const u = props && props.uniforms
+                        const prog = props && props.currentProgram
+                        const gl = renderer.getContext()
+                        const out = {}
+                        const slot = u && u.directionalLightShadows
+                        out.jsSide = slot ? {
+                            needsUpdate: slot.needsUpdate,
+                            valueLen: Array.isArray(slot.value) ? slot.value.length : String(slot.value),
+                            first: Array.isArray(slot.value) && slot.value[0] ? {
+                                shadowIntensity: slot.value[0].shadowIntensity,
+                                shadowBias: slot.value[0].shadowBias,
+                                shadowNormalBias: slot.value[0].shadowNormalBias,
+                                shadowRadius: slot.value[0].shadowRadius,
+                                shadowMapSize: slot.value[0].shadowMapSize ? [slot.value[0].shadowMapSize.x, slot.value[0].shadowMapSize.y] : null,
+                            } : null,
+                        } : 'no slot'
+                        const walk = (node) => {
+                            const res = {}
+                            for (const key of Object.keys(node.map || {})) {
+                                const child = node.map[key]
+                                if (child.map) res[key] = walk(child)
+                                else if (child.addr !== undefined) {
+                                    try {
+                                        const v = gl.getUniform(prog.program, child.addr)
+                                        res[key] = v && v.length
+                                            ? Array.from(v, x => Math.round(x * 1e4) / 1e4)
+                                            : (v && v.isTexture ? 'texture' : v)
+                                    } catch (e) { res[key] = 'ERR ' + e.message }
+                                }
+                            }
+                            return res
+                        }
+                        if (prog) {
+                            const s = prog.getUniforms().map.directionalLightShadows
+                            out.glSide = s ? walk(s) : 'no struct'
+                        } else out.glSide = 'no program'
+                        return out
+                    }
                     if (mode === 'nopark') { parkMesh.visible = false }
                     if (mode === 'mapread') {
                         // #8519 — "the map has content" as a NUMBER: read the map
