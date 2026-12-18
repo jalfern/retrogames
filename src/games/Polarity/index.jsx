@@ -114,7 +114,10 @@ const PolarityGame = () => {
                 else if (e.type === 'warn') { tele.push({ ...e, t: CFG.warnT }); audioController.playTone(e.hazard === 'storm' ? 150 : 120, 0.12, 'sawtooth', 0.04) }
                 else if (e.type === 'wall') { say(`${e.color === 'L' ? 'LIGHT' : 'DARK'} WALL — GAP ${e.gap > 112 ? 'RIGHT' : 'LEFT'}`); audioController.playNoise(0.1, 0.07) }
                 else if (e.type === 'storm') { say('FLUX STORM'); audioController.playNoise(0.16, 0.06) }
-                else if (e.type === 'shell') { const c = gs.core; say(`SHELL ${e.color === 'L' ? 'LIGHT' : 'DARK'} — fire ${e.color === 'L' ? 'DARK' : 'LIGHT'} (${c ? c.quota.L + '/' + c.quota.D : ''})`) }
+                // #8621: the quota tail left the toast — the CORE strip carries
+                // the remaining counts persistently now, and a raw landed-count
+                // "(2/5)" here only argued with it. The toast announces the flip.
+                else if (e.type === 'shell') { say(`SHELL ${e.color === 'L' ? 'LIGHT' : 'DARK'} — fire ${e.color === 'L' ? 'DARK' : 'LIGHT'}`) }
                 else if (e.type === 'ring') audioController.playSweep(400, 200, 0.2, 'square', 0.05)
                 else if (e.type === 'dive') audioController.playSweep(660, 220, 0.3, 'sawtooth', 0.04)
                 else if (e.type === 'death') { audioController.playDeath(); shake = 8 }
@@ -304,13 +307,22 @@ const PolarityGame = () => {
             ctx.fillRect(x - 3, y - 3, 6, 6)
             ctx.fillStyle = '#ffffff' // glint on the socket corner
             ctx.fillRect(x - 3, y - 3, 1, 1)
+            // #8621: the pip columns flipped to REMAINING — every one of the
+            // coreNeed slots is housed, filled from the bottom up with what the
+            // colour still OWES, so a spent column reads as empty sockets and
+            // the body itself answers "which colour still counts" without 5-minus
+            // arithmetic on landed counts. Same slots, same palette, same stack:
+            // renderer-only, the quota law is untouched.
             for (const [dx, q] of [[-7, e.quota.L], [7, e.quota.D]]) {
                 const pip = dx < 0 ? '#bfe9ff' : '#e07aff'
-                for (let i = 0; i < q; i++) {
-                    ctx.fillStyle = '#232849' // housing behind each pip
+                const left = Math.max(0, CFG.coreNeed - q)
+                for (let i = 0; i < CFG.coreNeed; i++) {
+                    ctx.fillStyle = '#232849' // housing: every slot — spent reads as an empty socket
                     ctx.fillRect(x + dx - 2, y + 17 - i * 3, 5, 4)
-                    ctx.fillStyle = pip
-                    ctx.fillRect(x + dx - 1, y + 18 - i * 3, 3, 2)
+                    if (i < left) {
+                        ctx.fillStyle = pip
+                        ctx.fillRect(x + dx - 1, y + 18 - i * 3, 3, 2)
+                    }
                 }
             }
         }
@@ -515,6 +527,29 @@ const PolarityGame = () => {
             if (h.charge) h.charge.style.width = `${Math.round((gs.charge / CFG.chargeMax) * 100)}%`
             if (h.nova) h.nova.style.opacity = gs.charge >= CFG.chargeMax ? '1' : '0'
             if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
+            // #8621: the CORE strip — the win condition's own readout, persistent
+            // instead of a 1.25 s toast: the chip wears the shell colour (the
+            // body arc's language), each bar is REMAINING quota (filled = still
+            // owed, empty = spent, spent side dims). Renderer-only: reads
+            // gs.core, the sim never sees the painter.
+            if (h.core) {
+                const core = gs.core && gs.core.state !== 'dead' ? gs.core : null
+                h.core.style.opacity = core ? '1' : '0'
+                if (core) {
+                    const need = CFG.coreNeed
+                    const leftL = Math.max(0, need - core.quota.L)
+                    const leftD = Math.max(0, need - core.quota.D)
+                    const shellCol = core.shell === 'L' ? '#cfeaff' : '#c95dff'
+                    h.coreShell.style.background = shellCol
+                    h.coreShell.style.boxShadow = `0 0 6px ${shellCol}`
+                    h.coreLB.style.width = `${(leftL / need) * 100}%`
+                    h.coreDB.style.width = `${(leftD / need) * 100}%`
+                    h.coreLN.textContent = `${leftL}/${need}`
+                    h.coreDN.textContent = `${leftD}/${need}`
+                    h.coreLS.style.opacity = leftL > 0 ? '1' : '0.35'
+                    h.coreDS.style.opacity = leftD > 0 ? '1' : '0.35'
+                }
+            }
             if (toast > 0 && !pausedRef.current) toast--
         }
 
@@ -709,6 +744,25 @@ const PolarityGame = () => {
                     <div ref={setHud('charge')} className="h-full bg-cyan-300 transition-all duration-150" style={{ width: '0%' }} />
                 </div>
                 <div ref={setHud('nova')} className="absolute text-cyan-200 font-mono text-[10px] font-bold animate-pulse transition-opacity" style={{ top: 'calc(7.4rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))', opacity: 0 }}>NOVA READY — FLIP</div>
+                {/* #8621: the CORE strip — the win condition's readout that never
+                    expires. The chip wears the shell colour (the body arc's
+                    language); the two bars are REMAINING quota per colour
+                    (filled = still owed, empty = spent, spent side dims), so
+                    "which colour still answers" is one glance mid-fight instead
+                    of a 1.25 s toast plus arithmetic on 3x2 px pips. Shown only
+                    while the core lives; renderer-only — the sim never sees it. */}
+                <div ref={setHud('core')} className="absolute flex items-center gap-1.5 font-mono text-[10px] font-bold transition-opacity duration-200" style={{ top: 'calc(6.6rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))', opacity: 0 }}>
+                    <span className="text-white/60 tracking-widest">CORE</span>
+                    <span ref={setHud('coreShell')} className="inline-block w-2 h-2 rounded-full" style={{ background: '#c95dff' }} />
+                    <span ref={setHud('coreLS')} className="flex items-center gap-1 transition-opacity" style={{ color: '#9fe8ff' }}>L
+                        <span className="inline-block w-8 h-1 bg-white/15 rounded-sm overflow-hidden"><span ref={setHud('coreLB')} className="block h-full" style={{ background: '#9fe8ff', width: '100%' }} /></span>
+                        <span ref={setHud('coreLN')}>5/5</span>
+                    </span>
+                    <span ref={setHud('coreDS')} className="flex items-center gap-1 transition-opacity" style={{ color: '#ff83e8' }}>D
+                        <span className="inline-block w-8 h-1 bg-white/15 rounded-sm overflow-hidden"><span ref={setHud('coreDB')} className="block h-full" style={{ background: '#ff83e8', width: '100%' }} /></span>
+                        <span ref={setHud('coreDN')}>5/5</span>
+                    </span>
+                </div>
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center text-cyan-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #0af' }} />
             </div>
 
