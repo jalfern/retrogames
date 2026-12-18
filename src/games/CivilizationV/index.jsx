@@ -1561,7 +1561,13 @@ const CivilizationVGame = () => {
             )}
 
             {screen === 'play' && helpOpen && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-4">
+                /* #8682 art pass: the HOW-YOU-WIN card wrapper carried no z, so the
+                   z-50 HUD strip (#6205 dock) painted OVER the modal — the command
+                   row rode the card's text at the first-launch frame (text-over-text,
+                   ART.md bar 6). The modal is the topmost layer while it is open:
+                   z-[60] clears the chrome stack, and the strip's buttons behind it
+                   are correctly unreachable until GOT IT. */
+                <div className="absolute inset-0 z-[60] flex items-center justify-center pointer-events-none px-4">
                     {/* #6205 e″ pass: the HOW YOU WIN card auto-opens in startPlay and
                         used to dock at top-16, putting its top edge through the HUD
                         strip row and its top-right corner under the WATCH pill. Center
