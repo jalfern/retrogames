@@ -58,6 +58,10 @@ export const CFG = {
     // analog `inp.steer` (stick pipeline, harness pins) bypasses; the notch
     // is `isPlayer`-gated, so the CPU brains' digital lines are untouched.
     tapTicks: 5, tapLevel: 0.55,
+    // #8751: the stall law — off-road, under walking speed, throttle held for
+    // stuckTicks fires the once-per-race stuckHint lesson (the zigHint law's
+    // moment-of-need twin for the pin-to-the-wall dead end).
+    stuckV: 1.5, stuckTicks: 90,
 }
 
 // the drift charge ladder: hold 50 ticks for the blue spark and a small
@@ -438,6 +442,7 @@ export function makeGame(seed = 0) {
         karts: [mkKart(PLAYER, 6), ...RIVALS.map((d, i) => mkKart(d, i))],
         events: [], end: null,
         zigHint: 0, zigHintT: 0,
+        stuckHint: 0, stuckHintT: 0,
         // #1696 sand deformation: baked-texel steps (-1 lip … 3 crater core)
         // + the cells that changed this tick. Presentation-derived state only:
         // no physics number reads it, and stateHash never mixes it.
@@ -652,6 +657,23 @@ function drive(g, k, inp) {
                 craterAt(g, k)
                 g.events.push({ e: 'bump', who: k.name })
             }
+        }
+        // #8751: the stall teaches itself — the zigHint law (#517/#7927) covers
+        // the off-road drift dump; a kart pinned off-road at walking speed with
+        // the throttle held gets silence and a frozen speedo. Once per race,
+        // stuckTicks of that state fires the lesson: event + countdown; the
+        // renderers draw the sky band with the zig band's blink law.
+        const stalled = k.isPlayer && !g.stuckHint && k.offroad && k.v < CFG.stuckV &&
+            thr > 0 && k.spinT === 0
+        if (stalled) {
+            k.stuckT = (k.stuckT || 0) + 1
+            if (k.stuckT >= CFG.stuckTicks) {
+                g.stuckHint = 1
+                g.stuckHintT = 240
+                g.events.push({ e: 'stuckHint', who: k.name })
+            }
+        } else if (k.stuckT > 0) {
+            k.stuckT = 0
         }
     }
     if (k.bumpCd > 0) k.bumpCd--
@@ -877,6 +899,7 @@ export function step(g, inp) {
     g.markDelta.length = 0
     if (g.rubberDelta) g.rubberDelta.length = 0 // #5776: drains on the same beat; a JSON-poor restore (#391) may lack it
     if (g.zigHintT > 0) g.zigHintT--
+    if (g.stuckHintT > 0) g.stuckHintT--
     if (g.end) return
     if (g.tick % SAND.sweep === 0) healSweep(g) // #1702: the sand flows during the race
     const P = g.karts[0]
