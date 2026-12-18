@@ -1582,9 +1582,9 @@ for (let c = 0; c < COURSE_COUNT; c++) {
 // the physical stick rides the analog steer line beside the canvas drag.
 {
     const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/SSX/index.jsx'), 'utf8')
-    ok(/e\.key === '\?' \? 'Question'/.test(src), '#828 "?" pauses by key, not only shift+Slash (layout-proof pause)')
-    ok(/import \{ padState \}/.test(src) && /padState\.engaged \? padState\.x/.test(src),
-        '#828 left stick analog steer: index.jsx reads padState.x on the steer line')
+    ok('#828 "?" pauses by key, not only shift+Slash (layout-proof pause)', /e\.key === '\?' \? 'Question'/.test(src))
+    ok('#828 left stick analog steer: index.jsx reads padState.x on the steer line',
+        /import \{ padState \}/.test(src) && /padState\.engaged \? padState\.x/.test(src))
 }
 
 // ---- #904 (Jon, phone): flips somersault front/back, inverts/carves roll ----
