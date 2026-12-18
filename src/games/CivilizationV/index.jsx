@@ -80,6 +80,19 @@ const CivilizationVGame = () => {
     const [watching, setWatching] = useState(false) // #1637 WATCH: the civcheck autopilot runs the empire
     const watchingRef = useRef(false)
     const overAtRef = useRef(0)
+    // #8697 r3: on touch devices the virtual pad owns the bottom-right corner —
+    // the E/FIRE face grid lands ON the END TURN/CENTER cluster (measured at
+    // 390×844, both in this lane's probe and on any phone). Coarse pointers lift
+    // the cluster above the pad band; 12rem is the watchphonecheck stick-reach
+    // ceiling law (≈11.5rem + margin).
+    const [coarse, setCoarse] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches)
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.matchMedia) return undefined
+        const mq = window.matchMedia('(pointer: coarse)')
+        const on = () => setCoarse(mq.matches)
+        mq.addEventListener?.('change', on)
+        return () => mq.removeEventListener?.('change', on)
+    }, [])
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const hud = useRef({})
     const setHud = (k) => (el) => { hud.current[k] = el }
@@ -1259,7 +1272,7 @@ const CivilizationVGame = () => {
                     clears the strip's deepest wrap at desktop shapes. */}
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, color: '#ffe9a8', textShadow: '0 0 12px #c80' }} />
                 <span ref={setHud('hint')} className="absolute left-1/2 top-14 -translate-x-1/2 px-3 py-1 rounded bg-black/60 border border-amber-300/40 text-amber-100 font-mono text-xs font-bold whitespace-nowrap tracking-wider" style={{ display: 'none' }} />
-                <div className="absolute bottom-3 right-3 pointer-events-none flex flex-col items-end gap-1.5">
+                <div className="absolute bottom-3 right-3 pointer-events-none flex flex-col items-end gap-1.5" style={coarse ? { bottom: 'calc(12rem + env(safe-area-inset-bottom))' } : undefined}>
                     <div className="border border-amber-300/50 rounded px-3 py-1 bg-black/50 text-amber-100 font-mono text-[11px]">END TURN · Space</div>
                     <button onClick={() => actRef.current.recenter && actRef.current.recenter()} className="pointer-events-auto border border-cyan-300/50 rounded px-3 py-1 bg-black/50 text-cyan-100 font-mono text-[11px]">◎ CENTER · Home</button>
                 </div>
