@@ -261,6 +261,16 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
     SLV="$LOG_DIR/slotlive.mjs"
     git -C "$REPO" show origin/main:scripts/lib/slotlive.mjs > "$SLV" 2>/dev/null \
         || cp "$REPO/scripts/lib/slotlive.mjs" "$SLV" 2>/dev/null || true
+    # #8724 defect 2: the holder verdict program is ONE file for both sites
+    # that ask "who holds this issue, and are they still live" — the step-4
+    # kick-path target-held skip (#2797) and the plan-time holder_live
+    # prefetch (the planner must not hand a free lane an issue another live
+    # lane is still inside). Materialized from origin/main like every other
+    # lib; a missing file fails the kick query CLOSED (#7499) and leaves
+    # holder_live ABSENT at plan time (fail-open = today's behavior).
+    HJQ="$LOG_DIR/holder.jq"
+    git -C "$REPO" show origin/main:scripts/lib/holder.jq > "$HJQ" 2>/dev/null \
+        || cp "$REPO/scripts/lib/holder.jq" "$HJQ" 2>/dev/null || true
     slot_live() {  # $1 = pgrep pattern for the session, $2 = its session log,
                    # $3 = the slot's tap stream log (#7903; optional — a missing
                    # file or empty arg is no witness, fail-open).
@@ -817,7 +827,39 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
     # and 4b's never-dry covers them too (#5094 step 2). Lane e (#7255) is the
     # third M5 slot on trial — the same shape, one more row of the table.
     if [[ "$HALTED" != yes ]]; then
-        PLAN=$(print -r -- "$ISSUES" | node "$REPO/scripts/lanes.mjs" \
+        # #8724 defect 2: holder_live prefetch — the planner must not hand a
+        # free lane an issue another live lane is still inside. Every open
+        # building issue gets the SAME holder verdict the kick path runs
+        # (lib/holder.jq, --arg slot "" — kick counts are meaningless at plan
+        # time; only the holder/age half is read); holder_live=true drops the
+        # issue from builderLadder entirely. ONE #7499-style retry per issue,
+        # then fail OPEN: the field stays ABSENT (today's behavior) and the
+        # kick-time target-held check remains the backstop.
+        ISSUES_HL="$ISSUES"
+        if [[ -s "$HJQ" ]]; then
+            HN_LIST=$(print -r -- "$ISSUES" | jq -r '[.[] | select(any(.labels[]; .name == "building")) | .number] | join(" ")')
+            for HN in ${=HN_LIST}; do
+                _HV=""; _HT=0
+                while (( _HT < 2 )); do
+                    _HT=$(( _HT + 1 ))
+                    _HV=$(set -o pipefail; gh api --paginate "repos/$GH/issues/$HN/comments?per_page=100" 2>/dev/null \
+                        | jq -rs --arg slot "" -f "$HJQ" 2>/dev/null) || _HV=""
+                    [[ -n "$_HV" ]] && break
+                    (( _HT < 2 )) && sleep 5
+                done
+                if [[ -z "$_HV" ]]; then
+                    log "#$HN: holder_live prefetch failed after 2 tries — field stays absent, fail-open (#8724)"
+                    continue
+                fi
+                read -r _HK _HH _HA <<<"$_HV"
+                _HL=false
+                [[ "$_HH" != "-" && "$_HA" == <-> && "$_HA" -lt 90 ]] && _HL=true
+                ISSUES_HL=$(print -r -- "$ISSUES_HL" | jq -c --argjson n "$HN" --argjson live "$_HL" \
+                    'map(if .number == $n then . + {holder_live: $live} else . end)') \
+                    || { log "#$HN: holder_live stamp failed — issue keeps no field (#8724)"; continue; }
+            done
+        fi
+        PLAN=$(print -r -- "$ISSUES_HL" | node "$REPO/scripts/lanes.mjs" \
               --free-a "$A_IDLE" --free-b "$B_IDLE" --b-loaded "$B_LOADED" --free-c "$C_IDLE" --free-d "$D_IDLE" --free-e "$E_IDLE" --studio-up "$STUDIO_UP" --mini-up "$MINI_UP" 2>>"$LOG" | tail -14)
         if [[ -n "$PLAN" ]]; then
             eval "$PLAN"   # int/- values only; lanes.mjs guarantees
@@ -1053,44 +1095,14 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         HQ=""
         for HQTRY in 1 2; do
             : > "$HQERR" 2>/dev/null || HQERR=/dev/null
-            HQ=$(set -o pipefail; gh api --paginate "repos/$GH/issues/$n/comments?per_page=100" 2>"$HQERR" | jq -rs '
-            def lane: capture("^(QA|FORGE) \\((?<n>[a-z0-9-]+)\\)").n;
-            def released: test("^(QA|FORGE) \\([a-z0-9-]+\\): (yielding|claim dead|waiting on Jon)");
-            (add // []) as $all
-            | [$all[] | .body] as $b
-            # #7499: the $b line indexed the SLURPED PAGE array ([.[] | .body]
-            # walked the one-array-per-page gh output and hit .body on a page —
-            # "Cannot index array with string" on EVERY input shape). Every
-            # holder query died since #2921 (2026-11-21) and the #3836
-            # fail-closed turned each death into a skipped kick — three weeks
-            # of step-4 builder kicks, silent behind "gh/jq silent". $all is
-            # the flattened comment list; F11 now runs the program for real so
-            # the engine can never drift from the pinned string again.
-            # NOTE: no apostrophes in this comment — the jq program is a
-            # single-quoted shell string; one apostrophe ends it.
-            | ($b | (map(startswith("WARDEN") | not) | rindex(true)) as $last
-               | $b[(($last // -1) + 1):] | map(select(startswith("WARDEN: builder '"$s"' idle"))) | length) as $kicks
-            | ([$all[] | select(.body | test("^(QA|FORGE) \\([a-z0-9-]+\\):"))]) as $ns
-            | ($ns | last) as $nl
-            | ([$ns[] | select(.body | test("^(QA|FORGE) \\([a-z0-9-]+\\): (?!yielding|claim dead|waiting on Jon)"))] | last) as $q
-            | ([$ns[] | select(.body | test("^(QA|FORGE) \\([a-z0-9-]+\\): claimed"))] | last) as $c
-            # #7173: a release frees the item — same rule as qa-claim.sh /
-            # forge-claim.sh. Freed reads as "no holder" so a released item
-            # never trips the target-held skip and returns to normal kicks.
-            | (if $c == null then false
-               else ($nl != null and ($nl.body | released)
-                     and ($nl.body | lane) == ($c.body | lane) and $nl.created_at > $c.created_at)
-               end) as $freed1
-            | (if $c == null then null
-               else ([$ns[] | select(.created_at > $c.created_at and (.body | released)
-                             and (.body | lane) == ($c.body | lane))][0])
-               end) as $R
-            | (if $R == null then false
-               else ([$ns[] | select(.created_at > $R.created_at
-                             and ((.body | released) | not))][0] == null)
-               end) as $freed2
-            | if ($freed1 or $freed2) or $c == null or $q == null then "\($kicks) - 999"
-              else "\($kicks) \($c.body | lane) \(((now - ($q.created_at | fromdateiso8601)) / 60) | floor)" end' 2>>"$HQERR") || HQ=""
+            # #8724 defect 2: the program itself lives in scripts/lib/holder.jq
+            # — ONE copy shared with the plan-time holder_live prefetch, so the
+            # two sites can never drift apart (the #2921 $b bug shipped in this
+            # very string while F7 pinned its TEXT). --arg slot keeps the
+            # kick-count site-relative. The #7499 wrapper below is unchanged:
+            # empty output or a non-zero pipe = the query failed, never "free".
+            HQ=$(set -o pipefail; gh api --paginate "repos/$GH/issues/$n/comments?per_page=100" 2>"$HQERR" \
+                | jq -rs --arg slot "$s" -f "$HJQ" 2>>"$HQERR") || HQ=""
             [[ -n "$HQ" ]] && break
             if (( HQTRY == 1 )); then
                 log "#$n: slot $s holder query attempt 1 failed ($(tail -c 160 "$HQERR" | tr '\n' ' ')) — retrying once (#7499)"
