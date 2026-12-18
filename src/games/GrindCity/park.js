@@ -684,19 +684,29 @@ export const PARK4_RAILS = [
     { id: 'garden-rim', ax: 169, ay: 0.7, az: 5, bx: 169, by: 0.7, bz: 11, kind: 'coping' },
 ]
 
-// #8761 — THE CITY'S STEEL IS LIVE: the latch world is the whole city. One
-// array, append-only — the plaza's rails keep indices 0..10 (stair 6, ledge
-// 7, link 8, rim 9 and bar 10 ride under every rail appended after them,
-// #7816's own law), the East District's descent line and dock pair follow
-// (#7816's dormant steel, wired by this slice), then the quarry's benches
-// and the commons' stone. groundHeightAt already dispatches per district,
-// art.js draws one mesh per entry, and every steel lookup (steelOf, the
-// sparks, the seat names) reads this same array — so the wiring IS the
-// composition, and the districts' steel lives the moment the latch loops it.
+// #8761 — TWO MORE DISTRICTS' STEEL IS LIVE: the latch world grows the
+// quarry's benches and the commons' stone. One array, append-only — the
+// plaza's rails keep indices 0..10 (stair 6, ledge 7, link 8, rim 9 and bar
+// 10 ride under every rail appended after them, #7816's own law), then the
+// quarry's three and the commons' two. groundHeightAt already dispatches per
+// district, art.js draws one mesh per entry, and every steel lookup (steelOf,
+// the sparks, the seat names) reads this same array — so the wiring IS the
+// composition, and a district's steel lives the moment the latch loops it.
 // The districts are disjoint ground (plaza west of 56, east 56..104, quarry
 // 104..152, commons 152..196): no plaza line's latch order can move, and no
 // recorded route ever crossed steel that did not exist on its path.
-export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS]
+//
+// THE EAST'S DESCENT LINE AND DOCK PAIR STAY DORMANT (#7816's law stands) —
+// the wiring was built and measured here, and it came back red on the camera
+// law: LINE A/B are end-to-end descent chains (1 m gaps), and the chase cam
+// behind a rider on bowl-rim passes 0.37 m from bank-spur's descending tube —
+// inside the shipped 0.45 m keep-off (CAM_RAIL_R), with 18 clamp push-outs
+// where the hitch-cam law allows 2 (grindcamcheck, measured; ALL GREEN with
+// the East dormant). Steel the camera cannot ride safely is furniture with a
+// latch — the wiring rides with the camera follow-up (#8793), priced as one
+// decision. PARK2_RAILS stays its OWN export, byte-untouched, ready to
+// compose the moment the cam keeps off.
+export const RAILS = [...PLAZA_RAILS, ...PARK3_RAILS, ...PARK4_RAILS]
 
 /** The Commons' surface height at (x, z). Same laws as park3Height, a
  *  different park: the garden's shallow bowl, the berm's rounded crown, the
