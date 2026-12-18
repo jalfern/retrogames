@@ -2067,7 +2067,13 @@ const SSXGame = () => {
                     pop/air (~164px), the meter (~170px) and the WATCH pill at
                     340px+ — while toolbar-short arms (the WATCH pill rides up
                     into the band) and portrait and desktop keep 15% untouched. */}
-                <div data-hud="coach" ref={setHud('coach')} className="absolute left-1/2 -translate-x-1/2 max-w-[92%] text-center pointer-events-none transition-opacity duration-300" style={{ opacity: 0, top: compact && roomy ? 'calc(11rem + var(--sat, 0px))' : '15%' }}>
+                {/* #8803: portrait shrink-to-fit caps the card at half the
+                    viewport (390w -> 195px, right edge 292.5) — WebKit's rank
+                    chip measures 2px wider than Chrome's (x291 vs x293), so
+                    the card's right edge landed on it. The tallPhone cap
+                    (176px, measured: same 4-line wrap, right edge 283) clears
+                    the chip by 8px and the meter (y256) by 31px. */}
+                <div data-hud="coach" ref={setHud('coach')} className="absolute left-1/2 -translate-x-1/2 max-w-[92%] text-center pointer-events-none transition-opacity duration-300" style={{ opacity: 0, top: compact && roomy ? 'calc(11rem + var(--sat, 0px))' : '15%', maxWidth: tallPhone ? '11rem' : undefined }}>
                     <div className="bg-black/60 border border-cyan-300/40 rounded px-4 py-2">
                         <div className="text-[8px] tracking-[0.35em] text-cyan-300/70 mb-0.5">INSTRUCTOR</div>
                         <div ref={setHud('coachText')} className="text-[11px] tracking-widest text-cyan-50" />
@@ -2408,13 +2414,22 @@ const SSXGame = () => {
                 keyboard Z/C and gamepad L1/R1 keep both flips explicit. */}
             {play && !paused && TOUCH_PAD && padTypeUI !== 'full' && (
                 <div
-                    className={`fixed z-50 flex gap-2 pointer-events-auto select-none ${compact ? 'left-1/2 -translate-x-1/2' : 'right-0'}`}
-                    style={compact
-                        // #3960 short chrome — the row sits in the one clear band:
-                        // between the heat strip and the boost meter, centre-screen.
-                        // 44px targets keep that band honest on WebKit metrics.
-                        ? { bottom: 'calc(8.25rem + env(safe-area-inset-bottom))' }
-                        : { bottom: 'calc(9.5rem + env(safe-area-inset-bottom))', paddingRight: 'calc(0.75rem + env(safe-area-inset-right))' }}
+                    className={`fixed z-50 flex gap-2 pointer-events-auto select-none ${compact && padTypeUI !== 'stick' ? 'left-1/2 -translate-x-1/2' : 'right-0'}`}
+                    style={compact && padTypeUI === 'stick'
+                        // #8803: stick mode swaps the VC bar for the game's own
+                        // pad (measured: zero data-vc nodes on the stick arms), so
+                        // the bottom-right lane is the one clear band left — the
+                        // centre band now carries the countdown and the coach card
+                        // (734x283/812x375/852x393: the centred row painted over
+                        // both on Chrome AND WebKit). TILT keeps the centre row:
+                        // its A/B buttons own the bottom-right via the VC bar.
+                        ? { bottom: 'calc(2rem + env(safe-area-inset-bottom))', paddingRight: 'calc(0.75rem + env(safe-area-inset-right))' }
+                        : compact
+                            // #3960 short chrome — the row sits in the one clear band:
+                            // between the heat strip and the boost meter, centre-screen.
+                            // 44px targets keep that band honest on WebKit metrics.
+                            ? { bottom: 'calc(8.25rem + env(safe-area-inset-bottom))' }
+                            : { bottom: 'calc(9.5rem + env(safe-area-inset-bottom))', paddingRight: 'calc(0.75rem + env(safe-area-inset-right))' }}
                 >
                     {[['GRAB', 'KeyX'], ['FLIP', 'KeyZ'], ['INV', 'KeyV']].map(([label, code]) => (
                         <button
