@@ -575,6 +575,43 @@ not from its siblings:
   move, the clock room's precedent doubled. The witness is whipcandlecheck
   section 18 — twenty-three literal pins across the door, the pillars, the
   cache, the guard, the return, the exclusion and the cross's law.
+- **The cathedral top is the keep's first open sky** (#8629 stage 2): the
+  ascent above the Vigil gallery's east end — hold ↑ **alone** there (on the
+  gallery, `p.x ≥ ASCEND_R5_X` 228) and the climb begins; up+A/B stays the
+  utility hand's (the cross, the watch), and the descend gate's idle/walk
+  state keeps the throw's own pose from ever doubling as a climb (the audit
+  holds ↑+A through the whole throw pose, then past it). It lands by the west
+  arch (`ROOM5_SPAWN_X` 30); the way back is a door (hold left at
+  `ROOM5_EXIT_X` 24), landing back ON the gallery facing west
+  (`ROOM1_R5_RETURN_X` 228) — the clock room's and corridor's own law, not a
+  one-way. The room is the original's final arena made the keep's: two carved
+  stone heads (`gs.gorgons`, posts `GORGON_START_XS` 60/196, `GORGON_*`) ride
+  **fixed sine roads** — `y = GORGON_Y (165) + GORGON_AMP (30)·sin(phase +
+  x·GORGON_K (0.05))`, drifting `GORGON_VX` (0.8) a beat, ping-pong at the
+  walls — never a coin-flip (the sim carries no rng); the road troughs through
+  the whip's own band, so the timing IS the fight, and it dips through the
+  candles' band too — a dipping head shields the candle, head-first in every
+  check (the timed risk). Each head is `GORGON_HP` (2), pays `GORGON_SCORE`
+  (200) and bites on contact as every foe's. **Everything answers it** — the
+  whip and the dagger, the cross (one strike per leg), the axe, the flask and
+  the flame pillar all run through `gorgonHit`/`hitGorgon`: one head per beat,
+  and the **stun window** (`GORGON_HURT` 10, state 'hurt') is the uniform
+  immunity — a stunned head spends no steel, so no path keeps its own
+  bookkeeping and no beat double-dips a head; the head's own coordinates ride
+  the `hurt` / `gorgondead` events (room 5 has no hall foe to stand in for the
+  burst). The three vigil candles (`APEX_CANDLE_XS` 64/128/192,
+  `APEX_CANDLE_Y` 176) answer steel like every candle in the keep — the
+  dagger, axe and flask spent on the break, the cross breaks-and-passes — and
+  all three broken pays the keep's last hearts once: `APEX_CLEAR_SCORE` (1000)
+  and `APEX_CLEAR_HEARTS` (3), the single heart slot never contested
+  (`apex.cleared` latch; the clock room pays time, the corridor pays ammo, the
+  top pays life). Death restores the living heads at their posts, a kill
+  stands. NO plan enters — not the proof's, not the demo's — so the
+  3850/5600 ledgers never move (the clock room's and corridor's precedent,
+  tripled; the pin is in the check). The witness is whipcandlecheck section
+  24 — the ascent and its separation, the return, the fixed road, the bite,
+  every steel path and the stun window, the candle economy, the pillar's burn
+  and the reset-on-death.
 - **The keep pays its fallen** (stage 5 of #8127): every foe that dies in a
   hall drops a **coin** where it stood — `COIN_SCORE` (100) on the
   walk-over, score never ammo; the corridor's bonewright pays the
@@ -666,7 +703,7 @@ not from its siblings:
 
 ## Honest gaps (after #8629)
 
-This is five rooms, not the keep. What Castlevania has that this slice does
+This is six rooms, not the keep. What Castlevania has that this slice does
 **not**:
 
 - **CLOSED by #7869** — the timing-bonus room is here (slice 7): the gilded
@@ -739,14 +776,20 @@ This is five rooms, not the keep. What Castlevania has that this slice does
   walk-over, CONTINUE sweeps the floor — and no plan enters the corridor,
   so the ledgers never move. The witness is whipcandlecheck section 20
   (20a–20g) and four economy mutants.
-- **PARTIALLY closed by #8629 (stage 1)** — the demon beneath the crown:
-  the Sovereign's third form IS here now (the king was a vessel; his fall
+- **CLOSED by #8629** — the cathedral top, and Dracula proper, in the keep's
+  own key. Stage 1 shipped the final form: the king was a vessel; his fall
   converges and the horned, crown-fused demon rises — every part tolls, the
-  flame volley, the same fold table, the win unchanged), and the corridor of
-  optional rooms goes on from there (the clock room #7869, the bone-pillar
-  corridor #8135). What remains is the classic's own stage: the **cathedral
-  top** — the ascent above the keep, Dracula's lair proper, the original's
-  final arena. #8629 stays open for it.
+  triple flame volley, the same fold table, the win unchanged. The demon is
+  the Sovereign's true form; this keep's final fight is its own king unmade,
+  not the original's lord. Stage 2 ships the area above it: the **cathedral
+  top** — the ascent above the Vigil gallery's east end (hold ↑ alone), the
+  keep's first open sky, two carved stone heads riding fixed sine roads (the
+  timing IS the fight; the whip and every steel answer them, the stun window
+  the uniform immunity), three vigil candles that pay the keep's last hearts
+  on the clear, and the empty throne at the summit — the silence IS the stage
+  (the look page's own framing). The way back is a door. No plan enters — the
+  3850/5600 ledgers never move (the clock room's and corridor's precedent,
+  tripled). The witness is whipcandlecheck section 24.
 
 Every gap above is a deliberate slice boundary, not an oversight; the issue
 thread (#7415) tracks them for later slices.
