@@ -7084,7 +7084,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // margins now end ~3824 into the function. Same probe, honest plumbing.
     // slice-140 note: 3900→5200 — the latch grew the stomp block (gate + named
     // toll) and the grab-fork note ahead of the margins; same probe, same law.
-    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 6400)
+    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 7800)   // #8764 re-anchor: the window grew with the BUFFER's refusal block inserted inside tryLatch (the spin/flip margins ride at ~7.0k now — the laws they pin never moved)
     ok('#3941 slice 26 the law is written where the grind begins and reuses land()\u2019s completion margins (spin |rot| \u2265 |spin|\u221235\u2212pad, flip |flipRot| \u2265 300\u2212pad — slice 43 re-ground: the margin now rides the turns, FLIP_DEG×turns\u2212SLACK, the single still 300\u2212pad)',
         /at\.spin\)\s*-\s*35/.test(tl26) && /at\.flipRot\)\s*>=\s*FLIP_DEG \* \(at\.flipTurns \|\| 1\) - FLIP_SLACK/.test(tl26))
 }
@@ -26589,8 +26589,8 @@ const WORDS62 = {
     const cnt70 = (hay, needle) => hay.split(needle).length - 1
 
     // L1 — the roster: six stances, one trade each, no dominance.
-    ok('#7970 the roster is six stances and every non-local rides ONE UP ONE DOWN — THE LOCAL is the flat baseline (k = 1 on every channel), THE BOMBER { pop 1.6, roll 0.85, land 1 }, THE FLOWRIDER { pop 0.85, roll 1.5, land 1 }, THE GRINDER { pop 1, roll 0.9, land 1.5 }, (#8097) THE PIVOT { pop 0.85, roll 1, land 1.15 } and (#8220) THE LINKER { pop 1.15, roll 1, land 0.85 } each carry exactly one channel above 1 and exactly one below, the third stays at 1 — a stance is a trade, never a free upgrade. And NO PAIR DOMINATES: for any two personas, one is never >= on all three channels with a strict win somewhere — a hierarchy of stances would make the shelf a tax, so the trade is the point',
-        RID70.RIDER_IDS.join(',') === 'local,bomber,flow,grinder,pivot,linker'
+    ok('#7970 the roster is seven stances and every non-local rides ONE UP ONE DOWN — THE LOCAL is the flat baseline (k = 1 on every channel), THE BOMBER { pop 1.6, roll 0.85, land 1 }, THE FLOWRIDER { pop 0.85, roll 1.5, land 1 }, THE GRINDER { pop 1, roll 0.9, land 1.5 }, (#8097) THE PIVOT { pop 0.85, roll 1, land 1.15 }, (#8220) THE LINKER { pop 1.15, roll 1, land 0.85 } and (#8764) THE BUFFER { pop 1, roll 1.15, land 0.85 } each carry exactly one channel above 1 and exactly one below, the third stays at 1 — a stance is a trade, never a free upgrade. And NO PAIR DOMINATES: for any two personas, one is never >= on all three channels with a strict win somewhere — a hierarchy of stances would make the shelf a tax, so the trade is the point',
+        RID70.RIDER_IDS.join(',') === 'local,bomber,flow,grinder,pivot,linker,buffer'
         && RID70.defaultRider === 'local'
         && RID70.RIDERS.every((r) => ['pop', 'roll', 'land'].every((k) => Number.isFinite(r.k[k]) && r.k[k] > 0))
         && (() => {
