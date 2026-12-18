@@ -195,7 +195,16 @@ const ArkanoidGame = () => {
             for (const e of evts) evLog.push({ ...e, tick: gs.tick })
             if (evLog.length > 240) evLog.splice(0, evLog.length - 240)
             for (const e of evts) {
-                if (e.type === 'brick') { audioController.playTone(420 + (7 - Math.min(e.row ?? 3, 7)) * 60, 0.05, 'square', 0.05); burst(e.x, e.y, 5, e.col || '#ff9d3f') }
+                if (e.type === 'brick') {
+                    audioController.playTone(420 + (7 - Math.min(e.row ?? 3, 7)) * 60, 0.05, 'square', 0.05)
+                    // #8736 — the wall's colour language died at the moment of
+                    // destruction: the break event carries no colour, so every
+                    // burst was orange, red rows included. The dead brick stays
+                    // in gs.bricks (alive=false), so look it up by its own centre
+                    // and let the burst speak the row's colour (silver, silver).
+                    const br = gs.bricks.find(b => !b.alive && e.x >= b.x && e.x < b.x + CFG.colW && e.y >= b.y && e.y < b.y + CFG.rowH)
+                    burst(e.x, e.y, 5, br ? brickCol(br) : '#ff9d3f')
+                }
                 else if (e.type === 'silverHit') { audioController.playNoise(0.04, 0.06); burst(e.x, e.y, 3, '#cfd8ff') }
                 // #6992 — the gold wall answers: a low short triangle clank (below
                 // the paddle's 220, softer than silver's hiss — gold is a dead
