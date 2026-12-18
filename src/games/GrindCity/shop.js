@@ -41,16 +41,32 @@ export const SOCKS_PRICE = 2 // the create-a-skater's genesis asset (THPS1)
 // the brand's own promise, printed ahead of its units on the shelf row (the
 // exact numbers the model pays by stay pinned; only the adjective is the
 // brand's). Born-wearing rows carry neither wink nor voice.
+//
+// #8592 (goal #7803 item 3, the boards half) — every rung also carries its
+// SHAPE: the deck group in rider.js builds each row's silhouette from it, so
+// the ladder reads as twelve boards, not one board in twelve colours. The
+// fields are the silhouette's own: len/halfW (metres, the on-screen read —
+// #7715's proportion lesson), kick/kickAt (the curl's rise and where it
+// starts, fractions of half-length), nose/tail (the tip profile: round |
+// square | point | blunt), wheelR/truckX (the urethane and the bolt circle —
+// the ground kiss is rider.js's law: wheelY = -0.120 + wheelR, so a bigger
+// wheel lifts the axle and the deck height never moves), and `graphic` (the
+// underside brand's key — DECK_MARKS' language at 3D scale). `thick` and
+// `dished` stay board constants: the rider's stance is poseSkater's frozen
+// territory, and the deck top must not move under it. PURE CATALOG DATA —
+// the sim never hears about any of it, and the paint contract (applyDeck on
+// rig.mats) is untouched: the shape rides the row, the colour rides the
+// material, and rider.js's paint-watch couples the two at render time.
 export const GEAR = [
-    { id: 'plain', name: 'PLAIN PLAZA', cost: 0, deck: 0x18b9a5, tape: 0x22242c, wheels: 0xf7d948, metal: 0, glow: 0 },
-    { id: 'neon', voice: 'NIGHT GLOW', name: 'NEON LINE', cost: 6, deck: 0x7dffb0, tape: 0x102018, wheels: 0x36e0ff, metal: 0, glow: 0x0d2f22, st: { roll: 1 } },
-    { id: 'maple', voice: 'RAW WOOD', name: 'MAPLE DISTRICT', cost: 8, deck: 0xc98f52, tape: 0x241a10, wheels: 0xf1f1f1, metal: 0.05, glow: 0, st: { pop: 1, roll: 1 } },
-    { id: 'canary', voice: 'PURE POPPERS', name: 'CROOKED CANARY', cost: 10, deck: 0xffd35e, tape: 0x2a2410, wheels: 0xffffff, metal: 0.1, glow: 0, st: { pop: 3 } },
-    { id: 'panda', voice: 'STREET RED', name: 'PANDA PAL', cost: 14, deck: 0xf2f4f8, tape: 0x14161c, wheels: 0xe8503a, metal: 0, glow: 0, st: { pop: 2, roll: 2 } },
-    { id: 'feeble', voice: 'GRITTY GOLD', name: 'FEEBLE GOLD', cost: 18, deck: 0xf2c14e, tape: 0x302308, wheels: 0xffe9a8, metal: 0.75, glow: 0x1c1200, st: { pop: 4, roll: 1 } },
-    { id: 'violet', voice: 'SPEED CRAZE', name: 'VIOLET ALLEY', cost: 22, deck: 0x8f6bff, tape: 0x161033, wheels: 0x36e0ff, metal: 0.1, glow: 0x1c1050, st: { pop: 3, roll: 3 } },
-    { id: 'midnight', voice: 'QUIET PLAZA', name: 'MEGA MIDNIGHT', cost: 26, deck: 0x232a4d, tape: 0x0b0e1c, wheels: 0x8f6bff, metal: 0.2, glow: 0x141c44, st: { pop: 5, roll: 2 } },
-    { id: 'game', voice: 'BUY IT BACK', name: 'THE GAME', cost: 40, deck: 0xffd700, tape: 0x1a1200, wheels: 0xff5ea8, metal: 0.9, glow: 0x3a2a00, st: { pop: 6, roll: 2 } },
+    { id: 'plain', name: 'PLAIN PLAZA', cost: 0, deck: 0x18b9a5, tape: 0x22242c, wheels: 0xf7d948, metal: 0, glow: 0, shape: { len: 0.80, halfW: 0.103, kick: 0.048, kickAt: 0.70, nose: 'round', tail: 'round', wheelR: 0.028, truckX: 0.245, graphic: 'roundel' } },
+    { id: 'neon', voice: 'NIGHT GLOW', name: 'NEON LINE', cost: 6, deck: 0x7dffb0, tape: 0x102018, wheels: 0x36e0ff, metal: 0, glow: 0x0d2f22, st: { roll: 1 }, shape: { len: 0.85, halfW: 0.094, kick: 0.034, kickAt: 0.76, nose: 'point', tail: 'point', wheelR: 0.025, truckX: 0.260, graphic: 'line' } },
+    { id: 'maple', voice: 'RAW WOOD', name: 'MAPLE DISTRICT', cost: 8, deck: 0xc98f52, tape: 0x241a10, wheels: 0xf1f1f1, metal: 0.05, glow: 0, st: { pop: 1, roll: 1 }, shape: { len: 0.78, halfW: 0.099, kick: 0.050, kickAt: 0.70, nose: 'round', tail: 'round', wheelR: 0.028, truckX: 0.240, graphic: 'grain' } },
+    { id: 'canary', voice: 'PURE POPPERS', name: 'CROOKED CANARY', cost: 10, deck: 0xffd35e, tape: 0x2a2410, wheels: 0xffffff, metal: 0.1, glow: 0, st: { pop: 3 }, shape: { len: 0.73, halfW: 0.112, kick: 0.058, kickAt: 0.64, nose: 'round', tail: 'round', wheelR: 0.031, truckX: 0.228, graphic: 'wing' } },
+    { id: 'panda', voice: 'STREET RED', name: 'PANDA PAL', cost: 14, deck: 0xf2f4f8, tape: 0x14161c, wheels: 0xe8503a, metal: 0, glow: 0, st: { pop: 2, roll: 2 }, shape: { len: 0.80, halfW: 0.101, kick: 0.042, kickAt: 0.72, nose: 'square', tail: 'square', wheelR: 0.028, truckX: 0.245, graphic: 'split' } },
+    { id: 'feeble', voice: 'GRITTY GOLD', name: 'FEEBLE GOLD', cost: 18, deck: 0xf2c14e, tape: 0x302308, wheels: 0xffe9a8, metal: 0.75, glow: 0x1c1200, st: { pop: 4, roll: 1 }, shape: { len: 0.82, halfW: 0.109, kick: 0.052, kickAt: 0.68, nose: 'round', tail: 'round', wheelR: 0.031, truckX: 0.252, graphic: 'hatch' } },
+    { id: 'violet', voice: 'SPEED CRAZE', name: 'VIOLET ALLEY', cost: 22, deck: 0x8f6bff, tape: 0x161033, wheels: 0x36e0ff, metal: 0.1, glow: 0x1c1050, st: { pop: 3, roll: 3 }, shape: { len: 0.88, halfW: 0.090, kick: 0.030, kickAt: 0.78, nose: 'point', tail: 'point', wheelR: 0.024, truckX: 0.268, graphic: 'hum' } },
+    { id: 'midnight', voice: 'QUIET PLAZA', name: 'MEGA MIDNIGHT', cost: 26, deck: 0x232a4d, tape: 0x0b0e1c, wheels: 0x8f6bff, metal: 0.2, glow: 0x141c44, st: { pop: 5, roll: 2 }, shape: { len: 0.79, halfW: 0.105, kick: 0.044, kickAt: 0.70, nose: 'blunt', tail: 'blunt', wheelR: 0.028, truckX: 0.242, graphic: 'moon' } },
+    { id: 'game', voice: 'BUY IT BACK', name: 'THE GAME', cost: 40, deck: 0xffd700, tape: 0x1a1200, wheels: 0xff5ea8, metal: 0.9, glow: 0x3a2a00, st: { pop: 6, roll: 2 }, shape: { len: 0.82, halfW: 0.105, kick: 0.054, kickAt: 0.66, nose: 'round', tail: 'round', wheelR: 0.029, truckX: 0.248, graphic: 'crown' } },
     // Slice 218 (#7970) — the ladder opens PAST the crown. THE GAME keeps its
     // joke, its price and its single badge flip; these three ride past it with
     // differences you can feel (pop 8 = +0.40 m/s on the first ollie, roll 9 =
@@ -62,9 +78,9 @@ export const GEAR = [
     // wall part ways on purpose. 12 rows is the hard shelf ceiling: music.js's chime
     // caps the rung at 12 and the top rung must stay under one octave
     // (k < 2) — deck rung 11 gives 2^(11/12), a 13th row would break both.
-    { id: 'credits', voice: 'THE SHOW GOES ON', name: 'AFTER CREDITS', cost: 52, deck: 0xcfd6de, tape: 0x23262e, wheels: 0xffd700, metal: 0.6, glow: 0x2a2410, st: { pop: 8, roll: 1 } },
-    { id: 'nightbus', voice: 'NO STOPS TONIGHT', name: 'NIGHT BUS', cost: 70, deck: 0x1c2740, tape: 0x0b0e1c, wheels: 0xf7d948, metal: 0.1, glow: 0x101a2e, st: { pop: 1, roll: 9 } },
-    { id: 'city', voice: 'THE WHOLE PLAZA', name: 'GRIND CITY', cost: 92, deck: 0x14161c, tape: 0x0a0c12, wheels: 0x36e0ff, metal: 0.35, glow: 0x0a1a22, st: { pop: 5, roll: 6 } },
+    { id: 'credits', voice: 'THE SHOW GOES ON', name: 'AFTER CREDITS', cost: 52, deck: 0xcfd6de, tape: 0x23262e, wheels: 0xffd700, metal: 0.6, glow: 0x2a2410, st: { pop: 8, roll: 1 }, shape: { len: 0.86, halfW: 0.097, kick: 0.038, kickAt: 0.74, nose: 'square', tail: 'square', wheelR: 0.026, truckX: 0.262, graphic: 'roll' } },
+    { id: 'nightbus', voice: 'NO STOPS TONIGHT', name: 'NIGHT BUS', cost: 70, deck: 0x1c2740, tape: 0x0b0e1c, wheels: 0xf7d948, metal: 0.1, glow: 0x101a2e, st: { pop: 1, roll: 9 }, shape: { len: 0.71, halfW: 0.115, kick: 0.062, kickAt: 0.62, nose: 'blunt', tail: 'blunt', wheelR: 0.035, truckX: 0.222, graphic: 'windows' } },
+    { id: 'city', voice: 'THE WHOLE PLAZA', name: 'GRIND CITY', cost: 92, deck: 0x14161c, tape: 0x0a0c12, wheels: 0x36e0ff, metal: 0.35, glow: 0x0a1a22, st: { pop: 5, roll: 6 }, shape: { len: 0.84, halfW: 0.102, kick: 0.056, kickAt: 0.66, nose: 'point', tail: 'round', wheelR: 0.030, truckX: 0.255, graphic: 'skyline' } },
 ]
 
 // Slice 17 — the rest of the counter. Every slot opens with what the skater
