@@ -675,10 +675,19 @@ const GrindCityGame = () => {
         const sun = new THREE.DirectionalLight(0xfff3d6, 3.1)
         sun.position.set(-40, 55, 40)
         sun.castShadow = true
-        sun.shadow.bias = -0.002
+        // #8519 — the shadow camera was a loose ±60 box with the default
+        // near/far (0.5/500): a -0.002 bias over a 500-unit depth range is a
+        // full metre of slack toward the light, which erased every shadow from
+        // anything close to the ground — the whole park read as floating.
+        // Tighten the range to the park's own depth span and let normalBias
+        // (world-space, depth-range-independent) kill the acne instead.
+        sun.shadow.bias = 0
+        sun.shadow.normalBias = 0.05
+        sun.shadow.camera.near = 1; sun.shadow.camera.far = 200
         sun.shadow.mapSize.set(LITE ? 512 : 1024, LITE ? 512 : 1024)
         sun.shadow.camera.left = -60; sun.shadow.camera.right = 60
         sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60
+        sun.shadow.camera.updateProjectionMatrix()
         scene.add(sun)
         const hemi = new THREE.HemisphereLight(0xcfe2f5, 0x9a8f7a, 1.35)
         scene.add(hemi)

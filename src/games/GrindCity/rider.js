@@ -586,6 +586,16 @@ export function attachRider(rig, { ghost = false } = {}) {
         }
         const model = new THREE.Group()
         model.add(gltf.scene)
+        // #8519 — the body stands ON the ground: every GLB mesh casts and
+        // catches the sun's shadow, so the rider (on the deck, in the air, on
+        // a ramp or a rail) reads anchored to whatever is below instead of
+        // floating over a blank concrete plane. The ink shells stay
+        // shadowless — they are an outline, not a body (added below).
+        gltf.scene.traverse((o) => {
+            if (!o.isMesh) return
+            o.castShadow = true
+            o.receiveShadow = true
+        })
         // #7715 item 1 — the proportion pass: taller and slimmer than the
         // pack's chunky authoring, so the chase-distance silhouette reads as
         // a person (see RIDER_TALL/RIDER_SLIM above).

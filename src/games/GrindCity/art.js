@@ -3214,6 +3214,10 @@ function swapStreetProps(entries) {
             while (grp.children.length) grp.remove(grp.children[0])
             const clone = props[id].clone(true)
             clone.scale.setScalar(STREET_PROP_SCALE[id])
+            // #8519 — library props arrive with no shadow setup: the bench,
+            // bin and hydrant cast and catch like everything else on the
+            // street, so they sit ON the concrete instead of hovering over it.
+            clone.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             grp.add(clone)
         }
     })
@@ -3503,6 +3507,9 @@ export function buildCity(scene) {
                 head.position.y = 0.6
                 grp.add(m, head)
             }
+            // #8519 — the canal kit sits ON the quay: bollards, crates, barrels
+            // and moorings cast and catch, so the dressed edge reads placed.
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
         })
     }
@@ -3574,6 +3581,10 @@ export function buildCity(scene) {
                 }
                 grp.add(item)
             }
+            // #8519 — the quay's work clusters sit ON the strip: pallets, rope,
+            // reels and trolleys cast and catch like the rest of the furniture,
+            // so the waterfront reads dressed-and-placed, not floating.
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
         })
         QUAY_LAMPS.forEach((l) => {
