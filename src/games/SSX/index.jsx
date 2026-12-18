@@ -293,6 +293,11 @@ const SSXGame = () => {
         let gapFlash = 0, wasChute = false
         let crysFlash = 0, crysFlashCol = '#9beeff'   // #8544: the brush flashes the tier colour
         let poseOverride = null
+        // #8785: the tick the count->run transition happened on — the GO! banner's
+        // fade keys on this delta, not on g.heatT, because SHOWOFF never advances
+        // heatT (its clock is showoffLeft) and a heatT-keyed fade pinned GO! to
+        // mid-screen for the whole 90-second run.
+        let goStamp = -1
         const keys = new Set()
         // #844: the touch trick pad synthesises the same key codes the desktop
         // reads (KeyX grab, KeyZ flip, KeyC front-flip, KeyV invert) into the
@@ -1391,14 +1396,24 @@ const SSXGame = () => {
                 h.air.style.opacity = showAir ? '1' : '0'
             }
             if (h.count) {
+                // #8785: the banner's fade is paint-local. SHOWOFF never advances
+                // heatT, so the old `heatT < 45` branch never ran there and GO!
+                // stayed lit over the whole run; stamping the count->run tick
+                // gives every mode the same law.
                 if (g.phase === 'count' && !g.end) {
                     const n = Math.ceil(g.count / 60)
                     h.count.textContent = n > 0 ? String(n) : 'GO!'
                     h.count.style.opacity = '1'
-                } else if (g.phase === 'run' && g.heatT < 45) {
+                    goStamp = -1
+                } else if (g.phase === 'run') {
+                    if (goStamp < 0) goStamp = g.tick
+                    const dt = g.tick - goStamp
                     h.count.textContent = 'GO!'
-                    h.count.style.opacity = g.heatT < 28 ? '1' : '0'
-                } else h.count.style.opacity = '0'
+                    h.count.style.opacity = dt < 28 ? '1' : '0'
+                } else {
+                    goStamp = -1
+                    h.count.style.opacity = '0'
+                }
             }
             // #8002 item 5: the instructor's card fades on its own clock (4.2 s),
             // the way the pop does — no React churn per tick.
@@ -2018,7 +2033,7 @@ const SSXGame = () => {
                     <div ref={setHud('pop')} className="mt-2 text-xl font-black text-fuchsia-300 transition-opacity duration-300" style={{ opacity: 0, textShadow: '0 0 14px #f0f, 2px 2px 0 #000' }} />
                     <div ref={setHud('air')} className="mt-1 text-xs tracking-[0.35em] text-cyan-200 transition-opacity duration-150" style={{ opacity: 0 }}>A I R</div>
                 </div>
-                <div ref={setHud('count')} className="absolute top-[34%] left-1/2 -translate-x-1/2 text-8xl font-black italic text-yellow-300 transition-opacity duration-100" style={{ opacity: 0, textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #b0147a' }} />
+                <div ref={setHud('count')} data-hud="count" className="absolute top-[34%] left-1/2 -translate-x-1/2 text-8xl font-black italic text-yellow-300 transition-opacity duration-100" style={{ opacity: 0, textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #b0147a' }} />
                 {/* #8002 item 5: the instructor — the warmup's voice rides a
                     card of its own under the top band, where nothing else lives.
                     #8543: compact landscape GROWS the top band (three chips in
