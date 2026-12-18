@@ -288,7 +288,7 @@ function bossJumpThreat(gs, p, boss, horizon = 46) {
 // band plus slack; the same patrol speeds the drop-guard uses). It is a RANKING,
 // not a veto — 6a picks another cell, or waits the patrol out, instead of jumping
 // into the band. Grounded only: the airborne leg is #7395's commitment.
-function climbFlightThreat(gs, p, cx) {
+function climbFlightThreat(gs, p, cx, margin = 18) {
     if (!p.onGround) return false
     // Stall breaker — the filter is a PRICE, never a veto (#7607's own law). A
     // walker's band window is ~21 t of a continuous patrol, so on a deep cave
@@ -334,7 +334,11 @@ function climbFlightThreat(gs, p, cx) {
             if (wx <= lo) { wx = lo; wdir = 1 }
             else if (wx >= hi) { wx = hi; wdir = -1 }
             if (Math.abs(arc[k] - w.y) >= 13) continue // not in this walker's band
-            if (Math.abs(p.x + drift * k - wx) < 18) return true
+            // The caller prices its own band: 6a's ranking keeps the 18 px
+            // slack (#7607), the ceiling-climb veto (#8614) uses the sim's
+            // contact band — a false fire only delegates the tick, but the
+            // slack-band rejects were the L22 perturbation's cost.
+            if (Math.abs(p.x + drift * k - wx) < margin) return true
         }
     }
     return false
@@ -1611,23 +1615,55 @@ export function decide(gs, idx = 0) {
                     // death; a climb into the boss is.
                     const boss = gs.enemies.find((e) => e.kind === 'boss')
                     if (boss && climb.r < pr && bossJumpThreat(gs, p, boss)) return inp
-                    steer(gs, p, pr, pc, climb.r, climb.c, inp)
-                    // THE CLIMB HOP IS COMMITTED, NOT FLED (#8253). Measured
-                    // L24 t=710: this steer's LU left row 12 — and at t=711
-                    // the row-10 zenchan tripped the near filter MID-AIR
-                    // (dy 23, hypot 26), the dodge re-owned (seam 6's
-                    // onGround gate cannot protect a flight), and its
-                    // R-flee carried the pilot off row 12's right edge onto
-                    // the floor monsta — the census's whole death family.
-                    // The stamp arms the dodge's strip (above) for this
-                    // flight; the strip's two scopes — same level only, and
-                    // the flight must CLIMB — are each one measured loss
-                    // (L4's stale cross-level stamp, L8's floor-landing
-                    // dance). r0 is the commit row: the strip rolls the
-                    // no-input flight and holds only while the pilot lands
-                    // on a stand row ABOVE it.
-                    if (inp.up && p.onGround) gs._cj = { t: gs.levelT, lvl: gs.level, r0: pr }
-                    return inp
+                    // THE CLIMB'S WALKER BAND (#8614) — the walker costume of
+                    // the same law, and the measured L25 wall: the ceiling
+                    // climb's blind steer re-jumped col 4 through row 8's band
+                    // while zenchan#517 walked its cols 4-10 span into the
+                    // contact band (six byte-identical zenchan@2369 deaths,
+                    // dx 5.3 at contact). But the climb chases a bubble on the
+                    // 300-tick escape clock: HOLDING for the patrol window
+                    // loses the bubble to an angry escape (measured: the L14
+                    // zenchan@481 regression — the held pilot missed the pop,
+                    // the escape chained, the fall met the angry zenchan). The
+                    // honest price is the rollout below, not a hold: it steps
+                    // the REAL sim per candidate inside the deadline horizon,
+                    // so the fatal jump prices as the death it is and the
+                    // surviving candidates (walk, wait, pop from here) win —
+                    // the same instrument that owns the pop from the climb
+                    // row. Price the flight with 6a's own scan first (the
+                    // exact arc, the walked patrol, the span bounce, the
+                    // tongling charge); when it says threatened, fall through
+                    // instead of steering blind. The veto prices the sim's own
+                    // contact band (14) — the ranking keeps its 18 slack, a
+                    // false fire here only delegates the tick to the rollout.
+                    // The drift convention is the leg's own: in-column hops
+                    // have no drift, out-column hops drift toward the column.
+                    const inCol = Math.floor(p.x / CELL) === climb.c
+                    const threatened = climb.r < pr && p.onGround
+                        && climbFlightThreat(gs, p, inCol ? p.x : climb.c * CELL + HALF, 14)
+                    if (!threatened) {
+                        steer(gs, p, pr, pc, climb.r, climb.c, inp)
+                        // THE CLIMB HOP IS COMMITTED, NOT FLED (#8253). Measured
+                        // L24 t=710: this steer's LU left row 12 — and at t=711
+                        // the row-10 zenchan tripped the near filter MID-AIR
+                        // (dy 23, hypot 26), the dodge re-owned (seam 6's
+                        // onGround gate cannot protect a flight), and its
+                        // R-flee carried the pilot off row 12's right edge onto
+                        // the floor monsta — the census's whole death family.
+                        // The stamp arms the dodge's strip (above) for this
+                        // flight; the strip's two scopes — same level only, and
+                        // the flight must CLIMB — are each one measured loss
+                        // (L4's stale cross-level stamp, L8's floor-landing
+                        // dance). r0 is the commit row: the strip rolls the
+                        // no-input flight and holds only while the pilot lands
+                        // on a stand row ABOVE it.
+                        if (inp.up && p.onGround) gs._cj = { t: gs.levelT, lvl: gs.level, r0: pr }
+                        return inp
+                    }
+                    // threatened: the flight is priced — fall out of the !here
+                    // block to B) the hard pop; the rollout steps the real sim
+                    // inside the deadline horizon and prices the fatal jump as
+                    // the death it is.
                 }
                 // on the climb row already: the rollout below owns the hop —
                 // its {up,±} candidates drift toward the bubble and the REAL

@@ -906,7 +906,14 @@ console.log('pilot')
     // moves to L25 (zenchan@2369 ×6, the deep-cave frontier — the NEXT law,
     // out of scope here). >= 24 locks the new ceiling in: a run that stubs the
     // landing-time yield reverts to 23 clears and dies in this suite.
-    ok(r.levelsCleared >= 24, 'the fall landing prices itself (#8253)', `cleared=${r.levelsCleared} — the L24 monsta@1233 family is behind the run (C2324), the wall is L25 (zenchan@2369)`)
+    // #8614 then broke the zenchan wall: the ceiling climb's blind steer
+    // re-jumped through a calm walker's band (the t3-ceiling caller now
+    // prices the hop with climbFlightThreat and falls through to the priced
+    // pop rollout). The frontier is L25's clock now — blubba@11317 ×5, the
+    // escape cascade against the 8-enemy roster — and L22 pays one
+    // perturbation death (tongling@3857, an ungated blind rise on the
+    // diverged trajectory) before clearing on retry.
+    ok(r.levelsCleared >= 24, 'the fall landing prices itself (#8253)', `cleared=${r.levelsCleared} — the L24 monsta@1233 family is behind the run (C2324), the wall is L25 (blubba@11317 — the escape cascade; #8614 broke the zenchan@2369 wall)`)
     // The clock prices waiting (#7607): the hold-out stall is tactic-6's
     // mechanism — the pilot shadows a walker's column while the fire window
     // never opens and the cave falls silent (the measured wall: L7 held the
@@ -946,7 +953,10 @@ console.log('pilot')
     // L22 lt=767 at hd=88.5); the seam-2 stub fires zero times — the stub run
     // compensates to the same 23 clears on a DIFFERENT trajectory (score
     // 214350 vs 211300), so the ceiling alone cannot price this seam and the
-    // activation pin can.
+    // activation pin can. #8614 diverged the trajectory from L8 on (the
+    // ceiling-climb veto fires there), so the pre-fix fires no longer exist:
+    // the post-fix census fires once (L23 lt=382 at hd=49.6); the stub still
+    // fires zero and still dies here.
     let seamFires = 0
     const gs = makeGame(0)
     for (const inp of r.script) {
@@ -992,7 +1002,11 @@ console.log('pilot')
     // left) is the walker-cave max. The bound stays ten prices (6000t): it sits
     // between the measured clean max (2557t) and the old law's 7174t (L21),
     // and the run is seed-0 deterministic, so the split is exact, not sampled.
-    ok(gapMax <= 6000, 'the clock prices waiting — no walker-cave attempt holds silent past ten prices while the roster lives (#7607)', `maxSilence=${gapMax}t (price=${CFG.stallTicks}t, bound=6000t ten prices; clean max 2557 L22, old-law 7174 L21)`)
+    // #8614 moved the L22 max again — 1131t, the perturbation death the
+    // ceiling-climb veto left on the diverged trajectory — still far inside
+    // the bound; the mutant (stall breaker neutered) holds silent past ten
+    // prices and crosses it.
+    ok(gapMax <= 6000, 'the clock prices waiting — no walker-cave attempt holds silent past ten prices while the roster lives (#7607)', `maxSilence=${gapMax}t (price=${CFG.stallTicks}t, bound=6000t ten prices; clean max 1131 L22 post-#8614 — was 2557 pre-#8614, old-law 7174 L21)`)
     // #7607 stage 4 — THE HUNTER'S FALL PRICES ITS LANDING. The L23 engage
     // wall: the spawn column has no platform below it, the straight drop fell
     // past the empty door shelf onto the fully-patrolled floor, and the hot
@@ -1017,18 +1031,24 @@ console.log('pilot')
     // replay above. Measured: the real planner fires twice (L22 lt=340 at
     // hd=97.8, L22 lt=767 at hd=88.5); the seam-2 stub fires zero times and
     // dies here.
-    ok(seamFires >= 1, 'the answered convergence fires at the hot hunter (#7607 stage 6 seam 2)', `seam-2 fires in the census = ${seamFires} (measured 2: L22 lt=340 hd=97.8, L22 lt=767 hd=88.5; the stub fires 0)`)
+    ok(seamFires >= 1, 'the answered convergence fires at the hot hunter (#7607 stage 6 seam 2)', `seam-2 fires in the census = ${seamFires} (post-#8614 trajectory: measured 1, L23 lt=382 hd=49.6; pre-fix was 2 on L22, the stub fires 0)`)
     ok(ledger === r.gs.score, 'the run score equals its event ledger', `${ledger} vs ${r.gs.score}`)
     // #7315 tripwire (was: 3 + every 1up, "the cap never binds" — true only
     // while the run peaked at 4 lives). The 169k run earns 8 onesUps and the
-    // maxLives=6 cap eats 3 of them; deaths are exactly the lives played:
-    // 3 + the 5 the cap lets through, ending at 0 lives. The tracking replays
-    // the sim's own rule (addScore: min(maxLives, lives+1), killPlayer
-    // decrements before the death event). A counter that under- or over-counts
-    // fails here even where a slack pin would pass.
-    ok(r.gs.end === 'over' && deaths === r.deaths && r.deaths === 3 + eff && lives === 0,
-        'deaths equal the lives played: 3 + every 1up the cap lets through',
-        `deaths=${r.deaths} 1ups=${onesUps} effective=${eff} capped=${wasted} end=${r.gs.end}`)
+    // maxLives=6 cap eats 3 of them; deaths are exactly the lives played.
+    // #8614 recalibration: "ending at 0 lives" was the OLD wall's premise —
+    // the budget exhausted the lives against zenchan@2369. The ceiling climb
+    // now prices its walker band, the pilot breaks that wall, and the budget
+    // expires mid-attempt with lives in hand — so the identity generalizes:
+    // lives played = 3 + every effective 1up, deaths = lives played minus the
+    // lives still alive. Measured: 13 onesUps, the cap eats 9, eff=7,
+    // deaths=6, alive=4 (6 === 3 + 7 - 4, end=null). The tracking replays the
+    // sim's own rule (addScore: min(maxLives, lives+1), killPlayer decrements
+    // before the death event); a counter that under- or over-counts fails here
+    // even where a slack pin would pass.
+    ok(deaths === r.deaths && r.deaths === 3 + eff - lives && lives >= 0,
+        'deaths equal the lives played: 3 + every 1up the cap lets through, minus the life still alive',
+        `deaths=${r.deaths} 1ups=${onesUps} effective=${eff} capped=${wasted} alive=${lives} end=${r.gs.end}`)
     // #7315 non-vacuity: the deep caves are cleared BY the hunt, not around
     // it — floaters whose sweep band is above every ground-fire window are
     // trapped mid-air. The old pilot trapped ~none past cave 4 (it stalled
@@ -1419,7 +1439,7 @@ if (process.argv.includes('--mutate')) {
         ['monsta never switches (#7605)', SIM, 'hunting = ((gs.levelT + e.phase) % (2 * CFG.monstaSwitch)) < CFG.monstaSwitch', 'hunting = false'],
         ['monsta outruns the fairness band (#7605)', SIM, 'monstaSpd: 1.2,', 'monstaSpd: 2.05,'],
         ['the clock never prices waiting (#7607)', PLANNER, '&& gs.levelT - gs.progressT >= CFG.stallTicks) {', '&& gs.levelT - gs.progressT >= 1e9) {'],
-        ['the climb never prices its flight (#7607)', PLANNER, 'function climbFlightThreat(gs, p, cx) {', 'function climbFlightThreat(gs, p, cx) { return false'],
+        ['the climb never prices its flight (#7607)', PLANNER, 'function climbFlightThreat(gs, p, cx, margin = 18) {', 'function climbFlightThreat(gs, p, cx, margin = 18) { return false'],
         ['the fall never prices its landing (#7607)', PLANNER, 'if (!p.onGround && hotThreat) {', 'if (!p.onGround && hotThreat && false) {'],
         ['the convergence is never answered (#7607)', PLANNER, 'if (slotFree && p.onGround && hd >= 16 && hd < 130 && Math.abs(hunter.y - p.y) < 14', 'if (slotFree && p.onGround && hd >= 16 && hd < 130 && Math.abs(hunter.y - p.y) < 14 && false'],
         ['the pop never owns the dodge (#7607)', PLANNER, '            dodgeYields = true', '            dodgeYields = false'],

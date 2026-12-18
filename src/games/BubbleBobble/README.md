@@ -450,6 +450,41 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
     `levelsCleared >= 24`, bobcheck **PASS 134**). The wall moves to **L25**
     (zenchan@2369 ×6 — the deep-cave frontier, the next law);
     `scripts/probe-bbcensus.mjs` is the instrument that measures it.
+    **Stage 10 broke the zenchan wall** (#8614) — the wall stage 9 named, and
+    the six byte-identical **zenchan@2369t** deaths were one unpriced climb:
+    tactic 3's ceiling-reach branch (a trapped bubble parked above jump reach)
+    routed the pilot to the nearest stand cell and `steer()`'s climb leg
+    re-jumped col 4 straight up through row 8's band while calm zenchan#517
+    walked its cols 4–10 span into the contact band (dx 5.3 at death — the
+    ring-buffer probe's reading, pilot (69.7,148.2) vs zenchan (75.0,136.0)).
+    Every other climb in the planner prices its flight — 6a ranks with
+    `climbFlightThreat`, the hunt gate has a walker box, the pop rollout steps
+    the real sim — but this leg carried only the boss gate. The design arc
+    was measured, not guessed: a broad HOLD gate on both steer legs broke L2's
+    door-jump sibling and then perturbed the census into new walls (the margin
+    grid moved the wall to L6/L14/L16 — a hold burns the 300t bubble deadline:
+    the held pilot misses the pop, the escape chains angry); the narrow
+    single-caller hold regressed L14 the same way. The shipped law is the
+    fall-through: when the climb's flight is threatened, the branch delegates
+    the tick to the priced pop rollout below, which steps the REAL sim inside
+    the deadline horizon — the fatal jump prices as the death it is and the
+    surviving candidates (walk, wait, pop from here) win. The veto prices the
+    sim's own contact band (14px — the ranking keeps its 18px slack, and a
+    false fire here only delegates the tick), and the drift convention is the
+    leg's own: in-column hops have no drift. Margin sweep on the census:
+    12 → L22 wall, **13/14 → 24 clears**, 15/16 → L22 wall; **14** ships (the
+    measured frontier, the sim's own band). Measured on seed 0: **24 clears /
+    6 deaths**, score **270650** (was 229900) — the pilot survives 2369t and
+    the fight moves to the clock; the deaths change family, not count
+    (tongling@3857 ×1 — one ungated blind rise on the diverged trajectory,
+    cleared on retry — plus blubba@11317 ×5). The wall is **L25's clock** now
+    (the escape cascade against the 8-enemy roster — the next law), and the
+    pins recalibrated with it: the lives ledger generalizes to
+    `deaths === 3 + effective − lives` (the run now SURVIVES the wall — the
+    budget expires mid-attempt with lives in hand), the walker-cave silence
+    max is 1131t, the seam-2 activation fires once (L23 lt=382 hd=49.6), and
+    the `climbFlightThreat` mutant anchor carries the margin parameter.
+    bobcheck **PASS 134**.
 3. Caves 1–20 are hand-authored rooms (cave 1 the arcade's round-1 cave;
    caves 2–10 the first authored slice, #7378 bullet 3 — signature layouts:
    the throne, the cross beam, the staggered climb, the bridge, the twin
