@@ -3435,10 +3435,20 @@ export function buildCity(scene) {
     // dome's horizon sits above that line — without a floor, towers and traffic
     // float. A square frame butting exactly onto the park's edge (same plane,
     // shared border line, no overlap to z-fight) carries everything outward.
-    const F = 180, H = 52
+    // #8727 — THE FRAME BUTTS THE PARK'S TRUE EDGE: the inner ring was the
+    // plaza's ±52 square, but #8161 grew the park mesh east to MESH_EAST (and
+    // #8727 to the commons' 196) — so the floor plate sat AT y=0 OVER every
+    // east vertex: the district and quarry "worked" only by luck (tan plate
+    // over tan concrete) while their bowls stayed lidded, and the commons'
+    // green pour z-fought the plate into tan blotches. The hole is now the
+    // park mesh's own footprint rectangle (-RANGE..MESH_EAST, ±RANGE): the
+    // drawn ground IS the ridden ground, the law #8161 wrote and the plate
+    // silently broke. The outer ring's east edge moves out with it (the band
+    // still wraps the hole); west/north/south are byte-identical.
+    const F = 180, OX = MESH_EAST + 64
     const fv = new Float32Array([
-        -F, 0, -F, F, 0, -F, F, 0, F, -F, 0, F,   // outer ring (CCW seen from +y)
-        -H, 0, -H, H, 0, -H, H, 0, H, -H, 0, H,    // inner ring = the park's edge
+        -F, 0, -F, OX, 0, -F, OX, 0, F, -F, 0, F,   // outer ring (CCW seen from +y)
+        -RANGE, 0, -RANGE, MESH_EAST, 0, -RANGE, MESH_EAST, 0, RANGE, -RANGE, 0, RANGE,   // inner ring = the park's edge
     ])
     const fi = [0, 5, 1, 0, 4, 5, 1, 6, 2, 1, 5, 6, 2, 7, 3, 2, 6, 7, 3, 4, 0, 3, 7, 4]
     // #8519 — the frame winds UP (the old order wound it DOWN: from above every
