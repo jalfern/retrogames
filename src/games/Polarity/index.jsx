@@ -21,6 +21,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { W, H, CFG, L, makeGame, step, stateHash } from './sim.js'
+import { dartHull } from './hulls.js'
 import { plan, policy } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -174,32 +175,50 @@ const PolarityGame = () => {
             L: { base: '#cfeaff', lit: '#e6f7ff', shade: '#7fb0d6', glow: '#9fe8ff', canopy: '#ffffff', deep: '#5d8ab0', rim: '#ffffff' },
             D: { base: '#d878ff', lit: '#eeaeff', shade: '#a04fc9', glow: '#e879ff', canopy: '#ffd9ff', deep: '#7c3a9e', rim: '#ffd9ff' },
         }
+        // #8613: the two poles used to share this one delta — shape carried no
+        // information, so at distance the fleet was a colour mix. The outline,
+        // facet split, rim, canopy and plume now come from hulls.js, the same
+        // geometry the footprint gate rasterises: light keeps the tall delta,
+        // dark is a wide low manta, so the formation reads by SHAPE first and
+        // colour confirms. Same clock, same families, same hitboxes (the sim
+        // never sees the painter).
         const drawDart = (x, y, c, f) => {
             const P = FACET[c]
-            const w = 6 + (f % 16 < 8 ? 0 : 1) // two-frame wing spread
-            // #6631: body shading gradient — each facet runs from its lit tone at
-            // the notch to the deep tone at the wingtip instead of one flat fill
-            // (ART.md bar 3), so the hull reads as a shaded body, not paper cut.
-            const gShade = ctx.createLinearGradient(x, y - 2, x + w, y - 6)
+            const H2 = dartHull(c, f)
+            const trace = (pts, close = true) => {
+                ctx.beginPath()
+                for (let i = 0; i < pts.length; i++) {
+                    const [px, py] = pts[i]
+                    if (i) ctx.lineTo(x + px, y + py); else ctx.moveTo(x + px, y + py)
+                }
+                if (close) ctx.closePath()
+            }
+            // #6631: body shading gradient — each facet runs from its lit tone
+            // to the deep tone instead of one flat fill (ART.md bar 3), so the
+            // hull reads as a shaded body, not paper cut. Endpoints per hull.
+            const gShade = ctx.createLinearGradient(x + H2.gShade[0][0], y + H2.gShade[0][1], x + H2.gShade[1][0], y + H2.gShade[1][1])
             gShade.addColorStop(0, P.shade); gShade.addColorStop(1, P.deep)
-            const gLit = ctx.createLinearGradient(x, y - 2, x - w, y - 6)
+            const gLit = ctx.createLinearGradient(x + H2.gLit[0][0], y + H2.gLit[0][1], x + H2.gLit[1][0], y + H2.gLit[1][1])
             gLit.addColorStop(0, P.lit); gLit.addColorStop(1, P.shade)
             ctx.fillStyle = P.base
-            ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x + w, y - 6); ctx.lineTo(x, y - 2); ctx.lineTo(x - w, y - 6); ctx.closePath(); ctx.fill()
-            ctx.fillStyle = gShade // shadow half: nose-to-notch on the right wing
-            ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x + w, y - 6); ctx.lineTo(x, y - 2); ctx.closePath(); ctx.fill()
-            ctx.fillStyle = gLit // lit half: the left wing catches the light
-            ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x, y - 2); ctx.lineTo(x - w, y - 6); ctx.closePath(); ctx.fill()
-            // rim light: the two leading edges (wingtip-to-nose) catch a 1px specular
+            trace(H2.outline); ctx.fill()
+            ctx.fillStyle = gShade // shadow half: the right facet
+            trace(H2.shadeHalf); ctx.fill()
+            ctx.fillStyle = gLit // lit half: the left facet catches the light
+            trace(H2.litHalf); ctx.fill()
+            // rim light: the leading edges catch a 1px specular
             ctx.strokeStyle = P.rim; ctx.lineWidth = 1; ctx.globalAlpha = 0.85
-            ctx.beginPath(); ctx.moveTo(x - w, y - 6); ctx.lineTo(x, y + 8); ctx.lineTo(x + w, y - 6); ctx.stroke()
+            trace(H2.rim, false); ctx.stroke()
             ctx.globalAlpha = 1
+            const [cx, cy, cw, ch] = H2.canopy
             ctx.fillStyle = f % 14 < 7 ? P.canopy : P.shade // canopy pulse, two frames
-            ctx.fillRect(x - 1, y - 4, 2, 3)
+            ctx.fillRect(x + cx, y + cy, cw, ch)
+            const [gx, gy] = H2.glint
             ctx.fillStyle = '#ffffff' // cockpit glint: specular pixel on the canopy corner
-            ctx.fillRect(x - 1, y - 4, 1, 1)
-            ctx.fillStyle = f % 12 < 6 ? P.glow : P.base // engine glow trails above the notch
-            ctx.fillRect(x - 1, y - 8, 2, 2)
+            ctx.fillRect(x + gx, y + gy, 1, 1)
+            const [px, py, pw, ph] = H2.plume
+            ctx.fillStyle = f % 12 < 6 ? P.glow : P.base // engine glow trails the tail
+            ctx.fillRect(x + px, y + py, pw, ph)
         }
         const drawWeaver = (x, y, c, f) => {
             const P = FACET[c]
