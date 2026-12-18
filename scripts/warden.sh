@@ -251,16 +251,26 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
     # override that short-circuited the comment record) keeps generating
     # tokens the KeepAlive tap mirrors. Tap growth AFTER the exit line holds
     # the kick; a cleanly finished session's last gasp predates its exit
-    # line, so turnaround pays no tax (#3419's law). Caps inside
-    # slotlive.mjs keep the guard self-terminating; a missing lib fail-opens.
+    # line, so turnaround pays no tax (#3419's law). The hold is ALSO
+    # bounded from the exit line (#8724, 2026-12-18): continuous post-exit
+    # writes (the session's own wrap mirroring, keepalives, a long-tail
+    # worker) refreshed the old rolling cap and pinned slot a ~5 h with
+    # every session long dead — the cap inside slotlive.mjs now measures
+    # from the exit line whatever the tap does. A missing lib fail-opens;
+    # the skip-kick log names what the witness saw ($SLOT_LIVE_SEES).
     SLV="$LOG_DIR/slotlive.mjs"
     git -C "$REPO" show origin/main:scripts/lib/slotlive.mjs > "$SLV" 2>/dev/null \
         || cp "$REPO/scripts/lib/slotlive.mjs" "$SLV" 2>/dev/null || true
     slot_live() {  # $1 = pgrep pattern for the session, $2 = its session log,
                    # $3 = the slot's tap stream log (#7903; optional — a missing
-                   # file or empty arg is no witness, fail-open)
+                   # file or empty arg is no witness, fail-open).
+                   # #8724: the verdict's evidence (`LIVE <why> <ages>`) rides
+                   # in $SLOT_LIVE_SEES — the skip-kick logs say what the
+                   # witness saw instead of discarding it.
+        SLOT_LIVE_SEES=""
         [[ -s "$SLV" ]] || return 1
-        [[ "$(node "$SLV" --pat "$1" --log "$2" --stream "${3:-}" 2>/dev/null | tail -1)" == LIVE* ]]
+        SLOT_LIVE_SEES="$(node "$SLV" --pat "$1" --log "$2" --stream "${3:-}" 2>/dev/null | tail -1)"
+        [[ "$SLOT_LIVE_SEES" == LIVE* ]]
     }
 
     # ---- 1e. ORPHAN WITNESS (#6163) -----------------------------------------
@@ -980,7 +990,7 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         # hosts — ask the slot's OWN liveness (pid / fresh mutant stamp on its
         # worktree / recent session-log write) before spawning a second driver.
         if slot_live "$spat" "$slog" "$sstream"; then
-            log "#$n: slot $s skip-kick — session live beyond pgrep/port (#3419, tap witness #7903)"
+            log "#$n: slot $s skip-kick — session live beyond pgrep/port (#3419, tap witness #7903) — saw ${SLOT_LIVE_SEES:-LIVE}"
             ACTIONS+=("slot-alive:$s")
             return 0
         fi
@@ -1278,7 +1288,7 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
             # #3419: never-dry respects the same session witnesses as kick_lane
             # — a slot quiet only because it is mid-sweep must not be re-kicked.
             if slot_live "$(lane_get "$nd_slot" PAT)" "$LOG_DIR/$(lane_get "$nd_slot" LOG)" "$LOG_DIR/$(lane_get "$nd_slot" STREAM)"; then
-                log "never-dry: slot $nd_slot skip-kick — session live (#3419)"
+                log "never-dry: slot $nd_slot skip-kick — session live (#3419) — saw ${SLOT_LIVE_SEES:-LIVE}"
                 ACTIONS+=("slot-alive:$nd_slot")
                 continue
             fi

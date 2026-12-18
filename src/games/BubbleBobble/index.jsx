@@ -489,17 +489,31 @@ const Bob = () => {
                 return
             }
             if (e.snail) {
+                // #8737: the angry read was missing here — every other kind
+                // flashes a lighter body tone while angry (blinkA), the snail
+                // drew the same green head calm or hot, so a freed snail was
+                // indistinguishable from a calm one. Head + antenna now flash
+                // the hotter tone and a small anger spark rides above the
+                // shell, so the freed snail reads dangerous at a glance.
+                const headC = blinkA ? '#eaffb0' : '#8fe07f'
                 ctx.fillStyle = '#5a4a1e'
                 ctx.beginPath(); ctx.arc(e.x, e.y, 8, 0, Math.PI * 2); ctx.fill()
-                ctx.fillStyle = '#e0c878'
+                ctx.fillStyle = blinkA ? '#f2dfa0' : '#e0c878'
                 ctx.beginPath(); ctx.arc(e.x, e.y, 7, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#a8842f'
                 ctx.beginPath(); ctx.arc(e.x + 1, e.y, 4, 0, Math.PI * 2); ctx.fill()
-                ctx.fillStyle = '#8fe07f'
+                ctx.fillStyle = headC
                 ctx.fillRect(e.x + e.dir * 6 - 2, e.y + 2, 4, 4)
                 ctx.fillStyle = '#0b0b1c'
                 ctx.fillRect(e.x + e.dir * 6, e.y + 3, 1.4, 1.4)
-                ctx.strokeStyle = '#8fe07f'; ctx.beginPath(); ctx.moveTo(e.x + e.dir * 6, e.y + 1); ctx.lineTo(e.x + e.dir * 8, e.y - 3); ctx.stroke()
+                ctx.strokeStyle = headC; ctx.beginPath(); ctx.moveTo(e.x + e.dir * 6, e.y + 1); ctx.lineTo(e.x + e.dir * 8, e.y - 3); ctx.stroke()
+                if (e.angry) {
+                    ctx.fillStyle = '#ff6f4f'
+                    ctx.globalAlpha = 0.55 + 0.45 * ((gs.tick >> 3) % 2)
+                    ctx.fillRect(e.x - 1, e.y - 16, 2, 4)
+                    ctx.fillRect(e.x - 1, e.y - 10.5, 2, 1.6)
+                    ctx.globalAlpha = 1
+                }
                 return
             }
             if (e.kind === 'pulppul') {
@@ -613,6 +627,64 @@ const Bob = () => {
                     ctx.strokeStyle = `rgba(255,255,255,${(18 - flashT) / 18})`
                     ctx.beginPath(); ctx.arc(e.x, e.y, 11, 0, Math.PI * 2); ctx.stroke()
                 }
+                return
+            }
+            if (e.kind === 'gouyu') {
+                // the water-fish homage (#8713): the walker the water never
+                // slows. Teal body over a gold belly, a tail fin trailing the
+                // walk direction, fin feet instead of the waddle — and in a
+                // wet cave it is the one enemy that keeps its full patrol.
+                const stepF = Math.floor(gs.tick / 6 + e.id) % 2
+                const bobY = Math.sin(gs.tick / 6 + e.id) * 0.6
+                // #8737 audit: the wet-cave twist has to read without the
+                // README. In the shallows the gouyu keeps its full 0.55
+                // patrol while every other walker snails to 0.3 — but a
+                // still frame only shows "shell-less", not "doesn't slow".
+                // The wake shimmer is the honest motion tell: cut streaks
+                // trailing past the fin tip and a foam flick kicked up
+                // behind the back — the water the snails snag on that this
+                // one slices. Draw-only; the law never moves. Streaks ride
+                // beyond dx 12 (the fin reaches e.x±12) so the fish's own
+                // body never paints over them.
+                if (gs.lv.water && e.y + 8 > H - CELL) {
+                    const wk = (gs.tick >> 2) % 4
+                    ctx.fillStyle = '#e8f8ff'
+                    ctx.globalAlpha = 0.85
+                    ctx.fillRect(e.x - e.dir * (14 + wk), e.y + 4.6, 4.5, 1.3)
+                    ctx.globalAlpha = 0.75
+                    ctx.fillRect(e.x - e.dir * (19 + ((wk + 2) % 4)), e.y + 1.6, 3, 1.1)
+                    ctx.globalAlpha = 0.8
+                    ctx.fillRect(e.x - e.dir * (9 + wk), e.y - 4.4 - (wk % 2), 1.4, 1.4)
+                    ctx.globalAlpha = 1
+                }
+                ctx.fillStyle = '#0e4a44'
+                ctx.beginPath()
+                ctx.moveTo(e.x - e.dir * 6, e.y + 1 + bobY * 0.4)
+                ctx.lineTo(e.x - e.dir * 12, e.y - 3.4 + bobY * 0.4)
+                ctx.lineTo(e.x - e.dir * 11.4, e.y + 4.6 + bobY * 0.4)
+                ctx.closePath(); ctx.fill()
+                ctx.fillStyle = '#0e4a44'
+                ctx.beginPath(); ctx.ellipse(e.x, e.y + 2.6 + bobY * 0.4, 7.6, 6, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = blinkA ? '#7fe8d8' : '#2fa89a'
+                ctx.beginPath(); ctx.ellipse(e.x, e.y + 2.6 + bobY * 0.4, 6.6, 5, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = blinkA ? '#ffe9a0' : '#e8c85f'
+                ctx.beginPath(); ctx.ellipse(e.x, e.y + 4.6 + bobY * 0.4, 4.4, 2.8, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = blinkA ? '#7fe8d8' : '#2fa89a'
+                ctx.beginPath()
+                ctx.moveTo(e.x - 3, e.y - 2 + bobY)
+                ctx.lineTo(e.x, e.y - 7.4 + bobY)
+                ctx.lineTo(e.x + 3, e.y - 2 + bobY)
+                ctx.closePath(); ctx.fill()
+                ctx.fillStyle = '#0e4a44'
+                ctx.fillRect(e.x - 4.4 + (stepF ? 0.8 : 0), e.y + 6.2 - (stepF ? 0.8 : 0), 3, 1.8)
+                ctx.fillRect(e.x + 1.4 - (stepF ? 0 : 0.8), e.y + 6.2 - (stepF ? 0 : 0.8), 3, 1.8)
+                ctx.fillStyle = '#fff'
+                ctx.beginPath(); ctx.arc(e.x - 2.4, e.y - 1.6 + bobY, 2.3, 0, Math.PI * 2); ctx.arc(e.x + 2.4, e.y - 1.6 + bobY, 2.3, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = '#0b0b1c'
+                ctx.fillRect(e.x - 2.8 + (e.dir > 0 ? 0.8 : -0.4), e.y - 2.2 + bobY, 1.3, 1.6)
+                ctx.fillRect(e.x + 1.6 + (e.dir > 0 ? 0.8 : -0.4), e.y - 2.2 + bobY, 1.3, 1.6)
+                ctx.strokeStyle = '#0b0b1c'
+                ctx.beginPath(); ctx.moveTo(e.x - 1.6, e.y + 2.4 + bobY); ctx.lineTo(e.x + 1.6, e.y + 2.4 + bobY); ctx.stroke()
                 return
             }
             ctx.fillStyle = '#165c32'

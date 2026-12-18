@@ -9,7 +9,8 @@
 //   - an un-popped trap releases the enemy ANGRY after ESCAPE ticks and the
 //     chain resets; max-size bubbles block walking; small ones pass through.
 //   - letter bubbles carry E,X,T,E,N,D in order; all six = EXTEND = 1UP.
-//   - water turns walkers into snails (slow, still deadly, still trappable);
+//   - water turns walkers into snails (slow, still deadly, still trappable) —
+//     every kind but the gouyu, the water-fish homage that never slows (#8713);
 //     blowing a bubble in the water makes it rise.
 //   - chain 4..7 drops a transform (red fire / cyan double / green speed /
 //     pink long); chain 9+ drops LIGHTNING, which zaps every free enemy on
@@ -508,7 +509,13 @@ function updateEnemies(gs) {
             // walker / snail
             const waterTop = gs.lv.water ? H - CELL : H + 1
             const wasSnail = e.snail
-            e.snail = e.kind !== 'pulppul' && e.y + 8 > waterTop
+            // The gouyu (#8713) is the snail rule's one named exception: the
+            // water-fish homage walks the shallows at its full patrol speed
+            // while every other walker wears the shell. Its 0.55 is the
+            // ternary default at every planner projection site, so the
+            // exception needs no planner edit — and it carries no charge, no
+            // hunt and no pause, the three shapes #7738 proved are walls.
+            e.snail = e.kind !== 'pulppul' && e.kind !== 'gouyu' && e.y + 8 > waterTop
             if (!wasSnail && e.snail) gs.events.push({ type: 'snail', id: e.id })
             // Monsta's switch (#7605): cold patrols, hot closes on the
             // player's column — still span-bound (walkers are pinned to

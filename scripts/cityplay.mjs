@@ -153,15 +153,18 @@ for (const [gx, gy] of blues) {
 }
 r.check(`the river wears wave texture (${rippleOK}/${blues.length} tiles show ≥3 tones)`, blues.length >= 4 && rippleOK === blues.length)
 r.check(`no two water tiles are twins (${blueSigs.size}/${blues.length} distinct signatures)`, blueSigs.size >= Math.max(2, blues.length - 2))
-// stroke language (#3889): one 1px darker seam on every tile — one voice for
-// the whole frame, the same 1px register the cursor strokes in. The canvas is
-// the only witness; the check fails on a missing seam. One evaluate per cell —
-// the sim is live, so the state and the pixels are sampled atomically and a
-// cell that changed under us is skipped, never mis-graded. The bands below are
-// clean on every cell but the one the cursor strokes plus the two cells its
-// toolname text can reach (skipped just below — never mis-graded). The seam is
-// darker than the interior by (1 - alpha), so a missing seam reads as a ratio
-// of 1.0, a present one as ~0.70.
+// stroke language (#3889, re-ruled by #8719): the 1px darker seam now lives
+// ONLY on built cells — bare terrain (turf, river, rock) is seamless like the
+// 1989 map, the river keeps its own #6046 wet banks, and the built grid keeps
+// the one-pixel plot language. BOTH halves are graded in pixels: a bare cell
+// whose seam column reads dark is the graph paper coming back, and a built
+// cell missing its seam lost the plot line. One evaluate per cell — the sim is
+// live, so the state and the pixels are sampled atomically and a cell that
+// changed under us is skipped, never mis-graded. The bands below are clean on
+// every cell but the one the cursor strokes plus the two cells its toolname
+// text can reach (skipped just below — never mis-graded). The seam is darker
+// than the interior by (1 - alpha), so a present one reads ~0.70, an absent
+// one ~1.0 — the seam band is <= 0.85, the no-seam band >= 0.93.
 const seamPx = (gx, gy) => page.evaluate(([x, y]) => {
     const c = window.__scTest && window.__scTest.probe().cellAt(x, y)
     const cv = document.querySelector('canvas[data-sc-stage]')
@@ -184,18 +187,49 @@ if (cur.y > 0) {
     seamSkip.add(`${cur.x},${cur.y - 1}`)
     seamSkip.add(`${cur.x + 1},${cur.y - 1}`)
 }
-let seamOK = 0
-let seamChecked = 0
-const seamFail = []
+// the bare side: turf and OPEN water must stay seamless — a dark seam column
+// here is the graph paper coming back (#8719). Shore water is skipped, never
+// mis-graded: a west bank wears the #6046 wet seam right on the sampled
+// column, and the bank line is the river's own language, not the grid's.
+let bareOK = 0
+let bareChecked = 0
+const bareFail = []
 for (const [gx, gy] of [...greens, ...blues]) {
     if (seamSkip.has(`${gx},${gy}`)) continue
     const sp = await seamPx(gx, gy)
     if (!sp || sp.torn || sp.t === undefined) continue
+    if (sp.t === 1 && gx > 0) {
+        const w = await cellAt(gx - 1, gy)
+        if (w && w.t !== 1) continue
+    }
+    bareChecked++
+    if (sp.top >= sp.inner * 0.93) bareOK++
+    else bareFail.push(`(${gx},${gy}) ${sp.top.toFixed(1)}/${sp.inner.toFixed(1)}`)
+}
+r.check(`bare terrain is seamless — turf and open water wear no grid (#8719) (${bareOK}/${bareChecked})`, bareChecked >= 4 && bareOK === bareChecked, bareFail.length ? `grid seam came back at ${bareFail.join(', ')}` : '')
+// the built side: every built cell on the map still wears its seam — the
+// plots keep the one-pixel line. SMOKESTACK starts all-terrain, so the road
+// laid in check 3 is the witness; anything the sim grows joins it.
+const built = await page.evaluate(() => {
+    const out = []
+    for (let y = 0; y < 16 && out.length < 8; y++) for (let x = 0; x < 24 && out.length < 8; x++) {
+        const c = window.__scTest.probe().cellAt(x, y)
+        if (c && c.t >= 3 && !(c.scar > 0) && !c.burn) out.push([x, y])
+    }
+    return out
+})
+let seamOK = 0
+let seamChecked = 0
+const seamFail = []
+for (const [gx, gy] of built) {
+    if (seamSkip.has(`${gx},${gy}`)) continue
+    const sp = await seamPx(gx, gy)
+    if (!sp || sp.torn || sp.t === undefined || sp.t < 3) continue
     seamChecked++
     if (sp.top <= sp.inner * 0.85) seamOK++
     else seamFail.push(`(${gx},${gy}) ${sp.top.toFixed(1)}/${sp.inner.toFixed(1)}`)
 }
-r.check(`one stroke language — every tile carries a 1px darker seam (${seamOK}/${seamChecked})`, seamChecked >= 4 && seamOK === seamChecked, seamFail.length ? `missing at ${seamFail.join(', ')}` : '')
+r.check(`built cells keep the seam — plots still wear their 1px line (${seamOK}/${seamChecked})`, seamChecked >= 1 && seamOK === seamChecked, seamFail.length ? `missing at ${seamFail.join(', ')}` : '')
 if (greens.length) {
     const [gx, gy] = greens[0]
     const g0 = await tileSig(gx, gy)

@@ -817,6 +817,36 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   untouched — the gentleness is the Stage 1's, not the ring's; the tuned rng
   streams are byte-identical (authored y only, the turret's x draw unchanged).
 
+- **OPEN — the rotate card never yields to a live run: a portrait pilot taps to
+  start and flies blind under it (scout, SCOUT R-TYPE #7294, slot e):** on a
+  390x844 phone the cabinet's 320x224 letterboxes to a band, and the ROTATE YOUR
+  PHONE card (#1147) covers that band whole; the shell's universal tap-to-start
+  law starts the run under the unanswered card, and the card is click-through by
+  law (#1673), so the pilot's taps fly the ship while the card hides the field —
+  the scout's phone leg played its whole opening blind until the small PLAY IN
+  PORTRAIT button was found and tapped. The card asks before play and should
+  answer itself to the first tap-through: a tap that reaches the game is a tap
+  that chose play over rotation — and the answer must be recorded from mount,
+  because the card's wide-canvas scan rides a 500ms interval and can land AFTER
+  the first tap on a cold boot. Rotation still clears it on its own; the button
+  stays. Filed #8732, built in-session: the card answers itself to the first
+  tap-through (a mount-time pointerdown listener), and rtypecheck gained the
+  three laws — the card stands over the attract face, the one tap starts the
+  run AND clears it, and the tap that beats the scan still answers it.
+- **OPEN — a burned seat one goes silent: the wing carries the stage and the
+  frame never says so (scout, SCOUT R-TYPE #7294, slot e):** every other seat
+  transition names itself — the wing joining (`wingin` + the 2P row), the wing
+  hanging (`DOWN`), the wing burning out (`winglost` + `SEAT DARK`), a dark seat
+  carried home (`p1back`/`wingback` + `PILOT IN`/`SEAT IN`) — but when seat one's
+  last life burns and `ship.out` takes the pilot dark, no event, no voice and no
+  word reaches the frame: the 1UP pip row simply empties and the score keeps
+  climbing off a ship the player no longer flies. In the scout's organic run the
+  dark carry lasted 47 s, 34 s and 35 s across one 3.5-minute run — a third of
+  it spectating the CPU with no word on the frame — until the wing also burned
+  and the CONTINUE card landed on a player never told their seat went dark.
+  Mirror #2980: a `seatdark` voice at the burn-out and a blinking word over the
+  pip row while seat one is out and the wing flies. Work list.
+
 The registry entry is `private` until Jon promotes it (#379).
 
 ## Harness

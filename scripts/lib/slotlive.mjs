@@ -46,6 +46,22 @@
 //           (#3419's law); a dead worker's tap freezes and the cap expires
 //           the hold — silence expires, the factory moves.
 //
+// #8724 (2026-12-18) bounded the tap hold from the EXIT LINE. The cap was
+// measured from the last tap WRITE, and post-exit writes never stop: the
+// session's own wrap mirrors through the tap after the exit line, the
+// provider keeps alive, a long-tail worker keeps generating tokens — each
+// write refreshed the 20-min hold. Slot a sat pinned ~5 h on 2026-12-18
+// (04:23→09:07 PST, skip-kick after skip-kick) with every session long
+// dead, while the warden's OWN orphan path in the same pass declared the
+// lane's dev server an orphan and stopped it. G0 always documented "a
+// post-exit tap hold expires in ≤20 min" — the rolling window was the
+// violation; the exit-line bound restores the documented law. #7903's
+// witness case (checkpoint 6.6 min after the exit line) sits well inside
+// the bound; a worker still generating past exit+20 min is a claim the
+// #1782 comment record and the kick-time holder check (#2797) own.
+// And the verdict now carries its evidence: the collector prints
+// `LIVE <why> <ages>` so the warden's skip-kick log says what it saw.
+//
 // Pure decision (slotVerdict): pinned by lanecheck section G. The collector
 // (slotLive) only translates pgrep/stat into that shape and prints
 // `LIVE <why>` / `QUIET`. A broken collector answers QUIET — this witness
@@ -57,11 +73,13 @@ export const DEFAULT_STREAM_CAP_MIN = 20 // #7903: the documented ≈9-min silen
 export const DEFAULT_STREAM_MARGIN_MS = 90_000 // #7903: tap growth must postdate the exit line
 
 // sig: { pidAlive: bool, stampAgeMin: number|null, logAgeMin: number|null,
-//        logExited: bool, streamAgeMin: number|null, streamPastExit: bool }
+//        logExited: bool, exitAgeMin: number|null, streamAgeMin: number|null,
+//        streamPastExit: bool }
 // null age = that signal is absent (no log file, no worktree named, no stamp,
 // no tap log). streamPastExit is the collector's pairing: the launcher said
 // done AND the tap grew after its exit line (#7903) — the verdict reads the
-// pair, never re-derives it.
+// pair, never re-derives it. exitAgeMin (#8724) is the exit line's own age:
+// the tap hold's outer bound, null when the collector could not read it.
 export function slotVerdict(sig, caps = {}) {
     const stampCap = caps.stampCapMin ?? DEFAULT_STAMP_CAP_MIN
     const logCap = caps.logCapMin ?? DEFAULT_LOG_CAP_MIN
@@ -71,8 +89,15 @@ export function slotVerdict(sig, caps = {}) {
     if (s != null && s >= 0 && s <= stampCap) return { busy: true, why: 'mutant-sweep' }
     // #7903: fires ONLY on the post-exit shape — the exit tail alone must
     // never tax a finished lane (G5/G14), and a frozen tap expires (G15).
+    // #8724: the hold is ALSO bounded from the exit line — continuous
+    // post-exit tap writes (wrap mirrors, keepalives, a long-tail worker)
+    // must not pin a finished lane past the cap. A null exit age fails open
+    // to the old rolling window (the collector only omits it when the log's
+    // mtime is unreadable — the shape streamPastExit already rules out).
     const st = sig && sig.streamAgeMin
-    if (st != null && st >= 0 && st <= streamCap && sig && sig.streamPastExit) return { busy: true, why: 'tap-stream' }
+    const ex = sig && sig.exitAgeMin
+    if (st != null && st >= 0 && st <= streamCap && sig && sig.streamPastExit
+        && (ex == null || ex <= streamCap)) return { busy: true, why: 'tap-stream' }
     const l = sig && sig.logAgeMin
     if (l != null && l >= 0 && l <= logCap && !(sig && sig.logExited)) return { busy: true, why: 'stream' }
     return { busy: false, why: '' }
@@ -113,6 +138,7 @@ export function slotLive({ pat, log, stream, stampCapMin, logCapMin, streamCapMi
     let logAgeMin = null
     let logExited = false
     let logMtimeMs = null
+    let exitAgeMin = null
     let stampAgeMin = null
     let text = ''
     try { text = readFileSync(log, 'utf8') } catch { /* no log = no witness */ }
@@ -122,6 +148,10 @@ export function slotLive({ pat, log, stream, stampCapMin, logCapMin, streamCapMi
         // log counts — a session that *read* forge.sh has the source, with the
         // unevaluated `$STATUS`, somewhere in the middle.
         logExited = /session exit=\d/.test(text.slice(-200))
+        // #8724: the exit line's age bounds the tap hold. logMtimeMs IS the
+        // exit line's timestamp — the launcher appends it last, nothing
+        // writes the log after the exit.
+        if (logExited && logMtimeMs != null) exitAgeMin = clampNeg((now - logMtimeMs) / 60000)
         // tail only — the LAST worktree the session named is the one it is in.
         const hits = text.slice(-65536).match(WT_RE)
         const wt = hits && hits[hits.length - 1]
@@ -144,10 +174,24 @@ export function slotLive({ pat, log, stream, stampCapMin, logCapMin, streamCapMi
                 && streamMtimeMs > logMtimeMs + DEFAULT_STREAM_MARGIN_MS
         } catch { /* no tap file = no witness (fail-open) */ }
     }
-    return slotVerdict(
-        { pidAlive, stampAgeMin, logAgeMin, logExited, streamAgeMin, streamPastExit },
+    const v = slotVerdict(
+        { pidAlive, stampAgeMin, logAgeMin, logExited, exitAgeMin, streamAgeMin, streamPastExit },
         { stampCapMin, logCapMin, streamCapMin },
     )
+    // #8724: the evidence rides with the verdict — the warden's skip-kick log
+    // says what the witness saw ("saw LIVE tap-stream tap 3m/20 exit 12m")
+    // instead of discarding it. Ages rounded to whole minutes.
+    if (v.busy) {
+        const m = (x, cap) => (x == null ? `?/${cap}` : `${Math.round(x)}m/${cap}`)
+        v.detail = v.why === 'tap-stream'
+            ? `tap ${m(streamAgeMin, streamCapMin ?? DEFAULT_STREAM_CAP_MIN)} exit ${m(exitAgeMin, streamCapMin ?? DEFAULT_STREAM_CAP_MIN)}`
+            : v.why === 'mutant-sweep'
+                ? `stamp ${m(stampAgeMin, stampCapMin ?? DEFAULT_STAMP_CAP_MIN)}`
+                : v.why === 'stream'
+                    ? `log ${m(logAgeMin, logCapMin ?? DEFAULT_LOG_CAP_MIN)}`
+                    : '' // pid — the process IS the evidence
+    }
+    return v
 }
 
 if (process.argv[1] && process.argv[1].endsWith('slotlive.mjs')) {
@@ -161,5 +205,5 @@ if (process.argv[1] && process.argv[1].endsWith('slotlive.mjs')) {
         logCapMin: Number(arg('--log-cap')) || DEFAULT_LOG_CAP_MIN,
         streamCapMin: Number(arg('--stream-cap')) || DEFAULT_STREAM_CAP_MIN,
     })
-    console.log(v.busy ? `LIVE ${v.why}` : 'QUIET')
+    console.log(v.busy ? `LIVE ${v.why}${v.detail ? ` ${v.detail}` : ''}` : 'QUIET')
 }

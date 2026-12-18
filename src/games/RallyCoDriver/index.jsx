@@ -1340,7 +1340,11 @@ export default function RallyCoDriver() {
                 const spread = 1 + 0.22 * wet
                 const fl = 0.94 + 0.06 * Math.sin(g.tick * 0.31)
                 const cr = Math.round(255 - 25 * wet), cg = Math.round(236 - 14 * wet), cb = Math.round(180 + 30 * wet)
-                const base = (0.075 + Math.min(0.07, down * 0.5)) * fl
+                // #8722 art pass: the cones read as a smudge at play size — the
+                // look page's "only moving light" was invisible on already-lit
+                // asphalt. Base alpha roughly doubles (still a pool of light,
+                // not a searchlight); reach/lit gameplay data untouched.
+                const base = (0.15 + Math.min(0.13, down * 0.6)) * fl
                 // four nested cones, widest dimmest: every side-edge step scales
                 // with its own alpha, so the outermost halos the beam instead of
                 // drawing a hard line
@@ -1349,18 +1353,18 @@ export default function RallyCoDriver() {
                     const sp = 34 * spread * (reach / 130) * w
                     const grad = ctx.createLinearGradient(6, 0, r, 0)
                     grad.addColorStop(0, `rgba(${cr},${cg},${cb},${(base * a0).toFixed(3)})`)
-                    grad.addColorStop(0.5, `rgba(${cr},${cg},${cb},${(base * a0 * 0.35).toFixed(3)})`)
+                    grad.addColorStop(0.5, `rgba(${cr},${cg},${cb},${(base * a0 * 0.55).toFixed(3)})`)
                     grad.addColorStop(1, `rgba(${cr},${cg},${cb},0)`)
                     ctx.fillStyle = grad
                     ctx.beginPath()
                     ctx.moveTo(6, -2.5 * w); ctx.lineTo(r, -sp); ctx.lineTo(r, sp); ctx.lineTo(6, 2.5 * w)
                     ctx.closePath(); ctx.fill()
                 }
-                const pool = ctx.createRadialGradient(10, 0, 2, 10, 0, 22)
-                pool.addColorStop(0, `rgba(${cr},${cg},${cb},${(base * 0.45).toFixed(3)})`)
+                const pool = ctx.createRadialGradient(10, 0, 2, 10, 0, 26)
+                pool.addColorStop(0, `rgba(${cr},${cg},${cb},${(base * 0.9).toFixed(3)})`)
                 pool.addColorStop(1, `rgba(${cr},${cg},${cb},0)`)
                 ctx.fillStyle = pool
-                ctx.beginPath(); ctx.ellipse(10, 0, 22, 10, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.ellipse(10, 0, 26, 12, 0, 0, Math.PI * 2); ctx.fill()
             }
             ctx.restore()
             ctx.save()

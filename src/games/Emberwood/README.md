@@ -446,6 +446,20 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   embers, asserts the dims clear and a 25-ember purse buys the 20-ember
   potion. Proved red by reverting the in-panel msg render — the refusal leg
   reddened alone.)
+- **(scout 2026-12-18, #8704) Act two's screens wear tiles that belong to no
+  region.** The ASHFELL ASCENT snowfield carried a two-tile patch of green
+  lawn at (2,2)-(2,3), and the HOLLOW SPIRE floors a bright green square under
+  the first gust switch in spire II (1,1) and spire III (6,1): the world rows
+  used a tile character the legend never defines ('s'), and `tileTexKey`'s
+  fallback paints any unknown character with vale grass — even underground,
+  where the dark-room branch only catches '.'. — **CLOSED by #8704** (the four
+  tiles wear their place's floor character — 'a' ash on the snowline, '.' cave
+  floor under the spire switches, matching the plate floor d3-e3 already uses.
+  's' is not in `SOLID_TILES` and no sim/solver/bot code reads it, so the swap
+  changes no routing, save or golden trace. `emberwoodcheck` gains a legend
+  scan: every character in every `SCREENS` row must be in the documented
+  legend, so a stray character can never ship again — proved red by putting an
+  's' back and watching the scan fail on the exact tile.)
 
 ## Hero poses: gait + stop/turn accents (#8054)
 

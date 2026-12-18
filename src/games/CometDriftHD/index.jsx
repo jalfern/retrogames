@@ -961,6 +961,7 @@ export default function CometDriftHD() {
                 // double-blip the sand itself never makes (the crash already
                 // bumps and spins); the law's words ride the panel below.
                 if (ev.e === 'zigHint' && ev.who === 'COMET') { audioController.playTone(560, 0.09, 'square', 0.1); audioController.playTone(420, 0.12, 'square', 0.09, 0.1) }
+                if (ev.e === 'stuckHint' && ev.who === 'COMET') { audioController.playTone(300, 0.1, 'sawtooth', 0.08); audioController.playTone(220, 0.14, 'sawtooth', 0.07, 0.08) }
                 if (ev.e === 'end') { if (ev.place === 1) audioController.playFanfare(); else audioController.playDeath() }
             }
             // #8572: nearest two rival voices only (the twin's stacking cap,
@@ -1317,6 +1318,7 @@ export default function CometDriftHD() {
         // teaches 'OFF-ROAD! TAP-TAP THE STEER' after the first sub-tier
         // off-road dump; HD owns the band it rides and the look around it.
         const ZIG_TEXT = 'OFF-ROAD! TAP-TAP THE STEER'
+        const STUCK_TEXT = 'STALLED — S / STICK-DOWN BACKS OFF'
         const layoutOf = (u, W, H, top) => {
             const mw = Math.round(62 * u)
             // #7927: the lesson band — the corridor between the left stack
@@ -1331,6 +1333,12 @@ export default function CometDriftHD() {
             while (zfs > 6 && zest(zfs) > zAvail) zfs -= 0.5
             const zw = Math.min(Math.round(zest(zfs)), Math.round(zAvail))
             const zy = top + Math.round(50 * u); const zh = Math.round(16 * u)
+            // #8751: the stall band's own fit — STUCK_TEXT runs longer than
+            // ZIG_TEXT, so it shrinks on the same estimate law, never overflows.
+            let sfs = 9
+            const sest = (f) => STUCK_TEXT.length * 0.6 * f * u + 12 * u
+            while (sfs > 6 && sest(sfs) > zAvail) sfs -= 0.5
+            const sw = Math.min(Math.round(sest(sfs)), Math.round(zAvail))
             return {
                 u, W, H, top,
                 pos: { x: 2 * u, y: top + 2 * u, w: 40 * u, h: 30 * u },
@@ -1340,10 +1348,15 @@ export default function CometDriftHD() {
                 // the drawn rect IS the contract rect (#7910 law): the gate's
                 // pixel samples ride this geometry, base included — it cannot drift.
                 zig: { x: Math.round((zc0 + zc1) / 2 - zw / 2), y: zy, w: zw, h: zh, fs: zfs, base: zy + Math.round(zh / 2 + zfs * u * 0.36) },
+                // #8751: the stall band rides one row under the zig band — the
+                // two lessons can both land in one race (a drift dump then a
+                // pin), so they stack instead of sharing the row.
+                stuck: { x: Math.round((zc0 + zc1) / 2 - sw / 2), y: zy + Math.round(19 * u), w: sw, h: zh, fs: sfs, base: zy + Math.round(19 * u) + Math.round(zh / 2 + sfs * u * 0.36) },
             }
         }
         let hudRects = layoutOf(hs(), cssW, cssH, hudTop(safeTop))
         let zigDrawn = false // #7927: the lesson AS DRAWN this frame — the contract the gates sample
+        let stuckDrawn = false // #8751: same contract for the stall band
         const round = (x, y, w, h, r) => {
             hctx.beginPath()
             hctx.moveTo(x + r, y)
@@ -1415,7 +1428,7 @@ export default function CometDriftHD() {
             // drawAttract stacks on this canvas without clearing it, so the wipe
             // is load-bearing on attract too. zigDrawn answers false here exactly
             // as the full path would (#7927: zigOn is attract-gated).
-            if (st.screen === 'attract') { zigDrawn = false; return }
+            if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; return }
             // speed streaks at the frame edges: density + tint ride v and boost
             if (P.boostT > 0 || P.v > 7.9) {
                 const boost = P.boostT > 0
@@ -1669,6 +1682,24 @@ export default function CometDriftHD() {
                 hctx.shadowColor = 'rgba(248,88,32,0.85)'
                 hctx.shadowBlur = 7 * u
                 hctx.fillText(ZIG_TEXT, Math.round(Z.x + Z.w / 2), Z.base)
+                hctx.shadowBlur = 0
+                hctx.textAlign = 'left'
+            }
+            // #8751: the stall band — the zig band's blink law, one row under
+            // it. The lesson fires once per race in the sim; the band rides the
+            // countdown, so it leaves with the same decay the zig band uses.
+            const stuckOn = st.screen !== 'attract' && g.stuckHintT > 0
+            const stuckBlink = stuckOn && (g.stuckHintT > 60 || (g.tick >> 3) % 2 === 0)
+            stuckDrawn = stuckBlink
+            if (stuckBlink) {
+                const K = hudRects.stuck
+                panel(K.x, K.y, K.w, K.h)
+                hctx.textAlign = 'center'
+                hctx.font = fu(K.fs)
+                hctx.fillStyle = '#f8d040'
+                hctx.shadowColor = 'rgba(240,160,32,0.85)'
+                hctx.shadowBlur = 7 * u
+                hctx.fillText(STUCK_TEXT, Math.round(K.x + K.w / 2), K.base)
                 hctx.shadowBlur = 0
                 hctx.textAlign = 'left'
             }
@@ -2431,6 +2462,9 @@ export default function CometDriftHD() {
             // drawn is this frame's gate, rect the contract geometry (base
             // included) the pixel samples must answer to (#7910's one-geometry law).
             zigLesson: () => ({ t: g.zigHintT, drawn: zigDrawn, rect: hudRects.zig }),
+            // #8751: the stall lesson's contract — countdown, AS DRAWN this
+            // frame, and the rect the gates sample.
+            stuckLesson: () => ({ t: g.stuckHintT, drawn: stuckDrawn, rect: hudRects.stuck }),
             setStick: (v) => { setStick(Number(v) || 0, 0); return padState.x },
             courseIds: () => COURSES.map((c) => c.id),
             press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 150) },
