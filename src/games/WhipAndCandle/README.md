@@ -322,6 +322,56 @@ not from its siblings:
   `rise→stalk`: the demon's rise into the third form lands with the same
   weight as the king's (shake, thud, pad kick).
 
+### The cathedral-top addendum — the keep's first open sky (#8629 stage 2, revises the page, reason: the original's final arena)
+
+- **A fifth masonry — moon-bleached.** The keep's stone law gives every hall
+  its own cut (the Gate's brick, the Vigil's cold ashlar, the throne's drafted
+  ashlar, the clock and corridor their washes); the top gets the keep's oldest
+  stone, worn by a century of open sky: the same hue-220 family run PALE and
+  cool — `#525c70` body under `#68738a` highlights over `#2b3140` mortar —
+  lighter than the Vigil's cold cut, the moon having leached it. Weathering is
+  deterministic (the masonry's own hash), but the wash is the moon's, not a
+  torch's: no amber anywhere on the stone.
+- **The first open sky.** Every hall before this one is roofed; the top is not.
+  The upper two thirds of the room is `NIGHT` (`#0a0e20`) — the window night
+  opened whole — with the keep's deterministic star field (sparse `MOON`-tinted
+  points, never a twinkle: the sky is stone-cold, not festive) and ONE full
+  moon high east, `MOON` (`#c8d4e8`) with a paler limb. The moon is the room's
+  light: a pale wash over the stone, the reason the masonry reads bleached.
+- **The rose window.** Center-rear above the throne, the keep's first round
+  window: amber-gold glass (`#c89038` body, `#f0c060` petals) in `STONE_D`
+  tracery, moonlight bleeding through it as a faint pale halo — NOT the
+  purple-navy of the standing ban, NOT stained saints: geometric petals only,
+  the keep's own geometry. It is the top's one warm note, and it is cold gold
+  (moonlit amber), never flame.
+- **The empty throne.** The original's final arena is bare — the throne at the
+  very top is the goal. Ours stands center on a low three-step dais: a plain
+  stone seat, NO alcove (the sky is its alcove), NO iron — the throne room's
+  throne is stone-and-iron in a pointed alcove and the sameness ban keeps the
+  two apart; this one is weathered stone alone, moonlit, and it is EMPTY. The
+  Sovereign reigned below; the demon rose below; our king was never the
+  original's lord. The silence IS the stage. Scenery only — no score, no
+  interaction, the niche's law.
+- **The heads are carved stone come unliving.** The original's flying heads are
+  its own; ours are the keep's masonry language made mobile: a pale marble
+  visage (`#8a94a8` face, `#5f6a7e` shadow) the size of the keep's skulls, two
+  or three serpent locks of procedural curve writhing above (the two frames
+  are the locks' two poses), and the eye sockets hold the curse's single ember
+  (`CURSE` `#a058e0`, one pixel of glow each) — the only curse-color on the
+  top, and it is the heads', never the throne's. They read as architecture
+  first, foe second: the keep's own stone, unliving, guarding its own summit.
+- **The candles are the keep's own.** Three vigil candles float at head height
+  (the Gate Hall's candle law, `y=176`), wax and flame in the keep's candle
+  language — the only warm lights on the top, against the moon's pale. Their
+  flames flicker (the flame law); their light is the room's hearth.
+- **It must not look like** the throne room with the sky let in (the sameness
+  ban, twice over: the violet sconces and the drafted ashlar stay below), nor
+  the Vigil Hall with its ceiling torn off (the Vigil's gallery and stair strip
+  have no counterpart up here — the top is one open floor, two arches, a
+  window and a throne). The comparison the player always makes — Vigil below,
+  top above — reads as descent into a keep and ascent above it: the keep goes
+  both ways.
+
 ## Engine notes
 
 - **256×240**, drawn at the original's resolution with
