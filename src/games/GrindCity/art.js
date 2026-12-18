@@ -2873,6 +2873,10 @@ export const STEEL_SPARK = {
     deck: 0xaec0e0,     // cold steel-blue — stone scratches, it does not glow
 }
 export const STEEL_DUST = { deck: 0xa8b4c4 }   // ledge grit: colder than landing dust (0xbfb8ac, warm)
+// #8220 — the carried line: sodium-warm wake dust, the park's light language
+// (the quay's sodium line, the crown's gold family), warmer still than landing
+// dust so the Linker's wake reads as HIS tell on the plaza flats.
+export const CARRY_DUST = 0xd9a45f
 export const steelSpark = (k) => STEEL_SPARK[k] || STEEL_SPARK.rail   // unknown byte lies → amber (steelV cache mirror)
 const _sparkCol = new THREE.Color()
 
@@ -2905,7 +2909,11 @@ export function buildParticles(scene, k = 1) {
 // low grey puff off the deck behind the board. Concrete, not the white carving
 // spray and not the green gem burst — the ground reacting. power is the
 // impact |vy|: heavier landings throw a bigger cloud.
-export function dust(p, x, y, z, dirX, dirZ, power) {
+// `color` is the slice-143 discipline's second half for the dust pool: a
+// caller that names a hue (#8220's carried line hands over CARRY_DUST) paints
+// every particle it throws with it; a silent caller keeps the pool's warm base
+// exactly as before, so landing dust never moved a byte.
+export function dust(p, x, y, z, dirX, dirZ, power, color) {
     const n = 8 + Math.min(8, Math.round(power * 2))
     for (let k = 0; k < n; k++) {
         const idx = p.head
@@ -2922,7 +2930,8 @@ export function dust(p, x, y, z, dirX, dirZ, power) {
         // this pool is shared with the deck's cold grit (tinted emit), so landing
         // puffs repaint their slots to the pool's warm base rather than inheriting.
         const j = 0.9 + prand() * 0.2
-        p.cols.setXYZ(idx, p.base.r * j, p.base.g * j, p.base.b * j)
+        const col = color === undefined ? p.base : _sparkCol.set(color)
+        p.cols.setXYZ(idx, col.r * j, col.g * j, col.b * j)
     }
     p.cols.needsUpdate = true
 }
