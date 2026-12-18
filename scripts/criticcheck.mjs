@@ -64,6 +64,8 @@ import {
   recordingRuns, recordingCamSplit, referenceSheets,
 } from './lib/critic.mjs'
 import { zeroCallRecord } from './lib/zerocall.mjs'
+import { parseSliceMeta, renderSliceMeta, sliceMetaErrors } from './lib/squadplan.mjs'
+import { evidenceStoreRel, fileEvidenceRecord, evidenceMarker, validateEvidenceRecord, EVIDENCE_STORE_RE } from './lib/evidence.mjs'
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 let pass = 0, fail = 0
@@ -134,7 +136,7 @@ case "$1" in
 esac
 `
 
-function buildSandbox(tag, { labels, files, comments }) {
+function buildSandbox(tag, { labels, files, comments, graphql, issue }) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `criticcheck-${tag}-`)))
   const env = { ...GITCFG, HOME: root }
   const origin = path.join(root, 'origin.git')
@@ -144,7 +146,7 @@ function buildSandbox(tag, { labels, files, comments }) {
   if (git(['clone', '-q', origin, 'plumb'], root, env).status !== 0) throw new Error('clone failed')
   fs.writeFileSync(path.join(plumb, 'README.md'), '# mini arcade\n')
   fs.mkdirSync(path.join(plumb, 'scripts', 'lib'), { recursive: true })
-  for (const f of ['scripts/main-ok.sh', 'scripts/forge-merge.sh', 'scripts/lib/mergeclean.mjs', 'scripts/lib/plumbguard.mjs', 'scripts/lib/criticgate.mjs', 'scripts/lib/zerocall.mjs', 'scripts/lib/unpushed.mjs']) {
+  for (const f of ['scripts/main-ok.sh', 'scripts/forge-merge.sh', 'scripts/lib/mergeclean.mjs', 'scripts/lib/plumbguard.mjs', 'scripts/lib/criticgate.mjs', 'scripts/lib/zerocall.mjs', 'scripts/lib/evidence.mjs', 'scripts/lib/squadplan.mjs', 'scripts/lib/unpushed.mjs']) {
     fs.copyFileSync(path.join(SRC, f), path.join(plumb, f))
   }
   git(['add', '-A'], plumb, env); git(['commit', '-qm', 'seed'], plumb, env)
@@ -171,6 +173,13 @@ function buildSandbox(tag, { labels, files, comments }) {
   env.FAKE_LABELS = path.join(root, 'labels.json'); fs.writeFileSync(env.FAKE_LABELS, JSON.stringify(labels))
   env.FAKE_FILES = path.join(root, 'files.json'); fs.writeFileSync(env.FAKE_FILES, JSON.stringify(files))
   env.FAKE_COMMENTS = path.join(root, 'comments.json'); fs.writeFileSync(env.FAKE_COMMENTS, JSON.stringify(comments))
+  // #8459: the writer's posted markers land here (fake gh's comment case);
+  // the closing-issue fixtures feed the gate's/judge's meta read. Unset
+  // FAKE_GRAPHQL/FAKE_ISSUE answer empty — the gate fails closed to today's
+  // logic, which is what every scenario above relies on.
+  env.FAKE_POSTED = path.join(root, 'posted.txt')
+  if (graphql) { env.FAKE_GRAPHQL = path.join(root, 'graphql.json'); fs.writeFileSync(env.FAKE_GRAPHQL, graphql) }
+  if (issue) { env.FAKE_ISSUE = path.join(root, 'issue.json'); fs.writeFileSync(env.FAKE_ISSUE, issue) }
   env.PATH = `${path.join(root, 'bin')}:${process.env.PATH}`
   return { root, env, origin, plumb, lane, headOid }
 }
@@ -178,7 +187,11 @@ function buildSandbox(tag, { labels, files, comments }) {
 const SQUAD_LABELS = [{ name: 'squad:grind-city' }]
 const VISIBLE_FILES = [{ path: 'src/games/GrindCity/index.jsx' }, { path: 'scripts/grindcheck.mjs' }]
 const INVISIBLE_FILES = [{ path: 'scripts/grindbaseline.mjs' }, { path: 'docs/forge/critic-brief.md' }]
-const comment = (body, who = 'OWNER', at = '2026-12-15T18:00:00Z') => ([{ body, createdAt: at, author_association: who, user: { login: 'jalfern' } }])
+// The fixture's timestamps use the REAL API's snake_case created_at — the
+// gate's jq projection aliases .created_at to createdAt, so a camelCase
+// fixture arrives as null and every ordering comparison ties on "null"
+// (the #7968 shape, in the sandbox).
+const comment = (body, who = 'OWNER', at = '2026-12-15T18:00:00Z') => ([{ body, created_at: at, author_association: who, user: { login: 'jalfern' } }])
 
 // #7995 item 5: a PASS marker is only as good as the store record behind it.
 // The fixture writes the record under the sandbox HOME's store root
@@ -199,6 +212,30 @@ function storeBacked(s, opts = {}) {
   }
   const sha = tamperSha || (absent ? 'a'.repeat(64) : createHash('sha256').update(fs.readFileSync(path.join(dir, file))).digest('hex'))
   return `CRITIC: ${markerVerdict} (head ${h.slice(0, 7)})\nhead: ${h}\nstore: ${slug}/verdicts/${h}/${file}\nsha256: ${sha}`
+}
+
+// #8342/#8459: the automated-evidence class fixtures. The slice meta names the
+// class + the check; closingIssue/issueBody feed the GraphQL closing-issue read
+// the gate (and the judge) use; evidenceBacked files the record the writer
+// would file and answers the marker pointing at it. The opts exist to break it
+// on purpose — the storeBacked shape, one directory over.
+const AUTO_META = (check = 'fixturecheck') =>
+  `Squad slice — the phone teaches\n\n<!-- squad-slice\nlane: mini\nquality: feedback effects\narea: phone controls\nrun: flip\nevidence: automated\ncheck: ${check}\n-->`
+const VISUAL_META = `Squad slice — the plaza\n\n<!-- squad-slice\nlane: c\nquality: park\narea: plaza\nrun: flat\n-->`
+const closingIssue = (n) => JSON.stringify({ data: { repository: { pullRequest: { closingIssuesReferences: { nodes: [{ number: n }] } } } } })
+const issueBody = (n, body) => JSON.stringify({ number: n, body })
+
+function evidenceBacked(s, opts = {}) {
+  const { check = 'fixturecheck', head = null, pr = 4242, slug = 'grind-city', file = 'evidence-fixture.json', tamperSha = null, verdict = 'PASS', exit = 0, absent = false } = opts
+  const h = head || s.headOid
+  const dir = path.join(s.root, 'Dev', 'forge-squads', slug, 'evidence', h)
+  fs.mkdirSync(dir, { recursive: true })
+  if (!absent) {
+    const rec = { kind: 'evidence', evidence: 'automated', check, pr, headSha: h, verdict, exit, stamp: '2026-12-17T23:00:00.000Z', durationMs: 123, outputSha256: 'a'.repeat(64), outputTail: 'fixture output' }
+    fs.writeFileSync(path.join(dir, file), JSON.stringify(rec, null, 2))
+  }
+  const sha = tamperSha || (absent ? 'a'.repeat(64) : createHash('sha256').update(fs.readFileSync(path.join(dir, file))).digest('hex'))
+  return `EVIDENCE: automated (head ${h.slice(0, 7)})\ncheck: ${check}\nhead: ${h}\nstore: ${slug}/evidence/${h}/${file}\nsha256: ${sha}`
 }
 
 // ------------------------------------------------------------ section A
@@ -299,6 +336,37 @@ function sectionA() {
     ok(!zeroCallRecord(dir, `${rel}/verdict-missing.json`, artSha), 'zeroCallRecord: a missing record is never proven an artifact')
     ok(!zeroCallRecord(dir, '', ''), 'zeroCallRecord: a marker with no store line is never proven an artifact')
     fs.rmSync(dir, { recursive: true, force: true })
+  }
+  // #8342/#8459: the automated-evidence class — the meta shape validates at
+  // filing, round-trips through the parser, and the record verification is the
+  // gate's whole trust rule in one leaf function.
+  {
+    const base = { lane: 'mini', quality: 'feedback effects', area: 'phone controls', run: 'flip' }
+    ok(sliceMetaErrors({ ...base }).length === 0, 'a visual slice (no evidence lines) validates as today')
+    ok(sliceMetaErrors({ ...base, evidence: 'automated' }).some((e) => /check/.test(e)), 'evidence: automated without a check is refused at filing (#8342)')
+    ok(sliceMetaErrors({ ...base, evidence: 'visual' }).some((e) => /known evidence class/.test(e)), 'an unknown evidence class is refused (#8342)')
+    ok(sliceMetaErrors({ ...base, evidence: 'automated', check: 'grindphonecheck' }).length === 0, 'evidence: automated + check validates')
+    const m = renderSliceMeta({ ...base, evidence: 'automated', check: 'grindphonecheck' })
+    const back = parseSliceMeta(`body\n\n${m}`)
+    ok(back.evidence === 'automated' && back.check === 'grindphonecheck' && back.run === 'flip', 'renderSliceMeta round-trips the evidence lines through parseSliceMeta')
+  }
+  {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'criticcheck-evidence-'))
+    const rec = { kind: 'evidence', evidence: 'automated', check: 'fixturecheck', pr: 4242, headSha: 'abc123def4567890', verdict: 'PASS', exit: 0, stamp: 'x', durationMs: 1, outputSha256: 'a'.repeat(64), outputTail: 'ok' }
+    const rel = evidenceStoreRel('grind-city', 'abc123def4567890', '2026-12-17T23-00-00.000Z')
+    ok(EVIDENCE_STORE_RE.test(rel) && rel === 'grind-city/evidence/abc123def4567890/evidence-2026-12-17T23-00-00.000Z.json', 'the store path is the verdicts/ shape, one directory over (#8342)')
+    const { sha256 } = fileEvidenceRecord(root, rel, rec)
+    ok(validateEvidenceRecord({ storeRoot: root, storeRel: rel, sha256, pr: 4242, headSha: 'abc123def4567890', check: 'fixturecheck' }).ok, 'a filed record re-hashes and verifies against its PR/head/check')
+    ok(!validateEvidenceRecord({ storeRoot: root, storeRel: rel, sha256: 'f'.repeat(64), pr: 4242, headSha: 'abc123def4567890', check: 'fixturecheck' }).ok, 'a tampered sha is refused')
+    ok(!validateEvidenceRecord({ storeRoot: root, storeRel: rel, sha256, pr: 999, headSha: 'abc123def4567890', check: 'fixturecheck' }).ok, 'a record for another PR is refused')
+    ok(!validateEvidenceRecord({ storeRoot: root, storeRel: rel, sha256, pr: 4242, headSha: 'dead1234567890', check: 'fixturecheck' }).ok, 'stale-head evidence is refused')
+    ok(!validateEvidenceRecord({ storeRoot: root, storeRel: rel, sha256, pr: 4242, headSha: 'abc123def4567890', check: 'othercheck' }).ok, "a record whose check is not the slice's named check is refused")
+    const failRel = 'grind-city/evidence/abc123def4567890/evidence-fail.json'
+    const { sha256: sha2 } = fileEvidenceRecord(root, failRel, { ...rec, verdict: 'FAIL', exit: 1 })
+    ok(!validateEvidenceRecord({ storeRoot: root, storeRel: failRel, sha256: sha2, pr: 4242, headSha: 'abc123def4567890', check: 'fixturecheck' }).ok, 'a FAIL record never gates (and a failing check files none anyway)')
+    const marker = evidenceMarker({ check: 'fixturecheck', headSha: 'abc123def4567890', storeRel: rel, sha256 })
+    ok(/^EVIDENCE: automated/m.test(marker) && marker.includes(`store: ${rel}`) && marker.includes(`sha256: ${sha256}`) && marker.includes('check: fixturecheck'), 'the marker carries class, check, head, store path and hash')
+    fs.rmSync(root, { recursive: true, force: true })
   }
 }
 
@@ -426,6 +494,136 @@ function sectionB() {
     fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(storeBacked(s, { file: 'verdict-absent.json', absent: true }))))
     r = gate()
     ok(r.status === 2 && /cannot read the store record/.test(r.stderr || ''), 'a marker pointing at a store record that was never filed is refused (#7995)')
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+  // 12. #8342/#8459: the automated-evidence class — a DOM slice whose canvas
+  //     is byte-identical merges on its store-backed evidence record.
+  {
+    const s = buildSandbox('autoev', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [], graphql: closingIssue(8367), issue: issueBody(8367, AUTO_META()) })
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(evidenceBacked(s))))
+    const r = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
+    ok(r.status === 0 && /automated evidence/.test(r.stdout || ''), 'an automated slice with a valid EVIDENCE record passes the gate (#8342: the record IS the judgment)')
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+  // 13. The class blocks without a record — and names the writer that makes one.
+  {
+    const s = buildSandbox('autoev-none', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [], graphql: closingIssue(8367), issue: issueBody(8367, AUTO_META()) })
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify([]))
+    const r = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
+    ok(r.status === 2 && /critic\.mjs evidence/.test(r.stderr || ''), 'no EVIDENCE marker on an automated slice: refused, the writer is named (#8342)')
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+  // 14. Every disagreement between marker, record and slice is refused.
+  {
+    const s = buildSandbox('autoev-break', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [], graphql: closingIssue(8367), issue: issueBody(8367, AUTO_META()) })
+    const gate = () => run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
+    const set = (body) => fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(body)))
+    set(evidenceBacked(s, { tamperSha: 'f'.repeat(64), file: 'evidence-tampered.json' }))
+    let r = gate()
+    ok(r.status === 2 && /sha256 does not match/.test(r.stderr || ''), 'a tampered evidence hash is refused (#8342)')
+    set(evidenceBacked(s, { pr: 999, file: 'evidence-otherpr.json' }))
+    r = gate()
+    ok(r.status === 2 && /PR #999/.test(r.stderr || ''), 'evidence for another PR never gates (#8342)')
+    set(evidenceBacked(s, { check: 'othercheck', file: 'evidence-othercheck.json' }))
+    r = gate()
+    ok(r.status === 2 && /named check/.test(r.stderr || ''), "evidence whose check is not the slice's named check never gates (#8342)")
+    set(evidenceBacked(s, { head: 'dead1234567890abcdef0000000000000000000', file: 'evidence-stalehead.json' }))
+    r = gate()
+    ok(r.status === 2 && /stale evidence never gates/.test(r.stderr || ''), 'evidence at a stale head never gates (#8342)')
+    set(evidenceBacked(s, { verdict: 'FAIL', exit: 1, file: 'evidence-fail.json' }))
+    r = gate()
+    ok(r.status === 2 && /passing check/.test(r.stderr || ''), 'a FAIL record never gates (#8342)')
+    set(evidenceBacked(s, { file: 'evidence-absent.json', absent: true }))
+    r = gate()
+    ok(r.status === 2 && /cannot read the store record/.test(r.stderr || ''), 'evidence pointing at a record that was never filed is refused (#8342)')
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+  // 15. The #8364 shape: an OLDER mechanical REJECT (the canvas pair-leg
+  //     reading SAME on a DOM slice) + fresh evidence — the merge fires.
+  {
+    const s = buildSandbox('autoev-oldreject', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [], graphql: closingIssue(8367), issue: issueBody(8367, AUTO_META()) })
+    const two = [
+      comment(`CRITIC: REJECT (head ${s.headOid.slice(0, 7)})\nhead: ${s.headOid}\n\nVERDICT: REJECT\nNAMED: feedback effects — SAME on run "flip"`, 'OWNER', '2026-12-15T18:00:00Z'),
+      comment(evidenceBacked(s), 'OWNER', '2026-12-15T19:00:00Z'),
+    ].flat()
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(two))
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env)
+    const log = fs.existsSync(s.env.FAKE_LOG) ? fs.readFileSync(s.env.FAKE_LOG, 'utf8') : ''
+    ok(log.includes('merge') && r.status === 0, 'the #8364 shape: an older mechanical REJECT + fresh automated evidence — the merge fires (#8342)')
+    ok(/automated evidence/.test((r.stdout || '') + (r.stderr || '')), 'the gate says the automated record is the judgment')
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+  // 16. A NEWER trusted REJECT at the current head still blocks — the
+  //     conservative direction needs no proof (#7995).
+  {
+    const s = buildSandbox('autoev-newreject', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [], graphql: closingIssue(8367), issue: issueBody(8367, AUTO_META()) })
+    const two = [
+      comment(evidenceBacked(s), 'OWNER', '2026-12-15T18:00:00Z'),
+      comment(`CRITIC: REJECT (head ${s.headOid.slice(0, 7)})\nhead: ${s.headOid}\n\nVERDICT: REJECT\nNAMED: feedback effects — WORSE`, 'OWNER', '2026-12-15T19:00:00Z'),
+    ].flat()
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(two))
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env)
+    const log = fs.existsSync(s.env.FAKE_LOG) ? fs.readFileSync(s.env.FAKE_LOG, 'utf8') : ''
+    ok(!log.includes('merge') && r.status !== 0, 'a newer REJECT at the current head still blocks the automated class (#8342 keeps the conservative direction)')
+    ok(/newer than the automated evidence/.test((r.stdout || '') + (r.stderr || '')), 'the refusal says which verdict won and why')
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+  // 17. The class is the META's, not the marker's: an EVIDENCE marker on a
+  //     slice that named no class opens nothing — today's law stands.
+  {
+    const s = buildSandbox('autoev-visualmeta', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [], graphql: closingIssue(8321), issue: issueBody(8321, VISUAL_META) })
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(evidenceBacked(s))))
+    const r = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
+    ok(r.status === 2 && /no CRITIC verdict/.test(r.stderr || ''), 'an EVIDENCE marker on a slice that named no class opens nothing (#8342: the meta decides)')
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+  // 18. The writer, end to end in the sandbox on the fake gh: the dirty and
+  //     mismatch refusals, a failing check files nothing, and a passing check
+  //     files the record + posts the marker the gate then reads — the whole
+  //     #8342 loop.
+  {
+    const s = buildSandbox('writer', { labels: SQUAD_LABELS, files: VISIBLE_FILES, comments: [], graphql: closingIssue(8367), issue: issueBody(8367, AUTO_META()) })
+    // The writer's modules + the check itself live in the lane worktree.
+    for (const f of ['scripts/critic.mjs', 'scripts/lib/critic.mjs', 'scripts/lib/chromeboot.mjs', 'scripts/lib/scrub.mjs']) {
+      fs.mkdirSync(path.dirname(path.join(s.lane, f)), { recursive: true })
+      fs.copyFileSync(path.join(SRC, f), path.join(s.lane, f))
+    }
+    const writer = () => run('node', [path.join(s.lane, 'scripts', 'critic.mjs'), 'evidence', '--pr', '4242', '--store', 'grind-city'], s.lane, s.env)
+    const commit = (msg) => { git(['add', '-A'], s.lane, s.env); git(['commit', '-qm', msg], s.lane, s.env) }
+    const push = () => git(['push', '-q', 'origin', 'forge/testcritic'], s.lane, s.env)
+    const setCheck = (script) => fs.writeFileSync(path.join(s.lane, 'package.json'), JSON.stringify({ name: 'fixture', private: true, scripts: { fixturecheck: script } }))
+    // a. a dirty worktree is refused — the record binds to HEAD.
+    setCheck('echo evidence-ok')
+    fs.writeFileSync(path.join(s.lane, 'scratch.txt'), 'uncommitted\n')
+    let r = writer()
+    ok(r.status === 2 && /dirty/.test(r.stderr || ''), 'the writer refuses a dirty worktree (#8342: the record binds to HEAD)')
+    fs.rmSync(path.join(s.lane, 'scratch.txt'))
+    // b. a HEAD that is not the PR's is refused — commit, do NOT push.
+    commit('the fixture check + the writer')
+    r = writer()
+    ok(r.status === 2 && /PR branch's worktree/.test(r.stderr || ''), 'the writer refuses a HEAD that is not the PR head (#8342)')
+    push()
+    // c. a FAILING check files nothing and posts nothing.
+    setCheck('exit 3')
+    commit('a check that fails'); push()
+    r = writer()
+    ok(r.status === 1 && /FAILED/.test(r.stderr || ''), 'a failing check: the writer exits 1 and says FAILED')
+    ok(!fs.existsSync(s.env.FAKE_POSTED) && /no record filed/.test(r.stderr || ''), 'a failing check files no record and posts no marker (#8342)')
+    // d. the PASSING check: record on disk, marker posted, gate reads it.
+    setCheck('echo evidence-ok')
+    commit('the check passes'); push()
+    r = writer()
+    ok(r.status === 0 && /EVIDENCE: automated/.test(r.stdout || ''), 'the passing check: the writer files the record and posts the marker')
+    const posted = fs.existsSync(s.env.FAKE_POSTED) ? fs.readFileSync(s.env.FAKE_POSTED, 'utf8') : ''
+    ok(/EVIDENCE: automated/.test(posted) && /store: grind-city\/evidence\//.test(posted) && /sha256:/.test(posted), 'the posted marker carries class, store path and hash')
+    const head = git(['rev-parse', 'HEAD'], s.lane, s.env).stdout.trim()
+    const recDir = path.join(s.root, 'Dev', 'forge-squads', 'grind-city', 'evidence', head)
+    ok(fs.existsSync(recDir) && fs.readdirSync(recDir).length >= 1, 'the record is on disk under <slug>/evidence/<head>/')
+    // The posted marker is now "on the PR": the comments fixture answers it.
+    const bodies = posted.split('@@@COMMENT@@@').map((b) => b.trim()).filter(Boolean)
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(bodies.map((body) => ({ body, created_at: '2026-12-17T23:30:00Z', author_association: 'OWNER', user: { login: 'jalfern' } }))))
+    const g = run('node', [path.join(s.lane, 'scripts', 'lib', 'criticgate.mjs')], s.lane, s.env)
+    ok(g.status === 0 && /automated evidence/.test(g.stdout || ''), 'the gate reads the marker the writer posted — the #8342 loop closes in the sandbox')
     fs.rmSync(s.root, { recursive: true, force: true })
   }
 }

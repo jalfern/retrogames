@@ -27,6 +27,24 @@ is not a quality slice, #7995). Every verdict states the named quality and its w
 be counted against the bar. A PASS marker is only as good as the store record its `sha256:`
 line re-hashes to (#7995 item 5).
 
+**The automated-evidence class (#8459, carried by Jon's word in #8342, 2026-12-17 — infra
+note).** A squad slice whose player-visible delta is **DOM** — pad faces, coach chips, menus,
+lobby UI — cannot show its change on a recorded run: the recorder tiles the game canvas, so
+the canvas is byte-identical before and after and the visual pair-leg reads "same"
+mechanically, before any judgment can weigh the evidence that does exist. Jon's answer
+(#8342, 2026-12-17): *"Menu changes and 'more content' changes pass on an automated check
+that the thing is really there and reachable (here: every level can be entered), instead of
+a before/after picture the reviewer cannot see. Make that change, then judge and merge."*
+The slice meta names the class: `evidence: automated` + `check: <npm alias>`. The build lane
+(or the seat) runs `scripts/critic.mjs evidence --pr <n> --store <slug>` from the PR branch's
+clean worktree at the PR's head: the check runs against the code that merges, the record is
+filed store-backed under `<slug>/evidence/<head>/`, and the marker carries its `sha256:`.
+The gate re-hashes the record and verifies it is bound to THIS PR, THIS head and the slice's
+named check — then the automated record **is** the judgment: the seat does not run the visual
+leg on such slices, and a visual REJECT filed before the evidence does not gate (one filed
+after it still blocks — the conservative direction needs no proof). Fail-closed as always: no
+record, a stale head, a foreign PR or a disagreeing check never merges.
+
 ## Critic brief: GRIND CITY
 Draft, written by hand. The critic lane runs this in a fresh session on every squad merge and never edits it.
 

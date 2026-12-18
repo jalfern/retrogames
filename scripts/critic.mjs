@@ -28,6 +28,17 @@
 //   scripts/critic.mjs score --sheets a.png,b.png,c.png
 //                            [--quality "skater animation"] [--calls 3]
 //
+//   scripts/critic.mjs evidence --pr <n> --store <squad-slug> [--timeout <s>]
+//
+// #8342/#8459 — the automated-evidence writer. For a slice whose meta names
+// `evidence: automated` + `check: <npm alias>` (the DOM-UI class — menus, pad
+// faces, lobby — the canvas pair-leg cannot see), it runs that check from the
+// PR branch's clean worktree at the PR's head, files the store record under
+// $FORGE_SQUAD_STORE/<slug>/evidence/<head>/ and posts the EVIDENCE marker
+// the gate re-hashes and verifies against THIS PR, THIS head and the named
+// check. The automated record IS the judgment on such slices — the seat does
+// not run the visual leg on them.
+//
 // `judge` is the critic step of #7781: for each quality in the rubric it asks
 // the judge model (a fresh stateless call, no tools — the engine in
 // scripts/lib/critic.mjs owns the recipe #7554 measured) to compare the
@@ -72,7 +83,7 @@
 import { writeFileSync, mkdirSync, readdirSync, existsSync, readFileSync, copyFileSync, appendFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { homedir } from 'node:os'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   QUALITIES, RUBRIC, pairQuestion, absoluteQuestion, pairCallParts, parseVerdict, parseScore,
@@ -82,6 +93,7 @@ import {
   markerLine, postComment, pool,
 } from './lib/critic.mjs'
 import { zeroCallRecord } from './lib/zerocall.mjs'
+import { evidenceStoreRel, fileEvidenceRecord, evidenceMarker } from './lib/evidence.mjs'
 import { parseSliceMeta } from './lib/squadplan.mjs'
 import { scrub } from './lib/scrub.mjs'
 
@@ -532,6 +544,97 @@ async function score() {
   process.exit(0)
 }
 
+// ---------------------------------------------------------------- evidence
+
+// #8342/#8459: the automated-evidence writer. A DOM-UI slice cannot show its
+// change on a recorded run (the recorder tiles the game canvas, so the canvas
+// is byte-identical and the pair-leg reads SAME mechanically); its judgment is
+// an automated check that the thing is really there and reachable. This runs
+// that check against THIS worktree's HEAD, files the store record, and posts
+// the EVIDENCE marker the merge gate re-hashes and verifies. Fail-closed
+// everywhere: no class in the meta, a dirty tree, a HEAD that is not the PR's
+// head, or a failing check files nothing and posts nothing.
+function evidence() {
+  const pr = arg('pr')
+  const store = arg('store')
+  if (!pr || !store) die('evidence needs --pr <n> and --store <squad-slug>')
+  if (!/^\d+$/.test(String(pr))) die(`--pr "${pr}" is not a PR number`)
+  const timeoutS = Math.max(10, +arg('timeout', 600))
+  const repo = process.env.REPO || 'jalfern/retrogames'
+
+  // The PR head and the closing slice's meta — the judge's own honest sources
+  // (GraphQL closingIssuesReferences, then the issue body).
+  let headSha = ''
+  let sliceNo = null
+  let meta = null
+  try {
+    const v = JSON.parse(execFileSync('gh', ['pr', 'view', String(pr), '--json', 'headRefOid'], { encoding: 'utf8' }))
+    headSha = String(v.headRefOid || '').trim()
+    if (!headSha) die(`PR #${pr} has no headRefOid`)
+    const [owner, name] = repo.split('/')
+    const q = 'query($owner:String!,$name:String!,$num:Int!){repository(owner:$owner,name:$name){pullRequest(number:$num){closingIssuesReferences(first:10){nodes{number}}}}}'
+    const res = JSON.parse(execFileSync('gh', ['api', 'graphql', '-f', `query=${q}`, '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `num=${pr}`], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }))
+    const issues = res?.data?.repository?.pullRequest?.closingIssuesReferences?.nodes || []
+    if (!issues.length) die(`PR #${pr} closes no issue — the slice meta must name the evidence class`)
+    sliceNo = issues[0].number
+    const body = execFileSync('gh', ['api', `repos/${repo}/issues/${sliceNo}`, '--jq', '.body'], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+    meta = parseSliceMeta(body)
+  } catch (e) {
+    die(`cannot read PR #${pr} or its slice (${String(e.message).split('\n')[0].slice(0, 120)})`)
+  }
+  if (!meta || String(meta.evidence || '').trim().toLowerCase() !== 'automated') {
+    die(`slice #${sliceNo} does not name automated evidence — re-file its meta with \`evidence: automated\` + \`check: <npm alias>\` (#8342; the director files it with --evidence automated --check <alias>)`)
+  }
+  const check = String(meta.check || '').trim()
+  if (!/^[\w:-]+$/.test(check)) die(`slice #${sliceNo} names no valid check alias (word chars, dash, colon)`)
+
+  // The record binds to the PR's code: run from the PR branch's worktree,
+  // clean, at the PR's head. Anything else is evidence for code that is not
+  // merging.
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+  if (head.toLowerCase() !== headSha.toLowerCase()) {
+    die(`HEAD is ${head.slice(0, 7)} but PR #${pr} is at ${headSha.slice(0, 7)} — run this from the PR branch's worktree`)
+  }
+  const dirty = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim()
+  if (dirty) {
+    die(`the worktree is dirty — commit or clean before recording evidence (the record binds to HEAD, the check ran against the tree):\n${dirty.split('\n').slice(0, 10).join('\n')}`)
+  }
+
+  // The check itself — the slice's named npm alias, at this head.
+  const t0 = Date.now()
+  const r = spawnSync('npm', ['run', check], { encoding: 'utf8', timeout: timeoutS * 1000, maxBuffer: 64 * 1024 * 1024 })
+  const out = `${r.stdout || ''}${r.stderr || ''}`
+  if (r.error || r.status !== 0) {
+    const tail = out.split('\n').slice(-40).join('\n')
+    console.error(`critic: \`npm run ${check}\` FAILED (exit ${r.status ?? 'signal/error'}) — no record filed, no marker posted. Tail:\n${tail}`)
+    process.exit(1)
+  }
+  const durationMs = Date.now() - t0
+
+  // File the record FIRST, then post the marker that points at it (#7995's order:
+  // a hash of the file cannot live inside the file).
+  const stamp = new Date().toISOString()
+  const rel = evidenceStoreRel(store, headSha, stamp.replace(/:/g, '-'))
+  const rec = {
+    kind: 'evidence', evidence: 'automated', check,
+    pr: Number(pr), headSha,
+    verdict: 'PASS', exit: 0,
+    stamp, durationMs,
+    outputSha256: createHash('sha256').update(out).digest('hex'),
+    outputTail: out.slice(-2000),
+  }
+  const storeRoot = process.env.FORGE_SQUAD_STORE || join(homedir(), 'Dev', 'forge-squads')
+  const { sha256 } = fileEvidenceRecord(storeRoot, rel, rec)
+  const marker = evidenceMarker({ check, headSha, storeRel: rel, sha256 })
+  const bodyTxt = `${marker}\n\nautomated evidence for PR #${pr} (slice #${sliceNo}): \`npm run ${check}\` passed at head ${headSha.slice(0, 7)} in ${durationMs}ms — the check that proves the change is really there and reachable (#8342). The merge gate re-hashes ${rel} and verifies it is bound to this PR, this head and the slice's named check.`
+  postComment({ pr, body: bodyTxt, repo })
+  console.log(`EVIDENCE: automated — \`npm run ${check}\` passed at head ${headSha.slice(0, 7)} (${durationMs}ms)`)
+  console.log(`record: ${join(storeRoot, rel)}`)
+  console.log(`marker posted on PR #${pr} — the merge gate reads it and re-hashes the record (#8342)`)
+  process.exit(0)
+}
+
 if (cmd === 'judge') await judge()
 else if (cmd === 'score') await score()
-else { console.error('usage: critic.mjs judge|score [see header]'); process.exit(2) }
+else if (cmd === 'evidence') evidence()
+else { console.error('usage: critic.mjs judge|score|evidence [see header]'); process.exit(2) }
