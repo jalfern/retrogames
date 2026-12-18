@@ -17,6 +17,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { makeGame, step, decide, volleyOK, survives, CFG, stateHash, L, D } from '../src/games/Polarity/sim.js'
 import { REGISTRY, resolvePath, MAX_STEP, W } from '../src/games/Polarity/paths.js'
 import { WAVES } from '../src/games/Polarity/waves.js'
+import { dartHull } from '../src/games/Polarity/hulls.js'
 import { plan } from '../src/games/Polarity/planner.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -358,6 +359,85 @@ section('DETERMINISM (the attract replay is not theatre)')
     const d = makeGame(0)
     pa.script.forEach((i, k) => step(d, k === j ? { ...i, l: 0, r: 0 } : i))
     ok(stateHash(d) !== h1, 'dropping one step changed nothing — the hash ignores position')
+}
+
+// ------------------------------------------------------------------ silhouette ----
+// #8613: the fleet must read by SHAPE, not just colour. The gate rasterises
+// the SAME hull geometry the renderer paints (hulls.js — one source of
+// truth, so the check cannot rot away from the pixels) and demands the two
+// dart families differ in footprint, not palette: ink area, width, and a
+// mirror-image width profile — the light delta widest at the TOP (wingtips,
+// solid below), the dark manta widest at the BOTTOM (swept lobes, split in
+// the lower half). If either hull reverts to the shared delta, this goes red.
+section('SILHOUETTE GATE (light and dark darts differ in SHAPE, not just colour)')
+{
+    // rasterise outline + plume into per-row ink spans; metrics for comparison
+    const footprint = (hull) => {
+        const [px, py, pw, ph] = hull.plume
+        const polys = [hull.outline, [[px, py], [px + pw, py], [px + pw, py + ph], [px, py + ph]]]
+        const rows = new Map()
+        for (const pts of polys) {
+            const ys = pts.map((p) => p[1])
+            for (let y = Math.ceil(Math.min(...ys)); y <= Math.floor(Math.max(...ys)); y++) {
+                const xs = []
+                for (let i = 0; i < pts.length; i++) {
+                    const [ax, ay] = pts[i]
+                    const [bx, by] = pts[(i + 1) % pts.length]
+                    if ((ay <= y && y < by) || (by <= y && y < ay)) xs.push(ax + ((y - ay) / (by - ay)) * (bx - ax))
+                }
+                xs.sort((a, b) => a - b)
+                const spans = []
+                for (let i = 0; i + 1 < xs.length; i += 2) spans.push([xs[i], xs[i + 1]])
+                if (spans.length) rows.set(y, (rows.get(y) || []).concat(spans))
+            }
+        }
+        let area = 0, minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9
+        const widths = []
+        for (const [y, spans] of rows) {
+            area += spans.reduce((s, [a, b]) => s + (b - a), 0)
+            minX = Math.min(minX, ...spans.map((s) => s[0]))
+            maxX = Math.max(maxX, ...spans.map((s) => s[1]))
+            minY = Math.min(minY, y)
+            maxY = Math.max(maxY, y)
+            widths.push([y, spans.reduce((s, [a, b]) => s + (b - a), 0), spans.length])
+        }
+        const widest = widths.reduce((m, r) => (r[1] > m[1] ? r : m), widths[0])
+        return { area, minX, maxX, minY, maxY, widest, widths }
+    }
+    for (const f of [0, 8]) { // both wing-spread frames
+        const Lh = footprint(dartHull('L', f))
+        const Dh = footprint(dartHull('D', f))
+        const span = (h) => h.maxY - h.minY
+        const rel = (h) => (h.widest[0] - h.minY) / span(h)
+        const lowerSpans = (h) => Math.max(...h.widths.filter(([y]) => y > h.minY + span(h) / 2).map((r) => r[2]))
+        ok(Dh.area > Lh.area * 1.4, `frame ${f}: dark ink ${Dh.area.toFixed(0)} vs light ${Lh.area.toFixed(0)} — the manta must carry far more hull than the delta`)
+        ok(Dh.maxX - Dh.minX > (Lh.maxX - Lh.minX) + 4, `frame ${f}: dark width ${(Dh.maxX - Dh.minX).toFixed(1)} vs light ${(Lh.maxX - Lh.minX).toFixed(1)} — the families must differ at distance`)
+        ok(rel(Lh) < 0.45, `frame ${f}: light dart widest at ${rel(Lh).toFixed(2)} of its height — the delta must be widest at the TOP (wingtips)`)
+        ok(rel(Dh) > 0.6, `frame ${f}: dark dart widest at ${rel(Dh).toFixed(2)} of its height — the manta must be widest at the BOTTOM (swept lobes), the delta's mirror`)
+        ok(lowerSpans(Dh) >= 2 && lowerSpans(Lh) === 1, `frame ${f}: the manta's lower half must split into wing lobes (>=2 spans) while the delta stays solid (1)`)
+    }
+    ok(footprint(dartHull('L', 0)).area !== footprint(dartHull('L', 8)).area
+        && footprint(dartHull('D', 0)).area !== footprint(dartHull('D', 8)).area,
+    'the wing-spread frames stopped moving — the two-frame clock is dead')
+}
+if (MUT) {
+    const hullsPath = new URL('../src/games/Polarity/hulls.js', import.meta.url).pathname
+    const hullsOrig = readFileSync(hullsPath, 'utf8')
+    const hullMutants = [
+        ['the dark dart reverts to the shared delta', hullsPath, hullsOrig,
+            ': darkManta(w)',
+            ': lightDelta(6 + (f % 16 < 8 ? 0 : 1))'],
+    ]
+    for (const [name, path, orig, from, to] of hullMutants) {
+        if (!orig.includes(from)) { ok(false, `silhouette mutant anchor: ${name}`); continue }
+        plant(path, orig.replace(from, to))
+        try {
+            const child = spawnSync(process.execPath, [process.argv[1]], { encoding: 'utf8' })
+            ok(child.status !== 0, `silhouette mutant SURVIVED: ${name}`)
+        } finally {
+            pull(path)
+        }
+    }
 }
 
 // ------------------------------------------------------------------ mutations ----

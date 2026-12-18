@@ -36,6 +36,9 @@ the win condition.
   harness audits it in plain Node (`npm run polarcheck`).
 - `paths.js`, `waves.js`, `planner.js` — wave scripts, flight paths and the
   autopilot; the attract mode replays the proven run through the real `step()`.
+- `hulls.js` — the dart silhouettes (#8613): one geometry source of truth the
+  renderer paints and the polarcheck footprint gate rasterises, so the light
+  delta and the dark manta can never drift back into one shared shape.
 - `index.jsx` — the shell: fixed timestep with catch-up cap, attract/play/
   pause/over, VirtualControls (the pad declares the X/flip B button), DEV
   hook. All art is renderer-side; the sim never sees the painter, so every
@@ -43,8 +46,6 @@ the win condition.
 
 ## Honest gaps
 
-- Enemy readability rides on colour alone: a light and a dark dart share one
-  silhouette, so at distance the fleet is a colour mix, not a formation read.
 - The REACTOR's shell quota (which colour it still answers to) lives in the
   ring colour and a toast; mid-fight it is hard to read without leaving the
   bullets.
