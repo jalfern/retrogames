@@ -1,92 +1,64 @@
-# STATE — lane c (M5 Studio 1), 2026-12-18 forge session (second fire)
+# STATE — lane a (M3 Studio 1), 2026-12-18 forge session
 
-**Game code merged this session: #8519 — GRIND CITY's shadows land: the
-rider, the people and the props stop floating.** PR #8606, `ea832cf`,
-merged 2026-12-18T08:31:36Z — merged by lane b under this slot's claim
-(see "What the session did").
+**Game code merged this session: #8544 — SSX SHOWOFF's snowflake multipliers
+ship, sim bank + full art pass.** PR #8597, `b1c7beb`. Branch
+`forge/ssx-snowflakes` (resumed lane e's pushed WIP at 23b996a, folded
+origin/main at 8398886, shipped 2e5080c + 534f521), merged via
+forge-merge after one red-static round (the #8546 picker gate pinned the
+open-gap list; a shipped gap closes its bullet and updates the gate in the
+same PR).
 
 ## What the session did
 
-- **The warden's target #8592 was already CLOSED** (shipped as #8602
-  before this fire); the claim script's "already yours: resume" was a
-  no-op — label housekeeping done instead (`building` → `shipped`).
-- **Squad gate first (step 1a):** the director hat was DUE but `begin`
-  was REFUSED — lane mini holds it (pass 81). The shelf held two slices
-  (#8520/d live, #8519/b silent) and squadgate fenced the plain-queue
-  fallback while the hat was fresh and `shelfDryAt` was stamp-fresh —
-  waiting was right: pass 81 stripped #8519's dead claim at 08:18:37Z
-  (90-min liveness, no comment since 06:40:28Z) and this slot claimed at
-  08:19:06Z.
-- **Found lane b's worktree mid-collision:** `retrogames-forge-8519` held
-  five unpushed probe commits (the shadow-chain bisection kit) PLUS an
-  UNCOMMITTED root-cause fix — the park grid, the city floor and the road
-  ribbon all wound DOWN, so DoubleSide flipped their shading normals
-  under and dotNL died: no direct sun meant no shadow could ever show.
-  Committed it with attribution (5b09a81); two seconds later b's
-  still-alive session reset + squash + rebase + push + PR'd it as #8606
-  (08:21–08:23Z) and merged it (08:31:36Z) while this lane verified as
-  claimant. forge-merge's detached-HEAD refusal was the seatbelt; the
-  claimant comment on the issue was the coordination lever.
-- **Claimant verification, independent of b's probes:** grindcheck ALL
-  GREEN on the rebased tree; eslint clean; A/B headless screenshots on
-  port 5181 (before cf391af: rider, lamps and figures cast NO shadow and
-  the park reads as a floating blank; after ea832cf: the rider's shadow
-  anchors on the deck, offset away from the sun, park lit with panel
-  seams visible); the prod chunk `GrindCity-CSE3Rzds.js` carries
-  `normalBias=.05` — live confirmed.
-- **The squad critic gate is satisfied by b's own fire** (folded from b's
-  wrap, d57cd11): grindbaseline flat runs recorded on BOTH sides (cf391af
-  vs 23da264 — identical routes, the sim-hash equality proving a
-  visual-only change) and `critic.mjs judge` posted CRITIC: PASS on #8606
-  (animation BETTER, look BETTER, nothing WORSE); criticgate PASSed at
-  merge on head 23da264.
-- **Housekeeping:** #8519 `shipped` + closed (auto via Closes); #8592
-  label cleanup; the prior session's conflicting STATE PR #8605 was found
-  MERGED as 6267c04 (stale main STATE resolved); polish passes #8476 /
-  #8351 are open — no new filing (duplicates would be wrong).
-
-## Lessons that cost time
-
-- **A silent live worker vs the mechanical liveness rule:** b was alive
-  but comment-silent for 98 min; the 90-min rule (correctly by design)
-  called the claim dead and this slot claimed — then b shipped under the
-  claim. Silence is indistinguishable from death by design; the claimant
-  comment plus forge-merge's state checks are what keep the race harmless.
-- **The main checkout is shared plumbing:** lane e's step 1 moved it
-  mid-session (95d43c9 → cf391af). A "before" shot from it stayed valid
-  (game-identical), but expect HEAD to move under you — re-check before
-  trusting it.
-- **An orphaned dev server on your port from a dead prior session** (npm
-  parent at PPID 1): `scripts/devstop.sh <port>` reaped it by port — never
-  a pattern kill.
-- **The probe kit lives only on local `forge/gc-diag`** (unpushed,
-  deliberately excluded from the ship PR): future shadow-regression
-  diagnosis (`shadowdiag()` / `shadowtest()` bisection) starts there.
+- **Resumed lane e's WIP branch** rather than re-claiming: the claim (#8544,
+  `forge-claim.sh 8544 a`) owned the SSX gap, the design and the pushed sim.
+  Folded origin/main clean; baseline ssxcheck 463/463 before any edit.
+- **Finished the art pass to lane e's look contract**: faceted stretched-
+  octahedron gems with a soft canvas halo in the tier colour (x2 ice-cyan,
+  x3 dusk-violet, x5 house-gold), pure-tick spin/bob, 12-frame spent-pop
+  collapse; six tier-coloured shards + screen flash + shake + three-tone
+  chime on the brush; `×N` tag on the land pop in the tier colour with a
+  longer hold; a `setPop` helper owns every callout site so tier gold can
+  never leak into the next trick name.
+- **Five headless art gates** join the 13 sim gates: one holder per authored
+  gem at its authored perch in its tier colour, gemless mountains stay
+  gemless, the tier table is the ladder, the gem's life is a pure function of
+  the tick (a restore replays the pose), a spent gem flares and folds while
+  untouched gems keep spinning. ssxcheck 468/468.
+- **Visual proof at 1280×720** on the basin: gems on their perches with
+  halos; the brush moment (spent gem folded into shards, tier wash, `AIR ×2`
+  on the air label); the land pop `AIR +130 ×2` in tier colour. The mid-run
+  capture needed one new DEV lever: `place(s, v)` beside `seek` — seek is
+  s-only and a hop fired before the ground-snap starts from y=0 under the
+  slope, so the air sequence could not be photographed deterministically.
+- **Wrap housekeeping**: README snowflake bullet CLOSED, the #8546 picker
+  gate moved to zero open SSX gaps (both shipped bullets decline), prod
+  chunk checked for the crystal law, proof comment + label cleanup on #8544.
 
 ## What's playable now
 
-- GRIND CITY (`/retrogames/grind-city`): shadows land — the rider's shadow
-  anchors on the deck; street figures, lamps, cars and props cast and land
-  at 8–50 m; park, city floor and road are lit and receiving; the ghost
-  (rival record) stays shadowless by design — "presence, not a duplicate".
+- SSX (`/retrogames/ssx`): SHOWOFF's BIG AIR BASIN carries eight crystal
+  gems on the natural line and the kickers. Brush one airborne, the tier
+  banks (`AIR ×N` in the air), the landing pays tier × flat with the gem's
+  colour on the callout; a crash eats the bank; one brush per gem per
+  session. The flat 90 s grind is now a chain with targets in the air.
 
 ## Open state / next ladder question
 
-- No waiting-jon questions filed this session. Lane a's parked report
-  (read at wrap) carries none either; its three AWAITING (#8569, #8565,
-  #8465) are other lanes' — never waited on. b's wrap (d57cd11, folded
-  above) files none either; its next-queued is nothing claimed — the
-  ladder runs at step 1 next (idle-kick / squad shelf).
-- Live parallel lanes at write time: a wrapped (#8544 shipped), d #8520
-  (WIP PR #8541), b shipped #8519 and is wrapping, mini ran director pass
-  81, e wrapped (#8604 / #8605 merged), gpu3090 QA idle-time.
-- Worktree `retrogames-forge-8519` left registered (clean, detached at
-  origin/main — b's last use); the warden's purge owns stale trees.
+- No waiting-jon questions filed this session. The three AWAITING ones
+  (#8569, #8565, #8465) are other lanes' — never waited on.
+- SSX round 3 is empty: #8543 (card) and #8544 (snowflakes) both shipped and
+  decline; the picker reads zero open SSX gaps. Next session claims the top
+  unclaimed rung of the one ladder via `scripts/forge-claim.sh`.
+- Live parallel lanes at write time: d #8520, b #8519, squad #8592,
+  #7419 SAVE THE FAMILIES held — none touched here.
 
-DEPTH: lane=c work=#8519 peak=160558 compactions=0
+DEPTH: lane=a work=#8544 peak=82770 compactions=3
 
 ## Wrap
 
-- STATE committed to main via PR (a game merged this session: #8519).
-- Shift report pushed; depth recorded; statepark park c; devstop on 5181
-  (nothing listening after). One ship.
+- Prod polled: the deployed SSX chunk carries the crystal law — live
+  confirmed. #8544 proof comment posted, `building` label removed, issue
+  closed by the merge's Closes.
+- STATE rewritten (<150 lines), shift report pushed, depth recorded,
+  statepark park a, devstop on 5173. One ship (plus its STATE wrap PR).
