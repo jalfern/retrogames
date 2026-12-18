@@ -167,7 +167,12 @@ for (let i = 0; i < 520; i++) {
         const k = dyaw > 0 ? 'ArrowLeft' : 'ArrowRight'
         await page.keyboard.down(k); await wait(Math.min(400, 55 + Math.abs(dyaw) * 210)); await page.keyboard.up(k)
     }
-    const ty = a.home ? (d > 7 ? 3.8 : 1.2) : a.y
+    // #8709: the rock's gecko lashes slow bees under 2.6 m inside 1.9 m of its
+    // rock — a band spanning 2.73–6.53 m from the hive. Drop only inside the
+    // deliver radius (2.6 m), whose nearest point to the rock is 2.03 m: the
+    // documented fast-and-high counterplay, played with real keys (#6961 shape:
+    // when the driver cannot bank, make it the competent player it models).
+    const ty = a.home ? (d > 2.6 ? 3.8 : 1.2) : a.y
     const dy = ty - s.y
     if (Math.abs(dy) > 0.55) {
         const k = dy > 0 ? 'ArrowUp' : 'ArrowDown'
