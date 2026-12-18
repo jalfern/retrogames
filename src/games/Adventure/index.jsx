@@ -298,22 +298,36 @@ const AdventureGame = () => {
                 const jOff = ((gy / 12) % 2) * 8
                 for (let jx = jOff; jx < GW; jx += 16) ctx.fillRect(jx, gy, 1, 11)
             }
+            // The grain belongs to the floor alone (#8599): the last cell
+            // column starts at gx = GW - 6 and hx can reach 4, so an
+            // unclamped rect could start at world x = GW and hang out into
+            // the canvas margin — the yellow dash rail. The vignette stops
+            // at GW, so the overflow stayed undimmed and bright. Rects that
+            // would cross the floor edge are skipped; the seeded pattern
+            // inside the floor is unchanged.
             for (let gy = 0; gy < GH; gy += 6) {
                 for (let gx = 0; gx < GW; gx += 6) {
                     const h = speckleHash(room.id, gx, gy)
                     const hx = ((h * 733) % 5) | 0
                     const hy = ((h * 521) % 5) | 0
                     if (h < 0.46) {
-                        ctx.fillStyle = floorDark
-                        ctx.fillRect(gx + hx, gy + hy, 3, 2)
+                        if (gx + hx + 3 <= GW) {
+                            ctx.fillStyle = floorDark
+                            ctx.fillRect(gx + hx, gy + hy, 3, 2)
+                        }
                     } else if (h > 0.56) {
-                        ctx.fillStyle = floorLight
-                        ctx.fillRect(gx + hx, gy + hy, 2, 1)
+                        if (gx + hx + 2 <= GW) {
+                            ctx.fillStyle = floorLight
+                            ctx.fillRect(gx + hx, gy + hy, 2, 1)
+                        }
                     }
                     // Occasional single lit pin — sparse, decorative, stable.
                     if (h > 0.9) {
-                        ctx.fillStyle = floorLight
-                        ctx.fillRect(gx + ((h * 29) % 5) | 0, gy + ((h * 47) % 5) | 0, 1, 1)
+                        const px = (gx + ((h * 29) % 5)) | 0
+                        if (px < GW) {
+                            ctx.fillStyle = floorLight
+                            ctx.fillRect(px, gy + ((h * 47) % 5) | 0, 1, 1)
+                        }
                     }
                 }
             }
