@@ -1559,6 +1559,41 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             AMB.CARS.length >= 4 && finite && clear && onBand && tangent && laneAvg.f.length >= 2 && laneAvg.r.length >= 2 && Math.abs(avg(laneAvg.f) - avg(laneAvg.r)) >= 1.5,
             `mean lane radius ${avg(laneAvg.f).toFixed(1)} / ${avg(laneAvg.r).toFixed(1)}`)
     }
+    {
+        // #8729 inc 3 — the outer-traffic law: the shuttles beyond the ring
+        // road never touch skatable ground and never enter a building. The
+        // hole is the park mesh's own footprint; the blockers are the shipped
+        // mass arrays. Sampled over each car's own reach (its body straddles
+        // the span's ends), and the pose must stay on its span at every
+        // clock. The dusk shift rides the same pin: the shop wall's lit
+        // pattern is hashed, but it must stay a pattern — roughly two thirds
+        // of the wall lit, never all or none.
+        const HOLE = { x0: -MESH_RANGE, x1: MESH_EAST, z0: -MESH_RANGE, z1: MESH_RANGE }
+        const blockers = [...AMB.SKYLINE, ...AMB.FAR_RING, ...AMB.FAR_MASS]
+        let clean = true, onSpan = true, finite = true
+        AMB.OUT_LANES.forEach((l, j) => {
+            const ca = Math.cos(l.a), sa = Math.sin(l.a)
+            if (l.s1 - l.s0 < 40) clean = false
+            for (let k = 0; k <= 32; k++) {
+                const s = l.s0 - 1.8 + (l.s1 - l.s0 + 3.6) * (k / 32)
+                const x = ca * s, z = sa * s
+                if (x > HOLE.x0 && x < HOLE.x1 && z > HOLE.z0 && z < HOLE.z1) clean = false
+                for (const b of blockers) {
+                    if (Math.hypot(Math.cos(b.a) * b.r - x, Math.sin(b.a) * b.r - z) < Math.hypot(b.w, b.dp) / 2 + 0.9) clean = false
+                }
+            }
+            for (let t = 0; t <= 90; t += 0.75) {
+                const p = AMB.outCarPose(j, t)
+                if (!Object.values(p).every(Number.isFinite)) finite = false
+                const s = Math.hypot(p.x, p.z)
+                if (s < l.s0 - 2.5 || s > l.s1 + 2.5) onSpan = false
+            }
+        })
+        const lit = AMB.SHOPFRONTS.filter((s) => s.lit).length / AMB.SHOPFRONTS.length
+        ok('outer traffic stays off the park\'s footprint and out of every tower mass — the shuttles ride the grid\'s own avenues on computed clean spans, and the shop wall keeps a hashed two-thirds lit at dusk (#8729 inc 3)',
+            AMB.OUT_LANES.length >= 6 && clean && finite && onSpan && lit >= 0.5 && lit <= 0.85,
+            `${AMB.OUT_LANES.length} outer lanes, ${(lit * 100).toFixed(0)}% of the wall lit`)
+    }
     // coach — the three beats (coach.js is zero-import: the mutant re-imports itself)
     const coRaw = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
     const coMut = MUT === 'coach' ? coRaw.replace('if (f.started !== 1) return null', 'if (f) return null') : coRaw

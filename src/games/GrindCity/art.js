@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, FAR_MASS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, FAR_MASS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -3697,13 +3697,35 @@ export function buildCity(scene) {
     // with the rest of the horizon.
     const hueMats = AWNING_HUES.map((h) => new THREE.MeshBasicMaterial({ color: h }))
     const glassMat = new THREE.MeshBasicMaterial({ color: 0x2b3540 })
+    // #8729 inc 3 — the dusk shift: a lit shopfront's glass strip glows warm
+    // (basic, unlit like the rest of the wall, so the fog still grades it),
+    // its facade takes a warm wash, its sign burns a shade brighter, and a
+    // soft radial pool spills on the sidewalk in front — one shared gradient
+    // canvas, the facade pattern's law. The dark shops stay dark: the wall
+    // reads lived-in, not lit-strip.
+    const LIT_GLASS = [0xffc46a, 0xffb054, 0xffd98c].map((h) => new THREE.MeshBasicMaterial({ color: h }))
+    const LIT_SIGN = [0xffe08a, 0xffcf6e].map((h) => new THREE.MeshBasicMaterial({ color: h }))
+    const poolTex = (() => {
+        const cv = document.createElement('canvas')
+        cv.width = 64; cv.height = 64
+        const pg = cv.getContext('2d')
+        const gr = pg.createRadialGradient(32, 32, 2, 32, 32, 30)
+        gr.addColorStop(0, 'rgba(255,186,110,0.5)')
+        gr.addColorStop(1, 'rgba(255,186,110,0)')
+        pg.fillStyle = gr
+        pg.fillRect(0, 0, 64, 64)
+        return new THREE.CanvasTexture(cv)
+    })()
+    const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
+    const poolGeo = new THREE.PlaneGeometry(1, 1)
     SHOPFRONTS.forEach((s, i) => {
         const tex = facades[s.style].clone()
         tex.needsUpdate = true
         tex.repeat.set(Math.max(1, Math.round(s.w / 5)), Math.max(1, Math.round(s.h / 5)))
         const tint = 0.66 + s.tone * 0.3
         const ft = FACADE_TINT[s.style]
-        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0], tint * ft[1], tint * ft[2]) })
+        const warm = s.lit ? [1.16, 1.02, 0.82] : [1, 1, 1]
+        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0] * warm[0], tint * ft[1] * warm[1], tint * ft[2] * warm[2]) })
         const m = new THREE.Mesh(new THREE.BoxGeometry(s.dp, s.h, s.w), mat)
         m.position.set(Math.cos(s.a) * s.r, s.h / 2, Math.sin(s.a) * s.r)
         m.rotation.y = -s.a
@@ -3717,13 +3739,25 @@ export function buildCity(scene) {
             m.add(aw)
         }
         if (s.sign) {
-            const sg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.85, s.w * 0.66), hueMats[(i + 1) % hueMats.length])
+            const sg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.85, s.w * 0.66),
+                s.lit ? LIT_SIGN[(i + 1) % LIT_SIGN.length] : hueMats[(i + 1) % hueMats.length])
             sg.position.set(-s.dp / 2 - 0.08, s.h - 1.0, 0)
             m.add(sg)
         }
-        const gl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.1, s.w * 0.86), glassMat)
+        const gl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.1, s.w * 0.86),
+            s.lit ? LIT_GLASS[i % LIT_GLASS.length] : glassMat)
         gl.position.set(-s.dp / 2 - 0.04, 1.15, 0)
         m.add(gl)
+        if (s.lit) {
+            // the light pool: flat on the sidewalk, radial reach along the
+            // shopfront's own frame (local -x faces the plaza), warm and
+            // additive so it reads as spill, not as a painted decal
+            const pool = new THREE.Mesh(poolGeo, poolMat)
+            pool.rotation.x = -Math.PI / 2
+            pool.scale.set(7, s.w * 1.15, 1)
+            pool.position.set(-s.dp / 2 - 2.5, -s.h / 2 + 0.04, 0)
+            m.add(pool)
+        }
         g.add(m)
     })
     // ── #8320 — the verge and the margin: trees, bins, benches, hydrants ────
@@ -4396,7 +4430,7 @@ export function buildEdge(scene) {
 // per walker from shared dimensions; the walk cycle (stepLife) swings the
 // joints off the gait phase ambience.js owns.
 export function buildLife(scene) {
-    const life = { walkers: [], commonsWalkers: [], cars: [], standers: [], trams: [] }
+    const life = { walkers: [], commonsWalkers: [], cars: [], standers: [], trams: [], outCars: [] }
     // #8320 — one figure builder for walkers and standers: same proportions,
     // same wardrobe law, same joints; only the poses differ (stepLife).
     const makeFigure = (look) => {
@@ -4538,9 +4572,11 @@ export function buildLife(scene) {
     // the fallback until — or if — it does.
     swapWalkers(pedSwaps)
     swapStanders(standerSwaps)
-    CARS.forEach((c) => {
+    // One car, two boxes: body + cab, sun-faded hue. #8519 — traffic sits on
+    // ground that receives, so the cars throw their shadows with it. The ring
+    // road's six and #8729 inc 3's outer shuttles ride the same mesh.
+    const makeCarMesh = (hue) => {
         const grp = new THREE.Group()
-        const hue = CAR_HUES[c.hue % CAR_HUES.length]
         const body = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 3.6),
             new THREE.MeshStandardMaterial({ color: hue, roughness: 0.45, metalness: 0.35 }))
         body.position.y = 0.42
@@ -4548,11 +4584,21 @@ export function buildLife(scene) {
             new THREE.MeshStandardMaterial({ color: 0x2b3140, roughness: 0.3, metalness: 0.2 }))
         cab.position.set(0, 0.92, -0.2)
         grp.add(body, cab)
-        // #8519 — traffic sits on the road band, which now receives: let the
-        // cars throw their shadows with it.
         grp.traverse((o) => { if (o.isMesh) o.castShadow = true })
+        return grp
+    }
+    CARS.forEach((c) => {
+        const grp = makeCarMesh(CAR_HUES[c.hue % CAR_HUES.length])
         scene.add(grp)
         life.cars.push({ g: grp })
+    })
+    // #8729 inc 3 — traffic beyond the ring road: the outer shuttles on the
+    // grid's own avenues (ambience.js computed the clean spans; the poses are
+    // the tram's law — run it, flip, run it back).
+    OUT_LANES.forEach((c) => {
+        const grp = makeCarMesh(CAR_HUES[c.hue % CAR_HUES.length])
+        scene.add(grp)
+        life.outCars.push({ g: grp })
     })
     // #8320 slice 2 — the tram cars: boxy bodies on the east corridor, window
     // band, skirt, roof, a pantograph Z reaching the trolley wire, dark
@@ -4722,6 +4768,14 @@ export function stepLife(life, t, react) {
     })
     life.cars.forEach((c, j) => {
         const p = carPose(j, t)
+        c.g.position.set(p.x, p.y, p.z)
+        c.g.rotation.y = p.heading
+    })
+    // #8729 inc 3 — the outer shuttles ride the same world clock: the city
+    // moves past the park on the avenues, flips at the ends of its clean
+    // span, and freezes with the rest when the pause freezes the sky.
+    life.outCars.forEach((c, j) => {
+        const p = outCarPose(j, t)
         c.g.position.set(p.x, p.y, p.z)
         c.g.rotation.y = p.heading
     })
