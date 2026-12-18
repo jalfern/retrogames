@@ -20603,17 +20603,17 @@ const WORDS62 = {
         return { none: true }
     }
     const LA = landKick155(50, 5)
-    const LB = landKick155(50, 11.0)
-    const LC = landKick155(50, 11.5)
+    const LB = landKick155(50, 12.6)
+    const LC = landKick155(50, 14.0)
     const LD = landKick155(120, 5)
 
-    ok('#3941 slice 155 the ladder pays by the byte, clamps at the ceiling and keeps the cap\'s word — a synthetic clean landing over the plaza (peak 50 → the pinned byte 200, hardcoded law-side) voices darekick:1.80 from a 5 m/s roll (BASE + 200 × RATE, the unclamped band); the SAME purse from 11.0 m/s pays only the granted 0.50 (the MAXV clamp — the wire never breaches 11.5); from 11.5 m/s it pays NO kick byte at all (ceiling honesty — the gate stands after the clamp, silence is the truth); and a hotter purse (peak 120 → 480 pts) pays the cap\'s word 2.50, never the formula\'s nominal 2.64 (the CAP binds above 433 pts — the family\'s safety word stands between the purse and the ceiling); every landing clean — zero bails',
+    ok('#3941 slice 155 the ladder pays by the byte, clamps at the ceiling and keeps the cap\'s word — RE-GROUNDED by #8520 MAXV 11.5 → 14.0 (the clamp and the silence moved with the ceiling): a synthetic clean landing over the plaza (peak 50 → the pinned byte 200, hardcoded law-side) voices darekick:1.80 from a 5 m/s roll (BASE + 200 × RATE, the unclamped band); the SAME purse from 12.6 m/s pays only the granted 1.40 (the MAXV clamp — the wire never breaches 14.0); from 14.0 m/s it pays NO kick byte at all (ceiling honesty — the gate stands after the clamp, silence is the truth); and a hotter purse (peak 120 → 480 pts) pays the cap\'s word 2.50, never the formula\'s nominal 2.64 (the CAP binds above 433 pts — the family\'s safety word stands between the purse and the ceiling); every landing clean — zero bails',
         !LA.bail && !LB.bail && !LC.bail && !LD.bail && !LA.none && !LB.none && !LC.none && !LD.none
-        && LA.byte === 200 && LA.kick === gift155(200).toFixed(2) && LA.kick === '1.80' && LA.sp <= 11.51
-        && LB.byte === 200 && LB.kick === '0.50' && LB.sp <= 11.51
-        && LC.byte === 200 && LC.kick === null && LC.sp <= 11.51
-        && LD.byte === 480 && LD.kick === '2.50' && LD.kick !== (DARE_KICK_BASE + 480 * DARE_KICK_RATE).toFixed(2)   // the cap word, never the formula's nominal 2.64
-        && LD.sp <= 11.51)
+        && LA.byte === 200 && LA.kick === gift155(200).toFixed(2) && LA.kick === '1.80' && LA.sp <= 14.01
+        && LB.byte === 200 && LB.kick === '1.40' && LB.sp <= 14.01
+        && LC.byte === 200 && LC.kick === null && LC.sp <= 14.01
+        && LD.byte === 480 && LD.kick === '2.50' && LD.kick !== (DARE_KICK_BASE + 480 * DARE_KICK_RATE).toFixed(2)   // the cap word, never the formula\'s nominal 2.64
+        && LD.sp <= 14.01)
 
     ok('#3941 slice 155 the witness rides untouched — v0 cashes zero dares (the plaza never arms for the carry), so the kick never fires: the full witness run stays the pinned 20902 / won, and NOT ONE darekick byte voices across the whole line (the additive proof — a style that never earns the purse never buys the speed)',
         (() => {
