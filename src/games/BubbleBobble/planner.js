@@ -341,6 +341,28 @@ function climbFlightThreat(gs, p, cx, margin = 18) {
             if (Math.abs(p.x + drift * k - wx) < margin) return true
         }
     }
+    // FLOATERS OWN A SWEEP, NOT A BAND (#8651). The walker scan above is blind
+    // to every state !== 'walk' family — and the measured L26 wall walked
+    // straight into that blind spot: a pulppul descending its exact sine over
+    // the climb's takeoff column (153,146, dy -54) while the ceiling-climb
+    // steer committed LU through it (six byte-identical pulppul@439 deaths,
+    // the run's whole L26 family). A floater has no patrol band, but it has
+    // an exact predicted path — the same sweep 1b's hunt (#7315) and the
+    // pop-jump's flight (#7395) already price. Scan it over the hop's arc on
+    // the sim's own contact bands (the caller's margin, dy 13), with the
+    // leg's drift convention: threatened, the climb falls through to the
+    // rollout, which steps the REAL sim and prices the jump as the death it
+    // is. The stall breaker above owns the wait — four silent prices and the
+    // filter yields, as always: a price, never a veto.
+    for (const e of gs.enemies) {
+        if (e.state !== 'float') continue
+        const ep = floatPath(e, gs.levelT, arc.length)
+        for (let k = 1; k < arc.length; k++) {
+            if (arc[k] >= p.y) break // back at/below takeoff: the flight is done
+            if (Math.abs(ep[k].x - (p.x + drift * k)) < margin
+                && Math.abs(ep[k].y - arc[k]) < 13) return true
+        }
+    }
     return false
 }
 

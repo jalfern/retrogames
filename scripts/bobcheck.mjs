@@ -915,12 +915,19 @@ console.log('pilot')
     // c9's commit died with the phase) and the 1-column tolerance stranded
     // the pilot 15 px from the only committing column — blubba@11317 ×5.
     // The posture now re-scans when its window has run and holds only on the
-    // proven column. The frontier is L26 now — pulppul@439 ×6 (the run's
-    // first L26 attempts, the next law) — and L22 still pays one
-    // perturbation death (tongling@3857, an ungated blind rise on the
-    // diverged trajectory) before clearing on retry. >= 25 locks the new
-    // ceiling in: a run that stubs the posture expiry reverts to 24 clears.
-    ok(r.levelsCleared >= 25, 'the fall landing prices itself (#8253)', `cleared=${r.levelsCleared} — the L24 monsta@1233 family is behind the run (C2324), the wall is L26 (pulppul@439; #8635 broke L25's clock — the posture expires with the window it proved)`)
+    // proven column. #8651 then broke L26's wall: climbFlightThreat priced
+    // only walkers (the state !== 'walk' skip claimed they owned "no patrol
+    // band"), so the ceiling climb's blind steer committed LU through a
+    // pulppul descending its exact sine over the takeoff column — six
+    // byte-identical pulppul@439 deaths. Floaters now ride the same sweep 1b
+    // prices (#7315): floatPath over the hop's arc on the sim's contact
+    // bands, threatened → the climb falls through to the priced rollout. L26
+    // clears (C4139) and L27 follows (C4860); the frontier is L28 now —
+    // zenchan@402 ×6 (the next law) — and L22 still pays one perturbation
+    // death (tongling@3857, an ungated blind rise on the diverged
+    // trajectory) before clearing on retry. >= 27 locks the new ceiling in:
+    // a run that stubs the floater sweep reverts to 25 clears.
+    ok(r.levelsCleared >= 27, 'the fall landing prices itself (#8253)', `cleared=${r.levelsCleared} — the L26 pulppul@439 family is behind the run (C4139; #8651 priced floaters into the climb's flight scan), the wall is L28 (zenchan@402)`)
     // The clock prices waiting (#7607): the hold-out stall is tactic-6's
     // mechanism — the pilot shadows a walker's column while the fire window
     // never opens and the cave falls silent (the measured wall: L7 held the
@@ -1477,6 +1484,7 @@ if (process.argv.includes('--mutate')) {
         ['monsta outruns the fairness band (#7605)', SIM, 'monstaSpd: 1.2,', 'monstaSpd: 2.05,'],
         ['the clock never prices waiting (#7607)', PLANNER, '&& gs.levelT - gs.progressT >= CFG.stallTicks) {', '&& gs.levelT - gs.progressT >= 1e9) {'],
         ['the climb never prices its flight (#7607)', PLANNER, 'function climbFlightThreat(gs, p, cx, margin = 18) {', 'function climbFlightThreat(gs, p, cx, margin = 18) { return false'],
+        ['the climb never prices the floater sweep (#8651)', PLANNER, '&& Math.abs(ep[k].y - arc[k]) < 13) return true', '&& Math.abs(ep[k].y - arc[k]) < 13 && false) return true'],
         ['the fall never prices its landing (#7607)', PLANNER, 'if (!p.onGround && hotThreat) {', 'if (!p.onGround && hotThreat && false) {'],
         ['the convergence is never answered (#7607)', PLANNER, 'if (slotFree && p.onGround && hd >= 16 && hd < 130 && Math.abs(hunter.y - p.y) < 14', 'if (slotFree && p.onGround && hd >= 16 && hd < 130 && Math.abs(hunter.y - p.y) < 14 && false'],
         ['the pop never owns the dodge (#7607)', PLANNER, '            dodgeYields = true', '            dodgeYields = false'],
