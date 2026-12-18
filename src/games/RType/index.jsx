@@ -159,6 +159,9 @@ export default function RType() {
             // gape horn is the dread's, grown fat; the ricochet fan answers
             // with three heavier reports; and the death out-stays the fortress.
             leg3: () => { audioController.playTone(330, 0.12, 'square', 0.1); audioController.playTone(415, 0.12, 'square', 0.1, 0.1); audioController.playTone(523, 0.16, 'square', 0.1, 0.2) },
+            // #8508 the road's own call: the same climb, minor and colder —
+            // the taken road's bridgehead announces the wound's own.
+            leg3alt: () => { audioController.playTone(294, 0.12, 'square', 0.1); audioController.playTone(370, 0.12, 'square', 0.1, 0.1); audioController.playTone(440, 0.16, 'square', 0.1, 0.2) },
             // #7360 the loop's voice: a climb over the leg-3 call — the fleet
             // closes ranks and the run starts hotter.
             loopin: () => { audioController.playTone(262, 0.1, 'square', 0.1); audioController.playTone(392, 0.1, 'square', 0.1, 0.09); audioController.playTone(523, 0.1, 'square', 0.1, 0.18); audioController.playTone(659, 0.18, 'square', 0.1, 0.27) },
@@ -375,7 +378,7 @@ export default function RType() {
             ctx.translate(sxo, syo)
             if (gs.p1) drawP1(ctx, gs.p1, gs.camX, gs.tick)
             if (gs.p2) drawP2(ctx, gs.p2, gs.camX, gs.tick)
-            if (gs.dobk) drawDobk(ctx, gs.dobk, gs.camX, gs.tick) // #2911
+            if (gs.dobk) drawDobk(ctx, gs.dobk, gs.camX, gs.tick, gs.route) // #2911, #8508: the road's gate wears the wound's carapace
             for (const e of gs.enemies) {
                 if (e.kind === 'hullseg') drawSeg(ctx, e, gs.camX)
             }
@@ -697,6 +700,10 @@ export default function RType() {
                     // re-resolves the ramp BEFORE any boss fixture below, so the
                     // hearts spawn at the loop's multiplier.
                     if (opts.loop !== undefined) { gs.loop = opts.loop; escalate(gs) }
+                    // #8508 the road fixture: `route: 1` takes the hidden road
+                    // BEFORE any boss fixture below rolls — the gate then wears
+                    // its own flesh and the road's own sky (QA legs, not play).
+                    if (opts.route !== undefined) gs.route = opts.route
                     if (opts.crushShip) gs.ship.x = gs.camX
                     if (opts.toPhase1) { gs.p1 = null; gs.enemies = gs.enemies.filter((e) => e.on !== 'p1'); gs.camLock = false; gs.camX = STAGE_END; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) }
                     if (opts.toPhase2) { gs.p1 = null; gs.enemies = gs.enemies.filter((e) => e.on !== 'p1'); gs.bullets.length = 0; gs.camLock = false; gs.leg = 2; gs.camX = STAGE_END2; gs.legAt = gs.tick; step(gs, { left: false, right: false, up: false, down: false, a: false, b: false }) }
@@ -783,6 +790,7 @@ export default function RType() {
                     { label: 'GIVE BITS', run: () => { if (shieldOn(gs)) return 'shield already up'; while (gs.bits.length < 4) gs.bits.unshift({ id: gs.nextId++ }); return shieldOn(gs) ? 'shield — four bits orbiting' : 'bits chained' } },
                     { label: 'TO PHASE-2', run: () => { window.__rTest.setup({ toPhase2: true }); return 'the twin-core fortress looms' } },
                     { label: 'TO DOBK', run: () => { window.__rTest.setup({ toDobk: true }); return 'the bridgehead — something enormous walks in' } },
+                    { label: 'ROAD GATE', run: () => { if (screen !== 'play') window.__rTest.start(); window.__rTest.setup({ route: 1, toDobk: true }); return "the taken road's bridgehead — the road's own gate walks in on its own flesh" } }, // #8508
                     { label: 'TO FINALE', run: () => { window.__rTest.setup({ loop: 3, toDobk: true, dobkDie: true, inv: 999999 }); return 'the final heart stops — the curtain rises' } }, // #7372 item 4
                     { label: 'DOBK MAW', run: () => { if (!gs.dobk) return 'no tank on screen — TO DOBK first'; window.__rTest.setup({ openDobk: true }); return 'the maw hangs open' } },
                     { label: 'OPEN VENTS', run: () => { if (!gs.p2) return 'no fortress on screen — TO PHASE-2 first'; window.__rTest.setup({ openVents: true }); return 'both vents gape' } },

@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, DOBK_ALT, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -4243,6 +4243,21 @@ if (MUTANT) {
                     : null
             },
         },
+        {
+            name: 'bridge-deaf', // #8508: the taken road's bridgehead reverts to the straight road's
+            anchor: "if (p2.dyingT <= 0) { gs.p2 = null; if (gs.route === 1) startLeg3Alt(gs); else startLeg3(gs) }",
+            plant: "if (p2.dyingT <= 0) { gs.p2 = null; startLeg3(gs) /* MUTANT(bridge-deaf): the road's bridgehead reverts — the fork ends at the same gate */ }",
+            harm: async (mod) => {
+                const gs = mod.makeGame(1)
+                gs.route = 1
+                // the fortress's wreck mid-cascade: one tick from the handoff
+                gs.p2 = { x: 0, targetX: 0, vx: 0, cores: [], dyingT: 1, at: 0, port: 0, swayOff: 0, lastCore: -1, cascade: 380, flashT: 0, flashCi: 0 }
+                mod.step(gs, {})
+                return (gs.leg !== 3 || !gs.schedule.some((w) => w.ocap))
+                    ? "HARM NAMED: the taken road's bridgehead reverts to the straight road's — the fork's gamble ends in the same area it started in, and the road never becomes its own place"
+                    : null
+            },
+        },
     ]
     for (const p of plants) {
         if (!src.includes(p.anchor)) { console.error(`MUTANT anchor (${p.name}) missing — sim moved; the plant must be re-anchored`); process.exit(2) }
@@ -4391,6 +4406,111 @@ if (MUTANT) {
         if (g.leg === 3) cleared++
     }
     r.check('#8493 the hidden road is winnable on its own measure — the gamble pays for at least one seed',
+        cleared >= 1, `cleared ${cleared}/6`)
+}
+
+// ----------------------------------------- #8508 the road's bridgehead ----
+{
+    // The wiring (static): the fortress wreck hands the TAKEN road to its own
+    // bridgehead, and CONTINUE re-opens the taken road's legs — #8493's own
+    // law (once taken, the road stays taken for the run) now holds through the
+    // second chance too. The straight road's branches are the same calls they
+    // have always been.
+    const src = readFileSync(SIM, 'utf8')
+    r.check("#8508 the wreck and CONTINUE both hand the taken road to the road's own bridgehead",
+        /if \(p2\.dyingT <= 0\) \{ gs\.p2 = null; if \(gs\.route === 1\) startLeg3Alt\(gs\); else startLeg3\(gs\) \}/.test(src) &&
+        /if \(gs\.leg === 3\) \{ if \(gs\.route === 1\) startLeg3Alt\(gs\); else startLeg3\(gs\) \}/.test(src) &&
+        /else if \(gs\.leg === 2\) \{ if \(gs\.route === 1\) startLeg2Alt\(gs\); else startLeg2\(gs\) \}/.test(src),
+        'p2-cascade + continue wiring')
+}
+
+{
+    // The hidden road's leg 3 runs its own table and keeps the road's sky —
+    // the wound never reverts, so the taken road's bridgehead is authored:
+    // slab bands, the rear hunt, the standing duel and the O capsule before
+    // the gate (the straight road's table carries no ocap on leg 3).
+    const gs = makeGame(5)
+    gs.route = 1
+    startLeg3Alt(gs)
+    r.check("#8508 the road's bridgehead runs its own table — slabs, the rear hunt, the duel and the O capsule are authored",
+        gs.leg === 3 && gs.routeSky === 1 && gs.schedule.some((w) => w.seg) && gs.schedule.some((w) => w.rear) &&
+        gs.schedule.some((w) => w.dlc) && gs.schedule.some((w) => w.ocap),
+        `leg=${gs.leg} sky=${gs.routeSky} segs=${gs.schedule.filter((w) => w.seg).length} rears=${gs.schedule.filter((w) => w.rear).length} dlcs=${gs.schedule.filter((w) => w.dlc).length} ocaps=${gs.schedule.filter((w) => w.ocap).length}`)
+    r.check('#8508 the straight road\'s leg-3 table carries no O capsule — the tables are distinct by construction',
+        !scheduleFor(3, 0).some((w) => w.ocap), 'WAVES3 ocaps')
+}
+
+{
+    // CONTINUE honors the taken road: a hidden-road run that falls re-opens
+    // the road's own legs — the straight table never answers a taken run.
+    const gs = makeGame(1)
+    gs.route = 1
+    gs.leg = 3
+    startLeg3Alt(gs)
+    continueRun(gs)
+    r.check("#8508 CONTINUE re-opens the TAKEN road's bridgehead — the road's own table answers, not the straight one",
+        gs.leg === 3 && gs.routeSky === 1 && gs.schedule.some((w) => w.ocap),
+        `leg=${gs.leg} sky=${gs.routeSky} ocaps=${gs.schedule.filter((w) => w.ocap).length}`)
+    const g2 = makeGame(1)
+    g2.route = 1
+    g2.leg = 2
+    startLeg2Alt(g2)
+    continueRun(g2)
+    r.check("#8508 CONTINUE on the taken road's leg 2 re-opens the road's own table — the hole the hidden road's continue had been re-opening the straight one is closed",
+        g2.leg === 2 && g2.schedule.some((w) => w.ocap),
+        `leg=${g2.leg} ocaps=${g2.schedule.filter((w) => w.ocap).length}`)
+}
+
+{
+    // The road's gate wears its own flesh: thirty hits and a five-round
+    // straight fan at 1.5 — and the straight road's gate is the number it has
+    // always been. The walk-in matters: an off-screen muzzle culls its fan.
+    const gs = makeGame(1)
+    gs.route = 1
+    gs.leg = 3
+    gs.camX = STAGE_END3
+    step(gs, {})
+    r.check("#8508 the road's gate wears its own flesh — thirty hits of appetite",
+        !!gs.dobk && gs.dobk.hp === DOBK_ALT.hp && gs.dobk.max === DOBK_ALT.hp,
+        `hp=${gs.dobk ? gs.dobk.hp : 'n/a'}/${gs.dobk ? gs.dobk.max : 'n/a'}`)
+    gs.dobk.x = gs.dobk.targetX
+    gs.dobk.mouth = 'opening'; gs.dobk.mouthT = 1
+    gs.bullets.length = 0
+    gs.ship.inv = 999999
+    step(gs, {})
+    const fan = gs.bullets
+    r.check("#8508 the road's gate answers with its own fan — five straight rounds at 1.5, no ricochet",
+        fan.length === 5 && fan.every((b) => !b.bounce) &&
+        fan.every((b) => Math.abs(Math.hypot(b.vx, b.vy) - DOBK_ALT.fanSpeed) < 1e-9),
+        `n=${fan.length} bounce=${fan.filter((b) => b.bounce).length} speeds=${fan.map((b) => Math.hypot(b.vx, b.vy).toFixed(2)).join(',')}`)
+    const g0 = makeGame(1)
+    g0.leg = 3
+    g0.camX = STAGE_END3
+    step(g0, {})
+    g0.dobk.x = g0.dobk.targetX
+    g0.dobk.mouth = 'opening'; g0.dobk.mouthT = 1
+    g0.bullets.length = 0
+    g0.ship.inv = 999999
+    step(g0, {})
+    r.check("#8508 the straight road's gate is untouched — twenty-six hits, three ricochets at 1.35",
+        !!g0.dobk && g0.dobk.hp === DOBK.hp && g0.bullets.length === 3 && g0.bullets.every((b) => b.bounce) &&
+        g0.bullets.every((b) => Math.abs(Math.hypot(b.vx, b.vy) - 1.35) < 1e-9),
+        `hp=${g0.dobk ? g0.dobk.hp : 'n/a'} n=${g0.bullets.length} bounce=${g0.bullets.filter((b) => b.bounce).length}`)
+}
+
+{
+    // Winnable to the end: the gamble pays all the way — the same autopilot
+    // that clears the straight road flies the hidden road's whole run and
+    // brings the road's gate down. The honest floor is one (#8493's law).
+    let cleared = 0
+    for (let seed = 1; seed <= 6; seed++) {
+        const g = makeGame(seed)
+        startLeg2Alt(g)
+        let t = 0
+        while (t < 14000 && g.mode === 'play') { step(g, autopilot(g)); g.events.length = 0; t++ }
+        if (g.mode === 'clear') cleared++
+    }
+    r.check("#8508 the hidden road is winnable to the end — the road's gate falls on at least one seed",
         cleared >= 1, `cleared ${cleared}/6`)
 }
 
@@ -4995,6 +5115,27 @@ const browser = await launch()
     r.check("#8493 the hidden road opens leg 2 in the shell — the road's own sky and the mob from behind ride the field",
         hiddenLeg && road.leg === 2 && road.routeSky === 1 && mobHunt && hunt.crawlers > 0,
         `leg=${road.leg} sky=${road.routeSky} crawlers=${hunt.crawlers}`)
+
+    // #8508 the road's gate in the shell: the fixture rolls the taken road to
+    // the leg-3 lock — the taken road's own walker arrives wearing its own
+    // flesh. The probe rides the setup's OWN inline step: thirty hits at the
+    // first frame, before the wing's first volley lands (the CPU wing rides
+    // from frame one and out-DPSes the walk-in — the hp-30 window closes in
+    // ~2s, so waiting on the walk races the wing; the sim laws already pin
+    // the flesh, and the zero-error law below watches the render frames).
+    // The openDobk segment then holds the gate open for the carapace frames.
+    await page.evaluate(() => window.__rTest.start())
+    const gate = await page.evaluate(() => {
+        const ok = window.__rTest.setup({ route: 1, toDobk: true, inv: 999999 })
+        const p = window.__rTest.probe()
+        return { ok, route: p.route, p3: p.p3, p3hp: p.p3hp }
+    })
+    await page.waitForTimeout(1200) // the walk-in frames — violet carapace mid-step
+    await page.evaluate(() => window.__rTest.setup({ route: 1, toDobk: true, openDobk: true, inv: 999999 }))
+    await page.waitForTimeout(400)
+    r.check("#8508 the shell rolls the road's gate — the taken road's leg 3 ends at its own walker, thirty hits of appetite at the first frame, drawn in the wound's carapace",
+        gate.ok && gate.route === 1 && gate.p3 === 'live' && gate.p3hp === 30,
+        `route=${gate.route} p3=${gate.p3} hp=${gate.p3hp}`)
 
     r.check('zero page errors across the whole leg', errs.length === 0, errs.join(' | ') || 'clean')
 }

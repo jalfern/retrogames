@@ -520,8 +520,10 @@ const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
 
 export function drawBackground(ctx, camX, tick, leg = 1, loop = 0, routeSky = 0) {
     // #8493 the hidden road paints leg 2 its own sky — once the disc is taken
-    // the world you fly through is the road's own, not the straight road's
-    const biome = (routeSky === 1 && leg === 2) ? SKY_ALT : (WORLD[leg] || WORLD[1])
+    // the world you fly through is the road's own, not the straight road's.
+    // #8508 the road's sky rides through the bridgehead: the wound never
+    // reverts, so the taken road's leg 3 wears the same violet as its leg 2.
+    const biome = (routeSky === 1 && leg >= 2) ? SKY_ALT : (WORLD[leg] || WORLD[1])
     const grad = ctx.createLinearGradient(0, 0, 0, H)
     grad.addColorStop(0, biome.sky[0])
     grad.addColorStop(0.55, biome.sky[1])
@@ -669,15 +671,20 @@ export function drawBackground(ctx, camX, tick, leg = 1, loop = 0, routeSky = 0)
         ctx.stroke()
     } else if (leg === 3) {
         // the bridgehead — a seeded jagged crust along the field floor, dark
-        // against the ember sky, every crest wearing a 1px ember rim
-        ctx.fillStyle = '#150608'
+        // against the ember sky, every crest wearing a 1px ember rim.
+        // #8508 on the taken road the crust is the wound's own: violet-dark
+        // with a violet rim — the road never reverts to the straight road's
+        // ground, from the sky down.
+        const crustFill = routeSky === 1 ? '#120616' : '#150608'
+        const crustRim = routeSky === 1 ? 'rgba(170,100,230,0.5)' : 'rgba(198,90,45,0.55)'
+        ctx.fillStyle = crustFill
         ctx.beginPath()
         ctx.moveTo(-2, H + 2)
         for (const p of RIDGE) ctx.lineTo(p.x, FIELD_BOT - p.h)
         ctx.lineTo(W + 2, H + 2)
         ctx.closePath()
         ctx.fill()
-        ctx.fillStyle = 'rgba(198,90,45,0.55)'
+        ctx.fillStyle = crustRim
         for (const p of RIDGE) ctx.fillRect(p.x, FIELD_BOT - p.h, 6, 1)
     }
     // CRT vignette: corners deepen the way a real cabinet's film does —
@@ -1475,7 +1482,26 @@ export function drawP2(ctx, p2, camX, tick) {
 // stomping legs, a snouted head whose maw glows hot before every ricochet
 // fan. Blaster scars accumulate as the flesh-armour spends; the wreck
 // buckles front-to-back like the sim's boom train says it should.
-export function drawDobk(ctx, dk, camX, tick) {
+export function drawDobk(ctx, dk, camX, tick, alt = 0) {
+    // #8508 the road's gate wears the wound's own carapace — the grammar is
+    // the same walker (#2911's legs, plates and maw), the palette is the taken
+    // road's: violet plates, a violet-rimmed eye. The maw's ember stays hot —
+    // fire is fire on every road.
+    const P = alt ? {
+        legA: '#40264a', legB: '#331e3c', claw: '#241430',
+        shell: '#2a1832', inner: '#3f2648', ridge: '#553260', band: '#6d4378',
+        seam: '#20102a', rivet: '#8a5aa0',
+        head: '#341c3e', headIn: '#4a2a54', eyeRing: '#4a1040', eyeHot: '#f0a0ff', eyeCold: '#c040e0',
+        rim: '#b03080', shut: '#301a38', shutSeam: '#8a5aa0',
+        scar: '#160b1c', flash: 'rgba(240,220,255,0.18)', deathSeam: 'rgba(220,190,255,0.10)', plate: '85,50,96',
+    } : {
+        legA: '#3d4a26', legB: '#313d1e', claw: '#202814',
+        shell: '#243018', inner: '#39492a', ridge: '#4b5d36', band: '#5e7242',
+        seam: '#1a2210', rivet: '#71854e',
+        head: '#2c381c', headIn: '#43542c', eyeRing: '#701414', eyeHot: '#ffa0a0', eyeCold: '#e03030',
+        rim: '#d02020', shut: '#3d2416', shutSeam: '#6b8a3c',
+        scar: '#10160b', flash: 'rgba(220,255,190,0.18)', deathSeam: 'rgba(190,220,150,0.10)', plate: '75,93,54',
+    }
     const dying = dk.dyingT > 0
     const k = dying ? 240 - dk.dyingT : 0
     const x = Math.round(dk.x - camX)
@@ -1495,14 +1521,14 @@ export function drawDobk(ctx, dk, camX, tick) {
         const lift = dying ? Math.max(0, 14 - k * 0.2) * (li % 2) : Math.max(0, Math.sin(ph)) * 7
         const swx = Math.cos(ph) * 8
         const fy = FIELD_BOT - 4 - lift
-        ctx.strokeStyle = li % 2 ? '#3d4a26' : '#313d1e'
+        ctx.strokeStyle = li % 2 ? P.legA : P.legB
         ctx.lineWidth = 5
         ctx.beginPath()
         ctx.moveTo(hx, bot - 4)
         ctx.lineTo(hx + swx * 0.5, (bot + fy) / 2 + 4)
         ctx.lineTo(hx + swx, fy)
         ctx.stroke()
-        ctx.fillStyle = '#202814'
+        ctx.fillStyle = P.claw
         ctx.fillRect(hx + swx - 5, fy, 12, 4) // claw plate
         const land = ((dk.walkT - li * 13) % 26)
         if (!dying && land < 5 && Math.sin(ph) < 0) {
@@ -1512,27 +1538,27 @@ export function drawDobk(ctx, dk, camX, tick) {
         }
     }
     // carapace: stacked plates doming from the flanks to a ridge
-    ctx.fillStyle = '#243018'
+    ctx.fillStyle = P.shell
     ctx.fillRect(x + 2, top, 134, bot - top)
-    ctx.fillStyle = '#39492a'
+    ctx.fillStyle = P.inner
     ctx.fillRect(x + 6, top + 6, 128, bot - top - 12)
-    ctx.fillStyle = '#4b5d36'
+    ctx.fillStyle = P.ridge
     ctx.fillRect(x + 14, top - 8, 110, 14)
     ctx.fillRect(x + 30, top - 14, 78, 10)
-    ctx.fillStyle = '#5e7242'
+    ctx.fillStyle = P.band
     for (let px = 18; px < 128; px += 16) ctx.fillRect(x + px, top - 4, 8, 6)
-    ctx.fillStyle = '#1a2210'
+    ctx.fillStyle = P.seam
     for (let py = top + 12; py < bot - 6; py += 16) ctx.fillRect(x + 8, py, 124, 2) // plate seams
-    ctx.fillStyle = '#71854e'
+    ctx.fillStyle = P.rivet
     for (let px = 10; px < 130; px += 22) ctx.fillRect(x + px, top + 4, 2, 2) // rivets
     // head: a snout on the face of it, eye low and mean
-    ctx.fillStyle = '#2c381c'
+    ctx.fillStyle = P.head
     ctx.fillRect(x, 60, 26, bot - 60)
-    ctx.fillStyle = '#43542c'
+    ctx.fillStyle = P.headIn
     ctx.fillRect(x + 2, 64, 22, bot - 68)
-    ctx.fillStyle = '#701414'
+    ctx.fillStyle = P.eyeRing
     ctx.fillRect(x + 6, 70, 7, 6)
-    ctx.fillStyle = ((tick >> 4) % 8 === 0) ? '#ffa0a0' : '#e03030'
+    ctx.fillStyle = ((tick >> 4) % 8 === 0) ? P.eyeHot : P.eyeCold
     ctx.fillRect(x + 7, 71, 5, 4)
     // the maw — the telegraph: rim glints on the open, throats hot before fire
     const my = DOBK.mouthY
@@ -1547,16 +1573,16 @@ export function drawDobk(ctx, dk, camX, tick) {
         ctx.fillRect(x + 4, my - 8 + pulse / 2, 14, 16 - pulse)
         ctx.fillStyle = '#ffe080'
         ctx.fillRect(x + 8, my - 4, 7, 8)
-        ctx.fillStyle = '#5e7242'
+        ctx.fillStyle = P.band
         ctx.fillRect(x - 2, my - amt - 4, 26, 4) // upper lip
         ctx.fillRect(x - 2, my + amt, 26, 4)     // lower jaw
-        ctx.fillStyle = '#d02020'
+        ctx.fillStyle = P.rim
         ctx.fillRect(x, my - amt - 1, 22, 1)
         ctx.fillRect(x, my + amt, 22, 1)
     } else {
-        ctx.fillStyle = '#3d2416'
+        ctx.fillStyle = P.shut
         ctx.fillRect(x + 2, my - 10, 20, 20)
-        ctx.fillStyle = '#6b8a3c'
+        ctx.fillStyle = P.shutSeam
         ctx.fillRect(x + 2, my - 1, 20, 2) // sealed seam
     }
     // accumulated fire: every spent notch of the pool leaves a blackened scar
@@ -1564,19 +1590,19 @@ export function drawDobk(ctx, dk, camX, tick) {
     for (let ki = 0; ki < spent; ki++) {
         const sxp = x + 30 + ((ki * 53) % 92)
         const syp = top + 8 + ((ki * 37) % (bot - top - 16))
-        ctx.fillStyle = '#10160b'
+        ctx.fillStyle = P.scar
         ctx.fillRect(sxp, syp, 4, 3)
         ctx.fillStyle = '#5c3a1c'
         ctx.fillRect(sxp + 1, syp + 1, 2, 1)
     }
     if (dk.flashT > 0 && !dying) { // fresh hit: the whole slab blinks
-        ctx.fillStyle = 'rgba(220,255,190,0.18)'
+        ctx.fillStyle = P.flash
         ctx.fillRect(x, top - 14, 134, bot - top + 14)
     }
     if (dying) {
         // the buckling wreck: hot seams walk the carapace as the booms do
         if ((tick >> 1) % 3 !== 0) {
-            ctx.fillStyle = 'rgba(190,220,150,0.10)'
+            ctx.fillStyle = P.deathSeam
             ctx.fillRect(x, top - 14, 134, bot - top + 14)
         }
         const sxp = x + 12 + Math.floor(k * 0.35)
@@ -1589,7 +1615,7 @@ export function drawDobk(ctx, dk, camX, tick) {
             const rp = k - 10 - r * 26
             if (rp < 0 || rp > 64) continue
             const a = (1 - rp / 64) * 0.8
-            ctx.fillStyle = `rgba(75,93,54,${a.toFixed(2)})`
+            ctx.fillStyle = `rgba(${P.plate},${a.toFixed(2)})`
             ctx.fillRect(x + 120 - r * 22, top + 6 + r * 20 + rp, 14, 5)
         }
     }
@@ -1683,7 +1709,14 @@ export function drawBanner(ctx, gs) {
         // other stage beat, one message at a time.
         center(`LOOP ${gs.loop} : THE FLEET CLOSES RANKS`, 100, '#ff9a3c')
     } else if (gs.dobk && gs.tick - gs.dobk.at < 170) {
-        center('WARNING : DOBKERATOPS', 100, gs.tick % 20 < 12 ? '#ff9a3c' : '#7c4010')
+        // #8508: on the taken road the warning names the road's own gate —
+        // violet, not ember; the walker is the same grammar, the road is not
+        center(gs.route === 1 ? "WARNING : THE ROAD'S GATE" : 'WARNING : DOBKERATOPS', 100,
+            gs.route === 1 ? (gs.tick % 20 < 12 ? '#c07aff' : '#5c3080') : (gs.tick % 20 < 12 ? '#ff9a3c' : '#7c4010'))
+    } else if (gs.leg === 3 && gs.routeSky === 1 && gs.tick - gs.legAt < 130) {
+        // #8508 the road's own bridgehead voice: the taken road announces
+        // itself, in the road's own colour
+        center("THE ROAD'S BRIDGEHEAD", 100, '#c07aff')
     } else if (gs.leg === 3 && gs.tick - gs.legAt < 130) {
         center('STAGE 2 : THE BRIDGEHEAD', 100, '#9ac93c')
     } else if (gs.p2 && gs.tick - gs.p2.at < 150) {

@@ -66,6 +66,17 @@ export const DOBK = {
     firstVolley: 150, // ticks locked at station before the throat first gapes
     station: 188,     // screen-x of the hull face when it planters itself
 }
+// #8508 the road's own gate: the hidden road's bridgehead ends at its own
+// walker — the same grammar (#2911: enters, plants, stomps, the telegraphed
+// maw), its own flesh. The fan is the difference: five straight rounds at 1.5
+// in a wider spread — no ricochet. The straight road's gate teaches "keep
+// moving" (its fan bounces); the road's gate teaches "read the fan and hold
+// your lane" (plain aimed lines, both brains' own lane grammar reads them).
+export const DOBK_ALT = {
+    hp: 30,           // four more hits of appetite — the gamble ends hotter
+    fan: [-0.32, -0.16, 0, 0.16, 0.32],
+    fanSpeed: 1.5,
+}
 
 // #8024 item 2 — THE COLONY (leg 1's identity): the cabinet's first area is
 // the inside of a Bydo colony — walls above and below, turrets mounted on
@@ -1102,6 +1113,53 @@ export function scheduleForAlt2(loop) {
     return merged.map((w, i) => ({ ...w, idx: i, fired: false }))
 }
 
+// #8508 the hidden road's own bridgehead: the wound's field on the short run
+// to its own gate — slab bands with mounted guns, the rear hunt, the standing
+// duel, and an O capsule before the gate so the gambler arms up for the
+// road's walk. Authored from the shelf's own spawners (the same law as
+// WAVES_ALT2): new play, not new plumbing. Zero rng — the tuned stream stays
+// exactly itself.
+export const WAVES_ALT3 = [
+    { at: 40, spawn: [
+        { kind: 'larva', d: 0, y: 96 }, { kind: 'larva', d: 22, y: 150, dive: 1 },
+        { kind: 'larva', d: 44, y: 70 }, { kind: 'larva', d: 66, y: 176, dive: 1 } ] },
+    { at: 90, seg: { y0: FIELD_TOP, y1: 86, len: 150 } },
+    { at: 150, rear: { y: 140 } },
+    { at: 200, seg: { y0: 132, y1: FIELD_BOT, len: 150 }, fcap: 1 },
+    { at: 250, dlc: { y: 110 } },
+    { at: 290, ocap: { y: 110 } },
+    { at: 315, rear: { y: 90 } },
+]
+
+export function scheduleForAlt3(loop) {
+    if (Math.min(loop, RAMP.cap) < 1) return WAVES_ALT3.map((w, i) => ({ ...w, idx: i, fired: false }))
+    const merged = [...WAVES_ALT3, ...(LOOP_EXTRA[2] || [])].sort((a, b) => a.at - b.at)
+    return merged.map((w, i) => ({ ...w, idx: i, fired: false }))
+}
+
+// #8508 the hidden road's leg 3: its own bridgehead — the road's own table
+// and the road's sky (routeSky stays taken; the wound never reverts), ending
+// at the road's own gate. Field, schedule and camera reset like the straight
+// road's leg 3 did — only the road changes.
+export function startLeg3Alt(gs) {
+    gs.leg = 3
+    gs.camX = 0
+    gs.camLock = false
+    gs.enemies.length = 0
+    gs.bullets.length = 0
+    gs.missiles.length = 0
+    gs.shots.length = 0
+    gs.caps.length = 0
+    gs.pending.length = 0
+    gs.schedule = scheduleForAlt3(gs.loop)
+    gs.banner = 0
+    gs.routeSky = 1 // #8508 the road's sky stays taken through the bridgehead
+    if (gs.pod && gs.pod.state === 'park') gs.pod.x = gs.camX + W - POD.parkPad
+    if (gs.wing && gs.wing.pod && gs.wing.pod.state === 'park') gs.wing.pod.x = gs.camX + W - POD.parkPad
+    gs.legAt = gs.tick
+    gs.events.push('leg3alt')
+}
+
 // #8493 the hidden road's leg 2: same lock, same fortress — but the field
 // behind it is the wound's own and the sky is the road's own step.
 export function startLeg2Alt(gs) {
@@ -1156,7 +1214,10 @@ function startDobk(gs) {
     gs.missiles.length = 0
     gs.dobk = {
         x: gs.camX + W + 150, targetX: gs.camX + DOBK.station, vx: -0.9,
-        hp: Math.round(DOBK.hp * gs.hpMul), max: Math.round(DOBK.hp * gs.hpMul),
+        // #8508: on the taken road the gate wears its own flesh — the straight
+        // road's pool is the same number it has always been.
+        hp: Math.round((gs.route === 1 ? DOBK_ALT.hp : DOBK.hp) * gs.hpMul),
+        max: Math.round((gs.route === 1 ? DOBK_ALT.hp : DOBK.hp) * gs.hpMul),
         mouth: 'closed', mouthT: DOBK.firstVolley + 30, // +30 = the opening window before volley one
         walkT: 0,          // stomp clock: runs always; footfalls mark it
         dyingT: 0, at: gs.tick, flashT: 0,
@@ -1175,6 +1236,23 @@ function fireDobk(gs) {
     const base = Math.atan2(tp.y - py, tp.x - px)
     for (const off of [-0.2, 0, 0.2]) {
         gs.bullets.push({ id: gs.nextId++, x: px, y: py, vx: Math.cos(base + off) * 1.35, vy: Math.sin(base + off) * 1.35, bounce: true })
+    }
+    dk.flashT = 7
+    gs.events.push('dobkfire')
+}
+
+// #8508 the road's answer: five straight rounds at 1.5 in a wider fan — no
+// ricochet, and NO tag the lane field skips: plain aimed lines, so both brains
+// read the fan the way they read any inbound lane (#2951's slip is the
+// fortress's own answer and stays the fortress's). The maw still telegraphs;
+// the horn is still the law — the fan is wider and hotter, not quieter.
+function fireDobkAlt(gs) {
+    const dk = gs.dobk
+    const px = dk.x + 6, py = DOBK.mouthY
+    const tp = nearestPilot(gs, px, py)
+    const base = Math.atan2(tp.y - py, tp.x - px)
+    for (const off of DOBK_ALT.fan) {
+        gs.bullets.push({ id: gs.nextId++, x: px, y: py, vx: Math.cos(base + off) * DOBK_ALT.fanSpeed, vy: Math.sin(base + off) * DOBK_ALT.fanSpeed })
     }
     dk.flashT = 7
     gs.events.push('dobkfire')
@@ -1343,8 +1421,12 @@ function finale(gs) {
 export function continueRun(gs) {
     gs.mode = 'play'
     // the field resets to the head of the leg the run fell on
-    if (gs.leg === 3) startLeg3(gs)
-    else if (gs.leg === 2) startLeg2(gs)
+    // #8508 the taken road re-opens as the taken road — once the disc is
+    // swallowed the run stays on it, CONTINUE included (#8493's own law: the
+    // road stays taken for the run; the leg-2 branch closes the same hole the
+    // hidden road's continue had been re-opening the straight table).
+    if (gs.leg === 3) { if (gs.route === 1) startLeg3Alt(gs); else startLeg3(gs) }
+    else if (gs.leg === 2) { if (gs.route === 1) startLeg2Alt(gs); else startLeg2(gs) }
     else {
         gs.camX = 0
         gs.camLock = false
@@ -1755,7 +1837,7 @@ function runWorld(gs, pad, frozen, pad2) {
             gs.lastHitY = CORE_Y[lane] + ((k * 67) % 13) - 6
             gs.events.push('boom')
         }
-        if (p2.dyingT <= 0) { gs.p2 = null; startLeg3(gs) } // #2911: the stage is not over — the gate still walks
+        if (p2.dyingT <= 0) { gs.p2 = null; if (gs.route === 1) startLeg3Alt(gs); else startLeg3(gs) } // #2911: the stage is not over — the gate still walks; #8508: on the taken road it is the road's own bridgehead and the road's own gate
     }
 
     // --- the Dobkeratops (#2911): the walking gate. It plants, stomps, and
@@ -1770,7 +1852,7 @@ function runWorld(gs, pad, frozen, pad2) {
         dk.mouthT -= 1
         if (dk.mouthT <= 0) {
             if (dk.mouth === 'closed') { dk.mouth = 'opening'; dk.mouthT = 30; gs.events.push('dobkopen') }
-            else if (dk.mouth === 'opening') { dk.mouth = 'open'; dk.mouthT = 70; fireDobk(gs) }
+            else if (dk.mouth === 'opening') { dk.mouth = 'open'; dk.mouthT = 70; if (gs.route === 1) fireDobkAlt(gs); else fireDobk(gs) } // #8508: the road's gate answers with its own fan
             else if (dk.mouth === 'open') { dk.mouth = 'closing'; dk.mouthT = 30 }
             else { dk.mouth = 'closed'; dk.mouthT = 150 + ((gs.tick * 7) % 60); gs.events.push('dobkshut') }
         }
