@@ -24,7 +24,7 @@ import { AMB, AMB_NAME, AMB_CELL, ambientAt, flockOf, flightOf, progressOf } fro
 import { faceFor, walkFrame, drawAvatar, drawCompanion } from './avatar.js'
 import { PARTY, pushWake, resetWake, memberState } from './company.js'
 import { WARP_LEN, warpFlash, warpRing, warpMotes, warpSwapAt } from './warp.js'
-import { TERR, hash2, TILE, SUB, blockShades, builtPalette, cobbleBlock, stoneGrain, stoneMottle, groundGrain, edgeFringe, mixHexTo } from './tiles.js'
+import { TERR, hash2, TILE, SUB, blockShades, builtPalette, cobbleBlock, stoneGrain, stoneMottle, groundGrain, canopyGrain, edgeFringe, mixHexTo } from './tiles.js'
 import { townScore, stepVoice } from './towns.js'
 import { plotVillage, villageBlockMap, villageTriples, doorFace, townToast, nearestGateIndex, lampLit, roofShade } from './village.js'
 import { plotWalls, wallBlockMap, wallTriples, openTriples } from './walls.js'
@@ -671,12 +671,30 @@ const BritanniaGame = () => {
             if (wallBlock.has(tx + ',' + ty)) { drawWall(sx, sy, tx, ty); return }
             if (villageBlock.has(tx + ',' + ty)) drawCottage(sx, sy, tx, ty, t)
             if (v === 5) {
-                // forest canopy, keyed to the world tile so it never repeats
-                for (let i = 0; i < 4; i++) {
-                    const gx = sx + 4 + Math.floor(hash2(tx * 5 + i, ty * 5 + i, 1) * 24)
-                    const gy = sy + 4 + Math.floor(hash2(tx * 5 + i, ty * 5 + i, 2) * 24)
-                    ctx.fillStyle = '#12300f'; ctx.beginPath(); ctx.arc(gx, gy, 3.4, 0, 7); ctx.fill()
-                    ctx.fillStyle = '#2c5a22'; ctx.beginPath(); ctx.arc(gx - 1, gy - 1, 2, 0, 7); ctx.fill()
+                // forest canopy (#8527 art pass): the stone masses' material
+                // language grown from the forest's own palette — clustered
+                // canopy blobs at seeded radii, lit rim top-left, shadowed body
+                // bottom-right, a ground-contact shadow under each mass and an
+                // occasional trunk fleck. Seeded per tile like the rest of the
+                // grain: the polka-dot stamp is gone (#6008's clustering law).
+                const g = canopyGrain(tx, ty)
+                ctx.lineWidth = 1
+                for (const tr of g.trees) {
+                    // ground contact: the mass sits ON the floor, not on paper
+                    ctx.fillStyle = g.shadowC
+                    ctx.beginPath()
+                    ctx.ellipse(sx + tr.x + 1, sy + tr.y + tr.r * 0.75, tr.r * 0.95, tr.r * 0.45, 0, 0, Math.PI * 2)
+                    ctx.fill()
+                    if (tr.trunk) {
+                        ctx.fillStyle = g.trunkC
+                        ctx.fillRect(Math.round(sx + tr.x) - 1, Math.round(sy + tr.y) + Math.round(tr.r * 0.6), 2, 2)
+                    }
+                    ctx.fillStyle = tr.body
+                    ctx.beginPath(); ctx.arc(sx + tr.x, sy + tr.y, tr.r, 0, 7); ctx.fill()
+                    ctx.strokeStyle = tr.litC
+                    ctx.beginPath(); ctx.arc(sx + tr.x, sy + tr.y, tr.r - 0.5, Math.PI * 0.95, Math.PI * 1.85); ctx.stroke()
+                    ctx.strokeStyle = tr.darkC
+                    ctx.beginPath(); ctx.arc(sx + tr.x, sy + tr.y, tr.r - 0.5, -0.15, Math.PI * 0.75); ctx.stroke()
                 }
             }
             if (v === 0) {
