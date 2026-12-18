@@ -387,6 +387,40 @@ function yardFloor(ctx, camX) {
             if (R(wx * 71 + gy * 13) > 0.9) { ctx.fillStyle = '#39312a'; ctx.fillRect(gx, gy, 2, 1) }
         }
     }
+    // #8745: the yard earns the street's wear law (#8671). Crate drags —
+    // paired runner scrapes with a lighter hair edge where the stock was
+    // hauled — and damp patches pressed into the pours as stepped pixel
+    // blots with a dashed rim. Seeded, world-anchored, never a soft ellipse.
+    for (let i = 0; i < 3; i++) {
+        let wx = 220 * i + 70 + Math.round(R(i * 43 + 6) * 50)
+        let wy = DEEP_TOP + 14 + Math.round(R(i * 19 + 8) * 44)
+        for (let s = 0; s < 30; s++) {
+            const sx = Math.round(wx - camX)
+            if (sx > -2 && sx < W + 2 && R(i * 13 + s * 3) > 0.18) {
+                ctx.fillStyle = 'rgba(14,11,9,0.42)'
+                ctx.fillRect(sx, wy, 2, 1)
+                ctx.fillRect(sx, wy + 3, 2, 1)                      // the crate's second runner
+                if (R(i * 17 + s) > 0.62) { ctx.fillStyle = 'rgba(110,96,78,0.22)'; ctx.fillRect(sx, wy - 1, 2, 1) }
+            }
+            wx += 1 + (R(i * 23 + s) > 0.8 ? 1 : 0)
+            wy += R(i * 29 + s * 2) > 0.9 ? 1 : (R(i * 37 + s) > 0.96 ? -1 : 0)
+        }
+    }
+    for (let i = 0; i < 3; i++) {                                   // damp patches
+        const wx = 300 * i + 130
+        const sx = Math.round(wx - camX)
+        if (sx < -30 || sx > W + 30) continue
+        const py = DEEP_TOP + 12 + Math.round(R(i * 7 + 4) * (DEEP_BOT - DEEP_TOP - 30))
+        ctx.fillStyle = 'rgba(22,24,20,0.22)'
+        for (let r2 = 0; r2 < 9; r2++) {
+            const w2 = 14 - Math.abs(4 - r2) * 3 + Math.round(R(i * 31 + r2) * 3)
+            if (w2 > 2) ctx.fillRect(sx - Math.floor(w2 / 2), py + r2, w2, 1)
+        }
+        ctx.fillStyle = 'rgba(10,12,10,0.3)'                        // dashed rim
+        for (let d = 0; d < 12; d += 3) {
+            if (R(i * 37 + d) > 0.4) ctx.fillRect(sx - 6 + d, py - 1, 2, 1)
+        }
+    }
 }
 
 // #2877 — swarf: the concrete between the pours lives. Bolt heads, swarf
@@ -518,6 +552,43 @@ function drawConstructionSite(ctx, camX, tick) {
         for (let gx = 0; gx < W; gx += 5) {
             const wx = Math.floor((gx + camX) / 5)
             if (R(wx * 37 + gy * 11) > 0.88) { ctx.fillStyle = '#514c40'; ctx.fillRect(gx, gy, 2, 1) }
+        }
+    }
+    // #8745: the site earns the street's wear law (#8671). A trodden dirt
+    // lane inside the depth band where the barrows roll, plank drags across
+    // the pours, and spall chips broken out along the joint bases. Seeded,
+    // world-anchored, pixel dashes only — never a soft ellipse.
+    for (let gy = DEEP_TOP + 10; gy < DEEP_BOT - 6; gy += 3) {
+        for (let gx = 0; gx < W; gx += 6) {
+            const wx = Math.floor((gx + camX) / 6)
+            const r = R(wx * 23 + gy * 5 + 3)
+            if (r > 0.72) {
+                ctx.fillStyle = r > 0.9 ? 'rgba(30,26,20,0.28)' : 'rgba(52,46,36,0.16)'
+                ctx.fillRect(gx, gy, 4, 1)
+            }
+        }
+    }
+    for (let i = 0; i < 2; i++) {                       // plank drags
+        let wx = 250 * i + 90 + Math.round(R(i * 41 + 7) * 60)
+        let wy = DEEP_TOP + 16 + Math.round(R(i * 19 + 2) * 40)
+        for (let s = 0; s < 26; s++) {
+            const sx = Math.round(wx - camX)
+            if (sx > -2 && sx < W + 2 && R(i * 13 + s * 3) > 0.2) {
+                ctx.fillStyle = 'rgba(28,24,18,0.4)'
+                ctx.fillRect(sx, wy, 2, 1)
+                if (R(i * 17 + s) > 0.6) { ctx.fillStyle = 'rgba(122,110,88,0.28)'; ctx.fillRect(sx, wy - 1, 2, 1) }
+            }
+            wx += 1 + (R(i * 23 + s) > 0.82 ? 1 : 0)
+            wy += R(i * 29 + s * 2) > 0.88 ? 1 : 0
+        }
+    }
+    for (let i = -1; i < 5; i++) {                      // spall at the joints
+        const jx = i * 96 - joff
+        if (jx < -12 || jx > W + 12 || R(i * 43 + 11) < 0.55) continue
+        ctx.fillStyle = 'rgba(24,22,18,0.42)'
+        for (let c = 0; c < 4; c++) {
+            ctx.fillRect(jx + Math.round(R(i * 31 + c) * 8) - 4,
+                DEEP_TOP + 14 + Math.round(R(i * 37 + c * 3) * (H - DEEP_TOP - 24)), 2, 2)
         }
     }
 }
@@ -659,9 +730,25 @@ function drawFactoryFloor(ctx, camX, tick) {
             if (R(wx * 41 + gy * 13) > 0.9) { ctx.fillStyle = '#484c54'; ctx.fillRect(gx, gy, 2, 1) }
         }
     }
+    // #8745: the aisle earns its cart wear — the amber line is dashed out
+    // where the casters have tracked it deepest (seeded per WORLD anchor, so
+    // the worn dashes ride the floor, not the screen), with a polished band
+    // under the run. Same wear law as the street (#8671), factory-flavoured.
     const aoff = Math.round(camX % 26)
-    ctx.fillStyle = 'rgba(184,134,46,0.4)'
-    for (let i = -1; i < 14; i++) ctx.fillRect(i * 26 - aoff, DEEP_TOP + 38, 16, 2)
+    const anchor = Math.floor(camX / 26)
+    ctx.fillStyle = 'rgba(20,22,28,0.16)'
+    ctx.fillRect(0, DEEP_TOP + 41, W, 6)                            // polished band
+    for (let i = -1; i < 14; i++) {
+        const wx = (i + anchor) * 26
+        const r = R(wx * 7 + 5)
+        if (r > 0.42) {
+            ctx.fillStyle = 'rgba(184,134,46,0.4)'
+            ctx.fillRect(i * 26 - aoff, DEEP_TOP + 38, 16, 2)
+        } else if (r > 0.2) {
+            ctx.fillStyle = 'rgba(184,134,46,0.18)'                 // caster-worn remnant
+            ctx.fillRect(i * 26 - aoff + Math.round(R(wx * 3) * 11), DEEP_TOP + 38, 4 + Math.round(R(wx * 11) * 4), 2)
+        }                                                            // else: the line is gone
+    }
     for (let i = 0; i < 5; i++) {
         const wx = i * 210 + 90
         const sx = Math.round(wx - camX)
@@ -671,6 +758,13 @@ function drawFactoryFloor(ctx, camX, tick) {
         ctx.fillRect(sx - 8, ry, 16, 3)
         ctx.fillRect(sx - 5, ry + 3, 10, 2)
         ctx.fillRect(sx - 10, ry + 1, 3, 1)
+        // #8745: drip run — the stain weeps a dashed thread down-slope
+        if (R(i * 53 + 11) > 0.5) {
+            ctx.fillStyle = 'rgba(16,18,24,0.32)'
+            for (let d = 0; d < 7; d++) {
+                if (R(i * 61 + d) > 0.4) ctx.fillRect(sx - 2 + Math.round(R(i * 67 + d) * 4), ry + 5 + d, 1, 1)
+            }
+        }
     }
 }
 
