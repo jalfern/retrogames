@@ -11,7 +11,11 @@
 - **Palette and light:** warm cream pool on dark concrete; red is the hazard and
   painted-stage language (doors, tally lights, the cracked diamond); cyan is the
   equipment accent (crate tops, cam glints, HUD glints) and never the floor's;
-  black surround.
+  black surround. The squad wears its own value language (#8576): chassis masses
+  in a dark gunmetal ramp (`CHAS`) below the pool's value, a 1px warm tungsten
+  key light (`KEY`) rimming every upward face — the studio lamp reading on the
+  droids — and hot accents (eyes, sights, glints) as each kind's telegraph, so a
+  silhouette separates from the concrete at chase distance.
 - **The one thing with real care:** the stage floor — its pool, joints and
   painted graphics set every actor's read at play distance (#8570).
 - **Must not look like:** the grid-board titles (CHAIN REACTION / AUTOBATTLE
