@@ -96,7 +96,7 @@ export const WP_AIR = [{ x: 4.8, z: -16, r: 3.0 }].concat(WP.slice(1))
 // (~530 ticks later, the clock was never the constraint). v0–v3 keep WP exactly
 // as they are: the witness/searched pins and the finding itself stay untouched.
 export const WP_RAIL = WP.slice(0, 7).concat([
-    { x: -12.8, z: -4.2, r: 1.0 },   // pop zone — aims the fall at mid-rail
+    { x: -9, z: -1, r: 1.0 },   // pop zone — #8520 re-ground: the hotter pipe-exit feed froze the old (−12.8,−4.2) seat's deadband at 307°, perpendicular to the rail (along −0.17 vs the 1.6 floor); (−9,−1) re-aims it to 327.4° — measured latching, seed-invariant byte-identical
     { x: LIT('E').x, z: LIT('E').z, r: 1.9 },  // letter E — the post-grind letter (slice 60: derived)
     { x: -2, z: 12, r: 5.0 },       // cruise tail
 ])
@@ -600,9 +600,15 @@ function botInner(st, bot) {
     }
     // #4080 slice 15 — the RAIL loop's pop onto the plaza rail. Fires on the
     // first ground tick of the pipe-exit leg once the rail's line (z = 0.8x +
-    // 5.2) is 1.2–2.6 m ahead: the ollie's descent crosses the line mid-span
-    // while falling (the sim's own latch: |d| < 0.6 m, |y − 0.72| ≤ 0.42 m,
-    // vy ≤ 0.6, along-rail speed ≥ 1.6) — measured latching, seed-invariant.
+    // 5.2) is 3.2–5.2 m ahead: the ollie's descent crosses the line ~45 ticks
+    // later, mid-span and falling INSIDE the latch window (the sim's own
+    // latch: |d| < 0.6 m, |y − 0.72| ≤ 0.42 m, vy ≤ 0.6, along-rail ≥ 1.6).
+    // #8520 re-ground: the hotter pipe-exit feed carried the old 1.2–2.6 band
+    // across the line 23 ticks after the pop — at the apex (dy 0.44, out) and
+    // at a perpendicular heading (along −0.17, out). The deeper band pops at
+    // dl −5.19: the fall crosses at tick 45, y 0.51 (0.21 m of margin either
+    // way in the window), along 2.11 — measured latching, seed-invariant
+    // byte-identical across 3/5/7/11/42/101/999.
     // The manual timer clears at the pop: A held in the landing grace eats the
     // edge the ollie needs (the witness pop fired inside a dead window partly
     // for this reason). Single-shot — a missed pop resumes the route honest.
@@ -610,7 +616,7 @@ function botInner(st, bot) {
         bot.seq < 0 && bot.gseq === 0 && Math.cos(st.heading) > 0.4 &&
         st.x < -9 && st.x > -16) {
         const dl = (0.8 * st.x - st.z + 5.2) / 1.2806   // signed, negative = approach side
-        if (dl < -1.2 && dl > -2.6) { bot.rpulse = 2; bot.m = 0; bot.rFired = true }
+        if (dl < -3.2 && dl > -5.2) { bot.rpulse = 2; bot.m = 0; bot.rFired = true }
     }
     // #3941 slice 24 — the SPOT loop's pop onto the `stair` rail. The
     // eastbound loop turns SW at the far plaza; this fires on the last ground
