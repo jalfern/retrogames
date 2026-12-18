@@ -412,6 +412,7 @@ export default function Emberwood() {
             watchSfx: watchSfxLog, // #1638 watchcheck: handoff blips ('start'/'stop')
                 state: () => simState(sim),
                 heroPos: () => ({ x: sim.hero.x, y: sim.hero.y, dir: sim.hero.dir }),
+                npcs: () => sim.npcs.map(n => ({ id: n.id, x: n.x, y: n.y, wi: n.wi, moving: n.moving, dwell: n.dwell })), // #8486 gate: the keeper's live tile
                 reset: (seed) => { const fresh = createSim(seed || 11); Object.assign(sim, fresh); rend.buildScreen(sim.screen, sim.flags, sim.cut); setMode('play'); return simState(sim) },
                 step: (n, pad) => { const p = pad || {}; for (let i = 0; i < n; i++) stepSim(sim, padToInput(p, contractPrev)); return simState(sim) },
                 goto: (id, x, y) => {
@@ -446,6 +447,7 @@ export default function Emberwood() {
                 // #1063 QA hooks: load the full item kit (worst-case HUD) and flip
                 // the win screen without clearing the game (portrait audits).
                 give: (items) => { Object.assign(sim.items, items || {}); return true },
+                setEmbers: (n) => { sim.score = n; return true }, // #8486 shop-gate leg: set the purse
                 winNow: (dawn) => { sim.win = true; sim.flags.dawnheart = !!dawn; return true },
                 // #1511 QA hooks: the attract's teaching lines (the goal-clarity
                 // gate reads them straight off the screen's source), and a duel
@@ -603,16 +605,33 @@ export default function Emberwood() {
             )}
             {inGame && hud.shop && (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/60 pointer-events-none">
-                    <div className="bg-stone-900 border-2 border-amber-600 p-4 font-mono text-sm w-64">
+                    <div data-shop className="bg-stone-900 border-2 border-amber-600 p-4 font-mono text-sm w-64">
                         <div className={`text-center mb-2 ${hud.shopId === 'colporter' ? 'text-fuchsia-300' : 'text-amber-300'}`}>
                             {hud.shopId === 'colporter' ? 'THE COLPORTER' : 'EMBER SHOP'}
                         </div>
-                        {(hud.shopId === 'colporter' ? SECRET_SHOP : SHOP).map((o, i) => (
-                            <div key={o.item} className={`px-2 py-1 ${i === hud.sel ? 'bg-amber-600 text-black' : 'text-amber-100'}`}>
-                                {o.label} — {o.price}{(o.item === 'shield' && hud.items.shield) || (o.item === 'blade' && hud.items.blade) ? ' (OWNED)' : ''}
-                            </div>
-                        ))}
+                        {(hud.shopId === 'colporter' ? SECRET_SHOP : SHOP).map((o, i) => {
+                            // #8486: a row the player cannot afford dims (owned rows
+                            // read (OWNED) and stay lit — they are not a purchase),
+                            // so "what can I buy" is answered before the A press.
+                            const owned = (o.item === 'shield' && hud.items.shield) || (o.item === 'blade' && hud.items.blade)
+                            const dim = !owned && o.price > hud.embers
+                            return (
+                                <div key={o.item} data-shop-row data-dim={dim ? '1' : '0'}
+                                    className={`px-2 py-1 ${i === hud.sel ? 'bg-amber-600 text-black' : dim ? 'text-amber-100/40' : 'text-amber-100'}`}>
+                                    {o.label} — {o.price}{owned ? ' (OWNED)' : ''}
+                                </div>
+                            )
+                        })}
                         <div className="text-amber-400/70 mt-2 text-xs text-center">EMBERS: {hud.embers} · A BUY · B LEAVE</div>
+                        {/* #8486: the sim's say() (NOT ENOUGH EMBERS, YE ALREADY CARRY
+                            A SHIELD, ...) renders inside the panel while it is open —
+                            the world bubble below stays gated !hud.shop so the two
+                            never stack. Render-only: sim.js is untouched. */}
+                        {hud.msg && (
+                            <div data-shop-msg className="mt-2 text-center text-xs text-amber-200 bg-black/70 border border-amber-600/60 rounded px-2 py-1">
+                                {hud.msg}
+                            </div>
+                        )}
                     </div>
                 </div>
             )}

@@ -431,6 +431,21 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   (slot d, 18:40Z) had adjudicated the darkness as #7752 mood — re-examined
   here because the seam/stone contrast measures at zero under the dark rig:
   a readability failure, not a mood choice.)
+- **(scout 2026-12-17, #8486) A shop purchase you cannot afford is silent.**
+  The sim says `NOT ENOUGH EMBERS` on a broke buy, but the say bubble renders
+  gated `!hud.shop` — invisible while the panel is open — and every row looked
+  buyable at any purse, so a broke player's A press looked dead: no bubble, no
+  row change, no way to tell "broken" from "broke". — **CLOSED by #8486** (the
+  panel dims rows the purse cannot cover — owned rows read `(OWNED)` and stay
+  lit — and renders the sim's `msg` inside itself while it is open, so the
+  refusal, `YE ALREADY CARRY A SHIELD` and friends surface where they happen;
+  the world bubble keeps its `!hud.shop` gate so the two never stack.
+  Render-only — `sim.js` untouched, `say()` already fired. `emberwoodcheck`
+  opens the shop broke from the keeper's tile and asserts every unowned row
+  carries the dim mark and the A press surfaces the refusal in-panel; gives
+  embers, asserts the dims clear and a 25-ember purse buys the 20-ember
+  potion. Proved red by reverting the in-panel msg render — the refusal leg
+  reddened alone.)
 
 ## Hero poses: gait + stop/turn accents (#8054)
 
