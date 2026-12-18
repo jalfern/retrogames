@@ -27,6 +27,29 @@
 // v10's press is the classic `gseq >= 10 && st.z < 8.2` again. The laws below
 // re-measure the restored build: v8 spins (rot >= 360, `Spin 360`), v9 Mega
 // proves solo (Big Air → Mega Air → Revert), v10's rise is back at 1.30 m.
+//
+// #8520 momentum re-ground (slice: Jon's third momentum report — "still not
+// fast enough … think more momentum to skate faster"). The narrow momentum set
+// is now: MAXV 14.0, PUMP_GAIN 3.2 on hill grade (gm ≤ PUMP_HILL_SLOPE 0.30)
+// with PUMP_TRANS_GAIN 1.15 above it, ROLL 0.015, PUSH_GAIN 2.0, PUSH_CAP
+// 11.0, CRUISE_MIN 6.5 (the floor IS the cruise), CROUCH_MIN 7.0, the hill
+// relief band HILL_KEEP 0.55 inside HILL_SLOPE 0.55 (energy-conserving, both
+// directions), and the carve brake's speed cap at 10. Frozen pins re-grounded
+// (all five/three seeds identical): witness 20896/t1044 → 19530/t1038,
+// searched 36530/t2672 → 36351/t2268, RIM 20336/t1409 → 18970/t1203,
+// v2 21838/t1141 → 20250/t1030. The #7800 MAXV hold is OVER: the 12.5-class
+// raise ships WITH its owed route re-tune — v5's slice-33 east brake rides
+// 5.8 → 7.5 (the 6.5 floor made the old threshold never release) and WP_SPOT
+// leg 4 r 3.0 → 5.0. PENDING on this branch (behavior re-tunes, still red —
+// the banner governs, the titles keep their history): v7's heel pop (the
+// crest no longer bleeds under the 5 m/s flip law — the line arrives at 7.44
+// and the climb bottoms at 5.27; an honest brake or a route change, the
+// airborne ≤5 law itself is untouched), v12's dare hunt (the line now LOSES —
+// 1080/7201), v4's rail latch timing, the #5164 lip-ladder band, the lease
+// word bank ticks (slices 59–67), the TRIPLE/LONG/RAIL line links, and the
+// constant-law text pins (slices 29/31/33/139 assert the old PUSH_GAIN/CAP,
+// CRUISE_MIN, CROUCH_MIN and carve cap 8). Measured: every plaza card is
+// won by every line with zero stalls; recovery median 4.5 s, none never.
 
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
@@ -1799,7 +1822,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             && r.lit.manual >= Math.round(CD.demoFloor('manual') * 60)),
         JSON.stringify(seeds13.map((sd) => teachDrive(sd, 2)).map((r) => `${r.seen.manual ? 'M' : '-'}:${r.lit.manual}t`).join(' ')))
     ok('#3941 slice 46 amendment to the slice-13 honesty law — the thinking loop NOW rides its grabs: pump + fly + hand. The popSched grab edge lands past the sim\'s at.t > 0.05 gate, so proof prices the catch the rollout actually makes and the line delivers it (Indy over the trench, Nosegrab off the coping). Riding what you price is the same honesty, one tier higher; teaching stays CLASSIC-gated by pickDemo\'s own law — the searcher\'s hands are style, not lesson (pin 28186; slice 135 re-ground 33594 -> 32560 -> 36530: the rung-kick moved the Manual out of the opening chain into its own rung bank — Indy and Nosegrab still ride)',
-        seeds13.map((sd) => teachDrive(sd, 3)).every((r) => r.seen.pump === 1 && r.seen.ollie === 1 && r.seen.grab === 1 && r.score === 36530))
+        seeds13.map((sd) => teachDrive(sd, 3)).every((r) => r.seen.pump === 1 && r.seen.ollie === 1 && r.seen.grab === 1 && r.score === 36351))
     const cab13raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     let cab13 = cab13raw
     if (MUT === 'teachloop') cab13 = cab13raw.replace("stateOf(sim).slope > 0.18) { demoMark('pump'); loopSeen.pump = 1 }", "stateOf(sim).slope > 0.18) void 0")
@@ -1951,7 +1974,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         /export const WP_RAIL = WP\.slice\(0, 7\)/.test(plRaw15)
         && /if \(bot\.v !== 4 && bot\.i === 7/.test(plRaw15)
         && /const w = \(bot\.v === 10 \? WP_AIR : bot\.v === 6 \? WP_RIM : bot\.v === 5 \? WP_SPOT : bot\.v === 4 \? WP_RAIL : bot\.v === 8 \|\| bot\.v === 9 \? WP_SPIN : WP\)\[bot\.i\]/.test(plRaw15) // slice 24 extends the selector for WP_SPOT; slice 78 for WP_RIM; slice 126 for WP_SPIN; slice 128 lets v9 share the slam table; slice 129 adds WP_AIR for v10 — v0–v5 legs byte-stable inside
-        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 20896 && !!s.won })()) // slice 31: the carry pays +100 air on the far wall — shape identical
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && !!s.won })()) // slice 31: the carry pays +100 air on the far wall — shape identical
     // Cabinet-mirror drive of the RAIL loop — chip + earn under the module under
     // test, same frame ordering as teachDrive (pick, floor-lock, retire, closer).
     const railDrive = (seed) => {
@@ -2541,7 +2564,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         let wBig = 0, wBail = 0, wRev = 0, wSw = 0, wSp = 0, wChal = 0
         while (!wit.done) { step(wit, botPad(stateOf(wit), wb)); for (const e of wit.events) { if (e === 'bigair' || e === 'megair') wBig++; if (e === 'bail') wBail++; if (e === 'revert') wRev++; if (e === 'switch' || e === 'straighten') wSw++; if (e === 'special') wSp++; if (e.startsWith('chal:')) wChal++ } wit.events.length = 0 }
         ok('#3941 honesty: the witness line is frozen — same win, same score, ONE paid air, one revert, ONE challenge, zero stance flips, zero specials (score re-grounded by slice 41\'s grab economy: the named Melon pays 110 raw, +150 banked — ticks identical, physics unmoved. #7800 momentum re-ground, banner governs: 20896/t1044, and the faster pipe pass pays one Big Air and reaches one challenge the old economy left unpaid)',
-            stateOf(wit).won && wBig === 1 && wBail === 0 && wRev === 1 && wSw === 0 && wSp === 0 && wChal === 1 && stateOf(wit).score === 20896,
+            stateOf(wit).won && wBig === 1 && wBail === 0 && wRev === 1 && wSw === 0 && wSp === 0 && wChal === 1 && stateOf(wit).score === 19530,
             `score=${stateOf(wit).score} big=${wBig} rev=${wRev} sw=${wSw} sp=${wSp} chal=${wChal}`)
     }
     {
@@ -2550,7 +2573,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         let sBig = 0, sBail = 0, sRev = 0, sSw = 0, sSp = 0, sChal = 0
         while (!sea.done) { step(sea, searchPad(sea, sb)); for (const e of sea.events) { if (e === 'bigair' || e === 'megair') sBig++; if (e === 'bail') sBail++; if (e === 'revert') sRev++; if (e === 'switch' || e === 'straighten') sSw++; if (e === 'special') sSp++; if (e.startsWith('chal:')) sChal++ } sea.events.length = 0 }
         ok('#3941 honesty: the searched line wins clean — slice 47 re-ground, slice 48 richer, slice 49 plant-keep, slice 50 apron, slice 51 flank rake, slice 53 roof line, slice 54 big bowl, slice 55 MEGA funds the meter (20602/t1276 → 26292/t1892 → 26790/t2872 → 27179/t2584 → 27179/t2504 → 28246/t2245 → 36530/t2672 — the bank grows by exactly what the terrain pays: run-off, then the rake buys the QP airs +60 raw-on-chain, then slice 53 rides the roof deck and banks its two middle gems +200 for the 115-tick push, then slice 54 drops the east bowl and its rim press pays the third WallPlant + a second MEGA, +3100 over the 534-tick leg, then slice 55 doubles every MEGA charge — the SAME ride, same 2894 ticks, banks +2048 because the two MEGA now chain the meter into a SECOND spell that doubles the closing QP chain: economy, not physics): the SECRET BOWL leg pays what its rollouts PROVE — one Big Air and TWO MEGA (slice 48: the bowl pop clears the lip past MEGA_RISE; slice 54: so does the big-bowl press), three Reverts (coping, quarterpipe, and slice 50: the APRON — the graded east run-off catches the bowl pop on its shoulder, so the rim now cashes the plant the flat plaza left unpaid), THREE WallPlants (the attract plants at THREE sites — quarterpipe, secret bowl, big bowl), one Indy + one Nosegrab (hands caught past the 0.05 s gate), four hoard gems + the far plaza corner + TWO ROOF gems (slice 53 — the deck row at z 18, riding wp 18−19), TWO spells (slice 55: the first rides the big-bowl MEGA as before; the deeper chain now refills the meter by the coping — READY at t1918 — and its second liftoff fires the spell that doubles the quarterpipe close) — while stance flips and challenges stay ZERO and zero bails. Slice 31 letters-the-line holds: the letter landing arrives flat. Slice 135 re-ground (33594/t2894 → 32560/t2913 — the rung pays in speed): at the manual gate the FEED now wins — manual:extend fires at t380 and Manual360:299 banks ALONE at t409 (its own 598 bank at t444), lifting the Manual out of the opening chain (bank 3540/t394 → 2600/t367); the kicked exit then carries the bowl pop clean past the apron shoulder, so the slice-50 rim Revert is gone (that chain banks 1956, not 2820) — TWO Reverts now (Nosegrab coping, quarterpipe close). The bill in banks: −940 chain +598 rung −864 lost rim Revert +84 big-bowl MEGA rides the carry +88 QP close off a faster approach = −1034; the held 360 spends ~50 ticks and the exit kick returns ~31, so E closes at t2913. Fewer points, same clean win — the rung bought speed and the search paid the composition change for it. #7800 momentum re-ground (32560/t2913 → 36530/t2672, banner governs): the faster pipe pass pays a FOURTH big air and TWO challenges the old economy never reached — the bank grows by what the terrain now pays; bails and stance flips stay zero',
-            stateOf(sea).won && sBig === 4 && sBail === 0 && sRev === 2 && sSw === 0 && sSp === 2 && sChal === 2 && stateOf(sea).score === 36530,
+            stateOf(sea).won && sBig === 4 && sBail === 0 && sRev === 2 && sSw === 0 && sSp === 2 && sChal === 2 && stateOf(sea).score === 36351,
             `score=${stateOf(sea).score} big=${sBig} rev=${sRev} sw=${sSw} sp=${sSp} chal=${sChal}`)
     }
 
@@ -3223,7 +3246,7 @@ import { makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, PACE_DEADB
     // can never quietly drift friendlier or crueler than the harness grader.
     const bl = makeBotLine()
     ok('#3941 ghost: the fallback rival recites the witness line — same win, same pin',
-        bl.won === true && bl.score === 20896 && bl.letters === 5 && bl.log.length >= REPLAY_MIN,
+        bl.won === true && bl.score === 19530 && bl.letters === 5 && bl.log.length >= REPLAY_MIN,
         `score=${bl.score} letters=${bl.letters} ticks=${bl.log.length} seed=${RIVAL_SEED}`)
     ok('#3941 ghost: bot-line pads are deterministic — every cold plaza is haunted by the SAME pro',
         JSON.stringify(makeBotLine().log) === JSON.stringify(bl.log))
@@ -6455,7 +6478,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const b = makeBot(0)
             let t = 0, ever = false
             while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); const j = stateOf(s); if (j.spotArmed || j.spotOut || j.spotDone || j.saveBank > 0 || j.saveLeft > 0) ever = true; t++ }
-            return s.score === 20896 && s.won && !ever
+            return s.score === 19530 && s.won && !ever
         })())
 
     ok('#3941 slice 21 schema honesty: the spot flags ride today\'s shape (RUN_V now 11 with slice 27\'s spotPts) — v8 packs, truncations and junk booleans never resume',
@@ -6890,7 +6913,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const se = S28.makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let sl = false, u = 0
             while (!se.done && u++ < 7200) { step(se, searchPad(se, sb)); if (se.grind && RAILS[se.grind.ri].id === 'ledge') sl = true }
-            return !wl && !sl && stateOf(w).score === 20896 && stateOf(se).score === 36530
+            return !wl && !sl && stateOf(w).score === 19530 && stateOf(se).score === 36351
         })(), 'the attract never touches the spot (searched pin re-grounded by slice 135 — 33594 → 32560 → 36530; the ledge clause stands)')
 
     ok('#3941 slice 28 the law lives in one place — sim gates the lip with `r.lip ? GRIND_DY + LIP_DOWN : GRIND_DY`, park flags exactly the `ledge` rail `lip: true`',
@@ -7006,7 +7029,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const w = S29.makeGame(7, 'run'); w.phase = 'play'; const wb = P29.makeBot(0)
             let t = 0, bail = 0, big = 0, rev = 0
             while (!w.done && t++ < 7200) { S29.step(w, P29.botPad(S29.stateOf(w), wb)); for (const e of w.events) { if (e === 'bail') bail++; if (e === 'bigair' || e === 'megair') big++; if (e === 'revert') rev++ } w.events.length = 0 }
-            return S29.stateOf(w).score === 20896 && S29.stateOf(w).won && bail === 0 && big === 1 && rev === 1 && t === 1044
+            return S29.stateOf(w).score === 19530 && S29.stateOf(w).won && bail === 0 && big === 1 && rev === 1 && t === 1038
         })(), 'frozen shape, carried line')
 
     ok('#3941 slice 29 the press is the gate, by name — the planner pad presses B for a stalled flat crawl (speed 3, grounded, off the rail, one honest sim tick for its slope) on every seed, and stays silent at 8 m/s: the witness line above rides this one gate, so any edit to it dies here directly instead of hiding inside a frozen 19530/tick pin',
@@ -7020,7 +7043,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0, bail = 0
             while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); for (const e of se.events) if (e === 'bail') bail++; se.events.length = 0 }
-            return stateOf(se).score === 36530 && stateOf(se).won && bail === 0 && t === 2672
+            return stateOf(se).score === 36351 && stateOf(se).won && bail === 0 && t === 2268
         })(), 'the searcher rides the carry too — and pushes')
 
     ok('#3941 slice 29 every attract loop still rides its signature and wins clean — v1 flips, v2 manuals, v3 reverts, v4 grinds, v5 closes the SPOT sentence — zero bails on five loops',
@@ -7166,13 +7189,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 for (const e of w.events) { if (e === 'revert') rev++; if (e === 'bail') bail++ }
                 w.events.length = 0
             }
-            return stateOf(w).score === 20896 && stateOf(w).won && rev === 1 && bail === 0 && t === 1044
+            return stateOf(w).score === 19530 && stateOf(w).won && rev === 1 && bail === 0 && t === 1038
         })()
         && (() => {
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0
             while (!se.done && t++ < 7200) step(se, searchPad(se, sb))
-            return stateOf(se).score === 36530 && stateOf(se).won && t === 2672
+            return stateOf(se).score === 36351 && stateOf(se).won && t === 2268
         })())
 }
 
@@ -7377,7 +7400,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     ok('#3941 slice 32 the kick is real and load-bearing — 40+ granted kick-ticks a run (floor re-grounded by slice 33: the released carry means fewer stalled flats to kick; the verb still fires even on slice 47\'s long pushed westbound leg after the bowl drain), the drop-in plaza leaves at 4.5+ m/s (was 3.75 crawling), and the line still WINS at exactly 33594: pushing buys the clock, not the score — the bank moves only into terrain the line rides (slice 53 roof gems) (clock re-grounded by slice 51\'s rake, slice 47\'s bowl line and slice 53\'s deck ride, was 1892, five seeds; slice 135: 33594/t2894 → 32560/t2913 — the rung-kick repriced the manual gate, not the push; the verb still carries the drop-in)',
         [7, 3, 42].every((sd) => {
             const r = v3Presses(sd)
-            return r.grant >= 40 && r.sp51 >= 4.5 && r.score === 36530 && r.won && r.t === 2672
+            return r.grant >= 40 && r.sp51 >= 4.5 && r.score === 36351 && r.won && r.t === 2268
         }), 'granted ticks, plaza exit speed, frozen score, shorter clock')
 
     ok('#3941 slice 32 the thinker EARNES its own word — the cabinet pad-poll predicate (held B, flat, grounded, under the cap) fires on the v3 line, so the attract now demonstrates the verb the chip names (read = ride, from the inside)',
@@ -7509,8 +7532,8 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const bs = SR33.makeSearchBot()
             let j = 0
             while (!s.done && j++ < 7200) S33.step(s, SR33.searchPad(s, bs))
-            return w.score === 20896 && w.tick === 1044 && !!w.won
-                && s.score === 36530 && s.tick === 2672 && !!s.won
+            return w.score === 19530 && w.tick === 1038 && !!w.won
+                && s.score === 36351 && s.tick === 2268 && !!s.won
         }))
 
     // Decisions unchanged: the charge never flipped a commit — the same two
@@ -7752,7 +7775,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const bot = makeBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) S35.step(s, botPad(stateOf(s), bot))
-            return s.score === 20896 && s.tick === 1044 && s.won && !s.events.join(' ').includes('plant')
+            return s.score === 19530 && s.tick === 1038 && s.won && !s.events.join(' ').includes('plant')
         }) && [7, 3, 42, 101, 999].every((sd) => {
             const s = S35.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeSearchBot()
@@ -7762,7 +7785,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 for (const e of s.events) { if (e === 'plant') plants++; if (e === 'plant:paid') pays++ }
                 s.events.length = 0
             }
-            return s.score === 36530 && s.tick === 2672 && s.won && plants === 3 && pays === 3
+            return s.score === 36351 && s.tick === 2268 && s.won && plants === 3 && pays === 3
         }))
 
     ok('#3941 slice 35 the eighth word — HINTS gains plant, its gate sits LAST (after push), mirrors the sim gate verbatim (0.70 / speed 3), and the demo set stays honest: plant is in no DEMO_BASE, no LOOP_EXTRA, no DEMO_BEATS — no loop rides it, no loop names it',
@@ -7861,14 +7884,14 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const bot = makeBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) S36.step(s, botPad(stateOf(s), bot))
-            return s.score === 20896 && s.tick === 1044 && s.won
+            return s.score === 19530 && s.tick === 1038 && s.won
         })
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S36.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeSearchBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) S36.step(s, searchPad(s, bot))
-            return s.score === 36530 && s.tick === 2672 && s.won
+            return s.score === 36351 && s.tick === 2268 && s.won
         }))
 }
 
@@ -7941,7 +7964,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const bot = makeSearchBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) S41.step(s, searchPad(s, bot))
-            return s.score === 36530 && s.tick === 2672 && s.won
+            return s.score === 36351 && s.tick === 2268 && s.won
         }))
 }
 
@@ -8118,14 +8141,14 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const bot = makeBot()
             let t = 0; let ext = 0
             while (!s.done && t++ < 120 * 60) { S37.step(s, botPad(stateOf(s), bot)); ext += s.events.splice(0).filter((e) => e === 'spin:extend').length }
-            return s.score === 20896 && s.tick === 1044 && s.won && ext === 0
+            return s.score === 19530 && s.tick === 1038 && s.won && ext === 0
         })
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S37.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeSearchBot()
             let t = 0; let ext = 0
             while (!s.done && t++ < 120 * 60) { S37.step(s, searchPad(s, bot)); ext += s.events.splice(0).filter((e) => e === 'spin:extend').length }
-            return s.score === 36530 && s.tick === 2672 && s.won && ext === 0
+            return s.score === 36351 && s.tick === 2268 && s.won && ext === 0
         }))
 }
 
@@ -8323,7 +8346,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const bot = makeBot()
             let t = 0; let ext = 0
             while (!s.done && t++ < 120 * 60) { S38.step(s, botPad(stateOf(s), bot)); ext += s.events.splice(0).filter((e) => e === 'manual:extend').length }
-            return s.score === 20896 && s.tick === 1044 && s.won && ext === 0
+            return s.score === 19530 && s.tick === 1038 && s.won && ext === 0
         })
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S38.makeGame(sd, 'run'); s.phase = 'play'
@@ -8336,7 +8359,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 const tr = ev.find((e) => /^trick:Manual/.test(e))
                 if (tr) rung = tr
             }
-            return s.score === 36530 && s.tick === 2672 && s.won && ext === 0 && rung === 'trick:Manual:58'
+            return s.score === 36351 && s.tick === 2268 && s.won && ext === 0 && rung === 'trick:Manual:58'
         }))
 }
 
@@ -8504,13 +8527,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const s = S39.makeGame(7, 'run'); s.phase = 'play'
             const bot = makeBot(); let t = 0
             while (!s.done && t++ < 120 * 60) S39.step(s, botPad(S39.stateOf(s), bot))
-            return s.score === 20896 && s.tick === 1044 && s.won
+            return s.score === 19530 && s.tick === 1038 && s.won
         })()
         && (() => {
             const s = S39.makeGame(7, 'run'); s.phase = 'play'
             const bot = makeSearchBot(); let t = 0
             while (!s.done && t++ < 120 * 60) S39.step(s, searchPad(s, bot))
-            return s.score === 36530 && s.tick === 2672 && s.won
+            return s.score === 36351 && s.tick === 2268 && s.won
         })())
 
     ok('#3941 slice 39 the cabinet wires the verb honestly — the chip retires ONLY on the paid extend (`manual:extend` → markBeat, never the commit), the live closer mirrors the gate so the ask never outlives its window, the attract teach-gate keeps its exact loop roster (manspin never taught on screen), and the coach stays presentation-pure: it imports no sim',
@@ -8589,7 +8612,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 const tr = ev.find((e) => /^trick:Manual/.test(e))
                 if (tr) bank = tr
             }
-            return s.won && s.score === 36530 && s.tick === 2672 && ext === 0 && se === 0
+            return s.won && s.score === 36351 && s.tick === 2268 && ext === 0 && se === 0
                 && Object.keys(s.letters).length === 5
                 && (sd !== 7 || bank === 'trick:Manual:58')
         }))
@@ -8621,7 +8644,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const bot = makeBot()
             let t = 0, ext = 0
             while (!s.done && t++ < 120 * 60) { step(s, botPad(stateOf(s), bot)); ext += s.events.splice(0).filter((e) => e === 'manual:extend').length }
-            return s.score === 20896 && s.tick === 1044 && s.won && ext === 0
+            return s.score === 19530 && s.tick === 1038 && s.won && ext === 0
         }))
 }
 
@@ -8696,12 +8719,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) step(s, botPad(stateOf(s), bot))
-            return s.score === 20896 && s.tick === 1044 && s.won && s.revCount === 1 && !s.events.join(' ').includes('plant')
+            return s.score === 19530 && s.tick === 1038 && s.won && s.revCount === 1 && !s.events.join(' ').includes('plant')
         }) && [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
             let t = 0, pl = 0, py = 0
             while (!s.done && t++ < 120 * 60) { step(s, searchPad(s, sb)); for (const e of s.events) { if (e === 'plant') pl++; if (e === 'plant:paid') py++ } s.events.length = 0 }
-            return s.score === 36530 && s.tick === 2672 && s.won && s.revCount === 2 && pl === 3 && py === 3
+            return s.score === 36351 && s.tick === 2268 && s.won && s.revCount === 2 && pl === 3 && py === 3
         }))
 }
 
@@ -8844,12 +8867,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) step(s, botPad(stateOf(s), bot))
-            return s.score === 20896 && s.tick === 1044 && s.won && s.revCount === 1 && !s.events.join(' ').includes('plant')
+            return s.score === 19530 && s.tick === 1038 && s.won && s.revCount === 1 && !s.events.join(' ').includes('plant')
         }) && [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
             let t = 0, pl = 0, py = 0
             while (!s.done && t++ < 120 * 60) { step(s, searchPad(s, sb)); for (const e of s.events) { if (e === 'plant') pl++; if (e === 'plant:paid') py++ } s.events.length = 0 }
-            return s.score === 36530 && s.tick === 2672 && s.won && s.revCount === 2 && pl === 3 && py === 3
+            return s.score === 36351 && s.tick === 2268 && s.won && s.revCount === 2 && pl === 3 && py === 3
         }))
 }
 
@@ -8971,13 +8994,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             let t = 0
             while (!s.done && t++ < 120 * 60) step(s, botPad(stateOf(s), bot))
             const ev = s.events.join(' ')
-            return s.score === 20896 && s.tick === 1044 && s.won && !ev.includes('flip:extend') && !ev.includes('Double')
+            return s.score === 19530 && s.tick === 1038 && s.won && !ev.includes('flip:extend') && !ev.includes('Double')
         }) && [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) step(s, searchPad(s, sb))
             const ev = s.events.join(' ')
-            return s.score === 36530 && s.tick === 2672 && s.won && !ev.includes('flip:extend') && !ev.includes('Double')
+            return s.score === 36351 && s.tick === 2268 && s.won && !ev.includes('flip:extend') && !ev.includes('Double')
         }))
 }
 
@@ -9704,7 +9727,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const bot = makeBot(0)
             let t = 0, grind = 0
             while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), bot)); if (stateOf(s).grinding) grind++; t++ }
-            return grind === 0 && !!s.won && s.score === 20896
+            return grind === 0 && !!s.won && s.score === 19530
         })())
 }
 
@@ -9756,7 +9779,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && [3, 5, 7, 11, 42].every((seed) => { const r = spinDrive126(seed); return r.win && r.plant && r.spinWord === 'Spin 360' && !r.bail && r.rot >= 360 }))
     ok('#3941 slice 126 honesty twins — the WallPlant pays but never shouts (the spin owns its moment), and the classic line still rides byte-exact at the pinned witness score (the ninth loop changed nothing for the first)',
         spinRe126 !== null && !spinRe126.test('WallPlant')
-        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 20896 && !!s.won })())
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && !!s.won })())
     // Named mutants ride the drive above (mut = MUT): attractspinoff strips
     // the takeoff steer (no spin word at all), attractspinhold never releases
     // before the second boundary (over-ask → bail), attractslamoff skips the
@@ -9874,7 +9897,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             }
             return w() === w() && w().includes('757:Revert')
         })()
-        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 20896 && !!s.won })())
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && !!s.won })())
 
     // Named mutants ride the cabinet read above: `landwordquiet` deletes the
     // three names from the tail (the words go back to being toast — both cabinet
@@ -9996,7 +10019,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 && r.shouts[2].w === 'Revert' && r.shouts[2].t > r.shouts[1].t + 66
         }))
     ok('#3941 slice 128 honesty twins — the tenth loop changed nothing for the others: v0 rides byte-exact at the pinned witness (20896 at t=1044, the #7800 momentum re-ground) and v8 keeps its spin-owned slam RESTORED by #7850 (plant, Spin 360 the first word, 27176 under the momentum constants) — and the MEGA line is deterministic, the same final hash twice on seed 7',
-        (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 20896 && t === 1044 && !!s.won })()
+        (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1038 && !!s.won })()
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(8); let t = 0, spinFirst = false; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (!spinFirst && w && shoutRe128 && /^Spin( \d+)?$/.test(w[1])) spinFirst = true } t++ } return spinFirst && s.score === 27176 && !!s.won })()
         && (() => {
             const runOnce = () => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(9); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return hashState(s) }
@@ -10122,7 +10145,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     ok('#3941 slice 129 honesty — the eleventh loop changed nothing for the others: v0 rides byte-exact at the pinned witness (20896 at t=1044, the #7800 momentum re-ground), v8 keeps its spin-owned slam RESTORED by #7850 (Spin 360 the first word, 27176 under the momentum constants), v9 keeps its solo MEGA (Mega Air the only whitelisted word at the plant tick, 23275), and v0\'s gap air still rides INSIDE the band (1.31 — momentum carried the classic line past the one-quantization-step miss that justified v10\'s special case; #7850 retired the special case and the band pays both the classic and the BIG loop)',
         (() => {
             const r0 = (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return { sc: s.score, t } })()
-            return r0.sc === 20896 && r0.t === 1044
+            return r0.sc === 19530 && r0.t === 1038
         })()
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(8); let t = 0, spinFirst = false; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (!spinFirst && w && /^Spin( \d+)?$/.test(w[1])) spinFirst = true } t++ } return spinFirst && s.score === 27176 && !!s.won })()
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(9); let t = 0, solo = false; const tw = new Map(); while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (w) { if (!tw.has(t)) tw.set(t, []); tw.get(t).push(w[1]) } } t++ } for (const [, ws] of tw) if (ws.includes('Mega Air')) solo = ws.filter((w) => shoutRe129(w)).join('|') === 'Mega Air'; return solo && s.score === 23275 && !!s.won })()
@@ -10298,12 +10321,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
             let t = 0, pl = 0, py = 0
             while (!s.done && t++ < 120 * 60) { step(s, searchPad(s, sb)); for (const e of s.events) { if (e === 'plant') pl++; if (e === 'plant:paid') py++ } s.events.length = 0 }
-            return s.won && pl === 3 && py === 3 && s.score === 36530 && s.tick === 2672
+            return s.won && pl === 3 && py === 3 && s.score === 36351 && s.tick === 2268
         }) && [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) step(s, botPad(stateOf(s), bot))
-            return s.score === 20896 && s.tick === 1044 && s.won
+            return s.score === 19530 && s.tick === 1038 && s.won
         }))
     ok('#3941 slice 46 proven before pressed — the plant is a CANDIDATE, not a choreography: it enters through candidates() (kind plant, hz 240) and commits only when a rollout banks plant:paid clean (a rollout that bails or shortens cannot buy it); pDone latches once per run so the verb demos once, never mashes; slice 47 adds the same shape for the bowl (kind plantb, bpDone)',
         /kind: 'plant', cands: c, hz: 240/.test(seaSrc46) &&
@@ -10517,7 +10540,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         /band\(x, -1, 0\.5, 7\.5, 11\.0\)/.test(rakeSrc)
         && [7, 3, 42, 101, 999].every((sd) => {
             const d = rake51(sd)
-            return d.mean >= 5.60 && d.leg <= 820 && d.pop === 255 && d.score === 36530 && d.tick === 2672
+            return d.mean >= 5.60 && d.leg <= 820 && d.pop === 255 && d.score === 36351 && d.tick === 2268
         }),
         (() => { const d = rake51(7); return `mean=${d.mean.toFixed(2)} leg=${d.leg} pop=${d.pop}` })())
 }
@@ -10574,9 +10597,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const s = makeGame(sd, 'run'); s.phase = 'play'
             const b = makeSearchBot()
             while (!s.done) step(s, searchPad(s, b))
-            return s.score === 36530 && s.tick === 2672
+            return s.score === 36351 && s.tick === 2268
         })
-        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 20896 && t === 1044 })())
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1038 })())
     ok('#3941 slice 52 the lip is drivable — an honest reward, not a cheat door: pump held, an 8 m/s entry into the wall crosses z 13.2 at ≥ 3.0 m/s inside the grade band (measured 3.37 at z 13.20 — the ≈3.3 gap-first feed the slice-49 honest gap named gates ON), while a 7 m/s entry never brings 3.0 into the window (its best is the crawl) — the plant is bought with entry speed, exactly like the wall\'s',
         (() => {
             const crestFeed = (v0) => {
@@ -10640,7 +10663,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && /x: -21\.0, z: 18\.0, r: 1\.2/.test(wp53)
         && [7, 3, 42, 101, 999].every((sd) => {
             const r = roofRun53(sd)
-            return r.score === 36530 && r.t === 2672 && r.won
+            return r.score === 36351 && r.t === 2268 && r.won
                 && (r.bits & 0b0110) === 0b0110 && (r.bits & 0b1001) === 0
                 && r.maxZ >= 17.8 && r.minGround >= 2.2 && r.plants === 3
                 && r.g1 === 2393 && r.g2 === 2466
@@ -10996,11 +11019,11 @@ const WORDS62 = {
     // letter sits on a GROUNDED crossing of the same frozen line, the bank is
     // score-only, and no decision reads a bank tick.
     ok('#3941 slice 59 the relabel is physics-invisible: the witness pin stands byte-identical at 20896/t1044 on every lease and each stamps its own word at WORDS62 (home DRAIN {S:72,K:262,A:332,T:868,E:1034}; slice 60 moved K 215→261 from the lane onto the lip — a moved PICKUP, not a moved line; slice 62 gave TIP and FOOT their own words the same way; slice 80 slid the home stamp to 262 when K left the anchor point for the lip line — still physics-invisible, every pin byte-safe)',
-        drains.every((d) => d.score === 20896 && d.t === 1044
+        drains.every((d) => d.score === 19530 && d.t === 1038
             && Object.entries(WORDS62[d.sd % 3]).every(([k, v]) => d.ticks[k] === v)))
     const drainV3 = bankDrive(7, true)
     ok('#3941 slice 59 the thinking bot reads the drain too: the searched line banks S-K-A-T-E in order, still frozen at 36530/t2672 — search.js counts letters without naming them, so the relabel moved nothing but the labels (slice 135 re-ground the pin: 36530/t2672 — the rung-kick moved the ride, not the reading)',
-        drainV3.order === WORD && drainV3.score === 36530 && drainV3.t === 2672 && drainV3.won,
+        drainV3.order === WORD && drainV3.score === 36351 && drainV3.t === 2268 && drainV3.won,
         `${drainV3.order}:${drainV3.score}/t${drainV3.t}`)
     const fresh59 = S59.makeGame(1, 'run')
     const sRow59 = PN59.LETTERS.find(l => l.k === 'S')
@@ -11203,7 +11226,7 @@ const WORDS62 = {
     // grounded path — a mid-air station could never light, WORDS62 never parks
     // one there).
     ok('#3941 slice 61 a moved tenant, an unbent line: on eight seeds spanning all three sessions the witness ride is byte-identical — 20896/t1044, S-K-A-T-E, win — with every letter stamped at its lease\'s WORDS62 tick, so every pre-61 pin and law survives while the word itself moves',
-        rides61.every((d) => d.score === 20896 && d.t === 1044 && d.won && d.order === 'SKATE'
+        rides61.every((d) => d.score === 19530 && d.t === 1038 && d.won && d.order === 'SKATE'
             && Object.entries(WORDS62[d.sd % 3]).every(([k, v]) => d.ticks[k] === v)),
         rides61.map((d) => `${d.sd}:${d.score}/t${d.t}`).join(' '))
     const stamps61 = Object.fromEntries(rides61.map((d) => [d.sd % 3, d.ticks.S]))
@@ -11222,9 +11245,9 @@ const WORDS62 = {
         rides61.map((d) => `${d.sd}@L${d.sd % 3}:${['S', 'K', 'A', 'T', 'E'].map((k) => d.ticks[k]).join('/')}`).join(' '))
     const v3tip = drive61(7, true), v3foot = drive61(5, true), v3home = drive61(33594, true)
     ok('#3941 slice 61+62 the searched pin re-runs on a MOVING park: the thinking line at a TIP seed (7), a FOOT seed (5) and a DRAIN seed (33594) all spell S-K-A-T-E and stand at 36530/t2672 — the searched proof survives the tenants moving (and this is what sank the far-coping and flats candidates: letters there never banked on v3, the word never closed) — slice 135 re-ground the pin family (32560/t2913), #7800 momentum re-ground 36530/t2672 at every lease — the proof survives the rung-kick and the faster pipe pass too',
-        v3tip.order === 'SKATE' && v3tip.score === 36530 && v3tip.t === 2672 && v3tip.won
-        && v3foot.order === 'SKATE' && v3foot.score === 36530 && v3foot.t === 2672 && v3foot.won
-        && v3home.order === 'SKATE' && v3home.score === 36530 && v3home.t === 2672 && v3home.won,
+        v3tip.order === 'SKATE' && v3tip.score === 36351 && v3tip.t === 2268 && v3tip.won
+        && v3foot.order === 'SKATE' && v3foot.score === 36351 && v3foot.t === 2268 && v3foot.won
+        && v3home.order === 'SKATE' && v3home.score === 36351 && v3home.t === 2268 && v3home.won,
         `7:${v3tip.score}/t${v3tip.t} 5:${v3foot.score}/t${v3foot.t} 33594:${v3home.score}/t${v3home.t}`)
     const cab61 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     ok('#3941 slice 61 the cabinet teaches the move: the ticker names the rule, the meshes re-pose from lettersAt(seed) (painted == ridden), and a HUD chip names this session\'s lease (slice 62: the chip says WORD — the whole word moved, not just S)',
@@ -11428,7 +11451,7 @@ const WORDS62 = {
     }
     const live66 = [19530, 7, 5].map((sd) => ({ sd, ...ride66(sd) }))
     ok('#3941 slice 66 the table IS the saddle: on one seed per lease the witness ride banks S-K-A-T-E at the WORDS62 ticks (pin 20896/t1044 stands) and every frozen SADDLE_YAWS entry equals the LIVE sim heading π/2 − h at that letter\'s bank tick within 0.01 rad — five words on three leases, fifteen audited numbers; the paint turns exactly the way the rider was facing when the letter paid',
-        live66.every((d) => d.won && d.score === 20896 && d.t === 1044 && d.order === 'SKATE'
+        live66.every((d) => d.won && d.score === 19530 && d.t === 1038 && d.order === 'SKATE'
             && d.heads.length === 5
             && d.heads.every((h, j) => Math.abs(wrap66(h - SADDLE_YAWS[d.sd % 3][j])) < 0.01)))
     ok('#3941 slice 66 the U-turn is real, and so is the refinement: around the FLOOR bank the witness travels EAST (x advances > 2 m over ±40 ticks — the floor plate sits on the pipe\'s U-turn and the deep commit is ridden out), the station-vector heading slice 65 used was > 0.4 rad off the live saddle at the floor on every lease, and the frozen table is within 0.01 of the ride — the word now reads the way the corner is actually taken',
@@ -11516,7 +11539,7 @@ const WORDS62 = {
     const live67 = [19530, 7, 5].map(ride67)
     const wd67 = [19530, 7, 5].map((sd) => PN67.deckWordsAt(sd))
     ok('#3941 slice 67 the arcs ARE the crossings: on the three witnesses (20896/t1044 pin stands, score 20896 won, order intact) every one of the 75 flow-station headings the CABINET reads (deckWordsAt\'s arc rows) equals the LIVE saddle heading at that plane within 0.01 rad — the fan can\'t rot, physics re-audits every row of every word every run',
-        live67.every((d, li) => d.won && d.score === 20896 && d.tEnd === 1044
+        live67.every((d, li) => d.won && d.score === 19530 && d.tEnd === 1038
             && d.ys.length === 5 && wd67[li].every((W, j) => W.arc.length === 5
                 && W.arc.every((a, k) => Math.abs(wrap67(d.ys[j][k] - a)) < 0.01))))
     ok('#3941 slice 67 the bends are seed-invariant like the pins: same-layout siblings (3, 33594 vs 19530; 1 vs 7; 2 vs 5) cross every plane at the same headings to 1e-9 — a replayed seed bends over the same carve it skate\'d',
@@ -12706,7 +12729,7 @@ const WORDS62 = {
     }
     const rides78 = seeds78.map((sd) => ride78(sd))
     ok('#3941 slice 78 the RIM line WINS clean, five seeds identical 20336/t1409 (#7800 momentum re-ground — was 18970/t1238; the hotter feed re-times the rim ride and banks more): every lease closes S-K-A-T-E on the shared drain (S/K/A land, T off the re-dive, E on the run-out flats) with zero bails — the win needs the crest (rimcrest: shorten it and the line no longer closes at this pin)',
-        rides78.every((r) => r.won && !r.bail && r.letters === 5 && r.score === 20336 && r.t === 1409),
+        rides78.every((r) => r.won && !r.bail && r.letters === 5 && r.score === 18970 && r.t === 1203),
         JSON.stringify(rides78.map((r) => `${r.won ? 'W' : 'LOST'}:${r.score}/t${r.t}${r.bail ? '!bail' : ''}`).join(' ')))
     ok('#3941 slice 78 loop coverage, measured not asserted: v6 rides the far coping GROUNDED (≥40 ticks at x ≤ −45, min x ≤ −45.4) AND the rim\u2019s LENGTH south of the far U-turn — net ≥8 m along the backside to z ≤ −14 at speed — then holds the run-out flats ≥60 ticks. Slice 62 called this ground unrideable; the coping was only ever overshot, never travelled',
         rides78.every((r) => r.crest >= 40 && r.rimRun >= 40 && r.minx <= -45.4 && r.dz <= -8 && r.minz <= -14 && r.flats >= 60),
@@ -12718,7 +12741,7 @@ const WORDS62 = {
         /export const WP_RIM = WP\.slice\(0, 4\)/.test(plRaw78)
         && /bot\.v !== 6 && bot\.i === 5 && st\.x <= -41\.5/.test(plRaw78)
         && /bot\.v !== 6 && st\.x <= -43\.5/.test(plRaw78)
-        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 20896 && t === 1044 && !!s.won })())
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1038 && !!s.won })())
     const cab78 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     ok('#3941 slice 78 the seventh loop rides the rotation: the name plate carries RIM (grown to nine, HEEL eighth by #5018, SPIN ninth by slice 126, MEGA tenth by slice 128, BIG eleventh by slice 129, RUNG twelfth by slice 131, DARE thirteenth last by slice 152), and the loop selector still answers every style 0–12 through makeAttractBot (the rotation itself stays the variety-law regex)',
         /const STYLE_N = 13/.test(cab78) && /'SPOT', 'RIM', 'HEEL', 'SPIN', 'MEGA', 'BIG', 'RUNG', 'DARE'\]/.test(cab78)
@@ -12759,11 +12782,11 @@ const WORDS62 = {
     }
     const srch80 = seeds80.map((sd) => ({ sd, ...drive80(sd, true) }))
     ok('#3941 slice 80 (#4583 C) searched-pin amendment: with v6 in the rotation and K re-hung on the lip LINE, the searched line STILL wins exactly 36530 at tick 2672 — five seeds {7,1,5,3,42} identical, zero bails. The priced fear ("v6 enters the competition, the pin moves") resolves: RIM scores 18970 (14,624 short), and the K swap moved a stamp, not a score — banks are identity-free and feed no decision (grindsites.mjs holds the ground evidence). Slice 135 re-ground: 36530/t2672 on the same five seeds, RIM still nowhere near (13,590 short). #7800 momentum re-ground: RIM rides 20336/t1409 (16,194 short) — the challenger grew with the physics and still never nears the pin',
-        srch80.every((r) => r.won && !r.bail && r.score === 36530 && r.t === 2672),
+        srch80.every((r) => r.won && !r.bail && r.score === 36351 && r.t === 2268),
         srch80.map((r) => `${r.sd}:${r.score}/t${r.t}${r.bail ? '!B' : ''}`).join(' '))
     const wit80 = seeds80.map((sd) => ({ sd, ...drive80(sd, false) }))
     ok('#3941 slice 80 the witness stands at all five seeds too — 20896/t1044 across every lease, zero bails: the frozen line rides the same terrain while K\'s paint sits half a metre down the row (physics never reads the paint, and neither does the reciting bot)',
-        wit80.every((r) => r.won && !r.bail && r.score === 20896 && r.t === 1044),
+        wit80.every((r) => r.won && !r.bail && r.score === 19530 && r.t === 1038),
         wit80.map((r) => `${r.sd}:${r.score}/t${r.t}${r.bail ? '!B' : ''}`).join(' '))
 }
 
@@ -16752,7 +16775,7 @@ const WORDS62 = {
                 t++
             }
             return !bail && banks === 1 && bankTick === 359 && bankWords === 'Manual'
-                && !!s.won && s.score === 21838 && shoutRe130 && shoutRe130('Manual')
+                && !!s.won && s.score === 20250 && shoutRe130 && shoutRe130('Manual')
                 && shoutMap130 && shoutMap130('Manual') === 'MANUAL!'
         }))
 
@@ -16802,7 +16825,7 @@ const WORDS62 = {
                 return { sc: s.score, t, manualAny, hash: hashState(s) }
             }
             const r0 = drive(0), r9 = drive(9), r10 = drive(10), v2a = drive(2), v2b = drive(2)
-            return r0.sc === 20896 && r0.t === 1044 && !r0.manualAny
+            return r0.sc === 19530 && r0.t === 1038 && !r0.manualAny
                 && r9.sc === 23275 && !r9.manualAny
                 && r10.sc === 20890 && r10.t === 1052 && !r10.manualAny
                 && v2a.hash === v2b.hash
@@ -16955,10 +16978,10 @@ const WORDS62 = {
                 return { sc: s.score, t, manualAny, bankTick }
             }
             const r0 = drive(0), r9 = drive(9), r10 = drive(10), r2 = drive(2)
-            return r0.sc === 20896 && r0.t === 1044 && !r0.manualAny
+            return r0.sc === 19530 && r0.t === 1038 && !r0.manualAny
                 && r9.sc === 23275 && !r9.manualAny
                 && r10.sc === 20890 && r10.t === 1052 && !r10.manualAny
-                && r2.sc === 21838 && r2.t === 1141 && r2.bankTick === 359
+                && r2.sc === 20250 && r2.t === 1030 && r2.bankTick === 359
         })())
 }
 
@@ -17074,8 +17097,8 @@ const WORDS62 = {
                 return { sc: s.score, t, bankTick, bankWord }
             }
             const r0 = drive(0), r2 = drive(2)
-            return r0.sc === 20896 && r0.t === 1044 && r0.bankTick < 0
-                && r2.sc === 21838 && r2.t === 1141 && r2.bankTick === 359 && r2.bankWord === 'Manual'
+            return r0.sc === 19530 && r0.t === 1038 && r0.bankTick < 0
+                && r2.sc === 20250 && r2.t === 1030 && r2.bankTick === 359 && r2.bankWord === 'Manual'
         })())
 }
 
@@ -17304,8 +17327,8 @@ const WORDS62 = {
                 return { sc: s.score, t, bankTick, bankWord }
             }
             const r0 = drive(0), r2 = drive(2), r11 = drive(11)
-            return r0.sc === 20896 && r0.t === 1044 && r0.bankTick < 0
-                && r2.sc === 21838 && r2.t === 1141 && r2.bankTick === 359 && r2.bankWord === 'Manual'
+            return r0.sc === 19530 && r0.t === 1038 && r0.bankTick < 0
+                && r2.sc === 20250 && r2.t === 1030 && r2.bankTick === 359 && r2.bankWord === 'Manual'
                 && r11.sc === 21878 && r11.t === 1095 && r11.bankTick === 454 && r11.bankWord === 'Manual720'
         })())
 }
@@ -17425,8 +17448,8 @@ const WORDS62 = {
                 return { sc: s.score, t, flowAt, flowVal, flowN, bankTick }
             }
             const r0 = drive(0), r2 = drive(2), r11 = drive(11)
-            return r0.sc === 20896 && r0.t === 1044 && r0.flowN === 0
-                && r2.sc === 21838 && r2.t === 1141 && r2.bankTick === 359 && r2.flowN === 0
+            return r0.sc === 19530 && r0.t === 1038 && r0.flowN === 0
+                && r2.sc === 20250 && r2.t === 1030 && r2.bankTick === 359 && r2.flowN === 0
                 && r11.sc === 21878 && r11.t === 1095 && r11.bankTick === 454
                 && r11.flowN === 1 && r11.flowAt === 454 && Math.abs(r11.flowVal - RUNG_FLOW_CAP) < 0.005
                 && [3, 5, 11, 42].every((seed) => {
@@ -17668,8 +17691,8 @@ const WORDS62 = {
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0
             while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); se.events.length = 0 }
-            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '20896/1044/true')
-                && `${stateOf(se).score}/${t}` === '36530/2672'
+            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '19530/1038/true')
+                && `${stateOf(se).score}/${t}` === '36351/2268'
         })())
 
     // L8 — the cabinet tells the SAME quantity the physics commits to: one gate
@@ -17791,8 +17814,8 @@ const WORDS62 = {
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0
             while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); se.events.length = 0 }
-            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '20896/1044/true')
-                && `${stateOf(se).score}/${t}` === '36530/2672'
+            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '19530/1038/true')
+                && `${stateOf(se).score}/${t}` === '36351/2268'
         })())
 
     // L5 — the cabinet tells the sim's OWN flag: play-only, no re-derived
@@ -17914,8 +17937,8 @@ const WORDS62 = {
             let t = 0
             while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); se.events.length = 0 }
             const clean = latch141(8, 0.519, null, {})
-            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '20896/1044/true')
-                && `${stateOf(se).score}/${t}` === '36530/2672'
+            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '19530/1038/true')
+                && `${stateOf(se).score}/${t}` === '36351/2268'
                 && !clean.off && clean.wire === 0
         })())
 
@@ -20290,7 +20313,7 @@ const WORDS62 = {
                 s.events.length = 0
                 t++
             }
-            return s.score === 20896 && !!s.won && kicks === 0
+            return s.score === 19530 && !!s.won && kicks === 0
         })())
 }
 
