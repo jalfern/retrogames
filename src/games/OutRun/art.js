@@ -134,8 +134,27 @@ export function buildSprites() {
         flower: propCanvas(26, 34, (x, w, h) => { x.strokeStyle = '#2f7f3a'; x.lineWidth = 2; x.beginPath(); x.moveTo(w / 2, h); x.lineTo(w / 2, h * 0.4); x.stroke(); const cols = ['#ff5d5d', '#ffd23f', '#ff8ad0']; cols.forEach((col, i) => { x.fillStyle = col; x.beginPath(); x.arc(w / 2 + (i - 1) * 5, h * 0.34 - (i === 1 ? 4 : 0), 4, 0, Math.PI * 2); x.fill() }) }),
         lamp: propCanvas(30, 120, (x, w, h) => { x.strokeStyle = '#d0d0d8'; x.lineWidth = 4; x.beginPath(); x.moveTo(4, h); x.lineTo(4, h * 0.16); x.lineTo(w * 0.7, h * 0.16); x.stroke(); x.fillStyle = '#fff0a0'; x.beginPath(); x.arc(w * 0.7, h * 0.18, 5, 0, Math.PI * 2); x.fill() }),
         tower: propCanvas(70, 150, (x, w, h) => { x.strokeStyle = '#c0c0c8'; x.lineWidth = 4; x.beginPath(); x.moveTo(w * 0.28, h); x.lineTo(w * 0.42, h * 0.36); x.moveTo(w * 0.72, h); x.lineTo(w * 0.58, h * 0.36); x.stroke(); x.fillStyle = '#d8d8e0'; x.beginPath(); x.arc(w / 2, h * 0.28, w * 0.24, Math.PI, 0); x.fill(); x.fillRect(w / 2 - w * 0.24, h * 0.28, w * 0.48, h * 0.1) }),
-        sign: propCanvas(56, 60, (x, w, h) => { rr(x, w / 2 - 3, h * 0.5, 6, h * 0.5, '#9aa0ab'); x.fillStyle = '#1560c0'; x.fillRect(2, 4, w - 4, h * 0.5); x.fillStyle = '#fff'; x.fillRect(8, 10, w - 16, 4); x.fillRect(8, 20, w - 24, 3); x.fillRect(8, 26, w - 20, 3) }),
-        billboard: propCanvas(96, 80, (x, w, h) => { rr(x, w / 2 - 4, h * 0.55, 8, h * 0.45, '#6a6a72'); x.fillStyle = '#e8483a'; x.fillRect(2, 2, w - 4, h * 0.54); x.fillStyle = '#fff'; x.fillRect(10, 12, w - 20, 8); x.fillRect(10, 28, w * 0.55, 6); x.fillStyle = '#ffd23f'; x.fillRect(10, 38, w * 0.4, 6) }),
+        // #8494 art pass: signage reads as signage, not static. Old signs/billboards
+        // were saturated rects with 2-3 thin white "text" bars — at mid distance the
+        // bars collapse to 1px white lines and the roadside turns into a wall of
+        // noise. Now one bold glyph on a framed panel: a chevron sign, a logo-circle
+        // billboard on two posts. Same canvas sizes, so projection scale and the
+        // collidable footprint are unchanged (density is gameplay, art is not).
+        sign: propCanvas(56, 60, (x, w, h) => {
+            rr(x, w / 2 - 3, h * 0.5, 6, h * 0.5, '#9aa0ab')
+            x.fillStyle = '#0e3f80'; x.fillRect(2, 4, w - 4, h * 0.5)          // dark frame
+            x.fillStyle = '#1560c0'; x.fillRect(5, 7, w - 10, h * 0.5 - 6)    // blue panel
+            x.strokeStyle = '#e8eef8'; x.lineWidth = 3; x.lineJoin = 'round'  // one chevron glyph
+            x.beginPath(); x.moveTo(w * 0.3, h * 0.15); x.lineTo(w * 0.54, h * 0.28); x.lineTo(w * 0.3, h * 0.41); x.stroke()
+            x.beginPath(); x.moveTo(w * 0.54, h * 0.15); x.lineTo(w * 0.78, h * 0.28); x.lineTo(w * 0.54, h * 0.41); x.stroke()
+        }),
+        billboard: propCanvas(96, 80, (x, w, h) => {
+            rr(x, w * 0.26, h * 0.56, 7, h * 0.44, '#5a5a62'); rr(x, w * 0.68, h * 0.56, 7, h * 0.44, '#5a5a62')
+            x.fillStyle = '#23232a'; x.fillRect(2, 2, w - 4, h * 0.56)         // dark frame
+            x.fillStyle = '#f4b41a'; x.fillRect(6, 6, w - 12, h * 0.56 - 8)   // yellow field
+            x.fillStyle = '#d8402f'; x.beginPath(); x.arc(w / 2, 6 + (h * 0.56 - 8) / 2, h * 0.17, 0, Math.PI * 2); x.fill()
+            x.fillStyle = shade('#d8402f', -0.25); x.beginPath(); x.arc(w / 2, 6 + (h * 0.56 - 8) / 2, h * 0.17, 0.2, Math.PI - 0.2); x.fill()
+        }),
     }
     SPR.props.boulderr = SPR.props.boulder
     SPR.goal = goalCanvas(220, 150)
