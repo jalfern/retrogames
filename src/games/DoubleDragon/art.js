@@ -554,18 +554,59 @@ function drawConstructionSite(ctx, camX, tick) {
             if (R(wx * 37 + gy * 11) > 0.88) { ctx.fillStyle = '#514c40'; ctx.fillRect(gx, gy, 2, 1) }
         }
     }
-    // #8745: the site earns the street's wear law (#8671). A trodden dirt
-    // lane inside the depth band where the barrows roll, plank drags across
-    // the pours, and spall chips broken out along the joint bases. Seeded,
+    // #8745: the site earns the street's wear law (#8671). Plank drags across
+    // the pours, spall chips broken out along the joint bases. Seeded,
     // world-anchored, pixel dashes only — never a soft ellipse.
-    for (let gy = DEEP_TOP + 10; gy < DEEP_BOT - 6; gy += 3) {
-        for (let gx = 0; gx < W; gx += 6) {
-            const wx = Math.floor((gx + camX) / 6)
-            const r = R(wx * 23 + gy * 5 + 3)
-            if (r > 0.72) {
-                ctx.fillStyle = r > 0.9 ? 'rgba(30,26,20,0.28)' : 'rgba(52,46,36,0.16)'
-                ctx.fillRect(gx, gy, 4, 1)
+    // #8767: the trodden dirt lane is rebuilt from a uniform speckle field
+    // (which read as noise at 1x) into a coherent band: the barrows roll one
+    // path through the pours, so the wear is darkest and densest on the
+    // barrow line and feathers out at the edges — a trodden gradient a
+    // stranger reads as "path", not noise. Still seeded per world anchor.
+    const LANE_Y = DEEP_TOP + 34                        // the barrow line, mid-band
+    const LANE_HALF = 12
+    const BODY = ['rgba(28,24,18,0.05)', 'rgba(28,24,18,0.09)', 'rgba(28,24,18,0.13)',
+        'rgba(28,24,18,0.18)', 'rgba(26,22,16,0.24)']
+    const CHATTER = ['rgba(52,46,36,0.14)', 'rgba(46,40,30,0.18)', 'rgba(40,34,26,0.22)',
+        'rgba(34,28,20,0.26)', 'rgba(28,23,16,0.32)']
+    for (let gy = LANE_Y - LANE_HALF; gy <= LANE_Y + LANE_HALF; gy += 2) {
+        const t = 4 - Math.round(Math.abs(gy - LANE_Y) * 4 / LANE_HALF)   // 0 at the feather, 4 on the line
+        for (let gx = 0; gx < W; gx += 4) {
+            const wx = Math.floor((gx + camX) / 4)
+            // trodden body: world-anchored breaks, coverage rising to the line
+            if (R(wx * 31 + gy * 7 + 11) <= 0.30 + t * 0.16) {
+                ctx.fillStyle = BODY[t]
+                ctx.fillRect(gx, gy, 3, 1)
             }
+            // wheel chatter: jittered ±1 row, denser and darker toward the line
+            const r = R(wx * 23 + gy * 5 + 3)
+            if (r >= 0.78 - t * 0.12) {
+                const jy = gy + (r > 0.9 ? 1 : r < 0.82 ? -1 : 0)
+                ctx.fillStyle = CHATTER[t]
+                ctx.fillRect(gx, jy, r > 0.94 ? 3 : 2, 1)
+            }
+        }
+    }
+    // the rut core: two wheel tracks on the barrow line — seeded wobble, gaps
+    // where the pour healed over the marks. Same grammar as the street's
+    // ruts (#5342), world-anchored so they scroll with the camX.
+    for (const off of [-3, 3]) {
+        let ry = LANE_Y + off
+        let prev = -8
+        let prevY = ry
+        for (let rx = 0; rx < W; rx += 2) {
+            const wwx = Math.floor((rx + camX) / 2)
+            const gapped = R(wwx * 13 + off * 7 + 5) < 0.22
+            ry += R(wwx * 17 + off) > 0.86 ? (R(wwx * 19 + off * 3) > 0.5 ? 1 : -1) : 0
+            ry = Math.max(LANE_Y - 6, Math.min(LANE_Y + 6, ry))
+            if (gapped) { prev = -8; continue }
+            if (prev !== -8 && rx - prev > 1 && Math.abs(ry - prevY) <= 1) {
+                ctx.fillStyle = 'rgba(24,20,14,0.3)'
+                ctx.fillRect(prev + 1, Math.round((prevY + ry) / 2), rx - prev - 1, 1)
+            }
+            ctx.fillStyle = 'rgba(22,18,12,0.42)'
+            ctx.fillRect(rx, ry, 2, 1)
+            prev = rx
+            prevY = ry
         }
     }
     for (let i = 0; i < 2; i++) {                       // plank drags
