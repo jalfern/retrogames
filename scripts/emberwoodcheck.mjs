@@ -2309,6 +2309,77 @@ if (!SKIP_BROWSER) {
             cok(r.death === true || true, 'death leg reached (hazard exposure)')
         })
 
+        // #8486: the shop must answer a purchase the player cannot afford. A
+        // broke player pressing A on a priced row used to get NOTHING on screen:
+        // the sim's "NOT ENOUGH EMBERS" say rendered by a bubble gated !hud.shop,
+        // invisible while the panel was open, and every row looked buyable at any
+        // purse. The panel now dims unaffordable rows and shows the sim msg
+        // inside itself. Gate: open the shop broke, assert the dim marks and the
+        // in-panel refusal; give embers, assert the dims clear and a purchase
+        // lands. (Proved red by reverting the in-panel msg render.)
+        await page.keyboard.press('ArrowRight')
+        await page.waitForTimeout(300)
+        // The death leg above leaves sim.death set, and stepSim returns early
+        // while dead — A only revives once deathT > 90. The revive press can
+        // swing the sword at the entrance (cool = 16) and spawnRoom does not
+        // reset cool — and #3148 fires the tap's payoff on RELEASE only when
+        // cool is 0 — so drain the cooldown with idle ticks before the
+        // decisive press, and retry if a swing ate one. goto() respawns ow-11,
+        // which puts the keeper back on his route start (5,1) with a long
+        // dwell; from (5,2) facing up, npcNear finds him. setEmbers(0) pins
+        // the purse no matter what earlier legs picked up.
+        const opened = await page.evaluate(() => {
+            const T = window.__emberwoodTest
+            if (T.state().death) {
+                for (let i = 0; i < 95; i++) T.step(1, {})
+                T.step(2, { a: true })
+                T.step(1, {})
+            }
+            T.setEmbers(0)
+            T.goto('ow-11', 5, 2)
+            T.step(20, {}) // cool drains (sword cooldown is 16)
+            T.step(2, { up: true }) // face the keeper at (5,1)
+            T.step(1, {})
+            for (let i = 0; i < 5 && !T.state().shop; i++) {
+                T.step(2, { a: true }) // press
+                T.step(1, {}) // release -> primaryAction (#3148)
+                T.step(20, {}) // drain any swing cooldown, then retry
+            }
+            // the press that opened the panel did not attempt a purchase —
+            // one more A inside the shop is the broke player's buy press,
+            // which is what says NOT ENOUGH EMBERS
+            T.step(2, { a: true })
+            T.step(1, {})
+            return T.state().shop
+        })
+        cok(opened === true, 'the gate opens the shop panel from the keeper\'s tile')
+        await page.waitForTimeout(300)
+        const shopBroke = await page.evaluate(() => ({
+            panel: !!document.querySelector('[data-shop]'),
+            rows: [...document.querySelectorAll('[data-shop-row]')].map(el => ({ dim: el.dataset.dim, owned: el.textContent.includes('(OWNED)') })),
+            msg: (document.querySelector('[data-shop-msg]')?.textContent || '').trim(),
+        }))
+        cok(shopBroke.panel, 'the shop panel carries the data-shop handle the gate reads')
+        cok(shopBroke.rows.length === 5 && shopBroke.rows.every(r => r.owned || r.dim === '1'),
+            `at 0 embers every unowned row is marked unaffordable (${shopBroke.rows.map(r => r.dim).join(',') || 'no rows'})`)
+        cok(shopBroke.msg === 'NOT ENOUGH EMBERS',
+            `pressing A broke surfaces the refusal inside the panel ("${shopBroke.msg || 'nothing'}")`)
+        await page.evaluate(() => window.__emberwoodTest.setEmbers(200))
+        await page.waitForTimeout(300)
+        const shopRich = await page.evaluate(() =>
+            [...document.querySelectorAll('[data-shop-row]')].every(el => el.dataset.dim === '0'))
+        cok(shopRich, 'giving embers clears every dim marker')
+        await page.evaluate(() => {
+            const T = window.__emberwoodTest
+            T.step(1, {}) // clear the A edge in the hook's contractPrev
+            T.setEmbers(25)
+            T.step(2, { a: true })
+            T.step(1, {})
+        })
+        await page.waitForTimeout(250)
+        const bought = await page.evaluate(() => window.__emberwoodTest.state().score)
+        cok(bought === 5, `an affordable row buys and the price lands (score ${bought})`)
+
         const clean = errors.length === 0
         cok(clean, `zero page/console errors across the whole session${clean ? '' : ' -> ' + errors.slice(0, 4).join(' | ')}`)
     } catch (e) {
