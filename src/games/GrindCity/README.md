@@ -15186,3 +15186,15 @@ horizon keeps going. Evidence: the flat-run pair-leg plus ledge views
 (overlook / diagonal / top / horizon), before and after, in #8729's
 checkpoint comments. grindcheck stays ALL GREEN — this slice moves no sim
 byte; the visual pair is its own prove-red (the before shots are the void).
+
+**Increment 2 — crosswalks (#8729, 236d638)**: one added pass in
+`makeCityGroundTexture` puts two zebra bands on every avenue at every ring
+intersection (48 of them): bars 0.5 m × 2.4 m at ivory 0.7 alpha — brighter
+than the lane paint, same hue family — 3–4 bars sized off the avenue's own
+width, drawn in each avenue's rotated frame (the bake's canvas-mirrors-world
+convention), last pass over the grid. The whole streetscape still costs one
+bake. The merge with main (147ce23) kept both frame laws: main's #8727 hole
+(the park mesh's own footprint, east edge OX = MESH_EAST + 64) and this
+slice's dome footprint (F = 258 west/north/south), so the far mass stands on
+floor on every side. grindcheck stays ALL GREEN — canvas-only pass, no sim
+byte moves.
