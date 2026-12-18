@@ -1789,9 +1789,11 @@ console.log('MYST — the ambience wears the Age (#838 item 10: a voice per view
   }
   // — the SAME kind reads apart across the Ages: wind on six skies, six voices
   {
-    const WIND = ['cliffPath', 'landing', 'selThrone', 'stoneObservatory', 'chanWheel', 'cabin']
+    // #8500 — the island is one sky family now, so its two wind views share a
+    // voice; the law samples the five skies the wind still reaches.
+    const WIND = ['cliffPath', 'cabin', 'selThrone', 'stoneObservatory', 'chanWheel']
     ok(new Set(WIND.map((v) => JSON.stringify(ambCues('wind', v)))).size === WIND.length,
-      'wind is one voice on six skies and six voices apart — the wind wears the Age',
+      'wind is one voice on five skies and five voices apart — the wind wears the Age',
       WIND.map((v) => `${v}:${NODES[v].sky}`).join(' '))
     const SEA = ['dock', 'beach', 'stoneship', 'stoneDeck']
     ok(ambCues('sea', 'dock') !== null && JSON.stringify(ambCues('sea', 'dock')) !== JSON.stringify(ambCues('sea', 'stoneship')),
