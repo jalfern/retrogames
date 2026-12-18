@@ -150,7 +150,10 @@ const grassTex = () => texFrom(256, 256, (x, w) => {
 // ground, silhouettes on the horizon. Palette stays green/dry only — flower
 // colours on the ground would read as fake targets (#5988 target readability).
 const tuftTex = () => texFrom(128, 128, (x, w) => {
-    const tones = ['#3f7a2e', '#4c8a36', '#5d9b3f', '#6fae49', '#86b95a', '#a89a48', '#b3a44e']
+    // #8499 fix #1: wider value spread — deep anchor greens, bright sunlit
+    // tips, three dry golds — so a clump has internal contrast instead of one
+    // mid-dark tone; instance tint (#8499) then shifts whole clumps dry/green.
+    const tones = ['#35682a', '#3f7a2e', '#4c8a36', '#5d9b3f', '#6fae49', '#86b95a', '#99c65f', '#abcf6a', '#a89a48', '#b3a44e', '#c2b258']
     x.lineCap = 'round'
     for (let i = 0; i < 17; i++) {
         const bx = w * 0.5 + (Math.random() - 0.5) * w * 0.56
@@ -223,14 +226,38 @@ const BeeGame = () => {
         const keep = (o) => { disposables.push(o); return o }
 
         // ---------- shared art (built once per mount) ----------
+        // #8499 fix #1: macro mottle. The tile grain survives minification but
+        // the plane it tiles still reads as one flat green at flight height, so
+        // the field gets low-frequency lush/dry patches in VERTEX colour —
+        // geometry-scale variation, which no mip chain can smear. One seeded
+        // fbm, shared with the tuft tints below, so a dry patch of ground grows
+        // dry tufts. Square plane: fog ends at 86 m = the old circle's rim, so
+        // the corners are 100 % fog and the silhouette never shows.
+        const mottle = (x, z) => {
+            const n = Math.sin(x * 0.12 + 1.7) * Math.sin(z * 0.1 - 0.6)
+                + 0.5 * Math.sin(x * 0.3 - 3.1) * Math.sin(z * 0.26 + 2.2)
+                + Math.sin(x * 0.055 + 0.4) * Math.cos(z * 0.06 + 2.8)
+            return Math.max(0, Math.min(1, 0.5 + n * 0.26))
+        }
         const gTex = keep(grassTex())
         gTex.wrapS = gTex.wrapT = THREE.RepeatWrapping
         gTex.repeat.set(30, 30)
         // The bee flies low, so the ground is seen at grazing angles — without
         // anisotropic filtering the mip chain blits every blade into a smear.
         gTex.anisotropy = renderer.capabilities.getMaxAnisotropy()
-        const ground = new THREE.Mesh(new THREE.CircleGeometry(CFG.radius + 26, 44), new THREE.MeshLambertMaterial({ map: gTex }))
-        ground.rotation.x = -Math.PI / 2
+        const gGeo = keep(new THREE.PlaneGeometry((CFG.radius + 26) * 2, (CFG.radius + 26) * 2, 64, 64))
+        gGeo.rotateX(-Math.PI / 2)
+        {
+            const p = gGeo.attributes.position
+            const cols = new Float32Array(p.count * 3)
+            const lush = new THREE.Color(0.8, 1.05, 0.9), dry = new THREE.Color(1.32, 1.2, 0.52), c = new THREE.Color()
+            for (let i = 0; i < p.count; i++) {
+                c.lerpColors(lush, dry, mottle(p.getX(i), p.getZ(i)))
+                cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b
+            }
+            gGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3))
+        }
+        const ground = new THREE.Mesh(gGeo, new THREE.MeshLambertMaterial({ map: gTex, vertexColors: true }))
         scene.add(ground)
 
         // #6545 gap #1: the mid-layer. Seeded (not Math.random) so screenshots
@@ -239,7 +266,16 @@ const BeeGame = () => {
         const tuftRng = (() => { let s = 0x8BE7EE; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } })()
         const TUFTS = 560
         const tuftGeo = keep(new THREE.PlaneGeometry(0.52, 0.44).translate(0, 0.22, 0))
-        const tuftMat = keep(new THREE.MeshLambertMaterial({ map: keep(tuftTex()), alphaTest: 0.35, side: THREE.DoubleSide }))
+        const tTex = keep(tuftTex())
+        // #8499 fix #1: vertical quads catch little of the overhead sun, so the
+        // clumps used to read as dark scribbles against a bright field. A low
+        // emissive floor of the blade's own colour keeps every clump legible at
+        // grazing angles without flattening its shading (and keeps dusk grass
+        // readable when sunLight drops to 0.12 in UV).
+        const tuftMat = keep(new THREE.MeshLambertMaterial({
+            map: tTex, alphaTest: 0.35, side: THREE.DoubleSide,
+            emissive: 0xffffff, emissiveMap: tTex, emissiveIntensity: 0.32,
+        }))
         const tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, TUFTS * 2)
         {
             const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler()
@@ -248,16 +284,20 @@ const BeeGame = () => {
                 const r = tuftRng() < 0.42 ? tuftRng() * 22 : 8 + tuftRng() * (CFG.radius + 10)
                 const a = tuftRng() * Math.PI * 2
                 pos.set(Math.cos(a) * r, 0, Math.sin(a) * r)
-                const s = 0.7 + tuftRng() * 0.95
+                const s = 0.6 + tuftRng() * 1.15
                 const yaw = tuftRng() * Math.PI
-                const v = 0.8 + tuftRng() * 0.4
+                const v = 0.82 + tuftRng() * 0.36
+                // #8499 fix #1: tint follows the ground mottle — dry patches grow
+                // golden tufts, lush patches green ones — and the value spread is
+                // wider so clumps read as grass of many heights, not one stamp.
+                const mt = mottle(pos.x, pos.z)
                 for (let k = 0; k < 2; k++) {
                     e.set((tuftRng() - 0.5) * 0.24, yaw + k * Math.PI / 2, (tuftRng() - 0.5) * 0.24)
                     q.setFromEuler(e)
                     scl.set(s, s * (0.8 + tuftRng() * 0.5), s)
                     m.compose(pos, q, scl)
                     tufts.setMatrixAt(i * 2 + k, m)
-                    tufts.setColorAt(i * 2 + k, col.setRGB(v, v, v * 0.92))
+                    tufts.setColorAt(i * 2 + k, col.setRGB(v * (0.9 + mt * 0.34), v * (1.02 + mt * 0.06), v * (0.95 - mt * 0.3)))
                 }
             }
             tufts.instanceMatrix.needsUpdate = true
