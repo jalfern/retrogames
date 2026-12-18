@@ -112,7 +112,23 @@ const faceDump = () => page.evaluate(() => {
 // ── 0) TOUCH-TO-START — a real tap drops the rider in AND shows the pad
 //        (Step 5: touchstart unhides it). No trusted key anywhere in this
 //        session: the judged surface must stay visible.
-await page.touchscreen.tap(195, 480)
+//        The tap point is READ, not hardcoded (#8728): the attract's one-tier
+//        stage-card grid (#8321) covers the frame centre at phone size, and
+//        tapStart (#430) skips button targets — a centre tap picks a card and
+//        never drops in (the leg died here on current main: elementFromPoint
+//        (195,480) = BUTTON). Scan for the first live CANVAS point and tap
+//        THAT for real — a DOM read, this check's own doctrine, and it stays
+//        honest if the card column ever moves again.
+const tapPt = await page.evaluate(() => {
+    for (const [x, y] of [[195, 760], [195, 700], [40, 422], [350, 200], [195, 120]]) {
+        const el = document.elementFromPoint(x, y)
+        if (el && el.tagName === 'CANVAS') return { x, y }
+    }
+    return null
+})
+r.check('the attract leaves a real canvas tap point at phone size (the card grid does not cover the whole frame)',
+    !!tapPt, `tapPt=${tapPt ? `${tapPt.x},${tapPt.y}` : 'none'}`)
+await page.touchscreen.tap(tapPt.x, tapPt.y)
 await page.waitForFunction(() => window.__grindTest.state().screen === 'play', null, { timeout: 8000 })
 await page.waitForTimeout(300)
 const rest = await faceDump()
@@ -172,5 +188,5 @@ r.check('zero page errors across the run', errors.length === 0, `errors=${errors
 await browser.close()
 // Report has no `ok` getter (rows/failed are the law — harness.mjs) — r.ok is
 // undefined and exited 1 on a green run; the evidence writer (#8459) gates on
-// the exit code, so a green 6/6 must actually exit 0.
+// the exit code, so a green 7/7 must actually exit 0.
 process.exit(r.failed ? 1 : 0)
