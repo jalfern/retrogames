@@ -942,9 +942,16 @@ console.log('pilot')
     // pulppul at 644t) and zero pops — engaged, and the death is the NEXT
     // law's shape (the riding slot + the double convergence), not the
     // un-answered convergence this pin owns. A cave that dies having never
-    // trapped and never popped is still the wall's signature, and the stage-4
-    // mutant (law 6b stubbed) reverts the run to 6 × monsta@91t zero-trap
-    // zero-pop deaths and dies here.
+    // trapped and never popped is still the wall's signature. #8614: the
+    // post-fix trajectory no longer produces the old wall's shape even with
+    // the law stubbed (the stub run clears 24 with the same death family —
+    // the signature pin went inert), so the kill moved to the law's OWN
+    // output: the spawn falls' landings. The law drifts the L23/L24 spawn
+    // falls onto the priced cells (measured: L23 x=46.0 on the floor shelf,
+    // L24 x=63.1 on the platform at y=136); stubbed, both falls drop
+    // straight to the unpriced corners (17.4 and 10.3 on the floor) — the
+    // wall's shape without its death. Both pins read; the mutant dies on
+    // the landings.
     let wallDeaths = 0, monstaCave = false, cavePops = 0, caveTraps = 0
     // #7607 stage 6 — seam-2 ACTIVATION count: a fire input while a hot monsta
     // sits in the [16,130) fire band on the pilot's row, pilot grounded. The
@@ -954,10 +961,17 @@ console.log('pilot')
     // compensates to the same 23 clears on a DIFFERENT trajectory (score
     // 214350 vs 211300), so the ceiling alone cannot price this seam and the
     // activation pin can. #8614 diverged the trajectory from L8 on (the
-    // ceiling-climb veto fires there), so the pre-fix fires no longer exist:
-    // the post-fix census fires once (L23 lt=382 at hd=49.6); the stub still
-    // fires zero and still dies here.
-    let seamFires = 0
+    // ceiling-climb veto fires there): the post-fix census fires once — the
+    // gift's own tick, L23 lt=382 at hd=49.6 — and the stub no longer fires
+    // zero: it compensates with a DIFFERENT law's in-band fire at L23 lt=400
+    // (hd=38.5, a pop-path fire 18t later on the diverged trajectory). The
+    // count went inert; the TICK is the law's own activation — the gift fires
+    // at the measured tick, the stub's fire is another law's, and the pin
+    // reads the pair.
+    let seamFires = 0, seamGift = 0
+    // #7607 stage 4 — the spawn falls' landings (the law's own output; see
+    // the wallDeaths comment above for why the kill moved here)
+    let l23Landed = false, l23LandX = -1, l24Landed = false, l24LandX = -1
     const gs = makeGame(0)
     for (const inp of r.script) {
         step(gs, inp)
@@ -967,11 +981,20 @@ console.log('pilot')
                 for (const e of gs.enemies) {
                     if (e.kind === 'monsta' && e.hot && !e.snail) {
                         const hd0 = Math.abs(e.x - fp.x)
-                        if (hd0 >= 16 && hd0 < 130 && Math.abs(e.y - fp.y) < 14) seamFires++
+                        if (hd0 >= 16 && hd0 < 130 && Math.abs(e.y - fp.y) < 14) {
+                            seamFires++
+                            // the gift's own measured tick (L23, 0-based 22):
+                            // the convergence law's fire, not any in-band fire
+                            if (gs.level === 22 && gs.levelT === 382) seamGift++
+                        }
                     }
                 }
             }
         }
+        // the spawn falls: first landing per cave (the pilot spawns AIRBORNE
+        // on both; the flag stops the read at the fall's own end)
+        if (gs.level === 22 && !l23Landed && gs.players[0].onGround) { l23Landed = true; l23LandX = gs.players[0].x }
+        if (gs.level === 23 && !l24Landed && gs.players[0].onGround) { l24Landed = true; l24LandX = gs.players[0].x }
         for (const ev of gs.events) {
             if (ev.type === 'score') ledger += ev.pts
             else if (ev.type === '1up') { onesUps++; if (lives < CFG.maxLives) { lives++; eff++ } else wasted++ }
@@ -1023,6 +1046,13 @@ console.log('pilot')
     // the wall's OWN signature — a monsta cave that dies un-engaged — and the
     // mutant (law 6b stubbed) reverts the run to 6 × monsta@91t and dies here.
     ok(wallDeaths === 0, 'the hunter fall prices its landing — no monsta cave dies un-engaged (#7607 stage 4)', `un-engaged monsta deaths=${wallDeaths} (wall: 6 × monsta@91t sil90 zero-pops; law's L23: deaths 430-455t, all pops >= 1)`)
+    // #8614: the landing pin — the law's own output. The stub run keeps the
+    // death signature clean (it compensates), but it cannot price the falls:
+    // the unpriced drop lands in the corner, the priced drift lands on the
+    // cell. The bound (30) splits the measured classes exactly — corners
+    // 17.4/10.3 (and the old wall's 8) below, priced cells 46.0/63.1 above —
+    // and the run is seed-0 deterministic, so the split is not sampled.
+    ok(l23LandX >= 30 && l24LandX >= 30, 'the spawn falls land on the priced cells, not the corners (#7607 stage 4)', `L23 landing x=${l23LandX.toFixed(1)} (priced 46.0; the stub falls straight to 17.4), L24 landing x=${l24LandX.toFixed(1)} (priced 63.1 on the platform; the stub to 10.3 on the floor corner)`)
     // #7607 stage 6 — seam 2's OWN proof: the return fire actually fires. The
     // census compensates without it (the stub run clears the same 23 on a
     // different trajectory), so the ceiling cannot price this seam — the
@@ -1031,7 +1061,7 @@ console.log('pilot')
     // replay above. Measured: the real planner fires twice (L22 lt=340 at
     // hd=97.8, L22 lt=767 at hd=88.5); the seam-2 stub fires zero times and
     // dies here.
-    ok(seamFires >= 1, 'the answered convergence fires at the hot hunter (#7607 stage 6 seam 2)', `seam-2 fires in the census = ${seamFires} (post-#8614 trajectory: measured 1, L23 lt=382 hd=49.6; pre-fix was 2 on L22, the stub fires 0)`)
+    ok(seamFires >= 1 && seamGift >= 1, 'the answered convergence fires at the hot hunter (#7607 stage 6 seam 2)', `seam-2 fires in the census = ${seamFires}, the gift's own tick = ${seamGift} (measured L23 lt=382 hd=49.6; the stub-conv compensates with a different law's in-band fire at lt=400 hd=38.5 — the tick is the law's own activation)`)
     ok(ledger === r.gs.score, 'the run score equals its event ledger', `${ledger} vs ${r.gs.score}`)
     // #7315 tripwire (was: 3 + every 1up, "the cap never binds" — true only
     // while the run peaked at 4 lives). The 169k run earns 8 onesUps and the
