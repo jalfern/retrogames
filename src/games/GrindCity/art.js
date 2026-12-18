@@ -3196,26 +3196,51 @@ function makeSignTexture(kind) {
 // the boxes, so the street never pops empty. Native pack scale is toy-scale
 // (see the shelf's meters); the street scale below is an art call per prop.
 const STREET_PROP_IDS = ['bench_city', 'trash_a', 'trash_b', 'fire_hydrant']
-const STREET_PROP_SCALE = { bench_city: 3.75, trash_a: 4.3, trash_b: 8.1, fire_hydrant: 2.6 }
+// #8351 slice 4 — item 1's trees half: the verge's code-drawn lollipops give
+// way to the shelf's forge-made trees (scripts/build-shelf.mjs, the KayKit
+// voxel idiom — the same stroke language as the curb furniture, but our own
+// geometry: the street now reads KayKit furniture + forge timber + Kenney
+// people, three families, not one kit). tree_oak stands 2.0 m and tree_pine
+// 2.8 m in the GLB; ×1.7 / ×1.25 lands both inside the code tree's own
+// 3.06–3.93 m band (k.s 0.9–1.15 × 3.42 m), the pine reading the taller
+// conifer. The hash split is slice 3's idiom — deterministic, no Math.random,
+// replays stay byte-exact.
+const STREET_TREE_IDS = ['tree_oak', 'tree_pine']
+const STREET_PROP_SCALE = { bench_city: 3.75, trash_a: 4.3, trash_b: 8.1, fire_hydrant: 2.6, tree_oak: 1.7, tree_pine: 1.25 }
 let streetPropsCache = null
 function loadStreetProps() {
     if (!streetPropsCache) {
         const base = (import.meta.env && import.meta.env.BASE_URL) || '/'
+        // furniture lives in props/, the slice-4 trees in scenery/ — one jobs
+        // list keeps the loader a single shape.
+        const jobs = [
+            ...STREET_PROP_IDS.map((id) => [id, 'props']),
+            ...STREET_TREE_IDS.map((id) => [id, 'scenery']),
+        ]
         streetPropsCache = Promise.all([
             import('three/examples/jsm/loaders/GLTFLoader.js'),
-            ...STREET_PROP_IDS.map((id) =>
-                fetch(`${base}models/props/${id}.glb`).then((r) => {
-                    if (!r.ok) throw new Error(`street prop ${id} ${r.status}`)
-                    return r.arrayBuffer()
-                })),
+            ...jobs.map(([id, dir]) =>
+                fetch(`${base}models/${dir}/${id}.glb`)
+                    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`street prop ${id} ${r.status}`))))
+                    .catch((e) => { console.error(`#8351 street prop ${id} fetch failed:`, e && (e.message || e)); return null })),
         ])
             .then(async ([mod, ...bufs]) => {
                 const out = {}
-                await Promise.all(bufs.map((b, i) =>
-                    new mod.GLTFLoader().parseAsync(b, '').then((g) => { out[STREET_PROP_IDS[i]] = g.scene })))
+                // #8351 slice 4 — per-file parse: one bad GLB must not take the
+                // whole street's swaps down with it; each slot keeps its
+                // code-drawn fallback alone, and the failure is logged instead
+                // of swallowed. (fire_hydrant rides KHR_draco_mesh_compression
+                // and this plain loader has no DRACOLoader — the bug is filed;
+                // the code hydrant stands in until the asset is de-draco'd.)
+                await Promise.all(bufs.map((b, i) => {
+                    if (!b) return null
+                    return new mod.GLTFLoader().parseAsync(b, '')
+                        .then((g) => { out[jobs[i][0]] = g.scene })
+                        .catch((e) => { console.error(`#8351 street prop ${jobs[i][0]} failed to parse:`, e && (e.message || e)) })
+                }))
                 return out
             })
-            .catch(() => null)
+            .catch((e) => { console.error('#8351 street-props load failed:', e && (e.message || e)); return null })
     }
     return streetPropsCache
 }
@@ -3225,16 +3250,158 @@ function swapStreetProps(entries) {
         for (const { grp, kind, i } of entries) {
             const id = kind === 'bench' ? 'bench_city'
                 : kind === 'bin' ? (i % 2 ? 'trash_b' : 'trash_a')
-                    : kind === 'hydrant' ? 'fire_hydrant' : null
+                    : kind === 'hydrant' ? 'fire_hydrant'
+                        : kind === 'tree' ? ((((i + 1) * 2654435761) >>> 0) % 100 < 60 ? 'tree_oak' : 'tree_pine')
+                            : null
             if (!id || !props[id]) continue
             while (grp.children.length) grp.remove(grp.children[0])
             const clone = props[id].clone(true)
+            clone.userData.library = id // the probe counts swapped street props by this tag
             clone.scale.setScalar(STREET_PROP_SCALE[id])
             // #8519 — library props arrive with no shadow setup: the bench,
             // bin and hydrant cast and catch like everything else on the
             // street, so they sit ON the concrete instead of hovering over it.
             clone.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             grp.add(clone)
+        }
+    })
+}
+
+// ── #8351 library pedestrian pass — the crowd rides real CC0 rigged bodies ──
+// Jon's asset law (#7803): surrounds come from public-domain libraries,
+// several sources, recorded per asset in the shelf. The curb furniture is
+// KayKit City Builder Bits (#8320 — one pack family); the people come
+// from the SECOND source: Kenney Mini Skate (shelf characters/skater-boy —
+// CC0, rigged, a 7-bone walk cycle). The code-drawn wardrobes stay as the
+// fallback until — or if — the GLB arrives: a failed fetch keeps the figures,
+// so the crowd never pops empty. Slice 1 put the walkers on the rig; slice 2
+// puts the standers on it too — the idle clip under the pose law, the kind
+// poses (lean/watch/phone) rewired onto the bones so they survive the swap —
+// and fixes the height law both crowds ride: the clone takes the world
+// height of the figure it replaces, measured off the code figure itself.
+// The first cut scaled the clone inside the wardrobe carrier, so the crowd
+// stood at look.height² — children beside the adults and the cars. Slice 3
+// splits the standers: ~45% of the line rides skater-girl — the same pack's
+// second character — so the crowd reads as two kinds of people, not one kit
+// repeated thirty-five times.
+const PEDESTRIAN_ID = 'skater-boy'
+const PEDESTRIAN_GIRL_ID = 'skater-girl'
+// The shelf declares facingVerified: false; the yaw is now VERIFIED, not
+// guessed (#8351 resume): the head mesh's bind-pose bounds run z -0.187 →
+// +0.274 — the cap brim and face protrude along +Z (the body mesh's -Z
+// excess is the backpack), so the rig's local forward IS the shelf's +Z law
+// and a clone at yaw 0 walks face-first along the carrier heading.
+// Slice 3 verified the girl the same way, not assumed: her head-mesh bind
+// bounds run z -0.323 → +0.190 — the -Z excess is the hair block, not a
+// flipped model — and the orbit renders (scripts/blender/render.py, four
+// frames each) put BOTH faces in frame 0 and both backs in frame 2. One yaw
+// serves both.
+const PEDESTRIAN_YAW = 0
+// Per-id cache: the walkers ride the boy, the standers split across both.
+const PEDESTRIAN_CACHE = new Map()
+function loadPedestrian(id = PEDESTRIAN_ID) {
+    if (!PEDESTRIAN_CACHE.has(id)) {
+        const base = (import.meta.env && import.meta.env.BASE_URL) || '/'
+        PEDESTRIAN_CACHE.set(id, Promise.all([
+            import('three/examples/jsm/loaders/GLTFLoader.js'),
+            import('three/examples/jsm/utils/SkeletonUtils.js'),
+            fetch(`${base}models/characters/${id}.glb`).then((r) => {
+                if (!r.ok) throw new Error(`pedestrian ${id} ${r.status}`)
+                return r.arrayBuffer()
+            }),
+        ])
+            .then(async ([loaderMod, suMod, buf]) => {
+                const gltf = await new loaderMod.GLTFLoader().parseAsync(buf, '')
+                // SkeletonUtils' module namespace IS the utility — clone is a
+                // named export, not a .SkeletonUtils property (#8351 first cut).
+                return { scene: gltf.scene, clips: gltf.animations || [], clone: suMod.clone }
+            })
+            .catch(() => null))
+    }
+    return PEDESTRIAN_CACHE.get(id)
+}
+// #8351 slice 2 — one mount for both crowds. The code figure's world height
+// is measured off the figure itself (its box at the carrier's wardrobe scale,
+// hat included); the carrier's scale comes off with the wardrobe; the clone
+// is scaled to exactly that height — the law slice 1 meant to write. `bones`
+// rewires the pose law's refs onto rig bones by name (the standers); refs the
+// seven-bone rig has no joint for (knees, elbows) stay detached no-ops,
+// exactly as the walkers' limb refs do.
+function mountRig(fig, look, ped, clip, phase, bones) {
+    fig.g.updateMatrixWorld(true)
+    const codeBox = new THREE.Box3().setFromObject(fig.g) // still the code figure
+    const target = Math.max(0.001, codeBox.max.y - codeBox.min.y)
+    const clone = ped.clone(ped.scene)
+    clone.updateMatrixWorld(true)
+    const box = new THREE.Box3().setFromObject(clone)
+    const h = Math.max(0.001, box.max.y - box.min.y)
+    const s = target / h
+    clone.scale.setScalar(s)
+    clone.position.y = -box.min.y * s // origin on the ground, shelf law
+    clone.rotation.y = PEDESTRIAN_YAW
+    clone.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+    const mixer = new THREE.AnimationMixer(clone)
+    const action = mixer.clipAction(clip)
+    action.play()
+    action.time = phase % (clip.duration || 1) // deterministic phase
+    mixer.update(0) // apply the bind frame now, not on first motion
+    fig.g.scale.set(1, 1, 1) // the carrier no longer scales its body
+    while (fig.g.children.length) fig.g.remove(fig.g.children[0])
+    fig.g.add(clone)
+    if (bones) {
+        for (const [ref, boneName] of Object.entries(bones)) {
+            let bone = null
+            clone.traverse((o) => { if (!bone && o.name === boneName) bone = o })
+            if (bone) fig[ref] = bone
+        }
+    }
+    fig.mixer = mixer
+    fig.action = action
+}
+function swapWalkers(entries) {
+    loadPedestrian().then((ped) => {
+        if (!ped) return
+        const walk = ped.clips.find((c) => c.name === 'walk') || ped.clips[0]
+        if (!walk) return
+        // The bob law (#7800, pinned in ambience) owns vertical: the clip's
+        // own root translation would double it into a bounce — play the
+        // limbs only, the carrier keeps the pose law's position.
+        const gait = new THREE.AnimationClip(walk.name, walk.duration,
+            walk.tracks.filter((tr) => !tr.name.endsWith('.position')))
+        for (const { fig, i, look } of entries) {
+            // One skeleton per walker (SkeletonUtils, not clone()): the phase
+            // offsets read as a crowd, not a choir singing one pose.
+            mountRig(fig, look, ped, gait, i * 0.37, null)
+        }
+    })
+}
+// #8351 slice 2 — standers ride the same rig on the idle clip, per-stander
+// phase so the crowd does not breathe in unison. stepLife runs the mixer
+// FIRST and the pose law writes onto the bones after it, so lean/head-turn/
+// weight-shift/phone land on top of the idle frame. The rig has no knee or
+// elbow joint: the phone kind's raise is shoulder-only, which at ring-road
+// distance reads as the phone it was.
+// #8351 slice 3 — the split: ~45% of the line rides skater-girl, picked by a
+// deterministic hash (no Math.random — replays stay byte-exact) so the crowd
+// reads as two kinds of people. The girl GLB carries idle but NO walk clip,
+// which is why the split is standers-only; the bone map is the same (same
+// pack, same rig: torso/head/leg-left/leg-right/arm-left/arm-right). If her
+// fetch fails the girl slots ride the boy rig instead — one missing file
+// never pops the crowd back to code figures.
+const girlStander = (si) => ((((si + 1) * 2654435761) >>> 0) % 100) < 45
+function swapStanders(entries) {
+    Promise.all([loadPedestrian(PEDESTRIAN_ID), loadPedestrian(PEDESTRIAN_GIRL_ID)]).then(([boy, girl]) => {
+        if (!boy) return
+        const bones = {
+            torso: 'torso', head: 'head',
+            thighL: 'leg-left', thighR: 'leg-right',
+            shL: 'arm-left', shR: 'arm-right',
+        }
+        for (const { fig, i, look } of entries) {
+            const ped = girl && girlStander(i) ? girl : boy
+            const idle = ped.clips.find((c) => c.name === 'idle') || ped.clips[0]
+            if (!idle) return
+            mountRig(fig, look, ped, idle, i * 0.61, bones)
         }
     })
 }
@@ -3441,7 +3608,7 @@ export function buildCity(scene) {
             bush.position.y = 0.68
             grp.add(pl, bush)
         }
-        if (k.kind === 'bench' || k.kind === 'bin' || k.kind === 'hydrant') {
+        if (k.kind === 'tree' || k.kind === 'bench' || k.kind === 'bin' || k.kind === 'hydrant') {
             streetSwaps.push({ grp, kind: k.kind, i: ki })
         }
         // #8519 — the code-drawn kit casts like the library props it stands in
@@ -3985,17 +4152,28 @@ export function buildLife(scene) {
             shL: armL.shG, shR: armR.shG, elL: armL.elG, elR: armR.elG,
         }
     }
+    const pedSwaps = []
+    const standerSwaps = []
     WALKERS.forEach((w, wi) => {
-        const fig = makeFigure(WALKER_LOOKS[wi % WALKER_LOOKS.length])
+        const look = WALKER_LOOKS[wi % WALKER_LOOKS.length]
+        const fig = makeFigure(look)
         scene.add(fig.g)
         life.walkers.push(fig)
+        pedSwaps.push({ fig, i: wi, look })
     })
     // #8320 — standers at the line: the same people, standing
     STANDERS.forEach((s, si) => {
-        const fig = makeFigure(STANDER_LOOKS[si % STANDER_LOOKS.length])
+        const look = STANDER_LOOKS[si % STANDER_LOOKS.length]
+        const fig = makeFigure(look)
         scene.add(fig.g)
         life.standers.push(fig)
+        standerSwaps.push({ fig, i: si, look })
     })
+    // #8351 — the library pedestrian pass: the walkers AND the standers ride
+    // the shelf's Kenney rig once the GLB lands; the code wardrobes above are
+    // the fallback until — or if — it does.
+    swapWalkers(pedSwaps)
+    swapStanders(standerSwaps)
     CARS.forEach((c) => {
         const grp = new THREE.Group()
         const hue = CAR_HUES[c.hue % CAR_HUES.length]
@@ -4096,28 +4274,46 @@ export function stepLife(life, t, react) {
             hd += d * turn
         }
         w.g.rotation.y = hd
-        // #7800 item 2 — the walk: the thigh swings from the gait phase the
-        // pose owns, the knee bends through the swing, the arms counter-swing
-        // against their leg and the torso counter-rotates a hair with a small
-        // forward lean the head cancels (face level). A walk, not a pendulum.
-        // The cheer hop still kicks the legs exactly as #7429 shipped them.
-        const s = Math.sin(p.phase)
-        w.thighL.rotation.x = -s * 0.55 - hop * 1.6
-        w.thighR.rotation.x = s * 0.55 - hop * 1.6
-        w.kneeL.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9)) * 0.8
-        w.kneeR.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9 + Math.PI)) * 0.8
-        w.shL.rotation.x = s * 0.42 - hop * 1.2
-        w.shR.rotation.x = -s * 0.42 - hop * 1.2
-        w.elL.rotation.x = -0.3 - Math.max(0, s) * 0.2
-        w.elR.rotation.x = -0.3 - Math.max(0, -s) * 0.2
-        w.torso.rotation.y = s * 0.09
-        w.torso.rotation.x = -0.05
-        w.head.rotation.x = 0.05
+        // #8351 — the library body's gait: the clip plays from world time
+        // (pause freezes it, like the pose law), each walker phase-offset so
+        // the crowd does not march in lockstep. The cheer hop and the turn
+        // ride the carrier above — the rig's legs answer to no one else.
+        if (w.mixer) {
+            const dt = w._lifeT === undefined ? 0 : Math.max(0, t - w._lifeT)
+            w._lifeT = t
+            if (dt > 0) w.mixer.update(dt)
+        } else {
+            // #7800 item 2 — the walk: the thigh swings from the gait phase the
+            // pose owns, the knee bends through the swing, the arms counter-swing
+            // against their leg and the torso counter-rotates a hair with a small
+            // forward lean the head cancels (face level). A walk, not a pendulum.
+            // The cheer hop still kicks the legs exactly as #7429 shipped them.
+            const s = Math.sin(p.phase)
+            w.thighL.rotation.x = -s * 0.55 - hop * 1.6
+            w.thighR.rotation.x = s * 0.55 - hop * 1.6
+            w.kneeL.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9)) * 0.8
+            w.kneeR.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9 + Math.PI)) * 0.8
+            w.shL.rotation.x = s * 0.42 - hop * 1.2
+            w.shR.rotation.x = -s * 0.42 - hop * 1.2
+            w.elL.rotation.x = -0.3 - Math.max(0, s) * 0.2
+            w.elR.rotation.x = -0.3 - Math.max(0, -s) * 0.2
+            w.torso.rotation.y = s * 0.09
+            w.torso.rotation.x = -0.05
+            w.head.rotation.x = 0.05
+        }
     })
     // #8320 — standers idle at the line: breathing, a slow weight shift, a
     // head turn that widens for the watchers; the lean kind settles back on
     // the curb and the phone kind holds a hand at the face. Placement-only.
+    // #8351 slice 2 — when the rig landed, the mixer runs FIRST and the law
+    // below writes onto the bones on top of the idle frame (pause freezes
+    // the gait like everything else — dt comes off the world clock).
     life.standers.forEach((w, i) => {
+        if (w.mixer) {
+            const dt = w._lifeT === undefined ? 0 : Math.max(0, t - w._lifeT)
+            w._lifeT = t
+            if (dt > 0) w.mixer.update(dt)
+        }
         const p = standerPose(i, t)
         w.g.position.set(p.x, p.y + p.breathe, p.z)
         w.g.rotation.y = p.ry
