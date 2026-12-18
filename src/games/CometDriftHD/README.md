@@ -542,6 +542,47 @@ brain gate). See the GP README for the full seat design and mutant history.
     `cometdrifthdscenerycheck` grows to 101 gates (+19); two new mutants
     (single-sponsor collapse, bunting sag into headspace) must die; the
     #502 landmark gate now expects `gulch:arch corkscomb:dune` (#740 law).
+- **OPEN — the phone legs render a broken frame, and the phone audit
+  cannot see it** (scout slot c 2026-12-17, #7294 rotation): at the 390x844
+  portrait viewport the race frame comes back BLACK on the default backend
+  and a buried terrain close-up once `gl=webgl2` is forced (landscape
+  844x390 reproduces the burial); the same deterministic tick on desktop
+  (1280x720, 0:15.3) renders perfectly. `relayout` sets `camera.aspect`
+  correctly and `probe()` shows the sim is fine, so this is a renderer/
+  compositor-seat hole, not a sim hole — but the root cause is NOT yet
+  confirmed and is too big to root-cause inside a scout time-box (the
+  camera is not exposed to `probe()`, and the WebGPU headless path is a
+  known flaky witness). The blind spot that hid this: `cometdrifthdphonecheck`
+  proves the phone HUD against a CENTER CROP of the frame only — the crop
+  can be clean while the full frame is black/buried. Fix needs: a camera/
+  frustum probe, a full-frame pixel leg at the phone viewport on BOTH
+  backends, and a real-device confirmation pass before any renderer change.
+- **CLOSED (#8535, scout slot c 2026-12-17, #7294 rotation; shipped
+  d4b8cf1/3e62719):** the rival chain hunt paid
+  silently. The sim emits a `link` event for EVERY kart that re-seats
+  inside a boost (#5758's field hunt — "the pack does, every few seconds"),
+  but HD's drain filtered `ev.who === 'COMET'`: a rival chaining a triple
+  turbo read as nothing — no name, no count, no flash. The GP twin names
+  every chain and its own code states the law: "Without this the hunt is
+  invisible at ~70% the time it fires — the attract undersells the
+  mechanic it exists to show." Fixed draw-only (no sim change, the
+  certified route stays byte-identical): the drain tracks every payer's
+  `who`; both chain pops seat in a sky band (`skyBase` = the row stack's
+  foot, 66u) off the HUD rows — the player's `LINK xN!` left the
+  course-name/BEST collision row for good, the field's `<NAME> LINK xN!`
+  reads one row under it with the #7914 dark halo, and x3 lands the
+  twin's white flash. `__cometHDTest` grows `linkCensus`/`readout`/
+  `forceLink`; `cometdrifthdcheck` grows four source pins + three browser
+  gates (the live race's field census pays, the named label reads, the
+  readout is PAINTED on the HUD overlay) + `--mutate-linkread`, proven
+  red (557/1) then restored.
+- **CLOSED by #8535 (scouted separately, slot c
+  2026-12-17):** the player's LINK callout used to draw at `TOP + 44u` —
+  straight through the course-name (39u) and BEST (48u) rows, so every
+  chain pay covered them. The sky-band law that landed with the rival
+  readout seats both pops off the row stack (`skyBase` = the row stack's
+  foot), and a source pin keeps `Math.round(TOP + 44 * u)` from coming
+  back.
 
 ## Attract course selector (#794)
 
