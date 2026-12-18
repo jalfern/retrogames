@@ -22,6 +22,20 @@ const inp = (o = {}) => ({ lx: o.lx || 0, ly: o.ly || 0, aHeld: !!o.a, aPressed:
 for (const [id, scr] of Object.entries(SCREENS)) {
     ok(scr.rows.length === SH && scr.rows.every(r => r.length === SW), `${id} is ${SW}x${SH}`)
 }
+// #8704: legend scan — every char in every row must be a documented tile char
+// (the world.js header legend, plus 'S' stairs which tileTexKey paints). An
+// unknown char falls through tileTexKey's `|| 'grass'` and paints vale lawn on
+// a snowfield or cave floor: four stray 's' chars shipped in act two (b506447)
+// and read as green holes in ASHFELL and the Hollow Spire.
+const LEGEND = new Set('T#=HRI~b.,"<CaSAv'.split(''))
+let legendBad = 0
+for (const [id, scr] of Object.entries(SCREENS)) {
+    for (let y = 0; y < scr.rows.length; y++) for (let x = 0; x < scr.rows[y].length; x++) {
+        const ch = scr.rows[y][x]
+        if (!LEGEND.has(ch)) { legendBad++; console.log('  legend', id, `${x},${y}`, JSON.stringify(ch)) }
+    }
+}
+ok(legendBad === 0, '#8704 every tile char is in the documented legend — no renderer-fallback tiles')
 let edgeBad = 0
 for (const [id, scr] of Object.entries(SCREENS)) {
     for (const dir of Object.keys(scr.exits || {})) {

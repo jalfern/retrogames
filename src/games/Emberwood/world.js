@@ -497,8 +497,8 @@ export const SCREENS = {
     'ow-20': S('ow-20', 'ASHFELL ASCENT', [
         'vvvvvvvvvvvvvvvv',
         'vaaaaaaaaaaaaaav',
-        'vasaaavvvaaaaaav',
-        'vasaaavvvaaaaaav',
+        'vaaaaavvvaaaaaav',
+        'vaaaaavvvaaaaaav',
         'vaaaaavvvaaaaaav',
         'vaaavvvvvaaaaaav',
         'vvvaaaaaaaaaaaav',
@@ -547,7 +547,7 @@ export const SCREENS = {
     }),
     'd3-e1': S('d3-e1', 'HOLLOW SPIRE II', [
         '################',
-        '#s.............#',
+        '#..............#',
         '#..............#',
         '#...###........#',
         '#...#..........#',
@@ -573,7 +573,7 @@ export const SCREENS = {
     }),
     'd3-e2': S('d3-e2', 'HOLLOW SPIRE III', [
         '################',
-        '#.....s........#',
+        '#..............#',
         '#....v.v.......#',
         '#..............#',
         '#..####.#####..#',
