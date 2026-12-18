@@ -8995,6 +8995,20 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         for (let i = 0; i < 40 && s.air; i++) { const n0 = s.events.length; S42.step(s, {}); ev.push(...s.events.slice(n0)) }
         return { trans: isTransition(s.lastSlope), speed: s.speed, ev: ev.join(' ') }
     }
+    // a PLANT dropped onto the SAME face below the roll floor — the waiver's
+    // own site (#8520 re-ground): the plant bought its height with speed, so
+    // the landing is under REVERT_SPEED by construction, and the floor only
+    // disappears for the verb that paid for it.
+    const plantFace42 = (seed) => {
+        const s = S42.makeGame(seed, 'run'); s.phase = 'play'
+        s.air = true; s.x = -15; s.z = 12; s.y = parkHeight(-15, 12) + 0.01
+        s.heading = Math.PI / 2; s.speed = 1.5; s.vy = -1.2
+        s.chain = ['WallPlant']; s.chainPts = 0
+        s.airTrick = { t: 1, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0, plant: true, plantPts: 120 }
+        const ev = []
+        for (let i = 0; i < 40 && s.air; i++) { const n0 = s.events.length; S42.step(s, {}); ev.push(...s.events.slice(n0)) }
+        return { trans: isTransition(s.lastSlope), speed: s.speed, rev: s.revCount, ev: ev.join(' ') }
+    }
 
     // the classic combo, reliable: the plant leaves the wall UNDER the roll
     // floor and its landing pays both the verb and its revert.
@@ -9019,6 +9033,20 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         [7, 3, 42, 101, 999].every((sd) => {
             const g = grab42(sd)
             return g.trans && g.speed < REVERT_SPEED && !g.ev.includes('revert') && !/trick:Revert/.test(g.ev)
+        }))
+
+    // the waiver's OWN site, re-grounded (#8520): the folded feed moved the
+    // driven plant's landing onto the crown plateau — OFF the transition — so
+    // plant42 above can no longer see the waiver (MUT=plantnofloor dropped it
+    // and changed nothing observable: the witness survived). The dropped-plant
+    // landing pins it instead: plant ON the face below the floor pays the
+    // revert; drop the waiver and it pays nothing. Two-sided with grab42 —
+    // plant-only waiver in, plain-grab waiver out.
+    ok('#3941 slice 42 the waiver pays the plant\'s own roll-off — a plant trick dropped on the same wall face below the roll floor (speed < REVERT_SPEED — the plant bought its height with speed) still pays the REVERT on the transition, five seeds (#8520 re-ground: MUT=plantnofloor drops the waiver and this landing goes unpaid; MUT=floorforall is identical here — the waiver is already plant-gated, and grab42 above kills it)',
+        [7, 3, 42, 101, 999].every((sd) => {
+            const p = plantFace42(sd)
+            return p.trans && p.speed < REVERT_SPEED && p.rev === 1
+                && p.ev.includes('revert') && /trick:Revert/.test(p.ev)
         }))
 
     // nothing new touches the demo: the fix lands only on plant, which no attract
