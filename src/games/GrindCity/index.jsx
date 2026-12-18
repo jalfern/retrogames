@@ -7,6 +7,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
+// #8364 — the pad's situation verbs (#8296 store): the game publishes what
+// the buttons mean RIGHT NOW; the faces swap, no re-render cascade.
+import { setPadVerbs, clearPadVerbs } from '../../components/padVerbs'
 import AttractMessage from '../../components/AttractMessage'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
@@ -22,7 +25,7 @@ import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepB
 import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resume echo's honest life — its own line so the slice-185 import law keeps its exact braces
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed } from './art.js'
-import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
+import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA, chipText, padVerbsFor } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V2, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { RIDERS, RIDER_KEY, isRider, loadRider, packRider, applyRider, defaultRider } from './riders.js'   // #7970 — the rider-select half: a stance on the rig, never a new body
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -433,6 +436,10 @@ const GrindCityGame = () => {
         setKeeperTalk((t) => ({ uid: t.uid + 1, dur, blips }))   // uid re-keys the bubble + mouth so the anims restart per line
     }, [clearTalk])
     useEffect(() => () => { clearTalk(); clearTimeout(soldFlashTimer.current) }, [clearTalk])
+    // #8364 — the pad's situation verbs live and die with the game: leaving
+    // the route drops the faces back to the registry declaration, so no
+    // other title ever inherits a stale moment's words.
+    useEffect(() => () => clearPadVerbs(), [])
     // #3941 slice 18 — chatter: while the till is open the keeper keeps
     // talking; every six seconds a fresh bit of shop news re-inks the bubble.
     // Presentation-only timer — the plaza and the sim keep their own clocks.
@@ -3562,6 +3569,13 @@ const GrindCityGame = () => {
             // time, live play only (never attract, never replay). Doing the beat
             // retires it; an un-followed beat steps aside after the mercy timer.
             if (screenRef.current === 'play' && !attractMode) {
+                // #8364 — the pad's situation verbs: the faces say what the
+                // buttons do RIGHT NOW (air rides GRAB + FLIP/DOUBLE, the rail
+                // GRIND, the grace MANUAL, the wall PLANT, the flat PUSH).
+                // Published every tick; the store dedupes, so the event only
+                // fires on change. The moment closes, the faces fall back to
+                // the registry words (padVerbsFor → null).
+                setPadVerbs(padVerbsFor(st))
                 airT = st.air ? airT + worldDt84 : 0
                 const tc84 = PERF ? performance.now() : 0
                 // #8162 — the rig's cap rides the wire: the coach's gates mirror
@@ -3622,10 +3636,42 @@ const GrindCityGame = () => {
                 // at the next hot ride; the paid `dare:` byte retires both.
                 if (coachId === 'bite' && !(st.dare === 0 && (st.riskTell || 0) > 0
                     && (st.grinding || st.stall))) coachId = null
+                // #8364 — the moment-aware closers: the slice-39 doctrine
+                // ("no chip outlives the law it names") extended to the whole
+                // roster. Each beat shuts the tick its own gate dies — read =
+                // commit. The latch still holds a chip WITHIN its moment
+                // (an approach flicker never kills a live lesson), but ACROSS
+                // moments the chip follows the rider: the slope chip never
+                // rides the air, the flat chip never rides the rail, the flip
+                // chip never outlives the catch window. Un-followed beats stay
+                // unburned and re-arm at the next honest moment (the grammar
+                // every closer above already uses).
+                const grounded84 = !st.air && !st.grinding && !st.stall && !st.manual
+                if (coachId === 'pump' && !(grounded84 && Number.isFinite(st.slope) && st.slope > 0.18)) coachId = null
+                if (coachId === 'ollie' && !(grounded84 && Number.isFinite(st.speed) && st.speed >= 3
+                    && Number.isFinite(st.x) && st.x > -6 && st.x < 13.5 && st.z > 0 && st.z < 6.5
+                    && Number.isFinite(st.heading) && Math.sin(st.heading) > 0.45)) coachId = null
+                if (coachId === 'grab' && !(st.air && Number.isFinite(st.airT) && st.airT > 0.12)) coachId = null
+                if (coachId === 'grind' && !st.grinding) coachId = null
+                if (coachId === 'spot' && !st.spotArmed) coachId = null
+                if (coachId === 'push' && !(grounded84 && Number.isFinite(st.slope) && Math.abs(st.slope) < 0.18
+                    && Number.isFinite(st.speed) && st.speed < 5)) coachId = null
+                if (coachId === 'plant' && !(grounded84 && Number.isFinite(st.slope) && st.slope >= 0.70
+                    && Number.isFinite(st.speed) && st.speed >= 3)) coachId = null
+                // The flip pair — the judged beat: the chip speaks exactly
+                // while TAP B still pays a caught flip (the sim's own ask
+                // flags, the catch threshold), and dies the tick the ask
+                // closes. The chip dying mid-hold IS the release lesson
+                // (slice 43's all-or-nothing law, now visible on the chip).
+                if (coachId === 'flip' && st.flipAsk !== true) coachId = null
+                if (coachId === 'dflip' && st.dflipAsk !== true) coachId = null
                 const el = hud.coach.current
                 if (el) {
                     if (coachId) {
-                        el.textContent = (HINTS.find((h) => h.id === coachId) || HINTS[0]).text
+                        // #8364 — the chip names the button the way the pad
+                        // face shows it RIGHT NOW (chipText, total over junk);
+                        // HINTS.text stays the card voice everywhere else.
+                        el.textContent = chipText(coachId, st)
                         el.style.opacity = 1
                         // #3941 slice 159 (#5556 gap #4) — THE EDGE HEATS: the
                         // bite chip's border ramps with the live tell so the
@@ -3641,6 +3687,11 @@ const GrindCityGame = () => {
                     } else { el.style.opacity = 0; el.style.borderColor = ''; el.style.boxShadow = '' }
                 }
             } else {
+                // #8364 — off the play wire (attract, menus, the card): the
+                // faces fall back to the registry declaration, never a stale
+                // moment's verbs. clearPadVerbs dedupes — a quiet frame costs
+                // nothing.
+                clearPadVerbs()
                 const el = hud.coach.current
                 if (el) { el.style.opacity = 0; el.style.borderColor = ''; el.style.boxShadow = '' }
                 coachId = null
