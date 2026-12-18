@@ -3250,8 +3250,11 @@ function swapStreetProps(entries) {
 // kind poses (lean/watch/phone), which a bare idle would lose — the library
 // body for standers is the next pass's work.
 const PEDESTRIAN_ID = 'skater-boy'
-// The shelf declares facingVerified: false — the yaw is an art call made
-// against the rendered crowd (chase distance, the fifth sheet's bar).
+// The shelf declares facingVerified: false; the yaw is now VERIFIED, not
+// guessed (#8351 resume): the head mesh's bind-pose bounds run z -0.187 →
+// +0.274 — the cap brim and face protrude along +Z (the body mesh's -Z
+// excess is the backpack), so the rig's local forward IS the shelf's +Z law
+// and a clone at yaw 0 walks face-first along the carrier heading.
 const PEDESTRIAN_YAW = 0
 let pedestrianCache = null
 function loadPedestrian() {
