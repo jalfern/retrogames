@@ -29,7 +29,6 @@ const MUTATE_BLOOM = args.includes('--mutate-bloom')
 const MUTATE_MUSIC = args.includes('--mutate-music')
 const MUTATE_WHO = args.includes('--mutate-who')
 const MUTATE_ZIG = args.includes('--mutate-zig')
-const MUTATE_STUCK = args.includes('--mutate-stuckhint')
 const MUTATE_CULL = args.includes('--mutate-cull')
 const MUTATE_LINKREAD = args.includes('--mutate-linkread')
 const MUTATE_CWALL = args.includes('--mutate-cwall')
@@ -98,24 +97,6 @@ if (MUTATE_WHO) {
     })
 }
 
-// #8751 stall mutant: silence the law — the Node stall leg MUST report a FAIL.
-const STUCKLINE = 'if (k.stuckT >= CFG.stuckTicks) {'
-const STUCKUTIL = 'if (k.stuckT >= 1e9) {'
-let stuckmutat = false
-if (MUTATE_STUCK) {
-    let ssrc = readFileSync(SIM, 'utf8')
-    if (!ssrc.includes(STUCKLINE)) { console.error(`MUTATE_STUCK: gate not found — probing stale code: ${STUCKLINE}`); process.exit(2) }
-    ssrc = ssrc.replace(STUCKLINE, STUCKUTIL)
-    plant(SIM, ssrc)
-    stuckmutat = true
-    console.log('  ..    mutated: the stall law never fires — the Node stall leg MUST report a FAIL')
-    process.on('exit', () => {
-        if (stuckmutat) {
-            pull(SIM)
-            console.log('  ..    stuck mutation restored')
-        }
-    })
-}
 
 // #8285 cull mutant: fold the near-camera law's apply back to "everything
 // visible" — the pre-fix build WAS this mutant. The escape browser gate and

@@ -697,8 +697,11 @@ brain gate). See the GP README for the full seat design and mutant history.
   Gates: 588/588 cometdrifthdcheck — the Node stall leg seats the kart in
   the sand band pinned at v=0 on the real input path (fire at tick ~90,
   clock 240 at the fire tick, once per race, countdown decays), the
-  certified autopilot line fires zero over 30 s, five source pins;
-  `--mutate-stuckhint` (law silenced to 1e9) reddens the stall leg.
+  certified autopilot line fires zero over 30 s, five source pins. The
+  stall leg proven red by hand: the firing line silenced in place (1e9),
+  the seat stops firing (stuckHint 0), restored (1) — the static-import
+  leg cannot see a planted file, so the red rides the hand proof, not a
+  mutant flag.
 
 ## Attract course selector (#794)
 
