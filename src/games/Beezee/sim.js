@@ -49,6 +49,12 @@ export const CFG = {
                          // the first garden is the teaching garden, see CLOVER below).
     carry: 4,            // nectar capacity
     stingGrace: 1.5,     // s of invulnerability after a sting
+    geckoSpillCool: 4,   // extra gecko cool after a lash that SPILLS a load (#8709 —
+                         // the wasp "not a tax collector" law applied to the rock:
+                         // one carelessness costs the trip, not the life. An empty
+                         // bee is still taxed on the normal cadence, so the gecko
+                         // stays a hazard. 0 = the repeat-lash execution spiral;
+                         // beecheck --mutate must go red.
     health: 4,
     webStuck: 1.9,       // seconds tangled
     wiggleGain: 0.15,    // struggle per REAL yaw flip while tangled (#6908) — rhythm beats mashing
@@ -530,7 +536,17 @@ export function step(g, input = {}) {
     if (ge.cool <= 0 && gd < ge.range && b.y < 2.6 && gspd < 1.5) {
         ge.lash = 0.35
         ge.cool = 2.5 + g.windSeed() * 2
-        if (b.grace <= 0) { b.grace = CFG.stingGrace; hurt(g, 'gecko') }
+        if (b.grace <= 0) {
+            // #8709: a lash that SPILLS gives the bee the trip-back window the
+            // wasps give — hurt()'s own law ("the cost of carelessness is the
+            // trip you just flew, not a life") made mechanical. The spilled bee
+            // flies home unharried; a bee that lingers past the extended cool is
+            // still taxed, so the rock stays a hazard.
+            const spilled = b.nectar > 0 || b.pollen > 0
+            b.grace = CFG.stingGrace
+            hurt(g, 'gecko')
+            if (spilled) ge.cool += CFG.geckoSpillCool
+        }
     }
 
     // ---- sun ----
