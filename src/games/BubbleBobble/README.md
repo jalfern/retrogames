@@ -522,7 +522,29 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
     `levelsCleared >= 25` (a stub of the expiry reverts to 24 and dies in
     the suite). The wall moves to **L26** — pulppul@439 ×6, the run's first
     L26 attempts (the next law). bobcheck **PASS 135**; the mutant legs die
-    **24/24**.
+    **24/24**. **Stage 12 broke the pulppul wall** (#8651) — the wall stage
+    11 named, and the six byte-identical **pulppul@439t** deaths were one
+    blind climb: `climbFlightThreat` (#8614) priced walkers only — its
+    `state !== 'walk'` skip claimed floaters own "no patrol band", true of
+    bands, blind to paths. At L26 t=429 a pulppul descended its exact sine
+    (153,146, dy -54) onto the ceiling climb's takeoff column while the scan
+    read the sky clear, and the steer committed LU through it (the arc meets
+    the descent at t=439 inside the sim's contact band). The shipped law:
+    **floaters own a sweep** — the scan prices every floating enemy over the
+    hop's arc with the same floatPath prediction 1b has carried since #7315,
+    on the sim's own contact bands (the caller's margin in x, 13 in y) with
+    the leg's own drift convention; threatened, the climb falls through to
+    the priced rollout, which steps the real sim and prices the jump as the
+    death it is. The stall breaker still owns the wait — a price, never a
+    veto. Measured on seed 0: **27 clears / 7 deaths**, score **279750** —
+    L26 clears first-try (**C4139**) and L27 follows (**C4860**); L1–L25
+    census lines byte-identical (the fix fires only at the t=429 decide —
+    the t=428 state dumps match and decide() there returns wait, not LU),
+    L22's perturbation death (Dtongling@3857 → C1829) untouched. The
+    frontier pin recalibrates with it: `levelsCleared >= 27` (a stub of the
+    sweep reverts to 25 and dies in the suite), and the law carries its own
+    mutant leg. The wall moves to **L28** — zenchan@402 ×6 (the next law).
+    bobcheck **PASS 135**; the mutant legs die **25/25**.
 3. Caves 1–20 are hand-authored rooms (cave 1 the arcade's round-1 cave;
    caves 2–10 the first authored slice, #7378 bullet 3 — signature layouts:
    the throne, the cross beam, the staggered climb, the bridge, the twin
@@ -555,7 +577,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 ```bash
 npm run bobcheck            # Node, 135 checks
-npm run bobcheck -- --mutate  # + 24 mutants that must die
+npm run bobcheck -- --mutate  # + 25 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)
 npm run lint:bob
