@@ -89,7 +89,22 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   stall breaker so the filter is never a veto. Thinking is never priced
   — thinking traps.
 - **Water** (caves 31–40, 51–70): walkers crossing a water row become **snails**
-  (slow, still trappable); leaving water reverts them.
+  (slow, still trappable); leaving water reverts them. The one named exception
+  (#8713): the **gouyu** never slows — the water-fish homage walks the
+  shallows at its full patrol while every other walker wears the shell.
+- **Gouyu — the water-fast walker** (#8713). The generated pool's first new
+  kind since monsta: a span-bound floor walker at the zenchan's **0.55** —
+  the ternary default every planner projection site already prices, so the
+  kind carries no charge, no hunt and no pause (the three shapes #7738
+  proved are census walls) and needs **zero planner edits**. Its twist is
+  the water rule's exception: in a wet cave it keeps the full 0.55 patrol
+  through the shallows while the rest crawl at 0.3 — one enemy walking the
+  flooded floor at speed while the others wear shells. Original teal body /
+  gold belly sprite with fin feet and a tail fin; pops pay `BASE_PAY.gouyu`
+  **150**, between the zenchan's 100 and the monsta's 250 — the wet-cave
+  edge is priced into the chain ladder. It lives in the **generated** pool
+  in place of one zenchan slot (#7605's shape: the authored rooms keep
+  their fixed spawns): 70/80 generated rosters carry at least one.
 - **Monsta — the switcher** (#7605). The original's most recognizable ground
   enemy flips between **green** (cold — patrols its floor at walker speed) and
   **red** (hot — closes on the player's column), still bound to its own
@@ -555,7 +570,18 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
    not sprite reproductions — the earlier claim of Batoya/Pengu kinds was
    never true of the code and is corrected here; the ROM's wider roster was
    never transcribed (lane law: no network beyond GitHub/npm), flagged like
-   the rest of this section.
+   the rest of this section. **CLOSED by #8713 (roster clause):** the
+   lane-actionable half shipped — GOUYU, the water-fish homage, joins the
+   generated pool in place of one zenchan slot (#7605's own shape: the
+   hand-authored caves keep their fixed spawns, only the deep game re-rolls).
+   Its law: a span-bound 0.55 walker — priced at every planner projection
+   site through the ternary default, zero planner edits, no charge, no hunt,
+   no pause — and the snail rule's first named exception: in a wet cave it
+   keeps its full patrol through the shallows while every other walker
+   crawls at 0.3. Original teal/gold sprite in the game's drawing language,
+   BASE_PAY 150 between the zenchan's 100 and the monsta's 250. The homage
+   law stands: kinds are homages, never transcriptions — the ROM's own
+   roster remains untranscribed by lane law.
  4. Item shop: BETWEEN caves the run stops at a shop (#7378 bullet 1) — the
     door pays LEVEL_BONUS/100 coins on a `coinsEarn` event (a separate wallet,
     the run score's ledger stays exact), and SPEED (green power) / FLAME (red
@@ -576,8 +602,8 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 ## Verify
 
 ```bash
-npm run bobcheck            # Node, 135 checks
-npm run bobcheck -- --mutate  # + 25 mutants that must die
+npm run bobcheck            # Node, 139 checks
+npm run bobcheck -- --mutate  # + 29 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)
 npm run lint:bob
