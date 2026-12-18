@@ -60,6 +60,19 @@ export const MUSIC = {
         lead: [64, 0, 64, 0, 67, 0, 64, 0, 62, 0, 62, 0, 64, 0, 67, 0],
         bass: [40, 0, 40, 0, 40, 0, 40, 0, 38, 0, 38, 0, 40, 0, 40, 0],
     },
+    // WHIP & CANDLE (#8629 stage 2): the cathedral top — the keep's highest
+    // point, open sky and the summit's silence as the goal. D minor, a
+    // different key from every hall below; step 0.26, slower than the throne's
+    // drag — up here the air is thin and the walk is long. The lead rides the
+    // moonlight register (D5-A5), one note per bar-pair, more rest than note;
+    // the bass walks i–VI–III–VII (D–B♭–F–C) and ends under the lead's F over
+    // the C: the cell never resolves, because the summit is the end of the
+    // climb, not a cadence.
+    summit: {
+        step: 0.26,
+        lead: [74, 0, 0, 0, 77, 0, 0, 0, 81, 0, 0, 0, 79, 0, 77, 0],
+        bass: [38, 0, 0, 0, 34, 0, 0, 0, 41, 0, 0, 0, 36, 0, 0, 0],
+    },
     // IRONKEEP: slow Phrygian drone for the torch-lit halls. Long gaps on purpose —
     // a busy loop fights the gunfire, and the silences are what read as "dungeon".
     keep: {

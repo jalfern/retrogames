@@ -339,6 +339,46 @@ export const CORRIDOR_PILLAR_SCORE = 150             // a pillar's pay — the c
 export const CORRIDOR_CLEAR_SCORE = 1000
 export const CORRIDOR_CLEAR_HEARTS = 4               // the keep's dagger cache
 
+// Room 5 — the cathedral top (#8629, stage 2): the ascent above the keep, the
+// original's final arena. The throne room's dark stair (#8122) is the climb's
+// first leg; the broken arch at the Vigil gallery's EAST end is the second —
+// hold ↑ there, on the gallery (the stair law's own "up is the intention"), at
+// ASCEND_R5_X. The floor's hidden descent is a different axis and level; no
+// conflict. The top: the keep's first open sky, two arches, a rose window, and
+// the Sovereign's true throne — EMPTY (he reigned below; the demon rose below;
+// our king was never the original's lord). Two cursed heads drift the air
+// column on fixed sine roads (the original's flying-head law): they bite on
+// contact, fall to steel, hold under glass and watch like every living foe, and
+// reset on death with kills standing (the corridor's law). Three vigil candles
+// pay +150 each and the clear banks the keep's last hearts — the clock room
+// pays time, the corridor pays ammo, the top pays the keep's last ammo. No plan
+// enters: the 3850/5600 ledgers stand (the corridor's precedent).
+export const ROOM5_SPAWN_X = 30                      // arriving from the gallery's broken arch
+export const ASCEND_R5_X = 228                       // room 1: the gallery's east end — hold ↑ to ascend (on the gallery)
+export const ROOM1_R5_RETURN_X = 228                 // returning from the top to the gallery's east end
+export const ROOM5_EXIT_X = 24                       // room 5: hold left to return (the west arch)
+export const APEX_CANDLE_XS = [64, 128, 192]         // three vigil candles, floating at head height
+export const APEX_CANDLE_Y = 176                     // the keep's candle law (the Gate Hall's own height)
+export const APEX_CANDLE_SCORE = 150                 // the optional rooms' own language
+export const APEX_CLEAR_SCORE = 1000
+export const APEX_CLEAR_HEARTS = 3                   // the keep's last hearts, banked whole on the clear
+// The cursed heads — the original's flying-head law, new to the keep. Each
+// head drifts at GORGON_VX, ping-pong at the walls, its height a fixed sine
+// road y = GORGON_Y + AMP·sin(phase + x·K): never a coin-flip, determinism
+// stands. The road runs 135..195, so a head troughs through the whip's own
+// band — the timing IS the fight. The two heads' roads are mirrored (phases 0
+// and π) and their troughs staggered, so the candle-breaking is timed risk.
+export const GORGON_VX = 0.8
+export const GORGON_Y = 165
+export const GORGON_AMP = 30
+export const GORGON_K = 0.05
+export const GORGON_HP = 2
+export const GORGON_SCORE = 200
+export const GORGON_HURT = 10                        // the stun beats — its own immunity window
+export const GORGON_DEAD = 30                        // crumble ticks
+export const GORGON_START_XS = [60, 196]             // the two heads' posts
+export const GORGON_PHASES = [0, Math.PI]            // their two roads, mirrored
+
 // The foes, by kind. Module-level (never inside gs) so the sim state stays
 // JSON-safe for snapshot/restore. `halls` marks the foe whose crumble banks
 // the both-halls milestone (the ledger's 1650); the run's finish belongs to
@@ -444,6 +484,18 @@ export function makeGame() {
             hp: SKEL_HP, state: 'walk', stateT: 0, cooldown: 40,
             deadT: 0, anim: 0,
         },
+        // the cathedral top (#8629, stage 2): the three vigil candles and the
+        // two cursed heads that drift the open air. Plain JSON — snapshot-safe
+        // like every other state.
+        apex: {
+            candles: APEX_CANDLE_XS.map((x) => ({ x, y: APEX_CANDLE_Y, alive: true })),
+            cleared: false,
+        },
+        gorgons: GORGON_START_XS.map((x, i) => ({
+            x, y: GORGON_Y + GORGON_AMP * Math.sin(GORGON_PHASES[i] + x * GORGON_K),
+            dir: i === 0 ? 1 : -1, phase: GORGON_PHASES[i],
+            hp: GORGON_HP, state: 'drift', stateT: 0, deadT: 0, flash: 0, anim: 0,
+        })),
         glass: 0,                        // hourglass charges banked (flips left)
         orb: 0,                          // blessed dagger volleys banked (clock-room payout)
         cross: 0,                        // blessed boomerang charges banked (knight's fall)
@@ -516,7 +568,7 @@ function killPlayer(gs, reason) {
 
 function respawn(gs) {
     const p = gs.player
-    p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : gs.room === 3 ? ROOM3_SPAWN_X : gs.room === 4 ? ROOM4_SPAWN_X : SPAWN_X
+    p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : gs.room === 3 ? ROOM3_SPAWN_X : gs.room === 4 ? ROOM4_SPAWN_X : gs.room === 5 ? ROOM5_SPAWN_X : SPAWN_X
     p.y = GROUND_Y; p.vx = 0; p.vy = 0
     p.facing = 1; p.onGround = true
     p.hp = PLAYER_HP; p.inv = 90
@@ -538,6 +590,17 @@ function respawn(gs) {
         if (foe.state !== 'dead') {
             foe.x = CORRIDOR_FOE_X; foe.y = GROUND_Y; foe.facing = -1
             foe.hp = FOES.skel.hp; foe.state = 'walk'; foe.stateT = 0; foe.cooldown = 40; foe.deadT = 0
+        }
+    } else if (gs.room === 5) {
+        // the top resets its own heads — a kill stands (the corridor's law),
+        // and the broken vigil candles stay broken (the room is a place)
+        for (let i = 0; i < gs.gorgons.length; i++) {
+            const g = gs.gorgons[i]
+            if (g.state !== 'dead') {
+                g.x = GORGON_START_XS[i]; g.dir = i === 0 ? 1 : -1
+                g.y = GORGON_Y + GORGON_AMP * Math.sin(g.phase + g.x * GORGON_K)
+                g.hp = GORGON_HP; g.state = 'drift'; g.stateT = 0; g.deadT = 0; g.flash = 0
+            }
         }
     } else {
         const foe = gs.room === 1 ? gs.knight : gs.skeleton
@@ -622,6 +685,14 @@ export function step(gs, input = {}) {
             } else if (gs.trans.to === 4) {
                 // into the corridor: land at its west end, by the door
                 p.x = ROOM4_SPAWN_X; p.y = GROUND_Y
+            } else if (gs.trans.to === 5) {
+                // into the cathedral top: land at its west end, by the arch
+                p.x = ROOM5_SPAWN_X; p.y = GROUND_Y
+            } else if (gs.trans.to === 1 && gs.trans.from === 5) {
+                // back down from the top: land ON the gallery's east end it came
+                // from — facing west (he held left into the door), the slash
+                // law's own landing, the clock room's gallery law mirrored
+                p.x = ROOM1_R5_RETURN_X; p.y = GALLERY.y
             } else if (gs.trans.to === 0 && gs.trans.from === 4) {
                 // out of the corridor: land at the Gate Hall's WEST end — the
                 // door you came through. The generic else would wrongly land
@@ -941,6 +1012,18 @@ export function step(gs, input = {}) {
                 }
             }
         }
+        // the top (#8629 stage 2): the cursed heads answer the whip like any
+        // foe — one head per swing — and the vigil candles answer like any
+        // candle, score and no heart (the cache banks on the clear, the
+        // corridor's own law; the single heart slot is never contested)
+        if (gs.room === 5) {
+            gorgonHit(gs, r.x0, r.x1, r.y0, r.y1, p.facing)
+            for (const ac of gs.apex.candles) {
+                if (ac.alive && overlaps(r.x0, r.x1, r.y0, r.y1, ac.x - 7, ac.x + 7, ac.y - 7, ac.y + 7)) {
+                    breakApexCandle(gs, ac)
+                }
+            }
+        }
         if (gs.room === 2) {
             // The Sovereign's law, read through bossSteel: the crown is the
             // only weak point while the king stands — and every part of the
@@ -1187,6 +1270,17 @@ export function step(gs, input = {}) {
         // the way back from the corridor: hold right at its right edge — the
         // door is a door, not a one-way
         else if (gs.room === 4 && p.x >= ROOM4_EXIT_X && input.right) startDescent(gs, 0)
+        // the ascent (#8629 stage 2): the broken arch above the Vigil gallery's
+        // east end — hold ↑ there, ON the gallery (the stair law's own
+        // intention). Up ALONE is the climb; up+A/B stays the utility hand's
+        // (the cross, the watch) — the keep's own separation. The floor's hidden
+        // descent is a different axis and level; no conflict, and the audit
+        // knows both.
+        else if (gs.room === 1 && input.up && !aHeld && !bHeld && p.x >= ASCEND_R5_X &&
+            Math.abs(p.y - GALLERY.y) < 2) startDescent(gs, 5)
+        // the way back from the top: hold left at its west arch — the door is a
+        // door, not a one-way (the clock room's and corridor's own law)
+        else if (gs.room === 5 && p.x <= ROOM5_EXIT_X && input.left) startDescent(gs, 1)
     }
 
     gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
@@ -1225,6 +1319,91 @@ function stepFoes(gs) {
     else if (gs.room === 1) { if (!held || gs.knight.state === 'dead') stepFoe(gs, gs.knight, FOES.knight) }
     else if (gs.room === 2) stepBoss(gs)
     else if (gs.room === 4) { if (!held || gs.corridorFoe.state === 'dead') stepFoe(gs, gs.corridorFoe, FOES.skel) }
+    // the top's heads: living, so the watch holds them (a crumble already begun
+    // keeps falling — the dead do not rise), the Sovereign's exemption is the
+    // Sovereign's
+    else if (gs.room === 5) { for (const g of gs.gorgons) { if (!held || g.state === 'dead') stepGorgon(gs, g) } }
+}
+
+// The cursed heads — the original's flying-head law, new to the keep. Each
+// drifts at GORGON_VX, ping-pong at the walls, its height a fixed sine road
+// (never a coin-flip); the road troughs through the whip's own band, so the
+// timing IS the fight. Contact bites like every foe's; the stun is its own
+// immunity window (no steel path can double-dip a head in one beat).
+function stepGorgon(gs, g) {
+    g.anim++
+    if (g.state === 'dead') { g.deadT++; return }
+    if (g.state === 'hurt') {
+        g.stateT++
+        if (g.flash > 0) g.flash--
+        if (g.stateT >= GORGON_HURT) { g.state = 'drift'; g.stateT = 0 }
+        return                                  // a stunned head hangs, then resumes its road
+    }
+    if (g.flash > 0) g.flash--
+    g.x += g.dir * GORGON_VX
+    if (g.x <= WALL_L + 8) { g.x = WALL_L + 8; g.dir = 1 }
+    else if (g.x >= WALL_R - 8) { g.x = WALL_R - 8; g.dir = -1 }
+    g.y = GORGON_Y + GORGON_AMP * Math.sin(g.phase + g.x * GORGON_K)
+    const p = gs.player
+    if (Math.abs(p.x - g.x) < 13 && Math.abs(p.y - g.y) < 20 && p.state !== 'dead') {
+        gs._lastSrcX = g.x
+        hurtPlayer(gs, 'touch')
+    }
+}
+
+// One head per swing, one head per projectile beat: the stun window makes the
+// immunity uniform across every steel, so no path needs its own bookkeeping.
+// Rect coords in the whipRect order (x0, x1, y0, y1), as overlaps reads them.
+function gorgonHit(gs, x0, x1, y0, y1, dir) {
+    if (gs.room !== 5) return false
+    for (const g of gs.gorgons) {
+        if (g.state === 'drift' && g.hp > 0 &&
+            overlaps(x0, x1, y0, y1, g.x - 7, g.x + 7, g.y - 7, g.y + 7)) {
+            hitGorgon(gs, g, dir)
+            return true
+        }
+    }
+    return false
+}
+
+function hitGorgon(gs, g, dir) {
+    g.hp--
+    g.flash = 6
+    if (g.hp <= 0) {
+        g.state = 'dead'
+        g.deadT = 0
+        gs.score += GORGON_SCORE
+        gs.stats.kills++
+        // the head's own coordinates ride the event — the crumble lands where
+        // the head fell, not on a hall's absent foe
+        gs.events.push({ t: 'gorgondead', x: g.x, y: g.y })
+        // the keep pays its fallen: the coin falls where the head fell, to the
+        // floor it lands (the shared drop law — room 5, banked on the walk-over)
+        gs.coins.push({ x: g.x, y: g.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 5 })
+    } else {
+        g.state = 'hurt'
+        g.stateT = 0
+        g.x = Math.max(WALL_L + 8, Math.min(WALL_R - 8, g.x + dir * 4))
+        // the head's own coordinates ride the event — room 5's hurt burst
+        // lands on the head that was struck, not on a hall's absent foe
+        gs.events.push({ t: 'hurt', x: g.x, y: g.y })
+    }
+}
+
+// The top's vigil candles answer the whip like any candle — score, no heart
+// (the single heart slot is never contested: the cache banks on the clear, the
+// corridor's own law). All three broken: the keep's last hearts, whole.
+function breakApexCandle(gs, c) {
+    c.alive = false
+    gs.score += APEX_CANDLE_SCORE
+    gs.events.push({ t: 'candle' })
+    if (!gs.apex.cleared && gs.apex.candles.every((ac) => !ac.alive)) {
+        gs.apex.cleared = true
+        gs.hearts += APEX_CLEAR_HEARTS
+        gs.stats.hearts += APEX_CLEAR_HEARTS
+        gs.score += APEX_CLEAR_SCORE
+        gs.events.push({ t: 'apexclear' })
+    }
 }
 
 function stepFoe(gs, foe, cfg) {
@@ -1678,6 +1857,26 @@ function stepDaggers(gs) {
             keep.push(d)
             continue
         }
+        if (gs.room === 5) {
+            // the top: the heads answer every steel that reaches them — one
+            // head per beat, the stun window the uniform immunity (the whip's
+            // own law, per projectile). The heads' roads dip through the
+            // candle band and shield it — the timed risk the design promised.
+            // The vigil candles answer like any candle, spent on the break
+            // (the clock candles' own law).
+            if (gorgonHit(gs, d.x - 4, d.x + 4, d.y - 3, d.y + 3, d.vx > 0 ? 1 : -1)) continue
+            let spent = false
+            for (const ac of gs.apex.candles) {
+                if (ac.alive && overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, ac.x - 7, ac.x + 7, ac.y - 7, ac.y + 7)) {
+                    breakApexCandle(gs, ac)
+                    spent = true
+                    break
+                }
+            }
+            if (spent) continue
+            keep.push(d)
+            continue
+        }
         if (foe.hp > 0 && foe.state !== 'dead' &&
             overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
             hitFoe(gs, foe, cfg, d.vx > 0 ? 1 : -1)
@@ -1752,11 +1951,29 @@ function stepCrosses(gs) {
                 }
             }
         }
+        if (gs.room === 5) {
+            // the vigil candles answer like scenery — the cross breaks them and
+            // passes through (its own law, the candles' own language)
+            for (const ac of gs.apex.candles) {
+                if (ac.alive && overlaps(c.x - 4, c.x + 4, c.y - 3, c.y + 3, ac.x - 7, ac.x + 7, ac.y - 7, ac.y + 7)) {
+                    breakApexCandle(gs, ac)
+                    break
+                }
+            }
+        }
 
         // the strike — one per leg. The throne room's Sovereign, read through
         // bossSteel (the dagger's own law, per leg): the bare crown pays while
         // the king stands, every part of the demon tolls.
-        if (gs.room === 2) {
+        if (gs.room === 5) {
+            // the top: the heads answer the cross one strike per leg — the
+            // stun window the uniform immunity; the cross itself passes
+            // through (its own law)
+            const legFree = goingOut ? !c.hitOut : !c.hitBack
+            if (legFree && gorgonHit(gs, c.x - 4, c.x + 4, c.y - 3, c.y + 3, c.vx > 0 ? 1 : -1)) {
+                if (goingOut) c.hitOut = true; else c.hitBack = true
+            }
+        } else if (gs.room === 2) {
             const answer = bossSteel(gs, c.x - 4, c.x + 4, c.y - 3, c.y + 3)
             const legFree = goingOut ? !c.hitOut : !c.hitBack
             if (answer === 'toll') {
@@ -1905,6 +2122,25 @@ function stepPaxes(gs) {
             keep.push(ax)
             continue
         }
+        if (gs.room === 5) {
+            // the top: the heads answer every steel that reaches them — one
+            // hit per beat, the stun window the uniform immunity — and the
+            // vigil candles answer like any candle, spent on the break (the
+            // clock's own law). The ground still takes it — the axe's own law.
+            if (gorgonHit(gs, ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, ax.vx > 0 ? 1 : -1)) continue
+            let spent = false
+            for (const ac of gs.apex.candles) {
+                if (ac.alive && overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, ac.x - 7, ac.x + 7, ac.y - 7, ac.y + 7)) {
+                    breakApexCandle(gs, ac)
+                    spent = true
+                    break
+                }
+            }
+            if (spent) continue
+            if (ax.y >= GROUND_Y - 2) { gs.events.push({ t: 'axegone' }); continue }
+            keep.push(ax)
+            continue
+        }
         if (foe.hp > 0 && foe.state !== 'dead' &&
             overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
             hitFoe(gs, foe, cfg, ax.vx > 0 ? 1 : -1)
@@ -2049,6 +2285,31 @@ function stepBottles(gs) {
             keep.push(b)
             continue
         }
+        if (gs.room === 5) {
+            // the top: the heads answer the flask like any steel — one hit per
+            // beat, the stun window the uniform immunity — and the vigil
+            // candles answer like any candle: the glass breaks, the water
+            // kindles (the clock's law, the pillar's own promise)
+            if (gorgonHit(gs, b.x - 3, b.x + 3, b.y - 3, b.y + 3, b.vx > 0 ? 1 : -1)) {
+                shatterFlask(gs, b.x, b.y)
+                continue
+            }
+            let spent = false
+            for (const ac of gs.apex.candles) {
+                if (ac.alive && overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3, ac.x - 7, ac.x + 7, ac.y - 7, ac.y + 7)) {
+                    breakApexCandle(gs, ac)
+                    shatterFlask(gs, b.x, b.y)
+                    spent = true
+                    break
+                }
+            }
+            if (spent) continue
+            // the ground still takes it — the flask's own law: every break,
+            // and the ground's touch, shatters the glass into the pillar
+            if (b.y >= GROUND_Y - 2) { shatterFlask(gs, b.x, GROUND_Y - 2); continue }
+            keep.push(b)
+            continue
+        }
         if (foe.hp > 0 && foe.state !== 'dead' &&
             overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
             hitFoe(gs, foe, cfg, b.vx > 0 ? 1 : -1)
@@ -2074,9 +2335,24 @@ function stepFlames(gs) {
     const keep = []
     for (const fl of gs.flames) {
         fl.t--
-        if (fl.room === gs.room && fl.t % BURN_EVERY === 0 && foe && foe.hp > 0 && foe.state !== 'dead' &&
-            overlaps(fl.x - 6, fl.x + 6, GROUND_Y - 32, GROUND_Y, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
-            hitFoe(gs, foe, cfg, foe.x >= fl.x ? 1 : -1)
+        if (fl.room === gs.room && fl.t % BURN_EVERY === 0) {
+            if (foe && foe.hp > 0 && foe.state !== 'dead' &&
+                overlaps(fl.x - 6, fl.x + 6, GROUND_Y - 32, GROUND_Y, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
+                hitFoe(gs, foe, cfg, foe.x >= fl.x ? 1 : -1)
+            } else if (gs.room === 5) {
+                // the top: the heads answer the pillar when they dip into its
+                // column — one point per window, the stun window the uniform
+                // immunity. The fire pushes the head away from its OWN column
+                // (gorgonHit's dir is one value for the whole rect; the
+                // pillar's is per head).
+                for (const g of gs.gorgons) {
+                    if (g.state === 'drift' && g.hp > 0 &&
+                        overlaps(fl.x - 6, fl.x + 6, GROUND_Y - 32, GROUND_Y, g.x - 7, g.x + 7, g.y - 7, g.y + 7)) {
+                        hitGorgon(gs, g, g.x >= fl.x ? 1 : -1)
+                        break
+                    }
+                }
+            }
         }
         if (fl.t > 0) keep.push(fl)
     }
@@ -2244,7 +2520,7 @@ export function continueRun(gs) {
     gs.lives = LIVES
     gs.timeLeft = TIME_LIMIT
     const p = gs.player
-    p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : gs.room === 3 ? ROOM3_SPAWN_X : gs.room === 4 ? ROOM4_SPAWN_X : SPAWN_X
+    p.x = gs.room === 2 ? ROOM2_SPAWN_X : gs.room === 1 ? ROOM1_SPAWN_X : gs.room === 3 ? ROOM3_SPAWN_X : gs.room === 4 ? ROOM4_SPAWN_X : gs.room === 5 ? ROOM5_SPAWN_X : SPAWN_X
     p.y = GROUND_Y; p.vx = 0; p.vy = 0; p.onGround = true
     p.facing = 1; p.hp = PLAYER_HP; p.inv = 90
     p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0; p.deadT = 0
@@ -2261,6 +2537,17 @@ export function continueRun(gs) {
         if (foe.state !== 'dead') {
             foe.x = CORRIDOR_FOE_X; foe.y = GROUND_Y; foe.facing = -1
             foe.hp = FOES.skel.hp; foe.state = 'walk'; foe.stateT = 0; foe.cooldown = 40; foe.deadT = 0
+        }
+    } else if (gs.room === 5) {
+        // the top resets its own heads — a kill stands (the corridor's law),
+        // and the broken vigil candles stay broken (the room is a place)
+        for (let i = 0; i < gs.gorgons.length; i++) {
+            const g = gs.gorgons[i]
+            if (g.state !== 'dead') {
+                g.x = GORGON_START_XS[i]; g.dir = i === 0 ? 1 : -1
+                g.y = GORGON_Y + GORGON_AMP * Math.sin(g.phase + g.x * GORGON_K)
+                g.hp = GORGON_HP; g.state = 'drift'; g.stateT = 0; g.deadT = 0; g.flash = 0
+            }
         }
     } else {
         const foe = gs.room === 1 ? gs.knight : gs.skeleton
