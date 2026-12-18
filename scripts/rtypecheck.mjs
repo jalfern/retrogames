@@ -5117,23 +5117,25 @@ const browser = await launch()
         `leg=${road.leg} sky=${road.routeSky} crawlers=${hunt.crawlers}`)
 
     // #8508 the road's gate in the shell: the fixture rolls the taken road to
-    // the leg-3 lock — its own walker arrives wearing its own flesh, and the
-    // violet carapace renders through the walk-in with no page error (the
-    // zero-error law below watches these frames). start() first: the law is
-    // self-contained — a fresh run, loop 0, the gate's flesh exactly 30.
+    // the leg-3 lock — the taken road's own walker arrives wearing its own
+    // flesh. The probe rides the setup's OWN inline step: thirty hits at the
+    // first frame, before the wing's first volley lands (the CPU wing rides
+    // from frame one and out-DPSes the walk-in — the hp-30 window closes in
+    // ~2s, so waiting on the walk races the wing; the sim laws already pin
+    // the flesh, and the zero-error law below watches the render frames).
+    // The openDobk segment then holds the gate open for the carapace frames.
     await page.evaluate(() => window.__rTest.start())
-    await page.evaluate(() => window.__rTest.setup({ route: 1, toDobk: true, inv: 999999 }))
-    let gateWalk = true
-    try {
-        await page.waitForFunction(() => { const p = window.__rTest.probe(); return p.p3 === 'live' && p.p3hp === 30 && p.p3x > 0 && p.p3x < 300 }, { timeout: 20000 })
-    } catch { gateWalk = false }
-    const gate = await page.evaluate(() => window.__rTest.probe())
-    await page.evaluate(() => window.__rTest.start())
+    const gate = await page.evaluate(() => {
+        const ok = window.__rTest.setup({ route: 1, toDobk: true, inv: 999999 })
+        const p = window.__rTest.probe()
+        return { ok, route: p.route, p3: p.p3, p3hp: p.p3hp }
+    })
+    await page.waitForTimeout(1200) // the walk-in frames — violet carapace mid-step
     await page.evaluate(() => window.__rTest.setup({ route: 1, toDobk: true, openDobk: true, inv: 999999 }))
     await page.waitForTimeout(400)
-    r.check("#8508 the shell rolls the road's gate — the taken road's leg 3 ends at its own walker, thirty hits of appetite, drawn in the wound's carapace",
-        gateWalk && gate.route === 1 && gate.p3 === 'live' && gate.p3hp === 30,
-        `route=${gate.route} p3=${gate.p3} hp=${gate.p3hp} x=${gate.p3x}`)
+    r.check("#8508 the shell rolls the road's gate — the taken road's leg 3 ends at its own walker, thirty hits of appetite at the first frame, drawn in the wound's carapace",
+        gate.ok && gate.route === 1 && gate.p3 === 'live' && gate.p3hp === 30,
+        `route=${gate.route} p3=${gate.p3} hp=${gate.p3hp}`)
 
     r.check('zero page errors across the whole leg', errs.length === 0, errs.join(' | ') || 'clean')
 }
