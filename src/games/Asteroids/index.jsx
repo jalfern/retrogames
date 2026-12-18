@@ -340,6 +340,14 @@ const AsteroidsGame = () => {
 
             ctx.strokeStyle = INK
             ctx.lineWidth = 1.5
+            // #8632 art pass — the beam doctrine re-tuned: a vector cabinet's
+            // burn is a NARROW centre burn on a thin bright line with mitred
+            // turns, not a wide tube. The old overplot (halo +3.2px at 0.22
+            // over a 1.6-2.4px core) bled every corner into a rounded blob —
+            // the frame read "neon sign" where the cabinet etched vectors.
+            // Draw-time only: no sim field, no dice, no hash change.
+            ctx.lineJoin = 'miter'
+            ctx.lineMiterLimit = 8
 
             // e″ (#6189) — the world layer takes the shake; stars, vignette and
             // HUD are the cabinet behind the glass and stay still.
@@ -375,18 +383,20 @@ const AsteroidsGame = () => {
                     else ctx.lineTo(hx, hy)
                 })
                 ctx.closePath()
-                // Phosphor halo (#5612) — overplot the hull wide and faint
-                // first, then lay fill + bright core on top: the beam's burn,
-                // not a drawn line (same doctrine as the saucers, #3568).
+                // Phosphor halo (#5612) — overplot the hull first, then lay
+                // fill + bright core on top: the beam's burn, not a drawn
+                // line (same doctrine as the saucers, #3568). #8632: the burn
+                // is narrowed to hug the core — a tube-wide halo rounded the
+                // hull's mitred corners into a blob.
                 ctx.strokeStyle = INK_BRIGHT
-                ctx.globalAlpha = 0.26
-                ctx.lineWidth = 5.8
+                ctx.globalAlpha = 0.14
+                ctx.lineWidth = 3.2
                 ctx.stroke()
                 ctx.globalAlpha = 1
                 ctx.fillStyle = 'rgba(150,205,255,0.14)'
                 ctx.fill()
                 ctx.strokeStyle = INK_BRIGHT
-                ctx.lineWidth = 2.2
+                ctx.lineWidth = 1.7
                 ctx.stroke()
                 // Cockpit hot-spot at the nose — a tiny white dot that
                 // reads at a glance.
@@ -413,12 +423,15 @@ const AsteroidsGame = () => {
                 })
                 ctx.closePath()
                 // Phosphor halo (#5612) — a vector beam burns, it doesn't draw:
-                // a wide faint overplot under the core stroke, the saucers' own
+                // a faint overplot under the core stroke, the saucers' own
                 // doctrine (#3568) extended to the rocks. Draw-time only.
-                const lw = a.size >= 30 ? 2.4 : a.size >= 20 ? 1.9 : 1.6
+                // #8632: the burn narrowed to the centre (#2001's jag was being
+                // smoothed into bubbles by the tube-wide halo) and the core
+                // thinned per tier so the etched silhouette reads at play scale.
+                const lw = a.size >= 30 ? 1.8 : a.size >= 20 ? 1.45 : 1.2
                 ctx.strokeStyle = INK
-                ctx.globalAlpha = 0.22
-                ctx.lineWidth = lw + 3.2
+                ctx.globalAlpha = 0.12
+                ctx.lineWidth = lw + 1.7
                 ctx.stroke()
                 ctx.globalAlpha = 1
                 ctx.lineWidth = lw
@@ -437,7 +450,7 @@ const AsteroidsGame = () => {
                 const m = saucerTell(s)
                 ctx.save()
                 ctx.strokeStyle = INK
-                ctx.lineWidth = 1.8
+                ctx.lineWidth = 1.5 // #8632 — etched line, not tube (burn doctrine)
                 ctx.translate(s.x, s.y)
                 for (let pass = 0; pass < 3; pass++) {
                     if (pass === 1 && m <= 0) break
@@ -502,11 +515,11 @@ const AsteroidsGame = () => {
                 ctx.moveTo(-d.len / 2, 0)
                 ctx.lineTo(d.len / 2, 0)
                 ctx.strokeStyle = INK_BRIGHT
-                ctx.globalAlpha = Math.max(0, d.life) * 0.26
-                ctx.lineWidth = 4.4
+                ctx.globalAlpha = Math.max(0, d.life) * 0.16
+                ctx.lineWidth = 2.6
                 ctx.stroke()
                 ctx.globalAlpha = Math.max(0, d.life)
-                ctx.lineWidth = 1.6
+                ctx.lineWidth = 1.3
                 ctx.stroke()
                 ctx.restore()
             }

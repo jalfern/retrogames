@@ -157,7 +157,11 @@ screen, an arrival sweep, the alien's shot tick, and a stepped kill
 explosion. The shot is now a descending saw sweep, not a bare tick.
 
 ## Look polish (#2001)
-The vector bar of docs/ART.md. Rocks JAG like the cabinet etched them: the
+The vector bar of docs/ART.md. #8632 re-tuned the phosphor burn to match:
+the halo hugs the core (0.12 alpha, +1.7px) over thinner per-tier cores
+(1.8/1.45/1.2) with mitred corners, so the etched jag reads at play scale
+instead of bleeding into neon-tube bubbles — draw-time only, gates untouched.
+Rocks JAG like the cabinet etched them: the
 vertex radius die swings ±0.25 / ±0.2 / ±0.15 of nominal for the large / medium
 / small tiers — coarser the bigger the rock — on the same dice count, so seed
 fields keep their stream position. Every kill stamps a **flash** (rock 1.5× its
