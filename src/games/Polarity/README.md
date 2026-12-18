@@ -40,12 +40,19 @@ the win condition.
   renderer paints and the polarcheck footprint gate rasterises, so the light
   delta and the dark manta can never drift back into one shared shape.
 - `index.jsx` — the shell: fixed timestep with catch-up cap, attract/play/
-  pause/over, VirtualControls (the pad declares the X/flip B button), DEV
-  hook. All art is renderer-side; the sim never sees the painter, so every
-  hitbox is exactly where the sim put it.
+  pause/over, VirtualControls (the pad declares the X/flip B button), the CORE
+  strip (#8621 — the HUD's persistent readout of the win condition: shell chip
+  + remaining quota per colour), DEV hook. All art is renderer-side; the sim
+  never sees the painter, so every hitbox is exactly where the sim put it.
 
 ## Honest gaps
 
-- The REACTOR's shell quota (which colour it still answers to) lives in the
-  ring colour and a toast; mid-fight it is hard to read without leaving the
-  bullets.
+- **CLOSED (#8621, forge slot a 2026-12-18):** the REACTOR's shell quota used
+  to live in the ring colour and a 1.25 s toast — the win condition's own law
+  was the hardest thing on screen to read mid-fight. Shipped: a persistent
+  CORE strip in the HUD (shell-colour chip + REMAINING L/D quota bars, spent
+  side dims, visible only while the core lives; the toast now just announces
+  the flip) and the reactor body's pip columns flipped to remaining semantics
+  with full 5-slot housings — a spent colour reads as empty sockets.
+  Renderer-only: `sim.js` untouched, `polarcheck` green, the strip legged on
+  desktop 1280×720 and the 390×844 phone viewport.
