@@ -93,6 +93,14 @@ const SonarGame = () => {
         // successful stroke. Never sim state: paint reads these, playerMove writes.
         let face = 1        // 1 right, -1 left (mirror the sprite)
         let moveT = -99     // gs.tick of the last landing move (drives the kick)
+        // ART.md Rule 2's trailing element: the diver's own bubble wake —
+        // render-only exhaust (#6148 category), never sim state. Spawn rides
+        // the diver's own cell; the rise is capped near 3 cells so no bubble
+        // ever drifts into the unprobed dark — sonarplay's fog floor samples
+        // ±6 cells and a bubble's whole life stays inside ~3, so alpha is set
+        // for cabinet-scale legibility, not fog safety.
+        const bubbles = []  // {x, y, r, vy, ph, life, max} — canvas px / ms
+        let bubbleAt = 0    // performance.now() of the last spawn
         // #2601 item 5: read the ?seed= pin ONCE at mount (startPlay used to
         // re-read the query on every start — the #1473 pin held forever with no
         // escape but editing the URL). U pulls it; see onDown.
@@ -137,7 +145,7 @@ const SonarGame = () => {
             } else byTick = null
             held.length = 0
             // #6148: fresh cave, fresh stroke — diver faces right and glides.
-            face = 1; moveT = -99
+            face = 1; moveT = -99; bubbles.length = 0; bubbleAt = 0
         }
         loadDepth(1, true)
 
@@ -234,6 +242,35 @@ const SonarGame = () => {
             if (gs.tick < prevTick) tickBase += prevTick + 1
         }
 
+        // Bubble wake step (render-only, real time): a regulator bubble every
+        // ~170 ms while the fins kick, one slow breath every ~900 ms at idle —
+        // the diver is always breathing. Bubbles rise, wobble and fade, so the
+        // wake keeps settling after the last stroke ends (ART.md Rule 2).
+        const stepBubbles = (dt) => {
+            const kicking = gs.tick - moveT < 8
+            const now = performance.now()
+            if (now - bubbleAt >= (kicking ? 120 : 700)) {
+                bubbleAt = now
+                bubbles.push({
+                    x: cx(gs.player.c) * TS + 8 + face * 3 + (Math.random() * 3 - 1.5),
+                    y: cy(gs.player.c) * TS + 4,
+                    r: 1.0 + Math.random() * 0.6,
+                    vy: 20 + Math.random() * 6,          // px/s — ≤ ~52 px per life
+                    ph: Math.random() * Math.PI * 2,
+                    life: 0, max: 1500 + Math.random() * 500,
+                })
+                if (bubbles.length > 26) bubbles.shift()
+            }
+            for (let i = bubbles.length - 1; i >= 0; i--) {
+                const b = bubbles[i]
+                b.life += dt
+                if (b.life >= b.max) { bubbles.splice(i, 1); continue }
+                b.y -= b.vy * dt / 1000
+                b.x += Math.sin(b.ph + b.life / 240) * 10 * dt / 1000
+                b.r += 0.6 * dt / 1000                   // pressure release: it grows
+            }
+        }
+
         const frame = (ts) => {
             raf = requestAnimationFrame(frame)
             if (!last) last = ts
@@ -245,6 +282,7 @@ const SonarGame = () => {
                     acc += ft
                     while (acc >= SIM_MS) { doSim(); acc -= SIM_MS }
                 }
+                stepBubbles(ft)
             }
             paint()
             syncHud()
@@ -494,6 +532,19 @@ const SonarGame = () => {
                 }
                 ctx.fillStyle = `rgba(${Math.min(255, cr + 60)},${Math.min(255, cg + 80)},${cb},${a.toFixed(2)})`
                 ctx.fillRect(ex + 12, ey + 7, 2, 2)
+            }
+            // the diver's own exhaust: ring + glint in the game's hard pixel
+            // language (no soft blur, #6473). Fades in fast, out slow; drawn
+            // behind the sprite so the diver stays on top of its own wake.
+            for (const b of bubbles) {
+                const k = b.life / b.max
+                const a = (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85) * 0.8
+                if (a <= 0.01) continue
+                ctx.strokeStyle = `rgba(170,235,255,${a.toFixed(3)})`
+                ctx.lineWidth = 1
+                ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke()
+                ctx.fillStyle = `rgba(220,248,255,${(a * 0.9).toFixed(3)})`
+                ctx.fillRect(Math.round(b.x - b.r * 0.6), Math.round(b.y - b.r * 0.7), 1, 1)
             }
             // the diver — you always know your own lungs
             const pxp = cx(gs.player.c) * TS, pyp = cy(gs.player.c) * TS
