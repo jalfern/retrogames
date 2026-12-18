@@ -14,7 +14,7 @@ import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotat
 import { MUSIC } from '../src/utils/AudioController.js'
 import { computeStandings } from '../src/games/SSX/net.js'
 import * as THREE from 'three'
-import { MUSIC_TRACKS, MUSIC_STEP, START_VISTA, propYaw, buildScenery, PLACEHOLDER_IDS, primitivesToKeep, swapPlaceholders, surfaceInfo, windAt, flagSway, crowdPlan, crowdHop, crowdHype, animateDecor, CROWD, makeRider, poseRider } from '../src/games/SSX/art.js'
+import { MUSIC_TRACKS, MUSIC_STEP, START_VISTA, propYaw, buildScenery, PLACEHOLDER_IDS, primitivesToKeep, swapPlaceholders, surfaceInfo, windAt, flagSway, crowdPlan, crowdHop, crowdHype, animateDecor, CROWD, makeRider, poseRider, buildCrystals, animateCrystals, CRYSTAL_TIERS } from '../src/games/SSX/art.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
 let pass = 0, fail = 0
@@ -1921,6 +1921,149 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     const g4 = cloneGame(g3)
     contactPass(g3); contactPass(g4)
     ok('#8455 the pass is deterministic (same hash in, same hash out)', stateHash(g3) === stateHash(g4) && stateHash(g3) !== h3)
+}
+
+// #8544: the house crystals of the dusk basin — Showoff's multiplier layer.
+// Authored into the measured flight corridor (zero RNG, byte-identical
+// builds), brushed airborne (player only — the CPU traffic never spends or
+// scores them), banked as SCORE only (the meter keeps the pre-crystal points
+// — the #3901/revert law), and eaten by a crash.
+{
+    // -- the data: authored, tiered, deterministic, the basin's alone --
+    const c2 = buildCourse(2)
+    ok('#8544 the basin carries eight authored crystals in the three house tiers',
+        c2.crystals.length === 8 && c2.crystals.every((cy) => [2, 3, 5].includes(cy.mult))
+        && c2.crystals.filter((cy) => cy.mult === 5).length === 2
+        && c2.crystals.every((cy) => cy.h > 1 && cy.h < 17))
+    ok('#8544 the build is deterministic — no draw touches the seed stream',
+        JSON.stringify(buildCourse(2).crystals) === JSON.stringify(c2.crystals))
+    ok('#8544 the other mountains stay clean — crystals are the showoff layer of the basin alone',
+        buildCourse(0).crystals.length === 0 && buildCourse(4).crystals.length === 0)
+
+    // -- the brush: airborne, in the band, once per session, player only --
+    const intoBand = (g, r, cy) => {
+        r.air = true; r.airT = 0.4; r.vy = 0.5; r.spin = 540; r.flip = 0
+        r.s = cy.s; r.x = cy.x
+        r.y = terrainY(g.course, cy.s, cy.x) + cy.h
+    }
+    const brushRun = (mode, riderIdx) => {
+        const g = makeGame('showoff')
+        run(g, 181)
+        g.mode = mode
+        const cy = g.course.crystals[0]
+        intoBand(g, g.riders[riderIdx], cy)
+        const n0 = g.events.length
+        step(g, {})
+        return { g, cy, evs: g.events.slice(n0).filter((e) => e.type === 'crystal') }
+    }
+    {
+        const { g, cy, evs } = brushRun('showoff', 0)
+        ok('#8544 the airborne brush spends the gem and banks the tier on the rider',
+            evs.length === 1 && evs[0].mult === 2 && cy.spent === true && g.riders[0].crys === 2)
+        const n1 = g.events.length
+        step(g, {})
+        ok('#8544 one brush per session — the spent gem never fires twice',
+            g.events.slice(n1).filter((e) => e.type === 'crystal').length === 0)
+    }
+    {
+        const { g, cy, evs } = brushRun('showoff', 1)
+        ok('#8544 the CPU traffic passes through — nothing spent, nothing scored',
+            evs.length === 0 && cy.spent === false && g.riders[1].crys === 0)
+    }
+    {
+        const { g, cy, evs } = brushRun('race', 0)
+        ok('#8544 race mode on the same course data ignores the crystals entirely',
+            evs.length === 0 && cy.spent === false)
+    }
+
+    // -- the bank: score times the tier, meter kept pre-crystal (#3901 law).
+    // Paired falls — identical physics, the only difference is whether the gem
+    // is already spent — so the ratio assertion is exact, not approximate.
+    const fallRun = (preSpent) => {
+        const g = makeGame('showoff')
+        run(g, 181)
+        const cy = g.course.crystals[0]
+        if (preSpent) cy.spent = true
+        intoBand(g, g.riders[0], cy)
+        let t = 0
+        while (g.riders[0].air && t < 400) { step(g, {}); t++ }
+        return { g, cy, land: g.events.filter((e) => e.type === 'land').pop() }
+    }
+    {
+        const a = fallRun(false)
+        const b = fallRun(true)
+        ok('#8544 the banked pay is the tier times the flat pay — and the flat pay is unchanged',
+            a.land && b.land && a.land.pts === b.land.pts * 2 && a.land.crystal === 2 && b.land.crystal === undefined)
+        ok('#8544 the meter keeps the PRE-crystal points — the boost economy stays the trick economy',
+            Math.abs(a.g.riders[0].meter - b.g.riders[0].meter) < 1e-9 && a.g.riders[0].score > b.g.riders[0].score)
+        ok('#8544 the bank consumed the crystal — the next airtime starts clean',
+            a.g.riders[0].crys === 0 && a.g.course.crystals[0].spent === true)
+    }
+    {
+        // a crash eats it: half a flip after the brush bails, pays nothing
+        const g = makeGame('showoff')
+        run(g, 181)
+        const cy = g.course.crystals[0]
+        const r = g.riders[0]
+        intoBand(g, r, cy)
+        r.crys = 5
+        r.flip = 200   // half-done: the bail check eats the trick — and the gem with it
+        let t = 0
+        while (r.air && t < 400) { step(g, {}); t++ }
+        ok('#8544 a crash eats the crystal — the multiplier rides a trick that must land',
+            r.score === 0 && r.crys === 0 && g.events.some((e) => e.type === 'crash')
+            && !g.events.some((e) => e.type === 'land'))
+    }
+
+    // -- the preview says what landing will pay (#1497's law) --
+    {
+        const P = (o) => ({ air: true, spin: 0, flip: 0, invert: 0, invertSign: 1, grab: 0, grabKind: 0, takeSpin: 0, over: false, ...o })
+        ok('#8544 the preview rides the banked gem — ×3 on the label, nothing without one',
+            trickPreview(P({ spin: 540, crys: 3 })) === '540 ×3' && trickPreview(P({ spin: 540 })) === '540')
+    }
+
+    // -- the real line: the autopilot's own showoff run brushes the corridor --
+    {
+        const so = autopilot(makeGame('showoff'))
+        ok('#8544 PROVEN: the natural line brushes the corridor — crystals are targets, not decoration',
+            so.end === 'win' && so.events.filter((e) => e.type === 'crystal').length >= 4)
+    }
+
+    // -- the art pass: gems at their perches, the tier ladder, the spent pop --
+    {
+        const co = buildCourse(2)
+        const grp = buildCrystals(co)
+        const gems = grp.userData.gems
+        ok('#8544 one holder per authored gem, in the tier colour, at its authored perch',
+            gems.length === co.crystals.length && gems.length === 8 && gems.every((gm, i) => {
+                const cy = co.crystals[i]
+                const p = slopePos(co, cy.s, cy.x)
+                return Math.abs(gm.holder.position.x - p.x) < 1e-6
+                    && Math.abs(gm.holder.position.y - (p.y + cy.h)) < 1e-6
+                    && Math.abs(gm.holder.position.z - p.z) < 1e-6
+                    && gm.gem.material.color.getHex() === CRYSTAL_TIERS[cy.mult].color
+            }))
+        ok('#8544 the mountains without a basin carry no gems — buildCrystals stays honest',
+            buildCrystals(buildCourse(0)).userData.gems.length === 0)
+        ok('#8544 the tier table is the basins ladder — three tiers, colours distinct, chimes ascending',
+            Object.keys(CRYSTAL_TIERS).map(Number).join() === '2,3,5'
+            && new Set([2, 3, 5].map((m) => CRYSTAL_TIERS[m].color)).size === 3
+            && CRYSTAL_TIERS[2].tone < CRYSTAL_TIERS[3].tone && CRYSTAL_TIERS[3].tone < CRYSTAL_TIERS[5].tone)
+    }
+    {
+        const co = buildCourse(2)
+        const gems = buildCrystals(co).userData.gems
+        const gm = gems[0]
+        animateCrystals(gems, 500)
+        ok('#8544 the gem life is a pure function of the tick — spin, bob, a restore replays the pose',
+            gm.gem.rotation.y === 500 * 0.05 + gm.phase
+            && Math.abs(gm.holder.position.y - (gm.baseY + Math.sin(500 * 0.03 + gm.phase) * 0.2)) < 1e-9)
+        gm.cy.spent = true
+        for (let t = 501; t <= 520; t++) animateCrystals(gems, t)
+        ok('#8544 a spent gem flares and folds — then it is gone, while the untouched ones keep spinning',
+            gm.holder.visible === false && gm.holder.scale.x === 0
+            && gems[1].holder.visible === true && gems[1].gem.rotation.y === 520 * 0.05 + gems[1].phase)
+    }
 }
 
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)

@@ -672,6 +672,74 @@ export function buildRails(course) {
     return g
 }
 
+// #8544: the house crystals of the dusk basin — Showoff's multiplier layer.
+// Faceted gems in the renderer's projection language: a spinning diamond
+// with a soft halo in the tier colour, spent = gone (index.jsx shatters the
+// shards and animateCrystals collapses the holder once the sim marks it
+// spent). The tiers are the basin's own risk ladder — ice-cyan low over the
+// small kickers, dusk-violet over the mid ones, house-gold high over the
+// monster and the crevasse throat — and the tone is the brush chime's root,
+// a major step up per tier. MeshBasic, not Lambert: a crystal is light, and
+// at dusk the pink snow must not swallow it.
+export const CRYSTAL_TIERS = {
+    2: { color: 0x9beeff, css: '#9beeff', glow: '155,238,255', tone: 1046 },
+    3: { color: 0xc79bff, css: '#c79bff', glow: '199,155,255', tone: 1318 },
+    5: { color: 0xffd24a, css: '#ffd24a', glow: '255,210,74', tone: 1568 },
+}
+
+export function buildCrystals(course) {
+    const g = new THREE.Group()
+    const gems = []
+    for (const cy of course.crystals) {
+        const tier = CRYSTAL_TIERS[cy.mult] || CRYSTAL_TIERS[2]
+        const p = slopePos(course, cy.s, cy.x)
+        const holder = new THREE.Group()
+        holder.position.set(p.x, p.y + cy.h, p.z)
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), new THREE.MeshBasicMaterial({ color: tier.color }))
+        gem.scale.set(1, 1.6, 1)   // the stretched diamond, not a ball
+        holder.add(gem)
+        // the halo is a canvas texture — browser only; the node gates read
+        // the gems themselves (ssxcheck runs buildCrystals headless)
+        if (typeof document !== 'undefined') {
+            const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: makeSprite(tier.glow), transparent: true, opacity: 0.55,
+                depthWrite: false, blending: THREE.AdditiveBlending,
+            }))
+            halo.scale.setScalar(2.2 + cy.mult * 0.3)
+            holder.add(halo)
+            holder.userData.halo = halo
+        }
+        holder.userData.gem = gem
+        holder.userData.cy = cy
+        g.add(holder)
+        gems.push({ cy, holder, gem, baseY: p.y + cy.h, phase: hash(cy.s * 0.7) * Math.PI * 2, pop: -1 })
+    }
+    g.userData.gems = gems
+    return g
+}
+
+// #8544: the gems' whole life is a pure function of the tick — spin, bob,
+// and the spent pop (a flare that collapses over a dozen frames, then the
+// holder is gone; index.jsx's shards carry the colour outward). No state of
+// its own beyond the pop timer, so a restore replays the same poses.
+export function animateCrystals(gems, tick) {
+    for (const gm of gems) {
+        if (gm.cy.spent && gm.pop < 0) gm.pop = 0
+        if (gm.pop >= 0) {
+            gm.pop += 1
+            const k = Math.min(1, gm.pop / 12)
+            gm.holder.scale.setScalar(Math.max(0, 1 + k * 0.6 - k * k * 1.6))
+            const halo = gm.holder.userData.halo
+            if (halo) halo.material.opacity = Math.max(0, 0.55 + k * 0.45 - k * k * 1.2)
+            if (k >= 1) gm.holder.visible = false
+            continue
+        }
+        gm.gem.rotation.y = tick * 0.05 + gm.phase
+        gm.gem.rotation.z = Math.sin(tick * 0.02 + gm.phase) * 0.12
+        gm.holder.position.y = gm.baseY + Math.sin(tick * 0.03 + gm.phase) * 0.2
+    }
+}
+
 // #975: the placeholder vocabulary — plan ids that get a primitive until their
 // shelf GLB lands. Everything else (flags, fences, stands) exists only as a
 // shelf model or not at all.

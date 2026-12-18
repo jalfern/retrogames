@@ -295,3 +295,45 @@ export function postsFor(st) {
     posts.sort((a, b) => a.s - b.s)
     return posts
 }
+
+// groundFor(st) → ground mottling sorted by s (#8596 art pass): the ground
+// plane was one flat fill below the seam, so everything past the verge read
+// as void. This pins seeded dirt/scrub blotches to ROAD DISTANCE — they scroll
+// with the world and never shimmer (ART.md bar 3), like the verge grain.
+// Pure integer law, no rng stream: byte-stable per seed, like postsFor.
+//   - one bucket every GROUND_DS road units, both sides, 0–2 blotches each
+//   - lateral offset never inside ROAD_HALF + SHOULDER + GROUND_CLEAR, so
+//     nothing ever lands on asphalt or gravel (rallycheck pins the clearance)
+//   - fields: s, side, off, w, h, tone (0=scrub 1=dirt 2=shadow)
+export const GROUND_DS = 26
+export const GROUND_CLEAR = 10
+export function groundFor(st) {
+    const out = []
+    const ghash = (a, b) => {
+        let h = (Math.round(a) * 374761393 + b * 668265263) | 0
+        h = Math.imul(h ^ (h >>> 13), 1274126177)
+        return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+    }
+    const minOff = ROAD_HALF + SHOULDER + GROUND_CLEAR
+    const maxOff = minOff + 190
+    for (let s = 0; s < st.L; s += GROUND_DS) {
+        for (const side of [-1, 1]) {
+            const n = ghash(s, side) < 0.62 ? 1 : ghash(s + 3, side) < 0.3 ? 2 : 0
+            for (let k = 0; k < n; k++) {
+                const r1 = ghash(s + k * 7, side * 5 + 1)
+                const r2 = ghash(s + k * 11, side * 5 + 2)
+                const r3 = ghash(s + k * 13, side * 5 + 3)
+                out.push({
+                    s: (s + r1 * GROUND_DS) % st.L,
+                    side,
+                    off: minOff + r2 * (maxOff - minOff),
+                    w: 5 + r3 * 11,
+                    h: 2 + r1 * 3.5,
+                    tone: Math.floor(r2 * 3) % 3,
+                })
+            }
+        }
+    }
+    out.sort((a, b) => a.s - b.s)
+    return out
+}

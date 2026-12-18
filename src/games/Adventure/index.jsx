@@ -985,8 +985,18 @@ const AdventureGame = () => {
                 <canvas ref={canvasRef} className="block w-full h-full" />
                 {/* #1637 WATCH — route.js walks the quest; any input takes over. */}
                 {uiMode === 'play' && watching && <WatchToast className="absolute z-50" />}
+                {/* #8595 — the play pill rides the house top-right slot, but on
+                    pointer devices it fades out of the playfield until hovered or
+                    focused: over a flat one-tone room the pill is the only bright
+                    non-item on screen (look-page palette law), and on desktop the
+                    top-right slot lands ON the room while on phones it sits in the
+                    top letterbox margin. Touch keeps it always visible (no hover);
+                    the Y key and the attract stack keep watch discoverable. */}
                 {uiMode === 'play' && !paused && (
-                    <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                    <div
+                        className="absolute z-50 pointer-events-auto opacity-0 transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100"
+                        style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}
+                    >
                         <WatchButton on={watching} />
                     </div>
                 )}

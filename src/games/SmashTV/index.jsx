@@ -22,7 +22,7 @@ import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog }
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { makeSlot, setSlotKind, padFor } from '../../utils/slotSources'
 import { pressSlot, releaseSlot, slotActive, clearSlot, currentPad, connectedSlots } from '../../utils/onePad'
-import { buildSprites, buildFloor } from './art.js'
+import { buildSprites, buildFloor, KEY } from './art.js'
 import { wallCell, NEON_TOP, CHROME, borderRivet } from './walls.js'
 import { playerFrame, GUN, STOCK, gunPose } from './sprite.js'
 import { enemyFrame, CHARGE, TELEGRAPH, OUTLINE, bossMouth, ADD_TELEGRAPH, BOSS_DEATH_T } from './enemies.js'
@@ -388,6 +388,13 @@ const SmashTVGame = () => {
                 ctx.fillStyle = '#161b2a'
                 ctx.fillRect(bx, by + bh - 2, bw2, 2)
             }
+            // #8577 stroke language: the border's top rail catches the same warm
+            // tungsten key the squad and crates wear on their upward faces — one
+            // lamp reads across actors and architecture (the interior cells keep
+            // their per-room neon top; the border is untinted chrome, so it takes
+            // the global lamp instead)
+            ctx.fillStyle = KEY
+            ctx.fillRect(0, HUD_H, bw, 1)
             // interior wall cells: two-tone chrome brick with mortar seams, a
             // per-room neon top edge, and corner rivets that catch a highlight
             const neon = NEON_TOP[gs.room]

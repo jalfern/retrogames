@@ -16,6 +16,20 @@
   key light (`KEY`) rimming every upward face — the studio lamp reading on the
   droids — and hot accents (eyes, sights, glints) as each kind's telegraph, so a
   silhouette separates from the concrete at chase distance.
+- **Stroke language (#8577):** one set of rules shared by crates, walls and
+  floor props. **Edge weight — 1px everywhere:** actors (squad, contestant,
+  crates) carry a 1px rim stamped around the silhouette; squad rims are each
+  kind's telegraph colour, the crate's rim is the equipment cyan (`#5dc8ff`,
+  the turret's accent). Architecture carries 1px mortar seams and rivet
+  crowns, never a 2px actor-style outline. **Highlight rule — one lamp:** the
+  warm tungsten `KEY` (`#ffcf87`) 1px on every upward face — squad lids, crate
+  lids, the border's top rail. Cool glints (`rivetHi`, glass sparkle) are
+  material shine, not the lamp; the per-room neon cell tops are broadcast
+  accents, and the untinted chrome border takes the global lamp instead.
+  **Shadow rule — grounded, not floating:** wall-hung props shed a soft
+  `rgba(5,6,10,…)` shadow onto the play surface (the tally doors), wall cells
+  drop `CHROME.shade`, and floor actors ground by value (their rim brighter
+  than the concrete) rather than a blob shadow.
 - **The one thing with real care:** the stage floor — its pool, joints and
   painted graphics set every actor's read at play distance (#8570).
 - **Must not look like:** the grid-board titles (CHAIN REACTION / AUTOBATTLE

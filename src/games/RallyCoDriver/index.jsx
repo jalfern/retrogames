@@ -22,7 +22,7 @@ import { createLobby, lobbyRole, relayFromQuery } from '../../utils/lobby.js'
 import { makeTransport } from '../../utils/linkPeers.js'
 import {
     createSim, tickSim, state, stateHash, cpuDriverPad, cpuCoDriverPad,
-    stageAt, distAhead, slopeAt, gearOf, mulberry32, postsFor,
+    stageAt, distAhead, slopeAt, gearOf, mulberry32, postsFor, groundFor,
     ROAD_HALF, SHOULDER, FOG_RANGE, VMAX, STAGE_L,
     WEATHERS, WEATHER_ORDER, CURATED,
 } from './sim.js'
@@ -969,6 +969,37 @@ export default function RallyCoDriver() {
             const vis = g.vis
             const visCut = LITE ? Math.ceil(vis / 8) * 8 : vis
             const visIdx = Math.max(1, Math.floor((visCut + 80) / (LITE ? 8 : 6)))
+
+            // ground mottling (#8596 art pass): seeded dirt/scrub blotches on
+            // the ground plane, world-pinned via groundFor (pure law in stage.js,
+            // rallycheck-pinned), drawn UNDER the ribbon so the road always
+            // occludes them. Same fog/tail fade as the verge grain.
+            {
+                const grounds = g._ground || (g._ground = groundFor(g.stage))
+                ctx.save()
+                for (const b of grounds) {
+                    let d = b.s - car.s
+                    d = ((d % STAGE_L) + STAGE_L + STAGE_L / 2) % STAGE_L - STAGE_L / 2
+                    if (d < -TAIL_FADE_NEAR || d >= vis) continue
+                    const a = fogAlpha(d, vis)
+                    if (a <= 0.05) continue
+                    // world position: the road's centerline at distance d (the
+                    // same outward normal the verge grain hangs off), pushed off
+                    // laterally past the shoulder
+                    const iD = Math.max(0, Math.min(pts.length - 1, Math.round((d + 80) / (LITE ? 8 : 6))))
+                    const p0 = pts[iD]
+                    if (!p0) continue
+                    const wx = p0.cx + p0.ux * b.off * b.side, wy = p0.cy + p0.uy * b.off * b.side
+                    const [sx, sy] = worldToScreen(ctx, cam.x, cam.y, wx, wy)
+                    if (sx < -20 || sx > W + 20 || sy < HOR || sy > H + 4) continue
+                    ctx.globalAlpha = a * (b.tone === 2 ? 0.28 : 0.4)
+                    ctx.fillStyle = b.tone === 0 ? '#141a12' : b.tone === 1 ? '#221d14' : '#070a0f'
+                    ctx.beginPath()
+                    ctx.ellipse(sx, sy, Math.max(1, b.w * SC), Math.max(1, b.h * SC * 0.55), 0, 0, Math.PI * 2)
+                    ctx.fill()
+                }
+                ctx.restore()
+            }
 
             // rough grain beside the ribbon (#6713 critique 1): one seeded tuft
             // or dirt patch per side per sample, pinned to road distance so it

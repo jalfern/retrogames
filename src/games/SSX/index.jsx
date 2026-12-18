@@ -26,7 +26,7 @@ import { padState } from '../../utils/padState'
 import WatchButton, { AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, WATCH_HELP, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { buildTerrain, buildRails, buildScenery, buildSky, buildSparkles, buildRimJags, attachShelf, makeHeroRider, poseRider, sprayField, makeSprite, makeBoard, THEMES, RIDER_MODELS, SUN, GROOVE, SPARKLE_PULSE, slopeAt, cpuSprayCount, landingSound, carveVoice, retunePose, MUSIC_TRACKS, MUSIC_STEP, START_VISTA, animateDecor, crowdHype, speedStreakK, CLOUD_LAYER, buildClouds } from './art.js'
+import { buildTerrain, buildRails, buildScenery, buildSky, buildSparkles, buildRimJags, attachShelf, makeHeroRider, poseRider, sprayField, makeSprite, makeBoard, THEMES, RIDER_MODELS, SUN, GROOVE, SPARKLE_PULSE, slopeAt, cpuSprayCount, landingSound, carveVoice, retunePose, MUSIC_TRACKS, MUSIC_STEP, START_VISTA, animateDecor, crowdHype, speedStreakK, CLOUD_LAYER, buildClouds, buildCrystals, animateCrystals, CRYSTAL_TIERS } from './art.js'
 
 const TOUCH = typeof window !== 'undefined' &&
     (window.matchMedia?.('(pointer: coarse)')?.matches === true || 'ontouchstart' in window)
@@ -117,6 +117,7 @@ const SSXGame = () => {
         let cloudPunched = false
         let sparkles = null
         let rimJags = null
+        let crystals = null
         let riders = []
         let spray = sprayField(LITE)
         scene.add(spray.pts)
@@ -143,6 +144,32 @@ const SSXGame = () => {
                 vx: (Math.random() - 0.5) * 5.5, vy: 3.5 + Math.random() * 3.2, vz: (Math.random() - 0.5) * 5.5,
                 wx: 7 + Math.random() * 9, wz: 5 + Math.random() * 7,
             })
+        }
+
+        // #8544: the crystal shards — a brushed gem shatters into six
+        // tier-coloured tetrahedra that tumble away like the wipeout debris
+        // (same gravity, shorter life). One shared geometry, one material per
+        // tier, so a brush costs six mesh refs and nothing else; the cap
+        // evicts the oldest rather than leaking.
+        const shards = []
+        const shardGeo = new THREE.TetrahedronGeometry(0.16, 0)
+        const shardMats = {}
+        const spawnShards = (pos, mult) => {
+            const tier = CRYSTAL_TIERS[mult] || CRYSTAL_TIERS[2]
+            const mat = shardMats[mult] || (shardMats[mult] = new THREE.MeshBasicMaterial({ color: tier.color }))
+            for (let k = 0; k < 6; k++) {
+                if (shards.length >= 30) { const s0 = shards.shift(); scene.remove(s0.mesh) }
+                const mesh = new THREE.Mesh(shardGeo, mat)
+                mesh.position.set(pos.x, pos.y, pos.z)
+                const a = (k / 6) * Math.PI * 2 + Math.random() * 0.8
+                const sp = 2.0 + Math.random() * 2.0
+                shards.push({
+                    mesh, life: 0.8,
+                    vx: Math.cos(a) * sp, vy: 2.2 + Math.random() * 2.4, vz: Math.sin(a) * sp,
+                    wx: 9 + Math.random() * 9, wz: 7 + Math.random() * 7,
+                })
+                scene.add(mesh)
+            }
         }
 
         // #986: the fake contact-shadow blob (#548) is gone — the sun now
@@ -253,13 +280,18 @@ const SSXGame = () => {
         let camFresh = true
         let musicTrack = null, musicStepT = 0
         let swishT = 0, boostT = 0, crowdT = 0
-        let pop = '', popT = 0
+        let pop = '', popT = 0, popCol = ''
+        // #8544: one voice for the callout — text, hold in ticks, and an
+        // optional tier colour; every pop site goes through here, so a
+        // crystal gold can never leak into the next call.
+        const setPop = (text, ticks, col = '') => { pop = text; popT = ticks; popCol = col }
         let coachText = '', coachAt = 0 // #8002 item 5: the instructor's line + when it spoke
         // #7846: the view's own pipe-air memory — set when a jump event carries
         // the sim's pipe flag, consumed by the next clean landing (the +250
         // pipe bonus is sim-side; this is what lets the HUD name the air).
         let pipeAirSeen = false
         let gapFlash = 0, wasChute = false
+        let crysFlash = 0, crysFlashCol = '#9beeff'   // #8544: the brush flashes the tier colour
         let poseOverride = null
         const keys = new Set()
         // #844: the touch trick pad synthesises the same key codes the desktop
@@ -308,6 +340,10 @@ const SSXGame = () => {
         const clearDebris = () => {
             for (const d of debris) { scene.remove(d.mesh); disposeMesh(d.mesh) }
             debris.length = 0
+            // #8544: shards share one geometry and per-tier materials — they
+            // are removed, never disposed (the next brush reuses them)
+            for (const sh of shards) scene.remove(sh.mesh)
+            shards.length = 0
         }
 
         const setCourseVisuals = () => {
@@ -336,6 +372,16 @@ const SSXGame = () => {
             world.add(keep(buildScenery(g.course)))
             rimJags = LITE ? null : buildRimJags(g.course)
             if (rimJags) world.add(keep(rimJags))
+            // #8544: the house crystals ride the showoff leg only — race and
+            // freeride on the same course data ignore them (the sim gates the
+            // brush on the mode), so the air never shows a target that does
+            // nothing. Not LITE-gated: eight gems are cheap, and they are the
+            // leg's scoring layer — hiding them in CI would hide the game.
+            crystals = null
+            if (g.mode === 'showoff' && g.course.crystals.length) {
+                crystals = keep(buildCrystals(g.course))
+                world.add(crystals)
+            }
             skyObj = buildSky(g.course)
             world.add(keep(skyObj))
             // #1621: the summit cloud sea — the board starts above it and
@@ -472,6 +518,25 @@ const SSXGame = () => {
                     }
                     if (e.over) { audioController.playSweep(600, 1400, 0.3, 'sawtooth', 0.09); crowdRoar(e.who, 1.1, 0.07) }
                     if (e.revert) audioController.playSweep(500, 1050, 0.14, 'square', 0.055)
+                    // #8544: a crystal bank confirms with a high bell over the
+                    // chain figure — the payout lands as one bright chord.
+                    if (e.crystal > 1) audioController.playTone(1568, 0.14, 'sine', 0.05, 0.12)
+                }
+                // #8544: the crystal brush — the gem shatters into tier-coloured
+                // shards (the sim has already spent it; animateCrystals folds
+                // the holder shut), the screen flashes the tier colour, and the
+                // chime rings at the tier's pitch: x2 is C6, a major step up
+                // per tier, so the x5 rings brighter than the x2 before you
+                // have even landed.
+                if (e.type === 'crystal' && mine) {
+                    const tier = CRYSTAL_TIERS[e.mult] || CRYSTAL_TIERS[2]
+                    const cp = slopePos(g.course, e.s, e.x)
+                    spawnShards({ x: cp.x, y: cp.y + e.h, z: cp.z }, e.mult)
+                    crysFlash = 1; crysFlashCol = tier.css
+                    shake = Math.max(shake, 0.1)
+                    audioController.playTone(tier.tone, 0.14, 'sine', 0.06)
+                    audioController.playTone(tier.tone * 1.5, 0.1, 'sine', 0.038, 0.07)
+                    audioController.playTone(tier.tone * 2, 0.09, 'triangle', 0.026, 0.14)
                 }
                 if (e.type === 'crash' && mine) {
                     audioController.playNoise(0.3, 0.14)
@@ -548,13 +613,13 @@ const SSXGame = () => {
                 if (e.type === 'grind' && mine) audioController.playTone(1100, 0.08, 'square', 0.05)
                 if (e.type === 'grindstart' && mine) audioController.playSweep(900, 1500, 0.15, 'square', 0.05)
                 if (e.type === 'rockbounce' && mine) audioController.playSweep(180, 520, 0.16, 'square', 0.1)
-                if (e.type === 'rockbounce' && mine) { pop = `${e.name || 'ROCK BOUNCE'} +${e.pts}`; popT = 110 }
+                if (e.type === 'rockbounce' && mine) setPop(`${e.name || 'ROCK BOUNCE'} +${e.pts}`, 110)
                 // #3901 manuals: a soft tail-thump as the nose lifts, a dry hiss
                 // off the snow when the hold hands off clean; the pop names the pay.
                 if (e.type === 'manualstart' && mine) audioController.playTone(196, 0.07, 'triangle', 0.07)
                 if (e.type === 'manual' && mine) {
                     audioController.playSweep(300, 150, 0.14, 'triangle', 0.07)
-                    if (e.pts > 0) { pop = `MANUAL ${e.secs.toFixed(1)}s +${e.pts}`; popT = 110 }
+                    if (e.pts > 0) setPop(`MANUAL ${e.secs.toFixed(1)}s +${e.pts}`, 110)
                 }
                 if (e.type === 'finish' && mine) {
                     if (e.place === 1) { audioController.playFanfare(); crowdRoar(0, 1.5, 0.1); crowdRoar(0, 1.8, 0.08, 0.45) }
@@ -581,12 +646,16 @@ const SSXGame = () => {
                     audioController.playTone(1240, 0.09, 'square', 0.05)
                     audioController.playTone(1660, 0.12, 'square', 0.04, 0.07)
                     crowdRoar(e.who, 0.5, 0.028)
-                    pop = `PIPE AIR · ${e.name} +${e.pts}`
-                    popT = 130
+                    setPop(`PIPE AIR · ${e.name} +${e.pts}`, 130)
                 }
-                else if (e.type === 'land' && mine && e.pts > 800) { pop = `${e.name} +${e.pts}`; popT = 140 }
-                else if (e.type === 'land' && mine && e.pts > 0) { pop = `${e.name} +${e.pts}`; popT = 110 }
-                if (e.type === 'crash' && mine) { pipeAirSeen = false; pop = e.what === 'gap' ? 'CREVASS!' : 'BAIL!'; popT = e.what === 'gap' ? 110 : 90 }
+                else if (e.type === 'land' && mine && e.pts > 0) {
+                    // #8544: the banked multiplier rides the pay callout —
+                    // "METHOD 540 +2400 ×3" in the tier's gold, so the payout
+                    // reads as one number and the crystal reads as why.
+                    const col = e.crystal > 1 ? (CRYSTAL_TIERS[e.crystal] || CRYSTAL_TIERS[2]).css : ''
+                    setPop(`${e.name} +${e.pts}${e.crystal > 1 ? ` ×${e.crystal}` : ''}`, e.pts > 800 ? 150 : 120, col)
+                }
+                if (e.type === 'crash' && mine) { pipeAirSeen = false; setPop(e.what === 'gap' ? 'CREVASS!' : 'BAIL!', e.what === 'gap' ? 110 : 90) }
                 if (e.type === 'heat') { pipeAirSeen = false; audioController.playTone(520, 0.12, 'square', 0.08) }
             }
         }
@@ -1067,6 +1136,21 @@ const SSXGame = () => {
                         debris.splice(i, 1)
                     }
                 }
+                // #8544: crystal shards tumble away from the brush site —
+                // the debris' gravity on a shorter life; by the time they
+                // fade the holder has already folded, so the tier colour
+                // leaves as light, not as mesh.
+                for (let i = shards.length - 1; i >= 0; i--) {
+                    const sh = shards[i]
+                    sh.life -= dt
+                    sh.vy -= 9.8 * dt
+                    sh.mesh.position.x += sh.vx * dt
+                    sh.mesh.position.y += sh.vy * dt
+                    sh.mesh.position.z += sh.vz * dt
+                    sh.mesh.rotation.x += sh.wx * dt
+                    sh.mesh.rotation.z += sh.wz * dt
+                    if (sh.life <= 0) { scene.remove(sh.mesh); shards.splice(i, 1) }
+                }
             }
 
             // #7846 round-5 audio sweep: the wind is a continuous bed now —
@@ -1210,18 +1294,20 @@ const SSXGame = () => {
 
             if (popT > 0) popT--
             if (gapFlash > 0) gapFlash = Math.max(0, gapFlash - ft / 450)
+            if (crysFlash > 0) crysFlash = Math.max(0, crysFlash - ft / 380)   // #8544: the tier flash snaps back faster than the crevasse white
             // #911: the express boost kicks the moment you drop into the
             // trough — a HUD tick says so, unless a trick pop already owns
             // the line.
             const inChute = !p.air && expressAt(g.course, p.s, p.x) > 1
             if (inChute && !wasChute) {
                 audioController.playTone(980, 0.07, 'square', 0.06)
-                if (popT <= 0) { pop = 'EXPRESS'; popT = 70 }
+                if (popT <= 0) setPop('EXPRESS', 70)
             }
             wasChute = inChute
             // #791 slice 11: the face is never frozen — flags ride the wind
             // everywhere, and the finish grandstands hop as the line comes up.
             animateDecor(world, g.tick, crowdHype(p.s, world.userData.standS ?? Infinity))
+            if (crystals) animateCrystals(crystals.userData.gems, g.tick)   // #8544: spin, bob, spent-pop
             syncHud()
             renderer.render(scene, camera)
         }
@@ -1246,8 +1332,19 @@ const SSXGame = () => {
             // the mountain, so the backcountry side is out in the open.
             if (h.heat) h.heat.textContent = g.mode === 'showoff' ? `TARGET ${CFG.showoffTarget}` : g.mode === 'freeride' ? `FREERIDE · ${rotationName(g.seed)} · ${g.course.name}` : g.mode === 'warmup' ? `WARMUP · ${rotationName(g.seed)} · ${g.course.name}` : `HEAT ${g.heat + 1}/3 · ${rotationName(g.seed)} · ${g.course.name}`
             if (h.clock) h.clock.textContent = g.mode === 'showoff' ? String(Math.max(0, Math.ceil(g.showoffLeft))) : fmtTime(g.heatT / 60)
-            if (h.pop) { h.pop.textContent = pop; h.pop.style.opacity = popT > 0 ? '1' : '0' }
-            if (h.flash) h.flash.style.opacity = (gapFlash * 0.45).toFixed(3)
+            if (h.pop) {
+                h.pop.textContent = pop
+                h.pop.style.opacity = popT > 0 ? '1' : '0'
+                // #8544: a crystal pay reads in the tier's gold
+                h.pop.style.color = popCol || ''
+                h.pop.style.textShadow = popCol ? `0 0 14px ${popCol}, 2px 2px 0 #000` : '0 0 14px #f0f, 2px 2px 0 #000'
+            }
+            if (h.flash) {
+                // #8544: the crystal brush flashes the tier colour — the
+                // crevasse white still owns the screen when both fire.
+                h.flash.style.opacity = (Math.max(gapFlash, crysFlash) * 0.45).toFixed(3)
+                h.flash.style.background = crysFlash > gapFlash ? crysFlashCol : ''
+            }
             if (h.aPop) {
                 const show = popT > 0 && pop.startsWith('OVER!!')
                 h.aPop.textContent = pop
@@ -1709,6 +1806,16 @@ const SSXGame = () => {
                     punched: cloudPunched,
                 } : null,
                 seek: (m) => { g.riders[0].s = m; camFresh = true; return g.riders[0].s },
+                // DEV QA (#8544): seek is s-only, and a hop fired before the
+                // ground-snap starts from y=0 under the slope. place drops the
+                // rider on the snow at a chosen speed so an air sequence can be
+                // photographed mid-run (the offline brush proof needs the same).
+                place: (m, v) => {
+                    const r = g.riders[0]
+                    r.s = m; r.x = 0; r.y = terrainY(g.course, m, 0); r.v = v
+                    camFresh = true
+                    return r.s
+                },
                 // DEV QA (#844): shove the rider across the valley-wall line so
                 // the ground-step crash fires on the next tick, deterministically
                 // (curve push can outrun the pad on a random line — the wipeout

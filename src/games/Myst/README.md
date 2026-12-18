@@ -342,7 +342,8 @@ was played as a player would — attract, the full proven route on real actions
 at player pace (every message, panel and book read), all 27 reached node views
 and the six panels at 1280×720, the atrus ending, and the 390×844 phone leg;
 zero pageerrors. Player-visible only. Bullet 1 is the top gap: filed #8478 and
-built + shipped in this PR; 2 closed by #8500; 3 diagnosed by #8500, fix still open.
+built + shipped in this PR; 2 closed by #8500; 3 diagnosed by #8500, closed by
+#8593 (the shore's four pure laws, this shelf).
 
 1. ~~**The cave's four dome stars — the star code's only in-world clue — were
    outside every frame the cave node can produce.** The true stars rode at
@@ -383,7 +384,7 @@ built + shipped in this PR; 2 closed by #8500; 3 diagnosed by #8500, fix still o
    returns the same dusk for every ext view, so the whole island — plateau
    and bay — reads in one sky family. The grey plateau (#7632 residual) is
    untouched; in dusk light it now reads as stone rather than dead noon grey.
-3. **Stoneship's sea reads as two waters meeting at a hard straight seam.**
+3. ~~**Stoneship's sea reads as two waters meeting at a hard straight seam.**
    From the pier the near water wears the Age's teal with live swell and the
    far water a flat matte grey-teal, and the boundary between them is a
    straight line across the frame — not a depth gradient but a material
@@ -392,15 +393,31 @@ built + shipped in this PR; 2 closed by #8500; 3 diagnosed by #8500, fix still o
    the look page "teal Stoneship ocean (the biggest swell)"; what the player
    sees is a two-tone tabletop. The ladder needs to ramp across the seam (or
    the planes need to share the tint at their boundary) so the ocean reads as
-   one water. Look, not mechanics.
-   **DIAGNOSED by #8500 (QA gpu3090, not yet fixed)** — a world-position A/B
-   hide test at the Stoneship pier attributes the seam: the teal chop is the
-   96-unit sheet, the grey band above it is terrainField's stone ground
-   exposed over the waterline — the coastline seen edge-on, one hard straight
-   step, no tint overlap. seaPlane, sky dome, foam and spot contribute nothing
-   in the band. A vertex-colour shore ramp in terrainField was tried and
-   reverted (tint softened, geometric step remained). The fix needs the
-   terrain edge itself to break up and share the water tint, not just colour.
+   one water. Look, not mechanics.~~
+   **CLOSED by #8593 (slot e)** — the shore now speaks for itself, in four
+   pure laws and one drawn pass. `coastBreak` (terrain.js) swings the drawn
+   waterline in and out by up to 0.8 around the water level inside a 0.8-wide
+   band — narrow on purpose, so anything seated on the ground more than that
+   off the water (the dock tufts, the balustrade, the puzzle beds) keeps its
+   pure ground and never moves — zeroed inside every flat carve so the level
+   beds stay level, and built from `shoreRhythm`, four incommensurate sines at
+   4-30 unit wavelengths so the break is visible at the distances a player
+   stands at. `shoreTint` (sea.js) ramps the shore rock white → its own
+   family darkened to wet stone → deeper water across a 2.4-wide band, so the
+   boundary is a gradient of wet stone and surf instead of a cut edge.
+   `shoreSwash` moves the sea's own edge on the same rhythm (the water moves,
+   not the stone), so the waterline silhouette is a moving broken line; the
+   foam wash rides it at step 1.5 / cap 200, unbroken along the coast. And the
+   sea stops lying about land: the chop sheet's alpha fades to nothing over
+   dry ground (its swell crests used to film the pier in teal), and the swell
+   is capped per-vertex under the pure ground so crests never run over the
+   shore. Proven by the mystcheck shore section (the break only touches the
+   band; the drawn waterline breaks into 6+ points and inlets on every coastal
+   ring where the pure sculpt crosses once; the wet ramp is monotone and keeps
+   its family's hue order; the swash is bounded and banded) — fail-proven by
+   hand (amp 0 turned twelve laws red). The Selenitic dome's skirt coast keeps
+   its own shape: this gap named the Stoneship sea, and the dome's coast is a
+   different sculpt.
 
 - **CLOSED by #8203** — the island's interiors read as blackness (scout
   2026-12-16, top gap, built same session): the library — the hub where the red

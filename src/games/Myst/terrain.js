@@ -24,6 +24,60 @@ export const SEL_FLATS = {
 const smooth = (t) => t * t * (3 - 2 * t)
 const clamp01 = (v) => Math.max(0, Math.min(1, v))
 
+// #8593 — the shore band: how far from the waterline the coast may break and
+// where the wet tint lives. `breakBand` is the half-width (world units) of the
+// strip around the view's water level the coast break may touch — narrow on
+// purpose: anything seated on the ground more than this off the water (the
+// dock tufts, the balustrade, the puzzle beds) keeps its pure ground and is
+// never lifted or sunk by the drawn shore; `amp` is how far in and out the
+// broken coastline swings; `tintBand` is the half-width of the wet-rock tint
+// ramp (wider than the break so the gradient outlives the wiggle). Pure
+// constants — mystcheck pins against them.
+export const SHORE = { breakBand: 0.8, amp: 0.8, tintBand: 2.4 }
+
+// #8593 — the shore's rhythm: one deterministic wiggle shared by the coast
+// break (terrain.js, moves the drawn ground) and the shore swash (sea.js,
+// moves the sea's own edge), so the two halves of the waterline move in step
+// — the surf and the stone break together. Incommensurate sines, no
+// Math.random: the harness replays it.
+export function shoreRhythm(x, z) {
+  return 0.34 * Math.sin(x * 0.21 + z * 0.13) +
+    0.26 * Math.sin(x * 0.47 - z * 0.31 + 1.7) +
+    0.22 * Math.sin(x * 0.93 + z * 0.71 + 0.6) +
+    0.18 * Math.sin((x - z) * 1.31 + 2.2)
+}
+
+// #8593 — the coast break: the island's waterline used to be one hard straight
+// step — the sculpt crossing the sea plane in a near-straight circle, dry slate
+// against teal at a cut edge (#8593 / #8500's diagnosis). This is the drawn
+// shore's own voice: a deterministic ripple (incommensurate sines, no
+// Math.random — the harness replays it) that pushes the coastline in and out
+// by up to `amp` around the water level, so the coast reads as a broken line
+// of points and inlets. The frequencies are short (4-30 unit wavelengths) so
+// the break is visible at the distances the player stands at, not a slow swell
+// of the whole shelf. Draw-side only: `groundHeight` never changes, so every
+// pure law (foam, seats, the solver) keeps its ground truth, and the flat
+// carves keep their level beds — `flatWeight` zeroes the break inside every
+// pad and path where the player and the props stand.
+export function coastBreak(x, z, view) {
+  const v = AGE_GROUND[view] || ISLAND_GROUND[view]
+  if (!v || v.water === null) return 0
+  const g = groundRaw(x, z, view)
+  if (g === null || g === undefined || Number.isNaN(g)) return 0
+  const d = Math.abs(g - v.water)
+  if (d >= SHORE.breakBand) return 0
+  const k = 1 - d / SHORE.breakBand
+  return SHORE.amp * k * k * (3 - 2 * k) * shoreRhythm(x, z) * flatWeight(x, z, v.flats)
+}
+
+// #8593 — the flat weight the break rides: 0 inside a flat carve (the level
+// beds where the player, the props and the puzzles stand), ramping to 1 over
+// the carve's soft edge. exported so the drawn shore and the laws agree on
+// where the ground is allowed to move.
+export function flatWeight(x, z, flats) {
+  return flatMask(x, z, flats)
+}
+
 function flatMask(x, z, flats) {
   let m = 1
   for (const f of flats) {
