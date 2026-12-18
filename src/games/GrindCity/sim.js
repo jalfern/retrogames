@@ -26,14 +26,14 @@ const xHiOf = (stage) => X_HI_OF[STAGES[clampStage(stage)].park] ?? BOUND
 
 export const G = 9.8 * 1.35     // game gravity (snappier than real) — #4316: exported so the
                                 // camera's landing projection is the SAME parabola land() rides
-const MAXV = 11.5              // m/s ground speed ceiling — #7800 MEASURED a 12.5 raise and held it back: the faster pipe pass knocks the fixed-script attract loops (v2/v5) off the TIP-lease letter arms by <1 m, and the arms ride the shared WP table (v0's graded line) — the ceiling raise ships with that route re-tune, its own slice. music.js ROLL_TOP mirrors this by name.
+export const MAXV = 11.5              // m/s ground speed ceiling — #7800 MEASURED a 12.5 raise and held it back: the faster pipe pass knocks the fixed-script attract loops (v2/v5) off the TIP-lease letter arms by <1 m, and the arms ride the shared WP table (v0's graded line) — the ceiling raise ships with that route re-tune, its own slice. music.js ROLL_TOP mirrors this by name.
 // an inherent cruise floor: gentle ground never hard-sticks. A rider that
 // decays toward a standstill on flat keeps a little roll — a flat plaza
 // should never read as a permanently stuck bike (#3406). Only tops up slow
 // riders; a fast line is untouched and the slope dead-stop law is untouched.
 export const CRUISE_MIN = 2.2
 export const TURN = 2.35      // base steer rad/s at low speed (exported: the searcher mirrors the sim's own turn quantity — slice 33 burn)
-const PUMP_GAIN = 1.15        // m/s added per pump frame-ish (rate-limited; #7800: held at 1.15 — the push now pays MORE than the pump (1.3 > 1.15), which is Jon's own ask ("pushing pays more"); the domains are disjoint by construction (pump needs slope > 0.18, push needs gm < 0.18), so the two verbs never compete on a tick)
+export const PUMP_GAIN = 1.15        // m/s added per pump frame-ish (rate-limited; #7800: held at 1.15 — the push now pays MORE than the pump (1.3 > 1.15), which is Jon's own ask ("pushing pays more"); the domains are disjoint by construction (pump needs slope > 0.18, push needs gm < 0.18), so the two verbs never compete on a tick)
 // #3941 slice 29 — PUSH OFF (#3406: "need more inherent momentum. i kinda
 // stall out."). The plaza was a speed sink: pump needs a transition the plazas
 // don't have, so any line crossing a flat decayed toward the CRUISE_MIN crawl.
@@ -50,7 +50,7 @@ const PUMP_GAIN = 1.15        // m/s added per pump frame-ish (rate-limited; #78
 // landings" section in README. CARVE rides as the honest residual there —
 // loosening both bleeds at once re-rolls the pipe lines past what one slice
 // can honestly re-prove. #3941 slice 33 spends that residual: CARVE halves.
-const ROLL = 0.015             // rolling resistance, fraction/s (halved — #3406 inherent momentum, slice 31; #7800: 0.0225 -> 0.015 — "lines keep it": the flat carry cut a third, a coast from 8 m/s keeps ~6.89 at 10 s vs 6.39)
+export const ROLL = 0.015             // rolling resistance, fraction/s (halved — #3406 inherent momentum, slice 31; #7800: 0.0225 -> 0.015 — "lines keep it": the flat carry cut a third, a coast from 8 m/s keeps ~6.89 at 10 s vs 6.39)
 // #3941 slice 33 — THE CARVE IS A BRAKE, NOT A PARKING METER. 0.10 was picked
 // before slice 31's carry existed; measured, it burned 4.37 m/s off the witness
 // line and 2.41 off the pipe leg alone — a tax on merely steering a line, while
@@ -61,7 +61,7 @@ const ROLL = 0.015             // rolling resistance, fraction/s (halved — #34
 // ticks earlier). Exported: the searcher's value law prices the scrub in the
 // sim's own units (search.js burnOwe).
 export const CARVE = 0.05      // carve drag per |turn|·speed (halved — #3406 carve residual, slice 33)
-const PUSH_GAIN = 1.3         // m/s per second of kick-push (#7800: 1.0 -> 1.3 — "pushing pays more"; pump is 1.45 — pumping a transition is still stronger than kicking flat ground)
+export const PUSH_GAIN = 1.3         // m/s per second of kick-push (#7800: 1.0 -> 1.3 — "pushing pays more"; pump is 1.45 — pumping a transition is still stronger than kicking flat ground)
 export const PUSH_CAP = 8.0   // m/s ceiling of a standing push (#7800: 6.5 -> 8.0 — the kick feeds the wider band under the new ceiling; CROUCH_MIN 5.5 stays inside it, so the long-crouch fork is still real) (exported: the cabinet's push sfx reads the same number the sim gates by)
 // ── THE LONG CROUCH (#3941 slice 139) ──────────────────────────────────────
 // Slices 31 and 33 took the plaza's parasitic drag down for everyone (#3406's
