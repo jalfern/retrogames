@@ -531,18 +531,30 @@ function moon(group, x, y, z, r, tag, spot) {
   return o
 }
 
-function tree(group, x, y, z, s = 1, leaf = 0x2c5e2a, tag) {
+// #8681 — the wind's phase: a deterministic hash of the seat, so every tree
+// and tuft leans on its own beat and the gust envelope never syncs across the
+// frame. No Math.random — the sway is pure law the check can replay.
+function windPhase(x, z) {
+  const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453
+  return (v - Math.floor(v)) * 6.2832
+}
+
+function tree(group, x, y, z, s = 1, leaf = 0x2c5e2a, tag, sway = 0) {
   const trunk = mesh(new THREE.CylinderGeometry(0.12 * s, 0.2 * s, 1.6 * s), mat(TX.wood), x, y + 0.8 * s, z, group)
   const crown = mesh(new THREE.ConeGeometry(0.9 * s, 2.2 * s, 6), new THREE.MeshStandardMaterial({ color: leaf, roughness: 1 }), x, y + 2.4 * s, z, group)
   if (tag) { trunk.userData.landmark = tag; crown.userData.landmark = tag }
+  // #8681 — the crown rides the wind; the trunk holds. sway = lean amplitude
+  // in radians; 0 (every view but the island's threshold) leaves the tree still.
+  if (sway) { const ph = windPhase(x, z); crown.userData.sway = { base: 0, amp: sway, hz: 1.05 + (ph / 6.2832) * 0.5, ph } }
 }
 
-function tuft(group, x, y, z, s = 1, tint = 0x3f6b34) {
+function tuft(group, x, y, z, s = 1, tint = 0x3f6b34, sway = 0) {
   for (let k = 0; k < 3; k++) {
     const b = mesh(new THREE.ConeGeometry(0.07 * s, 0.5 * s * (0.7 + 0.3 * k), 4),
       new THREE.MeshStandardMaterial({ color: tint, roughness: 1 }), x + (k - 1) * 0.11 * s, y + 0.24 * s, z + (k % 2) * 0.07 * s, group)
     b.rotation.z = (k - 1) * 0.22
     b.userData.noPick = true
+    if (sway) { const ph = windPhase(x + k * 0.31, z); b.userData.sway = { base: (k - 1) * 0.22, amp: sway, hz: 1.6 + (ph / 6.2832) * 0.6, ph } }
   }
 }
 
@@ -988,19 +1000,31 @@ const BUILDERS = {
     mesh(new THREE.BoxGeometry(6, 0.55, 2.4), mat(TX.stoneD), 0, 10.2, 3.6, g).userData.landmark = 'landingStair'
     // side cliffs frame the stair; the trees close in over its top
     rocks(g, TX.stoneD, [[-8.5, 7, 8, 6, 12, 7, 0.15], [8.5, 7.5, 9, 7, 11, 6, -0.15], [-12, 10, 5, 5, 8, 5, 0.3]])
-    tree(g, -3.2, 10.5, 4.2, 1.4, 0x2c5e2a, 'landingTree'); tree(g, 3.4, 10.3, 3.8, 1.2, 0x2c5e2a, 'landingTree'); tree(g, 0.6, 10.7, 2.4, 1.6, 0x33652f)
-    // the palm that does not belong here — an illusion
+    // #8681 — the threshold breathes: the crowns lean on the wind law, the
+    // tufts with them, and the island's one warm light stands at the stair's
+    // foot — the lantern that carries every other island pose now touches this
+    // one too.
+    tree(g, -3.2, 10.5, 4.2, 1.4, 0x2c5e2a, 'landingTree', 0.065); tree(g, 3.4, 10.3, 3.8, 1.2, 0x2c5e2a, 'landingTree', 0.06); tree(g, 0.6, 10.7, 2.4, 1.6, 0x33652f, undefined, 0.07)
+    // the palm that does not belong here — an illusion. #8681 — the flicker
+    // rides the fronds themselves: the flag used to sit on the group, where
+    // the anim law's opacity write had no material to land on and the
+    // "flickering" palm never flickered. Transparent fronds + the shared
+    // flicker law is the lantern's own idiom.
     const palm = new THREE.Group()
     mesh(new THREE.CylinderGeometry(0.14, 0.22, 3.4), mat(TX.wood), 0, 1.7, 0, palm)
     for (let k = 0; k < 5; k++) {
-      const f = mesh(new THREE.ConeGeometry(0.5, 2, 4), new THREE.MeshStandardMaterial({ color: 0x3a7a3c, roughness: 1 }), 0, 3.5, 0, palm)
+      const f = mesh(new THREE.ConeGeometry(0.5, 2, 4), new THREE.MeshStandardMaterial({ color: 0x3a7a3c, roughness: 1, transparent: true }), 0, 3.5, 0, palm)
       f.rotation.set(1.1, k * 1.256, 0)
+      f.userData.flicker = true
     }
     palm.position.set(-7.5, 8.6, 4.5)
-    palm.userData.flicker = true
     g.add(palm)
+    lantern(g, -1.9, 7.325, 10.0)
+    // #8681 — the bay ring wheels the threshold too: three gulls over the
+    // stairway's sky, the same isle.js law the other four island poses wear.
+    isleGullBirds(g, 'landing', [0, 9.5, 3])
     barrel(g, -1.7, 7.1, 14.6, 0.6); crate(g, 1.7, 7.0, 14.2, 0.8, 0.7)
-    tuft(g, -8, 13.1, 5.5, 1.2); tuft(g, 8.2, 13.1, 6.5, 1); tuft(g, 6.2, 9.4, 12.5, 0.9)
+    tuft(g, -8, 13.1, 5.5, 1.2, 0x3f6b34, 0.09); tuft(g, 8.2, 13.1, 6.5, 1, 0x3f6b34, 0.085); tuft(g, 6.2, 9.4, 12.5, 0.9, 0x3f6b34, 0.1)
     boulder(g, TX.stoneD, 11.5, 12.6, 11, 1.1, 0.4)
   },
   stairTop(g) {
@@ -1934,6 +1958,11 @@ export function buildWorld(ids) {
       if (o.userData.spin) anim.push({ o, f: (t) => { o.rotation.z = t * o.userData.spin } })
       if (o.userData.spinY) anim.push({ o, f: (t) => { o.rotation.y = t * o.userData.spinY } })
       if (o.userData.flicker) anim.push({ o, f: (t) => { o.material && (o.material.opacity = 0.55 + 0.4 * Math.abs(Math.sin(t * 3.7))) ; if (!o.material) o.intensity = 6 + 4 * Math.sin(t * 9.1) + 2 * Math.sin(t * 23.3) } })
+      // #8681 — the wind reaches the frame: tagged crowns and tufts lean on
+      // their own hashed beat under a slow gust envelope (the island's
+      // threshold used to be a dead photograph — trees still while the wind
+      // ambience played).
+      if (o.userData.sway) anim.push({ o, f: (t) => { const s = o.userData.sway; o.rotation.z = s.base + s.amp * (0.6 + 0.4 * Math.sin(t * 0.37 + s.ph)) * Math.sin(t * s.hz + s.ph) } })
       if (o.isLight && o.userData.flicker) anim.push({ o, f: (t) => { o.intensity = 6 + 4 * Math.sin(t * 9.1) + 2 * Math.sin(t * 23.3) } })
       if (o.userData.fall) anim.push({ o, f: (t) => { if (o.material.map) { o.material.map.offset.y = (t * 0.8) % 1 } } })
       if (o.userData.twinkle) anim.push({ o, f: (t) => { o.material.size = 0.1 + 0.06 * Math.sin(t * 2.1) } })
