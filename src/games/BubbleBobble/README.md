@@ -99,7 +99,10 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
   proved are census walls) and needs **zero planner edits**. Its twist is
   the water rule's exception: in a wet cave it keeps the full 0.55 patrol
   through the shallows while the rest crawl at 0.3 — one enemy walking the
-  flooded floor at speed while the others wear shells. Original teal body /
+  flooded floor at speed while the others wear shells. In the shallows only a
+  dashed **wake shimmer** rides the water behind the tail fin (#8737 audit):
+  the still-frame cue that this one slices the water the snails snag on.
+  Original teal body /
   gold belly sprite with fin feet and a tail fin; pops pay `BASE_PAY.gouyu`
   **150**, between the zenchan's 100 and the monsta's 250 — the wet-cave
   edge is priced into the chain ladder. It lives in the **generated** pool

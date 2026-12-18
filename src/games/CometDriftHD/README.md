@@ -668,6 +668,41 @@ brain gate). See the GP README for the full seat design and mutant history.
   rival-boost ceiling, nearest two only) — out-of-sight pack racing
   speaks.
 
+- **CLOSED (#8751, scout slot e 2026-12-18, #7294 rotation; shipped this
+  session): a stalled kart off-road against the wall teaches nothing** —
+  an organic first-timer leg
+  (real keys: gas held, alternating steer, drift taps) ends with the kart
+  in the run-off pinned to the cliff wall at 16 km/h, throttle held, for
+  the last twenty seconds of the leg — v never recovers, and nothing on
+  screen says what to do. The brake (`S`, and the stick's pull-down on the
+  pad) is taught only on the attract message cycle ("X GAS · S BRAKE ·
+  ←→ STEER") and in the pause overlay, never at the moment of need. The
+  sim's one moment-of-need teacher is the #517/#7927 zigHint law (first
+  off-road drift dump that pays nothing), and it does not cover the stall:
+  a player pinned nose-first to the wall gets silence and a frozen speedo.
+  Fix in the zigHint idiom: once per race, when the player's kart is
+  off-road, under walking speed and holding throttle for ~90 ticks, fire a
+  `stuckHint` event + a 240-tick countdown and draw the sky-band lesson
+  with the same blink law; a scrape blip rides the event. Gates:
+  cometdrifthdcheck source pins (the law, the countdown, the band draw,
+  the probe), a Node law leg that seats the kart off-road stalled on the
+  real input path and catches the event, the certified line fires zero,
+  and `--mutate-stuckhint` reddens.
+  **Shipped:** the zigHint idiom, end to end —
+  the sim's stall law (`offroad && v < CFG.stuckV && throttle held` for
+  `CFG.stuckTicks`, once per race) fires `stuckHint` + the 240-tick clock;
+  HD draws the sky band one row under the zig band with the same blink law
+  (its own font fit — STUCK_TEXT runs longer), voices a sawtooth scrape
+  blip player-only, and publishes `stuckLesson()` as the gate contract.
+  Gates: 588/588 cometdrifthdcheck — the Node stall leg seats the kart in
+  the sand band pinned at v=0 on the real input path (fire at tick ~90,
+  clock 240 at the fire tick, once per race, countdown decays), the
+  certified autopilot line fires zero over 30 s, five source pins. The
+  stall leg proven red by hand: the firing line silenced in place (1e9),
+  the seat stops firing (stuckHint 0), restored (1) — the static-import
+  leg cannot see a planted file, so the red rides the hand proof, not a
+  mutant flag.
+
 ## Attract course selector (#794)
 
 The 2D twin's #534 lesson, ported: the title's ‹ › are real thumb-sized

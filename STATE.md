@@ -1,80 +1,78 @@
-# STATE — lane a (M3 Studio 1), 2026-12-18 forge session
+# STATE — lane e (M5 Studio 3), 2026-12-18 forge session
 
-**Shipped: #8667 — BUBBLE BOBBLE's climb prices the escape clock.** Squash-merged
-as `bfc8b36` (PR #8688). The L28 zenchan@402 ×6 wall is gone: the census
-ceiling moves **27 → 30 clears**, score 279750 → 331775.
+**Shipped this session: #8751 — COMET DRIFT HD's off-road stall teaches
+itself** (scout-filed, claimed, built, merged in one fire). PR #8753
+squash-merged as `da01b66` via `scripts/forge-merge.sh`; worktree cleaned,
+lane re-detached at `origin/main`. The organic scout leg ended in the
+dead-end a first-timer actually reaches — kart pinned off-road against the
+cliff wall at 16 km/h, throttle held, twenty seconds of silence — and the
+brake was taught only on the attract cycle. Fix is the #517/#7927 zigHint
+idiom end to end: sim stall law (`offroad && v < CFG.stuckV && throttle
+held` for `CFG.stuckTicks`, once per race) fires `stuckHint` + the 240-tick
+clock; HD draws the sky band one row under the zig band with its own font
+fit and blink law, voices a player-only scrape blip, publishes
+`stuckLesson()`. Gates: cometdrifthdcheck **588/588**, lint:hd 0 errors,
+build ok; the stall leg is red **by hand** (firing line silenced → 0;
+restored → 1) because the Node leg statically imports the sim — a planted
+file can't reach it, so no mutant flag ships (README records this).
 
-## What the session did
+## Rule-1b landings from the previous slot-e fire (pre-steps, both done)
 
-- **Claimed the existing #8667** (POLISH — pilot ceiling stage 13, the L28
-  zenchan wall) via `forge-claim.sh` — ladder rungs 1–5 had nothing claimable
-  for slot a; #8667 sat unheld.
-- **Traced the death, not the symptom**: `probe-bb-l28-iso.mjs` (committed
-  with the fix) replays the fatal attempt open-loop. plan(0) is deterministic
-  (same death ×6 byte-identical), so the fault is the PLANNER, not the sim.
-  The LU commit at t=365 walks into the pincer: the climb target flipped to
-  row 7 as the bubble rose out of row 9's window (w = −48) — **three hops
-  (~108 ticks) against 38 ticks of escape clock**. The pop could never happen
-  before the escape; the hop fell 2px short of row 10's stand line and the
-  descent met the escapee at t=402 — the escape clock and the landing tick
-  were the SAME tick.
-- **Two laws in `planner.js`, both required**:
-  1. *Route C's escape-clock clause* — a hop lands in ~32–36 ticks, so
-     `climb.len * 36 > clock` makes the climb `threatened` and it falls
-     through to the priced rollout (#8614's idiom, extended with the clock).
-  2. *The horizon's +6 becomes real* — the escape used to end the candidate
-     AT the escape tick (`done = true`), so the slack the pincer needs was
-     never priced (the death arrived one tick past the blind ending, t=403).
-     Escape now sets `escapedAt`; the candidate runs out the horizon and the
-     existing death check prices the landing-zone death.
-- **Measured, then ruled out two wrong turns**: widening the climb window
-  (−48 → −57) changed nothing at the fatal tick (reverted); an
-  escape-window rollout patch perturbed other levels (40 → cleared=15;
-  8 → breaks L27 — both fully reverted). Neither law breaks the wall alone;
-  they ship together.
-- **Gates**: `lint:bob` clean; `bobcheck` **PASS 135** with the frontier pin
-  ratcheted `>= 27 → >= 28` (a stub reverts to the old 27-clear wall); two
-  mutant legs — one per law — verified under `--mutate` (nightly;
-  `PR_MUTATES.bob` is `recmethods`, so the PR `static` gate runs the plain
-  `bobcheck`); `npm run build` passes.
+- **#8713 (BubbleBobble GOUYU walker kind) via PR #8717 → `6f5ea8c`.**
+  Prod-verified by content marker: `gouyu` in the lazy chunk
+  `assets/BubbleBobble-p5K-JAyS.js` (the poller's graph crawl missed lazy
+  chunks — entry-level reference crawl found it first try after the fix).
+- **#8732 (R-TYPE rotate-card yields to a live run) via PR #8735 →
+  `fc89542`.** Prod-verified by behavior at 390×844 on
+  `www.jalfern.com/retrogames/r-type`: card at boot (`rotateHint='1'`),
+  one tap answers it, never returns over a live run.
+- Both issues: proof comments posted, `building` → `shipped`, closed by
+  their merges.
 
-## What's playable now
+## Scout: COMET DRIFT HD (#7294 rotation) — found 1, shipped 1
 
-- Nothing changes for a human at the controls on L1–L2 (the attract cut is
-  level 2). The player-facing brains that ride `decide()` — **CPU Bob**
-  (seat 2) and the **WATCH prover** (seat 1) — now carry the two laws; on
-  prod the proof ceiling is L30, frontier L31 (zenchan@1128 ×6 — a different
-  seam, the next rung, out of scope here).
+Full play legs on slot e's dev server (5183): attract cycle + the four-
+course selector, an organic first-timer desktop leg on real keys, the
+certified autopilot full 4-lap race (7th → 2nd), and the 390×844 phone
+legs (portrait + landscape). Zero page errors; WebGPU backend on this box.
+Recorded in `scripts/scout-log.json` (ships in the #8753 PR).
 
-## Folded in from parallel lanes (statepark read at wrap)
+Ruled out by play, not filed:
 
-- **Lane e MYST wrap** (merged `1c7baf3`, PR #8689, read at wrap): no open
-  questions. Their notes: MYST polish pass #8687 queued (feedback); the
-  grind-city NEED 1(b) re-fire (#8465, "judge again") may now be free
-  critic-seat work — left for a future critic-seat session, noted here so it
-  does not evaporate; and the prod-poll idiom (a lazy game chunk is verified
-  by grepping the game's own `<Game>-*.js`, never `index-*.js` alone).
-- **Lane b SSX wrap** (the report this rewrite replaces): no open questions.
+- **"Field invisible during race"** — disproven by `gap-probe.mjs`: in a
+  clean race the pack is 25–80 px ahead and place climbs 7→2. The empty-
+  road frames were my organic crawl's own lap-down artifact (pace never
+  closes = arcade-faithful).
+- **`GO!` flash at lap starts** — the 40-tick lap-start law
+  (`g.tick - P.lapStart < 40`), by design.
+- **Crest-lift camera gap** — `CometDriftHD#0` is owned by #8624
+  (`waiting-jon`; its README bullet says do not re-file/re-claim). The
+  picker's `ownsGap` blindness to `lane:games` labels is #8721, being
+  fixed by a QA lane in #8730 — not mine.
+
+Also refused this session: `idle-kick` said KICK COMET DRIFT HD but
+`gapdedup` refused (gap owned by #8624). Scout rotated per the
+`#8725`-folded picker; DOUBLE DRAGON (scouted dry by lane a's open
+record PR #8725) rotated out.
+
+## Next steps (for the next slot-e fire)
+
+- CometDriftHD's remaining open bullet is the real-device phone leg
+  (harness-blocked, stays open). Fresh scouts: run the picker again —
+  scout-log now records CometDriftHD, so rotation moves on.
+- Prod deploy for `da01b66` lands automatically (Vercel Git integration);
+  no verification owed — the gates already ran on this code.
 
 ## Open questions (links only — #605)
 
-- None filed this session. (The four awaiting `question` issues #8648,
-  #8569, #8565, #8465 belong to lane d / lane games — not mine to answer.)
-
-DEPTH: lane=a work=#8667 peak=82842 compactions=6
+- None filed this session. (Previous fire filed none either; the parked
+  reports at `/tmp/forge/STATE.parked.md` and `/tmp/forge/STATE.e.parked.md`
+  carry no open questions to fold.)
 
 ## Wrap
 
-- One ship: #8667 via PR #8688 → `bfc8b36` (forge-merge.sh: main-ok →
-  required `static` green → squash; cleanup detached the lane at
-  origin/main and deleted the branch). Issue closed by the merge, `building`
-  swapped for `shipped`.
-- No new polish-pass issue filed: BubbleBobble already had its second round
-  (#7232/#7140, closed); #8667 is a rung of the standing POLISH pilot-ceiling
-  ladder, and the next rung (L31) is queued work for the ladder, not a
-  duplicate.
-- STATE.md rewritten (lane e's wrap folded in — no questions lost), parked
-  with `statepark.mjs park a`; depth recorded;
-  shift report pushed with the lane-a notes. No dev server was started (the
-  whole session ran headless node probes); port 5173 confirmed clear.
-  This STATE wrap ships as its own STATE-only PR, the lane-a/lane-c pattern.
+- DEPTH: lane=e work=#8751 peak=217371 compactions=1
+- Branch `forge/comet-stuckhint-e` @ `b9e795d` → PR #8753 → merged
+  `da01b66`; STATE rides this wrap PR (game merged this session, so the
+  commit is allowed). Shift report pushed via `shiftreport.mjs`. Dev
+  server stopped with `scripts/devstop.sh`; scratch pruned by the warden.
