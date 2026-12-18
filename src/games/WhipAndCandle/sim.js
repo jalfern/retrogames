@@ -157,6 +157,27 @@ export const BOSS_DASH_VX = 2.1                    // the charge: 55 px — it p
 export const BOSS_DEAD = 60                       // the crumble before the win
 export const BOSS_TP = [70, 210, 120, 190, 90, 160]  // the fold-away places, in order
 export const BOLT_VX = 2.6                        // curse bolts: flat and fast
+
+// ── the demon beneath the crown (#8629, stage 1) ──
+// The king was a vessel. When his last hp falls the pale-gold win wash is
+// INTERRUPTED: the curse does not disperse — it converges on the crown's
+// ash and the true form rises. The demon's law inverts the keep's: the hood
+// and crown laws die with the king and EVERY part of the demon tolls (the
+// clang never sounds again). It stalks faster than the king but slower than
+// the keeper's walk — the band the proof holds is a band the keeper can
+// still hold — folds on the SAME fixed table, never a coin-flip, and answers
+// distance with triple fire volleys: flame orange, faster than the curse,
+// three beats on ONE line so one jump carries all three. The close-window
+// law is the king's, kept: no volley when the keeper stands near. No dash —
+// the charge was the king's. Its fall is the win: the same crumble, the
+// same ending, gs.end.reason === 'sovereign' unchanged.
+export const BOSS_HP_DEMON = 7                   // the demon beneath the crown
+export const BOSS_DEMON_STALK = 0.8              // the demon's pace — the king's is 0.7
+export const BOSS_CONVERGE = 48                  // the curse converges on the crown's ash
+export const BOSS_RISE = 56                      // the true form rises
+export const BOSS_DEMON_WINDUP = 24              // the triple volley's windup
+export const BOSS_DEMON_VOLLEY_CD = 88
+export const FIRE_VX = 3.0                       // demon flame: faster than the curse bolts
 // The crown is bare in exactly these states — one set, read everywhere.
 export const BOSS_EXPOSED = new Set(['emerge', 'windup', 'windup2', 'recover2'])
 
@@ -400,9 +421,9 @@ export function makeGame() {
             hp: BOSS_HP_VEIL, phase: 1,
             state: 'stalk', stateT: 0, anim: 0,
             teleportT: BOSS_TELEPORT, volleyCd: 50, dashCd: 60,
-            tpIndex: 0, deadT: 0, flash: 0, dashDir: -1,
+            tpIndex: 0, deadT: 0, flash: 0, dashDir: -1, aimY: 0,
         },
-        bolts: [],                         // { x, y, vx } — the Sovereign's curse bolts
+        bolts: [],                         // { x, y, vx, flame? } — curse bolts; the demon's flame rides the same list
         halls: null,                       // { tick, score } — the both-halls milestone
         candle: { x: CANDLE.x, y: CANDLE.y, alive: true },
         ironCandle: { x: IRON_CANDLE.x, y: IRON_CANDLE.y, alive: true },
@@ -545,7 +566,7 @@ function resetBoss(gs) {
     b.hp = BOSS_HP_VEIL; b.phase = 1
     b.state = 'stalk'; b.stateT = 0
     b.teleportT = BOSS_TELEPORT; b.volleyCd = 50; b.dashCd = 60
-    b.tpIndex = 0; b.deadT = 0; b.flash = 0; b.dashDir = -1
+    b.tpIndex = 0; b.deadT = 0; b.flash = 0; b.dashDir = -1; b.aimY = 0
     gs.bolts = []
 }
 
@@ -921,18 +942,17 @@ export function step(gs, input = {}) {
             }
         }
         if (gs.room === 2) {
-            // The Sovereign's law: steel rings off the robed body — the hood
-            // hides the crown, and the crown is the only weak point. Bare
-            // crown (exposed state) pays; anything else clangs. One answer
-            // per swing, like any other foe.
+            // The Sovereign's law, read through bossSteel: the crown is the
+            // only weak point while the king stands — and every part of the
+            // demon beneath the crown tolls. One answer per swing, like any
+            // other foe.
             const b = gs.boss
-            if (b.hp > 0 && b.state !== 'dead' && b.state !== 'vanish' && b.state !== 'unveil' && !gs._hitSet.has('boss')) {
-                const crown = overlaps(r.x0, r.x1, r.y0, r.y1, b.x - 8, b.x + 8, b.y - 38, b.y - 28)
-                const body = overlaps(r.x0, r.x1, r.y0, r.y1, b.x - 8, b.x + 8, b.y - 28, b.y)
-                if (crown && BOSS_EXPOSED.has(b.state)) {
+            if (!gs._hitSet.has('boss')) {
+                const answer = bossSteel(gs, r.x0, r.x1, r.y0, r.y1)
+                if (answer === 'toll') {
                     gs._hitSet.add('boss')
                     hitBoss(gs)
-                } else if (body) {
+                } else if (answer === 'clang') {
                     gs._hitSet.add('boss')
                     gs.events.push({ t: 'clang' })
                 }
@@ -1264,12 +1284,35 @@ function stepFoe(gs, foe, cfg) {
 }
 
 // ------------------------------------------------------- the Sovereign ----
-// The Ashen Sovereign keeps the throne below the Vigil Hall. Two forms, one
-// law: the CROWN is the only weak point, and the hood hides it — whip steel
-// on the robed body rings (clang, no toll). The crown is bare only while he
-// is EMERGING, WINDING UP or RECOVERING (BOSS_EXPOSED, one set read by whip,
-// dagger and audit alike). Every fold-away lands on the fixed BOSS_TP table,
-// never on a coin-flip: the throne is deterministic, so the proof is too.
+// The Ashen Sovereign keeps the throne below the Vigil Hall. Three forms, one
+// throne: the veiled king's law is the CROWN — the only weak point, and the
+// hood hides it — whip steel on the robed body rings (clang, no toll). The
+// crown is bare only while he is EMERGING, WINDING UP or RECOVERING
+// (BOSS_EXPOSED, one set read by whip, dagger and audit alike). Every
+// fold-away lands on the fixed BOSS_TP table, never on a coin-flip: the
+// throne is deterministic, so the proof is too. The third form — the demon
+// beneath the crown (#8629) — inverts the law: the hood and the crown die
+// with the king, and every part of the demon tolls (bossSteel reads it).
+
+// The Sovereign's answer to one touch of steel, read by whip, dagger, cross,
+// axe and flask alike — one law, five mouths. Phases 1–2: the bare crown
+// pays, the robed body rings. Phase 3: every part tolls, the clang never
+// sounds again. The folded-away and the held-breath forms (vanish, unveil,
+// converge, rise) take nothing, and a boss at 0 hp is past steel. Returns
+// 'toll' | 'clang' | null.
+function bossSteel(gs, x0, x1, y0, y1) {
+    const b = gs.boss
+    if (!(b.hp > 0 && b.state !== 'dead' && b.state !== 'vanish' &&
+        b.state !== 'unveil' && b.state !== 'converge' && b.state !== 'rise')) return null
+    if (b.phase === 3) {
+        return overlaps(x0, x1, y0, y1, b.x - 8, b.x + 8, b.y - 38, b.y) ? 'toll' : null
+    }
+    const crown = overlaps(x0, x1, y0, y1, b.x - 8, b.x + 8, b.y - 38, b.y - 28)
+    const body = overlaps(x0, x1, y0, y1, b.x - 8, b.x + 8, b.y - 28, b.y)
+    if (crown && BOSS_EXPOSED.has(b.state)) return 'toll'
+    if (body) return 'clang'
+    return null
+}
 export function hitBoss(gs) {
     const b = gs.boss
     const p = gs.player
@@ -1289,6 +1332,14 @@ export function hitBoss(gs) {
             if (!gs.ringdrop && !p.ring) {
                 gs.ringdrop = { x: b.x, y: b.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 2 }
             }
+        } else if (b.phase === 2) {
+            // the win wash is INTERRUPTED: the pale gold that should end the
+            // run gutters — the curse does not disperse, it converges on the
+            // crown's ash. The king was a vessel; the demon beneath the crown
+            // is the Sovereign proper. Not death: death comes at the demon's
+            // end, and the ending is the same ending.
+            b.state = 'converge'; b.stateT = 0
+            gs.events.push({ t: 'converge' })
         } else {
             b.state = 'dead'; b.stateT = 0; b.deadT = 0
             gs.events.push({ t: 'bosscrumble' })
@@ -1306,6 +1357,19 @@ function fireBolts(gs, count) {
         gs.bolts.push({ x: b.x + dir * 10, y: p.y - 8, vx: dir * BOLT_VX })
     }
     gs.events.push({ t: 'bolt' })
+}
+
+// The demon's flame (#8629): the bolt's flight law — flat, fast, the
+// keeper's column — with fire's own speed, and the line handed IN, never
+// re-read: the triple volley is aimed once, at its first beat (the pair's
+// own law, "where he stood, never where he lands"), and all three flames
+// fly that one line, so one jump carries the whole volley.
+function fireFlame(gs, y) {
+    const b = gs.boss
+    const p = gs.player
+    const dir = p.x < b.x ? -1 : 1
+    gs.bolts.push({ x: b.x + dir * 10, y, vx: dir * FIRE_VX, flame: true })
+    gs.events.push({ t: 'firebolt' })
 }
 
 export function stepBoss(gs) {
@@ -1328,13 +1392,16 @@ export function stepBoss(gs) {
     }
     const dx = p.x - b.x
     const adx = Math.abs(dx)
-    if (b.state !== 'vanish' && b.state !== 'unveil') b.facing = dx >= 0 ? 1 : -1
-    // contact bites like every foe's — except while he is folded away or
-    // holding the room's breath between forms, and except in the FIRST beats
-    // of the emerge: the pale light needs a moment to harden, and a keeper
-    // caught in the column at the fold-away's end is pushed by the grace,
-    // not by the crown (the audit knows the beat count).
     if (b.state !== 'vanish' && b.state !== 'unveil' &&
+        b.state !== 'converge' && b.state !== 'rise') b.facing = dx >= 0 ? 1 : -1
+    // contact bites like every foe's — except while he is folded away or
+    // holding the room's breath between forms (the converge and the rise are
+    // the room's breath too — the demon has not arrived to bite), and except
+    // in the FIRST beats of the emerge: the pale light needs a moment to
+    // harden, and a keeper caught in the column at the fold-away's end is
+    // pushed by the grace, not by the crown (the audit knows the beat count).
+    if (b.state !== 'vanish' && b.state !== 'unveil' &&
+        b.state !== 'converge' && b.state !== 'rise' &&
         !(b.state === 'emerge' && b.stateT < BOSS_EMERGE_GRACE) &&
         adx < 13 && Math.abs(p.y - b.y) < 20 && p.state !== 'dead') {
         gs._lastSrcX = b.x
@@ -1342,14 +1409,15 @@ export function stepBoss(gs) {
     }
 
     if (b.state === 'stalk') {
-        const pace = b.phase === 1 ? BOSS_STALK : BOSS_KING_STALK
+        const pace = b.phase === 1 ? BOSS_STALK : b.phase === 2 ? BOSS_KING_STALK : BOSS_DEMON_STALK
         b.teleportT--
         b.volleyCd--
         if (b.phase === 2) b.dashCd--
         if (adx > 16) b.x += Math.sign(dx) * pace
         b.x = Math.max(WALL_L + 14, Math.min(WALL_R - 14, b.x))
         if (b.teleportT <= 0) {
-            // the veil folds away; the next knee is the next table place
+            // the veil folds away; the next knee is the next table place —
+            // the demon folds on the SAME fixed table, never a coin-flip
             b.state = 'vanish'; b.stateT = 0
             b.tpIndex = (b.tpIndex + 1) % BOSS_TP.length
         } else if (b.phase === 1 && b.volleyCd <= 0 && adx >= 56) {
@@ -1358,6 +1426,10 @@ export function stepBoss(gs) {
             b.state = 'windup'; b.stateT = 0
         } else if (b.phase === 2 && b.dashCd <= 0) {
             b.state = 'windup2'; b.stateT = 0
+        } else if (b.phase === 3 && b.volleyCd <= 0 && adx >= 56) {
+            // the demon's close window is the king's law, kept: no volley when
+            // the keeper stands near — flame only at those who keep away
+            b.state = 'windup'; b.stateT = 0
         }
     } else if (b.state === 'vanish') {
         if (b.stateT >= BOSS_VANISH) {
@@ -1369,10 +1441,25 @@ export function stepBoss(gs) {
         // rising in the pale light — the first bare window of the cycle
         if (b.stateT >= BOSS_EMERGE) { b.state = 'stalk'; b.stateT = 0; b.teleportT = BOSS_TELEPORT }
     } else if (b.state === 'windup') {
-        // the hood falls back: two beats of curse at the keeper's height
-        if (b.stateT === 16) fireBolts(gs, 1)
-        if (b.stateT === 22) fireBolts(gs, 1)
-        if (b.stateT >= BOSS_WINDUP) { b.state = 'recover'; b.stateT = 0; b.volleyCd = BOSS_VOLLEY_CD }
+        if (b.phase === 3) {
+            // the triple: three beats of flame — but the volley is AIMED ONCE.
+            // The first flame sets the line (the keeper's column and height at
+            // the first beat — the pair's law, "where he stood, never where he
+            // lands"); the second and third inherit it, so the whole volley
+            // flies one line and ONE jump, taken at the earliest sighted
+            // impact, carries all three. A flame re-aimed at the keeper's
+            // current height would find him in the air over the first — the
+            // volley is a unit, not three duels.
+            if (b.stateT === 8) { b.aimY = p.y - 8; fireFlame(gs, b.aimY) }
+            if (b.stateT === 13) fireFlame(gs, b.aimY)
+            if (b.stateT === 18) fireFlame(gs, b.aimY)
+            if (b.stateT >= BOSS_DEMON_WINDUP) { b.state = 'recover'; b.stateT = 0; b.volleyCd = BOSS_DEMON_VOLLEY_CD }
+        } else {
+            // the hood falls back: two beats of curse at the keeper's height
+            if (b.stateT === 16) fireBolts(gs, 1)
+            if (b.stateT === 22) fireBolts(gs, 1)
+            if (b.stateT >= BOSS_WINDUP) { b.state = 'recover'; b.stateT = 0; b.volleyCd = BOSS_VOLLEY_CD }
+        }
     } else if (b.state === 'recover') {
         if (b.stateT >= BOSS_RECOVER) { b.state = 'stalk'; b.stateT = 0 }
     } else if (b.state === 'windup2') {
@@ -1400,6 +1487,24 @@ export function stepBoss(gs) {
             b.hp = BOSS_HP_KING
             b.state = 'stalk'; b.stateT = 0
             b.teleportT = BOSS_TELEPORT; b.volleyCd = 50; b.dashCd = 60
+            gs.events.push({ t: 'bossetel' })
+        }
+    } else if (b.state === 'converge') {
+        // the win wash interrupted: the curse does not disperse — it gathers
+        // on the crown's ash, violet embers falling inward. The room holds its
+        // breath, no attacks — the keeper gets the read the king never gave
+        if (b.stateT >= BOSS_CONVERGE) { b.state = 'rise'; b.stateT = 0 }
+    } else if (b.state === 'rise') {
+        // the demon beneath the crown rises — the true form, faster and
+        // relentless. The throne's fixed table, the king's close-window law
+        // and the contact bite are its laws from the first stalk; the hood
+        // and the crown's law are gone with the king.
+        if (b.stateT >= BOSS_RISE) {
+            b.phase = 3
+            b.hp = BOSS_HP_DEMON
+            b.state = 'stalk'; b.stateT = 0
+            b.teleportT = BOSS_TELEPORT; b.volleyCd = 40
+            gs.events.push({ t: 'risen' })
             gs.events.push({ t: 'bossetel' })
         }
     }
@@ -1536,20 +1641,17 @@ function stepDaggers(gs) {
             continue
         }
         if (gs.room === 2) {
-            // the same law as the whip: the bare crown pays, the robed body
-            // rings. A dagger spent on steel is a dagger gone.
-            const b = gs.boss
-            if (b.hp > 0 && b.state !== 'dead' && b.state !== 'vanish' && b.state !== 'unveil') {
-                const crown = overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, b.x - 8, b.x + 8, b.y - 38, b.y - 28)
-                const body = overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, b.x - 8, b.x + 8, b.y - 28, b.y)
-                if (crown && BOSS_EXPOSED.has(b.state)) {
-                    hitBoss(gs)
-                    continue
-                }
-                if (body) {
-                    gs.events.push({ t: 'clang' })
-                    continue
-                }
+            // the same law as the whip, read through bossSteel — the bare
+            // crown pays while the king stands, and every part of the demon
+            // beneath the crown tolls. A dagger spent on steel is a dagger gone.
+            const answer = bossSteel(gs, d.x - 4, d.x + 4, d.y - 3, d.y + 3)
+            if (answer === 'toll') {
+                hitBoss(gs)
+                continue
+            }
+            if (answer === 'clang') {
+                gs.events.push({ t: 'clang' })
+                continue
             }
             keep.push(d)
             continue
@@ -1652,19 +1754,16 @@ function stepCrosses(gs) {
             }
         }
 
-        // the strike — one per leg. The throne room's Sovereign: the bare
-        // crown pays, the robed body rings (the dagger's own law, per leg).
+        // the strike — one per leg. The throne room's Sovereign, read through
+        // bossSteel (the dagger's own law, per leg): the bare crown pays while
+        // the king stands, every part of the demon tolls.
         if (gs.room === 2) {
-            const b = gs.boss
-            if (b.hp > 0 && b.state !== 'dead' && b.state !== 'vanish' && b.state !== 'unveil') {
-                const crown = overlaps(c.x - 4, c.x + 4, c.y - 3, c.y + 3, b.x - 8, b.x + 8, b.y - 38, b.y - 28)
-                const body = overlaps(c.x - 4, c.x + 4, c.y - 3, c.y + 3, b.x - 8, b.x + 8, b.y - 28, b.y)
-                const legFree = goingOut ? !c.hitOut : !c.hitBack
-                if (crown && BOSS_EXPOSED.has(b.state)) {
-                    if (legFree) { hitBoss(gs); if (goingOut) c.hitOut = true; else c.hitBack = true }
-                } else if (body) {
-                    if (legFree) { gs.events.push({ t: 'clang' }); if (goingOut) c.hitOut = true; else c.hitBack = true }
-                }
+            const answer = bossSteel(gs, c.x - 4, c.x + 4, c.y - 3, c.y + 3)
+            const legFree = goingOut ? !c.hitOut : !c.hitBack
+            if (answer === 'toll') {
+                if (legFree) { hitBoss(gs); if (goingOut) c.hitOut = true; else c.hitBack = true }
+            } else if (answer === 'clang') {
+                if (legFree) { gs.events.push({ t: 'clang' }); if (goingOut) c.hitOut = true; else c.hitBack = true }
             }
         } else if (foe && foe.hp > 0 && foe.state !== 'dead' &&
             overlaps(c.x - 4, c.x + 4, c.y - 3, c.y + 3, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
@@ -1770,20 +1869,17 @@ function stepPaxes(gs) {
             continue
         }
         if (gs.room === 2) {
-            // the same law as the whip: the bare crown pays, the robed body
-            // rings. An axe spent on steel is an axe gone.
-            const b = gs.boss
-            if (b.hp > 0 && b.state !== 'dead' && b.state !== 'vanish' && b.state !== 'unveil') {
-                const crown = overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, b.x - 8, b.x + 8, b.y - 38, b.y - 28)
-                const body = overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, b.x - 8, b.x + 8, b.y - 28, b.y)
-                if (crown && BOSS_EXPOSED.has(b.state)) {
-                    hitBoss(gs)
-                    continue
-                }
-                if (body) {
-                    gs.events.push({ t: 'clang' })
-                    continue
-                }
+            // the same law as the whip, read through bossSteel — the bare
+            // crown pays while the king stands, every part of the demon
+            // beneath the crown tolls. An axe spent on steel is an axe gone.
+            const answer = bossSteel(gs, ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3)
+            if (answer === 'toll') {
+                hitBoss(gs)
+                continue
+            }
+            if (answer === 'clang') {
+                gs.events.push({ t: 'clang' })
+                continue
             }
             keep.push(ax)
             continue
@@ -1911,23 +2007,21 @@ function stepBottles(gs) {
             continue
         }
         if (gs.room === 2) {
-            // the same law as the axe: the bare crown pays, the robed body
-            // rings. A flask spent on steel is a flask gone — and the pillar it
-            // kindles never burns the Sovereign (the clang law holds over fire).
-            const bo = gs.boss
-            if (bo.hp > 0 && bo.state !== 'dead' && bo.state !== 'vanish' && bo.state !== 'unveil') {
-                const crown = overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3, bo.x - 8, bo.x + 8, bo.y - 38, bo.y - 28)
-                const body = overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3, bo.x - 8, bo.x + 8, bo.y - 28, bo.y)
-                if (crown && BOSS_EXPOSED.has(bo.state)) {
-                    hitBoss(gs)
-                    shatterFlask(gs, b.x, b.y)
-                    continue
-                }
-                if (body) {
-                    gs.events.push({ t: 'clang' })
-                    shatterFlask(gs, b.x, b.y)
-                    continue
-                }
+            // the same law as the axe, read through bossSteel: the bare crown
+            // pays while the king stands, every part of the demon beneath the
+            // crown tolls. A flask spent on steel is a flask gone — and the
+            // pillar it kindles never burns the Sovereign (the law holds over
+            // fire, in every form).
+            const answer = bossSteel(gs, b.x - 3, b.x + 3, b.y - 3, b.y + 3)
+            if (answer === 'toll') {
+                hitBoss(gs)
+                shatterFlask(gs, b.x, b.y)
+                continue
+            }
+            if (answer === 'clang') {
+                gs.events.push({ t: 'clang' })
+                shatterFlask(gs, b.x, b.y)
+                continue
             }
             keep.push(b)
             continue
