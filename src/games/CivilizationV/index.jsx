@@ -1590,13 +1590,19 @@ const CivilizationVGame = () => {
                    ART.md bar 6). The modal is the topmost layer while it is open:
                    z-[60] clears the chrome stack, and the strip's buttons behind it
                    are correctly unreachable until GOT IT. */
-                <div className="absolute inset-0 z-[60] flex items-center justify-center pointer-events-none px-4">
+                <div className="absolute inset-0 z-[60] flex items-center justify-center pointer-events-none px-4 max-sm:pointer-events-auto max-sm:bg-black/70">
                     {/* #6205 e″ pass: the HOW YOU WIN card auto-opens in startPlay and
                         used to dock at top-16, putting its top edge through the HUD
                         strip row and its top-right corner under the WATCH pill. Center
                         it as a modal so the whole top band (chrome, strip, pill) stays
-                        clear; the card is pointer-events-auto and closes on GOT IT. */}
-                    <div className="pointer-events-auto max-w-[min(92vw,560px)] rounded-lg border border-amber-300/50 bg-black/85 px-4 py-3 font-mono text-amber-100 text-[11px] leading-5 shadow-[0_14px_50px_#000]">
+                        clear; the card is pointer-events-auto and closes on GOT IT.
+                        #8697 r4 (phone): at 390x844 the centered card's top edge sliced
+                        the P/U command row in half and buried A/G/D/I behind it — the
+                        very buttons the card tells you to press. On narrow screens it is
+                        now a true modal: dim backdrop + pointer catch, so no chrome
+                        slices behind the card edge and the strip stays unreachable until
+                        GOT IT (as #8682 intended); max-h/scroll mirrors the panel modals. */}
+                    <div className="pointer-events-auto max-w-[min(92vw,560px)] rounded-lg border border-amber-300/50 bg-black/85 px-4 py-3 font-mono text-amber-100 text-[11px] leading-5 shadow-[0_14px_50px_#000] max-sm:max-h-[80vh] max-sm:overflow-y-auto">
                         <b className="text-amber-300 tracking-widest">HOW YOU WIN</b> — take all 3 rival capitals, or reach Spaceflight and launch the ARK, or out-shimmer every rival in TOURISM; growing your capital to size {GOAL} is the golden shortcut.
                         <div className="opacity-80 mt-1">E settles · 1–4 build · Space ends the turn · drag to pan · right-drag orbits · Home re-centers · I tracks all three races (Q welds an Ark plate).</div>
                         <div className="opacity-80 mt-1 text-rose-200/80">NAVAL SUPPLY — keep a hull within {CFG.navalSupply} sea hexes of a friendly coastal port (own, vassal, or allied city-state); far hulls wear −{CFG.navalAttrition} every turn and sink in the deep.</div>
