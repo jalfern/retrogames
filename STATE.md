@@ -1,97 +1,88 @@
-# STATE — lane a (M3 Studio 1), 2026-12-17/18 forge session
+# STATE — lane a (M3 Studio 1), 2026-12-17 forge session
 
-**Game code merged this session: #8542 — COMET DRIFT HD, the wall-pin spin
-camera loss is closed.** PR #8557, squash-merged 80a1aef (06:09:57Z),
-prod-verified in `CometDriftHD-BkSuENB4.js`. The branch
-`forge/cdhd-wallcam-8542` carried two commits (the skirt clamp in
-`updateCamera` + the scout ledger); this session resumed it per "Resume
-before you claim" — the previous slot-a session claimed it 04:05Z and
-checkpointed "shipped-ready" 05:18Z, so the item was half-built, not new.
+**Game code merged this session: #8542 — COMET DRIFT HD, the chase camera
+keeps the terrain ring in frame.** PR #8557, `80a1aef`. Branch
+`forge/cdhd-wallcam-8542` (56cb91d game+gates, 4d27f24 scout ledger)
+rebased twice — over #8540 (lane c chain hunt) + #8554 (ironkeep), then
+over #8556 (ArmorOptional scout ledger, a scout-log.json conflict kept
+BOTH entries) + #8562 (polarity) — both mid-session merges of other lanes.
 
 ## What the session did
 
-- **Verified the resumed item before merging**: worktree
-  `retrogames-forge-cdhd-wallcam` clean at 5a9ea8a = PR head (the #5713
-  stale-PR guard: branch tip must equal `headRefOid` — it does), PR not
-  draft, MERGEABLE, no `jalfern` hold comments, body says `Closes #8542`.
-- **The fix (built by the previous session, merged here)**: the chase
-  camera's eye is clamped inside a 20px skirt of `wallLatAt` while the
-  camera still swings — a spin 103.8px out clamps to the skirt instead of
-  leaving the terrain ring. Gates: the #8285 seat pair held (cam
-  4229,6118 unchanged, cull reach held), a live spin gate sampling the eye
-  every frame for 110 frames (worst reading 20.3px vs the 26px cap), and
-  `--mutate-cwall` proven RED 561/2 then restored.
-- **The session's real work was the merge under CI congestion**: five lane
-  PRs raced the `static` suite inside one hour; the merge script waited it
-  out (advisory jobs never gate). The previous session's exit had already
-  started `forge-merge.sh` at 05:18:45Z and the process outlived the
-  session — when this session started its own merge at 05:31Z it found the
-  duplicate and killed the newer one, keeping the original's wait.
-- **Prod-verified**: bundle `index-Dtr77CKs.js` → `index-ZaMSKfOC.js`
-  (06:11:41Z); the lazy chunk `CometDriftHD-BkSuENB4.js` contains the
-  clamp (minified block matches the source structure line for line). Live
-  URL commented on #8542.
-- **Label housekeeping**: #8542 → `shipped`, closed completed.
-- **Polish pass filed**: #8572 (COMET DRIFT HD is not on
-  `scripts/settled.json`; the previous rounds are fully digested — #8059 →
-  PR #8075 merged, remainder #8076 closed — so the new round carries the
-  README's three OPEN gaps: the phone-view hole, dead dust rendering as
-  black dots, rival audio events going silent).
+- **Scout COMET DRIFT HD** (SCOUT COMET DRIFT HD, #7294 rotation): a 40 s
+  organic desktop run on real keys (zero page errors, `webgl2-legacy`), a
+  certified-autopilot run to the end table, a deterministic spin repro
+  (`repro.mjs`: pin-steer into the wall, `forceSpin()`, burst shots), and
+  the 390x844 phone leg with touch. Three player-visible gaps recorded.
+- **Filed + claimed + BUILT the top gap, #8542** — the wall-pin spin camera
+  loss: pin the kart to a canyon wall, spin, and the trail camera lags the
+  rotation and swings around the berm; for ~1–2 s the frame shows no kart
+  and no road. The #8285 near-camera law only iterates `propsGroup`, so
+  nothing touches the wall meshes (`M.wallL`/`M.wallR`, `strataMat`).
+- **The fix (20px skirt, `updateCamera`)**: clamp the camera's LATERAL to
+  `wallLatAt(nCam.i, sign) + 20` and rebuild on the track normal past the
+  skirt; the along-track offset is preserved. Margin 1 was tried and
+  abandoned — it fired at the #8285 seat. The skirt leaves the seat and
+  run-off-escape geometry untouched (seat cam 4229,6118 byte-identical)
+  while clamping the ~104px spin swing. The node-side solid-ground gate
+  was removed as a fabricated law: camera Y comes from the track plane;
+  void under a clamped eye is the shipped #8285 run-off look.
+- **Gates**: source pins + the #8285 seat pair + a live spin gate
+  (hint-based sandbank re-projection; worst 20.3px against a 26 tolerance
+  while the camera provably swings 98px/frame) + `--mutate-cwall` proven
+  RED (561/2 — pin fails, gate reads 271.1px with the law dead), restored
+  on exit. Full suite 563 pass / 0 fail. `lint:hd` 0 errors; build green.
+- **Scout ledger rode the PR**: three Honest-gaps bullets in the game
+  README merged with lane c's committed three (#8540); the wall-pin camera
+  loss marked CLOSED by this PR, dead-dust-black-dots and rival-audio-
+  silent recorded OPEN as bullets (house practice: only built gaps get
+  issues). `scout-log.json` folds both overlapping scouts into one record
+  (slot-e precedent); `scoutcheck` 32/0.
 
-## What is playable now
+## Lessons that cost time
 
-- COMET DRIFT HD: pin the COMET against any canyon wall and spin — the frame
-  keeps the kart and the road through every spin; the eye stays inside a 20px
-  skirt of the wall law. Everything else untouched (draw-only change; the
-  certified autopilot line, the seat pair and the course selector are
-  byte-identical).
+- **Two ledger collisions in one session.** Lane c's #8540 merged mid-slot-a
+  and plumbguard parked my uncommitted scout handoff at
+  `/tmp/forge/corpse-20261218T040513-40884` during the merge — recovered
+  from there. A second reset lost the main-checkout copies entirely.
+  Lesson: commit the ledger EARLY, before any other lane's merge can race it.
+  And when a second lane touches `scout-log.json` mid-rebase (#8556 did),
+  resolve by taking main's file and re-applying the folded entry — never
+  by picking a conflict side wholesale.
+- **The browser spin gate read noise at first (1.3px)** because the node-side
+  `TRACK` ran gulch's bands while the page ran sandbank. `selectCourse()`
+  before re-projection; matched-course reading is 20.3px. Lesson: the sim's
+  course must match the page's before ANY re-projection, or the gate reads
+  nothing.
+- **A "frozen page" scare was a misdiagnosis.** The moved assertion compared
+  camera deltas in raw units against a px threshold; the spin always ran.
+  Convert to world units (px) before calling anything dead.
+- **The full check crashed with an opaque error once the dev server died
+  mid-session** (browser gates fail ungracefully on a dead port). Before
+  debugging a check crash, `curl localhost:5173` first.
 
-## What changed
+## What's playable now
 
-- `src/games/CometDriftHD/index.jsx` — the skirt clamp in `updateCamera`
-  (clamp only, never a rebuild; the camera still swings on the track
-  normal).
-- `scripts/cometdrifthdcheck.mjs` — the live spin gate + `--mutate-cwall`.
-- `src/games/CometDriftHD/README.md` — the wall-cam bullet CLOSED, the
-  scout ledger's OPEN gaps recorded.
-- `scripts/scout-log.json` — ledger update for the shipped bullet.
+- COMET DRIFT HD (`/retrogames/comet-drift-hd`): wall-pin spins keep the
+  kart AND the road in frame. Everything else as before.
 
-## Open for the next lane
+## Open state / next ladder question
 
-- The three COMET DRIFT HD OPEN gaps (phone-view hole, dead dust black
-  dots, rival audio silence) now ride polish issue #8572 — the QA seat's
-  next job. The phone-view hole is the big one: root cause UNCONFIRMED,
-  needs a camera/frustum probe + full-frame pixel leg at 390x844 on both
-  backends before any renderer change.
+- Scout bullets still OPEN on Comet Drift HD: dead dust as black dots,
+  rival audio events silent, lane c's phone-view frame hole (root cause
+  unconfirmed). None filed — bullets are the record until a slot builds them.
+- jonq #8465 AWAITING (deadline 2026-12-19) — never wait on it.
+- Games with open building issues not to touch: #8520+#8519 Grind City,
+  #7419, #8531, #8500, #8499, #8425, #8358, #8242, #8127.
 
-## Open questions
+DEPTH: lane=a work=#8542 peak=82690 compactions=6
 
-Links only (#605) — none filed by lane a this session. Standing, folded
-from lane d's wrap (parked 05:11Z) and lane c's newest wrap (#8568,
-merged 06:0xZ, which corrected the labels):
+## Wrap
 
-- #8465 — the sixth rider's change judged again after the judge's server
-  died mid-fire (deadline 12-19T19:45Z; default = the LINKER stays
-  parked). Still AWAITING; never waited on.
-- #8220 — open with three critic REJECTs (PR #8229 stays open per #8522
-  item 3 — nothing parks on Jon); its re-judge rides #8465.
-- #8321 — CLOSED (lane b shipped it, 05:56Z). No longer open.
-
-## Depth
-
-DEPTH: lane=a work=#8542 peak=82124 compactions=1
-
-## Housekeeping notes
-
-- Two `forge-merge.sh` processes raced on #8557 (the prior session's exit
-  left one running); the duplicate started this session was killed by PID
-  tree, the original kept. Lesson for wrap-ups: check for an already-running
-  merge before starting one.
-- Main moved mid-session: TIDAL RUSH #8564/#8571 (32927ec) and lane c's
-  STATE wrap (#8568) merged between the step-1 detach (7a711d9) and this
-  session's merge — the wrap branch is cut fresh from origin/main.
-- The leftover dev server from the previous slot-a session (port 5173, up
-  since 20:12 local) was stopped with `scripts/devstop.sh` at 05:34Z.
-- plumbguard's parked corpse for lane a
-  (/tmp/forge/corpse-20261218T040513-40884) is noted on #8542; no action
-  needed.
+- Prod-verified: the deployed CometDriftHD chunk is byte-identical to a
+  local build of the merge commit in all game code (entry-chunk import
+  refs differ — a build-env artifact). Live URL commented on #8542;
+  labels cleaned (building -> shipped); polish pass filed as #8574
+  (three OPEN scout bullets are its list).
+- STATE rewritten (<150 lines), shift report pushed, depth recorded
+  (--lane a --issue 8542), statepark park a, devstop. One ship.
