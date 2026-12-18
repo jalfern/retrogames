@@ -636,6 +636,27 @@ const Bob = () => {
                 // wet cave it is the one enemy that keeps its full patrol.
                 const stepF = Math.floor(gs.tick / 6 + e.id) % 2
                 const bobY = Math.sin(gs.tick / 6 + e.id) * 0.6
+                // #8737 audit: the wet-cave twist has to read without the
+                // README. In the shallows the gouyu keeps its full 0.55
+                // patrol while every other walker snails to 0.3 — but a
+                // still frame only shows "shell-less", not "doesn't slow".
+                // The wake shimmer is the honest motion tell: cut streaks
+                // trailing past the fin tip and a foam flick kicked up
+                // behind the back — the water the snails snag on that this
+                // one slices. Draw-only; the law never moves. Streaks ride
+                // beyond dx 12 (the fin reaches e.x±12) so the fish's own
+                // body never paints over them.
+                if (gs.lv.water && e.y + 8 > H - CELL) {
+                    const wk = (gs.tick >> 2) % 4
+                    ctx.fillStyle = '#e8f8ff'
+                    ctx.globalAlpha = 0.85
+                    ctx.fillRect(e.x - e.dir * (14 + wk), e.y + 4.6, 4.5, 1.3)
+                    ctx.globalAlpha = 0.75
+                    ctx.fillRect(e.x - e.dir * (19 + ((wk + 2) % 4)), e.y + 1.6, 3, 1.1)
+                    ctx.globalAlpha = 0.8
+                    ctx.fillRect(e.x - e.dir * (9 + wk), e.y - 4.4 - (wk % 2), 1.4, 1.4)
+                    ctx.globalAlpha = 1
+                }
                 ctx.fillStyle = '#0e4a44'
                 ctx.beginPath()
                 ctx.moveTo(e.x - e.dir * 6, e.y + 1 + bobY * 0.4)
