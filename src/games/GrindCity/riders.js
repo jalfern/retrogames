@@ -35,6 +35,19 @@
 // adds speed: the rung kick stays the game's only exit kick. Same law as the
 // ceiling: the factor is a REFUSAL, never a wink unit — the stance grants
 // nothing of its own, and a bare rig rides zero under the Linker too.
+//
+// #8764 — the roster grows to seven: THE BUFFER's sig is `biteKeep` — the
+// bite REFUSES its own loss. Every latch prices the kept share on the
+// slice-140/141/142 curve (steelToll → STOMP_KEEP, the compress window);
+// the BUFFER's one factor refuses half of whatever loss is left (the factor
+// is the share that SURVIVES — the Linker's shape spoken at the steel). The
+// trade law holds across seven: `{ pop 1, roll 1.15, land 0.85 }` — the
+// roster's unused one-up-one-down shape (momentum above, landings rougher).
+// Refusal only, never a gift: the kept share stays < 1 on every steel, exit
+// speed never exceeds entry, the curve's own literals and the `sq` wire never
+// move, and a rig without the key reads 1 — the six existing personas' bites,
+// every pinned attract line and every frozen stream read the share they always
+// did, bit for bit. SAVE stays the helmet law: the stance never touches it.
 
 /** The roster. `k` is the stance multiplier per wink channel; `sig` (optional)
  *  is the signature verb's own field. Order is shelf order (THE LOCAL first —
@@ -46,6 +59,7 @@ export const RIDERS = [
     { id: 'grinder', name: 'THE GRINDER', tag: 'land soft, ride long', k: { pop: 1, roll: 0.9, land: 1.5 } },
     { id: 'pivot', name: 'THE PIVOT', tag: 'the ladder never ends', k: { pop: 0.85, roll: 1, land: 1.15 }, sig: { manualMax: 1080 } },
     { id: 'linker', name: 'THE LINKER', tag: 'the line never dies', k: { pop: 1.15, roll: 1, land: 0.85 }, sig: { manualKeep: 0.35 } },
+    { id: 'buffer', name: 'THE BUFFER', tag: 'the steel never keeps it', k: { pop: 1, roll: 1.15, land: 0.85 }, sig: { biteKeep: 0.5 } },
 ]
 
 export const RIDER_IDS = RIDERS.map((r) => r.id)
@@ -78,6 +92,7 @@ export function applyRider(rig, id) {
     }
     if (Number.isFinite(r.sig?.manualMax) && r.sig.manualMax > 0) out.ladderMax = r.sig.manualMax
     if (Number.isFinite(r.sig?.manualKeep) && r.sig.manualKeep > 0) out.manualKeep = r.sig.manualKeep
+    if (Number.isFinite(r.sig?.biteKeep) && r.sig.biteKeep > 0) out.biteKeep = r.sig.biteKeep
     return out
 }
 
