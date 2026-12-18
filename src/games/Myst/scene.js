@@ -583,6 +583,15 @@ function lantern(group, x, y, z) {
   const lamp = mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xff9a40, emissiveIntensity: 1.4, transparent: true, opacity: 0.92 }), x, y + 1.8, z, group)
   lamp.userData.flicker = true
   lamp.userData.noPick = true
+  // #8687 item 1 — the lantern glowed but lit nothing: an emissive box with
+  // no light behind it, so the dock, terrace and stair foot stayed dusk-flat
+  // no matter how the glass guttered. The wash rides inside the glass as a
+  // child PointLight — the anim law drives child lights with the glass's own
+  // k, so the plank or stone under every lantern breathes with it. One warm
+  // light source carries the frame (the look page's line).
+  const wash = new THREE.PointLight(0xff9a40, 22, 16, 2)
+  wash.userData.washBase = 22
+  lamp.add(wash)
 }
 
 // #838 item 13 — the forge's own lamp, seated on the view's furnace seat.
@@ -1019,12 +1028,26 @@ const BUILDERS = {
     }
     palm.position.set(-7.5, 8.6, 4.5)
     g.add(palm)
+    // #8687 item 3 — the palm's witness: the illusion sits inside the left
+    // cliff, out of the arrival frame, so the spot's promise ("the palm
+    // flickers") had no picture behind it. The cliff face the trunk hides
+    // behind now carries a cold-green shimmer on the fronds' own 3.7 Hz
+    // beat — barely there, but the frame can see it.
+    const tell = mesh(new THREE.PlaneGeometry(3, 4.5), new THREE.MeshBasicMaterial({ color: 0x7fb083, transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), -5.42, 7, 7.3, g)
+    tell.rotation.y = Math.PI / 2 + 0.15
+    tell.userData.shimmer = windPhase(-7.5, 4.5)
+    tell.userData.noPick = true
     lantern(g, -1.9, 7.325, 10.0)
     // #8681 — the bay ring wheels the threshold too: three gulls over the
     // stairway's sky, the same isle.js law the other four island poses wear.
     isleGullBirds(g, 'landing', [0, 9.5, 3])
     barrel(g, -1.7, 7.1, 14.6, 0.6); crate(g, 1.7, 7.0, 14.2, 0.8, 0.7)
     tuft(g, -8, 13.1, 5.5, 1.2, 0x3f6b34, 0.09); tuft(g, 8.2, 13.1, 6.5, 1, 0x3f6b34, 0.085); tuft(g, 6.2, 9.4, 12.5, 0.9, 0x3f6b34, 0.1)
+    // #8687 item 4 — the wind under the player's hand: two of the three
+    // sway tufts sat on cliff tops outside the frame; the deck's far lip —
+    // the one surface the eye rests on, right under the stair-foot lantern —
+    // now carries the breeze too.
+    tuft(g, -2.2, 6.7, 11, 0.95, 0x3f6b34, 0.11); tuft(g, 2.2, 6.7, 11, 0.85, 0x3f6b34, 0.1)
     boulder(g, TX.stoneD, 11.5, 12.6, 11, 1.1, 0.4)
   },
   stairTop(g) {
@@ -1957,12 +1980,21 @@ export function buildWorld(ids) {
       if (o.userData.mech) mech.push({ kind: o.userData.mech, o, x0: o.position.x, y0: o.position.y, z0: o.position.z })
       if (o.userData.spin) anim.push({ o, f: (t) => { o.rotation.z = t * o.userData.spin } })
       if (o.userData.spinY) anim.push({ o, f: (t) => { o.rotation.y = t * o.userData.spinY } })
-      if (o.userData.flicker) anim.push({ o, f: (t) => { o.material && (o.material.opacity = 0.55 + 0.4 * Math.abs(Math.sin(t * 3.7))) ; if (!o.material) o.intensity = 6 + 4 * Math.sin(t * 9.1) + 2 * Math.sin(t * 23.3) } })
+      // #8687 item 1 — the flicker law carries child lights: the lantern's
+      // warm wash rides the glass's own k (one beat, one source), so the
+      // surface under every lantern breathes with it. A light tagged flicker
+      // itself (no material) still takes the harsh law at the isLight branch.
+      if (o.userData.flicker) anim.push({ o, f: (t) => { const k = 0.55 + 0.4 * Math.abs(Math.sin(t * 3.7)); o.material && (o.material.opacity = k); for (const c of o.children) if (c.isLight) c.intensity = (c.userData.washBase ?? 1) * k } })
       // #8681 — the wind reaches the frame: tagged crowns and tufts lean on
       // their own hashed beat under a slow gust envelope (the island's
       // threshold used to be a dead photograph — trees still while the wind
       // ambience played).
       if (o.userData.sway) anim.push({ o, f: (t) => { const s = o.userData.sway; o.rotation.z = s.base + s.amp * (0.6 + 0.4 * Math.sin(t * 0.37 + s.ph)) * Math.sin(t * s.hz + s.ph) } })
+      // #8687 item 3 — the palm's witness: the illusion hides inside the left
+      // cliff, out of the arrival frame, so the cliff face the trunk hides
+      // behind shimmers on the fronds' own 3.7 Hz beat — cold green, barely
+      // there, the tell the frame can see when the spot promises the flicker.
+      if (o.userData.shimmer != null) anim.push({ o, f: (t) => { o.material.opacity = 0.03 + 0.09 * Math.abs(Math.sin(t * 3.7 + o.userData.shimmer)) } })
       if (o.isLight && o.userData.flicker) anim.push({ o, f: (t) => { o.intensity = 6 + 4 * Math.sin(t * 9.1) + 2 * Math.sin(t * 23.3) } })
       if (o.userData.fall) anim.push({ o, f: (t) => { if (o.material.map) { o.material.map.offset.y = (t * 0.8) % 1 } } })
       if (o.userData.twinkle) anim.push({ o, f: (t) => { o.material.size = 0.1 + 0.06 * Math.sin(t * 2.1) } })
