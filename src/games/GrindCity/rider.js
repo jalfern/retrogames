@@ -728,26 +728,54 @@ export function buildBoardShape(rig, shape, first) {
         const plate = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.006, 0.135), mats.truck || (mats.truck = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.7, roughness: 0.35 })))
         plate.position.set(sx * B.truckX, -B.thick / 2 - 0.003, 0)
         plate.castShadow = true
+        plate.name = 'baseplate'
         pivot.add(plate)
-        const kingpin = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.028, 8), mats.truck)
-        kingpin.position.set(sx * (B.truckX - 0.022), -B.thick / 2 - 0.016, 0)
-        kingpin.rotation.z = sx * 0.5
+        // #8726 stage 2 — the truck stops being toy parts. The old kingpin was
+        // a stub floating 41 mm above the hanger, so at the push-stroke angle
+        // the whole axle assembly hung in air: a cast neck now bridges plate
+        // and axle (the hanger's centre body), the kingpin runs through the
+        // neck at its real lean with a hex nut under it, the axle tube reaches
+        // past the urethane for hex axle nuts, and bearing shields close the
+        // inboard wheel faces. Proportions stay on the rung's own numbers —
+        // the neck spans plate-bottom to tube-top, the nut sits on the
+        // kingpin's low end, the nuts thread on past the wheel faces.
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.019, 0.072, 10), mats.truck)
+        neck.position.set(sx * B.truckX, -B.thick / 2 - 0.039, 0)
+        neck.name = 'hangar-neck'
+        pivot.add(neck)
+        const kingpin = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.082, 8), mats.truck)
+        kingpin.position.set(sx * B.truckX, -B.thick / 2 - 0.039, 0)
+        kingpin.rotation.z = sx * 0.35
+        kingpin.name = 'kingpin'
         pivot.add(kingpin)
-        const hangar = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.185, 10), mats.truck)
+        const knut = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.009, 6), mats.truck)
+        knut.position.set(sx * (B.truckX + 0.0141), -B.thick / 2 - 0.0775, 0)
+        knut.rotation.z = sx * 0.35
+        knut.name = 'kingpin-nut'
+        pivot.add(knut)
+        const hangar = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.235, 10), mats.truck)
         hangar.rotation.x = Math.PI / 2
         hangar.position.set(sx * B.truckX, wheelY, 0)
+        hangar.name = 'axle'
         pivot.add(hangar)
         for (const sz of [-1, 1]) {
             const w = new THREE.Mesh(new THREE.CylinderGeometry(B.wheelR, B.wheelR, BOARD.wheelW, 16), mats.wheel)
             w.rotation.x = Math.PI / 2                    // spin contract: rotation.y = roll (art.js poseSkater)
             w.position.set(sx * B.truckX, wheelY, sz * BOARD.axleZ)
             w.castShadow = true
+            w.name = 'wheel'
             pivot.add(w)
             wheelGroup.push(w)
-            const cap = new THREE.Mesh(new THREE.CylinderGeometry(B.wheelR * 0.32, B.wheelR * 0.32, BOARD.wheelW + 0.004, 8), mats.truck)
-            cap.rotation.x = Math.PI / 2
-            cap.position.copy(w.position)
-            pivot.add(cap)
+            const shield = new THREE.Mesh(new THREE.CylinderGeometry(B.wheelR * 0.55, B.wheelR * 0.55, 0.003, 12), mats.truck)
+            shield.rotation.x = Math.PI / 2
+            shield.position.set(sx * B.truckX, wheelY, sz * (BOARD.axleZ - BOARD.wheelW / 2 - 0.0015))
+            shield.name = 'bearing-shield'
+            pivot.add(shield)
+            const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.008, 6), mats.truck)
+            nut.rotation.x = Math.PI / 2
+            nut.position.set(sx * B.truckX, wheelY, sz * (BOARD.axleZ + BOARD.wheelW / 2 + 0.004))
+            nut.name = 'axle-nut'
+            pivot.add(nut)
         }
     }
     for (const w of wheelGroup) rig.wheels.push(w)
