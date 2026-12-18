@@ -33,7 +33,7 @@ page.on('console', m => { if (m.type() === 'error' && !relayNoise(m.text(), m.lo
 
 const P = () => page.evaluate(() => {
     const q = window.__ssxTest.probe()
-    return { tick: q.tick, phase: q.phase, end: q.end, p: q.p, fps: window.__ssxTest.fps() }
+    return { screen: q.screen, mode: q.mode, tick: q.tick, phase: q.phase, end: q.end, p: q.p, fps: window.__ssxTest.fps() }
 })
 const wait = ms => page.waitForTimeout(ms)
 const grounded = async () => { for (let i = 0; i < 25; i++) { if (!(await P()).p.air) return true; await wait(80) } return !(await P()).p.air }
@@ -59,15 +59,31 @@ r.check('DEV hook exists', true)
         grew > 40 && a1.fps >= 8, `tick ${a0.tick}->${a1.tick} (+${grew}) fps=${a1.fps} phase=${a1.phase}`)
 }
 
-// ---- 2. a real key engages the run (countdown lifts, the sim keeps advancing) ----
+// ---- 2. real keys engage the run (#8002: attract → select → confirm → hill) ----
 {
+    // #8002 item 4: every start rides through the character select — the
+    // ArrowRight that once dropped straight onto the hill now opens the pick.
+    let sel = null
     await page.keyboard.press('ArrowRight')
+    for (let i = 0; i < 60; i++) { const s = await P(); if (s.screen === 'select') { sel = s; break } await wait(100) }
+    r.check('a real key opens the character select (#8002 item 4)', !!sel, sel ? '' : `screen=${(await P()).screen}`)
+    // Space confirms the pick. The lock gate refuses a locked seat (the ladder
+    // is real, #8002 item 4 stage 2), so walk the roster until one confirms —
+    // the starters ride from the first boot, so this lands within three taps.
+    let confirmed = false
+    for (let i = 0; i < 6 && !confirmed; i++) {
+        await page.keyboard.press('Space')
+        for (let j = 0; j < 20; j++) { if ((await P()).screen === 'play') { confirmed = true; break } await wait(100) }
+        if (!confirmed) await page.keyboard.press('ArrowRight')
+    }
+    // #8002 item 5: the session's first race opens on the warmup slope; its
+    // WARMUP COMPLETE beat chains heat 1 off automatically — wait out both.
     let run = null
-    for (let i = 0; i < 120; i++) { const s = await P(); if (s.phase === 'run') { run = s; break } await wait(100) }
+    for (let i = 0; i < 1200; i++) { const s = await P(); if (s.screen === 'play' && s.mode === 'race' && s.phase === 'run') { run = s; break } await wait(100) }
     await wait(300)
     const s = await P()
     r.check('a real key engages the run (phase run, tick still advancing)',
-        !!run && s.tick > run.tick, `phase=${s.phase} tick ${run ? run.tick : '?'}->${s.tick}`)
+        !!run && s.tick > run.tick, `confirmed=${confirmed} screen=${s.screen} mode=${s.mode} phase=${s.phase} tick ${run ? run.tick : '?'}->${s.tick}`)
 }
 
 // ---- 3. real steering is the #791 analog press law: held ramps, release relaxes ----
@@ -130,7 +146,9 @@ r.check('DEV hook exists', true)
     }
     r.check('a real Space ollie + KeyX grab banks points (the trick economy)',
         !!(g && g.air && g.named && g.banked),
-        g ? `air=${g.air} named=${g.named} score ${g.before.score}->${g.after.score} tricks ${g.before.tricks}->${g.after.tricks}` : 'no air')
+        g && g.before && g.after
+            ? `air=${g.air} named=${g.named} score ${g.before.score}->${g.after.score} tricks ${g.before.tricks}->${g.after.tricks}`
+            : g ? `air=${g.air} named=${g.named} — no air on any attempt` : 'no air')
 }
 
 // ---- 6. a real KeyZ flip turns the flip ledger mid-air ----

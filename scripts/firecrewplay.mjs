@@ -5,7 +5,15 @@
 import { launch, opt, throttleCPU } from './lib/harness.mjs'
 
 const PORT = process.env.DEV_PORT || 5173
-const BASE = `http://localhost:${PORT}/retrogames/fire-crew`
+// #7491: the relay probe is gated to readable origins, so a localhost page no
+// longer probes the session store on its own — and with no probe the consent
+// gate never mounts (planGate: no sessions ⇒ no ask), which silently voids the
+// gate leg below. This check opts the probe back in with ?store= pointed at the
+// production host, which a page.route stub intercepts (the feedbackplay
+// pattern): the real probe → /status → gate chain runs end to end, and the
+// decline path — what the legs prove — is untouched.
+const RELAY_HOST = 'retrogames.jalfern.workers.dev'
+const BASE = `http://localhost:${PORT}/retrogames/fire-crew?store=https://${RELAY_HOST}`
 // `--throttle 8` reproduces a GitHub runner on a laptop (#1744 pattern); the
 // gates here are tick-pinned, so throttling tests patience, never semantics.
 const THROTTLE = +opt(process.argv, '--throttle', 0)
@@ -17,6 +25,15 @@ const page = await browser.newPage()
 if (THROTTLE) await throttleCPU(page, THROTTLE)
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
+// relay stub (#7491): /status advertises a live store so the consent gate
+// mounts; everything else 404s (a declined run never uploads).
+await page.route((u) => u.hostname === RELAY_HOST, async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/status') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, service: 'relay-stub', feedback: false, jonKey: false, writeKey: false, sessions: true }) })
+    }
+    return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' })
+})
 await page.goto(BASE, { waitUntil: 'domcontentloaded' })
 await page.waitForFunction(() => window.__game && window.__game.meta.id === 'fire-crew', { timeout: 25000 })
 ok(true, 'boot: __game exposed, no wait timeout')
