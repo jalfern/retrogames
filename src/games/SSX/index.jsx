@@ -853,6 +853,9 @@ const SSXGame = () => {
                             .sort((a, b) => b.s - a.s || a.id - b.id)
                         setHeatEndUi({
                             heat: g.heat, place: g.lastHeatPlace,
+                            // #8650: the ride clock the player just banked —
+                            // the interlude names the time, not just the place.
+                            t: g.riders[0].finishT,
                             rows: g.riders
                                 .map((r) => {
                                     const i = dnf.indexOf(r)
@@ -914,6 +917,9 @@ const SSXGame = () => {
                         : g.riders.map((r) => ({ name: r.name, pts: g.standings[r.id], you: r.isP, color: r.color }))
                             .sort((a, b) => b.pts - a.pts),
                     heats: heatsRow,
+                    // #8650: dense per-heat books (null = a heat the player
+                    // never crossed) so the sheet can render a dash per DNF.
+                    heatTimes: Array.from({ length: HEATS }, (_, i) => g.heatTimes?.[i] ?? null),
                 })
                 overAt = performance.now()
                 setMode('over')
@@ -2062,7 +2068,7 @@ const SSXGame = () => {
                     <div data-heatend="1" className="absolute inset-0 flex items-center justify-center">
                         <div className="bg-black/75 border border-cyan-300/40 rounded-lg px-6 py-4 text-center font-mono text-cyan-50 min-w-64">
                             <div className="text-[10px] tracking-[0.3em] text-cyan-300/80 mb-1">HEAT {heatEndUi.heat + 1}/{HEATS} — STANDINGS</div>
-                            <div className="text-sm font-bold text-yellow-300 mb-2">YOU FINISHED P{heatEndUi.place} · +{PLACE_PTS[Math.min(5, heatEndUi.place - 1)]} PTS</div>
+                            <div className="text-sm font-bold text-yellow-300 mb-2">YOU FINISHED P{heatEndUi.place} · +{PLACE_PTS[Math.min(5, heatEndUi.place - 1)]} PTS · {fmtTime(heatEndUi.t / 60)}</div>
                             {heatEndUi.rows.map((row, i) => (
                                 <div key={row.name} className={`flex items-baseline gap-2 text-xs leading-5 ${row.you ? 'text-yellow-300 font-bold' : 'text-cyan-100'}`}>
                                     <span className="w-5 text-right opacity-60">P{i + 1}</span>
@@ -2243,6 +2249,11 @@ const SSXGame = () => {
                             {result.heats && result.heats.length > 0 && (
                                 <div className="mt-1 pt-1 border-t border-cyan-300/20 text-[10px] tracking-widest opacity-70 text-center">
                                     EACH HEAT {result.heats.map((pl) => `P${pl}`).join(' · ')}
+                                </div>
+                            )}
+                            {result.heatTimes && result.heatTimes.some((t) => t != null) && (
+                                <div className="text-[10px] tracking-widest opacity-70 text-center">
+                                    HEAT TIMES {result.heatTimes.map((t) => (t == null ? '—' : fmtTime(t / 60))).join(' · ')}
                                 </div>
                             )}
                         </div>

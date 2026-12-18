@@ -571,6 +571,22 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         && g.riders[2].place === 3 && g.riders[5].place === 6)
     ok('#7764 finishers keep their line books', g.standings[1] === PLACE_PTS[0] && g.riders[1].place === 1)
 }
+{ // #8650 unit: the time book mirrors the place book — per heat, player-only
+    const g = makeGame('race'); run(g, 181); clear(g)
+    let finishS = g.course.finish * DS
+    g.riders[0].s = finishS + 1; step(g, {})
+    ok('#8650 the heat books its time at the line', g.phase === 'heatEnd' && g.heatTimes[0] === g.riders[0].finishT && g.heatTimes[0] > 0)
+    ok('#8650 the field books no times', g.heatTimes.filter((t) => t != null).length === 1)
+    g.phase = 'heatEnd'; g.heatT = 340; step(g, {})
+    ok('#8650 the next heat opens with no time of its own', g.heat === 1 && g.heatTimes[1] === undefined)
+    run(g, 181); clear(g)
+    finishS = g.course.finish * DS
+    g.riders[0].s = finishS + 1; step(g, {})
+    ok('#8650 heat 2 books its own time', g.heatTimes[1] === g.riders[0].finishT && g.heatTimes[0] !== undefined)
+    const jsx = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#8650 the interlude names the heat time', jsx.includes('heatEndUi.t / 60'))
+    ok('#8650 the end sheet names the heat times', jsx.includes('HEAT TIMES'))
+}
 { // #7764: a classified rider crossing during the pause does not double-book
     const g = makeGame('race'); run(g, 181); clear(g)
     const finishS = g.course.finish * DS
