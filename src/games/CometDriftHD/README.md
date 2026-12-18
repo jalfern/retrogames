@@ -582,6 +582,24 @@ brain gate). See the GP README for the full seat design and mutant history.
   wide aspect shows more of it. The behind-crest lift is the candidate fix
   — unproven here, and a renderer/camera change waits on the real-device
   pass this bullet has always asked for.
+  **Disproof record (slot e, 2026-12-18, #8624):** the behind-crest
+  candidate is disproven by real geometry — no renderer line was written.
+  67,600 seat evaluations (every 2nd point of all four courses × seat
+  laterals −150..+150px × camA lag 0..±0.5rad × dip-sunk eye 2.10u) found
+  ZERO states where the road/kerb ground under the camera's own 273px
+  trail column rises above the eye line: the worst wide-scan margin sits
+  0.53u SHORT of burial (corkscomb kerb), and `liftAt`'s 0.4-eased
+  hSm/rSm track the ground without ever undershooting it, so no transient
+  state rescues the mechanism (the point spacing, 25.2px, also means the
+  forward crest scan already covers ~759px of arc — no coverage hole).
+  A behind-crest lift law would never fire on any shipped course: dead
+  code plus a dead gate, so it is not shipped. The audit's 12-run
+  non-repro matrix is consistent with this — the BLACK reading is the
+  WebGPU-canvas-answers-black-to-drawImage spec behavior the phonecheck
+  keeps, and the landscape burial has no geometric state that produces it.
+  The real-device pass above is the only remaining path to settle this
+  bullet; while #8624 waits on Jon for it, do not re-file or re-claim this
+  gap — the mechanical work is disproven, not undone.
 - **CLOSED (#8535, scout slot c 2026-12-17, #7294 rotation; shipped
   d4b8cf1/3e62719):** the rival chain hunt paid
   silently. The sim emits a `link` event for EVERY kart that re-seats
