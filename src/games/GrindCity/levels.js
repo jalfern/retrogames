@@ -281,11 +281,11 @@ export const STAGES = [
         name: 'THE COMMONS LINE',
         short: 'COMMONS',
         time: 45,
-        blurb: 'THE GREEN OPENS — flow the garden, double-deck the kicker, crown on old steel',
+        blurb: 'THE GREEN OPENS — flow the garden, triple the fakie, crown on old steel',
         objs: [
-            { id: 'rev3',   name: 'TRIPLE FLOW · 3 REVERTS',        short: 'REVERT ×3', pts: 1400 },
-            { id: 'mega2',  name: 'DOUBLE DECKER · 2 MEGA AIRS',    short: 'MEGA ×2',   pts: 1800 },
-            { id: 'grab2',  name: 'THE LONG RIDE WEST · 2 RAIL GRABS', short: 'GRAB ×2', pts: 2200 },
+            { id: 'rev3',    name: 'TRIPLE FLOW · 3 REVERTS',        short: 'REVERT ×3', pts: 1400 },
+            { id: 'switch3', name: 'FAKIE THE GREEN · 3 SWITCH TRICKS', short: 'SWITCH ×3', pts: 1800 },
+            { id: 'grab2',   name: 'THE LONG RIDE WEST · 2 RAIL GRABS', short: 'GRAB ×2', pts: 2200 },
         ],
     },
 ]

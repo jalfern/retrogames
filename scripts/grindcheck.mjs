@@ -4755,12 +4755,14 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // objectives reuse established ids (the OBJ_TARGETS table stays pinned —
     // no new gate ships with a new park), and with one card the card crowns
     // the branch (both prior branches' own first-card law). The first gate is
-    // commons-LOCAL (reverts on the garden's rims); the second is the kicker's
-    // step-off (mega airs over the garden); the crown is the longest commute
-    // in the ladder — west across every district to the plaza's steel.
+    // commons-LOCAL (reverts on the garden's rims); the second is the fakie
+    // flow (switch landings on the green's own flats — a counter, never a
+    // geography: MEGA is the plaza roof's verb, the quarry README already
+    // measured why a gentle wedge cannot pay it); the crown is the longest
+    // commute in the ladder — west across every district to the plaza's steel.
     ok('#8727 COMMONS branch law: the commons card binds the green grade, reuses the grammar\'s ids, and crowns its one-card branch',
         STAGES[10].park === 'the-commons' && STAGES[10].capstone === true &&
-        STAGES[10].objs.map(o => o.id).join(',') === 'rev3,mega2,grab2' &&
+        STAGES[10].objs.map(o => o.id).join(',') === 'rev3,switch3,grab2' &&
         LADDER[3].park === 'COMMONS' && LADDER[3].branch === 3 &&
         LADDER[3].cards.join(',') === '10' && LADDER[3].capstone === 10)
     ok('#3941 levels law: stage 0 IS slice 5\'s tour — the pins\' ground (names/shorts/pts unchanged)',
