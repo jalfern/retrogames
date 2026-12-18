@@ -1,5 +1,22 @@
 # BEEZEE — file boundaries, the rules that matter, and what it cost
 
+## Look page (ART.md Rule 1, #7548)
+
+- **Remember this:** kneeling in a summer meadow at knee height — flower rings
+  at eye level, wind pushing you off line, the hive rock behind you.
+- **Technique:** full 3D (Three.js, screen resolution), first-person cockpit:
+  fluttering wings + thorax rim parented to the camera; every texture a canvas.
+- **Palette and light:** meadow green with dry-gold patches; warm low sun raking
+  the field under a pastel sky; the UV flip repaints the sky violet and lights
+  the nectar rings — light is the game's clock (the day cycle drives the SUN bar).
+- **The one thing that gets real care:** the flower landing rings — cup heads,
+  nectar lights, UV-only radii — the target you read from a hundred metres out.
+- **Must not look like:** EMBERWOOD (top-down toy town) or GRIND CITY (urban
+  concrete): BEEZEE is a ground-level natural meadow, no structures but the hive
+  rock; green carries the frame, never grey.
+- **Ours:** our meadow, our bee, our hive; the named originals are feel
+  references, never model sheets.
+
 `/beezee` — first-person honeybee flier. Issue #81 (benzenwen): Magic Carpet
 meets Bug's Life.
 
