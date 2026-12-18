@@ -19,7 +19,7 @@ import WatchButton, { WatchToast, AttractWatchButton } from '../../components/Wa
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import {
     S, trackGeometryStats, buildKart, makePool, buildArch, buildTireBars, buildSceneryItem, buildMesas, buildHills, wallTopYAt, worldAnchor, courseFloorY,
-    loadBuggy, decorateBuggy, kartYaw, BUGGY_SCALE, elevAt, roadRollYAt, roadRollAt, buildDriver, spinBlurAt, landingSquash, makeStreakPool,
+    loadBuggy, decorateBuggy, kartYaw, BUGGY_SCALE, elevAt, roadRollYAt, roadRollAt, buildDriver, spinBlurAt, landingSquash, makeStreakPool, plateauYAt,
     applySkyDither, makeStarDefs, twinkle, makeBlobShadow, exhaustOutlets, BRAKE_IDLE, BRAKE_ON, STEER_MAX,
     hudScale, hudTop, tintFor, envWashFor, SKY_STOPS, refOverlayStats, attractLayout, attractSelectGeom, sunShadow, PILL_DOCK,
     buildKartGhost, GHOST, buildMesaShadows, MESA_SHADOW,
@@ -2481,6 +2481,26 @@ export default function CometDriftHD() {
                     if (!ch.visible) culled += 1
                 }
                 return { culled, props, cam: [Math.round(camera.position.x / S), Math.round(camera.position.z / S)] }
+            },
+            // #8572: the camera-seat probe the phone audit's buried-frame law
+            // reads. The eye's track-space column (nearest point, lateral,
+            // surface class), the road / plateau / wall-top heights under that
+            // column, and the live projection facts (aspect MUST equal the
+            // viewport's; fov carries the crest/dip punch). Pure read —
+            // nothing here moves the camera or the world.
+            cameraSeat: () => {
+                const P = g.karts[0]
+                const n = surfaceAt(camera.position.x / S, camera.position.z / S, P.hint)
+                return {
+                    pos: [camera.position.x, camera.position.y, camera.position.z],
+                    aspect: camera.aspect,
+                    fov: camera.fov,
+                    view: { w: cssW, h: cssH },
+                    nearest: { i: n.i, lat: Math.round(n.lat * 10) / 10, surf: n.surf },
+                    roadY: elevAt(n.i) + roadRollYAt(n.i, n.lat),
+                    plateauY: plateauYAt(n.i),
+                    wallTopY: wallTopYAt(n.i),
+                }
             },
             // #8285: seat the player kart in the run-off BESIDE a BIG
             // structure so the chase camera — which trails 273px behind the
