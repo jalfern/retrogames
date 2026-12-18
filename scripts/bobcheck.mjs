@@ -909,11 +909,18 @@ console.log('pilot')
     // #8614 then broke the zenchan wall: the ceiling climb's blind steer
     // re-jumped through a calm walker's band (the t3-ceiling caller now
     // prices the hop with climbFlightThreat and falls through to the priced
-    // pop rollout). The frontier is L25's clock now — blubba@11317 ×5, the
-    // escape cascade against the 8-enemy roster — and L22 pays one
+    // pop rollout). #8635 broke L25's clock: the floater posture's promise
+    // was cached {level, roster} with no expiry, so the hold outlived the
+    // 900-tick window it proved (the floater's x-center drifted 186 → 59 and
+    // c9's commit died with the phase) and the 1-column tolerance stranded
+    // the pilot 15 px from the only committing column — blubba@11317 ×5.
+    // The posture now re-scans when its window has run and holds only on the
+    // proven column. The frontier is L26 now — pulppul@439 ×6 (the run's
+    // first L26 attempts, the next law) — and L22 still pays one
     // perturbation death (tongling@3857, an ungated blind rise on the
-    // diverged trajectory) before clearing on retry.
-    ok(r.levelsCleared >= 24, 'the fall landing prices itself (#8253)', `cleared=${r.levelsCleared} — the L24 monsta@1233 family is behind the run (C2324), the wall is L25 (blubba@11317 — the escape cascade; #8614 broke the zenchan@2369 wall)`)
+    // diverged trajectory) before clearing on retry. >= 25 locks the new
+    // ceiling in: a run that stubs the posture expiry reverts to 24 clears.
+    ok(r.levelsCleared >= 25, 'the fall landing prices itself (#8253)', `cleared=${r.levelsCleared} — the L24 monsta@1233 family is behind the run (C2324), the wall is L26 (pulppul@439; #8635 broke L25's clock — the posture expires with the window it proved)`)
     // The clock prices waiting (#7607): the hold-out stall is tactic-6's
     // mechanism — the pilot shadows a walker's column while the fire window
     // never opens and the cave falls silent (the measured wall: L7 held the
