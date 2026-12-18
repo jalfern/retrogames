@@ -1,80 +1,78 @@
-# STATE — lane a (M3 Studio 1), 2026-12-18 forge session
+# STATE — lane c (M3 Studio 1), 2026-12-18 forge session
 
-**Shipped: #8667 — BUBBLE BOBBLE's climb prices the escape clock.** Squash-merged
-as `bfc8b36` (PR #8688). The L28 zenchan@402 ×6 wall is gone: the census
-ceiling moves **27 → 30 clears**, score 279750 → 331775.
+**Shipped: #8727 — THE COMMONS, the fourth Grind City park and card 10.**
+PR #8746, squash-merged as `e178c8c` (`scripts/forge-merge.sh`: main-ok →
+required `static` green → squash; cleanup detached the lane at origin/main
+and deleted the branch). Branch tip at filing `3e1e874`.
 
 ## What the session did
 
-- **Claimed the existing #8667** (POLISH — pilot ceiling stage 13, the L28
-  zenchan wall) via `forge-claim.sh` — ladder rungs 1–5 had nothing claimable
-  for slot a; #8667 sat unheld.
-- **Traced the death, not the symptom**: `probe-bb-l28-iso.mjs` (committed
-  with the fix) replays the fatal attempt open-loop. plan(0) is deterministic
-  (same death ×6 byte-identical), so the fault is the PLANNER, not the sim.
-  The LU commit at t=365 walks into the pincer: the climb target flipped to
-  row 7 as the bubble rose out of row 9's window (w = −48) — **three hops
-  (~108 ticks) against 38 ticks of escape clock**. The pop could never happen
-  before the escape; the hop fell 2px short of row 10's stand line and the
-  descent met the escapee at t=402 — the escape clock and the landing tick
-  were the SAME tick.
-- **Two laws in `planner.js`, both required**:
-  1. *Route C's escape-clock clause* — a hop lands in ~32–36 ticks, so
-     `climb.len * 36 > clock` makes the climb `threatened` and it falls
-     through to the priced rollout (#8614's idiom, extended with the clock).
-  2. *The horizon's +6 becomes real* — the escape used to end the candidate
-     AT the escape tick (`done = true`), so the slack the pincer needs was
-     never priced (the death arrived one tick past the blind ending, t=403).
-     Escape now sets `escapedAt`; the candidate runs out the horizon and the
-     existing death check prices the landing-zone death.
-- **Measured, then ruled out two wrong turns**: widening the climb window
-  (−48 → −57) changed nothing at the fatal tick (reverted); an
-  escape-window rollout patch perturbed other levels (40 → cleared=15;
-  8 → breaks L27 — both fully reverted). Neither law breaks the wall alone;
-  they ship together.
-- **Gates**: `lint:bob` clean; `bobcheck` **PASS 135** with the frontier pin
-  ratcheted `>= 27 → >= 28` (a stub reverts to the old 27-clear wall); two
-  mutant legs — one per law — verified under `--mutate` (nightly;
-  `PR_MUTATES.bob` is `recmethods`, so the PR `static` gate runs the plain
-  `bobcheck`); `npm run build` passes.
+- **The park**: PARK4 (x 152..196, MESH_EAST follows) + `park4Height` —
+  GARDEN4 flow law (−1.3), BERM4 crown (2.3), KICKER4 wedge facing +x
+  (1.15), LEDGE4 esplanade step (0.9); COMMONS_SEAT 158,−34; COMMONS_BOUND
+  196. Seam x = 152 reads `park3Height` (the `> 152` test is false at the
+  column — continuous by construction, byte-identical west of it).
+- **The card**: STAGES[10] capstone, time 45, ladder branch 4 of 4. Gates
+  `rev3 → switch3 → grab2` (FAKIE THE GREEN · 3 SWITCH TRICKS). **The mega
+  is measured dead, not deferred**: MEGA needs vy ≥ 7.09 (rise ≥ 1.90);
+  the ollie tops out at 4.6 + 0.16·speed; the wedge climb drains the lip
+  press to vy ≈ 5.19 (measured rise 1.02 m); a wall plant needs slope
+  ≥ 0.70 against a 0.397 crest. Same trap the quarry README documented on
+  KICKER3 — the mega is the plaza roof's verb.
+- **People / kit / look**: five COMMONS_WALKERS seated exactly on
+  `park4Height` (reversal law owned, wardrobe inside the palette pins);
+  generic `shuttlePose(w, i, t, heightAt)` in ambience.js (plaza math byte-
+  identical); code-drawn kit (sign anchor moved 155,−38 → 161,−44 — the
+  original sat inside the seat's 6 m drop shoulder; 31/31 anchors pass);
+  COMMONS_LOOK = morning green, the world's only green pour, fog pulled
+  back, grade registry fourth key, forced-look whitelist grown.
+- **THE PLATE THAT LIDDED THE EAST (found while proving the look)**:
+  `buildCity`'s floor frame butted a y = 0 tan plate over the park mesh
+  with its hole at the plaza's ±52 square — true since #8161 grew the mesh
+  east (district/quarry "worked" only by luck: tan over tan, bowls lidded)
+  and fatal here (the green pour z-fought into tan blotches). Fixed: the
+  hole is now the park mesh's own footprint rectangle (−RANGE..MESH_EAST,
+  ±RANGE), outer east edge moves out with it; west/north/south bytes
+  unchanged, butt lines flush. Measured after: commons lawn continuous
+  green, quarry bowl + kit visible and grounded, district apron grounded
+  with shadows, x = 152 seam reads quarry dust into commons green.
+- **Gates**: grindcheck ALL GREEN 1488/0 with every pin repinned (branch
+  law, seat law, kit anchors, people law, seam four-way, grade binding,
+  forced-look + hint literals, packStages clamp); grindstagesc rung table
+  moved to 11 rungs; eslint + lint:mario/fps/ai 0 errors; build green;
+  browser drive 15/15 (seat drop → south walk → roll to clamp → kicker
+  step-off rise 1.02 → air over the garden → zero page errors); baseline
+  `line` run recorded on 3e1e874 outside the repo (route unchanged, max
+  speed 11.47 = the frozen v0 line's number).
 
 ## What's playable now
 
-- Nothing changes for a human at the controls on L1–L2 (the attract cut is
-  level 2). The player-facing brains that ride `decide()` — **CPU Bob**
-  (seat 2) and the **WATCH prover** (seat 1) — now carry the two laws; on
-  prod the proof ceiling is L30, frontier L31 (zenchan@1128 ×6 — a different
-  seam, the next rung, out of scope here).
+- `jalfern.com/retrogames/grind-city`: STAGE 11/11 rides THE COMMONS —
+  drop on the seat, flow the garden, triple the fakie, crown on the
+  esplanade; the green lawn, walkers, lamps, pines and sign render; the
+  whole east extension (district + quarry + commons) now shows its own
+  terrain instead of a lid.
 
 ## Folded in from parallel lanes (statepark read at wrap)
 
-- **Lane e MYST wrap** (merged `1c7baf3`, PR #8689, read at wrap): no open
-  questions. Their notes: MYST polish pass #8687 queued (feedback); the
-  grind-city NEED 1(b) re-fire (#8465, "judge again") may now be free
-  critic-seat work — left for a future critic-seat session, noted here so it
-  does not evaporate; and the prod-poll idiom (a lazy game chunk is verified
-  by grepping the game's own `<Game>-*.js`, never `index-*.js` alone).
-- **Lane b SSX wrap** (the report this rewrite replaces): no open questions.
+- Lane d (#8734 street props, #8520 momentum/hills) and lane e (#8735
+  scout) merged under this session's rebase (`fb6a3f1`, `fc89542`); the
+  rebase was clean and the gates re-ran green after it.
 
 ## Open questions (links only — #605)
 
-- None filed this session. (The four awaiting `question` issues #8648,
-  #8569, #8565, #8465 belong to lane d / lane games — not mine to answer.)
+- None filed this session.
 
-DEPTH: lane=a work=#8667 peak=82842 compactions=6
+DEPTH: lane=c work=#8727 peak=217526 compactions=2
 
 ## Wrap
 
-- One ship: #8667 via PR #8688 → `bfc8b36` (forge-merge.sh: main-ok →
+- One ship: #8727 via PR #8746 → `e178c8c` (forge-merge.sh: main-ok →
   required `static` green → squash; cleanup detached the lane at
-  origin/main and deleted the branch). Issue closed by the merge, `building`
-  swapped for `shipped`.
-- No new polish-pass issue filed: BubbleBobble already had its second round
-  (#7232/#7140, closed); #8667 is a rung of the standing POLISH pilot-ceiling
-  ladder, and the next rung (L31) is queued work for the ladder, not a
-  duplicate.
-- STATE.md rewritten (lane e's wrap folded in — no questions lost), parked
-  with `statepark.mjs park a`; depth recorded;
-  shift report pushed with the lane-a notes. No dev server was started (the
-  whole session ran headless node probes); port 5173 confirmed clear.
-  This STATE wrap ships as its own STATE-only PR, the lane-a/lane-c pattern.
+  origin/main and deleted the branch). Issue closed by the merge.
+- README grew THE COMMONS section (the land, the card, the dead mega with
+  its measurement, the plate, the proof, the honest gaps: no steel of its
+  own per #7816, dry garden, code-drawn kit pending the library pass).
+- STATE.md rewritten (lane a's wrap was stale branch base — replaced, not
+  appended); parked with `statepark.mjs park c`; depth recorded; shift
+  report pushed; dev server on 5181 stopped with `scripts/devstop.sh`.
