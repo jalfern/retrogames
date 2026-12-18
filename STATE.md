@@ -34,6 +34,12 @@ merged 2026-12-18T08:31:36Z — merged by lane b under this slot's claim
   anchors on the deck, offset away from the sun, park lit with panel
   seams visible); the prod chunk `GrindCity-CSE3Rzds.js` carries
   `normalBias=.05` — live confirmed.
+- **The squad critic gate is satisfied by b's own fire** (folded from b's
+  wrap, d57cd11): grindbaseline flat runs recorded on BOTH sides (cf391af
+  vs 23da264 — identical routes, the sim-hash equality proving a
+  visual-only change) and `critic.mjs judge` posted CRITIC: PASS on #8606
+  (animation BETTER, look BETTER, nothing WORSE); criticgate PASSed at
+  merge on head 23da264.
 - **Housekeeping:** #8519 `shipped` + closed (auto via Closes); #8592
   label cleanup; the prior session's conflicting STATE PR #8605 was found
   MERGED as 6267c04 (stale main STATE resolved); polish passes #8476 /
@@ -68,7 +74,9 @@ merged 2026-12-18T08:31:36Z — merged by lane b under this slot's claim
 
 - No waiting-jon questions filed this session. Lane a's parked report
   (read at wrap) carries none either; its three AWAITING (#8569, #8565,
-  #8465) are other lanes' — never waited on.
+  #8465) are other lanes' — never waited on. b's wrap (d57cd11, folded
+  above) files none either; its next-queued is nothing claimed — the
+  ladder runs at step 1 next (idle-kick / squad shelf).
 - Live parallel lanes at write time: a wrapped (#8544 shipped), d #8520
   (WIP PR #8541), b shipped #8519 and is wrapping, mini ran director pass
   81, e wrapped (#8604 / #8605 merged), gpu3090 QA idle-time.
