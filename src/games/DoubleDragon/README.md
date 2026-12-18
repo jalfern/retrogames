@@ -736,6 +736,24 @@ to survive the phone:
   winds up. Browser legs watch the hoist, the heave and the pair on a live
   cabinet — the drum's bite costs a life through the real key path.
 
+#8511 the props paint back (scout) — the carry was blanking the screen:
+
+- **The regression** — #7775's prop art read its tuning tables off the
+  pose-timing local in `art.js` (`CFG.propHoist`, `CFG.propThrow`,
+  `CFG.propKick`, `CFG.bat`) instead of the sim's `SIMCFG` import. The
+  local carries only `punchOn`/`kickOn`, so every prop read was an
+  `undefined.startup` — `drawFighter` threw on every `hoist`, `heave`,
+  `kickprop` and `bat` frame. The sim kept stepping under the dead paint:
+  the HUD and the fighter blanked out mid-carry while the fight went on
+  invisibly. Only the paint died, so #7976's sim-level checks never saw it.
+- **The fix** — the prop/bat lines read the tables off `SIMCFG`;
+  `punchOn`/`kickOn` stay on the pose local where they belong.
+- **The pin** — `ddragoncheck`'s render smoke draws every fighter state
+  (all 19, the prop verbs and the bat swing included) through a stub ctx
+  and demands no throw, plus a source-level assertion that no bare
+  `CFG.prop*`/`CFG.bat` shadow read survives; the `shadow-cfg` mutant
+  replants the shadowed read and must go RED.
+
 ## Verify
 
 ```bash

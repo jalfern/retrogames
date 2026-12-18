@@ -1432,6 +1432,8 @@ export const castPx = (wx) => (castOn ? castAt(wx, castTick, castCam) : 0) // ex
 
 // ------------------------------------------------------------- the fighters ---
 const SKIN = '#d8a06a', SKIN_D = '#b57d46'
+// #8511: pose timings only — the prop/bat tables live on the sim's SIMCFG;
+// a pose-local read of them once blanked the whole paint mid-carry.
 const CFG = { punchOn: 4, kickOn: 6 }
 const PAL = {
     billy: { head: '#e8e8ec', body: '#dcdce4', trim: '#c8302f', legs: '#4d5a7d', shoes: '#5a3a24', band: '#c8302f' },
@@ -1874,7 +1876,7 @@ function drawFighter(ctx, b, camX, pal, props) {
     else if (b.state === 'spin') pose = 'spin'
     else if (b.state === 'throw') pose = throwBeat(b.state, b.stateT, b.tag)   // #7188 item 4: the seat-specific delivery
     else if (b.state === 'whip') pose = b.stateT >= 8 ? 'attack' : 'windup'
-    else if (b.state === 'bat') pose = b.stateT >= CFG.bat.startup ? 'attack' : 'windup'   // #7775 gap 3: the table's swing
+    else if (b.state === 'bat') pose = b.stateT >= SIMCFG.bat.startup ? 'attack' : 'windup'   // #7775 gap 3: the table's swing
     else if (b.state === 'grabbed') pose = 'grabbed'
     // #8288: the close play's own beats — the grip braces with the man in it,
     // the knee drives on the blow's tick, the shoulder winds then releases,
@@ -1894,8 +1896,8 @@ function drawFighter(ctx, b, camX, pal, props) {
     // overhead, the shove goes low; the carry itself rides the neutral states
     // (idle when still, walk when the lane moves under it).
     else if (b.state === 'hoist') pose = 'windup'
-    else if (b.state === 'heave') pose = b.stateT < CFG.propThrow.startup ? 'windup' : 'attack'
-    else if (b.state === 'kickprop') pose = b.stateT < CFG.propKick.startup ? 'windup' : 'kick'
+    else if (b.state === 'heave') pose = b.stateT < SIMCFG.propThrow.startup ? 'windup' : 'attack'
+    else if (b.state === 'kickprop') pose = b.stateT < SIMCFG.propKick.startup ? 'windup' : 'kick'
     // #2857 seat tells over the neutral states — relief after a freed grip,
     // the KO flourish over an idle or a walk. Juice rides the pose, nothing else.
     if (b.relief > 0 && pose === 'idle') pose = 'relief'
@@ -1936,8 +1938,8 @@ function drawFighter(ctx, b, camX, pal, props) {
             ctx.fillRect(lx - 6, ly, 12, 2)
         } else {
             const sway = (b.state === 'walk' || b.state === 'carry') && b.anim % 4 < 2 ? 0 : 1
-            const rise = b.state === 'hoist' ? Math.min(1, b.stateT / CFG.propHoist.lift)
-                : b.state === 'heave' && b.stateT < CFG.propThrow.startup ? b.stateT / CFG.propThrow.startup : 1
+            const rise = b.state === 'hoist' ? Math.min(1, b.stateT / SIMCFG.propHoist.lift)
+                : b.state === 'heave' && b.stateT < SIMCFG.propThrow.startup ? b.stateT / SIMCFG.propThrow.startup : 1
             const hy = sy - lift - Math.round(18 + 18 * rise)
             ctx.fillStyle = dark
             ctx.fillRect(bx - 6 + sway, hy, 12, 10)
@@ -2053,14 +2055,14 @@ function drawFighter(ctx, b, camX, pal, props) {
             ctx.fillRect(lx - 1, ly - 1, 3, 2)
         }
     }
-    if (b.state === 'bat' && b.stateT >= CFG.bat.startup - 2 && b.stateT <= CFG.bat.startup + CFG.bat.active + 2) {
+    if (b.state === 'bat' && b.stateT >= SIMCFG.bat.startup - 2 && b.stateT <= SIMCFG.bat.startup + SIMCFG.bat.active + 2) {
         // #7775 gap 3: the swing — the bat rides its own arc: cocked high over
         // the crown on the windup, sweeping forward and down through the
         // active window. A rigid bar, not the whip's cracking line — the read
         // is the swing's own span, wood-brown with the lit edge leading.
-        const t = Math.max(0, Math.min(1, (b.stateT - (CFG.bat.startup - 2)) / (CFG.bat.active + 4)))
+        const t = Math.max(0, Math.min(1, (b.stateT - (SIMCFG.bat.startup - 2)) / (SIMCFG.bat.active + 4)))
         const ang = -1.9 + t * 2.4   // cocked high behind -> follow low forward
-        const len = CFG.bat.reach * 0.85
+        const len = SIMCFG.bat.reach * 0.85
         const px = bx, py = sy - lift - 22
         ctx.fillStyle = '#7a4a26'
         for (let i = 2; i <= 9; i++) {
