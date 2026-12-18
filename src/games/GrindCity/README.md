@@ -15244,3 +15244,27 @@ bake. The merge with main (147ce23) kept both frame laws: main's #8727 hole
 slice's dome footprint (F = 258 west/north/south), so the far mass stands on
 floor on every side. grindcheck stays ALL GREEN — canvas-only pass, no sim
 byte moves.
+
+**Increment 3 — traffic beyond the ring road + the dusk shift (#8729, 24b98ce)**:
+the ring road's six cars were the city's only motion; past them the baked grid
+stood still, so from any ledge the streets outside the park read as a model.
+`ambience.js` now computes, per avenue, the longest span that is provably
+clean — outside the ground frame's hole (the park mesh's own footprint:
+skatable ground, never street), outside every SKYLINE / FAR_RING / FAR_MASS
+footprint (a car clipping a building reads worse than no car), inside the
+frame's edge — and 10 of the 12 avenues qualify (`aveClearSpan`; the circle
+approximation carries the car's own reach so no tail parks on a park edge).
+`outCarPose` shuttles them on the tram's law: run the span, flip the heading
+at the ends, run it back, on the world clock (pause freezes them with the
+sky). `art.js` builds them on the ring cars' own mesh (`makeCarMesh`, one car
+= body + cab) and steps `life.outCars` beside `life.cars`. The dusk shift
+rides the same commit: a hashed `lit` flag on SHOPFRONTS (two thirds of the
+wall, never all or none) lights the glass strip warm, washes the facade,
+burns the sign a shade brighter and spills one shared radial-gradient pool on
+the sidewalk in front — the dark third stays dark, so the wall reads
+lived-in. grindcheck gained one pin re-deriving the whole law (hole + 104
+blocker footprints sampled over each car's reach, pose-on-span at every
+clock, lit ratio 0.5–0.85): ALL GREEN, prove-red done (hole exclusion
+dropped → the pin fails with an 11th lane riding the park edge; restored →
+green). Evidence: the NE ledge pair (same pose, cars vs empty avenues) and
+the shop-wall pair (dark strip vs lit two-thirds) in the checkpoint comments.
