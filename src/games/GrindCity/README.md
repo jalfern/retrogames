@@ -15271,9 +15271,18 @@ a line you weave rather than circle.
 - **THE RUN.** grindbaseline's RUNS grows the `lot` leg (the baseline law:
   one run in every level, so the park shows up in front of the critic the
   day it lands): v5's open-loop flat-cruise pads on the lot's ground,
-  ?stage=11 seating the rung, the mark window seating on the measured span
-  when the baseline re-records (the east legs' law — the recording itself
-  lives outside the repo, in the squad store).
+  ?stage=11 seating the rung (the recording itself lives outside the repo,
+  in the squad store). **The re-record happened (2026-12-18, lane mini):**
+  the leg is recorded on BOTH sides of the slice's judge pair — head
+  `df79e6c` rides THE LOT (stage 11 measured: max speed 4.02, 17.7 m);
+  base `d0497ac` clamps stage=11 to 0 (`clampStage` is out-of-range -> 0),
+  so the game before the slice rides the same pads on the plaza (9.95,
+  86.5 m) — the honest before of a park that did not exist. The slice's
+  meta `run:` line moved line -> lot with it: the line run never enters
+  the park, and its base/head judge-camera sheets measured **0 differing
+  pixels** with all four trace.json byte-identical — the REJECT #1
+  animation/effects signal was judge noise on identical inputs, not a
+  regression in this diff (draw-only kit dressing + keyed map entries).
 - **THE PLATE THAT LIDDED THE ATTRACT.** Found while carrying the schema:
   the attract title plate still read FOUR PARKS · ELEVEN LINES — increment
   1 grew the shelf and the stage-grid hint, but the plate is its own string.
@@ -15284,8 +15293,9 @@ a line you weave rather than circle.
   mid-build would wear columns under the deck — the deck is a plateau and
   columns are another park's promise); the kit is code-drawn until the
   shelf's library pass swaps it (docs/MODELS.md — look before you model);
-  the dump's gravel is furniture, not a physics spill; the `lot` run is
-  added as code — its recording rides the next baseline re-record.
+  the dump's gravel is furniture, not a physics spill; the `lot` run's
+  recording rode the 2026-12-18 baseline re-record (both sides of the
+  judge pair, in the squad store — THE RUN above).
 - **THE PROOF.** grindcheck ALL GREEN (1494 PASS, 0 FAIL — twelve stages,
   the ladder law, the gate law with the lot seat/hold, the fifth grade
   binding, the lot field law, and the new lot kit law: 22 anchors, 0 bad).
