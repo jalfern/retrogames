@@ -117,12 +117,15 @@ export function sliceMetaErrors(meta) {
     }
     // #8342/#8459: the automated-evidence class. Optional — a slice without
     // it is judged on the canvas pair-leg as today — but when named it must
-    // be the one class the gate knows, and it must name the check that runs.
+    // be one of the two classes the gate knows (automated: #8342; measured:
+    // #8522 item 4 — a slice whose change is a measured number), and it must
+    // name the check that runs.
     if (meta.evidence != null && String(meta.evidence).trim() !== '') {
-        if (String(meta.evidence).trim().toLowerCase() !== 'automated') {
-            errs.push(`meta: evidence "${meta.evidence}" is not a known evidence class (only "automated" — #8342)`);
+        const cls = String(meta.evidence).trim().toLowerCase();
+        if (!['automated', 'measured'].includes(cls)) {
+            errs.push(`meta: evidence "${meta.evidence}" is not a known evidence class (only "automated" — #8342, or "measured" — #8522)`);
         } else if (!meta.check || !/^[\w:-]+$/.test(String(meta.check).trim())) {
-            errs.push('meta: evidence automated needs `check: <npm alias>` — the automated check that proves the change is really there and reachable (#8342)');
+            errs.push(`meta: evidence ${cls} needs \`check: <npm alias>\` — the check that is the judgment (#8342; #8522 item 4)`);
         }
     }
     return errs;

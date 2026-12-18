@@ -299,19 +299,23 @@ function cmdSlice(flags) {
     // #8294 (Jon, 2026-12-16): the run the slice's change shows on is REQUIRED
     // at filing — a slice naming no quality or run is not filed; the director
     // fixes it first. Shape-checked here, membership never — the recorder's run
-    // set grows when a PR adds a pad stream, and the judge rejects a slice
-    // whose named run the recording does not carry (#8294).
+    // set grows when a PR adds a pad stream. (#8294's judge-side refusal of a
+    // missing run is gone: #8522 item 1 judges such slices on the standard
+    // recorded runs with a note — filing still asks for the run.)
     const run = need(flags, 'run');
     if (!/^[\w-]+$/.test(run)) die(`run "${run}" is not a run id (word chars and dash) — the recorder's runs are flat, rail, flip, ramp, line, or a stream a PR added`);
 
     // #8342/#8459: the automated-evidence class is optional at filing — a DOM
     // slice (menus, pad faces, lobby) whose delta the canvas recorder cannot
     // see names the check that IS its judgment instead of the pair-leg.
+    // #8522 item 4 adds `measured`: a slice whose change is a measured number
+    // (speed, time to recover, hills crested) names the pinned check whose
+    // posted before/after numbers ARE its judgment.
     const evidence = flags.evidence || '';
     const check = flags.check || '';
-    if (evidence && String(evidence).trim().toLowerCase() !== 'automated') die(`evidence "${evidence}" is not a known evidence class (only "automated" — #8342)`);
+    if (evidence && !['automated', 'measured'].includes(String(evidence).trim().toLowerCase())) die(`evidence "${evidence}" is not a known evidence class (only "automated" — #8342, or "measured" — #8522)`);
     if (check && !/^[\w:-]+$/.test(check)) die(`check "${check}" is not an npm alias shape (word chars, dash, colon)`);
-    if (!evidence && check) die('check needs evidence: automated — the class decides what the check proves (#8342)');
+    if (!evidence && check) die('check needs an evidence class — automated (#8342) or measured (#8522): the class decides what the check proves');
 
     const meta = { lane, quality, area, run };
     if (evidence) meta.evidence = String(evidence).trim().toLowerCase();
@@ -765,7 +769,7 @@ switch (cmd) {
         console.error('usage: director.mjs <init|plan|slice|record|begin|end|pulse|status|context|saturate|sheet|dry-run> --game <slug> [flags]');
         console.error('  init       [--replan-hours N] [--goal-issue N] [--lanes a,b] [--critic-issue N] [--formed]');
         console.error('  plan       --body-file <f|->');
-        console.error('  slice      --lane <l> --quality <q> --area <a> --run <id> --title <t> [--evidence automated --check <alias>] [--body-file <f>] [--issues]');
+        console.error('  slice      --lane <l> --quality <q> --area <a> --run <id> --title <t> [--evidence automated|measured --check <alias>] [--body-file <f>] [--issues]');
         console.error('  record');
         console.error('  begin      --lane <l>          (take the hat; refuses NOT-DUE or a held lock)');
         console.error('  end                                    (lift the hat without recording)');

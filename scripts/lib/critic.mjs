@@ -23,12 +23,19 @@
 //     both runs agree, otherwise it is "can't tell";
 //   - route-changed pairs are judged on absolute quality only (each sheet
 //     against the rubric line), and the verdict says so;
-//   - the pass rule reads the squad's strictness dial (medium is the start):
-//     target quality BETTER and no quality WORSE. "Can't tell" on the target
-//     is NOT a pass — it goes to Jon with the sheets. #8294: "same" on the
-//     target is a reject ("no visible change on the quality it named"), and a
-//     slice that names no run — or a run the recording does not carry — cannot
-//     pass at all: the CLI rejects it before any judge call (scripts/critic.mjs).
+//   - the pass rule (#8522, Jon 2026-12-17 — "that rule is clearly too
+//     strict. Relax it."): the critic ADVISES more than it blocks. It blocks
+//     a merge ONLY when something a player sees got WORSE (a quality reads
+//     below its before recording). BETTER, SAME and "can't tell" PASS with
+//     the critic's note attached, so Jon can read what it thought;
+//     BETTER/SAME/WORSE is still recorded on every verdict
+//     (namedVerdictWord) so the trend stays visible. The strictness dial no
+//     longer changes the decision — it rides the record and the verdict for
+//     the trend (#8521 set the squad to low before this law; the dial stays
+//     a config field, not a wall). A slice that names no run — or a run the
+//     recording does not carry — is JUDGED on the standard recorded runs at
+//     the low bar with a note, never refused before a judge call
+//     (scripts/critic.mjs).
 //
 // Judge calls go to an OpenAI-compatible endpoint (oMLX). The key is read
 // from ~/.config/opencode/opencode.json (the same source the launch scripts
@@ -171,73 +178,50 @@ export function runPairVerdict(runResults) {
   return { side: 'cant', sides }
 }
 
-// The pass rule (strictness from the squad config; medium is the start).
+// The pass rule (#8522, Jon 2026-12-17): the critic advises more than it
+// blocks. It blocks a merge ONLY when something a player sees got WORSE — a
+// quality whose after recording reads below its before (side 'before').
+// BETTER, SAME and "can't tell" all pass; the note rides the verdict
+// (formatVerdict), and BETTER/SAME/WORSE is recorded on every verdict
+// (namedVerdictWord) so the trend stays visible. The strictness dial and
+// gapsClosed no longer change the decision — they ride the record for the
+// trend (#8521 set the squad's dial to low before this law; the dial stays
+// a config field, not a wall).
 // pairVerdicts: quality key -> { side } where side is 'before' | 'after' |
 // 'same' | 'cant' (which recording is BETTER on that quality).
-// absScores: quality key -> { before: N, after: N } (the absolute leg — the
-// route-changed judgement and the SCORES lines of the brief's format).
-// #7995 item 6: absScores is accepted for the record but NEVER read here —
-// the pair leg is the decision at every strictness (the 1–5 numbers are
-// unverified until #7511's stability leg closes; the verdict shows them
-// labelled as such).
+// absScores is accepted for the record but NEVER read here — the pair leg
+// is the decision (#7995 item 6; the 1–5 numbers are unverified until
+// #7511's stability leg closes).
 export function applyPassRule({ pairVerdicts, absScores, target, strictness = 'medium', gapsClosed = false }) {
   const reasons = []
-  const targetKey = QUALITIES.find((q) => q.name === target || q.key === target)?.key || target
-  const tv = pairVerdicts[targetKey]
-  if (strictness === 'high' && !gapsClosed) reasons.push('high strictness: the merge does not close a gap the critic named earlier')
   for (const q of QUALITIES) {
     const v = pairVerdicts[q.key]
     if (!v) continue
     if (v.side === 'before') reasons.push(`${q.name} went DOWN (before is better)`)
   }
-  if (strictness === 'low') {
-    // No quality went down.
-    return { pass: reasons.length === 0, reasons }
-  }
-  if (strictness === 'high') {
-    const down = reasons.some((r) => r.includes('went DOWN'))
-    // #8294: "same" on the target rejects above low too — a squad must get
-    // closer to the bar, not only avoid regressions.
-    if (tv && tv.side === 'same') reasons.push(`no visible change on the quality it named — "same" is a reject (#8294)`)
-    return { pass: !down && gapsClosed && !(tv && tv.side === 'same'), reasons }
-  }
-  // medium (the start): the target quality went up and none went down.
-  const down = reasons.length > 0
-  if (!tv || tv.side === 'cant') {
-    reasons.unshift(`target (${QUALITIES.find((q) => q.key === targetKey)?.name || targetKey}) is "can't tell" — not a pass; it goes to Jon with the sheets`)
-    return { pass: false, reasons }
-  }
-  // #8294 (Jon, 2026-12-16): the bar is "better", not "not worse" — "same"
-  // on the named quality is a reject with this reason. ("Went down" is
-  // already named per quality by the loop above, target included.)
-  if (tv.side === 'same') reasons.push(`no visible change on the quality it named — "same" is a reject (#8294)`)
-  return { pass: !down && tv.side === 'after', reasons }
+  return { pass: reasons.length === 0, reasons }
 }
 
 // Absolute-scored pass rule for route-changed pairs (#7554's recipe does not
 // apply — the route moved, so only each sheet against the rubric line counts).
+// #8522: the same relaxation — it blocks ONLY on a quality that went DOWN.
 export function applyAbsoluteRule({ absScores, target, strictness = 'medium' }) {
   const reasons = []
-  const targetKey = QUALITIES.find((q) => q.name === target || q.key === target)?.key || target
   for (const q of QUALITIES) {
     const b = absScores.before?.[q.key]
     const a = absScores.after?.[q.key]
     if (b == null || a == null) continue
     if (a < b) reasons.push(`${q.name} went DOWN (${b} -> ${a})`)
   }
-  const tB = absScores.before?.[targetKey]
-  const tA = absScores.after?.[targetKey]
-  const targetUp = tB != null && tA != null && tA > tB
-  if (strictness === 'low') return { pass: reasons.length === 0, reasons, absolute: true }
-  if (!targetUp) reasons.push(`target did not go up (${tB != null && tA != null ? `${tB} -> ${tA}` : 'unscored'})`)
-  return { pass: reasons.length === 0 && targetUp, reasons, absolute: true }
+  return { pass: reasons.length === 0, reasons, absolute: true }
 }
 
 // #8294: the word the verdict states for the NAMED quality — what the named
 // run shows between the two recordings. The pair leg decides (which
 // recording is better on the target); the absolute leg (route-changed) reads
-// its scores; "can't tell" when the target was never judged — including a
-// barReject verdict, where nothing was judged at all.
+// its scores; "can't tell" when the target was never judged. #8522 keeps
+// the word on EVERY verdict (BETTER / SAME / WORSE recorded so the trend is
+// visible) — it no longer decides the pass; only a WORSE quality blocks.
 export function namedVerdictWord({ pairVerdicts, absScores, target, routeChanged }) {
   const targetKey = QUALITIES.find((q) => q.name === target || q.key === target)?.key || target
   if (routeChanged) {
@@ -474,38 +458,38 @@ const fmtScores = (scores) => QUALITIES.map((q) => `${q.key} ${scores?.[q.key] ?
 // leg (applyPassRule — which never reads absScores) is what decides. The one
 // exception is a route-changed pair, where the absolute leg is the only
 // mechanism (#7554's recipe) — the verdict says so on its face.
-export function formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, cantToJon, lowWhy = '', run = '', barReject = '', reasons = [] }) {
+export function formatVerdict({ verdict, pairVerdicts, absScores, target, strictness, routeChanged, gaps, meta, targetCant, lowWhy = '', run = '', barNote = '', reasons = [] }) {
   const lines = []
   lines.push(`VERDICT: ${verdict}`)
   // #8294: every verdict states the named quality and its word — the ten
-  // verdicts after the law can be counted against the bar.
+  // verdicts after the law can be counted against the bar. #8522 keeps the
+  // word; the bar it states is now "only a WORSE quality blocks".
   const qName = QUALITIES.find((q) => q.name === target || q.key === target)?.name || target
   const word = namedVerdictWord({ pairVerdicts, absScores, target, routeChanged })
-  lines.push(`NAMED: ${qName} — ${word}${run ? ` on run "${run}"` : ''} — the bar is visibly better on the named run; "same" is a reject (#8294).`)
-  if (barReject) lines.push(`no pass possible: ${barReject} (#8294).`)
-  if (lowWhy) lines.push(`judged at LOW: ${lowWhy} — the bar is "nothing got worse" (#7995).`)
+  lines.push(`NAMED: ${qName} — ${word}${run ? ` on run "${run}"` : ''} — the bar is: only a quality that went WORSE blocks; better, same and can't-tell pass with this note (#8522).`)
+  if (verdict === 'PASS' && (word === 'SAME' || word === "CAN'T TELL")) {
+    lines.push(`NOTE: the named quality reads ${word} — it passes with this note attached (#8522: the critic advises, does not block; Jon reads what it thought here).`)
+  }
+  if (barNote) lines.push(`note: ${barNote} (#8522 — a note, not a wall; the slice is judged on the standard recorded runs).`)
+  if (lowWhy) lines.push(`judged at LOW: ${lowWhy} — the bar is "nothing got worse" (#7995, #8522).`)
   if (run) lines.push(`judged on run "${run}" — the run the slice names as showing its change (#7995).`)
   lines.push(`SCORES after:  ${fmtScores(absScores?.after)}`)
   lines.push(`SCORES before: ${fmtScores(absScores?.before)}`)
   lines.push(routeChanged
     ? 'SCORES: the absolute leg (route-changed) — UNVERIFIED numbers (#7511\'s open leg: never tested for stability); this verdict rests on them and says so.'
     : 'SCORES: unverified 1–5 numbers (#7511\'s open leg) — shown, never part of the decision; the pair leg decides.')
-  if (barReject) lines.push('GAPS: not judged — the slice cannot show its change, so no sheet was composed (#8294).')
-  else {
-    lines.push('GAPS:')
-    if (gaps?.length) gaps.forEach((g, i) => lines.push(`${i + 1}. ${g}`))
-    else lines.push('1. no reference on file — gaps not judged (the critic lane pulls the reference per the squad config)')
-  }
+  lines.push('GAPS:')
+  if (gaps?.length) gaps.forEach((g, i) => lines.push(`${i + 1}. ${g}`))
+  else lines.push('1. no reference on file — gaps not judged (the critic lane pulls the reference per the squad config)')
   // #8294: a REJECT says WHY — the pass rule's reasons, on the face of the
   // verdict, so the squad reads the bar it missed without digging the record.
-  // (A barReject already states its reason as "no pass possible" above, so it
-  // is not repeated here.)
-  if (verdict !== 'PASS' && reasons.length && !barReject) {
+  // (#8522: the only reason left is a quality that went WORSE.)
+  if (verdict !== 'PASS' && reasons.length) {
     lines.push('REASONS:')
     reasons.forEach((r, i) => lines.push(`${i + 1}. ${r}`))
   }
   lines.push('')
-  lines.push(`— ${verdict === 'PASS' ? 'pass' : 'reject'} under ${strictness} strictness${barReject ? ', rejected before any judge call — the slice cannot show its change (#8294)' : ''}${routeChanged ? ', route-changed: absolute judging only (the verdict says so)' : ''}${cantToJon ? ', CAN\'T TELL on the target — goes to Jon with the sheets' : ''}`)
+  lines.push(`— ${verdict === 'PASS' ? 'pass' : 'reject'} under ${strictness} strictness (#8522: only a quality that went WORSE blocks)${routeChanged ? ', route-changed: absolute judging only (the verdict says so)' : ''}${targetCant ? ', CAN\'T TELL on the target — it passes with this note (#8522)' : ''}`)
   const detail = QUALITIES.map((q) => {
     const v = pairVerdicts?.[q.key]
     const s = absScores ? `${absScores.before?.[q.key] ?? '-'}->${absScores.after?.[q.key] ?? '-'}` : ''

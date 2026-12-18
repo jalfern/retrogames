@@ -3,11 +3,15 @@
 // Jon's #8342 answer (2026-12-17): menu and "more content" changes — the DOM
 // slices the canvas recorder cannot see — "pass on an automated check that the
 // thing is really there and reachable, instead of a before/after picture the
-// reviewer cannot see." This module is the class's whole machinery on one side
-// of the wire: the writer (scripts/critic.mjs evidence) files the record and
-// builds the marker; the gate (lib/criticgate.mjs) verifies it. The gate side
-// is ONE function — validateEvidenceRecord — so the trust rule is unit-testable
-// without a sandbox.
+// reviewer cannot see." #8522 item 4 (Jon, 2026-12-17) extends the class to
+// `measured`: a slice whose change is a measured number (speed, time to
+// recover, hills crested) passes on the posted before/after numbers from its
+// pinned check — same machinery, the check's output IS the judgment. This
+// module is the class's whole machinery on one side of the wire: the writer
+// (scripts/critic.mjs evidence) files the record and builds the marker; the
+// gate (lib/criticgate.mjs) verifies it. The gate side is ONE function —
+// validateEvidenceRecord — so the trust rule is unit-testable without a
+// sandbox.
 //
 // It is a leaf on purpose — node:fs/crypto/path only, the zerocall.mjs shape —
 // because it rides into the merge sandboxes (mergecheck/criticcheck copy it
@@ -41,9 +45,10 @@ export function fileEvidenceRecord(storeRoot, storeRel, record) {
 // The marker the writer posts on the PR — the EVIDENCE sibling of the CRITIC
 // marker: class, the check that ran, the head it ran at, the store pointer,
 // the hash. The gate re-reads the file and re-hashes it (#7995 item 5).
-export function evidenceMarker({ check, headSha, storeRel, sha256 }) {
+// The class is `automated` (#8342/#8459) or `measured` (#8522 item 4).
+export function evidenceMarker({ check, headSha, storeRel, sha256, evidence = 'automated' }) {
   return [
-    `EVIDENCE: automated (head ${String(headSha).slice(0, 7)})`,
+    `EVIDENCE: ${evidence} (head ${String(headSha).slice(0, 7)})`,
     `check: ${check}`,
     `head: ${headSha}`,
     `store: ${storeRel}`,
@@ -78,8 +83,8 @@ export function validateEvidenceRecord({ storeRoot, storeRel, sha256, pr, headSh
   } catch {
     return { ok: false, why: 'the store record behind the EVIDENCE marker is not JSON — refusing to merge (#8342)' }
   }
-  if (!rec || rec.kind !== 'evidence' || String(rec.evidence || '') !== 'automated') {
-    return { ok: false, why: 'the store record is not an automated-evidence record — the class decides what gates (#8342)' }
+  if (!rec || rec.kind !== 'evidence' || !['automated', 'measured'].includes(String(rec.evidence || ''))) {
+    return { ok: false, why: 'the store record is not an evidence record (class automated or measured) — the class decides what gates (#8342; #8522 item 4)' }
   }
   if (String(rec.verdict || '').toUpperCase() !== 'PASS' || Number(rec.exit) !== 0) {
     return { ok: false, why: `the store record says verdict=${rec.verdict || '?'} exit=${rec.exit ?? '?'} — only a passing check gates; a failed one files no record at all (#8342)` }
