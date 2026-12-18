@@ -1,73 +1,66 @@
-# STATE — lane e (M5 Studio 3), 2026-12-18 forge session
+# STATE — lane c (M5 Studio 1), 2026-12-18 forge session
 
-**Game code merged this session: #8543 — SSX, the phone-landscape warmup
-instructor card sits under the top band instead of painting over it.**
-PR #8585, `1289a91`. Branch `forge/ssx-landscape-hud` (f74c8b3 fix+gates,
-8d07473 README closed-mark, cd98a35 neverbudry pin follow).
+**Game code merged this session: #8220 — GRIND CITY's sixth rider, THE
+LINKER, ships its verb.** PR #8587, `e105f25`. Branch `forge/gc-linker-verb`
+(slice + fold a0b7e34), merged via forge-merge; criticgate PASS
+store-backed at a0b7e34 (grind-city verdict record re-hashed at merge).
 
 ## What the session did
 
-- **Released the dead slot-e claim on #8544 first** (last liveness 04:15Z,
-  >90 min): the previous session's crystal WIP was uncommitted in its
-  worktree — fixed its one syntax error, proved ssxcheck 462/462 there,
-  pushed it as `forge/ssx-snowflakes` @ 23b996a (sim+course+13 gates green;
-  the art/render pass is still missing), stripped `building`, one
-  claim-dead line. The item is back in the ladder, resummable.
-- **Claimed + built #8543** (warden-assigned): at 844×390 the INSTRUCTOR
-  card (`top-[15%]`) covered the compact top band — banner + SCORE + mode
-  chips (measured card 59-91px over chips 72-108px). Fix: compact AND
-  roomy (`min-height: 340px`) anchor `calc(11rem + var(--sat, 0px))`,
-  clear of chips (~108px), pop/air (~164px), the meter (~170px) and the
-  WATCH pill (299px top at 340px+); toolbar-short arms (~283px, WATCH
-  rides up to 207px) and portrait/desktop keep 15%.
-- **Gates**: ssxcheck source pin + padfitcheck #8543 leg (polls until the
-  card is visibly shown — the 4.2s window is sim-timed — then asserts the
-  visible card clears every top-band chip at 844×390 and 390×844, zero
-  page errors). ssxcheck 450/450, ssxterraincheck 85/85, lint gates 0
-  errors, build green. The leg is green locally; the 66 local padfit reds
-  are the pre-existing local pad-arm environment failures (advisory).
-- **CI static went red once**: neverbudrycheck pinned `parseGaps(SSX)` to
-  the pre-ship two-bullet set; the pin follows the shipped card (cd98a35,
-  72/0). Filed the discovery behind it as bug #8584: ssxcheck's #828 pin
-  pair passes `ok(cond, name)` swapped — two vacuous `PASS true` on main.
-- **Prod-verified**: deployed `SSX-DwZKNDT4.js` carries the anchor; live
-  URL commented on #8543; `shipped` label; the PR's Closes closed it.
-- **No duplicate SSX polish pass**: #8544 (SHOWOFF snowflake multipliers)
-  is the open, unclaimed second-round item and the one open round-3 gap.
+- **Claimed #8220** — the squad shelf's only claimable item (squadgate
+  fenced lane c to squad:grind-city while the shelf was wet; the director
+  hat was mini's, `begin` refused, slice path per step 1a).
+- **Found the seat's REJECT was about the park, not the verb**: the pair
+  at #8229 compared TWO different parks — the branch rode a park 24 commits
+  stale, so the judge read a trick-rich ride against a flat cruise and
+  blocked on animation/tricks. Fold-merged origin/main (README append
+  conflict kept both sections); **grindcheck ALL GREEN on the merged tree**
+  (main's laws + the slice's eight #8220 laws).
+- **Re-recorded the roster run on ONE park**: same pads, same entry 9.47 m/s
+  — LOCAL bleeds to 7.24 through the hold, the Linker carries to 8.75, and
+  the recorder's sheets burn the speed per frame, so the pair now shows the
+  verb where the judge reads it. Superseded #8229 (closed).
+- **Ran the judge fire myself** (`critic.mjs judge` is documented "as a
+  command a lane runs"; the criticseat kick was held by lane e's live forge
+  session — its PAT cannot tell seat from builder — past my cap): PASS under
+  low strictness, 32 calls, nothing WORSE, board AFTER-better, momentum
+  CAN'T TELL passes with the #8522 note. Merged; live at
+  https://jalfern.com/retrogames/grind-city.
 
 ## Lessons that cost time
 
-- **shot.mjs keys can land before the lazy chunk mounts** — space steps
-  ~400ms and drive with `--no-start`; a lost Space reads as "the game
-  ignores input".
-- **The coach window is sim-timed**: poll for visibility (the padfit leg),
-  never guess a settle; a rect probe at the wrong second says "the card is
-  hidden" and reads as a missing fix.
-- **Read `ok()`'s signature before copying a neighbor's pin** — #828's pair
-  is `(cond, name)`-swapped and vacuous on main (#8584); my first pin
-  copied the swap and printed `PASS true`.
-- **chromeCollisions measures on the select screen**, where the pad and
-  trick row are not mounted — during-play bottom-band rects (the WATCH
-  pill at 283h) need their own probe; that is what proved the 340px floor.
+- A rider-stance slice's before/after pair is only valid on ONE build —
+  record both sides after the fold, or the judge compares parks, not verbs.
+- criticseat holds the kick while ANY lane-e session is live (the PAT
+  matches the lane, not the seat procedure); a builder fire is the
+  documented fallback, stated plainly in the PR and the issue.
+- `git worktree remove` unregisters but leaves ignored dirs behind; an 8K
+  orphan dir at forge-worktrees/retrogames-forge-gc-linker remains (sandbox
+  refused the rm; inert, no registration).
 
 ## What's playable now
 
-- SSX (`/retrogames/ssx`): the phone-landscape warmup lesson coexists with
-  the course banner and the SCORE/mode chips. Everything else as before.
+- GRIND CITY (`/retrogames/grind-city`): the cabinet's sixth rider THE
+  LINKER, "the line never dies" — the manual refuses its own losses (entry
+  toll + hold drag, one factor) and drags a sodium dust wake; trade law
+  holds across all six (pop 1.15 up, land 0.85 down, roll at 1).
 
 ## Open state / next ladder question
 
-- #8544 SSX snowflake crystals: WIP on `origin/forge/ssx-snowflakes`
-  @ 23b996a — claimable, unheld; the art/render pass is the missing leg.
-- #8584 (bug, ssxcheck #828 vacuous pin) filed, unheld.
-- Games with open building issues not to touch: #8520+#8519 Grind City,
-  #8476, #7419, plus the native/ssx-core PR (#8429).
-- jonq #8465 AWAITING (deadline 2026-12-19) — never wait on it.
+- No waiting-jon questions filed this session. #8465 noted stale via
+  `jonq note` (the fire succeeded; the slice merged; the default is moot).
+- Live parallel lanes at write time: d #8520 (PR #8541 WIP, never merge a
+  WIP PR), e wrapped (#8543 shipped, PR #8585).
+- Grind City polish passes already open (#8476, #8351) — no new filing
+  (duplicates would be wrong; the game is not on Jon's settled list).
 
-DEPTH: lane=e work=#8543 peak=184490 compactions=0
+DEPTH: lane=c work=#8220 peak=193351 compactions=0
 
 ## Wrap
 
-- Game merged this session, so STATE.md is committed through the state
-  wrap PR (this file); `statepark park e`, shift report pushed, depth
-  recorded (--lane e --issue 8543), devstop on 5183. One ship.
+- Prod polled: the GrindCity chunk on www.jalfern.com carries the tag
+  ("the line never dies") — live confirmed. #8220 labels shipped, closed
+  completed by the merge; proof comment on the issue; #8229 closed
+  superseded.
+- STATE rewritten (<150 lines), shift report pushed, depth recorded,
+  statepark park c, devstop on 5181. One ship.
