@@ -428,17 +428,33 @@ export function drawProps(ctx, g, t) {
     ctx.fillRect(ex - 1.7 * T, ey + 1.1 * T, 8, 6)
     ctx.fillRect(ex + 0.7 * T, ey + 1.1 * T, 8, 6)
     for (let k = 0; k < 3; k++) if (Math.floor(t / 20 + k) % 3) { ctx.fillStyle = '#ff3b30'; ctx.fillRect(ex - T + k * 8, ey - T - 4, 5, 3) } // beacons
+    // #8631 gap 3: the ladder reads as apparatus at every extension. Stowed it
+    // lies as a rung beam over the truck's light bar; raised it is a two-rail
+    // ladder from the first pixel, never a bare seam. Rails and rungs are
+    // fillRects on whole pixels so the plain-Node gate can prove the draw
+    // (#1440 recording-ctx pattern) and the darkness cap keeps them readable.
     const lx = g.ladderX * T + 8
-    ctx.strokeStyle = '#aab4c2'
-    ctx.lineWidth = 3
-    ctx.beginPath(); ctx.moveTo(lx, ey - T)
-    ctx.lineTo(lx, ey - T - g.ladder * (ey - (LOFT_Y1 + 1) * T))
-    ctx.stroke()
-    ctx.lineWidth = 1
-    if (g.ladder > 0.05) {
-        ctx.strokeStyle = '#7e8a99'
-        const top = ey - T - g.ladder * (ey - (LOFT_Y1 + 1) * T)
-        for (let ry = ey - T - 6; ry > top; ry -= 8) { ctx.beginPath(); ctx.moveTo(lx - 3, ry); ctx.lineTo(lx + 3, ry); ctx.stroke() }
+    const baseY = ey - T
+    ctx.fillStyle = '#59616d'
+    ctx.fillRect(lx - 4, baseY, 9, 3) // pivot bracket on the engine nose
+    ctx.fillStyle = '#aab4c2'
+    ctx.fillRect(lx - 1, baseY + 1, 3, 1) // pivot pin
+    if (g.ladder > 0) {
+        const top = baseY - g.ladder * (baseY - (LOFT_Y1 + 1) * T)
+        ctx.fillStyle = '#aab4c2'
+        ctx.fillRect(lx - 3, top, 2, baseY - top) // left rail
+        ctx.fillRect(lx + 2, top, 2, baseY - top) // right rail
+        ctx.fillStyle = '#7e8a99'
+        for (let ry = baseY - 6; ry > top; ry -= 8) ctx.fillRect(lx - 3, ry, 7, 1) // rungs
+    } else {
+        // stowed: beam flat over the light bar, rung ticks, cradle brackets
+        ctx.fillStyle = '#aab4c2'
+        ctx.fillRect(lx - 19, 263, 38, 3)
+        ctx.fillStyle = '#7e8a99'
+        for (let bx = lx - 16; bx < lx + 18; bx += 5) ctx.fillRect(bx, 263, 1, 3)
+        ctx.fillStyle = '#59616d'
+        ctx.fillRect(lx - 19, 263, 2, 12) // cradle brackets down to the truck bed
+        ctx.fillRect(lx + 17, 263, 2, 12)
     }
     // hydrant
     ctx.fillStyle = '#e03a2f'
