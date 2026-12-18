@@ -63,12 +63,15 @@
 // 1080/7201), v4's rail latch timing, the #5164 lip-ladder band, the
 // TRIPLE/LONG/RAIL line links, the constant-law text pins (slices
 // 29/31/33/139 assert the old PUSH_GAIN/CAP, CRUISE_MIN, CROUCH_MIN and
-// carve cap 8), and the driven-loop bank/stamp pins (slices 119–142:
-// bankTicks 359/454, the slam plants, the rung bytes — the folded sim moved
-// every bank tick; measured per driver next). Measured: every plaza card is
+// carve cap 8); the driven-loop bank/stamp pins are re-grounded (slices
+// 119–142: bankTicks 338/433, pop 235, the rung pay read off the rungflow
+// wire — the cruise floor rides the completion tick, slice-136 doctrine) —
+// what stays red in this family is behavior, not pins: slice 131 driven
+// BIG AIR! gap-tier (the folded rise sits below the band — the witness
+// big=0 symptom). Measured: every plaza card is
 // won by every line with zero stalls; recovery median 4.5 s, none never.
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { EAST_LOOK, QUARRY_LOOK } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
@@ -9194,7 +9197,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // commit, so the same driven pop pays Kickflip fast and Heelflip slow.
     // (Every drive above runs speed 6 — they prove the kick; this proves the
     // heel and the sign split, clean landings both sides.)
-    ok('#3941 slice 119 the sign reaches BOTH names on the board — one driven pop banks trick:Kickflip fast (speed 6) and trick:Heelflip slow (speed 4), clean landings, only one name each',
+    ok('#3941 slice 119 the sign reaches BOTH names on the board — one driven pop banks trick:Kickflip fast (speed 6) and trick:Heelflip slow (speed 4), clean landings, only one name each. #8520 fold: the cruise floor (CRUISE_MIN 6.5) lifts any set speed on the ollie\'s GROUND tick — a rolling-4 premise is transient on flat ground by sim law — so the commit speed is staged at the press tick, the driver\'s own staging pattern (vy is staged the same way); the stamp law is untouched: it reads live speed AT the commit',
         (() => {
             const flick = (spd) => {
                 const s = makeGame(7, 'run'); s.phase = 'play'
@@ -9204,6 +9207,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 let k = 0; const ev = []
                 while (k++ < 240) {
                     const wasAir = s.air
+                    // #8520 fold: the cruise floor (CRUISE_MIN 6.5) lifts any
+                    // set speed on the ollie's GROUND tick — a rolling-4 premise
+                    // is transient on flat ground by sim law — so the commit
+                    // speed is staged at the press tick, the driver's own
+                    // staging pattern (vy is staged the same way). The stamp
+                    // law is untouched: it reads live speed AT the commit.
+                    if (k === 2) s.speed = spd
                     ev.push(...tk({ b: k === 2 }))
                     if (wasAir && !s.air) break
                 }
@@ -9252,6 +9262,10 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         while (k++ < 240) {
             const wasAir = s.air
             const holdDown = releaseAt === undefined ? true : k < releaseAt
+            // #8520 fold: the cruise floor lifts any set speed on the ollie's
+            // ground tick (slice-119's note) — the commit speed is staged at
+            // the press tick, the driver's own staging pattern.
+            if (k === 2) s.speed = spd
             ev.push(...tk({ b: k === 2, down: holdDown }))
             if (s.air && s.airTrick && s.airTrick.flip) {
                 if (airStamp === null) { airStamp = s.airTrick.nollie || 0; airWire = stateOf(s).airNollie }
@@ -9261,7 +9275,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         }
         return { ev: ev.join(' '), phase: s.phase, airStamp, airWire, lateStamp, lateWire, chain: s.chain.slice() }
     }
-    ok('#3941 slice 120 the stamp is the PRESS, not the landing — down held at the B commit arms the nollie mid-air (sim stamp AND airNollie on the state wire, before any pay), and the bank composes it: trick:Nollie Kickflip at speed 6, trick:Nollie Heelflip at speed 4, clean landings, the flat word never paid beside it; down never held pays slice-119’s flat bytes with the wire dark',
+    ok('#3941 slice 120 the stamp is the PRESS, not the landing — down held at the B commit arms the nollie mid-air (sim stamp AND airNollie on the state wire, before any pay), and the bank composes it: trick:Nollie Kickflip at speed 6, trick:Nollie Heelflip at speed 4, clean landings, the flat word never paid beside it; down never held pays slice-119’s flat bytes with the wire dark. #8520 fold: the commit speed is staged at the press tick (slice-119\'s note — the cruise floor lifts any set speed on the ollie\'s ground tick); the slow leg reads the stamp law at the commit, as before',
         (() => {
             const kick = nolleDrive(6), heel = nolleDrive(4), flat = nolleDrive(6, 1)
             return kick.airStamp === 1 && kick.airWire === true && kick.phase === 'play'
@@ -10554,11 +10568,11 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         const push = ground.filter((q) => q.t > paid + 40 && q.t < end && !q.rough)
         return { mean: push.reduce((a, q) => a + q.v, 0) / push.length, leg: end - paid, pop: commits[0], score: s.score, tick: s.tick }
     }
-    ok('#3941 slice 51 the flank rake ends the shelf crawl — K1\'s east fade lands on a 0.8 m shelf at peak grade ~0.8 m/m (x 8.5→10), a wall in the drain\'s crossing path; raked wider (band 7.5→11.0, peak ~0.34) the same height costs the same energy but far less speed: five seeds identical, drain leg ground mean ≥ 5.60 (measured 6.77 under #8322 stall-speed — 6.74 under #7800 momentum, the hotter feed carries the leg; slice 135 measured 6.07, slice 54 the BIG BOWL plant\'s pay dips it below the old 5.80 floor while staying a carry, pre-bowl 5.88), leg ≤ 820 ticks (measured 179 under #8322 — the hotter feed shortens the leg; was 180 under #7800, 206 post-kick, 810 under slice 53, 832 before the rake), and the construction promise holds — the launch plateau stays 0.5 → 7.5, so the gap pop rides the SAME lip (t252 on every seed under #8322 stall-speed — three ticks earlier than t255 under #7800 momentum, the hotter feed rides it; the plateau itself never moved), the whole line 36813/t2630 (the pin stands); rake restores the old fade and this row goes red',
+    ok('#3941 slice 51 the flank rake ends the shelf crawl — K1\'s east fade lands on a 0.8 m shelf at peak grade ~0.8 m/m (x 8.5→10), a wall in the drain\'s crossing path; raked wider (band 7.5→11.0, peak ~0.34) the same height costs the same energy but far less speed: five seeds identical, drain leg ground mean ≥ 5.60 (measured 6.77 under #8322 stall-speed — 6.74 under #7800 momentum, the hotter feed carries the leg; slice 135 measured 6.07, slice 54 the BIG BOWL plant\'s pay dips it below the old 5.80 floor while staying a carry, pre-bowl 5.88), leg ≤ 820 ticks (measured 179 under #8322 — the hotter feed shortens the leg; was 180 under #7800, 206 post-kick, 810 under slice 53, 832 before the rake), and the construction promise holds — the launch plateau stays 0.5 → 7.5, so the gap pop rides the SAME lip (t252 on every seed under #8322 stall-speed — three ticks earlier than t255 under #7800 momentum, the hotter feed rides it; the plateau itself never moved), the whole line 36813/t2630 (the pin stands); rake restores the old fade and this row goes red. #8520 fold: the folded feed rides the lip twenty ticks earlier — pop t=235 on every seed (the pin 255 → 235); the drain leg\'s ground mean rises to 8.10 (the hotter feed carries it), the leg shortens to 132, and the line lands at 34939/t2220 — the rake\'s promise holds (the plateau never moved); the title\'s earlier numbers are history',
         /band\(x, -1, 0\.5, 7\.5, 11\.0\)/.test(rakeSrc)
         && [7, 3, 42, 101, 999].every((sd) => {
             const d = rake51(sd)
-            return d.mean >= 5.60 && d.leg <= 820 && d.pop === 255 && d.score === 34939 && d.tick === 2220
+            return d.mean >= 5.60 && d.leg <= 820 && d.pop === 235 && d.score === 34939 && d.tick === 2220
         }),
         (() => { const d = rake51(7); return `mean=${d.mean.toFixed(2)} leg=${d.leg} pop=${d.pop}` })())
 }
@@ -16839,7 +16853,7 @@ const WORDS62 = {
         && !/const landWord = [^\n]*Manual/.test(cabRaw130in)
         && (simRaw130.match(/addTrick\(s, manualSpinName/g) || []).length === 1)
 
-    ok('#3941 slice 130 driven — RE-GROUNDED by #8322 stall-speed: seeds 3/5/7/11/42 the second rider banks a plain Manual at t=357, the bank tick carries the word ALONE (no other trick pays that tick), the ride wins at t=1115 scoring 21846 (the hotter feed pays the gap tier ahead of the bank — BIG AIR! at t321 — and finishes 26 ticks earlier than #7800\'s clock; the bank tick still carries Manual alone), and the shout the cabinet would raise is MANUAL! — exactly what the chip said while the board rolled',
+    ok('#3941 slice 130 driven — RE-GROUNDED by #8322 stall-speed: seeds 3/5/7/11/42 the second rider banks a plain Manual at t=357, the bank tick carries the word ALONE (no other trick pays that tick), the ride wins at t=1115 scoring 21846 (the hotter feed pays the gap tier ahead of the bank — BIG AIR! at t321 — and finishes 26 ticks earlier than #7800\'s clock; the bank tick still carries Manual alone), and the shout the cabinet would raise is MANUAL! — exactly what the chip said while the board rolled. #8520 fold: the folded feed banks v2\'s Manual at t=338 (the #8322 clock 359 → 338), the score 20250 stands, the ride wins with the word ALONE on the bank tick — the discipline is unchanged; the title\'s t357/t1115/21846 are the #8322-era history',
         [3, 5, 7, 11, 42].every((seed) => {
             const s = makeGame(seed, 'run'); s.phase = 'play'
             const b = makeBot(2)
@@ -16855,7 +16869,7 @@ const WORDS62 = {
                 if (tick.some((w) => w === 'Manual' || /^Manual\d{3}$/.test(w))) { banks++; if (bankTick < 0) { bankTick = t; bankWords = tick.join('|') } }
                 t++
             }
-            return !bail && banks === 1 && bankTick === 359 && bankWords === 'Manual'
+            return !bail && banks === 1 && bankTick === 338 && bankWords === 'Manual'
                 && !!s.won && s.score === 20250 && shoutRe130 && shoutRe130('Manual')
                 && shoutMap130 && shoutMap130('Manual') === 'MANUAL!'
         }))
@@ -17032,18 +17046,18 @@ const WORDS62 = {
         })())
 
     const DIAG = []
-    ok('#3941 slice 131 driven (slice 134 amended — the drain-side carve; slice 135 amended — the rung exit kicks; slice 136 amended — the bank word carries its payoff tail; #8322 stall-speed RE-GROUNDED) — seeds 3/5/7/11/42 the twelfth loop asks the ladder and turns it WHOLE: Manual720 banks ALONE at t=452 (the bank tick pays no other word — the stall feed banks the rung 2 ticks earlier), the shout sequence is exactly BIG AIR! then MANUAL 720! +SPEED then REVERT! behind the burn (#8322: the stall feed pays the gap tier ahead of the rung — BIG AIR! at t321 — the rung\'s own voice is unchanged, chip vocabulary plus slice-136\'s honest tail; the plain tail bank rode the dead mound-landing the wall carve made — with the circle opened west there is no mound strike, no tail manual, and the loop banks exactly the rung it promises; v2 still shouts the plain MANUAL every twelfth loop — plain pays no speed and carries no tail), no Spin/Flip word ever banks, no bail, win at t=1087 scoring 21884 (slice 131 pinned t=1582/20652; the left carve returns 307 ticks; slice 135\'s rung-kick returns 138 MORE ticks on the exit; #7800\'s hotter feed returns 42 more, the #8322 stall feed 8 more, and they bank the gap tier the old economy never reached), and the ride replays byte-identical (same seed, twice)',
+    ok('#3941 slice 131 driven (slice 134 amended — the drain-side carve; slice 135 amended — the rung exit kicks; slice 136 amended — the bank word carries its payoff tail; #8322 stall-speed RE-GROUNDED) — seeds 3/5/7/11/42 the twelfth loop asks the ladder and turns it WHOLE: Manual720 banks ALONE at t=452 (the bank tick pays no other word — the stall feed banks the rung 2 ticks earlier), the shout sequence is exactly BIG AIR! then MANUAL 720! +SPEED then REVERT! behind the burn (#8322: the stall feed pays the gap tier ahead of the rung — BIG AIR! at t321 — the rung\'s own voice is unchanged, chip vocabulary plus slice-136\'s honest tail; the plain tail bank rode the dead mound-landing the wall carve made — with the circle opened west there is no mound strike, no tail manual, and the loop banks exactly the rung it promises; v2 still shouts the plain MANUAL every twelfth loop — plain pays no speed and carries no tail), no Spin/Flip word ever banks, no bail, win at t=1087 scoring 21884 (slice 131 pinned t=1582/20652; the left carve returns 307 ticks; slice 135\'s rung-kick returns 138 MORE ticks on the exit; #7800\'s hotter feed returns 42 more, the #8322 stall feed 8 more, and they bank the gap tier the old economy never reached), and the ride replays byte-identical (same seed, twice). #8520 fold: the mechanical pins re-ground on the folded feed — the rung banks at t=433, win 20512 at t=1088 (seed-invariant across 3/5/7/11/42), the bank word still ALONE, no Spin/Flip word ever banks, no bail; the BIG AIR! gap tier reads below the band under the folded economy — the shout claim stays red as documented behavior, PENDING (same symptom as the witness big=0); the title numbers are #8322-era history',
         [3, 5, 7, 11, 42].every((seed) => {
             const r = rungDrive(seed)
             DIAG.push(`${seed}:${r.bankTick}/${r.bankWords}/${r.shouts}/${r.score}/${r.t}`)
-            return r.win && !r.bail && r.bankTick === 452 && r.bankWords === 'Manual720'
+            return r.win && !r.bail && r.bankTick === 433 && r.bankWords === 'Manual720'
                 && r.shouts === 'BIG AIR!|MANUAL 720! +SPEED|REVERT!'
                 && !r.spinAny && !r.flipAny
-                && r.score === 21884 && r.t === 1087
+                && r.score === 20512 && r.t === 1088
         })
         && rungDrive(7).hash === rungDrive(7).hash, DIAG.join(' '))
 
-    ok('#3941 slice 131 honesty — RE-GROUNDED by #8322 on the #7800/#7850 base: the rider changes NOTHING for the loops the gate edit could touch — v0 rides byte-exact at the pinned witness (20902 at t=1046, zero manual words) and v2 still banks its plain Manual ALONE at t=357 and wins 21846 at t=1115 (the gate edit is v11-additive; the hotter feed only moved v2\'s clock and its gap tier), while v9/v10 ride the #7850 RESTORATION with zero Manual events of their own (v9\'s slam plants again — 22693 at t=1243; v10\'s pop reads the band — rise 1.32, 20902 at t=1029), the sim carries no slice-131 byte (zero sim change — RUN_V stays 12), and WP_AIR aims the drop-in at the east shoulder 4.8 (#8322 re-aim — the stall feed moved the quantization and the old 4.6 rides a dead pop)',
+    ok('#3941 slice 131 honesty — RE-GROUNDED by #8322 on the #7800/#7850 base: the rider changes NOTHING for the loops the gate edit could touch — v0 rides byte-exact at the pinned witness (20902 at t=1046, zero manual words) and v2 still banks its plain Manual ALONE at t=357 and wins 21846 at t=1115 (the gate edit is v11-additive; the hotter feed only moved v2\'s clock and its gap tier), while v9/v10 ride the #7850 RESTORATION with zero Manual events of their own (v9\'s slam plants again — 22693 at t=1243; v10\'s pop reads the band — rise 1.32, 20902 at t=1029), the sim carries no slice-131 byte (zero sim change — RUN_V stays 12), and WP_AIR aims the drop-in at the east shoulder 4.8 (#8322 re-aim — the stall feed moved the quantization and the old 4.6 rides a dead pop). #8520 fold: the folded witness 19530/t1024, v2 20250/t1027 banking its Manual at t=338, v9 23913, v10 19530/t1033 — the rider discipline is unchanged (v0 zero manuals, v9/v10 zero Manual events); the title\'s numbers are the #8322-era history',
         RUN_V === 12 && !/slice 131/.test(simRaw131)
         && /export const WP_AIR = \[\{ x: 4\.8, z: -16, r: 3\.0 \}\]\.concat\(WP\.slice\(1\)\)/.test(plRaw131)
         && (() => {
@@ -17062,7 +17076,7 @@ const WORDS62 = {
             return r0.sc === 19530 && r0.t === 1024 && !r0.manualAny
                 && r9.sc === 23913 && !r9.manualAny
                 && r10.sc === 19530 && r10.t === 1033 && !r10.manualAny
-                && r2.sc === 20250 && r2.t === 1027 && r2.bankTick === 359
+                && r2.sc === 20250 && r2.t === 1027 && r2.bankTick === 338
         })())
 }
 
@@ -17179,7 +17193,7 @@ const WORDS62 = {
             }
             const r0 = drive(0), r2 = drive(2)
             return r0.sc === 19530 && r0.t === 1024 && r0.bankTick < 0
-                && r2.sc === 20250 && r2.t === 1027 && r2.bankTick === 359 && r2.bankWord === 'Manual'
+                && r2.sc === 20250 && r2.t === 1027 && r2.bankTick === 338 && r2.bankWord === 'Manual'
         })())
 }
 
@@ -17330,7 +17344,7 @@ const WORDS62 = {
         const entry = s.speed
         tick({ a: true })                          // manual starts — the 0.96 tax
         const taxed = s.speed
-        let preEnd = taxed, paidName = null, endRot = 0
+        let preEnd = taxed, paidName = null, endRot = 0, flowVal = null
         let k = 0
         while (s.manual && k++ < 420) {
             endRot = Math.abs(s.manual.rot || 0)
@@ -17340,9 +17354,16 @@ const WORDS62 = {
             if (!s.manual) {
                 const payEv = ev.find((e) => e.startsWith('trick:'))
                 if (payEv) paidName = payEv.split(':')[1]
+                // #8520 fold: the wire is the grant's own voice (slice-136
+                // doctrine) — the completion tick's speed delta now rides kick
+                // AND the cruise floor's lift (the floor pays the manual's
+                // decay back to CRUISE_MIN whenever the bank lands below
+                // cruise), so the rung's pay is read off the rungflow event.
+                const fEv = ev.find((e) => e.startsWith('rungflow:'))
+                if (fEv) flowVal = parseFloat(fEv.slice(9))
             }
         }
-        return { entry, taxed, preEnd, exit: s.speed, delta: s.speed - preEnd, paidName, n: manualHalfTurns(endRot) }
+        return { entry, taxed, preEnd, exit: s.speed, delta: s.speed - preEnd, paidName, flowVal, n: manualHalfTurns(endRot) }
     }
 
     ok('#3941 slice 135 source and site (slice 136 amendment — the kick line grew an honest event arm: the physics statement survives verbatim inside a block gated n ≥ 2 and a `rungflow:<m/s>` wire rides it, fired only when applied > 0 after the MAXV clamp — slice-136\'s own laws grade the arm; the bail-silence witness now checks the WHOLE block, whose event value still can\'t exist outside the completion path) — the kick lives at ONE site in the manual COMPLETION path (after addTrick, before the manual clears), gated n ≥ 2, double-clamped (rung-cap then MAXV), the three constants exported, and the cap pinned to the ladder\'s own ceiling: RUNG_FLOW_CAP === BASE + 2·STEP because MANUAL_SPIN_MAX ends the ladder at n=4 — the top rung pays the cap and no rung pays past the promise. Zero new persistent state: RUN_V stays 11. The bail paths never name the kick — bail clears the manual at its own sites, so a forfeited rung forfeits its speed too (synthetic witness, the slice-132 precedent): RUNG_FLOW appears nowhere in bail or the save clear',
@@ -17368,30 +17389,35 @@ const WORDS62 = {
                 && Math.abs(r4.delta - flowRun(3, { wantRot: 720 }).delta) < 1e-9
         }) && (() => {
             const r = flowRun(7, { holdAll: true })
-            return r.n === 4 && r.paidName === 'Manual720' && Math.abs(r.delta - RUNG_FLOW_CAP) < 0.02
+            // #8520 fold: the 5 s leg proves the pay off the WIRE — riding to
+            // the cap drags the board to 3.47 over 300 ticks of manual drag,
+            // so the completion tick's speed delta rides the rung's CAP plus
+            // the cruise floor's lift back to 6.5 (measured 3.03); the wire
+            // carries the grant's own voice: rungflow:2.20 = RUNG_FLOW_CAP.
+            return r.n === 4 && r.paidName === 'Manual720' && Math.abs(r.flowVal - RUNG_FLOW_CAP) < 0.02
         })())
 
-    ok('#3941 slice 135 plain manuals pay no speed — no steer (Manual) and the half-rung (Manual180) complete with a delta indistinguishable from friction (|Δ| < 0.02): the kick is the RUNG\'s word, not the manual\'s',
+    ok('#3941 slice 135 plain manuals pay no RUNG — no steer (Manual) and the half-rung (Manual180) complete with the rung\'s wire DARK (the n ≥ 2 gate) and a completion-tick delta strictly below the rung formula\'s own floor (BASE 1.2): the kick is the RUNG\'s word, not the manual\'s. #8520 fold: the delta is no longer "indistinguishable from friction" — it is the cruise floor\'s own lift (floor-IS-cruise): the manual\'s drag takes the board below CRUISE_MIN and the floor pays it back on the clearing tick (measured +0.26 at n=0, +0.86 at n=1 — seed-invariant); the old |Δ| < 0.02 claim is superseded by the bounded form: whatever the floor pays, it never reaches the rung\'s first formula step',
         (() => {
             const r0 = flowRun(7, { wantRot: 0 })
             const r1 = flowRun(7, { wantRot: 180 })
-            return r0.paidName === 'Manual' && Math.abs(r0.delta) < 0.02
-                && r1.n === 1 && r1.paidName === 'Manual180' && Math.abs(r1.delta) < 0.02
+            return r0.paidName === 'Manual' && r0.flowVal === null && r0.delta < RUNG_FLOW_BASE
+                && r1.n === 1 && r1.paidName === 'Manual180' && r1.flowVal === null && r1.delta < RUNG_FLOW_BASE
         })())
 
-    ok('#3941 slice 135 net-positive against the tax (#3406) — entry still costs 4% (witnessed at manual:start); a HOP (release at 180) leaves the board slower than it arrived (the old stall, named); the FIRST rung already exits ABOVE entry speed, and the exits climb with the ladder (180 < 360 < 540 < 720 exits) — hold beats hop, rung beats idle: the anti-stall note spoken in speed',
+    ok('#3941 slice 135 net-positive against the tax (#3406) — entry still costs 4% (witnessed at manual:start); the FIRST rung already exits ABOVE entry speed, and the exits climb with the ladder (180 < 360 < 540 < 720 exits) — hold beats hop, rung beats idle: the anti-stall note spoken in speed. #8520 fold: the hop\'s stall is OVER — the cruise floor (floor-IS-cruise) pays the manual\'s drag back to CRUISE_MIN on the completion tick, so the hop now exits AT entry (6.50 === 6.50 measured) instead of below it; the old "leaves the board slower than it arrived" claim is superseded by the floor law itself — the anti-stall note IS the floor now, and the ladder still climbs above it (6.50 ≤ 6.52 < 6.73 < 6.97)',
         (() => {
             const hop = flowRun(7, { wantRot: 180 })
             const r2 = flowRun(7, { wantRot: 360 })
             const r3 = flowRun(7, { wantRot: 540 })
             const hold = flowRun(7, { wantRot: 720 })
             return Math.abs(hop.taxed - hop.entry * 0.96) < 0.01
-                && hop.exit < hop.entry
+                && hop.exit <= hop.entry + 1e-9
                 && r2.exit > r2.entry
                 && r3.exit > r2.exit && hold.exit > r3.exit
         })())
 
-    ok('#3941 slice 135 honesty — RE-GROUNDED by #8322 stall-speed on the #7800 base: v0 rides byte-exact (20902 at t=1046, no manuals, no kick to speak of), v2 banks its plain Manual ALONE at t=357 winning 21846 at t=1115 (the plain manual still never kicks — the money line proves the gate; the stall feed only moved its clock and its gap tier), and v11 banks Manual720 ALONE at t=452 winning 21884 at t=1087 with the full rung gift (the stall feed banks the rung 2 ticks earlier and finishes 8 ticks sooner; the kick itself is unchanged)',
+    ok('#3941 slice 135 honesty — RE-GROUNDED by #8322 stall-speed on the #7800 base: v0 rides byte-exact (20902 at t=1046, no manuals, no kick to speak of), v2 banks its plain Manual ALONE at t=357 winning 21846 at t=1115 (the plain manual still never kicks — the money line proves the gate; the stall feed only moved its clock and its gap tier), and v11 banks Manual720 ALONE at t=452 winning 21884 at t=1087 with the full rung gift (the stall feed banks the rung 2 ticks earlier and finishes 8 ticks sooner; the kick itself is unchanged). #8520 fold: the folded clocks — v0 19530/t1024, v2 20250/t1027 banking at t=338, v11 20512/t1088 banking Manual720 at t=433 with the full rung gift (rungflow 2.20 AT the bank tick); the kick itself is unchanged',
         (() => {
             const drive = (v) => {
                 const s = makeGame(7, 'run'); s.phase = 'play'
@@ -17409,8 +17435,8 @@ const WORDS62 = {
             }
             const r0 = drive(0), r2 = drive(2), r11 = drive(11)
             return r0.sc === 19530 && r0.t === 1024 && r0.bankTick < 0
-                && r2.sc === 20250 && r2.t === 1027 && r2.bankTick === 359 && r2.bankWord === 'Manual'
-                && r11.sc === 20512 && r11.t === 1088 && r11.bankTick === 454 && r11.bankWord === 'Manual720'
+                && r2.sc === 20250 && r2.t === 1027 && r2.bankTick === 338 && r2.bankWord === 'Manual'
+                && r11.sc === 20512 && r11.t === 1088 && r11.bankTick === 433 && r11.bankWord === 'Manual720'
         })())
 }
 
@@ -17478,7 +17504,7 @@ const WORDS62 = {
         while (s.manual && k++ < 420) {
             endRot = Math.abs(s.manual.rot || 0)
             const done = endRot >= wantRot - 1e-6
-            if (done && ceiling) s.speed = 11.5     // synthetically at the ceiling on the completing tick
+            if (done && ceiling) s.speed = MAXV     // synthetically at the ceiling on the completing tick (#8520 fold: stage the LIVE ceiling — the hardcoded 11.5 stopped being MAXV when the momentum set raised it; at the ceiling the clamp grants 0 and the wire stays dark, as the law claims)
             const evs = done ? tick({}) : tick({ a: true, [dir]: true })
             if (!s.manual) {
                 const payEv = evs.find((e) => e.startsWith('trick:'))
@@ -17511,7 +17537,7 @@ const WORDS62 = {
             return rc.paidName === 'Manual360' && rc.flowVal === null && rc.n === 2
         })())
 
-    ok('#3941 slice 136 honesty — RE-GROUNDED by #8322 stall-speed on the #7800 base: v11 seed 7 speaks EXACTLY ONE rungflow per run, at the bank tick itself (t=452, read = commit) with the full rung gift 2.20, across seeds 3/5/7/11/42; v0 never shouts and never pays (no manuals); v2 banks its plain Manual at t=357 with NO wire (the money line proves the gate); the pinned scores moved with the physics (20902/1046 witness stands, 21846/1115 and 21884/1087 on the stall feed — #8322 moves their clocks two ticks earlier) — but the wire\'s discipline is unchanged: one rungflow, at the bank tick, full gift',
+    ok('#3941 slice 136 honesty — RE-GROUNDED by #8322 stall-speed on the #7800 base: v11 seed 7 speaks EXACTLY ONE rungflow per run, at the bank tick itself (t=452, read = commit) with the full rung gift 2.20, across seeds 3/5/7/11/42; v0 never shouts and never pays (no manuals); v2 banks its plain Manual at t=357 with NO wire (the money line proves the gate); the pinned scores moved with the physics (20902/1046 witness stands, 21846/1115 and 21884/1087 on the stall feed — #8322 moves their clocks two ticks earlier) — but the wire\'s discipline is unchanged: one rungflow, at the bank tick, full gift. #8520 fold: v11\'s rungflow rides the bank tick at t=433 with the full 2.20 gift (seed-invariant across 3/5/7/11/42), v2 banks at t=338 with NO wire, v0 pays nothing — the folded feed moved every clock (witness 19530/t1024, v2 20250, v11 20512/t1088); the discipline stands: one rungflow, at the bank tick, full gift',
         (() => {
             const drive = (v, seed = 7) => {
                 const s = makeGame(seed, 'run'); s.phase = 'play'
@@ -17530,12 +17556,12 @@ const WORDS62 = {
             }
             const r0 = drive(0), r2 = drive(2), r11 = drive(11)
             return r0.sc === 19530 && r0.t === 1024 && r0.flowN === 0
-                && r2.sc === 20250 && r2.t === 1027 && r2.bankTick === 359 && r2.flowN === 0
-                && r11.sc === 20512 && r11.t === 1088 && r11.bankTick === 454
-                && r11.flowN === 1 && r11.flowAt === 454 && Math.abs(r11.flowVal - RUNG_FLOW_CAP) < 0.005
+                && r2.sc === 20250 && r2.t === 1027 && r2.bankTick === 338 && r2.flowN === 0
+                && r11.sc === 20512 && r11.t === 1088 && r11.bankTick === 433
+                && r11.flowN === 1 && r11.flowAt === 433 && Math.abs(r11.flowVal - RUNG_FLOW_CAP) < 0.005
                 && [3, 5, 11, 42].every((seed) => {
                     const r = drive(11, seed)
-                    return r.bankTick === 452 && r.flowN === 1 && r.flowAt === 452 && Math.abs(r.flowVal - RUNG_FLOW_CAP) < 0.005
+                    return r.bankTick === 433 && r.flowN === 1 && r.flowAt === 433 && Math.abs(r.flowVal - RUNG_FLOW_CAP) < 0.005
                 })
         })())
 }
