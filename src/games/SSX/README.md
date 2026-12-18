@@ -700,13 +700,20 @@ docs/ART.md bar
   mutant-proved: the live-loop call commented → the two `step()` gates red,
   restored → 449/449), and the autopilot champion sweep (seeds 0–3) still
   wins every seed with the pack riding physical.
-- **SHOWOFF has no snowflake multipliers — the trick bank is flat.** The
-  original's Showoff put colored snow crystals in the air: "whenever you see
-  colored snowflakes floating in the air, pull a trick before hitting them
-  to times your score by 2, 3 or 5!" (SSX (2000) walkthrough). That
-  multiplier layer is what made a Showoff run a chain, not a grind — ours is
-  90 s of flat trick points against `showoffTarget`, so the air has nothing
-  to aim for and a clean chain pays the same as the first one.
+- **CLOSED (#8544, forge slot a 2026-12-17): SHOWOFF has its snowflake
+  multipliers.** The original's Showoff put colored snow crystals in the air
+  ("whenever you see colored snowflakes floating in the air, pull a trick
+  before hitting them to times your score by 2, 3 or 5!" — SSX (2000)
+  walkthrough), and that multiplier layer is what made a Showoff run a chain,
+  not a grind. The dusk basin now carries eight authored gems on the three-tier
+  ladder — x2 ice-cyan low, x3 dusk-violet mid, x5 house-gold high — as
+  faceted spinning diamonds with a soft halo in the tier colour. Brush one
+  airborne and the tier banks into the trick bank (`AIR ×2` rides the air
+  label); the gem spends in a shard pop, the screen flashes the tier colour,
+  and the landing pays tier × flat with a `×N` tag on the callout in the tier
+  colour. A crash eats the banked gem — the multiplier rides a trick that
+  must land. `ssxcheck` gates the bank, the pay, the crash rule, the preview
+  tag, the autopilot's natural brush and the whole art pass (468/468).
 - **CLOSED (#8543, scout round 3, forge slot c 2026-12-17; shipped
   f74c8b3 / PR #8585):** the instructor card covered the course banner and
   the SCORE + mode chips. At 844×390 the coach card is wider than the

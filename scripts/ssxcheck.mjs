@@ -14,7 +14,7 @@ import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotat
 import { MUSIC } from '../src/utils/AudioController.js'
 import { computeStandings } from '../src/games/SSX/net.js'
 import * as THREE from 'three'
-import { MUSIC_TRACKS, MUSIC_STEP, START_VISTA, propYaw, buildScenery, PLACEHOLDER_IDS, primitivesToKeep, swapPlaceholders, surfaceInfo, windAt, flagSway, crowdPlan, crowdHop, crowdHype, animateDecor, CROWD, makeRider, poseRider } from '../src/games/SSX/art.js'
+import { MUSIC_TRACKS, MUSIC_STEP, START_VISTA, propYaw, buildScenery, PLACEHOLDER_IDS, primitivesToKeep, swapPlaceholders, surfaceInfo, windAt, flagSway, crowdPlan, crowdHop, crowdHype, animateDecor, CROWD, makeRider, poseRider, buildCrystals, animateCrystals, CRYSTAL_TIERS } from '../src/games/SSX/art.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
 let pass = 0, fail = 0
@@ -2027,6 +2027,42 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         const so = autopilot(makeGame('showoff'))
         ok('#8544 PROVEN: the natural line brushes the corridor — crystals are targets, not decoration',
             so.end === 'win' && so.events.filter((e) => e.type === 'crystal').length >= 4)
+    }
+
+    // -- the art pass: gems at their perches, the tier ladder, the spent pop --
+    {
+        const co = buildCourse(2)
+        const grp = buildCrystals(co)
+        const gems = grp.userData.gems
+        ok('#8544 one holder per authored gem, in the tier colour, at its authored perch',
+            gems.length === co.crystals.length && gems.length === 8 && gems.every((gm, i) => {
+                const cy = co.crystals[i]
+                const p = slopePos(co, cy.s, cy.x)
+                return Math.abs(gm.holder.position.x - p.x) < 1e-6
+                    && Math.abs(gm.holder.position.y - (p.y + cy.h)) < 1e-6
+                    && Math.abs(gm.holder.position.z - p.z) < 1e-6
+                    && gm.gem.material.color.getHex() === CRYSTAL_TIERS[cy.mult].color
+            }))
+        ok('#8544 the mountains without a basin carry no gems — buildCrystals stays honest',
+            buildCrystals(buildCourse(0)).userData.gems.length === 0)
+        ok('#8544 the tier table is the basins ladder — three tiers, colours distinct, chimes ascending',
+            Object.keys(CRYSTAL_TIERS).map(Number).join() === '2,3,5'
+            && new Set([2, 3, 5].map((m) => CRYSTAL_TIERS[m].color)).size === 3
+            && CRYSTAL_TIERS[2].tone < CRYSTAL_TIERS[3].tone && CRYSTAL_TIERS[3].tone < CRYSTAL_TIERS[5].tone)
+    }
+    {
+        const co = buildCourse(2)
+        const gems = buildCrystals(co).userData.gems
+        const gm = gems[0]
+        animateCrystals(gems, 500)
+        ok('#8544 the gem life is a pure function of the tick — spin, bob, a restore replays the pose',
+            gm.gem.rotation.y === 500 * 0.05 + gm.phase
+            && Math.abs(gm.holder.position.y - (gm.baseY + Math.sin(500 * 0.03 + gm.phase) * 0.2)) < 1e-9)
+        gm.cy.spent = true
+        for (let t = 501; t <= 520; t++) animateCrystals(gems, t)
+        ok('#8544 a spent gem flares and folds — then it is gone, while the untouched ones keep spinning',
+            gm.holder.visible === false && gm.holder.scale.x === 0
+            && gems[1].holder.visible === true && gems[1].gem.rotation.y === 520 * 0.05 + gems[1].phase)
     }
 }
 
