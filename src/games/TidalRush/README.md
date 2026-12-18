@@ -3806,3 +3806,16 @@ all read. The two bullets left open by the 2026-12-17 scout (hull spray
 reading as disconnected ticks at chase distance; headland relief not surviving
 the horizon compression) were re-confirmed by this scout's shots and stay
 open above.
+
+## #8564 bullet 3 — the headland skyline is the silhouette (fix)
+
+FogExp2 at 210 m eats 57% (sunny, 0.0044) to 96% (storm, 0.0085) of a dome's
+internal relief, so the only signal that survives the horizon is the outline —
+and the old outline was a smooth arc: the three-term ridge aliased its a*13
+term away at 18 azimuth segments. `mkHill` now builds at 40×12 segments and
+adds a `ridgeFine` triplet (a*9/a*15/a*19, under the new Nyquist of 20
+cycles/turn, incommensurate periods so the rim never repeats), riding
+**one-sided** (peaks only — a two-sided fine term cut V-notches out of the cap
+that read as cracks, not crags) with the coarse ridge's yN weight shape.
+Seeded-hash law untouched; screenshot-verified before/after at 1280×720 in
+the storm bay.

@@ -500,8 +500,18 @@ void main(){
     const C_ROCK = new THREE.Color(0x7b857c)
     const C_SAND = new THREE.Color(0xe4cf9a)
     const ridge = (a, s) => 0.55 * Math.sin(a * 3 + s) + 0.3 * Math.sin(a * 7 + s * 1.7) + 0.15 * Math.sin(a * 13 + s * 2.3)
+    // #8564 bullet 3: the fine ridge line. The old three-term ridge sampled at
+    // 18 azimuth segments aliased its a*13 term away and left the skyline a
+    // smooth arc — and FogExp2 eats 57% (sunny) to 96% (storm) of the dome's
+    // internal relief at 210 m, so the silhouette is the ONLY signal that
+    // survives the horizon. These harmonics stay under the 40-segment Nyquist
+    // (20 cycles/turn) and ride one-sided (peaks only): a two-sided fine term
+    // cut thin V notches out of the cap that read as cracks, not crags.
+    // Incommensurate periods — the rim never repeats around the turn.
+    const pos0 = (v) => (v > 0 ? v : 0)
+    const ridgeFine = (a, s) => 0.5 * pos0(Math.sin(a * 9 + s * 3.1)) + 0.32 * pos0(Math.sin(a * 15 + s * 1.9)) + 0.18 * pos0(Math.sin(a * 19 + s * 2.7))
     const mkHill = (x, z, r, h, beach, si) => {
-        const g = new THREE.SphereGeometry(r, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2)
+        const g = new THREE.SphereGeometry(r, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2)
         const pos = g.attributes.position
         const col = new Float32Array(pos.count * 3)
         const tmp = new THREE.Color()
@@ -511,8 +521,9 @@ void main(){
             const rad = Math.min(1, Math.hypot(vx, vz) / r)
             const yN = Math.max(0, vy / r)
             const rg = ridge(a, si * 1.7)
-            const hs = 1 + 0.22 * rg * (0.35 + 0.65 * yN)
-            const hy = 1 + 0.3 * ridge(a * 1.3 + 2.1, si * 2.9) * yN * (1 - rad * 0.4)
+            const rf = ridgeFine(a, si * 2.2)
+            const hs = 1 + 0.22 * rg * (0.35 + 0.65 * yN) + 0.05 * rf * rad * (0.4 + 0.6 * yN)
+            const hy = 1 + (0.3 * ridge(a * 1.3 + 2.1, si * 2.9) + 0.13 * rf) * yN * (1 - rad * 0.4)
             pos.setXYZ(i, vx * hs, vy * hy, vz * hs)
             const rock = yN > 0.62 + 0.1 * rg
             const sand = beach && yN < 0.22
