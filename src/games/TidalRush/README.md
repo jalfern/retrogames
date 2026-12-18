@@ -3819,3 +3819,57 @@ cycles/turn, incommensurate periods so the rim never repeats), riding
 that read as cracks, not crags) with the coarse ridge's yN weight shape.
 Seeded-hash law untouched; screenshot-verified before/after at 1280×720 in
 the storm bay.
+
+## Honest gaps
+
+Scouted 2026-12-18 by FORGE slot e (SCOUT TIDAL RUSH, #7294 rotation): the bay
+was played as a player would — a full desktop SUNNY race on real keys to the
+finish (3 laps, P1), a desktop STORM leg with the squall front live (rain and
+swell on the probe, front spent by the leg's end), the BAY SERIES and TIME
+TRIAL menus, the pause card, and the 390×844 phone legs in portrait and
+landscape on the real touch path (stick + BOOST tapped, hull driven at
+45 km/h); zero pageerrors. Player-visible only. Bullet 1 is the top gap:
+filed #8760 and built + shipped in this PR; 2–4 are the work list.
+
+1. ~~**The roost never knits — the hull spray reads as loose white ticks at
+   chase distance.**~~ Open since the 2026-12-17 scout and re-confirmed on all
+   three surfaces by this scout's legs: the desktop chase cam at 52–61 km/h,
+   the storm leg and the phone portrait leg all show the #7458 roost as
+   scattered disconnected dashes — each burst is 2–6 droplets off ONE point
+   every 2–3 ticks, so the curtain never closes into a sheet. ~~**CLOSED by
+   #8760 (slot e, this PR)** — `roostSpawn` gained a `line` stitch: the
+   emission base leaves along the hull's contact rail (a lateral segment
+   perpendicular to the launch direction) instead of one point, so consecutive
+   bursts overlap into a continuous curtain root — the bullet's own first
+   option ("wider stitch overlap"). The sponson fan and the transom roost take
+   the stitch (1.0 m / 1.2 m rails) plus a modest count bump (2+4·hard →
+   3+5·hard, 2+3·t → 3+4·t); the nose sheet stays pinned to the event ring —
+   the money moment keeps its single origin. Renderer-side only: launch
+   velocities, cone, rings and the lockstep stream untouched. Pinned by 5
+   tidalcheck laws (stitched spread ≥ 1.0 m vs the point base ≤ 0.55 m; the
+   cabinet stitches exactly the two water sites; census evictMoney 0 and
+   ambient peak 302 of 544 slots < 420) and one mutant (`roostplain`, the
+   stitch rail dead) proven red; the chase cam at 52–56 km/h reads one water
+   curtain instead of a tick field.~~
+2. **The stitch knits the root, not the whole curtain.** At chase distance the
+   individual 0.30 m droplets still resolve as dashes inside the fan — denser
+   and more coherent than before, but not yet WR64's sheet. The bullet's
+   second option, a distance-domain sheet alpha that thickens under
+   compression, is the later pass. Readability, not mechanics.
+3. **Roost droplets from a hull passing within a few metres of the low chase
+   cam project above the horizon** and read as stray white ticks in the sky
+   (seen this session when a rival rammed past at the camera's shoulder). The
+   projection is physically right — the cam sits two to three metres over the
+   water — but the read is noise. A near-camera fade or a lift clamp would
+   settle it. Readability, not mechanics.
+4. **The phone legs carry layout wrinkles.** Portrait: the stick ring sits hard
+   against the left edge at 390 px. Landscape: the bottom hint band floats
+   mid-frame and the pad pill overlaps the bay label. The touch path itself
+   works (stick + BOOST drive the hull). Layout, not mechanics.
+
+Ruled out by play, not filed: the BAY SERIES / TIME TRIAL fast-forward legs
+never entered the race this session — the driver clicked through to the intro
+screen, driver-side; the sheet flow is proven by the 2026-12-18 slot-c scout
+and tidalcheck's laws. A "14 km/h" read on one leg was the probe's m/s field
+against the HUD's km/h, not the hull. The storm-bay hint plate (#8564 b1) and
+the ridge-lined headland skyline (#8564 b3) both read on this scout's shots.
