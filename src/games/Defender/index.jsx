@@ -13,6 +13,25 @@ import { fitStage } from '../../utils/fitCanvas'
 
 const HI_KEY = 'retrogames-defender-hi'
 
+// #8752 item 2: the twinkle has a REGISTER, not one flat shimmer. The old
+// field pulsed every star at a single speed and a single 0.55–1.0 band, so
+// at 1x the sky read as one flat flicker. Stars now live in three depth
+// tiers, each with its own twinkle register — speed and pulse range, on top
+// of the size/brightness/colour split: the deep dust barely breathes, the
+// middle distance shimmers, the near tier pulses hard and its brightest
+// stars flare a one-pixel cross at peak. Planet-locked as before (scrolls
+// 1:1 with the terrain, so the seam stays seamless at any viewport) and
+// deterministic by index (no RNG). #6810 kept: ~840 stars, dim tiers above
+// the visibility floor.
+const STAR_TIERS = [
+    // deep dust: tiny, cool, the slowest and subtlest breath
+    { size: 1.4, base: 0.68, col: '#bcd4ff', speed: 0.03, lo: 0.55, hi: 0.85 },
+    // middle distance: the shimmering body of the field
+    { size: 2.0, base: 0.8, col: '#ffffff', speed: 0.055, lo: 0.5, hi: 1.0 },
+    // near: warm, bright, fast — and every ninth flares a cross at peak
+    { size: 3.0, base: 0.95, col: '#fff3d6', speed: 0.09, lo: 0.55, hi: 1.0, flare: true },
+]
+
 const DefenderGame = () => {
     const canvasRef = useRef(null)
     const containerRef = useRef(null)
@@ -466,26 +485,36 @@ const DefenderGame = () => {
             ctx.save()
             ctx.translate(-cameraX, 0)
 
-            // Stars: fixed on the planet, multi-tone and multi-size, gently
-            // twinkling. Deterministic by index (no RNG) — the scatter repeats
-            // every screenful, which the eye reads as depth, not noise.
-            // #6810: the scatter carries ~105 stars per screenful (not ~53) and
-            // the dim tiers ride above the visibility floor — the declared
-            // "black starfield with twinkle" was reading as a void at 1x.
+            // Stars: planet-locked, multi-tone and multi-size — and now the
+            // twinkle has a REGISTER (#8752 item 2). The old field pulsed every
+            // star at one speed and one 0.55–1.0 band, so at 1x the sky read as
+            // a single flat flicker. Each depth tier (STAR_TIERS) carries its
+            // own twinkle speed and pulse range: the deep dust barely breathes,
+            // the middle shimmers, the near tier pulses hard and its brightest
+            // stars flare a one-pixel cross at peak. Deterministic by index (no
+            // RNG) — the scatter repeats every screenful, which the eye reads
+            // as depth, not noise. #6810 kept: ~105 stars per screenful, the
+            // dim tiers riding above the visibility floor.
             for (let i = 0; i < 840; i++) {
                 const sx = (i * 137.5) % WORLD_WIDTH
                 const sy = (i * 53.7) % viewHeight
-                const tier = i % 9 === 0 ? 2 : i % 4 === 0 ? 1 : 0
-                const size = tier === 2 ? 3.0 : tier === 1 ? 2.0 : 1.4
-                const base = tier === 2 ? 0.95 : tier === 1 ? 0.8 : 0.68
-                const col = tier === 2 ? '#fff3d6' : tier === 1 ? '#ffffff' : '#bcd4ff'
-                const twinkle = 0.55 + 0.45 * Math.sin(tickN * 0.07 + i * 1.71)
+                const tier = STAR_TIERS[i % 9 === 0 ? 2 : i % 4 === 0 ? 1 : 0]
+                const twinkle = 0.5 + 0.5 * Math.sin(tickN * tier.speed + i * 1.71)
+                const alpha = tier.base * (tier.lo + (tier.hi - tier.lo) * twinkle)
                 atSeam((off) => {
                     const x = sx + off
                     if (x >= cameraX - 3 && x <= camR + 3) {
-                        ctx.globalAlpha = base * twinkle
-                        ctx.fillStyle = col
-                        ctx.fillRect(x, sy, size, size)
+                        ctx.globalAlpha = alpha
+                        ctx.fillStyle = tier.col
+                        ctx.fillRect(x, sy, tier.size, tier.size)
+                        if (tier.flare && twinkle > 0.86) {
+                            // peak flare: a one-pixel cross through the star —
+                            // the near tier's register, made visible at 1x
+                            ctx.globalAlpha = 0.5 * ((twinkle - 0.86) / 0.14)
+                            ctx.fillRect(x - 2, sy + tier.size / 2 - 0.5, tier.size + 4, 1)
+                            ctx.fillRect(x + tier.size / 2 - 0.5, sy - 2, 1, tier.size + 4)
+                            ctx.globalAlpha = alpha
+                        }
                     }
                 })
             }
