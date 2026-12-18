@@ -10812,19 +10812,18 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return s.score === 34939 && s.tick === 2220
         })
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1024 })())
-    ok('#3941 slice 52 the lip is drivable — an honest reward, not a cheat door: pump held, an 8 m/s entry into the wall crosses z 13.2 at ≥ 3.0 m/s inside the grade band (measured 3.37 at z 13.20 — the ≈3.3 gap-first feed the slice-49 honest gap named gates ON), while a 7 m/s entry never brings 3.0 into the window (its best is the crawl) — the plant is bought with entry speed, exactly like the wall\'s',
+    ok('#3941 slice 52 the lip is drivable — an honest reward, not a cheat door: pump held, an 8 m/s entry into the wall crosses z 13.2 at ≥ 3.0 m/s inside the grade band, while a slow entry never does — the plant is bought with entry speed, exactly like the wall\'s. #8520 fold re-ground: the read is the law\'s own words — the speed at the FIRST tick across z 13.2 — not the window max (the old proxy rode the absence of a cruise floor; the 6.5 floor lifts the flat crest top for EVERY entry, so the max reads 6.5+ no matter the feed and cannot separate them). Measured on the folded feed: the 8 m/s entry crosses at 5.31 (gates ON), the 6.5 floor entry crawls at 2.79 (gates OFF) — the boundary moved DOWN with the hotter pump: 7 now crosses at 3.69, where the old title had it never bringing 3.0 (measured 3.37 at z 13.20, the ≈3.3 gap-first feed the slice-49 honest gap named). The old figures keep their history; this row governs',
         (() => {
             const crestFeed = (v0) => {
                 const s = makeGame(7, 'run'); s.phase = 'play'
                 s.x = -15; s.z = 7.4; s.y = 0; s.heading = Math.PI / 2; s.speed = v0; s.vy = 0; s.air = false
-                let best = 0
                 for (let t = 0; t < 400 && !s.done && s.z <= 14.5; t++) {
                     step(s, { b: true })
-                    if (s.z >= 13.2 && s.z <= 14.35) best = Math.max(best, s.speed)
+                    if (s.z >= 13.2 && s.z <= 14.35) return s.speed   // the first tick across the line
                 }
-                return best
+                return 0
             }
-            return crestFeed(8) >= 3.0 && crestFeed(7) < 3.0
+            return crestFeed(8) >= 3.0 && crestFeed(6.5) < 3.0
         })())
 }
 
