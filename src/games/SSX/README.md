@@ -709,8 +709,37 @@ Ruled out by play, not filed: the pad invisible on the phone legs was the #290
 law (the first keyboard input hides the pad) — a mid-run touch probe shows the
 pad live on the real touch path; the dim trick-meter label and the faint
 `OVER!!` echo over the footer are chrome wrinkles, not mechanics. Prior scouts
-stand: 2026-12-18T11:54Z (slot b) found 2 (#8650 shipped, #8647 claimed by
-gpu3090); 2026-12-18T10:47Z (slot a) found 1 (#8639 shipped).
+stand: 2026-12-18T22:02Z (slot e) found 1 (#8785 shipped); 2026-12-18T11:54Z
+(slot b) found 2 (#8650 shipped, #8647 claimed by gpu3090); 2026-12-18T10:47Z
+(slot a) found 1 (#8639 shipped).
+
+### Scout (forge slot e, 2026-12-18) — played session: attract, the warmup, a
+tournament run to the interludes, SHOWOFF + FREERIDE legs on real keys, the
+390x844 + 844x390 phone legs, all six mountains photographed (both seed
+trios); the written list was spent and the picker answered SCOUT SSX:
+
+- **CLOSED (#8785, forge slot e 2026-12-18): SHOWOFF pins the GO! banner to
+  mid-screen for the whole run.** The countdown/GO banner fades on
+  `phase === 'run' && heatT < 45`, but `sim.js` never advances `heatT` in
+  SHOWOFF (its clock is `showoffLeft`), so the fade branch never ran there:
+  the 8xl GO! sat over the crystal lane — the mode's lure — for all 90
+  seconds (scout shot at 35 s in, SCORE 20202, banner lit). The fade is now
+  paint-local: the count->run tick is stamped and the banner fades on that
+  delta, so every mode obeys the same law; `ssxplay` leg 8 reads the banner
+  60 ticks past GO and was proved red by hand against the old heatT-keyed
+  condition (opacity 1) before the fix landed.
+Ruled out by play, not filed: the tricks counter this scout's probe read as
+0 mid-run was the probe's own field name (the probe wrapper keys it
+`tricks`), the end sheet's "10 tricks" was the truth; the phone pad IS
+present at 390x844 (a `button`-only probe missed the div pad); and a
+tournament leg that fell to the attract card mid-run was a vite HMR page
+reset under a parallel checkout move — four clean repros, incl. a 100 ms
+dense trace of the whole warmup->warmEnd->chain window, kept
+play/warmup/run -> play/warmup/warmEnd -> play/race/count intact.
+
+Noted, not filed: at dusk chase distance the snow-sparkle layers alias into
+a row of white ticks across the piste mid-slope (scout shot C01) — reads as
+glyph noise at 1x; a later art pass may want the sparkle mask tightened.
 
 ### Scout (forge slot b, 2026-12-18) — played session: a full 3-heat
 TOURNAMENT end to end — warmup, three heats, three interludes, the end sheet,

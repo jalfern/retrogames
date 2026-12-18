@@ -15202,3 +15202,79 @@ THE ESPLANADE the crown rides. The look carries the rest.
   (maxX 196.0) staying on it (y 0.00 throughout), the lip press pops the
   step-off air (rise 1.02) and the air carries over the garden, zero page
   errors. eslint and the three scoped gates: 0 errors. Build green.
+
+## TWO MORE DISTRICTS' STEEL IS LIVE (#8761 — squad slice of #7803's "rails and grinding", lane d)
+
+The latch world grows the quarry and the commons. One array, append-only:
+
+- **`PLAZA_RAILS`** — the plaza's eleven rails, indices 0..10, byte-untouched
+  (deckedge, dropin, plaza, pipe-near, pipe-far, roof, stair, ledge, link, rim,
+  bar). Every stored `grind.ri` index stands; #7816's append law holds.
+- **`PARK3_RAILS`** — the quarry's steel, new: `shelf-north`/`shelf-south`, the
+  benches' own ledge line (x 114.7, 1.55 m over the terrace tops — 0.85 + 0.7 —
+  18 m each, `lip: true` — the roll-on ramp's rider catches the steel from the
+  top) and `pit-rim`, the bowl's waist crest (x 118, 0.7 m, the flow line's own
+  coping). Indices 11..13.
+- **`PARK4_RAILS`** — the commons' steel, new: `esplanade`, the poured granite's
+  ledge line (36 m, 1.6 m = 0.9 + 0.7, `lip + deck` like the plaza's ledge — the
+  district's signature line) and `garden-rim`, the sunken garden's west lip
+  (x 169, 0.7 m — the kicker's launch caught, the speed carrier flying over as
+  the terrain always did). Indices 14..15. The berm stays bare — a rounded crown
+  takes no straight steel honestly.
+
+`RAILS = [...PLAZA_RAILS, ...PARK3_RAILS, ...PARK4_RAILS]` — and the wiring IS
+the composition: `groundHeightAt` already dispatches per district, art.js draws
+one mesh per entry, and every steel lookup (steelOf, the sparks, the seat names)
+reads this same array. The districts are disjoint ground (plaza west of 56, east
+56..104, quarry 104..152, commons 152..196): no plaza line's latch order can
+move, and the steel keeps its districts — each district's rails ride inside its
+own bounds, pinned.
+
+**THE EAST STAYS DORMANT (#7816's law stands; #8793 owns the wiring).** The
+slice built and measured the East's descent line and dock pair into the
+composition — and grindcamcheck came back RED, the first time the East's
+geometry ever faced the camera law (dormant steel is never walked, never
+ridden): LINE A/B are end-to-end descent chains with 1 m gaps, and the chase cam
+behind a rider on bowl-rim passes 0.37 m from bank-spur's descending tube —
+inside the shipped 0.45 m keep-off (CAM_RAIL_R), with 18 clamp push-outs where
+the hitch-cam law allows 2. Steel the camera cannot ride safely is furniture
+with a latch: PARK2_RAILS stays its own export, byte-untouched, and the wiring
+rides with the camera follow-up, priced as one decision. With the East dormant
+the sweep is ALL GREEN — the violation is 100% the East's dense geometry.
+
+**The mount law, to the house law (#7816):** every new rail sits 0.7 m ±0.02
+over the ground it caps at every sample of its span — the probe reads the
+quarry's benches and the commons' granite through `groundHeightAt`'s own
+dispatch, not the plaza's field.
+
+**The latch proofs:** every one of the 5 new rails catches a rider dropped onto
+its midpoint at 8 m/s along its own axis — the sim's OWN `tryLatch`, per rail,
+on its district's stage (the sim clamps x to the stage's park bound, so the
+district's steel is only reachable on its own card: 9 quarry, 10 commons). The
+wire names the rail the latch actually took, so a district rail that latched a
+plaza neighbour would read wrong. All 5 latch.
+
+**The mesh budget is law:** the ring total moves 1514 → 2399 (the plaza's 1514
+ride byte-identical under the append-only composition; the quarry's three add
+463, the commons' two 422). `deckedge` is no longer the city's longest rail —
+the esplanade rides 36 m at 361 rings, pinned beside it. The East's six (646
+more, to 3045) wait with #8793. POLISH_SEG single-sources the count on every
+rail, as always; any future rail re-measures the pin.
+
+**HONEST GAPS.** The chains half of the slice — CHAIN CARRY (the manual pauses
+the bank clock and the line carries through the manual's own trick) — is built,
+pinned and measured but FILED (#8789): its bank timing cascades into the save
+economy, so the recorded lines re-price (searched v3 36813/t2630 → 40488/t2728,
+five seeds) and 32 recorded-line pins move their honesty claims, not just their
+numbers. The balance-out bonus (the clean-ride twin of the dare simmer) files
+with it. And the recorded runs don't ride the new steel yet — the streams are
+stage-locked plaza runs; the district's steel lives for the player the moment it
+lands, and rides the recorded routes when the shelf's second round re-verifies
+the streams (#8694 workflow).
+
+**THE PROOF.** grindcheck ALL GREEN (1494 PASS, 0 FAIL — the census re-cut to
+the 16-rail city, the mount law and latch proofs new, #7816's dormancy pins
+re-anchored to the composition, the district bounds pins re-cut to "the steel
+keeps its districts"). grindcamcheck ALL GREEN with the East dormant (RED with
+it wired — the measured bill that filed #8793). eslint on the changed files and
+the scoped lint:mario gate: 0 errors. Build green.

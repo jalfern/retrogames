@@ -132,6 +132,9 @@ if (MUT) {
         // #8760 — the roost stitch dies: the base goes back to one point per
         // burst, the curtain un-knits into loose white ticks at chase distance.
         roostplain: { file: 'src/games/TidalRush/art.js', from: 'const t = line > 0 ? (Math.random() - 0.5) * line : 0', to: 'const t = 0', note: 'the roost stitch rail dies — the fan un-knits back into point-burst ticks (#8564 bullet 2)' },
+        // #8775 item 3 — the near-camera dissolve dies: rival roost droplets
+        // near the lens keep their full life and project above the horizon.
+        nearspray: { file: 'src/games/TidalRush/art.js', from: 'if (d < SPRAY_NEAR_R) sp.life[i] -= dt * 7 * (1 - d / SPRAY_NEAR_R)', to: 'if (d < SPRAY_NEAR_R) sp.life[i] += 0', note: 'the near-camera dissolve dies — the rival roost sky ticks return (#8775 item 3)' },
         balloonsize: { file: 'src/games/TidalRush/art.js', from: 'size: 0.30, transparent: true, opacity: 0.9', to: 'size: 0.42, transparent: true, opacity: 0.9', note: '#4569 pool size inflated back — near-camera orbs cover the shot' },
         // #5558: rain drops rasterise as square sprites again — the map comes
         // off and each point is an axis-aligned white square once more.
@@ -2646,6 +2649,53 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         cs.evictMoney === 0)
     ok('#8760 census: ambient headroom holds at worst-case density (peak < 420 of 544 slots)',
         peak < 420)
+}
+
+// #8775 item 3: the NEAR-CAMERA DISSOLVE. A rival roosting past within a few
+// metres of the low chase cam used to throw droplets that project ABOVE the
+// horizon — stray white ticks in the sky (README honest-gap 3). Droplets
+// inside SPRAY_NEAR_R of the lens now burn their remaining life faster (the
+// closer, the harder; zero burn at the rim, so the handoff is seamless). The
+// player's own spray fires from the hull ~8 m ahead of the chase cam: outside
+// the radius, untouched. The camera-less step is byte-identical — every
+// fixture, census and hash law above rides on that.
+{
+    const { sprayStep } = await import('../src/games/TidalRush/art.js')
+    const mkDrop = (rows) => ({
+        pos: new Float32Array(rows.length * 3), life: new Float32Array(rows.length),
+        vel: new Float32Array(rows.length * 3), wake: new Float32Array(rows.length),
+        n: rows.length, cursor: 0, arm: 1, evictWake: 0, evictMoney: 0,
+        geo: { attributes: { position: {} } },
+    })
+    // three droplets, identical launch (vy = 1): 2 m from the lens (inside
+    // R), 9 m (outside R, inside the player-spray band), 42 m (far beyond).
+    const rows = [[0, 2.4, 2], [0, 2.4, 9], [0, 2.4, 42]]
+    const cam = { x: 0, y: 2.4, z: 0 }
+    const fill = (sp) => rows.forEach((r, i) => {
+        sp.pos[i * 3] = r[0]; sp.pos[i * 3 + 1] = r[1]; sp.pos[i * 3 + 2] = r[2]
+        sp.life[i] = 1; sp.vel[i * 3 + 1] = 1
+    })
+    const sp = mkDrop(rows); fill(sp)
+    for (let t = 0; t < 30; t++) sprayStep(sp, 1 / 60, cam)  // 0.5 s
+    ok('#8775 a droplet at the lens burns out — the rival roost tick cannot reach sky height',
+        sp.life[0] <= 0 && sp.life[1] > 0 && sp.life[2] > 0,
+        `near=${sp.life[0]} mid=${sp.life[1]} far=${sp.life[2]}`)
+    ok('#8775 the dissolve stops at the rim — droplets outside R age by dt only',
+        Math.abs(sp.life[1] - 0.5) < 1e-5 && Math.abs(sp.life[2] - 0.5) < 1e-5,
+        `mid=${sp.life[1]} far=${sp.life[2]}`)
+    // no cam → the near droplet survives: plain dt ageing, the old behavior.
+    const sp2 = mkDrop(rows); fill(sp2)
+    for (let t = 0; t < 30; t++) sprayStep(sp2, 1 / 60)
+    ok('#8775 sprayStep without a cam ages every droplet by dt only (the old step)',
+        Math.abs(sp2.life[0] - 0.5) < 1e-5 && Math.abs(sp2.life[1] - 0.5) < 1e-5
+        && Math.abs(sp2.life[2] - 0.5) < 1e-5,
+        `l=${sp2.life[0]} ${sp2.life[1]} ${sp2.life[2]}`)
+    // a far cam dissolves nothing and leaves the bytes untouched: the radius
+    // is a sphere around the lens, and the no-cam path is the old path.
+    const sp3 = mkDrop(rows); fill(sp3)
+    for (let t = 0; t < 30; t++) sprayStep(sp3, 1 / 60, { x: 0, y: 2.4, z: 500 })
+    ok('#8775 a far cam is byte-identical to no cam — the radius is local',
+        sp3.life[0] === sp2.life[0] && sp3.life[1] === sp2.life[1] && sp3.life[2] === sp2.life[2])
 }
 
 // 6d. the two moments (#3351): launch POP and touchdown ABSORB — cosmetic

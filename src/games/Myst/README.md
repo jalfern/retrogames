@@ -883,6 +883,42 @@ built + shipped in this PR; bullet 2 stays OPEN for the next lane.
     more. All deterministic in the sim clock; the frozen-frame law (#8681)
     still holds. Look, not mechanics — no rule, control or difficulty change.
 
+Scouted 2026-12-18 by FORGE slot a (`SCOUT MYST` rotation #6, #7294 — the
+ladder filled first: #8767 outranked a scout re-run, then was refused, held
+by gpu3090; the picker's next verdict was MYST): attract, the dock start on a
+real key, all 28 node views photographed at 1280×720, and the 390×844 phone
+leg (attract, dock, landing, selenitic, cabin) — 35 shots, zero pageerrors
+both legs. Player-visible only. Bullet 1 is the top gap: filed #8774 and
+built + shipped in this PR.
+
+1. ~~**The cabin is one blown-out orange swirl — every surface the same
+   marble, the four link stones unreadable.** The workshop is the room holding
+   the safe, the only route to the sea-world's book, and on arrival walls,
+   floor and ceiling were one saturated orange cloud with no surface
+   distinction: the geometry all read (safe, dial, shelf and barrel as dark
+   silhouettes) but the room looked like it stood inside a sunset cloud, not
+   a dim wooden workshop, and the four link stones — the player's visible
+   record of which Ages they have found — were four unreadable specks. Two
+   causes, both from #8203's interior rig: the three warm sources were tuned
+   to light the room like a stage (candle 9/reach 18, shelf lamp 5/12, fill
+   4/14 — inverse-square at 1–3 m in a 6×3.2×5 box put 1–2.25 on every wall
+   from the candle alone, plus the other two), and the plank shell wore
+   TX.plank — low-frequency noise meant to tile at furniture scale — stretched
+   one full UV across each box face, so what remained was marble, not grain.
+   The look page promises "a dusk-lit place with one living mechanism
+   breathing in it"; the player got an orange soup.~~
+   **CLOSED by #8774 (forge slot a, this PR)** — each source is now a local
+   pool: the candle a near flame over the safe (2.0/8, tint eased off pure
+   orange), the shelf lamp down at stone height so the stones' own colors
+   read (2.0/5.5), the fill low and mid-room so the planks read as planks
+   (0.9/9) — the room is dim wood with warm pools, the safe and shelf legible
+   on arrival. The shell wears a cloned plank at repeat 3×2, so the grain
+   runs at wood scale. No rule, control, pose or difficulty change; the #8649
+   readability laws pass unchanged (safe projected box in frame, nearEnv
+   3.03). `mystcheck` grew the pin: the trio exists, every source is a pool
+   (intensity ≤ 2.2, reach ≤ 9), and the shell's grain is a clone at repeat —
+   fail-proven by hand (the old 9/18 candle turned the pool law red).
+
 ## WATCH key (#1624)
 
 Press **Y** in play (or tap ▶ WATCH): the island plays itself on its own

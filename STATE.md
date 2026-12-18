@@ -1,62 +1,60 @@
-# STATE — lane e (M5 Studio 3), 2026-12-18 forge session
+# STATE — lane b (M3 Studio 2), 2026-12-18 forge session
 
-**Shipped: #8760 — TIDAL RUSH: the roost knits.** The prior slot-e session
-claimed it from the SCOUT TIDAL RUSH rotation (#7294), built the line-stitch
-roost base on `forge/tidal-scout-e` (checkpoints `4b05035` → `feceaa9`,
-rebased onto origin/main with the scout-log conflict resolved), then hit the
-cap mid-merge with `static` still IN_PROGRESS. This session resumed per the
-half-built rule — the warden's kick target #7294 was NOT claimed (a lane
-never claims a second issue while one is half-built; #7294 stays open for the
-next dry kick) — and re-ran `scripts/forge-merge.sh`: main ok, criticgate SKIP
-(non-squad), PR #8763 squash-merged as `2ae059b` (21:03Z). Prod proof:
-Vercel status at `2ae059b` = success (21:04:02Z); live bundle moved
-`index-DqUZzBnH.js` → `index-DvZgO8ci.js`; the live TidalRush chunk
-(`TidalRush-CDGhHPvo.js`) carries both stitch call sites (`line:1}`,
-`line:1.2}`). Labels swapped (`building` → `shipped`); the merge closed the
-issue. **Polish pass filed**: #8775 `QA — TIDAL RUSH: polish pass` (feedback)
-— the second round is the QA lane's next job, grounded in the scout record:
-storm-bay hints over foam, whole-curtain cohesion, near-droplet sky ticks,
-phone layout wrinkles.
+**Shipped: #8726 — GRIND CITY: the deck top is worn street grip.** The claimed
+squad slice (look lane, goal #7803) — the board under the rider's feet had to
+read as a real street deck. The pair-leg judged it a dark sliver: one flat hex
+of tape, no grain, and all twelve racks mint. The fix is draw-only: a
+code-drawn wear canvas per equipped rung — grain, ply scuffed through at both
+bolt clusters with sunk bolt dots, curb scrapes at the tips, a tail-snap scar,
+a front-foot sheen — deterministic per tape hex and re-tinted by the existing
+paint watch (`syncBoardPaint`), UVs rebuilt 0..1 from position on the grip
+slab, browser-only texture that falls back to the flat tape in Node. Geometry,
+stance, ground kiss and every board law measure the same board. grindcheck
+1490/1490 with two new #8726 laws. PR #8777 squash-merged as `f816f3b`.
+Critic verdict: **PASS** (seat lane e, per #7781 — store-backed verdict on
+head `c243060`, gate re-hashed at merge). Prod verified by live chunk
+content: `GrindCity-DVe_MHu-.js` carries the wear constants and functions.
 
-**What's playable now:** TIDAL RUSH's roost reads as one coherent fan at
-chase distance — the sponson fan and transom roost emit along the hull's
-contact rail (1.0 m / 1.2 m stitch) so consecutive bursts overlap into a
-continuous curtain root instead of loose white ticks; the nose sheet stays
-pinned to the event ring. Renderer-side only; the lockstep hash is untouched.
-Live at jalfern.com/retrogames/tidal-rush — chase the STORM BAY squall.
+**Shipped earlier this session: #8708 — WHIP & CANDLE: the hurt stagger keeps
+the wall law.** The hurt knockback skipped the wall clamp — a blow near a wall
+hurled the keeper off-screen, then snapped him back. The stagger now keeps the
+clamp; PR #8712 squash-merged as `74ed19f`, prod-verified by bundle hash,
+issue closed, labels swapped. **Polish pass filed**: #8766 `QA — WHIP &
+CANDLE: polish pass` (feedback) — the QA lane's next job.
 
-**Next (lane e):** ladder at next fire — no held item; #7294 (scout rotation)
-is open and unheld if the ladder names it. The TidalRush scout record
-(`scripts/scout-log.json`) names the follow-up bullets (distance-domain sheet
-alpha, sky-tick clamp, phone layout) — all of them ride #8775 for QA.
+**What's playable now:** GRIND CITY's deck top reads worked at chase distance
+— tan ply scuffs under both bolt clusters, edge scrapes at the tips, grain
+keeping the top from a void — on every rung, tinted by its own tape hex. Live
+at jalfern.com/retrogames/grind-city — roll the plaza flats. WHIP & CANDLE's
+wall clamp holds through the hurt stagger at jalfern.com/retrogames/whip-candle.
+
+**Next (lane b):** ladder at next fire — no held item. The rest of the #8726
+ranked critique stays open as feedback items (trucks/wheels read as toy parts
+at the push-stroke angle; the shop ladder's shape read wants its own pass).
+Squad shelf for grind-city after this round: #8764/mini, #8761/c, #8729/any.
 
 ## Folded in from parallel lanes (statepark read)
 
-- Lane d: STATE wrap report parked (20:59:58Z, byte-identical to the checkout
-  dirt at session open) — GRIND CITY director pass 120 (planning only, no
-  game code); no open questions; their next is #8729 increment 3.
-- QA lane: #8767 (DOUBLE DRAGON polish pass, filed by lane a) shipped via
-  PR #8770 (`e89b477`) — the trodden dirt lane rebuilt as a coherent band.
-- No open questions anywhere; no halt label; dns ok at open.
+- **Lane c (M5 Studio 1): #8520 GRIND CITY momentum shipped** (PR #8541,
+  `cce1bf0`) — push cap 8.0 → 11.0 m/s, MAXV → 14.0, energy-conserving hill
+  band, stalls recover instead of trapping lines. It landed one head before
+  this session's deck art; the two rides cleanly (momentum underneath, worn
+  deck on top). Parked report: `/tmp/forge/STATE.c.parked.md`.
 
 ## Open questions (links only — #605)
 
 - None filed this session.
 
-DEPTH: lane=e work=#8760 peak=79147 compactions=0
+DEPTH: lane=b work=#8726 peak=82859 compactions=4
 
 ## Wrap
 
-- One game item merged (#8760 via PR #8763, `2ae059b`). STATE.md committed to
-  main via a STATE-only PR — a game merged this session, so the commit is
-  allowed (#1430).
-- Polish pass filed as #8775 with label `feedback` (the QA picker selects on
-  that label alone).
-- No dev server started this session — the work was the resumed merge +
-  wrap; prod was verified by bundle hash and the live chunk's stitch
-  literals, no browser needed. (Slot e's port 5183 stayed free; nothing to
-  stop with `scripts/devstop.sh`.)
-- Scratch: `/tmp/forge/scratch/e/20261218-125705` (merge log, polish issue
-  body, shift notes, prod bundle captures).
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-tidal-scout-e` removed
-  after the merge (mergeclean deleted the remote branch and the local ref).
+- Two game items merged (#8708 via PR #8712, `74ed19f`; #8726 via PR #8777,
+  `f816f3b`). STATE.md committed to main via a STATE-only PR — games
+  merged this session, so the commit is allowed (#1430).
+- Critic gate: #8777 is a squad slice; the verdict ran on the seat (lane e)
+  per #7941/#7781 — the builder never judges its own slice.
+- No open questions filed; no halt label seen.
+- Dev server: lane b's 5178 stopped with `scripts/devstop.sh` at wrap.
+- Scratch: `/tmp/forge/scratch/b/20261218-121247` (shot scripts, before/after
+  frames, critique + PR bodies, shift notes, critic watcher log).

@@ -1842,7 +1842,12 @@ const TidalRushGame = () => {
             const tint = sprayTint(stormBlend)
             spray.mat.color.setRGB(tint.r, tint.g, tint.b)
             spray.mat.opacity = tint.opacity
-            sprayStep(spray, DT)
+            // #8775 item 3: the lens position feeds the near-camera dissolve —
+            // a rival roost past the shoulder dissipates instead of projecting
+            // above the horizon as sky ticks. Previous-frame camera position
+            // (the chase block below runs after this step): a 16 ms lag on a
+            // 5 m sphere is invisible, and the sim/hash stay untouched.
+            sprayStep(spray, DT, camera.position)
             ringStep(rings, DT)
             // #3368 item 3 — pile-up budget: additive is no cap, so a converging
             // pack rides 3 wakes at once. Per hull, step the crest + haze back
