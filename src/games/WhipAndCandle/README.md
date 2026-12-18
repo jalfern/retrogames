@@ -382,6 +382,13 @@ not from its siblings:
   (`FIXED_DT = 1000/60`). Every rule is audited by
   `scripts/whipcandlecheck.mjs` (`npm run whipcandlecheck`, Node-only), and
   `--mutate` plants sixty-one sim mutants the audits must kill.
+- **The wall law is absolute** — the keeper is clamped to the hall's band
+  (`WALL_L + 7` … `WALL_R − 7`) on every path that moves him: the walk, the
+  air and the hurt stagger alike. A blow never carries him through stone or
+  off the 256 px canvas (#8708 — the stagger used to `return` before the
+  clamp, so an 18-tick knockback at `vx ±1.5` hurled him off-screen and
+  snapped him back when it ended). The death fall is the one exception: the
+  body drops as it lists. The audit staggers him into each wall to pin it.
 - **The whip** is the whole game: tap = 26px lash, hold ≥14 ticks = 38px,
   hold ≥32 = 50px full charge (`WHIP_TIERS`). Charging is a state — you
   cannot walk while wound up, and the release commits. Charge glows by tier

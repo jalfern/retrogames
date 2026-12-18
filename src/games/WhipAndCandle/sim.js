@@ -757,6 +757,7 @@ export function step(gs, input = {}) {
         p.vy += GRAV
         p.y += p.vy
         p.x += p.vx
+        p.x = Math.max(WALL_L + 7, Math.min(WALL_R - 7, p.x))   // the wall law holds in the stagger too — a blow never carries the keeper through a wall
         if (p.y >= GROUND_Y) { p.y = GROUND_Y; p.vy = 0; p.onGround = true }
         if (p.stateT >= HURT_TICKS) p.state = p.onGround ? 'idle' : 'air'
         gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
