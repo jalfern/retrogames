@@ -118,13 +118,13 @@ export const NODES = {
     ],
   },
   cabin: {
-    pos: [0.3, 1.7, 1.6], yaw: -60, sky: 'interior', amb: 'wind',
+    pos: [2.4, 1.6, 1.8], yaw: -126, sky: 'interior', amb: 'wind',
     caption: 'A wooden cabin — Atrus\'s workshop',
     expect: ['cabinShelf'],
     spots: [
       { id: 'outCabin', label: 'step back outside', yaw: 0, w: 80, h: 40, to: 'stairTop' },
-      { id: 'safe', label: 'a black iron safe', yaw: 180, w: 30, h: 26, act: 'safe' },
-      { id: 'cabinShelf', label: 'shelves of tools and link stones', yaw: -90, w: 30, h: 26, msg: 'Eight stone markers, each etched with a link-symbol. Four glow faintly — the Ages you have found.' },
+      { id: 'safe', label: 'a black iron safe', yaw: -148, w: 30, h: 26, act: 'safe' },
+      { id: 'cabinShelf', label: 'shelves of tools and link stones', yaw: -93, w: 30, h: 26, msg: 'Eight stone markers, each etched with a link-symbol. Four glow faintly — the Ages you have found.' },
     ],
   },
 
