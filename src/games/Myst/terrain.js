@@ -21,6 +21,15 @@ export const SEL_FLATS = {
   selSound: [{ x0: -7, x1: 7, z0: -46, z1: -25, soft: 6 }],
 }
 
+// #8603 — the Selenitic dome views' sea plane: the only views whose sea is not
+// the island's ring but a world of its own, sealed inside the dome's rim. The
+// plane sits 2 cm ABOVE the pad's drawn bed (0) and 3.5 above the seabed
+// (-3.5), so the pad is a shallow drowned flat and the dome's coast is the
+// skirt rising through the water on every side — sea.js keys its drawn-ground
+// shore laws off this list, not off AGE_GROUND. Pure data: mystcheck pins that
+// it matches SEA_VIEWS, so the two lists cannot drift.
+export const DOME_WATER = { selenitic: 0.02, selSound: 0.02 }
+
 const smooth = (t) => t * t * (3 - 2 * t)
 const clamp01 = (v) => Math.max(0, Math.min(1, v))
 
