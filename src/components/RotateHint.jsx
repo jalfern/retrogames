@@ -27,6 +27,14 @@ export default function RotateHint() {
                 // adaptive canvases rescale to any aspect (MINESWEEPER) — the
                 // letterbox problem this hint exists for cannot occur (#1353)
                 if (c.dataset.adaptive) continue
+                // #8572: a HIDDEN canvas is not on screen and cannot letterbox
+                // anything. The legacy refuge and the StrictMode lost-context
+                // retry leave the old canvas in the DOM at display:none with an
+                // untouched 300x150 buffer (aspect 2.0) — scanning it lit this
+                // card over a portrait race on the phone auto-fallback path,
+                if (getComputedStyle(c).display === 'none') continue
+                // the one path every real phone takes (#1147's own premise:
+                // the card asks for a rotation the device already has).
                 if (c.width > 0 && c.height > 0 && c.width / c.height >= MIN_ASPECT) { setWide(true); return }
             }
             setWide(false)

@@ -90,7 +90,28 @@ async function pngStats(browser, ...b64s) {
                 uniq.add(`${d[i] >> 4},${d[i + 1] >> 4},${d[i + 2] >> 4}`)
                 luma.push(l)
             }
-            return { w: c.width, h: c.height, min, max, avg: sum / n, uniq: uniq.size, luma }
+            // #8572: 3x3 window stats — a CENTER crop can be clean while the
+            // full frame is black or buried (the scout's blind spot), so the
+            // audit reads every ninth of the frame, not its middle.
+            const win9 = []
+            for (let r = 0; r < 3; r++) for (let col = 0; col < 3; col++) {
+                const x0 = Math.floor((col * c.width) / 3); const x1 = Math.floor(((col + 1) * c.width) / 3)
+                const y0 = Math.floor((r * c.height) / 3); const y1 = Math.floor(((r + 1) * c.height) / 3)
+                let mn = 255; let mx = 0; let sm = 0; let cn = 0
+                for (let i = 0; i < luma.length; i++) {
+                    const p = i * 4 // luma[i] is pixel i*4 (the decode samples every 4th pixel)
+                    const x = p % c.width
+                    const y = (p / c.width) | 0
+                    if (x >= x0 && x < x1 && y >= y0 && y < y1) {
+                        const l = luma[i]
+                        if (l < mn) mn = l
+                        if (l > mx) mx = l
+                        sm += l; cn++
+                    }
+                }
+                win9.push({ r, col, min: mn, max: mx, avg: cn ? sm / cn : 0, n: cn })
+            }
+            return { w: c.width, h: c.height, min, max, avg: sum / n, uniq: uniq.size, luma, win9 }
         })
     }, b64s.map((b) => 'data:image/png;base64,' + b))
     await p.close()
@@ -200,6 +221,66 @@ try {
 } catch (e) {
     R.check('WebGPU compositor page completed', false, e.message)
 }
+
+// ---- 3. the phone full-frame audit (#8572 gap 1) --------------------------
+// Every gate above proofs a CENTER crop or an out-of-frame readback, so a
+// black or buried FULL frame walks through them (the scout's blind spot:
+// "the crop can be clean while the full frame is black/buried"). This leg
+// reads the WHOLE frame — 3x3 window stats off a compositor capture — on
+// both phone backends: the auto-fallback every real phone takes, and the
+// pinned classic renderer, portrait and landscape. Plus the camera seat the
+// buried-frame law needs: aspect must equal the viewport's, and the eye must
+// sit above the racing surface under its own column (buried = the frame is
+// terrain up close). The rotate card is part of the audit: the hidden
+// refuge canvas (display:none, untouched 300x150) used to light it over a
+// portrait race on exactly this path.
+console.log('phone full-frame audit (both backends, portrait + landscape):')
+const seatLegs = [
+    { name: 'auto-fallback portrait', w: 390, h: 844, query: '', hideGpu: true, touch: true },
+    { name: 'classic portrait', w: 390, h: 844, query: '?gl=webgl2', hideGpu: false, touch: true },
+    { name: 'classic landscape', w: 844, h: 390, query: '?gl=webgl2', hideGpu: false, touch: true },
+]
+for (const leg of seatLegs) {
+    try {
+        const page = await browser.newPage({ viewport: { width: leg.w, height: leg.h }, deviceScaleFactor: 2, hasTouch: leg.touch, isMobile: leg.touch })
+        if (leg.hideGpu) await page.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'gpu', { get: undefined, configurable: true }) })
+        await page.goto(BASE + leg.query, { waitUntil: 'load' })
+        await page.waitForFunction(() => window.__cometHDTest && window.__cometHDTest.ready(), null, { timeout: 25000 })
+        if (leg.touch) await page.touchscreen.tap(Math.round(leg.w / 2), Math.round(leg.h * 0.75))
+        else await page.keyboard.press('Space')
+        await page.waitForFunction(() => window.__cometHDTest.screen() !== 'attract', null, { timeout: 5000 }).catch(() => {})
+        await page.evaluate(() => { window.__game.reset(7) })
+        await page.evaluate(() => window.__game.step({ up: true }, 240))
+        await page.evaluate(() => window.__game.release())
+        await page.waitForTimeout(400)
+        const seat = await page.evaluate(() => window.__cometHDTest.cameraSeat())
+        const hint = await page.evaluate(() => document.documentElement.dataset.rotateHint || null)
+        const [st] = await pngStats(browser, await grabShot(page))
+        if (leg.h > leg.w) {
+            R.check(`${leg.name}: no ROTATE YOUR PHONE card over a portrait race (#8572)`, hint === null, `rotateHint=${hint}`)
+        }
+        R.check(`${leg.name}: camera aspect equals the viewport's`,
+            Math.abs(seat.aspect - seat.view.w / seat.view.h) < 1e-6,
+            `aspect ${seat.aspect.toFixed(4)} vs ${(seat.view.w / seat.view.h).toFixed(4)}`)
+        R.check(`${leg.name}: the eye sits above the racing surface under its own column (not buried)`,
+            seat.pos[1] > seat.roadY + 0.8,
+            `eye ${seat.pos[1].toFixed(2)} vs road ${seat.roadY.toFixed(2)} (surf ${seat.nearest.surf}, lat ${seat.nearest.lat})`)
+        const dark = st.win9.filter((x) => x.max < 16)
+        R.check(`${leg.name}: no ninth of the FULL frame is uniformly black`,
+            dark.length === 0 && st.max > 60 && st.uniq >= 8,
+            `${dark.length}/9 dark ninths, frame max ${st.max}, ${st.uniq} colors`)
+        await page.close()
+    } catch (e) {
+        R.check(`${leg.name} page completed`, false, e.message)
+    }
+}
+
+// source pins: the audit's own witnesses must stay in the source
+const ROT = readFileSync(resolve(HERE, '../src/components/RotateHint.jsx'), 'utf8')
+R.check('RotateHint skips display:none canvases (the hidden refuge canvas cannot light the card)',
+    ROT.includes("getComputedStyle(c).display === 'none') continue"))
+const SRC = readFileSync(SHARD, 'utf8')
+R.check('the camera-seat probe exists for the audit to read', SRC.includes('cameraSeat: () =>'))
 
 if (classifymut) {
     await browser.close()

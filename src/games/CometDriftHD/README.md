@@ -557,6 +557,31 @@ brain gate). See the GP README for the full seat design and mutant history.
   can be clean while the full frame is black/buried. Fix needs: a camera/
   frustum probe, a full-frame pixel leg at the phone viewport on BOTH
   backends, and a real-device confirmation pass before any renderer change.
+  **Audit record (slot e, 2026-12-18):** the blind spot is closed —
+  `cometdrifthdphonecheck` grew a full-frame leg: 3x3 window luma stats off
+  a compositor capture on BOTH phone backends (auto-fallback + pinned
+  classic) at portrait AND landscape, plus a camera-seat law read from the
+  new `__cometHDTest.cameraSeat()` probe (aspect must equal the viewport's;
+  the eye must sit above the racing surface under its own column — buried
+  reads as eye under road). One real phone-leg defect reproduced and fixed
+  on the way: `RotateHint` scanned EVERY canvas including the hidden
+  refuge canvas (`display:none`, untouched 300x150 = aspect 2.0), lighting
+  the ROTATE YOUR PHONE card over a portrait race on exactly the path every
+  real phone takes — reproduced (`rotateHint=1` on both portrait legs),
+  fixed (display:none skipped), proven red by hand (3 gates), restored.
+  **Non-repro matrix:** twelve runs on this machine — auto/node-webgl2,
+  pinned legacy and headless WebGPU × portrait/landscape × dpr 1/2/3 × the
+  real-time leg and the contract step leg — every frame rendered a real
+  world; no black, no burial. The scout's BLACK is consistent with the
+  flaky WebGPU headless witness or a 2D-copy readback (a WebGPU canvas
+  answers black to `drawImage` by spec — the very gate this check keeps);
+  the landscape BURIAL is consistent with the chase camera trailing 273px
+  behind the kart while `updateCamera`'s crest search scans only FORWARD
+  (`P.hint + w`, w=4..32): terrain behind the kart is checked against the
+  wall law only, so a rising crest behind can put the eye inside it, and a
+  wide aspect shows more of it. The behind-crest lift is the candidate fix
+  — unproven here, and a renderer/camera change waits on the real-device
+  pass this bullet has always asked for.
 - **CLOSED (#8535, scout slot c 2026-12-17, #7294 rotation; shipped
   d4b8cf1/3e62719):** the rival chain hunt paid
   silently. The sim emits a `link` event for EVERY kart that re-seats
@@ -605,23 +630,25 @@ brain gate). See the GP README for the full seat design and mutant history.
   rides past the skirt while the camera provably swings, 98px/frame
   worst) + `--mutate-cwall` proven red (561/2 — pin + live gate read
   271.1px with the law dead) then restored.
-- **OPEN — dead dust renders as black dots** (scout slot a
-  2026-12-17): `dust.points.material.blending = NormalBlending`
-  (index.jsx ~726) but `makePool.step()` only zeroes a dead
+- **CLOSED (#8572, shipped b1b0eac / PR #8588):** dead dust renders as
+  black dots (scout slot a 2026-12-17): `dust.points.material.blending =
+  NormalBlending` (index.jsx ~726) but `makePool.step()` only zeroes a dead
   particle's colour — its position stays, so dead dust draws as black
   specks over the course (a lingering black puff cluster in the
   repro frames). The additive sparks mask the same bug; the dust
-  toggle exposes it. Not filed — the bullet is the record (house
-  practice: only built gaps get issues).
-- **OPEN — rival events go silent** (scout slot a 2026-12-17): the
-  audio sink only reacts to `ev.who === 'COMET'` (index.jsx
-  ~901–916), so rival boosts and rival gold releases never chirp.
-  (#8535's sky-band readout named the chain hunt VISUALLY; this is
-  the audio sink, still player-only.) The 2D twin renders world-
-  anchored pops and a quieter distant release sweep (CometDrift/
-  index.jsx ~332–345, ~949–989); the HD twin has neither, so
-  out-of-sight pack racing is silent. Not filed — the bullet is the
-  record.
+  toggle exposes it. Fixed: dead particles are PARKED below the world
+  floor (`pos[i*3+1] = -9999`) in `makePool` init, `step()` and
+  `clear()` — a zeroed colour cannot rasterize off-track.
+- **CLOSED (#8572, shipped b1b0eac / PR #8588):** rival events go silent
+  (scout slot a 2026-12-17): the audio sink only reacted to
+  `ev.who === 'COMET'` (index.jsx ~901–916), so rival boosts and rival
+  gold releases never chirp. (#8535's sky-band readout named the chain
+  hunt VISUALLY; this is the audio sink, still player-only.) The 2D twin
+  renders world-anchored pops and a quieter distant release sweep; the
+  HD twin had neither. Fixed: the sink carries all four rival voices
+  under the sim's proximity law (`rivalVoiceFx`, capped at the
+  rival-boost ceiling, nearest two only) — out-of-sight pack racing
+  speaks.
 
 ## Attract course selector (#794)
 
