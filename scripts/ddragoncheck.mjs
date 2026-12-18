@@ -47,7 +47,7 @@ import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
 import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, TIP, continueRun, makeTable, WEAPON_HASH, bedFor, CLOSERS, loopSpeedMul } from '../src/games/DoubleDragon/sim.js'
-import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT } from '../src/games/DoubleDragon/art.js'
+import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT, drawBilly, WEAPON_LABEL, WEAPON_INK } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -107,6 +107,30 @@ const runFull = (seed, max = 120000) => {
     }
     return gs
 }
+
+// #8511: the render-smoke rig — a ctx that swallows every draw call and a
+// fighter in any state, so the paint can be smoke-tested headless. The #7976
+// regression (prop/bat art reading the prop tables off the pose-timing local
+// instead of the sim's SIMCFG) threw inside drawFighter on every hoist,
+// heave, kickprop and bat frame: the sim kept stepping while the HUD and the
+// fighter blanked out. Only the paint died, so every sim-level check stayed
+// green — the render itself is the only witness, and now it is a check too.
+const RENDER_STATES = ['idle', 'walk', 'punch', 'kick', 'jump', 'spin', 'throw', 'whip', 'bat', 'hoist', 'carry', 'heave', 'kickprop', 'grab', 'knee', 'shoulder', 'uppercut', 'elbow', 'dying']
+const stubCtx = () => new Proxy({}, {
+    get(t, k) {
+        if (k === 'measureText') return () => ({ width: 10 })
+        if (k === 'canvas') return { width: W, height: H }
+        if (typeof k === 'string' && ['fillStyle', 'strokeStyle', 'font', 'textAlign', 'textBaseline', 'globalAlpha', 'lineWidth', 'lineCap', 'lineJoin', 'shadowBlur', 'shadowColor', 'imageSmoothingEnabled', 'globalCompositeOperation'].includes(k)) return t[k]
+        return () => undefined
+    },
+    set(t, k, v) { t[k] = v; return true },
+})
+const paintFighter = (state) => ({
+    tag: 'billy', x: 100, y: 168, z: 0, face: 1, state, stateT: 3, anim: 2,
+    hp: 4, lives: 2, weapon: state === 'bat' ? 'bat' : null,
+    hoist: ['hoist', 'carry', 'heave', 'kickprop'].includes(state) ? { id: 1, kind: 'barrel', hp: 3, x: 100, y: 168 } : null,
+    holdId: null, inv: 0, kb: 0, wob: 0,
+})
 
 // ---------------------------------------------------------------- sim core ---
 {
@@ -1213,6 +1237,29 @@ const runFull = (seed, max = 120000) => {
         r.check('#7775 gap 3: the carry rides stateHash — an empty hand, a drum in hand and a crate in hand at the same pixel differ in future',
             h0 !== h1 && h1 !== h2, `${h0}/${h1}/${h2}`)
     }
+}
+
+{ // #8511: the props PAINT — every fighter state must draw without throwing
+    const dead = []
+    for (const st of RENDER_STATES) {
+        try { drawBilly(stubCtx(), paintFighter(st), 0, []) } catch (e) { dead.push(`${st}: ${e.message}`) }
+    }
+    r.check('#8511: the props paint — every fighter state (hoist, carry, heave, kickprop, bat included) draws without throwing',
+        dead.length === 0, dead.join(' | ') || `all ${RENDER_STATES.length} states clean`)
+    // the root cause, pinned at the source: the prop/bat tables are read off
+    // the sim's SIMCFG — no bare CFG.prop*/CFG.bat shadow read survives
+    const artSrcPaint = readFileSync(new URL('../src/games/DoubleDragon/art.js', import.meta.url), 'utf8')
+    r.check('#8511: the prop/bat tables come from the sim — no bare CFG.propHoist/propThrow/propKick/bat read off a local shadow',
+        !/\bCFG\.(propHoist|propThrow|propKick|bat)\b/.test(artSrcPaint.replace(/SIMCFG\./g, '')), 'source pinned')
+}
+
+{ // #8513: the HUD reads the hand — every holdable weapon names itself
+    // the kind list is derived from the SIM's own tables: makeTable's four
+    // signature weapons (one per chapter) plus the street drop trio
+    const kinds = [...new Set([1, 2, 3, 4].flatMap((s) => makeTable(s).map((t) => t.kind)).concat(['stick', 'knife', 'whip']))]
+    const unnamed = kinds.filter((k) => !WEAPON_LABEL[k] || !WEAPON_INK[k])
+    r.check('#8513: the HUD reads the hand — every holdable weapon (makeTable\'s rock, powder, carton and club included) carries its own label and ink, no STICK fallback',
+        unnamed.length === 0, unnamed.join(',') || `all ${kinds.length} kinds named: ${kinds.map((k) => WEAPON_LABEL[k]).join('/')}`)
 }
 
 { // S3 casters: telegraphed steel — aim before the blade, lethal ON the lane
@@ -4317,6 +4364,35 @@ if (MUTANT) {
         // seeded floor turned to shuffle. Each must be seen to do its harm.
         const ART = join(ROOT, 'src/games/DoubleDragon/art.js')
         const artPlants = [
+            {
+                name: 'shadow-cfg',
+                anchor: 'SIMCFG.propHoist.lift',
+                plant: 'CFG.propHoist.lift /* MUTANT(shadow-cfg): the prop table read off the pose-timing local again */',
+                harm: async () => {
+                    const m = await import(`../src/games/DoubleDragon/art.js?mutant=shadow-cfg${Date.now()}`)
+                    try { m.drawBilly(stubCtx(), paintFighter('hoist'), 0, []); return null }
+                    catch {
+                        return 'HARM NAMED: the prop table is read off the pose-timing local again — the hoist art throws on every carry frame, and the HUD and the fighter blank out mid-heave while the sim keeps stepping under the dead paint'
+                    }
+                },
+            },
+            {
+                // #8513: the HUD misreads the hand again — the four signature
+                // weapons lose their names and fall back to STICK. The check
+                // derives the kind list from the sim's own makeTable, so the
+                // plant is a plain data removal on the label table.
+                name: 'label-drop',
+                anchor: "    bat: 'BAT', rock: 'ROCK', dynamite: 'DYNAMITE', carton: 'CARTON',",
+                plant: '    // MUTANT(label-drop): the signature weapons unnamed',
+                harm: async () => {
+                    const m = await import(`../src/games/DoubleDragon/art.js?mutant=label-drop${Date.now()}`)
+                    const kinds = [...new Set([1, 2, 3, 4].flatMap((s) => makeTable(s).map((t) => t.kind)).concat(['stick', 'knife', 'whip']))]
+                    const unnamed = kinds.filter((k) => !m.WEAPON_LABEL[k] || !m.WEAPON_INK[k])
+                    return unnamed.length > 0
+                        ? `HARM NAMED: the HUD reads the hand wrong on ${unnamed.join(', ')} — the club announces itself as STICK in the stick's wood-gold, inverting #2819's at-a-glance law on the four weapons the later chapters are built around`
+                        : null
+                },
+            },
             {
                 name: 'same-phase',
                 anchor: 'export const castAt = (wx, tick, camX) => -lampSwayAt(lampNAt(wx, camX), tick)',
