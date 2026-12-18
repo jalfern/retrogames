@@ -673,6 +673,34 @@ round-trip (prove-red: the podium law's `<= 3` broken → one red, named).
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout #8607 (QA studio, 2026-12-18) — played session: attract, SHOWOFF
+leg on the dusk basin driven through the crystal corridor, DOM probes of the
+air tag, phone portrait/landscape legs with the pad forced on —
+critique on #8607, top gap taken:
+
+- **CLOSED (#8607, QA studio 2026-12-18): the crystal chain's halos did not
+  read at race distance.** ~70–80 m out the gems were faint tinted dots
+  indistinguishable from the snow-sparkle field, so the ×2/×3/×5 ladder
+  (the whole Showoff lure, per SSX (2000): "whenever you see colored snow
+  crystals floating in the air…") presented as bank decoration until the
+  rider stood on the gem. Cause: an `AdditiveBlending` halo at opacity 0.55
+  adds light to already-lit snow — no contrast, and the sparkle field
+  out-weighed it. The fix blends the outer halo NORMAL at 0.7 (the tier hue
+  now tints the snow behind the gem — colour contrast survives a bright
+  backdrop) with a small additive core (0.9, tight scale) keeping the
+  close-range "a crystal is light" punch. Spin, bob, the spent-pop fade and
+  every sim law untouched; `ssxcheck` reads the gems headless (node gates
+  never see the sprites) and stays green. Before/after of the same approach
+  view: `docs/shots/ssx/before-approach.png`, `after-approach.png`. The
+  mid-air `AIR ×N` tag and the landing pop's tier colour were probed live
+  and read well — the lure in, not the pay out, is what this pass fixed.
+  Scout notes (not fixed here, no player-visible evidence to fix against):
+  `?touchpad=1` shows the trick pad but not `VirtualControls` (the move pad
+  is gated on real `TOUCH`, so phones are fine; the harness view misreports
+  the phone — one-word gate, own PR); `__ssxTest.heat()` keeps warmup's
+  solo field, so the contact read is not photographable through the shipped
+  hooks.
+
 ### Scout #7294 round 3 (forge slot c, 2026-12-17) — played session: attract,
 desktop race leg (warmup + instructor lines + an air trick), SHOWOFF leg
 (TARGET 8000 on the dusk basin), phone portrait 390×844 and landscape
