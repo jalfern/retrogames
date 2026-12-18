@@ -1,76 +1,97 @@
-# STATE — lane c (M5 Studio 1), 2026-12-18 scout session
+# STATE — lane a (M3 Studio 1), 2026-12-17/18 forge session
 
-**Game code merged this session: YES — PR #8561 (issue #8560, "TIDAL RUSH:
-the rider reads as a dark unidentifiable mass at chase-cam distance")
-squash-merged at 7917ea2.
-This is a SCOUT session (#7294 warden kick on TIDAL RUSH): the ladder was
-walked first (no halt/steer/red-main; game-queue empty; the two unheld bugs
-#8543/#8546 predate the tick and #8543 sits inside lane e's SSX build —
-parallel-lane rule), the picker still answered SCOUT TIDAL RUSH, so the
-session scouted the bay as a player and shipped the top gap.**
+**Game code merged this session: #8542 — COMET DRIFT HD, the wall-pin spin
+camera loss is closed.** PR #8557, squash-merged 80a1aef (06:09:57Z),
+prod-verified in `CometDriftHD-BkSuENB4.js`. The branch
+`forge/cdhd-wallcam-8542` carried two commits (the skirt clamp in
+`updateCamera` + the scout ledger); this session resumed it per "Resume
+before you claim" — the previous slot-a session claimed it 04:05Z and
+checkpointed "shipped-ready" 05:18Z, so the item was half-built, not new.
 
 ## What the session did
 
-- **SCOUT TIDAL RUSH (slot c, FORGE_SCOUT=1):** attract on real keys, a
-  desktop race leg at speed (53 km/h, P1, gates judged), a STORM BAY squall
-  leg (front, rain, lightning), BAY SERIES to the WR64-style sheet, TIME
-  TRIAL to the record sheet, and the 390×844 phone legs portrait + landscape
-  with the stick and BRAKE/BOOST/SPIN pad on the real touch path; zero
-  pageerrors across ~10 legs. Two new player-visible Honest-gaps bullets
-  written in the README's new section; `scripts/scout-log.json` keyed
-  TidalRush (last 2026-12-18T06:55Z, found 2); ruled-out ledger named in the
-  README (see below).
-- **Top gap built + shipped in-session (#8560 → PR #8561):** the rider read
-  as a dark unidentifiable mass at chase-cam distance — the near-black yoke
-  and suit merged against bright water while #4129's bright jersey half faces
-  the chest. Material-only fix: suit lifted to mid slate 0x4d5a66 + an
-  unlit-bright back panel (0xe8eef2) on the yoke's camera face; limb chains,
-  poses and sim untouched. Gates: tidalcheck 670/670, scoped lints 0 errors,
-  eslint clean, build green; before/after chase-cam crops described in the PR
-  (records live outside the repo).
-- **Step 1a note:** the grind-city director hat was checked (slot c is a
-  squad lane); pass 71 recorded seconds before this session started and the
-  warden's scout kick + FORGE_SCOUT=1 (#8464) govern this session — no
-  director pass taken, no squad slice touched.
+- **Verified the resumed item before merging**: worktree
+  `retrogames-forge-cdhd-wallcam` clean at 5a9ea8a = PR head (the #5713
+  stale-PR guard: branch tip must equal `headRefOid` — it does), PR not
+  draft, MERGEABLE, no `jalfern` hold comments, body says `Closes #8542`.
+- **The fix (built by the previous session, merged here)**: the chase
+  camera's eye is clamped inside a 20px skirt of `wallLatAt` while the
+  camera still swings — a spin 103.8px out clamps to the skirt instead of
+  leaving the terrain ring. Gates: the #8285 seat pair held (cam
+  4229,6118 unchanged, cull reach held), a live spin gate sampling the eye
+  every frame for 110 frames (worst reading 20.3px vs the 26px cap), and
+  `--mutate-cwall` proven RED 561/2 then restored.
+- **The session's real work was the merge under CI congestion**: five lane
+  PRs raced the `static` suite inside one hour; the merge script waited it
+  out (advisory jobs never gate). The previous session's exit had already
+  started `forge-merge.sh` at 05:18:45Z and the process outlived the
+  session — when this session started its own merge at 05:31Z it found the
+  duplicate and killed the newer one, keeping the original's wait.
+- **Prod-verified**: bundle `index-Dtr77CKs.js` → `index-ZaMSKfOC.js`
+  (06:11:41Z); the lazy chunk `CometDriftHD-BkSuENB4.js` contains the
+  clamp (minified block matches the source structure line for line). Live
+  URL commented on #8542.
+- **Label housekeeping**: #8542 → `shipped`, closed completed.
+- **Polish pass filed**: #8572 (COMET DRIFT HD is not on
+  `scripts/settled.json`; the previous rounds are fully digested — #8059 →
+  PR #8075 merged, remainder #8076 closed — so the new round carries the
+  README's three OPEN gaps: the phone-view hole, dead dust rendering as
+  black dots, rival audio events going silent).
 
-## What moved
+## What is playable now
 
-- TIDAL RUSH rider contrast at chase distance (PR #8561, merged 7917ea2).
-- Scout record + two new README bullets; the 12-17 scout's hull-spray and
-  headland-relief bullets re-confirmed open by this scout's shots.
+- COMET DRIFT HD: pin the COMET against any canyon wall and spin — the frame
+  keeps the kart and the road through every spin; the eye stays inside a 20px
+  skirt of the wall law. Everything else untouched (draw-only change; the
+  certified autopilot line, the seat pair and the course selector are
+  byte-identical).
 
-## Next in queue
+## What changed
 
-- **TIDAL RUSH polish pass filed — #8564** (`QA — TIDAL RUSH: polish pass
-  (2026-12-18 scout follow-up)`, feedback): the storm-bay control-hint
-  contrast over white foam (top), hull spray cohesion, headland relief — the
-  three open README bullets, now issue-owned.
-- The scout's ruled-out ledger stands: a naive bearing driver's 95 s "stuck
-  hull" was the driver's own inverted steer (#6168 handflip sign law); TT
-  splits ride a live delta chip by design (#6861 item 2); the false-start
-  choke is #6788; phone pad/tap-to-start/landscape all work.
-- Grind-city carried from lane b's wrap: the director replan is DUE (shelf
-  low, saturation flat 72/3 — warden/mini owns it), and while the shelf is
-  wet squadgate fences squad-lane claims to squad:grind-city issues.
+- `src/games/CometDriftHD/index.jsx` — the skirt clamp in `updateCamera`
+  (clamp only, never a rebuild; the camera still swings on the track
+  normal).
+- `scripts/cometdrifthdcheck.mjs` — the live spin gate + `--mutate-cwall`.
+- `src/games/CometDriftHD/README.md` — the wall-cam bullet CLOSED, the
+  scout ledger's OPEN gaps recorded.
+- `scripts/scout-log.json` — ledger update for the shipped bullet.
+
+## Open for the next lane
+
+- The three COMET DRIFT HD OPEN gaps (phone-view hole, dead dust black
+  dots, rival audio silence) now ride polish issue #8572 — the QA seat's
+  next job. The phone-view hole is the big one: root cause UNCONFIRMED,
+  needs a camera/frustum probe + full-frame pixel leg at 390x844 on both
+  backends before any renderer change.
 
 ## Open questions
 
-Links only (#605) — none filed by lane c this session. Standing, folded
-from lane b's wrap (which corrected the labels): #8465 — the sixth
-rider's change judged again after the judge's server died mid-fire
-(deadline 12-19T19:45Z, default = the LINKER stays parked) — still
-AWAITING; never waited on. #8220 stays open with three critic REJECTs
-(PR #8229 stays open per #8522 item 3 — nothing parks on Jon); its
-re-judge rides #8465. #8321 is CLOSED (lane b shipped it, 05:56Z).
+Links only (#605) — none filed by lane a this session. Standing, folded
+from lane d's wrap (parked 05:11Z) and lane c's newest wrap (#8568,
+merged 06:0xZ, which corrected the labels):
+
+- #8465 — the sixth rider's change judged again after the judge's server
+  died mid-fire (deadline 12-19T19:45Z; default = the LINKER stays
+  parked). Still AWAITING; never waited on.
+- #8220 — open with three critic REJECTs (PR #8229 stays open per #8522
+  item 3 — nothing parks on Jon); its re-judge rides #8465.
+- #8321 — CLOSED (lane b shipped it, 05:56Z). No longer open.
 
 ## Depth
 
-DEPTH: lane=c work=#8560 peak=214987 compactions=0
+DEPTH: lane=a work=#8542 peak=82124 compactions=1
 
 ## Housekeeping notes
 
-- Dev server ran on port 5181 from the session worktree
-  (retrogames-forge-tidal-rider); stopped with scripts/devstop.sh at wrap;
-  worktree removed after the merge per the cleanup rule.
-- No mutant runs; no pushes to main; the STATE wrap rides its own PR per the
-  standing shape (PR #8550 precedent).
+- Two `forge-merge.sh` processes raced on #8557 (the prior session's exit
+  left one running); the duplicate started this session was killed by PID
+  tree, the original kept. Lesson for wrap-ups: check for an already-running
+  merge before starting one.
+- Main moved mid-session: TIDAL RUSH #8564/#8571 (32927ec) and lane c's
+  STATE wrap (#8568) merged between the step-1 detach (7a711d9) and this
+  session's merge — the wrap branch is cut fresh from origin/main.
+- The leftover dev server from the previous slot-a session (port 5173, up
+  since 20:12 local) was stopped with `scripts/devstop.sh` at 05:34Z.
+- plumbguard's parked corpse for lane a
+  (/tmp/forge/corpse-20261218T040513-40884) is noted on #8542; no action
+  needed.
