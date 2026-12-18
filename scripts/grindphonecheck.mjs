@@ -20,6 +20,10 @@
 //   4. THE MOMENT CLOSES — no grounded sample ever carries the air verbs:
 //      the faces fall back when the air ends (no chip outlives the law it
 //      names, on the pad too).
+//   5. THE FALL WINDOW TEACHES THE LANDING (#8728) — after the catch the
+//      board still falls with the flip ask dead: the A face speaks MANUAL
+//      (chipText's own window 1, `st.air && st.vy < -0.6`) and the B face
+//      never outlives its ask — FLIP/DOUBLE only while it lives.
 //
 // The drive: touch-to-start (real tap), then the contract's wire channel
 // (__grindTest.press/release — synthetic, slice-37's own fallback) for the
@@ -85,6 +89,7 @@ const sampleStart = () => page.evaluate(() => {
             grounded: s.phase === 'play' && !s.air,
             ask: s.flipAsk === true,
             dask: s.dflipAsk === true,
+            vy: Number.isFinite(s.vy) ? s.vy : null,
             chip: el && el.style.opacity === '1' ? el.textContent : null,
             a: face('[data-vc="a"]'),
             b: face('[data-vc="b"]'),
@@ -112,7 +117,23 @@ const faceDump = () => page.evaluate(() => {
 // ── 0) TOUCH-TO-START — a real tap drops the rider in AND shows the pad
 //        (Step 5: touchstart unhides it). No trusted key anywhere in this
 //        session: the judged surface must stay visible.
-await page.touchscreen.tap(195, 480)
+//        The tap point is READ, not hardcoded (#8728): the attract's one-tier
+//        stage-card grid (#8321) covers the frame centre at phone size, and
+//        tapStart (#430) skips button targets — a centre tap picks a card and
+//        never drops in (the leg died here on current main: elementFromPoint
+//        (195,480) = BUTTON). Scan for the first live CANVAS point and tap
+//        THAT for real — a DOM read, this check's own doctrine, and it stays
+//        honest if the card column ever moves again.
+const tapPt = await page.evaluate(() => {
+    for (const [x, y] of [[195, 760], [195, 700], [40, 422], [350, 200], [195, 120]]) {
+        const el = document.elementFromPoint(x, y)
+        if (el && el.tagName === 'CANVAS') return { x, y }
+    }
+    return null
+})
+r.check('the attract leaves a real canvas tap point at phone size (the card grid does not cover the whole frame)',
+    !!tapPt, `tapPt=${tapPt ? `${tapPt.x},${tapPt.y}` : 'none'}`)
+await page.touchscreen.tap(tapPt.x, tapPt.y)
 await page.waitForFunction(() => window.__grindTest.state().screen === 'play', null, { timeout: 8000 })
 await page.waitForTimeout(300)
 const rest = await faceDump()
@@ -167,10 +188,31 @@ const leak = settle.find((s) => s.a === 'GRAB' || s.b === 'FLIP' || s.b === 'DOU
 r.check('the moment closes — no settled grounded sample wears the air verbs; the faces fall back to the registry words when the air ends',
     !leak && settle.length > 0, `leak=${leak ? `${leak.a}/${leak.b}` : 'none'} settleSamples=${settle.length} rest=${rest.a}/${rest.b}`)
 
+// 5) the manual fall window (#8728) — after the catch the board still falls
+//    for ~1.2 s with the flip ask dead: the judged probe showed 79 samples of
+//    frozen GRAB/FLIP while nothing spoke. The chip's own window 1 (`st.air &&
+//    st.vy < -0.6` — "TAP MANUAL AS YOU LAND") extends to the pad face: A
+//    speaks the landing verb through the fall, and B stays honest — FLIP/
+//    DOUBLE only while its ask lives, the registry word after. The ask-dead
+//    guard mirrors law 4's settle grace: the wire lands a tick before React
+//    commits the faces, so a fall sample only counts once the ask has been
+//    dead for 4 samples (32 ms).
+const askDead = (s) => !s.ask && !s.dask
+const fallWin = []
+for (let i = 4; i < s1.length; i++) {
+    const s = s1[i]
+    if (s.air && askDead(s) && s.vy !== null && s.vy < -0.6
+        && askDead(s1[i - 1]) && askDead(s1[i - 2]) && askDead(s1[i - 3]) && askDead(s1[i - 4])) fallWin.push(s)
+}
+const fallHonest = fallWin.filter((s) => s.a === 'MANUAL' && s.b !== 'FLIP' && s.b !== 'DOUBLE')
+r.check('the fall window teaches the landing — A=MANUAL while the board falls (vy < -0.6) with the flip ask dead, and B never wears FLIP/DOUBLE after its ask died',
+    fallWin.length > 0 && fallHonest.length === fallWin.length,
+    `fallSamples=${fallWin.length} honest=${fallHonest.length} first=${fallWin.length ? `${fallWin[0].a}/${fallWin[0].b} vy=${fallWin[0].vy}` : 'none'}`)
+
 r.check('zero page errors across the run', errors.length === 0, `errors=${errors.length}`)
 
 await browser.close()
 // Report has no `ok` getter (rows/failed are the law — harness.mjs) — r.ok is
 // undefined and exited 1 on a green run; the evidence writer (#8459) gates on
-// the exit code, so a green 6/6 must actually exit 0.
+// the exit code, so a green 7/7 must actually exit 0.
 process.exit(r.failed ? 1 : 0)

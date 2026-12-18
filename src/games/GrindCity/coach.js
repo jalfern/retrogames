@@ -250,10 +250,11 @@ export function pickHint(st, flags) {
 //
 // padVerbsFor(st) — the face verbs for the visible moment, or null when
 // the registry declaration already says it (the slope/pump rest faces):
-// air rides GRAB + FLIP/DOUBLE, the rail GRIND, the landing grace MANUAL,
-// the steep wall PLANT, the flat crawl PUSH. The cabinet publishes it on
-// change (setPadVerbs dedupes); VirtualControls swaps the faces without a
-// re-render cascade through the game tree.
+// air rides GRAB + FLIP/DOUBLE (MANUAL through the fall window, the flip
+// faces only while their asks live), the rail GRIND, the landing grace
+// MANUAL, the steep wall PLANT, the flat crawl PUSH. The cabinet publishes
+// it on change (setPadVerbs dedupes); VirtualControls swaps the faces
+// without a re-render cascade through the game tree.
 
 // The phone-brief cap — the roster law's ≤34 (slice-154's bite trimmed to
 // it; every chipText output obeys the same law).
@@ -295,7 +296,21 @@ export function chipText(id, st) {
 export function padVerbsFor(st) {
     if (!st || typeof st !== 'object') return null
     // Air first — the air verbs own the face while the board flies.
-    if (st.air) return { a: 'GRAB', b: st.dflipAsk === true ? 'DOUBLE' : 'FLIP' }
+    if (st.air) {
+        // The manual's fall window — chipText's own window 1 (falling toward
+        // a landing, `vy < -0.6`): the face speaks the landing verb as the
+        // board drops, so the chip and the face never disagree about the
+        // moment. The flip family stays honest — FLIP/DOUBLE only while its
+        // ask lives; a dead ask's B face falls back to the registry word
+        // instead of freezing on the lesson that just ended (#8728: the
+        // judged probe showed 79 samples of GRAB/FLIP through the fall).
+        if (Number.isFinite(st.vy) && st.vy < -0.6) {
+            if (st.dflipAsk === true) return { a: 'MANUAL', b: 'DOUBLE' }
+            if (st.flipAsk === true) return { a: 'MANUAL', b: 'FLIP' }
+            return { a: 'MANUAL' }
+        }
+        return { a: 'GRAB', b: st.dflipAsk === true ? 'DOUBLE' : 'FLIP' }
+    }
     if (st.grinding) return { b: 'GRIND' }
     if (!st.stall && !st.manual && Number.isFinite(st.manualT) && st.manualT > 0) return { a: 'MANUAL' }
     const grounded = !st.air && !st.grinding && !st.stall && !st.manual
