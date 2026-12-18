@@ -187,6 +187,7 @@ function newRider(i, isP, gridBack, stats) {
         tuck: false, scrub: false,
         manual: false, manualT: 0,
         tumble: 0, stomp: 0, stompPow: 0, chain: 0, chainDisp: 0, chainDispT: 0,
+        crys: 0, // #8544: the house crystal's multiplier brushed this airtime (0 = none)
         meter: 0, over: false, grind: null, grindT: 0,
         finished: false, classified: false, place: 0, finishT: 0, points: 0,
         lastTrick: null, lastTrickT: 0, score: 0,
@@ -281,6 +282,11 @@ function evalTrick(g, r, impact = 0) {
     const mult = Math.min(CFG.comboCap, r.chain + 1)
     if (r.over && CFG.overDouble) base *= 2
     const pts = base * mult
+    // #8544: the house crystal multiplies the trick's PAY — score only, never
+    // the meter (the #3901/revert law: the boost economy stays the trick
+    // economy). crys defaults to 1, so every non-crystal run is byte-identical.
+    const crys = r.crys > 1 ? r.crys : 1
+    const paid = pts * crys
     const revertBonus = revert ? Math.round(CFG.revertPts * mult * (r.over && CFG.overDouble ? 2 : 1)) : 0
     const spinName = SPINS[sp] || ''
     const flipName = fl > 0 ? `${fl > 1 ? 'DOUBLE ' : ''}${r.flip < 0 ? 'FRONT' : 'BACK'}FLIP ` : ''
@@ -288,13 +294,13 @@ function evalTrick(g, r, impact = 0) {
     const invName = iv > 0 ? `${iv > 1 ? 'DOUBLE ' : ''}${r.invertSign < 0 ? 'SOLID' : 'NIKE'} INVERT ` : ''
     r.chain = Math.min(CFG.comboCap - 1, r.chain + 1)
     r.chainDisp = mult; r.chainDispT = 150
-    r.score += pts + revertBonus; r.tricksLanded++
+    r.score += paid + revertBonus; r.tricksLanded++
     if (r.airT > 1.2) r.bigAir++
     r.meter = Math.min(100, r.meter + pts * CFG.boostGain * (CFG.slack ? 0.75 : 1))
     r.lastTrick = `${r.over ? 'OVER!! ' : ''}${revert ? 'REVERT ' : ''}${flipName}${grabName}${invName}${spinName}${spinName ? '' : 'AIR'}`.trim()
     r.lastTrickT = 150
-    push(g, { type: 'land', who: r.id, pts: pts + revertBonus, name: r.lastTrick, mult, over: !!r.over, revert, bigAir: r.airT > 1.2, impact, invert: iv })
-    return { crash: false, pts: pts + revertBonus }
+    push(g, { type: 'land', who: r.id, pts: paid + revertBonus, name: r.lastTrick, mult, over: !!r.over, revert, bigAir: r.airT > 1.2, impact, invert: iv, ...(crys > 1 ? { crystal: crys } : {}) })
+    return { crash: false, pts: paid + revertBonus }
 }
 
 // #1497: live trick naming. The original spells the trick as you build it —
@@ -324,7 +330,11 @@ export function trickPreview(r) {
     const flipName = fl > 0 ? `${fl > 1 ? 'DOUBLE ' : ''}${r.flip < 0 ? 'FRONT' : 'BACK'}FLIP ` : ''
     const grabName = r.grab ? GRABS[r.grabKind].name + ' ' : ''
     const invName = iv > 0 ? `${iv > 1 ? 'DOUBLE ' : ''}${r.invertSign < 0 ? 'SOLID' : 'NIKE'} INVERT ` : ''
-    return `${r.over ? 'OVER!! ' : ''}${revert ? 'REVERT ' : ''}${flipName}${grabName}${invName}${spinName}${spinName ? '' : 'AIR'}`.trim()
+    // #8544: the banked crystal rides the preview — the preview's law is that
+    // it only ever says what landing will actually pay, and a brushed gem
+    // multiplies that pay.
+    const crysTag = r.crys > 1 ? ` ×${r.crys}` : ''
+    return `${r.over ? 'OVER!! ' : ''}${revert ? 'REVERT ' : ''}${flipName}${grabName}${invName}${spinName}${spinName ? '' : 'AIR'}`.trim() + crysTag
 }
 
 function crash(g, r, what) {
@@ -337,6 +347,7 @@ function crash(g, r, what) {
     r.over = false
     r.spin = 0; r.flip = 0; r.grab = 0; r.air = false; r.grind = null; r.invert = 0
     r.press = 0; r.takeSpin = 0
+    r.crys = 0   // #8544: a crash eats the crystal — the multiplier rides a trick that must land
     r.stomp = 0; r.stompPow = 0
     r.bobble = 0
     r.manual = false; r.manualT = 0   // #3901: a bail eats the manual — the chain goes anyway
@@ -482,6 +493,23 @@ function riderStep(g, r, inp) {
                 }
             }
         }
+        // #8544: the house crystals — showoff only, player only (the basin's
+        // CPU traffic never spends or scores them, so every CPU line stays
+        // byte-identical). One brush spends the gem for the session; the
+        // highest tier brushed this airtime is the one the landing banks
+        // (max, not last). The band is generous like the rock-bounce check —
+        // a crystal is a brush target, not a precision one.
+        if (g.mode === 'showoff' && r.isP && c.crystals.length) {
+            for (const cy of c.crystals) {
+                if (cy.spent) continue
+                if (Math.abs(cy.s - r.s) < DS * 1.1 && Math.abs(cy.x - r.x) < 0.6
+                    && Math.abs(terrainY(c, cy.s, cy.x) + cy.h - r.y) < 1.0) {
+                    cy.spent = true
+                    if (cy.mult > r.crys) r.crys = cy.mult
+                    push(g, { type: 'crystal', who: r.id, mult: cy.mult, s: cy.s, x: cy.x, h: cy.h })
+                }
+            }
+        }
         if (r.y <= groundY && r.vy < 0) {
             r.y = groundY
             r.air = false
@@ -499,6 +527,7 @@ function riderStep(g, r, inp) {
             r.pipeAir = false
             if (res.crash) { crash(g, r, 'bail'); return }
             r.spin = 0; r.flip = 0; r.grab = 0; r.airT = 0; r.over = false; r.takeSpin = 0; r.invert = 0
+            r.crys = 0   // #8544: the bank consumed the crystal — the next airtime starts clean
             if (res.pts > 0) { /* banked */ }
             // #3901: a paid landing with the edge still held rolls into a manual —
             // the original's way of keeping the combo alive between kickers.

@@ -179,6 +179,24 @@ const SPINES = [
             { f: 0.88, power: 5.2, w: 1.0 },
         ],
         obst: [0.20, 0.40, 0.62, 0.80],
+        // #8544 showoff snow crystals — the house's multiplier layer, authored
+        // into the measured flight corridor of each kicker (median height above
+        // local terrain sampled from the autopilot's own showoff run; zero RNG,
+        // zero seed draws — the mountain, the CPU lines and every seeded replay
+        // stay byte-identical). The gold (x5) rides only the two hardest
+        // moments: the crevasse throat apex and the monster kicker's peak.
+        // Showoff-only data: race/freeride/warmup on this course ignore them
+        // (the sim gates the brush on the mode).
+        crystals: [
+            { f: 0.328, x: 0.00, h: 5.9, mult: 2 },  // the big kicker's apex — the tutorial brush
+            { f: 0.336, x: 0.00, h: 4.6, mult: 3 },  // its descending leg — the chain lesson
+            { f: 0.341, x: 0.00, h: 2.7, mult: 2 },  // the low line under the same arc
+            { f: 0.388, x: 0.00, h: 3.5, mult: 2 },  // the small kicker's apex
+            { f: 0.484, x: 0.00, h: 16.2, mult: 5 }, // the crevasse throat — gold over the hole
+            { f: 0.552, x: 0.00, h: 4.8, mult: 5 },  // the monster kicker's peak
+            { f: 0.630, x: 0.00, h: 3.4, mult: 3 },  // the long glide's middle
+            { f: 0.750, x: 0.00, h: 2.3, mult: 2 },  // the late roller
+        ],
     },
     {   // BACKCOUNTRY BOWL (#889) — the long cruiser: wide-open day face, giant
         // rollers, one thundering canyon gap, and river chutes that hum.
@@ -406,10 +424,17 @@ export function buildCourse(idx) {
     const chutes = (def.chutes || []).map((ch) => ({
         i0: Math.round(ch.f0 * N), i1: Math.round(ch.f1 * N), x: ch.x, w: ch.w,
     }))
+    // #8544 showoff crystals: authored literals resolved like the kickers —
+    // no draw, no seed, byte-identical builds. `spent` rides the course so a
+    // clone/restore keeps the session's brushes (one 90 s run, one brush each).
+    const crystals = (def.crystals || []).map((cr) => {
+        const i = Math.round(cr.f * N)
+        return { i, s: i * DS, x: cr.x, h: cr.h, mult: cr.mult, spent: false }
+    })
     return {
         name: def.name, theme: def.theme, idx: ((idx % COURSE_COUNT) + COURSE_COUNT) % COURSE_COUNT,
         treeD: def.treeD || 0.24,
-        segs, N, length: N * DS, kickers, rails, pipes, obstacles, gullies, outcrops, gaps, chutes,
+        segs, N, length: N * DS, kickers, rails, pipes, obstacles, gullies, outcrops, gaps, chutes, crystals,
         rollPhase: idx * 1.7,
         finish: N - 4,
     }

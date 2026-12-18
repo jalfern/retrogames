@@ -354,12 +354,14 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // are visible, every shipped bullet declines (CLOSED by #N / DISCLAIMER),
     // and the open round-3 bullets are the ONLY gaps the picker sees for SSX.
     // #8543 shipped (PR #8585): its instructor-card bullet closes and
-    // declines, leaving #8544's snowflake multipliers as the one open bullet.
+    // declines. #8544 shipped (PR #8597): the snowflake-multiplier bullet
+    // closes and declines too — the round-3 list is now empty, so the picker
+    // sees no SSX gaps at all.
     const gaps = parseGaps(read('src/games/SSX/README.md'))
-    ok(gaps.length === 1
-        && gaps.some((g) => /snowflake multipliers/.test(g))
+    ok(gaps.length === 0
+        && !gaps.some((g) => /snowflake multipliers/.test(g))
         && !gaps.some((g) => /instructor card covers the course banner/.test(g)),
-        '#8546: parseGaps(SSX) === the one open round-3 bullet — the shipped #8543 card declines')
+        '#8546: parseGaps(SSX) === no open round-3 bullets — the #8543 card and the #8544 snowflakes both decline')
 }
 {
     const md = read('src/games/Adventure/README.md')
