@@ -3239,6 +3239,84 @@ function swapStreetProps(entries) {
     })
 }
 
+// ── #8351 library pedestrian pass — walkers ride real CC0 rigged bodies ─────
+// Jon's asset law (#7803): surrounds come from public-domain libraries,
+// several sources, recorded per asset in the shelf. The curb furniture is
+// KayKit City Builder Bits (#8320 — one pack family); the people now come
+// from the SECOND source: Kenney Mini Skate (shelf characters/skater-boy —
+// CC0, rigged, a 7-bone walk cycle). The code-drawn wardrobes stay as the
+// fallback until — or if — the GLB arrives: a failed fetch keeps the figures,
+// so the crowd never pops empty. Walkers only this pass: standers keep their
+// kind poses (lean/watch/phone), which a bare idle would lose — the library
+// body for standers is the next pass's work.
+const PEDESTRIAN_ID = 'skater-boy'
+// The shelf declares facingVerified: false — the yaw is an art call made
+// against the rendered crowd (chase distance, the fifth sheet's bar).
+const PEDESTRIAN_YAW = 0
+let pedestrianCache = null
+function loadPedestrian() {
+    if (!pedestrianCache) {
+        const base = (import.meta.env && import.meta.env.BASE_URL) || '/'
+        pedestrianCache = Promise.all([
+            import('three/examples/jsm/loaders/GLTFLoader.js'),
+            import('three/examples/jsm/utils/SkeletonUtils.js'),
+            fetch(`${base}models/characters/${PEDESTRIAN_ID}.glb`).then((r) => {
+                if (!r.ok) throw new Error(`pedestrian ${PEDESTRIAN_ID} ${r.status}`)
+                return r.arrayBuffer()
+            }),
+        ])
+            .then(async ([loaderMod, suMod, buf]) => {
+                const gltf = await new loaderMod.GLTFLoader().parseAsync(buf, '')
+                // SkeletonUtils' module namespace IS the utility — clone is a
+                // named export, not a .SkeletonUtils property (#8351 first cut).
+                return { scene: gltf.scene, clips: gltf.animations || [], clone: suMod.clone }
+            })
+            .catch(() => null)
+    }
+    return pedestrianCache
+}
+function swapWalkers(entries) {
+    loadPedestrian().then((ped) => {
+        if (!ped) return
+        const walk = ped.clips.find((c) => c.name === 'walk') || ped.clips[0]
+        if (!walk) return
+        // The bob law (#7800, pinned in ambience) owns vertical: the clip's
+        // own root translation would double it into a bounce — play the
+        // limbs only, the carrier keeps the pose law's position.
+        const gait = new THREE.AnimationClip(walk.name, walk.duration,
+            walk.tracks.filter((tr) => !tr.name.endsWith('.position')))
+        const dur = gait.duration || 0.667
+        for (const { fig, i, look } of entries) {
+            // One skeleton per walker (SkeletonUtils, not clone()): the phase
+            // offsets read as a crowd, not a choir singing one pose.
+            const clone = ped.clone(ped.scene)
+            clone.updateMatrixWorld(true)
+            const box = new THREE.Box3().setFromObject(clone)
+            const h = Math.max(0.001, box.max.y - box.min.y)
+            // The shelf's meters: 0.37 m at native pack scale — the code
+            // figures stand 0.95–1.08, so each clone matches its own look's
+            // height law instead of the pack's toy scale.
+            const s = look.height / h
+            clone.scale.setScalar(s)
+            clone.position.y = -box.min.y * s // origin on the ground, shelf law
+            clone.rotation.y = PEDESTRIAN_YAW
+            clone.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+            const mixer = new THREE.AnimationMixer(clone)
+            const action = mixer.clipAction(gait)
+            action.play()
+            action.time = (i * 0.37) % dur // deterministic per-walker phase
+            mixer.update(0) // apply the bind frame now, not on first motion
+            // The code figure's wardrobe comes off; its carrier group stays —
+            // the pose law owns position/heading/hop on it, and the limb
+            // refs the update loop still writes are detached no-ops now.
+            while (fig.g.children.length) fig.g.remove(fig.g.children[0])
+            fig.g.add(clone)
+            fig.mixer = mixer
+            fig.action = action
+        }
+    })
+}
+
 export function buildCity(scene) {
     const g = new THREE.Group()
     // The ground the city stands on: the park mesh ends at ±52 m, and the sky
@@ -3985,10 +4063,13 @@ export function buildLife(scene) {
             shL: armL.shG, shR: armR.shG, elL: armL.elG, elR: armR.elG,
         }
     }
+    const pedSwaps = []
     WALKERS.forEach((w, wi) => {
-        const fig = makeFigure(WALKER_LOOKS[wi % WALKER_LOOKS.length])
+        const look = WALKER_LOOKS[wi % WALKER_LOOKS.length]
+        const fig = makeFigure(look)
         scene.add(fig.g)
         life.walkers.push(fig)
+        pedSwaps.push({ fig, i: wi, look })
     })
     // #8320 — standers at the line: the same people, standing
     STANDERS.forEach((s, si) => {
@@ -3996,6 +4077,10 @@ export function buildLife(scene) {
         scene.add(fig.g)
         life.standers.push(fig)
     })
+    // #8351 — the library pedestrian pass: the walkers ride the shelf's
+    // Kenney rig once the GLB lands; the code wardrobes above are the
+    // fallback until — or if — it does.
+    swapWalkers(pedSwaps)
     CARS.forEach((c) => {
         const grp = new THREE.Group()
         const hue = CAR_HUES[c.hue % CAR_HUES.length]
@@ -4096,23 +4181,33 @@ export function stepLife(life, t, react) {
             hd += d * turn
         }
         w.g.rotation.y = hd
-        // #7800 item 2 — the walk: the thigh swings from the gait phase the
-        // pose owns, the knee bends through the swing, the arms counter-swing
-        // against their leg and the torso counter-rotates a hair with a small
-        // forward lean the head cancels (face level). A walk, not a pendulum.
-        // The cheer hop still kicks the legs exactly as #7429 shipped them.
-        const s = Math.sin(p.phase)
-        w.thighL.rotation.x = -s * 0.55 - hop * 1.6
-        w.thighR.rotation.x = s * 0.55 - hop * 1.6
-        w.kneeL.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9)) * 0.8
-        w.kneeR.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9 + Math.PI)) * 0.8
-        w.shL.rotation.x = s * 0.42 - hop * 1.2
-        w.shR.rotation.x = -s * 0.42 - hop * 1.2
-        w.elL.rotation.x = -0.3 - Math.max(0, s) * 0.2
-        w.elR.rotation.x = -0.3 - Math.max(0, -s) * 0.2
-        w.torso.rotation.y = s * 0.09
-        w.torso.rotation.x = -0.05
-        w.head.rotation.x = 0.05
+        // #8351 — the library body's gait: the clip plays from world time
+        // (pause freezes it, like the pose law), each walker phase-offset so
+        // the crowd does not march in lockstep. The cheer hop and the turn
+        // ride the carrier above — the rig's legs answer to no one else.
+        if (w.mixer) {
+            const dt = w._lifeT === undefined ? 0 : Math.max(0, t - w._lifeT)
+            w._lifeT = t
+            if (dt > 0) w.mixer.update(dt)
+        } else {
+            // #7800 item 2 — the walk: the thigh swings from the gait phase the
+            // pose owns, the knee bends through the swing, the arms counter-swing
+            // against their leg and the torso counter-rotates a hair with a small
+            // forward lean the head cancels (face level). A walk, not a pendulum.
+            // The cheer hop still kicks the legs exactly as #7429 shipped them.
+            const s = Math.sin(p.phase)
+            w.thighL.rotation.x = -s * 0.55 - hop * 1.6
+            w.thighR.rotation.x = s * 0.55 - hop * 1.6
+            w.kneeL.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9)) * 0.8
+            w.kneeR.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9 + Math.PI)) * 0.8
+            w.shL.rotation.x = s * 0.42 - hop * 1.2
+            w.shR.rotation.x = -s * 0.42 - hop * 1.2
+            w.elL.rotation.x = -0.3 - Math.max(0, s) * 0.2
+            w.elR.rotation.x = -0.3 - Math.max(0, -s) * 0.2
+            w.torso.rotation.y = s * 0.09
+            w.torso.rotation.x = -0.05
+            w.head.rotation.x = 0.05
+        }
     })
     // #8320 — standers idle at the line: breathing, a slow weight shift, a
     // head turn that widens for the watchers; the lean kind settles back on
