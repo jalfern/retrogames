@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -3630,6 +3630,131 @@ export function buildCity(scene) {
                 new THREE.MeshBasicMaterial({ color: 0xffd98a }))
             bulb.position.set(l.x, base + l.h + 0.06, l.z)
             g.add(pole, bulb)
+        })
+    }
+    // ── #8476 item 4 — the quarry kit: excavators, trucks, the mast, the
+    // flood towers, tire stacks, rubble and the shed ──────────────────────────
+    // The pit wears objects now, not just the amber grade: machinery silhouettes
+    // on the rim and apron read against the golden-hour sky at chase distance,
+    // the flood towers lean their warm bulbs (the road lamps' own 0xffd98a — one
+    // light language) over the pit's edges, and the scatter of tires, crushed
+    // rock and a site shed gives the apron a working-pit read between them.
+    // The renderer's own kit language — iron/rust/tire/rock tones inside the
+    // quarry's bone-and-amber family, boxes and cylinders only, no new machinery
+    // and no new palette law. Static furniture only; the sim never sees it
+    // (ambience.js is data, not law), and every anchor sits off the ridden
+    // ground per the QUARRY_KIT note.
+    {
+        const ironMat = new THREE.MeshStandardMaterial({ color: 0x5a5148, roughness: 0.8, metalness: 0.35 })
+        const rustMat = new THREE.MeshStandardMaterial({ color: 0x8a5a3a, roughness: 0.9 })
+        const tireMat = new THREE.MeshStandardMaterial({ color: 0x2e2a26, roughness: 1 })
+        const rockMat = new THREE.MeshStandardMaterial({ color: 0x9a8a72, roughness: 1 })
+        const shedMat = new THREE.MeshStandardMaterial({ color: 0x7a6a52, roughness: 0.95 })
+        const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd98a })
+        QUARRY_KIT.forEach((c) => {
+            const grp = new THREE.Group()
+            grp.position.set(c.x, parkHeight(c.x, c.z), c.z)
+            grp.rotation.y = c.ry
+            grp.scale.setScalar(c.s)
+            if (c.kind === 'excavator') {
+                // tracked base, cab, boom-arm-bucket: the quarry's signature
+                // silhouette, read from any angle at chase distance
+                const t1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 0.7), ironMat)
+                t1.position.set(0, 0.25, 0.55)
+                const t2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 0.7), ironMat)
+                t2.position.set(0, 0.25, -0.55)
+                const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 1.2), rustMat)
+                body.position.set(-0.2, 0.95, 0)
+                const cab = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.9), ironMat)
+                cab.position.set(0.35, 1.7, 0.25)
+                const boom = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.32, 0.28), rustMat)
+                boom.position.set(1.5, 2.1, 0)
+                boom.rotation.z = -0.6
+                const arm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.26, 0.24), rustMat)
+                arm.position.set(2.9, 1.5, 0)
+                arm.rotation.z = 0.9
+                const bucket = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.7), ironMat)
+                bucket.position.set(3.4, 0.75, 0)
+                grp.add(t1, t2, body, cab, boom, arm, bucket)
+            } else if (c.kind === 'dumptruck') {
+                const chassis = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.3, 1.2), ironMat)
+                chassis.position.y = 0.55
+                const cab = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.9, 1.1), rustMat)
+                cab.position.set(1.2, 1.15, 0)
+                const bed = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 1.2), rustMat)
+                bed.position.set(-0.6, 1.05, 0)
+                bed.rotation.z = 0.08
+                grp.add(chassis, cab, bed)
+                for (let w = 0; w < 3; w++) {
+                    for (const side of [0.62, -0.62]) {
+                        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.22, 10), tireMat)
+                        wheel.rotation.x = Math.PI / 2
+                        wheel.position.set(1.1 - w * 1.1, 0.35, side)
+                        grp.add(wheel)
+                    }
+                }
+            } else if (c.kind === 'crane') {
+                // the conveyor mast: stacked lattice boxes + jib + cable — the
+                // one tall silhouette the pit's horizon gets
+                const base = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.6, 1.2), ironMat)
+                base.position.y = 0.3
+                grp.add(base)
+                for (let s = 0; s < 3; s++) {
+                    const seg = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.2, 0.5), rustMat)
+                    seg.position.y = 1.7 + s * 2.2
+                    seg.rotation.y = s * 0.4
+                    grp.add(seg)
+                }
+                const jib = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.3, 0.3), rustMat)
+                jib.position.set(1.6, 7.4, 0)
+                jib.rotation.z = -0.12
+                const cjb = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.3, 0.3), ironMat)
+                cjb.position.set(-1.0, 7.5, 0)
+                const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.5, 4), ironMat)
+                cable.position.set(3.2, 6.1, 0)
+                grp.add(jib, cjb, cable)
+            } else if (c.kind === 'flood') {
+                const h = 4.6
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, h, 6), ironMat)
+                pole.position.y = h / 2
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.35, 0.3), ironMat)
+                head.position.set(0.25, h + 0.1, 0)
+                head.rotation.z = -0.35
+                const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), bulbMat)
+                b1.position.set(0.42, h + 0.02, 0.09)
+                const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), bulbMat)
+                b2.position.set(0.42, h + 0.02, -0.09)
+                grp.add(pole, head, b1, b2)
+            } else if (c.kind === 'tires') {
+                for (let t = 0; t < c.items.length; t++) {
+                    const it = c.items[t]
+                    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.16, 8, 14), tireMat)
+                    tire.rotation.x = Math.PI / 2
+                    tire.rotation.z = it.r
+                    tire.position.set(it.dx, 0.16 + t * 0.26, it.dz)
+                    grp.add(tire)
+                }
+            } else if (c.kind === 'rubble') {
+                for (let r = 0; r < c.items.length; r++) {
+                    const it = c.items[r]
+                    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + Math.abs(it.r % 1) * 0.3, 0), rockMat)
+                    rock.position.set(it.dx, 0.22, it.dz)
+                    rock.rotation.set(it.r, it.r * 0.7, it.r * 1.3)
+                    rock.scale.y = 0.6
+                    grp.add(rock)
+                }
+            } else {
+                // site shed: container body, roof slab, door stripe
+                const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.9, 1.6), shedMat)
+                body.position.y = 0.95
+                const roof = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.12, 1.8), ironMat)
+                roof.position.y = 1.96
+                const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.4, 0.06), ironMat)
+                door.position.set(0.6, 0.75, 0.83)
+                grp.add(body, roof, door)
+            }
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+            g.add(grp)
         })
     }
     // ── #8320 — the far ring: a hazier skyline behind the first ─────────────
