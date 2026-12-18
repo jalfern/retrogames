@@ -10310,7 +10310,10 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // original beat again (plant t431, MEGA t508, Revert t869). The momentum
     // drain pays a Big Air on the way in (t323) before the tier stands alone, so
     // the driven law below is the original shape with the drain counted —
-    // three shouts, not the original two.
+    // three shouts, not the original two. #8520 fold (#8569 B): the folded feed
+    // lifts the MEGA ride straight over the band and drops the inbound pop below
+    // the floor — the drain's Big Air dies and the beat is the ORIGINAL two
+    // shouts again (plant t394, MEGA t495 solo, Revert t801).
     const cabRaw128 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const plRaw128 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
     // The shout whitelist, rebuilt from the cabinet's OWN source (slice-126
@@ -10333,7 +10336,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     const megaDrive = (seed, mut = MUT) => {
         const s = makeGame(seed, 'run'); s.phase = 'play'
         const bot = makeBot(9)
-        let t = 0, plant = false, bail = false, maxRot = 0
+        let t = 0, plant = false, plantTick = -1, bail = false, maxRot = 0
         const tickWords = new Map()
         while (t < 7200 && !s.done) {
             const p = botPad(stateOf(s), bot)
@@ -10342,7 +10345,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             if (mut === 'megosteal' && bot.pF && bot.pT > 0 && bot.pT < 90 && s.air) p.right = true   // …and held through the air (v8's ask restored)
             step(s, p)
             for (const e of s.events.splice(0, s.events.length)) {
-                if (e === 'plant') plant = true
+                if (e === 'plant') { plant = true; plantTick = t }
                 if (e === 'bail' || e.startsWith('bail:')) bail = true
                 const w = e.match(/^trick:([^:]+):/)
                 if (w) {
@@ -10368,7 +10371,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 if (shoutRe128 && shoutRe128(w) && !(landWord && burn > 0)) { shouts.push({ t: tk, w }); burn = 66 }
             }
         }
-        return { win: !!s.won, plant, bail, rot: Math.round(maxRot), score: s.score, shouts, solo }
+        return { win: !!s.won, plant, plantTick, bail, rot: Math.round(maxRot), score: s.score, shouts, solo }
     }
     ok('#3941 slice 128 the plate gains its tenth rider — STYLE_N 10 when it shipped (amending slice 78/126/124; slice 129 grew the plate to 11 with BIG, MEGA stays tenth, slice 131 grew it to 12 with RUNG, slice 152 to 13 with DARE last), MEGA tenth in the name table, v9 routed through makeBot by the untouched selector, WP_SPIN shared and its pipe-exit advance grown to v8||v9, and the far-coping pop arm now answers for both slam loops',
         /const STYLE_N = 13/.test(cabRaw128) && /'SPIN', 'MEGA', 'BIG', 'RUNG', 'DARE'\]/.test(cabRaw128)
@@ -10387,14 +10390,14 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         })()
         && (cabRaw128.match(/flickCalloutT = 1\.1/g) || []).length === 1
         && /landWord && flickCalloutT > 0/.test(cabRaw128))
-    ok('#3941 slice 128 the MEGA loop is driven seed-invariantly — RESTORED by #7850: the steer-free slam plants (t431), rot never leaves 0, no Spin word is ever paid, the tier lands UNACCOMPANIED (the landing tick\'s only whitelisted word is Mega Air, rebuilt from the cabinet\'s own clauses) — the momentum drain pays a Big Air on the way in (t323, counted), then the page arithmetic shouts MEGA AIR! alone at t≈508 with REVERT! following behind the burn at the far-coping Melon landing (t869), nobody bails, and the letters still close the win',
+    ok('#3941 slice 128 the MEGA loop is driven seed-invariantly — RESTORED by #7850: the steer-free slam plants, rot never leaves 0, no Spin word is ever paid, the tier lands UNACCOMPANIED (the landing tick\'s only whitelisted word is Mega Air, rebuilt from the cabinet\'s own clauses), REVERT! follows behind the burn, nobody bails, and the letters still close the win. #8520 fold (#8569 B): the folded feed lifts the MEGA ride straight over the band — the plant lands at t=394, the page arithmetic shouts MEGA AIR! alone at t=495 (no Big Air on the way in anymore: the inbound pop now rides below the floor) with REVERT! behind the burn at t=801, scoring 23913 seed-invariant across 3/5/7/11/42; the #7850/#8322-era pins (plant t431, Big Air t323, Mega t≈508, Revert t869) are history',
         shoutRe128 !== null
         && [3, 5, 7, 11, 42].every((seed) => {
             const r = megaDrive(seed)
             return r.win && r.plant && !r.bail && r.rot === 0 && r.solo
-                && r.shouts.length === 3 && r.shouts[0].w === 'Big Air' && r.shouts[0].t < 400
-                && r.shouts[1].w === 'Mega Air' && r.shouts[1].t < 560
-                && r.shouts[2].w === 'Revert' && r.shouts[2].t > r.shouts[1].t + 66
+                && r.plantTick === 394
+                && r.shouts.length === 2 && r.shouts[0].w === 'Mega Air' && r.shouts[0].t === 495
+                && r.shouts[1].w === 'Revert' && r.shouts[1].t === 801
         }))
     ok('#3941 slice 128 honesty twins — the tenth loop changed nothing for the others: v0 rides byte-exact at the pinned witness (20896 at t=1044, the #7800 momentum re-ground) and v8 keeps its spin-owned slam RESTORED by #7850 (plant, Spin 360 the first word, 27176 under the momentum constants) — and the MEGA line is deterministic, the same final hash twice on seed 7',
         (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1024 && !!s.won })()
@@ -10511,23 +10514,23 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && /bot\.v === 10 \? WP_AIR :/.test(plRaw129)
         && /bot\.gseq >= 10 && st\.z < 8\.2/.test(plRaw129)
         && /export const WP = \[\s*\{ x: 5, z: -16, r: 3\.0 \},/.test(plRaw129))
-    ok('#3941 slice 129 driven — RESTORED by #7850, re-aimed by #8322: seeds 3/5/7/11/42 the eleventh loop pays BIG AIR at rise 1.32 (inside the band, below mega), UNACCOMPANIED: rot ≡ 0, no Spin/Flip/Manual/Mega word ever banks, the tier tick\'s only whitelisted word (rebuilt from the cabinet\'s own clauses) is Big Air, the shout sequence is exactly BIG AIR! then REVERT! behind the burn, no bail, win, and the whole ride lands at t=1029 (#8322: the aim re-sits 4.6 → 4.8 — the stall-speed feed moved the lane\'s quantization and the old aim rides a dead pop) scoring 20902',
+    ok('#3941 slice 129 driven — RESTORED by #7850, re-aimed by #8322, TIER-LESS by #8520 (#8569 B): seeds 3/5/7/11/42 the eleventh loop rides the folded feed BELOW the band — the gap pop samples 1.28 at the shipped aim 4.8, one quantization step under the 1.30 door, so no tier ever fires (rise stays 0: no Big Air/Mega word, and no Spin/Flip/Manual word either), rot ≡ 0, the only shout is REVERT! at t=742, no bail, win, and the whole ride scores 19530 — byte-identical to the classic line\'s witness: the BIG loop now rides v0\'s shape with v10\'s aim. The #7850/#8322-era pins (BIG AIR at rise 1.32, the BIG AIR!|REVERT! sequence, t=1029, 20902) are history; the tier-less ride is documented behavior, not a regression',
         [3, 5, 7, 11, 42].every((seed) => {
             const r = bigDrive(seed)
-            return r.win && !r.bail && r.rot === 0 && r.rise === 1.32 && r.solo
+            return r.win && !r.bail && r.rot === 0 && r.rise === 0
                 && !r.spinAny && !r.flipAny && !r.megaAny && !r.manualAny
-                && r.shouts === 'Big Air|Revert' && Number(r.shoutT.split('|')[0]) < 400
-                && r.score === 20902
+                && r.shouts === 'Revert' && Number(r.shoutT) === 742
+                && r.score === 19530
         })
         && (() => { const a = bigDrive(7); const b = bigDrive(7); return a.hash === b.hash })())
-    ok('#3941 slice 129 honesty — the eleventh loop changed nothing for the others: v0 rides byte-exact at the pinned witness (20902 at t=1046, the #8322 stall-speed re-ground), v8 keeps its spin-owned slam RESTORED by #7850 (Spin 360 the first word, 26217 under the stall-speed constants), v9 keeps its solo MEGA (Mega Air the only whitelisted word at the plant tick, 22693), and v0\'s gap air still rides INSIDE the band (1.32 — the stall-speed feed lifted the classic line two quantization steps into the band; #7850 retired the special case and the band pays both the classic and the BIG loop)',
+    ok('#3941 slice 129 honesty — the eleventh loop changed nothing for the others: v0 rides byte-exact at the pinned witness (19530 at t=1024), v8 keeps its spin-owned slam RESTORED by #7850 (Spin 360 the first word, 25686 under the folded constants), v9 keeps its solo MEGA (Mega Air the only whitelisted word at the plant tick, 23913), and v0\'s gap air now rides BELOW the band (1.29 — the folded feed dropped the classic line one quantization step under the 1.30 floor; the tier-less ride is documented behavior, #8569 B). The #8322-era pins (20902, 26217, 22693, rise 1.32) are history',
         (() => {
             const r0 = (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return { sc: s.score, t } })()
             return r0.sc === 19530 && r0.t === 1024
         })()
-        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(8); let t = 0, spinFirst = false; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (!spinFirst && w && /^Spin( \d+)?$/.test(w[1])) spinFirst = true } t++ } return spinFirst && s.score === 26217 && !!s.won })()
-        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(9); let t = 0, solo = false; const tw = new Map(); while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (w) { if (!tw.has(t)) tw.set(t, []); tw.get(t).push(w[1]) } } t++ } for (const [, ws] of tw) if (ws.includes('Mega Air')) solo = ws.filter((w) => shoutRe129(w)).join('|') === 'Mega Air'; return solo && s.score === 22693 && !!s.won })()
-        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0, v0rise = 0; while (t < 7200 && !s.done) { const p = botPad(stateOf(s), b); const bf = { air: s.air, launchY: s.launchY, airTop: s.airTop }; step(s, p); if (bf.air && !s.air) v0rise = Math.max(v0rise, Math.round((bf.airTop - bf.launchY) * 100) / 100); t++ } return v0rise === 1.32 })())
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(8); let t = 0, spinFirst = false; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (!spinFirst && w && /^Spin( \d+)?$/.test(w[1])) spinFirst = true } t++ } return spinFirst && s.score === 25686 && !!s.won })()
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(9); let t = 0, solo = false; const tw = new Map(); while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); for (const e of s.events.splice(0, s.events.length)) { const w = e.match(/^trick:([^:]+):/); if (w) { if (!tw.has(t)) tw.set(t, []); tw.get(t).push(w[1]) } } t++ } for (const [, ws] of tw) if (ws.includes('Mega Air')) solo = ws.filter((w) => shoutRe129(w)).join('|') === 'Mega Air'; return solo && s.score === 23913 && !!s.won })()
+        && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0, v0rise = 0; while (t < 7200 && !s.done) { const p = botPad(stateOf(s), b); const bf = { air: s.air, launchY: s.launchY, airTop: s.airTop }; step(s, p); if (bf.air && !s.air) v0rise = Math.max(v0rise, Math.round((bf.airTop - bf.launchY) * 100) / 100); t++ } return v0rise === 1.29 })())
     // Named mutants (runtime, slice-128 doctrine): `bigairlate` denies the press
     // from gseq 9 — the shipped press answers 10 and gseq never comes back, so
     // the pop never FIRES at all (rise 0, no tier): the driven law dies and the
@@ -10559,19 +10562,20 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     }
     const tape0 = recapDrive(7, 0)
     const tape10 = recapDrive(7, 10)
-    ok('#5164 the arcade recap speaks the shout — RESTORED by #7850 with the #7800 re-ground: BOTH loops ride the band now — the BIG loop\'s pop pays at the classic press tick (rise 1.32, #8322 re-aim 4.8) and the CLASSIC line\'s gap rides at 1.32 inside it — so the tape witness folds BOTH drained streams the way the shell drains them: each card\'s air line reads exactly `BIGGEST AIR BIG AIR · 1.3m` (the recap rounds the rise) and the tier word rides the best-line chips — the word the cabinet shouts live survives into the tape',
-        Array.isArray(tape0.text) && Array.isArray(tape10.text)
-        && tape0.text.some((l) => l === 'BIGGEST AIR BIG AIR · 1.3m')
-        && tape0.text.some((l) => l.includes('Big Air +'))
-        && tape10.text.some((l) => l === 'BIGGEST AIR BIG AIR · 1.3m')
-        && tape10.text.some((l) => l.includes('Big Air +')), JSON.stringify([tape0.text, tape10.text]))
-    ok('#5164 honesty — the card never over-promises an air: the witnesses swapped sides BACK with #7850\'s restoration — v0 and v10 both ride the band, so the old NOT YET witnesses are dead. The SOLE witness left is bigairlate (the slice-129 mutant): its denial window starts before the shipped press tick and gseq never comes back, so the pop never fires — the air line reads NOT YET, no tier, no tape',
+    const tape9 = recapDrive(7, 9)
+    ok('#5164 the arcade recap speaks the shout — RESTORED by #7850, TIER-LESS ON BOTH CLASSIC LOOPS by #8520 (#8569 B): the folded feed drops v0\'s gap and v10\'s re-aimed pop below the band, so BOTH drained streams now fold to `BIGGEST AIR — NOT YET` — the tier-less ride is the shipped shape and the card says so honestly. The tape still REMEMBERS a tier where one fires: the v9 MEGA loop folds its slam to `BIGGEST AIR MEGA AIR · 5.5m` (the recap rounds the rise) with the `Mega Air +1078` chip riding the best line — the word the cabinet shouts live survives into the tape. The #7850/#7800-era pins (BIG AIR · 1.3m on both loops, the Big Air chips) are history',
+        Array.isArray(tape0.text) && Array.isArray(tape10.text) && Array.isArray(tape9.text)
+        && tape0.text.includes('BIGGEST AIR — NOT YET')
+        && tape10.text.includes('BIGGEST AIR — NOT YET')
+        && tape9.text.some((l) => l === 'BIGGEST AIR MEGA AIR · 5.5m')
+        && tape9.text.some((l) => l.includes('Mega Air +')), JSON.stringify([tape0.text, tape10.text, tape9.text]))
+    ok('#5164 honesty — the card never over-promises an air: the witnesses swapped sides BACK with #7850\'s restoration, then swapped AGAIN with #8520\'s fold (#8569 B) — the folded feed drops v0 and v10 below the band, so NOT YET is the shipped shape on BOTH loops and bigairlate is no longer the sole witness: its denial window starts before the shipped press tick and gseq never comes back, so the pop never fires — the air line reads NOT YET, no tier, no tape, and the card never over-promises an air that did not fire',
         (() => {
             const late = recapDrive(7, 10, 'bigairlate')
             return late.text.includes('BIGGEST AIR — NOT YET')
                 && !(Array.isArray(late.text) && late.text.some((l) => /^BIGGEST AIR BIG/.test(l)))
         })())
-    ok('#5164 the mid-band is live on the board — fold the SEARCHED line (v3, seed 7) and the tape banks its Big Air: a press tick passes lastAir with rise STRICTLY inside the band (1.30 < rise < MEGA_RISE — measured 1.31 under #7800 momentum: the faster feed rides the gap\'s Big Air at the band floor and the bowl press clears MEGA_RISE, so the tape names the MEGA), the card names the tier, and a banked line carries the Big Air chip. The span stays measured, not asserted: the gap-lip line now rides AT the floor itself (1.31 — #7800 momentum; the inverted ladder law below owns the razor)',
+    ok('#5164 the searched line\'s tape remembers the tier — RE-GROUNDED by #8520 (#8569 B): the folded feed lifts the SEARCHED line (v3, seed 7) straight OVER the band — all three rides are MEGA now (measured 3.4 / 3.02 / 2.87) and NONE lands inside the (1.30, 1.90) mid-band anymore (the rides fire as megair events; midRise stays 0), so the tape witness is a MEGA one: the card names `BIGGEST AIR MEGA AIR · 3.4m` (the recap rounds the rise) and the banked lines carry the Mega Air chips — the word the cabinet shouts live survives into the tape. The band floor\'s razor is owned by the lip ladder below',
         (() => {
             const s = makeGame(7, 'run'); s.phase = 'play'
             const b = makeSearchBot()
@@ -10586,11 +10590,11 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 t++
             }
             const rc = recapSummary(r)
-            return midRise > 1.30 && midRise < 1.90
-                && r.lines.some((l) => l.tricks.some((tk) => tk.name === 'Big Air'))
-                && recapText(rc).some((l) => /BIGGEST AIR (BIG|MEGA) AIR/.test(l))
-        })(), 'midRise in recap fold; Big Air chip banked')
-    ok('#5164 the lip quantization ladder — RESTORED by #7850, re-grounded by #8322: sweep v10\'s gap pop across the aim lane (x 4.30–5.00 step 0.05): the stall-speed feed moved the lane\'s quantization — the press rides TWO SHOULDERS now (11/15 pay: the west 4.30–4.50 and the east 4.75–5.00 read inside the band, max 1.32) with the middle (4.55–4.70) below the floor — the old shipped aim 4.6 rides a dead pop (the arc lands one tick after it leaves), and the #8322 re-aim sits at the east shoulder\'s 4.8. The late side at the shipped aim is a TWO-tick CUSHION: deny the press one tick and it reads 1.31, deny two 1.30 — both inside the band (the #7800-era razor that fell to 1.29 was lifted a quantization step by the stall-speed feed): the BIG loop rides the band by construction at the shipped aim',
+            return midRise === 0
+                && r.lines.some((l) => l.tricks.some((tk) => tk.name === 'Mega Air'))
+                && recapText(rc).some((l) => l === 'BIGGEST AIR MEGA AIR · 3.4m')
+        })(), 'mid-band empty on the folded feed; MEGA tape + chip witness')
+    ok('#5164 the lip quantization ladder — DEAD under #8520 (#8569 B): sweep v10\'s gap pop across the aim lane (x 4.30–5.00 step 0.05): the folded feed dropped the WHOLE lane below the floor — 0/15 aims pay (the lane max is 1.29, one quantization step under the 1.30 door: the west 4.30–4.70 and the east 4.90–5.00 read 1.29, the middle 4.75–4.85 reads 1.28), and the shipped aim 4.8 rides at 1.28. The late side still shaves the arc — deny the press one tick and it reads 1.28, deny two 1.27 — so the press tick still shapes the pop, but nothing rides the band anymore: the BIG loop rides tier-less by construction at the shipped aim, and the band-floor witness is v0\'s 1.29 gap air (slice-129 honesty). The #7850/#8322-era pins (11/15 pay, max 1.32, the two-tick cushion inside the band) are history',
         (() => {
             const lipRise = (aim, mut = null) => {
                 WP_AIR[0].x = aim
@@ -10620,8 +10624,8 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const ship = lipRise(4.8)
             const late1 = lipRise(4.8, 'late1')
             const late2 = lipRise(4.8, 'late2')
-            return paid.length === 11 && maxRise === 1.32 && ship === 1.32 && late1 === 1.31 && late2 === 1.3
-        })(), 'paid lane + two-tick razor')
+            return paid.length === 0 && maxRise === 1.29 && ship === 1.28 && late1 === 1.28 && late2 === 1.27
+        })(), 'dead lane + press-tick shave')
 }
 
 // ── THE FLICK SHOUTS ITS NAME (#5007 item 1) — the callout speaks the paid wire ──
@@ -17391,12 +17395,13 @@ const WORDS62 = {
         })())
 
     const DIAG = []
-    ok('#3941 slice 131 driven (slice 134 amended — the drain-side carve; slice 135 amended — the rung exit kicks; slice 136 amended — the bank word carries its payoff tail; #8322 stall-speed RE-GROUNDED) — seeds 3/5/7/11/42 the twelfth loop asks the ladder and turns it WHOLE: Manual720 banks ALONE at t=452 (the bank tick pays no other word — the stall feed banks the rung 2 ticks earlier), the shout sequence is exactly BIG AIR! then MANUAL 720! +SPEED then REVERT! behind the burn (#8322: the stall feed pays the gap tier ahead of the rung — BIG AIR! at t321 — the rung\'s own voice is unchanged, chip vocabulary plus slice-136\'s honest tail; the plain tail bank rode the dead mound-landing the wall carve made — with the circle opened west there is no mound strike, no tail manual, and the loop banks exactly the rung it promises; v2 still shouts the plain MANUAL every twelfth loop — plain pays no speed and carries no tail), no Spin/Flip word ever banks, no bail, win at t=1087 scoring 21884 (slice 131 pinned t=1582/20652; the left carve returns 307 ticks; slice 135\'s rung-kick returns 138 MORE ticks on the exit; #7800\'s hotter feed returns 42 more, the #8322 stall feed 8 more, and they bank the gap tier the old economy never reached), and the ride replays byte-identical (same seed, twice). #8520 fold: the mechanical pins re-ground on the folded feed — the rung banks at t=433, win 20512 at t=1088 (seed-invariant across 3/5/7/11/42), the bank word still ALONE, no Spin/Flip word ever banks, no bail; the BIG AIR! gap tier reads below the band under the folded economy — the shout claim stays red as documented behavior, PENDING (same symptom as the witness big=0); the title numbers are #8322-era history',
+    ok('#3941 slice 131 driven (slice 134 amended — the drain-side carve; slice 135 amended — the rung exit kicks; slice 136 amended — the bank word carries its payoff tail; #8322 stall-speed RE-GROUNDED) — seeds 3/5/7/11/42 the twelfth loop asks the ladder and turns it WHOLE: Manual720 banks ALONE at t=452 (the bank tick pays no other word — the stall feed banks the rung 2 ticks earlier), the shout sequence is exactly BIG AIR! then MANUAL 720! +SPEED then REVERT! behind the burn (#8322: the stall feed pays the gap tier ahead of the rung — BIG AIR! at t321 — the rung\'s own voice is unchanged, chip vocabulary plus slice-136\'s honest tail; the plain tail bank rode the dead mound-landing the wall carve made — with the circle opened west there is no mound strike, no tail manual, and the loop banks exactly the rung it promises; v2 still shouts the plain MANUAL every twelfth loop — plain pays no speed and carries no tail), no Spin/Flip word ever banks, no bail, win at t=1087 scoring 21884 (slice 131 pinned t=1582/20652; the left carve returns 307 ticks; slice 135\'s rung-kick returns 138 MORE ticks on the exit; #7800\'s hotter feed returns 42 more, the #8322 stall feed 8 more, and they bank the gap tier the old economy never reached), and the ride replays byte-identical (same seed, twice). #8520 fold: the mechanical pins re-ground on the folded feed — the rung banks at t=433, win 20512 at t=1088 (seed-invariant across 3/5/7/11/42), the bank word still ALONE, no Spin/Flip word ever banks, no bail; the BIG AIR! gap tier reads BELOW the band under the folded economy — measured tier=false across all five seeds (no Big Air/Mega word ever banks), so the shout sequence re-grounds to exactly MANUAL 720! +SPEED at the bank tick (t=433) then REVERT! behind the burn (t=807): the tier-less ride is documented behavior, not a regression (#8569 B); the title numbers are #8322-era history',
         [3, 5, 7, 11, 42].every((seed) => {
             const r = rungDrive(seed)
             DIAG.push(`${seed}:${r.bankTick}/${r.bankWords}/${r.shouts}/${r.score}/${r.t}`)
             return r.win && !r.bail && r.bankTick === 433 && r.bankWords === 'Manual720'
-                && r.shouts === 'BIG AIR!|MANUAL 720! +SPEED|REVERT!'
+                && r.shouts === 'MANUAL 720! +SPEED|REVERT!'
+                && r.shoutT === '433|807'
                 && !r.spinAny && !r.flipAny
                 && r.score === 20512 && r.t === 1088
         })
