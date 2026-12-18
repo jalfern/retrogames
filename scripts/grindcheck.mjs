@@ -1296,6 +1296,37 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             && /new THREE\.Mesh\(gripGeo, wornGripMat\(rig, B\)\)/.test(rdRaw)
             && wr2.deck.children[1].material === wr2.mats.grip)
     }
+    // #8726 stage 2 — the truck is a casting, not toy parts: the neck bridges
+    // plate and axle (the old kingpin stub floated 41 mm above the hanger, so
+    // the axle assembly hung in air at the push-stroke angle), the kingpin runs
+    // through the neck at its lean with a hex nut under it, the axle tube
+    // reaches past the urethane for hex axle nuts, bearing shields close the
+    // inboard faces. Measured off the built rig — spans are local-y ranges.
+    {
+        const br = bRig(); BOARDMOD.buildRealBoard(br)
+        const byName = (tk, n) => tk.pivot.children.find(c => c.name === n)
+        const yspan = (m) => [m.position.y - m.geometry.parameters.height / 2, m.position.y + m.geometry.parameters.height / 2]
+        const truckOk = (t) => {
+            const plate = byName(t, 'baseplate'), neck = byName(t, 'hangar-neck'), ax = byName(t, 'axle')
+            const kp = byName(t, 'kingpin'), kn = byName(t, 'kingpin-nut')
+            const [pBot] = yspan(plate), [nBot, nTop] = yspan(neck)
+            const tubeTop = ax.position.y + ax.geometry.parameters.radiusTop
+            const kpHalf = kp.geometry.parameters.height / 2 * Math.cos(kp.rotation.z)
+            const wheels = t.pivot.children.filter(c => c.name === 'wheel')
+            const shields = t.pivot.children.filter(c => c.name === 'bearing-shield')
+            const nuts = t.pivot.children.filter(c => c.name === 'axle-nut')
+            return t.pivot.children[0] === plate && plate.geometry.type === 'BoxGeometry'
+                && nTop > pBot && nBot < tubeTop                                   // neck bridges plate -> axle
+                && kp.position.y + kpHalf > pBot && kp.position.y - kpHalf < nBot  // kingpin spans plate..past neck
+                && kn.geometry.parameters.radialSegments === 6 && kn.position.y < nBot    // hex nut under the neck
+                && ax.geometry.parameters.height / 2 > BOARDMOD.BOARD.axleZ + BOARDMOD.BOARD.wheelW / 2
+                && wheels.length === 2 && shields.length === 2 && nuts.length === 2
+                && nuts.every(n => n.geometry.parameters.radialSegments === 6)
+                && shields.every(s => s.geometry.parameters.radiusTop > ax.geometry.parameters.radiusTop)
+        }
+        ok('#8726 the truck is a casting, not toy parts — a neck bridges baseplate and axle so the assembly never floats, the kingpin runs through the neck at its lean with a hex nut under it, the axle tube reaches past the urethane for hex axle nuts and bearing shields close the inboard faces',
+            br.trucks.length === 2 && br.trucks.every(truckOk))
+    }
     // provenance + wiring laws
     const cabSrc = MUT === 'riderskin' ? cab15.replace('attachRider(ghostRig, { ghost: true })', '') : cab15
     const shelfBoy = shelf15.entries.find(e => e.id === 'skater-boy')
