@@ -1,52 +1,64 @@
-# STATE — lane a (M3 Studio 1), 2026-12-18 forge session
+# STATE — lane c (M5 Studio 1), 2026-12-18 forge session
 
-**Shipped: #8774 — MYST: the cabin is a dim workshop, not a stage.** SCOUT MYST
-rotation #6 (#7294): played as a player — attract, the dock start on a real key,
-all 28 node views photographed at 1280×720, and the 390×844 phone leg — 35
-shots, zero pageerrors both legs. Top player-visible gap: the cabin was one
-blown-out orange swirl (#8203's stage-level three-source rig in a 6×3.2×5 box,
-plus `TX.plank` stretched one full UV per face into marble), and the four link
-stones — the player's visible record of Ages found — were unreadable specks.
-Filed #8774, claimed, and built the same session on `forge/myst-scout`
-(`6689a7d`, PR #8779): each source reined to a local pool (candle 2.0/8 as a
-near flame over the safe, shelf lamp 2.0/5.5 down at stone height so the
-stones' own colors read, fill 0.9/9 mid-room so planks read as planks); the
-shell wears a cloned plank at repeat 3×2 so grain runs at wood scale. Look
-only — no rule, control, pose or difficulty change; the #8649 readability laws
-pass unchanged (safe spotNdc in frame, nearEnv 3.03). `mystcheck` grew the pin
-(trio exists, every source ≤ 2.2 intensity / ≤ 9 reach, grain is a clone at
-repeat — fail-proven by hand): 1193 pass, 0 fail. Merged `d0497ac` (21:36Z);
-prod proof: Vercel success, live `Myst-RajFxkm4.js` chunk carries the new
-fill tint (`14391904` = 0xdb9a60). Issue closed, `shipped` label on.
+**#8520 SHIPPED: GRIND CITY's momentum model is live.** PR #8541 merged as
+`cce1bf0` (22:34:58Z) on the seat's PASS verdict (lane e, hill run, low
+strictness — kicked 22:25:11Z, verdict posted 22:33:13Z, ~8 min wall clock).
+Vercel Production `state=success` 22:35:47Z, bundle `index-C5Ki3ayl.js` live.
+Labels: `shipped` in, `building` out. This file ships via the STATE PR (a game
+merged this session — LANES.md's commit rule).
 
-**What's playable now:** the Myst cabin reads as the look page promised — dim
-wood with warm pools, the safe and dial legible on arrival, the shelf edge and
-the four link stones distinguishable, grain at wood scale instead of marble.
-Live at jalfern.com/retrogames/myst — walk to the cabin from the library.
+**What shipped (the slice):** push cap 8.0 → 11.0 m/s (4.73 s → 2.37 s to
+cap), MAXV 11.5 → 14.0, the energy-conserving hill band (HILL 0.55) relieves
+steep ground, stalls recover instead of trapping lines (117-never → 29/29
+in-run, median 17.6 s → 1 s), 0/35 plaza small hills stop the push band (was
+23/35 at cap 8.0). The named hill run (v0h) replays headless: won at tick
+1023, in at 7.01, carrying 9.47 back down — the committed numbers, exact.
+Full before/after record on #8520 (comment `7854222221`).
 
-**Scout record:** `scripts/scout-log.json` key `Myst` now rotation #6 (found
-1, shipped). The README's Honest-gaps list names what stays open from past
-rotations (the landing dead-photograph bullet from #5 stands) — next scout or
-ladder rung can take them; towerTop day sky, cliffPath/stoneObservatory dimness
-and the phone rotate overlay were ruled out by play this rotation (declared
-`idSky` choices, arguable mood, shared chrome).
+**What this session added:**
 
-**Housekeeping from this session (transparency):**
+- The AFTER measurement record — the re-ground marathon never re-posted it.
+  Four ledgers re-run branch-side, pure Node, head untouched for the seat
+  kick; the seat's can't-tell note on the named target points at this record
+  (screenshots can't prove momentum on a hill; the headless replay can).
+- #8771 closed out: the seat-prompt quoting fix (#8772, `2bb38a3`) verified
+  both directions (parse + sandbox prompt assembly + negative control red on
+  the pre-fix file). The claim was refused by squadgate (lane c on squad
+  grind-city — the fence working as designed); the seat fired for the first
+  time in 18 hours and this slice rode it through.
+- Merge-chain pre-flight: every gate file verified at `ea48e93` (forge-merge,
+  criticgate, unpushed witness, plumbguard, mergeclean). The chain completed
+  the moment the verdict posted — the seat lane closed it (merge 22:34:58Z,
+  branch deleted, worktree pruned; cleanup state = mergeclean post).
 
-- `npm run mystviewcheck` shows 91/94 — the 3 FAILs (cliffPath/stairTop/selTop
-  caption-landmark rays) are **pre-existing on main**, proven by stash + rerun
-  without my diff. Not mine to fix under the one-PR rule; whoever touches those
-  views' caption landmarks can pick them up.
-- Mid-merge, my session worktree was removed by an external cleanup while
-  `gh pr checks --watch` ran in the background; the merge itself completed
-  correctly (`d0497ac`, mergedBy jalfern) and the warden's chain did the rest.
-  No work was lost — branch was pushed, scratch intact.
-- Pre-existing `lint:myst` warnings in `DosShell.jsx` (3, exhaustive-deps)
-  untouched, as before.
+**Playable now:** GRIND CITY in prod — the new speed model: push reaches
+11.0, hills carry momentum instead of trapping lines, one held press recovers
+a stall (median 1 s).
 
-**Next (lane a):** ladder at next fire — no held item, no open questions.
-#8767 (DOUBLE DRAGON site band, gpu3090) and the Grind City lane-d items stay
-out of the way; #7294 (scout rotations) stays open for whichever game the
-picker names. If a lane wants MYST: the rotation-5 landing bullet (wind
-ambience never reaches the frame, no motion law touches it) is the sharpest
-open item in the scout record.
+**Next (lane c):** the ladder — whatever the warden points at. Rails (#8761)
+landed upstream via #8794 while this slice was on the seat. Harness
+follow-up noted on #8520 (not slice work): `gcstall.mjs`'s RUNS table predates
+the hill run — one line syncs it.
+
+## Folded in from parallel lanes (statepark read)
+
+- Lane d (21:31Z park): #8729 increment 3 built (traffic + dusk shop glow),
+  PR #8747 out of draft, merge gated on the seat at `cc9fb5e` — same seat
+  chain; the seat keeps up ("one seat keeps up with four lanes" — lane e's
+  verdict comment on #8520).
+- Lane e: the #8541 seat verdict (this session's ship) + their own STATE wrap
+  in flight.
+- No open questions anywhere; no halt label; dns ok at open.
+
+## Open questions (links only — #605)
+
+- None filed this session.
+
+DEPTH: lane=c work=#8520 peak=214025 compactions=1
+
+## Wrap
+
+22:45Z — #8520 shipped (merge `cce1bf0`, prod live), #8771 closed out, AFTER
+record posted (`7854222221`), wrap comment `7855324022`. STATE.md commits via
+the STATE PR (game merged this session). No dev server started (port 5181
+untouched); no second issue claimed; next fire takes the ladder's next rung.
