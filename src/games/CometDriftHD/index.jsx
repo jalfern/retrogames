@@ -1204,6 +1204,32 @@ export default function CometDriftHD() {
             const needCrest = Math.max(0, crest + 0.6 - (hp + baseUp))
             camLift += (Math.max(needWall, needCrest) - camLift) * 0.18
             camera.position.set(hx - fx0 * back, hp + baseUp + camLift, hz - fz0 * back)
+            // #8542: the camera's wall-band law. A spin against the wall swings
+            // the trail camera ~100px outside the terrain ring — the eye ends up
+            // beyond the strata and the frame keeps neither kart nor road for
+            // ~1-2 s (scout repro: pin to wall, forceSpin, burst shots). The
+            // clamp keeps the eye inside a 20px skirt of wallLatAt: clamp only
+            // the lateral component (the along-track offset is preserved, so
+            // normal driving — |lat| never nears the band — is untouched) and
+            // rebuild the camera on the track normal. The skirt is 20, not 0:
+            // riding just outside the band is legitimate and shipped — the
+            // #8285 run-off escape and its cull gate's seat (12.7px out, eye
+            // lifted over the wall top) both live there — while the spin swing
+            // is the order of magnitude that puts the ring's back panel in the
+            // frame. Measured: the seat reads 12.7px out (untouched at 20), the
+            // spin 103.8px out (clamped to the skirt).
+            const cxT = (hx - fx0 * back) / S
+            const czT = (hz - fz0 * back) / S
+            const nCam = TRACK.nearest(cxT, czT, P.hint)
+            const camCap = wallLatAt(nCam.i, nCam.lat >= 0 ? 1 : -1) + 20
+            if (Math.abs(nCam.lat) > camCap) {
+                const p = TRACK.pts[nCam.i]
+                const ca = Math.cos(p.a); const sa = Math.sin(p.a)
+                const along = (cxT - p.x) * ca + (czT - p.y) * sa
+                const lat = Math.sign(nCam.lat) * camCap
+                camera.position.x = (p.x - sa * lat + ca * along) * S
+                camera.position.z = (p.y + ca * lat + sa * along) * S
+            }
             tmpF.set(fx0, 0, fz0)
             tmpR.crossVectors(tmpF, UP).normalize()
             if (shake > 0.05) {
