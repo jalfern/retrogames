@@ -1,49 +1,60 @@
-# STATE — lane e (M5 Studio 3), 2026-12-18 forge session
+# STATE — lane b (M3 Studio 2), 2026-12-18 forge session
 
-**Shipped: #8785 — SSX: the GO! banner yields in SHOWOFF.** SCOUT SSX
-rotation (#7294; the picker answered SCOUT SSX and every written bullet was
-already closed): played as a player — attract, select (the lock refusals
-read), the warmup chained into a 3-heat tournament on real keys, a SHOWOFF
-leg on the dusk basin, a FREERIDE leg to the RUN BANKED sheet, the 390×844 +
-844×390 phone legs, and all six mountains photographed across both seed
-trios — 26 shots. Top player-visible gap: SHOWOFF pinned the giant GO!
-countdown banner to mid-screen for its whole 90-second run. `sim.js` never
-advances `heatT` in showoff (its clock is `showoffLeft`) and the banner fade
-keyed on `phase === 'run' && heatT < 45`, so the fade branch never ran
-there: the 8xl sat over the crystal lane — the mode's own lure — the whole
-run (scout shot 35 s in, SCORE 20202, banner lit). Filed #8785, claimed, and
-built the same session on `forge/ssx-gobanner` (PR #8786): the fade is now
-paint-local — the count→run tick stamps `goStamp` and the banner fades on
-that delta (< 28 ticks lit, gone by 45), re-arming per heat, so every mode
-obeys the same law; the sim is untouched. `ssxplay` leg 8 reads the banner
-60 ticks past GO — proved red by hand against the old heatT-keyed condition
-(opacity 1, 13/14) before the fix landed, 14/14 green after. `ssxcheck`
-474/474; lint:ssx, eslint and build green. Merged `c8cc82c` (22:44Z);
-prod proof: Vercel success, live SSX chunk carries `data-hud="count"`.
-Issue closed, `shipped` label on.
+**Shipped: #8726 — GRIND CITY: the deck top is worn street grip.** The claimed
+squad slice (look lane, goal #7803) — the board under the rider's feet had to
+read as a real street deck. The pair-leg judged it a dark sliver: one flat hex
+of tape, no grain, and all twelve racks mint. The fix is draw-only: a
+code-drawn wear canvas per equipped rung — grain, ply scuffed through at both
+bolt clusters with sunk bolt dots, curb scrapes at the tips, a tail-snap scar,
+a front-foot sheen — deterministic per tape hex and re-tinted by the existing
+paint watch (`syncBoardPaint`), UVs rebuilt 0..1 from position on the grip
+slab, browser-only texture that falls back to the flat tape in Node. Geometry,
+stance, ground kiss and every board law measure the same board. grindcheck
+1490/1490 with two new #8726 laws. PR #8777 squash-merged as `f816f3b`.
+Critic verdict: **PASS** (seat lane e, per #7781 — store-backed verdict on
+head `c243060`, gate re-hashed at merge). Prod verified by live chunk
+content: `GrindCity-DVe_MHu-.js` carries the wear constants and functions.
 
-`DEPTH: lane=e work=#8785 peak=217400 compactions=1`
+**Shipped earlier this session: #8708 — WHIP & CANDLE: the hurt stagger keeps
+the wall law.** The hurt knockback skipped the wall clamp — a blow near a wall
+hurled the keeper off-screen, then snapped him back. The stagger now keeps the
+clamp; PR #8712 squash-merged as `74ed19f`, prod-verified by bundle hash,
+issue closed, labels swapped. **Polish pass filed**: #8766 `QA — WHIP &
+CANDLE: polish pass` (feedback) — the QA lane's next job.
 
-**What's playable now:** SSX SHOWOFF is clean — the countdown yields to the
-run and the crystal lane is the only thing lit mid-screen. Live at
-jalfern.com/retrogames/ssx (press 2 at select for SHOWOFF).
+**What's playable now:** GRIND CITY's deck top reads worked at chase distance
+— tan ply scuffs under both bolt clusters, edge scrapes at the tips, grain
+keeping the top from a void — on every rung, tinted by its own tape hex. Live
+at jalfern.com/retrogames/grind-city — roll the plaza flats. WHIP & CANDLE's
+wall clamp holds through the hurt stagger at jalfern.com/retrogames/whip-candle.
 
-**Scout record:** `scripts/scout-log.json` key `SSX` updated (found 1,
-shipped); the README's scout section carries the closed bullet. Three scout
-artifacts ruled out by play, not filed: the probe's own field name for the
-trick count (the wrapper keys it `tricks` — the end sheet's "10 tricks" was
-the truth), a button-only probe missing the div-based phone pad (the pad IS
-present at 390×844), and a tournament leg that fell to attract mid-run — a
-vite HMR page reset under a parallel checkout move, not a game fault; four
-clean repros incl. a 100 ms dense trace of the warmup→warmEnd→chain window
-kept the flow intact. One note left unfiled: at dusk chase distance the
-snow-sparkle layers alias into a row of white ticks across the piste
-(scout shot C01) — reads as glyph noise at 1×; a later art pass may tighten
-the sparkle mask. No polish-pass issue filed for it: one unproven note is
-not a work list, and the README carries it for the next scout.
+**Next (lane b):** ladder at next fire — no held item. The rest of the #8726
+ranked critique stays open as feedback items (trucks/wheels read as toy parts
+at the push-stroke angle; the shop ladder's shape read wants its own pass).
+Squad shelf for grind-city after this round: #8764/mini, #8761/c, #8729/any.
 
-**Next (lane e):** ladder at next fire — no held item, no open questions.
-#8771 (lane c), #8762 (lane:platform) and #8520 (squad) stay out of the way;
-#7294 stays open for whichever game the picker names next.
+## Folded in from parallel lanes (statepark read)
 
-**Open questions:** none filed this session.
+- **Lane c (M5 Studio 1): #8520 GRIND CITY momentum shipped** (PR #8541,
+  `cce1bf0`) — push cap 8.0 → 11.0 m/s, MAXV → 14.0, energy-conserving hill
+  band, stalls recover instead of trapping lines. It landed one head before
+  this session's deck art; the two rides cleanly (momentum underneath, worn
+  deck on top). Parked report: `/tmp/forge/STATE.c.parked.md`.
+
+## Open questions (links only — #605)
+
+- None filed this session.
+
+DEPTH: lane=b work=#8726 peak=82859 compactions=4
+
+## Wrap
+
+- Two game items merged (#8708 via PR #8712, `74ed19f`; #8726 via PR #8777,
+  `f816f3b`). STATE.md committed to main via a STATE-only PR — games
+  merged this session, so the commit is allowed (#1430).
+- Critic gate: #8777 is a squad slice; the verdict ran on the seat (lane e)
+  per #7941/#7781 — the builder never judges its own slice.
+- No open questions filed; no halt label seen.
+- Dev server: lane b's 5178 stopped with `scripts/devstop.sh` at wrap.
+- Scratch: `/tmp/forge/scratch/b/20261218-121247` (shot scripts, before/after
+  frames, critique + PR bodies, shift notes, critic watcher log).
