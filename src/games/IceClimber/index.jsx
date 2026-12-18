@@ -308,6 +308,21 @@ const IceGame = () => {
                             ctx.fillRect(px + dx2, py + 2, 2, dl)
                             ctx.fillStyle = "rgba(234,246,255,0.6)"
                             ctx.fillRect(px + dx2, py + 2 + dl, 2, 1)
+                        } else {
+                            // #8703: the open flank met the shadowed passage with
+                            // no beat — the overhang's dark band simply ended
+                            // against moonlit sky at the massif's shoulder. The
+                            // passage's own cool lip now continues out past the
+                            // mouth as a single rim on the flank cells at passage
+                            // height, fading into open sky over one cell: one cool
+                            // line that ends where the shadow ends, so the
+                            // overhang's edge reads before a climber walks under it.
+                            const lip = (nx) => nx >= 0 && nx < W && au[y * W + nx] !== ICE && gs.grid[(y - 1) * W + nx] === ICE
+                            const d = (lip(x - 1) || lip(x + 1)) ? 0 : (lip(x - 2) || lip(x + 2)) ? 1 : -1
+                            if (d >= 0) {
+                                ctx.fillStyle = d === 0 ? 'rgba(158,200,250,0.34)' : 'rgba(158,200,250,0.16)'
+                                ctx.fillRect(px, py, CELL, 2)
+                            }
                         }
                         continue
                     }
