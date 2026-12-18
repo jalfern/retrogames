@@ -68,7 +68,7 @@ const { wallCell, NEON_TOP, CHROME, borderRivet } = await import('../src/games/S
 const { playerFrame, GUN, LAYERS, PLAYER_FRAMES, CARRIAGE, POSE, STOCK, SPREAD_FLOOR, gunPose } = await import('../src/games/SmashTV/sprite.js')
 const { ENEMY_FRAMES, TELEGRAPH, CHARGERS, CHARGE, OUTLINE, enemyFrame, bossMouth, BOSS_MOUTH_FLAP, ADD_TELEGRAPH, BOSS_DEATH_T } = await import('../src/games/SmashTV/enemies.js')
 const { muzzleFlash, casingCol, killShake, KILL_SHAKE, SHUTTER_TICKS, shutterPhase, roomScore, recoilKick, RECOIL_TICKS, RECOIL_PX, SHELL_KICK, shellKick, barrelHot, HOT_FLOOR, GLINT_TICKS, glintPhase, goreSet, GORE_TICKS, GORE_GRAV, STAIN_TICKS, stainRadius, shardSet, SHARD_TICKS, SHARD_GRAV, LENS_COL, GORE_COLS, SHARD_COLS, scorchSet, SCORCH_TICKS, scorchSize, camPan, CAM_PAN, CAM_SNAP, FAR_EXIT_PX, farExitPx, SHUTTER_CONFIRM, MARK, markSide, edgeMarks, MARK_CAP, CAM_LEAD, walkHype, camLead, SPAWN_CUE, edgeRow, LAND_FLASH_TICKS, landFlashPhase, THREAT_MARK_TICKS, threatMarkPhase, entryRingPhase, entryRingR, entryScale, ZOOM_HOLD, ZOOM_SETTLE, ENTRY_ZOOM } = await import('../src/games/SmashTV/juice.js')
-const { PLAYER_PAL, PAULDRON_BOB } = await import('../src/games/SmashTV/art.js')
+const { PLAYER_PAL, PAULDRON_BOB, CHAS, KEY } = await import('../src/games/SmashTV/art.js')
 const { FIRE, fireTimbre, BONUS_JINGLE, MURMUR, MURMUR_SWELL, MURMUR_HYPE_FREQ, MURMUR_TICKS, WHOOSH, ALERT, ALERT_RADIUS, ALERT_CD, POWER_PING } = await import('../src/games/SmashTV/audio.js')
 const { BAR, PIP, POWER_LABEL, labelClearsBar, pipFits, bombReady, RACK_FLASH, hiRoll, respawnState, RESPAWN_BLINK_SHIFT, powerLow, LOW_SHIFT, LOW_LABEL_SHIFT } = await import('../src/games/SmashTV/hud.js')
 const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) }
@@ -230,6 +230,14 @@ console.log('enemies')
     ok(new Set(rims).size === 6, 'every enemy kind wears its own outline', rims.join(' '))
     ok(rims.every((c) => lum(c) > lum('#15151f')), 'outlines read brighter than the studio floor')
     ok(Object.keys(CHARGE).every((k) => CHARGE[k].len > 0 && lum(CHARGE[k].glow) > lum('#15151f')), 'the charge barrel glows brighter than the floor')
+    // #8576 — the squad's value language: the chassis ramp sits below the lit
+    // floor pool (rgba(255,236,190,0.40) over the room tint reads ~#736b5e at
+    // the pool centre), and the tungsten key light reads warm and bright above it
+    const POOL = '#736b5e'
+    ok(Object.values(CHAS).every((c) => lum(c) < lum(POOL)), 'the squad chassis ramp reads darker than the lit studio floor pool', Object.values(CHAS).join(' '))
+    ok(lum(KEY) > lum(POOL), 'the tungsten key light reads brighter than the floor pool', KEY)
+    const kn = parseInt(KEY.slice(1), 16)
+    ok(((kn >> 16) & 255) > (kn & 255), 'the key light is warm — the studio pool\'s own lamp colour', KEY)
 }
 // the telegraph: charge, track the player, then commit along the tracked aim
 {

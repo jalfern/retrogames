@@ -446,6 +446,27 @@ export const BOWL3 = { x: 134, z: 0, rx: 16, rz: 30, floor: -5.5 }
 // launch (K2's own character).
 export const KICKER3 = { x0: 111, x1: 117.5, z0: -4.5, z1: 4.5, h: 1.1 }
 
+// #8476 item 1 — THE BENCHES: the quarry's signature geometry, cut into the
+// west strip the basin always owed. The design note's "dug coping shelf rings
+// the rim" met its time box as the pit + kicker alone; #8476 names what the
+// empty ground between the tram corridor and the rim is missing — benches,
+// shelves, ledges to ride. Two cut terraces flank the kicker's flight lane
+// (z ±8..32; the lane's ±4.5 band and the corridor's flat line stay theirs):
+// a roll-on ramp on the west face, flat tops that carry a ledge line
+// north-south, and a crisp east lip that pops a rider off the terrace toward
+// the rim. The placement law amends by the issue's own word — features live
+// east of x = 112 here, and the corridor's line (109.5), the tram's flat run
+// and every field pin stay exactly what they were.
+export const SHELF3 = { x0: 112, x1: 117.4, h: 0.85, z0: 8, z1: 32 }
+
+// #8476 item 1 — THE CHUTE: the basin's debris chute, a narrow channel cut
+// down the bowl's east wall — the pit's own gully, its mouth at the east lip.
+// The cut is the wall's own depth above the chute floor, clamped: where the
+// wall runs at or below the floor the channel merges into it, and the pit's
+// floor stays the pit's deepest point. A rider commits off the lip and the
+// 6 m channel funnels them down its grade into the bowl.
+export const CHUTE3 = { x0: 138, floor: -4.6, cut: 0.9, hw: 3, fade: 0.7 }
+
 /** The East District's surface height at (x, z). Same laws as parkHeight,
  *  a different park: pure, deterministic, every feature blends to its
  *  neighbours or steps crisp where the steel says so. */
@@ -528,6 +549,23 @@ export function park3Height(x, z) {
     // The kicker — K2's law facing the pit (+x), west rim, z-flanks faded.
     if (x > KICKER3.x0 && x < KICKER3.x1 + 0.001) {
         h += KICKER3.h * Math.pow(ss(KICKER3.x0, KICKER3.x1 - 0.1, x), 2) * band(z, KICKER3.z0, KICKER3.z0 + 1.2, KICKER3.z1 - 1.2, KICKER3.z1)
+    }
+    // The benches — #8476: the quarry's cut terraces flanking the flight
+    // lane. One mirrored band carries both: roll-on ramps at the z ends,
+    // flat tops, a crisp east lip (the 0.002 m window IS the step).
+    const bench = band(Math.abs(z), SHELF3.z0, SHELF3.z0 + 2.5, SHELF3.z1 - 2.5, SHELF3.z1)
+    if (bench > 0) {
+        h += SHELF3.h * bench * band(x, SHELF3.x0, SHELF3.x0 + 1.4, SHELF3.x1 - 0.001, SHELF3.x1 + 0.001)
+    }
+    // The chute — #8476: the bowl's east-wall gully. The cut is the wall's
+    // own depth above the chute floor, clamped: a channel that merges into
+    // the wall at both ends and never passes the pit's floor.
+    if (b2 < 1 && x > CHUTE3.x0) {
+        const wall = BOWL3.floor * Math.pow(1 - b2, 0.7)
+        const cut = Math.min(CHUTE3.cut, Math.max(0, wall - CHUTE3.floor))
+        if (cut > 0) {
+            h -= cut * band(z, -CHUTE3.hw, -CHUTE3.hw + CHUTE3.fade, CHUTE3.hw - CHUTE3.fade, CHUTE3.hw)
+        }
     }
     return h
 }

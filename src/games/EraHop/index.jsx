@@ -16,8 +16,9 @@ import { MESSAGES, PRESS } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
+import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, ERAS, W, H, FIXED_DT } from './sim.js'
+import { makeGame, step, stateHash, ringSchedule, ERAS, W, H, FIXED_DT } from './sim.js'
 import { plan } from './bot.js'
 import { SFX } from './sounds.js'
 import { ENGINE_LAWS, ENGINE_MAX_GAIN, DUCK_TICKS, speedRatio, engineVoice } from './engineVoice.js'
@@ -506,13 +507,52 @@ const EraHopGame = () => {
                 // no snapshot/restore: the sim holds its rng closure, which
                 // JSON cannot copy (#391 — the Galaga precedent)
             })
+            mountDbg({
+                title: 'THE ERA HOP',
+                getState: () => {
+                    const s = screenRef.current === 'attract' ? demo : gs
+                    if (!s) return ['no state']
+                    return [
+                        `screen ${screenRef.current} · era ${ERAS[s.era] ? ERAS[s.era].name : s.era} · wave ${s.wave} · tick ${s.tick}`,
+                        `x ${Math.round(s.player.x)} y ${Math.round(s.player.y)} · vx ${s.player.vx.toFixed(2)} vy ${s.player.vy.toFixed(2)}`,
+                        `lives ${s.lives} · score ${s.score} · hornets ${s.hornets.length} · queue ${s.spawnQueue}${s.entryLeft ? ` +${s.entryLeft} in entry` : ''}`,
+                        `ring ${s.ring ? `OPEN at ${Math.round(s.ring.x)},${Math.round(s.ring.y)} (t ${s.ring.t})` : 'closed'}`,
+                        `kills ${s.stats.kills} · deaths ${s.stats.deaths}${s.won ? ' · LADDER COMPLETE' : ''}`,
+                        `hash ${(stateHash(s) >>> 0).toString(16)}`,
+                    ]
+                },
+                actions: [
+                    {
+                        label: 'PROGNOSIS',
+                        run: () => {
+                            if (!gs || screenRef.current !== 'play') return 'start a run first'
+                            if (gs.end) return 'run over — the ring keeps its secret'
+                            const r = ringSchedule(gs)
+                            if (r.open) return `RING OPEN at ${Math.round(r.x)},${Math.round(r.y)} — fly through`
+                            if (r.era3) return 'ladder complete — no ring returns'
+                            if (r.pending) return `ring opens when wave ${gs.wave} is cleared`
+                            return `ring reopens in ${r.wavesAway} more wave clear${r.wavesAway === 1 ? '' : 's'} (wave ${gs.wave} → 4)`
+                        },
+                    },
+                    { label: 'HOP: ERA II', run: () => { if (!gs || gs.end) return 'no run'; window.__erahopTest.setEra(2); return 'the sky flips' } },
+                    { label: 'HOP: ERA III', run: () => { if (!gs || gs.end) return 'no run'; window.__erahopTest.setEra(3); return 'the ladder\'s last rung' } },
+                    {
+                        label: 'BOT ×60',
+                        run: () => {
+                            if (!gs || gs.end || screenRef.current !== 'play') return 'no run'
+                            for (let i = 0; i < 60 && !gs.end; i++) { step(gs, plan(gs)); handleEvents(gs, false) }
+                            return `tick ${gs.tick} · wave ${gs.wave}`
+                        },
+                    },
+                ],
+            })
         }
 
         exposeFeedbackState(() => ({ tick: gs ? gs.tick : 0, score: gs ? gs.score : 0, done: !!gs && gs.end != null, phase: gs ? gs.phase : 'attract', era: gs ? gs.era : 1 }))
 
         return () => {
             unexposeFeedbackState()
-            if (import.meta.env.DEV) { if (window.__erahopTest) delete window.__erahopTest; unexposeGame() }
+            if (import.meta.env.DEV) { if (window.__erahopTest) delete window.__erahopTest; unmountDbg(); unexposeGame() }
             window.removeEventListener('keydown', onDown)
             window.removeEventListener('keyup', onUp)
             window.removeEventListener('pointerdown', onPointer)

@@ -1706,7 +1706,7 @@ npm run lint:armoroptional
   original body, for the record: the bells are the only item surface; the pots
   and the niches are authored shards-only; no candles; the original hides more
   than bells.
-- **The named cast speaks in eight registers** — the polish pass (#8067 item 4)
+- **CLOSED (#8067 #8142 #8306)** — **The named cast speaks in eight registers** — the polish pass (#8067 item 4)
   gave the cast authored lines on four formerly-silent events, cycled by
   display-layer counters (no RNG, the seed stream untouched): SIR ORRIC's fall
   when the torch goes out (`death`), his cry on the first throw of each act,
@@ -1722,8 +1722,9 @@ npm run lint:armoroptional
   (`SHRIKE_FALL` on `shrikedie`), each pushed as a low murmur under the main
   line so a banner never loses its voice. The rival run and P2 share the
   tables — the voice belongs to the cast, not the instance.
-- **Race runs stay out of the top-score ledger** — deliberate, not a gap: a
+- **DISCLAIMER** — **Race runs stay out of the top-score ledger** — deliberate, not a gap: a
   race is a duel, not a score chase, so neither the rival run (#7753 item 6,
   slice 20) nor the two-player race (slice 21 — press `3`, P2 on WASD + F)
   ever writes `topScore`. The CPU is the default opponent and the keyboard is
   the second human's door, per Jon's law; no touchpad follows either.
+- **SHIPPED (#8552) — the plates get a readout of their own (scout, SCOUT ARMOR OPTIONAL #7294, slot b):** law 1 makes the armor the health bar ("one hit strips it, the next hit kills; no regen — only a respawn restores the plates"), but the bottom strip carried only the spare helms, the worn gifts and the ACT counter — the knight's own plates, the most dangerous number in the game because the hit after they leave is the drop, were legible only on a 16 px sprite mid-fight, under shake, flash and the mercy blink. #8552 seats a breastplate pip on the strip beside the helms: full steel while the plates are on, an empty frame blinking the suit's red the moment they are not, so the health bar reads at a glance instead of by squinting at the knight. Display-side ink — `armorcheck` imports the sim and the planner and never sees `art.js`, so every gate and every proven march stands untouched.

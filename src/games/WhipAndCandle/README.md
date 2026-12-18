@@ -238,6 +238,34 @@ not from its siblings:
   own fields (`state`, `vx`, `whipT`); the audited sim never learns it
   happened (the clock-voice / boss-juice precedent).
 
+### Stage-11 addendum — air poses and the Sovereign's gather (#8127, revises the page, reason: the rule-2 character bar)
+
+- **The jump gains an arc.** Rule 2 wants jump and land as distinct poses;
+  the keeper's air was one static silhouette for the whole jump. Now the
+  draw reads `p.vy`: on the rise one knee drives up with the trailing leg
+  under, on the fall both legs reach for the floor he is coming down to. The
+  landing settles: six beats (`p.landT`, a new sim field) of low brace —
+  folded thighs, boots planted wide, the torso at `-14`, arms swung wide to
+  steady — and over the last three beats he rises out of the brace into
+  idle. `stateHash` hashes neither `landT` nor `vy`, so the audited sim and
+  every replay never learn the pose happened.
+- **No skid or turn poses, on purpose.** The keeper has no momentum: `vx`
+  switches instantly and facing flips on the tick, so a skid pose would
+  invent physics the sim does not have. The air family is the faithful
+  rule-2 gap; the sash (stage 10) is the trailing element.
+- **The Sovereign's volley telegraphs.** The sim always promised "volley
+  windup — hood falls back" and drew nothing: the windup rendered the same
+  standing silhouette as the stalk, crown on top of the hood. Now, through
+  `windup`, the hood falls back off the head over the first ten ticks —
+  thrown back and up, back edge in shadow, hem trailing — baring the crown
+  and the face's dark, while a violet curse-glow gathers at the leading
+  hand and grows with `stateT / BOSS_WINDUP` until the bolts leave on ticks
+  16 and 22. The phase-2 dash windup gathers the same glow over
+  `BOSS_DASH_WINDUP` on top of the lean it already had.
+- **Presentation only, once more.** The hood shift and the glow live in
+  `drawFigure` behind new `wind` / `charge` parameters that default to 0, so
+  the emerge and unveil paths draw exactly what they drew before.
+
 ## Engine notes
 
 - **256×240**, drawn at the original's resolution with

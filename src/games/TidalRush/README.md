@@ -3760,3 +3760,62 @@ Note for the picker's owners: this section also sits after the first
 quirk, named not fixed. #8461 was filed WITHOUT a `gap:` line for the same
 reason (no picker index exists for bullets in later sections; the claim
 script confirms fail-open).
+
+## Honest gaps
+
+Scouted 2026-12-18 by FORGE slot c (the warden's scout kick on TIDAL RUSH,
+#7294 — the bay was played as a player would: attract on real keys, a
+desktop race leg on SUNNY BAY at speed (53 km/h, P1, gates judged), a STORM
+BAY leg with the squall front, rain and lightning live, BAY SERIES to the
+WR64-style sheet, TIME TRIAL to the record sheet, and the 390×844 phone leg
+portrait + landscape with the stick and the BRAKE/BOOST/SPIN pad on the real
+touch path; zero pageerrors). Player-visible only. Bullet 1 is the top gap:
+filed #8560 and built + shipped in this PR; bullet 2 is the work list.
+
+1. ~~**The rider reads as a dark unidentifiable mass at chase-cam
+   distance.** The dominant view is the shallow chase cam, and there the
+   rider — the thing the player's eye lives on — was a shadowed stack: the
+   near-black yoke (0x141a20) and the near-black suit (0x20272e) merged into
+   one mass against bright water at ~40-60 px tall, while #4129's bright half
+   of the two-tone jersey faces the CHEST and never reached the camera
+   (the phone and storm legs read fine; the desktop chase leg did not).
+   WR64's rider is an identifiable leaning figure in a coloured suit; this
+   README's own look line promises "procedural ski + leaning rider".~~
+   **CLOSED by #8560 (slot c, this PR)** — material-only, the pinned limb
+   chains and the sim untouched: the suit lifted to a mid slate (0x4d5a66) so
+   the sleeves and shins read as limbs instead of merging with the hull, and
+   a thin unlit-bright back panel (0xe8eef2) on the yoke's camera-facing face
+   gives the shoulder mass its second tone from behind — #4129's two-tone
+   intent on the side the camera actually sees. Before/after chase-cam crops
+   in the PR; tidalcheck + scoped lint + build green.
+2. **The storm-bay control hints are illegible over storm foam.** The bottom
+   hint block ("SPRINT — HOLD BOOST / AIR — BRAKE FLIP · BRAKE+GAS HANDSTAND")
+   is cyan type with no backing, and in STORM BAY the foreground is white
+   foam: the hints wash out to nothing exactly where a new player reads them
+   (SUNNY BAY is fine). A backing plate or a stage-aware ink fixes it.
+   Readability, not mechanics.
+
+Ruled out by play, not filed: a naive bearing driver's 95 s "stuck hull" was
+the driver's own inverted steer (the input boundary flips the sign once — the
+#6168 handflip law); a correct-direction turn keeps its authority and the race
+runs clean. TT splits ride a live delta chip during the run and the finish
+sheet shows the total + RECORD by design (#6861 item 2). The false-start
+choke is #6788 by design. The phone stick/BOOST/BRAKE/SPIN pad, tap-to-start
+and the landscape leg all work. The storm squall front, rain and lightning
+all read. The two bullets left open by the 2026-12-17 scout (hull spray
+reading as disconnected ticks at chase distance; headland relief not surviving
+the horizon compression) were re-confirmed by this scout's shots and stay
+open above.
+
+## #8564 bullet 3 — the headland skyline is the silhouette (fix)
+
+FogExp2 at 210 m eats 57% (sunny, 0.0044) to 96% (storm, 0.0085) of a dome's
+internal relief, so the only signal that survives the horizon is the outline —
+and the old outline was a smooth arc: the three-term ridge aliased its a*13
+term away at 18 azimuth segments. `mkHill` now builds at 40×12 segments and
+adds a `ridgeFine` triplet (a*9/a*15/a*19, under the new Nyquist of 20
+cycles/turn, incommensurate periods so the rim never repeats), riding
+**one-sided** (peaks only — a two-sided fine term cut V-notches out of the cap
+that read as cracks, not crags) with the coarse ridge's yN weight shape.
+Seeded-hash law untouched; screenshot-verified before/after at 1280×720 in
+the storm bay.

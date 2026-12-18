@@ -1,0 +1,50 @@
+# POLARITY
+
+The arcade's polarity-flip shooter: route `/polarity`, 224×288, fixed 60 Hz,
+everything drawn and synthesised at runtime. Bullets of your colour are
+absorbed into the flux meter, the opposite colour kills you, and the REACTOR's
+spinning shell only opens to the shot you are *not* carrying — so the flip is
+the win condition.
+
+## Look (ART.md Rule 1)
+
+- **What the player should remember seeing:** a void that changes its mind —
+  ground fog pools under the ship and slides cyan↔magenta on every flip, so
+  the stage answers the mechanic that names the game.
+- **Technique:** 224×288 pixel canvas, `imageSmoothingEnabled = false`;
+  faceted `fillRect` hulls (shadow half, lit half, canopy pulse, engine glow).
+  Layered fills, never a gradient on a sprite — gradients only for sky and
+  field washes.
+- **Palette and light:** night, navy, stars — the reason: the void is the
+  neutral ground both poles fight over, and the polarity field is its only
+  light source. Light family `#cfeaff/#9fe8ff` (cyan), dark family
+  `#d878ff/#ff83e8` (magenta); the fighter's white hull is the one neutral.
+- **The one thing that gets real care:** the polarity field (#8559) — a radial
+  fog under the fighter, hue-lerped across every flip and breathing slow, so
+  the flip reads at a glance even mid-bullet-hell.
+- **What it must not look like:** GALAGA — the same navy void + stars, but the
+  field crossfade on flip is Polarity's; and COMET DRIFT HD — dark neon lanes,
+  where here the field is omni-directional under the ship, no lanes.
+- **Ours.** The fighter, REACTOR core, darts, weavers and flux nova are
+  original designs; the Ikaruga-like rules are the bar for feel, not a model
+  sheet.
+
+## Engine
+
+- `sim.js` — the whole game as pure `step(state, input)`; every hostile thing
+  is `'L'` (light) or `'D'` (dark); zero `Math.random()` in the sim, so the
+  harness audits it in plain Node (`npm run polarcheck`).
+- `paths.js`, `waves.js`, `planner.js` — wave scripts, flight paths and the
+  autopilot; the attract mode replays the proven run through the real `step()`.
+- `index.jsx` — the shell: fixed timestep with catch-up cap, attract/play/
+  pause/over, VirtualControls (the pad declares the X/flip B button), DEV
+  hook. All art is renderer-side; the sim never sees the painter, so every
+  hitbox is exactly where the sim put it.
+
+## Honest gaps
+
+- Enemy readability rides on colour alone: a light and a dark dart share one
+  silhouette, so at distance the fleet is a colour mix, not a formation read.
+- The REACTOR's shell quota (which colour it still answers to) lives in the
+  ring colour and a toast; mid-fight it is hard to read without leaving the
+  bullets.
