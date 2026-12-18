@@ -958,6 +958,15 @@ const MystGame = () => {
               }
               minLit = Math.min(minLit, e)
             }
+            // #8478 — the clue law's data: how many of the view's true stars
+            // land inside the frame. A clue the camera never frames is not a
+            // clue (#8478: the cave's dome stars rode above every pose it had).
+            let starsInFrame = 0
+            g.traverse((o) => {
+              if (!o.userData || o.userData.trueStar == null) return
+              const p = o.getWorldPosition(new THREE.Vector3()).project(cam)
+              if (p.x >= -1 && p.x <= 1 && p.y >= -1 && p.y <= 1 && p.z < 1) starsInFrame++
+            })
             out[id] = {
               buried: !!buried,
               buriedMesh: buried ? label(buried) : null,
@@ -966,6 +975,7 @@ const MystGame = () => {
               expect,
               landmarkSeen,
               dbgFirst,
+              starsInFrame,
               lit: { n: litSrc.length, min: minLit === Infinity ? -1 : Math.round(minLit * 1000) / 1000 },
               pass: !buried && maxFrac < 0.8 && landmarkSeen,
             }

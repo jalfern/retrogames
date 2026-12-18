@@ -85,7 +85,10 @@ export const NODES = {
     ],
   },
   cave: {
-    pos: [0, 1.7, -10], yaw: 0, sky: 'interior', amb: 'drip',
+    // #8478 — the pose frames the room: the panel reads as a device in the
+    // middle distance (not a 40% slab at the lens) and the dome's four true
+    // stars ride inside the view cone (#8478 seats them at z -6.6).
+    pos: [0, 1.7, -14.5], yaw: 0, sky: 'interior', amb: 'drip',
     caption: 'A cavern beneath the library — star charts glow overhead',
     expect: ['starPanel'],
     spots: [
