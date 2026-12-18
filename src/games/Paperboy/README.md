@@ -1,5 +1,23 @@
 # PAPERBOY — the route is a proof, not a level file
 
+## Look page (ART.md Rule 1)
+
+- **Remember seeing:** a paper round at speed — a sunlit suburban street
+  scrolling at pedal cadence, every leaned-into doorstep paying a streak.
+- **Technique:** 256×224 pixels, smoothing off; the street is a pseudo-3D
+  band-strip projection (sim, planner and painter share one geometry); the
+  ground plane paints in rects and quads only, flat by the #186 law.
+- **Palette and light:** day suburban light — one grass green carries the
+  field, warm wall tones carry the houses, the sun rides high-right as a
+  Bayer-dithered halo; dusk and night themes take the later stages.
+- **The one thing that gets real care:** the doorstep moment — the lean, the
+  tumbling paper, the mailbox flag rising, the burst — the signature beat.
+- **Must not look like:** FROGGER (top-down lane-crossing puzzle) and RALLY
+  CO-DRIVER (night vector road). The difference is the camera: a behind-view
+  chase down a lived-in street, in daylight.
+- **Ours:** the boy, street, houses, mailboxes and carts are original
+  drawings; the named classic (Accolade, 1989) is the feel bar, never a sheet.
+
 The NES-style paper round: a projected band-strip road (256×224, all art and
 audio at runtime), 77 doors across three routes, carts that sweep crossings,
 dogs that lunge from the kerb, and a solver whose proven ride IS the attract

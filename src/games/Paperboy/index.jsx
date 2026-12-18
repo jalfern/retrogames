@@ -383,6 +383,42 @@ const PaperboyGame = () => {
             const hz = ctx.createLinearGradient(0, Y0, 0, Y0 + 16)
             hz.addColorStop(0, P.haze); hz.addColorStop(1, 'rgba(255,255,255,0)')
             ctx.fillStyle = hz; ctx.fillRect(0, Y0, W, 16)
+            // The yard earns its plot (#8674 art pass). The #7654 verge planted
+            // the KERB, but between verge and house the field was still a void:
+            // houses floated and nothing tied them to the street. Three
+            // world-anchored layers per house, on the road's own projection so
+            // they ride the scroll like everything else: a doorstep walk from
+            // the public walk to the door, a hedge pair flanking it at the yard
+            // edge, a flower bed between walk and outer hedge. Painted under the
+            // road quads, so a crossing still cuts them. Rects and quads only —
+            // walk/hedge/flower keys sit >24 RGB from P.grass in every theme, so
+            // the #186 gate skips them and the field underneath stays flat.
+            for (const h of gs.houses) {
+                const dy = h.s - gs.s
+                if (dy > LOOK || dy < -20) continue
+                const sd = h.side
+                const wA = projRoad(dy + 4), wB = projRoad(dy)
+                quad(wA.y, 128 + sd * 70 * wA.k, 128 + sd * 86 * wA.k, wB.y, 128 + sd * 70 * wB.k, 128 + sd * 86 * wB.k, P.walk)
+                const hedge = (wx, ds) => {
+                    const [ux, uy, uk] = vproj(wx, ds)
+                    const u = Math.max(1, Math.round(1.8 * uk))
+                    ctx.fillStyle = P.grassLo
+                    ctx.fillRect(ux - 2 * u, uy - 2 * u, 4 * u, 2 * u)
+                    ctx.fillRect(ux - u, uy - 3 * u, 2 * u, u)
+                    ctx.fillStyle = P.grassHi
+                    ctx.fillRect(ux - u, uy - 3 * u, u, Math.max(1, u >> 1))
+                }
+                hedge(sd * 67, dy + 2)
+                hedge(sd * 92, dy + 2)
+                for (let f = 0; f < 3; f++) {
+                    const [fx, fy, fk] = vproj(sd * (87 + f * 2), dy + 3 + (f % 2))
+                    const fp = Math.max(1, fk)
+                    ctx.fillStyle = P.grassLo
+                    ctx.fillRect(fx, fy - fp, Math.max(1, fp * 0.5), fp)
+                    ctx.fillStyle = P.flower
+                    ctx.fillRect(fx - 0.5 * fk, fy - 2 * fk, fp, fp)
+                }
+            }
             // houses + props (far to near so nearer paints over)
             const props = []
             const hsList = gs.houses
