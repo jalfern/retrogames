@@ -688,17 +688,18 @@ trios); the written list was spent and the picker answered SCOUT SSX:
   delta, so every mode obeys the same law; `ssxplay` leg 8 reads the banner
   60 ticks past GO and was proved red by hand against the old heatT-keyed
   condition (opacity 1) before the fix landed.
-- Ruled out by play, not filed: the tricks counter this scout's probe read as
-  0 mid-run was the probe's own field name (the probe wrapper keys it
-  `tricks`), the end sheet's "10 tricks" was the truth; the phone pad IS
-  present at 390x844 (a `button`-only probe missed the div pad); and a
-  tournament leg that fell to the attract card mid-run was a vite HMR page
-  reset under a parallel checkout move — four clean repros, incl. a 100 ms
-  dense trace of the whole warmup->warmEnd->chain window, kept
-  play/warmup/run -> play/warmup/warmEnd -> play/race/count intact.
-- Noted, not filed: at dusk chase distance the snow-sparkle layers alias into
-  a row of white ticks across the piste mid-slope (scout shot C01) — reads as
-  glyph noise at 1x; a later art pass may want the sparkle mask tightened.
+Ruled out by play, not filed: the tricks counter this scout's probe read as
+0 mid-run was the probe's own field name (the probe wrapper keys it
+`tricks`), the end sheet's "10 tricks" was the truth; the phone pad IS
+present at 390x844 (a `button`-only probe missed the div pad); and a
+tournament leg that fell to the attract card mid-run was a vite HMR page
+reset under a parallel checkout move — four clean repros, incl. a 100 ms
+dense trace of the whole warmup->warmEnd->chain window, kept
+play/warmup/run -> play/warmup/warmEnd -> play/race/count intact.
+
+Noted, not filed: at dusk chase distance the snow-sparkle layers alias into
+a row of white ticks across the piste mid-slope (scout shot C01) — reads as
+glyph noise at 1x; a later art pass may want the sparkle mask tightened.
 
 ### Scout (forge slot b, 2026-12-18) — played session: a full 3-heat
 TOURNAMENT end to end — warmup, three heats, three interludes, the end sheet,
