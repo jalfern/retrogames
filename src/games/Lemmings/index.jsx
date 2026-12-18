@@ -911,7 +911,14 @@ const LemGame = () => {
                         const band = STEEL_BANDS[y]
                         if (band) {
                             ctx.fillStyle = band.tint; ctx.fillRect(px, py, TS, TS)
-                            if (band.head) { ctx.fillStyle = band.seam; ctx.fillRect(px, py, TS, 1) }
+                            if (band.head) {
+                                ctx.fillStyle = band.seam; ctx.fillRect(px, py, TS, 1)
+                                // #8660 art pass: a lit lip under the dark seam on
+                                // part of the span — the weathered bed of a strata
+                                // layer, so the layers read as rock at 1x instead of
+                                // poured bands. Hash-placed, pure like the rest.
+                                if (q(r >> 1, 3) !== 0) { ctx.fillStyle = '#7e8b95'; ctx.fillRect(px + q(s, 3), py + 1, 3 + q(r >> 3, 3), 1) }
+                            }
                             if (band.gravel) {
                                 ctx.fillStyle = '#6a7983'; ctx.fillRect(px + 1 + q(r, 5), py + 2 + q(r >> 4, 3), 2, 1)
                                 ctx.fillStyle = '#454f59'; ctx.fillRect(px + 2 + q(s, 4), py + 4 + q(s >> 3, 2), 1, 1)
@@ -940,7 +947,11 @@ const LemGame = () => {
                                 if (q(r, 5) !== 0) { ctx.fillStyle = '#6a7983'; ctx.fillRect(px, py, TS, 1) }
                                 if (q(s, 4) === 0) { ctx.fillStyle = '#3a444e'; ctx.fillRect(px + q(t, 3), py + 1, 2, 1) }
                             } else if (above1 === WATER) {
-                                ctx.fillStyle = '#333d46'; ctx.fillRect(px, py, TS, 1)
+                                // #8660 art pass: the wet seam is two rows deep with
+                                // a dark streak bleeding into the rock — submerged
+                                // bedrock reads wet at 1x instead of one flat line.
+                                ctx.fillStyle = '#2b3640'; ctx.fillRect(px, py, TS, 2)
+                                if (q(r, 4) === 0) { ctx.fillStyle = '#333d46'; ctx.fillRect(px + 1 + q(s >> 3, 4), py + 2, 1, 2 + q(t >> 4, 3)) }
                             } else if (above1 === PLANK) {
                                 ctx.fillStyle = '#6a7983'; ctx.fillRect(px, py, TS, 1)
                             }
@@ -949,14 +960,37 @@ const LemGame = () => {
                         // gone — sparse angular chips (lit top, shadowed foot), 1px
                         // pits, one bright mineral fleck, and an occasional dark
                         // fracture seam running down the mass.
-                        if (q(r ^ s, 7) === 0) {
-                            const cx = px + 1 + q(s >> 2, TS - 4), cy = py + 2 + q(r >> 3, TS - 5)
-                            ctx.fillStyle = '#6a7983'; ctx.fillRect(cx, cy, 3, 1)
-                            ctx.fillStyle = '#454f59'; ctx.fillRect(cx, cy + 1, 3, 1)
+                        if (q(r ^ s, 7) < 2) {
+                            const cw = 4 + q(r >> 5, 2)
+                            const cx = px + 1 + q(s >> 2, TS - cw - 1), cy = py + 2 + q(r >> 3, TS - 5)
+                            ctx.fillStyle = '#6a7983'; ctx.fillRect(cx, cy, cw, 1)
+                            ctx.fillStyle = '#454f59'; ctx.fillRect(cx, cy + 1, cw, 1)
+                        }
+                        // #8660 art pass: one wider facet plate every few tiles —
+                        // at play distance the 3px chips vanished and the mass
+                        // flattened; a 5-6px lit-top/shadow-foot plate survives 1x.
+                        if (q(t ^ r, 5) === 0) {
+                            const pw = 5 + q(r >> 6, 2)
+                            const plx = px + q(s >> 5, TS - pw), ply = py + 1 + q(t >> 5, TS - 4)
+                            ctx.fillStyle = '#667482'; ctx.fillRect(plx, ply, pw, 2)
+                            ctx.fillStyle = '#454f59'; ctx.fillRect(plx, ply + 2, pw, 1)
                         }
                         if (q(t, 6) === 0) { ctx.fillStyle = '#333d46'; ctx.fillRect(px + 1 + q(t >> 3, TS - 2), py + 2 + q(r >> 4, TS - 4), 1, 1) }
                         if (q(r ^ t, 9) === 0) { ctx.fillStyle = '#8b98a2'; ctx.fillRect(px + q(s >> 3, TS), py + q(t >> 2, TS), 1, 1) }
-                        if (q(t, 11) === 0) { ctx.fillStyle = '#3a444e'; ctx.fillRect(px + 1 + q(r >> 4, TS - 2), py + q(s >> 4, 3), 1, 3 + q(t >> 5, 3)) }
+                        if (q(t, 11) === 0) {
+                            // #8660 art pass: the fracture walks down the mass in
+                            // steps, so at 1x it reads as a crack line through the
+                            // rock instead of one lone dash. Clamped to the tile.
+                            ctx.fillStyle = '#3a444e'
+                            let fx = px + 1 + q(r >> 4, TS - 2)
+                            const segs = 3 + q(t >> 5, 2)
+                            for (let i = 0; i < segs; i++) {
+                                ctx.fillRect(fx, py + i, 1, 1)
+                                if (q((t >> i) & 7, 4) === 0) fx += q(s >> i, 2) ? 1 : -1
+                                if (fx < px) fx = px
+                                if (fx > px + TS - 1) fx = px + TS - 1
+                            }
+                        }
                     }
                 }
             }
