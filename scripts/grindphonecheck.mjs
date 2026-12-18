@@ -20,6 +20,10 @@
 //   4. THE MOMENT CLOSES — no grounded sample ever carries the air verbs:
 //      the faces fall back when the air ends (no chip outlives the law it
 //      names, on the pad too).
+//   5. THE FALL WINDOW TEACHES THE LANDING (#8728) — after the catch the
+//      board still falls with the flip ask dead: the A face speaks MANUAL
+//      (chipText's own window 1, `st.air && st.vy < -0.6`) and the B face
+//      never outlives its ask — FLIP/DOUBLE only while it lives.
 //
 // The drive: touch-to-start (real tap), then the contract's wire channel
 // (__grindTest.press/release — synthetic, slice-37's own fallback) for the
@@ -85,6 +89,7 @@ const sampleStart = () => page.evaluate(() => {
             grounded: s.phase === 'play' && !s.air,
             ask: s.flipAsk === true,
             dask: s.dflipAsk === true,
+            vy: Number.isFinite(s.vy) ? s.vy : null,
             chip: el && el.style.opacity === '1' ? el.textContent : null,
             a: face('[data-vc="a"]'),
             b: face('[data-vc="b"]'),
@@ -182,6 +187,27 @@ const settle = s1.slice(lastAirIdx + 6).filter((s) => s.grounded)
 const leak = settle.find((s) => s.a === 'GRAB' || s.b === 'FLIP' || s.b === 'DOUBLE')
 r.check('the moment closes — no settled grounded sample wears the air verbs; the faces fall back to the registry words when the air ends',
     !leak && settle.length > 0, `leak=${leak ? `${leak.a}/${leak.b}` : 'none'} settleSamples=${settle.length} rest=${rest.a}/${rest.b}`)
+
+// 5) the manual fall window (#8728) — after the catch the board still falls
+//    for ~1.2 s with the flip ask dead: the judged probe showed 79 samples of
+//    frozen GRAB/FLIP while nothing spoke. The chip's own window 1 (`st.air &&
+//    st.vy < -0.6` — "TAP MANUAL AS YOU LAND") extends to the pad face: A
+//    speaks the landing verb through the fall, and B stays honest — FLIP/
+//    DOUBLE only while its ask lives, the registry word after. The ask-dead
+//    guard mirrors law 4's settle grace: the wire lands a tick before React
+//    commits the faces, so a fall sample only counts once the ask has been
+//    dead for 4 samples (32 ms).
+const askDead = (s) => !s.ask && !s.dask
+const fallWin = []
+for (let i = 4; i < s1.length; i++) {
+    const s = s1[i]
+    if (s.air && askDead(s) && s.vy !== null && s.vy < -0.6
+        && askDead(s1[i - 1]) && askDead(s1[i - 2]) && askDead(s1[i - 3]) && askDead(s1[i - 4])) fallWin.push(s)
+}
+const fallHonest = fallWin.filter((s) => s.a === 'MANUAL' && s.b !== 'FLIP' && s.b !== 'DOUBLE')
+r.check('the fall window teaches the landing — A=MANUAL while the board falls (vy < -0.6) with the flip ask dead, and B never wears FLIP/DOUBLE after its ask died',
+    fallWin.length > 0 && fallHonest.length === fallWin.length,
+    `fallSamples=${fallWin.length} honest=${fallHonest.length} first=${fallWin.length ? `${fallWin[0].a}/${fallWin[0].b} vy=${fallWin[0].vy}` : 'none'}`)
 
 r.check('zero page errors across the run', errors.length === 0, `errors=${errors.length}`)
 
