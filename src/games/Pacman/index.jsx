@@ -890,7 +890,13 @@ const PacmanGame = () => {
                 // #5678 (art pass): the chomp rides the world clock too — tickN/3
                 // keeps the old ≈50ms period (a ≈315ms cycle), and with the blink
                 // above this leaves no wall-clock animation in the draw pass.
-                const mouthOpen = 0.2 * Math.sin(tickN / 3) + 0.2
+                // #8792 (art pass): the chomp deepens to cabinet weight. The old
+                // 0–0.4 rad half-angle peaked at a ~46° notch — at play scale the
+                // hero read as a nicked ball, the mouth the one tell (#5063) but
+                // too weak to carry it. The sweep now runs 0.06→0.78 rad half-angle
+                // (a near-right-angle wedge at peak, the cabinet's feel bar), same
+                // period, same world clock, sim never sees it.
+                const mouthOpen = Math.max(0.06, 0.42 + 0.36 * Math.sin(tickN / 3))
                 let angle = 0
                 if (pacman.dir.x === 1) angle = 0
                 if (pacman.dir.x === -1) angle = Math.PI
