@@ -1677,17 +1677,35 @@ npm run lint:armoroptional
   record: one wheeling foe per act threatening only at the jump apex; nothing
   striking the knight who simply walks; the vertical dimension reading as a
   timing lesson, not a threat.
-- **The bells are the only item surface** — the polish pass added four hidden
-  smashable pots, and slice 19 added three secret niches, but all of them are
-  SCORE surfaces, not item surfaces, and that is a law: the march path is
-  proven geometry, so a gift on it would be smashed by the very runs whose
-  hits it would absorb (the ×1.60 transfer law, the ×1.78 thread), and
-  'spread' would rewrite the torch physics the planner threads. Off the march
-  path a gift is a gift no proof ever touches — unverifiable by construction.
-  The pots and the niches are authored shards-only (+50 / +150) — the
-  knight's body breaks them, the torch never does (law 1), no RNG is spent,
-  and the bells stay the only source of gifts. No candles; the original hides
-  more than bells.
+- **CLOSED (#8526) — the hidden niches hide gifts: the walkway's second item
+  surface.** The original's hidden spots hide items, not just score ("the
+  original hides more than bells"), and the niches were the one hidden surface
+  that could carry them: the pots stay shards-only because the march
+  body-smashes every ground pot (a ground gift would be absorbed by the very
+  runs whose proof it would rewrite — the ×1.60 transfer law, the ×1.78
+  thread), but a niche lives OFF the proven march by geometry (the contact
+  band (94,122) sits in the dead air above a ground jump — apex 132.7,
+  Euler-exact; only a deliberate second jump from a platform passes through
+  it). #8526 gives each niche a literal AUTHORED gift — west to east, the
+  direction of the player's own march: **spread, shield, inv** — that pops out
+  of the break on the bells'/pots' own icon economy (drop, settle, pickup —
+  one code path for every item surface) beside the +150 shard. The measured
+  route: the real jump that breaks the niche also takes the gift hold
+  (chest-first, mid-air) — the reward for finding a hidden spot is the gift
+  itself, no detour. Every law holds: no `nextRand` draw (the seed stream is
+  byte-identical across all three breaks — the bell's draw stays the seed's
+  only gift consumer), death takes the gift back like every other (the squire
+  re-plates, back to the torch), broken niches stay broken through respawns
+  (stage truth), and no proven run ever absorbs one (every pinned march walks
+  east clean: no icon banked, no power worn). The pots keep their shards-only
+  law (+50, the body is the hammer, the torch never); the bells keep the
+  seeded draw. `armorcheck` §39 grows six gates (the authored gift table, the
+  real-contact pop for all three niches, the seed-untouched stream,
+  death-takes-it-back, the march-ends-clean law) — 267/267, mutant-proved:
+  the gift pop disabled → the three gift gates red, restored → green. The
+  original body, for the record: the bells are the only item surface; the pots
+  and the niches are authored shards-only; no candles; the original hides more
+  than bells.
 - **The named cast speaks in eight registers** — the polish pass (#8067 item 4)
   gave the cast authored lines on four formerly-silent events, cycled by
   display-layer counters (no RNG, the seed stream untouched): SIR ORRIC's fall
