@@ -1366,7 +1366,13 @@ export function buildPark(scene) {
     for (let i = 0; i < NX; i++) {
         for (let j = 0; j < N; j++) {
             const a = i * (N + 1) + j, b = a + 1, d = a + (N + 1), e = d + 1
-            idx.push(a, d, b, b, d, e)
+            // #8519 — wind UP: (a,b,d) and (b,e,d) put the geometric normal on
+            // +Y, matching the explicit up normals below. The old (a,d,b)/(b,d,e)
+            // wound the grid DOWN, so from the chase seat every ground triangle
+            // was a back face; DoubleSide then flipped the shading normal down,
+            // dotNL went to 0 and the park caught no direct sun — no shadow could
+            // ever show on it (#8519 "everything floats").
+            idx.push(a, b, d, b, e, d)
         }
     }
     const geo = new THREE.BufferGeometry()
@@ -1406,8 +1412,9 @@ export function buildPark(scene) {
         }
     }
     geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3))
-    // DoubleSide: the grid winding covers slopes either way; normals are set
-    // explicitly up, so both faces shade identically.
+    // DoubleSide kept for the bowl's far rim seen from below; the grid now winds
+    // UP (#8519), so from above it is front-facing and shades with these up
+    // normals — no back-face flip, direct sun lands, shadows read.
     // The same canvas doubles as the bump map: speckle + joints get micro-relief
     // where the sun rakes the surface, so the texture sits IN the concrete.
     const concreteTex = makeConcreteTexture()
@@ -3223,6 +3230,10 @@ function swapStreetProps(entries) {
             while (grp.children.length) grp.remove(grp.children[0])
             const clone = props[id].clone(true)
             clone.scale.setScalar(STREET_PROP_SCALE[id])
+            // #8519 — library props arrive with no shadow setup: the bench,
+            // bin and hydrant cast and catch like everything else on the
+            // street, so they sit ON the concrete instead of hovering over it.
+            clone.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             grp.add(clone)
         }
     })
@@ -3239,7 +3250,10 @@ export function buildCity(scene) {
         -F, 0, -F, F, 0, -F, F, 0, F, -F, 0, F,   // outer ring (CCW seen from +y)
         -H, 0, -H, H, 0, -H, H, 0, H, -H, 0, H,    // inner ring = the park's edge
     ])
-    const fi = [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]
+    const fi = [0, 5, 1, 0, 4, 5, 1, 6, 2, 1, 5, 6, 2, 7, 3, 2, 6, 7, 3, 4, 0, 3, 7, 4]
+    // #8519 — the frame winds UP (the old order wound it DOWN: from above every
+    // triangle was a back face, DoubleSide flipped the shading normal under,
+    // dotNL died and the city floor caught no sun — and no shadow could show).
     const fg = new THREE.BufferGeometry()
     fg.setAttribute('position', new THREE.BufferAttribute(fv, 3))
     fg.setIndex(fi)
@@ -3248,6 +3262,9 @@ export function buildCity(scene) {
     // Normals make the city floor a floor again (every atmosphere fix sits on it).
     fg.computeVertexNormals()
     const ground = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ color: 0xa39a8a, roughness: 1, side: THREE.DoubleSide }))
+    // #8519 — the city floor is the ground the ring road's side of the street
+    // stands on: without receiveShadow every prop and walker out here floated.
+    ground.receiveShadow = true
     g.add(ground)
     // the ring road: a dark band following the block, under both traffic lanes
     {
@@ -3270,13 +3287,20 @@ export function buildCity(scene) {
         }
         for (let i = 0; i < N; i++) {
             const a = i * 2
-            idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+            // #8519 — wind UP (inner, next-inner, inner) / (outer, next-inner,
+            // next-outer); the old order wound the band DOWN and DoubleSide
+            // shaded it from below like the city floor had.
+            idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3)
         }
         const rg = new THREE.BufferGeometry()
         rg.setAttribute('position', new THREE.BufferAttribute(pos, 3))
         rg.setIndex(idx)
         rg.computeVertexNormals()
-        g.add(new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: 0x4e5560, roughness: 0.95, side: THREE.DoubleSide })))
+        const road = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: 0x4e5560, roughness: 0.95, side: THREE.DoubleSide }))
+        // #8519 — the band is street ground too: lamps, masts and tram cars
+        // throw their shadows here or the traffic floats.
+        road.receiveShadow = true
+        g.add(road)
     }
     const facades = FACADE_MAKERS.map((make) => make())
     const roofMat = new THREE.MeshBasicMaterial({ color: 0x767d8a })
@@ -3420,6 +3444,9 @@ export function buildCity(scene) {
         if (k.kind === 'bench' || k.kind === 'bin' || k.kind === 'hydrant') {
             streetSwaps.push({ grp, kind: k.kind, i: ki })
         }
+        // #8519 — the code-drawn kit casts like the library props it stands in
+        // for: a tree or planter with no shadow floats over the margin.
+        grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
         g.add(grp)
     })
     swapStreetProps(streetSwaps)
@@ -3428,6 +3455,9 @@ export function buildCity(scene) {
         const x = Math.cos(l.a) * l.r, z = Math.sin(l.a) * l.r
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, l.h, 6), steelMat)
         pole.position.set(x, l.h / 2, z)
+        // #8519 — the lamp line stands on the road band; a pole without a
+        // shadow floats the same as any other prop.
+        pole.castShadow = true
         const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8),
             new THREE.MeshBasicMaterial({ color: 0xffd98a }))
         bulb.position.set(x, l.h + 0.1, z)
@@ -3512,6 +3542,9 @@ export function buildCity(scene) {
                 head.position.y = 0.6
                 grp.add(m, head)
             }
+            // #8519 — the canal kit sits ON the quay: bollards, crates, barrels
+            // and moorings cast and catch, so the dressed edge reads placed.
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
         })
     }
@@ -3583,6 +3616,10 @@ export function buildCity(scene) {
                 }
                 grp.add(item)
             }
+            // #8519 — the quay's work clusters sit ON the strip: pallets, rope,
+            // reels and trolleys cast and catch like the rest of the furniture,
+            // so the waterfront reads dressed-and-placed, not floating.
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
         })
         QUAY_LAMPS.forEach((l) => {
@@ -3683,6 +3720,9 @@ export function buildEdge(scene) {
             walkMat)
         walk.rotation.x = -Math.PI / 2
         walk.position.set(horiz ? 0 : sx * cw, 0.02, horiz ? sz * cw : 0)
+        // #8519 — the margin is ground: kit seated at r<52 and the wall-hugging
+        // walkers stand here, and their shadows need a surface to land on.
+        walk.receiveShadow = true
         g.add(walk)
         // faded paint at the curb: where a real plaza marks its edge
         const line = new THREE.Mesh(
@@ -3841,6 +3881,9 @@ export function buildLife(scene) {
             new THREE.MeshStandardMaterial({ color: 0x2b3140, roughness: 0.3, metalness: 0.2 }))
         cab.position.set(0, 0.92, -0.2)
         grp.add(body, cab)
+        // #8519 — traffic sits on the road band, which now receives: let the
+        // cars throw their shadows with it.
+        grp.traverse((o) => { if (o.isMesh) o.castShadow = true })
         scene.add(grp)
         life.cars.push({ g: grp })
     })

@@ -761,6 +761,16 @@ export function attachRider(rig, { ghost = false } = {}) {
         }
         const model = new THREE.Group()
         model.add(gltf.scene)
+        // #8519 — the body stands ON the ground: every GLB mesh casts and
+        // catches the sun's shadow, so the rider (on the deck, in the air, on
+        // a ramp or a rail) reads anchored to whatever is below instead of
+        // floating over a blank concrete plane. The ink shells stay
+        // shadowless — they are an outline, not a body (added below).
+        gltf.scene.traverse((o) => {
+            if (!o.isMesh) return
+            o.castShadow = true
+            o.receiveShadow = true
+        })
         // #7715 item 1 — the proportion pass: taller and slimmer than the
         // pack's chunky authoring, so the chase-distance silhouette reads as
         // a person (see RIDER_TALL/RIDER_SLIM above).
@@ -770,8 +780,13 @@ export function attachRider(rig, { ghost = false } = {}) {
         if (ghost) {
             // #4359 item 5: the ghost now rides its own body (skater-girl) —
             // different silhouette, still dressed in the park's cyan glass.
+            // #8519: the traverse above arms castShadow on every mesh; the
+            // ghost stays shadowless by design (index.jsx: "presence, not a
+            // duplicate") — a translucent record must not ground itself.
             gltf.scene.traverse((o) => {
                 if (!o.isMesh) return
+                o.castShadow = false
+                o.receiveShadow = false
                 o.material = o.material.clone()
                 o.material.color.setHex(0x6fe9ff)
                 o.material.transparent = true
