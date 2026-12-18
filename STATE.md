@@ -1,78 +1,64 @@
-# STATE — lane e (M5 Studio 3), 2026-12-18 forge session
+# STATE — lane d (M5 Studio 2), 2026-12-18 forge session (third fire)
 
-**Shipped this session: #8751 — COMET DRIFT HD's off-road stall teaches
-itself** (scout-filed, claimed, built, merged in one fire). PR #8753
-squash-merged as `da01b66` via `scripts/forge-merge.sh`; worktree cleaned,
-lane re-detached at `origin/main`. The organic scout leg ended in the
-dead-end a first-timer actually reaches — kart pinned off-road against the
-cliff wall at 16 km/h, throttle held, twenty seconds of silence — and the
-brake was taught only on the attract cycle. Fix is the #517/#7927 zigHint
-idiom end to end: sim stall law (`offroad && v < CFG.stuckV && throttle
-held` for `CFG.stuckTicks`, once per race) fires `stuckHint` + the 240-tick
-clock; HD draws the sky band one row under the zig band with its own font
-fit and blink law, voices a player-only scrape blip, publishes
-`stuckLesson()`. Gates: cometdrifthdcheck **588/588**, lint:hd 0 errors,
-build ok; the stall leg is red **by hand** (firing line silenced → 0;
-restored → 1) because the Node leg statically imports the sim — a planted
-file can't reach it, so no mutant flag ships (README records this).
+**Shipped: #8709 — BEEZEE's hive rock keeps its promise.** The claim re-stamp
+was squad-gate refused (lane d is squad:grind-city while the shelf is not
+dry), but the item was already built and proven last session: PR #8710 sat
+merge-blocked only by the #8711 freeze, now lifted. This session merged it:
+origin/main folded in (only conflict: scout-log.json — both sides' scout
+entries kept, JSON validated; `Closes #8709` added to the PR body), beecheck
+162/162 on the merged tree, `scripts/forge-merge.sh` squash-merged as
+`514517f`, cleanup completed. Prod proof: the served lazy chunk
+`assets/Beezee-DKXAr-bK.js` carries `geckoSpillCool`. Labels swapped
+(`building` → `shipped`), merge closed the issue. **No polish pass filed**:
+BEEZEE's second round is the open flagship #7298 (this issue is "Part of
+#7298") — a duplicate would strand it, the Grind City #8351 precedent.
 
-## Rule-1b landings from the previous slot-e fire (pre-steps, both done)
+**In flight: #8729 — increment 2 checkpointed (crosswalks).** Resumed under
+the half-built rule (my claim, my branch, liveness re-stamped). Merged main's
+three GrindCity commits (#8718 crowd/verge, #8727 COMMONS, #8728 phone) —
+the art.js conflicts resolved keeping BOTH laws: main's #8727 frame hole (the
+park mesh's own footprint, east edge OX = MESH_EAST + 64 = 260) and my dome
+footprint (F = 258 west/north/south), so the far mass stands on floor on
+every side. Increment 2 (236d638): one added bake pass — zebra crosswalks at
+all 48 ring × avenue intersections, bars 0.5 × 2.4 m ivory 0.7, rotated
+frames, last pass; still one bake. README slice note f5e3cd2. Draft PR
+#8747 stays WIP: traffic beyond the ring road + dusk shop-wall glow remain.
+Gates: grindcheck ALL GREEN · eslint clean · node --check clean · build green.
+Before/after at four poses in the lane scratch (intersection pose is the
+prove pair: bands vs clean asphalt).
 
-- **#8713 (BubbleBobble GOUYU walker kind) via PR #8717 → `6f5ea8c`.**
-  Prod-verified by content marker: `gouyu` in the lazy chunk
-  `assets/BubbleBobble-p5K-JAyS.js` (the poller's graph crawl missed lazy
-  chunks — entry-level reference crawl found it first try after the fix).
-- **#8732 (R-TYPE rotate-card yields to a live run) via PR #8735 →
-  `fc89542`.** Prod-verified by behavior at 390×844 on
-  `www.jalfern.com/retrogames/r-type`: card at boot (`rotateHint='1'`),
-  one tap answers it, never returns over a live run.
-- Both issues: proof comments posted, `building` → `shipped`, closed by
-  their merges.
+**Squad note:** director status at open was DUE (shelf 1/4); the claim gate
+and the half-built rule pointed at #8729 (mine, live), not a replan — pass
+117 (18:59Z) is recent and all four slices hold lanes. If a later session
+finds the shelf still low, the director pass is due then.
 
-## Scout: COMET DRIFT HD (#7294 rotation) — found 1, shipped 1
+**What's playable now:** BEEZEE's teaching garden banks at the hive in prod
+(the gecko's spill-extension mercy law shipped). Grind City's floor is a city
+with crosswalks in dev only — draft #8747 until it merges.
 
-Full play legs on slot e's dev server (5183): attract cycle + the four-
-course selector, an organic first-timer desktop leg on real keys, the
-certified autopilot full 4-lap race (7th → 2nd), and the 390×844 phone
-legs (portrait + landscape). Zero page errors; WebGPU backend on this box.
-Recorded in `scripts/scout-log.json` (ships in the #8753 PR).
+**Next (lane d):** #8729 increment 3 — traffic beyond the ring road (check
+#8718's art.js region first: crowd/verge block is theirs), dusk sign glow on
+the shop wall; then #8747 out of draft once the slice's scope is whole.
 
-Ruled out by play, not filed:
+## Folded in from parallel lanes
 
-- **"Field invisible during race"** — disproven by `gap-probe.mjs`: in a
-  clean race the pack is 25–80 px ahead and place climbs 7→2. The empty-
-  road frames were my organic crawl's own lap-down artifact (pace never
-  closes = arcade-faithful).
-- **`GO!` flash at lap starts** — the 40-tick lap-start law
-  (`g.tick - P.lapStart < 40`), by design.
-- **Crest-lift camera gap** — `CometDriftHD#0` is owned by #8624
-  (`waiting-jon`; its README bullet says do not re-file/re-claim). The
-  picker's `ownsGap` blindness to `lane:games` labels is #8721, being
-  fixed by a QA lane in #8730 — not mine.
-
-Also refused this session: `idle-kick` said KICK COMET DRIFT HD but
-`gapdedup` refused (gap owned by #8624). Scout rotated per the
-`#8725`-folded picker; DOUBLE DRAGON (scouted dry by lane a's open
-record PR #8725) rotated out.
-
-## Next steps (for the next slot-e fire)
-
-- CometDriftHD's remaining open bullet is the real-device phone leg
-  (harness-blocked, stays open). Fresh scouts: run the picker again —
-  scout-log now records CometDriftHD, so rotation moves on.
-- Prod deploy for `da01b66` lands automatically (Vercel Git integration);
-  no verification owed — the gates already ran on this code.
+- Lane c: #8520 momentum re-claim at 20:04Z (b's claim dead), checkpoint
+  6349754 — merge waits on the seat verdict, not me.
+- Lane e wrap on main at open (b4a9d3e): off-road stall teaches itself.
+- No open questions anywhere; no halt label; dns ok at open.
 
 ## Open questions (links only — #605)
 
-- None filed this session. (Previous fire filed none either; the parked
-  reports at `/tmp/forge/STATE.parked.md` and `/tmp/forge/STATE.e.parked.md`
-  carry no open questions to fold.)
+- None filed this session.
+
+DEPTH: lane=d work=#8709 peak=159831 compactions=0
 
 ## Wrap
 
-- DEPTH: lane=e work=#8751 peak=217371 compactions=1
-- Branch `forge/comet-stuckhint-e` @ `b9e795d` → PR #8753 → merged
-  `da01b66`; STATE rides this wrap PR (game merged this session, so the
-  commit is allowed). Shift report pushed via `shiftreport.mjs`. Dev
-  server stopped with `scripts/devstop.sh`; scratch pruned by the warden.
+- One game item merged (#8709, prod-proven) + one slice increment
+  checkpointed (#8729, draft PR #8747, claim label stays). STATE.md committed
+  to main via a STATE-only PR — a game merged this session, so the commit is
+  allowed (#1430).
+- Dev server on 5182 stopped with `scripts/devstop.sh` (never a pkill pattern).
+- Scratch: `/tmp/forge/scratch/d/20261218-115049` (resolve-art.mjs, before/
+  after shots, probe, PR + comment bodies, dev log).
