@@ -195,5 +195,34 @@ r.check('DEV hook exists', true)
     r.check("'?' closes it again", closed === 0, `RESUME count=${closed}`)
 }
 
+// ---- 8. #8785: SHOWOFF's GO! banner yields to the run. The banner's fade is
+// paint-local (a stamped tick), because SHOWOFF's clock is showoffLeft and its
+// heatT never advances — under the old heatT-keyed fade GO! stayed pinned over
+// the whole 90-second run, over the crystal lane that is the mode's lure. ----
+{
+    await page.goto(URL, { waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__ssxTest, null, { timeout: 15000 })
+    await wait(1200)
+    await page.keyboard.press('Digit2') // attract -> select, SHOWOFF pending
+    await wait(500)
+    await page.keyboard.press('Space')  // ride
+    let runAt = -1
+    for (let i = 0; i < 400; i++) {
+        const q = await P()
+        if (q.screen === 'play' && q.phase === 'run') { runAt = q.tick; break }
+        await wait(100)
+    }
+    r.check('SHOWOFF reaches the run on real keys', runAt >= 0, `runAt=${runAt}`)
+    if (runAt >= 0) {
+        for (let i = 0; i < 400; i++) { // 60 sim ticks past the gate; the whole fade window is 45
+            const q = await P()
+            if (q.tick - runAt >= 60) break
+            await wait(100)
+        }
+        const op = await page.evaluate(() => document.querySelector('[data-hud="count"]').style.opacity)
+        r.check('SHOWOFF GO! banner yields to the run (#8785)', op === '0', `opacity=${op} 60 ticks past GO`)
+    }
+}
+
 r.check('zero page errors across the whole drive', errors.length === 0, errors.slice(0, 4).join(' | '))
 r.exit(browser)
