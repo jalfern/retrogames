@@ -557,6 +557,112 @@ function retireDeckGeo(rig) {
     rig.deckRetire = []
 }
 
+// #8726 — the worn street grip. A flat hex of tape is a void at chase
+// distance: the pair-leg read of the board is a dark sliver. This draws the
+// wear of a 90s street deck into a small canvas instead — grain, ply scuffed
+// through at both bolt clusters (the stance anchor), curb scrapes along the
+// grip's long edges at the tips, a tail-snap scar and a front-foot sheen —
+// tinted by the rung's own tape hex, because the paint channel is still
+// applyDeck's: syncBoardPaint re-tints the canvas when the hex swaps. Pure
+// canvas calls on any 2D context, exported so grindcheck can drive it with a
+// recording stub (no DOM in Node — the browser-only CanvasTexture hangs off
+// wornGripMat below).
+const PLY_RGB = '201,160,106'            // raw maple under the tape
+function gripWearRng(hex) {
+    let a = (hex >>> 8) ^ 0x9e3779b9
+    return () => {
+        a |= 0; a = (a + 0x6d2b79f5) | 0
+        let t = Math.imul(a ^ (a >>> 15), 1 | a)
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+}
+export function drawGripWear(ctx, W, H, hex, B) {
+    const rnd = gripWearRng(hex)
+    ctx.fillStyle = `#${hex.toString(16).padStart(6, '0')}`
+    ctx.fillRect(0, 0, W, H)
+    // grain — the speckle that keeps the top from reading as a flat void
+    for (let i = 0; i < 2200; i++) {
+        ctx.fillStyle = rnd() < 0.5 ? `rgba(255,255,255,${(0.04 + rnd() * 0.05).toFixed(3)})` : `rgba(0,0,0,${(0.05 + rnd() * 0.06).toFixed(3)})`
+        ctx.fillRect(rnd() * W, rnd() * H, rnd() < 0.85 ? 1 : 2, 1)
+    }
+    const gl = B.len - 0.06
+    const uOf = (x) => (x + gl / 2) / gl          // deck-local x → canvas u
+    // bolt clusters — ply scuffed through at each truck's bolt circle, four
+    // bolt dots sunk in the wear: where the feet live, and the anchor the
+    // reference's feet-on-bolts read has on a real deck
+    for (const sx of [-1, 1]) {
+        const cx = uOf(sx * B.truckX) * W, cy = H / 2
+        for (let k = 0; k < 3; k++) {
+            ctx.fillStyle = `rgba(${PLY_RGB},${(0.16 + k * 0.1).toFixed(2)})`
+            ctx.beginPath()
+            ctx.ellipse(cx + (rnd() - 0.5) * 6, cy + (rnd() - 0.5) * 5, 26 - k * 5, 15 - k * 3, (rnd() - 0.5) * 0.6, 0, Math.PI * 2)
+            ctx.fill()
+        }
+        for (const [dx, dy] of [[-9, -7], [9, -7], [-9, 7], [9, 7]]) {
+            ctx.fillStyle = 'rgba(12,10,8,0.85)'
+            ctx.beginPath()
+            ctx.arc(cx + dx, cy + dy, 2.2, 0, Math.PI * 2)
+            ctx.fill()
+        }
+    }
+    // tip scrapes — curb burns along the grip's long edges at both ends
+    for (const edge of [0.055, 0.945]) {
+        for (const end of [0.05, 0.95]) {
+            for (let k = 0; k < 3; k++) {
+                ctx.strokeStyle = `rgba(${PLY_RGB},${(0.14 + rnd() * 0.14).toFixed(2)})`
+                ctx.lineWidth = 1.5 + rnd() * 1.5
+                const x0 = W * (end + (rnd() - 0.5) * 0.05)
+                ctx.beginPath()
+                ctx.moveTo(x0 - 14 - rnd() * 10, H * edge + (rnd() - 0.5) * 6)
+                ctx.lineTo(x0 + 14 + rnd() * 10, H * edge + (rnd() - 0.5) * 6)
+                ctx.stroke()
+            }
+        }
+    }
+    // tail snap — the pop scar across the tail kick
+    ctx.strokeStyle = `rgba(${PLY_RGB},0.34)`
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    ctx.ellipse(W * 0.045, H / 2, 10, H * 0.3, 0.12, -1.1, 1.1)
+    ctx.stroke()
+    // front-foot sheen — polished grip where the front sole pivots
+    ctx.fillStyle = 'rgba(255,255,255,0.05)'
+    ctx.beginPath()
+    ctx.ellipse(uOf(B.truckX) * W, H / 2, 34, 20, 0, 0, Math.PI * 2)
+    ctx.fill()
+}
+
+// The browser side: one canvas + texture + material per rig, re-tinted by the
+// paint watch. Node (grindcheck) has no document — the slab keeps the flat
+// mats.grip there, and the laws measure geometry, which never moves.
+function wornGripMat(rig, B) {
+    if (typeof document === 'undefined') return rig.mats.grip
+    if (!rig.gripWear) {
+        const cv = document.createElement('canvas')
+        cv.width = 512
+        cv.height = 160
+        const tex = new THREE.CanvasTexture(cv)
+        tex.colorSpace = THREE.SRGBColorSpace
+        tex.anisotropy = 4
+        rig.gripWear = {
+            ctx: cv.getContext('2d'), tex,
+            mat: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, map: tex }),
+            hex: -1, B,
+        }
+    }
+    rig.gripWear.B = B
+    repaintGripWear(rig, rig.mats.grip.color.getHex())
+    return rig.gripWear.mat
+}
+function repaintGripWear(rig, hex) {
+    const g = rig.gripWear
+    if (!g || g.hex === hex) return
+    drawGripWear(g.ctx, g.tex.image.width, g.tex.image.height, hex, g.B)
+    g.tex.needsUpdate = true
+    g.hex = hex
+}
+
 export function buildRealBoard(rig) {
     if (!rig.deck || !rig.mats || rig.realBoard) return
     rig.realBoard = true
@@ -596,7 +702,13 @@ export function buildBoardShape(rig, shape, first) {
     const gpos = gripGeo.attributes.position
     for (let i2 = 0; i2 < gpos.count; i2++) gpos.setY(i2, gpos.getY(i2) + B.thick / 2 + BOARD.gripThick / 2 + 0.001)
     gripGeo.computeVertexNormals()
-    const gripMesh = new THREE.Mesh(gripGeo, mats.grip)
+    // #8726 — grip UVs from position: ExtrudeGeometry's own uv lives in
+    // shape-space metres; the wear canvas needs 0..1 across the slab
+    const guv = gripGeo.attributes.uv
+    const ggl = B.len - 0.06, ghw = B.halfW - 0.009
+    for (let i2 = 0; i2 < guv.count; i2++) guv.setXY(i2, (gpos.getX(i2) + ggl / 2) / ggl, (gpos.getZ(i2) + ghw) / (2 * ghw))
+    guv.needsUpdate = true
+    const gripMesh = new THREE.Mesh(gripGeo, wornGripMat(rig, B))
     deck.add(gripMesh)
     // underside graphic — the rung's brand; the shop's paint tints it through
     // mats.art (applyDeck owns that material)
@@ -653,6 +765,7 @@ export function buildBoardShape(rig, shape, first) {
 export function syncBoardPaint(rig) {
     const { deck, mats } = rig
     if (!deck || !mats || !mats.deck) return
+    repaintGripWear(rig, mats.grip.color.getHex())   // #8726 — the tape channel re-tints the wear canvas
     retireDeckGeo(rig)                       // last fire's retired buffers — the renderer is done with them
     const hex = mats.deck.color.getHex()
     if (hex === rig.deckPaintHex) return

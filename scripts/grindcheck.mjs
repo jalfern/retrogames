@@ -1198,6 +1198,35 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             && Math.abs(streetSpan.len - (0.80 + 0.008)) < 0.006
             && spinOk)
     }
+    // #8726 — the worn street grip: the deck top is code-drawn wear in the
+    // rung's tape hex (a flat hex is a void at chase distance), deterministic
+    // per hex, ply scuffed at both bolt clusters. Node has no canvas, so the
+    // slab keeps the flat tape there and the browser hangs the texture; the
+    // geometry laws above measure the board either way.
+    {
+        const rec = () => {
+            const ops = []
+            const ctx = { fillStyle: '#000000', strokeStyle: '#000000', lineWidth: 1 }
+            const push = (name) => (...a) => ops.push([name, ctx.fillStyle, ctx.strokeStyle, ctx.lineWidth,
+                ...a.map(v => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v))])
+            for (const m of ['fillRect', 'beginPath', 'ellipse', 'fill', 'arc', 'moveTo', 'lineTo', 'stroke']) ctx[m] = push(m)
+            return { ctx, ops }
+        }
+        const r1 = rec(); BOARDMOD.drawGripWear(r1.ctx, 512, 160, 0x22242c, BOARDMOD.BOARD)
+        const r2 = rec(); BOARDMOD.drawGripWear(r2.ctx, 512, 160, 0x22242c, BOARDMOD.BOARD)
+        const r3 = rec(); BOARDMOD.drawGripWear(r3.ctx, 512, 160, 0x0a0c12, BOARDMOD.BOARD)
+        const ply = (r) => r.ops.filter(o => String(o[1]).includes('201,160,106') || String(o[2]).includes('201,160,106')).length
+        const wr2 = bRig(); BOARDMOD.buildRealBoard(wr2)
+        ok('#8726 the deck top is worn street grip, not a void — the wear draw is deterministic per tape hex, its first fill tints the tape, ply scuffs lay at both bolt clusters and the tip scrapes (the stance anchor and the curb burns), and a different rung\'s hex draws a different board',
+            r1.ops[0][0] === 'fillRect' && r1.ops[0][1] === '#22242c'
+            && JSON.stringify(r1.ops) === JSON.stringify(r2.ops)
+            && r3.ops[0][1] === '#0a0c12' && JSON.stringify(r1.ops) !== JSON.stringify(r3.ops)
+            && ply(r1) >= 10)
+        ok('#8726 the wear rides the paint channel and the browser only — syncBoardPaint re-tints the canvas from mats.grip on every fire, the grip slab takes wornGripMat at build, and a Node run (no document) keeps the flat tape on the slab so the geometry laws stay the ones they always measured',
+            /repaintGripWear\(rig, mats\.grip\.color\.getHex\(\)\)/.test(rdRaw)
+            && /new THREE\.Mesh\(gripGeo, wornGripMat\(rig, B\)\)/.test(rdRaw)
+            && wr2.deck.children[1].material === wr2.mats.grip)
+    }
     // provenance + wiring laws
     const cabSrc = MUT === 'riderskin' ? cab15.replace('attachRider(ghostRig, { ghost: true })', '') : cab15
     const shelfBoy = shelf15.entries.find(e => e.id === 'skater-boy')
