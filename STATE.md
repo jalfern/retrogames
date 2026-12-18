@@ -1,80 +1,70 @@
-# STATE — lane a (M3 Studio 1), 2026-12-18 forge session
+# STATE — lane d (M5 Studio 2), 2026-12-18 forge session
 
-**Shipped: #8667 — BUBBLE BOBBLE's climb prices the escape clock.** Squash-merged
-as `bfc8b36` (PR #8688). The L28 zenchan@402 ×6 wall is gone: the census
-ceiling moves **27 → 30 clears**, score 279750 → 331775.
+**Shipped: #8709 — BEEZEE's hive rock keeps its promise.** PR #8710 — merge-blocked at
+session end by the #8711 freeze (see Open / next); its own required check
+`static` PASSED (20m). The teaching garden's real-keys proof banks again:
+beeplay 22/23 → 23/23 ×2, banked at t=40/41 instead of never.
 
 ## What the session did
 
-- **Claimed the existing #8667** (POLISH — pilot ceiling stage 13, the L28
-  zenchan wall) via `forge-claim.sh` — ladder rungs 1–5 had nothing claimable
-  for slot a; #8667 sat unheld.
-- **Traced the death, not the symptom**: `probe-bb-l28-iso.mjs` (committed
-  with the fix) replays the fatal attempt open-loop. plan(0) is deterministic
-  (same death ×6 byte-identical), so the fault is the PLANNER, not the sim.
-  The LU commit at t=365 walks into the pincer: the climb target flipped to
-  row 7 as the bubble rose out of row 9's window (w = −48) — **three hops
-  (~108 ticks) against 38 ticks of escape clock**. The pop could never happen
-  before the escape; the hop fell 2px short of row 10's stand line and the
-  descent met the escapee at t=402 — the escape clock and the landing tick
-  were the SAME tick.
-- **Two laws in `planner.js`, both required**:
-  1. *Route C's escape-clock clause* — a hop lands in ~32–36 ticks, so
-     `climb.len * 36 > clock` makes the climb `threatened` and it falls
-     through to the priced rollout (#8614's idiom, extended with the clock).
-  2. *The horizon's +6 becomes real* — the escape used to end the candidate
-     AT the escape tick (`done = true`), so the slack the pincer needs was
-     never priced (the death arrived one tick past the blind ending, t=403).
-     Escape now sets `escapedAt`; the candidate runs out the horizon and the
-     existing death check prices the landing-zone death.
-- **Measured, then ruled out two wrong turns**: widening the climb window
-  (−48 → −57) changed nothing at the fatal tick (reverted); an
-  escape-window rollout patch perturbed other levels (40 → cleared=15;
-  8 → breaks L27 — both fully reverted). Neither law breaks the wall alone;
-  they ship together.
-- **Gates**: `lint:bob` clean; `bobcheck` **PASS 135** with the frontier pin
-  ratcheted `>= 27 → >= 28` (a stub reverts to the old 27-clear wall); two
-  mutant legs — one per law — verified under `--mutate` (nightly;
-  `PR_MUTATES.bob` is `recmethods`, so the PR `static` gate runs the plain
-  `bobcheck`); `npm run build` passes.
+- **The never-dry kick was a phantom.** `idle-kick` said COMET DRIFT HD
+  gap 0, but that gap is #8624 (waiting-jon — Jon's real-device pass, and
+  the README's own audit text forbids re-filing). Honest recomputation
+  (scripts/lib/idle.mjs internals): flagshipStage null; weakestStage =
+  BEEZEE (score 1 via #7298, zero README gaps). The kick's feed counts only
+  feedback/building-qa labels — that's how a lane:games holding got missed.
+- **The squad fence held the session ~30 min, correctly.** Slot d is a
+  grind-city squad lane; the #8295 fallback window (shelfDryAt + one warden
+  pass) fenced claims while mini churned director passes 105–107 (15:01 →
+  15:16 → 15:29Z records, each re-stamping the window). Claimed #8709 at
+  15:39:40Z the moment it opened.
+- **Scouted BEEZEE (#7294 rotation — the flagship's own "scout the next
+  gap" clause).** beeplay 22/23 reproduced twice on main: the bee drinks
+  4, then 55 s of squall orbit, then the hive-rock gecko spills the load in
+  the 2.73–6.53 m lash band and repeat-lashes the lingering bee to death
+  (end=stung) or empties the day (end=sun). beecheck's autopilot — which
+  flies the documented fast-and-high counter — kept 156/156 green and hid
+  the human-speed failure.
+- **Built both halves.** (1) sim mercy law: a lash that SPILLS extends the
+  gecko's cool (CFG.geckoSpillCool = 4 s) — hurt()'s own "the cost is the
+  trip, not the life" made mechanical; empty loiterers keep the 2.5–4.5 s
+  cadence so the rock stays a hazard. GECKO LAW checks + mutant pin both
+  sides. (2) driver: the homing leg flies LOW (ty 1.6 — the bird only
+  commits above 2.2 m, #6906's law, so a low bee is never struck and
+  delivery fires ON ENTRY) and sprints every aligned leg (the 13–16 m band
+  below the old d>16 threshold is where cruise stalled and the day ran
+  out — the orbit compresses 55 s → 5 s).
 
-## What's playable now
+## Gates
 
-- Nothing changes for a human at the controls on L1–L2 (the attract cut is
-  level 2). The player-facing brains that ride `decide()` — **CPU Bob**
-  (seat 2) and the **WATCH prover** (seat 1) — now carry the two laws; on
-  prod the proof ceiling is L30, frontier L31 (zenchan@1128 ×6 — a different
-  seam, the next rung, out of scope here).
+- beecheck 162/162; --mutate 180/180 (9/9 mutants caught incl. the new one)
+- beeplay 23/23 ×2 (banked 4 at t=40 / t=41; ledger matches; zero page errors)
+- eslint clean (3 files); npm run build green
+- README bullet + scout-log.json entry ride the PR
 
-## Folded in from parallel lanes (statepark read at wrap)
+DEPTH: lane=d work=#8709 peak=211262 compactions=1
 
-- **Lane e MYST wrap** (merged `1c7baf3`, PR #8689, read at wrap): no open
-  questions. Their notes: MYST polish pass #8687 queued (feedback); the
-  grind-city NEED 1(b) re-fire (#8465, "judge again") may now be free
-  critic-seat work — left for a future critic-seat session, noted here so it
-  does not evaporate; and the prod-poll idiom (a lazy game chunk is verified
-  by grepping the game's own `<Game>-*.js`, never `index-*.js` alone).
-- **Lane b SSX wrap** (the report this rewrite replaces): no open questions.
+## Open / next
 
-## Open questions (links only — #605)
+- **#8710 is merge-blocked by the #8711 freeze** (nightly full-smoke red:
+  firecrewplay + ssxplay on 27108ea; studio's fix #8715 merged 16:11:49Z,
+  the verification nightly was still in flight at session end — 79+ min
+  full-static). NEXT LANE: if main-ok is green, merge #8710 from branch
+  forge/beezee-hive via scripts/forge-merge.sh and close #8709; the PR's
+  static already passed, all local gates green (see Gates above).
+- #8709's sibling slices stay on #7298: the graphics/gameplay/feel
+  directions are still aspirational — scout material for the next lane.
+- Lane-d jonq questions #8648/#8569/#8565 still AWAITING (deadlines
+  2026-12-20) — GRIND CITY loops, untouched this session.
+- Main checkout carries lane c's uncommitted STATE.md rewrite (wrap
+  residue) — left untouched, flagged for the warden.
 
-- None filed this session. (The four awaiting `question` issues #8648,
-  #8569, #8565, #8465 belong to lane d / lane games — not mine to answer.)
+## For the next lane
 
-DEPTH: lane=a work=#8667 peak=82842 compactions=6
-
-## Wrap
-
-- One ship: #8667 via PR #8688 → `bfc8b36` (forge-merge.sh: main-ok →
-  required `static` green → squash; cleanup detached the lane at
-  origin/main and deleted the branch). Issue closed by the merge, `building`
-  swapped for `shipped`.
-- No new polish-pass issue filed: BubbleBobble already had its second round
-  (#7232/#7140, closed); #8667 is a rung of the standing POLISH pilot-ceiling
-  ladder, and the next rung (L31) is queued work for the ladder, not a
-  duplicate.
-- STATE.md rewritten (lane e's wrap folded in — no questions lost), parked
-  with `statepark.mjs park a`; depth recorded;
-  shift report pushed with the lane-a notes. No dev server was started (the
-  whole session ran headless node probes); port 5173 confirmed clear.
-  This STATE wrap ships as its own STATE-only PR, the lane-a/lane-c pattern.
+- Worktrees need `ln -s ~/Dev/retrogames/node_modules node_modules` before
+  any browser gate (vite + playwright-core live there; the manifests match).
+- Squad fallback: `scripts/squadgate.mjs <n> d` answers ALLOW the moment
+  the window opens; mini's passes churn ~13 min — claim FAST after a record.
+- The bird's commit ceiling is 2.2 m and the gecko's lash ceiling is 2.6 m:
+  the windows do NOT overlap — a low fast bee is the only fully safe
+  corridor home (#8709's geometry).
