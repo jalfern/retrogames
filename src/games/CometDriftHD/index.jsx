@@ -8,7 +8,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { mountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { makeGame, step, decide, stateHash, fmtTime, CFG, LAPS, TIERS, RUBBER } from '../CometDrift/sim.js'
+import { makeGame, step, decide, stateHash, fmtTime, CFG, LAPS, TIERS, RUBBER, rivalBoostFx, rivalVoiceFx } from '../CometDrift/sim.js'
 import { bankVoices, engineRegister, crowdSwellGain, nearestStandPx, CROWD_GAIN, CROWD_PERIOD, CROWD_BURST, CROWD_FREQ } from './audio.js'
 import { TRACK, surfaceAt, wallLatAt, SCENERY, COURSE, COURSES, selectCourse, crestDust, TEX, TX, TY, rutTexel } from '../CometDrift/track.js'
 import { selectorHit, cupBadgeGeom, cupBadgeHit } from '../CometDrift/selector.js'
@@ -895,6 +895,13 @@ export default function CometDriftHD() {
         // ---- audio -------------------------------------------------------
         const sfx = (evs, live) => {
             if (!live) return
+            // #8572: the field's half of the juice bar. Rival boosts, bumps,
+            // links and laps get distance-attenuated voices under the sim's
+            // proximity law (the twin's #440 item 5 law) — nearest two only,
+            // so a six-wide scrape never stacks into a wall of noise.
+            const P0 = g.karts[0]
+            const distant = []
+            const rivalOf = (ev) => g.karts.find((k) => k.name === ev.who)
             for (const ev of evs) {
                 if (ev.e === 'count') audioController.playTone(660, 0.12, 'square', 0.12)
                 if (ev.e === 'go') { audioController.playSweep(440, 880, 0.4, 'square', 0.14); audioController.startMusic('comet'); audioController.setMusicLevel(1) }
@@ -908,6 +915,12 @@ export default function CometDriftHD() {
                     }
                     if (ev.tier === 2) audioController.duckMusic(0.55, 0.5)
                     shake = Math.max(shake, 3 + ev.tier * 2.5)
+                }
+                // #8572: a rival's release is the twin's distant sweep —
+                // quieter, triangle when far, silent past the mute radius.
+                if (ev.e === 'boost' && ev.who !== 'COMET') {
+                    const K = rivalOf(ev)
+                    if (K) distant.push({ kind: 'boost', fx: rivalBoostFx(Math.hypot(K.x - P0.x, K.y - P0.y), ev.tier) })
                 }
                 // #1690: chain chirp climbs with the link count; x3 adds a high
                 // bell on top of the sweep — the same law the GP renderer rings
@@ -923,16 +936,43 @@ export default function CometDriftHD() {
                         // the sky-band readout names it (the twin's law).
                         linkCensR++
                         rLinkAt = g.tick; rLinkN = ev.n; rLinkWho = ev.who
+                        // #8572: ...and the field hears it too — the same
+                        // chirp shape, attenuated by the proximity law.
+                        const K = rivalOf(ev)
+                        if (K) distant.push({ kind: 'link', n: ev.n, fx: rivalVoiceFx(Math.hypot(K.x - P0.x, K.y - P0.y), 0.085) })
                     }
                 }
                 if (ev.e === 'spin' && ev.who === 'PLAYER') { audioController.playNoise(0.35, 0.18); audioController.duckMusic(0.35, 0.6); shake = 16; rumble(300, 1) }
                 if (ev.e === 'bump' && ev.who === 'COMET') { audioController.playNoise(0.12, 0.15); audioController.duckMusic(0.5, 0.35); shake = 7; rumble(100, 0.4) }
+                // #8572: a rival-vs-rival scrape is a distant thud, not silence —
+                // the field's contact still reads through the engine bed.
+                if (ev.e === 'bump' && ev.who !== 'COMET') {
+                    const K = rivalOf(ev)
+                    if (K) distant.push({ kind: 'bump', fx: rivalVoiceFx(Math.hypot(K.x - P0.x, K.y - P0.y), 0.15) })
+                }
                 if (ev.e === 'lap' && ev.who === 'COMET') { audioController.playTone(880, 0.1, 'square', 0.12); audioController.playTone(1320, 0.1, 'square', 0.08) }
+                // #8572: a rival crossing the line gets a quieter blip — the
+                // race ledger is the field's, not just the player's.
+                if (ev.e === 'lap' && ev.who !== 'COMET') {
+                    const K = rivalOf(ev)
+                    if (K) distant.push({ kind: 'lap', fx: rivalVoiceFx(Math.hypot(K.x - P0.x, K.y - P0.y), 0.12) })
+                }
                 // #7927: the lesson moment wears its own voice — a falling
                 // double-blip the sand itself never makes (the crash already
                 // bumps and spins); the law's words ride the panel below.
                 if (ev.e === 'zigHint' && ev.who === 'COMET') { audioController.playTone(560, 0.09, 'square', 0.1); audioController.playTone(420, 0.12, 'square', 0.09, 0.1) }
                 if (ev.e === 'end') { if (ev.place === 1) audioController.playFanfare(); else audioController.playDeath() }
+            }
+            // #8572: nearest two rival voices only (the twin's stacking cap,
+            // #440 item 5) — a six-wide scrape never becomes a wall of noise.
+            distant.sort((a, b) => b.fx.vol - a.fx.vol)
+            for (const d of distant.slice(0, 2)) {
+                if (d.fx.vol < 0.004) break
+                const timbre = d.fx.far ? 'triangle' : 'square'
+                if (d.kind === 'boost') audioController.playSweep(d.fx.lo, d.fx.hi, d.fx.dur, timbre, d.fx.vol)
+                else if (d.kind === 'link') audioController.playSweep(760 + d.n * 200, 1560 + d.n * 300, 0.1 + d.n * 0.03, timbre, d.fx.vol)
+                else if (d.kind === 'bump') audioController.playNoise(0.12, d.fx.vol)
+                else audioController.playTone(880, 0.1, timbre, d.fx.vol)
             }
         }
         const engine = (live) => {
