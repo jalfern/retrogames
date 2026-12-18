@@ -42,40 +42,76 @@ function rim(c, col) {
     return c
 }
 
+// #8576 — the squad's own value language: every chassis mass sits in this dark
+// gunmetal ramp, clearly below the lit studio floor's pool value, so a
+// silhouette reads against the concrete at chase distance instead of merging
+// with it. The per-kind hue survives in the hot accents (eyes, sights, glints,
+// the thrower's moss vest) and in the outline rim; the masses never climb back
+// into the floor's value band.
+export const CHAS = { body: '#1b202b', plate: '#2a3140', limb: '#39424f' }
+
+// the studio's tungsten pool rims every upward face: a 1px warm key light on
+// the top edge of each sprite — the same lamp that carves the stage out of the
+// concrete now reads on the squad too (#8576)
+export const KEY = '#ffcf87'
+
+// 1px warm key light stamped on every opaque pixel whose sky is clear — the
+// overhead pool hitting each droid from above. Runs before rim(): the outline
+// stamps outside the silhouette, the key inside the top edge.
+function key(c, col) {
+    const w = c.width, h = c.height
+    const g = c.getContext('2d')
+    const d = g.getImageData(0, 0, w, h)
+    const a = d.data
+    const n = parseInt(col.slice(1), 16)
+    const [cr, cg, cb] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            const i = y * w + x
+            if (!a[i * 4 + 3]) continue
+            if (y > 0 && a[(i - w) * 4 + 3]) continue
+            a[i * 4] = cr; a[i * 4 + 1] = cg; a[i * 4 + 2] = cb
+        }
+    }
+    g.putImageData(d, 0, 0)
+    return c
+}
+
 // walkcam: a rolling camera-droid on spider legs — a four-phase leg gait
 // (feet stay planted) with a flickering red lens, chrome outline
 function walkcam(f) {
     const [c, g] = sheet(18, 16)
     const L = [[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 1, 2]][f]
-    px(g, 3, 2, 12, 9, '#3b3f52')
-    px(g, 3, 2, 12, 2, '#5a6079')
+    px(g, 3, 2, 12, 9, CHAS.body)
+    px(g, 3, 2, 12, 2, CHAS.plate)
     px(g, 5, 4, 8, 5, '#10141f')
     px(g, 6, 5, 4, 3, f % 2 ? '#ff4f4f' : '#c92020')
     px(g, 11, 5, 2, 2, '#5dc8ff')
-    px(g, 2, 11 + L[0], 2, 5 - L[0], '#8d99b5')
-    px(g, 8, 11 + L[1], 2, 5 - L[1], '#8d99b5')
-    px(g, 14, 11 + L[2], 2, 5 - L[2], '#8d99b5')
+    px(g, 2, 11 + L[0], 2, 5 - L[0], CHAS.limb)
+    px(g, 8, 11 + L[1], 2, 5 - L[1], CHAS.limb)
+    px(g, 14, 11 + L[2], 2, 5 - L[2], CHAS.limb)
     px(g, 1, 14, 3, 2, '#2b2f3d'); px(g, 7, 15, 3, 1, '#2b2f3d'); px(g, 14, 14, 3, 2, '#2b2f3d')
-    return rim(c, OUTLINE.walkcam)
+    return rim(key(c, KEY), OUTLINE.walkcam)
 }
 
 // runner: a sprinting contestant-hunter — a DARK skull helmet (never the
-// contestant's white head), red jersey, four-frame sprint, red outline
+// contestant's white head), dark-crimson jersey at squad value, four-frame
+// sprint, red outline
 function runner(f) {
     const [c, g] = sheet(14, 16)
     px(g, 4, 1, 6, 5, '#20242f')
     px(g, 5, 3, 4, 2, '#10141f')
     px(g, 5, 3, 1, 1, '#ff4f4f'); px(g, 8, 3, 1, 1, '#ff4f4f')
-    px(g, 4, 6, 6, 6, '#d43a3a')
+    px(g, 4, 6, 6, 6, '#8f2730')
     px(g, 4, 6, 6, 1, '#ff7d6d')
     const ARM = [[0, 2], [2, 0], [1, 1], [2, 0]]
     const LEG = [[[0, 1], [1, -1]], [[1, -1], [0, 1]], [[0, 0], [0, 0]], [[1, 0], [0, 0]]]
     const [[lx, ly], [rx, ry]] = LEG[f]
-    px(g, 2, 7 + ARM[f][0], 2, 5, '#e8b04f')
-    px(g, 10, 12 - ARM[f][1], 2, 5, '#e8b04f')
+    px(g, 2, 7 + ARM[f][0], 2, 5, CHAS.limb)
+    px(g, 10, 12 - ARM[f][1], 2, 5, CHAS.limb)
     px(g, 4 + lx, 12 + ly, 3, 4, '#2b3a5c')
     px(g, 8 - rx, 12 + ry, 3, 4, '#2b3a5c')
-    return rim(c, OUTLINE.runner)
+    return rim(key(c, KEY), OUTLINE.runner)
 }
 
 // turret: a deployed tripod gun — a four-frame dish sweep with a blinking
@@ -84,29 +120,29 @@ function runner(f) {
 function turret(f) {
     const [c, g] = sheet(16, 16)
     const DX = [5, 6, 9, 8]
-    px(g, 5, 2, 6, 6, '#5a6079')
+    px(g, 5, 2, 6, 6, CHAS.plate)
     px(g, 6, 4, 4, 2, f % 2 ? '#ffd23f' : '#ff8a3f')
-    px(g, DX[f], 0, 2, 3, '#8d99b5')
-    px(g, 3, 8, 10, 3, '#3b3f52')
-    px(g, 2, 11, 2, 5, '#8d99b5')
-    px(g, 8, 11, 2, 5, '#8d99b5')
-    px(g, 12, 11, 2, 5, '#8d99b5')
-    return rim(c, OUTLINE.turret)
+    px(g, DX[f], 0, 2, 3, CHAS.limb)
+    px(g, 3, 8, 10, 3, CHAS.body)
+    px(g, 2, 11, 2, 5, CHAS.limb)
+    px(g, 8, 11, 2, 5, CHAS.limb)
+    px(g, 12, 11, 2, 5, CHAS.limb)
+    return rim(key(c, KEY), OUTLINE.turret)
 }
 
 // thrower: a hunched grenade lobber — the grenade arm winds up through the
-// four frames (highest on frame 2), green vest, green outline
+// four frames (highest on frame 2), dark-moss vest, green outline
 function thrower(f) {
     const [c, g] = sheet(16, 16)
     const ARM = [3, 2, 0, 1]
-    px(g, 4, 2, 8, 6, '#4a7d3a')
+    px(g, 4, 2, 8, 6, '#26421e')
     px(g, 5, 3, 6, 2, '#10141f')
     px(g, 6, 3, 1, 1, '#8fff9f'); px(g, 9, 3, 1, 1, '#8fff9f')
-    px(g, 3, 8, 10, 5, '#3a5c2b')
-    px(g, 12, ARM[f], 3, 3, '#9aa5bd')
+    px(g, 3, 8, 10, 5, '#1c3014')
+    px(g, 12, ARM[f], 3, 3, CHAS.limb)
     px(g, 13, ARM[f] - 1, 2, 2, '#ffd23f')
     px(g, 4, 13, 3, 3, '#2b3a1c'); px(g, 9, 13, 3, 3, '#2b3a1c')
-    return rim(c, OUTLINE.thrower)
+    return rim(key(c, KEY), OUTLINE.thrower)
 }
 
 // heavy: a walking tank — a four-frame tread roll (body bob 0/1/2/0 plus the
@@ -114,15 +150,15 @@ function thrower(f) {
 function heavy(f) {
     const [c, g] = sheet(20, 18)
     const b = [0, 1, 2, 0][f]
-    px(g, 5, 2 + b, 10, 4, '#6b7285')
+    px(g, 5, 2 + b, 10, 4, CHAS.plate)
     px(g, 6, 3 + b, 8, 2, '#10141f')
     px(g, 7, 3 + b, 2, 1, '#ff4f4f'); px(g, 11, 3 + b, 2, 1, '#ff4f4f')
-    px(g, 3, 6 + b, 14, 8, '#4a5568')
-    px(g, 3, 6 + b, 14, 1, '#8d99b5')
+    px(g, 3, 6 + b, 14, 8, CHAS.body)
+    px(g, 3, 6 + b, 14, 1, CHAS.limb)
     px(g, 4, 8 + b, 3, 4, '#2b2f3d'); px(g, 13, 8 + b, 3, 4, '#2b2f3d')
-    px(g, 1, 5 + (f % 2), 3, 3, '#8d99b5'); px(g, 16, 5 + (1 - f % 2), 3, 3, '#8d99b5')
+    px(g, 1, 5 + (f % 2), 3, 3, CHAS.limb); px(g, 16, 5 + (1 - f % 2), 3, 3, CHAS.limb)
     px(g, 5, 14, 4, 4, '#20242f'); px(g, 11, 14, 4, 4, '#20242f')
-    return rim(c, OUTLINE.heavy)
+    return rim(key(c, KEY), OUTLINE.heavy)
 }
 
 // boss: THE ANNOUNCER — giant crowned monitor head over a chrome torso,
