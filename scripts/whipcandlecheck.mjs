@@ -3131,6 +3131,14 @@ const run = (gs, inputFn, ticks) => {
     ok('the first vigil candle pays +150 — the clock candles\' own language',
         !gs.apex.candles[0].alive && gs.apex.candles[1].alive && gs.apex.candles[2].alive
         && gs.score === 150, `score ${gs.score}`)
+    // and the payout says where it happened (#8661): the top holds three
+    // candles, so the event must ride the struck one's own coordinates — the
+    // wordless curse-candle {t:'candle'} leaves the dust to land in the wrong
+    // hall, and the wrong words on the banner
+    const apx = gs.events.filter((e) => e.t === 'apexcandle')
+    ok('the vigil payout rides the struck candle\'s coordinates',
+        apx.length === 1 && apx[0].x === gs.apex.candles[0].x && apx[0].y === gs.apex.candles[0].y,
+        `apexcandle events ${JSON.stringify(apx)}`)
     // and the other two — each at its own throw line. The gap between throws
     // clears the 14-tick throw pose (the body locks; the next edge is the
     // next throw)

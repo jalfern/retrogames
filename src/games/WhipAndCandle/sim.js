@@ -1396,7 +1396,10 @@ function hitGorgon(gs, g, dir) {
 function breakApexCandle(gs, c) {
     c.alive = false
     gs.score += APEX_CANDLE_SCORE
-    gs.events.push({ t: 'candle' })
+    // the event rides the candle's own coordinates (clockcandle's law): the
+    // room holds three vigil candles, so no room-level object can say which
+    // one stood where — and the top's candle is economy, not curse (#8661)
+    gs.events.push({ t: 'apexcandle', x: c.x, y: c.y })
     if (!gs.apex.cleared && gs.apex.candles.every((ac) => !ac.alive)) {
         gs.apex.cleared = true
         gs.hearts += APEX_CLEAR_HEARTS
