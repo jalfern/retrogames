@@ -1271,7 +1271,14 @@ const BUILDERS = {
     const belfryFill = new THREE.PointLight(0x8fb4ff, 2.5, 12); belfryFill.position.set(0, 1, 1.5); g.add(belfryFill)
   },
   cabin(g) {
-    const shell = mesh(new THREE.BoxGeometry(6, 3.2, 5), mat(TX.plank, { side: THREE.BackSide }), 0, 1.6, 0, g)
+    // #8774 — the shell's own grain: TX.plank is low-frequency noise meant to
+    // tile at furniture scale; stretched one full UV across a 6×3.2×5 box face
+    // it smeared into orange marble. A clone repeats the grain at wood scale
+    // (the clone shares the canvas; wrap is already RepeatWrapping).
+    const plankWall = TX.plank.clone()
+    plankWall.repeat.set(3, 2)
+    plankWall.needsUpdate = true
+    const shell = mesh(new THREE.BoxGeometry(6, 3.2, 5), mat(plankWall, { side: THREE.BackSide }), 0, 1.6, 0, g)
     shell.userData.noPick = true
     const safe = mesh(new THREE.BoxGeometry(1.6, 1.4, 1), mat(TX.iron, { metalness: 0.6, roughness: 0.35 }), 0, 1.1, -2.1, g)
     safe.userData.spot = 'safe'
@@ -1291,9 +1298,17 @@ const BUILDERS = {
     cflame.userData.flicker = true; cflame.userData.noPick = true
     // #8203 — the workshop's three sources: the candle over the safe, a shelf
     // lamp over the link stones, and a room fill so the planks read as walls.
-    const candleLit = new THREE.PointLight(0xffc070, 9, 18); candleLit.position.set(1.2, 2.2, -2.1); g.add(candleLit)
-    const shelfLit = new THREE.PointLight(0xffd9a0, 5, 12); shelfLit.position.set(-1.6, 2.4, 1.2); g.add(shelfLit)
-    const roomFill = new THREE.PointLight(0xff9a50, 4, 14); roomFill.position.set(0, 2.6, 0); g.add(roomFill)
+    // #8774 — all three were tuned to light the room like a stage: in a 6×3.2×5
+    // box, inverse-square at 1–3 m meant every surface took 1–2.25 from the
+    // candle alone plus the other two, and the whole room blew to one orange
+    // swirl with the link stones unreadable. Each source is now a local pool —
+    // the candle a near flame over the safe, the shelf lamp a faint glow that
+    // lets the stones' own colors read, the fill low enough that the planks
+    // read as planks. The room is dim wood with warm pools, as the look page
+    // promises ("a dusk-lit place with one living mechanism breathing in it").
+    const candleLit = new THREE.PointLight(0xffc98e, 2.0, 8); candleLit.position.set(1.2, 1.9, -1.9); g.add(candleLit)
+    const shelfLit = new THREE.PointLight(0xffe2b8, 2.0, 5.5); shelfLit.position.set(-1.6, 1.85, 1.2); g.add(shelfLit)
+    const roomFill = new THREE.PointLight(0xdb9a60, 0.9, 9); roomFill.position.set(0, 1.7, 0); g.add(roomFill)
   },
   selenitic(g) {
     terrainField(g, TX.selenG, 'selenitic')
