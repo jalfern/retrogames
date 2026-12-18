@@ -2113,6 +2113,17 @@ const SSXGame = () => {
                    start of the session; seat 0's neutral all-rounder is the
                    default, so the unpicked flow is untouched. */
                 <div data-screen="select" className="absolute inset-0 z-20 pointer-events-auto bg-black/70 flex flex-col items-center justify-center gap-2 px-3 font-mono">
+                    {/* #8639 scout (slot a): the select is a one-way door on a
+                        phone — the card tap IS browse + ride (#8046), so the
+                        pick commits the run and the screen carried no other
+                        control. This chip is the cancel the desktop leg gets
+                        from Esc, in the screen's own tile language, on every
+                        platform; same law, back to the title, sim untouched. */}
+                    <button type="button" data-screen-back="1"
+                        onPointerDown={(e) => { e.stopPropagation(); setMode('attract') }}
+                        className="pointer-events-auto absolute left-3 top-14 rounded border border-cyan-300/30 bg-black/60 px-3 py-1.5 text-[10px] tracking-[0.25em] text-cyan-200/80 transition-colors hover:border-cyan-300/60 hover:text-cyan-50">
+                        ← BACK
+                    </button>
                     <div className="text-[10px] tracking-[0.4em] text-cyan-300/80">CHARACTER SELECT</div>
                     <div className="text-2xl font-black tracking-widest text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{ROSTER[selIdx].name}</div>
                     <div className="text-[10px] tracking-[0.3em] text-cyan-200/70">{ROSTER[selIdx].klass}</div>
@@ -2160,8 +2171,13 @@ const SSXGame = () => {
                             )
                         })}
                     </div>
+                    {/* #8639: the hint quotes keys on a device that has none of
+                        them — on touch it teaches the tap law instead (title
+                        screen already adapts its copy the same way). */}
                     <div className="text-[9px] tracking-[0.3em] text-cyan-200/60 mt-1">
-                        ← → BROWSE · SPACE RIDE · ESC BACK{pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}
+                        {TOUCH_PAD
+                            ? `TAP A CARD TO RIDE · TAP ← BACK TO LEAVE${pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}`
+                            : `← → BROWSE · SPACE RIDE · ESC BACK${pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}`}
                     </div>
                 </div>
             )}

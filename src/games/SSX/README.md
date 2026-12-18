@@ -673,6 +673,26 @@ round-trip (prove-red: the podium law's `<= 3` broken → one red, named).
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout (forge slot a, 2026-12-18) — played session: attract, a full desktop
+FREERIDE run (84 s to the line, 15435 pts · 20 tricks · 7 bails) and phone
+portrait 390×844 + landscape 844×390 legs with the pad live — the first scout
+of FREERIDE (#7990), which no lane had played; the written list was spent and
+the picker answered SCOUT SSX:
+
+- **CLOSED (#8639, forge slot a 2026-12-18): the character select was a
+  one-way door on a phone — no touch cancel.** Desktop browses with ← → and
+  escapes with Esc, but a phone's card tap IS browse + ride (#8046), so the
+  pick committed the run and the screen carried no other control: verified on
+  a 390×844 touch leg, the select DOM held exactly the six rider cards and
+  background taps did nothing — a player who tapped the wrong mode chip, or
+  changed their mind about the rider, was committed to a ride they could not
+  decline, the only exit finishing it. The fix is a BACK chip in the screen's
+  own tile language (black glass, cyan border, mono), on every platform,
+  wired to the same law as Esc (back to the title, sim untouched), and the
+  hint line now teaches the tap law on touch instead of quoting keys the
+  phone does not have. Proven on both legs — phone tap-back, desktop Esc and
+  desktop click-back all land on the title; `ssxcheck` and `ssxplay` green.
+
 ### Scout #8607 (QA studio, 2026-12-18) — played session: attract, SHOWOFF
 leg on the dusk basin driven through the crystal corridor, DOM probes of the
 air tag, phone portrait/landscape legs with the pad forced on —
