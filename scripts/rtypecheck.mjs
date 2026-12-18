@@ -4647,6 +4647,39 @@ const browser = await launch()
         `tap=${tapped} fly=${padThr.optsFly} docked=${padThr.optsDocked}`)
     await page.setViewportSize({ width: 900, height: 760 })
 
+    // #8732 the card answers itself: the portrait pilot's tap-to-start IS the
+    // answer — the run starts and the card is gone, not covering the field.
+    // The wide-canvas scan rides a 500ms interval, so the card can land late:
+    // law 1 polls an untouched attract face for it, law 2 taps the standing
+    // card down, and law 3 replays the scout's race — a tap that lands BEFORE
+    // the scan finds the canvas — and demands the card never ride the live run.
+    {
+        const ph = await openGame(browser, { url: `${BASE}/r-type`, hook: '__rTest', touch: true, viewport: { width: 390, height: 844 }, wait: 600 })
+        let cardUp = false
+        for (let i = 0; i < 30 && !cardUp; i++) {
+            cardUp = await ph.evaluate(() => !!document.querySelector('[data-nav="rotate-dismiss"]'))
+            if (!cardUp) await ph.waitForTimeout(200)
+        }
+        r.check('#8732 the portrait card stands over the attract face before the first tap', cardUp, `card=${cardUp}`)
+        await ph.touchscreen.tap(195, 420)
+        await ph.waitForTimeout(800)
+        const ans = await ph.evaluate(() => ({ card: !!document.querySelector('[data-nav="rotate-dismiss"]'), screen: window.__rTest.probe().screen }))
+        r.check('#8732 the tap-through answers the card — the run starts and the card is gone, not over the field',
+            ans.card === false && ans.screen === 'play', `card=${ans.card} screen=${ans.screen}`)
+        await ph.close()
+
+        // the scout's own race: the tap beats the scan. The card may not be
+        // born over a live run — five scan cycles after the tap, the field is
+        // the field, nothing over it.
+        const race = await openGame(browser, { url: `${BASE}/r-type`, hook: '__rTest', touch: true, viewport: { width: 390, height: 844 }, wait: 300 })
+        await race.touchscreen.tap(195, 420)
+        await race.waitForTimeout(2500)
+        const raced = await race.evaluate(() => ({ card: !!document.querySelector('[data-nav="rotate-dismiss"]'), screen: window.__rTest.probe().screen }))
+        r.check('#8732 the tap that beats the card\'s scan still answers it — no card rides a live run',
+            raced.card === false && raced.screen === 'play', `card=${raced.card} screen=${raced.screen}`)
+        await race.close()
+    }
+
     const frameA = await page.evaluate(() => window.__game && window.__game.frame())
     r.check('the canvas paints (contract frame is not black-static)', typeof frameA === 'string' && frameA.length > 5000, `frame ${frameA ? frameA.length : 'null'} bytes`)
 
