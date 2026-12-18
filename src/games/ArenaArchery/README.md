@@ -6,6 +6,24 @@ arrow that misses **sticks and becomes terrain** until someone walks over
 and pulls it back out. First to 3 wins; 1 = solo vs the autopilot bot,
 2 = local duel (WASD+F, second touch pad).
 
+## The look (Rule 1 page, #8509 art pass)
+
+- **What the player should remember seeing:** a torch-lit stone duel arena at
+  night where every missed arrow sticks and becomes terrain.
+- **Technique:** pixel sprites and hashed masonry on an internal cell grid
+  (12 px cells), scaled to fit; no 3D, no vector lines.
+- **Palette and light:** night-navy zenith into a maroon horizon; stone is four
+  cool blue-greys; light falls from above (moon, cap-lit ledge lips) while four
+  torch sconces pool warm on the side walls; the two seats carry red and cyan.
+- **The one thing that gets real care:** the stuck-arrow terrain — the flush-stick
+  angle law and owner-coloured fletching, so the board remembers every miss.
+- **What it must not look like:** WHIP & CANDLE (interior candlelit room
+  platformer) and IRONKEEP (first-person raycaster keep) — Arena Archery is an
+  enclosed exterior arena with seat-colour identity and arrow terrain, not rooms
+  or corridors.
+- **Ours:** archers, arenas and names are our own; TowerFall is the feel bar for
+  depth, never a model sheet.
+
 ## The files
 
 | file | contract |
