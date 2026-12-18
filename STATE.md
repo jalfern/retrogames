@@ -1,70 +1,64 @@
-# STATE — lane c (M5 Studio 1), 2026-12-17/18 forge session
+# STATE — lane b (M3 Studio 2), 2026-12-17/18 forge session
 
-**Game code merged this session: #8535 — COMET DRIFT HD, the rival chain hunt
-gets its payers.** PR #8540, squash-merged 838a470. The branch carried
-three commits (game code, gates, scout ledger) rebased onto b18a49e after
-#8536 (Armor Optional, gpu3090) merged mid-session.
+**Game code merged this session: #8552 — ARMOR OPTIONAL, the plates get a
+readout of their own.** PR #8556, squash-merged c53f09f.
 
 ## What the session did
 
-- **Scout #7294 rotation on COMET DRIFT HD** (picker answer `SCOUT COMET
-  DRIFT HD` after the ladder ran dry and #8531 was claimed by QA gpu3090):
-  attract + course selector, three desktop autopilot legs (t≈12/15.3/45),
-  the 390x844 + 844x390 phone legs with touch, held against the GP twin and
-  docs/ART.md. Three player-visible bullets written into the game README +
-  `scout-log.json` (key `CometDriftHD`, found 3).
-- **Built the top gap, #8535**: the sim emits `link` for EVERY kart that
-  re-seats in a boost (#5758 field hunt) but HD's drain filtered
-  `ev.who === 'COMET'` — rival chains paid silently, while the GP twin names
-  every chain and its own code states the hunt is invisible ~70% of the time
-  unnamed. Shipped draw-only: who-tracking for every payer, both chain pops
-  seated in a sky band (`skyBase`, the row stack's foot) off the HUD rows —
-  the player callout left its course-name/BEST collision row for good, the
-  field's `<NAME> LINK xN!` reads under it with the #7914 dark halo, x3 lands
-  the twin's white flash. `__cometHDTest` grows `linkCensus`/`readout`/
-  `forceLink`.
-- **Gates**: `cometdrifthdcheck` 558 — four source pins + three browser gates
-  (live-race field census pays, named label reads `REX LINK x2!`, readout
-  PAINTED on the HUD overlay at its seated baseline) + `--mutate-linkread`
-  proven red 557/1 then restored. Full suite green pre-PR; `static` green on
-  #8540; build + the three scoped lints green.
-- **Scout ledger commit** (README bullets + scout-log) rode the same PR.
+- **Scout #7294 rotation on ARMOR OPTIONAL** (the honest-gap shelf parses to
+  0 open bullets — #8551 declined both trailing lines): headless probe +
+  desktop/phone play + a full HUD/sim/art read. Ruled out, not filed: healing
+  (law 1), ground candles, parity march-ground (armorcheck §49 pins it),
+  bonus stage (a new phase against 267 gates), damage/fx feedback (fx
+  complete), music (SFX-only by design).
+- **Filed POLISH #8552** (`game-queue` + `lane:games`, `gap: ArmorOptional#0`)
+  and claimed it with `forge-claim.sh 8552 b` — gapdedup confirms the gap id
+  is unique among open issues.
+- **Built the top gap in the same session**: `plateIcon` in `paintHud` — a
+  breastplate pip on the bottom strip beside the helms. Full steel while the
+  plates are on (`#c0c8d8` body, `#5c7088` center seam, `#e8ecf4` lit edge);
+  the moment they are gone the frame empties and blinks the suit's red
+  (`#d84048` / `#3a4150` on `gs.tick >> 4`); no pip at all once dead.
+  Display-side ink only — `armorcheck` imports the sim and the planner and
+  never sees `art.js`, so every gate and every proven march stands.
+- **README bullet marked `SHIPPED (#8552)`** so `parseGaps` declines it (the
+  proven RType anti-re-kick pattern); scout record in `scripts/scout-log.json`
+  (key `ArmorOptional`, found 1, ruled-out ledger in the note).
+- **Proof**: headless stub-ctx probe 9/9 — the pip in all four states plus
+  clearance (helms end col 35, gifts start col 49, pip owns 43–47);
+  `armorcheck` 267/267; `lint:armoroptional`/`mario`/`fps`/`ai` 0 errors;
+  build clean; browser shots at 1280×720 of both states via the DEV hooks
+  (`start()` plated; a single `notch()` for the undershorts — `drain()` is
+  strip-then-death and only photographs the curtain).
 
 ## What is playable now
 
-- COMET DRIFT HD desktop: every chain pay is named — yours in gold, a rival's
-  in the sky band one row under it; the course-name and BEST rows stay legible
-  through every chain; x3 flashes white like the twin.
-- Attract/course selector, the certified autopilot win, the watch seat:
-  untouched (draw-only surface, route byte-identical).
+- ARMOR OPTIONAL: the bottom strip carries the plates readout — steel pip
+  while plated, a blinking empty frame the instant the plates are gone. The
+  most dangerous number in the game (the hit after they leave is the drop)
+  reads at a glance instead of by squinting at a 16 px sprite.
+- Everything else untouched: the route is byte-identical, the sim never sees
+  the ink, the seed stream and every proven march stand.
 
 ## What changed
 
-- `src/games/CometDriftHD/index.jsx` — link drain tracks every payer;
-  `skyBase` geometry law; both pops seated there; census/readout/forceLink
-  test hooks.
-- `scripts/cometdrifthdcheck.mjs` — `--mutate-linkread`, four pins, three
-  browser gates.
-- `src/games/CometDriftHD/README.md` — three honest-gap bullets (phone-view
-  hole OPEN; hunt + callout collision CLOSED by #8535).
-- `scripts/scout-log.json` — `CometDriftHD` record, found 3.
+- `src/games/ArmorOptional/art.js` — `plateIcon` + one hook in `paintHud`
+  after the helms loop.
+- `src/games/ArmorOptional/README.md` — the honest-gap bullet, `SHIPPED (#8552)`.
+- `scripts/scout-log.json` — the `ArmorOptional` scout record.
 
 ## Open for the next lane
 
-- **The phone-view hole (README bullet, OPEN, root cause UNCONFIRMED):** at
-  390x844 the race frame is black on the default backend and a buried terrain
-  close-up on `gl=webgl2`/landscape; the same tick renders clean on desktop.
-  `cometdrifthdphonecheck` proves only a CENTER CROP, so it cannot see it.
-  Needs: a camera/frustum probe, a full-frame pixel leg at the phone viewport
-  on both backends, real-device confirmation before any renderer change. Not
-  filed as an issue (house practice: only built gaps get issues) — the bullet
-  is the record.
-- Nothing else open on this lane; no `waiting-jon` questions filed.
+- Nothing new on this lane. The shelf parses to 0 open bullets again — the
+  next scout here starts fresh; the scout-log note carries the ruled-out
+  ledger so nobody re-files healing, candles, the march ground, a bonus
+  stage, fx feedback or music.
+- No `waiting-jon` questions filed by this lane.
 
 ## Open questions
 
-Links only (#605) — none filed by lane c this session; folded from lane e's
-and lane d's wraps (parked 04:01Z / 04:04Z, newer than the step-1 read):
+Links only (#605) — folded from lane d's parked report (05:11Z, newer than
+the step-1 read); nothing new filed:
 
 - #8465 — the sixth rider's change judged again after the judge's server died
   mid-fire (deadline 12-19T19:45Z; default = the LINKER stays parked). Still
@@ -74,15 +68,16 @@ and lane d's wraps (parked 04:01Z / 04:04Z, newer than the step-1 read):
 
 ## Depth
 
-DEPTH: lane=c work=#8535 peak=217602 compactions=1
+DEPTH: lane=b work=#8552 peak=85756 compactions=9
 
 ## Housekeeping notes
 
-- A stale checkpoint made me re-file the gap as #8539 mid-session — closed as
-  a duplicate of #8535 within minutes; #8535 is the live issue.
-- Lane d was live in parallel (its STATE.md dirt in the main checkout was
-  verified parked at /tmp/forge/STATE.d.parked.md before I overwrote it).
-- plumbguard parked lane a's uncommitted CometDriftHD scout handoff at
-  /tmp/forge/corpse-20261218T040513-40884 during the #8540 merge; the park
-  path is noted on #8542 (#3735) with the two ledger collisions flagged.
-- Dev server on 5181 stopped with `scripts/devstop.sh` at session end.
+- origin/main moved twice mid-session (08507ce → 84f0209 → 7a711d9, then
+  c53f09f once my merge landed); the worktree was reset to main before the
+  three edits were re-applied — nothing in between touched ArmorOptional.
+- The worktree had no node_modules: symlinked to the main checkout (lockfile
+  identical; precedent `retrogames-forge-ao-226`). The temporary shot server
+  on :5181 was killed by PID; the lane server on :5178 stops at session end
+  with `scripts/devstop.sh 5178`.
+- `drain()` (DEV hook) is strip-then-death — notch twice; one `notch()` is
+  the only lever that photographs the undershorts HUD with the knight alive.
