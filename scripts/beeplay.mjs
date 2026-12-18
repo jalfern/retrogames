@@ -167,12 +167,15 @@ for (let i = 0; i < 520; i++) {
         const k = dyaw > 0 ? 'ArrowLeft' : 'ArrowRight'
         await page.keyboard.down(k); await wait(Math.min(400, 55 + Math.abs(dyaw) * 210)); await page.keyboard.up(k)
     }
-    // #8709: the rock's gecko lashes slow bees under 2.6 m inside 1.9 m of its
-    // rock — a band spanning 2.73–6.53 m from the hive. Drop only inside the
-    // deliver radius (2.6 m), whose nearest point to the rock is 2.03 m: the
-    // documented fast-and-high counterplay, played with real keys (#6961 shape:
-    // when the driver cannot bank, make it the competent player it models).
-    const ty = a.home ? (d > 2.6 ? 3.8 : 1.2) : a.y
+    // #8709: the homing leg plays BOTH documented counters at once. LOW: the
+    // bird only commits a dive above 2.2 m (#6906's own law) — a low bee is
+    // never struck, it just loses interest and repositions on its timer. The
+    // deliver disk needs y < 3, so a low approach DELIVERS ON ENTRY — no
+    // descent, no hover, no boundary tricks. FAST: sprint the aligned legs
+    // (calm headwind tops out at 4.0 vs 6.56 sprint airspeed — headway
+    // everywhere but the short squall peaks, where the gecko's slow-loiterer
+    // rule is the only exposure and a spill now costs the trip, not the life).
+    const ty = a.home ? 1.6 : a.y
     const dy = ty - s.y
     if (Math.abs(dy) > 0.55) {
         const k = dy > 0 ? 'ArrowUp' : 'ArrowDown'
@@ -180,8 +183,11 @@ for (let i = 0; i < 520; i++) {
     }
     // Long aligned legs sprint — the same capability the autopilot gets
     // (dist > 16 && |dyaw| < 0.6). At cruise (~3.75 m/s) the bee cannot make
-    // headway into a squall; at sprint (~6.5 m/s) it can thread a lull.
-    const wantSprint = d > 16 && Math.abs(dyaw) < 0.6
+    // headway into a squall; at sprint (~6.5 m/s) it can thread a lull. The
+    // homing leg sprints every aligned length (#8709): the 13–16 m band below
+    // the old threshold is where cruise stalled against the wind and the day
+    // ran out.
+    const wantSprint = (d > 16 || a.home) && Math.abs(dyaw) < 0.6
     if (wantSprint && !sprintDown) { await page.keyboard.down('KeyR'); sprintDown = true }
     if (!wantSprint && sprintDown) { await page.keyboard.up('KeyR'); sprintDown = false }
     if (!thrustDown) { await page.keyboard.down('Space'); thrustDown = true }
