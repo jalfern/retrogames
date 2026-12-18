@@ -1130,6 +1130,74 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         && Math.abs(wheelBottom + 0.120) < 1e-9
         && br.trucks.length === 2 && br.trucks.every(t => Math.abs(t.pivot.children.find(c => c.geometry && c.geometry.type === 'BoxGeometry').position.x - t.sx * 0.245) < 1e-9)
         && br.deck.children.some(c => c.geometry && c.geometry.type === 'CylinderGeometry' && Math.abs(c.geometry.parameters.radiusTop - 0.055) < 1e-9))
+    // #8592 (goal #7803 item 3, the boards half) — the ladder reads as TWELVE
+    // BOARDS, not one board in twelve colours: every GEAR row carries its own
+    // silhouette, the measured footprints are pairwise distinct, the ground
+    // kiss is invariant per rung, and the paint-watch swaps the built board to
+    // the rung the shop painted — silhouette, brand and spin contract included.
+    // Prove-red: drop the row lookup in syncBoardPaint (or the `g.shape` gate)
+    // and the watch law below goes red — the board stays the street deck.
+    {
+        const geoSpan = (geo) => {
+            const p = geo.attributes.position
+            let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
+            for (let i = 0; i < p.count; i++) {
+                x0 = Math.min(x0, p.getX(i)); x1 = Math.max(x1, p.getX(i))
+                z0 = Math.min(z0, p.getZ(i)); z1 = Math.max(z1, p.getZ(i))
+            }
+            return { len: x1 - x0, wid: z1 - z0 }
+        }
+        const buildRow = (row) => { const r = bRig(); BOARDMOD.buildBoardShape(r, row.shape, true); return r }
+        const spans = SHOP.GEAR.map((row) => geoSpan(buildRow(row).deck.children[0].geometry))
+        const DISTINCT = 0.003   // the tightest pair (plain/panda) differs 4 mm of width — measured, deterministic
+        ok('#8592 the deck ladder is twelve boards — every row carries a shape, the twelve kicks are distinct, and no two measured footprints agree within 3 mm (the chase-cam read is size-on-screen plus shape, #7715)',
+            SHOP.GEAR.every((g) => g.shape && typeof g.shape.len === 'number' && typeof g.shape.halfW === 'number'
+                && typeof g.shape.kick === 'number' && typeof g.shape.graphic === 'string')
+            && new Set(SHOP.GEAR.map((g) => g.shape.kick)).size === 12
+            && new Set(SHOP.GEAR.map((g) => g.shape.graphic)).size === 12
+            && spans.every((a, i) => spans.every((b, j) => i === j || Math.abs(a.len - b.len) + Math.abs(a.wid - b.wid) > DISTINCT)))
+        ok('#8592 the ground kiss is invariant per rung — every shape builds with its own wheel radius and the urethane bottoms at exactly -0.120, the rig\'s ground line (a cruiser\'s fat wheels lift the axle; the deck height never moves under the frozen stance)',
+            SHOP.GEAR.every((row) => {
+                const r = buildRow(row)
+                const bottom = Math.min(...r.wheels.map(w => w.position.y - w.geometry.parameters.radiusTop))
+                return r.wheels.length === 4
+                    && r.wheels.every(w => Math.abs(w.geometry.parameters.radiusTop - row.shape.wheelR) < 1e-9)
+                    && Math.abs(bottom + 0.120) < 1e-9
+            }))
+        // the watch: paint a rung's deck hex, fire syncBoardPaint, the board IS
+        // that rung — nightbus (short, fat-wheeled) then city (long, pointed),
+        // then the ghost's glass hex (no row matches — the shape stays), then a
+        // same-hex fire (no churn). The brand swaps with the silhouette.
+        const wr = bRig()
+        BOARDMOD.buildRealBoard(wr)
+        const streetSpan = geoSpan(wr.deck.children[0].geometry)
+        wr.mats.deck.color.setHex(SHOP.GEAR.find(g => g.id === 'nightbus').deck)
+        BOARDMOD.syncBoardPaint(wr)
+        const busSpan = geoSpan(wr.deck.children[0].geometry)
+        const busBottom = Math.min(...wr.wheels.map(w => w.position.y - w.geometry.parameters.radiusTop))
+        const brandSwap = wr.deck.children.some(c => c.geometry && c.geometry.type === 'BoxGeometry'
+            && Math.abs(c.geometry.parameters.width - 0.07) < 1e-9 && Math.abs(c.geometry.parameters.depth - 0.024) < 1e-9)   // the night bus's lit window
+            && !wr.deck.children.some(c => c.geometry && c.geometry.type === 'CylinderGeometry' && Math.abs(c.geometry.parameters.radiusTop - 0.055) < 1e-9)   // PLAIN's roundel is gone
+        const nMeshes = (() => { let n = 0; wr.deck.traverse((c) => { if (c.isMesh) n++ }); return n })()
+        BOARDMOD.syncBoardPaint(wr)   // same hex — the watch must not churn
+        const churned = (() => { let n = 0; wr.deck.traverse((c) => { if (c.isMesh) n++ }); return n })()
+        wr.mats.deck.color.setHex(0x39d7ff)   // the ghost's glass — no row wears it
+        BOARDMOD.syncBoardPaint(wr)
+        const ghostSpan = geoSpan(wr.deck.children[0].geometry)
+        wr.mats.deck.color.setHex(SHOP.GEAR.find(g => g.id === 'city').deck)
+        BOARDMOD.syncBoardPaint(wr)
+        const citySpan = geoSpan(wr.deck.children[0].geometry)
+        const spinOk = wr.wheels.length === 4 && wr.wheels.every(w => Math.abs(w.rotation.x - Math.PI / 2) < 1e-6)
+            && new Set(wr.wheels.map(w => `${Math.sign(w.position.x)}:${Math.sign(w.position.z)}`)).size === 4
+            && wr.trucks.length === 2
+        ok('#8592 the board wears what the paint says — applyDeck is the rig\'s only state channel, and the deck group reads it back at render time: painting NIGHT BUS swaps the built board to its 0.71 m short-fat silhouette with the window brand (and PLAIN\'s roundel gone), the ghost\'s unmatched glass swaps NOTHING, a same-hex fire does not churn, and painting GRIND CITY lands the 0.84 m pointed nose with the spin contract (rotation.x caps the axle, four sign-diverse wheels, two pivots) intact — the watch retires buffers one fire late, never mid-render',
+            Math.abs(busSpan.len - (0.71 + 0.008)) < 0.006 && Math.abs(busBottom + 0.120) < 1e-9
+            && brandSwap && churned === nMeshes
+            && Math.abs(ghostSpan.len - busSpan.len) < 1e-9
+            && Math.abs(citySpan.len - (0.84 + 0.008)) < 0.006
+            && Math.abs(streetSpan.len - (0.80 + 0.008)) < 0.006
+            && spinOk)
+    }
     // provenance + wiring laws
     const cabSrc = MUT === 'riderskin' ? cab15.replace('attachRider(ghostRig, { ghost: true })', '') : cab15
     const shelfBoy = shelf15.entries.find(e => e.id === 'skater-boy')

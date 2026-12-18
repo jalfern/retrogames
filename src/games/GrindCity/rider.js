@@ -10,6 +10,7 @@
 // The primitive rig stays the fallback until the GLB lands (SSX #548 pattern):
 // until rig.hero is set, art.js poses the boxes exactly as before.
 import * as THREE from 'three'
+import { GEAR } from './shop.js'   // #8592 — the deck group reads the ladder's shapes; the paint-watch couples them to the shop's paint at render time
 
 // #4359 item 5 — two bodies from Mini Skate ride the park: the player keeps
 // the boy, the ghost (the park's own record, the rival on the mini-map) wears
@@ -372,6 +373,18 @@ export function composeHeroTargets(base, C, twist, reach, lead, t, sq = 0, push 
 // a real graphic (roundel + bands, tinted by the shop's paint through
 // mats.art) where a stripe used to be. Shares rig.mats so the shop keeps
 // painting it. BOARD exports the numbers so grindcheck can law them.
+//
+// #8592 (goal #7803 item 3, the boards half) — the deck group is SHAPE-AWARE:
+// every GEAR row in shop.js carries its own silhouette (len/halfW/kick/tip
+// profiles/wheelR/truckX) and its underside brand (`graphic`), so the ladder
+// reads as twelve boards, not one board in twelve colours. The builder takes
+// the row's shape; `thick` and `dished` stay board constants — the rider's
+// stance is poseSkater's frozen territory and the deck top must not move
+// under it. The ground kiss is invariant per rung: wheelY = −0.120 + wheelR,
+// so a cruiser's fat wheels lift the axle and the urethane keeps kissing the
+// concrete. PLAIN's shape IS BOARD — the 'round' tip profile reproduces the
+// original bezier constant for constant, so the #7800 laws measure the same
+// board they always did.
 export const BOARD = {
     len: 0.80, halfW: 0.103, thick: 0.016, dished: 0.008,
     kick: 0.048, kickAt: 0.70,                 // kick rise + where it starts (fraction of half-length)
@@ -380,15 +393,49 @@ export const BOARD = {
     wheelR: 0.028, wheelW: 0.030, wheelY: -0.092,   // bottom = wheelY - wheelR = -0.120
 }
 
-function deckGeometry(len, halfW, thick, { dished = 0, kick = 0, kickAt = 0.70 } = {}) {
+// #8592 — the tip language. Each profile is the bezier's own vocabulary at a
+// rung's tips: tipX how far the first control pulls in from the tip, tipY how
+// wide it sits (× halfW), waist the midship ratio. 'round' IS the #7800
+// popsicle (0.05 / 0.82 / 0.90 — the original constants); square holds its
+// width to a near-flat corner (old-school), point converges hard (directional
+// speed boards), blunt bulges past the waist (cruisers).
+const TIP_PROFILES = {
+    round: { tipX: 0.05, tipY: 0.82, waist: 0.90 },
+    square: { tipX: 0.018, tipY: 0.99, waist: 0.86 },
+    point: { tipX: 0.10, tipY: 0.42, waist: 0.88 },
+    blunt: { tipX: 0.06, tipY: 0.96, waist: 0.94 },
+}
+
+// The row's shape over BOARD's constants — the defaults ARE the street deck,
+// so a shape-less build (grindcheck's one-arg call, the ghost) is #7800's board.
+const resolveShape = (shape) => ({
+    len: shape?.len ?? BOARD.len,
+    halfW: shape?.halfW ?? BOARD.halfW,
+    thick: BOARD.thick,                            // constant — the stance is frozen
+    dished: BOARD.dished,                          // constant — midship concave reads nowhere at chase scale
+    kick: shape?.kick ?? BOARD.kick,
+    kickAt: shape?.kickAt ?? BOARD.kickAt,
+    nose: shape?.nose ?? 'round',
+    tail: shape?.tail ?? 'round',
+    wheelR: shape?.wheelR ?? BOARD.wheelR,
+    truckX: shape?.truckX ?? BOARD.truckX,
+    graphic: shape?.graphic ?? 'roundel',
+})
+
+function deckGeometry(len, halfW, thick, { dished = 0, kick = 0, kickAt = 0.70, nose = 'round', tail = 'round' } = {}) {
     const hl = len / 2
     const s = new THREE.Shape()
-    const tipW = halfW, waist = halfW * 0.9
+    const PN = TIP_PROFILES[nose] || TIP_PROFILES.round
+    const PT = TIP_PROFILES[tail] || TIP_PROFILES.round
+    const wN = halfW * PN.waist, wT = halfW * PT.waist
+    // nose tip → midship (+y side) → tail tip → midship (−y side) → back; the
+    // two halves carry their own tip language, so a point-nose/round-tail deck
+    // is a real shape and not a mirrored sticker
     s.moveTo(hl, 0)
-    s.bezierCurveTo(hl - 0.05, tipW * 0.82, hl * 0.55, waist, 0, waist * 1.02)
-    s.bezierCurveTo(-hl * 0.55, waist, -hl + 0.05, tipW * 0.82, -hl, 0)
-    s.bezierCurveTo(-hl + 0.05, -tipW * 0.82, -hl * 0.55, -waist, 0, -waist * 1.02)
-    s.bezierCurveTo(hl * 0.55, -waist, hl - 0.05, -tipW * 0.82, hl, 0)
+    s.bezierCurveTo(hl - PN.tipX, halfW * PN.tipY, hl * 0.55, wN, 0, wN * 1.02)
+    s.bezierCurveTo(-hl * 0.55, wT, -hl + PT.tipX, halfW * PT.tipY, -hl, 0)
+    s.bezierCurveTo(-hl + PT.tipX, -halfW * PT.tipY, -hl * 0.55, -wT, 0, -wT * 1.02)
+    s.bezierCurveTo(hl * 0.55, -wN, hl - PN.tipX, -halfW * PN.tipY, hl, 0)
     const geo = new THREE.ExtrudeGeometry(s, {
         depth: thick, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 12,
     })
@@ -413,39 +460,147 @@ function deckGeometry(len, halfW, thick, { dished = 0, kick = 0, kickAt = 0.70 }
     return geo
 }
 
+// #8592 — the underside brand at 3D scale: DECK_MARKS' rack language rebuilt
+// as thin code-generated solids on mats.art (the shop paint owns that material
+// — applyDeck tints every piece, glow or white, exactly as #4315 authored).
+// PLAIN keeps #7800's own roundel + bands: the born-wearing board carries no
+// brand mark up top, and the law measures these three pieces. Every coordinate
+// scales with the rung's length, so a cruiser's windows sit on a cruiser.
+function buildUndersideGraphic(kind, B, mats, deck) {
+    if (!mats.art) mats.art = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, emissive: 0x000000 })
+    const gy = -B.thick / 2 - 0.0015
+    const bar = (x, z, len, wid, ry = 0) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.002, wid), mats.art)
+        m.position.set(x, gy, z)
+        m.rotation.y = ry
+        deck.add(m)
+    }
+    const dot = (x, z, r) => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.002, 12), mats.art)
+        m.position.set(x, gy, z)
+        deck.add(m)
+    }
+    const L = B.len
+    switch (kind) {
+        case 'line':      // NEON LINE — the lane itself, plus two ticks off it
+            bar(0, 0, L * 0.78, 0.016)
+            bar(L * 0.28, 0.03, 0.05, 0.01, 0.5)
+            bar(-L * 0.28, -0.03, 0.05, 0.01, 0.5)
+            break
+        case 'grain':     // MAPLE DISTRICT — open grain on both rims
+            bar(0, -0.028, L * 0.70, 0.007)
+            bar(0.02, 0, L * 0.74, 0.007)
+            bar(-0.02, 0.028, L * 0.70, 0.007)
+            break
+        case 'wing':      // CROOKED CANARY — wing + body
+            bar(0.02, 0.024, 0.16, 0.014, -0.5)
+            bar(0.02, -0.024, 0.16, 0.014, 0.5)
+            dot(-0.06, 0, 0.016)
+            break
+        case 'split':     // PANDA PAL — the street-red split, the pair watching
+            bar(0, 0, L * 0.62, 0.016)
+            dot(-0.12, 0.035, 0.014)
+            dot(-0.12, -0.035, 0.014)
+            break
+        case 'hatch':     // FEEBLE GOLD — the grip hatch
+            bar(0.10, 0.02, 0.10, 0.010, 0.7)
+            bar(0.16, 0.02, 0.10, 0.010, 0.7)
+            bar(0.22, 0.02, 0.10, 0.010, 0.7)
+            break
+        case 'hum':       // VIOLET ALLEY — the alley hums, two crosses
+            bar(0.12, 0, 0.09, 0.012)
+            bar(0.12, 0, 0.012, 0.09)
+            bar(-0.10, 0.02, 0.06, 0.009)
+            bar(-0.10, 0.02, 0.009, 0.06)
+            break
+        case 'moon':      // MEGA MIDNIGHT — the quiet plaza's moon + stars
+            dot(0.13, 0, 0.042)
+            dot(-0.08, 0.03, 0.008)
+            dot(-0.14, -0.02, 0.006)
+            break
+        case 'crown':     // THE GAME — the crown: band + three peaks
+            bar(0.11, 0, 0.14, 0.011)
+            bar(0.065, 0.016, 0.05, 0.009, -0.9)
+            bar(0.11, 0, 0.06, 0.009, Math.PI / 2)
+            bar(0.155, -0.016, 0.05, 0.009, 0.9)
+            break
+        case 'roll':      // AFTER CREDITS — three lines climbing the silver
+            bar(0.06, 0, 0.05, 0.010, Math.PI / 2)
+            bar(0.12, 0, 0.08, 0.010, Math.PI / 2)
+            bar(0.18, 0, 0.06, 0.010, Math.PI / 2)
+            break
+        case 'windows':   // NIGHT BUS — lit windows, yellow as its wheels
+            bar(-0.08, 0.03, 0.07, 0.024)
+            bar(0.08, -0.03, 0.07, 0.024)
+            break
+        case 'skyline':   // GRIND CITY — the whole plaza, cyan as its wheels
+            bar(-0.10, -0.02, 0.05, 0.018, Math.PI / 2)
+            bar(0.00, 0.00, 0.09, 0.018, Math.PI / 2)
+            bar(0.10, 0.02, 0.06, 0.018, Math.PI / 2)
+            break
+        case 'roundel':   // PLAIN PLAZA — #7800's own, unchanged (the law measures it)
+        default:
+            dot(0.13, 0, 0.055)
+            bar(-0.17, 0, 0.30, 0.052)
+            bar(-0.30, 0, 0.14, 0.052)
+            break
+    }
+}
+
+// #8592 — free the buffers a previous build retired. NEVER inside the frame
+// that captured them: the renderer holds the geometry reference from
+// projectObject, so a swap retires and the NEXT fire disposes (one frame of
+// lag happens behind the opaque shop overlay — the deck changes there, never
+// mid-run).
+function retireDeckGeo(rig) {
+    for (const g of rig.deckRetire || []) g.dispose()
+    rig.deckRetire = []
+}
+
 export function buildRealBoard(rig) {
-    const { deck, mats } = rig
-    if (!deck || !mats || rig.realBoard) return
+    if (!rig.deck || !rig.mats || rig.realBoard) return
     rig.realBoard = true
+    buildBoardShape(rig, null, true)
+}
+
+// The builder itself — shape (a GEAR row's `shape`, or null for BOARD) in,
+// the whole board out: deck, grip, underside brand, two truck pivots with
+// plates/kingpins/hangers and four wheels that honour the spin contract
+// (rotation.x caps the axle, rotation.y rolls — poseSkater's law, rebuilt per
+// wheel exactly as #4315 authored it). The paint-watch rides the deck mesh:
+// applyDeck (art.js, frozen) repaints mats.deck's colour per equipped rung —
+// that colour is the rig's only state channel — and syncBoardPaint reads it
+// back at render time, so the board the player rides IS the board the shop
+// sells, silhouette and graphics included.
+export function buildBoardShape(rig, shape, first) {
+    const { deck, mats } = rig
+    retireDeckGeo(rig)
     while (deck.children.length) {
         const c = deck.children.pop()
-        if (c.geometry) c.geometry.dispose()
+        c.traverse((o) => {
+            if (!o.geometry) return
+            if (first) o.geometry.dispose()        // nothing has rendered yet — free now
+            else rig.deckRetire.push(o.geometry)   // mid-session swap — retire, free next fire
+        })
     }
     rig.wheels.length = 0
     rig.trucks = []
-    const B = BOARD
-    const deckMesh = new THREE.Mesh(deckGeometry(B.len, B.halfW, B.thick, { dished: B.dished, kick: B.kick, kickAt: B.kickAt }), mats.deck)
+    const B = resolveShape(shape)
+    const wheelY = -0.120 + B.wheelR               // the ground kiss, invariant per rung
+    const deckMesh = new THREE.Mesh(deckGeometry(B.len, B.halfW, B.thick, { dished: B.dished, kick: B.kick, kickAt: B.kickAt, nose: B.nose, tail: B.tail }), mats.deck)
     deckMesh.castShadow = true
     deck.add(deckMesh)
-    // grip slab — sits on the deck's (dished) top and follows the kicks
-    const gripGeo = deckGeometry(B.gripLen, B.gripHalfW, B.gripThick, { kick: B.kick * 0.8, kickAt: B.kickAt })
+    // grip slab — sits on the deck's (dished) top and follows the kicks; the
+    // inset scales with the rung, so a wide board wears a wide grip band
+    const gripGeo = deckGeometry(B.len - 0.06, B.halfW - 0.009, BOARD.gripThick, { kick: B.kick * 0.8, kickAt: B.kickAt, nose: B.nose, tail: B.tail })
     const gpos = gripGeo.attributes.position
-    for (let i2 = 0; i2 < gpos.count; i2++) gpos.setY(i2, gpos.getY(i2) + B.thick / 2 + B.gripThick / 2 + 0.001)
+    for (let i2 = 0; i2 < gpos.count; i2++) gpos.setY(i2, gpos.getY(i2) + B.thick / 2 + BOARD.gripThick / 2 + 0.001)
     gripGeo.computeVertexNormals()
     const gripMesh = new THREE.Mesh(gripGeo, mats.grip)
     deck.add(gripMesh)
-    // underside graphic — a roundel and two bands where a stripe used to be;
-    // the shop's paint tints it through mats.art (applyDeck owns that material)
-    if (!mats.art) mats.art = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, emissive: 0x000000 })
-    const gy = -B.thick / 2 - 0.0015
-    const roundel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.002, 20), mats.art)
-    roundel.position.set(0.13, gy, 0)
-    deck.add(roundel)
-    for (const [bx, bl] of [[-0.17, 0.30], [-0.30, 0.14]]) {
-        const band = new THREE.Mesh(new THREE.BoxGeometry(bl, 0.002, 0.052), mats.art)
-        band.position.set(bx, gy, 0)
-        deck.add(band)
-    }
+    // underside graphic — the rung's brand; the shop's paint tints it through
+    // mats.art (applyDeck owns that material)
+    buildUndersideGraphic(B.graphic, B, mats, deck)
     const wheelGroup = []
     for (const sx of [-1, 1]) {
         // #4956 slice 117: one pivot per truck, parked AT THE DECK ORIGIN.
@@ -468,22 +623,42 @@ export function buildRealBoard(rig) {
         pivot.add(kingpin)
         const hangar = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.185, 10), mats.truck)
         hangar.rotation.x = Math.PI / 2
-        hangar.position.set(sx * B.truckX, B.wheelY, 0)
+        hangar.position.set(sx * B.truckX, wheelY, 0)
         pivot.add(hangar)
         for (const sz of [-1, 1]) {
-            const w = new THREE.Mesh(new THREE.CylinderGeometry(B.wheelR, B.wheelR, B.wheelW, 16), mats.wheel)
+            const w = new THREE.Mesh(new THREE.CylinderGeometry(B.wheelR, B.wheelR, BOARD.wheelW, 16), mats.wheel)
             w.rotation.x = Math.PI / 2                    // spin contract: rotation.y = roll (art.js poseSkater)
-            w.position.set(sx * B.truckX, B.wheelY, sz * B.axleZ)
+            w.position.set(sx * B.truckX, wheelY, sz * BOARD.axleZ)
             w.castShadow = true
             pivot.add(w)
             wheelGroup.push(w)
-            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, B.wheelW + 0.004, 8), mats.truck)
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(B.wheelR * 0.32, B.wheelR * 0.32, BOARD.wheelW + 0.004, 8), mats.truck)
             cap.rotation.x = Math.PI / 2
             cap.position.copy(w.position)
             pivot.add(cap)
         }
     }
     for (const w of wheelGroup) rig.wheels.push(w)
+    // #8592 — the paint-watch: one getHex per frame, a rebuild only when the
+    // rung actually changes. The ghost's glass (0x39d7ff) matches no row and
+    // never swaps; the player's board wears whatever the till painted.
+    deckMesh.onBeforeRender = () => syncBoardPaint(rig)
+    rig.deckPaintHex = mats.deck.color.getHex()
+    rig.deckShape = B
+}
+
+// #8592 — the watch body, exported so grindcheck can drive it in Node: paint
+// a rung's deck hex, fire, and the board must BE that rung — silhouette
+// measured off the built geometry, wheels still kissing the ground line.
+export function syncBoardPaint(rig) {
+    const { deck, mats } = rig
+    if (!deck || !mats || !mats.deck) return
+    retireDeckGeo(rig)                       // last fire's retired buffers — the renderer is done with them
+    const hex = mats.deck.color.getHex()
+    if (hex === rig.deckPaintHex) return
+    const row = GEAR.find((g) => g.deck === hex && g.shape)
+    if (!row) { rig.deckPaintHex = hex; return }   // unknown paint — the shape stays as built
+    buildBoardShape(rig, row.shape, false)
 }
 
 // ── gear that rides the bones ──────────────────────────────────────────────
