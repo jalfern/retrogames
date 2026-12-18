@@ -343,18 +343,62 @@ function buildBackground() {
     return cv
 }
 
+// The Vigil Hall's own stone (#8127 stage 12, the sameness pass): tall narrow
+// gothic panels — the watch-hall's wall was cut for HEIGHT, not for width.
+// Vertical joints run the full course and every fourth column is a lighter
+// quoin strip, so the wall reads as standing stone beside the Gate Hall's
+// warm small brick, the throne's drafted ashlar and the corridor's grid
+// (docs/ART.md Rule 3). The two halls the keeper walks back-to-back through
+// the descent must not read as one room with the lights lowered.
+function paintVigilStone(g) {
+    g.fillStyle = '#171c26'                     // the joint — cold, deep
+    g.fillRect(0, 0, W, GROUND_Y)
+    for (let c = -1; c * 12 < W; c++) {
+        const x = c * 12
+        const quoin = ((c % 4) + 4) % 4 === 0   // the long-and-short rhythm
+        for (let r = -1; r * 22 < GROUND_Y; r++) {
+            const y = r * 22
+            const hsh = brickHash(r, c)
+            g.fillStyle = quoin
+                ? (hsh > 0.5 ? '#3d475c' : '#384154')
+                : hsh > 0.66 ? '#2c3444' : hsh > 0.33 ? '#272e3d' : '#222937'
+            g.fillRect(x + 2, y + 2, 8, 18)
+            g.fillStyle = quoin ? '#465166' : '#313949'   // the cold top light
+            g.fillRect(x + 2, y + 2, 8, 1)
+            g.fillStyle = '#12161f'                     // the joint under-shadow
+            g.fillRect(x + 2, y + 19, 8, 1)
+            if (hsh > 0.94) { g.fillStyle = '#414c62'; g.fillRect(x + 3, y + 9, 3, 1) }  // a chisel mark
+            if (hsh < 0.07) { g.fillStyle = '#161b25'; g.fillRect(x + 4, y + 13, 4, 3) } // a pit in the cut
+        }
+    }
+}
+
 // ── the Vigil Hall (room 1): the gallery, the stair strip, no ledge ────────
 function buildBackground1() {
     const cv = newCanvas()
     const g = cv.getContext('2d')
 
-    paintBricks(g)
+    paintVigilStone(g)
     g.fillStyle = 'rgba(70,100,180,0.08)'   // cold wash — the keep's heart
     g.fillRect(0, 0, W, GROUND_Y)
 
     // windows higher and closer together — this hall is narrower in feel
     archWindow(g, 104, 40, 36, 44, false)
     archWindow(g, 176, 40, 36, 44, true)
+
+    // moon shafts (#8127 stage 12): the Vigil keeps watch by moon, not by
+    // fire — a pale cold shaft falls from each window to the gallery shelf
+    // and pools on its lip. The Gate Hall answers with torch pools; this hall
+    // answers with moon, so the two read apart at a glance (Rule 3).
+    for (const wx of [104, 176]) {
+        const grad = g.createLinearGradient(0, 84, 0, GALLERY.y)
+        grad.addColorStop(0, 'rgba(159,184,216,0.16)')
+        grad.addColorStop(1, 'rgba(159,184,216,0.02)')
+        g.fillStyle = grad
+        g.fillRect(wx + 2, 84, 32, GALLERY.y - 84)
+        g.fillStyle = 'rgba(207,224,238,0.30)'
+        g.fillRect(wx + 2, GALLERY.y - 1, 32, 1)     // the pool's lip on the shelf
+    }
 
     // the door back up to the Gate Hall (left wall, where you arrive)
     paintDoor(g, false)
