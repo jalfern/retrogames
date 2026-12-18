@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, FAR_MASS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -3239,13 +3239,121 @@ function swapStreetProps(entries) {
     })
 }
 
+// ── #8729 — the baked streetscape: the city floor stops being a void ────────
+// One 1024² bake over the ground frame's square (planar UVs in buildCity):
+// sidewalk bands, ring streets and radial avenues with lane paint, seeded lot
+// tones per block and an outer-district band past the far ring. The facade
+// pattern's law: a whole streetscape costs one bake; sun and fog do the rest.
+// Canvas angles mirror world angles (flipY puts canvas row 0 at z=+F), so every
+// world angle a is drawn at −a here.
+function makeCityGroundTexture(F) {
+    const S = 1024
+    const cv = document.createElement('canvas')
+    cv.width = S; cv.height = S
+    const g = cv.getContext('2d')
+    const C = S / 2
+    const K = S / (2 * F)
+    const rad = (v) => v * K         // canvas radius / width of world v
+    const SW = GRID_SIDEWALK
+    const SIDEWALK = '#b6ad9c'
+    const ASPHALT = '#575c64'
+    const PAINT = 'rgba(216,206,172,0.45)'
+    // base: the frame's own warm concrete tone, baked in
+    g.fillStyle = '#a39a8a'
+    g.fillRect(0, 0, S, S)
+    const annulus = (r0, r1, fill) => {
+        g.beginPath()
+        g.arc(C, C, rad(r1), 0, Math.PI * 2)
+        g.arc(C, C, rad(r0), 0, Math.PI * 2, true)
+        g.fillStyle = fill
+        g.fill()
+    }
+    const sector = (r0, r1, a0, a1, fill) => {
+        g.beginPath()
+        g.arc(C, C, rad(r1), -a0, -a1, true)
+        g.arc(C, C, rad(r0), -a1, -a0, false)
+        g.closePath()
+        g.fillStyle = fill
+        g.fill()
+    }
+    // the outer district: a darker band past the far avenue, reaching the
+    // square's corners — the city keeps going past the last ring
+    annulus(GRID_RINGS[GRID_RINGS.length - 1].r + 4, F * 1.5, 'rgba(96,92,84,0.45)')
+    // the shop wall stands on sidewalk: a walk band from the park's edge out
+    annulus(52, 72, SIDEWALK)
+    // blocks: seeded lot tones between the ring streets, one sector per avenue
+    const bands = [72]
+    GRID_RINGS.forEach((s) => bands.push(s.r - s.w / 2 - SW, s.r + s.w / 2 + SW))
+    bands.push(GRID_RINGS[GRID_RINGS.length - 1].r + 4)
+    for (let k = 0; k + 1 < bands.length; k += 2) {
+        const r0 = bands[k], r1 = bands[k + 1]
+        if (r1 - r0 < 1) continue
+        for (let j = 0; j < GRID_AVENUES.length; j++) {
+            const a0 = GRID_AVENUES[j].a + GRID_AVENUES[j].w / 2 + 0.02
+            const nx = GRID_AVENUES[(j + 1) % GRID_AVENUES.length]
+            const a1 = (j + 1 === GRID_AVENUES.length ? nx.a + Math.PI * 2 : nx.a) - nx.w / 2 - 0.02
+            const t = lotTone(k, j)
+            const dr = Math.round((t - 0.5) * 16)
+            sector(r0, r1, a0, a1, `rgb(${163 + dr},${154 + dr},${138 + dr})`)
+            // one faint expansion seam per block, for scale at distance
+            const rm = (r0 + r1) / 2
+            g.beginPath()
+            g.arc(C, C, rad(rm), -a0, -a1, true)
+            g.strokeStyle = 'rgba(60,55,48,0.10)'
+            g.lineWidth = 1
+            g.stroke()
+        }
+    }
+    // ring streets: sidewalk band, asphalt, curbs, dashed centre line
+    GRID_RINGS.forEach((s) => {
+        const hw = s.w / 2
+        annulus(s.r - hw - SW, s.r + hw + SW, SIDEWALK)
+        annulus(s.r - hw, s.r + hw, ASPHALT)
+        g.beginPath(); g.arc(C, C, rad(s.r - hw), 0, Math.PI * 2)
+        g.strokeStyle = 'rgba(40,38,34,0.5)'; g.lineWidth = 1; g.stroke()
+        g.beginPath(); g.arc(C, C, rad(s.r + hw), 0, Math.PI * 2)
+        g.stroke()
+        g.beginPath(); g.arc(C, C, rad(s.r), 0, Math.PI * 2)
+        g.setLineDash([rad(2.2), rad(3.4)])
+        g.strokeStyle = PAINT
+        g.lineWidth = Math.max(1, rad(0.3))
+        g.stroke()
+        g.setLineDash([])
+    })
+    // radial avenues: same layering, run out to the square's edge so the
+    // corners get spokes too (L = the square boundary along the angle)
+    GRID_AVENUES.forEach((v) => {
+        const ca = Math.cos(v.a), sa = Math.sin(v.a)
+        const L = F / Math.max(Math.abs(ca), Math.abs(sa))
+        const x0 = C + rad(72) * ca, y0 = C - rad(72) * sa
+        const x1 = C + rad(L) * ca, y1 = C - rad(L) * sa
+        g.lineCap = 'butt'
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1)
+        g.strokeStyle = SIDEWALK; g.lineWidth = rad(v.w + 2 * SW); g.stroke()
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1)
+        g.strokeStyle = ASPHALT; g.lineWidth = rad(v.w); g.stroke()
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1)
+        g.setLineDash([rad(2.2), rad(3.4)])
+        g.strokeStyle = PAINT
+        g.lineWidth = Math.max(1, rad(0.3))
+        g.stroke()
+        g.setLineDash([])
+    })
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = 8
+    return tex
+}
+
 export function buildCity(scene) {
     const g = new THREE.Group()
     // The ground the city stands on: the park mesh ends at ±52 m, and the sky
     // dome's horizon sits above that line — without a floor, towers and traffic
     // float. A square frame butting exactly onto the park's edge (same plane,
     // shared border line, no overlap to z-fight) carries everything outward.
-    const F = 180, H = 52
+    // #8729 — the frame now reaches the dome's footprint (258, was 180): the
+    // far mass ring and the horizon glow stand on it instead of over a void.
+    const F = 258, H = 52
     const fv = new Float32Array([
         -F, 0, -F, F, 0, -F, F, 0, F, -F, 0, F,   // outer ring (CCW seen from +y)
         -H, 0, -H, H, 0, -H, H, 0, H, -H, 0, H,    // inner ring = the park's edge
@@ -3261,7 +3369,15 @@ export function buildCity(scene) {
     // so their lit material shaded unlit: the black void band under the towers.
     // Normals make the city floor a floor again (every atmosphere fix sits on it).
     fg.computeVertexNormals()
-    const ground = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ color: 0xa39a8a, roughness: 1, side: THREE.DoubleSide }))
+    // #8729 — planar UVs over the frame's square so the baked streetscape
+    // (makeCityGroundTexture) lands on the world it describes
+    const uv = new Float32Array((fv.length / 3) * 2)
+    for (let i = 0; i < fv.length / 3; i++) {
+        uv[i * 2] = (fv[i * 3] + F) / (2 * F)
+        uv[i * 2 + 1] = (fv[i * 3 + 2] + F) / (2 * F)
+    }
+    fg.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+    const ground = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: makeCityGroundTexture(F), roughness: 1, side: THREE.DoubleSide }))
     // #8519 — the city floor is the ground the ring road's side of the street
     // stands on: without receiveShadow every prop and walker out here floated.
     ground.receiveShadow = true
@@ -3770,6 +3886,40 @@ export function buildCity(scene) {
         m.rotation.y = -b.a
         g.add(m)
     })
+    // ── #8729 — the far mass + the horizon glow: the city keeps going ───────
+    // Low boxes past the far ring (on the extended floor) and a warm band at
+    // the dome's horizon line: behind the grind the sightline ends in city
+    // light, not in a cut edge. Unlit and fogged like the far ring; the glow
+    // is light, so it takes no fog of its own.
+    const hazeFar = new THREE.Color(0xb6c0c8)
+    FAR_MASS.forEach((b) => {
+        const d = (b.r - 178) / 73
+        const col = new THREE.Color(0x93a0ab).lerp(hazeFar, Math.min(0.92, 0.45 + d * 0.5 + b.tone * 0.08))
+        const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.dp),
+            new THREE.MeshBasicMaterial({ color: col }))
+        m.position.set(Math.cos(b.a) * b.r, b.h / 2, Math.sin(b.a) * b.r)
+        m.rotation.y = -b.a
+        g.add(m)
+    })
+    {
+        const cv = document.createElement('canvas')
+        cv.width = 8; cv.height = 64
+        const cg = cv.getContext('2d')
+        const gr = cg.createLinearGradient(0, 64, 0, 0)
+        gr.addColorStop(0, 'rgba(232,168,96,0.50)')
+        gr.addColorStop(0.35, 'rgba(226,178,120,0.26)')
+        gr.addColorStop(1, 'rgba(226,178,120,0)')
+        cg.fillStyle = gr
+        cg.fillRect(0, 0, 8, 64)
+        const gtex = new THREE.CanvasTexture(cv)
+        gtex.colorSpace = THREE.SRGBColorSpace
+        const band = new THREE.Mesh(
+            new THREE.CylinderGeometry(256, 256, 26, 64, 1, true),
+            new THREE.MeshBasicMaterial({ map: gtex, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false }))
+        band.position.y = 9
+        band.renderOrder = 2
+        g.add(band)
+    }
     // lamp posts — pole, arm, warm bulb (static; the plaza keeps its own light rig)
     LAMPS.forEach((l) => {
         const base = parkHeight(l.x, l.z)

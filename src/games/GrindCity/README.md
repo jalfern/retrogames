@@ -15066,3 +15066,34 @@ rider never seeded, the grab2 gate never closed. The seed shape rung 3 rides
 quarantine. The phone leg must dismiss #8296's first-run controls sheet first
 (the sheet rides the lobby once on a fresh touch first run — one tap, and the
 tap is App's own skip; the memory law is proved on the leg's second page).
+
+## The floor becomes a city (#8729, squad slice of #7803 — the look lane's spare)
+
+The city floor was one flat tone from the park's edge to the frame's rim: from
+any ledge the surrounds read as boxes on a parking lot, and past the far ring
+the horizon was a bare haze edge. This slice bakes a streetscape onto the
+ground frame and extends the city past the last ring.
+
+**The bake** (`makeCityGroundTexture`, one 1024² canvas — the facade pattern's
+law: a whole streetscape costs one bake): sidewalk bands framing every block,
+four ring streets and twelve radial avenues with curbs and dashed centre
+lines, seeded lot tones per block (`lotTone` in ambience.js — the math stays
+pure there), and a darker outer-district band past the far avenue that reaches
+the square's corners. Planar UVs land the bake on the world it describes.
+Canvas angles mirror world angles (flipY puts canvas row 0 at z=+F): every
+world angle a draws at −a, and radii/widths go through `rad()` while world
+coordinates go through `C + v·K` — the two were one function once, and the
+street shapes drew at the wrong size (a flat base fill was the tell).
+
+**The frame grew**: F 180 → 258, the dome's footprint. The far mass ring
+(`FAR_MASS`, 44 low hazed boxes at r 185–251) and the warm horizon glow band
+stand on it instead of over a void: behind the grind the sightline ends in
+city massing and light, not a cut.
+
+**What a player notices**: above ~25 m the surrounds read as streets and
+blocks, not a parking lot; at run height the sidewalk band and the street
+grid show through the gaps between the shop wall and the towers, and the
+horizon keeps going. Evidence: the flat-run pair-leg plus ledge views
+(overlook / diagonal / top / horizon), before and after, in #8729's
+checkpoint comments. grindcheck stays ALL GREEN — this slice moves no sim
+byte; the visual pair is its own prove-red (the before shots are the void).

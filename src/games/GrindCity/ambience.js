@@ -388,6 +388,43 @@ export const FAR_RING = Array.from({ length: 34 }, (_, i) => {
     }
 })
 
+// ── #8729 — the ground grid: streets and blocks under the surrounds ─────────
+// The city floor was one flat tone from the park's edge outward: from any
+// ledge the surrounds read as boxes on a parking lot. Pure data for the baked
+// streetscape (one canvas, drawn in art.js): ring streets and radial avenues
+// with widths, the sidewalk band that frames every block, and the lot tone per
+// block. Math stays here; pixels stay there.
+export const GRID_RINGS = [
+    { r: 78, w: 3.4 },             // first ring street, past the shop wall
+    { r: 108, w: 4.2 },            // mid ring street
+    { r: 140, w: 4.2 },            // outer ring street
+    { r: 170, w: 5.0 },            // the far avenue, past the tower ring
+]
+export const GRID_AVENUES = Array.from({ length: 12 }, (_, i) => ({
+    a: (i / 12) * Math.PI * 2 + 0.13,
+    w: 3.4 + fr(i, 131) * 2.0,
+}))
+export const GRID_SIDEWALK = 1.5   // the walk band flanking every street
+// Lot tone per block (ring band k, avenue sector j): 0..1, seeds the baked
+// concrete variation so blocks read as parcels, not one slab.
+export const lotTone = (k, j) => fr(k * 41 + j * 7, 139)
+
+// ── #8729 — the far mass: the city keeps going past the far ring ────────────
+// Low hazed boxes past FAR_RING (r 185–251, on the extended floor, inside the
+// dome's 260): ground-level mass so the horizon reads as a city that continues,
+// not a cut edge. Flat boxes, no machinery — depth, not detail.
+export const FAR_MASS = Array.from({ length: 44 }, (_, i) => {
+    const a = (i / 44) * Math.PI * 2 + (fr(i, 141) - 0.5) * 0.25
+    return {
+        a,
+        r: 185 + fr(i, 143) * 66,
+        w: 14 + fr(i, 145) * 22,
+        dp: 10 + fr(i, 147) * 12,
+        h: 5 + Math.pow(fr(i, 149), 1.5) * 17,
+        tone: fr(i, 151),
+    }
+})
+
 // ── #8320 — STANDERS: people AT the line, not only on their rounds ──────────
 // The reference's pedestrians stand as well as walk: leaning on the curb,
 // watching a run, thumb in a pocket. Inside the walls (the walker law's own
