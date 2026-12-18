@@ -5215,6 +5215,7 @@ const GrindCityGame = () => {
                     if (mode === 'recompile') recompile()
                     if (mode === 'pcf') { renderer.shadowMap.type = THREE.PCFShadowMap; recompile() }
                     if (mode === 'basic') { renderer.shadowMap.type = THREE.BasicShadowMap; recompile() }
+                    if (mode === 'vsm') { renderer.shadowMap.type = THREE.VSMShadowMap; sun.shadow.blurSamples = 8; recompile() }
                     if (mode === 'bias') { sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0 }
                     if (mode === 'nomap') { if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null } }
                     if (mode === 'bigbox') {
@@ -5252,7 +5253,207 @@ const GrindCityGame = () => {
                         parkMesh.material = new THREE.MeshStandardMaterial({ map: m.map, bumpMap: m.bumpMap, bumpScale: 0.5, vertexColors: true, roughness: 0.92, metalness: 0.02 })
                         parkMesh.receiveShadow = true
                     }
+                    if (mode === 'program') {
+                        // #8519 — does the receiver's COMPILED program carry the
+                        // shadow sampling uniforms at all? A program compiled
+                        // before shadows existed in lights.state keeps its old
+                        // parameters forever unless needsUpdate lands.
+                        const rep = m => {
+                            const props = renderer.properties.get(m)
+                            const prog = props && props.currentProgram
+                            if (!prog) return { err: 'no program' }
+                            const names = Object.keys(prog.getUniforms().map)
+                            return {
+                                shadowMap: names.filter(n => n.indexOf('ShadowMap') >= 0).length,
+                                shadowMatrix: names.filter(n => n.indexOf('ShadowMatrix') >= 0).length,
+                                envMap: names.some(n => n === 'envMap'),
+                                n: names.length,
+                            }
+                        }
+                        return { park: rep(parkMesh.material), plane: scene.getObjectByName('shadowtest-plane') ? rep(scene.getObjectByName('shadowtest-plane').material) : null }
+                    }
+                    if (mode === 'bigbox2') {
+                        // a slab that covers the WHOLE frame's ground: if shadows
+                        // work anywhere, everything darkens at once — no framing
+                        // doubt left.
+                        const box = new THREE.Mesh(new THREE.BoxGeometry(60, 0.5, 60), new THREE.MeshStandardMaterial({ color: 0x202020 }))
+                        box.castShadow = true
+                        box.position.set(0, 9, 0)
+                        box.name = 'shadowtest-box2'
+                        scene.add(box)
+                    }
+                    if (mode === 'struct') {
+                        // #8519 — the shadow STRUCT's members, live: shadowIntensity
+                        // is what mix(1, shadow, intensity) multiplies by. GL
+                        // defaults an never-uploaded uniform to 0, and
+                        // mix(1, shadow, 0) = 1.0 — every receiver stays lit
+                        // under every shadow type. This reads each member slot's
+                        // address straight from the GL program.
+                        const props = renderer.properties.get(parkMesh.material)
+                        const prog = props && props.currentProgram
+                        if (!prog) return { err: 'no program' }
+                        const slot = prog.getUniforms().map.directionalLightShadows
+                        if (!slot || !slot.map) return { err: 'no struct slot' }
+                        const gl = renderer.getContext()
+                        const out = {}
+                        for (const name of Object.keys(slot.map)) {
+                            const m = slot.map[name]
+                            let live = null
+                            try {
+                                const v = gl.getUniform(prog.program, m.addr)
+                                live = v && v.length ? Array.from(v, x => Math.round(x * 1e4) / 1e4) : v
+                            } catch (e) { live = 'ERR ' + e.message }
+                            out[name] = { cache: m.cache, live }
+                        }
+                        out.value = slot.value ? Object.keys(slot.value) : null
+                        return out
+                    }
+                    if (mode === 'allkeys') {
+                        // #8519 — the whole uniform map + the struct slot's own
+                        // shape: the shadow struct's members (shadowIntensity,
+                        // shadowBias) are what mix() multiplies by; if they are
+                        // missing from the program or never uploaded, the mask
+                        // collapses to 1.0 and every receiver stays lit.
+                        const props = renderer.properties.get(parkMesh.material)
+                        const prog = props && props.currentProgram
+                        if (!prog) return { err: 'no program' }
+                        const map = prog.getUniforms().map
+                        const slot = map.directionalLightShadows
+                        return {
+                            keys: Object.keys(map),
+                            structSlot: slot ? Object.keys(slot) : null,
+                            structDump: slot && slot.members ? Object.keys(slot.members) : null,
+                        }
+                    }
+                    if (mode === 'uniforms') {
+                        // #8519 — the shadow uniforms' live slot state: if
+                        // directionalShadow[0].shadowIntensity was never uploaded,
+                        // the GL uniform sits at its default 0 and mix(1,shadow,0)
+                        // erases every shadow in the frame.
+                        const props = renderer.properties.get(parkMesh.material)
+                        const prog = props && props.currentProgram
+                        if (!prog) return { err: 'no program' }
+                        const map = prog.getUniforms().map
+                        const gl = renderer.getContext()
+                        const out = {}
+                        for (const n of Object.keys(map)) {
+                            if (n.toLowerCase().indexOf('shadow') < 0) continue
+                            const slot = map[n]
+                            const c = slot.cache
+                            const entry = {
+                                type: slot.type,
+                                cache: Array.isArray(c) ? c.length + ' items' : (c && c.isTexture ? 'texture:' + (c.name || '?') : c),
+                            }
+                            // the LIVE GL value: an empty/zero matrix here means
+                            // the upload never ran and the vertex stage computes
+                            // shadowCoord from a zero matrix — NaN — every shadow
+                            // in the frame fails the frustum test and stays lit.
+                            if (slot.addr !== undefined && slot.addr !== null) {
+                                try {
+                                    const v = gl.getUniform(prog.program, slot.addr)
+                                    entry.live = v && v.length
+                                        ? Array.from(v, x => Math.round(x * 1e4) / 1e4)
+                                        : (v && v.isTexture ? 'texture' : v)
+                                } catch (e) { entry.live = 'ERR ' + e.message }
+                            }
+                            out[n] = entry
+                        }
+                        return out
+                    }
                     if (mode === 'nopark') { parkMesh.visible = false }
+                    if (mode === 'mapread') {
+                        // #8519 — "the map has content" as a NUMBER: read the map
+                        // back and unpack with three's own RGBADepthPacking factors
+                        // (packing.glsl.js UnpackFactors4), then sample the pixel
+                        // the shadow matrix puts under the slab (0,9,0) and under
+                        // the park origin. Slab footprint storing the ground's depth
+                        // = the map is right and the SAMPLER is dead; storing
+                        // far/clear = the depth pass writes where the matrix says
+                        // it does not.
+                        const w = sun.shadow.map.width, h = sun.shadow.map.height
+                        const buf = new Uint8Array(w * h * 4)
+                        renderer.readRenderTargetPixels(sun.shadow.map, 0, 0, w, h, buf)
+                        const UF0 = 255 / 256, UF1 = 255 / 256 / 256, UF2 = 255 / 256 / 65536, UF3 = 1 / 16777216
+                        const unpack = i => (buf[i] * UF0 + buf[i + 1] * UF1 + buf[i + 2] * UF2 + buf[i + 3] * UF3) / 255
+                        const m = sun.shadow.matrix.elements
+                        const px = (x, y, z) => {
+                            const sx = m[0] * x + m[4] * y + m[8] * z + m[12]
+                            const sy = m[1] * x + m[5] * y + m[9] * z + m[13]
+                            const sz = m[2] * x + m[6] * y + m[10] * z + m[14]
+                            return [Math.round(sx * w), Math.round(sy * h), Math.round(sz * 1e4) / 1e4]
+                        }
+                        const at = (cx, cy) => {
+                            if (cx < 0 || cy < 0 || cx >= w || cy >= h) return null
+                            const i = (cy * w + cx) * 4
+                            return [Math.round(unpack(i) * 1e4) / 1e4, buf[i], buf[i + 1], buf[i + 2], buf[i + 3]]
+                        }
+                        const slab = px(0, 9.25, 0)
+                        const gnd = px(0, 0, 0)
+                        const out = { size: [w, h], slabPx: slab, slabAt: at(slab[0], slab[1]), gndPx: gnd, gndAt: at(gnd[0], gnd[1]) }
+                        // histogram in 16 bins over [0,1] — where the mass sits
+                        const hist = new Array(16).fill(0)
+                        for (let i = 0; i < buf.length; i += 4) hist[Math.min(15, Math.floor(unpack(i) * 16))]++
+                        out.hist = hist
+                        return out
+                    }
+                    if (mode === 'receiver') {
+                        // #8519 — a fresh FrontSide receiver plane under the slab:
+                        // shadow lands on THIS but not on the park concrete = the
+                        // park mesh's program/material is the dead link; lands on
+                        // neither = the sampling path is dead for every receiver.
+                        const plane = new THREE.Mesh(
+                            new THREE.PlaneGeometry(40, 40),
+                            new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 })
+                        )
+                        plane.rotation.x = -Math.PI / 2
+                        plane.position.set(0, 0.05, 0)
+                        plane.receiveShadow = true
+                        plane.name = 'shadowtest-plane'
+                        scene.add(plane)
+                    }
+                    if (mode === 'draws') {
+                        // #8519 — GL-level bisection. info.render.calls CANNOT see
+                        // the shadow pass: WebGLRenderer r180 runs shadowMap.render()
+                        // (L1606) BEFORE info.reset() (L1612), so the counter always
+                        // reads the main pass alone. Instead wrap the context: count
+                        // draws per bound FBO, and isolate the error source with two
+                        // identical renders — castShadow off vs on. The main pass is
+                        // the same in both, so errOff=0 + errOn!=0 pins the invalid
+                        // call on the shadow pass, and a zero per-FBO delta proves the
+                        // pass issues no draws (FBO bind/reject failure).
+                        const gl = renderer.getContext()
+                        const d = { fbo: {} }
+                        const origDE = gl.drawElements.bind(gl)
+                        const origDA = gl.drawArrays.bind(gl)
+                        const origBF = gl.bindFramebuffer.bind(gl)
+                        let curFBO = null, n = 0
+                        const perFBO = new Map()
+                        const status = new Map()
+                        gl.bindFramebuffer = (t, fb) => { if (t === gl.FRAMEBUFFER) curFBO = fb; return origBF(t, fb) }
+                        const count = () => {
+                            n++
+                            const k = curFBO === null ? 'canvas' : 'fbo' + (curFBO.__tag || (curFBO.__tag = Math.random().toString(36).slice(2, 6)))
+                            perFBO.set(k, (perFBO.get(k) || 0) + 1)
+                            if (curFBO !== null && !status.has(k)) {
+                                status.set(k, gl.checkFramebufferStatus(gl.FRAMEBUFFER))
+                            }
+                        }
+                        gl.drawElements = (...a) => { count(); return origDE(...a) }
+                        gl.drawArrays = (...a) => { count(); return origDA(...a) }
+                        sun.castShadow = false
+                        renderer.render(scene, camera)
+                        d.off = n; d.errOff = gl.getError()
+                        d.offFbo = Object.fromEntries(perFBO); perFBO.clear(); n = 0
+                        sun.castShadow = true
+                        renderer.render(scene, camera)
+                        d.on = n; d.errOn = gl.getError()
+                        d.onFbo = Object.fromEntries(perFBO)
+                        d.fbComplete = Object.fromEntries(status) // 36024 = FRAMEBUFFER_COMPLETE
+                        gl.drawElements = origDE
+                        gl.drawArrays = origDA
+                        gl.bindFramebuffer = origBF
+                        return d
+                    }
                     return window.__grindTest.shadowdiag()
                 },
                 state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, bedG: Math.round(bedGain * 1000) / 1000, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick, lead: raceDelta({ score: sim.score, letters: Object.keys(sim.letters).length }, { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length }).lead, overtake: raceOvertakeN, paceFlip, paceFlipN, ...paceReads() } : null, race: lastRace ? { ...lastRace } : null, flow: { ...flowRead(sim), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGiftKept(flowHolds), kept: flowKeptTier(flowHolds), bonus: flowKeepBonus(flowHolds, flowKeptTier(flowHolds)) }, flowEcho: flowEcho ? { tier: flowEcho.tier, tick0: flowEcho.tick0 } : null }),
