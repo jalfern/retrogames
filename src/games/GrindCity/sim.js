@@ -159,7 +159,14 @@ export const CREST_X1 = -6.0
 export const CREST_SLOPE = 0.30  // m/m — proof of drive into the lip; flatter is a cruise, not a plant
 export const CREST_KEEP = 0.70   // the lip takes less roll than the full wall — the reward for cresting with speed
 const GRIND_LL = 0.6          // latch radius, metres
-const GRIND_DY = 0.42         // latch vertical tolerance
+// #8520/#8648 A — the catch window rides the momentum: 0.42 → 0.52. The faster
+// spot pop throws its apex at 1.19 m over the stair rail's 0.72 top (Jon:
+// "widen the rail's catch window a little so the higher ollie lands back
+// inside it"); 0.52 puts the window top at 1.24 — the apex inside it with the
+// same near-apex margin the old window gave the old pop. Every other rail keeps
+// the symmetric window; the reach never grows sideways (GRIND_LL) or down
+// (only `lip` rails get LIP_DOWN).
+const GRIND_DY = 0.52         // latch vertical tolerance
 // #3941 slice 28 — THE LIP CATCHES: a lip rail (kind 'rail' flagged `lip`) sits
 // a mount-height above the deck it caps, so its top was the hard edge of the
 // apex window — you could only catch it at ollie apex, never by rolling the deck

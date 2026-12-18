@@ -243,8 +243,9 @@ export const RAILS = [
     // replay logs and waiting lines keeps pointing at the same rail. The
     // `spot` flag marks the two rails the SPOT LINE sentence gates on.
     // Heights are set by the latch law, not by aesthetics: tryLatch catches
-    // near the ollie's apex (vy ≤ 0.6, |dy| ≤ 0.42), so a rail sits ~0.4 m
-    // below the apex a moderate roll throws — the plaza rail's own geometry.
+    // near the ollie's apex (vy ≤ 0.6, |dy| ≤ 0.52 — #8648 A widened from
+    // 0.42 so the faster momentum pop lands inside the window), so a rail
+    // sits below the apex a roll throws — the plaza rail's own geometry.
     // `stair` runs diagonally across the pad below the stairs (the plaza
     // entry, mirrored); `ledge` grinds the stair-top lip 0.65 above the deck
     // (flagged `lip` — it catches a rider rolling the ledge deck, #3941 slice 28).

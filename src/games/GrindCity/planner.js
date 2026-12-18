@@ -210,7 +210,7 @@ export const WP_SPIN = WP.slice(0, 4).concat([
 // EAST, away from the 13.5 lip, and the return chord runs x ≈ 15-17 past the
 // stair face (15.5) and the ledge (15.7). Toured lap after lap until the
 // loop's own clock (RUN_TIME) ends the ride. Rails never block the ground (the
-// latch wants dy ≤ 0.42 and the plaza lip stands 0.72 up), so the rail-line
+// latch wants dy ≤ 0.52 (#8648 A) and the plaza lip stands 0.72 up), so the rail-line
 // crossing is plain skate. Five legs, no letters, no speed-hungry face: the
 // ride-out never promises a word the plaza cannot pay. v0–v11 never read this
 // table: the pins and every prior law hold by construction.
@@ -325,7 +325,7 @@ function botInner(st, bot) {
             // x 15.56, z 5.54 — and at heading ≈ -103° the steel's along-share
             // is |along| ≈ 1.46, under the latch's 1.6 floor, so the crossing
             // alone can never bite: the latch wants the rider AIR, vy ≤ 0.6,
-            // inside the bar top's 0.72 ± 0.42 window, AND moving along the
+            // inside the bar top's 0.72 ± 0.52 window (#8648 A), AND moving along the
             // steel). The air has NO steer — the heading only turns through the
             // pop's own airTrick spin (steer·180 at 340°/s ≈ 5.7° per tick, set
             // at the press) — so the gate pops ONE per ride WHERE THE CHORD
@@ -602,10 +602,14 @@ function botInner(st, bot) {
     // first ground tick of the pipe-exit leg once the rail's line (z = 0.8x +
     // 5.2) is 3.2–5.2 m ahead: the ollie's descent crosses the line ~45 ticks
     // later, mid-span and falling INSIDE the latch window (the sim's own
-    // latch: |d| < 0.6 m, |y − 0.72| ≤ 0.42 m, vy ≤ 0.6, along-rail ≥ 1.6).
+    // latch: |d| < 0.6 m, |y − 0.72| ≤ 0.52 m — #8648 A widened from 0.42,
+    // vy ≤ 0.6, along-rail ≥ 1.6).
     // #8520 re-ground: the hotter pipe-exit feed carried the old 1.2–2.6 band
-    // across the line 23 ticks after the pop — at the apex (dy 0.44, out) and
-    // at a perpendicular heading (along −0.17, out). The deeper band pops at
+    // across the line 23 ticks after the pop — at the apex (dy 0.44, out under
+    // the then ±0.42 window; the #8648 widening would carry the apex, but the
+    // perpendicular heading — along −0.17, out of the 1.6 floor — still
+    // rejected) and at a perpendicular heading (along −0.17, out). The deeper
+    // band pops at
     // dl −5.19: the fall crosses at tick 45, y 0.51 (0.21 m of margin either
     // way in the window), along 2.11 — measured latching, seed-invariant
     // byte-identical across 3/5/7/11/42/101/999.
@@ -621,7 +625,9 @@ function botInner(st, bot) {
     // #3941 slice 24 — the SPOT loop's pop onto the `stair` rail. The
     // eastbound loop turns SW at the far plaza; this fires on the last ground
     // ticks of that turn so the ollie's descent meets the rail's line heading
-    // SW — the sim's own latch (|d| ≤ 0.6 m, |y − 0.72| ≤ 0.42 m, vy ≤ 0.6,
+    // SW — the sim's own latch (|d| ≤ 0.6 m, |y − 0.72| ≤ 0.52 m — #8648 A
+    // widened from 0.42 so the faster pop's 1.19 m apex lands inside;
+    // vy ≤ 0.6,
     // along-rail ≥ 1.6: at ~180° off the rail that is a full-speed
     // Boardslide) — travel −1 then rides back toward the rail's start, and
     // the end pop at (14.8, −0.6) points at 203°: letter A dead ahead. The
