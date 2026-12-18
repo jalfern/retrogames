@@ -6,7 +6,7 @@
     "mini",
     "b"
   ],
-  "criticStrictness": "medium",
+  "criticStrictness": "low",
   "replanHours": 4,
   "referencePull": false,
   "critic": "e"
