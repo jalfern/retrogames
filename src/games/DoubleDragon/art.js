@@ -2319,6 +2319,21 @@ export const STAGE_TAG = {
 }
 export const stageTag = (stage) => STAGE_TAG[stage] || STAGE_TAG[1]
 
+// #8513: the hand law lives in one place — every holdable weapon names itself
+// and wears its own ink (#2819 item 5: steel white, leather brown, wood gold;
+// the club is wood, the stone grey, the powder fuse-red, the carton cardboard).
+// makeTable gives each chapter one signature weapon and rollWeaponDrop the
+// street trio; ddragoncheck derives the kind list from the sim and demands a
+// label + ink for every one, so the STICK fallback stays a safety net only.
+export const WEAPON_LABEL = {
+    stick: 'STICK', knife: 'KNIFE', whip: 'WHIP',
+    bat: 'BAT', rock: 'ROCK', dynamite: 'DYNAMITE', carton: 'CARTON',
+}
+export const WEAPON_INK = {
+    stick: '#e8c87a', knife: '#e8ecf2', whip: '#b07840',
+    bat: '#e8c87a', rock: '#b8bcc4', dynamite: '#e05548', carton: '#c8a068',
+}
+
 export function drawHud(ctx, gs, playing = true, p2wake = false) {
     ctx.fillStyle = 'rgba(4,6,14,0.72)'
     ctx.fillRect(0, 0, W, 17)
@@ -2381,11 +2396,8 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
             ctx.fillRect(254 + i * 10 + 2, 5, 4, 3)
         }
     }
-    const WL = { stick: 'STICK', knife: 'KNIFE', whip: 'WHIP' }
-    // #2819 item 5: the cabinet tints the weapon label per type — steel white,
-    // leather brown, wood gold — so the HUD reads the hand at a glance
-    const WC = { stick: '#e8c87a', knife: '#e8ecf2', whip: '#b07840' }
-    if (gs.billy.weapon) label(ctx, WL[gs.billy.weapon] || 'STICK', 78, 11, WC[gs.billy.weapon] || '#e8c87a', 1)
+    // #8513: the hand law — the table lives above; STICK is a safety net, not a label
+    if (gs.billy.weapon) label(ctx, WEAPON_LABEL[gs.billy.weapon] || 'STICK', 78, 11, WEAPON_INK[gs.billy.weapon] || '#e8c87a', 1)
     // #2810 item 6: wave ticks where the cabinet shows the stage number — the
     // current wave blinks before it starts, fills gold once it is live/cleared.
     // #7354: the street carries four waves now (the champion closes it); the

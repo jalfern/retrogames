@@ -47,7 +47,7 @@ import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
 import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, TIP, continueRun, makeTable, WEAPON_HASH, bedFor, CLOSERS, loopSpeedMul } from '../src/games/DoubleDragon/sim.js'
-import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT, drawBilly } from '../src/games/DoubleDragon/art.js'
+import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT, drawBilly, WEAPON_LABEL, WEAPON_INK } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -1251,6 +1251,15 @@ const paintFighter = (state) => ({
     const artSrcPaint = readFileSync(new URL('../src/games/DoubleDragon/art.js', import.meta.url), 'utf8')
     r.check('#8511: the prop/bat tables come from the sim — no bare CFG.propHoist/propThrow/propKick/bat read off a local shadow',
         !/\bCFG\.(propHoist|propThrow|propKick|bat)\b/.test(artSrcPaint.replace(/SIMCFG\./g, '')), 'source pinned')
+}
+
+{ // #8513: the HUD reads the hand — every holdable weapon names itself
+    // the kind list is derived from the SIM's own tables: makeTable's four
+    // signature weapons (one per chapter) plus the street drop trio
+    const kinds = [...new Set([1, 2, 3, 4].flatMap((s) => makeTable(s).map((t) => t.kind)).concat(['stick', 'knife', 'whip']))]
+    const unnamed = kinds.filter((k) => !WEAPON_LABEL[k] || !WEAPON_INK[k])
+    r.check('#8513: the HUD reads the hand — every holdable weapon (makeTable\'s rock, powder, carton and club included) carries its own label and ink, no STICK fallback',
+        unnamed.length === 0, unnamed.join(',') || `all ${kinds.length} kinds named: ${kinds.map((k) => WEAPON_LABEL[k]).join('/')}`)
 }
 
 { // S3 casters: telegraphed steel — aim before the blade, lethal ON the lane
@@ -4365,6 +4374,23 @@ if (MUTANT) {
                     catch {
                         return 'HARM NAMED: the prop table is read off the pose-timing local again — the hoist art throws on every carry frame, and the HUD and the fighter blank out mid-heave while the sim keeps stepping under the dead paint'
                     }
+                },
+            },
+            {
+                // #8513: the HUD misreads the hand again — the four signature
+                // weapons lose their names and fall back to STICK. The check
+                // derives the kind list from the sim's own makeTable, so the
+                // plant is a plain data removal on the label table.
+                name: 'label-drop',
+                anchor: "    bat: 'BAT', rock: 'ROCK', dynamite: 'DYNAMITE', carton: 'CARTON',",
+                plant: '    // MUTANT(label-drop): the signature weapons unnamed',
+                harm: async () => {
+                    const m = await import(`../src/games/DoubleDragon/art.js?mutant=label-drop${Date.now()}`)
+                    const kinds = [...new Set([1, 2, 3, 4].flatMap((s) => makeTable(s).map((t) => t.kind)).concat(['stick', 'knife', 'whip']))]
+                    const unnamed = kinds.filter((k) => !m.WEAPON_LABEL[k] || !m.WEAPON_INK[k])
+                    return unnamed.length > 0
+                        ? `HARM NAMED: the HUD reads the hand wrong on ${unnamed.join(', ')} — the club announces itself as STICK in the stick's wood-gold, inverting #2819's at-a-glance law on the four weapons the later chapters are built around`
+                        : null
                 },
             },
             {
