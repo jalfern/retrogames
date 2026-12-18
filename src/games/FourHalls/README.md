@@ -5,6 +5,25 @@ Atari's 1985 cabinet is top-down, so issue #276 renamed this one: FOUR HALLS
 keeps every rule, maze and the autopilot, and the GAUNTLET name now belongs to
 the overhead build at `/gauntlet`. Route `/four-halls`.
 
+## Look (RETRO, #7548 rule 1)
+
+First-person view of the Atari-era dungeon crawl: a 224×200 raycast canvas
+(DDA, 1px columns) plus a 96px status panel and narrator strip, pixel-scaled
+with `imageSmoothingEnabled = false`. One light source per world — torches
+pour amber pools onto brick — and each of the four worlds carries its own
+wall palette (fire reds, cave ochres…) over the shared navy HUD.
+
+- **Palette:** warm world stone (reds/ambers) over `#07070f` night; panel
+  rules `#2b3348`; text `#e9f7ff` / `#ffd23f` / `#ff5d5d` — one light story
+  per world, one HUD language.
+- **Typography:** bold monospace only, with a 7px legibility floor — never
+  shrink below it; drop the redundant prefix instead, ellipsise as last
+  resort. Glow = 2–3px double draw.
+- **Stroke language:** one pixel language everywhere — 1px walls, 2px sprite
+  pixels, circle lives; no gradients on geometry, grain only (seeded, hashed
+  per cell — no shimmer).
+- **Motion:** torch flicker, warm pools, bobbing pickups, walk bob.
+
 ## What is where
 
 The engine is shared with GAUNTLET and lives in `../Gauntlet/`
