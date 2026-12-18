@@ -14,10 +14,18 @@
 // own sea level: foam exists on the coast only, never on dry ground, never on
 // open water.
 
-import { groundHeight, groundRaw, AGE_GROUND, ISLAND_GROUND, SHORE, shoreRhythm } from './terrain.js'
+import { groundHeight, groundRaw, AGE_GROUND, ISLAND_GROUND, SHORE, shoreRhythm, DOME_WATER } from './terrain.js'
 
 // views items 1+3 sculpted a bed for: foam can only hug a measured coast.
 const HAS_GROUND = (view) => view === 'selenitic' || view === 'selSound' || !!AGE_GROUND[view] || !!ISLAND_GROUND[view]
+
+// #8603 — the Selenitic dome views: a sea sealed inside the dome, not the
+// island's ring. Their shore laws read the DRAWN ground (the carve is the
+// world the player sees) and gate on the rise — ground only speaks to the
+// water where it rises through the plane. The island views keep the raw
+// sculpt: their carves sit dry above the sea, and the raw gate is what keeps
+// a level puzzle bed from reading as a beach.
+const isDome = (view) => DOME_WATER[view] !== undefined
 
 // water: the y the view's sea plane draws at (matches seaPlane calls).
 // colour: multiply-tint over the shared sea texture (r,g,b 0..1). Hue laws the
@@ -203,8 +211,12 @@ export const SWASH_BAND = 0.9
 export function shoreSwash(x, z, view) {
   const v = SEA_VIEWS[view]
   if (!v || v.water === null) return 0
-  const g = groundRaw(x, z, view)
+  // #8603 — the dome's swash lives on the drawn skirt edge that rises through
+  // the plane; the drowned pad (drawn 2 cm under) keeps still. Island views
+  // keep the raw sculpt, byte-identical.
+  const g = isDome(view) ? groundHeight(x, z, view) : groundRaw(x, z, view)
   if (g === null || g === undefined || Number.isNaN(g)) return 0
+  if (isDome(view) && g <= v.water) return 0
   const d = Math.abs(g - v.water)
   if (d >= SWASH_BAND) return 0
   const k = 1 - d / SWASH_BAND
@@ -253,6 +265,18 @@ export function foamAt(x, z, view) {
   if (!v || v.water === null || !HAS_GROUND(view)) return 0
   const g = groundHeight(x, z, view)
   if (g === null || g === undefined || Number.isNaN(g)) return 0
+  if (isDome(view)) {
+    // #8603 — the dome's coast is the drawn skirt rising through the plane,
+    // and only there. The raw sculpt is the whole uncarved dome: its own
+    // waterline sits deep inside the flat carve where nothing is drawn, so
+    // gating on raw put foam on the drowned pad and silenced the true
+    // waterline. The rise gate is the dome's raw gate: ground under the
+    // plane never foams.
+    if (g <= v.water) return 0
+    const d = g - v.water
+    if (d >= FOAM_BAND) return 0
+    return 1 - d / FOAM_BAND
+  }
   // a coast, not a dry pad: the RAW sculpt must meet the water too, so the
   // carve that keeps a puzzle bed level never reads as a beach at sea level
   const raw = groundRaw(x, z, view)

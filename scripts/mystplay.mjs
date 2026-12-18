@@ -319,4 +319,29 @@ r.check('a fresh unpinned save redraws the island', cNew.seed !== 42 && islandMo
   await pp.close()
 }
 
+// #8681 — the frozen-frame law: the island's threshold must breathe. The
+// landing used to be a dead photograph — `amb: 'wind'` played over a frame
+// whose canvas was byte-identical across an 8-second window at every sample.
+// Three samples of the landing's stage, 1.6 s apart: no two may be identical.
+// (Proven able to fail: on the pre-fix frame all three came back byte-equal.)
+{
+  const pb = await openGame(browser, { url: URL, hook: '__mystTest', start: true, viewport: { width: 960, height: 540 } })
+  await pb.evaluate(() => window.__mystTest.goto('landing'))
+  await pb.waitForTimeout(700)
+  const frame = () => pb.evaluate(() => {
+    const c = document.querySelector('canvas[data-myst-stage]')
+    if (!c) return ''
+    const t = document.createElement('canvas'); t.width = 160; t.height = 90
+    const x = t.getContext('2d'); x.drawImage(c, 0, 0, 160, 90)
+    return x.canvas.toDataURL('image/png')
+  })
+  const f1 = await frame()
+  await pb.waitForTimeout(1600)
+  const f2 = await frame()
+  await pb.waitForTimeout(1600)
+  const f3 = await frame()
+  r.check('the landing breathes — no two samples of its frame are byte-identical', !!f1 && !!f2 && !!f3 && f1 !== f2 && f2 !== f3 && f1 !== f3, `lens ${f1.length}/${f2.length}/${f3.length}`)
+  await pb.close()
+}
+
 r.exit(browser)

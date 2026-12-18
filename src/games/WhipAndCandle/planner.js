@@ -509,7 +509,14 @@ function planThrone(gs, inp) {
     // in either. Wrong facing: turn — but only from adx >= 17, where the one
     // walking tick that flips the facing still lands outside the contact
     // law's 13; closer than that, the window is not worth a touch.
-    if (free && impact === null && (b.state === 'emerge' || b.state === 'recover2')) {
+    // The demon beneath the crown (#8629) inverts the vulnerability: every
+    // part tolls, and the volley's RECOVER is a still window of its own —
+    // the same <= 8 beat the king's recoil keeps (8 + 12 = 20: the swing
+    // ends as the stalk begins, and the band's retreat outwalks the demon's
+    // 0.8 close). The emerge window is the demon's too — same table, same
+    // grace, same read.
+    if (free && impact === null &&
+        (b.state === 'emerge' || b.state === 'recover2' || (b.phase === 3 && b.state === 'recover'))) {
         const room = b.state === 'emerge' ? 14 : 8
         if (b.stateT <= room && adx >= 15 && adx <= 34) {
             const f = Math.sign(b.x - p.x) || 1

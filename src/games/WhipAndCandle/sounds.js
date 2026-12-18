@@ -377,6 +377,26 @@ export const SFX = {
         { k: 'tone', f: 1046, d: 0.12, w: 'square', v: 0.06 },
         { k: 'tone', f: 1568, d: 0.2, w: 'square', v: 0.06 },
     ],
+    // the win wash interrupted (#8629): the curse's sigh INVERTING — a
+    // falling sweep under a rising tension, the dispersal that never comes
+    converge: [
+        { k: 'sweep', f0: 900, f1: 160, d: 0.35, w: 'sawtooth', v: 0.06 },
+        { k: 'noise', d: 0.2, v: 0.04 },
+        { k: 'tone', f: 220, d: 0.3, w: 'triangle', v: 0.05 },
+    ],
+    // the demon beneath the crown rises: heavier than the veil's sigh, fire
+    // under it — a rising roar with the room's low body beneath
+    risen: [
+        { k: 'sweep', f0: 120, f1: 640, d: 0.5, w: 'sawtooth', v: 0.08 },
+        { k: 'noise', d: 0.25, v: 0.07 },
+        { k: 'tone', f: 96, d: 0.35, w: 'square', v: 0.08 },
+        { k: 'tone', f: 196, d: 0.2, w: 'triangle', v: 0.05 },
+    ],
+    // the demon's flame leaves: the bolt's zip, rougher — fire's own voice
+    firebolt: [
+        { k: 'sweep', f0: 1100, f1: 340, d: 0.1, w: 'sawtooth', v: 0.06 },
+        { k: 'noise', d: 0.05, v: 0.05 },
+    ],
     // the king crumbles: the whole room settling into dust
     bosscrumble: [
         { k: 'noise', d: 0.3, v: 0.1 },
@@ -398,14 +418,41 @@ export const SFX = {
         { k: 'sweep', f0: 1244.51, f1: 155.56, d: 0.6, w: 'triangle', v: 0.06 },
         { k: 'noise', d: 0.25, v: 0.05 },
     ],
+    // ── the cathedral top (#8629, stage 2) ──
+    // the head takes the lash or the steel: a marble tick under the serpent's
+    // hiss — harder and higher than bone's crack, because the head is stone
+    // that was never alive
+    gorgonhit: [
+        { k: 'tone', f: 880, d: 0.04, w: 'square', v: 0.07 },
+        { k: 'noise', d: 0.04, v: 0.05 },
+        { k: 'sweep', f0: 2400, f1: 900, d: 0.06, w: 'triangle', v: 0.03 },
+    ],
+    // the head comes apart: the crumble of stone under a crack, and the fall —
+    // heavier than bone's crumble, with the curse's sigh leaving it
+    gorgondead: [
+        { k: 'noise', d: 0.14, v: 0.12 },
+        { k: 'tone', f: 420, d: 0.05, w: 'square', v: 0.07 },
+        { k: 'sweep', f0: 380, f1: 60, d: 0.26, w: 'triangle', v: 0.08 },
+        { k: 'sweep', f0: 1200, f1: 300, d: 0.18, w: 'sine', v: 0.03 },
+    ],
+    // the top's vigil is complete: the keep's ammo counted out — the corridor's
+    // rising bone chime crowned by the heart's own octave. The last of what the
+    // keep pays is life itself.
+    apexclear: [
+        { k: 'tone', f: 523, d: 0.07, w: 'triangle', v: 0.08 },
+        { k: 'tone', f: 784, d: 0.07, w: 'triangle', v: 0.08 },
+        { k: 'tone', f: 1047, d: 0.15, w: 'triangle', v: 0.09 },
+        { k: 'tone', f: 1568, d: 0.22, w: 'square', v: 0.05 },
+    ],
 }
 
 // The keep's area law (#8127 stage 7): one bed per space. The halls share
 // the keep's underground loop; the Sovereign's arena gets its own heavy bed
 // and the clock room its own burning one — the original changed music per
-// area, and one loop for five rooms read as flat. Pure data; the shell reads
-// it on `arrive` (and on CONTINUE, which restores the hall you died in).
-// Pinned in whipcandlecheck section 21.
-export const ROOM_BEDS = { 0: 'underground', 1: 'underground', 2: 'throne', 3: 'clocktower', 4: 'underground' }
+// area, and one loop for five rooms read as flat. The cathedral top (#8629
+// stage 2) gets the highest and sparsest: the summit's silence is the goal.
+// Pure data; the shell reads it on `arrive` (and on CONTINUE, which restores
+// the hall you died in). Pinned in whipcandlecheck section 21.
+export const ROOM_BEDS = { 0: 'underground', 1: 'underground', 2: 'throne', 3: 'clocktower', 4: 'underground', 5: 'summit' }
 
 export const SFX_IDS = Object.keys(SFX)

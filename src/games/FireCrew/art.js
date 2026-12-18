@@ -54,14 +54,31 @@ export function makeBackdrop() {
             g.fillRect(px + T - 1, py, 1, T)
             if (hash(x, y, 3) < 0.3) { g.fillStyle = '#66492c'; g.fillRect(px + 2, py + 3, T - 4, 3) } // knot board
         } else if (tile === FUEL) {
-            g.fillStyle = n < 0.5 ? '#463222' : '#4e3927'
-            g.fillRect(px, py, T, T)
-            g.fillStyle = '#6b4a26' // crate
-            g.fillRect(px + 2, py + 2, T - 4, T - 4)
-            g.fillStyle = '#523a1e'
-            g.fillRect(px + 2, py + 7, T - 4, 2)
-            g.fillStyle = '#805a30'
-            g.fillRect(px + 3, py + 3, 2, 2)
+            if (y <= LOFT_Y1) {
+                // Loft decking (#8631 gap 2): cool, dark boards with a seam
+                // every 4px — a different material family from the warm
+                // mottled ground planks below, so the loft/ground split the
+                // information design leans on reads from the floor itself,
+                // not the ladder line alone. Seam deltas ~30 levels survive
+                // the 0.62 darkness cap like the plank seams above (#6646).
+                g.fillStyle = (x + y) % 2 ? '#3d2d1d' : '#43321f'
+                g.fillRect(px, py, T, T)
+                g.fillStyle = '#1e140a'
+                g.fillRect(px, py + 3, T, 1)
+                g.fillRect(px, py + 7, T, 1)
+                g.fillRect(px, py + 11, T, 1)
+                g.fillRect(px, py + 15, T, 1)
+                if (hash(x, y, 11) < 0.25) { g.fillStyle = '#57412b'; g.fillRect(px + ((n * 10) | 0), py + 4 + ((hash(x, y, 12) * 3) | 0), 3, 1) } // grain
+            } else {
+                g.fillStyle = n < 0.5 ? '#463222' : '#4e3927'
+                g.fillRect(px, py, T, T)
+                g.fillStyle = '#6b4a26' // crate
+                g.fillRect(px + 2, py + 2, T - 4, T - 4)
+                g.fillStyle = '#523a1e'
+                g.fillRect(px + 2, py + 7, T - 4, 2)
+                g.fillStyle = '#805a30'
+                g.fillRect(px + 3, py + 3, 2, 2)
+            }
         }
     }
     // roof edge + door frame
@@ -135,16 +152,42 @@ export function drawCrew(ctx, f, t) {
     ctx.globalAlpha = 1
 }
 
-export function drawVictim(ctx, v, _t) {
+// Victim life (#8631 gap 4): the found victim is a person, not a sign. Every
+// victim waves on a phase hashed from its tile, so a crowd never waves in
+// unison; the hand jitters three times per side-swap and the head bobs on a
+// slower, off-beat cycle. Heat in or beside the tile (a read-only look at the
+// sim — nothing here writes) panics the wave: both arms up and a one-pixel
+// hop, so a victim by the flame front reads as frightened, not idle.
+export function drawVictim(ctx, v, _t, sim) {
     if (v.state === 'rescued' || v.state === 'lost' || v.state === 'carried' || v.state === 'hidden') return
     const px = v.x * T; const py = v.y * T
-    const wave = Math.floor(v.wave / 10) % 2
+    const ph = (v.x * 7 + v.y * 11) % 60 // per-victim phase, from the tile
+    const wv = (v.wave + ph) % 60
+    const side = Math.floor(wv / 10) % 2 // which arm is up (the old swap, phase-shifted)
+    const jitter = Math.floor(wv / 3) % 2 // the hand tremble — faster than the swap
+    const bob = Math.floor(wv / 14) % 2 // head bobs off the arm beat
+    let heat = 0
+    if (sim) {
+        const i = v.y * W + v.x
+        const c = sim.cell[i]
+        if (c && c.heat > heat) heat = c.heat
+        if (v.x > 0 && v.x < W - 1 && v.y > 0 && v.y < H - 1) {
+            for (const j of [i - 1, i + 1, i - W, i + W]) {
+                const c2 = sim.cell[j]
+                if (c2 && c2.heat > heat) heat = c2.heat
+            }
+        }
+    }
+    const panic = heat > 30
+    const lift = panic && jitter ? -1 : 0 // the panicked hop
+    const y0 = py + lift
     ctx.fillStyle = '#e8dcc8'
-    ctx.fillRect(px + 4, py + 4, 8, 9)
+    ctx.fillRect(px + 4, y0 + 4, 8, 9)
     ctx.fillStyle = '#b8ac98'
-    ctx.fillRect(px + 5, py + 2, 6, 4) // head, hair
-    ctx.fillStyle = '#ffe66b' // waving arm
-    ctx.fillRect(wave ? px + 11 : px + 2, wave ? py - 1 : py + 1, 3, 5)
+    ctx.fillRect(px + 5, y0 + 2 - bob, 6, 4) // head, hair — bobbing
+    ctx.fillStyle = '#ffe66b' // waving arm(s)
+    ctx.fillRect(side ? px + 11 : px + 2, (side ? y0 - 1 : y0 + 1) - jitter, 3, 5)
+    if (panic) ctx.fillRect(side ? px + 2 : px + 11, y0 - 2 + jitter, 3, 5) // both arms up
 }
 
 // --- fire, water, smoke --------------------------------------------------------
@@ -337,15 +380,25 @@ export function drawDarkness(ctx, g) {
 // Warm pools over both the darkness and the smoke plume, so the fire bleeds
 // through the murk it makes. radius 46 so the pool a fire casts on the floor it
 // burns on reads as a flame, not a lamp.
+//
+// Gap #1 of the #8631 art pass: a pool at 0.75 alpha over the core is a veil,
+// not a bleed — it erased the three-tongue silhouette (#5356) underneath and
+// the burning cell read as a lamp blob. The pool is now a floor bleed: near-
+// transparent where the silhouette lives (stop 0), a monotonic warm falloff
+// staining the boards and smoke around the cell, and flickering off the sim
+// tick so the pool breathes with the flames (ART.md bar 2). lightAt() and the
+// darkness cap are untouched — the visibility law never moved.
 
 export function drawFireGlow(ctx, g) {
     for (let i = 0; i < W * H; i++) {
         const c = g.cell[i]
         if (!c || !c.burning) continue
-        const cx = (i % W) * T + 8; const cy = ((i / W) | 0) * T + 8
+        const x = i % W; const y = (i / W) | 0
+        const cx = x * T + 8; const cy = y * T + 8
+        const fl = 0.86 + 0.28 * hash(x, y, (g.tick >> 3) & 1023)
         const grd = ctx.createRadialGradient(cx, cy, 1, cx, cy, 46)
-        grd.addColorStop(0, 'rgba(255,160,55,0.75)')
-        grd.addColorStop(0.4, 'rgba(255,125,35,0.34)')
+        grd.addColorStop(0, `rgba(255,160,55,${(0.26 * fl).toFixed(3)})`)
+        grd.addColorStop(0.45, `rgba(255,125,35,${(0.22 * fl).toFixed(3)})`)
         grd.addColorStop(1, 'rgba(255,110,30,0)')
         ctx.fillStyle = grd
         ctx.beginPath(); ctx.arc(cx, cy, 46, 0, 7); ctx.fill()
@@ -401,17 +454,33 @@ export function drawProps(ctx, g, t) {
     ctx.fillRect(ex - 1.7 * T, ey + 1.1 * T, 8, 6)
     ctx.fillRect(ex + 0.7 * T, ey + 1.1 * T, 8, 6)
     for (let k = 0; k < 3; k++) if (Math.floor(t / 20 + k) % 3) { ctx.fillStyle = '#ff3b30'; ctx.fillRect(ex - T + k * 8, ey - T - 4, 5, 3) } // beacons
+    // #8631 gap 3: the ladder reads as apparatus at every extension. Stowed it
+    // lies as a rung beam over the truck's light bar; raised it is a two-rail
+    // ladder from the first pixel, never a bare seam. Rails and rungs are
+    // fillRects on whole pixels so the plain-Node gate can prove the draw
+    // (#1440 recording-ctx pattern) and the darkness cap keeps them readable.
     const lx = g.ladderX * T + 8
-    ctx.strokeStyle = '#aab4c2'
-    ctx.lineWidth = 3
-    ctx.beginPath(); ctx.moveTo(lx, ey - T)
-    ctx.lineTo(lx, ey - T - g.ladder * (ey - (LOFT_Y1 + 1) * T))
-    ctx.stroke()
-    ctx.lineWidth = 1
-    if (g.ladder > 0.05) {
-        ctx.strokeStyle = '#7e8a99'
-        const top = ey - T - g.ladder * (ey - (LOFT_Y1 + 1) * T)
-        for (let ry = ey - T - 6; ry > top; ry -= 8) { ctx.beginPath(); ctx.moveTo(lx - 3, ry); ctx.lineTo(lx + 3, ry); ctx.stroke() }
+    const baseY = ey - T
+    ctx.fillStyle = '#59616d'
+    ctx.fillRect(lx - 4, baseY, 9, 3) // pivot bracket on the engine nose
+    ctx.fillStyle = '#aab4c2'
+    ctx.fillRect(lx - 1, baseY + 1, 3, 1) // pivot pin
+    if (g.ladder > 0) {
+        const top = baseY - g.ladder * (baseY - (LOFT_Y1 + 1) * T)
+        ctx.fillStyle = '#aab4c2'
+        ctx.fillRect(lx - 3, top, 2, baseY - top) // left rail
+        ctx.fillRect(lx + 2, top, 2, baseY - top) // right rail
+        ctx.fillStyle = '#7e8a99'
+        for (let ry = baseY - 6; ry > top; ry -= 8) ctx.fillRect(lx - 3, ry, 7, 1) // rungs
+    } else {
+        // stowed: beam flat over the light bar, rung ticks, cradle brackets
+        ctx.fillStyle = '#aab4c2'
+        ctx.fillRect(lx - 19, 263, 38, 3)
+        ctx.fillStyle = '#7e8a99'
+        for (let bx = lx - 16; bx < lx + 18; bx += 5) ctx.fillRect(bx, 263, 1, 3)
+        ctx.fillStyle = '#59616d'
+        ctx.fillRect(lx - 19, 263, 2, 12) // cradle brackets down to the truck bed
+        ctx.fillRect(lx + 17, 263, 2, 12)
     }
     // hydrant
     ctx.fillStyle = '#e03a2f'

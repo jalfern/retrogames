@@ -82,13 +82,14 @@ const run = (gs, inputFn, ticks) => {
 {
     // One sitting, three rooms: both halls, then the throne below. The budget
     // is the proof's, not the game's — the clock allows 18000 ticks; the run
-    // wins in ~4200. (The old 3600 predates the throne: it could only ever
-    // see the halls.)
+    // wins in ~5700 (the demon beneath the crown, #8629, added its held
+    // breath and its seven-crown fight to the throne's ledger). (The old 3600
+    // predates the throne: it could only ever see the halls.)
     const gs = makeGame()
     let ticks = 0
     const rooms = new Set([0])
     let descended = 0
-    while (!gs.end && ticks < 6000) {
+    while (!gs.end && ticks < 9000) {
         step(gs, plan(gs))
         for (const e of gs.events) {
             if (e.t === 'arrive') rooms.add(e.room)
@@ -129,6 +130,10 @@ const run = (gs, inputFn, ticks) => {
         `axe ${gs.axe}, thrown ${gs.stats.axes}`)
     // the corridor's law: no plan enters — the ledger stands outside room 4
     ok('the ledger run never sees the corridor', !rooms.has(4), `rooms {${[...rooms]}}`)
+    // the top's law (#8629 stage 2): the planner shuffles the gallery only to
+    // the iron candle and never holds ↑ at the east end — the ledger stands
+    // outside room 5, and the 3850 stands with it
+    ok('the ledger run never sees the top', !rooms.has(5), `rooms {${[...rooms]}}`)
 }
 
 // ------------------------------------------------- 3b. the demo variant shows the room
@@ -553,7 +558,9 @@ const run = (gs, inputFn, ticks) => {
     // fold-aways land on the fixed table, never a coin-flip; the hidden
     // stair needs the iron flame out; the pale light hardens on a beat
     // count; the bolts fly flat where the keeper stood; the lean locks the
-    // dash; the veil becomes the king; the crumble ends the run.
+    // dash; the veil becomes the king; the king's fall converges and the
+    // demon beneath the crown rises (#8629); the demon's fall crumbles and
+    // ends the run.
 
     // ── the crown is the only weak point ──
     {
@@ -744,14 +751,36 @@ const run = (gs, inputFn, ticks) => {
             `phase ${b.phase}, hp ${b.hp}, state ${b.state}`)
     }
 
-    // ── the crumble ends the run ──
+    // ── the king's fall is not the end — the demon beneath the crown (#8629) ──
     {
         const gs = makeGame()
         gs.room = 2
         const b = gs.boss
         b.phase = 2; b.hp = 1; b.state = 'stalk'; b.stateT = 0; b.teleportT = 9999
         hitBoss(gs)
-        ok('the king crumbles', b.state === 'dead' && b.hp === 0, `state ${b.state}, hp ${b.hp}`)
+        ok('the king\'s fall interrupts the win wash — the curse converges, it is not death',
+            b.state === 'converge' && b.hp === 0 && b.phase === 2 && gs.phase === 'play',
+            `state ${b.state}, hp ${b.hp}, phase ${b.phase}, gs ${gs.phase}`)
+        // 47 beats: the curse still gathers. Beat 48: the rise begins.
+        for (let i = 0; i < 47; i++) step(gs, {})
+        ok('the converge holds its 48 beats', b.state === 'converge' && b.stateT === 47,
+            `state ${b.state}, stateT ${b.stateT}`)
+        step(gs, {})
+        ok('and the rise begins — the true form is coming', b.state === 'rise' && b.stateT === 0,
+            `state ${b.state}, stateT ${b.stateT}`)
+        // 55 more beats of rise; beat 56: the demon stands, seven crowns of its own
+        for (let i = 0; i < 55; i++) step(gs, {})
+        ok('the rise holds its 56 beats', b.state === 'rise' && b.phase === 2,
+            `state ${b.state}, phase ${b.phase}`)
+        step(gs, {})
+        ok('the demon stands — the third form, seven crowns',
+            b.phase === 3 && b.hp === 7 && b.state === 'stalk',
+            `phase ${b.phase}, hp ${b.hp}, state ${b.state}`)
+        // and the demon's fall IS the end: the same crumble, the same ending
+        b.hp = 1
+        hitBoss(gs)
+        ok('the demon falls — the crumble begins', b.state === 'dead' && b.hp === 0,
+            `state ${b.state}, hp ${b.hp}`)
         const scoreBefore = gs.score
         for (let i = 0; i < 120 && gs.phase !== 'won'; i++) step(gs, {})
         ok('the crumble ends the run — the throne is won, 2000 to the ledger',
@@ -764,9 +793,14 @@ const run = (gs, inputFn, ticks) => {
         const gs = makeGame()
         gs.room = 2
         const b = gs.boss, p = gs.player
+        // the full sequence to the demon's fall (#8629): the king's fall
+        // converges, the demon rises, the demon's fall is the crumble
         b.phase = 2; b.hp = 1; b.state = 'stalk'; b.stateT = 0; b.teleportT = 9999
         hitBoss(gs)
-        ok('the king crumbles', b.state === 'dead' && b.hp === 0, `state ${b.state}, hp ${b.hp}`)
+        for (let i = 0; i < 104; i++) step(gs, {})
+        b.hp = 1
+        hitBoss(gs)
+        ok('the demon crumbles', b.state === 'dead' && b.hp === 0, `state ${b.state}, hp ${b.hp}`)
         const scoreBefore = gs.score
         // walk out the arch while the crumble runs
         p.x = 24; p.y = 208; p.onGround = true
@@ -2429,11 +2463,12 @@ const run = (gs, inputFn, ticks) => {
 // still be reading the law.
 {
     const rooms = Object.keys(ROOM_BEDS).map(Number).sort((a, b) => a - b)
-    ok('ROOM_BEDS covers the five rooms', rooms.join() === '0,1,2,3,4', rooms.join())
+    ok('ROOM_BEDS covers the six rooms', rooms.join() === '0,1,2,3,4,5', rooms.join())
     ok('the halls keep the underground loop',
         ROOM_BEDS[0] === 'underground' && ROOM_BEDS[1] === 'underground' && ROOM_BEDS[4] === 'underground')
     ok('the throne room has its own bed', ROOM_BEDS[2] === 'throne', ROOM_BEDS[2])
     ok('the clock room has its own bed', ROOM_BEDS[3] === 'clocktower', ROOM_BEDS[3])
+    ok('the cathedral top has its own bed', ROOM_BEDS[5] === 'summit', ROOM_BEDS[5])
     ok('every bed resolves in MUSIC', Object.values(ROOM_BEDS).every((b) => !!MUSIC[b]))
 
     const bedOk = (name, bed, step, lead0, bass0) => {
@@ -2451,10 +2486,23 @@ const run = (gs, inputFn, ticks) => {
     bedOk('clocktower', 'clocktower', 0.12, 64, 40)
     ok('the clock bed never resolves', MUSIC.clocktower.lead[8] === 62 && MUSIC.clocktower.bass[8] === 38,
         `D swing at ${MUSIC.clocktower.lead[8]}/${MUSIC.clocktower.bass[8]}`)
+    bedOk('summit', 'summit', 0.26, 74, 38)
+    ok('the summit bed is the sparsest — more rest than note',
+        MUSIC.summit.lead.filter((m) => m !== 0).length * 2 < MUSIC.summit.lead.length,
+        `${MUSIC.summit.lead.filter((m) => m !== 0).length} notes of 16`)
+    ok('the summit bed walks i–VI–III–VII and never resolves',
+        MUSIC.summit.bass.join() === '38,0,0,0,34,0,0,0,41,0,0,0,36,0,0,0'
+        && MUSIC.summit.lead[14] === 77 && MUSIC.summit.bass[12] === 36,
+        `lead ends ${MUSIC.summit.lead[14]}, bass walks to ${MUSIC.summit.bass[12]}`)
     ok('the throne bed is its own voice',
         MUSIC.throne.step !== MUSIC.underground.step && MUSIC.throne.lead.join() !== MUSIC.underground.lead.join())
     ok('the clock bed is its own voice',
         MUSIC.clocktower.step !== MUSIC.underground.step && MUSIC.clocktower.lead.join() !== MUSIC.underground.lead.join())
+    ok('the summit bed is its own voice',
+        MUSIC.summit.step !== MUSIC.throne.step && MUSIC.summit.step !== MUSIC.clocktower.step
+        && MUSIC.summit.lead.join() !== MUSIC.underground.lead.join()
+        && MUSIC.summit.lead.join() !== MUSIC.throne.lead.join()
+        && MUSIC.summit.lead.join() !== MUSIC.clocktower.lead.join())
 
     const sting = SFX.thronesting
     ok('the throne sting exists', Array.isArray(sting) && sting.length === 4, sting && sting.length)
@@ -2467,6 +2515,7 @@ const run = (gs, inputFn, ticks) => {
     const shell = readFileSync('src/games/WhipAndCandle/index.jsx', 'utf8')
     ok('the shell reads the area law',
         shell.includes('ROOM_BEDS[e.room]') && shell.includes('ROOM_BEDS[gs.room]'))
+    ok('the top announces itself on arrival', shell.includes('THE CATHEDRAL TOP'))
 }
 
 // ---------------------------------------------------------------- 22. the holy water — the knight's second prize, stage 8 of #8127
@@ -2702,6 +2751,470 @@ const run = (gs, inputFn, ticks) => {
     }
 }
 
+// ---------------------------------------------------------------- 23. the demon beneath the crown (#8629, stage 1)
+{
+    // The third form's whole contract, audited beat by beat: the king's fall
+    // interrupts the win wash (converge, never dead); the demon rises on the
+    // room's breath; EVERY part of the demon tolls (the clang law dies with
+    // the king); the fold-away lands on the SAME fixed table; the triple
+    // volley is aimed ONCE — one line, one jump — and only at those who keep
+    // away; the stalk is faster than the king's; the held-breath forms do not
+    // bite. The win proof (section 3) and the deterministic replay (section
+    // 1) carry the rest: the autopilot clears the demon, and the run is the
+    // same run twice.
+
+    // ── the inversion: every part of the demon tolls ──
+    {
+        const gs = makeGame()
+        gs.room = 2
+        const b = gs.boss, p = gs.player
+        b.phase = 3; b.hp = 7; b.state = 'stalk'; b.stateT = 0
+        b.teleportT = 9999; b.volleyCd = 9999; b.dashCd = 9999
+        b.x = 176; b.y = 208
+        p.x = 150; p.y = 208; p.onGround = true; p.facing = 1
+        // the body — not the crown, and not an exposed state: the demon tolls
+        step(gs, { a: true })
+        step(gs, { a: false })
+        let clang = false, toll = false
+        for (let i = 0; i < 14; i++) {
+            step(gs, {})
+            for (const e of gs.events) { if (e.t === 'clang') clang = true; if (e.t === 'hurt') toll = true }
+            gs.events.length = 0
+        }
+        ok('every part of the demon tolls — the body pays in the stalk',
+            toll && !clang && b.hp === 6, `toll ${toll}, clang ${clang}, hp ${b.hp}`)
+        // and the king's hood law is untouched: the veil still rings, it does
+        // not toll — the inversion is the demon's, not the throne's (section
+        // 11 audits the king's law beat by beat; this is the leak check)
+        b.phase = 1; b.hp = 3; b.state = 'stalk'; b.stateT = 0; b.x = 176
+        p.x = 150; p.facing = 1
+        step(gs, { a: true })
+        step(gs, { a: false })
+        let clang2 = false
+        for (let i = 0; i < 14; i++) {
+            step(gs, {})
+            for (const e of gs.events) if (e.t === 'clang') clang2 = true
+            gs.events.length = 0
+        }
+        ok('and the king\'s hood law stands — the veil rings, it does not toll',
+            clang2 && b.hp === 3, `clang ${clang2}, hp ${b.hp}`)
+    }
+
+    // ── the triple volley: aimed once, one line, only at those who keep away ──
+    {
+        const gs = makeGame()
+        gs.room = 2
+        const b = gs.boss, p = gs.player
+        b.phase = 3; b.hp = 7; b.state = 'stalk'; b.stateT = 0
+        b.x = 176; b.y = 208; b.teleportT = 9999; b.volleyCd = 0; b.dashCd = 9999
+        p.x = 40; p.y = 208; p.onGround = true; p.facing = 1   // adx 136 — far away
+        step(gs, {})
+        ok('the demon winds the volley at range', b.state === 'windup' && b.stateT === 0,
+            `state ${b.state}, stateT ${b.stateT}`)
+        // beat 8 aims the line at the keeper's column and fires it
+        for (let i = 0; i < 8; i++) step(gs, {})
+        ok('beat 8 — the volley is aimed at the keeper\'s column',
+            gs.bolts.length === 1 && gs.bolts[0].y === 200 && gs.bolts[0].flame === true,
+            `bolts ${gs.bolts.length}, y ${gs.bolts[0] && gs.bolts[0].y}, flame ${gs.bolts[0] && gs.bolts[0].flame}`)
+        // the keeper takes to the air — beats 13 and 18 must NOT re-aim at
+        // his new height: the volley is aimed once, the line is the line
+        step(gs, { b: true })
+        for (let i = 0; i < 4; i++) step(gs, { b: false })   // beat 13 — flame two, on the old line
+        ok('beat 13 inherits the line — no re-aim at the airborne keeper',
+            gs.bolts.length === 2 && gs.bolts[1].y === 200,
+            `bolts ${gs.bolts.length}, ys ${gs.bolts.map((bo) => bo.y).join(',')}`)
+        for (let i = 0; i < 5; i++) step(gs, { b: false })   // beat 18 — flame three
+        ok('beats 13 and 18 inherit the line — the triple flies ONE line',
+            gs.bolts.length === 3 && gs.bolts.every((bo) => bo.y === 200 && bo.flame === true),
+            `bolts ${gs.bolts.length}, ys ${gs.bolts.map((bo) => bo.y).join(',')}`)
+        ok('and the flame is fire\'s own speed — 3.0, faster than the curse\'s 2.6',
+            gs.bolts.every((bo) => Math.abs(Math.abs(bo.vx) - 3.0) < 1e-9),
+            `vxs ${gs.bolts.map((bo) => bo.vx).join(',')}`)
+        // the windup ends at its 24 beats — the recover follows, and the cd
+        for (let i = 0; i < 6; i++) step(gs, { b: false })
+        ok('the windup ends at its 24 beats — the recover follows',
+            b.state === 'recover' && b.volleyCd === 88,
+            `state ${b.state}, volleyCd ${b.volleyCd}`)
+        // and the close window is the king's law, kept: no volley when the
+        // keeper stands near
+        const g2 = makeGame()
+        g2.room = 2
+        const b2 = g2.boss, p2 = g2.player
+        b2.phase = 3; b2.hp = 7; b2.state = 'stalk'; b2.stateT = 0
+        b2.x = 176; b2.y = 208; b2.teleportT = 9999; b2.volleyCd = 0; b2.dashCd = 9999
+        p2.x = 150; p2.y = 208; p2.onGround = true   // adx 26 — near
+        for (let i = 0; i < 3; i++) step(g2, {})
+        ok('no volley when the keeper stands near — the close window is kept',
+            b2.state === 'stalk' && g2.bolts.length === 0, `state ${b2.state}, bolts ${g2.bolts.length}`)
+    }
+
+    // ── the fold-away lands on the SAME fixed table ──
+    {
+        const gs = makeGame()
+        gs.room = 2
+        const b = gs.boss, p = gs.player
+        p.x = 28   // far from every table place — the measure reads the fold, not the bite
+        b.phase = 3; b.hp = 7; b.state = 'stalk'; b.stateT = 0
+        b.teleportT = 1; b.tpIndex = 0; b.volleyCd = 9999; b.dashCd = 9999
+        b.x = 176; b.y = 208
+        step(gs, {})
+        ok('the demon\'s fold announces itself — the next knee is the next table place',
+            b.state === 'vanish' && b.tpIndex === 1, `state ${b.state}, tpIndex ${b.tpIndex}`)
+        for (let i = 0; i < 18; i++) step(gs, {})
+        ok('the fold lands on the SAME table — 210, the second place',
+            b.state === 'emerge' && b.x === 210, `state ${b.state}, x ${b.x}`)
+    }
+
+    // ── the pace: faster than the king's, and the keeper can still hold his band ──
+    {
+        const gs = makeGame()
+        gs.room = 2
+        const b = gs.boss, p = gs.player
+        b.phase = 3; b.hp = 7; b.state = 'stalk'; b.stateT = 0
+        b.x = 176; b.y = 208; b.teleportT = 9999; b.volleyCd = 9999; b.dashCd = 9999
+        p.x = 40; p.y = 208; p.onGround = true
+        for (let i = 0; i < 10; i++) step(gs, {})
+        ok('the demon\'s stalk is 0.8 a beat — ten beats, eight px',
+            Math.abs(b.x - 168) < 1e-9, `x ${b.x}`)
+        // and the king's is still the slower 0.7 — the demon did not slow the throne
+        b.phase = 2; b.x = 176; b.stateT = 0
+        for (let i = 0; i < 10; i++) step(gs, {})
+        ok('the king\'s stalk is still 0.7 — ten beats, seven px',
+            Math.abs(b.x - 169) < 1e-9, `x ${b.x}`)
+    }
+
+    // ── the held breath: the converge and the rise do not bite ──
+    {
+        const gs = makeGame()
+        gs.room = 2
+        const b = gs.boss, p = gs.player
+        b.phase = 2; b.hp = 0; b.state = 'converge'; b.stateT = 0
+        b.x = 176; b.y = 208; b.teleportT = 9999; b.volleyCd = 9999
+        p.x = 170; p.y = 208; p.onGround = true   // adx 6 — inside the bite band
+        let hits = 0
+        for (let i = 0; i < 10; i++) {
+            step(gs, {})
+            for (const e of gs.events) if (e.t === 'hit') hits++
+            gs.events.length = 0
+        }
+        ok('the converge holds the room\'s breath — no bite at adx 6', hits === 0, `hits ${hits}`)
+        b.state = 'rise'; b.stateT = 0
+        for (let i = 0; i < 10; i++) {
+            step(gs, {})
+            for (const e of gs.events) if (e.t === 'hit') hits++
+            gs.events.length = 0
+        }
+        ok('and the rise holds it too — the demon has not arrived to bite', hits === 0, `hits ${hits}`)
+    }
+}
+
+// ---------------------------------------------------------------- 24. the cathedral top (#8629, stage 2)
+// The summit's whole contract, audited beat by beat: the ascent is up-ALONE at
+// the gallery's east end (the utility hand keeps its throws — the keep's own
+// separation), the return is a door at the west arch (not a one-way), the
+// heads ride FIXED roads (y = 165 + 30·sin(phase + x·0.05), 0.8 a beat,
+// ping-pong at the walls — never a coin-flip), bite on contact, answer every
+// steel with the stun window as the uniform immunity, and reset on death with
+// the kills standing; the vigil candles pay +150 whole and the clear banks the
+// keep's last hearts (+3, +1000) without ever contesting the heart slot. And
+// the proof never enters: the ledger run (section 3) never sees room 5, so
+// the 3850/5600 ledgers stand.
+
+// ── the ascent: up ALONE at the gallery's east end ──
+{
+    const gs = makeGame()
+    gs.room = 1
+    const p = gs.player
+    p.x = 232; p.y = GALLERY.y; p.onGround = true; p.facing = 1
+    let fired = false
+    for (let i = 0; i < 5 && !fired; i++) { step(gs, { up: true }); if (gs.trans) fired = true }
+    ok('hold ↑ at the gallery\'s east end — the ascent begins',
+        fired && gs.trans.to === 5 && gs.trans.from === 1,
+        `trans → ${gs.trans && gs.trans.to}`)
+    for (let i = 0; i < DESCENT_TICKS && gs.trans; i++) step(gs, {})
+    ok('the ascent lands on the top — the west end, by the arch',
+        gs.room === 5 && !gs.trans && p.x === 30 && p.y === GROUND_Y,
+        `room ${gs.room}, x ${p.x}, y ${p.y}`)
+    ok('the top announces itself on the arrival',
+        gs.events.some((e) => e.t === 'arrive' && e.room === 5),
+        `events ${gs.events.map((e) => e.t).join(',')}`)
+}
+
+// ── the separation: up+A at the east end throws the cross, not the climb ──
+// Held through the throw pose and beyond: the cross flies on the edge, and
+// once the body is free again the climb must STILL not begin while the
+// utility hand is engaged — up ALONE is the climb (the keep's own separation)
+{
+    const gs = makeGame()
+    gs.room = 1
+    const p = gs.player
+    p.x = 232; p.y = GALLERY.y; p.onGround = true
+    gs.hearts = 5; gs.cross = 3
+    let threw = false, climbed = false
+    for (let i = 0; i < 20; i++) {
+        step(gs, { up: true, a: true })
+        if (gs.crosses.length > 0) threw = true
+        if (gs.trans) climbed = true
+    }
+    ok('↑+A held at the east end — the cross flies, the climb never begins',
+        threw && !climbed, `threw ${threw}, trans ${!!gs.trans}`)
+}
+
+// ── the return: a door at the west arch, not a one-way ──
+{
+    const gs = makeGame()
+    gs.room = 5
+    const p = gs.player
+    p.x = 30; p.y = GROUND_Y; p.onGround = true
+    let fired = false
+    for (let i = 0; i < 20 && !fired; i++) { step(gs, { left: true }); if (gs.trans) fired = true }
+    ok('hold left at the west arch — the descent begins',
+        fired && gs.trans.to === 1 && gs.trans.from === 5,
+        `trans → ${gs.trans && gs.trans.to}, x ${p.x}`)
+    for (let i = 0; i < DESCENT_TICKS && gs.trans; i++) step(gs, {})
+    ok('the return lands ON the gallery it came from — facing west',
+        gs.room === 1 && !gs.trans && p.x === 228 && p.y === GALLERY.y && p.facing === -1,
+        `room ${gs.room}, x ${p.x}, y ${p.y}, facing ${p.facing}`)
+}
+
+// ── the heads ride FIXED roads — never a coin-flip ──
+{
+    const gs = makeGame()
+    gs.room = 5
+    const g = gs.gorgons[0]
+    // head A: post 60, dir east, phase 0 — every height on the road for its x
+    let onRoad = true
+    for (let i = 0; i < 40; i++) {
+        step(gs, {})
+        if (Math.abs(g.y - (165 + 30 * Math.sin(0 + g.x * 0.05))) > 1e-9) onRoad = false
+    }
+    ok('the head\'s height is the road, every beat', onRoad, `x ${g.x.toFixed(1)} y ${g.y.toFixed(1)}`)
+    ok('the head drifts 0.8 a beat — forty beats, thirty-two px',
+        Math.abs(g.x - 92) < 1e-9, `x ${g.x}`)
+    // and the ping-pong: run it to the east wall — the wall turns it
+    for (let i = 0; i < 200; i++) step(gs, {})
+    ok('the wall turns the head — ping-pong, never through',
+        g.dir === -1 && g.x <= 234, `dir ${g.dir}, x ${g.x.toFixed(1)}`)
+}
+
+// ── the bite: contact bites like every foe's ──
+{
+    const gs = makeGame()
+    gs.room = 5
+    const p = gs.player, g = gs.gorgons[0]
+    p.x = 100; p.y = GROUND_Y; p.onGround = true
+    // the head's road through the keeper's column, low enough to bite:
+    // phase chosen so y ≈ 190 at x = 104 (|208 − 190| < 20, |100 − 104| < 13)
+    g.x = 104; g.dir = -1
+    g.phase = Math.asin((190 - 165) / 30) - 104 * 0.05
+    g.y = 165 + 30 * Math.sin(g.phase + g.x * 0.05)
+    gs.gorgons[1].x = 234
+    step(gs, {})
+    ok('contact bites — the head takes the keeper',
+        p.state === 'hurt' && gs.events.some((e) => e.t === 'hit'),
+        `state ${p.state}`)
+}
+
+// ── the steel: every path answers, the window is the uniform immunity ──
+{
+    const gs = makeGame()
+    gs.room = 5
+    for (const ac of gs.apex.candles) ac.alive = false
+    const p = gs.player, g = gs.gorgons[0]
+    p.x = 60; p.y = GROUND_Y; p.onGround = true; p.facing = 1; p.state = 'idle'; p.stateT = 0
+    gs.gorgons[1].x = 234; gs.gorgons[1].dir = -1
+    gs.hearts = 5; gs.score = 0
+
+    // the first toll: head on its road through the band — phase 2.0 puts it
+    // at y≈182 near x≈98 (the geometry the scratch trace proved)
+    g.x = 100; g.phase = 2.0; g.dir = -1
+    g.y = 165 + 30 * Math.sin(2.0 + g.x * 0.05)
+    step(gs, { down: true, a: true })
+    step(gs, { down: false, a: false })
+    for (let i = 0; i < 40 && gs.daggers.length > 0; i++) step(gs, {})
+    ok('the dagger answers the head — one toll, the stun, no score',
+        g.hp === 1 && g.state === 'hurt' && gs.score === 0,
+        `hp ${g.hp}, state ${g.state}, score ${gs.score}`)
+
+    // the window: a fresh stun, the head staged five beats from the throw
+    // line — the second dagger flies THROUGH it (no double-dip in one beat)
+    g.state = 'hurt'; g.stateT = 0; g.x = 85
+    p.state = 'idle'; p.stateT = 0
+    step(gs, { down: true, a: true })
+    step(gs, { down: false, a: false })
+    for (let i = 0; i < 6; i++) step(gs, {})
+    ok('the stunned head answers no steel — the window holds',
+        g.hp === 1 && g.state === 'hurt', `hp ${g.hp}, state ${g.state}, stateT ${g.stateT}`)
+
+    // the window expires at its ten beats — the road resumes
+    for (let i = 0; i < 2; i++) step(gs, {})
+    ok('the stun ends at its ten beats — the road resumes',
+        g.state === 'drift' && g.stateT === 0, `state ${g.state}, stateT ${g.stateT}`)
+
+    // the window dagger flew on through (a stunned head spends no steel) —
+    // clear it; the fall stages its own
+    gs.daggers.length = 0
+
+    // the fall: the head staged back on the band, the next dagger lands —
+    // +200, the kill standing, the coin where it fell, the crumble announced
+    // with its own place
+    g.x = 97.7; g.dir = -1
+    g.y = 165 + 30 * Math.sin(2.0 + g.x * 0.05)
+    p.state = 'idle'; p.stateT = 0
+    gs.hearts = 5
+    step(gs, { down: true, a: true })
+    step(gs, { down: false, a: false })
+    let deadEvent = null
+    for (let i = 0; i < 60 && g.state !== 'dead'; i++) {
+        step(gs, {})
+        for (const e of gs.events) if (e.t === 'gorgondead') deadEvent = e
+        gs.events.length = 0
+    }
+    ok('the fall — the head comes apart: +200, the kill, the coin where it fell',
+        g.state === 'dead' && gs.score === 200 && gs.stats.kills === 1
+        && deadEvent && typeof deadEvent.x === 'number' && gs.coins.some((c) => c.room === 5),
+        `state ${g.state}, score ${gs.score}, kills ${gs.stats.kills}, event x ${deadEvent && deadEvent.x}`)
+}
+
+// ── the cross: one strike per leg, the candle broken WITHOUT spending ──
+{
+    const gs = makeGame()
+    gs.room = 5
+    for (const ac of gs.apex.candles) ac.alive = false
+    const p = gs.player, g = gs.gorgons[0]
+    p.x = 60; p.y = GROUND_Y; p.onGround = true; p.facing = 1; p.state = 'idle'; p.stateT = 0
+    g.x = 100; g.phase = 2.0; g.dir = -1
+    g.y = 165 + 30 * Math.sin(2.0 + g.x * 0.05)
+    gs.gorgons[1].x = 234; gs.gorgons[1].dir = -1
+    gs.hearts = 5; gs.cross = 3
+    step(gs, { up: true, a: true })
+    step(gs, { up: false, a: false })
+    ok('the cross leaves — one charge spent on the throw',
+        gs.crosses.length === 1 && gs.cross === 2 && gs.hearts === 4,
+        `crosses ${gs.crosses.length}, cross ${gs.cross}, hearts ${gs.hearts}`)
+    for (let i = 0; i < 12 && gs.crosses.length > 0; i++) step(gs, {})
+    ok('the cross strikes the head on its leg — the stun answers',
+        g.hp === 1 && g.state === 'hurt', `hp ${g.hp}, state ${g.state}`)
+}
+{
+    // the candle: the cross breaks it and passes through — not spent on it
+    const gs = makeGame()
+    gs.room = 5
+    gs.gorgons[0].x = 234; gs.gorgons[0].dir = -1
+    gs.gorgons[1].x = 220; gs.gorgons[1].dir = -1
+    const p = gs.player
+    p.x = 40; p.y = GROUND_Y; p.onGround = true; p.facing = 1; p.state = 'idle'; p.stateT = 0
+    gs.hearts = 5; gs.cross = 3; gs.score = 0
+    step(gs, { up: true, a: true })
+    step(gs, { up: false, a: false })
+    for (let i = 0; i < 20; i++) step(gs, {})
+    ok('the cross breaks a vigil candle and passes through — not spent on it',
+        !gs.apex.candles[0].alive && gs.score === 150 && gs.crosses.length === 1 && gs.cross === 2,
+        `candle ${!gs.apex.candles[0].alive}, score ${gs.score}, crosses ${gs.crosses.length}`)
+}
+
+// ── the vigil candles: +150 whole, the clear banks the keep's last hearts ──
+{
+    const gs = makeGame()
+    gs.room = 5
+    // the heads parked at the east wall — the candles are the room's only answer
+    gs.gorgons[0].x = 234; gs.gorgons[0].dir = -1
+    gs.gorgons[1].x = 220; gs.gorgons[1].dir = -1
+    const p = gs.player
+    p.y = GROUND_Y; p.onGround = true; p.facing = 1; p.state = 'idle'; p.stateT = 0
+    gs.hearts = 5; gs.score = 0; gs.heart = null
+    // the first dagger — candle 0 at x=64, +150 whole, the others standing
+    p.x = 40
+    step(gs, { down: true, a: true })
+    step(gs, { down: false, a: false })
+    for (let i = 0; i < 16; i++) step(gs, {})
+    ok('the first vigil candle pays +150 — the clock candles\' own language',
+        !gs.apex.candles[0].alive && gs.apex.candles[1].alive && gs.apex.candles[2].alive
+        && gs.score === 150, `score ${gs.score}`)
+    // and the payout says where it happened (#8661): the top holds three
+    // candles, so the event must ride the struck one's own coordinates — the
+    // wordless curse-candle {t:'candle'} leaves the dust to land in the wrong
+    // hall, and the wrong words on the banner
+    const apx = gs.events.filter((e) => e.t === 'apexcandle')
+    ok('the vigil payout rides the struck candle\'s coordinates',
+        apx.length === 1 && apx[0].x === gs.apex.candles[0].x && apx[0].y === gs.apex.candles[0].y,
+        `apexcandle events ${JSON.stringify(apx)}`)
+    // and the other two — each at its own throw line. The gap between throws
+    // clears the 14-tick throw pose (the body locks; the next edge is the
+    // next throw)
+    for (const px of [104, 168]) {
+        p.x = px
+        step(gs, { down: true, a: true })
+        step(gs, { down: false, a: false })
+        for (let i = 0; i < 16; i++) step(gs, {})
+    }
+    ok('all three broken — 450 of candles, then the clear\'s 1000',
+        gs.apex.candles.every((ac) => !ac.alive) && gs.score === 1450,
+        `score ${gs.score}`)
+    ok('the clear banks the keep\'s last hearts — +3 whole',
+        gs.apex.cleared && gs.hearts === 5 && gs.stats.hearts === 3,
+        `cleared ${gs.apex.cleared}, hearts ${gs.hearts}, stats ${gs.stats.hearts}`)
+    ok('the single heart slot is never contested', gs.heart === null, `heart ${gs.heart}`)
+}
+
+// ── the pillar burns the head that dips into it ──
+{
+    const gs = makeGame()
+    gs.room = 5
+    for (const ac of gs.apex.candles) ac.alive = false
+    const g = gs.gorgons[0]
+    // head A at the west wall, phase 0: at the burn tick (30 beats) it is at
+    // x = 22 + 0.8·30 = 46, y = 165 + 30·sin(2.3) ≈ 187 — dipped into the
+    // pillar's column (the fire's band reaches y 176 and up)
+    g.x = 22; g.dir = 1; g.phase = 0
+    g.y = 165 + 30 * Math.sin(0 + g.x * 0.05)
+    gs.gorgons[1].x = 234
+    gs.flames.push({ x: 46, t: 60, room: 5 })
+    for (let i = 0; i < 31; i++) step(gs, {})
+    ok('the pillar burns the head that dips into its column — one toll per window',
+        g.hp === 1 && g.state === 'hurt', `hp ${g.hp}, state ${g.state}`)
+}
+
+// ── the reset: death restores the heads, the kills stand ──
+{
+    const gs = makeGame()
+    gs.room = 5
+    const g0 = gs.gorgons[0], g1 = gs.gorgons[1]
+    // head A fallen (the kill stands), head B wounded and out of post
+    g0.state = 'dead'; g0.hp = 0; g0.deadT = 5
+    g1.x = 150; g1.hp = 1; g1.state = 'hurt'; g1.stateT = 3
+    gs.stats.kills = 1
+    gs.score = 200
+    gs.phase = 'lost'; gs.end = { reason: 'time' }
+    const cont = continueRun(gs)
+    ok('CONTINUE restores the top — the living head back at its post',
+        cont && g1.hp === 2 && g1.state === 'drift' && g1.x === 196 && g1.dir === -1,
+        `hp ${g1.hp}, state ${g1.state}, x ${g1.x}, dir ${g1.dir}`)
+    ok('a kill stands — the fallen head stays down, the count keeps',
+        g0.state === 'dead' && gs.stats.kills === 1,
+        `state ${g0.state}, kills ${gs.stats.kills}`)
+}
+
+// ── the shell's voice: the events handled, the SFX well-formed ──
+{
+    const shell = readFileSync('src/games/WhipAndCandle/index.jsx', 'utf8')
+    ok('the shell answers the head\'s fall and the top\'s clear',
+        shell.includes("e.t === 'gorgondead'") && shell.includes("e.t === 'apexclear'")
+        && shell.includes("playSfx('gorgonhit')"))
+    // the plate is the room's, not the Gate Hall's: room 5 used to fall through
+    // to the BONEWRIGHT default and count a body that is not in the room
+    const art = readFileSync('src/games/WhipAndCandle/art.js', 'utf8')
+    ok('the top carries its own foe plate — the heads, not the bonewright',
+        art.includes("'CURSED HEADS'") && art.includes('GORGON_HP * gs.gorgons.length'),
+        'the plate name and the pip count')
+    const well = (id) => Array.isArray(SFX[id]) && SFX[id].length > 0 && SFX[id].every((v) =>
+        (v.k === 'tone' && v.f > 0 && v.d > 0 && v.v > 0)
+        || (v.k === 'sweep' && v.f0 > 0 && v.f1 > 0 && v.d > 0 && v.v > 0)
+        || (v.k === 'noise' && v.d > 0 && v.v > 0))
+    ok('the top\'s three voices are well-formed',
+        well('gorgonhit') && well('gorgondead') && well('apexclear'))
+}
+
 // ---------------------------------------------------------------- mutants: prove the checks can fail
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -2722,6 +3235,13 @@ if (process.argv.includes('--mutate')) {
         ['the hall never slows', 'src/games/WhipAndCandle/sim.js',
             'function hallHold(gs) { return gs.slowT > 0 && gs.tick % 2 === 0 }',
             'function hallHold(gs) { return false }'],
+        // the demon beneath the crown's own laws (#8629, stage 1)
+        ['the king\'s fall is death again — the demon never rises', 'src/games/WhipAndCandle/sim.js',
+            "b.state = 'converge'; b.stateT = 0", "b.state = 'dead'; b.stateT = 0; b.deadT = 0"],
+        ['the demon\'s body still rings — the inversion is dead', 'src/games/WhipAndCandle/sim.js',
+            'if (b.phase === 3) {', 'if (b.phase === 99) {'],
+        ['the volley re-aims at every beat — the triple is no longer one unit', 'src/games/WhipAndCandle/sim.js',
+            'if (b.stateT === 13) fireFlame(gs, b.aimY)', 'if (b.stateT === 13) fireFlame(gs, p.y - 8)'],
         // the throne's own laws (slice 6)
         ['the crown is not the only weak point', 'src/games/WhipAndCandle/sim.js',
             "new Set(['emerge', 'windup', 'windup2', 'recover2'])",
@@ -2831,6 +3351,22 @@ if (process.argv.includes('--mutate')) {
             "2: 'throne'", "2: 'underground'"],
         ['the clock room keeps the shared bed', 'src/games/WhipAndCandle/sounds.js',
             "3: 'clocktower'", "3: 'underground'"],
+        // the cathedral top's own laws (#8629, stage 2)
+        ['the climb answers ↑+A too — the utility hand is no longer separate', 'src/games/WhipAndCandle/sim.js',
+            'input.up && !aHeld && !bHeld && p.x >= ASCEND_R5_X', 'input.up && p.x >= ASCEND_R5_X'],
+        ['the top stays one-way — the west arch is no longer a door', 'src/games/WhipAndCandle/sim.js',
+            'gs.room === 5 && p.x <= ROOM5_EXIT_X && input.left', 'false'],
+        ['a stunned head still answers steel — the window is not the immunity', 'src/games/WhipAndCandle/sim.js',
+            "g.state === 'drift' && g.hp > 0 &&", "g.state !== 'dead' && g.hp > 0 &&"],
+        ['the vigil candle pays nothing', 'src/games/WhipAndCandle/sim.js',
+            'gs.score += APEX_CANDLE_SCORE', 'gs.score += 0'],
+        ["the clear never banks the keep's last hearts", 'src/games/WhipAndCandle/sim.js',
+            'gs.hearts += APEX_CLEAR_HEARTS', 'gs.hearts += 0'],
+        ["the head's height is a coin-flip, not the fixed road", 'src/games/WhipAndCandle/sim.js',
+            '    g.y = GORGON_Y + GORGON_AMP * Math.sin(g.phase + g.x * GORGON_K)\n    const p = gs.player',
+            '    g.y = GORGON_Y + GORGON_AMP * Math.sin(g.phase + g.x * GORGON_K + Math.random())\n    const p = gs.player'],
+        ['the cathedral top keeps the shared bed', 'src/games/WhipAndCandle/sounds.js',
+            "5: 'summit'", "5: 'underground'"],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

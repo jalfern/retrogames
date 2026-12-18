@@ -21,6 +21,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { W, H, CFG, L, makeGame, step, stateHash } from './sim.js'
+import { dartHull } from './hulls.js'
 import { plan, policy } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -113,7 +114,10 @@ const PolarityGame = () => {
                 else if (e.type === 'warn') { tele.push({ ...e, t: CFG.warnT }); audioController.playTone(e.hazard === 'storm' ? 150 : 120, 0.12, 'sawtooth', 0.04) }
                 else if (e.type === 'wall') { say(`${e.color === 'L' ? 'LIGHT' : 'DARK'} WALL — GAP ${e.gap > 112 ? 'RIGHT' : 'LEFT'}`); audioController.playNoise(0.1, 0.07) }
                 else if (e.type === 'storm') { say('FLUX STORM'); audioController.playNoise(0.16, 0.06) }
-                else if (e.type === 'shell') { const c = gs.core; say(`SHELL ${e.color === 'L' ? 'LIGHT' : 'DARK'} — fire ${e.color === 'L' ? 'DARK' : 'LIGHT'} (${c ? c.quota.L + '/' + c.quota.D : ''})`) }
+                // #8621: the quota tail left the toast — the CORE strip carries
+                // the remaining counts persistently now, and a raw landed-count
+                // "(2/5)" here only argued with it. The toast announces the flip.
+                else if (e.type === 'shell') { say(`SHELL ${e.color === 'L' ? 'LIGHT' : 'DARK'} — fire ${e.color === 'L' ? 'DARK' : 'LIGHT'}`) }
                 else if (e.type === 'ring') audioController.playSweep(400, 200, 0.2, 'square', 0.05)
                 else if (e.type === 'dive') audioController.playSweep(660, 220, 0.3, 'sawtooth', 0.04)
                 else if (e.type === 'death') { audioController.playDeath(); shake = 8 }
@@ -174,32 +178,50 @@ const PolarityGame = () => {
             L: { base: '#cfeaff', lit: '#e6f7ff', shade: '#7fb0d6', glow: '#9fe8ff', canopy: '#ffffff', deep: '#5d8ab0', rim: '#ffffff' },
             D: { base: '#d878ff', lit: '#eeaeff', shade: '#a04fc9', glow: '#e879ff', canopy: '#ffd9ff', deep: '#7c3a9e', rim: '#ffd9ff' },
         }
+        // #8613: the two poles used to share this one delta — shape carried no
+        // information, so at distance the fleet was a colour mix. The outline,
+        // facet split, rim, canopy and plume now come from hulls.js, the same
+        // geometry the footprint gate rasterises: light keeps the tall delta,
+        // dark is a wide low manta, so the formation reads by SHAPE first and
+        // colour confirms. Same clock, same families, same hitboxes (the sim
+        // never sees the painter).
         const drawDart = (x, y, c, f) => {
             const P = FACET[c]
-            const w = 6 + (f % 16 < 8 ? 0 : 1) // two-frame wing spread
-            // #6631: body shading gradient — each facet runs from its lit tone at
-            // the notch to the deep tone at the wingtip instead of one flat fill
-            // (ART.md bar 3), so the hull reads as a shaded body, not paper cut.
-            const gShade = ctx.createLinearGradient(x, y - 2, x + w, y - 6)
+            const H2 = dartHull(c, f)
+            const trace = (pts, close = true) => {
+                ctx.beginPath()
+                for (let i = 0; i < pts.length; i++) {
+                    const [px, py] = pts[i]
+                    if (i) ctx.lineTo(x + px, y + py); else ctx.moveTo(x + px, y + py)
+                }
+                if (close) ctx.closePath()
+            }
+            // #6631: body shading gradient — each facet runs from its lit tone
+            // to the deep tone instead of one flat fill (ART.md bar 3), so the
+            // hull reads as a shaded body, not paper cut. Endpoints per hull.
+            const gShade = ctx.createLinearGradient(x + H2.gShade[0][0], y + H2.gShade[0][1], x + H2.gShade[1][0], y + H2.gShade[1][1])
             gShade.addColorStop(0, P.shade); gShade.addColorStop(1, P.deep)
-            const gLit = ctx.createLinearGradient(x, y - 2, x - w, y - 6)
+            const gLit = ctx.createLinearGradient(x + H2.gLit[0][0], y + H2.gLit[0][1], x + H2.gLit[1][0], y + H2.gLit[1][1])
             gLit.addColorStop(0, P.lit); gLit.addColorStop(1, P.shade)
             ctx.fillStyle = P.base
-            ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x + w, y - 6); ctx.lineTo(x, y - 2); ctx.lineTo(x - w, y - 6); ctx.closePath(); ctx.fill()
-            ctx.fillStyle = gShade // shadow half: nose-to-notch on the right wing
-            ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x + w, y - 6); ctx.lineTo(x, y - 2); ctx.closePath(); ctx.fill()
-            ctx.fillStyle = gLit // lit half: the left wing catches the light
-            ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x, y - 2); ctx.lineTo(x - w, y - 6); ctx.closePath(); ctx.fill()
-            // rim light: the two leading edges (wingtip-to-nose) catch a 1px specular
+            trace(H2.outline); ctx.fill()
+            ctx.fillStyle = gShade // shadow half: the right facet
+            trace(H2.shadeHalf); ctx.fill()
+            ctx.fillStyle = gLit // lit half: the left facet catches the light
+            trace(H2.litHalf); ctx.fill()
+            // rim light: the leading edges catch a 1px specular
             ctx.strokeStyle = P.rim; ctx.lineWidth = 1; ctx.globalAlpha = 0.85
-            ctx.beginPath(); ctx.moveTo(x - w, y - 6); ctx.lineTo(x, y + 8); ctx.lineTo(x + w, y - 6); ctx.stroke()
+            trace(H2.rim, false); ctx.stroke()
             ctx.globalAlpha = 1
+            const [cx, cy, cw, ch] = H2.canopy
             ctx.fillStyle = f % 14 < 7 ? P.canopy : P.shade // canopy pulse, two frames
-            ctx.fillRect(x - 1, y - 4, 2, 3)
+            ctx.fillRect(x + cx, y + cy, cw, ch)
+            const [gx, gy] = H2.glint
             ctx.fillStyle = '#ffffff' // cockpit glint: specular pixel on the canopy corner
-            ctx.fillRect(x - 1, y - 4, 1, 1)
-            ctx.fillStyle = f % 12 < 6 ? P.glow : P.base // engine glow trails above the notch
-            ctx.fillRect(x - 1, y - 8, 2, 2)
+            ctx.fillRect(x + gx, y + gy, 1, 1)
+            const [px, py, pw, ph] = H2.plume
+            ctx.fillStyle = f % 12 < 6 ? P.glow : P.base // engine glow trails the tail
+            ctx.fillRect(x + px, y + py, pw, ph)
         }
         const drawWeaver = (x, y, c, f) => {
             const P = FACET[c]
@@ -285,13 +307,22 @@ const PolarityGame = () => {
             ctx.fillRect(x - 3, y - 3, 6, 6)
             ctx.fillStyle = '#ffffff' // glint on the socket corner
             ctx.fillRect(x - 3, y - 3, 1, 1)
+            // #8621: the pip columns flipped to REMAINING — every one of the
+            // coreNeed slots is housed, filled from the bottom up with what the
+            // colour still OWES, so a spent column reads as empty sockets and
+            // the body itself answers "which colour still counts" without 5-minus
+            // arithmetic on landed counts. Same slots, same palette, same stack:
+            // renderer-only, the quota law is untouched.
             for (const [dx, q] of [[-7, e.quota.L], [7, e.quota.D]]) {
                 const pip = dx < 0 ? '#bfe9ff' : '#e07aff'
-                for (let i = 0; i < q; i++) {
-                    ctx.fillStyle = '#232849' // housing behind each pip
+                const left = Math.max(0, CFG.coreNeed - q)
+                for (let i = 0; i < CFG.coreNeed; i++) {
+                    ctx.fillStyle = '#232849' // housing: every slot — spent reads as an empty socket
                     ctx.fillRect(x + dx - 2, y + 17 - i * 3, 5, 4)
-                    ctx.fillStyle = pip
-                    ctx.fillRect(x + dx - 1, y + 18 - i * 3, 3, 2)
+                    if (i < left) {
+                        ctx.fillStyle = pip
+                        ctx.fillRect(x + dx - 1, y + 18 - i * 3, 3, 2)
+                    }
                 }
             }
         }
@@ -496,6 +527,29 @@ const PolarityGame = () => {
             if (h.charge) h.charge.style.width = `${Math.round((gs.charge / CFG.chargeMax) * 100)}%`
             if (h.nova) h.nova.style.opacity = gs.charge >= CFG.chargeMax ? '1' : '0'
             if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
+            // #8621: the CORE strip — the win condition's own readout, persistent
+            // instead of a 1.25 s toast: the chip wears the shell colour (the
+            // body arc's language), each bar is REMAINING quota (filled = still
+            // owed, empty = spent, spent side dims). Renderer-only: reads
+            // gs.core, the sim never sees the painter.
+            if (h.core) {
+                const core = gs.core && gs.core.state !== 'dead' ? gs.core : null
+                h.core.style.opacity = core ? '1' : '0'
+                if (core) {
+                    const need = CFG.coreNeed
+                    const leftL = Math.max(0, need - core.quota.L)
+                    const leftD = Math.max(0, need - core.quota.D)
+                    const shellCol = core.shell === 'L' ? '#cfeaff' : '#c95dff'
+                    h.coreShell.style.background = shellCol
+                    h.coreShell.style.boxShadow = `0 0 6px ${shellCol}`
+                    h.coreLB.style.width = `${(leftL / need) * 100}%`
+                    h.coreDB.style.width = `${(leftD / need) * 100}%`
+                    h.coreLN.textContent = `${leftL}/${need}`
+                    h.coreDN.textContent = `${leftD}/${need}`
+                    h.coreLS.style.opacity = leftL > 0 ? '1' : '0.35'
+                    h.coreDS.style.opacity = leftD > 0 ? '1' : '0.35'
+                }
+            }
             if (toast > 0 && !pausedRef.current) toast--
         }
 
@@ -690,6 +744,25 @@ const PolarityGame = () => {
                     <div ref={setHud('charge')} className="h-full bg-cyan-300 transition-all duration-150" style={{ width: '0%' }} />
                 </div>
                 <div ref={setHud('nova')} className="absolute text-cyan-200 font-mono text-[10px] font-bold animate-pulse transition-opacity" style={{ top: 'calc(7.4rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px) + var(--rail-w, 0px))', opacity: 0 }}>NOVA READY — FLIP</div>
+                {/* #8621: the CORE strip — the win condition's readout that never
+                    expires. The chip wears the shell colour (the body arc's
+                    language); the two bars are REMAINING quota per colour
+                    (filled = still owed, empty = spent, spent side dims), so
+                    "which colour still answers" is one glance mid-fight instead
+                    of a 1.25 s toast plus arithmetic on 3x2 px pips. Shown only
+                    while the core lives; renderer-only — the sim never sees it. */}
+                <div ref={setHud('core')} className="absolute flex items-center gap-1.5 font-mono text-[10px] font-bold transition-opacity duration-200" style={{ top: 'calc(6.6rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px) + var(--rail-w, 0px))', opacity: 0 }}>
+                    <span className="text-white/60 tracking-widest">CORE</span>
+                    <span ref={setHud('coreShell')} className="inline-block w-2 h-2 rounded-full" style={{ background: '#c95dff' }} />
+                    <span ref={setHud('coreLS')} className="flex items-center gap-1 transition-opacity" style={{ color: '#9fe8ff' }}>L
+                        <span className="inline-block w-8 h-1 bg-white/15 rounded-sm overflow-hidden"><span ref={setHud('coreLB')} className="block h-full" style={{ background: '#9fe8ff', width: '100%' }} /></span>
+                        <span ref={setHud('coreLN')}>5/5</span>
+                    </span>
+                    <span ref={setHud('coreDS')} className="flex items-center gap-1 transition-opacity" style={{ color: '#ff83e8' }}>D
+                        <span className="inline-block w-8 h-1 bg-white/15 rounded-sm overflow-hidden"><span ref={setHud('coreDB')} className="block h-full" style={{ background: '#ff83e8', width: '100%' }} /></span>
+                        <span ref={setHud('coreDN')}>5/5</span>
+                    </span>
+                </div>
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center text-cyan-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #0af' }} />
             </div>
 

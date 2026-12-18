@@ -285,6 +285,93 @@ not from its siblings:
 - **Draw-only.** No rule, control, difficulty or hash moves; the gallery,
   stair strip, door and candles draw exactly as before.
 
+### The demon addendum — the demon beneath the crown (#8629, revises the page, reason: the king was a vessel)
+
+- **The wash is interrupted.** The stage's one cared-for moment: when the
+  unveiled king's last hp falls, the pale-gold win wash that should end the
+  run gutters out — the shaft dies, violet embers fall INWARD to the crown's
+  ash (fourteen particles, their radius shrinking with the beat, one
+  pale-gold point at the heart of the gathering), and the king's figure
+  thins into the gathering. Forty-eight beats of converge, then fifty-six
+  of rise: the column is FIRE now — the look page's flame law (the torch's
+  own `FLAME_A/B/C` family) replaces the king's pale light, white-hot core
+  and a pool laid on the throne's base — and the demon rises through it,
+  the crown fused between the horns catching the light last.
+- **The crown never dims.** The king's crown gleams only while bare
+  (`BOSS_EXPOSED`) — the demon's is fused between the horns and it never
+  dims: there is no hood left to hide it and no weak point left to guard.
+  The vulnerability inversion is drawn as a law of the crown itself.
+- **Fire is his light.** The curse's violet is gone from the demon: the
+  sockets burn `FLAME_C` with `FLAME_A` cores, the hem's underglow is
+  flame, and the volley's charge gathers at the leading hand in flame —
+  the white-hot heart reading before the release (#8127 rule 2's law, the
+  demon's own color). The flame rides the curse bolts' own list and
+  hitbox (±4, ±3), drawn in the flame family: glow, body, hot center.
+- **The fold is dark, not light.** The king folds away INTO the shaft; the
+  demon sinks into his own shadow — no shaft, the figure sinking and
+  thinning while the alcove's dark closes back over the throne. The rise
+  is fire; the fold is dark; the two forms' teleports read apart by design.
+- **The crumble keeps the ending.** The demon comes apart as the king did —
+  ash over `BOSS_DEAD` beats, the crown outliving him on the pile under the
+  wash — bone where the king had bone, the robe's deeper ash
+  (`#2a2038`/`#161020`, horns `#181226`) where he had robe, and a few
+  flame embers riding his ash because fire was his light. The gold wash and
+  the win are unchanged: `gs.end.reason === 'sovereign'`.
+- **The HUD burns.** The demon's pips are flame (`#f85800`), seven of them —
+  the name steps left with the longer row. The landing chain gains
+  `rise→stalk`: the demon's rise into the third form lands with the same
+  weight as the king's (shake, thud, pad kick).
+
+### The cathedral-top addendum — the keep's first open sky (#8629 stage 2, revises the page, reason: the original's final arena)
+
+- **A fifth masonry — moon-bleached.** The keep's stone law gives every hall
+  its own cut (the Gate's brick, the Vigil's cold ashlar, the throne's drafted
+  ashlar, the clock and corridor their washes); the top gets the keep's oldest
+  stone, worn by a century of open sky: the same hue-220 family run PALE and
+  cool — `#525c70` body under `#68738a` highlights over `#2b3140` mortar —
+  lighter than the Vigil's cold cut, the moon having leached it. Weathering is
+  deterministic (the masonry's own hash), but the wash is the moon's, not a
+  torch's: no amber anywhere on the stone.
+- **The first open sky.** Every hall before this one is roofed; the top is not.
+  The upper two thirds of the room is `NIGHT` (`#0a0e20`) — the window night
+  opened whole — with the keep's deterministic star field (sparse `MOON`-tinted
+  points, never a twinkle: the sky is stone-cold, not festive) and ONE full
+  moon high east, `MOON` (`#c8d4e8`) with a paler limb. The moon is the room's
+  light: a pale wash over the stone, the reason the masonry reads bleached.
+- **The rose window.** Center-rear above the throne, the keep's first round
+  window: amber-gold glass (`#c89038` body, `#f0c060` petals) in `STONE_D`
+  tracery, moonlight bleeding through it as a faint pale halo — NOT the
+  purple-navy of the standing ban, NOT stained saints: geometric petals only,
+  the keep's own geometry. It is the top's one warm note, and it is cold gold
+  (moonlit amber), never flame.
+- **The empty throne.** The original's final arena is bare — the throne at the
+  very top is the goal. Ours stands center on a low three-step dais: a plain
+  stone seat, NO alcove (the sky is its alcove), NO iron — the throne room's
+  throne is stone-and-iron in a pointed alcove and the sameness ban keeps the
+  two apart; this one is weathered stone alone, moonlit, and it is EMPTY. The
+  Sovereign reigned below; the demon rose below; our king was never the
+  original's lord. The silence IS the stage. Scenery only — no score, no
+  interaction, the niche's law.
+- **The heads are carved stone come unliving.** The original's flying heads are
+  its own; ours are the keep's masonry language made mobile: a pale marble
+  visage (`#8a94a8` face, `#5f6a7e` shadow) the size of the keep's skulls, two
+  or three serpent locks of procedural curve writhing above (the two frames
+  are the locks' two poses), and the eye sockets hold the curse's single ember
+  (`CURSE` `#a058e0`, one pixel of glow each) — the only curse-color on the
+  top, and it is the heads', never the throne's. They read as architecture
+  first, foe second: the keep's own stone, unliving, guarding its own summit.
+- **The candles are the keep's own.** Three vigil candles float at head height
+  (the Gate Hall's candle law, `y=176`), wax and flame in the keep's candle
+  language — the only warm lights on the top, against the moon's pale. Their
+  flames flicker (the flame law); their light is the room's hearth.
+- **It must not look like** the throne room with the sky let in (the sameness
+  ban, twice over: the violet sconces and the drafted ashlar stay below), nor
+  the Vigil Hall with its ceiling torn off (the Vigil's gallery and stair strip
+  have no counterpart up here — the top is one open floor, two arches, a
+  window and a throne). The comparison the player always makes — Vigil below,
+  top above — reads as descent into a keep and ascent above it: the keep goes
+  both ways.
+
 ## Engine notes
 
 - **256×240**, drawn at the original's resolution with
@@ -294,7 +381,7 @@ not from its siblings:
 - **Pure sim** (`sim.js`): deterministic, no `Math.random`, fixed timestep
   (`FIXED_DT = 1000/60`). Every rule is audited by
   `scripts/whipcandlecheck.mjs` (`npm run whipcandlecheck`, Node-only), and
-  `--mutate` plants fifty-two sim mutants the audits must kill.
+  `--mutate` plants sixty-one sim mutants the audits must kill.
 - **The whip** is the whole game: tap = 26px lash, hold ≥14 ticks = 38px,
   hold ≥32 = 50px full charge (`WHIP_TIERS`). Charging is a state — you
   cannot walk while wound up, and the release commits. Charge glows by tier
@@ -334,8 +421,9 @@ not from its siblings:
   on his own floor and a **high arc** (`KNIGHT_ARC_HIGH`) at one above him —
   the gallery is not safe, it is only safer. Neither throws point-blank; the
   arc needs room, and that stance is what the autopilot's charge gate reads.
-- **The Ashen Sovereign — two forms, one law: the crown is the only weak
-  point.** Steel on the robed body rings (clang, no toll); the crown pays
+- **The Ashen Sovereign — the king's two forms, one law: the crown is the
+  only weak point.** Steel on the robed body rings (clang, no toll); the
+  crown pays
   only while it is bare — `BOSS_EXPOSED` = {emerge, windup, windup2,
   recover2}, one set read by whip, dagger and audit alike. Veiled (3 hp) he
   stalks at `BOSS_STALK`, folds away along the fixed `BOSS_TP` table every
@@ -350,6 +438,33 @@ not from its siblings:
   first 8 ticks (`BOSS_EMERGE_GRACE`). Fall him and the crumble runs
   `BOSS_DEAD + WIN_HOLD` (120) before the win — ledger +2000, reason
   `sovereign`.
+- **The demon beneath the crown — the third form, the law inverted**
+  (#8629, stage 1). The king was a vessel: when his last hp falls the
+  pale-gold win wash is **interrupted** — `converge` (48 ticks, the curse
+  gathers on the crown's ash) then `rise` (56 ticks, the true form rises
+  through a fire column) — and the demon stands at `BOSS_HP_DEMON` 7. His
+  laws: **every part tolls** — `bossSteel` reads the inversion, one answer
+  for whip, dagger, cross, axe and flask alike, and the clang never sounds
+  again (the king's hood law is untouched in phases 1–2); the stalk is
+  `BOSS_DEMON_STALK` 0.8 — faster than the king's 0.7, slower than the
+  keeper's walk 0.9, so the proof's band stays a band the keeper can hold;
+  the fold-away lands on the **same** fixed `BOSS_TP` table, never a
+  coin-flip; and at range (`adx ≥ 56` — the king's close-window law kept:
+  no volley when the keeper stands near) he answers with a **triple flame
+  volley**: three beats (8/13/18 of the 24-tick windup) but **aimed once** —
+  the first flame sets the line (`aimY`, the keeper's column and height at
+  the first beat, the pair's own "where he stood" law), the other two
+  inherit it, at `FIRE_VX` 3.0 — so ONE jump carries the whole volley (a
+  flame re-aimed at the keeper's current height would find him in the air
+  over the first: the volley is a unit, not three duels). No dash — the
+  charge was the king's. Contact bites as every foe's, the held-breath
+  forms (converge / rise) joining vanish / unveil in the exemption. His
+  fall is the win: the same crumble, the same ledger (+2000), the same
+  reason `sovereign` — the demon IS the Sovereign's true form. The
+  autopilot's proof clears him (whipcandlecheck 3: the run wins in ~5700
+  ticks at three lives, the demon phase taking zero hits) — the plan's
+  throne tactics gain the volley's `recover` as a tap window, the same
+  ≤ 8 beats the king's recoil keeps.
 - **The hourglass slows time** (slice 5): a cracked sconce on the Gate Hall
   ledge (`NICHE`) hides one charge per run; any whip tier or dagger breaks it
   and the glass drops like any drop (room-locked, same pickup promise). B
@@ -460,6 +575,43 @@ not from its siblings:
   move, the clock room's precedent doubled. The witness is whipcandlecheck
   section 18 — twenty-three literal pins across the door, the pillars, the
   cache, the guard, the return, the exclusion and the cross's law.
+- **The cathedral top is the keep's first open sky** (#8629 stage 2): the
+  ascent above the Vigil gallery's east end — hold ↑ **alone** there (on the
+  gallery, `p.x ≥ ASCEND_R5_X` 228) and the climb begins; up+A/B stays the
+  utility hand's (the cross, the watch), and the descend gate's idle/walk
+  state keeps the throw's own pose from ever doubling as a climb (the audit
+  holds ↑+A through the whole throw pose, then past it). It lands by the west
+  arch (`ROOM5_SPAWN_X` 30); the way back is a door (hold left at
+  `ROOM5_EXIT_X` 24), landing back ON the gallery facing west
+  (`ROOM1_R5_RETURN_X` 228) — the clock room's and corridor's own law, not a
+  one-way. The room is the original's final arena made the keep's: two carved
+  stone heads (`gs.gorgons`, posts `GORGON_START_XS` 60/196, `GORGON_*`) ride
+  **fixed sine roads** — `y = GORGON_Y (165) + GORGON_AMP (30)·sin(phase +
+  x·GORGON_K (0.05))`, drifting `GORGON_VX` (0.8) a beat, ping-pong at the
+  walls — never a coin-flip (the sim carries no rng); the road troughs through
+  the whip's own band, so the timing IS the fight, and it dips through the
+  candles' band too — a dipping head shields the candle, head-first in every
+  check (the timed risk). Each head is `GORGON_HP` (2), pays `GORGON_SCORE`
+  (200) and bites on contact as every foe's. **Everything answers it** — the
+  whip and the dagger, the cross (one strike per leg), the axe, the flask and
+  the flame pillar all run through `gorgonHit`/`hitGorgon`: one head per beat,
+  and the **stun window** (`GORGON_HURT` 10, state 'hurt') is the uniform
+  immunity — a stunned head spends no steel, so no path keeps its own
+  bookkeeping and no beat double-dips a head; the head's own coordinates ride
+  the `hurt` / `gorgondead` events (room 5 has no hall foe to stand in for the
+  burst). The three vigil candles (`APEX_CANDLE_XS` 64/128/192,
+  `APEX_CANDLE_Y` 176) answer steel like every candle in the keep — the
+  dagger, axe and flask spent on the break, the cross breaks-and-passes — and
+  all three broken pays the keep's last hearts once: `APEX_CLEAR_SCORE` (1000)
+  and `APEX_CLEAR_HEARTS` (3), the single heart slot never contested
+  (`apex.cleared` latch; the clock room pays time, the corridor pays ammo, the
+  top pays life). Death restores the living heads at their posts, a kill
+  stands. NO plan enters — not the proof's, not the demo's — so the
+  3850/5600 ledgers never move (the clock room's and corridor's precedent,
+  tripled; the pin is in the check). The witness is whipcandlecheck section
+  24 — the ascent and its separation, the return, the fixed road, the bite,
+  every steel path and the stun window, the candle economy, the pillar's burn
+  and the reset-on-death.
 - **The keep pays its fallen** (stage 5 of #8127): every foe that dies in a
   hall drops a **coin** where it stood — `COIN_SCORE` (100) on the
   walk-over, score never ammo; the corridor's bonewright pays the
@@ -549,9 +701,9 @@ not from its siblings:
 | X / B (grounded, empty hand) | jump — onto the ledge where the bonewright stands; the glass never eats the jump |
 | ? | pause + rules |
 
-## Honest gaps (after #8135)
+## Honest gaps (after #8629)
 
-This is five rooms, not the keep. What Castlevania has that this slice does
+This is six rooms, not the keep. What Castlevania has that this slice does
 **not**:
 
 - **CLOSED by #7869** — the timing-bonus room is here (slice 7): the gilded
@@ -624,10 +776,20 @@ This is five rooms, not the keep. What Castlevania has that this slice does
   walk-over, CONTINUE sweeps the floor — and no plan enters the corridor,
   so the ledgers never move. The witness is whipcandlecheck section 20
   (20a–20g) and four economy mutants.
-- **The cathedral top, and Dracula proper** — the corridor of optional rooms
-  is begun (the clock room #7869, the bone-pillar corridor #8135); the
-  classic's cathedral top with Dracula proper is still ahead. The Sovereign
-  is this keep's own king, not the original's final form.
+- **CLOSED by #8629** — the cathedral top, and Dracula proper, in the keep's
+  own key. Stage 1 shipped the final form: the king was a vessel; his fall
+  converges and the horned, crown-fused demon rises — every part tolls, the
+  triple flame volley, the same fold table, the win unchanged. The demon is
+  the Sovereign's true form; this keep's final fight is its own king unmade,
+  not the original's lord. Stage 2 ships the area above it: the **cathedral
+  top** — the ascent above the Vigil gallery's east end (hold ↑ alone), the
+  keep's first open sky, two carved stone heads riding fixed sine roads (the
+  timing IS the fight; the whip and every steel answer them, the stun window
+  the uniform immunity), three vigil candles that pay the keep's last hearts
+  on the clear, and the empty throne at the summit — the silence IS the stage
+  (the look page's own framing). The way back is a door. No plan enters — the
+  3850/5600 ledgers never move (the clock room's and corridor's precedent,
+  tripled). The witness is whipcandlecheck section 24.
 
 Every gap above is a deliberate slice boundary, not an oversight; the issue
 thread (#7415) tracks them for later slices.

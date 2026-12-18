@@ -288,7 +288,7 @@ function bossJumpThreat(gs, p, boss, horizon = 46) {
 // band plus slack; the same patrol speeds the drop-guard uses). It is a RANKING,
 // not a veto — 6a picks another cell, or waits the patrol out, instead of jumping
 // into the band. Grounded only: the airborne leg is #7395's commitment.
-function climbFlightThreat(gs, p, cx) {
+function climbFlightThreat(gs, p, cx, margin = 18) {
     if (!p.onGround) return false
     // Stall breaker — the filter is a PRICE, never a veto (#7607's own law). A
     // walker's band window is ~21 t of a continuous patrol, so on a deep cave
@@ -334,7 +334,33 @@ function climbFlightThreat(gs, p, cx) {
             if (wx <= lo) { wx = lo; wdir = 1 }
             else if (wx >= hi) { wx = hi; wdir = -1 }
             if (Math.abs(arc[k] - w.y) >= 13) continue // not in this walker's band
-            if (Math.abs(p.x + drift * k - wx) < 18) return true
+            // The caller prices its own band: 6a's ranking keeps the 18 px
+            // slack (#7607), the ceiling-climb veto (#8614) uses the sim's
+            // contact band — a false fire only delegates the tick, but the
+            // slack-band rejects were the L22 perturbation's cost.
+            if (Math.abs(p.x + drift * k - wx) < margin) return true
+        }
+    }
+    // FLOATERS OWN A SWEEP, NOT A BAND (#8651). The walker scan above is blind
+    // to every state !== 'walk' family — and the measured L26 wall walked
+    // straight into that blind spot: a pulppul descending its exact sine over
+    // the climb's takeoff column (153,146, dy -54) while the ceiling-climb
+    // steer committed LU through it (six byte-identical pulppul@439 deaths,
+    // the run's whole L26 family). A floater has no patrol band, but it has
+    // an exact predicted path — the same sweep 1b's hunt (#7315) and the
+    // pop-jump's flight (#7395) already price. Scan it over the hop's arc on
+    // the sim's own contact bands (the caller's margin, dy 13), with the
+    // leg's drift convention: threatened, the climb falls through to the
+    // rollout, which steps the REAL sim and prices the jump as the death it
+    // is. The stall breaker above owns the wait — four silent prices and the
+    // filter yields, as always: a price, never a veto.
+    for (const e of gs.enemies) {
+        if (e.state !== 'float') continue
+        const ep = floatPath(e, gs.levelT, arc.length)
+        for (let k = 1; k < arc.length; k++) {
+            if (arc[k] >= p.y) break // back at/below takeoff: the flight is done
+            if (Math.abs(ep[k].x - (p.x + drift * k)) < margin
+                && Math.abs(ep[k].y - arc[k]) < 13) return true
         }
     }
     return false
@@ -1611,23 +1637,55 @@ export function decide(gs, idx = 0) {
                     // death; a climb into the boss is.
                     const boss = gs.enemies.find((e) => e.kind === 'boss')
                     if (boss && climb.r < pr && bossJumpThreat(gs, p, boss)) return inp
-                    steer(gs, p, pr, pc, climb.r, climb.c, inp)
-                    // THE CLIMB HOP IS COMMITTED, NOT FLED (#8253). Measured
-                    // L24 t=710: this steer's LU left row 12 — and at t=711
-                    // the row-10 zenchan tripped the near filter MID-AIR
-                    // (dy 23, hypot 26), the dodge re-owned (seam 6's
-                    // onGround gate cannot protect a flight), and its
-                    // R-flee carried the pilot off row 12's right edge onto
-                    // the floor monsta — the census's whole death family.
-                    // The stamp arms the dodge's strip (above) for this
-                    // flight; the strip's two scopes — same level only, and
-                    // the flight must CLIMB — are each one measured loss
-                    // (L4's stale cross-level stamp, L8's floor-landing
-                    // dance). r0 is the commit row: the strip rolls the
-                    // no-input flight and holds only while the pilot lands
-                    // on a stand row ABOVE it.
-                    if (inp.up && p.onGround) gs._cj = { t: gs.levelT, lvl: gs.level, r0: pr }
-                    return inp
+                    // THE CLIMB'S WALKER BAND (#8614) — the walker costume of
+                    // the same law, and the measured L25 wall: the ceiling
+                    // climb's blind steer re-jumped col 4 through row 8's band
+                    // while zenchan#517 walked its cols 4-10 span into the
+                    // contact band (six byte-identical zenchan@2369 deaths,
+                    // dx 5.3 at contact). But the climb chases a bubble on the
+                    // 300-tick escape clock: HOLDING for the patrol window
+                    // loses the bubble to an angry escape (measured: the L14
+                    // zenchan@481 regression — the held pilot missed the pop,
+                    // the escape chained, the fall met the angry zenchan). The
+                    // honest price is the rollout below, not a hold: it steps
+                    // the REAL sim per candidate inside the deadline horizon,
+                    // so the fatal jump prices as the death it is and the
+                    // surviving candidates (walk, wait, pop from here) win —
+                    // the same instrument that owns the pop from the climb
+                    // row. Price the flight with 6a's own scan first (the
+                    // exact arc, the walked patrol, the span bounce, the
+                    // tongling charge); when it says threatened, fall through
+                    // instead of steering blind. The veto prices the sim's own
+                    // contact band (14) — the ranking keeps its 18 slack, a
+                    // false fire here only delegates the tick to the rollout.
+                    // The drift convention is the leg's own: in-column hops
+                    // have no drift, out-column hops drift toward the column.
+                    const inCol = Math.floor(p.x / CELL) === climb.c
+                    const threatened = climb.r < pr && p.onGround
+                        && climbFlightThreat(gs, p, inCol ? p.x : climb.c * CELL + HALF, 14)
+                    if (!threatened) {
+                        steer(gs, p, pr, pc, climb.r, climb.c, inp)
+                        // THE CLIMB HOP IS COMMITTED, NOT FLED (#8253). Measured
+                        // L24 t=710: this steer's LU left row 12 — and at t=711
+                        // the row-10 zenchan tripped the near filter MID-AIR
+                        // (dy 23, hypot 26), the dodge re-owned (seam 6's
+                        // onGround gate cannot protect a flight), and its
+                        // R-flee carried the pilot off row 12's right edge onto
+                        // the floor monsta — the census's whole death family.
+                        // The stamp arms the dodge's strip (above) for this
+                        // flight; the strip's two scopes — same level only, and
+                        // the flight must CLIMB — are each one measured loss
+                        // (L4's stale cross-level stamp, L8's floor-landing
+                        // dance). r0 is the commit row: the strip rolls the
+                        // no-input flight and holds only while the pilot lands
+                        // on a stand row ABOVE it.
+                        if (inp.up && p.onGround) gs._cj = { t: gs.levelT, lvl: gs.level, r0: pr }
+                        return inp
+                    }
+                    // threatened: the flight is priced — fall out of the !here
+                    // block to B) the hard pop; the rollout steps the real sim
+                    // inside the deadline horizon and prices the fatal jump as
+                    // the death it is.
                 }
                 // on the climb row already: the rollout below owns the hop —
                 // its {up,±} candidates drift toward the bubble and the REAL
@@ -1785,11 +1843,22 @@ export function decide(gs, idx = 0) {
             && free.length && free.every((e) => e.state === 'float' && e.y < p.y - 20)) {
             const roster = free.map((e) => e.id).sort().join(',')
             let posture = gs._fposture
-            if (!posture || posture.level !== gs.level || posture.roster !== roster) {
+            // THE POSTURE EXPIRES WITH THE WINDOW IT PROVED (#8635): the scan
+            // prices commit geometry over [scannedAt, scannedAt+900] only —
+            // the floater's x-center drifts (L25: 186 → 59 in 600 ticks) and
+            // a column's promise dies with the phase. The old cache was keyed
+            // {level, roster} alone, so the hold outlived its proof by 6900
+            // ticks: L25's pilot stood pc=9 on the c9 promise of t≈4300
+            // while the fresh reality had drifted to r8[4-8], and the hold
+            // outlived its proof until Blubba collected at 11317. Re-scan
+            // when the window has run.
+            if (!posture || posture.level !== gs.level || posture.roster !== roster
+                || gs.levelT - posture.scannedAt >= 900) {
                 // the hunt's own scan, on a synthetic grounded pilot at every
                 // standable cell, over the sweep window (step 6: the windows
                 // run 40-200 ticks wide, probe-bb-floatcommit). Cached per
-                // roster — the set is phase-stable over the sweep period.
+                // roster AND window — the set is phase-stable over the
+                // sweep period, not past it (#8635).
                 const cells = []
                 const paths = free.map((e) => floatPath(e, gs.levelT, 900))
                 const fake = { lv: gs.lv, levelT: gs.levelT }
@@ -1812,13 +1881,19 @@ export function decide(gs, idx = 0) {
                         if (commit) cells.push({ r, c })
                     }
                 }
-                posture = { level: gs.level, roster, cells }
+                posture = { level: gs.level, roster, scannedAt: gs.levelT, cells }
                 gs._fposture = posture
             }
             if (posture.cells.length) {
                 // ON the posture: hold — falling through to the engage would
                 // chase the floater's column off the shelf edge (the wall).
-                if (posture.cells.some((cell) => cell.r === pr && Math.abs(cell.c - pc) <= 1)) {
+                // The pilot's OWN column, not a neighbour's (#8635): the
+                // scan's commit is px-tight at the cell's centre (c*CELL+8),
+                // and |Δc| ≤ 1 stranded L25's pilot 15 px from the only
+                // committing column — c8's promise never opened from pc=9's
+                // x while the hold read it as "on posture". One column off
+                // is a steer away (below), not a hold.
+                if (posture.cells.some((cell) => cell.r === pr && cell.c === pc)) {
                     return inp // hold — empty input; 1b owns the commit
                 }
                 let best = null

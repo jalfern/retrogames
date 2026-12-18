@@ -701,13 +701,26 @@ export function buildCrystals(course) {
         // the halo is a canvas texture — browser only; the node gates read
         // the gems themselves (ssxcheck runs buildCrystals headless)
         if (typeof document !== 'undefined') {
+            // #8607: at race distance an additive halo on lit snow adds light
+            // to light and reads as nothing — the chain looked like the
+            // sparkle field until the rider stood on the gem. The outer halo
+            // now blends NORMAL so the tier hue tints the snow behind it
+            // (colour contrast survives a bright backdrop), and a small
+            // additive core keeps the close-range "a crystal is light" punch.
             const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-                map: makeSprite(tier.glow), transparent: true, opacity: 0.55,
-                depthWrite: false, blending: THREE.AdditiveBlending,
+                map: makeSprite(tier.glow), transparent: true, opacity: 0.7,
+                depthWrite: false, blending: THREE.NormalBlending,
             }))
-            halo.scale.setScalar(2.2 + cy.mult * 0.3)
+            halo.scale.setScalar(2.4 + cy.mult * 0.35)
             holder.add(halo)
             holder.userData.halo = halo
+            const core = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: makeSprite(tier.glow), transparent: true, opacity: 0.9,
+                depthWrite: false, blending: THREE.AdditiveBlending,
+            }))
+            core.scale.setScalar(1.1 + cy.mult * 0.12)
+            holder.add(core)
+            holder.userData.core = core
         }
         holder.userData.gem = gem
         holder.userData.cy = cy
@@ -730,7 +743,9 @@ export function animateCrystals(gems, tick) {
             const k = Math.min(1, gm.pop / 12)
             gm.holder.scale.setScalar(Math.max(0, 1 + k * 0.6 - k * k * 1.6))
             const halo = gm.holder.userData.halo
-            if (halo) halo.material.opacity = Math.max(0, 0.55 + k * 0.45 - k * k * 1.2)
+            if (halo) halo.material.opacity = Math.max(0, 0.7 + k * 0.45 - k * k * 1.15)
+            const core = gm.holder.userData.core
+            if (core) core.material.opacity = Math.max(0, 0.9 - k * 1.5)
             if (k >= 1) gm.holder.visible = false
             continue
         }

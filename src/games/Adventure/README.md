@@ -17,6 +17,16 @@
   room tone, black everywhere else, the items the only bright things.
 - **Ours:** rooms, dragons and gate work are drawn in code from our own
   palette law; the named cart is the bar for feel, never a model sheet.
+- **Floor grain: tone under, lines over (#8611 item 2, retune note).** The
+  flagstone is three layers, in this order: course tone bands (the floor's
+  tonal structure) first, then the speckle grain, then the masonry lines —
+  grout seams and running-bond joints (#7584) — drawn LAST, over the grain.
+  At play zoom (~1.7x) the old single pass buried the 1px joints under a
+  ~90%-coverage speckle (46% dark flags + 44% lit pins) and the floor read
+  as confetti. Speckle coverage drops to ~32% dark flags / ~30% lit pins,
+  so the grain stays grain — texture inside the flags — while the hairlines
+  carry the masonry read at every zoom. Same declared technique, reordered
+  and thinned; no new material, no palette change.
 
 ## Engine notes
 

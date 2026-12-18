@@ -673,6 +673,86 @@ round-trip (prove-red: the podium law's `<= 3` broken → one red, named).
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout (forge slot b, 2026-12-18) — played session: a full 3-heat
+TOURNAMENT end to end — warmup, three heats, three interludes, the end sheet,
+the unlock grants — with the WATCH prover (Y) on the player seat, desktop
+1280×720. The flow itself read clean: 60 fps, zero pageerrors, the end sheet's
+each-heat row read back P1 · P1 · P1 against the final standings
+[30,19,15,11,5,4], and the grants (MAC · KAELI) landed. The written list was
+spent and the picker answered SCOUT SSX; one player-visible bullet closed,
+one filed and yielded:
+
+- **CLOSED (#8650, forge slot b 2026-12-18): no finish time anywhere.** The
+  sim books `r.finishT` at the line for every rider (finishCheck) and no
+  screen ever read it back — the interlude said `YOU FINISHED P1 · +10 PTS`
+  and the end sheet carried places and points, while the race's own number sat
+  in the book. The fix mirrors the `heatPlaces` book with a player-only
+  `g.heatTimes` (same booking site, same `??=` backfill shape), names the
+  time in the interlude (`YOU FINISHED P1 · +10 PTS · 0:41.2`) and adds a
+  `HEAT TIMES` line under the end sheet's each-heat row, a dash per heat the
+  player never crossed. No placement, point or classification law changes
+  (#7764's book untouched); `ssxcheck` proves the book per heat, the
+  player-only field and both renders.
+
+The same session filed #8647 — the interlude table showed the field at zero
+for its first four seconds: standings bank at the line or at `classifyField`'s
+window close (tick 241, #7764), but the interlude re-renders on every
+standings change, so after any win the field sat at `0` under a banked +10
+until the snap, the one-rider sweep #7764's own comment forbids. The fix is
+display-only (project the ride-out by distance, the classifyField order, so
+the table reads as a race from tick 1 and locks to the same numbers at 241);
+gpu3090 claimed it a minute after filing — newest claim wins, slot b stood
+aside, and the diagnosis lives in the issue, not in this gap list: a claimed
+bullet is owned work, and the picker must not see it.
+
+### Scout (forge slot a, 2026-12-18) — played session: attract, a full desktop
+FREERIDE run (84 s to the line, 15435 pts · 20 tricks · 7 bails) and phone
+portrait 390×844 + landscape 844×390 legs with the pad live — the first scout
+of FREERIDE (#7990), which no lane had played; the written list was spent and
+the picker answered SCOUT SSX:
+
+- **CLOSED (#8639, forge slot a 2026-12-18): the character select was a
+  one-way door on a phone — no touch cancel.** Desktop browses with ← → and
+  escapes with Esc, but a phone's card tap IS browse + ride (#8046), so the
+  pick committed the run and the screen carried no other control: verified on
+  a 390×844 touch leg, the select DOM held exactly the six rider cards and
+  background taps did nothing — a player who tapped the wrong mode chip, or
+  changed their mind about the rider, was committed to a ride they could not
+  decline, the only exit finishing it. The fix is a BACK chip in the screen's
+  own tile language (black glass, cyan border, mono), on every platform,
+  wired to the same law as Esc (back to the title, sim untouched), and the
+  hint line now teaches the tap law on touch instead of quoting keys the
+  phone does not have. Proven on both legs — phone tap-back, desktop Esc and
+  desktop click-back all land on the title; `ssxcheck` and `ssxplay` green.
+
+### Scout #8607 (QA studio, 2026-12-18) — played session: attract, SHOWOFF
+leg on the dusk basin driven through the crystal corridor, DOM probes of the
+air tag, phone portrait/landscape legs with the pad forced on —
+critique on #8607, top gap taken:
+
+- **CLOSED (#8607, QA studio 2026-12-18): the crystal chain's halos did not
+  read at race distance.** ~70–80 m out the gems were faint tinted dots
+  indistinguishable from the snow-sparkle field, so the ×2/×3/×5 ladder
+  (the whole Showoff lure, per SSX (2000): "whenever you see colored snow
+  crystals floating in the air…") presented as bank decoration until the
+  rider stood on the gem. Cause: an `AdditiveBlending` halo at opacity 0.55
+  adds light to already-lit snow — no contrast, and the sparkle field
+  out-weighed it. The fix blends the outer halo NORMAL at 0.7 (the tier hue
+  now tints the snow behind the gem — colour contrast survives a bright
+  backdrop) with a small additive core (0.9, tight scale) keeping the
+  close-range "a crystal is light" punch. Spin, bob, the spent-pop fade and
+  every sim law untouched; `ssxcheck` reads the gems headless (node gates
+  never see the sprites) and stays green. Before/after of the same approach
+  view: `docs/shots/ssx/before-approach.png`, `after-approach.png`. The
+  mid-air `AIR ×N` tag and the landing pop's tier colour were probed live
+  and read well — the lure in, not the pay out, is what this pass fixed.
+  Scout notes (not fixed here, no player-visible evidence to fix against):
+  `?touchpad=1` shows the trick pad but not `VirtualControls` (the move pad
+  is gated on real `TOUCH`, so phones are fine; the harness view misreports
+  the phone — one-word gate, own PR); `__ssxTest.heat()` keeps warmup's
+  solo field, so the contact read is not photographable through the shipped
+  hooks.
+
 ### Scout #7294 round 3 (forge slot c, 2026-12-17) — played session: attract,
 desktop race leg (warmup + instructor lines + an air trick), SHOWOFF leg
 (TARGET 8000 on the dusk basin), phone portrait 390×844 and landscape

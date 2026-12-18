@@ -121,7 +121,7 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 
 ## Harness honesty
 
-`bobcheck.mjs` (134 checks, in the CI `static` gate as `bobcheck -- --mutate`):
+`bobcheck.mjs` (135 checks, in the CI `static` gate as `bobcheck -- --mutate`):
 
 - an **independent** geometry pass over all 100 caves (it re-derives
   reachability from the platform graph **by jumps alone** — no ladders exist —
@@ -450,6 +450,101 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
     `levelsCleared >= 24`, bobcheck **PASS 134**). The wall moves to **L25**
     (zenchan@2369 ×6 — the deep-cave frontier, the next law);
     `scripts/probe-bbcensus.mjs` is the instrument that measures it.
+    **Stage 10 broke the zenchan wall** (#8614) — the wall stage 9 named, and
+    the six byte-identical **zenchan@2369t** deaths were one unpriced climb:
+    tactic 3's ceiling-reach branch (a trapped bubble parked above jump reach)
+    routed the pilot to the nearest stand cell and `steer()`'s climb leg
+    re-jumped col 4 straight up through row 8's band while calm zenchan#517
+    walked its cols 4–10 span into the contact band (dx 5.3 at death — the
+    ring-buffer probe's reading, pilot (69.7,148.2) vs zenchan (75.0,136.0)).
+    Every other climb in the planner prices its flight — 6a ranks with
+    `climbFlightThreat`, the hunt gate has a walker box, the pop rollout steps
+    the real sim — but this leg carried only the boss gate. The design arc
+    was measured, not guessed: a broad HOLD gate on both steer legs broke L2's
+    door-jump sibling and then perturbed the census into new walls (the margin
+    grid moved the wall to L6/L14/L16 — a hold burns the 300t bubble deadline:
+    the held pilot misses the pop, the escape chains angry); the narrow
+    single-caller hold regressed L14 the same way. The shipped law is the
+    fall-through: when the climb's flight is threatened, the branch delegates
+    the tick to the priced pop rollout below, which steps the REAL sim inside
+    the deadline horizon — the fatal jump prices as the death it is and the
+    surviving candidates (walk, wait, pop from here) win. The veto prices the
+    sim's own contact band (14px — the ranking keeps its 18px slack, and a
+    false fire here only delegates the tick), and the drift convention is the
+    leg's own: in-column hops have no drift. Margin sweep on the census:
+    12 → L22 wall, **13/14 → 24 clears**, 15/16 → L22 wall; **14** ships (the
+    measured frontier, the sim's own band). Measured on seed 0: **24 clears /
+    6 deaths**, score **270650** (was 229900) — the pilot survives 2369t and
+    the fight moves to the clock; the deaths change family, not count
+    (tongling@3857 ×1 — one ungated blind rise on the diverged trajectory,
+    cleared on retry — plus blubba@11317 ×5). The wall is **L25's clock** now
+    (the escape cascade against the 8-enemy roster — the next law), and the
+    pins recalibrated with it: the lives ledger generalizes to
+    `deaths === 3 + effective − lives` (the run now SURVIVES the wall — the
+    budget expires mid-attempt with lives in hand), the walker-cave silence
+    max is 1131t, and the `climbFlightThreat` mutant anchor carries the
+    margin parameter. The diverged trajectory (the veto fires from L8 on)
+    also turned two #7607 signature pins inert against their stubs — the
+    first mutant run measured **22/24** — so both now read the laws' OWN
+    outputs: seam-2 reads the gift's own tick (L23 lt=382 hd=49.6; the
+    stub-conv compensates with a DIFFERENT law's fire at lt=400 hd=38.5 —
+    the count alone cannot isolate the seam), and a new landing pin reads
+    where the spawn falls land (priced cells 46.0/63.1; the unpriced stub
+    drops straight to the corners 17.4/10.3 — the old wall's shape without
+    its death; the un-engaged-death signature had gone inert the same way).
+    CI's touched-game mutant legs (#6193) would have red on the survivors;
+    with the strengthened pins **24/24** die. bobcheck **PASS 135**.
+    **Stage 11 broke L25's clock** (#8635) — the wall stage 10 named, and the
+    five byte-identical **blubba@11317t** deaths were a posture hold that
+    outlived its own proof. The 5b floater posture (#7607 stage 8) prices
+    commit geometry over a 900-tick window from its scan's levelT, but the
+    cache was keyed `{level, roster}` alone: when the last pulppul's x-center
+    drifted (measured 186 → 59 in 600t — `scripts/probe-bb-l25-rescan.mjs`
+    walks the whole stall), the scanned column's promise died with the phase.
+    At t=4200 the cells were r8[7-10] and the pilot stood pc=9 — the trap at
+    4317t was the promise true — but by 4800 only r8[4-8] remained and the
+    frozen cache kept selling the expired c9. The hold's tolerance compounded
+    it: `|Δc| ≤ 1` read the neighbour c8 as "on posture", stranding the pilot
+    at x=151.1 — 15 px from the only committing column, where the px-tight
+    trap window never opened on the live pilot. It held ~6900t; Blubba
+    arrived at lingerT 8400 and collected (the door never opened: roster
+    7/8). The shipped law: **the posture expires with the window it proved**
+    (re-scan at `levelT - scannedAt ≥ 900`) and **the hold requires the
+    proven column itself** — one column off is a steer away, not a hold.
+    Measured on seed 0: **25 clears / 7 deaths**, score **245750** (down
+    from 270650 — the five death-farmed L25 attempts, each popping 7 by
+    11317t, are replaced by one clean **C7628** plus six early L26 tries);
+    L22 (Dtongling@3857 → retry C1829, maxSil **1131t** — the walker-cave
+    pin holds) and L24 (C2324) are untouched, L23 improved (C1202/maxSil 440
+    → C975/174), and the perturbation reached the early floater caves
+    (L3 C4224→C2901, L4 →C3638, L6/L7/L12/L15 within ±7t) — every one still
+    clears first-try. The frontier pin recalibrates with it:
+    `levelsCleared >= 25` (a stub of the expiry reverts to 24 and dies in
+    the suite). The wall moves to **L26** — pulppul@439 ×6, the run's first
+    L26 attempts (the next law). bobcheck **PASS 135**; the mutant legs die
+    **24/24**. **Stage 12 broke the pulppul wall** (#8651) — the wall stage
+    11 named, and the six byte-identical **pulppul@439t** deaths were one
+    blind climb: `climbFlightThreat` (#8614) priced walkers only — its
+    `state !== 'walk'` skip claimed floaters own "no patrol band", true of
+    bands, blind to paths. At L26 t=429 a pulppul descended its exact sine
+    (153,146, dy -54) onto the ceiling climb's takeoff column while the scan
+    read the sky clear, and the steer committed LU through it (the arc meets
+    the descent at t=439 inside the sim's contact band). The shipped law:
+    **floaters own a sweep** — the scan prices every floating enemy over the
+    hop's arc with the same floatPath prediction 1b has carried since #7315,
+    on the sim's own contact bands (the caller's margin in x, 13 in y) with
+    the leg's own drift convention; threatened, the climb falls through to
+    the priced rollout, which steps the real sim and prices the jump as the
+    death it is. The stall breaker still owns the wait — a price, never a
+    veto. Measured on seed 0: **27 clears / 7 deaths**, score **279750** —
+    L26 clears first-try (**C4139**) and L27 follows (**C4860**); L1–L25
+    census lines byte-identical (the fix fires only at the t=429 decide —
+    the t=428 state dumps match and decide() there returns wait, not LU),
+    L22's perturbation death (Dtongling@3857 → C1829) untouched. The
+    frontier pin recalibrates with it: `levelsCleared >= 27` (a stub of the
+    sweep reverts to 25 and dies in the suite), and the law carries its own
+    mutant leg. The wall moves to **L28** — zenchan@402 ×6 (the next law).
+    bobcheck **PASS 135**; the mutant legs die **25/25**.
 3. Caves 1–20 are hand-authored rooms (cave 1 the arcade's round-1 cave;
    caves 2–10 the first authored slice, #7378 bullet 3 — signature layouts:
    the throne, the cross beam, the staggered climb, the bridge, the twin
@@ -481,8 +576,8 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 ## Verify
 
 ```bash
-npm run bobcheck            # Node, 134 checks
-npm run bobcheck -- --mutate  # + 24 mutants that must die
+npm run bobcheck            # Node, 135 checks
+npm run bobcheck -- --mutate  # + 25 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)
 npm run lint:bob

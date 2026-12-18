@@ -273,49 +273,72 @@ const AdventureGame = () => {
             ctx.fillStyle = room.bg
             ctx.fillRect(0, 0, GW, GH)
 
-            // Seeded floor grain — 12px courses with a 1px grout seam at each
-            // course boundary, a slightly stronger tint shift on even courses,
-            // then a 6px-cell speckle at ~50% coverage: dark flags and lit pins
-            // stay inside the room's own hue (darker/lighter bg), reading the
-            // field as flagstones. The #1572/#5137 speckle pass left the field
-            // as sparse parchment. Walls are a separate material (#5809 —
+            // Seeded floor grain — three ordered layers so the flagstone
+            // reads at play zoom (~1.7x) (#8611 item 2): (1) course tone
+            // bands, the floor's tonal structure; (2) the speckle grain,
+            // thinned to ~32% dark flags / ~30% lit pins so it stays texture
+            // inside the flags instead of a ~90%-coverage confetti wash;
+            // (3) the masonry lines — grout seams and running-bond joints
+            // (#7584) — drawn LAST, over the grain, so the 1px hairlines
+            // survive every zoom. Darker/lighter bg keeps the grain inside
+            // the room's own hue. Walls are a separate material (#5809 —
             // wallTones), so the grain belongs to the floor alone.
             const floorDark = room.bg === COLORS.black ? '#1c1c1c' : darken(room.bg, 22)
             const floorLight = room.bg === COLORS.black ? '#3a3a3a' : lighten(room.bg, 28)
             const grout = room.bg === COLORS.black ? '#161616' : darken(room.bg, 34)
+            // Layer 1 — course tone bands (even courses a hair darker).
             for (let gy = 0; gy < GH; gy += 12) {
                 if ((gy / 12) % 2 === 0) {
                     ctx.fillStyle = room.bg === COLORS.black ? '#120e0e' : darken(room.bg, 8)
                     ctx.fillRect(0, gy, GW, 12)
                 }
-                // The grout seam at the course boundary — a hairline dark
-                // line reads the course as a coursed surface.
-                ctx.fillStyle = grout
-                ctx.fillRect(0, gy + 11, GW, 1)
-                // Vertical joints staggered half a flag per course (running
-                // bond, 16px pitch) — without them the courses read as ruled
-                // scanlines instead of flagstones (#7584 gap 1).
-                const jOff = ((gy / 12) % 2) * 8
-                for (let jx = jOff; jx < GW; jx += 16) ctx.fillRect(jx, gy, 1, 11)
             }
+            // Layer 2 — the speckle grain. The grain belongs to the floor
+            // alone (#8599): the last cell column starts at gx = GW - 6 and
+            // hx can reach 4, so an unclamped rect could start at world
+            // x = GW and hang out into the canvas margin — the yellow dash
+            // rail. The vignette stops at GW, so the overflow stayed
+            // undimmed and bright. Rects that would cross the floor edge
+            // are skipped; the seeded pattern inside the floor is unchanged.
             for (let gy = 0; gy < GH; gy += 6) {
                 for (let gx = 0; gx < GW; gx += 6) {
                     const h = speckleHash(room.id, gx, gy)
                     const hx = ((h * 733) % 5) | 0
                     const hy = ((h * 521) % 5) | 0
-                    if (h < 0.46) {
-                        ctx.fillStyle = floorDark
-                        ctx.fillRect(gx + hx, gy + hy, 3, 2)
-                    } else if (h > 0.56) {
-                        ctx.fillStyle = floorLight
-                        ctx.fillRect(gx + hx, gy + hy, 2, 1)
+                    if (h < 0.32) {
+                        if (gx + hx + 3 <= GW) {
+                            ctx.fillStyle = floorDark
+                            ctx.fillRect(gx + hx, gy + hy, 3, 2)
+                        }
+                    } else if (h > 0.68) {
+                        if (gx + hx + 2 <= GW) {
+                            ctx.fillStyle = floorLight
+                            ctx.fillRect(gx + hx, gy + hy, 2, 1)
+                        }
                     }
                     // Occasional single lit pin — sparse, decorative, stable.
                     if (h > 0.9) {
-                        ctx.fillStyle = floorLight
-                        ctx.fillRect(gx + ((h * 29) % 5) | 0, gy + ((h * 47) % 5) | 0, 1, 1)
+                        const px = (gx + ((h * 29) % 5)) | 0
+                        if (px < GW) {
+                            ctx.fillStyle = floorLight
+                            ctx.fillRect(px, gy + ((h * 47) % 5) | 0, 1, 1)
+                        }
                     }
                 }
+            }
+            // Layer 3 — the masonry lines, over the grain: the grout seam at
+            // each course boundary and the vertical joints staggered half a
+            // flag per course (running bond, 16px pitch). Without the joints
+            // the courses read as ruled scanlines instead of flagstones
+            // (#7584 gap 1); drawn last, they read at every zoom.
+            for (let gy = 0; gy < GH; gy += 12) {
+                // The grout seam at the course boundary — a hairline dark
+                // line reads the course as a coursed surface.
+                ctx.fillStyle = grout
+                ctx.fillRect(0, gy + 11, GW, 1)
+                const jOff = ((gy / 12) % 2) * 8
+                ctx.fillStyle = grout
+                for (let jx = jOff; jx < GW; jx += 16) ctx.fillRect(jx, gy, 1, 11)
             }
 
             // Draw walls — stone masonry in a tone derived from the room's

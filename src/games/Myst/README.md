@@ -419,6 +419,33 @@ built + shipped in this PR; 2 closed by #8500; 3 diagnosed by #8500, closed by
    its own shape: this gap named the Stoneship sea, and the dome's coast is a
    different sculpt.
 
+- **CLOSED by #8603 (QA gpu3090)** — the dome skirt coast was the odd one out
+   at its waterline. The one visible coast — the north cut where the crest at
+   (0, 95) lifts the skirt through the plane at z≈55–62 — wore no foam and no
+   swash, while the cap of 200 foam puffs sat scattered over the drowned north
+   pad no player ever reads as shore. Cause: the shore laws read the RAW sculpt,
+   and for the dome views raw is the whole uncarved dome — its own waterline
+   sits deep inside the flat carve where nothing is drawn, so the raw gate put
+   foam on the drowned pad (raw≈0.02 at z≈34) and silenced the true waterline
+   (raw≈9–10 at the visible cut). The dome now speaks with an honest voice:
+   `foamAt` and `shoreSwash` read the DRAWN ground (the carve is the world the
+   player sees), gated on the rise — ground only speaks to the water where it
+   rises through the plane. `DOME_WATER` (terrain.js) names the two dome views
+   and their water levels, pinned to `SEA_VIEWS` so the lists cannot drift. The
+   drowned pad (drawn 0, water 0.02) stays silent; the north cut foams and the
+   swash runs it, and the foam traces the dome's true waterline — the rim circle
+   about the crest — strongest where it is steepest and thin along the rim's
+   shallow-angle corners; selSound keeps its genuine ring coast (r≈58–61) and
+   loses the drowned r=62 leak. `coastBreak` stays silent inside the dome by
+   design — the dome coast is cone × mask, not the island's broken-line sculpt —
+   and `shoreTint`/`wetTint` were already dome-correct (they receive drawn g).
+   The island views are byte-identical. Proven by five new mystcheck pins (the
+   visible waterline foams; the pad and the island top wear neither foam nor
+   swash; the dome foam sits on the drawn skirt, never the drowned flat; the
+   dome water table names the sea views it dresses; the break law stays silent
+   inside the dome) — fail-proven by hand (before the fix the visible cut wore
+   foam 0.000 and the drowned pad wore the cap).
+
 - **CLOSED by #8203** — the island's interiors read as blackness (scout
   2026-12-16, top gap, built same session): the library — the hub where the red
   and blue books, the fireplace, the pedestal and the ladder all live — rendered
@@ -782,6 +809,58 @@ built + shipped in this PR; 2 closed by #8500; 3 diagnosed by #8500, closed by
   attract copy it hides under the rotate card (#1748). mystcheck pins all
   four facts and was proven to fail by hand; measured bounding boxes at four
   viewport heights (1024×620, 1280×720, 1280×800, 1024×500) gate the ship.
+
+Scouted 2026-12-18 by FORGE slot c (`SCOUT MYST` rotation #5, #7294 — the
+written ladder was spent this session: flagshipStage and weakestStage both
+answered null under LANES-prose ownership, so the lane played Myst as a
+player would: attract on desktop, a full run on real keys at 1280×720 and
+390×844, every Age view and the interiors photographed and canvas-motion-
+probed (byte hashes over 8-second windows, 17 nodes), and the solver run
+end to end. Player-visible only. Bullet 1 is the top gap: filed #8649 and
+built + shipped in this PR; bullet 2 stays OPEN for the next lane.
+
+1. ~~**The cabin's first view is a brown smear.** On arrival the camera sat
+   at (0.3, 1.7, 1.6), yaw -60 — 0.9 units off the workshop's +z wall: a
+   stretched plank grain filled the frame, the caption's landmark (the shelf
+   of link stones) read edge-on at the right border, and the room's one
+   interaction, the black iron safe, was entirely behind the lens. The look
+   page promises four worlds "each a dusk-lit place with one living
+   mechanism breathing in it"; what the player saw was a wall. Every existing
+   view gate passed that pose (the grid skips env surfaces, so the smear
+   scored 0% dominant surface; the landmark ray still found the shelf's edge),
+   and the candle and shelf lamp (#8203) burned outside the frame, so the one
+   room with a flicker read as frozen.~~
+   **CLOSED by #8649 (slot c, this PR)** — the cabin pose moved into the
+   room's +x/+z corner, (2.4, 1.6, 1.8) yaw -126, facing the safe–shelf
+   diagonal: both land in the arrival frame with margin (the safe's projected
+   box at NDC x 0.14..0.52), the shelf reads at room scale with its four link
+   stones, and the candle over the safe burns in frame — the workshop breathes
+   on arrival. The spot bearings follow the new pose (safe -148, shelf -93) so
+   the keyboard's center-spot picks what the eye sees. `mystviewcheck` grew
+   the readability law: the safe's projected box (`spotNdc` on the `views()`
+   probe) inside the arrival frame with a 0.15 margin on every side, and the
+   lens not pressed against the shell (`nearEnv`, the nearest env-surface hit
+   across the view grid, ≥ 1.4 — envFrac cannot separate a smeared frame from
+   a roomy one, both ~0.97 shell cells, but the shell's distance does: 0.92
+   vs 3.03). Fail-proven by hand: the old pose turned both laws red.
+2. **CLOSED by #8681 (forge slot e 2026-12-18 — the threshold breathes).**
+   The island's landing was a dead photograph: `amb: 'wind'` played over a
+   frame whose canvas was byte-identical across an 8-second window at every
+   sample — trees still, dusk sky static, neither the island lantern nor the
+   sea swell touching it. Shipped: the wind law (`userData.sway`, a hashed
+   per-object beat under a slow gust envelope) leans the landing's crowns and
+   tufts while the trunks hold; the bay ring (isle.js `isleGulls`, now five
+   island poses) wheels three gulls over the stairway's sky; the island's one
+   warm light stands at the stair's foot; and the palm illusion finally
+   flickers — its flag used to sit on the group, where the anim law's opacity
+   write had no material to land on, so the "flickering" palm never flickered.
+   The sea swell cannot reach this frame (the landing sits above the tree
+   line, no water in view — mystcheck pins that), and the dome keeps the
+   house style's static sky; the breath is wind, gulls and lantern. Gates:
+   mystcheck source-pins the law; mystplay's frozen-frame check samples the
+   landing's stage three times, 1.6 s apart, and refuses any byte-identical
+   pair (proven able to fail: on the pre-fix frame all three came back
+   equal). Look, not mechanics — no rule, control or difficulty change.
 
 ## WATCH key (#1624)
 

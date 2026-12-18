@@ -198,6 +198,18 @@ void main(){
     // grazing-angle sky reflection: shallow water takes the sky's colour, so
     // the horizon band melts into the sky instead of ending on a hard teal line
     col = mix(col, vec3(0.62, 0.78, 0.90), fres * 0.30);
+    // #8654 — swell-scale tone: the sea had colour but no light ON its waves,
+    // so every face read the same teal and the largest mass in the frame came
+    // out as a tiled texture. Wave faces tilted to the sun now carry it,
+    // troughs sit deep, crests catch sky light, and a fine chop octave breaks
+    // the remainder. Fragment-only: the Gerstner table (and the sim's wave
+    // skim, which reads the same constants on the CPU) is untouched.
+    vec3 tN = normalize(vN + vec3((n1 - 0.5) * 1.1, 0.0, (n2 - 0.5) * 1.1));
+    float slope = dot(tN, uSun);
+    float tone = 0.84 + 0.26 * smoothstep(-0.2, 1.3, slope);
+    tone *= 0.88 + 0.26 * smoothstep(-1.1, 1.5, vH);
+    tone *= 0.94 + 0.12 * vnoise(vW.xz * 2.3 + vec2(uTime * 0.28, uTime * 0.21));
+    col *= tone;
     // sun glitter rides the perturbed normal and shimmers with the fine octave
     vec3 r = reflect(-uSun, nN);
     float spec = pow(max(dot(r, v), 0.0), 120.0);

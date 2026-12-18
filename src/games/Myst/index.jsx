@@ -920,16 +920,51 @@ const MystGame = () => {
             // view grid: first hit per cell over ALL meshes (occlusion-aware)
             const cnt = {}
             let dom = null
+            let envCells = 0
+            let nearEnv = Infinity
             for (let i = 0; i < COLS; i++) for (let j = 0; j < ROWS; j++) {
               const u = ((i + 0.5) / COLS) * 2 - 1
               const v = -(((j + 0.5) / ROWS) * 2 - 1)
               ray.setFromCamera(new THREE.Vector2(u, v), cam)
               const h = ray.intersectObjects(meshes, false)[0]
-              if (!h || isEnv(h.object)) continue
+              if (!h) continue
+              // #8649 — the grid used to skip env hits entirely, so a view
+              // whose frame was one wall at 0.9 units (the cabin's first pose)
+              // scored a clean 0% dominant surface. Count them: envFrac is the
+              // share of cells the room shell / sky / water answers.
+              if (isEnv(h.object)) { envCells++; nearEnv = Math.min(nearEnv, h.distance); continue }
               cnt[h.object.uuid] = (cnt[h.object.uuid] || 0) + 1
               if (dom === null || cnt[h.object.uuid] > cnt[dom]) dom = h.object.uuid
             }
             const maxFrac = dom ? cnt[dom] / (COLS * ROWS) : 0
+            const envFrac = envCells / (COLS * ROWS)
+            // #8649 — where each spot lands in the arrival frame. The grid
+            // counts surfaces, not targets: a view can pass every surface gate
+            // while the room's one interaction sits behind the lens. Project
+            // each spot mesh's box into NDC (corners behind the camera flag the
+            // spot `behind` instead of wrapping around the frame).
+            const spotNdc = {}
+            for (const m of meshes) {
+              const sid = m.userData.spot
+              if (!sid || spotNdc[sid]) continue
+              m.updateWorldMatrix(true, false)
+              if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
+              const gb = m.geometry.boundingBox
+              const box = { behind: false, x0: 9, y0: 9, x1: -9, y1: -9 }
+              for (let ci = 0; ci < 8; ci++) {
+                const p = new THREE.Vector3(
+                  ci & 1 ? gb.max.x : gb.min.x,
+                  ci & 2 ? gb.max.y : gb.min.y,
+                  ci & 4 ? gb.max.z : gb.min.z)
+                p.applyMatrix4(m.matrixWorld)
+                p.applyMatrix4(cam.matrixWorldInverse)
+                if (p.z > -0.05) { box.behind = true; break }
+                p.applyMatrix4(cam.projectionMatrix)
+                box.x0 = Math.min(box.x0, p.x); box.x1 = Math.max(box.x1, p.x)
+                box.y0 = Math.min(box.y0, p.y); box.y1 = Math.max(box.y1, p.y)
+              }
+              spotNdc[sid] = box
+            }
             const domMesh = dom ? meshes.find((m) => m.uuid === dom) : null
             // the caption's landmark(s) in frame: a tagged mesh the camera sees before any occluder
             const expect = n.expect || []
@@ -983,6 +1018,9 @@ const MystGame = () => {
               buried: !!buried,
               buriedMesh: buried ? label(buried) : null,
               maxFrac: Math.round(maxFrac * 100) / 100,
+              envFrac: Math.round(envFrac * 100) / 100,
+              nearEnv: nearEnv === Infinity ? -1 : Math.round(nearEnv * 100) / 100,
+              spotNdc,
               dominant: domMesh ? label(domMesh) : null,
               expect,
               landmarkSeen,

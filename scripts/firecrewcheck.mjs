@@ -16,7 +16,7 @@ import { parseRadio, radioLabel } from '../src/games/FireCrew/voiceradio.js'
 import { featurize, FEAT_NAMES, N_FEAT } from '../src/games/FireCrew/model.js'
 import { parseGaps } from './lib/idle.mjs'
 import {
-    drawFire, drawCrew, drawLadderTruck, COLLAPSE_WARN_FUEL, COLLAPSE_CRACK, COLLAPSE_RIM, EMBER_GALE,
+    drawFire, drawCrew, drawLadderTruck, drawProps, COLLAPSE_WARN_FUEL, COLLAPSE_CRACK, COLLAPSE_RIM, EMBER_GALE,
     SMOKE_FIRE_DIM, FLAME, LADDER_TRUCK, TRUCK_BEACON_A, TRUCK_BEACON_B, BREATHE,
     drawHud, VH,
 } from '../src/games/FireCrew/art.js'
@@ -582,6 +582,18 @@ console.log('smoke, the ladder truck & the crew breath (#1766)')
     const litA1 = truckOps(15, 16).some((o) => o.style === TRUCK_BEACON_A && o.x < 15 * T)
     ok(litA0 !== litA1, 'the light bar alternates red/blue between frames (parked, lights on)')
     ok(/drawLadderTruck\(ctx, g, t\)\n    \/\/ engine \+ ladder/.test(artSrc), 'props parks the truck on the base column each frame')
+    // --- the ladder is apparatus at every extension (#8631 gap 3) ---
+    const propOps = (ladder) => { const r = rec(); drawProps(r, { ladderX: 15, ladder }, 0); return r.ops }
+    ok(propOps(0).some((o) => o.op === 'fill' && o.style === '#aab4c2' && o.w === 38 && o.h === 3),
+        'stowed, the ladder lies as a rung beam over the light bar — not a wall seam')
+    ok(propOps(0).filter((o) => o.op === 'fill' && o.style === '#7e8a99' && o.w === 1 && o.h === 3).length >= 6,
+        'the stowed beam carries rung ticks')
+    const rails = propOps(1).filter((o) => o.op === 'fill' && o.style === '#aab4c2' && o.h > 100)
+    ok(rails.length === 2, 'raised, the ladder is two rails reaching the loft line, not a bare 3px seam')
+    ok(propOps(1).some((o) => o.op === 'fill' && o.style === '#7e8a99' && o.w === 7 && o.h === 1),
+        'rungs run the raised rails')
+    ok(propOps(0.02).some((o) => o.op === 'fill' && o.style === '#59616d' && o.y === 16 * T),
+        'the pivot bracket anchors the pole from the first pixel up')
 
     // --- distant fire greys out behind dense smoke (gap 2) ---
     const clearG = cellsWith([[8, 12, 70]]) // smoke field default 0

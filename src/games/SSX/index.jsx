@@ -836,10 +836,34 @@ const SSXGame = () => {
                     const sig = g.standings.join(',')
                     if (sig !== heatEndSigRef.current) {
                         heatEndSigRef.current = sig
+                        // #8647: the book only lands at the line or at the
+                        // window close, so the raw table showed five zeros for
+                        // the ride-out's first ~4 seconds. Project the
+                        // unfinished into the places after the finishers by
+                        // distance — the same order classifyField books at 241
+                        // — so the table reads as a race from the first tick
+                        // and the numbers lock to the real book when the
+                        // window closes. Classified riders already hold their
+                        // booked points (the sig re-render at 241 would
+                        // otherwise double-count them), so they read raw.
+                        // Display-only; the book is untouched.
+                        const finishers = g.riders.filter((r) => r.finished).length
+                        const dnf = g.riders
+                            .filter((r) => !r.finished && !r.classified)
+                            .sort((a, b) => b.s - a.s || a.id - b.id)
                         setHeatEndUi({
                             heat: g.heat, place: g.lastHeatPlace,
+                            // #8650: the ride clock the player just banked —
+                            // the interlude names the time, not just the place.
+                            t: g.riders[0].finishT,
                             rows: g.riders
-                                .map((r) => ({ name: r.name, pts: g.standings[r.id], you: r.isP, color: r.color }))
+                                .map((r) => {
+                                    const i = dnf.indexOf(r)
+                                    const pts = i < 0
+                                        ? g.standings[r.id]
+                                        : g.standings[r.id] + PLACE_PTS[Math.min(5, finishers + i)]
+                                    return { name: r.name, pts, you: r.isP, color: r.color }
+                                })
                                 .sort((a, b) => b.pts - a.pts),
                         })
                     }
@@ -893,6 +917,9 @@ const SSXGame = () => {
                         : g.riders.map((r) => ({ name: r.name, pts: g.standings[r.id], you: r.isP, color: r.color }))
                             .sort((a, b) => b.pts - a.pts),
                     heats: heatsRow,
+                    // #8650: dense per-heat books (null = a heat the player
+                    // never crossed) so the sheet can render a dash per DNF.
+                    heatTimes: Array.from({ length: HEATS }, (_, i) => g.heatTimes?.[i] ?? null),
                 })
                 overAt = performance.now()
                 setMode('over')
@@ -2041,7 +2068,7 @@ const SSXGame = () => {
                     <div data-heatend="1" className="absolute inset-0 flex items-center justify-center">
                         <div className="bg-black/75 border border-cyan-300/40 rounded-lg px-6 py-4 text-center font-mono text-cyan-50 min-w-64">
                             <div className="text-[10px] tracking-[0.3em] text-cyan-300/80 mb-1">HEAT {heatEndUi.heat + 1}/{HEATS} — STANDINGS</div>
-                            <div className="text-sm font-bold text-yellow-300 mb-2">YOU FINISHED P{heatEndUi.place} · +{PLACE_PTS[Math.min(5, heatEndUi.place - 1)]} PTS</div>
+                            <div className="text-sm font-bold text-yellow-300 mb-2">YOU FINISHED P{heatEndUi.place} · +{PLACE_PTS[Math.min(5, heatEndUi.place - 1)]} PTS · {fmtTime(heatEndUi.t / 60)}</div>
                             {heatEndUi.rows.map((row, i) => (
                                 <div key={row.name} className={`flex items-baseline gap-2 text-xs leading-5 ${row.you ? 'text-yellow-300 font-bold' : 'text-cyan-100'}`}>
                                     <span className="w-5 text-right opacity-60">P{i + 1}</span>
@@ -2113,6 +2140,22 @@ const SSXGame = () => {
                    start of the session; seat 0's neutral all-rounder is the
                    default, so the unpicked flow is untouched. */
                 <div data-screen="select" className="absolute inset-0 z-20 pointer-events-auto bg-black/70 flex flex-col items-center justify-center gap-2 px-3 font-mono">
+                    {/* #8639 scout (slot a): the select is a one-way door on a
+                        phone — the card tap IS browse + ride (#8046), so the
+                        pick commits the run and the screen carried no other
+                        control. This chip is the cancel the desktop leg gets
+                        from Esc, in the screen's own tile language, on every
+                        platform; same law, back to the title, sim untouched.
+                        top-20, not top-14: the arcade chrome's fixed z-[60]
+                        pills own the left edge (ARCADE y12-41, FEEDBACK
+                        y44-73 at 390px) and this z-20 chip sat underneath
+                        them — a player's tap opened FEEDBACK instead of
+                        leaving (prod probe, #8639 follow-up). */}
+                    <button type="button" data-screen-back="1"
+                        onPointerDown={(e) => { e.stopPropagation(); setMode('attract') }}
+                        className="pointer-events-auto absolute left-3 top-20 rounded border border-cyan-300/30 bg-black/60 px-3 py-1.5 text-[10px] tracking-[0.25em] text-cyan-200/80 transition-colors hover:border-cyan-300/60 hover:text-cyan-50">
+                        ← BACK
+                    </button>
                     <div className="text-[10px] tracking-[0.4em] text-cyan-300/80">CHARACTER SELECT</div>
                     <div className="text-2xl font-black tracking-widest text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{ROSTER[selIdx].name}</div>
                     <div className="text-[10px] tracking-[0.3em] text-cyan-200/70">{ROSTER[selIdx].klass}</div>
@@ -2160,8 +2203,13 @@ const SSXGame = () => {
                             )
                         })}
                     </div>
+                    {/* #8639: the hint quotes keys on a device that has none of
+                        them — on touch it teaches the tap law instead (title
+                        screen already adapts its copy the same way). */}
                     <div className="text-[9px] tracking-[0.3em] text-cyan-200/60 mt-1">
-                        ← → BROWSE · SPACE RIDE · ESC BACK{pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}
+                        {TOUCH_PAD
+                            ? `TAP A CARD TO RIDE · TAP ← BACK TO LEAVE${pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}`
+                            : `← → BROWSE · SPACE RIDE · ESC BACK${pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}`}
                     </div>
                 </div>
             )}
@@ -2201,6 +2249,11 @@ const SSXGame = () => {
                             {result.heats && result.heats.length > 0 && (
                                 <div className="mt-1 pt-1 border-t border-cyan-300/20 text-[10px] tracking-widest opacity-70 text-center">
                                     EACH HEAT {result.heats.map((pl) => `P${pl}`).join(' · ')}
+                                </div>
+                            )}
+                            {result.heatTimes && result.heatTimes.some((t) => t != null) && (
+                                <div className="text-[10px] tracking-widest opacity-70 text-center">
+                                    HEAT TIMES {result.heatTimes.map((t) => (t == null ? '—' : fmtTime(t / 60))).join(' · ')}
                                 </div>
                             )}
                         </div>

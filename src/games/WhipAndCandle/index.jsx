@@ -15,7 +15,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { fitFill } from '../../utils/fitCanvas'
-import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT, NICHE, CLOCK_TICKS, CLOCK_REFUND, STOP_NICHE } from './sim.js'
+import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT, NICHE, CLOCK_TICKS, CLOCK_REFUND, APEX_CANDLE_SCORE, STOP_NICHE } from './sim.js'
 import { plan } from './planner.js'
 import { SFX, ROOM_BEDS } from './sounds.js'
 import { paintWorld, paintHud, text5, textWidth } from './art.js'
@@ -115,7 +115,8 @@ const WhipAndCandleGame = () => {
         // state transition the shell reads — vanish→emerge is the fold-away's
         // arrival in the next column of the table, dash→recover2 the charge's
         // end against the wall or its own ticks, unveil→stalk the bare king's
-        // rise into phase two. Each lands with weight: a shake, a thud, a
+        // rise into phase two, rise→stalk the demon's rise into the third
+        // form (#8629). Each lands with weight: a shake, a thud, a
         // kick in the pad. The crumble's dust rides the deadT the sim already
         // counts: ash drifts off the failing body every fourth tick, and the
         // pile's forming (kk 0.8, deadT 48) pays a settling puff low and
@@ -125,7 +126,8 @@ const WhipAndCandleGame = () => {
             if (b.state !== bossPrev) {
                 if ((bossPrev === 'vanish' && b.state === 'emerge') ||
                     (bossPrev === 'dash' && b.state === 'recover2') ||
-                    (bossPrev === 'unveil' && b.state === 'stalk')) {
+                    (bossPrev === 'unveil' && b.state === 'stalk') ||
+                    (bossPrev === 'rise' && b.state === 'stalk')) {
                     shake = 7
                     rumble(200, 1)
                     playSfx('bossland')
@@ -189,6 +191,17 @@ const WhipAndCandleGame = () => {
                     burst(c.x, c.y - 8, '#f0e6d2', 6)
                     shake = 6
                     say(s.room === 1 ? 'THE IRON CURSE BREAKS' : 'THE CURSE BREAKS', '#a058e0')
+                    if (audible) playSfx('candle')
+                } else if (e.t === 'apexcandle') {
+                    // the summit's vigil candles answer with their own language
+                    // (#8661): the dust rises where the candle stood — the top
+                    // holds three, so the event's own coordinates are the only
+                    // honest place to look — and the banner names the payout,
+                    // not a curse that broke halls below
+                    burst(e.x, e.y - 8, '#a058e0', 10)
+                    burst(e.x, e.y - 8, '#f0e6d2', 5)
+                    shake = 4
+                    say('THE VIGIL PAYS +' + APEX_CANDLE_SCORE, '#f8d070')
                     if (audible) playSfx('candle')
                 } else if (e.t === 'heart') {
                     burst(s.player.x, s.player.y - 14, '#f83600', 8)
@@ -340,12 +353,34 @@ const WhipAndCandleGame = () => {
                         burst(s.boss.x, s.boss.y - 32, '#f8e088', 8)
                         shake = 5
                         if (audible) playSfx('bossHit')
+                    } else if (s.room === 5) {
+                        // the head took the lash or the steel — pale marble dust
+                        // at the head that was struck (its own coordinates ride
+                        // the event; room 5 has no hall foe to stand in for it)
+                        burst(e.x, e.y - 4, '#c8d4e8', 8)
+                        shake = 5
+                        if (audible) playSfx('gorgonhit')
                     } else {
                         const foe = s.room === 1 ? s.knight : s.room === 4 ? s.corridorFoe : s.skeleton
                         burst(foe.x, foe.y - 16, s.room === 1 ? '#b8b8c8' : '#e8e0c8', 8)
                         shake = 5
                         if (audible) playSfx(s.room === 1 ? 'knightthrow' : 'skelhit')
                     }
+                } else if (e.t === 'gorgondead') {
+                    // the head comes apart — marble, shade and the curse-ember
+                    // leaving it; the coin already falls where it fell
+                    burst(e.x, e.y - 4, '#c8d4e8', 12)
+                    burst(e.x, e.y - 4, '#8a94a8', 8)
+                    burst(e.x, e.y - 4, '#a058e0', 6)
+                    shake = 8
+                    if (audible) playSfx('gorgondead')
+                } else if (e.t === 'apexclear') {
+                    // the top's vigil is complete — the keep's last hearts
+                    // banked whole, the top pays the keep's last ammo
+                    say("THE KEEP'S LAST HEARTS", '#f8d800')
+                    burst(s.player.x, s.player.y - 14, '#f8d800', 10)
+                    shake = 6
+                    if (audible) playSfx('apexclear')
                 } else if (e.t === 'clang') {
                     // steel rings off the robed body — the hood keeps the crown
                     burst(s.boss.x, s.boss.y - 20, '#b8b8c8', 5)
@@ -366,6 +401,31 @@ const WhipAndCandleGame = () => {
                     rumble(300, 1)
                     say('THE VEIL BURNS AWAY', '#a058e0')
                     if (audible) playSfx('unveil')
+                } else if (e.t === 'converge') {
+                    // the win wash interrupted (#8629): the curse does not
+                    // disperse — it gathers on the crown's ash, violet falling
+                    // inward while the room's gold gutters out
+                    burst(s.boss.x, s.boss.y - 20, '#a058e0', 16)
+                    burst(s.boss.x, s.boss.y - 28, '#5828a0', 8)
+                    shake = 8
+                    flash = 4
+                    rumble(400, 0.6)
+                    say('THE CURSE CONVERGES', '#a058e0')
+                    if (audible) playSfx('converge')
+                } else if (e.t === 'risen') {
+                    // the demon beneath the crown rises — fire, not the pale
+                    // light; the throne room's own dark answers
+                    burst(s.boss.x, s.boss.y - 24, '#f85800', 18)
+                    burst(s.boss.x, s.boss.y - 12, '#f8a800', 12)
+                    burst(s.boss.x, s.boss.y - 36, '#f8d800', 8)
+                    shake = 14
+                    flash = 8
+                    rumble(600, 1)
+                    say('THE DEMON BENEATH THE CROWN', '#f85800')
+                    if (audible) playSfx('risen')
+                } else if (e.t === 'firebolt') {
+                    // the demon's flame leaves — faster than the curse's zip
+                    if (audible) playSfx('firebolt')
                 } else if (e.t === 'bosscrumble') {
                     // the king comes apart — bone, gold and ash
                     burst(s.boss.x, s.boss.y - 16, '#e8e0c8', 16)
@@ -429,7 +489,7 @@ const WhipAndCandleGame = () => {
                     say('THE DESCENT', '#58d8f8')
                     if (audible) playSfx('descend')
                 } else if (e.t === 'arrive') {
-                    say(e.room === 4 ? 'THE BONE CORRIDOR' : e.room === 3 ? 'THE CLOCK ROOM' : e.room === 2 ? 'THE THRONE ROOM' : e.room === 1 ? 'THE VIGIL HALL' : 'THE GATE HALL', '#58d8f8')
+                    say(e.room === 5 ? 'THE CATHEDRAL TOP' : e.room === 4 ? 'THE BONE CORRIDOR' : e.room === 3 ? 'THE CLOCK ROOM' : e.room === 2 ? 'THE THRONE ROOM' : e.room === 1 ? 'THE VIGIL HALL' : 'THE GATE HALL', '#58d8f8')
                     // the area law (#8127 stage 7): the bed follows the keeper
                     // into the room — a same-track re-arrival is a no-op. The
                     // throne room tolls under a duck so the sting peaks over it.

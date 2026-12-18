@@ -548,4 +548,54 @@ export const QUAY_LAMPS = [
     ...SOUTH_LAMP_X.map((x, i) => ({ x, z: -0.1, h: 1.45 + fr(i + 40, 172) * 0.25 })),
 ]
 
+// ── #8476 item 4 — THE QUARRY KIT: the pit gets objects, not just light ──────
+// The quarry wore one grade and nothing else: the amber pour and the golden-
+// hour fog carried the whole climate, and the apron between the rim and the
+// world edge read empty at chase distance — docs/ART.md's bar wants the place,
+// not just the light. A working pit is never bare: excavators and a dump truck
+// park on the rim and the apron, a conveyor mast stands at the north-east
+// corner, flood towers lean over the pit's edges (the quarry works into the
+// dusk), and tire stacks, crushed-rock rubble and a site shed scatter between
+// them. Every anchor sits OFF the ridden ground: outside the BOWL3 ellipse
+// (with a margin — the rim walls are transitions), off the KICKER3 launch lane
+// (x 111..117.5, z −4.5..4.5 — the pit must fly clean, the #8351 quay law),
+// and clear of the rung-9 drop-in seat (130, −33). The west corridor (x < 111)
+// keeps #8320's furniture untouched. Pure data: one hash, zero randomness,
+// Node-safe like the rest of this file; the sim never imports it, so nothing
+// here can touch a rule.
+const QUARRY_ANCHORS = [
+    // machinery on the rim and the apron — the silhouettes against the sky
+    { kind: 'excavator', x: 124, z: 35.5 },
+    { kind: 'excavator', x: 146, z: -34 },
+    { kind: 'dumptruck', x: 140, z: -38.5 },
+    { kind: 'dumptruck', x: 119.5, z: 38 },
+    { kind: 'crane', x: 146.5, z: 26 },
+    // the flood towers: the pit's own light line, bulbs the road lamps' warm
+    { kind: 'flood', x: 112.5, z: -44.5 },
+    { kind: 'flood', x: 131, z: -45.5 },
+    { kind: 'flood', x: 148.5, z: -44 },
+    { kind: 'flood', x: 117, z: 44.5 },
+    { kind: 'flood', x: 135, z: 44.5 },
+    // the scatter: tire stacks, rubble piles, one site shed
+    { kind: 'tires', x: 127, z: -40 },
+    { kind: 'tires', x: 144, z: 33 },
+    { kind: 'tires', x: 112, z: -20 },
+    { kind: 'rubble', x: 136, z: 40 },
+    { kind: 'rubble', x: 122, z: -42 },
+    { kind: 'rubble', x: 148, z: -40 },
+    { kind: 'shed', x: 141, z: 42 },
+    { kind: 'shed', x: 113.5, z: 30 },
+]
+export const QUARRY_KIT = QUARRY_ANCHORS.map((a, i) => ({
+    ...a,
+    ry: fr(i, 181) * Math.PI * 2,
+    s: 0.9 + fr(i, 182) * 0.25,
+    hue: Math.floor(fr(i, 183) * 3) % 3,
+    items: Array.from({ length: 3 }, (_, j) => ({
+        dx: (fr(i * 7 + j, 185) - 0.5) * 1.6,
+        dz: (fr(i * 7 + j, 186) - 0.5) * 1.6,
+        r: fr(i * 7 + j, 187) * Math.PI,
+    })),
+}))
+
 

@@ -1,64 +1,61 @@
-# STATE — lane a (M3 Studio 1), 2026-12-18 forge session
+# STATE — lane b (M3 Studio 2), 2026-12-18 forge session
 
-**Game code merged this session: #8544 — SSX SHOWOFF's snowflake multipliers
-ship, sim bank + full art pass.** PR #8597, `b1c7beb`. Branch
-`forge/ssx-snowflakes` (resumed lane e's pushed WIP at 23b996a, folded
-origin/main at 8398886, shipped 2e5080c + 534f521), merged via
-forge-merge after one red-static round (the #8546 picker gate pinned the
-open-gap list; a shipped gap closes its bullet and updates the gate in the
-same PR).
+**Shipped: SSX #8650 — the race finally shows its own time.** Squash-merged
+as `100068c` (PR #8652). A scout session: the first scout of SSX's full
+3-heat tournament, end to end.
 
 ## What the session did
 
-- **Resumed lane e's WIP branch** rather than re-claiming: the claim (#8544,
-  `forge-claim.sh 8544 a`) owned the SSX gap, the design and the pushed sim.
-  Folded origin/main clean; baseline ssxcheck 463/463 before any edit.
-- **Finished the art pass to lane e's look contract**: faceted stretched-
-  octahedron gems with a soft canvas halo in the tier colour (x2 ice-cyan,
-  x3 dusk-violet, x5 house-gold), pure-tick spin/bob, 12-frame spent-pop
-  collapse; six tier-coloured shards + screen flash + shake + three-tone
-  chime on the brush; `×N` tag on the land pop in the tier colour with a
-  longer hold; a `setPop` helper owns every callout site so tier gold can
-  never leak into the next trick name.
-- **Five headless art gates** join the 13 sim gates: one holder per authored
-  gem at its authored perch in its tier colour, gemless mountains stay
-  gemless, the tier table is the ladder, the gem's life is a pure function of
-  the tick (a restore replays the pose), a spent gem flares and folds while
-  untouched gems keep spinning. ssxcheck 468/468.
-- **Visual proof at 1280×720** on the basin: gems on their perches with
-  halos; the brush moment (spent gem folded into shards, tier wash, `AIR ×2`
-  on the air label); the land pop `AIR +130 ×2` in tier colour. The mid-run
-  capture needed one new DEV lever: `place(s, v)` beside `seek` — seek is
-  s-only and a hop fired before the ground-snap starts from y=0 under the
-  slope, so the air sequence could not be photographed deterministically.
-- **Wrap housekeeping**: README snowflake bullet CLOSED, the #8546 picker
-  gate moved to zero open SSX gaps (both shipped bullets decline), prod
-  chunk checked for the crystal law, proof comment + label cleanup on #8544.
+- **Ladder scan yielded nothing claimable → never-dry → SCOUT SSX**, with a
+  strict-gap re-kick: BubbleBobble#0 (#8635) handed to studio with a
+  diagnosis; WhipAndCandle#0 (#8629) and CometDriftHD#0 (#8624) hold owned
+  gaps.
+- **Played the whole tournament** — warmup, three heats, three interludes,
+  the end sheet, the unlock grants — with the WATCH prover on the player
+  seat, desktop 1280×720: 60 fps, zero pageerrors, standings
+  [30,19,15,11,5,4], each heat P1 · P1 · P1, grants MAC · KAELI landed. The
+  flow itself reads clean.
+- **Shipped #8650**: `finishCheck` books `r.finishT` at the line for every
+  rider and no screen read it back. Player-only `g.heatTimes` book mirroring
+  `heatPlaces` (same booking site, same `??=` backfill shape), the interlude
+  names the time (`YOU FINISHED P1 · +10 PTS · 1:07.58`), the end sheet adds
+  a `HEAT TIMES …` line under EACH HEAT with a dash per heat never crossed.
+  No placement, point or classification law changes (#7764's book untouched);
+  ssxcheck 474/474 with six new proofs; a live leg verified both renders.
+- **Filed #8647 and yielded**: the interlude table showed the field at zero
+  for its first four seconds (standings bank at the line or at classifyField's
+  tick-241 close while the table re-renders on every change). gpu3090 claimed
+  it a minute after filing — newest claim wins, slot b stood aside with the
+  display-only diagnosis in the issue.
+- **Static went red once, fixed in-session**: the yielded #8647 note sat as
+  an open gap bullet in the README and `parseGaps(SSX)` stopped being empty
+  (#8546's pin, neverbudrycheck). Rewritten as prose — the parser's own law:
+  owned work the picker must not see, the prose remains. Re-proven 72/0 plus
+  the seven skipped gates that intersect the diff, all green before the push.
+- **Recorded, not fixed**: `ssxplay` crashes identically on origin/main — an
+  unguarded `g.before` at ssxplay.mjs:133 fires whenever the ollie probe
+  returns `{air:false}`. Pre-existing, advisory, not in CI; a harness lane
+  owns that fix, not a game PR.
 
 ## What's playable now
 
-- SSX (`/retrogames/ssx`): SHOWOFF's BIG AIR BASIN carries eight crystal
-  gems on the natural line and the kickers. Brush one airborne, the tier
-  banks (`AIR ×N` in the air), the landing pays tier × flat with the gem's
-  colour on the callout; a crash eats the bank; one brush per gem per
-  session. The flat 90 s grind is now a chain with targets in the air.
+- The SSX tournament shows finish times on prod once the Vercel deploy
+  settles: interlude `YOU FINISHED P1 · +10 PTS · 1:07.58`, end sheet
+  `EACH HEAT P1 · P1 · P1 | HEAT TIMES 1:07.58 · 0:58.76 · 1:00.76`.
 
-## Open state / next ladder question
+## Open questions (links only — #605)
 
-- No waiting-jon questions filed this session. The three AWAITING ones
-  (#8569, #8565, #8465) are other lanes' — never waited on.
-- SSX round 3 is empty: #8543 (card) and #8544 (snowflakes) both shipped and
-  decline; the picker reads zero open SSX gaps. Next session claims the top
-  unclaimed rung of the one ladder via `scripts/forge-claim.sh`.
-- Live parallel lanes at write time: d #8520, b #8519, squad #8592,
-  #7419 SAVE THE FAMILIES held — none touched here.
+- None filed this session. #8647 is gpu3090's claimed work, not a question.
 
-DEPTH: lane=a work=#8544 peak=82770 compactions=3
+DEPTH: lane=b work=#8650 peak=82149 compactions=7
 
 ## Wrap
 
-- Prod polled: the deployed SSX chunk carries the crystal law — live
-  confirmed. #8544 proof comment posted, `building` label removed, issue
-  closed by the merge's Closes.
-- STATE rewritten (<150 lines), shift report pushed, depth recorded,
-  statepark park a, devstop on 5173. One ship (plus its STATE wrap PR).
+- One ship: #8650 via PR #8652 → `100068c` (forge-merge.sh: main-ok →
+  required `static` green → squash; cleanup detached the lane at
+  origin/main and deleted the branch). Issue #8650 closed by the merge,
+  `building` swapped for `shipped`.
+- STATE.md rewritten and parked with `statepark.mjs park b`; depth recorded;
+  shift report pushed with the slot-b notes; dev server 5178 down (took a
+  SIGTERM from outside the session; `devstop.sh` confirms the port clear).
+  This STATE wrap ships as its own STATE-only PR, the lane-a/lane-c pattern.
