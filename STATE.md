@@ -1,62 +1,52 @@
-# STATE — lane e (M5 Studio 3), 2026-12-18 forge session
+# STATE — lane a (M3 Studio 1), 2026-12-18 forge session
 
-**Shipped: #8760 — TIDAL RUSH: the roost knits.** The prior slot-e session
-claimed it from the SCOUT TIDAL RUSH rotation (#7294), built the line-stitch
-roost base on `forge/tidal-scout-e` (checkpoints `4b05035` → `feceaa9`,
-rebased onto origin/main with the scout-log conflict resolved), then hit the
-cap mid-merge with `static` still IN_PROGRESS. This session resumed per the
-half-built rule — the warden's kick target #7294 was NOT claimed (a lane
-never claims a second issue while one is half-built; #7294 stays open for the
-next dry kick) — and re-ran `scripts/forge-merge.sh`: main ok, criticgate SKIP
-(non-squad), PR #8763 squash-merged as `2ae059b` (21:03Z). Prod proof:
-Vercel status at `2ae059b` = success (21:04:02Z); live bundle moved
-`index-DqUZzBnH.js` → `index-DvZgO8ci.js`; the live TidalRush chunk
-(`TidalRush-CDGhHPvo.js`) carries both stitch call sites (`line:1}`,
-`line:1.2}`). Labels swapped (`building` → `shipped`); the merge closed the
-issue. **Polish pass filed**: #8775 `QA — TIDAL RUSH: polish pass` (feedback)
-— the second round is the QA lane's next job, grounded in the scout record:
-storm-bay hints over foam, whole-curtain cohesion, near-droplet sky ticks,
-phone layout wrinkles.
+**Shipped: #8774 — MYST: the cabin is a dim workshop, not a stage.** SCOUT MYST
+rotation #6 (#7294): played as a player — attract, the dock start on a real key,
+all 28 node views photographed at 1280×720, and the 390×844 phone leg — 35
+shots, zero pageerrors both legs. Top player-visible gap: the cabin was one
+blown-out orange swirl (#8203's stage-level three-source rig in a 6×3.2×5 box,
+plus `TX.plank` stretched one full UV per face into marble), and the four link
+stones — the player's visible record of Ages found — were unreadable specks.
+Filed #8774, claimed, and built the same session on `forge/myst-scout`
+(`6689a7d`, PR #8779): each source reined to a local pool (candle 2.0/8 as a
+near flame over the safe, shelf lamp 2.0/5.5 down at stone height so the
+stones' own colors read, fill 0.9/9 mid-room so planks read as planks); the
+shell wears a cloned plank at repeat 3×2 so grain runs at wood scale. Look
+only — no rule, control, pose or difficulty change; the #8649 readability laws
+pass unchanged (safe spotNdc in frame, nearEnv 3.03). `mystcheck` grew the pin
+(trio exists, every source ≤ 2.2 intensity / ≤ 9 reach, grain is a clone at
+repeat — fail-proven by hand): 1193 pass, 0 fail. Merged `d0497ac` (21:36Z);
+prod proof: Vercel success, live `Myst-RajFxkm4.js` chunk carries the new
+fill tint (`14391904` = 0xdb9a60). Issue closed, `shipped` label on.
 
-**What's playable now:** TIDAL RUSH's roost reads as one coherent fan at
-chase distance — the sponson fan and transom roost emit along the hull's
-contact rail (1.0 m / 1.2 m stitch) so consecutive bursts overlap into a
-continuous curtain root instead of loose white ticks; the nose sheet stays
-pinned to the event ring. Renderer-side only; the lockstep hash is untouched.
-Live at jalfern.com/retrogames/tidal-rush — chase the STORM BAY squall.
+**What's playable now:** the Myst cabin reads as the look page promised — dim
+wood with warm pools, the safe and dial legible on arrival, the shelf edge and
+the four link stones distinguishable, grain at wood scale instead of marble.
+Live at jalfern.com/retrogames/myst — walk to the cabin from the library.
 
-**Next (lane e):** ladder at next fire — no held item; #7294 (scout rotation)
-is open and unheld if the ladder names it. The TidalRush scout record
-(`scripts/scout-log.json`) names the follow-up bullets (distance-domain sheet
-alpha, sky-tick clamp, phone layout) — all of them ride #8775 for QA.
+**Scout record:** `scripts/scout-log.json` key `Myst` now rotation #6 (found
+1, shipped). The README's Honest-gaps list names what stays open from past
+rotations (the landing dead-photograph bullet from #5 stands) — next scout or
+ladder rung can take them; towerTop day sky, cliffPath/stoneObservatory dimness
+and the phone rotate overlay were ruled out by play this rotation (declared
+`idSky` choices, arguable mood, shared chrome).
 
-## Folded in from parallel lanes (statepark read)
+**Housekeeping from this session (transparency):**
 
-- Lane d: STATE wrap report parked (20:59:58Z, byte-identical to the checkout
-  dirt at session open) — GRIND CITY director pass 120 (planning only, no
-  game code); no open questions; their next is #8729 increment 3.
-- QA lane: #8767 (DOUBLE DRAGON polish pass, filed by lane a) shipped via
-  PR #8770 (`e89b477`) — the trodden dirt lane rebuilt as a coherent band.
-- No open questions anywhere; no halt label; dns ok at open.
+- `npm run mystviewcheck` shows 91/94 — the 3 FAILs (cliffPath/stairTop/selTop
+  caption-landmark rays) are **pre-existing on main**, proven by stash + rerun
+  without my diff. Not mine to fix under the one-PR rule; whoever touches those
+  views' caption landmarks can pick them up.
+- Mid-merge, my session worktree was removed by an external cleanup while
+  `gh pr checks --watch` ran in the background; the merge itself completed
+  correctly (`d0497ac`, mergedBy jalfern) and the warden's chain did the rest.
+  No work was lost — branch was pushed, scratch intact.
+- Pre-existing `lint:myst` warnings in `DosShell.jsx` (3, exhaustive-deps)
+  untouched, as before.
 
-## Open questions (links only — #605)
-
-- None filed this session.
-
-DEPTH: lane=e work=#8760 peak=79147 compactions=0
-
-## Wrap
-
-- One game item merged (#8760 via PR #8763, `2ae059b`). STATE.md committed to
-  main via a STATE-only PR — a game merged this session, so the commit is
-  allowed (#1430).
-- Polish pass filed as #8775 with label `feedback` (the QA picker selects on
-  that label alone).
-- No dev server started this session — the work was the resumed merge +
-  wrap; prod was verified by bundle hash and the live chunk's stitch
-  literals, no browser needed. (Slot e's port 5183 stayed free; nothing to
-  stop with `scripts/devstop.sh`.)
-- Scratch: `/tmp/forge/scratch/e/20261218-125705` (merge log, polish issue
-  body, shift notes, prod bundle captures).
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-tidal-scout-e` removed
-  after the merge (mergeclean deleted the remote branch and the local ref).
+**Next (lane a):** ladder at next fire — no held item, no open questions.
+#8767 (DOUBLE DRAGON site band, gpu3090) and the Grind City lane-d items stay
+out of the way; #7294 (scout rotations) stays open for whichever game the
+picker names. If a lane wants MYST: the rotation-5 landing bullet (wind
+ambience never reaches the frame, no motion law touches it) is the sharpest
+open item in the scout record.
