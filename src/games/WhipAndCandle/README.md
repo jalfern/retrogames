@@ -215,6 +215,29 @@ not from its siblings:
   state — the transition and the `deadT` it already counts — so the audited
   sim never learns it happened (the clock-voice precedent, #7887 item 1).
 
+### Stage-10 addendum — the keeper's sash (#8127, revises the page, reason: the rule-2 character bar)
+
+- **The hero trails.** ART.md rule 2 — something on the hero trails, sways or
+  settles after the motion ends — was the last bar WHIP & CANDLE failed: the
+  keeper had poses but nothing that moved after him. Now the belt's back edge
+  carries a five-node damped chain (`makeChain`/`stepChain`, the PRINCE's
+  sash model): oxblood leather `#8e2430` / `#5c1620`, three pixels at the knot
+  beading down to one, drawn behind the body in world space. At idle the
+  keep's draught — two slow sines of wind, never a random source — keeps it
+  breathing; a walk lays it out behind; the lash throws it back as the body
+  snaps (the kick rides `whipT/whipDur`), and damping settles it after.
+  A jump, a room change or attract→play re-lays the chain behind him rather
+  than letting it whip across the screen.
+- **The way back up reads as one.** The Vigil Hall's return gate was a flat
+  dark doorway — the eye read a pit. It is now an opening like the keep's
+  others: a voussoir ring fanning over the crown, jambs worn pale at the
+  foot, and treads *climbing* into the dark whose nosings catch the hall's
+  cold air. The arch only reads the graph — what the threshold does is the
+  sim's, untouched.
+- **Presentation only.** The chain lives in art.js and steps off the sim's
+  own fields (`state`, `vx`, `whipT`); the audited sim never learns it
+  happened (the clock-voice / boss-juice precedent).
+
 ## Engine notes
 
 - **256×240**, drawn at the original's resolution with
