@@ -419,6 +419,33 @@ built + shipped in this PR; 2 closed by #8500; 3 diagnosed by #8500, closed by
    its own shape: this gap named the Stoneship sea, and the dome's coast is a
    different sculpt.
 
+- **CLOSED by #8603 (QA gpu3090)** — the dome skirt coast was the odd one out
+   at its waterline. The one visible coast — the north cut where the crest at
+   (0, 95) lifts the skirt through the plane at z≈55–62 — wore no foam and no
+   swash, while the cap of 200 foam puffs sat scattered over the drowned north
+   pad no player ever reads as shore. Cause: the shore laws read the RAW sculpt,
+   and for the dome views raw is the whole uncarved dome — its own waterline
+   sits deep inside the flat carve where nothing is drawn, so the raw gate put
+   foam on the drowned pad (raw≈0.02 at z≈34) and silenced the true waterline
+   (raw≈9–10 at the visible cut). The dome now speaks with an honest voice:
+   `foamAt` and `shoreSwash` read the DRAWN ground (the carve is the world the
+   player sees), gated on the rise — ground only speaks to the water where it
+   rises through the plane. `DOME_WATER` (terrain.js) names the two dome views
+   and their water levels, pinned to `SEA_VIEWS` so the lists cannot drift. The
+   drowned pad (drawn 0, water 0.02) stays silent; the north cut foams and the
+   swash runs it, and the foam traces the dome's true waterline — the rim circle
+   about the crest — strongest where it is steepest and thin along the rim's
+   shallow-angle corners; selSound keeps its genuine ring coast (r≈58–61) and
+   loses the drowned r=62 leak. `coastBreak` stays silent inside the dome by
+   design — the dome coast is cone × mask, not the island's broken-line sculpt —
+   and `shoreTint`/`wetTint` were already dome-correct (they receive drawn g).
+   The island views are byte-identical. Proven by five new mystcheck pins (the
+   visible waterline foams; the pad and the island top wear neither foam nor
+   swash; the dome foam sits on the drawn skirt, never the drowned flat; the
+   dome water table names the sea views it dresses; the break law stays silent
+   inside the dome) — fail-proven by hand (before the fix the visible cut wore
+   foam 0.000 and the drowned pad wore the cap).
+
 - **CLOSED by #8203** — the island's interiors read as blackness (scout
   2026-12-16, top gap, built same session): the library — the hub where the red
   and blue books, the fireplace, the pedestal and the ladder all live — rendered

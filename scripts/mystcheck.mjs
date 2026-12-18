@@ -10,7 +10,7 @@ import { deriveCodes, safeWords, seedFromSearch, notebookSeed, storeSeed, loadSe
 import { EXPEDITION_KEY, serialize, loadExpedition, storeExpedition, clearExpedition } from '../src/games/Myst/save.js'
 import { MESSAGES, PRESS } from '../src/games/Myst/attract.js'
 import { plan, TONES, STONE_TONES, THAW_TONES, singTicks, swellCues, thunderCues, gullCues, ambCues, SKY_TUNE, BEDS, bedForSky, bedFor } from '../src/games/Myst/soundplan.js'
-import { domeHeight, SEL_CRESTS, DOME, AGE_GROUND, ISLAND_GROUND, ageHeight, groundHeight, groundRaw, coastBreak, flatWeight, SHORE } from '../src/games/Myst/terrain.js'
+import { domeHeight, SEL_CRESTS, DOME, DOME_WATER, AGE_GROUND, ISLAND_GROUND, ageHeight, groundHeight, groundRaw, coastBreak, flatWeight, SHORE } from '../src/games/Myst/terrain.js'
 import { SEA_VIEWS, seaSwell, foamAt, foamLine, FOAM_BAND, FOAM_LAG, foamScale, SEA_EXTENT, glintFor, SEA_DEEP, DEEP_DARK, MIRROR_LIFT, deepTint, FAR_GAIN, farSwell, cloudMirror, cloudTint, SKY_CLOUD, MIRROR_RAMP, islesFor, ISL_LIMIT, landmarksFor, LANDMARK_LAW, shipFloat, SHIP_ROCK, SHIP_VIEWS, shoreTint, shoreSwash, SWASH_AMP, SWASH_BAND } from '../src/games/Myst/sea.js'
 import { STORM, STORM_VIEWS, stormView, stormFlash, skyGain, seaGain } from '../src/games/Myst/storm.js'
 import { GEARS, GEAR_KEYS, GEAR_SLOTS, SEAT_TONES, seatWeight, gearHeld, gearSeated, seatedCount, galleryOpen, gearRows } from '../src/games/Myst/gears.js'
@@ -1160,6 +1160,17 @@ console.log('MYST — the sea wears each Age (#838 item 2: per-Age water, swell,
   }
   const coastSig = (v) => foamLine(v, 3, 20).map(([x, z]) => `${x},${z}`).join('|')
   ok(new Set(COAST.map(coastSig)).size === COAST.length, 'no two coasts share one foam line')
+  // #8603 — the dome's coast speaks with an honest voice: foam and swash read
+  // the DRAWN skirt edge and gate on the rise; the drowned pad stays silent
+  ok(foamAt(0, 56, 'selenitic') > 0 && shoreSwash(0, 56, 'selenitic') !== 0,
+    'the visible dome waterline foams — the north cut where the crest lifts the skirt through the plane')
+  ok(shoreSwash(0, 0, 'selenitic') === 0 && foamAt(0, 0, 'selSound') === 0,
+    'the drowned pad and the island top wear neither foam nor swash — ground under the plane never speaks')
+  ok(foamLine('selenitic').every(([, z]) => z >= 55),
+    'the dome foam sits on the drawn skirt, never the drowned flat (#8603)')
+  ok(Object.keys(DOME_WATER).length === 2 &&
+     Object.keys(DOME_WATER).every((v) => DOME_WATER[v] === SEA_VIEWS[v]?.water),
+    'the dome water table names exactly the sea views it dresses, at their own levels')
   // the scene actually dresses its seas through the pure law
   {
     const sc = readFileSync('src/games/Myst/scene.js', 'utf8')
@@ -1189,6 +1200,16 @@ console.log('MYST — the shore is a broken line, not a cut (#8593: coast break,
     'the level beds never break — pier pad, deck and beach carves stay put')
   ok(coastBreak(0, 60, 'stoneship') === 0 && coastBreak(6, 34, 'mechanical') === 0 && coastBreak(0, -50, 'cave') === 0,
     'seabed, dry views and rooms carry no break at all')
+  // #8603 — the dome's coast is its own voice: a cone × mask waterline that
+  // foam, swash and wet tint already read from the drawn ground. The island
+  // break law stays silent inside the dome — its sculpt never reaches the sea.
+  {
+    let domeMoved = 0
+    for (const v of Object.keys(DOME_WATER))
+      for (let x = -70; x <= 70; x += 3) for (let z = -70; z <= 70; z += 3)
+        if (coastBreak(x, z, v) !== 0) domeMoved++
+    ok(domeMoved === 0, 'the island break law stays silent inside the dome — the dome coast is cone × mask, not break (#8603)')
+  }
   // the drawn waterline is a broken line: around the pure coast ring the pure
   // sculpt crosses the water once (a circle), the drawn shore crosses it many
   // times — points and inlets, the read the 1993 coast has and the cut lacked
