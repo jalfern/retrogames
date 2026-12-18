@@ -3318,5 +3318,22 @@ console.log('MYST — structures wear their bones (#7955: mounted gears, curved 
   ok(/talus/i.test(ss) && /boulder\(g, TX\.grey, bx, bs \* 0\.32, bz, bs, br/.test(ss), '#8215 talus lies at the crags\u2019 feet — the ridge meets the shore, it does not hover')
 }
 
+console.log('MYST — the cabin is a dim workshop, not a stage (#8774)')
+{
+  const sc = readFileSync('src/games/Myst/scene.js', 'utf8')
+  const starts = [...sc.matchAll(/\n {2}(\w+)\(g\) \{/g)].map((m) => ({ name: m[1], i: m.index }))
+  const k = starts.findIndex((s) => s.name === 'cabin')
+  const cab = k < 0 ? '' : sc.slice(starts[k].i, k + 1 < starts.length ? starts[k + 1].i : sc.length)
+  // the #8203 trio, reined in: in a 6×3.2×5 box, inverse-square at 1–3 m means
+  // any source with stage-level intensity lands 1–2.25 on every wall — the whole
+  // room blew to one orange swirl and the link stones read as specks (#8774)
+  const lights = [...cab.matchAll(/new THREE\.PointLight\(0x[0-9a-f]+, ([\d.]+), ([\d.]+)\)/g)]
+  ok(lights.length === 3, '#8774 the workshop carries three sources — candle, shelf lamp, room fill', String(lights.length))
+  ok(lights.length === 3 && lights.every(([, i, d]) => +i <= 2.2 && +d <= 9),
+    '#8774 each source is a local pool (intensity ≤ 2.2, reach ≤ 9) — dim wood with warm pools, not one blown-out swirl')
+  ok(/TX\.plank\.clone\(\)/.test(cab) && /plankWall\.repeat\.set\(3, 2\)/.test(cab),
+    '#8774 the shell\u2019s grain repeats at wood scale — a cloned plank at repeat 3×2, not one stretched UV of marble')
+}
+
 console.log(`\n${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
