@@ -12,7 +12,10 @@
 //   · no air control: a jump commits its horizontal speed at takeoff, like
 //     the original;
 //   · hurt = knockback + invulnerability flicker; lives, then the end — and
-//     the end now offers CONTINUE (the hall you died in stands between you);
+//     the end now offers CONTINUE (the hall you died in stands between you).
+//     The clock's execution is not one of those deaths (#8782): when the
+//     torch clock runs out, the fall plays once and the run is over — no
+//     respawn into a dead clock, no life drain behind it;
 //   · STAIRS: climbed slowly (0.5 px/tick on both axes), no whip, no jump,
 //     no air control while mounted — the climb is a commitment;
 //   · the gallery above the Vigil Hall is one-way and its underside is a
@@ -666,8 +669,10 @@ export function step(gs, input = {}) {
 
     // ---------------------------------------------------------- clock ----
     // The torch clock burns with the hall: a running glass halves it too, and
-    // a running watch stops it dead.
-    if (!hallHold(gs) && !stopHold(gs)) gs.timeLeft--
+    // a running watch stops it dead. At zero it burns no further (#8782) —
+    // the readout holds at 000 through the last fall instead of counting on
+    // into the negatives.
+    if (!hallHold(gs) && !stopHold(gs) && gs.timeLeft > 0) gs.timeLeft--
     if (gs.timeLeft <= 0 && !gs.trans && p.state !== 'dead') { gs._lastSrcX = null; killPlayer(gs, 'time') }
 
     // ------------------------------------------------------ transition --
@@ -737,9 +742,18 @@ export function step(gs, input = {}) {
         p.y += p.vy
         p.x += p.vx
         if (p.deadT >= DEAD_TICKS) {
-            gs.lives--
-            if (gs.lives <= 0) { gs.phase = 'lost'; gs.end = { reason: gs._endReason || 'slain' } }
-            else respawn(gs)
+            if (gs._endReason === 'time') {
+                // The clock ran out — the run is over (#8782). The fall played
+                // once for the last life; there is no respawn into a clock
+                // already at zero, and no life drains behind it. CONTINUE
+                // still offers a fresh clock (continueRun resets timeLeft).
+                gs.phase = 'lost'
+                gs.end = { reason: 'time' }
+            } else {
+                gs.lives--
+                if (gs.lives <= 0) { gs.phase = 'lost'; gs.end = { reason: gs._endReason || 'slain' } }
+                else respawn(gs)
+            }
         }
         gs.prevA = aHeld; gs.prevB = bHeld; gs.prevUp = !!input.up
         stepFoes(gs)
