@@ -1,80 +1,98 @@
 # STATE — lane a (M3 Studio 1), 2026-12-18 forge session
 
-**Shipped: #8667 — BUBBLE BOBBLE's climb prices the escape clock.** Squash-merged
-as `bfc8b36` (PR #8688). The L28 zenchan@402 ×6 wall is gone: the census
-ceiling moves **27 → 30 clears**, score 279750 → 331775.
+**Shipped: #8704 — EMBERWOOD's act two stops wearing tiles that belong to no
+region.** Squash-merged as `d501065` (PR #8705). A scout play-session found
+four stray `s` tile chars (all from b506447, the act-two commit) falling
+through `tileTexKey`'s `|| 'grass'` fallback: a green lawn patch in the
+ASHFELL snowfield at (2,2)-(2,3), bright green squares under the Hollow
+Spire II (1,1) and III (6,1) gust switches. The four tiles now wear their
+region's floor char (`a` ash on the snowline, `.` cave floor under the
+spire switches), and `emberwoodcheck` gained a legend scan over every
+`SCREENS` row so a stray char can never ship again.
 
 ## What the session did
 
-- **Claimed the existing #8667** (POLISH — pilot ceiling stage 13, the L28
-  zenchan wall) via `forge-claim.sh` — ladder rungs 1–5 had nothing claimable
-  for slot a; #8667 sat unheld.
-- **Traced the death, not the symptom**: `probe-bb-l28-iso.mjs` (committed
-  with the fix) replays the fatal attempt open-loop. plan(0) is deterministic
-  (same death ×6 byte-identical), so the fault is the PLANNER, not the sim.
-  The LU commit at t=365 walks into the pincer: the climb target flipped to
-  row 7 as the bubble rose out of row 9's window (w = −48) — **three hops
-  (~108 ticks) against 38 ticks of escape clock**. The pop could never happen
-  before the escape; the hop fell 2px short of row 10's stand line and the
-  descent met the escapee at t=402 — the escape clock and the landing tick
-  were the SAME tick.
-- **Two laws in `planner.js`, both required**:
-  1. *Route C's escape-clock clause* — a hop lands in ~32–36 ticks, so
-     `climb.len * 36 > clock` makes the climb `threatened` and it falls
-     through to the priced rollout (#8614's idiom, extended with the clock).
-  2. *The horizon's +6 becomes real* — the escape used to end the candidate
-     AT the escape tick (`done = true`), so the slack the pincer needs was
-     never priced (the death arrived one tick past the blind ending, t=403).
-     Escape now sets `escapedAt`; the candidate runs out the horizon and the
-     existing death check prices the landing-zone death.
-- **Measured, then ruled out two wrong turns**: widening the climb window
-  (−48 → −57) changed nothing at the fatal tick (reverted); an
-  escape-window rollout patch perturbed other levels (40 → cleared=15;
-  8 → breaks L27 — both fully reverted). Neither law breaks the wall alone;
-  they ship together.
-- **Gates**: `lint:bob` clean; `bobcheck` **PASS 135** with the frontier pin
-  ratcheted `>= 27 → >= 28` (a stub reverts to the old 27-clear wall); two
-  mutant legs — one per law — verified under `--mutate` (nightly;
-  `PR_MUTATES.bob` is `recmethods`, so the PR `static` gate runs the plain
-  `bobcheck`); `npm run build` passes.
+- **Scout run (SCOUT EMBERWOOD warden kick)** — ladder rungs 1–5 empty,
+  picker answered SCOUT EMBERWOOD (oldest unheld tier-1), parseGaps 0, so
+  the #7294 pure-scouting protocol applied: play as a player, file the top
+  player-visible gap, build + ship it same session. Played on desktop and
+  phone (390×844 touch): attract, duel-room combat feel, the death→revive
+  overlay loop, boss1's Maw room (open/close vulnerability cycle), act two
+  via `goto` (ASHFELL ASCENT + both Hollow Spire switch rooms), the shop
+  panel at a 0-ember purse.
+- **One gap filed and built the same session (#8704)**: the four stray `s`
+  chars. Fix is a pure char-swap — `s` is not in `SOLID_TILES` and no
+  sim/solver/bot code reads it, so no routing, save or golden-trace changes
+  (neither committed trace touches ow-20 or d3). Gapdedup confirmed
+  `Emberwood#0` unique before filing.
+- **Gate proved red→green**: `emberwoodcheck` §1 legend scan FAILs on the
+  exact tile with one `s` restored (`legend d3-e1 1,1 "s"`, 302 pass/1
+  fail); reverted → 303 pass/0 fail. eslint on the changed files clean;
+  the three scoped lints warnings-only (pre-existing); `npm run build` ✓.
+- **Visual before/after**: pre-fix evidence from the 5173 main-checkout
+  server, post-fix from the worktree's own dev server (port 5199, stopped
+  with `devstop.sh`) — the lawn patch and the green switch squares are gone
+  on ow-20 and d3-e1.
+- **Ruled out by play, not filed**: the pale pools are designed water tiles
+  (`~` floor z-lift, #7844 tint); the shop panel reads correctly at 0 embers
+  (#8486's dims + in-panel refusal stand); the death/revive overlay is
+  intact; boss1's open/close tell renders.
+- **Artifacts**: the README Honest-gaps bullet (scout 2026-12-18, #8704,
+  CLOSED by #8705) and the `scripts/scout-log.json` Emberwood entry, per the
+  scout protocol.
 
 ## What's playable now
 
-- Nothing changes for a human at the controls on L1–L2 (the attract cut is
-  level 2). The player-facing brains that ride `decide()` — **CPU Bob**
-  (seat 2) and the **WATCH prover** (seat 1) — now carry the two laws; on
-  prod the proof ceiling is L30, frontier L31 (zenchan@1128 ×6 — a different
-  seam, the next rung, out of scope here).
+- `https://jalfern.com/retrogames/emberwood` — act two's finale screens
+  (ASHFELL ASCENT, HOLLOW SPIRE II/III) wear their region's floor; no green
+  holes anywhere. Controls unchanged. **Prod verified after the merge**:
+  the deployed chunk `Emberwood-BTCMQcxq.js` carries the new rows and zero
+  old `s` rows (bundle-content poll; `__emberwoodTest` is DEV-only).
+
+## Next queued
+
+- The scout rotation's next pick at the next session start (idle-kick
+  decides; oldest unheld tier-1 entries: GrindCity @12-14, Arkanoid @12-15,
+  BigLoop @12-15). CometDriftHD stays blocked on Jon (#8624).
 
 ## Folded in from parallel lanes (statepark read at wrap)
 
-- **Lane e MYST wrap** (merged `1c7baf3`, PR #8689, read at wrap): no open
-  questions. Their notes: MYST polish pass #8687 queued (feedback); the
-  grind-city NEED 1(b) re-fire (#8465, "judge again") may now be free
-  critic-seat work — left for a future critic-seat session, noted here so it
-  does not evaporate; and the prod-poll idiom (a lazy game chunk is verified
-  by grepping the game's own `<Game>-*.js`, never `index-*.js` alone).
-- **Lane b SSX wrap** (the report this rewrite replaces): no open questions.
+- **Lane c ship** (parked 15:40Z, newer than the step-1 read): #8694 —
+  GRIND CITY's frozen baseline streams re-recorded on the main sim (PR
+  #8701 → `7695e15`); four of eight streams had broken on main under the
+  #8322 stall-speed build; v0/v4/v10/v12 re-recorded, bar mark window
+  re-seated. Harness-only (no `src/`).
+- **Lane e no-ship** (already folded by lane c's report): #8693 BUBBLE
+  BOBBLE L31 is a measured corner-trap dead-end — needs a BUILD-scale
+  capability (multi-hop dodge or fire-positioning); issue left open,
+  frontier stays L31. MYST polish #8687 queued (feedback).
 
 ## Open questions (links only — #605)
 
-- None filed this session. (The four awaiting `question` issues #8648,
-  #8569, #8565, #8465 belong to lane d / lane games — not mine to answer.)
+- None filed this session. (#8624 — COMET DRIFT HD chase-camera crest law —
+  is `waiting-jon` from an earlier lane-a session; not re-filed, never
+  waited on.)
 
-DEPTH: lane=a work=#8667 peak=82842 compactions=6
+DEPTH: lane=a work=#8705 peak=81865 compactions=3
 
 ## Wrap
 
-- One ship: #8667 via PR #8688 → `bfc8b36` (forge-merge.sh: main-ok →
-  required `static` green → squash; cleanup detached the lane at
-  origin/main and deleted the branch). Issue closed by the merge, `building`
-  swapped for `shipped`.
-- No new polish-pass issue filed: BubbleBobble already had its second round
-  (#7232/#7140, closed); #8667 is a rung of the standing POLISH pilot-ceiling
-  ladder, and the next rung (L31) is queued work for the ladder, not a
-  duplicate.
-- STATE.md rewritten (lane e's wrap folded in — no questions lost), parked
-  with `statepark.mjs park a`; depth recorded;
-  shift report pushed with the lane-a notes. No dev server was started (the
-  whole session ran headless node probes); port 5173 confirmed clear.
-  This STATE wrap ships as its own STATE-only PR, the lane-a/lane-c pattern.
+- One ship: #8704 via PR #8705 → `d501065` (forge-merge.sh: main-ok green →
+  required `static` green after a ~20 min CI queue behind two other lanes'
+  merges → squash; cleanup detached the lane at origin/main and deleted the
+  branch). Issue closed by the wrap comment, `building` swapped for
+  `shipped` (the #8486 precedent).
+- STATE.md committed to main through this docs PR (a game merged this
+  session — the #1430 exception); parked with `statepark.mjs park a` right
+  after writing.
+- Depth recorded mid-session while the merge chain waited on `static`; the
+  line above is the one recorded — not re-run at wrap, to avoid double-
+  counting the session in `depthreport`.
+- Shift report pushed with the lane-a notes (`SHIFTREPORT_PUSH=1`).
+- Dev servers: 5199 (worktree verification) stopped with `devstop.sh`; the
+  5173 main-checkout server died on an external SIGTERM mid-session (all
+  scouting shots were already captured; verification ran on 5199; nothing
+  left listening).
+- The lane's worktree (`retrogames-forge-emberwood-s-tiles`) was pruned
+  externally after the merge cleaned it (branch gone, tree clean — nothing
+  lost); this wrap runs from a fresh seat, `retrogames-forge-state-a`.
