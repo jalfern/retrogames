@@ -11,7 +11,7 @@ import { EXPEDITION_KEY, serialize, loadExpedition, storeExpedition, clearExpedi
 import { MESSAGES, PRESS } from '../src/games/Myst/attract.js'
 import { plan, TONES, STONE_TONES, THAW_TONES, singTicks, swellCues, thunderCues, gullCues, ambCues, SKY_TUNE, BEDS, bedForSky, bedFor } from '../src/games/Myst/soundplan.js'
 import { domeHeight, SEL_CRESTS, DOME, AGE_GROUND, ISLAND_GROUND, ageHeight, groundHeight, groundRaw, coastBreak, flatWeight, SHORE } from '../src/games/Myst/terrain.js'
-import { SEA_VIEWS, seaSwell, foamAt, foamLine, FOAM_BAND, FOAM_LAG, foamScale, SEA_EXTENT, glintFor, SEA_DEEP, DEEP_DARK, MIRROR_LIFT, deepTint, FAR_GAIN, farSwell, cloudMirror, cloudTint, SKY_CLOUD, MIRROR_RAMP, islesFor, ISL_LIMIT, landmarksFor, LANDMARK_LAW, shipFloat, SHIP_ROCK, SHIP_VIEWS, shoreTint } from '../src/games/Myst/sea.js'
+import { SEA_VIEWS, seaSwell, foamAt, foamLine, FOAM_BAND, FOAM_LAG, foamScale, SEA_EXTENT, glintFor, SEA_DEEP, DEEP_DARK, MIRROR_LIFT, deepTint, FAR_GAIN, farSwell, cloudMirror, cloudTint, SKY_CLOUD, MIRROR_RAMP, islesFor, ISL_LIMIT, landmarksFor, LANDMARK_LAW, shipFloat, SHIP_ROCK, SHIP_VIEWS, shoreTint, shoreSwash, SWASH_AMP, SWASH_BAND } from '../src/games/Myst/sea.js'
 import { STORM, STORM_VIEWS, stormView, stormFlash, skyGain, seaGain } from '../src/games/Myst/storm.js'
 import { GEARS, GEAR_KEYS, GEAR_SLOTS, SEAT_TONES, seatWeight, gearHeld, gearSeated, seatedCount, galleryOpen, gearRows } from '../src/games/Myst/gears.js'
 import { PAL, SKIES } from '../src/games/Myst/textures.js'
@@ -1257,6 +1257,30 @@ console.log('MYST — the shore is a broken line, not a cut (#8593: coast break,
       'the swell is capped under the ground — crests never run over the shore')
     ok(/pos\.setY\(i, g \+ coastBreak\(x, z, view\)\)/.test(sc) && /t\.vertexColors = true/.test(sc),
       'the field draws the broken coast with its wet tint')
+    ok(/let h = seaSwell\(base\[i \* 3\], -base\[i \* 3 \+ 1\], t, id\) \+ farSwell\(base\[i \* 3\], -base\[i \* 3 \+ 1\], t, id\) \+ shoreSwash\(base\[i \* 3\], -base\[i \* 3 \+ 1\], id\)/.test(sc),
+      'the swell and the swash ride together, then the cap holds them under the ground')
+    ok(/shoreSwash\(fx, fz, id\) \* 0\.9/.test(sc),
+      'the foam wash rides the swash — the surf hugs the moving waterline')
+  }
+  // the swash: the sea's own edge, bounded, banded, and only where land meets sea
+  ok(shoreSwash(0, 60, 'stoneship') === 0 && shoreSwash(0, 0, 'mechanical') === 0 && shoreSwash(0, -50, 'cave') === 0,
+    'the swash lives nowhere but the shore band — open water, dry views and rooms keep still')
+  {
+    let any = 0, mx = 0
+    for (const v of SHORE_VIEWS) {
+      const c = (AGE_GROUND[v] || ISLAND_GROUND[v]).crest
+      const w = SEA_VIEWS[v].water
+      for (let t = 4; t <= 45; t += 0.5) {
+        for (let a = 0; a < 12; a++) {
+          const th = a / 12 * Math.PI * 2
+          const s = shoreSwash(c.x + Math.sin(th) * t, c.z + Math.cos(th) * t, v)
+          if (s !== 0) { any++; mx = Math.max(mx, Math.abs(s)) }
+          if (Math.abs(s) > SWASH_AMP + 1e-9) ok(false, `${v}: the swash stays bounded`)
+        }
+      }
+    }
+    ok(any > 400 && mx > 0.3 && mx <= SWASH_AMP + 1e-9,
+      'the swash runs along every coast, bounded by its amplitude', `${any} seats, max ${mx.toFixed(2)}`)
   }
 }
 

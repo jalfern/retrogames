@@ -35,6 +35,18 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v))
 // constants — mystcheck pins against them.
 export const SHORE = { breakBand: 0.8, amp: 0.8, tintBand: 2.4 }
 
+// #8593 — the shore's rhythm: one deterministic wiggle shared by the coast
+// break (terrain.js, moves the drawn ground) and the shore swash (sea.js,
+// moves the sea's own edge), so the two halves of the waterline move in step
+// — the surf and the stone break together. Incommensurate sines, no
+// Math.random: the harness replays it.
+export function shoreRhythm(x, z) {
+  return 0.34 * Math.sin(x * 0.21 + z * 0.13) +
+    0.26 * Math.sin(x * 0.47 - z * 0.31 + 1.7) +
+    0.22 * Math.sin(x * 0.93 + z * 0.71 + 0.6) +
+    0.18 * Math.sin((x - z) * 1.31 + 2.2)
+}
+
 // #8593 — the coast break: the island's waterline used to be one hard straight
 // step — the sculpt crossing the sea plane in a near-straight circle, dry slate
 // against teal at a cut edge (#8593 / #8500's diagnosis). This is the drawn
@@ -55,11 +67,7 @@ export function coastBreak(x, z, view) {
   const d = Math.abs(g - v.water)
   if (d >= SHORE.breakBand) return 0
   const k = 1 - d / SHORE.breakBand
-  const wiggle = 0.34 * Math.sin(x * 0.21 + z * 0.13) +
-    0.26 * Math.sin(x * 0.47 - z * 0.31 + 1.7) +
-    0.22 * Math.sin(x * 0.93 + z * 0.71 + 0.6) +
-    0.18 * Math.sin((x - z) * 1.31 + 2.2)
-  return SHORE.amp * k * k * (3 - 2 * k) * wiggle * flatWeight(x, z, v.flats)
+  return SHORE.amp * k * k * (3 - 2 * k) * shoreRhythm(x, z) * flatWeight(x, z, v.flats)
 }
 
 // #8593 — the flat weight the break rides: 0 inside a flat carve (the level

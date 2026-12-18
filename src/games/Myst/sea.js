@@ -14,7 +14,7 @@
 // own sea level: foam exists on the coast only, never on dry ground, never on
 // open water.
 
-import { groundHeight, groundRaw, AGE_GROUND, ISLAND_GROUND, SHORE } from './terrain.js'
+import { groundHeight, groundRaw, AGE_GROUND, ISLAND_GROUND, SHORE, shoreRhythm } from './terrain.js'
 
 // views items 1+3 sculpted a bed for: foam can only hug a measured coast.
 const HAS_GROUND = (view) => view === 'selenitic' || view === 'selSound' || !!AGE_GROUND[view] || !!ISLAND_GROUND[view]
@@ -190,6 +190,25 @@ export function shoreTint(view, g) {
 // over b by 0.04 and an offset flips it), and the order IS the hue.
 function wetTint(v) {
   return [v.color[0] * 0.45, v.color[1] * 0.45, v.color[2] * 0.45]
+}
+
+// #8593 — the shore swash: the sea's own edge runs up and down the coast with
+// the break's rhythm, a fraction of a unit, only where land and sea meet. The
+// coast break moves the drawn ground; the swash moves the water — together the
+// waterline silhouette is a moving broken line, not a static cut, and the
+// props seated on the ground never move (the water moves, not the stone).
+// Pure; bounded by the amplitude; zero past the band; mystcheck pins it.
+export const SWASH_AMP = 0.55
+export const SWASH_BAND = 0.9
+export function shoreSwash(x, z, view) {
+  const v = SEA_VIEWS[view]
+  if (!v || v.water === null) return 0
+  const g = groundRaw(x, z, view)
+  if (g === null || g === undefined || Number.isNaN(g)) return 0
+  const d = Math.abs(g - v.water)
+  if (d >= SWASH_BAND) return 0
+  const k = 1 - d / SWASH_BAND
+  return SWASH_AMP * k * k * (3 - 2 * k) * shoreRhythm(x, z)
 }
 
 // Far ground-swell: long, slow, low-frequency waves the deep ocean rides that

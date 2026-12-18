@@ -8,7 +8,7 @@ import { texNoise, texSky, texPages, PAL } from './textures.js'
 import { NODES } from './nodes.js'
 import { STAR_SHAPES, WHEEL_POINTS, WHEEL_RINGS, WHEEL_NOTCH } from './state.js'
 import { groundHeight, coastBreak } from './terrain.js'
-import { seaProfile, seaSwell, foamLine, FOAM_LAG, foamScale, SEA_EXTENT, SEA_VIEWS, glintFor, SEA_DEEP, deepTint, farSwell, cloudMirror, cloudTint, islesFor, landmarksFor, shipFloat, SHIP_ROCK, shoreTint } from './sea.js'
+import { seaProfile, seaSwell, foamLine, FOAM_LAG, foamScale, SEA_EXTENT, SEA_VIEWS, glintFor, SEA_DEEP, deepTint, farSwell, cloudMirror, cloudTint, islesFor, landmarksFor, shipFloat, SHIP_ROCK, shoreTint, shoreSwash } from './sea.js'
 import { stormView, skyGain, seaGain, STORM } from './storm.js'
 import { FORGE, FORGE_SEATS, forgeBreath, forgeSparks, ventPuff } from './forge.js'
 import { CLOUD, CLOUD_SEATS, CLOUD_VIEWS, BOUNCE_TINT, cloudBounce, deckLight } from './cloudlight.js'
@@ -262,7 +262,10 @@ function dressSea(group, id, anim) {
       if (o.material.map) o.material.map.offset.x = (t * prof.drift) % 1
       // near chop everywhere, long ground-swell where the water runs deep (farSwell is 0 at the shore)
       for (let i = 0; i < pos.count; i++) {
-        let h = seaSwell(base[i * 3], -base[i * 3 + 1], t, id) + farSwell(base[i * 3], -base[i * 3 + 1], t, id)
+        // #8593 — the swash rides the swell: the sea's edge runs up and down
+        // the coast with the break's rhythm, then the cap still holds it under
+        // the ground where land stands
+        let h = seaSwell(base[i * 3], -base[i * 3 + 1], t, id) + farSwell(base[i * 3], -base[i * 3 + 1], t, id) + shoreSwash(base[i * 3], -base[i * 3 + 1], id)
         if (h > caps[i]) h = caps[i]
         pos.setZ(i, h)
       }
@@ -280,11 +283,11 @@ function dressSea(group, id, anim) {
     const w = 1.7 * foamScale(fx, fz, id)
     const f = mesh(new THREE.PlaneGeometry(w, 0.9),
       new THREE.MeshBasicMaterial({ color: 0xeaf4ee, transparent: true, opacity: 0.25 + 0.35 * fi, fog: true }),
-      fx, prof.water + 0.04 + seaSwell(fx, -fz, -FOAM_LAG, id), fz, group)
+      fx, prof.water + 0.04 + seaSwell(fx, -fz, -FOAM_LAG, id) + shoreSwash(fx, fz, id) * 0.9, fz, group)
     f.rotation.x = -Math.PI / 2
     f.userData.noPick = true
     f.userData.foam = fx * 0.31 + fz * 0.17
-    anim.push({ o: f, f: (t) => { f.material.opacity = 0.22 + 0.3 * fi + 0.12 * Math.sin(t * 1.9 + f.userData.foam) ; f.position.y = prof.water + 0.04 + seaSwell(fx, -fz, t - FOAM_LAG, id) } })
+    anim.push({ o: f, f: (t) => { f.material.opacity = 0.22 + 0.3 * fi + 0.12 * Math.sin(t * 1.9 + f.userData.foam) ; f.position.y = prof.water + 0.04 + seaSwell(fx, -fz, t - FOAM_LAG, id) + shoreSwash(fx, fz, id) * 0.9 } })
   }
   const gl = glintFor(id)
   if (gl) {
