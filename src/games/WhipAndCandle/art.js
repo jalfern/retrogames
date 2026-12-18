@@ -10,7 +10,7 @@ import {
     GALLERY, STAIR_BASE_X, STAIR_TOP_X, stairLine, DESCENT_TICKS, THROW_TICKS,
     NICHE, STOP_NICHE, BOSS_EXPOSED, CLOCK_TICKS, BOSS_WINDUP, BOSS_DASH_WINDUP,
     BOSS_CONVERGE, BOSS_RISE, BOSS_DEMON_WINDUP, BOSS_HP_DEMON,
-    BONE_DOOR_X, CORRIDOR_PILLAR_XS,
+    BONE_DOOR_X, CORRIDOR_PILLAR_XS, GORGON_DEAD,
 } from './sim.js'
 
 // ── palette ────────────────────────────────────────────────────────────────
@@ -144,6 +144,7 @@ let bg1 = null   // the Vigil Hall (room 1)
 let bg2 = null   // the throne room (room 2)
 let bg3 = null   // the clock room (room 3)
 let bg4 = null   // the bone-pillar corridor (room 4)
+let bg5 = null   // the cathedral top (room 5)
 
 function brickHash(r, c) {
     let h = (r * 73856093) ^ (c * 19349663)
@@ -795,6 +796,212 @@ function buildBackground4() {
     paintFloor(g)
     paintWallShadow(g)
     return cv
+}
+
+// ── the cathedral top (room 5, #8629 stage 2): the keep's first open sky.
+//    Night above the summit, the moon its only light, two cathedral arches, a
+//    rose window of amber glass, and the Sovereign's true throne — EMPTY (he
+//    reigned below; the demon rose below; our king was never the original's
+//    lord). A fifth masonry, moon-bleached: the hue-220 family run pale and
+//    cool, the oldest stone in the keep, worn by a century of open sky. The
+//    sameness ban holds twice over: not the throne room with the sky let in
+//    (the violet sconces and drafted ashlar stay below), nor the Vigil with its
+//    ceiling torn off (no gallery, no stair strip — one open floor, two arches,
+//    a window and a throne).
+const APEX_STONE_D = '#2b3140'   // mortar / deepest shadow
+const APEX_STONE = '#525c70'     // the moon-bleached body
+const APEX_STONE_L = '#68738a'   // the moonlit highlight
+const APEX_STONE_H = '#78839a'   // the brightest, moon-struck edge
+const ROSE_GLASS = '#c89038'     // the rose window's amber body
+const ROSE_PETAL = '#f0c060'     // its lit petals
+
+function paintApexArch(g, cx) {
+    // a tall cathedral arch flanking the summit — stone frame rising from the
+    // floor into the sky, the night reading through its open throat
+    const topY = 78
+    g.fillStyle = APEX_STONE_D
+    g.fillRect(cx - 22, topY, 44, GROUND_Y - topY)          // the mass
+    g.fillStyle = APEX_STONE
+    g.fillRect(cx - 19, topY + 3, 38, GROUND_Y - topY - 3)
+    // the open throat — the night sky through the arch
+    g.fillStyle = NIGHT
+    g.fillRect(cx - 13, topY + 22, 26, GROUND_Y - topY - 22)
+    g.beginPath(); g.arc(cx, topY + 22, 13, Math.PI, 0); g.fillStyle = NIGHT; g.fill()
+    // the moon-bleached frame: lit edges, a keystone
+    g.strokeStyle = APEX_STONE_H
+    g.lineWidth = 1
+    g.beginPath()
+    g.moveTo(cx - 14, GROUND_Y); g.lineTo(cx - 14, topY + 22)
+    g.arc(cx, topY + 22, 14, Math.PI, 0); g.lineTo(cx + 14, GROUND_Y)
+    g.stroke()
+    g.fillStyle = APEX_STONE_L
+    g.fillRect(cx - 3, topY + 6, 6, 8)                      // the keystone
+    // weathering — deterministic pits and a lichenless clean face (the moon leaches it)
+    for (let i = 0; i < 10; i++) {
+        const h = brickHash(i + cx, 400 + i)
+        if (h > 0.5) { g.fillStyle = h > 0.8 ? APEX_STONE_H : APEX_STONE_L; g.fillRect(cx - 18 + Math.floor(h * 36), topY + 10 + Math.floor(brickHash(i, 500 + i) * (GROUND_Y - topY - 20)), 2, 1) }
+    }
+}
+
+function buildBackground5() {
+    const cv = newCanvas()
+    const g = cv.getContext('2d')
+
+    // the first open sky — the window night opened whole, upper two thirds
+    g.fillStyle = NIGHT
+    g.fillRect(0, 0, W, GROUND_Y)
+    // the keep's deterministic star field: sparse, moon-tinted, never a
+    // twinkle — the sky is stone-cold, not festive
+    for (let i = 0; i < 70; i++) {
+        const sx = Math.floor(brickHash(i, 300 + i) * W)
+        const sy = Math.floor(brickHash(300 + i, i * 7 + 13) * 120)
+        const b = brickHash(i * 3, 700 + i)
+        g.fillStyle = b > 0.72 ? MOON : b > 0.42 ? '#8a94a8' : '#5f6a7e'
+        g.fillRect(sx, sy, 1, 1)
+        if (b > 0.92) { g.fillStyle = 'rgba(200,212,232,0.45)'; g.fillRect(sx, sy - 1, 1, 3); g.fillRect(sx - 1, sy, 3, 1) }
+    }
+    // ONE full moon high east — the room's light: a pale limb on the dark, a
+    // faint halo, three deterministic craters
+    const mx = 198, my = 42
+    g.fillStyle = 'rgba(200,212,232,0.08)'
+    g.beginPath(); g.arc(mx, my, 22, 0, Math.PI * 2); g.fill()
+    g.fillStyle = MOON
+    g.beginPath(); g.arc(mx, my, 13, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#eef2fa'
+    g.beginPath(); g.arc(mx - 2, my - 2, 11, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#aab6ca'
+    g.fillRect(mx - 5, my - 2, 3, 3); g.fillRect(mx + 3, my + 3, 2, 2); g.fillRect(mx - 1, my + 5, 2, 2)
+
+    // the rose window — center-rear above the throne, the keep's first round
+    // window: amber-gold glass in deep tracery, moonlight bleeding through as a
+    // pale halo. Geometric petals only, the keep's own geometry; cold gold
+    // (moonlit amber), never flame, never the purple-navy of the standing ban.
+    const rx = 128, ry = 92, rr = 26
+    g.fillStyle = 'rgba(200,212,232,0.06)'
+    g.beginPath(); g.arc(rx, ry, rr + 8, 0, Math.PI * 2); g.fill()   // the halo
+    g.fillStyle = APEX_STONE_D
+    g.beginPath(); g.arc(rx, ry, rr + 3, 0, Math.PI * 2); g.fill()   // the outer ring
+    g.fillStyle = ROSE_GLASS
+    g.beginPath(); g.arc(rx, ry, rr, 0, Math.PI * 2); g.fill()       // the glass
+    // petals — eight, deterministic, lit toward the moon
+    for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2
+        const px = rx + Math.cos(a) * (rr * 0.55), py = ry + Math.sin(a) * (rr * 0.55)
+        g.fillStyle = i % 2 ? ROSE_PETAL : '#a87028'
+        g.beginPath(); g.arc(px, py, 5, 0, Math.PI * 2); g.fill()
+    }
+    g.fillStyle = ROSE_PETAL
+    g.beginPath(); g.arc(rx, ry, 5, 0, Math.PI * 2); g.fill()        // the heart
+    // tracery — the deep spokes and rings over the glass
+    g.strokeStyle = APEX_STONE_D
+    g.lineWidth = 2
+    for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8
+        g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx + Math.cos(a) * rr, ry + Math.sin(a) * rr); g.stroke()
+    }
+    g.lineWidth = 1
+    g.beginPath(); g.arc(rx, ry, rr * 0.62, 0, Math.PI * 2); g.stroke()
+    g.beginPath(); g.arc(rx, ry, rr, 0, Math.PI * 2); g.stroke()
+
+    // the two cathedral arches — flanking the summit, their throats open to the
+    // night. The way in (west) and the way back (east) read in their light.
+    paintApexArch(g, 40)
+    paintApexArch(g, 216)
+
+    // the Sovereign's true throne — center, on a low three-step dais, EMPTY.
+    // A plain weathered stone seat, NO alcove (the sky is its alcove), NO iron
+    // — the throne room's stone-and-iron pointed alcove stays below (the
+    // sameness ban). Moonlit, and it is empty: the silence IS the stage.
+    const tx = 128
+    // the dais — three steps up from the floor
+    for (let s = 0; s < 3; s++) {
+        const w = 60 - s * 12, y = GROUND_Y - 4 - s * 4
+        g.fillStyle = APEX_STONE_D
+        g.fillRect(tx - w / 2, y, w, 4)
+        g.fillStyle = s === 2 ? APEX_STONE_H : APEX_STONE_L
+        g.fillRect(tx - w / 2, y, w, 1)                          // the lit lip
+    }
+    // the seat — a plain stone chair, weathered, moonstruck on its left edge
+    const seatY = GROUND_Y - 16
+    g.fillStyle = APEX_STONE
+    g.fillRect(tx - 9, seatY, 18, 12)                            // the block
+    g.fillStyle = APEX_STONE_D
+    g.fillRect(tx - 9, seatY + 10, 18, 2)                        // the seat's shadow
+    g.fillStyle = APEX_STONE_L
+    g.fillRect(tx - 8, seatY - 22, 4, 24)                        // the left post
+    g.fillRect(tx + 4, seatY - 22, 4, 24)                        // the right post
+    g.fillStyle = APEX_STONE_H
+    g.fillRect(tx - 8, seatY - 22, 4, 1); g.fillRect(tx + 4, seatY - 22, 4, 1)
+    g.fillStyle = APEX_STONE
+    g.fillRect(tx - 9, seatY - 26, 18, 5)                        // the headstone (plain, no crown)
+    g.fillStyle = APEX_STONE_D
+    g.fillRect(tx - 7, seatY + 1, 14, 8)                         // the seat's face, sunk
+    // weathering on the stone — deterministic
+    for (let i = 0; i < 8; i++) {
+        const h = brickHash(i + 900, i * 5 + 3)
+        if (h > 0.55) { g.fillStyle = h > 0.85 ? APEX_STONE_H : APEX_STONE_L; g.fillRect(tx - 8 + Math.floor(h * 16), seatY - 20 + Math.floor(brickHash(i, 950 + i) * 30), 2, 1) }
+    }
+
+    paintFloor(g)
+    // the moon's wash over the summit's own floor — pale, cold, the room's light
+    g.fillStyle = 'rgba(160,180,210,0.06)'
+    g.fillRect(0, 0, W, GROUND_Y)
+    paintWallShadow(g)
+    return cv
+}
+
+// The cursed heads — the keep's masonry language made mobile: a pale marble
+// visage, two or three serpent locks writhing above (the two frames are the
+// locks' two poses), and the eye sockets holding the curse's single ember. The
+// only curse-color on the top, and it is the heads', never the throne's. They
+// read as architecture first, foe second.
+function drawGorgon(g, gh, tick) {
+    const x = Math.round(gh.x), y = Math.round(gh.y)
+    if (gh.state === 'dead') {
+        // the crumble: the head sinks and thins into its own stone
+        const a = Math.max(0, 1 - gh.deadT / GORGON_DEAD)
+        if (a <= 0) return
+        g.globalAlpha = a
+        const dy = Math.floor(gh.deadT / 6)
+        g.fillStyle = '#5f6a7e'
+        g.fillRect(x - 6, y - 6 + dy, 12, 12)
+        g.globalAlpha = 1
+        return
+    }
+    const flash = gh.flash > 0
+    // the serpent locks — procedural curves, two poses by the beat
+    const wr = Math.sin(tick * 0.16 + x * 0.3)
+    g.strokeStyle = flash ? '#c8d4e8' : '#6a7488'
+    g.lineWidth = 1
+    for (let i = -1; i <= 1; i++) {
+        const lx = x + i * 4
+        g.beginPath()
+        g.moveTo(lx, y - 6)
+        g.quadraticCurveTo(lx + i * 2 + wr * 2, y - 11, lx + i * 3 + wr * 3, y - 14)
+        g.stroke()
+    }
+    // the visage — pale marble, shadowed on its turning side
+    const face = flash ? '#e8eef8' : '#8a94a8'
+    const shade = flash ? '#c8d4e8' : '#5f6a7e'
+    g.fillStyle = shade
+    g.fillRect(x - 6, y - 6, 12, 12)
+    g.fillStyle = face
+    g.fillRect(x - 6, y - 6, 10, 10)
+    g.fillStyle = shade
+    g.fillRect(x + 2, y - 6, 2, 12)                              // the turned edge
+    g.fillStyle = face
+    g.fillRect(x - 5, y + 4, 8, 2)                               // the chin
+    // the eye sockets — the curse's single ember in each
+    g.fillStyle = '#1a1424'
+    g.fillRect(x - 4, y - 3, 3, 3); g.fillRect(x + 1, y - 3, 3, 3)
+    const ember = flash ? '#f0c060' : CURSE
+    g.fillStyle = ember
+    g.fillRect(x - 3, y - 2, 1, 1); g.fillRect(x + 2, y - 2, 1, 1)
+    // the glow — a faint curse aura, the heads' own light
+    g.globalAlpha = 0.12 + 0.04 * Math.sin(tick * 0.2 + x)
+    g.fillStyle = CURSE
+    g.fillRect(x - 8, y - 8, 16, 16)
+    g.globalAlpha = 1
 }
 // ── flames ─────────────────────────────────────────────────────────────────
 function flame(g, x, y, tick, seed, size = 1, cols = null) {
@@ -2548,13 +2755,20 @@ export function paintWorld(ctx, gs, tick) {
     const room1 = gs.room === 1
     const room3 = gs.room === 3
     const room4 = gs.room === 4
-    if (room4) { if (!bg4) bg4 = buildBackground4() }
+    const room5 = gs.room === 5
+    if (room5) { if (!bg5) bg5 = buildBackground5() }
+    else if (room4) { if (!bg4) bg4 = buildBackground4() }
     else if (room3) { if (!bg3) bg3 = buildBackground3() }
     else if (room2) { if (!bg2) bg2 = buildBackground2() }
     else if (room1) { if (!bg1) bg1 = buildBackground1() } else if (!bg) bg = buildBackground()
-    ctx.drawImage(room4 ? bg4 : room3 ? bg3 : room2 ? bg2 : room1 ? bg1 : bg, 0, 0)
+    ctx.drawImage(room5 ? bg5 : room4 ? bg4 : room3 ? bg3 : room2 ? bg2 : room1 ? bg1 : bg, 0, 0)
 
-    if (room4) {
+    if (room5) {
+        // the cathedral top: the vigil candles are the only warm lights, the
+        // heads the only curse — and the empty throne is the room (in bg5)
+        for (const ac of gs.apex.candles) drawCandle(ctx, ac, tick)
+        for (const gh of gs.gorgons) drawGorgon(ctx, gh, tick)
+    } else if (room4) {
         // the corridor: the pillars stand or lie, the bonewright walks — and
         // two torches hold the dark back a little. The corridor's own light
         // is bone; the torches are a concession to the keeper's eyes.
@@ -2629,6 +2843,7 @@ export function paintWorld(ctx, gs, tick) {
         if (gs.room === 0 && gs.skeleton.state !== 'dead') ctx.fillRect(gs.skeleton.x - 1, gs.skeleton.y - 26, 2, 2)
         if (gs.room === 1 && gs.knight.state !== 'dead') ctx.fillRect(gs.knight.x - 1, gs.knight.y - 34, 2, 2)
         if (gs.room === 4 && gs.corridorFoe.state !== 'dead') ctx.fillRect(gs.corridorFoe.x - 1, gs.corridorFoe.y - 26, 2, 2)
+        if (gs.room === 5) { for (const gh of gs.gorgons) { if (gh.state !== 'dead') ctx.fillRect(gh.x - 1, gh.y - 7, 2, 2) } }
         ctx.fillStyle = 'rgba(206,210,224,0.09)'
         ctx.fillRect(0, 0, W, H)
     }
