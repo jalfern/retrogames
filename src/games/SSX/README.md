@@ -680,7 +680,7 @@ and a two-run browser proof of the memory book (a scoring run, then a
 zero-point run on the same device). Three player-visible bullets — two closed
 and shipped this session, one open:
 
-- **CLOSED (this PR, forge slot a 2026-12-18): the freeride end sheet had no
+- **CLOSED (#7294, forge slot a 2026-12-18): the freeride end sheet had no
   run time and no memory.** The sim books `r.finishT` at the line and the RUN
   BANKED card dropped it — `FREERIDE DONE — N pts · N tricks · N bails` — and
   nothing persisted, so the practice ride's whole purpose (beat yourself on the
@@ -691,7 +691,7 @@ and shipped this session, one open:
   guarded localStorage, a corrupted book is simply no best yet), and the card
   renders the standing best line plus a NEW MOUNTAIN BEST banner. `ssxcheck`
   proves the sheet time, the law, the round-trip and both renders.
-- **CLOSED (this PR, forge slot a 2026-12-18): leaving a freeride run to the
+- **CLOSED (#7294, forge slot a 2026-12-18): leaving a freeride run to the
   attract screen threw every frame.** The attract reset (`g = makeGame('race')`,
   from Oct 15) swapped the field from freeride's ONE rig to six with no visual
   rebuild, so after any freeride run the attract scene rendered a single rider
