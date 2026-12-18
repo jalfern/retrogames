@@ -843,14 +843,24 @@ built + shipped in this PR; bullet 2 stays OPEN for the next lane.
    across the view grid, ≥ 1.4 — envFrac cannot separate a smeared frame from
    a roomy one, both ~0.97 shell cells, but the shell's distance does: 0.92
    vs 3.03). Fail-proven by hand: the old pose turned both laws red.
-2. **The island's landing is a dead photograph.** `landing` is one of the two
-   views where nothing moves across a whole visit (the cabin was the other,
-   now closed above): `amb: 'wind'` plays but no wind reaches the frame —
-   trees still, dusk sky static — and neither the island lantern nor the sea
-   swell touches it; the canvas hash is byte-identical over an 8-second
-   window at every sample. The landing is the island's threshold (the
-   stairway, the palm illusion, the tower lever reveal); it should breathe
-   like the rest of the dusk island. Look, not mechanics.
+2. **CLOSED by #8681 (forge slot e 2026-12-18 — the threshold breathes).**
+   The island's landing was a dead photograph: `amb: 'wind'` played over a
+   frame whose canvas was byte-identical across an 8-second window at every
+   sample — trees still, dusk sky static, neither the island lantern nor the
+   sea swell touching it. Shipped: the wind law (`userData.sway`, a hashed
+   per-object beat under a slow gust envelope) leans the landing's crowns and
+   tufts while the trunks hold; the bay ring (isle.js `isleGulls`, now five
+   island poses) wheels three gulls over the stairway's sky; the island's one
+   warm light stands at the stair's foot; and the palm illusion finally
+   flickers — its flag used to sit on the group, where the anim law's opacity
+   write had no material to land on, so the "flickering" palm never flickered.
+   The sea swell cannot reach this frame (the landing sits above the tree
+   line, no water in view — mystcheck pins that), and the dome keeps the
+   house style's static sky; the breath is wind, gulls and lantern. Gates:
+   mystcheck source-pins the law; mystplay's frozen-frame check samples the
+   landing's stage three times, 1.6 s apart, and refuses any byte-identical
+   pair (proven able to fail: on the pre-fix frame all three came back
+   equal). Look, not mechanics — no rule, control or difficulty change.
 
 ## WATCH key (#1624)
 

@@ -28,10 +28,12 @@
 
 import { seaSwell, LANDMARK_LAW } from './sea.js'
 
-// The island's outdoor poses: the dock, the cliff path, the beach and the
-// library terrace. The interiors (library, tower, cave, cabin, silo) and
-// every other Age keep their own skies.
-export const ISLE_VIEWS = ['dock', 'cliffPath', 'beach', 'stairTop']
+// The island's outdoor poses: the dock, the cliff path, the beach, the
+// landing at the stair's foot and the library terrace (#8681 — the
+// threshold joined the bay ring; it was the island's one dead photograph).
+// The interiors (library, tower, cave, cabin, silo) and every other Age
+// keep their own skies.
+export const ISLE_VIEWS = ['dock', 'cliffPath', 'beach', 'stairTop', 'landing']
 
 // FNV-style string hash in [0,1) — deterministic, no Math.random anywhere.
 function h01(s) {

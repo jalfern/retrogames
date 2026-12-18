@@ -2314,7 +2314,17 @@ console.log('MYST — the harbour lives (#838 item 15: gulls wheel, the Atlantic
 console.log('MYST — the island lives (#838 item 16: gulls wheel the bay, the swell laps the pier, the tower dial breathes — home Age look pass)')
 {
   const otherSkies = ['stoneship', 'stoneDeck', 'selenitic', 'selSound', 'mechanical', 'mechRoom', 'chanWheel', 'chanObs', 'library', 'tower', 'cave', 'cabin', 'silo']
-  ok(ISLE_VIEWS.every((v) => isleGulls(3.3, v).length === ISLE_GULLS.n), 'all four island poses sit under the bay ring — dock, path, beach, terrace')
+  ok(ISLE_VIEWS.every((v) => isleGulls(3.3, v).length === ISLE_GULLS.n), 'all five island poses sit under the bay ring — dock, path, beach, landing, terrace')
+  // #8681 — the landing's breath: the island's threshold stopped being a dead
+  // photograph. The wind law, the bay ring, the lantern and the flickering
+  // palm are all source here (scene.js needs THREE and a DOM — the browser
+  // half of the law is mystplay's frozen-frame check).
+  const srcSway = readFileSync('src/games/Myst/scene.js', 'utf8')
+  ok(/if \(o\.userData\.sway\) anim\.push/.test(srcSway) && /o\.rotation\.z = s\.base \+ s\.amp/.test(srcSway), 'the wind law leans every tagged crown and tuft on its own hashed beat under a gust envelope')
+  ok(/tree\(g, -3\.2, 10\.5, 4\.2, 1\.4, 0x2c5e2a, 'landingTree', 0\.065\)/.test(srcSway), 'the landing\u2019s crowns ride the wind — the trunk holds, the crown leans')
+  ok(/isleGullBirds\(g, 'landing', \[/.test(srcSway), 'the bay ring wheels the threshold\u2019s sky too')
+  ok(/lantern\(g, -1\.9, 7\.325, 10\.0\)/.test(srcSway), 'the island\u2019s one warm light stands at the stair\u2019s foot')
+  ok(/roughness: 1, transparent: true \}\), 0, 3\.5, 0, palm\)/.test(srcSway) && /f\.userData\.flicker = true/.test(srcSway) && !/palm\.userData\.flicker = true/.test(srcSway), 'the palm illusion flickers on its fronds — the group flag that never landed is gone')
   ok(otherSkies.every((v) => isleGulls(4.4, v).length === 0), 'the gulls stay on the island — the harbour and every other Age keep their own sky')
   ok(JSON.stringify(isleGulls(12.37, 'dock')) === JSON.stringify(isleGulls(12.37, 'dock')), 'the sky is deterministic — same instant, same wheel')
   ok(JSON.stringify(isleGulls(2.2, 'dock')) !== JSON.stringify(gullsAt(2.2, 'stoneship')), 'the bay ring is not the harbour ring — different birds on different keys')
@@ -2377,7 +2387,7 @@ console.log('MYST — the island lives (#838 item 16: gulls wheel the bay, the s
   ok(/dial\.userData\.dial = true/.test(src16) && /if \(o\.userData\.dial\) anim\.push/.test(src16), 'the NEAR tower wears a dial and the anim loop breathes it')
   const srcJX16 = readFileSync('src/games/Myst/index.jsx', 'utf8')
   ok(/ISLE_CRY_VIEWS\.includes\(gs\.node\)/.test(srcJX16) && /isleCry\(wt, gs\.node, gi\)/.test(srcJX16) && /e > 0\.5 && isleCryPrev\[gi\] <= 0\.5\) sfx\('gull'\)/.test(srcJX16), 'the loop fires an island cry on each bird\u2019s rising edge, off the sim clock')
-  ok(ISLE_VIEWS.length === 4 && ISLE_GULLS.n === 3 && ISLE_CRY_VIEWS.length === 3 && ISLE_CRY_VIEWS.every((v) => ISLE_VIEWS.includes(v)) && PIER_SEATS.length === 6 && PIER_WASH.scale > 0 && ISLECRY.duty > 0 && ISLECRY.duty < 0.5, 'the law table is sane — four poses, three bay gulls, three waterline cries, six pilings, short duty')
+  ok(ISLE_VIEWS.length === 5 && ISLE_GULLS.n === 3 && ISLE_CRY_VIEWS.length === 3 && ISLE_CRY_VIEWS.every((v) => ISLE_VIEWS.includes(v)) && PIER_SEATS.length === 6 && PIER_WASH.scale > 0 && ISLECRY.duty > 0 && ISLECRY.duty < 0.5, 'the law table is sane — five poses, three bay gulls, three waterline cries, six pilings, short duty')
 }
 
 console.log('MYST — the expedition notebook (#7193)')
