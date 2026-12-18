@@ -3,6 +3,28 @@
 The arcade's brick-breaker: one ball, one paddle, six hand-carved walls and a
 boss with fifteen eyes. 256x224, everything drawn and synthesised at runtime.
 
+## Look — the vault of colour (look page, ART.md rule 1)
+
+- **Remember:** a white ball burning holes through a six-colour wall inside a
+  magenta steel vault over a navy starfield — every block bursts in the colour
+  it died in.
+- **Technique:** 256x224 pixel canvas, `imageSmoothingEnabled = false`, every
+  mark code-drawn at runtime; backdrop and vignette baked once into offscreen
+  layers, glow through additive passes.
+- **Palette and light:** the wall owns the saturation — red/orange/yellow/
+  green/cyan/purple rows on machined plates; the vault stays toned magenta
+  (`#5a1b3b`→`#1e122a`, caps `#82375b`) over a near-black navy field, so the
+  eye reads information (bricks) before decoration. Light is diegetic: ball
+  glow, cockpit pulse, the teal lip on the floor plank.
+- **The one thing with real care:** the break — six-frame trail, impact ring
+  and a burst carrying the dead block's own row colour, so the wall keeps
+  speaking as it dies.
+- **Must not look like:** CAPSULE CHAIN or ARMOR OPTIONAL, the two shelf
+  titles sharing this starfield family. ARKANOID is the one of them with a
+  magenta vault and a saturated wall — never an open field of loose debris.
+- **Ours:** the vault, the plated paddle and the round names are our own;
+  ARKANOID is the named classic, held as the feel bar only.
+
 ## Files
 
 - `sim.js` — the whole game as pure `step(state, input)`. Zero
