@@ -257,6 +257,41 @@ export function groundGrain(tx, ty, v, pal) {
     return g
 }
 
+// canopy mass (#8527): the forest was the one biome surface with no material
+// language — four hardcoded identical circles per tile, a polka-dot stamp on
+// flat green while rock/hill (#5242/#6008) and the ground biomes (#6658) each
+// carried seeded grain. canopyGrain gives the canopy the stone masses'
+// language: 3-5 clustered blobs per tile at seeded radii, body tinted inside
+// TERR[5]'s own tones, lit rim top-left and shadowed body bottom-right like the
+// boulders, a ground-contact shadow and an occasional trunk fleck so the mass
+// sits ON the forest floor. Seeded per tile from hash2 like the rest of the
+// grain (variety law), pure math (no canvas) so britanniacheck can gate it.
+// Tile-local px.
+export function canopyGrain(tx, ty) {
+    const [lo, mid, hi] = TERR[5]
+    // mixHex takes (hex, rgb[], t) — lo is a hex string, so parse it once
+    const loRgb = [1, 3, 5].map(i => parseInt(lo.slice(i, i + 2), 16))
+    const trees = []
+    const n = 3 + Math.floor(hash2(tx, ty, 311) * 3)
+    for (let i = 0; i < n; i++) {
+        trees.push({
+            x: 6 + hash2(tx, ty, 313 + i * 6) * (TILE - 12),
+            y: 6 + hash2(tx, ty, 317 + i * 6) * (TILE - 12),
+            r: 2.6 + hash2(tx, ty, 331 + i * 6) * 2.6,
+            // per-blob tint so a cluster is not clones, in the canopy's tones
+            body: mixHex(mid, loRgb, 0.25 + hash2(tx, ty, 337 + i * 6) * 0.4),
+            litC: mixHex(hi, [214, 240, 198], 0.3),
+            darkC: mixHex(lo, [0, 0, 0], 0.45),
+            trunk: hash2(tx, ty, 349 + i * 6) > 0.78,
+        })
+    }
+    return {
+        trees,
+        shadowC: 'rgba(8, 18, 8, 0.3)',
+        trunkC: mixHex(lo, [0, 0, 0], 0.6),
+    }
+}
+
 // biome-edge fringe (#7370): terrain types met on hard full-contrast
 // stair-steps — every pair flipped on a straight 32px tile edge with zero
 // transition pixels, so the land read as a collage of colored squares. Each
