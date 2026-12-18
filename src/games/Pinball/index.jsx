@@ -1131,8 +1131,17 @@ const PinballGame = () => {
                 if (uy > 0) { ux = -ux; uy = -uy }   // highlight rides the up-facing side
                 ctx.save()
                 const hit = fl.slings[i] > 0
-                if (hit) { ctx.shadowColor = pal.sling; ctx.shadowBlur = 14 }
+                // #8676 rung 7: the neon rope reaches the sling at rest. The lane
+                // guide's lit-rubber law (#4342 item 1 — soft under-glow band +
+                // thicker core) now runs under the tube too: a wide low-alpha halo
+                // with a slow breath, so the rubber reads as lit rope instead of a
+                // flat capsule at game scale. Hit swells the halo. Display only.
                 ctx.lineCap = 'round'
+                ctx.globalAlpha = (hit ? 0.5 : 0.2 + 0.06 * Math.sin(gs.tick / 11 + i * 2.1))
+                ctx.strokeStyle = pal.sling; ctx.lineWidth = 13
+                ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke()
+                ctx.globalAlpha = 1
+                if (hit) { ctx.shadowColor = pal.sling; ctx.shadowBlur = 14 }
                 ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.lineWidth = 7.5
                 ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke()
                 ctx.shadowBlur = 0
@@ -1311,9 +1320,15 @@ const PinballGame = () => {
                 ctx.beginPath(); ctx.moveTo(px - ux * f.halfW * 0.5, f.pivotY - uy * f.halfW * 0.5); ctx.lineTo(tx - ux * f.halfW * 0.5, ty - uy * f.halfW * 0.5); ctx.stroke()
                 ctx.strokeStyle = gs.tilt ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.6
                 ctx.beginPath(); ctx.moveTo(px + ux * f.halfW * 0.55, f.pivotY + uy * f.halfW * 0.55); ctx.lineTo(tx + ux * f.halfW * 0.55, ty + uy * f.halfW * 0.55); ctx.stroke()
-                // neon-rope cord — the blade's own lit rubber, brighter mid-sweep
-                ctx.strokeStyle = gs.tilt ? 'rgba(90,100,120,0.5)' : pal.glow
-                ctx.globalAlpha = gs.angV[side] !== 0 ? 0.8 : 0.35; ctx.lineWidth = 1.1
+                // neon-rope cord — the blade's own lit rubber, brighter mid-sweep.
+                // #8676 rung 7: the lane guide's lit-rubber law reaches the flipper
+                // too — a soft under-glow band under a thicker core, so the cord
+                // reads as lit rope at rest, not the 1.1 px ghost hairline.
+                const sweep = gs.angV[side] !== 0
+                ctx.strokeStyle = gs.tilt ? 'rgba(90,100,120,1)' : pal.glow
+                ctx.globalAlpha = gs.tilt ? 0.14 : (sweep ? 0.38 : 0.2); ctx.lineWidth = 3.6
+                ctx.beginPath(); ctx.moveTo(px + ux * f.halfW * 0.9, f.pivotY + uy * f.halfW * 0.9); ctx.lineTo(tx + ux * f.halfW * 0.9, ty + uy * f.halfW * 0.9); ctx.stroke()
+                ctx.globalAlpha = gs.tilt ? 0.35 : (sweep ? 0.85 : 0.6); ctx.lineWidth = sweep ? 1.9 : 1.6
                 ctx.beginPath(); ctx.moveTo(px + ux * f.halfW * 0.9, f.pivotY + uy * f.halfW * 0.9); ctx.lineTo(tx + ux * f.halfW * 0.9, ty + uy * f.halfW * 0.9); ctx.stroke()
                 ctx.globalAlpha = 1
                 // pivot cap: steel ring over the wood boss
