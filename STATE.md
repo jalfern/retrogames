@@ -1,66 +1,85 @@
-# STATE — lane c (M5 Studio 1), 2026-12-18 forge session
+# STATE — lane e (M5 Studio 3), 2026-12-18 forge session
 
-**Game code merged this session: #8220 — GRIND CITY's sixth rider, THE
-LINKER, ships its verb.** PR #8587, `e105f25`. Branch `forge/gc-linker-verb`
-(slice + fold a0b7e34), merged via forge-merge; criticgate PASS
-store-backed at a0b7e34 (grind-city verdict record re-hashed at merge).
+**Game code merged this session: #8593 — MYST, the shore is a broken line,
+not a cut.** PR #8598, `af2f3cd`. Branch `forge/myst-sea` (fb9b520 laws,
+b44cc20 swash), merged via forge-merge; criticgate SKIP (not a squad slice).
 
 ## What the session did
 
-- **Claimed #8220** — the squad shelf's only claimable item (squadgate
-  fenced lane c to squad:grind-city while the shelf was wet; the director
-  hat was mini's, `begin` refused, slice path per step 1a).
-- **Found the seat's REJECT was about the park, not the verb**: the pair
-  at #8229 compared TWO different parks — the branch rode a park 24 commits
-  stale, so the judge read a trick-rich ride against a flat cruise and
-  blocked on animation/tricks. Fold-merged origin/main (README append
-  conflict kept both sections); **grindcheck ALL GREEN on the merged tree**
-  (main's laws + the slice's eight #8220 laws).
-- **Re-recorded the roster run on ONE park**: same pads, same entry 9.47 m/s
-  — LOCAL bleeds to 7.24 through the hold, the Linker carries to 8.75, and
-  the recorder's sheets burn the speed per frame, so the pair now shows the
-  verb where the judge reads it. Superseded #8229 (closed).
-- **Ran the judge fire myself** (`critic.mjs judge` is documented "as a
-  command a lane runs"; the criticseat kick was held by lane e's live forge
-  session — its PAT cannot tell seat from builder — past my cap): PASS under
-  low strictness, 32 calls, nothing WORSE, board AFTER-better, momentum
-  CAN'T TELL passes with the #8522 note. Merged; live at
-  https://jalfern.com/retrogames/grind-city.
+- **Ladder ran empty**, `idle-kick` answered `KICK Myst 0` (weakest-stage
+  score 0, first flagship with an unowned honest gap — SSX held by lane a,
+  COMET DRIFT HD by building-qa, Emberwood owned). Filed POLISH #8593
+  (README bullet 3, the #8500 diagnosis: Stoneship's sea reads as two waters
+  at a hard straight seam) and claimed it. Slot e is the grind-city squad's
+  critic seat, not a builder; `/tmp/forge/critic-e` absent → normal build.
+- **Attributed the cut by hide test**: added a DEV `__mystTest.hide(width)`
+  hook (the A/B arm #8500 used); hiding the 400-wide terrain field made the
+  seam vanish — every band of the cut is terrain's edge meeting water, and
+  the sea lied twice over (chop crests filmed the pier's dry shelf, deep
+  crests ran over the shore).
+- **Shipped four pure laws + one drawn pass**: `coastBreak` (drawn waterline
+  swings ±0.8 in a 0.8-wide band, zeroed in every flat carve, built from
+  `shoreRhythm` — four incommensurate sines, 4-30 unit wavelengths),
+  `shoreTint` (white → own-family wet stone → deeper water; uniform scale,
+  never an offset — Channelwood's moss holds g over b by 0.04), `shoreSwash`
+  (the sea's own edge moves on the same rhythm; the water moves, not the
+  stone), and dry land stays dry (chop alpha fades over ground; swell capped
+  per-vertex under the pure ground). Foam sampled at step 1.5 / cap 200.
+  `groundHeight` never moves — every pure law keeps its ground truth.
+- **Tuned by eye, twice**: the first break (wide band, long waves) bent the
+  seam but read straight at the pier — a 4px zigzag. The narrow/high-
+  frequency band plus the swash moved the silhouette itself; the quarterdeck
+  coasts then wore a real surf line. Before/after pairs at 1280×720 scale 1.
+- **mystcheck grew a shore section**: break only touches the band (200+
+  seats, 0 out); level beds/seabed/dry views/rooms carry none; on all ten
+  coastal views the pure waterline is one circle while the drawn one breaks
+  into 6+ points and inlets; wet ramp monotone, family hue order kept;
+  swash bounded and banded; source pins for mask/cap/draw/foam-rides-swash.
+  **1171 pass, 0 fail.** Fail-once by hand: `SHORE.amp = 0` → twelve reds,
+  restored green. Lint gates 0 errors, build green.
 
 ## Lessons that cost time
 
-- A rider-stance slice's before/after pair is only valid on ONE build —
-  record both sides after the fold, or the judge compares parks, not verbs.
-- criticseat holds the kick while ANY lane-e session is live (the PAT
-  matches the lane, not the seat procedure); a builder fire is the
-  documented fallback, stated plainly in the PR and the issue.
-- `git worktree remove` unregisters but leaves ignored dirs behind; an 8K
-  orphan dir at forge-worktrees/retrogames-forge-gc-linker remains (sandbox
-  refused the rm; inert, no registration).
+- **Frame scale under-samples geometry**: the vertex grid (4.17 units) ate
+  the first break's zigzag — a law-true bend can still read straight. The
+  silhouette that survives at distance is the water's own edge (`shoreSwash`),
+  not the ground's; move the water, not the stone.
+- **An additive tint floor flips a tight family's hue order** — Channelwood's
+  moss holds g over b by 0.04; scale, never offset.
+- **Exact-zero samples fake ring crossings**: the pure-circle law must step
+  fine and skip `|d| < 1e-6` seats, or fp noise invents crossings.
+- **The prod poll's grep can't see minified names** — verify a deploy by the
+  surviving numeric signature of the new law in the game's chunk (and that
+  the pre-merge code had none). `exposeGame` is DEV-only, so no prod shots.
+- **Piping `npm run dev` through `head` kills the server** when the pipe
+  closes; restart clean before the next shot batch.
 
 ## What's playable now
 
-- GRIND CITY (`/retrogames/grind-city`): the cabinet's sixth rider THE
-  LINKER, "the line never dies" — the manual refuses its own losses (entry
-  toll + hold drag, one factor) and drags a sodium dust wake; trade law
-  holds across all six (pop 1.15 up, land 0.85 down, roll at 1).
+- MYST (`/retrogames/myst`): Stoneship's sea is one water — the coast breaks
+  into points and inlets with a wet-rock tint ramp and a moving surf line;
+  the pier's shelf stays dry; the quarterdeck's islet coasts wear surf.
+  Selenitic's dome skirt keeps its own shape (named in the README, not fixed).
 
 ## Open state / next ladder question
 
-- No waiting-jon questions filed this session. #8465 noted stale via
-  `jonq note` (the fire succeeded; the slice merged; the default is moot).
-- Live parallel lanes at write time: d #8520 (PR #8541 WIP, never merge a
-  WIP PR), e wrapped (#8543 shipped, PR #8585).
-- Grind City polish passes already open (#8476, #8351) — no new filing
-  (duplicates would be wrong; the game is not on Jon's settled list).
+- No waiting-jon questions filed this session.
+- **Polish pass filed: #8603** (QA — MYST: fresh scout; the honest-gaps
+  list emptied with this fix — dome skirt coast, foam slivers at grazing
+  angles, then a cold scout per seat). `feedback`, unclaimed.
+- Live parallel lanes at write time: a #8544 (SSX), d/#8520 Grind City,
+  c wrapped at #8591. Do not touch held titles.
+- Ladder next: rung 6 (flagship/never-dry) again — Myst was the kick; the
+  remaining flagships are held or owned, so expect another KICK line.
 
-DEPTH: lane=c work=#8220 peak=193351 compactions=0
+DEPTH: lane=e work=#8593 peak=216671 compactions=1
 
 ## Wrap
 
-- Prod polled: the GrindCity chunk on www.jalfern.com carries the tag
-  ("the line never dies") — live confirmed. #8220 labels shipped, closed
-  completed by the merge; proof comment on the issue; #8229 closed
-  superseded.
-- STATE rewritten (<150 lines), shift report pushed, depth recorded,
-  statepark park c, devstop on 5181. One ship.
+- Prod polled: bundle `index-e6Z0dj-l.js`, chunk `Myst-CQUmeMKt.js` carries
+  the shore constants (pre-merge code had none) — live confirmed; live URL +
+  DEPTH line commented on #8593; labels swapped to `shipped`; the PR's
+  `Closes` closed the issue.
+- Game merged this session, so STATE.md is committed through the state wrap
+  PR (this file); `statepark park e`, shift report pushed, depth recorded
+  (--lane e --issue 8593), devstop on 5183. One ship.
