@@ -152,16 +152,42 @@ export function drawCrew(ctx, f, t) {
     ctx.globalAlpha = 1
 }
 
-export function drawVictim(ctx, v, _t) {
+// Victim life (#8631 gap 4): the found victim is a person, not a sign. Every
+// victim waves on a phase hashed from its tile, so a crowd never waves in
+// unison; the hand jitters three times per side-swap and the head bobs on a
+// slower, off-beat cycle. Heat in or beside the tile (a read-only look at the
+// sim — nothing here writes) panics the wave: both arms up and a one-pixel
+// hop, so a victim by the flame front reads as frightened, not idle.
+export function drawVictim(ctx, v, _t, sim) {
     if (v.state === 'rescued' || v.state === 'lost' || v.state === 'carried' || v.state === 'hidden') return
     const px = v.x * T; const py = v.y * T
-    const wave = Math.floor(v.wave / 10) % 2
+    const ph = (v.x * 7 + v.y * 11) % 60 // per-victim phase, from the tile
+    const wv = (v.wave + ph) % 60
+    const side = Math.floor(wv / 10) % 2 // which arm is up (the old swap, phase-shifted)
+    const jitter = Math.floor(wv / 3) % 2 // the hand tremble — faster than the swap
+    const bob = Math.floor(wv / 14) % 2 // head bobs off the arm beat
+    let heat = 0
+    if (sim) {
+        const i = v.y * W + v.x
+        const c = sim.cell[i]
+        if (c && c.heat > heat) heat = c.heat
+        if (v.x > 0 && v.x < W - 1 && v.y > 0 && v.y < H - 1) {
+            for (const j of [i - 1, i + 1, i - W, i + W]) {
+                const c2 = sim.cell[j]
+                if (c2 && c2.heat > heat) heat = c2.heat
+            }
+        }
+    }
+    const panic = heat > 30
+    const lift = panic && jitter ? -1 : 0 // the panicked hop
+    const y0 = py + lift
     ctx.fillStyle = '#e8dcc8'
-    ctx.fillRect(px + 4, py + 4, 8, 9)
+    ctx.fillRect(px + 4, y0 + 4, 8, 9)
     ctx.fillStyle = '#b8ac98'
-    ctx.fillRect(px + 5, py + 2, 6, 4) // head, hair
-    ctx.fillStyle = '#ffe66b' // waving arm
-    ctx.fillRect(wave ? px + 11 : px + 2, wave ? py - 1 : py + 1, 3, 5)
+    ctx.fillRect(px + 5, y0 + 2 - bob, 6, 4) // head, hair — bobbing
+    ctx.fillStyle = '#ffe66b' // waving arm(s)
+    ctx.fillRect(side ? px + 11 : px + 2, (side ? y0 - 1 : y0 + 1) - jitter, 3, 5)
+    if (panic) ctx.fillRect(side ? px + 2 : px + 11, y0 - 2 + jitter, 3, 5) // both arms up
 }
 
 // --- fire, water, smoke --------------------------------------------------------
