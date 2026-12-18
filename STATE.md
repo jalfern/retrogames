@@ -1,80 +1,66 @@
 # STATE — lane c (M5 Studio 1), 2026-12-18 forge session
 
-**Game code merged this session: #8476 item 1 — GRIND CITY, the quarry
-ships its benches and its chute.** PR #8580, `c7c519f`. Branch
-`forge/gc-quarry` (one commit, rebased once over main, merged via
-forge-merge; criticgate SKIP — not a squad slice).
+**Game code merged this session: #8220 — GRIND CITY's sixth rider, THE
+LINKER, ships its verb.** PR #8587, `e105f25`. Branch `forge/gc-linker-verb`
+(slice + fold a0b7e34), merged via forge-merge; criticgate PASS
+store-backed at a0b7e34 (grind-city verdict record re-hashed at merge).
 
 ## What the session did
 
-- **Claim chain first**: claimed #8321, released it when lane b merged
-  #8334 mid-claim; #8543 refused by squadgate (lane c is on squad
-  grind-city); #8220 a dead end (gate-blocked PR #8229, QA corpse branch,
-  seat parked). Claimed **#8476** via forge-claim; the director's
-  `begin --game grind-city` was refused (lane mini holds the hat) so the
-  session took the slice path.
-- **Built item 1**: `SHELF3` — two cut terraces flanking the kicker's
-  flight lane (roll-on ramps, flat tops at 0.85 m, a crisp east lip) — and
-  `CHUTE3`, the east-wall debris gully (cut clamped to the wall's own
-  depth above the chute floor; the pit's floor stays deepest). Four new
-  grindcheck laws: field (tops to 1e-9, lip window, lane stays the
-  kicker's, cut exact at z=2 / zero beyond the half-width, merge at x=139,
-  floor scan), carry (zero air ticks across the terrace), pop (launch at
-  the lip, land past it), chute (funnel + speed gain + floor clamp).
-- **Mutant-proven both ways**: halving the bench height reddens three
-  laws, halving the chute cut reddens the field law; both restored and the
-  tree shasum-verified byte-identical to the ALL GREEN run (1475 PASS).
-- **Drive-by, disclosed in the PR**: the #8334 lobby law pinned the
-  pre-quarry subline (NINE CARDS / TWO PARKS); main's index.jsx has carried
-  TEN / THREE since #8472, so main's grindcheck was silently red on that
-  one pin. Pin updated to the shipped string; intent unchanged.
-- **Browser leg**: lobby wears `👑 STAGE 10/10 · THE QUARRY LINE` over the
-  amber basin; the drive drops onto the pit's seat and rolls into the bowl
-  (state read (130, −8.5), y −4.93, v 11.5). A framed shot of both
-  features in one frame is left to item 3's browser leg.
+- **Claimed #8220** — the squad shelf's only claimable item (squadgate
+  fenced lane c to squad:grind-city while the shelf was wet; the director
+  hat was mini's, `begin` refused, slice path per step 1a).
+- **Found the seat's REJECT was about the park, not the verb**: the pair
+  at #8229 compared TWO different parks — the branch rode a park 24 commits
+  stale, so the judge read a trick-rich ride against a flat cruise and
+  blocked on animation/tricks. Fold-merged origin/main (README append
+  conflict kept both sections); **grindcheck ALL GREEN on the merged tree**
+  (main's laws + the slice's eight #8220 laws).
+- **Re-recorded the roster run on ONE park**: same pads, same entry 9.47 m/s
+  — LOCAL bleeds to 7.24 through the hold, the Linker carries to 8.75, and
+  the recorder's sheets burn the speed per frame, so the pair now shows the
+  verb where the judge reads it. Superseded #8229 (closed).
+- **Ran the judge fire myself** (`critic.mjs judge` is documented "as a
+  command a lane runs"; the criticseat kick was held by lane e's live forge
+  session — its PAT cannot tell seat from builder — past my cap): PASS under
+  low strictness, 32 calls, nothing WORSE, board AFTER-better, momentum
+  CAN'T TELL passes with the #8522 note. Merged; live at
+  https://jalfern.com/retrogames/grind-city.
 
 ## Lessons that cost time
 
-- **Symbolic pins can't catch a feature that vanishes with its constant.**
-  The mutant that proves a law must break the field math (`h += SHELF3.h *
-  bench * band(...)`) — not the constant the law reads symbolically.
-- **grindcheck FAIL lines carry no diagnostics.** Evaluate each sub-pin of
-  a failing law as its own node expression; my merge pin had the
-  comparison inverted (wall below floor IS the merge condition) and only
-  per-pin evaluation found it.
-- **There is no wide park camera.** Orbit is replay-mode only at a 4.8 m
-  radius; blind browser camera iteration burned time. Read placement
-  through `__grindTest.state()` rendered into a DOM strip instead of
-  guessing from pixels.
-- **A squash merge onto a diverged branch can leave a stale source pin on
-  main**, and `main-ok`'s "nightly success" can be a one-minute targeted
-  dispatch — advisory reds surface only at the next full nightly.
+- A rider-stance slice's before/after pair is only valid on ONE build —
+  record both sides after the fold, or the judge compares parks, not verbs.
+- criticseat holds the kick while ANY lane-e session is live (the PAT
+  matches the lane, not the seat procedure); a builder fire is the
+  documented fallback, stated plainly in the PR and the issue.
+- `git worktree remove` unregisters but leaves ignored dirs behind; an 8K
+  orphan dir at forge-worktrees/retrogames-forge-gc-linker remains (sandbox
+  refused the rm; inert, no registration).
 
 ## What's playable now
 
-- GRIND CITY (`/retrogames/grind-city`): THE QUARRY's west strip carries
-  two rideable benches flanking the kicker's flight lane and the east wall
-  carries the debris chute; the basin no longer reads empty between the
-  rim and the tram corridor.
+- GRIND CITY (`/retrogames/grind-city`): the cabinet's sixth rider THE
+  LINKER, "the line never dies" — the manual refuses its own losses (entry
+  toll + hold drag, one factor) and drags a sodium dust wake; trade law
+  holds across all six (pop 1.15 up, land 0.85 down, roll at 1).
 
 ## Open state / next ladder question
 
-- #8476 items 3 (rail-grab browser leg) and 4 (quarry props — mini's live
-  PR #8524 owns art.js) remain for the next squad lane; `building` label
-  removed, issue stays open.
-- Live parallel lanes untouched: d #8520 (PR #8541 draft), mini #8519
-  (PR #8524 draft).
-- jonq AWAITING, never waited on: #8569, #8565 (lane d), #8465 (deadline
-  2026-12-19T19:45Z, default = LINKER stays parked).
-- Games with open building issues not to touch: #8520+#8519 Grind City,
-  #7419, #8531, #8500, #8499, #8425, #8358, #8242, #8127.
+- No waiting-jon questions filed this session. #8465 noted stale via
+  `jonq note` (the fire succeeded; the slice merged; the default is moot).
+- Live parallel lanes at write time: d #8520 (PR #8541 WIP, never merge a
+  WIP PR), e wrapped (#8543 shipped, PR #8585).
+- Grind City polish passes already open (#8476, #8351) — no new filing
+  (duplicates would be wrong; the game is not on Jon's settled list).
 
-DEPTH: lane=c work=#8476 peak=217585 compactions=1
+DEPTH: lane=c work=#8220 peak=193351 compactions=0
 
 ## Wrap
 
-- Prod polled after merge; #8476 labels cleaned (building removed — items
-  remain, issue open) and the ship line commented on the issue.
-- STATE rewritten (<150 lines), shift report pushed, depth recorded
-  (--lane c --issue 8476 --game "Grind City"), statepark park c, devstop.
-  One ship.
+- Prod polled: the GrindCity chunk on www.jalfern.com carries the tag
+  ("the line never dies") — live confirmed. #8220 labels shipped, closed
+  completed by the merge; proof comment on the issue; #8229 closed
+  superseded.
+- STATE rewritten (<150 lines), shift report pushed, depth recorded,
+  statepark park c, devstop on 5181. One ship.

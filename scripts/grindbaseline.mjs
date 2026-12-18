@@ -83,6 +83,19 @@ const RUNS = [
     // trench, 1.5 m west of the bowl. The mark window seats the frames ON the
     // detour: 1535 rides the steel, 1565 the hop's flight, 1625 the flip's.
     { id: 'bar', feature: 'the bar detour — ride, chosen hop, grace walk-out, ollie flip', seed: 7, stream: 'v12', ticks: 2200, markFrom: 1505 },
+    // #8220 — the roster's sixth ride, re-cut by Jon's #8248-C answer: THE
+    // LINKER's verb is the CARRY — the manual refuses its own losses (the
+    // entry toll and the hold's carve/roll drag, one factor). The pads are
+    // the ladder run's own verified geometry (ollie @200, land @256, the
+    // press @256 one tick inside the grace) with the hold cut to the
+    // Linker's 720 cap: the spin climbs to Manual720 @390, the rung pays CAP
+    // on the release @391, a 17-tick ride-out ends on the plaza flat (the
+    // full 5 s hold rides straight into the bowl's transition — measured,
+    // dirty). The trace's speed column IS the carry: the Linker holds ~8.5
+    // through the hold where the standard rider bleeds to ~6.8 (measured,
+    // same pads). ?rider=linker seats the rig on the harness reset
+    // (index.jsx's boot).
+    { id: 'roster', feature: 'THE LINKER carries the manual — the roster\'s sixth rider\'s own verb', seed: 7, stream: 'carry', ticks: 408, markFrom: 78, rider: 'linker' },
 ]
 
 const runMarks = (run) => Array.from({ length: 12 }, (_, i) => run.markFrom + i * 30)
@@ -99,7 +112,7 @@ const DRIVE = ({ seed, ticks, marks, pat, chars }) => {
         return { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }
     }
     const frames = [], ticksAt = [], hashes = [], trace = [], heldStable = []
-    const seen = { grind: 0, air: 0, flip: 0, airTicks: 0, maxSpeed: 0, dist: 0, slope: 0, stage: 0, manualTicks: 0, deepManual: 0 }
+    const seen = { grind: 0, air: 0, flip: 0, airTicks: 0, maxSpeed: 0, dist: 0, slope: 0, stage: 0, manualTicks: 0, deepManual: 0, railLine: 0 }
     let px = null, pz = null, t = 0
     const sample = () => {
         const s = g.state()
@@ -110,6 +123,7 @@ const DRIVE = ({ seed, ticks, marks, pat, chars }) => {
         if (typeof s.stage === 'number') seen.stage = s.stage   // #7814: the run's rung, measured — the east leg asserts it rode EAST
         if (s.manualHold) seen.manualTicks++   // #8097: the held climb — the ladder run's own counter
         if (s.manualName) { const mm = /MANUAL (\d+)/.exec(s.manualName); if (mm) seen.deepManual = Math.max(seen.deepManual, +mm[1]) }   // the deepest rung the chip showed (numeric — lexicographic would call 1080 < 720)
+        if (s.lineN > seen.railLine) seen.railLine = s.lineN   // #8220: the deepest rail line the run linked — the Linker run's own counter (additive; every run reports it)
         if (s.speed > seen.maxSpeed) seen.maxSpeed = s.speed
         if (px !== null) seen.dist += Math.hypot(s.x - px, s.z - pz)
         px = s.x; pz = s.z

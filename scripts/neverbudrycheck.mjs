@@ -352,13 +352,14 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
 {
     // #8546 acceptance on the real README: the five scout-round subsections
     // are visible, every shipped bullet declines (CLOSED by #N / DISCLAIMER),
-    // and the two open round-3 bullets — #8544's snowflake multipliers and
-    // #8543's instructor card — are the ONLY gaps the picker sees for SSX.
+    // and the open round-3 bullets are the ONLY gaps the picker sees for SSX.
+    // #8543 shipped (PR #8585): its instructor-card bullet closes and
+    // declines, leaving #8544's snowflake multipliers as the one open bullet.
     const gaps = parseGaps(read('src/games/SSX/README.md'))
-    ok(gaps.length === 2
+    ok(gaps.length === 1
         && gaps.some((g) => /snowflake multipliers/.test(g))
-        && gaps.some((g) => /instructor card covers the course banner/.test(g)),
-        '#8546: parseGaps(SSX) === the two open round-3 bullets — shipped scout bullets decline')
+        && !gaps.some((g) => /instructor card covers the course banner/.test(g)),
+        '#8546: parseGaps(SSX) === the one open round-3 bullet — the shipped #8543 card declines')
 }
 {
     const md = read('src/games/Adventure/README.md')

@@ -707,12 +707,17 @@ docs/ART.md bar
   multiplier layer is what made a Showoff run a chain, not a grind — ours is
   90 s of flat trick points against `showoffTarget`, so the air has nothing
   to aim for and a clean chain pays the same as the first one.
-- **Phone landscape: the instructor card covers the course banner and the
-  SCORE + mode chips.** At 844×390 the coach card is wider than the corridor
-  between the HUD corners and paints over `WARMUP · CLASSIC SIDE · <COURSE>`,
-  the SCORE chip and the mode chip at once — mid-run the player reads the
-  lesson and loses the clock-side furniture (seen on the warmup leg,
-  landscape). Portrait clears it (the card sits under the banner stack).
+- **CLOSED (#8543, scout round 3, forge slot c 2026-12-17; shipped
+  f74c8b3 / PR #8585):** the instructor card covered the course banner and
+  the SCORE + mode chips. At 844×390 the coach card is wider than the
+  corridor between the HUD corners and paints over
+  `WARMUP · CLASSIC SIDE · <COURSE>`, the SCORE chip and the mode chip at
+  once — mid-run the player reads the lesson and loses the clock-side
+  furniture (seen on the warmup leg, landscape). Portrait clears it (the
+  card sits under the banner stack). The compact card now anchors under the
+  whole top stack (11rem, roomy floor 340px so toolbar-short arms keep the
+  old slot where the WATCH pill rides into the band); `padfitcheck`'s #8543
+  leg polls the visible card and asserts it clears every chip.
 
 ### Scout #7294 round 2 (forge slot d, 2026-12-16) — played session: attract,
 desktop legs (race, air trick, showoff, finish interlude), phone portrait

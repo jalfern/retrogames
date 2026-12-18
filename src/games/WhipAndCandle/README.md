@@ -266,6 +266,25 @@ not from its siblings:
   `drawFigure` behind new `wind` / `charge` parameters that default to 0, so
   the emerge and unveil paths draw exactly what they drew before.
 
+### Stage-12 addendum — the Vigil Hall's own stone (#8127, revises the page, reason: the sameness pass)
+
+- **A fifth masonry.** The sameness pass (docs/ART.md Rule 3) had given the
+  throne its drafted ashlar (stage 6) and the clock and corridor their washes,
+  but the Vigil Hall still wore the Gate Hall's brick under a cold wash — and
+  the two halls are the pair the keeper walks back-to-back through the
+  descent, the one comparison the player always makes. The Vigil now cuts its
+  own stone: tall narrow gothic panels, vertical joints running the full
+  course, every fourth column a lighter quoin strip (the long-and-short
+  rhythm of a watch-hall wall cut for height, not width), cooler and deeper
+  in the joint than the Gate's warm small brick.
+- **Moon, not fire, is this hall's light.** The Gate Hall answers with torch
+  pools; the Vigil answers with two pale moon shafts falling from its windows
+  to the gallery shelf and pooling on the shelf's lip — the keep keeps watch
+  by moon. The shafts are light over the hall's own cold wash, no new accent:
+  the accent law is untouched.
+- **Draw-only.** No rule, control, difficulty or hash moves; the gallery,
+  stair strip, door and candles draw exactly as before.
+
 ## Engine notes
 
 - **256×240**, drawn at the original's resolution with
