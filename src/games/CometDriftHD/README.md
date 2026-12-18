@@ -583,6 +583,45 @@ brain gate). See the GP README for the full seat design and mutant history.
   readout seats both pops off the row stack (`skyBase` = the row stack's
   foot), and a source pin keeps `Math.round(TOP + 44 * u)` from coming
   back.
+- **CLOSED (#8542, scout slot a 2026-12-17; shipped with this
+  record's PR):** a spin against the wall threw the chase camera
+  outside the terrain ring — the kart pinned to a wall and spun, the
+  trail camera lagged the rotation and swung around the berm, and for
+  ~1–2 s the frame showed no kart and no road (deterministic repro:
+  pin against the wall, `forceSpin()`, burst shots — kart + road
+  fully out of frame; an organic 40 s run hit the same pose without
+  any test hook). The near-camera law (#8285) only iterates
+  `propsGroup`, so nothing culls the wall meshes (`M.wallL`/`M.wallR`
+  with `strataMat`, index.jsx ~474) the camera can end up inside of.
+  Fixed sim-side: `updateCamera` clamps the camera's lateral to a 20px
+  skirt outside `wallLatAt` (CometDrift/track.js:660) and rebuilds on
+  the track normal — lateral only, so normal driving (|lat| never
+  nears the band) is the identity, and the legitimate just-outside-
+  band geometry survives: the #8285 run-off escape and its cull seat
+  (12.7px out, eye lifted over the wall top) are untouched. Measured:
+  the spin's swing reads 103.8px out unclamped, pinned to the skirt
+  (worst 20.3px) clamped. Gates: source pins, the #8285 seat pair
+  (pose unchanged, cull reach held), a live spin gate (the eye never
+  rides past the skirt while the camera provably swings, 98px/frame
+  worst) + `--mutate-cwall` proven red (561/2 — pin + live gate read
+  271.1px with the law dead) then restored.
+- **OPEN — dead dust renders as black dots** (scout slot a
+  2026-12-17): `dust.points.material.blending = NormalBlending`
+  (index.jsx ~726) but `makePool.step()` only zeroes a dead
+  particle's colour — its position stays, so dead dust draws as black
+  specks over the course (a lingering black puff cluster in the
+  repro frames). The additive sparks mask the same bug; the dust
+  toggle exposes it. Not filed — the bullet is the record (house
+  practice: only built gaps get issues).
+- **OPEN — rival events go silent** (scout slot a 2026-12-17): the
+  audio sink only reacts to `ev.who === 'COMET'` (index.jsx
+  ~901–916), so rival boosts and rival gold releases never chirp.
+  (#8535's sky-band readout named the chain hunt VISUALLY; this is
+  the audio sink, still player-only.) The 2D twin renders world-
+  anchored pops and a quieter distant release sweep (CometDrift/
+  index.jsx ~332–345, ~949–989); the HD twin has neither, so
+  out-of-sight pack racing is silent. Not filed — the bullet is the
+  record.
 
 ## Attract course selector (#794)
 
