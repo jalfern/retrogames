@@ -9,6 +9,7 @@ import {
     W, H, GROUND_Y, WALL_L, WALL_R, PLAT, SKEL_HP, KNIGHT_HP, LIVES,
     GALLERY, STAIR_BASE_X, STAIR_TOP_X, stairLine, DESCENT_TICKS, THROW_TICKS,
     NICHE, STOP_NICHE, BOSS_EXPOSED, CLOCK_TICKS, BOSS_WINDUP, BOSS_DASH_WINDUP,
+    BOSS_CONVERGE, BOSS_RISE, BOSS_DEMON_WINDUP, BOSS_HP_DEMON,
     BONE_DOOR_X, CORRIDOR_PILLAR_XS,
 } from './sim.js'
 
@@ -69,6 +70,14 @@ const CROWN_D = '#a87830'    // crown in shadow — the guarded crown
 const LIGHT = '#f8ecd0'      // the emerge column: the pale light that hardens
 const SHAFT = '#fff8e6'      // the unfold's core — the same pale light, near-white at its heart
 const ASH = '#6a6470'        // what the king is when he crumbles
+// the demon beneath the crown (#8629, stage 1): the king's vessel is spent —
+// what rises wears the robe's ash deeper, horned and crown-fused, and the
+// curse's violet is gone from him: the flame is his light now (the look
+// page's flame law — the torch's own family, FLAME_A/B/C above).
+const DEMON = '#2a2038'      // the demon's body — the robe's ash, deeper still
+const DEMON_D = '#161020'    // the demon's shadow folds / the hem's tatters
+const DEMON_L = '#3c3052'    // the demon's front highlight — the one sconce it catches
+const HORN = '#181226'       // the horns — darker than the robe's shadow
 
 // the item economy (#8127 stage 3): the keep's own gold — deeper and more
 // struck than spent time's sand, the coin's home color in every hall. The
@@ -1377,22 +1386,34 @@ function drawSovereign(g, b, tick) {
     const px = (x, y, w, h, c) => { g.fillStyle = flash ? '#f8f8f8' : c; g.fillRect(x, y, w, h) }
     const bare = BOSS_EXPOSED.has(b.state)
     const king = b.phase === 2
+    const demon = b.phase === 3
     const sway = b.state === 'stalk' ? (Math.floor(b.anim / 10) % 2) : 0
 
     if (b.state === 'dead') {
         // the crumble: the king comes apart into ash over BOSS_DEAD ticks,
-        // and the crown outlives him — gold on the pile, under the wash
+        // and the crown outlives him — gold on the pile, under the wash.
+        // The demon crumbles the same way (#8629): bone where the king had
+        // bone, the robe's deeper ash where he had robe — and a few flame
+        // embers ride his ash, because fire was his light.
         const kk = Math.min(1, b.deadT / 60)
         g.globalAlpha = Math.max(0, 1 - kk * 0.85)
         const fall = Math.round(kk * 22)
-        px(-8, -24 + fall, 6, 10 - Math.round(kk * 6), ROBE)
-        px(2 + Math.round(kk * 3), -20 + fall, 6, 8, ROBE_D)
-        px(-3, -30 + Math.round(kk * 16), 7, 7, king ? BONE : ROBE_D)
+        px(-8, -24 + fall, 6, 10 - Math.round(kk * 6), demon ? DEMON : ROBE)
+        px(2 + Math.round(kk * 3), -20 + fall, 6, 8, demon ? DEMON_D : ROBE_D)
+        px(-3, -30 + Math.round(kk * 16), 7, 7, (king || demon) ? BONE : ROBE_D)
         g.fillStyle = ASH
         for (let i = 0; i < 7; i++) {
             const ax = -9 + ((i * 37 + b.deadT * 3) % 19)
             const ay = -6 + ((i * 23 + b.deadT * 5) % 14) - Math.round(kk * 10)
             g.fillRect(ax, ay, 2, 2)
+        }
+        if (demon) {
+            for (let i = 0; i < 4; i++) {
+                const seed = i * 61 + b.deadT * 2
+                g.globalAlpha = Math.max(0, 0.8 - kk)
+                g.fillStyle = i % 2 ? FLAME_B : FLAME_C
+                g.fillRect(-8 + ((seed * 3) % 17), -8 + ((seed * 7) % 15) - Math.round(kk * 12), 2, 2)
+            }
         }
         g.globalAlpha = 1
         if (kk >= 0.8) {                       // the pile that remains, and the crown
@@ -1403,6 +1424,91 @@ function drawSovereign(g, b, tick) {
             px(-3, -8, 7, 3, CROWN_D)
             px(-2, -9, 2, 2, CROWN)
         }
+        g.restore()
+        return
+    }
+
+    // ── the demon beneath the crown (#8629): its own cycle, drawn apart ──
+    // The pale light was the king's; the demon brings the dark and the
+    // fire. No shaft of light, no hood, no guarded crown — the crown is
+    // fused between the horns and it never dims, because there is no weak
+    // point left to guard.
+    if (demon) {
+        if (b.state === 'vanish') {
+            // the fold-away: the demon sinks into his own shadow — the flame
+            // guttering out with him, the alcove's dark closing back over
+            const kk = b.stateT / 18
+            g.globalAlpha = Math.max(0, 0.9 - kk)
+            g.translate(0, Math.round(kk * 8))
+            drawDemon(g, px, 0, 0, tick)
+            g.globalAlpha = 1
+            g.restore()
+            return
+        }
+        if (b.state === 'emerge') {
+            // materialising in his own flame — the column is fire now: the
+            // figure rises through it over the grace beats
+            const kk = Math.min(1, b.stateT / 8)
+            flameColumn(g, 0.5 + 0.5 * kk, tick)
+            g.globalAlpha = kk
+            const rise = Math.round((1 - kk) * 6)
+            g.translate(0, rise)
+            drawDemon(g, px, 0, sway, tick)
+            g.globalAlpha = 1
+            g.restore()
+            return
+        }
+        // the stalk, the recover, the volley's gather — the charge is flame's
+        // own color at the leading hand, growing with the windup
+        let charge = 0
+        if (b.state === 'windup') charge = b.stateT / BOSS_DEMON_WINDUP
+        drawDemon(g, px, leanOf(b.state), sway, tick, charge)
+        g.restore()
+        return
+    }
+
+    // ── the held breath between forms (#8629): the converge and the rise ──
+    if (b.state === 'converge') {
+        // the win wash interrupted: the pale light gutters out as the curse
+        // gathers — violet embers falling INWARD to the crown's ash, the
+        // king's figure thinning into the gathering. The room holds its
+        // breath; the keeper watches the curse make something of itself.
+        const kk = Math.min(1, b.stateT / BOSS_CONVERGE)
+        shaftOfLight(g, Math.max(0, 0.8 - kk * 1.4), tick)
+        g.save()
+        g.globalAlpha = Math.max(0, 0.8 - kk)
+        drawFigure(g, px, false, true, 0, 0, tick)
+        g.restore()
+        const n = 14
+        for (let i = 0; i < n; i++) {
+            const seed = i * 47
+            const ang = (seed / n) * Math.PI * 2 + kk * 2.2
+            const rad = (1 - kk) * (14 + (seed % 9))
+            const ex = Math.round(Math.cos(ang) * rad)
+            const ey = Math.round(-18 + Math.sin(ang) * rad * 0.6)
+            g.globalAlpha = 0.5 + 0.4 * kk
+            g.fillStyle = i % 3 === 0 ? CURSE_D : CURSE
+            g.fillRect(ex, ey, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1)
+        }
+        // the crown's ash: a pale-gold point at the heart of the gathering
+        g.globalAlpha = 0.3 + kk * 0.7
+        g.fillStyle = CROWN
+        g.fillRect(-2, -20, 4, 3)
+        g.globalAlpha = 1
+        g.restore()
+        return
+    }
+    if (b.state === 'rise') {
+        // the true form rises — the column is fire now (the pale light was
+        // the king's): flame bands from the alcove's apex to the floor, the
+        // demon rising through them, the fused crown catching the light last
+        const kk = Math.min(1, b.stateT / BOSS_RISE)
+        flameColumn(g, 0.4 + 0.6 * kk, tick)
+        g.globalAlpha = Math.min(1, kk * 1.4)
+        const rise = Math.round((1 - kk) * 10)
+        g.translate(0, rise)
+        drawDemon(g, px, 0, 0, tick, kk * 0.5)
+        g.globalAlpha = 1
         g.restore()
         return
     }
@@ -1586,10 +1692,113 @@ function drawFigure(g, px, bare, king, lean, sway, tick, wind = 0, charge = 0) {
     }
 }
 
+// the demon beneath the crown (#8629): the king's vessel is spent — what
+// rises is broader, horned, crown-fused; bone-white face, sockets lit with
+// fire's own orange, the curse's violet gone from him (the flame is his
+// light now). ~42px tall, feet at the origin, facing via the caller's
+// transform. `charge` (0..1) gathers the volley's flame at the leading
+// hand, in the look page's flame family — never the curse's violet.
+function drawDemon(g, px, lean, sway, tick, charge = 0) {
+    const hem = sway ? 1 : 0
+    const lx = lean
+    // the body: broad-shouldered, A-line to the floor, tattered hem
+    px(-10 - hem, -6, 20 + hem * 2, 6, DEMON_D)             // hem
+    px(-10, -2, 4, 2, DEMON); px(-4, -1, 5, 1, DEMON)       // the tatters
+    px(3, -2, 4, 2, DEMON); px(7, -1, 3, 1, DEMON)
+    px(-8 + lx, -26, 16, 20, DEMON)                         // torso
+    px(-8 + lx, -26, 4, 20, DEMON_D)                        // back shadow
+    px(6 + lx, -26, 2, 20, DEMON_L)                         // front highlight
+    px(-9 + lx, -28, 18, 3, DEMON)                          // shoulders (broad)
+    // the flame's underglow at the hem — his light, orange now
+    g.globalAlpha = 0.5
+    px(-9, -1, 18, 1, FLAME_C)
+    g.globalAlpha = 1
+    // sleeves: trailing, the arms heavy
+    px(-11 + lx, -25, 3, 10, DEMON_D)
+    px(8 + lx, -25, 3, 10, DEMON_D)
+    // the head: horned, bone-white, sockets lit with fire
+    px(-5 + lx, -36, 10, 8, HORN)                           // the skull's dark
+    px(-4 + lx, -35, 8, 6, BONE)                            // the bone face
+    px(-3 + lx, -33, 2, 2, FLAME_C)                         // the sockets' fire
+    px(1 + lx, -33, 2, 2, FLAME_C)
+    px(-3 + lx, -33, 1, 1, FLAME_A)
+    px(2 + lx, -33, 1, 1, FLAME_A)
+    px(-3 + lx, -29, 6, 1, BONE_D)                          // the jaw's shadow
+    // the horns: curved up from the skull, darker than the robe's shadow
+    px(-7 + lx, -40, 2, 5, HORN)
+    px(-8 + lx, -42, 2, 3, HORN)
+    px(5 + lx, -40, 2, 5, HORN)
+    px(6 + lx, -42, 2, 3, HORN)
+    // the crown, fused between the horns — pale gold, and it never dims:
+    // there is no hood left to hide it, and no weak point left to guard
+    px(-4 + lx, -38, 8, 2, CROWN)
+    px(-4 + lx, -40, 2, 2, CROWN)
+    px(-1 + lx, -41, 2, 3, CROWN)
+    px(2 + lx, -40, 2, 2, CROWN)
+    // the charge gathers in flame at the leading hand — orange, not violet;
+    // the white-hot heart reads before the volley leaves (#8127 rule 2's
+    // law, the demon's own color)
+    if (charge > 0) {
+        const cr = Math.round(3 + charge * 8)
+        const cx = 9, cy = -20
+        g.globalAlpha = 0.18 + charge * 0.35
+        g.fillStyle = FLAME_B
+        g.fillRect(cx - Math.floor(cr / 2), cy - Math.floor(cr / 2), cr, cr)
+        g.globalAlpha = 0.4 + charge * 0.5
+        g.fillStyle = FLAME_C
+        g.fillRect(cx - 2, cy - 2, 4, 4)
+        g.fillStyle = FLAME_A
+        g.fillRect(cx - 1, cy - 1, 2, 2)
+        g.globalAlpha = 1
+    }
+}
+
+// the rise's column — flame, not the king's pale light: the same stepped
+// bands from the alcove's apex (y≈-134 local) to the floor, in the look
+// page's flame family, with a white-hot core and a pool laid on the
+// throne's base. `lit` 0..1 is how fully the fire burns.
+function flameColumn(g, lit, tick) {
+    const base = (0.3 + 0.4 * Math.min(1, lit) + 0.06 * Math.sin(tick * 0.7))
+    for (let i = 0; i < 8; i++) {
+        const y = -134 + i * 17
+        const hw = Math.round(4 + i * 1.6)
+        g.fillStyle = i % 2 ? FLAME_B : FLAME_C
+        g.globalAlpha = Math.max(0, (base - i * 0.015) * 0.45)
+        g.fillRect(-hw, y, hw * 2, 17)
+        g.fillStyle = FLAME_A
+        g.globalAlpha = Math.max(0, (base - i * 0.015) * 0.25)
+        g.fillRect(-(hw - 3), y, (hw - 3) * 2, 17)
+    }
+    // the core: white-hot at the heart of the fire
+    g.fillStyle = FLAME_A
+    g.globalAlpha = Math.min(0.9, base)
+    g.fillRect(-3, -130, 6, 96)
+    // the pool: fire laid on the throne's stepped base and the stones around it
+    g.fillStyle = FLAME_B
+    g.globalAlpha = Math.min(0.8, base * 0.9)
+    g.fillRect(-22, -6, 44, 6)
+    g.globalAlpha = 1
+}
+
 // the Sovereign's curse bolts: flat violet shards at the keeper's height —
-// the glow, the body, the hot center; the hitbox is the body (±4, ±3)
+// the glow, the body, the hot center; the hitbox is the body (±4, ±3).
+// The demon's flame (#8629) rides the same list and the same box, in
+// fire's own colors — the glow, the body, the white-hot heart.
 function drawBolts(g, gs) {
     for (const bo of gs.bolts) {
+        if (bo.flame) {
+            g.globalAlpha = 0.22
+            g.fillStyle = FLAME_B
+            g.fillRect(bo.x - 6, bo.y - 5, 12, 10)
+            g.globalAlpha = 1
+            g.fillStyle = FLAME_C
+            g.fillRect(bo.x - 4, bo.y - 3, 8, 6)
+            g.fillStyle = FLAME_B
+            g.fillRect(bo.x - 4, bo.y - 1, 8, 2)
+            g.fillStyle = FLAME_A
+            g.fillRect(bo.x - 1, bo.y - 2, 3, 3)
+            continue
+        }
         g.globalAlpha = 0.22
         g.fillStyle = CURSE
         g.fillRect(bo.x - 6, bo.y - 5, 12, 10)
@@ -2587,12 +2796,16 @@ export function paintHud(ctx, gs, topScore, payT = 0) {
     if (gs.room === 2) {
         const b = gs.boss
         if (b.state !== 'dead') {
-            // the Sovereign: veil-crown violet, king-crown gold — the name
-            // left of the pips (5 * 7 + gap), never under them
-            text5(ctx, 'ASHEN SOVEREIGN', 120, 11, '#8888a8', 1)
-            const max = b.phase === 2 ? 5 : 3
+            // the Sovereign: veil-crown violet, king-crown gold, the demon's
+            // pips in fire (#8629) — the name left of the pips, never under
+            // them; the demon's seven pips reach further left, so the name
+            // steps left with them
+            text5(ctx, 'ASHEN SOVEREIGN', b.phase === 3 ? 100 : 120, 11, '#8888a8', 1)
+            const max = b.phase === 3 ? BOSS_HP_DEMON : b.phase === 2 ? 5 : 3
             for (let i = 0; i < max; i++) {
-                ctx.fillStyle = i < b.hp ? (b.phase === 2 ? CROWN : CURSE) : '#3a3448'
+                ctx.fillStyle = i < b.hp
+                    ? (b.phase === 3 ? FLAME_C : b.phase === 2 ? CROWN : CURSE)
+                    : '#3a3448'
                 ctx.fillRect(252 - (i + 1) * 7, 12, 4, 4)
             }
         }

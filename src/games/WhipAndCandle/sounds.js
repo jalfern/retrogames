@@ -377,6 +377,26 @@ export const SFX = {
         { k: 'tone', f: 1046, d: 0.12, w: 'square', v: 0.06 },
         { k: 'tone', f: 1568, d: 0.2, w: 'square', v: 0.06 },
     ],
+    // the win wash interrupted (#8629): the curse's sigh INVERTING — a
+    // falling sweep under a rising tension, the dispersal that never comes
+    converge: [
+        { k: 'sweep', f0: 900, f1: 160, d: 0.35, w: 'sawtooth', v: 0.06 },
+        { k: 'noise', d: 0.2, v: 0.04 },
+        { k: 'tone', f: 220, d: 0.3, w: 'triangle', v: 0.05 },
+    ],
+    // the demon beneath the crown rises: heavier than the veil's sigh, fire
+    // under it — a rising roar with the room's low body beneath
+    risen: [
+        { k: 'sweep', f0: 120, f1: 640, d: 0.5, w: 'sawtooth', v: 0.08 },
+        { k: 'noise', d: 0.25, v: 0.07 },
+        { k: 'tone', f: 96, d: 0.35, w: 'square', v: 0.08 },
+        { k: 'tone', f: 196, d: 0.2, w: 'triangle', v: 0.05 },
+    ],
+    // the demon's flame leaves: the bolt's zip, rougher — fire's own voice
+    firebolt: [
+        { k: 'sweep', f0: 1100, f1: 340, d: 0.1, w: 'sawtooth', v: 0.06 },
+        { k: 'noise', d: 0.05, v: 0.05 },
+    ],
     // the king crumbles: the whole room settling into dust
     bosscrumble: [
         { k: 'noise', d: 0.3, v: 0.1 },

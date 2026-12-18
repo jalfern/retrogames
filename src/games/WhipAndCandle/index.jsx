@@ -115,7 +115,8 @@ const WhipAndCandleGame = () => {
         // state transition the shell reads — vanish→emerge is the fold-away's
         // arrival in the next column of the table, dash→recover2 the charge's
         // end against the wall or its own ticks, unveil→stalk the bare king's
-        // rise into phase two. Each lands with weight: a shake, a thud, a
+        // rise into phase two, rise→stalk the demon's rise into the third
+        // form (#8629). Each lands with weight: a shake, a thud, a
         // kick in the pad. The crumble's dust rides the deadT the sim already
         // counts: ash drifts off the failing body every fourth tick, and the
         // pile's forming (kk 0.8, deadT 48) pays a settling puff low and
@@ -125,7 +126,8 @@ const WhipAndCandleGame = () => {
             if (b.state !== bossPrev) {
                 if ((bossPrev === 'vanish' && b.state === 'emerge') ||
                     (bossPrev === 'dash' && b.state === 'recover2') ||
-                    (bossPrev === 'unveil' && b.state === 'stalk')) {
+                    (bossPrev === 'unveil' && b.state === 'stalk') ||
+                    (bossPrev === 'rise' && b.state === 'stalk')) {
                     shake = 7
                     rumble(200, 1)
                     playSfx('bossland')
@@ -366,6 +368,31 @@ const WhipAndCandleGame = () => {
                     rumble(300, 1)
                     say('THE VEIL BURNS AWAY', '#a058e0')
                     if (audible) playSfx('unveil')
+                } else if (e.t === 'converge') {
+                    // the win wash interrupted (#8629): the curse does not
+                    // disperse — it gathers on the crown's ash, violet falling
+                    // inward while the room's gold gutters out
+                    burst(s.boss.x, s.boss.y - 20, '#a058e0', 16)
+                    burst(s.boss.x, s.boss.y - 28, '#5828a0', 8)
+                    shake = 8
+                    flash = 4
+                    rumble(400, 0.6)
+                    say('THE CURSE CONVERGES', '#a058e0')
+                    if (audible) playSfx('converge')
+                } else if (e.t === 'risen') {
+                    // the demon beneath the crown rises — fire, not the pale
+                    // light; the throne room's own dark answers
+                    burst(s.boss.x, s.boss.y - 24, '#f85800', 18)
+                    burst(s.boss.x, s.boss.y - 12, '#f8a800', 12)
+                    burst(s.boss.x, s.boss.y - 36, '#f8d800', 8)
+                    shake = 14
+                    flash = 8
+                    rumble(600, 1)
+                    say('THE DEMON BENEATH THE CROWN', '#f85800')
+                    if (audible) playSfx('risen')
+                } else if (e.t === 'firebolt') {
+                    // the demon's flame leaves — faster than the curse's zip
+                    if (audible) playSfx('firebolt')
                 } else if (e.t === 'bosscrumble') {
                     // the king comes apart — bone, gold and ash
                     burst(s.boss.x, s.boss.y - 16, '#e8e0c8', 16)
