@@ -494,6 +494,35 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
     its death; the un-engaged-death signature had gone inert the same way).
     CI's touched-game mutant legs (#6193) would have red on the survivors;
     with the strengthened pins **24/24** die. bobcheck **PASS 135**.
+    **Stage 11 broke L25's clock** (#8635) — the wall stage 10 named, and the
+    five byte-identical **blubba@11317t** deaths were a posture hold that
+    outlived its own proof. The 5b floater posture (#7607 stage 8) prices
+    commit geometry over a 900-tick window from its scan's levelT, but the
+    cache was keyed `{level, roster}` alone: when the last pulppul's x-center
+    drifted (measured 186 → 59 in 600t — `scripts/probe-bb-l25-rescan.mjs`
+    walks the whole stall), the scanned column's promise died with the phase.
+    At t=4200 the cells were r8[7-10] and the pilot stood pc=9 — the trap at
+    4317t was the promise true — but by 4800 only r8[4-8] remained and the
+    frozen cache kept selling the expired c9. The hold's tolerance compounded
+    it: `|Δc| ≤ 1` read the neighbour c8 as "on posture", stranding the pilot
+    at x=151.1 — 15 px from the only committing column, where the px-tight
+    trap window never opened on the live pilot. It held ~6900t; Blubba
+    arrived at lingerT 8400 and collected (the door never opened: roster
+    7/8). The shipped law: **the posture expires with the window it proved**
+    (re-scan at `levelT - scannedAt ≥ 900`) and **the hold requires the
+    proven column itself** — one column off is a steer away, not a hold.
+    Measured on seed 0: **25 clears / 7 deaths**, score **245750** (down
+    from 270650 — the five death-farmed L25 attempts, each popping 7 by
+    11317t, are replaced by one clean **C7628** plus six early L26 tries);
+    L22 (Dtongling@3857 → retry C1829, maxSil **1131t** — the walker-cave
+    pin holds) and L24 (C2324) are untouched, L23 improved (C1202/maxSil 440
+    → C975/174), and the perturbation reached the early floater caves
+    (L3 C4224→C2901, L4 →C3638, L6/L7/L12/L15 within ±7t) — every one still
+    clears first-try. The frontier pin recalibrates with it:
+    `levelsCleared >= 25` (a stub of the expiry reverts to 24 and dies in
+    the suite). The wall moves to **L26** — pulppul@439 ×6, the run's first
+    L26 attempts (the next law). bobcheck **PASS 135**; the mutant legs die
+    **24/24**.
 3. Caves 1–20 are hand-authored rooms (cave 1 the arcade's round-1 cave;
    caves 2–10 the first authored slice, #7378 bullet 3 — signature layouts:
    the throne, the cross beam, the staggered climb, the bridge, the twin

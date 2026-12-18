@@ -1821,11 +1821,22 @@ export function decide(gs, idx = 0) {
             && free.length && free.every((e) => e.state === 'float' && e.y < p.y - 20)) {
             const roster = free.map((e) => e.id).sort().join(',')
             let posture = gs._fposture
-            if (!posture || posture.level !== gs.level || posture.roster !== roster) {
+            // THE POSTURE EXPIRES WITH THE WINDOW IT PROVED (#8635): the scan
+            // prices commit geometry over [scannedAt, scannedAt+900] only —
+            // the floater's x-center drifts (L25: 186 → 59 in 600 ticks) and
+            // a column's promise dies with the phase. The old cache was keyed
+            // {level, roster} alone, so the hold outlived its proof by 6900
+            // ticks: L25's pilot stood pc=9 on the c9 promise of t≈4300
+            // while the fresh reality had drifted to r8[4-8], and the hold
+            // outlived its proof until Blubba collected at 11317. Re-scan
+            // when the window has run.
+            if (!posture || posture.level !== gs.level || posture.roster !== roster
+                || gs.levelT - posture.scannedAt >= 900) {
                 // the hunt's own scan, on a synthetic grounded pilot at every
                 // standable cell, over the sweep window (step 6: the windows
                 // run 40-200 ticks wide, probe-bb-floatcommit). Cached per
-                // roster — the set is phase-stable over the sweep period.
+                // roster AND window — the set is phase-stable over the
+                // sweep period, not past it (#8635).
                 const cells = []
                 const paths = free.map((e) => floatPath(e, gs.levelT, 900))
                 const fake = { lv: gs.lv, levelT: gs.levelT }
@@ -1848,13 +1859,19 @@ export function decide(gs, idx = 0) {
                         if (commit) cells.push({ r, c })
                     }
                 }
-                posture = { level: gs.level, roster, cells }
+                posture = { level: gs.level, roster, scannedAt: gs.levelT, cells }
                 gs._fposture = posture
             }
             if (posture.cells.length) {
                 // ON the posture: hold — falling through to the engage would
                 // chase the floater's column off the shelf edge (the wall).
-                if (posture.cells.some((cell) => cell.r === pr && Math.abs(cell.c - pc) <= 1)) {
+                // The pilot's OWN column, not a neighbour's (#8635): the
+                // scan's commit is px-tight at the cell's centre (c*CELL+8),
+                // and |Δc| ≤ 1 stranded L25's pilot 15 px from the only
+                // committing column — c8's promise never opened from pc=9's
+                // x while the hold read it as "on posture". One column off
+                // is a steer away (below), not a hold.
+                if (posture.cells.some((cell) => cell.r === pr && cell.c === pc)) {
                     return inp // hold — empty input; 1b owns the commit
                 }
                 let best = null
