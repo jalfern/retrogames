@@ -37,6 +37,10 @@ export const PARKS = [
     // district across the tram corridor. Its card joins LADDER's QUARRY
     // branch as it lands (one entry each).
     { id: 'QUARRY', name: 'THE QUARRY' },
+    // THE COMMONS — the fourth park (#8727, lane c): the city's green edge,
+    // east of the quarry. Its card joins LADDER's COMMONS branch as it
+    // lands (one entry each).
+    { id: 'COMMONS', name: 'THE COMMONS' },
 ]
 
 // The ladder's shape, as data: each branch names its park, the STAGES indices
@@ -57,6 +61,12 @@ export const LADDER = [
     // first-card law). Its capstone rides the pit's flow line west to the
     // plaza's steel; the branch deepens as the quarry's ground does.
     { park: 'QUARRY', branch: 2, cards: [9], capstone: 9 },
+    // THE COMMONS (#8727): the descent's fourth park — the city's green
+    // edge. One card hangs here — with one card, that card crowns the
+    // branch (the first-card law both prior branches rode). Its capstone
+    // rides the long flow west across the whole world to the plaza's steel;
+    // the branch deepens as the commons' ground does.
+    { park: 'COMMONS', branch: 3, cards: [10], capstone: 10 },
 ]
 
 export const STAGES = [
@@ -250,6 +260,32 @@ export const STAGES = [
             { id: 'rev3',   name: 'TRIPLE FLOW · 3 REVERTS',      short: 'REVERT ×3', pts: 1200 },
             { id: 'spell2', name: 'CAST TWICE · 2 SPECIALS',      short: 'SPELL ×2',  pts: 1600 },
             { id: 'grab2',  name: 'OLD STEEL TWICE · 2 RAIL GRABS', short: 'GRAB ×2', pts: 2000 },
+        ],
+    },
+    {
+        // #8727 (lane c — the breadth axis of the squad plan, slice 2): the
+        // COMMONS's first card, and the ladder's descent past the pit. The
+        // park is the city's green edge — terrain, not steel (the #7816
+        // dormancy law stands; no rail id rides into RAILS) — so the card
+        // asks what the commons' own ground closes: three reverts down the
+        // garden's rounded rims (the rim IS the flow line, the quarry's own
+        // law), two mega airs off the kicker's step-off into the garden (the
+        // berm's crown feeds the same carry), and the crown — the longest
+        // commute in the ladder: west across every district to the plaza's
+        // steel, two rail grabs to close the tour. The objectives REUSE
+        // established ids (the OBJ_TARGETS table stays pinned — no new gate
+        // ships with a new park), and the clock keeps descending (45 — the
+        // ladder runs 65/60/55/50).
+        park: 'the-commons',
+        capstone: true,
+        name: 'THE COMMONS LINE',
+        short: 'COMMONS',
+        time: 45,
+        blurb: 'THE GREEN OPENS — flow the garden, double-deck the kicker, crown on old steel',
+        objs: [
+            { id: 'rev3',   name: 'TRIPLE FLOW · 3 REVERTS',        short: 'REVERT ×3', pts: 1400 },
+            { id: 'mega2',  name: 'DOUBLE DECKER · 2 MEGA AIRS',    short: 'MEGA ×2',   pts: 1800 },
+            { id: 'grab2',  name: 'THE LONG RIDE WEST · 2 RAIL GRABS', short: 'GRAB ×2', pts: 2200 },
         ],
     },
 ]

@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -93,6 +93,23 @@ function concreteColor(x, z, y, out, worn) {
         const qn = n2(Math.round(x * 0.7) - 31, Math.round(z * 0.7) + 17)
         r *= 0.92 + qn * 0.14; gr *= 0.92 + qn * 0.13; b *= 0.92 + qn * 0.11
         if (qn > 0.7) { const k = 1 - (qn - 0.7) * 0.8; r *= k; gr *= k * 0.98; b *= k * 0.94 }
+    }
+    // #8727 — THE COMMONS pours lawn: the world's only green ground. Matted
+    // summer grass where the district is marine-cool, the quarry bone/amber
+    // and the plaza sun-baked warm. Keyed off COMMONS_LOOK.footprint (mirrors
+    // PARK4; #8727 owns the geometry) so the look follows the ground east of
+    // the quarry — the seam vertex at x = 152 takes the commons' pour (the
+    // quarry's own branch stops strictly below it). Sets the BASE only: the
+    // depth/slope/mottle laws still ride on top, so the garden darkens cool
+    // through the y law below, like every other bowl in the world.
+    if (x >= COMMONS_LOOK.footprint.x0 && x < COMMONS_LOOK.footprint.x1 && z > COMMONS_LOOK.footprint.z0 && z < COMMONS_LOOK.footprint.z1) {
+        r = COMMONS_LOOK.concrete.r; gr = COMMONS_LOOK.concrete.g; b = COMMONS_LOOK.concrete.b
+        // mown-stripe mottle + rough patches, deterministic from the ground
+        // hash (the same n2 the plaza, district and quarry mottles use)
+        const cn = n2(Math.round(x * 0.7) + 41, Math.round(z * 0.7) - 23)
+        r *= 0.90 + cn * 0.16; gr *= 0.92 + cn * 0.14; b *= 0.88 + cn * 0.12
+        if (cn > 0.72) { const k = 1 - (cn - 0.72) * 0.7; r *= k; gr *= k; b *= k * 0.96 }
+        if (cn < 0.22) { r *= 1.05; gr *= 1.08; b *= 0.92 }   // the worn, dry hints
     }
     if (y < -0.2) { const d = Math.min(1, -y / 5); r -= d * 0.34; gr -= d * 0.30; b -= d * 0.14 }  // bowls darken cool
     if (y > 1.5) { r += 0.05; gr += 0.04 }                 // decks catch sun
@@ -1655,6 +1672,9 @@ export function lookKeyForStage(stage) {
     if (!stage) return 'plaza'
     if (stage.park === EAST_LOOK.parkKey) return EAST_LOOK.key
     if (stage.park === QUARRY_LOOK.parkKey) return QUARRY_LOOK.key
+    // #8727 — the commons' stage declares 'the-commons' and grades as the
+    // commons: one lookup per park, the plaza stays the floor.
+    if (stage.park === COMMONS_LOOK.parkKey) return COMMONS_LOOK.key
     return 'plaza'
 }
 
@@ -1672,12 +1692,15 @@ export function applyLookGrade(scene, renderer, key, lights = {}) {
             hemiGnd: lights.hemi ? lights.hemi.groundColor.getHex() : 0x9a8f7a,
             hemiInt: lights.hemi ? lights.hemi.intensity : 1.35,
         }
-        if (key !== 'east' && key !== 'quarry') return 'plaza'   // already plaza; nothing to restore
+        if (key !== 'east' && key !== 'quarry' && key !== 'commons') return 'plaza'   // already plaza; nothing to restore
     }
     // #7770 — the grade registry grows a third key: east keeps its harbour
     // haze, quarry takes the pit's golden hour, anything else is the plaza's
     // baseline by definition.
-    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : null
+    // #8727 — the grade registry grows a fourth key: east keeps its harbour
+    // haze, quarry the pit's golden hour, commons the green's early morning,
+    // anything else is the plaza's baseline by definition.
+    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : key === 'commons' ? COMMONS_LOOK : null
     // sky stops — mutate IN PLACE so the two pinned loops read the new ladder
     const stops = look ? look.sky : LOOK_BASELINE.stops
     SKY_GRAD.length = 0
@@ -3924,6 +3947,151 @@ export function buildCity(scene) {
             g.add(grp)
         })
     }
+    // ── #8727 — THE COMMONS KIT: the park's furniture on the flat lawn ───────
+    // The renderer's own kit language — trunk/leaf/stone/wood/iron tones inside
+    // the commons' morning-green family, boxes and cylinders and cones only, no
+    // new machinery and no new palette law. The vines frame the garden (oaks,
+    // pines, hedges, flower beds), the walks carry the lamps and benches, the
+    // statue and a hedge pair frame the garden's north entrance, the south
+    // lawn holds the well, the bandstand and the fence line, and the abandoned
+    // cart keeps the northeast corner. Static furniture only; the sim never
+    // sees it (ambience.js is data, not law), and every anchor sits off the
+    // ridden ground per the COMMONS_KIT note. Seated through groundHeightAt —
+    // the same seam law the mesh rides, so the kit sits ON the commons' lawn.
+    {
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6a4a32, roughness: 0.95 })
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x4a7a38, roughness: 0.9 })
+        const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x5a8a40, roughness: 0.9 })
+        const pineMat = new THREE.MeshStandardMaterial({ color: 0x3a6a38, roughness: 0.9 })
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9a968a, roughness: 0.95 })
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.9 })
+        const ironMat = new THREE.MeshStandardMaterial({ color: 0x4a4a48, roughness: 0.7, metalness:0.4 })
+        const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe9b0 })
+        const mossMat = new THREE.MeshStandardMaterial({ color: 0x55663f, roughness: 1 })
+        const bedMats = [
+            new THREE.MeshStandardMaterial({ color: 0xd05a6a, roughness: 0.9 }),
+            new THREE.MeshStandardMaterial({ color: 0xe8c04a, roughness: 0.9 }),
+            new THREE.MeshStandardMaterial({ color: 0xb06ad0, roughness: 0.9 }),
+        ]
+        COMMONS_KIT.forEach((c) => {
+            const grp = new THREE.Group()
+            grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
+            grp.rotation.y = c.ry
+            grp.scale.setScalar(c.s)
+            if (c.kind === 'oak') {
+                // trunk + two-block canopy: the commons' shade trees
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.6, 6), trunkMat)
+                trunk.position.y = 0.8
+                const c1 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.6, 2.4), c.hue ? leafMat : leafMat2)
+                c1.position.y = 2.3
+                const c2 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 1.6), leafMat2)
+                c2.position.set(0.3, 3.3, -0.2)
+                grp.add(trunk, c1, c2)
+            } else if (c.kind === 'pine') {
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.0, 6), trunkMat)
+                trunk.position.y = 0.5
+                const t1 = new THREE.Mesh(new THREE.ConeGeometry(1.1, 1.8, 6), pineMat)
+                t1.position.y = 1.7
+                const t2 = new THREE.Mesh(new THREE.ConeGeometry(0.8, 1.5, 6), pineMat)
+                t2.position.y = 2.9
+                grp.add(trunk, t1, t2)
+            } else if (c.kind === 'bench') {
+                const seat = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.5), woodMat)
+                seat.position.y = 0.45
+                const back = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.5, 0.08), woodMat)
+                back.position.set(0, 0.75, -0.21)
+                const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.45, 0.4), ironMat)
+                l1.position.set(-0.7, 0.22, 0)
+                const l2 = l1.clone(); l2.position.x = 0.7
+                grp.add(seat, back, l1, l2)
+            } else if (c.kind === 'lamp') {
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 3.2, 6), ironMat)
+                post.position.y = 1.6
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.34), bulbMat)
+                head.position.y = 3.3
+                grp.add(post, head)
+            } else if (c.kind === 'flower') {
+                // a bed: moss mound + three bloom blocks from the items hash
+                const mound = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.24, 1.1), mossMat)
+                mound.position.y = 0.12
+                grp.add(mound)
+                c.items.forEach((it, j) => {
+                    const bloom = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), bedMats[(c.hue + j) % 3])
+                    bloom.position.set(it.dx * 0.6, 0.32, it.dz * 0.5)
+                    grp.add(bloom)
+                })
+            } else if (c.kind === 'well') {
+                const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.75, 0.7, 8), stoneMat)
+                ring.position.y = 0.35
+                const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.4, 0.1), woodMat)
+                p1.position.set(-0.6, 1.0, 0)
+                const p2 = p1.clone(); p2.position.x = 0.6
+                const roof = new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.5, 4), woodMat)
+                roof.position.y = 1.85
+                roof.rotation.y = Math.PI / 4
+                grp.add(ring, p1, p2, roof)
+            } else if (c.kind === 'statue') {
+                const base = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.9, 1.0), stoneMat)
+                base.position.y = 0.45
+                const fig = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.1, 0.3), stoneMat)
+                fig.position.y = 1.45
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.26), stoneMat)
+                head.position.y = 2.15
+                grp.add(base, fig, head)
+            } else if (c.kind === 'fence') {
+                // a 2 m section: two posts + two rails
+                const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.12), woodMat)
+                p1.position.set(-0.95, 0.45, 0)
+                const p2 = p1.clone(); p2.position.x = 0.95
+                const r1 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.09, 0.07), woodMat)
+                r1.position.y = 0.72
+                const r2 = r1.clone(); r2.position.y = 0.4
+                grp.add(p1, p2, r1, r2)
+            } else if (c.kind === 'sign') {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.2, 0.1), woodMat)
+                post.position.y = 1.1
+                const a1 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.06), woodMat)
+                a1.position.set(0.4, 1.9, 0)
+                const a2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.06), woodMat)
+                a2.position.set(-0.35, 1.6, 0)
+                a2.rotation.y = 0.5
+                grp.add(post, a1, a2)
+            } else if (c.kind === 'stand') {
+                // the bandstand: three tiers + a roof on two posts
+                for (let k = 0; k < 3; k++) {
+                    const tier = new THREE.Mesh(new THREE.BoxGeometry(4.4 - k * 0.9, 0.5, 1.0), stoneMat)
+                    tier.position.set(0, 0.25 + k * 0.5, -k * 0.9)
+                    grp.add(tier)
+                }
+                const postL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.6, 0.14), woodMat)
+                postL.position.set(-1.8, 1.3, -2.2)
+                const postR = postL.clone(); postR.position.x = 1.8
+                const roof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 0.9, 4), woodMat)
+                roof.position.y = 3.0
+                roof.rotation.y = Math.PI / 4
+                grp.add(postL, postR, roof)
+            } else if (c.kind === 'cart') {
+                const bed = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.3, 1.1), woodMat)
+                bed.position.y = 0.75
+                const w1 = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.12, 10), ironMat)
+                w1.rotation.z = Math.PI / 2
+                w1.position.set(-0.6, 0.55, 0.6)
+                const w2 = w1.clone(); w2.position.z = -0.6
+                const w3 = w1.clone(); w3.position.x = 0.6
+                const w4 = w1.clone(); w4.position.x = 0.6; w4.position.z = -0.6
+                const hitch = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 0.08), woodMat)
+                hitch.position.set(1.4, 0.7, 0)
+                grp.add(bed, w1, w2, w3, w4, hitch)
+            } else {
+                // hedge: one low green block — the garden's edge
+                const hb = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.8, 0.7), c.hue === 1 ? leafMat2 : mossMat)
+                hb.position.y = 0.4
+                grp.add(hb)
+            }
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+            g.add(grp)
+        })
+    }
     // ── #8320 — the far ring: a hazier skyline behind the first ─────────────
     // Flat boxes past the first ring, colour lerped into the haze band by
     // distance — depth without detail, the fog does the rest.
@@ -4039,7 +4207,7 @@ export function buildEdge(scene) {
 // per walker from shared dimensions; the walk cycle (stepLife) swings the
 // joints off the gait phase ambience.js owns.
 export function buildLife(scene) {
-    const life = { walkers: [], cars: [], standers: [], trams: [] }
+    const life = { walkers: [], commonsWalkers: [], cars: [], standers: [], trams: [] }
     // #8320 — one figure builder for walkers and standers: same proportions,
     // same wardrobe law, same joints; only the poses differ (stepLife).
     const makeFigure = (look) => {
@@ -4160,6 +4328,13 @@ export function buildLife(scene) {
         scene.add(fig.g)
         life.walkers.push(fig)
         pedSwaps.push({ fig, i: wi, look })
+    })
+    // #8727 — the commons' own people on their own rounds: the same figures,
+    // the same wardrobe law, the green's crowd on the green's circuits.
+    COMMONS_WALKERS.forEach((w, wi) => {
+        const fig = makeFigure(COMMONS_WALKER_LOOKS[wi % COMMONS_WALKER_LOOKS.length])
+        scene.add(fig.g)
+        life.commonsWalkers.push(fig)
     })
     // #8320 — standers at the line: the same people, standing
     STANDERS.forEach((s, si) => {
@@ -4301,6 +4476,27 @@ export function stepLife(life, t, react) {
             w.torso.rotation.x = -0.05
             w.head.rotation.x = 0.05
         }
+    })
+    // #8727 — the commons crowd walks its own circuits: the same gait law the
+    // plaza's rounds ride, seated on park4Height through commonsWalkerPose.
+    // No cheer juice — the react window is the plaza's line; the green's
+    // walkers walk on.
+    life.commonsWalkers.forEach((w, i) => {
+        const p = commonsWalkerPose(i, t)
+        w.g.position.set(p.x, p.y + p.bob, p.z)
+        w.g.rotation.y = p.heading
+        const s = Math.sin(p.phase)
+        w.thighL.rotation.x = -s * 0.55
+        w.thighR.rotation.x = s * 0.55
+        w.kneeL.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9)) * 0.8
+        w.kneeR.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9 + Math.PI)) * 0.8
+        w.shL.rotation.x = s * 0.42
+        w.shR.rotation.x = -s * 0.42
+        w.elL.rotation.x = -0.3 - Math.max(0, s) * 0.2
+        w.elR.rotation.x = -0.3 - Math.max(0, -s) * 0.2
+        w.torso.rotation.y = s * 0.09
+        w.torso.rotation.x = -0.05
+        w.head.rotation.x = 0.05
     })
     // #8320 — standers idle at the line: breathing, a slow weight shift, a
     // head turn that widens for the watchers; the lean kind settles back on
