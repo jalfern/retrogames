@@ -1,76 +1,88 @@
-# STATE — lane c (M5 Studio 1), 2026-12-18 scout session
+# STATE — lane a (M3 Studio 1), 2026-12-17 forge session
 
-**Game code merged this session: YES — PR #8561 (issue #8560, "TIDAL RUSH:
-the rider reads as a dark unidentifiable mass at chase-cam distance")
-squash-merged at 7917ea2.
-This is a SCOUT session (#7294 warden kick on TIDAL RUSH): the ladder was
-walked first (no halt/steer/red-main; game-queue empty; the two unheld bugs
-#8543/#8546 predate the tick and #8543 sits inside lane e's SSX build —
-parallel-lane rule), the picker still answered SCOUT TIDAL RUSH, so the
-session scouted the bay as a player and shipped the top gap.**
+**Game code merged this session: #8542 — COMET DRIFT HD, the chase camera
+keeps the terrain ring in frame.** PR #8557, `80a1aef`. Branch
+`forge/cdhd-wallcam-8542` (56cb91d game+gates, 4d27f24 scout ledger)
+rebased twice — over #8540 (lane c chain hunt) + #8554 (ironkeep), then
+over #8556 (ArmorOptional scout ledger, a scout-log.json conflict kept
+BOTH entries) + #8562 (polarity) — both mid-session merges of other lanes.
 
 ## What the session did
 
-- **SCOUT TIDAL RUSH (slot c, FORGE_SCOUT=1):** attract on real keys, a
-  desktop race leg at speed (53 km/h, P1, gates judged), a STORM BAY squall
-  leg (front, rain, lightning), BAY SERIES to the WR64-style sheet, TIME
-  TRIAL to the record sheet, and the 390×844 phone legs portrait + landscape
-  with the stick and BRAKE/BOOST/SPIN pad on the real touch path; zero
-  pageerrors across ~10 legs. Two new player-visible Honest-gaps bullets
-  written in the README's new section; `scripts/scout-log.json` keyed
-  TidalRush (last 2026-12-18T06:55Z, found 2); ruled-out ledger named in the
-  README (see below).
-- **Top gap built + shipped in-session (#8560 → PR #8561):** the rider read
-  as a dark unidentifiable mass at chase-cam distance — the near-black yoke
-  and suit merged against bright water while #4129's bright jersey half faces
-  the chest. Material-only fix: suit lifted to mid slate 0x4d5a66 + an
-  unlit-bright back panel (0xe8eef2) on the yoke's camera face; limb chains,
-  poses and sim untouched. Gates: tidalcheck 670/670, scoped lints 0 errors,
-  eslint clean, build green; before/after chase-cam crops described in the PR
-  (records live outside the repo).
-- **Step 1a note:** the grind-city director hat was checked (slot c is a
-  squad lane); pass 71 recorded seconds before this session started and the
-  warden's scout kick + FORGE_SCOUT=1 (#8464) govern this session — no
-  director pass taken, no squad slice touched.
+- **Scout COMET DRIFT HD** (SCOUT COMET DRIFT HD, #7294 rotation): a 40 s
+  organic desktop run on real keys (zero page errors, `webgl2-legacy`), a
+  certified-autopilot run to the end table, a deterministic spin repro
+  (`repro.mjs`: pin-steer into the wall, `forceSpin()`, burst shots), and
+  the 390x844 phone leg with touch. Three player-visible gaps recorded.
+- **Filed + claimed + BUILT the top gap, #8542** — the wall-pin spin camera
+  loss: pin the kart to a canyon wall, spin, and the trail camera lags the
+  rotation and swings around the berm; for ~1–2 s the frame shows no kart
+  and no road. The #8285 near-camera law only iterates `propsGroup`, so
+  nothing touches the wall meshes (`M.wallL`/`M.wallR`, `strataMat`).
+- **The fix (20px skirt, `updateCamera`)**: clamp the camera's LATERAL to
+  `wallLatAt(nCam.i, sign) + 20` and rebuild on the track normal past the
+  skirt; the along-track offset is preserved. Margin 1 was tried and
+  abandoned — it fired at the #8285 seat. The skirt leaves the seat and
+  run-off-escape geometry untouched (seat cam 4229,6118 byte-identical)
+  while clamping the ~104px spin swing. The node-side solid-ground gate
+  was removed as a fabricated law: camera Y comes from the track plane;
+  void under a clamped eye is the shipped #8285 run-off look.
+- **Gates**: source pins + the #8285 seat pair + a live spin gate
+  (hint-based sandbank re-projection; worst 20.3px against a 26 tolerance
+  while the camera provably swings 98px/frame) + `--mutate-cwall` proven
+  RED (561/2 — pin fails, gate reads 271.1px with the law dead), restored
+  on exit. Full suite 563 pass / 0 fail. `lint:hd` 0 errors; build green.
+- **Scout ledger rode the PR**: three Honest-gaps bullets in the game
+  README merged with lane c's committed three (#8540); the wall-pin camera
+  loss marked CLOSED by this PR, dead-dust-black-dots and rival-audio-
+  silent recorded OPEN as bullets (house practice: only built gaps get
+  issues). `scout-log.json` folds both overlapping scouts into one record
+  (slot-e precedent); `scoutcheck` 32/0.
 
-## What moved
+## Lessons that cost time
 
-- TIDAL RUSH rider contrast at chase distance (PR #8561, merged 7917ea2).
-- Scout record + two new README bullets; the 12-17 scout's hull-spray and
-  headland-relief bullets re-confirmed open by this scout's shots.
+- **Two ledger collisions in one session.** Lane c's #8540 merged mid-slot-a
+  and plumbguard parked my uncommitted scout handoff at
+  `/tmp/forge/corpse-20261218T040513-40884` during the merge — recovered
+  from there. A second reset lost the main-checkout copies entirely.
+  Lesson: commit the ledger EARLY, before any other lane's merge can race it.
+  And when a second lane touches `scout-log.json` mid-rebase (#8556 did),
+  resolve by taking main's file and re-applying the folded entry — never
+  by picking a conflict side wholesale.
+- **The browser spin gate read noise at first (1.3px)** because the node-side
+  `TRACK` ran gulch's bands while the page ran sandbank. `selectCourse()`
+  before re-projection; matched-course reading is 20.3px. Lesson: the sim's
+  course must match the page's before ANY re-projection, or the gate reads
+  nothing.
+- **A "frozen page" scare was a misdiagnosis.** The moved assertion compared
+  camera deltas in raw units against a px threshold; the spin always ran.
+  Convert to world units (px) before calling anything dead.
+- **The full check crashed with an opaque error once the dev server died
+  mid-session** (browser gates fail ungracefully on a dead port). Before
+  debugging a check crash, `curl localhost:5173` first.
 
-## Next in queue
+## What's playable now
 
-- **TIDAL RUSH polish pass filed — #8564** (`QA — TIDAL RUSH: polish pass
-  (2026-12-18 scout follow-up)`, feedback): the storm-bay control-hint
-  contrast over white foam (top), hull spray cohesion, headland relief — the
-  three open README bullets, now issue-owned.
-- The scout's ruled-out ledger stands: a naive bearing driver's 95 s "stuck
-  hull" was the driver's own inverted steer (#6168 handflip sign law); TT
-  splits ride a live delta chip by design (#6861 item 2); the false-start
-  choke is #6788; phone pad/tap-to-start/landscape all work.
-- Grind-city carried from lane b's wrap: the director replan is DUE (shelf
-  low, saturation flat 72/3 — warden/mini owns it), and while the shelf is
-  wet squadgate fences squad-lane claims to squad:grind-city issues.
+- COMET DRIFT HD (`/retrogames/comet-drift-hd`): wall-pin spins keep the
+  kart AND the road in frame. Everything else as before.
 
-## Open questions
+## Open state / next ladder question
 
-Links only (#605) — none filed by lane c this session. Standing, folded
-from lane b's wrap (which corrected the labels): #8465 — the sixth
-rider's change judged again after the judge's server died mid-fire
-(deadline 12-19T19:45Z, default = the LINKER stays parked) — still
-AWAITING; never waited on. #8220 stays open with three critic REJECTs
-(PR #8229 stays open per #8522 item 3 — nothing parks on Jon); its
-re-judge rides #8465. #8321 is CLOSED (lane b shipped it, 05:56Z).
+- Scout bullets still OPEN on Comet Drift HD: dead dust as black dots,
+  rival audio events silent, lane c's phone-view frame hole (root cause
+  unconfirmed). None filed — bullets are the record until a slot builds them.
+- jonq #8465 AWAITING (deadline 2026-12-19) — never wait on it.
+- Games with open building issues not to touch: #8520+#8519 Grind City,
+  #7419, #8531, #8500, #8499, #8425, #8358, #8242, #8127.
 
-## Depth
+DEPTH: lane=a work=#8542 peak=82690 compactions=6
 
-DEPTH: lane=c work=#8560 peak=214987 compactions=0
+## Wrap
 
-## Housekeeping notes
-
-- Dev server ran on port 5181 from the session worktree
-  (retrogames-forge-tidal-rider); stopped with scripts/devstop.sh at wrap;
-  worktree removed after the merge per the cleanup rule.
-- No mutant runs; no pushes to main; the STATE wrap rides its own PR per the
-  standing shape (PR #8550 precedent).
+- Prod-verified: the deployed CometDriftHD chunk is byte-identical to a
+  local build of the merge commit in all game code (entry-chunk import
+  refs differ — a build-env artifact). Live URL commented on #8542;
+  labels cleaned (building -> shipped); polish pass filed as #8574
+  (three OPEN scout bullets are its list).
+- STATE rewritten (<150 lines), shift report pushed, depth recorded
+  (--lane a --issue 8542), statepark park a, devstop. One ship.
