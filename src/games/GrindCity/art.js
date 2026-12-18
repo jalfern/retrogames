@@ -3196,26 +3196,51 @@ function makeSignTexture(kind) {
 // the boxes, so the street never pops empty. Native pack scale is toy-scale
 // (see the shelf's meters); the street scale below is an art call per prop.
 const STREET_PROP_IDS = ['bench_city', 'trash_a', 'trash_b', 'fire_hydrant']
-const STREET_PROP_SCALE = { bench_city: 3.75, trash_a: 4.3, trash_b: 8.1, fire_hydrant: 2.6 }
+// #8351 slice 4 — item 1's trees half: the verge's code-drawn lollipops give
+// way to the shelf's forge-made trees (scripts/build-shelf.mjs, the KayKit
+// voxel idiom — the same stroke language as the curb furniture, but our own
+// geometry: the street now reads KayKit furniture + forge timber + Kenney
+// people, three families, not one kit). tree_oak stands 2.0 m and tree_pine
+// 2.8 m in the GLB; ×1.7 / ×1.25 lands both inside the code tree's own
+// 3.06–3.93 m band (k.s 0.9–1.15 × 3.42 m), the pine reading the taller
+// conifer. The hash split is slice 3's idiom — deterministic, no Math.random,
+// replays stay byte-exact.
+const STREET_TREE_IDS = ['tree_oak', 'tree_pine']
+const STREET_PROP_SCALE = { bench_city: 3.75, trash_a: 4.3, trash_b: 8.1, fire_hydrant: 2.6, tree_oak: 1.7, tree_pine: 1.25 }
 let streetPropsCache = null
 function loadStreetProps() {
     if (!streetPropsCache) {
         const base = (import.meta.env && import.meta.env.BASE_URL) || '/'
+        // furniture lives in props/, the slice-4 trees in scenery/ — one jobs
+        // list keeps the loader a single shape.
+        const jobs = [
+            ...STREET_PROP_IDS.map((id) => [id, 'props']),
+            ...STREET_TREE_IDS.map((id) => [id, 'scenery']),
+        ]
         streetPropsCache = Promise.all([
             import('three/examples/jsm/loaders/GLTFLoader.js'),
-            ...STREET_PROP_IDS.map((id) =>
-                fetch(`${base}models/props/${id}.glb`).then((r) => {
-                    if (!r.ok) throw new Error(`street prop ${id} ${r.status}`)
-                    return r.arrayBuffer()
-                })),
+            ...jobs.map(([id, dir]) =>
+                fetch(`${base}models/${dir}/${id}.glb`)
+                    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`street prop ${id} ${r.status}`))))
+                    .catch((e) => { console.error(`#8351 street prop ${id} fetch failed:`, e && (e.message || e)); return null })),
         ])
             .then(async ([mod, ...bufs]) => {
                 const out = {}
-                await Promise.all(bufs.map((b, i) =>
-                    new mod.GLTFLoader().parseAsync(b, '').then((g) => { out[STREET_PROP_IDS[i]] = g.scene })))
+                // #8351 slice 4 — per-file parse: one bad GLB must not take the
+                // whole street's swaps down with it; each slot keeps its
+                // code-drawn fallback alone, and the failure is logged instead
+                // of swallowed. (fire_hydrant rides KHR_draco_mesh_compression
+                // and this plain loader has no DRACOLoader — the bug is filed;
+                // the code hydrant stands in until the asset is de-draco'd.)
+                await Promise.all(bufs.map((b, i) => {
+                    if (!b) return null
+                    return new mod.GLTFLoader().parseAsync(b, '')
+                        .then((g) => { out[jobs[i][0]] = g.scene })
+                        .catch((e) => { console.error(`#8351 street prop ${jobs[i][0]} failed to parse:`, e && (e.message || e)) })
+                }))
                 return out
             })
-            .catch(() => null)
+            .catch((e) => { console.error('#8351 street-props load failed:', e && (e.message || e)); return null })
     }
     return streetPropsCache
 }
@@ -3225,10 +3250,13 @@ function swapStreetProps(entries) {
         for (const { grp, kind, i } of entries) {
             const id = kind === 'bench' ? 'bench_city'
                 : kind === 'bin' ? (i % 2 ? 'trash_b' : 'trash_a')
-                    : kind === 'hydrant' ? 'fire_hydrant' : null
+                    : kind === 'hydrant' ? 'fire_hydrant'
+                        : kind === 'tree' ? ((((i + 1) * 2654435761) >>> 0) % 100 < 60 ? 'tree_oak' : 'tree_pine')
+                            : null
             if (!id || !props[id]) continue
             while (grp.children.length) grp.remove(grp.children[0])
             const clone = props[id].clone(true)
+            clone.userData.library = id // the probe counts swapped street props by this tag
             clone.scale.setScalar(STREET_PROP_SCALE[id])
             // #8519 — library props arrive with no shadow setup: the bench,
             // bin and hydrant cast and catch like everything else on the
@@ -3580,7 +3608,7 @@ export function buildCity(scene) {
             bush.position.y = 0.68
             grp.add(pl, bush)
         }
-        if (k.kind === 'bench' || k.kind === 'bin' || k.kind === 'hydrant') {
+        if (k.kind === 'tree' || k.kind === 'bench' || k.kind === 'bin' || k.kind === 'hydrant') {
             streetSwaps.push({ grp, kind: k.kind, i: ki })
         }
         // #8519 — the code-drawn kit casts like the library props it stands in
