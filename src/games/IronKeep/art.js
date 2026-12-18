@@ -665,9 +665,13 @@ function buildTextures() {
                 g.fillRect(x + 1, y + 1, 14, 6)
             }
         }
-        for (let i = 0; i < 26; i++) {
-            const x = r() * TEX, y = r() * TEX, rad = 4 + r() * 12
-            g.fillStyle = `rgba(${50 + r() * 40 | 0},${90 + r() * 60 | 0},${40 + r() * 30 | 0},0.42)`
+        // Moss sits ON the masonry, not over it (#8549): fewer, smaller, fainter
+        // blobs so the brick grid and mortar seams still read at 4–8 tiles —
+        // 26 fat blobs at 0.42 alpha outvoted the grid and the wall turned to
+        // a flat green band at mid range (found by screenshot).
+        for (let i = 0; i < 15; i++) {
+            const x = r() * TEX, y = r() * TEX, rad = 3 + r() * 7
+            g.fillStyle = `rgba(${50 + r() * 40 | 0},${90 + r() * 60 | 0},${40 + r() * 30 | 0},0.26)`
             g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill()
         }
         for (let y = 0; y < TEX; y += 8) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(0, y, TEX, 2) }
@@ -704,7 +708,7 @@ function buildTextures() {
         noise(g, 17, 500, ['rgba(0,0,0,0.25)', 'rgba(255,220,180,0.06)'])
     }, 5)
 
-    const door = (band, bandL) => (g) => {
+    const door = (band, bandL, lamp) => (g) => {
         g.fillStyle = '#2a1a0e'; g.fillRect(0, 0, TEX, TEX)
         // Eight planks with a dark seam and a lit edge each — at arm's length a door
         // fills the whole viewport, and mushy planks are the first thing to break it.
@@ -730,10 +734,24 @@ function buildTextures() {
         g.fillStyle = band; g.beginPath(); g.arc(32, 32, 6, 0, 7); g.fill()
         g.fillStyle = '#120b06'; g.beginPath(); g.arc(32, 31, 3, 0, 7); g.fill()
         g.fillRect(31, 31, 2, 7)
+        if (lamp) {
+            // #8537: lock lamp — a small emissive pip above the keyhole boss, so a
+            // locked door still reads as *locked* at hall range, where the shade
+            // band eats every plank seam. Same trick the exit gradient uses: bright
+            // saturated pixels survive the fog. Warm for gold, cold for iron;
+            // unlocked 'D' doors pass no lamp and stay dark.
+            // Footprint matters: at hall range the shade band multiplies every
+            // pixel by ~0.5, so a 4px core lands under the plank's own noise.
+            // A 10px housing with a 6px core keeps the pip above the floor.
+            g.fillStyle = '#120b06'; g.fillRect(27, 14, 10, 10)
+            g.fillStyle = bandL; g.fillRect(28, 15, 8, 8)
+            g.fillStyle = lamp[0]; g.fillRect(29, 16, 6, 6)
+            g.fillStyle = lamp[1]; g.fillRect(30, 17, 4, 4)
+        }
     }
     T.door = texCanvas(door('#4c4f5e', '#9aa0b8'), 6)
-    T.doorGold = texCanvas(door('#8a6415', '#f0cd6b'), 7)
-    T.doorIron = texCanvas(door('#565b6e', '#b7bdd4'), 8)
+    T.doorGold = texCanvas(door('#8a6415', '#f0cd6b', ['#ffcf3e', '#fff3c2']), 7)
+    T.doorIron = texCanvas(door('#565b6e', '#b7bdd4', ['#8fc2ff', '#e8f4ff']), 8)
 
     T.exit = texCanvas((g) => {
         g.fillStyle = '#0a1410'; g.fillRect(0, 0, TEX, TEX)

@@ -79,13 +79,21 @@ const fold = (s) => norm(s).replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').tri
 // (#2488: GardenGuard's "No puzzle-slack solver" + auto-bank prose kept
 // topping the ladder at 2 while the whole shelf waited for real work).
 // Only the bold marker declines — the bare word must not, same law as BLOCKED.
-// A `### Restored in …` subsection inside Honest gaps is shipped history, not
-// an open gap: an h3 heading ends the section (h3 is nested in the h2, so the
-// old h2-only stop ran straight through the restored bullets), and a bullet
-// reading "Restored in the #N pass" is the same class as CLOSED by #N.
+// A `### Restored …` subsection inside Honest gaps is shipped history, not
+// an open gap: that h3 class ends the section, and a bullet reading "Restored
+// in the #N pass" is the same class as CLOSED by #N.
 // Evidence (#3553, 2026-11-26): ADVENTURE scored 13 on never-dry where the
 // honest count was 1 — nine of thirteen came from Restored subsections or the
 // variant-selector line whose own SELECT GAME text names its shipping pass.
+// #8546 (2026-12-18): the h3 stop is narrowed to the Restored CLASS. The old
+// `/^##+\s/` break ended the section at ANY h3, and SSX carries five
+// `### Scout #7294 round …` subsections inside Honest gaps — every bullet
+// under them (round 3's two OPEN bullets included: #8544, #8543) was
+// invisible to the picker, so `parseGaps(SSX)` read 0 while real work sat
+// unread and the next scout tick re-answered SCOUT SSX. Scout-round h3s now
+// stay INSIDE the section (their bullets score); only `### Restored …` still
+// ends it. The #3553 Pitfall/ADVENTURE decline is kept by the Restored-h3
+// break plus the "Restored in the #N" bullet filter below.
 // #7122: numbered-list gaps count too. MarbleRush's whole honest list was
 // written `1. …`-style, invisible to the dash-only matcher, so the never-dry
 // board read dry while items 2–6 sat unworked (lane c found item 1 by hand
@@ -98,7 +106,7 @@ export function parseGaps(md) {
     let inSection = false
     for (const line of String(md || '').split('\n')) {
         if (/^##\s+Honest gaps/i.test(line)) { inSection = true; continue }
-        if (inSection && /^##+\s/.test(line)) break
+        if (inSection && (/^##\s/.test(line) || /^###\s+Restored/i.test(line))) break
         if (!inSection) continue
         const bullet = line.match(/^\s*(?:-|\d+\.) (.+)/)
         if (bullet) {

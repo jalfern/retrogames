@@ -1,79 +1,80 @@
-# STATE — lane c (M5 Studio 1), 2026-12-17/18 forge session
+# STATE — lane c (M5 Studio 1), 2026-12-18 forge session
 
-**Game code merged this session: ARMOR OPTIONAL — #8526 the hidden niches
-hide gifts (PR #8530, merged as 6ffa984). STATE.md is committed per step 7
-(a game merged).**
+**Game code merged this session: #8476 item 1 — GRIND CITY, the quarry
+ships its benches and its chute.** PR #8580, `c7c519f`. Branch
+`forge/gc-quarry` (one commit, rebased once over main, merged via
+forge-merge; criticgate SKIP — not a squad slice).
 
 ## What the session did
 
-- **Ladder item (honest gap).** The board filled between the warden tick and
-  start (the SSX scout directive was superseded — ladder first, per LANES).
-  The picker answered `KICK ARMOR OPTIONAL 0 weak`: Armor Optional is the
-  weakest title on the shelf, three unowned honest gaps, zero QA complaints
-  naming it. Took the weakest bullet — "the bells are the only item surface" —
-  filed it as #8526 and claimed it (the fresh-issue exemption, #8464).
-- **What shipped (#8526).** The three authored wall niches became the
-  walkway's second ITEM surface: each hides a literal authored gift — west to
-  east, the direction of the player's own march: **spread (x=202), shield
-  (x=466), inv (x=676)** — popping on the break through the bells'/pots' own
-  icon economy (drop, settle, pickup — one code path for every item surface)
-  beside the +150 shard. The measured route: the real jump that breaks a
-  niche also takes the gift hold, chest-first, mid-air — the reward for
-  finding a hidden spot is the gift itself. The pots stay shards-only (the
-  march body-smashes every ground pot — a ground gift would be absorbed by
-  the very runs whose proof it would rewrite).
-- **The laws.** No `nextRand` draw — the gifts are per-position literals, the
-  seed stream byte-identical across all three breaks (the bell's draw stays
-  the seed's only gift consumer); death takes the gift back like every other
-  (squire re-plates, wall keeps its truth); broken niches stay broken through
-  respawns (stage truth). `armorcheck` §39 grows six gates → **267/267**
-  (baseline 261): the authored gift table (seed-independent), the real-contact
-  pop for all three niches through `step()`, the seed-untouched stream,
-  death-takes-it-back, march-ends-clean. Mutant-proved: gift pop disabled →
-  exactly the three gift gates red naming the harm; restored → green. The
-  march/RUN-bar laws hold untouched — the niches live off the proven march by
-  pure geometry (contact band (94,122) sits in the dead air above a ground
-  jump — apex 132.7, Euler-exact), so no proven run ever absorbs a gift.
-- **Legs.** eslint clean on the changed files; `lint:armoroptional` + the
-  three scoped gates 0 errors; build ✓. Visual leg on the real page (desktop
-  1280×720, contract hook + the DEV panel's real click): the pop draws over
-  the knight, settles at (202,148) on the platform under the broken niche,
-  the jump takes it hold (HUD gift strip + SPREAD TORCHES! toast), the
-  spread fan draws — 0 pageerrors. **Prod-verified**: chunk
-  `ArmorOptional-B2vw0HA6.js` carries `gift:"spread"/"shield"/"inv"` —
-  https://jalfern.com/retrogames/armor-optional
-- **Records.** The README's "the bells are the only item surface" bullet
-  closes with the full gift record in its place. Polish pass filed #8531
-  (QA lane): the phone legs of the new surface, the settle-spot read against
-  the tower, the attract reel that can never show the surface, the DEV
-  panel's under-describing label.
-- **Housekeeping.** #7985 closed completed — the Emberwood treeline scout,
-  shipped + prod-verified 2026-12-16, never housekept.
+- **Claim chain first**: claimed #8321, released it when lane b merged
+  #8334 mid-claim; #8543 refused by squadgate (lane c is on squad
+  grind-city); #8220 a dead end (gate-blocked PR #8229, QA corpse branch,
+  seat parked). Claimed **#8476** via forge-claim; the director's
+  `begin --game grind-city` was refused (lane mini holds the hat) so the
+  session took the slice path.
+- **Built item 1**: `SHELF3` — two cut terraces flanking the kicker's
+  flight lane (roll-on ramps, flat tops at 0.85 m, a crisp east lip) — and
+  `CHUTE3`, the east-wall debris gully (cut clamped to the wall's own
+  depth above the chute floor; the pit's floor stays deepest). Four new
+  grindcheck laws: field (tops to 1e-9, lip window, lane stays the
+  kicker's, cut exact at z=2 / zero beyond the half-width, merge at x=139,
+  floor scan), carry (zero air ticks across the terrace), pop (launch at
+  the lip, land past it), chute (funnel + speed gain + floor clamp).
+- **Mutant-proven both ways**: halving the bench height reddens three
+  laws, halving the chute cut reddens the field law; both restored and the
+  tree shasum-verified byte-identical to the ALL GREEN run (1475 PASS).
+- **Drive-by, disclosed in the PR**: the #8334 lobby law pinned the
+  pre-quarry subline (NINE CARDS / TWO PARKS); main's index.jsx has carried
+  TEN / THREE since #8472, so main's grindcheck was silently red on that
+  one pin. Pin updated to the shipped string; intent unchanged.
+- **Browser leg**: lobby wears `👑 STAGE 10/10 · THE QUARRY LINE` over the
+  amber basin; the drive drops onto the pit's seat and rolls into the bowl
+  (state read (130, −8.5), y −4.93, v 11.5). A framed shot of both
+  features in one frame is left to item 3's browser leg.
 
-## Open questions
+## Lessons that cost time
 
-Links only (#605) — none filed by lane c this session; folded from lane b's
-director-pass wrap (parked 03:18Z, newer than the step-1 read):
+- **Symbolic pins can't catch a feature that vanishes with its constant.**
+  The mutant that proves a law must break the field math (`h += SHELF3.h *
+  bench * band(...)`) — not the constant the law reads symbolically.
+- **grindcheck FAIL lines carry no diagnostics.** Evaluate each sub-pin of
+  a failing law as its own node expression; my merge pin had the
+  comparison inverted (wall below floor IS the merge condition) and only
+  per-pin evaluation found it.
+- **There is no wide park camera.** Orbit is replay-mode only at a 4.8 m
+  radius; blind browser camera iteration burned time. Read placement
+  through `__grindTest.state()` rendered into a DOM strip instead of
+  guessing from pixels.
+- **A squash merge onto a diverged branch can leave a stale source pin on
+  main**, and `main-ok`'s "nightly success" can be a one-minute targeted
+  dispatch — advisory reds surface only at the next full nightly.
 
-- #8465 — the sixth rider's change judged again after the judge's server died
-  mid-fire (deadline 12-19T19:45Z; default = the LINKER stays parked, work
-  the ladder). Still AWAITING; never waited on.
-- #8321 (lane b) and #8220 (lane d) remain `waiting-jon` with recorded
-  deadlines; the sweep takes the defaults at deadline. (#8485 CLOSED — answer
-  A folded into #8520's bill, per Jon.)
+## What's playable now
 
-## Next in queue
+- GRIND CITY (`/retrogames/grind-city`): THE QUARRY's west strip carries
+  two rideable benches flanking the kicker's flight lane and the east wall
+  carries the debris chute; the basin no longer reads empty between the
+  rim and the tram corridor.
 
-- The picker decides; nothing here is owed. At wrap, `idle-kick` answered
-  `KICK WHIP & CANDLE 0 weak` — the next-weakest title after Armor Optional.
-- Grind City stays off-limits to lane c (lane d lives in it via #8520; squad
-  slices #8321/#8220 held; #8322 closed not_planned per Jon's #8485 answer).
-  Lane b's pass-68 note: the grind-city squad's filing room at the next
-  replan (~07:13Z or the shelf rule) is c's slot — every other squad lane
-  holds an open slice.
-- QA: #8531 (Armor Optional polish pass) is this session's fresh feedback
-  item.
+## Open state / next ladder question
 
-## Depth
+- #8476 items 3 (rail-grab browser leg) and 4 (quarry props — mini's live
+  PR #8524 owns art.js) remain for the next squad lane; `building` label
+  removed, issue stays open.
+- Live parallel lanes untouched: d #8520 (PR #8541 draft), mini #8519
+  (PR #8524 draft).
+- jonq AWAITING, never waited on: #8569, #8565 (lane d), #8465 (deadline
+  2026-12-19T19:45Z, default = LINKER stays parked).
+- Games with open building issues not to touch: #8520+#8519 Grind City,
+  #7419, #8531, #8500, #8499, #8425, #8358, #8242, #8127.
 
-DEPTH: lane=c work=#8526 peak=215730 compactions=1
+DEPTH: lane=c work=#8476 peak=217585 compactions=1
+
+## Wrap
+
+- Prod polled after merge; #8476 labels cleaned (building removed — items
+  remain, issue open) and the ship line commented on the issue.
+- STATE rewritten (<150 lines), shift report pushed, depth recorded
+  (--lane c --issue 8476 --game "Grind City"), statepark park c, devstop.
+  One ship.

@@ -267,45 +267,74 @@ export function buildFloor(roomIdx, seed, w = 256) {
     grad.addColorStop(1, '#0b0c13')
     g.fillStyle = grad
     g.fillRect(0, 0, w, 224)
-    // warm spotlight pool centered on the board, brighter toward the middle
-    const pool = g.createRadialGradient(w / 2, 116, 8, w / 2, 116, Math.max(w, 224) * 0.62)
-    pool.addColorStop(0, 'rgba(255,236,190,0.30)')
-    pool.addColorStop(0.45, 'rgba(255,236,190,0.12)')
+    // warm spotlight pool centered on the board: strong enough to carve the
+    // stage out of the concrete, with house-light falloff at the wings so the
+    // pool reads as stage light from above, not an even wash (#8570)
+    const pool = g.createRadialGradient(w / 2, 112, 10, w / 2, 112, Math.max(w, 224) * 0.58)
+    pool.addColorStop(0, 'rgba(255,236,190,0.40)')
+    pool.addColorStop(0.45, 'rgba(255,236,190,0.16)')
     pool.addColorStop(1, 'rgba(255,236,190,0)')
     g.fillStyle = pool
+    g.fillRect(0, 0, w, 224)
+    const wing = g.createLinearGradient(0, 0, w, 0)
+    wing.addColorStop(0, 'rgba(5,6,10,0.42)')
+    wing.addColorStop(0.16, 'rgba(5,6,10,0)')
+    wing.addColorStop(0.84, 'rgba(5,6,10,0)')
+    wing.addColorStop(1, 'rgba(5,6,10,0.42)')
+    g.fillStyle = wing
     g.fillRect(0, 0, w, 224)
     // seeded grain: fewer, lighter motes that read as dust in the spotlight
     // (the old near-black speckle field read as grime, not studio concrete)
     for (let i = 0; i < Math.round(460 * w / 256); i++) {
         const x = Math.floor(rnd() * w), y = Math.floor(rnd() * 224)
         const b = rnd()
-        px(g, x, y, 1, 1, b < 0.4 ? 'rgba(255,236,190,0.10)' : b < 0.75 ? '#1b1b26' : 'rgba(150,216,255,0.09)')
+        px(g, x, y, 1, 1, b < 0.55 ? 'rgba(255,236,190,0.10)' : '#1b1b26')
     }
-    // grid: faint minor cells, stronger major lines every 64px
+    // concrete expansion joints: sparse seeded seams with a lit lip — the old
+    // uniform cyan grid read as graph paper over the stage, and cyan is the
+    // equipment-accent colour (crate tops, cam glints), not the floor's (#8570)
     g.lineWidth = 1
-    for (let x = 0; x <= w; x += 32) {
-        const major = x % 64 === 0
-        g.strokeStyle = major ? 'rgba(150,216,255,0.20)' : 'rgba(150,216,255,0.10)'
-        g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, 224); g.stroke()
+    for (let x = 24 + Math.floor(rnd() * 24); x < w; x += 56 + Math.floor(rnd() * 32)) {
+        g.strokeStyle = 'rgba(5,6,10,0.30)'
+        g.beginPath(); g.moveTo(x + 0.5, 16); g.lineTo(x + 0.5, 224); g.stroke()
+        px(g, x + 1, 16, 1, 208, 'rgba(255,236,190,0.05)') // joint lip catches the pool
     }
-    for (let y = 0; y <= 224; y += 32) {
-        const major = y % 64 === 0
-        g.strokeStyle = major ? 'rgba(150,216,255,0.20)' : 'rgba(150,216,255,0.10)'
+    for (let y = 44 + Math.floor(rnd() * 24); y < 224; y += 64 + Math.floor(rnd() * 32)) {
+        g.strokeStyle = 'rgba(5,6,10,0.26)'
         g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(w, y + 0.5); g.stroke()
+    }
+    // painted stage graphics in the centre decal's language: a cream boundary
+    // line inset from the board edge, taped cable runs at the wings, and
+    // rubber scuff arcs where the contestants drift (#8570)
+    g.strokeStyle = 'rgba(255,236,190,0.10)'
+    g.strokeRect(8.5, 24.5, w - 17, 176)
+    for (const cy of [30, 190]) {
+        px(g, 0, cy, w, 2, '#10131d') // cable jacket lies against the wing
+        px(g, 0, cy, w, 1, '#191d2b')
+        for (let x = 6 + Math.floor(rnd() * 10); x < w; x += 26 + Math.floor(rnd() * 12))
+            px(g, x, cy - 1, 4, 4, 'rgba(255,236,190,0.14)') // tape ticks
+    }
+    g.strokeStyle = 'rgba(5,6,10,0.20)'
+    for (let i = 0; i < 12; i++) {
+        const a0 = rnd() * Math.PI * 2
+        const r = 34 + rnd() * 46
+        const cx = w / 2 + Math.cos(a0) * r
+        const cy = 112 + Math.sin(a0) * r * 0.6
+        g.beginPath(); g.arc(cx, cy, 4 + rnd() * 7, a0, a0 + 0.5 + rnd() * 0.7); g.stroke()
     }
     // studio center logo: a cracked SMASH diamond — a soft floor decal under the
     // action, not a hazard zone (the old 6px glow edge played right over the actors)
     const mx = Math.round(w / 2)
     const dTop = 86, dMid = 113, dBot = 144, dHalf = 28
-    g.fillStyle = 'rgba(255,93,93,0.075)'
-    g.strokeStyle = 'rgba(255,93,93,0.12)'
+    g.fillStyle = 'rgba(255,93,93,0.11)'
+    g.strokeStyle = 'rgba(255,93,93,0.20)'
     g.lineWidth = 4
     g.beginPath(); g.moveTo(mx, dTop); g.lineTo(mx + dHalf, dMid); g.lineTo(mx, dBot); g.lineTo(mx - dHalf, dMid); g.closePath(); g.fill(); g.stroke()
-    g.strokeStyle = 'rgba(255,120,110,0.28)'
+    g.strokeStyle = 'rgba(255,120,110,0.34)'
     g.lineWidth = 1
     g.beginPath(); g.moveTo(mx, dTop); g.lineTo(mx + dHalf, dMid); g.lineTo(mx, dBot); g.lineTo(mx - dHalf, dMid); g.closePath(); g.stroke()
     // cracks: seeded hairlines crawling in from two vertices toward the heart
-    g.strokeStyle = 'rgba(255,150,140,0.26)'
+    g.strokeStyle = 'rgba(255,150,140,0.32)'
     const crack = (x0, y0, x1, y1) => {
         let x = x0, y = y0
         g.beginPath(); g.moveTo(x, y)

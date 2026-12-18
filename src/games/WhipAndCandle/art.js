@@ -8,7 +8,7 @@
 import {
     W, H, GROUND_Y, WALL_L, WALL_R, PLAT, SKEL_HP, KNIGHT_HP, LIVES,
     GALLERY, STAIR_BASE_X, STAIR_TOP_X, stairLine, DESCENT_TICKS, THROW_TICKS,
-    NICHE, STOP_NICHE, BOSS_EXPOSED, CLOCK_TICKS,
+    NICHE, STOP_NICHE, BOSS_EXPOSED, CLOCK_TICKS, BOSS_WINDUP, BOSS_DASH_WINDUP,
     BONE_DOOR_X, CORRIDOR_PILLAR_XS,
 } from './sim.js'
 
@@ -995,10 +995,39 @@ function drawKeeper(g, p, tick) {
         return
     }
 
+    if (t === 'idle' && p.landT > 0) {
+        // the landing settle (#8127 rule 2 — land is its own pose): the
+        // keeper takes the fall on folded knees, body low, arms swung wide to
+        // steady; over the last beats he rises out of the brace into idle
+        const rise = Math.max(0, 3 - p.landT)          // the rise out, last beats
+        px(-6, -7, 5, 5, TUNIC_D)                      // folded thighs
+        px(1, -7, 5, 5, TUNIC_D)
+        px(-7, -3, 5, 3, BOOT); px(1, -3, 6, 3, BOOT) // boots planted wide
+        px(-6, -14 - rise, 12, 8, TUNIC)               // torso, low — rising
+        px(-6, -8 - rise, 12, 2, BELT)
+        px(-6, -14 - rise, 12, 2, '#5a6ed0')           // shoulder highlight
+        px(-4, -20 - rise, 8, 6, SKIN)                 // head, low
+        px(-5, -21 - rise, 9, 3, HAIR)
+        px(-5, -19 - rise, 2, 3, HAIR)
+        px(2, -17 - rise, 2, 1, '#1a1424')             // eye
+        px(-9, -13 - rise, 4, 3, SKIN)                 // arms swung wide, steadying
+        px(6, -13 - rise, 4, 3, SKIN)
+        g.restore()
+        return
+    }
+
     // legs
     if (t === 'air') {
-        px(-5, -8, 4, 6, TUNIC_D); px(1, -10, 4, 8, TUNIC_D)
-        px(-5, -3, 4, 3, BOOT); px(1, -3, 5, 3, BOOT)
+        if (p.vy < 0) {
+            // the rise: a knee driven up, the trailing leg under — the jump's
+            // lift, the first beats of the arc (#8127 rule 2: jump reads)
+            px(-5, -12, 4, 6, TUNIC_D); px(1, -8, 4, 6, TUNIC_D)
+            px(-5, -8, 4, 3, BOOT); px(1, -4, 5, 3, BOOT)
+        } else {
+            // the fall: both legs reaching for the floor he is coming down to
+            px(-6, -8, 4, 8, TUNIC_D); px(2, -8, 4, 8, TUNIC_D)
+            px(-7, -2, 5, 2, BOOT); px(2, -2, 5, 2, BOOT)
+        }
     } else if (t === 'walk') {
         const sw = [[-4, 0, 3, -3], [-1, 0, 3, 0], [2, -3, 3, 0], [-1, 0, 3, 0]][legF]
         px(-5 + sw[0], -8 + sw[1], 4, 8 - Math.max(0, sw[1]), TUNIC_D)
@@ -1400,7 +1429,16 @@ function drawSovereign(g, b, tick) {
         return
     }
 
-    drawFigure(g, px, bare, king, leanOf(b.state), sway, tick)
+    // the volley windup falls the hood back and gathers the curse; the dash
+    // windup gathers it too — the king has no hood to fall, the lean is his
+    let wind = 0, charge = 0
+    if (b.state === 'windup') {
+        wind = Math.min(1, b.stateT / 10)            // the hood falls in the first beats
+        charge = b.stateT / BOSS_WINDUP              // the curse gathers to the bolts
+    } else if (b.state === 'windup2') {
+        charge = b.stateT / BOSS_DASH_WINDUP         // the king coils into the dash
+    }
+    drawFigure(g, px, bare, king, leanOf(b.state), sway, tick, wind, charge)
     g.restore()
 }
 
@@ -1414,8 +1452,10 @@ function leanOf(state) {
 // the figure itself — robe, hood or bone, crown or its absence, sleeves by
 // state. `lean` shifts the upper body along the facing axis: back for the
 // windup and the recoil, through for the dash; the hem stays planted.
-// `bare` is the crown's law, read once.
-function drawFigure(g, px, bare, king, lean, sway, tick) {
+// `bare` is the crown's law, read once. `wind` (0..1) falls the hood back in
+// the volley windup; `charge` (0..1) gathers the curse's glow before the
+// bolts or the dash leave (#8127 rule 2: the Sovereign's phases read).
+function drawFigure(g, px, bare, king, lean, sway, tick, wind = 0, charge = 0) {
     const hem = sway ? 1 : 0
     const lx = lean                                  // upper-body shift (facing axis)
     // the robe: A-line to the floor, front edge catching the sconces
@@ -1454,10 +1494,19 @@ function drawFigure(g, px, bare, king, lean, sway, tick) {
         px(2 + lx, -31, 1, 1, CURSE)
         px(-3 + lx, -27, 6, 1, BONE_D)         // the jaw's shadow
     } else {
-        // the veiled form: the hood, and the darkness where a face goes
-        px(-5 + lx, -36, 10, 10, ROBE)
-        px(-3 + lx, -38, 6, 2, ROBE)           // the peak
-        px(-3 + lx, -32, 6, 6, HOOD_D)
+        // the veiled form: the hood, and the darkness where a face goes.
+        // In the volley windup the hood falls back off the head — thrown back
+        // and up — baring the crown and the face's dark before the bolts
+        // leave his hand (#8127 rule 2: the Sovereign's phases read)
+        const hb = wind ? -Math.round(wind * 6) : 0
+        const hv = wind ? -Math.round(wind * 3) : 0
+        px(-5 + lx + hb, -36 + hv, 10, 10, ROBE)
+        px(-3 + lx + hb, -38 + hv, 6, 2, ROBE)         // the peak
+        if (wind) {
+            px(-10 + lx + hb, -36 + hv, 2, 10, ROBE_D) // the back edge in shadow —
+            px(-9 + lx + hb, -27 + hv, 4, 3, ROBE_D)   // cloth falling away, hem trailing
+        }
+        px(-3 + lx, -32, 6, 6, HOOD_D)                 // the face's dark, bared
     }
 
     // the crown: hidden under the hood, dim when guarded, gleaming when bare
@@ -1476,6 +1525,21 @@ function drawFigure(g, px, bare, king, lean, sway, tick) {
         px(-1 + lx, -37, 2, 2, CROWN_D)
     }
     // veiled and guarded: the hood keeps its secret — nothing drawn
+
+    // the curse gathers before the volley / the dash — violet light building
+    // at the Sovereign's leading hand, growing with the windup; the bolts (or
+    // the dash) leave on the beat it has been gathering toward (#8127 rule 2)
+    if (charge > 0) {
+        const cr = Math.round(3 + charge * 8)
+        const cx = 8, cy = -18
+        g.globalAlpha = 0.18 + charge * 0.35
+        g.fillStyle = CURSE_D
+        g.fillRect(cx - Math.floor(cr / 2), cy - Math.floor(cr / 2), cr, cr)
+        g.globalAlpha = 0.4 + charge * 0.5
+        g.fillStyle = CURSE
+        g.fillRect(cx - 2, cy - 2, 4, 4)
+        g.globalAlpha = 1
+    }
 }
 
 // the Sovereign's curse bolts: flat violet shards at the keeper's height —

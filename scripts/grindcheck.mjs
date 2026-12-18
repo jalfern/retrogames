@@ -89,7 +89,7 @@ import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { EAST_LOOK, QUARRY_LOOK } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
-import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, PARK3, park3Height, BOWL3, KICKER3, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, QUARRY_SEAT, QUARRY_BOUND, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
+import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, PARK3, park3Height, BOWL3, KICKER3, SHELF3, CHUTE3, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, QUARRY_SEAT, QUARRY_BOUND, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime, rollVoice, rollRuns, ROLL_MAX, ROLL_TOP, ROLL_FLOOR, ROLL_CUT_LO, ROLL_CUT_HI, ROLL_AIR_K, ROLL_AIR_CUT, ROLL_GRIND_K, ROLL_GRIND_CUT, ROLL_TUMBLE_K, ROLL_TUMBLE_CUT, ROLL_ATTRACT_K, rollSlip, ROLL_SLIP_T, ROLL_SLIP_ATK } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import { PUDDLES, puddleAt, makePuddles, puddleReset, puddleTick, puddleSplash, PUDDLE_MIN_SPEED, PUDDLE_COOLDOWN_S } from '../src/games/GrindCity/puddles.js' // #3941 slice 198 — the park holds water: the law module under test
@@ -4942,6 +4942,142 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             land.x > BOWL3.x - BOWL3.rx + 2 && land.y < -2 && land.speed >= REVERT_SPEED &&
             land.grabPaid,
             `launch=${JSON.stringify(launch)} rim=${JSON.stringify(rim)} land=${JSON.stringify(land)}`)
+    }
+
+    // #8476 item 1 — THE QUARRY's signature geometry: the basin owed two
+    // features and shipped none ("No shelf, no bench" was #7770's time-box
+    // call; the design note's "dug coping shelf rings the rim" never landed).
+    // The issue names the ground: benches, shelves, ledges to ride in the
+    // empty strip between the tram corridor and the rim. THE BENCHES (SHELF3)
+    // are two cut terraces flanking the kicker's flight lane — roll-on ramps
+    // on the west face and the z ends, flat tops that carry a ledge line, a
+    // crisp east lip that pops a rider toward the rim. THE CHUTE (CHUTE3) is
+    // the pit's debris gully cut down the bowl's east wall, mouth at the east
+    // lip: the cut is the wall's own depth above the chute floor, clamped, so
+    // the channel merges into the wall where it runs deep and the pit's floor
+    // stays the pit's deepest point. Every pin below is measured off the
+    // field and the sim, not promised — and the placement law amends by the
+    // issue's own word: features live east of x = 112, the corridor's flat
+    // line (109.5) and every #7770 pin stay exactly what they were.
+    {
+        // the wall's own depth at a point — the chute's clamp reference
+        const wallAt = (x, z) => BOWL3.floor * Math.pow(1 - (((x - BOWL3.x) / BOWL3.rx) ** 2 + (z / BOWL3.rz) ** 2), 0.7)
+        ok('#8476 the quarry ships its signature geometry — the benches pour flat tops at SHELF3.h on both flanks with roll-on ramps and a crisp east lip, the flight lane between them stays the kicker\'s (bench reads zero at the lane, the lane rises under it), and the chute cuts the east wall exactly CHUTE3.cut where the wall runs above its floor, merging where it runs below — never passing the pit\'s floor',
+            // placement: east of the corridor, west of the rim, outside the
+            // kicker's flanks, inside the park
+            SHELF3.x0 >= 112 && SHELF3.x1 < BOWL3.x - BOWL3.rx &&
+            SHELF3.z0 > KICKER3.z1 && SHELF3.z1 < 48 &&
+            CHUTE3.x0 > BOWL3.x && CHUTE3.floor > BOWL3.floor && CHUTE3.hw > CHUTE3.fade &&
+            // the tops pour flat — six points across both terraces read h
+            // exactly (no kicker, no bowl, no chute at these coordinates)
+            [-27, -20, -13, 13, 20, 27].every((z) => [113.6, 114.8, 116].every((x) =>
+                Math.abs(park3Height(x, z) - SHELF3.h) < 1e-9)) &&
+            // roll-on ramps: the west face climbs mid-ramp, the z ends climb
+            Math.abs(park3Height(112.7, 20) - SHELF3.h / 2) < 0.15 &&
+            park3Height(114.8, 9) > SHELF3.h * 0.2 && park3Height(114.8, -9) > SHELF3.h * 0.2 &&
+            // the crisp east lip: full height 0.1 m in, zero 0.2 m out — the
+            // step IS the window
+            Math.abs(park3Height(117.3, 20) - SHELF3.h) < 1e-9 && Math.abs(park3Height(117.6, 20)) < 1e-9 &&
+            // the flight lane stays the kicker's: bench reads zero at the
+            // lane's edges (|z| just inside z0) and at the kicker's flank
+            // gap, the lane itself rises under the flight line
+            Math.abs(park3Height(114.8, 7.9)) < 1e-9 && Math.abs(park3Height(114.8, -7.9)) < 1e-9 &&
+            Math.abs(park3Height(115, 6)) < 1e-9 && park3Height(114.8, 0) > KICKER3.h * 0.35 &&
+            // the chute: mouth cut into the rim, center deeper than the wall
+            // beside it; mid-channel the cut is exactly CHUTE3.cut off the
+            // wall; full cut at z = 2, zero beyond the half-width; the wall
+            // below the floor merges (no cut, no trench)
+            park3Height(149.6, 0) < park3Height(149.6, 3.4) - 0.5 &&
+            Math.abs(park3Height(145, 0) - (wallAt(145, 0) - CHUTE3.cut)) < 1e-9 &&
+            Math.abs(park3Height(145, 2) - (wallAt(145, 2) - CHUTE3.cut)) < 1e-9 &&
+            Math.abs(park3Height(145, 3.05) - wallAt(145, 3.05)) < 1e-9 &&
+            Math.abs(park3Height(145, 3.6) - wallAt(145, 3.6)) < 1e-9 &&
+            Math.abs(park3Height(139, 0) - wallAt(139, 0)) < 1e-9 &&
+            park3Height(139, 0) < CHUTE3.floor &&
+            // and the scan: nothing in the channel's span passes the pit's
+            // floor — the bowl stays the deepest point it always was
+            (() => {
+                for (let x = CHUTE3.x0; x <= 151.6; x += 0.4) for (let z = -CHUTE3.hw; z <= CHUTE3.hw + 1e-9; z += 0.4) {
+                    if (park3Height(x, z) < BOWL3.floor - 1e-9) return false
+                }
+                return true
+            })(),
+            `topN=${park3Height(114.8, -20)} topS=${park3Height(114.8, 20)} lipIn=${park3Height(117.3, 20)} lipOut=${park3Height(117.6, 20)} lane=${park3Height(114.8, 0)} mouth=${park3Height(149.6, 0)} mid=${park3Height(145, 0)} merge=${park3Height(139, 0)}`)
+    }
+
+    // #8476 item 1 — the bench carry: a ledge line is a line you can ride.
+    // A rider dropping onto the north terrace's flat top carries it south at
+    // cruise — zero air ticks across the whole run, y pinned to the top while
+    // the flat band holds — downs the z-end ramp and crosses the flight lane
+    // ON THE GROUND (the lane is the kicker's, not a chasm: the carry law is
+    // that the terrace never pops the rider). The pop is the OTHER law's
+    // business — the east lip, below.
+    {
+        const s = makeGame(5, 'run', 9)
+        s.phase = 'play'
+        s.x = 114.8; s.z = -27; s.y = SHELF3.h; s.heading = Math.PI / 2; s.speed = 6
+        s.air = false; s.vy = 0
+        let airTicks = 0, dev = 0, downed = false
+        for (let t = 0; t < 220; t++) {
+            step(s, {})
+            if (s.air) airTicks++
+            if (!s.air && Math.abs(s.z) >= 10.5 && Math.abs(s.z) <= 29.5) dev = Math.max(dev, Math.abs(s.y - SHELF3.h))
+            if (!s.air && s.z > -8 && s.y < 0.05) downed = true
+            s.events.length = 0
+        }
+        ok('#8476 the bench carries — the north terrace\'s flat top holds the rider at SHELF3.h with zero deviation and zero air ticks, the z-end ramp downs to the lane and the flight lane is crossed on the ground',
+            airTicks === 0 && dev < 1e-3 && downed && !s.air && s.z > -8 && Math.abs(s.y) < 0.05,
+            `air=${airTicks} dev=${dev.toFixed(6)} endZ=${s.z.toFixed(2)} endY=${s.y.toFixed(3)} downed=${downed}`)
+    }
+
+    // #8476 item 1 — the lip pop: rolling east along the top, the crisp lip
+    // (a 0.85 m step inside a 0.002 m window — sub-mesh, exact in the field)
+    // throws the rider: launch AT the lip (x = SHELF3.x1 ± 0.15, y = the top,
+    // vy the terrace's own throw), hang, and land PAST it on the ground — the
+    // pop toward the rim the design note owed. Measured, not promised.
+    {
+        const s = makeGame(5, 'run', 9)
+        s.phase = 'play'
+        s.x = 114.2; s.z = -20; s.y = SHELF3.h; s.heading = 0; s.speed = 6.5
+        s.air = false; s.vy = 0
+        let launch = null, land = null, sinceLaunch = 0
+        for (let t = 0; t < 200 && !land; t++) {
+            const wasAir = s.air
+            step(s, {})
+            if (!wasAir && s.air && !launch) { launch = { x: s.x, y: s.y, vy: s.vy }; sinceLaunch = 0 }
+            if (launch !== null && !land) sinceLaunch++
+            if (wasAir && !s.air && launch !== null) land = { x: s.x, y: s.y, speed: s.speed }
+            s.events.length = 0
+        }
+        ok('#8476 the bench lip pops — the east step launches at the lip (x = SHELF3.x1, y = the top, vy 0.2–0.6), the rider hangs under 40 ticks and lands past the lip on the ground with the fall\'s speed back',
+            launch !== null && land !== null &&
+            Math.abs(launch.x - SHELF3.x1) < 0.15 && Math.abs(launch.y - SHELF3.h) < 1e-3 &&
+            launch.vy > 0.2 && launch.vy < 0.6 &&
+            sinceLaunch < 40 && land.x > SHELF3.x1 + 2 && land.y < 0.1 && land.speed > 6.5,
+            `launch=${JSON.stringify(launch)} land=${JSON.stringify(land)} ticks=${sinceLaunch}`)
+    }
+
+    // #8476 item 1 — the chute ride: committing west off the east lip into
+    // the gully's mouth, the channel funnels — below the rim's shoulder by
+    // mid-channel, speed GAINED on the grade (gravity's own payment), never a
+    // metre below the pit's floor (the clamp's promise), and carried deep
+    // into the bowl (x < 130) where the wall merge lets the rider roll on.
+    {
+        const s = makeGame(5, 'run', 9)
+        s.phase = 'play'
+        s.x = 150.8; s.z = 0; s.y = 0; s.heading = Math.PI; s.speed = 5.5
+        s.air = false; s.vy = 0
+        let funnel = null, minX = 999, minY = 99
+        for (let t = 0; t < 300; t++) {
+            step(s, {})
+            if (funnel === null && s.x <= 144) funnel = { y: s.y, speed: s.speed }
+            minX = Math.min(minX, s.x); minY = Math.min(minY, s.y)
+            s.events.length = 0
+        }
+        ok('#8476 the chute funnels — committing off the east lip the rider is below −3.4 by mid-channel with speed gained on the grade (> 5.8), never passes the pit\'s floor (the clamp holds), and the merge rolls them deep into the bowl (x < 130)',
+            funnel !== null && funnel.y <= -3.4 && funnel.speed > 5.8 &&
+            minY >= BOWL3.floor - 1e-4 && minX < 130,
+            `funnel=${JSON.stringify(funnel)} minY=${minY.toFixed(3)} minX=${minX.toFixed(1)}`)
     }
 
     // #7770 — THE GRADE BINDING: the quarry's stage IS what lookKeyForStage
@@ -21131,7 +21267,7 @@ const WORDS62 = {
         && n169(cabRaw169, 'AC.playSweep(523, 2093, 0.7, \'triangle\', 0.05, null, 0.9)') === 1
         && n169(cabRaw169, 'if (o.done) { ladderDoneRef.current = true; setLadderDone(true) }') === 1)
 
-    ok('#3941 slice 169 cabinet surface — the trophy is worn everywhere the ladder is: the over card\'s capstone clear is the finale, not a door (data-q carries stage-clear vs ladder-done by the same `next` the line reads), the lobby wears the ★ and the top rung\'s empty sub-hint speaks (gated to the top rung, coach-card quiet), the attract rotation gains the trophy line ONLY when done, and the stale lines are gone — SIX RUNGS replaces THREE RUNGS in MESSAGES, no LADDER COMPLETE remains anywhere',
+    ok('#3941 slice 169 cabinet surface — the trophy is worn everywhere the ladder is: the over card\'s capstone clear is the finale, not a door (data-q carries stage-clear vs ladder-done by the same `next` the line reads), the lobby wears the ★ and the top rung\'s empty sub-hint speaks (gated to the top rung, coach-card quiet), the attract rotation gains the trophy line ONLY when done, and the stale lines are gone — #8321 replaced SEVEN RUNGS with NINE CARDS in MESSAGES (the gate died with the unlock line), no LADDER COMPLETE remains anywhere',
         n169(cabRaw169, "data-q={next ? 'stage-clear' : 'ladder-done'}") === 1
         && n169(cabRaw169, "'THE PARK IS YOURS · EVERY RUNG CROWNED'") === 1
         && n169(cabRaw169, "{ladderDone ? '★ ' : ''}") === 1
@@ -21140,8 +21276,8 @@ const WORDS62 = {
         && n169(cabRaw169, 'EVERY RUNG CROWNED — THE PARK IS YOURS') === 1
         && n169(cabRaw169, '...(ladderDone ? [LADDER_DONE_MSG] : [])') === 1
         && n169(cabRaw169, "const LADDER_DONE_MSG = 'THE PARK IS YOURS — EVERY RUNG CROWNED'") === 1
-        && n169(cabRaw169, "'CROWN A STAGE TOUR TO UNLOCK THE NEXT — SEVEN RUNGS, SEVEN LINES, SEVEN CLOCKS'") === 1
-        && !/THREE RUNGS/.test(cabRaw169) && !/LADDER COMPLETE/.test(cabRaw169))
+        && n169(cabRaw169, "'TEN CARDS · THREE PARKS — EVERY CARD OPEN FROM THE START · CROWN A TOUR +1500'") === 1
+        && !/THREE RUNGS/.test(cabRaw169) && !/LADDER COMPLETE/.test(cabRaw169) && !/SEVEN RUNGS/.test(cabRaw169))
 
     // #7814 slice 2 — the branch read: the lobby names the park the selection
     // rides. The line reads the branch OFF LADDER (never a hardcoded park or
@@ -21160,13 +21296,15 @@ const WORDS62 = {
     // #7814 slice 2 — THE GRADE BINDING: the scene's look rides the card the
     // player picks or the rung they ride — lookKeyForStage off the ridden
     // stage's own `park` field, never a hardcoded STAGES[0]. The lobby's
-    // cycle previews the district; the drop-in wears it; the forced ?look=
-    // key still wins over everything (the cold-judge law outlives the bind).
+    // cycle AND the grid's chip preview the district (#8321 — two doors onto
+    // the same law: the arrows and the card tap both call lookGrade(n)); the
+    // drop-in wears it; the forced ?look= key still wins over everything (the
+    // cold-judge law outlives the bind).
     ok('#7814 grade binding: the look grades off the selected/ridden stage\'s park, and the forced URL key still wins',
         n169(cabRaw169, 'const lookGrade = (idx) =>') === 1
         && n169(cabRaw169, 'lookKeyForStage(STAGES[idx] ?? STAGES[0])') === 1
         && n169(cabRaw169, 'lookGrade(0)') === 1
-        && n169(cabRaw169, 'lookGrade(n)') === 1
+        && n169(cabRaw169, 'lookGrade(n)') === 2
         && n169(cabRaw169, 'lookGrade(stageSelRef.current)') === 1
         && n169(cabRaw169, "forcedLook === 'east' || forcedLook === 'quarry' || forcedLook === 'plaza'") === 1
         && !/lookKeyForStage\(STAGES\[0\]\)/.test(cabRaw169))
@@ -22563,16 +22701,20 @@ const WORDS62 = {
         kd.indexOf("if (tapSpaceGuard && c === 'Space') { tapSpaceGuard = false; return }") > kd.indexOf('if (pausedRef.current) return')
         && kd.indexOf("if (tapSpaceGuard && c === 'Space')") < kd.indexOf("if (screenRef.current === 'attract') {"))
     ok('#6001 every transition arm carries the guard and the tap\'s own keyup disarms it',
-        tapRaw.includes("if (hubOpenRef.current && unlockedRef.current > 0) { tapSpaceGuard = true; descendPark(); return }")   // #7814 — the hub's descent is a transition arm too: the synthetic Space must not drop into the rung the tap just selected
-        && tapRaw.includes("tapSpaceGuard = true; startGame(modeRef.current)")
+        tapRaw.includes("tapSpaceGuard = true; startGame(modeRef.current)")
         && tapRaw.includes("else if (screenRef.current === 'replay') { tapSpaceGuard = true; finishOver() }")
         && tapRaw.includes("else if (screenRef.current === 'flight') { tapSpaceGuard = true; flightLive = false; commitDwell(); finishOver() }")
         && tapRaw.includes("else if (screenRef.current === 'over') { tapSpaceGuard = true; toAttract() }")
         && tapRaw.includes("if (ev.code === 'Space') tapSpaceGuard = false"))
-    ok('#6001 tap-to-ollie survives — onPointer arms exactly the five transitions, never a play branch',
-        cnt(tapRaw, 'tapSpaceGuard = true') === 5
-        && cnt(op, 'tapSpaceGuard = true') === 5
-        && !op.includes("=== 'play'"))
+    // #8321 — the hub's descent arm died with the hub tier: one tier means the
+    // canvas tap is the ONLY attract transition, so the count is four, and the
+    // grid's cards and the mode chips are real <button>s App's tapStart (#430)
+    // skips — they never need an arm (no synthetic Space ever follows them).
+    ok('#6001 tap-to-ollie survives — onPointer arms exactly the four transitions, never a play branch',
+        cnt(tapRaw, 'tapSpaceGuard = true') === 4
+        && cnt(op, 'tapSpaceGuard = true') === 4
+        && !op.includes("=== 'play'")
+        && !tapRaw.includes('hubOpenRef'))
 }
 
 // ── #3941 slice 196 — THE PARK WEARS ITS SKY ───────────────────────────────

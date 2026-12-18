@@ -739,7 +739,11 @@ export function makeSki(colorHex) {
     tilt.add(wheel)
 
     // rider: torso/head/arms/legs — a crouched figure that leans with `lean`
-    const suitMat = new THREE.MeshStandardMaterial({ color: 0x20272e, roughness: 0.55 })
+    // #8560 — the suit was a near-black 0x20272e: against bright water the
+    // sleeves and shins merged with the yoke into one dark mass at chase-cam
+    // distance (the dominant view). A mid slate keeps the suit a suit and lets
+    // the limb chains read as limbs; extent, chains and sim untouched.
+    const suitMat = new THREE.MeshStandardMaterial({ color: 0x4d5a66, roughness: 0.55 })
     // #4129 item 5 — two-tone jersey: a dark yoke (the dark suit, as shoulders)
     // over a bright hex chest so the mass reads two-tone from the chase cam
     // instead of one flat box; the total height/extent is unchanged.
@@ -750,6 +754,16 @@ export function makeSki(colorHex) {
     // layer on top (absorb sinks, pop springs).
     yoke.position.set(0, 1.28, 0.14)
     yoke.rotation.x = 0.34
+    // #8560 — the chase cam lives on the -z side and #4129's bright half of
+    // the jersey is the CHEST: from the dominant view the rider read as one
+    // dark lump (near-black yoke + dark sleeves over bright water). A thin
+    // bright panel on the yoke's back face gives the shoulder mass its second
+    // tone from behind — the same two-tone intent, on the side the camera
+    // actually sees. Child of the yoke, so it inherits the riding pitch;
+    // material-only, no extent/chain/sim change.
+    const backPanel = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.03), new THREE.MeshStandardMaterial({ color: 0xe8eef2, roughness: 0.5 }))
+    backPanel.position.set(0, 0.01, -0.19)
+    yoke.add(backPanel)
     lean.add(yoke)
     const vest = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.4, 0.34), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.5 }))
     vest.position.set(0, 1.06, 0.06)

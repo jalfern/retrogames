@@ -2061,6 +2061,34 @@ function helmIcon(ctx, x, y) {
     ctx.fillRect(x + 2, y - 2, 2, 2)
 }
 
+// The plates readout (#8552): the armor IS the health bar (law 1), so the
+// bottom strip gets the one thing the 16 px sprite cannot carry at a glance —
+// a breastplate pip beside the helms. Full steel while the plates are on; the
+// moment they leave, the frame empties and blinks the suit's red, because the
+// hit after the plates is the drop. Display-side ink only: the sim never sees
+// it, the seed stream never touches it.
+function plateIcon(ctx, x, y, gs) {
+    if (gs.k.armor === 1) {
+        ctx.fillStyle = '#c0c8d8'
+        ctx.fillRect(x, y, 5, 1)         // the gorget, shoulders squared
+        ctx.fillRect(x, y + 1, 5, 3)     // the breastplate
+        ctx.fillRect(x + 1, y + 4, 3, 1) // the taper to the fauld
+        ctx.fillStyle = '#5c7088'
+        ctx.fillRect(x + 2, y + 1, 1, 3) // the center seam in the moon's shade
+        ctx.fillStyle = '#e8ecf4'
+        ctx.fillRect(x + 1, y + 1, 1, 1) // the lit edge
+    } else {
+        // undershorts: the frame stays, the plate is gone — and it blinks the
+        // suit's own red so the danger reads without squinting at the knight
+        const blink = (gs.tick >> 4) % 2 === 0
+        ctx.fillStyle = blink ? '#d84048' : '#3a4150'
+        ctx.fillRect(x, y, 5, 1)
+        ctx.fillRect(x, y + 4, 5, 1)
+        ctx.fillRect(x, y, 1, 5)
+        ctx.fillRect(x + 4, y, 1, 5)
+    }
+}
+
 export function paintHud(ctx, gs, top) {
     const score = `SCORE ${pad6(gs.score)}`
     const hi = `HI ${pad6(top)}`
@@ -2094,6 +2122,9 @@ export function paintHud(ctx, gs, top) {
     ctx.fillStyle = '#2a2a48'
     ctx.fillRect(0, H - 16, W, 1)
     for (let i = 0; i < gs.lives; i++) helmIcon(ctx, 8 + i * 11, H - 11)
+    // the plates readout rides the helms (#8552): law 1's health bar, at a
+    // glance, on the strip where nothing else is pinned
+    if (!gs.k.dead) plateIcon(ctx, 8 + gs.lives * 11 + 2, H - 11, gs)
     // the gifts on the strip (slice 2): fan / shield / cross, and the holy
     // light's burn-down bar — what the knight is wearing, at a glance
     let gx = 8 + gs.lives * 11 + 8
