@@ -810,6 +810,48 @@ built + shipped in this PR; 2 closed by #8500; 3 diagnosed by #8500, closed by
   four facts and was proven to fail by hand; measured bounding boxes at four
   viewport heights (1024×620, 1280×720, 1280×800, 1024×500) gate the ship.
 
+Scouted 2026-12-18 by FORGE slot c (`SCOUT MYST` rotation #5, #7294 — the
+written ladder was spent this session: flagshipStage and weakestStage both
+answered null under LANES-prose ownership, so the lane played Myst as a
+player would: attract on desktop, a full run on real keys at 1280×720 and
+390×844, every Age view and the interiors photographed and canvas-motion-
+probed (byte hashes over 8-second windows, 17 nodes), and the solver run
+end to end. Player-visible only. Bullet 1 is the top gap: filed #8649 and
+built + shipped in this PR; bullet 2 stays OPEN for the next lane.
+
+1. ~~**The cabin's first view is a brown smear.** On arrival the camera sat
+   at (0.3, 1.7, 1.6), yaw -60 — 0.9 units off the workshop's +z wall: a
+   stretched plank grain filled the frame, the caption's landmark (the shelf
+   of link stones) read edge-on at the right border, and the room's one
+   interaction, the black iron safe, was entirely behind the lens. The look
+   page promises four worlds "each a dusk-lit place with one living
+   mechanism breathing in it"; what the player saw was a wall. Every existing
+   view gate passed that pose (the grid skips env surfaces, so the smear
+   scored 0% dominant surface; the landmark ray still found the shelf's edge),
+   and the candle and shelf lamp (#8203) burned outside the frame, so the one
+   room with a flicker read as frozen.~~
+   **CLOSED by #8649 (slot c, this PR)** — the cabin pose moved into the
+   room's +x/+z corner, (2.4, 1.6, 1.8) yaw -126, facing the safe–shelf
+   diagonal: both land in the arrival frame with margin (the safe's projected
+   box at NDC x 0.14..0.52), the shelf reads at room scale with its four link
+   stones, and the candle over the safe burns in frame — the workshop breathes
+   on arrival. The spot bearings follow the new pose (safe -148, shelf -93) so
+   the keyboard's center-spot picks what the eye sees. `mystviewcheck` grew
+   the readability law: the safe's projected box (`spotNdc` on the `views()`
+   probe) inside the arrival frame with a 0.15 margin on every side, and the
+   lens not pressed against the shell (`nearEnv`, the nearest env-surface hit
+   across the view grid, ≥ 1.4 — envFrac cannot separate a smeared frame from
+   a roomy one, both ~0.97 shell cells, but the shell's distance does: 0.92
+   vs 3.03). Fail-proven by hand: the old pose turned both laws red.
+2. **The island's landing is a dead photograph.** `landing` is one of the two
+   views where nothing moves across a whole visit (the cabin was the other,
+   now closed above): `amb: 'wind'` plays but no wind reaches the frame —
+   trees still, dusk sky static — and neither the island lantern nor the sea
+   swell touches it; the canvas hash is byte-identical over an 8-second
+   window at every sample. The landing is the island's threshold (the
+   stairway, the palm illusion, the tower lever reveal); it should breathe
+   like the rest of the dusk island. Look, not mechanics.
+
 ## WATCH key (#1624)
 
 Press **Y** in play (or tap ▶ WATCH): the island plays itself on its own

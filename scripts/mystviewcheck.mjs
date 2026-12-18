@@ -37,5 +37,20 @@ for (const id of ROOMS) {
 const cv = (v || {}).cave
 r.check('cave: all four true stars land in the arrival frame', !!cv && cv.starsInFrame === 4, `${cv ? cv.starsInFrame : '-'}/4`)
 r.check('cave: the panel reads as a device, not a slab', !!cv && cv.maxFrac < 0.35, `${cv ? cv.maxFrac : '-'} — gate is 0.35`)
+// #8649 — the cabin's readability law. Its first pose (0.3, 1.7, 1.6 / yaw -60)
+// sat 0.9 units off the +z wall: the frame was one stretched plank surface, the
+// shelf read edge-on at the border, and the room's only interaction — the safe —
+// was behind the lens. Every existing gate passed that view (the grid skips env
+// surfaces, so a wall smear scores 0% dominant; the landmark ray still found the
+// shelf's edge). Two gates see what it cannot: the safe's projected box must land
+// in the arrival frame with a 0.15 margin, and the lens must not be pressed
+// against the shell (envFrac cannot separate a smeared frame from a roomy one —
+// both are ~0.97 shell cells — but the SHELL'S DISTANCE does: 0.9 vs 3.0).
+const cb = (v || {}).cabin
+const cbSafe = cb && cb.spotNdc && cb.spotNdc.safe
+r.check('cabin: the safe reads in the arrival frame', !!cbSafe && !cbSafe.behind &&
+  cbSafe.x0 > -0.85 && cbSafe.x1 < 0.85 && cbSafe.y0 > -0.85 && cbSafe.y1 < 0.85,
+  cbSafe && !cbSafe.behind ? `x ${cbSafe.x0.toFixed(2)}..${cbSafe.x1.toFixed(2)} y ${cbSafe.y0.toFixed(2)}..${cbSafe.y1.toFixed(2)}` : 'safe behind the lens')
+r.check('cabin: the lens is not pressed against the shell', !!cb && cb.nearEnv >= 1.4, `nearEnv ${cb ? cb.nearEnv : '-'} — gate is 1.4`)
 r.info('worst single-surface share', `${Math.round(worst * 100)}% — gate is 80%`)
 r.exit(browser)
