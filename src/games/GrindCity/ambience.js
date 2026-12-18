@@ -643,6 +643,38 @@ export const COMMONS_LOOK = {
     concrete: { r: 0.44, g: 0.56, b: 0.33 },
 }
 
+// #8780 — THE LOT: the fifth park's grade. The work-light hour: a pale
+// overcast zenith with the sun low and warm through haze — the lot's dust
+// pulls the fog IN (the shortest view of the five parks, the quarry's own
+// trick), and the ground bounce is asphalt, not green: the lot's light
+// signature is grey-on-grey with one warm edge. All original, all in code.
+export const LOT_LOOK = {
+    key: 'lot',
+    parkKey: 'the-lot',                 // the stage field #8780 sets to bind
+    sky: [
+        [0, '#78848f'],                 // overcast zenith, slate and cool
+        [0.45, '#9aa4ac'],              // the haze thickens
+        [0.75, '#cfc8b8'],              // warm band where the sun sits low
+        [1, '#e4dcc8'],                 // horizon, dust-light
+    ],
+    sunSkyCol: '#ffe9c0',               // the disc, low and hazy warm
+    glowTint: 0xd8cfae,
+    fog: { color: 0xb4b0a4, near: 26, far: 120 },   // the lot's dust pulls the
+                                                    // fog IN — the shortest view
+                                                    // of the five parks
+    envIntensity: 0.45,                 // overcast: the plaza's day, dampened
+    sunTint: 0xffd9a0, sunIntensity: 2.0,
+    hemiSky: 0xa8b0b8, hemiGround: 0x4a4d52, hemiIntensity: 1.1,   // the ASPHALT ground bounce —
+                                                // the lot's own light signature
+    // the lot footprint (x 196–240, z −48..48 — east of the commons)
+    footprint: { x0: 196, x1: 240, z0: -48, z1: 48 },
+    // asphalt: the city's work ground — poured dark grey with the lot's own
+    // wear, cooler and darker than the district's marine concrete, without
+    // its oil stains. The depth/slope/mottle laws still ride on top, so the
+    // pad and the deck darken cool through the y law like every other pour.
+    concrete: { r: 0.34, g: 0.35, b: 0.37 },
+}
+
 // #8727 — the commons' OWN PEOPLE: five two-point shuttle circuits on the
 // flat lawn — the north esplanade walk, the garden's south path, the east
 // walk, the west cross and the northeast stroll. Every path sits on ground

@@ -688,6 +688,132 @@ export function park4ShadeAt(x, z) {
     return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
 }
 
+// #8780 — THE LOT: the fifth park, east of the commons. The commons' edge
+// (196) is the seam; its esplanade ends at 194, so the seam column pours
+// flat 0 and the districts are continuous by construction — the same law
+// #7770 and #8727 rode. The lot is the city's work ground: a parking
+// structure mid-build, asphalt and poured concrete where the other four
+// parks pour steel, dust or lawn. Its layout does NOT rhyme: the four
+// landed parks organize around a CENTER (the plaza's basin, the district's
+// spine, the quarry's pit, the commons' garden); the lot organizes around a
+// GRID — one ramp-to-deck spine plus parallel poured pads, a line you weave
+// rather than circle. Like the quarry and the commons it is terrain, not
+// steel: no rail id rides into RAILS (the #7816 dormancy law stands), and
+// the card that rides it commutes west to the plaza's steel for the crown.
+// The kit (barriers, lamps, the dump's gravel) rides ambience.js as the
+// slice's second increment.
+export const PARK5 = {
+    key: 'the-lot',
+    name: 'THE LOT',
+    x0: 196, x1: 240, z0: -48, z1: 48,
+}
+
+// THE RAMP: the parking structure's climb — a smoothstep lane from the north
+// apron up to the deck's crest, x-flanks faded 1 m (K3's band law). The
+// foot's zero grade is the roll-on; the crest's zero grade hands the rider
+// to the deck without a step.
+export const RAMP5 = { x0: 216, x1: 224, z0: -40, z1: -26, h: 2.0 }
+
+// THE DECK: the plateau the ramp crowns — flat top, 1 m poured faces west
+// and east, the SOUTH pour IS the drop-off line (2.0 m over 1.8 m of grade:
+// steep, crisp at the lip, rideable at speed), and the shoulders' north
+// faces are crisp 2 m walls — the deck's hazard, not its line.
+export const DECK5 = { x0: 214, x1: 232, z0: -26, z1: -16, h: 2.0, pour: 1.8 }
+
+// THE MOUND: the gravel dump — the crown LEANS: the north roll-on is gentle
+// (rzN), the south face is the angle of repose (rzS, ~2.3x steeper), so the
+// crest spits the rider south onto the footing field. The dump's own law —
+// the berm and the garden are symmetric crowns; this one is not.
+export const MOUND5 = { x: 223, z: -6, rx: 6, rzN: 7, rzS: 3, h: 1.5 }
+
+// THE FOOTINGS: five poured pads staggered across the lot's middle — a
+// weaving line of 3.5 m tops with 0.3 m graded rolls: pop lips and manual
+// pads between them, the lot's grid made rideable.
+export const FOOTINGS5 = [
+    { x: 203, z: 4 }, { x: 207, z: 10 }, { x: 211, z: 4 }, { x: 215, z: 10 }, { x: 219, z: 4 },
+]
+export const FOOTING5_H = 0.55
+
+// THE PAD: the sunken foundation — a RECTANGULAR depression (the world's
+// only one; every other bowl is elliptical), 0.55 m down with 0.6 m poured
+// rims on all four sides: rideable in and out at speed, a drained
+// foundation the lot's own stone.
+export const PAD5 = { x0: 226, x1: 239, z0: 20, z1: 38, floor: -0.55 }
+
+// THE CURB: the street curb along the south edge — a graded north face
+// (the roll-up from the lot), a flat 0.45 m top and a crisp south drop
+// (LEDGE4's law, the lot's own concrete): a manual line at the lot's edge.
+export const CURB5 = { x0: 198, x1: 236, z0: 44, z1: 45.5, h: 0.45 }
+
+/** The lot's surface height at (x, z). The same helper laws (ss/band), a
+ *  different park: the ramp's climb, the deck's plateau and south pour, the
+ *  leaning dump, the footing grid, the rectangular pad and the street curb,
+ *  everything else flat asphalt. Pure and deterministic like all five
+ *  fields. */
+export function park5Height(x, z) {
+    let h = 0
+    // The ramp — the structure's climb: a smoothstep lane with faded flanks.
+    if (z > RAMP5.z0 && z <= RAMP5.z1 + 0.001) {
+        h += RAMP5.h * ss(RAMP5.z0, RAMP5.z1, z) * band(x, RAMP5.x0 - 1, RAMP5.x0, RAMP5.x1, RAMP5.x1 + 1)
+    }
+    // The deck — the plateau: flat top, poured west/east faces, the south
+    // pour the drop-off line, crisp north shoulders. max() against the ramp:
+    // the two meet at the crest column and never stack.
+    if (x > DECK5.x0 - 1 && x < DECK5.x1 + 1 && z > DECK5.z0 && z < DECK5.z1 + DECK5.pour + 0.001) {
+        const deck = DECK5.h * band(x, DECK5.x0 - 1, DECK5.x0, DECK5.x1, DECK5.x1 + 1) *
+            (z <= DECK5.z1 ? 1 : 1 - ss(DECK5.z1, DECK5.z1 + DECK5.pour, z))
+        h = Math.max(h, deck)
+    }
+    // The mound — the leaning dump: the same rounded crown law, but the
+    // south ellipse is tighter, so the angle of repose IS the south face.
+    const rzM = z < MOUND5.z ? MOUND5.rzN : MOUND5.rzS
+    const m2 = ((x - MOUND5.x) / MOUND5.rx) ** 2 + ((z - MOUND5.z) / rzM) ** 2
+    if (m2 < 1) h += MOUND5.h * Math.pow(1 - m2, 0.7)
+    // The footings — the grid's poured pads: banded boxes, graded rolls.
+    for (const f of FOOTINGS5) {
+        h += FOOTING5_H * band(x, f.x - 2.05, f.x - 1.75, f.x + 1.75, f.x + 2.05) *
+            band(z, f.z - 2.05, f.z - 1.75, f.z + 1.75, f.z + 2.05)
+    }
+    // The pad — the rectangular foundation: flat floor inside the mouth,
+    // poured rims rising 0.6 m outside it on all four sides.
+    if (x > PAD5.x0 - 0.6 && x < PAD5.x1 + 0.6 && z > PAD5.z0 - 0.6 && z < PAD5.z1 + 0.6) {
+        const inner = band(x, PAD5.x0 - 0.6, PAD5.x0, PAD5.x1, PAD5.x1 + 0.6) *
+            band(z, PAD5.z0 - 0.6, PAD5.z0, PAD5.z1, PAD5.z1 + 0.6)
+        h += PAD5.floor * inner
+    }
+    // The curb — LEDGE4's law on the lot's own concrete: graded north
+    // face, flat top, crisp south drop.
+    if (x > CURB5.x0 && x < CURB5.x1) {
+        const cx = band(x, CURB5.x0 - 0.8, CURB5.x0, CURB5.x1, CURB5.x1 + 0.8)
+        const cz = ss(CURB5.z0 - 2, CURB5.z0, z) * (1 - ss(CURB5.z1, CURB5.z1 + 0.2, z))
+        h += CURB5.h * cx * cz
+    }
+    return h
+}
+
+/** The lot's gradient — park4GradAt's central-difference law on
+ *  park5Height. */
+export function park5GradAt(x, z) {
+    const e = 0.22
+    return {
+        gx: (park5Height(x + e, z) - park5Height(x - e, z)) / (2 * e),
+        gz: (park5Height(x, z + e) - park5Height(x, z - e)) / (2 * e),
+    }
+}
+
+/** The lot's baked shading — park4ShadeAt's ring-curvature law on
+ *  park5Height (VISUAL ONLY, the sim never sees it). */
+export function park5ShadeAt(x, z) {
+    const R = 1.7
+    let s = 0
+    for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4
+        s += park5Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
+    }
+    const conc = (s - 8 * park5Height(x, z)) / 8
+    return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
+}
+
 export function railAt(rail, t) {
     return {
         x: rail.ax + (rail.bx - rail.ax) * t,
@@ -1776,24 +1902,31 @@ export const MESH_STEP = 0.8
 // byte-identical: columns are added only at the far east, and the seam
 // column at PARK3.x1 still reads park3Height (its features end at 150,
 // flat 0 — the same height the commons' lawn pours).
-export const MESH_EAST = PARK4.x1
+// #8780 — THE LOT extends the same law once more: MESH_EAST is the WORLD's
+// east edge (PARK5.x1), and the seam law gains its fifth field east of
+// PARK4.x1. Every district, quarry, commons and plaza column keeps its node
+// heights byte-identical: columns are added only at the far east, and the
+// seam column at PARK4.x1 still reads park4Height (its features end at 194,
+// flat 0 — the same height the lot's asphalt pours).
+export const MESH_EAST = PARK5.x1
 /** The ground the sim rides and the mesh draws — ONE law, one source (the
  *  slice-69 standing): the plaza's field west of the seam, the district's
  *  east of it, the quarry's east of the district's edge, the commons' east
- *  of the quarry's. Pure and deterministic like all four fields. */
+ *  of the quarry's, the lot's east of the commons'. Pure and deterministic
+ *  like all five fields. */
 export function groundHeightAt(x, z) {
-    return x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
+    return x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
 }
 /** The gradient half of the same seam law — gradAt west, park2GradAt
- *  second, park3GradAt third, park4GradAt east. */
+ *  second, park3GradAt third, park4GradAt fourth, park5GradAt east. */
 export function groundGradAt(x, z) {
-    return x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
+    return x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
 }
 /** The baked-shading half of the same seam law (VISUAL ONLY, like shadeAt):
- *  shadeAt west, park2ShadeAt second, park3ShadeAt third, park4ShadeAt east
- *  — the commons ages by its own curvature. */
+ *  shadeAt west, park2ShadeAt second, park3ShadeAt third, park4ShadeAt
+ *  fourth, park5ShadeAt east — the lot ages by its own curvature. */
 export function groundShadeAt(x, z) {
-    return x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
+    return x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
 }
 // #8161 — THE GATE opens: the district's own east edge is the east branch's
 // bound. The plaza's clamp (±BOUND = 48) sits inside the seam (52) — the
@@ -1824,6 +1957,15 @@ export const QUARRY_SEAT = { x: 130, z: -33 }
 // construction, each park's cards dropping on their own ground.
 export const COMMONS_BOUND = PARK4.x1
 export const COMMONS_SEAT = { x: 158, z: -34 }
+// #8780 — THE LOT's gate: its own east edge is its bound, and its seat is
+// the ramp foot's north apron (2 m north of the foot at z = −40, in the
+// ramp lane's heading), facing +z the same heading law all parks use — the
+// rider rolls south off the apron, onto the ramp's foot, climbs to the
+// deck and pours off its south face onto the mound and the footing field.
+// The other four seats never move: byte-identical by construction, each
+// park's cards dropping on their own ground.
+export const LOT_BOUND = PARK5.x1
+export const LOT_SEAT = { x: 220, z: -42 }
 export function meshHeightAt(x, z) {
     // #8161 — the district grid: the same MESH_STEP lattice running east from
     // the seam column to MESH_EAST. Node heights come from groundHeightAt —

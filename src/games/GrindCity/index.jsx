@@ -343,7 +343,7 @@ const MESSAGES = [
     'HOLD ◀/▶ THROUGH A SPIN — BIG AIRS COMMIT 360s AND BEYOND · RELEASE TO FREEZE IT',
     'CLEAN TRICKS CHARGE THE SPECIAL METER · REVERTS + MEGA AIRS COUNT DOUBLE · FULL = IT FIRES ON YOUR NEXT AIR — SCORE ×2',
     'THREE CHALLENGES TOUR THE PARK — GAP BIG AIR · 2 REVERTS · ROOF MEGA — EACH PAYS + A TOUR BONUS',
-    'ELEVEN CARDS · FOUR PARKS — EVERY CARD OPEN FROM THE START · CROWN A TOUR +1500',
+    'TWELVE CARDS · FIVE PARKS — EVERY CARD OPEN FROM THE START · CROWN A TOUR +1500',
 ]
 
 // #3941 slice 169 — the trophy: a device that has crowned the top rung rides
@@ -706,10 +706,10 @@ const GrindCityGame = () => {
         const forcedLook = GLQ.get('look')
         let lookKeyNow = null
         const lookGrade = (idx) => {
-            // #7770 grew this whitelist for the quarry; #8727 grows it for
-            // the commons: the judge can still force any park's grade off the
-            // URL, one key per park.
-            const k = forcedLook === 'east' || forcedLook === 'quarry' || forcedLook === 'commons' || forcedLook === 'plaza'
+            // #7770 grew this whitelist for the quarry; #8727 for the commons;
+            // #8780 for the lot: the judge can still force any park's grade
+            // off the URL, one key per park.
+            const k = forcedLook === 'east' || forcedLook === 'quarry' || forcedLook === 'commons' || forcedLook === 'lot' || forcedLook === 'plaza'
                 ? forcedLook
                 : lookKeyForStage(STAGES[idx] ?? STAGES[0])
             if (k === lookKeyNow) return k
@@ -6339,7 +6339,7 @@ const GrindCityGame = () => {
                             The capstones are read off LADDER (the branch
                             crowns — never hardcoded indices) and wear a gold
                             edge + 👑; the seat fills gold. */}
-                        <div data-q="stage-grid-hint" className="mt-3 max-w-[92vw] text-center text-[10px] font-black tracking-[0.16em] text-white/70 drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">ELEVEN CARDS · FOUR PARKS — TAP A CARD TO PICK IT</div>
+                        <div data-q="stage-grid-hint" className="mt-3 max-w-[92vw] text-center text-[10px] font-black tracking-[0.16em] text-white/70 drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">TWELVE CARDS · FIVE PARKS — TAP A CARD TO PICK IT</div>
                         <div data-q="stage-grid" className="mt-2 grid grid-cols-3 gap-1.5">
                             {STAGES.map((_, i) => {
                                 const cap = LADDER.some((b) => b.capstone === i)

@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -110,6 +110,22 @@ function concreteColor(x, z, y, out, worn) {
         r *= 0.90 + cn * 0.16; gr *= 0.92 + cn * 0.14; b *= 0.88 + cn * 0.12
         if (cn > 0.72) { const k = 1 - (cn - 0.72) * 0.7; r *= k; gr *= k; b *= k * 0.96 }
         if (cn < 0.22) { r *= 1.05; gr *= 1.08; b *= 0.92 }   // the worn, dry hints
+    }
+    // #8780 — THE LOT pours asphalt: the city's work ground, poured dark grey
+    // east of the commons. Keyed off LOT_LOOK.footprint (mirrors PARK5; #8780
+    // owns the geometry) so the look follows the ground — the seam vertex at
+    // x = 196 takes the lot's pour (the commons' own branch stops strictly
+    // below it). The mottle is tire wear and gravel spill, not mown stripe:
+    // the same n2 the other pours use, weighted darker where the wheels have
+    // worked the surface. Sets the BASE only: the depth/slope/mottle laws
+    // still ride on top, so the pad and the deck darken cool through the y
+    // law below, like every other pour in the world.
+    if (x >= LOT_LOOK.footprint.x0 && x < LOT_LOOK.footprint.x1 && z > LOT_LOOK.footprint.z0 && z < LOT_LOOK.footprint.z1) {
+        r = LOT_LOOK.concrete.r; gr = LOT_LOOK.concrete.g; b = LOT_LOOK.concrete.b
+        const ln = n2(Math.round(x * 0.8) - 17, Math.round(z * 0.8) + 31)
+        r *= 0.92 + ln * 0.14; gr *= 0.92 + ln * 0.14; b *= 0.94 + ln * 0.12
+        if (ln > 0.7) { const k = 1 - (ln - 0.7) * 0.55; r *= k; gr *= k; b *= k }   // tire-worked dark
+        if (ln < 0.24) { r *= 1.10; gr *= 1.08; b *= 1.02 }   // gravel spill, pale
     }
     if (y < -0.2) { const d = Math.min(1, -y / 5); r -= d * 0.34; gr -= d * 0.30; b -= d * 0.14 }  // bowls darken cool
     if (y > 1.5) { r += 0.05; gr += 0.04 }                 // decks catch sun
@@ -1675,6 +1691,9 @@ export function lookKeyForStage(stage) {
     // #8727 — the commons' stage declares 'the-commons' and grades as the
     // commons: one lookup per park, the plaza stays the floor.
     if (stage.park === COMMONS_LOOK.parkKey) return COMMONS_LOOK.key
+    // #8780 — the lot's stage declares 'the-lot' and grades as the lot: one
+    // lookup per park, the plaza stays the floor.
+    if (stage.park === LOT_LOOK.parkKey) return LOT_LOOK.key
     return 'plaza'
 }
 
@@ -1700,7 +1719,7 @@ export function applyLookGrade(scene, renderer, key, lights = {}) {
     // #8727 — the grade registry grows a fourth key: east keeps its harbour
     // haze, quarry the pit's golden hour, commons the green's early morning,
     // anything else is the plaza's baseline by definition.
-    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : key === 'commons' ? COMMONS_LOOK : null
+    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : key === 'commons' ? COMMONS_LOOK : key === 'lot' ? LOT_LOOK : null
     // sky stops — mutate IN PLACE so the two pinned loops read the new ladder
     const stops = look ? look.sky : LOOK_BASELINE.stops
     SKY_GRAD.length = 0
