@@ -372,6 +372,16 @@ export function rivalBoostFx(dist, tier) {
     }
 }
 
+// #8572: the field's other voices ride the same law. A rival's bump, link and
+// lap are the player's own sounds attenuated by the same proximity curve —
+// capped at maxVol (the field never stacks into a wall of noise), linear
+// fade to silence at `mute`, `far` past `near` for the triangle timbre.
+// Pure so cometdrifthdcheck can gate it.
+export function rivalVoiceFx(dist, vol) {
+    const prox = Math.max(0, 1 - dist / RIVAL_BOOST.mute)
+    return { vol: Math.min(vol, RIVAL_BOOST.maxVol) * prox, far: dist > RIVAL_BOOST.near }
+}
+
 // the Gulch's seven-car field — original drivers, skill in top-speed units.
 export const RIVALS = [
     { name: 'BLAZE', color: 'blaze', skill: 0.86 },

@@ -35,6 +35,7 @@ const MUTATE_CWALL = args.includes('--mutate-cwall')
 const SKIP_BROWSER = args.includes('--skip-browser')
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SHARD = resolve(HERE, '../src/games/CometDriftHD/index.jsx')
+const SIM = resolve(HERE, '../src/games/CometDrift/sim.js')
 
 // #8051: the dev-server URL of the module Vite serves for a source file, so
 // every mutate proof can hash the served bytes (delivery.mjs) instead of
@@ -697,6 +698,42 @@ if (args.includes('--mutate-floor')) {
         if (floormutat) {
             pull(SCENE)
             console.log('  ..    floor mutation restored')
+        }
+    })
+}
+
+// #8572 rival-voice mutant: kill the proximity curve — rival voices stop
+// attenuating and never fade to silence. The law gates MUST go red.
+const VOICELINE = 'return { vol: Math.min(vol, RIVAL_BOOST.maxVol) * prox, far: dist > RIVAL_BOOST.near }'
+let voicemutat = false
+if (args.includes('--mutate-voice')) {
+    const vsrc = readFileSync(SIM, 'utf8')
+    if (!vsrc.includes(VOICELINE)) { console.error('MUTATE_VOICE: rival-voice law not found — probing stale code.'); process.exit(2) }
+    plant(SIM, vsrc.replace(VOICELINE, 'return { vol, far: false } /* voicemut */'))
+    voicemutat = true
+    console.log('  ..    mutated: rival voices are unattenuated and never fade — the #8572 law gates MUST report FAILs')
+    process.on('exit', () => {
+        if (voicemutat) {
+            pull(SIM)
+            console.log('  ..    rival-voice mutation restored')
+        }
+    })
+}
+
+// #8572 rival-sink mutant: lift the nearest-two stacking cap — a six-wide
+// scrape would stack every rival voice at once. The sink pin MUST go red.
+const SLICELINE = 'for (const d of distant.slice(0, 2))'
+let rsinkmutat = false
+if (args.includes('--mutate-rivalsink')) {
+    const rsrc = readFileSync(SHARD, 'utf8')
+    if (!rsrc.includes(SLICELINE)) { console.error('MUTATE_RIVERSINK: stacking cap not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, rsrc.replace(SLICELINE, 'for (const d of distant.slice(0, 99))'))
+    rsinkmutat = true
+    console.log('  ..    mutated: the stacking cap is gone — the #8572 sink pin MUST report a FAIL')
+    process.on('exit', () => {
+        if (rsinkmutat) {
+            pull(SHARD)
+            console.log('  ..    rival-sink mutation restored')
         }
     })
 }
@@ -3218,6 +3255,36 @@ console.log("player feedback names (#7894 — the race feedback rides the sim's 
     ok(jsx.includes(W3), 'the best-lap ledger gate listens for COMET')
     const players = (jsx.match(/who === 'PLAYER'/g) || []).length
     ok(players === 1 && jsx.includes("if (ev.e === 'spin' && ev.who === 'PLAYER')"), `the sole remaining 'PLAYER' gate is the spin gate (CPU-only; count=${players})`)
+}
+
+// #8572: the field's voices ride the twin's proximity law. Rival boosts,
+// bumps, links and laps were silent in the HD sink (the twin's #440 item-5
+// law gave the distant boost a voice; the HD field heard nothing but the
+// player's own feedback). The new law is the same curve: capped at the
+// rival-boost ceiling, linear fade to silence at the mute radius, `far`
+// past `near` for the triangle timbre. --mutate-voice kills the curve and
+// --mutate-rivalsink lifts the stacking cap; both MUST redden these gates.
+console.log('rival voices ride the proximity law (#8572):')
+{
+    const S = await import('file://' + SIM + '?t=' + (Date.now() + 8572))
+    ok(S.RIVAL_BOOST.near === 140 && S.RIVAL_BOOST.mute === 700 && S.RIVAL_BOOST.maxVol === 0.07,
+        'law constants unchanged: near 140, mute 700, ceiling 0.07')
+    const at0 = S.rivalVoiceFx(0, 0.15), at350 = S.rivalVoiceFx(350, 0.15), at700 = S.rivalVoiceFx(700, 0.15)
+    ok(at0.vol === S.RIVAL_BOOST.maxVol && at700.vol === 0, 'endpoints: capped at the ceiling beside the player, silence at the mute radius')
+    ok(at350.vol > 0 && at350.vol < at0.vol, 'linear fade between — the closer, the louder')
+    ok(S.rivalVoiceFx(0, 0.4).vol <= S.RIVAL_BOOST.maxVol, 'the ceiling holds — even a loud source never stacks past the cap')
+    ok(S.rivalVoiceFx(0, 0.15).far === false && S.rivalVoiceFx(140, 0.15).far === false && S.rivalVoiceFx(141, 0.15).far === true,
+        'far is the timbre boundary: false up to 140u, true past it')
+    // Sink side: the collection + playback pins (source strings, the
+    // cometcheck rival-boost gate style — the sink is JSX, not node-importable).
+    const jsx = readFileSync(SHARD, 'utf8')
+    ok(jsx.includes('const rivalOf = (ev) => g.karts.find((k) => k.name === ev.who)'), 'sink: rival lookup by event name')
+    for (const k of ['boost', 'link', 'bump', 'lap']) ok(jsx.includes(`distant.push({ kind: '${k}'`), `sink: the ${k} voice is collected`)
+    ok(jsx.includes('fx: rivalBoostFx(Math.hypot(K.x - P0.x, K.y - P0.y), ev.tier)'), 'sink: the rival boost rides the twin law (raw plane distance)')
+    ok(jsx.includes('distant.sort((a, b) => b.fx.vol - a.fx.vol)'), 'sink: loudest rival voice first')
+    ok(jsx.includes('for (const d of distant.slice(0, 2))'), 'sink: the nearest-two stacking cap (#440 item 5)')
+    ok(jsx.includes('if (d.fx.vol < 0.004) break'), 'sink: the same silence floor as the twin')
+    ok(jsx.includes("const timbre = d.fx.far ? 'triangle' : 'square'"), 'sink: triangle timbre when far, square when near')
 }
 
 // ---- #718: the floor follows the course ------------------------------------------------

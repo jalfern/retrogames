@@ -830,6 +830,11 @@ function softDash() {
 // DataTexture (no canvas), so the check can still count pools headless.
 export function makePool(count, size) {
     const pos = new Float32Array(count * 3)
+    // #8572: dead particles are PARKED below the world floor, never left at
+    // their last spot. An additive pool's zeroed colour adds nothing, but the
+    // dust pool runs NormalBlending — there a zeroed colour rasterizes as a
+    // black dot on the track. step() and clear() keep them parked.
+    for (let i = 0; i < count; i++) pos[i * 3 + 1] = -9999
     const col = new Float32Array(count * 3)
     const vel = new Float32Array(count * 3)
     const life = new Float32Array(count)
@@ -865,7 +870,7 @@ export function makePool(count, size) {
         step(gravity, floor = 0) {
             let n = 0
             for (let i = 0; i < count; i++) {
-                if (life[i] <= 0) { col[i * 3] = 0; col[i * 3 + 1] = 0; col[i * 3 + 2] = 0; continue }
+                if (life[i] <= 0) { col[i * 3] = 0; col[i * 3 + 1] = 0; col[i * 3 + 2] = 0; pos[i * 3 + 1] = -9999; continue }
                 life[i]--
                 pos[i * 3] += vel[i * 3]; pos[i * 3 + 1] += vel[i * 3 + 1]; pos[i * 3 + 2] += vel[i * 3 + 2]
                 vel[i * 3 + 1] += gravity
@@ -882,6 +887,7 @@ export function makePool(count, size) {
         },
         clear() {
             life.fill(0); col.fill(0); alive = 0
+            for (let i = 0; i < count; i++) pos[i * 3 + 1] = -9999 // #8572: park, don't leave on-track
             posAttr.needsUpdate = true; colAttr.needsUpdate = true
         },
         // #1016: bright live particles for the 2D bloom fallback (refuge tier).
