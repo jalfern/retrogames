@@ -399,8 +399,14 @@ ok(!ownsGap([QA(902, 'SSX', 'general polish notes only')], 'SSX', FIX_GAPS.SSX[0
 ok(flagshipStage({ gapsByGame: FIX_GAPS, qaIssues: [], buildingQa: [] }).game === 'SSX',
     'idle: flagship order must start at SSX (Jon\'s order, #841)')
 const stageReal = flagshipStage({ gapsByGame: REAL_GAPS, qaIssues: [], buildingQa: [] })
-ok(REAL_GAPS.SSX.length === 0 && (FIRST_OPEN ? stageReal && stageReal.game === FIRST_OPEN : stageReal === null),
-    '#991: SSX shipped its gap list empty (#980/#988) — the stage names the first flagship with a real gap, or null when every gap is owned (derived: today ' + (FIRST_OPEN || 'every gap owned -> null') + '), no crash')
+// #8546: the `REAL_GAPS.SSX.length === 0` conjunct this used to carry pinned
+// SSX's honest list EMPTY forever — the #991 trap in its third shape (#7727/
+// #1001 precedent): the scout-round h3 fix un-hid round 3's two OPEN bullets
+// (#8544 snowflake multipliers, #8543 instructor card), and a flagship
+// re-growing honest work must never redden main. Derive the expectation: the
+// stage names the first flagship with a real gap, or null when all are owned.
+ok(FIRST_OPEN ? stageReal && stageReal.game === FIRST_OPEN : stageReal === null,
+    '#991/#8546: the stage names the first flagship with a real gap, or null when every gap is owned (derived: today ' + (FIRST_OPEN || 'every gap owned -> null') + '), no crash')
 ok(flagshipStage({ gapsByGame: { 'SSX': ['a', 'b'], 'Emberwood': ['c'] }, qaIssues: [QA(903, 'SSX', 'a')], buildingQa: [] }).gap === 'b',
     'idle: an owned gap is skipped for the next one in the same README')
 ok(flagshipStage({ gapsByGame: { 'SSX': ['a', 'b'], 'Emberwood': ['c'] }, qaIssues: [QA(904, 'SSX', 'a'), QA(905, 'SSX', 'b')], buildingQa: [] }).game === 'Emberwood',

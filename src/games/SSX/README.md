@@ -739,7 +739,9 @@ the docs/ART.md bar
   World Circuit gold medals) across three classes (Freestyle / BX / Alpine),
   each with own statistics and boarding style. Here the six seats are CPU
   pace caps only and the player's rider is fixed: no choice, no statistics,
-  no class, no unlocks.
+  no class, no unlocks. **CLOSED by #8002 item 4**: the character select
+  ships — six riders, three classes, statistics that ride (#8155), and the
+  unlock ladder earns riders by play (#8160); see "The rider select" above.
 - **No warmup — the first run starts untaught.** The original opened on a
   Warmup stage where an instructor rider walked the controls before the
   circuit. Here a new player drops straight into heat 1/3; the trick book
@@ -760,7 +762,9 @@ the docs/ART.md bar
   DOM trick-meter bar and its `TRICK METER · FULL ARMS OVER` caption sit
   bottom-centre — the bar cuts through the rider and the field around them
   all run. Portrait clears it (#7778 moved the meter above the pad band);
-  landscape keeps the meter at bottom-centre over the action.
+  landscape keeps the meter at bottom-centre over the action. **CLOSED by
+  #8002**: the trick meter leaves the rider's corridor in short landscape
+  (#8031).
 
 ### Scout (forge slot a, 2026-12-16) — played session: attract, full desktop
 tournament, showoff leg, phone portrait + landscape legs, against SSX (2000)
@@ -785,11 +789,15 @@ and the docs/ART.md bar
 - **The rank chip reads `P0/6` during the countdown.** `place: 0` until the
   sim computes live places, and the rAF loop overwrites the static `P1/6`
   markup on the first frame — for the ~3 s countdown the HUD shows a place that
-  does not exist (both desktop and phone legs).
+  does not exist (both desktop and phone legs). **CLOSED by #8002**: the rank
+  chip never reads a place that does not exist (#8007).
 - **SHOWOFF is barely advertised.** The pulsing attract prompt is `PRESS ANY
   KEY OR TAP`, which always starts RACE; `PRESS 2 FOR SHOWOFF` lives only as
   one rotating attract message, so most players never see mode 2 exist. The
-  original SSX gave Tricky mode equal billing in its mode select.
+  original SSX gave Tricky mode equal billing in its mode select. **CLOSED by
+  #8002 item 2**: the mode-select chip row rides the attract card on every
+  screen — desktop billing for SHOWOFF/FREERIDE (#8057) — and the title
+  card's mode chips put both modes on a phone (#8046).
 
 Verified working, dropped: the sparkle dots above the horizon are the #685
 sun-glitter layer (art, not an artifact); `Digit2` on attract does start
