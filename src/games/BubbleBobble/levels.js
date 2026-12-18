@@ -113,7 +113,10 @@ export function genLevel(level) {
     // the original's gradual-variety shape: the hand-authored rooms (caves
     // 1–20) keep their fixed spawns, and the switcher lives in the generated
     // deep game (caves 21–100), where the roster already grows past 6.
-    const pool = ['zenchan', 'zenchan', 'pulppul', 'tongling', 'monsta', 'pulppul']
+    // Gouyu (#8713) takes the second zenchan slot the same way — the walker
+    // the water never slows. The pool keeps its length: the hand-authored
+    // caves stay byte-identical and only the deep-game draws re-roll.
+    const pool = ['zenchan', 'gouyu', 'pulppul', 'tongling', 'monsta', 'pulppul']
     while (kinds.length < roster) kinds.push(pool[h(60 + kinds.length) % pool.length])
     // spread walker spawns across their span so two riders never stack on one
     // column (a stacked pair is a meat wall the attract demo can't answer)
@@ -693,7 +696,7 @@ export const LEVEL_COUNT = 100
 // pay = BASE_PAY[kind] × CHAIN_LADDER[chainIndex]. The ladder × 100 reproduces
 // the old single table exactly, so the walker family pays what it always paid.
 export const CHAIN_LADDER = [1, 2, 3, 4, 5, 10, 20, 30, 40, 50, 60, 80, 100]
-export const BASE_PAY = { zenchan: 100, pulppul: 200, tongling: 300, monsta: 250, boss: 500 }
+export const BASE_PAY = { zenchan: 100, gouyu: 150, pulppul: 200, tongling: 300, monsta: 250, boss: 500 }
 export const CHAIN_PAY = CHAIN_LADDER.map((m) => m * BASE_PAY.zenchan)
 export const chainPay = (chainIndex, base = BASE_PAY.zenchan) =>
     base * CHAIN_LADDER[Math.min(CHAIN_LADDER.length - 1, chainIndex)]

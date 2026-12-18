@@ -615,6 +615,43 @@ const Bob = () => {
                 }
                 return
             }
+            if (e.kind === 'gouyu') {
+                // the water-fish homage (#8713): the walker the water never
+                // slows. Teal body over a gold belly, a tail fin trailing the
+                // walk direction, fin feet instead of the waddle — and in a
+                // wet cave it is the one enemy that keeps its full patrol.
+                const stepF = Math.floor(gs.tick / 6 + e.id) % 2
+                const bobY = Math.sin(gs.tick / 6 + e.id) * 0.6
+                ctx.fillStyle = '#0e4a44'
+                ctx.beginPath()
+                ctx.moveTo(e.x - e.dir * 6, e.y + 1 + bobY * 0.4)
+                ctx.lineTo(e.x - e.dir * 12, e.y - 3.4 + bobY * 0.4)
+                ctx.lineTo(e.x - e.dir * 11.4, e.y + 4.6 + bobY * 0.4)
+                ctx.closePath(); ctx.fill()
+                ctx.fillStyle = '#0e4a44'
+                ctx.beginPath(); ctx.ellipse(e.x, e.y + 2.6 + bobY * 0.4, 7.6, 6, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = blinkA ? '#7fe8d8' : '#2fa89a'
+                ctx.beginPath(); ctx.ellipse(e.x, e.y + 2.6 + bobY * 0.4, 6.6, 5, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = blinkA ? '#ffe9a0' : '#e8c85f'
+                ctx.beginPath(); ctx.ellipse(e.x, e.y + 4.6 + bobY * 0.4, 4.4, 2.8, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = blinkA ? '#7fe8d8' : '#2fa89a'
+                ctx.beginPath()
+                ctx.moveTo(e.x - 3, e.y - 2 + bobY)
+                ctx.lineTo(e.x, e.y - 7.4 + bobY)
+                ctx.lineTo(e.x + 3, e.y - 2 + bobY)
+                ctx.closePath(); ctx.fill()
+                ctx.fillStyle = '#0e4a44'
+                ctx.fillRect(e.x - 4.4 + (stepF ? 0.8 : 0), e.y + 6.2 - (stepF ? 0.8 : 0), 3, 1.8)
+                ctx.fillRect(e.x + 1.4 - (stepF ? 0 : 0.8), e.y + 6.2 - (stepF ? 0 : 0.8), 3, 1.8)
+                ctx.fillStyle = '#fff'
+                ctx.beginPath(); ctx.arc(e.x - 2.4, e.y - 1.6 + bobY, 2.3, 0, Math.PI * 2); ctx.arc(e.x + 2.4, e.y - 1.6 + bobY, 2.3, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = '#0b0b1c'
+                ctx.fillRect(e.x - 2.8 + (e.dir > 0 ? 0.8 : -0.4), e.y - 2.2 + bobY, 1.3, 1.6)
+                ctx.fillRect(e.x + 1.6 + (e.dir > 0 ? 0.8 : -0.4), e.y - 2.2 + bobY, 1.3, 1.6)
+                ctx.strokeStyle = '#0b0b1c'
+                ctx.beginPath(); ctx.moveTo(e.x - 1.6, e.y + 2.4 + bobY); ctx.lineTo(e.x + 1.6, e.y + 2.4 + bobY); ctx.stroke()
+                return
+            }
             ctx.fillStyle = '#165c32'
             ctx.beginPath(); ctx.ellipse(e.x, e.y, 8, 7, 0, 0, Math.PI * 2); ctx.fill()
             ctx.fillStyle = blinkA ? '#8fe07f' : '#3faf5f'
