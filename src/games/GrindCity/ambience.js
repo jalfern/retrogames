@@ -4,7 +4,7 @@
 // math for that backdrop: a skyline ring, plaza walkers and ring-road traffic.
 // Zero THREE, zero randomness (every jitter derives from the index), Node-safe —
 // grindcheck laws it directly. The sim never imports this file.
-import { parkHeight, PARK2 } from './park.js'
+import { parkHeight, park4Height, PARK2 } from './park.js'
 
 // deterministic hash — same tower, same world, every run
 const fr = (i, salt) => {
@@ -147,9 +147,12 @@ export const WALKERS = [
 const segLen = (p) => Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1])
 
 /** Pose of walker i at world time t: back-and-forth along its circuit, facing
- *  the direction of travel, with a per-step bob. Pure function of t. */
-export function walkerPose(i, t) {
-    const w = WALKERS[i % WALKERS.length]
+ *  the direction of travel, with a per-step bob. Pure function of t.
+ *  #8727 — the shuttle law is generic over its circuit list and its seating
+ *  field: the plaza's walkers ride parkHeight, the commons' ride park4Height
+ *  (#8727's own people sit on their own ground). The plaza's math is
+ *  byte-identical — one law, two parks. */
+function shuttlePose(w, i, t, heightAt) {
     const L = segLen(w.path)
     const u = (t * w.speed + i * 13.7) % (2 * L)
     const s = u <= L ? u : 2 * L - u
@@ -161,7 +164,7 @@ export function walkerPose(i, t) {
     const dz = (w.path[1][1] - w.path[0][1]) * dir
     return {
         x, z,
-        y: parkHeight(x, z),
+        y: heightAt(x, z),
         heading: Math.atan2(dx, dz),
         bob: Math.abs(Math.sin(t * 6 + i * 2.1)) * 0.07,
         swing: Math.sin(t * 6 + i * 2.1),
@@ -170,6 +173,10 @@ export function walkerPose(i, t) {
         // off the same phase so one source owns the walk cycle
         phase: t * 6 + i * 2.1,
     }
+}
+
+export function walkerPose(i, t) {
+    return shuttlePose(WALKERS[i % WALKERS.length], i, t, parkHeight)
 }
 
 // ── traffic: cars on the ring road (the road's own data lives above, with the
@@ -595,6 +602,152 @@ export const QUARRY_KIT = QUARRY_ANCHORS.map((a, i) => ({
         dx: (fr(i * 7 + j, 185) - 0.5) * 1.6,
         dz: (fr(i * 7 + j, 186) - 0.5) * 1.6,
         r: fr(i * 7 + j, 187) * Math.PI,
+    })),
+}))
+
+// ── #8727 — THE COMMONS: the fourth park, the city's green edge ──────────────
+// East of the quarry (seam x=152): a lawn where the other three parks pour
+// concrete, a sunken garden whose rim is the flow line, a berm, a kicker and
+// a granite esplanade step (park.js PARK4). The ladder of places keeps
+// descending — plaza a clean blue day, the district a cold marine layer
+// curdled with sodium, the quarry dust and amber dusk, and the commons is
+// EARLY MORNING over the green: pale cool zenith, cream-gold horizon, long
+// soft light and a green ground bounce — a fourth climate, so the #7851
+// sameness test passes at a glance (never two parks wearing one sky). Same
+// shape as EAST_LOOK/QUARRY_LOOK: one object, the renderer's own readers
+// (lookKeyForStage → applyLookGrade → concreteColor), zero new machinery.
+export const COMMONS_LOOK = {
+    key: 'commons',
+    parkKey: 'the-commons',             // the stage field #8727 sets to bind
+    sky: [
+        [0, '#6a8ab0'],                 // morning zenith, cool and pale
+        [0.45, '#a8bfa8'],              // the green hour bleeds in
+        [0.75, '#e0d8a8'],              // cream-gold band
+        [1, '#f2e8c0'],                 // horizon, soft light
+    ],
+    sunSkyCol: '#ffedbc',               // the disc, low and pale gold
+    glowTint: 0xe8dcae,
+    fog: { color: 0xc2ccb0, near: 34, far: 150 },   // fresh morning air — the green
+                                                    // space pulls the fog BACK (the longest view
+                                                    // of the four parks)
+    envIntensity: 0.5,                  // morning: with the plaza's day, cooler
+    sunTint: 0xffe2a8, sunIntensity: 2.2,
+    hemiSky: 0xb0c4d8, hemiGround: 0x55663f, hemiIntensity: 1.15,   // the GREEN ground bounce —
+                                                // the commons' own light signature
+    // the commons footprint (x 152–196, z −48..48 — east of the quarry)
+    footprint: { x0: 152, x1: 196, z0: -48, z1: 48 },
+    // lawn: the only green pour in the world — matted summer grass, cooler
+    // and darker than the quarry's bone, fresher than the plaza's sun-baked
+    // neutral. The depth/slope/mottle laws still ride on top, so the garden
+    // darkens cool through the y law like every other bowl in the world.
+    concrete: { r: 0.44, g: 0.56, b: 0.33 },
+}
+
+// #8727 — the commons' OWN PEOPLE: five two-point shuttle circuits on the
+// flat lawn — the north esplanade walk, the garden's south path, the east
+// walk, the west cross and the northeast stroll. Every path sits on ground
+// that pours flat 0 (checked: park4Height is 0 along every circuit), every
+// circuit doubles back (the reversal law the plaza's rounds ride), and the
+// seats never ride a feature — the crowd walks the green, not the line.
+// Pure data: Node-safe like the rest of this file; the sim never imports it.
+export const COMMONS_WALKERS = [
+    { path: [[156, -42], [192, -42]], speed: 1.3, hue: 1 },
+    { path: [[155, 26], [193, 26]], speed: 1.2, hue: 3 },
+    { path: [[194, -28], [194, 18]], speed: 1.4, hue: 0 },
+    { path: [[155, -6], [165, -6]], speed: 1.25, hue: 5 },
+    { path: [[176, -38], [192, -38]], speed: 1.35, hue: 2 },
+]
+
+/** Pose of commons walker i at world time t — the plaza's shuttle law on the
+ *  commons' own circuits, seated on park4Height (#8727). Pure function of t. */
+export function commonsWalkerPose(i, t) {
+    return shuttlePose(COMMONS_WALKERS[i % COMMONS_WALKERS.length], i, t, park4Height)
+}
+
+// The commons wardrobe: the same palettes the plaza's rounds wear (#7800 item
+// 2's law — in-palette, deterministic, human build range), a different salt
+// window so the green's crowd is not the plaza's crowd re-hued.
+export const COMMONS_WALKER_LOOKS = COMMONS_WALKERS.map((w, i) => {
+    const pick = (salt, arr) => arr[Math.min(arr.length - 1, Math.floor(fr(i, salt) * arr.length))]
+    return {
+        skin: pick(61, SKIN_TONES),
+        shirt: LIFE_HUES[w.hue % LIFE_HUES.length],
+        pants: pick(62, PANT_HUES),
+        shoe: pick(64, SHOE_HUES),
+        hair: pick(65, HAIR_HUES),
+        hat: pick(63, HAT_KINDS),
+        hatHue: pick(66, HAT_HUES),
+        jacket: fr(i, 67) < 0.34 ? pick(68, JACKET_HUES) : null,
+        longSleeve: fr(i, 69) < 0.5,
+        height: 0.95 + fr(i, 70) * 0.13,
+        build: 0.92 + fr(i, 71) * 0.16,
+    }
+})
+
+// #8727 — THE COMMONS KIT: the park's furniture, off the ridden ground.
+// The vines frame the garden (oaks, pines, hedges, flower beds), the walks
+// carry the lamps and benches, the garden's north entrance is framed by the
+// statue and a hedge pair, the south lawn holds the well, the bandstand and
+// the esplanade step's own fence line, and the northeast corner keeps the
+// cart the grounds crew abandoned. Same laws as QUARRY_KIT: anchors sit on
+// flat lawn clear of the seat, the kicker's lane, the garden's bowl, the
+// berm, the esplanade step and every walker circuit; one hash, zero
+// randomness; the sim never imports it, so nothing here can touch a rule.
+const COMMONS_ANCHORS = [
+    // the trees: oaks frame the garden's west and the south lawn, pines mark
+    // the north and northeast corners
+    { kind: 'oak', x: 157, z: 20 },
+    { kind: 'oak', x: 188, z: -18 },
+    { kind: 'oak', x: 172, z: 34 },
+    { kind: 'oak', x: 193, z: 30 },
+    { kind: 'pine', x: 154.5, z: -45 },
+    { kind: 'pine', x: 186, z: -30 },
+    { kind: 'pine', x: 178, z: 32 },
+    // the walks' furniture: benches and lamps on the flat
+    { kind: 'bench', x: 167, z: -2 },
+    { kind: 'bench', x: 166, z: 18 },
+    { kind: 'bench', x: 176, z: 30 },
+    { kind: 'lamp', x: 160, z: -40 },
+    { kind: 'lamp', x: 191, z: 30 },
+    { kind: 'lamp', x: 156, z: 8 },
+    { kind: 'lamp', x: 172, z: -44 },
+    { kind: 'lamp', x: 184, z: 36 },
+    // the beds: flowers ring the garden and soften the walks
+    { kind: 'flower', x: 170, z: -8 },
+    { kind: 'flower', x: 191, z: 0 },
+    { kind: 'flower', x: 175, z: 29 },
+    { kind: 'flower', x: 160, z: 14 },
+    { kind: 'flower', x: 188, z: -40 },
+    // the commons' stone: the well on the south lawn, the statue framing the
+    // garden's north entrance
+    { kind: 'well', x: 162, z: 30 },
+    { kind: 'statue', x: 180, z: -10 },
+    // the fence line: the esplanade's own boundary, west and east
+    { kind: 'fence', x: 155, z: 34 },
+    { kind: 'fence', x: 185, z: 34 },
+    { kind: 'fence', x: 192, z: -14 },
+    // the signpost south-east of the drop-in's shoulder — the commons' hello
+    // (#8727 kit law: it stands off the seat's drop shoulder and off the
+    // esplanade walk at z = -42)
+    { kind: 'sign', x: 161, z: -44 },
+    // the bandstand on the garden's south lawn, facing the bed across the walk
+    { kind: 'stand', x: 180, z: 28 },
+    // the grounds crew's cart, abandoned in the northeast
+    { kind: 'cart', x: 189, z: -36 },
+    // the hedges: the garden's east edge and its north entrance pair
+    { kind: 'hedge', x: 192, z: 2 },
+    { kind: 'hedge', x: 192, z: 14 },
+    { kind: 'hedge', x: 176, z: -8 },
+]
+export const COMMONS_KIT = COMMONS_ANCHORS.map((a, i) => ({
+    ...a,
+    ry: fr(i, 201) * Math.PI * 2,
+    s: 0.9 + fr(i, 202) * 0.25,
+    hue: Math.floor(fr(i, 203) * 3) % 3,
+    items: Array.from({ length: 3 }, (_, j) => ({
+        dx: (fr(i * 7 + j, 205) - 0.5) * 1.6,
+        dz: (fr(i * 7 + j, 206) - 0.5) * 1.6,
+        r: fr(i * 7 + j, 207) * Math.PI,
     })),
 }))
 
