@@ -2118,10 +2118,15 @@ const SSXGame = () => {
                         pick commits the run and the screen carried no other
                         control. This chip is the cancel the desktop leg gets
                         from Esc, in the screen's own tile language, on every
-                        platform; same law, back to the title, sim untouched. */}
+                        platform; same law, back to the title, sim untouched.
+                        top-20, not top-14: the arcade chrome's fixed z-[60]
+                        pills own the left edge (ARCADE y12-41, FEEDBACK
+                        y44-73 at 390px) and this z-20 chip sat underneath
+                        them — a player's tap opened FEEDBACK instead of
+                        leaving (prod probe, #8639 follow-up). */}
                     <button type="button" data-screen-back="1"
                         onPointerDown={(e) => { e.stopPropagation(); setMode('attract') }}
-                        className="pointer-events-auto absolute left-3 top-14 rounded border border-cyan-300/30 bg-black/60 px-3 py-1.5 text-[10px] tracking-[0.25em] text-cyan-200/80 transition-colors hover:border-cyan-300/60 hover:text-cyan-50">
+                        className="pointer-events-auto absolute left-3 top-20 rounded border border-cyan-300/30 bg-black/60 px-3 py-1.5 text-[10px] tracking-[0.25em] text-cyan-200/80 transition-colors hover:border-cyan-300/60 hover:text-cyan-50">
                         ← BACK
                     </button>
                     <div className="text-[10px] tracking-[0.4em] text-cyan-300/80">CHARACTER SELECT</div>
