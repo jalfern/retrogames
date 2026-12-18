@@ -862,6 +862,27 @@ built + shipped in this PR; bullet 2 stays OPEN for the next lane.
    pair (proven able to fail: on the pre-fix frame all three came back
    equal). Look, not mechanics — no rule, control or difficulty change.
 
+ 3. **CLOSED by #8687 (QA studio 2026-12-18 — the threshold's light, voice and wind).**
+    Four look-only polish items on the landing (item 5, the dusk-dome drift,
+    was skipped: the house style keeps the sky static, #8681 honored it).
+    (1) The lantern glowed but lit nothing — an emissive box with no light
+    behind it; each lantern now carries a child `PointLight` (0xff9a40,
+    `userData.washBase`) inside the glass, and the flicker anim law drives
+    child lights on the glass's own `k`, so the warm wash breathes with the
+    flame on one beat — one warm light source carries the dock, terrace and
+    stair foot. (2) The landing was silent while the spot messages promised
+    the bay's voice: `landing` joins `ISLE_CRY_VIEWS` on a longer leash
+    (`ISLECRY_LANDING` — periods 17..26 s, duty 0.08, amp 0.9), one far gull
+    now and then, not the waterline's chorus; stairTop stays out (its own
+    birds ambience). (3) The palm's flicker had no witness — the illusion
+    hides inside the left cliff, out of the arrival frame — so the cliff face
+    the trunk hides behind now wears a cold-green additive shimmer
+    (`userData.shimmer`) on the fronds' own 3.7 Hz beat. (4) Two of the three
+    sway tufts sat on cliff tops outside the frame; the deck's far lip — the
+    surface the eye rests on, under the stair-foot lantern — now carries two
+    more. All deterministic in the sim clock; the frozen-frame law (#8681)
+    still holds. Look, not mechanics — no rule, control or difficulty change.
+
 ## WATCH key (#1624)
 
 Press **Y** in play (or tap ▶ WATCH): the island plays itself on its own

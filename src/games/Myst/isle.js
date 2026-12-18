@@ -85,19 +85,30 @@ export function isleGulls(t, view) {
 // the water, so they call slower and shorter than the harbour ring.
 export const ISLECRY = { p0: 9, p1: 9, duty: 0.14 }
 
-// The cry scopes to the three waterline views. stairTop already carries the
+// The cry scopes to the waterline views. stairTop already carries the
 // island's `birds` ambience (nodes.js) — a terrace that chirps twice at once
 // is a sound bug, so the law answers 0 there and in every other Age.
-export const ISLE_CRY_VIEWS = ['dock', 'cliffPath', 'beach']
+// #8687 item 2 — the landing joins the scope: #8681 gave the threshold its
+// gulls in the sky but left it silent, while the spot messages promised the
+// bay's voice. It hears them on a longer leash (ISLECRY_LANDING below) —
+// one far call now and then, not a chorus.
+export const ISLE_CRY_VIEWS = ['dock', 'cliffPath', 'beach', 'landing']
+
+// #8687 item 2 — the landing's slower cadence: periods near double the
+// island's (17..26 s per bird), the duty window a third shorter, and the amp
+// still above the loop's rising-edge gate (e > 0.5) so the cry is heard.
+// Same pow-sin shape as the island's cry — only the leash is longer.
+export const ISLECRY_LANDING = { p0: 17, p1: 9, duty: 0.08, amp: 0.9 }
 
 export function isleCry(t, view, i) {
   if (!ISLE_CRY_VIEWS.includes(view)) return 0
   const key = `${view}:icry${i}`
-  const period = ISLECRY.p0 + h01(key) * ISLECRY.p1
+  const law = view === 'landing' ? ISLECRY_LANDING : ISLECRY
+  const period = law.p0 + h01(key) * law.p1
   const phase = ((t / period) + h01(key + '#p')) % 1
-  if (phase >= ISLECRY.duty) return 0
-  const u = Math.sin((Math.PI * phase) / ISLECRY.duty)
-  return u * u
+  if (phase >= law.duty) return 0
+  const u = Math.sin((Math.PI * phase) / law.duty)
+  return u * u * (law.amp ?? 1)
 }
 
 // The dock stands on six pilings in the shallows (scene.js: px ±1.5 at
