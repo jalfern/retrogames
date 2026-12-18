@@ -36,6 +36,8 @@ const TUNIC = '#4458b8'
 const TUNIC_D = '#2a3470'
 const BOOT = '#6b3a20'
 const BELT = '#8a5a30'
+const SASH = '#8e2430'     // the keeper's sash — oxblood leather: reads against
+const SASH_D = '#5c1620'   // stone, oak door and blue tunic alike (ART.md rule 2)
 const WOOD = '#7a4a28'      // the keeper's door — oak planks (warm hall)
 const WOOD_D = '#4e3018'    // plank shadow
 const WOOD_L = '#9a6438'    // plank highlight
@@ -442,10 +444,30 @@ function buildBackground2() {
     g.arc(34, GROUND_Y - 56, 16, Math.PI, 0)
     g.fillStyle = '#07050e'
     g.fill()
-    for (let i = 0; i < 3; i++) {                    // steps falling away inside
-        g.fillStyle = i % 2 ? '#1c1a28' : '#141220'
-        g.fillRect(20 + i * 3, GROUND_Y - 10 - i * 9, 26 - i * 5, 3)
+    // the way back up has to READ as one (#8127 rule 2): a voussoir ring like
+    // the keep's other openings, jambs to the floor, and treads CLIMBING into
+    // the dark — the Vigil Hall's cold air spills down the stairwell and catches
+    // their nosings, so the eye reads steps going up, not a pit going down
+    for (let i = 0; i <= 6; i++) {                   // voussoirs fanning over the crown
+        const a = Math.PI + (i / 6) * Math.PI
+        g.fillStyle = i % 2 ? STONE : STONE_L
+        g.fillRect(Math.round(34 + Math.cos(a) * 19) - 2, Math.round(GROUND_Y - 56 + Math.sin(a) * 19) - 2, 4, 4)
     }
+    g.fillStyle = STONE                              // jambs, worn pale at the foot
+    g.fillRect(14, GROUND_Y - 56, 4, 56)
+    g.fillStyle = STONE_L
+    g.fillRect(50, GROUND_Y - 56, 4, 56)
+    g.fillStyle = 'rgba(150,160,190,0.16)'
+    g.fillRect(20, GROUND_Y - 54, 28, 12)            // the cold spill at the crown
+    for (let i = 0; i < 4; i++) {                    // treads climbing into the dark
+        const ty = GROUND_Y - 8 - i * 12
+        g.fillStyle = i % 2 ? '#26233a' : '#1c1a2c'
+        g.fillRect(20 + i * 2, ty, 28 - i * 4, 3)
+        g.fillStyle = 'rgba(150,170,210,0.28)'       // cold light on each nosing
+        g.fillRect(20 + i * 2, ty, 28 - i * 4, 1)
+    }
+    g.fillStyle = '#3d3a55'                          // worn stone at the threshold
+    g.fillRect(18, GROUND_Y - 2, 32, 2)
 
     // the alcove: a pointed arch at the Sovereign's vigil post, near-black
     // inside — the throne set into the dark like a blade into a sheath
@@ -780,16 +802,102 @@ function lashTrail(g, c, prog, whipReach, y) {
     g.restore()
 }
 
+// ── the keeper's sash (ART.md rule 2, #8127) ──────────────────────────────
+// The house bar: something on the hero trails, sways or settles after the
+// motion ends — the PRINCE's sash is the named model. A damped chain, wind
+// as tick arithmetic (never a random source), inertia from the anchor's
+// motion. Presentation only: the chain lives here in art.js, the audited
+// sim never learns it happened (clock-voice / boss-juice precedent).
+function makeChain(n, seg) {
+    const nodes = []
+    for (let i = 0; i < n; i++) nodes.push({ x: 0, y: 0, px: 0, py: 0 })
+    return { nodes, seg }
+}
+
+function stepChain(chain, ax, ay, pvx, wind, gravity) {
+    const { nodes, seg } = chain
+    nodes[0].x = ax; nodes[0].y = ay
+    nodes[0].px = ax; nodes[0].py = ay
+    for (let i = 1; i < nodes.length; i++) {
+        const nd = nodes[i]
+        const vx = (nd.x - nd.px) * 0.86
+        const vy = (nd.y - nd.py) * 0.86
+        nd.px = nd.x; nd.py = nd.y
+        nd.x += vx - pvx * 0.1 * i + wind * (0.4 + i * 0.16)
+        nd.y += vy + gravity
+    }
+    for (let iter = 0; iter < 3; iter++) {
+        nodes[0].x = ax; nodes[0].y = ay
+        for (let i = 1; i < nodes.length; i++) {
+            const a = nodes[i - 1]
+            const b = nodes[i]
+            const dx = b.x - a.x
+            const dy = b.y - a.y
+            const d = Math.hypot(dx, dy) || 0.0001
+            const diff = (d - seg) / d
+            b.x -= dx * diff
+            b.y -= dy * diff
+        }
+    }
+}
+
+const sash = makeChain(5, 3.5)
+let sashSeeded = false
+let sashAnchorX = 0, sashAnchorY = 0
+
+function stepKeeperSash(p, tick) {
+    const t = p.state
+    if (t === 'dead') { sashSeeded = false; return }
+    // the belt's back edge — the anchor rides the pose (crouch sits lower)
+    const low = t === 'crouch' || (t === 'whip' && p.whipLow)
+    const ax = p.x - p.facing * 5
+    const ay = p.y - (low ? 8 : 10)
+    // a jump — reset, room change, attract→play — re-lays the chain behind him
+    if (!sashSeeded || Math.abs(ax - sashAnchorX) > 24 || Math.abs(ay - sashAnchorY) > 24) {
+        for (let i = 0; i < sash.nodes.length; i++) {
+            const nd = sash.nodes[i]
+            nd.x = ax - p.facing * i * sash.seg
+            nd.y = ay + i * sash.seg * 0.7
+            nd.px = nd.x; nd.py = nd.y
+        }
+        sashSeeded = true
+    }
+    sashAnchorX = ax; sashAnchorY = ay
+    // the keep's draught: torch air, two slow sines — ambient sway at idle
+    const wind = Math.sin(tick * 0.05) * 0.05 + Math.sin(tick * 0.013 + 1.7) * 0.03
+    // the lash throws the sash back as the body snaps; damping settles it after
+    let kick = 0
+    if (t === 'whip') {
+        const prog = Math.min(1, p.whipT / Math.max(1, p.whipDur))
+        kick = p.facing * 2.6 * Math.sin(Math.min(1, prog * 1.4) * Math.PI)
+    }
+    stepChain(sash, ax, ay, p.vx + kick, wind, 0.2)
+}
+
+function drawKeeperSash(g, p, flash) {
+    if (!sashSeeded || p.state === 'dead') return
+    // pixel-consistent: a beaded ribbon, 3px at the knot tapering to 1px
+    for (let i = 1; i < sash.nodes.length; i++) {
+        const nd = sash.nodes[i]
+        const w = i === 1 ? 3 : i === 2 ? 3 : i === 3 ? 2 : 1
+        g.fillStyle = flash ? '#f8f8f8' : (i % 2 ? SASH : SASH_D)
+        g.fillRect(Math.round(nd.x) - (w >> 1), Math.round(nd.y) - (w >> 1), w, w)
+    }
+}
+
 // ── the Vigil-keeper ───────────────────────────────────────────────────────
 // 16w x 26h, feet at (x, y). facing via transform; drawn facing right.
 function drawKeeper(g, p, tick) {
     const t = p.state
     const bob = t === 'idle' ? (Math.floor(tick / 30) % 2) : 0
     const legF = Math.floor(p.anim) % 4
+    const hurtFlash = p.inv > 0 && Math.floor(tick / 3) % 2 === 0
+    // the sash steps and draws in world space, behind the body (#8127 rule 2)
+    stepKeeperSash(p, tick)
+    drawKeeperSash(g, p, hurtFlash)
     g.save()
     g.translate(Math.round(p.x), Math.round(p.y))
     if (p.facing < 0) g.scale(-1, 1)
-    const hurtFlash = p.inv > 0 && Math.floor(tick / 3) % 2 === 0
 
     const px = (x, y, w, h, c) => { g.fillStyle = hurtFlash ? '#f8f8f8' : c; g.fillRect(x, y - bob, w, h) }
 
