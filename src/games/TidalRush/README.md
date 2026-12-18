@@ -3852,11 +3852,25 @@ remain the work list.
    ambient peak 302 of 544 slots < 420) and one mutant (`roostplain`, the
    stitch rail dead) proven red; the chase cam at 52–56 km/h reads one water
    curtain instead of a tick field.~~
-2. **The stitch knits the root, not the whole curtain.** At chase distance the
+2. ~~**The stitch knits the root, not the whole curtain.** At chase distance the
    individual 0.30 m droplets still resolve as dashes inside the fan — denser
    and more coherent than before, but not yet WR64's sheet. The bullet's
    second option, a distance-domain sheet alpha that thickens under
-   compression, is the later pass. Readability, not mechanics.
+   compression, is the later pass. Readability, not mechanics.~~ **CLOSED by
+   #8775 (QA lane)** — the bullet's own second option, a distance-domain sheet
+   alpha: the spray pool's points now carry a vec4 color attribute (the wake
+   pool's #3337/#6168 path), born all-1s, and `sprayStep` writes each
+   droplet's alpha from its distance to the cam — 1 inside 8 m (the player's
+   own spray band, untouched), ramping to a 2.1 gain at 24 m, where the
+   additive overlaps of a compressed fan accumulate into one coherent sheet
+   instead of loose white ticks. Additive blending makes gain > 1 legal light
+   — the ramp only adds, never stains (#3337 law intact) — and death resets a
+   recycled slot's alpha to 1. Renderer-side only; the camera-less step never
+   writes alpha and renders byte-identical. Pinned by 6 tidalcheck laws (near
+   band at 1; mid fan rides the linear ramp; past the rim full gain; a dying
+   droplet resets clean; camera-less writes nothing; a col-less fixture skips
+   the ramp without crashing) and one mutant (`sheetalpha`, the ramp dead)
+   proven red.
 3. ~~**Roost droplets from a hull passing within a few metres of the low chase
    cam project above the horizon** and read as stray white ticks in the sky
    (seen this session when a rival rammed past at the camera's shoulder). The
