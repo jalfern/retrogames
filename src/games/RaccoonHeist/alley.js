@@ -107,6 +107,7 @@ export function makeAlley(o = {}) {
         [2.05, 4.6, -2.2, 2.6, -Math.PI / 2],   // winA — the bright one on the brick face
         [2.05, 8.4, -4.6, 2.0, -Math.PI / 2],   // winC
         [-1.4, 3.4, -5.95, 2.2, 0],             // winD on the shopfront
+        [-6.4, 2.9, -1.4, 2.0, 0],              // winE on the low building's south face
     ]) {
         const h = new THREE.Mesh(new THREE.PlaneGeometry(s, s), haloMat)
         h.position.set(x, y, z)
@@ -122,6 +123,12 @@ export function makeAlley(o = {}) {
     // Low building far left, so the skyline has a second step
     wall(6, 5, 5, 'stucco', -8.4, 2.5, -4)
     const gear = makeRooftopGear(4, 4, seed + 3); gear.position.set(-8.4, 5, -4); group.add(gear)
+
+    // #8442 item 4: a lit window on the low building's south face. The attract
+    // frame's left third was one bar and a small window over black ground; this
+    // pane plus its halo (above) gives the void a mid-band warm anchor at the
+    // shopfront's own height, so the lit-rhythm continues round the corner.
+    const winE = makeWindow(1.2, 1.4, 0.6); winE.position.set(-6.4, 2.9, -1.45); group.add(winE)
 
     const ac = makeAC(); ac.position.set(2.05, 6.4, -5.6); ac.rotation.y = -Math.PI / 2; group.add(ac); spin.push(ac.userData.fan)
 
@@ -159,6 +166,17 @@ export function makeAlley(o = {}) {
     lampLight.position.set(3.4 + 0.58, 4.3, 6.2)
     lampLight.castShadow = false            // one shadow caster only; see index.jsx
     group.add(lampLight); flicker.push(lampLight)
+
+    // #8442 item 4: the second lamp, left kerb. A street carries its warm anchor
+    // on both sides; the right-hand lamp gave the frame one pool and left the
+    // left third one bar over black asphalt. This one drags sodium across the
+    // wet ground at the frame's left edge and picks the hydrant and the bushes
+    // out of the void, so the foreground reads as a street instead of a gap.
+    const lampL = makeLamppost(); lampL.position.set(-6.3, 0, 3.3); group.add(lampL)
+    const lampLLight = new THREE.PointLight(PAL.sodium, 70, 16, 2)
+    lampLLight.position.set(-6.3 + 0.58, 4.3, 3.3)
+    lampLLight.castShadow = false
+    group.add(lampLLight); flicker.push(lampLLight)
 
     // The warm spill from the lit window, onto the wet ground. This light is the reason
     // the reference frame feels warm on one side and cold on the other.
@@ -260,7 +278,7 @@ export function makeAlley(o = {}) {
         // sodium flicker: a dying lamp is most of why an alley feels like an alley
         const fl = 0.92 + Math.sin(t * 13.3) * 0.05 + Math.sin(t * 3.1) * 0.06
         for (const f of flicker) {
-            if (f.isPointLight) f.intensity = (f === lampLight ? 90 : f === winLight ? 55 : 22) * fl
+            if (f.isPointLight) f.intensity = (f === lampLight ? 90 : f === lampLLight ? 70 : f === winLight ? 55 : 22) * fl
             else f.material.emissiveIntensity = 1.35 * fl
         }
         for (const s of spin) s.rotation.z = t * 7
