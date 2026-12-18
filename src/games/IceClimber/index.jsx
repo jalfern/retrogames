@@ -459,8 +459,42 @@ const IceGame = () => {
                             ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(px + 4, py + 6, 4, 3); ctx.fillRect(px + 10, py + 11, 3, 3)
                         }
                     } else if (t === PLAT) {
-                        ctx.fillStyle = '#e8f2ff'; ctx.fillRect(px, py, CELL, 6)
-                        ctx.fillStyle = '#7f9fd0'; ctx.fillRect(px, py + 6, CELL, 3)
+                        // #8698: the shelf is the GOAL — the flattest surface on
+                        // the frame was two flat bands while the snowfield floor
+                        // (#5944) wore a jagged drift crest + grain + sparkle.
+                        // The shelf now speaks that language: a jagged drift
+                        // crest per column (3-7px of moon-white over the packed
+                        // body, with its shade line stepping per column), a grain
+                        // band, a moon sparkle on a tick phase, and a shaded ice
+                        // underside with a seeded drip — protruding snow, not a
+                        // floating rule. Draw-only.
+                        const g1 = (x * 29) % 3
+                        ctx.fillStyle = '#c9d7ef'
+                        ctx.fillRect(px, py, CELL, 10)
+                        ctx.fillStyle = '#f4f9ff'
+                        ctx.fillRect(px, py, CELL, 3 + 2 * g1)
+                        ctx.fillStyle = 'rgba(96,116,178,0.4)'
+                        ctx.fillRect(px, py + 3 + 2 * g1, CELL, 1)
+                        ctx.fillStyle = 'rgba(126,146,204,0.5)'
+                        ctx.fillRect(px + 2 + (x * 7) % 9, py + 8, 2, 2)
+                        if ((x * 13) % 3 === 0) ctx.fillRect(px + 10 - (x * 5) % 6, py + 8, 2, 2)
+                        if ((x * 53) % 17 < 3) {
+                            // moon sparkle on a tick phase — the shelf snow lives
+                            ctx.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(gs.tick / 20 + x))
+                            ctx.fillStyle = '#ffffff'
+                            ctx.fillRect(px + 3 + (x * 11) % 10, py + 2, 2, 2)
+                            ctx.globalAlpha = 1
+                        }
+                        ctx.fillStyle = '#7f9fd0'
+                        ctx.fillRect(px, py + 10, CELL, 3)
+                        ctx.fillStyle = 'rgba(20,32,72,0.4)'
+                        ctx.fillRect(px, py + 13, CELL, 1)
+                        const d1 = (x * 31) % 5
+                        if (d1 < 2) {
+                            // seeded icicle drip off the ledge lip
+                            ctx.fillStyle = 'rgba(190,215,250,0.5)'
+                            ctx.fillRect(px + 3 + d1 * 5, py + 14, 2, 1 + d1)
+                        }
                     }
                 }
             }
