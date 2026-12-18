@@ -34,7 +34,7 @@
 
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
-import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
+import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
 import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, PARK3, PARK4, park3Height, park4Height, GARDEN4, BERM4, KICKER4, LEDGE4, BOWL3, KICKER3, SHELF3, CHUTE3, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, QUARRY_SEAT, QUARRY_BOUND, COMMONS_SEAT, COMMONS_BOUND, PARK5, park5Height, RAMP5, DECK5, MOUND5, FOOTINGS5, FOOTING5_H, PAD5, CURB5, LOT_SEAT, LOT_BOUND, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
@@ -5366,6 +5366,31 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         ok('#8727 the commons kit sits inside the park and off the ridden ground — seat, launch lane, garden, berm and esplanade all clear',
             kitBad.length === 0 && COMMONS_KIT.length >= 20,
             `${COMMONS_KIT.length} anchors, ${kitBad.length} bad${kitBad.length ? ': ' + kitBad.map(c => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''}`)
+        // #8780 — the lot's kit law: inside the park, seated on FLAT asphalt,
+        // and clear of every ridden surface — the seat's drop shoulder, the
+        // ramp lane, the deck and its pour, the leaning dump, the footing
+        // grid, the pad and its rims, the street curb. The flat check is the
+        // lot's own: every anchor reads park5Height 0, so no prop ever sits
+        // on a lip, a rim or a roll.
+        const lotKitBad = LOT_KIT.filter((c) => {
+            if (c.x < PARK5.x0 || c.x > PARK5.x1 || c.z < PARK5.z0 || c.z > PARK5.z1) return true
+            if (Math.abs(park5Height(c.x, c.z)) > 1e-9) return true                        // flat asphalt only
+            const dxs = c.x - LOT_SEAT.x, dzs = c.z - LOT_SEAT.z
+            if (dxs * dxs + dzs * dzs < 36) return true                                    // the seat's shoulder
+            if (c.x > RAMP5.x0 - 2 && c.x < RAMP5.x1 + 2 && c.z > RAMP5.z0 - 2 && c.z < RAMP5.z1 + 2) return true   // the ramp lane
+            if (c.x > DECK5.x0 - 2 && c.x < DECK5.x1 + 2 && c.z > DECK5.z0 - 2 && c.z < DECK5.z1 + DECK5.pour + 2) return true  // the deck + pour
+            const m2 = ((c.x - MOUND5.x) / MOUND5.rx) ** 2 + ((c.z - MOUND5.z) / MOUND5.rzN) ** 2
+            if (m2 < 1.15) return true                                                     // the leaning dump
+            for (const f of FOOTINGS5) {
+                if (c.x > f.x - 3 && c.x < f.x + 3 && c.z > f.z - 3 && c.z < f.z + 3) return true  // the footing grid
+            }
+            if (c.x > PAD5.x0 - 1.6 && c.x < PAD5.x1 + 1.6 && c.z > PAD5.z0 - 1.6 && c.z < PAD5.z1 + 1.6) return true  // the pad + rims
+            if (c.x > CURB5.x0 - 2 && c.x < CURB5.x1 + 2 && c.z > CURB5.z0 - 3 && c.z < CURB5.z1 + 3) return true      // the curb
+            return false
+        })
+        ok('#8780 the lot kit sits inside the park on flat asphalt and off the ridden ground — seat, ramp, deck, dump, footings, pad and curb all clear',
+            lotKitBad.length === 0 && LOT_KIT.length >= 20,
+            `${LOT_KIT.length} anchors, ${lotKitBad.length} bad${lotKitBad.length ? ': ' + lotKitBad.map(c => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''}`)
     }
 
     // Scenario drives reuse the shapes every earlier slice pinned: the plaza

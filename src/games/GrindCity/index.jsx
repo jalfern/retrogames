@@ -6223,7 +6223,7 @@ const GrindCityGame = () => {
                             on the title. */}
                         <div className="flex max-w-[94vw] flex-col items-center rounded-3xl border border-white/10 bg-black/50 px-2 py-5 backdrop-blur-[2px] sm:px-10 sm:py-6">
                         <div data-q="attract-title" className="text-6xl font-black italic tracking-tight text-[#ffd35e] drop-shadow-[0_4px_0_rgba(0,0,0,.9)]">GRIND CITY</div>
-                        <div className="mt-1 text-sm tracking-[0.5em] text-white/80">FOUR PARKS · ELEVEN LINES</div>
+                        <div className="mt-1 text-sm tracking-[0.5em] text-white/80">FIVE PARKS · TWELVE LINES</div>
                         {best && (
                             <div className={`mt-3 max-w-[88vw] text-center text-sm font-bold tracking-[0.25em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${best.won ? 'text-[#ffd35e]' : 'text-white/85'}`}>
                                 {allTime ? 'ALL-TIME BEST LINE' : 'BEST LINE'} {best.score} PTS · {best.letters}/5{best.won ? ' ★ GOALS' : ''}

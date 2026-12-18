@@ -103,6 +103,14 @@ const RUNS = [
     // tick (its loss halved by the one factor), and `bite:refuse` is the
     // verb's own tell. ?rider=buffer seats the rig on the harness reset.
     { id: 'bite', feature: 'THE BUFFER refuses the bite — the roster\'s seventh rider\'s own verb (the rail run\'s v4 geometry, the rider the only difference)', seed: 7, stream: 'v4', ticks: 1400, markFrom: 1030, rider: 'buffer' },
+    // #8780 — the fifth park: THE LOT gets its own run (the same breadth law
+    // — one run in every level, so the park shows up in front of the critic
+    // the day it lands). The pads are open-loop v5's flat cruise on the lot's
+    // ground; what the run shows is the park itself — the STAGE 11 chip and
+    // the card's own tour ride the HUD. The mark window seats on the measured
+    // span when the baseline re-records (the east legs' law); ?stage=11 seats
+    // the rung on the harness reset (index.jsx).
+    { id: 'lot', feature: "THE LOT — the ladder's fifth park, the city's work ground", seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 11 },
 ]
 
 const runMarks = (run) => Array.from({ length: 12 }, (_, i) => run.markFrom + i * 30)
