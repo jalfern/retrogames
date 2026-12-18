@@ -1218,31 +1218,41 @@ const CivilizationVGame = () => {
                     idiom (4.75rem + safe-area, the same line the pill docks on) and
                     reserve the pill column on the right (pr…8rem, the GrindCity/
                     LodeRunner shape) so no span or button ever reaches x = W−124. */}
-                <div className="absolute left-3 right-3 flex flex-wrap items-center gap-2 pr-[8rem] text-white font-mono text-xs" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
-                    <span className="px-2 py-0.5 rounded bg-red-700/70 border border-red-300/50 text-red-50 font-bold">ROME</span>
-                    <span ref={setHud('turn')} className="text-cyan-200">TURN 1/40</span>
-                    <span ref={setHud('cap')} className="text-amber-200">NO CITY — press E to settle</span>
-                    <span ref={setHud('gold')} className="text-yellow-300">GOLD 0</span>
-                    <span ref={setHud('sci')} className="text-sky-300">SCI 0</span>
-                    <span ref={setHud('cult')} className="text-fuchsia-300">CULT 0</span>
-                    <span ref={setHud('cities')} className="text-emerald-200/80">cities 0</span>
-                    <span ref={setHud('war')} className="text-red-300/90">at peace</span>
-                    <span ref={setHud('victory')} className="text-yellow-200/90">🏆 caps 0/3 · ☼ 0% · ARC 🔒</span>
-                    <span ref={setHud('build')} className="text-white/50" style={{ display: 'none' }} />
-                    <span ref={setHud('research')} className="text-sky-200/90" style={{ display: 'none' }} />
-                    <span ref={setHud('worker')} className="text-lime-200/90" style={{ display: 'none' }} />
-                    <span ref={setHud('lux')} className="text-fuchsia-200/90" style={{ display: 'none' }} />
-                    <span ref={setHud('happy')} className="font-bold">😐 CONTENT 0</span>
-                    <span ref={setHud('marvels')} className="text-amber-200/90" style={{ display: 'none' }}>🏛0</span>
-                    <button onClick={() => actRef.current.togglePanel && actRef.current.togglePanel()} className="pointer-events-auto border border-sky-300/50 rounded px-2 py-0.5 bg-black/40 text-sky-100 text-[11px]">T · RESEARCH</button>
-                    <button onClick={() => actRef.current.toggleWPanel && actRef.current.toggleWPanel()} className="pointer-events-auto border border-lime-300/50 rounded px-2 py-0.5 bg-black/40 text-lime-100 text-[11px]">W · WORK</button>
-                    <button onClick={() => actRef.current.togglePPanel && actRef.current.togglePPanel()} className="pointer-events-auto border border-violet-300/50 rounded px-2 py-0.5 bg-black/40 text-violet-100 text-[11px]">P · POLICY</button>
-                    <button onClick={() => actRef.current.toggleUPanel && actRef.current.toggleUPanel()} className="pointer-events-auto border border-amber-300/50 rounded px-2 py-0.5 bg-black/40 text-amber-100 text-[11px]">U · WONDERS</button>
-                    <button onClick={() => actRef.current.toggleBPanel && actRef.current.toggleBPanel()} className="pointer-events-auto border border-stone-300/50 rounded px-2 py-0.5 bg-black/40 text-stone-100 text-[11px]">A · BUILD</button>
-                    <button onClick={() => actRef.current.toggleGPanel && actRef.current.toggleGPanel()} className="pointer-events-auto border border-rose-300/50 rounded px-2 py-0.5 bg-black/40 text-rose-100 text-[11px]">G · LEGENDS</button>
-                    <button onClick={() => actRef.current.toggleDPanel && actRef.current.toggleDPanel()} className="pointer-events-auto border border-teal-300/50 rounded px-2 py-0.5 bg-black/40 text-teal-100 text-[11px]">D · DIPLOMACY</button>
-                    <button onClick={() => actRef.current.toggleVPanel && actRef.current.toggleVPanel()} className="pointer-events-auto border border-yellow-300/60 rounded px-2 py-0.5 bg-black/40 text-yellow-100 text-[11px]">I · VICTORY</button>
-                    <span ref={setHud('sel')} className="text-white/70 ml-auto">tap a unit</span>
+                {/* #8697 round 2: one flex-wrap soup wrapped to three rows at the
+                    1280x720 harness shape — the third row (D·DIPLOMACY, I·VICTORY
+                    + the sel span) rode the map's sky band. Two explicit rows:
+                    stats wrap inside row 1, panel buttons + sel inside row 2. At
+                    1280 each row sits on one line; at phone shapes each still
+                    wraps on its own, and the pr-8rem WATCH-pill reserve holds. */}
+                <div className="absolute left-3 right-3 flex flex-col gap-1 pr-[8rem] text-white font-mono text-xs" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2 py-0.5 rounded bg-red-700/70 border border-red-300/50 text-red-50 font-bold">ROME</span>
+                        <span ref={setHud('turn')} className="text-cyan-200">TURN 1/40</span>
+                        <span ref={setHud('cap')} className="text-amber-200">NO CITY — press E to settle</span>
+                        <span ref={setHud('gold')} className="text-yellow-300">GOLD 0</span>
+                        <span ref={setHud('sci')} className="text-sky-300">SCI 0</span>
+                        <span ref={setHud('cult')} className="text-fuchsia-300">CULT 0</span>
+                        <span ref={setHud('cities')} className="text-emerald-200/80">cities 0</span>
+                        <span ref={setHud('war')} className="text-red-300/90">at peace</span>
+                        <span ref={setHud('victory')} className="text-yellow-200/90">🏆 caps 0/3 · ☼ 0% · ARC 🔒</span>
+                        <span ref={setHud('build')} className="text-white/50" style={{ display: 'none' }} />
+                        <span ref={setHud('research')} className="text-sky-200/90" style={{ display: 'none' }} />
+                        <span ref={setHud('worker')} className="text-lime-200/90" style={{ display: 'none' }} />
+                        <span ref={setHud('lux')} className="text-fuchsia-200/90" style={{ display: 'none' }} />
+                        <span ref={setHud('happy')} className="font-bold">😐 CONTENT 0</span>
+                        <span ref={setHud('marvels')} className="text-amber-200/90" style={{ display: 'none' }}>🏛0</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button onClick={() => actRef.current.togglePanel && actRef.current.togglePanel()} className="pointer-events-auto border border-sky-300/50 rounded px-2 py-0.5 bg-black/40 text-sky-100 text-[11px]">T · RESEARCH</button>
+                        <button onClick={() => actRef.current.toggleWPanel && actRef.current.toggleWPanel()} className="pointer-events-auto border border-lime-300/50 rounded px-2 py-0.5 bg-black/40 text-lime-100 text-[11px]">W · WORK</button>
+                        <button onClick={() => actRef.current.togglePPanel && actRef.current.togglePPanel()} className="pointer-events-auto border border-violet-300/50 rounded px-2 py-0.5 bg-black/40 text-violet-100 text-[11px]">P · POLICY</button>
+                        <button onClick={() => actRef.current.toggleUPanel && actRef.current.toggleUPanel()} className="pointer-events-auto border border-amber-300/50 rounded px-2 py-0.5 bg-black/40 text-amber-100 text-[11px]">U · WONDERS</button>
+                        <button onClick={() => actRef.current.toggleBPanel && actRef.current.toggleBPanel()} className="pointer-events-auto border border-stone-300/50 rounded px-2 py-0.5 bg-black/40 text-stone-100 text-[11px]">A · BUILD</button>
+                        <button onClick={() => actRef.current.toggleGPanel && actRef.current.toggleGPanel()} className="pointer-events-auto border border-rose-300/50 rounded px-2 py-0.5 bg-black/40 text-rose-100 text-[11px]">G · LEGENDS</button>
+                        <button onClick={() => actRef.current.toggleDPanel && actRef.current.toggleDPanel()} className="pointer-events-auto border border-teal-300/50 rounded px-2 py-0.5 bg-black/40 text-teal-100 text-[11px]">D · DIPLOMACY</button>
+                        <button onClick={() => actRef.current.toggleVPanel && actRef.current.toggleVPanel()} className="pointer-events-auto border border-yellow-300/60 rounded px-2 py-0.5 bg-black/40 text-yellow-100 text-[11px]">I · VICTORY</button>
+                        <span ref={setHud('sel')} className="text-white/70 ml-auto">tap a unit</span>
+                    </div>
                 </div>
                 {/* #6205 e″ pass: docking the strip below the chrome pushed its last
                     row (founded-state) into the toast's old top-1/4 band; top-1/3
