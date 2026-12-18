@@ -5,6 +5,26 @@ built around ONE law, enforced in code: **the painter may draw knowledge, never
 truth** (`paint()` only ever sees `known()`/`eelContacts()` — a live eel
 position is literally unreachable from the draw path).
 
+## The look (ART.md Rule 1 look page)
+
+- **Remember seeing:** a black cave that only exists where sound has been —
+  and a small diver trailing bubbles into the dark.
+- **Technique:** hard-edged pixel shapes (1px strokes, `fillRect` stamps, no
+  soft blur) on a 49x27-cell board at 16px cells; knowledge fades on a
+  perceptual curve, never a linear one.
+- **Palette and light:** abyss black `#020509` ground; one cyan family
+  (150,225,255) carries terrain, wavefronts and the diver's own-light pool;
+  one warm yellow (`#ffdd55`) — the forehead lamp, the only warm light in the
+  game. Night with a reason: the dark IS the fog of war, heard not seen.
+- **The one thing that gets real care:** the diver — two-phase fin kick,
+  rim-light, lamp cone, and the bubble wake that keeps rising, wobbling and
+  settling after the last stroke ends (ART.md Rule 2's trailing element).
+- **Must not look like:** ASTEROIDS or CENTIPEDE — the vector-era neighbours
+  on black. Those draw objects floating in empty space; here every stroke is a
+  wall of remembered sound, the board forgets on a timer, and nothing is drawn
+  that a ping has not earned.
+- **Ours:** original title, original lexicon (caves, eels, pearls, vents).
+
 ## Layout
 - `sim.js` — the game: seeded cave gen, ping wavefronts (BFS that does not
   cross ROCK, lights cells as the wave arrives), fade memory, fixed-route
