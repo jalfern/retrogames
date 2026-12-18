@@ -948,17 +948,40 @@ const CentipedeGame = () => {
         // chunky language — a lit muzzle, a stepped shoulder, a body over a
         // dark underside and a base skirt. One glyph, two jobs: the ship on
         // the floor and the small ships that are the remaining lives.
-        const drawShipGlyph = (x, y) => {
+        const drawShipGlyph = (x, y, fx) => {
             const body = '#e8e8f2', dark = '#9d9db2', lit = '#ffffff'
-            ctx.fillStyle = body; ctx.fillRect(x + 7, y + 1, 2, 5)   // barrel
-            ctx.fillStyle = dark; ctx.fillRect(x + 8, y + 1, 1, 5)   // barrel shade
-            ctx.fillStyle = lit;  ctx.fillRect(x + 7, y, 2, 1)       // muzzle glint
-            ctx.fillStyle = body; ctx.fillRect(x + 5, y + 5, 6, 2)   // shoulder step
+            // art(#8670): the glide — the glyph leans into travel and the
+            // thrust plume rides under the skirt. The life pips call it without
+            // fx and stay still, so the live ship reads apart from the pips at
+            // a glance (ART.md rule 2: the hero moves, something trails).
+            const lean = fx && Math.abs(fx.vx) > 0.4 ? (fx.vx > 0 ? 1 : -1) : 0
+            ctx.fillStyle = body; ctx.fillRect(x + 7 + lean, y + 1, 2, 5)   // barrel
+            ctx.fillStyle = dark; ctx.fillRect(x + 8 + lean, y + 1, 1, 5)   // barrel shade
+            ctx.fillStyle = lit;  ctx.fillRect(x + 7 + lean, y, 2, 1)       // muzzle glint
+            ctx.fillStyle = body; ctx.fillRect(x + 5 + lean, y + 5, 6, 2)   // shoulder step
             ctx.fillStyle = body; ctx.fillRect(x + 3, y + 7, 10, 4)  // body
             ctx.fillStyle = dark; ctx.fillRect(x + 3, y + 11, 10, 2) // underside
-            ctx.fillStyle = body; ctx.fillRect(x + 2, y + 13, 12, 2) // skirt
-            ctx.fillStyle = dark; ctx.fillRect(x + 2, y + 14, 12, 1)
+            ctx.fillStyle = body; ctx.fillRect(x + 2 - lean, y + 13, 12, 2) // skirt
+            ctx.fillStyle = dark; ctx.fillRect(x + 2 - lean, y + 14, 12, 1)
             ctx.fillStyle = lit;  ctx.fillRect(x + 4, y + 7, 2, 1)   // lit corner
+            if (fx) {
+                // the live ship's cockpit notch — the pips call this glyph
+                // without fx and stay clean, so the ship the player drives
+                // reads apart from them even at rest
+                ctx.fillStyle = dark
+                ctx.fillRect(x + 7, y + 8, 2, 2)
+            }
+            // the thrust plume — flicker on the garden's one clock, taller the
+            // longer the glide runs; this is what settles after the motion ends.
+            if (fx && fx.thrust > 0) {
+                const h = 1 + Math.round(fx.thrust / 2)
+                const flick = Math.floor(tickN / 4) % 2 === 0
+                ctx.fillStyle = flick ? lit : dark
+                ctx.fillRect(x + 6 - lean, y + 15, 4, h)
+                ctx.fillStyle = flick ? dark : body
+                ctx.fillRect(x + 4 - lean, y + 15, 2, Math.max(1, h - 1))
+                ctx.fillRect(x + 10 - lean, y + 15, 2, Math.max(1, h - 1))
+            }
         }
 
         // art(#5928): the garden gets its ground — a render-only backdrop.
@@ -970,6 +993,11 @@ const CentipedeGame = () => {
         // offscreen canvas at device resolution (crisp 1px at any dpr) — pure
         // render: field, hitboxes, pace and the marquee are untouched.
         const bgCache = { key: '', canvas: null }
+        // art(#8670): the zapper's glide — ART.md rule 2 for the hero the
+        // player watches: lean into travel, a thrust plume while moving, and a
+        // settling trail of spent sparks behind it. Render-only: the frame's
+        // own step feeds it; positions, hitboxes and pace are untouched.
+        const shipFx = { px: null, vx: 0, thrust: 0, trail: [] }
         const buildBackdrop = (w, h, dpr) => {
             const cv = document.createElement('canvas')
             cv.width = Math.max(1, Math.round(w * dpr))
@@ -1154,7 +1182,32 @@ const CentipedeGame = () => {
 
             // Player (Ship) — hidden dark, blinks through the invuln grace
             const blink = tickN < invulnUntil && Math.floor(tickN / 6) % 2 === 0
-            if (playerAlive() && !blink) drawShipGlyph(state.player.x, state.player.y)
+            if (playerAlive() && !blink) {
+                // the glide's clock: velocity from the frame's own step; a
+                // teleport (a run restart) never feeds the trail or the lean
+                const p = state.player
+                const vx = shipFx.px == null ? 0 : p.x - shipFx.px
+                shipFx.px = p.x
+                if (Math.abs(vx) <= 24) {
+                    shipFx.vx = shipFx.vx * 0.5 + vx * 0.5
+                    const moving = Math.abs(vx) > 0.2
+                    shipFx.thrust = moving ? Math.min(6, shipFx.thrust + 2) : Math.max(0, shipFx.thrust - 1)
+                    if (moving) {
+                        shipFx.trail.push({ x: p.x, y: p.y, life: 8 })
+                        if (shipFx.trail.length > 6) shipFx.trail.shift()
+                    }
+                    for (const t of shipFx.trail) t.life--
+                    shipFx.trail = shipFx.trail.filter(t => t.life > 0)
+                    // the spent sparks settle behind the glide, oldest faintest
+                    for (const t of shipFx.trail) {
+                        ctx.globalAlpha = 0.30 * (t.life / 8)
+                        ctx.fillStyle = '#9d9db2'
+                        ctx.fillRect(t.x + 2, t.y + 13, 12, 2)
+                    }
+                    ctx.globalAlpha = 1
+                }
+                drawShipGlyph(p.x, p.y, shipFx)
+            }
 
             // #3620 kill-pop juice — debris shards and score digits riding
             // above the garden, below the HUD. Digits fade with their life.

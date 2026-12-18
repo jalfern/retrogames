@@ -5,6 +5,26 @@ bouncing off anything it touches; you're the zapper at the bottom. Since
 #3604 the garden walks: a spider eats it, a scorpion poisons it, and a
 flea answers anyone foolish enough to fire into empty sky.
 
+## The look (#8670 art pass — new page; the game predates rule 1)
+
+- **What the player should remember seeing:** a night garden where the
+  toadstools glow like lamp-light and one white zapper glides over the pad
+  trailing spent sparks.
+- **Technique:** chunky 16px pixel sprites over a near-black gradient
+  garden; everything generated in code, no assets.
+- **Palette and light:** no moon — the garden lights itself. Cap colors carry
+  the laws (teal full, amber chewed, pink near-gone, red scorpion venom,
+  green the chain's body), cream stems, an earth-and-grass strip under the
+  pad; spore dither and stalk silhouettes give the mid-field depth.
+- **The one thing that gets real care:** the zapper's glide (ART.md rule 2) —
+  it leans into travel, a thrust plume flickers under the skirt while moving,
+  spent sparks settle and fade after the motion ends; the life pips stay
+  still, so the live ship reads apart from them at a glance.
+- **What it must not look like:** SPACE INVADERS (a static grid shooter on a
+  void) nor ARKANOID (a glass playfield with no ground) — this garden has a
+  floor, air and inhabitants, and its hero moves like a character, not a
+  cursor.
+
 ## Rules that are load-bearing
 - **Arcade point table**: head 100, body 10, destroyed mushroom 1
   (`scoreForSegment` / `MUSHROOM_POINTS` in `sim.js`). Pre-batch the port's
