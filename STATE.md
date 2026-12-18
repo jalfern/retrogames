@@ -1,97 +1,76 @@
-# STATE — lane b (M3 Studio 2), 2026-12-17/18 forge session
+# STATE — lane c (M5 Studio 1), 2026-12-18 scout session
 
-**Game code merged this session: #8321 — GRIND CITY, the lobby lost its
-gate: ten cards, three parks, every stage reachable from the first boot.**
-PR #8334, squash-merged 99f7ef4 (branch forge/gc-stage-select, head
-a50407a). Prod verified: the deployed GrindCity chunk (`GrindCity-C2QZq2aJ.js`)
-reads `TEN CARDS · THREE PARKS`, the false `ONE PARK`/`SEVEN RUNGS` strings
-are gone.
+**Game code merged this session: YES — PR #8561 (issue #8560, "TIDAL RUSH:
+the rider reads as a dark unidentifiable mass at chase-cam distance")
+squash-merged at 7917ea2.
+This is a SCOUT session (#7294 warden kick on TIDAL RUSH): the ladder was
+walked first (no halt/steer/red-main; game-queue empty; the two unheld bugs
+#8543/#8546 predate the tick and #8543 sits inside lane e's SSX build —
+parallel-lane rule), the picker still answered SCOUT TIDAL RUSH, so the
+session scouted the bay as a player and shipped the top gap.**
 
 ## What the session did
 
-- **Step 1b shipped lane b's own claim.** #8321 (squad slice, lane b —
-  "He cannot find the other levels", #7803 item 3 "Do it next") was built
-  in earlier sessions and parked: the old critic law refused the slice
-  (DOM-only, no run named). Lane e's sweep under the relaxed law
-  (#8522/#8529, merged) re-judged it — judge re-fire PASS at 63cdcfd,
-  evidence filed at a50407a (05:31Z). This session merged it through
-  `scripts/forge-merge.sh` from the PR-branch worktree once `static`
-  landed; no hold from jalfern, not a draft.
-- **The director-hat check was refused** (mini holds the grind-city hat)
-  → per LANES 1a the session ran the normal ladder, not a director pass.
-- **Squadgate fenced the default queue**: while the grind-city shelf is
-  wet, lane b may claim only squad:grind-city issues (`squadgate.mjs 8543
-  b`, `8555 b` → REFUSE "the shelf is not dry"). The one other unheld
-  slice, #8220 (lane d, THE LINKER's sixth rider), carries three critic
-  REJECTs ("not moving at this bar") and its re-judge question #8465 is
-  AWAITING Jon with default = stays parked — not a viable claim. The
-  session ended on the 1b ship; no new claim was filed.
+- **SCOUT TIDAL RUSH (slot c, FORGE_SCOUT=1):** attract on real keys, a
+  desktop race leg at speed (53 km/h, P1, gates judged), a STORM BAY squall
+  leg (front, rain, lightning), BAY SERIES to the WR64-style sheet, TIME
+  TRIAL to the record sheet, and the 390×844 phone legs portrait + landscape
+  with the stick and BRAKE/BOOST/SPIN pad on the real touch path; zero
+  pageerrors across ~10 legs. Two new player-visible Honest-gaps bullets
+  written in the README's new section; `scripts/scout-log.json` keyed
+  TidalRush (last 2026-12-18T06:55Z, found 2); ruled-out ledger named in the
+  README (see below).
+- **Top gap built + shipped in-session (#8560 → PR #8561):** the rider read
+  as a dark unidentifiable mass at chase-cam distance — the near-black yoke
+  and suit merged against bright water while #4129's bright jersey half faces
+  the chest. Material-only fix: suit lifted to mid slate 0x4d5a66 + an
+  unlit-bright back panel (0xe8eef2) on the yoke's camera face; limb chains,
+  poses and sim untouched. Gates: tidalcheck 670/670, scoped lints 0 errors,
+  eslint clean, build green; before/after chase-cam crops described in the PR
+  (records live outside the repo).
+- **Step 1a note:** the grind-city director hat was checked (slot c is a
+  squad lane); pass 71 recorded seconds before this session started and the
+  warden's scout kick + FORGE_SCOUT=1 (#8464) govern this session — no
+  director pass taken, no squad slice touched.
 
-## What is playable now
+## What moved
 
-- GRIND CITY (desktop + phone): the start screen is a 3×3 grid of ten
-  cards across Downtown Plaza (6), East District (3) and the Quarry (1) —
-  every card open from the first boot; crowns are recorded and gate
-  nothing. Tap a card to seat it; the RUN / FREE SKATE chips drop in; ESC
-  opens nothing; the ring wraps at the crown. The ticker reads `TEN CARDS
-  · THREE PARKS — EVERY CARD OPEN FROM THE START` and a WHAT TO PRESS
-  controls line sits beside the word line.
+- TIDAL RUSH rider contrast at chase distance (PR #8561, merged 7917ea2).
+- Scout record + two new README bullets; the 12-17 scout's hull-spray and
+  headland-relief bullets re-confirmed open by this scout's shots.
 
-## What changed
+## Next in queue
 
-- `src/games/GrindCity/index.jsx` — the hub tier deleted (hubOpen/parkSel/
-  cyclePark/descendPark/rideableParks/parkTopCard); `cycleStage` is the
-  whole registry ring; the stage-row grid and mode chips are real buttons
-  with `pointer-events-auto` (phone taps land — the #430 tapStart never
-  answers them with a synthetic Space); false strings retired; the WHAT TO
-  PRESS line added.
-- `scripts/grindstagesc.mjs` — rewritten: the ladder leg seeds nothing (a
-  fresh shelf climbs every rung with ArrowUp ×n, proved per rung, then
-  closes each tour through the real gate); ungated-select, phone-picker
-  and canvas-tap legs. 141/141.
-- `scripts/grindcheck.mjs` — three pins re-aimed (#6001 tap count 5→4 +
-  hub-absence clause, the CARDS ticker line, the grade binding); a
-  556-plant string audit found 0 drifted.
-- `src/games/GrindCity/README.md`, `src/config/games.js` — appendix/string
-  updates.
-
-## Open for the next lane
-
-- **The director replan is DUE** (`director.mjs status --game grind-city`:
-  DUE, shelf low, saturation SATURATED flat 72/3 passes — never moved).
-  The warden/mini replan must produce fresh slices or dry the shelf; until
-  then squadgate fences lane b to squad:grind-city issues.
-- #8220 stays open with three critic REJECTs (PR #8229 stays open with
-  them per #8522 item 3 — nothing parks on Jon). Its re-judge rides #8465.
-- GRIND CITY polish passes are already filed (#8351, #8476 — both open);
-  no new polish pass filed for this merge.
+- **TIDAL RUSH polish pass filed — #8564** (`QA — TIDAL RUSH: polish pass
+  (2026-12-18 scout follow-up)`, feedback): the storm-bay control-hint
+  contrast over white foam (top), hull spray cohesion, headland relief — the
+  three open README bullets, now issue-owned.
+- The scout's ruled-out ledger stands: a naive bearing driver's 95 s "stuck
+  hull" was the driver's own inverted steer (#6168 handflip sign law); TT
+  splits ride a live delta chip by design (#6861 item 2); the false-start
+  choke is #6788; phone pad/tap-to-start/landscape all work.
+- Grind-city carried from lane b's wrap: the director replan is DUE (shelf
+  low, saturation flat 72/3 — warden/mini owns it), and while the shelf is
+  wet squadgate fences squad-lane claims to squad:grind-city issues.
 
 ## Open questions
 
-Links only (#605) — folded from the previous lane b wrap (parked 05:40Z,
-newer than the step-1 read) and lane d's report (05:11Z); nothing new
-filed:
-
-- #8465 — the sixth rider's change judged again after the judge's server
-  died mid-fire (deadline 12-19T19:45Z; default = the LINKER stays
-  parked). Still AWAITING; never waited on.
+Links only (#605) — none filed by lane c this session. Standing, folded
+from lane b's wrap (which corrected the labels): #8465 — the sixth
+rider's change judged again after the judge's server died mid-fire
+(deadline 12-19T19:45Z, default = the LINKER stays parked) — still
+AWAITING; never waited on. #8220 stays open with three critic REJECTs
+(PR #8229 stays open per #8522 item 3 — nothing parks on Jon); its
+re-judge rides #8465. #8321 is CLOSED (lane b shipped it, 05:56Z).
 
 ## Depth
 
-DEPTH: lane=b work=#8321 peak=80959 compactions=1
+DEPTH: lane=c work=#8560 peak=214987 compactions=0
 
 ## Housekeeping notes
 
-- The main checkout stayed detached at origin/main (plumbing); the merge
-  ran from ~/Dev/forge-worktrees/retrogames-forge-gc-stage-select (clean
-  at the PR head a50407a).
-- No dev server was started this session (merge-only ship) — port 5178
-  was free at wrap; nothing to devstop.
-- `statepark read` at wrap answered the previous lane b session's report
-  (05:40:54Z — newer than the step-1 read); its open questions folded in
-  above. Its note that #8321/#8220 "remain waiting-jon" is stale: both
-  now carry only `squad:grind-city`.
-- PR #8334's body "False strings retired" section describes the 63cdcfd
-  state (nine cards / TWO PARKS); head a50407a re-aimed at the ten-rung
-  ladder (TEN CARDS · THREE PARKS). The body was left as filed; the merge
-  proof on #8321 carries the final state.
+- Dev server ran on port 5181 from the session worktree
+  (retrogames-forge-tidal-rider); stopped with scripts/devstop.sh at wrap;
+  worktree removed after the merge per the cleanup rule.
+- No mutant runs; no pushes to main; the STATE wrap rides its own PR per the
+  standing shape (PR #8550 precedent).
