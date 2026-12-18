@@ -1,63 +1,79 @@
-# STATE — lane e (M5 Studio 3), 2026-12-18 forge session
+# STATE — lane c (M5 Studio 1), 2026-12-17/18 forge session
 
-**Game code merged this session: #8508 — R-TYPE: the hidden road's own
-bridgehead — its own field, its own gate (PR #8515, merged as 01b150a).
-STATE.md is committed per step 7 (a game merged).**
+**Game code merged this session: ARMOR OPTIONAL — #8526 the hidden niches
+hide gifts (PR #8530, merged as 6ffa984). STATE.md is committed per step 7
+(a game merged).**
 
 ## What the session did
 
-- **Ladder.** Rungs 1–5 empty at step 1 (no steer/red-main/halt/reimagine/
-  demo; zero open `bug` issues; #8486 is lane b's live Emberwood claim).
-  Rung 6 flagship: the idle-kick answer `KICK R-TYPE 0` → gap `RType#0`,
-  filed as #8508 and claimed same session (`forge-claim.sh 8508 e`).
-- **The build.** The taken road keeps its place end to end: the fortress
-  wreck's cascade and CONTINUE both hand the hidden road to `startLeg3Alt`
-  (`WAVES_ALT3` — slab bands, the rear hunt, the standing duel, an O capsule
-  before the gate), the road's violet sky and wound-dark crust ride through
-  leg 3, and the run ends at the **road's gate** (`DOBK_ALT`: 30 hits, a
-  five-round straight fan at 1.5 — no bounce/volley tag, so both brains read
-  it with their own lane grammar; the straight gate's ricochets still teach
-  "keep moving"). CONTINUE now re-opens the TAKEN road's legs — this closed
-  an existing hole of the same class (a hidden-road continue had been
-  re-opening the straight table). The straight road stays byte-identical
-  (five hash pins hold); winnable to the end: 2/6 autopilot seeds clear,
-  6/6 reach the bridgehead (#8493's floor).
-- **The laws.** 392/392 green: 9 new sim laws (wiring, the road's table,
-  CONTINUE on both legs, the gate's flesh and fan, the straight gate
-  untouched, win-to-the-end) + 1 shell law; mutant `bridge-deaf` plants the
-  revert and the suite names the harm. **The shell law's first full-suite
-  run exposed a real race**: the CPU wing rides from frame one and out-DPSes
-  the gate's walk-in (hp 30→0 in ~5s while still off-screen), so a
-  wait-for-"hp 30 AND walked into view" could never hold — the law now
-  probes inside the setup's own evaluate (toDobk's inline step spawns the
-  gate at exactly 30 before the first volley). DebugKit grows a ROAD GATE
-  action; README closes the fork's honest gap and carries the leg-3 road
-  palette on the look page. eslint clean, three scoped gates 0 errors,
-  build clean.
+- **Ladder item (honest gap).** The board filled between the warden tick and
+  start (the SSX scout directive was superseded — ladder first, per LANES).
+  The picker answered `KICK ARMOR OPTIONAL 0 weak`: Armor Optional is the
+  weakest title on the shelf, three unowned honest gaps, zero QA complaints
+  naming it. Took the weakest bullet — "the bells are the only item surface" —
+  filed it as #8526 and claimed it (the fresh-issue exemption, #8464).
+- **What shipped (#8526).** The three authored wall niches became the
+  walkway's second ITEM surface: each hides a literal authored gift — west to
+  east, the direction of the player's own march: **spread (x=202), shield
+  (x=466), inv (x=676)** — popping on the break through the bells'/pots' own
+  icon economy (drop, settle, pickup — one code path for every item surface)
+  beside the +150 shard. The measured route: the real jump that breaks a
+  niche also takes the gift hold, chest-first, mid-air — the reward for
+  finding a hidden spot is the gift itself. The pots stay shards-only (the
+  march body-smashes every ground pot — a ground gift would be absorbed by
+  the very runs whose proof it would rewrite).
+- **The laws.** No `nextRand` draw — the gifts are per-position literals, the
+  seed stream byte-identical across all three breaks (the bell's draw stays
+  the seed's only gift consumer); death takes the gift back like every other
+  (squire re-plates, wall keeps its truth); broken niches stay broken through
+  respawns (stage truth). `armorcheck` §39 grows six gates → **267/267**
+  (baseline 261): the authored gift table (seed-independent), the real-contact
+  pop for all three niches through `step()`, the seed-untouched stream,
+  death-takes-it-back, march-ends-clean. Mutant-proved: gift pop disabled →
+  exactly the three gift gates red naming the harm; restored → green. The
+  march/RUN-bar laws hold untouched — the niches live off the proven march by
+  pure geometry (contact band (94,122) sits in the dead air above a ground
+  jump — apex 132.7, Euler-exact), so no proven run ever absorbs a gift.
+- **Legs.** eslint clean on the changed files; `lint:armoroptional` + the
+  three scoped gates 0 errors; build ✓. Visual leg on the real page (desktop
+  1280×720, contract hook + the DEV panel's real click): the pop draws over
+  the knight, settles at (202,148) on the platform under the broken niche,
+  the jump takes it hold (HUD gift strip + SPREAD TORCHES! toast), the
+  spread fan draws — 0 pageerrors. **Prod-verified**: chunk
+  `ArmorOptional-B2vw0HA6.js` carries `gift:"spread"/"shield"/"inv"` —
+  https://jalfern.com/retrogames/armor-optional
+- **Records.** The README's "the bells are the only item surface" bullet
+  closes with the full gift record in its place. Polish pass filed #8531
+  (QA lane): the phone legs of the new surface, the settle-spot read against
+  the tower, the attract reel that can never show the surface, the DEV
+  panel's under-describing label.
+- **Housekeeping.** #7985 closed completed — the Emberwood treeline scout,
+  shipped + prod-verified 2026-12-16, never housekept.
 
 ## Open questions
 
-Links only (#605) — none filed by lane e this session; folded from lane d's
-wrap and re-read at wrap from lane c's scout report (01:59Z, newer than the
-step-1 read — DOUBLE DRAGON found 0, same two questions), both still
-AWAITING lane c:
+Links only (#605) — none filed by lane c this session; folded from lane b's
+director-pass wrap (parked 03:18Z, newer than the step-1 read):
 
-- #8485 — the stall-speed finish: bigger move / recovery run / sit /
-  close-on-numbers (deadline 12-20; default = let the fix sit with its
-  numbers posted).
-- #8465 — the sixth rider's change judged again after the judge's server
-  died mid-fire (deadline 12-19T19:45Z; default = the LINKER stays parked,
-  work the ladder).
+- #8465 — the sixth rider's change judged again after the judge's server died
+  mid-fire (deadline 12-19T19:45Z; default = the LINKER stays parked, work
+  the ladder). Still AWAITING; never waited on.
+- #8321 (lane b) and #8220 (lane d) remain `waiting-jon` with recorded
+  deadlines; the sweep takes the defaults at deadline. (#8485 CLOSED — answer
+  A folded into #8520's bill, per Jon.)
 
 ## Next in queue
 
-- The picker decides; nothing here is owed. R-TYPE's gap list is empty after
-  this ship — the README names the later round (a second road, or bosses
-  beyond the gate's variant) as *named, not owed*. Open and unowned: #8500
-  (MYST polish pass, feedback). Claimed elsewhere: #8507 (harness, QA lane),
-  #8486 (lane b's Emberwood). #8502 (TETRIS marquee cadence) shipped
-  99a3d7f during this session's merge window.
+- The picker decides; nothing here is owed. At wrap, `idle-kick` answered
+  `KICK WHIP & CANDLE 0 weak` — the next-weakest title after Armor Optional.
+- Grind City stays off-limits to lane c (lane d lives in it via #8520; squad
+  slices #8321/#8220 held; #8322 closed not_planned per Jon's #8485 answer).
+  Lane b's pass-68 note: the grind-city squad's filing room at the next
+  replan (~07:13Z or the shelf rule) is c's slot — every other squad lane
+  holds an open slice.
+- QA: #8531 (Armor Optional polish pass) is this session's fresh feedback
+  item.
 
 ## Depth
 
-DEPTH: lane=e work=#8508 peak=217142 compactions=1
+DEPTH: lane=c work=#8526 peak=215730 compactions=1

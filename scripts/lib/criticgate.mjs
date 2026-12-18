@@ -15,9 +15,10 @@
 //   3. visible squad slice, newest trusted CRITIC marker at the CURRENT head:
 //        CRITIC: PASS   -> exit 0, merge may proceed
 //        CRITIC: REJECT -> exit 1, the merge is BLOCKED (#7781 item 7). Three
-//          rejects on one slice: the critic lane labels the slice's issue
-//          `waiting-jon` and the build lane takes another slice — item 8 —
-//          the gate only names that rule when it sees the third reject.
+//          rejects on one slice: the lane takes another slice and the PR stays
+//          open with the verdicts — #8522 item 3: rejections never park work
+//          on Jon (no `waiting-jon`, no question); the gate only names that
+//          rule when it sees the third reject.
 //        missing / stale head / unreadable -> exit 2: the critic runs on every
 //          squad merge, so a visible squad PR without a fresh verdict never
 //          merges (same shape as #3120: silence never merges).
@@ -56,6 +57,9 @@
 // blocks as today. The slice meta is read from the closing issue (the judge's
 // own GraphQL source); unreadable meta -> the automated path is simply not
 // taken (fail-closed to the logic above).
+// #8522 item 4 extends the class to `evidence: measured` — a slice whose
+// change is a measured number (speed, time to recover, hills crested) passes
+// on the posted before/after numbers from its pinned check, same machinery.
 //
 // usage: criticgate.mjs [<pr>] [--repo owner/name]
 // (no <pr>: gh infers the PR from the current branch — the forge-merge shape;
@@ -166,7 +170,7 @@ const trusted = markers.filter((m) => !artifacts.includes(m))
 const evidenceMarkers = comments
   .filter((c) => TRUSTED.has((c.author_association || '').toUpperCase()))
   .map((c) => {
-    if (!/^\s*EVIDENCE:\s*automated\b/i.test(c.body || '')) return null
+    if (!/^\s*EVIDENCE:\s*(automated|measured)\b/i.test(c.body || '')) return null
     const head = /^head:\s*([0-9a-f]{7,40})/im.exec(c.body || '')
     const store = /^store:\s*(\S+)/im.exec(c.body || '')
     const sha = /^sha256:\s*([0-9a-f]{64})/im.exec(c.body || '')
@@ -192,8 +196,9 @@ try {
 } catch { sliceMeta = null }
 
 const autoEvidence = !!sliceMeta
-  && String(sliceMeta.evidence || '').trim().toLowerCase() === 'automated'
+  && ['automated', 'measured'].includes(String(sliceMeta.evidence || '').trim().toLowerCase())
   && /^[\w:-]+$/.test(String(sliceMeta.check || '').trim())
+const evClass = autoEvidence ? String(sliceMeta.evidence).trim().toLowerCase() : ''
 
 if (autoEvidence) {
   const check = String(sliceMeta.check).trim()
@@ -207,19 +212,19 @@ if (autoEvidence) {
   const reject = trusted.find((m) => m.verdict === 'REJECT' && headOk(m.head))
   if (reject && (!newestEvidence || String(reject.at) > String(newestEvidence.at))) {
     const rejects = trusted.filter((m) => m.verdict === 'REJECT').length
-    console.error(`criticgate: CRITIC: REJECT at head ${reject.head || head.slice(0, 7)} is newer than the automated evidence — the merge is BLOCKED (#7781 item 7; #8342 keeps the conservative direction: a safe direction needs no proof)`)
-    if (rejects >= 3) console.error('criticgate: three rejects on this slice — label its issue `waiting-jon` and the lane takes another slice (#7781 item 8). It does not sit.')
+    console.error(`criticgate: CRITIC: REJECT at head ${reject.head || head.slice(0, 7)} is newer than the ${evClass} evidence — the merge is BLOCKED (#7781 item 7; #8342 keeps the conservative direction: a safe direction needs no proof)`)
+    if (rejects >= 3) console.error('criticgate: three rejects on this slice — the lane takes another slice and the PR stays open with these verdicts; nothing parks on Jon (#8522 item 3). It does not sit.')
     process.exit(1)
   }
   if (!newestEvidence) {
-    block(2, `squad slice "${squad}" names automated evidence (check "${check}") but the PR carries no EVIDENCE marker — run scripts/critic.mjs evidence --pr ${view.number} --store <slug> from the PR branch's worktree; on this class the automated check IS the judgment (#8342)`)
+    block(2, `squad slice "${squad}" names ${evClass} evidence (check "${check}") but the PR carries no EVIDENCE marker — run scripts/critic.mjs evidence --pr ${view.number} --store <slug> from the PR branch's worktree; on this class the check IS the judgment (#8342; #8522 item 4)`)
   }
   if (newestEvidence.head && head && !head.startsWith(newestEvidence.head) && !newestEvidence.head.startsWith(head)) {
     block(2, `the newest EVIDENCE marker is at head ${newestEvidence.head} — this PR's head is ${head.slice(0, 7)}; stale evidence never gates a merge. Re-run: scripts/critic.mjs evidence --pr ${view.number} --store <slug>`)
   }
   const v = validateEvidenceRecord({ storeRoot, storeRel: newestEvidence.store, sha256: newestEvidence.sha256, pr: view.number, headSha: head, check })
-  if (!v.ok) block(2, `the automated-evidence record does not verify — ${v.why}`)
-  console.log(`criticgate: PASS at head ${(newestEvidence.head || head).slice(0, 7)} — automated evidence (check "${check}": the store record re-hashed and bound to this PR, this head and the slice's named check — #8342) — squad slice "${squad}" may merge`)
+  if (!v.ok) block(2, `the ${evClass}-evidence record does not verify — ${v.why}`)
+  console.log(`criticgate: PASS at head ${(newestEvidence.head || head).slice(0, 7)} — ${evClass} evidence (check "${check}": the store record re-hashed and bound to this PR, this head and the slice's named check — #8342; #8522 item 4) — squad slice "${squad}" may merge`)
   process.exit(0)
 }
 
@@ -239,7 +244,7 @@ if (newest.head && head && !head.startsWith(newest.head) && !newest.head.startsW
 if (newest.verdict === 'REJECT') {
   const rejects = trusted.filter((m) => m.verdict === 'REJECT').length
   console.error(`criticgate: CRITIC: REJECT at head ${newest.head || head.slice(0, 7)} — the merge is BLOCKED (#7781 item 7)`)
-  if (rejects >= 3) console.error('criticgate: three rejects on this slice — label its issue `waiting-jon` and the lane takes another slice (#7781 item 8). It does not sit.')
+  if (rejects >= 3) console.error('criticgate: three rejects on this slice — the lane takes another slice and the PR stays open with these verdicts; nothing parks on Jon (#8522 item 3). It does not sit.')
   process.exit(1)
 }
 

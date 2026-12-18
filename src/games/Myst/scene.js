@@ -222,6 +222,12 @@ function dressSea(group, id, anim) {
       seaOpacity = o.material.opacity
       o.material.vertexColors = true
       o.material.color.setRGB(1, 1, 1)
+      // #8500 — horizon grain: seaPlane's repeat 8 gives a 2400 plane 300-unit
+      // tiles, so beyond the chop sheet the water stretched to a flat matte
+      // smear and the seam read as a material change. Give horizon-scale water
+      // ~60-unit tiles so its grain continues the sheet's instead of ending.
+      const gw = o.geometry.parameters.width
+      if (o.material.map) o.material.map.repeat.set(Math.round(gw / 60), Math.round(gw / 60))
       const col = new Float32Array(pos.count * 3)
       for (let i = 0; i < pos.count; i++) {
         const c = deepTint(id, Math.hypot(base[i * 3], base[i * 3 + 1]))
@@ -295,6 +301,18 @@ function dressSea(group, id, anim) {
     sheet.userData.noPick = true
     const sp = sheet.geometry.attributes.position
     const sb = Float32Array.from(sp.array)
+    // #8500 — the sheet no longer ends in a straight cut: fade its rim to
+    // nothing over the outer ring so the near grain hands over to the horizon
+    // water gradually instead of meeting it at a seam line.
+    const sa = new Float32Array(sp.count * 4)
+    for (let i = 0; i < sp.count; i++) {
+      const r = Math.hypot(sb[i * 3], sb[i * 3 + 1])
+      const k = Math.min(1, Math.max(0, (r - 18) / 28))
+      sa[i * 4] = 1; sa[i * 4 + 1] = 1; sa[i * 4 + 2] = 1
+      sa[i * 4 + 3] = 1 - k * k * (3 - 2 * k)
+    }
+    sheet.geometry.setAttribute('color', new THREE.BufferAttribute(sa, 4))
+    sheet.material.vertexColors = true
     anim.push({ o: sheet, f: (t) => {
       sheet.material.map.offset.x = (t * prof.drift * 2.4) % 1
       sheet.material.map.offset.y = (t * prof.drift * 0.9) % 1
@@ -1910,8 +1928,9 @@ export function buildWorld(ids) {
 }
 
 function idSky(id) {
+  // #8500 — the island is one sky family: every island view wears the dusk.
   const ext = ['dock', 'cliffPath', 'beach', 'landing', 'stairTop']
-  if (ext.includes(id)) return id === 'dock' || id === 'cliffPath' || id === 'beach' ? 'dusk' : 'day'
+  if (ext.includes(id)) return 'dusk'
   if (id === 'towerTop' || id === 'rocketSilo') return id === 'rocketSilo' ? 'silo' : 'day'
   if (id === 'selenitic' || id === 'selSound' || id === 'selThrone' || id === 'selGate' || id === 'selTop') return 'selenitic'
   if (id === 'stoneship' || id === 'stoneDeck' || id === 'stoneObservatory') return 'stoneship'

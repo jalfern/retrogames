@@ -71,6 +71,7 @@ export default function CometDrift() {
     const screenRef = useRef('attract')
     const [watching, setWatching] = useState(false) // #1637 WATCH: mirrors st.plan (the drive flag) for the chrome
     const [attractUi, setAttractUi] = useState(true)
+    const [sqLanes, setSqLanes] = useState(false) // #8440: square-lane gate — docks the WATCH pill; relayout mirrors it into the effect for draw/tap
     const keysRef = useRef({})
     const tapRef = useRef(null)
     const relayoutRef = useRef(null)
@@ -115,6 +116,7 @@ export default function CometDrift() {
         let hs = 1
         let sc = 1 // #7913: the source->viewport scale (relayout), for the pill dock
         let kscale = 1
+        let sqLanes = false // #8440: mirrors the sqLanes state inside the draw/tap closures (relayout sets both)
         let frame = null
         let px = null
         let map = minimapPath(58, 50)
@@ -132,6 +134,12 @@ export default function CometDrift() {
             const contentW = Math.max(1, r.width - padL - padR)
             const contentH = Math.max(1, r.height - padTop)
             const aspect = contentW / contentH
+            // #8440: the square lane gate. This band always sizes 256x176 at
+            // hs=1 (176 * 1.35 = 237.6 < LAND_W_MIN 256), where the attract
+            // re-lanes: the badge rides 0.75H and the WATCH pill docks
+            // bottom-left instead of the centred 21% anchor.
+            sqLanes = aspect >= 1 && aspect < 1.35
+            setSqLanes(sqLanes)
             if (aspect >= 1) {
                 H = LAND_H
                 W = Math.max(LAND_W_MIN, Math.min(LAND_W_MAX, Math.round(LAND_H * aspect)))
@@ -165,6 +173,15 @@ export default function CometDrift() {
         if (ro) ro.observe(host)
         const onWinResize = () => relayout()
         window.addEventListener('resize', onWinResize)
+
+        // #8440: one badge geometry for draw and tap. Square viewports (the
+        // gate above) seat the plate between the 0.695H prompt lane (bottom
+        // glyph row 121) and the footer band (source row ~142 at the tightest
+        // measured square window, 440x420): 0.75H with a 10-row half-height
+        // puts it at 122..141, clear of the chevron row (ends 112). Landscape
+        // keeps the default 0.84H band byte-identical — the #1737 thumb/hit
+        // pins in cometcheck still hold.
+        const badgeGeom = () => cupBadgeGeom(W, H, hs, sqLanes ? { cy: Math.round(H * 0.75), hh: 10 } : undefined)
 
         // per-course look (#493): the ground texture is baked per circuit and
         // cached by course id; the sky/dust/haze constants re-anchor to the
@@ -1232,8 +1249,10 @@ export default function CometDrift() {
             // label vanished into the canyon. It is a PLATE now: the panel's own
             // dark at near-full alpha (armed keeps its gold cast), the attract
             // cream for the label, stronger edge. Geometry untouched, so the
-            // thumb-size / hit-test pins in cometcheck still hold.
-            const cb = cupBadgeGeom(W, H, hs)
+            // thumb-size / hit-test pins in cometcheck still hold. #8440
+            // re-lanes square viewports through badgeGeom — one call for draw
+            // and tap, so the plate and its hit box can never drift apart.
+            const cb = badgeGeom()
             ctx.fillStyle = cupOn ? 'rgba(58,40,12,0.82)' : 'rgba(20,8,12,0.8)'
             ctx.fillRect(cb.cx - cb.hw, cb.cy - cb.hh, cb.hw * 2, cb.hh * 2)
             ctx.fillStyle = cupOn ? 'rgba(255,216,64,0.85)' : 'rgba(240,184,120,0.5)'
@@ -1514,7 +1533,7 @@ export default function CometDrift() {
                 if (hit === 1) { cycleCourse(1); return }
                 // #1737: the COMET CUP badge arms the grand prix (below panel,
                 // clear of both chevrons — the #534 start zone above stays start).
-                if (cupBadgeHit(cupBadgeGeom(W, H, hs), cx, cy)) { toggleCup(); return }
+                if (cupBadgeHit(badgeGeom(), cx, cy)) { toggleCup(); return }
             }
             audioController.init()
             if (cupOn) startCupRace(); else resetTo('race')
@@ -1749,9 +1768,17 @@ export default function CometDrift() {
             {padOn && watching && <WatchToast className="absolute z-50" />}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
             {attractUi && !paused && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '21%' }}>
-                    <AttractWatchButton />
-                </div>
+                // #8440: square docks the pill bottom-left (--sal/--sab house
+                // pattern); centred 21% lands on the re-laned badge band.
+                !sqLanes ? (
+                    <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '21%' }}>
+                        <AttractWatchButton />
+                    </div>
+                ) : (
+                    <div className="absolute z-[70] pointer-events-none" style={{ left: 'calc(0.75rem + var(--sal, 0px))', bottom: 'calc(2rem + var(--sab, 0px))' }}>
+                        <AttractWatchButton />
+                    </div>
+                )
             )}
             {padOn && !paused && (
                 <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>

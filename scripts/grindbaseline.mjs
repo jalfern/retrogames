@@ -140,13 +140,20 @@ const DRIVE = ({ seed, ticks, marks, pat, chars }) => {
     })()
 }
 
-// In-page: burn m:ss.cc into each frame, tile 12 frames into one 4x3 sheet.
-const SHEET = ({ frames, ticksAt }) => {
+// In-page: burn m:ss.cc + the input track into each frame, tile 12 frames into one 4x3 sheet.
+// Jon (#7803, 07:59Z): "Put the inputs beside the frames in our own recordings (as
+// text, not a tiny picture), so the critic can read 'two pushes, full speed' without
+// guessing." Line 1: time · speed (the nearest 10-tick trace sample) · the buttons
+// held at the frame's tick. Line 2: the last 28 ticks (~0.5 s) of held buttons, one
+// glyph per tick, 'now' at the bright right end. Deterministic: a pure function of
+// (pads, ticksAt, trace) — the same commit's sheet stays byte-identical across
+// sessions (grindbaselinecheck's sheet law reads it).
+const SHEET = ({ frames, ticksAt, pads, trace, chars }) => {
     const load = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src })
     return (async () => {
         const imgs = await Promise.all(frames.map(load))
         const fw = imgs[0].naturalWidth, fh = imgs[0].naturalHeight
-        const tileW = 480, tileH = Math.round(fh * (tileW / fw)), labelH = 26, gap = 4, cols = 4, rows = 3
+        const tileW = 480, tileH = Math.round(fh * (tileW / fw)), labelH = 46, gap = 4, cols = 4, rows = 3
         const W = cols * (tileW + gap) + gap, H = rows * (tileH + labelH + gap) + gap
         const cv = document.createElement('canvas'); cv.width = W; cv.height = H
         const ctx = cv.getContext('2d')
@@ -157,11 +164,35 @@ const SHEET = ({ frames, ticksAt }) => {
             const m = Math.floor(cs / 6000), s = Math.floor((cs % 6000) / 100), cc = cs % 100
             return `${m}:${String(s).padStart(2, '0')}.${String(cc).padStart(2, '0')}`
         }
+        // one glyph per tick: the held buttons at that tick ('·' = nothing held) —
+        // the pad stream's bit order (1 ←, 2 →, 4 ↑, 8 ↓, 16 A, 32 B)
+        const GLYPHS = ['←', '→', '↑', '↓', 'A', 'B']
+        const glyphAt = (t) => {
+            const b = chars.indexOf(pads[t])
+            const m = b < 0 ? 0 : b
+            let g = ''
+            for (let i = 0; i < 6; i++) if (m & (1 << i)) g += GLYPHS[i]
+            return g || '·'
+        }
+        const speedAt = (t) => {                    // the nearest 10-tick sample of the route trace
+            let best = null, bd = Infinity
+            for (const s of trace) { const d = Math.abs(s[0] - t); if (d < bd) { bd = d; best = s } }
+            return best ? best[3] : null
+        }
         for (let i = 0; i < imgs.length; i++) {
             const x = gap + (i % cols) * (tileW + gap), y = gap + Math.floor(i / cols) * (tileH + labelH + gap)
             ctx.drawImage(imgs[i], x, y, tileW, tileH)
-            ctx.fillStyle = '#9aa4b2'; ctx.font = '600 16px monospace'
-            ctx.fillText(fmt(ticksAt[i]), x + 4, y + tileH + labelH / 2)
+            const t = ticksAt[i]
+            const sp = speedAt(t)
+            ctx.fillStyle = '#9aa4b2'; ctx.font = '600 15px monospace'
+            ctx.fillText(`${fmt(t)}  ${sp === null ? '--' : sp.toFixed(1)} m/s  ${glyphAt(t)}`, x + 4, y + tileH + 12)
+            ctx.font = '12px monospace'
+            const cell = 16, N = 28               // ~0.5 s of input, 'now' at the right end
+            for (let k = 0; k < N; k++) {
+                const tk = t - (N - 1) + k
+                ctx.fillStyle = k === N - 1 ? '#e8ecf4' : '#6b7686'
+                ctx.fillText(tk >= 0 ? glyphAt(tk) : ' ', x + 4 + k * cell, y + tileH + 33)
+            }
         }
         return cv.toDataURL('image/png')
     })()
@@ -255,7 +286,7 @@ try {
                     if (!out.metaId || out.metaId !== 'grind-city') throw new Error(`page did not mount grind-city (got ${out.metaId})`)
                     const d = join(outDir, `run-${run.id}-${cam}`)
                     mkdirSync(d, { recursive: true })
-                    const sheet = await page.evaluate(SHEET, { frames: out.frames, ticksAt: out.ticksAt })
+                    const sheet = await page.evaluate(SHEET, { frames: out.frames, ticksAt: out.ticksAt, pads: out.pads, trace: out.trace, chars: CHARS })
                     writeFileSync(join(d, 'sheet.png'), Buffer.from(sheet.split(',')[1], 'base64'))
                     out.frames.forEach((f, i) => writeFileSync(join(d, `frame-${String(i).padStart(2, '0')}.png`), Buffer.from(f.split(',')[1], 'base64')))
                     writeFileSync(join(d, 'pads.txt'), out.pads)

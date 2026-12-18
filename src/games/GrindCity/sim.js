@@ -60,7 +60,7 @@ export const PUMP_HILL_SLOPE = 0.30   // m/m — the tier edge: TRANS_MIN's own 
 // landings" section in README. CARVE rides as the honest residual there —
 // loosening both bleeds at once re-rolls the pipe lines past what one slice
 // can honestly re-prove. #3941 slice 33 spends that residual: CARVE halves.
-export const ROLL = 0.015             // rolling resistance, fraction/s (halved — #3406 inherent momentum, slice 31; #7800: 0.0225 -> 0.015 — "lines keep it": the flat carry cut a third, a coast from 8 m/s keeps ~6.89 at 10 s vs 6.39)
+export const ROLL = 0.012             // rolling resistance, fraction/s (halved — #3406 inherent momentum, slice 31; #7800: 0.0225 -> 0.015 — "lines keep it": the flat carry cut a third, a coast from 8 m/s keeps ~6.89 at 10 s vs 6.39; #8322: 0.015 -> 0.012 — Jon's "you still stall too quickly": the flat coast from cruise 6.5 runs 70.9 s -> 88.5 s to the crawl floor, measured by scripts/gcstall.mjs. #8520 fold: main's 0.012 rides this branch's hill-relief band below)
 // HILL RELIEF (#8520) — the hill-grade band rides its own slope gravity. The
 // measured law: a climb costs v²/2 ≥ G·Δh, so at cruise 6.5 the park's ceiling
 // was 1.60 m — and EVERY small hill is taller (plaza: 35 small hills, Δh ≤ 3 m,
@@ -88,8 +88,8 @@ export const HILL_SLOPE = 0.55        // m/m — the band edge: bowl walls ride 
 // ticks earlier). Exported: the searcher's value law prices the scrub in the
 // sim's own units (search.js burnOwe).
 export const CARVE = 0.05      // carve drag per |turn|·speed (halved — #3406 carve residual, slice 33)
-export const PUSH_GAIN = 2.0          // m/s per second of kick-push — #8520: 1.3 → 2.0. "Let pushing reach them quickly": measured 0 → 11.0 in 2.4 s (the floor lifts the stalled rider to 6.5 first, then the kick pays the rest; the old law's 0 → 8.0 took 4.7 s), and on the flats the push now out-climbs relieved gravity across the flat gate's full width (2.0 vs ≤ 1.31 at 0.18), closing the dead zone's lower half.
-export const PUSH_CAP = 11.0   // m/s ceiling of a standing push — #8520: 8.0 → 11.0. "Raise cruise and the cap substantially": the push band now reaches past the new cruise (lines measure 8.2, the floor is 6.5). CROUCH_MIN 7.0 stays inside it, so the long-crouch fork is still real. (exported: the cabinet's push sfx reads the same number the sim gates by)
+export const PUSH_GAIN = 2.0          // m/s per second of kick-push — history 1.0 → 1.3 (#7800 "pushing pays more"; pump is 1.15 — pumping a transition is still stronger than kicking flat ground) → 1.5 (#8322: Jon's "hard to get going fast again": the stall-to-cruise kick runs 3.5 s -> 3.0 s and stall-to-cap-edge 4.67 s -> 4.0 s, measured by scripts/gcstall.mjs) → 2.0 (#8520). "Let pushing reach them quickly": measured 0 → 11.0 in 2.4 s (the floor lifts the stalled rider to 6.5 first, then the kick pays the rest; the old law's 0 → 8.0 took 4.7 s), and on the flats the push now out-climbs relieved gravity across the flat gate's full width (2.0 vs ≤ 1.31 at 0.18), closing the dead zone's lower half.
+export const PUSH_CAP = 11.0   // m/s ceiling of a standing push — 6.5 → 8.0 (#7800: the kick feeds the wider band under the new ceiling) → 11.0 (#8520: "Raise cruise and the cap substantially" — the push band now reaches past the new cruise; lines measure 8.2, the floor is 6.5). CROUCH_MIN 7.0 stays inside it, so the long-crouch fork is still real. (exported: the cabinet's push sfx reads the same number the sim gates by)
 // ── THE LONG CROUCH (#3941 slice 139) ──────────────────────────────────────
 // Slices 31 and 33 took the plaza's parasitic drag down for everyone (#3406's
 // "inherent momentum"). This slice hands the REST of it to the rider as a verb:
