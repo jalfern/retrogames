@@ -1227,13 +1227,19 @@ export default function CometDrift() {
             // #1737: the COMET CUP arming badge below the panel — gold when the
             // grand prix is armed. The tap target is cupBadgeGeom (selector.js,
             // thumb-sized, gated in cometcheck); keyboard arms with C.
+            // #8440: the badge was glass — the attract road ran straight through
+            // it, the autopilot kart sat on the text's left half, and the mauve
+            // label vanished into the canyon. It is a PLATE now: the panel's own
+            // dark at near-full alpha (armed keeps its gold cast), the attract
+            // cream for the label, stronger edge. Geometry untouched, so the
+            // thumb-size / hit-test pins in cometcheck still hold.
             const cb = cupBadgeGeom(W, H, hs)
-            ctx.fillStyle = cupOn ? 'rgba(255,216,64,0.14)' : 'rgba(242,230,210,0.07)'
+            ctx.fillStyle = cupOn ? 'rgba(58,40,12,0.82)' : 'rgba(20,8,12,0.8)'
             ctx.fillRect(cb.cx - cb.hw, cb.cy - cb.hh, cb.hw * 2, cb.hh * 2)
-            ctx.fillStyle = cupOn ? 'rgba(255,216,64,0.55)' : 'rgba(240,184,120,0.28)'
+            ctx.fillStyle = cupOn ? 'rgba(255,216,64,0.85)' : 'rgba(240,184,120,0.5)'
             ctx.fillRect(cb.cx - cb.hw, cb.cy - cb.hh, cb.hw * 2, 1)
             ctx.fillRect(cb.cx - cb.hw, cb.cy + cb.hh - 1, cb.hw * 2, 1)
-            drawText(ctx, cupOn ? 'COMET CUP x3 - ARMED' : 'COMET CUP x3 - C / TAP', cb.cx, cb.cy, cupOn ? '#ffd840' : '#b090a8', dsz(9), 'center')
+            drawText(ctx, cupOn ? 'COMET CUP x3 - ARMED' : 'COMET CUP x3 - C / TAP', cb.cx, cb.cy, cupOn ? '#ffd840' : '#f2e6d2', dsz(9), 'center')
             ctx.textAlign = 'left'
         }
 
