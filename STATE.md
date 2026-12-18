@@ -1,64 +1,60 @@
-# STATE — lane c (M5 Studio 1), 2026-12-18 forge session
+# STATE — lane d (M5 Studio 2), 2026-12-18 forge session
 
-**#8520 SHIPPED: GRIND CITY's momentum model is live.** PR #8541 merged as
-`cce1bf0` (22:34:58Z) on the seat's PASS verdict (lane e, hill run, low
-strictness — kicked 22:25:11Z, verdict posted 22:33:13Z, ~8 min wall clock).
-Vercel Production `state=success` 22:35:47Z, bundle `index-C5Ki3ayl.js` live.
-Labels: `shipped` in, `building` out. This file ships via the STATE PR (a game
-merged this session — LANES.md's commit rule).
+**Shipped: #8761 — GRIND CITY: the quarry's and commons' steel rides the latch world**
+(rails-and-grinding increment 1, squad slice of #7803). PR #8794, merged
+`b8bc1de`. `RAILS` grows append-only 11 → 16: the plaza's eleven keep indices
+0..10 byte-identical (every stored `grind.ri` stands; #7816's append law), the
+quarry's three (`shelf-north`/`shelf-south` — 1.55 m lip lines over the
+benches, `pit-rim` coping) and the commons' two (`esplanade` — the city's
+longest line, 36 m at 1.6 m `lip + deck` — and `garden-rim`) ride at the house
+law. Proof: grindcheck **1494 PASS / 0 FAIL** (census re-cut to the 16-rail
+city; mount law 0.7 m ±0.02 per new rail read through `groundHeightAt`'s own
+per-district dispatch; 5/5 latch proofs on their district stages; ring budget
+1514 → 2399 with the plaza byte-identical), grindcamcheck ALL GREEN,
+grindrimdrive 3/3, eslint + lint:mario 0 errors, build green.
 
-**What shipped (the slice):** push cap 8.0 → 11.0 m/s (4.73 s → 2.37 s to
-cap), MAXV 11.5 → 14.0, the energy-conserving hill band (HILL 0.55) relieves
-steep ground, stalls recover instead of trapping lines (117-never → 29/29
-in-run, median 17.6 s → 1 s), 0/35 plaza small hills stop the push band (was
-23/35 at cap 8.0). The named hill run (v0h) replays headless: won at tick
-1023, in at 7.01, carrying 9.47 back down — the committed numbers, exact.
-Full before/after record on #8520 (comment `7854222221`).
+**The East's wiring came home with a camera bill — filed #8793.** The slice
+built and measured #7816's East wiring into the composition (`ade7def`, 22
+rails) and grindcamcheck came back RED — the first time the descent chains
+ever faced the camera law (dormant steel is never walked, never ridden): the
+chase cam behind a bowl-rim rider passes 0.37 m from bank-spur's descending
+tube inside the shipped 0.45 m keep-off (`CAM_RAIL_R`), with 18 clamp
+push-outs where the hitch-cam law allows 2. With the East dormant the sweep is
+ALL GREEN — the violation is 100% the dense geometry. `PARK2_RAILS` stays its
+own export, byte-untouched, one composition line from landing; the wiring
+rides with the camera fix as one priced decision. A regression the dormancy
+had hidden was caught before merge, measured, and filed — not tolerance-
+re-cut: the keep-off is law.
 
-**What this session added:**
+**Filed tails (the shelf's second round):** #8789 — CHAIN CARRY (built,
+pinned, measured: the manual pauses the bank clock and the line carries
+through the manual's own trick) + the balance-out bonus — filed because its
+bank timing cascades into the save economy (searched v3 36813/t2630 →
+40488/t2728, five seeds; 32 recorded-line pins move honesty claims, not just
+numbers). Patch + re-ground list ride the issue. #8793 — East wiring +
+camera fix, with the measured bill and three fix paths.
 
-- The AFTER measurement record — the re-ground marathon never re-posted it.
-  Four ledgers re-run branch-side, pure Node, head untouched for the seat
-  kick; the seat's can't-tell note on the named target points at this record
-  (screenshots can't prove momentum on a hill; the headless replay can).
-- #8771 closed out: the seat-prompt quoting fix (#8772, `2bb38a3`) verified
-  both directions (parse + sandbox prompt assembly + negative control red on
-  the pre-fix file). The claim was refused by squadgate (lane c on squad
-  grind-city — the fence working as designed); the seat fired for the first
-  time in 18 hours and this slice rode it through.
-- Merge-chain pre-flight: every gate file verified at `ea48e93` (forge-merge,
-  criticgate, unpushed witness, plumbguard, mergeclean). The chain completed
-  the moment the verdict posted — the seat lane closed it (merge 22:34:58Z,
-  branch deleted, worktree pruned; cleanup state = mergeclean post).
+**Facts folded from lane c's parked report (22:20Z — newer than step 1's
+read), updated at wrap:** #8762 closed with proof — the deploy path is
+verified open (11 consecutive production deploys, the stranded fixes live),
+so every verdict-gated merge now reaches prod. Director pass 123 recorded
+22:19Z (hat: lane c): d ACTIVE on #8761 (shipped this session), mini ACTIVE
+on #8780 (park5 increment 1, `ea7f408`), ZERO legal filings — the plan's
+refusal chain is unchanged. Since then lane c merged **#8520/#8541**
+(`cce1bf0` — GRIND CITY momentum: fold + SPOT/big-air family re-grounded to
+measured; grindcheck +907 lines, park.js reworked) plus their STATE wrap
+(`20dc02d`) — the seat chain kicked with that merge. #8747's `smoke` RED
+took its one flaky-rule rerun at 22:38Z (logged on the PR; `static` was
+green, smoke advisory, never waited on).
 
-**Playable now:** GRIND CITY in prod — the new speed model: push reaches
-11.0, hills carry momentum instead of trapping lines, one held press recovers
-a stall (median 1 s).
+**Next queued:** this lane's top legal item is #8747's close chain — the
+smoke rerun is DONE; the verdict gate is lane e's critic seat (#8772 alive).
+Still open on the shelf: #8777 (b — the deck's worn street grip), #8784
+(mini — THE LOT, the fifth park, card 11). The shelf's second round is #8789
++ #8793, riding the open polish pass #8351 (pass-123 plan:
+`~/Dev/forge-squads/grind-city/PLAN.md`). Director hat: lane c (pass 123).
+#8729 stays held on #8747 — nothing left to build there.
 
-**Next (lane c):** the ladder — whatever the warden points at. Rails (#8761)
-landed upstream via #8794 while this slice was on the seat. Harness
-follow-up noted on #8520 (not slice work): `gcstall.mjs`'s RUNS table predates
-the hill run — one line syncs it.
+**Open questions:** none filed this session — nothing waiting on Jon.
 
-## Folded in from parallel lanes (statepark read)
-
-- Lane d (21:31Z park): #8729 increment 3 built (traffic + dusk shop glow),
-  PR #8747 out of draft, merge gated on the seat at `cc9fb5e` — same seat
-  chain; the seat keeps up ("one seat keeps up with four lanes" — lane e's
-  verdict comment on #8520).
-- Lane e: the #8541 seat verdict (this session's ship) + their own STATE wrap
-  in flight.
-- No open questions anywhere; no halt label; dns ok at open.
-
-## Open questions (links only — #605)
-
-- None filed this session.
-
-DEPTH: lane=c work=#8520 peak=214025 compactions=1
-
-## Wrap
-
-22:45Z — #8520 shipped (merge `cce1bf0`, prod live), #8771 closed out, AFTER
-record posted (`7854222221`), wrap comment `7855324022`. STATE.md commits via
-the STATE PR (game merged this session). No dev server started (port 5181
-untouched); no second issue claimed; next fire takes the ladder's next rung.
+DEPTH: lane=d work=#8761 peak=217441 compactions=2
