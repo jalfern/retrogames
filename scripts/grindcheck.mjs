@@ -2785,11 +2785,13 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     // launch tick — the 180 commits mid-air — land rolling, then a manual whose
     // press and hold are driven off the DETECTED landing tick. Physics are
     // stance-blind, so a switched run and its raw twin hold the manual for the
-    // exact same number of ticks: raw vs paid is a clean comparison.
-    const line = ({ flip = false, speed = 10, second = 0, sw = false, manual = true }) => {
+    // exact same number of ticks: raw vs paid is a clean comparison. The seat is
+    // a parameter (x, z; default the flat plaza seat) so a check can stage on a
+    // transition — y rides groundHeightAt so the flat default stays byte-0.
+    const line = ({ flip = false, speed = 10, second = 0, sw = false, manual = true, x = -4, z = 6 }) => {
         const s = makeGame(5, 'run'); s.phase = 'play'
         s.sw = sw
-        s.x = -4; s.z = 6; s.y = 0; s.heading = Math.PI / 2; s.vy = 0; s.speed = speed
+        s.x = x; s.z = z; s.y = groundHeightAt(x, z); s.heading = Math.PI / 2; s.vy = 0; s.speed = speed
         const evs = []
         let k = 0, chip = 0, hold = -1
         while (k++ < 500) {
@@ -2845,7 +2847,18 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     ok('#3941 switch: a second rolling 180 straightens — regular again; the toggle is honest both ways',
         str.evs.includes('switch') && str.evs.includes('straighten') && str.st.stance === 'regular')
 
-    const slow = line({ flip: true, speed: 3 })
+    // #8520 fold re-ground: the CRUISE_MIN 6.5 floor lifts every FLAT tick
+    // (gm < 0.18, sim.js the cruise floor), so a flat 180 can no longer land
+    // below the roll floor — the floor raises the rider to cruise on the launch
+    // tick and the stance DOES flip (measured: land 6.50, switch on, at every
+    // flat entry speed 1–5). The law "parked fakie is not switch" now lives only
+    // where the floor cannot reach: a TRANSITION (gm ≥ 0.18), where gravity keeps
+    // the landing speed honest. Stage the slow 180 on the bank north of the gap
+    // (-12, 12, gm 0.85, h 1.29): it lands at 2.81 — below SWITCH_SPEED 3.5 —
+    // and the stance stays regular while the Spin still pays raw. The unit law
+    // above (!landsSwitch(180, 180, 3.49)) is the same law at the function; this
+    // is its end-to-end proof on the ground the fold moved it to.
+    const slow = line({ flip: true, speed: 3, x: -12, z: 12 })
     ok('#3941 switch: a completed 180 landed below the roll floor never flips (parked fakie is not switch)',
         !slow.evs.includes('switch') && slow.st.stance === 'regular' &&
         slow.evs.includes('trick:Spin:40'), `evs=${slow.evs.filter(e => e.startsWith('trick:')).join(',')}`)
