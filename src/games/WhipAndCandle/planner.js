@@ -60,7 +60,7 @@ export function plan(gs, variant) {
     if (gs.room === 3) return variant ? planClockRoom(gs, inp) : inp
     // room 4 is the bone corridor's (#8135), and NO plan enters it — not the
     // proof's, not the demo's: the door is a breakable pillar no autopilot
-    // breaks, and the ledger's 3650/5400 stand (the clock room's precedent,
+    // breaks, and the ledger's 3850/5600 stand (the clock room's precedent,
     // doubled). The corridor belongs to the keeper's hand alone.
     if (gs.room === 4) return inp
     return gs.room === 0 ? planGate(gs, inp) : planVigil(gs, inp, variant)

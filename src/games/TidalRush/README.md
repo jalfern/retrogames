@@ -3696,15 +3696,67 @@ shipped as #8006 in this PR; the rest is the work list:
    rides a tighter pulse. Pause and the results screen fall silent; a bed
    start mid-race re-lights the engine hum the same frame (startMusic's
    internal stopMusic would otherwise mute the motor).
-2. **The sea reads as corduroy at distance.** At chase-cam and phone
-   distances the swell falls into regular ripple stripes — the one rhythm
-   that breaks the water's read at speed against the MODERN bar in
-   docs/ART.md. A distance-domain break-up (the cap-streak idiom applied to
-   the swell itself, or a second decorrelated octave at range) in a later
-   pass. Readability, not mechanics.
+2. ~~**The sea reads as corduroy at distance.**~~ **CLOSED (#8470).**
+   A distance-domain break-up now gates the ripple tilt, the crest glow,
+   the crest foam and the whitecap streaks: a coarse two-octave
+   value-noise field (cells ~110/48 m, second wind axis) fades in from
+   40 m and by 160 m breaks the far foam into irregular patches instead
+   of full rows. Inside 40 m nothing changes — the kicker stays readable.
+   Intensity only: heights, the analytic gradient and the ridden table
+   are untouched; no new uniform.
 
 Note for the picker's owners: this section also sits after the first
 `## Honest gaps` heading, so `parseGaps` does not see it either — the same
 quirk, named not fixed. The choke fix shipped from slot b's section went to
 an issue WITHOUT a `gap:` line for the same reason (no picker index exists
 for bullets in later sections; the claim script confirms fail-open).
+
+## Honest gaps
+
+Scouted 2026-12-17 by FORGE slot c (the warden's scout kick on an empty
+board, #7294 — the bay was played as a player would: attract, a desktop race
+leg on real keys with a gate approach and a committed air, a storm squall
+leg caught at 25% on the front meter, the finish and BAY SERIES sheets, and
+the 390×844 phone leg in portrait and landscape with the pad live; zero
+pageerrors). Player-visible only. Bullet 1 is the top gap: filed #8461 and
+built + shipped in this PR; 2 and 3 are the work list.
+
+1. ~~**The wake reads as a glass sheet at chase-cam and phone distance.**
+   The dominant view is the shallow chase cam, and there the FOAM V
+   compresses: the crest lines collapse to sub-pixel while the shoulder and
+   channel fill span many pixels at near-uniform alpha, and the ribbon ends
+   on its quad's cut edge — one wide translucent quad with hard straight
+   borders, plastic glass laid on the water, where Wave Race 64's identity
+   trail is churning white foam and this README's own look line promises
+   "bright crest LINES at the arms" over "a quiet channel between" (#3337).~~
+   **CLOSED by #8461 (slot c, this PR)** — two laws inside the existing
+   additive-only contract: the crest ribbon gained one zero-alpha FEATHER
+   lane outside each arm (5 → 7 lanes per section), so the crest line falls
+   off into the water instead of ending on a cut edge (crest/shoulder/
+   channel ratios untouched), and a COARSE foam-grain octave at ~1.2 m world
+   patches rides under the two fine octaves (2.6 / 6.3 per metre, which
+   vanish at distance) under the same law — `uGrain`-gated (`?lite=1` flat),
+   deterministic world-point hash, never a new blend. Pinned by tidalcheck
+   (feather zero-alpha gate, coarse-octave pin) with the `wakefeather` and
+   `wakecoarse` mutants proven red.
+2. **Hull spray reads as scattered disconnected white tick marks at chase
+   distance.** The roost #7458 shipped (sponson fan, transom roost, nose
+   sheet) resolves at 50-60 km/h into loose white dashes around the hull
+   instead of one coherent fan — the sheet does not knit at the distance the
+   game is watched from, the same compression read as bullet 1 on the wake
+   ribbon. A distance-domain cohesion (wider stitch overlap, or a sheet
+   alpha that thickens with compression) in a later pass. Readability, not
+   mechanics.
+3. **The headland relief does not survive at distance.** The ridged domes
+   #7689 shipped breathe in azimuth up close, but at the chase-cam and phone
+   distances the nine ring domes read as smooth featureless humps against
+   this README's own look line — "a bay of live Gerstner swell ringed by
+   ridge-lined headlands" (line 6). The relief amplitude needs to survive
+   the horizon compression (a silhouette ridge line, or contrast that rises
+   with distance) in a later pass. Readability, not mechanics.
+
+Note for the picker's owners: this section also sits after the first
+`## Honest gaps` heading, so `parseGaps` does not see it either — the same
+quirk, named not fixed. #8461 was filed WITHOUT a `gap:` line for the same
+reason (no picker index exists for bullets in later sections; the claim
+script confirms fail-open).

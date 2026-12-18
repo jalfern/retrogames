@@ -17,7 +17,7 @@ import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexp
 import { fitFill } from '../../utils/fitCanvas'
 import { makeGame, step, stateHash, continueRun, W, H, FIXED_DT, NICHE, CLOCK_TICKS, CLOCK_REFUND, STOP_NICHE } from './sim.js'
 import { plan } from './planner.js'
-import { SFX } from './sounds.js'
+import { SFX, ROOM_BEDS } from './sounds.js'
 import { paintWorld, paintHud, text5, textWidth } from './art.js'
 import { makeBanners, pushBanner, tickBanners, clearBanners } from './banners.js'
 
@@ -67,6 +67,12 @@ const WhipAndCandleGame = () => {
         // sim never learns it happened.
         let clockLeft = -1
         let clockBeat = 0, clockSide = 0
+        // the Sovereign's body language (#8127 stage 9): bossPrev is the last
+        // boss state the shell saw (the landing is the transition); dustT the
+        // last crumble tick that paid dust. Presentation only — the audited
+        // sim never learns either happened (the clock-voice precedent).
+        let bossPrev = ''
+        let dustT = -1
         const banners = makeBanners()
         let parts = []
         let topScore = 0
@@ -102,6 +108,51 @@ const WhipAndCandleGame = () => {
                 clockBeat = 0
                 playSfx(clockSide ? 'clocktock' : 'clocktick')
                 clockSide ^= 1
+            }
+        }
+
+        // the Sovereign's body language (#8127 stage 9): the landing is a
+        // state transition the shell reads — vanish→emerge is the fold-away's
+        // arrival in the next column of the table, dash→recover2 the charge's
+        // end against the wall or its own ticks, unveil→stalk the bare king's
+        // rise into phase two. Each lands with weight: a shake, a thud, a
+        // kick in the pad. The crumble's dust rides the deadT the sim already
+        // counts: ash drifts off the failing body every fourth tick, and the
+        // pile's forming (kk 0.8, deadT 48) pays a settling puff low and
+        // wide. Presentation only; the audited sim never learns it happened.
+        const bossJuice = (s) => {
+            const b = s.boss
+            if (b.state !== bossPrev) {
+                if ((bossPrev === 'vanish' && b.state === 'emerge') ||
+                    (bossPrev === 'dash' && b.state === 'recover2') ||
+                    (bossPrev === 'unveil' && b.state === 'stalk')) {
+                    shake = 7
+                    rumble(200, 1)
+                    playSfx('bossland')
+                }
+                bossPrev = b.state
+            }
+            if (b.state === 'dead') {
+                if (b.deadT % 4 === 0 && b.deadT !== dustT) {
+                    dustT = b.deadT
+                    for (let i = 0; i < 3; i++) {
+                        const seed = b.deadT * 7 + i * 31
+                        parts.push({
+                            x: b.x - 8 + (seed % 17), y: b.y - 22 + ((seed * 3) % 18),
+                            vx: ((seed % 5) - 2) * 0.14, vy: -(0.15 + (seed % 3) * 0.12),
+                            ttl: 24 + (seed % 4) * 6, col: seed % 3 ? '#6a6470' : '#8a8490',
+                        })
+                    }
+                }
+                if (b.deadT === 48) {
+                    // the pile forms under the wash: dust settles around it
+                    for (let i = 0; i < 10; i++) {
+                        const a = (i / 10) * Math.PI * 2
+                        parts.push({ x: b.x + Math.cos(a) * 7, y: b.y - 3, vx: Math.cos(a) * 0.4, vy: -(0.2 + (i % 3) * 0.1), ttl: 28 + (i % 4) * 6, col: i % 2 ? '#6a6470' : '#9a94a0' })
+                    }
+                }
+            } else if (dustT !== -1) {
+                dustT = -1
             }
         }
 
@@ -237,6 +288,13 @@ const WhipAndCandleGame = () => {
                     burst(s.player.x, s.player.y - 16, '#b8b8c8', 12)
                     say('THE AXE BANKED — DOWN+B THROWS', '#b8b8c8')
                     if (audible) playSfx('axeget')
+                } else if (e.t === 'hwget') {
+                    // the knight's second prize banks the holy water — two
+                    // flasks, and the pillar denies the ground. Glass-blue,
+                    // never sand-gold. (#8127 stage 8)
+                    burst(s.player.x, s.player.y - 16, '#c8dce8', 12)
+                    say('THE HOLY WATER BANKED — DOWN+B KINDLES', '#c8dce8')
+                    if (audible) playSfx('hwget')
                 } else if (e.t === 'stopget') {
                     // the watch niche's payout banks the stopwatch — three
                     // holds of stopped time. Steel, never sand-gold. (#7904)
@@ -249,6 +307,28 @@ const WhipAndCandleGame = () => {
                     burst(e.x, e.y - 12, '#c8c8d8', 12)
                     say('THE MORNING STAR — LONGER FASTER WHIP', '#c8c8d8')
                     if (audible) playSfx('msget')
+                } else if (e.t === 'coin') {
+                    // the fallen's pay: the keep's gold — score, never ammo.
+                    // Frequent by design; a burst and a chime, no words. (#8127)
+                    burst(s.player.x, s.player.y - 16, '#f8c848', 8)
+                    if (audible) playSfx('coin')
+                } else if (e.t === 'bell') {
+                    // the ancestral bell: the corridor's toll, worth ten
+                    // coins — one per run, and the keeper hears it ring. (#8127)
+                    burst(s.player.x, s.player.y - 20, '#e8e0c8', 12)
+                    say('THE ANCESTRAL BELL — +1000', '#e8e0c8')
+                    if (audible) playSfx('bell')
+                } else if (e.t === 'ringget') {
+                    // the Sovereign's ring: worn once found, for the rest of
+                    // the run — the first wound of each pair costs no blood. (#8127)
+                    burst(e.x, e.y - 12, '#f8c848', 12)
+                    say("THE SOVEREIGN'S RING — THE FIRST BLOWS COST NO BLOOD", '#f8c848')
+                    if (audible) playSfx('ringget')
+                } else if (e.t === 'ringblock') {
+                    // the ring takes the blow: the hit lands, the blood does
+                    // not — a ping of steel on gold. (#8127)
+                    burst(s.player.x, s.player.y - 16, '#f8c848', 6)
+                    if (audible) playSfx('ringblock')
                 } else if (e.t === 'clockexpire') {
                     // the room clock dies: the door spits you out, no payout
                     say('THE CLOCK DIES', '#8888a8')
@@ -327,6 +407,13 @@ const WhipAndCandleGame = () => {
                     if (audible) playSfx('cross')
                 } else if (e.t === 'axe') {
                     if (audible) playSfx('axe')
+                } else if (e.t === 'hw') {
+                    if (audible) playSfx('hw')
+                } else if (e.t === 'shatter') {
+                    // the glass breaks and the pillar kindles — a pale burst at
+                    // the break, the water's voice under the hiss (#8127 stage 8)
+                    burst(e.x, e.y, '#c8dce8', 8)
+                    if (audible) playSfx('shatter')
                 } else if (e.t === 'stopfire') {
                     // the hold: the hall stops; only the player keeps time (#7904)
                     say('TIME HELD', '#f4f4f8')
@@ -343,7 +430,14 @@ const WhipAndCandleGame = () => {
                     if (audible) playSfx('descend')
                 } else if (e.t === 'arrive') {
                     say(e.room === 4 ? 'THE BONE CORRIDOR' : e.room === 3 ? 'THE CLOCK ROOM' : e.room === 2 ? 'THE THRONE ROOM' : e.room === 1 ? 'THE VIGIL HALL' : 'THE GATE HALL', '#58d8f8')
-                    if (audible) playSfx('banner')
+                    // the area law (#8127 stage 7): the bed follows the keeper
+                    // into the room — a same-track re-arrival is a no-op. The
+                    // throne room tolls under a duck so the sting peaks over it.
+                    if (audible) {
+                        audioController.startMusic(ROOM_BEDS[e.room] || 'underground')
+                        if (e.room === 2) { audioController.duckMusic(0.35, 0.6); playSfx('thronesting') }
+                        playSfx('banner')
+                    }
                 } else if (e.t === 'continue') {
                     say('THE VIGIL RESUMES', '#f8d800')
                     if (audible) playSfx('continue')
@@ -391,8 +485,9 @@ const WhipAndCandleGame = () => {
                 setFinalInfo(null)
                 keys = { l: false, r: false, up: false, down: false, whip: false, jump: false }
                 shake = 0; flash = 0; payT = 0; parts = []; clearBanners(banners)
+                bossPrev = ''; dustT = -1
                 setSc('play')
-                audioController.startMusic('underground')
+                audioController.startMusic(ROOM_BEDS[gs.room] || 'underground')
                 return
             }
             startPlay()
@@ -407,9 +502,11 @@ const WhipAndCandleGame = () => {
             shake = 0
             flash = 0
             payT = 0
+            bossPrev = ''
+            dustT = -1
             setFinalInfo(null)
             setSc('play')
-            audioController.startMusic('underground')
+            audioController.startMusic(ROOM_BEDS[gs.room] || 'underground')
             playSfx('banner')
         }
 
@@ -487,6 +584,7 @@ const WhipAndCandleGame = () => {
                             })
                             handleEvents(gs, true)
                             clockVoice(gs)
+                            bossJuice(gs)
                         }
                         finish(gs)   // also catches an end set outside the loop (contract step)
                     }
@@ -571,7 +669,7 @@ const WhipAndCandleGame = () => {
                         knightX: Math.round(s.knight.x), knightHp: s.knight.hp,
                         candle: s.candle.alive, ironCandle: s.ironCandle.alive,
                         hearts: s.hearts, score: s.score,
-                        niche: s.niche.alive, glass: s.glass, orb: s.orb, cross: s.cross, slowT: s.slowT,
+                        niche: s.niche.alive, glass: s.glass, orb: s.orb, cross: s.cross, slowT: s.slowT, hw: s.hw, bottles: s.bottles.length, flames: s.flames.length,
                         stop: s.stop, stopT: s.stopT, stopNiche: s.stopNiche.alive,
                         bossHp: s.boss.hp, bossPhase: s.boss.phase,
                         bossState: s.boss.state, bossX: Math.round(s.boss.x),
@@ -595,6 +693,7 @@ const WhipAndCandleGame = () => {
                     contractSeed = seed >>> 0
                     gs = makeGame()
                     parts = []; clearBanners(banners); shake = 0; flash = 0
+                    bossPrev = ''; dustT = -1
                     keys = { l: false, r: false, up: false, down: false, whip: false, jump: false }
                     setSc('play')
                 },
@@ -612,7 +711,7 @@ const WhipAndCandleGame = () => {
                     knightX: Math.round(gs.knight.x), knightHp: gs.knight.hp,
                     candle: gs.candle.alive, ironCandle: gs.ironCandle.alive,
                     hearts: gs.hearts, lives: gs.lives,
-                    niche: gs.niche.alive, glass: gs.glass, orb: gs.orb, cross: gs.cross, slowT: gs.slowT,
+                    niche: gs.niche.alive, glass: gs.glass, orb: gs.orb, cross: gs.cross, slowT: gs.slowT, hw: gs.hw, bottles: gs.bottles.length, flames: gs.flames.length,
                     stop: gs.stop, stopT: gs.stopT, stopNiche: gs.stopNiche.alive,
                     bossHp: gs.boss.hp, bossPhase: gs.boss.phase,
                     bossState: gs.boss.state, bossX: Math.round(gs.boss.x),

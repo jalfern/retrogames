@@ -80,6 +80,15 @@ if [[ "$SLOT" == a || "$SLOT" == b ]] && pgrep -f "opencode run.*QA MASTER on no
     exit 0
 fi
 
+# #8473: scratch discipline — this session's scratch lives ONLY under
+# $LOG_DIR/scratch/<slot>/<stamp>/, and FORGE_SCRATCH names it for the session
+# and any tool it runs. Created after every skip gate above, so a skipped fire
+# leaves no folder behind. The warden prunes old folders daily
+# (scripts/lib/scratch-prune.mjs); scripts/scratchprunecheck.mjs proves it.
+SCRATCH="$LOG_DIR/scratch/$SLOT/$STAMP"
+mkdir -p "$SCRATCH"
+export FORGE_SCRATCH="$SCRATCH"
+
 cd "$REPO" || exit 1
 
 # #907 backstop: a killed session can orphan headless Chrome under launchd.
@@ -127,6 +136,18 @@ echo "$(date): chromesmoke: $(node "$REPO/scripts/chromesmoke.mjs" 2>&1 | tail -
 # hand-start, so a frozen factory cannot start a new session by any door.
 if [[ -f "$REPO/scripts/jonq.mjs" ]] && [[ "$(node "$REPO/scripts/jonq.mjs" halt 2>/dev/null)" == yes ]]; then
     echo "$(date): halt label open — the forge stays asleep until Jon lifts it" >> "$LOG"
+    exit 0
+fi
+
+# #8348: test window — this slot's machine has left the lanes for a fixed
+# window to try a model, setting or version. The warden skips the lane too;
+# this gate keeps launchd's own timer from starting a session onto a machine
+# under experiment. Fail-open: no state file / no jq -> nobody is out, launch
+# as usual (the #7524 shape: a broken reader never blocks a launch).
+TWSTATE="/tmp/forge/testwindows-state.json"
+if [[ -s "$TWSTATE" ]] && command -v jq >/dev/null 2>&1 \
+   && jq -e --arg l "$SLOT" '[(.windows[]? | select(.phase == "draining" or .phase == "active") | (.outLanes // [])[])] | index($l) != null' "$TWSTATE" >/dev/null 2>&1; then
+    echo "$(date): test window — slot $SLOT's machine is out; skipping (#8348)" >> "$LOG"
     exit 0
 fi
 
@@ -251,7 +272,7 @@ fi
 fi
 echo "$(date): model route: ${MODEL_ARGS[*]:-direct (no tap)}" >> "$LOG"
 
-PROMPT="You are THE FORGE on slot $SLOT. Open scripts/LANES.md and execute its session procedure exactly, end to end, without asking questions. AGENTS.md is the law. Time-box yourself to 3 hours."
+PROMPT="You are THE FORGE on slot $SLOT. Open scripts/LANES.md and execute its session procedure exactly, end to end, without asking questions. AGENTS.md is the law. Time-box yourself to 3 hours. The cap is real (#8423): scripts/lib/capwatch.mjs warns your log near the cap, then saves your worktree, releases your claim and ends the session — checkpoint and push as you go."
 # #1258: the slot names its port and its claim script — the playbook's ladder
 # stays the same, only claim mechanics and the dev server differ per slot.
 export DEV_PORT=$DEV
@@ -349,6 +370,23 @@ if [[ -z "$CRIT" ]] && [[ -x "$REPO/scripts/main-ok.sh" ]] && ! "$REPO/scripts/m
     PROMPT="$PROMPT WARNING (#601 merge freeze): main is red. Do NOT diagnose it, do NOT read the failing nightly run, do NOT re-run the failing check — the QA studio lane owns red main (#6192). Keep building your game; do not merge anything until main is green."
 fi
 
+# #8423: HARD CAP on builder sessions. "Time-box yourself to 3 hours" was
+# only a sentence: the model has no clock, and on 2026-12-17 slot a ran 7 h
+# 40 min on #8253 holding its item because nothing could stop it. The QA
+# lanes have had a real watchdog since 2026-10-14 (QA_CAP_MIN, forge-qa.sh);
+# builders get the same mechanism: scripts/lib/capwatch.mjs warns the session
+# log at cap−15 min, then at the cap saves the worktree (commit+push, skipping
+# a --mutant-frozen tree), releases the claim the session made (claim dead +
+# the building label off — the item is back in the pool) and ends the session.
+# FORGE_CAP_MIN overrides the 180 default. Merge = install (the keysync /
+# portreap pattern): the lib rides origin/main, not the lagging tree;
+# fail-open — a missing lib means no cap, exactly as before. Proven by
+# `npm run forgecapcheck`; `forge status` flags any session past the cap.
+CAP_MIN=${FORGE_CAP_MIN:-180}
+CAPWATCH="$LOG_DIR/capwatch.mjs"
+git -C "$REPO" show origin/main:scripts/lib/capwatch.mjs > "$CAPWATCH" 2>/dev/null \
+    || cp "$REPO/scripts/lib/capwatch.mjs" "$CAPWATCH" 2>/dev/null || true
+
 # --auto: headless runs cannot answer permission prompts (an auto-reject
 # silently killed session #2 mid-build). opencode.json carries the guard
 # rails (no force-push, no push to main, no ~/.ssh) around the autonomy.
@@ -360,9 +398,22 @@ fi
 # So: launchd must run opencode IN THE FOREGROUND (--foreground); the warden
 # calls this script plain and gets the old non-blocking behaviour.
 if (( FG )); then
-    echo "$(date): FOREGROUND session pid=$$ log=$LOG slot=$SLOT" >> "$LOG"
-    /opt/homebrew/bin/opencode run "${MODEL_ARGS[@]}" --auto "$PROMPT" >> "$LOG" 2>&1
-    STATUS=$?
+    echo "$(date): FOREGROUND session pid=$$ log=$LOG slot=$SLOT cap=${CAP_MIN}m" >> "$LOG"
+    /opt/homebrew/bin/opencode run "${MODEL_ARGS[@]}" --auto "$PROMPT" >> "$LOG" 2>&1 &
+    OC=$!
+    WD=""
+    if [[ -s "$CAPWATCH" ]]; then
+        node "$CAPWATCH" run --pid $OC --slot "$SLOT" --log "$LOG" --cap "$CAP_MIN" >> "$LOG" 2>&1 &
+        WD=$!
+    else
+        echo "$(date): capwatch lib unavailable — no hard cap this session (#8423)" >> "$LOG"
+    fi
+    wait $OC; STATUS=$?
+    # let the watchdog finish its cap work before the script exits: launchd
+    # kills backgrounded children with the job, and the release comment must
+    # land before that (the `session exit=` tail stays the log's last line —
+    # slotlive's done-when discriminator reads its last 200 chars, #7575).
+    [[ -n "$WD" ]] && wait $WD 2>/dev/null
     echo "$(date): session exit=$STATUS" >> "$LOG"
     exit $STATUS
 fi
@@ -370,7 +421,12 @@ fi
 nohup /opt/homebrew/bin/opencode run "${MODEL_ARGS[@]}" --auto "$PROMPT" >> "$LOG" 2>&1 &
 BG=$!
 STATUS=0
-echo "$(date): kicked forge session pid=$BG log=$LOG slot=$SLOT" >> "$LOG"
+echo "$(date): kicked forge session pid=$BG log=$LOG slot=$SLOT cap=${CAP_MIN}m" >> "$LOG"
+if [[ -s "$CAPWATCH" ]]; then
+    # orphaned with the session (the warden's fire is a live parent; launchd
+    # only reaps children of jobs IT started, and those take --foreground)
+    nohup node "$CAPWATCH" run --pid $BG --slot "$SLOT" --log "$LOG" --cap "$CAP_MIN" >> "$LOG" 2>&1 &
+fi
 
 {
     echo "=== forge $STAMP exit=$STATUS ==="

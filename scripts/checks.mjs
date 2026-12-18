@@ -11,13 +11,13 @@ import { fileURLToPath } from 'node:url';
 export const CORE = {
   lint: ['lint:ai', 'lint:forge', 'lint:pw'],
   checks: ['aicheck', 'zorkcheck', 'vpadcheck', 'padtypecheck', 'steercheck', 'fitcanvascheck',
-    'ciyamlcheck', 'shimcheck', 'forgecheck', 'dailylogcheck', 'builtbycheck', 'listscheck', 'navcheck', 'visibilitycheck', 'jonqcheck',
+    'ciyamlcheck', 'shimcheck', 'forgecheck', 'forgecapcheck', 'dailylogcheck', 'builtbycheck', 'listscheck', 'navcheck', 'visibilitycheck', 'jonqcheck',
     'pulsecheck', 'shiftreportcheck', 'scrubcheck', 'feedbackcheck', 'feedbackreplay', 'nightlyheal', 'padlayoutcheck', 'nightlybotcheck', 'audiocheck', 'devserverracecheck', 'mutecheck',
     // #1667 moved watchcheck to `smoke` (line below) but left its --mutate entry
 // here; the rewritten check is browser-only (requireDevServer hard-exits, and no
 // --mutate path survives the rewrite), so it froze the browser-free nightly
 // static job red every night from 2026-11-06 (#601). Smoke carries it now.
-'runwaycheck', 'claimcheck', 'lanelivecheck', 'neverbudrycheck', 'outcapcheck', 'robokitcheck', 'tpscheck', 'lanecheck', 'settledcheck', 'directorcheck', 'scoutcheck', 'squadcheck', 'sleepwatchcheck', 'dnscheck', 'rewritecheck', 'watchsoakcheck', 'watchphonecheck', 'watchpillcheck', 'watchrespawncheck', 'watchlayoutcheck', 'watchbudgetcheck', 'nightlyverdictcheck', 'worktreepurgecheck', 'mergecheck', 'plumbingcheck', ['muteguardcheck', true], 'reactcheck', ['keycheck', true], 'auditbotcheck',
+'runwaycheck', 'claimcheck', 'lanelivecheck', 'neverbudrycheck', 'outcapcheck', 'robokitcheck', 'tpscheck', 'lanecheck', 'testwindowcheck', 'settledcheck', 'directorcheck', 'scoutcheck', 'squadcheck', 'saturationcheck', 'sleepwatchcheck', 'dnscheck', 'rewritecheck', 'watchsoakcheck', 'watchphonecheck', 'watchpillcheck', 'watchrespawncheck', 'watchlayoutcheck', 'watchbudgetcheck', 'nightlyverdictcheck', 'worktreepurgecheck', 'scratchprunecheck', 'mergecheck', 'plumbingcheck', ['muteguardcheck', true], 'reactcheck', ['keycheck', true], 'auditbotcheck',
     // #1711: the take-grader's offline proof (relaysim + synth takes, loopback
     // only, no gh, no browser — verified #601-safe) on the nightly board.
     'gradeselftest'],
@@ -517,6 +517,12 @@ export const MANUAL_CHECKS = [
   // pure-data city; advisory from the lane: npm run simcitysnapcheck.
   "scripts/simcitysnapcheck.mjs",
   "scripts/slotcheck.mjs",
+  // #8338: the champion replay's proof — leg A is the pure machine (runs
+  // anywhere, no store/network/Chrome), leg B the CLI end to end through the
+  // mock judge (SKIPs without Chrome, criticcheck's precedent), leg C the
+  // live store read-only; advisory from the lane: npm run squadchampioncheck.
+  // Promote to CORE.checks once it has proven itself on the Studios.
+  "scripts/squadchampioncheck.mjs",
   // #3076: STARRY NIGHT — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run starrynightcheck.
   "scripts/starrynightcheck.mjs",

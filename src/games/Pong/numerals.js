@@ -80,14 +80,53 @@ export function drawBlockScore(ctx, cx, y, n, h, color) {
     }
 }
 
-// 5×7 pixel letters for the attract title — the P·O·N·G word-mark. (Rows of
-// the era's video blocks; original artwork, drawn here, never copied.)
+// 5×7 pixel letters — the machine's whole video type (#8447): the P·O·N·G
+// word-mark plus the body face every chrome line is set in, so the frame
+// speaks one type instead of mixing the word-mark with browser monospace.
+// (Rows of the era's video blocks; original artwork, drawn here, never copied.)
 export const TITLE_GLYPHS = {
     P: ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X....', 'X....', 'X....'],
     O: ['.XXX.', 'X...X', 'X...X', 'X...X', 'X...X', 'X...X', '.XXX.'],
     N: ['X...X', 'XX..X', 'X.X.X', 'X..XX', 'X...X', 'X...X', 'X...X'],
     G: ['.XXX.', 'X...X', 'X....', 'X..XX', 'X...X', 'X...X', '.XXX.'],
+    A: ['.XXX.', 'X...X', 'X...X', 'XXXXX', 'X...X', 'X...X', 'X...X'],
+    B: ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X...X', 'X...X', 'XXXX.'],
+    C: ['.XXX.', 'X...X', 'X....', 'X....', 'X....', 'X...X', '.XXX.'],
+    D: ['XXXX.', 'X...X', 'X...X', 'X...X', 'X...X', 'X...X', 'XXXX.'],
+    E: ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'XXXXX'],
+    F: ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'X....'],
+    H: ['X...X', 'X...X', 'X...X', 'XXXXX', 'X...X', 'X...X', 'X...X'],
+    I: ['XXXXX', '..X..', '..X..', '..X..', '..X..', '..X..', 'XXXXX'],
+    J: ['..XXX', '...X.', '...X.', '...X.', '...X.', 'X..X.', '.XX..'],
+    K: ['X...X', 'X..X.', 'X.X..', 'XX...', 'X.X..', 'X..X.', 'X...X'],
+    L: ['X....', 'X....', 'X....', 'X....', 'X....', 'X....', 'XXXXX'],
+    M: ['X...X', 'XX.XX', 'X.X.X', 'X.X.X', 'X...X', 'X...X', 'X...X'],
+    Q: ['.XXX.', 'X...X', 'X...X', 'X...X', 'X.X.X', 'X..X.', '.XX.X'],
+    R: ['XXXX.', 'X...X', 'X...X', 'XXXX.', 'X.X..', 'X..X.', 'X...X'],
+    S: ['.XXXX', 'X....', 'X....', '.XXX.', '....X', '....X', 'XXXX.'],
+    T: ['XXXXX', '..X..', '..X..', '..X..', '..X..', '..X..', '..X..'],
+    U: ['X...X', 'X...X', 'X...X', 'X...X', 'X...X', 'X...X', '.XXX.'],
+    V: ['X...X', 'X...X', 'X...X', 'X...X', 'X...X', '.X.X.', '..X..'],
+    W: ['X...X', 'X...X', 'X...X', 'X.X.X', 'X.X.X', 'XX.XX', 'X...X'],
+    X: ['X...X', 'X...X', '.X.X.', '..X..', '.X.X.', 'X...X', 'X...X'],
+    Y: ['X...X', 'X...X', '.X.X.', '..X..', '..X..', '..X..', '..X..'],
+    Z: ['XXXXX', '....X', '...X.', '..X..', '.X...', 'X....', 'XXXXX'],
+    0: ['.XXX.', 'X...X', 'X..XX', 'X.X.X', 'XX..X', 'X...X', '.XXX.'],
+    1: ['..X..', '.XX..', '..X..', '..X..', '..X..', '..X..', '.XXX.'],
+    2: ['.XXX.', 'X...X', '....X', '...X.', '..X..', '.X...', 'XXXXX'],
+    3: ['XXXX.', '....X', '....X', '.XXX.', '....X', '....X', 'XXXX.'],
+    4: ['...X.', '..XX.', '.X.X.', 'X..X.', 'XXXXX', '...X.', '...X.'],
+    5: ['XXXXX', 'X....', 'XXXX.', '....X', '....X', 'X...X', '.XXX.'],
+    6: ['.XXX.', 'X....', 'X....', 'XXXX.', 'X...X', 'X...X', '.XXX.'],
+    7: ['XXXXX', '....X', '...X.', '..X..', '..X..', '..X..', '..X..'],
+    8: ['.XXX.', 'X...X', 'X...X', '.XXX.', 'X...X', 'X...X', '.XXX.'],
+    9: ['.XXX.', 'X...X', 'X...X', '.XXXX', '....X', '....X', '.XXX.'],
     '-': ['.....', '.....', '.....', 'XXXX.', '.....', '.....', '.....'],
+    '—': ['.....', '.....', '.....', 'XXXXX', '.....', '.....', '.....'],
+    ':': ['.....', '..X..', '..X..', '.....', '..X..', '..X..', '.....'],
+    '/': ['....X', '....X', '...X.', '..X..', '.X...', 'X....', 'X....'],
+    '<': ['...X.', '..X..', '.X...', 'X....', '.X...', '..X..', '...X.'],
+    '>': ['.X...', '..X..', '...X.', '....X', '...X.', '..X..', '.X...'],
     ' ': ['.....', '.....', '.....', '.....', '.....', '.....', '.....'],
 }
 
@@ -125,4 +164,36 @@ export function drawBlockTitle(ctx, cx, y, text, h, color) {
     for (const [gx, gy] of t.cells) {
         ctx.fillRect(x0 + Math.round(gx * t.cell), y0 + Math.round(gy * t.cell), Math.ceil(t.cell), Math.ceil(t.cell))
     }
+}
+
+// ------------------------------------------------------------- body type ----
+// The same 5×7 blocks set as body text (#8447): every chrome line — plates,
+// selector labels, the quit card — speaks the word-mark's type, so the frame
+// has one voice. Width is arithmetic (letter = 5 cells + 1 gap), so plates
+// and audits can measure a line without drawing it.
+
+export const blockLineWidth = (text, h) => ((6 * text.length - 1) / 7) * h
+
+// Largest block height that fits `text` in maxW — the body face shrinks with
+// the cabinet like titleFit does for the word-mark (a 24-letter info line on
+// a 242px phone canvas must not clip the frame edge).
+export function blockLineFit(text, h, maxW) {
+    const n = 6 * text.length - 1
+    const hh = blockLineWidth(text, h) > maxW ? Math.max(5, (maxW * 7) / n) : h
+    return { h: hh, w: (n / 7) * hh }
+}
+
+// A line of body type centered at cx, TOP at yTop (drawBlockTitle anchors the
+// bottom; body lines anchor the top because plates stack under them). Returns
+// the fitted metrics so a caller can size a plate before drawing.
+export function drawBlockLine(ctx, cx, yTop, text, h, color, maxW = Infinity) {
+    const m = blockLineFit(text, h, maxW)
+    const t = titleRects(text, m.h)
+    const x0 = Math.round(cx - t.w / 2)
+    const y0 = Math.round(yTop)
+    ctx.fillStyle = color
+    for (const [gx, gy] of t.cells) {
+        ctx.fillRect(x0 + Math.round(gx * t.cell), y0 + Math.round(gy * t.cell), Math.ceil(t.cell), Math.ceil(t.cell))
+    }
+    return m
 }

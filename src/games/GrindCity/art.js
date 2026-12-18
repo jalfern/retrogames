@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -75,6 +75,24 @@ function concreteColor(x, z, y, out, worn) {
         r *= 0.9 + dq * 0.16; gr *= 0.9 + dq * 0.15; b *= 0.9 + dq * 0.13
         if (dq > 0.72) { const k = 1 - (dq - 0.72) * 0.9; r *= k; gr *= k * 0.97; b *= k * 0.9 }
         if (dr > 0.66) { const k = 1 - (dr - 0.66) * 0.5; r *= k * 0.98; gr *= k; b *= k * 1.02 }
+    }
+    // #7770 — THE QUARRY pours dust: crushed-stone bone/amber where the
+    // district is marine-cool and the plaza is sun-baked warm. Keyed off
+    // QUARRY_LOOK.footprint (mirrors PARK3; #7770 owns the geometry) so the
+    // look follows the ground when it extends east past the tram corridor —
+    // the seam vertex at x = 104 takes the quarry's pour (the district's own
+    // branch stops strictly below it), and the corridor's flat apron weathers
+    // as the quarry's approach. Sets the BASE only: the depth/slope/mottle
+    // laws still ride on top, so the quarry ages by the same laws as the
+    // plaza — the pit's bowl darkens cool through the y law below, like
+    // every other bowl in the world.
+    if (x >= QUARRY_LOOK.footprint.x0 && x < QUARRY_LOOK.footprint.x1 && z > QUARRY_LOOK.footprint.z0 && z < QUARRY_LOOK.footprint.z1) {
+        r = QUARRY_LOOK.concrete.r; gr = QUARRY_LOOK.concrete.g; b = QUARRY_LOOK.concrete.b
+        // coarse apron mottle + dust blotches, deterministic from the ground
+        // hash (the same n2 the plaza and district mottles use)
+        const qn = n2(Math.round(x * 0.7) - 31, Math.round(z * 0.7) + 17)
+        r *= 0.92 + qn * 0.14; gr *= 0.92 + qn * 0.13; b *= 0.92 + qn * 0.11
+        if (qn > 0.7) { const k = 1 - (qn - 0.7) * 0.8; r *= k; gr *= k * 0.98; b *= k * 0.94 }
     }
     if (y < -0.2) { const d = Math.min(1, -y / 5); r -= d * 0.34; gr -= d * 0.30; b -= d * 0.14 }  // bowls darken cool
     if (y > 1.5) { r += 0.05; gr += 0.04 }                 // decks catch sun
@@ -1625,7 +1643,12 @@ export function lookKeyForStage(stage) {
     // slice 1 (#7814) sets `park: 'east-district'` on the new stage — the
     // binding is LIVE: index.jsx's lookGrade calls this for the selected /
     // ridden card; a stage that declares no park grades as the plaza.
-    return stage && stage.park === EAST_LOOK.parkKey ? EAST_LOOK.key : 'plaza'
+    // #7770 grows the binding: the quarry's stage declares 'the-quarry' and
+    // grades as the quarry — one lookup per park, the plaza stays the floor.
+    if (!stage) return 'plaza'
+    if (stage.park === EAST_LOOK.parkKey) return EAST_LOOK.key
+    if (stage.park === QUARRY_LOOK.parkKey) return QUARRY_LOOK.key
+    return 'plaza'
 }
 
 export function applyLookGrade(scene, renderer, key, lights = {}) {
@@ -1642,9 +1665,12 @@ export function applyLookGrade(scene, renderer, key, lights = {}) {
             hemiGnd: lights.hemi ? lights.hemi.groundColor.getHex() : 0x9a8f7a,
             hemiInt: lights.hemi ? lights.hemi.intensity : 1.35,
         }
-        if (key !== 'east') return 'plaza'   // already plaza; nothing to restore
+        if (key !== 'east' && key !== 'quarry') return 'plaza'   // already plaza; nothing to restore
     }
-    const look = key === 'east' ? EAST_LOOK : null
+    // #7770 — the grade registry grows a third key: east keeps its harbour
+    // haze, quarry takes the pit's golden hour, anything else is the plaza's
+    // baseline by definition.
+    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : null
     // sky stops — mutate IN PLACE so the two pinned loops read the new ladder
     const stops = look ? look.sky : LOOK_BASELINE.stops
     SKY_GRAD.length = 0
@@ -3478,6 +3504,86 @@ export function buildCity(scene) {
                 grp.add(m, head)
             }
             g.add(grp)
+        })
+    }
+    // ── #8351 — the quay dressing: work clusters + the light line ────────────
+    // The fifth sheet's waterfront is dressed, not empty: pallet stacks, rope
+    // coils, cable reels and hand trolleys cluster on the quay strips (the
+    // renderer's own kit language — quaySteel/crate-family woods, no new
+    // palette), and short sodium-warm posts run both water edges so the canal
+    // corridor reads as a working port at the district's dusk grade. Static
+    // furniture only; the sim never sees it (ambience.js is data, not law).
+    {
+        const ropeMat = new THREE.MeshStandardMaterial({ color: 0xb9a273, roughness: 1 })
+        const palletMat = new THREE.MeshStandardMaterial({ color: 0x9a7a4e, roughness: 0.95 })
+        const reelMat = new THREE.MeshStandardMaterial({ color: 0x4a4438, roughness: 0.85 })
+        QUAY_CLUSTERS.forEach((c) => {
+            const grp = new THREE.Group()
+            grp.position.set(c.x, parkHeight(c.x, c.z), c.z)
+            grp.rotation.y = c.ry
+            grp.scale.setScalar(c.s)
+            for (const it of c.items) {
+                const item = new THREE.Group()
+                item.position.set(it.dx, 0, it.dz)
+                item.rotation.y = it.r
+                if (c.kind === 'pallets') {
+                    const p1 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 0.9), palletMat)
+                    p1.position.y = 0.07
+                    const p2 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.14, 0.85), palletMat)
+                    p2.position.y = 0.22
+                    p2.rotation.y = 0.16
+                    item.add(p1, p2)
+                    if (c.hue === 0) {
+                        const bx = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.6), palletMat)
+                        bx.position.y = 0.57
+                        item.add(bx)
+                    }
+                } else if (c.kind === 'rope') {
+                    const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.07, 8, 16), ropeMat)
+                    r1.rotation.x = Math.PI / 2
+                    r1.position.y = 0.08
+                    const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.06, 8, 14), ropeMat)
+                    r2.rotation.x = Math.PI / 2
+                    r2.position.y = 0.19
+                    item.add(r1, r2)
+                } else if (c.kind === 'reel') {
+                    // a cable reel lying flat on its flange: a spool reads from
+                    // any angle at chase distance — an edge-on reel read as a blob
+                    const f1 = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 12), reelMat)
+                    f1.position.y = 0.05
+                    const f2 = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 12), reelMat)
+                    f2.position.y = 0.62
+                    const dr = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.5, 10), palletMat)
+                    dr.position.y = 0.34
+                    item.add(f1, f2, dr)
+                } else {
+                    // hand trolley: two uprights, a toe plate, two wheels
+                    const u1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 0.06), reelMat)
+                    u1.position.set(-0.25, 0.45, 0)
+                    const u2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 0.06), reelMat)
+                    u2.position.set(0.25, 0.45, 0)
+                    const tp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.5), reelMat)
+                    tp.position.set(0, 0.08, 0.22)
+                    const w1 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 8), steelMat)
+                    w1.rotation.z = Math.PI / 2
+                    w1.position.set(-0.3, 0.16, -0.12)
+                    const w2 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 8), steelMat)
+                    w2.rotation.z = Math.PI / 2
+                    w2.position.set(0.3, 0.16, -0.12)
+                    item.add(u1, u2, tp, w1, w2)
+                }
+                grp.add(item)
+            }
+            g.add(grp)
+        })
+        QUAY_LAMPS.forEach((l) => {
+            const base = parkHeight(l.x, l.z)
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, l.h, 6), steelMat)
+            pole.position.set(l.x, base + l.h / 2, l.z)
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8),
+                new THREE.MeshBasicMaterial({ color: 0xffd98a }))
+            bulb.position.set(l.x, base + l.h + 0.06, l.z)
+            g.add(pole, bulb)
         })
     }
     // ── #8320 — the far ring: a hazier skyline behind the first ─────────────

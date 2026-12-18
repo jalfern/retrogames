@@ -534,6 +534,7 @@ console.log('MYST — sound plan (what each event schedules)')
   ok(r.events.includes('panel'), 'state still opens the sphere panel')
   const rb = dispatch({ ...freshState(), node: 'library' }, { t: 'click', id: 'redBook' })
   ok(rb.events.includes('page'), 'opening a book turns its page')
+  ok(rb.events.includes('bookVoice'), 'the book SPEAKS with its page (the reading stand\'s voice, #8215)')
   ok(plan('motor').length > 0 && JSON.stringify(plan('motor')) !== JSON.stringify(travel), 'the cage motor has its own sound, distinct from a walk')
   ok(plan('clank').length > 0 && plan('plate').length > 0 && plan('latch').length > 0, 'bolts, plates and the latch each schedule their own noise')
   ok(plan('spectator').length === 3, 'the SPECTATOR hums a three-note chord', String(plan('spectator').length))
@@ -578,6 +579,18 @@ console.log('MYST — sound plan (what each event schedules)')
   ok(JSON.stringify(plan('wheelOpen')) !== JSON.stringify(plan('gateOpen')), 'the hub is not the cliff gate re-used')
   ok(JSON.stringify(plan('wheelOpen')) !== JSON.stringify(plan('safeOpen')), 'the hub is not the safe re-used')
   ok(JSON.stringify(rings[0]) !== JSON.stringify(rings[2]), 'the biggest ring never collapses into the smallest')
+  // #8215 bullet 4 — the two true silent verbs speak: the switch panel's
+  // per-toggle clack and the reading stand's book voice. Each schedules, each
+  // JSON-differs from its neighbours, and state emits it on the right action.
+  const sw = plan('switch')
+  ok(sw.length > 0, 'every switch-panel toggle schedules its clack')
+  ok(JSON.stringify(sw) !== JSON.stringify(plan('plate')) && JSON.stringify(sw) !== JSON.stringify(plan('latch')) && JSON.stringify(sw) !== JSON.stringify(plan('clank')), 'the clack is not the plate tick, the latch or the bolt re-used')
+  ok(JSON.stringify(sw) !== JSON.stringify(plan('switchSolved')), 'the toggle clack is not the solved arpeggio re-used')
+  const st = dispatch({ ...freshState(), node: 'mechanical' }, { t: 'toggle', i: 0 })
+  ok(st.events.includes('switch'), 'toggling an iron switch emits the clack event')
+  const bv = plan('bookVoice')
+  ok(bv.length > 0, 'the reading stand\'s book has a voice of its own')
+  ok(JSON.stringify(bv) !== JSON.stringify(plan('page')) && JSON.stringify(bv) !== JSON.stringify(plan('soundbook')) && JSON.stringify(bv) !== JSON.stringify(plan('hum')) && JSON.stringify(bv) !== JSON.stringify(plan('nicheRead')), 'the book voice is not the page-turn, the sound book, the field hum or the niche re-used')
 }
 
 console.log('MYST — the walkable Mechanical gets played, not skipped')

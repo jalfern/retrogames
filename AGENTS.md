@@ -43,9 +43,14 @@ lessons below keep games from shipping broken; they are not the goal.
 6. Don't grow the harness past the code it tests. Prefer a new small check to a longer script.
 7. Every ~4 hours, stop with: what's playable now, what changed. Questions for Jon go in
    issues, never in STATE.md (#605): `node scripts/jonq.mjs ask --lane <lane> --title "…"
-   --question "…" --option "<A>" --option "<B>" --default "<what you do anyway>"` files one
-   issue per question (`waiting-jon` + `question` + `lane:<lane>`; default + 48 h deadline;
-   ≤3 open per lane; taste/priority/hard-to-undo only). Never comment bare on a
+   --question "…" --option "<A>" --option "<B>" --recommend "<which one + why, one
+   sentence>" --default "<what you do anyway>" [--details "…"]` files one issue per
+   question (`waiting-jon` + `question` + `lane:<lane>`; default + 48 h deadline; ≤3 open
+   per lane; taste/priority/hard-to-undo only). The ask must be readable (#8424): plain
+   title, three-sentence opener, one-line outcome options, one-sentence recommendation,
+   technical content under "Details for the forge" — `ask` refuses the rest, a second
+   model reads it before filing, and one question blocks one item: do not park more than
+   needed. Never comment bare on a
    `question` issue — the sweep reads it as Jon's answer (#3087); factual updates go
    through `jonq.mjs note <n>`. Then keep building — past the
    deadline the warden's sweep takes the default and records `FORGE: no answer by <date>,
@@ -62,6 +67,12 @@ lessons below keep games from shipping broken; they are not the goal.
    - Command output: pipe long output through `tail`/`head`/`grep`; never dump a whole log or build.
    - Screenshots for compare loops: 1280×720 at device scale 1. Open a reference image once per stage,
      not every pass. Use full resolution only when judging fine pixel detail (the art & fidelity rung).
+10. **Scratch lives in `$FORGE_SCRATCH`, nowhere else.** Every session's temp files go under
+    `/tmp/forge/scratch/<lane>/<session-start-time>/` — `forge.sh`/`forge-qa.sh` create the folder and
+    export `FORGE_SCRATCH` at start; a skipped fire leaves no folder. Multi-GB temp copies go in a trap
+    that deletes them. The warden prunes old scratch daily (`scripts/lib/scratch-prune.mjs`: dry-run
+    first, deletions by explicit path list only, never a symlink out of `/tmp/forge`, never a live lane
+    or an open file) — full rule in `scripts/LANES.md`, proof in `npm run scratchprunecheck` (#8473).
 
 History: `docs/qwen-run-2026-09-postmortem.md` explains why these rules exist.
 

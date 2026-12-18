@@ -251,6 +251,13 @@ void main(){
         const col = new Float32Array(pos.count * 3)
         const c = new THREE.Color()
         const SAND = new THREE.Color(0xe9d9a6), ROCK = new THREE.Color(0x8b7f6d), SNOW = new THREE.Color(0xf1f3f5)
+        // #8425 — hue macros: the old mottle was luminance-only, so gentle and
+        // mid slopes read as one green wash at chase distance (the grain
+        // texture mipmaps to neutral out there). These four sit inside the
+        // existing band palette: dry meadow between grass and sand, lush
+        // hollow green under it, cool scree and warm ochre around the rock.
+        const DRY = new THREE.Color(0x9aa63e), LUSH = new THREE.Color(0x35682f)
+        const SCREE = new THREE.Color(0x6f6b64), OCHRE = new THREE.Color(0xa08c58)
         for (let i = 0; i < pos.count; i++) {
             const x = pos.getX(i)
             const z = pos.getZ(i) - 40
@@ -271,11 +278,51 @@ void main(){
             else if (hb < 52) c.setHex(0x58843f).lerp(ROCK, (hb - 9) / 43)
             else if (hb < 82) c.setHex(0x8b7f6d)
             else c.setHex(0x8b7f6d).lerp(SNOW, clamp((hb - 82) / 18, 0, 1))
+            // #8375 — slope-aware rock: the height bands alone leave every
+            // steep face and ridge flank grass-green, so the isle reads as
+            // untextured clay at a glance. Sample the height field on a 3 m
+            // cross and let steep ground above the tide line carry rock at
+            // ANY height (a cliff is rock whatever its altitude); snowfields
+            // keep their own law. Texture-only: same vertex colors, no new
+            // meshes, one boot-time cost.
+            const e = 3
+            const gx = (world.terrainHeight(x + e, z) - world.terrainHeight(x - e, z)) / (2 * e)
+            const gz = (world.terrainHeight(x, z + e) - world.terrainHeight(x, z - e)) / (2 * e)
+            const slopeRock = hb > 0.6 ? clamp((Math.hypot(gx, gz) - 0.5) / 0.8, 0, 1) * (hb < 82 ? 0.85 : 0.3) : 0
+            if (slopeRock > 0) c.lerp(ROCK, slopeRock)
+            // #8425 — hue macro: two ~45 m / ~29 m noise fields shift band HUE
+            // inside the palette — dry meadow patches and lush hollows on the
+            // grass, cool scree and warm ochre on the rock — so a slope reads
+            // as ground at chase distance, not one flat green sheet. The rock
+            // law keeps the snowfield exemption (hb >= 82 stays snow) and the
+            // beach band (hb < 9) stays sand; steep grass faces carried by
+            // slopeRock count as rock here too, so scree/ochre follow the
+            // #8375 rock law instead of stopping at the 52 m contour.
+            const m1 = fbm2(x * 0.022 + 91.3, z * 0.022 - 47.1)
+            const m2 = fbm2(x * 0.034 - 23.7, z * 0.034 + 68.9)
+            const rockish = hb >= 52 || slopeRock > 0.25
+            if (rockish) {
+                if (hb < 82) {
+                    const scree = clamp((m2 - 0.5) * 3.2, 0, 1) * 0.62
+                    const ochre = clamp((0.5 - m2) * 3.2, 0, 1) * 0.58
+                    if (scree > 0) c.lerp(SCREE, scree)
+                    if (ochre > 0) c.lerp(OCHRE, ochre)
+                }
+            } else if (hb >= 9) {
+                const dry = clamp((m1 - 0.5) * 3.4, 0, 1) * 0.8
+                const lush = clamp((0.5 - m1) * 3.4, 0, 1) * 0.72
+                if (dry > 0) c.lerp(DRY, dry)
+                if (lush > 0) c.lerp(LUSH, lush)
+            }
             // #5426 — mottle: broad patches (~18 m) ±13 %, fine speckle (~1.7 m)
             // ±7 %, on top of the old slow sine wash (kept, quieter).
+            // #8425 — a ~7 m mid octave between the two: at race distance the
+            // 18 m patches blur together and the 1.7 m speckle mipmaps away,
+            // leaving the slope smooth between them.
             const mottle = 0.78 + 0.44 * fbm2(x * 0.055 + 40, z * 0.055 - 17)
             const speck = 0.9 + 0.2 * vnoise2(x * 0.6, z * 0.6)
-            const g = (0.95 + 0.1 * ((Math.sin(x * 1.7) + Math.sin(z * 2.3)) * 0.25 + 0.5)) * mottle * speck
+            const mid = 0.94 + 0.12 * vnoise2(x * 0.14 + 5, z * 0.14 - 9)
+            const g = (0.95 + 0.1 * ((Math.sin(x * 1.7) + Math.sin(z * 2.3)) * 0.25 + 0.5)) * mottle * speck * mid
             col[i * 3] = c.r * g; col[i * 3 + 1] = c.g * g; col[i * 3 + 2] = c.b * g
         }
         terGeo.setAttribute('color', new THREE.BufferAttribute(col, 3))

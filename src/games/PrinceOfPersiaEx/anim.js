@@ -184,6 +184,19 @@ const RAW_CLIPS = {
             { t: 1, p: { hipY: 0, lean: 0.05, head: 0.02, shL: 0.5, elL: 1.2, shR: -0.15, elR: 0.35, hipL: 0.12, knL: 0.15, hipR: -0.1, knR: 0.12 } },
         ],
     },
+    // #8250: the escort's standoff stance — the gallery etiquette's whole
+    // lesson worn on the body: shield out past the prince's reach, sword low
+    // and pointed at him, weight sunk and held. A guard wearing this reads as
+    // HOLDING THE LINE from across the court; the patrol idle no longer has
+    // to stand for it. Breathing is the same half-step as the guardIdle's.
+    guardStand: {
+        dur: 72, loop: true,
+        keys: [
+            { t: 0, p: { hipY: 2, lean: 0.12, head: 0.05, shL: 0.7, elL: 0.5, shR: 0.85, elR: 0.55, hipL: 0.42, knL: 0.55, hipR: -0.3, knR: 0.5 } },
+            { t: 0.5, p: { hipY: 2.6, lean: 0.11, head: 0.04, shL: 0.74, elL: 0.52, shR: 0.88, elR: 0.58, hipL: 0.43, knL: 0.57, hipR: -0.31, knR: 0.52 }, ease: 'smooth' },
+            { t: 1, p: { hipY: 2, lean: 0.12, head: 0.05, shL: 0.7, elL: 0.5, shR: 0.85, elR: 0.55, hipL: 0.42, knL: 0.55, hipR: -0.3, knR: 0.5 } },
+        ],
+    },
     guardWalk: {
         dur: 40, loop: true,
         keys: [
@@ -359,6 +372,12 @@ function guardClipFor(gd, a) {
     // below: the triggering blow's stun must not bleed into the stance.
     if (gd.state === 'rage') return 'guardWind'
     if (gd.hurtT > 12) return 'guardStun' // struck: the same reel, briefly
+    // #8250: the escort's whole job is the standoff — worn on the body. One
+    // that reached its post holds the grounded stance; one still walking to
+    // it walks, exactly as before.
+    if (gd.state === 'escort') {
+        return a.prevX !== null && Math.abs(gd.x - a.prevX) > 0.4 ? 'guardWalk' : 'guardStand'
+    }
     if (a.prevX !== null && Math.abs(gd.x - a.prevX) > 0.4) return 'guardWalk'
     return 'guardIdle'
 }

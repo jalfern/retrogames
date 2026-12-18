@@ -68,6 +68,9 @@ const GalagaGame = () => {
         let gs = makeGame(0)
         let raf = 0, last = 0, acc = 0
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0
+        // #8417: last drawn player position, for the visual exhaust/motion trail.
+        // Paint-side only — the sim and its hitboxes never see this.
+        let prevPX = null, prevPY = null
         const keys = { l: false, r: false, u: false, d: false, f: false, fEdge: false }
         const evLog = []
         const parts = []
@@ -287,6 +290,35 @@ const GalagaGame = () => {
             }
         }
 
+        // #8417 (ART.md rule 2 — the hero must trail/settle; "exhaust" is the named
+        // example): the fighter never leaves the sky empty. A plume of fading pixels
+        // streams from the nozzle, longer on the bright thruster frame and leaning
+        // against travel; when the fighter strafes, ghost slices of the hull trail
+        // behind it. Derived from the previous drawn position — paint-side only, the
+        // sim, its inputs and its hitboxes are untouched. Same integer fillRect
+        // grammar and palette as the hull.
+        const drawExhaust = (x, y, f, dx, dy) => {
+            const burn = f % 12 < 6
+            const lean = Math.max(-2, Math.min(2, -Math.round(dx * 0.6)))
+            const len = (burn ? 5 : 3) + (dy !== 0 ? 1 : 0)
+            for (let i = 0; i < len; i++) {
+                const a = (burn ? 0.55 : 0.32) * (1 - i / len)
+                ctx.fillStyle = i === 0 ? 'rgba(244,244,255,0.9)'
+                    : i < 3 ? `rgba(89,247,255,${a.toFixed(3)})`
+                        : `rgba(42,144,168,${(a * 0.8).toFixed(3)})`
+                const w = i < 2 ? 2 : 1
+                ctx.fillRect(Math.round(x - (w >> 1) + lean * (i / len)), y + 5 + i * 2, w, 2)
+            }
+            if (Math.abs(dx) >= 1) {
+                const s = dx > 0 ? -1 : 1
+                for (let k = 1; k <= 2; k++) {
+                    ctx.fillStyle = `rgba(244,244,255,${(0.22 / k).toFixed(3)})`
+                    ctx.fillRect(Math.round(x + s * k * 3 - 5), y - 2, 10, 1)
+                    ctx.fillRect(Math.round(x + s * k * 3 - 4), y - 1, 8, 1)
+                }
+            }
+        }
+
         // #5912: the reserve fleet as mini fighters — the original's ship-icon idea
         // at sim scale. Seven-row hull (1,3,3,5,7,5,3), hull-white so the galactplay
         // life-row probe gets a strict predicate no star, nebula or enemy pixel can
@@ -415,7 +447,17 @@ const GalagaGame = () => {
             ctx.fillStyle = '#dfe8ff'
             for (const f of gs.fallers) { ctx.beginPath(); ctx.moveTo(f.x, f.y - 6); ctx.lineTo(f.x + 4, f.y + 5); ctx.lineTo(f.x - 4, f.y + 5); ctx.closePath(); ctx.fill() }
             const p = gs.player
-            if (p.state === 'alive' && !(p.invuln > 0 && tk % 8 < 3)) drawPlayer(p.x, p.y, tk)
+            if (p.state === 'alive') {
+                // #8417: trail derived from the previous drawn tick; a jump bigger
+                // than one strafe is a respawn/teleport and draws no smear.
+                const dx = prevPX === null ? 0 : p.x - prevPX
+                const dy = prevPY === null ? 0 : p.y - prevPY
+                prevPX = p.x; prevPY = p.y
+                if (!(p.invuln > 0 && tk % 8 < 3)) {
+                    drawExhaust(p.x, p.y, tk, Math.abs(dx) > 8 ? 0 : dx, Math.abs(dy) > 8 ? 0 : dy)
+                    drawPlayer(p.x, p.y, tk)
+                }
+            } else { prevPX = null; prevPY = null }
             ctx.restore()
             for (let i = parts.length - 1; i >= 0; i--) {
                 const pa = parts[i]; pa.t++; pa.x += pa.vx; pa.y += pa.vy

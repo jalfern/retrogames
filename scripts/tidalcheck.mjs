@@ -120,6 +120,9 @@ if (MUT) {
         stormcalm: { file: 'src/games/TidalRush/art.js', from: 'const ea = foam * tw * 0.70 * (1 - storm * 0.38)', to: 'const ea = foam * tw * 0.70', note: '#3349 storm headroom removed — the wake clips to a white sheet on whitecaps again' },
         spraycalm: { file: 'src/games/TidalRush/art.js', from: '    return { r: 0.95 - 0.28 * s, g: 0.98 - 0.06 * s, b: 1.0, opacity: 0.9 * (1 - 0.38 * s) }', to: '    return { r: 0.95, g: 0.98, b: 1.0, opacity: 0.9 }', note: '#3368 storm spray headroom removed — the pool saturates over whitecap water again' },
         budgetflat: { file: 'src/games/TidalRush/art.js', from: 'const ea = foam * tw * 0.70 * (1 - storm * 0.38) * budget', to: 'const ea = foam * tw * 0.70 * (1 - storm * 0.38)', note: '#3368 pile-up budget ignored — converging pack rides full-bright again' },
+        // #8461 scout leg — the feather and the coarse foam octave:
+        wakefeather: { file: 'src/games/TidalRush/art.js', from: 'const lanes = [[-hw * 1.3, 0], [-hw, ea]', to: 'const lanes = [[-hw * 1.3, ea * 0.5], [-hw, ea]', note: '#8461 feather dead — the crest line ends on a bright cut edge again (the glass sheet at chase distance)' },
+        wakecoarse: { file: 'src/games/TidalRush/art.js', from: 'float coarse = 0.72 + 0.28 * wNoise(vW.xz * 1.15 - flow * 0.45);', to: 'float coarse = 1.0;', note: '#8461 coarse foam octave dead — the trail averages back into one uniform sheet at distance' },
         // the soap bubbles return (#4569) — the droplet cluster empties, the
         // sprite is one soft disk again, and the pool inflates to balloon size.
         lobesgone: { file: 'src/games/TidalRush/art.js', from: 'for (let i = 0; i < 6; i++) {\n        const a = rnd() * Math.PI * 2', to: 'for (let i = 0; i < 0; i++) {\n        const a = rnd() * Math.PI * 2', note: '#4569 droplet lobes never bake — the sprite is a soft balloon again' },
@@ -2296,9 +2299,12 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
 {
     const THREE = await import('three')
     const { makeWake, wakePush, wakeStep, wakeSpray } = await import('../src/games/TidalRush/art.js')
-    const crestA = (w, i) => w.geo.attributes.color.array[(i * 5) * 4 + 3]
-    const fillA = (w, i) => w.geo.attributes.color.array[(i * 5 + 2) * 4 + 3]
-    const crestR = (w, i) => w.geo.attributes.color.array[(i * 5) * 4]
+    // #8461 scout leg: seven lanes — feather, arm, shoulder, channel,
+    // shoulder, arm, feather. The pin helpers read the CREST (lane 1), the
+    // calm fill (lane 3) and the shoulder (lane 2); the stride moved 5→7.
+    const crestA = (w, i) => w.geo.attributes.color.array[(i * 7 + 1) * 4 + 3]
+    const fillA = (w, i) => w.geo.attributes.color.array[(i * 7 + 3) * 4 + 3]
+    const crestR = (w, i) => w.geo.attributes.color.array[(i * 7 + 1) * 4]
 
     // additive-only law: BOTH ribbons add light; depth stays with the sea
     const wk0 = makeWake(8)
@@ -2320,11 +2326,24 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     // #3342 crest emphasis: the chase cam looks down the trail at a shallow
     // angle, so the cross-section compresses to pixels — the arms only resolve
     // if the shoulder falls off HARD. 0.34 read as one band; 0.22 must stay.
-    const shA = (w, i) => w.geo.attributes.color.array[(i * 5 + 1) * 4 + 3]
+    const shA = (w, i) => w.geo.attributes.color.array[(i * 7 + 2) * 4 + 3]
     ok('crest emphasis: every shoulder sits at or below ¼ of its section crest alpha (#3342)',
         (() => {
             const m = wk.pts.length
             for (let i = 0; i < m; i++) if (!(crestA(wk, i) >= shA(wk, i) * 4)) return false
+            return m >= 6
+        })())
+
+    // #8461 scout leg — the FEATHER: one zero-alpha lane outside each arm.
+    // The crest line used to end on the ribbon's cut edge, and at the shallow
+    // chase angle the compressed V read as one translucent glass sheet with
+    // hard borders. The feather gives the foam a soft border; the crest /
+    // shoulder / channel ratios above are untouched.
+    const featherA = (w, i, l) => w.geo.attributes.color.array[(i * 7 + l) * 4 + 3]
+    ok('feather: both outer lanes sit at zero alpha — the foam has no cut edge (#8461)',
+        (() => {
+            const m = wk.pts.length
+            for (let i = 0; i < m; i++) if (!(featherA(wk, i, 0) === 0 && featherA(wk, i, 6) === 0)) return false
             return m >= 6
         })())
 
@@ -2479,8 +2498,8 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('empty wake draws nothing', rg.geo.drawRange.count === 0 && rg.glowGeo.drawRange.count === 0)
     for (let i = 0; i < 12; i++) wakePush(rg, i, 0.6, 0, 0, 1.6)
     wakeStep(rg, 1 / 60)
-    ok('ring + drawRange law: pts trim to n, bright counts 24 per section, glow 6',
-        rg.pts.length === 8 && rg.geo.drawRange.count === (8 - 1) * 24 && rg.glowGeo.drawRange.count === (8 - 1) * 6)
+    ok('ring + drawRange law: pts trim to n, bright counts 36 per section (7 lanes), glow 6',
+        rg.pts.length === 8 && rg.geo.drawRange.count === (8 - 1) * 36 && rg.glowGeo.drawRange.count === (8 - 1) * 6)
 }
 
 // #3368 — storm spray headroom: the shared pool must cool like the crest lines
@@ -4267,7 +4286,12 @@ console.log('\n24. the hull reflection (rung 9)')
         'crest and haze both carry p.fm; the grain clock rides ctx.t')
     ok('rung 10: the shader never re-declares the color attribute; grain multiplies alpha',
         art25.includes('vColor = color;') && !/^\s*attribute\s+vec4\s+color/m.test(art25)
-        && art25.includes('mix(1.0, 0.58 + 0.42 * g, uGrain)') && art25.includes('vColor.a * grain'),
+        && art25.includes('mix(1.0, 0.58 + 0.42 * g, uGrain)') && art25.includes('vColor.a * grain')
+        // #8461 scout leg — the coarse foam octave rides the same law:
+        // uGrain-gated, light-adding, world-point hash (the wakecoarse mutant
+        // takes this pin red when the octave dies).
+        && art25.includes('float coarse = 0.72 + 0.28 * wNoise(vW.xz * 1.15 - flow * 0.45);')
+        && art25.includes('mix(1.0, coarse, uGrain)'),
         'USE_COLOR_ALPHA declares `attribute vec4 color` — the grain only dims added light')
 }
 

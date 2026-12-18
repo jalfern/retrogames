@@ -696,7 +696,9 @@ const GrindCityGame = () => {
         const forcedLook = GLQ.get('look')
         let lookKeyNow = null
         const lookGrade = (idx) => {
-            const k = forcedLook === 'east' || forcedLook === 'plaza'
+            // #7770 — the forced-key whitelist grows the quarry: the judge
+            // can still force any park's grade off the URL, one key per park.
+            const k = forcedLook === 'east' || forcedLook === 'quarry' || forcedLook === 'plaza'
                 ? forcedLook
                 : lookKeyForStage(STAGES[idx] ?? STAGES[0])
             if (k === lookKeyNow) return k

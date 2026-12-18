@@ -150,6 +150,18 @@ if [[ -f "$REPO/scripts/jonq.mjs" ]] && [[ "$(node "$REPO/scripts/jonq.mjs" halt
     exit 0
 fi
 
+# #8348: test window — this node's machine has left the lanes for a fixed
+# window to try a model, setting or version. The warden skips the lane too;
+# this gate keeps launchd's own timer from starting a session onto a machine
+# under experiment. Fail-open: no state file / no jq -> nobody is out, launch
+# as usual (the #7524 shape: a broken reader never blocks a launch).
+TWSTATE="/tmp/forge/testwindows-state.json"
+if [[ -s "$TWSTATE" ]] && command -v jq >/dev/null 2>&1 \
+   && jq -e --arg l "$NODE" '[(.windows[]? | select(.phase == "draining" or .phase == "active") | (.outLanes // [])[])] | index($l) != null' "$TWSTATE" >/dev/null 2>&1; then
+    echo "$(date): test window — $NODE's machine is out; skipping (#8348)" >> "$LOG"
+    exit 0
+fi
+
 # #7524: name lookups are the factory's first dependency — every gh call (the
 # claim scripts, the warden's record reads, every push) resolves api.github.com
 # through THIS shell. On 2026-12-14 a dead resolver killed hours of lanes while
@@ -188,6 +200,15 @@ if [[ "$NODE" == gpu3090 ]]; then
         exit 0
     fi
 fi
+
+# #8473: scratch discipline — this session's scratch lives ONLY under
+# $LOG_DIR/scratch/<node>/<stamp>/, and FORGE_SCRATCH names it for the session
+# and any tool it runs. Created after every skip gate above, so a skipped fire
+# leaves no folder behind. The warden prunes old folders daily
+# (scripts/lib/scratch-prune.mjs); scripts/scratchprunecheck.mjs proves it.
+SCRATCH="$LOG_DIR/scratch/$NODE/$STAMP"
+mkdir -p "$SCRATCH"
+export FORGE_SCRATCH="$SCRATCH"
 
 # #1614 oMLX key rotation: tap providers hold their own copy of the key; a
 # rotated source makes them stale and kills the session at the first request.

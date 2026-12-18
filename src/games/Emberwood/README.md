@@ -400,6 +400,20 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   `__emberwoodTest.scarf()`: boot (8 plates), trail (lag + stretch), settle
   (bounded breath), slash flick, hurt flutter (the duel hp-drop leg) and the
   determinism law; proved red by lifting the step call — four gates reddened.)
+- **(scout 2026-12-17, #7294) The bow's full-draw threshold has no cue at play
+  distance.** The controls advertise "Hold A to DRAW, release to LOOSE" and the
+  sim flips tap-slash to fired-arrow at 12 held ticks (`sim.holdT === 12` sets
+  `drawing`), but the only feedback was the 2-particle `draw` blip at draw START
+  and a ~2px pose shift — at chase/phone distance a player cannot tell whether
+  the bow is drawn or whether releasing will slash. — **CLOSED by #8444** (the
+  charge ring: `render.js` paints a billboarded ring at the hero that fills over
+  the 12-tick hold and snaps bright with a scale pop at the threshold, fading
+  out on release; render-only — it reads `sim.holdT`/`sim.drawing` and owns a
+  fade/flash timer, so sim, solver, bot, save and hash never see it.
+  `emberwoodcheck` pins the threshold as a rule (eleven ticks stay a tap, the
+  twelfth draws, a late release spends an arrow, an early one slashes, no bow
+  says so) and the ring live via `__emberwoodTest.drawCue()`; proved red by
+  lifting the cue update.)
 
 ## Hero poses: gait + stop/turn accents (#8054)
 

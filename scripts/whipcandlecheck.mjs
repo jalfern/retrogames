@@ -23,6 +23,8 @@ import { makeGame, step, stateHash, continueRun, hitBoss, SPAWN_X, SKEL_HP,
     BONE_DOOR_X, ROOM4_SPAWN_X, ROOM4_EXIT_X, CORRIDOR_PILLAR_XS, CORRIDOR_FOE_X } from '../src/games/WhipAndCandle/sim.js'
 import { plan } from '../src/games/WhipAndCandle/planner.js'
 import { makeBanners, pushBanner, tickBanners, clearBanners } from '../src/games/WhipAndCandle/banners.js'
+import { MUSIC } from '../src/utils/AudioController.js'
+import { ROOM_BEDS, SFX } from '../src/games/WhipAndCandle/sounds.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
 let failures = 0
@@ -108,8 +110,12 @@ const run = (gs, inputFn, ticks) => {
     // bonewright 500; room 1: iron candle 100 + iron heart 100 + Iron
     // Knight 750; the throne: the Sovereign 2000 = 3650. The knight's cross
     // banks on the walk-over — scoreless, so the ledger stands. His axe
-    // banks the same way, and the autopilot never hurls it.
-    ok('score ledger is exactly 3650', gs.score === 3650, `score ${gs.score}`)
+    // banks the same way, and the autopilot never hurls it. The fallen pay
+    // their wage: the skeleton's coin (100) and the knight's coin (100), both
+    // banked on the walk-over = 3850.
+    ok('score ledger is exactly 3850', gs.score === 3850, `score ${gs.score}`)
+    ok('the run banked both fallen coins', gs.stats.coins === 2 && gs.coins.length === 0,
+        `coins ×${gs.stats.coins}, floor ${gs.coins.length}`)
     ok('the demo used the FULL charge', gs.stats.t3 >= 1, `t3 ×${gs.stats.t3}`)
     ok('the hourglass the run found was spent', gs.stats.flips >= 1, `flips ×${gs.stats.flips}`)
     ok('no lives were lost', gs.lives === 3, `lives ${gs.lives}`)
@@ -147,14 +153,15 @@ const run = (gs, inputFn, ticks) => {
         `rooms {${[...rooms]}}`)
     ok('the variant cleared the room — five candles, the payout sealed it',
         gs.clock.done && gs.clock.broken === 5, `done ${gs.clock.done}, broken ${gs.clock.broken}`)
-    // the ledger, recomputed: the proof's 3650 + five gilded candles (750) +
-    // the clear payout (1000) = 5400 — the detour adds the room, never takes
-    ok('the variant ledger is the proof ledger plus the room — 5400',
-        gs.score === 5400, `score ${gs.score}`)
+    // the ledger, recomputed: the proof's 3850 (the detour banks the same two
+    // coins) + five gilded candles (750) + the clear payout (1000) = 5600 —
+    // the detour adds the room, never takes
+    ok('the variant ledger is the proof ledger plus the room — 5600',
+        gs.score === 5600, `score ${gs.score}`)
     ok('the variant banks the same hearts and kills as the proof',
         gs.hearts === 2 && gs.stats.kills === 3, `hearts ${gs.hearts}, kills ${gs.stats.kills}`)
     ok('the payout armed the quiver the ledger run never sees', gs.orb > 0, `orb ${gs.orb}`)
-    // the detour visits the clock room and only the clock room — 5400 stands
+    // the detour visits the clock room and only the clock room — 5600 stands
     ok('the variant never detours to the corridor either', !rooms.has(4), `rooms {${[...rooms]}}`)
 }
 
@@ -2252,6 +2259,449 @@ const run = (gs, inputFn, ticks) => {
     }
 }
 
+// ---------------------------------------------------------------- 20. the item economy — the keep pays its fallen (#8127)
+{
+    // Every foe that falls in the halls pays a coin; the corridor's bonewright
+    // pays the ancestral bell IN PLACE of a coin; the Sovereign drops his ring
+    // as the veil burns. Coins and bells are score; the ring is armour — worn,
+    // the first wound of each pair costs no blood (eight hp, sixteen beats).
+    // Drops obey the shared law: they fall where the source stood, wait in
+    // their room, bank on the walk-over, and CONTINUE sweeps the floor — the
+    // worn ring stays, like the morning star. Literal numbers throughout.
+
+    // 20a. the skeleton's pay — a coin in the hall it fell in, +100 on the walk-over
+    {
+        const gs = makeGame()
+        gs.room = 0
+        gs.skeleton.hp = 1; gs.skeleton.cooldown = 9999   // pinned out of throwing
+        gs.player.x = gs.skeleton.x - 20                  // inside the tap's 26, clear of contact
+        gs.player.y = GROUND_Y; gs.player.onGround = true
+        gs.player.state = 'idle'; gs.player.facing = 1
+        for (let i = 0; i < 3; i++) step(gs, { a: true })  // the tap's slash
+        step(gs, { a: false })                             // the kill
+        for (let i = 0; i < 40 && gs.skeleton.hp > 0; i++) step(gs, {})
+        ok('the skeleton\'s fall pays a coin where it stood — the dead do not move',
+            gs.skeleton.hp === 0 && gs.coins.length === 1 &&
+            Math.abs(gs.coins[0].x - gs.skeleton.x) < 0.01 && gs.coins[0].room === 0,
+            `coin x ${gs.coins[0] && gs.coins[0].x.toFixed(2)}, foe x ${gs.skeleton.x.toFixed(2)}`)
+        ok('the coin is the keep\'s gold, not scenery — the fall itself pays 500',
+            gs.score === 500 && gs.stats.coins === 0, `score ${gs.score}`)
+        for (let i = 0; i < 20; i++) { step(gs, {}); gs.events.length = 0 }
+        ok('the coin lands on the floor law', gs.coins[0].landed && gs.coins[0].y === 203 && gs.coins[0].restY === 203,
+            `landed ${gs.coins[0].landed}, y ${gs.coins[0].y}`)
+        // walking over it banks the wage — score, never ammo
+        gs.player.x = gs.coins[0].x
+        const evs = []
+        for (let i = 0; i < 5; i++) { step(gs, {}); for (const e of gs.events) evs.push(e.t); gs.events.length = 0 }
+        ok('the walk-over banks the coin — +100, once',
+            gs.score === 600 && gs.stats.coins === 1 && gs.coins.length === 0 && evs.includes('coin'),
+            `score ${gs.score}, coins ×${gs.stats.coins}, evs [${evs}]`)
+        // and it waits in its own hall — room 1 standing on it banks nothing
+        {
+            const g = makeGame()
+            g.room = 1
+            g.coins = [{ x: 120, y: 203, vy: 0, landed: true, restY: 203, room: 0 }]
+            g.player.x = 120; g.player.y = GROUND_Y; g.player.onGround = true
+            for (let i = 0; i < 30; i++) { step(g, {}); g.events.length = 0 }
+            ok('the coin waits in its own hall', g.coins.length === 1 && g.score === 0, `score ${g.score}`)
+        }
+    }
+
+    // 20b. the corridor's greater toll — the bell, in place of a coin, +1000
+    {
+        const gs = makeGame()
+        gs.room = 4
+        gs.corridorFoe.hp = 1; gs.corridorFoe.cooldown = 9999
+        // east of the wright, facing west: the arc [122,148] holds the foe. The
+        // pillar at 150 stands behind but its sweep edge grazes the arc, so it
+        // is pre-broken — the bell is the wright's pay alone, no pillar wage.
+        gs.corridor.pillars[2] = false
+        gs.player.x = CORRIDOR_FOE_X + 20; gs.player.y = GROUND_Y; gs.player.onGround = true
+        gs.player.state = 'idle'; gs.player.facing = -1
+        for (let i = 0; i < 3; i++) step(gs, { a: true })
+        step(gs, { a: false })
+        for (let i = 0; i < 40 && gs.corridorFoe.hp > 0; i++) step(gs, {})
+        ok('the bonewright pays a greater toll — the bell, never a coin',
+            gs.corridorFoe.hp === 0 && !!gs.bell && gs.bell.room === 4 && gs.coins.length === 0 &&
+            Math.abs(gs.bell.x - gs.corridorFoe.x) < 0.01,
+            `bell ${!!gs.bell}, coins ${gs.coins.length}, score ${gs.score}`)
+        ok('the wright\'s fall pays 500 — the bell is the toll on top', gs.score === 500, `score ${gs.score}`)
+        for (let i = 0; i < 20; i++) { step(gs, {}); gs.events.length = 0 }
+        ok('the bell lands like any drop', gs.bell.landed && gs.bell.y === 203, `y ${gs.bell.y}`)
+        gs.player.x = gs.bell.x
+        const evs = []
+        for (let i = 0; i < 5; i++) { step(gs, {}); for (const e of gs.events) evs.push(e.t); gs.events.length = 0 }
+        ok('the ancestral bell rings — +1000, the keeper hears it',
+            gs.score === 1500 && gs.bell === null && evs.includes('bell'),
+            `score ${gs.score}, evs [${evs}]`)
+    }
+
+    // 20c. the Sovereign's ring — dropped as the veil burns, worn for the run
+    {
+        const gs = makeGame()
+        gs.room = 2
+        gs.player.x = 40; gs.player.inv = 200            // the court is busy; the keeper stands clear
+        let guard = 0
+        while (gs.boss.state !== 'unveil' && guard++ < 50) hitBoss(gs)
+        ok('the veil burns — the ring falls at the Sovereign\'s feet',
+            gs.boss.state === 'unveil' && !!gs.ringdrop && gs.ringdrop.room === 2 &&
+            Math.abs(gs.ringdrop.x - gs.boss.x) < 0.01 && gs.score === 0,
+            `ringdrop ${!!gs.ringdrop}, score ${gs.score}`)
+        for (let i = 0; i < 20; i++) { step(gs, {}); gs.events.length = 0 }
+        ok('the ring lands on the floor law', gs.ringdrop.landed && gs.ringdrop.y === 203, `y ${gs.ringdrop.y}`)
+        gs.player.x = gs.ringdrop.x
+        const evs = []
+        for (let i = 0; i < 5; i++) { step(gs, {}); for (const e of gs.events) evs.push(e.t); gs.events.length = 0 }
+        ok('the walk-over wears the ring — no score, the ring IS the prize',
+            gs.player.ring === true && gs.ringdrop === null && gs.score === 0 && evs.includes('ringget'),
+            `ring ${gs.player.ring}, score ${gs.score}, evs [${evs}]`)
+    }
+
+    // 20d. the ring's law — the first wound of each pair costs no blood
+    {
+        const gs = makeGame()
+        gs.room = 0
+        gs.player.ring = true
+        gs.skeleton.hp = 3; gs.skeleton.cooldown = 9999  // living, quiet — contact only
+        gs.player.x = gs.skeleton.x + 6                  // inside the contact band (adx < 13)
+        gs.player.y = GROUND_Y; gs.player.onGround = true
+        gs.player.state = 'idle'
+        const seq = []
+        for (let i = 0; i < 300; i++) {
+            step(gs, {})
+            for (const e of gs.events) if (e.t === 'ringblock' || e.t === 'hit') seq.push(e.t)
+            gs.events.length = 0
+        }
+        const hits = seq.filter((t) => t === 'hit').length
+        const blocks = seq.filter((t) => t === 'ringblock').length
+        let paired = seq.length > 0 && seq[0] === 'ringblock'
+        for (let i = 1; i < seq.length; i++) if (seq[i] === 'hit' && seq[i - 1] !== 'ringblock') paired = false
+        ok('the ring takes the blow — the hit lands, the blood does not, in pairs',
+            paired && blocks >= 2 && hits >= 1 && gs.player.hp === 8 - hits,
+            `seq [${seq.join(',')}] hp ${gs.player.hp}`)
+    }
+
+    // 20e. CONTINUE sweeps the economy — and the worn ring stays (the star's law)
+    {
+        const g = makeGame()
+        g.room = 0
+        g.coins = [{ x: 100, y: 203, vy: 0, landed: true, restY: 203, room: 0 }]
+        g.bell = { x: 120, y: 203, vy: 0, landed: true, restY: 203, room: 4 }
+        g.ringdrop = { x: 140, y: 203, vy: 0, landed: true, restY: 203, room: 2 }
+        g.player.ring = true; g.player.wound = 1
+        g.phase = 'lost'; g.end = { reason: 'slain' }
+        const cont = continueRun(g)
+        ok('continue sweeps the floor — coins, bell and ring gone; the worn ring and a clean count stay',
+            cont === true && g.coins.length === 0 && g.bell === null && g.ringdrop === null &&
+            g.player.ring === true && g.player.wound === 0,
+            `continued ${cont}, ring ${g.player.ring}, wound ${g.player.wound}`)
+    }
+
+    // 20f. the hash sees the economy — determinism covers the new state
+    {
+        const ha = makeGame()
+        const hb = makeGame(); hb.coins.push({ x: 50, y: 203, vy: 0, landed: true, restY: 203, room: 0 })
+        ok('the state hash sees the coin', stateHash(ha) !== stateHash(hb), `${stateHash(ha)} vs ${stateHash(hb)}`)
+        const hc = makeGame(); hc.player.ring = true
+        ok('the state hash sees the worn ring', stateHash(ha) !== stateHash(hc), `${stateHash(ha)} vs ${stateHash(hc)}`)
+        const hd = makeGame(); hd.player.wound = 1
+        ok('the state hash sees the wound count', stateHash(ha) !== stateHash(hd), `${stateHash(ha)} vs ${stateHash(hd)}`)
+        const he = makeGame(); he.bell = { x: 60, y: 203, vy: 0, landed: true, restY: 203, room: 4 }
+        ok('the state hash sees the bell', stateHash(ha) !== stateHash(he), `${stateHash(ha)} vs ${stateHash(he)}`)
+    }
+
+    // 20g. a worn ring is never re-dropped — one ring per keeper
+    {
+        const gs = makeGame()
+        gs.room = 2
+        gs.player.ring = true
+        let guard = 0
+        while (gs.boss.state !== 'unveil' && guard++ < 50) hitBoss(gs)
+        ok('the re-veiled king drops nothing for a keeper who already wears it',
+            gs.boss.state === 'unveil' && gs.ringdrop === null, `ringdrop ${!!gs.ringdrop}`)
+    }
+}
+
+// ---------------------------------------------------------------- 21. the area law (#8127 stage 7)
+// One bed per space: ROOM_BEDS is pure data the shell reads on `arrive`; the
+// beds live in the shared MUSIC table. Literals throughout — the check must
+// see a moved bed, a swapped key or a flattened recipe, and the shell must
+// still be reading the law.
+{
+    const rooms = Object.keys(ROOM_BEDS).map(Number).sort((a, b) => a - b)
+    ok('ROOM_BEDS covers the five rooms', rooms.join() === '0,1,2,3,4', rooms.join())
+    ok('the halls keep the underground loop',
+        ROOM_BEDS[0] === 'underground' && ROOM_BEDS[1] === 'underground' && ROOM_BEDS[4] === 'underground')
+    ok('the throne room has its own bed', ROOM_BEDS[2] === 'throne', ROOM_BEDS[2])
+    ok('the clock room has its own bed', ROOM_BEDS[3] === 'clocktower', ROOM_BEDS[3])
+    ok('every bed resolves in MUSIC', Object.values(ROOM_BEDS).every((b) => !!MUSIC[b]))
+
+    const bedOk = (name, bed, step, lead0, bass0) => {
+        const P = MUSIC[bed]
+        const midi = (n) => Number.isInteger(n) && (n === 0 || (n >= 21 && n <= 108))
+        const shape = P && P.step === step && Array.isArray(P.lead) && Array.isArray(P.bass)
+            && P.lead.length === 16 && P.bass.length === 16
+            && P.lead.every(midi) && P.bass.every(midi)
+        ok(`${name} shape`, !!shape, `step ${P && P.step}`)
+        ok(`${name} motif`, P.lead[0] === lead0 && P.bass[0] === bass0, `lead[0] ${P.lead[0]}, bass[0] ${P.bass[0]}`)
+    }
+    bedOk('throne', 'throne', 0.22, 57, 33)
+    ok('the throne bed carries the curse', MUSIC.throne.lead[4] === 51 && MUSIC.throne.bass[4] === 32,
+        `E♭ at ${MUSIC.throne.lead[4]}, G♯ dip at ${MUSIC.throne.bass[4]}`)
+    bedOk('clocktower', 'clocktower', 0.12, 64, 40)
+    ok('the clock bed never resolves', MUSIC.clocktower.lead[8] === 62 && MUSIC.clocktower.bass[8] === 38,
+        `D swing at ${MUSIC.clocktower.lead[8]}/${MUSIC.clocktower.bass[8]}`)
+    ok('the throne bed is its own voice',
+        MUSIC.throne.step !== MUSIC.underground.step && MUSIC.throne.lead.join() !== MUSIC.underground.lead.join())
+    ok('the clock bed is its own voice',
+        MUSIC.clocktower.step !== MUSIC.underground.step && MUSIC.clocktower.lead.join() !== MUSIC.underground.lead.join())
+
+    const sting = SFX.thronesting
+    ok('the throne sting exists', Array.isArray(sting) && sting.length === 4, sting && sting.length)
+    ok('the sting is well-formed', sting.every((v) =>
+        (v.k === 'tone' && v.f > 0 && v.d > 0 && v.v > 0)
+        || (v.k === 'sweep' && v.f0 > 0 && v.f1 > 0 && v.d > 0 && v.v > 0)
+        || (v.k === 'noise' && v.d > 0 && v.v > 0)))
+    ok('the sting falls the tritone', sting[2].f1 === 155.56, `lands at ${sting[2].f1} Hz (E♭3)`)
+
+    const shell = readFileSync('src/games/WhipAndCandle/index.jsx', 'utf8')
+    ok('the shell reads the area law',
+        shell.includes('ROOM_BEDS[e.room]') && shell.includes('ROOM_BEDS[gs.room]'))
+}
+
+// ---------------------------------------------------------------- 22. the holy water — the knight's second prize, stage 8 of #8127
+// The Iron Knight's fall arms a third prize: the flask drops eighteen px west
+// of the cross, at the steel row's far end (flask −18, axe −9, cross 0, coin
+// +9), same floor law, same hall promise. ↓+B with a banked flask (steel
+// first, then flame) is the LOB: one heart and one charge become one flat,
+// fast bottle — the ground takes it and the glass breaks into a pillar of
+// blessed fire, one toll per foe per burn window, and the pillar waits in its
+// own hall like every drop. Literal numbers throughout.
+{
+    // 22a. the payout — the knight's fall arms the flask beside the steel row
+    {
+        const gs = makeGame()
+        gs.room = 1
+        gs.hearts = 3
+        gs.player.x = 100; gs.player.facing = 1
+        gs.knight.x = 130; gs.knight.hp = 1; gs.knight.cooldown = 9999
+        for (let i = 0; i < 40; i++) step(gs, { a: true })   // the full charge
+        step(gs, { a: false })                               // the kill
+        gs.player.x = 70          // out of the pickup window before the drop lands
+        for (let i = 0; i < 30; i++) { step(gs, {}); gs.events.length = 0 }
+        const kx = gs.knight.x
+        ok('the knight\'s fall drops the flask at the steel row\'s far end — eighteen px west, never stacked',
+            gs.knight.hp === 0 && gs.score === 750 && !!gs.hwdrop &&
+            gs.hwdrop.landed && gs.hwdrop.room === 1 &&
+            gs.hwdrop.y === 203 && gs.hwdrop.restY === 203 &&
+            Math.abs(gs.hwdrop.x - (kx - 18)) < 0.01 &&
+            !!gs.axedrop && Math.abs(gs.axedrop.x - (kx - 9)) < 0.01 &&
+            !!gs.crossdrop && Math.abs(gs.crossdrop.x - kx) < 0.01 &&
+            gs.coins.length === 1 && Math.abs(gs.coins[0].x - (kx + 9)) < 0.01,
+            `row hwd ${gs.hwdrop && (gs.hwdrop.x - kx).toFixed(2)}, axed ${gs.axedrop && (gs.axedrop.x - kx).toFixed(2)}, ` +
+            `crossd ${gs.crossdrop && (gs.crossdrop.x - kx).toFixed(2)}, coin ${gs.coins[0] && (gs.coins[0].x - kx).toFixed(2)}`)
+
+        // the drop waits in its own hall — room 0 standing on it banks nothing
+        {
+            const g = makeGame()
+            g.room = 0
+            g.hwdrop = { x: 120, y: 203, vy: 0, landed: true, restY: 203, room: 1 }
+            g.player.x = 120; g.player.y = GROUND_Y; g.player.onGround = true
+            for (let i = 0; i < 30; i++) { step(g, {}); g.events.length = 0 }
+            ok('the flask waits in its own hall', !!g.hwdrop && g.hw === 0, `hw ${g.hw}`)
+        }
+
+        // walking over it banks the charges — silently, no score (the water is the prize)
+        {
+            const evs = []
+            const scoreBefore = gs.score
+            for (let i = 0; i < 180 && gs.hwdrop; i++) {
+                step(gs, { right: gs.player.x < gs.hwdrop.x - 2 })
+                for (const e of gs.events) evs.push(e.t)
+                gs.events.length = 0
+            }
+            ok('walking over the flask banks the charges, silently — the steel row stays',
+                gs.hw === 2 && gs.hwdrop === null && evs.includes('hwget') &&
+                !evs.includes('axeget') && gs.axe === 0 && gs.score === scoreBefore &&
+                gs.coins.length === 1 && !!gs.crossdrop,
+                `hw ${gs.hw}, axe ${gs.axe}, score delta ${gs.score - scoreBefore}, evs [${[...new Set(evs)]}]`)
+        }
+    }
+
+    // 22b. the lob — one heart, one charge, one flat fast bottle; the ground
+    // takes it and the glass breaks into the pillar
+    {
+        const g = makeGame()
+        g.room = 0
+        g.hearts = 3
+        g.hw = 2
+        g.glass = 0
+        g.player.x = 60; g.player.facing = 1
+        g.skeleton.cooldown = 9999
+        g.candle.alive = false   // the sconce sits in the lane — dark it for a clean flight
+        step(g, { down: true, b: true })
+        ok('↓+B lobs the banked flask — one heart, one charge, one skip from the hand',
+            g.hearts === 2 && g.hw === 1 && g.stats.holy === 1 &&
+            g.player.state === 'throw' &&
+            g.events.map((e) => e.t).join(',') === 'hw' &&
+            g.bottles.length === 1 &&
+            Math.abs(g.bottles[0].x - 70.6) < 0.01 && Math.abs(g.bottles[0].y - 179.6) < 0.01 &&
+            Math.abs(g.bottles[0].vy + 2.23) < 1e-9 && g.bottles[0].spin === 0.3,
+            `bottles ${JSON.stringify(g.bottles[0])}`)
+        let shatterSeen = false
+        for (let i = 1; g.bottles.length && i < 100; i++) {
+            step(g, { down: true })
+            for (const e of g.events) if (e.t === 'shatter') shatterSeen = true
+            g.events.length = 0
+        }
+        ok('the ground takes the flask — the glass shatters into the pillar, same tick',
+            g.bottles.length === 0 && shatterSeen && g.flames.length === 1 &&
+            g.flames[0].room === 0 && g.flames[0].t === 149 &&
+            Math.abs(g.flames[0].x - 164.2) < 0.01,
+            `flame ${JSON.stringify(g.flames[0])}`)
+    }
+
+    // 22c. steel first, then flame — the axe's branch answers before the water's
+    {
+        const g = makeGame()
+        g.room = 0
+        g.hearts = 3
+        g.axe = 1
+        g.hw = 2
+        g.glass = 0
+        g.player.x = 60; g.player.facing = 1
+        g.skeleton.cooldown = 9999
+        step(g, { down: true, b: true })
+        ok('steel first — with an axe in hand ↓+B hurls the axe, the flask stays banked',
+            g.hearts === 2 && g.axe === 0 && g.stats.axes === 1 &&
+            g.hw === 2 && g.bottles.length === 0 && g.paxes.length === 1 &&
+            g.events.map((e) => e.t).join(',') === 'axe',
+            `axe ${g.axe}, hw ${g.hw}, bottles ${g.bottles.length}`)
+    }
+
+    // 22d. the water needs its own air — one flask, one pillar; a busy hand jumps
+    {
+        const g = makeGame()
+        g.room = 0
+        g.hearts = 3
+        g.hw = 2
+        g.glass = 0
+        g.player.x = 60; g.player.facing = 1
+        g.skeleton.cooldown = 9999
+        g.candle.alive = false
+        step(g, { down: true, b: true })               // the lob
+        for (let i = 0; i < 16; i++) step(g, { down: true })   // release + the throw lock
+        step(g, { down: true, b: true })               // a second ↓+B mid-flight
+        ok('a flask in flight denies the hand — the second ↓+B is the jump, nothing spent',
+            g.hearts === 2 && g.hw === 1 && g.bottles.length === 1 && g.stats.holy === 1 &&
+            g.player.state === 'air',
+            `hearts ${g.hearts}, hw ${g.hw}, bottles ${g.bottles.length}, state ${g.player.state}`)
+    }
+    {
+        const g = makeGame()
+        g.room = 0
+        g.hearts = 3
+        g.hw = 1
+        g.glass = 0
+        g.flames = [{ x: 120, t: 100, room: 0 }]
+        g.player.x = 60; g.player.facing = 1
+        g.skeleton.cooldown = 9999
+        step(g, { down: true, b: true })
+        ok('a pillar standing denies the hand — ↓+B is the jump, the flask stays',
+            g.hearts === 3 && g.hw === 1 && g.bottles.length === 0 &&
+            g.flames.length === 1 && g.player.state === 'air',
+            `hearts ${g.hearts}, hw ${g.hw}, flames ${g.flames.length}, state ${g.player.state}`)
+    }
+
+    // 22e. the pillar's toll — one point per foe per burn window, then dry stone
+    {
+        const gs = makeGame()
+        gs.room = 0
+        gs.player.x = 40; gs.player.inv = 9999
+        gs.skeleton.hp = 10; gs.skeleton.cooldown = 9999
+        gs.flames = [{ x: gs.skeleton.x, t: 150, room: 0 }]
+        let hurts = 0
+        for (let i = 0; i < 150; i++) {
+            step(gs, {})
+            gs.skeleton.x = gs.flames[0] ? gs.flames[0].x : gs.skeleton.x   // pinned in the column
+            gs.skeleton.state = 'hurt'; gs.skeleton.stateT = 0              // the hurt pose skips the walk AI
+            for (const e of gs.events) if (e.t === 'hurt') hurts++
+            gs.events.length = 0
+        }
+        ok('the pillar burns one toll per window — five hits in 150 ticks, then the stone is dry',
+            hurts === 5 && gs.skeleton.hp === 5 && gs.flames.length === 0,
+            `hurts ${hurts}, hp ${gs.skeleton.hp}, flames ${gs.flames.length}`)
+    }
+
+    // 22f. the pillar waits in its own hall — a flame never burns the wrong room
+    {
+        const gs = makeGame()
+        gs.room = 1
+        gs.player.x = 40; gs.player.inv = 9999
+        gs.knight.hp = 4; gs.knight.cooldown = 9999
+        gs.flames = [{ x: gs.knight.x, t: 150, room: 0 }]
+        let hurts = 0
+        for (let i = 0; i < 150; i++) {
+            step(gs, {})
+            gs.knight.x = gs.flames[0] ? gs.flames[0].x : gs.knight.x
+            for (const e of gs.events) if (e.t === 'hurt') hurts++
+            gs.events.length = 0
+        }
+        ok('the pillar waits in its own hall — the knight of room 1 never burns for a room-0 flame',
+            hurts === 0 && gs.knight.hp === 4 && gs.flames.length === 0,
+            `hurts ${hurts}, hp ${gs.knight.hp}, flames ${gs.flames.length}`)
+    }
+
+    // 22g. CONTINUE sweeps the water — the drop, the bottle and the pillar are
+    // gone; the charge banked in hand carries on
+    {
+        const g = makeGame()
+        g.room = 1
+        g.hw = 2
+        g.hwdrop = { x: 100, y: 203, vy: 0, landed: true, restY: 203, room: 1 }
+        g.bottles = [{ x: 100, y: 100, vx: 1, vy: 0, spin: 0 }]
+        g.flames = [{ x: 100, t: 50, room: 0 }]
+        g.phase = 'lost'; g.end = { reason: 'slain' }
+        const cont = continueRun(g)
+        ok('continue sweeps the water — drop, bottle and pillar gone; the banked flask carries on',
+            cont === true && g.hw === 2 && g.hwdrop === null &&
+            g.bottles.length === 0 && g.flames.length === 0,
+            `continued ${cont}, hw ${g.hw}, bottles ${g.bottles.length}, flames ${g.flames.length}`)
+    }
+
+    // 22h. the hash sees the water — determinism covers the new state, and the
+    // pillar's hall is part of it
+    {
+        const ha = makeGame()
+        const hb = makeGame(); hb.hw = 1
+        ok('the state hash sees the banked flask', stateHash(ha) !== stateHash(hb), `${stateHash(ha)} vs ${stateHash(hb)}`)
+        const hc = makeGame(); hc.hwdrop = { x: 50, y: 203, vy: 0, landed: true, restY: 203, room: 1 }
+        ok('the state hash sees the flask drop', stateHash(ha) !== stateHash(hc), `${stateHash(ha)} vs ${stateHash(hc)}`)
+        const hd = makeGame(); hd.bottles.push({ x: 50, y: 100, vx: 1, vy: 0, spin: 0 })
+        ok('the state hash sees the bottle in flight', stateHash(ha) !== stateHash(hd), `${stateHash(ha)} vs ${stateHash(hd)}`)
+        const he = makeGame(); he.flames.push({ x: 50, t: 100, room: 0 })
+        const hf = makeGame(); hf.flames.push({ x: 50, t: 100, room: 1 })
+        ok('the state hash sees the pillar — and the hall it waits in',
+            stateHash(ha) !== stateHash(he) && stateHash(he) !== stateHash(hf),
+            `${stateHash(he)} vs ${stateHash(hf)}`)
+    }
+
+    // 22i. scenery answers the flask — the sconce breaks and the pillar kindles
+    {
+        const g = makeGame()
+        g.room = 0
+        g.bottles = [{ x: 80, y: 176, vx: 2.6, vy: 0, spin: 0 }]   // six px west of the candle
+        const evs = []
+        step(g, {})
+        for (const e of g.events) evs.push(e.t)
+        ok('the flask breaks the scenery — the candle darks and the pillar kindles in the same hall',
+            g.candle.alive === false && g.bottles.length === 0 &&
+            g.flames.length === 1 && g.flames[0].room === 0 &&
+            evs.includes('shatter') && evs.includes('candle'),
+            `candle ${g.candle.alive}, flames ${g.flames.length}, evs [${evs}]`)
+    }
+}
+
 // ---------------------------------------------------------------- mutants: prove the checks can fail
 // NOTE: plant() refuses a dirty tree (#2047/#2049) — run --mutate only from a
 // committed state.
@@ -2264,6 +2714,10 @@ if (process.argv.includes('--mutate')) {
         ['lives are infinite', 'src/games/WhipAndCandle/sim.js', 'gs.lives--', 'gs.lives -= 0'],
         ['the candle never breaks', 'src/games/WhipAndCandle/sim.js', 'c.alive = false', 'c.alive = true'],
         ['the dagger never spends hearts', 'src/games/WhipAndCandle/sim.js', 'gs.hearts--', 'gs.hearts -= 0'],
+        ['the pillar burns every tick, not per window', 'src/games/WhipAndCandle/sim.js', 'fl.t % BURN_EVERY === 0', 'fl.t % 1 === 0'],
+        ['the flask never banks', 'src/games/WhipAndCandle/sim.js', 'gs.hw += HW_CHARGES', 'gs.hw += 0'],
+        ['the pillar burns the wrong hall', 'src/games/WhipAndCandle/sim.js', 'fl.room === gs.room && ', ''],
+        ['the throw never spends a charge', 'src/games/WhipAndCandle/sim.js', 'gs.hw--', 'gs.hw -= 0'],
         ['the flip never spends the glass', 'src/games/WhipAndCandle/sim.js', 'gs.glass--', 'gs.glass -= 0'],
         ['the hall never slows', 'src/games/WhipAndCandle/sim.js',
             'function hallHold(gs) { return gs.slowT > 0 && gs.tick % 2 === 0 }',
@@ -2363,6 +2817,20 @@ if (process.argv.includes('--mutate')) {
         ['the walls never kill the axe', 'src/games/WhipAndCandle/sim.js',
             '        ax.vy += PAXE_GRAV\n        ax.spin += 0.25\n        if (ax.x < WALL_L - 6 || ax.x > WALL_R + 6) continue',
             '        ax.vy += PAXE_GRAV\n        ax.spin += 0.25\n        if (false) continue'],
+        // the keep's economy (stage 5 of #8127)
+        ['the coin never pays', 'src/games/WhipAndCandle/sim.js',
+            'gs.score += COIN_SCORE', 'gs.score += 0'],
+        ["the bell pays the coin's wage", 'src/games/WhipAndCandle/sim.js',
+            'gs.score += BELL_SCORE', 'gs.score += COIN_SCORE'],
+        ["the ring's promise never holds", 'src/games/WhipAndCandle/sim.js',
+            'if (p.ring && p.wound < 2)', 'if (false)'],
+        ['the worn ring is lost on CONTINUE', 'src/games/WhipAndCandle/sim.js',
+            '    gs.coins = []\n    gs.bell = null\n    gs.ringdrop = null',
+            '    gs.coins = []\n    gs.bell = null\n    gs.ringdrop = null\n    p.ring = false'],
+        ['the throne room keeps the shared bed', 'src/games/WhipAndCandle/sounds.js',
+            "2: 'throne'", "2: 'underground'"],
+        ['the clock room keeps the shared bed', 'src/games/WhipAndCandle/sounds.js',
+            "3: 'clocktower'", "3: 'underground'"],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

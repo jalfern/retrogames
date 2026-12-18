@@ -18,6 +18,8 @@ const STONE = '#3a4150'     // brick body
 const STONE_L = '#4b5364'   // brick highlight
 const STONE_H = '#5f6a7e'   // ledge top / brightest stone
 const FLOOR = '#2a303c'
+const FLOOR_L = '#343b4a'   // floor slab tone, lit half
+const FLOOR_D = '#232834'   // floor slab tone, sunk half
 const NIGHT = '#0a0e20'     // window night
 const MOON = '#c8d4e8'
 const FLAME_A = '#f8d800'
@@ -65,6 +67,12 @@ const CROWN_D = '#a87830'    // crown in shadow — the guarded crown
 const LIGHT = '#f8ecd0'      // the emerge column: the pale light that hardens
 const SHAFT = '#fff8e6'      // the unfold's core — the same pale light, near-white at its heart
 const ASH = '#6a6470'        // what the king is when he crumbles
+
+// the item economy (#8127 stage 3): the keep's own gold — deeper and more
+// struck than spent time's sand, the coin's home color in every hall. The
+// accent law still holds: this gold is the keep's pay, never the curse's.
+const GOLD = '#f8c848'      // the keep's coin
+const GOLD_D = '#a07020'    // struck metal in shadow — the coin's rim
 
 // ── our own 5x5 font (every game owns its glyphs; these are ours) ─────────
 const FONT_ROWS = {
@@ -156,17 +164,63 @@ function paintBricks(g) {
     }
 }
 
+// the floor is walked on, so it is worn: a chipped lit lip, two staggered
+// courses of slabs in three tones, foot-sheen, grain specks and the rare
+// crack — all deterministic (brickHash), all drawn once into the cached bg.
 function paintFloor(g) {
+    // the lit lip — the top face catching the torches, chipped by use
     g.fillStyle = STONE_H
     g.fillRect(0, GROUND_Y, W, 2)
-    g.fillStyle = FLOOR
-    g.fillRect(0, GROUND_Y + 2, W, H - GROUND_Y - 2)
-    for (let x = 0; x < W; x += 24) {
-        g.fillStyle = STONE_D
-        g.fillRect(x, GROUND_Y + 2, 1, H - GROUND_Y - 2)
+    for (let x = 0; x < W; x++) {
+        const h = brickHash(GROUND_Y, x)
+        if (h > 0.95) { g.fillStyle = STONE_D; g.fillRect(x, GROUND_Y, 1, 2) }
+        else if (h > 0.86) { g.fillStyle = STONE_D; g.fillRect(x, GROUND_Y + 1, 1, 1) }
     }
+    // mortar base — the joints read as the wall's own darkness
+    g.fillStyle = STONE_D
+    g.fillRect(0, GROUND_Y + 2, W, 20)
+    // two staggered courses of slabs (24x10 pitch, the wall's own rhythm)
+    for (let r = 0; r < 2; r++) {
+        const y0 = GROUND_Y + 2 + r * 10
+        const off = r * 12
+        for (let c = -1; c * 24 + off < W; c++) {
+            const x0 = c * 24 + off
+            const h = brickHash(r + 40, c)
+            g.fillStyle = h > 0.78 ? FLOOR_L : h > 0.3 ? FLOOR : FLOOR_D
+            g.fillRect(x0 + 1, y0 + 1, 22, 8)
+            // foot-sheen on the worn top of the slab
+            const hs = brickHash(r + 60, c)
+            if (hs > 0.7) {
+                g.fillStyle = STONE_L
+                g.fillRect(x0 + 2 + Math.floor(hs * 2) * 6, y0 + 1, 4 + Math.floor(hs * 4), 1)
+            }
+            // grain — deterministic specks, light and dark
+            for (let i = 0; i < 3; i++) {
+                const hx = brickHash(r * 7 + i, c * 3 + 11 + i)
+                const hy = brickHash(r * 7 + 31 + i, c * 3 + 53 + i)
+                g.fillStyle = hx > 0.5 ? FLOOR_L : FLOOR_D
+                g.fillRect(x0 + 2 + Math.floor(hx * 19), y0 + 2 + Math.floor(hy * 6), 1, 1)
+            }
+            // the rare crack
+            const hc = brickHash(r + 80, c)
+            if (hc > 0.9) {
+                g.fillStyle = STONE_D
+                const cx = x0 + 4 + Math.floor(hc * 4) * 4
+                g.fillRect(cx, y0 + 2, 1, 3)
+                g.fillRect(cx + 1, y0 + 5, 1, 2)
+            }
+        }
+    }
+    // the plinth band — the floor's shadowed foot, kept dark, faint grain
     g.fillStyle = '#1c202b'
     g.fillRect(0, H - 10, W, 10)
+    for (let i = 0; i < 40; i++) {
+        const hx = brickHash(200 + i, i * 5 + 3)
+        if (hx > 0.62) {
+            g.fillStyle = hx > 0.85 ? '#2a3040' : '#242a38'
+            g.fillRect(Math.floor(hx * W), H - 9 + Math.floor(brickHash(i, 900 + i) * 8), 1, 1)
+        }
+    }
 }
 
 // the keeper's door — oak planks with iron bands in the warm hall (room 0),
@@ -339,15 +393,42 @@ function buildBackground1() {
     return cv
 }
 
+// The throne room's own stone (#8127 stage 6, the sameness pass): carved
+// ashlar — great drafted blocks in two courses' depth, joints two pixels deep,
+// a violet cast in every shadow. The halls above speak in small brick; down
+// here the keep's heart has gone out and the masonry was cut for it, so the
+// room reads as a place at a glance and not the vigil hall with the lights
+// lowered (docs/ART.md Rule 3).
+function paintAshlar(g) {
+    g.fillStyle = '#16131f'                     // the joint — violet-black, deep
+    g.fillRect(0, 0, W, GROUND_Y)
+    for (let r = 0; r * 14 < GROUND_Y; r++) {
+        const off = r % 2 ? 16 : 0
+        for (let c = -1; c * 32 + off < W; c++) {
+            const x = c * 32 + off, y = r * 14
+            const hsh = brickHash(r, c)
+            g.fillStyle = hsh > 0.86 ? '#39324c' : hsh > 0.5 ? '#2c2739' : '#262132'
+            g.fillRect(x + 2, y + 2, 28, 10)
+            g.fillStyle = hsh > 0.93 ? '#463e5e' : '#342e45'   // the drafted top
+            g.fillRect(x + 2, y + 2, 28, 1)
+            g.fillStyle = '#1a1624'                     // the drafted under-shadow
+            g.fillRect(x + 2, y + 11, 28, 1)
+            if (hsh > 0.95) { g.fillStyle = '#4e4568'; g.fillRect(x + 4, y + 4, 4, 1) }  // a chisel mark
+            if (hsh < 0.08) { g.fillStyle = '#131019'; g.fillRect(x + 20, y + 6, 6, 3) } // a pit in the cut
+        }
+    }
+}
+
 // ── the throne room (room 2): under the keep, windowless, lit only by the
-//    Sovereign — an ash wash over the same stone, his alcove, his throne,
-//    his two violet sconces, and the dark stair arch he arrived by (look
-//    page, slice-6 addendum: a third temperature, the keep's heart gone out)
+//    Sovereign — his own carved ashlar under an ash wash, his alcove under a
+//    relieving arch, his throne, his two violet sconces on hung banners, and
+//    the dark stair arch he arrived by (look page, slice-6 addendum: a third
+//    temperature, the keep's heart gone out; stage 6: a fourth masonry)
 function buildBackground2() {
     const cv = newCanvas()
     const g = cv.getContext('2d')
 
-    paintBricks(g)
+    paintAshlar(g)
     g.fillStyle = 'rgba(8,6,16,0.42)'   // the ash wash — colder than the cold hall
     g.fillRect(0, 0, W, GROUND_Y)
 
@@ -389,6 +470,49 @@ function buildBackground2() {
     g.lineTo(ax + 26, 104)
     g.lineTo(ax + 26, GROUND_Y)
     g.stroke()
+    // the relieving arch's voussoirs — wedge stones radiating down both haunches,
+    // one keystone crowning the apex with the curse's own seam through it: the
+    // alcove was built, not drawn
+    const aLen = Math.hypot(26, 34)
+    for (const side of [-1, 1]) {
+        const x0 = ax + side * 26, y0 = 104
+        const dx = ax - x0, dy = 70 - y0
+        const nx = side * -dy / aLen, ny = side * dx / aLen   // outward normal
+        for (let i = 0; i < 6; i++) {
+            const t0 = 0.05 + i * 0.15, t1 = t0 + 0.12
+            const bx0 = x0 + dx * t0, by0 = y0 + dy * t0
+            const bx1 = x0 + dx * t1, by1 = y0 + dy * t1
+            const hsh = brickHash(i + 3, side + 1)
+            g.fillStyle = hsh > 0.5 ? STONE : '#333a48'
+            g.beginPath()
+            g.moveTo(bx0, by0)
+            g.lineTo(bx1, by1)
+            g.lineTo(bx1 + nx * 5, by1 + ny * 5)
+            g.lineTo(bx0 + nx * 5, by0 + ny * 5)
+            g.closePath()
+            g.fill()
+            g.fillStyle = STONE_H                             // the outer arris catches light
+            g.beginPath()
+            g.moveTo(bx1 + nx * 5, by1 + ny * 5)
+            g.lineTo(bx0 + nx * 5, by0 + ny * 5)
+            g.lineTo(bx0 + nx * 4, by0 + ny * 4)
+            g.lineTo(bx1 + nx * 4, by1 + ny * 4)
+            g.closePath()
+            g.fill()
+        }
+    }
+    g.fillStyle = STONE_L                                     // the keystone — wider than its stones
+    g.beginPath()
+    g.moveTo(ax - 5, 62)
+    g.lineTo(ax + 5, 62)
+    g.lineTo(ax + 4, 74)
+    g.lineTo(ax - 4, 74)
+    g.closePath()
+    g.fill()
+    g.fillStyle = STONE_D
+    g.fillRect(ax - 4, 73, 8, 1)
+    g.fillStyle = CURSE_D
+    g.fillRect(ax, 63, 1, 10)                                 // the seam — the curse's mark
     // a curse seep at the alcove's floor — the violet waits under the throne
     g.globalAlpha = 0.14
     g.fillStyle = CURSE
@@ -436,7 +560,44 @@ function buildBackground2() {
         g.fillRect(px - 4, 122, 8, 3)
     }
 
+    // the violet banners hung from the capitals — the keep's only cloth, and the
+    // Sovereign's fire burns against them: swallowtail hems, a curse-diamond at
+    // each heart. The court dresses the keep's wound in violet.
+    for (const px of [132, 220]) {
+        g.fillStyle = IRON_D                        // the hanging rod, under the capital
+        g.fillRect(px - 7, 45, 14, 1)
+        g.fillStyle = '#2a1548'                     // the cloth — dark violet
+        g.fillRect(px - 5, 46, 10, 96)
+        g.fillStyle = '#1e0f36'                     // the fold's shadow
+        g.fillRect(px - 2, 46, 2, 96)
+        g.fillStyle = '#4a2488'                     // the lit edge
+        g.fillRect(px + 4, 46, 1, 96)
+        g.beginPath()                               // the swallowtail hem
+        g.moveTo(px - 5, 142)
+        g.lineTo(px + 5, 142)
+        g.lineTo(px, 152)
+        g.closePath()
+        g.fillStyle = '#2a1548'
+        g.fill()
+        g.fillStyle = CURSE_D                       // the diamond — the curse's mark
+        g.fillRect(px - 2, 62, 4, 4)
+        g.fillStyle = CURSE
+        g.fillRect(px - 1, 63, 2, 2)
+    }
+
     paintFloor(g)
+    // the throne room's own floor: a violet cast over the keeper's stone, and
+    // the Sovereign's inlay line — diamonds of the curse set into the march
+    g.fillStyle = 'rgba(88,40,160,0.10)'
+    g.fillRect(0, GROUND_Y + 2, W, H - GROUND_Y - 2)
+    g.fillStyle = CURSE_D
+    g.fillRect(0, GROUND_Y + 4, W, 1)
+    for (let x = 16; x < W; x += 32) {
+        g.fillRect(x - 1, GROUND_Y + 3, 3, 3)
+        g.fillStyle = CURSE
+        g.fillRect(x, GROUND_Y + 4, 1, 1)
+        g.fillStyle = CURSE_D
+    }
     paintWallShadow(g)
     return cv
 }
@@ -1388,6 +1549,28 @@ function drawAxedrop(g, d, tick) {
     g.fillRect(x - 1, y - 7, 1, 2)            // the catch-light on the haft
 }
 
+// The holy water's drop: a corked flask of blessed water lying on the stone —
+// the knight's second prize, pale glass where the axe is iron. It waits in its
+// hall and banks on the walk-over, like every drop (#8127 stage 8).
+function drawHwdrop(g, d, tick) {
+    const x = Math.round(d.x)
+    const y = Math.round(d.landed ? d.restY : d.y) + (d.landed ? Math.round(Math.sin(tick * 0.12) * 1.5) : 0)
+    if (d.landed) {
+        g.globalAlpha = 0.14 + 0.07 * Math.sin(tick * 0.12)
+        g.fillStyle = '#c8dce8'
+        g.fillRect(x - 7, y - 12, 14, 18)
+        g.globalAlpha = 1
+    }
+    g.fillStyle = '#5c4a38'                    // the cork
+    g.fillRect(x - 1, y - 10, 2, 3)
+    g.fillStyle = '#c8dce8'                    // the glass
+    g.fillRect(x - 3, y - 7, 6, 9)
+    g.fillStyle = '#8fb8cc'                    // the water inside
+    g.fillRect(x - 3, y - 3, 6, 5)
+    g.fillStyle = '#e8f4fc'
+    g.fillRect(x - 2, y - 6, 1, 2)            // the catch-light on the glass
+}
+
 // ── the stopwatch (#7904 stage 3) ───────────────────────────────────────────
 // A steel pocket watch: the orb's own grey made clocklike — iron-ringed face,
 // a crown on top, two white hands. One object, two homes: the sconce and the
@@ -1492,6 +1675,73 @@ function drawMsdrop(g, d, tick) {
         g.globalAlpha = 1
     }
     msBall(g, x, y)
+}
+
+// ── the item economy (#8127 stage 3) ────────────────────────────────────────
+// The keep's pay, drawn in the shared drop grammar: the landed bob, the
+// breathing glow, the catch-light. The coin is struck metal; the bell is the
+// corridor's bone made tollable; the ring is the Sovereign's own — his gold,
+// his violet, the one prize the throne room keeps for itself.
+function drawCoin(g, d, tick) {
+    const x = Math.round(d.x)
+    const y = Math.round(d.landed ? d.restY : d.y) + (d.landed ? Math.round(Math.sin(tick * 0.12) * 1.5) : 0)
+    if (d.landed) {
+        g.globalAlpha = 0.14 + 0.07 * Math.sin(tick * 0.12)
+        g.fillStyle = GOLD
+        g.fillRect(x - 5, y - 8, 10, 12)
+        g.globalAlpha = 1
+    }
+    g.fillStyle = GOLD_D                      // the rim — struck metal in shadow
+    g.beginPath(); g.arc(x, y - 3, 4, 0, Math.PI * 2); g.fill()
+    g.fillStyle = GOLD                        // the struck face
+    g.beginPath(); g.arc(x, y - 3, 3, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#fff8e6'
+    g.fillRect(x - 1, y - 5, 1, 2)            // the catch-light on the face
+}
+
+// The ancestral bell: the bonewright's own toll — bone-white, the corridor's
+// color, with the keep's gold clapper at its heart. One per run; it hangs in
+// the air where the wright fell, like any drop.
+function drawBell(g, d, tick) {
+    const x = Math.round(d.x)
+    const y = Math.round(d.landed ? d.restY : d.y) + (d.landed ? Math.round(Math.sin(tick * 0.12) * 1.5) : 0)
+    if (d.landed) {
+        g.globalAlpha = 0.14 + 0.07 * Math.sin(tick * 0.12)
+        g.fillStyle = BONE
+        g.fillRect(x - 6, y - 10, 12, 14)
+        g.globalAlpha = 1
+    }
+    const by = y - 5                          // the bell's body, above its rest point
+    g.fillStyle = BONE_D                      // the far side, in shadow
+    g.beginPath(); g.moveTo(x - 4, by + 3); g.quadraticCurveTo(x, by - 6, x + 4, by + 3); g.closePath(); g.fill()
+    g.fillStyle = BONE                        // the bone-white face
+    g.beginPath(); g.moveTo(x - 3, by + 3); g.quadraticCurveTo(x - 0.5, by - 5, x + 2, by + 3); g.closePath(); g.fill()
+    g.fillStyle = GOLD                        // the clapper — the toll's heart
+    g.beginPath(); g.arc(x, by + 4, 1.4, 0, Math.PI * 2); g.fill()
+    g.fillStyle = BONE_D
+    g.fillRect(x - 1, by - 6, 2, 2)           // the hanger loop
+}
+
+// The Sovereign's ring: his gold band, his violet gem — the throne room's own
+// prize, dropped where the veil burned. No glow box beyond the shared grammar:
+// the ring is small, and it knows what it is.
+function drawRingdrop(g, d, tick) {
+    const x = Math.round(d.x)
+    const y = Math.round(d.landed ? d.restY : d.y) + (d.landed ? Math.round(Math.sin(tick * 0.12) * 1.5) : 0)
+    if (d.landed) {
+        g.globalAlpha = 0.14 + 0.07 * Math.sin(tick * 0.12)
+        g.fillStyle = GOLD
+        g.fillRect(x - 5, y - 9, 10, 12)
+        g.globalAlpha = 1
+    }
+    const ry = y - 3
+    g.strokeStyle = GOLD                      // the band
+    g.lineWidth = 2
+    g.beginPath(); g.arc(x, ry, 3.4, 0, Math.PI * 2); g.stroke()
+    g.fillStyle = CURSE                       // the gem — the Sovereign's own violet
+    g.beginPath(); g.arc(x, ry - 4, 1.8, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#fff8e6'
+    g.fillRect(x - 1, ry - 5, 1, 1)           // the gem's catch-light
 }
 
 // ── the clock room (slice 7) ────────────────────────────────────────────────
@@ -1799,6 +2049,51 @@ function drawPaxes(g, gs) {
     }
 }
 
+// The keeper's flask: glass and cork turning end over end, the water inside
+// sloshing pale — one heart and one banked charge bought this lob (#8127
+// stage 8). The whiff of speed trails it like the axe's, but the glass is its
+// own color: water, never steel.
+function drawBottles(g, gs) {
+    for (const b of gs.bottles) {
+        const bx = Math.round(b.x)
+        const by = Math.round(b.y)
+        g.globalAlpha = 0.35                          // the whiff of speed
+        g.fillStyle = '#c8dce8'
+        g.fillRect(bx - (b.vx >= 0 ? 8 : -4), by, 4, 1)
+        g.globalAlpha = 1
+        g.save()
+        g.translate(bx, by)
+        g.rotate(b.spin)
+        g.fillStyle = '#5c4a38'                       // the cork
+        g.fillRect(-1, -7, 2, 3)
+        g.fillStyle = '#c8dce8'                       // the glass
+        g.fillRect(-3, -4, 6, 9)
+        g.fillStyle = '#8fb8cc'                       // the water inside
+        g.fillRect(-3, -1, 6, 6)
+        g.fillStyle = '#e8f4fc'
+        g.fillRect(-2, -3, 1, 2)                      // the catch-light
+        g.restore()
+    }
+}
+
+// The holy water's pillar: blessed fire, pale gold where the hall's own flame
+// is iron-orange — the water's voice in light. It gutters with its last ticks
+// and the base glow thins with it (#8127 stage 8).
+const HW_FLAME = ['#f8c860', '#f8e0a0', '#fff8d8']
+function drawFlames(g, gs, tick) {
+    for (const fl of gs.flames) {
+        const life = Math.min(1, fl.t / 30)           // gutters in the last half-second
+        const size = 0.5 + 1.3 * life
+        g.globalAlpha = 0.10 + 0.08 * life
+        g.fillStyle = '#f8e0a0'
+        g.fillRect(fl.x - 8, GROUND_Y - 5, 16, 5)     // the base glow on the stone
+        g.globalAlpha = 1
+        flame(g, fl.x, GROUND_Y, tick, fl.x * 0.7, size, HW_FLAME)
+        flame(g, fl.x - 3, GROUND_Y, tick * 1.13, fl.x * 0.7 + 2.1, size * 0.65, HW_FLAME)
+        flame(g, fl.x + 3, GROUND_Y, tick * 0.87, fl.x * 0.7 + 4.2, size * 0.65, HW_FLAME)
+    }
+}
+
 // The hurled cross: the same steel cross turning as it flies, the whiff of
 // speed trailing behind it — one heart bought this throw too (#7904 stage 2).
 function drawCrosses(g, gs) {
@@ -1879,12 +2174,18 @@ export function paintWorld(ctx, gs, tick) {
     if (gs.glassdrop) drawGlassdrop(ctx, gs.glassdrop, tick)
     if (gs.crossdrop) drawCrossdrop(ctx, gs.crossdrop, tick)
     if (gs.axedrop) drawAxedrop(ctx, gs.axedrop, tick)
+    if (gs.hwdrop) drawHwdrop(ctx, gs.hwdrop, tick)
     if (gs.stopdrop) drawStopdrop(ctx, gs.stopdrop, tick)
     if (gs.msdrop) drawMsdrop(ctx, gs.msdrop, tick)
+    for (const c of gs.coins) drawCoin(ctx, c, tick)
+    if (gs.bell) drawBell(ctx, gs.bell, tick)
+    if (gs.ringdrop) drawRingdrop(ctx, gs.ringdrop, tick)
     drawAxes(ctx, gs)
     drawDaggers(ctx, gs)
     drawCrosses(ctx, gs)
     drawPaxes(ctx, gs)
+    drawBottles(ctx, gs)
+    drawFlames(ctx, gs, tick)
     drawKeeper(ctx, gs.player, tick)
 
     // the slowed hall: a pale wash over everything while the glass runs —

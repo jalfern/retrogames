@@ -14766,3 +14766,65 @@ render black. The #7402 zero-palette shape, one grid east.
   lit concrete to the horizon with its wear speckle; from inside the district
   (x = 75 facing west) the ground is lit too — the NaN was view-independent,
   the seam angle was just where it was seen.
+
+## THE QUARRY OPENS (#7770 — the levels axis: the third district and card 9, lane d)
+
+The ladder had two districts and a promise. #7770 kept the promise: THE
+QUARRY is the third park — the east edge of the world (x 104..152, where
+the sim's clamp used to end) — and card 9 (STAGE 10/10, THE QUARRY LINE)
+is the capstone that rides it. Two features ship: THE PIT and THE KICKER.
+The look carries the rest.
+
+- **THE LAND.** park.js grows PARK3 (x0 104, x1 152 — MESH_EAST follows
+  it, so the mesh grid extends generically and every plaza/district column
+  keeps its node heights byte-identical) and park3Height: BOWL3 (the
+  plaza's bowl law pow(1 − r², 0.7), elliptical to the quarry: rx 16, rz
+  30, floor −5.5 — the district's drain bowl at 4.5, this one at 5.5) and
+  KICKER3 (K2's pow(ss, 2) wedge, launch lane z −4.5..4.5 at the bowl's
+  waist, cresting at 117.5 just west of the rim) — the apron west of the
+  rim carries the kicker so the pit can be flown, not just ridden. The
+  tram corridor west of the lane (x < 111) stays flat apron; #8320's
+  furniture keeps its seating. The seam column (x = 104) reads
+  park2Height — flat 0.000 — and the quarry apron is the same flat 0.000:
+  the two districts are continuous by construction, not by a weld.
+- **THE CARD.** levels.js: PARKS += QUARRY, LADDER branch 2 (cards [9],
+  capstone 9 — a one-card branch is the first-card law's own shape), and
+  STAGES[9] THE QUARRY LINE at time 50 with rev3 → spell2 → grab2. All
+  three ids are established: rev3/spell2 are quarry-LOCAL and proven (a
+  revert is a tricked landing on a TRANSITION at ≥4 m/s — the bowl walls
+  ARE transitions, and landedTrick needs no paid-air tier), and the charge
+  rides paid commits (Revert = 2, SPECIAL_MAX = 6) so the flow line feeds
+  the meter. grab2 is the commute crown: the stage-6 pattern honestly
+  repeated — the card rides west to the plaza's steel for its rail grabs.
+- **THE STEEL STAYS DORMANT.** The quarry ships NO rails. District steel
+  (PARK2_RAILS) is dormant by pin (#7816: the wiring rides with slices
+  1–2) and the sim iterates only the plaza RAILS; the east cards close
+  steel verbs by commuting west (the clamps run [−BOUND, xHi] and the seam
+  is open ground). A quarry rail would have been a fourth verb family
+  with no consumer — the commute is the honest shape, and the dormancy
+  pins stay green untouched.
+- **THE LOOK.** ambience.js QUARRY_LOOK — the golden-hour grade (warm
+  r > g > b, fog warmer and pulled in) — joins applyLookGrade's three
+  climates (plaza blue day, district marine, quarry amber); art.js's
+  concreteColor grows the quarry pour at the seam vertex (x ≥
+  QUARRY_LOOK.footprint.x0 takes the quarry pour; the EAST branch stops
+  strictly below), lookKeyForStage binds rung 9 to it, and index.jsx's
+  forcedLook whitelist names 'quarry' for the A/B legs.
+- **THE HONEST GAPS.** The design comment's shelf and chute did not ship:
+  two features, honest and rideable — the look carries the rest. mega2
+  was rejected for the capstone: MEGA_RISE 1.90 m wants a vy ≈ 7.1
+  pump/ramp launch, and a capstone that cannot be proven in the time-box
+  is not a capstone. grindstagesc stays pinned to the two-park hub (it is
+  manual-only; the follow-up names it). The arcade menu's card-9 row is
+  #8334's amendment (lane b) — the menu surface picks the card up there,
+  not here.
+- **THE PROOF.** grindcheck: ALL GREEN with the new laws — the quarry
+  field law (bounds, seam byte-identity across the sampled grid, corridor
+  flat, no-steel), the grade-binding law (three climates, field-set
+  mirror), the gate law (quarrySeatOK [9], eastSeatOK [6,7,8], holdAt(9)
+  at QUARRY_BOUND, the X_HI_OF/DROPIN_OF shapes, MESH_EAST === PARK3.x1).
+  Browser drive 8/8 with zero page errors: the seeded shelf lands the hub
+  with three parks, ArrowDown hops to ▶ THE QUARRY · 1 OF 1 CARD, the
+  lobby wears 👑 STAGE 10/10 · THE QUARRY LINE, Space drops onto the pit's
+  own seat (130, −33, y 0), and a held-forward ride rolls 29.8 m into the
+  bowl (minY −5.22 against the −5.5 floor) under the amber grade.

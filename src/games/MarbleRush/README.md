@@ -4,6 +4,22 @@ A fancier marble roller, original 3D, hanging in the sky — the modern sibling
 of MARBLE MADNESS (which stays the faithful 1984 game). In the spirit of Super
 Monkey Ball / Marble Blast, with none of their names, courses or art.
 
+## Look page (ART.md Rule 1, written at #8416)
+
+- **Remember seeing:** a chrome marble rolling a teal-edged ribbon hung in open
+  sky, the void grading deep below the horizon line.
+- **Technique:** full 3D at screen resolution — shader sky dome (palette-graded,
+  void depth), PMREM env cube so the chrome carries real reflections; DOM HUD.
+- **Palette and light:** four per-sky palettes (dawn/day/dusk/storm): a cool
+  blue-teal course against each sky's warm low; sun high, cool fog tone sinking
+  the far shelves. The course never changes hue between skies.
+- **The one thing that gets real care:** the roll — glass-swirl map plus env
+  reflections and the chase cam, so spin, bank and speed read at distance.
+- **Must not look like:** MARBLE MADNESS (isometric pixel trackball, top-down,
+  closed arena) and TIDAL RUSH (water surface, beach palette, ground horizon) —
+  this one is a chase cam over ribbons with no ground anywhere in frame.
+- **Ours:** shelves, rivals, names and every texture are generated in code.
+
 ## Layout
 
 - `course.js` — the manifold. A stage is DATA: a centerline of segments
@@ -43,7 +59,8 @@ Monkey Ball / Marble Blast, with none of their names, courses or art.
   tubes along every solid run; PMREM env cube from a procedural equirect
   (per-sky palette) giving the chrome marble real reflections; a glass swirl
   map so the roll reads; shader sky (gradient + sun disc + bloom), drifting
-  cloud sprites, spark pool, contact-shadow blob oriented by the banked
+  cumulus-structured cloud sprites (#8416: lobed silhouette, lit rim, soft
+  core), spark pool, contact-shadow blob oriented by the banked
   surface normal. Stage 2 props: a spinning saw-drum bar per sweeping
   station (long emissive cylinder, spinning ridge bands, deck-shadow
   telegraph, cap-glows in hue + 320°, clearly NOT-deck colour), checkpoint

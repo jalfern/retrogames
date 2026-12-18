@@ -4,6 +4,29 @@ The arcade's scripted-swarm shooter (route `/galaga`). 224×288, fixed 60 Hz,
 **zero `Math.random()` in the sim** — the entire game is a pure function of
 `(state, input)`, which is what lets the harness audit it in plain Node.
 
+## Look (ART.md Rule 1)
+
+- **Remember seeing:** a hive of banded insects marching in formation under a
+  violet nebula sky, and one white fighter that leaves a fading exhaust plume
+  and a hull-smear when it strafes.
+- **Technique:** integer-pixel `fillRect` sprites at 224×288, no smoothing;
+  flat bodies with 1 px sheen tiers, never gradients on sprites.
+- **Palette and light:** deep-space void `#0d0828→#040309` with violet/indigo
+  nebula wisps (never warm — the bee palette and pixel probes own the warm
+  band). Carriers: hull white `#f4f4ff`, bee gold/orange, thruster cyan
+  `#59f7ff`. Light source is the ships themselves (thrusters, canopy glass);
+  there is no ground and no sun.
+- **The one thing that gets real care:** the hero's exhaust (#8417) — a tiered
+  plume that runs longer on the bright thruster frame, leans against travel,
+  and trails ghost hull slices while strafing. The hero never leaves the sky
+  empty.
+- **Must not look like:** MISSILE BATTLE (a symmetric duel of intercept
+  missiles on a flat field) and WWI DOGFIGHT (a side-view ace duel). GALAGA is
+  a formation swarm against one bright hero, seen top-down, with the capture
+  chain.
+- **Ours:** the insect design, the flagship and the nebula sky are invented
+  here in code; the named classic is the bar for feel, never a model sheet.
+
 The whole point of this title is the contract between the four modules:
 
 | File | Job | Who proves it |

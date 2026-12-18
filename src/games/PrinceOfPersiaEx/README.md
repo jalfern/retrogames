@@ -52,9 +52,12 @@ the last door.
   per the issue's recent-PoP guidance: the ledge is **caught automatically**
   as you fall toward it (no button-hold grab) and the climb-over is one fluid
   26-tick pull; steering away mid-fall refuses the grab — that is the leap of
-  faith, and the floors are measured. The grab is a WALL face, never the floor
-  you are landing on (the candidate column must be solid a course below the
-  ledge top, inside the grid).
+  faith, and the floors are measured. The grab is never the floor you are
+  landing on: the bedrock under the bottom row does not count as a course —
+  and since #8387 a course that is MISSING inside the grid no longer refuses
+  either: a one-tile lip with open air under it is caught from the side (the
+  thin-edge exception), the two honest laws binding it exactly as they bind
+  the wall face.
 - `anim.js` — the animation system, the ask's centre ("the biggest animation
   jump on the shelf"): the prince is a procedural skeleton driven by keyframed
   pose tables (idle/walk/run/jump/fall/land/hang/climb/hurt + two deaths),
@@ -745,19 +748,107 @@ champion runs stand unchanged.
 - Fail-proven by hand: disabling the `hangBoxClear` call reddens exactly
   the twelve new pins (321/12); restoring greens 333.
 
+## Stage #8387 — the thin lip is caught
+
+- `sim.js` — the wall-face law, grown into the thin-edge exception: the grab
+  used to require stone a course below the ledge top, so a one-tile lip with
+  open air under it had no face to press and the prince fell straight past
+  its edge. The 1989 ledge lip is catchable from the side — the bedrock law
+  stands alone now (the floor he is about to land on is never a grab, and a
+  shaft's floor edge stays no ledge to grab), and the thin case binds to the
+  same two laws that keep the wall-face catch honest: the press/landing gap
+  window and the drop zone that asks (#8262). The scan measured the blast
+  radius BEFORE the change: **zero thin cells on the whole shelf** — every
+  existing pin and the brain's twelve-court route passed untouched, the
+  relaxation inert everywhere except the lip this stage adds.
+- `levels.js` — the shelf's first floating lip: Night Court row 7 col 11, one
+  tile of stone with open air under it, over the open walk between the red
+  flask and the west shaft. It is off every probe the brain steers by (the
+  wall probe reads the walk row, the gap probe the floors below them, the
+  jump arcs carry past it), so the route wins at the same tick with the same
+  hashes; for the player it is a real option — run under it (4 px of head-
+  room, exact as the sim), jump onto it, or fall past its west face and be
+  caught. Stepping off costs two floors: blood, not death.
+- `index.jsx` + `popexplay.mjs` — the #8262 pattern: a `lip` staging hook
+  (the audit's own staging) and the browser driver's scene — the staged fall
+  hangs on the lip's west face, a real held Up climbs over, and the prince
+  stands on the lip (measured: x 540, y 336). The driver's guard-post scenes
+  are red on main before this change (three pre-existing advisory failures,
+  re-measured on a stashed tree) — noted, not chased.
+- Pins: `popexcheck` 350 → 361. The lip geometry pin (one tile, open above
+  and below), the catch family (caught as you fall, pinned to the lip top,
+  settles, the climb-over stands him on the lip tile), the two refusals that
+  must still bind the thin case (falling onto the lip LANDS, never grabs;
+  steering away is still the leap of faith), and the bedrock pin (the floor
+  edge gives no hang — staged at the east shaft's west lip, landing safe at
+  full health).
+- Fail-proven by hand: restoring the old wall-face clause reddens exactly the
+  five catch-family pins (356/5); restoring greens 361.
+
+## Stage #8396 — the pool's law: water breaks what bedrock counts
+
+- `levels.js` — `~` is water (grid value 4), and the pool's law is the #8387
+  thin-lip law's shape: water is a real surface only where the pool bottom
+  stands under it — a water cell with no bedrock directly below is water over
+  the void, refused loudly at parse. NIGHT COURT wears the shelf's first pool:
+  row 8, cols 30–32, the water span east of the `##` step and before the `+`
+  flask — the step's fall, a leap from the ground, and any drop from above
+  land soft. The doorway law already refuses water at the centre column (the
+  walk row stays `.` there), so the flip's footing never turns wet.
+- `sim.js` — water is never solid: `isSolid` reads value 4 open, and that one
+  law is all the move laws, the guards' `blocked()` and the brain's wall probe
+  share — wading needs no special case anywhere. `waterAt(g)` is the body-box
+  ask, and `land()` gains the fall law's THIRD honest landing: bedrock
+  measures the floors (two costs blood, three kills), the void kills the
+  fall, **the pool catches it at ANY depth** — no bleed, no death, a
+  `{type:'splash'}` event for the art and the SFX to hang on. Wading is floor
+  physics over the pool bottom: silent, no fall math, no splash. The pool
+  bottom is a floor — he jumps straight back out.
+- `planner.js` — the brain's `solidAt` reads water open: the attract demo and
+  PROGNOSIS wade the pool (and the floor under the water is the floor the gap
+  probes read, so the pool is never a gap either — the brain's twelve-court
+  route wins at full health through it, pinned below).
+- `art.js` + `index.jsx` — the pool's look: a translucent body over the water
+  cells (drawn OVER the actors — a wading prince reads through it), a living
+  surface line (two sine terms and a sliding shimmer dash, tick arithmetic —
+  deterministic like the banners' wind), the prince's reflection riding the
+  surface while he is airborne over the pool (mirrored about the surface,
+  clipped to the water body, sheared by a slow shimmer — the surface
+  answering the leap), and the splash: a widening ring plus eight
+  deterministic droplet arcs over 24 ticks (the slam timer's shape). The
+  splash SFX is a noise burst under a falling sine (AudioController — after
+  the first input unlocks it, never before).
+- The flip's honest note: no court carries both a pool and the `u` flask, so
+  water × the upside-down is unshipped territory — the pool's law is pinned
+  where it lives.
+- Pins: `popexcheck` 361 → 368. The court's pool (geometry + bedrock under
+  it), water never solid, the three-floor catch at any depth (splash event,
+  full health, no hurt, no die), the pool bottom as a floor (the jump out),
+  the law's teeth (the same three floors over dry bedrock still kill), the
+  wading silence (walking out of the pool: no splash, no blood), and the
+  parse refusal (water over the void throws).
+- Fail-proven by hand: disabling the water catch reddens exactly the two
+  load-bearing pins (366/2); restoring greens 368.
+
 ## Verify
 
 ```bash
-npm run popexcheck     # 333 pins: boots, the rules, the fall tiers, the hour,
+npm run popexcheck     # 368 pins: boots, the rules, the fall tiers, the hour,
                        # the void and the spikes (shaft death, no ledge to
                        # grab, spike flank and crown, solid-but-lethal), the
                        # climb-over's tuck-and-swing (staged climbs never
                        # sweep the corner, the catch's press pulled out by
-                       # tick 6, the shimmy never presses into the wall) and
+                       # tick 6, the shimmy never presses into the wall),
                        # the drop zone that asks (the stepped face gives no
                        # hang, the buried face and the floor-level step
                        # refuse too, every refusal lands the prince where he
-                       # was going at full health), the
+                       # was going at full health), the thin lip is caught
+                       # (the catch family on a one-tile lip, the landing and
+                       # the leap-of-faith refusals binding it, the bedrock
+                       # floor edge giving no hang), the pool's law (water
+                       # never solid, the three-floor catch at any depth with
+                       # the bedrock contrast's teeth, the wading silence, the
+                       # water-over-void refusal), the
                        # duel (telegraph, parry, riposte, the body wall, the
                        # guard's fall, the bed duck under the clash, the
                        # post's relay — the shape of three, the closest
@@ -891,20 +982,36 @@ settle into the stone); restoring greens the suite.
   promotion never winds at point-blank. The gallery keeps its pair (the
   etiquette's first field — two guards, one field, by design) and the throne
   room keeps its vizier.
-- **Thin platform edges are not grabbable** — the grab needs a wall face (a
-  course below the ledge). One-way tiles and edge-catches come with the level
-  set.
-- **Banners are analytic cloth**, not a simulated grid; water, reflections and
-  the palace interiors are ahead.
-- **The music bed is per-court, not the full score.** Each court now runs its
-  own bed (`music.js`: the dungeon drip for the middles, the throne bed for
-  the last court), the vizier's bed woke with him (stage 5 slice 1:
-  `trackFor`'s vizier law — `popJaffar` while Jaffar stands alive between the
-  prince and the door, the throne bed once he falls), the lair's chase woke
-  with the shadow (#8276: `trackFor`'s chase law — `popChase` while the
-  shadow hunts the merge court, its bass the lead re-enacted an octave down
-  one step late), and the hour's tempo tightens the step as the sand runs out
-  (`stepFor`). The bed ducks under the sword clash (#7595's held layback).
+- **Thin platform edges are not grabbable — CLOSED (#8387).** The edge-catch
+  landed: the bedrock law stands alone, and a one-tile lip with open air under
+  it is caught from the side under the two honest laws (the gap window, the
+  drop zone that asks) — the shelf's first floating lip hangs over the Night
+  Court's walk (row 7, col 11). One-way tiles still come with the level set.
+- **Banners are analytic cloth, not a simulated grid — CLOSED (#8383).** The
+  banners wear a verlet grid per banner, folds from the draft.
+- **The palace interiors are ahead.** Water and the reflection CLOSED
+  (#8396): the pool's law landed — `~` water over a bedrock bottom, the
+  fall law's third honest landing (bedrock counts floors, the void kills,
+  the pool catches at ANY depth), NIGHT COURT's first pool, the wading
+  brain, the living surface, the reflection answering the leap and the
+  splash on the catch. What is still ahead is the interior rooms themselves
+  — the palace's inside courts, the water's deeper homes.
+- **The music bed is per-court, not the full score — CLOSED (#8431).** The
+  full score landed: every court between the dungeon and the throne wears a
+  bed of its own (`music.js`'s `COURT_BEDS`, seated by `trackFor` — the moon
+  terrace's air, the guard post's march, the hall of glass's shimmer, the
+  spike walk's tiptoe, the broken span's fragile leaps, the lair's dread,
+  the princess's mouse's scurry, the chomper's pacing, the guards' gallery's
+  paired taps, the no-escape press), each composed in the dungeon's own
+  Hijaz mode and pinned to it. The night court keeps the dungeon drip (the
+  run's home voice) and the throne room keeps the throne; the vizier's bed
+  woke with him (stage 5 slice 1: `trackFor`'s vizier law — `popJaffar`
+  while Jaffar stands alive between the prince and the door, the throne bed
+  once he falls), the lair's chase woke with the shadow (#8276: `trackFor`'s
+  chase law — `popChase` while the shadow hunts the merge court, its bass the
+  lead re-enacted an octave down one step late), and the hour's tempo
+  tightens the step as the sand runs out (`stepFor`). The bed ducks under
+  the sword clash (#7595's held layback).
 - **The climb-over's corner sweep — CLOSED (#8221).** The tuck-and-swing
   landed: the body pulls in clear of the face, rises beside the column and
   swings over the corner above the stone — the ledge is never intersected

@@ -24,6 +24,8 @@ repo=jalfern/retrogames
 # and a `squad:<game>` issue is claimed only by the squad's lanes. The gate
 # fails open internally (a broken gate must not brick claims); REFUSE exits 1
 # here — the lane picks another item, same as a lost claim race.
+# FORGE_SCOUT=1 (#8464) exempts fresh warden-kick issues from the shelf fence;
+# squadgate reads it straight from the environment this script inherits.
 SG=$(node "$(dirname "$0")/squadgate.mjs" "$n" "$slot" 2>/dev/null) || SG=""
 case "$SG" in
   REFUSE*) echo "$SG"; echo "Pick another item."; exit 1 ;;

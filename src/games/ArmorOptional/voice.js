@@ -60,6 +60,26 @@ export const ORRIC_HOLD = [
     'THE NIGHT IS MINE',
 ]
 
+// The sentries' own register (#8306, item 3). THE SENTRIES were the one
+// named character that died silent — their only voice was the act banners
+// crying "THE SENTRIES TAKE THE LEDGES". Now each kind speaks for its own
+// fall: the ground sentries (needle, bound) murmur in the torch-iron grey,
+// and the sky kind answers in its red-eye red. Pushed as a low murmur
+// under the main line, never assigned over it.
+export const SENTRY_FALL = [
+    'A SENTRY FALLS',
+    'THE WATCH IS ONE SHORT',
+    'THE TORCH TAKES ANOTHER',
+    'IRON SLEEPS NOW',
+]
+
+export const SHRIKE_FALL = [
+    'THE SHRIKE FALLS',
+    'IRON FEATHERS SCATTER',
+    'THE RED EYE CLOSES',
+    'THE SKY KIND IS ONE LESS',
+]
+
 // The deterministic advance: a counter picks the line, never chance.
 // Negative counts wrap the same way the act banners' math does.
 export function cycle(table, n) {

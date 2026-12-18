@@ -410,6 +410,29 @@ S4 (the second dragon, #2807):
   Attract stays quiet; the opening movie runs on its own voices and the theme
   drops when the street opens.
 
+#8399 the continuation law (scout) — the loop walks meaner each lap:
+
+- **The lap counts** — `gs.loop` is written by `loopRun` (the rescue loop) and
+  read by two laws; before this stage `gs.cleared` was the only trace of the
+  loop and NO rule read it, so every lap replays the first pass byte-identical.
+- **The feet ride the lap** — `loopSpeedMul(gs)` = 1 + 0.07 per lap, capped at
+  +28% (lap four is still a street a trained hand walks). `spawnEnemy` issues
+  the multiplier onto the body at the door (`e.spd`) and `updateEnemy` walks,
+  chases, strafes and retreats on the issued feet, never the bare table.
+  **Lap 0 is exactly 1** — the first pass stays byte-identical to the table and
+  every winnability pin (which plays lap 1) stands untouched.
+- **The later waves walk a body fuller** — from lap 1 on, waves at index >= 2
+  spawn one extra bare Williams opposite the wave's first side. The boss wave
+  stays ONE named man (#7354's law untouched — the closers are excluded by the
+  table's own kind list), and the crowd law caps the swing, not the street.
+- **The lap rides `stateHash`** — same pixel, different lap, different future;
+  the replays and the dataset streams keep their law.
+- Pinned by `ddragoncheck`: the lap table (0 = one, capped), the spawned feet
+  (lap 0 = the table exactly, lap 1 = the lap), the fuller wave under the
+  boss-wave exception, the hash bit, and a live second lap the autopilot opens
+  and walks with finite feet; `loop-flat` replants the flat lap and names the
+  harm (the continuation that never gets harder).
+
 #8093 the heavy landing (QA) — the giants answer their own weight: a
 knockdown on the heavy family (`CFG.knock.mass` >= 1.45 — abobo, zack, jack,
 roper, mibobo) pushes a `thud_heavy` event; the carriers and small fry (duel
@@ -717,8 +740,8 @@ to survive the phone:
 
 ```bash
 npm run dev -- --port 5173 --strictPort   # one terminal
-npm run ddragoncheck                    # 439 checks: boots, laws, casters, duel, rescue, co-op seats, personality (guardian/release/cadence), p2 pad seat, stage pill (#7755: table names all four chapters + pixel-exact decode + unknown-stage fallback), yard art (cast/swarf/drip), partner read (glint/relief/flair/jab/wobble/ropes-phase), the opening movie (gates/story-order/curtain-hash/skip/grace + #2897 flash/hold/straggler pins and settle/flash/box/jitter/stride pixel legs), weight-true knockback (ladder/mass/depth/outward/wood/bounds/shove/hash), #2889 tells (chevron geometry/reach/shimmer, strut drift curve, KO squash gate/ease, relief clock + 2P-tag ink, phone-mix source-law, + browser legs for every tell), #2942 phone-scale QA (strut cut-continuity + edge clamp, chevron non-fuse at dock zoom, tag-blink duty, squash beat width, offline-rendered mix dB), #2944 carrier rotation (escalation order, whip/stick reach + depth, airborne + point-blank folds, telegraph beat, KO payout, hash truth, brain reads the loop, heard telegraphs), #3005 idle seat hand-back (threshold 299→300, nudge-holds-at-4s, stream re-seat + steering after resume, never-held seats, fallen-seat edge, hash purity, + a real-key browser leg seat→silence→CPU→grey ink→re-seat), #3007 hand-back phone pass (arm geometry/plates/ink-lum pins, 4.5-s thinking nudge, seat-join grammar, + browser legs: frozen-scene grey contrast native & binned, offline seatBack-vs-burst dB, P2-BACK banner on a live re-seat), #7775 roster (Linda/Roper/Mibobo/Jeff/Zack&Jack: wave tables, the whip law verbatim, the fetch-hoist-heave chain, the giant-family charge + grab, the rival's mirror law — react/window/cool gates, the buffer spent on the answer, the clean fight — the twins' pair law: the volley (one charge live at a time, the partner holds his run-up), the fury (the growl under the ko, the survivor's clock, the snapped read, the faster legs, the fury rides the hash), the pincer entrance and the seven-wave yard — plus the brain's laws and cabinet legs on a ?solo=1 street where the CPU seat can't steal the wave), winnable, browser legs
-npm run ddragoncheck -- --mutant     # depth/charge/blade-blind, barrel-ghost, rescue-blind, ally-blind, seat-blind, guardian-deaf, grip-permanent, cadence-mirror, seat-swap, same-phase, street-on, shimmer, chain-frozen, glint-deaf, flair-dead, movie-frozen, skip-deaf, crime-unnamed, curtain-stuck, straggle-gone, knock-flat, bounds-off, glint-flat, strut-frozen, strut-pop, squash-missing, tag-deaf, mix-clash, leather-short, carrier-thrift, escalation-flat, loop-cheap, idle-deaf, no-resume, grey-thin, reseat-blind, seat-deaf, pill-blind, linda-plain, roper-coward, mibobo-flat, twin-volley-blind, twin-fury-dead, roper-dead, whip-dead, table-blind, dynamite-dud, bat-soft, carton-stone, casing-blind, hash-blind must go RED (named)
+npm run ddragoncheck                    # 512 checks: boots, laws, casters, duel, rescue, co-op seats, personality (guardian/release/cadence), p2 pad seat, stage pill (#7755: table names all four chapters + pixel-exact decode + unknown-stage fallback), yard art (cast/swarf/drip), partner read (glint/relief/flair/jab/wobble/ropes-phase), the opening movie (gates/story-order/curtain-hash/skip/grace + #2897 flash/hold/straggler pins and settle/flash/box/jitter/stride pixel legs), weight-true knockback (ladder/mass/depth/outward/wood/bounds/shove/hash), #2889 tells (chevron geometry/reach/shimmer, strut drift curve, KO squash gate/ease, relief clock + 2P-tag ink, phone-mix source-law, + browser legs for every tell), #2942 phone-scale QA (strut cut-continuity + edge clamp, chevron non-fuse at dock zoom, tag-blink duty, squash beat width, offline-rendered mix dB), #2944 carrier rotation (escalation order, whip/stick reach + depth, airborne + point-blank folds, telegraph beat, KO payout, hash truth, brain reads the loop, heard telegraphs), #3005 idle seat hand-back (threshold 299→300, nudge-holds-at-4s, stream re-seat + steering after resume, never-held seats, fallen-seat edge, hash purity, + a real-key browser leg seat→silence→CPU→grey ink→re-seat), #3007 hand-back phone pass (arm geometry/plates/ink-lum pins, 4.5-s thinking nudge, seat-join grammar, + browser legs: frozen-scene grey contrast native & binned, offline seatBack-vs-burst dB, P2-BACK banner on a live re-seat), #7775 roster (Linda/Roper/Mibobo/Jeff/Zack&Jack: wave tables, the whip law verbatim, the fetch-hoist-heave chain, the giant-family charge + grab, the rival's mirror law — react/window/cool gates, the buffer spent on the answer, the clean fight — the twins' pair law: the volley (one charge live at a time, the partner holds his run-up), the fury (the growl under the ko, the survivor's clock, the snapped read, the faster legs, the fury rides the hash), the pincer entrance and the seven-wave yard — plus the brain's laws and cabinet legs on a ?solo=1 street where the CPU seat can't steal the wave), #8399 the continuation law (lap table, spawned feet lap-0-equals-table, the fuller wave under the boss-wave exception, the hash bit, a live second lap the autopilot walks), winnable, browser legs
+npm run ddragoncheck -- --mutant     # depth/charge/blade-blind, barrel-ghost, rescue-blind, ally-blind, seat-blind, guardian-deaf, grip-permanent, cadence-mirror, seat-swap, same-phase, street-on, shimmer, chain-frozen, glint-deaf, flair-dead, movie-frozen, skip-deaf, crime-unnamed, curtain-stuck, straggle-gone, knock-flat, bounds-off, glint-flat, strut-frozen, strut-pop, squash-missing, tag-deaf, mix-clash, leather-short, carrier-thrift, escalation-flat, loop-cheap, idle-deaf, no-resume, grey-thin, reseat-blind, seat-deaf, pill-blind, linda-plain, roper-coward, mibobo-flat, twin-volley-blind, twin-fury-dead, roper-dead, whip-dead, table-blind, dynamite-dud, bat-soft, carton-stone, casing-blind, hash-blind, loop-flat must go RED (named)
 CONTRACT_ONLY=double-dragon npm run contractcheck   # window.__game contract leg
 ```
 
@@ -983,3 +1006,19 @@ of nightly 44762398189).
   pins in `ddragoncheck` name the law: drained bank meets CONTINUE, the credit
   re-opens the street, the yard re-opens where you fell, an unspent count runs
   out, and the old key-to-attract law still holds behind it.
+- **CLOSED by #8399 (scout #7294 rotation, 2026-12-17) — the continuation
+  never got harder**: the cabinet's loop law made each lap after the rescue
+  meaner; ours replayed the first pass byte-identical — `loopRun` wrote
+  `gs.cleared` and no rule in the sim ever read it, so lap four walked lap
+  one's pace, lap one's waves and lap one's feet, and a player who cleared the
+  run and kept playing met the same street forever: the run had no rising
+  curve. **STRUCK — built this session (#8399)**: `gs.loop` counts the laps;
+  `loopSpeedMul` (1 + 0.07 per lap, capped +28%) is issued onto every goon's
+  feet at spawn (`e.spd`) and the walk, chase, strafe and retreat read the
+  issued feet — lap 0 is exactly the table, so the first pass and every
+  winnability pin stand untouched; from the second lap on the later waves
+  (index >= 2) walk a body fuller, the boss wave stays ONE named man (#7354's
+  law untouched) and the crowd law caps the swing, not the street; the lap
+  rides `stateHash`. Pinned: the lap table, the spawned feet (lap 0 = table
+  exact), the fuller wave under the boss exception, the hash bit, and a live
+  second lap the autopilot opens and walks; `loop-flat` names the flat lap.

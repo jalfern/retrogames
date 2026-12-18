@@ -427,6 +427,7 @@ export default function Emberwood() {
                 renderInfo: () => rend.renderInfo(),
                 fxStats: () => ({ ...fxCounts }),
                 tailStats: () => rend.tailStats(),
+                drawCue: () => rend.drawCue(), // #8444 the bow draw-charge ring state
                 scarf: () => rend.scarfStats(),
                 // #2440: the leg at emberwoodcheck's hit-tell loop threw here
                 // since #1527 (the hook was added to render.js but never wired

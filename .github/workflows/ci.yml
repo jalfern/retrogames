@@ -197,6 +197,11 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run forgecheck
         if: contains(fromJSON(env.KEYS), 'core')
+      # #8423: the builder hard cap — a 1-minute-cap session must end, release
+      # its claim and say why; sandboxed (fake gh, throwaway git repos, sleep
+      # stand-in), ~90 s, no network.
+      - run: npm run forgecapcheck
+        if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run dailylogcheck
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run shiftreportcheck
@@ -228,6 +233,11 @@ jobs:
       # #7557: forge squads — the fence invariants (planner, stage pickers,
       # claim gate, CLI) proven against fixtures, the wiring pinned. Node-only.
       - run: npm run squadcheck
+        if: contains(fromJSON(env.KEYS), 'core')
+      # #8337: squad saturation — the stopped-moving rule replayed on a fixture
+      # store (flat×3 → saturated, BETTER in the third → not), the surfaces and
+      # the wiring pinned. Node-only.
+      - run: npm run saturationcheck
         if: contains(fromJSON(env.KEYS), 'core')
       - run: npm run sleepwatchcheck
         if: contains(fromJSON(env.KEYS), 'core')

@@ -227,6 +227,30 @@ export const PAXE_VX = 2.2                   // the knight's own is 1.7 — thro
 export const PAXE_VY = -3.2                  // and flatter than a dagger, truer than a cross
 export const PAXE_GRAV = 0.15
 
+// ── THE HOLY WATER ───────────────────────────────────────────────────────────
+// The knight's second prize: a flask of blessed water. ↓+B after the axe's own
+// branch ("steel first, then flame") spends a heart and a charge to lob it —
+// fewer charges than the axe, because the pillar denies the ground. Every
+// break, and the ground's own touch, shatters the glass into a pillar of
+// blessed fire: one point per foe per window, for FLAME_TICKS. One flask in
+// the air, one pillar burning — the keeper's steel answers to no clock.
+export const HW_CHARGES = 2
+export const HW_VX = 2.6                   // faster than the axe's own lob
+export const HW_VY = -2.4                  // and flatter — a skip, not an arc
+export const HW_GRAV = 0.17
+export const FLAME_TICKS = 150             // the pillar burns two and a half seconds
+export const BURN_EVERY = 30               // one toll per foe per burn window
+
+// ── THE ITEM ECONOMY ─────────────────────────────────────────────────────────
+// The keep pays its fallen: every foe that falls in the halls drops a coin,
+// the bonewright drops the ancestral bell, and the Sovereign drops his ring
+// as the veil burns away. Coins and bells are score; the ring is armour —
+// its law lives in hurtPlayer. All drops obey the shared drop law: they fall
+// where the source stood, wait in their room, bank on the walk-over, and
+// CONTINUE sweeps the floor (the worn ring stays, like the morning star).
+export const COIN_SCORE = 100
+export const BELL_SCORE = 1000
+
 // ── Slice 5: THE HOURGLASS ──────────────────────────────────────────────────
 // The original's law: the hourglass slows time. A cracked sconce on the Gate
 // Hall ledge hides the charge; the whip or the dagger breaks it open and the
@@ -282,7 +306,7 @@ export const TIME_CANDLE_XS = [40, 84, 128, 172, 216]  // five gilded candles, f
 // ledger. The clock room pays time and score; the corridor pays ammo — two
 // optional halls, two different temptations. A bonewright walks the corridor
 // (the Gate Hall's own foe, FOES.skel), and no plan enters: the autopilot
-// never breaks the door, so the 3650/5400 ledgers stand (the clock room's
+// never breaks the door, so the 3850/5600 ledgers stand (the clock room's
 // precedent).
 export const BONE_DOOR_X = 22                        // the bone pillar door, Gate Hall's west corner
 export const CORRIDOR_DOOR_X = 24                    // hold left at x <= this (door broken) to enter
@@ -304,14 +328,14 @@ export const FOES = {
         windup: SKEL_WINDUP, throw: SKEL_THROW, cooldown: SKEL_COOLDOWN,
         hurt: SKEL_HURT, dead: SKEL_DEAD, score: 500,
         arc: { vx: AXE_VX, vy: AXE_VY },
-        deadEvent: 'skeldead', halls: false,
+        deadEvent: 'skeldead', halls: false, coinDrop: true,
     },
     knight: {
         hp: KNIGHT_HP, walk: KNIGHT_WALK, range: KNIGHT_RANGE, throwMin: KNIGHT_THROW_MIN,
         windup: KNIGHT_WINDUP, throw: KNIGHT_THROW, cooldown: KNIGHT_COOLDOWN,
         hurt: KNIGHT_HURT, dead: KNIGHT_DEAD, score: KNIGHT_SCORE,
         arcLow: KNIGHT_ARC_LOW, arcHigh: KNIGHT_ARC_HIGH,
-        deadEvent: 'knightdead', halls: true, crossDrop: true, axeDrop: true,
+        deadEvent: 'knightdead', halls: true, crossDrop: true, axeDrop: true, hwDrop: true, coinDrop: true,
     },
 }
 
@@ -356,6 +380,8 @@ export function makeGame() {
             whipLow: false,              // the lash in flight is the low sweep
             whipT: 0, whipDur: 0, whipReach: 0, whipTier: 0,
             ms: 0,                         // the morning star worn — 0 | 1 (iron candle's relic)
+            ring: false,                   // the Sovereign's ring worn — halves the damage taken
+            wound: 0,                      // beats taken since the ring's last payment (0 | 1)
             deadT: 0,
         },
         skeleton: {
@@ -401,11 +427,16 @@ export function makeGame() {
         cross: 0,                        // blessed boomerang charges banked (knight's fall)
         stop: 0,                         // watch charges banked (sconce drop)
         axe: 0,                          // axe charges banked (knight's fall)
+        hw: 0,                           // holy-water charges banked (knight's fall)
         glassdrop: null,                 // { x, y, vy, restY, landed, room } while it exists
         crossdrop: null,                 // { x, y, vy, restY, landed, room } while it exists
         stopdrop: null,                  // { x, y, vy, restY, landed, room } while it exists
         msdrop: null,                    // { x, y, vy, restY, landed, room } — the morning star orb
         axedrop: null,                   // { x, y, vy, restY, landed, room } while it exists
+        hwdrop: null,                    // { x, y, vy, restY, landed, room } while it exists
+        coins: [],                       // [{ x, y, vy, restY, landed, room }] — the fallen's pay
+        bell: null,                      // { x, y, vy, restY, landed, room } — the bonewright's toll
+        ringdrop: null,                  // { x, y, vy, restY, landed, room } — the Sovereign's ring
         slowT: 0,                        // ticks of slowed hall left; 0 = normal time
         stopT: 0,                        // ticks of frozen world left; 0 = normal time
         heart: null,                      // { x, y, vy, restY, landed } while it exists
@@ -413,11 +444,13 @@ export function makeGame() {
         daggers: [],                      // { x, y, vx } — the keeper's thrown steel
         crosses: [],                      // { x, y, vx, dir, x0, t, hitOut, hitBack } — the boomerang
         paxes: [],                        // { x, y, vx, vy, spin } — the axe hurled back
+        bottles: [],                      // { x, y, vx, vy, spin } — the flask lobbed
+        flames: [],                       // { x, t, room } — the holy-water pillar burning
         room: 0,                          // 0 = Gate Hall, 1 = Vigil Hall
         trans: null,                      // { t, to } mid-descent; null otherwise
         events: [],                       // drained by the shell for SFX/paint
         prevA: false, prevB: false, prevUp: false,
-        stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0, thrown: 0, flips: 0, crosses: 0, stops: 0, axes: 0 },
+        stats: { t1: 0, t2: 0, t3: 0, hearts: 0, kills: 0, thrown: 0, flips: 0, crosses: 0, stops: 0, axes: 0, coins: 0, holy: 0 },
         _hitSet: null,
     }
 }
@@ -425,9 +458,19 @@ export function makeGame() {
 function hurtPlayer(gs, src) {
     const p = gs.player
     if (p.inv > 0 || p.state === 'dead') return
-    p.hp--
-    gs.events.push({ t: 'hit', src })
-    if (p.hp <= 0) { killPlayer(gs, src); return }
+    // The ring's law: worn, the first wound of each pair costs no blood — the
+    // blow still lands (knockback, grace, the hurt beat), only the hp does not
+    // move. The second wound spends the promise: the count resets and the hp
+    // goes. Eight hp, sixteen beats — the damage halved (the original's rule).
+    if (p.ring) p.wound++
+    if (p.ring && p.wound < 2) {
+        gs.events.push({ t: 'ringblock', src })
+    } else {
+        if (p.ring) p.wound = 0
+        p.hp--
+        gs.events.push({ t: 'hit', src })
+        if (p.hp <= 0) { killPlayer(gs, src); return }
+    }
     p.state = 'hurt'
     p.stateT = 0
     p.inv = INV_TICKS
@@ -457,6 +500,7 @@ function respawn(gs) {
     p.hp = PLAYER_HP; p.inv = 90
     p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0
     p.low = false; p.whipLow = false
+    p.wound = 0                           // a fresh body: the ring's count starts clean
     // the hall you died in resets its foe — unless the foe is already dead
     // (a kill stands; deadT keeps counting toward the win). The clock room
     // has no foe: its law is the clock, and the clock refills — a fresh
@@ -486,6 +530,8 @@ function respawn(gs) {
     gs.daggers = []
     gs.crosses = []
     gs.paxes = []
+    gs.bottles = []
+    gs.flames = []
     gs.bolts = []
     gs.events.push({ t: 'respawn' })
 }
@@ -608,6 +654,8 @@ export function step(gs, input = {}) {
         stepDaggers(gs)
         stepCrosses(gs)
         stepPaxes(gs)
+        stepBottles(gs)
+        stepFlames(gs)
         return
     }
 
@@ -624,6 +672,8 @@ export function step(gs, input = {}) {
         stepDaggers(gs)
         stepCrosses(gs)
         stepPaxes(gs)
+        stepBottles(gs)
+        stepFlames(gs)
         return
     }
 
@@ -654,6 +704,8 @@ export function step(gs, input = {}) {
         stepDaggers(gs)
         stepCrosses(gs)
         stepPaxes(gs)
+        stepBottles(gs)
+        stepFlames(gs)
         return
     }
 
@@ -732,6 +784,9 @@ export function step(gs, input = {}) {
             // stays the utility hand's.
             if (input.up && gs.stop > 0 && gs.hearts > 0 && gs.stopT === 0) raiseStopwatch(gs)
             else if (input.down && gs.axe > 0 && gs.hearts > 0 && gs.paxes.length === 0) throwAxe(gs)
+            // steel first, then flame: the axe's branch answers before the
+            // water's — and the water needs its own air (one flask, one pillar)
+            else if (input.down && gs.hw > 0 && gs.hearts > 0 && gs.bottles.length === 0 && gs.flames.length === 0) throwHolyWater(gs)
             else if (gs.glass > 0) {
                 gs.glass--
                 gs.slowT = GLASS_TICKS
@@ -959,6 +1014,25 @@ export function step(gs, input = {}) {
         }
     }
 
+    // the flask's drop — holy water falls eighteen px west of where the knight
+    // fell, past the axe on the steel row's far end. It banks when the keeper
+    // stands on it. No score: the water is the prize. HW_CHARGES land in hand
+    // per drop — fewer than the axe's three, because the pillar denies ground.
+    if (gs.hwdrop && !gs.hwdrop.taken) {
+        const d = gs.hwdrop
+        if (!d.landed) {
+            d.vy += 0.2
+            d.y += d.vy
+            if (d.y >= d.restY) { d.y = d.restY; d.landed = true; d.vy = 0 }
+        }
+        if (d.landed && d.room === gs.room && Math.abs(p.x - d.x) < 11 && Math.abs(p.y - d.y) < 24) {
+            d.taken = true
+            gs.hwdrop = null
+            gs.hw += HW_CHARGES
+            gs.events.push({ t: 'hwget' })
+        }
+    }
+
     // the watch's drop — the same promise as the glass: it falls onto the
     // gallery it broke from, waits in its hall, and banks when the keeper
     // stands on it. No score: the watch is the prize (the niche's law).
@@ -996,6 +1070,60 @@ export function step(gs, input = {}) {
             gs.msdrop = null
             p.ms = 1
             gs.events.push({ t: 'msget', x: d.x, y: d.y })
+        }
+    }
+
+    // the coins — the fallen's pay, in the hall they fell in. They wait like
+    // any drop and bank on the walk-over: score, never ammo. No randomness:
+    // the foe's fall is the drop, deterministic as the sim's every beat.
+    for (let i = gs.coins.length - 1; i >= 0; i--) {
+        const d = gs.coins[i]
+        if (!d.landed) {
+            d.vy += 0.2
+            d.y += d.vy
+            if (d.y >= d.restY) { d.y = d.restY; d.landed = true; d.vy = 0 }
+        }
+        if (d.landed && d.room === gs.room && Math.abs(p.x - d.x) < 11 && Math.abs(p.y - d.y) < 24) {
+            gs.coins.splice(i, 1)
+            gs.score += COIN_SCORE
+            gs.stats.coins++
+            gs.events.push({ t: 'coin' })
+        }
+    }
+
+    // the ancestral bell — the bonewright's own toll, worth ten coins. Once
+    // per run; it waits in the corridor like any drop, and banks on the
+    // walk-over. No ammo, no bank: the bell is pure score (the keep's law).
+    if (gs.bell) {
+        const d = gs.bell
+        if (!d.landed) {
+            d.vy += 0.2
+            d.y += d.vy
+            if (d.y >= d.restY) { d.y = d.restY; d.landed = true; d.vy = 0 }
+        }
+        if (d.landed && d.room === gs.room && Math.abs(p.x - d.x) < 11 && Math.abs(p.y - d.y) < 24) {
+            gs.bell = null
+            gs.score += BELL_SCORE
+            gs.events.push({ t: 'bell' })
+        }
+    }
+
+    // the ring — the Sovereign's own, dropped where the veil burned. No
+    // score: the ring is the prize. Worn once found, for the rest of the run
+    // (the morning star's law): its promise halves the damage taken, and the
+    // count resets on every fresh body.
+    if (gs.ringdrop) {
+        const d = gs.ringdrop
+        if (!d.landed) {
+            d.vy += 0.2
+            d.y += d.vy
+            if (d.y >= d.restY) { d.y = d.restY; d.landed = true; d.vy = 0 }
+        }
+        if (d.landed && d.room === gs.room && Math.abs(p.x - d.x) < 11 && Math.abs(p.y - d.y) < 24) {
+            gs.ringdrop = null
+            p.ring = true
+            p.wound = 0
+            gs.events.push({ t: 'ringget', x: d.x, y: d.y })
         }
     }
 
@@ -1046,6 +1174,8 @@ export function step(gs, input = {}) {
     stepDaggers(gs)
     stepCrosses(gs)
     stepPaxes(gs)
+    stepBottles(gs)
+    stepFlames(gs)
 }
 
 function heartRestY(room, x) {
@@ -1140,6 +1270,7 @@ function stepFoe(gs, foe, cfg) {
 // never on a coin-flip: the throne is deterministic, so the proof is too.
 export function hitBoss(gs) {
     const b = gs.boss
+    const p = gs.player
     b.hp--
     b.flash = 8
     gs.events.push({ t: 'hurt' })
@@ -1148,6 +1279,14 @@ export function hitBoss(gs) {
             // the veil burns away; the king rises bare above the throne
             b.state = 'unveil'; b.stateT = 0
             gs.events.push({ t: 'unveil' })
+            // The ring's promise: as the veil burns, the Sovereign's ring
+            // falls at his feet — the throne room's own prize, waiting on the
+            // floor it dropped from. One ring per keeper: none drops while one
+            // is worn or lying; a re-veiled king drops it again only for a
+            // keeper who never found it.
+            if (!gs.ringdrop && !p.ring) {
+                gs.ringdrop = { x: b.x, y: b.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 2 }
+            }
         } else {
             b.state = 'dead'; b.stateT = 0; b.deadT = 0
             gs.events.push({ t: 'bosscrumble' })
@@ -1681,6 +1820,174 @@ function stepPaxes(gs) {
     gs.paxes = keep
 }
 
+// ↓+B with holy water in hand: one heart and one charge become one lobbed
+// flask — the knight's second prize, flatter and faster than the axe's own
+// arc. The body locks the throw pose exactly as the dagger's does; the flask
+// keeps its spawn-time flight whatever the keeper does next. Walls take it
+// silently; scenery and foes answer under the dagger's law; the Sovereign
+// answers like the axe (the crown pays, the body rings) — and every break,
+// and the ground's own touch, shatters the glass into a pillar of blessed
+// fire. No hallHold/stopHold gate: the keeper's steel answers to no clock.
+function throwHolyWater(gs) {
+    const p = gs.player
+    gs.hearts--
+    gs.hw--
+    gs.stats.holy++
+    p.state = 'throw'
+    p.stateT = 0
+    p.vx = 0
+    gs.bottles.push({ x: p.x + p.facing * 8, y: p.y - 26, vx: p.facing * HW_VX, vy: HW_VY, spin: 0 })
+    gs.events.push({ t: 'hw' })
+}
+
+// The glass breaks and the water kindles: a pillar of blessed fire rises where
+// the flask fell, burning one point per foe per window for FLAME_TICKS. The
+// clang law holds over fire — the pillar never burns the Sovereign.
+function shatterFlask(gs, x, y) {
+    gs.flames.push({ x, t: FLAME_TICKS, room: gs.room })
+    gs.events.push({ t: 'shatter', x, y })
+}
+
+function stepBottles(gs) {
+    // the keeper's flask: a flat, fast arc with spin. Walls take it silently;
+    // scenery and foes answer under the dagger's law; the boss answers like the
+    // axe. Every break, and the ground's touch, shatters it into the pillar.
+    // It never slows for the glass and never holds for the watch.
+    const c = gs.room === 0 ? gs.candle : gs.room === 1 ? gs.ironCandle : null
+    const n = gs.room === 0 ? gs.niche : null
+    const foe = gs.room === 0 ? gs.skeleton : gs.room === 1 ? gs.knight : null
+    const cfg = gs.room === 0 ? FOES.skel : FOES.knight
+    const keep = []
+    for (const b of gs.bottles) {
+        b.x += b.vx
+        b.y += b.vy
+        b.vy += HW_GRAV
+        b.spin += 0.3
+        if (b.x < WALL_L - 6 || b.x > WALL_R + 6) continue
+        if (c && c.alive && overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3, c.x - 7, c.x + 7, c.y - 7, c.y + 7)) {
+            breakCandle(gs, c)
+            shatterFlask(gs, b.x, b.y)
+            continue
+        }
+        if (n && n.alive && overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3, n.x - 8, n.x + 8, n.y - 8, n.y + 8)) {
+            breakNiche(gs)
+            shatterFlask(gs, b.x, b.y)
+            continue
+        }
+        // the bone door and the gilded block answer the flask too (the dagger's law)
+        if (gs.room === 0 && gs.boneDoor.alive &&
+            overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3, BONE_DOOR_X - 8, BONE_DOOR_X + 8, GROUND_Y - 40, GROUND_Y)) {
+            breakBoneDoor(gs)
+            shatterFlask(gs, b.x, b.y)
+            continue
+        }
+        if (gs.room === 1 && gs.clockBlock.alive &&
+            overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3, gs.clockBlock.x - 8, gs.clockBlock.x + 8, gs.clockBlock.y - 8, gs.clockBlock.y + 8)) {
+            breakClockBlock(gs)
+            shatterFlask(gs, b.x, b.y)
+            continue
+        }
+        if (gs.room === 1 && gs.stopNiche.alive &&
+            overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3, gs.stopNiche.x - 8, gs.stopNiche.x + 8, gs.stopNiche.y - 8, gs.stopNiche.y + 8)) {
+            breakStopNiche(gs)
+            shatterFlask(gs, b.x, b.y)
+            continue
+        }
+        // the clock room: the flask breaks the gilded candles too — spent on them
+        if (gs.room === 3) {
+            let spent = false
+            for (const tc of gs.clock.candles) {
+                if (tc.alive && overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3, tc.x - 7, tc.x + 7, tc.y - 7, tc.y + 7)) {
+                    breakTimeCandle(gs, tc)
+                    shatterFlask(gs, b.x, b.y)
+                    spent = true
+                    break
+                }
+            }
+            if (spent) continue
+            keep.push(b)
+            continue
+        }
+        if (gs.room === 2) {
+            // the same law as the axe: the bare crown pays, the robed body
+            // rings. A flask spent on steel is a flask gone — and the pillar it
+            // kindles never burns the Sovereign (the clang law holds over fire).
+            const bo = gs.boss
+            if (bo.hp > 0 && bo.state !== 'dead' && bo.state !== 'vanish' && bo.state !== 'unveil') {
+                const crown = overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3, bo.x - 8, bo.x + 8, bo.y - 38, bo.y - 28)
+                const body = overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3, bo.x - 8, bo.x + 8, bo.y - 28, bo.y)
+                if (crown && BOSS_EXPOSED.has(bo.state)) {
+                    hitBoss(gs)
+                    shatterFlask(gs, b.x, b.y)
+                    continue
+                }
+                if (body) {
+                    gs.events.push({ t: 'clang' })
+                    shatterFlask(gs, b.x, b.y)
+                    continue
+                }
+            }
+            keep.push(b)
+            continue
+        }
+        if (gs.room === 4) {
+            // the corridor: the flask breaks the bone pillars (spent on them)
+            // and the bonewright takes the hit — one point, the same toll
+            let spent = false
+            for (let i = 0; i < gs.corridor.pillars.length; i++) {
+                if (gs.corridor.pillars[i] && overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3,
+                    CORRIDOR_PILLAR_XS[i] - 8, CORRIDOR_PILLAR_XS[i] + 8, GROUND_Y - 40, GROUND_Y)) {
+                    breakCorridorPillar(gs, i)
+                    shatterFlask(gs, b.x, b.y)
+                    spent = true
+                    break
+                }
+            }
+            if (spent) continue
+            const foe4 = gs.corridorFoe
+            if (foe4.hp > 0 && foe4.state !== 'dead' &&
+                overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3, foe4.x - 8, foe4.x + 8, foe4.y - 28, foe4.y)) {
+                hitFoe(gs, foe4, FOES.skel, b.vx > 0 ? 1 : -1)
+                shatterFlask(gs, b.x, b.y)
+                continue
+            }
+            keep.push(b)
+            continue
+        }
+        if (foe.hp > 0 && foe.state !== 'dead' &&
+            overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
+            hitFoe(gs, foe, cfg, b.vx > 0 ? 1 : -1)
+            shatterFlask(gs, b.x, b.y)
+            continue
+        }
+        // the ground takes the flask: the glass breaks where it falls
+        if (b.y >= GROUND_Y - 2) { shatterFlask(gs, b.x, GROUND_Y - 2); continue }
+        keep.push(b)
+    }
+    gs.bottles = keep
+}
+
+function stepFlames(gs) {
+    // the pillar burns: one point per foe per window (BURN_EVERY ticks) in its
+    // column, for FLAME_TICKS — then the water is spent and the stone is dry.
+    // The pillar waits in its own hall: a flame only burns the foe of the room
+    // it kindled in (the drops' law — nothing crosses halls unasked).
+    // The clang law holds over fire: the Sovereign never burns, and the
+    // corridor's pillars are stone, not kindling.
+    const foe = gs.room === 0 ? gs.skeleton : gs.room === 1 ? gs.knight : gs.room === 4 ? gs.corridorFoe : null
+    const cfg = gs.room === 1 ? FOES.knight : FOES.skel
+    const keep = []
+    for (const fl of gs.flames) {
+        fl.t--
+        if (fl.room === gs.room && fl.t % BURN_EVERY === 0 && foe && foe.hp > 0 && foe.state !== 'dead' &&
+            overlaps(fl.x - 6, fl.x + 6, GROUND_Y - 32, GROUND_Y, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
+            hitFoe(gs, foe, cfg, foe.x >= fl.x ? 1 : -1)
+        }
+        if (fl.t > 0) keep.push(fl)
+    }
+    gs.flames = keep
+}
+
 // One point of damage, from whip or dagger alike — the knockback is the
 // striker's direction, the toll the same.
 function hitFoe(gs, foe, cfg, dir) {
@@ -1706,6 +2013,26 @@ function hitFoe(gs, foe, cfg, dir) {
         // stack. Same floor law, same hall promise.
         if (cfg.axeDrop) {
             gs.axedrop = { x: foe.x - 9, y: foe.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 1 }
+        }
+        // and the flask rides the same fall: holy water drops eighteen px west —
+        // the steel row's far end (flask -18, axe -9, cross 0, coin +9) so no
+        // two prizes stack. Same floor law, same hall promise.
+        if (cfg.hwDrop) {
+            gs.hwdrop = { x: foe.x - 18, y: foe.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 1 }
+        }
+        // The keep pays its fallen: the coin drops east of the knight's steel
+        // (the axe lies west, the cross where he fell) so no two prizes stack.
+        // The corridor's bonewright pays a greater toll — the ancestral bell,
+        // once per run, in place of a coin.
+        if (cfg.coinDrop) {
+            if (gs.room === 4) {
+                if (!gs.bell) {
+                    gs.bell = { x: foe.x, y: foe.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 4 }
+                }
+            } else {
+                const cx = foe.x + (cfg.axeDrop ? 9 : 0)
+                gs.coins.push({ x: cx, y: foe.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: gs.room })
+            }
         }
     }
 }
@@ -1827,6 +2154,7 @@ export function continueRun(gs) {
     p.facing = 1; p.hp = PLAYER_HP; p.inv = 90
     p.state = 'idle'; p.stateT = 0; p.charge = 0; p.whipT = 0; p.deadT = 0
     p.low = false; p.whipLow = false
+    p.wound = 0                           // a fresh body: the ring's count starts clean
     if (gs.room === 2) {
         if (gs.boss.state !== 'dead') resetBoss(gs)
     } else if (gs.room === 3) {
@@ -1852,17 +2180,29 @@ export function continueRun(gs) {
     gs.daggers = []
     gs.crosses = []
     gs.paxes = []
+    gs.bottles = []
+    gs.flames = []
     gs.bolts = []
     gs.heart = null
     // a glass lying where you fell is gone; the charge you banked is yours.
     // The cross keeps its law: the drop on the floor is gone, the banked
     // charges (gs.cross) carry on. The watch keeps its law too — and a freeze
     // running at the end does not survive the run's reset. The axe keeps its
-    // law as well: the drop is gone, the banked axe (gs.axe) carries on.
+    // law as well: the drop is gone, the banked axe (gs.axe) carries on. The
+    // holy water keeps its law too: the drop is gone, the banked flask (gs.hw)
+    // carries on.
     gs.glassdrop = null
     gs.crossdrop = null
     gs.stopdrop = null
     gs.axedrop = null
+    gs.hwdrop = null
+    // the economy obeys the same drop law: the coins, the bell and the ring
+    // lying where you fell are gone with the death. The worn ring breaks the
+    // law like the morning star — p.ring is never reset, and a re-veiled king
+    // drops it again only for a keeper who never found it.
+    gs.coins = []
+    gs.bell = null
+    gs.ringdrop = null
     // the morning star breaks the drop law, on purpose: the candles stay
     // broken for the run, so a star left on the gallery must not vanish with
     // the death — it waits where it landed, and p.ms is never reset either.
@@ -1909,9 +2249,20 @@ export function stateHash(gs) {
     put(gs.axe)
     put(gs.axedrop ? (gs.axedrop.x + (gs.axedrop.landed ? 1000 : 0)) : -1)
     put(gs.axedrop ? gs.axedrop.y : -1)
+    put(gs.hw)
+    put(gs.hwdrop ? (gs.hwdrop.x + (gs.hwdrop.landed ? 1000 : 0)) : -1)
+    put(gs.hwdrop ? gs.hwdrop.y : -1)
     put(p.ms)
     put(gs.msdrop ? (gs.msdrop.x + (gs.msdrop.landed ? 1000 : 0)) : -1)
     put(gs.msdrop ? gs.msdrop.y : -1)
+    put(p.ring ? 1 : 0)
+    put(p.wound)
+    put(gs.bell ? (gs.bell.x + (gs.bell.landed ? 1000 : 0)) : -1)
+    put(gs.bell ? gs.bell.y : -1)
+    put(gs.ringdrop ? (gs.ringdrop.x + (gs.ringdrop.landed ? 1000 : 0)) : -1)
+    put(gs.ringdrop ? gs.ringdrop.y : -1)
+    put(gs.coins.length)
+    for (const c of gs.coins) { put(c.x); put(c.y) }
     put(gs.stopT)
     put(gs.stopNiche.alive ? 1 : 0)
     put(gs.axes.length)
@@ -1922,12 +2273,16 @@ export function stateHash(gs) {
     for (const c of gs.crosses) { put(c.x); put(c.y); put(c.vx); put(c.t); put(c.hitOut ? 1 : 0); put(c.hitBack ? 1 : 0) }
     put(gs.paxes.length)
     for (const ax of gs.paxes) { put(ax.x); put(ax.y); put(ax.vy) }
+    put(gs.bottles.length)
+    for (const b of gs.bottles) { put(b.x); put(b.y); put(b.vy) }
+    put(gs.flames.length)
+    for (const fl of gs.flames) { put(fl.x); put(fl.t); put(fl.room) }
     put(gs.bolts.length)
     for (const bo of gs.bolts) { put(bo.x); put(bo.y) }
     put(gs.halls ? gs.halls.tick : -1)
     put(gs.clockBlock.alive ? 1 : 0)
     put(gs.clock.done ? 1 : 0); put(gs.clock.left); put(gs.clock.broken)
     for (const tc of gs.clock.candles) put(tc.alive ? 1 : 0)
-    put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown); put(gs.stats.flips); put(gs.stats.crosses); put(gs.stats.stops); put(gs.stats.axes)
+    put(gs.stats.t1); put(gs.stats.t2); put(gs.stats.t3); put(gs.stats.hearts); put(gs.stats.kills); put(gs.stats.thrown); put(gs.stats.flips); put(gs.stats.crosses); put(gs.stats.stops); put(gs.stats.axes); put(gs.stats.coins); put(gs.stats.holy)
     return h >>> 0
 }

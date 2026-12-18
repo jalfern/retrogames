@@ -1191,9 +1191,39 @@ const BUILDERS = {
     const ax = Math.sin(bear) * 11, az = Math.cos(bear) * 11 - 16
     for (const s of [-1.4, 1.4]) mesh(new THREE.BoxGeometry(0.8, 3.4, 0.8), mat(TX.grey), ax + s, 1.7, az, g)
     mesh(new THREE.BoxGeometry(3.8, 0.7, 0.9), mat(TX.grey), ax, 3.7, az, g).userData.spot = 'toSelSound'
-    for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(1.6, 0.18, 1), mat(TX.stoneD), ax - Math.sin(bear) * i * 1.2, 0.09 + i * 0.02, az - Math.cos(bear) * i * 1.2, g).userData.spot = 'toSelSound'
+    for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(1.6, 0.18, 1), mat(TX.stoneD), ax - Math.sin(bear) * i * 1.2, 0.4 + i * 0.02, az - Math.cos(bear) * i * 1.2, g).userData.spot = 'toSelSound'
     boulder(g, TX.selen, -18, 1.2, 10, 2.4, 0.6); boulder(g, TX.selen, 17, 0.9, 12, 1.8, 1.4); boulder(g, TX.selen, -13, 0.7, 22, 1.3, 0.3)
-    tuft(g, 6, 0.06, 14, 1.4, 0x2f6a44); tuft(g, -7, 0.06, 18, 1.2, 0x2f6a44)
+    tuft(g, 6, 0.6, 14, 1.4, 0x2f6a44); tuft(g, -7, 0.6, 18, 1.2, 0x2f6a44)
+    // #8215 bullet 3 — the landing wears its terrace: a carved stone pad
+    // riding above the chop (the flat bed sat at the waterline, so the sea
+    // hid under the rings and nothing read as dressed ground), surf lapping
+    // its rim, the sphere seated in a dial instead of floating, and moss,
+    // tufts and ferns so the dusk-lit place breathes. Display only: every
+    // addition is noPick, no gameplay, no terrain law touched.
+    const terr = mesh(new THREE.CylinderGeometry(26, 27.5, 0.7, 48), mat(TX.stoneD), 0, 0, 0, g)
+    terr.userData.noPick = true
+    const dial = mesh(new THREE.CylinderGeometry(1.5, 1.8, 0.45, 24), mat(TX.grey), 0, 0.25, -3, g)
+    dial.userData.noPick = true
+    for (let k = 0; k < 5; k++) { const a = k * 1.256 + 0.4; boulder(g, TX.selen, Math.sin(a) * 2.2, 0.42, Math.cos(a) * 2.2 - 3, 0.3 + (k % 3) * 0.1, a) }
+    for (let k = 0; k < 26; k++) {
+      const a = k * 0.2419, r = 26.6 + (k % 3) * 0.5
+      const f = mesh(new THREE.IcosahedronGeometry(0.3 + (k % 4) * 0.08, 0), new THREE.MeshStandardMaterial({ color: 0xbfe8cf, roughness: 0.9 }), Math.sin(a) * r, 0.42, Math.cos(a) * r, g)
+      f.scale.y = 0.4; f.userData.noPick = true
+    }
+    for (const [mx, mz, mr] of [[2.5, -6.5, 1.1], [-3.2, -0.5, 0.9], [6.5, -0.5, 1.3], [-7.5, -9, 1.0], [0.5, 4.5, 1.4], [-5, 8, 1.1]]) {
+      const m = mesh(new THREE.CircleGeometry(mr, 12), new THREE.MeshStandardMaterial({ color: 0x1d4630, roughness: 1 }), mx, 0.62, mz, g)
+      m.rotation.x = -Math.PI / 2; m.userData.noPick = true
+    }
+    for (const [tx, tz, ts, tt] of [[5, -10, 1.6, 0x2f6a44], [-6, -8, 1.3, 0x35704a], [9.5, 2, 1.8, 0x2f6a44], [-10.5, 3, 1.4, 0x35704a], [3, 8.5, 1.5, 0x2f6a44], [-4, 12, 1.2, 0x35704a], [12.5, -6, 1.3, 0x2f6a44], [-13.5, -4, 1.5, 0x35704a], [7.5, -16, 1.2, 0x2f6a44], [-8.5, -14.5, 1.4, 0x35704a]]) tuft(g, tx, 0.6, tz, ts, tt)
+    const fern = (fx, fz, s) => {
+      for (let k = 0; k < 5; k++) {
+        const a = k * 1.2566
+        const bl = mesh(new THREE.ConeGeometry(0.05 * s, 1.1 * s, 4), new THREE.MeshStandardMaterial({ color: 0x2a5c3a, roughness: 1 }), fx + Math.sin(a) * 0.18 * s, 0.6 + 0.5 * s, fz + Math.cos(a) * 0.18 * s, g)
+        bl.rotation.set(Math.cos(a) * 0.5, 0, Math.sin(a) * -0.5)
+        bl.userData.noPick = true
+      }
+    }
+    fern(4.5, -6.5, 1.4); fern(-5.5, -5, 1.1); fern(8, 6, 1.3); fern(-9, 0.5, 1.2)
   },
   selSound(g) {
     // camera at [0,1.7,-46], facing +z: the stone field recedes toward a
@@ -1222,7 +1252,22 @@ const BUILDERS = {
     const slab = mesh(new THREE.BoxGeometry(4.2, 6.4, 0.8), mat(TX.stoneD), 0, 3.2, -27.4, g)
     slab.userData.spot = 'toSelThrone'; slab.userData.mech = 'selPathSlab'
     boulder(g, TX.grey, -6.8, 0.5, -31, 1.1, 0.5); boulder(g, TX.selen, 7.2, 0.6, -30, 1.4, 1.1); boulder(g, TX.grey, 5.4, 0.4, -38, 0.9, 0.2)
-    tuft(g, -5.6, 0.04, -36, 1.1, 0x2f6a44); tuft(g, 6.2, 0.04, -41, 1.3, 0x2f6a44)
+    tuft(g, -5.6, 0.12, -36, 1.1, 0x2f6a44); tuft(g, 6.2, 0.12, -41, 1.3, 0x2f6a44)
+    // #8215 bullet 3 — the causeway wears its bed: the six singing stones
+    // stood at the waterline on bare flats, so the swell hid their feet and
+    // the corridor read as stones floating on nothing. A low stone islet now
+    // seats them above the chop, breakers ring its rim, and wind tufts comb
+    // between the stones and the gate. Display only: noPick throughout, the
+    // stones, hotspots and mechs untouched, terrain law untouched.
+    const bed = mesh(new THREE.CylinderGeometry(3.6, 4.2, 0.32, 28), mat(TX.stoneD), 0.5, 0, -34.6, g)
+    bed.scale.z = 2.2; bed.userData.noPick = true
+    for (let k = 0; k < 16; k++) {
+      const a = k * 0.3927
+      const f = mesh(new THREE.IcosahedronGeometry(0.3 + (k % 3) * 0.1, 0), new THREE.MeshStandardMaterial({ color: 0xbfe8cf, roughness: 0.9 }), 0.5 + Math.sin(a) * 3.9, 0.06, -34.6 + Math.cos(a) * 8.2, g)
+      f.scale.y = 0.4; f.userData.noPick = true
+    }
+    boulder(g, TX.stoneD, -2.4, 0.2, -40.5, 0.5, 0.9); boulder(g, TX.stoneD, 3.2, 0.2, -32.4, 0.45, 2.1); boulder(g, TX.grey, -2.9, 0.18, -30.6, 0.4, 1.4)
+    tuft(g, -2.0, 0.16, -39.2, 1.0, 0x35704a); tuft(g, 3.0, 0.16, -31.2, 0.9, 0x2f6a44); tuft(g, -2.8, 0.16, -33.4, 0.8, 0x35704a)
   },
   selThrone(g) {
     // camera at [0,1.5,-2]: a roofed chamber open to the night through a

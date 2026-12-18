@@ -421,26 +421,50 @@ const SpyHunterGame = () => {
                 const wy = (i * 40 + scr * 1.15) % (H + 20) - 10
                 ctx.fillRect(ROAD_R + 14 + (i % 3) * 10, wy, 8, 2)
             }
-            // road: base asphalt + three lane-tone steps (the lane the
-            // dashes divide into), reading as separate asphalt plates
+            // road: one asphalt family in three lanes — the tints step by two
+            // values only, so the surface reads as one poured road divided by
+            // wear, not three mismatched patches. Shoulders get a darker apron
+            // and rumble curbs on BOTH banks, so the road edge reads on the
+            // grass side too.
             ctx.fillStyle = '#6b6b74'
             ctx.fillRect(ROAD_L, 0, ROAD_R - ROAD_L, H)
-            ctx.fillStyle = '#67676f'
-            ctx.fillRect(ROAD_L + 1, 0, 55, H)
-            ctx.fillStyle = '#71717c'
-            ctx.fillRect(ROAD_L + 58, 0, 55, H)
-            ctx.fillStyle = '#62626b'
-            ctx.fillRect(ROAD_L + 115, 0, 56, H)
+            ctx.fillStyle = '#5e5e68'
+            ctx.fillRect(ROAD_L, 0, 3, H)
+            ctx.fillRect(ROAD_R - 3, 0, 3, H)
+            ctx.fillStyle = '#6e6e78'
+            ctx.fillRect(ROAD_L + 3, 0, 54, H)
+            ctx.fillStyle = '#6a6a74'
+            ctx.fillRect(ROAD_L + 58, 0, 56, H)
+            ctx.fillStyle = '#676771'
+            ctx.fillRect(ROAD_L + 115, 0, 54, H)
+            // dithered grain: light + dark hash passes at 2px pitch give the
+            // asphalt tooth instead of flat fill (scrolls with the world)
+            ctx.fillStyle = '#76767f'
+            for (let y = 0; y < H; y += 2) {
+                for (let x = ROAD_L + 3; x < ROAD_R - 3; x += 2) {
+                    if (texHash(x, y + 31) < 0.13) ctx.fillRect(x, (y + scr) % H, 1, 1)
+                }
+            }
+            ctx.fillStyle = '#60606a'
+            for (let y = 1; y < H; y += 2) {
+                for (let x = ROAD_L + 4; x < ROAD_R - 3; x += 2) {
+                    if (texHash(x + 13, y + 55) < 0.11) ctx.fillRect(x, (y + scr) % H, 1, 1)
+                }
+            }
+            // edge lines + rumble curbs on both banks
             ctx.fillStyle = '#e8e8e8'
             ctx.fillRect(ROAD_L - 3, 0, 3, H); ctx.fillRect(ROAD_R, 0, 3, H)
+            ctx.fillStyle = '#c33'
+            for (let y = -20; y < H + 20; y += 16) {
+                const ly = (y + scr) % (H + 20)
+                ctx.fillRect(ROAD_L - 6, ly, 3, 8)
+                ctx.fillRect(ROAD_R + 3, ly, 3, 8)
+            }
             ctx.fillStyle = '#d8d8b0'
             for (let y = -20; y < H + 20; y += 24) {
                 const ly = (y + scr % 24)
                 ctx.fillRect(ROAD_L + 57, ly, 2, 10); ctx.fillRect(ROAD_L + 114, ly, 2, 10)
             }
-            // rumble stripes right of road (the shoulder you must not keep)
-            ctx.fillStyle = '#c33'
-            for (let y = -20; y < H + 20; y += 16) ctx.fillRect(ROAD_R + 3, (y + scr) % (H + 20), 3, 8)
             // === texture pass (gap #1): deterministic speckle + tonal steps —
             // grass, road and river all get a 2-3 tone treatment instead of flat fills.
             // rect ink is integer-only, matching the 1:1 pixel contract.
@@ -456,39 +480,51 @@ const SpyHunterGame = () => {
                     if (texHash(x + 97, y) < 0.3) ctx.fillRect(x, (y + scr) % H, 1, 1)
                 }
             }
-            // per-lane tire-wear bands: the two dark tracks a car leaves in
-            // every lane — dashed so they scroll with the world, not a static
-            // stripe
-            ctx.fillStyle = '#54545e'
-            for (const lc of [ROAD_L + 28, ROAD_L + 86, ROAD_L + 146]) {
-                for (let y = -24; y < H + 24; y += 24) {
-                    const ly = (y + scr) % (H + 24) - 12
-                    for (const off of [-12, 12]) {
-                        if (texHash(lc + off, Math.floor(y)) < 0.8)
-                            ctx.fillRect(lc + off - 1, ly, 2, 10)
+            // slab joints: horizontal seams that stop short of the lane dashes
+            // (staggered by hash) with a vertical joint tick each — poured
+            // slabs, not scanlines
+            ctx.fillStyle = '#5a5a64'
+            for (let y = -20; y < H + 20; y += 44) {
+                const ly = (y + scr) % (H + 20) - 10
+                const a = ROAD_L + 6 + Math.floor(texHash(5, Math.floor(y)) * 24)
+                const b = ROAD_L + 88 + Math.floor(texHash(9, Math.floor(y)) * 20)
+                const c = ROAD_L + 118 + Math.floor(texHash(15, Math.floor(y)) * 16)
+                ctx.fillRect(a, ly, 82 - a, 1)
+                ctx.fillRect(b, ly, 139 - b, 1)
+                ctx.fillRect(c, ly, 194 - c, 1)
+                ctx.fillRect(b, ly + 1, 1, 4)
+                ctx.fillRect(c, ly - 3, 1, 3)
+            }
+            // wheel polish: two continuous dashed tracks per lane a shade
+            // darker, each with a 1px lighter shoulder — the polished bands
+            // cars leave, not random ticks
+            for (const lc of [ROAD_L + 30, ROAD_L + 86, ROAD_L + 143]) {
+                for (const off of [-11, 11]) {
+                    const tx = lc + off
+                    for (let y = -24; y < H + 24; y += 24) {
+                        const ly = (y + scr) % (H + 24) - 12
+                        ctx.fillStyle = '#61616b'
+                        ctx.fillRect(tx, ly, 2, 12)
+                        ctx.fillStyle = '#71717b'
+                        ctx.fillRect(tx - 1, ly, 1, 12)
+                        ctx.fillRect(tx + 2, ly, 1, 12)
                     }
                 }
             }
-            // horizontal seams: 1px darker slabs across each lane interior
-            ctx.fillStyle = '#50505a'
-            for (let y = -20; y < H + 20; y += 47) {
-                const ly = (y + scr) % (H + 20) - 10
-                for (const [lx, lw] of [[ROAD_L + 2, 54], [ROAD_L + 59, 54], [ROAD_L + 116, 55]]) {
-                    if (texHash(lx, Math.floor(y)) < 0.6) ctx.fillRect(lx, ly, lw, 1)
-                }
-            }
-            // deterministic motes: warm light/dark speckle on the asphalt
-            ctx.fillStyle = '#7a7a84'
-            for (let y = 0; y < H; y += 3) {
-                for (let x = ROAD_L + 1; x < ROAD_R - 1; x += 4) {
-                    if (texHash(x, y + 31) < 0.08) ctx.fillRect(x, (y + scr) % H, 1, 1)
-                }
-            }
-            ctx.fillStyle = '#565660'
-            for (let y = 2; y < H; y += 3) {
-                for (let x = ROAD_L + 2; x < ROAD_R - 1; x += 4) {
-                    if (texHash(x + 13, y + 55) < 0.07) ctx.fillRect(x, (y + scr) % H, 1, 1)
-                }
+            // repair patches: darker resurfaced rects with a 1px rim, hashed
+            // onto the road and scrolling with it
+            for (let i = 0; i < 4; i++) {
+                const pw = 10 + Math.floor(texHash(i + 3, 55) * 12)
+                const ph = 6 + Math.floor(texHash(i + 29, 13) * 7)
+                const px = ROAD_L + 8 + Math.floor(texHash(i + 41, 7) * (ROAD_R - ROAD_L - 16 - pw))
+                const wy = (Math.floor(texHash(i + 17, 91) * H) + scr) % (H + 16) - 8
+                ctx.fillStyle = '#63636d'
+                ctx.fillRect(px, wy, pw, ph)
+                ctx.fillStyle = '#575761'
+                ctx.fillRect(px, wy, pw, 1)
+                ctx.fillRect(px, wy + ph - 1, pw, 1)
+                ctx.fillRect(px, wy, 1, ph)
+                ctx.fillRect(px + pw - 1, wy, 1, ph)
             }
             // river: deterministic ripple rows — 2px light dashes + 1px dark seam
             for (let y = 0; y < H; y += 5) {

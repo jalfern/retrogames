@@ -40,6 +40,26 @@ export const MUSIC = {
         lead: [57, 0, 60, 0, 63, 0, 60, 63, 65, 0, 63, 60, 57, 0, 55, 52],
         bass: [45, 0, 0, 0, 45, 0, 0, 0, 43, 0, 0, 0, 41, 0, 0, 0],
     },
+    // WHIP & CANDLE (#8127 stage 7): the Sovereign's throne room — the keep's
+    // own heavy bed. A minor under the curse's tritone (E♭ against the A),
+    // step 0.22 — slower than the halls' 0.16, the arena drags — with the bass
+    // pumping a heartbeat every half-bar and dipping to the curse's G♯ on the
+    // third beat. The original changed music per area; this is the throne's.
+    throne: {
+        step: 0.22,
+        lead: [57, 0, 60, 0, 51, 0, 52, 0, 53, 0, 55, 0, 57, 0, 0, 0],
+        bass: [33, 0, 33, 0, 32, 0, 33, 0, 29, 0, 31, 0, 33, 0, 0, 0],
+    },
+    // WHIP & CANDLE (#8127 stage 7): the clock room — time burning. E minor,
+    // a different key from every hall the way the original's clock tower was
+    // its own area; step 0.12, urgent but gapped so the room's own tick-tock
+    // escapement still speaks on top. An E-pedal hammer with a D swing: the
+    // cell never resolves, because the clock never does.
+    clocktower: {
+        step: 0.12,
+        lead: [64, 0, 64, 0, 67, 0, 64, 0, 62, 0, 62, 0, 64, 0, 67, 0],
+        bass: [40, 0, 40, 0, 40, 0, 40, 0, 38, 0, 38, 0, 40, 0, 40, 0],
+    },
     // IRONKEEP: slow Phrygian drone for the torch-lit halls. Long gaps on purpose —
     // a busy loop fights the gunfire, and the silences are what read as "dungeon".
     keep: {
@@ -265,6 +285,187 @@ export const MUSIC = {
         perc: [
             1, 2, 2, 1, 1, 2, 2, 1, 1, 2, 2, 1, 1, 2, 2, 2,
             1, 2, 2, 1, 1, 2, 2, 1, 1, 2, 2, 1, 1, 2, 1, 2,
+        ],
+    },
+    // #8431: the full score — every court between the dungeon and the throne
+    // wears its own bed, composed in the same Hijaz mode (D Eb F# G A Bb C#)
+    // and the same darbuka vocabulary (1=dum 2=tek). The dungeon drip keeps
+    // the night court (the run's home voice) and the throne room keeps the
+    // throne; these ten sit between, each answering the court it runs under:
+    // the terrace's air, the post's march, the glass's shimmer, the walk's
+    // tiptoe, the span's fragile leaps, the lair's dread before the chase,
+    // the mouse's scurry, the chomper's pacing, the gallery's paired taps,
+    // the no-escape press. `music.js` seats them by court; the standing laws
+    // (silence on the cards, the vizier, the chase) still outrank every bed.
+    // "THE MOON TERRACE" — airy and high, wide rests: the terrace at night.
+    popMoon: {
+        step: 0.21,
+        lead: [
+            74, 0, 78, 0, 81, 0, 0, 79, 78, 0, 74, 0, 0, 0, 73, 0,
+            74, 0, 78, 0, 81, 0, 0, 82, 81, 0, 78, 0, 74, 0, 0, 0,
+        ],
+        bass: [
+            38, 0, 0, 0, 45, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 0,
+            38, 0, 0, 0, 45, 0, 0, 0, 46, 0, 0, 0, 38, 0, 0, 0,
+        ],
+        perc: [
+            1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+            1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0,
+        ],
+    },
+    // "THE GUARD POST" — a march: steady dum-tek, the lead's repeated call
+    // and answer, the bass alternating root and fifth like changing posts.
+    popGuard: {
+        step: 0.17,
+        lead: [
+            62, 0, 62, 0, 67, 0, 66, 0, 62, 0, 62, 0, 67, 0, 69, 0,
+            66, 0, 67, 0, 62, 0, 0, 0, 57, 0, 62, 0, 66, 0, 62, 0,
+        ],
+        bass: [
+            38, 0, 45, 0, 38, 0, 45, 0, 38, 0, 45, 0, 38, 0, 45, 0,
+            43, 0, 50, 0, 43, 0, 50, 0, 38, 0, 45, 0, 38, 0, 45, 0,
+        ],
+        perc: [
+            1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0,
+            1, 0, 2, 0, 1, 0, 2, 0, 1, 2, 1, 2, 1, 0, 1, 0,
+        ],
+    },
+    // "THE HALL OF GLASS" — crystalline arpeggios over a sparse pedal: the
+    // mirrors' shimmer, tek ticks like struck glass, resolving to a dum.
+    popGlass: {
+        step: 0.18,
+        lead: [
+            74, 78, 81, 85, 81, 78, 74, 78, 73, 78, 81, 85, 81, 78, 73, 78,
+            74, 78, 81, 85, 81, 78, 74, 78, 82, 0, 81, 0, 78, 0, 74, 0,
+        ],
+        bass: [
+            38, 0, 0, 45, 0, 0, 38, 0, 0, 45, 0, 0, 38, 0, 0, 0,
+            38, 0, 0, 45, 0, 0, 38, 0, 0, 0, 46, 0, 0, 0, 38, 0,
+        ],
+        perc: [
+            0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0,
+            0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 1, 0,
+        ],
+    },
+    // "THE SPIKE WALK" — staccato tiptoe: short notes drowned in rests, the
+    // Eb rubbing the D (the mode's own unease), footsteps counted in the dark.
+    popSpike: {
+        step: 0.20,
+        lead: [
+            62, 0, 0, 63, 0, 0, 62, 0, 0, 0, 57, 0, 0, 62, 0, 0,
+            63, 0, 0, 62, 0, 0, 57, 0, 0, 0, 62, 0, 0, 0, 0, 0,
+        ],
+        bass: [
+            38, 0, 0, 0, 34, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 0,
+            38, 0, 0, 0, 34, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 0,
+        ],
+        perc: [
+            0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0,
+        ],
+    },
+    // "THE BROKEN SPAN" — fragile wide leaps: the lead falls a twelfth and
+    // climbs back, suspended over the chasm; two lonely drum hits per phrase.
+    popSpan: {
+        step: 0.22,
+        lead: [
+            74, 0, 0, 0, 62, 0, 0, 0, 66, 0, 0, 0, 50, 0, 0, 0,
+            73, 0, 0, 0, 57, 0, 0, 0, 61, 0, 0, 62, 0, 0, 0, 0,
+        ],
+        bass: [
+            38, 0, 0, 0, 0, 0, 0, 0, 34, 0, 0, 0, 0, 0, 0, 0,
+            38, 0, 0, 0, 0, 0, 0, 0, 45, 0, 0, 0, 38, 0, 0, 0,
+        ],
+        perc: [
+            1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0,
+            1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ],
+    },
+    // "THE SHADOW'S LAIR" — dread before the chase: the slowest bed in the
+    // score, low and wide; the lair's bed while the shadow seeps, yielding to
+    // popChase the tick it wakes. Two distant dums per cycle: the lair's heart.
+    popLair: {
+        step: 0.26,
+        lead: [
+            50, 0, 0, 0, 51, 0, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0,
+            57, 0, 0, 0, 55, 0, 0, 0, 54, 0, 0, 0, 0, 0, 0, 0,
+        ],
+        bass: [
+            38, 0, 0, 0, 0, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 0,
+            42, 0, 0, 0, 0, 0, 0, 0, 34, 0, 0, 0, 38, 0, 0, 0,
+        ],
+        perc: [
+            1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ],
+    },
+    // "THE PRINCESS'S MOUSE" — a fast scurry: repeated high notes skittering,
+    // dum-tek-tek drive, light as the princess herself.
+    popMouse: {
+        step: 0.12,
+        lead: [
+            74, 74, 0, 78, 74, 74, 0, 73, 74, 74, 0, 78, 81, 0, 78, 74,
+            74, 74, 0, 78, 74, 74, 0, 81, 82, 0, 81, 78, 74, 0, 73, 0,
+        ],
+        bass: [
+            38, 0, 0, 0, 45, 0, 0, 0, 38, 0, 0, 0, 45, 0, 0, 0,
+            38, 0, 0, 0, 45, 0, 0, 0, 46, 0, 0, 0, 38, 0, 0, 0,
+        ],
+        perc: [
+            1, 2, 2, 1, 2, 2, 1, 2, 2, 1, 2, 2, 1, 2, 2, 1,
+            2, 2, 1, 2, 2, 1, 2, 2, 1, 2, 2, 1, 2, 2, 1, 0,
+        ],
+    },
+    // "THE CHOMPER'S WALK" — ominous pacing: the D-C#-D rub repeated like a
+    // pendulum, the bass a slow alternation of root and its shadow.
+    popChomper: {
+        step: 0.185,
+        lead: [
+            62, 0, 61, 0, 62, 0, 0, 0, 57, 0, 58, 0, 57, 0, 0, 0,
+            62, 0, 61, 0, 62, 0, 0, 0, 66, 0, 67, 0, 66, 0, 62, 0,
+        ],
+        bass: [
+            38, 0, 0, 0, 38, 0, 0, 0, 34, 0, 0, 0, 34, 0, 0, 0,
+            38, 0, 0, 0, 38, 0, 0, 0, 34, 0, 0, 0, 38, 0, 38, 0,
+        ],
+        perc: [
+            1, 0, 0, 1, 0, 0, 2, 0, 0, 0, 1, 0, 0, 2, 0, 0,
+            1, 0, 0, 1, 0, 0, 2, 0, 0, 0, 1, 0, 0, 2, 0, 0,
+        ],
+    },
+    // "THE GUARDS' GALLERY" — paired call-and-response: the lead's phrases
+    // answer each other across the gallery, the bass and taps keeping the
+    // guards' posts (two guards, one field — the bed answers in pairs).
+    popGallery: {
+        step: 0.16,
+        lead: [
+            62, 66, 69, 0, 66, 62, 0, 0, 69, 73, 69, 0, 66, 62, 0, 0,
+            62, 66, 69, 0, 74, 0, 73, 0, 69, 66, 62, 0, 0, 0, 0, 0,
+        ],
+        bass: [
+            38, 0, 45, 0, 38, 0, 45, 0, 43, 0, 50, 0, 43, 0, 50, 0,
+            38, 0, 45, 0, 38, 0, 45, 0, 46, 0, 38, 0, 0, 0, 38, 0,
+        ],
+        perc: [
+            1, 0, 1, 0, 2, 0, 1, 0, 1, 0, 1, 0, 2, 0, 1, 0,
+            1, 0, 1, 0, 2, 0, 1, 0, 1, 2, 1, 0, 1, 0, 1, 0,
+        ],
+    },
+    // "THE NO-ESCAPE COURT" — relentless press: an ostinato that never
+    // resolves, the walls closing in; full darbuka drive, no rests to hide in.
+    popNoEscape: {
+        step: 0.14,
+        lead: [
+            62, 63, 62, 61, 62, 63, 62, 0, 57, 58, 57, 55, 57, 58, 57, 0,
+            62, 63, 62, 61, 62, 63, 62, 0, 66, 67, 66, 63, 62, 61, 62, 0,
+        ],
+        bass: [
+            38, 0, 38, 0, 38, 0, 38, 0, 34, 0, 34, 0, 34, 0, 34, 0,
+            38, 0, 38, 0, 38, 0, 38, 0, 45, 0, 45, 0, 38, 0, 38, 0,
+        ],
+        perc: [
+            1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2,
+            1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 1,
         ],
     },
     // OUT RUN radio — three ORIGINAL tunes composed for this build in the sunlit

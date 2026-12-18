@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime, rankLabel, ROSTER } from '../src/games/SSX/sim.js'
+import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime, rankLabel, ROSTER, contactPass } from '../src/games/SSX/sim.js'
 import { qualifies, loadUnlocks, saveUnlocks, LAWS, STARTERS, UNLOCK_KEY } from '../src/games/SSX/progress.js'
 import { decide, PACE, SKILL, MISS, missChance } from '../src/games/SSX/planner.js'
 import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs } from '../src/games/SSX/course.js'
@@ -1842,6 +1842,72 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     } finally {
         delete globalThis.localStorage
     }
+}
+
+// ---- #8455 boardercross contact — the pack is physical, not a procession ----
+{
+    ok('#8455 the contact knobs are exported and sane',
+        CFG.contactS > 0 && CFG.contactS < 3 && CFG.contactX > 0 && CFG.contactX < 2 &&
+        CFG.contactDrag > 0.5 && CFG.contactDrag < 1 && CFG.contactPop >= 0 && CFG.contactClose > 0 &&
+        CFG.contactCd > 0 && CFG.contactGrace >= 0)
+
+    // unit: two stacked boards push apart, the trailing rider pays the scrub
+    const g = makeGame('race')
+    run(g, 181) // countdown released
+    clear(g)
+    const a = g.riders[0], b = g.riders[1]
+    a.s = 120; a.x = 0.1; a.air = false; a.tumble = false; a.v = 20
+    b.s = 120.5; b.x = 0.1; b.air = false; b.tumble = false; b.v = 8 // b half a board ahead, a closing
+    const vA = a.v
+    contactPass(g)
+    ok('#8455 stacked boards push apart laterally', Math.abs(a.x - b.x) > 0.4)
+    ok('#8455 the push respects the piste walls', Math.abs(a.x) < WALL_X && Math.abs(b.x) < WALL_X)
+    ok('#8455 the trailing rider scrubs speed into the bump', Math.abs(a.v - vA * CFG.contactDrag) < 1e-9)
+    ok('#8455 a contact reads to the render as a contact', hasEv(g, 'contact'))
+
+    // unit: airborne riders pass over the pack — no shove, no read
+    clear(g)
+    a.hitT = 0; b.hitT = 0
+    a.air = true
+    const xBefore = a.x, xb = b.x
+    contactPass(g)
+    ok('#8455 an airborne rider passes over the pack', a.x === xBefore && b.x === xb && !hasEv(g, 'contact'))
+    a.air = false
+
+    // unit: contact never crashes — competition, not failure
+    clear(g)
+    a.hitT = 0; b.hitT = 0
+    const crashes0 = g.riders.map((r) => r.crashes)
+    for (let i = 0; i < 6; i++) contactPass(g)
+    ok('#8455 six shoves never crash a rider', g.riders.every((r, i2) => r.crashes === crashes0[i2] && !r.tumble))
+
+    // unit: solo modes carry one rider — the pass is a no-op
+    const solo = makeGame('freeride')
+    const soloHash = stateHash(solo)
+    contactPass(solo)
+    ok('#8455 freeride (one rider) is untouched by the pass', stateHash(solo) === soloHash)
+
+    // the live loop: a stacked field in step() separates and reads contact
+    // (past the gun's grace, so the pass is live here)
+    const g2 = makeGame('race')
+    run(g2, 181 + CFG.contactGrace + 3)
+    clear(g2)
+    g2.riders[0].s = 140; g2.riders[0].x = 0; g2.riders[0].v = 30
+    g2.riders[1].s = 140.5; g2.riders[1].x = 0.1; g2.riders[1].v = 10
+    g2.riders[2].s = 141; g2.riders[2].x = -0.1; g2.riders[2].v = 10
+    run(g2, 3)
+    ok('#8455 step() separates the stacked pack', Math.abs(g2.riders[0].x - g2.riders[1].x) >= CFG.contactX - 1e-6)
+    ok('#8455 step() reads the bump', hasEv(g2, 'contact'))
+
+    // determinism: the pass is a pure function of the state, hash-replayable
+    const g3 = makeGame('race')
+    run(g3, 181)
+    g3.riders[0].s = 150; g3.riders[0].x = 0.2; g3.riders[0].v = 25
+    g3.riders[1].s = 150.5; g3.riders[1].x = -0.2; g3.riders[1].v = 5
+    const h3 = stateHash(g3)
+    const g4 = cloneGame(g3)
+    contactPass(g3); contactPass(g4)
+    ok('#8455 the pass is deterministic (same hash in, same hash out)', stateHash(g3) === stateHash(g4) && stateHash(g3) !== h3)
 }
 
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)
