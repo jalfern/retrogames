@@ -2941,16 +2941,23 @@ const run = (gs, inputFn, ticks) => {
 }
 
 // ── the separation: up+A at the east end throws the cross, not the climb ──
+// Held through the throw pose and beyond: the cross flies on the edge, and
+// once the body is free again the climb must STILL not begin while the
+// utility hand is engaged — up ALONE is the climb (the keep's own separation)
 {
     const gs = makeGame()
     gs.room = 1
     const p = gs.player
     p.x = 232; p.y = GALLERY.y; p.onGround = true
     gs.hearts = 5; gs.cross = 3
-    step(gs, { up: true, a: true })
-    ok('↑+A at the east end — the cross flies, the climb does not begin',
-        gs.crosses.length === 1 && !gs.trans,
-        `crosses ${gs.crosses.length}, trans ${!!gs.trans}`)
+    let threw = false, climbed = false
+    for (let i = 0; i < 20; i++) {
+        step(gs, { up: true, a: true })
+        if (gs.crosses.length > 0) threw = true
+        if (gs.trans) climbed = true
+    }
+    ok('↑+A held at the east end — the cross flies, the climb never begins',
+        threw && !climbed, `threw ${threw}, trans ${!!gs.trans}`)
 }
 
 // ── the return: a door at the west arch, not a one-way ──
