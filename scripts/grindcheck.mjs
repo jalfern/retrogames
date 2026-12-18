@@ -4847,6 +4847,47 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             `bowl=${park3Height(BOWL3.x, BOWL3.z)} crest=${park3Height(KICKER3.x1 - 0.05, 0)} seat=${park3Height(QUARRY_SEAT.x, QUARRY_SEAT.z)}`)
     }
 
+    // #8476 — THE QUARRY's kicker flight law: "the pit can be flown, not just
+    // ridden" is measured, not promised. A rider rolling the launch lane at
+    // cruise leaves the crest's step-off airborne (K2's own character: the zero
+    // grade west is the roll-on, the crest's step-off is the launch), clears
+    // the lip by a metre, hangs a real second and drops the far transition —
+    // deep, at or above the revert floor, with the trick the air carries paid
+    // at the wall (the grab gate is at.t > 0.05, so the press rides from the
+    // fourth air tick). What the flight does NOT claim is filed on #8476, not
+    // pinned here: the west wall's directional slope at an eastward touchdown
+    // reads OUTSIDE isTransition's [TRANS_MIN, TRANS_MAX] band — the wall is a
+    // transition ridden up-slope — so a plain kicker landing pays the grab and
+    // never the Revert; the stage-9 rev3 grammar owns its own leg.
+    {
+        const s = makeGame(5, 'run', 9)
+        s.phase = 'play'
+        s.x = 106; s.z = 0; s.y = park3Height(106, 0); s.heading = 0; s.speed = 7
+        s.air = false; s.vy = 0
+        let launch = null, rim = null, land = null, airTicks = 0
+        for (let t = 0; t < 300 && !land; t++) {
+            const wasAir = s.air
+            const input = (s.air && airTicks >= 4) ? { a: true } : {}
+            step(s, input)
+            if (!wasAir && s.air && !launch) { launch = { x: s.x, y: s.y, vy: s.vy }; airTicks = 0 }
+            if (s.air) {
+                airTicks++
+                if (rim === null && s.x >= BOWL3.x - BOWL3.rx) rim = { y: s.y, terr: groundHeightAt(s.x, s.z) }
+            }
+            if (wasAir && !s.air) land = { x: s.x, y: s.y, speed: s.speed, grabPaid: s.events.some((e) => e.startsWith('trick:Indy')) }
+            s.events.length = 0
+        }
+        ok('#8476 the quarry kicker flies — the crest step-off launches (vy ≈ 0.4, the kicker\'s own flat throw at y = KICKER3.h), the rider clears the lip by ≥ 1 m, hangs ≥ 40 ticks and drops the far transition past the rim at ≥ REVERT_SPEED with the air\'s grab paid at the wall',
+            launch !== null && land !== null &&
+            Math.abs(launch.x - KICKER3.x1) < 0.5 && Math.abs(launch.y - KICKER3.h) < 1e-6 &&
+            launch.vy > 0.3 && launch.vy < 0.5 &&
+            rim !== null && rim.y - rim.terr >= 1.0 &&
+            airTicks >= 40 &&
+            land.x > BOWL3.x - BOWL3.rx + 2 && land.y < -2 && land.speed >= REVERT_SPEED &&
+            land.grabPaid,
+            `launch=${JSON.stringify(launch)} rim=${JSON.stringify(rim)} land=${JSON.stringify(land)}`)
+    }
+
     // #7770 — THE GRADE BINDING: the quarry's stage IS what lookKeyForStage
     // reads, and the renderer's registry grows a third key with zero new
     // machinery — one object (QUARRY_LOOK, the shape EAST_LOOK set), the same
