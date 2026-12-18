@@ -88,7 +88,11 @@ meets Bug's Life.
   trip, not a life — and THE load is the whole trip: pollen spills with the
   nectar (#6932), pinned by the `pollenDrop` knob. Wasps retreat 5 s after a
   sting; the gecko only snaps at bees *loitering slow* by its rock — a fast
-  hive approach is the counterplay.
+  hive approach is the counterplay. #8709 made the rock keep that promise: a
+  lash that SPILLS the load extends its cool (`CFG.geckoSpillCool`), so one
+  carelessness costs the trip and not the life — an empty loiterer is still
+  taxed on the normal 2.5–4.5 s cadence, so the rock stays a hazard. The
+  GECKO LAW checks + mutant pin both halves.
 - **The bird commits to a POINT, not to the bee** (#6906). The dive locks the
   bee's position at commit and flies it ballistically — keep moving and it
   misses, stand in the strike path and it still stings. A pass whose window
