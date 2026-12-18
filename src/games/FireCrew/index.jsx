@@ -549,7 +549,7 @@ export default function FireCrew() {
             }
             void now
         }
-        const drawVictim2 = (g, sim) => { for (const v of sim.victims) drawVictim(g, v, sim.tick) }
+        const drawVictim2 = (g, sim) => { for (const v of sim.victims) drawVictim(g, v, sim.tick, sim) }
 
         let raf = 0
         let last = performance.now()
