@@ -5,7 +5,7 @@
 // S.E.E.D. force pod: a rotating cyan energy ball with a blue capsule seed.
 // Everything generated in code; nothing borrowed. 320x224, no smoothing.
 
-import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, DUEL, FINALE, GOND } from './sim.js'
+import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, DUEL, FINALE, GOND, PORTAL } from './sim.js'
 
 // #7730 — seat two is keyboard-only by design (Jon's rule: no second
 // on-screen pad), and a phone has no WASD to teach. The mid-run drop-in
@@ -475,6 +475,17 @@ const WORLD = {
         edge: '#3a1c22',
     },
 }
+// #8493 the hidden road's own sky: orbit's far side — bruised violets where the
+// straight road keeps cold steel, the road's own atmosphere once the disc is
+// taken. Same construction as its siblings: gradient, three nebulae, haze,
+// wash, edge — only the palette is the road's own.
+const SKY_ALT = {
+    sky: ['#0a0512', '#150a20', '#221230'],
+    neb: [[140, 70, 180, 0.22], [90, 40, 140, 0.2], [180, 90, 60, 0.12]],
+    haze: [150, 100, 190, 0.12],
+    wash: [[140, 90, 180, 0.1], [90, 60, 130, 0.06]],
+    edge: '#3a2250',
+}
 // the loop's sky drift: loop 0 is the base sky; each loop tints it one step
 // (cool → violet → ember), saturating at RAMP.cap — an endless loop keeps a
 // steady sky rather than drifting forever
@@ -507,8 +518,10 @@ const MIDGROUND = (() => {
 })()
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
 
-export function drawBackground(ctx, camX, tick, leg = 1, loop = 0) {
-    const biome = WORLD[leg] || WORLD[1]
+export function drawBackground(ctx, camX, tick, leg = 1, loop = 0, routeSky = 0) {
+    // #8493 the hidden road paints leg 2 its own sky — once the disc is taken
+    // the world you fly through is the road's own, not the straight road's
+    const biome = (routeSky === 1 && leg === 2) ? SKY_ALT : (WORLD[leg] || WORLD[1])
     const grad = ctx.createLinearGradient(0, 0, 0, H)
     grad.addColorStop(0, biome.sky[0])
     grad.addColorStop(0.55, biome.sky[1])
@@ -681,6 +694,39 @@ export function drawBackground(ctx, camX, tick, leg = 1, loop = 0) {
 }
 
 // --------------------------------------------------------------- pieces ----
+// #8493 the disc at the gate: the cabinet's hidden entrance, drawn in the
+// frame's own language — hard rings, a dark eye, spokes that turn while it
+// lives. Amber rim for the pull, violet core for the wrong-side hum; the
+// pulse breathes at the cascade's tempo so it reads as alive, not decor.
+export function drawPortal(ctx, portal, camX, tick) {
+    const x = Math.round(portal.x - camX)
+    const y = Math.round(portal.y)
+    const r = PORTAL.r
+    const pulse = 1 + Math.sin(tick * 0.12) * 0.08
+    // outer ring — two hard rims, the turning teeth between them
+    ctx.strokeStyle = '#d8a040'
+    ctx.lineWidth = 2
+    ctx.beginPath(); ctx.arc(x, y, r * pulse, 0, Math.PI * 2); ctx.stroke()
+    ctx.strokeStyle = '#7c5820'
+    ctx.lineWidth = 1
+    ctx.beginPath(); ctx.arc(x, y, (r - 4) * pulse, 0, Math.PI * 2); ctx.stroke()
+    // turning spokes — eight hard pixels' worth, the machine's own clockwork
+    ctx.fillStyle = '#d8a040'
+    for (let i = 0; i < 8; i++) {
+        const a = tick * 0.03 + (i * Math.PI) / 4
+        const rx = Math.round(x + Math.cos(a) * (r - 7))
+        const ry = Math.round(y + Math.sin(a) * (r - 7))
+        ctx.fillRect(rx - 1, ry - 1, 3, 3)
+    }
+    // the eye — dark, then the wrong-side hum at its heart
+    ctx.fillStyle = '#0a0512'
+    ctx.beginPath(); ctx.arc(x, y, (r - 9) * pulse, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = tick % 24 < 14 ? '#b45ae0' : '#7838a8'
+    ctx.beginPath(); ctx.arc(x, y, 4 + Math.round(pulse), 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#e8c8ff'
+    ctx.fillRect(x - 1, y - 1, 2, 2)
+}
+
 export function drawShip(ctx, ship, camX) {
     if (ship.dead) return
     // mercy state reads as a SHIELD, not as a missing ship (#2818: full-invisible
@@ -1642,6 +1688,10 @@ export function drawBanner(ctx, gs) {
         center('STAGE 2 : THE BRIDGEHEAD', 100, '#9ac93c')
     } else if (gs.p2 && gs.tick - gs.p2.at < 150) {
         center('PHASE 2 : TWIN CORES', 100, gs.tick % 20 < 12 ? '#ff5a6a' : '#802030')
+    } else if (gs.leg === 2 && gs.routeSky === 1 && gs.tick - gs.legAt < 130) {
+        // #8493 the road's own voice: once the disc is taken the leg opens on
+        // the hidden road's name, not the straight road's
+        center('THE ROAD BENDS : HIDDEN ROAD', 100, '#c07aff')
     } else if (gs.leg === 2 && gs.tick - gs.legAt < 130) {
         center('THE CONVOY RESUMES', 100, '#9ac93c')
     } else if (gs.tick < 140 && gs.mode === 'play') {

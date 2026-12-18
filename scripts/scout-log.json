@@ -1,8 +1,8 @@
 {
   "RType": {
-    "last": "2026-12-16T23:35:00Z",
-    "found": 0,
-    "note": "scout (SCOUT R-TYPE, slot b, 23:15Z box): attract + a full desktop run on real keys (organic weave run: three early deaths, CONTINUE take, the PHASE 2 : TWIN CORES arena over the planet horizon, bit drift, loop-1 stage-1 revisit at 36350) + the phone leg (390x844 dsf 2: rotate card, PLAY IN PORTRAIT, tap-to-start, pad FIRE/THROW/POD/WEAR taps) held against the Irem cabinet and the ART.md bar; found: 0 — nothing player-visible is new, so nothing was filed and no work invented. Ruled out by play and code, not invented: the standing 'SEAT 2 : WASD+F' HUD invite is deliberate and touch-aware (#7730; art.js draws it only on !TOUCH while seat two is free); the portrait ROTATE-YOUR-PHONE modal and the FULL PAD button layout are the shared shell (RotateHint / VirtualControls), not R-Type; the 1x portrait canvas is the ART.md integer-scale floor every pixel title obeys. The opening pockets that ate lives in the 06:20Z scout are tuned (#7982/#8024), and this run's early deaths were the bot's own random weave meeting dive-larva and aimed fire, not a new pocket measurement. Picker rotates."
+    "last": "2026-12-18T01:10:00Z",
+    "found": 1,
+    "note": "scout (SCOUT R-TYPE, slot d, 00:32Z box): attract + a full organic desktop run on real keys (three early deaths, two CONTINUE takes, leg 2 p2 0/7 at 26350) + the phone legs (390x844 dsf2: rotate card, tap-to-start, pad FIRE live; POD/THROW/WEAR inert because no pod was attached — correct absence, not a pad fault) held against the Irem cabinet and docs/ART.md; 0 page errors; the new leg-1 mid-ground parallax (#8404, merged after the prior scout) reads as a true middle layer. FOUND 1: the road never forks — the cabinet hidden alternate routes (disc hole at the area gate) are absent and unadjudicated (no issue, no README line; #2911 covers the arc, #7372 the biome paint, neither covers routes). Filed #8493, claimed, built in-session: portal at the leg-1 gate + one authored hidden road (slab bands + crawler escort + pre-cycling vents + violet leg-2 sky), straight road byte-identical, 11 new rtypecheck laws (382/382). Deeper alternate-area content owed — recorded OPEN in the README gaps."
   },
   "Arkanoid": {
     "last": "2026-12-15T15:10:00Z",

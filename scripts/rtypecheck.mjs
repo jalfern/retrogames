@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -4229,6 +4229,20 @@ if (MUTANT) {
                     : null
             },
         },
+        {
+            name: 'route-deaf', // #8493: the disc stops taking the road — the fork becomes decor
+            anchor: "            gs.portal = null\n            gs.route = 1\n            gs.events.push('portalin')",
+            plant: "            gs.portal = null /* MUTANT(route-deaf): the disc swallows and gives back nothing */\n            gs.events.push('portalin')",
+            harm: async (mod) => {
+                const gs = mod.makeGame(1)
+                mod.openPortal(gs)
+                gs.ship.x = gs.portal.x; gs.ship.y = gs.portal.y
+                mod.step(gs, {})
+                return gs.route === 0
+                    ? 'HARM NAMED: the disc takes the ship and gives back nothing — the road never forks, the hidden route the cabinet is remembered for is decor'
+                    : null
+            },
+        },
     ]
     for (const p of plants) {
         if (!src.includes(p.anchor)) { console.error(`MUTANT anchor (${p.name}) missing — sim moved; the plant must be re-anchored`); process.exit(2) }
@@ -4291,6 +4305,93 @@ if (MUTANT) {
     }
     console.log('\nmutant run: expected red on the planted line.')
     r.exit()
+}
+
+// --------------------------------------------- #8493 the road forks ----
+{
+    // The straight road is byte-identical to the pre-fork build: these pins
+    // were recorded on origin/main BEFORE the portal existed. Any edit that
+    // leaks the fork into the straight road's stream breaks them.
+    const gs = makeGame(1)
+    const marks = {}
+    while (gs.tick < 1500 && gs.mode === 'play') {
+        step(gs, autopilot(gs))
+        gs.events.length = 0
+        if ([300, 600, 900, 1200, 1500].includes(gs.tick)) marks[gs.tick] = stateHash(gs)
+    }
+    r.check('#8493 the straight road is byte-identical — the fork leaks nothing into the pinned stream',
+        marks[300] === 923077973 && marks[600] === 1812648173 && marks[900] === 1949980751 &&
+        marks[1200] === 2287758112 && marks[1500] === 3273859996,
+        JSON.stringify(marks))
+}
+
+{
+    // The disc's life: it opens at the gate, flying into it takes the road,
+    // and the road stays taken — the fork is never re-offered.
+    const gs = makeGame(1)
+    openPortal(gs)
+    r.check('#8493 the disc opens at the gate and turns',
+        gs.portal !== null && gs.portal.t === 0 && gs.portal.x === PORTAL.x && gs.portal.y === PORTAL.y,
+        `portal=${JSON.stringify(gs.portal)}`)
+    gs.ship.x = gs.portal.x; gs.ship.y = gs.portal.y
+    step(gs, {})
+    r.check('#8493 flying into the disc takes the road',
+        gs.route === 1 && gs.portal === null && gs.events.includes('portalin'),
+        `route=${gs.route} portal=${gs.portal} events=${gs.events.join(',')}`)
+    openPortal(gs)
+    r.check('#8493 the road stays taken — the fork is never re-offered', gs.portal === null, `portal=${gs.portal}`)
+}
+
+{
+    // The cascade wiring (static): the heart-stop opens the fork and the
+    // handoff closes it — the straight road's lock is unchanged, the hidden
+    // road's leg runs on its own table.
+    const src = readFileSync(SIM, 'utf8')
+    r.check('#8493 the heart-stop opens the fork and the handoff closes it',
+        /p1\.dyingT = 170\s*\n\s*openPortal\(gs\)/.test(src) &&
+        /if \(p1\.dyingT <= 0\) \{ gs\.p1 = null; gs\.portal = null; if \(gs\.route === 1\) startLeg2Alt\(gs\); else startLeg2\(gs\) \}/.test(src),
+        'open-on-cascade / close-on-handoff wiring')
+}
+
+{
+    // The hidden road's own field, measured by flying it: slab bands with
+    // mounted guns ride the lane, the mob hunts from behind, and the fortress
+    // arrives mid-gape — its vents already cycling when it locks.
+    const gs = makeGame(5)
+    gs.route = 1
+    startLeg2Alt(gs)
+    r.check('#8493 the hidden road runs its own table — slab bands, the rear hunt and the standing duel are authored',
+        gs.routeSky === 1 && gs.schedule.some((w) => w.seg) && gs.schedule.some((w) => w.rear) && gs.schedule.some((w) => w.dlc),
+        `sky=${gs.routeSky} segs=${gs.schedule.filter((w) => w.seg).length} rears=${gs.schedule.filter((w) => w.rear).length} dlcs=${gs.schedule.filter((w) => w.dlc).length}`)
+    let sawSlab = 0, sawGun = 0, sawCrawler = 0, mouths = ''
+    for (let i = 0; i < 3000 && gs.mode === 'play' && gs.leg === 2; i++) {
+        step(gs, autopilot(gs))
+        gs.events.length = 0
+        sawSlab = Math.max(sawSlab, gs.enemies.filter((e) => e.kind === 'hullseg' && !e.wall && e.hp === Infinity).length)
+        sawGun = Math.max(sawGun, gs.enemies.filter((e) => e.kind === 'turret' && typeof e.on === 'number').length)
+        sawCrawler = Math.max(sawCrawler, gs.enemies.filter((e) => e.kind === 'crawler').length)
+        if (gs.p2 && !mouths) mouths = gs.p2.cores.map((c) => c.mouth).join(',')
+        if (gs.leg === 3) break
+    }
+    r.check('#8493 the hidden road carries its own field — slabs with guns ride the lane, the mob hunts from behind, the fortress arrives mid-gape',
+        sawSlab > 0 && sawGun > 0 && sawCrawler > 0 && mouths === 'open,opening',
+        `slab=${sawSlab} guns=${sawGun} crawlers=${sawCrawler} mouths=${mouths}`)
+}
+
+{
+    // Winnable on its own measure: the fork is a gamble — the same autopilot
+    // that clears the straight road reaches the bridgehead on a third of the
+    // seeds it flies. The honest floor is one.
+    let cleared = 0
+    for (let seed = 1; seed <= 6; seed++) {
+        const g = makeGame(seed)
+        startLeg2Alt(g)
+        let t = 0
+        while (t < 6000 && g.mode === 'play' && g.leg === 2) { step(g, autopilot(g)); g.events.length = 0; t++ }
+        if (g.leg === 3) cleared++
+    }
+    r.check('#8493 the hidden road is winnable on its own measure — the gamble pays for at least one seed',
+        cleared >= 1, `cleared ${cleared}/6`)
 }
 
 // ------------------------------------------------------------- browser leg ---
@@ -4864,6 +4965,36 @@ const browser = await launch()
     r.check('#4060 the hairline stays the hairline: all gear lit, the bottom row hangs clear under it, arm word + SHIELD render, shell rides top-right',
         hud.hairMax >= 0 && hud.hairMax <= 150 && hud.arm >= 15 && hud.orb >= 15 && hud.sh >= 12,
         `hairline max=${hud.hairMax} arm=${hud.arm} seed=${hud.orb} shield=${hud.sh}`)
+
+    // #8493 the fork in the shell: the disc turns at the gate, flying into it
+    // takes the road, and the hidden road opens leg 2 in its own voice
+    await page.evaluate(() => window.__rTest.setup({ openPortal: true, y: 48, inv: 999999 }))
+    const disc = await page.evaluate(() => window.__rTest.probe())
+    r.check('#8493 the disc turns at the gate in the shell', disc.portal === 1 && disc.route === 0, `portal=${disc.portal} route=${disc.route}`)
+    await page.keyboard.down('ArrowRight')
+    let tookFork = true
+    try {
+        await page.waitForFunction(() => window.__rTest.probe().route === 1, { timeout: 15000 })
+    } catch { tookFork = false }
+    await page.keyboard.up('ArrowRight')
+    const forked = await page.evaluate(() => window.__rTest.probe())
+    r.check('#8493 flying into the disc takes the road — the shell answers with the hidden road',
+        tookFork && forked.route === 1 && forked.portal === 0, `route=${forked.route} portal=${forked.portal}`)
+    // the heart stops on the taken road: the handoff opens leg 2 as the hidden road
+    await page.evaluate(() => window.__rTest.setup({ toPhase1: true, p1Die: true, inv: 999999 }))
+    let hiddenLeg = true
+    try {
+        await page.waitForFunction(() => window.__rTest.probe().leg === 2 && window.__rTest.probe().routeSky === 1, { timeout: 25000 })
+    } catch { hiddenLeg = false }
+    const road = await page.evaluate(() => window.__rTest.probe())
+    let mobHunt = true
+    try {
+        await page.waitForFunction(() => window.__rTest.probe().crawlers > 0, { timeout: 25000 })
+    } catch { mobHunt = false }
+    const hunt = await page.evaluate(() => window.__rTest.probe())
+    r.check("#8493 the hidden road opens leg 2 in the shell — the road's own sky and the mob from behind ride the field",
+        hiddenLeg && road.leg === 2 && road.routeSky === 1 && mobHunt && hunt.crawlers > 0,
+        `leg=${road.leg} sky=${road.routeSky} crawlers=${hunt.crawlers}`)
 
     r.check('zero page errors across the whole leg', errs.length === 0, errs.join(' | ') || 'clean')
 }
