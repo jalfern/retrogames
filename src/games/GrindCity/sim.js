@@ -26,14 +26,24 @@ const xHiOf = (stage) => X_HI_OF[STAGES[clampStage(stage)].park] ?? BOUND
 
 export const G = 9.8 * 1.35     // game gravity (snappier than real) — #4316: exported so the
                                 // camera's landing projection is the SAME parabola land() rides
-export const MAXV = 11.5              // m/s ground speed ceiling — #7800 MEASURED a 12.5 raise and held it back: the faster pipe pass knocks the fixed-script attract loops (v2/v5) off the TIP-lease letter arms by <1 m, and the arms ride the shared WP table (v0's graded line) — the ceiling raise ships with that route re-tune, its own slice. music.js ROLL_TOP mirrors this by name.
+export const MAXV = 14.0              // m/s ground speed ceiling — #8520: 11.5 → 14.0. Jon's third momentum report ("still not fast enough … think more momentum to skate faster"), measured: lines cruise 5.0–8.0 and every small hill in the park stops a cruise rider (plaza: all 35 small hills need 6.6–8.65 m/s). The #7800 hold (12.5 knocked the v2/v5 TIP-lease arms <1 m off) ships WITH this slice's route re-tune — the attract lines re-pin here. music.js ROLL_TOP mirrors this by name.
 // an inherent cruise floor: gentle ground never hard-sticks. A rider that
 // decays toward a standstill on flat keeps a little roll — a flat plaza
 // should never read as a permanently stuck bike (#3406). Only tops up slow
 // riders; a fast line is untouched and the slope dead-stop law is untouched.
-export const CRUISE_MIN = 2.2
+// #8520: 2.2 → 6.5 — the floor IS the cruise now. Measured: the lines cruised
+// 5.0–8.0, a stalled rider crawled at 0.5 and the trap chains (0.5 m rises
+// re-stopping it) cost a median 17.6 s per stall; the issue asks "no normal
+// line ends in a stall". At 6.5 the floor lifts a stalled rider straight back
+// to cruise (recovery: median 4.5 s, zero never-recovered, vs 17.6 s / 117
+// before) and the lines' measured cruise (8.2) crests the small hills they
+// actually meet — the stall census is zero on every plaza card. CROUCH_MIN 7.0
+// sits above it, so the long-crouch fork (drive OR hold, never both) is real.
+export const CRUISE_MIN = 6.5
 export const TURN = 2.35      // base steer rad/s at low speed (exported: the searcher mirrors the sim's own turn quantity — slice 33 burn)
-export const PUMP_GAIN = 1.15        // m/s added per pump frame-ish (rate-limited; #7800: held at 1.15 — the push now pays MORE than the pump (1.3 > 1.15), which is Jon's own ask ("pushing pays more"); the domains are disjoint by construction (pump needs slope > 0.18, push needs gm < 0.18), so the two verbs never compete on a tick)
+export const PUMP_GAIN = 3.2          // m/s added per pump frame-ish ON HILL GRADE — #8520: the pump was the dead zone (it fired above slope 0.18 and paid 1.15 against gravity ≥ 2.38 — a pump could never climb anything). Two tiers keep the earned-line doctrine intact: hill grade (terrain gradient gm ≤ PUMP_HILL_SLOPE 0.30 — banks, roll-offs, the gentle half of a bowl) pumps at 3.2 and out-climbs relieved gravity to the flat gate, so a slow rider walks a hill over holding B; the transition tier (gm > 0.30 — the quarterpipe face, the crown, the pipe) keeps the OLD 1.15 law, because the roof gate is a design law: "a pumped fast line crests onto the deck … a 6 m/s shuffle never crests — the line must be earned". The tier reads gm, not the heading's projected slope: a rider crabbing ACROSS a steep wall (projected 0.29, gm 0.71) would otherwise find a pump sweet spot and climb any wall diagonally — measured on the roof's south face. Domains stay disjoint (pump needs slope > 0.18, push needs gm < 0.18).
+export const PUMP_TRANS_GAIN = 1.15   // the old pump law, kept verbatim above the hill tier — the roof's earned gate rides it
+export const PUMP_HILL_SLOPE = 0.30   // m/m — the tier edge: TRANS_MIN's own value, so "hill grade" and "not a transition yet" are the same number
 // #3941 slice 29 — PUSH OFF (#3406: "need more inherent momentum. i kinda
 // stall out."). The plaza was a speed sink: pump needs a transition the plazas
 // don't have, so any line crossing a flat decayed toward the CRUISE_MIN crawl.
@@ -51,6 +61,23 @@ export const PUMP_GAIN = 1.15        // m/s added per pump frame-ish (rate-limit
 // loosening both bleeds at once re-rolls the pipe lines past what one slice
 // can honestly re-prove. #3941 slice 33 spends that residual: CARVE halves.
 export const ROLL = 0.015             // rolling resistance, fraction/s (halved — #3406 inherent momentum, slice 31; #7800: 0.0225 -> 0.015 — "lines keep it": the flat carry cut a third, a coast from 8 m/s keeps ~6.89 at 10 s vs 6.39)
+// HILL RELIEF (#8520) — the hill-grade band rides its own slope gravity. The
+// measured law: a climb costs v²/2 ≥ G·Δh, so at cruise 6.5 the park's ceiling
+// was 1.60 m — and EVERY small hill is taller (plaza: 35 small hills, Δh ≤ 3 m,
+// need 6.6–8.65; the v5 cruise line stalled on a 2.73 m bowl wall entered at
+// 6.46 and the dead-stop law rolled it back to the bottom). The fix is a band,
+// not a discount: |slope| ≤ HILL_SLOPE (hill grade — banks, roll-offs, bowl
+// walls, the crest shoulder; the steep half of the transition band and every
+// wall keep the full law) integrates slope gravity at HILL_KEEP, in BOTH
+// directions — the band stays energy-conserving, so a slope gives back exactly
+// what it took and speed carried into a hill carries over it. Above the band
+// (transitions, pipe faces, walls) nothing changes. The band edge also closes
+// the crawl dead zone: the pump's hill tier (3.2) out-climbs relieved gravity
+// across the whole tier (≤ 2.18 at the 0.30 edge) and push (2.0) out-climbs
+// the flat gate's full width (≤ 1.31 at 0.18), so a slow rider walks a hill
+// over with a push or two instead of sliding back.
+export const HILL_KEEP = 0.55         // slope-gravity factor inside the hill band (both directions — conserved)
+export const HILL_SLOPE = 0.55        // m/m — the band edge: bowl walls ride ≤ 0.54; TRANS_MIN 0.30's gentle half is in-band, the steep half and every wall ≥ 0.55 keep full G
 // #3941 slice 33 — THE CARVE IS A BRAKE, NOT A PARKING METER. 0.10 was picked
 // before slice 31's carry existed; measured, it burned 4.37 m/s off the witness
 // line and 2.41 off the pipe leg alone — a tax on merely steering a line, while
@@ -61,8 +88,8 @@ export const ROLL = 0.015             // rolling resistance, fraction/s (halved 
 // ticks earlier). Exported: the searcher's value law prices the scrub in the
 // sim's own units (search.js burnOwe).
 export const CARVE = 0.05      // carve drag per |turn|·speed (halved — #3406 carve residual, slice 33)
-export const PUSH_GAIN = 1.3         // m/s per second of kick-push (#7800: 1.0 -> 1.3 — "pushing pays more"; pump is 1.45 — pumping a transition is still stronger than kicking flat ground)
-export const PUSH_CAP = 8.0   // m/s ceiling of a standing push (#7800: 6.5 -> 8.0 — the kick feeds the wider band under the new ceiling; CROUCH_MIN 5.5 stays inside it, so the long-crouch fork is still real) (exported: the cabinet's push sfx reads the same number the sim gates by)
+export const PUSH_GAIN = 2.0          // m/s per second of kick-push — #8520: 1.3 → 2.0. "Let pushing reach them quickly": measured 0 → 11.0 in 2.4 s (the floor lifts the stalled rider to 6.5 first, then the kick pays the rest; the old law's 0 → 8.0 took 4.7 s), and on the flats the push now out-climbs relieved gravity across the flat gate's full width (2.0 vs ≤ 1.31 at 0.18), closing the dead zone's lower half.
+export const PUSH_CAP = 11.0   // m/s ceiling of a standing push — #8520: 8.0 → 11.0. "Raise cruise and the cap substantially": the push band now reaches past the new cruise (lines measure 8.2, the floor is 6.5). CROUCH_MIN 7.0 stays inside it, so the long-crouch fork is still real. (exported: the cabinet's push sfx reads the same number the sim gates by)
 // ── THE LONG CROUCH (#3941 slice 139) ──────────────────────────────────────
 // Slices 31 and 33 took the plaza's parasitic drag down for everyone (#3406's
 // "inherent momentum"). This slice hands the REST of it to the rider as a verb:
@@ -83,7 +110,7 @@ export const PUSH_CAP = 8.0   // m/s ceiling of a standing push (#7800: 6.5 -> 8
 // crouch never touches a pump line — that is why the pipe pins stand.
 export const CROUCH_KEEP = 0.35   // the two drag losses × this while committed
 export const CROUCH_STEER = 0.55  // steering authority × this — low and steady tracks wide
-export const CROUCH_MIN = 5.5     // m/s — inside the push band, so driving and holding are a real fork; the cruise floor (2.2) is far below
+export const CROUCH_MIN = 7.0     // m/s — inside the push band, so driving and holding are a real fork; #8520: 5.5 → 7.0 to stay ABOVE the new cruise floor (CRUISE_MIN 6.5 < CROUCH_MIN < PUSH_CAP 11 — the slice-139 ordering law)
 const OLLIE_VY = 4.6
 // WALL PLANT (#3941 slice 35 — the walls get a verb): drive INTO a steep wall
 // and press A. The board plants and converts the CLIMB you were carrying
@@ -1845,13 +1872,17 @@ export function step(s, input, dt = 1 / 60) {
     // shares the crouch key with.
     const crouch = input.down && !s.manual && gm < 0.18 && s.speed >= CROUCH_MIN
     const keep = crouch ? CROUCH_KEEP : 1
-    s.speed -= G * slope * dt
+    // HILL RELIEF (#8520): the hill-grade band integrates slope gravity at
+    // HILL_KEEP in BOTH directions — conserved, so the band gives back exactly
+    // what it took. Steeper (transitions, walls) rides the full law, untouched.
+    const slopeK = Math.abs(slope) <= HILL_SLOPE ? HILL_KEEP : 1
+    s.speed -= G * slopeK * slope * dt
     // pump: crouch on a transition adds speed (THPS pumping); a rig's roll
     // multiplier (#3941 slice 20) rides that same gain — nicer wheels roll.
     // Untouched by slice 139: slope > 0.18 forces gm ≥ 0.18, so the long
     // crouch's flat gate is shut wherever the pump lives — the two verbs can
     // never meet, and no pump line needed re-grounding.
-    if (b && slope > 0.18 && s.speed < MAXV) s.speed += PUMP_GAIN * (1 + s.rig.roll * RIG_ROLL) * dt
+    if (b && slope > 0.18 && s.speed < MAXV) s.speed += (gm <= PUMP_HILL_SLOPE ? PUMP_GAIN : PUMP_TRANS_GAIN) * (1 + s.rig.roll * RIG_ROLL) * dt
     // push off (#3941 slice 29): flat ground only (gm < 0.18 ⇒ slope ≤ gm <
     // 0.18 ⇒ the pump gate above never fires the same tick — one crouch, one
     // verb), never mid-manual, capped at PUSH_CAP. Slice 139 adds the
@@ -1866,7 +1897,13 @@ export function step(s, input, dt = 1 / 60) {
     // turn. Nothing here adds speed; the verb only ever refuses a loss.
     const turn = steer * TURN * dt * (0.55 + Math.min(1, s.speed / 6) * 0.45) * (crouch ? CROUCH_STEER : 1)
     s.heading += turn
-    s.speed -= Math.abs(turn) * Math.min(s.speed, 8) * CARVE * keep
+    // #8520: the brake's speed cap rides the new ceiling — 8 saturated the
+    // carve burn at the OLD cruise; the cap moves to 10 (the top of the new
+    // cruise band) so the brake scales where riders actually live, and faster
+    // stays controllable (the issue's "keep it skateable" clause). Measured:
+    // 12 bled the pinned lines' steering too (v0 median 7.99 → 7.72); 10 keeps
+    // the brake strictly stronger than the old law at every speed ≥ 8.
+    s.speed -= Math.abs(turn) * Math.min(s.speed, 10) * CARVE * keep
     s.speed -= s.speed * ROLL * dt * keep
     s.speed = Math.max(0, Math.min(MAXV, s.speed))
 

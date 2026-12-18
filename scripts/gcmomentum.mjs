@@ -17,7 +17,7 @@
 // The numbers this prints are the "before" of #8520 — they go on the issue
 // before the move, and the move re-runs them for the "after".
 
-import { makeGame, step, stateOf, G, MAXV, PUSH_CAP, PUSH_GAIN, PUMP_GAIN, ROLL, CRUISE_MIN } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, G, MAXV, PUSH_CAP, PUSH_GAIN, PUMP_GAIN, PUMP_TRANS_GAIN, PUMP_HILL_SLOPE, ROLL, CRUISE_MIN, HILL_KEEP, HILL_SLOPE } from '../src/games/GrindCity/sim.js'
 import { groundHeightAt, groundGradAt, MESH_RANGE, PARK2, PARK3, BOUND, EAST_BOUND, QUARRY_BOUND } from '../src/games/GrindCity/park.js'
 import { makeBot, botPad } from '../src/games/GrindCity/planner.js'
 
@@ -85,12 +85,16 @@ const A = {}
         }
         A.coast[key] = { secondsToHalf: half === null ? '>90' : r2(half), at10s: r2(tr[600]), at30s: r2(tr[1800]) }
     }
-    // the climbable-slope dead zone: push (flat-only) vs pump (transitions)
+    // the climbable-slope dead zone — #8520's two-tier law: push (flat-gated,
+    // gm < 0.18) vs pump (hill tier gm ≤ 0.30 at PUMP_GAIN, transition tier
+    // above at PUMP_TRANS_GAIN). Inside the hill band slope gravity rides at
+    // HILL_KEEP, so the resistance is G·HILL_KEEP·slope in both verbs' domains.
     A.deadZone = {
-        pushMaxClimbableSlope: r2(PUSH_GAIN / G),        // above this, push cannot hold a climb
+        pushMaxClimbableSlope: r2(PUSH_GAIN / (G * HILL_KEEP)),   // above this, push cannot hold a climb (relieved gravity)
+        pushOutClimbsFlatGate: PUSH_GAIN > G * HILL_KEEP * 0.18,  // the flat gate's whole width, with relief
         pumpMinSlope: 0.18,
-        pumpGainVsGravityAt018: `${PUMP_GAIN} vs ${r2(G * 0.18)} m/s² — pump never out-climbs gravity`,
-        pushGainVsGravityAt010: `${PUSH_GAIN} vs ${r2(G * 0.10)} m/s²`,
+        pumpHillTier: `${PUMP_GAIN} vs relieved gravity ${r2(G * HILL_KEEP * PUMP_HILL_SLOPE)} at the tier edge — out-climbs across the tier`,
+        pumpTransTier: `${PUMP_TRANS_GAIN} vs relieved gravity ${r2(G * HILL_KEEP * PUMP_HILL_SLOPE)}+ — open by design (the earned line)`,
     }
 }
 // what each bot line cruises at (stage 0, seed 7)
@@ -219,12 +223,17 @@ function scanPark(name, x0, x1) {
             if (!best || climb < best.climb) best = { climb, prof }
         }
         const vNeed = (dh) => Math.sqrt(2 * G * Math.max(0, dh))
+        // #8520: the crest verdicts ride the sim's OWN law now — coastCrest
+        // integrates the hill band's relieved slope gravity (HILL_KEEP inside
+        // HILL_SLOPE, full G above), so these are the numbers a rider actually
+        // faces. worstV/bestV keep the full-G energy law as the conservative
+        // reference the before-move was measured against.
         ledger.push({
             x: pk.x, z: pk.z, dRing: pk.d,
             worstDh: r2(worst.climb), bestDh: r2(best.climb),
             worstV: r2(vNeed(worst.climb)), bestV: r2(vNeed(best.climb)),
-            crestAt65: vNeed(worst.climb) <= 6.5, crestAt80: vNeed(worst.climb) <= 8.0,
-            crestAtMaxV: vNeed(worst.climb) <= MAXV,
+            crestAt65: coastCrest(worst.prof, 6.5).crested, crestAtLine: coastCrest(worst.prof, 8.2).crested, crestAtPushCap: coastCrest(worst.prof, PUSH_CAP).crested,
+            crestAtMaxV: coastCrest(worst.prof, MAXV).crested,
             worstProf: worst.prof,
         })
     }
@@ -249,7 +258,10 @@ function coastCrest(prof, v0) {
     for (let i = 0; i < 60 * 60; i++) {
         const e = 0.25
         const slope = (H(d + e) - H(d - e)) / (2 * e)
-        v -= G * slope * dt
+        // #8520: the sim's hill band — slope gravity rides at HILL_KEEP inside
+        // HILL_SLOPE, full G above (the band is energy-conserving, both ways)
+        const slopeK = Math.abs(slope) <= HILL_SLOPE ? HILL_KEEP : 1
+        v -= G * slopeK * slope * dt
         v -= v * ROLL * dt
         if (v <= 0.05) return { crested: false, vTop }
         d += v * dt
@@ -282,7 +294,8 @@ for (const park of C) {
     park.bands = {
         smallHills: small.length,
         smallStopCruise: small.filter((p) => !p.crestAt65).length,
-        smallStopPushCap: small.filter((p) => !p.crestAt80).length,
+        smallStopLine: small.filter((p) => !p.crestAtLine).length,
+        smallStopPushCap: small.filter((p) => !p.crestAtPushCap).length,
         smallStopMaxV: small.filter((p) => !p.crestAtMaxV).length,
     }
 }
@@ -317,7 +330,7 @@ if (JSON_OUT) {
     out('── A: speed ledger ──')
     out(`push from standstill: ${A.push.secondsToPushCap ?? '>25'}s to cap ${PUSH_CAP}, steady ${A.push.steadyState} m/s (flat gm=${A.push.spotGm})`)
     out(`coast: from 6.5 → half in ${A.coast.from65.secondsToHalf}s (10s: ${A.coast.from65.at10s}, 30s: ${A.coast.from65.at30s}); from 8.0 → half in ${A.coast.from80.secondsToHalf}s (10s: ${A.coast.from80.at10s}, 30s: ${A.coast.from80.at30s})`)
-    out(`dead zone: push climbs at most slope ${A.deadZone.pushMaxClimbableSlope}; pump (slope>0.18) pays ${PUMP_GAIN} vs gravity ${r2(G * 0.18)}+ — never out-climbs`)
+    out(`dead zone (#8520 law): push climbs at most slope ${A.deadZone.pushMaxClimbableSlope} (relieved) — flat gate ${A.deadZone.pushOutClimbsFlatGate ? 'FULLY climbable' : 'NOT climbable'}; pump hill tier ${A.deadZone.pumpHillTier}; transition tier ${A.deadZone.pumpTransTier}`)
     out(`MAXV ${MAXV} · lines (stage 0):`)
     for (const [k, v] of Object.entries(A.lines)) out(`  ${k}: median ${v.median}, mean ${v.mean}, max ${v.max}, won=${v.won}, ${v.ticks} ticks`)
     out('── B: stall census (bot lines) ──')
@@ -330,10 +343,10 @@ if (JSON_OUT) {
     out('── C: crest ledger (every hill per park) ──')
     for (const park of C) {
         const notAt65 = park.ledger.filter((p) => !p.crestAt65).length
-        const notAt80 = park.ledger.filter((p) => !p.crestAt80).length
+        const notAtCap = park.ledger.filter((p) => !p.crestAtPushCap).length
         const notAtMax = park.ledger.filter((p) => !p.crestAtMaxV).length
-        out(`  ${park.name}: ${park.peaks} hills — ${notAt65} stop a cruise-6.5 rider, ${notAt80} stop the push cap, ${notAtMax} stop MAXV ${MAXV}`)
-        out(`    small hills (worst Δh ≤ 3 m): ${park.bands.smallHills} — ${park.bands.smallStopCruise} stop cruise-6.5, ${park.bands.smallStopPushCap} stop the push cap, ${park.bands.smallStopMaxV} stop MAXV`)
+        out(`  ${park.name}: ${park.peaks} hills — ${notAt65} stop a cruise-6.5 rider, ${notAtCap} stop the push cap ${PUSH_CAP}, ${notAtMax} stop MAXV ${MAXV}`)
+        out(`    small hills (worst Δh ≤ 3 m): ${park.bands.smallHills} — ${park.bands.smallStopCruise} stop cruise-6.5, ${park.bands.smallStopLine} stop the line cruise 8.2, ${park.bands.smallStopPushCap} stop the push cap, ${park.bands.smallStopMaxV} stop MAXV`)
         for (const p of park.ledger.filter((q) => q.worstDh <= 3.0).slice(0, 6)) out(`    small peak @(${p.x},${p.z}) worst Δh ${p.worstDh} m → v ${p.worstV} m/s (best approach ${p.bestDh} m → ${p.bestV})`)
         for (const v of park.verified.slice(0, 6)) out(`    sim @(${v.x},${v.z}) Δh ${v.worstDh}: min crest v ${v.simMinCrestV} (energy ${v.energyV}) — cruise-6.5 crests: ${v.crestAtCruise65}, v at top ${v.vLeftAtTopAt65}`)
     }

@@ -115,7 +115,7 @@ export const WP_SPOT = [
     { x: 4, z: -4.5, r: 2.0 },      // gap-lane aim (slice 60: K rides the lip ahead)
     { x: GAP_LIP.x, z: GAP_LIP.z, r: 1.5 },   // kicker lip — launch the gap (~8 m/s; slice 60: K sits here)
     { x: LIT('A').x, z: LIT('A').z - 0.5, r: 2.6 },  // letter A's arm, past the trench (slice 60: derived)
-    { x: 14, z: 9, r: 3.0 },        // eastbound after the landing
+    { x: 14, z: 9, r: 5.0 },         // eastbound after the landing — #8520: r 3.0 → 5.0, the capture geometry at the 6.5+ m/s floor (turn radius v/TURN ≈ 2.8–3.3 at the approach band; the old 3.0 orbited)
     { x: 19, z: 4.2, r: 1.6 },     // turn SW at the far plaza
     { x: 20.5, z: 2.6, r: 1.3 },    // pop zone — ollie SW onto the rail's line
     { x: -25, z: 1.5, r: 3.0 },     // crawl west to the pipe mouth (no letters on it)
@@ -582,7 +582,15 @@ function botInner(st, bot) {
     // far wall (>7.5 pipe leg). v5-scoped — v0's witness enters its own deep
     // line and pins are untouched. Threshold band measured wide (5.4–6.2 all
     // latch and close the sentence identically).
-    if (bot.v === 5 && !st.air && !st.grinding && st.speed > 5.8 && st.x > 10 && st.z > 2.5) {
+    // #8520: the east threshold rides 5.8 → 7.5. The cruise floor is 6.5 now
+    // (CRUISE_MIN), so a 5.8 gate can never release on the east leg — the
+    // brake held RIGHT for the whole leg and the loop orbited the leg-4
+    // waypoint at the floor speed (measured: 7201 ticks, dist bottomed at
+    // 4.1 and never captured). 7.5 sits above the floor with the pipe brake's
+    // own number, so the brake fires on a hot arrival and hands the leg to
+    // the steer at 6.5–7.5 — the approach band the widened leg-4 capture
+    // (r 5.0) is re-grounded for.
+    if (bot.v === 5 && !st.air && !st.grinding && st.speed > 7.5 && st.x > 10 && st.z > 2.5) {
         pad.right = true
         bot.wasAir = st.air
         return pad
