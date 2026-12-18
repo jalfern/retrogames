@@ -679,7 +679,8 @@ the unlock grants — with the WATCH prover (Y) on the player seat, desktop
 1280×720. The flow itself read clean: 60 fps, zero pageerrors, the end sheet's
 each-heat row read back P1 · P1 · P1 against the final standings
 [30,19,15,11,5,4], and the grants (MAC · KAELI) landed. The written list was
-spent and the picker answered SCOUT SSX; two player-visible bullets:
+spent and the picker answered SCOUT SSX; one player-visible bullet closed,
+one filed and yielded:
 
 - **CLOSED (#8650, forge slot b 2026-12-18): no finish time anywhere.** The
   sim books `r.finishT` at the line for every rider (finishCheck) and no
@@ -693,15 +694,16 @@ spent and the picker answered SCOUT SSX; two player-visible bullets:
   (#7764's book untouched); `ssxcheck` proves the book per heat, the
   player-only field and both renders.
 
-- **Filed, yielded (#8647): the interlude table showed the field at zero for
-  its first four seconds.** Standings bank at the line or at `classifyField`'s
-  window close (tick 241, #7764), but the interlude re-renders on every
-  standings change — so after any win the field sat at `0` under a banked +10
-  until the snap, the one-rider sweep #7764's own comment forbids. The fix is
-  display-only (project unfinished riders by distance, the classifyField
-  order, so the table reads as a race from tick 1 and locks to the same
-  numbers at 241). gpu3090 claimed it a minute after filing — newest claim
-  wins, slot b stood aside; the diagnosis is in the issue.
+The same session filed #8647 — the interlude table showed the field at zero
+for its first four seconds: standings bank at the line or at `classifyField`'s
+window close (tick 241, #7764), but the interlude re-renders on every
+standings change, so after any win the field sat at `0` under a banked +10
+until the snap, the one-rider sweep #7764's own comment forbids. The fix is
+display-only (project the ride-out by distance, the classifyField order, so
+the table reads as a race from tick 1 and locks to the same numbers at 241);
+gpu3090 claimed it a minute after filing — newest claim wins, slot b stood
+aside, and the diagnosis lives in the issue, not in this gap list: a claimed
+bullet is owned work, and the picker must not see it.
 
 ### Scout (forge slot a, 2026-12-18) — played session: attract, a full desktop
 FREERIDE run (84 s to the line, 15435 pts · 20 tricks · 7 bails) and phone
