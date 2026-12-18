@@ -10,7 +10,7 @@ import {
     GALLERY, STAIR_BASE_X, STAIR_TOP_X, stairLine, DESCENT_TICKS, THROW_TICKS,
     NICHE, STOP_NICHE, BOSS_EXPOSED, CLOCK_TICKS, BOSS_WINDUP, BOSS_DASH_WINDUP,
     BOSS_CONVERGE, BOSS_RISE, BOSS_DEMON_WINDUP, BOSS_HP_DEMON,
-    BONE_DOOR_X, CORRIDOR_PILLAR_XS, GORGON_DEAD,
+    BONE_DOOR_X, CORRIDOR_PILLAR_XS, GORGON_DEAD, GORGON_HP,
 } from './sim.js'
 
 // ── palette ────────────────────────────────────────────────────────────────
@@ -3054,6 +3054,19 @@ export function paintHud(ctx, gs, topScore, payT = 0) {
         for (let i = 0; i < 5; i++) {
             ctx.fillStyle = gs.clock.candles[i].alive ? SAND : '#3a3428'
             ctx.fillRect(178 + i * 7, 15, 2, 2)
+        }
+    } else if (gs.room === 5) {
+        // the top's heads — the keep's stone come unliving, and the curse's
+        // ember is the only tell they carry, so the plate wears the curse.
+        // Two heads at GORGON_HP each: the pips count the vigil's whole
+        // stance (four), a fallen head contributing nothing.
+        const heads = gs.gorgons.reduce((a, g) => a + (g.state === 'dead' ? 0 : g.hp), 0)
+        if (heads > 0) {
+            text5(ctx, 'CURSED HEADS', 150, 11, '#8888a8', 1)
+            for (let i = 0; i < GORGON_HP * gs.gorgons.length; i++) {
+                ctx.fillStyle = i < heads ? CURSE : '#3a3448'
+                ctx.fillRect(252 - (i + 1) * 7, 12, 4, 4)
+            }
         }
     } else {
         // the Gate Hall's bonewright — or the corridor's, when the keeper is

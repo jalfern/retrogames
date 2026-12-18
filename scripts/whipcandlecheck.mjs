@@ -3193,6 +3193,12 @@ const run = (gs, inputFn, ticks) => {
     ok('the shell answers the head\'s fall and the top\'s clear',
         shell.includes("e.t === 'gorgondead'") && shell.includes("e.t === 'apexclear'")
         && shell.includes("playSfx('gorgonhit')"))
+    // the plate is the room's, not the Gate Hall's: room 5 used to fall through
+    // to the BONEWRIGHT default and count a body that is not in the room
+    const art = readFileSync('src/games/WhipAndCandle/art.js', 'utf8')
+    ok('the top carries its own foe plate — the heads, not the bonewright',
+        art.includes("'CURSED HEADS'") && art.includes('GORGON_HP * gs.gorgons.length'),
+        'the plate name and the pip count')
     const well = (id) => Array.isArray(SFX[id]) && SFX[id].length > 0 && SFX[id].every((v) =>
         (v.k === 'tone' && v.f > 0 && v.d > 0 && v.v > 0)
         || (v.k === 'sweep' && v.f0 > 0 && v.f1 > 0 && v.d > 0 && v.v > 0)
