@@ -836,10 +836,31 @@ const SSXGame = () => {
                     const sig = g.standings.join(',')
                     if (sig !== heatEndSigRef.current) {
                         heatEndSigRef.current = sig
+                        // #8647: the book only lands at the line or at the
+                        // window close, so the raw table showed five zeros for
+                        // the ride-out's first ~4 seconds. Project the
+                        // unfinished into the places after the finishers by
+                        // distance — the same order classifyField books at 241
+                        // — so the table reads as a race from the first tick
+                        // and the numbers lock to the real book when the
+                        // window closes. Classified riders already hold their
+                        // booked points (the sig re-render at 241 would
+                        // otherwise double-count them), so they read raw.
+                        // Display-only; the book is untouched.
+                        const finishers = g.riders.filter((r) => r.finished).length
+                        const dnf = g.riders
+                            .filter((r) => !r.finished && !r.classified)
+                            .sort((a, b) => b.s - a.s || a.id - b.id)
                         setHeatEndUi({
                             heat: g.heat, place: g.lastHeatPlace,
                             rows: g.riders
-                                .map((r) => ({ name: r.name, pts: g.standings[r.id], you: r.isP, color: r.color }))
+                                .map((r) => {
+                                    const i = dnf.indexOf(r)
+                                    const pts = i < 0
+                                        ? g.standings[r.id]
+                                        : g.standings[r.id] + PLACE_PTS[Math.min(5, finishers + i)]
+                                    return { name: r.name, pts, you: r.isP, color: r.color }
+                                })
                                 .sort((a, b) => b.pts - a.pts),
                         })
                     }
