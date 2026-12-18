@@ -922,12 +922,22 @@ console.log('pilot')
     // byte-identical pulppul@439 deaths. Floaters now ride the same sweep 1b
     // prices (#7315): floatPath over the hop's arc on the sim's contact
     // bands, threatened → the climb falls through to the priced rollout. L26
-    // clears (C4139) and L27 follows (C4860); the frontier is L28 now —
-    // zenchan@402 ×6 (the next law) — and L22 still pays one perturbation
-    // death (tongling@3857, an ungated blind rise on the diverged
-    // trajectory) before clearing on retry. >= 27 locks the new ceiling in:
-    // a run that stubs the floater sweep reverts to 25 clears.
-    ok(r.levelsCleared >= 27, 'the fall landing prices itself (#8253)', `cleared=${r.levelsCleared} — the L26 pulppul@439 family is behind the run (C4139; #8651 priced floaters into the climb's flight scan), the wall is L28 (zenchan@402)`)
+    // clears (C4139) and L27 follows (C4860). #8667 then broke the L28
+    // zenchan@402 ×6 wall with two laws in the climb. (1) The climb's clock:
+    // climbTarget's qualifying set flipped to row 7 as the bubble rose out of
+    // row 9's window (w = -48 at t=364) — three hops (~108t) with 38t of
+    // escape clock left — so the blind LU commit was a stroll into the pincer
+    // (the escape clock and the landing tick were the same tick, six
+    // byte-identical deaths); climb.len * 36 > clock now falls through to the
+    // priced rollout. (2) The horizon's deadline+6 padding became real: the
+    // escape used to end the rollout candidate AT the escape tick, so the
+    // slack — the exact ticks the pincer needs to land — was never priced and
+    // the death arrived one tick past the blind ending. L22's perturbation
+    // death (tongling@3857) clears on the diverged trajectory too. The run now
+    // clears through L30; the frontier is L31 (zenchan@1128 ×6 — the next
+    // law). >= 28 locks the new ceiling in: a run that stubs the climb's clock
+    // (or the horizon's real slack) reverts to the old 27-clear wall.
+    ok(r.levelsCleared >= 28, 'the fall landing prices itself (#8253)', `cleared=${r.levelsCleared} — the L28/L29/L30 walls are behind the run (#8667: the climb's clock + the horizon's real slack priced the pincer's landing), the frontier is L31 (zenchan@1128)`)
     // The clock prices waiting (#7607): the hold-out stall is tactic-6's
     // mechanism — the pilot shadows a walker's column while the fire window
     // never opens and the cave falls silent (the measured wall: L7 held the
@@ -1488,6 +1498,8 @@ if (process.argv.includes('--mutate')) {
         ['the fall never prices its landing (#7607)', PLANNER, 'if (!p.onGround && hotThreat) {', 'if (!p.onGround && hotThreat && false) {'],
         ['the convergence is never answered (#7607)', PLANNER, 'if (slotFree && p.onGround && hd >= 16 && hd < 130 && Math.abs(hunter.y - p.y) < 14', 'if (slotFree && p.onGround && hd >= 16 && hd < 130 && Math.abs(hunter.y - p.y) < 14 && false'],
         ['the pop never owns the dodge (#7607)', PLANNER, '            dodgeYields = true', '            dodgeYields = false'],
+        ['the climb never prices the escape clock (#8667)', PLANNER, 'const tooLate = climb.r < pr && climb.len * 36 > clock', 'const tooLate = climb.r < pr && climb.len * 36 > clock && false'],
+        ['the horizon forgets the pincer again (#8667)', PLANNER, 'if (t === \'escape\') { score -= 200; escapedAt = k; break }', 'if (t === \'escape\') { score -= 200; escapedAt = k; done = true; break }'],
     ]
     const files = {}
     let died = 0
