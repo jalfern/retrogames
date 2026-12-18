@@ -1382,7 +1382,9 @@ function hitGorgon(gs, g, dir) {
         g.state = 'hurt'
         g.stateT = 0
         g.x = Math.max(WALL_L + 8, Math.min(WALL_R - 8, g.x + dir * 4))
-        gs.events.push({ t: 'hurt' })
+        // the head's own coordinates ride the event — room 5's hurt burst
+        // lands on the head that was struck, not on a hall's absent foe
+        gs.events.push({ t: 'hurt', x: g.x, y: g.y })
     }
 }
 
@@ -1853,6 +1855,26 @@ function stepDaggers(gs) {
             keep.push(d)
             continue
         }
+        if (gs.room === 5) {
+            // the top: the heads answer every steel that reaches them — one
+            // head per beat, the stun window the uniform immunity (the whip's
+            // own law, per projectile). The heads' roads dip through the
+            // candle band and shield it — the timed risk the design promised.
+            // The vigil candles answer like any candle, spent on the break
+            // (the clock candles' own law).
+            if (gorgonHit(gs, d.x - 4, d.x + 4, d.y - 3, d.y + 3, d.vx > 0 ? 1 : -1)) continue
+            let spent = false
+            for (const ac of gs.apex.candles) {
+                if (ac.alive && overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, ac.x - 7, ac.x + 7, ac.y - 7, ac.y + 7)) {
+                    breakApexCandle(gs, ac)
+                    spent = true
+                    break
+                }
+            }
+            if (spent) continue
+            keep.push(d)
+            continue
+        }
         if (foe.hp > 0 && foe.state !== 'dead' &&
             overlaps(d.x - 4, d.x + 4, d.y - 3, d.y + 3, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
             hitFoe(gs, foe, cfg, d.vx > 0 ? 1 : -1)
@@ -1927,11 +1949,29 @@ function stepCrosses(gs) {
                 }
             }
         }
+        if (gs.room === 5) {
+            // the vigil candles answer like scenery — the cross breaks them and
+            // passes through (its own law, the candles' own language)
+            for (const ac of gs.apex.candles) {
+                if (ac.alive && overlaps(c.x - 4, c.x + 4, c.y - 3, c.y + 3, ac.x - 7, ac.x + 7, ac.y - 7, ac.y + 7)) {
+                    breakApexCandle(gs, ac)
+                    break
+                }
+            }
+        }
 
         // the strike — one per leg. The throne room's Sovereign, read through
         // bossSteel (the dagger's own law, per leg): the bare crown pays while
         // the king stands, every part of the demon tolls.
-        if (gs.room === 2) {
+        if (gs.room === 5) {
+            // the top: the heads answer the cross one strike per leg — the
+            // stun window the uniform immunity; the cross itself passes
+            // through (its own law)
+            const legFree = goingOut ? !c.hitOut : !c.hitBack
+            if (legFree && gorgonHit(gs, c.x - 4, c.x + 4, c.y - 3, c.y + 3, c.vx > 0 ? 1 : -1)) {
+                if (goingOut) c.hitOut = true; else c.hitBack = true
+            }
+        } else if (gs.room === 2) {
             const answer = bossSteel(gs, c.x - 4, c.x + 4, c.y - 3, c.y + 3)
             const legFree = goingOut ? !c.hitOut : !c.hitBack
             if (answer === 'toll') {
@@ -2080,6 +2120,25 @@ function stepPaxes(gs) {
             keep.push(ax)
             continue
         }
+        if (gs.room === 5) {
+            // the top: the heads answer every steel that reaches them — one
+            // hit per beat, the stun window the uniform immunity — and the
+            // vigil candles answer like any candle, spent on the break (the
+            // clock's own law). The ground still takes it — the axe's own law.
+            if (gorgonHit(gs, ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, ax.vx > 0 ? 1 : -1)) continue
+            let spent = false
+            for (const ac of gs.apex.candles) {
+                if (ac.alive && overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, ac.x - 7, ac.x + 7, ac.y - 7, ac.y + 7)) {
+                    breakApexCandle(gs, ac)
+                    spent = true
+                    break
+                }
+            }
+            if (spent) continue
+            if (ax.y >= GROUND_Y - 2) { gs.events.push({ t: 'axegone' }); continue }
+            keep.push(ax)
+            continue
+        }
         if (foe.hp > 0 && foe.state !== 'dead' &&
             overlaps(ax.x - 4, ax.x + 4, ax.y - 3, ax.y + 3, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
             hitFoe(gs, foe, cfg, ax.vx > 0 ? 1 : -1)
@@ -2224,6 +2283,31 @@ function stepBottles(gs) {
             keep.push(b)
             continue
         }
+        if (gs.room === 5) {
+            // the top: the heads answer the flask like any steel — one hit per
+            // beat, the stun window the uniform immunity — and the vigil
+            // candles answer like any candle: the glass breaks, the water
+            // kindles (the clock's law, the pillar's own promise)
+            if (gorgonHit(gs, b.x - 3, b.x + 3, b.y - 3, b.y + 3, b.vx > 0 ? 1 : -1)) {
+                shatterFlask(gs, b.x, b.y)
+                continue
+            }
+            let spent = false
+            for (const ac of gs.apex.candles) {
+                if (ac.alive && overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3, ac.x - 7, ac.x + 7, ac.y - 7, ac.y + 7)) {
+                    breakApexCandle(gs, ac)
+                    shatterFlask(gs, b.x, b.y)
+                    spent = true
+                    break
+                }
+            }
+            if (spent) continue
+            // the ground still takes it — the flask's own law: every break,
+            // and the ground's touch, shatters the glass into the pillar
+            if (b.y >= GROUND_Y - 2) { shatterFlask(gs, b.x, GROUND_Y - 2); continue }
+            keep.push(b)
+            continue
+        }
         if (foe.hp > 0 && foe.state !== 'dead' &&
             overlaps(b.x - 3, b.x + 3, b.y - 3, b.y + 3, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
             hitFoe(gs, foe, cfg, b.vx > 0 ? 1 : -1)
@@ -2249,9 +2333,24 @@ function stepFlames(gs) {
     const keep = []
     for (const fl of gs.flames) {
         fl.t--
-        if (fl.room === gs.room && fl.t % BURN_EVERY === 0 && foe && foe.hp > 0 && foe.state !== 'dead' &&
-            overlaps(fl.x - 6, fl.x + 6, GROUND_Y - 32, GROUND_Y, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
-            hitFoe(gs, foe, cfg, foe.x >= fl.x ? 1 : -1)
+        if (fl.room === gs.room && fl.t % BURN_EVERY === 0) {
+            if (foe && foe.hp > 0 && foe.state !== 'dead' &&
+                overlaps(fl.x - 6, fl.x + 6, GROUND_Y - 32, GROUND_Y, foe.x - 8, foe.x + 8, foe.y - 28, foe.y)) {
+                hitFoe(gs, foe, cfg, foe.x >= fl.x ? 1 : -1)
+            } else if (gs.room === 5) {
+                // the top: the heads answer the pillar when they dip into its
+                // column — one point per window, the stun window the uniform
+                // immunity. The fire pushes the head away from its OWN column
+                // (gorgonHit's dir is one value for the whole rect; the
+                // pillar's is per head).
+                for (const g of gs.gorgons) {
+                    if (g.state === 'drift' && g.hp > 0 &&
+                        overlaps(fl.x - 6, fl.x + 6, GROUND_Y - 32, GROUND_Y, g.x - 7, g.x + 7, g.y - 7, g.y + 7)) {
+                        hitGorgon(gs, g, g.x >= fl.x ? 1 : -1)
+                        break
+                    }
+                }
+            }
         }
         if (fl.t > 0) keep.push(fl)
     }
