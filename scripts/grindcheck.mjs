@@ -51,7 +51,19 @@
 // lease word bank re-froze with it (WORDS62: S44/K235/A306/T867/E1023 on
 // DRAIN+FOOT, S14/K303/A867/T915 on TIP; SADDLE_YAWS/ARCS re-derived by
 // scripts/gcsaddle.mjs, all 25 laws green) and the tour-cam dwell chain
-// re-anchored on the moved median (0.788 → 0.836). The #7800 MAXV hold is
+// re-anchored on the moved median (0.788 → 0.836). The RAIL/LONG/TRIPLE
+// real-ride links re-grounded by ROUTE DESIGN: the staging seat moves
+// x 15.2 → 13 at speed 6 → 7 — under the folded feed the old seat's ollie
+// apex lands on the bank's climb before rail height, and its main-green was
+// the drop-away launch-air latch slice-28's law killed; from the new seat
+// the apex meets the ledge's west bite ascending and the whole sentence
+// rides for real (ledge → link at lastRailT 0.417 inside the 1.5 window →
+// Rail Line pays → rim → TRIPLE LINE, delta measured trick + 500; the
+// pocket: seats 12–13.5 × speeds 6.5–8 all ride). The #8476 bench carry
+// re-grounded with it: the 6.5 floor carries the rider onto the kicker's
+// slope by the old t=220 terminal (grounded, never popped) — the crossing
+// is now a run-wide grounded-flat flag over 320 ticks; the law, the terrace
+// never pops the rider, untouched. The #7800 MAXV hold is
 // OVER: the 12.5-class
 // raise ships WITH its owed route re-tune — v5's slice-33 east brake rides
 // 5.8 → 7.5 (the 6.5 floor made the old threshold never release) and WP_SPOT
@@ -74,8 +86,7 @@
 // (the crest no longer bleeds under the 5 m/s flip law — the line arrives at
 // 7.44 and the climb bottoms at 5.27; an honest brake or a route change,
 // the airborne ≤5 law itself is untouched), v12's dare hunt (the line now
-// LOSES — 1080/7201), the #5164 lip-ladder band, the TRIPLE/LONG/RAIL line
-// links, the switch check. (6) the mechanical pins are DONE: the driven
+// LOSES — 1080/7201), the #5164 lip-ladder band, the switch check. (6) the mechanical pins are DONE: the driven
 // family (slices 119–142: bankTicks 338/433, pop 235, rung pay off the
 // rungflow wire) plus slice 33 commit ticks 235/303/529/737/1485/1880,
 // slice 50 rev 2 → 1, slice 53 gems t1974/t2025, slice 127 Revert t735,
@@ -5017,17 +5028,25 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         s.phase = 'play'
         s.x = 114.8; s.z = -27; s.y = SHELF3.h; s.heading = Math.PI / 2; s.speed = 6
         s.air = false; s.vy = 0
-        let airTicks = 0, dev = 0, downed = false
-        for (let t = 0; t < 220; t++) {
+        // #8520 fold re-ground: the 6.5 cruise floor carries the rider onto
+        // the kicker's slope by the old t=220 terminal (endY 0.449 IS the
+        // slope — grounded, never popped; y tracks the ground at every
+        // grounded tick). The law is unchanged — the terrace never pops the
+        // rider — so the crossing is now proven by a run-wide flag (grounded
+        // on the flat lane past the slope, z > 2) over a 320-tick window
+        // instead of a terminal snapshot calibrated to main's slower feed.
+        let airTicks = 0, dev = 0, downed = false, flatCrossed = false
+        for (let t = 0; t < 320; t++) {
             step(s, {})
             if (s.air) airTicks++
             if (!s.air && Math.abs(s.z) >= 10.5 && Math.abs(s.z) <= 29.5) dev = Math.max(dev, Math.abs(s.y - SHELF3.h))
             if (!s.air && s.z > -8 && s.y < 0.05) downed = true
+            if (!s.air && s.z > 2 && Math.abs(s.y) < 0.05) flatCrossed = true
             s.events.length = 0
         }
         ok('#8476 the bench carries — the north terrace\'s flat top holds the rider at SHELF3.h with zero deviation and zero air ticks, the z-end ramp downs to the lane and the flight lane is crossed on the ground',
-            airTicks === 0 && dev < 1e-3 && downed && !s.air && s.z > -8 && Math.abs(s.y) < 0.05,
-            `air=${airTicks} dev=${dev.toFixed(6)} endZ=${s.z.toFixed(2)} endY=${s.y.toFixed(3)} downed=${downed}`)
+            airTicks === 0 && dev < 1e-3 && downed && flatCrossed && !s.air && s.z > -8,
+            `air=${airTicks} dev=${dev.toFixed(6)} endZ=${s.z.toFixed(2)} endY=${s.y.toFixed(3)} downed=${downed} flat=${flatCrossed}`)
     }
 
     // #8476 item 1 — the lip pop: rolling east along the top, the crisp lip
@@ -6356,9 +6375,16 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     {
         // THE LINK RIDES: the real path — ollie onto the ledge from the deck
         // approach, ride it east, pop the end: the link catches the arc and
-        // the line pays its own unique at read = commit.
+        // the line pays its own unique at read = commit. #8520 ROUTE DESIGN:
+        // the seat moves x 15.2 → 13 at speed 6 → 7 — under the folded feed
+        // the old seat's ollie apex lands on the bank's climb before rail
+        // height, and its main-green was the drop-away launch-air latch
+        // slice-28's law killed; from x=13 the apex (1.19 m at x≈15.9) meets
+        // the ledge's west bite ascending and the sentence rides for real
+        // (measured pocket: seats 12–13.5 × speeds 6.5–8, the link caught at
+        // lastRailT 0.417 inside the 1.5 window).
         const s = makeGame(5, 'run'); s.phase = 'play'
-        s.x = 15.2; s.z = -5.5; s.y = parkHeight(15.2, -5.5); s.heading = 0; s.speed = 6
+        s.x = 13; s.z = -5.5; s.y = parkHeight(13, -5.5); s.heading = 0; s.speed = 7
         step(s, { a: true })
         let t = 0
         while (!s.grind && t++ < 120) step(s, {})
@@ -6423,9 +6449,11 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // the count ─────────────────────────────────────────────────────────────
     {
         // THE REAL RIDE COUNTS: the RAIL LINE path itself leaves the count at
-        // one paid link — one steel short of the escalation.
+        // one paid link — one steel short of the escalation. #8520 ROUTE
+        // DESIGN: the RAIL LINE seat (x=13 at speed 7) — the folded feed's
+        // honest approach, measured above.
         const s = makeGame(5, 'run'); s.phase = 'play'
-        s.x = 15.2; s.z = -5.5; s.y = parkHeight(15.2, -5.5); s.heading = 0; s.speed = 6
+        s.x = 13; s.z = -5.5; s.y = parkHeight(13, -5.5); s.heading = 0; s.speed = 7
         step(s, { a: true })
         let t = 0
         while (!s.grind && t++ < 120) step(s, {})
@@ -6518,8 +6546,11 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         // (Rail Line), the link's own end pop carries the arc east, and THE
         // RIM catches it — the third steel pays TRIPLE LINE through the
         // existing addTrick economy, read = commit, no new sim byte on the ride.
+        // #8520 ROUTE DESIGN: the RAIL LINE seat (x=13 at speed 7) rides the
+        // whole sentence for real — ledge → link → rim, the TRIPLE delta
+        // measured at trick + 500 exactly.
         const s = makeGame(5, 'run'); s.phase = 'play'
-        s.x = 15.2; s.z = -5.5; s.y = parkHeight(15.2, -5.5); s.heading = 0; s.speed = 6
+        s.x = 13; s.z = -5.5; s.y = parkHeight(13, -5.5); s.heading = 0; s.speed = 7
         step(s, { a: true })
         let t = 0
         while (!s.grind && t++ < 120) step(s, {})
