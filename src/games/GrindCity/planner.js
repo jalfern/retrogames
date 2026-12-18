@@ -37,11 +37,14 @@ export const WP = [
 // Showcase only — the graded win line, letters and every bail law are untouched.
 // v = 4 is the RAIL loop (#4080 slice 15) — see WP_RAIL: it rides the plaza
 // rail with a feeble hold, so the grind is demonstrated for real.
-// v = 7 is the HEEL loop (#5018): it pops at the plaza→pipe mound crest, where
-// the route's own climb has already bled the speed under the flip's 5 m/s
-// Heelflip law — no brake. The crest's downhill switches pump AND push off, so
-// B is free for a true rising edge on the first airborne tick; cool swallows
-// the landing manual. The showcase banks the heel flick it shows (slice 119).
+// v = 7 is the HEEL loop (#5018): it plants the plaza→pipe mound's wall — the
+// sim's plant law takes the climb and buys the height with the ride, leaving
+// ~4 m/s in the air, under the flip's 5 m/s Heelflip law — no brake, no crouch
+// key, the route's own wall pays for it. (#8520 moved the seat: momentum's
+// hotter feed bottoms the old crest pop at 5.27 m/s, still above the law.) The
+// press is steer-free and waits the landing grace; B is free for a true rising
+// edge on the first airborne tick. The showcase banks the heel flick it shows
+// (slice 119).
 // v = 10 is the BIG loop (#3941 slice 129, RESTORED by #7850, re-aimed by
 // #8322): v0's drain aimed into the gap lane's EAST shoulder (WP_AIR), the
 // lip pop at the CLASSIC gate 10 — the straighter line carries ~9.0 m/s into
@@ -668,23 +671,29 @@ function botInner(st, bot) {
     // #5018 — the HEEL loop: the one side no other attract line can show.
     // Every other pop in the tour launches at ~8 m/s, and the sim's flip law
     // (speed > 5 ⇒ kick side) means those are always kick flips — a Heelflip
-    // callout could only ever lie. The route pops at the
-    // plaza → pipe mound crest (i === 4) instead: the climb has already bled
-    // the speed under the Heelflip's 5 m/s law — no brake, the route's own
-    // geometry pays for it — and the crest's downhill switches pump AND push
-    // off, so B is free for a true rising edge on the first airborne tick.
-    // Release before the catch (the 360° target freezes mid-air) and the
-    // landing settles clean; the 90-tick cool then covers the rail just past
-    // the pipe and holds the landing Manual out of the picture, so the paid
-    // names of the loop are exactly the four the HUD tells you about. The
+    // callout could only ever lie. #8520 moved the seat: the old plaza→pipe
+    // mound crest pop bottoms at 5.27 m/s under momentum's hotter feed — still
+    // above the law — so the crest no longer pays. The seat is now the mound's
+    // own WALL: the sim's plant law (slope ≥ 0.70 — you drive into it) takes
+    // the climb and buys the height with the ride, and PLANT_KEEP 0.55 leaves
+    // ~4 m/s in the air — under the Heelflip's 5 m/s law. No brake, no crouch
+    // key (the plant is an A press — the demo pads never duck, slice 139's law
+    // holds by construction): the route's own wall pays for it. The press is
+    // steer-free (the plant captures no spin) and waits the landing grace like
+    // every other plant gate (#7850); the commit edge takes the first airborne
+    // tick — the pop's airTrick is fresh and B is free (the pump gate is
+    // air-off). The single press freezes the 360° target mid-air and the
+    // landing settles clean, paying the wall's own tier beside the flick. The
     // showcase banks the heel flick it shows (slice 119 honesty). Purely
     // additive: every other style's plan is untouched.
     if (bot.v === 7) {
         if (!bot.hFired && bot.i === 4 && !st.air && !st.grinding && !st.manual && bot.seq < 0 &&
-            bot.gseq === 0 && st.speed <= 4.7 && st.speed >= 3 && st.slope < -0.18 && st.slope > -0.45) {
-            bot.hFired = true; bot.hpulse = 2; bot.cool = 90
+            bot.gseq === 0 && bot.cool === 0 && st.manualT <= 0 &&
+            st.x <= -4 && st.z > 11 && st.slope >= 0.70 && st.speed >= 3.5) {
+            bot.hFired = true; bot.cool = 90
+            pad.a = true; pad.b = false
+            pad.left = false; pad.right = false   // steer-free press — the plant captures no spin
         }
-        if (bot.hpulse > 0) { bot.hpulse--; pad.a = true }
         if (bot.hFired && st.air && !bot.hFlip && !bot.bWas && st.speed <= 5) {
             bot.hFlip = true; pad.b = true   // the commit edge: mid-air, slow, single press
         }

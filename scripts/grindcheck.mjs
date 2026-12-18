@@ -682,7 +682,7 @@ function drive(seed) {
             m.bails === 0 && m.tricks.some(e => e.startsWith('trick:Manual')) && m.won,
             `bails=${m.bails} tricks=${JSON.stringify(m.tricks)}`)
         const h = runV(seed, 7)
-        ok(`seed ${seed}: heel line pops the crest, lands the Heelflip at the frozen price, never bails, still wins`,
+        ok(`seed ${seed}: heel line plants the mound wall, lands the Heelflip at the frozen price, never bails, still wins`,
             h.bails === 0 && h.tricks.some(e => e.startsWith('trick:Heelflip:80')) && h.won,
             `bails=${h.bails} tricks=${JSON.stringify(h.tricks)}`)
     }
