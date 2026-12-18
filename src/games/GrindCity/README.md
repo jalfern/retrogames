@@ -14919,3 +14919,37 @@ contact sheet burns a text track beside every frame — time · speed · the
 buttons held at the tick, plus the last ~0.5 s of held buttons one glyph per
 tick — so the critic can read "two pushes, full speed" without guessing
 (Jon, 07:59Z; the #8294 class: a recording that cannot show what changed).
+
+## #8321 — the lobby lost its gate (stage-select slice)
+
+The hub tier (#7814's park choice) is **gone**: the lobby is ONE tier, nine
+cards, every card open from the first boot. `cycleStage` is the whole registry
+ring (no gate, wraps at the crown); the lobby wears a 3×3 `stage-row` grid
+inside the dwell-fade cluster (#4555's law — it fades with the crane's shot and
+returns when the board is yours). The grid is the phone's picker: every card is
+a real `<button>` with `pointer-events-auto` (the HUD root is pointer-events-
+none — the shop chip and resume line opt in the same way), so App's tapStart
+(#430 — it skips button targets) never answers a card tap with a synthetic
+Space, and no guard arm lives on them (#6001's arms stay on the canvas tap,
+where the synthetic pair CAN follow — the count there is four, not five: the
+hub's descent arm died with the hub). Enter/Space on a focused card or mode
+chip rides the shop chip's keyboard arm. The mode chips (`mode-run` /
+`mode-free`) ARE the phone's drop-in. The store still RECORDS crowns
+(`grindcity.stages.v1` — the codec, the bonus, the ceremony); it gates nothing.
+The ceremony's sub names the NEXT card (`X TOUR · Y NEXT`), not an unlock; the
+over card's capstone line already read NEXT. ESC in the attract opens nothing —
+the select IS the first tier (the pre-#7814 fresh-shelf behavior, for everyone
+now). The ticker's `SEVEN RUNGS … UNLOCK` line became `NINE CARDS · TWO PARKS
+— EVERY CARD OPEN FROM THE START · CROWN A TOUR +1500`; the `WHOLE WORD MOVES
+HOUSE` line STAYED (it was never false — the slice-61/62/63 pins own it; a
+`WHAT TO PRESS` controls-summary line was added beside it, not instead of it).
+
+**Check truth**: grindstagesc's ladder leg seeds NOTHING now — a fresh shelf
+climbs every rung with ArrowUp ×n, which is the issue's own ask proved per
+rung. The rung-9 baseline failure was the CHECK's own missing seed: RUNGS[8]
+rode `teleport(undefined)` — `Object.assign(sim, undefined)` is a no-op, the
+rider never seeded, the grab2 gate never closed. The seed shape rung 3 rides
+(`{chal:2, railGrabCnt:2}` — same `grab2` counter) closes it; no sim bug, no
+quarantine. The phone leg must dismiss #8296's first-run controls sheet first
+(the sheet rides the lobby once on a fresh touch first run — one tap, and the
+tap is App's own skip; the memory law is proved on the leg's second page).

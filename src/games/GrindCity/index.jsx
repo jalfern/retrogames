@@ -328,6 +328,7 @@ const MESSAGES = [
     'GROUNDED IN THE PIT? THE ARROW READS YOUR FACE · FACING NORTH, THE WALL IS YOUR WAY OUT',
     'S-K-A-T-E SITS WHERE THE LINE RIDES — EVERY LEASE SPELLS THE WORD IN RIDE ORDER',
     'THE WHOLE WORD MOVES HOUSE — TIP, DRAIN OR FOOT RE-SITS S-K-A-T-E · READ THE DROP-IN CALL',
+    'WHAT TO PRESS: A OLLIES · B PUMPS AND FLIPS · ◀ ▶ STEERS — WHAT HAPPENS: CLEAN TRICKS BANK, A BAIL FORFEITS THE LINE',
     'A = OLLIE · HOLD IN AIR = GRAB · PRESS ON LANDING = MANUAL',
     'GRAB PAY BY REACH · INDY 60 · NOSEGRAB 90 · MELON 110 · METHOD 140',
     'B = PUMP SLOPES · HOLD ON FLAT GROUND = PUSH OFF · FLIP IN THE AIR · HOLD ON A RAIL = GRAB',
@@ -342,7 +343,7 @@ const MESSAGES = [
     'HOLD ◀/▶ THROUGH A SPIN — BIG AIRS COMMIT 360s AND BEYOND · RELEASE TO FREEZE IT',
     'CLEAN TRICKS CHARGE THE SPECIAL METER · REVERTS + MEGA AIRS COUNT DOUBLE · FULL = IT FIRES ON YOUR NEXT AIR — SCORE ×2',
     'THREE CHALLENGES TOUR THE PARK — GAP BIG AIR · 2 REVERTS · ROOF MEGA — EACH PAYS + A TOUR BONUS',
-    'CROWN A STAGE TOUR TO UNLOCK THE NEXT — SEVEN RUNGS, SEVEN LINES, SEVEN CLOCKS',
+    'TEN CARDS · THREE PARKS — EVERY CARD OPEN FROM THE START · CROWN A TOUR +1500',
 ]
 
 // #3941 slice 169 — the trophy: a device that has crowned the top rung rides
@@ -453,22 +454,18 @@ const GrindCityGame = () => {
         return () => clearInterval(t)
         // eslint-disable-next-line react-hooks/exhaustive-deps -- keeperSay is stable (refs + setters only); the till's opening is the clock
     }, [shopOpen])
-    // #3941 slice 7 — career stages: the lobby picks a rung (↑/↓), crowning a
-    // tour unlocks the next. Persisted via grindcity.stages.v1 (survives the
-    // page like the record does); stageSelRef mirrors state for the loop.
+    // #3941 slice 7 — career stages: the lobby picks a rung (↑/↓). #8321 —
+    // every card is open from the start; crowning a tour RECORDS the climb
+    // (the store, the bonus, the ceremony) but gates nothing. Persisted via
+    // grindcity.stages.v1 (survives the page like the record does);
+    // stageSelRef mirrors state for the loop.
     const [stageSel, setStageSel] = useState(0)
     const [stageUnlocked, setStageUnlocked] = useState(0)
     const stageSelRef = useRef(0)
     const unlockedRef = useRef(0)
-    // #7814 slice 1 — THE HUB: when the ladder is alive (something crowned),
-    // the plaza opens on a park choice instead of the flat line — level
-    // select shows the parks and their cards, and progression reads as a
-    // ladder you climb and revisit. A fresh page (unlocked 0) never sees it:
-    // rung 1 is the only option, so the hub would be a door onto one room.
-    const [hubOpen, setHubOpen] = useState(false)
-    const [parkSel, setParkSel] = useState(0)
-    const hubOpenRef = useRef(false)
-    const parkSelRef = useRef(0)
+    // #8321 — the hub tier (#7814 slice 1) is GONE: one tier, nine cards, no
+    // door between parks — the select is the first tier, so there is nothing
+    // to descend into and no seat to lose.
     // #3941 slice 169 — THE PARK IS YOURS: the ladder's finale flag. The top
     // rung crowned is the one crown with no next; the bit persists in the
     // stage store (wire-compatible — a legacy store reads false) and the
@@ -544,6 +541,10 @@ const GrindCityGame = () => {
         // #3941 slice 16 — the shop bridge (same pattern as share/resume):
         // the attract/over chips and the shop screen call into the loop.
         shopFn: { current: null },
+        // #8321 — the stage-select bridges (same pattern as shop/resume): the
+        // grid's chips and the mode buttons call into the loop.
+        pickStageFn: { current: null },
+        dropInFn: { current: null },
         styleChip: { current: null },
         // #3941 slice 153 — the simmer chip: the live cooking of the dare's
         // premium mid-ride (read = commit, before the settle — the purse the
@@ -836,9 +837,9 @@ const GrindCityGame = () => {
                 if (validStageStore(o)) {
                     unlockedRef.current = o.unlocked; setStageUnlocked(o.unlocked)
                     if (o.done) { ladderDoneRef.current = true; setLadderDone(true) }
-                    // #7814 — a returning visitor lands on the hub: the park
-                    // choice opens over the ladder this device already climbed.
-                    if (o.unlocked > 0) { hubOpenRef.current = true; setHubOpen(true) }
+                    // #8321 — the store still records the climb, but the
+                    // select gates on nothing: a returning visitor lands on
+                    // the full nine-card grid at card 1, like everyone.
                 }
             }
         } catch { /* no storage — the ladder starts at rung 1 */ }
@@ -1589,9 +1590,8 @@ const GrindCityGame = () => {
             setScreen('attract')
             setResult(null)
             lastRace = null   // #3941 slice 6: the plaza releases the race card too
-            // #7814 — the plaza is a hub you ride from: every return to the
-            // attract with a living ladder opens the park choice.
-            if (unlockedRef.current > 0) { hubOpenRef.current = true; setHubOpen(true) }
+            // #8321 — the plaza IS the select: every return to the attract
+            // wears the full grid at the seat the run left.
         }
 
         const cycleMode = (d) => {
@@ -1600,63 +1600,32 @@ const GrindCityGame = () => {
             audioController.playTone(520 + d * 120, 0.05, 'square', 0.07)
         }
 
-        // #3941 slice 7 — pick a career rung on the lobby (↑/↓). Locked rungs
-        // simply aren't in the rotation: the crown is the only key. With rung 1
-        // the only option the arrows click — nothing to pick, nothing to lose.
-        // #7814 slice 1 — the rotation is the RUNG'S OWN PARK: the second
-        // park's cards hang off the ladder as a branch, so a park is climbed
-        // within itself — the arrows never walk past the crown into the next
-        // district. The hub (below) is the door between parks.
+        // #3941 slice 7 — pick a career rung on the lobby (↑/↓).
+        // #8321 — every card is open: the ring is the whole registry, and a
+        // fresh shelf climbs to THE BOWL LINE exactly like a crowned one. The
+        // crown still records (the store, the bonus, the ceremony) — the lobby
+        // just no longer gates on it. The park the seat rides reads on the
+        // branch line under the detail line, and the grade previews it.
         const cycleStage = (d) => {
-            const top = unlockedRef.current
-            if (top <= 0) { audioController.playTone(300, 0.05, 'square', 0.05); return }
-            const br = LADDER.find((b) => b.cards.includes(stageSelRef.current))
-            const parkRing = br ? br.cards.filter((c) => c <= top) : null
-            const ring = parkRing && parkRing.length ? parkRing : Array.from({ length: top + 1 }, (_, i) => i)
-            const at = ring.indexOf(stageSelRef.current)
-            const n = ring[(at + d + ring.length) % ring.length]
+            const n = (stageSelRef.current + d + STAGES.length) % STAGES.length
             stageSelRef.current = n
             setStageSel(n)
             lookGrade(n)   // #7814 — the lobby previews the district the card rides
             audioController.playTone(520 + d * 160, 0.05, 'square', 0.07)
         }
-
-        // #7814 slice 1 — THE PARK CHOICE (the hub tier). Arrows hop the parks
-        // the ladder has opened; Space rides the chosen park's ladder, seated
-        // at its top unlocked rung — the rung this park would offer next. The
-        // district previews through the grade itself (the park's top unlocked
-        // card is the bind), so the lobby wears the park before the drop-in.
-        // A park is LOCKED while no card of it is unlocked: the row stays
-        // visible — the locked EAST row is the promise of the branch, not a
-        // missing feature.
-        const rideableParks = () =>
-            PARKS.map((p, i) => i).filter((i) =>
-                LADDER.some((b) => b.park === PARKS[i].id && b.cards.some((c) => c <= unlockedRef.current)))
-        const parkTopCard = (pi) => {
-            const br = LADDER.find((b) => b.park === PARKS[pi].id)
-            if (!br) return 0
-            const open = br.cards.filter((c) => c <= unlockedRef.current)
-            return open.length ? open[open.length - 1] : br.cards[0]
+        // #8321 — the select bridges: the grid's chips pick a card (the same
+        // law as the arrows — seat, preview, tone), the mode buttons drop into
+        // the seat's card in their mode. Both mount as real <button>s, so App's
+        // tapStart (#430 — it skips button targets) never answers them with a
+        // synthetic Space; no guard arm lives here (#6001's arms stay on the
+        // canvas tap, where the synthetic pair CAN follow).
+        hud.pickStageFn.current = (n) => {
+            stageSelRef.current = clampStage(n)
+            setStageSel(n)
+            lookGrade(n)
+            audioController.playTone(560, 0.05, 'square', 0.06)
         }
-        const cyclePark = (d) => {
-            const ride = rideableParks()
-            if (ride.length < 2) { audioController.playTone(300, 0.05, 'square', 0.05); return }
-            const at = ride.indexOf(parkSelRef.current)
-            const next = ride[(at + d + ride.length) % ride.length]
-            parkSelRef.current = next
-            setParkSel(next)
-            lookGrade(parkTopCard(next))   // the hop previews the district it lands on
-            audioController.playTone(520 + d * 160, 0.05, 'square', 0.07)
-        }
-        const descendPark = () => {
-            const top = parkTopCard(parkSelRef.current)
-            stageSelRef.current = top
-            setStageSel(top)
-            lookGrade(top)
-            hubOpenRef.current = false
-            setHubOpen(false)
-            audioController.playTone(660, 0.06, 'square', 0.07)
-        }
+        hud.dropInFn.current = (m) => { startGame(m) }
 
         // A crowned tour unlocks the next rung (and the ladder outlives the
         // page). Storage failures never break the ride — the session is still
@@ -1967,13 +1936,10 @@ const GrindCityGame = () => {
                 if (screenRef.current !== 'attract') {
                     pausedRef.current = !pausedRef.current
                     setPaused(pausedRef.current)
-                } else if (c === 'Escape' && !hubOpenRef.current && unlockedRef.current > 0) {
-                    // #7814 — the ladder tier answers ESC with the park hub:
-                    // the choice is always one key away, never a dead end.
-                    hubOpenRef.current = true
-                    setHubOpen(true)
-                    audioController.playTone(440, 0.05, 'square', 0.06)
                 }
+                // #8321 — the attract has no hub tier to answer ESC with:
+                // the select IS the first tier, so ESC stays a no-op there
+                // (the pre-#7814 fresh-shelf behavior, for everyone now).
                 return
             }
             if (pausedRef.current) return
@@ -1985,18 +1951,9 @@ const GrindCityGame = () => {
                 // still cycle, Space still drops in). The tour never swallows
                 // or delays an input.
                 dropTour()
-                // #7814 slice 1 — THE HUB TIER: when the ladder is alive the
-                // plaza opens on the park choice; arrows hop parks, Space (or
-                // Enter) rides the chosen park's ladder. The skip law still
-                // holds — no key is swallowed, every key keeps a job.
-                if (hubOpenRef.current && unlockedRef.current > 0) {
-                    if (c === 'ArrowUp' || c === 'ArrowDown') { cyclePark(c === 'ArrowUp' ? 1 : -1); return }
-                    if (c === 'Space' || c === 'Enter') { descendPark(); return }
-                    if (c === 'ArrowLeft' || c === 'ArrowRight') { cycleMode(c === 'ArrowRight' ? 1 : -1); return }
-                    if (c === 'KeyR' && pendingRun) { resumePending(); return }   // #3470: the line waits no more
-                    if (c.startsWith('Arrow') || /^Key/.test(c)) { startGame(modeRef.current); return }
-                    return
-                }
+                // #8321 — one tier: arrows pick the card, ◀▶ the mode, Space
+                // (or any other key) drops in. The skip law still holds — no
+                // key is swallowed, every key keeps a job.
                 if (c === 'ArrowLeft' || c === 'ArrowRight') { cycleMode(c === 'ArrowRight' ? 1 : -1); return }
                 if (c === 'ArrowUp' || c === 'ArrowDown') { cycleStage(c === 'ArrowUp' ? 1 : -1); return }   // #3941 slice 7: pick the rung
                 if (c === 'KeyR' && pendingRun) { resumePending(); return }   // #3470: the line waits no more
@@ -2033,9 +1990,11 @@ const GrindCityGame = () => {
             // not act on the screen the tap just opened. 'play' has no branch:
             // there the synthetic Space IS the tap's job (tap-to-ollie).
             if (screenRef.current === 'attract') {
-                // #7814 — the tap rides the hub first: on a phone the park
-                // choice is the ladder tier's door, then the tap drops in.
-                if (hubOpenRef.current && unlockedRef.current > 0) { tapSpaceGuard = true; descendPark(); return }
+                // #8321 — one tier: the canvas tap drops into the seat's card
+                // in the current mode. The grid's chips and the mode buttons
+                // are <button>s — their taps never reach this listener, and
+                // App's tapStart skips button targets, so no stray Space ever
+                // follows them; the guard arms here, on the canvas tap.
                 tapSpaceGuard = true; startGame(modeRef.current)
             }
             else if (screenRef.current === 'replay') { tapSpaceGuard = true; finishOver() }
@@ -2754,7 +2713,7 @@ const GrindCityGame = () => {
                                     // past the crown, so the ceremony speaks for
                                     // every branch, never for one card's name.
                                     ? 'EVERY RUNG CROWNED · THE LADDER IS YOURS'
-                                    : `${STAGES[n].short} TOUR · ${STAGES[Math.min(n + 1, STAGES.length - 1)].name} UNLOCKED`
+                                    : `${STAGES[n].short} TOUR · ${STAGES[Math.min(n + 1, STAGES.length - 1)].name} NEXT`
                             }
                         }
                         if (n === STAGES.length - 1 && !ladderDoneRef.current) {
@@ -6229,13 +6188,13 @@ const GrindCityGame = () => {
                             its own frosted plate, so world chrome (the spinning
                             S-K-A-T-E cards, deck paint) reads as park BEHIND the
                             column instead of riding over the title, the tagline or
-                            the RUN 01 / FREE SKATE row at any camera angle. Same
+                            the RUN / FREE SKATE row at any camera angle. Same
                             grammar as the crown card (rounded, black/60 family);
                             the blur is what keeps a gold card from reading as ink
                             on the title. */}
                         <div className="flex max-w-[94vw] flex-col items-center rounded-3xl border border-white/10 bg-black/50 px-2 py-5 backdrop-blur-[2px] sm:px-10 sm:py-6">
                         <div data-q="attract-title" className="text-6xl font-black italic tracking-tight text-[#ffd35e] drop-shadow-[0_4px_0_rgba(0,0,0,.9)]">GRIND CITY</div>
-                        <div className="mt-1 text-sm tracking-[0.5em] text-white/80">ONE PARK · LONG LINES</div>
+                        <div className="mt-1 text-sm tracking-[0.5em] text-white/80">THREE PARKS · TEN LINES</div>
                         {best && (
                             <div className={`mt-3 max-w-[88vw] text-center text-sm font-bold tracking-[0.25em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${best.won ? 'text-[#ffd35e]' : 'text-white/85'}`}>
                                 {allTime ? 'ALL-TIME BEST LINE' : 'BEST LINE'} {best.score} PTS · {best.letters}/5{best.won ? ' ★ GOALS' : ''}
@@ -6244,46 +6203,37 @@ const GrindCityGame = () => {
                         {sharedPts != null && (
                             <div className="mt-2 text-sm font-black italic tracking-[0.25em] text-[#7dffb0] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">SHARED LINE · {sharedPts} PTS</div>
                         )}
+                        {/* #8321 — the mode buttons ARE the phone's drop-in: tap
+                            RUN n / FREE SKATE and the seat's card rides in that
+                            mode. Real <button>s — App's tapStart (#430) skips
+                            button targets, so no synthetic Space ever follows
+                            them; ←/→ still toggle the gold for the keyboard's
+                            any-key / tap-off-the-chips drop-in. pointer-events-
+                            auto is the chip law (the HUD root is pointer-events-
+                            none — the shop chip and resume line opt in the same
+                            way), and Enter/Space on a focused chip rides the
+                            shop chip's own keyboard arm. */}
                         <div className="mt-6 sm:mt-8 flex gap-3 text-sm font-bold tracking-widest">
-                            <span className={`rounded border px-3 py-1 ${mode === 'run' ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-white/30 text-white/40'}`}>◀ RUN 01</span>
-                            <span className={`rounded border px-3 py-1 ${mode === 'free' ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-white/30 text-white/40'}`}>FREE SKATE ▶</span>
+                            <button type="button" data-q="mode-run" onPointerDown={(e) => { e.stopPropagation(); if (hud.dropInFn.current) hud.dropInFn.current('run') }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.dropInFn.current) hud.dropInFn.current('run') } }} className={`pointer-events-auto rounded border px-3 py-1 ${mode === 'run' ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-white/30 text-white/40'}`}>◀ RUN {stageSel + 1}</button>
+                            <button type="button" data-q="mode-free" onPointerDown={(e) => { e.stopPropagation(); if (hud.dropInFn.current) hud.dropInFn.current('free') }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.dropInFn.current) hud.dropInFn.current('free') } }} className={`pointer-events-auto rounded border px-3 py-1 ${mode === 'free' ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-white/30 text-white/40'}`}>FREE SKATE ▶</button>
                         </div>
-                        {/* #3941 slice 7 — the career ladder: the rung this run
-                            rides. ↑/↓ (or the pad's stick) pick among crowned
-                            rungs; the crown is the only key to the next. */}
-                        {/* #4080 item 1 — first-load density on phones: a
-                            first-timer does not pick a stage (and only stage 1
-                            exists for them), so while the coach card is up the
-                            stage line collapses on narrow screens and the
-                            next-up sub-hint hides entirely. After the first
-                            drop-in the career ladder returns everywhere. */}
-                        {/* #7814 slice 1 — THE PARK CHOICE: the plaza is a hub
-                            you ride from. Level select shows the parks and
-                            their cards; a revisit hops branches instead of
-                            walking the whole line. The locked EAST row stays
-                            visible — the branch is the promise, not a missing
-                            feature. ESC in the ladder tier comes back here. */}
-                        {hubOpen && stageUnlocked > 0 ? (
-                            <div data-q="park-select" className={`mt-3 text-center ${coachCard ? 'max-sm:hidden' : ''}`}>
-                                <div className="text-[11px] font-black italic tracking-[0.18em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">▲▼ CHOOSE YOUR PARK</div>
-                                {PARKS.map((p, pi) => {
-                                    const br = LADDER.find((b) => b.park === p.id)
-                                    if (!br) return null
-                                    const open = br.cards.filter((c) => c <= stageUnlocked)
-                                    const locked = open.length === 0
-                                    const sel = parkSel === pi
-                                    return (
-                                        <div key={p.id} data-q="park-row" className={`mt-1 max-w-[88vw] text-[10px] font-black tracking-[0.14em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${locked ? 'text-white/25' : sel ? 'text-[#ffd700]' : 'text-white/60'}`}>
-                                            {sel && !locked ? '▶ ' : ''}{p.name} · {locked ? 'LOCKED — CROWN THE LADDER' : `${open.length} OF ${br.cards.length} ${br.cards.length === 1 ? 'CARD' : 'CARDS'}`}
-                                        </div>
-                                    )
-                                })}
-                                <div data-q="park-hint" className="mt-1 max-w-[88vw] text-[9px] tracking-[0.14em] text-white/35">SPACE · RIDE THE PARK'S LADDER</div>
-                            </div>
-                        ) : (<>
+                        {/* #8321 — THE STAGE SELECT: nine cards, one tier, no
+                            gate. The detail line keeps slice 7's grammar (the
+                            crown face, the ★ of a complete ladder, the ▲▼ of
+                            the arrows); the branch read names the park the
+                            seat rides (#7814's law, minus the hub it used to
+                            open); the card's own blurb replaces the false
+                            "CROWN … TO UNLOCK" line. The grid itself rides the
+                            dwell-fade cluster below (#4555's law: it fades
+                            with the crane's shot and returns when the board
+                            is yours). #4080 item 1 still holds: while the
+                            coach card is up the detail lines collapse on
+                            narrow screens — but the GRID stays, because the
+                            grid is the answer to "I don't know if I can jump
+                            to other levels". */}
                         <div data-q="stage-select" className={`mt-3 text-center text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${stageUnlocked > 0 ? 'text-[#ffd35e]' : 'text-white/70'} ${coachCard ? ' max-sm:hidden' : ''}`}>
                             {/* #3941 slice 169 — a complete ladder wears the ★. */}
-                            {stageUnlocked > 0 ? '▲▼ ' : ''}{ladderDone ? '★ ' : ''}
+                            ▲▼ {ladderDone ? '★ ' : ''}
                             {/* #5697 slice 170 — THE FINAL CARD's lobby face: the
                                 top rung's selection wears the crown in pure
                                 gold with a glow, so picking it reads as picking
@@ -6304,15 +6254,16 @@ const GrindCityGame = () => {
                             const cards = br.cards.length
                             return (
                                 <div data-q="stage-park" className={`mt-1 max-w-[88vw] text-center text-[9px] tracking-[0.14em] text-white/35 ${coachCard ? 'max-sm:hidden' : ''}`}>
-                                    {`${park ? park.name : br.park} · BRANCH ${br.branch + 1} OF ${LADDER.length} · ${cards} ${cards === 1 ? 'CARD' : 'CARDS'}${stageUnlocked > 0 ? ' · ESC PARKS' : ''}`}
+                                    {`${park ? park.name : br.park} · BRANCH ${br.branch + 1} OF ${LADDER.length} · ${cards} ${cards === 1 ? 'CARD' : 'CARDS'}`}
                                 </div>
                             )
                         })()}
-                        {!coachCard && stageSel < STAGES.length - 1 && (
-                            <div className="mt-1 max-w-[88vw] text-center text-[10px] tracking-[0.14em] text-white/45">
-                                {stageUnlocked > stageSel
-                                    ? `NEXT UP · ${STAGES[stageSel + 1].name} — ${STAGES[stageSel + 1].blurb}`
-                                    : `CROWN THE ${STAGES[stageSel].short} TOUR TO UNLOCK ${STAGES[stageSel + 1].name}`}
+                        {/* #8321 — the card's own ask, in the card's voice: the
+                            false "CROWN THE X TOUR TO UNLOCK Y" line is gone
+                            with the gate it served. */}
+                        {!coachCard && (
+                            <div data-q="stage-blurb" className="mt-1 max-w-[88vw] text-center text-[10px] tracking-[0.14em] text-white/45">
+                                {STAGES[stageSel].blurb}
                             </div>
                         )}
                         {/* #5697 slice 170 — the card's sub-hint: selecting the
@@ -6331,7 +6282,6 @@ const GrindCityGame = () => {
                         {!coachCard && stageSel === STAGES.length - 1 && ladderDone && (
                             <div data-q="ladder-hint" className="mt-1 max-w-[88vw] text-center text-[10px] font-black tracking-[0.14em] text-[#ffd35e]">EVERY RUNG CROWNED — THE PARK IS YOURS</div>
                         )}
-                        </>)}
                         {/* #3941 slice 16 — the till: gems outlive the run and the
                             shop opens from here (and from the over card). It shows
                             only when there's a reason to look — gems in the wallet
@@ -6351,6 +6301,30 @@ const GrindCityGame = () => {
                             at the moment the bot rides it, and this tally keeps
                             score of what you've watched. */}
                         <div ref={hud.tourHide} data-q="attract-tourhide" className="flex flex-col items-center transition-opacity duration-700">
+                        {/* #8321 — THE GRID: all nine cards, one tap each, no
+                            gate — the answer to "I don't know if I can jump to
+                            other levels". It rides the dwell-fade cluster
+                            (#4555's law — the cluster fades while the crane
+                            dwells and returns when the board is yours), so the
+                            phone's letter zone stays clean through the flight.
+                            The capstones are read off LADDER (the branch
+                            crowns — never hardcoded indices) and wear a gold
+                            edge + 👑; the seat fills gold. */}
+                        <div data-q="stage-grid-hint" className="mt-3 max-w-[92vw] text-center text-[10px] font-black tracking-[0.16em] text-white/70 drop-shadow-[0_2px_0_rgba(0,0,0,.9)]">TEN CARDS · THREE PARKS — TAP A CARD TO PICK IT</div>
+                        <div data-q="stage-grid" className="mt-2 grid grid-cols-3 gap-1.5">
+                            {STAGES.map((_, i) => {
+                                const cap = LADDER.some((b) => b.capstone === i)
+                                const sel = stageSel === i
+                                return (
+                                    <button key={i} type="button" data-q="stage-row"
+                                        onPointerDown={(e) => { e.stopPropagation(); if (hud.pickStageFn.current) hud.pickStageFn.current(i) }}
+                                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.pickStageFn.current) hud.pickStageFn.current(i) } }}
+                                        className={`pointer-events-auto h-9 w-16 rounded border text-[12px] font-black tracking-[0.08em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${sel ? 'border-[#ffd35e] bg-[#ffd35e]/20 text-[#ffd35e]' : cap ? 'border-[#ffd700]/60 text-[#ffd700]/90' : 'border-white/25 text-white/60'}`}>
+                                        {cap ? `${i + 1} 👑` : i + 1}
+                                    </button>
+                                )
+                            })}
+                        </div>
                         {coachCard && (
                             <div data-q="coach-card" className="mt-3 rounded border border-[#7dffb0]/40 bg-black/50 px-4 py-2 text-center">
                                 <div className="text-[11px] font-black italic tracking-[0.18em] text-[#7dffb0]">FIRST LINE?</div>
@@ -6423,7 +6397,7 @@ const GrindCityGame = () => {
                                 // EVERY RUNG CROWNED" where the others named
                                 // the rung they unlocked.
                                 return result.stageClear
-                                    ? <div data-q={next ? 'stage-clear' : 'ladder-done'} className="font-black text-[#ffd35e]">{`STAGE ${(result.stage ?? 0) + 1} CLEAR — ${next ? `${next.name} UNLOCKED` : 'THE PARK IS YOURS · EVERY RUNG CROWNED'}`}</div>
+                                    ? <div data-q={next ? 'stage-clear' : 'ladder-done'} className="font-black text-[#ffd35e]">{`STAGE ${(result.stage ?? 0) + 1} CLEAR — ${next ? `${next.name} NEXT` : 'THE PARK IS YOURS · EVERY RUNG CROWNED'}`}</div>
                                     : <div className="text-white/50">{`STAGE ${(result.stage ?? 0) + 1}/${STAGES.length} · ${sg.short}`}</div>
                             })()}
                         </div>

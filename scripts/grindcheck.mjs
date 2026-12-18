@@ -21028,7 +21028,7 @@ const WORDS62 = {
         && n169(cabRaw169, 'AC.playSweep(523, 2093, 0.7, \'triangle\', 0.05, null, 0.9)') === 1
         && n169(cabRaw169, 'if (o.done) { ladderDoneRef.current = true; setLadderDone(true) }') === 1)
 
-    ok('#3941 slice 169 cabinet surface — the trophy is worn everywhere the ladder is: the over card\'s capstone clear is the finale, not a door (data-q carries stage-clear vs ladder-done by the same `next` the line reads), the lobby wears the ★ and the top rung\'s empty sub-hint speaks (gated to the top rung, coach-card quiet), the attract rotation gains the trophy line ONLY when done, and the stale lines are gone — SIX RUNGS replaces THREE RUNGS in MESSAGES, no LADDER COMPLETE remains anywhere',
+    ok('#3941 slice 169 cabinet surface — the trophy is worn everywhere the ladder is: the over card\'s capstone clear is the finale, not a door (data-q carries stage-clear vs ladder-done by the same `next` the line reads), the lobby wears the ★ and the top rung\'s empty sub-hint speaks (gated to the top rung, coach-card quiet), the attract rotation gains the trophy line ONLY when done, and the stale lines are gone — #8321 replaced SEVEN RUNGS with NINE CARDS in MESSAGES (the gate died with the unlock line), no LADDER COMPLETE remains anywhere',
         n169(cabRaw169, "data-q={next ? 'stage-clear' : 'ladder-done'}") === 1
         && n169(cabRaw169, "'THE PARK IS YOURS · EVERY RUNG CROWNED'") === 1
         && n169(cabRaw169, "{ladderDone ? '★ ' : ''}") === 1
@@ -21037,8 +21037,8 @@ const WORDS62 = {
         && n169(cabRaw169, 'EVERY RUNG CROWNED — THE PARK IS YOURS') === 1
         && n169(cabRaw169, '...(ladderDone ? [LADDER_DONE_MSG] : [])') === 1
         && n169(cabRaw169, "const LADDER_DONE_MSG = 'THE PARK IS YOURS — EVERY RUNG CROWNED'") === 1
-        && n169(cabRaw169, "'CROWN A STAGE TOUR TO UNLOCK THE NEXT — SEVEN RUNGS, SEVEN LINES, SEVEN CLOCKS'") === 1
-        && !/THREE RUNGS/.test(cabRaw169) && !/LADDER COMPLETE/.test(cabRaw169))
+        && n169(cabRaw169, "'NINE CARDS · TWO PARKS — EVERY CARD OPEN FROM THE START · CROWN A TOUR +1500'") === 1
+        && !/THREE RUNGS/.test(cabRaw169) && !/LADDER COMPLETE/.test(cabRaw169) && !/SEVEN RUNGS/.test(cabRaw169))
 
     // #7814 slice 2 — the branch read: the lobby names the park the selection
     // rides. The line reads the branch OFF LADDER (never a hardcoded park or
@@ -21057,13 +21057,15 @@ const WORDS62 = {
     // #7814 slice 2 — THE GRADE BINDING: the scene's look rides the card the
     // player picks or the rung they ride — lookKeyForStage off the ridden
     // stage's own `park` field, never a hardcoded STAGES[0]. The lobby's
-    // cycle previews the district; the drop-in wears it; the forced ?look=
-    // key still wins over everything (the cold-judge law outlives the bind).
+    // cycle AND the grid's chip preview the district (#8321 — two doors onto
+    // the same law: the arrows and the card tap both call lookGrade(n)); the
+    // drop-in wears it; the forced ?look= key still wins over everything (the
+    // cold-judge law outlives the bind).
     ok('#7814 grade binding: the look grades off the selected/ridden stage\'s park, and the forced URL key still wins',
         n169(cabRaw169, 'const lookGrade = (idx) =>') === 1
         && n169(cabRaw169, 'lookKeyForStage(STAGES[idx] ?? STAGES[0])') === 1
         && n169(cabRaw169, 'lookGrade(0)') === 1
-        && n169(cabRaw169, 'lookGrade(n)') === 1
+        && n169(cabRaw169, 'lookGrade(n)') === 2
         && n169(cabRaw169, 'lookGrade(stageSelRef.current)') === 1
         && n169(cabRaw169, "forcedLook === 'east' || forcedLook === 'quarry' || forcedLook === 'plaza'") === 1
         && !/lookKeyForStage\(STAGES\[0\]\)/.test(cabRaw169))
@@ -22460,16 +22462,20 @@ const WORDS62 = {
         kd.indexOf("if (tapSpaceGuard && c === 'Space') { tapSpaceGuard = false; return }") > kd.indexOf('if (pausedRef.current) return')
         && kd.indexOf("if (tapSpaceGuard && c === 'Space')") < kd.indexOf("if (screenRef.current === 'attract') {"))
     ok('#6001 every transition arm carries the guard and the tap\'s own keyup disarms it',
-        tapRaw.includes("if (hubOpenRef.current && unlockedRef.current > 0) { tapSpaceGuard = true; descendPark(); return }")   // #7814 — the hub's descent is a transition arm too: the synthetic Space must not drop into the rung the tap just selected
-        && tapRaw.includes("tapSpaceGuard = true; startGame(modeRef.current)")
+        tapRaw.includes("tapSpaceGuard = true; startGame(modeRef.current)")
         && tapRaw.includes("else if (screenRef.current === 'replay') { tapSpaceGuard = true; finishOver() }")
         && tapRaw.includes("else if (screenRef.current === 'flight') { tapSpaceGuard = true; flightLive = false; commitDwell(); finishOver() }")
         && tapRaw.includes("else if (screenRef.current === 'over') { tapSpaceGuard = true; toAttract() }")
         && tapRaw.includes("if (ev.code === 'Space') tapSpaceGuard = false"))
-    ok('#6001 tap-to-ollie survives — onPointer arms exactly the five transitions, never a play branch',
-        cnt(tapRaw, 'tapSpaceGuard = true') === 5
-        && cnt(op, 'tapSpaceGuard = true') === 5
-        && !op.includes("=== 'play'"))
+    // #8321 — the hub's descent arm died with the hub tier: one tier means the
+    // canvas tap is the ONLY attract transition, so the count is four, and the
+    // grid's cards and the mode chips are real <button>s App's tapStart (#430)
+    // skips — they never need an arm (no synthetic Space ever follows them).
+    ok('#6001 tap-to-ollie survives — onPointer arms exactly the four transitions, never a play branch',
+        cnt(tapRaw, 'tapSpaceGuard = true') === 4
+        && cnt(op, 'tapSpaceGuard = true') === 4
+        && !op.includes("=== 'play'")
+        && !tapRaw.includes('hubOpenRef'))
 }
 
 // ── #3941 slice 196 — THE PARK WEARS ITS SKY ───────────────────────────────
