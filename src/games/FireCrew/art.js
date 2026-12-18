@@ -337,15 +337,25 @@ export function drawDarkness(ctx, g) {
 // Warm pools over both the darkness and the smoke plume, so the fire bleeds
 // through the murk it makes. radius 46 so the pool a fire casts on the floor it
 // burns on reads as a flame, not a lamp.
+//
+// Gap #1 of the #8631 art pass: a pool at 0.75 alpha over the core is a veil,
+// not a bleed — it erased the three-tongue silhouette (#5356) underneath and
+// the burning cell read as a lamp blob. The pool is now a floor bleed: near-
+// transparent where the silhouette lives (stop 0), a monotonic warm falloff
+// staining the boards and smoke around the cell, and flickering off the sim
+// tick so the pool breathes with the flames (ART.md bar 2). lightAt() and the
+// darkness cap are untouched — the visibility law never moved.
 
 export function drawFireGlow(ctx, g) {
     for (let i = 0; i < W * H; i++) {
         const c = g.cell[i]
         if (!c || !c.burning) continue
-        const cx = (i % W) * T + 8; const cy = ((i / W) | 0) * T + 8
+        const x = i % W; const y = (i / W) | 0
+        const cx = x * T + 8; const cy = y * T + 8
+        const fl = 0.86 + 0.28 * hash(x, y, (g.tick >> 3) & 1023)
         const grd = ctx.createRadialGradient(cx, cy, 1, cx, cy, 46)
-        grd.addColorStop(0, 'rgba(255,160,55,0.75)')
-        grd.addColorStop(0.4, 'rgba(255,125,35,0.34)')
+        grd.addColorStop(0, `rgba(255,160,55,${(0.26 * fl).toFixed(3)})`)
+        grd.addColorStop(0.45, `rgba(255,125,35,${(0.22 * fl).toFixed(3)})`)
         grd.addColorStop(1, 'rgba(255,110,30,0)')
         ctx.fillStyle = grd
         ctx.beginPath(); ctx.arc(cx, cy, 46, 0, 7); ctx.fill()
