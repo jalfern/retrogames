@@ -341,6 +341,10 @@ if [[ -z "$CRIT" && -z "$TARGET" ]]; then
         rm -f "$ndf"   # consumed — the next needed kick rewrites it
         if [[ "$NDSTAGE" == SCOUT* ]]; then
             SCOUTGAME="${NDSTAGE#SCOUT }"
+            # #8507: the #8464 scout-claim exemption (squadgate.mjs) reads this
+            # env var; without the export the squad fence REFUSES a fresh
+            # scout-kick issue and the exemption is dead code in production.
+            export FORGE_SCOUT=1
             echo "$(date): scout kick — target: ${SCOUTGAME:-?}" >> "$LOG"
             PROMPT="$PROMPT SCOUT (#7294): the board was empty when the warden ticked — every written gap on the shelf is owned or held, so the picker answered a scouting kick for $SCOUTGAME instead of NONE. Run the normal ladder first: if the board filled between the tick and this start, claim the ladder item and skip this. Otherwise run a SCOUTING SESSION on $SCOUTGAME (LANES.md rung 6): play it as a player would — attract, a full run on desktop AND at phone size — hold it against the original it is modelled on and the bar in docs/ART.md, and write what a player would notice is missing or wrong as new Honest-gaps bullets in the game's README (player-visible only: a missing mechanic, enemy, level, mode, weapon or rule from the original, a feel problem, a readability problem — not boot cards, load screens, wrappers, check plumbing or wording). Record the scout in scripts/scout-log.json keyed by the game's registry dir (an object with last as an ISO date, found as a count, and a one-line note) and commit it with the PR. Build the top gap in this same session and ship it the normal way — it is game code, so it counts for AGENTS rule 4. A scout that finds nothing player-visible records found: 0 in one line and stops — it never invents work."
         else
