@@ -108,6 +108,15 @@ const CivilizationVGame = () => {
         renderer.setPixelRatio(LITE ? 1 : Math.min(window.devicePixelRatio || 1, 2))
         renderer.domElement.style.touchAction = 'none'
         renderer.domElement.style.display = 'block'
+        // #8697 r6: resize() calls setSize(w, h, false) — updateStyle false leaves the
+        // canvas layout size at the drawing-buffer size, so at devicePixelRatio > 1
+        // (every phone, every retina desktop) the canvas rendered dpr-times too big and
+        // the stage's overflow-hidden clipped it to the top-left quarter: the centred
+        // settler rode out at the bottom-right corner over half-empty sky. Beezee and
+        // Dogfight pair setSize(false) with w-full h-full for the same reason; pin the
+        // CSS box to the stage here (the buffer keeps the dpr resolution).
+        renderer.domElement.style.width = '100%'
+        renderer.domElement.style.height = '100%'
         wrap.appendChild(renderer.domElement)
         const canvas = renderer.domElement
 
