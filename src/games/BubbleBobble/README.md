@@ -602,8 +602,8 @@ demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
 ## Verify
 
 ```bash
-npm run bobcheck            # Node, 135 checks
-npm run bobcheck -- --mutate  # + 25 mutants that must die
+npm run bobcheck            # Node, 139 checks
+npm run bobcheck -- --mutate  # + 29 mutants that must die
 npm run slotcheck -- --mutate # #494 determinism: cpu pads recorded, replayed via model seats
 npm run bubbleplay          # Chrome, real keys only (needs `npm run dev`)
 npm run lint:bob
