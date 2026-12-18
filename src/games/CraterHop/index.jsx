@@ -31,6 +31,14 @@ const MESSAGES = [
 ]
 const PRESS = 'PRESS ANY KEY — OR TAP — TO DRIVE'
 
+// Regolith grain: a deterministic world-space hash so the ground keeps its
+// speckle while the camera pans (ART.md — the ground has grain). Pure:
+// same cell in, same grit out.
+const gritHash = (cx, cy) => {
+    const n = Math.sin(cx * 127.1 + cy * 311.7) * 43758.5453
+    return n - Math.floor(n)
+}
+
 const CraterHopGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
@@ -154,22 +162,45 @@ const CraterHopGame = () => {
             ctx.closePath()
             ctx.fill()
 
-            // terrain: banded fill under the heightmap
-            const band = (color, off) => {
+            // terrain: strata slabs under the heightmap — each band is a layer
+            // with a top AND a bottom, so the strata read as geology instead of
+            // being overpainted into one flat sheet (#8659).
+            const band = (color, top, bot) => {
                 ctx.fillStyle = color
                 ctx.beginPath()
-                ctx.moveTo(-2, H + 2)
                 for (let x = -2; x <= W + 2; x += 2) {
-                    const gy = groundAt(g.terrain, cam + x) + off
+                    const gy = groundAt(g.terrain, cam + x) + top
+                    if (x === -2) ctx.moveTo(x, gy); else ctx.lineTo(x, gy)
+                }
+                for (let x = W + 2; x >= -2; x -= 2) {
+                    const gy = bot === null ? H + 2 : groundAt(g.terrain, cam + x) + bot
                     ctx.lineTo(x, gy)
                 }
-                ctx.lineTo(W + 2, H + 2)
                 ctx.closePath()
                 ctx.fill()
             }
-            band('#3d2b1f', 6) // deep strata
-            band('#5c4630', 3) // mid strata
-            band('#8a6d4b', 0) // surface regolith
+            band('#3d2b1f', 11, null) // deep strata, down to the frame floor
+            band('#33241a', 17, 19)   // striation in the deep band
+            band('#33241a', 27, 28)   // second, thinner striation
+            band('#5c4630', 4, 11)    // mid strata slab
+            band('#8a6d4b', 0, 4)     // surface regolith slab
+            // regolith grain: world-anchored speckle across every layer, so the
+            // ground keeps its texture as the camera pans.
+            for (let c = Math.floor(cam / 3); c * 3 < cam + W + 3; c++) {
+                const wx = c * 3
+                const sx = Math.round(wx - cam)
+                const gy = groundAt(g.terrain, wx)
+                for (let wy = Math.floor((gy + 2) / 3) * 3; wy < H; wy += 3) {
+                    const h = gritHash(c, wy / 3)
+                    if (h < 0.11) {
+                        ctx.fillStyle = 'rgba(20,12,6,0.35)'
+                        ctx.fillRect(sx, wy, 1, 1)
+                    } else if (h > 0.93) {
+                        ctx.fillStyle = 'rgba(255,235,190,0.14)'
+                        ctx.fillRect(sx, wy, 1, 1)
+                    }
+                }
+            }
             // rim highlight
             ctx.strokeStyle = '#c9a86a'
             ctx.lineWidth = 1

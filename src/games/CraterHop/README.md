@@ -1,5 +1,21 @@
 # CRATER HOP (#7423, slice 4 — the fleet escalates)
 
+## Look page (ART.md Rule 1)
+
+- **Remember seeing:** a lone jeep hopping a bomb-scarred moon at night, every
+  explosion carving the ground it must jump next.
+- **Technique:** pixel sprites at the cabinet's 320×180, smoothing off; the
+  terrain is a heightmap painted as strata slabs with grain — never a flat fill.
+- **Palette and light:** no sun — starlight is the light source. Navy sky, one
+  warm tan for the regolith (#8a6d4b) over darker strata; the only saturated
+  colours are the muzzle flash and the vents' glow.
+- **The one thing that gets real care:** the ground — strata layers, grain, and
+  crater rims that remember every blast.
+- **Must not look like:** MOON PATROL's brighter day-sky palette swap, and our
+  own SKYWARD (sea, not dust). The difference is the scars: this ground is a
+  ledger of the fight.
+- **Ours:** the jeep, pods, disc and crawlers are original drawings.
+
 A Moon Patrol (Irem, 1982)-style side-scroller rebuilt in code at cabinet
 scale — our jeep, our pods, our disc, our crawlers, our vents, drawn at the
 original's **320×180** with `imageSmoothingEnabled = false`. Slice 1 shipped
