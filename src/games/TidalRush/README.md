@@ -3696,12 +3696,14 @@ shipped as #8006 in this PR; the rest is the work list:
    rides a tighter pulse. Pause and the results screen fall silent; a bed
    start mid-race re-lights the engine hum the same frame (startMusic's
    internal stopMusic would otherwise mute the motor).
-2. **The sea reads as corduroy at distance.** At chase-cam and phone
-   distances the swell falls into regular ripple stripes — the one rhythm
-   that breaks the water's read at speed against the MODERN bar in
-   docs/ART.md. A distance-domain break-up (the cap-streak idiom applied to
-   the swell itself, or a second decorrelated octave at range) in a later
-   pass. Readability, not mechanics.
+2. ~~**The sea reads as corduroy at distance.**~~ **CLOSED (#8470).**
+   A distance-domain break-up now gates the ripple tilt, the crest glow,
+   the crest foam and the whitecap streaks: a coarse two-octave
+   value-noise field (cells ~110/48 m, second wind axis) fades in from
+   40 m and by 160 m breaks the far foam into irregular patches instead
+   of full rows. Inside 40 m nothing changes — the kicker stays readable.
+   Intensity only: heights, the analytic gradient and the ridden table
+   are untouched; no new uniform.
 
 Note for the picker's owners: this section also sits after the first
 `## Honest gaps` heading, so `parseGaps` does not see it either — the same
