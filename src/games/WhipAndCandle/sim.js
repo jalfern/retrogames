@@ -1374,7 +1374,9 @@ function hitGorgon(gs, g, dir) {
         g.deadT = 0
         gs.score += GORGON_SCORE
         gs.stats.kills++
-        gs.events.push({ t: 'gorgondead' })
+        // the head's own coordinates ride the event — the crumble lands where
+        // the head fell, not on a hall's absent foe
+        gs.events.push({ t: 'gorgondead', x: g.x, y: g.y })
         // the keep pays its fallen: the coin falls where the head fell, to the
         // floor it lands (the shared drop law — room 5, banked on the walk-over)
         gs.coins.push({ x: g.x, y: g.y, vy: -1.2, landed: false, restY: GROUND_Y - 5, room: 5 })

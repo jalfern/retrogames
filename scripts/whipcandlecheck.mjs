@@ -2459,11 +2459,12 @@ const run = (gs, inputFn, ticks) => {
 // still be reading the law.
 {
     const rooms = Object.keys(ROOM_BEDS).map(Number).sort((a, b) => a - b)
-    ok('ROOM_BEDS covers the five rooms', rooms.join() === '0,1,2,3,4', rooms.join())
+    ok('ROOM_BEDS covers the six rooms', rooms.join() === '0,1,2,3,4,5', rooms.join())
     ok('the halls keep the underground loop',
         ROOM_BEDS[0] === 'underground' && ROOM_BEDS[1] === 'underground' && ROOM_BEDS[4] === 'underground')
     ok('the throne room has its own bed', ROOM_BEDS[2] === 'throne', ROOM_BEDS[2])
     ok('the clock room has its own bed', ROOM_BEDS[3] === 'clocktower', ROOM_BEDS[3])
+    ok('the cathedral top has its own bed', ROOM_BEDS[5] === 'summit', ROOM_BEDS[5])
     ok('every bed resolves in MUSIC', Object.values(ROOM_BEDS).every((b) => !!MUSIC[b]))
 
     const bedOk = (name, bed, step, lead0, bass0) => {
@@ -2481,10 +2482,23 @@ const run = (gs, inputFn, ticks) => {
     bedOk('clocktower', 'clocktower', 0.12, 64, 40)
     ok('the clock bed never resolves', MUSIC.clocktower.lead[8] === 62 && MUSIC.clocktower.bass[8] === 38,
         `D swing at ${MUSIC.clocktower.lead[8]}/${MUSIC.clocktower.bass[8]}`)
+    bedOk('summit', 'summit', 0.26, 74, 38)
+    ok('the summit bed is the sparsest — more rest than note',
+        MUSIC.summit.lead.filter((m) => m !== 0).length * 2 < MUSIC.summit.lead.length,
+        `${MUSIC.summit.lead.filter((m) => m !== 0).length} notes of 16`)
+    ok('the summit bed walks i–VI–III–VII and never resolves',
+        MUSIC.summit.bass.join() === '38,0,0,0,34,0,0,0,41,0,0,0,36,0,0,0'
+        && MUSIC.summit.lead[14] === 77 && MUSIC.summit.bass[12] === 36,
+        `lead ends ${MUSIC.summit.lead[14]}, bass walks to ${MUSIC.summit.bass[12]}`)
     ok('the throne bed is its own voice',
         MUSIC.throne.step !== MUSIC.underground.step && MUSIC.throne.lead.join() !== MUSIC.underground.lead.join())
     ok('the clock bed is its own voice',
         MUSIC.clocktower.step !== MUSIC.underground.step && MUSIC.clocktower.lead.join() !== MUSIC.underground.lead.join())
+    ok('the summit bed is its own voice',
+        MUSIC.summit.step !== MUSIC.throne.step && MUSIC.summit.step !== MUSIC.clocktower.step
+        && MUSIC.summit.lead.join() !== MUSIC.underground.lead.join()
+        && MUSIC.summit.lead.join() !== MUSIC.throne.lead.join()
+        && MUSIC.summit.lead.join() !== MUSIC.clocktower.lead.join())
 
     const sting = SFX.thronesting
     ok('the throne sting exists', Array.isArray(sting) && sting.length === 4, sting && sting.length)
@@ -2497,6 +2511,7 @@ const run = (gs, inputFn, ticks) => {
     const shell = readFileSync('src/games/WhipAndCandle/index.jsx', 'utf8')
     ok('the shell reads the area law',
         shell.includes('ROOM_BEDS[e.room]') && shell.includes('ROOM_BEDS[gs.room]'))
+    ok('the top announces itself on arrival', shell.includes('THE CATHEDRAL TOP'))
 }
 
 // ---------------------------------------------------------------- 22. the holy water — the knight's second prize, stage 8 of #8127

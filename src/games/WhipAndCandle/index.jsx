@@ -342,12 +342,34 @@ const WhipAndCandleGame = () => {
                         burst(s.boss.x, s.boss.y - 32, '#f8e088', 8)
                         shake = 5
                         if (audible) playSfx('bossHit')
+                    } else if (s.room === 5) {
+                        // the head took the lash or the steel — pale marble dust
+                        // at the head that was struck (its own coordinates ride
+                        // the event; room 5 has no hall foe to stand in for it)
+                        burst(e.x, e.y - 4, '#c8d4e8', 8)
+                        shake = 5
+                        if (audible) playSfx('gorgonhit')
                     } else {
                         const foe = s.room === 1 ? s.knight : s.room === 4 ? s.corridorFoe : s.skeleton
                         burst(foe.x, foe.y - 16, s.room === 1 ? '#b8b8c8' : '#e8e0c8', 8)
                         shake = 5
                         if (audible) playSfx(s.room === 1 ? 'knightthrow' : 'skelhit')
                     }
+                } else if (e.t === 'gorgondead') {
+                    // the head comes apart — marble, shade and the curse-ember
+                    // leaving it; the coin already falls where it fell
+                    burst(e.x, e.y - 4, '#c8d4e8', 12)
+                    burst(e.x, e.y - 4, '#8a94a8', 8)
+                    burst(e.x, e.y - 4, '#a058e0', 6)
+                    shake = 8
+                    if (audible) playSfx('gorgondead')
+                } else if (e.t === 'apexclear') {
+                    // the top's vigil is complete — the keep's last hearts
+                    // banked whole, the top pays the keep's last ammo
+                    say("THE KEEP'S LAST HEARTS", '#f8d800')
+                    burst(s.player.x, s.player.y - 14, '#f8d800', 10)
+                    shake = 6
+                    if (audible) playSfx('apexclear')
                 } else if (e.t === 'clang') {
                     // steel rings off the robed body — the hood keeps the crown
                     burst(s.boss.x, s.boss.y - 20, '#b8b8c8', 5)
@@ -456,7 +478,7 @@ const WhipAndCandleGame = () => {
                     say('THE DESCENT', '#58d8f8')
                     if (audible) playSfx('descend')
                 } else if (e.t === 'arrive') {
-                    say(e.room === 4 ? 'THE BONE CORRIDOR' : e.room === 3 ? 'THE CLOCK ROOM' : e.room === 2 ? 'THE THRONE ROOM' : e.room === 1 ? 'THE VIGIL HALL' : 'THE GATE HALL', '#58d8f8')
+                    say(e.room === 5 ? 'THE CATHEDRAL TOP' : e.room === 4 ? 'THE BONE CORRIDOR' : e.room === 3 ? 'THE CLOCK ROOM' : e.room === 2 ? 'THE THRONE ROOM' : e.room === 1 ? 'THE VIGIL HALL' : 'THE GATE HALL', '#58d8f8')
                     // the area law (#8127 stage 7): the bed follows the keeper
                     // into the room — a same-track re-arrival is a no-op. The
                     // throne room tolls under a duck so the sting peaks over it.
