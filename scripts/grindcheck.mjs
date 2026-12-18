@@ -19935,16 +19935,18 @@ const WORDS62 = {
 }
 
 // ── #3941 slice 152 — THE HUNT CLIMBS: one style rides the park's most
-// expensive steel ON PURPOSE. v12's DARE loop: turn east off the spawn crest,
-// push to speed, press the deck gate ONE tick (z ∈ [-30.4, -30.0], turned past
-// cos ≥ 0.5 so the along-rail speed clears the latch's 1.6 floor), bite the
-// deck-edge coping on the ollie's DESCENT (Boardslide at the vt floor's 2.2
-// crawl), hold the meter in the LOUD deadband [0.5, 0.65] — tell 45–59, always
+// expensive steel ON PURPOSE. v12's DARE loop: settle north-ish off the spawn
+// crest, push to speed, press the deck gate ONE tick WITH the sweep's RIGHT
+// riding the pop tick (z ∈ [-30.4, -30.0], cos ≥ 0.1 — the pop's own 180°
+// spin turns the flight into the arc that carries the board back onto the
+// coping's line and bites it on the sweep's DESCENT — #8520 momentum re-ground:
+// the straight flight crossed the line ascending and never bit), hold the
+// meter in the LOUD deadband [0.5, 0.65] — tell 45–59, always
 // ≥ TELL_WARN, never a board's width from the 1 that washes — and let the
-// simmer cook to its cap; then pop off the coping's end and land clean: the
-// byte the till takes EQUALS the wire's last spoken number (read = commit),
-// measured seed-invariant on 1/7/42 — press tick 24, latch tick 45, cash tick
-// 452, dare 336/288/336 — and only the steel's seeded drift moves the peak.
+// simmer cook to its cap; then roll off the coping's WEST end and land clean:
+// the byte the till takes EQUALS the wire's last spoken number (read = commit),
+// measured seed-invariant on 1/7/42 — press tick 12, latch tick 40, cash tick
+// 329, dare 336/288/336 — and only the steel's seeded drift moves the peak.
 // The ride-out tours the CLOSED plaza circuit (WP_DARE — no rail, no trench),
 // laps repeating until the loop's own clock ends the ride. The mutants live in
 // the PLANNER, so the block re-imports the mutated planner.js through a data
@@ -19986,7 +19988,8 @@ const WORDS62 = {
         const m = { press: 0, latch: 0, latchName: '', latchVt: 0, cash: 0, byte: 0, delta: 0, secondByte: false }
         let postTellMin = 999, postTellMax = 0, postBalMin = 9, postBalMax = -9, loudTicks = 0
         let wireMono = true, firstWire = -1, lastWire = -1
-        let bail = false, holes = 0, stalls = 0, frozen = 0, laps = 0, lastI = 0, minSpd = 99, maxH = -99
+        let bail = false, holes = 0, stalls = 0, frozen = 0, laps = 0, lastI = 0, minSpd = 99, minFloor = 99, maxH = -99
+        let prevGm152 = -1, prevGnd152 = false, prevMan152 = false
         // #8096 — the bar detour: the latch (+ the EXTRA deposit), the chosen
         // hop's mid-rail exit, episodes/exits (one grind, one exit — no
         // re-latch), the hop landing and the flip's landing on the south floor.
@@ -20047,8 +20050,22 @@ const WORDS62 = {
                 if (bot.i < lastI) laps++
                 lastI = bot.i
             }
+            // #8520 momentum re-ground — the floor's OWN domain, at the floor's
+            // OWN gate: the step reads gm at the tick's START position (the
+            // integration rides AFTER the floor line), so the tick the floor
+            // promises is the one that STARTED grounded, non-manual, on
+            // gm < 0.18 ground — and such a tick ENDS at ≥ CRUISE_MIN. Measured
+            // from the first settled tick after the cash (the landing tick pays
+            // the fall; the floor's first word is the next tick). The QP fade's
+            // gm ≥ 0.18 carve and the hill crests' boundary ticks are the floor
+            // law's own exceptions, measured nowhere.
+            const g152 = gradAt(s.x, s.z)
+            const gm152 = Math.hypot(g152.gx, g152.gz)
+            const gnd152 = !s.air && !s.grind
+            if (m.cash && t > m.cash && prevGnd152 && !prevMan152 && prevGm152 < 0.18 && gnd152 && st.speed < minFloor) minFloor = st.speed
+            prevGm152 = gm152; prevGnd152 = gnd152; prevMan152 = s.manual
         }
-        return { m, postTellMin, postTellMax, postBalMin, postBalMax, loudTicks, wireMono, firstWire, lastWire, bail, holes, stalls, frozen, laps, minSpd, maxH, bar }
+        return { m, postTellMin, postTellMax, postBalMin, postBalMax, loudTicks, wireMono, firstWire, lastWire, bail, holes, stalls, frozen, laps, minSpd, minFloor, maxH, bar }
     }
     const R152 = [ride152(1), ride152(7), ride152(42)]
     const BYTE152 = [336, 288, 336]
@@ -20065,18 +20082,18 @@ const WORDS62 = {
         && (plannerRaw152.match(/if \(bot\.v === 12\) \{/g) || []).length === 2
         && !/WP_DARE/.test(simRaw152) && !/dareFired/.test(simRaw152) && !/dareDone/.test(simRaw152))
 
-    ok('#3941 slice 152 the hunt is seed-invariant — RE-GROUNDED by #8322 stall-speed: on seeds 1, 7 AND 42 the DARE loop presses the deck gate on EXACTLY tick 23, bites the deck-edge coping on EXACTLY tick 44 as a Boardslide at the vt floor\'s 2.2 m/s crawl, and cashes the dare on EXACTLY tick 451 (the press and the latch never moved — #8322 only moved the cash, one tick earlier) — one dare byte per ride (no second purse), the score moving by EXACTLY the byte, no bail anywhere; and the cash is pinned per seed — 336 / 288 / 336 (peak × 4 + the capped simmer: only the steel\'s seeded drift moves the peak inside the band, the press and the latch never move)',
-        R152.every((r, i) => r.m.press === 23 && r.m.latch === 44 && r.m.latchName === 'Boardslide' && r.m.latchVt === 2.2
-            && r.m.cash === 451 && r.m.byte === BYTE152[i] && r.m.byte === r.m.delta && !r.m.secondByte && !r.bail))
+    ok('#3941 slice 152 the hunt is seed-invariant — RE-GROUNDED by #8520 momentum (the sweep IS the fix — the straight flight crossed the coping\'s line ascending and never bit): on seeds 1, 7 AND 42 the DARE loop presses the deck gate on EXACTLY tick 12 with the sweep\'s RIGHT riding the pop tick, bites the deck-edge coping on EXACTLY tick 40 as a Boardslide at the measured 3.07 m/s crawl (|along| × STEEL_COPING — above the 2.2 floor, byte-identical on every seed), and cashes the dare on EXACTLY tick 329 — one dare byte per ride (no second purse), the score moving by EXACTLY the byte, no bail anywhere; and the cash is pinned per seed — 336 / 288 / 336 (peak × 4 + the capped simmer: the ride runs the coping\'s length WEST and the simmer cooks to its cap on every seed; only the steel\'s seeded drift moves the peak inside the band, the press and the latch never move)',
+        R152.every((r, i) => r.m.press === 12 && r.m.latch === 40 && r.m.latchName === 'Boardslide' && r.m.latchVt === 3.073215612802468
+            && r.m.cash === 329 && r.m.byte === BYTE152[i] && r.m.byte === r.m.delta && !r.m.secondByte && !r.bail))
 
-    ok('#3941 slice 152 the band rides LOUD and the wire tells the truth — from 30 ticks after the latch (the tell\'s rise into the band) to the cash, EVERY grind tick stands at or above TELL_WARN 40 (measured floor 45 — the deadband never lets the metal fall quiet) and never above 60 (measured ceiling 59 — lipPay 1.9 caps it); the meter stays inside the deadband\'s drift (0.48–0.68, measured 0.492–0.652 — the one-tick overshoot is the steel\'s own voice, the band is the floor); the wire\'s spoken dare is monotonic non-decreasing across the whole ride (peak and simmer only grow); and READ = COMMIT through the simmer: the byte equals the law-side ladder round(peak × 4) + 100 (the constants hardcoded HERE — 4 × DARE_GAIN and the +100 cap, so the sim can never agree with a mutated self) AND equals the wire\'s LAST spoken number — the air spoke this exact cash',
-        R152.every((r) => r.loudTicks > 300 && r.postTellMin >= TELL_WARN && r.postTellMax <= 60
+    ok('#3941 slice 152 the band rides LOUD and the wire tells the truth — from 30 ticks after the latch (the tell\'s rise into the band) to the cash, EVERY grind tick stands at or above TELL_WARN 40 (measured floor 45 — the deadband never lets the metal fall quiet) and never above 60 (measured ceiling 59 — lipPay 1.9 caps it); the window itself stands at the ride\'s own length (measured 207 ticks — 237 minus the tell\'s rise, the floor > 180 keeps a short or bailed ride dead); the meter stays inside the deadband\'s drift (0.48–0.68, measured 0.493–0.652 — the one-tick overshoot is the steel\'s own voice, the band is the floor); the wire\'s spoken dare is monotonic non-decreasing across the whole ride (peak and simmer only grow); and READ = COMMIT through the simmer: the byte equals the law-side ladder round(peak × 4) + 100 (the constants hardcoded HERE — 4 × DARE_GAIN and the +100 cap, so the sim can never agree with a mutated self) AND equals the wire\'s LAST spoken number — the air spoke this exact cash',
+        R152.every((r) => r.loudTicks > 180 && r.postTellMin >= TELL_WARN && r.postTellMax <= 60
             && r.postBalMin >= 0.48 && r.postBalMax <= 0.68
             && r.wireMono && r.lastWire === r.m.byte && r.m.byte === Math.round(r.postTellMax * 4) + 100))
 
-    ok('#3941 slice 152 the ride-out tours the CLOSED circuit — after the cash the board laps WP_DARE at least four times before the loop\'s own clock ends the ride (measured six on every seed), with ZERO bails, ZERO trench dips, ZERO stalls and ZERO frozen ticks, never below CRUISE_MIN 2.2 (the lap never promises a speed the plaza cannot pay) and never above 0.6 m of terrain under the wheels (measured 0.43 — the QP fade roll the arc crosses, a climb the board carries)',
+    ok('#3941 slice 152 the ride-out tours the CLOSED circuit — after the cash the board laps WP_DARE at least four times before the loop\'s own clock ends the ride (measured eight on every seed), with ZERO bails, ZERO trench dips, ZERO stalls and ZERO frozen ticks, and never below CRUISE_MIN 6.5 on the ground the floor\'s OWN law governs (#8520 momentum re-ground: the step reads the grade at the tick\'s START position and integrates after the floor line, so the promised tick is the one that STARTED grounded, non-manual, on gm < 0.18 ground — measured from the first settled tick after the cash, every one ENDS at the floor or above, measured 6.5: the landing tick pays the fall at 4.96, and the floor law\'s own exceptions — air, the QP fade\'s gm ≥ 0.18 carve dipping to 6.24, the hill crests\' boundary ticks — are measured nowhere) and never above 0.6 m of terrain under the wheels (measured 0.47 — the QP fade roll the arc crosses)',
         R152.every((r) => r.laps >= 4 && !r.bail && r.holes === 0 && r.stalls === 0 && r.frozen === 0
-            && r.minSpd >= CRUISE_MIN && r.maxH <= 0.6))
+            && r.minFloor >= CRUISE_MIN && r.maxH <= 0.6))
 
     ok('#3941 slice 152 the circuit is GROUND, not wall — every straight leg and the closing chord, sampled at 0.25 m: never over the void (no trench, no hole), never above 0.8 m of terrain (measured 0.73 — the QP wall\'s west fade the (-8,7)→(-4.5,13) leg clips is a roll, not a wall), never steeper than 1.3 m/m (measured 1.26 on the same fade — the board climbs it on the B-push, the tour proves it: zero stalls, zero frozen)',
         (() => {
@@ -20095,11 +20112,11 @@ const WORDS62 = {
             return voids === 0 && maxH <= 0.8 && maxG < 1.3
         })())
 
-    ok('#8096 the bar hunt\'s choreography is the planner\'s OWN — source and site: the gate\'s bite window stands exactly once — z 5.5-6.2, x 14.5-16.5, heading -1.4..-2.3 (the return chord\'s own corridor, south of the bar); the ride mark `if (bot.barP === 9) bot.barP = 20` exactly once (the grind branch — the ride-out block never sees a grind tick, it returns above); the hop press `if (bot.barP === 20 && st.x >= 16.65)` exactly once (the mid-rail exit — the threshold keeps the hop\'s descent east of tryLatch\'s tip guard, t 0.97 = x 18.82, so the bar can never re-latch the steel it just left); the hop landing `bot.barP === 21 && !st.air && !st.grinding` exactly once; the grace walk `bot.barP >= 22 && bot.barP <= 34` exactly once (13 neutral ticks — every landing arms MANUAL_GRACE 0.22 s and a press inside it starts a manual, never the ollie: measured, the landing-tick press paid a one-tick manual and the board rolled off the rim unpopped); the flip press `bot.barP === 35` exactly once (A + right, ONE tick — the hold dies before the rot-180 boundary and the target freezes at 180, no 360 extension); the flight window `bot.barP >= 36 && bot.barP < 90` exactly once (landing seen at ≥ 45 → 90 = the detour is done; the gate reads barP 0, so nothing re-arms — one detour per ride); and sim.js stays SOLITARY: not one barP anywhere in the engine — the choreography is the planner\'s',
+    ok('#8096 the bar hunt\'s choreography is the planner\'s OWN — source and site: the gate\'s bite window stands exactly once — z 5.4-5.6, x 14.5-16.5, WRAPPED heading -1.4..-2.3 (the return chord\'s own corridor, straddling the bar\'s own line — #8520 re-ground: the pop must land ON the line so the sweep\'s RETURN bite is deep enough that the grace walk ends west of the bowl rim\'s drop-away; the wrap because the tour\'s laps leave the raw heading integrator at -462° and the gate\'s southwest ask is a wrapped quantity); the ride mark `if (bot.barP === 9) bot.barP = 20` exactly once (the grind branch — the ride-out block never sees a grind tick, it returns above); the hop press `if (bot.barP === 20 && st.x >= 16.65)` exactly once (the mid-rail exit — #8520: the bite lands east of the threshold, so the hop is the latch tick\'s own choice; the descent stays clear of tryLatch\'s tip guard, t 0.97 = x 18.82, so the bar can never re-latch the steel it just left — measured ONE episode, ONE exit on every seed); the hop landing `bot.barP === 21 && !st.air && !st.grinding` exactly once; the grace walk `bot.barP >= 22 && bot.barP <= 34` exactly once (13 neutral ticks — every landing arms MANUAL_GRACE 0.22 s and a press inside it starts a manual, never the ollie: measured, the landing-tick press paid a one-tick manual and the board rolled off the rim unpopped); the flip press `bot.barP === 35` exactly once (A + right, ONE tick — the hold dies before the rot-180 boundary and the target freezes at 180, no 360 extension); the flight window `bot.barP >= 36 && bot.barP < 90` exactly once (landing seen at ≥ 45 → 90 = the detour is done; the gate reads barP 0, so nothing re-arms — one detour per ride); and sim.js stays SOLITARY: not one barP anywhere in the engine — the choreography is the planner\'s',
         plannerSrc152 === plannerRaw152
-        && (plannerRaw152.match(/st\.z >= 5\.5 && st\.z <= 6\.2/g) || []).length === 1
+        && (plannerRaw152.match(/st\.z >= 5\.4 && st\.z <= 5\.6/g) || []).length === 1
         && (plannerRaw152.match(/st\.x >= 14\.5 && st\.x <= 16\.5/g) || []).length === 1
-        && (plannerRaw152.match(/st\.heading < -1\.4 && st\.heading > -2\.3/g) || []).length === 1
+        && (plannerRaw152.match(/wrap\(st\.heading\) < -1\.4 && wrap\(st\.heading\) > -2\.3/g) || []).length === 1
         && (plannerRaw152.match(/if \(bot\.barP === 9\) bot\.barP = 20/g) || []).length === 1
         && (plannerRaw152.match(/if \(bot\.barP === 20 && st\.x >= 16\.65\) \{/g) || []).length === 1
         && (plannerRaw152.match(/if \(bot\.barP === 21 && !st\.air && !st\.grinding\) \{/g) || []).length === 1
@@ -20108,9 +20125,9 @@ const WORDS62 = {
         && (plannerRaw152.match(/bot\.barP >= 36 && bot\.barP < 90/g) || []).length === 1
         && !/barP/.test(simRaw152))
 
-    ok('#8096 the detour rides the bar and lands it — on seeds 1, 7 AND 42: the return chord\'s pop bites the bar as a Boardslide at x 16.2-16.6 riding EAST (travel +1, vt ≥ 4.2 — the EXTRA deposit pays +2 at the bite), ONE grind and ONE exit per ride (the bot CHOSES THE HOP mid-rail — exit x ≤ 18.5, never the tip: the end pop lands 0.7 m from the bowl rim where no press can save it, the landing\'s MANUAL_GRACE eating the ollie until the board is over the drain), the hop lands flat at x 19.5-20.5 (z 5.5 ±0.3, ground ≤ 0.05), the grace is walked out and the ollie flip — ≈61 ticks later, the 13-tick walk inside the window — puts the board on the south floor: z ≥ 6.5, x 18.5-21.5, ground ≤ 0.1, speed ≥ 3.5, heading west within 28° of 180° — and the tour\'s own legs above stay clean from there (measured: exit x 16.72-16.75, hop landing (20.01, 5.50), flip landing (19.74, 6.87) hdg 183°, laps 6, minSpd 4.0+ on every seed)',
-        R152.every((r) => r.bar.latch > 0 && r.bar.name === 'Boardslide' && r.bar.vt >= 4.2 && r.bar.travel === 1
-            && r.bar.dCharge === 2 && r.bar.x >= 16.2 && r.bar.x <= 16.6
+    ok('#8096 the detour rides the bar and lands it — on seeds 1, 7 AND 42, byte-identical: the return chord\'s pop — fired WHERE THE CHORD CROSSES THE BAR\'S OWN LINE (#8520 re-ground: the 6.5 cruise floor\'s faster approach made the old pop-from-south bite at 17.75/vt 3.22, whose hop crawl landed 20.38 and whose grace walk rolled PAST the bowl rim\'s drop-away at 21.53 — the press fired in mid-air and the board fell into the bowl) — bites the bar as a Boardslide at x 17.6-17.7 riding EAST (travel +1, the measured 2.695 m/s crawl — the deep-angle return bite\'s |along| × the bar\'s coping, above the 2.2 floor; the bite pays +3: the sweep\'s completed Spin, the Boardslide commit, and the bar\'s EXTRA), ONE grind and ONE exit per ride (the hop is the latch tick\'s own choice — the bite lands east of the 16.65 threshold; exit x ≤ 18.5, never the tip: the end pop lands inside the bowl\'s reach where the cruise floor cannot turn the ≈90° before the drop-away), the hop lands flat at x 19.5-20.5 (z 5.5 ±0.3, ground ≤ 0.05 — measured 19.76), the grace is walked out and the ollie flip — 65 ticks later, the 13-tick walk ending 0.36 m WEST of the drop-away — puts the board on the south floor: z ≥ 6.5, x 18.5-21.5, ground ≤ 0.1, speed ≥ 3.5, heading west within 28° of 180° — and the tour\'s own legs above stay clean from there (measured: exit x 17.70, hop landing (19.76, 5.50), flip press (21.17, 5.50) grounded on flat 0.00, flip landing (18.90, 7.55) hdg 183.6°, dt 65)',
+        R152.every((r) => r.bar.latch > 0 && r.bar.name === 'Boardslide' && r.bar.vt === 2.695424123132949 && r.bar.travel === 1
+            && r.bar.dCharge === 3 && r.bar.x >= 17.6 && r.bar.x <= 17.7
             && r.bar.episodes === 1 && r.bar.exits === 1 && r.bar.exitX <= 18.5
             && r.bar.exitZ >= 5.2 && r.bar.exitZ <= 5.8
             && r.bar.land1 && r.bar.land1.x >= 19.5 && r.bar.land1.x <= 20.5
@@ -20613,7 +20630,7 @@ const WORDS62 = {
                 && gain(DARE_KICK_BASE) < gain(DARE_KICK_CAP)
         })())
 
-    // the real hunt, real wire: v12 cashes the purse at tick 452 on seeds 1/7/42
+    // the real hunt, real wire: v12 cashes the purse at tick 329 on seeds 1/7/42
     // and the SAME tick voices the kick the byte bought. The law grades the EVENT
     // byte (exact, toFixed(2) of the granted delta), never the wire delta — the
     // tick's friction rides the wire too and would blur the mapping.
@@ -20642,10 +20659,10 @@ const WORDS62 = {
     const K155 = [rideKick155(1), rideKick155(7), rideKick155(42)]
     const BYTE155 = [336, 288, 336]
 
-    ok('#3941 slice 155 the hunt\'s cash buys the roll on the real wire — on seeds 1, 7 AND 42 the v12 hunt still cashes the SAME pinned purse on EXACTLY tick 452 (336 / 288 / 336 — the score moving by the byte alone, read = commit untouched by the kick), and the SAME tick voices `darekick:` at EXACTLY min(CAP, BASE + byte × RATE) — 2.21 / 2.06 / 2.21 (the constants hardcoded law-side: the mapping is the law\'s, not the sim\'s own); one kick per ride, no second purse, no bail, and the post-cash roll never breaches the ceiling (MAXV 11.5 hardcoded — the grindcheck precedent; the kick is clamped where the physics lives, and the wire proves it)',
-        K155.every((m, i) => m.cash === 451 && m.byte === BYTE155[i] && m.delta === BYTE155[i]
+    ok('#3941 slice 155 the hunt\'s cash buys the roll on the real wire — on seeds 1, 7 AND 42 the v12 hunt still cashes the SAME pinned purse on EXACTLY tick 329 (336 / 288 / 336 — the score moving by the byte alone, read = commit untouched by the kick), and the SAME tick voices `darekick:` at EXACTLY min(CAP, BASE + byte × RATE) — 2.21 / 2.06 / 2.21 (the constants hardcoded law-side: the mapping is the law\'s, not the sim\'s own); one kick per ride, no second purse, no bail, and the post-cash roll never breaches the ceiling (MAXV 14.0 hardcoded — #8520 re-ground, the shipped ceiling; the kick is clamped where the physics lives, and the wire proves it)',
+        K155.every((m, i) => m.cash === 329 && m.byte === BYTE155[i] && m.delta === BYTE155[i]
             && m.kick === gift155(BYTE155[i]).toFixed(2)
-            && m.kicks === 1 && !m.secondByte && !m.bail && m.maxSp <= 11.51))
+            && m.kicks === 1 && !m.secondByte && !m.bail && m.maxSp <= 14.01))
 
     // the synthetic ladder: a hand-placed clean air over the plaza lands and
     // pays — the kick mapping across the band, the MAXV clamp, the ceiling

@@ -289,23 +289,30 @@ function botInner(st, bot) {
     // style demos a verb on whatever rail the line happens to cross; this line
     // rides the park's most expensive steel — the deck-edge coping (lipPay 1.9,
     // the tall rail over the drop-in's crest) — ON PURPOSE. The shape, measured
-    // seed-invariant on 1/7/42: from the spawn heading the bot turns east and
-    // pushes to speed; the deck gate (z ∈ [-30.4, -30.0], turned past cos ≥ 0.5
-    // so along-rail speed clears the latch's 1.6 floor) presses the ollie ONE
-    // tick; the flight crosses the coping's line on its DESCENT (the sim's own
-    // latch: |d| ≤ 0.6 m, the lip's 0.72 m downward reach, vy ≤ 0.6, along ≥
-    // 1.6) and bites at t ≈ 0.54 — a Boardslide riding east on the vt floor's
-    // 2.2 m/s crawl. The grind branch above holds the meter loud; the ride runs
-    // the coping's length (5.9 s — dareSizzle caps its +100 simmer with room to
-    // spare), pops off the end, and land() pays the dare the wire spoke through
-    // the air (read = commit): peak × DARE_GAIN + the capped simmer, measured
-    // 288–336 — the press and the latch byte-identical on every seed, only the
-    // steel's seeded drift moving the peak inside the band. A missed pop
-    // resumes honest (RIM doctrine — never a stuck bot, never a promised dare
-    // that was not banked); the tail is WP_DARE's plaza cruise until the loop's
-    // clock ends the ride. Self-contained: the block returns before the manual
-    // arm, the gap/rail/U-turn gates and the waypoint steer, so no other style's
-    // choreography reads one byte of it — v0–v11 pins hold by construction.
+    // seed-invariant on 1/7/42/3/5/11/101/999: from the spawn heading the bot
+    // settles north-ish (the turn gate's 80°) and pushes to speed; the deck gate
+    // (z ∈ [-30.4, -30.0], cos ≥ 0.1 keeping the press north-ish) presses the
+    // ollie ONE tick WITH RIGHT riding the pop tick — the sim's own 180° sweep
+    // (spin = steer·180, the heading turning 340°/s through the air): the flight
+    // is an arc of radius ≈ v/ω ≈ 1.1 m that carries the board back onto the
+    // coping's line and bites it on the sweep's DESCENT (the sim's own latch:
+    // |d| ≤ 0.6 m, the lip's 0.72 m downward reach, vy ≤ 0.6, along ≥ 1.6) at
+    // t ≈ 0.43 — a Boardslide (ang 60°) at the measured 3.07 m/s crawl (|along|
+    // × STEEL_COPING — above the 2.2 floor). The #8520 momentum move broke the
+    // old straight flight: the 6.5 cruise floor carried the board past the line
+    // before the descent, and the hunt never bit — the sweep IS the fix. The
+    // grind branch above holds the meter loud; the ride runs the coping's length
+    // WEST (12.1 m — 237 ticks: dareSizzle cooks to its +100 cap with room to
+    // spare on every seed), rolls off the west end, falls to the flat plaza, and
+    // land() pays the dare the wire spoke through the air (read = commit): peak
+    // × DARE_GAIN + the capped simmer, measured 288–336 — the press and the
+    // latch byte-identical on every seed, only the steel's seeded drift moving
+    // the peak inside the band. A missed pop resumes honest (RIM doctrine —
+    // never a stuck bot, never a promised dare that was not banked); the tail is
+    // WP_DARE's plaza cruise until the loop's clock ends the ride. Self-contained:
+    // the block returns before the manual arm, the gap/rail/U-turn gates and the
+    // waypoint steer, so no other style's choreography reads one byte of it —
+    // v0–v11 pins hold by construction.
     if (bot.v === 12) {
         bot.wasAir = st.air
         if (bot.dareDone) {
@@ -314,45 +321,57 @@ function botInner(st, bot) {
             // table to leg 0 — laps repeat until the loop's own clock ends the
             // ride, so the board never coasts straight into a wall and freezes.
             // #8096 (squad slice 2/4, lane mini) — THE BAR HUNT: the return chord
-            // crosses the bar's line on the GROUND (measured seed 7: t 1517,
-            // x 15.03, z 5.53, y 0.00 — and at heading ≈ -102° the steel's
-            // along-share is |along| ≈ 1.05, under the latch's 1.6 floor, so the
-            // crossing alone can never bite: the latch wants the rider AIR,
-            // vy ≤ 0.6, inside the bar top's 0.72 ± 0.42 window, AND moving
-            // along the steel). The air has NO steer — the heading only turns
-            // through the pop's own airTrick spin (steer·180 at 340°/s ≈ 5.7°
-            // per tick, set at the press) — so the gate pops ONE per ride just
-            // south of the bar (z 5.5-6.2, the return leg's own corridor,
-            // x 14.5-16.5) holding RIGHT: the sweep carries the heading from
-            // -102° through north-east to ≈ +34° at the tick vy crosses 0.6 —
-            // the bite lands on all pin seeds at x ≈ 16.4 as a Boardslide
-            // riding EAST (measured: vt 4.26-4.29, travel +1, the bar's EXTRA
-            // deposit pays +2 at the bite). The grind branch above rides the
-            // meter out to the east tip. WHY THE RIDE IS EAST, measured: the
-            // bar sits between two holes — the trench (x -3..13, z 4..10.5,
-            // floor -2.2) hugs its WEST end and the secret bowl (center 26,6
-            // r 4.5) the EAST — and every exit from a rail keeps the heading
-            // locked to the rail axis (the end pop and the chosen hop both fly
-            // ballistic, no airTrick to steer). A WEST exit therefore lands in
-            // the trench at best (tip pop from x 13: ≈(11.5, 5.5), overVoid
-            // and a 0.5 m/s climb-crawl — the slice-152 tour's holes and
-            // minSpd legs both die); an EAST tip pop lands flat at ≈(20.9,
-            // 5.5) but 0.7 m from the bowl's rim, where at ≈4.3 m/s the board
-            // cannot turn the ≈90° before the drop-away launch carries it over
-            // the rim into the bowl (measured: 0.48 m/s crawl at (25.6, 2.2) —
-            // the tour's floor is CRUISE_MIN 2.2). So the ride east ends in
-            // THE HOP + GRACE + LANDING FLIP below: the board hops the bar
-            // mid-rail, walks out the landing's MANUAL_GRACE, and the ollie
-            // flip puts it on the flat SOUTH FLOOR (z ≥ 6.5 east of the
-            // trench's fade, west of the bowl — all 0.0) heading west at
-            // ≈4 m/s, and the waypoint steer takes it from there. One detour
-            // per ride, the lap law and every dare pin stand
-            // by construction (press 23, latch 44, cash 452 all land BEFORE
+            // crosses the bar's line on the GROUND (measured seed 1: t 1232,
+            // x 15.56, z 5.54 — and at heading ≈ -103° the steel's along-share
+            // is |along| ≈ 1.46, under the latch's 1.6 floor, so the crossing
+            // alone can never bite: the latch wants the rider AIR, vy ≤ 0.6,
+            // inside the bar top's 0.72 ± 0.42 window, AND moving along the
+            // steel). The air has NO steer — the heading only turns through the
+            // pop's own airTrick spin (steer·180 at 340°/s ≈ 5.7° per tick, set
+            // at the press) — so the gate pops ONE per ride WHERE THE CHORD
+            // CROSSES THE BAR'S OWN LINE (the window straddles it: z 5.4-5.6,
+            // the return leg's own corridor, x 14.5-16.5) holding RIGHT, and
+            // reads the heading WRAPPED (#8520: the tour's laps leave the raw
+            // integrator at -462°, and the gate's southwest ask is a wrapped
+            // quantity — the chord's own ≈ -103°). The #8520 momentum move
+            // re-drew this shot: the 6.5 cruise floor made the approach ≈1.5×
+            // the old one, and the old pop-from-south window (z 5.5-6.2) now
+            // bites at x 17.75 on a 3.22 crawl — the hop's arc lands 20.38 and
+            // the grace walk (the floor's own 6.5) ends at 21.78, PAST the bowl
+            // rim's drop-away at 21.53: the flip press fires in mid-air, pays
+            // no pop, and the board falls into the bowl (measured: (25.95,
+            // 5.50), y -2.38). Popping ON the line is the fix: the sweep carries
+            // the board NORTH of the line and back, and the latch catches it on
+            // the RETURN at the deep angle — measured seed-invariant on 1/7/42,
+            // byte-identical: bite at x 17.65 (d 0.54, the catch window's north
+            // edge) as a Boardslide riding EAST at the 2.695 m/s crawl (|along|
+            // × the bar's coping — above the 2.2 floor), travel +1, and the
+            // bite pays +3 (the sweep's completed Spin, the Boardslide commit,
+            // and the bar's EXTRA). WHY THE RIDE IS EAST, measured: the bar sits
+            // between two holes — the trench (x -3..13, z 4..10.5, floor -2.2)
+            // hugs its WEST end and the secret bowl (center 26,6 r 4.5) the
+            // EAST — and every exit from a rail keeps the heading locked to the
+            // rail axis (the end pop and the chosen hop both fly ballistic, no
+            // airTrick to steer). A WEST exit therefore lands in the trench at
+            // best (tip pop from x 13: ≈(11.5, 5.5), overVoid and a crawl — the
+            // slice-152 tour's holes and floor legs both die); an EAST tip pop
+            // lands flat but inside the bowl's reach, where at the cruise floor
+            // the board cannot turn the ≈90° before the drop-away launch carries
+            // it over the rim into the drain. So the ride east ends in THE HOP +
+            // GRACE + LANDING FLIP below: the hop is the latch tick's own choice
+            // (the bite lands east of the 16.65 threshold), the crawl's arc
+            // lands flat at ≈(19.76, 5.5), the 13-tick grace walk ends at
+            // ≈21.17 — 0.36 m of flat WEST of the drop-away — and the ollie flip
+            // puts the board on the flat SOUTH FLOOR (z ≥ 6.5 east of the
+            // trench's fade, west of the bowl — all 0.0) heading west at the
+            // floor's 6.5 m/s, and the waypoint steer takes it from there. One
+            // detour per ride, the lap law and every dare pin stand by
+            // construction (press 12, latch 40, cash 329 all land BEFORE
             // dareDone; the gate reads no waypoint table and opens no new v12
             // site).
             if (bot.barP === 0 && !st.air && !st.grinding &&
-                st.z >= 5.5 && st.z <= 6.2 && st.x >= 14.5 && st.x <= 16.5 &&
-                st.heading < -1.4 && st.heading > -2.3) {
+                st.z >= 5.4 && st.z <= 5.6 && st.x >= 14.5 && st.x <= 16.5 &&
+                wrap(st.heading) < -1.4 && wrap(st.heading) > -2.3) {
                 bot.barP = 1
             }
             if (bot.barP > 0 && bot.barP <= 8) {
@@ -362,23 +381,30 @@ function botInner(st, bot) {
                 return pad
             }
             // #8096 — THE HOP + GRACE + LANDING FLIP. The ride's exit is the
-            // hop the grind branch chose at x ≥ 16.65 (the law lives there):
-            // it lands ≈(20.0, 5.5) heading EAST at ≈4.3 — flat, but every
-            // landing arms MANUAL_GRACE 0.22 s, and a press inside it starts a
-            // manual, never the ollie (measured: the landing-tick press paid a
-            // one-tick manual and the board rolled off the rim unpoped). So the
-            // grace is walked out on the ground — 13 neutral ticks (22-34: no
-            // steer, the roll keeps the speed the hop landed with) — and the
-            // ollie (35: a clean aEdge, the deck flat, slope ≈ 0) pops the
-            // 180° sweep: RIGHT is held ONE tick only, so hold-to-spin dies
-            // before the rot-180 boundary (≈ tick 32) — the target freezes at
-            // 180, no 360 extension — and |rot| = 180 ≥ 180 − 35 − pad at the
-            // ≈48-tick landing: the spin completes, never a short-rotation
-            // bail. The arc carries the heading east → SOUTH → west (radius
-            // ≈0.72 m at 4.3 m/s; the rot-90 bulge reaches x ≈ 21.7 at
-            // y ≈ 0.95, over the rim shoulder's ≈ −0.2 — airborne, never the
-            // bowl) and lands on the south floor at ≈(19.8, 7.0) heading west
-            // at ≈4.2 m/s — 1.5 m west of the rim, 6 m east of the trench.
+            // hop the grind branch chose at x ≥ 16.65 (the law lives there) —
+            // #8520 re-ground: the deep-angle bite lands east of the threshold
+            // (17.65), so the hop is the latch tick's own choice: the crawl's
+            // arc lands ≈(19.76, 5.5) heading EAST at the floor's 6.5 — flat,
+            // but every landing arms MANUAL_GRACE 0.22 s, and a press inside it
+            // starts a manual, never the ollie (measured: the landing-tick
+            // press paid a one-tick manual and the board rolled off the rim
+            // unpoped). So the grace is walked out on the ground — 13 neutral
+            // ticks (22-34: no steer, the roll keeps the speed the floor pays)
+            // — ending at ≈21.17, 0.36 m WEST of the bowl rim's drop-away at
+            // 21.53 (the walk at the old 3.2 crawl ended 21.78, PAST the cliff:
+            // the press fired in mid-air, paid no pop, and the board fell into
+            // the bowl — the re-ground's whole reason) — and the ollie (35: a
+            // clean aEdge, the deck flat, slope ≈ 0) pops the 180° sweep: RIGHT
+            // is held ONE tick only, so hold-to-spin dies before the rot-180
+            // boundary (≈ tick 32) — the target freezes at 180, no 360
+            // extension — and |rot| = 180 ≥ 180 − 35 − pad at the ≈51-tick
+            // landing: the spin completes, never a short-rotation bail. The arc
+            // carries the heading east → SOUTH → west (radius ≈1.1 m at the
+            // floor's 6.5 m/s; the rot-90 bulge reaches x ≈ 22.3 at y ≈ 0.9 —
+            // airborne over the rim's fall, ground −0.4 at the bulge's foot,
+            // never the bowl) and lands on the south floor at ≈(18.9, 7.6)
+            // heading west at 6.5 m/s (measured hdg 183.6°) — 2.6 m west of the
+            // rim, 6 m east of the trench, 65 ticks after the hop landing.
             // barP: 20 the ride (grind branch), 21 the hop flight, 22-34 the
             // grace, 35 the press, 36-89 the flight (landing seen at ≥ 45 →
             // 90 = the detour is done; the gate reads barP 0, so nothing
@@ -414,14 +440,23 @@ function botInner(st, bot) {
             return pad
         }
         if (!bot.dareFired) {
-            // the approach: turn east off the spawn heading, push to speed
+            // the approach: settle the heading north-ish off the spawn (the
+            // turn gate's 80°), push to speed
             const h = ((st.heading % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
-            if (h > 1.047 && h < 2 * Math.PI - 1.047) pad.left = true
+            if (h > 1.396 && h < 2 * Math.PI - 1.396) pad.left = true
             if (st.speed < 4.5 && !st.air) pad.b = true
-            // the deck gate: the press band on the drop-in's crest, turned far
-            // enough that the latch's along-rail floor is met at the bite
-            if (!st.air && st.z >= -30.4 && st.z <= -30.0 && st.speed >= 2.5 && Math.cos(st.heading) >= 0.5) {
+            // the deck gate: the press band on the drop-in's crest. The press
+            // carries RIGHT — the pop's own 180° sweep (spin = steer·180, the
+            // heading turning 340°/s through the air): the flight is an arc of
+            // radius ≈ v/ω ≈ 1.1 m that carries the board back onto the coping's
+            // line and bites it on the sweep's DESCENT. The #8520 momentum move
+            // broke the old straight flight — the 6.5 cruise floor carried the
+            // board past the line while it still rose, and the hunt never bit;
+            // the sweep IS the fix. The cos guard keeps the press honest: the
+            // heading north-ish, never a parallel slide.
+            if (!st.air && st.z >= -30.4 && st.z <= -30.0 && st.speed >= 2.5 && Math.cos(st.heading) >= 0.1) {
                 pad.a = true
+                pad.right = true
                 bot.dareFired = true
             }
             return pad
