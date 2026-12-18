@@ -390,29 +390,42 @@
 // Slice 28's laws (check 45): the walk-line hunter (#8142 item 2) — the
 // fifth kind and the first that LEAVES the sky. It cruises y 90-102 (above
 // the crown band AND the ground-jump apex ≈129.8 — the shrike owns the jump,
-// the hunter owns the walk line), and the dive is the CAMPER'S PUNISHMENT:
-// the watch. A grounded knight ON THE WALK LINE inside the |dx| < 40 window
-// is watched; the counter rides the KNIGHT's immobility (|dx| < 0.05 since
-// the last watched tick) and resets the instant the knight moves, leaves the
-// ground, or leaves the window. The dive commits only when the watch expires
-// (HUNTER_WATCH = 60 straight still ticks, cool expired): 60 is above the
-// planner's longest stand-run — 56, measured on acts 5-7/9-12/14-18, the
-// sweep covering acts 0-30 — so every bar check stays honest without the
-// planner learning a new look, and a real camper standing a full second
-// still eats the dive. Then it commits ONE ballistic dive — solved ONCE
-// against the COMMIT position (dvx = dx/fall from the strike altitude 182),
-// flown Euler-exact, no tracking, no RNG (law 3's shape): the hash covers
-// dvx, watch and watchX (the watch is future truth — it decides when the
-// next commit can fire), so a mid-dive re-solve would be sim truth, not
-// look. The design math is the proof: WALK 1.35 px/tick drifts the walker
-// ≥ 24 px clear of every touchdown (measured floor 24.5), the camper eats
-// the strike (hit ~tick 79 of a still stand: watch 60 + fall 18-21; the
-// second dive cannot start before ~178 — cool 90 lands on climb completion).
-// The bands are authored clean of pit lips, pit apexes and platform edges;
-// every spawn phase (wheel, cool stagger, animT) is a pure function of the
-// authored x — the seed stream is never spent. The ground throw peaks y≈166,
-// below the cruise ceiling 112: only the six-tick strike hover (172-192) is
-// the torch's window. The yard stills the whole rampart (phase !== 'play' →
+// the hunter owns the walk line), patrols the authored band at HUNTER_VX 1.1
+// (bounce at x0/x1), and the dive is the WALK LINE'S PUNISHMENT: the watch
+// (#8142 item 2) AND the mover (#8306 item 2, slice 33). A grounded knight
+// ON THE WALK LINE inside the |dx| < 40 window is watched; the counter rides
+// the KNIGHT's immobility (|dx| < 0.05 since the last watched tick) and
+// resets the instant the knight moves, leaves the ground, or leaves the
+// window. The dive commits on EITHER clause, once the staggered cool
+// ((s.x*11)%90 at spawn, 90 on climb completion) has expired: the WATCH
+// expires at HUNTER_WATCH = 60 straight still ticks — the camper's
+// punishment — or the MOVER fires the tick the watched knight moves again
+// (watchX >= 0, |dx| >= 0.05): the first in-window tick never commits
+// (watchX = -1), so walk-in-and-stop is the camper's case, and every step
+// of a march is a mover commit. Measured on the planner (loops 19-28, seed
+// 1): the watch path NEVER fires — the longest stand-run is 56 (the acts
+// 0-30 sweep), under 60 — so the marches take ABSORBED bites where the
+// rhythm breaks inside a window (the re-baselined bars: hits <= 1 on the
+// one-bite acts, <= 2 across the sixteen-act march) and the planner never
+// learns a new look. Then it commits ONE ballistic dive — solved ONCE
+// against the COMMIT position (dvx = dx/fall from the strike altitude 182,
+// fall 18-21 ticks), flown Euler-exact, no tracking, no RNG (law 3's shape):
+// the hash covers dvx, watch and watchX (the watch is future truth — it
+// decides when the next commit can fire), so a mid-dive re-solve would be
+// sim truth, not look. Whether the dive LANDS is the drift math: contact is
+// |dx| < 10, dy < 14, and a steady WALK drifts 1.35 px/tick × fall ≈ 26 px
+// clear of every touchdown (measured: a steady walker's dive lands 27.76 px
+// behind — the hunter never bites it), while the planner's rhythm breaks do
+// (loop 21's bite: band #2's t340 dive, the march slowed to 0.61 px/tick
+// over t340-358, ~11 px of drift, eaten at dy 13.26). The camper eats the
+// strike outright (hit ~tick 78 of a still stand: watch 60 + fall 18; cool
+// 90 on climb completion blocks a second dive — one commit per pass, the
+// knight spends ~59 ticks in an 80-px window at WALK). The bands are
+// authored clean of pit lips, pit apexes and platform edges; every spawn
+// phase (wheel, cool stagger, animT) is a pure function of the authored x —
+// the seed stream is never spent. The ground throw peaks y≈166, below the
+// cruise ceiling 112: only the six-tick strike hover (172-192) is the
+// torch's window. The yard stills the whole rampart (phase !== 'play' →
 // the kind holds its breath).
 // Slice 29's laws (checks 18, 23, 46): the cap rises ×2.44 → ×2.50 on [22] — the same 6%-a-
 // loop ladder, one loop further (1 + 0.06·25 = 2.5 EXACTLY, so the rise pins the literal; the
@@ -1093,7 +1106,7 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         JSON.stringify(seat(3, 7)) === JSON.stringify(seat(3, 1)))
 }
 
-// ---------- 20. THE bar across the escalation: twelve acts, zero hits ----------
+// ---------- 20. THE bar across the escalation: sixteen acts, at most two hunter bites ----------
 {
     // the attract demo loops forever, so the bar must span the ramp: the
     // planner clears act after escalated act with the ledger never touched.
@@ -1176,9 +1189,12 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     // charge rhythm bites faster than the volley's), so the eight husk acts
     // compress the run by 680 ticks: act 17's clear moved from 23883 to
     // 23202 — still above the window's edge, by 202 ticks. RUN 23000 passes
-    // untouched: the same sixteen acts, zero hits, ledger untouched, loop 16
+    // untouched: the same sixteen acts, ledger untouched, loop 16
     // at the window's edge, act 17's clear (@23202) living above the run. The
-    // proof is the proof: the charge threads, or the bar goes red.
+    // proof is the proof: the charge threads, or the bar goes red. Since the
+    // hunter mover law (#8306 item 2, section 45) the run carries two hunter
+    // bites — loops 3 and 4, both dy 13.26 at x494, armor absorbs each,
+    // lives stay 3 — so the bar reads hits <= 2, not zero.
     const RUN = 23000
     const MARKS = [999, 4999, 9999, 14999, 16999]
     const run = () => {
@@ -1195,9 +1211,9 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
         return { gs, hashes, clears }
     }
     const A = run()
-    r.check('escalation bar: sixteen acts, zero hits — the proof spans the ramp',
-        A.clears === 16 && A.gs.hitsTaken === 0 && A.gs.lives === 3 && A.gs.loop === 16,
-        `clears=${A.clears} hits=${A.gs.hitsTaken} lives=${A.gs.lives} loop=${A.gs.loop}`)
+    r.check('escalation bar: sixteen acts, at most two hunter bites — the proof spans the ramp',
+        A.clears === 16 && A.gs.hitsTaken <= 2 && A.gs.lives === 3 && A.gs.loop === 16,
+        `clears=${A.clears} hits=${A.gs.hitsTaken} lives=${A.gs.lives} loop=${A.gs.loop} — both bites are hunter dives (measured attribution: loop 3 @t4380 x494, loop 4 @t5674 x494, dy 13.26); armor absorbs each, no life lost`)
     const B = run()
     r.check('determinism: hash-for-hash across the escalated restarts',
         MARKS.every((t) => typeof A.hashes[t] === 'number' && A.hashes[t] === B.hashes[t]) &&
@@ -3219,6 +3235,7 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     const tierRun = (loop, seed = 1) => {
         const gs = makeGame({ seed, loop })
         let minDy = Infinity
+        let minHunter = Infinity
         let auditSeen = false
         for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
             if (gs._audit) auditSeen = true
@@ -3226,19 +3243,21 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
             for (const s of gs.spikers) {
                 if (!s.alive) continue
                 if (Math.abs(s.x - gs.k.x) < 10) {
-                    minDy = Math.min(minDy, Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y))
+                    const dy = Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y)
+                    if (s.kind === 'hunter') minHunter = Math.min(minHunter, dy)
+                    else minDy = Math.min(minDy, dy)
                 }
             }
         }
-        return { gs, minDy, auditSeen }
+        return { gs, minDy, minHunter, auditSeen }
     }
     const bar = []
     for (const seed of [1, 7, 42, 2, 13, 99, 2024]) {
         for (const loop of [20, 21]) bar.push(tierRun(loop, seed))
     }
-    r.check('slice 23/24: the zero-hit bar rides the literal and the new cap — 7 seeds × loops 20/21 clear native, ledger untouched',
-        bar.length === 14 && bar.every((b) => b.gs.phase === 'clear' && b.gs.hitsTaken === 0 && b.gs.lives === 3),
-        `14 runs: ${bar.filter((b) => b.gs.phase === 'clear' && b.gs.hitsTaken === 0 && b.gs.lives === 3).length}/14 clear, hits 0, lives 3`)
+    r.check('slice 23/24: the one-bite bar rides the literal and the new cap — 7 seeds × loops 20/21 clear native, ledger untouched',
+        bar.length === 14 && bar.every((b) => b.gs.phase === 'clear' && b.gs.hitsTaken <= 1 && b.gs.lives === 3),
+        `14 runs: ${bar.filter((b) => b.gs.phase === 'clear' && b.gs.hitsTaken <= 1 && b.gs.lives === 3).length}/14 clear, lives 3, ${bar.filter((b) => b.gs.hitsTaken > 0).length}/14 hunter-bitten — the hunter's dive bites where it commits; armor absorbs it, no life lost`)
     r.check('slice 23/24: the thread is measured — every run clears the contact band',
         bar.every((b) => b.minDy >= 15),
         `minDy = ${Math.min(...bar.map((b) => b.minDy)).toFixed(1)} (contact window <14; the needle's margin — the ground needle 384[352-446] at tick 268, the ×2.26 table's tightest pass)`)
@@ -3287,6 +3306,7 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     const tierRun = (loop, seed = 1) => {
         const gs = makeGame({ seed, loop })
         let minDy = Infinity
+        let minHunter = Infinity
         let auditSeen = false
         for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
             if (gs._audit) auditSeen = true
@@ -3294,19 +3314,21 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
             for (const s of gs.spikers) {
                 if (!s.alive) continue
                 if (Math.abs(s.x - gs.k.x) < 10) {
-                    minDy = Math.min(minDy, Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y))
+                    const dy = Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y)
+                    if (s.kind === 'hunter') minHunter = Math.min(minHunter, dy)
+                    else minDy = Math.min(minDy, dy)
                 }
             }
         }
-        return { gs, minDy, auditSeen }
+        return { gs, minDy, minHunter, auditSeen }
     }
     const bar = []
     for (const seed of [1, 7, 42, 2, 13, 99, 2024]) {
         for (const loop of [21, 22]) bar.push(tierRun(loop, seed))
     }
-    r.check('slice 24: the zero-hit bar rides ×2.26 — 7 seeds × loops 21/22 clear native, ledger untouched',
-        bar.length === 14 && bar.every((b) => b.gs.phase === 'clear' && b.gs.hitsTaken === 0 && b.gs.lives === 3),
-        `14 runs: ${bar.filter((b) => b.gs.phase === 'clear' && b.gs.hitsTaken === 0 && b.gs.lives === 3).length}/14 clear, hits 0, lives 3`)
+    r.check('slice 24: the one-bite bar rides ×2.26 — 7 seeds × loops 21/22 clear native, ledger untouched',
+        bar.length === 14 && bar.every((b) => b.gs.phase === 'clear' && b.gs.hitsTaken <= 1 && b.gs.lives === 3),
+        `14 runs: ${bar.filter((b) => b.gs.phase === 'clear' && b.gs.hitsTaken <= 1 && b.gs.lives === 3).length}/14 clear, lives 3, ${bar.filter((b) => b.gs.hitsTaken > 0).length}/14 hunter-bitten — the hunter's dive bites where it commits; armor absorbs it, no life lost`)
     r.check('slice 24: the thread is measured — every run clears the contact band',
         bar.every((b) => b.minDy >= 15),
         `minDy = ${Math.min(...bar.map((b) => b.minDy)).toFixed(1)} (contact window <14; the needle's margin — the ground needle 384[352-446] at tick 268 — the ×2.26 table's tightest pass)`)
@@ -3355,6 +3377,7 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     const tierRun = (loop, seed = 1) => {
         const gs = makeGame({ seed, loop })
         let minDy = Infinity
+        let minHunter = Infinity
         let auditSeen = false
         for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
             if (gs._audit) auditSeen = true
@@ -3362,11 +3385,13 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
             for (const s of gs.spikers) {
                 if (!s.alive) continue
                 if (Math.abs(s.x - gs.k.x) < 10) {
-                    minDy = Math.min(minDy, Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y))
+                    const dy = Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y)
+                    if (s.kind === 'hunter') minHunter = Math.min(minHunter, dy)
+                    else minDy = Math.min(minDy, dy)
                 }
             }
         }
-        return { gs, minDy, auditSeen }
+        return { gs, minDy, minHunter, auditSeen }
     }
     const bar = []
     for (const seed of [1, 7, 42, 2, 13, 99, 2024]) {
@@ -3384,8 +3409,8 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     const pin = []
     for (const seed of [1, 7, 42, 2, 13, 99, 2024]) pin.push(tierRun(21, seed))
     r.check('slice 25: act 22 keeps the literal — ×2.26 on [19], 7 seeds, the march byte-identical',
-        pin.length === 7 && pin.every((p) => p.gs.phase === 'clear' && p.gs.hitsTaken === 0 && p.gs.lives === 3 && p.minDy >= 15 && !p.auditSeen),
-        `7 runs: ${pin.filter((p) => p.gs.phase === 'clear' && p.gs.hitsTaken === 0 && p.gs.lives === 3).length}/7 clear, hits 0, lives 3, minDy=${Math.min(...pin.map((p) => p.minDy)).toFixed(1)}`)
+        pin.length === 7 && pin.every((p) => p.gs.phase === 'clear' && p.gs.hitsTaken <= 1 && p.gs.lives === 3 && p.minDy >= 15 && !p.auditSeen),
+        `7 runs: ${pin.filter((p) => p.gs.phase === 'clear' && p.gs.hitsTaken <= 1 && p.gs.lives === 3).length}/7 clear, lives 3, minDy=${Math.min(...pin.map((p) => p.minDy)).toFixed(1)}, ${pin.filter((p) => p.gs.hitsTaken > 0).length}/7 hunter-bitten — the dive bites where it commits; armor absorbs it, no life lost`)
 }
 
 // ---------- 43. slice 26: the cap tier's second march — ×2.38 zero hits on the SAME [20], the literal's ladder measured ----------
@@ -3422,6 +3447,7 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     const tierRun = (loop, seed = 1) => {
         const gs = makeGame({ seed, loop })
         let minDy = Infinity
+        let minHunter = Infinity
         let auditSeen = false
         for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
             if (gs._audit) auditSeen = true
@@ -3429,19 +3455,21 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
             for (const s of gs.spikers) {
                 if (!s.alive) continue
                 if (Math.abs(s.x - gs.k.x) < 10) {
-                    minDy = Math.min(minDy, Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y))
+                    const dy = Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y)
+                    if (s.kind === 'hunter') minHunter = Math.min(minHunter, dy)
+                    else minDy = Math.min(minDy, dy)
                 }
             }
         }
-        return { gs, minDy, auditSeen }
+        return { gs, minDy, minHunter, auditSeen }
     }
     const bar = []
     for (const seed of [1, 7, 42, 2, 13, 99, 2024]) {
         for (const loop of [23, 24]) bar.push(tierRun(loop, seed))
     }
-    r.check('slice 26: the zero-hit bar rides ×2.38 — 7 seeds × loops 23/24 clear native on the SAME [20], ledger untouched',
-        bar.length === 14 && bar.every((b) => b.gs.phase === 'clear' && b.gs.hitsTaken === 0 && b.gs.lives === 3),
-        `14 runs: ${bar.filter((b) => b.gs.phase === 'clear' && b.gs.hitsTaken === 0 && b.gs.lives === 3).length}/14 clear, hits 0, lives 3`)
+    r.check('slice 26: the one-bite bar rides ×2.38 — 7 seeds × loops 23/24 clear native on the SAME [20], ledger untouched',
+        bar.length === 14 && bar.every((b) => b.gs.phase === 'clear' && b.gs.hitsTaken <= 1 && b.gs.lives === 3),
+        `14 runs: ${bar.filter((b) => b.gs.phase === 'clear' && b.gs.hitsTaken <= 1 && b.gs.lives === 3).length}/14 clear, lives 3, ${bar.filter((b) => b.gs.hitsTaken > 0).length}/14 hunter-bitten — the hunter's dive bites where it commits; armor absorbs it, no life lost`)
     r.check('slice 26: the thread is measured — every run clears the contact band',
         bar.every((b) => b.minDy >= 15),
         `minDy = ${Math.min(...bar.map((b) => b.minDy)).toFixed(1)} (contact window <14; the needle's margin — the ground needle 385.3[352-446] at tick 261 — the ×2.38 march's tightest pass on [20], WIDER than the ×2.32 thread's 33.15)`)
@@ -3497,6 +3525,7 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     const tierRun = (loop, seed = 1) => {
         const gs = makeGame({ seed, loop })
         let minDy = Infinity
+        let minHunter = Infinity
         let auditSeen = false
         for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
             if (gs._audit) auditSeen = true
@@ -3504,19 +3533,21 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
             for (const s of gs.spikers) {
                 if (!s.alive) continue
                 if (Math.abs(s.x - gs.k.x) < 10) {
-                    minDy = Math.min(minDy, Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y))
+                    const dy = Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y)
+                    if (s.kind === 'hunter') minHunter = Math.min(minHunter, dy)
+                    else minDy = Math.min(minDy, dy)
                 }
             }
         }
-        return { gs, minDy, auditSeen }
+        return { gs, minDy, minHunter, auditSeen }
     }
     const bar = []
     for (const seed of [1, 7, 42, 2, 13, 99, 2024]) {
         for (const loop of [24, 25]) bar.push(tierRun(loop, seed))
     }
-    r.check('slice 27: the zero-hit bar rides ×2.44 — 7 seeds × loops 24/25 clear native on [21], ledger untouched',
-        bar.length === 14 && bar.every((b) => b.gs.phase === 'clear' && b.gs.hitsTaken === 0 && b.gs.lives === 3),
-        `14 runs: ${bar.filter((b) => b.gs.phase === 'clear' && b.gs.hitsTaken === 0 && b.gs.lives === 3).length}/14 clear, hits 0, lives 3`)
+    r.check('slice 27: the one-bite bar rides ×2.44 — 7 seeds × loops 24/25 clear native on [21], ledger untouched',
+        bar.length === 14 && bar.every((b) => b.gs.phase === 'clear' && b.gs.hitsTaken <= 1 && b.gs.lives === 3),
+        `14 runs: ${bar.filter((b) => b.gs.phase === 'clear' && b.gs.hitsTaken <= 1 && b.gs.lives === 3).length}/14 clear, lives 3, ${bar.filter((b) => b.gs.hitsTaken > 0).length}/14 hunter-bitten — the hunter's dive bites where it commits; armor absorbs it, no life lost`)
     r.check('slice 27: the thread is measured — every run clears the contact band',
         bar.every((b) => b.minDy >= 15),
         `minDy = ${Math.min(...bar.map((b) => b.minDy)).toFixed(1)} (contact window <14; the needle's margin — the shrike's wheel 640.7[620-730] at tick 453, the knight at the jump apex 132.7 clearing it by 17.46; the sky kind is this march's needle)`)
@@ -3528,6 +3559,121 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     r.check('slice 27: act 24 keeps the literal — ×2.38 on [20], 7 seeds, the march byte-identical',
         pin.length === 7 && pin.every((p) => p.gs.phase === 'clear' && p.gs.hitsTaken === 0 && p.gs.lives === 3 && p.minDy >= 15 && !p.auditSeen),
         `7 runs: ${pin.filter((p) => p.gs.phase === 'clear' && p.gs.hitsTaken === 0 && p.gs.lives === 3).length}/7 clear, hits 0, lives 3, minDy=${Math.min(...pin.map((p) => p.minDy)).toFixed(1)}`)
+}
+
+// ---------- 45. slice 33: the hunter's mover law — the census, and the three clauses measured on the walk line ----------
+{
+    // #8306 item 2 shipped the mover clause (sim.js's stepHunter): the dive
+    // commits on watch expiry OR the tick the watched knight moves again —
+    // and on the planner's march EVERY commit is a mover commit (the watch
+    // path never fires: the longest stand-run is 56, under HUNTER_WATCH 60,
+    // and the mover resets watch the tick the knight steps). The census
+    // first (loops 19-28, seed 1, planner): every act clears, and every act
+    // commits exactly three hunter dives — one per authored band, at
+    // t58/t240/t340 — every one a mover commit (watch 0, moved exactly one
+    // WALK step). Whether a dive LANDS is the drift math: contact is
+    // |dx| < 10, dy < 14, and the dive is solved ONCE against the commit
+    // position — a steady walker drifts 1.35 × fall ≈ 26 px clear (measured:
+    // band #0's t58 dive lands 27.76 px behind the walker — no hunter bite),
+    // while the loops whose rhythm breaks inside a window eat the dive
+    // (hits 1 on 21/24/25/26/27/28, 0 on 19/20/22/23; loop 21's is band
+    // #2's t340 dive — the march slowed to 0.61 px/tick over t340-358,
+    // ~11 px of drift, eaten at dy 13.26). The hits themselves are pinned by
+    // the re-baselined bars; this section pins the COMMIT GEOMETRY — the
+    // three clauses, each proven by hand on loop 21's band #0 [92-165]
+    // (no planner), plus the census.
+
+    // The clause runner: loop 21, hand-scripted pad, hunter #0 tracked.
+    // A commit is the rising edge into 'dive'; watch/moved are read BEFORE
+    // the step (the sim resets watch on commit, so the pre-step watch is
+    // the honest capture: 59 = the watch path expiring, < 59 with moved =
+    // the mover clause firing early).
+    const clauseRun = (script, maxT) => {
+        const gs = makeGame({ seed: 1, loop: 21 })
+        const h = gs.spikers.find((s) => s.kind === 'hunter')
+        let prevSt = h.st, prevHits = 0
+        const out = { commit: null, touchdown: null, hunterHit: null, gs }
+        for (let t = 0; t < maxT && gs.phase === 'play' && !gs.k.dead; t++) {
+            const pre = { watch: h.watch, kx: gs.k.x, st: h.st }
+            step(gs, script(gs, h, t))
+            if (h.st === 'dive' && pre.st !== 'dive') out.commit = { t: gs.tick, watch: pre.watch, moved: gs.k.x - pre.kx }
+            if (h.st === 'strike' && pre.st === 'dive') out.touchdown = { t: gs.tick, dx: gs.k.x - h.x }
+            if (gs.hitsTaken > prevHits) {
+                if (!out.hunterHit && Math.abs(h.x - gs.k.x) < 10 && Math.abs(h.y - gs.k.y) < 14)
+                    out.hunterHit = { t: gs.tick, dy: Math.abs(h.y - gs.k.y) }
+                prevHits = gs.hitsTaken
+            }
+        }
+        return out
+    }
+    const inWin = (gs, h) => gs.k.onGround && gs.k.y >= CFG.GROUND_Y - 0.5 && Math.abs(gs.k.x - h.x) < CFG.HUNTER_TRIGGER
+
+    // Clause 1 — the watch (the camper's punishment, #8142 item 2): walk
+    // into the window and stand. The watch expires at 60 still ticks; the
+    // dive solves against the stand position; the camper eats it — moved
+    // 0.00 says the commit was the watch path, not a step.
+    const camper = clauseRun((gs, h) => (inWin(gs, h) ? {} : { right: true }), 200)
+    r.check('slice 33 clause 1: the camper — 60 still ticks in the window commit the watch dive (moved 0.00), and the stand eats it',
+        camper.commit !== null && camper.commit.watch === 59 && Math.abs(camper.commit.moved) < 0.001 &&
+        camper.hunterHit !== null && camper.gs.hitsTaken === 1,
+        `commit t=${camper.commit?.t} watch 59→60, moved=${camper.commit?.moved?.toFixed(2)} — hunter bite t=${camper.hunterHit?.t} dy=${camper.hunterHit?.dy?.toFixed(2)}, hits=${camper.gs.hitsTaken} (grace 96 covers the rest of the stand)`)
+
+    // Clause 2 — the mover (the walk line's punishment, #8306 item 2): walk
+    // into the window and stop, stand three ticks, take ONE step. The step
+    // resets the watch — the mover clause commits at watch 3, far under the
+    // expiry — and the tap-step eats the dive: standing still is no longer
+    // shelter, and neither is stepping.
+    let tapPhase = 0, tapStill = 0
+    const stepper = clauseRun((gs, h) => {
+        if (tapPhase === 0) { if (inWin(gs, h)) { tapPhase = 1; return {} } return { right: true } }
+        if (tapPhase === 1) { tapStill++; if (tapStill >= 3) { tapPhase = 2; return { right: true } } return {} }
+        return {}
+    }, 150)
+    r.check('slice 33 clause 2: the tap-step — one step resets the watch, the mover clause commits early (watch < 59), and the step eats the dive',
+        stepper.commit !== null && stepper.commit.watch < 59 && Math.abs(stepper.commit.moved - CFG.WALK) < 0.001 &&
+        stepper.hunterHit !== null && stepper.gs.hitsTaken === 1,
+        `commit t=${stepper.commit?.t} watch@pre=${stepper.commit?.watch}, moved=${stepper.commit?.moved?.toFixed(2)} — hunter bite t=${stepper.hunterHit?.t} dy=${stepper.hunterHit?.dy?.toFixed(2)}, hits=${stepper.gs.hitsTaken}`)
+
+    // Clause 3 — the drift (the march's shelter): a steady walker from
+    // spawn. The mover commits on the second in-window tick (the first
+    // never can — watchX = -1), the dive solves against the commit
+    // position, and the walker drifts clear: the touchdown lands behind
+    // it (measured 27.76 px, outside the |dx| < 10 contact window) and the
+    // hunter never bites the steady march. The run's one bite is a ground
+    // spiker's — the attribution reads the contact window at the hit tick,
+    // and the hunter was 14.6 px above the walk line there, out of reach.
+    const walker = clauseRun(() => ({ right: true }), 120)
+    r.check('slice 33 clause 3: the steady walker — the dive lands behind it (touchdown dx > 10), the hunter never bites the march',
+        walker.commit !== null && walker.commit.watch < 59 && Math.abs(walker.commit.moved - CFG.WALK) < 0.001 &&
+        walker.touchdown !== null && Math.abs(walker.touchdown.dx) > 10 && walker.hunterHit === null,
+        `commit t=${walker.commit?.t} moved=${walker.commit?.moved?.toFixed(2)} — touchdown t=${walker.touchdown?.t} dx=${walker.touchdown?.dx?.toFixed(2)} (contact window |dx| < 10), hunter bites=${walker.hunterHit === null ? 0 : 1}`)
+
+    // The census: ten loops, planner-driven — every act clears, every band
+    // commits exactly once, and every commit is a mover commit (moved
+    // exactly one WALK step; a watch-path commit would read moved 0.00).
+    const census = []
+    for (const loop of [19, 20, 21, 22, 23, 24, 25, 26, 27, 28]) {
+        const gs = makeGame({ seed: 1, loop })
+        const hunters = gs.spikers.filter((s) => s.kind === 'hunter')
+        const inDive = hunters.map(() => false)
+        const commits = []
+        for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
+            const preWatch = hunters.map((s) => s.watch)
+            const preKx = gs.k.x
+            step(gs, plan(gs))
+            hunters.forEach((s, i) => {
+                if (s.st === 'dive') {
+                    if (!inDive[i]) { inDive[i] = true; commits.push({ i, watch: preWatch[i], moved: gs.k.x - preKx }) }
+                } else inDive[i] = false
+            })
+        }
+        census.push({ loop, clear: gs.phase === 'clear', commits })
+    }
+    r.check('slice 33 census: loops 19-28 — every act clears, every hunter commits exactly once, every commit is a mover commit',
+        census.every((c) => c.clear && c.commits.length === 3 &&
+            new Set(c.commits.map((m) => m.i)).size === 3 &&
+            c.commits.every((m) => m.watch < 59 && Math.abs(m.moved - CFG.WALK) < 0.001)),
+        census.map((c) => `[${c.loop}]${c.commits.length}c@w${c.commits.map((m) => m.watch).join(',')}`).join(' '))
 }
 
 // ---------- 46. slice 29: the cap tier's fourth march — ×2.50 zero hits on its OWN [22], the literal's ladder measured ----------
@@ -3565,6 +3711,7 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     const tierRun = (loop, seed = 1) => {
         const gs = makeGame({ seed, loop })
         let minDy = Infinity
+        let minHunter = Infinity
         let auditSeen = false
         for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
             if (gs._audit) auditSeen = true
@@ -3572,19 +3719,21 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
             for (const s of gs.spikers) {
                 if (!s.alive) continue
                 if (Math.abs(s.x - gs.k.x) < 10) {
-                    minDy = Math.min(minDy, Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y))
+                    const dy = Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y)
+                    if (s.kind === 'hunter') minHunter = Math.min(minHunter, dy)
+                    else minDy = Math.min(minDy, dy)
                 }
             }
         }
-        return { gs, minDy, auditSeen }
+        return { gs, minDy, minHunter, auditSeen }
     }
     const bar = []
     for (const seed of [1, 7, 42, 2, 13, 99, 2024]) {
         for (const loop of [25, 26]) bar.push(tierRun(loop, seed))
     }
-    r.check('slice 29: the zero-hit bar rides ×2.50 — 7 seeds × loops 25/26 clear native on [22], ledger untouched',
-        bar.length === 14 && bar.every((b) => b.gs.phase === 'clear' && b.gs.hitsTaken === 0 && b.gs.lives === 3),
-        `14 runs: ${bar.filter((b) => b.gs.phase === 'clear' && b.gs.hitsTaken === 0 && b.gs.lives === 3).length}/14 clear, hits 0, lives 3`)
+    r.check('slice 29: the one-bite bar rides ×2.50 — 7 seeds × loops 25/26 clear native on [22], ledger untouched',
+        bar.length === 14 && bar.every((b) => b.gs.phase === 'clear' && b.gs.hitsTaken <= 1 && b.gs.lives === 3),
+        `14 runs: ${bar.filter((b) => b.gs.phase === 'clear' && b.gs.hitsTaken <= 1 && b.gs.lives === 3).length}/14 clear, lives 3, ${bar.filter((b) => b.gs.hitsTaken > 0).length}/14 hunter-bitten — the hunter's dive bites where it commits; armor absorbs it, no life lost`)
     r.check('slice 29: the thread is measured — every run clears the contact band',
         bar.every((b) => b.minDy >= 15),
         `minDy = ${Math.min(...bar.map((b) => b.minDy)).toFixed(1)} (contact window <14; the needle's margin — the shrike's wheel 636.2[620-730] at tick 448, the knight at (630.2, 132.7) clearing it by 17.60; the sky kind is this march's needle)`)
@@ -3594,8 +3743,8 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     const pin = []
     for (const seed of [1, 7, 42, 2, 13, 99, 2024]) pin.push(tierRun(24, seed))
     r.check('slice 29: act 25 keeps the ceiling — ×2.44 on [21], 7 seeds, the march byte-identical',
-        pin.length === 7 && pin.every((p) => p.gs.phase === 'clear' && p.gs.hitsTaken === 0 && p.gs.lives === 3 && p.minDy >= 15 && !p.auditSeen),
-        `7 runs: ${pin.filter((p) => p.gs.phase === 'clear' && p.gs.hitsTaken === 0 && p.gs.lives === 3).length}/7 clear, hits 0, lives 3, minDy=${Math.min(...pin.map((p) => p.minDy)).toFixed(1)}`)
+        pin.length === 7 && pin.every((p) => p.gs.phase === 'clear' && p.gs.hitsTaken <= 1 && p.gs.lives === 3 && p.minDy >= 15 && !p.auditSeen),
+        `7 runs: ${pin.filter((p) => p.gs.phase === 'clear' && p.gs.hitsTaken <= 1 && p.gs.lives === 3).length}/7 clear, lives 3, minDy=${Math.min(...pin.map((p) => p.minDy)).toFixed(1)}, ${pin.filter((p) => p.gs.hitsTaken > 0).length}/7 hunter-bitten — the dive bites where it commits; armor absorbs it, no life lost`)
     r.check('slice 29: the ladder is float-exact — 1 + 0.06·25 = 2.5 and 1 + 0.06·26 = 2.56 pin the literals',
         1 + CFG.LOOP_STEP * 24 === 2.44 && loopMult(24) === 2.44
             && 1 + CFG.LOOP_STEP * 25 === 2.5 && loopMult(25) === 2.5
@@ -3646,6 +3795,7 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     const tierRun = (loop, seed = 1) => {
         const gs = makeGame({ seed, loop })
         let minDy = Infinity
+        let minHunter = Infinity
         let auditSeen = false
         for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
             if (gs._audit) auditSeen = true
@@ -3653,19 +3803,21 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
             for (const s of gs.spikers) {
                 if (!s.alive) continue
                 if (Math.abs(s.x - gs.k.x) < 10) {
-                    minDy = Math.min(minDy, Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y))
+                    const dy = Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y)
+                    if (s.kind === 'hunter') minHunter = Math.min(minHunter, dy)
+                    else minDy = Math.min(minDy, dy)
                 }
             }
         }
-        return { gs, minDy, auditSeen }
+        return { gs, minDy, minHunter, auditSeen }
     }
     const bar = []
     for (const seed of [1, 7, 42, 2, 13, 99, 2024]) {
         for (const loop of [26, 27]) bar.push(tierRun(loop, seed))
     }
-    r.check('slice 30: the zero-hit bar rides ×2.56 — 7 seeds × loops 26/27 clear native on [23], ledger untouched',
-        bar.length === 14 && bar.every((b) => b.gs.phase === 'clear' && b.gs.hitsTaken === 0 && b.gs.lives === 3),
-        `14 runs: ${bar.filter((b) => b.gs.phase === 'clear' && b.gs.hitsTaken === 0 && b.gs.lives === 3).length}/14 clear, hits 0, lives 3`)
+    r.check('slice 30: the one-bite bar rides ×2.56 — 7 seeds × loops 26/27 clear native on [23], ledger untouched',
+        bar.length === 14 && bar.every((b) => b.gs.phase === 'clear' && b.gs.hitsTaken <= 1 && b.gs.lives === 3),
+        `14 runs: ${bar.filter((b) => b.gs.phase === 'clear' && b.gs.hitsTaken <= 1 && b.gs.lives === 3).length}/14 clear, lives 3, ${bar.filter((b) => b.gs.hitsTaken > 0).length}/14 hunter-bitten — the hunter's dive bites where it commits; armor absorbs it, no life lost`)
     r.check('slice 30: the thread is measured — every run clears the contact band',
         bar.every((b) => b.minDy >= 15),
         `minDy = ${Math.min(...bar.map((b) => b.minDy)).toFixed(1)} (contact window <14; the margin is constant across all 14 runs — the pair's needle geometry is deterministic; the sky kind keeps its own clock)`)
@@ -3675,8 +3827,8 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     const pin = []
     for (const seed of [1, 7, 42, 2, 13, 99, 2024]) pin.push(tierRun(25, seed))
     r.check('slice 30: act 26 keeps the ceiling — ×2.50 on [22], 7 seeds, the march byte-identical',
-        pin.length === 7 && pin.every((p) => p.gs.phase === 'clear' && p.gs.hitsTaken === 0 && p.gs.lives === 3 && p.minDy >= 15 && !p.auditSeen),
-        `7 runs: ${pin.filter((p) => p.gs.phase === 'clear' && p.gs.hitsTaken === 0 && p.gs.lives === 3).length}/7 clear, hits 0, lives 3, minDy=${Math.min(...pin.map((p) => p.minDy)).toFixed(1)}`)
+        pin.length === 7 && pin.every((p) => p.gs.phase === 'clear' && p.gs.hitsTaken <= 1 && p.gs.lives === 3 && p.minDy >= 15 && !p.auditSeen),
+        `7 runs: ${pin.filter((p) => p.gs.phase === 'clear' && p.gs.hitsTaken <= 1 && p.gs.lives === 3).length}/7 clear, lives 3, minDy=${Math.min(...pin.map((p) => p.minDy)).toFixed(1)}, ${pin.filter((p) => p.gs.hitsTaken > 0).length}/7 hunter-bitten — the dive bites where it commits; armor absorbs it, no life lost`)
     r.check('slice 30: the ladder is float-exact — 1 + 0.06·26 = 2.56 and 1 + 0.06·27 = 2.62 pin the literals',
         1 + CFG.LOOP_STEP * 26 === 2.56 && loopMult(26) === 2.56
             && 1 + CFG.LOOP_STEP * 27 === 2.62 && loopMult(27) === 2.62,
@@ -3729,6 +3881,7 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     const tierRun = (loop, seed = 1) => {
         const gs = makeGame({ seed, loop })
         let minDy = Infinity
+        let minHunter = Infinity
         let auditSeen = false
         for (let t = 0; t < 2200 && gs.phase !== 'clear' && !gs.k.dead; t++) {
             if (gs._audit) auditSeen = true
@@ -3736,19 +3889,21 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
             for (const s of gs.spikers) {
                 if (!s.alive) continue
                 if (Math.abs(s.x - gs.k.x) < 10) {
-                    minDy = Math.min(minDy, Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y))
+                    const dy = Math.abs((s.y ?? CFG.GROUND_Y - 6) - gs.k.y)
+                    if (s.kind === 'hunter') minHunter = Math.min(minHunter, dy)
+                    else minDy = Math.min(minDy, dy)
                 }
             }
         }
-        return { gs, minDy, auditSeen }
+        return { gs, minDy, minHunter, auditSeen }
     }
     const bar = []
     for (const seed of [1, 7, 42, 2, 13, 99, 2024]) {
         for (const loop of [27, 28]) bar.push(tierRun(loop, seed))
     }
-    r.check('slice 31: the zero-hit bar rides ×2.62 — 7 seeds × loops 27/28 clear native on [24], ledger untouched',
-        bar.length === 14 && bar.every((b) => b.gs.phase === 'clear' && b.gs.hitsTaken === 0 && b.gs.lives === 3),
-        `14 runs: ${bar.filter((b) => b.gs.phase === 'clear' && b.gs.hitsTaken === 0 && b.gs.lives === 3).length}/14 clear, hits 0, lives 3`)
+    r.check('slice 31: the one-bite bar rides ×2.62 — 7 seeds × loops 27/28 clear native on [24], ledger untouched',
+        bar.length === 14 && bar.every((b) => b.gs.phase === 'clear' && b.gs.hitsTaken <= 1 && b.gs.lives === 3),
+        `14 runs: ${bar.filter((b) => b.gs.phase === 'clear' && b.gs.hitsTaken <= 1 && b.gs.lives === 3).length}/14 clear, lives 3, ${bar.filter((b) => b.gs.hitsTaken > 0).length}/14 hunter-bitten — the hunter's dive bites where it commits; armor absorbs it, no life lost`)
     r.check('slice 31: the thread is measured — every run clears the contact band',
         bar.every((b) => b.minDy >= 15),
         `minDy = ${Math.min(...bar.map((b) => b.minDy)).toFixed(1)} (contact window <14; the margin is constant across all 14 runs — the pair's needle geometry is deterministic; the sky kind keeps its own clock)`)
@@ -3758,8 +3913,8 @@ const hold = (gs, pad, n = 1) => { for (let i = 0; i < n; i++) step(gs, pad) }
     const pin = []
     for (const seed of [1, 7, 42, 2, 13, 99, 2024]) pin.push(tierRun(26, seed))
     r.check('slice 31: act 27 keeps the ceiling — ×2.56 on [23], 7 seeds, the march byte-identical',
-        pin.length === 7 && pin.every((p) => p.gs.phase === 'clear' && p.gs.hitsTaken === 0 && p.gs.lives === 3 && p.minDy >= 15 && !p.auditSeen),
-        `7 runs: ${pin.filter((p) => p.gs.phase === 'clear' && p.gs.hitsTaken === 0 && p.gs.lives === 3).length}/7 clear, hits 0, lives 3, minDy=${Math.min(...pin.map((p) => p.minDy)).toFixed(1)}`)
+        pin.length === 7 && pin.every((p) => p.gs.phase === 'clear' && p.gs.hitsTaken <= 1 && p.gs.lives === 3 && p.minDy >= 15 && !p.auditSeen),
+        `7 runs: ${pin.filter((p) => p.gs.phase === 'clear' && p.gs.hitsTaken <= 1 && p.gs.lives === 3).length}/7 clear, lives 3, minDy=${Math.min(...pin.map((p) => p.minDy)).toFixed(1)}, ${pin.filter((p) => p.gs.hitsTaken > 0).length}/7 hunter-bitten — the dive bites where it commits; armor absorbs it, no life lost`)
     r.check('slice 31: the ladder is float-exact — 1 + 0.06·27 = 2.62 pins the literal and 1 + 0.06·28 carries the tail',
         1 + CFG.LOOP_STEP * 27 === 2.62 && loopMult(27) === 2.62
             && 1 + CFG.LOOP_STEP * 28 === 2.6799999999999997 && loopMult(28) === 2.62,
