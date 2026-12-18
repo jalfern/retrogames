@@ -532,7 +532,17 @@ const DefenderGame = () => {
                 bandRuns = vb.map((s, k) => {
                     let e = vb[(k + 1) % vb.length]
                     if (e <= s) e += nPts // the run that wraps the seam lifts past n
-                    return { s, e }
+                    // #8752 item 3: the run's elevation range — peak y = lo,
+                    // valley-floor y = hi. The rim-light modulation below reads
+                    // brightness off it; cached with the runs, deterministic.
+                    let lo = Infinity
+                    let hi = -Infinity
+                    for (let i = s; i <= e; i++) {
+                        const y = sim.terrain[i <= nPts ? i : i - nPts]
+                        if (y < lo) lo = y
+                        if (y > hi) hi = y
+                    }
+                    return { s, e, lo, hi }
                 })
             }
             const nPts = sim.terrain.length - 1
@@ -628,14 +638,41 @@ const DefenderGame = () => {
                     const r = bandRuns[k]
                     if (r.s * 10 + off > camR + 12 || r.e * 10 + off < cameraX - 12) continue
                     ctx.strokeStyle = TERRAIN_BANDS[k % TERRAIN_BANDS.length]
+                    // #8752 item 3: the rim stroke was one full-bright path per
+                    // run, so a band read as a uniform stripe. Vector displays
+                    // modulated beam intensity; the stroke now follows the
+                    // terrain — full light at each run's peak, sinking toward
+                    // the valley-floor edges the band bounds sit on (#4704), so
+                    // bands read as terrain-lit edges. Segments batch by
+                    // quantized alpha to keep the stroke count flat; deterministic
+                    // by terrain, no RNG touched.
+                    const span = r.hi - r.lo
+                    let curA = -1
                     ctx.beginPath()
                     for (let i = r.s; i <= r.e; i++) {
                         const x = i * 10 + off
                         const y = sim.terrain[i <= nPts ? i : i - nPts]
-                        if (i === r.s) ctx.moveTo(x, y)
-                        else ctx.lineTo(x, y)
+                        const lift = span < 8 ? 0.55 : (r.hi - y) / span
+                        const a = Math.round((0.3 + 0.7 * Math.pow(lift, 1.25)) * 12) / 12
+                        if (curA < 0) {
+                            ctx.moveTo(x, y)
+                            curA = a
+                        } else if (a === curA) {
+                            ctx.lineTo(x, y)
+                        } else {
+                            ctx.lineTo(x, y)
+                            ctx.globalAlpha = curA
+                            ctx.stroke()
+                            ctx.beginPath()
+                            ctx.moveTo(x, y)
+                            curA = a
+                        }
                     }
-                    ctx.stroke()
+                    if (curA >= 0) {
+                        ctx.globalAlpha = curA
+                        ctx.stroke()
+                    }
+                    ctx.globalAlpha = 1
                 }
             })
 
