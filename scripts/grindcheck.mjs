@@ -74,10 +74,15 @@
 // loops win clean, the signature is gone): slices 24/25/29, 124, 137, 142
 // and the RAIL loop rows. (2) the BIG AIR gap-tier — the folded rise sits
 // below the band (the witness big=0 symptom): slices 128/129/131 driven.
-// (3) REVERT-AT-LANDING — the folded landings read ABOVE the REVERT_SPEED 4
-// floor, so a touchdown no longer pays Revert: the slice 42/43 wallride
-// flow and slice 127's wire slam leg (the chains still pay; the revert moved
-// downstream — v8's slam lands its chain at t495, the first Revert at t858).
+// (3) REVERT-AT-LANDING — RE-GROUNDED by #8565 (family 3, option A): the
+// banner's old mechanism note was wrong — the folded wallride landing reads
+// 2.76 m/s (BELOW the REVERT_SPEED 4 floor, and the plantOff waiver exempts
+// plant landings from it anyway); the real blocker is isTransition: the hot
+// press apexes 3.26 over the 2.50 coping and lands the 0.031 crown plateau,
+// off the transition band, so the roll-off revert is not paid. The wallride
+// is now a coping Mega Air (WallPlant + Mega Air bank on the landing tick,
+// seed-invariant t24 press / t80 land); the revert verb lives on transition
+// landings (classic Melon|Revert, v8 slam Melon|Revert@858, searched @1512).
 // (4) slice 28 GROUNDED HONESTY — the 6.5 floor lifts a deck roll over the
 // 1.6 along-rail gate and the lip's LIP_DOWN reach catches it (pre-existing
 // at the branch tip: the floor pins speed identically pre/post fold, ROLL
@@ -8993,11 +8998,19 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 
     // the classic combo, reliable: the plant leaves the wall UNDER the roll
     // floor and its landing pays both the verb and its revert.
-    ok('#3941 slice 42 the wallride flows — a driven plant leaves the wall below the roll floor (speed < REVERT_SPEED) and the SAME landing pays WallPlant AND Revert, five seeds (read=commit: Revert is banked money, not a promise)',
+    // #8565 re-ground (option A — accept the folded flow): the cruise floor
+    // presses the plant ~1.1 m/s hotter than the old feed, the apex clears
+    // the coping (3.26 vs 2.50) and the landing is the 0.031 crown plateau —
+    // OFF the transition, so the roll-off revert is not paid. The wallride is
+    // a coping Mega Air: the SAME landing banks WallPlant + Mega Air, and the
+    // revert verb lives on transition landings (classic Melon|Revert, the
+    // v8 slam's Melon|Revert@858, the searched line's @1512 — measured).
+    ok('#3941 slice 42 the wallride flows — a driven plant leaves the wall below the roll floor (speed < REVERT_SPEED) and the SAME landing pays WallPlant AND the coping Mega Air, five seeds (#8565 re-ground: the folded press apexes over the coping onto the crown plateau — off the transition, the roll-off revert is not paid; read=commit: the tier is banked money on the landing tick, not a promise)',
         [7, 3, 42, 101, 999].every((sd) => {
             const r = plant42(sd)
             return r.planted && r.speedAfter < REVERT_SPEED && r.ev.includes('plant:paid')
-                && /trick:WallPlant:(\d+)/.test(r.ev) && r.ev.includes('trick:Revert:100')
+                && /trick:WallPlant:(\d+)/.test(r.ev) && r.ev.includes('trick:Mega Air:379')
+                && !/trick:Revert/.test(r.ev)
         }))
 
     // the waiver is plant-only: the same sub-floor speed on a plain grab landing
@@ -9011,7 +9024,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // nothing new touches the demo: the fix lands only on plant, which no attract
     // loop rides — witness and searched stay byte-identical, rev counts + plant
     // silence unchanged, five seeds.
-    ok('#3941 slice 42 the fix is invisible to the TEACH card — slice 47 re-ground, slice 50 apron: witness v0 20902/t1046 (one revert) byte-identical; searched v3 now DEMONSTRATES three plants + three reverts + two MEGA Air (36813/t2630, slice 50: the graded east apron catches the bowl pop on its transition — the rim pays the Revert the flat plaza left unpaid; slice 54 adds the big-bowl rim press and its MEGA) — demonstration, not teaching: pickDemo still never names it (the card law is byte-frozen above). Slice 135 re-ground (36813/t2630): the rung-kicked exit carries the bowl pop clean over the apron shoulder — TWO reverts now (coping, quarterpipe); the apron still banks its plant (plants and pays stay three)',
+    ok('#3941 slice 42 the fix is invisible to the TEACH card — slice 47 re-ground, slice 50 apron: witness v0 20902/t1046 (one revert) byte-identical; searched v3 now DEMONSTRATES three plants + three reverts + two MEGA Air (36813/t2630, slice 50: the graded east apron catches the bowl pop on its transition — the rim pays the Revert the flat plaza left unpaid; slice 54 adds the big-bowl rim press and its MEGA) — demonstration, not teaching: pickDemo still never names it (the card law is byte-frozen above). Slice 135 re-ground (36813/t2630): the rung-kicked exit carries the bowl pop clean over the apron shoulder — TWO reverts now (coping, quarterpipe); the apron still banks its plant (plants and pays stay three). #8565 re-ground: the folded feed kills the searched line\'s second revert — the apron shoulder landing left the transition band — ONE revert rides now (@1512), plants and pays stay three (34939/t2220); the witness and the card law never moved',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
             let t = 0
@@ -9021,7 +9034,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
             let t = 0, pl = 0, py = 0
             while (!s.done && t++ < 120 * 60) { step(s, searchPad(s, sb)); for (const e of s.events) { if (e === 'plant') pl++; if (e === 'plant:paid') py++ } s.events.length = 0 }
-            return s.score === 34939 && s.tick === 2220 && s.won && s.revCount === 2 && pl === 3 && py === 3
+            return s.score === 34939 && s.tick === 2220 && s.won && s.revCount === 1 && pl === 3 && py === 3
         }))
 }
 
@@ -9133,13 +9146,19 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 && S43.RUN_V === 12
         })())
 
-    ok('#3941 slice 43 read = commit on the combo — what the chip names, the board pays: the staged plant lands on the transition BELOW the roll floor and the SAME landing banks plant + revert, five seeds; and the revert lands exactly the tick the arc chip closes (named while payable, banked at close)',
+    // #8565 re-ground (family 3, option A): the folded cruise floor presses the
+    // staged plant hotter, the apex clears the coping and the landing reads the
+    // 0.031 crown plateau — OFF the transition band, so the roll-off revert is
+    // not paid on this landing. The wallride is a coping Mega Air: the SAME
+    // landing banks plant + the tier; the revert verb lives on transition
+    // landings (classic Melon|Revert, v8 slam @858, searched @1512 — measured).
+    ok('#3941 slice 43 read = commit on the combo — what the chip names, the board pays: the staged plant leaves the wall below the roll floor, apexes over the coping onto the crown plateau, and the SAME landing banks plant + the coping Mega Air, five seeds; the roll-off revert is NOT paid on this landing (#8565 re-ground: 0.031 plateau, off the transition band — the revert verb lives on transition landings, and this check proves the plateau side of that law)',
         [7, 3, 42, 101, 999].every((sd) => {
             const r = plant43(sd)
             return r.planted && r.pressTick > 0 && r.landTick > r.pressTick
-                && r.ev.includes('plant:paid') && /trick:Revert:100/.test(r.ev)
-                && r.landSpeed < REVERT_SPEED && S43.isTransition(r.landSlope)
-                && r.revertTick === r.landTick
+                && r.ev.includes('plant:paid') && /trick:Mega Air:379/.test(r.ev)
+                && r.landSpeed < REVERT_SPEED && !S43.isTransition(r.landSlope)
+                && r.revertTick < 0
         }))
 
     ok('#3941 slice 43 the cabinet wires the verb honestly — the beat retires ONLY on the paid revert (markBeat on the revert event, never the press), the live closer mirrors both gate moments (coachId === revert), the attract teach-gate keeps its exact loop roster, the bot never signs a revert word (no demoMark), and the coach stays presentation-pure (imports no sim)',
@@ -9159,7 +9178,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && C43.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && C43.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true)
 
-    ok('#3941 slice 43 invisible to the TEACH card — the beat lives only behind the play gate: witness v0 20902/t1046 (one revert) byte-identical; slice 47 re-ground, slice 50 apron: searched v3 36813/t2630 rides three plants + three reverts as demonstration (slice 48 made the bowl pop crest; slice 50\'s graded run-off pays it a Revert on the apron; slice 54 adds the big bowl\'s own press) — pickDemo still refuses the word in both gate moments (the naming law below), five seeds. Slice 135 re-ground (36813/t2630): the rung-kicked exit carries the bowl pop past the apron, so TWO reverts ride now (coping, quarterpipe) — still demonstration through the paid wire, the card stays silent',
+    ok('#3941 slice 43 invisible to the TEACH card — the beat lives only behind the play gate: witness v0 20902/t1046 (one revert) byte-identical; slice 47 re-ground, slice 50 apron: searched v3 36813/t2630 rides three plants + three reverts as demonstration (slice 48 made the bowl pop crest; slice 50\'s graded run-off pays it a Revert on the apron; slice 54 adds the big bowl\'s own press) — pickDemo still refuses the word in both gate moments (the naming law below), five seeds. Slice 135 re-ground (36813/t2630): the rung-kicked exit carries the bowl pop past the apron, so TWO reverts ride now (coping, quarterpipe) — still demonstration through the paid wire, the card stays silent. #8565 re-ground: the folded feed kills the searched line\'s second revert — the apron shoulder landing left the transition band — ONE revert rides now (@1512), plants and pays stay three (34939/t2220); the witness and the card law never moved',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
             let t = 0
@@ -9169,7 +9188,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
             let t = 0, pl = 0, py = 0
             while (!s.done && t++ < 120 * 60) { step(s, searchPad(s, sb)); for (const e of s.events) { if (e === 'plant') pl++; if (e === 'plant:paid') py++ } s.events.length = 0 }
-            return s.score === 34939 && s.tick === 2220 && s.won && s.revCount === 2 && pl === 3 && py === 3
+            return s.score === 34939 && s.tick === 2220 && s.won && s.revCount === 1 && pl === 3 && py === 3
         }))
 }
 
@@ -10155,7 +10174,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return o.every((v) => v >= 0) && o.every((v, i) => i === 0 || v > o[i - 1])
         })())
 
-    ok('#3941 slice 127 the landing words are on the wire where the shout reads them, driven seed-invariantly — the classic line pays Revert beside a grab at the same touchdown (no trick word competes, so REVERT! owns the moment — #7800 re-ground: the faster pipe pass lands it at t757) and the SPIN loop\'s slam — RESTORED by #7850 — pays its original signature chain (Spin 360 → Mega Air → WallPlant → Revert) at its first Revert tick (t509, five seeds identical): the wire carries the landing words and the spin owns the slam again',
+    ok('#3941 slice 127 the landing words are on the wire where the shout reads them, driven seed-invariantly — the classic line pays Revert beside a grab at the same touchdown (no trick word competes, so REVERT! owns the moment — #7800 re-ground: the faster pipe pass lands it at t757) and the SPIN loop\'s slam — RESTORED by #7850 — pays its signature chain (Spin 360 → Mega Air → WallPlant) at t495, five seeds identical; #8565 re-ground: the folded landing reads the crown plateau (off the transition band), so the roll-off Revert is no longer same-tick — the chain\'s tier survives the fold and the revert rides downstream at t858 (Melon|Revert), still on the wire: the wire carries the landing words and the spin owns the slam',
         (() => {
             const drive = (v, seed, until) => {
                 const s = makeGame(seed, 'run'); s.phase = 'play'
@@ -10179,9 +10198,28 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 const r = drive(0, seed, 800)
                 return !r.bail && !!r.words && r.words.tick.join('|') === 'Melon|Revert'
             })
+            // #8565 re-ground: the slam chain and the first Revert are now
+            // separate ticks — capture the chain at its WallPlant tick and the
+            // revert at its own (both seed-invariant: chain t495, revert t858).
             const slam = [3, 5, 7, 11, 42].every((seed) => {
-                const r = drive(8, seed, 515)
-                return !r.bail && !!r.words && r.words.tick.join('|') === 'Spin 360|Mega Air|WallPlant|Revert'
+                const s = makeGame(seed, 'run'); s.phase = 'play'
+                const b = makeBot(8)
+                let t = 0, chain = null, firstRev = null, bail = false
+                while (t < 7200 && !s.done && !firstRev) {
+                    step(s, botPad(stateOf(s), b))
+                    const tick = []
+                    for (const e of s.events.splice(0, s.events.length)) {
+                        const w = e.match(/^trick:([^:]+):/)
+                        if (w) tick.push(w[1])
+                        if (e === 'bail' || e.startsWith('bail:')) bail = true
+                    }
+                    if (tick.includes('WallPlant') && !chain) chain = { tick, t }
+                    if (tick.includes('Revert')) { firstRev = { tick, t }; break }
+                    t++
+                }
+                return !bail && !!chain && !!firstRev
+                    && chain.tick.join('|') === 'Spin 360|Mega Air|WallPlant' && chain.t === 495
+                    && firstRev.tick.join('|') === 'Melon|Revert' && firstRev.t === 858
             })
             return flat && slam
         })())
