@@ -30,6 +30,7 @@ const MUTATE_MUSIC = args.includes('--mutate-music')
 const MUTATE_WHO = args.includes('--mutate-who')
 const MUTATE_ZIG = args.includes('--mutate-zig')
 const MUTATE_CULL = args.includes('--mutate-cull')
+const MUTATE_LINKREAD = args.includes('--mutate-linkread')
 const SKIP_BROWSER = args.includes('--skip-browser')
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SHARD = resolve(HERE, '../src/games/CometDriftHD/index.jsx')
@@ -126,6 +127,40 @@ if (MUTATE_WHO && !SKIP_BROWSER) {
     }
     if (!(await awaitServedChange(whoPrev, modUrl))) {
         console.error(`MUTATE_WHO: ${modUrl} served bytes never changed after the plant in 60s — the plant never reached the browser (no-op mutation, wrong file, or dead server). Restart the dev server and rerun.`)
+        process.exit(2)
+    }
+    console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
+}
+
+// #8535 linkread mutant: kill the named rival readout draw — the census and
+// the readout state stay green (the drain still tracks every payer), but
+// nothing paints, so the named-readout browser gates MUST report a FAIL.
+const LR_LAW = "if (st.screen !== 'attract' && rLinkN > 0 && g.tick - rLinkAt < 55) {"
+let linkreadmutat = false
+let linkPrev = null
+if (MUTATE_LINKREAD) {
+    let lsrc = readFileSync(SHARD, 'utf8')
+    if (!lsrc.includes(LR_LAW)) { console.error(`MUTATE_LINKREAD: gate not found — probing stale code: ${LR_LAW}`); process.exit(2) }
+    lsrc = lsrc.replace(LR_LAW, "if (false && st.screen !== 'attract' && rLinkN > 0 && g.tick - rLinkAt < 55) {")
+    if (!SKIP_BROWSER) linkPrev = await snapshotServed(modUrlFor(SHARD))
+    plant(SHARD, lsrc)
+    linkreadmutat = true
+    console.log('  ..    mutated: the named rival readout never paints — the readout browser gates MUST report a FAIL')
+    process.on('exit', () => {
+        if (linkreadmutat) {
+            pull(SHARD)
+            console.log('  ..    linkread mutation restored')
+        }
+    })
+}
+if (MUTATE_LINKREAD && !SKIP_BROWSER) {
+    const modUrl = modUrlFor(SHARD)
+    if (linkPrev == null) {
+        console.error(`MUTATE_LINKREAD: could not snapshot ${modUrl} before the plant (dev server down?) — delivery unprovable. Start the dev server and rerun.`)
+        process.exit(2)
+    }
+    if (!(await awaitServedChange(linkPrev, modUrl))) {
+        console.error(`MUTATE_LINKREAD: ${modUrl} served bytes never changed after the plant in 60s — the plant never reached the browser (no-op mutation, wrong file, or dead server). Restart the dev server and rerun.`)
         process.exit(2)
     }
     console.log('  ..    dev server confirmed: the browser will be handed the mutated module')
@@ -2239,6 +2274,19 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
     ok(sc.includes('m.userData.cull = { x: e.wx, z: e.wz'), 'every prop group — primitives and shelf clones alike — carries its footprint circle')
 }
 
+// ---- #8535: the named chain readout pins --------------------------------
+{
+    const src = readFileSync(SHARD, 'utf8')
+    ok(src.includes('rLinkAt = g.tick; rLinkN = ev.n; rLinkWho = ev.who'),
+        "the drain tracks every payer — the field's link events set the rival readout state")
+    ok(src.includes('`${rLinkWho} LINK x${rLinkN}!`'),
+        "the readout names the driver that paid (the twin's label law, #5769)")
+    ok(!src.includes('Math.round(TOP + 44 * u)'),
+        'the player callout left the HUD row — no 14u glyph over the course-name/BEST rows')
+    ok(src.includes('const SKY = skyBase()') && src.includes('rivalBase: skyBase() + Math.round(16 * hs())'),
+        'both chain pops seat in the sky band and readout() answers from the same geometry law')
+}
+
 // ---------------------------------------------------------------- browser
 if (!SKIP_BROWSER) {
     const { launch, openGame, requireDevServer } = await import('./lib/harness.mjs')
@@ -2585,6 +2633,33 @@ if (!SKIP_BROWSER) {
         await page.waitForTimeout(6000)
         const lineCull = await page.evaluate(() => window.__cometHDTest.cullProbe())
         ok(lineCull.culled === 0, `the certified autopilot holds the line with nothing culled (${lineCull.culled}/${lineCull.props})`)
+
+        // #8535: the named chain readout, live. The autopilot race feeds real
+        // link events; the census must see the FIELD pay one during this race,
+        // then a forced named pay must read in the sky band — label AND painted
+        // pixels on the HUD overlay (the mutant kills the paint, not the state).
+        const cens0 = await page.evaluate(() => window.__cometHDTest.linkCensus())
+        await page.waitForFunction(`window.__cometHDTest.linkCensus().rivals > ${cens0.rivals}`, null, { timeout: 30000 }).catch(() => {})
+        const cens = await page.evaluate(() => window.__cometHDTest.linkCensus())
+        ok(cens.rivals > cens0.rivals, `the field pays chains during a live race and the census counts them (${cens.rivals} rival pays after ${cens0.rivals}, ${cens.player} player)`)
+        const ro = await page.evaluate(() => {
+            const t = window.__cometHDTest
+            t.forceLink('REX', 2)
+            return t.readout()
+        })
+        ok(ro.rivalLive && ro.rivalLabel === 'REX LINK x2!', `a rival chain pay reads named in the sky band ("${ro.rivalLabel}")`)
+        const roPx = await page.evaluate(() => {
+            const t = window.__cometHDTest
+            const r = t.readout()
+            const W = t.view().w
+            let lit = 0
+            for (let dx = -44; dx <= 44; dx += 8) {
+                const p = t.hudPixel(Math.round(W / 2 + dx), r.rivalBase - 4)
+                if (p.a > 0.3 && p.r + p.g + p.b > 240) lit++
+            }
+            return { lit, base: r.rivalBase }
+        })
+        ok(roPx.lit >= 2, `the named readout is PAINTED on the HUD overlay at its seated baseline (${roPx.lit} lit samples at y${roPx.base})`)
     } finally {
         await browser.close()
     }
