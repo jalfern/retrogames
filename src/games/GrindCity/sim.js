@@ -1341,6 +1341,8 @@ function land(s) {
 
 function tryLatch(s, down) {
     if (s.vy > 0.6 || s.grindCd > 0) return
+    // #8520 — the ollie approach (slice 28): launch air is terrain — never latches.
+    if (s.airTrick && s.airTrick.launch) return
     for (let ri = 0; ri < RAILS.length; ri++) {
         const r = RAILS[ri]
         const c = railClosest(r, s.x, s.z)
@@ -1982,7 +1984,14 @@ export function step(s, input, dt = 1 / 60) {
             s.air = true
             s.vy = Math.max(0.4, s.speed * Math.max(0, s.lastSlope) * 0.8)
             lift(s)   // amplitude base + spend a full meter (#3941)
-            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0, hold: false }
+            // #8520 — THE LAUNCH MARK (#3941 slice 28 grounded honesty): a rail is caught
+            // off a pop, not off the flat. The drop-away launch is terrain, not a player —
+            // and the cruise floor lifted deck rolls over the 1.6 along-rail gate, so the
+            // gate alone no longer kept a rolling board off the lip it rolls past. tryLatch
+            // refuses this mark outright: launch air never latches. Additive inside
+            // airTrick — hashState hashes stateOf (curated), validRun checks ROOT keys,
+            // older packs read falsy (the slice-141 cAge precedent).
+            s.airTrick = { t: 0, grab: null, flip: 0, flipRot: 0, rot: 0, spin: 0, hold: false, launch: true }
             s.airVXZ = s.speed
             ev(s, 'launch')
         } else {
