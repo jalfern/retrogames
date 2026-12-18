@@ -178,6 +178,25 @@ section('A. pure planner')
         `A1c lanePlan targets the bug rung on an empty board: ${JSON.stringify(plan.targets)}`)
 }
 
+// A1d — #8724 defect 2: holder_live. The warden's plan-time prefetch stamps
+// holder_live=true on open building issues whose holder verdict is a live
+// lane (<90 min). A held issue leaves the ladder ENTIRELY — the ok filter,
+// not just the corpse tier, so a building+game-queue issue cannot leak into
+// the queue tier and be handed to a free slot. Absent field = today's
+// behavior exactly (fail-open; the kick-time target-held check backstops).
+{
+    const issues = [
+        { ...iss(1, ['building']), holder_live: true },
+        { ...iss(2, ['building', 'game-queue']), holder_live: true },
+        { ...iss(3, ['building']), holder_live: false },
+        iss(4, ['building']),
+    ]
+    const ladder = builderLadder(issues).map((i) => i.number)
+    ok(JSON.stringify(ladder) === JSON.stringify([3, 4]), `A1d holder_live issues leave the ladder entirely — no queue-tier leak: got ${ladder}`)
+    const plan = lanePlan({ issues: [{ ...iss(5, ['building']), holder_live: true }, iss(6, ['building'])], freeA: true, freeB: false })
+    ok(plan.targets.a === 6, `A1d lanePlan hands the free slot the unheld building issue: ${JSON.stringify(plan.targets)}`)
+}
+
 // A2 — unclaimable labels never enter the ladder
 {
     const ladder = builderLadder([
@@ -648,7 +667,13 @@ ok(warden.includes('kick_lane "$lid"') && warden.includes('for lid in ${=LANE_ID
 ok(warden.includes('launchctl bootstrap') && warden.includes('forge-b'), 'warden self-bootstraps the slot-b job from main')
 ok(warden.includes('origin/main:scripts/$ljob.plist'), 'lane plists are read from origin/main, not the lagging working tree (quiet-never-fire guard)')
 ok(!warden.includes('studio-lanes.verdict'), 'warden no longer reads the trial verdict — retired (#5440)')
-ok(/builder \'"\$s"\' idle|"WARDEN: builder \$s idle"/.test(warden), 'per-slot kick comments (two stall counters, #1258)')
+// #8724 defect 2: the counter half of the kick-comment contract moved to
+// scripts/lib/holder.jq — the pin follows it (warden posts `WARDEN: builder
+// $s idle, kicked a session`; the fragment counts `builder \($slot) idle`;
+// F7 pins the wiring between the two).
+const holderJq = read('lib/holder.jq')
+ok(warden.includes('WARDEN: builder $s idle') && holderJq.includes('builder \\($slot) idle'),
+    'per-slot kick comments (two stall counters, #1258; counter lives in lib/holder.jq, #8724)')
 ok(warden.includes('QA_STUDIO_QUEUE'), 'warden routes studio QA onto the queue')
 ok(warden.includes('QA_MINI_QUEUE') && /node" == mini && "\$QA_MINI_QUEUE"/.test(warden),
     'warden routes mini QA onto the queue (#1290)')
@@ -1083,9 +1108,9 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
 {
     const kick = read('idle-kick.mjs')
     ok(/target-held skip/.test(warden)
-        && warden.includes('^(QA|FORGE) \\\\([a-z0-9-]+\\\\): (?!yielding|claim dead|waiting on Jon)')
+        && holderJq.includes('^(QA|FORGE) \\\\([a-z0-9-]+\\\\): (?!yielding|claim dead|waiting on Jon)')
         && /"\$HAGE" -lt 90/.test(warden),
-        'F1 kick_lane consults forge-claim\'s holder() namespace — any live (QA|FORGE) comment < 90m old on the other lane blocks the kick (#2797, widened #3072)')
+        'F1 kick_lane consults forge-claim\'s holder() namespace — any live (QA|FORGE) comment < 90m old on the other lane blocks the kick (#2797, widened #3072; program in lib/holder.jq, #8724)')
     const skipAt = warden.search(/target held by .*#2797/)
     const stallAt = warden.search(/add_label "\$n" stalled/)
     ok(skipAt > -1 && stallAt > -1 && skipAt < stallAt,
@@ -1113,12 +1138,33 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
     // one answers the holder, and skips when gh dies.
     const hqBlock = (warden.match(/HQ=\$\(set -o pipefail;[\s\S]*?\|\| HQ=""/) || [''])[0]
     // #7499: gh's stderr now rides into a captured reason file between the
-    // URL and the pipe — the pin allows the redirect, keeps the engine and
-    // the single lookahead clause.
+    // URL and the pipe — the pin allows the redirect, keeps the engine.
+    // #8724 defect 2: the program MOVED to scripts/lib/holder.jq — ONE file
+    // feeds the kick path and the plan-time holder_live prefetch, so the two
+    // sites can never drift (the #2921 $b bug shipped in this very string
+    // while F7 pinned its TEXT). The lookahead pin follows the program into
+    // the fragment; the warden pins now pin the WIRING: system jq pipe, the
+    // fragment file, --arg slot at both call sites. The fragment's slot is
+    // interpolated UNQUOTED (\($slot)) — the original '"$s"' was shell string
+    // concatenation, not jq content; fixture-proven both directions.
+    // (holderJq is read once at the #1258 pin above.)
     ok(/per_page=100"[^|]*\| jq -rs/.test(hqBlock)
         && !/--jq/.test(hqBlock)
-        && (hqBlock.match(/\(\?!/g) || []).length === 1,
-        'F7 the liveness program runs under system jq — gh --jq is gojq/RE2 and dies on lookahead, silently failing the skip open (#3836)')
+        && /--arg slot "\$s" -f "\$HJQ"/.test(hqBlock)
+        && warden.includes('HJQ="$LOG_DIR/holder.jq"')
+        && (holderJq.match(/\(\?!/g) || []).length === 1
+        && holderJq.includes('startswith("WARDEN: builder \\($slot) idle")'),
+        'F7 the liveness program runs under system jq from lib/holder.jq — gh --jq is gojq/RE2 and dies on lookahead, silently failing the skip open (#3836); ONE fragment, both call sites, slot unquoted-in-jq (#8724)')
+    // #8724 defect 2 plan-time prefetch: every open building issue gets the
+    // holder verdict BEFORE the PLAN call, holder_live stamped into the JSON;
+    // one retry, then fail OPEN (field absent = today's behavior — the
+    // kick-time target-held check stays the backstop). PLAN reads ISSUES_HL.
+    ok(/HN_LIST=\$\(print -r -- "\$ISSUES" \| jq -r/.test(warden)
+        && /while \(\( _HT < 2 \)\)/.test(warden)
+        && warden.includes('jq -rs --arg slot "" -f "$HJQ"')
+        && warden.includes('fail-open (#8724)')
+        && warden.includes('PLAN=$(print -r -- "$ISSUES_HL" | node'),
+        'F7b the plan-time prefetch stamps holder_live on open building issues with one retry and fails open; PLAN reads ISSUES_HL, never raw ISSUES (#8724)')
     ok(/HQ=\$\(set -o pipefail;/.test(warden) && /\|\| HQ=""/.test(warden)
         && /if \[\[ -z "\$HQ" \]\]/.test(warden)
         && warden.indexOf('holder-query-failed') > -1
@@ -1182,6 +1228,10 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
                     `#!/bin/${shell}`,
                     'sleep() { :; }', // the retry backoff is instant under test
                     `GH="test/repo"; n=4321; s=d; LOG_DIR="${dir}"`,
+                    // #8724: the block's jq program is lib/holder.jq — the
+                    // harness points HJQ at the REAL fragment and runs it
+                    // against the fixtures (the engine pin follows the move).
+                    `HJQ="${join(here, 'lib', 'holder.jq')}"`,
                     'ACTIONS=()',
                     'log() { echo "LOG: $*"; }',
                     'clear_target() { echo "CLEARED"; }',

@@ -185,7 +185,14 @@ export function builderLadder(issues, { owner = OWNER, settled = [], squads = []
             ? pool.filter((i) => isSquadWork(i, [sq]))
             : pool.filter((i) => !isSquadWork(i, squads))
     }
-    const ok = pool.filter((i) => isOpenIssue(i) && !parked(i) && !qaHeld(i) && !manualHeld(i) && !settledHold(i, settled, owner))
+    // #8724 defect 2: holder_live — the warden's plan-time prefetch stamps
+    // this on open building issues whose holder verdict is a live lane
+    // (<90 min). A held issue is another lane's work in progress: it leaves
+    // the ladder ENTIRELY — the ok filter, not just the corpse tier, because
+    // a building+game-queue issue would otherwise leak into the queue tier
+    // and be handed out. Absent field = today's behavior exactly (fail-open:
+    // the kick-time target-held check remains the backstop).
+    const ok = pool.filter((i) => isOpenIssue(i) && !parked(i) && !qaHeld(i) && !manualHeld(i) && !settledHold(i, settled, owner) && i.holder_live !== true)
     const isB = (i) => has(i, 'building')
     const steer = (i) => has(i, 'steer') && i.user && i.user.login === owner
     const tier = [...ok.filter(isB),
