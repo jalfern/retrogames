@@ -135,12 +135,15 @@ export function wellLattice(ctx, x, y, cell, cols = 10, rows = 20) {
     for (let r = 1; r < rows; r++) ctx.fillRect(x, y + r * cell, cols * cell, 1)
 }
 
-// #6628: the marquee column is the cart's piece illustration. Each 4-block
-// segment is a SINGLE piece — the 7 NES shapes in a fixed cycle, drawn from
-// the same 8px beveled block tile and era palette — marching up the column
-// at the same 1px/tick scroll as the old stripe. The column is still
-// 2-blocks wide and drawn the same way; no call site changes, the playing
-// well is untouched — the pieces are art in the side margins.
+// #6628: the marquee column is the cart's piece illustration. Each segment is
+// a SINGLE piece — the 7 NES shapes in a fixed cycle, drawn from the same 8px
+// beveled block tile and era palette — marching up the column at the same
+// 1px/tick scroll as the old stripe. #8502: each piece now marches in its own
+// slot — its own row height plus one uniform row of air — so the column is a
+// continuous even cadence; the old fixed 4-row slot left the 3-row shapes an
+// 8px dead band and O 16px, so the margins read as scattered slabs. The column
+// is still 2-blocks wide and drawn the same way; no call site changes, the
+// playing well is untouched — the pieces are art in the side margins.
 const MARQUEE_PIECES = [
     { id: 1, cells: [[0, 0], [1, 0], [2, 0], [2, 1]] },   // L — 3 rows
     { id: 5, cells: [[0, 1], [1, 0], [1, 1], [2, 0]] },   // Z — 3 rows
@@ -153,16 +156,32 @@ const MARQUEE_PIECES = [
 
 export function artColumn(ctx, x, y, h, t, s = 8) {
     const n = MARQUEE_PIECES.length
-    const segPx = 4 * s
-    const off = t % segPx
-    let yy = y - off
-    let i = Math.floor(t / segPx)
-    while (yy < y + h) {
-        const piece = MARQUEE_PIECES[((i % n) + n) % n]
-        for (const [dr, dc] of piece.cells) {
-            ctx.drawImage(blockTile(piece.id), x + dc * s, yy + dr * s, s, s)
+    // #8502: precompute each piece's slot — its own row height plus one
+    // uniform row of air — and the cumulative offset of every slot within one
+    // tiling cycle. The old fixed 4-row slot gave the 3-row shapes an 8px dead
+    // band and O 16px; now the air is even. The row counts still sum to the
+    // old 28, so the cycle height (and the 1px/tick march) is unchanged.
+    const cum = []
+    const slot = []
+    let cycleH = 0
+    for (const piece of MARQUEE_PIECES) {
+        let rows = 0
+        for (const [dr] of piece.cells) rows = Math.max(rows, dr + 1)
+        cum.push(cycleH)
+        slot.push((rows + 1) * s)
+        cycleH += (rows + 1) * s
+    }
+    // The column marches up 1px/tick; tile the cycle across the window [y, y+h).
+    const off = t % cycleH
+    const rMax = Math.ceil(h / cycleH) + 1
+    for (let r = -1; r <= rMax; r++) {
+        for (let j = 0; j < n; j++) {
+            const yy = y + cum[j] + r * cycleH - off
+            if (yy >= y + h || yy + slot[j] <= y) continue
+            const piece = MARQUEE_PIECES[j]
+            for (const [dr, dc] of piece.cells) {
+                ctx.drawImage(blockTile(piece.id), x + dc * s, yy + dr * s, s, s)
+            }
         }
-        yy += segPx
-        i++
     }
 }
