@@ -619,10 +619,20 @@ export const STAGE = {
   // march — every pinned run walks the knight east over every ground x — can
   // never break one; only a deliberate second jump from a platform can. All
   // three sit west of the gate (the boss phase clamps k.x ≥ EXIT_X).
+  // #8526: the niches are the walkway's second ITEM surface — the original's
+  // hidden spots hide gifts, not just score. Each hides a literal AUTHORED
+  // gift (law 3 extends: never rolled, no nextRand draw — the seed stream is
+  // untouched), west to east, the direction of the player's own march:
+  // spread, shield, inv. The break pops it on the bells'/pots' own icon
+  // economy beside the +150 shard. The off-march proof is what keeps it
+  // safe: no pinned run ever breaks a niche (armorcheck §39.4), so no proven
+  // run ever absorbs a gift. The pots stay shards-only by the same law —
+  // the march body-smashes every ground pot, so a ground gift would be
+  // absorbed by the very runs whose proof it would rewrite.
   secrets: [
-    { x: 202, y: 108 },  // above the first platform, west of bell 1 (Δ20)
-    { x: 466, y: 108 },  // above the middle, east of bell 2 (Δ22 — it hangs low)
-    { x: 676, y: 108 },  // above the last platform, east of bell 3 (Δ16)
+    { x: 202, y: 108, gift: 'spread' },  // above the first platform, west of bell 1 (Δ20)
+    { x: 466, y: 108, gift: 'shield' },  // above the middle, east of bell 2 (Δ22 — it hangs low)
+    { x: 676, y: 108, gift: 'inv' },     // above the last platform, east of bell 3 (Δ16)
   ],
   // The second watch (law 4): one authored ledge watch joins per act, west to
   // east — the direction of the player's own march. Each paces directly under
@@ -1503,7 +1513,7 @@ export function makeGame(opts = {}) {
     power: { spread: false, shield: false, invT: 0 }, // the gifts — death reverts
     bells: STAGE.bells.map((b) => ({ x: b.x, y: b.y, alive: true })),
     pots: STAGE.pots.map((p) => ({ x: p.x, y: CFG.GROUND_Y, gift: p.gift, alive: true })),
-    secrets: STAGE.secrets.map((s) => ({ x: s.x, y: s.y, alive: true })),
+    secrets: STAGE.secrets.map((s) => ({ x: s.x, y: s.y, gift: s.gift, alive: true })),
     icons: [],             // dropped gifts: falling, settled, or taken
     bones: [],             // slice 5: the keeper's bone volley — pure arcs, no RNG
     keeper: null,          // slice 5: the colossus that caps the act — see stepKeeper
@@ -1801,12 +1811,19 @@ export function smashPotAt(gs, i) {
 
 // The secret's contents: the shard cache — score only, never rolled, and the
 // seed stream is never spent (law 3: no nextRand call, so every pin holds).
-// The pots precedent carries over whole: the reward for finding a niche is the
-// bonus + the break, not a power — the gift/tier economy stays untouched.
+// #8526: the niches are the second ITEM surface — the break pays the +150
+// shard AND pops the niche's authored gift on the bells'/pots' own icon
+// economy (drop, settle, pickup — one code path for every item surface). The
+// gift is a per-position literal: no nextRand draw, the seed stream untouched
+// (the niche law "literal, seed-independent" holds), and death takes it back
+// like every other gift — the icon economy's own law.
 function smashSecret(gs, secret) {
   secret.alive = false
   gs.fx.push({ t: 'secretbreak', x: secret.x, y: secret.y })
   gs.score += CFG.SECRET_SCORE
+  if (secret.gift) {
+    gs.icons.push({ type: secret.gift, x: secret.x, y: secret.y, vx: 0, vy: CFG.ICON_POP_V, settled: false, taken: false })
+  }
 }
 
 // Break secret i through the sim's own laws (the DEV panel and the harness's
