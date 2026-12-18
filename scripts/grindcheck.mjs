@@ -32,7 +32,7 @@
 // (WP_AIR leg 0: 4.6 → 4.8 — the stall feed moved the lane's quantization and the
 // old aim rides a dead pop): the rise reads 1.32 m, solo, inside the band.
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
@@ -44,6 +44,7 @@ import { PUDDLES, puddleAt, makePuddles, puddleReset, puddleTick, puddleSplash, 
 import * as COACH from '../src/games/GrindCity/coach.js'
 import * as SHOP from '../src/games/GrindCity/shop.js'
 import * as RIDERS_MOD from '../src/games/GrindCity/riders.js'   // #7970 — the rider-select half: stance multipliers over the gear rig
+import { CHARS, STREAMS } from './lib/grindbaseline-streams.mjs'   // #8764 — the frozen v4 geometry the seventh rider's refusal rides
 import { loadHabit, habitEff, habitBank, HABIT_HALF_MS, HABIT_MAX, loadDwell, dwellCredit, dwellSee, DWELL_CAP_MS, storeLost } from '../src/games/GrindCity/habit.js'
 import { readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -18103,7 +18104,7 @@ const WORDS62 = {
     const plRaw140 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
     let simSrc140 = simRaw140, cabSrc140 = cabRaw140, planSrc140 = plRaw140
     if (MUT === 'stompgreed') simSrc140 = simSrc140.replace('if (at.grab && !stomp) addTrick(s, at.grab, grabPts(at.grab))', 'if (at.grab) addTrick(s, at.grab, grabPts(at.grab))')
-    if (MUT === 'stompgift') simSrc140 = simSrc140.replace('vt: Math.max(2.2, Math.abs(along) * kept),', 'vt: Math.max(2.2, Math.abs(along) * (kept * 1.05)),')
+    if (MUT === 'stompgift') simSrc140 = simSrc140.replace('vt: Math.max(2.2, Math.abs(along) * bite),', 'vt: Math.max(2.2, Math.abs(along) * (bite * 1.05)),')   // #8764 re-anchor: the vt line spends `bite` — the curve's refused share; the gift semantics never moved
     if (MUT === 'stomptoll') simSrc140 = simSrc140.replace('export const RAIL_TOLL = 0.94', 'export const RAIL_TOLL = 1')
     if (MUT === 'stompattract') planSrc140 = planSrc140.replace('if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true', 'if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true\n    if (st.speed > 8) pad.down = true')
     if (MUT === 'stompblind') cabSrc140 = cabSrc140.replace('!!sim.grind && sim.grind.stomp === 1', 'false')
@@ -18114,7 +18115,7 @@ const WORDS62 = {
     // real (>toll) and incomplete (<1) — the trucks are still on the rail.
     ok('#3941 slice 140 source and site — STOMP THE LATCH lives in one gate written at the bite: `const stomp = !!down && !s.manual && !(s.airTrick && s.airTrick.nollie)` inside tryLatch, exactly one vt line (slice 141 re-anchor: the toll spends through the named kept-share — `Math.max(2.2, Math.abs(along) * kept)`; both the old inline 0.92 and the flat ternary are gone, the share has a name AND a curve), the grab fork `if (at.grab && !stomp)`, the additive flag `...(stomp ? { stomp: 1, sq: Math.round(fresh * 100) } : {})` (slice 141 re-anchor: the flag travels with the refused share — bare latches keep a byte-identical grind object), the single byte `if (stomp) ev(s, \'stomp:\' + Math.round(fresh * 100))` (slice 141: the byte now carries the economy, rungflow precedent), and the one call site `tryLatch(s, input.down)`. Honest by construction: NO non-comment line names the verb and writes s.speed — the verb scales a share, never grants, so exit speed can never exceed entry speed and the manual rung (slice 135) stays the only exit kick. Constants pinned by literal: 0 < RAIL_TOLL < 1 (the rail CHARGES — blade friction is genre physics), RAIL_TOLL < STOMP_KEEP < 1 (refused, not waived), RUN_V rides at 12 — slice 141 grew the sim shape',
         (simSrc140.match(/const stomp = !!down && !s\.manual && !\(s\.airTrick && s\.airTrick\.nollie\)/g) || []).length === 1
-        && (simSrc140.match(/vt: Math\.max\(2\.2, Math\.abs\(along\) \* kept\)/g) || []).length === 1
+        && (simSrc140.match(/vt: Math\.max\(2\.2, Math\.abs\(along\) \* bite\)/g) || []).length === 1   // #8764 re-anchor: the vt line spends `bite` (the curve, refused by the BUFFER's one factor — bit-identical to `kept` for every rig without the sig key)
         && !/Math\.abs\(along\) \* 0\.92/.test(simSrc140)
         && !/\(stomp \? STOMP_KEEP : RAIL_TOLL\)/.test(simSrc140)   // slice 141: the flat ternary is gone — the share is named AND curved
         && (simSrc140.match(/if \(at\.grab && !stomp\) addTrick\(s, at\.grab, grabPts\(at\.grab\)\)/g) || []).length === 1
@@ -26803,6 +26804,65 @@ const WORDS62 = {
                 && /e === 'manual:carry'/.test(cab82)
                 && /CARRY_DUST = 0x/.test(art82) && /power, color\)/.test(art82)
         })(), 'the carried line feeds the wake')
+}
+
+// #8764 — THE BUFFER: the seventh rider's refusal at the latch. biteKeepOf is
+// the junk-safe factor at the ONE site; the sig rides ONE conditional key
+// across the roster; and on the frozen v4 geometry the refusal is the ONLY
+// difference — bare rig, bare rig + the key, bare rig + junk: the junk reads
+// the standard share bit-identically and the BUFFER's latch keeps more.
+{
+    ok('#8764 biteKeepOf is the junk-safe refusal factor at the latch\'s ONE site — a finite factor in (0, 1) refuses that share of the bite\'s OWN loss (0.5 → 0.5, 0.35 → 0.35); everything else reads the standard 1 — the standard itself (1 → 1: the refusal never overshoots), a HIGHER sig (1.5 → 1), junk (NaN, a string, missing key, null, undefined, 0, negative) all → 1. A rig that never heard of the key keeps the slice-140/141/142 curve byte-exact, which is what makes the six other personas\' bites and every frozen stream resume bit-identically',
+        biteKeepOf({ biteKeep: 0.5 }) === 0.5
+        && biteKeepOf({ biteKeep: 0.35 }) === 0.35
+        && biteKeepOf({ biteKeep: 1 }) === 1
+        && biteKeepOf({ biteKeep: 1.5 }) === 1
+        && biteKeepOf({}) === 1 && biteKeepOf(null) === 1 && biteKeepOf(undefined) === 1
+        && biteKeepOf({ biteKeep: NaN }) === 1 && biteKeepOf({ biteKeep: 'yes' }) === 1
+        && biteKeepOf({ biteKeep: 0 }) === 1 && biteKeepOf({ biteKeep: -0.5 }) === 1,
+        'the steel\'s factor reads junk-safe')
+    ok('#8764 the sig rides ONE conditional key across the roster — applyRider grows `biteKeep` only for THE BUFFER (finite AND > 0): the BUFFER\'s rig lands at 0.5 and ZERO wink units off a bare rig (the stance grants nothing of its own — save passes through as the helmet\'s 0/1, and the trade law holds: pop 1, roll 1.15 above, land 0.85 below), the six other personas\' rigs carry NO such key at all; applyRig copies the key under the same finite-positive gate, so the flat personas\' rigs stay byte-identical and no new top-level state field rides (RUN_V never moved)',
+        (() => {
+            const bare76 = { pop: 0, roll: 0, land: 0, save: 0 }
+            const buf76 = RIDERS_MOD.applyRider(bare76, 'buffer')
+            const full76 = { pop: 1, roll: 1, land: 1, save: 1 }
+            const others76 = RIDERS_MOD.RIDERS.filter((r) => r.id !== 'buffer')
+            const s76 = makeGame(7, 'run')
+            applyRig(s76, RIDERS_MOD.applyRider(full76, 'buffer'))
+            const s77 = makeGame(7, 'run')
+            applyRig(s77, RIDERS_MOD.applyRider(full76, 'local'))
+            return buf76.biteKeep === 0.5 && buf76.pop === 0 && buf76.roll === 0 && buf76.land === 0 && buf76.save === 0
+                && others76.every((r) => RIDERS_MOD.applyRider(full76, r.id).biteKeep === undefined)
+                && s76.rig.biteKeep === 0.5 && s77.rig.biteKeep === undefined
+        })(), 'one key, one rider')
+    ok('#8764 the bite refuses its own loss on the frozen v4 geometry — three bare rigs (the recorded route\'s own rig), the sig key the ONLY difference: the standard bite keeps the curve byte-exact, the BUFFER\'s latch keeps MORE at the same tick (its loss halved by the one factor), the junk rig reads the standard share BIT-IDENTICALLY, and the `bite:refuse` tell fires ONLY under the finite (0,1) key. Source: the refusal is ONE inserted block AFTER the curve (the curve line itself never moved — every slice-141/142 pin and plant stands), the vt line spends `bite`, and the factor-1 path hands the curve back unmodified (the bit-identity guard is the ternary\'s first arm). Prove-red: walk the factor arm to `kept` and the refusal test reddens; drop the `biteF < 1` gate and the standard bites feed the tell too',
+        (() => {
+            const drive76 = (rig) => {
+                const s = makeGame(7, 'run'); s.phase = 'play'
+                if (rig) applyRig(s, rig)
+                let vt = null, refuses = 0
+                for (let i = 0; i < 1250; i++) {
+                    const b = CHARS.indexOf(STREAMS.v4[i]); const m = b < 0 ? 0 : b
+                    step(s, { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }, dt)
+                    for (const e of s.events) if (e === 'bite:refuse') refuses++
+                    s.events.length = 0
+                    if (s.grind && vt === null) vt = s.grind.vt
+                }
+                return { vt, refuses }
+            }
+            const std76 = drive76(null)
+            const buf76 = drive76({ biteKeep: 0.5 })
+            const junk76 = drive76({ biteKeep: 'yes' })
+            const sim76 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+            return std76.vt !== null && buf76.vt !== null && junk76.vt !== null
+                && junk76.vt === std76.vt && buf76.vt > std76.vt
+                && buf76.refuses >= 1 && std76.refuses === 0 && junk76.refuses === 0
+                && (sim76.match(/const biteF = biteKeepOf\(s\.rig\)/g) || []).length === 1
+                && (sim76.match(/const bite = biteF === 1 \? kept : 1 - \(1 - kept\) \* biteF/g) || []).length === 1
+                && (sim76.match(/if \(biteF < 1\) ev\(s, \'bite:refuse\'\)/g) || []).length === 1
+                && (sim76.match(/vt: Math\.max\(2\.2, Math\.abs\(along\) \* bite\)/g) || []).length === 1
+                && (sim76.match(/const kept = stomp \? base \+ \(STOMP_KEEP - base\) \* fresh : base/g) || []).length === 1
+        })(), 'the refusal rides the frozen stream')
 }
 
 // Verdict contract (#6203, #7978): these tail lines are the only signal the
