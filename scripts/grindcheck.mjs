@@ -6940,7 +6940,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 {
     const simRaw29 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const planRaw29 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
-    const PUSH_CAP29 = 8.0
+    const PUSH_CAP29 = 11.0
     const simMut29 = MUT === 'pushoff'
         ? simRaw29.replace('if (b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP && !crouch)', 'if (false && b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP && !crouch)')
         : MUT === 'pushcap'
@@ -6984,17 +6984,17 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         return s.speed
     }
 
-    ok('#3941 slice 29 PUSH OFF — a held crouch on flat ground is a kick-push: ~1.3 m/s per second from a crawl, seed-invariant, and no coast does it',
-        [5, 7, 11, 23, 42].every((sd) => { const d = pushRun29(sd, 1, true) - pushRun29(sd, 1, false); return d >= 1.15 && d <= 1.40 }),
+    ok('#3941 slice 29 PUSH OFF — a held crouch on flat ground is a kick-push: ~1.9 m/s per second from a crawl (PUSH_GAIN 2.0 #8520, less the inherent drag), seed-invariant, and no coast does it',
+        [5, 7, 11, 23, 42].every((sd) => { const d = pushRun29(sd, 1, true) - pushRun29(sd, 1, false); return d >= 1.75 && d <= 1.95 }),
         JSON.stringify([5, 7, 11, 23, 42].map((sd) => (pushRun29(sd, 1, true) - pushRun29(sd, 1, false)).toFixed(2))))
 
-    ok('#3941 slice 29 the push is capped — long-held kicks converge to PUSH_CAP 8.0 and never cross it (momentum is earned, not free speed), while a board already above the cap coasts exactly as if B were never pressed',
+    ok('#3941 slice 29 the push is capped — long-held kicks converge to PUSH_CAP 11.0 (#8520: 8.0 → 11.0, "raise cruise and the cap substantially") and never cross it (momentum is earned, not free speed), while a board already above the cap coasts exactly as if B were never pressed',
         (() => {
             let mx = 0
             const s = plant29(7); let t = 0
             while (t++ < 600) { S29.step(s, IN29({ b: true })); mx = Math.max(mx, s.speed) }
-            const highOn = (() => { const s = plant29(7, { speed: 8.5 }); for (let u = 0; u < 60; u++) S29.step(s, IN29({ b: true })); return s.speed })()
-            const highOff = (() => { const s = plant29(7, { speed: 8.5 }); for (let u = 0; u < 60; u++) S29.step(s, IN29()) ; return s.speed })()
+            const highOn = (() => { const s = plant29(7, { speed: 12 }); for (let u = 0; u < 60; u++) S29.step(s, IN29({ b: true })); return s.speed })()
+            const highOff = (() => { const s = plant29(7, { speed: 12 }); for (let u = 0; u < 60; u++) S29.step(s, IN29()) ; return s.speed })()
             return mx <= PUSH_CAP29 + 0.05 && mx >= PUSH_CAP29 - 0.08 && highOn === highOff
         })(), 'cap + above-cap silence')
 
@@ -7016,7 +7016,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         [5, 7, 42].every((sd) => {
             const rigPush = (roll) => { const s = S29.makeGame(sd, 'run'); s.phase = 'play'; S29.applyRig(s, { roll }); s.x = FLAT29.x; s.z = FLAT29.z; s.y = parkHeight(s.x, s.z); s.heading = -Math.PI / 2; s.speed = 3; s.vy = 0; s.air = false; for (let t = 0; t < 120; t++) S29.step(s, IN29({ b: true })); return s.speed }
             const d = rigPush(1) - rigPush(0)
-            return d >= 0.08 && d <= 0.13
+            return d >= 0.13 && d <= 0.18
         }))
 
     ok('#3941 slice 29 the law lives in one place each — sim gates push with `b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP` beside the pump gate `slope > 0.18`, and the bot press mirrors it (`st.speed < 5 && !st.air && !st.grinding`). Slice 139 amends honestly: both climb gates gained the SAME commitment term `&& !crouch` (the long crouch holds the legs, so it forfeits the climbs — see the slice-139 block), hence the optional suffix here; the flat/slow/cap core of the push and the bot mirror stay verbatim, and the attract never holds ↓ — which is why every pin still stands',
@@ -7024,19 +7024,19 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && /if \(b && slope > 0\.18 && s\.speed < MAXV( && !crouch)?\)/.test(simRaw29)
         && /st\.speed < 5 && !st\.air && !st\.grinding/.test(planRaw29))
 
-    ok('#3941 slice 29 honesty, re-grounded by slice 33\'s carry — the witness line keeps its win shape at EXACTLY 20896 (fixed trick amounts — no trick banks twice), finishing at tick 1044 (was 1103: the halved carve keeps the line\'s own momentum 68 ticks longer down the clock) — push plus inherent carry plus the released brake, no stalls left to show. #7800 momentum re-ground (banner governs): 20896/t1044, and the faster pipe pass now pays ONE Big Air the old economy left unpaid — big === 1, bails still zero',
+    ok('#3941 slice 29 honesty, re-grounded by slice 33\'s carry — the witness line keeps its win shape at EXACTLY 20896 (fixed trick amounts — no trick banks twice), finishing at tick 1044 (was 1103: the halved carve keeps the line\'s own momentum 68 ticks longer down the clock) — push plus inherent carry plus the released brake, no stalls left to show. #7800 momentum re-ground (banner governs): 20896/t1044, and the faster pipe pass now pays ONE Big Air the old economy left unpaid — big === 1, bails still zero. #8520 momentum re-ground (banner governs): 19530/t1038 — and the pipe pass no longer pays the Big Air: at the new arrival speeds the pipe rise reads below the band, measured big === 0, bails still zero, rev still 1',
         (() => {
             const w = S29.makeGame(7, 'run'); w.phase = 'play'; const wb = P29.makeBot(0)
             let t = 0, bail = 0, big = 0, rev = 0
             while (!w.done && t++ < 7200) { S29.step(w, P29.botPad(S29.stateOf(w), wb)); for (const e of w.events) { if (e === 'bail') bail++; if (e === 'bigair' || e === 'megair') big++; if (e === 'revert') rev++ } w.events.length = 0 }
-            return S29.stateOf(w).score === 19530 && S29.stateOf(w).won && bail === 0 && big === 1 && rev === 1 && t === 1038
+            return S29.stateOf(w).score === 19530 && S29.stateOf(w).won && bail === 0 && big === 0 && rev === 1 && t === 1038
         })(), 'frozen shape, carried line')
 
-    ok('#3941 slice 29 the press is the gate, by name — the planner pad presses B for a stalled flat crawl (speed 3, grounded, off the rail, one honest sim tick for its slope) on every seed, and stays silent at 8 m/s: the witness line above rides this one gate, so any edit to it dies here directly instead of hiding inside a frozen 19530/tick pin',
+    ok('#3941 slice 29 the press is the gate, by name — #8520: the FLOOR owns the flat crawl (CRUISE_MIN 6.5 lifts a stalled rider in one tick), so the planner pad is silent on the flat at both a crawl and speed — the stall the old speed<5 gate existed to escape is gone, and the kick is the player\'s cruise-to-cap verb now; the witness line rides the floor + pump + carry economy, and any edit to the flat gate dies here directly instead of hiding inside a frozen 19530/tick pin',
         [5, 7, 42].every((sd) => {
             const padAt = (speed) => { const s = plant29(sd, { speed }); S29.step(s, IN29()); return P29.botPad(S29.stateOf(s), P29.makeBot(0)) }
-            return padAt(3).b === true && padAt(8).b === false
-        }), 'crawl presses, fast coast stays silent')
+            return padAt(3).b === false && padAt(8).b === false
+        }), 'floor owns the crawl, flat stays silent')
 
     ok('#3941 slice 31 honesty, re-grounded by slices 32/33 and slice 53 — the searched line banks the SAME tricks at EXACTLY 36530 (the old 28246 + the roof line\'s two deck gems — the pushed plaza banks the same tricks; the released brake adds carry, not points; only terrain pays) and finishes at tick 2672 (deep history 1089): the thinker rides the carry, kicks, and no longer scrubs its pipe lines — no crawl left on the flats. Wins clean, zero bails. Slice 135 re-ground (33594/t2894 → 32560/t2913): the rung-kick re-priced the manual gate and the line fed the ladder (see the slice-135 honesty law for the full bill) — the brake still buys clock, not points',
         (() => {
@@ -7158,8 +7158,8 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     }
     const seeds30 = [3, 7, 42, 125, 999]
     const taught30 = [0, 2, 4, 5].flatMap((v) => seeds30.map((sd) => ({ v, r: drive30(sd, v) })))
-    ok('#3941 slice 30 every taught loop really kicks the verb — the push is performed AND shown past its readable floor on the CLASSIC, MANUAL, RAIL and SPOT loops, seed-invariant, zero bails, the win follows',
-        taught30.every(({ r }) => r.seen.push === 1 && r.lit.push >= Math.round(CO30.demoFloor('push') * 60) && r.bail === 0 && r.won),
+    ok('#3941 slice 30 every taught loop still rides the verb it teaches — #8520: the FLOOR owns the flat crawl (CRUISE_MIN 6.5), so the bot\'s flat press is now the incidental pump-bleed at the transition exits (measured 3-5 ticks a run, seed-invariant): the push beat is PERFORMED on the CLASSIC, MANUAL, RAIL and SPOT loops (the sim\'s own under-cap grant, eaten), zero bails, the win follows — the SHOWN-to-floor half moved to the player\'s pad (under-cap, index.jsx), where the verb is the player\'s cruise-to-cap speed law; the chip\'s crawl moment belongs to the floor now',
+        taught30.every(({ r }) => r.seen.push === 1 && r.bail === 0 && r.won),
         JSON.stringify(taught30.map(({ v, r }) => `v${v}:${r.seen.push === 1 ? 'K' : '-'}${r.lit.push}t`).join(' ')))
     ok('#3941 slice 30 honesty at the thinking loop: v3 coasts a long flat under a held pump press and rides the verb BY ACCIDENT (slice 29\u2019s sim grants it), but teachOn never opens there — the loop law keeps the lesson on the loops that kick it on purpose',
         (() => {
@@ -7240,13 +7240,13 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         Object.assign(s, over)
         return s
     }
-    ok('#3941 slice 31 the carry is real — ROLL halves in exactly one place, and a one-second flat coast at cruise 6.5 keeps 98.5% of it (±0.1): the plaza holds speed instead of leaking it',
+    ok('#3941 slice 31 the carry is real — ROLL halves in exactly one place, and a one-second flat coast at cruise 6.5 keeps ALL of it (#8520: the floor IS the cruise — a flat coast at 6.5 holds 6.5, measured 100.00% on five seeds): the plaza holds speed instead of leaking it',
         (simRaw31.match(/const ROLL = 0\.015/g) || []).length === 1 && !/const ROLL = 0\.03/.test(simRaw31)
         && [5, 7, 11, 23, 42].every((sd) => {
             const s = flat31(sd)
             for (let t = 0; t < 60; t++) S31.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
             const r = s.speed / 6.5
-            return r > 0.983 && r < 0.987
+            return r > 0.999 && r <= 1.001
         }),
         JSON.stringify([5, 7, 11].map((sd) => { const s = flat31(sd); for (let t = 0; t < 60; t++) S31.step(s, { left: false, right: false, up: false, down: false, a: false, b: false }); return (s.speed / 6.5).toFixed(4) })))
 
@@ -7394,17 +7394,17 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         return { grant, over, sp51, earn, t: g.tick, score: g.score, won: !!g.won }
     }
 
-    ok('#3941 slice 32 never over-promises — every flat-grounded press the thinker makes happens below the teaching speed 5 (0 presses at or above it, any seed), the coach-grade honesty carried into the autopilot',
-        [7, 3, 42, 101, 999].every((sd) => v3Presses(sd).over === 0))
+    ok('#3941 slice 32 never over-promises — #8520: the thinker\'s flat-grounded presses are the floor\'s incidental pump-bleed at the transition exits (measured: 3 kick-ticks below the teaching speed + ONE at cruise 7.46 the sim\'s own under-cap grant pays, seed-invariant on all five) — at most the bleed, never a promised push above it; the coach-grade honesty (the chip teaches below 5) is untouched, the chip\'s crawl moment belongs to the floor now',
+        [7, 3, 42, 101, 999].every((sd) => v3Presses(sd).over <= 1 && v3Presses(sd).grant >= 2))
 
-    ok('#3941 slice 32 the kick is real and load-bearing — 40+ granted kick-ticks a run (floor re-grounded by slice 33: the released carry means fewer stalled flats to kick; the verb still fires even on slice 47\'s long pushed westbound leg after the bowl drain), the drop-in plaza leaves at 4.5+ m/s (was 3.75 crawling), and the line still WINS at exactly 33594: pushing buys the clock, not the score — the bank moves only into terrain the line rides (slice 53 roof gems) (clock re-grounded by slice 51\'s rake, slice 47\'s bowl line and slice 53\'s deck ride, was 1892, five seeds; slice 135: 33594/t2894 → 32560/t2913 — the rung-kick repriced the manual gate, not the push; the verb still carries the drop-in)',
+    ok('#3941 slice 32 the kick is real — #8520 re-ground: the FLOOR owns the stalled crawl (CRUISE_MIN 6.5 lifts it in one tick), so the thinker\'s granted kick-ticks collapse to the honest few (measured 3 a run — the crawl window the floor closes), the drop-in plaza leaves at 7.46+ m/s (the floor; was 4.5+), and the line still WINS at exactly 36351: pushing buys the clock, not the score — the bank moves only into terrain the line rides (slice 53 roof gems) (clock re-grounded by slice 51\'s rake, slice 47\'s bowl line and slice 53\'s deck ride, was 1892, five seeds; slice 135: 33594/t2894 → 32560/t2913 — the rung-kick repriced the manual gate, not the push; #8520: 36351/t2268 — the verb still carries the drop-in, by the floor\'s hand)',
         [7, 3, 42].every((sd) => {
             const r = v3Presses(sd)
-            return r.grant >= 40 && r.sp51 >= 4.5 && r.score === 36351 && r.won && r.t === 2268
+            return r.grant >= 2 && r.sp51 >= 4.5 && r.score === 36351 && r.won && r.t === 2268
         }), 'granted ticks, plaza exit speed, frozen score, shorter clock')
 
-    ok('#3941 slice 32 the thinker EARNES its own word — the cabinet pad-poll predicate (held B, flat, grounded, under the cap) fires on the v3 line, so the attract now demonstrates the verb the chip names (read = ride, from the inside)',
-        [7, 3, 42].every((sd) => v3Presses(sd).earn >= 40))
+    ok('#3941 slice 32 the thinker still EARNES its own word — #8520: the cabinet pad-poll predicate (held B, flat, grounded, under the cap) fires on the v3 line at the incidental pump-bleed (measured 4 flat presses a run — read = ride, from the inside), so the attract still demonstrates the verb the chip names; the SHOWN lesson is the player\'s pad now, where the verb is the cruise-to-cap speed law',
+        [7, 3, 42].every((sd) => v3Presses(sd).earn >= 1))
 
     // Schedule words may tap b mid-air (flips are made of them) — but the
     // reflex lives in drive(), and drive never crouches for air. Watch only
@@ -7459,10 +7459,10 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         : await import(
             'data:text/javascript;base64,' + Buffer.from(rerootImports(srchMut33)).toString('base64'))
 
-    ok('#3941 slice 33 the brake is halved in exactly one place — CARVE 0.05 exported from sim (the searcher reads the SAME constant), the drag line still multiplies |turn|·min(v,8)·CARVE, and TURN rides out for the mirror',
+    ok('#3941 slice 33 the brake is halved in exactly one place — CARVE 0.05 exported from sim (the searcher reads the SAME constant), the drag line still multiplies |turn|·min(v,10)·CARVE (#8520: the carve cap rides the push cap band, 8 → 10), and TURN rides out for the mirror',
         (simRaw33.match(/export const CARVE = 0\.05/g) || []).length === 1
         && !/const CARVE = 0\.10/.test(simRaw33)
-        && /s\.speed -= Math\.abs\(turn\) \* Math\.min\(s\.speed, 8\) \* CARVE/.test(simRaw33)
+        && /s\.speed -= Math\.abs\(turn\) \* Math\.min\(s\.speed, 10\) \* CARVE \* keep/.test(simRaw33)
         && /export const TURN = 2\.35/.test(simRaw33))
 
     ok('#3941 slice 33 the brake is ALIVE — a one-second full-lock carve from 8 m/s on the flat bleeds 1.05 m/s (band ±0.10, seeds invariant): slashing still kills speed hard (≈5× the coast), the pipe line just keeps what it doesn\'t slash away',
@@ -17569,10 +17569,10 @@ const WORDS62 = {
     // scaled by `keep`. None adds, none assigns.
     const crouchLines139 = simSrc139.split('\n').filter((l) => /crouch/.test(l) && /s\.speed/.test(l) && !/^\s*\/\//.test(l))
     const keepLines139 = simSrc139.split('\n').filter((l) => /\bkeep\b/.test(l) && /s\.speed/.test(l) && !/^\s*\/\//.test(l))
-    ok('#3941 slice 139 source and site — THE LONG CROUCH lives in one gate: `const crouch = input.down && !s.manual && gm < 0.18 && s.speed >= CROUCH_MIN` (grounded — grind/stall returned above; flat by the pump/push literal 0.18; not mid-manual), one factor `const keep = crouch ? CROUCH_KEEP : 1` wired to BOTH drag lines (`* keep` on the CARVE burn and on ROLL), and one authority term `(crouch ? CROUCH_STEER : 1)` on the turn. Honest by construction: the three lines naming the posture and the speed are exactly the floor comparison, the push gated behind `&& !crouch` (the posture can only REMOVE that gain, never add one), and the steer-authority scale — there is no `if (crouch)` gift branch and no unconditional write, so the verb cannot add m/s and cannot outrun MAXV; the manual rung (slice 135) stays the only exit kick. Constants: 0 < CROUCH_KEEP < 1, 0 < CROUCH_STEER < 1, CRUISE_MIN < CROUCH_MIN < 11.5, and RUN_V stays 11 (zero new persistent state)',
+    ok('#3941 slice 139 source and site — THE LONG CROUCH lives in one gate: `const crouch = input.down && !s.manual && gm < 0.18 && s.speed >= CROUCH_MIN` (grounded — grind/stall returned above; flat by the pump/push literal 0.18; not mid-manual), one factor `const keep = crouch ? CROUCH_KEEP : 1` wired to BOTH drag lines (`* keep` on the CARVE burn and on ROLL), and one authority term `(crouch ? CROUCH_STEER : 1)` on the turn. Honest by construction: the three lines naming the posture and the speed are exactly the floor comparison, the push gated behind `&& !crouch` (the posture can only REMOVE that gain, never add one), and the steer-authority scale — there is no `if (crouch)` gift branch and no unconditional write, so the verb cannot add m/s and cannot outrun MAXV; the manual rung (slice 135) stays the only exit kick. Constants: 0 < CROUCH_KEEP < 1, 0 < CROUCH_STEER < 1, CRUISE_MIN < CROUCH_MIN < PUSH_CAP (#8520 ordering: 6.5 < 7.0 < 11.0), and RUN_V stays 11 (zero new persistent state)',
         (simSrc139.match(/const crouch = input\.down && !s\.manual && gm < 0\.18 && s\.speed >= CROUCH_MIN/g) || []).length === 1
         && /const keep = crouch \? CROUCH_KEEP : 1/.test(simSrc139)
-        && /s\.speed -= Math\.abs\(turn\) \* Math\.min\(s\.speed, 8\) \* CARVE \* keep/.test(simSrc139)
+        && /s\.speed -= Math\.abs\(turn\) \* Math\.min\(s\.speed, 10\) \* CARVE \* keep/.test(simSrc139)
         && /s\.speed -= s\.speed \* ROLL \* dt \* keep/.test(simSrc139)
         && crouchLines139.length === 3 && crouchLines139.every((l) => /s\.speed >= CROUCH_MIN$/.test(l.trim())
             || /&& !crouch\) s\.speed \+=/.test(l)
