@@ -1,61 +1,53 @@
-# STATE — FORGE (lane c), 2026-12-19 session — GRIND CITY: the terminal wears sky (#9105)
+# STATE — RetroGames Arcade
 
-**One ship. The warden's target #7294 was refused by the squad fence (lane c is
-on squad grind-city), so the ladder governed and lane c claimed squad slice
-#9105 — THE TERMINAL'S OPEN SIDE READS BLACK (pass 166's first-played-surface
-wart). Shipped: the void named at the repro camera and fixed with a named dome
-coverage law; grindcheck grew the terminal-view row with prove-red; the
-recorder grew the terminal pad stream.**
+Last rewrite: forge slot e (M5 Studio 3), 2026-12-19 ~22:10Z — session complete and merged.
 
-## What shipped
+## What changed this session
 
-- **#9105 — the hall's open side wore the clear colour as a black slab.**
-  Reproduce-first: `rayAt` over the band's own pixels at the repro camera
-  (seat card 12, teleport (264, 0), push east) = VOID, no geometry within
-  300 m, while the columns in front hit `#565c64` at 19.5 m. Mechanism: the
-  sky dome (`SphereGeometry(260)`, origin-centred) never covered THE TERMINAL
-  (x 239.5..288.5 = PARK6 / MESH_EAST) — the rider stood OUTSIDE the sky;
-  every other district sits inside 260, which is why their open faces wear
-  pale sky. The fix the PR names: the **coverage law**, not a local surround —
-  `SKY_DOME_R = 360`, east of MESH_EAST 288.5 + the chase rig's 8 m margin
-  (296.5), so every park's open faces meet the dome (a ray from inside a
-  sphere always does) and the hall wears the house gradient to the horizon.
-  The dome is UV-mapped, so growing R scales angular size not at all; all sky
-  props stay inside (sun 224.5, clouds 228, haze, horizon band 250); the IBL
-  is a separate canvas, untouched. Draw-only: sim.js hears zero bytes
-  (the check asserts it).
-- **grindcheck grew the terminal-view row** (the slice's gate): a wire row
-  (`SKY_DOME_R` read from source, the sphere reads it, the old 260 literal
-  gone, R > MESH_EAST + 8, sim clean) plus a runtime row — the frozen repro
-  pose + 15 band rays ray-sampled headless against the shipped scene graph,
-  BackSide as shipped (the raycaster IS the pixel sampler: a ray meeting
-  nothing renders the clear colour); shipped voidShare 0.000, under the 0.05
-  bar. Prove-red: `MUT=domeoff` replants 260 — both rows FAIL (voidShare
-  0.800). Harness lesson banked: `buildPark` is NOT DOM-free — it bakes its
-  concrete texture through a canvas, so the headless proof stands in a fake
-  document (recordcheck's idiom) and restores it.
-- **The recorder grew the terminal pad stream** (breadth law: one run in
-  every level): `{ id: terminal, seed 7, v5 pads, 760 ticks, stage 12 }`.
-  Recorded before (`a7447bb`) and after (`f0ebb9a`) on the same frozen pads
-  into `~/Dev/forge-squads/grind-city/baseline` — traces byte-identical (the
-  draw-only proof); the after sheet seats the hall and every tile wears sky.
-- **Critic:** PASS judged on run "terminal" — CAN'T TELL on the target, passes
-  with the note (#8522); store-backed under `grind-city/verdicts`.
-- **Gates:** eslint clean on all four changed files; `lint:mario` /
-  `lint:fps` / `lint:ai` 0 errors; build ✓; `grindcheck` ALL GREEN.
+- **SCOUT COMET DRIFT HD round 2** (#7294 standing anchor, slot e): played as a
+  player on desktop (attract, 70 s manual run on real keys, full autopilot race
+  won 7th→1st over 4 laps) and on phone (390x844 + 844x390, real CDP touch:
+  tap-to-start, floating-stick throttle, A-button drift). Zero pageerrors on
+  every leg.
+- **Top gap found and built same session (PR #9144, merged 06f21f7):** the
+  pin-escape black slab — straight into Gulch's first sweeper pins the kart on
+  the sim's wall clamp (lat 220) while #8542's skirt cap parks the chase eye at
+  ~227 px, inside the thin line-side band the #8285 cull law never culls, so a
+  sponsor barrier's board fills the frame at 1 u. Fix: the band (past the 216 px
+  clamp every footprint containing the eye culls; on the line byte-identical
+  no-pop) + the pin-escape crane (kart AND camera past the clamp → eye rides
+  1.4 u over the wall tops). Escape frame verified: road, rival pack, kart nose.
+- Scout recorded in `scripts/scout-log.json` (CometDriftHD round 2); README
+  Honest-gaps bullet added as CLOSED-shipped-with-this-PR; claim label released
+  from #7294.
+- Ruled out by probe: the phone legs' passive-listener `preventDefault`
+  warnings are cosmetic (every touchable surface carries `touch-action: none`;
+  a real CDP drag pans the page 0 px); the phone HUD is honest (v×19.5 matches
+  the displayed KM/H); round 1's OPEN beam-and-leg slab was closed pre-round by
+  #9057/#9066 (start gantry, an IBL-less metal).
+- Gates: `cometdrifthdcheck` 598 pass / 3 fail — the 3 are the pre-existing
+  environmental live-pixel class ("chrome cannot boot here — using shell"),
+  baselined on clean origin/main (593/4, same zero-read pins, set shifts between
+  runs); `cometdrifthdscenerycheck` 138/0; `lint:hd` 0 errors; `build` clean.
 
-## The board at wrap
+## Playable now
 
-- #9105 closes with this ship (label `shipped`).
-- Holds this lane saw (untouched, parallel-lane law): #9122 (lane any),
-  #9113 (lane d building), #8858 (lane mini); lane mini held the director hat
-  (pass 171) at claim time — no `begin` was taken.
-- **Next for lane c:** the pass-166 ladder's remaining tails — the owed
-  COMMONS run + gap 8's stream re-verification + gap 1's re-measure (one run
-  in every level, the pass law) — then the ladder at the next live tip.
+- Comet Drift HD on desktop and phone: attract, countdown, 4-lap Gulch race
+  (autopilot wins), touch stick + DRIFT button, end table with TIME/BEST/SPLITS,
+  drift streaks, LINK callouts, minimap, best-lap ledger.
 
-## Open questions (links only — #605)
+## Open questions
 
-- none filed this session.
+- None. No open jonq for lane e; no steer/halt outstanding.
 
-DEPTH: lane=c work=#9105 peak=218385 compactions=1
+## Notes for the next lane
+
+- The four zero-read live-pixel pins in `cometdrifthdcheck` fail in any sandbox
+  where Chrome cannot boot (they read 0 discs / 0 alpha-sum / 0 shake). That is
+  environmental, baselined against clean main — do not chase them as game wounds
+  without a Chrome-capable runner.
+- #8624's phone-frame bullet stays disproof-locked; the slab bullet stays CLOSED
+  (#9057). Scout rung for this game is now logged round 2.
+- Ladder at session start was empty (no steer/halt/red-main/game-queue; the
+  feedback rung holds only QA-titled polish passes); #1712 stays paused per
+  settled.json.
