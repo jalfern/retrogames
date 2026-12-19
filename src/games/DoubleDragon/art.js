@@ -2377,8 +2377,38 @@ export function drawEnemy(ctx, e, camX) {
     if (e.flash > 0 && e.state !== 'dying') {
         ctx.globalAlpha = 0.22 + e.flash * 0.05
         ctx.fillStyle = '#ffffff'
-        ctx.fillRect(sx - 7 * def, sy - 28 * def, 14 * def, 28 * def)
+        if (pose === 'down') {
+            // #8767 item 4: the wash follows the sprawl — the fighter's flat
+            // body spans x -11..18, y -9..0 (mirrored by face); a standing-
+            // height box over it read as a lit crate, not a hit on a man.
+            const fw = Math.round(29 * def)
+            const fh = Math.round(9 * def)
+            ctx.fillRect(e.face >= 0 ? sx - Math.round(11 * def) : sx - Math.round(18 * def), sy - fh, fw, fh)
+        } else {
+            ctx.fillRect(sx - 7 * def, sy - 28 * def, 14 * def, 28 * def)
+        }
         ctx.globalAlpha = 1
+    }
+    // #8767 item 4: the downed beat is never scenery — the 44-tick street
+    // clock is the man's own and the read has to show it: a daze pixel lifts
+    // off the sprawl and fades, one beat per 12 ticks, starting once the
+    // hit-flash has spent itself (stateT 0..5 stay clean). Paint only, keyed
+    // to stateT: deterministic, world-anchored, and the pin law / stomp /
+    // the man's position are untouched.
+    if (e.state === 'down') {
+        // the sprawl's head sits at x 11..18 mirrored by face, crown at y -9
+        const hx = sx + (e.face >= 0 ? Math.round(14 * def) : -Math.round(17 * def))
+        const cyc = (e.stateT + 6) % 12
+        if (cyc < 6) {
+            const hy = sy - Math.round(13 * def) - cyc
+            ctx.fillStyle = '#f4f4ec'
+            ctx.fillRect(hx, hy, 2, 2)
+            if (cyc > 1) {
+                ctx.globalAlpha = 0.55
+                ctx.fillRect(hx + 1, hy + 3, 1, 1)   // the spark trails above, never over the face
+                ctx.globalAlpha = 1
+            }
+        }
     }
     if (e.state !== 'dying' && e.hp > 0 && e.hp < ENEMY_DEF[e.kind].hp) {
         const bw = Math.round(16 * def)
