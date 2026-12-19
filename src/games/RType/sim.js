@@ -133,6 +133,15 @@ export const CFG = {
     missileWarn: 30,   // pre-launch chirp ticks (the shell sounds it)
     speedStep: 0.65,   // #2915 Speed Up: px/tick added per speed level
     speedMax: 2,       // arcade: two speeds up, spares after that pay points
+    // #8854 the cabinet's second button — the BOMB. A limited purse of
+    // expanding blasts: they erase enemy fire inside the ring, one-shot soft
+    // bodies, and chip armour and the first dreads a flat bite. The panic
+    // answer, not a shield: the hull still dies to contact.
+    bombs: 3,          // the purse per run — CONTINUE refills it, death does not
+    bombT: 24,         // ticks for the ring to reach full radius
+    bombR: 72,         // full radius (world px)
+    bombChip: 5,       // the flat bite on armour and boss hearts (soft bodies die outright)
+    bombFade: 6,       // ticks the ring holds at full radius before it fades
 }
 
 // the S.E.E.D. force pod (S2) + the laser arm. The pod is the issue's "bite":
@@ -576,6 +585,9 @@ export function makeGame(seed = 1) {
         bHeld: false,                  // edge-detector for the POD button
         lHeld: false,                  // #2925 edge-detector for the throw verb (Options-launch)
         wearHeld: false,               // #8117 edge-detector for the WEAR verb (mount flip)
+        bombs: CFG.bombs,              // #8854 the cabinet's second button: the purse (CONTINUE refills, death does not)
+        bombHeld: false,               // #8854 edge-detector for the BOMB verb
+        blasts: [],                    // #8854 live bursts: {x,y,age,r,hit:[],p1,dk}
         bits: [],                      // S3 bit chain: [{id,px,py}] newest-first; 4 => shield
         optAnn: 0,                     // #2919 juice: HUD "OPTIONS" voice countdown at summon (never hashed)
         grazeAnn: 0,                   // #2952 juice: the near-miss bonus winks at the hull for ~1 s (never hashed)
@@ -1447,6 +1459,7 @@ export function continueRun(gs) {
     gs.dobk = null
     // both seats return whole: the full bank, fresh mercy, stripped gear
     gs.lives = CFG.lives
+    gs.bombs = CFG.bombs // #8854 the second chance pays: the purse refills (death never did)
     gs.ship = makeShip()
     gs.ship.x = gs.camX + 34
     gs.ship.y = 120
@@ -1470,6 +1483,7 @@ export function step(gs, pad, pad2) {
     gs.tick += 1
 
     if (gs.mode === 'clear') {
+        gs.blasts.length = 0 // #8854 the banner screen never wears a frozen ring
         gs.banner -= 1
         // #7372 item 4 — below the cap the loop still runs; AT the cap the
         // banner expires into the curtain: the campaign's last heart was the
@@ -1519,12 +1533,12 @@ export function step(gs, pad, pad2) {
                 if (gs.wing && !gs.wing.out && gs.wing.lives > 0) gs.events.push('seatdark')
             }
         }
-        if (gs.mode === 'play' && seatsGone(gs)) gs.mode = 'gameover'
+        if (gs.mode === 'play' && seatsGone(gs)) { gs.mode = 'gameover'; gs.blasts.length = 0 } // #8854 the over card never wears a frozen ring
         return
     }
 
     runWorld(gs, pad, false, pad2)
-    if (gs.mode === 'play' && seatsGone(gs)) gs.mode = 'gameover'
+    if (gs.mode === 'play' && seatsGone(gs)) { gs.mode = 'gameover'; gs.blasts.length = 0 } // #8854
 }
 
 function runWorld(gs, pad, frozen, pad2) {
@@ -1534,6 +1548,85 @@ function runWorld(gs, pad, frozen, pad2) {
     gs.bHeld = !!pad.b
     const wearPress = !!pad.wear && !gs.wearHeld // #8117 WEAR is a press-verb like POD
     gs.wearHeld = !!pad.wear
+    // #8854 BOMB is a press-verb like POD too — the cabinet's second button.
+    // One press spends one bomb and opens the burst at the hull's position;
+    // an empty purse is silent (the click has no blast behind it).
+    const bombPress = !!pad.bomb && !gs.bombHeld
+    gs.bombHeld = !!pad.bomb
+    if (!frozen && bombPress && gs.bombs > 0 && !s.dead) {
+        gs.bombs -= 1
+        gs.blasts.push({ x: s.x, y: s.y, age: 0, r: 0, hit: [], p1: false, dk: false })
+        gs.events.push('bomb')
+    }
+    // #8854 the burst itself: the ring grows from the detonation, erasing
+    // enemy fire inside it every tick, one-shotting soft bodies and chipping
+    // armour a flat bite — the hull-segments' Infinity armour eats it like it
+    // eats shots, and the gond's ring law stands (bombs are fire, and the
+    // ring only ever stopped the vulcan stream). The first dread feels the
+    // burst anywhere on the field — the cabinet's bombs hit the boss wherever
+    // it stands — while Phase-2's vent law stays untouched: its plating eats
+    // everything, bombs included. Every body is hit at most once per burst.
+    for (let i = gs.blasts.length - 1; i >= 0; i--) {
+        const bl = gs.blasts[i]
+        bl.age += 1
+        bl.r = Math.min(CFG.bombR, Math.round((bl.age * CFG.bombR) / CFG.bombT))
+        if (bl.age > CFG.bombT + CFG.bombFade) { gs.blasts.splice(i, 1); continue }
+        const near = (x, y) => (x - bl.x) ** 2 + (y - bl.y) ** 2 <= bl.r * bl.r
+        for (let j = gs.bullets.length - 1; j >= 0; j--) {
+            if (near(gs.bullets[j].x, gs.bullets[j].y)) gs.bullets.splice(j, 1)
+        }
+        for (let j = gs.missiles.length - 1; j >= 0; j--) {
+            if (near(gs.missiles[j].x, gs.missiles[j].y)) gs.missiles.splice(j, 1)
+        }
+        for (let m = gs.enemies.length - 1; m >= 0; m--) {
+            const e = gs.enemies[m]
+            if (e.hp === undefined || !isFinite(e.hp) || bl.hit.includes(e.id)) continue
+            if (!near(e.x, e.y)) continue
+            bl.hit.push(e.id)
+            if (e.kind === 'gond') {
+                e.hp -= CFG.bombChip
+                if (e.hp <= 0) { e.hp = 0; e.dyingT = GOND.die; addScore(gs, GOND.score); gs.events.push('gondkill') }
+                continue
+            }
+            e.hp = e.hp <= 2 ? 0 : e.hp - CFG.bombChip // soft bodies die outright; armour takes the flat bite
+            if (e.hp <= 0) {
+                gs.enemies.splice(m, 1)
+                addScore(gs, e.kind === 'larva' ? 100 : e.kind === 'turret' ? 200 : e.kind === 'bitpod' ? 400 : e.kind === 'sting' ? STING.score : e.kind === 'crawler' ? CRAWL.score : 300)
+                gs.events.push('boom')
+                if (e.kind === 'bitpod') releaseBits(gs, e) // #2835: the cargo breaks loose here too
+            }
+        }
+        const p1 = gs.p1
+        if (p1 && p1.dyingT === 0 && !bl.p1) {
+            bl.p1 = true
+            p1.coreHp -= CFG.bombChip
+            gs.events.push('corehit')
+            if (p1.coreHp <= 0) {
+                p1.dyingT = 170
+                openPortal(gs) // #8493 the fork opens with the death cascade — the bomb's kill opens it too
+                addScore(gs, 2000)
+                gs.events.push('bigboom')
+                gs.enemies = gs.enemies.filter((e) => !(e.on === 'p1'))
+                gs.bullets.length = 0
+                gs.missiles.length = 0
+            }
+        }
+        const dk = gs.dobk
+        if (dk && dk.dyingT === 0 && !bl.dk) {
+            bl.dk = true
+            dk.hp -= CFG.bombChip
+            dk.flashT = 4
+            gs.events.push('dobkhurt')
+            if (dk.hp <= 0) {
+                dk.hp = 0
+                dk.dyingT = 240
+                addScore(gs, 2500)
+                gs.events.push('dobkdie', 'bigboom')
+                gs.bullets.length = 0
+                gs.missiles.length = 0
+            }
+        }
+    }
     // #2841 (S4 polish): a bare seat CALLS for the shell — pressing POD with no
     // pod of your own asks the wing to fly its spare over. Per-hull gear is still
     // the rule (no press, no hand-off); the original passed pods between pilots.
@@ -3476,6 +3569,9 @@ export function stateHash(gs) {
     if (pd) { mix(pd.x); mix(pd.y); mix(pd.state.length); mix(pd.state.charCodeAt(0)); mix(pd.mount === 'tail' ? 1 : 0) } // #8117 the worn end is sim truth
     mix(gs.bits.length)
     for (const bt of gs.bits) { mix(bt.px ?? 0); mix(bt.py ?? 0) }
+    mix(gs.bombs) // #8854 the purse is sim truth — the hash hears the count
+    mix(gs.blasts.length)
+    for (const bl of gs.blasts) { mix(bl.x); mix(bl.y); mix(bl.r) }
     mix(gs.leg)
     mix(gs.loop) // #7360 the loop count is sim truth — the ramp rides the hash
     mix(gs.shots.length)
