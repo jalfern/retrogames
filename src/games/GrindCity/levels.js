@@ -312,8 +312,10 @@ export const STAGES = [
     {
         // #8780 (lane mini — the breadth axis of the squad plan): the LOT's
         // first card, and the ladder's descent past the green edge. The park
-        // is the city's work ground — terrain, not steel (the #7816
-        // dormancy law stands; no rail id rides into RAILS) — so the card
+        // is the city's work ground — when the card landed it was terrain,
+        // not steel (the #7816 dormancy law; #8871 retired the dormancy and
+        // the lot's own rails ride into RAILS — the card keeps its own
+        // objectives, the crown still commutes west) — so the card
         // asks what the lot's own ground closes: three reverts down the
         // footing field's poured rolls and the deck's pour (the grid IS the
         // flow line, the quarry's and commons' own law), three fakies on the

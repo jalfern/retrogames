@@ -776,11 +776,18 @@ export function park4ShadeAt(x, z) {
 // landed parks organize around a CENTER (the plaza's basin, the district's
 // spine, the quarry's pit, the commons' garden); the lot organizes around a
 // GRID — one ramp-to-deck spine plus parallel poured pads, a line you weave
-// rather than circle. Like the quarry and the commons it is terrain, not
-// steel: no rail id rides into RAILS (the #7816 dormancy law stands), and
-// the card that rides it commutes west to the plaza's steel for the crown.
-// The kit (barriers, lamps, the dump's gravel) rides ambience.js as the
-// slice's second increment.
+// rather than circle. When it landed (#8780) it was terrain, not steel — no
+// rail id rode into RAILS (the #7816 dormancy law) — and the card that rides
+// it commutes west to the plaza's steel for the crown. The kit (barriers,
+// lamps, the dump's gravel) rides ambience.js as the slice's second
+// increment.
+//
+// #8871 — THE LOT WEARS STEEL: the dormancy this header recorded is RETIRED
+// for the lot. The law was "wiring rides with later slices" (#7816); this IS
+// the later slice — PARK5_RAILS (the deck-edge line, the ramp handrail and
+// the foundation beam) rides into RAILS appended LAST, the lot's card keeps
+// its own objectives (the crown still commutes west to the plaza's steel),
+// and the stream law proves the park's line rides its own steel end to end.
 export const PARK5 = {
     key: 'the-lot',
     name: 'THE LOT',
@@ -823,6 +830,46 @@ export const PAD5 = { x0: 226, x1: 239, z0: 20, z1: 38, floor: -0.55 }
 // (the roll-up from the lot), a flat 0.45 m top and a crisp south drop
 // (LEDGE4's law, the lot's own concrete): a manual line at the lot's edge.
 export const CURB5 = { x0: 198, x1: 236, z0: 44, z1: 45.5, h: 0.45 }
+
+// THE LOT'S STEEL (#8871 — goal #7803 item 2, the fifth park's own rails).
+// Construction steel, not park furniture: every rail original and generated
+// in code (docs/ART.md), squared to the lot's grid. Appended LAST into
+// RAILS so every stored grind.ri index into the plaza/East/quarry/commons/
+// terminal steel rides untouched (the TERMINAL_RAILS precedent #8820, the
+// deck-bar law #8096). All three ride bare — kind 'rail', no lip/deck/spot
+// flags, the terminal's own vocabulary — and the #7816 dormancy law is
+// RETIRED for the lot (this IS the later slice the law waited for).
+export const PARK5_RAILS = [
+    // The deck-edge line — the house law 0.7 over DECK5's crisp south pour
+    // lip (the deck top 2.0 + 0.7 = 2.7, at z = DECK5.z1 = -16: the
+    // drop-off line's own edge), inset 1 m from the deck's x-ends (the
+    // mezz-rail precedent, #8820). The 0.7 mount stands above the non-lip
+    // auto-latch window exactly like the mezz-rail and the gate-line — the
+    // rider ollies onto it from the deck, and the pour below stays the
+    // drop-off line it always was.
+    { id: 'deck-line', ax: 215, ay: 2.7, az: -16, bx: 231, by: 2.7, bz: -16, kind: 'rail' },
+    // The ramp handrail — construction steel flanking RAMP5's climb lane at
+    // x = 215.5, inside the lane's west x-flank band [215, 216] and clear of
+    // the smoothstep (the band fades the lane to half height there, so the
+    // rail never rides the surface the board rolls on). A straight chord
+    // from the foot (z = -40, house 0.7 over the apron flat) to the crest
+    // (z = -26, house 0.7 over the deck's crest plane): it stands at least
+    // house height above its ground everywhere (the chord's minimum IS 0.7,
+    // at the foot; over the faded flank it stands higher), auto-catches a
+    // rider rolling the lane's west edge in the crest's last metres (the
+    // chord closes on the flank's smoothstep up there, inside the dy
+    // window), and is ollie steel elsewhere on the climb.
+    { id: 'ramp-handrail', ax: 215.5, ay: 0.7, az: -40, bx: 215.5, by: 2.7, bz: -26, kind: 'rail' },
+    // The foundation beam — steel across PAD5's drained floor at the pad's
+    // center line (x = 232.5), inset 1 m from the mouth (z 21..37), house
+    // 0.7 over the sunken floor (-0.55 + 0.7 = 0.15): grindable in and out
+    // at speed — pop the north rim, drop onto the beam, ride south, pop the
+    // south rim — the poured rims staying pop lips. The world's only
+    // sunken-bed steel: its legs stand on the pad floor (art.js's
+    // ground-aware leg base) and its trail ribbon is skipped (the #5655
+    // parkHeight plane would float above the drained floor).
+    { id: 'foundation-beam', ax: 232.5, ay: 0.15, az: 21, bx: 232.5, by: 0.15, bz: 37, kind: 'rail' },
+]
 
 /** The lot's surface height at (x, z). The same helper laws (ss/band), a
  *  different park: the ramp's climb, the deck's plateau and south pour, the
@@ -962,7 +1009,12 @@ export const TERMINAL_RAILS = [
 // composes with #8793's camera bill paid (#8793), and the terminal's two are
 // appended LAST (#8820: every stored grind.ri index into the earlier steel
 // rides untouched, the deck-bar precedent #8096).
-export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS]
+// #8871 — the array's sixth source: PARK5_RAILS, the lot's own steel,
+// appended LAST (the TERMINAL_RAILS precedent, #8820) so every stored
+// grind.ri index — the plaza's 0..10, the East's 11..16, the quarry's
+// 17..19, the commons' 20..21, the terminal's 22..23 — rides untouched,
+// and the lot's three take 24..26.
+export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS]
 
 /** The terminal's surface height at (x, z). The same helper laws (ss/band),
  *  a different park: the mezzanine's climb and slab, the bearing wall and

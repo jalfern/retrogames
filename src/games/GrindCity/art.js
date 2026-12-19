@@ -394,6 +394,15 @@ export function buildGroundMarks(scene) {
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     })
     for (const rail of RAILS) {
+        // #8871 — the foundation beam's ribbon is skipped: the trail rides
+        // the parkHeight plane (the #5655 law — the drawn park IS the ridden
+        // park), and the beam is the one rail whose bed is DRAINED. The
+        // plaza plane would leave its trail floating 0.55 m above the pad
+        // floor inside the pit; the beam wears its own line instead — the
+        // steel and its legs, standing on the drained floor. Every other
+        // rail's ribbon hugs its plane as before (the elevated rails'
+        // ribbons hide under their structures, the mezz-rail's own law).
+        if (rail.id === 'foundation-beam') continue
         const m = new THREE.Mesh(trailRibbon(rail, 1.15, 0.04), trailMat)
         m.renderOrder = 1
         g.add(m)
@@ -1499,8 +1508,16 @@ export function buildPark(scene) {
         scene.add(bar)
         for (const t of [0.18, 0.5, 0.82]) {
             const p0 = a.clone().lerp(b, t)
-            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.07, p0.y, 0.07), railMat)
-            foot.position.set(p0.x, p0.y / 2, p0.z)
+            // #8871 — ground-aware leg base: the world's steel stands on the
+            // ground under it. Every prior rail's feet sit on ground at or
+            // above 0 (the legs ran from the 0 plane and hid inside the
+            // structures they ride); the lot's foundation beam is the first
+            // steel over a bed BELOW 0 — its legs stand on the drained pad
+            // floor, not the plaza plane. min(0, ground) keeps every prior
+            // leg byte-identical.
+            const base = Math.min(0, groundHeightAt(p0.x, p0.z))
+            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.07, p0.y - base, 0.07), railMat)
+            foot.position.set(p0.x, (p0.y + base) / 2, p0.z)
             scene.add(foot)
             const cap = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), capMat)
             cap.position.copy(p0)
