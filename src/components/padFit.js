@@ -72,6 +72,44 @@ export const CHIP_DOCK_BAND = 0.45
 export const CHIP_DOCK_TOP_PX = 32
 export const chipDocked = (barH, viewH) => barH + CHIP_DOCK_TOP_PX > viewH * CHIP_DOCK_BAND
 
+// #8880 — where a DOCKED chip's home actually is chrome. The #7019 law above
+// answers "dock vs above-bar" from bar height alone; it cannot see the
+// canvas. The top band is chrome only where the canvas is letterboxed below
+// it — a width-bound canvas leaves a band under the ARCADE/PAUSE row. A
+// HEIGHT-bound canvas (the landscape phone: the canvas fills the viewport
+// height, side letterboxes only) puts the top band ON the playfield — DD
+// draws its 1UP/HI score row at canvas y=6 — and a chip docked up there is
+// a control hiding information for the whole landscape session. The law: a
+// docked chip whose top band is playfield rides the SIDE letterbox instead —
+// the widest compact label ('FULL PAD ▸') measures 105px, so the letterbox
+// (minus the safe-area inset on each side; the notch eats one) must clear
+// CHIP_SIDE_MIN_PX — placed in the free band between the corner pills and
+// the bar. Where no chrome home exists (narrow side bars — a 16:9 canvas
+// leaves ~72px) the #7019 top dock stands: never worse than today, and the
+// portrait stack never reaches this law (chipDocked is false there).
+export const CHIP_TOP_BAND_MIN_PX = 48 // the docked chip's box is 12..34px (0.75rem + 22px); a canvas starting above this line is playfield under it
+export const CHIP_SIDE_MIN_PX = 128 // widest compact label 105px + a thumb-safe margin
+export const CHIP_SIDE_TOP_MIN_PX = 88 // ARCADE (12..41) + FeedbackButton (44..73) + margin — the corner pills own the top of the side band
+export const CHIP_SIDE_CHIP_H = 30 // the chip (~22px) + breathing room: the free band must clear it
+
+// The chip's home, one pure law: 'bar' (above the pad — the #4323 anchor),
+// 'top' (the #7019 docked chrome band), or 'left'/'right' (the #8880 side
+// letterbox). `canvas` is the measured game-canvas rect {x,y,w,h} (null when
+// unmeasured); `barTop` the pad bar's measured top edge; sal/sar the
+// safe-area insets on each side (0 off-notch). Unmeasured inputs keep the
+// #7019 dock — the law never makes a home out of nothing.
+export function chipHome(barH, viewH, viewW, canvas, barTop, sal = 0, sar = 0) {
+    if (!chipDocked(barH, viewH)) return 'bar'
+    if (!canvas || !(canvas.h > 0) || !(barTop > 0)) return 'top'
+    if (canvas.y >= CHIP_TOP_BAND_MIN_PX) return 'top' // width-bound canvas: the top band IS chrome
+    if (barTop - CHIP_SIDE_TOP_MIN_PX < CHIP_SIDE_CHIP_H) return 'top' // no free side band: the #7019 dock stands
+    const side = (viewW - canvas.w) / 2
+    const left = side - sal
+    const right = side - sar
+    const useLeft = left >= right
+    return (useLeft ? left : right) >= CHIP_SIDE_MIN_PX ? (useLeft ? 'left' : 'right') : 'top'
+}
+
 // #7040 — the footer-yield law. The JALFERN.COM footer (#885) rides the TOP
 // band on padBand phones (≤480px, coarse pointer — App.jsx Layout) and the
 // BOTTOM band everywhere else. The #7019 dock law can park the type chip in
