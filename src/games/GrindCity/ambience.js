@@ -748,6 +748,30 @@ export const QUAY_LAMPS = [
     ...SOUTH_LAMP_X.map((x, i) => ({ x, z: -0.1, h: 1.45 + fr(i + 40, 172) * 0.25 })),
 ]
 
+// ── #8351 gap 1 — THE WATER-EDGE SHOPFRONT LIGHT LINE ────────────────────────
+// The quay's light line is 1.45 m bollard bulbs: at chase distance the water
+// line reads dark and unlit between the lamp posts, and the trench lip — the
+// corridor's strongest horizontal — wears no light of its own. The fifth
+// sheet's waterfront carries shopfront-scale light along the water: warm pools
+// in the district's sodium family with a couple of sign-colour accents. This
+// is that line: low light boxes seated on the quay edge bands (the same 0.4 m
+// off the lip as QUAY_LAMPS), their warm faces and additive pools spilling
+// onto the strip the rider skates, interleaved with the lamps so the line
+// reads continuous. Both runs stay OFF the canal flight: the kicker's ramp
+// and the trench it launches (x 64..80, KICKER2 + CANAL2) carry no dressing —
+// the district's own gap must fly clean (the #8351 quay law). Pure data:
+// explicit anchors, zero randomness, Node-safe like the rest of this file;
+// the sim never imports it, so nothing here can touch a rule.
+const NORTH_SHOP_X = [61.2, 83.2, 87.7, 92.2, 96.7, 101.2]
+const SOUTH_SHOP_X = [58.8, 85.2, 89.7, 94.2, 98.7]
+// dir: the side the fixture faces — the strip the rider skates (the north run
+// faces −z, the south run +z). accent: an AWNING_HUES index for the sign
+// panel, −1 for none — two accents on the whole line, never a rainbow.
+export const WATERFRONT_LIGHTS = [
+    ...NORTH_SHOP_X.map((x, i) => ({ x, z: -3.9, dir: -1, accent: i === 2 ? 3 : -1 })),
+    ...SOUTH_SHOP_X.map((x, i) => ({ x, z: -0.1, dir: 1, accent: i === 3 ? 0 : -1 })),
+]
+
 // ── #8476 item 4 — THE QUARRY KIT: the pit gets objects, not just light ──────
 // The quarry wore one grade and nothing else: the amber pour and the golden-
 // hour fog carried the whole climate, and the apron between the rim and the
