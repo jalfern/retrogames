@@ -16395,3 +16395,17 @@ this slice moves pixels, never physics.
   canvas pair-leg on run `hill` frame-08: before `f77664d`'s chip row
   against after `8c342d2`'s mist, same frozen pads, same route. eslint
   clean; the scoped lint gates and the build green; grindcheck ALL GREEN.
+- **The verdict at `c4be72b`, and what the pixels say.** The seat rejected
+  on the pair leg's animation axis ("skater animation went DOWN"). What the
+  recordings say: the sim is byte-identical (hill re-record hashes equal
+  `f77664d`, trace diff 0.0), so no pose can differ at any tick; the
+  before-vs-after pixel diff is confined to the particle region (frame-06
+  byte-identical end to end; the other frames' diff bboxes are the trail and
+  the slivers where the old chip row met the rider). The mechanism of the
+  illusion, seen in the pair-leg's own rider crop: BEFORE carried a hard
+  white chip over the rider's boots, hiding the lower legs; AFTER's mist is
+  translucent and the legs read. Same skeleton, different coverage — the
+  chip's absence is the fix, not an animation change. The record lives on
+  PR #9120 and in the squad evidence store (`pairleg-hill-rider.png`); a
+  changed head re-arms the seat, and this paragraph is the record that
+  follows it.
