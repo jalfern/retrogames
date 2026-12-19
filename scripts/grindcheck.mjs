@@ -29242,6 +29242,50 @@ const WORDS62 = {
         `civ=${bothCivil} hash=${hashPick} ten=${tenRefs} strip=${bobStrip}`)
 }
 
+// ── #9077 — THE CARRY ROWS: the frozen streams carry through their transition
+// windows under the committed dead-stop escape. Measured at the fix's tip:
+// the ramp escapes the dead band (worst sub-0.5 run 6 ticks — the arm
+// transient — against the old ~190-tick stranded crawl) and rides out at 7.1;
+// the bar's mark window averages 5.24 (was a 0.5-1.4 crawl); the coping's
+// #8921 washout is untouched (the law never fires on it — bail@67 and the
+// resume pop stand, and the #8921 law above already pins the geometry).
+// Prove-red: walk `|| s.deadStopArm` out of the dead-stop gate and the ramp
+// and bar rows redden — the single-tick fire strands the equilibrium again.
+{
+    const dtC9077 = 1 / 60
+    const driveC9077 = (stream, ticks) => {
+        const s = makeGame(7, 'run'); s.phase = 'play'
+        const sp = []
+        for (let i = 0; i < ticks; i++) {
+            const b = CHARS.indexOf(stream[i]); const m = b < 0 ? 0 : b
+            step(s, { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }, dtC9077)
+            sp.push(s.speed)
+        }
+        return sp
+    }
+    const longestRunC9077 = (sp, a, b, under) => {
+        let run = 0, worst = 0
+        for (let t = a; t <= b; t++) { if (sp[t] < under) { run++; if (run > worst) worst = run } else run = 0 }
+        return worst
+    }
+    const rampC9077 = driveC9077(STREAMS.v10, 1030)
+    const runHalf = longestRunC9077(rampC9077, 840, 1029, 0.5)
+    const runOne = longestRunC9077(rampC9077, 840, 1029, 1.0)
+    const tailMin = Math.min(...rampC9077.slice(1020, 1030))
+    ok('#9077 THE RAMP CARRIES — the v10 transition window is ridden, not crawled: under the committed escape the longest run of ticks below 0.5 inside 840-1029 is the arm transient (measured 6, the old stranded crawl was ~190 — the gate refuses any run over 10), no run below 1.0 stretches past 20 (measured 8), and the tail (1020-1029) never drops under 1.0 (measured min 7.10 — the line rides OUT of the ramp at speed, the carry the issue asked for)',
+        runHalf <= 10 && runOne <= 20 && tailMin >= 1.0,
+        `run<0.5=${runHalf} run<1.0=${runOne} tailMin=${tailMin.toFixed(2)}`)
+    const barC9077 = driveC9077(STREAMS.v12, 2200)
+    const segC9077 = barC9077.slice(1500, 2001)
+    const barMean = segC9077.reduce((x, y) => x + y) / segC9077.length
+    ok('#9077 THE BAR CARRIES — the v12 mark window averages real speed: the early escape re-routes the run under the same pads (the #7780 caveat), and the window 1500-2000 averages over 5 m/s (measured 5.24 — the crawl died at 0.5-1.4; the capped re-arm plateau dips to 1.5 inside the window and the line recovers to 6.5+ by the landing, the honest shape of a committed escape)',
+        barMean >= 5, `mean1500-2000=${barMean.toFixed(2)}`)
+    const copC9077 = driveC9077(STREAMS.coping, 420)
+    const copPop = Math.max(...copC9077.slice(195, 215))
+    ok('#9077 THE COPING IS UNTOUCHED — the committed escape never fires on the #8921 washout: the bail@67 tumble and the resume pop stand (the pop reads over 6.0 in 195-215, measured 6.5 — the lift of the cruise floor itself, byte-identical to the pre-fix stream; the #8921 law above pins the geometry and passed unchanged)',
+        copPop >= 6.0, `resumePop=${copPop.toFixed(2)}`)
+}
+
 // Verdict contract (#6203, #7978): these tail lines are the only signal the
 // `--mutate` parent reads — a crash without them is a harness fault, not a survivor.
 // A missed plant anchor (exit 2) is a harness fault too: the child ran pristine.

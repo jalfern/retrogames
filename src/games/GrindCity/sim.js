@@ -888,6 +888,7 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         lastRailT: 0,          // RAIL LINE: seconds since that exit — the link window counts off it
         railLineN: 0,          // TRIPLE LINE: paid links in the current line (0 = none) — additive; old packs resume at 0
         airVXZ: 0,             // scratch: speed at the last launch (read falsy-safe; declared so the #3470 snapshot schema sees every field step() can carry)
+        deadStopArm: false,    // #9077: the dead-stop escape's commitment — armed while a stalled rider on a slope keeps rolling toward the fall line; additive, old packs resume at the false default
         launchY: 0,            // y at the moment of launch — #3941 amplitude base
         airTop: 0,             // apex y so far this air — #3941 amplitude peak
         lastAir: null,         // last paid big air {tier, pts, rise} — the HUD can't over-promise
@@ -2214,14 +2215,39 @@ export function step(s, input, dt = 1 / 60) {
     if (!s.manual && gm < 0.18 && s.speed < CRUISE_MIN) s.speed = Math.max(s.speed, CRUISE_MIN)
 
     // a dead stop on a slope: roll downhill instead of sticking
-    if (s.speed < 0.5 && !s.manual && gm > 0.18) {
+    // #9077 — THE ESCAPE COMMITS, two measured clauses. The old single-tick
+    // fire left a dead band: a stalled equilibrium on a steep face settles
+    // just above the 0.5 gate (the along-slope bleed weakens as the heading
+    // creeps toward the fall line, the cruise floor refuses gm >= 0.18, the
+    // pump gate refuses slope <= 0.18), so a no-input coasting rider is never
+    // oriented or moved again — measured on the frozen v10/v12 streams at
+    // 219ebb9: a 0.3-0.8 m/s stranded crawl for the rest of the window.
+    // Clause 1 — THE ROLL IS CAPPED WHILE THE HEADING STILL FACES UPHILL and
+    // full once it points downhill (slope < 0): paying through the reversal
+    // uncapped launched stalled riders over crests (measured on the #3406
+    // wall law — a 6 m/s shuffle armed facing UP the face crawled the crest
+    // at 1.9 m/s and the cruise floor carried it over the roof, the "stuck
+    // rider turned into a climber" the floor law exists to refuse). Clause 2
+    // — THE COMMITMENT LASTS UNTIL THE HEADING REACHES THE FALL LINE
+    // (|e| > 0.2): releasing at the contour crossing froze the heading where
+    // the face's own gravity is weak (measured: the ramp strand crept at
+    // 0.3-1.3 for the rest of the window — a crawl by another name). The
+    // gate (speed < 0.5), the turn cap (4 rad/s) and the toll's shape are the
+    // old law's own. Additive state: hashState hashes stateOf, old packs read
+    // the arm falsy (the airVXZ/lastRail precedent).
+    const deadStop = (s.speed < 0.5 || s.deadStopArm) && !s.manual && gm > 0.18
+    let deadStopE = 0
+    if (deadStop) {
         const dh = Math.atan2(-g.gz, -g.gx)
         let e = dh - s.heading
         while (e > Math.PI) e -= 2 * Math.PI
         while (e < -Math.PI) e += 2 * Math.PI
+        deadStopE = e
         s.heading += Math.max(-4, Math.min(4, e)) * dt
-        s.speed += G * gm * 0.8 * dt
+        if (slope < 0) s.speed += G * gm * 0.8 * dt
+        else s.speed = Math.min(s.speed + G * gm * 0.8 * dt, 1.5)
     }
+    s.deadStopArm = deadStop && Math.abs(deadStopE) > 0.2
 
     if (aEdge && !manualStarted) {   // ollie — a stiffer deck pops higher (#3941 slice 20)
         s.air = true
