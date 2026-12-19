@@ -200,6 +200,11 @@ export function tickPong(gs, input) {
     // never touches ball or paddles, and rolls no dice.
     const ev = { wall: false, hitL: false, hitR: false, scored: 0, serve: false, winner: 0 }
     if (gs.over) return ev
+    // #9014 — the pre-step position: the swept fallback below needs it. Within
+    // one tick the motion is LINEAR in x and y (the wall flip changes dy only
+    // AFTER the move, penetration kept), so a crossing point interpolated
+    // between prev and post is exact, not an estimate.
+    const prevX = gs.ball.x, prevY = gs.ball.y
     ev.wall = stepBall(gs.ball, gs.height)
 
     if (gs.watching) {
@@ -233,6 +238,31 @@ export function tickPong(gs, input) {
         ev.serve = gs.servePending === true
         gs.servePending = false
     }
+    // #9014 — the swept fallback for the band skip. The 1.05× acceleration is
+    // uncapped on NORMAL/HARD/TWO, so after ~19 returns |dx| exceeds the 10px
+    // collision band and the ball can jump the WHOLE band in one tick: the
+    // discrete check above never sees the paddle, and an aligned paddle loses
+    // the point to a ball that phased through it (measured at the scout: 12 of
+    // 220 organic driver points across 24 seeds, both seats). The fallback
+    // re-tests the ONE tick shape the discrete check cannot see — prev right
+    // of the band, new left of it — at the exact crossing point (linear within
+    // the tick, so exact). For |dx| <= band the shape is unreachable (prevX >
+    // 30 forces newX > 20), the fallback never fires, and every pinned trace
+    // replays bit-identical; only the wound changes.
+    if (!ev.hitL && prevX > PADDLE_OFFSET + PADDLE_WIDTH && b.x < PADDLE_OFFSET) {
+        const t = (prevX - (PADDLE_OFFSET + PADDLE_WIDTH)) / (prevX - b.x)
+        const yCross = prevY + (b.y - prevY) * t
+        if (yCross + BALL_SIZE >= gs.left.y && yCross <= gs.left.y + PADDLE_HEIGHT) {
+            b.y = yCross // the ball sits where it met the paddle face — the strike law reads the true offset
+            b.dx *= -1.05
+            if (Math.abs(b.dx) > tier.cap) b.dx = Math.sign(b.dx) * tier.cap // Easy RANGE ceiling (#3502)
+            b.x = PADDLE_OFFSET + PADDLE_WIDTH + 1 // same push-out as the discrete path
+            applyReturn(b, gs.left.y)
+            ev.hitL = true
+            ev.serve = gs.servePending === true
+            gs.servePending = false
+        }
+    }
     if (b.x + BALL_SIZE >= gs.width - PADDLE_OFFSET - PADDLE_WIDTH &&
         b.x + BALL_SIZE <= gs.width - PADDLE_OFFSET &&
         b.y + BALL_SIZE >= gs.right.y && b.y <= gs.right.y + PADDLE_HEIGHT) {
@@ -243,6 +273,25 @@ export function tickPong(gs, input) {
         ev.hitR = true
         ev.serve = gs.servePending === true
         gs.servePending = false
+    }
+    // #9014 — the mirror swept fallback for the machine's paddle: the ball's
+    // RIGHT edge jumps the [W-30, W-20] band in one tick at |dx| > band. The
+    // plane re-tested is the paddle's left face (first contact), W-30.
+    if (!ev.hitR && prevX + BALL_SIZE < gs.width - PADDLE_OFFSET - PADDLE_WIDTH &&
+        b.x + BALL_SIZE > gs.width - PADDLE_OFFSET) {
+        const plane = gs.width - PADDLE_OFFSET - PADDLE_WIDTH
+        const t = (plane - (prevX + BALL_SIZE)) / (b.x + BALL_SIZE - (prevX + BALL_SIZE))
+        const yCross = prevY + (b.y - prevY) * t
+        if (yCross + BALL_SIZE >= gs.right.y && yCross <= gs.right.y + PADDLE_HEIGHT) {
+            b.y = yCross
+            b.dx *= -1.05
+            if (Math.abs(b.dx) > tier.cap) b.dx = Math.sign(b.dx) * tier.cap // Easy RANGE ceiling (#3502)
+            b.x = gs.width - PADDLE_OFFSET - PADDLE_WIDTH - BALL_SIZE - 1 // same push-out as the discrete path
+            applyReturn(b, gs.right.y)
+            ev.hitR = true
+            ev.serve = gs.servePending === true
+            gs.servePending = false
+        }
     }
 
     // #3532 — scoring: serve from center; the paddles HOLD. The cabinet never

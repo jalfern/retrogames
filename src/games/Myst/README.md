@@ -337,6 +337,63 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #8, #9010, slot a, 2026-12-19): the island
+was played as a player would after the QA fresh-eyes review of the same
+morning — attract, the arrival frame of every reached node at 1280×720
+(94 view probes), the three landmark-suspect views ray-diagnosed, and the
+390×844 phone leg (rotate card, portrait play); zero pageerrors. Player-
+visible only. Bullet 1 is the top gap: built + shipped in this PR. The
+`views()` landmark gate itself was wrong in two ways and is fixed here too
+(a center ray can never hit a closed building or a ring — the harness, not
+the game, was failing the library and the summit gear).
+
+1. ~~**The cliff path arrived under a black ceiling: the player's first
+   step onto the island's shore path was a stone slab overhead.** The four
+   stepping stones climbed AWAY from the arrival eye — the first tread sat
+   at y 4.75, 0.55 above the camera at 1.2 units, so its unlit underside
+   was a black slab across the top of the frame — and the far cliff face
+   stood on a slot: its bottom sat at the flat's 4.2 while the cut floor
+   fell away beneath it (3.5 at z 6, 2.4 at z 3.5), so the dusk horizon
+   showed through as a pink seam under the wall the caption calls "a path
+   cut into the cliffs above the sea".~~
+   **CLOSED by this PR (slot a)** — the stones now follow the cut down
+   toward the sea, every tread seated on `groundHeight` at or under eye
+   height, and the cliff face is re-seated to the ground (12×12.4 at y 6.6,
+   bottom buried in the slope). The arrival frame reads as the caption
+   promises: cliff walls left and right, the water corridor between, no
+   ceiling. Proven by the same probe that failed it: `mystviewcheck`'s
+   cliffPath landmark law was red before, green after.
+2. **The summit ledge is a flat green sheet and the moon is not there**
+   (filed #9016).
+   `selTop`'s caption promises "the moon huge overhead, and a brass gear in
+   a wall slot" — the gear reads (center frame, brass ring in its stone
+   plate), but no moon appears at any yaw the node can produce, and the
+   bottom half of the arrival frame is one smooth untextured green plane:
+   the ledge the player stands on has no stone, no grit, no edge — half the
+   frame is a color. The 1993 summit framed the moon over the works.
+   ~~the old seat could not answer the caption~~
+   **CLOSED by this PR (slot a)** — the moon was seated at (30, 17, 26):
+   its projected box landed inside the arrival frame while the right rock
+   shoulder hid the disk at every heading the node can produce, so the
+   caption's moon drew nothing at any yaw. It moved to (29.6, 24.1, 24.6)
+   r 8 — bearing 44 deg, elevation 19 deg, the same low-green-white placement
+   `selSound` carries — where the sightline clears both shoulders and the
+   disk reads huge in the upper-left sky (center NDC -0.76, +0.69; the top
+   limb clips the frame edge on purpose, and the right limb passes behind
+   the wall shoulder at true depth). The ledge wears the plateau treatment:
+   a `selenG` gravel bed (#7885's law — the ground leaves its sky's hue
+   family) tiled at gravel scale, a dressed-stone curb at the lip, flagstones
+   and grit boulders set into it, the bed top held at 9.38 so every tuft and
+   boulder keeps its seat. Proven by a new law in `mystviewcheck`: the
+   fan-verified `spotNdc` hit plus the disk center in frame (below).
+3. **The cage's deck never enters its own frame.** `mechCar`'s caption is
+   "the deck grates over the drop" and the grate is real (underfoot, at the
+   player's feet) — but the lens is level and turn is yaw-only, so no
+   control ever brings the deck or the drop into frame; the arrival shows
+   gears and void. The drop the caption hangs on is never seen. Observation,
+   not filed: the fix is a pose/pitch decision, and the old probe's
+   underfoot law (kept here) is the honest reading of "the grate is real".
+
 Scout notes (SCOUT MYST rotation #4, #7294, slot e, 2026-12-17): the island
 was played as a player would — attract, the full proven route on real actions
 at player pace (every message, panel and book read), all 27 reached node views
@@ -843,6 +900,14 @@ built + shipped in this PR; bullet 2 stays OPEN for the next lane.
    across the view grid, ≥ 1.4 — envFrac cannot separate a smeared frame from
    a roomy one, both ~0.97 shell cells, but the shell's distance does: 0.92
    vs 3.03). Fail-proven by hand: the old pose turned both laws red.
+   #9016 grew two fields on each `spotNdc` entry: `cx`/`cy`, the spot mesh's
+   unclamped center in NDC, and `hit` — a 7×7 ray fan over the projected box
+   whose first hit must come back on the spot mesh itself (the landmark fan's
+   identity test). The box alone cannot tell a seated target from an occluded
+   one: the old selTop moon projected inside the arrival frame while the rock
+   shoulder hid the disk at every heading. Gates read the center (limbs of an
+   intentionally huge target may clip the frame edge); the cabin's full-box
+   law stays untouched.
 2. **CLOSED by #8681 (forge slot e 2026-12-18 — the threshold breathes).**
    The island's landing was a dead photograph: `amb: 'wind'` played over a
    frame whose canvas was byte-identical across an 8-second window at every

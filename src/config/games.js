@@ -852,7 +852,7 @@ export const GAMES = [
     {
         path: '/pong',
         tapStart: true,
-        pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        pad: { layout: 'stick', buttons: [], analog: false, reads: ['up', 'down'], supports: ['stick', 'full'], reason: '#9031 — no buttons: Space is dead mid-rally on the 1972 table; phone taps ride the canvas · #4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does'},
         builtBy: 'claude',
         genre: 'action',
         added: '2026-02-26',

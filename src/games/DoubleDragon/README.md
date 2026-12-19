@@ -817,20 +817,50 @@ of nightly 44762398189).
   refills), steel at two units, the magazine at full meter, the refills, the
   hash bit, the graph's pixels, and `gauge-blind` puts the lethal rule back
   and names the harm.
-- **OPEN — the cabinet's stage clock is absent**: every mission ran on a time
-  limit and the clock reaching zero cost a life (the gameplay law every source
-  repeats; the manual's screen map carries the counter). Ours has no timer
-  anywhere — a player may stand still forever and never pay. The ticking clock
-  over the street is a rule a player would notice missing.
-- **OPEN — no extra life at the cabinet's thresholds**: 30,000 points bought an
-  extra life and every 60,000 after (manual and StrategyWiki agree). Ours:
-  fixed three-life banks per seat — a long run never earns the reward the
-  cabinet paid, and the score ceiling has no payoff.
-- **OPEN — the dragons are immune to their own powder**: the cabinet's dynamite
-  blast took health from anyone caught in it, the thrower included; ours hurts
-  men only (the README's own law, "the dragons know where their own powder
-  lands"). Heaving powder at your own feet is free here and costly there — a
-  missing rule, not a mercy.
+- **CLOSED by #8994 — the cabinet's stage clock was absent**: every mission ran
+  on a time limit and the clock reaching zero cost a life (the gameplay law
+  every source repeats; the manual's screen map carries the counter). It
+  ships: `gs.timeLeft` counts down from 99 seconds on the play path alone (the
+  intro gate, STAGE CLEAR and the game over all pause it, as the cabinet's
+  did), and zero costs every standing seat a life — `timeUp` rides the death
+  law itself (the knockdown, the remount at the spawn point, the i-frames, the
+  refilled gauge; an empty bank still ends in seat_down/gameover) and
+  deliberately does NOT clear the field: the street stays as it was, only the
+  clock resets for the next try. `clearField` re-arms the counter, so fresh
+  stages, the continue and the loop all open on a full 99. Seats already
+  paying for a fall (dying/down — `hitSeat`'s own guard) pay no second time.
+  The HUD wears the counter on row two and goes red and blinking under ten
+  seconds; the clock is sim truth and rides `stateHash`. The measured
+  autopilot clears every stage inside 78s, so the limit never taxes honest
+  play. Pinned by ddragoncheck: the tick rides play alone, zero costs a life
+  per standing seat and re-arms the clock, the last life still ends the run,
+  the field survives the toll, and a fresh stage opens on a full 99.
+- **CLOSED by #8994 — the points buy the life back**: 30,000 points bought an
+  extra life and every 60,000 after (manual and StrategyWiki agree). It ships:
+  the board carries a `nextExtra` tracker — first rung 30,000, then every
+  60,000 — and every score path checks it (a take with its chain multiplier,
+  the pickup's 100, the stage clear's 500, the rescue's 1000), so a payout
+  across two rungs buys both lives; the while loop means no chain can skip a
+  rung. Our board is a shared co-op score, so the award lands on every seat
+  still in the run — a spent seat is out and the second wind / continue refill
+  its bank anyway. The ladder rings its own voice (`life` sfx, a rising chirp
+  above the pickup chime) and the rung rides `stateHash` — the award is sim
+  truth, and the DEV strip reads the next 1UP threshold. Pinned by
+  ddragoncheck: the first rung, the crossing take buying the life and the
+  voice, the rung paying once, the two-rung catch-up, the hash bit, and the
+  out seat's spent bank staying spent.
+- **CLOSED by #8994 — the dragons are no longer immune to their own powder**:
+  the cabinet's dynamite blast took health from anyone caught in it, the
+  thrower included. It ships: the blast rides the same radius law for seats as
+  for men (34×16, the depth law holding), pays the same `CFG.dynamite.dmg`,
+  and every seat inside goes through `hitSeat`'s own meter law — the i-frame
+  and down/dying gates stay the gate, a slice is a slice, and an empty meter
+  (or the blast's full 6 against a full 5) costs the bank exactly as any other
+  empty gauge does. The thrower is not exempt: heaving powder at your own feet
+  is costly there and costly here now — the missing rule is back, not a mercy.
+  Pinned by ddragoncheck: the slice (meter primed above the dmg — hp down, no
+  life lost), the men still falling with them, the life toll on a full meter,
+  the down/flickering gates, and the radius the seat can stand outside of.
 - **OPEN — a gauge hit buys no breathing room** (scout #7294 round 2, slot a,
   played the shipped #8969 cabinet on real keys): `hitSeat` spends a unit and
   returns — no knockdown, no mercy ticks, the seat is still standing and
@@ -941,8 +971,9 @@ of nightly 44762398189).
   beat-em-up's own law, the stick's heavier cousin), and the swing splinters
   wood like any swing. The **DYNAMITE** is thrown on the knife's delivery beat
   and walks the lane on a 90-tick fuse — contact with man or wood, the stage
-  edge, or the fuse's end: it blows, and the blast owns its radius (34×16, men
-  only — the dragons know where their own powder lands). The **ROCK** rolls
+  edge, or the fuse's end: it blows, and the blast owns its radius (34×16 —
+  men AND seats: the dragons know where their own powder lands, #8994 gap 3;
+  the thrower included, on `hitSeat`'s own meter law). The **ROCK** rolls
   flat and fast (the roll law, single-hit, spent at its first man — "barrels
   and rocks roll"). The **CARTON** arcs and hops (the bounce law, two hops
   where a crate takes three, bite 2 — "crates bounce", the crate's light

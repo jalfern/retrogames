@@ -772,6 +772,70 @@ export const WATERFRONT_LIGHTS = [
     ...SOUTH_SHOP_X.map((x, i) => ({ x, z: -0.1, dir: 1, accent: i === 3 ? 0 : -1 })),
 ]
 
+// ── #8351 gap 2 — THE NORTH WALL'S BASE: crates against the face, a light line ──
+// The north quay's long boundary wall — the roof butte's crisp 6 m south face
+// (x 60..76 at z = -18, the coping steel riding its crest) — is a bare
+// concrete face at every distance: no dressing, no light, no grade break, and
+// in a north-facing chase view it owns the left half of the frame. The fifth
+// sheet's waterfront carries clutter and shopfront light along its walls, so
+// the wall now wears its own base: crates and barrels seated against the face
+// on the flat court apron (the CANAL_KIT's own kit language — same woods and
+// barrel hues), and a low shopfront-light line at the foot (the gap 1 idiom:
+// steel plinth, sodium face, additive pool, one sign accent) spilling onto the
+// apron the rider crosses. The canal flight keeps its law: the kicker's ramp
+// and the trench it launches (x 64..80 over z -8..2) plus a half-metre margin
+// stay clean — the wall's base is ten metres north of any flight, so the run
+// dresses the whole face while the flight's own footprint flies empty; the
+// #8351 wall law in grindcheck pins the band, the flat floor and that
+// footprint. Pure data: explicit anchors, zero randomness, Node-safe like the
+// rest of this file; the sim never imports it, so nothing here can touch a rule.
+const WALL_CRATE_X = [60.6, 63.4, 66.2, 69.0, 71.8, 74.6]
+const WALL_LIGHT_X = [61.8, 67.4, 73.0]
+export const WALL_BASE_KIT = [
+    ...WALL_CRATE_X.map((x, i) => ({
+        kind: ['crate', 'barrel', 'crate'][i % 3],
+        x,
+        z: -17.55 - fr(i, 181) * 0.25,
+        ry: (fr(i, 182) - 0.5) * 0.7,
+        s: 0.9 + fr(i, 183) * 0.25,
+        hue: Math.floor(fr(i, 184) * 3) % 3,
+    })),
+    ...WALL_LIGHT_X.map((x, i) => ({ kind: 'light', x, z: -17.1, dir: 1, accent: i === 1 ? 2 : -1 })),
+]
+
+// ── #8351 gap 3 — THE EAST CLUSTERS' NEAR FIELD: single crates and barrels ────
+// The five east clusters (x 81..101) leave bare-slab gaps between their anchors
+// at chase distance — the west pair reads fine, but the east run's near field
+// is a color: the 2026-12-19 survey measured the slab bare between x 88 and 96
+// and again past 97 on both strips. A working port's quay is never empty
+// between its work clusters, so single crates and barrels seat in the gaps on
+// both quay strips — the CANAL_KIT's own kit language, same woods and barrel
+// hues — at explicit anchors the survey's gaps name, one hash for the
+// turn/scale/hue, zero randomness. The canal flight keeps its law: x 64..80
+// carries no dressing — the district's own gap must fly clean. Pure data:
+// explicit anchors, zero randomness, Node-safe like the rest of this file; the
+// sim never imports it, so nothing here can touch a rule.
+const EAST_FILL_NORTH_X = [82.0, 83.8, 88.6, 93.4, 96.8, 98.6, 100.0]
+const EAST_FILL_SOUTH_X = [88.8, 98.0, 99.5, 101.0]
+export const QUAY_EAST_FILL = [
+    ...EAST_FILL_NORTH_X.map((x, i) => ({
+        kind: ['crate', 'barrel', 'crate'][i % 3],
+        x,
+        z: -4.55 - fr(i, 191) * 0.45,
+        ry: (fr(i, 192) - 0.5) * 0.7,
+        s: 0.9 + fr(i, 193) * 0.25,
+        hue: Math.floor(fr(i, 194) * 3) % 3,
+    })),
+    ...EAST_FILL_SOUTH_X.map((x, i) => ({
+        kind: ['barrel', 'crate', 'crate'][i % 3],
+        x,
+        z: 0.45 + fr(i + 20, 195) * 0.45,
+        ry: (fr(i + 20, 196) - 0.5) * 0.7,
+        s: 0.9 + fr(i + 20, 197) * 0.25,
+        hue: Math.floor(fr(i + 20, 198) * 3) % 3,
+    })),
+]
+
 // ── #8476 item 4 — THE QUARRY KIT: the pit gets objects, not just light ──────
 // The quarry wore one grade and nothing else: the amber pour and the golden-
 // hour fog carried the whole climate, and the apron between the rim and the
@@ -1142,3 +1206,35 @@ export const COMMONS_KIT = COMMONS_ANCHORS.map((a, i) => ({
 }))
 
 
+
+// ── #9001 — the camera's prop keep-off: the dressing props become solid bodies ──
+// camrig.js's sight-line walk treats them the way L4 treats the rails: a prop
+// column on the skater→ideal line stops the camera before it, so the post never
+// stands between the lens and the skater mid-roll. Single source: the SAME kit
+// placements art.js renders (STREETLINE_KIT's palms/lamps/bins/planters/shelter,
+// #8948/#8972; LOT_KIT's site props, #8955). Footprints and tops cite the kit's
+// own drawn dimensions (art.js: bin r0.34 h0.92, lamp_post 3.2 m, bench 1.5 m
+// seat, …); the ground is the park's own truth (parkHeight at the prop's x,z —
+// this module already imports it), so a prop on a slope stands on its column.
+const PROP_FOOTPRINT = {
+    palm: 0.35, tree: 0.35, oak: 0.35, pine: 0.3, lamp: 0.14, bin: 0.34,
+    planter: 0.6, flower: 0.5, stop: 1.0, shelter: 1.0, verge: 0.8, barrier: 0.5,
+    bench: 0.55, hydrant: 0.18, sign: 0.16, signpost: 0.16, gravel: 0.9,
+}
+const PROP_TOP = {
+    palm: 7.0, tree: 6.0, oak: 6.5, pine: 5.5, lamp: 3.2, bin: 0.92,
+    planter: 0.65, flower: 0.5, stop: 2.6, shelter: 2.6, verge: 0.4, barrier: 1.0,
+    bench: 0.5, hydrant: 0.6, sign: 2.2, signpost: 2.6, gravel: 0.5,
+}
+export const CAM_PROP_SLACK = 0.35  // lens near plane 0.1 + bail-shake budget 0.25 — the same derivation CAM_RAIL_R carries
+export const PROP_COLLIDERS = [
+    ...STREETLINE_KIT, ...LOT_KIT,
+].map((k) => {
+    const s = k.s || 1
+    const y0 = parkHeight(k.x, k.z)
+    return {
+        x: k.x, z: k.z, kind: k.kind,
+        y0, y1: y0 + (PROP_TOP[k.kind] || 1.5) * s,
+        r: (PROP_FOOTPRINT[k.kind] || 0.3) * s + CAM_PROP_SLACK,
+    }
+})

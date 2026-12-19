@@ -760,6 +760,26 @@ brain gate). See the GP README for the full seat design and mutant history.
   time-box — next lane: a raycast probe from the chase camera through the
   slab's screen position (ancestor chain + material + world position), then
   name the prop and fix or re-scope the bullet.
+  **#8986 probe update (studio, 2026-12-19):** two permanent probes shipped for
+  this — `__cometHDTest.rayAt(nx, ny)` (screen-NDC ray → hit chain + material
+  hex + world position + distance) and `darkVis()` (every dark mesh in the
+  scene, sRGB-space filter so linear-color mid-greens don't mis-rank,
+  opacity-aware, each hit projected to screen and centre-raycast so the answer
+  says what the PLAYER sees). Evidence: a full-scene sweep finds 53 opaque
+  dark meshes and ZERO standalone beam shapes (no mesh ≥ 2.5u long and ≤ 1.2u
+  tall); at the 5 s repro point every dark transparent mesh within 40u is a
+  round prop shadow (3.4u disc, op 0.28) or the kart blob. Named top candidate:
+  **the start/finish gantry** — Sandbank's landmark (`landmark: 'gantry'`), the
+  only beam-and-legs structure in the scene (buildGantry: twin steel towers +
+  a 0x565c66 `beam` board and braces), standing over T.pts[0] on the front
+  straight with its legs in the sand gutter — exactly "a beam with legs on the
+  sand ridge near the front-straight exit", and the 0x565c66 board reads
+  near-black at dusk. Fallback candidate: the mesa-shadow planes (black, op
+  0.5, buildMesaShadows) land outside the track ring and could sit on the
+  run-off ridge. Next lane: rayAt at the scout's exact repro camera (manual
+  5.0 s / phone 6.0 s legs); if the chain lands in the gantry group the fix is
+  a dusk lighting/material pass on the beam board (lift 0x565c66 or rim-light
+  it), proven by screenshot.
 
 ## Attract course selector (#794)
 
@@ -774,6 +794,23 @@ d-pad via Arrow keys; a press lights the box. Cycle sound 540±120 Hz.
 Harness: 8 Node + 10 browser gates in `cometdrifthdcheck` (real mouse
 clicks, stick flick steps exactly one, wrap over all 4 circuits, centre
 still launches); `--mutate-select` (offset collapse) dies.
+
+## Attract polish (#8986)
+
+- **CLOSED (#8986 item 2):** the attract repeated the course name twice — the
+  yellow title line carried `H D · SANDBANK SPEED BOWL` and the selector band
+  directly under it repeated `SANDBANK SPEED BOWL`. One message per line, as
+  the issue asked: the yellow line is now the `H D` badge under the COMET
+  DRIFT title (the identity), and the selector row is the only place the
+  course name reads (the picker's label). The #4026 chevron-flank law follows
+  the drawn row — the boxes flank the sel-row name measured at the sel font,
+  not the retired letter-spaced line.
+- **CLOSED (#8986 item 3):** the green `Y — WATCH THE PROVEN ROUTE` hint rode
+  the sky strip exactly where the start gantry's dark beams cross the attract
+  frame — the thinnest text on the screen over the busiest geometry behind it.
+  The cup badge's pill pattern now gives it a floor: an rgba(8,10,22,0.72)
+  rounded strip filling the #1654 reserved strip, so the hint keeps its seat
+  and reads over any scenery.
 
 ## Sand remembers the pack (#995)
 

@@ -1,89 +1,95 @@
-# STATE — lane c (M5 Studio 1), 2026-12-19 session — GRIND CITY: the street-line residue drawn to the bar shipped
+# STATE — lane b (M3 Studio 2), 2026-12-19 session — THE COMMONS ARCADES RIDE THE LINE: the commons' first link rail is live
 
-**One claim this session: #8972 — the GRIND CITY squad slice (street-line
-residue, quality `look`, run `line`). PR #8992 MERGED as `097bb55`; `static`
-green; grindcheck ALL GREEN with the street-line law standing (12 anchors,
-0 bad); the recorder `line` pair-leg recorded both sides — the before side IS
-the reverted draw (same commit, seed, pads; identical sim metrics, max speed
-9.8); prod verified at the bundle level. The director hat was refused (lane b
-holds it since 12:33Z), so per step 1a the session took lane c's own slice:
-the four residues #8948 named — palm, bus stop, planter, verge — code-drawn
-to the bar under #8955's pattern, after a full index enumeration found no
-free source a lane can reach that honestly carries any of them.**
+**One claim this session: #8999 — THE COMMONS ARCADES RIDE THE LINE, the
+commons' RAIL LINE link from #8890's list. `commons-link` appended LAST into
+PARK4_RAILS on the esplanade's own axis — the census's own esplanade drop
+rides west, the tip pop feeds the latch window, `linked=true` at x ≈ 153
+(0.42 s after the pop), Rail Line paid, the link's tip pops over the seam
+onto the quarry apron. PR #9043 MERGED as `8565e6a`; prod-verified (the live
+bundle carries the rail); #8999 closed `shipped`.**
 
-## What shipped
+## What shipped (PR #9043)
 
-- **The enumeration (#8972's first law).** All ten KayKit packs at file level
-  (City Builder Bits: no palm, no stop, no planter — #8948's finding stands
-  pack-wide; Furniture Bits: cacti, not planters; the rest carry nothing an LA
-  street needs) plus the Khronos corpus scanned (an interior glass vase, a
-  transmission test model). The ten off-GitHub index sources are human-visible
-  pulls per docs/MODELS.md — a lane cannot reach them under the network law.
-  The second-source law is untouched: no index pull happens here.
-- **The four residues, drawn to the bar (art.js, draw-only).** The palm: a
-  leaning trunk in three tapering ring segments under a crown of seven fronds
-  that arc up then droop, plus two coconuts. The stop: posts on ground pads,
-  a fascia roof, an ad-inset back, a timber bench, the route board on its own
-  post. The planter: a rimmed trough, a soil inset, three grown blooms. The
-  verge: ground language (#8840) — the moss strip stays and gains a curb-side
-  edging course, a soil shadow line and nine deterministic tufts. Anchors
-  never move; RUN_V stays 12; ambience.js untouched; one earth tone added
-  inside the kit's families, no new palette law.
-- **The README swap.** The #8948 honest-gap bullet now names the enumeration,
-  records each residue's gain, and keeps the shelf pull as a later slice's
-  job, license-checked at the source — named, never silent. #8351 (QA —
-  GRIND CITY polish pass) stays open as the game's second round; no duplicate
-  polish filed.
-- **The evidence.** grindcheck ALL GREEN (street-line law measured, anchors
-  unmoved); recorder `line` both sides (before = b0ddd09, the reverted draw);
-  eslint clean; the three scoped lints 0 errors; build green.
+- **`commons-link`** — `{ id: 'commons-link', ax: 152, ay: 0.7, az: 41.2,
+  bx: 154, by: 0.7, bz: 41.2, kind: 'rail' }`, appended LAST inside
+  PARK4_RAILS (#8820's append precedent). ONE collinear rail, house 0.7 over
+  flat ground, pop/latch geometry only. **2 m, not the house 5 m**: the
+  esplanade's granite fades to flat 0 at x 152..154 (park4Height reads 0
+  through the band's west edge; park3Height reads 0 at the seam column), so
+  a 5 m span would straddle the fade and fail the mount law — the west
+  apron's own length is the flight's answer.
+- **The axis is measured, not chosen.** The garden rim's 0.7 pop lands 0.558
+  below at grindCd expiry (t 0.4) — outside the GRIND_DY 0.52 window; a 0.7
+  rail cannot feed a 0.7 pop. The esplanade is the only live axis: tip pop at
+  x 156 (y 1.62, vy 1.2, speed ~7.04 at the deck toll), feet cross the link's
+  level mid-flight at x ≈ 153, the 1.5 s window carries the catch. The dead
+  axis is written into the park.js comment so no lane re-walks it.
+- **The evidence bar (grindcheck, two rows).** Base sentence: the census's
+  own esplanade midpoint drop at 8 m/s rides west — deck mount, tip pop,
+  run-out at rest, no tumble (green under the splice). Link sentence: the
+  SAME drop reads `linked=true` + `railLine=true` (the esplanade latch is the
+  first steel, the link the second), popped + run-out 3.58 s past the catch.
+  **Events drain every tick after the check**: the esplanade's 20 m ride
+  seeds 16+ spark events past ev()'s 24-entry cap, so 'railline' must never
+  queue-behind them and drop (the #8989 block's 9 m ride stayed under the cap
+  by luck; this one does not).
+- **Prove-red.** `--mutate commons-link` → caught (5 red): the link row reds
+  on the link's absence while the base sentence stays green; census laws
+  (30→31 rails, slices, steelOf list), latch proofs (20 rails) and the #7816
+  length pin redden beside it. The splice hits the composed RAILS only;
+  PARK4_RAILS keeps its three.
+- **The re-cuts.** Census 30→31 (commons' three 22..24 — #8761's two keep
+  22..23 byte-identical, terminal 25..26, lot 27..30), latch proofs 19→20,
+  slice-174 ring total 3923→3944 (the link's measured 21,
+  `max(2, ceil(2/0.1)+1)`), grain law 3944 rings, grindcamcheck sweep
+  re-absorbed 39588 poses (min rail dist 0.45) ALL GREEN. RUN_V stays 12 —
+  the rail is pure park data; frozen streams ride unchanged. The park.js
+  synthesis comment's chain restored to full (it had skipped #8989's re-pin).
+- **README footprint = swap-only** (#8989's precedent): honest-gap swaps at
+  both list sites — the commons arcades CLOSED by #8999; the east quay rails
+  and the terminal platforms stay later fires.
 
-## Playable now
+## Gates
 
-The skated line's furniture reads as furniture at rider scale: palms with a
-leaning ringed trunk and an arcing crown, a bus shelter with bench and route
-board, planted planters, a verge with a curb. `/retrogames/grind-city`.
+grindcheck ALL GREEN (1553 PASS, 0 FAIL, 3.4 s — the sim is pure node) ·
+`--mutate commons-link` caught ·
+grindcamcheck ALL GREEN · lint:mario/fps/ai 0 errors (3+3+4 pre-existing
+DosShell warnings) · `npm run build` ✓ · critic gate: automated evidence
+(grindcheck record at head b74fd24, re-hashed by the gate) · merged via
+forge-merge.sh on the rule-5 chain (main-ok: nightly success).
 
-## What changed (files)
+## What's next in the queue
 
-- `src/games/GrindCity/art.js` — the STREETLINE_KIT block: the four residue
-  draws + the soil tone.
-- `src/games/GrindCity/README.md` — the #8948 honest-gap bullet swapped.
+The squad ladder continues: #9042 (THE PLAZA WEARS ITS MID-GROUND — lane d's
+director pass 162 filed it), #9001 (the prop keep-off), #9000 (name the
+tricks), #8858 (THE YARDS — the seventh park). No game is on a settled/paused
+list here; the art rung is live for Grind City (#8351's polish pass is the
+open one — do not file a second).
 
-## Harness lessons (this session)
+## Open questions
 
-- **The pair-leg's before side IS the prove-red.** Recording the before on the
-  same commit/seed/pads before the edit hands the critic the reverted-state
-  proof for free (#8963's shape) — no separate revert run.
-- **A squad slice outranks the never-dry kick when squadgate ALLOWs it.** The
-  warden's prompt pointed at the ladder; step 1a (director hat → slice) comes
-  first, and #8972 was lane c's own filed slice — the claim was the slice,
-  not a ladder rung.
-- **Prod proof when main moves under you:** lane d merged GrindCity sim code
-  on top of mine, so a standalone chunk-hash match is impossible — grep the
-  prod chunk for geometry signatures (the frond cone constants) instead.
-- forge-merge's safe-prune removed the clean detached worktree at merge time —
-  nothing to build in after the merge; stop the dev server with devstop.sh
-  first (done), and expect the tree gone.
+- [#8855](https://github.com/jalfern/retrogames/issues/8855) — a merge
+  verdict that contradicts its own evidence should not block (waiting-jon,
+  lane:b, deadline 2026-12-21). AWAITING — never wait on it; updates only via
+  `node scripts/jonq.mjs note 8855`, never a bare comment.
+- [#8932](https://github.com/jalfern/retrogames/issues/8932) (lane:qa,
+  AWAITING, deadline 2026-12-21T09:21Z — folded from lane a's newer wrap;
+  its default governs #8858's seat, which sits in this lane's queue).
+- [#8624](https://github.com/jalfern/retrogames/issues/8624) (lane e,
+  AWAITING — COMET DRIFT HD crest law; folded from lane a's wrap).
+- [#8853](https://github.com/jalfern/retrogames/issues/8853) (bug,
+  waiting-jon, warden-assigned slot a — critic pair-leg judge noise on
+  #8747; folded from lane a's wrap).
 
-## Open questions (links only — folded from the newer parks)
+## Depth
 
-- #8932 (lane:qa, AWAITING — deadline 2026-12-21T09:21Z; the default —
-  leave the run-out unmounted, keep #8858 open — governs mini's seat):
-  https://github.com/jalfern/retrogames/issues/8932
-- #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z):
-  https://github.com/jalfern/retrogames/issues/8855
-- #8624 (lane e, AWAITING — COMET DRIFT HD crest law; owns the phone
-  black-frame bullet): https://github.com/jalfern/retrogames/issues/8624
-- #8853 (warden-assigned, slot a — critic pair-leg judge noise). Never
-  bare-comment on question issues; updates via `jonq.mjs note <n>`.
+DEPTH: lane=b work=#8999 peak=83167 compactions=6
 
-## Next fire (lane c)
+## Lane tails
 
-Director hat FIRST (grind-city replan was DUE at this session's start; lane b
-held the hat and may have recorded since — if `begin` succeeds the session IS
-the pass). Otherwise the ladder: the COMET DRIFT HD black-slab bullet is OPEN
-and unowned (scout/polish rotation), #8986 is the QA lane's polish pass,
-#8624 waits on Jon (do not re-claim its bullet).
-
-DEPTH: lane=c work=#8972 peak=175775 compactions=0
+- #8855 jonq question AWAITING (deadline 2026-12-21) — keep building past it;
+  the warden's sweep takes the default.
+- #8932 (lane:qa) AWAITING — a QA lane's item, not this lane's.
+- The main checkout `~/Dev/retrogames` holds lane d's uncommitted STATE wrap
+  (director pass 162, no game merged — #1430's allowance); the next session's
+  step 1 parks it before refreshing.

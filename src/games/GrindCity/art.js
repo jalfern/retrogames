@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -4418,7 +4418,9 @@ export function buildCity(scene) {
         const crateMat = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.95 })
         const barrelHues = [0x7a4a32, 0x3f5a66, 0x6a6a3a].map((h) =>
             new THREE.MeshStandardMaterial({ color: h, roughness: 0.75 }))
-        CANAL_KIT.forEach((k) => {
+        // #8351 gap 3 — the east fill rides the same seat: single crates and
+        // barrels in the clusters' near-field gaps, the kit's own woods/hues.
+        for (const k of [...CANAL_KIT, ...QUAY_EAST_FILL]) {
             const grp = new THREE.Group()
             grp.position.set(k.x, parkHeight(k.x, k.z), k.z)
             grp.rotation.y = k.ry
@@ -4457,7 +4459,7 @@ export function buildCity(scene) {
             // and moorings cast and catch, so the dressed edge reads placed.
             grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
-        })
+        }
     }
     // ── #8351 — the quay dressing: work clusters + the light line ────────────
     // The fifth sheet's waterfront is dressed, not empty: pallet stacks, rope
@@ -4575,6 +4577,66 @@ export function buildCity(scene) {
             pool.scale.set(3.2, 2.4, 1)
             pool.position.set(l.x, base + 0.04, l.z + l.dir * 1.3)
             g.add(pool)
+        })
+        // #8351 gap 2 — the north wall's base: crates and barrels seated
+        // against the roof butte's crisp south face in the quay block's own
+        // kit language (the same crate wood and barrel hues), and the gap 1
+        // light idiom at the foot — steel plinth, sodium face, additive pool
+        // spilling onto the court apron — so the bare concrete face wears
+        // clutter and light at chase distance like the sheet's waterfront.
+        // Static furniture only; the sim never sees it (ambience.js is data,
+        // not law).
+        const wallCrateMat = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.95 })
+        const wallBarrelHues = [0x7a4a32, 0x3f5a66, 0x6a6a3a].map((h) =>
+            new THREE.MeshStandardMaterial({ color: h, roughness: 0.75 }))
+        WALL_BASE_KIT.forEach((k) => {
+            const grp = new THREE.Group()
+            const base = parkHeight(k.x, k.z)
+            grp.position.set(k.x, base, k.z)
+            if (k.kind === 'light') {
+                const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.5, 0.3), steelMat)
+                plinth.position.y = 0.25
+                const face = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.2, 0.05), shopFaceMat)
+                face.position.set(0, 0.3, k.dir * 0.17)
+                grp.add(plinth, face)
+                if (k.accent >= 0) {
+                    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.24, 0.05), hueMats[k.accent])
+                    sign.position.set(0, 0.62, k.dir * 0.1)
+                    grp.add(sign)
+                }
+                grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+                g.add(grp)
+                // the pool: flat, additive, spilling onto the apron the
+                // fixture faces — light, not furniture, so it never casts
+                const pool = new THREE.Mesh(poolGeo, poolMat)
+                pool.rotation.x = -Math.PI / 2
+                pool.scale.set(3.2, 2.4, 1)
+                pool.position.set(k.x, base + 0.04, k.z + k.dir * 1.3)
+                g.add(pool)
+                return
+            }
+            grp.rotation.y = k.ry
+            grp.scale.setScalar(k.s)
+            if (k.kind === 'crate') {
+                const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), wallCrateMat)
+                c1.position.y = 0.43
+                grp.add(c1)
+                if (k.hue === 0) {
+                    const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), wallCrateMat)
+                    c2.position.set(0.12, 1.15, -0.08)
+                    c2.rotation.y = 0.4
+                    grp.add(c2)
+                }
+            } else {
+                const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.95, 10), wallBarrelHues[k.hue])
+                b.position.y = 0.48
+                const rim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 6, 12), steelMat)
+                rim.position.y = 0.7
+                rim.rotation.x = Math.PI / 2
+                grp.add(b, rim)
+            }
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+            g.add(grp)
         })
     }
     // ── #8476 item 4 — the quarry kit: excavators, trucks, the mast, the

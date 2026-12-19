@@ -17,7 +17,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS, push, rankLabel, ROSTER } from './sim.js'
-import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest } from './progress.js'
+import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor } from './progress.js'
 import { decide } from './planner.js'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { seatIds, encodeState, decodeState, applyGhost, computeStandings, pruneGhosts } from './net.js'
@@ -55,6 +55,8 @@ const SSXGame = () => {
     // #8002 item 4 stage 2 — the unlock ladder's owned set: the starters on
     // a fresh device, earned riders persisting across sessions (progress.js).
     const [unlocked, setUnlocked] = useState(loadUnlocks)
+    // #9002 scout: the career book — rank + medal tally the select card wears.
+    const [career, setCareer] = useState(loadCareer)
     const unlockedRef = useRef(unlocked)
     const refuseRef = useRef(null) // the locked-card refusal blip (assigned in the effect)
     const pendingModeRef = useRef('race')
@@ -912,9 +914,11 @@ const SSXGame = () => {
                 // #8002 item 4 stage 2 — the earned-rider law reads the run's
                 // book: the tournament's own place (g.place — the final
                 // standings' rank, not the best-heat place the sheet shows),
-                // a cleared house. Warmup and freeride bank nothing, so they
-                // open no gate; the grants persist and the sheet names them.
-                const fresh = qualifies({ mode: g.mode, end: g.end, place: g.place })
+                // a cleared house, and ( #9024) the house's banked score for
+                // the silver/gold medal-tier gates. Warmup and freeride bank
+                // nothing, so they open no gate; the grants persist and the
+                // sheet names them.
+                const fresh = qualifies({ mode: g.mode, end: g.end, place: g.place, score: p.score })
                     .filter((i) => !unlockedRef.current.includes(i))
                 if (fresh.length) {
                     const next = [...unlockedRef.current, ...fresh]
@@ -933,6 +937,18 @@ const SSXGame = () => {
                     rideBest = beatBest(prevBest, { score: p.score, tricks: p.tricksLanded, t: p.finishT })
                     rideNewBest = !!rideBest && rideBest !== prevBest
                     if (rideNewBest) saveFreerideBest(rideBest)
+                }
+                // #9002 scout: the career's reward loop — the run's medal and
+                // XP bank once, the way the original's World Circuit paid per
+                // set. Warmup and freeride bank nothing (medalFor/xpFor read
+                // null/0 for them, so nothing writes).
+                const medal = medalFor({ mode: g.mode, end: g.end, place: g.place, score: p.score })
+                const xp = xpFor({ mode: g.mode, end: g.end, place: g.place, score: p.score })
+                let careerNext = null
+                if (medal || xp > 0) {
+                    careerNext = bankCareer(loadCareer(), { medal, xp })
+                    saveCareer(careerNext)
+                    setCareer(careerNext)
                 }
                 setResult({
                     mode: g.mode,
@@ -953,6 +969,9 @@ const SSXGame = () => {
                     // #8650: dense per-heat books (null = a heat the player
                     // never crossed) so the sheet can render a dash per DNF.
                     heatTimes: Array.from({ length: HEATS }, (_, i) => g.heatTimes?.[i] ?? null),
+                    // #9002 scout: the career's pay — medal, XP and the book
+                    // the run grew (null for a ride that banks nothing).
+                    medal, xp, career: careerNext,
                 })
                 overAt = performance.now()
                 setMode('over')
@@ -1528,7 +1547,7 @@ const SSXGame = () => {
             unlockedRef.current = ids
             setUnlocked(ids)
             saveUnlocks(ids)
-            return on ? 'DEV lever: all six seats ride' : 'DEV lever: back to the three starters'
+            return on ? `DEV lever: all ${ROSTER.length} seats ride` : 'DEV lever: back to the three starters'
         }
 
         let dragId = null
@@ -2216,14 +2235,15 @@ const SSXGame = () => {
 
             {screen === 'select' && (
                 /* #8002 item 4 — the character select. The original opened on a
-                   rider pick: six riders, three classes, each with its own
-                   statistics. The cards reuse the HUD tile language (black
-                   glass, cyan border, mono type) and the stat bars read the
-                   roster's real multipliers. Desktop browses with ← → and
-                   rides with Space/Enter (Esc backs out); a phone taps a card
-                   once — tap IS browse + ride. The picked card rides every
-                   start of the session; seat 0's neutral all-rounder is the
-                   default, so the unpicked flow is untouched. */
+                   rider pick: eight riders (#9024 — the cabinet wore eight),
+                   three classes, each with its own statistics. The cards reuse
+                   the HUD tile language (black glass, cyan border, mono type)
+                   and the stat bars read the roster's real multipliers.
+                   Desktop browses with ← → and rides with Space/Enter (Esc
+                   backs out); a phone taps a card once — tap IS browse +
+                   ride. The picked card rides every start of the session;
+                   seat 0's neutral all-rounder is the default, so the
+                   unpicked flow is untouched. */
                 <div data-screen="select" className="absolute inset-0 z-20 pointer-events-auto bg-black/70 flex flex-col items-center justify-center gap-2 px-3 font-mono">
                     {/* #8639 scout (slot a): the select is a one-way door on a
                         phone — the card tap IS browse + ride (#8046), so the
@@ -2244,21 +2264,29 @@ const SSXGame = () => {
                     <div className="text-[10px] tracking-[0.4em] text-cyan-300/80">CHARACTER SELECT</div>
                     <div className="text-2xl font-black tracking-widest text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{ROSTER[selIdx].name}</div>
                     <div className="text-[10px] tracking-[0.3em] text-cyan-200/70">{ROSTER[selIdx].klass}</div>
+                    {/* #9002 scout: the career line — the rank the XP walked and
+                        the medal tally, so the select wears what the mountain
+                        keeps (the original's select showed the rider's standing). */}
+                    <div data-career-line="1" className="text-[10px] tracking-[0.25em] text-cyan-200/80">
+                        RANK {rankFor(career.xp)} · GOLD {career.medals.GOLD} · SILVER {career.medals.SILVER} · BRONZE {career.medals.BRONZE}
+                    </div>
                     {/* #8002 item 4 stage 2 — the ladder on the header: a
                         locked seat names its gate, the way the select teaches
                         the earn law without a menu. */}
                     {!unlocked.includes(selIdx) && (
                         <div className="text-[10px] tracking-[0.2em] text-yellow-300" style={{ textShadow: '1px 1px 0 #000' }}>LOCKED — EARN: {ROSTER[selIdx].earn}</div>
                     )}
-                    {/* #8164 item 1 — the phone leg: six 96px cards cannot fit
-                        one 390px row, and an accidental 3+3 wrap made the
-                        locked cards taller than their neighbours so the
-                        LOCKED — EARN text crowded the stat bars. On a phone
-                        the ladder is a deliberate 3x2 grid (wider cells,
-                        equal heights, the lock row pinned to the card foot);
-                        from sm up it is the original single row, byte-for-byte
-                        the same cards. */}
-                    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:max-w-2xl mt-1">
+                    {/* #8164 item 1 — the phone leg: the cards cannot fit one
+                        390px row, and an accidental wrap made the locked cards
+                        taller than their neighbours so the LOCKED — EARN text
+                        crowded the stat bars. On a phone the ladder is a
+                        deliberate grid (wider cells, equal heights, the lock
+                        row pinned to the card foot); from sm up it is centred
+                        wrapped rows. #9024 grew the roster to eight seats, so
+                        the desktop cap holds exactly FOUR 96px cards per row
+                        (4x96 + 3x8 = 416px) — a clean 4+4 ladder instead of
+                        a 6+2 stutter; the phone grid takes 3+3+2. */}
+                    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:max-w-[26rem] mt-1">
                         {ROSTER.map((r, i) => {
                             // #8002 item 4 stage 2 — an earned seat rides dim
                             // with its gate named; browsing still cycles
@@ -2325,6 +2353,28 @@ const SSXGame = () => {
                         <div className="mb-3 bg-black/50 border border-yellow-300/70 rounded px-5 py-2 text-center animate-pulse">
                             <div className="text-[9px] tracking-[0.3em] text-yellow-200/80">NEW MOUNTAIN BEST</div>
                             <div className="text-lg font-black text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.best.score} PTS · {fmtTime(result.best.t / 60)}</div>
+                        </div>
+                    )}
+                    {/* #9002 scout: the career's pay — the medal the set earned,
+                        the XP it walked the rank, and the book the mountain
+                        keeps. The original's sheets spoke medal and rank; this
+                        one does too now. */}
+                    {result.career && (result.medal || result.xp > 0) && (
+                        <div className="mb-3 bg-black/50 border border-cyan-300/40 rounded px-5 py-2 text-center">
+                            <div className="text-[9px] tracking-[0.3em] text-cyan-200/70">CAREER — THE MOUNTAIN KEEPS SCORE</div>
+                            <div className="text-lg font-black" style={{ textShadow: '2px 2px 0 #000' }}>
+                                {result.medal && (
+                                    <span className={result.medal === 'GOLD' ? 'text-yellow-300' : result.medal === 'SILVER' ? 'text-cyan-100' : 'text-orange-300'}>
+                                        {result.medal} MEDAL
+                                    </span>
+                                )}
+                                {result.medal && result.xp > 0 && <span className="text-cyan-200/70"> · </span>}
+                                {result.xp > 0 && <span className="text-cyan-100">+{result.xp} XP</span>}
+                                {` · RANK ${rankFor(result.career.xp)}`}
+                            </div>
+                            <div className="text-[10px] text-cyan-200/60 tracking-widest mt-1">
+                                GOLD {result.career.medals.GOLD} · SILVER {result.career.medals.SILVER} · BRONZE {result.career.medals.BRONZE} · {result.career.runs} RUN{result.career.runs === 1 ? '' : 'S'} BANKED
+                            </div>
                         </div>
                     )}
                     {/* #8002 item 4 stage 2 — the earned-rider moment: the

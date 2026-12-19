@@ -644,10 +644,11 @@ goes red; restore → 257 green.
 
 The original opened on a character select: riders across classes, each with its
 own statistics. Here the six seats were only CPU pace caps. Now `ROSTER`
-(sim.js) carries six original riders in three classes of two — ALLAROUND,
-FREESTYLER, DOWNHILLER — each with three modest multipliers the sim actually
-applies: `top` (the speed ceiling, riding the existing pace law), `spin` (spin
-+ flip rate) and `tuck` (the aero push). The character select screen opens on
+(sim.js) carries the eight original riders (#9024 — the cabinet wore eight)
+in three classes — ALLAROUND, FREESTYLER, DOWNHILLER — each with three
+modest multipliers the sim actually applies: `top` (the speed ceiling,
+riding the existing pace law), `spin` (spin + flip rate) and `tuck` (the aero
+push). The character select screen opens on
 every start of the session (attract keys/taps first); desktop browses with
 ← → and rides with Space/Enter (Esc backs out), a phone taps a card once —
 tap IS browse + ride. The pick rides the player seat through every heat
@@ -673,7 +674,112 @@ takes a rider back). The result sheet names the earned rider(s). `ssxcheck`'s
 unlock section proves the table's shape, every law, and the persistence
 round-trip (prove-red: the podium law's `<= 3` broken → one red, named).
 
+**Stage 3 — the career book (#9002 scout, slot d).** The unlock ladder earns
+riders; the career book is what the mountain keeps between runs. The original's
+World Circuit paid a medal per set, XP that grew the rider, and a NEWBIE→MASTER
+rank ladder; the reward loop is the same on our books: `medalFor` (race: the
+final standing's place pays gold P1 / silver P2 / bronze P3, P4+ nothing;
+showoff: the house bank pays x1/x5/x10 bronze/silver/gold — a cleared house
+always pays at least bronze), `xpFor` (race place points x10, showoff
+score/100), `rankFor` over ten names at the `RANK_XP` marks, `bankCareer`
+(monotone — a repeat never takes a medal back). Warmup and freeride bank
+nothing, so they win nothing — the unlock ladder's own law. The book persists
+per device (`ssx.career.v1`, guarded — corrupted is a fresh career yet); the
+result sheet speaks the pay (medal · +XP · RANK · tally) and the select wears
+the standing (`data-career-line`). `ssxcheck` proves every law pure, the bank
+monotone, the round-trip, and the two render pins.
+
+**Stage 4 — the last two seats (#9024, slot e).** The cabinet wore eight; the
+select wore six. The ladder grew to the full roster with the two seats the
+house's own medal tiers open: `SILVER IN THE HOUSE` (a showoff ride banking
+5x the target — the silver the house already pays) opens NOVA (FREESTYLER,
+the spin king at 1.07), `GOLD IN THE HOUSE` (10x — gold) opens VEX
+(ALLAROUND, the balanced ace). The laws are still pure, now functions of
+`{mode, end, place, score}` exactly as the sim ends it; seats are
+APPEND-ONLY — the saved book (`ssx.riders.v1`) holds rider INDICES, so the
+first six never move and a reordering would hand a player the wrong riders.
+`RIDER_COLORS` grew with the roster (the select swatch indexes it — a hole
+would crash the screen); the select is a 4+4 desktop ladder and a 3+3+2
+phone grid. `ssxcheck` +5 gates (511/511): the eight-seat table, one color
+per seat, the last two seats riding, both tier laws at the boundary (one
+point below silver opens nothing new), and the medal-tier alignment
+(#9002 ↔ #9024 — the gates are the medals the house pays).
+
 ## Honest gaps (filed as the polish pass)
+
+### Scout (forge slot d, 2026-12-19) — played: attract (live scene, the
+1 RACE / 2 SHOWOFF / 3 FREERIDE chips), the character select (six cards, the
+locked EARN lines, Esc-back to attract), the warmup slope on real keys (92
+tricks · 120,542 pts · 2 hazard crashes, meter pegged 100, chain cap 3, P1 —
+then the WARMUP COMPLETE sheet and the instructor card), tournament heat 1
+against the field (place P3→P6 as the pack passed; hazard crashes named rock /
+tree / crevasse; the bail law proven — a mid-rotation landing is a bail), the
+trick naming live ("OVER!! INDY AIR +1488"), the 390×844 phone leg (tap-to-
+start, the card tap rides — mode=race phase=run — and the select's career
+line), and the ONLINE lobby probe (?net=host: HOST A RACE, a room code to
+copy, cap 4, the CPU seats and the share-code line — no title chip by design)
+— zero page errors on every leg. Four player-visible
+bullets; the top one closed and shipped the same session:
+
+- **CLOSED (#9002, forge slot d 2026-12-19): the career had no reward loop.**
+  The original's World Circuit was the mode players spent most of their time
+  in (SSX (2000), EA Canada): a three-heat set paid a MEDAL (gold P1 / silver
+  P2 / bronze P3), medals paid EXPERIENCE that grew the rider's stats, and the
+  experience walked a rank ladder from NEWBIE to MASTER — Showoff medals scaled
+  off the course targets. Here every run ended at zero but the three earned
+  riders: no medal language on any sheet, nothing that grew between runs, no
+  standing to read. The fix is the same loop on our books, pure and guarded
+  like the rest of progress.js: `medalFor` (race: the tournament place pays
+  gold/silver/bronze, P4+ pays nothing; showoff: the house bank pays x1 bronze
+  / x5 silver / x10 gold — a cleared house always pays at least bronze),
+  `xpFor` (race place points x10 — the 10/7/5/3/2/1 table rule 6 already pays;
+  showoff score/100), `rankFor` over the original's ten names (NEWBIE→MASTER
+  at the RANK_XP marks), `bankCareer` (a repeat never takes a medal back). The
+  result sheet speaks the pay — "GOLD MEDAL · +100 XP · RANK SENSEI" plus the
+  gold/silver/bronze tally and runs banked — and the select wears the standing
+  (`data-career-line`). Warmup and freeride bank nothing, so they win nothing —
+  the same law the unlock ladder lives by. The book persists per device
+  (`ssx.career.v1`, guarded — a corrupted book is a fresh career yet). Proven
+  in the browser the same session: a SHOWOFF ride banked 39,772 pts and the
+  sheet paid BRONZE MEDAL · +398 XP · RANK SENSEI over the tally line; a seeded
+  book reloaded as RANK VETERAN · GOLD 1 · SILVER 2 · BRONZE 3 on the select,
+  and a corrupted book fell back to a fresh career.
+  `ssxcheck` +18 gates (506/506): every law pure, the bank monotone, the
+  persistence round-trip, and the two render pins (the sheet speaks the pay,
+  the select wears the standing).
+- **No local two-player — the original's split-screen is online-only here.**
+  SSX (2000) ran two players split-screen on one couch; this rebuild has the
+  online lobby (?net=host / ?net=join&room=CODE) but no desktop 2P option — the
+  mode chips are RACE / SHOWOFF / FREERIDE and the field is always CPU. Per
+  the lane's multiplayer law (CPU default, two players a desktop keyboard
+  option), a local second seat is the missing half.
+- **No secret venues.** The original hid two special courses — Pipe Dream
+  (Showoff-only) and Untracked (freeride-only) — behind play. Here all six
+  mountains ride in all three modes and no venue is earned or hidden; the
+  rotation is the whole mountain.
+- **CLOSED (#9024, forge slot e 2026-12-19): the roster was six where the
+  cabinet wore eight.** The original's select offered eight riders (four at
+  the start, four earned with World Circuit gold); this select earned six
+  (JEFF/RIFF/TYRONE ride, MAC/SIG/KAELI by the books). The light build
+  shipped exactly as the bullet scoped it — ROSTER +2 (NOVA, VEX),
+  RIDER_COLORS +2, the unlock LAWS +2 — with the last two seats gated on the
+  house's own medal tiers: a silver house (5x the target) opens NOVA, a gold
+  house (10x) opens VEX, so the medals #9002 taught the house to pay now open
+  riders too. Seats are append-only: the saved unlock book holds indices, so
+  the first six never move. The select is a 4+4 desktop ladder / 3+3+2 phone
+  grid. ssxcheck +5 gates (511/511). See "The rider select" Stage 4 above.
+
+Ruled out by play, not filed: the heat-1 crash loop (12 crashes by s=184) was
+the scout driver's own key-release bug — the flip key was never released, so
+the bot bailed every airtime; a Node repro of the intended policy shows five
+incidental hazard crashes in 100 sim-seconds (rock/tree/gap/bail) — the sim is
+healthy. The wall-bail leg (an edge held 12 s at v=23.5) never bit — one leg
+proves the wall law neither way, and the bail law is proven at the rotation
+landing above. The phone leg's mid-run return to select was the session's own
+HMR remount (the same remount reset the desktop heats to attract) — a
+driver-side artifact; tap-to-start and the card tap rode clean before it. The
+trick book's promise is kept in substance: pause shows the controls list that
+names every trick the sim scores (inspected, not played — no gap written).
 
 ### Scout (forge slot e, 2026-12-19) — played: attract, the character select
 (including a locked-card refusal), the warmup line and its WARMUP COMPLETE

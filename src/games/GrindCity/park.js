@@ -718,6 +718,27 @@ export const LEDGE4 = { x0: 154, x1: 194, z0: 40, z1: 42.5, h: 0.9 }
 export const PARK4_RAILS = [
     { id: 'esplanade', ax: 156, ay: 1.6, az: 41.2, bx: 192, by: 1.6, bz: 41.2, kind: 'rail', lip: true, deck: true },
     { id: 'garden-rim', ax: 169, ay: 0.7, az: 5, bx: 169, by: 0.7, bz: 11, kind: 'coping' },
+    // #8999 — THE COMMONS ARCADES RIDE THE LINE: the commons' first RAIL LINE
+    // link, #8890's list's unowned sentence. ONE collinear rail on the
+    // esplanade's own axis (z 41.2, the ledge's line), house 0.7 over the
+    // flat WEST apron — the esplanade's granite fades to 0 at the band's west
+    // edge (park4Height reads 0 from x 152 through 154 at z 41.2, and
+    // park3Height reads 0 at the seam column 152), so the link is the
+    // apron's own 2 m (x 152..154), NOT the house 5 m — a 5 m span would
+    // straddle the fade and fail the mount law. The seat is the flight's own
+    // answer: the rider rides the esplanade WEST (heading is its a→b axis
+    // reversed), and the tip pop at the x 156 end (y 1.62, vy 1.2 — the
+    // measured pop) is near-flat — the feet cross the link's own level
+    // (y 0.7) at x ≈ 153, inside the span, and the 1.5 s window carries the
+    // catch (measured: the catch reads 0.42 s after the pop, x ≈ 153, inside
+    // RAIL_LINE_WINDOW). The rim axis is dead: the garden rim's 0.7 pop lands
+    // 0.558 below at the cooldown's expiry — outside the GRIND_DY 0.52
+    // window, a 0.7 rail cannot feed a 0.7 pop. The link's tip pops the rider
+    // over the seam column (152 pours flat 0 both parks, measured) onto the
+    // quarry's apron. Appended LAST inside PARK4_RAILS: the #8761 two keep
+    // 22..23 byte-identical, and the districts below the seam ride the rail
+    // table's own re-pin (#8793 composed the East mid-list the same way).
+    { id: 'commons-link', ax: 152, ay: 0.7, az: 41.2, bx: 154, by: 0.7, bz: 41.2, kind: 'rail' },
 ]
 
 // #8761 — TWO MORE DISTRICTS' STEEL IS LIVE: the latch world grows the
@@ -1063,6 +1084,11 @@ export const TERMINAL_RAILS = [
 // quarry's four take 17..20, the commons' two 21..22, the terminal's two
 // 23..24 and the lot's four 25..28 (the pins re-anchor the seam, #8793's
 // own precedent — the East composed mid-list the same way).
+// #8989 appended the quarry's south sentence LAST inside PARK3_RAILS (the
+// quarry's five take 17..21), and #8999 appended the commons' link rail LAST
+// inside PARK4_RAILS — the pins re-anchor the seam again: the commons' three
+// take 22..24, the terminal's two 25..26 and the lot's four 27..30 (#8793's
+// own precedent).
 export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS]
 
 /** The terminal's surface height at (x, z). The same helper laws (ss/band),
@@ -1082,11 +1108,9 @@ export function park6Height(x, z) {
     }
     // The wall — the ridge with the broken window: the notch drops the wall
     // to its sill, the rest stands at full height. max() against the field.
-    if (x > WALL6.x0 - 0.6 && x < WALL6.x1 + 0.6 && z > WALL6.z0 && z < WALL6.z1) {
-        const inWindow = z > WINDOW6.z0 && z < WINDOW6.z1
-        const wh = inWindow ? WINDOW6.sill : WALL6.h
-        h = Math.max(h, wh * band(x, WALL6.x0 - 0.6, WALL6.x0, WALL6.x1, WALL6.x1 + 0.6))
-    }
+    // (#9011: the term itself IS wallFieldHeight below — the wall's own voice
+    // reads the same field, one law, one expression.)
+    h = Math.max(h, wallFieldHeight(x, z))
     // The kicker — K2's law (a pow(ss, 2) wedge) facing the window (+x):
     // the zero grade at the west end is the roll-on, the crest's step-off
     // is the launch over the sill.
@@ -1105,6 +1129,22 @@ export function park6Height(x, z) {
             band(z, d.z - 0.85, d.z - 0.55, d.z + 0.55, d.z + 0.85)
     }
     return h
+}
+
+/** The wall field's OWN height at (x, z) — the bearing ridge where the notch
+ *  does not drop it, the sill where it does, 0 outside the band. THE WALL'S
+ *  OWN VOICE (#9011): the sim's landing snap and grounded follow ask this,
+ *  never max() — no other field's height enters the question, so the sill's
+ *  floor route, the mezzanine's slab, the kicker's face, the roof, the
+ *  transitions, the banks and the desks keep their own laws untouched. One
+ *  law, one expression: park6Height's wall term IS this function. */
+export function wallFieldHeight(x, z) {
+    if (x > WALL6.x0 - 0.6 && x < WALL6.x1 + 0.6 && z > WALL6.z0 && z < WALL6.z1) {
+        const inWindow = z > WINDOW6.z0 && z < WINDOW6.z1
+        const wh = inWindow ? WINDOW6.sill : WALL6.h
+        return wh * band(x, WALL6.x0 - 0.6, WALL6.x0, WALL6.x1, WALL6.x1 + 0.6)
+    }
+    return 0
 }
 
 /** The terminal's gradient — park5GradAt's central-difference law on

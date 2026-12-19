@@ -964,11 +964,21 @@ const BUILDERS = {
     const sea = seaPlane(g, -1, SEA_EXTENT)
     sea.userData.landmark = 'sea'
     // the far cliff the path is cut into; side cliffs frame the corridor
-    const face = mesh(new THREE.BoxGeometry(12, 8.6, 5), mat(TX.rock), 0, 8.5, 6, g)
+    // scout #8 (#9010): the face bottom sat at the flat's 4.2 while the cut
+    // floor falls away under it (3.5 at z 6, 2.4 at z 3.5) — the wall stood on
+    // a slot and the dusk horizon showed through as a pink seam. Seat it.
+    const face = mesh(new THREE.BoxGeometry(12, 12.4, 5), mat(TX.rock), 0, 6.6, 6, g)
     face.userData.landmark = 'cliffFace'
     rocks(g, TX.rock, [[-6.5, 7, 14, 7, 14, 10, 0], [6.5, 6.5, 12, 7, 13, 10, 0]])
     rocks(g, TX.moss, [[-6.5, 14, 13, 3, 1, 2, 0], [6.5, 13, 11, 2.6, 1.2, 1.8, 0], [2, 13.5, 4.5, 3, 1, 2, 0]])
-    for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(2.4, 0.16, 1), mat(TX.stoneD), i % 2 * 0.6, 4.75 + i * 0.55, 16.8 - i * 1.2, g)
+    // scout #8 (#9010): the path stones climbed AWAY from the arrival eye —
+    // the first tread sat 0.55 above the camera at 1.2 units, so its underside
+    // was the black ceiling over the top third of the frame. They now follow
+    // the cut down to the sea, every tread at or under eye height.
+    for (let i = 0; i < 4; i++) {
+      const sx = i % 2 * 0.6, sz = 9.5 - i * 1.6
+      mesh(new THREE.BoxGeometry(2.4, 0.16, 1), mat(TX.stoneD), sx, groundHeight(sx, sz, 'cliffPath') + 0.08, sz, g)
+    }
     tree(g, -7.5, 14, 12, 1.3); tree(g, 7.5, 13, 10.5, 1.2); tree(g, -2, 13.5, 4, 1.4)
     boulder(g, TX.rock, -5.2, 13.6, 8, 0.9, 0.5); boulder(g, TX.moss, 5.6, 12.6, 7, 0.7, 1.2)
     tuft(g, -4.4, 14.6, 10, 1.3); tuft(g, 4.8, 13.6, 9, 1.1); tuft(g, 1.8, groundHeight(1.8, 17.4, 'cliffPath') + 0.06, 17.4, 0.8)
@@ -1502,15 +1512,34 @@ const BUILDERS = {
   },
   selTop(g) {
     // camera at [0,9.5,-6] on the summit ledge facing +z: the rock wall with
-    // the gear dead ahead, the moon huge off the right shoulder, drop behind
+    // the gear dead ahead, the moon huge in the upper-left sky (world +x reads
+    // screen-left under the +z-facing lens), drop behind
     const floor = mesh(new THREE.BoxGeometry(14, 0.6, 12), mat(TX.grey), 0, 9, -6, g); floor.userData.noPick = true
     const wall = mesh(new THREE.BoxGeometry(12, 8, 2), mat(TX.selen), 0, 13, 2.5, g); wall.userData.noPick = true
     rocks(g, TX.selen, [[-7.5, 9, 2, 4, 7, 5, 0.2], [7.6, 8.5, 2.5, 4, 7, 5, -0.2]])
     for (let k = 0; k < 7; k++) mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.1), mat(TX.brass, { metalness: 0.7 }), -6 + k * 2, 9.85, -11.4, g).userData.noPick = true
     mesh(new THREE.TorusGeometry(6.4, 0.07, 6, 20, Math.PI), mat(TX.brass, { metalness: 0.7 }), 0, 10.4, -11.4, g).userData.noPick = true
-    moon(g, 30, 17, 26, 8, null, 'lookMoon')
+    // #9016 — the caption's moon, seated where the arrival frame can see it:
+    // bearing 44 deg, elevation 19 deg — inside the half-FOV at heading 0 and
+    // at the lookMoon turn, and the sightline clears both rock shoulders (the
+    // old seat (30, 17, 26) projected in-frame but the right rock hid it at
+    // every heading). Huge on purpose: the top limb clips the frame edge.
+    moon(g, 29.6, 24.1, 24.6, 8, null, 'lookMoon')
     const glow2 = new THREE.PointLight(0xbfe8cc, 12, 60); glow2.position.set(4, 12, -2); g.add(glow2)
-    const moss2 = mesh(new THREE.BoxGeometry(13.4, 0.14, 11.4), mat(TX.selen), 0, 9.31, -6, g); moss2.userData.noPick = true
+    // #9016 — the ledge leaves the flat green sheet: the bed wears the
+    // Selenitic ground (selenG — #7885's law: ground leaves its sky's hue
+    // family) tiled at gravel scale, with a dressed-stone curb at the lip and
+    // flagstones + grit set into it, the plateau views' treatment. The bed top
+    // stays at 9.38 so the tufts and boulders keep their seats.
+    const selenGravel = TX.selenG.clone(); selenGravel.repeat.set(4, 3.4); selenGravel.needsUpdate = true
+    const bed = mesh(new THREE.BoxGeometry(13.6, 0.16, 11.6), mat(selenGravel), 0, 9.3, -6, g); bed.userData.noPick = true
+    const curb = mesh(new THREE.BoxGeometry(13.6, 0.16, 0.5), mat(TX.stoneD), 0, 9.41, -0.25, g); curb.userData.noPick = true
+    for (const [sx, sz, sw, sd, sy] of [[-3.2, -1.6, 1.9, 1.3, 0.12], [0.4, -2.6, 2.4, 1.6, -0.08], [3.4, -1.2, 1.7, 1.2, 0.2], [-1.4, -4.2, 2.2, 1.5, 0.05], [2.2, -4.8, 1.8, 1.4, -0.15], [-4.4, -3.4, 1.5, 1.8, 0.18]]) {
+      const slab = mesh(new THREE.BoxGeometry(sw, 0.06, sd), mat(TX.grey), sx, 9.38, sz, g)
+      slab.rotation.y = sy; slab.userData.noPick = true
+    }
+    for (const [gx, gz, gs] of [[-2.1, -0.7, 0.2], [1.2, -0.55, 0.16], [4.9, -2.2, 0.22], [-5.1, -5.6, 0.18], [0.8, -6.4, 0.15], [-3.6, -7.8, 0.2], [5.4, -8.6, 0.16], [-0.6, -9.8, 0.18], [2.8, -3.2, 0.14], [-6.2, -1.1, 0.2]]) boulder(g, gs > 0.19 ? TX.grey : TX.selenG, gx, 9.33, gz, gs, gx * 1.7)
+    tuft(g, -2.6, 9.38, -2.9, 0.9, 0x2f6a44); tuft(g, 4.2, 9.38, -6.8, 1, 0x2f6a44)
     // the gear, brass against green-black rock, riding its sun-and-moon slot —
     // everything mounted at z descending toward the camera so nothing buries
     // the pickable torus behind its own backing slab

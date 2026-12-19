@@ -231,6 +231,175 @@ const paintFighter = (state) => ({
         `lit=${row.filter((q) => q.fill === '#c8302f').length} dark=${row.filter((q) => q.fill === '#262b3d').length}`)
 }
 
+{ // #8994 the cabinet's stage clock: zero costs a life, the street stays
+    const gs = makeGame(3)
+    r.check('#8994 a fresh street opens on the full 99', gs.timeLeft === CFG.timeLimit, `timeLeft=${gs.timeLeft}`)
+    step(gs, {})
+    r.check('#8994 the clock rides the play path — one tick, one unit',
+        gs.timeLeft === CFG.timeLimit - 1, `timeLeft=${gs.timeLeft}`)
+    // the law itself: two seconds of slack (the test's, not the cabinet's),
+    // a witness on another lane, and the counter crossing zero.
+    gs.timeLeft = 130
+    gs.billy.inv = 400 // the wait is the test's own — no stray blow may shadow the law
+    const witness = mk('williams', gs.billy.x + 90, gs.billy.y - 50)
+    gs.enemies.push(witness)
+    for (let i = 0; i < 129; i++) { step(gs, {}); gs.events.length = 0 }
+    gs.events.length = 0
+    step(gs, {}) // the tick that crosses zero
+    r.check('#8994 the clock\'s own voice: zero pushes time_up',
+        gs.events.includes('time_up'), `events=${gs.events.join(',')}`)
+    r.check('#8994 the clock\'s toll: zero costs a standing seat a life and re-arms the counter',
+        gs.billy.lives === CFG.lives - 1 && gs.timeLeft === CFG.timeLimit && gs.mode === 'play',
+        `lives=${gs.billy.lives} timeLeft=${gs.timeLeft} mode=${gs.mode}`)
+    r.check('#8994 the toll is a life, not a sweep — the street stays as it was',
+        gs.enemies.includes(witness), `enemies=${gs.enemies.length}`)
+}
+
+{ // #8994 seats already paying for a fall pay no second time (hitSeat's guard)
+    const gs = makeGame(3, { coop: true })
+    gs.billy.state = 'down'; gs.billy.stateT = 0; gs.billy.knock = 0 // mid-fall — the seat that is already paying
+    gs.timeLeft = 3
+    for (let i = 0; i < 2; i++) { step(gs, {}); gs.events.length = 0 }
+    step(gs, {}) // crosses zero
+    r.check('#8994 the down seat pays no second time; the standing seat does',
+        gs.billy.lives === CFG.lives && gs.jimmy.lives === CFG.lives - 1,
+        `billy=${gs.billy.lives} jimmy=${gs.jimmy.lives}`)
+}
+
+{ // #8994 the last life still ends the run — the clock grants no second chance
+    const gs = makeGame(3)
+    gs.billy.lives = 1
+    gs.timeLeft = 3
+    for (let i = 0; i < 2; i++) { step(gs, {}); gs.events.length = 0 }
+    step(gs, {})
+    r.check('#8994 the clock\'s toll on the last life ends the run',
+        gs.mode === 'gameover' && gs.billy.out === true, `mode=${gs.mode} out=${gs.billy.out}`)
+    r.check('#8994 a spent clock stays spent — the game over holds the zero',
+        gs.timeLeft <= 0, `timeLeft=${gs.timeLeft}`)
+}
+
+{ // #8994 the clock pauses where the cabinet paused it, and fresh fields re-arm it
+    const gs = makeGame(3)
+    gs.mode = 'gameover'
+    const tl = gs.timeLeft
+    for (let i = 0; i < 10; i++) step(gs, {})
+    r.check('#8994 the clock holds off the play path — it rides the play path alone',
+        gs.timeLeft === tl, `timeLeft=${gs.timeLeft}`)
+    const g2 = makeGame(3)
+    g2.timeLeft = 42
+    enterStage2(g2)
+    r.check('#8994 every fresh field re-arms the cabinet\'s clock',
+        g2.timeLeft === CFG.timeLimit, `timeLeft=${g2.timeLeft}`)
+}
+
+{ // #8994 gap 3: the dragons know where their own powder lands — the blast
+  // takes health from ANY seat caught in it, the thrower included
+    const gs = makeGame(3)
+    gs.billy.inv = 0
+    // the meter law: a slice is still a slice — prime the seat above the
+    // blast's dmg so the pin measures the slice, not the death
+    gs.billy.hp = CFG.gaugeUnits + CFG.dynamite.dmg
+    const witness = mk('williams', gs.billy.x + 20, gs.billy.y, { rest: { id: 7100 } })
+    gs.enemies.push(witness)
+    gs.projectiles.push({ id: 7000, x: gs.billy.x, y: gs.billy.y, vx: 0, spin: 0, side: 'billy', kind: 'dynamite', fuse: 0 })
+    step(gs, {})
+    r.check('#8994 the thrower\'s own powder takes health from the thrower — the meter\'s law, a slice not a life',
+        gs.billy.hp === CFG.gaugeUnits && gs.billy.lives === CFG.lives,
+        `hp=${gs.billy.hp} lives=${gs.billy.lives}`)
+    r.check('#8994 the men still fall with them — the blast pays both sides',
+        witness.hp <= 0, `witness.hp=${witness.hp}`)
+    r.check('#8994 the blast is still the landing — the powder\'s voice rings out',
+        gs.events.includes('dynamite_blast'), `events=${gs.events.join(',')}`)
+}
+
+{ // #8994 gap 3: a direct stand is lethal — the cabinet's powder does not forgive
+    const gs = makeGame(3)
+    gs.billy.inv = 0
+    gs.projectiles.push({ id: 7001, x: gs.billy.x, y: gs.billy.y, vx: 0, spin: 0, side: 'billy', kind: 'dynamite', fuse: 0 })
+    step(gs, {})
+    r.check('#8994 a full meter caught in the powder costs the seat a life — the cabinet\'s law',
+        gs.billy.lives === CFG.lives - 1 && gs.mode === 'play',
+        `lives=${gs.billy.lives} mode=${gs.mode}`)
+}
+
+{ // #8994 gap 2: the points buy the life — 30,000 for the first, every 60,000 after
+    const gs = makeGame(3)
+    r.check('#8994 a fresh street opens on the ladder\'s first rung',
+        gs.nextExtra === CFG.firstExtra, `nextExtra=${gs.nextExtra}`)
+    // the law itself: a take that crosses the rung buys a life and rings its voice
+    gs.billy.inv = 400 // the wait is the test's own — no stray blow may shadow the law
+    gs.score = gs.nextExtra - 10
+    const ev = []
+    const before = gs.score
+    gs.enemies.push(mk('williams', gs.billy.x + 14, gs.billy.y, { hp: 1, rest: { id: 8100 + gs.tick } }))
+    for (let i = 0; i < 60 && gs.score === before; i++) { step(gs, { b: i % 3 === 0 }); ev.push(...gs.events); gs.events.length = 0 }
+    r.check('#8994 the take that crosses 30,000 buys a life',
+        gs.billy.lives === CFG.lives + 1 && gs.nextExtra === CFG.firstExtra + CFG.extraEvery,
+        `lives=${gs.billy.lives} nextExtra=${gs.nextExtra}`)
+    r.check('#8994 the ladder rings its own voice — the 1UP cue rides the take',
+        ev.includes('life'), `events=${[...new Set(ev)].join(',')}`)
+    // no second paying on the same rung — the ladder climbs once per crossing
+    const lives2 = gs.billy.lives
+    const ev2 = []
+    const before2 = gs.score
+    gs.enemies.push(mk('williams', gs.billy.x + 14, gs.billy.y, { hp: 1, rest: { id: 8200 + gs.tick } }))
+    for (let i = 0; i < 60 && gs.score === before2; i++) { step(gs, { b: i % 3 === 0 }); ev2.push(...gs.events); gs.events.length = 0 }
+    r.check('#8994 the rung pays once — the next take below 90,000 buys nothing',
+        gs.billy.lives === lives2 && !ev2.includes('life') && gs.nextExtra === CFG.firstExtra + CFG.extraEvery,
+        `lives=${gs.billy.lives} nextExtra=${gs.nextExtra}`)
+    // the catch-up: one huge payout across two rungs buys both — the while loop
+    gs.score = CFG.firstExtra + 2 * CFG.extraEvery - 10   // 149,990 — under the 150,000 rung, over the 90,000 one
+    const lives3 = gs.billy.lives
+    const before3 = gs.score
+    gs.enemies.push(mk('williams', gs.billy.x + 14, gs.billy.y, { hp: 1, rest: { id: 8300 + gs.tick } }))
+    for (let i = 0; i < 60 && gs.score === before3; i++) { step(gs, { b: i % 3 === 0 }); gs.events.length = 0 }
+    r.check('#8994 a payout across two rungs buys both lives — the ladder never skips',
+        gs.billy.lives === lives3 + 2 && gs.nextExtra === CFG.firstExtra + 3 * CFG.extraEvery,
+        `lives=${gs.billy.lives} nextExtra=${gs.nextExtra}`)
+}
+
+{ // #8994 gap 2: the ladder's rung is sim truth — it rides the hash
+    const a = makeGame(9)
+    const b = makeGame(9)
+    b.nextExtra = a.nextExtra + CFG.extraEvery
+    r.check('#8994 the ladder\'s rung rides the hash — two boards at one score differ in what comes next',
+        stateHash(a) !== stateHash(b), `${stateHash(a)} vs ${stateHash(b)}`)
+}
+
+{ // #8994 gap 2: a spent seat pays no life — the second wind and the continue refill it
+    const gs = makeGame(9, { coop: true })
+    gs.jimmy.out = true
+    gs.billy.inv = 400
+    gs.score = gs.nextExtra - 10
+    const before = gs.score
+    gs.enemies.push(mk('williams', gs.billy.x + 14, gs.billy.y, { hp: 1, rest: { id: 8400 + gs.tick } }))
+    for (let i = 0; i < 60 && gs.score === before; i++) { step(gs, { b: i % 3 === 0 }); gs.events.length = 0 }
+    r.check('#8994 the award lands on the standing seat only — the out seat keeps its spent bank',
+        gs.billy.lives === CFG.lives + 1 && gs.jimmy.lives === CFG.lives,
+        `billy=${gs.billy.lives} jimmy=${gs.jimmy.lives}`)
+}
+
+{ // #8994 gap 3: seats already paying for a fall eat no powder — hitSeat's
+  // own gates hold, and the depth law holds for seats too
+    const gs = makeGame(3, { coop: true })
+    gs.billy.state = 'down'; gs.billy.stateT = 0; gs.billy.knock = 0 // mid-fall — the seat that is already paying
+    gs.jimmy.inv = 30 // flickering — the i-frame gate
+    gs.projectiles.push({ id: 7002, x: gs.billy.x, y: gs.billy.y, vx: 0, spin: 0, side: 'billy', kind: 'dynamite', fuse: 0 })
+    step(gs, {})
+    r.check('#8994 the down seat and the flickering seat eat no powder — the gates hold',
+        gs.billy.lives === CFG.lives && gs.jimmy.lives === CFG.lives &&
+        gs.jimmy.hp === CFG.gaugeUnits,
+        `billy=${gs.billy.lives} jimmy=${gs.jimmy.lives} hp=${gs.jimmy.hp}`)
+    // and a seat off the blast's radius eats nothing — the depth law, for seats
+    const gs2 = makeGame(3)
+    gs2.billy.inv = 0
+    gs2.projectiles.push({ id: 7003, x: gs2.billy.x + CFG.dynamite.blast + 20, y: gs2.billy.y, vx: 0, spin: 0, side: 'billy', kind: 'dynamite', fuse: 0 })
+    step(gs2, {})
+    r.check('#8994 a seat outside the radius eats no powder — the depth law holds',
+        gs2.billy.hp === CFG.gaugeUnits && gs2.billy.lives === CFG.lives,
+        `hp=${gs2.billy.hp} lives=${gs2.billy.lives}`)
+}
+
 { // #7364 the cabinet's second chance: a spent CONTINUE re-opens the stage
     const gs = makeGame(5)
     gs.score = 4321
@@ -4401,6 +4570,21 @@ if (MUTANT) {
                 const e = gs.enemies[0]
                 return e && e.spd === mod.ENEMY_DEF[e.kind].speed
                     ? 'HARM NAMED: lap two\'s feet walk lap one\'s pace — the continuation never gets harder, the loop replays the first pass forever and the run has no rising curve'
+                    : null
+            },
+        },
+        {
+            // #8994: the clock never counts — a player may stand still forever
+            // and never pay, the hole every source of the cabinet's rules
+            // names as the missing stage limit.
+            name: 'clock-blind',
+            anchor: "    gs.timeLeft = (gs.timeLeft ?? CFG.timeLimit) - 1",
+            plant: "    /* MUTANT(clock-blind): the cabinet's clock never counts down — the stage never taxes a standstill */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(3)
+                for (let i = 0; i < 30; i++) mod.step(gs, {})
+                return gs.timeLeft === mod.CFG.timeLimit
+                    ? 'HARM NAMED: the clock never counts — stand still forever and never pay; the cabinet\'s stage limit is gone'
                     : null
             },
         },

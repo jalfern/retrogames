@@ -1768,7 +1768,10 @@ export default function CometDriftHD() {
             hctx.shadowBlur = 0
             hctx.font = fa(A.name.fs)
             hctx.fillStyle = '#ffd840'
-            const spaced = 'H D · ' + COURSE.name.split('').join(' ')
+            // #8986 item 2: the title carries the identity, the band carries
+            // the name — the yellow line is the HD badge under COMET DRIFT and
+            // the selector row below is the only place the course name reads.
+            const spaced = 'H D'
             const realW = hctx.measureText(spaced).width
             const fit = Math.min(1, A.availW / Math.max(1, realW))
             if (fit < 1) {
@@ -1801,8 +1804,10 @@ export default function CometDriftHD() {
             hctx.font = fa(A.sel.fs)
             // #4026: flank the DRAWN name — the boxes used to hug only
             // COURSE.name measured unspaced, so the wider letter-spaced
-            // 'H D · NAME' line spilled over both chevron boxes.
-            const selNameW = realW * fit
+            // 'H D · NAME' line spilled over both chevron boxes. #8986 item 2:
+            // the yellow line lost the course name, so the boxes now flank the
+            // sel-row name itself — the widest thing drawn on that row.
+            const selNameW = hctx.measureText(COURSE.name).width
             const G = attractSelectGeom(W, H, u, A.sel.y, selNameW / 2)
             selGeomRef.current = G
             const nowP = performance.now()
@@ -1866,9 +1871,19 @@ export default function CometDriftHD() {
             // #1654: the discoverable WATCH line. Above the panel, in the sky —
             // the fitted stack inside the band shrinks-to-fit and owns every
             // pixel below b0; the road and the pad own everything above b1.
-            hctx.font = fa(Math.max(8, 9 * u))
+            // #8986 item 3: that sky strip is exactly where the start gantry's
+            // dark beams cross the attract frame — the thinnest text on the
+            // screen over the busiest geometry behind it. The cup badge's pill
+            // pattern gives it a floor, filling the #1654 reserved strip.
+            const hFs = Math.max(8, 9 * u)
+            hctx.font = fa(hFs)
+            const wHint = hctx.measureText(WATCH_ATTRACT_HINT).width
+            const yHint = Math.round(A.band[0] - Math.max(6, 6 * u))
+            round(W / 2 - wHint / 2 - 5 * u, yHint - hFs * 0.78, wHint + 10 * u, hFs * 1.1, hFs * 0.55)
+            hctx.fillStyle = 'rgba(8,10,22,0.72)'
+            hctx.fill()
             hctx.fillStyle = '#7dd39a'
-            hctx.fillText(WATCH_ATTRACT_HINT, W / 2, Math.round(A.band[0] - Math.max(6, 6 * u)))
+            hctx.fillText(WATCH_ATTRACT_HINT, W / 2, yHint)
             hctx.textAlign = 'left'
         }
 
@@ -2401,6 +2416,68 @@ export default function CometDriftHD() {
 
         window.__cometHDTest = {
             game: () => g,
+            // ---- QA probes for #8986 (the run-off slab) ----
+            // rayAt: cast from the chase camera through a screen point (NDC in,
+            // -1..1) and answer the hits — ancestor chain, material, world
+            // position — so a prop gets NAMED instead of guessed. darkScan:
+            // every near-black opaque mesh in the scene, chain + world pos.
+            rayAt: (nx, ny) => {
+                const rc = new THREE.Raycaster()
+                rc.setFromCamera({ x: nx, y: ny }, camera)
+                return rc.intersectObjects(scene.children, true).slice(0, 4).map((h) => {
+                    const chain = []
+                    for (let o = h.object; o; o = o.parent) chain.push(o.name || o.type)
+                    const ms = Array.isArray(h.object.material) ? h.object.material : [h.object.material]
+                    const m = (h.face && ms[h.face.materialIndex]) || ms[0]
+                    return {
+                        chain: chain.reverse().join('/'),
+                        name: h.object.name || h.object.type,
+                        ph: h.object.userData.ph ? (h.object.userData.phId || 'ph') : null,
+                        mat: m ? `${m.type} #${m.color ? m.color.getHexString() : '--'} op${m.opacity ?? 1}${m.transparent ? ' T' : ''}` : null,
+                        at: [h.point.x.toFixed(1), h.point.y.toFixed(1), h.point.z.toFixed(1)],
+                        dist: Math.round(h.distance),
+                    }
+                })
+            },
+            darkVis: () => {
+                // sRGB-space dark filter (getHexString is sRGB; the Color
+                // channels are linear and would mis-rank mid-greens), then
+                // project each hit to screen and raycast through its centre
+                // so the answer says what the PLAYER sees at that pixel.
+                const out = []
+                const v = new THREE.Vector3()
+                const rc = new THREE.Raycaster()
+                scene.traverse((o) => {
+                    if (!o.isMesh || !o.material) return
+                    const ms = Array.isArray(o.material) ? o.material : [o.material]
+                    const m = ms.find((mm) => mm.color)
+                    if (!m) return
+                    const hex = m.color.getHexString()
+                    const sum = parseInt(hex.slice(0, 2), 16) + parseInt(hex.slice(2, 4), 16) + parseInt(hex.slice(4, 6), 16)
+                    if (sum > 120) return
+                    o.getWorldPosition(v)
+                    const world = v.clone()
+                    v.project(camera)
+                    const rec = { hex, op: m.opacity ?? 1, name: o.name || o.type, ph: o.userData.ph ? (o.userData.phId || 'ph') : null, world: [Math.round(world.x * 10) / 10, Math.round(world.y * 10) / 10, Math.round(world.z * 10) / 10], ndc: [Math.round(v.x * 100) / 100, Math.round(v.y * 100) / 100], vis: v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 }
+                    if (o.geometry && !o.geometry.boundingBox) o.geometry.computeBoundingBox()
+                    if (o.geometry && o.geometry.boundingBox) {
+                        const s = o.geometry.boundingBox
+                        rec.size = [Math.round((s.max.x - s.min.x) * 10) / 10, Math.round((s.max.y - s.min.y) * 10) / 10, Math.round((s.max.z - s.min.z) * 10) / 10]
+                    }
+                    if (rec.vis) {
+                        rc.setFromCamera({ x: v.x, y: v.y }, camera)
+                        const h = rc.intersectObjects(scene.children, true)[0]
+                        if (h) {
+                            const chain = []
+                            for (let p = h.object; p; p = p.parent) chain.push(p.name || p.type)
+                            const hm = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material
+                            rec.hit = { chain: chain.reverse().join('/'), mat: hm ? `${hm.type} #${hm.color ? hm.color.getHexString() : '--'}` : null, dist: Math.round(h.distance) }
+                        }
+                    }
+                    out.push(rec)
+                })
+                return out
+            },
             // ---- QA probes for #5780 (drift-rubber fold) ----
             foldRubber, // drain g.rubberDelta onto the DataTexture exactly like tickWorld does
             rubberCensus: () => {

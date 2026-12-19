@@ -52,6 +52,7 @@ const MUTS = {
     clampgut: [['clamp(pos) {\n            const g', 'clamp(pos) {\n            return //']],
     railzero: [['export const CAM_RAIL_R = 0.45', 'export const CAM_RAIL_R = 0']],
     railclear: [['&& railProximity(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t).d >= CAM_RAIL_R', '']],
+    propclear: [['&& propClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0', '']],
     railpush: [['if (h.d < CAM_RAIL_R && pos.y < h.y + CAM_RAIL_R) pos.y = h.y + CAM_RAIL_R', ';']],
     riseflat: [['pos.y = Math.max(pos.y, floor + CAM_MARGIN)', ';']],
     liftsnap: [['lift += Math.max(-maxStep, Math.min(maxStep, dl))', 'lift = liftT']],
@@ -91,6 +92,7 @@ const CAM = await (async () => {
     const abs = (p) => new URL(`../src/games/GrindCity/${p}`, import.meta.url).href
     src = src.replace(/from '\.\/park\.js'/g, `from '${abs('park.js')}'`)
         .replace(/from '\.\/sim\.js'/g, `from '${abs('sim.js')}'`)
+        .replace(/from '\.\/ambience\.js'/g, `from '${abs('ambience.js')}'`)
     return import(camUrl(src))
 })()
 const { makeCamRig, camPose, camClearance, camPinch, LIFT_RATE, LIFT_MAX, LIFT_DEPTH_K, LIFT_DEPTH_MAX, CAM_MARGIN, CAM_FLOOR_MARGIN, CAM_MIN_D, CAM_PIN_SNAP, PIN_RATE, CAM_RAIL_R, SHAKE_KEEP, FOV_PIN, camBank, CAM_BANK_GAIN, CAM_BANK_MAX, rideJuice, FOV_RIDE, RIDE_BACK, RIDE_LEAD, RIDE_FAST } = CAM
@@ -689,6 +691,73 @@ ok('#4369 pins: rail keep-off ≥ bar+near+shake (+slack), depth cap sane, FOV r
     ok('#3941 s138 honest by construction — sim.js mentions no rideJuice/FOV_RIDE/RIDE_BACK/RIDE_LEAD/RIDE_FAST and RUN_V stays 12 (the whole tell is presentation off committed speed)',
         !/rideJuice|FOV_RIDE|RIDE_BACK|RIDE_LEAD|RIDE_FAST/.test(simSrc138)
         && /export const RUN_V = 12\b/.test(simSrc138))
+}
+
+// ── #9001 L7 prop keep-off — the witness that kills propclear ───────────────
+// INDEPENDENT measurement (own column maths over ambience's PROP_COLLIDERS, so
+// the law can't pass by sharing a bug with camrig's propClearance) + a synthetic
+// teeth block: a body placed inside a prop column on an otherwise-clean line
+// MUST come back blocked and placed OUTSIDE the keep-off. Gut the walk's prop
+// term (propclear) and every clean-line tooth goes unblocked — red.
+{
+    const AMB = await import('../src/games/GrindCity/ambience.js')
+    const props = AMB.PROP_COLLIDERS
+    const propNear = (p) => {
+        let best = Infinity
+        for (const c of props) {
+            const ay = p.y < c.y0 ? c.y0 : p.y > c.y1 ? c.y1 : p.y
+            const m = Math.hypot(p.x - c.x, p.y - ay, p.z - c.z) - c.r
+            if (m < best) best = m
+        }
+        return best
+    }
+    ok('#9001 L7 the collider table is the kit own placements (non-vacuous: props exist)',
+        props.length >= 20 && props.every((c) => c.r > 0 && c.y1 > c.y0),
+        `${props.length} keep-off columns from STREETLINE_KIT + LOT_KIT`)
+    // Teeth: for each prop, stand the skater 3 m west on its own ground and put
+    // the candidate INSIDE the column (1.4 m above the prop's ground). The line
+    // crosses the column; only the prop term can block it when ground+rails are
+    // clean — so blocked MUST be true, and the placed body MUST land outside the
+    // prop ITSELF. The padded keep-off (footprint + CAM_PROP_SLACK) may be grazed
+    // by at most the slack at the CAM_MIN_D strip edge (a wide prop closer than
+    // CAM_MIN_D + slack to the skater) — that margin is reported, never asserted:
+    // the lens keeps its air off the physical prop, which is the player law.
+    let teeth = 0, unblocked = 0, physInside = 0, worstSlack = 0, worst = ''
+    for (const c of props) {
+        const skx = c.x - 3, skz = c.z
+        const g = parkHeight(skx, skz)
+        const gc = parkHeight(c.x, c.z)
+        const sk = { x: skx, y: g + 0.9, z: skz }
+        const pos = { x: c.x, y: gc + 1.4, z: c.z }
+        // is the line otherwise clean (ground + rails)? if not, the row proves
+        // nothing about the prop term — skip it rather than fake a tooth.
+        let otherClean = true
+        for (let i = 0; i <= 12 && otherClean; i++) {
+            const t = (i / 12) * 3
+            const px = skx + t, py = g + 0.9 + ((gc + 1.4) - (g + 0.9)) * (t / 3), pz = skz
+            if (py < parkHeight(px, pz) + CAM_MARGIN - 1e-9) otherClean = false
+            else if (railNear({ x: px, y: py, z: pz }).d < CAM_RAIL_R) otherClean = false
+        }
+        if (!otherClean) continue
+        const rig = makeCamRig()
+        const ev = rig.place(pos, sk, dt)
+        if (!ev.blocked) { unblocked++; if (!worst) worst = `${c.kind}@${c.x},${c.z}` }
+        // independent physical measurement: distance to the column minus the
+        // bare footprint (camrig's slack is padded into c.r by ambience.js)
+        let phys = Infinity
+        for (const pc of props) {
+            const ay = pos.y < pc.y0 ? pc.y0 : pos.y > pc.y1 ? pc.y1 : pos.y
+            const m = Math.hypot(pos.x - pc.x, pos.y - ay, pos.z - pc.z) - (pc.r - AMB.CAM_PROP_SLACK)
+            if (m < phys) phys = m
+        }
+        if (phys < -1e-9) physInside++
+        const slackEaten = Math.max(0, -propNear(pos))
+        if (slackEaten > worstSlack) worstSlack = slackEaten
+        teeth++
+    }
+    ok('#9001 L7 a prop on the sight line blocks alone (endpoint in the column over clean ground ⇒ the rig sees it) and the placed body lands OUTSIDE the prop itself',
+        teeth > 0 && unblocked === 0 && physInside === 0,
+        `${teeth} clean-line teeth, ${unblocked} unblocked${worst ? ` (first: ${worst})` : ''}, ${physInside} placed inside the physical prop, worst keep-off slack grazed ${worstSlack.toFixed(2)} m ≤ ${AMB.CAM_PROP_SLACK}`)
 }
 
 if (MUT) {

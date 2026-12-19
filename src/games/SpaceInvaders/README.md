@@ -269,3 +269,25 @@ decay granularity rewires the proven route and needs its own session.
   hold the band, e.g. 350×740) the band rides above the rim and can touch the
   blinking PRESS line — legible, off the art, and rarer than the fort collision
   it replaced.
+- **CLOSED by #9021:** ~~the player's shot phases through incoming bombs —
+  they cross without interacting and the bomb lands~~ — the cabinet's mutual
+  annihilation is restored: a shot that meets a falling bomb destroys it and
+  is destroyed with it, on the contact tick, swept on pb0/eb0 (the 8+2.5 px/t
+  closing speed tunnels a per-tick point check on ~1 approach in 4). The
+  original's defensive skill — shooting the bomb out of the air — works again;
+  no decor, no sound, no entropy (the seed stream is untouched). Proven by
+  `invaderscheck` §16 (witness: 6/6 open-sky cancels, 0 bombs eaten) plus a
+  mutant that dies on the deletion. The WATCH brick pin recounts 5500 -> 5400:
+  a shot-cancel delays the route's kill, the fleet marches that much longer
+  and stomps that much more brick (measured 5440 standing at clear).
+- **BLOCKED** (scout #9021): the score area carries none of the original's
+  four flag standards — the little wave-progress pennants under SCORE/HI. A
+  player who knows the cabinet sees the top band as bare. Not drawn: the exact
+  semantics (start count, what steps down per wave, what happens at zero) are
+  UNVERIFIED in-repo and the network boundary says don't guess — a lane with
+  period material, or Jon's word, should confirm before drawing them.
+- **BLOCKED** (scout #9021): every row fires the same squiggle bomb; the
+  cabinet varied the animated bomb family by shooter row (three types). The
+  squiggle is readable today (#5262) and never mistaken for a shot, but a
+  side-by-side player sees one bomb language where the machine had three.
+  Same boundary: the row-to-family mapping is UNVERIFIED in-repo.

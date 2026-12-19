@@ -15768,9 +15768,12 @@ the census re-pins the seam below — quarry 17..20, commons 21..22, terminal
   mirror) is the quarry's next~~ — **CLOSED by #8989** (THE BENCH LINE'S SOUTH
   SENTENCE — the `quarry-link-south` mirror appended LAST inside PARK3_RAILS,
   the census re-pinned 29→30, the latch proofs 18→19, the ring total
-  re-measured 3872→3923). The commons arcades, the east quay rails and the
-  terminal platforms stay later fires (#8890's list, minus the benches'
-  sentences — both closed).
+  re-measured 3872→3923). ~~The commons arcades~~ — **CLOSED by #8999**
+  (THE COMMONS ARCADES RIDE THE LINE — the `commons-link` appended LAST
+  inside PARK4_RAILS on the esplanade's own axis, the census re-pinned
+  30→31, the latch proofs 19→20, the ring total re-measured 3923→3944).
+  The east quay rails and the terminal platforms stay later fires (#8890's
+  list, minus the benches' and the commons' sentences).
 
 ## THE RAIL LINE SPREADS (#8890 — the rails-and-grinding axis: the lot's link rail, lane b)
 
@@ -15816,12 +15819,14 @@ untouched — the census reads 28 rails across six districts.
   RUN_V stays 12 — the rail is pure park data, `stateOf`/`hashState` never
   hashed RAILS.
 - **HONEST GAPS.** The remaining RAIL LINE sentences are later fires: the
-  commons arcades, the east quay rails, the terminal platforms — the quarry
-  benches' sentence CLOSED with #8974 (the link rail on the bench line's own
-  axis, the census's own drop-in catching it north of the bench). This slice
-  is one link, one park, one sentence — the #8871 handrail's first real ride
-  and the beam's in-and-out line are still the next players' (#8871's own
-  gaps list stands).
+  east quay rails, the terminal platforms — the quarry benches' sentence
+  CLOSED with #8974 (the link rail on the bench line's own axis, the census's
+  own drop-in catching it north of the bench), and the commons arcades with
+  #8999 (the `commons-link` on the esplanade's own axis — the tip pop feeds
+  the west apron's link, the link's tip pops over the seam onto the quarry).
+  This slice is one link, one park, one sentence — the #8871 handrail's first
+  real ride and the beam's in-and-out line are still the next players'
+  (#8871's own gaps list stands).
 
 ## THE SKATE SURFACES (#8840 — the look axis: five parks, five ground languages, lane d)
 
@@ -16081,3 +16086,70 @@ twelve anchors in buildCity's kit language, seated through `groundHeightAt`:
   `line` run, both sides): before is twelve frames of bare cracked concrete
   through the north-west quadrant; after wears the furniture walk, the verge,
   the mouth planters and the west touch at rider scale.
+
+## #8351 gap 2 — the north wall wears its base: crates against the face, a light line at the foot
+
+The fifth frozen clip (environment-and-people at chase distance) scored the
+north quay's long boundary wall — the roof butte's crisp 6 m south face,
+x 60..76 at z = -18, the coping steel riding its crest — as a bare concrete
+face at every distance: no dressing, no light, no grade break, and in a
+north-facing chase view it owns the left half of the frame. Gap 1 (#8975,
+d29e648) gave the water edge its shopfront light; this gives the wall its own
+base, in the kit's own language.
+
+- **THE DRESSING.** `WALL_BASE_KIT` (ambience.js, pure data — explicit anchors,
+  one hash, zero randomness, Node-safe; the sim never imports it): six crates
+  and barrels seated against the face on the flat court apron (the CANAL_KIT's
+  own woods and barrel hues, the #8320 slice-2 kit language), plus three low
+  shopfront-light boxes at the foot — the gap 1 idiom exactly: steel plinth,
+  sodium face (0xffd98a), additive pool spilling onto the apron, one awning-hue
+  sign accent. art.js draws them seated on `parkHeight`, cast and receive like
+  the rest of the quay furniture; the pools never cast (light, not furniture).
+- **THE LAW.** grindcheck's #8351 wall-base law: the nine anchors sit inside
+  the district bounds, in the wall-base band (z -17.9..-16.6), on the flat
+  court floor (measured against (70, -17.4)), and OFF the canal flight's OWN
+  FOOTPRINT — the kicker's ramp and the trench it launches (x 64..80 over
+  z -8..2) plus the half-metre margin. The exemption is the footprint, not a
+  blind x-band: gap 1's anchors sat ON the strips the flight crosses; the
+  wall's base is ten metres north of any flight, so the run dresses the whole
+  face while the flight's own lane flies clean. Prove-red: move one anchor to
+  (66.2, -4.6) and the law reddens (`1 bad: 66.2,-4.6`), then restore.
+- **THE PROOF.** grindcheck ALL GREEN — the wall-base law stands (9 anchors,
+  0 bad), the water-edge law byte-identical (11 anchors, 0 bad). The A/B
+  sheet: before is the bare face from the court at chase distance; after wears
+  the crate/barrel line and the sodium pools at its foot. eslint clean on the
+  touched files; the scoped lint gates and the build green.
+
+## #8351 gap 3 — the east clusters' near field wears single crates and barrels in the gaps
+
+The fifth frozen clip (environment-and-people at chase distance) scored the
+east run of the quay — the five work clusters at x 81..101 — as bare slab
+between their anchors: the west pair reads fine, but on both strips the near
+field between the clusters is a color (the 2026-12-19 survey: the slab bare
+between x 88 and 96, and again past 97). Gap 1 (#8975, d29e648) gave the
+water edge its light, gap 2 (#9019, 6e4c5ff) gave the wall its base; this
+gives the east run its near field, in the kit's own language.
+
+- **THE DRESSING.** `QUAY_EAST_FILL` (ambience.js, pure data — explicit
+  anchors, one hash, zero randomness, Node-safe; the sim never imports it):
+  eleven single crates and barrels seated in the gaps on both quay strips —
+  seven north (x 82.0..100.0), four south (x 88.8..101.0) — the CANAL_KIT's
+  own woods and barrel hues, the #8320 slice-2 kit language. art.js seats
+  them on `parkHeight` through the canal kit's own drawer (the same loop,
+  cast and receive like the rest of the quay furniture). The canal flight
+  keeps its law: x 64..80 carries no dressing.
+- **THE LAW.** grindcheck's #8351 east-fill law: the eleven anchors sit
+  inside the district bounds, in the east run only (x 80.5..101.5 — the west
+  pair reads fine and stays untouched), in the strip bands (north
+  z -5.15..-4.35, south z 0.25..1.05), on the quay strips' own grade (the
+  north band slopes at most ~15 cm toward the trench lip, measured
+  0.949..1.088 across the run; the law pins the grade's 0.2 m ceiling — the
+  renderer seats each prop on `parkHeight`), OFF the canal flight, and IN the
+  gaps — no anchor stacked within 1.1 m of a CANAL_KIT prop or a cluster
+  centre. Prove-red: move one anchor onto the crate at (96.65, 0.87) and the
+  law reddens, then restore.
+- **THE PROOF.** grindcheck ALL GREEN — the east-fill law stands (11 anchors,
+  0 bad), the wall-base and water-edge laws byte-identical. The A/B sheet:
+  before is the bare slab at chase distance on both strips; after wears the
+  crate/barrel line in the clusters' gaps. eslint clean on the touched files;
+  the scoped lint gates and the build green.
