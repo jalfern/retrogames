@@ -864,12 +864,13 @@ export default function DoubleDragon() {
                     if (opts.x !== undefined) gs.billy.x = opts.x
                     if (opts.lives !== undefined) gs.billy.lives = opts.lives
                     if (opts.inv !== undefined) gs.billy.inv = opts.inv
+                    if (opts.hp !== undefined) gs.billy.hp = opts.hp   // #8969: the meter on demand, for the legs that spend a life
                     if (opts.weapon) gs.billy.weapon = opts.weapon
                     if (opts.spawnStick) gs.pickups.push({ x: gs.billy.x + 6, y: gs.billy.y, kind: 'stick', bob: 0 })
                     if (opts.spawnWeapon) { gs.billy.weapon = null; gs.pickups.push({ x: gs.billy.x + 6, y: gs.billy.y, kind: opts.spawnWeapon, bob: 0 }) }
                     if (opts.barrelAt) gs.barrels.push({ id: 99 + gs.barrels.length, x: opts.barrelAt[0], y: opts.barrelAt[1], hp: 3, shake: 0 })
                     if (opts.clearBarrels) gs.barrels.length = 0
-                    if (opts.killBilly) { gs.billy.inv = 0; const e = { id: gs.nextId++, kind: 'williams', x: gs.billy.x + 8, y: gs.billy.y, face: -1, hp: 4, state: 'attack', stateT: 2, anim: 0, hasStick: false, stickDropped: false, attackCooldown: 60, inv: 0, spinHit: false }; gs.enemies.push(e) }
+                    if (opts.killBilly) { gs.billy.inv = 0; gs.billy.hp = 1; const e = { id: gs.nextId++, kind: 'williams', x: gs.billy.x + 8, y: gs.billy.y, face: -1, hp: 4, state: 'attack', stateT: 2, anim: 0, hasStick: false, stickDropped: false, attackCooldown: 60, inv: 0, spinHit: false }; gs.enemies.push(e) }
                     if (opts.clearEnemies) gs.enemies.length = 0
                     if (opts.warp === 'abobo') {
                         gs.billy.x = 570
@@ -973,7 +974,7 @@ export default function DoubleDragon() {
                     if (opts.allyLives !== undefined && gs.jimmy) gs.jimmy.lives = opts.allyLives
                     if (opts.allyInv !== undefined && gs.jimmy) gs.jimmy.inv = opts.allyInv
                     if (opts.killAlly && gs.jimmy) {
-                        gs.jimmy.inv = 0; gs.jimmy.lives = 1
+                        gs.jimmy.inv = 0; gs.jimmy.lives = 1; gs.jimmy.hp = 1   // #8969: the meter rides the cheat
                         gs.jimmy.x = gs.camX + 100; gs.jimmy.y = 170
                         gs.enemies.push({ id: gs.nextId++, kind: 'williams', x: gs.jimmy.x + 8, y: gs.jimmy.y, face: -1, hp: 4, state: 'attack', stateT: 2, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, castCooldown: 999, tgt: 'jimmy', attackCooldown: 60, inv: 0, spinHit: false })
                     }

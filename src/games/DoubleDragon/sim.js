@@ -114,6 +114,16 @@ export const CFG = {
     },
     attackersMax: 2,      // crowd law: never three at once
     lives: 3,
+    // #8969 scout: the cabinet's life gauge — five units of health per dragon
+    // (the strength graph at the bottom of the screen, per the Taito manual).
+    // A melee blow takes one unit, thrown steel two, a grab's beating two;
+    // only the cabinet's instant-death attacks (Willy's magazine) skip the
+    // meter and take the bank outright. An empty gauge costs a life, and the
+    // gauge refills with it.
+    gaugeUnits: 5,
+    seatMelee: 1,
+    seatBlade: 2,
+    seatGrab: 2,
     clearHold: 150,       // STAGE CLEAR banner ticks before the loop re-runs
     // #8399 scout: the continuation law — the cabinet's loop made each lap
     // after the rescue meaner. One multiplier per lap, capped; lap 0 is
@@ -558,6 +568,7 @@ function makeFighter(tag) {
         presses: 0, pressCooldown: 0,
         lash: 0,          // #2819: white crack-flash ticks left on the whip
         lives: CFG.lives,
+        hp: CFG.gaugeUnits,   // #8969: the cabinet's meter, full on spawn day
         human: false,
         idle: 0,      // #3005: silent ticks a human-held seat has counted toward hand-back
         out: false,
@@ -1032,8 +1043,27 @@ function releaseProp(gs, p, mode) {
     gs.events.push(blue(p.tag, mode === 'kick' ? 'prop_roll' : 'prop_heave'))
 }
 
-// A seat takes a hit that costs a life. Arcade lethal stands for BOTH dragons;
-// game over only when every pool is empty (S4: the partner carries on).
+// #8969 scout: the cabinet's meter law — a blow takes units of health, not the
+// life; only an empty gauge (or the cabinet's instant-death attacks, which skip
+// this door entirely) costs the bank. The i-frame and the down/dying states
+// stay the gate: a flickering or fallen seat eats nothing.
+function hitSeat(gs, p, dmg) {
+    if (gs.mode !== 'play' || p.inv > 0 || p.state === 'dying' || p.state === 'down') return false
+    p.hp -= dmg
+    // #2882 rides the meter: a slice is still a blow eaten — the shared board
+    // cools its chain and the seat's own punch chain cools with it, exactly
+    // as the full stop did before the gauge.
+    gs.chain = 0; gs.chainT = 0
+    p.chain = 0; p.chainT = 0
+    if (p.hp > 0) return true
+    p.hp = 0
+    playerDies(gs, p)
+    return true
+}
+
+// A seat takes a hit that costs a life — the empty gauge or the cabinet's
+// instant-death attacks. Both dragons wear the law; game over only when every
+// pool is empty (S4: the partner carries on).
 function playerDies(gs, p) {
     p.lives -= 1
     p.weapon = null
@@ -1071,6 +1101,7 @@ function playerDies(gs, p) {
     p.state = 'down'; p.stateT = 0; p.z = 0; p.zv = 0
     p.knock = CFG.respawnKnock
     p.inv = CFG.respawnIFrames
+    p.hp = CFG.gaugeUnits   // #8969: the cabinet refilled the meter with the life
     p.grabFrom = null
     gs.livesFx = { tag: p.tag, t: CFG.livesFlash }
     gs.enemies.forEach((e) => { if (e.state === 'grab' && e.tgt === p.tag) { e.state = 'stagger'; e.stateT = CFG.hitstun } })
@@ -1564,7 +1595,7 @@ export function updateFighter(gs, p, pad) {
             gs.events.push(blue(p.tag, 'escape'))
         } else if (p.stateT >= CFG.grabTimeout) {
             p.state = 'idle'; p.presses = 0; p.grabFrom = null
-            playerDies(gs, p)
+            hitSeat(gs, p, CFG.seatGrab)   // #8969: the beating costs units, not the bank
         }
         return
     }
@@ -2172,7 +2203,7 @@ function updateEnemy(gs, e) {
         if (e.stateT > 2) {
             const hit = b.z <= 6 && Math.abs(e.x - b.x) <= 16 && Math.abs(e.y - b.y) <= 8 && b.state !== 'grabbed'
             if (hit && b.inv <= 0 && b.state !== 'dying' && gs.mode === 'play') {
-                playerDies(gs, b)
+                hitSeat(gs, b, CFG.seatMelee)   // #8969: the giant's charge is melee — one unit
                 e.state = 'back'; e.stateT = 0; e.attackCooldown = e.fury > 0 ? 45 : 90
                 break
             }
@@ -2260,7 +2291,7 @@ function updateEnemy(gs, e) {
             const hit = b.z <= 8 && Math.abs(e.x - b.x) <= def.reach + 4 && Math.abs(e.y - b.y) <= 8 && b.state !== 'grabbed'
             if ((hit || extra) && b.inv <= 0 && b.state !== 'dying' && gs.mode === 'play') {
                 if (!hit && kind === 'whip') e.lash = CFG.whipFlash   // the crack lands WITH the bite
-                playerDies(gs, b)
+                hitSeat(gs, b, CFG.seatMelee)   // #8969: every melee wear takes one unit of the meter
             }
         }
         if (e.stateT >= 14) { e.state = 'back'; e.stateT = 0; e.attackCooldown = 50 + Math.floor(rng(gs) * 50) }
@@ -2372,6 +2403,7 @@ function clearField(gs) {
         if (p.out) p.backAt = gs.tick
         p.out = false
         p.lives = Math.max(p.lives, 1)
+        p.hp = CFG.gaugeUnits   // #8969: every fresh field refills the meter with the seat
         p.state = 'idle'; p.stateT = 0; p.z = 0; p.zv = 0
         p.knock = 0 // #2874: the second wind walks on immediately — no stale beat
         p.inv = CFG.respawnIFrames
@@ -2604,7 +2636,11 @@ export function step(gs, pad = {}, pad2 = {}) {
             if (!done && gs.mode === 'play') {
                 for (const p of activeFighters(gs)) {
                     if (p.inv <= 0 && p.z <= 6 && Math.abs(pr.x - p.x) <= 10 && Math.abs(pr.y - p.y) <= 7) {
-                        playerDies(gs, p)
+                        // #8969: the magazine skips the meter — the cabinet's
+                        // instant death, gun or blade alike for the bank; thrown
+                        // steel and hurled heavy take units of health instead.
+                        if (pr.bullet) playerDies(gs, p)
+                        else hitSeat(gs, p, pr.heavy ? CFG.seatMelee : CFG.seatBlade)
                         gs.events.push('blade_hit')
                         done = true
                         break
@@ -3056,7 +3092,7 @@ export function stateHash(gs) {
     mix(gs.marian ? (gs.marian.freed ? 2 : 1) : 0)
     mix(gs.coop ? 1 : 0)
     const mixFighter = (p) => {
-        mix(p.x); mix(p.y); mix(p.z); mix(p.lives)
+        mix(p.x); mix(p.y); mix(p.z); mix(p.lives); mix(p.hp)   // #8969: the meter is the future
         mix(p.state.length); mix(p.face); mix(p.out ? 1 : 0)
         // #7775 gap 3: the table in the hand is the future — the bat and the
         // knife and the empty hand at the same pixel differ in what comes

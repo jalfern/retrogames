@@ -35,8 +35,12 @@ are all shipped). A run now opens the way the arcade did: the kidnapping movie (
 - **Depth is the dodge.** The street is a band (`DEEP_TOP..DEEP_BOT`); a swing
   only connects when `|dy| <= 8`. That single line IS the genre — `--mutant`
   plants a depth-blind hit and the check names the harm.
-- **Arcade lethal.** One clean enemy hit costs a life; 3 lives; 100-tick
-  respawn flicker.
+- **The cabinet's meter (#8969).** Five units of health per seat — the
+  strength graph at the BOTTOM of the screen, the Taito manual's own
+  placement. Melee takes one unit, thrown steel and a grab's beating take
+  two; an empty meter costs a life and refills with it; 3 lives; 100-tick
+  respawn flicker. The cabinet's instant-death attacks skip the meter:
+  Willy's magazine takes the bank outright, as the arcade did.
 - **Telegraphs.** `windup` (12 ticks) precedes every `attack`; hitting a goon
   in the windup staggers their turn away.
 - **Crowd law.** At most two goons may windup/attack at once (`attackersMax`).
@@ -140,9 +144,10 @@ S4 (the second dragon, #2807):
 - **The crowd splits by nearest** — a thug commits to the dragon closest and only
   switches when the other gets 24px meaningfully closer; windups, charges, casts
   and grabs finish on the dragon they started with (`ally-blind` mutant guards it).
-- **Arcade lethal wears on both seats** — a clean hit costs the seat it finds,
-  not Billy by name; lanes, blades and knees all resolve against whoever owns
-  the lane.
+- **The meter wears on both seats** — a blow takes the meter of the seat it
+  finds, not Billy by name; lanes, blades and knees all resolve against
+  whoever owns the lane, and only an empty meter (or the magazine) costs the
+  bank.
 - **Game over only when both banks run dry** — a drained seat goes dark, the
   partner carries the street, and the fallen dragon rides the **second wind**:
   one life back when the next stage opens (`seat-blind` mutant guards it).
@@ -787,17 +792,31 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
-- **OPEN — the life gauge the cabinet wore is absent: one hit costs a life where
-  the arcade gave five** (scout #7294, slot d): the Taito operating manual puts
-  the strength graph at the bottom of the screen and the cabinet's meter held
-  five units of health per dragon — a thug's punch took a slice, and only an
-  empty meter cost a life (two to start, an extra at 30,000). Ours replaced the
-  meter with instant death — "one hit from an enemy costs a life — arcade
-  lethal" — so one graze ends a run the cabinet would let you walk out of five
-  times over. A player who knows the original feels it in the first wave: the
-  street is survivable there; here it is not. The instant-death attacks only
-  carry meaning on top of a meter (Willy's magazine, a dynamite stick in the
-  face) — with lethal-on-one-hit they are the only hits that existed.
+- **CLOSED by #8969 — the life gauge the cabinet wore is absent: one hit cost
+  a life where the arcade gave five** (scout #7294, slot d): the Taito
+  operating manual puts the strength graph at the bottom of the screen and the
+  cabinet's meter held five units of health per dragon — a thug's punch took a
+  slice, and only an empty meter cost a life (two to start, an extra at
+  30,000). Ours had replaced the meter with instant death — "one hit from an
+  enemy costs a life — arcade lethal" — so one graze ended a run the cabinet
+  would let you walk out of five times over. A player who knows the original
+  feels it in the first wave: the street is survivable there; here it was not.
+  The instant-death attacks only carry meaning on top of a meter (Willy's
+  magazine, a dynamite stick in the face) — with lethal-on-one-hit they were
+  the only hits that existed. **STRUCK — shipped this session (#8969, branch
+  `forge/dd-scout-1219`)**: `p.hp` rides the seat and `stateHash`; `hitSeat`
+  is the door every blow takes — melee one unit, thrown steel and a grab's
+  beating two, an empty meter costs the life and refills with it (the
+  respawn, the second wind, the continue and the loop all refill it through
+  `clearField`); Willy's magazine still skips the meter and takes the bank
+  outright, the cabinet's own instant death. `drawHud` wears the strength
+  graph at the bottom of the screen in each seat's headband ink — dark cells
+  for what the meter lost — so the arcade's read returns to the screen it
+  always lived on. Pinned by ddragoncheck: the meter law on both seats (a
+  melee slice leaves the bank alone; the fifth hit costs the life and
+  refills), steel at two units, the magazine at full meter, the refills, the
+  hash bit, the graph's pixels, and `gauge-blind` puts the lethal rule back
+  and names the harm.
 - **OPEN — the cabinet's stage clock is absent**: every mission ran on a time
   limit and the clock reaching zero cost a life (the gameplay law every source
   repeats; the manual's screen map carries the counter). Ours has no timer
