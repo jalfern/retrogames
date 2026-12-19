@@ -1077,7 +1077,13 @@ export const RAMP7N = { x0: 314, x1: 322, z0: -31, z1: -20, h: 5.6 }
 // stored grind.ri index rides untouched (the deck-bar precedent, #8096).
 export const YARDS_RAILS = [
     { id: 'gantry-beam', ax: 312, ay: 6.3, az: 22, bx: 312, by: 6.3, bz: -22, kind: 'rail' },
-    { id: 'yard-track', ax: 324, ay: 0.35, az: -23, bx: 334, by: 0.35, bz: -23, kind: 'rail' },
+    // West end re-cut 324 → 321 (#8932, Jon: "Roll onto the worn rail, not a
+    // wall-plant. Preserve the roll-on intent.") — the rail head reaches west
+    // under the run-out's press window so the roll-on's descending pass latches
+    // instead of tipping out past the old 324 head. Hand-check: press
+    // (321.3, -25.3) θ 0.25 → latch t 0.88, lateral 0.55/0.6 — THIN; the
+    // five-seed verify + the grindcheck row ride the next increment.
+    { id: 'yard-track', ax: 321, ay: 0.35, az: -23, bx: 334, by: 0.35, bz: -23, kind: 'rail' },
 ]
 
 // The composed array: plaza + East + quarry + commons + terminal + lot — the
