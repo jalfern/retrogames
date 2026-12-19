@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -4541,6 +4541,40 @@ export function buildCity(scene) {
                 new THREE.MeshBasicMaterial({ color: 0xffd98a }))
             bulb.position.set(l.x, base + l.h + 0.06, l.z)
             g.add(pole, bulb)
+        })
+        // #8351 gap 1 — the water-edge shopfront light line: low light boxes on
+        // the quay edge bands, warm sodium faces (the road lamps' own 0xffd98a)
+        // and the shopfronts' additive pool wash spilling onto the strip, with
+        // two awning-hue sign accents — the sheet's waterfront light the 1.45 m
+        // lamps alone could not carry. The kit's own language: steel plinths,
+        // the pool wash and hue materials the ring road already wears. Static
+        // furniture only; the sim never sees it (ambience.js is data, not law).
+        const shopFaceMat = new THREE.MeshBasicMaterial({ color: 0xffd98a })
+        WATERFRONT_LIGHTS.forEach((l) => {
+            const grp = new THREE.Group()
+            const base = parkHeight(l.x, l.z)
+            grp.position.set(l.x, base, l.z)
+            const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.5, 0.3), steelMat)
+            plinth.position.y = 0.25
+            grp.add(plinth)
+            const face = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.2, 0.05), shopFaceMat)
+            face.position.set(0, 0.3, l.dir * 0.17)
+            grp.add(face)
+            if (l.accent >= 0) {
+                const sign = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.24, 0.05), hueMats[l.accent])
+                sign.position.set(0, 0.62, l.dir * 0.1)
+                grp.add(sign)
+            }
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+            g.add(grp)
+            // the pool: flat, additive, spilling onto the strip the fixture
+            // faces — it reads as spill, never as a painted decal, and never
+            // casts (it is light, not furniture)
+            const pool = new THREE.Mesh(poolGeo, poolMat)
+            pool.rotation.x = -Math.PI / 2
+            pool.scale.set(3.2, 2.4, 1)
+            pool.position.set(l.x, base + 0.04, l.z + l.dir * 1.3)
+            g.add(pool)
         })
     }
     // ── #8476 item 4 — the quarry kit: excavators, trucks, the mast, the
