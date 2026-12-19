@@ -2308,8 +2308,13 @@ console.log('attract column v2 (#4026 — watch pill, chevron boxes, drawn name)
     ok(S2.includes('attractLayout(u, W, H, st.top.length, COURSE.name.length, hudTop(safeTop))')
         && S2.includes('attractLayout(hs(), cssW, cssH, st.top.length, COURSE.name.length, hudTop(safeTop))'),
         'both attract layouts (draw + DEV hook) pass the safe-area HUD top')
-    ok(S2.includes('const selNameW = realW * fit'),
-        'the chevron boxes flank the drawn, fitted name — not an unspaced measure')
+    // #8986 item 2 (#9005) moved the name off the yellow title line onto the
+    // sel row, so the boxes flank the sel-row name measured IN THE SEL FONT
+    // (fa(A.sel.fs) is set immediately above the measure) — same intent as the
+    // old #4026 law (flank the DRAWN name), new line.
+    ok(S2.includes('hctx.font = fa(A.sel.fs)')
+        && S2.includes('const selNameW = hctx.measureText(COURSE.name).width'),
+        'the chevron boxes flank the drawn sel-row name, measured in the sel font')
     const V2 = [[1280, 720], [640, 426], [840, 420], [390, 844], [320, 480], [1512, 982], [768, 1024]]
     let pillOk = true; let boxOk = true; let flankOk = true; let wp = 99; let wb = 99; let wf = 99
     for (const [w, h] of V2) {

@@ -49,6 +49,9 @@ const PAIRS = [
     ['export const BUNT_SAG = 0.32', 'export const BUNT_SAG = 0.5'],
     // #808 mutant: side-blind 'across' yaw — stands on one side face away.
     ["orient === 'across' ? (side > 0 ? Math.PI - a : -a)", "orient === 'across' ? -a"],
+    // #8986 mutant: the random flip returns — a barrier's whole body can take
+    // the pair's dark half again (the dusk slab). Must die at the luma law.
+    ['const base = luma(a) >= luma(b) ? a : b', 'const base = shash(seed * 2.11 + 0.7) < 0.5 ? b : a'],
 ]
 if (MUTATE) {
     let src = readFileSync(SCENERY_SRC, 'utf8')
@@ -118,6 +121,15 @@ ok(ROOF_TOP_LOCAL * STAND_SCALE_STRAIGHT <= 4.6, `stand roof: straight stands to
     ok(skins.every((sk) => sk.stripes === 3 || sk.stripes === 4), 'barriers: stripe count is 3 or 4')
     const pairs = new Set(skins.map((sk) => `${sk.base}-${sk.stripe}`))
     ok(pairs.size >= 4, `barriers: ${pairs.size} distinct sponsor skins across the straight (≥ 4)`)
+    // #8986: the dark half of a pair is a stripe, never the wall — the random
+    // flip once let a barrier's whole body take #2a2320, a pure-black slab on
+    // the run-off ridge at dusk (broken geometry to the player). barrierSkin
+    // now orders each pair by luma: the lighter member always carries base.
+    const luma = (c) => 0.2126 * ((c >> 16) & 255) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255)
+    const law = Array.from({ length: 240 }, (_, s) => barrierSkin(s + 1))
+    ok(law.every((sk) => luma(sk.base) >= luma(sk.stripe)), 'barriers: base is always the luma-lighter half of the pair (#8986)')
+    const darkSkins = law.filter((sk) => sk.base === 0x2a2320 || sk.stripe === 0x2a2320)
+    ok(darkSkins.length > 0 && darkSkins.every((sk) => sk.stripe === 0x2a2320), `barriers: ${darkSkins.length} dark-half skins across 240 seeds, every one stripe-side (#8986 — never the wall)`)
     const hexes = (b) => b.children.filter((o) => Math.abs(o.position.y - 0.45) < 1e-6).map((o) => o.material.color.getHex())
     const b1 = hexes(primitiveProp('barrier', 3))
     const b2 = hexes(primitiveProp('barrier', 8))

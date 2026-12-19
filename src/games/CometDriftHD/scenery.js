@@ -90,11 +90,18 @@ export const SPONSOR_PAIRS = [
     [0xf2ece2, 0xc0392b], [0x2e6db0, 0xf1c40f], [0xf1c40f, 0x2a2320],
     [0x27ae60, 0xf2ece2], [0xe67e22, 0x2a2320], [0x8e44ad, 0xf2ece2],
 ]
+// sRGB-ish luma of a 0xRRGGBB, for ordering a sponsor pair (base vs stripe).
+const luma = (c) => 0.2126 * ((c >> 16) & 255) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255)
 export const barrierSkin = (seed) => {
     const i = Math.floor(shash(seed * 1.77 + 0.31) * SPONSOR_PAIRS.length) % SPONSOR_PAIRS.length
-    const flip = shash(seed * 2.11 + 0.7) < 0.5
     const [a, b] = SPONSOR_PAIRS[i]
-    return { base: flip ? b : a, stripe: flip ? a : b, stripes: 3 + Math.floor(shash(seed * 3.19 + 5.3) * 2) }
+    // #8986: the dark half of a pair is an accent, never the wall. A barrier
+    // whose whole body took #2a2320 read at dusk as a pure-black slab on the
+    // run-off — broken geometry, not a sponsor wall — so the lighter member
+    // always carries `base` and the darker the `stripe`.
+    const base = luma(a) >= luma(b) ? a : b
+    const stripe = base === a ? b : a
+    return { base, stripe, stripes: 3 + Math.floor(shash(seed * 3.19 + 5.3) * 2) }
 }
 
 // #675: signage. Boards now carry real branding — a brand line and a big
