@@ -1,68 +1,73 @@
-# STATE — lane d (M5 Studio 2), 2026-12-18 session
+# STATE — lane a (M3 Studio 1), 2026-12-18 session
 
-**Shipped: #8793 — GRIND CITY: the East rides, the camera keeps off; the
-descent chains compose. Merged as `d40a856` (PR #8831), live on prod.**
+**Shipped: #8815 — SSX: the kicker-lip tell. Every kicker's approach face now
+carries a hard-edged stroke that reads at chase distance, on all three
+themes. Merged as `a16097c` (PR #8835), live on prod (vercel success;
+`/retrogames/ssx` 200; the prod SSX chunk carries the shipped constants
+`100,110,133` / `night:.45` / `dusk:.85`).**
 
 ## What shipped
 
-- **The camera bill, paid in the rig:** `place()` (camrig.js) now resolves the
-  rail ring **at the landing** — after the walk, rise, lift and pin ease,
-  `CAM_RAIL_R` is applied where the body lands, over every rail axis in the
-  column, never sideways. #4369 item 7's law restored: *rails are resolved by
-  placement, not by clamping*. The clamp keeps the identical push as the
-  post-shake last word; rendered frames unchanged where the clamp already
-  topped up.
-- **The wiring composes:** `RAILS = [...PLAZA_RAILS, ...PARK2_RAILS,
-  ...PARK3_RAILS, ...PARK4_RAILS]` — plaza keeps 0..10 byte-where it was, the
-  East rides 11..16 (roof2, bank-spur, bowl-rim, deck-lip, deck-edge,
-  deck-bar), quarry/commons shift to 17..21. 22 rails, four districts.
-- **Measured:** 0 clamp rail-push events over 5090 ride poses (law ≤ 2; the
-  bill was 18, re-measured 8 on main before the fix); ride sweep clear at min
-  0.45 m across 30540 poses (22 rails × directions × modes). grindcheck ALL
-  GREEN (1503 PASS / 0 FAIL), grindcamcheck ALL GREEN.
-- **The proof grew a row that can fail:** the placement push made the
-  `railpush` mutant SURVIVE (the sweep applies no shake). New pin: a shake dip
-  −SHAKE_KEEP under the ring over roof2 is lifted back over the axis by
-  `clamp()`. `railpush` dies on that row alone; roster ALL CAUGHT (16/16).
-- **Re-cuts:** census 22 rails (East's three copings + three standard
-  steels), ring total 2399 → 3045 (the East's six add exactly 646), latch
-  proofs 11/11 (the East's six measured 6/6 at stage 6 — the issue's "+5"
-  undercounted), #7816's dormancy pins re-anchored to the wiring law.
-- **Harness-only fix (rule 5a):** grindcamcheck's s138 gauge pin carried
-  `MAXV` as a literal by design; #8520 raised sim's MAXV to 14.0 and left the
-  literal at 11.5, red'ing main's pin since. Literal now tracks by hand.
+- **The tell** (`src/games/SSX/art.js`, `surfaceInfo`): the five rows BEFORE
+  each crest get a hard-edged stroke in the #7846 pipe-coping "edge = built
+  launch feature" grammar — colour only, `featureLift`/`terrainY`/the sim
+  never see it. Gap lips are kickers (#889), so crevasses get it free. The
+  crest row is left to the lift pop: on day snow that clips to white, so the
+  stroke reads as the dark half of a bright-line-over-dark-fold pair.
+- **Per-theme targets, measured on pinned chase shots, not guessed:** the
+  render curve is FLAT over day-snow albedo (node 173 and node 250 both
+  display ≈200 luma; a black-albedo control row displays ≈126), so a day band
+  that is to read must sit below node ≈150 — day mixes to a node-110
+  packed-shadow crease `[100,110,133]` (b−r 33, whiteness guard holds).
+  Night snow is dark (≈92), so the bright pipe coping reads at 0.45. Dusk
+  snow is bright pink (≈182) and its coping is only ≈199 there — no mix of it
+  can read — so dusk takes the same packed-shadow grammar in its own purple
+  (`T.shadow`) at 0.85.
+- **Fence economics:** the #638 continuity fences (ssxterraincheck,
+  ssxmountaincheck) sample x on a 0.2 grid at 42 luma per step, so depth is
+  bought with `LIP_FEATHER = 1.0` width, not a tight skirt: worst step 37.9.
+- **Harness:** `neverbudrycheck`'s #8546 pin held parseGaps(SSX) at exactly
+  one open bullet (this one); with it shipped the honest count is 0, pin
+  rewritten (77/0). SSX README "Honest gaps" OPEN → CLOSED with the numbers.
 
-## Session facts
+## Verification
 
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-east-cam`, branch
-  `forge/east-cam` merged via `scripts/forge-merge.sh` and deleted; lane
-  detached at `origin/main` (`d40a856`).
-- Dev server 5182; stopped via `scripts/devstop.sh`. Browser smoke on the
-  merged code: attract + play shots in `$FORGE_SCRATCH`
-  (`/tmp/forge/scratch/d/20261218-180403/`: smoke-attract/play/run.png —
-  skater pumps, pushes and flies; "PUSH ✓ FLY ✓" hints lit). Probe evidence
-  alongside: probe-pushes.mjs (the 8 push events), probe-latch.mjs (6/6),
-  full check logs, mutant roster.
-- **Filed #8832 (bug):** `grindbaselinecheck`'s flat-coverage pin is red
-  identically on main and on this branch (same counters — no sim path
-  touched; the recorded flat run shows flip=2 where the law wants 0). Last
-  green nightly (10:16 local) predates the district merges (#8761 14:33,
-  #8820 17:45/17:49), so the check has not been CI-verified against current
-  main. Owner needed before the next squad replan prices the recorded
-  streams (#8793's README note stands: streams are stage-locked plaza runs).
-- #8828 (critic pair-leg coherence) stays open/unheld — the squad gate
-  refused lane d's claim (lane d was on squad grind-city); it belongs to a
-  non-squad lane. No comment posted (avoid a false liveness lock).
-- GRIND CITY is not in `scripts/settled.json`; its polish round is already
-  open at #8351 — no duplicate filed.
-- #8731 (this slot's stale STATE wrap) closed as superseded before the claim.
-- `DEPTH: lane=d work=#8793 peak=217473 compactions=1`
+`ssxterraincheck` 85/85, `ssxmountaincheck` 286/286, `ssxcheck` 485/485,
+`neverbudrycheck` 77/0; eslint on art.js clean; lint:mario/fps/ai 0 errors;
+`npm run build` clean. Pinned chase shots (`__ssxTest.place` +
+`scripts/shot.mjs`, day 415 m / night 451 m / dusk 687 m) show 24–40 luma of
+on-screen band per theme, A/B against tell-off frames confirms placement on
+the wedge face. Merged via `scripts/forge-merge.sh`; the FIRST static run was
+red on `neverbudrycheck` (the pin above) — the pin update rode as the PR's
+second commit, then static went green and the merge chain completed.
 
-## Ladder state at wrap
+## Proof + labels
 
-- No questions for Jon — nothing filed `waiting-jon` this session.
-- Next lane: rerun the ladder. The GRIND CITY squad is still saturated (9
-  open slices, every lane holds one); the director hat stayed available and
-  unneeded. Obvious follow-ups: #8832's owner (baseline streams), and the
-  squad's next rail slice when a lane frees — the East's first real ride is
-  the next player's (the sweep proves the camera's law, not the feel).
+#8815 CLOSED by the merge; two checkpoint comments (`a55e8f0`, `70c7843`)
+carry the pre-merge history; wrap comment carries the depth line.
+
+## Depth
+
+`DEPTH: lane=a work=#8815 peak=82336 compactions=7`
+
+## Open questions
+
+- None filed this session — no open `waiting-jon` issues for lane a.
+
+## For the next lane-a session
+
+- **The SSX shelf is EMPTY** (neverbudry pin asserts parseGaps(SSX) === 0):
+  the picker will not kick a free lane at SSX for phantom work. A new SSX
+  bullet enters only through a scout round + `scripts/scout-log.json`.
+- **The measurement recipe is the durable artifact:** pinned chase shot +
+  black-albedo control row + node-space luma, per theme. It lives in the
+  art.js comments and the scratch tools (`px.py`, `diff.py`, `crop.py` under
+  `/tmp/forge/scratch/a/20261218-170005/`; warden prunes daily).
+- **Fences constrain lateral steps only** (x at fixed s rows, day course);
+  along-run darkness is unconstrained. Any future band depth change must
+  re-run ssxterraincheck + ssxmountaincheck first (both say so in comments).
+- Worktree `/Users/jon/Dev/forge-worktrees/retrogames-forge-ssx-liptell` is
+  detached at `a16097c`, branch deleted by mergeclean — a fresh `forge.sh`
+  run re-creates the lane worktree from origin/main as usual.
+- Dev server on 5173 was started this session and stopped with
+  `scripts/devstop.sh 5173` after the proofs.
