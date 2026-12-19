@@ -10,7 +10,7 @@
 // #8161 — the GATE: EAST_BOUND + DISTRICT_SEAT open the east branch's cards
 // onto the district's own ground and bound (the plaza's clamp and seat never
 // move — plaza runs stay byte-identical).
-import { groundHeightAt, groundGradAt, RAILS, LETTERS, lettersAt, GAP, BOUND, EAST_BOUND, DISTRICT_SEAT, PARK2, PARK3, PARK4, PARK5, PARK6, QUARRY_SEAT, QUARRY_BOUND, COMMONS_SEAT, COMMONS_BOUND, LOT_SEAT, LOT_BOUND, TERMINAL_SEAT, TERMINAL_BOUND, GEMS, GEM_PTS, SECRET, railClosest, railAt, railLen, overVoid } from './park.js'
+import { groundHeightAt, groundGradAt, RAILS, LETTERS, lettersAt, GAP, BOUND, EAST_BOUND, DISTRICT_SEAT, PARK2, PARK3, PARK4, PARK5, PARK6, QUARRY_SEAT, QUARRY_BOUND, COMMONS_SEAT, COMMONS_BOUND, LOT_SEAT, LOT_BOUND, TERMINAL_SEAT, TERMINAL_BOUND, GEMS, GEM_PTS, SECRET, railClosest, railAt, railLen, overVoid, wallFieldHeight } from './park.js'
 import { STAGES, OBJ_TARGETS, STAGE_BONUS, clampStage } from './levels.js'
 
 // #8161 — THE GATE LAW: the east branch's cards ride the merged world east to
@@ -134,6 +134,21 @@ export const PLANT_GAIN = 0.9    // share of the climb momentum (speed·slope) c
 // shows up as time, exactly slice 33's doctrine. The drain law (grindcheck)
 // pins all three so a KEEP walked back goes red.
 export const PLANT_KEEP = 0.55   // horizontal drive surviving the plant — the height is bought with the ride, the roll is kept
+// THE WALL HOLDS ITS LINE (#9011 — the #8820 wall-carry's named future): the
+// bearing wall is a wall, not a slope. The grounded follow has no slope limit
+// (speed decay only), so a CLOSED notch's ridge was crawlable across — the
+// face climbed everywhere, land() never firing inside the band. The wall's own
+// field answers at both contacts (the grounded follow and the landing snap):
+// at or above this line, and the wall IS the ground at the contact (never
+// max()'d over by the mezzanine's slab, the kicker's face or any other field),
+// the board bails into the wall — the tumble the ground already owns — instead
+// of riding up it. 1.5 = half the ridge: the sill's own ramp peaks at field
+// 0.5 (WINDOW6.sill), three times under the line, so the open notch's floor
+// route never hears the law (variant 3's roll-through stays byte-identical),
+// and the closed notch's body crosses it mid-face. A splice that raises the
+// sill to the ridge (or zeroes the window) makes the sill the body — the law
+// reads the field, so it answers the splice without knowing it happened.
+export const WALL_BODY_H = 1.5   // m — the wall field's own height at which the ridge is the body: the board eats it
 // ROOF-CREST PLANT (#3941 slice 52 — the lip gets its own law): the south
 // quarterpipe's crown is a smoothstep squared, so its grade FALLS below
 // PLANT_SLOPE from z ≈ 13.2 — the very shoulder under the coping, where a
@@ -1325,7 +1340,16 @@ function land(s) {
         s.airTrick = null
     }
     if (bailedAir) { bail(s, 'BAILED — landed it short'); return }
+    // THE WALL HOLDS ITS LINE (#9011) — the snap's own voice (the issue's law):
+    // an air ending inside a closed wall's body bails into it — the tumble the
+    // ground already owns — instead of being set over the top. The grounded
+    // follow carries the same law; this is the airborne half (the reproduction's
+    // measured ollie-into-the-band case). The sill stays floor — peak field 0.5,
+    // under the body line — and the wall must BE the ground here (never max()'d
+    // over by another field): the open notch's route is untouched, byte-exact.
     const h = groundHeightAt(s.x, s.z)
+    const wf = wallFieldHeight(s.x, s.z)
+    if (wf >= WALL_BODY_H && h === wf) { bail(s, 'THE WALL HOLDS ITS LINE'); return }
     s.y = h
     // #3941 slice 150 — THE DARE PAYS: this line is the CLEAN side of the landing —
     // an air bail returned above, and bail() zeroes the peak at every crash and at
@@ -2251,6 +2275,19 @@ export function step(s, input, dt = 1 / 60) {
             s.airVXZ = s.speed
             ev(s, 'launch')
         } else {
+            // THE WALL HOLDS ITS LINE (#9011): the wall's own voice on the
+            // grounded contact — a board that meets a closed wall's body (the
+            // field at or above the line, and the wall IS the ground here)
+            // bails into it instead of riding up the face. The grounded follow
+            // has no slope limit; this is the law the crawl never had. The
+            // sill's flank peaks under the line: the open notch's floor route
+            // is untouched, byte-exact.
+            const wf = wallFieldHeight(s.x, s.z)
+            if (wf >= WALL_BODY_H && h === wf) {
+                bail(s, 'THE WALL HOLDS ITS LINE')
+                s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down
+                return s
+            }
             s.y = h
         }
     }
