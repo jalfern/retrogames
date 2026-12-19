@@ -50,6 +50,13 @@ const runBot = (seed, max = 20000) => {
         `mode=${gs.mode} lives=${gs.lives}`)
 }
 
+// #9087 the vulcan cadence for laws that hold fire to flow damage: the hold
+// suppresses the stream (the drink runs in silence), so the law pays the
+// trade-off — drink to the minimum bite (CFG.vulcanMin = 10), loose, press
+// again. The release sits at i % 11 === 0, so a loop following another held
+// loop still opens on a press edge instead of inheriting a stale hold.
+const vulcanCadence = (i) => i % 11 !== 0
+
 { // determinism law: seed + pad stream => identical hashes
     const a = makeGame(7); const b = makeGame(7)
     let same = true
@@ -639,13 +646,21 @@ const runBot = (seed, max = 20000) => {
 }
 
 { // #7372 VULCAN CHARGES — the cabinet's default shot charges from the first
-  // second: the hold drinks while the stream keeps firing, the release looses
-  // a gold round that bites for two (the charge-and-release the capsule arms
-  // always had, now on the floor arm)
+  // second: the hold drinks, the release looses a gold round that bites for
+  // two (the charge-and-release the capsule arms always had, now on the floor
+  // arm). #9087 superseded the stream half of this cluster's first law: the
+  // hold drinks IN SILENCE now — the silence/press-answer trade-off is
+  // guarded by the #9087 laws below; this cluster keeps the drink, the tiers,
+  // the cap and the no-leak promises, which #9087 did not touch.
     const gs = makeGame(73)
-    for (let i = 0; i < 30; i++) { step(gs, { a: true }); gs.events.length = 0 }
-    const streamLive = gs.shots.some((q) => q.kind === 'v' && q.size === 0)
-    r.check('#7372 the held vulcan drinks charge while the stream keeps firing', gs.ship.charge === 30 && streamLive, `charge=${gs.ship.charge} stream=${streamLive}`)
+    let volleys = 0
+    for (let i = 0; i < 30; i++) {
+        step(gs, { a: true })
+        volleys += gs.shots.filter((q) => q.kind === 'v' && q.size === 0 && !q.charged).length
+        gs.shots.length = 0; gs.events.length = 0
+    }
+    r.check('#7372 the held vulcan drinks charge to 30 — #9087: in silence (the press answered once, the stream stayed home)',
+        gs.ship.charge === 30 && volleys === 1, `charge=${gs.ship.charge} volleys=${volleys}`)
     step(gs, {}) // release at tier 1 (30 >= 25)
     const ch = gs.shots.filter((q) => q.kind === 'v' && q.charged)
     r.check('#7372 a charged release looses the tier round and empties the drink', ch.length === 1 && ch[0].size === 1 && gs.ship.charge === 0, `charged=${ch.length} size=${ch[0]?.size ?? '-'} charge=${gs.ship.charge}`)
@@ -697,11 +712,50 @@ const runBot = (seed, max = 20000) => {
     r.check('#7372 a capsule change empties the drink — no leaked round on the new arm', gs.ship.weapon === 'laser' && gs.ship.charge === 0, `weapon=${gs.ship.weapon} charge=${gs.ship.charge}`)
 }
 
-{ // #7372 the autopilot never releases on vulcan — the measured winnability
-  // waters stand byte-identical: the charge drinks, nothing extra looses
+{ // #9087 the charge has a price — the original's central trade-off, restored.
+  // The hold drinks charge and BLOCKS the Vulcan stream: the press answers once,
+  // the sustained hold is silent lead, the release looses the tier. The #7372
+  // "stream keeps drinking while the hold drinks" interpretation is overturned
+  // here — these laws are the red-before/green-after proof.
+    const gs = makeGame(1)
+    gs.ship.inv = 999999
+    gs.shots.length = 0
+    let stream = 0
+    for (let t = 0; t < 30; t++) {
+        step(gs, { a: true })
+        stream += gs.shots.filter((q) => q.kind === 'v' && !q.charged).length
+        gs.shots.length = 0
+        gs.events.length = 0
+    }
+    r.check('#9087 the hold drinks in silence: 30 ticks of pad.a lay ONE stream round (the press answer), not one per cooldown',
+        stream === 1 && gs.ship.charge === 30, `stream=${stream} charge=${gs.ship.charge}`)
+    gs.shots.length = 0
+    step(gs, {})
+    const bite = gs.shots.filter((q) => q.kind === 'v' && q.charged)
+    r.check('#9087 the release looses the tier — a 30-tick drink is a tier-1 bite (25≤charge<50), and the meter empties',
+        bite.length === 1 && bite[0].size === 1 && gs.ship.charge === 0, `bite=${bite.length} size=${bite[0] ? bite[0].size : '-'} charge=${gs.ship.charge}`)
+    gs.shots.length = 0
+    step(gs, { a: true })
+    r.check('#9087 the press answers again after the release — the stream is suppressed, never deleted',
+        gs.shots.filter((q) => q.kind === 'v' && !q.charged).length >= 1, `stream=${gs.shots.filter((q) => q.kind === 'v' && !q.charged).length}`)
+}
+
+{ // #9087 the autopilot's trigger discipline — on an open lane the hold drinks
+  // to the bite and the release looses it. The #7372 water ("the autopilot
+  // never releases on vulcan") is overturned with it: the brain pays the
+  // trade-off like the cabinet's pilot, and the winnability floors are
+  // re-measured below, not assumed. The field is cleared each tick so the law
+  // reads the cadence itself, not the seed's traffic — the tap half of the
+  // trade-off (a closing threat gets the flat rate) is what the floors prove.
     const gs = makeGame(73)
-    for (let i = 0; i < 300; i++) { step(gs, autopilot(gs)); gs.events.length = 0 }
-    r.check('#7372 the autopilot holds the trigger: no charged round ever looses', gs.ship.weapon === 'vulcan' && !gs.shots.some((q) => q.kind === 'v' && q.charged), `weapon=${gs.ship.weapon} charged=${gs.shots.filter((q) => q.kind === 'v' && q.charged).length}`)
+    let bites = 0
+    for (let i = 0; i < 300; i++) {
+        gs.enemies.length = 0; gs.bullets.length = 0; gs.missiles.length = 0
+        step(gs, autopilot(gs))
+        if (gs.events.includes('vcharge')) bites += 1
+        gs.events.length = 0
+    }
+    r.check('#9087 the autopilot releases on the cadence: charged rounds DO loose on vulcan', gs.ship.weapon === 'vulcan' && bites > 0, `weapon=${gs.ship.weapon} bites=${bites}`)
 }
 
 { // the hunter law: hard home at launch, then it STRAIGHTENS and sails past
@@ -746,13 +800,13 @@ const runBot = (seed, max = 20000) => {
     r.check('the great ship closes to fighting range', gs.p1.x <= gs.camX + W - 100, `p1.x-camX ${Math.round(gs.p1.x - gs.camX)}`)
     gs.p1.mouth = 'closed'; gs.p1.mouthT = 999
     const hp0 = gs.p1.coreHp
-    for (let i = 0; i < 60; i++) { step(gs, { a: true }); gs.events.length = 0 }
+    for (let i = 0; i < 60; i++) { step(gs, { a: vulcanCadence(i) }); gs.events.length = 0 }
     r.check('sealed armour eats the fire — the core does NOT drop', gs.p1.coreHp === hp0, `core ${hp0} -> ${gs.p1.coreHp}`)
     gs.p1.mouth = 'open'; gs.p1.mouthT = 9999
-    for (let i = 0; i < 120; i++) { step(gs, { a: true }); gs.events.length = 0 }
+    for (let i = 0; i < 120; i++) { step(gs, { a: vulcanCadence(i) }); gs.events.length = 0 }
     r.check('the gape is the only window — aligned fire lands on the core', gs.p1.coreHp < hp0, `core ${hp0} -> ${gs.p1.coreHp}`)
     gs.p1.coreHp = 1
-    for (let i = 0; i < 260 && gs.p1 && gs.leg === 1; i++) { step(gs, { a: true }); gs.events.length = 0 }
+    for (let i = 0; i < 260 && gs.p1 && gs.leg === 1; i++) { step(gs, { a: vulcanCadence(i) }); gs.events.length = 0 }
     r.check('break the core and the convoy presses on — LEG 2 opens, the stage is NOT over', gs.leg === 2 && gs.mode === 'play' && !gs.cleared, `leg=${gs.leg} mode=${gs.mode} cleared=${gs.cleared ? 1 : 0}`)
 }
 
@@ -767,16 +821,24 @@ const runBot = (seed, max = 20000) => {
     for (let i = 0; i < 360 && gs.p1.x > gs.camX + W - 120; i++) { step(gs, {}); gs.events.length = 0 }
     gs.p1.mouth = 'open'; gs.p1.mouthT = 99999
     gs.p1.coreHp = 1
-    for (let i = 0; i < 400 && gs.leg === 1; i++) { step(gs, { a: true }); gs.events.length = 0 } // core + death roll + handoff
+    for (let i = 0; i < 400 && gs.leg === 1; i++) { step(gs, { a: vulcanCadence(i) }); gs.events.length = 0 } // core + death roll + handoff
     r.check('the Phase-1 wreck hands over: LEG 2 scrolls on', gs.leg === 2 && gs.mode === 'play' && !gs.cleared, `leg=${gs.leg} mode=${gs.mode}`)
     for (let i = 0; i < 2200 && !gs.p2; i++) { step(gs, autopilot(gs)); gs.events.length = 0 }
     r.check('LEG 2 ends at the twin-core fortress', !!gs.p2 && gs.camLock, `p2=${!!gs.p2} camLock=${gs.camLock}`)
     gs.ship.inv = 999999
     for (const c of gs.p2.cores) { c.mouth = 'open'; c.mouthT = 99999; c.hp = 1 }
-    gs.ship.y = CORE_Y[0]
-    for (let i = 0; i < 120 && gs.p2.cores[0].hp > 0; i++) { step(gs, { a: true }); gs.events.length = 0 } // first heart, upper vent
-    gs.ship.y = CORE_Y[1]
-    for (let i = 0; i < 700 && gs.leg === 2; i++) { step(gs, { a: true }); gs.events.length = 0 } // second heart + the #2835 double walk
+    // #9087: the drink-and-loose cadence lays fewer volleys than the old held
+    // stream, so the upper vent no longer falls to strays laid during the
+    // approach — the law walks to each heart in turn, the way the cabinet's
+    // pilot does. The cascade stays deterministic: no bot luck, no rng, and
+    // the #2835 double walk rides the same loop (dyingT runs, the gate walks).
+    let t2 = 0
+    while (gs.leg === 2 && gs.mode === 'play' && t2 < 1400) {
+        if (gs.p2) { const ci = gs.p2.cores.findIndex((c) => c.hp > 0); if (ci >= 0) gs.ship.y = CORE_Y[ci] }
+        step(gs, { a: vulcanCadence(t2) })
+        gs.events.length = 0
+        t2 += 1
+    }
     r.check('both hearts stopped at last — and STILL it is not over: LEG 3 opens (#2911)',
         gs.leg === 3 && gs.mode === 'play' && !gs.cleared, `leg=${gs.leg} mode=${gs.mode}`)
     for (let i = 0; i < 1600 && !gs.dobk; i++) { step(gs, autopilot(gs)); gs.events.length = 0 }
@@ -952,13 +1014,14 @@ const runBot = (seed, max = 20000) => {
     const up = fan.find((q) => q.vy < -0.3)
     r.check('FIRE × bits: a chained vulcan FANS — the flank bit shoots outward, the nose stays true',
         fan.length === 4 && !!up && fan[0].vy === 0, `streams=${fan.length} upvy=${up ? up.vy.toFixed(2) : 'flat'}`)
-    // the orbit throws the fan both wings over one full spin
+    // the orbit throws the fan both wings over one full spin — #9087: on the
+    // PRESS cadence (the hold drinks in silence now), one tap per vulcanCd
     gs.bits.unshift({ id: 4 })
     let wingUp = 0, wingDown = 0
     for (let t = 0; t < 76; t++) {
         gs.ship.inv = 999999
         gs.shots.length = 0
-        step(gs, { a: true })
+        step(gs, { a: t % 7 === 0 })
         for (const q of gs.shots) {
             if (q.kind !== 'v' || q.vy === 0) continue
             if (q.vy < -0.3) wingUp += 1
@@ -1050,19 +1113,19 @@ const runBot = (seed, max = 20000) => {
     r.check('the fortress closes to fighting range', gs.p2.x <= gs.camX + W - 100, `x-cam ${Math.round(gs.p2.x - gs.camX)}`)
     for (const c of gs.p2.cores) { c.mouth = 'closed'; c.mouthT = 9999 }
     const hp0 = [gs.p2.cores[0].hp, gs.p2.cores[1].hp]
-    for (let i = 0; i < 60; i++) { step(gs, { a: true }); gs.events.length = 0 }
+    for (let i = 0; i < 60; i++) { step(gs, { a: vulcanCadence(i) }); gs.events.length = 0 }
     r.check('sealed plating eats the stream — no core drops', hp0.every((h, i) => gs.p2.cores[i].hp === h), `cores ${gs.p2.cores.map((c) => c.hp).join('/')}`)
     // only the gaped core takes fire: open the UPPER vent, shoot the lanes
     gs.p2.cores[0].mouth = 'open'; gs.p2.cores[0].mouthT = 9999
     gs.ship.y = 92
-    for (let i = 0; i < 80; i++) { step(gs, { a: true }); gs.events.length = 0 }
+    for (let i = 0; i < 80; i++) { step(gs, { a: vulcanCadence(i) }); gs.events.length = 0 }
     r.check('a gaped vent falls to aimed fire — the sealed twin does not', gs.p2.cores[0].hp < hp0[0] && gs.p2.cores[1].hp === hp0[1], `cores ${gs.p2.cores.map((c) => c.hp).join('/')}`)
     // break one heart: the survivor enrages, the stage is NOT over
     gs.p2.cores[1].mouth = 'open'; gs.p2.cores[1].mouthT = 9999
     gs.p2.cores[0].hp = 1; gs.p2.cores[1].hp = 1
     gs.ship.y = 148
     let sawDown = false
-    for (let i = 0; i < 120 && !sawDown; i++) { step(gs, { a: true }); sawDown = gs.events.includes('coredown'); gs.events.length = 0 }
+    for (let i = 0; i < 120 && !sawDown; i++) { step(gs, { a: vulcanCadence(i) }); sawDown = gs.events.includes('coredown'); gs.events.length = 0 }
     const alive = gs.p2.cores.find((c) => c.hp > 0)
     r.check('a broken core enrages the survivor — and the fortress still stands', sawDown && gs.mode === 'play' && !!alive && alive.enraged && gs.p2.dyingT === 0, `cores ${gs.p2.cores.map((c) => `${c.hp}${c.enraged ? '!' : ''}`).join('/')} mode=${gs.mode}`)
     // the enrage is real: the survivor's closed wait runs at double speed
@@ -1073,7 +1136,7 @@ const runBot = (seed, max = 20000) => {
     // both hearts stop together
     alive.hp = 1
     gs.ship.y = CORE_Y[gs.p2.cores.indexOf(alive)]
-    for (let i = 0; i < 700 && gs.leg === 2; i++) { step(gs, { a: true }); gs.events.length = 0 }
+    for (let i = 0; i < 700 && gs.leg === 2; i++) { step(gs, { a: vulcanCadence(i) }); gs.events.length = 0 }
     r.check('both hearts down: the fortress falls — and the road to the walking gate opens (#2911)',
         gs.leg === 3 && gs.mode === 'play' && !gs.cleared, `leg=${gs.leg} mode=${gs.mode}`)
 }
@@ -1092,7 +1155,7 @@ const runBot = (seed, max = 20000) => {
     gs2.enemies.length = 0
     gs2.enemies.push({ id: 900, kind: 'bitpod', x: gs2.ship.x + 60, y: gs2.ship.y, baseY: gs2.ship.y, bob: 0.5, hp: 7, n: 3, vx: -0.7, inv: 0, anim: 0, holdT: 40, anchorX: gs2.camX, state: 'hold' })
     let free = false
-    for (let t = 0; t < 80 && !free; t++) { step(gs2, { a: true }); free = gs2.events.includes('bitfree'); gs2.events.length = 0 }
+    for (let t = 0; t < 80 && !free; t++) { step(gs2, { a: vulcanCadence(t) }); free = gs2.events.includes('bitfree'); gs2.events.length = 0 }
     const bits0 = gs2.caps.filter((c) => c.type === 'bit').length
     r.check('a downed carrier spills its bits as capsules', free && bits0 >= 3, `caps ${bits0}`)
     let chained = 0
@@ -1153,7 +1216,7 @@ const runBot = (seed, max = 20000) => {
     for (let t = 0; t < 120 && gs.p2.cores[0].hp === h0; t++) {
         gs.ship.inv = 999999
         gs.ship.y = CORE_Y[0] + gs.p2.swayOff
-        step(gs, { a: true }); gs.events.length = 0
+        step(gs, { a: vulcanCadence(t) }); gs.events.length = 0
     }
     r.check('aiming follows the sway — the tracked lane still kills the core', gs.p2.cores[0].hp < h0, `hp ${h0}->${gs.p2.cores[0].hp}`)
 }
@@ -1166,9 +1229,9 @@ const runBot = (seed, max = 20000) => {
     gs.p2.cores[0].mouth = 'open'; gs.p2.cores[0].mouthT = 10000
     gs.p2.cores[1].mouth = 'open'; gs.p2.cores[1].mouthT = 10000
     gs.p2.cores[0].hp = 1; gs.p2.cores[1].hp = 2
-    for (let t = 0; t < 300 && gs.p2.cores[0].hp > 0; t++) { gs.ship.inv = 999999; gs.ship.y = CORE_Y[0] + gs.p2.swayOff; step(gs, { a: true }); gs.events.length = 0 }
+    for (let t = 0; t < 300 && gs.p2.cores[0].hp > 0; t++) { gs.ship.inv = 999999; gs.ship.y = CORE_Y[0] + gs.p2.swayOff; step(gs, { a: vulcanCadence(t) }); gs.events.length = 0 }
     r.check('the first heart falls and the face still fights', gs.p2.dyingT === 0 && gs.p2.cores[0].hp === 0)
-    for (let t = 0; t < 300 && gs.p2.dyingT === 0; t++) { gs.ship.inv = 999999; gs.ship.y = CORE_Y[1] + gs.p2.swayOff; step(gs, { a: true }); gs.events.length = 0 }
+    for (let t = 0; t < 300 && gs.p2.dyingT === 0; t++) { gs.ship.inv = 999999; gs.ship.y = CORE_Y[1] + gs.p2.swayOff; step(gs, { a: vulcanCadence(t) }); gs.events.length = 0 }
     r.check('the wreck walk starts at the last-fallen port, double-length', gs.p2.lastCore === 1 && gs.p2.dyingT > 300, `last ${gs.p2.lastCore} dyingT ${gs.p2.dyingT}`)
     const booms = []
     for (let t = 0; t < 640 && gs.leg === 2; t++) { gs.ship.inv = 999999; step(gs, {}); if (gs.events.includes('boom') && gs.p2) booms.push({ x: gs.lastHitX, y: gs.lastHitY }); gs.events.length = 0 }
@@ -1635,10 +1698,10 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
     while (g2.dobk.x > g2.dobk.targetX) { step(g2, {}); g2.events.length = 0 }
     const hp0 = g2.dobk.hp
     g2.ship.x = g2.camX + 60; g2.ship.y = 100
-    for (let t = 0; t < 40; t++) { step(g2, { a: true }); g2.events.length = 0 }
+    for (let t = 0; t < 40; t++) { step(g2, { a: vulcanCadence(t) }); g2.events.length = 0 }
     const hpSlab = g2.dobk.hp
     g2.ship.y = FIELD_BOT - 10 // the belly alley — the leading leg still walks through it
-    for (let t = 0; t < 40; t++) { step(g2, { a: true }); g2.events.length = 0 }
+    for (let t = 0; t < 40; t++) { step(g2, { a: vulcanCadence(t) }); g2.events.length = 0 }
     r.check('#2911: flesh-armour — the slab AND the legs spend the one pool',
         hpSlab < hp0 && g2.dobk.hp < hpSlab, `hp ${hp0}->${hpSlab}->${g2.dobk.hp}`)
     // the wall law: the slab face grinds; the alley under the belly flies free
@@ -3339,7 +3402,9 @@ const hudClearRow = (src) => {
 // ---------------------------------------------- the teach curve (#7982) -----
 // The cabinet's Stage 1 opens gentle: a first-timer keeps the bank into
 // Stage 2. Measured with the scout's basic wall-reading pilot — holds the
-// trigger, keeps the mid-screen band, verticals flip on the 24-tick clock,
+// trigger on the #9087 cadence (drink to the bite, loose, press again: the
+// hold alone is silent lead now), keeps the mid-screen band, verticals flip
+// on the 24-tick clock,
 // each slab skipped to the nearer flyable lip — zero input variance, seed 1,
 // the authored waves only. At @270 the opening's aimed-fire pocket stacked
 // the first duelist on the first slab turret and this run died in it (game
@@ -3356,7 +3421,7 @@ const hudClearRow = (src) => {
     const basicPad = (gs) => {
         const s = gs.ship
         const sx = s.x - gs.camX
-        const pad = { left: sx > 150, right: sx < 110, a: true, up: false, down: false, b: false }
+        const pad = { left: sx > 150, right: sx < 110, a: vulcanCadence(gs.tick), up: false, down: false, b: false }
         if (s.dead) return pad
         // slab skip: steer to the nearer FLYABLE lip of an approaching hullseg
         let target = null
@@ -3412,6 +3477,8 @@ const hudClearRow = (src) => {
 // on world x — these laws read the faces, the give-way, the horizontal
 // speech, and the stream's silence. Measured tuning: teach leg2Lives=2 with
 // the baseline's exact death log; solo 5/12 (floor 4); co-op 7/12 (floor 6).
+// #9087 re-measured with the drink-and-loose cadence (adaptive seat one,
+// tap-only CPU wing): solo 8/12, co-op 6/12, teach leg2Lives=3 — floors hold.
 {
     // the corridor never closes: across the whole of leg 1 the faces stay
     // COLONY.minGap apart — the wound breathes, it never swallows
@@ -4449,6 +4516,9 @@ if (MUTANT) {
     // #8957 re-recorded again: the M pod's arm joined the hash too (a spare
     // mix per hull); the pod rides past the pin window at scroll 940, so the
     // autopilot's stream is still untouched — the marks moved with the hash.
+    // #9087 re-recorded: the stream itself moved — the hold suppresses now,
+    // so the autopilot's drink-and-loose cadence lays a different rhythm than
+    // the old held stream. The marks below are the cadence's own water.
     const gs = makeGame(1)
     const marks = {}
     while (gs.tick < 1500 && gs.mode === 'play') {
@@ -4457,8 +4527,8 @@ if (MUTANT) {
         if ([300, 600, 900, 1200, 1500].includes(gs.tick)) marks[gs.tick] = stateHash(gs)
     }
     r.check('#8493 the straight road is byte-identical — the fork leaks nothing into the pinned stream',
-        marks[300] === 1083424707 && marks[600] === 4137312099 && marks[900] === 3899704677 &&
-        marks[1200] === 2636415886 && marks[1500] === 1172005250,
+        marks[300] === 3117630515 && marks[600] === 42699628 && marks[900] === 3597573913 &&
+        marks[1200] === 2429630602 && marks[1500] === 4082223639,
         JSON.stringify(marks))
 }
 
@@ -4909,7 +4979,7 @@ if (MUTANT) {
     step(gs, pad({ a: true }))
     r.check('#8957 one press looses the pair — two homing rounds leave the hull (msl speaks)',
         msls(gs).length === 2 && gs.events.includes('msl'), `msls=${msls(gs).length}`)
-    for (let i = 0; i < 40 && msls(gs).length < CFG.mslCap; i++) step(gs, pad({ a: true }))
+    for (let i = 0; i < 40 && msls(gs).length < CFG.mslCap; i++) step(gs, pad({ a: vulcanCadence(i) }))
     r.check(`#8957 the cap holds — six in flight and the stream never floods`,
         msls(gs).length === CFG.mslCap, `msls=${msls(gs).length} cap=${CFG.mslCap}`)
 

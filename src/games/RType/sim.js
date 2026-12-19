@@ -7,8 +7,10 @@
 //  - side-scroll, right-only camera; the left edge grinds you flat
 //  - one hit kills; three lives; respawn mercy-flicker; death reverts the arm
 //  - armament: VULCAN stream — and the cabinet's default shot charges too
-//    (#7372: the hold drinks while the stream keeps firing, the release
-//    looses a gold round) — + LASER (hold-charge lance, pierces) + WAVE
+//    (#7372; #9087 gave the charge its price: the press answers with one
+//    volley, the hold drinks IN SILENCE — the stream is suppressed while
+//    the charge climbs — and the release looses the gold round) — + LASER
+//    (hold-charge lance, pierces) + WAVE
 //    CANNON (hold-charge crescent, pierces a lane); capsules cycle
 //    VULCAN -> LASER -> WAVE -> VULCAN
 //  - THE FORCE (S2): a blue force capsule seeds the S.E.E.D. pod — attach it
@@ -575,6 +577,7 @@ function makeWing(gs) {
         bHeld: false,
         lHeld: false, // #2925 edge-detector for the throw verb
         wearHeld: false, // #8148 edge-detector for seat two's WEAR verb (mount flip)
+        aHeld: false, // #9087 edge-detector for seat two's FIRE verb (S4 symmetry)
     }
 }
 
@@ -598,6 +601,7 @@ export function makeGame(seed = 1) {
         bHeld: false,                  // edge-detector for the POD button
         lHeld: false,                  // #2925 edge-detector for the throw verb (Options-launch)
         wearHeld: false,               // #8117 edge-detector for the WEAR verb (mount flip)
+        aHeld: false,                  // #9087 edge-detector for the FIRE verb (the stream arms answer the press)
         bombs: CFG.bombs,              // #8854 the cabinet's second button: the purse (CONTINUE refills, death does not)
         bombHeld: false,               // #8854 edge-detector for the BOMB verb
         blasts: [],                    // #8854 live bursts: {x,y,age,r,hit:[],p1,dk}
@@ -1353,6 +1357,7 @@ function respawnWing(gs) {
     fresh.y = clamp((s.dead || s.out ? 120 : s.y) < 120 ? 164 : 76, FIELD_TOP + 8, FIELD_BOT - 8)
     Object.assign(w, fresh) // lives / human / out stay on the seat object
     w.wearHeld = false // #8148 the edge-detector comes home with the hull — a stale press must not eat the first WEAR
+    w.aHeld = false // #9087 the FIRE detector comes home too — a stale hold must not eat seat two's first press
     gs.events.push('wingin')
 }
 
@@ -1440,6 +1445,7 @@ function loopStage(gs) {
         fresh.y = 76
         Object.assign(gs.wing, fresh)
         gs.wing.wearHeld = false // #8148 the loop re-seats the detector too
+        gs.wing.aHeld = false // #9087 …and the FIRE detector with it
         if (gs.wing.pod) { gs.wing.pod.state = 'attached'; gs.wing.pod.x = podHomeX(fresh, gs.wing.pod); gs.wing.pod.y = fresh.y } // #8148: it comes home to the worn end
     }
     // the loop re-runs Walnuts-style: score and lives carry, the arm stays
@@ -1592,6 +1598,10 @@ function runWorld(gs, pad, frozen, pad2) {
     gs.bHeld = !!pad.b
     const wearPress = !!pad.wear && !gs.wearHeld // #8117 WEAR is a press-verb like POD
     gs.wearHeld = !!pad.wear
+    // #9087 FIRE answers the press on the stream arms: the hold that drinks
+    // charge suppresses the stream — the original's trade-off, restored
+    const aPress = !!pad.a && !gs.aHeld
+    gs.aHeld = !!pad.a
     // #8854 BOMB is a press-verb like POD too — the cabinet's second button.
     // One press spends one bomb and opens the burst at the hull's position;
     // an empty purse is silent (the click has no blast behind it).
@@ -1713,32 +1723,35 @@ function runWorld(gs, pad, frozen, pad2) {
         // fire / charge
         if (s.cd > 0) s.cd -= 1
         if (s.weapon === 'vulcan') {
-            if (pad.a) {
-                if (s.cd <= 0) {
-                    gs.shots.push({ id: gs.nextId++, x: s.x + 12, y: s.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
-                    // a chained hull outguns the convoy: every bit draws its own
-                    // stream from where it rides. #2831 bit×arm matrix: the streams
-                    // FAN — a bit off the hull line shoots outward in proportion to
-                    // its offset, so the chain buys lanes, not just volume (the
-                    // original's spread). Orbiting bits sweep their fan as they spin.
-                    for (const bt of gs.bits) {
-                        const by = bt.py ?? s.y
-                        gs.shots.push({ id: gs.nextId++, x: (bt.px ?? s.x) + 10, y: by - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: clamp((by - s.y) * 0.045, -0.5, 0.5) })
-                    }
-                    // #2919 the docked options answer every press — one mirrored
-                    // round per orb, straight from where it rides
-                    for (const o of (s.opts || [])) {
-                        if (o.docked) gs.shots.push({ id: gs.nextId++, x: o.px + 12, y: o.py - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
-                    }
-                    s.cd = CFG.vulcanCd
-                    gs.events.push('shot')
-                    if (s.missiles) launchMissiles(gs, s) // #8957 the pair rides the press
+            if (aPress && s.cd <= 0) {
+                gs.shots.push({ id: gs.nextId++, x: s.x + 12, y: s.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                // a chained hull outguns the convoy: every bit draws its own
+                // stream from where it rides. #2831 bit×arm matrix: the streams
+                // FAN — a bit off the hull line shoots outward in proportion to
+                // its offset, so the chain buys lanes, not just volume (the
+                // original's spread). Orbiting bits sweep their fan as they spin.
+                for (const bt of gs.bits) {
+                    const by = bt.py ?? s.y
+                    gs.shots.push({ id: gs.nextId++, x: (bt.px ?? s.x) + 10, y: by - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: clamp((by - s.y) * 0.045, -0.5, 0.5) })
                 }
-                // #7372 the cabinet's default shot charges from the first second:
-                // the stream keeps drinking lead while the hold drinks charge,
-                // and the release looses a gold round that bites for two
-                if (s.charge < CFG.waveMax) s.charge += 1
-            } else if (s.charge > 0) {
+                // #2919 the docked options answer every press — one mirrored
+                // round per orb, straight from where it rides
+                for (const o of (s.opts || [])) {
+                    if (o.docked) gs.shots.push({ id: gs.nextId++, x: o.px + 12, y: o.py - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                }
+                s.cd = CFG.vulcanCd
+                gs.events.push('shot')
+                if (s.missiles) launchMissiles(gs, s) // #8957 the pair rides the press
+            }
+            // #9087 the charge has a price — the original's central trade-off:
+            // the press answers with ONE stream volley and the sustained hold
+            // drinks in SILENCE, the stream suppressed while the charge climbs.
+            // A pilot buying a charged round pays for it in suppressed volume.
+            // This overturns #7372's parallel drink ("the stream keeps flowing
+            // while the hold drinks"): the release below was always the
+            // original's — the hold was the interpretation, and it is gone.
+            if (pad.a) { if (s.charge < CFG.waveMax) s.charge += 1 }
+            else if (s.charge > 0) {
                 if (s.charge >= CFG.vulcanMin) {
                     const tier = s.charge >= 50 ? 2 : s.charge >= 25 ? 1 : 0
                     gs.shots.push({ id: gs.nextId++, x: s.x + 12, y: s.y - 1, kind: 'v', size: tier, charged: true, pierce: false, hit: [], vy: 0 })
@@ -2896,6 +2909,8 @@ function runWing(gs, pad2, frozen) {
     w.lHeld = !!pad.l
     const wWear = !!pad.wear && !w.wearHeld // #8148 WEAR is a press-verb here too — seat two turns its own shell
     w.wearHeld = !!pad.wear
+    const wPress = !!pad.a && !w.aHeld // #9087 FIRE answers the press here too — the hold drinks in silence, S4 symmetry
+    w.aHeld = !!pad.a
     if (w.inv > 0) w.inv -= 1
     w.anim += 1
     if (w.cd > 0) w.cd -= 1
@@ -2910,7 +2925,7 @@ function runWing(gs, pad2, frozen) {
         w.x = clamp(w.x, gs.camX + 2, gs.camX + W - 10)
 
         if (w.weapon === 'vulcan') {
-            if (pad.a && w.cd <= 0) {
+            if (wPress && w.cd <= 0) {
                 gs.shots.push({ id: gs.nextId++, x: w.x + 12, y: w.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
                 // the #2831 bit×arm matrix generalizes to seat two: the wing's
                 // chain fans and widens its own streams
@@ -2925,6 +2940,18 @@ function runWing(gs, pad2, frozen) {
                 w.cd = CFG.vulcanCd
                 gs.events.push('shot')
                 if (w.missiles) launchMissiles(gs, w) // #8957 S4 symmetry
+            }
+            // #9087 S4 symmetry: seat two's hold drinks in silence too — the
+            // press answers, the hold suppresses the stream, the release bites
+            if (pad.a) { if (w.charge < CFG.waveMax) w.charge += 1 }
+            else if (w.charge > 0) {
+                if (w.charge >= CFG.vulcanMin) {
+                    const tier = w.charge >= 50 ? 2 : w.charge >= 25 ? 1 : 0
+                    gs.shots.push({ id: gs.nextId++, x: w.x + 12, y: w.y - 1, kind: 'v', size: tier, charged: true, pierce: false, hit: [], vy: 0 })
+                    gs.events.push('vcharge')
+                    if (w.missiles) launchMissiles(gs, w) // #8957 the release rides too
+                }
+                w.charge = 0
             }
         } else if (w.weapon === 'double') {
             // #2915 twin vulcan, per hull — seat two fires twins too
@@ -3323,9 +3350,16 @@ export function wingBrain(gs) {
     if (pdW && !pdW.hand && pdW.state === 'attached' && incomingAt(w.y) >= 12 && softAhead(150, 10)) pad.b = true // launch: the line has a target
     else if (pdW && (pdW.state === 'fly' || pdW.state === 'park') && !softAhead(170, 14)) pad.b = true // recall: the source line has cleared (a hand-off speeds the same rail home)
 
-    // trigger discipline: vulcan streams; charge arms loose when its lane breathes
-    pad.a = w.weapon === 'vulcan' ? true : riskAt(w.y) > 18
-    if (cover) pad.a = true // #2952 cover-fire: the wing answers a commitment at its partner, lane or no lane
+    // trigger discipline: #9087 the vulcan hold drinks in silence, and the
+    // CPU wing pays the trade-off the way the cabinet's second pilot does —
+    // its job is cover-fire, so it taps at the stream's flat rate and leaves
+    // the bite to the human at seat two. (A/B over the 12 co-op seeds: the
+    // drink cadence left suppression gaps the formation could not cover —
+    // 5/12 cleared vs 6/12. The human seat keeps the full charge law.)
+    if (w.weapon === 'vulcan') {
+        pad.a = w.cd <= 0 && !w.aHeld
+    } else pad.a = riskAt(w.y) > 18
+    if (cover && w.weapon !== 'vulcan') pad.a = true // #2952 cover-fire: the wing answers a commitment at its partner, lane or no lane
 
     // #8148 the lesson the cabinet teaches, seat two's copy: the mob from
     // behind is answered from behind. While a crawler holds the field, WEAR
@@ -3620,9 +3654,19 @@ export function autopilot(gs) {
     if (p2 && p2.dyingT === 0 && p2.x - px < 80) pad.right = false
     if (dk && dk.dyingT === 0 && dk.x - px < 80) pad.right = false // #2911
 
-    // trigger discipline: vulcan streams; the charge arms fire when the lane breathes
+    // trigger discipline: #9087 the vulcan hold drinks in silence, so the brain
+    // pays the trade-off the way the cabinet's pilot does — a closing threat
+    // gets the stream's flat rate (tap: two hits finish a fighter), an open
+    // lane banks the drink to the bite. A bank of seven or more finishes
+    // before the switch; the bite lands into whatever closed the lane.
+    // The charge arms fire when the lane breathes.
     if (s.weapon === 'wave' || s.weapon === 'laser') pad.a = lane.risk > 18
-    else pad.a = true
+    else if (s.weapon === 'vulcan') {
+        pad.a = s.charge >= CFG.vulcanMin - 3 && s.charge < CFG.vulcanMin
+            ? true
+            : lane.risk > 18 ? s.charge < CFG.vulcanMin : s.cd <= 0 && !gs.aHeld
+    }
+    else pad.a = true // the twin has no charge to price — the hold streams
 
     // #8117 the lesson the cabinet teaches: the mob from behind is answered from
     // behind. While a crawler holds the field, WEAR the shell at the tail — its
