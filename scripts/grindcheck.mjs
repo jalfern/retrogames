@@ -14968,7 +14968,7 @@ const WORDS62 = {
         && /airT = st\.air \? airT \+ worldDt84 : 0/.test(cabRaw84)
         && /coachT \+= worldDt84/.test(cabRaw84)
         && /stepParticles\(fx\.sparks, worldDt84\)/.test(cabRaw84)
-        && /camRig\.place\(camPos, skTmp, worldDt84\)/.test(cabRaw84)
+        && /camRig\.place\(camPos, skTmp, worldDt84[,)]/.test(cabRaw84)
         && /demoAirT = sim\.air \? demoAirT \+ DT : 0/.test(cabRaw84) && /demoT \+= DT/.test(cabRaw84)
         && /clock \+= DT/.test(cabRaw84))
     const simRaw84 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
