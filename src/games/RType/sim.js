@@ -133,6 +133,15 @@ export const CFG = {
     missileWarn: 30,   // pre-launch chirp ticks (the shell sounds it)
     speedStep: 0.65,   // #2915 Speed Up: px/tick added per speed level
     speedMax: 2,       // arcade: two speeds up, spares after that pay points
+    // #8957 the cabinet's fourth item — the MISSILE upgrade. A homing pair
+    // rides every main shot: they hunt the nearest threat for mslHome ticks
+    // (the hunter's own budget, mirrored for the pilot) and then straighten
+    // and sail past. Six in flight is the cap, so the stream never floods
+    // the lane; a spare M pod pays points like every spare in the house.
+    mslSpeed: 3.4,     // a hair under the vulcan stream — its own voice
+    mslHome: 240,      // ticks of hunt before the straighten (4 s)
+    mslTurn: 0.045,    // rad/tick — purposeful, not a lock
+    mslCap: 6,         // live missiles in flight
     // #8854 the cabinet's second button — the BOMB. A limited purse of
     // expanding blasts: they erase enemy fire inside the ring, one-shot soft
     // bodies, and chip armour and the first dreads a flat bite. The panic
@@ -380,6 +389,9 @@ export const WAVES = [
     { at: 620, hcap: { y: 44 } },
     { at: 640, pod: { y: 168, missiles: 4 } },
     { at: 660, scap: { y: 152 } },
+    // #8957 the M pod rides the mid lane after the S pod — the arcade's fourth
+    // item, fixed spot and authored y like its siblings (zero rng).
+    { at: 940, mcap: { y: 120 } },
     { at: 700, seg: { y0: FIELD_TOP, y1: 82, len: 170, turret: 82 } },
     // #2934 the second duel rides low under the last slab — the pilot has the
     // high ground, the duelist takes the low lane and hunts anyway.
@@ -539,6 +551,7 @@ function makeShip() {
         weapon: 'vulcan',   // vulcan | laser | wave | double (#2915 D pod)
         spd: 0,             // #2915 Speed Up level 0..speedMax; resets with the hull
         opts: null,         // #2919 options orbs [{id,side,px,py,docked}]; power armour
+        missiles: false,    // #8957 the M pod's arm; the wreck strips it (power armour)
         charge: 0,
         cd: 0,
         anim: 0,
@@ -658,6 +671,30 @@ function spawnSpecialCap(gs, y, type) {
         bob: ((gs.nextId * 37) % 100) / 25, type })
 }
 
+// #8957 the M pod's answer: a homing pair leaves the hull with every main
+// shot. They launch in a V, hunt the nearest threat for CFG.mslHome ticks
+// (the hunter's budget, mirrored — #2934's law that a missile never loops the
+// screen), then straighten and sail past. The cap keeps the lane readable.
+function nearestEnemy(gs, x, y) {
+    let best = null, bd = Infinity
+    for (const e of gs.enemies) {
+        if (e.hp <= 0) continue
+        const ey = e.y ?? ((e.y0 ?? y) + (e.y1 ?? y)) / 2
+        const d = (e.x - x) ** 2 + (ey - y) ** 2
+        if (d < bd) { bd = d; best = e }
+    }
+    return best
+}
+function launchMissiles(gs, s) {
+    let live = 0
+    for (const q of gs.shots) if (q.kind === 'm') live += 1
+    if (live >= CFG.mslCap) return
+    for (const side of [-1, 1]) {
+        gs.shots.push({ id: gs.nextId++, x: s.x + 10, y: s.y + side * 5, kind: 'm', size: 0, pierce: false, hit: [], a: side * 0.45, t: CFG.mslHome })
+    }
+    gs.events.push('msl')
+}
+
 // #2919 the O pod summons the options: two orbs sweep in from off-screen
 // right at authored entry heights and home onto diagonal mounts behind the
 // hull. Zero rng — the fly-in is pure tick arithmetic, every seed's tuned
@@ -730,6 +767,13 @@ function takeSpecial(gs, ent, c) {
             if (ent === gs.ship) gs.weaponName = down
             addScore(gs, 500); gs.events.push('hcap')
         } else { addScore(gs, 1000); gs.events.push('capsule') }
+        return true
+    }
+    // #8957 the M pod: the pair arms once per hull and rides every main shot
+    // after; a spare M pays points like every other spare in the house.
+    if (c.type === 'missile') {
+        if (!ent.missiles) { ent.missiles = true; addScore(gs, 500); gs.events.push('mcap') }
+        else { addScore(gs, 1000); gs.events.push('capsule') }
         return true
     }
     return false
@@ -1688,6 +1732,7 @@ function runWorld(gs, pad, frozen, pad2) {
                     }
                     s.cd = CFG.vulcanCd
                     gs.events.push('shot')
+                    if (s.missiles) launchMissiles(gs, s) // #8957 the pair rides the press
                 }
                 // #7372 the cabinet's default shot charges from the first second:
                 // the stream keeps drinking lead while the hold drinks charge,
@@ -1698,6 +1743,7 @@ function runWorld(gs, pad, frozen, pad2) {
                     const tier = s.charge >= 50 ? 2 : s.charge >= 25 ? 1 : 0
                     gs.shots.push({ id: gs.nextId++, x: s.x + 12, y: s.y - 1, kind: 'v', size: tier, charged: true, pierce: false, hit: [], vy: 0 })
                     gs.events.push('vcharge')
+                    if (s.missiles) launchMissiles(gs, s) // #8957 the release rides too
                 }
                 s.charge = 0
             }
@@ -1720,6 +1766,7 @@ function runWorld(gs, pad, frozen, pad2) {
                 }
                 s.cd = CFG.vulcanCd
                 gs.events.push('shot')
+                if (s.missiles) launchMissiles(gs, s) // #8957
             }
         } else if (s.weapon === 'laser') {
             // charge-and-release per the issue: the lance scales with the hold
@@ -1730,6 +1777,7 @@ function runWorld(gs, pad, frozen, pad2) {
                     // #2831 matrix: every bit riding the chain widens the lance
                     gs.shots.push({ id: gs.nextId++, x: s.x + 12, y: s.y - 1, kind: 'l', size: tier, pierce: true, hit: [], wy: gs.bits.length })
                     gs.events.push('laser')
+                    if (s.missiles) launchMissiles(gs, s) // #8957
                 }
                 s.charge = 0
             }
@@ -1741,6 +1789,7 @@ function runWorld(gs, pad, frozen, pad2) {
                     // #2831 matrix: every bit broadens the crescent's sweep
                     gs.shots.push({ id: gs.nextId++, x: s.x + 10, y: s.y, kind: 'w', size: tier, pierce: true, hit: [], hx: gs.bits.length })
                     gs.events.push('wave')
+                    if (s.missiles) launchMissiles(gs, s) // #8957
                 }
                 s.charge = 0
             }
@@ -1763,6 +1812,7 @@ function runWorld(gs, pad, frozen, pad2) {
             if (wv.scap) spawnSpecialCap(gs, wv.scap.y, 'speed')
             if (wv.ocap) spawnSpecialCap(gs, wv.ocap.y, 'options')
             if (wv.hcap) spawnSpecialCap(gs, wv.hcap.y, 'half')
+            if (wv.mcap) spawnSpecialCap(gs, wv.mcap.y, 'missile') // #8957
             if (wv.seg) spawnSeg(gs, wv.seg)
             if (wv.pod) spawnPod(gs, wv.pod.y, wv.pod.missiles)
             if (wv.bpod) spawnBitPod(gs, wv.bpod.y, wv.bpod.n)
@@ -2319,10 +2369,32 @@ function runWorld(gs, pad, frozen, pad2) {
     const lance = (q) => (q.kind === 'l' ? POD.laserTiers[q.size] : 0)
     for (let i = gs.shots.length - 1; i >= 0; i--) {
         const q = gs.shots[i]
-        q.x += q.kind === 'v' ? CFG.vulcanSpeed : q.kind === 'l' ? POD.laserSpeed : CFG.waveSpeed
-        if (q.vy) {
-            q.y += q.vy // fanned bit-streams drift outward; gone when they leave the field
-            if (q.y < FIELD_TOP || q.y > FIELD_BOT) { gs.shots.splice(i, 1); continue }
+        if (q.kind === 'm') {
+            // #8957 the pilot's missiles: a V-launch, then the hunter's own
+            // budget mirrored for the seat — hunt the nearest threat for
+            // mslHome ticks, straighten, and sail past. The field and the
+            // left edge take them; the right-edge cull below still answers.
+            if (q.t > 0) {
+                q.t -= 1
+                const th = nearestEnemy(gs, q.x, q.y)
+                if (th) {
+                    const ey = th.y ?? ((th.y0 ?? q.y) + (th.y1 ?? q.y)) / 2
+                    const want = Math.atan2(ey - q.y, th.x - q.x)
+                    let da = want - q.a
+                    while (da > Math.PI) da -= Math.PI * 2
+                    while (da < -Math.PI) da += Math.PI * 2
+                    q.a += clamp(da, -CFG.mslTurn, CFG.mslTurn)
+                }
+            }
+            q.x += Math.cos(q.a) * CFG.mslSpeed
+            q.y += Math.sin(q.a) * CFG.mslSpeed
+            if (q.y < FIELD_TOP - 4 || q.y > FIELD_BOT + 4 || q.x < gs.camX - 14) { gs.shots.splice(i, 1); continue }
+        } else {
+            q.x += q.kind === 'v' ? CFG.vulcanSpeed : q.kind === 'l' ? POD.laserSpeed : CFG.waveSpeed
+            if (q.vy) {
+                q.y += q.vy // fanned bit-streams drift outward; gone when they leave the field
+                if (q.y < FIELD_TOP || q.y > FIELD_BOT) { gs.shots.splice(i, 1); continue }
+            }
         }
         if (q.x > gs.camX + W + 20) { gs.shots.splice(i, 1); continue }
         let dead = false
@@ -2842,6 +2914,7 @@ function runWing(gs, pad2, frozen) {
                 }
                 w.cd = CFG.vulcanCd
                 gs.events.push('shot')
+                if (w.missiles) launchMissiles(gs, w) // #8957 S4 symmetry
             }
         } else if (w.weapon === 'double') {
             // #2915 twin vulcan, per hull — seat two fires twins too
@@ -2860,6 +2933,7 @@ function runWing(gs, pad2, frozen) {
                 }
                 w.cd = CFG.vulcanCd
                 gs.events.push('shot')
+                if (w.missiles) launchMissiles(gs, w) // #8957
             }
         } else if (w.weapon === 'laser') {
             if (pad.a) { if (w.charge < CFG.waveMax) w.charge += 1 }
@@ -2868,6 +2942,7 @@ function runWing(gs, pad2, frozen) {
                     const tier = w.charge >= 50 ? 2 : w.charge >= 25 ? 1 : 0
                     gs.shots.push({ id: gs.nextId++, x: w.x + 12, y: w.y - 1, kind: 'l', size: tier, pierce: true, hit: [], wy: w.bits.length })
                     gs.events.push('laser')
+                    if (w.missiles) launchMissiles(gs, w) // #8957
                 }
                 w.charge = 0
             }
@@ -2878,6 +2953,7 @@ function runWing(gs, pad2, frozen) {
                     const tier = w.charge >= 50 ? 2 : w.charge >= 25 ? 1 : 0
                     gs.shots.push({ id: gs.nextId++, x: w.x + 10, y: w.y, kind: 'w', size: tier, pierce: true, hit: [], hx: w.bits.length })
                     gs.events.push('wave')
+                    if (w.missiles) launchMissiles(gs, w) // #8957
                 }
                 w.charge = 0
             }
@@ -3562,6 +3638,7 @@ export function stateHash(gs) {
     mix(s.x); mix(s.y); mix(gs.lives)
     mix({ vulcan: 0, laser: 1, wave: 2, double: 3 }[s.weapon] ?? 4); mix(s.charge); mix(s.inv); mix(s.dead ? 1 : 0)
     mix(s.spd || 0) // #2915 Speed Up is sim truth — the panic hash covered hot the same way
+    mix(s.missiles ? 1 : 0) // #8957 the M pod's arm is sim truth — the hash hears the purse
     mix(s.opts ? s.opts.length : 0) // #2919 the shield-guns are sim truth too…
     if (s.opts) for (const o of s.opts) { mix(o.px); mix(o.py); mix(o.docked ? 1 : 0); mix(o.fly ? 1 : 0) } // #2925 the thrown state is sim truth too
     const pd = gs.pod
@@ -3605,6 +3682,7 @@ export function stateHash(gs) {
         mix(wg.x); mix(wg.y); mix(wg.lives); mix(wg.dead ? 1 : 0); mix(wg.out ? 1 : 0); mix(wg.human ? 1 : 0)
         mix({ vulcan: 0, laser: 1, wave: 2, double: 3 }[wg.weapon] ?? 4); mix(wg.inv)
         mix(wg.spd || 0) // #2915 per-hull speed rides the hash too
+        mix(wg.missiles ? 1 : 0) // #8957 per-hull M pod as well
         mix(wg.opts ? wg.opts.length : 0) // #2919 per-hull options as well
         if (wg.opts) for (const o of wg.opts) { mix(o.px); mix(o.py); mix(o.docked ? 1 : 0); mix(o.fly ? 1 : 0) } // #2925 thrown state rides the hash, both hulls
         mix(wg.bits.length)
