@@ -3935,11 +3935,63 @@ still wrangles, bullet 1 being its sharpest portrait form).
    (`[data-vc="typecycle"]`, ignored when the chip top-docks per #8775), and
    the chip joins the ResizeObserver; the portrait leg re-shot after the fix
    reads the legend clear of the chip.~~
-2. **OPEN — the gate flag and buoy own the screen at the pass moment.** At
-   chase distance a gate reads clean (buoy, pole, flag), but at the judgement
-   itself — 1–2 m out — the flag's world-fixed 1.1×0.55 plane (art.js)
-   projects as a solid-colour triangle across a screen corner (the race-start
-   frame's red wedge), and the buoy sphere owns the bottom of the frame
-   exactly when the player is reading which side to pass. A distance fade or
-   scale-down inside ~4 m would keep the cue without the wall of colour.
+2. ~~**OPEN — the gate flag and buoy own the screen at the pass moment.**~~
+   **CLOSED — measured, then shipped, then re-measured.** #8903 filed it and
+   #8907 (4010d1b) shipped the camD scale-down; this round's scout (2026-12-19,
+   #8978) re-shot the judgement moment five ways — an organic pass at hull
+   2.17 m and a controlled series at hull 8 / 4 / 2.5 m — and the marker reads
+   clean every time: buoy ≈90 px on a 2560 px frame, flag legible, no corner
+   wedge, no sphere owning the bottom. The chase cam rides 8–11 m behind the
+   hull, so at judgment camD ≈ 8–11 m and #8907's shrink (kNear needs camD
+   < 4 m) clamps to full size: the fix is dead code in normal play — and the
+   symptom it targets cannot occur at judgment either, because the camera
+   never gets close enough to bloom the flag. Nothing player-visible remains
+   here; the OPEN wording was stale the moment #8907 merged.
+
+## Honest gaps
+
+Scouted 2026-12-19 by FORGE slot e (SCOUT TIDAL RUSH, #8978, #7294 rotation):
+the bay played as a player would, then the one sharp gap measured and built in
+the same session. Legs: a desktop SUNNY race taken on the keys path (the
+sim's own line math, real press/release), the judgement moment shot five ways
+(organic pass at hull 2.17 m; controlled hull 8 / 4 / 2.5 m — the #8907
+surface), a STORM BAY leg (rain 1.0 on the probe; the squall front never
+crossed inside a 100 s world budget, so the bay label takes its SWELL path —
+by design, the label has both arms), the finish card + FIELD RESULT table, the
+attract screen, and both phone legs on the real touch path (390×844 portrait,
+844×390 landscape). Player-visible only; 0 pageerrors across every leg.
+
+Ruled out by measurement, recorded so no round re-hunts them:
+- **The GO callout "sticks" through the race.** Harness artifact. The flash
+  decays per rAF frame (`goFlash` 1.1 → 0 in ~1.1 s of real time; the wrapper's
+  computed opacity measures 1 at t=2.0 and 0 at t=5.0 and t=10.0 on a live
+  clock). A synchronous DEV `T.step` chunk freezes rAF, so chunk-driven frames
+  keep GO on screen; a player never blocks the thread. An earlier probe of
+  this round also measured the wrong element (`closest('div[style]')` matched
+  the GO text's own textShadow, not the faded wrapper) — both slips fixed in
+  the probe before the verdict.
+- **The portrait gate chip shows one side ("▶ YELLOW LEFT").** By design:
+  `narrowUI` (viewport width < 480) blanks the second-gate preview so the rule
+  chip fits the narrow band. Not clipping, not a gap.
+- **The gate flag blooming at the pass moment.** Cannot occur: measured clean
+  five ways (above). See the closed bullet in the previous round.
+- **A >14 m/s straight.** Driver's gate, not a game fault: sustained speed
+  without BOOST tops out ~12–13 m/s; sprint is the boost mechanic by law.
+- **The landscape "PAD · STICK ▸" pill top-docked over the bay label.**
+  #8775's designed case: the pill is the VirtualControls type-cycle BUTTON
+  (interactive), and a top-docked chip lives in the top band by that fix's own
+  law. It reads as chrome, not as a label collision. Not a gap.
+
+1. **OPEN — on a landscape phone the race-start countdown stack paints over
+   the gate chip and the hint band.** The countdown wrapper (dots row + a
+   text-8xl GO, `top-[24%]`) and the gate-rule chip share the top band on a
+   390 px-tall viewport: in a clean real-time landscape frame at t=0.7 the two
+   lit dots sit ON the chip's words ("RED RIGHT ●● ELLOW LEFT"), and through
+   the 1.4–2.5 s GO window the glyphs land on the split bar and the
+   SPRINT/AIR legend band — exactly the two seconds the player is reading
+   which side to pass. Portrait (844 px tall) has the room the column needs;
+   landscape does not. Fix: on short-height viewports lay the wrapper out as
+   one horizontal row (dots beside a text-5xl GO) so the whole stack fits the
+   free band between the chip (~20% down) and the bar (~37.6% down).
+   Render-only — the sim, the laws and the hash never see a className.
    Readability, not mechanics.
