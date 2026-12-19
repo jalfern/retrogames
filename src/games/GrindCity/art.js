@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, HAZE_BANK } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, HAZE_BANK } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -4864,7 +4864,13 @@ export function buildCity(scene) {
             new THREE.MeshStandardMaterial({ color: 0xe8c04a, roughness: 0.9 }),
             new THREE.MeshStandardMaterial({ color: 0xb06ad0, roughness: 0.9 }),
         ]
-        COMMONS_KIT.forEach((c, ci) => {
+        // #9160 — the pit's own scatter idiom at the seam column: the quarry's
+        // tire and rubble hex, the same materials (no new palette law)
+        const tireMat = new THREE.MeshStandardMaterial({ color: 0x2e2a26, roughness: 1 })
+        const rockMat = new THREE.MeshStandardMaterial({ color: 0x9a8a72, roughness: 1 })
+        // #9160 — the line dressing rides the same loop: COMMONS_LINE_KIT's
+        // anchors render through the same kind branches as the park's own kit
+        ;[...COMMONS_KIT, ...COMMONS_LINE_KIT].forEach((c, ci) => {
             const grp = new THREE.Group()
             grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
             grp.rotation.y = c.ry
@@ -4973,6 +4979,28 @@ export function buildCity(scene) {
                 const hitch = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 0.08), woodMat)
                 hitch.position.set(1.4, 0.7, 0)
                 grp.add(bed, w1, w2, w3, w4, hitch)
+            } else if (c.kind === 'tires') {
+                // #9160 — the pit's tire stack at the seam column (the quarry's
+                // own idiom and hex, the scatter the green edge answers with)
+                for (let t = 0; t < c.items.length; t++) {
+                    const it = c.items[t]
+                    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.16, 8, 14), tireMat)
+                    tire.rotation.x = Math.PI / 2
+                    tire.rotation.z = it.r
+                    tire.position.set(it.dx, 0.16 + t * 0.26, it.dz)
+                    grp.add(tire)
+                }
+            } else if (c.kind === 'rubble') {
+                // #9160 — crushed rock at the seam column (the quarry's own
+                // idiom and hex — the pit's rubble pile spilling to the green)
+                for (let r = 0; r < c.items.length; r++) {
+                    const it = c.items[r]
+                    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + Math.abs(it.r % 1) * 0.3, 0), rockMat)
+                    rock.position.set(it.dx, 0.22, it.dz)
+                    rock.rotation.set(it.r, it.r * 0.7, it.r * 1.3)
+                    rock.scale.y = 0.6
+                    grp.add(rock)
+                }
             } else {
                 // hedge: one low green block — the garden's edge
                 const hb = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.8, 0.7), c.hue === 1 ? leafMat2 : mossMat)
