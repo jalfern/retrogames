@@ -3900,3 +3900,46 @@ screen, driver-side; the sheet flow is proven by the 2026-12-18 slot-c scout
 and tidalcheck's laws. A "14 km/h" read on one leg was the probe's m/s field
 against the HUD's km/h, not the hull. The storm-bay hint plate (#8564 b1) and
 the ridge-lined headland skyline (#8564 b3) both read on this scout's shots.
+
+## Honest gaps
+
+Scouted 2026-12-19 by FORGE slot e (SCOUT TIDAL RUSH, #8898, #7294 rotation —
+the picker only arrived here after the COMET DRIFT HD phantom bullet retired,
+#8897): the bay was played as a player would — a desktop SUNNY race taken on
+real keys and driven to the flag (organic side-aware lap first, then the
+game's own autopilot; the results card and FIELD RESULT table read), the
+STORM BAY leg with the squall live on the probe (rain 1.0, front 54%,
+swell 2.06), the BAY SERIES leg settled to its standings sheet (RECORD
+column, carried points), a TIME TRIAL run (splits on the hook, the book empty
+on first sight), the pause card, and the 390×844 portrait phone legs on the
+real touch path (tap seats, the keys-path throttle drives at 52 km/h with the
+pad rendered). The drivers' own API slips (no touchStart/viewport helper on
+the harness page) ended the legs before an error tally — the post-fix boot
+probe in this PR's evidence carries the pageerror count. Player-visible only.
+Bullet 1 is the top gap: built and shipped this session. Bullet 2 joins the
+2026-12-18 round's work list (its bullets 2 and 4: the curtain-sheet alpha,
+the phone-leg wrinkles — stick ring at the portrait edge, the landscape hint
+band and pill over the bay label — this round re-confirms the phone band
+still wrangles, bullet 1 being its sharpest portrait form).
+
+1. ~~**The pad's type chip rides inside the bottom stack's band — on a
+   portrait phone the legend renders under the chip.**~~ The VirtualControls
+   cycle button ("PAD · STICK ▸") bottom-docks ~10px above the pad bar's top
+   edge, centre-screen; #8775 item 4b had lifted this game's bottom stack
+   (misjudge toast / sprint bar / legend) 8px above the same edge, so the
+   chip's ~22px landed INSIDE the stack: on a 390×844 portrait the legend's
+   second line rendered under the chip and the AIR/SPRINT hints garbled
+   mid-race ("AIR — [PAD · STICK ▸] …NDSTAND"). ~~**CLOSED by this PR (slot
+   e, #8898 build track)** — the stack's `padLift` now measures whichever
+   chrome edge is HIGHER, the bar top or a bottom-docked chip's top
+   (`[data-vc="typecycle"]`, ignored when the chip top-docks per #8775), and
+   the chip joins the ResizeObserver; the portrait leg re-shot after the fix
+   reads the legend clear of the chip.~~
+2. **OPEN — the gate flag and buoy own the screen at the pass moment.** At
+   chase distance a gate reads clean (buoy, pole, flag), but at the judgement
+   itself — 1–2 m out — the flag's world-fixed 1.1×0.55 plane (art.js)
+   projects as a solid-colour triangle across a screen corner (the race-start
+   frame's red wedge), and the buoy sphere owns the bottom of the frame
+   exactly when the player is reading which side to pass. A distance fade or
+   scale-down inside ~4 m would keep the cue without the wall of colour.
+   Readability, not mechanics.

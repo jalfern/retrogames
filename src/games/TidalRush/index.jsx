@@ -2929,16 +2929,31 @@ const TidalRushGame = () => {
             // true 8px gap in every orientation and after any bar-height change.
             const padEl = document.querySelector('[data-vc="1"]')
             const r = padEl && padEl.getBoundingClientRect()
-            const h = r ? Math.max(0, Math.round(innerHeight - r.top) + 8) : 0
+            // #8898 scout round 2: the pad's type chip ("PAD · STICK ▸", the
+            // VirtualControls cycle button) bottom-docks in the SAME band the
+            // stack rides — #8775 item 4b lifted the stack to the bar top and
+            // left the chip's own ~22px inside the gap, so on a portrait phone
+            // the legend line rendered under the chip and the AIR/SPRINT hints
+            // garbled mid-race. The stack now lifts over whichever chrome edge
+            // is HIGHER: the bar top, or the chip's top while the chip is
+            // bottom-docked (a top-docked chip lives in the top band, #8775's
+            // own case, and never collides down here).
+            const chipEl = chipDocked ? null : document.querySelector('[data-vc="typecycle"]')
+            const cr = chipEl && chipEl.getBoundingClientRect()
+            const topEdge = Math.min(r ? r.top : Infinity, cr ? cr.top : Infinity)
+            const h = Number.isFinite(topEdge) ? Math.max(0, Math.round(innerHeight - topEdge) + 8) : 0
             setPadLift((prev) => (prev === h ? prev : h))
         }
         measure()
         const padEl = document.querySelector('[data-vc="1"]')
         const ro = padEl && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
         ro?.observe(padEl)
+        const chipEl = document.querySelector('[data-vc="typecycle"]')
+        const cro = chipEl && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+        cro?.observe(chipEl)
         window.addEventListener('resize', measure)
-        return () => { ro?.disconnect(); window.removeEventListener('resize', measure) }
-    }, [play, paused])
+        return () => { ro?.disconnect(); cro?.disconnect(); window.removeEventListener('resize', measure) }
+    }, [play, paused, chipDocked])
 
     return (
         <div
