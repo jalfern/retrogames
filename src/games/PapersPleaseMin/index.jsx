@@ -1063,6 +1063,46 @@ const PapersPleaseMinGame = () => {
                 ctx.fillStyle = 'rgba(0,0,0,0.35)'
                 ctx.fillRect(352, 250, CW - 352, 2)
             }
+            // #8818 ART PASS — the working half finally carries its light. The
+            // lamp story (#4755) pooled at alphas a glance cannot see (0.05-0.08
+            // amber), so the counter front, the wainscot, the carbon stack and
+            // the basket sat a few values off black and the room read as a void
+            // beside the ruled wall (the contact-sheet sameness shot: beside a
+            // LIT room like smash-tv, half this frame was mud). The fix is one
+            // warm pool on the working band itself — counter top and lip,
+            // wainscot, baseboard, stack and basket lifted out of the mud — on
+            // the same clock-keyed breath as the lamp and the counter lip, so
+            // the breath finally shows. (A pendant source was tried and dropped:
+            // every free corridor in the top band runs into a docked probe rect
+            // — the WATCH chrome, the caption's exact-fill window 360,64,292,112
+            // and the hair-shadow hex count at 280,31,74,26 — a wash up there
+            // smears exact-hex pixels; the pool below y=190 touches none.)
+            // Clipped BELOW the caption's resting drop (papersplay pins
+            // 360,182,292,5 at >100 dark px) and ABOVE the strip (EVID
+            // 268,404,292,28 counts its own red ink), so every graded band keeps
+            // its law by construction: the drop strip never sees a photon, and
+            // the amber stops far under the red-dominant thresholds (240 vs
+            // 214+50) that the doc rect, the stamp window, the witness line and
+            // the EVID corridor grade. Painted after the counter and before the
+            // portrait/documents, so the enamel DETAIN plate (drawn later, exact
+            // 0x8f1712) rides on top untouched. Static geometry, only the pool
+            // alpha breathes: replay frames stay byte-identical.
+            {
+                const lamp = gameClock(gs)
+                const drift = 0.016 + (1 - lamp.frac) * 0.028
+                const breath = 0.5 + 0.5 * Math.sin(gs.clock * drift)
+                // the pool on the working band
+                ctx.save()
+                ctx.beginPath(); ctx.rect(264, 190, CW - 264, 210); ctx.clip()
+                const work = ctx.createRadialGradient(505, 252, 18, 505, 252, 185)
+                const peak = 0.13 + 0.06 * breath
+                work.addColorStop(0, `rgba(240,214,120,${peak.toFixed(3)})`)
+                work.addColorStop(0.55, `rgba(232,193,90,${(peak * 0.5).toFixed(3)})`)
+                work.addColorStop(1, 'rgba(232,193,90,0)')
+                ctx.fillStyle = work
+                ctx.fillRect(264, 190, CW - 264, 210)
+                ctx.restore()
+            }
             const { day, view } = current(gs)
             // the wall: date, rulebook, entry list, wanted sheet, scale
             // #1891 the header prints the month NAME (the original's wall):

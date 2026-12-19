@@ -6,6 +6,25 @@ font and note is drawn/synthesized at runtime (`index.jsx` painters +
 `AudioController`) — there are zero game assets in this folder, per
 `docs/ART.md`.
 
+## Look page (ART.md Rule 1, #8824)
+
+- **Remember this:** a small dragon bouncing across smooth rounded rock ledges
+  in a dark cave, trapping foes in bubbles — one bright slab course per cave,
+  ten cave palettes across one hundred caves.
+- **Technique:** pixel sprites at the original's 256×224; every sprite, tile and
+  font drawn at runtime (zero assets), textures hash-seeded, never RNG.
+- **Palette and light:** near-black navy cave with faint strata; each of the ten
+  themes carries the frame in its slab tones (`plat`/`platLite`/`platDark`) plus
+  deco accents. The cave is unlit — the only light is the slabs' own top lips.
+- **The one thing that gets real care:** the ledge language — rounded rock slabs
+  with a light top lip and a dark under-lip, the one surface every footstep,
+  bubble and chase reads from.
+- **Must not look like:** DONKEY KONG (nailed girder planks, ladders) or
+  DIG DUG (dug dirt tunnels): this cave is carved — smooth rounded one-way
+  slabs you drop through, and the verbs are bubbles, not hammers or digging.
+- **Ours:** our cave, our two dragons (green hero, blue seat 2); Taito's 1986
+  original is the bar for feel and depth, never a model sheet.
+
 ## File boundaries
 
 | File | Job | Purity |

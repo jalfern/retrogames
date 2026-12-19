@@ -13,7 +13,7 @@ const PAL = {
     skyTop: '#28b8e8', skyMid: '#7adcF0', skyLow: '#c8f4e0',
     sun: '#fff6c0', sunGlow: 'rgba(255,246,192,0.35)',
     cloud: '#ffffff', cloudShade: '#d4eef8',
-    farHill: '#2a9858', farHillTop: '#38b068',
+    farHill: '#2a9858', farHillTop: '#38b068', farHillShade: '#1e7a45',
     midHill: '#38b868', midHillTop: '#54d078', midHillShade: '#289048',
     sock: '#f0a030', sockPole: '#885028',
     grass: '#48d048', grassAlt: '#42ca42', grassEdge: '#88f070', grassMid: '#68e058', blade: '#5cdc54',
@@ -187,6 +187,86 @@ function paintTerrain(ctx, s, camX) {
     }
 }
 
+// ---------------------------------------------------------------- hills ----
+// 2x2 checkerboard dither patterns, cached per (base|tone) pair — the MD
+// shading vocabulary: tone transitions are dithered, never banded gradients.
+// Returns null headless (checks paint flat); the caller skips the band.
+const ditherPat = new Map()
+function ditherFor(ctx, base, tone) {
+    const key = base + '|' + tone
+    if (ditherPat.has(key)) return ditherPat.get(key)
+    let p = null
+    if (typeof document !== 'undefined') {
+        const t = document.createElement('canvas')
+        t.width = 2
+        t.height = 2
+        const c = t.getContext('2d')
+        c.fillStyle = base
+        c.fillRect(0, 0, 2, 2)
+        c.fillStyle = tone
+        c.fillRect(0, 0, 1, 1)
+        c.fillRect(1, 1, 1, 1)
+        p = ctx.createPattern(t, 'repeat')
+    }
+    ditherPat.set(key, p)
+    return p
+}
+
+function paintHill(ctx, camX, o) {
+    const ridgeY = (sx) => o.ridge(camX * o.par + sx)
+    ctx.beginPath()
+    ctx.moveTo(0, o.baseY)
+    for (let sx = 0; sx <= W; sx += 4) ctx.lineTo(sx, ridgeY(sx))
+    ctx.lineTo(W, o.baseY)
+    ctx.closePath()
+    ctx.fillStyle = o.base
+    ctx.fill()
+    ctx.save()
+    ctx.clip()
+    // rim light: the top tone dithered down from the ridge, 7px deep
+    const top = ditherFor(ctx, o.base, o.top)
+    if (top) {
+        ctx.strokeStyle = top
+        ctx.lineWidth = 7
+        ctx.beginPath()
+        for (let sx = 0; sx <= W; sx += 4) {
+            if (sx === 0) ctx.moveTo(sx, ridgeY(sx))
+            else ctx.lineTo(sx, ridgeY(sx))
+        }
+        ctx.stroke()
+    }
+    // wind-combed contour streaks — the gale's fingerprint on the slopes
+    ctx.strokeStyle = o.shade
+    ctx.lineWidth = 1
+    ctx.globalAlpha = 0.45
+    for (let b = 0; b < 3; b++) {
+        ctx.beginPath()
+        for (let sx = 0; sx <= W; sx += 4) {
+            const y = ridgeY(sx) + 10 + b * 12 + Math.sin((camX * o.par + sx) * 0.05 + b * 2.1) * 2
+            if (sx === 0) ctx.moveTo(sx, y)
+            else ctx.lineTo(sx, y)
+        }
+        ctx.stroke()
+    }
+    ctx.globalAlpha = 1
+    // shade dither where this layer meets the next
+    const bot = ditherFor(ctx, o.base, o.shade)
+    if (bot) {
+        ctx.fillStyle = bot
+        ctx.fillRect(0, o.baseY - 20, W, 20)
+    }
+    ctx.restore()
+    // crisp ridge line last, over everything
+    ctx.beginPath()
+    for (let sx = 0; sx <= W; sx += 4) {
+        if (sx === 0) ctx.moveTo(sx, ridgeY(sx))
+        else ctx.lineTo(sx, ridgeY(sx))
+    }
+    ctx.strokeStyle = o.rim
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+}
+
 // ---------------------------------------------------------------- sky -----
 function paintSky(ctx, camX, tick) {
     const g = ctx.createLinearGradient(0, 0, 0, 170)
@@ -217,36 +297,20 @@ function paintSky(ctx, camX, tick) {
         ctx.fillStyle = PAL.cloudShade
         ctx.fillRect(cx - 8, cy + 6, 38, 3)
     }
-    // far hills
-    ctx.fillStyle = PAL.farHill
-    ctx.beginPath()
-    ctx.moveTo(0, 170)
-    for (let sx = 0; sx <= W; sx += 4) {
-        const wx = camX * 0.3 + sx
-        const h = 34 + 16 * Math.sin(wx * 0.021) + 9 * Math.sin(wx * 0.047 + 2)
-        ctx.lineTo(sx, 158 - h)
-    }
-    ctx.lineTo(W, 170)
-    ctx.closePath()
-    ctx.fill()
-    ctx.strokeStyle = PAL.farHillTop
-    ctx.lineWidth = 1.5
-    ctx.stroke()
+    // far + mid hills — same silhouettes, but now shaded in the MD language:
+    // a dithered rim-light band under the ridge, wind-combed contour streaks
+    // combed down the slopes, and a dithered shade band where the layers meet.
+    paintHill(ctx, camX, {
+        par: 0.3, baseY: 170,
+        ridge: (wx) => 158 - (34 + 16 * Math.sin(wx * 0.021) + 9 * Math.sin(wx * 0.047 + 2)),
+        base: PAL.farHill, top: PAL.farHillTop, shade: PAL.farHillShade, rim: PAL.farHillTop,
+    })
     // mid hills with windsocks — the hills that own the wind
-    ctx.fillStyle = PAL.midHill
-    ctx.beginPath()
-    ctx.moveTo(0, 190)
-    for (let sx = 0; sx <= W; sx += 4) {
-        const wx = camX * 0.55 + sx
-        const h = 44 + 22 * Math.sin(wx * 0.014 + 1) + 12 * Math.sin(wx * 0.036)
-        ctx.lineTo(sx, 176 - h)
-    }
-    ctx.lineTo(W, 190)
-    ctx.closePath()
-    ctx.fill()
-    ctx.strokeStyle = PAL.midHillTop
-    ctx.lineWidth = 1.5
-    ctx.stroke()
+    paintHill(ctx, camX, {
+        par: 0.55, baseY: 190,
+        ridge: (wx) => 176 - (44 + 22 * Math.sin(wx * 0.014 + 1) + 12 * Math.sin(wx * 0.036)),
+        base: PAL.midHill, top: PAL.midHillTop, shade: PAL.midHillShade, rim: PAL.midHillTop,
+    })
     // windsocks planted on the mid ridge, waving with the gale
     for (let k = 0; k < 6; k++) {
         const wx = k * 470 + 180

@@ -15279,6 +15279,22 @@ keeps its districts"). grindcamcheck ALL GREEN with the East dormant (RED with
 it wired — the measured bill that filed #8793). eslint on the changed files and
 the scoped lint:mario gate: 0 errors. Build green.
 
+## THE EAST RIDES (#8793 — the camera bill paid; squad slice of #7803's "rails and grinding", lane d)
+
+One line composes the East: `RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS]` — the plaza keeps indices 0..10 byte-where they were, the East's six ride at 11..16 (roof2, bank-spur, bowl-rim, deck-lip, deck-edge, deck-bar), the quarry's three shift to 17..19 and the commons' two to 20..21. 22 rails across four districts. PARK2_RAILS stays its own export; the sim never names a district array.
+
+**The bill was the camera's, and the rig paid it.** #8761 measured the wiring against grindcamcheck and stopped: the chase cam behind a rider on bowl-rim passed 0.37 m from bank-spur's descending tube (inside the 0.45 m keep-off), and the clamp ate 18 push-outs over the ride sweep where the hitch-cam law allows 2 — the East's descent chains sit the chase cam exactly over the chain's own roofline. The fix is #4369 item 7's own law restored: **rails are resolved by placement, not by clamping.** `place()` now resolves the rail ring AT THE LANDING — after the walk, the rise, the lift and the pin's ease, the law's own number (CAM_RAIL_R) is applied where the body lands, over every rail axis in the column (a dense chain stacks rings a single push would not clear), never sideways. The clamp keeps the identical push as the post-shake last word — the rendered frame is unchanged where the clamp already topped up; only the clamp's workload goes away. Measured with all 22 rails composed: **0 clamp rail-push events over 5090 ride poses** (law ≤ 2), the ride sweep clear at min 0.45 m across 30540 poses (22 rails × both directions × chase/action/replay × bomb/crawl).
+
+**The proof grew a row that can fail.** With placement resolving the landing, the clamp's rail push looked redundant — the `railpush` mutant SURVIVED (the sweep applies no shake, so placement alone cleared every pose). The missing proof was the clamp's actual job: the SHAKE budget can still dip the body under a ring AFTER place, and the post-shake guard must answer. New pin: a camera dipped −SHAKE_KEEP at the landing's own edge over roof2 is lifted back over the axis by `clamp()` — the row `railpush` dies on (measured: CAUGHT, 1 row red — this one). The full roster: **ALL MUTANTS CAUGHT (16/16)**.
+
+**A stale literal red'd main before this slice.** grindcamcheck's s138 gauge pin carries `MAXV` as a literal by design ("reads nothing mutable"); #8520 raised sim's MAXV 11.5 → 14.0 and RIDE_FAST 8.5 → 11.5 but left the literal at 11.5, so `RIDE_FAST < MAXV` read false on main. Harness-only fix taken at the slice (rule 5a): the literal tracks sim's ceiling by hand, 14.0, with the lesson in the comment.
+
+**The re-cuts.** The census reads the 22-rail city (the East's three copings join the lips, its three standard steels — kind `bar` rides RAIL_TOLL, the plaza bar's own precedent — join the standard steel); the ring total moves 2399 → 3045 (the East's six add exactly the measured 646); the latch proofs grow to 11 rails — the East's six measured 6/6 catching a mid-drop at 8 m/s on the East's own card (stage 6); #7816's dormancy pins re-anchor to the wiring law ("every id rides into the city's RAILS"), the bounds and vocabulary pins untouched.
+
+**HONEST GAPS.** The recorded runs still don't ride the new steel (the #8761 note stands — the streams are stage-locked plaza runs; the district's steel lives for the player the moment it lands, and rides the recorded routes when the shelf's second round re-verifies the streams, #8694). CHAIN CARRY (#8789, lane c) and the balance-out bonus remain filed tails of this slice's family. The East's steel has never been walked by a human — the sweep proves the camera's law on every rail, but the district's first real ride is the next player's.
+
+**THE PROOF.** grindcheck ALL GREEN (1503 PASS, 0 FAIL). grindcamcheck ALL GREEN (22 rails composed; 0 clamp pushes; the new last-word row green). ALL MUTANTS CAUGHT (16/16). eslint on the changed files: 0 errors; the scoped gates: 0 errors. Build green.
+
 ## THE LOT OPENS (#8780 — the levels axis: the fifth park and card 11, lane mini)
 
 The world had four parks and a lawn. #8780 kept Jon's order ("levels first"):

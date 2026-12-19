@@ -169,12 +169,44 @@ export function normalizeRun(answer, order) {
   return null
 }
 
+// #8828: qualities whose pixels ARE the simulation. When the before/after
+// sim traces are byte-identical the presentation cannot differ for these, so
+// a judge letter naming a side is incoherent and reads `same` (note rides the
+// record) — the sheets are not trusted for these qualities when the sim is
+// identical. Sheet-bound qualities keep judging on their sheets.
+export const SIM_BOUND_QUALITIES = ['effects', 'momentum']
+
+// #8828 path 1: the description-first text declares the two clips identical
+// while the letter names a side. Conservative by construction: a subject
+// (clip/run/recording) and an identity word in one sentence, with a negation
+// guard ("clips are not identical" is NOT a declaration). The 116dbac lesson:
+// a confabulating judge never says "identical" — that case is carried by the
+// sim-trace comparison in the judge (simTracesIdentical), not by this regex.
+const SAME_DECLARED_RE = /\b(?:both\s+)?(?:clips?|runs?|recordings?)\b([^.\n]{0,80}?)\b(?:identical|the\s+same|no\s+difference)\b/i
+export function sameDeclared(text) {
+  const m = typeof text === 'string' ? text.match(SAME_DECLARED_RE) : null
+  if (!m) return false
+  // "the clips are not identical" / "runs are never the same" — negated.
+  return !/\b(?:not|never|n't)\b/i.test(m[1])
+}
+
 // The agreement rule (#7554's recipe, #7781 item 3): two swapped runs, both
-// normalized; equal counts, unequal is "can't tell".
-export function runPairVerdict(runResults) {
+// normalized; equal counts, unequal is "can't tell". #8828 adds two honest
+// downgrades on top of agreement — opts.simIdentical with a sim-bound
+// qualityKey, or every run's text declaring identity while the letters name
+// a side; both read `same` with a note instead of blocking a merge.
+export function runPairVerdict(runResults, opts = {}) {
   const sides = runResults.map((r) => normalizeRun(r.answer, r.order))
   if (sides.some((s) => s === null)) return { side: 'cant', sides }
-  if (sides[0] === sides[1]) return { side: sides[0], sides }
+  if (sides[0] === sides[1]) {
+    if (opts.simIdentical && SIM_BOUND_QUALITIES.includes(opts.qualityKey)) {
+      return { side: 'same', sides, note: `sim traces byte-identical — the judge named ${sides[0]}, which cannot differ; reads same (#8828)` }
+    }
+    if (sides[0] !== 'same' && runResults.every((r) => sameDeclared(r.text))) {
+      return { side: 'same', sides, note: `both texts declare the clips identical while the letters name ${sides[0]} — incoherent; reads same (#8828)` }
+    }
+    return { side: sides[0], sides }
+  }
   return { side: 'cant', sides }
 }
 
@@ -437,6 +469,41 @@ export function recordingCamSplit(dir) {
   } catch { return false }
 }
 
+// #8828: are the SIMULATIONS of the two recordings byte-identical? The sim
+// trace (trace.json per run-*-cam dir: seed, tick hashes, sim trace, seen
+// counters) is a pure function of (commit sim, seed, pads) — frames can still
+// differ (presentation-only slice), but for the sim-bound qualities an
+// identical trace means an identical result. Compares every (run, camera)
+// pair present on BOTH sides; zero comparable pairs means "cannot tell"
+// (identical: false, compared: 0) — the caller must skip the override
+// honestly, never assume identity.
+export function simTracesIdentical(beforeDir, afterDir, filterRun = '') {
+  const runIds = (dir) => {
+    const ids = new Set()
+    try {
+      for (const f of readdirSync(dir)) {
+        const m = /^run-(.+)-(judge|game)$/.exec(f)
+        if (m) try { if (statSync(join(dir, f)).isDirectory()) ids.add(m[1]) } catch { /* not a dir */ }
+      }
+    } catch { /* unreadable: no runs */ }
+    return ids
+  }
+  const before = runIds(beforeDir), after = runIds(afterDir)
+  const common = [...before].filter((id) => after.has(id) && (!filterRun || id === filterRun))
+  if (!common.length) return { identical: false, compared: 0 }
+  let compared = 0
+  for (const id of common) {
+    for (const cam of ['judge', 'game']) {
+      const a = join(beforeDir, `run-${id}-${cam}`, 'trace.json')
+      const b = join(afterDir, `run-${id}-${cam}`, 'trace.json')
+      if (!existsSync(a) || !existsSync(b)) continue
+      if (!readFileSync(a).equals(readFileSync(b))) return { identical: false, compared: compared + 1 }
+      compared++
+    }
+  }
+  return { identical: compared > 0, compared }
+}
+
 // #7995 item 3: the reference folder's frozen sheets — the top-level PNGs.
 // The frozen set is clip + sheet (studio-infra, 2026-12-15): one 4x3 contact
 // sheet per frozen clip, sitting beside the clip it was tiled from, so the
@@ -494,7 +561,7 @@ export function formatVerdict({ verdict, pairVerdicts, absScores, target, strict
     const v = pairVerdicts?.[q.key]
     const s = absScores ? `${absScores.before?.[q.key] ?? '-'}->${absScores.after?.[q.key] ?? '-'}` : ''
     const side = v ? { before: 'BEFORE better', after: 'AFTER better', same: 'same', cant: "can't tell" }[v.side] : '-'
-    return `${q.key}: ${side}${s ? ` (${s})` : ''}${q.key === (QUALITIES.find((x) => x.name === target || x.key === target)?.key || target) ? ' [target]' : ''}`
+    return `${q.key}: ${side}${s ? ` (${s})` : ''}${v?.note ? ` — ${v.note}` : ''}${q.key === (QUALITIES.find((x) => x.name === target || x.key === target)?.key || target) ? ' [target]' : ''}`
   })
   lines.push('PER QUALITY (pair leg, order-swapped agreement):')
   detail.forEach((d) => lines.push(`  ${d}`))
