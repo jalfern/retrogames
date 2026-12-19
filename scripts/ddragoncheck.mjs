@@ -40,6 +40,9 @@
 // #9084 adds the breath — a surviving gauge hit buys a flicker (hitIFrames),
 // so a surround cannot eat the meter on consecutive ticks; mercy-blind puts
 // the chain back and the pin must name it.
+// #9091 moves the pickup label — the hand law rides the gauge band's own pitch
+// column; a name painted back into the top area brings the old interleave and
+// the pin must name it.
 // --mutant replants them and demands the harm is NAMED (#2142 direction).
 // The browser leg drives real key events through the shell: attract -> seat ->
 // walk/kick -> die -> restart, zero page errors; S4 adds the default blue
@@ -1510,6 +1513,49 @@ const paintFighter = (state) => ({
     const unnamed = kinds.filter((k) => !WEAPON_LABEL[k] || !WEAPON_INK[k])
     r.check('#8513: the HUD reads the hand — every holdable weapon (makeTable\'s rock, powder, carton and club included) carries its own label and ink, no STICK fallback',
         unnamed.length === 0, unnamed.join(',') || `all ${kinds.length} kinds named: ${kinds.map((k) => WEAPON_LABEL[k]).join('/')}`)
+}
+
+{ // #9091: the pickup label lands clear — the hand rides with the heart.
+  // The old stamp (78, 11) interleaved the 1UP tag: seven-row glyphs bleed to
+  // row 12, the tick row starts at row 19, and no seven-row glyph fits between
+  // — "ROCK" painted through the red "1UP", DYNAMITE reached the score column
+  // (x 124). The name rides the gauge band's own 10px pitch column instead
+  // (x=66, rows H-8..H-2), right of the strength graph — the Taito manual's
+  // vitals band (#8969) — drawn after the band so the strip never dims it.
+  const HUD_ART = readFileSync(new URL('../src/games/DoubleDragon/art.js', import.meta.url), 'utf8')
+  const hudInk = (kind) => {
+      const g = makeGame(78, { coop: true })
+      g.billy.weapon = kind
+      g.chain = 3; g.chainT = 100 // the hot chain's tag lit too — a worst-case HUD
+      const ink = []
+      const ctx = { fillStyle: '', globalAlpha: 1, drawImage: () => {}, fillRect: (x, y, w, h) => ink.push([x, y, w, h, ctx.fillStyle]) }
+      drawHud(ctx, g, true, true)
+      return ink
+  }
+  const kinds91 = [...new Set([1, 2, 3, 4].flatMap((s) => makeTable(s).map((t) => t.kind)).concat(['stick', 'knife', 'whip']))]
+  const outKinds = []
+  for (const k of kinds91) {
+      const ink = WEAPON_INK[k]
+      const wpx = WEAPON_LABEL[k].length * 6 - 1
+      const mine = hudInk(k).filter(([x, y, w, h, c]) => c === ink)
+      const inBand = mine.every(([x, y]) => y >= H - 8 && y <= H - 2 && x >= 66 && x <= 66 + wpx - 1)
+      const inTop = mine.some(([, y]) => y <= 200)
+      if (!mine.length || !inBand || inTop) outKinds.push(`${k}: ${mine.length} ink, band=${inBand}, top=${inTop}`)
+  }
+  r.check("#9091: the hand law rides the gauge band — every weapon's name inks inside the band's own column (x 66.., rows H-8..H-2) and never above it",
+      outKinds.length === 0, outKinds.join(' ') || `${kinds91.length} kinds, each in the band's column only`)
+  const dyn = hudInk('dynamite')
+  // the neighbourhood: the label's column plus its shadow, from one px right of
+  // the last gauge cell (x 54) to the longest shadow's end (x 113), band rows only
+  const neighbors = dyn.filter(([x, y, w, h]) => w < W && x < 120 && x + w > 55 && y < H && y + h > H - 10)
+  const foreign = neighbors.filter(([x, y, w, h, c]) =>
+      !(c === WEAPON_INK.dynamite || (c === '#000' && x >= 67 && x <= 113 && y >= H - 7 && y <= H - 1)))
+  r.check("#9091: …and the band stays the band — no foreign ink shares the label's column (the gauges end ten pixels short, the strip's own paint excluded)",
+      foreign.length === 0, foreign.slice(0, 4).map((q) => q.join(',')).join(' | ') || `clean: ${neighbors.length} label/shadow pixels in the column`)
+  const labelIdx = HUD_ART.indexOf('label(ctx, WEAPON_LABEL[gs.billy.weapon]')
+  const bandIdx = HUD_ART.indexOf('ctx.fillRect(0, H - 9, W, 9)')
+  r.check('#9091: the strip is painted before the name — the dark band can never dim the hand law',
+      labelIdx > 0 && bandIdx > 0 && labelIdx > bandIdx, `label@${labelIdx} band@${bandIdx}`)
 }
 
 { // S3 casters: telegraphed steel — aim before the blade, lethal ON the lane
