@@ -1836,9 +1836,18 @@ export function drawBanner(ctx, gs) {
         else if (gs.p2) push(gs.p2.at, gs.p2.at + 150)
         else if (gs.leg === 2) push(gs.legAt, gs.legAt + 130)
         else push(0, 140)
-        if (gs.wing.out) {
-            if (gs.tick >= start && gs.tick - start < len) center('PILOT TWO DOWN', 118, '#8a98b8')
-        } else if (gs.tick >= start && gs.tick - start < len) center('PILOT TWO JOINS THE FIGHT', 118, '#6fa8e8')
+        if (gs.tick >= start && gs.tick - start < len) {
+            // #9116 scout round 4: the line speaks from a dark card band, the
+            // slab vocabulary the attract card and the GAME OVER card already
+            // hold. The joining hull crosses y=118 on its entry path and ate
+            // the headline's first glyphs — blue-on-hull-cyan reads as nothing
+            // — so the band goes down before the text, never stacked over the
+            // main line (the slot logic above still yields to it in time).
+            ctx.fillStyle = 'rgba(4,4,15,0.72)' // the GAME OVER card's own slab
+            ctx.fillRect(0, 112, W, 19)
+            center(gs.wing.out ? 'PILOT TWO DOWN' : 'PILOT TWO JOINS THE FIGHT', 118,
+                gs.wing.out ? '#8a98b8' : '#6fa8e8')
+        }
     }
 }
 
