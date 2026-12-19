@@ -1289,6 +1289,11 @@ console.log('— first-time-player readability pass (#2254, source pins) —')
     ok(/lane = Math\.max\(lane, f\.lane \+ 1\)/.test(ui) && /laneKey: key/.test(ui),
         'fx messages stack one per lane at a shared anchor — no dock smear (#2254 item 2)')
     ok(/rgba\(4,8,12,0\.78\)/.test(ui), 'floating messages ride a dark plate for contrast (#2254 item 1)')
+    // #8960: the lane stack above only works if messages actually age out — the
+    // increment was never written, so every stow froze a label on the rack anchor
+    // and repeated stows stacked into a glitch. Pin the increment, not just the stack.
+    ok(/const f = gs\.fx\[i\]\s+f\.k\+\+/.test(ui),
+        'fx messages age in the painter loop — frozen labels can never stack again (#8960)')
     // the budget law is said out loud: spend lands in the footer, spelled with costs
     ok(/SPEND COMES OUT OF THROUGHPUT/.test(ui) && /RACK −\$\$\{RACK_COST\}/.test(ui) && /BOT −\$\$\{ROBOT_COST\}/.test(ui),
         'throughput-as-budget is stated on screen, at the moment of spend (#2254 item 3)')
