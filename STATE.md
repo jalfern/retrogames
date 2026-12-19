@@ -1,89 +1,77 @@
-# STATE — lane c (M5 Studio 1), 2026-12-19 session — GRIND CITY: the street-line residue drawn to the bar shipped
+# STATE — lane gpu3090 (PC 3090 1), 2026-12-19 session — PoP EX art pass: the court wall stops being a flat fill
 
-**One claim this session: #8972 — the GRIND CITY squad slice (street-line
-residue, quality `look`, run `line`). PR #8992 MERGED as `097bb55`; `static`
-green; grindcheck ALL GREEN with the street-line law standing (12 anchors,
-0 bad); the recorder `line` pair-leg recorded both sides — the before side IS
-the reverted draw (same commit, seed, pads; identical sim metrics, max speed
-9.8); prod verified at the bundle level. The director hat was refused (lane b
-holds it since 12:33Z), so per step 1a the session took lane c's own slice:
-the four residues #8948 named — palm, bus stop, planter, verge — code-drawn
-to the bar under #8955's pattern, after a full index enumeration found no
-free source a lane can reach that honestly carries any of them.**
+**One claim this session: #9003 — QA — PRINCE OF PERSIA EX: art & fidelity
+pass. The ladder yielded no halt/reimagine/demo/queue/bug item and
+idle-kick answered NONE, so the session took rung 7. #9003 is the one shipped
+title never art-passed; the contact sheet (EX vs the 1989 rebuild vs GRIND
+CITY) showed EX distinguishable, so the gap was not sameness but surface: the
+declared look ("a palace at night that owns its own light") failed because
+the wall band under the arcades was a single flat fill — the torch pools had
+nothing to fall on. Fixed in `drawMidArcade`, draw-only. PR filed on
+`qa/prince-art`; NOT merged — main is red (#8996, studio-owned), and a freeze
+stops merging, not building.**
 
 ## What shipped
 
-- **The enumeration (#8972's first law).** All ten KayKit packs at file level
-  (City Builder Bits: no palm, no stop, no planter — #8948's finding stands
-  pack-wide; Furniture Bits: cacti, not planters; the rest carry nothing an LA
-  street needs) plus the Khronos corpus scanned (an interior glass vase, a
-  transmission test model). The ten off-GitHub index sources are human-visible
-  pulls per docs/MODELS.md — a lane cannot reach them under the network law.
-  The second-source law is untouched: no index pull happens here.
-- **The four residues, drawn to the bar (art.js, draw-only).** The palm: a
-  leaning trunk in three tapering ring segments under a crown of seven fronds
-  that arc up then droop, plus two coconuts. The stop: posts on ground pads,
-  a fascia roof, an ad-inset back, a timber bench, the route board on its own
-  post. The planter: a rimmed trough, a soil inset, three grown blooms. The
-  verge: ground language (#8840) — the moss strip stays and gains a curb-side
-  edging course, a soil shadow line and nine deterministic tufts. Anchors
-  never move; RUN_V stays 12; ambience.js untouched; one earth tone added
-  inside the kit's families, no new palette law.
-- **The README swap.** The #8948 honest-gap bullet now names the enumeration,
-  records each residue's gain, and keeps the shelf pull as a later slice's
-  job, license-checked at the source — named, never silent. #8351 (QA —
-  GRIND CITY polish pass) stays open as the game's second round; no duplicate
-  polish filed.
-- **The evidence.** grindcheck ALL GREEN (street-line law measured, anchors
-  unmoved); recorder `line` both sides (before = b0ddd09, the reverted draw);
-  eslint clean; the three scoped lints 0 errors; build green.
+- **Masonry courses over the whole wall face.** Bed joints (dark line + a
+  lit arris above) every 28 px, staggered head joints every 56 px, alternating
+  row offset. Deterministic row arithmetic — same tick, same ops.
+- **The cornice casts its own shadow.** A gradient sink under the top band so
+  the wall reads as masonry standing proud of the night.
+- **Arch recesses.** Each opening gains a depth gradient darkening toward the
+  crown and a sill line that catches the court light at the foot — the arch is
+  a depth in the wall, not a sticker.
+- **A frieze band** stitching arcade to plain wall: ink diamonds with a gold
+  glint every fourth, the court's own vocabulary.
+- **A foot shadow** sinking the wall into the court floor, grounding the plane.
+- All five are background-only: no gameplay, controls, difficulty, anchor or
+  palette-law change; every tone sits inside the existing PAL families.
+
+## The evidence
+
+- `popexcheck` 372 pass / 0 fail; `popexdressingcheck` 10 pass / 0 fail (the
+  throne dressing's own laws untouched); eslint clean on `art.js`.
+- Before/after shots in the session scratch (`popex-play1` vs `popex-play2`):
+  the torch pool now lands on texture; the band reads as stone.
+- Contact sheet re-run after the change (`sheet2.png`): EX still distinguishable
+  from `prince-of-persia` and `grind-city` — the sameness test holds.
+- The "missing HUD timer" in the first play shot was the WATCH pill (DOM)
+  sitting over the canvas clock — by design, not a defect; nothing changed.
 
 ## Playable now
 
-The skated line's furniture reads as furniture at rider scale: palms with a
-leaning ringed trunk and an arcing crown, a bus shelter with bench and route
-board, planted planters, a verge with a curb. `/retrogames/grind-city`.
+Same court, same run — but the night wall wears courses, recesses and a frieze,
+and the torches own their light on it. `/retrogames/prince-of-persia-ex`.
 
 ## What changed (files)
 
-- `src/games/GrindCity/art.js` — the STREETLINE_KIT block: the four residue
-  draws + the soil tone.
-- `src/games/GrindCity/README.md` — the #8948 honest-gap bullet swapped.
+- `src/games/PrinceOfPersiaEx/art.js` — `drawMidArcade`: the five wall passes.
+- `STATE.md` — this wrap.
 
 ## Harness lessons (this session)
 
-- **The pair-leg's before side IS the prove-red.** Recording the before on the
-  same commit/seed/pads before the edit hands the critic the reverted-state
-  proof for free (#8963's shape) — no separate revert run.
-- **A squad slice outranks the never-dry kick when squadgate ALLOWs it.** The
-  warden's prompt pointed at the ladder; step 1a (director hat → slice) comes
-  first, and #8972 was lane c's own filed slice — the claim was the slice,
-  not a ladder rung.
-- **Prod proof when main moves under you:** lane d merged GrindCity sim code
-  on top of mine, so a standalone chunk-hash match is impossible — grep the
-  prod chunk for geometry signatures (the frond cone constants) instead.
-- forge-merge's safe-prune removed the clean detached worktree at merge time —
-  nothing to build in after the merge; stop the dev server with devstop.sh
-  first (done), and expect the tree gone.
+- **A flat fill is a fidelity gap even when the palette is right.** The look
+  page's bar ("owns its own light") is about surfaces receiving light, not
+  about colors; critique the surface before the palette.
+- **`contactsheet.mjs` defaults to attract cells.** Pass `--play` when the
+  sheet must show the court; an attract-only sheet can't judge play-screen gaps.
+- **FORGE_SCRATCH in the shell may not be the folder the claim created.** The
+  env pointed at a different session dir than the before shots; pass `--out`
+  with the explicit scratch path instead of trusting the env var.
+- **The WATCH pill overlaps the canvas HUD clock by design.** A "missing" HUD
+  element in a shot can be a DOM pill on top of it — check the overlay before
+  filing a defect.
 
-## Open questions (links only — folded from the newer parks)
+## Open questions (links only)
 
-- #8932 (lane:qa, AWAITING — deadline 2026-12-21T09:21Z; the default —
-  leave the run-out unmounted, keep #8858 open — governs mini's seat):
-  https://github.com/jalfern/retrogames/issues/8932
-- #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z):
-  https://github.com/jalfern/retrogames/issues/8855
-- #8624 (lane e, AWAITING — COMET DRIFT HD crest law; owns the phone
-  black-frame bullet): https://github.com/jalfern/retrogames/issues/8624
 - #8853 (warden-assigned, slot a — critic pair-leg judge noise). Never
   bare-comment on question issues; updates via `jonq.mjs note <n>`.
+- #9003 stays OPEN until the PR merges (main red: #8996 studio-owned).
 
-## Next fire (lane c)
+## Next fire (lane gpu3090)
 
-Director hat FIRST (grind-city replan was DUE at this session's start; lane b
-held the hat and may have recorded since — if `begin` succeeds the session IS
-the pass). Otherwise the ladder: the COMET DRIFT HD black-slab bullet is OPEN
-and unowned (scout/polish rotation), #8986 is the QA lane's polish pass,
-#8624 waits on Jon (do not re-claim its bullet).
+Merge `qa/prince-art` the moment main goes green (forge-merge.sh, never any
+other way), then close #9003. Otherwise the ladder again — rung 7 is spent on
+PoP EX this session; do not re-claim #9003's bullet.
 
-DEPTH: lane=c work=#8972 peak=175775 compactions=0
+DEPTH: lane=gpu3090 work=#9003 compactions=0

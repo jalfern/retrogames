@@ -207,12 +207,35 @@ function drawMidArcade(ctx, g, camX) {
     ctx.save()
     ctx.translate(px, 0)
     const top = SKY
+    const wallW = g.W * T * 0.5 + VW + 200
     ctx.fillStyle = PAL.mid
-    ctx.fillRect(-80, top, g.W * T * 0.5 + VW + 200, VH - SKY)
+    ctx.fillRect(-80, top, wallW, VH - SKY)
     ctx.fillStyle = PAL.midDark
-    ctx.fillRect(-80, top, g.W * T * 0.5 + VW + 200, 8)
+    ctx.fillRect(-80, top, wallW, 8)
+    // the cornice casts its own shadow: the band beneath it sinks into dark, so
+    // the wall reads as masonry standing proud of the night, not a flat fill
+    const cor = ctx.createLinearGradient(0, top + 8, 0, top + 52)
+    cor.addColorStop(0, 'rgba(8,8,20,0.36)')
+    cor.addColorStop(1, 'rgba(8,8,20,0)')
+    ctx.fillStyle = cor
+    ctx.fillRect(-80, top + 8, wallW, 44)
+    // masonry courses over the whole face — bed joints with a lit arris above
+    // and staggered head joints. The flat fill was the court's flattest gap:
+    // courses give the torch pools and the moon something to fall on
+    const course = 28
+    const head = 56
+    let row = 0
+    for (let y = top + 8; y < VH; y += course, row++) {
+        ctx.fillStyle = 'rgba(14,14,30,0.40)'
+        ctx.fillRect(-80, y, wallW, 1)
+        ctx.fillStyle = 'rgba(150,150,190,0.05)'
+        ctx.fillRect(-80, y + 1, wallW, 1)
+        const off = (row % 2) * (head / 2)
+        ctx.fillStyle = 'rgba(14,14,30,0.30)'
+        for (let x = -80 + off; x < -80 + wallW; x += head) ctx.fillRect(x, y + 1, 1, course - 1)
+    }
     const aw = 120
-    const count = Math.ceil((g.W * T * 0.5 + VW + 200) / aw)
+    const count = Math.ceil(wallW / aw)
     for (let i = 0; i < count; i++) {
         const x = -80 + i * aw
         // arch opening
@@ -224,6 +247,15 @@ function drawMidArcade(ctx, g, camX) {
         ctx.lineTo(x + 82, top + 200)
         ctx.closePath()
         ctx.fill()
+        // the recess: dark deepens toward the crown, a sill line catches the
+        // court light at the foot — the arch is a depth in the wall, not a sticker
+        const rec = ctx.createLinearGradient(0, top + 66, 0, top + 200)
+        rec.addColorStop(0, 'rgba(4,4,12,0.45)')
+        rec.addColorStop(1, 'rgba(4,4,12,0)')
+        ctx.fillStyle = rec
+        ctx.fill()
+        ctx.fillStyle = 'rgba(150,150,190,0.10)'
+        ctx.fillRect(x + 20, top + 198, 64, 2)
         // a lit window in every third arch, breathing slowly
         if (i % 3 === 1) {
             const lit = 0.5 + 0.5 * Math.sin(g.tick * 0.008 + i * 2.1)
@@ -240,6 +272,32 @@ function drawMidArcade(ctx, g, camX) {
         ctx.fillStyle = 'rgba(140,140,180,0.10)'
         ctx.fillRect(x + 88, top + 8, 6, 200)
     }
+    // frieze: a tilework band stitching the arcade to the plain wall — ink
+    // diamonds with a gold glint every fourth, the court's own vocabulary
+    ctx.fillStyle = PAL.midDark
+    ctx.fillRect(-80, top + 200, wallW, 12)
+    ctx.fillStyle = 'rgba(8,8,20,0.5)'
+    ctx.fillRect(-80, top + 212, wallW, 2)
+    for (let x = -76, k = 0; x < -80 + wallW; x += 24, k++) {
+        ctx.fillStyle = 'rgba(10,10,24,0.55)'
+        ctx.beginPath()
+        ctx.moveTo(x + 12, top + 202)
+        ctx.lineTo(x + 19, top + 206)
+        ctx.lineTo(x + 12, top + 210)
+        ctx.lineTo(x + 5, top + 206)
+        ctx.closePath()
+        ctx.fill()
+        if (k % 4 === 1) {
+            ctx.fillStyle = 'rgba(200,160,56,0.18)'
+            ctx.fillRect(x + 10, top + 204, 4, 4)
+        }
+    }
+    // foot shadow: the wall sinks into the court floor, grounding the plane
+    const foot = ctx.createLinearGradient(0, GRID_Y - 30, 0, GRID_Y)
+    foot.addColorStop(0, 'rgba(6,6,16,0)')
+    foot.addColorStop(1, 'rgba(6,6,16,0.40)')
+    ctx.fillStyle = foot
+    ctx.fillRect(-80, GRID_Y - 30, wallW, 30)
     ctx.restore()
 }
 
