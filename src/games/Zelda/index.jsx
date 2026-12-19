@@ -382,12 +382,67 @@ function drawHeart(ctx, x, y, v) {
     if (v >= 1) { ctx.fillStyle = '#f8b8b8'; ctx.fillRect(x + 1, y + 1, 2, 1) }
 }
 
+// #8839 item 4: the status bar goes icon-driven, NES idiom. The gem is a cut
+// diamond — light facet top-left, dark facet bottom-right, one glint pixel —
+// and the bomb is a round body with a neck, a fuse and a spark that blinks on
+// the game tick. Original pixel maps, no assets.
+const GEM = [
+    '...G...',
+    '..WGG..',
+    '.LLGGD.',
+    'LLGGGDD',
+    '.GGGDD.',
+    '..GGD..',
+    '...D...',
+]
+const BOMB_ICON = [
+    '....S..',
+    '...F...',
+    '..N....',
+    '.BBBB..',
+    'HBBBBB.',
+    'HBBBBB.',
+    '.DDDD..',
+]
+function drawGem(ctx, x, y) {
+    for (let r = 0; r < GEM.length; r++) for (let c = 0; c < 7; c++) {
+        const ch = GEM[r][c]
+        if (ch === '.') continue
+        ctx.fillStyle = ch === 'L' ? '#78f878' : ch === 'D' ? '#007800' : ch === 'W' ? '#f8f8f8' : '#00d800'
+        ctx.fillRect(x + c, y + r, 1, 1)
+    }
+}
+function drawBombIcon(ctx, x, y, tick) {
+    for (let r = 0; r < BOMB_ICON.length; r++) for (let c = 0; c < 7; c++) {
+        const ch = BOMB_ICON[r][c]
+        if (ch === '.') continue
+        let col
+        if (ch === 'S') col = (tick >> 4) % 2 ? '#f8d800' : '#f8f8f8'
+        else if (ch === 'F') col = '#d8d8d8'
+        else if (ch === 'B') col = '#686868'
+        else if (ch === 'H') col = '#a8a8a8'
+        else if (ch === 'D') col = '#404040'
+        else col = '#686868' // N: neck, same as the body
+        ctx.fillStyle = col
+        ctx.fillRect(x + c, y + r, 1, 1)
+    }
+}
+
 // #6946: a tiny sword glyph for the HUD's weapon slot — lit when earned,
-// grey when not. Original pixel shape (blade / crossguard / grip), no assets.
+// grey when not. #8839 item 4: shaped further — a tapered tip, a two-tone
+// blade (light edge / shaded edge), a gold crossguard and a pommel, so the
+// silhouette reads as a sword even in the dim "not yet" state. No assets.
 function drawSwordIcon(ctx, x, y, dim) {
-    ctx.fillStyle = dim ? '#585858' : '#f8f8f8'; ctx.fillRect(x + 2, y, 2, 7)
-    ctx.fillStyle = dim ? '#585858' : '#f8d800'; ctx.fillRect(x, y + 6, 6, 2)
-    ctx.fillStyle = dim ? '#585858' : '#583018'; ctx.fillRect(x + 2, y + 8, 2, 3)
+    const lite = dim ? '#585858' : '#f8f8f8'
+    const edge = dim ? '#404040' : '#b8b8b8'
+    const gold = dim ? '#585858' : '#f8d800'
+    const grip = dim ? '#404040' : '#583018'
+    ctx.fillStyle = lite; ctx.fillRect(x + 2, y - 1, 1, 1) // tapered tip
+    ctx.fillStyle = lite; ctx.fillRect(x + 1, y, 3, 6) // blade
+    ctx.fillStyle = edge; ctx.fillRect(x + 3, y, 1, 6) // shaded right edge
+    ctx.fillStyle = gold; ctx.fillRect(x, y + 6, 6, 2) // crossguard
+    ctx.fillStyle = grip; ctx.fillRect(x + 2, y + 8, 1, 3) // grip
+    ctx.fillStyle = gold; ctx.fillRect(x + 1, y + 11, 3, 1) // pommel
 }
 
 // #4524: the shell chrome pills (ARCADE/FEEDBACK left, PAUSE/PADS/WATCH right)
@@ -404,13 +459,13 @@ function drawHud(ctx, s) {
     for (let i = 0; i < Math.ceil(s.maxHearts / 2); i++) {
         drawHeart(ctx, 84 + i * 11, 5, s.hearts - i * 2)
     }
-    ctx.fillStyle = '#f8f8f8'
-    ctx.fillText('RUPEE', 122, 13)
-    ctx.fillStyle = '#00d800'; ctx.fillRect(124, 17, 6, 9)
-    ctx.fillStyle = '#f8f8f8'; ctx.fillText(String(s.rupees), 132, 25)
-    ctx.fillText('BOMB', 160, 13)
-    ctx.fillStyle = '#a0a0a0'; ctx.beginPath(); ctx.arc(164, 21, 4, 0, 7); ctx.fill()
-    ctx.fillStyle = '#f8f8f8'; ctx.fillText(String(s.bombs), 171, 25)
+    // #8839 item 4: icon-driven status bar — the RUPEE/BOMB words are gone
+    // (RUPEE was a singular non-word); the gem and bomb glyphs carry the
+    // meaning the way the NES bar does, with the count beside each.
+    drawGem(ctx, 122, 17)
+    ctx.fillStyle = '#f8f8f8'; ctx.fillText(String(s.rupees), 131, 25)
+    drawBombIcon(ctx, 152, 17, s.tick)
+    ctx.fillStyle = '#f8f8f8'; ctx.fillText(String(s.bombs), 161, 25)
     // #6946: the pink RING bar is gone — no game rule ever fed it.
     // Row B (y 34..60): MAP + minimap (left), screen name (center-left), flags
     // (right) — full width, clear of every pill on every viewport.
@@ -435,7 +490,7 @@ function drawHud(ctx, s) {
     ctx.fillStyle = s.flags.sword ? '#f8f8f8' : '#585858'
     ctx.fillText(s.flags.sword ? 'MASTER SWORD' : 'NO SWORD', 144, 44)
     if (s.flags.bombsTaken || s.flags.bought) {
-        ctx.fillStyle = '#a0a0a0'; ctx.beginPath(); ctx.arc(138, 52, 4, 0, 7); ctx.fill()
+        drawBombIcon(ctx, 134, 48, s.tick)
         ctx.fillStyle = '#f8f8f8'; ctx.fillText('BOMB', 144, 55)
     } else {
         ctx.fillStyle = '#585858'; ctx.fillText('NO ITEMS', 134, 55)
