@@ -294,7 +294,7 @@ if (MUTI > -1 && !MUT) {
         'envoff', 'envflat', 'envsplit',
         'wearoff', 'wearbright', 'wearcrown', 'wearflat',
         'runsat', 'runflip', 'runghost', 'runcap',
-        'pudorder', 'pudrim', 'pudgate', 'pudcd', 'pudbox',
+        'pudorder', 'pudrim', 'pudgate', 'pudcd', 'pudbox', 'pudnorm',
         'polishunlit', 'polishnorm', 'polishflat', 'polishflat201', 'polishinvert',
         'echofake', 'echozero', 'echopersist', 'echoendless', 'echodeaf',
         'rippledead', 'ripplescope', 'rippleflat', 'rippletravel', 'ringfall', 'swellflat',
@@ -29284,6 +29284,89 @@ const WORDS62 = {
     const copPop = Math.max(...copC9077.slice(195, 215))
     ok('#9077 THE COPING IS UNTOUCHED — the committed escape never fires on the #8921 washout: the bail@67 tumble and the resume pop stand (the pop reads over 6.0 in 195-215, measured 6.5 — the lift of the cruise floor itself, byte-identical to the pre-fix stream; the #8921 law above pins the geometry and passed unchanged)',
         copPop >= 6.0, `resumePop=${copPop.toFixed(2)}`)
+}
+
+// ── #9079 — THE PLAZA'S WATER READS AS WATER, NOT A VOID ─────────────────
+// The repro cameras caught a smudge at the pipe basin (ramp judge cam, seed
+// 7, ticks 870–990): NAMED by rayAt — first hit ro3 at (-34.86, -2.78,
+// -6.62), the pipe basin's own puddle mesh; the whole smudge box (37242/
+// 37242 px) sits inside that mesh's footprint. The mesh is a lit
+// MeshStandardMaterial water (vertex colors + vertex alpha) that shipped
+// position/color but NO normal attribute — a lit material with no normals
+// shades DEGENERATE: pure black (2,1,1) before the sky IBL loaded, flat
+// grey (67,67,67) after, at every camera. Same code, same site — the
+// 801b6e5 baseline sheets caught the black state, the live page caught the
+// grey; the runtime env state diverged, the pixels never lied. The fix is
+// art-side only (sim.js and puddles.js hear zero bytes; frozen streams,
+// RUN_V, pins untouched): the polar grid computes its normals from its own
+// triangles (slice 166's black-void-band remedy, the ring idiom of slices
+// 202/204), and the grid winds SKYWARD — the fan already did, the quads
+// wound down and only the DoubleSide shader's back-face flip masked it, so
+// the attribute is true geometry, not a mask. Prove-red: MUT=pudnorm
+// strips the normals call — the black material re-planted, the wire row
+// reddens while the runtime proof (real module, headless — slice 204's
+// idiom) keeps answering for the shipped geometry.
+{
+    const artRaw9079 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const simRaw9079 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const pudRaw9079 = readFileSync(new URL('../src/games/GrindCity/puddles.js', import.meta.url), 'utf8')
+    // the plant: strip the normals call from the puddle grid. The two-line
+    // anchor is unique — the ribbon helper's geo.computeVertexNormals() near
+    // the top of the file is followed by `return geo`, not the material.
+    const NORMS9079 = 'geo.computeVertexNormals()\n        const mat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.14'
+    const artMut9079 = MUT === 'pudnorm'
+        ? artRaw9079.replace(NORMS9079, 'const mat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.14')
+        : artRaw9079
+    const n9079 = (s, sub) => s.split(sub).length - 1
+
+    // the wire — the fix lives in buildPuddles and nowhere else: the normals
+    // call sits between the grid's setIndex and the lit material, the quads
+    // wind skyward beside the fan, the grid law (9 rings × 44 segs = 397
+    // vertices), the vertex-alpha k, the baseY rest state and the render-3
+    // wire are untouched, and the law module plus the sim hear no byte.
+    ok('#9079 the plaza\'s water is water, not a void — the repro cameras\' smudge is NAMED and FIXED: rayAt\'s first hit is ro3 at (-34.86, -2.78, -6.62), the pipe basin\'s own puddle mesh, and the whole smudge box (37242/37242 px) sits inside its footprint; the lit MeshStandardMaterial water shipped position/color but NO normal attribute and shaded DEGENERATE — pure black (2,1,1) before the sky IBL, flat grey (67,67,67) after — so the polar grid now computes its normals from its own triangles (slice 166\'s black-void-band remedy, the ring idiom of slices 202/204) and winds SKYWARD (the fan always did; the quads wound down and only the DoubleSide flip masked it), while the grid law (PUDDLE_RINGS 9 × PUDDLE_SEGS 44 — 397 vertices), the vertex-alpha k, the baseY rest state and the render-3 wire stay untouched and sim.js + puddles.js hear zero bytes of it (no normal vocabulary in either); prove-red: MUT=pudnorm strips the normals call — the black material re-planted, this row reds',
+        n9079(artMut9079, NORMS9079) === 1
+        && n9079(artMut9079, 'idx.push(v0, v1, v0 + PUDDLE_SEGS, v1, v1 + PUDDLE_SEGS, v0 + PUDDLE_SEGS)') === 1
+        && n9079(artMut9079, 'idx.push(0, 1 + (si + 1) % PUDDLE_SEGS, 1 + si)') === 1
+        && n9079(artMut9079, 'const PUDDLE_RINGS = 9') === 1
+        && n9079(artMut9079, 'const PUDDLE_SEGS = 44') === 1
+        && n9079(artMut9079, "geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4))") === 1
+        && n9079(artMut9079, 'mesh.userData.baseY = geo.attributes.position.array.slice()') === 1
+        && !/normal/i.test(pudRaw9079)
+        && !/computeVertexNormals/.test(simRaw9079),
+        `normals=${n9079(artMut9079, NORMS9079)} quads=${n9079(artMut9079, 'idx.push(v0, v1, v0 + PUDDLE_SEGS, v1, v1 + PUDDLE_SEGS, v0 + PUDDLE_SEGS)')} law=${n9079(artMut9079, 'const PUDDLE_RINGS = 9') + n9079(artMut9079, 'const PUDDLE_SEGS = 44')} lawClean=${!/normal/i.test(pudRaw9079)} simClean=${!/computeVertexNormals/.test(simRaw9079)}`)
+
+    // the runtime proof — the REAL module, headless (slice 204's idiom): three
+    // named basins (trench, pipe, bowl), each mesh a 397-vertex polar grid
+    // (1 hub + 9 rings × 44 segs) whose geometry carries a normal attribute
+    // of the same count, every normal unit-length and SKYWARD — measured:
+    // trench ny 1.0000 (dead flat), pipe ny ≥ 0.9955, bowl sump ny ≥ 0.7230
+    // (the steepest water tilts ~44° and still answers the sky) — and every
+    // hub exactly (0, 1, 0). Under pudnorm the import still reads the real
+    // file: the wire row above carries the prove-red, this row answers for
+    // the geometry that ships.
+    const AA9079 = await import('../src/games/GrindCity/art.js')
+    const pudG9079 = AA9079.buildPuddles({ add() {} })
+    let pudOK9079 = pudG9079.children.length === 3
+    const nyMin9079 = []
+    for (const m9079 of pudG9079.children) {
+        const pos9079 = m9079.geometry.attributes.position
+        const nrm9079 = m9079.geometry.attributes.normal
+        if (!nrm9079 || nrm9079.count !== pos9079.count || pos9079.count !== 1 + 9 * 44) {
+            pudOK9079 = false; nyMin9079.push('MISSING'); continue
+        }
+        let nyLo9079 = 9
+        for (let i = 0; i < nrm9079.count; i++) {
+            const ny9079 = nrm9079.getY(i)
+            if (Math.abs(Math.hypot(nrm9079.getX(i), ny9079, nrm9079.getZ(i)) - 1) > 1e-6) pudOK9079 = false
+            if (ny9079 <= 0.5) pudOK9079 = false   // skyward, never groundward
+            if (ny9079 < nyLo9079) nyLo9079 = ny9079
+        }
+        if (Math.abs(nrm9079.getX(0)) > 1e-9 || Math.abs(nrm9079.getY(0) - 1) > 1e-9 || Math.abs(nrm9079.getZ(0)) > 1e-9) pudOK9079 = false
+        nyMin9079.push(nyLo9079.toFixed(4))
+    }
+    ok('#9079 the runtime proof — the REAL module, headless: three named basins (trench, pipe, bowl), each mesh a 397-vertex polar grid (1 hub + 9 rings × 44 segs) whose geometry carries a normal attribute of the same count, every normal unit-length and SKYWARD — measured ny: trench 1.0000 (dead flat), pipe ≥ 0.9955, bowl sump ≥ 0.7230 (the steepest water tilts ~44° and still answers the sky) — and every hub exactly (0, 1, 0): the water faces the sky at every basin, the attribute that was missing when the pixels read black',
+        pudOK9079, `nyMin=${nyMin9079.join(',')}`)
 }
 
 // Verdict contract (#6203, #7978): these tail lines are the only signal the
