@@ -707,7 +707,10 @@ export const PARK4_RAILS = [
 // latch — the wiring rides with the camera follow-up (#8793), priced as one
 // decision. PARK2_RAILS stays its OWN export, byte-untouched, ready to
 // compose the moment the cam keeps off.
-export const RAILS = [...PLAZA_RAILS, ...PARK3_RAILS, ...PARK4_RAILS]
+// #8820 — THE TERMINAL grows the array a fourth source: TERMINAL_RAILS (the
+// mezzanine rail run + the gate line) is appended LAST so every stored
+// grind.ri index into the plaza/quarry/commons steel rides untouched (the
+// deck-bar precedent, #8096). The export sits below its fourth source.
 
 /** The Commons' surface height at (x, z). Same laws as park3Height, a
  *  different park: the garden's shallow bowl, the berm's rounded crown, the
@@ -882,6 +885,141 @@ export function park5ShadeAt(x, z) {
         s += park5Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
     }
     const conc = (s - 8 * park5Height(x, z)) / 8
+    return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
+}
+
+// #8820 — THE TERMINAL: the sixth park, east of the lot. The lot's edge
+// (240) is the seam; its curb ends at 236, so the seam column pours flat 0
+// and the districts are continuous by construction — the same law #7770,
+// #8727 and #8780 rode. The terminal is the city's transit hall: the first
+// park with a ROOF (the sky stops being the ceiling), and the first park
+// whose line is ARCHITECTURE — one continuous line THROUGH a building:
+// the mezzanine above the ticket hall, the hall's furniture floor, the
+// broken office-window the line passes through, the departures concourse
+// beyond. Like the lot it organizes around a line you ride rather than a
+// center you circle; unlike every prior park it is INDOOR — the roof, the
+// trusses and the skylight shafts ride ambience.js as the slice's second
+// increment (the kit law #8780 set). The steel is the terminal's own
+// furniture (TERMINAL_RAILS, appended last so every stored grind.ri index
+// rides untouched): the mezzanine rail run and the gate line — the
+// ledge-to-ledge read, terminal furniture that exists nowhere else.
+export const PARK6 = {
+    key: 'the-terminal',
+    name: 'THE TERMINAL',
+    x0: 240, x1: 288, z0: -48, z1: 48,
+}
+
+// THE MEZZANINE: the hall's upper gallery — a 2.2 m plateau along the park's
+// north strip, the card's drop-in seat on its slab. Its WEST face is the
+// climb (a smoothstep lane, K3's band law — the foot's zero grade is the
+// roll-on, the crest's zero grade hands the rider to the slab); its SOUTH
+// edge at z = -14 is crisp — the 2.2 m pour the hot drop-in pops, and the
+// mezzanine rail run rides 0.7 over that edge (the house law).
+export const MEZZ6 = { x0: 250, x1: 266, z0: -22, z1: -14, h: 2.2 }
+export const RAMP6 = { x0: 246, x1: 250, z0: -22, z1: -14, h: 2.2 }
+
+// THE WALL: the hall's east wall — a 3.0 m ridge across the park at
+// x 266..268, the roof's own bearing wall in the field. THE WINDOW: the
+// broken office-window opening — a 6 m notch (z -3..3) where the wall is
+// broken down to a 0.5 m sill: the line PASSES THROUGH it (the structural
+// set piece), the sill a pop lip on the way; the hall-side kicker (K2's
+// law, pow(ss, 2) wedge facing +x) launches the flight over the sill.
+export const WALL6 = { x0: 266, x1: 268, z0: -24, z1: 24, h: 3.0 }
+export const WINDOW6 = { z0: -3, z1: 3, sill: 0.5 }
+export const KICKER6 = { x0: 262, x1: 266, z0: -3, z1: 3, h: 1.0 }
+
+// THE SHAFT: the skylight shaft's pool — a leaning crown (MOUND5's law:
+// the north roll-on gentle, the south face the angle of repose) under the
+// skylight, the concourse's own launch: the crest spits the rider south
+// across the departures floor, air over the shaft's light.
+export const MOUND6 = { x: 276, z: -2, rx: 5, rzN: 7, rzS: 3, h: 1.8 }
+
+// THE DESKS: the departure gates — three low desk ledges staggered across
+// the concourse (FOOTINGS5's banded law at gate height): the manual line
+// between them, the concourse's grid made rideable.
+export const DESKS6 = [
+    { x: 272, z: 8 }, { x: 278, z: 14 }, { x: 282, z: 6 },
+]
+export const DESK6_H = 0.55
+
+// THE TERMINAL'S STEEL: furniture that exists nowhere else. The mezzanine
+// rail run (2.9 = the slab's 2.2 + the house 0.7, along the crisp south
+// edge at z = -14 — the line's first beat, the drop-in's own steel) and
+// the gate line (0.7 over the concourse flats at z = 10 — the ledge-to-
+// ledge read). Appended LAST: every stored grind.ri index rides untouched
+// (the deck-bar precedent, #8096).
+export const TERMINAL_RAILS = [
+    { id: 'mezz-rail', ax: 251, ay: 2.9, az: -14, bx: 265, by: 2.9, bz: -14, kind: 'rail' },
+    { id: 'gate-line', ax: 272, ay: 0.7, az: 10, bx: 284, by: 0.7, bz: 10, kind: 'rail' },
+]
+
+// The composed array: plaza + quarry + commons + terminal — the terminal's
+// two appended LAST (the deck-bar precedent, #8096: every stored grind.ri
+// index into the earlier steel rides untouched).
+export const RAILS = [...PLAZA_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS]
+
+/** The terminal's surface height at (x, z). The same helper laws (ss/band),
+ *  a different park: the mezzanine's climb and slab, the bearing wall and
+ *  its broken window, the hall-side kicker, the shaft's leaning crown and
+ *  the gate desks — everything else flat concourse floor. Pure and
+ *  deterministic like all six fields; flat 0 at the seam column (240). */
+export function park6Height(x, z) {
+    let h = 0
+    // The mezzanine — the climb and the slab: max() against each other, the
+    // two meet at the crest column and never stack (the deck's own law).
+    if (x > RAMP6.x0 - 1 && x < MEZZ6.x1 + 1 && z > MEZZ6.z0 - 1 && z < MEZZ6.z1 + 1) {
+        const zb = band(z, MEZZ6.z0 - 1, MEZZ6.z0, MEZZ6.z1, MEZZ6.z1 + 1)
+        const ramp = MEZZ6.h * ss(RAMP6.x0, RAMP6.x1, x) * zb
+        const plate = MEZZ6.h * band(x, MEZZ6.x0 - 1, MEZZ6.x0, MEZZ6.x1, MEZZ6.x1 + 1) * zb
+        h = Math.max(h, ramp, plate)
+    }
+    // The wall — the ridge with the broken window: the notch drops the wall
+    // to its sill, the rest stands at full height. max() against the field.
+    if (x > WALL6.x0 - 0.6 && x < WALL6.x1 + 0.6 && z > WALL6.z0 && z < WALL6.z1) {
+        const inWindow = z > WINDOW6.z0 && z < WINDOW6.z1
+        const wh = inWindow ? WINDOW6.sill : WALL6.h
+        h = Math.max(h, wh * band(x, WALL6.x0 - 0.6, WALL6.x0, WALL6.x1, WALL6.x1 + 0.6))
+    }
+    // The kicker — K2's law (a pow(ss, 2) wedge) facing the window (+x):
+    // the zero grade at the west end is the roll-on, the crest's step-off
+    // is the launch over the sill.
+    if (x > KICKER6.x0 && x <= KICKER6.x1 && z > KICKER6.z0 - 0.8 && z < KICKER6.z1 + 0.8) {
+        const ssx = Math.min(1, Math.max(0, (x - KICKER6.x0) / (KICKER6.x1 - KICKER6.x0)))
+        h = Math.max(h, KICKER6.h * ssx * ssx * band(z, KICKER6.z0 - 0.8, KICKER6.z0, KICKER6.z1, KICKER6.z1 + 0.8))
+    }
+    // The shaft's crown — the leaning dump law: the north roll-on gentle,
+    // the south face the angle of repose, the crest spits the rider south.
+    const rzM = z < MOUND6.z ? MOUND6.rzN : MOUND6.rzS
+    const m2 = ((x - MOUND6.x) / MOUND6.rx) ** 2 + ((z - MOUND6.z) / rzM) ** 2
+    if (m2 < 1) h += MOUND6.h * Math.pow(1 - m2, 0.7)
+    // The desks — the gates' banded pads at gate height (FOOTINGS5's law).
+    for (const d of DESKS6) {
+        h += DESK6_H * band(x, d.x - 1.55, d.x - 1.25, d.x + 1.25, d.x + 1.55) *
+            band(z, d.z - 0.85, d.z - 0.55, d.z + 0.55, d.z + 0.85)
+    }
+    return h
+}
+
+/** The terminal's gradient — park5GradAt's central-difference law on
+ *  park6Height. */
+export function park6GradAt(x, z) {
+    const e = 0.22
+    return {
+        gx: (park6Height(x + e, z) - park6Height(x - e, z)) / (2 * e),
+        gz: (park6Height(x, z + e) - park6Height(x, z - e)) / (2 * e),
+    }
+}
+
+/** The terminal's baked shading — park5ShadeAt's ring-curvature law on
+ *  park6Height (VISUAL ONLY, the sim never sees it). */
+export function park6ShadeAt(x, z) {
+    const R = 1.7
+    let s = 0
+    for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4
+        s += park6Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
+    }
+    const conc = (s - 8 * park6Height(x, z)) / 8
     return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
 }
 
@@ -1986,25 +2124,33 @@ export const MESH_STEP = 0.8
 // heights byte-identical: columns are added only at the far east, and the
 // seam column at PARK4.x1 still reads park4Height (its features end at 194,
 // flat 0 — the same height the lot's asphalt pours).
-export const MESH_EAST = PARK5.x1
+// #8820 — THE TERMINAL extends the same law once more: MESH_EAST is the
+// WORLD's east edge (PARK6.x1), and the seam law gains its sixth field east
+// of PARK5.x1. Every district, quarry, commons, lot and plaza column keeps
+// its node heights byte-identical: columns are added only at the far east,
+// and the seam column at PARK5.x1 still reads park5Height (its curb ends at
+// 236, flat 0 — the same height the terminal's floor pours).
+export const MESH_EAST = PARK6.x1
 /** The ground the sim rides and the mesh draws — ONE law, one source (the
  *  slice-69 standing): the plaza's field west of the seam, the district's
  *  east of it, the quarry's east of the district's edge, the commons' east
- *  of the quarry's, the lot's east of the commons'. Pure and deterministic
- *  like all five fields. */
+ *  of the quarry's, the lot's east of the commons', the terminal's east of
+ *  the lot's. Pure and deterministic like all six fields. */
 export function groundHeightAt(x, z) {
-    return x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
+    return x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
 }
 /** The gradient half of the same seam law — gradAt west, park2GradAt
- *  second, park3GradAt third, park4GradAt fourth, park5GradAt east. */
+ *  second, park3GradAt third, park4GradAt fourth, park5GradAt fifth,
+ *  park6GradAt east. */
 export function groundGradAt(x, z) {
-    return x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
+    return x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
 }
 /** The baked-shading half of the same seam law (VISUAL ONLY, like shadeAt):
  *  shadeAt west, park2ShadeAt second, park3ShadeAt third, park4ShadeAt
- *  fourth, park5ShadeAt east — the lot ages by its own curvature. */
+ *  fourth, park5ShadeAt fifth, park6ShadeAt east — the terminal ages by its
+ *  own curvature. */
 export function groundShadeAt(x, z) {
-    return x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
+    return x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
 }
 // #8161 — THE GATE opens: the district's own east edge is the east branch's
 // bound. The plaza's clamp (±BOUND = 48) sits inside the seam (52) — the
@@ -2044,6 +2190,16 @@ export const COMMONS_SEAT = { x: 158, z: -34 }
 // park's cards dropping on their own ground.
 export const LOT_BOUND = PARK5.x1
 export const LOT_SEAT = { x: 220, z: -42 }
+// #8820 — THE TERMINAL's gate: its own east edge is its bound, and its seat
+// is the mezzanine slab itself — the first park whose drop-in starts INDOOR
+// and ABOVE: the rider drops on the 2.2 m gallery where the hot drop-in used
+// to be the park's entry, rolls south with the mezzanine rail run at its
+// edge, and pops the slab's crisp south face onto the hall floor — the line
+// through the architecture starts at the top of it. The other five seats
+// never move: byte-identical by construction, each park's cards dropping on
+// their own ground.
+export const TERMINAL_BOUND = PARK6.x1
+export const TERMINAL_SEAT = { x: 252, z: -19 }
 export function meshHeightAt(x, z) {
     // #8161 — the district grid: the same MESH_STEP lattice running east from
     // the seam column to MESH_EAST. Node heights come from groundHeightAt —
