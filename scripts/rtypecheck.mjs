@@ -740,6 +740,32 @@ const vulcanCadence = (i) => i % 11 !== 0
         gs.shots.filter((q) => q.kind === 'v' && !q.charged).length >= 1, `stream=${gs.shots.filter((q) => q.kind === 'v' && !q.charged).length}`)
 }
 
+{ // #9087 seat two mirrors the law (S4 symmetry): the wing's vulcan hold drinks
+  // in silence too, and its release looses the tier — the charge arm seat two
+  // never had, proven on its own account with its own pad.
+    const gs = makeGame(1)
+    enableCoop(gs)
+    gs.ship.inv = 999999
+    gs.wing.inv = 999999
+    gs.wing.human = true // the pad2 verb drives it — wingBrain's discipline is for the run
+    gs.wing.weapon = 'vulcan'
+    gs.shots.length = 0
+    let stream = 0
+    for (let t = 0; t < 30; t++) {
+        step(gs, {}, { a: true })
+        stream += gs.shots.filter((q) => q.kind === 'v' && !q.charged).length
+        gs.shots.length = 0
+        gs.events.length = 0
+    }
+    r.check('#9087 seat two mirrors the law: the wing\'s hold drinks in silence — 30 ticks lay ONE stream round (the press answer) — and the meter fills',
+        stream === 1 && gs.wing.charge === 30, `stream=${stream} charge=${gs.wing.charge}`)
+    gs.shots.length = 0
+    step(gs, {}, {})
+    const bite = gs.shots.filter((q) => q.kind === 'v' && q.charged)
+    r.check('#9087 seat two\'s release looses the tier too — a 30-tick drink is a tier-1 bite (25≤charge<50), and the meter empties',
+        bite.length === 1 && bite[0].size === 1 && gs.wing.charge === 0, `bite=${bite.length} size=${bite[0] ? bite[0].size : '-'} charge=${gs.wing.charge}`)
+}
+
 { // #9087 the autopilot's trigger discipline — on an open lane the hold drinks
   // to the bite and the release looses it. The #7372 water ("the autopilot
   // never releases on vulcan") is overturned with it: the brain pays the
