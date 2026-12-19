@@ -1377,6 +1377,66 @@ export const COMMONS_KIT = COMMONS_ANCHORS.map((a, i) => ({
     })),
 }))
 
+// #9160 — THE LINE DRESSING LAW: the commons' kit sat OFF the ridden ground
+// (the COMMONS_KIT note's own law), so the drop-in's played band — the seam
+// column's south shoulder and the south apron, the first meters every run
+// crosses — wore nothing at all. The pass-175 play-scout's frame (seed 7,
+// ?stage=10, right held 240 ticks, 1280x720) carried ONE tree, ONE lamp, TWO
+// poles, ONE sign and a SINGLE pedestrian across the whole band: the
+// district's kit clustered at the frame's edges (the pit's machinery pile and
+// the brick towers left, the poles and the signpost right) while the ground
+// the rider circled was a bare jointed slab — no curb, verge, ledge, bin or
+// person at eye level or in the mid-band. The reference law (the frozen
+// sheets' streets and interiors) puts dressing in every meter of the skated
+// path; THE COMMONS was the surface furthest from it. The band is the line's
+// own: the south apron (z -46..-36) from the seam column east to the berm's
+// south skirt — which clears the seat, the berm's crown, the garden's bowl,
+// the kicker's lane, the esplanade step and every walker circuit by the
+// COMMONS_KIT law's own margins (measured: flat park4Height cells, 2 m off
+// the traced ring). The dressing sits BESIDE the played line, not on it: the
+// ring stays clear so no prop is ever skated through — the band's view is
+// dressed, the ride is not obstructed (the same read #9140's terminal line
+// and the reference's curbs and verges make). The kit is the commons' own
+// family at eye level and in the mid-ground — lamps and trees to read,
+// benches and beds to wait on, a hedge to close the apron's east — plus the
+// pit's own scatter at the seam column where the green edge meets the
+// working pit (the site pile's props: the quarry's tires and rubble idiom,
+// the same hex, no new palette law). Structure at height stays: the pale
+// ghost towers keep the house depth-fade idiom untouched. Same laws as
+// COMMONS_KIT: anchors sit on flat lawn, one hash, zero randomness; the sim
+// never imports it, so nothing here can touch a rule.
+export const COMMONS_LINE_BAND = { x0: 152, x1: 176, z0: -46, z1: -36 }
+const COMMONS_LINE_ANCHORS = [
+    // the seam column's scatter — the pit's own props at the green edge
+    { kind: 'rubble', x: 153.5, z: -41 },
+    { kind: 'tires', x: 152.5, z: -44 },
+    // the lamps — the apron's light line, eye level
+    { kind: 'lamp', x: 155.5, z: -40 },
+    { kind: 'lamp', x: 163.5, z: -40 },
+    // the trees — shade at eye level and above
+    { kind: 'oak', x: 157.5, z: -44 },
+    { kind: 'pine', x: 168.5, z: -44 },
+    // the benches — facing the apron, the park's own waiting
+    { kind: 'bench', x: 158.5, z: -39 },
+    { kind: 'bench', x: 162.5, z: -37 },
+    // the beds — flowers soften the apron's walks
+    { kind: 'flower', x: 158.5, z: -45 },
+    { kind: 'flower', x: 161.5, z: -46 },
+    // the hedge — the apron's east edge softener
+    { kind: 'hedge', x: 165.5, z: -38 },
+]
+export const COMMONS_LINE_KIT = COMMONS_LINE_ANCHORS.map((a, i) => ({
+    ...a,
+    ry: fr(i, 251) * Math.PI * 2,
+    s: 0.9 + fr(i, 252) * 0.25,
+    hue: Math.floor(fr(i, 253) * 3) % 3,
+    items: Array.from({ length: 3 }, (_, j) => ({
+        dx: (fr(i * 7 + j, 255) - 0.5) * 1.6,
+        dz: (fr(i * 7 + j, 256) - 0.5) * 1.6,
+        r: fr(i * 7 + j, 257) * Math.PI,
+    })),
+}))
+
 
 
 // ── #9001 — the camera's prop keep-off: the dressing props become solid bodies ──
@@ -1401,6 +1461,15 @@ const PROP_TOP = {
 export const CAM_PROP_SLACK = 0.35  // lens near plane 0.1 + bail-shake budget 0.25 — the same derivation CAM_RAIL_R carries
 export const PROP_COLLIDERS = [
     ...STREETLINE_KIT, ...LOT_KIT,
+    // #9160 — the commons line kit's OCCLUDING columns join the refusal set:
+    // the sight-line walk refuses a column the lens→skater line can meet, and
+    // only the tall kinds meet it (lamp 3.2, oak 6.5, pine 5.5). The line
+    // kit's low kinds (bench, beds, hedge, the pit's scatter) stand below the
+    // lens→skater line and can never stand between lens and skater — #9001's
+    // own low kinds ride the table for propNear's measurement and are never
+    // toothed on clean ground (L7's own skip is their whole history), so the
+    // law seats them off the set by the same height the geometry gives them.
+    ...COMMONS_LINE_KIT.filter((k) => (PROP_TOP[k.kind] || 0) >= 1.5),
 ].map((k) => {
     const s = k.s || 1
     const y0 = parkHeight(k.x, k.z)

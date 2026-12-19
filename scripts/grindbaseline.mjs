@@ -130,6 +130,16 @@ const RUNS = [
     // measured span when the baseline re-records (the east legs' law);
     // ?stage=12 seats the rung on the harness reset (index.jsx).
     { id: 'terminal', feature: 'THE TERMINAL — the ladder\'s sixth park, the city\'s transit hall', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 12 },
+    // #9160 — THE COMMONS: the fourth park's own run (the breadth law — one run
+    // in every level; the recorder carried no COMMONS entry until this slice,
+    // gap 8's owed tail). The pads are open-loop v5's flat cruise on the
+    // commons' ground; what the run shows is the park itself — the STAGE 10 chip
+    // and the card's own tour ride the HUD — and with this slice's line dressing
+    // the drop-in's band wears kit at eye level and mid-ground in every tile the
+    // sheet shoots. The mark window seats on the measured span when the baseline
+    // re-records (the east legs' law); ?stage=10 seats the rung on the harness
+    // reset (index.jsx).
+    { id: 'commons', feature: 'THE COMMONS — the ladder\'s fourth park, the city\'s green edge', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 10 },
     // #8921 — THE COPING STREAM: the lip verb paid on the wire. v13 is
     // makeBot(13) at seed 7, frozen (scripts/lib/grindbaseline-streams.mjs):
     // the DARE hunt's own approach and deck-gate press (@11, a + right one
