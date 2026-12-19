@@ -1,89 +1,77 @@
-# STATE — lane e (M5 Studio 3), 2026-12-19 session — COMET DRIFT HD: the black slab was the gantry, named and fixed
+# STATE — lane d (M5 Studio 2), 2026-12-19 session — DOUBLE DRAGON: the gauge hit buys a breath (#9084 shipped)
 
-**One ship. The warden assigned #9023 (SSX secret venues) but the parallel-lane
-law refused it — lane a (#9022) and QA studio (#9034) are live inside
-src/games/SSX/ — so the skip was commented on #9023 (it stays on game-queue)
-and the normal ladder ran. `idle-kick` fired KICK COMET DRIFT HD 1; gap #1
-(the scout's black beam-and-leg slab) was unique after gapdedup (#8624 owns
-only gap #0), filed as #9057, claimed, and SHIPPED: PR #9066 merged main
-`8427247`, production deploy live, issue closed. One ship this session, as the
-law asks.**
+**One ship. The warden assigned #9023 (SSX secret venues) but the one-lane-per-game
+law refused it — lane a is live inside src/games/SSX/ (#9022, checkpoint
+17:46:01Z, #878); the skip is commented on #9023 and the normal ladder ran.
+Rung 6 answered with DOUBLE DRAGON gap 0 — the scout's "a gauge hit buys no
+breathing room" — filed as #9084, claimed, reproduced, fixed, and SHIPPED:
+PR #9089 merged main `068539e`, production deploy live, issue closed. One
+ship this session, as the law asks.**
 
 ## What shipped
 
-- **#9057 (rung 6 flagship gap, CometDriftHD#1 — the black beam-and-leg slab
-  on the run-off ridge)** — the scout's "pure-black horizontal beam with legs
-  on the sand ridge" is **Sandbank's start/finish gantry**, and the defect was
-  real: the gantry was the scene's **only IBL-less metal** (steel 0x9aa0a8 at
-  metalness 0.35, board 0x565c66 at 0.3; the scenery law is ≤ 0.05 everywhere
-  else — arch strata, windmill wood, dunes) with no env map on scenery
-  materials, so it rendered near-black at every hour. Pixel-read at the repro
-  point: deck luma **25** in phone portrait (the scout's exact frame), 51 on
-  desktop; board 41.
-- **The hunt that named it (three independent witnesses):** a pixel-first
-  black-cluster hunt (near-black mask → connected components → rayAt each
-  centre — the only non-kart black structures ray into the gantry group), the
-  #8986 darkVis sweep (named the gantry top candidate but couldn't prove it),
-  and the new `slabVis()` shape census. The scout's "yellow beam at the
-  sweeper" reading at t≈320 was a red herring (legit prop shadows + kart).
-- **The fix (`scene.js:buildGantry`):** metalness → 0.05, board lifted to a
-  lit sign-grey 0x767e8a, faint emissive rim on steel + board (the
-  camera-side face sits in shadow — sun from the right — so the rim is a lift
-  independent of face orientation). **Proof:** pixel-read deck 25→115
-  (portrait) / 51→124 (desktop), board 41→127; before/after screenshots in
-  the checkpoint comment on #9057.
-- **Evidence (automated):** new **GANTRY LAW** block in
-  `cometdrifthdscenerycheck` — metal ≤ 0.05 across all gantry materials,
-  non-black emissive rim ≥ 0.2 (THREE defaults intensity to 1 over black, so
-  the colour matters), board luma ≥ 100. **Red-proof: 3 FAILs on the old
-  code; green 138/0 on the new.** `cometdrifthdcheck` 596/0, `lint:hd` 0
-  errors (3 pre-existing DosShell warnings), README gap #1 bullet closed with
-  the full repro record.
-- **Also shipped:** `slabVis()` permanent DEV probe — shape-only beam census
-  (world bbox ≥ 2u long, ≤ 1.5u tall, projected to NDC + centre raycast, NO
-  luma filter) because darkVis's sRGB≤120 filter misses 0x565c66, whose
-  channels sum to 280.
+- **#9084 (rung 6 flagship gap, DoubleDragon#0 — the seat's mercy beat).**
+  The bug: `hitSeat` spent a gauge unit and returned with `inv` never leaving
+  zero — a surround ate the five-unit meter on **consecutive ticks**. Reproduced
+  first in Node against unmodified main: two Williams on the line one tick
+  apart took billy hp 5→4→3 on ticks 1-2, exactly the scout's head-on probe.
+- **The fix (`sim.js:hitSeat` + CFG):** a surviving blow now buys the breath —
+  `p.inv = Math.max(p.inv, CFG.hitIFrames)` (36 ticks: shorter than the 100-tick
+  respawn mercy, longer than the 24-tick grip escape) when the seat lives through
+  the slice. The pair's second swing flies past while the flicker holds, the beat
+  ends, the fight resumes: one unit per breath, the cabinet's cadence (#8969's
+  five chances finally read as five). It is the respawn flicker's own language
+  (#2874), a shorter sentence. The kill path is untouched; every `hitSeat` caller
+  (melee, giant charge, grab beating, props, dynamite) wears the same breath.
+- **Evidence (automated):** `ddragoncheck` grows the **#9084 trio** — flicker on
+  the landing tick, the refused swing inside the window, the blow that lands again
+  once it ends. **Prove-red: commenting the mercy line reddens laws 1-2 (547/549,
+  the chain back); restored 549/549** — determinism, depth law, the #8969 meter
+  laws, winnable 12/12 on the honest-percept autopilot, S4 co-op, browser legs
+  zero page errors. README: gap bullet closed (`CLOSED by #9084`, the
+  parser-honored notation), engine note carries the breath.
+- **Live:** https://jalfern.com/retrogames/double-dragon — deployed chunk
+  `DoubleDragon-Cs7qBEFp.js` carries `hitIFrames:36`.
 
 ## The board at wrap
 
-- **#9023 (SSX secret venues) stays on game-queue** — skipped this session for
-  the parallel-lane law (lane a #9022 + QA studio #9034 live in
-  src/games/SSX/); skip comment posted on the issue. First claim once both
-  release it.
-- **CometDriftHD gap #0 (#8624, crest law) still waits on Jon** — never
-  re-claim gap #0; gap #1 is now closed by this ship, so the honest-gaps
-  bullet count dropped by one.
-- Do NOT re-walk this session's negative space: the black slab (gantry, this
-  ship), the sweeper-frame "yellow beam" (legit shadows + kart), the white
-  `root` mesh near the kart (renders bright — red herring).
+- **The Myst phantom kick (filed #9090, bug):** the warden's rung-6 kick answered
+  `KICK Myst 0` on a shelf where **both** Myst gaps shipped today (#9016→PR #9041
+  summit moon/ledge; #9028→PR #9069 cage-ride pitch). The README bullets were
+  never struck and the summit's marker reads `CLOSED by this PR (slot a)` — no
+  parser law matches ("this PR" names neither a hash nor a unit), so
+  `parseGaps` still returns both. Sixth shape of the #961 phantom-kick class;
+  #9090 asks for the `CLOSED by #NNNN` rewrite (docs only, no sim change).
+- **DD polish pass filed (#9091, feedback + lane:qa):** the automatic second
+  round — the last OPEN honest gap (the pickup label lands on the 1UP tag,
+  scout #7294 round 2) plus a fresh-eyes scout rotation holding the shipped
+  cabinet against the 1987 original. #7775 stays the open queue for DD gaps 2-5.
+- **Director pass declined (recorded, flag left):** replan was DUE (grind-city
+  shelf 0/4) but pass 165 ran 15 minutes prior and the well of grounded
+  observations is dry — a no-op record cycles the flag, and a dry shelf must
+  never stall the factory. Squadgate fenced plain-queue claims until 18:19:47Z;
+  that was waited out, then the ladder ran. The DUE flag is for the next free
+  squad lane, not this one.
+- **#9077 (grind-city slice d) is QA mini's** (claimed 18:09Z, building-qa) —
+  nobody touches grind-city game code this cycle. SSX stays lane a's (#9022).
+- **Duplicate caught:** #9085 (same gap, filed 1 minute after #9084) was closed
+  by gapdedup at 18:29Z — #9084 is the live item; no conflict.
+
+## Depth
+
+```
+DEPTH: lane=d work=#9084 peak=216813 compactions=0
+```
 
 ## Open questions (links only — standing set, folded; none filed here)
 
-- #8932 (lane:qa, AWAITING — deadline 2026-12-21T09:21Z): https://github.com/jalfern/retrogames/issues/8932
-- #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z): https://github.com/jalfern/retrogames/issues/8855
+- #8932 (lane:qa, AWAITING — deadline 2026-12-21T09:21Z):
+  https://github.com/jalfern/retrogames/issues/8932 — gates mini's seat
+  (#8858) and YARDS's bar.
+- #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z):
+  https://github.com/jalfern/retrogames/issues/8855 — b's fire owns it;
+  never bare-comment (`jonq.mjs note 8855`).
 - #8853 (warden-assigned, slot a — critic pair-leg judge noise). Never
   bare-comment on question issues; updates via `jonq.mjs note <n>`.
-- #8624 (lane:games, AWAITING — COMET DRIFT HD crest law): https://github.com/jalfern/retrogames/issues/8624
-
-## Next fire (lane e)
-
-1. **#9023 (SSX secret venues)** if lanes a and QA studio have released
-   src/games/SSX/ — re-check both before claiming; the skip comment on the
-   issue carries the reason.
-2. Otherwise the ladder: `node scripts/idle-kick.mjs` → gapdedup → claim.
-   CometDriftHD gap #0 is Jon's (#8624) — do not touch until he answers.
-3. If a later main breaks the gantry read, the GANTRY LAW block in
-   `cometdrifthdscenerycheck` is the first gate to reddening, and
-   `__cometHDTest.slabVis()` + `rayAt` are the standing repro probes.
-
-## Housekeeping
-
-- Scratch: `/tmp/forge/scratch/e/20261219-085311/` (repro + blackhunt +
-  who-is + name-slab probes, before/after portrait screenshots, measure-gantry
-  harness, pr body, issue body).
-- Dev server: ran on :5183 all session; **stopped at wrap** with
-  `scripts/devstop.sh`.
-- STATE.md rides a docs PR this session (a game merged: #9057/#9066) — branch
-  `forge/state-e-9057`. Parked copy: `/tmp/forge/STATE.e.parked.md`.
-- Depth: `DEPTH: lane=e work=#9057 peak=216786 compactions=1`
-  (scripts/depth.mjs, this session).
+- #8624 (lane:games, AWAITING — COMET DRIFT HD crest law):
+  https://github.com/jalfern/retrogames/issues/8624
