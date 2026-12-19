@@ -51,7 +51,7 @@ export const SCREENS = {
         'T.T..C...TTTT..T',
         'T....T....T....T',
         'T.T.....S......T',
-        '.........b......',
+        '.........b.....T', // #7294 scout: east margin closed — row 5 ran off the map with no e exit
         'T.T.TT.........T',
         'T...T..."".....T',
         'T.TTTTT....T...T',
@@ -103,7 +103,7 @@ export const SCREENS = {
         'T.HHH.I........T',
         'T.....~~~......T',
         'T.....~~~......T',
-        '..I.............',
+        '..I............T', // #7294 scout: east margin closed — row 5 ran off the map with no e exit
         'T....="".......T',
         'T....="".......T',
         'T..T.....T...T.T',
@@ -126,7 +126,7 @@ export const SCREENS = {
         signs: [
             { x: 7, y: 2, msg: 'EMBER SHOP — STAND BY THE KEEPER AND PRESS A. POTION, ARROWS, BOMBS, SHIELD — AND, FOR 150 EMBERS, THE EMBER BLADE.' },
             { x: 2, y: 5, msg: 'WEST: FERN HOLLOW — A SHIELD WAITS BEYOND THE FERNS.' },
-            { x: 13, y: 3, msg: 'EAST AND NORTH: THE SHRINE, THE WOOD, AND TWO DARK DOORS BELOW.' },
+            { x: 13, y: 3, msg: 'NORTH: THE OLD SHRINE — BEYOND IT, THE WOOD; AND TWO DARK DOORS BELOW.' },
             { x: 1, y: 8, msg: 'A COLPORTER HIDES IN THE SOUTHWEST CORNER — BUT ONLY FOR THOSE WHO CARRY THE EMBER BLADE.' },
         ],
         // #7379 safe ground: the town carries no monsters. The shop hub is home
