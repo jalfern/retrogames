@@ -1614,6 +1614,15 @@ const TidalRushGame = () => {
                 b.quaternion.setFromUnitVectors(_up, _v3a)
                 b.position.set(g0.x + w.dx, w.y, g0.z + w.dz)
                 b.userData.flag.rotation.y = Math.sin(t * 6 + i) * 0.35
+                // #8903 gap #1: at the pass moment the 1.1×0.55 flag plane and
+                // the ball own a screen corner/bottom. Inside ~4 m the whole
+                // marker scales down toward the waterline (floor 0.30, full by
+                // 4 m) — WR64 gates never bloom over the camera — so the player
+                // reads the pass, not the buoy. Visual only: the sim judges the
+                // arc, never the mesh.
+                const camD = Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z)
+                const kNear = Math.min(1, Math.max(0, (camD - 0.9) / 3.1))
+                b.scale.setScalar(0.30 + 0.70 * kNear)
             })
 
             // moorings (#3159): ride the same sea Kai rides, swing at their
