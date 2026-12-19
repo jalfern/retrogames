@@ -252,8 +252,9 @@ untouched; the chip is chrome, not a rule. A fat-finger costs one re-tap,
 because the terminal it reaches is honest, not fatal.
 
 ## Honest gaps
-- **OPEN — the pad bar's FIRE face button is a dead verb in play** (scout
-  #9014, slot c, 2026-12-19). The shell's default A face rides every pad
+- **CLOSED by #9036 — the pad bar's FIRE face button was a dead verb in play;
+  the face now hides** (scout #9014, slot c, 2026-12-19). The shell's default
+  A face rides every pad
   without a declared verb set (#906: no `reads` keeps the legacy layout — A
   always shows, aLabel defaults FIRE), but PONG never hears Space mid-rally:
   it starts/restarts on the attract and over cards and takes over a watched
@@ -261,9 +262,13 @@ because the terminal it reaches is honest, not fatal.
   keep. The 1972 cabinet had no buttons at all — the honest pad for this game
   is the stick plus the QUIT chip. Fix path: declare the pad's verb set
   (`reads`) so the face buttons match what the game hears, or relabel A to
-  what it actually does.
-- **CLOSED by the #9014 scout round (slot c, 2026-12-19): the ball could
-  phase through an aligned paddle.** The 1.05× return acceleration is uncapped
+  what it actually does. Shipped in #9036: the pad declares `reads:
+  ['up', 'down']`, so `faceLayout` hides the FIRE face (showA false) and the
+  attract became a self-playing rally — the thumb no longer taps a promise
+  the table does not keep.
+- **CLOSED by #9018 — the ball could phase through an aligned paddle; the
+  swept-paddle law now catches the jump** (scout round #9014, slot c,
+  2026-12-19). The 1.05× return acceleration is uncapped
   on NORMAL/HARD/TWO, so after ~19 returns |dx| exceeds the 10px collision
   band and the ball could jump the WHOLE band in one tick — the discrete
   contact test never saw the paddle, and an aligned paddle conceded the point

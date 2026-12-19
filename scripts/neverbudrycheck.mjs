@@ -75,7 +75,7 @@ const idleDeclinesPhantom = (t) => /idle-kick\/i\.test\(q\.title/.test(t) && /\\
 // `QA —` convention prefix AND the work-item shape must BOTH be present,
 // so a complaint wearing the prefix keeps its full power (#3981 boundary).
 const idleDeclinesQaPass = (t) => /QA\\s\*\[—–-\]/.test(t)
-    && /polish pass\(es\)\?\|polish round\|polish carry\|fidelity pass\|first-time player pass/.test(t)
+    && /polish pass\(es\)\?\|polish round\|polish carry\|fidelity pass\|first-time player pass\|art gaps\? \\d\|from the #\\d\+ pass/.test(t)
 // #3479: the import regex must carry the default-alias branch — a shelf that
 // silently drops `import XGame from '../games/X'` mis-scores never-dry.
 const idleParsesDefaults = (t) => /\(\?:\\\{\[\^\}\]\*\\\}\|\\w\+\)\\s\+from/.test(t)
@@ -329,6 +329,33 @@ ok(weakestStage({ games: [{ dir: 'Ultima4', label: 'ULTIMA IV', gaps: [] }],
         { dir: 'Raccoon', label: 'RACCOON HEIST', gaps: [] },
     ], qaIssues: [{ title: 'QA — RACCOON HEIST: the shell footer paints over the playfield bottom band', body: 'seen at 1x on desktop', labels: ['feedback'] }], heldDirs: [] }).dir === 'Raccoon',
         '#2910 boundary: a complaint wearing the `QA —` prefix still weakens — the decline needs the work-item shape too (the RACCOON HEIST art-defect family)')
+}
+
+// ---- QA's ranked art-gap lists are work items too (#9063/#9075, 2026-12-19) --
+// Same leak one shape wider: `KICK Q*BERT -1 weak` on a gap-free README whose
+// only named source was #9063/#9075 (`QA — QBERT: art gaps 2-5 from the
+// #9058 pass`, `feedback` + `lane:qa`) — QA's ranked gap lists pulled from an
+// internal art pass, the same work-item family as #6513's polish pass. Worse
+// than the #2910 original: the phantom KICK means weakestStage never misses,
+// so the SCOUT rung (#7294) sat shut behind false weakness. The decline is
+// the ranked-list shape (numbered gaps, or a citation of a forge pass); a
+// real art complaint wearing `QA —` keeps its full power.
+{
+    ok(weakestStage({ games: [
+        { dir: 'QBert', label: 'Q*BERT', gaps: [] },
+        { dir: 'Pong', label: 'PONG', gaps: [] },
+    ], qaIssues: [
+        { title: 'QA — QBERT: art gaps 2-5 from the #9058 pass', body: 'ranked critique, bar: RETRO', labels: ['feedback'] },
+        { title: 'QA — QBERT: art gaps 3-5 from the #9058 pass', body: 'ranked critique, bar: RETRO', labels: ['feedback'] },
+    ], heldDirs: [] }) === null,
+        '#9063: a gap-free game named only by ranked art-gap work items scores 0 for the builder rung — never `KICK Q*BERT -1 weak` from QA\'s own pass list (the SCOUT rung stays reachable)')
+    ok(weakestStage({ games: [
+        { dir: 'QBert', label: 'Q*BERT', gaps: [] },
+        { dir: 'Pong', label: 'PONG', gaps: [] },
+    ], qaIssues: [
+        { title: 'QA — QBERT: the flying disc collapses to a narrow bar mid-spin', body: 'seen in play on desktop', labels: ['feedback'] },
+    ], heldDirs: [] }).dir === 'QBert',
+        '#9063 boundary: a real art complaint wearing the `QA —` prefix still weakens — the decline is the ranked-list shape, not the word "art" (#3981 law holds)')
 }
 
 // ---- Restored subsections do not score (#3553 follow-up, 2026-11-26) ----
