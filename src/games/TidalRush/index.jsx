@@ -929,6 +929,14 @@ const TidalRushGame = () => {
                 }
                 if (e.type === 'lap') sfx.lap()
                 if (e.type === 'finish') {
+                    // #9165: the line IS the clock — book the event's own hull's
+                    // finishT (the sim booked it at the crossing tick), never
+                    // drain-time gs.t: on a catch-up frame the drain lands ticks
+                    // late and the header time / saved TT best would read a time
+                    // the FIELD RESULT row (which prints finishT) does not agree
+                    // with — one race, two times. Splits already ride e.t * DT.
+                    const her = gs.crafts.find((c) => c.id === e.id)
+                    const finishT = her && her.finished ? her.finishT : gs.t
                     sfx.finish(gs.rank === 1)
                     audioController.stopLoopVoice()
                     // #6846 TIME TRIALS: the line is the clock — WR64 records
@@ -942,9 +950,12 @@ const TidalRushGame = () => {
                     if (modeRef.current === 'time' && !net.active && !seriesRef.current) {
                         const course = ttCourseRef.current
                         const prev = loadTTBest(course.key)
-                        const record = prev == null || gs.t < prev
-                        if (record) { saveTTBest(course.key, gs.t); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true) }
-                        tt = { record, prev, name: course.name }
+                        const record = prev == null || finishT < prev
+                        if (record) { saveTTBest(course.key, finishT); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = finishT; sfx.record(true) }
+                        // #9165: tt carries the booked time — the record pill's
+                        // ▼margin (prev − t) reads it; without t that row printed
+                        // ▼NaN on every machine with a prior best.
+                        tt = { record, prev, name: course.name, t: finishT }
                     }
                     // #7342: the solo RACE books the WHOLE field at the hero's
                     // line — fieldRows(gs) rides the sim's own state (finished
@@ -953,12 +964,14 @@ const TidalRushGame = () => {
                     // rooms book their own field (seriesView / the TT block /
                     // ROOM PODIUM) — this capture is RACE-mode only.
                     const soloRace = modeRef.current === 'race' && !net.active && !seriesRef.current
-                    setResult({ place: gs.rank, t: gs.t, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage, ...(tt ? { tt } : {}), ...(soloRace ? { field: fieldRows(gs) } : {}) })
+                    setResult({ place: gs.rank, t: finishT, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage, ...(tt ? { tt } : {}), ...(soloRace ? { field: fieldRows(gs) } : {}) })
                     if (seriesRef.current && !net.active) {
                         // #6168: in a BAY SERIES race the hero's line is not the
                         // end — WR64 pays on the final sheet, so the field keeps
                         // racing and the season settles when every hull crosses.
-                        heroFinishTRef.current = gs.t
+                        // #9165: the cap anchors at the CROSSING (finishT), the
+                        // same booked time the sheet prints.
+                        heroFinishTRef.current = finishT
                         if (hud.pop) { hud.pop.textContent = `FINISHED P${gs.rank} — THE FIELD RACES ON`; hud.pop.style.opacity = 1 }
                     } else {
                         setMode('over')

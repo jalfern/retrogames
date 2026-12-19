@@ -4043,15 +4043,22 @@ cycles during attract too).
    the laws and the hash never see a className. gates: eslint/lint×3 clean,
    tidalcheck 686/686, build ✓.
 
-2. **OPEN — the finish card can show two times for the same race.** The
-   header time (and the saved TIME TRIAL best, which books from the same
-   read) is taken from `gs.t` at the moment the finish event is DRAINED,
-   while the FIELD RESULT rows correctly print the booked `finishT` from the
-   crossing tick. On catch-up frames the drain lands ticks late and one
-   race shows two times: measured 1:14.8 header vs 1:14.7 row on a desktop
-   leg; intermittent (a later portrait leg straddled clean), but real and
-   player-visible — the finish card is the one screen the player re-reads.
-   Fix direction: book the hero's header time and `saveTTBest` from the
-   hero's own `finishT` (or the event's tick), not drain-time `gs.t`.
-   Readability/booking, not mechanics — the sim's `finishT` is already the
-   single source of truth.
+2. ~~**OPEN — the finish card can show two times for the same race.**~~
+   **BUILT (#9165, same evening).** The header time (and the saved TIME TRIAL
+   best, which booked from the same read) was taken from `gs.t` at the moment
+   the finish event was DRAINED, while the FIELD RESULT rows correctly printed
+   the booked `finishT` from the crossing tick. On catch-up frames the drain
+   landed ticks late and one race showed two times: measured 1:14.8 header vs
+   1:14.7 row on a desktop leg; intermittent (a later portrait leg straddled
+   clean), but real and player-visible — the finish card is the one screen the
+   player re-reads. The drain now reads the event's own hull's `finishT`
+   (`her.finishT`, the sim's single source of truth) once, and the header,
+   `saveTTBest`, `ttBestRef`, the settle-cap anchor and `setResult` all book
+   from it — one source, every reader, so the straddle cannot recur on any
+   frame rate. Same block carried a latent NaN: the record pill's ▼margin read
+   `result.tt.t`, which the tt object never carried — every TT record on a
+   machine with a prior best printed "▼NaN UNDER YOUR BEST"; the tt now carries
+   the booked `t`. Render/booking only — the sim, the laws and the hash never
+   see it. gates: eslint/lint×3 clean, tidalcheck 687/687 (new #9165 pin:
+   header/TT-best/margin read finishT, never drain-time gs.t; the ttdnf and
+   DNF-guard anchors moved with the booked time), build ✓.

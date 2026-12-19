@@ -453,7 +453,7 @@ if (MUT) {
         recflat: { file: 'src/games/TidalRush/index.jsx', from: 'const TT_DROPS = 14', to: 'const TT_DROPS = 0', note: 'the record moment lands without its burst — the spray is dead (#6861 item 6)' },
         // #6861 item 9 — the DNF guard dies: every finish records, so an
         // abandoned-run law (book untouched, no sting) has nothing to stand on.
-        ttdnf: { file: 'src/games/TidalRush/index.jsx', from: 'if (record) { saveTTBest(course.key, gs.t); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true) }', to: 'saveTTBest(course.key, gs.t); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true)', note: 'TT records every finish — the record guard dies (#6861 item 9)' },
+        ttdnf: { file: 'src/games/TidalRush/index.jsx', from: 'if (record) { saveTTBest(course.key, finishT); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = finishT; sfx.record(true) }', to: 'saveTTBest(course.key, finishT); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = finishT; sfx.record(true)', note: 'TT records every finish — the record guard dies (#6861 item 9; #9165 moved the booked time from gs.t to finishT)' },
         // #6861 item 1 — the ghost outlives the book: erase clears the best
         // and its splits but leaves the dead run's hull replaying forever.
         ghosterase: { file: 'src/games/TidalRush/index.jsx', from: 'localStorage.removeItem(ttKey(course)); localStorage.removeItem(ttSplitsKey(course)); localStorage.removeItem(ttGhostKey(course))', to: 'localStorage.removeItem(ttKey(course)); localStorage.removeItem(ttSplitsKey(course))', note: 'erase spares the ghost — the dead run haunts the course (#6861 item 1)' },
@@ -3045,8 +3045,23 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         jsxS.includes('if (seriesAdvance()) {') && jsxS.includes('if (seriesAdvance(e.code)) {'),
         'startRaceRef / onKeyDown gating missing')
     ok('#6168 the hero finish anchors the settle cap and keeps the field racing',
-        jsxS.includes('heroFinishTRef.current = gs.t') && jsxS.includes('THE FIELD RACES ON'),
+        // #9165: the anchor moved from drain-time gs.t to the booked finishT —
+        // the crossing tick's own time, the same source the sheet prints.
+        jsxS.includes('heroFinishTRef.current = finishT') && jsxS.includes('THE FIELD RACES ON'),
         'finish handler does not anchor the season wait')
+    // #9165: the finish card books ONE time — the event hull's finishT. The
+    // header (result.t), the saved TT best and the ▼margin (result.tt.t) all
+    // read the crossing tick, never drain-time gs.t: on a catch-up frame the
+    // drain lands ticks late and one race showed two times (header vs the
+    // FIELD RESULT row, which always printed finishT).
+    ok('#9165 the finish card books the hero own finishT — header, TT best and margin read the crossing tick, never drain-time gs.t',
+        jsxS.includes('const finishT = her && her.finished ? her.finishT : gs.t')
+            && jsxS.includes('const record = prev == null || finishT < prev')
+            && jsxS.includes('saveTTBest(course.key, finishT)')
+            && jsxS.includes('tt = { record, prev, name: course.name, t: finishT }')
+            && jsxS.includes('setResult({ place: gs.rank, t: finishT')
+            && !jsxS.includes('setResult({ place: gs.rank, t: gs.t'),
+        'finish card still books drain-time gs.t — one race, two times')
 }
 
 // #6168 slice 2 — THE CUT: the WR64 qualification law. At the season
@@ -5565,7 +5580,9 @@ console.log('\n24. the hull reflection (rung 9)')
 {
     const jsxTT = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
     ok('TT DNF: the book write and the record sting ride one guard',
-        jsxTT.includes('if (record) { saveTTBest(course.key, gs.t); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true) }'))
+        // #9165: the guarded write books finishT (the crossing tick's time),
+        // never drain-time gs.t — the pin rides the guard, not the time source.
+        jsxTT.includes('if (record) { saveTTBest(course.key, finishT); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = finishT; sfx.record(true) }'))
     ok('TT DNF: the sting has no second, unguarded call site',
         jsxTT.split('sfx.record(').length === 3)
 }
