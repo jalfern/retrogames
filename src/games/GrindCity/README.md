@@ -15484,3 +15484,83 @@ mid-grind* to re-latch onto the next steel.
   (`mutate transferdrop: caught`). The auto-latch stays forgiving — `tryLatch`
   never transfers. `RUN_V` stays 12 (`dPrev` is invisible to `stateOf`/
   `hashState`); both bot lines stay byte-identical.
+
+## THE LOT WEARS STEEL (#8871 — the rails-and-grinding axis: the fifth park's own steel, lane c)
+
+The game's own honest list said it: THE LOT was *the only park in prod with no
+grindable steel* — plaza, East, quarry, commons and the terminal all pour
+steel; the lot poured asphalt. Jon's item 2 ("I love grinding/rails, so
+something there") closes the gap: **PARK5_RAILS**, three pieces of construction
+steel squared to the lot's grid, appended LAST into RAILS (the TERMINAL_RAILS
+precedent, #8820) so every stored `grind.ri` index rides untouched — the
+census reads 27 rails across six districts, the lot's three taking 24..26.
+The #7816 dormancy law is RETIRED for the lot and the pin INVERTS: the lot's
+ground carries only the lot's own steel, and every other rail still stays out
+of its interval. All three ride bare — `kind: 'rail'`, no lip/deck/spot flags,
+the terminal's own vocabulary — and the census reads them as standard steel
+(RAIL_TOLL, the plaza bar's precedent).
+
+- **THE DECK-EDGE LINE.** `{215, 2.7, -16} → {231, 2.7, -16}`: the house law
+  0.7 over DECK5's crisp south pour lip (deck top 2.0 + 0.7), inset 1 m from
+  the deck's x-ends (the mezz-rail precedent, #8820). The 0.7 mount stands
+  above the non-lip auto-latch window exactly like the mezz-rail (0.7 >
+  GRIND_DY 0.52) — the rider **ollies** onto it, and the pour below stays the
+  drop-off line it always was. The deck's south face IS the line; its edge
+  becomes grindable steel.
+- **THE RAMP HANDRAIL.** `{215.5, 0.7, -40} → {215.5, 2.7, -26}`: a straight
+  chord flanking RAMP5's climb lane at x = 215.5, inside the lane's west
+  x-flank band [215, 216] and clear of the smoothstep (the band fades the lane
+  to half height there, so the rail never rides the surface the board rolls
+  on). A chord cannot hold the strict 0.7±0.02 mount mid-span — the chord
+  opens over the flank's smoothstep — so it stands its own honest law: **stands
+  ≥ 0.7 over ground everywhere** (measured 0.79 min over the samples, 1.70 at
+  the crest) **and its foot end caps house 0.7 exactly**. It auto-catches a
+  rider rolling the lane's west edge in the crest's last metres (the chord
+  closes on the smoothstep up there, inside the dy window), and is ollie steel
+  elsewhere on the climb. The bot at lane center (x ≈ 220) is 4.5 m away — it
+  never latches.
+- **THE FOUNDATION BEAM.** `{232.5, 0.15, 21} → {232.5, 0.15, 37}`: steel
+  across PAD5's drained floor at the pad's center line, inset 1 m from the
+  mouth, house 0.7 over the floor (-0.55 + 0.7 = 0.15) — grindable in and out
+  at speed (pop the north rim, drop onto the beam, ride south, pop the south
+  rim; the poured rims stay terrain pop lips). The world's only sunken-bed
+  steel: its legs stand on the pad floor (art.js's leg base becomes
+  `min(0, groundHeightAt)` — strictly additive, every prior leg byte-identical
+  since no prior leg site has sub-zero ground), and its trail ribbon is
+  skipped (the #5655 `parkHeight` plane would float 0.55 above the drained
+  floor; the beam wears its own line — the steel and its legs).
+- **THE STREAM.** THE LOT STREAM rides the park's line end to end on its own
+  steel: drop-in at the seat's north apron → the ramp climb → the deck → the
+  ollie onto the deck-edge line from the lip approach (the press at x 222.1
+  heading 20° — the flight carries the rider into the latch window mid-rail:
+  latch at x 225.5, t 0.66) → the 5.5 m ride east → the tip pop → the run-out
+  onto the lot's flat. No tumble at any tick, 4.62 s inside the stage's own
+  40 s clock, five seeds identical. Prove-red: splice the deck-line out of
+  PARK5_RAILS and the run never latches — `pressed=true deck-line=false
+  secs=null` — the row is red on the steel's absence (the census and plaza
+  laws redden beside it — they pin the steel's existence, which is the point).
+- **THE CAMERA BILL.** grindcamcheck ALL GREEN over the composed rails: the
+  ride sweep clear on all 27 rails (37824 poses — both directions ×
+  chase/action/replay × bomb/crawl), 0 clamp rail-push events over 6304
+  rail-riding poses, min rail dist 0.45 (the keep-off radius), min ground
+  clear 0.30. The kit law stands unchanged and still true: all three rails
+  lie inside zones it already excludes (the handrail inside the ramp lane's
+  band, the deck-line inside the deck + pour, the beam inside the pad +
+  rims), so no anchor sits on or beside the new steel.
+- **HONEST GAPS.** The stream rides the deck-edge line; the handrail and the
+  beam are proven by the latch proofs (16 rails, the lot's three at stage 11),
+  the mount law and the camera sweep, but no recorded stream rides them — the
+  handrail's first real ride is the next player's, and the beam's in-and-out
+  line is the pad's own, a later session's read. The `lot` leg re-record rides
+  the baseline floor when #8832's pin clears (gap 8's tail); until then the
+  critic judges on the standard recorded runs at the low bar with the note
+  (#8522's own rule) — the grindcheck laws carry the proof either way. The
+  pinned bot lines stay byte-identical (the new rails enter no frozen stream —
+  the #8842 precedent); RUN_V stays 12 (the rails are pure park data —
+  `stateOf`/`hashState` never hashed RAILS).
+- **THE PROOF.** grindcheck ALL GREEN (1516 PASS, 0 FAIL — the census
+  re-anchored 24→27, the mount law strict for deck-line + beam with the
+  handrail chord's own law, the latch proofs 13→16 with the lot's stage-11
+  branch, the #7816 dormancy pin inverted, the slice-174 ring total
+  3307→3770, and THE LOT STREAM). grindcamcheck ALL GREEN (57 PASS). eslint
+  clean on the touched files (0 errors). Build green.
