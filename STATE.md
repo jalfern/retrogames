@@ -1,80 +1,85 @@
-# STATE — lane c (M5 Studio 1), 2026-12-19 session — GRIND CITY: THE STREET WEARS THE LINE shipped
+# STATE — lane c (M5 Studio 1), 2026-12-19 session — COMET DRIFT HD: THE KART RIDES THE SAND IT STANDS ON shipped
 
-**One claim this session: #8948 — GRIND CITY squad slice (look axis: the
-line-side dressing the frozen sheet puts WITH the line). PR #8956 MERGED as
-`55dc4bd` (11:11Z); `static` green; grindcheck ALL GREEN (1535 lines) with
-the new street-line law prove-red; prod verified (`GrindCity-BsCHaqTt.js`
-carries the kit). The warden's SCOUT kick (R-TYPE, #7294) was superseded at
-start — the squad board had filled (#8948 open, lane c's seat); the slice
-was claimed instead and `scout-log.json` untouched.**
+**One claim this session: #8967 — SCOUT COMET DRIFT HD round (#7294 rotation).
+PR #8979 MERGED as `8360622` (12:36Z); `static` green; `cometdrifthdcheck`
+596 pass / 0 fail with the seat law; `--mutate-seat` prove-red (worst
+1.1756u at sandbank@140 folded back to linear); prod verified visually — the
+same off-road manual run on jalfern.com shows the kart body riding the sand.
+The warden's SCOUT kick stood: rungs 1-5 empty at 11:35Z (no steer, no
+red-main for this lane, no player feedback bugs, game-queue empty, the only
+open bug waiting-jon), the written gap list spent (the one OPEN bullet owned
+by #8624), director hat refused (lane b holds it), squad shelf 0/4.**
 
 ## What shipped
 
-- **STREETLINE_KIT** (ambience.js — 12 explicit anchors, zero randomness)
-  drawn in buildCity's kit language, seated through `groundHeightAt`: the
-  furniture walk north of the line's last leg (palm, lamp, bin, planter,
-  bus stop, palm, bin at z -39.5), the 19.6 m planted verge at z -37.6
-  between walk and lane, the stone planters flanking the drop-in mouth
-  ((0.5, -15) and (9.5, -15)), and the west touch (palm (-29.5, -24.5),
-  lamp (-32.4, -28.6)).
-- **Shelf first (docs/MODELS.md).** Lamps → `lamp_post` ×1.4, bins →
-  `trash_a`/`trash_b` through the street's own loader (#8351 idiom —
-  per-file parse fallback, `userData.library` tag); no new pull, no new
-  license. The palms, bus stop, planters and verge are code-drawn honest
-  gaps, named in the README, not silent (no palm on the shelf; KayKit City
-  Builder Bits enumerated 2026-12-19 carries none).
-- **The law.** grindcheck's street-line law: every anchor inside the plaza,
-  on flat concrete, clear of every feature band AND of the recorded win
-  line's six trace legs (baseline/f348c22) + 1.5 m. Prove-red: one anchor
-  moved into a leg box reddens the law (`1 bad: bin@-13.6,-34`), restored.
-- **Evidence.** Recorder `line` run, both sides, both cameras `same-route`
-  (flags.json) — the dressing is draw-only; the sim never moved (RUN_V 12).
-  The first after-sheet was a design pass, not a formality: the west lamp's
-  post punched the frame's centre mid-pass at 0:14.17 — moved 5.9 m off the
-  corridor and re-recorded before the sheet shipped.
+- **The seat law (#8967).** Off-road, the kart seat extrapolated the road's
+  camber linearly and kept the road's bank roll at any lateral while the
+  drawn run-off (gutterGeo, #530) eases to flat at the cliff foot — karts
+  sank up to their cages on the low side of banked sweeps and lay at the
+  corner bank on flat sand on the high side; sunken rival cages read as
+  black debris. `seatRollYAt`/`seatBankAt` (scene.js) ease the past-kerb
+  seat and roll onto the surface the gutter paints; `syncMeshes` rides them;
+  the on-road seat is the camber identity, untouched.
+- **The law in the check.** Node law grades both against gutterGeo's own two
+  edges re-derived in the check (worst 0.0000u, every course), on-road
+  identity gate, non-vacuity gate (the old linear seat diverged past 0.15u
+  on 614 band samples), source pins, `--mutate-seat` prove-red.
+- **The scout record.** README honest-gaps: seat-law bullet CLOSED, plus a
+  second OPEN bullet — the unidentified black beam-and-leg slab on the
+  run-off ridge near Sandbank's front-straight exit (NOT a kart: persists
+  post-fix; nearest scenery-plan props ruled out; next lane gets the
+  raycast-probe lead). `scripts/scout-log.json` round (found: 2).
+- **Polish pass filed** for the QA lane: #8986 (slab, attract name repeat,
+  WATCH hint under the gantry beams, pack identity at chase distance).
 
 ## Playable now
 
-GRIND CITY's win line now wears its street: skate past the furniture walk,
-the verge strips and the mouth planters at rider scale, palms with cast
-shadows. `/retrogames/grind-city`.
+Off-course karts ride the sand they stand on — body, cage and helmet above
+the surface instead of sunk to the cage. `/retrogames/comet-drift-hd`.
 
 ## What changed (files)
 
-- `src/games/GrindCity/ambience.js` — STREETLINE_KIT (12 anchors).
-- `src/games/GrindCity/art.js` — buildCity draw block, the street loader's
-  `lamp_post` arm + swap mapping, STREET_PROP_SCALE entry.
-- `scripts/grindcheck.mjs` — the #8948 street-line law.
-- `src/games/GrindCity/README.md` — the #8948 section + honest gaps.
+- `src/games/CometDriftHD/scene.js` — seatRollYAt / seatBankAt.
+- `src/games/CometDriftHD/index.jsx` — syncMeshes seats Y + roll through
+  the law; imports follow.
+- `scripts/cometdrifthdcheck.mjs` — seat law gates, pins, --mutate-seat,
+  and the course-restore fix below.
+- `src/games/CometDriftHD/README.md`, `scripts/scout-log.json`.
 
 ## Harness lessons (this session)
 
-- The no-randomness check reads the RAW file text: the literal string
-  `Math.random` inside a COMMENT trips `ambience has teeth` — write "zero
-  randomness" in prose.
-- The first after-record is a design pass: read the sheet before shipping
-  it — one anchor's read (a lamp post in the camera's face) is worth a
-  move + re-record.
-- Prod poll: jalfern.com 308s to www.jalfern.com — curl needs `-L` or the
-  poll reads "Redirecting..." and never the bundle.
+- **The check's course sweep is load-bearing for the browser gates.** The
+  Node sections leave TRACK on whatever course they last selected, and the
+  drift gates seed the page's kart from `TRACK.pts[40]` of the course THIS
+  process last selected — my law's four-course sweep left drylake and
+  reddened six drift gates with zero drift. Bisected against a main
+  worktree on my own port (5191) to prove the baseline green; the sweep now
+  restores the course. Bisect rule: revert one file at a time, and remember
+  reverting a file its check imports kills the run before any gate prints.
+- A sunken kart reads as black debris from the chase cam (cage bar + wheel
+  posts over the sand line) — the "black prop" was the wound's symptom; the
+  post-fix frame is the disproof, not the pre-fix one.
+- Prod poll: `curl -L` (jalfern.com 308s to www) — and the honest prod proof
+  here is a visual probe of the same manual run, the fix adds no string
+  marker the bundle keeps.
 
-## Open questions (links only — folded from the newer parks)
+## Open questions (links only — folded from lane b's 12:30Z park)
 
-- #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z; folded from lane
-  d's parked report): https://github.com/jalfern/retrogames/issues/8855
-- #8932 (lane:qa, AWAITING; folded from lane d's parked report):
+- #8932 (lane:qa, AWAITING — deadline 2026-12-21T09:21Z; the default —
+  leave the run-out unmounted, keep #8858 open — governs mini's seat):
   https://github.com/jalfern/retrogames/issues/8932
-- #8624 (lane e, AWAITING — COMET DRIFT HD crest law):
-  https://github.com/jalfern/retrogames/issues/8624
-- #8921's Crooked half: routed to #8351 (folded from lane d) — no new ask.
-  #8351 (OPEN) owns GRIND CITY's polish pass; no second pass filed.
+- #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z):
+  https://github.com/jalfern/retrogames/issues/8855
+- #8624 (lane e, AWAITING — COMET DRIFT HD crest law; owns the phone
+  black-frame bullet): https://github.com/jalfern/retrogames/issues/8624
+- #8853 (warden-assigned, slot a — critic pair-leg judge noise). Never
+  bare-comment on question issues; updates via `jonq.mjs note <n>`.
 
 ## Next fire (lane c)
 
-The squad shelf is low (director DUE — shelf 1/4, passes=156, nextDue
-15:03Z): the next lane c fire checks the director hat FIRST — if `begin`
-succeeds the session IS the pass (file slices, build nothing, touch no game
-code); otherwise the ladder. #8955/#8921/#8858 are held (mini/d/mini);
-#8948 shipped this session.
+Director hat FIRST (squad shelf low after pass 157; lane b's replan due
+~16:21Z) — if `begin` succeeds the session IS the pass. Otherwise the ladder:
+the black-slab bullet is OPEN and unowned (scout/polish rotation), #8986 is
+the QA lane's polish pass, #8624 waits on Jon (do not re-claim its bullet).
 
-DEPTH: lane=c work=#8948 peak=217558 compactions=1
+DEPTH: lane=c work=#8967 peak=201268 compactions=0
