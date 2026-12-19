@@ -27411,6 +27411,46 @@ const WORDS62 = {
         })(), 'the refusal rides the frozen stream')
 }
 
+// ── CHAIN CARRY (#8761, squad slice — rails and grinding, lane d): the
+// manual pauses the bank clock, and the line carries through the manual's
+// own trick ────────────────────────────────────────────────────────────────
+{
+    const PAD_A = { left: false, right: false, up: false, down: false, a: true, b: false }
+    const PAD_ = { left: false, right: false, up: false, down: false, a: false, b: false }
+    const carry = (hold) => {
+        const s = makeGame(7, 'run'); s.phase = 'play'
+        s.chain = ['Spin']; s.chainPts = 40; s.chainClean = 0; s.manualT = 0.2
+        let prevChain = s.chain.slice(), bankAt = -1, banked = null, manualEnd = -1
+        for (let t = 0; t < 600; t++) {
+            prevChain = s.chain.slice()
+            step(s, t < hold ? PAD_A : PAD_)
+            if (manualEnd < 0 && !s.manual) manualEnd = t
+            const bk = s.events.find((e) => e.startsWith('bank:'))
+            if (bk) { bankAt = t; banked = { pts: +bk.split(':')[1], chain: prevChain }; break }
+            s.events.length = 0
+        }
+        return { bankAt, banked, manualEnd }
+    }
+    const simSrcCarry = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cbT = parseFloat((simSrcCarry.match(/const CHAIN_BANK_T = ([\d.]+)/) || [])[1])
+
+    ok('#8761 CHAIN CARRY — the manual pauses the bank clock and the line carries: a manual held 2.5 s over a live chain banks NOTHING mid-manual (the shipped clock would have banked at ~0.6 s and split the line in two), the bank lands after the release at the clock\'s own beat, and the banked chain carries BOTH tricks — the preset Spin and the Manual the manual\'s end paid into the still-live chain (one line, two tricks, one bank: the carry, measured)',
+        (() => {
+            const held = carry(150)
+            return held.bankAt > 150 && held.manualEnd <= 150
+                && held.banked && held.banked.chain.includes('Spin') && held.banked.chain.includes('Manual')
+                && held.bankAt <= 150 + Math.ceil(cbT * 60) + 2
+        })())
+    ok('#8761 CHAIN CARRY — the control stands: no manual, the shipped clock banks at its own beat (CHAIN_BANK_T 0.6 s, the measured ~35 ticks) and the bank carries the one live trick — the pause is the manual\'s and only the manual\'s (the recorded routes\' bank beats stand), and the law is the one conditional key: `s.chain.length > 0 && !s.manual`, exactly once',
+        (() => {
+            const bare = carry(0)
+            return bare.bankAt >= 33 && bare.bankAt <= 39
+                && bare.banked && bare.banked.chain.join(',') === 'Spin'
+                && cbT === 0.6
+                && (simSrcCarry.match(/if \(s\.chain\.length > 0 && !s\.manual\) \{/g) || []).length === 1
+        })())
+}
+
 // Verdict contract (#6203, #7978): these tail lines are the only signal the
 // `--mutate` parent reads — a crash without them is a harness fault, not a survivor.
 // A missed plant anchor (exit 2) is a harness fault too: the child ran pristine.
