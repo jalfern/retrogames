@@ -668,14 +668,21 @@ const FloorBossGame = () => {
             // perimeter, then the edge vignette the old painter had
             // (#8043: lift 0.10→0.17 and vignette 0.30→0.24 — the pool is the
             // room's light source; at 0.10 it lit nothing and the vignette won)
-            const lift = c.createRadialGradient(fw / 2, fh * 0.40, TILE * 2, fw / 2, fh * 0.46, Math.max(fw, fh) * 0.74)
-            lift.addColorStop(0, 'rgba(200,228,255,0.17)')
-            lift.addColorStop(0.55, 'rgba(0,0,0,0)')
-            lift.addColorStop(1, 'rgba(0,0,0,0.20)')
+            // (#8958: the 0.17 lift spread over 0.74·max read near-uniform at 2x —
+            // one gentle ramp, no hot core, and the black stop never reached the
+            // corners (0.74·676 ≈ 500 > 390 corner distance). Reshaped: hotter
+            // core, shaped mid-band falloff, radius pulled in so the perimeter
+            // actually goes black; centre and inner radius unchanged)
+            const lift = c.createRadialGradient(fw / 2, fh * 0.40, TILE * 2, fw / 2, fh * 0.46, Math.max(fw, fh) * 0.62)
+            lift.addColorStop(0, 'rgba(200,228,255,0.28)')
+            lift.addColorStop(0.22, 'rgba(190,220,252,0.17)')
+            lift.addColorStop(0.48, 'rgba(120,170,220,0.06)')
+            lift.addColorStop(0.72, 'rgba(0,0,0,0)')
+            lift.addColorStop(1, 'rgba(0,0,0,0.28)')
             c.fillStyle = lift; c.fillRect(0, 0, fw, fh)
             const vign = c.createRadialGradient(fw / 2, fh / 2, Math.min(fw, fh) * 0.42, fw / 2, fh / 2, Math.max(fw, fh) * 0.78)
             vign.addColorStop(0, 'rgba(0,0,0,0)')
-            vign.addColorStop(1, 'rgba(0,0,0,0.24)')
+            vign.addColorStop(1, 'rgba(0,0,0,0.30)')
             c.fillStyle = vign; c.fillRect(0, 0, fw, fh)
             return tex
         }
