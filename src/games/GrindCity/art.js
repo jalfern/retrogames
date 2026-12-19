@@ -4988,9 +4988,14 @@ export function buildCity(scene) {
     // STREETLINE_KIT note (grindcheck's law measures it). Seated through
     // groundHeightAt — the same seam law the mesh rides, so the dressing sits
     // ON the plaza's flat. The lamps and bins ride the shelf through the
-    // street's own loader (lamp_post, trash_a/trash_b); the palms, the bus
-    // stop, the planters and the verge are code-drawn honest gaps (docs/
-    // MODELS.md — no palm and no bus stop on the shelf).
+    // street's own loader (lamp_post, trash_a/trash_b). The palms, the bus
+    // stop, the planters and the verge are code-drawn to the bar (#8972):
+    // the index walk found no free source that honestly carries them (all
+    // ten KayKit packs enumerated at file level 2026-12-19 — City Builder
+    // Bits carries no palm, no stop, no planter; Furniture Bits carries
+    // cacti, not planters; the ten off-GitHub index sources are human-visible
+    // pulls per docs/MODELS.md), so the #8955 pattern governs: the code-draw
+    // IS the honest path, named in the README's honest gaps, never silent.
     {
         const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x8a7050, roughness: 0.95 })
         const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x4a7a38, roughness: 0.9 })
@@ -5004,6 +5009,9 @@ export function buildCity(scene) {
             new THREE.MeshStandardMaterial({ color: 0xe8c04a, roughness: 0.9 }),
             new THREE.MeshStandardMaterial({ color: 0xb06ad0, roughness: 0.9 }),
         ]
+        // #8972 — one earth tone for the planted insets (soil in the trough,
+        // the verge's shadow line): inside the concrete family, not a new law
+        const soilMat = new THREE.MeshStandardMaterial({ color: 0x3a322a, roughness: 1 })
         const streetLineSwaps = []
         STREETLINE_KIT.forEach((c, ci) => {
             const grp = new THREE.Group()
@@ -5011,21 +5019,58 @@ export function buildCity(scene) {
             grp.rotation.y = c.ry
             grp.scale.setScalar(c.s)
             if (c.kind === 'palm') {
-                // the sheet's palm: a tapered trunk and a crown of six fronds
-                // pitched down — the kit's boxes and cones, no new machinery
-                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 4.4, 6), palmTrunkMat)
-                trunk.position.y = 2.2
-                trunk.rotation.z = 0.06
-                grp.add(trunk)
-                for (let f = 0; f < 6; f++) {
+                // #8972 — the sheet's palm, drawn to the bar: a trunk that
+                // leans and tapers ring by ring, a crown shaft, and a crown
+                // of seven fronds that arc up then droop — each frond a
+                // flattened tapered spike in two pitches with a roll of its
+                // own — plus two coconuts under the crown. The kit's boxes,
+                // cylinders and cones, no new machinery.
+                const lean = 0.16
+                let ty = 0
+                let tx = 0
+                const segH = [1.7, 1.5, 1.3]
+                const segR = [0.24, 0.2, 0.16]
+                for (let s = 0; s < 3; s++) {
+                    const seg = new THREE.Mesh(new THREE.CylinderGeometry(segR[s] * 0.82, segR[s], segH[s], 6), palmTrunkMat)
+                    tx += Math.sin(lean) * segH[s] * (s + 1) * 0.3
+                    seg.position.set(tx, ty + segH[s] / 2, 0)
+                    seg.rotation.z = -lean * (s + 1) * 0.45
+                    grp.add(seg)
+                    ty += segH[s]
+                }
+                const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.4, 6), palmTrunkMat)
+                shaft.position.set(tx + 0.06, ty + 0.18, 0)
+                shaft.rotation.z = -lean * 1.5
+                grp.add(shaft)
+                const crownY = ty + 0.36
+                const crownX = tx + 0.12
+                for (let f = 0; f < 7; f++) {
                     const hub = new THREE.Group()
-                    hub.position.y = 4.4
-                    hub.rotation.y = (f / 6) * Math.PI * 2
-                    const frond = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 2.2), palmLeafMat)
-                    frond.position.set(0, 0.1, 1.05)
-                    frond.rotation.x = 0.45
-                    hub.add(frond)
+                    hub.position.set(crownX, crownY, 0)
+                    hub.rotation.y = (f / 7) * Math.PI * 2 + 0.2
+                    const tilt = new THREE.Group()
+                    tilt.rotation.x = 0.5 + (f % 3) * 0.09
+                    tilt.rotation.z = ((f % 3) - 1) * 0.07
+                    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.15, 1.15, 4), palmLeafMat)
+                    inner.scale.z = 0.3
+                    inner.position.y = 0.55
+                    tilt.add(inner)
+                    const tip = new THREE.Group()
+                    tip.position.y = 1.05
+                    tip.rotation.x = 1.35
+                    const outer = new THREE.Mesh(new THREE.ConeGeometry(0.12, 1.25, 4), palmLeafMat)
+                    outer.scale.z = 0.26
+                    outer.position.y = 0.58
+                    tip.add(outer)
+                    tilt.add(tip)
+                    hub.add(tilt)
                     grp.add(hub)
+                }
+                for (let k = 0; k < 2; k++) {
+                    const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.11, 5), palmTrunkMat)
+                    nut.position.set(crownX + (k ? 0.1 : -0.08), crownY - 0.12, k ? -0.07 : 0.08)
+                    nut.rotation.x = 1.2
+                    grp.add(nut)
                 }
             } else if (c.kind === 'lamp') {
                 const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 3.2, 6), ironMat)
@@ -5040,45 +5085,108 @@ export function buildCity(scene) {
                 lid.position.y = 0.88
                 grp.add(b, lid)
             } else if (c.kind === 'planter') {
-                // the sheet's planted planter: a stone trough and three blooms
-                const trough = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 0.8), stoneMat)
-                trough.position.y = 0.27
-                grp.add(trough)
+                // #8972 — the sheet's planted planter, drawn to the bar: a
+                // stone trough with its rim course wider than the body, a
+                // soil inset, and three blooms that grow — a stem, a leaf
+                // blade at each base, and a bloom pair in the kit's tones.
+                const trough = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 0.75), stoneMat)
+                trough.position.y = 0.25
+                const rim = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.09, 0.87), stoneMat)
+                rim.position.y = 0.545
+                const soil = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.06, 0.61), soilMat)
+                soil.position.y = 0.57
+                grp.add(trough, rim, soil)
                 for (let j = 0; j < 3; j++) {
-                    const bloom = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), bloomMats[(ci + j) % 3])
-                    bloom.position.set(-0.45 + j * 0.45, 0.68, 0)
-                    grp.add(bloom)
+                    const bx = -0.45 + j * 0.45
+                    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.34, 5), palmLeafMat)
+                    stem.position.set(bx, 0.75, 0)
+                    stem.rotation.z = (j - 1) * 0.12
+                    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.07), palmLeafMat)
+                    leaf.position.set(bx + 0.08, 0.63, 0.05)
+                    leaf.rotation.z = 0.5
+                    const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), bloomMats[(ci + j) % 3])
+                    b1.position.set(bx + (j - 1) * 0.05, 0.95, 0)
+                    const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), bloomMats[(ci + j + 1) % 3])
+                    b2.position.set(bx + 0.09, 0.87, 0.06)
+                    grp.add(stem, leaf, b1, b2)
                 }
             } else if (c.kind === 'stop') {
-                // the sheet's bus stop: two posts, the roof slab, the back
-                // panel and the route board — open to the lane side (+z)
-                const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.3, 0.09), ironMat)
-                p1.position.set(-1.1, 1.15, 0.4)
-                const p2 = p1.clone(); p2.position.x = 1.1
-                const p3 = p1.clone(); p3.position.z = -0.4
-                const p4 = p3.clone(); p4.position.x = 1.1
-                const roof = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.1, 1.2), ironMat)
-                roof.position.y = 2.35
-                const back = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.5, 0.06), ironMat)
-                back.position.set(0, 1.35, -0.42)
-                const board = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.06), bulbMat)
-                board.position.set(0.9, 1.9, 0.42)
-                grp.add(p1, p2, p3, p4, roof, back, board)
+                // #8972 — the sheet's bus stop, drawn to the bar: posts on
+                // ground pads, a roof with its fascia edge, a full back panel
+                // wearing an ad inset, a timber bench inside, and the route
+                // board on its own post with a map panel — open to the lane
+                // side (+z), as before.
+                const padGeo = new THREE.BoxGeometry(0.2, 0.05, 0.2)
+                const postGeo = new THREE.BoxGeometry(0.08, 1, 0.08)
+                for (const [px, pz] of [[-1.15, -0.45], [1.15, -0.45], [-1.15, 0.45], [1.15, 0.45]]) {
+                    const pad = new THREE.Mesh(padGeo, stoneMat)
+                    pad.position.set(px, 0.025, pz)
+                    const post = new THREE.Mesh(postGeo, ironMat)
+                    post.scale.y = 2.34
+                    post.position.set(px, 1.17, pz)
+                    grp.add(pad, post)
+                }
+                const roof = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.08, 1.35), ironMat)
+                roof.position.y = 2.38
+                const fascia = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.2, 0.05), ironMat)
+                fascia.position.set(0, 2.26, 0.65)
+                const back = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.5, 0.05), ironMat)
+                back.position.set(0, 1.3, -0.5)
+                const ad = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.03), bulbMat)
+                ad.position.set(0, 1.35, -0.46)
+                grp.add(roof, fascia, back, ad)
+                const seat = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.06, 0.4), palmTrunkMat)
+                seat.position.set(0, 0.52, -0.22)
+                const slat = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.3, 0.05), palmTrunkMat)
+                slat.position.set(0, 0.85, -0.42)
+                grp.add(seat, slat)
+                for (const lx of [-0.8, 0.8]) {
+                    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.5, 0.36), ironMat)
+                    leg.position.set(lx, 0.26, -0.22)
+                    grp.add(leg)
+                }
+                const bp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.7, 0.06), ironMat)
+                bp.position.set(1.55, 0.85, 0.35)
+                const board = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.66, 0.05), ironMat)
+                board.position.set(1.55, 1.78, 0.35)
+                const map = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.02), bulbMat)
+                map.position.set(1.55, 1.78, 0.39)
+                const strip = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.09, 0.03), bloomMats[1])
+                strip.position.set(1.55, 2.06, 0.37)
+                grp.add(bp, board, map, strip)
             } else {
-                // the verge: one moss strip between the walk and the lane,
-                // two darker hash blocks keeping it from reading one slab
+                // #8972 — the verge: ground language (#8840), drawn with the
+                // curb, never replacing it. The 19.6 m moss strip stays; it
+                // gains a curb-side edging course on the lane side, a soil
+                // shadow line under the walk side, the two darker hash
+                // patches, and nine deterministic grass tufts along its
+                // length — a planted verge, not a surface pour.
                 const strip = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.12, 1.1), vergeMat)
                 strip.position.y = 0.06
                 grp.add(strip)
+                const edging = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.13, 0.12), stoneMat)
+                edging.position.set(0, 0.065, 0.52)
+                const shadow = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.05, 0.16), soilMat)
+                shadow.position.set(0, 0.125, -0.44)
+                grp.add(edging, shadow)
                 const spin = (((ci + 1) * 2654435761) >>> 0) % 100
                 for (let j = 0; j < 2; j++) {
                     const patch = new THREE.Mesh(new THREE.BoxGeometry(2.4 + j, 0.13, 0.8), vergeMat2)
                     patch.position.set(-6 + j * 9 + (spin % 3) * 0.4, 0.065, j ? 0.12 : -0.12)
                     grp.add(patch)
                 }
+                for (let t = 0; t < 9; t++) {
+                    const hx = (((ci + 3 + t * 7) * 2654435761) >>> 0) % 100
+                    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.055 + (hx % 4) * 0.012, 0.2 + (hx % 5) * 0.03, 5), vergeMat2)
+                    tuft.position.set(-8.8 + t * 2.2 + (hx % 7) * 0.12, 0.22, ((hx % 3) - 1) * 0.28)
+                    tuft.rotation.z = ((hx % 5) - 2) * 0.06
+                    tuft.rotation.x = ((hx % 3) - 1) * 0.08
+                    grp.add(tuft)
+                }
             }
-            // #8948 — the lamps and bins ride the shelf; the palms, the stop,
-            // the planters and the verge keep their code-drawn voices
+            // #8948 — the lamps and bins ride the shelf; #8972 — the palms,
+            // the stop, the planters and the verge are code-drawn to the bar
+            // (the index carries none of them honestly; the README names it)
             if (c.kind === 'lamp' || c.kind === 'bin') streetLineSwaps.push({ grp, kind: c.kind, i: ci })
             grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)

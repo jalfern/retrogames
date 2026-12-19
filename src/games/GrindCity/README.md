@@ -16042,11 +16042,23 @@ twelve anchors in buildCity's kit language, seated through `groundHeightAt`:
   existing traffic law — no new AI. On the plaza line run the tram rides its
   own corridor 120 m east (TRAM_X 109.5), out of frame; nothing was built for
   it here, and that is the honest state, not a gap.
-- **THE HONEST GAPS, NAMED.** What the shelf does not carry stays code-drawn:
-  the palms (no palm on the shelf; KayKit City Builder Bits — the hydrant's
-  source — enumerated 2026-12-19 carries none), the bus stop, the planters and
-  the verge. A pull for any of them is a later slice's job, license-checked at
-  the source (docs/MODELS.md).
+- **THE HONEST GAPS, NAMED — and drawn to the bar (#8972).** The index walk
+  (#8972, 2026-12-19) enumerated all ten KayKit packs at file level and
+  scanned the Khronos corpus: no free source a lane can reach under the
+  network law honestly carries a palm, a bus stop, a planter or a verge
+  (City Builder Bits: bench, boxes, bush, cars, dumpster, hydrant, roads,
+  streetlights, traffic lights, trash, watertower — no palm, no stop, no
+  planter; Furniture Bits: cacti, not planters; Khronos: an interior glass
+  vase and a transmission test model; the ten off-GitHub index sources are
+  human-visible pulls per docs/MODELS.md). So the #8955 pattern governs —
+  the residues are code-drawn to the bar: the palm a leaning ringed trunk
+  under a crown of seven arcing fronds and two coconuts; the stop a shelter
+  with a fascia roof, an ad-inset back, a timber bench and the route board
+  on its own post; the planter a rimmed trough with soil and three grown
+  blooms; the verge ground language (#8840) with a curb-side edging course,
+  a soil shadow line and nine grass tufts. The shelf pull for any of them
+  stays a later slice's job, license-checked at the source — named, never
+  silent.
 - **THE LAW.** grindcheck's street-line law: the twelve anchors sit inside the
   plaza, on FLAT concrete, and clear of every ridden surface — the drop-in
   ramp, the deck and its west fade, the pipe, the trench, both kickers, THE
