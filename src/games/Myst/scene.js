@@ -964,11 +964,21 @@ const BUILDERS = {
     const sea = seaPlane(g, -1, SEA_EXTENT)
     sea.userData.landmark = 'sea'
     // the far cliff the path is cut into; side cliffs frame the corridor
-    const face = mesh(new THREE.BoxGeometry(12, 8.6, 5), mat(TX.rock), 0, 8.5, 6, g)
+    // scout #8 (#9010): the face bottom sat at the flat's 4.2 while the cut
+    // floor falls away under it (3.5 at z 6, 2.4 at z 3.5) — the wall stood on
+    // a slot and the dusk horizon showed through as a pink seam. Seat it.
+    const face = mesh(new THREE.BoxGeometry(12, 12.4, 5), mat(TX.rock), 0, 6.6, 6, g)
     face.userData.landmark = 'cliffFace'
     rocks(g, TX.rock, [[-6.5, 7, 14, 7, 14, 10, 0], [6.5, 6.5, 12, 7, 13, 10, 0]])
     rocks(g, TX.moss, [[-6.5, 14, 13, 3, 1, 2, 0], [6.5, 13, 11, 2.6, 1.2, 1.8, 0], [2, 13.5, 4.5, 3, 1, 2, 0]])
-    for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(2.4, 0.16, 1), mat(TX.stoneD), i % 2 * 0.6, 4.75 + i * 0.55, 16.8 - i * 1.2, g)
+    // scout #8 (#9010): the path stones climbed AWAY from the arrival eye —
+    // the first tread sat 0.55 above the camera at 1.2 units, so its underside
+    // was the black ceiling over the top third of the frame. They now follow
+    // the cut down to the sea, every tread at or under eye height.
+    for (let i = 0; i < 4; i++) {
+      const sx = i % 2 * 0.6, sz = 9.5 - i * 1.6
+      mesh(new THREE.BoxGeometry(2.4, 0.16, 1), mat(TX.stoneD), sx, groundHeight(sx, sz, 'cliffPath') + 0.08, sz, g)
+    }
     tree(g, -7.5, 14, 12, 1.3); tree(g, 7.5, 13, 10.5, 1.2); tree(g, -2, 13.5, 4, 1.4)
     boulder(g, TX.rock, -5.2, 13.6, 8, 0.9, 0.5); boulder(g, TX.moss, 5.6, 12.6, 7, 0.7, 1.2)
     tuft(g, -4.4, 14.6, 10, 1.3); tuft(g, 4.8, 13.6, 9, 1.1); tuft(g, 1.8, groundHeight(1.8, 17.4, 'cliffPath') + 0.06, 17.4, 0.8)
