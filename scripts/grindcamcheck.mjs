@@ -476,6 +476,17 @@ ok('every bail spot tumbled (the injections really bailed)', tumbleSeen === SPOT
     rig.clamp(q)
     ok('#4369 item 4 a shake dip inside the budget survives the clamp (vertical jitter lives at the floor)',
         Math.abs(q.y - before) < 1e-9, `dip −0.20 m at the bowl floor untouched (floor ${CAM_FLOOR_MARGIN.toFixed(2)})`)
+    // #8793: and over a RAIL — placement resolves the ring at the landing
+    // (the East's composition rides on it), but the shake budget can still dip
+    // the body under a ring AFTER place: the clamp's rail push is the last
+    // word that puts it back over the axis. This is the row railpush dies on
+    // (drop the clamp's push and the dipped body stays under the tube).
+    const rpRail = RAILS.find((r) => r.id === 'roof2')
+    const rpMid = railAt(rpRail, 0.5)
+    const rp = { x: rpMid.x, z: rpMid.z, y: rpMid.y + CAM_RAIL_R - SHAKE_KEEP }
+    rig.clamp(rp)
+    ok('#8793 the clamp is the last word over a rail too — a shake dip under the ring (−SHAKE_KEEP at the landing\'s own edge) is lifted back over the axis (placement resolves the landing; shake still bites, and the post-shake guard still answers)',
+        railNear(rp).d >= CAM_RAIL_R - 1e-9, `dip lifted to ${railNear(rp).d.toFixed(2)} m over ${rpRail.id} (ring ${CAM_RAIL_R}, shake budget ${SHAKE_KEEP})`)
 }
 
 // ── constant pins: #4369 knobs, derived from physics not vibes ──────────────
@@ -617,7 +628,7 @@ ok('#4369 pins: rail keep-off ≥ bar+near+shake (+slack), depth cap sane, FOV r
     const camSrc = readFileSync(here138 + '../src/games/GrindCity/camrig.js', 'utf8')
     const idxSrc = readFileSync(here138 + '../src/games/GrindCity/index.jsx', 'utf8')
     const simSrc138 = readFileSync(here138 + '../src/games/GrindCity/sim.js', 'utf8')
-    const MAXV = 11.5   // sim's ground ceiling (literal, so this law reads nothing mutable)
+    const MAXV = 14.0   // sim's ground ceiling (literal, so this law reads nothing mutable) — #8520 raised sim's MAXV 11.5 → 14.0 and RIDE_FAST 8.5 → 11.5; this literal tracks sim's ceiling by hand (#8793: left at 11.5 it red'd the gauge pin on main — RIDE_FAST 11.5 < 11.5 is false)
 
     // L1 — the gauge: rideJuice maps speed → 0..1, clamped, monotonic, saturating
     // BELOW MAXV so the whole playable span varies; the three tells are exported and

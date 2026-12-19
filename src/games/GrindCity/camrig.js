@@ -270,6 +270,26 @@ export function makeCamRig() {
             // clamp() is the last word).
             const g = parkHeight(pos.x, pos.z) + CAM_MARGIN
             if (pos.y < g) pos.y = g
+            // L4 at the landing (#8793): the ring is resolved HERE, not deferred
+            // to the clamp. #4369 item 7's law is "rails are resolved by
+            // placement, not by clamping" — but the rise, the lift and the pin's
+            // ease can leave the body a hair inside an upstream rail's keep-off
+            // after the walk placed it (the East's descent chains sit the chase
+            // cam exactly over the chain's own roofline: 0.001–0.13 m short of
+            // CAM_RAIL_R on the spur ride, and the whole sight line crosses the
+            // spur's descent at the bowl-rim entry). The clamp eating that every
+            // tick is the hitch-cam the law forbids — so the law's own number is
+            // applied where the body lands: push up over any rail axis it still
+            // touches, every axis in the column (a dense chain stacks rings the
+            // single push would not clear), never sideways. clamp() keeps the
+            // same push as the post-shake last word — the rendered frame is
+            // unchanged where the clamp already topped up; only the clamp's
+            // workload (and the hitch) goes away.
+            for (let pass = 0; pass < 4; pass++) {
+                const h = railProximity(pos.x, pos.y, pos.z)
+                if (h.d >= CAM_RAIL_R || pos.y >= h.y + CAM_RAIL_R) break
+                pos.y = h.y + CAM_RAIL_R
+            }
             s = Math.min(pin === null ? d : pin, d)
             return { blocked, s, d, lift, depth }
         },
