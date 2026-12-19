@@ -35,6 +35,11 @@ const TOUCH = typeof window !== 'undefined' &&
 // pointer there): ?touchpad=1 shows the pad exactly as a phone sees it.
 const TOUCH_PAD = TOUCH || (typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).has('touchpad'))
+// #9022: couch 2P is a desktop keyboard law — one keyboard, two seats. The
+// toggle hides on a coarse pointer (a phone has no second driver); a
+// touch-laptop with a mouse still reads fine and keeps it.
+const FINE_POINTER = typeof window !== 'undefined' &&
+    window.matchMedia?.('(pointer: fine)')?.matches === true
 
 const SSXGame = () => {
     const stageRef = useRef(null)
@@ -53,6 +58,21 @@ const SSXGame = () => {
     const [selIdx, setSelIdx] = useState(0)
     const selIdxRef = useRef(0)
     const riderSelRef = useRef(0)
+    // #9022: couch 2P — the select screen's toggle seats a second human (P2
+    // rides the left keyboard half; P1 keeps the right). The ref is what the
+    // sim-owning effect reads at startPlay; the state drives the HUD/JSX.
+    const [twoP, setTwoP] = useState(false)
+    const twoPRef = useRef(false)
+    const toggle2PRef = useRef(null)
+    // #9022: the toggle's blip is the select screen's own language — up for
+    // ON, down for OFF. The ref lets the effect's key handler (T on select)
+    // ride the same path as the chip.
+    const toggle2P = useCallback(() => {
+        twoPRef.current = !twoPRef.current
+        setTwoP(twoPRef.current)
+        audioController.playTone(twoPRef.current ? 660 : 440, 0.06, 'square', 0.05)
+    }, [])
+    toggle2PRef.current = toggle2P
     // #8002 item 4 stage 2 — the unlock ladder's owned set: the starters on
     // a fresh device, earned riders persisting across sessions (progress.js).
     const [unlocked, setUnlocked] = useState(loadUnlocks)
@@ -96,6 +116,10 @@ const SSXGame = () => {
         const scene = new THREE.Scene()
         const camera = new THREE.PerspectiveCamera(START_VISTA.fov, 1, 0.1, 900)
         scene.add(camera)
+        // #9022: couch 2P — the right half rides a second chase camera. One
+        // scene, two viewports (scissor split at render); camera2's aspect is
+        // the HALF width, set in resize().
+        const camera2 = new THREE.PerspectiveCamera(START_VISTA.fov, 1, 0.1, 900)
         // #986: the sun is a real shadow caster. The ortho box rides with the
         // pack each frame; #5746 widened it ±16 → ±26 m so trees/rocks/fences
         // near the run actually land in the shadow map (the old box rarely
@@ -281,6 +305,11 @@ const SSXGame = () => {
         let fpsEMA = 60
         let shake = 0, camPos = new THREE.Vector3()
         let camFresh = true
+        // #9022: seat 2's own chase state + the CSS-pixel viewport size the
+        // scissor split reads (resize owns it).
+        let camPos2 = new THREE.Vector3()
+        let camFresh2 = true
+        let viewW = 0, viewH = 0
         let musicTrack = null, musicStepT = 0
         let swishT = 0, boostT = 0, crowdT = 0
         let pop = '', popT = 0, popCol = ''
@@ -405,6 +434,7 @@ const SSXGame = () => {
             })
             scene.add(world)
             camFresh = true
+            camFresh2 = true // #9022: seat 2's chase snaps with the new course
             attachShelf(g.course, world, () => gen === worldGen)
                 .then((n) => {
                     if (n && gen === worldGen) {
@@ -457,7 +487,13 @@ const SSXGame = () => {
 
         const sfx = (evs) => {
             for (const e of evs) {
-                const mine = e.who === 0 || e.who === undefined
+                // #9022: two seats share one speaker — sound and world FX are
+                // seatAny (P2's jump chirps and crash sprays are heard/drawn
+                // too), but the POP line is P1's own callout strip, so only
+                // seat-0 events name it. In solo, seatAny === seat0 (the CPUs
+                // stay muted either way: who is 2..5 there).
+                const seat0 = e.who === 0 || e.who === undefined
+                const mine = seat0 || (g.twoP && e.who === 1)
                 if (e.type === 'count') audioController.playTone(660, 0.1, 'square', 0.1)
                 if (e.type === 'go') audioController.playSweep(440, 880, 0.4, 'square', 0.12)
                 // #8002 item 5: the instructor's card — a soft two-note call;
@@ -635,16 +671,18 @@ const SSXGame = () => {
                 if (e.type === 'grind' && mine) audioController.playTone(1100, 0.08, 'square', 0.05)
                 if (e.type === 'grindstart' && mine) audioController.playSweep(900, 1500, 0.15, 'square', 0.05)
                 if (e.type === 'rockbounce' && mine) audioController.playSweep(180, 520, 0.16, 'square', 0.1)
-                if (e.type === 'rockbounce' && mine) setPop(`${e.name || 'ROCK BOUNCE'} +${e.pts}`, 110)
+                if (e.type === 'rockbounce' && seat0) setPop(`${e.name || 'ROCK BOUNCE'} +${e.pts}`, 110)
                 // #3901 manuals: a soft tail-thump as the nose lifts, a dry hiss
                 // off the snow when the hold hands off clean; the pop names the pay.
                 if (e.type === 'manualstart' && mine) audioController.playTone(196, 0.07, 'triangle', 0.07)
                 if (e.type === 'manual' && mine) {
                     audioController.playSweep(300, 150, 0.14, 'triangle', 0.07)
-                    if (e.pts > 0) setPop(`MANUAL ${e.secs.toFixed(1)}s +${e.pts}`, 110)
+                    if (seat0 && e.pts > 0) setPop(`MANUAL ${e.secs.toFixed(1)}s +${e.pts}`, 110)
                 }
                 if (e.type === 'finish' && mine) {
-                    if (e.place === 1) { audioController.playFanfare(); crowdRoar(0, 1.5, 0.1); crowdRoar(0, 1.8, 0.08, 0.45) }
+                    // #9022: the roar rides the finisher's own spot on the hill.
+                    const at = e.who ?? 0
+                    if (e.place === 1) { audioController.playFanfare(); crowdRoar(at, 1.5, 0.1); crowdRoar(at, 1.8, 0.08, 0.45) }
                     else {
                         // #7846 round-5: the finish-line stinger — the bed ducks
                         // under a rising three-note figure so even a non-win
@@ -654,7 +692,7 @@ const SSXGame = () => {
                         audioController.playTone(392, 0.14, 'square', 0.07)
                         audioController.playTone(494, 0.14, 'square', 0.07, 0.1)
                         audioController.playTone(587, 0.24, 'square', 0.08, 0.2)
-                        crowdRoar(0, 1.2, 0.07)
+                        crowdRoar(at, 1.2, 0.07)
                     }
                 }
                 if (e.type === 'win') { audioController.playFanfare(); crowdRoar(0, 2.2, 0.1) }
@@ -668,16 +706,16 @@ const SSXGame = () => {
                     audioController.playTone(1240, 0.09, 'square', 0.05)
                     audioController.playTone(1660, 0.12, 'square', 0.04, 0.07)
                     crowdRoar(e.who, 0.5, 0.028)
-                    setPop(`PIPE AIR · ${e.name} +${e.pts}`, 130)
+                    if (seat0) setPop(`PIPE AIR · ${e.name} +${e.pts}`, 130)
                 }
                 else if (e.type === 'land' && mine && e.pts > 0) {
                     // #8544: the banked multiplier rides the pay callout —
                     // "METHOD 540 +2400 ×3" in the tier's gold, so the payout
                     // reads as one number and the crystal reads as why.
                     const col = e.crystal > 1 ? (CRYSTAL_TIERS[e.crystal] || CRYSTAL_TIERS[2]).css : ''
-                    setPop(`${e.name} +${e.pts}${e.crystal > 1 ? ` ×${e.crystal}` : ''}`, e.pts > 800 ? 150 : 120, col)
+                    if (seat0) setPop(`${e.name} +${e.pts}${e.crystal > 1 ? ` ×${e.crystal}` : ''}`, e.pts > 800 ? 150 : 120, col)
                 }
-                if (e.type === 'crash' && mine) { pipeAirSeen = false; setPop(e.what === 'gap' ? 'CREVASS!' : 'BAIL!', e.what === 'gap' ? 110 : 90) }
+                if (e.type === 'crash' && mine) { pipeAirSeen = false; if (seat0) setPop(e.what === 'gap' ? 'CREVASS!' : 'BAIL!', e.what === 'gap' ? 110 : 90) }
                 if (e.type === 'heat') { pipeAirSeen = false; audioController.playTone(520, 0.12, 'square', 0.08) }
             }
         }
@@ -840,7 +878,22 @@ const SSXGame = () => {
                 tuck: keys.has('ArrowUp') || (tiltActive && bodyFromTilt(tiltY).tuck),
                 scrub: keys.has('ArrowDown') || (tiltActive && bodyFromTilt(tiltY).scrub),
             }
-            step(g, inp)
+            // #9022: couch 2P — P2 rides the LEFT keyboard half (W tuck, A/D
+            // steer, S scrub, F jump, G boost, H grab, B invert, Q/E flips),
+            // the same inp shape P1's right half assembles. Solo passes
+            // nothing: step's inp2 default is untouched and the CPU loop
+            // still owns riders 1..5.
+            const inp2 = g.twoP ? {
+                steer: (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0),
+                jump: keys.has('KeyF'),
+                boost: keys.has('KeyG'),
+                grab: keys.has('KeyH'),
+                invert: keys.has('KeyB'),
+                flip: keys.has('KeyQ') ? 1 : keys.has('KeyE') ? 2 : 0,
+                tuck: keys.has('KeyW'),
+                scrub: keys.has('KeyS'),
+            } : undefined
+            step(g, inp, inp2)
             sfx(g.events.splice(0))
             if (net.active) onlineTick()
             if (g.heat !== shownHeat) { shownHeat = g.heat; setCourseVisuals(); wasChute = false }
@@ -973,6 +1026,12 @@ const SSXGame = () => {
                     // #9002 scout: the career's pay — medal, XP and the book
                     // the run grew (null for a ride that banks nothing).
                     medal, xp, career: careerNext,
+                    // #9022: couch 2P — seat 2's own book rides the sheet.
+                    // Race books a place (final + per heat), freeride books
+                    // tricks/bails by seat, showoff books the seat's score.
+                    twoP: g.twoP, tricks2: g.totTricks2, crashes2: g.totCrashes2,
+                    place2: g.place2, end2: g.end2, heats2: g.heatPlaces2 || [],
+                    score2: g.riders[1]?.score ?? 0,
                 })
                 overAt = performance.now()
                 setMode('over')
@@ -1041,14 +1100,43 @@ const SSXGame = () => {
             camera.position.copy(camPos)
             if (counting) camera.lookAt(pp.x + fwdX * START_VISTA.look, pp.y - START_VISTA.drop, pp.z + fwdZ * START_VISTA.look)
             else camera.lookAt(pp.x + fwdX * 16, (p.air ? p.y : pp.y) + 1.2, pp.z + fwdZ * 16)
+            // #9022: seat 2's chase — the same goal law on rider 1's own line
+            // (no shared shake: the wobble is P1's event to feel). Solo never
+            // enters this branch, so the solo frame is byte-identical.
+            if (g.twoP) {
+                const q = g.riders[1]
+                const qp = slopePos(g.course, q.s, q.x)
+                const qfx = Math.sin(qp.th), qfz = Math.cos(qp.th)
+                let qgoal
+                if (counting) {
+                    const V = START_VISTA
+                    const pan = Math.sin(g.tick * 0.008) * V.drift
+                    qgoal = new THREE.Vector3(qp.x - Math.sin(qp.th + pan) * V.back, qp.y + V.up, qp.z - Math.cos(qp.th + pan) * V.back)
+                } else {
+                    const back = 9.5, up = 4.1 + q.v * 0.028
+                    qgoal = new THREE.Vector3(qp.x - qfx * back, (q.air ? q.y : qp.y) + up, qp.z - qfz * back)
+                }
+                camPos2.lerp(qgoal, camFresh2 ? 1 : counting ? 0.06 : 0.18)
+                camFresh2 = false
+                camera2.position.copy(camPos2)
+                if (counting) camera2.lookAt(qp.x + qfx * START_VISTA.look, qp.y - START_VISTA.drop, qp.z + qfz * START_VISTA.look)
+                else camera2.lookAt(qp.x + qfx * 16, (q.air ? q.y : qp.y) + 1.2, qp.z + qfz * 16)
+                const fov2 = counting ? START_VISTA.fov : 66 + Math.min(16, Math.max(0, (q.v - 12) * 0.55)) + (q.boost ? 8 : 0)
+                if (Math.abs(camera2.fov - fov2) > 0.05) { camera2.fov += (fov2 - camera2.fov) * 0.12; camera2.updateProjectionMatrix() }
+            }
             if (skyObj) {
-                skyObj.position.set(camPos.x, camPos.y - 60, camPos.z)
+                // #9022: the sky dome centers on the midpoint of both chases so
+                // neither half of the split sees the dome's edge.
+                const sx = g.twoP ? (camPos.x + camPos2.x) / 2 : camPos.x
+                const sy = g.twoP ? (camPos.y + camPos2.y) / 2 : camPos.y
+                const sz = g.twoP ? (camPos.z + camPos2.z) / 2 : camPos.z
+                skyObj.position.set(sx, sy - 60, sz)
                 const sunMesh = skyObj.userData.sun
                 if (sunMesh) {
                     const sd = SUN[skyObj.userData.theme] || SUN.day
                     const az = pp.th + sd.az, rad = Math.cos(sd.el) * 680
                     sunMesh.position.set(Math.sin(az) * rad, Math.sin(sd.el) * 680, Math.cos(az) * rad)
-                    sunMesh.lookAt(camPos.x, camPos.y, camPos.z)
+                    sunMesh.lookAt(sx, sy, sz)
                 }
             }
             if (sparkles) sparkles.forEach((sp, i) => {
@@ -1411,7 +1499,22 @@ const SSXGame = () => {
             // drawing-buffer half-height so aSize reads as world units exactly
             // where the old PointsMaterial size did.
             spray.pts.material.uniforms.uScale.value = renderer.domElement.height * 0.5
-            renderer.render(scene, camera)
+            // #9022: couch 2P — one scene, two viewports. Left half is P1's
+            // chase, right half P2's; the scissor keeps each half from bleeding
+            // into the other. Solo takes the plain single render (the split
+            // path never runs, so the solo frame is untouched).
+            if (g.twoP && viewW > 1) {
+                renderer.setScissorTest(true)
+                renderer.setViewport(0, 0, viewW / 2, viewH)
+                renderer.setScissor(0, 0, viewW / 2, viewH)
+                renderer.render(scene, camera)
+                renderer.setViewport(viewW / 2, 0, viewW / 2, viewH)
+                renderer.setScissor(viewW / 2, 0, viewW / 2, viewH)
+                renderer.render(scene, camera2)
+                renderer.setScissorTest(false)
+            } else {
+                renderer.render(scene, camera)
+            }
         }
 
         let lastHud = 0
@@ -1430,6 +1533,15 @@ const SSXGame = () => {
             // design's P1 until the first run tick books a live place, so the
             // rAF loop can never paint the unbooked P0/6 over it.
             if (h.rank) h.rank.textContent = rankLabel(g)
+            // #9022: couch 2P — the right half's own strip (score/rank/
+            // speed) reads rider 1's book. Gated on g.twoP so the solo
+            // frame's HUD writes never touch these nodes.
+            if (g.twoP && g.riders[1]) {
+                const q = g.riders[1]
+                if (h.score2) h.score2.textContent = String(q.score)
+                if (h.rank2) h.rank2.textContent = rankLabel(g, 1)
+                if (h.speed2) h.speed2.textContent = String(Math.round(q.v * 3.6))
+            }
             // #911: the ribbon names the tour the seed rotated to, not just
             // the mountain, so the backcountry side is out in the open.
             if (h.heat) h.heat.textContent = g.mode === 'showoff' ? `TARGET ${CFG.showoffTarget}` : g.mode === 'freeride' ? `FREERIDE · ${rotationName(g.seed)} · ${g.course.name}` : g.mode === 'warmup' ? `WARMUP · ${rotationName(g.seed)} · ${g.course.name}` : `HEAT ${g.heat + 1}/3 · ${rotationName(g.seed)} · ${g.course.name}`
@@ -1484,6 +1596,9 @@ const SSXGame = () => {
                     goStamp = -1
                     h.count.style.opacity = '0'
                 }
+                // #9022: seat 2's half gets the same countdown — mirror the
+                // paint (one writer, two banners, never a tick of drift).
+                if (h.count2) { h.count2.textContent = h.count.textContent; h.count2.style.opacity = h.count.style.opacity }
             }
             // #8002 item 5: the instructor's card fades on its own clock (4.2 s),
             // the way the pop does — no React churn per tick.
@@ -1499,10 +1614,14 @@ const SSXGame = () => {
             // #8002 item 5: the first RACE of a session opens on the warmup
             // slope — the instructor's practice descent — before heat 1. The
             // book is earned once per session; online seats keep the lobby's
-            // flow (a warmup there would desync the field's clock).
-            if (mode === 'race' && !warmupDoneRef.current && !net.active) mode = 'warmup'
+            // flow (a warmup there would desync the field's clock). #9022:
+            // couch 2P skips it too — the sim would refuse to seat two on the
+            // practice line, and two players practice in FREERIDE instead.
+            if (mode === 'race' && !warmupDoneRef.current && !net.active && !twoPRef.current) mode = 'warmup'
             // #8002 item 4: the picked rider card rides into the game.
-            g = makeGame(mode, pin != null ? pin >>> 0 : 0, riderSelRef.current)
+            // #9022: the 2P toggle rides as opts (never online — the lobby's
+            // seats are the humans there); P2's card is the sim's auto-pick.
+            g = makeGame(mode, pin != null ? pin >>> 0 : 0, riderSelRef.current, { twoP: twoPRef.current && !net.active })
             shownHeat = g.heat
             setCourseVisuals()
             keys.clear()
@@ -1577,6 +1696,16 @@ const SSXGame = () => {
             // codes carry it) — trust the key the browser resolved.
             const code = e.key === '?' ? 'Question' : e.shiftKey && e.code === 'Slash' ? 'Question' : e.code
             if (code === 'Question') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current); return }
+            // #9022: the 2P toggle chip owns Space/Enter while it is focused —
+            // the browser default (activating the button) must not also fire
+            // the game's ride hotkey, or Tab-to-chip + Space would toggle AND
+            // start the run. Scoped to the chip alone: the cards keep the
+            // screen's standing law (Space rides, focused or not), and on play
+            // the game eats those keys — the shell's chrome pills must never
+            // steal a jump.
+            const aet = e.target
+            if (aet instanceof Element && aet.closest?.('[data-toggle-2p]')
+                && (e.code === 'Space' || e.code === 'Enter')) return
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault()
             const sc = screenRef.current
             if (sc === 'attract') {
@@ -1599,6 +1728,9 @@ const SSXGame = () => {
                 if (e.code === 'Escape') { setMode('attract'); return }
                 if (e.code === 'ArrowLeft') { selIdxRef.current = (selIdxRef.current + ROSTER.length - 1) % ROSTER.length; setSelIdx(selIdxRef.current); return }
                 if (e.code === 'ArrowRight') { selIdxRef.current = (selIdxRef.current + 1) % ROSTER.length; setSelIdx(selIdxRef.current); return }
+                // #9022: T flips the couch 2P toggle — the keyboard path to the
+                // same chip the mouse clicks (fine-pointer screens only).
+                if (e.code === 'KeyT') { toggle2PRef.current?.(); return }
                 if (e.code === 'Space' || e.code === 'Enter') { confirmSelRef.current?.(); return }
                 return
             }
@@ -1648,8 +1780,13 @@ const SSXGame = () => {
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
             renderer.setSize(r.width, r.height, false)
+            viewW = r.width; viewH = r.height // #9022: the scissor split reads these
             camera.aspect = r.width / r.height
             camera.updateProjectionMatrix()
+            // #9022: seat 2's camera sees HALF the width — its aspect is the
+            // half-viewport's, or the right half draws stretched.
+            camera2.aspect = r.width / 2 / r.height
+            camera2.updateProjectionMatrix()
         }
         window.addEventListener('resize', resize)
         resize()
@@ -2064,7 +2201,9 @@ const SSXGame = () => {
         ? { cls: 'left-1/2 -translate-x-1/2', style: { top: 'calc(16rem + var(--sat, 0px))' } }
         : compact
             ? { cls: '', style: { top: 'calc(7.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' } }
-            : { cls: 'left-1/2 -translate-x-1/2 bottom-24', style: undefined }
+            // #9022: 2P pulls the meter into P1's half — the screen's center
+            // is the split line, where a centered bar is half-read by each.
+            : { cls: twoP ? 'left-1/4 -translate-x-1/2 bottom-24' : 'left-1/2 -translate-x-1/2 bottom-24', style: undefined }
 
     return (
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
@@ -2084,7 +2223,9 @@ const SSXGame = () => {
                         <div ref={setHud('mult')} className="text-sm font-bold text-orange-300" style={{ opacity: 0.35 }}>x1</div>
                     </div>
                 )}
-                <div className="absolute left-1/2 -translate-x-1/2 text-center" style={{ top: `calc(${compact ? '4.5rem' : '4.75rem'} + var(--sat, 0px))` }}>
+                {/* #9022: the shared top band rides P1's half in 2P (the split
+                    line belongs to nobody's HUD); solo keeps screen center. */}
+                <div className={`absolute -translate-x-1/2 text-center ${twoP ? 'left-1/4' : 'left-1/2'}`} style={{ top: `calc(${compact ? '4.5rem' : '4.75rem'} + var(--sat, 0px))` }}>
                     <div className={`flex items-center justify-center ${compact ? 'gap-2' : 'flex-col'}`}>
                         {compact && (
                             /* #3960 short chrome — score rides the heat strip; the
@@ -2107,7 +2248,13 @@ const SSXGame = () => {
                     <div ref={setHud('pop')} className="mt-2 text-xl font-black text-fuchsia-300 transition-opacity duration-300" style={{ opacity: 0, textShadow: '0 0 14px #f0f, 2px 2px 0 #000' }} />
                     <div ref={setHud('air')} className="mt-1 text-xs tracking-[0.35em] text-cyan-200 transition-opacity duration-150" style={{ opacity: 0 }}>A I R</div>
                 </div>
-                <div ref={setHud('count')} data-hud="count" className="absolute top-[34%] left-1/2 -translate-x-1/2 text-8xl font-black italic text-yellow-300 transition-opacity duration-100" style={{ opacity: 0, textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #b0147a' }} />
+                {/* #9022: the countdown banners each sit in their OWN half in
+                    2P — a banner on the split line is half-read by each
+                    player; solo keeps the one centered banner. */}
+                <div ref={setHud('count')} data-hud="count" className={`absolute top-[34%] -translate-x-1/2 text-8xl font-black italic text-yellow-300 transition-opacity duration-100 ${twoP ? 'left-1/4' : 'left-1/2'}`} style={{ opacity: 0, textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #b0147a' }} />
+                {twoP && (
+                    <div ref={setHud('count2')} data-hud="count2" className="absolute top-[34%] left-3/4 -translate-x-1/2 text-8xl font-black italic text-yellow-300 transition-opacity duration-100" style={{ opacity: 0, textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #b0147a' }} />
+                )}
                 {/* #8002 item 5: the instructor — the warmup's voice rides a
                     card of its own under the top band, where nothing else lives.
                     #8543: compact landscape GROWS the top band (three chips in
@@ -2130,7 +2277,10 @@ const SSXGame = () => {
                         <div ref={setHud('coachText')} className="text-[11px] tracking-widest text-cyan-50" />
                     </div>
                 </div>
-                <div data-hud="speed-col" className="absolute right-3 text-right" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
+                {/* #9022: in 2P the speed column joins P1's half (stacked under
+                    the score card) — the screen's right edge is P2's viewport,
+                    and P1's speed there reads as P2's. */}
+                <div data-hud="speed-col" className={`absolute text-right ${twoP ? 'left-3' : 'right-3'}`} style={{ top: twoP ? 'calc(10.75rem + var(--sat, 0px))' : 'calc(4.75rem + var(--sat, 0px))' }}>
                     {/* #8922: these three carried no text colour at all — they
                         inherited the page default (black), which only read because
                         /45 glass composited to mid-grey over day snow; over night
@@ -2147,6 +2297,24 @@ const SSXGame = () => {
                         </>
                     )}
                 </div>
+                {twoP && (
+                    /* #9022: couch 2P — seat 2's strip rides the top of the
+                        RIGHT half: the same /60 glass as P1's chips, one row
+                        (score · rank · speed), P2 in fuchsia so the seat is
+                        named at a glance. syncHud writes it from riders[1]. */
+                    <div data-hud="p2strip" className="absolute bg-black/60 border border-cyan-300/30 rounded px-3 py-1.5 text-cyan-50 flex items-center gap-3" style={{ top: 'calc(4.75rem + var(--sat, 0px))', left: 'calc(50% + 0.75rem)' }}>
+                        <div className="text-[10px] tracking-widest text-fuchsia-300 font-black">P2</div>
+                        <div>
+                            <div className="text-[9px] tracking-widest opacity-70">SCORE</div>
+                            <div ref={setHud('score2')} className="text-xl font-black text-yellow-200 leading-5">0</div>
+                        </div>
+                        <div ref={setHud('rank2')} className="text-sm font-bold text-cyan-100">P1/6</div>
+                        <div>
+                            <div className="text-[9px] tracking-widest opacity-70">SPEED</div>
+                            <div className="text-xl font-black leading-5"><span ref={setHud('speed2')}>0</span><span className="text-[10px]"> km/h</span></div>
+                        </div>
+                    </div>
+                )}
                 {/* #7778 touch portrait: the bottom anchor sat under the stick
                     ring and measured half-covered; the pad owns the bottom band
                     there, so the meter rides below the WATCH pill instead.
@@ -2325,13 +2493,27 @@ const SSXGame = () => {
                             )
                         })}
                     </div>
+                    {/* #9022: the couch 2P chip — one keyboard, two seats (P2
+                        rides the left half of the keys; P1 keeps the right).
+                        Fine-pointer screens only: a phone has no second
+                        driver (Jon's multiplayer law), and the select screen
+                        is offline by construction, so the chip never meets a
+                        lobby. T is the keyboard path to the same toggle. */}
+                    {FINE_POINTER && (
+                        <button type="button" data-toggle-2p="1"
+                            onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.blur() }}
+                            onClick={() => toggle2PRef.current?.()}
+                            className={`pointer-events-auto mt-1 rounded border px-3 py-1.5 text-[10px] tracking-[0.25em] transition-colors ${twoP ? 'border-fuchsia-300 bg-fuchsia-950/70 text-fuchsia-200' : 'border-cyan-300/30 bg-black/60 text-cyan-200/80 hover:border-cyan-300/60 hover:text-cyan-50'}`}>
+                            COUCH 2P · {twoP ? 'ON' : 'OFF'} · T
+                        </button>
+                    )}
                     {/* #8639: the hint quotes keys on a device that has none of
                         them — on touch it teaches the tap law instead (title
                         screen already adapts its copy the same way). */}
                     <div className="text-[9px] tracking-[0.3em] text-cyan-200/60 mt-1">
                         {TOUCH_PAD
                             ? `TAP A CARD TO RIDE · TAP ← BACK TO LEAVE${pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}`
-                            : `← → BROWSE · SPACE RIDE · ESC BACK${pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}`}
+                            : `← → BROWSE · SPACE RIDE · ESC BACK${FINE_POINTER ? ' · T 2P' : ''}${pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}`}
                     </div>
                 </div>
             )}
@@ -2356,6 +2538,19 @@ const SSXGame = () => {
                             : result.mode !== 'freeride' ? ` · best finish P${result.place}`
                                 : result.best ? ` · mountain best ${result.best.score} pts` : ''}
                     </p>
+                    {/* #9022: couch 2P — the sheet speaks BOTH seats. P2's own
+                        line mirrors the mode's law: the race ranks the seat
+                        (final place + each heat), freeride counts the seat's
+                        book, showoff quotes the seat's score vs the house. */}
+                    {result.twoP && (
+                        <p data-sheet="p2" className="text-sm text-fuchsia-200/90 mb-4">
+                            {result.mode === 'race'
+                                ? `P2: final P${result.place2 || '—'}${(result.heats2 || []).filter(Boolean).length ? ` · heats ${(result.heats2 || []).filter(Boolean).map((pl) => `P${pl}`).join(' · ')}` : ''}`
+                                : result.mode === 'freeride'
+                                    ? `P2: tricks banked ${result.tricks2} · bails ${result.crashes2} · ${result.score2} pts`
+                                    : `P2: ${result.score2} pts vs house ${CFG.showoffTarget}`}
+                        </p>
+                    )}
                     {/* #7294 scout: the freeride memory moment — the ride the
                         mountain remembers, named like the earned-rider banner. */}
                     {result.mode === 'freeride' && result.newBest && result.best && (
