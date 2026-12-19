@@ -361,9 +361,20 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // 2026-12-18): the lip tell closes that last bullet, so the shelf's SSX
     // gap list is EMPTY — every round-3 bullet has shipped and declines, and
     // the picker no longer kicks a free lane at SSX for phantom work.
+    // #7294 scout round 4 (slot d, 2026-12-19, #9002) then played the cabinet
+    // and left THREE open bullets; all three were filed the same session as
+    // owned queue work (#9022 = SSX#0 local two-player, #9023 = SSX#1 secret
+    // venues, #9024 = SSX#2 the roster's last two riders, each carrying its
+    // `gap:` id), and the round's top bullet (the career reward loop) closed
+    // as CLOSED (#9002). The pin moves with the state exactly as #8815 moved
+    // it: three OPEN filed bullets, nothing phantom, nothing unowned.
     const gaps = parseGaps(read('src/games/SSX/README.md'))
-    ok(gaps.length === 0,
-        '#8546/#8815: parseGaps(SSX) === 0 — the kicker-lips bullet closes and declines with the #8543 card, the #8544 snowflakes and the #7294 closures')
+    const plain = gaps.map((g) => g.replace(/^\*\*/, ''))
+    ok(gaps.length === 3
+        && plain[0].startsWith('No local two-player')
+        && plain[1].startsWith('No secret venues')
+        && plain[2].startsWith('The roster is six'),
+        '#8546/#8815/#9002: parseGaps(SSX) === the three filed round-4 bullets — #9022 (SSX#0), #9023 (SSX#1), #9024 (SSX#2); round-3 stays closed and the reward loop declines as CLOSED (#9002)')
 }
 {
     const md = read('src/games/Adventure/README.md')
