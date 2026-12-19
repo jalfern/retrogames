@@ -15467,3 +15467,25 @@ a line you weave rather than circle.
   the ladder law, the gate law with the lot seat/hold, the fifth grade
   binding, the lot field law, and the new lot kit law: 22 anchors, 0 bad).
   eslint clean on the touched files. Build green.
+
+## #8729 increment 5 — mid-rise blocks inside the street wall
+
+The street wall (#8320) is 44 inward-facing boxes 4.5–9.5 m tall at r
+67–69.5 — a low ribbon. From any ledge the city behind the grind still
+read as a horizon edge: the measured inc 1–4 delta lived in the top-30%
+skyline band only, and goal #7803 asks for skyline AND streetscape. Inc 5
+gives every sixth shopfront (`i % 6 === 2`, seven of the 44) an upper
+storey: 7–16 m of the same facade family as its block, cloned with its own
+repeat and tint, capped with a parapet, an AC box and — on the tall ones
+(> 12 m) — a water tank with its cap cone. The machinery is the tower
+ring's own vocabulary at street scale, so the skyline and the street read
+as one city at two heights. Static geometry like the wall — `buildCity`
+registers nothing in `stepLife`, zero sim bytes, and the fog grades the
+new massing with the horizon. The rhythm is hashed off the storefront
+index, so the wall is the same city every run.
+
+**THE PROOF.** grindcheck ALL GREEN. grindcamcheck ALL GREEN (after the
+origin/main re-merge brought #8793's `MAXV` literal fix — the branch's
+stale copy had red'd the s138 gauge pin on `11.5 < 11.5`). gcwearcheck
+ALL GREEN. Build green. Shots at 1280×720 (attract + two ridden views):
+the wall gains vertical depth, the ledge sees blocks instead of a ribbon.

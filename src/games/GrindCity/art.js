@@ -3822,6 +3822,39 @@ export function buildCity(scene) {
             pool.position.set(-s.dp / 2 - 2.5, -s.h / 2 + 0.04, 0)
             m.add(pool)
         }
+        // #8729 inc 5 — mid-rise blocks inside the street wall: the wall was a
+        // low ribbon, so from any ledge the city behind the grind still read as
+        // a horizon edge (goal #7803 wants skyline AND streetscape). Every
+        // sixth shopfront carries an upper storey — same facade family, own
+        // repeat and tint — with a parapet, an AC box and, on the tall ones, a
+        // water tank: the street closes with blocks, and the ledge sees vertical
+        // depth instead of a ribbon. Static geometry like the wall: zero sim
+        // bytes, fog grades it with the horizon.
+        if (i % 6 === 2) {
+            const uh = 7 + rnd01(i * 7 + 11) * 9
+            const utex = facades[s.style].clone()
+            utex.needsUpdate = true
+            utex.repeat.set(Math.max(1, Math.round((s.w * 0.9) / 5)), Math.max(1, Math.round(uh / 5)))
+            const utint = 0.66 + rnd01(i * 9 + 3) * 0.3
+            const utf = FACADE_TINT[s.style]
+            const umat = new THREE.MeshBasicMaterial({ map: utex, color: new THREE.Color(utint * utf[0], utint * utf[1], utint * utf[2]) })
+            const up = new THREE.Mesh(new THREE.BoxGeometry(s.dp * 0.92, uh, s.w * 0.9), umat)
+            up.position.y = s.h / 2 + uh / 2
+            m.add(up)
+            const upara = new THREE.Mesh(new THREE.BoxGeometry(s.dp * 0.97, 0.35, s.w * 0.92), roofMat)
+            upara.position.y = s.h / 2 + uh + 0.18
+            m.add(upara)
+            const uac = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 1.2), roofMat)
+            uac.position.set(-s.dp * 0.2, s.h / 2 + uh + 0.75, s.w * 0.22)
+            m.add(uac)
+            if (uh > 12) {
+                const utank = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 1.6, 8), tankMat)
+                utank.position.set(s.dp * 0.18, s.h / 2 + uh + 1.3, -s.w * 0.2)
+                const ucap = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.5, 8), tankMat)
+                ucap.position.set(s.dp * 0.18, s.h / 2 + uh + 2.35, -s.w * 0.2)
+                m.add(utank, ucap)
+            }
+        }
         g.add(m)
     })
     // ── #8320 — the verge and the margin: trees, bins, benches, hydrants ────
