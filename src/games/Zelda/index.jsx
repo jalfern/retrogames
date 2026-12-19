@@ -368,11 +368,66 @@ function drawEnemy(ctx, e, t) {
     ctx.fillStyle = '#000'; ctx.fillRect(x + 4, y + 6, 2, 2); ctx.fillRect(x + 9, y + 6, 2, 2)
 }
 
+// #8839 item 6: ground pickups stop being flat slabs. Each one is a pixel map
+// with a dark outline in its own hue (the NES idiom: every sprite carries one
+// dedicated shade color), two-tone shading and a glint — the heart is nubs over
+// a shaded body, the rupee a cut diamond matching the HUD gem (static, the
+// era's rupees did not blink), the container a beveled gold frame around a
+// heart window with one slow sparkle. Original maps, code-generated; the
+// outlines come from a 4-neighbour pass over the body silhouettes.
+const HEART_ITEM = [
+    '..OO.OO...',
+    '.OXXOXXOO.',
+    'OXHHXXXXXO',
+    'OXXXXXXXXO',
+    '.OXXXXXXO.',
+    '..ORRRRO..',
+    '...ORRO...',
+    '....OO....',
+]
+const GEM_ITEM = [
+    '....O....',
+    '...OGO...',
+    '..OWGGO..',
+    '.OLLGGDO.',
+    'OLLGGGDDO',
+    '.OGGGDDO.',
+    '..OGGDO..',
+    '...ODO...',
+    '....O....',
+]
+const CONTAINER_ITEM = [
+    '.OOOOOOOOOOOO.',
+    'OWGGGGGGGGSSO',
+    'OGGGGGGGGGSSO',
+    'OGGIIIIIIISSO',
+    'OGG.XX.XX.SSO',
+    'OGGXHHXXXXSSO',
+    'OGGXXXXXXXXSSO',
+    'OGG.XXXXXX.SSO',
+    'OGG..RRRR..SSO',
+    'OGG...RR...SSO',
+    'OGGIIIIIIISSO',
+    'OSSSSSSSSSSSSO',
+    'OSSSSSSSSSSSSO',
+    '.OOOOOOOOOOOO.',
+]
+const ITEM_PAL = {
+    heart: { O: '#500000', X: '#f80000', R: '#a00000', H: '#f8b8b8' },
+    rupee: { O: '#004000', G: '#00d800', L: '#78f878', D: '#007800', W: '#f8f8f8' },
+    container: { O: '#402000', G: '#f8d800', S: '#a85000', I: '#000000', X: '#f80000', R: '#a00000', H: '#f8b8b8' },
+}
+function drawMap(ctx, map, x, y, pal) {
+    for (let r = 0; r < map.length; r++) for (let c = 0; c < map[r].length; c++) {
+        const col = pal[map[r][c]]
+        if (col) { ctx.fillStyle = col; ctx.fillRect(x + c, y + r, 1, 1) }
+    }
+}
 function drawItem(ctx, it, t) {
-    const x = Math.round(it.x + 3); const y = Math.round(it.y + 4)
-    if (it.kind === 'heart') { const b = (t >> 3) % 2; ctx.fillStyle = '#f80000' + ''; ctx.fillRect(x, y + b * 0, 10, 7); ctx.fillRect(x + 1, y - 2, 3, 3); ctx.fillRect(x + 6, y - 2, 3, 3); ctx.fillStyle = '#f8a8a8'; ctx.fillRect(x + 1, y + 1, 2, 2) }
-    else if (it.kind === 'rupee') { ctx.fillStyle = (t >> 4) % 2 ? '#00d800' : '#00a800'; ctx.fillRect(x + 2, y - 3, 6, 13); ctx.fillRect(x, y, 10, 7) }
-    else if (it.kind === 'container') { ctx.fillStyle = '#f8d800'; ctx.fillRect(x - 2, y - 4, 14, 14); ctx.fillStyle = '#a85000'; ctx.fillRect(x + 1, y + 2, 8, 4); ctx.fillStyle = '#f85800'; ctx.fillRect(x + 5, y - 1, 2, 2) }
+    const x = Math.round(it.x); const y = Math.round(it.y)
+    if (it.kind === 'heart') drawMap(ctx, HEART_ITEM, x + 3, y + 3, ITEM_PAL.heart)
+    else if (it.kind === 'rupee') drawMap(ctx, GEM_ITEM, x + 3, y + 3, ITEM_PAL.rupee)
+    else if (it.kind === 'container') drawMap(ctx, CONTAINER_ITEM, x + 1, y, { ...ITEM_PAL.container, W: (t >> 5) % 2 ? '#f8f8f8' : '#f8d800' })
 }
 
 function drawShot(ctx, q) {
