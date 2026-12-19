@@ -3788,12 +3788,13 @@ filed #8560 and built + shipped in this PR; bullet 2 is the work list.
    gives the shoulder mass its second tone from behind — #4129's two-tone
    intent on the side the camera actually sees. Before/after chase-cam crops
    in the PR; tidalcheck + scoped lint + build green.
-2. **The storm-bay control hints are illegible over storm foam.** The bottom
-   hint block ("SPRINT — HOLD BOOST / AIR — BRAKE FLIP · BRAKE+GAS HANDSTAND")
-   is cyan type with no backing, and in STORM BAY the foreground is white
-   foam: the hints wash out to nothing exactly where a new player reads them
-   (SUNNY BAY is fine). A backing plate or a stage-aware ink fixes it.
-   Readability, not mechanics.
+2. ~~**The storm-bay control hints are illegible over storm foam.**~~
+   RESOLVED 2026-12-19 (#8775 item 1): the #8564 b1 plate (bg-black/50 +
+   cyan border, the chip idiom) is on the legend and re-verified legible in
+   three STORM BAY frames at 1280×720×1 — start-line calm, planing with the
+   roost trailing, and a squall-foam moment with the crest band mid-frame.
+   The bullet's "cyan type with no backing" described the pre-#8564 build;
+   no further fix needed. Readability, not mechanics.
 
 Ruled out by play, not filed: a naive bearing driver's 95 s "stuck hull" was
 the driver's own inverted steer (the input boundary flips the sign once — the
