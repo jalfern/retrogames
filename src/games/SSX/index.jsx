@@ -19,6 +19,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS, push, rankLabel, ROSTER } from './sim.js'
 import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor } from './progress.js'
 import { decide } from './planner.js'
+import { RiderPortrait } from './portraits.jsx'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { seatIds, encodeState, decodeState, applyGhost, computeStandings, pruneGhosts } from './net.js'
 import { slopePos, terrainY, DS, HEATS, rotationName, expressAt, sceneryPlan, gladeDefs } from './course.js'
@@ -2298,8 +2299,16 @@ const SSXGame = () => {
                                 onPointerDown={(e) => { e.stopPropagation(); selIdxRef.current = i; setSelIdx(i); if (locked) refuseRef.current?.(); else confirmSelRef.current?.() }}
                                 className={`pointer-events-auto flex flex-col w-full sm:w-24 rounded border px-2 py-1.5 text-left transition-colors ${locked ? 'bg-black/60 border-cyan-300/15 opacity-55' : i === selIdx ? 'bg-cyan-950/80 border-yellow-300' : 'bg-black/60 border-cyan-300/30'}`}
                                 style={{ boxShadow: !locked && i === selIdx ? '0 0 12px rgba(253,224,71,0.35)' : undefined }}>
-                                <div className="flex items-center gap-1.5">
-                                    <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: `#${RIDER_COLORS[i].toString(16).padStart(6, '0')}` }} />
+                                {/* #9034 fix #1 — the likeness: a code-drawn bust
+                                    per seat in the seat's own colour, so the pick
+                                    reads at a glance. The original's select wore a
+                                    face per seat; eight colour dots failed the
+                                    sameness test (docs/shots/ssx/roster8-select.png). */}
+                                <div className="rounded-sm border border-white/10 bg-black/50 flex items-center justify-center py-0.5"
+                                    style={i === selIdx && !locked ? { borderColor: 'rgba(253,224,71,0.45)' } : undefined}>
+                                    <RiderPortrait seat={i} color={RIDER_COLORS[i]} selected={i === selIdx && !locked} height={34} />
+                                </div>
+                                <div className="flex items-center gap-1.5 mt-1">
                                     <span className={`text-[11px] font-bold tracking-wider ${i === selIdx ? 'text-yellow-200' : 'text-cyan-100'}`}>{r.name}</span>
                                 </div>
                                 <div className="text-[8px] tracking-[0.18em] text-cyan-200/60 mt-0.5">{r.klass}</div>
