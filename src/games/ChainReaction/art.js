@@ -25,9 +25,12 @@ export const RAMPS = [
 export function makeFx() {
     return {
         t: 0,
-        stars: Array.from({ length: 34 }, () => ({
+        // the cabinet night carries jelly bubbles in the well hues, not stars —
+        // the frame belongs to this game's own palette (#8997 sameness test)
+        stars: Array.from({ length: 34 }, (_, k) => ({
             x: Math.random() * 320, y: Math.random() * 256,
             s: 0.08 + Math.random() * 0.25, a: 0.1 + Math.random() * 0.25,
+            r: 0.8 + Math.random() * 1.2, i: k % 4,
         })),
         parts: [],
         callout: null,       // { text, t, col }
@@ -199,13 +202,17 @@ function dot(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); 
 export function paintWorld(ctx, s, fx) {
     ctx.save()
     if (fx.shake > 0) ctx.translate(((fx.shake * 7919) % 5) - 2, ((fx.shake * 104729) % 5) - 2)
-    // the cabinet night — a deep indigo gradient with drifting specks
+    // the cabinet night — a deep indigo gradient with jelly bubbles rising
+    // through it in the four well hues (#8997: the frame wears this game's palette)
     const g = ctx.createLinearGradient(0, 0, 0, 256)
     g.addColorStop(0, '#120e26'); g.addColorStop(1, '#1d1436')
     ctx.fillStyle = g
     ctx.fillRect(-6, -6, 332, 268)
-    ctx.fillStyle = '#8f9ad8'
-    for (const st of fx.stars) { ctx.globalAlpha = st.a; ctx.fillRect(Math.round(st.x), Math.round(st.y), 1, 1) }
+    for (const st of fx.stars) {
+        ctx.globalAlpha = st.a * 0.55
+        ctx.fillStyle = RAMPS[1 + st.i][0]
+        ctx.beginPath(); ctx.arc(Math.round(st.x) + 1, Math.round(st.y) + 1, st.r, 0, Math.PI * 2); ctx.fill()
+    }
     ctx.globalAlpha = 1
 
     paintWell(ctx, s, fx, 'p', P_X)
@@ -299,8 +306,28 @@ function paintWell(ctx, s, fx, side, x0) {
     ctx.strokeStyle = ko ? '#4a3a52' : '#4a4478'
     ctx.lineWidth = 2
     ctx.strokeRect(x0 - 2, BOARD_Y - 2, BOARD_W + 4, BOARD_H + 4)
+    // the vat's body (#8997): coil-spring feet under the floor plate — the rise
+    // law's fiction made physical — glass highlights on the walls, a lit top rim
+    // and a rivet at every corner. Draw-only; the sim never sees it.
+    ctx.strokeStyle = '#37325e'
+    ctx.lineWidth = 1
+    for (const sx of [x0 + 14, x0 + BOARD_W - 22]) {
+        for (let k = 0; k < 3; k++) {
+            const yy = BOARD_Y + BOARD_H + 4 + k * 3
+            ctx.beginPath(); ctx.moveTo(sx, yy); ctx.lineTo(sx + 8, yy + 1.5); ctx.stroke()
+        }
+        ctx.fillStyle = '#37325e'
+        ctx.fillRect(sx - 2, BOARD_Y + BOARD_H + 12, 12, 2)
+    }
+    ctx.strokeStyle = 'rgba(190,200,255,0.10)'
+    ctx.beginPath(); ctx.moveTo(x0 - 1.5, BOARD_Y + 4); ctx.lineTo(x0 - 1.5, BOARD_Y + BOARD_H - 4); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(x0 + BOARD_W + 1.5, BOARD_Y + 4); ctx.lineTo(x0 + BOARD_W + 1.5, BOARD_Y + BOARD_H - 4); ctx.stroke()
+    ctx.strokeStyle = ko ? '#4a3a52' : '#6f6a99'
+    ctx.beginPath(); ctx.moveTo(x0 - 2, BOARD_Y - 2); ctx.lineTo(x0 + BOARD_W + 2, BOARD_Y - 2); ctx.stroke()
+    ctx.fillStyle = ko ? '#4a3a52' : '#6f6a99'
+    for (const [rx, ry] of [[x0 - 2, BOARD_Y - 2], [x0 + BOARD_W + 2, BOARD_Y - 2], [x0 - 2, BOARD_Y + BOARD_H + 2], [x0 + BOARD_W + 2, BOARD_Y + BOARD_H + 2]]) ctx.fillRect(rx - 1, ry - 1, 3, 3)
     // the grid — faint lines, a faint well glow at the bottom
-    ctx.strokeStyle = 'rgba(160,160,220,0.07)'
+    ctx.strokeStyle = 'rgba(160,160,220,0.11)'
     ctx.lineWidth = 1
     for (let c = 1; c < COLS; c++) { ctx.beginPath(); ctx.moveTo(x0 + c * CELL, BOARD_Y); ctx.lineTo(x0 + c * CELL, BOARD_Y + BOARD_H); ctx.stroke() }
     for (let r = 1; r < ROWS; r++) { ctx.beginPath(); ctx.moveTo(x0, BOARD_Y + r * CELL); ctx.lineTo(x0 + BOARD_W, BOARD_Y + r * CELL); ctx.stroke() }
