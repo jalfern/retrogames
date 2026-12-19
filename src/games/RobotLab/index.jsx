@@ -346,7 +346,9 @@ export default function RobotLab() {
         scene.environmentIntensity = 0.4
         // #6641: fog pushed out so the backdrop wall (~3 m) reads hazy-but-present
         // while the bench (1.3–2 m) stays crisp; the far floor still fades.
-        scene.fog = new THREE.Fog(0x10151f, 2.6, 6.0)
+        // #8817 gap #3: one step lighter — the wall faces away from the key,
+        // so off-strip it fell to near-black and the arm lost its backdrop.
+        scene.fog = new THREE.Fog(0x161d2b, 2.6, 6.0)
         const cam = new THREE.PerspectiveCamera(46, W() / H(), 0.05, 12)
         const CAM_BASE = [0.12, 1.52, 1.18]
         cam.position.set(...CAM_BASE)
@@ -356,9 +358,22 @@ export default function RobotLab() {
         key.castShadow = !LITE
         scene.add(key)
         scene.add(new THREE.HemisphereLight(0x9db4d8, 0x1c2333, 1.1))
-        const rim = new THREE.PointLight(0x35e0c8, 6, 3)
-        rim.position.set(-0.9, 1.6, -0.6)
+        // #8817 gap #3: the rim sat 0.9 m off the set at distance 3, so its
+        // teal never landed. It now hugs the arm's left flank at bench height
+        // and actually grazes the links and the cabinet's right face.
+        const rim = new THREE.PointLight(0x35e0c8, 11, 4.5)
+        rim.position.set(-0.72, 1.32, -0.72)
         scene.add(rim)
+        // #8817 gap #3: the work pool. A cool task spot over the bench's work
+        // zone gives the frame a value hierarchy — machinery brightest, bench
+        // mid, backdrop dark — where the warm key alone left the wood the most
+        // detailed thing on screen. Cone falloff only, no shadow map: the key
+        // light already carries shadows, and CI stays cheap.
+        const pool = new THREE.SpotLight(0xd9ecff, 11, 6, 0.62, 0.55, 1.6)
+        pool.position.set(0.28, 2.05, 0.52)
+        pool.target.position.set(0, 0.88, -0.14)
+        scene.add(pool)
+        scene.add(pool.target)
 
         const wcam = new THREE.PerspectiveCamera(58, 4 / 3, 0.02, 4)
 
@@ -422,7 +437,9 @@ export default function RobotLab() {
         const strip = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.045, 0.02), new THREE.MeshStandardMaterial({ color: 0x0a0f18, emissive: 0x2fd8c0, emissiveIntensity: 1.5, roughness: 0.4 }))
         strip.position.set(0, 1.32, -1.775)
         scene.add(strip)
-        const stripGlow = new THREE.PointLight(0x2fd8c0, 1.1, 2.6) // the strip casts on the bench back edge
+        // #8817 gap #3: the strip is the wall's only diegetic source — a wider,
+        // stronger wash so the backdrop reads as a room, not a black void.
+        const stripGlow = new THREE.PointLight(0x2fd8c0, 2.0, 3.6) // the strip casts on the bench back edge
         stripGlow.position.set(0, 1.3, -1.55)
         scene.add(stripGlow)
         const benchTop = box(1.8, 0.05, 1.1, mat.wood, 0, 0.875, -0.15)
@@ -580,6 +597,40 @@ export default function RobotLab() {
             }
             pGeo.attributes.position.needsUpdate = true
             pGeo.attributes.color.needsUpdate = true
+        }
+
+        // #8817 gap #3: ambient motes — the MODERN bar asks for particles on
+        // the set itself, not only on impacts. A second tiny Points cloud of
+        // slow-drifting dust hanging in the work pool's air; wraps at the top
+        // of its volume, never touches the sim.
+        const M_MAX = 40
+        const mPos = new Float32Array(M_MAX * 3)
+        const mGeo = new THREE.BufferGeometry()
+        mGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3))
+        const motes = new THREE.Points(mGeo, new THREE.PointsMaterial({
+            size: 0.011, color: 0x9fc4d8, transparent: true, opacity: 0.4,
+            depthWrite: false, blending: THREE.AdditiveBlending,
+        }))
+        motes.frustumCulled = false
+        scene.add(motes)
+        const moteSeed = []
+        for (let i = 0; i < M_MAX; i++) {
+            moteSeed.push({
+                x: -0.9 + Math.random() * 1.8, y: 0.95 + Math.random() * 0.85,
+                z: -0.9 + Math.random() * 1.3, vy: 0.00002 + Math.random() * 0.00002,
+                ph: Math.random() * Math.PI * 2,
+            })
+        }
+        const stepMotes = (t) => {
+            for (let i = 0; i < M_MAX; i++) {
+                const m = moteSeed[i]
+                m.y += m.vy * FIXED_DT
+                if (m.y > 1.85) m.y = 0.95
+                mPos[i * 3] = m.x + Math.sin(t * 0.0004 + m.ph) * 0.03
+                mPos[i * 3 + 1] = m.y
+                mPos[i * 3 + 2] = m.z + Math.cos(t * 0.0003 + m.ph) * 0.02
+            }
+            mGeo.attributes.position.needsUpdate = true
         }
 
         const sync = () => {
@@ -913,6 +964,7 @@ export default function RobotLab() {
             }
             sync()
             stepParts()
+            stepMotes(now)
             if (drawerHit.t > 0) drawerHit.t = Math.max(0, drawerHit.t - dt / 1000)
             if (impactLight.intensity > 0.02) impactLight.intensity *= 0.78
             else impactLight.intensity = 0
