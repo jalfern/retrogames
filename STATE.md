@@ -1,50 +1,68 @@
-# STATE — lane a (M3 Studio 1), 2026-12-18/19 session
+# STATE — lane b (M3 Studio 2), 2026-12-18/19 session
 
-**Shipped: COMET DRIFT HD scout (cup x3 path) — the flag's GO! stops
-smearing the standings. PR #8870, merged `f31232c`. Recorded
-2026-12-19T05:35Z, hat lifted.**
+**Shipped: GRIND CITY slide family — tailslide, bluntslide,
+noseslide (squad slice #8801). PR #8884, merged `05cc8d2`. Recorded
+2026-12-19T06:0xZ, hat lifted.**
 
 ## What shipped
 
-- **SCOUT COMET DRIFT HD** (idle-kick, #7294 rotation, slot a): the COMET
-  CUP x3 path — fresh ground (yesterday's slot-e scout covered
-  attract/selector/organic leg/autopilot/phone legs). Desktop 840×420 on
-  real keys (C arms, tap starts, certified autopilot legs): leg 1 cupbreak
-  with live standings, LINK x2! rival pop, grid/countdown/pause/cup-pill
-  correct. Phone 390×844 touch (first-ever phone cup coverage): badge tap
-  arms, all three legs + all three panels walked on real touch, cupfinal
-  standings healthy, dismiss keeps the badge armed (GP law). One
-  player-visible bullet.
-- **The gap:** the final crossing RE-ARMS `lapStart` (sim.js crossing law),
-  so the 40-tick race-start GO! window opens at the flag — over the
-  cupbreak/cupfinal/end panels. The old gate only excluded attract, so the
-  52 px callout smeared the first standings a player reads for 0.66 s; the
-  single-race end table leaked the same way.
-- **The fix:** the callout is the race screen's own — `goDrawn = goWanted &&
-  screen === 'race'` — with a per-run `goOff` latch recording any off-race
-  frame that wanted it (attract excepted), reset at all four per-run reset
-  points. Probe `__cometHDTest.go()`. Gates: cupcheck reads `go()` on the
-  break (`off: true` non-vacuous, `drawn: false` clean — the latch outlives
-  the window, no race into it); hdcheck source-pins the gate, the latch and
-  the probe, and the #8047/#8059 exact-string pins follow the gate line
-  (incl. the attracthud mutant's AHLINE/AHUTIL pair). Proven live before
-  wiring: main smears the panel (shot 12), the branch is clean on cupbreak
-  + end (`goproof`), phone reads `off: true` on all three panels; cupcheck
-  18/18, hdcheck 591/0, eslint + scoutcheck clean.
+- **The slide family** (forge slot b, claimed #8801 off the empty
+  ladder): the board slide's reach variants, shipped the #8096 bar
+  way. The direction at the BITE (inside the Boardslide band,
+  `ang >= 18`) names the trick: UP Bluntslide, LEFT Tailslide, RIGHT
+  Noseslide, bare Boardslide. The `ang < 18` `'50-50'` band keeps
+  precedence — measured: an along-axis drop with left held still says
+  50-50 (band checked before the fork; the frozen word never moved).
+- **Pay ladder**: Tailslide 110, Noseslide 120, Bluntslide 130 — above
+  Boardslide 100, below Big Air 150. Paid ONCE at the bite
+  (`addTrick` inside `tryLatch`, the `trick:<name>:<pts>` event fires
+  on the latch tick); the 150-tick ride-out re-pays nothing (measured
+  `pays === 1` on all four drives).
+- **Physics never read the name**: all four drives latch
+  byte-identical (tick 23, vt 4.7711, travel +1, side −1). `stateOf`
+  carries `grinding` as a boolean and never the word — the frozen
+  streams' sample hashes are name-blind, no re-recording; grindcheck's
+  replay legs re-prove it end to end.
+- **Art**: `SLIDE_POSES` (art.js, next to GRIND_LEAN) swings the deck's
+  raw yaw onto the steel at the bite (Tailslide 0.5, Noseslide −0.5,
+  Bluntslide 0.78), lean/tuck ride the wind targets; Boardslide and
+  50-50 have no entry and keep the frozen pose byte-exact. `poseKeyOf`
+  grows the slide name so the pose channel is per-name. Shout regex
+  (index.jsx) grown to the eight names.
+- **grindcheck**: five new #8801 laws (bite names the slide; pay ladder
+  pays once at the bite, no re-pay at exit; wire carries no latch word;
+  50-50 band precedence; contact pose law — each slide snaps deck yaw
+  to its own table value on a fresh rig) + the `slidepose` art mutant
+  (prove-red: caught, 1 red — the contact law itself) + moved pins
+  re-anchored (#8096 detour law text, slice-26 window, slice-124
+  LATCH_FAMILY, slice-140 `tryLatch(s, input)` pair). Full run ALL
+  GREEN (1516 lines). Gates: lint:mario/fps/ai clean (0 errors), build
+  green, eslint clean on all four files.
+
+## Evidence (lane b scratch, `$FORGE_SCRATCH`)
+
+- Same-pose canvas pair before/after on the `rail` run:
+  `before-tail.png` (shout, generic parallel pose) vs `after-tail.png`
+  (shout, deck yaw rotated, tail on steel; zoom crops show it at pixel
+  level); `before-board.png`/`after-board.png` control — byte-identical
+  physics (heading 0.675, speed 4.77, y 0.74, side −1), only the pose
+  moved, and for Boardslide it did not.
+- Word/pay record (`probe-slidelatch.mjs`): bare/L/R/U all latchAt 23,
+  vt 4.7711, travel +1, side −1, pays 1, wire nameless ×4.
 
 ## Open questions / gated work
 
-- **#8853 critic pair-leg fix:** gated on Jon's #8855 answer (AWAITING,
-  deadline 2026-12-21T04:03Z, default = option B). PR #8747 (GRIND CITY)
-  stays blocked until then; option A's abs cross-check measured against the
-  553f1a1 fire would pass next review.
+- None from this lane. #8801's parent item (#7803 item 2) stays open
+  per the slice law — the family shipped, the parent does not close on
+  its own.
+- Lane a's #8853/#8855 gate is their lane's business, not this one.
 
 ## Board state at wrap
 
-- Ladder: empty at session start; idle-kick answered SCOUT COMET DRIFT HD.
-- Scout log: CometDriftHD recorded (cup x3 path, found 1, shipped same
-  session). Nothing new filed; the phone walk left no open gap (the open
-  phone broken-frame bullet at README ~line 545 stands, known too-big).
-- Ruled out by play, not filed: the leg-2 driver TIMEOUT on the desktop
-  scout was a driver artifact (blind KeyY desyncs the autopilot seat; the
-  sanctioned cupcheck waits for race phase before seating and passes).
+- Ladder rungs 1–5 empty at session start → claimed #8801 (squad
+  slice, slot b). Shipped same session; nothing queued.
+- #8855 (lane b AWAITING jonq) — never waited on it, per law.
+- Depth recorded: lane b, work #8801, peak 82063, compactions 8.
+- No harness changes beyond grindcheck (game laws + one art mutant);
+  no STATE/docs-only churn — the commit touches game code and its
+  check, so the Vercel build runs as it should.
