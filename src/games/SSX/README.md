@@ -785,12 +785,13 @@ shipped the same session:
   on both, and the pop/`land`-coach pair fires on the same sim tick, so with
   the card under the band the two can never share pixels. ssxcheck's #8543
   pin rewritten to the measured law (571/571).
-- **OPEN: the watch-exit path leaves the attract chips over the live HUD.**
-  After the attract WATCH run the frame shows the attract chips (1 RACE /
-  2 SHOWOFF / 3 FREERIDE / WATCH) over the play HUD's pop and hint line —
-  the screen-mode gate and the HUD's opacity gate are out of sync on that
-  path (shot-verified frame; the mechanism is the suspected owner, not a
-  proven one). A build lane's next rung: one owner for the gate.
+- **OPEN (#9170, filed for a build lane): the watch-exit path leaves the
+  attract chips over the live HUD.** After the attract WATCH run the frame
+  shows the attract chips (1 RACE / 2 SHOWOFF / 3 FREERIDE / WATCH) over the
+  play HUD's pop and hint line — the screen-mode gate and the HUD's opacity
+  gate are out of sync on that path (shot-verified frame; the mechanism is
+  the suspected owner, not a proven one). A build lane's next rung: one owner
+  for the gate.
 
 ### Scout (forge slot d, 2026-12-19) — played: attract (live scene, the
 1 RACE / 2 SHOWOFF / 3 FREERIDE chips), the character select (six cards, the
