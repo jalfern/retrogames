@@ -355,18 +355,15 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // the open bullets are the ONLY gaps the picker sees for SSX. #8543
     // shipped (PR #8585): its instructor-card bullet closes and declines.
     // #8544 shipped (PR #8597): the snowflake-multiplier bullet closes and
-    // declines. #7294 scout round 3 (slot a, 2026-12-18): its two closures
-    // (freeride sheet time + memory, the attract-reset throw) decline and its
-    // one open bullet (kicker lips at chase distance) is the shelf's single
-    // SSX gap — the list is no longer empty, it is exactly one.
+    // declines. #7294 scout round 3 (slot a, 2026-12-18) left two closures
+    // (freeride sheet time + memory, the attract-reset throw) and one open
+    // bullet (kicker lips at chase distance); #8815 shipped (forge slot a,
+    // 2026-12-18): the lip tell closes that last bullet, so the shelf's SSX
+    // gap list is EMPTY — every round-3 bullet has shipped and declines, and
+    // the picker no longer kicks a free lane at SSX for phantom work.
     const gaps = parseGaps(read('src/games/SSX/README.md'))
-    ok(gaps.length === 1
-        && /kicker lips are hard to spot at chase distance/i.test(gaps[0])
-        && !gaps.some((g) => /snowflake multipliers/.test(g))
-        && !gaps.some((g) => /instructor card covers the course banner/.test(g))
-        && !gaps.some((g) => /freeride end sheet had no run time/.test(g))
-        && !gaps.some((g) => /attract screen threw every frame/.test(g)),
-        '#8546: parseGaps(SSX) === the one open round-3 bullet (kicker lips) — the #8543 card, the #8544 snowflakes and the #7294 closures all decline')
+    ok(gaps.length === 0,
+        '#8546/#8815: parseGaps(SSX) === 0 — the kicker-lips bullet closes and declines with the #8543 card, the #8544 snowflakes and the #7294 closures')
 }
 {
     const md = read('src/games/Adventure/README.md')
