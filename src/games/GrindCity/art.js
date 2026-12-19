@@ -2378,7 +2378,7 @@ export const posePop = () => POP
 function poseKeyOf(s) {
     if (s.phase === 'tumble') return 'tumble'
     if (s.stall) return 'stall'
-    if (s.grind) return 'grind' + (s.grind.grab ? ':g' : '')
+    if (s.grind) return 'grind' + (SLIDE_POSES[s.grind.name] ? ':' + s.grind.name : '') + (s.grind.grab ? ':g' : '')
     if (s.air) {
         const a = s.airTrick
         if (!a) return 'air'
@@ -2392,6 +2392,19 @@ function poseKeyOf(s) {
 // (rotation.x; side·LEAN drops the deck edge toward the rail). Exported so
 // grindcheck pins them instead of re-typifying the literals.
 export const GRIND_LEAN = 0.1, STALL_LEAN = 0.12
+
+// #8801 — THE SLIDE FAMILY'S CONTACT POSES (squad slice — the deck rotates
+// perpendicular at the bite and the contact end names the trick): yaw is the
+// deck's RAW rotation.y channel (the name is set at the bite and constant
+// while the board slides, exactly like deckFlip), lean/tuck ride the wind
+// targets so the body loads over the contact. Tail and nose MIRROR; the blunt
+// plants deepest and folds lowest. No entry = the frozen pose: Boardslide and
+// 50-50 write yaw 0 and byte-exact old channels (pinned by grindcheck).
+export const SLIDE_POSES = {
+    Tailslide: { yaw: 0.5, lean: -0.1, tuck: 0.1 },
+    Noseslide: { yaw: -0.5, lean: 0.12, tuck: 0.1 },
+    Bluntslide: { yaw: 0.78, lean: -0.06, tuck: 0.2 },
+}
 
 // #3941 slice 115 — CARVE LEAN. Steering was the only verb in the game with
 // no pose: the sim charges turn-drag (CARVE, slice 33) and the spray pool
@@ -2681,7 +2694,7 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     // sq = landing squash depth (#3941 slice 8, landSquash law): the extra
     // crouch the impact stamps, decaying back to cruise in ~300 ms.
     const crouch = (s.stall ? 0.16 : s.manual ? 0.08 : 0.12) + sq
-    let deckTilt = 0, deckRoll = 0, deckFlip = 0, armOut = 0.35
+    let deckTilt = 0, deckRoll = 0, deckFlip = 0, armOut = 0.35, deckYaw = 0
     // slice 10 (#3964 finding 6) pose-library knobs: lean = torso arch, tuck =
     // knee lift, twist = spin look-over progress (−1..1), hug = flip arm fold,
     // swing = pitch of the reaching arm, hands = reach bitmask (1 lead, 2 trail).
@@ -2745,6 +2758,17 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
         // resumed state or ghost lines: byte-exact old pose, no lean.
         const gside = s.grind.side || 0
         deckTilt = gside * GRIND_LEAN
+        // #8801 — THE SLIDE WEARS ITS CONTACT: the family the state carries
+        // swings the deck's contact end onto the steel and loads the body over
+        // it, so the pose on the rig says the same trick the callout speaks.
+        // Raw yaw (constant while the board slides) + wind-blended body load;
+        // Boardslide / 50-50 carry no entry and keep the frozen pose exact.
+        const sp = SLIDE_POSES[s.grind.name] || null
+        if (sp) {
+            deckYaw = sp.yaw
+            lean += sp.lean
+            tuck += sp.tuck
+        }
         // #3941 slice 149 — THE BOARD TELLS THE TILT: the grind finally wears
         // the stall's balance grammar (#3289) — the whole body leans INTO the
         // side the meter is running toward, written on g.rotation.z exactly like
@@ -2869,7 +2893,7 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     // np null (every flat flip, every save, the ground) writes nothing: the
     // byte-exact pre-5037 pose. Dead-zero at the catch — it lands flat.
     if (np) deck.rotation.z += np.pitch
-    deck.rotation.y = deckFlip
+    deck.rotation.y = deckFlip + deckYaw
     // #3941 slice 118 — THE SLAM TAKES THE BOARD OFF: while a full tumble
     // runs, the deck flies ahead of the rider, turns over twice, clatters
     // onto its own ground (parkHeight at the board's position — the never-
