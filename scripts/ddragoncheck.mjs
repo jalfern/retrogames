@@ -46,7 +46,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, TIP, continueRun, makeTable, WEAPON_HASH, bedFor, CLOSERS, loopSpeedMul } from '../src/games/DoubleDragon/sim.js'
+import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, TIP, TIP_TOUCH, continueRun, makeTable, WEAPON_HASH, bedFor, CLOSERS, loopSpeedMul } from '../src/games/DoubleDragon/sim.js'
 import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT, drawBilly, WEAPON_LABEL, WEAPON_INK } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
@@ -2360,6 +2360,26 @@ console.log('p2 pad seat (#2860)')
     r.check('#2874 the movie never spends the strip — it waits for the street',
         gm.tipT === CFG.tipHold, `tipT=${gm.tipT}`)
 
+    // #8862 scout — the touch strip names a walk surface the glass DRAWS. The
+    // phone legs read the chip "PAD · D-PAD" under a "STICK WALKS" strip: the
+    // stick is not among the pad types this game declares, so the old verb
+    // taught a thumb to hunt a control that never appears on the glass. The
+    // law is two pins: the declaration may only offer types that draw a d-pad
+    // as the walk surface, and the strip's verb must name that surface.
+    const gamesSrc = readFileSync(new URL('../src/config/games.js', import.meta.url), 'utf8')
+    const ddBlock = gamesSrc.slice(gamesSrc.indexOf("path: '/double-dragon'"))
+    const supTypes = ((ddBlock.match(/supports: \[([^\]]*)\]/) || [])[1] || '')
+        .split(',').map((s) => s.trim().replace(/'/g, '')).filter(Boolean)
+    // padTypes: 'dpad' draws the cross, 'full' the d-pad + stick inboard —
+    // both walk on the d-pad. 'stick'/'pointer'/'tilt' walk on other surfaces;
+    // a declaration that ever offers one makes the verb a lie, and this pin
+    // goes red so the strip is rewritten with it.
+    const DPAD_WALKERS = ['dpad', 'full']
+    r.check('#8862 every pad type the game declares walks on the d-pad — the strip\'s verb stays true',
+        supTypes.length > 0 && supTypes.every((t) => DPAD_WALKERS.includes(t)), `supports=${supTypes.join(',') || 'none'}`)
+    r.check('#8862 the touch strip names that surface — D-PAD, not a stick the glass never draws',
+        TIP_TOUCH.startsWith('D-PAD WALKS') && ['JUMP', 'KICK', 'PUNCH'].every((w) => TIP_TOUCH.includes(w)), TIP_TOUCH)
+
     // The knockdown beat: a life costs a VISIBLE fall, then the old remount.
     const gk = makeGame(7, { coop: true })
     gk.billy.inv = 0
@@ -3651,6 +3671,14 @@ if (MUTANT) {
                     ? 'HARM NAMED: a fresh run shows no key strip at all — PRESS ANY KEY and hope is how a first-timer dies confused (#2874 item 3)'
                     : null
             },
+        },
+        {
+            name: 'tip-blind',
+            anchor: "export const TIP_TOUCH = 'D-PAD WALKS  JUMP  KICK  PUNCH'",
+            plant: "export const TIP_TOUCH = 'STICK WALKS  JUMP  KICK  PUNCH' /* MUTANT(tip-blind): the strip names a stick the glass never draws */",
+            harm: async (mod) => (mod.TIP_TOUCH.startsWith('D-PAD WALKS')
+                ? null
+                : 'HARM NAMED: the first-timer strip teaches STICK WALKS while every pad this game declares walks on the d-pad — a thumb hunts a stick that never appears on the glass (#8862)'),
         },
         {
             name: 'depth-blind',
