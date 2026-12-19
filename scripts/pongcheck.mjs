@@ -907,9 +907,19 @@ if (process.argv.includes('--mutant')) {
             `typeof gs.range === 'number'`,
             `gs.range !== undefined`],
         // #3576 honest-wrap anchor — the clamp-to-99 lie must die here.
+        // The anchor carries drawBlockScore's signature line on purpose: the
+        // wrap expression lives in TWO functions and replace() hits the FIRST
+        // (scoreWidth, line ~46), where a clamp is unobservable — wrap and
+        // clamp always agree on the digit count, so the width formula never
+        // moves. The drawing function is the only place the lie can show, and
+        // the old bare-line anchor pinned the harmless copy (the mutant
+        // survived every run since #3576; found by the #9014 scout round's
+        // mutant tally, 34/35).
         ['the honest wrap clamps to 99 (score 123 lies)', N,
-            `const s = String(((Math.round(n) % 100) + 100) % 100)`,
-            `const s = String(Math.min(99, Math.max(0, Math.round(n))))`],
+            `export function drawBlockScore(ctx, cx, y, n, h, color) {
+    const s = String(((Math.round(n) % 100) + 100) % 100)`,
+            `export function drawBlockScore(ctx, cx, y, n, h, color) {
+    const s = String(Math.min(99, Math.max(0, Math.round(n))))`],
         // #9014 tunnel law — gutting either swept fallback brings the
         // band-skip wound back; the tunnel section must redden.
         ['the left swept fallback is removed (aligned paddles phase the return again)', S,
