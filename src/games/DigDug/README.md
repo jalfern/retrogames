@@ -1,5 +1,26 @@
 # DIG DUG (`/dig-dug`)
 
+## Look page (ART.md Rule 1, #9118)
+
+- **Remember seeing:** a digger carving glowing cave tunnels through four
+  bands of night-lit strata, harpooning round masked/snouted enemies that
+  wobble-walk away from the pump.
+- **Technique:** flat shapes at the original's 288x224, no smoothing — balls,
+  plates and 1px strokes, not sprite sheets.
+- **Palette and light:** night, because the dig is the story: a starfield over
+  indigo sky (`#06061a→#241e4c`) with a pixel moon; the earth carries the game
+  in four warm strata under a grass horizon; cave walls stay near-black
+  (`#171126`) so carved tunnels read as light in the mass.
+- **One thing that gets real care:** the dirt itself — hash-grained speckles,
+  strata seams and filleted tunnel walls so every dug cell continues the
+  earth's grain instead of tiling a wallpaper.
+- **Not this:** BOULDER DASH's uniform brown pit and LODE RUNNER's brick
+  vaults — both are single-material mazes; DIG DUG's identity is the layered
+  strata and the night above them.
+- **Ours:** the digger is a blue-suited pump jockey with a steel harpoon and
+  a white dome; the Pooka is a masked orange ball, the Fygar a crested green
+  snout-ball. Our own cast, the classic is only the bar for feel.
+
 The 1982 Namco pump: dig tunnels, harpoon and inflate the Pookas until they
 pop, drop the boulders, and catch the last one running. Every rule lives in
 `sim.js` — a pure `(state, input)` step with zero DOM and zero `Math.random`
