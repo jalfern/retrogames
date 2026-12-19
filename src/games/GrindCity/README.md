@@ -16092,6 +16092,35 @@ twelve anchors in buildCity's kit language, seated through `groundHeightAt`:
   through the north-west quadrant; after wears the furniture walk, the verge,
   the mouth planters and the west touch at rider scale.
 
+## THE PLAZA WEARS ITS MID-GROUND (#9042 — the look axis: the band the lane faces, lane mini)
+
+#8948 dressed the line's WEST band — the furniture walk north of the last leg.
+The recorded line run's other half was still bare: over legs 5-6 the chase
+camera faces the plaza's travel side, and two-thirds of that frame was
+undressed apron out to the transition band and the skyline, where every frozen
+sheet (environment-and-people, the college line) carries the street's furniture
+along the ride so the direction of travel always has something at its edge.
+
+- **THE BAND.** `PLAZA_BAND_KIT` (ambience.js, pure data — explicit anchors,
+  zero randomness): ten anchors on the plaza's flat in the travel-side pocket
+  the camera faces — two planted planters, two benches open to the lane, a
+  three-post bollard line, one lamp, two signs — set ahead and beside the
+  line's legs and carrying east to the mouth planters #8948 seated. Two
+  standers join it (a watcher, a phone thumb) so the band reads lived-in.
+  Draw-only: the sim never sees it, RUN_V stays 12, hashState byte-identical.
+- **THE KIT.** Shelf first: the benches ride `bench_city`, the lamp
+  `lamp_post`, the signs `signpost` (scenery dir) through the street's own
+  loader. The bollards stay code-drawn — the street shelf carries no bollard;
+  named here, never silent (#8955's law).
+- **THE LAW.** grindcheck's #9042 row: #8948's own clearance predicates
+  (inside the plaza, flat concrete, clear of every feature band AND of the
+  recorded win line's legs) extended with the band's pocket (x -17..2,
+  z -26..-14) and its east reach (an anchor past x -2). Prove-red: move one
+  anchor into a leg box and the row reddens; restore.
+- **THE PROOF.** grindcheck ALL GREEN on the extended law; the canvas pair-leg
+  on run `line` (recorder, game cam): the forward view before is bare apron,
+  after wears the band at rider scale.
+
 ## #8351 gap 2 — the north wall wears its base: crates against the face, a light line at the foot
 
 The fifth frozen clip (environment-and-people at chase distance) scored the
