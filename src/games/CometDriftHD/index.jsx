@@ -2431,6 +2431,8 @@ export default function CometDriftHD() {
                     const m = (h.face && ms[h.face.materialIndex]) || ms[0]
                     return {
                         chain: chain.reverse().join('/'),
+                        name: h.object.name || h.object.type,
+                        ph: h.object.userData.ph ? (h.object.userData.phId || 'ph') : null,
                         mat: m ? `${m.type} #${m.color ? m.color.getHexString() : '--'} op${m.opacity ?? 1}${m.transparent ? ' T' : ''}` : null,
                         at: [h.point.x.toFixed(1), h.point.y.toFixed(1), h.point.z.toFixed(1)],
                         dist: Math.round(h.distance),
@@ -2456,7 +2458,7 @@ export default function CometDriftHD() {
                     o.getWorldPosition(v)
                     const world = v.clone()
                     v.project(camera)
-                    const rec = { hex, op: m.opacity ?? 1, world: [Math.round(world.x * 10) / 10, Math.round(world.y * 10) / 10, Math.round(world.z * 10) / 10], ndc: [Math.round(v.x * 100) / 100, Math.round(v.y * 100) / 100], vis: v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 }
+                    const rec = { hex, op: m.opacity ?? 1, name: o.name || o.type, ph: o.userData.ph ? (o.userData.phId || 'ph') : null, world: [Math.round(world.x * 10) / 10, Math.round(world.y * 10) / 10, Math.round(world.z * 10) / 10], ndc: [Math.round(v.x * 100) / 100, Math.round(v.y * 100) / 100], vis: v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 }
                     if (o.geometry && !o.geometry.boundingBox) o.geometry.computeBoundingBox()
                     if (o.geometry && o.geometry.boundingBox) {
                         const s = o.geometry.boundingBox
