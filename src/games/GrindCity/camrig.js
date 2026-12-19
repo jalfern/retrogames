@@ -58,13 +58,26 @@
 //      witness; the padded keep-off can be grazed by at most its own slack at
 //      the CAM_MIN_D strip edge — a wide prop nearer than CAM_MIN_D to the
 //      skater, where the rig's own minimum distance outranks the margin).
+//   L8 THE BAND IS SOLID (#9054) — the street wall's face was surrounds
+//      geometry in NO refusal set, so a ride that steers into the band (the
+//      line's own direction of travel) left the chase camera INSIDE the
+//      dressing cluster: shopfront face eating the frame, a road lamp
+//      bisecting it, the skater a sliver behind the wall's edge. The band's
+//      face (ambience.js BAND_COLLIDERS — shopfront slabs + the road lamps
+//      and curb kit standing on it) is read by the sight-line walk exactly
+//      the way L4 reads rails and L7 reads props: a face on the line stops
+//      the camera before it, eased by the L5 pin like every other block; the
+//      settled body never sits inside the face (grindcamcheck's band-hug
+//      witness). Placement-only by design, like L7 — clamp() and the landing
+//      ring stay rail-exclusive; ground law, rail keep-off and the prop fence
+//      are untouched.
 // Pure module: Node + browser, zero randomness. Its one dependency is the
 // truth: park.js (the ridden surface) and sim.js's G (the parabola land()
 // rides). camPose() is the SOLE pose source — index.jsx renders it,
 // grindcamcheck proves it; a second copy of the math would prove nothing.
 
 import { parkHeight, RAILS } from './park.js'
-import { PROP_COLLIDERS } from './ambience.js' // #9001 L7 — the kit placements ARE the colliders (single source: painted == dodged)
+import { PROP_COLLIDERS, BAND_COLLIDERS } from './ambience.js' // #9001 L7 — the kit placements ARE the colliders (single source: painted == dodged); #9054 L8 — the street wall's face
 import { G } from './sim.js'
 
 export const CAM_MARGIN = 0.9      // m of clear air placement keeps above any surface
@@ -153,6 +166,40 @@ export function propClearance(x, y, z) {
     return best
 }
 
+/** L8 (#9054): signed clearance of a camera position from the street band's
+ *  face — ≥0 ⇔ the body is out of ALL of it (BAND_COLLIDERS: shopfront slabs
+ *  in their own oriented frame + the road-lamp / curb-kit columns standing on
+ *  the face, each padded by CAM_WALL_SLACK, ambience.js). The walk reads it
+ *  the way L4 reads railProximity and L7 reads propClearance: a face on the
+ *  sight line blocks. Slabs measure the oriented-box penetration (negative
+ *  inside, the box's own depth), columns the cylinder like L7. */
+export function bandClearance(x, y, z) {
+    let best = Infinity
+    for (const c of BAND_COLLIDERS) {
+        let m
+        if (c.slab) {
+            const ca = Math.cos(c.rot), sa = Math.sin(c.rot)
+            const dx = x - c.x, dz = z - c.z
+            const u = dx * ca + dz * sa            // radial: the wall's own depth axis
+            const v = -dx * sa + dz * ca           // tangential: the facade's width axis
+            const du = Math.abs(u) - c.hx, dv = Math.abs(v) - c.hz
+            if (y < c.y0 || y > c.y1) {
+                const d2 = Math.hypot(Math.max(du, 0), Math.max(dv, 0))
+                m = Math.hypot(d2, y < c.y0 ? c.y0 - y : y - c.y1)
+            } else if (du <= 0 && dv <= 0) {
+                m = -Math.min(-du, -dv)            // inside: the shallowest axis penetration
+            } else {
+                m = Math.hypot(Math.max(du, 0), Math.max(dv, 0))
+            }
+        } else {
+            const ay = y < c.y0 ? c.y0 : y > c.y1 ? c.y1 : y
+            m = Math.hypot(x - c.x, y - ay, z - c.z) - c.r
+        }
+        if (m < best) best = m
+    }
+    return best
+}
+
 /** L5/FOV: how hard the rig is pinning its line (0 = free, 1 = at CAM_MIN_D).
  *  The lens widens by FOV_PIN × this — single-sourced so the render and the
  *  proof read the same number. */
@@ -229,9 +276,13 @@ export function makeCamRig() {
                 // L4: a rail on the sight line is as hard as the ground it crosses.
                 // L7 (#9001): and so is a dressing prop — the post that hid the
                 // skater mid-roll is a block the walk stops before, like a rail.
+                // L8 (#9054): and so is the street band's face — the shopfront
+                // wall, the road lamps and the curb kit on it are what a band-hug
+                // ride put between lens and skater; the walk stops before them.
                 const clear = (t) => sk.y + uy * t + 1e-9 >= groundAt(t) + CAM_MARGIN
                     && railProximity(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t).d >= CAM_RAIL_R
                     && propClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0
+                    && bandClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0
                 blocked = !clear(d)
                 if (blocked) {
                     // Slide closer: coarse walk from the skater outward to the
