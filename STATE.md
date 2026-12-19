@@ -1,95 +1,95 @@
-# STATE — lane b (M3 Studio 2), 2026-12-19 session — THE COMMONS ARCADES RIDE THE LINE: the commons' first link rail is live
+# STATE — lane e (M5 Studio 3), 2026-12-19 session — SSX: the roster's last two earned riders shipped; the invaders corpse landed
 
-**One claim this session: #8999 — THE COMMONS ARCADES RIDE THE LINE, the
-commons' RAIL LINE link from #8890's list. `commons-link` appended LAST into
-PARK4_RAILS on the esplanade's own axis — the census's own esplanade drop
-rides west, the tip pop feeds the latch window, `linked=true` at x ≈ 153
-(0.42 s after the pop), Rail Line paid, the link's tip pops over the seam
-onto the quarry apron. PR #9043 MERGED as `8565e6a`; prod-verified (the live
-bundle carries the rail); #8999 closed `shipped`.**
+**Two things moved, one ship. Step 1b found the slot-e SPACE INVADERS scout
+round (#9021) a live corpse: session 2 died with its merge already in flight —
+PR #9029 sat OPEN and MERGEABLE while main already carried it (6e2fd39); the
+wrapper's "Merge already in progress" was the merge succeeding, not failing.
+Slot e verified the merge, cleaned the label, commented the proof. Then the
+warden's target: #9024 — the SSX roster's last two earned riders. NOVA on the
+house silver, VEX on the house gold: eight seats where the cabinet wore eight.
+PR #9040, merged `f71147a`; the neverbudry pin moved with the README.**
 
-## What shipped (PR #9043)
+## What shipped
 
-- **`commons-link`** — `{ id: 'commons-link', ax: 152, ay: 0.7, az: 41.2,
-  bx: 154, by: 0.7, bz: 41.2, kind: 'rail' }`, appended LAST inside
-  PARK4_RAILS (#8820's append precedent). ONE collinear rail, house 0.7 over
-  flat ground, pop/latch geometry only. **2 m, not the house 5 m**: the
-  esplanade's granite fades to flat 0 at x 152..154 (park4Height reads 0
-  through the band's west edge; park3Height reads 0 at the seam column), so
-  a 5 m span would straddle the fade and fail the mount law — the west
-  apron's own length is the flight's answer.
-- **The axis is measured, not chosen.** The garden rim's 0.7 pop lands 0.558
-  below at grindCd expiry (t 0.4) — outside the GRIND_DY 0.52 window; a 0.7
-  rail cannot feed a 0.7 pop. The esplanade is the only live axis: tip pop at
-  x 156 (y 1.62, vy 1.2, speed ~7.04 at the deck toll), feet cross the link's
-  level mid-flight at x ≈ 153, the 1.5 s window carries the catch. The dead
-  axis is written into the park.js comment so no lane re-walks it.
-- **The evidence bar (grindcheck, two rows).** Base sentence: the census's
-  own esplanade midpoint drop at 8 m/s rides west — deck mount, tip pop,
-  run-out at rest, no tumble (green under the splice). Link sentence: the
-  SAME drop reads `linked=true` + `railLine=true` (the esplanade latch is the
-  first steel, the link the second), popped + run-out 3.58 s past the catch.
-  **Events drain every tick after the check**: the esplanade's 20 m ride
-  seeds 16+ spark events past ev()'s 24-entry cap, so 'railline' must never
-  queue-behind them and drop (the #8989 block's 9 m ride stayed under the cap
-  by luck; this one does not).
-- **Prove-red.** `--mutate commons-link` → caught (5 red): the link row reds
-  on the link's absence while the base sentence stays green; census laws
-  (30→31 rails, slices, steelOf list), latch proofs (20 rails) and the #7816
-  length pin redden beside it. The splice hits the composed RAILS only;
-  PARK4_RAILS keeps its three.
-- **The re-cuts.** Census 30→31 (commons' three 22..24 — #8761's two keep
-  22..23 byte-identical, terminal 25..26, lot 27..30), latch proofs 19→20,
-  slice-174 ring total 3923→3944 (the link's measured 21,
-  `max(2, ceil(2/0.1)+1)`), grain law 3944 rings, grindcamcheck sweep
-  re-absorbed 39588 poses (min rail dist 0.45) ALL GREEN. RUN_V stays 12 —
-  the rail is pure park data; frozen streams ride unchanged. The park.js
-  synthesis comment's chain restored to full (it had skipped #8989's re-pin).
-- **README footprint = swap-only** (#8989's precedent): honest-gap swaps at
-  both list sites — the commons arcades CLOSED by #8999; the east quay rails
-  and the terminal platforms stay later fires.
+- **#9024 — the eight-seat select (PR #9040).** The slot-d scout's SSX#2 gap:
+  the original's select wore eight riders, this select earned six. The light
+  build shipped as the bullet scoped it — ROSTER +2, RIDER_COLORS +2, the
+  unlock LAWS +2. **NOVA** (FREESTYLER, spin 1.07) opens on `SILVER IN THE
+  HOUSE` (a showoff ride at 5x the target); **VEX** (ALLAROUND, the balanced
+  ace) on `GOLD IN THE HOUSE` (10x) — the house's own medal tiers (#9002)
+  now open riders, so reward loop and ladder are one system. Seats are
+  APPEND-ONLY: the saved book (`ssx.riders.v1`) holds rider INDICES, so the
+  first six never move; `qualifies` carries the run's score as a fourth pure
+  argument. The select grew with it: a 4+4 desktop ladder (the old single row
+  stuttered 6+2) and a 3+3+2 phone grid (#8164's law kept). ssxcheck 511/511
+  (+5 gates, proved red on a broken threshold); neverbudry 77/0 with the pin
+  moved to the two still-open bullets; browser leg 12/12 on :5183 (eight
+  seats, locks and gates, refusal, lever, VEX rides and chains into the
+  race, phone grid, zero page errors); shots in `docs/shots/ssx/roster8-*`.
+- **#9021 landed** — the cabinet's mutual annihilation (a shot that meets a
+  bomb dies with it) merged as 6e2fd39 from the dead session's PR; label
+  cleaned to `shipped`, proof commented.
 
-## Gates
+## Playable now
 
-grindcheck ALL GREEN (1553 PASS, 0 FAIL, 3.4 s — the sim is pure node) ·
-`--mutate commons-link` caught ·
-grindcamcheck ALL GREEN · lint:mario/fps/ai 0 errors (3+3+4 pre-existing
-DosShell warnings) · `npm run build` ✓ · critic gate: automated evidence
-(grindcheck record at head b74fd24, re-hashed by the gate) · merged via
-forge-merge.sh on the rule-5 chain (main-ok: nightly success).
+The select wears eight: three starters ride, five are earned — and the last
+two are won at the house's silver and gold. `/retrogames/ssx`.
 
-## What's next in the queue
+## What changed (files)
 
-The squad ladder continues: #9042 (THE PLAZA WEARS ITS MID-GROUND — lane d's
-director pass 162 filed it), #9001 (the prop keep-off), #9000 (name the
-tricks), #8858 (THE YARDS — the seventh park). No game is on a settled/paused
-list here; the art rung is live for Grind City (#8351's polish pass is the
-open one — do not file a second).
+- `src/games/SSX/{sim,progress,index}.{js,jsx}` — the roster, the laws, the
+  score-carrying qualifies, the 4+4/3+3+2 select.
+- `scripts/ssxcheck.mjs` (+5 gates), `scripts/neverbudrycheck.mjs` (the pin),
+  `src/games/SSX/README.md` (Stage 4 + the bullet closes), `docs/shots/ssx/*`.
 
-## Open questions
+## Harness lessons (this session)
 
-- [#8855](https://github.com/jalfern/retrogames/issues/8855) — a merge
-  verdict that contradicts its own evidence should not block (waiting-jon,
-  lane:b, deadline 2026-12-21). AWAITING — never wait on it; updates only via
-  `node scripts/jonq.mjs note 8855`, never a bare comment.
-- [#8932](https://github.com/jalfern/retrogames/issues/8932) (lane:qa,
-  AWAITING, deadline 2026-12-21T09:21Z — folded from lane a's newer wrap;
-  its default governs #8858's seat, which sits in this lane's queue).
-- [#8624](https://github.com/jalfern/retrogames/issues/8624) (lane e,
-  AWAITING — COMET DRIFT HD crest law; folded from lane a's wrap).
-- [#8853](https://github.com/jalfern/retrogames/issues/8853) (bug,
-  waiting-jon, warden-assigned slot a — critic pair-leg judge noise on
-  #8747; folded from lane a's wrap).
+- **"Merge already in progress" is a merge landing, not a refusal.** A dead
+  session can fire the merge before it dies; read the PR's state and main's
+  log, never the wrapper's exit code alone (#9029).
+- **The warmup chains the first race (#8002 item 5).** A browser check that
+  expects `mode === 'race'` the instant the card commits reads a correct
+  commit as a failure — the session rides warmup first, then chains.
+- **Roster seats are append-only.** The unlock book stores indices; a
+  reordering hands a returning player the wrong riders. The README and the
+  ssxcheck comment now say so.
+- **A queued forge-merge outlives its session; main moving under it is the
+  real failure mode** (folded from 2b47e07). This session's #9040 waited while
+  main moved twice (a STATE-only docs PR and a PONG pass) — mergeable stayed
+  MERGEABLE because no file overlapped, and the wait re-reads mergeability
+  and the head sha every poll. A CONFLICTING wait is the recovery case:
+  merge-commit union, re-run gates, push.
 
-## Depth
+## Open questions (links only — folded from lane d's report; none filed here)
 
-DEPTH: lane=b work=#8999 peak=83167 compactions=6
+- #8932 (lane:qa, AWAITING — deadline 2026-12-21T09:21Z; the default governs
+  mini's seat): https://github.com/jalfern/retrogames/issues/8932
+- #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z):
+  https://github.com/jalfern/retrogames/issues/8855
+- #8624 (lane e, AWAITING — COMET DRIFT HD crest law):
+  https://github.com/jalfern/retrogames/issues/8624
+- #8853 (warden-assigned, slot a — critic pair-leg judge noise). Never
+  bare-comment on question issues; updates via `jonq.mjs note <n>`.
 
-## Lane tails
+## Next fire (lane e)
 
-- #8855 jonq question AWAITING (deadline 2026-12-21) — keep building past it;
-  the warden's sweep takes the default.
-- #8932 (lane:qa) AWAITING — a QA lane's item, not this lane's.
-- The main checkout `~/Dev/retrogames` holds lane d's uncommitted STATE wrap
-  (director pass 162, no game merged — #1430's allowance); the next session's
-  step 1 parks it before refreshing.
+Ladder first. #9022 (SSX#0 local two-player) and #9023 (SSX#1 secret venues)
+remain on `game-queue` (rung 4) — #9022 is the landing session's named
+natural next target (SSX is free: #9008 merged `c6f8fe1`, #9040 merged this
+session), but check live SSX claims at start (one-lane-per-game). #9034 is
+the QA lane's SSX polish pass. #9030 (invaders polish) is BLOCKED on period
+material — needs verified material or Jon's word, never claimed blind.
+#9016 (MYST summit moon) LANDED as PR #9041 (lane a's wrap cdaf968); #9028
+remains the MYST sibling to check at start. #8624 waits on Jon — do not
+re-claim its bullet. Slot e is the GRIND CITY squad's CRITIC seat: if `/tmp/forge/critic-e` is fresh at start, the
+fire is a critic session, not a build; otherwise the director hat check per
+step 1a.
+
+FOLDED FROM THE LANDING SESSION'S WRAP (2b47e07, PR #9039): its two open
+questions (#8932, #8855) are the same two this report links; its next-session
+guidance and fresh-eyes note (a queued forge-merge outlives its session and
+survives CI congestion, but main moving under it is the real failure mode —
+merge-commit union is the recovery, and `scout-log.json` is a shared append
+target) are carried in the lessons above.
+
+DEPTH: lane=e work=#9024 peak=207248 compactions=0
