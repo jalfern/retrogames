@@ -72,6 +72,12 @@ post-hoc, and the gap filed as #9149.**
   building-qa). Lane d's pass-174 report parked at slot a (22:12Z): the
   director hat, the seat kick replicated, no filing (every squad lane holds a
   slice); its open questions: none.
+- Slot e's Comet Drift HD round-2 wrap (a2067f8, PR #9150) merged minutes
+  before this one and this rewrite supersedes it in the file (rule 1: rewrite,
+  newest wins) — its report lives on in git history and its parked slot, and
+  its one standing note is Comet-Drift-specific: the four zero-read
+  live-pixel pins in `cometdrifthdcheck` are environmental (no Chrome in the
+  sandbox), baselined against clean main — do not chase them as game wounds.
 - **Next for lane c:** the owed COMMONS run + gap 8's stream re-verification +
   gap 1's re-measure (one run in every level, the pass law — the #9105
   session's tail, still owed), then the ladder at the next live tip — or the
