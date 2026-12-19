@@ -1,7 +1,7 @@
 // grindbaseline-streams — #7780 (SQUADS 2/5): the baseline runs' pad
 // streams, recorded ONCE and frozen as text. Provenance: each stream is the
 // game's own driving brain at seed 7, stepped headless in Node against the
-// shipped sim.js (planner bot makeBot(v) + botPad for v0/v4/v5/v10/v12, the
+// shipped sim.js (planner bot makeBot(v) + botPad for v0/v4/v5/v10/v12/v13, the
 // search bot makeSearchBot + searchPad for v3), one 6-bit char per tick
 // (bit 1=left 2=right 4=up 8=down 16=a 32=b, base64 alphabet). The replays
 // are open-loop: the same text feeds the same sim on any commit, so a run is
@@ -87,4 +87,26 @@ export const STREAMS = {
   //       what makes this line clean. Open-loop: the same text feeds the same sim.
   v0h: 'iAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAABAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAABhgggggwQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQAAAAAAAAAAABBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCiiiiiigggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgggggggggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAggggggggggggggggggggggwCCCCCCCCCCCCSSSSSSSyyyyyySCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAggggggggggggigggggggggggghhhhhhggggggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 1038
   carry: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSAAAAAAAAAAAAAAAAA', // len 408
+  // coping = #8921 THE COPING STREAM (v13 = makeBot(13), seed 7, frozen
+  //       headless against the shipped sim, 420 ticks): the DARE hunt's own
+  //       approach (v12's byte — settle north-ish off the spawn, push to
+  //       speed), the deck-gate press @11 (a + right ONE tick — the sweep's
+  //       arc carries the board back onto the coping's line), UP injected
+  //       @13-34 through the mount air so the bite fork reads angle + UP and
+  //       pays SMITH @34 (trick:Smith:135, vt 5.251, travel -1 — the latch
+  //       geometry is byte-identical to the bare sweep's Boardslide @34, the
+  //       wire is the only difference), then the ride leg steers WITH the
+  //       seeded drift: the washout @67 (bail — the DARE loud-band hold would
+  //       simmer to the rail's west end and tip the board into the plaza; the
+  //       drift-assisted washout lands the flat crest, x 1.64), the 132-tick
+  //       tumble, the resume @199 at (1.64, 3.10, -29.50), and WP_DARE's
+  //       closed plaza circuit rides the board out from 240 (the same tour
+  //       v12's ride-out proved never freezes — 6.5 m/s moving through the
+  //       last tick). The mark window (markFrom 34) seats the latch on frame
+  //       0 and the ride on frame 1 (64 — still on the steel; the washout is
+  //       67). The slice's second verb — CROOKED — is the honest gap: every
+  //       cross-lip chain measures >= 400 ticks against the 330-tick window
+  //       and the same-lip re-press's mechanisms each carry a measured or
+  //       code-derived blocker (PR #8921's table; #8351 owns the second round).
+  coping: 'hBBBBAAAAAASAEEEEEEEEEEEEEEEEEEEEEEABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 420
 }

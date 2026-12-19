@@ -15907,10 +15907,23 @@ about the ride changes — the name is authorship, the physics never reads it.
   9000→10000 — its own precedent stack (the margins moved ahead of the
   new comment block; the laws they pin never moved). Law 123's extraction
   and count grew 8→9 with the family.
-- **HONEST GAPS.** The coping STREAM is not here yet — the slice names
-  `rail` as its axis run until then; the transfer precedent (#8842) is
-  the path when the stream comes. The verbs ride every coping in the
-  city (the nine polished lips included) — no rail is privileged.
+- **THE STREAM.** #8921 shipped it: `coping` — the frozen v13 recording
+  (grindbaseline RUNS + grindbaseline-streams, seed 7, 420 ticks). The DARE
+  hunt's own approach and deck-gate press, with UP on the wire through the
+  mount air, pays SMITH @34 on the deck-edge lip — the latch geometry
+  byte-identical to the bare sweep's Boardslide, the wire the only
+  difference. The drift-steered washout @67 ends the ride on the flat crest
+  (the DARE loud-band hold would simmer to the rail's west end and tip the
+  board into the plaza); the 132-tick tumble and WP_DARE's plaza circuit
+  carry the tail. The verbs ride every coping in the city (the nine
+  polished lips included) — no rail is privileged.
+- **HONEST GAPS.** CROOKED — the slice's second verb — is not in the
+  stream: every cross-lip chain measures ≥ 400 ticks against the 330-tick
+  mark window, and the same-lip re-press's mechanisms (right/left sweep,
+  plain pop, the two-pop dance, the stall pop, the grind hop) each carry a
+  measured or code-derived blocker — the PR's table has the numbers. #8351
+  owns GRIND CITY's second round; the stream's plaza-tour tail is where
+  the second bite lands when the geometry is found.
 
 ## THE PARKS WEAR THEIR KIT (#8930 — the look axis: the parks' code-drawn furniture rides the shelf, lane c)
 

@@ -121,6 +121,22 @@ const RUNS = [
     // span when the baseline re-records (the east legs' law); ?stage=11 seats
     // the rung on the harness reset (index.jsx).
     { id: 'lot', feature: "THE LOT — the ladder's fifth park, the city's work ground", seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 11 },
+    // #8921 — THE COPING STREAM: the lip verb paid on the wire. v13 is
+    // makeBot(13) at seed 7, frozen (scripts/lib/grindbaseline-streams.mjs):
+    // the DARE hunt's own approach and deck-gate press (@11, a + right one
+    // tick — the sweep), UP injected through the mount air (@13-34) so the
+    // bite fork reads angle + UP and pays SMITH @34 (trick:Smith:135, vt
+    // 5.251, travel -1 — the latch geometry byte-identical to the bare
+    // sweep's Boardslide @34, the wire the only difference), the drift-
+    // steered washout @67 (the flat crest, not the plaza), the 132-tick
+    // tumble, the resume @199, and WP_DARE's plaza circuit out the tail. The
+    // mark window seats the latch on frame 0 (34) and the ride on frame 1
+    // (64 — still on the steel; the washout is 67). CROOKED — the slice's
+    // second verb — is the honest gap: every cross-lip chain measures >= 400
+    // ticks against the 330-tick window and the same-lip re-press's six
+    // mechanisms each carry a measured or code-derived blocker (the PR's
+    // table; #8351 owns GRIND CITY's second round).
+    { id: 'coping', feature: 'the coping verbs — Smith on the lip (the stream\'s first verb)', seed: 7, stream: 'coping', ticks: 420, markFrom: 34 },
 ]
 
 const runMarks = (run) => Array.from({ length: 12 }, (_, i) => run.markFrom + i * 30)
