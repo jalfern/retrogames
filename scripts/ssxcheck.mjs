@@ -2247,5 +2247,110 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         /inline-block bg-black\/[6-9][0-9](?![0-9])[^"]*text-cyan-100">TRICK METER · FULL ARMS OVER/.test(src))
 }
 
+// ---- 10. #9022 couch 2P: two humans, one keyboard, honest books --------------
+{
+    // boots: the toggle seats exactly two humans and nobody else
+    const g2 = makeGame('race', 0, 0, { twoP: true })
+    ok('#9022 twoP seats exactly two humans', g2.twoP === true && g2.riders.filter((r) => r.isP).length === 2)
+    ok('#9022 seat 0 is YOU, seat 1 is P2 — never two YOUs', g2.riders[0].name === 'YOU' && g2.riders[1].name === 'P2')
+    ok("#9022 P2 rides the next roster card after P1's pick", g2.riders[1].stats === ROSTER[1].stats && g2.riders[0].stats === ROSTER[0].stats)
+    ok('#9022 both human seats start on the grid (gridBack 2)', g2.riders[0].s === -14 && g2.riders[1].s === -14)
+    ok('#9022 the CPUs keep the field law', g2.riders.slice(2).every((r) => !r.isP))
+    ok('#9022 warmup stays solo — the toggle cannot seat two on the practice line',
+        makeGame('warmup', 0, 0, { twoP: true }).twoP === false)
+    ok('#9022 solo default is untouched', makeGame('race').twoP === false && makeGame('race').riders.filter((r) => r.isP).length === 1)
+    ok('#9022 the 2P books exist as parallel columns',
+        g2.totTricks2 === 0 && g2.totCrashes2 === 0 && Array.isArray(g2.heatPlaces2) && g2.place2 === 0 && g2.end2 === null)
+
+    // the heat-end law: P1's line waits on P2's
+    const race = makeGame('race', 0, 0, { twoP: true })
+    run(race, 181)
+    const finS = race.course.finish * DS
+    race.riders[0].s = finS + 1
+    step(race, {}, {})
+    ok('#9022 P1 alone at the line does NOT open the ride-out', race.phase === 'run' && race.riders[0].finished && !race.riders[1].finished)
+    ok("#9022 P1's finish books the P1 column only", race.heatPlaces[0] >= 1 && !race.heatPlaces2[0])
+    race.riders[1].s = finS + 1
+    step(race, {}, {})
+    ok('#9022 when BOTH seats cross, the heat ends for the whole field', race.phase === 'heatEnd' && race.riders[1].finished)
+    ok("#9022 P2's finish books the P2 column", race.heatPlaces2[0] >= 1 && race.heatTimes2[0] > 0)
+    // solo flips on the first human line — byte-identical law
+    const solo = makeGame('race')
+    run(solo, 181)
+    solo.riders[0].s = solo.course.finish * DS + 1
+    step(solo, {})
+    ok('#9022 solo still flips the phase on the first line', solo.phase === 'heatEnd')
+
+    // both seats ride a full tournament under the CPU brain
+    const ap2 = (g, maxT = 400000) => {
+        let t = 0
+        while (!g.end && t < maxT) {
+            const riding = g.phase === 'run'
+            step(g, riding ? decide(g, g.riders[0]) : {}, riding ? decide(g, g.riders[1]) : {})
+            t++
+        }
+        return g
+    }
+    const full = ap2(makeGame('race', 0, 0, { twoP: true }))
+    ok('#9022 the 2P tournament runs to its end', full.end === 'win' || full.end === 'lose')
+    ok('#9022 both seats finish all three heats', full.heatPlaces.length === 3 && full.heatPlaces2.length === 3)
+    ok("#9022 both seats' trick books bank", full.totTricks > 0 && full.totTricks2 > 0)
+    ok("#9022 P1's place reads the CPUs only (1..5 among four)", full.place >= 1 && full.place <= 5)
+    ok('#9022 P2 gets its own place and verdict', full.place2 >= 1 && full.place2 <= 5 && (full.end2 === 'win' || full.end2 === 'lose'))
+
+    // freeride 2P: the first to the line ends the session and books BY SEAT
+    const fr = makeGame('freeride', 0, 0, { twoP: true })
+    ok('#9022 freeride 2P seats both humans, no field', fr.riders.length === 2 && fr.riders.every((r) => r.isP))
+    run(fr, 181)
+    fr.riders[0].tricksLanded = 3
+    fr.riders[1].tricksLanded = 7
+    fr.riders[1].s = fr.course.finish * DS + 1 // P2 first to the line
+    step(fr, {}, {})
+    ok('#9022 P2 first to the line still ends the freeride session', fr.end === 'done')
+    ok('#9022 freeride books BY SEAT INDEX, not by finisher', fr.totTricks === 3 && fr.totTricks2 === 7)
+
+    // showoff 2P: the house falls if EITHER seat beats the target
+    const so2 = makeGame('showoff', 0, 0, { twoP: true })
+    ok('#9022 showoff 2P seats both humans', so2.riders[0].isP && so2.riders[1].isP && so2.riders[1].name === 'P2')
+    run(so2, 181)
+    so2.showoffLeft = 1 / 60
+    so2.riders[0].score = 0
+    so2.riders[1].score = CFG.showoffTarget + 10
+    so2.riders[1].tricksLanded = 5
+    step(so2, {}, {})
+    ok('#9022 P2 beating the house wins the 2P showoff', so2.end === 'win')
+    ok("#9022 showoff 2P banks both seats' totals", so2.totTricks2 === 5 && so2.totTricks === 0)
+    // ...and the gate never leaks into solo: a high CPU score is not a win
+    const so1 = makeGame('showoff')
+    run(so1, 181)
+    so1.showoffLeft = 1 / 60
+    so1.riders[0].score = 0
+    so1.riders[1].score = CFG.showoffTarget + 10
+    step(so1, {})
+    ok("#9022 solo showoff ignores the field's score — the gate holds", so1.end === 'time' && so1.totTricks2 === 0)
+
+    // hash law: the flag rides the hash, solo hashes stay as pinned
+    const hSolo = stateHash(makeGame('race'))
+    const h2p = stateHash(makeGame('race', 0, 0, { twoP: true }))
+    ok('#9022 the 2P flag rides the state hash', hSolo !== h2p)
+    const ra = makeGame('race', 0, 0, { twoP: true })
+    const rb = makeGame('race', 0, 0, { twoP: true })
+    let ha = '', hb = ''
+    for (let i = 0; i < 600; i++) {
+        step(ra, { steer: 1 }, { steer: -1 })
+        step(rb, { steer: 1 }, { steer: -1 })
+        if (i % 100 === 0) { ha += stateHash(ra); hb += stateHash(rb) }
+    }
+    ok('#9022 2P replay is hash-for-hash identical', ha === hb && ha.length > 0)
+
+    // rankLabel: the seat picks the mirror, solo string unchanged
+    const rg = makeGame('race', 0, 0, { twoP: true })
+    rg.riders[0].place = 3
+    rg.riders[1].place = 5
+    ok('#9022 rankLabel(g) is the seat-0 string', rankLabel(rg) === 'P3/6')
+    ok('#9022 rankLabel(g, 1) reads seat 2', rankLabel(rg, 1) === 'P5/6')
+    ok('#9022 solo rankLabel is byte-identical to before', rankLabel(makeGame('race')) === 'P1/6')
+}
+
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)
 process.exit(fail ? 1 : 0)
