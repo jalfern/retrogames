@@ -25,12 +25,6 @@ const GRASS = '#60b050'
 const GRASS_D = '#388838'
 const GRASS_L = '#7cc864'
 const DK_BG = '#301010'
-// #7956 art pass: the terrain's warm-shadow family — stone and brick sit in
-// the same ramp as the browns and greens instead of a cool concrete neutral.
-const STONE_L = '#989078'
-const STONE_M = '#706858'
-const STONE_D = '#484038'
-const STONE_O = '#302820'
 // #8839 item 5 art pass: the masonry ramp moved from red-orange to
 // brown-tan — the NES overworld wall reads as sunlit tan brick with dark
 // seams, not a rust-red house wall.
@@ -40,28 +34,51 @@ const BRICK_V = '#705020'
 const BRICK_D = '#483010'
 const CAVE_D = '#0c0804'
 
-// #7956 art pass: one terrain language. A stone reads as a rounded boulder —
-// outline ring, light top-left facet, dark bottom-right shade, 1px corner
-// chamfers — not the old cool beveled concrete slab.
-function drawStone(ctx, x, y, c, r, bg) {
-    ctx.fillStyle = STONE_O
-    ctx.fillRect(x + 1, y + 1, 14, 14)
-    ctx.fillStyle = STONE_M
-    ctx.fillRect(x + 2, y + 2, 12, 12)
-    ctx.fillStyle = STONE_L
-    ctx.fillRect(x + 2, y + 2, 12, 2)
-    ctx.fillRect(x + 2, y + 4, 2, 9)
-    ctx.fillStyle = STONE_D
-    ctx.fillRect(x + 4, y + 12, 10, 2)
-    ctx.fillRect(x + 12, y + 4, 2, 8)
-    const h = (c * 5 + r * 3) & 3
-    ctx.fillRect(x + 5 + h, y + 6 + (h & 1), 1, 1)
-    ctx.fillRect(x + 9 - (h & 1), y + 9 + (h >> 1), 1, 1)
-    ctx.fillStyle = bg // corner chamfers round the silhouette off
-    ctx.fillRect(x + 1, y + 1, 1, 1)
-    ctx.fillRect(x + 14, y + 1, 1, 1)
-    ctx.fillRect(x + 1, y + 14, 1, 1)
-    ctx.fillRect(x + 14, y + 14, 1, 1)
+// #8881 art pass (rung 7): the world's own legend (world.js line 9) calls '#'
+// a tree, but the renderer drew it with the grey stone masonry — the field's
+// decorations read as crates and the screen lost the tree-fringed meadow the
+// original overworld is recognisable by. Now an NES-idiom tree: a canopy dome
+// in stacked rows with a 1px outline in its own shade, a top-left highlight,
+// two foliage notches, a brown trunk and a ground-contact shadow; a per-tile
+// hash shifts the highlight and notches so a cluster doesn't stamp. Palette
+// stays inside the file's greens and browns. Presentation only: isWall, sim
+// and hitboxes untouched.
+function drawTree(ctx, x, y, c, r) {
+    const h = (c * 7 + r * 13) & 3
+    ctx.fillStyle = GRASS_D                                            // ground shadow
+    ctx.fillRect(x + 5, y + 15, 6, 1)
+    ctx.fillStyle = '#783818'                                           // trunk
+    ctx.fillRect(x + 6, y + 11, 4, 4)
+    ctx.fillStyle = '#502008'
+    ctx.fillRect(x + 9, y + 12, 1, 3)
+    ctx.fillStyle = '#004010'                                           // canopy outline
+    ctx.fillRect(x + 6, y, 4, 1)
+    ctx.fillRect(x + 4, y + 1, 8, 1)
+    ctx.fillRect(x + 2, y + 2, 12, 1)
+    ctx.fillRect(x + 1, y + 3, 14, 7)
+    ctx.fillRect(x + 2, y + 10, 12, 1)
+    ctx.fillRect(x + 4, y + 11, 8, 1)
+    ctx.fillRect(x + 6, y + 12, 4, 1)
+    ctx.fillStyle = '#00a800'                                           // canopy body
+    ctx.fillRect(x + 6, y + 1, 4, 1)
+    ctx.fillRect(x + 4, y + 2, 8, 1)
+    ctx.fillRect(x + 3, y + 3, 10, 1)
+    ctx.fillRect(x + 2, y + 4, 12, 5)
+    ctx.fillRect(x + 3, y + 9, 10, 1)
+    ctx.fillRect(x + 4, y + 10, 8, 1)
+    ctx.fillRect(x + 6, y + 11, 4, 1)
+    ctx.fillStyle = '#007800'                                           // shaded underside
+    ctx.fillRect(x + 3, y + 9, 10, 1)
+    ctx.fillRect(x + 4, y + 10, 8, 1)
+    ctx.fillRect(x + 6, y + 11, 4, 1)
+    ctx.fillStyle = '#30c040'                                           // top-left highlight
+    ctx.fillRect(x + 6, y + 1, 2, 1)
+    ctx.fillRect(x + 5, y + 2, 2, 1)
+    ctx.fillRect(x + 4, y + 3, 1, 2)
+    ctx.fillRect(x + 8 + h, y + 2, 1, 1)
+    ctx.fillStyle = '#004010'                                           // foliage notches
+    ctx.fillRect(x + 5 + (h & 1), y + 6, 1, 1)
+    ctx.fillRect(x + 10 - (h >> 1), y + 8, 1, 1)
 }
 
 // #7956 art pass: the wall reads as staggered brick courses with 1px mortar
@@ -114,7 +131,7 @@ function tileColor(ch, kind, t, c, r) {
 }
 
 const NES = {
-    '#': ['#585858', '#282828'], R: ['#783818', '#502008'], x: ['#6868a0', '#383868'],
+    'R': ['#783818', '#502008'], x: ['#6868a0', '#383868'],
     g: ['#a8a8a8', '#707070'], D: ['#783818', '#000000'],
     S: ['#783818', '#a04040'], T: ['#887050', '#584028'],
 }
@@ -139,10 +156,10 @@ function drawTile(ctx, ch, x, y, kind, t, c, r, scr) {
         ctx.fillRect(x + 8, y + 8, 1, 1)
     }
     if (ch === 'C') drawCave(ctx, x, y, c, r, scr) // #8839 item 5 art pass
+    if (ch === '#') drawTree(ctx, x, y, c, r)      // #8881: the legend's tree, not stone
     const w = NES[ch]
     if (w) {
-        if (ch === '#') drawStone(ctx, x, y, c, r, bg)
-        else if (ch === 'R') drawBrick(ctx, x, y, c, r)
+        if (ch === 'R') drawBrick(ctx, x, y, c, r)
         else {
             ctx.fillStyle = w[0]; ctx.fillRect(x, y, TILE, TILE)
             ctx.fillStyle = w[1]
