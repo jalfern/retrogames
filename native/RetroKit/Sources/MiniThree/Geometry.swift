@@ -21,6 +21,7 @@ public final class BufferGeometry {
     public init() {}
     public func setAttribute(_ name: String, _ a: BufferAttribute) { attributes[name] = a }
     public func setIndex(_ i: [UInt32]) { index = i }
+    public func setDrawRange(_ start: Int, _ count: Int) { drawRange = start..<(start + count) }
 
     // GPU mirror: interleaved position3 normal3 uv2 color4 (stride 48)
     var gpu: MTLBuffer? = nil, gpuIndex: MTLBuffer? = nil, gpuVersion = -1

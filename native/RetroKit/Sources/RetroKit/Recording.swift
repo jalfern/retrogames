@@ -9,9 +9,12 @@
 import Foundation
 
 /// One recorded pad: the buttons as levels, plus the analog aim lane (0 when absent).
+/// `x`/`y` (the movement stick, as recorded: not clamped, not quantized into
+/// the directions) and `boost` are the rest of the one-pad a game may fold (SSX does).
 public struct RecPad: Equatable {
     public var up = false, down = false, left = false, right = false, a = false, b = false
     public var ax = 0.0, ay = 0.0
+    public var x = 0.0, y = 0.0, boost = false
     public init() {}
 }
 
@@ -28,7 +31,7 @@ public struct RecordingFile {
     /// recorded state hashes; numbers are kept as their decimal string
     public let hashes: [(t: Int, h: String)]
 
-    private struct PadJSON: Decodable { var up, down, left, right, a, b: Bool?; var ax, ay: Double? }
+    private struct PadJSON: Decodable { var up, down, left, right, a, b, boost: Bool?; var ax, ay, x, y: Double? }
     private struct SlotJSON: Decodable { struct Src: Decodable { var kind: String? }; var source: Src?; var pads: [PadJSON?]? }
     private struct HashJSON: Decodable {
         var t: Int; var h: String
@@ -50,6 +53,7 @@ public struct RecordingFile {
                 var p = RecPad()
                 p.up = m?.up ?? false; p.down = m?.down ?? false; p.left = m?.left ?? false; p.right = m?.right ?? false
                 p.a = m?.a ?? false; p.b = m?.b ?? false; p.ax = m?.ax ?? 0; p.ay = m?.ay ?? 0
+                p.x = m?.x ?? 0; p.y = m?.y ?? 0; p.boost = m?.boost ?? false
                 return p
             })
         }

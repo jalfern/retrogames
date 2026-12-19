@@ -79,6 +79,8 @@ open class Material {
     public var toneMapped = true
     public var fog = true
     public var visible = true
+    /// three's polygonOffset (a decal riding a surface): factor = slope scale, units = constant bias
+    public var polygonOffset = false, polygonOffsetFactor = 0.0, polygonOffsetUnits = 0.0
     public var needsUpdate: Bool { get { false } set {} }
     public init() { id = nextMaterialId; nextMaterialId += 1 }
     open func clone() -> Material { fatalError("clone") }
@@ -86,6 +88,7 @@ open class Material {
         m.transparent = transparent; m.opacity = opacity; m.alphaTest = alphaTest; m.depthTest = depthTest
         m.depthWrite = depthWrite; m.side = side; m.shadowSide = shadowSide; m.blending = blending; m.color = color
         m.map = map; m.vertexColors = vertexColors; m.toneMapped = toneMapped; m.fog = fog; m.visible = visible
+        m.polygonOffset = polygonOffset; m.polygonOffsetFactor = polygonOffsetFactor; m.polygonOffsetUnits = polygonOffsetUnits
     }
     public func dispose() {}
 }

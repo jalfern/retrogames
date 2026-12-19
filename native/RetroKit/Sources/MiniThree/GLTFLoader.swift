@@ -1,5 +1,6 @@
-// MiniThree GLTFLoader: glTF 2.0 binary (.glb), static meshes — what
-// src/utils/modelShelf.js loads. Builds what three's GLTFLoader builds:
+// MiniThree GLTFLoader: glTF 2.0 binary (.glb) — static meshes (what
+// src/utils/modelShelf.js loads) and, through parseGLTF, skinned meshes and
+// animation clips (Skinning.swift). Builds what three's GLTFLoader builds:
 // a Group per scene, nodes with TRS (or matrix), Mesh per primitive with a
 // MeshStandardMaterial (baseColorFactor in linear, vertexColors when COLOR_0,
 // baseColorTexture as an sRGB texture with flipY = false, doubleSided → DoubleSide,
@@ -14,7 +15,12 @@ public enum GLTFLoader {
 
     public static func load(url: URL) throws -> Group { try parse(Data(contentsOf: url)) }
 
-    public static func parse(_ data: Data) throws -> Group {
+    public static func parse(_ data: Data) throws -> Group { try parseGLTF(data).scene }
+
+    /// The scene plus its animation clips. A node with a skin builds
+    /// SkinnedMesh (JOINTS_0 / WEIGHTS_0, weights normalized as three does),
+    /// bound to the skin's joints and inverse bind matrices.
+    public static func parseGLTF(_ data: Data) throws -> GLTF {
         let b = [UInt8](data)
         func u32(_ o: Int) -> Int { Int(b[o]) | Int(b[o + 1]) << 8 | Int(b[o + 2]) << 16 | Int(b[o + 3]) << 24 }
         guard b.count >= 20, u32(0) == 0x46546C67 else { throw Failure.notGLB }
@@ -117,9 +123,12 @@ public enum GLTFLoader {
             return m
         }
 
+        var builtNodes = [Object3D?](repeating: nil, count: nodes.count)
+        var skinned: [(SkinnedMesh, Int)] = []
         func buildNode(_ ni: Int) -> Object3D {
             let n = nodes[ni]
             var obj: Object3D
+            let skinIdx = (n["skin"] as? NSNumber)?.intValue
             if let mi = n["mesh"] as? NSNumber {
                 let prims = (meshes[mi.intValue]["primitives"] as? [[String: Any]]) ?? []
                 var built: [Mesh] = []
@@ -133,7 +142,15 @@ public enum GLTFLoader {
                     var vc = false
                     if let ca = attrs["COLOR_0"] as? NSNumber { let c = accessor(ca.intValue); g.setAttribute("color", BufferAttribute(c.data, c.itemSize)); vc = true }
                     if let ia = p["indices"] as? NSNumber { g.setIndex(accessor(ia.intValue).data.map { UInt32($0) }) }
-                    built.append(Mesh(g, material(p["material"] as? Int, vertexColors: vc)))
+                    let mat = material(p["material"] as? Int, vertexColors: vc)
+                    if let si = skinIdx, let ja = attrs["JOINTS_0"] as? NSNumber, let wa = attrs["WEIGHTS_0"] as? NSNumber {
+                        let sk = SkinnedMesh(g, mat, skinIndex: accessor(ja.intValue).data.map { UInt16(max(0, min(65535, $0))) }, skinWeight: accessor(wa.intValue).data)
+                        sk.normalizeSkinWeights()
+                        skinned.append((sk, si))
+                        built.append(sk)
+                    } else {
+                        built.append(Mesh(g, mat))
+                    }
                 }
                 if built.count == 1 { obj = built[0] }
                 else { let gr = Group(); for m in built { gr.add(m) }; obj = gr }
@@ -147,6 +164,7 @@ public enum GLTFLoader {
                 if let r = n["rotation"] as? [NSNumber], r.count == 4 { obj.quaternion = Quaternion(r[0].doubleValue, r[1].doubleValue, r[2].doubleValue, r[3].doubleValue) }
                 if let s = n["scale"] as? [NSNumber], s.count == 3 { obj.scale = Vector3(s[0].doubleValue, s[1].doubleValue, s[2].doubleValue) }
             }
+            builtNodes[ni] = obj
             for c in (n["children"] as? [NSNumber]) ?? [] { obj.add(buildNode(c.intValue)) }
             return obj
         }
@@ -156,7 +174,46 @@ public enum GLTFLoader {
         let root = Group()
         let rootNodes: [Int] = si < scenes.count ? ((scenes[si]["nodes"] as? [NSNumber])?.map(\.intValue) ?? []) : Array(0..<nodes.count)
         for ni in rootNodes { root.add(buildNode(ni)) }
-        return root
+
+        // skins: joints -> the built nodes, inverseBindMatrices (identity when absent)
+        let skinsJ = json["skins"] as? [[String: Any]] ?? []
+        for (sk, si) in skinned where si < skinsJ.count {
+            let joints = (skinsJ[si]["joints"] as? [NSNumber])?.map(\.intValue) ?? []
+            var inverses = [Matrix4](repeating: Matrix4(), count: joints.count)
+            if let ia = skinsJ[si]["inverseBindMatrices"] as? NSNumber {
+                let m = accessor(ia.intValue).data
+                for j in 0..<joints.count where (j + 1) * 16 <= m.count { inverses[j] = Matrix4(elements: m[(j * 16)..<(j * 16 + 16)].map(Double.init)) }
+            }
+            sk.bones = joints.map { $0 < builtNodes.count ? (builtNodes[$0] ?? Object3D()) : Object3D() }
+            sk.boneInverses = inverses
+        }
+
+        // animations: one track per channel (LINEAR and STEP samplers; CUBICSPLINE is skipped)
+        var clips: [AnimationClip] = []
+        for (ai, a) in (json["animations"] as? [[String: Any]] ?? []).enumerated() {
+            let samplers = a["samplers"] as? [[String: Any]] ?? []
+            var tracks: [KeyframeTrack] = []
+            for ch in a["channels"] as? [[String: Any]] ?? [] {
+                guard let tg = ch["target"] as? [String: Any], let node = tg["node"] as? NSNumber, let si = ch["sampler"] as? NSNumber,
+                      si.intValue < samplers.count, node.intValue < nodes.count else { continue }
+                let path: String
+                switch tg["path"] as? String ?? "" {
+                case "translation": path = "position"
+                case "rotation": path = "quaternion"
+                case "scale": path = "scale"
+                default: continue
+                }
+                let sm = samplers[si.intValue]
+                let interp = sm["interpolation"] as? String ?? "LINEAR"
+                guard interp != "CUBICSPLINE", let ia = sm["input"] as? NSNumber, let oa = sm["output"] as? NSNumber else { continue }
+                let out = accessor(oa.intValue)
+                tracks.append(KeyframeTrack(node: node.intValue, nodeName: nodes[node.intValue]["name"] as? String ?? "", path: path,
+                                            times: accessor(ia.intValue).data, values: out.data, itemSize: out.itemSize, step: interp == "STEP"))
+            }
+            clips.append(AnimationClip(name: a["name"] as? String ?? "animation_\(ai)", tracks: tracks))
+        }
+        root.updateMatrixWorld() // three's loader does this before onLoad
+        return GLTF(scene: root, animations: clips, nodes: builtNodes)
     }
 }
 

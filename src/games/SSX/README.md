@@ -1237,3 +1237,35 @@ over the fanfare. All synthesis goes through `audioController.playFilteredNoise`
 and the whole scoring ladder are unaffected. Everything is gated out until
 `attachShelf` records `standS` (and while `standS` is undefined the hype reads
 zero anyway).
+
+## Golden traces (#2402 — the native port spec)
+
+`public/traces/ssx-{race,tricks,crash}.{json,trace.json}` are the committed
+golden runs: a `retrogames-rec/v1` pad recording plus the full sim state at
+EVERY tick (`retrogames-trace/v1`, `scripts/lib/trace.mjs`). The Swift port
+(`native/ssx-claude`) replays seed + pads and diffs field by field
+(`node scripts/goldentrace.mjs diff <golden> <port>`).
+
+- `ssx-race` — seed 1, 5100 ticks, `race`: the cold witness line against the
+  field of five down BACKCOUNTRY BOWL — kickers, rails, CPU misses, a crevasse
+  crash, the line (t4523), the ride-out and classify, heat 2 loading (t4855,
+  the level change) and its start.
+- `ssx-tricks` — seed 0, 2760 ticks, `showoff` on RIFF: the hot line (minus
+  its fuel) with scripted front and back flips, grabbed inverts, tucks and
+  landed manuals laid over it; a bail, a crevasse jump, OVER takeoffs.
+- `ssx-crash` — seed 0, 2960 ticks, `warmup` on TYRONE, keys only: into the
+  wall (t538), a half-done flip bail, a crevasse crash, a keyed ollie, the
+  instructor lines, the practice line, the warmEnd beat and the `warm` end.
+
+The pad lane is `scripts/lib/ssxtrace.mjs` (the shell itself reads keys, touch
+and the gamepad straight into the sim input): steer on `x` (else right −
+left), tuck/scrub on up/down, jump `a`, grab `b`, `boost`, the flip stick on
+`ay` through `flipDirFromTilt`, invert on `|ax| ≥ 0.5`. The mode and the
+picked rider ride the recording's `rules` (`{ mode, rider }`). `fuel` has no
+pad lane (a real input never carries it), so no trace has it.
+Regenerate: `npm run goldentrace record ssx`; gate: `npm run goldentracecheck`.
+
+`excludes: ["events"]` — the shell-drained journal (`g.events.splice(0)` every
+tick). Everything else is in: the built `course` (it changes with the heat),
+`carves`, the cosmetic stomp/bobble/hum state. `_rs` (the field's LCG) is a
+`_` key and is skipped; the misses and bobbles it rolls are in the trace.
