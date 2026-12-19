@@ -1071,6 +1071,33 @@ export const DESK6_H = 0.55
 export const TERMINAL_RAILS = [
     { id: 'mezz-rail', ax: 251, ay: 2.9, az: -14, bx: 265, by: 2.9, bz: -14, kind: 'rail' },
     { id: 'gate-line', ax: 272, ay: 0.7, az: 10, bx: 284, by: 0.7, bz: 10, kind: 'rail' },
+    // #9052 — THE TERMINAL PLATFORMS RIDE THE LINE: the terminal's first
+    // RAIL LINE link, #8890's list's LAST unowned sentence. ONE collinear
+    // rail on the mezzanine run's own axis (z -14, the slab's south edge
+    // line), house 0.7 over the flat WEST approach — the ramp's west face
+    // is the climb and its foot stands at x 246 (park6Height reads 0.000
+    // at 246.0 and 0.095 at 246.5, the smoothstep's own toe), so the link
+    // is the approach's own 3 m (x 243.2..246.2): its foot (the a end,
+    // east) stands at the ramp's toe where the ground still reads 0.001 at
+    // the mount law's first sample (t 0.05 → x 246.05), and the span
+    // never straddles the climb. The seat is the flight's own answer: the
+    // rider rides the mezzanine run WEST (heading is its a→b axis
+    // reversed, toward the x 251 tip — the #8999 mirror's own law), and
+    // the tip pop (y 2.92, vy 1.2 — the measured pop) clears the ramp's
+    // crest by 0.75 and the feet cross the link's level (y 0.7) at
+    // x ≈ 245.8 at the census drop-in's 8 m/s — 0.37 west of the foot,
+    // inside the span, the #8974 foot law's own 0.4 — and the 1.5 s window
+    // carries the catch (measured: 0.68 s after the pop, inside
+    // RAIL_LINE_WINDOW). The east tip is dead: the pop at the x 265 end
+    // meets the bearing wall's full-height face (WALL6, 3.0 at z -14) a
+    // metre out — a tumble, measured. The gate line's east tip is dead
+    // too: its pop's run-out crosses the world's east bound (288). The
+    // link's tip pops the rider across the seam column (240 pours flat 0,
+    // #8820's law — the #8999 seam's own outcome) and the run-out reads at
+    // rest on the flat. Appended LAST inside TERMINAL_RAILS: the #8820
+    // two keep 25..26 byte-identical, and the lot's four ride the rail
+    // table's own re-pin below (#8793's precedent).
+    { id: 'terminal-link', ax: 246.2, ay: 0.7, az: -14, bx: 243.2, by: 0.7, bz: -14, kind: 'rail' },
 ]
 
 // The composed array: plaza + East + quarry + commons + terminal — the East
@@ -1088,7 +1115,9 @@ export const TERMINAL_RAILS = [
 // quarry's five take 17..21), and #8999 appended the commons' link rail LAST
 // inside PARK4_RAILS — the pins re-anchor the seam again: the commons' three
 // take 22..24, the terminal's two 25..26 and the lot's four 27..30 (#8793's
-// own precedent).
+// own precedent). #9052 appended the terminal's link rail LAST inside
+// TERMINAL_RAILS — the seam re-pins once more: the terminal's three take
+// 25..27 and the lot's four 28..31 (#8793's own precedent).
 export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS]
 
 /** The terminal's surface height at (x, z). The same helper laws (ss/band),
