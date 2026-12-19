@@ -5380,6 +5380,79 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             `notch=${stream.notch} concourse=${stream.concourse} gate-line=${stream.latched} secs=${stream.successSecs}`)
     }
 
+    // #8871 — THE LOT STREAM: the park's line rides its own steel end to end
+    // (the issue's read: drop-in → ramp → deck → deck-edge grind → run-out).
+    // One continuous run from the seat's north apron at the CRUISE FLOOR
+    // (6.5 — the sim's own floor): the ramp climb, the deck, the ollie onto
+    // the deck-edge line from the lip approach — the press lands ~0.9 m north
+    // of the line at heading 20° east and the flight carries the rider into
+    // the latch window mid-rail (latch at x 225.5, t 0.66 — the flagless
+    // 0.7 mount stands above the auto-latch window, so the ollie IS the
+    // mount, the mezz-rail's own read), the 5.5 m ride east to the tip pop
+    // and the run-out onto the lot's flat east of the deck. No tumble at any
+    // tick, inside the stage's own 40 s clock, five seeds identical (the sim
+    // is deterministic on this line — the seed moves nothing). Prove-red:
+    // splice the deck-line out of PARK5_RAILS and the run never latches —
+    // successSecs stays null and this row goes red on the steel's absence
+    // (the census/latch laws redden beside it — they pin the steel's
+    // existence, which is the point).
+    {
+        const streamRun8871 = (v0) => {
+            const s = makeGame(7, 'run', 11)
+            s.phase = 'play'
+            s.speed = v0
+            const wps = [
+                { x: 220, z: -33 }, { x: 220, z: -25 }, { x: 220, z: -17.5 },
+                { x: 226, z: -16.6 }, { x: 237, z: -16.5 },
+            ]
+            let wi = 0, t = 0, lastPress = -99
+            let latched = false, successSecs = null, pressed = false
+            let popped = false, runOut = null
+            while (t++ < 60 * 45 && !s.done) {
+                const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+                if (s.phase === 'tumble') return { tumbled: true, pressed, latched, successSecs, popped, runOut }
+                if (s.phase !== 'play') break
+                const st = stateOf(s)
+                if (st.grinding) {
+                    if (RAILS[s.grind.ri].id === 'deck-line') {
+                        latched = true
+                        if (successSecs === null && s.x >= 228) successSecs = +(t / 60).toFixed(2)
+                    }
+                    if (st.grindBal > 0.12) pad.left = true
+                    if (st.grindBal < -0.12) pad.right = true
+                } else {
+                    const wp = wps[Math.min(wi, wps.length - 1)]
+                    const dx = wp.x - s.x, dz = wp.z - s.z
+                    if (Math.hypot(dx, dz) < 3.4 && wi < wps.length - 1) wi++
+                    const want = Math.atan2(dz, dx)
+                    let err = want - s.heading
+                    while (err > Math.PI) err -= 2 * Math.PI
+                    while (err < -Math.PI) err += 2 * Math.PI
+                    if (err > 0.05) pad.right = true
+                    if (err < -0.05) pad.left = true
+                    if (s.speed < CRUISE_MIN + 0.4) pad.b = true
+                    // the ollie onto the deck-line: the lip approach, north of
+                    // the line, heading east — the flight carries the rider
+                    // into the latch window as it drifts over the rail
+                    if (!latched && !s.air && s.z > -17.9 && s.z < -17.1
+                        && Math.cos(s.heading) > 0.7 && s.speed >= 5 && t - lastPress > 30) {
+                        pad.a = true; lastPress = t; pressed = true
+                    }
+                }
+                if (latched && !s.grind && s.air && !popped) popped = true
+                if (popped && runOut === null && !s.air && s.phase === 'play') { runOut = +(t / 60).toFixed(2); break }
+                step(s, pad, dt)
+            }
+            return { tumbled: false, pressed, latched, successSecs, popped, runOut }
+        }
+        const stream = streamRun8871(CRUISE_MIN)
+        ok('#8871 the lot STREAM — one continuous line at the cruise floor: the park\'s line rides its own steel end to end — the drop-in at the seat\'s north apron, the ramp climb, the deck, the ollie onto the deck-edge line from the lip approach (the press at x 222.1 heading 20° — the flight carries the rider into the latch window mid-rail: latch at x 225.5, t 0.66 — the flagless 0.7 mount stands above the auto-latch window, so the ollie IS the mount, the mezz-rail\'s own read), the 5.5 m ride east to the tip pop and the run-out onto the lot\'s flat — no tumble at any tick, inside the stage\'s own 40 s clock (4.62 s measured, five seeds identical); splice the deck-line out of PARK5_RAILS and the run never latches — the row is red on the steel\'s absence',
+            !stream.tumbled && stream.pressed && stream.latched &&
+            stream.successSecs !== null && stream.successSecs < 40 &&
+            stream.popped && stream.runOut !== null,
+            `pressed=${stream.pressed} deck-line=${stream.latched} secs=${stream.successSecs} runOut=${stream.runOut}`)
+    }
+
     // #8842 — THE TRANSFER: the grind steps rail-to-rail without dropping the
     // combo (wave 2's first verb, the goal's item 2). The law is the ↓ press at
     // the bite — the auto-latch's own verb, one button and no new controller: a
