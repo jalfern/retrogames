@@ -474,6 +474,28 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   every open screen edge is a wired exit — proved red by re-opening both
   margins in a clone of the screens.
 
+- **(scout 2026-12-19, #7294) The B button never placed a bomb at human
+  speed, and an empty satchel answered in silence.** Two wounds in one
+  branch. (1) The hold path cleared `pendingB` on *every* held frame, so the
+  bomb only ever left on a sub-16 ms tap — a human tap (4–7 frames at
+  60 fps) fell into the hold branch, lost its bomb, and never reached the
+  Gale conversion: tap B, nothing happens, forever. Only the attract bot's
+  single-tick `bPressed` reached the resolve branch, which is why every
+  automated leg looked green while the button was dead to hands. (2) With
+  zero bombs the release was silent — no bomb, no toast, no sound — while
+  the pad shows B from the first frame. — **CLOSED by #7294 scout round
+  3**: the hold now keeps its pending bomb and only spends it when it turns
+  into the Gale charm (conversion tick clears `pendingB`, so "never both"
+  still holds); any other release pays the bomb, symmetric with the A side,
+  which has always resolved taps on release (#3148). The empty-satchel
+  release now says "NO BOMBS IN THE SATCHEL", symmetric with the bow
+  refusal ("THE BOW NEEDS ARROWS"). `say()` writes only `msg`/`msgT` and
+  `hashState` reads neither, so golden traces are untouched — and the
+  golden-trace driver, the solver (abstract state, no input frames) and
+  bot.js (single-tick `bPressed`) all take byte-identical paths as before.
+  The cooldown silence (bombCool 30) stays: genre law wants a spent fuse to
+  rate-limit.
+
 ## Hero poses: gait + stop/turn accents (#8054)
 
 The hero's walk is a **two-beat gait** (`w1`/`w2`, `anim = floor(t*7) % 2`) —

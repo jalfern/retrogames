@@ -2015,12 +2015,26 @@ if (!SKIP_BROWSER) {
             T.reset(11)
             T.give({ gale: true, bombs: 3 })
             const raf = () => new Promise(r => requestAnimationFrame(r))
-            T.step(1, { b: true })
-            for (let i = 0; i < 14; i++) { T.step(1, { b: true }); await raf() }
-            const mid = T.renderInfo().charge
-            T.step(1, {})
-            for (let i = 0; i < 40; i++) { T.step(1, {}); await raf() }
-            return { mid, post: T.renderInfo().charge }
+            // #7294: hold the loop while stepping the B hold (#7760 pattern).
+            // The leg injects {b:true} frames by hand, but the live loop was
+            // still running readPad() frames in between — from the sim those
+            // empty frames are tap-release-tap stutters, and since the B-hold
+            // fix the pending tap now survives mid-hold, so an empty frame
+            // resolved it into a bomb and reset bHoldT before it could reach
+            // 12. Real play can't produce that pattern: a held key reports
+            // bHeld on every frame. Held, the sim advances only through
+            // T.step; the loop still draws, so the squeeze stays readable.
+            T.hold(true)
+            try {
+                T.step(1, { b: true })
+                for (let i = 0; i < 14; i++) { T.step(1, { b: true }); await raf() }
+                const mid = T.renderInfo().charge
+                T.step(1, {})
+                for (let i = 0; i < 40; i++) { T.step(1, {}); await raf() }
+                return { mid, post: T.renderInfo().charge }
+            } finally {
+                T.hold(false)
+            }
         })
         cok(charge.mid > 0.02, `the stage squeezes in while the charm winds up (charge=${charge.mid.toFixed(3)} mid-hold)`)
         cok(charge.post < charge.mid && charge.post < 0.01, `the squeeze eases back after release (${charge.mid.toFixed(3)} -> ${charge.post.toFixed(3)})`)
