@@ -337,6 +337,147 @@ const SPINES = [
 
 export const COURSE_COUNT = SPINES.length
 
+// #9023 — the secret venues. Two spines that live PAST the rotation: the race
+// (tournament(), HEATS) never sees them — COURSE_COUNT stays six — but a run
+// that earns them rides one on its own slot (idx 6 / 7). The laws that open
+// them live in progress.js; the mode each one demands lives here beside the
+// spine, so sim.js and the select screen read ONE source. They are mountains
+// like any other: summit plateau first, curves inside the house band, walls
+// only through gullies — the mountain-rule audits extend over them.
+const SECRET_SPINES = [
+    {   // PIPE DREAM — the showoff venue: the night pipe country. Four
+        // halfpipes strung down one face and the house crystals riding the
+        // launch corridors (authored on the MEASURED air, the #8544
+        // pattern). Distinct from the rotation's PIPE WORKS (two pipes,
+        // rails at every tier, a tight park): this is the dream — longer,
+        // pipe-only, no rails, and the crystals are the headline.
+        id: 'pipe', mode: 'showoff',
+        name: 'PIPE DREAM', theme: 'night', earn: 'BEAT THE HOUSE',
+        chunks: [
+            { n: 10, curve: 0.000, drop: 0.045 },   // summit traverse (#638)
+            { n: 14, curve: 0.000, drop: 0.115 },   // the drop-away below the top
+            { n: 20, curve: 0.010, drop: 0.075 },
+            { n: 18, curve: 0.000, drop: 0.080 },
+            { n: 20, curve: -0.010, drop: 0.070 },
+            { n: 18, curve: 0.000, drop: 0.085 },
+            { n: 20, curve: 0.012, drop: 0.070 },
+            { n: 18, curve: 0.000, drop: 0.080 },
+            { n: 22, curve: -0.008, drop: 0.065 },
+            { n: 20, curve: 0.000, drop: 0.075 },
+            { n: 20, curve: 0.010, drop: 0.065 },
+            { n: 18, curve: 0.000, drop: 0.070 },
+            { n: 20, curve: -0.012, drop: 0.060 },
+            { n: 18, curve: 0.000, drop: 0.065 },
+            { n: 20, curve: 0.008, drop: 0.055 },
+            { n: 18, curve: 0.000, drop: 0.060 },
+            { n: 20, curve: -0.008, drop: 0.050 },
+            { n: 18, curve: 0.000, drop: 0.055 },
+            { n: 20, curve: 0.000, drop: 0.045 },
+        ],
+        gullies: [{ f0: 0.20, f1: 0.30 }, { f0: 0.84, f1: 0.92 }],
+        outcrops: [{ f0: 0.36, f1: 0.44, side: 1 }],
+        // one crevasse for the route choice — fly the lip or skirt the verge
+        gaps: [{ f: 0.64, w: 5, power: 3.6 }],
+        // the bowled section between pipes two and three
+        chutes: [{ f0: 0.40, f1: 0.46, x: -0.85, w: 0.5 }],
+        // approach hops between the pipes — never inside a pipe span, the
+        // crevasse lip or the chute
+        kickers: [
+            { f: 0.08, x: -0.20, power: 2.4, w: 0.20 },
+            { f: 0.24, x: 0.25, power: 2.8, w: 0.22 },
+            { f: 0.49, x: -0.25, power: 3.0, w: 0.24 },
+            { f: 0.575, x: 0.20, power: 2.6, w: 0.22 },
+            { f: 0.88, x: -0.20, power: 3.2, w: 0.24 },
+        ],
+        rails: [],   // pipe-only by character (the rotation's rails stay home)
+        pipes: [
+            { f: 0.14, power: 4.8, w: 1.0 },
+            { f: 0.34, power: 5.2, w: 1.0 },
+            { f: 0.52, power: 5.4, w: 1.0 },
+            { f: 0.76, power: 5.8, w: 1.0 },
+        ],
+        obst: [0.18, 0.30, 0.48, 0.60, 0.72, 0.86, 0.92],
+        // #8544 pattern, measured: the crystals ride the autopilot's OWN
+        // flight corridors on this spine — apex s/x/height sampled at 60 Hz
+        // over five seeds, identical to the metre (the player line is seed-
+        // stable; only CPU misses vary). Pipe apexes ~2.3-2.6 over the lifted
+        // terrain; the crevasse lip throws ~15.5 — the gold air. The old
+        // provisional literals sat PAST the landings and brushed nothing.
+        crystals: [
+            { f: 0.156, x: 0.00, h: 2.3, mult: 2 },  // pipe one's exit apex (s=220) — the tutorial brush
+            { f: 0.361, x: 0.00, h: 2.6, mult: 3 },  // pipe two's launch apex (s=508) — the chain lesson
+            { f: 0.540, x: 0.00, h: 2.4, mult: 3 },  // pipe three's launch apex (s=760)
+            { f: 0.643, x: 0.00, h: 15.5, mult: 5 }, // the crevasse air (s=904) — the gold flight
+        ],
+    },
+    {   // UNTRACKED — the freeride venue: the powder face nobody groomed.
+        // One long open descent through the densest trees on the mountain:
+        // natural rollers, a creek to launch or skirt, two powder chutes,
+        // tree-lined gullies — and NOTHING built. No rails, no pipes, no
+        // crystals (freeride never brushes): the whole mountain is the ride.
+        id: 'untracked', mode: 'freeride',
+        name: 'UNTRACKED', theme: 'dusk', earn: 'FINISH A FREERIDE',
+        treeD: 0.62,
+        chunks: [
+            { n: 10, curve: 0.000, drop: 0.045 },   // ridge traverse (#638)
+            { n: 16, curve: 0.000, drop: 0.112 },   // the drop into the untracked
+            { n: 26, curve: 0.008, drop: 0.070 },
+            { n: 24, curve: 0.000, drop: 0.080 },
+            { n: 26, curve: -0.010, drop: 0.065 },
+            { n: 24, curve: 0.000, drop: 0.075 },
+            { n: 26, curve: 0.012, drop: 0.060 },
+            { n: 24, curve: 0.000, drop: 0.070 },
+            { n: 26, curve: -0.012, drop: 0.065 },
+            { n: 24, curve: 0.000, drop: 0.060 },
+            { n: 26, curve: 0.010, drop: 0.055 },
+            { n: 24, curve: 0.000, drop: 0.050 },
+            { n: 26, curve: -0.008, drop: 0.045 },
+            { n: 24, curve: 0.000, drop: 0.040 },
+            { n: 26, curve: 0.008, drop: 0.038 },
+            { n: 24, curve: 0.000, drop: 0.036 },
+            { n: 26, curve: -0.006, drop: 0.034 },
+            { n: 24, curve: 0.000, drop: 0.032 },
+        ],
+        // tree-lined couloirs — walls only through the gullies, like every
+        // other mountain
+        gullies: [{ f0: 0.24, f1: 0.32 }, { f0: 0.56, f1: 0.64 }],
+        outcrops: [{ f0: 0.40, f1: 0.48, side: -1 }],
+        // the creek bed: launch the lip or skirt on the shoulder
+        gaps: [{ f: 0.36, w: 5, power: 3.4 }],
+        // powder chutes — the express troughs between the trees
+        chutes: [{ f0: 0.68, f1: 0.76, x: 0.85, w: 0.5 }, { f0: 0.84, f1: 0.90, x: -0.8, w: 0.45 }],
+        // small natural kickers — pillows of snow, not park features
+        kickers: [
+            { f: 0.16, x: -0.25, power: 2.2, w: 0.20 },
+            { f: 0.48, x: 0.25, power: 2.4, w: 0.20 },
+            { f: 0.78, x: -0.20, power: 2.2, w: 0.20 },
+        ],
+        rails: [],   // nothing built: untracked means untracked
+        pipes: [],
+        obst: [0.10, 0.16, 0.22, 0.30, 0.38, 0.44, 0.52, 0.60, 0.66, 0.72, 0.80, 0.86, 0.92],
+        // no crystals: the freeride law never brushes them (sim.js gates the
+        // brush on showoff) — a crystal here would be data nobody can read.
+    },
+]
+
+export const SECRET_COUNT = SECRET_SPINES.length
+// the whole catalog the builder knows: the six rotation mountains plus the
+// secret venues. tournament() still wraps at COURSE_COUNT — the race never
+// sees a venue.
+export const ALL_COURSES = COURSE_COUNT + SECRET_COUNT
+
+// #9023: the venue by id (null when the id is not a venue) — sim.js reads the
+// demanded mode off it, the select screen reads the name and the teaser.
+export const venueById = (id) => SECRET_SPINES.find((v) => v.id === id) || null
+
+// #9023: the course slot a venue rides (COURSE_COUNT + its place in the
+// secret shelf), or -1 when the id is not a venue — sim.js builds the venue
+// mountain off this, keeping the RAW idx so the scenery seed never collides.
+export const venueCourseIdx = (id) => {
+    const i = SECRET_SPINES.findIndex((v) => v.id === id)
+    return i < 0 ? -1 : COURSE_COUNT + i
+}
+
 // #889: the RACE is still three heats (rule 6 stands), but WHICH three of the
 // six mountains you ride rotates on the game seed. Even seeds ride the classic
 // front face — seed 0 keeps the original ALPINE → NEON → BASIN opening — odd
@@ -373,7 +514,12 @@ function placeObst(def, seed) {
 }
 
 export function buildCourse(idx) {
-    const def = SPINES[((idx % COURSE_COUNT) + COURSE_COUNT) % COURSE_COUNT]
+    // #9023: the secret venues live PAST the rotation — idx COURSE_COUNT..
+    // ALL_COURSES-1 build their own spine. The RAW idx rides the returned
+    // course (art.js recomputes the scenery seed from course.idx, rollPhase
+    // from idx) — wrapping here would collide the venues with rotation 0/1.
+    const secret = idx >= COURSE_COUNT && idx < ALL_COURSES
+    const def = secret ? SECRET_SPINES[idx - COURSE_COUNT] : SPINES[((idx % COURSE_COUNT) + COURSE_COUNT) % COURSE_COUNT]
     const seed = 1000 + idx * 77
     const segs = []
     let th = 0, cx = 0, cz = 0, y = 90
@@ -432,7 +578,7 @@ export function buildCourse(idx) {
         return { i, s: i * DS, x: cr.x, h: cr.h, mult: cr.mult, spent: false }
     })
     return {
-        name: def.name, theme: def.theme, idx: ((idx % COURSE_COUNT) + COURSE_COUNT) % COURSE_COUNT,
+        name: def.name, theme: def.theme, idx,
         treeD: def.treeD || 0.24,
         segs, N, length: N * DS, kickers, rails, pipes, obstacles, gullies, outcrops, gaps, chutes, crystals,
         rollPhase: idx * 1.7,

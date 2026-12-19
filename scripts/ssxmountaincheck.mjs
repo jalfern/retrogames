@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { buildCourse, terrainY, openness, undulate, bankTurn, sceneryPlan, COURSE_COUNT, DS, WALL_X, SHELF_PROPS, slopePos } from '../src/games/SSX/course.js'
+import { buildCourse, terrainY, openness, undulate, bankTurn, sceneryPlan, ALL_COURSES, DS, WALL_X, SHELF_PROPS, slopePos } from '../src/games/SSX/course.js'
 import { snowColor, buildTerrain, THEMES, GRIDS, SUN, GROOVE, TRACK_DARKEN, surfaceInfo, peaksRing, CLOUD_LAYER, cloudPlan, aerialHaze, hazeTier, peakSkinLuma, peakTone, PEAK_TINT, PEAK_SUN_AZ, SASTRUGI, cirrusMask } from '../src/games/SSX/art.js'
 import { makeGame, step } from '../src/games/SSX/sim.js'
 import { decide } from '../src/games/SSX/planner.js'
@@ -18,7 +18,7 @@ const ok = (name, cond) => { if (cond) { pass++; console.log(`PASS ${name}`) } e
 const here = dirname(fileURLToPath(import.meta.url))
 
 // ---- 1. summit: you start on top and the run falls away ---------------------
-for (let c = 0; c < COURSE_COUNT; c++) {
+for (let c = 0; c < ALL_COURSES; c++) {
     const co = buildCourse(c)
     const ys = co.segs.map((s) => s.y)
     ok(`${co.name}: seg 0 is the high point`, ys[0] >= Math.max(...ys) - 1e-9)
@@ -34,7 +34,7 @@ for (let c = 0; c < COURSE_COUNT; c++) {
 }
 
 // ---- 2. open face majority; walls only in gullies ----------------------------
-for (let c = 0; c < COURSE_COUNT; c++) {
+for (let c = 0; c < ALL_COURSES; c++) {
     const co = buildCourse(c)
     let openN = 0
     for (let i = 10; i < co.N - 10; i++) if (openness(co, i * DS) > 0.5) openN++
@@ -58,7 +58,7 @@ for (let c = 0; c < COURSE_COUNT; c++) {
 }
 
 // ---- 3. shaped snow: rollers, moguls, banking ---------------------------------
-for (let c = 0; c < COURSE_COUNT; c++) {
+for (let c = 0; c < ALL_COURSES; c++) {
     const co = buildCourse(c)
     let flips = 0, prev = null
     for (let s = 40; s < 340; s += 1) {
@@ -85,7 +85,7 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     // every vertex of the painted mesh must equal terrainY at its (s,x) —
     // the grid the camera paints is the grid the sim rides
     const NC = GRIDS.COLS.length
-    for (let c = 0; c < COURSE_COUNT; c++) {
+    for (let c = 0; c < ALL_COURSES; c++) {
         const co = buildCourse(c)
         const mesh = buildTerrain(co)
         const pos = mesh.geometry.attributes.position
@@ -142,7 +142,7 @@ for (let c = 0; c < COURSE_COUNT; c++) {
 {
     const shelf = JSON.parse(readFileSync(join(here, '..', 'public', 'models', 'shelf.json'), 'utf8'))
     const ids = new Set(shelf.entries.map((e) => e.id))
-    for (let c = 0; c < COURSE_COUNT; c++) {
+    for (let c = 0; c < ALL_COURSES; c++) {
         const co = buildCourse(c)
         const plan = sceneryPlan(co)
         ok(`${co.name}: props scattered (${plan.length})`, plan.length >= 60)
@@ -200,7 +200,7 @@ for (const f of ['course.js', 'sim.js', 'planner.js']) {
         const vert = 0.5 - rv / fov
         return vert >= 0.02 && vert <= 1 / 3 && Math.abs(sd.az) <= halfH * 0.85
     }
-    for (let c = 0; c < COURSE_COUNT; c++) {
+    for (let c = 0; c < ALL_COURSES; c++) {
         const co = buildCourse(c)
         ok(`${co.name}: sun/moon sits in the chase-cam upper third at gate/cruise/boost`,
             sunInUpperThird(8, false, co.theme) && sunInUpperThird(18, false, co.theme) && sunInUpperThird(30, true, co.theme))
@@ -226,7 +226,7 @@ for (const f of ['course.js', 'sim.js', 'planner.js']) {
 //          varied peak ring, finish grandstands ----------------------------------
 {
     const luma = (rgb) => rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11
-    for (let c = 0; c < COURSE_COUNT; c++) {
+    for (let c = 0; c < ALL_COURSES; c++) {
         const co = buildCourse(c)
         if (!co.gullies.length) continue
         const gl = co.gullies[0]
@@ -425,7 +425,7 @@ for (const f of ['course.js', 'sim.js', 'planner.js']) {
             /sunDisc\.add\(halo\)/.test(artSrc) && /AdditiveBlending/.test(artSrc))
     }
     // #665 item 6: race-day grandstands at the finish, clear of gullies
-    for (let c = 0; c < COURSE_COUNT; c++) {
+    for (let c = 0; c < ALL_COURSES; c++) {
         const co = buildCourse(c)
         const plan = sceneryPlan(co)
         const stands = plan.filter((p) => p.id === 'grandstand')
@@ -463,7 +463,7 @@ for (const f of ['course.js', 'sim.js', 'planner.js']) {
 // clear hole so the board starts ABOVE it and punches through in the drop.
 // terrainY/physics are untouched — only the plan and its geometry are pinned.
 {
-    for (let c = 0; c < COURSE_COUNT; c++) {
+    for (let c = 0; c < ALL_COURSES; c++) {
         const co = buildCourse(c)
         const L = CLOUD_LAYER
         const P0 = slopePos(co, 0, 0)
