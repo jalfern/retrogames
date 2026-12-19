@@ -1247,6 +1247,11 @@ While it is open: the warden logs DNS DEAD every tick and its pulse says dns=DEA
         NDJS="$LOG_DIR/neverdry-run.mjs"
         git -C "$REPO" show origin/main:scripts/lib/idle.mjs > "$LOG_DIR/lib/idle.mjs" 2>/dev/null \
             || cp "$REPO/scripts/lib/idle.mjs" "$LOG_DIR/lib/idle.mjs" 2>/dev/null || true
+        # #8851: idle.mjs imports lib/gapdedup.mjs (#8730) — same closure rule
+        # as squads.mjs (#7557) and zerocall.mjs (#8462): without this the
+        # neverdry run dies at import and every idle kick silently dies.
+        git -C "$REPO" show origin/main:scripts/lib/gapdedup.mjs > "$LOG_DIR/lib/gapdedup.mjs" 2>/dev/null \
+            || cp "$REPO/scripts/lib/gapdedup.mjs" "$LOG_DIR/lib/gapdedup.mjs" 2>/dev/null || true
         git -C "$REPO" show origin/main:scripts/neverdry.mjs > "$NDJS" 2>/dev/null \
             || cp "$REPO/scripts/neverdry.mjs" "$NDJS" 2>/dev/null || true
         ND=""
