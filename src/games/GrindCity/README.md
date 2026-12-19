@@ -15904,6 +15904,55 @@ precedent).
   gate-line ride byte-identical at 25..26 (the append-only law), their
   slab-edge and ledge-to-ledge reads untouched furniture.
 
+## THE TERMINAL WEARS ITS FIT-OUT (#9140 — the look axis: the terminal interior, lane c)
+
+The scout's frame (the terminal stream's own seat — tick 520, rider (244,10)
+facing WSW) showed THE TERMINAL's played surface reading as an empty parking lot
+under a dead canopy: the edge kit hugging the north, south and east walls with
+nothing at eye level between the lens and the horizon along the line the rider
+crosses, and the canopy's underside a flat dark slab — the trusses run WITH the
+view and the purlins read only at the roof's own edge. This slice names two
+laws and seats them, both draw-only (sim.js hears zero bytes).
+
+- **THE FIT-OUT LAW.** `TERMINAL_LINE_BAND` (ambience.js) names the played
+  line's band — x 242..262, z -10..16: the west approach lane (x ~251), the
+  mouth exit ((251,16) → (240,7)) and the hall's transit toward the gate desks
+  — and `TERMINAL_LINE_KIT` seats ten eye-level anchors inside it: four
+  planters (concrete troughs in the house's tree hues), two benches, two post
+  signs (dark boards, warm slats on BOTH faces) and two waiting figures. The
+  dressing sits BESIDE the line, not on it: the lane and the exit diagonal stay
+  clear so no figure or planter is ever skated through — the band's view is
+  dressed, the ride is not obstructed (the curb-and-verge read the reference
+  sheets make). Every anchor sits on flat floor and off every ridden surface by
+  the #8820 kit law's own filter, and the waiting figures ride the house's
+  jointed rig: `buildFigure` leaves `buildLife` as an exported module function,
+  so the hall's people are the plaza's people, not a lower grade of character
+  (#7800 item 2).
+- **THE CANOPY LAW.** The underside wears structure in the shed's own steel:
+  luminaire rows hung under each purlin line (the x 252 row passes over the
+  played lane) with hanger rods, a bottom flange under every truss (the I-beam
+  read from below), two hung departure boards over the lane facing the rider's
+  travel, and face detail at every height — sign slats on the mezzanine's crisp
+  south fascia, panel seams and a board strip on the bearing wall's hall face,
+  bases, capitals and a lightbox panel on every column.
+- **THE PROOF.** grindcheck's fit-out wire row (the band constant named once,
+  the distributed-dressing count reading ten, the canopy's three structure
+  moves pinned, sim clean) and its runtime row (every line anchor inside the
+  band on flat floor off every ridden surface, every anchor carrying scene
+  geometry at eye level — dressed 10/10 — and the canopy carrying its luminaire
+  rows and hung boards). Plus the terminal stream's canvas pair-leg: before
+  `f0ebb9a`, after this head — the route traces byte-identical (the draw-only
+  proof), the sheet's terminal tiles dressed.
+- **PROVE-RED.** `--mutate fitoutoff` empties `TERMINAL_LINE_ANCHORS`: the
+  distributed-dressing count falls to zero and the wire row reds (`caught (1
+  red)`); the runtime row reddens beside it if the kit renderer ever drops a
+  kind the law names (a dropped kind leaves an anchor with no scene geometry).
+- **HONEST GAPS.** The hall's waiting figures stand in a baked waiting stance —
+  the city's gait law (#7800's stepLife) is the next pass for them; and the
+  canopy's luminaire rows carry the read from the lane while the slab's own
+  underside between the purlin lines stays one quiet plane (the flanges carry
+  the structure, the plane stays the shed's).
+
 ## THE SKATE SURFACES (#8840 — the look axis: five parks, five ground languages, lane d)
 
 The sameness test's answer: the five live parks shared ONE surface language —
