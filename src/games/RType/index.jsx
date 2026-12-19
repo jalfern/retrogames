@@ -602,16 +602,40 @@ export default function RType() {
         const resize = () => {
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
+            // #9139 — on touch the pad owns the bottom band and the wrapper
+            // reserves it (paddingBottom: var(--vcpad-h), published by
+            // VirtualControls #8920; unset on desktop, so 0px and the fit is
+            // byte-identical). Scale against the CONTENT box so the
+            // letterboxed field never sits under the thumb row: the gear row
+            // and the #9087 charge gauge ride the field's bottom edge, and
+            // that is exactly where the WEAR disc used to land.
+            const pad = parseFloat(getComputedStyle(wrap).paddingBottom) || 0
+            const availH = r.height - pad
             // RETRO integer scale (docs/ART.md: the original machine's pixels,
             // 5 s recognition): a fractional fit (3.214x at 1280x720) resamples
             // every edge unevenly and the whole cabinet shimmers. Floor to whole
             // pixels — the flex wrapper letterboxes evenly around it.
-            const sc = Math.max(1, Math.floor(Math.min(r.width / W, r.height / H)))
+            const sc = Math.max(1, Math.floor(Math.min(r.width / W, availH / H)))
             canvas.style.width = `${W * sc}px`
             canvas.style.height = `${H * sc}px`
+            // #9139 — when the reserved band leaves less than the field's own
+            // height (a 390px-tall phone gives the full pad 188 of them), flex
+            // centering splits the overflow and clips the score row at the top.
+            // Pin the field to the TOP of the band instead: the score stays whole
+            // and the field's bottom strip rides the letterbox gap beside the
+            // d-pad, above the face row (measured: face tops 292 vs field bottom
+            // 224 at 844x390) — the gauge reads with the pad up.
+            const over = H * sc - availH
+            canvas.style.transform = over > 0 ? `translateY(${Math.round(over / 2)}px)` : ''
         }
         window.addEventListener('resize', resize)
         resize()
+        // #9139 — --vcpad-h lands an rAF after the pad mounts and moves with
+        // every rotation; the wrapper's content box travels with it, and the
+        // ResizeObserver sees exactly that change (window resize alone can
+        // miss the pad's late publish).
+        const ro = new ResizeObserver(resize)
+        ro.observe(wrap)
         raf = requestAnimationFrame(frame)
 
         if (import.meta.env.DEV) {
@@ -918,6 +942,7 @@ export default function RType() {
             window.removeEventListener('blur', onBlur)
             window.removeEventListener('pointerdown', onPointer)
             window.removeEventListener('resize', resize)
+            ro.disconnect()
             cancelAnimationFrame(raf)
             canvas.remove()
         }
@@ -926,7 +951,7 @@ export default function RType() {
     const handleResume = () => { pausedRef.current = false; setPaused(false); audioController.setMusicLevel(1) } // #3047: the bed comes back with the fight
 
     return (
-        <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
+        <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)', paddingBottom: 'var(--vcpad-h, 0px)' }}>
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'R-TYPE')} onResume={handleResume} />}
             {/* #2931 the thumb gets the throw too: VirtualControls' third verb
                 (established by Double Dragon/PoP/Excitebike — still ONE pad, Jon's
