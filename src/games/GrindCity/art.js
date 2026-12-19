@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -3534,8 +3534,8 @@ const STREET_TREE_IDS = ['tree_oak', 'tree_pine']
 // #8948 — the street-line's lamp post: the shelf's own forge-made post (the
 // park kit rides the same GLB at the same scale, #8930), pulled through the
 // street's loader so the line-side lamps swap like the ring's bins do.
-const STREET_LAMP_IDS = ['lamp_post']
-const STREET_PROP_SCALE = { bench_city: 3.75, trash_a: 4.3, trash_b: 8.1, fire_hydrant: 2.6, tree_oak: 1.7, tree_pine: 1.25, lamp_post: 1.4 }
+const STREET_LAMP_IDS = ['lamp_post', 'signpost']   // #9042 — the band's signs ride the shelf's signpost (scenery dir)
+const STREET_PROP_SCALE = { bench_city: 3.75, trash_a: 4.3, trash_b: 8.1, fire_hydrant: 2.6, tree_oak: 1.7, tree_pine: 1.25, lamp_post: 1.4, signpost: 1.2 }
 let streetPropsCache = null
 function loadStreetProps() {
     if (!streetPropsCache) {
@@ -3582,7 +3582,8 @@ function swapStreetProps(entries) {
                 : kind === 'bin' ? (i % 2 ? 'trash_b' : 'trash_a')
                     : kind === 'hydrant' ? 'fire_hydrant'
                         : kind === 'lamp' ? 'lamp_post'   // #8948 — the line-side lamps
-                            : kind === 'tree' ? ((((i + 1) * 2654435761) >>> 0) % 100 < 60 ? 'tree_oak' : 'tree_pine')
+                            : kind === 'sign' ? 'signpost' // #9042 — the band's signs ride the shelf
+                                : kind === 'tree' ? ((((i + 1) * 2654435761) >>> 0) % 100 < 60 ? 'tree_oak' : 'tree_pine')
                                 : null
             if (!id || !props[id]) continue
             while (grp.children.length) grp.remove(grp.children[0])
@@ -5075,7 +5076,10 @@ export function buildCity(scene) {
         // the verge's shadow line): inside the concrete family, not a new law
         const soilMat = new THREE.MeshStandardMaterial({ color: 0x3a322a, roughness: 1 })
         const streetLineSwaps = []
-        STREETLINE_KIT.forEach((c, ci) => {
+        // #9042 — the band the lane faces rides the same draw: one walk over
+        // the two kits, one material set, one swap list
+        const STREETLINE_DRESS = [...STREETLINE_KIT, ...PLAZA_BAND_KIT]
+        STREETLINE_DRESS.forEach((c, ci) => {
             const grp = new THREE.Group()
             grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
             grp.rotation.y = c.ry
@@ -5216,6 +5220,43 @@ export function buildCity(scene) {
                 const strip = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.09, 0.03), bloomMats[1])
                 strip.position.set(1.55, 2.06, 0.37)
                 grp.add(bp, board, map, strip)
+            } else if (c.kind === 'bench') {
+                // #9042 — the band's bench: seat slab on two iron legs with a
+                // back slat course, open side to the lane it dresses (the kit's
+                // ry turns it); the code draw is the fallback — the shelf's
+                // bench_city rides the swap when the loader answers.
+                const seat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.07, 0.45), palmTrunkMat)
+                seat.position.y = 0.46
+                const back = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.28, 0.06), palmTrunkMat)
+                back.position.set(0, 0.78, -0.2)
+                grp.add(seat, back)
+                for (const lx of [-0.72, 0.72]) {
+                    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.46, 0.4), ironMat)
+                    leg.position.set(lx, 0.23, 0)
+                    grp.add(leg)
+                }
+            } else if (c.kind === 'bollard') {
+                // #9042 — the bollard line: a short iron post under a cast cap.
+                // The code draw is the only honest source — the street shelf
+                // carries no bollard (named in the kit's note, never silent).
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.75, 8), ironMat)
+                post.position.y = 0.375
+                const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), ironMat)
+                cap.position.y = 0.78
+                grp.add(post, cap)
+            } else if (c.kind === 'sign') {
+                // #9042 — the band's sign: a post on a ground pad with a panel
+                // and a face strip; the code draw is the fallback — the shelf's
+                // signpost rides the swap when the loader answers.
+                const pad = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.3), stoneMat)
+                pad.position.y = 0.03
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.9, 0.08), ironMat)
+                post.position.y = 0.95
+                const panel = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.06), ironMat)
+                panel.position.set(0, 1.95, 0)
+                const face = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.42, 0.03), bulbMat)
+                face.position.set(0, 1.95, 0.045)
+                grp.add(pad, post, panel, face)
             } else {
                 // #8972 — the verge: ground language (#8840), drawn with the
                 // curb, never replacing it. The 19.6 m moss strip stays; it
@@ -5248,8 +5289,10 @@ export function buildCity(scene) {
             }
             // #8948 — the lamps and bins ride the shelf; #8972 — the palms,
             // the stop, the planters and the verge are code-drawn to the bar
-            // (the index carries none of them honestly; the README names it)
-            if (c.kind === 'lamp' || c.kind === 'bin') streetLineSwaps.push({ grp, kind: c.kind, i: ci })
+            // (the index carries none of them honestly; the README names it).
+            // #9042 — the band's benches, signs and lamp ride the shelf too;
+            // its bollards stay code-drawn (the street shelf carries none)
+            if (c.kind === 'lamp' || c.kind === 'bin' || c.kind === 'bench' || c.kind === 'sign') streetLineSwaps.push({ grp, kind: c.kind, i: ci })
             grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
         })

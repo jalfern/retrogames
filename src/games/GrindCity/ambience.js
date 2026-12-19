@@ -410,6 +410,38 @@ export const STREETLINE_KIT = [
     { kind: 'lamp', x: -32.4, z: -28.6, ry: 0, s: 1 },
 ]
 
+// ── #9042 — THE PLAZA WEARS ITS MID-GROUND: the band the lane faces ──────────
+// The fifth frozen sheet (environment-and-people) and the college-line sheet
+// both carry the street's furniture along the ride on BOTH sides, so the
+// direction of travel always carries something to its edge. #8948 dressed the
+// line's west band (the walk north of the last leg); the recorded line run's
+// FORWARD and TRAVEL-SIDE view — the two-thirds of the frame the chase camera
+// faces over legs 5-6 — was bare apron out to the transition band. This band
+// is that mid-ground: a planted run, two benches, a bollard line, a lamp and
+// two signs set AHEAD and BESIDE the line's legs on the plaza's own flat,
+// carrying east to the pair of planters #8948 already seated at the drop-in
+// mouth's shoulder. Same law as STREETLINE_KIT, extended not broken: draw-only
+// (the sim never sees it), seated through groundHeightAt, and clear of every
+// ridden surface AND of the recorded win line's legs — grindcheck's #9042 row
+// measures it with #8948's own predicates plus the band's pocket. Kit pulls
+// only from license-checked shelf sources: the benches ride bench_city and the
+// lamp lamp_post through the street's own loader; the bollards and the signs
+// stay code-drawn — the street shelf carries neither (the signpost on the
+// shelf rides the park kit's loader, not the street's), named here, never
+// silent. Explicit anchors, zero randomness: the street is designed.
+export const PLAZA_BAND_KIT = [
+    { kind: 'planter', x: -16.0, z: -25.0, ry: 0.25, s: 1 },
+    { kind: 'bench', x: -13.0, z: -24.2, ry: Math.PI + 0.2, s: 1 },
+    { kind: 'bench', x: -10.6, z: -23.2, ry: Math.PI - 0.25, s: 1 },
+    { kind: 'bollard', x: -8.6, z: -22.4, ry: 0, s: 1 },
+    { kind: 'bollard', x: -7.8, z: -22.0, ry: 0, s: 1 },
+    { kind: 'bollard', x: -7.0, z: -21.6, ry: 0, s: 1 },
+    { kind: 'planter', x: -5.0, z: -20.8, ry: -0.15, s: 1 },
+    { kind: 'sign', x: -4.2, z: -17.6, ry: -0.45, s: 1 },
+    { kind: 'lamp', x: -2.6, z: -19.9, ry: 0, s: 1 },
+    { kind: 'sign', x: 0.8, z: -14.8, ry: -0.4, s: 1 },
+]
+
 // road-side lamps: the ring road's own light line, taller than the plaza's
 export const ROAD_LAMPS = Array.from({ length: 14 }, (_, i) => {
     const a = (i / 14) * Math.PI * 2 + 0.13
@@ -618,6 +650,11 @@ export const STANDERS = [
     { x: 46, z: 12, ry: -Math.PI / 2, kind: 'watch' },
     { x: 12, z: 44, ry: Math.PI, kind: 'phone' },
     { x: -16, z: 44, ry: Math.PI * 1.05, kind: 'lean' },
+    // #9042 — the band's own two: a watcher and a phone-thumb beside the new
+    // furniture on the plaza's flat, so the mid-ground reads lived-in and not
+    // placed (the fifth sheet's NPC law: how they stand, where they sit).
+    { x: -12.4, z: -23.4, ry: Math.PI * 0.95, kind: 'watch' },
+    { x: -5.8, z: -19.6, ry: Math.PI * 1.05, kind: 'phone' },
 ]
 
 /** Pose of stander i at world time t: breathing, a slow weight shift, and a
