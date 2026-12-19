@@ -699,11 +699,23 @@ and shipped this session, one open:
   caught it (53 pageerrors before the fix, 0 after). The reset now rebuilds the
   visuals with the new field, mirroring the `toAttract` test hook; `ssxcheck`
   pins the rebuild.
-- **OPEN: kicker lips are hard to spot at chase distance.** All six courses
-  carry kickers (3.8–5.7 per km) but at the chase cam (9.5 m back, fov ~76,
-  rider ~1/8 of the frame) the lips read as flat terrain until the rider is on
-  them; `ssxcheck` pins only the START vista (#780), not chase distance. Later
-  pass: a lip tell that reads at chase distance.
+- **CLOSED (#8815, forge slot a 2026-12-18): kicker lips were hard to spot at
+  chase distance.** All six courses carry kickers (3.8–5.7 per km) but at the
+  chase cam the lips read as flat terrain until the rider is on them. The fix
+  is a lip tell: a hard-edged stroke painted on the five rows BEFORE each
+  crest (gap lips are kickers, so crevasses get it free), in the #7846
+  pipe-coping "edge = built launch feature" grammar — colour only, `featureLift`
+  and `terrainY` never see it. Each theme's target was measured on a pinned
+  chase shot, not guessed: the render curve is FLAT over day-snow albedo (node
+  173 and node 250 both display ≈200 luma; a black-albedo control displays
+  ≈126), so day mixes to a node-110 packed-shadow crease across a
+  `LIP_FEATHER = 1.0`-wide fold (the width, not a tight skirt, is what keeps
+  the #638 fences' 0.2 grid under 42 luma: worst step 37.9); night snow is
+  dark so the bright coping reads at 0.45; dusk snow is bright pink and its
+  coping cannot read there, so dusk takes the same packed-shadow grammar in
+  its own purple at 0.85. Proven by pinned day/night/dusk chase shots (the
+  band reads 24–40 luma on screen) plus `ssxterraincheck`, `ssxmountaincheck`
+  and `ssxcheck`.
 
 Ruled out by play, not filed: the pad invisible on the phone legs was the #290
 law (the first keyboard input hides the pad) — a mid-run touch probe shows the

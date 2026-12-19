@@ -69,6 +69,28 @@ export const THEMES = {
     },
 }
 
+// #8815: kicker-lip tell strength per theme — see surfaceInfo. The stroke
+// inverts like the #7846 coping: a dark fold-shadow crease by day (day snow
+// clips the +15 % lift pop to white, so only a darker edge reads, and the
+// open-face whiteness guard caps blue-cast), a bright coping streak at night
+// where the snow is dark, and a dark purple fold at dusk where the snow is
+// bright pink and even a full-mix coping cannot read against it. The values are
+// fence-measured, not taste: the #638 continuity fences (ssxterraincheck,
+// ssxmountaincheck — both day course only) sample x on a 0.2 grid and budget
+// 42 luma per step, so a deep band's depth is bought with LIP_FEATHER width:
+// their worst step is 0.2·(base−band)/F. And depth is not taste either — the
+// render curve is FLAT over day-snow albedo (a pinned chase shot with a
+// black-albedo control row measures node 173 and node 250 both displaying
+// ≈200 luma, while node 0 displays ≈126), so a band that is to READ at chase
+// distance must sit below node ≈150. Day therefore mixes to a node-110 crease
+// across a node-1.0-wide fold: a ≈37-luma fence step with margin. Re-run
+// scripts/ssxterraincheck + ssxmountaincheck before touching these.
+const LIP_TELL = { day: 1.0, night: 0.45, dusk: 0.85 }
+// Lateral falloff width (piste units, linear from the kicker centreline) —
+// see LIP_TELL: the fold is wide because the fences' 0.2 grid leaves no
+// margin at day depth with a tight skirt.
+const LIP_FEATHER = 1.0
+
 // #665: sun/moon sits in the chase-cam's upper third — anchored to the rider's
 // heading (the sky group never rotates, and the centreline does). az = angle
 // left of the view axis, el = elevation. day lifts the disc into the frame.
@@ -426,6 +448,47 @@ export function surfaceInfo(c, s, x) {
     }
     if (lift > 0.3) rgb = rgb.map((v) => Math.min(255, v * (1 + 0.15 * smooth01((lift - 0.3) / 2))))
     else if (lift < -0.3) rgb = rgb.map((v) => v * (1 + Math.max(-0.62, lift * 0.055)))
+    // #8815: the kicker-lip tell — the takeoff edge reads at chase distance.
+    // The lift pop above is invisible on day snow (it clips to white) and faint
+    // at night, so the approach face of every kicker gets a hard-edged stroke
+    // in the #7846 pipe-coping language: same "edge = built launch feature"
+    // grammar, painted on the wedge's own edge profile so the stroke sits on
+    // the ramp it announces (crevasse launch lips are kickers too — #889 — and
+    // get it free). Colour only: featureLift, terrainY and the sim never see
+    // this (painted == ridden, ssxmountaincheck). The band is the five rows
+    // BEFORE the crest with HARD edges (a feathered ramp measured only ~12
+    // luma of along-run contrast at chase distance — the stroke must read as
+    // one marked takeoff zone). The crest row itself is left to the lift pop
+    // above: on day snow that clips to white, so the stroke reads as the dark
+    // half of a bright-line-over-dark-fold edge pair — the #7846 coping
+    // grammar at kicker scale. Two measured facts shape the stroke: the render
+    // curve is FLAT over day-snow albedo (node 173 and node 250 both display
+    // ≈200 luma on a pinned chase shot — a black-albedo control row displays
+    // ≈126, so the curve opens only below ≈150), and the lateral falloff is a
+    // linear fold of LIP_FEATHER, not the wedge's 0.4·w skirt, because the #638
+    // fences sample x on a 0.2 grid and a tight skirt leaves them no margin at
+    // day depth (LIP_TELL).
+    for (const k of (c.kickers || [])) {
+        const dLip = s / DS - k.lip
+        if (dLip < -5 || dLip > -1) continue
+        const dx = Math.abs(x - k.x)
+        if (dx >= LIP_FEATHER) continue
+        const edge = 1 - dx / LIP_FEATHER
+        const tellT = LIP_TELL[c.theme] * edge
+        if (tellT <= 0.01) continue
+        // Targets, each measured to READ on its own snow (pinned chase shots):
+        // day is a packed-shadow crease at node ≈110 — below the render curve's
+        // flat top, blue-capped so the whiteness guard holds b-r under 40.
+        // Night snow is dark (node ≈92), so the bright pipe coping reads as a
+        // lit streak at 0.45. Dusk snow is BRIGHT (node ≈182) and the coping is
+        // only ≈199 there — no mix of it can read — so dusk takes the same
+        // packed-shadow grammar as day, in its own purple.
+        let tc
+        if (c.theme === 'day') tc = [100, 110, 133]
+        else if (c.theme === 'night') tc = T.pipeCope
+        else tc = T.shadow
+        rgb = rgb.map((v, j) => v * (1 - tellT) + tc[j] * tellT)
+    }
     return { rgb: rgb.map(clamp255), rockT, rawRock, relax, grad, crest, hollow, above, litFace, iceT }
 }
 
