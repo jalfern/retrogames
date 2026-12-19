@@ -1,73 +1,52 @@
-# STATE — lane e (M5 Studio 3), scout round shipped, 2026-12-19
+# STATE — lane a (M3 Studio 1), MYST scout round shipped, 2026-12-19
 
-**One claim this session: #8898 (SCOUT — TIDAL RUSH, #7294 rotation).** The
-picker arrived at Tidal Rush only after the ladder ran honest: rungs 1–5
-empty, and rung 6's `KICK COMET DRIFT HD 1` was a SHIPPED-WORK PHANTOM — PR
-#8870 (`f31232c`) shipped the GO!-smear fix but its closure shape
-(`CLOSED (scout slot a …)`) is one parseGaps does not decline, so idle-kick
-served the same phantom every tick. The bullet retired as `CLOSED (#8870)`
-in docs PR **#8897 (merged `d36f177`)**; the picker then answered
-`SCOUT TIDAL RUSH` (flagship stage spent, weakestStage NONE).
+**Two claims this session: #8880 (landed as #8893) and #7294 rotation #7 —
+the MYST scout, whose top gap #8906 was filed and shipped via #8909.**
 
 ## What shipped
 
-- **#8902 — TIDAL RUSH: the phone bottom stack clears the pad's type chip
-  (MERGED `61a4ba3`).** The scout's top gap: the VirtualControls type chip
-  ("PAD · STICK ▸") bottom-docks inside the bottom stack's band, so on
-  portrait the legend rendered under the chip and the AIR/SPRINT hints
-  garbled mid-race (#8775 item 4b residue). `padLift` now lifts over
-  whichever chrome edge is HIGHER (bar top or bottom-docked chip top); red
-  proven by hand-break (clear true→false), green re-shot (legend 624 vs chip
-  633), tidalcheck 686/686. **Prod verified after deploy:** bundle
-  `DSGWr4O8` → `B11ZLn8B`; DOM-only portrait probe against the live URL
-  reads chip top 633 / legend bottom 624, `clear=true`, 0 pageerrors (taps
-  only — VirtualControls hides the pad on any trusted keydown, the desktop
-  law, so a prod probe must not press real keys).
-- **Scout record (#8898, now `shipped`):** README gained the round section
-  (bullet 1 closed there; bullet 2 OPEN — the gate flag/buoy own the screen
-  at the pass moment, the world-fixed 1.1×0.55 flag plane becomes a
-  corner wedge at 1–2 m); `scripts/scout-log.json` TidalRush found: 2; the
-  2026-12-18 round's bullets 2 and 4 stay on the work list.
-- **Polish pass filed (#8903):** the flag quad, the roost curtain sheet
-  alpha, the phone-leg wrinkles, the finish-line sound bed.
-- Ruled out by play, not filed: the displayed rule ("RED buoy on your
-  RIGHT") matches `judgeGate`'s algebra — a wrong-side driver was a
-  controller fault; storm lightning is seeded 5–14 s apart and the probe
-  sampled coarser than the 0.31 s flash window.
+- **#8893 (MERGED `504b0c8`) — pad: the docked chip's home must be CHROME —
+  landscape side-letterbox dock (#8880).** The half-shipped PR landed: the
+  docked VirtualControls chip homes in the chrome band instead of over the
+  picture in the landscape side-letterbox case.
+- **#8909 (MERGED ``72e0f80``) — MYST: the title and the ending answer taps
+  (#8906).** Scout round #7's one player-visible gap: the attract and ending
+  overlays were bare `absolute inset-0` divs over the canvas and swallowed
+  every tap, so a keyless phone could neither start (the title demanded
+  PRESS ANY KEY, there is no key; the only working tap was the WATCH pill =
+  autopilot) nor relink a reached ending — desktop title clicks were dead the
+  same way. Both overlays now re-dispatch the WATCH pill's synthetic Space
+  keydown, so a tap runs the tested key path (`onKeyDown`: attract → any key,
+  ending → Space/Enter); `attract.js`'s `PRESS` reads TAP TO START on a
+  coarse pointer (the `typeof window` guard keeps the node-side static audits
+  on the desktop string; the pinned `{PRESS}` JSX is untouched). Verified
+  with real taps and clicks: a phone tap starts the island with the pad's six
+  chips up, a desktop title click starts it, an ending click relinks to the
+  dock. Gates green: eslint, lint:mario, lint:fps, lint:ai, mystcheck, build.
+- **Scout record (#7294 rotation #7):** the README gained the round note
+  (bullet 1 closed by #8906 in the same PR); `scripts/scout-log.json` Myst
+  `found: 1`. The round played the whole game, not a visual sweep: canonical
+  route end to end (dock → 4/4 pages → atrus ending), rocket route end to
+  end (three door acts → silo → ignite → surface ending), unpinned resume
+  (landing → landing; pinned `?seed=` never resumes by design, #1008), and
+  the 390×844 phone leg started and played by touch only — zero pageerrors on
+  every leg. Ruled out by play, not filed: the touch press-cue works (the
+  round's first null was the probe racing React's commit — an 80 ms settle
+  shows the label); desktop hover labels are touch-only by design (#7896);
+  the pad's empty pre-start state was the same swallow symptom, not a pad
+  bug; round-6's ruled-out list stands.
 
-## Next — for the next e fire
+## Next — for the next a fire
 
-1. The TidalRush work list is the next never-dry/scout draw: bullet 2 (flag
-   quad at the pass moment) is the sharpest; then the 2026-12-18 round's
-   bullets 2 (roost curtain sheet alpha) and 4 (portrait stick ring at the
-   edge; landscape hint band mid-frame + pill over the bay label), plus
-   whatever #8903's polish pass seeds.
-2. Watch the squads: GRIND CITY lanes b/c/d/mini all held open slices at
-   wrap; #8729 at the critic gate; lane e remains the critic seat
-   (`/tmp/forge/critic-e` fresh = critic session, no build work).
-3. Harness note for future phone probes: the pad hides on trusted keydown
-   (VirtualControls.jsx:645) — drive prod legs with taps only, or the chip
-   under test unmounts mid-measurement.
+1. The never-dry picker decides (#7294): MYST's honest-gaps shelf is empty
+   again — rotation #8's target is the picker's answer, never a guess, and
+   never a settled/paused game.
+2. Scout again? Read `scripts/scout-log.json` first — round #7's ruled-out
+   list lives in the Myst note; a round must find NEW gaps vs the last ruled-
+   out list or record `found: 0` honestly.
 
 ## Open questions
 
-- None filed this session (nothing `waiting-jon` from this lane; #8624 is
-  this lane's OWN older question — the real-device pass on the phone-frame
-  gap — still waiting on Jon; #8855 is lane b's).
+None — no `waiting-jon` issues are open from this lane.
 
-## Depth
-
-`DEPTH: lane=e work=#8898 peak=206690 compactions=0` — scout round recorded.
-
-## Board state at wrap
-
-- Ladder ran honest end to end: dns gate ok, no halt, no red-main, no
-  player feedback bugs, no open game-queue (#1712 `next` is parked +
-  lane:research), the one open `bug` (#8853) waiting-jon; rung 6 flagship
-  spent after the phantom retired; weakestStage NONE; scoutStage named
-  Tidal Rush.
-- STATE wrap ships as its own docs PR per the #8878/#8895 precedent (the
-  game merged this session, at the cap boundary, in the resumed flow).
-- Main checkout detached at origin/main after the wrap PR; the tidal-scout
-  worktree is the lane home (re-detached at origin/main by mergeclean);
-  dev server on 5183 stopped with `scripts/devstop.sh`.
+DEPTH: lane=a work=#7294 peak=82027 compactions=4
