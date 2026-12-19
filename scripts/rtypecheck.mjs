@@ -4385,6 +4385,9 @@ if (MUTANT) {
     // The straight road is byte-identical to the pre-fork build: these pins
     // were recorded on origin/main BEFORE the portal existed. Any edit that
     // leaks the fork into the straight road's stream breaks them.
+    // #8854 re-recorded: the purse and the live ring joined stateHash as sim
+    // truth, so every mark carries two more mixes. The autopilot never bombs —
+    // the stream itself is untouched, the pins only moved with the hash.
     const gs = makeGame(1)
     const marks = {}
     while (gs.tick < 1500 && gs.mode === 'play') {
@@ -4393,8 +4396,8 @@ if (MUTANT) {
         if ([300, 600, 900, 1200, 1500].includes(gs.tick)) marks[gs.tick] = stateHash(gs)
     }
     r.check('#8493 the straight road is byte-identical — the fork leaks nothing into the pinned stream',
-        marks[300] === 923077973 && marks[600] === 1812648173 && marks[900] === 1949980751 &&
-        marks[1200] === 2287758112 && marks[1500] === 3273859996,
+        marks[300] === 3168025797 && marks[600] === 2832585885 && marks[900] === 1523672319 &&
+        marks[1200] === 3322102080 && marks[1500] === 2435097548,
         JSON.stringify(marks))
 }
 
@@ -4570,6 +4573,216 @@ if (MUTANT) {
     }
     r.check("#8508 the hidden road is winnable to the end — the road's gate falls on at least one seed",
         cleared >= 1, `cleared ${cleared}/6`)
+}
+
+// ------------------------------------------ #8854 the cabinet's second button ---
+{
+    // BOMBS: the scout's top gap, built. The press spends one of the purse
+    // and opens the ring at the hull; the ring erases enemy fire, one-shots
+    // soft bodies and chips armour a flat bite; the purse is sim truth — the
+    // hash hears it, CONTINUE refills it, death never does, and the
+    // autopilot (the winnability brain) never touches it.
+    const bombPad = (o = {}) => ({ left: false, right: false, up: false, down: false, a: false, b: false, l: false, wear: false, bomb: false, ...o })
+    const gs = makeGame(1)
+    gs.ship.inv = 999999
+    r.check('#8854 the purse opens at three — the cabinet carried it from day one',
+        gs.bombs === 3 && gs.blasts.length === 0, `bombs=${gs.bombs} blasts=${gs.blasts.length}`)
+    step(gs, bombPad({ bomb: true }))
+    r.check('#8854 one press spends one — the ring opens at the hull and speaks',
+        gs.bombs === 2 && gs.blasts.length === 1 && gs.events.includes('bomb') && gs.blasts[0].x === gs.ship.x && gs.blasts[0].y === gs.ship.y,
+        `bombs=${gs.bombs} blasts=${gs.blasts.length}`)
+    step(gs, bombPad({ bomb: true }))
+    step(gs, bombPad({ bomb: true }))
+    r.check('#8854 holding the button does not re-fire — the edge stands like POD/WEAR',
+        gs.bombs === 2, `bombs=${gs.bombs}`)
+    step(gs, bombPad({}))
+    step(gs, bombPad({ bomb: true }))
+    r.check('#8854 release and press again — the next bomb answers', gs.bombs === 1, `bombs=${gs.bombs}`)
+    gs.bombs = 0
+    step(gs, bombPad({}))
+    const n0 = gs.blasts.length
+    step(gs, bombPad({ bomb: true }))
+    r.check('#8854 an empty purse is silent — no ring, no spend, no crash',
+        gs.bombs === 0 && gs.blasts.length === n0, `bombs=${gs.bombs} blasts=${gs.blasts.length}`)
+}
+
+{
+    // the ring's clock: full radius at bombT, then the fade and no frozen memory
+    const bombPad = (o = {}) => ({ left: false, right: false, up: false, down: false, a: false, b: false, l: false, wear: false, bomb: false, ...o })
+    const gs = makeGame(2)
+    gs.ship.inv = 999999
+    step(gs, bombPad({ bomb: true }))
+    const bl = gs.blasts[0]
+    for (let i = 0; i < CFG.bombT - 1; i++) { step(gs, bombPad({})); gs.events.length = 0 }
+    r.check('#8854 the ring reaches full radius in bombT ticks', bl.r === CFG.bombR, `r=${bl.r} age=${bl.age}`)
+    for (let i = 0; i < CFG.bombFade + 2; i++) { step(gs, bombPad({})); gs.events.length = 0 }
+    r.check('#8854 the ring fades and leaves no frozen memory', gs.blasts.length === 0, `blasts=${gs.blasts.length}`)
+}
+
+{
+    // fire control: the ring erases enemy bullets and missiles inside it and
+    // nothing outside it — the panic answer, bounded by its radius
+    const bombPad = (o = {}) => ({ left: false, right: false, up: false, down: false, a: false, b: false, l: false, wear: false, bomb: false, ...o })
+    const gs = makeGame(3)
+    gs.ship.inv = 999999
+    const s = gs.ship
+    gs.bullets.length = 0
+    for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2
+        gs.bullets.push({ id: 800 + i, x: s.x + Math.cos(a) * 30, y: s.y + Math.sin(a) * 30, vx: 0, vy: 0 })
+    }
+    gs.bullets.push({ id: 899, x: s.x + 200, y: s.y, vx: 0, vy: 0 }) // outside any ring — must live
+    gs.missiles.length = 0
+    gs.missiles.push({ id: 850, x: s.x + 2, y: s.y, a: 0, spd: 0, t: 300 }) // dies on the opening tick
+    step(gs, bombPad({ bomb: true }))
+    for (let i = 0; i < CFG.bombT; i++) { step(gs, bombPad({})); gs.events.length = 0 }
+    r.check('#8854 the ring erases the fire inside it — bullets and hunters alike',
+        !gs.bullets.some((b) => b.id >= 800 && b.id <= 805) && !gs.missiles.some((m) => m.id === 850),
+        `bullets=${gs.bullets.length} missiles=${gs.missiles.length}`)
+    r.check('#8854 the fire outside the ring lives', gs.bullets.some((b) => b.id === 899), `ids=${gs.bullets.map((b) => b.id).join(',')}`)
+}
+
+{
+    // the bite: soft bodies die outright, armour takes exactly one flat bite
+    // per burst, the hull-segments' Infinity armour is untouched, and the
+    // gond answers the bomb like any other fire — its ring law was never the
+    // vulcan's to break
+    const bombPad = (o = {}) => ({ left: false, right: false, up: false, down: false, a: false, b: false, l: false, wear: false, bomb: false, ...o })
+    const gs = makeGame(4)
+    gs.ship.inv = 999999
+    const s = gs.ship
+    gs.enemies.length = 0
+    gs.enemies.push({ id: 700, kind: 'larva', x: s.x + 2, y: s.y, hp: 1, vx: 0, vy: 0, anim: 0, inv: 0 })
+    const sc0 = gs.score
+    step(gs, bombPad({ bomb: true }))
+    r.check('#8854 a soft body is one-shot — and the kill pays like any kill',
+        !gs.enemies.some((e) => e.id === 700) && gs.events.includes('boom') && gs.score === sc0 + 100,
+        `alive=${gs.enemies.some((e) => e.id === 700)} score ${sc0} -> ${gs.score}`)
+    gs.enemies.push({ id: 701, kind: 'dummy', x: s.x + 3, y: s.y, hp: 7, vx: 0, vy: 0, anim: 0, inv: 0 })
+    gs.enemies.push({ id: 702, kind: 'hullseg', x: s.x + 2, y: s.y, y0: s.y - 40, y1: s.y + 40, len: 20, hp: Infinity, inv: Infinity, vx: 0, vy: 0, anim: 0, wall: 1 })
+    for (let i = 0; i < 3; i++) { step(gs, bombPad({})); gs.events.length = 0 }
+    const dummy = gs.enemies.find((e) => e.id === 701)
+    const seg = gs.enemies.find((e) => e.id === 702)
+    r.check('#8854 armour takes ONE flat bite per burst — 7 -> 2, never a second bite',
+        dummy && dummy.hp === 7 - CFG.bombChip, `hp=${dummy && dummy.hp}`)
+    r.check("#8854 the hull-segments' Infinity armour eats the bomb like it eats shots",
+        seg && seg.hp === Infinity, `hp=${seg && seg.hp}`)
+    // the gond: real spawn, moved to contact range — the bomb chips the heart
+    // through the ring (bombs are fire; the ring only ever stopped the stream)
+    const g2 = makeGame(5)
+    g2.ship.inv = 999999
+    spawnGondran(g2, 112)
+    const gond = g2.enemies.find((e) => e.kind === 'gond')
+    gond.x = g2.ship.x + 2; gond.y = g2.ship.y
+    const gh0 = gond.hp
+    step(g2, bombPad({ bomb: true }))
+    r.check('#8854 the gond answers the bomb — the heart chips or falls through its own cascade',
+        (gond.hp === gh0 - CFG.bombChip) || (gond.hp === 0 && gond.dyingT > 0 && g2.events.includes('gondkill')),
+        `hp ${gh0} -> ${gond.hp} dyingT=${gond.dyingT}`)
+}
+
+{
+    // the dreads feel it: the PHASE-1 heart takes the flat bite through SEALED
+    // plating (the gape stays the gun's road — the bomb is the panic answer),
+    // one bite per burst, and the last bite opens the death cascade exactly
+    // like the gun's does. The Dobkeratops' flesh-armour feels it too.
+    const bombPad = (o = {}) => ({ left: false, right: false, up: false, down: false, a: false, b: false, l: false, wear: false, bomb: false, ...o })
+    const gs = makeGame(10)
+    gs.camX = STAGE_END
+    step(gs, {}); gs.events.length = 0
+    gs.ship.inv = 999999
+    gs.p1.mouth = 'closed'; gs.p1.mouthT = 999
+    const hp0 = gs.p1.coreHp
+    step(gs, bombPad({ bomb: true }))
+    r.check('#8854 the bomb bites the heart through sealed plating — gape or no gape',
+        gs.p1.coreHp === hp0 - CFG.bombChip && gs.events.includes('corehit'),
+        `core ${hp0} -> ${gs.p1.coreHp}`)
+    step(gs, bombPad({}))
+    step(gs, bombPad({ bomb: true }))
+    r.check('#8854 one bite per burst — the second bomb lands its own',
+        gs.p1.coreHp === hp0 - 2 * CFG.bombChip, `core=${gs.p1.coreHp}`)
+    gs.p1.coreHp = CFG.bombChip
+    step(gs, bombPad({}))
+    step(gs, bombPad({ bomb: true }))
+    r.check("#8854 the bomb's last bite opens the cascade — the fork opens with it",
+        gs.p1.dyingT > 0 && gs.p1.dyingT <= 170 && gs.events.includes('bigboom') && gs.portal !== null,
+        `dyingT=${gs.p1.dyingT} portal=${!!gs.portal}`)
+    // the walking gate: same flat bite on the shared flesh pool
+    const tank = makeGame(5)
+    tank.p1 = null; tank.p2 = null
+    tank.leg = 3; tank.camX = STAGE_END3; tank.legAt = tank.tick
+    step(tank, {}); tank.events.length = 0
+    tank.ship.inv = 999999
+    const dh0 = tank.dobk.hp
+    step(tank, bombPad({ bomb: true }))
+    r.check('#8854 the Dobkeratops feels the bomb too — the flesh-armour takes the bite',
+        tank.dobk.hp === dh0 - CFG.bombChip && tank.events.includes('dobkhurt'),
+        `hp ${dh0} -> ${tank.dobk.hp}`)
+    // Phase-2's vent law stands: the plating eats the bomb like it eats shots
+    const fort = makeGame(12)
+    fort.p1 = null; fort.dobk = null
+    fort.leg = 2; fort.camX = STAGE_END2; fort.legAt = fort.tick
+    step(fort, {}); fort.events.length = 0
+    fort.ship.inv = 999999
+    const cores0 = fort.p2.cores.map((c) => c.hp)
+    step(fort, bombPad({ bomb: true }))
+    r.check("#8854 Phase-2's vent law stands — the plating eats the bomb too",
+        fort.p2.cores.every((c, i) => c.hp === cores0[i]), `cores=${fort.p2.cores.map((c) => c.hp).join(',')}`)
+}
+
+{
+    // the purse is the run's own: death does not refund, CONTINUE does, and
+    // the winnability brain never touches it
+    const bombPad = (o = {}) => ({ left: false, right: false, up: false, down: false, a: false, b: false, l: false, wear: false, bomb: false, ...o })
+    const gs = makeGame(13)
+    gs.bombs = 1
+    gs.ship.inv = 0
+    gs.bullets.push({ id: 1, x: gs.ship.x, y: gs.ship.y, vx: -1, vy: 0 })
+    step(gs, bombPad({}))
+    r.check("#8854 death does not refund — the purse is the run's own",
+        gs.ship.dead && gs.bombs === 1, `dead=${gs.ship.dead} bombs=${gs.bombs}`)
+    for (let i = 0; i < 80; i++) { step(gs, bombPad({})); gs.events.length = 0 }
+    r.check('#8854 the respawn carries the purse, not a refill', gs.bombs === 1 && !gs.ship.dead, `bombs=${gs.bombs}`)
+    gs.bombs = 0
+    continueRun(gs)
+    r.check('#8854 CONTINUE refills — the second chance pays', gs.bombs === CFG.bombs, `bombs=${gs.bombs}`)
+    const g2 = makeGame(21)
+    for (let i = 0; i < 3000 && g2.mode === 'play'; i++) { step(g2, autopilot(g2)); g2.events.length = 0 }
+    r.check('#8854 the autopilot never bombs — the winnability waters are the same',
+        g2.bombs === 3 && g2.blasts.length === 0, `bombs=${g2.bombs} blasts=${g2.blasts.length}`)
+}
+
+{
+    // the purse and the live ring are sim truth — the hash hears them
+    const gs = makeGame(1)
+    const h3 = stateHash(gs)
+    gs.bombs = 2
+    r.check('#8854 the hash hears the purse', stateHash(gs) !== h3, `h=${stateHash(gs)}`)
+    const h2 = stateHash(gs)
+    gs.blasts.push({ x: 10, y: 10, age: 1, r: 3, hit: [], p1: false, dk: false })
+    r.check('#8854 the hash hears the live ring', stateHash(gs) !== h2, `h=${stateHash(gs)}`)
+}
+
+{
+    // the wiring, static: the burst is drawn from sim truth, the purse is worn
+    // on the HUD, KeyY is the shell's latch, the pad carries the fifth verb and
+    // the registry teaches it — the compat-mouse echo dies on the stamp
+    const art = readFileSync(ART, 'utf8')
+    const shell = readFileSync(SHELL, 'utf8')
+    const vc = readFileSync(join(ROOT, 'src/components/VirtualControls.jsx'), 'utf8')
+    const games = readFileSync(join(ROOT, 'src/config/games.js'), 'utf8')
+    r.check('#8854 the burst is drawn and the purse is worn — art rides sim truth',
+        /export function drawBlast/.test(art) && /drawBlast\(ctx, bl, gs\.camX\)/.test(shell) && /CFG\.bombs; i\+\+/.test(art),
+        'drawBlast / paint wiring / HUD pips')
+    r.check("#8854 KeyY is the cabinet's second button through the shell — latch, drain, contract",
+        /KeyY' && !e\.repeat\) bombQ = true/.test(shell) && /bomb: bombQ/.test(shell) && /'bomb'\]/.test(shell),
+        'keydown / simPad / exposeGame buttons')
+    r.check('#8854 the pad carries the fifth verb, and the compat-mouse echo dies on the stamp',
+        /fifthAction = null/.test(vc) && /data-vc="e"/.test(vc) && /e\.timeStamp - eAt\.current < 1000/.test(vc) && /e\.timeStamp - cAt\.current < 1000/.test(vc),
+        'fifthAction prop / e chip / echo guards')
+    r.check('#8854 the registry carries the fifth verb — pad spec and ops card',
+        /label: 'BOMB', code: 'KeyY', pad: 5/.test(games) && /BOMB \/ Y:/.test(games),
+        'games.js pad.buttons / controls line')
 }
 
 // ------------------------------------------------------------- browser leg ---
@@ -5227,6 +5440,18 @@ const browser = await launch()
     r.check("#8508 the shell rolls the road's gate — the taken road's leg 3 ends at its own walker, thirty hits of appetite at the first frame, drawn in the wound's carapace",
         gate.ok && gate.route === 1 && gate.p3 === 'live' && gate.p3hp === 30,
         `route=${gate.route} p3=${gate.p3} hp=${gate.p3hp}`)
+
+    // #8854 the cabinet's second button through the real keys: press KeyY and
+    // the purse spends — the bomb is live in the browser, and the ring's frames
+    // ride into the zero-error law below
+    await page.evaluate(() => window.__rTest.start())
+    await page.waitForTimeout(400)
+    const b0 = await page.evaluate(() => window.__rTest.probe().bombs)
+    await page.keyboard.press('KeyY')
+    await page.waitForTimeout(350)
+    const b1 = await page.evaluate(() => ({ bombs: window.__rTest.probe().bombs, blasts: window.__rTest.probe().blasts }))
+    r.check('#8854 KeyY spends the purse through the shell — the bomb is live in the browser',
+        b0 === 3 && b1.bombs === 2 && b1.blasts >= 1, `bombs ${b0} -> ${b1.bombs}, blasts=${b1.blasts}`)
 
     r.check('zero page errors across the whole leg', errs.length === 0, errs.join(' | ') || 'clean')
 }
