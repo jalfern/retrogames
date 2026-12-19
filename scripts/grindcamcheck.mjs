@@ -92,6 +92,7 @@ const CAM = await (async () => {
     const abs = (p) => new URL(`../src/games/GrindCity/${p}`, import.meta.url).href
     src = src.replace(/from '\.\/park\.js'/g, `from '${abs('park.js')}'`)
         .replace(/from '\.\/sim\.js'/g, `from '${abs('sim.js')}'`)
+        .replace(/from '\.\/ambience\.js'/g, `from '${abs('ambience.js')}'`)
     return import(camUrl(src))
 })()
 const { makeCamRig, camPose, camClearance, camPinch, LIFT_RATE, LIFT_MAX, LIFT_DEPTH_K, LIFT_DEPTH_MAX, CAM_MARGIN, CAM_FLOOR_MARGIN, CAM_MIN_D, CAM_PIN_SNAP, PIN_RATE, CAM_RAIL_R, SHAKE_KEEP, FOV_PIN, camBank, CAM_BANK_GAIN, CAM_BANK_MAX, rideJuice, FOV_RIDE, RIDE_BACK, RIDE_LEAD, RIDE_FAST } = CAM
