@@ -3615,6 +3615,9 @@ function swapStreetProps(entries) {
 // bench, boxes, bush, cars, dumpster, hydrant, roads, streetlights, traffic
 // lights, trash, watertower — no barricade, no work light, no cone, no
 // gravel; a pull is a later slice's job, license-checked at the source).
+// #8955 code-drew the lot's two site props to the bar in the meantime: the
+// type-III's diagonal white stripes on splayed A-frame feet, and the work
+// light's tripod feet + yoke + reflector head with its warm lens and cage.
 const PARK_KIT_IDS = ['signpost', 'lamp_post', 'bench', 'tree_pine', 'tree_pine_tall',
     'tree_oak', 'flower_patch', 'well', 'statue', 'fence', 'rock', 'rock_angular']
 // Art calls per prop, each landing inside the code-drawn piece's own band:
@@ -4841,37 +4844,77 @@ export function buildCity(scene) {
             grp.rotation.y = c.ry
             grp.scale.setScalar(c.s)
             if (c.kind === 'barrier') {
-                // the type-III barricade: two splayed feet, the board across
-                // them, two stripe blocks — the site's own voice
-                const f1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.62, 0.5), ironMat)
-                f1.position.set(-0.72, 0.31, 0)
-                f1.rotation.x = 0.18
-                const f2 = f1.clone(); f2.position.x = 0.72; f2.rotation.x = -0.18
+                // #8955 — the type-III barricade, the site's own voice: two
+                // splayed A-frame feet on ground pads, the board across them
+                // wearing the type-III's own diagonal white stripes (thin
+                // boxes spun 45° in the board plane, deep enough to read on
+                // both faces), and the low kick rail under the board
+                for (const sx of [-0.72, 0.72]) {
+                    for (const sz of [0.16, -0.16]) {
+                        const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.08), ironMat)
+                        post.position.set(sx, 0.34, sz * 0.5)
+                        post.rotation.x = sz > 0 ? 0.3 : -0.3
+                        grp.add(post)
+                    }
+                    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.44), ironMat)
+                    pad.position.set(sx, 0.025, 0)
+                    grp.add(pad)
+                }
                 const board = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.42, 0.07), boardMat)
                 board.position.y = 0.62
-                const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.42, 0.09), stripeMat)
-                s1.position.set(-0.5, 0.62, 0)
-                const s2 = s1.clone(); s2.position.x = 0.5
-                grp.add(f1, f2, board, s1, s2)
+                const rail = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 0.05), boardMat)
+                rail.position.y = 0.2
+                grp.add(board, rail)
+                for (let k = 0; k < 4; k++) {
+                    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 0.09), stripeMat)
+                    stripe.position.set(-0.72 + k * 0.48, 0.62, 0)
+                    stripe.rotation.z = Math.PI / 4
+                    grp.add(stripe)
+                }
             } else if (c.kind === 'lamp') {
-                // the work light: three splayed legs, the hub, the drum head
-                // and its warm bulb — the lot's own hour
+                // #8955 — the tripod work light, the lot's own hour: three
+                // splayed legs on ground feet, the hub, the yoke crossbar, and
+                // the head as its own group — iron drum, off-white reflector
+                // dish, the warm lens behind three cage bars, the carry grip
                 for (let l = 0; l < 3; l++) {
                     const a = (l / 3) * Math.PI * 2
                     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.35, 5), ironMat)
                     leg.position.set(Math.sin(a) * 0.3, 0.62, Math.cos(a) * 0.3)
                     leg.rotation.x = -Math.cos(a) * 0.42
                     leg.rotation.z = Math.sin(a) * 0.42
-                    grp.add(leg)
+                    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.05, 6), ironMat)
+                    foot.position.set(Math.sin(a) * 0.57, 0.025, Math.cos(a) * 0.57)
+                    grp.add(leg, foot)
                 }
                 const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.16, 6), ironMat)
                 hub.position.y = 1.32
+                const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.05, 0.05), ironMat)
+                yoke.position.set(0, 1.44, 0.06)
+                const armL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.05), ironMat)
+                armL.position.set(-0.28, 1.5, 0.06)
+                const armR = armL.clone(); armR.position.x = 0.28
+                grp.add(hub, yoke, armL, armR)
+                const head = new THREE.Group()
+                head.position.set(0, 1.55, 0.06)
+                head.rotation.x = 0.35
                 const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.24, 10), ironMat)
-                drum.rotation.x = Math.PI / 2 + 0.35
-                drum.position.set(0, 1.52, 0.08)
-                const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), bulbMat)
-                bulb.position.set(0, 1.47, 0.2)
-                grp.add(hub, drum, bulb)
+                drum.rotation.x = Math.PI / 2
+                const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.2, 0.08, 10), stripeMat)
+                dish.rotation.x = Math.PI / 2
+                dish.position.z = 0.14
+                const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.02, 10), bulbMat)
+                lens.rotation.x = Math.PI / 2
+                lens.position.z = 0.19
+                head.add(drum, dish, lens)
+                for (let b = -1; b <= 1; b++) {
+                    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.42, 0.025), ironMat)
+                    bar.position.set(b * 0.11, 0, 0.21)
+                    head.add(bar)
+                }
+                const grip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, 0.035), ironMat)
+                grip.position.y = 0.32
+                head.add(grip)
+                grp.add(head)
             } else {
                 // the dump's gravel: a low cone of stone with the hash's
                 // scatter at its foot — the wash pile reads lighter
@@ -4888,8 +4931,10 @@ export function buildCity(scene) {
                 })
             }
             // #8930 — the dump's gravel swaps for the shelf's rocks; the
-            // type-III barricades and tripod work lights are the honest gaps
-            // named in loadParkKit's note (no shelf fit, no library pull)
+            // type-III barricades and tripod work lights were the honest gaps
+            // named in loadParkKit's note — #8955 code-drew them to the bar
+            // (chevron stripes, A-frame feet; tripod feet, yoke, reflector
+            // head); the shelf pull stays a later slice's job, license-checked
             if (c.kind === 'gravel') parkSwaps.push({ grp, kind: c.kind, i: ci })
             grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
