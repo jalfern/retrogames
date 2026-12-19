@@ -106,6 +106,38 @@ export const elevAt = (i) => T.pts[i].h * S
 export const roadRollYAt = (i, lat) => lat * S * Math.tan(T.pts[i].bank)
 export const roadRollAt = (i) => T.pts[i].bank
 
+// #8967 (scout slot c): the off-road seat law. On the road the kart rides the
+// cambered surface; past the kerb the DRAWN run-off (gutterGeo, #530) eases
+// from the bowl's roll at the kerb edge to flat at the cliff foot — but the
+// seat used to extrapolate the road's roll linearly with the lateral offset,
+// so a kart in the sand sank up to its cage on the low side of a banked sweep
+// and lay at the corner's bank angle on flat sand on the high side (the sunken
+// cages read as black debris on the run-off). The seat now follows the surface
+// the gutter actually paints: the same ease, and the bank roll eases to flat
+// with it. Node-safe; cometdrifthdcheck grades it against gutterGeo's edges.
+export const seatRollYAt = (i, lat) => {
+    const p = T.pts[i]
+    const side = lat < 0 ? -1 : 1
+    const al = Math.abs(lat)
+    const kr = kerbOuterAt(i, side)
+    const rb = S * Math.tan(p.bank)
+    if (al <= kr) return lat * rb
+    const w = wallOffSideAt(i, side)
+    const t = Math.min(1, Math.max(0, (al - kr) / Math.max(1e-6, w - kr)))
+    // gutterGeo's two edges minus the elevAt base: kerb edge side*kr*rb + 0.045,
+    // cliff foot flat 0.045 — the run-off sinks with the asphalt into a dip.
+    return (side * kr * rb + 0.045) * (1 - t) + 0.045 * t
+}
+export const seatBankAt = (i, lat) => {
+    const side = lat < 0 ? -1 : 1
+    const al = Math.abs(lat)
+    const kr = kerbOuterAt(i, side)
+    const w = wallOffSideAt(i, side)
+    if (al <= kr) return -T.pts[i].bank
+    const t = Math.min(1, Math.max(0, (al - kr) / Math.max(1e-6, w - kr)))
+    return -T.pts[i].bank * (1 - t)
+}
+
 // rockier than a sine: two detuned waves give the rim a natural profile.
 // #471: the shipped walls towered over the road and blocked the view — tops
 // dropped to ~1.7–3.3u and the face set back outside the sim's clamp. The

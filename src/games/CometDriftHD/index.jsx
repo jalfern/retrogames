@@ -19,7 +19,7 @@ import WatchButton, { WatchToast, AttractWatchButton } from '../../components/Wa
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import {
     S, trackGeometryStats, buildKart, makePool, buildArch, buildTireBars, buildSceneryItem, buildMesas, buildHills, wallTopYAt, worldAnchor, courseFloorY,
-    loadBuggy, decorateBuggy, kartYaw, BUGGY_SCALE, elevAt, roadRollYAt, roadRollAt, buildDriver, spinBlurAt, landingSquash, makeStreakPool, plateauYAt,
+    loadBuggy, decorateBuggy, kartYaw, BUGGY_SCALE, elevAt, roadRollYAt, seatRollYAt, seatBankAt, buildDriver, spinBlurAt, landingSquash, makeStreakPool, plateauYAt,
     applySkyDither, makeStarDefs, twinkle, makeBlobShadow, exhaustOutlets, BRAKE_IDLE, BRAKE_ON, STEER_MAX,
     hudScale, hudTop, tintFor, envWashFor, SKY_STOPS, refOverlayStats, attractLayout, attractSelectGeom, sunShadow, PILL_DOCK,
     buildKartGhost, GHOST, buildMesaShadows, MESA_SHADOW,
@@ -1129,7 +1129,7 @@ export default function CometDriftHD() {
                 const k = g.karts[i]
                 const { m, shadow, spinMats, ghost, ghostMats } = kartMeshes[i]
                 const hT = elevAt(k.idx); const pT = Math.atan(k.grade || 0)
-                const rT = roadRollYAt(k.idx, k.lat || 0); const bT = -roadRollAt(k.idx)
+                const rT = seatRollYAt(k.idx, k.lat || 0); const bT = seatBankAt(k.idx, k.lat || 0)
                 k.hSm = k.hSm === undefined ? hT : k.hSm + (hT - k.hSm) * 0.4
                 k.rSm = k.rSm === undefined ? rT : k.rSm + (rT - k.rSm) * 0.4
                 k.rollSm = k.rollSm === undefined ? bT : k.rollSm + (bT - k.rollSm) * 0.3
