@@ -15644,3 +15644,67 @@ geometry: park.js's heightfield is still the physics).
   vertex pass is static: a run's scuffs still come from wear.js over the top
   (two layers, one source each). And the terminal is untouched everywhere —
   its pair on the sheet is the freeze's proof, not a before/after.
+
+## SMITH & CROOKED (#8901 — the rails-and-grinding axis: the coping's directional grinds, lane d)
+
+#8801 taught the rails to read the pad at the bite. This slice teaches the
+LIP: the coping's angled band grows the bowl's own two verbs, and nothing
+about the ride changes — the name is authorship, the physics never reads it.
+
+- **THE FORK.** One site, no new state: `tryLatch`'s name ternary. The
+  `ang < 18` band keeps precedence on EVERY steel (50-50, byte-exact —
+  #8801's precedence law stands). On a RAIL the angled band keeps #8801's
+  slide vocabulary byte-identical (Bluntslide/Tailslide/Noseslide/
+  Boardslide — the same pad, the same names, pinned by its own #8901 law).
+  On COPING the angled band (ang ≥ 18) reads the lip: **UP → Smith** (the
+  deck presented toward the quarter, trucks riding the lip — the hold
+  verb), **LEFT/RIGHT → Crooked** (one truck swung onto the lip, the deck
+  angled over the edge). Bare-at-angle stays Boardslide on both steels —
+  the band default never moved. The verbs fire on angle + direction at the
+  bite exactly as #8801's slides name off the same pad.
+- **THE PAY.** The lip's verbs price on their own band: `GRIND_VERB_PTS`
+  { Smith 135, Crooked 145 } reads FIRST at the grind's one pay site and
+  falls through to TRICK_PTS for every other name — 50-50/Boardslide/the
+  slide family pay byte-exact what they always did, and the overlay
+  touches exactly ONE TRICK_PTS name: `TRICK_PTS.Crooked`'s 70 stays the
+  held-B grab's word and price (#3289's doctrine, untouched). The ladder:
+  Smith sits one step above the slide family's ceiling (Bluntslide 130) —
+  both trucks on a round lip, a hold verb; Crooked sits below only Big Air
+  (150) — one truck on the lip, the least stable contact the lip pays.
+  Both above 50-50's 90 per the slice. One economy note, honest: the chain
+  counts unique NAMES, so a grind Crooked + a lip Crooked grab in one
+  chain share the word — one word spoken by two verbs; noted, not fought.
+- **THE POSE.** SLIDE_POSES grows Smith { yaw 0.95, lean −0.14, tuck
+  0.16 } (the deck turned past Bluntslide's 0.78, the body sunk into the
+  hold) and Crooked { yaw −0.95, lean 0.16, tuck 0.22 } (the yaw swings
+  the other way — the board angled off the lip, the tuck deepening over
+  the drop). Boardslide/50-50 carry no entry and keep the frozen pose
+  byte-exact; the pose law reads five contact poses plus the frozen
+  default, all six apart.
+- **THE SHOUT.** The cabinet's rail regex grows Smith — nine names, no
+  tenth (Crooked's word already rides the travel-signed grab). The three
+  rebuilt shout mirrors and the slice-131 structural pin follow the site
+  the way #8801's did (slice-126/130 doctrine: edit the site, the mirrors
+  go blind with it).
+- **THE EVIDENCE.** grindcheck grows five #8901 laws + the pose law: the
+  lip names its verbs (four teleport-crossing drives onto deckedge latch
+  byte-identical — same tick, same vt, same travel/side; the measured vt
+  is 8·cos 50°·STEEL_COPING, the bite reading the crossing's ALONG
+  component with the steel's toll on top); the verbs price once at the
+  bite and never re-pay on the exit; the parallel band keeps precedence
+  on the lip (along-axis drop with left OR up held still says 50-50); the
+  rail branch never moved; the wire stays name-blind and RUN_V stays 12.
+  Prove-red: MUT `copingverbs` walks the coping band back to the rail
+  vocabulary — the verb law dies by name (`mutate copingverbs: caught`).
+  The frozen v12 streams cannot perform a coping verb (the v4 rail run
+  grinds a plaza rail — measured: the v4 loop pays
+  Gap/Melon/Revert/Tailslide/Feeble word-for-word identical on all five
+  seeds, so no driven pin moved).
+- **AMENDED, WITH JUSTIFICATION.** Slice 26's window-of-record widened
+  9000→10000 — its own precedent stack (the margins moved ahead of the
+  new comment block; the laws they pin never moved). Law 123's extraction
+  and count grew 8→9 with the family.
+- **HONEST GAPS.** The coping STREAM is not here yet — the slice names
+  `rail` as its axis run until then; the transfer precedent (#8842) is
+  the path when the stream comes. The verbs ride every coping in the
+  city (the nine polished lips included) — no rail is privileged.

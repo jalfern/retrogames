@@ -258,6 +258,20 @@ export const TRICK_PTS = {
     WallPlant: 120,
 }
 
+// #8901 — THE COPING'S VERBS PRICE ON THEIR OWN BAND: Smith and Crooked are
+// grinds the lip pays, not the lip family's grabs — TRICK_PTS.Crooked (70)
+// stays the held-B grab's word and price (#3289's doctrine, untouched), so the
+// grind's own pay site reads this overlay FIRST and falls through to TRICK_PTS
+// for every other name: 50-50/Boardslide/the slide family pay byte-exact what
+// they always did. Both verbs sit above 50-50's 90 on #8801's ladder — Smith
+// 135 (both trucks ride the round lip, the deck presented toward the quarter:
+// a hold verb, one step above the slide family's ceiling) and Crooked 145 (one
+// truck on the lip, the deck angled over the edge: the least stable contact
+// the lip pays, below only Big Air's 150). The difficulty argument rides the
+// PR body, as the slice asks.
+export const GRIND_VERB_PTS = { Smith: 135, Crooked: 145 }
+export const grindVerbPts = (name) => (Number.isFinite(GRIND_VERB_PTS[name]) ? GRIND_VERB_PTS[name] : TRICK_PTS[name])
+
 // PRICE THE GRABS (#3941 slice 41 — the classics priced grabs apart): slice 36
 // let the rider CHOOSE the grab by direction at the reach, but froze the economy
 // flat. This makes the authored name the price, by reach difficulty — the genre's
@@ -1487,7 +1501,18 @@ function tryLatch(s, input) {
             // ←/→/↑ rotate the deck perpendicular at the contact and name their
             // pose: Tailslide / Noseslide / Bluntslide. The ang < 18 band is
             // frozen — parallel steel keeps its own word (50-50).
-            name: ang < 18 ? (r.kind === 'coping' ? '50-50' : '50-50') : (input.up ? 'Bluntslide' : input.left ? 'Tailslide' : input.right ? 'Noseslide' : 'Boardslide'),
+            // #8901 — THE COPING'S DIRECTIONAL VERBS (wave 2 on this fork): the
+            // lip reads the board's angle AND the pad at the bite. The parallel
+            // band keeps precedence on every steel; on a RAIL the angled band
+            // keeps #8801's slide vocabulary byte-identical; on COPING the
+            // angled band grows the bowl's own verbs — UP presents the deck
+            // toward the quarter with the trucks riding the lip (Smith),
+            // LEFT/RIGHT swing one truck onto the lip and angle the deck over
+            // the edge (Crooked). Bare-at-angle stays Boardslide on both steels
+            // (the band default never moved). One fork, no new state: the verbs
+            // are names on the existing latch (#8801's own precedent) and the
+            // physics never reads them — every drive latches byte-identical.
+            name: ang < 18 ? '50-50' : r.kind === 'coping' ? (input.up ? 'Smith' : input.left || input.right ? 'Crooked' : 'Boardslide') : (input.up ? 'Bluntslide' : input.left ? 'Tailslide' : input.right ? 'Noseslide' : 'Boardslide'),
             trickle: 0,
             side: lat > 0 ? -1 : 1,   // exactly-on-line latches read +1 (deterministic default)
             ...(stomp ? { stomp: 1, sq: Math.round(fresh * 100) } : {}),
@@ -1523,7 +1548,7 @@ function tryLatch(s, input) {
         s.airTrick = null
         s.stats.grinds++
         if (r.spot === true) s.spotArmed = true   // the SPOT LINE arms on the spot's rails (#21)
-        addTrick(s, s.grind.name, TRICK_PTS[s.grind.name])
+        addTrick(s, s.grind.name, grindVerbPts(s.grind.name))   // #8901 — the overlay reads the lip's verbs first; every other name falls through byte-exact
         say(s, s.grind.name.toUpperCase())
         // #3941 RAIL LINE — the link pays its own headline: steel left, steel
         // caught, air between (lastRail stamps at the EXIT, land()/bail()

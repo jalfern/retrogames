@@ -2512,6 +2512,13 @@ export const SLIDE_POSES = {
     Tailslide: { yaw: 0.5, lean: -0.1, tuck: 0.1 },
     Noseslide: { yaw: -0.5, lean: 0.12, tuck: 0.1 },
     Bluntslide: { yaw: 0.78, lean: -0.06, tuck: 0.2 },
+    // #8901 — the lip's own contact: Smith presents the deck toward the
+    // quarter and loads low over it (the yaw past Bluntslide's — the deck
+    // turned further across the lip, the body sunk into the hold); Crooked
+    // hangs the deck over the edge on one truck (the yaw swings the other
+    // way — the board angled off the lip, the tuck deepening over the drop).
+    Smith: { yaw: 0.95, lean: -0.14, tuck: 0.16 },
+    Crooked: { yaw: -0.95, lean: 0.16, tuck: 0.22 },
 }
 
 // #3941 slice 115 — CARVE LEAN. Steering was the only verb in the game with
