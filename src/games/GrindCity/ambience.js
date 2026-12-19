@@ -772,6 +772,37 @@ export const WATERFRONT_LIGHTS = [
     ...SOUTH_SHOP_X.map((x, i) => ({ x, z: -0.1, dir: 1, accent: i === 3 ? 0 : -1 })),
 ]
 
+// ── #8351 gap 2 — THE NORTH WALL'S BASE: crates against the face, a light line ──
+// The north quay's long boundary wall — the roof butte's crisp 6 m south face
+// (x 60..76 at z = -18, the coping steel riding its crest) — is a bare
+// concrete face at every distance: no dressing, no light, no grade break, and
+// in a north-facing chase view it owns the left half of the frame. The fifth
+// sheet's waterfront carries clutter and shopfront light along its walls, so
+// the wall now wears its own base: crates and barrels seated against the face
+// on the flat court apron (the CANAL_KIT's own kit language — same woods and
+// barrel hues), and a low shopfront-light line at the foot (the gap 1 idiom:
+// steel plinth, sodium face, additive pool, one sign accent) spilling onto the
+// apron the rider crosses. The canal flight keeps its law: the kicker's ramp
+// and the trench it launches (x 64..80 over z -8..2) plus a half-metre margin
+// stay clean — the wall's base is ten metres north of any flight, so the run
+// dresses the whole face while the flight's own footprint flies empty; the
+// #8351 wall law in grindcheck pins the band, the flat floor and that
+// footprint. Pure data: explicit anchors, zero randomness, Node-safe like the
+// rest of this file; the sim never imports it, so nothing here can touch a rule.
+const WALL_CRATE_X = [60.6, 63.4, 66.2, 69.0, 71.8, 74.6]
+const WALL_LIGHT_X = [61.8, 67.4, 73.0]
+export const WALL_BASE_KIT = [
+    ...WALL_CRATE_X.map((x, i) => ({
+        kind: ['crate', 'barrel', 'crate'][i % 3],
+        x,
+        z: -17.55 - fr(i, 181) * 0.25,
+        ry: (fr(i, 182) - 0.5) * 0.7,
+        s: 0.9 + fr(i, 183) * 0.25,
+        hue: Math.floor(fr(i, 184) * 3) % 3,
+    })),
+    ...WALL_LIGHT_X.map((x, i) => ({ kind: 'light', x, z: -17.1, dir: 1, accent: i === 1 ? 2 : -1 })),
+]
+
 // ── #8476 item 4 — THE QUARRY KIT: the pit gets objects, not just light ──────
 // The quarry wore one grade and nothing else: the amber pour and the golden-
 // hour fog carried the whole climate, and the apron between the rim and the
