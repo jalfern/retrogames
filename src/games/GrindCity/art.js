@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -1638,8 +1638,9 @@ function makeCloudTexture(seed) {
         const edge = Math.min(1, Math.min(u, 1 - u) * 4)          // fade the band ends
         const a = (0.08 + rnd01(i * 11 + seed) * 0.14) * edge
         const grad = g.createRadialGradient(x, y, 0, x, y, r)
-        grad.addColorStop(0, `rgba(255,252,244,${a})`)
-        grad.addColorStop(1, 'rgba(255,252,244,0)')
+        // #8729 inc 6 — cloud undersides catch the setting sun, not noon white
+        grad.addColorStop(0, `rgba(255,226,196,${a})`)
+        grad.addColorStop(1, 'rgba(255,226,196,0)')
         g.fillStyle = grad
         g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill()
     }
@@ -1654,14 +1655,68 @@ function makeHazeTexture() {
     cv.width = 8; cv.height = 64
     const g = cv.getContext('2d')
     const grad = g.createLinearGradient(0, 64, 0, 0)
-    grad.addColorStop(0, 'rgba(223,232,239,0.50)')
-    grad.addColorStop(0.55, 'rgba(223,232,239,0.22)')
-    grad.addColorStop(1, 'rgba(223,232,239,0)')
+    // #8729 inc 6 — the mist bank is sunset mist: warm where it was noon blue.
+    // A warm NEUTRAL, not a full amber: the bank is one mesh across every
+    // grade, and the cold districts (east harbour) must still carry it.
+    grad.addColorStop(0, 'rgba(236,214,182,0.50)')
+    grad.addColorStop(0.55, 'rgba(236,214,182,0.22)')
+    grad.addColorStop(1, 'rgba(236,214,182,0)')
     g.fillStyle = grad
     g.fillRect(0, 0, 8, 64)
     const tex = new THREE.CanvasTexture(cv)
     tex.colorSpace = THREE.SRGBColorSpace
     return tex
+}
+
+// ── #8729 inc 7 — THE HORIZON BAND: silhouette paint + aerial-perspective tint ──
+// One canvas wraps the band cylinder seated inside the dome: 84 hashed profiles
+// from ambience's HORIZON_BAND, painted far-rung-first so the near rungs overlap
+// them (painter's order = aerial perspective). The tint reads the LIVE sky
+// ladder — SKY_GRAD, already mutated by the grade when this repaints: the
+// horizon stop is the air the silhouettes dissolve into, the mid stop halved is
+// the shadow mass they hold. No gradient loop here: the dome's pinned loops
+// stay at two (#7817 slice 4's law), so the tones read stops by index only.
+const HORIZON_PX = { w: 1024, h: 128 }
+const HORIZON_R = 250
+const HORIZON_H = 46
+
+function horizonTones() {
+    const px = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)]
+    const hz = px(SKY_GRAD[SKY_GRAD.length - 1][1])
+    const mid = px(SKY_GRAD[1] ? SKY_GRAD[1][1] : SKY_GRAD[SKY_GRAD.length - 1][1])
+    const dk = mid.map((v) => v * 0.5)
+    const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t))
+    return [mix(hz, dk, 0.45), mix(hz, dk, 0.68), mix(hz, dk, 0.88)]
+}
+
+function paintHorizon(cv) {
+    const g = cv.getContext('2d')
+    const { w: W, h: H } = HORIZON_PX
+    g.clearRect(0, 0, W, H)
+    const tones = horizonTones()
+    const circ = 2 * Math.PI * HORIZON_R
+    for (let step = 0; step < HORIZON_STEPS; step++) {
+        const [r, gg, b] = tones[step]
+        g.fillStyle = `rgb(${r},${gg},${b})`
+        for (const s of HORIZON_BAND) {
+            if (s.step !== step) continue
+            const x = (s.a / (Math.PI * 2)) * W
+            const wp = Math.max(2, (s.w / circ) * W)
+            const hp = (s.h / HORIZON_H) * H
+            const top = H - hp
+            // the seam wrap: a profile straddling u=0 draws on both ends so the
+            // ring never shows a missing tower
+            for (const dx of [-W, 0, W]) {
+                if (x + dx + wp / 2 < 0 || x + dx - wp / 2 > W) continue
+                g.fillRect(x + dx - wp / 2, top, wp, hp)
+                // the crown's step-back: a narrower box on the roof
+                const cw = wp * (0.45 + s.setback * 0.3)
+                const ch = hp * (0.16 + s.setback * 0.22)
+                g.fillRect(x + dx - cw / 2, top - ch, cw, ch)
+                if (s.mast) g.fillRect(x + dx - 1, top - ch - 7, 2, 7)
+            }
+        }
+    }
 }
 
 function makeGlowTexture() {
@@ -1670,9 +1725,9 @@ function makeGlowTexture() {
     cv.width = cv.height = S
     const g = cv.getContext('2d')
     const grad = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2)
-    grad.addColorStop(0, 'rgba(255,242,192,0.55)')
-    grad.addColorStop(0.4, 'rgba(255,236,178,0.22)')
-    grad.addColorStop(1, 'rgba(255,236,178,0)')
+    grad.addColorStop(0, 'rgba(255,224,168,0.55)')   // #8729 inc 6 — the halo burns gold
+    grad.addColorStop(0.4, 'rgba(255,210,150,0.22)')
+    grad.addColorStop(1, 'rgba(255,210,150,0)')
     g.fillStyle = grad
     g.fillRect(0, 0, S, S)
     const tex = new THREE.CanvasTexture(cv)
@@ -1688,13 +1743,18 @@ function makeGlowTexture() {
 // about the sky is worse than none (reflections would disagree with the
 // backdrop the player sees), so the environment is BUILT from the same stops
 // the dome draws.
+// #8729 inc 6 — GOLDEN HOUR: the city's lit windows only read as lights under
+// a sun-down sky. The plaza keeps its blue identity — zenith a shade deeper
+// than noon, mid steel over the tower ring — but the lower two rungs burn
+// amber → gold where the noon haze band sat. One ladder still feeds the dome
+// AND the IBL (slice 196's law), and the district grades still override it.
 export const SKY_GRAD = [
-    [0, '#2e6fd4'],    // zenith
-    [0.45, '#7db4e8'], // mid
-    [0.75, '#cfe3f2'], // haze band
-    [1, '#f4e9d0'],    // horizon warm
+    [0, '#28509a'],    // zenith — dusk blue, deeper than noon
+    [0.45, '#7d94c0'], // mid — steel over the tower ring
+    [0.75, '#e2a878'], // haze band — amber where the sun set
+    [1, '#ffd9a0'],    // horizon — gold
 ]
-export const SUN_SKY_COL = '#fff2c0'              // the SKY's sun disc
+export const SUN_SKY_COL = '#ffbe6e'              // the SKY's sun disc — inc 6: low and amber
 export const SUN_DIR = { x: -120, y: 60, z: 180 } // where the dome puts it
 export const SKY_ENV_INTENSITY = 0.5              // tuned by eye against the dome
 // #7817 slice 4 — the grade layer's handles: buildSky holds its parts so
@@ -1786,10 +1846,26 @@ export function buildSky(scene) {
     haze.position.y = 11
     haze.renderOrder = 2
     scene.add(haze)
+    // #8729 inc 7 — the horizon band: the city's far silhouette seated inside
+    // the dome and past every fog plane (the plaza's fog ends at 200, the band
+    // lives at 250), so the horizon reads as a city that continues in every
+    // direction — the layer the fog cannot erase and the grade repaints.
+    const hcv = document.createElement('canvas')
+    hcv.width = HORIZON_PX.w
+    hcv.height = HORIZON_PX.h
+    paintHorizon(hcv)
+    const htex = new THREE.CanvasTexture(hcv)
+    htex.colorSpace = THREE.SRGBColorSpace
+    const horizon = new THREE.Mesh(
+        new THREE.CylinderGeometry(HORIZON_R, HORIZON_R, HORIZON_H, 72, 1, true),
+        new THREE.MeshBasicMaterial({ map: htex, transparent: true, fog: false, depthWrite: false, side: THREE.DoubleSide })
+    )
+    horizon.position.y = HORIZON_H / 2 - 4   // base −4 (the floor hides it), crest 42
+    scene.add(horizon)
     // #7817 slice 4 — hold the parts: the grade layer repaints THIS dome's
     // canvas and re-tints the disc + glow when the park identity changes.
     // One sky, one source of truth — the grade never builds a second sky.
-    SKY_PARTS = { dome, sun, glow, cv, tex }
+    SKY_PARTS = { dome, sun, glow, cv, tex, horizon: { mesh: horizon, cv: hcv, tex: htex } }
     return dome
 }
 
@@ -1860,6 +1936,13 @@ export function applyLookGrade(scene, renderer, key, lights = {}) {
         SKY_PARTS.tex.needsUpdate = true
         SKY_PARTS.sun.material.color.set(look ? look.sunSkyCol : SUN_SKY_COL)
         SKY_PARTS.glow.material.color.setHex(look ? look.glowTint : 0xffffff)
+        // #8729 inc 7 — the horizon band repaints from the SAME mutated ladder:
+        // its three aerial-perspective rungs key off the new sky's horizon and
+        // mid stops, so every park's horizon wears that park's air.
+        if (SKY_PARTS.horizon) {
+            paintHorizon(SKY_PARTS.horizon.cv)
+            SKY_PARTS.horizon.tex.needsUpdate = true
+        }
     }
     // fog + lights
     const fog = look ? look.fog : LOOK_BASELINE.fog
@@ -3257,11 +3340,16 @@ export function stepParticles(p, dt) {
 // (cool mullion stripes + slab bands, sparse lit panes), concrete (grey spandrel
 // grid with ledge lines). A tower's family is hashed from its index, so the
 // skyline is the same city every run and never repeats a neighbour.
-function makeBrickFacade() {
+// #8729 inc 6 — every family takes a `lit` flag: the same tile baked sun-down.
+// The base cools and darkens toward dusk, and the punched/mullion grids switch
+// from a sparse noon pattern to a hashed lit one (warm offices, an odd cool
+// floor, dark glass between) — because under a golden-hour sky a facade that
+// shows NO light reads as a wall, and a facade washed flat reads as a sticker.
+function makeBrickFacade(lit = false) {
     const cv = document.createElement('canvas')
     cv.width = 64; cv.height = 128
     const g = cv.getContext('2d')
-    g.fillStyle = '#8a5644'; g.fillRect(0, 0, 64, 128)
+    g.fillStyle = lit ? '#54382f' : '#8a5644'; g.fillRect(0, 0, 64, 128)
     // mortar courses + staggered head joints
     g.strokeStyle = 'rgba(58,36,28,0.5)'; g.lineWidth = 1
     for (let y = 4; y < 128; y += 6) { g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.stroke() }
@@ -3272,12 +3360,18 @@ function makeBrickFacade() {
     // silled punched windows, a few lit
     for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 3; c++) {
-            const lit = (r * 5 + c * 11 + ((r * c) % 4)) % 4 === 0
+            const on = lit
+                ? (r * 5 + c * 11 + ((r * c) % 4)) % 2 === 0          // inc 6: half the brick burns
+                : (r * 5 + c * 11 + ((r * c) % 4)) % 4 === 0          // noon: a few offices
             // #8359 — facade articulation: a recess shadow frame behind each
             // punched window so the opening reads cut-in, not painted on.
             g.fillStyle = 'rgba(34,22,17,0.55)'
             g.fillRect(7 + c * 18, 7 + r * 15, 12, 11)
-            g.fillStyle = lit ? '#ffd98a' : '#2c2320'
+            // #8729 inc 6 — the lit bake warms the burn in three shades so a
+            // grid of windows is not one flat yellow: hash picks the shade.
+            // The noon bake keeps its single shade, byte-identical.
+            const shade = (r * 3 + c * 7) % 3
+            g.fillStyle = on ? (lit ? ['#ffd98a', '#ffc46a', '#ffe3a8'][shade] : '#ffd98a') : (lit ? '#241d1a' : '#2c2320')
             g.fillRect(8 + c * 18, 8 + r * 15, 10, 9)
             g.fillStyle = 'rgba(214,190,160,0.8)'
             g.fillRect(7 + c * 18, 17 + r * 15, 12, 2)
@@ -3295,12 +3389,14 @@ function makeBrickFacade() {
     return tex
 }
 
-function makeGlassFacade() {
+function makeGlassFacade(lit = false) {
     const cv = document.createElement('canvas')
     cv.width = 64; cv.height = 128
     const g = cv.getContext('2d')
     const grad = g.createLinearGradient(0, 0, 0, 128)
-    grad.addColorStop(0, '#7d94ae'); grad.addColorStop(1, '#54687e')
+    // #8729 inc 6 — the lit glass tower darkens to dusk steel: the panes that
+    // burn carry the family's light, the rest of the face goes cool and dark.
+    grad.addColorStop(0, lit ? '#46586c' : '#7d94ae'); grad.addColorStop(1, lit ? '#2c3a4a' : '#54687e')
     g.fillStyle = grad; g.fillRect(0, 0, 64, 128)
     // vertical mullions + floor slab bands
     g.fillStyle = 'rgba(38,50,64,0.85)'
@@ -3315,8 +3411,15 @@ function makeGlassFacade() {
     // sparse lit panes read as offices still burning
     for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
-            if ((r * 7 + c * 13) % 11 !== 0) continue
-            g.fillStyle = 'rgba(234,242,255,0.9)'
+            const on = lit
+                ? (r * 7 + c * 13) % 3 === 0                          // inc 6: a third of the panes burn
+                : (r * 7 + c * 13) % 11 === 0                         // noon: a whisper
+            if (!on) continue
+            // #8729 inc 6 — most burn warm, one pane in four stays cool: a
+            // full-warm grid reads as signage, a mixed grid reads as offices.
+            g.fillStyle = lit
+                ? ((r * 3 + c * 5) % 4 === 0 ? 'rgba(214,230,255,0.9)' : 'rgba(255,206,138,0.92)')
+                : 'rgba(234,242,255,0.9)'
             g.fillRect(2 + c * 8, 2 + r * 16, 6, 10)
         }
     }
@@ -3326,11 +3429,11 @@ function makeGlassFacade() {
     return tex
 }
 
-function makeConcreteFacade() {
+function makeConcreteFacade(lit = false) {
     const cv = document.createElement('canvas')
     cv.width = 64; cv.height = 128
     const g = cv.getContext('2d')
-    g.fillStyle = '#98948a'; g.fillRect(0, 0, 64, 128)
+    g.fillStyle = lit ? '#66625a' : '#98948a'; g.fillRect(0, 0, 64, 128)
     // spandrel bands between floors + ledge shadow lines
     for (let y = 0; y < 128; y += 16) {
         g.fillStyle = 'rgba(122,118,110,0.9)'; g.fillRect(0, y + 10, 64, 6)
@@ -3341,10 +3444,14 @@ function makeConcreteFacade() {
     // punched window grid
     for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 4; c++) {
-            const lit = (r * 7 + c * 13 + ((r * c) % 5)) % 3 === 0
+            const on = lit
+                ? (r * 7 + c * 13 + ((r * c) % 5)) % 2 === 0          // inc 6: half the bays burn
+                : (r * 7 + c * 13 + ((r * c) % 5)) % 3 === 0          // noon: a third
             // #8359 — recess shadow frame so the punch reads cut-in.
             g.fillStyle = 'rgba(52,50,46,0.5)'; g.fillRect(5 + c * 14, 3 + r * 16, 11, 10)
-            g.fillStyle = lit ? '#ffe3a1' : '#39435a'
+            // #8729 inc 6 — the lit bake's bays burn in two shades; the noon
+            // bake keeps its single shade, byte-identical.
+            g.fillStyle = on ? (lit ? ((r * 3 + c * 7) % 3 === 0 ? '#ffe3a1' : '#ffc46a') : '#ffe3a1') : (lit ? '#2a3242' : '#39435a')
             g.fillRect(6 + c * 14, 4 + r * 16, 9, 8)
         }
     }
@@ -3358,6 +3465,12 @@ function makeConcreteFacade() {
 }
 
 const FACADE_MAKERS = [makeBrickFacade, makeGlassFacade, makeConcreteFacade]
+// #8729 inc 6 — the same three families baked sun-down (the facade pattern's
+// law: a whole lit skyline costs three canvases, not one per tower). Built
+// lazily — art.js is imported by Node-side checkers, and the bakes need a
+// document. Cloned per box with its own repeat like the noon tiles.
+let LIT_FACADES = null
+const litFacades = () => (LIT_FACADES ??= FACADE_MAKERS.map((make) => make(true)))
 // per-family material tint multiplied over the tile: brick warm, glass cool,
 // concrete neutral — the per-building variety the skyline lacked
 const FACADE_TINT = [
@@ -3479,6 +3592,141 @@ function swapStreetProps(entries) {
     })
 }
 
+// ── #8729 — the baked streetscape: the city floor stops being a void ────────
+// One 1024² bake over the ground frame's square (planar UVs in buildCity):
+// sidewalk bands, ring streets and radial avenues with lane paint, seeded lot
+// tones per block, crosswalks at every avenue × ring intersection and an
+// outer-district band past the far ring. The facade
+// pattern's law: a whole streetscape costs one bake; sun and fog do the rest.
+// Canvas angles mirror world angles (flipY puts canvas row 0 at z=+F), so every
+// world angle a is drawn at −a here.
+function makeCityGroundTexture(F) {
+    const S = 1024
+    const cv = document.createElement('canvas')
+    cv.width = S; cv.height = S
+    const g = cv.getContext('2d')
+    const C = S / 2
+    const K = S / (2 * F)
+    const rad = (v) => v * K         // canvas radius / width of world v
+    const SW = GRID_SIDEWALK
+    const SIDEWALK = '#b6ad9c'
+    const ASPHALT = '#575c64'
+    const PAINT = 'rgba(216,206,172,0.45)'
+    // base: the frame's own warm concrete tone, baked in
+    g.fillStyle = '#a39a8a'
+    g.fillRect(0, 0, S, S)
+    const annulus = (r0, r1, fill) => {
+        g.beginPath()
+        g.arc(C, C, rad(r1), 0, Math.PI * 2)
+        g.arc(C, C, rad(r0), 0, Math.PI * 2, true)
+        g.fillStyle = fill
+        g.fill()
+    }
+    const sector = (r0, r1, a0, a1, fill) => {
+        g.beginPath()
+        g.arc(C, C, rad(r1), -a0, -a1, true)
+        g.arc(C, C, rad(r0), -a1, -a0, false)
+        g.closePath()
+        g.fillStyle = fill
+        g.fill()
+    }
+    // the outer district: a darker band past the far avenue, reaching the
+    // square's corners — the city keeps going past the last ring
+    annulus(GRID_RINGS[GRID_RINGS.length - 1].r + 4, F * 1.5, 'rgba(96,92,84,0.45)')
+    // the shop wall stands on sidewalk: a walk band from the park's edge out
+    annulus(52, 72, SIDEWALK)
+    // blocks: seeded lot tones between the ring streets, one sector per avenue
+    const bands = [72]
+    GRID_RINGS.forEach((s) => bands.push(s.r - s.w / 2 - SW, s.r + s.w / 2 + SW))
+    bands.push(GRID_RINGS[GRID_RINGS.length - 1].r + 4)
+    for (let k = 0; k + 1 < bands.length; k += 2) {
+        const r0 = bands[k], r1 = bands[k + 1]
+        if (r1 - r0 < 1) continue
+        for (let j = 0; j < GRID_AVENUES.length; j++) {
+            const a0 = GRID_AVENUES[j].a + GRID_AVENUES[j].w / 2 + 0.02
+            const nx = GRID_AVENUES[(j + 1) % GRID_AVENUES.length]
+            const a1 = (j + 1 === GRID_AVENUES.length ? nx.a + Math.PI * 2 : nx.a) - nx.w / 2 - 0.02
+            const t = lotTone(k, j)
+            const dr = Math.round((t - 0.5) * 16)
+            sector(r0, r1, a0, a1, `rgb(${163 + dr},${154 + dr},${138 + dr})`)
+            // one faint expansion seam per block, for scale at distance
+            const rm = (r0 + r1) / 2
+            g.beginPath()
+            g.arc(C, C, rad(rm), -a0, -a1, true)
+            g.strokeStyle = 'rgba(60,55,48,0.10)'
+            g.lineWidth = 1
+            g.stroke()
+        }
+    }
+    // ring streets: sidewalk band, asphalt, curbs, dashed centre line
+    GRID_RINGS.forEach((s) => {
+        const hw = s.w / 2
+        annulus(s.r - hw - SW, s.r + hw + SW, SIDEWALK)
+        annulus(s.r - hw, s.r + hw, ASPHALT)
+        g.beginPath(); g.arc(C, C, rad(s.r - hw), 0, Math.PI * 2)
+        g.strokeStyle = 'rgba(40,38,34,0.5)'; g.lineWidth = 1; g.stroke()
+        g.beginPath(); g.arc(C, C, rad(s.r + hw), 0, Math.PI * 2)
+        g.stroke()
+        g.beginPath(); g.arc(C, C, rad(s.r), 0, Math.PI * 2)
+        g.setLineDash([rad(2.2), rad(3.4)])
+        g.strokeStyle = PAINT
+        g.lineWidth = Math.max(1, rad(0.3))
+        g.stroke()
+        g.setLineDash([])
+    })
+    // radial avenues: same layering, run out to the square's edge so the
+    // corners get spokes too (L = the square boundary along the angle)
+    GRID_AVENUES.forEach((v) => {
+        const ca = Math.cos(v.a), sa = Math.sin(v.a)
+        const L = F / Math.max(Math.abs(ca), Math.abs(sa))
+        const x0 = C + rad(72) * ca, y0 = C - rad(72) * sa
+        const x1 = C + rad(L) * ca, y1 = C - rad(L) * sa
+        g.lineCap = 'butt'
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1)
+        g.strokeStyle = SIDEWALK; g.lineWidth = rad(v.w + 2 * SW); g.stroke()
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1)
+        g.strokeStyle = ASPHALT; g.lineWidth = rad(v.w); g.stroke()
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1)
+        g.setLineDash([rad(2.2), rad(3.4)])
+        g.strokeStyle = PAINT
+        g.lineWidth = Math.max(1, rad(0.3))
+        g.stroke()
+        g.setLineDash([])
+    })
+    // ── #8729 inc 2 — crosswalks: the intersection reads as one ─────────────
+    // Zebra bars cross every avenue just past each ring's sidewalk band, on
+    // both sides of the ring street. The bars are brighter than the lane paint
+    // (same hue family — palette law): at ledge distance they are the bake's
+    // scale tell, the detail that says "streets", not "stripes on a parking
+    // lot". One pass over the grid — the facade pattern's law holds: a whole
+    // streetscape still costs one bake. Canvas angles mirror world angles, so
+    // each avenue is drawn in its own rotated frame (+x runs along the avenue).
+    const CW = 'rgba(216,206,172,0.7)'
+    const CW_BAR = 0.5, CW_GAP = 0.5, CW_LEN = 2.4
+    GRID_RINGS.forEach((s) => {
+        const hw = s.w / 2
+        GRID_AVENUES.forEach((v) => {
+            g.save()
+            g.translate(C, C)
+            g.rotate(-v.a)
+            const n = Math.max(3, Math.floor((v.w - 0.6) / (CW_BAR + CW_GAP)))
+            const span = n * CW_BAR + (n - 1) * CW_GAP
+            g.fillStyle = CW
+            for (const sgn of [-1, 1]) {
+                const rc = s.r + sgn * (hw + SW + 1.6)
+                for (let b = 0; b < n; b++) {
+                    const y = -span / 2 + b * (CW_BAR + CW_GAP)
+                    g.fillRect(rad(rc - CW_LEN / 2), rad(y), rad(CW_LEN), rad(CW_BAR))
+                }
+            }
+            g.restore()
+        })
+    })
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = 8
+    return tex
+}
 // ── #8351 library pedestrian pass — the crowd rides real CC0 rigged bodies ──
 // Jon's asset law (#7803): surrounds come from public-domain libraries,
 // several sources, recorded per asset in the shelf. The curb furniture is
@@ -3634,7 +3882,9 @@ export function buildCity(scene) {
     // drawn ground IS the ridden ground, the law #8161 wrote and the plate
     // silently broke. The outer ring's east edge moves out with it (the band
     // still wraps the hole); west/north/south are byte-identical.
-    const F = 180, OX = MESH_EAST + 64
+    // #8729 — the frame now reaches the dome's footprint (258, was 180): the
+    // far mass ring and the horizon glow stand on it instead of over a void.
+    const F = 258, OX = MESH_EAST + 64
     const fv = new Float32Array([
         -F, 0, -F, OX, 0, -F, OX, 0, F, -F, 0, F,   // outer ring (CCW seen from +y)
         -RANGE, 0, -RANGE, MESH_EAST, 0, -RANGE, MESH_EAST, 0, RANGE, -RANGE, 0, RANGE,   // inner ring = the park's edge
@@ -3650,7 +3900,15 @@ export function buildCity(scene) {
     // so their lit material shaded unlit: the black void band under the towers.
     // Normals make the city floor a floor again (every atmosphere fix sits on it).
     fg.computeVertexNormals()
-    const ground = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ color: 0xa39a8a, roughness: 1, side: THREE.DoubleSide }))
+    // #8729 — planar UVs over the frame's square so the baked streetscape
+    // (makeCityGroundTexture) lands on the world it describes
+    const uv = new Float32Array((fv.length / 3) * 2)
+    for (let i = 0; i < fv.length / 3; i++) {
+        uv[i * 2] = (fv[i * 3] + F) / (2 * F)
+        uv[i * 2 + 1] = (fv[i * 3 + 2] + F) / (2 * F)
+    }
+    fg.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+    const ground = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: makeCityGroundTexture(F), roughness: 1, side: THREE.DoubleSide }))
     // #8519 — the city floor is the ground the ring road's side of the street
     // stands on: without receiveShadow every prop and walker out here floated.
     ground.receiveShadow = true
@@ -3694,17 +3952,36 @@ export function buildCity(scene) {
     const facades = FACADE_MAKERS.map((make) => make())
     const roofMat = new THREE.MeshBasicMaterial({ color: 0x767d8a })
     const tankMat = new THREE.MeshBasicMaterial({ color: 0x8a6f52 })
+    // #8729 inc 4 — rooftop marquee textures + the aviation-beacon red
+    const signTex = [makeSignTexture('loud'), makeSignTexture()]
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff5040 })
     SKYLINE.forEach((b, i) => {
         const style = Math.floor(rnd01(i * 7 + 3) * 3) % 3
-        const tex = facades[style].clone()
+        // #8729 inc 6 — the skyline switches its lights on: most rises wear the
+        // sun-down bake (hashed, so the lit pattern is the city every run), the
+        // rest keep the noon tile on a cool dusk-side shade. A skyline where
+        // every tower glows reads as signage; two thirds glowing reads as dusk.
+        const litTower = rnd01(i * 31 + 7) < 0.66
+        const tex = (litTower ? litFacades() : facades)[style].clone()
         tex.needsUpdate = true
         tex.repeat.set(Math.max(1, Math.round(b.w / 5)), Math.max(2, Math.round(b.h / 5)))
         const tint = 0.62 + b.tone * 0.3
         const ft = FACADE_TINT[style]
-        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0], tint * ft[1], tint * ft[2]) })
+        // inc 6 — unlit rises take the cool shade (the sun's other side); lit
+        // rises keep their tint so the window bake carries the warmth.
+        const shade = litTower ? [1, 1, 1] : [0.8, 0.83, 0.92]
+        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0] * shade[0], tint * ft[1] * shade[1], tint * ft[2] * shade[2]) })
         const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.dp), mat)
         m.position.set(Math.cos(b.a) * b.r, b.h / 2, Math.sin(b.a) * b.r)
         m.rotation.y = -b.a
+        // #8729 inc 4 — the skyline gets a crown: tall rises step back twice
+        // (setback massing in roof gray — silhouette, not windows), the
+        // machinery moves to the corners to make room, an antenna rises off
+        // the top step with a red aviation beacon at its tip, and every third
+        // rise wears a rooftop marquee on the face that looks at the plaza.
+        // Unlit flat like the rest: fog grades the crowns, the beacon and the
+        // marquee burn through it.
+        const crown = b.h > 26
         // #5655 slice 166 — rooftop machinery: children ride the tower's own
         // transform, so the silhouette varies tower to tower (parapet on every
         // roof, AC boxes on most, a water tank on the mid-rises, a mast on the
@@ -3715,20 +3992,41 @@ export function buildCity(scene) {
         const acs = 1 + (i % 2)
         for (let k = 0; k < acs; k++) {
             const ac = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.9, 1.3), roofMat)
-            ac.position.set((k ? 1 : -1) * b.w * 0.24, b.h / 2 + 0.95, (k ? -1 : 1) * b.dp * 0.18)
+            ac.position.set((k ? 1 : -1) * b.w * (crown ? 0.4 : 0.24), b.h / 2 + 0.95, (k ? -1 : 1) * b.dp * (crown ? 0.32 : 0.18))
             m.add(ac)
         }
         if (b.h >= 12 && b.h <= 30 && style !== 1) {
             const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.9, 8), tankMat)
-            tank.position.set(-b.w * 0.16, b.h / 2 + 1.5, b.dp * 0.16)
+            tank.position.set(-b.w * (crown ? 0.4 : 0.16), b.h / 2 + 1.5, b.dp * (crown ? 0.34 : 0.16))
             const cap = new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.55, 8), tankMat)
-            cap.position.set(-b.w * 0.16, b.h / 2 + 2.7, b.dp * 0.16)
+            cap.position.set(-b.w * (crown ? 0.4 : 0.16), b.h / 2 + 2.7, b.dp * (crown ? 0.34 : 0.16))
             m.add(tank, cap)
         }
-        if (b.h > 26) {
+        if (crown) {
+            // antenna off the top step, red aviation beacon at its tip
             const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 6.5, 6), roofMat)
-            mast.position.set(b.w * 0.26, b.h / 2 + 3.5, -b.dp * 0.2)
-            m.add(mast)
+            mast.position.set(b.w * 0.18, b.h / 2 + 7.6, -b.dp * 0.14)
+            const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), beaconMat)
+            beacon.position.set(b.w * 0.18, b.h / 2 + 11.0, -b.dp * 0.14)
+            m.add(mast, beacon)
+        }
+        // the marquee: every third rise, on the plaza-facing face near the
+        // roofline — thin box, sign texture on all six (the sliver sides read
+        // as the board's edge from anywhere in the plaza)
+        if (i % 3 === 1 && b.h > 16) {
+            const mq = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.4, Math.min(b.dp * 0.8, 9)),
+                new THREE.MeshBasicMaterial({ map: signTex[i % 2] }))
+            mq.position.set(-b.w / 2 - 0.18, b.h / 2 - 2.6, 0)
+            m.add(mq)
+        }
+        // the crown steps themselves (roof gray, like the parapet): base step
+        // then top step; the machinery sits outside their footprint (above)
+        if (crown) {
+            const c1 = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.74, 2.6, b.dp * 0.74), roofMat)
+            c1.position.y = b.h / 2 + 1.3
+            const c2 = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.5, 1.8, b.dp * 0.5), roofMat)
+            c2.position.y = b.h / 2 + 3.5
+            m.add(c1, c2)
         }
         g.add(m)
     })
@@ -3741,13 +4039,77 @@ export function buildCity(scene) {
     // with the rest of the horizon.
     const hueMats = AWNING_HUES.map((h) => new THREE.MeshBasicMaterial({ color: h }))
     const glassMat = new THREE.MeshBasicMaterial({ color: 0x2b3540 })
+    // #8729 inc 3 — the dusk shift: a lit shopfront's glass strip glows warm
+    // (basic, unlit like the rest of the wall, so the fog still grades it),
+    // its facade takes a warm wash, its sign burns a shade brighter, and a
+    // soft radial pool spills on the sidewalk in front — one shared gradient
+    // canvas, the facade pattern's law. The dark shops stay dark: the wall
+    // reads lived-in, not lit-strip.
+    // #8729 inc 6 — the strips stop being flat stickers: the glass bakes as a
+    // shop INTERIOR (floor glow at the sill, shade at the transom, mullions
+    // and shelf silhouettes for structure) and the sign bakes as a LIGHTBOX
+    // (dark frame, warm core, glyph dashes). Flat saturated amber read as a
+    // color grade pasted on the wall; a gradient with mullions reads as a
+    // lit room behind glass. Two shared canvases, the facade pattern's law.
+    const glassTex = (() => {
+        const cv = document.createElement('canvas')
+        cv.width = 64; cv.height = 32
+        const g = cv.getContext('2d')
+        const grad = g.createLinearGradient(0, 0, 0, 32)
+        grad.addColorStop(0, '#7a4e2c')    // transom shade
+        grad.addColorStop(0.5, '#d99a52')
+        grad.addColorStop(1, '#ffc878')    // floor glow at the sill
+        g.fillStyle = grad; g.fillRect(0, 0, 64, 32)
+        // mullions + a shelf run + a counter block: structure, not a bar
+        g.fillStyle = 'rgba(42,26,16,0.85)'
+        for (let x = 0; x < 64; x += 16) g.fillRect(x, 0, 2, 32)
+        g.fillRect(0, 6, 64, 2)                       // transom rail
+        g.fillRect(20, 14, 14, 3)                    // shelf
+        g.fillRect(40, 18, 12, 3)
+        g.fillRect(6, 22, 10, 6)                      // counter
+        const t = new THREE.CanvasTexture(cv)
+        t.colorSpace = THREE.SRGBColorSpace
+        return t
+    })()
+    const lightboxTex = (() => {
+        const cv = document.createElement('canvas')
+        cv.width = 64; cv.height = 16
+        const g = cv.getContext('2d')
+        g.fillStyle = '#241a10'; g.fillRect(0, 0, 64, 16)   // dark frame
+        g.fillStyle = '#ffd98c'; g.fillRect(3, 3, 58, 10)   // lightbox core
+        g.fillStyle = '#c8863c'                              // glyph dashes
+        for (let x = 8; x < 56; x += 9) g.fillRect(x, 6, 5, 4)
+        const t = new THREE.CanvasTexture(cv)
+        t.colorSpace = THREE.SRGBColorSpace
+        return t
+    })()
+    const LIT_GLASS = [0xffc46a, 0xffb054, 0xffd98c].map((h) => new THREE.MeshBasicMaterial({ map: glassTex, color: h }))
+    const LIT_SIGN = [0xffe08a, 0xffcf6e].map((h) => new THREE.MeshBasicMaterial({ map: lightboxTex, color: h }))
+    const poolTex = (() => {
+        const cv = document.createElement('canvas')
+        cv.width = 64; cv.height = 64
+        const pg = cv.getContext('2d')
+        const gr = pg.createRadialGradient(32, 32, 2, 32, 32, 30)
+        gr.addColorStop(0, 'rgba(255,186,110,0.5)')
+        gr.addColorStop(1, 'rgba(255,186,110,0)')
+        pg.fillStyle = gr
+        pg.fillRect(0, 0, 64, 64)
+        return new THREE.CanvasTexture(cv)
+    })()
+    const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
+    const poolGeo = new THREE.PlaneGeometry(1, 1)
     SHOPFRONTS.forEach((s, i) => {
-        const tex = facades[s.style].clone()
+        // #8729 inc 6 — a lit shop wears the sun-down bake (lit windows above
+        // the glass strip, dark glass between); a dark shop keeps the noon
+        // tile. The warm wash softens from inc 3's flat multiply: the bake
+        // already carries the light, so the wash only leans the face gold.
+        const tex = (s.lit ? litFacades() : facades)[s.style].clone()
         tex.needsUpdate = true
         tex.repeat.set(Math.max(1, Math.round(s.w / 5)), Math.max(1, Math.round(s.h / 5)))
         const tint = 0.66 + s.tone * 0.3
         const ft = FACADE_TINT[s.style]
-        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0], tint * ft[1], tint * ft[2]) })
+        const warm = s.lit ? [1.06, 0.99, 0.88] : [1, 1, 1]
+        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0] * warm[0], tint * ft[1] * warm[1], tint * ft[2] * warm[2]) })
         const m = new THREE.Mesh(new THREE.BoxGeometry(s.dp, s.h, s.w), mat)
         m.position.set(Math.cos(s.a) * s.r, s.h / 2, Math.sin(s.a) * s.r)
         m.rotation.y = -s.a
@@ -3761,13 +4123,61 @@ export function buildCity(scene) {
             m.add(aw)
         }
         if (s.sign) {
-            const sg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.85, s.w * 0.66), hueMats[(i + 1) % hueMats.length])
+            const sg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.85, s.w * 0.66),
+                s.lit ? LIT_SIGN[(i + 1) % LIT_SIGN.length] : hueMats[(i + 1) % hueMats.length])
             sg.position.set(-s.dp / 2 - 0.08, s.h - 1.0, 0)
             m.add(sg)
         }
-        const gl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.1, s.w * 0.86), glassMat)
+        const gl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.1, s.w * 0.86),
+            s.lit ? LIT_GLASS[i % LIT_GLASS.length] : glassMat)
         gl.position.set(-s.dp / 2 - 0.04, 1.15, 0)
         m.add(gl)
+        if (s.lit) {
+            // the light pool: flat on the sidewalk, radial reach along the
+            // shopfront's own frame (local -x faces the plaza), warm and
+            // additive so it reads as spill, not as a painted decal
+            const pool = new THREE.Mesh(poolGeo, poolMat)
+            pool.rotation.x = -Math.PI / 2
+            pool.scale.set(7, s.w * 1.15, 1)
+            pool.position.set(-s.dp / 2 - 2.5, -s.h / 2 + 0.04, 0)
+            m.add(pool)
+        }
+        // #8729 inc 5 — mid-rise blocks inside the street wall: the wall was a
+        // low ribbon, so from any ledge the city behind the grind still read as
+        // a horizon edge (goal #7803 wants skyline AND streetscape). Every
+        // sixth shopfront carries an upper storey — same facade family, own
+        // repeat and tint — with a parapet, an AC box and, on the tall ones, a
+        // water tank: the street closes with blocks, and the ledge sees vertical
+        // depth instead of a ribbon. Static geometry like the wall: zero sim
+        // bytes, fog grades it with the horizon.
+        if (i % 6 === 2) {
+            const uh = 7 + rnd01(i * 7 + 11) * 9
+            // #8729 inc 6 — the mid-rise follows its shop's lights: a lit block
+            // wears the sun-down bake too, so the storey above a lit shop is
+            // not the only dark slab in an otherwise glowing wall.
+            const utex = (s.lit ? litFacades() : facades)[s.style].clone()
+            utex.needsUpdate = true
+            utex.repeat.set(Math.max(1, Math.round((s.w * 0.9) / 5)), Math.max(1, Math.round(uh / 5)))
+            const utint = 0.66 + rnd01(i * 9 + 3) * 0.3
+            const utf = FACADE_TINT[s.style]
+            const umat = new THREE.MeshBasicMaterial({ map: utex, color: new THREE.Color(utint * utf[0], utint * utf[1], utint * utf[2]) })
+            const up = new THREE.Mesh(new THREE.BoxGeometry(s.dp * 0.92, uh, s.w * 0.9), umat)
+            up.position.y = s.h / 2 + uh / 2
+            m.add(up)
+            const upara = new THREE.Mesh(new THREE.BoxGeometry(s.dp * 0.97, 0.35, s.w * 0.92), roofMat)
+            upara.position.y = s.h / 2 + uh + 0.18
+            m.add(upara)
+            const uac = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 1.2), roofMat)
+            uac.position.set(-s.dp * 0.2, s.h / 2 + uh + 0.75, s.w * 0.22)
+            m.add(uac)
+            if (uh > 12) {
+                const utank = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 1.6, 8), tankMat)
+                utank.position.set(s.dp * 0.18, s.h / 2 + uh + 1.3, -s.w * 0.2)
+                const ucap = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.5, 8), tankMat)
+                ucap.position.set(s.dp * 0.18, s.h / 2 + uh + 2.35, -s.w * 0.2)
+                m.add(utank, ucap)
+            }
+        }
         g.add(m)
     })
     // ── #8320 — the verge and the margin: trees, bins, benches, hydrants ────
@@ -4490,6 +4900,40 @@ export function buildCity(scene) {
         m.rotation.y = -b.a
         g.add(m)
     })
+    // ── #8729 — the far mass + the horizon glow: the city keeps going ───────
+    // Low boxes past the far ring (on the extended floor) and a warm band at
+    // the dome's horizon line: behind the grind the sightline ends in city
+    // light, not in a cut edge. Unlit and fogged like the far ring; the glow
+    // is light, so it takes no fog of its own.
+    const hazeFar = new THREE.Color(0xb6c0c8)
+    FAR_MASS.forEach((b) => {
+        const d = (b.r - 178) / 73
+        const col = new THREE.Color(0x93a0ab).lerp(hazeFar, Math.min(0.92, 0.45 + d * 0.5 + b.tone * 0.08))
+        const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.dp),
+            new THREE.MeshBasicMaterial({ color: col }))
+        m.position.set(Math.cos(b.a) * b.r, b.h / 2, Math.sin(b.a) * b.r)
+        m.rotation.y = -b.a
+        g.add(m)
+    })
+    {
+        const cv = document.createElement('canvas')
+        cv.width = 8; cv.height = 64
+        const cg = cv.getContext('2d')
+        const gr = cg.createLinearGradient(0, 64, 0, 0)
+        gr.addColorStop(0, 'rgba(232,168,96,0.50)')
+        gr.addColorStop(0.35, 'rgba(226,178,120,0.26)')
+        gr.addColorStop(1, 'rgba(226,178,120,0)')
+        cg.fillStyle = gr
+        cg.fillRect(0, 0, 8, 64)
+        const gtex = new THREE.CanvasTexture(cv)
+        gtex.colorSpace = THREE.SRGBColorSpace
+        const band = new THREE.Mesh(
+            new THREE.CylinderGeometry(256, 256, 26, 64, 1, true),
+            new THREE.MeshBasicMaterial({ map: gtex, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false }))
+        band.position.y = 9
+        band.renderOrder = 2
+        g.add(band)
+    }
     // lamp posts — pole, arm, warm bulb (static; the plaza keeps its own light rig)
     LAMPS.forEach((l) => {
         const base = parkHeight(l.x, l.z)
@@ -4592,7 +5036,7 @@ export function buildEdge(scene) {
 // per walker from shared dimensions; the walk cycle (stepLife) swings the
 // joints off the gait phase ambience.js owns.
 export function buildLife(scene) {
-    const life = { walkers: [], commonsWalkers: [], cars: [], standers: [], trams: [] }
+    const life = { walkers: [], commonsWalkers: [], cars: [], standers: [], trams: [], outCars: [] }
     // #8320 — one figure builder for walkers and standers: same proportions,
     // same wardrobe law, same joints; only the poses differ (stepLife).
     const makeFigure = (look) => {
@@ -4734,9 +5178,11 @@ export function buildLife(scene) {
     // the fallback until — or if — it does.
     swapWalkers(pedSwaps)
     swapStanders(standerSwaps)
-    CARS.forEach((c) => {
+    // One car, two boxes: body + cab, sun-faded hue. #8519 — traffic sits on
+    // ground that receives, so the cars throw their shadows with it. The ring
+    // road's six and #8729 inc 3's outer shuttles ride the same mesh.
+    const makeCarMesh = (hue) => {
         const grp = new THREE.Group()
-        const hue = CAR_HUES[c.hue % CAR_HUES.length]
         const body = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 3.6),
             new THREE.MeshStandardMaterial({ color: hue, roughness: 0.45, metalness: 0.35 }))
         body.position.y = 0.42
@@ -4744,11 +5190,21 @@ export function buildLife(scene) {
             new THREE.MeshStandardMaterial({ color: 0x2b3140, roughness: 0.3, metalness: 0.2 }))
         cab.position.set(0, 0.92, -0.2)
         grp.add(body, cab)
-        // #8519 — traffic sits on the road band, which now receives: let the
-        // cars throw their shadows with it.
         grp.traverse((o) => { if (o.isMesh) o.castShadow = true })
+        return grp
+    }
+    CARS.forEach((c) => {
+        const grp = makeCarMesh(CAR_HUES[c.hue % CAR_HUES.length])
         scene.add(grp)
         life.cars.push({ g: grp })
+    })
+    // #8729 inc 3 — traffic beyond the ring road: the outer shuttles on the
+    // grid's own avenues (ambience.js computed the clean spans; the poses are
+    // the tram's law — run it, flip, run it back).
+    OUT_LANES.forEach((c) => {
+        const grp = makeCarMesh(CAR_HUES[c.hue % CAR_HUES.length])
+        scene.add(grp)
+        life.outCars.push({ g: grp })
     })
     // #8320 slice 2 — the tram cars: boxy bodies on the east corridor, window
     // band, skirt, roof, a pantograph Z reaching the trolley wire, dark
@@ -4918,6 +5374,14 @@ export function stepLife(life, t, react) {
     })
     life.cars.forEach((c, j) => {
         const p = carPose(j, t)
+        c.g.position.set(p.x, p.y, p.z)
+        c.g.rotation.y = p.heading
+    })
+    // #8729 inc 3 — the outer shuttles ride the same world clock: the city
+    // moves past the park on the avenues, flips at the ends of its clean
+    // span, and freezes with the rest when the pause freezes the sky.
+    life.outCars.forEach((c, j) => {
+        const p = outCarPose(j, t)
         c.g.position.set(p.x, p.y, p.z)
         c.g.rotation.y = p.heading
     })

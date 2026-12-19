@@ -4,7 +4,7 @@
 // math for that backdrop: a skyline ring, plaza walkers and ring-road traffic.
 // Zero THREE, zero randomness (every jitter derives from the index), Node-safe —
 // grindcheck laws it directly. The sim never imports this file.
-import { parkHeight, park4Height, PARK2 } from './park.js'
+import { parkHeight, park4Height, PARK2, MESH_RANGE, MESH_EAST } from './park.js'
 
 // deterministic hash — same tower, same world, every run
 const fr = (i, salt) => {
@@ -343,6 +343,10 @@ export const SHOPFRONTS = Array.from({ length: 44 }, (_, i) => {
         awning: fr(i, 65) < 0.72 ? Math.floor(fr(i, 67) * 4) % 4 : -1,
         sign: fr(i, 69) < 0.6,
         tone: fr(i, 71),
+        // #8729 inc 3 — the dusk shift: most shopfronts keep their lights on
+        // after the sun goes under the towers; the rest sit dark. Hashed, so
+        // the lit pattern is the same every run (grindcheck pins the ratio).
+        lit: fr(i, 73) < 0.68,
     }
 }).filter(Boolean)
 
@@ -394,6 +398,161 @@ export const FAR_RING = Array.from({ length: 34 }, (_, i) => {
         tone: fr(i, 111),
     }
 })
+
+// ── #8729 — the ground grid: streets and blocks under the surrounds ─────────
+// The city floor was one flat tone from the park's edge outward: from any
+// ledge the surrounds read as boxes on a parking lot. Pure data for the baked
+// streetscape (one canvas, drawn in art.js): ring streets and radial avenues
+// with widths, the sidewalk band that frames every block, and the lot tone per
+// block. Math stays here; pixels stay there.
+export const GRID_RINGS = [
+    { r: 78, w: 3.4 },             // first ring street, past the shop wall
+    { r: 108, w: 4.2 },            // mid ring street
+    { r: 140, w: 4.2 },            // outer ring street
+    { r: 170, w: 5.0 },            // the far avenue, past the tower ring
+]
+export const GRID_AVENUES = Array.from({ length: 12 }, (_, i) => ({
+    a: (i / 12) * Math.PI * 2 + 0.13,
+    w: 3.4 + fr(i, 131) * 2.0,
+}))
+export const GRID_SIDEWALK = 1.5   // the walk band flanking every street
+// Lot tone per block (ring band k, avenue sector j): 0..1, seeds the baked
+// concrete variation so blocks read as parcels, not one slab.
+export const lotTone = (k, j) => fr(k * 41 + j * 7, 139)
+
+// ── #8729 — the far mass: the city keeps going past the far ring ────────────
+// Low hazed boxes past FAR_RING (r 185–251, on the extended floor, inside the
+// dome's 260): ground-level mass so the horizon reads as a city that continues,
+// not a cut edge. Flat boxes, no machinery — depth, not detail.
+export const FAR_MASS = Array.from({ length: 44 }, (_, i) => {
+    const a = (i / 44) * Math.PI * 2 + (fr(i, 141) - 0.5) * 0.25
+    return {
+        a,
+        r: 185 + fr(i, 143) * 66,
+        w: 14 + fr(i, 145) * 22,
+        dp: 10 + fr(i, 147) * 12,
+        h: 5 + Math.pow(fr(i, 149), 1.5) * 17,
+        tone: fr(i, 151),
+    }
+})
+
+// ── #8729 inc 7 — THE HORIZON LAYER: the city that keeps going, unfogged ────
+// The plaza's fog ends at 200 and FAR_MASS's boxes (r 185–251) sit past that
+// far plane: at chase distance they render as pure fog colour, so the horizon
+// read as a blank wash in every direction the wind did not blow from. The far
+// 3D rings keep their near job (the parks whose fog reaches that far), but the
+// horizon itself needs a layer the fog cannot erase: a silhouette band seated
+// inside the dome, tinted by aerial perspective from the SAME sky ladder the
+// dome draws — the far rung nearly the sky's own horizon colour, the near rung
+// holding its own dark. Tall towers sit on the near rung (the downtown core
+// reads dark against the light far band), masts crown a fifth of them, and a
+// setback fraction steps each crown. Pure data: one hash, zero randomness,
+// Node-safe like the rest of this file; the renderer paints the profile and
+// the grade layer repaints the tint — one sky, one source of truth.
+export const HORIZON_STEPS = 3          // aerial-perspective rungs, far → near
+export const HORIZON_BAND = Array.from({ length: 84 }, (_, i) => {
+    const a = (i / 84) * Math.PI * 2 + (fr(i, 191) - 0.5) * 0.05
+    const h = 4 + Math.pow(fr(i, 193), 1.6) * 38
+    return {
+        a,
+        w: 5 + fr(i, 195) * 14,         // metres of arc at the band's radius
+        h,
+        step: h > 20 ? 2 : h > 10 ? 1 : 0,   // the tall core on the near rung
+        mast: h > 20 && fr(i, 197) < 0.3,    // masts crown the tall fifth
+        setback: fr(i, 199),                 // 0..1 — the crown's step-back
+    }
+})
+
+// ── #8729 inc 3 — traffic beyond the ring road ──────────────────────────────
+// The ring road's six cars own the plaza's edge; the baked grid past it was
+// paint with no motion in it, so from any ledge the streets outside the park
+// read as a static model. These lanes put cars back on the grid's own avenues
+// — but only on spans that are provably clean: outside the ground frame's
+// HOLE (the park mesh's own footprint — skatable ground, never street), outside
+// every tower / FAR_RING / FAR_MASS footprint (a car clipping a building reads
+// worse than no car at all), and inside the frame's own edge. All of it is
+// computed here from the same arrays the renderer stands on: pure, hashed,
+// one answer — the module's law. The shuttle law is the tram's own (tramPose
+// above): run the clear span, flip the heading at the ends, run it back.
+const HOLE = { x0: -MESH_RANGE, x1: MESH_EAST, z0: -MESH_RANGE, z1: MESH_RANGE }
+const OUT_R0 = 74                 // past the street wall's own reach (r 67 + dp/2 ≤ 72.3)
+const OUT_R1 = 246                // inside the frame's edge and the dome's 260
+const OUT_MIN = 40                // a span shorter than this is a alley, not a street
+
+// The radial span a blocker (polar center, footprint w×dp) takes off the
+// avenue at angle va: its conservative circle, widened by the car's length.
+function blockSpan(va, ba, br, w, dp) {
+    const R = Math.hypot(w, dp) / 2 + 1.4
+    const cx = Math.cos(ba) * br, cz = Math.sin(ba) * br
+    const sc = cx * Math.cos(va) + cz * Math.sin(va)   // projection on the ray
+    const d = Math.abs(cx * Math.sin(va) - cz * Math.cos(va))
+    if (d >= R) return null
+    const half = Math.sqrt(R * R - d * d) + 2.2
+    return [sc - half, sc + half]
+}
+
+// The hole's radial span on a ray: where s·(ca,sa) stands inside the rect,
+// widened by the car's own reach (its body straddles the span's endpoints) so
+// no tail ever parks on skatable ground.
+const HOLE_M = 2.5
+function holeSpan(ca, sa) {
+    let lo = 0, hi = Infinity
+    for (const [c, b0, b1] of [[ca, HOLE.x0 - HOLE_M, HOLE.x1 + HOLE_M], [sa, HOLE.z0 - HOLE_M, HOLE.z1 + HOLE_M]]) {
+        if (c === 0) { if (0 < b0 || 0 > b1) return null; continue }
+        let a0 = b0 / c, a1 = b1 / c
+        if (a0 > a1) { const t = a0; a0 = a1; a1 = t }
+        lo = Math.max(lo, a0); hi = Math.min(hi, a1)
+    }
+    return hi > lo ? [lo, hi] : null
+}
+
+// One avenue's longest provably clean span: [s0, s1] along its ray, or null.
+export function aveClearSpan(v) {
+    const ca = Math.cos(v.a), sa = Math.sin(v.a)
+    const sMax = Math.min(OUT_R1, 258 / Math.max(Math.abs(ca), Math.abs(sa)) - 8)
+    if (sMax <= OUT_R0) return null
+    const blocks = []
+    const hs = holeSpan(ca, sa)
+    if (hs) blocks.push(hs)
+    for (const b of SKYLINE) { const s = blockSpan(v.a, b.a, b.r, b.w, b.dp); if (s) blocks.push(s) }
+    for (const b of FAR_RING) { const s = blockSpan(v.a, b.a, b.r, b.w, b.dp); if (s) blocks.push(s) }
+    for (const b of FAR_MASS) { const s = blockSpan(v.a, b.a, b.r, b.w, b.dp); if (s) blocks.push(s) }
+    let best = null, cur = OUT_R0
+    for (const [b0, b1] of blocks.sort((p, q) => p[0] - q[0])) {
+        if (b0 > cur) { const L = b0 - cur; if (!best || L > best[1] - best[0]) best = [cur, b0] }
+        cur = Math.max(cur, b1)
+    }
+    if (sMax > cur) { const L = sMax - cur; if (!best || L > best[1] - best[0]) best = [cur, sMax] }
+    return best && best[1] - best[0] >= OUT_MIN ? best : null
+}
+
+// The outer traffic itself: one shuttle per avenue that has a clean span.
+export const OUT_LANES = GRID_AVENUES.map((v, i) => {
+    const s = aveClearSpan(v)
+    if (!s) return null
+    return {
+        a: v.a, s0: s[0], s1: s[1],
+        speed: 7.5 + fr(i, 153) * 4.5,
+        phase: fr(i, 155) * 240,
+        hue: i % CAR_HUES.length,
+    }
+}).filter(Boolean)
+
+/** Pose of outer car j at world time t: the shuttle span on its avenue,
+ *  tangent heading flipping at the turnarounds (the tram's law). */
+export function outCarPose(j, t) {
+    const c = OUT_LANES[j % OUT_LANES.length]
+    const L = c.s1 - c.s0
+    const u = ((t * c.speed + c.phase) % (2 * L) + 2 * L) % (2 * L)
+    const s = c.s0 + (u <= L ? u : 2 * L - u)
+    const dir = u <= L ? 1 : -1
+    const ca = Math.cos(c.a), sa = Math.sin(c.a)
+    return {
+        x: ca * s, z: sa * s,
+        y: 0.32,
+        heading: Math.atan2(ca * dir, sa * dir),
+    }
+}
 
 // ── #8320 — STANDERS: people AT the line, not only on their rounds ──────────
 // The reference's pedestrians stand as well as walk: leaning on the curb,

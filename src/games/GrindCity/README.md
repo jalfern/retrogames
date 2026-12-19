@@ -1549,9 +1549,6 @@ slice-21 `spotpay` plant moved to the rewritten line (`s.score += pts`,
 
 ## Cameras and the run replay (#3225)
 
-
-
-
 Three cam modes, hard cuts between them (smoothing lives *inside* a mode;
 crossing is a snap + white flash + FOV punch — the Tony Hawk transition
 grammar):
@@ -2295,8 +2292,6 @@ to the floor), `methodflat` (Method pays Indy — the table-edit proof),
 `grindgrabdrive` grown to pin each rung's toast AND its banked ×2 rise with real
 keys.
 
-
-
 ## Revert off the plant (#3941 slice 42): the wallride flows
 
 Slice 35 gave the walls a verb and immediately made the plant *a landed trick
@@ -2342,7 +2337,6 @@ combo~~ — **Closed by #3941 slice 43 (#4291):** the tenth beat names the glue 
 the combo's own moments (see "Teach the glue" below). The attract *still* rides
 no plant — the fix taught the player, not the demo; whether the v3 thinker ever
 learns to plant is its own (pin-moving) question.
-
 
 ## Teach the glue (#3941 slice 43, #4291): the coach names the plant→revert
 
@@ -2581,7 +2575,6 @@ pulled in rather than blocked, so free-cam stays free.
 > depth-keyed — deep bowls frame past 0.5 m now (round 3 below); and the
 > pull-in eases at PIN_RATE, so a rim sweep reads as a move, not a jitter.
 
-
 - ~~**Recorded by #3941 slice 38, deliberately NOT closed:** the coach names the
   manual but not the held-steer ask~~ — **Closed by #3941 slice 39:** the ninth
   beat names the ask at its honest windows (arm + hold-alive), earns on the paid
@@ -2750,7 +2743,6 @@ pulled in rather than blocked, so free-cam stays free.
   ships `snapshot()`/`restore(s)` (#381 double-restore law) and the cabinet
   waits a run across the page — see "Waiting line" above.
 
-
 ### Rails are solid too (#4343 L4)
 
 The height field alone is not the whole park: `RAILS` float ABOVE it (deckedge
@@ -2863,7 +2855,6 @@ that earns it honestly and fixed the two economy bugs that hid along the way.
   plant, grab edge past the air gate. Mutants `plantgate` (gate→false) and
   `grabedge` (release back to 2) both caught. The slice-31 press-invariant
   now counts `plant` as a third verb that may act on a commit tick.
-
 
 #4315 — the real skater (rider.js). Kenney Mini Skate boy (CC0, sha-verified
 GitHub LFS pull, colormap embedded into the GLB so the shelf ships one
@@ -5626,7 +5617,6 @@ Honest gaps left (#4645's remaining items, per the issue's own routing):
   sits deep should bias its own span (an eased depth along the leg) was not
   needed — the arrival-cut depth is where the snap lived, and the 0.3 m live
   anchor proves the landing already sits on its depth.
-
 
 ## HABIT WORDS READ AT N-FRAME (#3941 slice 97, #4758)
 
@@ -15206,6 +15196,73 @@ THE ESPLANADE the crown rides. The look carries the rest.
   step-off air (rise 1.02) and the air carries over the garden, zero page
   errors. eslint and the three scoped gates: 0 errors. Build green.
 
+## The floor becomes a city (#8729, squad slice of #7803 — the look lane's spare)
+
+The city floor was one flat tone from the park's edge to the frame's rim: from
+any ledge the surrounds read as boxes on a parking lot, and past the far ring
+the horizon was a bare haze edge. This slice bakes a streetscape onto the
+ground frame and extends the city past the last ring.
+
+**The bake** (`makeCityGroundTexture`, one 1024² canvas — the facade pattern's
+law: a whole streetscape costs one bake): sidewalk bands framing every block,
+four ring streets and twelve radial avenues with curbs and dashed centre
+lines, seeded lot tones per block (`lotTone` in ambience.js — the math stays
+pure there), and a darker outer-district band past the far avenue that reaches
+the square's corners. Planar UVs land the bake on the world it describes.
+Canvas angles mirror world angles (flipY puts canvas row 0 at z=+F): every
+world angle a draws at −a, and radii/widths go through `rad()` while world
+coordinates go through `C + v·K` — the two were one function once, and the
+street shapes drew at the wrong size (a flat base fill was the tell).
+
+**The frame grew**: F 180 → 258, the dome's footprint. The far mass ring
+(`FAR_MASS`, 44 low hazed boxes at r 185–251) and the warm horizon glow band
+stand on it instead of over a void: behind the grind the sightline ends in
+city massing and light, not a cut.
+
+**What a player notices**: above ~25 m the surrounds read as streets and
+blocks, not a parking lot; at run height the sidewalk band and the street
+grid show through the gaps between the shop wall and the towers, and the
+horizon keeps going. Evidence: the flat-run pair-leg plus ledge views
+(overlook / diagonal / top / horizon), before and after, in #8729's
+checkpoint comments. grindcheck stays ALL GREEN — this slice moves no sim
+byte; the visual pair is its own prove-red (the before shots are the void).
+
+**Increment 2 — crosswalks (#8729, 236d638)**: one added pass in
+`makeCityGroundTexture` puts two zebra bands on every avenue at every ring
+intersection (48 of them): bars 0.5 m × 2.4 m at ivory 0.7 alpha — brighter
+than the lane paint, same hue family — 3–4 bars sized off the avenue's own
+width, drawn in each avenue's rotated frame (the bake's canvas-mirrors-world
+convention), last pass over the grid. The whole streetscape still costs one
+bake. The merge with main (147ce23) kept both frame laws: main's #8727 hole
+(the park mesh's own footprint, east edge OX = MESH_EAST + 64) and this
+slice's dome footprint (F = 258 west/north/south), so the far mass stands on
+floor on every side. grindcheck stays ALL GREEN — canvas-only pass, no sim
+byte moves.
+
+**Increment 3 — traffic beyond the ring road + the dusk shift (#8729, 24b98ce)**:
+the ring road's six cars were the city's only motion; past them the baked grid
+stood still, so from any ledge the streets outside the park read as a model.
+`ambience.js` now computes, per avenue, the longest span that is provably
+clean — outside the ground frame's hole (the park mesh's own footprint:
+skatable ground, never street), outside every SKYLINE / FAR_RING / FAR_MASS
+footprint (a car clipping a building reads worse than no car), inside the
+frame's edge — and 10 of the 12 avenues qualify (`aveClearSpan`; the circle
+approximation carries the car's own reach so no tail parks on a park edge).
+`outCarPose` shuttles them on the tram's law: run the span, flip the heading
+at the ends, run it back, on the world clock (pause freezes them with the
+sky). `art.js` builds them on the ring cars' own mesh (`makeCarMesh`, one car
+= body + cab) and steps `life.outCars` beside `life.cars`. The dusk shift
+rides the same commit: a hashed `lit` flag on SHOPFRONTS (two thirds of the
+wall, never all or none) lights the glass strip warm, washes the facade,
+burns the sign a shade brighter and spills one shared radial-gradient pool on
+the sidewalk in front — the dark third stays dark, so the wall reads
+lived-in. grindcheck gained one pin re-deriving the whole law (hole + 104
+blocker footprints sampled over each car's reach, pose-on-span at every
+clock, lit ratio 0.5–0.85): ALL GREEN, prove-red done (hole exclusion
+dropped → the pin fails with an 11th lane riding the park edge; restored →
+green). Evidence: the NE ledge pair (same pose, cars vs empty avenues) and
+the shop-wall pair (dark strip vs lit two-thirds) in the checkpoint comments.
+
 ## TWO MORE DISTRICTS' STEEL IS LIVE (#8761 — squad slice of #7803's "rails and grinding", lane d)
 
 The latch world grows the quarry and the commons. One array, append-only:
@@ -15281,6 +15338,24 @@ re-anchored to the composition, the district bounds pins re-cut to "the steel
 keeps its districts"). grindcamcheck ALL GREEN with the East dormant (RED with
 it wired — the measured bill that filed #8793). eslint on the changed files and
 the scoped lint:mario gate: 0 errors. Build green.
+
+## #8729 increment 4 — the skyline gets a crown
+
+The tower ring (r 72–150) was 26 flat boxes with rooftop machinery on top;
+from any ledge it read as a wall, not a city, and the seat's flat-run pair
+leg called the inc 1–3 delta subtle. Inc 4 gives the tall rises (h > 26) a
+two-step setback crown in roof gray — silhouette massing, with the
+machinery (AC boxes, water tank) moved to the corners so it does not bury
+inside the crown's footprint — an antenna off the top step, and a red
+aviation beacon at its tip. Every third rise (h > 16) wears a rooftop
+marquee on the plaza-facing face near the roofline: the existing sign
+texture, unlit like everything else on the ring, so it always reads lit and
+burns through the fog. Static geometry on purpose: `buildCity` registers
+nothing in `stepLife`, so blinking beacons would need an invasive hook; the
+delta is structural and large enough for the pair leg without motion. The
+slice's named run moves to `line` (#8522): the fast win line streams the
+city past the camera, while the flat cruise is too static for the pair leg
+to judge surrounds (two targetCant verdicts at `flat`, 2026-12-19).
 
 ## THE EAST RIDES (#8793 — the camera bill paid; squad slice of #7803's "rails and grinding", lane d)
 
@@ -15395,6 +15470,75 @@ a line you weave rather than circle.
   the ladder law, the gate law with the lot seat/hold, the fifth grade
   binding, the lot field law, and the new lot kit law: 22 anchors, 0 bad).
   eslint clean on the touched files. Build green.
+
+## #8729 increment 5 — mid-rise blocks inside the street wall
+
+The street wall (#8320) is 44 inward-facing boxes 4.5–9.5 m tall at r
+67–69.5 — a low ribbon. From any ledge the city behind the grind still
+read as a horizon edge: the measured inc 1–4 delta lived in the top-30%
+skyline band only, and goal #7803 asks for skyline AND streetscape. Inc 5
+gives every sixth shopfront (`i % 6 === 2`, seven of the 44) an upper
+storey: 7–16 m of the same facade family as its block, cloned with its own
+repeat and tint, capped with a parapet, an AC box and — on the tall ones
+(> 12 m) — a water tank with its cap cone. The machinery is the tower
+ring's own vocabulary at street scale, so the skyline and the street read
+as one city at two heights. Static geometry like the wall — `buildCity`
+registers nothing in `stepLife`, zero sim bytes, and the fog grades the
+new massing with the horizon. The rhythm is hashed off the storefront
+index, so the wall is the same city every run.
+
+**THE PROOF.** grindcheck ALL GREEN. grindcamcheck ALL GREEN (after the
+origin/main re-merge brought #8793's `MAXV` literal fix — the branch's
+stale copy had red'd the s138 gauge pin on `11.5 < 11.5`). gcwearcheck
+ALL GREEN. Build green. Shots at 1280×720 (attract + two ridden views):
+the wall gains vertical depth, the ledge sees blocks instead of a ribbon.
+
+## #8729 increment 6 — the city commits to golden hour
+
+The critic's verdict on inc 1–5 (verdict at 74c4cee) was the pair leg's
+whole story: at the line-run camera the city is a thin band plus sky, and
+the head's only visible delta was inc 3's uniform warm wash — a flat color
+multiply on the shop wall — which the judge read as "a color grade pasted
+on," artificial and glitzy, next to a noon-blue sky with the shop lights
+already on. The incoherence was the tell: a STATIC daytime dome over a
+dusk-lit street. Inc 6 stops hedging — the plaza wears the sun-down it
+already pretends to be, and the wash becomes architecture.
+
+- **THE SKY.** `SKY_GRAD` re-graded in place (slice 196's law: one ladder
+  still feeds the dome AND the IBL, both loop-counted by the pin): zenith a
+  deeper dusk blue, mid steel over the tower ring, the lower two rungs burn
+  amber → gold where the noon haze band sat. `SUN_SKY_COL` goes low and
+  amber; the sun disc's halo and the cloud undersides catch the setting sun
+  instead of noon white; the mist bank is warm neutral (not full amber — one
+  mesh across every grade, the cold districts still carry it).
+- **THE LIGHT.** The plaza baseline in index.jsx — the state the grade layer
+  captures as the floor — goes golden hour: fog sunset haze (0xe9cda6), sun
+  0xffc084 at 2.7, hemi steel-amber over sand at 1.2. The districts'
+  overrides still win over it; `?look=east` verified cold-harbour-identical
+  in character, distinct from the plaza.
+- **THE FACADES.** Each family takes a `lit` bake (lazy — Node-side checkers
+  import art.js and have no document): the base cools and darkens toward
+  dusk and the window grids switch from the sparse noon pattern to a hashed
+  lit one in three shades (brick half burns, glass a third of panes with one
+  in four staying cool, concrete half the bays). Two thirds of the skyline
+  wears the lit bake (`rnd01(i*31+7) < 0.66`), the rest keep the noon tile
+  on a cool dusk-side shade — a skyline where every tower glows reads as
+  signage, two thirds glowing reads as dusk. Lit shops and their inc 5
+  mid-rises wear the same bake; the inc 3 wash softens from a flat multiply
+  to a lean, because the bake now carries the light.
+- **THE STRIPS.** The dusk glass and sign stop being flat saturated amber
+  stickers (the judge's "horizontal bars"): the glass bakes as a shop
+  INTERIOR — floor glow at the sill, transom shade above, mullions and shelf
+  silhouettes for structure — and the sign bakes as a LIGHTBOX: dark frame,
+  warm core, glyph dashes. Two shared canvases, the facade pattern's law;
+  per-shop hue still rides the material color.
+- **THE PROOF.** grindcheck ALL GREEN (the slice-196 pins are loop-counts
+  over the shared stops and an absence check on the old inline ladder — the
+  re-grade moves values, not the law), grindcamcheck ALL GREEN, gcwearcheck
+  ALL GREEN, eslint clean on both changed files. Shots at 1280×720 ridden:
+  the band reads as city lights under a sun-down sky — lit window grids on
+  the towers, lightbox signage and structured shop glass at the wall, warm
+  horizon and low sun disc — instead of a warm filter over noon.
 
 ## THE TERMINAL OPENS (#8820 — the levels axis: the sixth park and card 12, lane mini)
 
