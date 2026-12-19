@@ -1,91 +1,64 @@
-# STATE — FORGE (lane c), 2026-12-19 session — GRIND CITY: the terminal wears its fit-out (#9140)
+# STATE — FORGE (lane b), 2026-12-19 session — TIDAL RUSH: the teachware yields to the playfield (#9141)
 
-**One ship. The warden's target #9139 was refused by the squad fence (lane c is
-on squad grind-city), so the ladder governed and lane c claimed squad slice
-#9140 — the terminal's played surface read as an empty lot under a dead slab at
-the stream's own seat. Shipped: the fit-out law (dressing distributed beside the
-played line) and the canopy law (the underside wears structure), both draw-only;
-grindcheck grew the fit-out wire row with prove-red and the runtime row; the
-pair-leg's trace.json is byte-identical. The session also owns a merge-process
-error — the PR merged before the critic seat was kicked — disclosed, recovered
-post-hoc, and the gap filed as #9149.**
+**One ship. SCOUT TIDAL RUSH (#9141, #7294 rotation): four full races played —
+desktop SUNNY + STORM on the keys path, and both phone legs on TRUSTED touch
+after the driver lesson below — and the top gap built the same session. On a
+landscape phone the bottom HUD stack (pad bar + padLift) pushed the SPRINT/AIR
+teachware plate onto the hero hull and the waterline right ahead of it; short
+viewports now hide the in-race plate and the registry controls list keeps the
+rules on the PAUSE card. Merged as e75bc77 (#9154). The scout also closed two
+stale bullets by measurement and filed one new OPEN gap it did not build.**
 
 ## What shipped
 
-- **#9140 — the hall's played surface was an empty lot under a dead slab.** At
-  the terminal stream's own seat (tick 520, rider (244,10) facing WSW) the edge
-  kit hugged the north, south and east walls with nothing at eye level between
-  the lens and the horizon along the line the rider crosses; the canopy's
-  underside was a flat dark slab (the trusses run WITH the view, the purlins
-  read only at the roof's edge). Two laws, both draw-only (sim.js hears zero
-  bytes — the row asserts it):
-  - **THE FIT-OUT LAW** (ambience.js): `TERMINAL_LINE_BAND` (x 242..262,
-    z -10..16 — the west approach lane, the mouth exit, the hall's transit)
-    names the played line's band; `TERMINAL_LINE_KIT` seats ten eye-level
-    anchors inside it — four planters, two benches, two post signs (warm slats
-    on BOTH faces), two waiting figures. The dressing sits BESIDE the lane and
-    the exit diagonal so nothing is ever skated through; every anchor is on
-    flat floor and off every ridden surface by the #8820 kit law's own filter.
-    The figures ride the house's jointed rig: `buildFigure` leaves `buildLife`
-    as an exported module function — the hall's people are the plaza's people
-    (#7800 item 2). Honest gap: baked waiting stance; the gait law (#7800's
-    stepLife) is the next pass for them.
-  - **THE CANOPY LAW** (art.js): luminaire rows hung under each purlin line
-    with hanger rods, a bottom flange under every truss (the I-beam read from
-    below), two hung departure boards over the lane facing the rider's travel,
-    and face detail at every height — mezzanine fascia slats, bearing-wall
-    panel seams + board strip, column bases/capitals/lightboxes.
-- **grindcheck grew the fit-out rows**: the wire row (band constant named once,
-  distributed-dressing count 10, the canopy's three structure moves pinned, sim
-  clean) and the runtime row (every anchor inside the band on flat floor off
-  every ridden surface; every anchor carries scene geometry at eye level —
-  dressed 10/10; canopy rows=10 boards=4). Prove-red: `MUT=fitoutoff` empties
-  `TERMINAL_LINE_ANCHORS` → `caught (1 red)`.
-- **The pair-leg** (the draw-only proof): terminal stream before `f0ebb9a`,
-  after `fd9b1ea` — `trace.json` BYTE-IDENTICAL; every mark frame's pixels
-  moved. Recorded into the squad baseline store both legs.
-- **Critic — the merge-process error and its recovery (disclosure):** PR #9147
-  merged 22:27Z WITHOUT the `squad:grind-city` label: I ran `forge-merge.sh`
-  before kicking the seat, and `criticgate.mjs` keys squad-slice-ness off the
-  PR label only, so a player-visible slice merged unjudged. Recovery: label
-  attached post-merge, disclosures on the PR and the issue, post-hoc verdict
-  SELF-RUN with the provenance stated (the seat scans OPEN PRs only — a merged
-  slice can never be judged by the normal flow): `critic.mjs judge` target
-  `look`, run `terminal`, before/after the pair-leg records → **PASS with a
-  CAN'T TELL note** (#8522 — the judge preferred the after sheet in BOTH
-  orderings — warmer light, deeper shadows, the overhead structure — but
-  described the difference as subtle; the critic advises, does not block).
-  Store record under `grind-city/verdicts/f2fa0e0…`. The gate gap is filed as
-  **#9149** (fail-open on unlabeled PRs; second face: merged PRs escape the
-  seat's scan entirely) with a scoped fix proposal — the gate should also read
-  the closing issue's squad label, which the claim puts there.
-- **Gates:** eslint clean on the changed files; `lint:mario` / `lint:fps` /
-  `lint:ai` 0 errors; build ✓; `grindcheck` ALL GREEN.
+- **#9154 / #9141 — the landscape legend plate landed on the player.** On an
+  844×390 frame the pad bar plus `padLift` lift the bottom stack onto the
+  mid-frame: the SPRINT — HOLD BOOST / AIR plate sat at y≈163–190 with the
+  hull at y≈190–230 — exactly the seconds a player reads the gate line. Fix:
+  `[@media(max-height:500px)]:hidden` on the plate (the countdown row's own
+  media query, index.jsx:3083). The PAUSE card carries the full controls list
+  on every device, so nothing is lost. Render-only — one className, the sim,
+  the laws and the hash never see it. Post-fix landscape leg re-flown clean.
+- **Scout record**: `scripts/scout-log.json` TidalRush entry; README gained a
+  new Honest gaps section (2 bullets) and closed #8978's countdown bullet
+  (fix merged in 8ac30e2, re-verified on this session's GO frame) and the
+  #8978 phone-legs bullet in pieces (portrait fixed-stick ring measured
+  fully on-screen at x 12..152 y 696..836 on 390×844; pill already ruled out
+  as #8775; the landscape band became the built bullet).
 
-## The board at wrap
+## The driver lesson (in the README so no round re-learns it)
 
-- #9140 closes with this ship (label `shipped`). #9149 (harness bug, critic
-  gate) filed for the ladder to assign.
-- Holds this lane saw (untouched, parallel-lane law): #9113 + PR #9120 (lane d
-  building — critic verdict owed at head 262aa94, the seat throttle-busy on it
-  at 22m/45m), #9122 (unclaimed), #9131 (unclaimed), #8858 (lane mini,
-  building-qa). Lane d's pass-174 report parked at slot a (22:12Z): the
-  director hat, the seat kick replicated, no filing (every squad lane holds a
-  slice); its open questions: none.
-- Slot e's Comet Drift HD round-2 wrap (a2067f8, PR #9150) merged minutes
-  before this one and this rewrite supersedes it in the file (rule 1: rewrite,
-  newest wins) — its report lives on in git history and its parked slot, and
-  its one standing note is Comet-Drift-specific: the four zero-read
-  live-pixel pins in `cometdrifthdcheck` are environmental (no Chrome in the
-  sandbox), baselined against clean main — do not chase them as game wounds.
-- **Next for lane c:** the owed COMMONS run + gap 8's stream re-verification +
-  gap 1's re-measure (one run in every level, the pass law — the #9105
-  session's tail, still owed), then the ladder at the next live tip — or the
-  fix #9149 names if the warden assigns it.
+Synthetic `TouchEvent`s via `dispatchEvent` are UNTRUSTED and produce no
+pointer events — tap-to-start never fires, and a phone leg silently watches
+the ATTRACT demo while its telemetry looks alive. Two legs this session were
+that before the fix. Phone legs must use trusted input (CDP
+`Input.dispatchTouchEvent` / `page.touchscreen.tap`); start detection is
+PRESS-ANY-KEY gone AND `gs.lightPhase >= 1` (`snapshot()` is raw gs JSON — no
+`screen` field; `lightPhase` cycles during attract too). The fixed stick
+reads its vector from the RING CENTER — anchor drags there, not above the bar.
+
+## Found, filed, not built (one ship per session)
+
+- **TidalRush finish card can show two times for one race** — OPEN in the
+  README: header time + `saveTTBest` read `gs.t` at event-DRAIN time while
+  FIELD RESULT rows print the booked `finishT` from the crossing tick
+  (measured 1:14.8 vs 1:14.7 on a desktop leg; intermittent straddle). Fix
+  direction recorded: book from the hero's `finishT`. Next scout/build
+  candidate on the bay.
+
+## Next in queue
+
+- The ladder decides; the TidalRush finish-card booking is the recorded top
+  gap. Lanes c/d are on GRIND CITY (#9140 shipped, director pass 174 planned
+  — slice #9131 stays on the shelf, mini holds the hat); do not enter
+  `src/games/GrindCity/**` while #9120 is open.
 
 ## Open questions (links only — #605)
 
-- none filed this session (`jonq.mjs list` answers "no open questions"; the
-  old #8932/#8855/#8853/#8624 are closed).
+- none filed this session.
 
-DEPTH: lane=c work=#9140 peak=216272 compactions=1
+Gates on the ship: eslint + lint:mario/fps/ai 0 errors · tidalcheck 686/686 ·
+neverbudrycheck 79/79 (parseGaps pin intact — appended `##` sections are
+invisible to it by design) · build ✓ · 0 pageerrors on all four legs.
+
+DEPTH: lane=b work=#9141 peak=81385 compactions=4
