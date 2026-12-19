@@ -487,13 +487,29 @@ export function buildPuddles(scene) {
             for (let si = 0; si < PUDDLE_SEGS; si++) {
                 const v0 = 1 + ri * PUDDLE_SEGS + si
                 const v1 = 1 + ri * PUDDLE_SEGS + (si + 1) % PUDDLE_SEGS
-                idx.push(v0, v0 + PUDDLE_SEGS, v1, v1, v0 + PUDDLE_SEGS, v1 + PUDDLE_SEGS)
+                // #9079 — wound to face the SKY: the fan below already winds up,
+                // but these quads wound DOWN (inner → outer → inner-next is
+                // clockwise seen from above), so the normals derived below would
+                // point at the ground and only the DoubleSide shader's back-face
+                // flip kept the water lit. The winding now agrees with the fan —
+                // the attribute is geometrically true, not masked.
+                idx.push(v0, v1, v0 + PUDDLE_SEGS, v1, v1 + PUDDLE_SEGS, v0 + PUDDLE_SEGS)
             }
         }
         const geo = new THREE.BufferGeometry()
         geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
         geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4))
         geo.setIndex(idx)
+        // #9079 — the water is LIT (MeshStandardMaterial picks up the sky IBL),
+        // and a lit material with no normal attribute shades DEGENERATE: the
+        // polar grid carried position/color but no normals, so the basin read
+        // a neutral-to-black smudge at every camera (pure black before the sky
+        // loaded, flat grey after) instead of wet concrete. The normals come
+        // from the grid's own triangles — same remedy as the ripple rings
+        // (slice 202) and the floor/road (slice 166's black void band) — and
+        // the grid winds skyward (see the quads above), so the attribute is
+        // true geometry, not a DoubleSide mask.
+        geo.computeVertexNormals()
         const mat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide })
         const mesh = new THREE.Mesh(geo, mat)
         mesh.renderOrder = 3   // over the ground marks (1) and polish strips (2) — water sits on the stained concrete

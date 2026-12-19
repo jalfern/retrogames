@@ -100,6 +100,13 @@ the player actually gets, in plain Node.
    face); `qbertcheck` pins it >= 1px (an anti-aliasing overlap) and pins the
    old 10px depth red — the shallow face left the background gradient showing
    through as a seam at every cube's bottom corners.
+ - The cube faces carry texture, not decals: past the three-band side ramp
+    (#5479), every face gets sparse stipple grain on a fixed lattice — the top
+    diamond 1-in-11 px plus 1px edge-wear dashes just inside its two front
+    edges (row-based, so the wear never lands on the side faces), and both side
+    faces per-band 1-in-13 px (#9075 gap 5). The lattice is deterministic: the
+    sprite is cached per look, so randomness would not be per-cube anyway, and
+    the era's texture language is a dither, not noise.
 - Levels escalate snake count/speed and switch the flip mode, but there is no
   original point-value table match beyond the documented singles/roundtrip/heli.
   (1-UP every 10,000 is now in: a life per 10k boundary crossed, capped at 9.

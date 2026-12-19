@@ -15,6 +15,7 @@
 // ladder never takes a rider back and never bricks the select.
 
 import { ROSTER, CFG, PLACE_PTS } from './sim.js'
+import { venueById } from './course.js'
 
 export const UNLOCK_KEY = 'ssx.riders.v1'
 
@@ -61,6 +62,55 @@ export function saveUnlocks(ids) {
     try {
         if (typeof localStorage !== 'undefined') {
             localStorage.setItem(UNLOCK_KEY, JSON.stringify([...ids].sort((a, b) => a - b)))
+        }
+    } catch { /* the session keeps them; the disk does not */ }
+}
+
+// #9023 — the secret venue laws. Same shape as the rider ladder: a pure test
+// over the run's book, a guarded book on disk, everything locked on a first
+// boot. A venue opens by EARNING it with the mode it demands: PIPE DREAM is
+// the showoff house's dream (one showoff win opens it), UNTRACKED is the
+// freeride powder face (one finished freeride ride opens it). `venue` is the
+// spine id ('pipe' / 'untracked' — course.js owns the ids); the select screen
+// reads the name and teaser off venueById, never off this file.
+
+export const VENUE_KEY = 'ssx.venues.v1'
+
+export const VENUE_LAWS = [
+    { venue: 'pipe', test: (mode, end) => mode === 'showoff' && end === 'win' },
+    { venue: 'untracked', test: (mode, end) => mode === 'freeride' && end === 'done' },
+]
+
+// The gates this result opens — pure; the caller filters the owned set so a
+// repeat ride earns nothing twice. Only laws whose venue exists ride.
+export function qualifiesVenues({ mode, end } = {}) {
+    const out = []
+    for (const law of VENUE_LAWS) if (venueById(law.venue) && law.test(mode, end)) out.push(law.venue)
+    return out
+}
+
+export function loadVenues() {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            const raw = localStorage.getItem(VENUE_KEY)
+            if (raw) {
+                const ids = JSON.parse(raw)
+                if (Array.isArray(ids)) {
+                    // keep only ids that are still venues — a stale book from a
+                    // renamed spine never bricks the select
+                    const known = VENUE_LAWS.map((l) => l.venue).filter((v) => venueById(v))
+                    return [...new Set(ids.filter((v) => known.includes(v)))]
+                }
+            }
+        }
+    } catch { /* private mode, a stale book — both venues stay locked */ }
+    return []
+}
+
+export function saveVenues(ids) {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(VENUE_KEY, JSON.stringify([...new Set(ids)]))
         }
     } catch { /* the session keeps them; the disk does not */ }
 }

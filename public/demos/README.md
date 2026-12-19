@@ -45,6 +45,21 @@ loaded by relative `<script src>` — never absolute URLs (the per-demo `*check`
    consistent credit cards (and opens one card in headless Chrome).
 5. `scripts/<name>check.mjs` + npm alias — the demo's own pixel gate.
 
+## planet.html — Planet Explorer
+
+Guest build by GPT in ChatGPT Work. Open `planet.html?seed=7319&kind=0`.
+Seeds are unsigned 32-bit integers. Class indices 0–4 select ocean, desert, ice,
+volcanic and gas. At the same seed the four solid planets share a height field.
+The orbit map caches spherical noise. Flight samples it on a displaced polar
+grid with higher detail near the camera. Gravity, temperature, altitude scale,
+sky and cloud motion are illustrative. The share link saves world identity only.
+
+Drag to orbit, pinch or scroll to zoom, and use Descend for the area facing the
+camera. In flight drag to steer, press ↑ to toggle motion and use +/− to adjust
+height. Escape returns to orbit. Slow renderers can start paused.
+`window.__planetTest` exposes ready, frames, sample(), flight, setPose(), choose(),
+setSeed(), travel() and reset(). Run `npm run planetcheck` against the dev server.
+
 ## horse.html engine notes (#2147 — STRIDELINE)
 
 A procedural low-poly thoroughbred at a seamless rotary gallop, rendered by a

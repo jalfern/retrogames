@@ -130,6 +130,19 @@ export function cubeSprite(topCol, darkCol) {
                     }
                 }
             }
+            // #9075 gap 5: stipple grain — sparse single pixels of a darker
+            // tone per band on a fixed lattice. The 1982 faces carried a
+            // per-face texture; ours carried none past the ramp, so the volumes
+            // read as decals. Deterministic on purpose: the sprite is cached
+            // per look, so Math.random would not even be per-cube, and the
+            // era's texture language is a dither, not noise.
+            for (let x = xa; x < xa + HW; x++) {
+                const yTop = edgeY(x, dir)
+                for (let y = Math.ceil(yTop) + 1; y < yTop + CUBE_SIDE - 1; y++) {
+                    const b = Math.min(2, Math.floor(((y - yTop) / CUBE_SIDE) * 3))
+                    if ((x * 7 + y * 5 + (dir < 0 ? 0 : 3)) % 13 === 0) px(g, x, y, 1, 1, shade(base, SIDE_BANDS[b] * 0.8))
+                }
+            }
         }
         px(g, HW - 1, HH * 2, 1, CUBE_SIDE, shade(darkCol, 0.7))
         // top diamond: flat base + a two-step dithered sheen on the back half
@@ -142,6 +155,26 @@ export function cubeSprite(topCol, darkCol) {
             const xl = Math.ceil(HW - (y / HH) * HW) + (y % 2)
             const xr = HW + (y / HH) * HW
             for (let x = xl; x < xr; x += 2) px(g, x, y, 1, 1, sheen)
+        }
+        // #9075 gap 5: the front half was a flat fill with one dash as its only
+        // texture. Now it carries sparse stipple grain on a fixed lattice plus
+        // 1px edge wear just inside the two front edges, so the top reads as a
+        // solid face catching light instead of a decal on a crate.
+        const grainTop = shade(topCol, 1.16)
+        for (let y = HH + 1; y < HH * 2 - 1; y++) {
+            const inset = Math.ceil(((y - HH) / HH) * HW) + 1
+            for (let x = inset; x <= HW * 2 - inset; x++) {
+                if ((x * 5 + y * 3) % 11 === 0) px(g, x, y, 1, 1, grainTop)
+            }
+        }
+        // wear follows the edge row by row (per-x rounding pushed dots onto the
+        // side faces near the bottom vertex); ceil of the row's left boundary
+        // is the first interior column, its mirror the last.
+        const wearTop = shade(topCol, 0.84)
+        for (let y = HH + 1; y < HH * 2; y++) {
+            const xl = Math.ceil(((y - HH) / HH) * HW)
+            px(g, xl, y, 1, 1, wearTop)
+            px(g, HW * 2 - xl - 1, y, 1, 1, wearTop)
         }
         px(g, HW - 6, HH - 2, 8, 1, shade(topCol, 1.35))
         // rim: a hue-matched highlight on the top edge, not a fixed pale yellow

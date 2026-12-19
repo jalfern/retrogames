@@ -23,7 +23,7 @@
 //   short at a practice line, one rider, nothing banked; the first race of
 //   a session chains off its end.
 
-import { buildCourse, buildWarmupCourse, terrainY, segAt, featureLift, HEATS, WALL_X, tournament, gapAt, expressAt, GAP_X, DS } from './course.js'
+import { buildCourse, buildWarmupCourse, terrainY, segAt, featureLift, HEATS, WALL_X, tournament, gapAt, expressAt, GAP_X, DS, COURSE_COUNT, venueById, venueCourseIdx } from './course.js'
 import { decide, PACE, SKILL, cpuMiss } from './planner.js'
 
 export const FIXED_DT = 1000 / 60
@@ -225,10 +225,21 @@ export function makeGame(mode = 'race', seed = 0, riderId = 0, opts = {}) {
     // to race, cut short at a practice line — solo, no clock against you,
     // nothing banked. The component chains the first race of the session off
     // the warmup's end; makeGame('race') itself is byte-identical to before.
-    const courseIdx = mode === 'showoff' ? 2 : tournament(seed)[0]
+    // #9023: the secret venues ride their own slot past the rotation. The sim
+    // enforces only the MODE law — a venue rides in the mode it demands
+    // (course.js owns the pairing); anything else (unknown id, mode mismatch)
+    // is ignored and the game is byte-identical to the pre-venue build. The
+    // earn laws live in progress.js; the component checks them before it
+    // passes opts.venue.
+    const venue = opts.venue ? venueById(opts.venue) : null
+    const venueOk = !!(venue && venue.mode === mode)
+    const courseIdx = venueOk
+        ? venueCourseIdx(venue.id)
+        : mode === 'showoff' ? 2 : tournament(seed)[0]
     const g = {
         mode, seed, tick: 0,
         twoP,
+        venue: venueOk ? venue.id : null,
         heat: 0, course: mode === 'warmup' ? buildWarmupCourse(courseIdx) : buildCourse(courseIdx),
         phase: 'count', count: 180, runT: 0, heatT: 0,
         // #7990: freeride is the practice ride — one rider, the whole mountain,
@@ -1034,6 +1045,9 @@ export function stateHash(g) {
     add(`${g.tick}|${g.heat}|${g.phase}|${g.mode}|${g.end}|${g.showoffLeft.toFixed(2)}|${g.count}`)
     // #9022: the 2P flag rides the hash — solo hashes stay exactly as pinned.
     if (g.twoP) add('|2P')
+    // #9023: the venue rides the hash the same way — rotation rides keep
+    // their pinned hashes byte-identical, venue rides are their own world.
+    if (g.venue) add(`|${g.venue}`)
     for (const r of g.riders) {
         add(`|${r.id}:${r.s.toFixed(2)},${r.x.toFixed(3)},${r.y.toFixed(2)},${r.v.toFixed(2)},${r.vy.toFixed(2)},${r.spin.toFixed(1)},${r.flip.toFixed(1)},${r.meter.toFixed(1)},${r.chain},${r.score},${r.tumble},${r.finished ? 1 : 0},${r.air ? 1 : 0},${r.tuck ? 1 : 0}${r.scrub ? 1 : 0},p${r.press.toFixed(3)},ts${r.takeSpin},st${r.stomp}:${r.stompPow.toFixed(2)},bb${r.bobble},iv${r.invert.toFixed(1)},mn${r.manual ? 1 : 0}:${r.manualT.toFixed(2)}`)
     }
