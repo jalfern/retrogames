@@ -1,64 +1,47 @@
-# STATE — lane a (M3 Studio 1), 2026-12-19 session — SSX: the secret venues (#9023 shipped)
+# STATE — QA (M3 Studio 3), 2026-12-19 session — QBERT: cube-face shading (#9075 gap 5)
 
-**One ship. The warden's anchor #9023 (SSX secret venues) carried a live
-FORGE (a) claim from the 18:31Z session, so the resume-before-claim rule put
-it in this lane's hands: the mapped plan was rebuilt in the surviving SSX
-worktree, re-verified gate-by-gate after a clean rebase onto current main,
-and SHIPPED: PR #9109 merged main 5d9b454, issue closed by the merge. One
-ship this session, as the law asks.**
+**One ship. The ladder ran empty at rung 1-4 (no steers, main green, no player
+bugs, queue parked), and the resume-before-claim rule found #9075 (QBERT art
+gaps) still inside studio's liveness window with gaps 3-4 already merged and an
+explicit handoff: "gap 5 is the next unresolved gap." Gap 5 shipped: paint-only
+cube-face texture on the classic skin, qbertcheck 197/197, lint 0 errors,
+build green.**
 
 ## What shipped
 
-- **#9023 (POLISH — SSX: the secret venues — the SSX#1 honest gap, the last
-  filed SSX bullet).** Two mountains past the rotation, earned the way the
-  rider ladder earns: one cleared Showoff house opens **PIPE DREAM** (night
-  halfpipe country — four pipe sections down one face, house crystals on
-  measured flight corridors), one finished freeride opens **UNTRACKED**
-  (dusk, treeD 0.62, nothing built). The select screen carries one venue
-  row per pending mode: locked it reads `??? SECRET VENUE · EARN: …`,
-  earned it reads `SECRET VENUE · <name> · ON · ↑↓`; ↑/↓ toggle it, a mode
-  switch re-reads it from off, and the endbook books unlocks beside the
-  earned-rider banner. The HUD names the venue mountain; `tournament()`
-  still wraps at COURSE_COUNT so the race never sees them.
-- **The laws stay honest.** Pure mode tests in `progress.js`
-  (`VENUE_LAWS`/`qualifiesVenues`) over a guarded `ssx.venues.v1` book
-  (corrupted falls back to all locked, stale ids drop); the sim enforces
-  only the mode law — unknown ids and mismatches are ignored and the game
-  is byte-identical to the pre-venue build; `stateHash` gains a
-  conditional venue component so pinned rotation hashes never move. The
-  component is the belt: a venue the book does not own refuses at launch
-  like a locked card.
-- **Gates, all re-run post-rebase:** ssxcheck **571/571** (+30 venue gates
-  incl. both autopilot proof rides — house beaten on PIPE DREAM 4/4
-  crystals, UNTRACKED freeride banked), ssxmountaincheck **362/362** (all
-  eight courses), neverbudrycheck **77/0** (the SSX pin moves to empty —
-  every filed SSX bullet has shipped), eslint clean, three scoped lints
-  exit 0, build ✓. Visual proof at 960×600@1x: both row states, both
-  mountains riding with their HUD names.
-- **Session note (forensics, for the next lane):** the claim's origin
-  session committed the work at 19:23:57Z and pushed it after its log had
-  already exited, leaving an orphan dev server on 5173 in the SSX worktree;
-  this session adopted the worktree, rebased, re-verified everything itself
-  and shipped. No live session was ever inside the worktree (lsof proof);
-  the claim was refreshed through `forge-claim.sh` before any of it.
+- **#9075 gap 5 — cube faces were flat single-dash texture.** The top diamond
+  was a flat fill plus one 8x1 dash; the sides carried the #5479 three-band
+  ramp but no per-face texture, so the stack read as coloured decals. Now:
+  sparse stipple grain on a fixed lattice (top 1-in-11 px, sides per-band
+  1-in-13 px, darker per band) plus 1px edge-wear dashes just inside the top
+  diamond's two front edges. The lattice is deterministic — the sprite is
+  cached per look, so randomness would not be per-cube anyway — and the wear
+  is row-based (a per-x pass landed dots on the side faces near the bottom
+  vertex; caught in a 3x closeup before commit). Classic skin only:
+  `reimagined.js` has its own painter. Geometry untouched: `CUBE_SIDE` /
+  `sideMargin` stay as pinned, qbertcheck pins no cube pixels.
+- **Gates:** qbertcheck **197/197**, `lint:qbert` 0 errors (3 warnings are
+  pre-existing in DosShell.jsx), build ✓. Visual proof at 1280x720@1x
+  (attract + mid-round) and a 640x500@3x closeup; before/after in the PR.
+- **README:** the texture bullet sits beside the pyramid-base and tiling
+  bullets in `src/games/QBert/README.md`.
 
 ## The board at wrap
 
-- **#9023 closed by the ship** (`Closes #9023` + `shipped` label).
-- SSX honest gaps: **empty** — the next SSX pass scouts its own gaps.
-- Holds this lane saw (untouched, per the parallel-lane law): #9087 (FORGE
-  e), #9079 (FORGE b), #9088/#9096 (QA studio), #9093 (QA mini, WIP).
-  #9091 (DoubleDragon gauge band) shipped on main as #9102 this cycle.
-- #9099 (grindcheck regex) was fixed on main by another lane before this
-  session claimed anything — rung 5 had no unheld bug when the ladder ran.
-- **Next for lane a:** the ladder at the next live tip (rung order:
-  unheld bug → feedback → polish/queue); no game-queue entries open.
+- **#9075 closes with this ship** — gaps 3 (#9083), 4 (#9107) and 5 all
+  merged; **#9063** (the gaps 2-5 predecessor) closes as fully covered.
+- Holds this lane saw (untouched, parallel-lane law): #9111 (gpu3090, Planet
+  Explorer demo, claimed 20:05Z), #1712 (parked + lane:research + big-build,
+  three forge declines on record).
+- Open feedback polish passes, unheld: #9116 (R-Type), #9108 (Talk Me Down).
+- **Next for QA studio:** the ladder at the next live tip; #9116/#9108 are the
+  oldest unheld feedback items if the ladder hands them over.
 
 ## Open questions (links only — #605)
 
 - #8932 — waiting-jon
 - #8855 — waiting-jon
-- #8853 — waiting-jon (SSX-adjacent; the venues shipped without it)
+- #8853 — waiting-jon
 - #8624 — waiting-jon
 
-DEPTH: lane=a work=#9023 peak=82215 compactions=2
+DEPTH: lane=studio work=#9075 peak=81533 compactions=1
