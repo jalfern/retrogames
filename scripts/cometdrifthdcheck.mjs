@@ -2407,12 +2407,20 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
     ok(camCullHit(300, 0, pit) === true, 'the escape camera (run-off, 170px from the pit centre) culls the pit')
     ok(camCullHit(470 - (143 + CAM_CULL_MARGIN_PX) - 1, 0, pit) === false, 'one px beyond footprint+margin the pit stands')
     ok(camCullHit(200, 0, { x: 252, z: 0, r: 48 }) === false, 'the thin line-side family never culls — a barrier at the sand-skim (200px lateral) stands: no popping mid-race')
+    ok(camCullHit(200, 0, { x: 252, z: 0, r: 48 }, true) === true, 'past the wall clamp (band) the same barrier culls — the pin-escape eye rides over, not against, its board')
     const line = [{ x: 252, z: 0, r: 48 }, { x: 250, z: 0, r: 60 }, { x: 300, z: 0, r: 56 }, { x: 470, z: 0, r: 143 }, { x: 430, z: 0, r: 106 }]
     ok(camCulls(216, 0, line).every((v) => !v), 'the certified line\'s widest sand-skim (216px lateral) culls nothing')
     ok(JSON.stringify(camCulls(300, 0, line)) === JSON.stringify(camCulls(300, 0, line)), 'the law is deterministic')
     const hd = readFileSync(SHARD, 'utf8')
-    ok(hd.includes('ch.visible = !camCullHit(cx, cz, c)'), 'index.jsx applies the cull law to every prop group each frame')
-    ok(hd.includes('camCullHit, CULL_BIG_R } from'), 'index.jsx imports the law from scenery.js')
+    ok(hd.includes('ch.visible = !camCullHit(cx, cz, c, band)'), 'index.jsx applies the cull law to every prop group each frame')
+    ok(hd.includes('camCullHit, CULL_BIG_R, clampPx } from'), 'index.jsx imports the law from scenery.js')
+    ok(hd.includes('const band = Math.abs(nCull.lat) > clampPx + 2'), 'the band opens only past the sim wall clamp — on the line the no-pop law is byte-identical')
+    // the pin-escape crane: scout repro (straight into Gulch's first sweeper)
+    // pinned the kart at lat 220 and the clamped eye at 227 — inside the thin
+    // line-side band. Cull alone left ground-at-feet; the crane lifts the eye
+    // over the wall tops between camera and kart so the frame keeps road.
+    ok(hd.includes('if (Math.abs(P.lat) > clampPx + 2 && Math.abs(nCamC.lat) > clampPx + 2)'), 'the crane fires only when kart AND camera are past the clamp — the certified line never trips it')
+    ok(hd.includes('needCrane = Math.max(0, top + 1.4 - (hp + baseUp))'), 'the crane lifts the eye 1.4u over the wall tops between camera and kart')
     const sc = readFileSync(resolve(HERE, '../src/games/CometDriftHD/scenery.js'), 'utf8')
     ok(sc.includes('m.userData.cull = { x: e.wx, z: e.wz'), 'every prop group — primitives and shelf clones alike — carries its footprint circle')
 }
