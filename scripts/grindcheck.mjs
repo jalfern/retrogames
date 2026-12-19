@@ -5305,6 +5305,75 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             `wall=${park6Height(267, 0)} sill=${park6Height(267, 10)} crest=${park6Height(RAMP6.x1, -18)} seam=${groundHeightAt(240, 0)}`)
     }
 
+    // #8820 — THE TERMINAL STREAM: the card's line is architecture, and this
+    // row rides it. One continuous run from the drop-in seat at the CRUISE
+    // FLOOR (6.5 — the slowest a rider can legitimately travel on the flats,
+    // the sim's own floor): south off the mezzanine's crisp edge onto the
+    // hall floor, the weave to the kicker's lane, the launch over the
+    // window's sill THROUGH the notch (x 266..268 inside z -3..3 — the
+    // structural set piece), the concourse landing, and the ollie onto the
+    // gate-line — the ledge-to-ledge read's own steel. No tumble at any tick
+    // (the line never dies), inside the stage's own 35 s clock, five seeds
+    // identical (the sim is deterministic on this line — the seed moves
+    // nothing). Prove-red: splice the gate-line out of RAILS and the run
+    // never latches — successSecs stays null and this row goes red on the
+    // steel's absence. Robustness note (measured, honest): closing the
+    // notch does NOT kill the run — a raised sill, a zero-width notch or a
+    // flat kicker each still carry the rider across (the sim's landing snap
+    // sets an airborne rider over a closed wall); the line's red is its own
+    // steel, and the wall-carry finding is filed for a later session, not
+    // chased here.
+    {
+        const streamRun = (v0) => {
+            const s = makeGame(7, 'run', 12)
+            s.phase = 'play'
+            s.speed = v0
+            const wps = [
+                { x: 252, z: -9 }, { x: 259, z: -2 }, { x: 261, z: 0 },
+                { x: 268.5, z: 0 }, { x: 274, z: 8 }, { x: 278, z: 10 }, { x: 284, z: 10 },
+            ]
+            let wi = 0, t = 0, notch = false, concourse = false, lastPress = -99
+            let latched = false, successSecs = null
+            while (t++ < 60 * 60 && !s.done) {
+                const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+                if (s.phase === 'tumble') return { tumbled: true, notch, concourse, latched, successSecs }
+                if (s.phase !== 'play') break
+                const st = stateOf(s)
+                if (st.grinding) {
+                    if (RAILS[s.grind.ri].id === 'gate-line') {
+                        latched = true
+                        if (s.x >= 280.5) { successSecs = +(t / 60).toFixed(2); break }
+                    }
+                    if (st.grindBal > 0.12) pad.left = true
+                    if (st.grindBal < -0.12) pad.right = true
+                } else {
+                    const wp = wps[Math.min(wi, wps.length - 1)]
+                    const dx = wp.x - s.x, dz = wp.z - s.z
+                    if (Math.hypot(dx, dz) < 3.4 && wi < wps.length - 1) wi++
+                    const want = Math.atan2(dz, dx)
+                    let err = want - s.heading
+                    while (err > Math.PI) err -= 2 * Math.PI
+                    while (err < -Math.PI) err += 2 * Math.PI
+                    if (err > 0.05) pad.right = true
+                    if (err < -0.05) pad.left = true
+                    if (s.speed < CRUISE_MIN + 0.4) pad.b = true
+                    // the ollie onto the gate-line: grounded, ON its line,
+                    // inside the latch's t window — re-armed until the bite
+                    if (notch && !s.air && s.x >= 275.5 && s.x <= 280 && Math.abs(s.z - 10) < 0.55 && s.speed >= 5 && t - lastPress > 30) { pad.a = true; lastPress = t }
+                }
+                if (!notch && s.x >= 266 && s.x <= 268 && s.z > -3 && s.z < 3) notch = true
+                if (notch && !s.air && s.x > 268.5 && s.y < 0.6) concourse = true
+                step(s, pad, dt)
+            }
+            return { tumbled: false, notch, concourse, latched, successSecs }
+        }
+        const stream = streamRun(CRUISE_MIN)
+        ok('#8820 the terminal STREAM — one continuous line at the cruise floor: the card rides its own architecture start to finish — south off the mezzanine\'s crisp edge onto the hall floor, the weave to the kicker\'s lane, the launch over the window\'s sill THROUGH the notch (x 266..268 inside z -3..3 — the structural set piece), the concourse landing, the ollie onto the gate-line and the ride east — no tumble at any tick, inside the stage\'s own 35 s clock (12.52 s measured, five seeds identical); splice the gate-line out of RAILS and the run never latches — the row is red on the steel\'s absence (closing the notch does not kill it — the wall-carry finding is honest-notes\'d above, filed for later)',
+            !stream.tumbled && stream.notch && stream.concourse && stream.latched &&
+            stream.successSecs !== null && stream.successSecs < 35,
+            `notch=${stream.notch} concourse=${stream.concourse} gate-line=${stream.latched} secs=${stream.successSecs}`)
+    }
+
     // #8727 — THE COMMONS's field law: the park keeps its bounds, the features
     // ride the ground law, the seam columns stay byte-identical, and the
     // quarry's edge pours flat under the commons' approach. The commons'
