@@ -3957,24 +3957,65 @@ function swapWalkers(entries) {
 // #8351 slice 3 — the split: ~45% of the line rides skater-girl, picked by a
 // deterministic hash (no Math.random — replays stay byte-exact) so the crowd
 // reads as two kinds of people. The girl GLB carries idle but NO walk clip,
-// which is why the split is standers-only; the bone map is the same (same
-// pack, same rig: torso/head/leg-left/leg-right/arm-left/arm-right). If her
-// fetch fails the girl slots ride the boy rig instead — one missing file
-// never pops the crowd back to code figures.
-const girlStander = (si) => ((((si + 1) * 2654435761) >>> 0) % 100) < 45
+// which is why the split is standers-only. If her fetch fails the girl slots
+// ride the boy rig instead — one missing file never pops the crowd back to
+// code figures.
+// #8351 slice 5 — the split grows its SECOND SOURCE. Jon's asset law wants
+// the city to read as several packs, not one kit, and the shelf already owns
+// a second rigged character family: KayKit Adventurers (rogue_plain,
+// barbarian — CC0, humanoid, an Idle pose base; both embed their texture, so
+// no external fetch). The Kenney pack owns the only walk clip on the shelf,
+// so the walkers stay on the boy and the STANDERS split four ways across
+// both packs: ~30% girl, ~25% each KayKit civil, the rest the boy. KayKit's
+// rig has the joints Kenney's seven-bone body lacks — knees and elbows — so
+// the pose law's full set lands on it; Kenney's map is unchanged. KayKit's
+// Idle carries root translation + scale, so the bob law strips them here the
+// way swapWalkers strips the walk's root motion; both Kenney idles are
+// rotation-only (verified off the GLB channels), so the strip is a no-op
+// there. Any failed fetch slots that rider onto the boy rig.
+const PEDESTRIAN_CIVIL_IDS = ['rogue_plain', 'barbarian']
+const KENNEY_BONES = {
+    torso: 'torso', head: 'head',
+    thighL: 'leg-left', thighR: 'leg-right',
+    shL: 'arm-left', shR: 'arm-right',
+}
+// KayKit names: the chest is the torso, the upper/lower legs and arms carry
+// the thighs/knees and shoulders/elbows the pose law writes.
+const KAYKIT_BONES = {
+    torso: 'chest', head: 'head',
+    thighL: 'upperleg.l', thighR: 'upperleg.r',
+    kneeL: 'lowerleg.l', kneeR: 'lowerleg.r',
+    elL: 'lowerarm.l', elR: 'lowerarm.r',
+    shL: 'upperarm.l', shR: 'upperarm.r',
+}
+const standerSource = (si) => {
+    const h = ((((si + 1) * 2654435761) >>> 0) % 100)
+    if (h < 30) return PEDESTRIAN_GIRL_ID
+    if (h < 55) return PEDESTRIAN_CIVIL_IDS[0]
+    if (h < 75) return PEDESTRIAN_CIVIL_IDS[1]
+    return PEDESTRIAN_ID
+}
 function swapStanders(entries) {
-    Promise.all([loadPedestrian(PEDESTRIAN_ID), loadPedestrian(PEDESTRIAN_GIRL_ID)]).then(([boy, girl]) => {
+    Promise.all([
+        loadPedestrian(PEDESTRIAN_ID),
+        loadPedestrian(PEDESTRIAN_GIRL_ID),
+        ...PEDESTRIAN_CIVIL_IDS.map((id) => loadPedestrian(id)),
+    ]).then(([boy, girl, ...civil]) => {
         if (!boy) return
-        const bones = {
-            torso: 'torso', head: 'head',
-            thighL: 'leg-left', thighR: 'leg-right',
-            shL: 'arm-left', shR: 'arm-right',
-        }
+        const civ = new Map(PEDESTRIAN_CIVIL_IDS.map((id, k) => [id, civil[k]]))
         for (const { fig, i, look } of entries) {
-            const ped = girl && girlStander(i) ? girl : boy
-            const idle = ped.clips.find((c) => c.name === 'idle') || ped.clips[0]
-            if (!idle) return
-            mountRig(fig, look, ped, idle, i * 0.61, bones)
+            const id = standerSource(i)
+            const ped = (id === PEDESTRIAN_ID ? boy
+                : id === PEDESTRIAN_GIRL_ID ? girl : civ.get(id)) || boy
+            const raw = ped.clips.find((c) => c.name.toLowerCase() === 'idle') || ped.clips[0]
+            if (!raw) return
+            // The bob law owns vertical (#7800): the clip's own root
+            // translation/scale would fight the carrier's placement — limbs
+            // only, exactly as swapWalkers strips the walk's root motion.
+            const idle = new THREE.AnimationClip(raw.name, raw.duration,
+                raw.tracks.filter((tr) => !tr.name.endsWith('.position') && !tr.name.endsWith('.scale')))
+            mountRig(fig, look, ped, idle, i * 0.61,
+                PEDESTRIAN_CIVIL_IDS.includes(id) ? KAYKIT_BONES : KENNEY_BONES)
         }
     })
 }
