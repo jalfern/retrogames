@@ -697,17 +697,22 @@ export const PARK4_RAILS = [
 // 104..152, commons 152..196): no plaza line's latch order can move, and no
 // recorded route ever crossed steel that did not exist on its path.
 //
-// THE EAST'S DESCENT LINE AND DOCK PAIR STAY DORMANT (#7816's law stands) —
-// the wiring was built and measured here, and it came back red on the camera
-// law: LINE A/B are end-to-end descent chains (1 m gaps), and the chase cam
-// behind a rider on bowl-rim passes 0.37 m from bank-spur's descending tube —
-// inside the shipped 0.45 m keep-off (CAM_RAIL_R), with 18 clamp push-outs
-// where the hitch-cam law allows 2 (grindcamcheck, measured; ALL GREEN with
-// the East dormant). Steel the camera cannot ride safely is furniture with a
-// latch — the wiring rides with the camera follow-up (#8793), priced as one
-// decision. PARK2_RAILS stays its OWN export, byte-untouched, ready to
-// compose the moment the cam keeps off.
-export const RAILS = [...PLAZA_RAILS, ...PARK3_RAILS, ...PARK4_RAILS]
+// THE EAST RIDES (#8793). The wiring #7816 deferred was built and measured by
+// #8761 and came back red on the camera law: LINE A/B are end-to-end descent
+// chains (1 m gaps), and the chase cam behind a rider on bowl-rim passed
+// 0.37 m from bank-spur's descending tube — inside the shipped 0.45 m
+// keep-off (CAM_RAIL_R), with 18 clamp push-outs where the hitch-cam law
+// allows 2. #8793 pays the bill in the rig, not in the steel: place() now
+// resolves the rail ring AT THE LANDING (the law's own number applied where
+// the body lands, every axis in the column — #4369 item 7's law is "rails
+// are resolved by placement, not by clamping"), and the clamp keeps the same
+// push as the post-shake last word. Measured with all 22 rails composed:
+// grindcamcheck ALL GREEN — 0 clamp rail-push events over 5090 ride poses,
+// the ride sweep clear at min 0.45 m. The composition stays append-only:
+// the plaza keeps indices 0..10 byte-where they were, the East rides at
+// 11..16, the districts follow. PARK2_RAILS stays its OWN export — the sim
+// never names a district array; it reads the city through this composition.
+export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS]
 
 /** The Commons' surface height at (x, z). Same laws as park3Height, a
  *  different park: the garden's shallow bowl, the berm's rounded crown, the
