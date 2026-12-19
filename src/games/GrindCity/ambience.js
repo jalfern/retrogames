@@ -376,6 +376,40 @@ export const STREET_KIT = Array.from({ length: 88 }, (_, i) => {
     }
 }).filter(Boolean)
 
+// ── #8948 — THE STREET WEARS THE LINE: the line-side dressing ────────────────
+// The frozen environment-and-people sheet puts the furniture WITH the line —
+// palms, lamp posts, bins, planted planters and a bus stop hugging the walk
+// the skater rides past, a planted verge between walk and ridden ground,
+// stone planters framing the plaza mouth. The recorded line run (v0's win
+// line, baseline/f348c22) crosses the park's north-west quadrant and north
+// edge on bare concrete — the city ring starts above ~25 m — so the dressing
+// sits on the plaza's own flat: a furniture walk north of the line's last
+// leg, the verge between it and the lane, planters flanking the drop-in mouth
+// the line enters by, and a palm + lamp beside the line's west leg. Meshes +
+// placement only: the sim never sees it, every anchor seats through
+// groundHeightAt and sits OFF the ridden ground (grindcheck's street-line law
+// measures it: inside the plaza, flat, clear of every feature band AND of the
+// recorded win line's legs + 1.5 m). Shelf first (docs/MODELS.md): lamps swap
+// to lamp_post, bins to trash_a/trash_b through the street's own loader; what
+// no library carries stays code-drawn and is named, not silent — the palms (no
+// palm on the shelf; KayKit City Builder Bits enumerated 2026-12-19 carries
+// none), the bus stop, the planters, the verge. Explicit anchors, zero
+// randomness: the street is designed, not scattered.
+export const STREETLINE_KIT = [
+    { kind: 'palm', x: -31.0, z: -39.5, ry: 0.12, s: 1.0 },
+    { kind: 'lamp', x: -28.1, z: -39.5, ry: 0, s: 1 },
+    { kind: 'bin', x: -25.2, z: -39.5, ry: -0.2, s: 1 },
+    { kind: 'planter', x: -22.3, z: -39.5, ry: 0.1, s: 1 },
+    { kind: 'stop', x: -19.4, z: -39.5, ry: 0, s: 1 },
+    { kind: 'palm', x: -16.5, z: -39.5, ry: -0.15, s: 1.05 },
+    { kind: 'bin', x: -13.6, z: -39.5, ry: 0.25, s: 1 },
+    { kind: 'verge', x: -22.3, z: -37.6, ry: 0, s: 1 },
+    { kind: 'planter', x: 0.5, z: -15.0, ry: 0.2, s: 1 },
+    { kind: 'planter', x: 9.5, z: -15.0, ry: -0.2, s: 1 },
+    { kind: 'palm', x: -29.5, z: -24.5, ry: 0.3, s: 1.05 },
+    { kind: 'lamp', x: -32.4, z: -28.6, ry: 0, s: 1 },
+]
+
 // road-side lamps: the ring road's own light line, taller than the plaza's
 export const ROAD_LAMPS = Array.from({ length: 14 }, (_, i) => {
     const a = (i / 14) * Math.PI * 2 + 0.13

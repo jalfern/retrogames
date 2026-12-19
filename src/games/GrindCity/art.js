@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -3531,7 +3531,11 @@ const STREET_PROP_IDS = ['bench_city', 'trash_a', 'trash_b', 'fire_hydrant']
 // conifer. The hash split is slice 3's idiom — deterministic, no Math.random,
 // replays stay byte-exact.
 const STREET_TREE_IDS = ['tree_oak', 'tree_pine']
-const STREET_PROP_SCALE = { bench_city: 3.75, trash_a: 4.3, trash_b: 8.1, fire_hydrant: 2.6, tree_oak: 1.7, tree_pine: 1.25 }
+// #8948 — the street-line's lamp post: the shelf's own forge-made post (the
+// park kit rides the same GLB at the same scale, #8930), pulled through the
+// street's loader so the line-side lamps swap like the ring's bins do.
+const STREET_LAMP_IDS = ['lamp_post']
+const STREET_PROP_SCALE = { bench_city: 3.75, trash_a: 4.3, trash_b: 8.1, fire_hydrant: 2.6, tree_oak: 1.7, tree_pine: 1.25, lamp_post: 1.4 }
 let streetPropsCache = null
 function loadStreetProps() {
     if (!streetPropsCache) {
@@ -3541,6 +3545,7 @@ function loadStreetProps() {
         const jobs = [
             ...STREET_PROP_IDS.map((id) => [id, 'props']),
             ...STREET_TREE_IDS.map((id) => [id, 'scenery']),
+            ...STREET_LAMP_IDS.map((id) => [id, 'scenery']),
         ]
         streetPropsCache = Promise.all([
             import('three/examples/jsm/loaders/GLTFLoader.js'),
@@ -3576,8 +3581,9 @@ function swapStreetProps(entries) {
             const id = kind === 'bench' ? 'bench_city'
                 : kind === 'bin' ? (i % 2 ? 'trash_b' : 'trash_a')
                     : kind === 'hydrant' ? 'fire_hydrant'
-                        : kind === 'tree' ? ((((i + 1) * 2654435761) >>> 0) % 100 < 60 ? 'tree_oak' : 'tree_pine')
-                            : null
+                        : kind === 'lamp' ? 'lamp_post'   // #8948 — the line-side lamps
+                            : kind === 'tree' ? ((((i + 1) * 2654435761) >>> 0) % 100 < 60 ? 'tree_oak' : 'tree_pine')
+                                : null
             if (!id || !props[id]) continue
             while (grp.children.length) grp.remove(grp.children[0])
             const clone = props[id].clone(true)
@@ -4891,6 +4897,115 @@ export function buildCity(scene) {
     }
     // #8930 — both parks' kits registered; one load, one swap pass
     swapParkKit(parkSwaps)
+    // ── #8948 — THE STREET WEARS THE LINE: the line-side dressing ────────────
+    // The renderer's own kit language — timber/leaf/stone/iron tones inside
+    // the plaza's concrete family with the verge's green, boxes and cylinders
+    // only, no new machinery and no new palette law. The furniture walk stands
+    // north of the line's last leg (palms, lamps, bins, a planted planter,
+    // the bus stop), the planted verge separates it from the ridden lane, the
+    // stone planters frame the drop-in mouth the line enters by, and a palm +
+    // lamp stand beside the line's west leg. Static furniture only; the sim
+    // never sees it, and every anchor sits off the ridden ground per the
+    // STREETLINE_KIT note (grindcheck's law measures it). Seated through
+    // groundHeightAt — the same seam law the mesh rides, so the dressing sits
+    // ON the plaza's flat. The lamps and bins ride the shelf through the
+    // street's own loader (lamp_post, trash_a/trash_b); the palms, the bus
+    // stop, the planters and the verge are code-drawn honest gaps (docs/
+    // MODELS.md — no palm and no bus stop on the shelf).
+    {
+        const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x8a7050, roughness: 0.95 })
+        const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x4a7a38, roughness: 0.9 })
+        const vergeMat = new THREE.MeshStandardMaterial({ color: 0x55663f, roughness: 1 })
+        const vergeMat2 = new THREE.MeshStandardMaterial({ color: 0x465634, roughness: 1 })
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9a968a, roughness: 0.95 })
+        const ironMat = new THREE.MeshStandardMaterial({ color: 0x4a4a48, roughness: 0.7, metalness: 0.4 })
+        const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe9b0 })
+        const bloomMats = [
+            new THREE.MeshStandardMaterial({ color: 0xd05a6a, roughness: 0.9 }),
+            new THREE.MeshStandardMaterial({ color: 0xe8c04a, roughness: 0.9 }),
+            new THREE.MeshStandardMaterial({ color: 0xb06ad0, roughness: 0.9 }),
+        ]
+        const streetLineSwaps = []
+        STREETLINE_KIT.forEach((c, ci) => {
+            const grp = new THREE.Group()
+            grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
+            grp.rotation.y = c.ry
+            grp.scale.setScalar(c.s)
+            if (c.kind === 'palm') {
+                // the sheet's palm: a tapered trunk and a crown of six fronds
+                // pitched down — the kit's boxes and cones, no new machinery
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 4.4, 6), palmTrunkMat)
+                trunk.position.y = 2.2
+                trunk.rotation.z = 0.06
+                grp.add(trunk)
+                for (let f = 0; f < 6; f++) {
+                    const hub = new THREE.Group()
+                    hub.position.y = 4.4
+                    hub.rotation.y = (f / 6) * Math.PI * 2
+                    const frond = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 2.2), palmLeafMat)
+                    frond.position.set(0, 0.1, 1.05)
+                    frond.rotation.x = 0.45
+                    hub.add(frond)
+                    grp.add(hub)
+                }
+            } else if (c.kind === 'lamp') {
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 3.2, 6), ironMat)
+                post.position.y = 1.6
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.34), bulbMat)
+                head.position.y = 3.3
+                grp.add(post, head)
+            } else if (c.kind === 'bin') {
+                const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.85, 10), ironMat)
+                b.position.y = 0.43
+                const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 10), ironMat)
+                lid.position.y = 0.88
+                grp.add(b, lid)
+            } else if (c.kind === 'planter') {
+                // the sheet's planted planter: a stone trough and three blooms
+                const trough = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 0.8), stoneMat)
+                trough.position.y = 0.27
+                grp.add(trough)
+                for (let j = 0; j < 3; j++) {
+                    const bloom = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), bloomMats[(ci + j) % 3])
+                    bloom.position.set(-0.45 + j * 0.45, 0.68, 0)
+                    grp.add(bloom)
+                }
+            } else if (c.kind === 'stop') {
+                // the sheet's bus stop: two posts, the roof slab, the back
+                // panel and the route board — open to the lane side (+z)
+                const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.3, 0.09), ironMat)
+                p1.position.set(-1.1, 1.15, 0.4)
+                const p2 = p1.clone(); p2.position.x = 1.1
+                const p3 = p1.clone(); p3.position.z = -0.4
+                const p4 = p3.clone(); p4.position.x = 1.1
+                const roof = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.1, 1.2), ironMat)
+                roof.position.y = 2.35
+                const back = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.5, 0.06), ironMat)
+                back.position.set(0, 1.35, -0.42)
+                const board = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.06), bulbMat)
+                board.position.set(0.9, 1.9, 0.42)
+                grp.add(p1, p2, p3, p4, roof, back, board)
+            } else {
+                // the verge: one moss strip between the walk and the lane,
+                // two darker hash blocks keeping it from reading one slab
+                const strip = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.12, 1.1), vergeMat)
+                strip.position.y = 0.06
+                grp.add(strip)
+                const spin = (((ci + 1) * 2654435761) >>> 0) % 100
+                for (let j = 0; j < 2; j++) {
+                    const patch = new THREE.Mesh(new THREE.BoxGeometry(2.4 + j, 0.13, 0.8), vergeMat2)
+                    patch.position.set(-6 + j * 9 + (spin % 3) * 0.4, 0.065, j ? 0.12 : -0.12)
+                    grp.add(patch)
+                }
+            }
+            // #8948 — the lamps and bins ride the shelf; the palms, the stop,
+            // the planters and the verge keep their code-drawn voices
+            if (c.kind === 'lamp' || c.kind === 'bin') streetLineSwaps.push({ grp, kind: c.kind, i: ci })
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+            g.add(grp)
+        })
+        swapStreetProps(streetLineSwaps)
+    }
     // ── #8820 — THE TERMINAL: the first park with a roof ─────────────────────
     // The shed's own architecture, drawn once and static: the roof slab on its
     // cross trusses and purlins, the columns down the long edges, the
