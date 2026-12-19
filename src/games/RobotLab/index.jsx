@@ -1006,8 +1006,11 @@ export default function RobotLab() {
                 and #5131 docks it (and the other overlays) past the 124px
                 side rails at viewport >= 1200px. In attract the center
                 overlay owns the moment — no duplicate text. */}
+            {/* #8817 art pass: the mission readout sat raw over the lit bench —
+                11px emerald on wood grain smears at a glance. A translucent
+                panel gives the HUD its own ground without hiding the set. */}
             {phase !== 'attract' && (
-                <div className="pointer-events-none absolute select-none font-mono text-[11px] leading-4 text-emerald-300/90" style={{ top: 'calc(6.5rem + var(--sat, 0px))', left: railInset ? railInset + 12 : 12, maxWidth: railInset ? `calc(100% - max(120px, 28%) - 2rem - ${railInset}px)` : 'calc(100% - max(120px, 28%) - 2rem)' }}>
+                <div className="pointer-events-none absolute select-none rounded-md bg-[#0a0f18]/70 px-3 py-2 font-mono text-[11px] leading-4 text-emerald-300/90" style={{ top: 'calc(6.5rem + var(--sat, 0px))', left: railInset ? railInset + 12 : 12, maxWidth: railInset ? `calc(100% - max(120px, 28%) - 2rem - ${railInset}px)` : 'calc(100% - max(120px, 28%) - 2rem)' }}>
                     <div>ROBOT LAB</div>
                     {/* #7237 legibility: the prose objective became a live mission
                         readout — the clock vs WIN_TICKS (amber under 10 s), the
@@ -1027,8 +1030,12 @@ export default function RobotLab() {
                     <div className="text-slate-500">EPISODES {runs.saved} SAVED · {runs.won} WON</div>
                 </div>
             )}
+            {/* #8817 art pass: at bottom-2 the provenance strip printed through
+                the app's bottom-center footer (text over text). Docked above the
+                footer band on desktop; phones keep the old dock because the pad
+                band owns the bottom there anyway. */}
             {phase !== 'attract' && (
-                <div className="pointer-events-none absolute bottom-2 select-none font-mono text-[9px] leading-[13px] text-slate-400" style={{ left: railInset ? railInset + 12 : 12 }}>
+                <div className="pointer-events-none absolute bottom-[7.5rem] max-sm:bottom-2 select-none rounded-md bg-[#0a0f18]/70 px-2 py-1 font-mono text-[9px] leading-[13px] text-slate-400" style={{ left: railInset ? railInset + 12 : 12 }}>
                     <div className="text-slate-500">ASSEMBLY · {MANIFEST_REV} · SIMREADY LINK-LIST, NOTHING MIRRORED</div>
                     {ASSEMBLY.map((a) => (
                         <div key={a.slot}>
@@ -1039,7 +1046,7 @@ export default function RobotLab() {
                 </div>
             )}
             {phase !== 'attract' && tq && (
-                <div className="pointer-events-none absolute select-none font-mono text-[9px] leading-[13px] text-slate-400" style={{ top: 'calc(12.25rem + var(--sat, 0px))', left: railInset ? railInset + 12 : 12 }}>
+                <div className="pointer-events-none absolute select-none rounded-md bg-[#0a0f18]/70 px-3 py-2 font-mono text-[9px] leading-[13px] text-slate-400" style={{ top: 'calc(13rem + var(--sat, 0px))', left: railInset ? railInset + 12 : 12 }}>
                     <div className="text-slate-500">JOINT TORQUE · τ/τmax · C=WRIST-CAM</div>
                     {JOINT_ROWS.map(([k, lbl]) => {
                         const v = tq.t[k]
