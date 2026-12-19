@@ -1060,9 +1060,14 @@ export const PLAT7 = { x0: 308, x1: 316, z0: 18, z1: 26, h: 5.6 }
 // leg's top (5.6) is the pop-off deck at the beam's north end; RAMP7N is the
 // leg's east face poured down to the ballast — the crest's zero grade the
 // roll-off, the foot's zero grade the run-out's roll-on (the smoothstep
-// inverted, the dump law's own read).
-export const LEG7N = { x0: 310, x1: 314, z0: -26, z1: -20, h: 5.6 }
-export const RAMP7N = { x0: 314, x1: 322, z0: -26, z1: -20, h: 5.6 }
+// inverted, the dump law's own read). The leg and the dump's north band runs
+// to z -31, not -26: the tip exit (vy 1.2, sim.js) lands the rider ~3.6 m
+// north of the beam's end at cruise, and the pop-off's east turn reads TURN
+// 2.35 rad/s — ~0.65 s of deck at 7.1 m/s. A -26 edge gave the landing 0.3 m
+// (0.04 s): the rider rolled off the cliff before the turn. The -31 band is
+// the measured runway (probe: the pour rides, 7.9 -> 11.8 m/s down the face).
+export const LEG7N = { x0: 310, x1: 314, z0: -31, z1: -20, h: 5.6 }
+export const RAMP7N = { x0: 314, x1: 322, z0: -31, z1: -20, h: 5.6 }
 
 // THE YARDS' STEEL: freight furniture that exists nowhere else. The gantry
 // beam (6.3 = the platform's 5.6 + the house 0.7, x 312 across z 22..-22 —
