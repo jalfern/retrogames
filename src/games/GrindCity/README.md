@@ -15719,6 +15719,54 @@ the terminal's own vocabulary — and the census reads them as standard steel
   3307→3770, and THE LOT STREAM). grindcamcheck ALL GREEN (57 PASS). eslint
   clean on the touched files (0 errors). Build green.
 
+## THE QUARRY BENCHES RIDE THE LINE (#8974 — the rails-and-grinding axis: the quarry's link rail, lane mini)
+
+#8890 gave the lot its link and named the quarry benches' sentence as a
+later fire; this is it — the first named successor. ONE collinear link rail
+on the bench line's own axis (x = 114.7, the shelves' ledge line), the
+#8890 lot-link's shape one park further west. The RAIL_LINE law itself is
+untouched — the slice adds the link rail and its pop/latch geometry only,
+appended LAST into PARK3_RAILS (the #8761 three keep 17..19 byte-identical;
+the census re-pins the seam below — quarry 17..20, commons 21..22, terminal
+23..24, lot 25..28 — #8793 composed the East mid-list the same way).
+
+- **THE LINK RAIL.** `{114.7, 0.7, 32} → {114.7, 0.7, 37}`: the house law
+  0.7 over the flat apron north of the bench (the bench band ends at z 32;
+  ground 0 beyond — the mount law's every-sample read), collinear with the
+  bench line's own axis. The seat is the flight's own answer: shelf-north's
+  tip pop (z 29, y 1.55) is near-flat — the feet cross the link's level
+  (y 0.7) at z ≈ 32.4, so the link's foot stands AT the fade's end (z 32),
+  not a metre past it — a z 33 seat was probed first and the rider passed
+  UNDER the rail. It rides bare (`kind: 'rail'`, no lip/deck flags) and the
+  census reads it as standard steel (RAIL_TOLL).
+- **THE PROOF.** The #8974 grindcheck rows: the census's own drop-in lands
+  the rider on shelf-north's mid-span at 8 m/s along its axis, the lip mount
+  takes him (0.7 ≤ GRIND_DY + LIP_DOWN), the tip pop carries him down into
+  the latch window and the link catches him at z 32.3 — `linked=true`, the
+  Rail Line pays (the `railline` event: the first PAID link of the run — the
+  shelf latch alone never pays it, lastRail starts -1), the link's tip pops
+  him onto the flat north apron and the run-out reads at rest (2.77 s, past
+  the 1.65 s catch — one sentence: steel left, steel caught, air between).
+  No tumble at any tick. The base sentence row stays green beside it (its
+  own read, no bound: the pop and the run-out ride the flat either way).
+- **PROVE-RED.** Splice the link out of the composed city (`--mutate
+  quarry-link`) and the grind never bites it — linked/railLine read false,
+  the link row red on the link's absence while the base sentence stays green;
+  the census laws redden beside it (29→28 rails, latch proofs 18→17, ring
+  total 3872→3821). The splice hits the composed RAILS only; PARK3_RAILS
+  keeps its four.
+- **THE RE-CUTS.** Census 28→29 (the quarry's four at 17..20, the seam
+  re-pinned below — #8793's precedent), latch proofs 17→18, slice-174 ring
+  total 3821→3872 (the link's measured 51), grindcheck grain law 3872 rings.
+  RUN_V stays 12 — the rail is pure park data, `stateOf`/`hashState` never
+  hashed RAILS. The frozen streams ride unchanged — grindcheck's stream laws
+  re-verify every read against the live sim with the link composed.
+- **HONEST GAPS.** The bench line's south sentence (shelf-south's tip, the
+  mirror) is the quarry's next — one link, one park, one sentence, this
+  slice's own law. The commons arcades, the east quay rails and the terminal
+  platforms stay later fires (#8890's list, minus the benches' sentence this
+  slice closed).
+
 ## THE RAIL LINE SPREADS (#8890 — the rails-and-grinding axis: the lot's link rail, lane b)
 
 #8871 gave the lot its own steel; this slice extends the line east: ONE
@@ -15763,10 +15811,12 @@ untouched — the census reads 28 rails across six districts.
   RUN_V stays 12 — the rail is pure park data, `stateOf`/`hashState` never
   hashed RAILS.
 - **HONEST GAPS.** The remaining RAIL LINE sentences are later fires: the
-  quarry benches, the commons arcades, the east quay rails, the terminal
-  platforms. This slice is one link, one park, one sentence — the #8871
-  handrail's first real ride and the beam's in-and-out line are still the
-  next players' (#8871's own gaps list stands).
+  commons arcades, the east quay rails, the terminal platforms — the quarry
+  benches' sentence CLOSED with #8974 (the link rail on the bench line's own
+  axis, the census's own drop-in catching it north of the bench). This slice
+  is one link, one park, one sentence — the #8871 handrail's first real ride
+  and the beam's in-and-out line are still the next players' (#8871's own
+  gaps list stands).
 
 ## THE SKATE SURFACES (#8840 — the look axis: five parks, five ground languages, lane d)
 
