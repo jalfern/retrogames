@@ -4984,14 +4984,19 @@ const browser = await launch()
     r.check('a capsule in the lane changes the arm (state, not just pixels)', armed.weapon === 'laser' || armed.weapon === 'wave' || armed.charge > 0, `weapon=${armed.weapon}`)
 
     // #8957 the M pod's pair flies through the shell: the arm answers through
-    // the real key and the dart draws without a page error
-    await page.evaluate(() => window.__rTest.setup({ giveMissiles: true }))
+    // the real key and the dart draws without a page error. The capsule law
+    // above left the arm on laser (charge-gated — a short tap looses nothing
+    // on the release), so this law hands itself vulcan: the press fires at
+    // once and the pair rides it. The field is cleared so the homing pair
+    // cannot bite and spend itself before the probe reads the sky.
+    await page.evaluate(() => window.__rTest.setup({ giveMissiles: true, weapon: 'vulcan', clearEnemies: true }))
     const mslArm = await page.evaluate(() => window.__rTest.probe())
-    r.check('#8957 the arm rides the shell — the bead is on the board', mslArm.mslArm === 1, `mslArm=${mslArm.mslArm}`)
+    r.check('#8957 the arm rides the shell — the bead is on the board',
+        mslArm.mslArm === 1 && mslArm.weapon === 'vulcan', `mslArm=${mslArm.mslArm} weapon=${mslArm.weapon}`)
     await page.keyboard.down('Space')
-    await page.waitForTimeout(120)
+    await page.waitForTimeout(100)
     await page.keyboard.up('Space')
-    await page.waitForTimeout(150)
+    await page.waitForTimeout(100)
     const mslFly = await page.evaluate(() => window.__rTest.probe())
     r.check('#8957 one real-key press looses the pair — the darts fly through the shell', mslFly.msls >= 2, `msls=${mslFly.msls}`)
 

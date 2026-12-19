@@ -470,6 +470,9 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   amber with a walking dart stamp; the dart in flight is the hunter's own
   rotating silhouette turned around with a two-frame exhaust; one amber
   bead behind the option beads on the gear row says the pair is aboard.
+  The pod speaks its own name (two dart clacks and a case snap — the
+  dcap/scap/ocap/hcap family), and the loose is a quiet zip UNDER the
+  stream: the pair rides every main shot, so it may not drown the gun.
   **The prove-red:** cutting the press hook reddens the pair law and the
   cap law (msls=0); the #8493 pins re-recorded with the hash shape (the
   pod rides past the pin window — the autopilot's stream is untouched);

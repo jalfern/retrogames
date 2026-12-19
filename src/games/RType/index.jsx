@@ -95,6 +95,9 @@ export default function RType() {
             // #2922 the H pod says the opposite of scap: a falling slide plus
             // a dull latch — the arm stepping down, heard as a descent
             hcap: () => { audioController.playSweep(920, 240, 0.22, 'square', 0.1); audioController.playTone(180, 0.09, 'triangle', 0.09, 0.18) },
+            // #8957 the M pod speaks amber: a faster, higher stacked punch
+            // than dcap's — two dart clacks and the snap of the case opening
+            mcap: () => { audioController.playTone(700, 0.05, 'square', 0.11); audioController.playTone(1050, 0.05, 'square', 0.1, 0.06); audioController.playNoise(0.04, 0.05) },
             optdock: () => { audioController.playTone(440, 0.05, 'square', 0.09); audioController.playTone(660, 0.06, 'square', 0.09, 0.05); audioController.playNoise(0.02, 0.03) },
             woptdock: () => { audioController.playTone(392, 0.05, 'triangle', 0.07); audioController.playTone(588, 0.05, 'triangle', 0.07, 0.05) },
             optslost: () => audioController.playSweep(560, 130, 0.28, 'triangle', 0.09),
@@ -122,6 +125,10 @@ export default function RType() {
             hotspeed: () => { audioController.playSweep(140, 420, 0.5, 'sawtooth', 0.12); audioController.playTone(660, 0.12, 'square', 0.1); audioController.playTone(880, 0.12, 'square', 0.1, 0.14); audioController.playNoise(0.18, 0.09); audioController.playSweep(420, 116, 2.0, 'sawtooth', 0.06, null, 0.5); audioController.playTone(92, 2.0, 'triangle', 0.045, 0.55); shake = Math.max(shake, 4) },
             p1spasm: () => { audioController.playTone(70, 0.07, 'square', 0.07); audioController.playNoise(0.05, 0.04) },
             missile: () => { audioController.playTone(620, 0.06, 'square', 0.08); audioController.playTone(520, 0.06, 'square', 0.08, 0.09) },
+            // #8957 the pilot's pair looses quieter than the hunter's own —
+            // it rides EVERY main shot, so it is a zip under the stream, not
+            // over it
+            msl: () => { audioController.playNoise(0.04, 0.04); audioController.playSweep(500, 1000, 0.09, 'triangle', 0.045) },
             laser: () => audioController.playSweep(1400, 320, 0.18, 'sawtooth', 0.11),
             force: () => { const n = [523, 784, 1046, 1568]; n.forEach((f, i) => audioController.playTone(f, 0.08, 'triangle', 0.11, i * 0.06)) },
             podlaunch: () => audioController.playSweep(500, 1150, 0.14, 'square', 0.08),
