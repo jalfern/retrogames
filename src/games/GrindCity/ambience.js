@@ -1218,6 +1218,58 @@ export const TERMINAL_KIT = TERMINAL_ANCHORS.map((a, i) => ({
         r: fr(i * 7 + j, 217) * Math.PI,
     })),
 }))
+
+// #9140 — THE FIT-OUT LAW: the terminal's dressing is DISTRIBUTED ALONG THE
+// PLAYED LINE, not clustered at the edges. The scout's frame (the terminal
+// stream's own seat — tick 520, rider (244,10) facing WSW) showed the hall's
+// played surface reading as an empty lot: the edge kit hugging the north,
+// south and east walls with nothing at eye level between the lens and the
+// horizon along the line the rider crosses. The reference law (the frozen
+// sheets' streets and interiors) puts dressing in every meter of the skated
+// path. The band is the line's own: the west approach lane (x ~246..254, the
+// drop-in's lane), the mouth exit ((251,16) -> (240,7)) and the hall's transit
+// toward the gate desks — x 242..262, z -10..16, which clears the mezzanine +
+// climb, both rail runs, the bearing wall, the kicker, the crown, the desks
+// and the seat by the #8820 kit law's own margins. The kit is station dressing
+// in the district's own idiom: planters and benches to wait on, post signs to
+// read, and the house's jointed figures (#7800's people law — the same rig the
+// plaza's standers ride) standing watch over the concourse. Same laws as
+// TERMINAL_KIT: anchors sit on flat floor (park6Height 0) clear of every
+// ridden surface, one hash, zero randomness; the sim never imports it, so
+// nothing here can touch a rule.
+export const TERMINAL_LINE_BAND = { x0: 242, x1: 262, z0: -10, z1: 16 }
+// The dressing sits BESIDE the played line, not on it: the lane (x ~251 on
+// the approach, the (251,16)->(240,7) diagonal on the exit) stays clear so no
+// figure or planter is ever skated through — the band's view is dressed, the
+// ride is not obstructed (the same read the reference's curbs and verges make).
+const TERMINAL_LINE_ANCHORS = [
+    // the planters — the green flanking the lane, east and west
+    { kind: 'planter', x: 255, z: 8 },
+    { kind: 'planter', x: 256, z: 14 },
+    { kind: 'planter', x: 246, z: 2 },
+    { kind: 'planter', x: 246.5, z: -4 },
+    // the benches — facing the lane, the hall's own waiting
+    { kind: 'bench', x: 254, z: 11 },
+    { kind: 'bench', x: 246, z: -8 },
+    // the post signs — the mouth's wayfinding and the hall's board
+    { kind: 'sign', x: 254, z: 2 },
+    { kind: 'sign', x: 244.5, z: 14 },
+    // the waiting figures — two watchers over the concourse
+    { kind: 'stand', x: 253.5, z: 5.5 },
+    { kind: 'stand', x: 247, z: 0 },
+]
+export const TERMINAL_LINE_KIT = TERMINAL_LINE_ANCHORS.map((a, i) => ({
+    ...a,
+    ry: fr(i, 231) * Math.PI * 2,
+    s: 0.9 + fr(i, 232) * 0.25,
+    hue: Math.floor(fr(i, 233) * 3) % 3,
+    items: Array.from({ length: 3 }, (_, j) => ({
+        dx: (fr(i * 7 + j, 241) - 0.5) * 1.6,
+        dz: (fr(i * 7 + j, 242) - 0.5) * 1.6,
+        r: fr(i * 7 + j, 243) * Math.PI,
+    })),
+    look: STANDER_LOOKS[Math.min(STANDER_LOOKS.length - 1, Math.floor(fr(i, 234) * STANDER_LOOKS.length))],
+}))
 // flat lawn — the north esplanade walk, the garden's south path, the east
 // walk, the west cross and the northeast stroll. Every path sits on ground
 // that pours flat 0 (checked: park4Height is 0 along every circuit), every
