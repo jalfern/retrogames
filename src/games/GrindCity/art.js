@@ -3650,6 +3650,9 @@ export function buildCity(scene) {
     const facades = FACADE_MAKERS.map((make) => make())
     const roofMat = new THREE.MeshBasicMaterial({ color: 0x767d8a })
     const tankMat = new THREE.MeshBasicMaterial({ color: 0x8a6f52 })
+    // #8729 inc 4 — rooftop marquee textures + the aviation-beacon red
+    const signTex = [makeSignTexture('loud'), makeSignTexture()]
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff5040 })
     SKYLINE.forEach((b, i) => {
         const style = Math.floor(rnd01(i * 7 + 3) * 3) % 3
         const tex = facades[style].clone()
@@ -3661,6 +3664,14 @@ export function buildCity(scene) {
         const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.dp), mat)
         m.position.set(Math.cos(b.a) * b.r, b.h / 2, Math.sin(b.a) * b.r)
         m.rotation.y = -b.a
+        // #8729 inc 4 — the skyline gets a crown: tall rises step back twice
+        // (setback massing in roof gray — silhouette, not windows), the
+        // machinery moves to the corners to make room, an antenna rises off
+        // the top step with a red aviation beacon at its tip, and every third
+        // rise wears a rooftop marquee on the face that looks at the plaza.
+        // Unlit flat like the rest: fog grades the crowns, the beacon and the
+        // marquee burn through it.
+        const crown = b.h > 26
         // #5655 slice 166 — rooftop machinery: children ride the tower's own
         // transform, so the silhouette varies tower to tower (parapet on every
         // roof, AC boxes on most, a water tank on the mid-rises, a mast on the
@@ -3671,20 +3682,41 @@ export function buildCity(scene) {
         const acs = 1 + (i % 2)
         for (let k = 0; k < acs; k++) {
             const ac = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.9, 1.3), roofMat)
-            ac.position.set((k ? 1 : -1) * b.w * 0.24, b.h / 2 + 0.95, (k ? -1 : 1) * b.dp * 0.18)
+            ac.position.set((k ? 1 : -1) * b.w * (crown ? 0.4 : 0.24), b.h / 2 + 0.95, (k ? -1 : 1) * b.dp * (crown ? 0.32 : 0.18))
             m.add(ac)
         }
         if (b.h >= 12 && b.h <= 30 && style !== 1) {
             const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.9, 8), tankMat)
-            tank.position.set(-b.w * 0.16, b.h / 2 + 1.5, b.dp * 0.16)
+            tank.position.set(-b.w * (crown ? 0.4 : 0.16), b.h / 2 + 1.5, b.dp * (crown ? 0.34 : 0.16))
             const cap = new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.55, 8), tankMat)
-            cap.position.set(-b.w * 0.16, b.h / 2 + 2.7, b.dp * 0.16)
+            cap.position.set(-b.w * (crown ? 0.4 : 0.16), b.h / 2 + 2.7, b.dp * (crown ? 0.34 : 0.16))
             m.add(tank, cap)
         }
-        if (b.h > 26) {
+        if (crown) {
+            // antenna off the top step, red aviation beacon at its tip
             const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 6.5, 6), roofMat)
-            mast.position.set(b.w * 0.26, b.h / 2 + 3.5, -b.dp * 0.2)
-            m.add(mast)
+            mast.position.set(b.w * 0.18, b.h / 2 + 7.6, -b.dp * 0.14)
+            const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), beaconMat)
+            beacon.position.set(b.w * 0.18, b.h / 2 + 11.0, -b.dp * 0.14)
+            m.add(mast, beacon)
+        }
+        // the marquee: every third rise, on the plaza-facing face near the
+        // roofline — thin box, sign texture on all six (the sliver sides read
+        // as the board's edge from anywhere in the plaza)
+        if (i % 3 === 1 && b.h > 16) {
+            const mq = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.4, Math.min(b.dp * 0.8, 9)),
+                new THREE.MeshBasicMaterial({ map: signTex[i % 2] }))
+            mq.position.set(-b.w / 2 - 0.18, b.h / 2 - 2.6, 0)
+            m.add(mq)
+        }
+        // the crown steps themselves (roof gray, like the parapet): base step
+        // then top step; the machinery sits outside their footprint (above)
+        if (crown) {
+            const c1 = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.74, 2.6, b.dp * 0.74), roofMat)
+            c1.position.y = b.h / 2 + 1.3
+            const c2 = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.5, 1.8, b.dp * 0.5), roofMat)
+            c2.position.y = b.h / 2 + 3.5
+            m.add(c1, c2)
         }
         g.add(m)
     })
