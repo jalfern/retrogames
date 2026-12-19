@@ -96,17 +96,19 @@ function drawTile(ctx, ch, x, y, kind, t, c, r) {
     const bg = over ? GRASS : (kind === 'shop' ? '#382008' : DK_BG)
     ctx.fillStyle = bg
     ctx.fillRect(x, y, TILE, TILE)
-    // grass texture (#7956 art pass): grain as texture, not litter — sparse
-    // 1px dark dots + one 2x1 dash at hashed positions, uniform density and
-    // low amplitude, plus an occasional light speck. The old isolated 2px
-    // dashes read as noise on the field and dulled entity readability.
+    // grass texture (#8839 item 3 art pass): the NES overworld floor is a
+    // REGULAR dot grid — the same 1px dark dots at the same offsets in every
+    // tile, which reads as woven texture. The #7956 pass scattered them by
+    // hash, and the field read as noise; a light centre dot completes the
+    // two-tone weave. Presentation only: no sim, hitbox or probe change.
     if (over) {
-        const h = (c * 7 + r * 13) & 7
         ctx.fillStyle = GRASS_D
-        ctx.fillRect(x + 2 + (h & 3), y + 3 + ((h >> 1) & 3), 1, 1)
-        ctx.fillRect(x + 10 - (h & 1), y + 9 + (h & 3), 1, 1)
-        ctx.fillRect(x + 5 + ((h >> 2) & 1), y + 12 - (h & 1), 2, 1)
-        if (h & 4) { ctx.fillStyle = GRASS_L; ctx.fillRect(x + 11 - (h & 3), y + 5 + (h & 1), 1, 1) }
+        ctx.fillRect(x + 4, y + 4, 1, 1)
+        ctx.fillRect(x + 12, y + 4, 1, 1)
+        ctx.fillRect(x + 4, y + 12, 1, 1)
+        ctx.fillRect(x + 12, y + 12, 1, 1)
+        ctx.fillStyle = GRASS_L
+        ctx.fillRect(x + 8, y + 8, 1, 1)
     }
     const w = NES[ch]
     if (w) {
