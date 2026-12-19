@@ -5,7 +5,14 @@
 // MYST's attract is React DOM, so it renders these through <AttractMessage>,
 // which shows one at a time.
 
-export const PRESS = 'PRESS ANY KEY TO START'
+// #8906 — the prompt must name an input the player has: the title and the
+// ending now answer taps (the overlays used to swallow them), and a phone has
+// no keys for "PRESS ANY KEY" to mean. Coarse pointer gets the tap line;
+// everything else keeps the shell's original. The typeof guard keeps node
+// (mystcheck / attractcheck, which import this module) on the desktop string.
+export const PRESS = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
+    ? 'TAP TO START'
+    : 'PRESS ANY KEY TO START'
 
 export const MESSAGES = [
     'CYAN · 1993 · REBUILT IN CODE',

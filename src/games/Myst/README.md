@@ -919,6 +919,39 @@ built + shipped in this PR.
    (intensity ≤ 2.2, reach ≤ 9), and the shell's grain is a clone at repeat —
    fail-proven by hand (the old 9/18 candle turned the pool law red).
 
+Scouted 2026-12-19 by FORGE slot a (`SCOUT MYST` rotation #7, #7294 — the
+rotation's oldest unheld survivor): a full player playthrough, not a visual
+sweep — the canonical route end to end on real actions (dock → 4/4 pages →
+the atrus ending), the rocket route end to end (the door's three acts → the
+silo → board → ignite → the surface ending), unpinned resume (landing →
+landing), and the 390×844 phone leg started and played by touch only; zero
+pageerrors on every leg. Player-visible only. Bullet 1 is the top gap: filed
+#8906 and built + shipped in this PR.
+
+1. ~~**The title and the ending swallowed taps: a phone player could neither
+   start nor relink.** The shell law is "attract first — any key or tap
+   starts", and the phone is a declared surface, but the attract and ending
+   overlays were plain `absolute inset-0` divs over the canvas with no pointer
+   handler of their own — they ate every tap before it could reach the
+   canvas, where the correct `startPlay()`/`restart()` branches live. A phone
+   visitor's title said PRESS ANY KEY TO START (there is no key), and the
+   only tap that moved anywhere landed on the ▶ WATCH pill — the island
+   playing *itself*, not the player; the ending promised "SPACE / TAP — LINK
+   TO MYST AGAIN" and a tap there did nothing, so a player who reached a
+   fate was stuck with no way to relink. Desktop mouse clicks on the title
+   were dead the same way.~~
+   **CLOSED by #8906 (forge slot a, this PR)** — both overlays now re-dispatch
+   the same synthetic `keydown` the WATCH pill already uses
+   (`onPointerDown` → `KeyboardEvent('keydown', { code: 'Space' })`), so a tap
+   runs the tested key path (`onKeyDown`: attract → any key starts, ending →
+   Space/Enter relinks); no new state, no rule change. `attract.js`'s `PRESS`
+   reads 'TAP TO START' on a coarse pointer and keeps the shell's original
+   elsewhere (the `typeof window` guard keeps the node-side static audits on
+   the desktop string; the pinned `{PRESS}` JSX is untouched). Verified with
+   real taps and clicks: a phone tap starts the island (the pad shows its six
+   chips), a desktop title click starts it, and an ending click relinks to
+   the dock.
+
 ## WATCH key (#1624)
 
 Press **Y** in play (or tap ▶ WATCH): the island plays itself on its own
