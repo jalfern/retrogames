@@ -321,7 +321,13 @@ const QBertGame = () => {
             popups = popups.filter((p) => p.ttl > 0)
             for (const p of popups) {
                 p.y -= 0.3; p.ttl--
-                PA.text5(ctx, p.msg, p.x - textWidth(p.msg, 1) / 2, p.y, p.ttl > 20 ? PA.chrome.popBright : PA.chrome.popFade, 1)
+                const tw = textWidth(p.msg, 1)
+                const tx = p.x - tw / 2
+                // #9075 gap 4: a 1px sky-dark shadow under the glyphs (the
+                // arcade's outlined-text trick) so the score float keeps its
+                // edge against the sky AND the cube field behind it
+                if (PA.chrome.popShadow) PA.text5(ctx, p.msg, tx + 1, p.y + 1, PA.chrome.popShadow, 1)
+                PA.text5(ctx, p.msg, tx, p.y, p.ttl > 20 ? PA.chrome.popBright : PA.chrome.popFade, 1)
             }
             if (flash > 0) {
                 ctx.fillStyle = `rgba(${PA.chrome.flash},${flash / 20})`
