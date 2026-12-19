@@ -2633,21 +2633,29 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     // blue-Billy is exactly this trim blue). Out seat: dimmed slot + the ready
     // blink when its bank still holds lives — the arcade's seat invitation.
     if (gs.jimmy) {
-        // #2833: the tiny blue 2P tag — 12px of chrome in the gap between
-        // the HI score and the band column; it clears the weapon label zone
-        // (x=78, y=11) by a street. #2899: one px left, so the tag's drop
-        // shadow never touches the 1P column's first band. #4837: the HI
-        // cell slid left so the tag's gap is 10px, not a 1px toe-touch.
+        // #9153 (scout round 3): the tag rides the seat's OWN column. It used
+        // to print at (202, 6) — the gap between the HI score and the band
+        // columns — which put the only seat label immediately LEFT of the RED
+        // 1UP head bank, so a glance at the top row read `2P ■■■` as the
+        // second seat's lives while the blue bank rode 40px right unlabelled.
+        // The tag now sits at (254, 19): row two's free slot, directly under
+        // the blue bank it labels, the seat's own 10px-pitch column. Row one
+        // keeps its clearance laws (#4837's HI gap, #2899's corner cap) with
+        // the tag gone from the row entirely.
         // #2889 item 2: it also blinks white on the relief clock — the freed
-        // grip flashes in the corner while Jimmy still holds his arms up on
-        // the street.
-        label(ctx, '2P', 202, 6, wind(gs.jimmy) || reliefBlink(gs.jimmy.relief) ? '#ffffff' : '#5a8ae8', 1)
+        // grip flashes in the seat's column while Jimmy holds his arms up.
+        // #5705: the new cell's bottom rows touch the street's pale moon
+        // (arc 258,34 r11), so the tag rides the dark ring like every other
+        // overlay message — a plain drop shadow vanished over the moon.
+        labelOut(ctx, '2P', 254, 19, wind(gs.jimmy) || reliefBlink(gs.jimmy.relief) ? '#ffffff' : '#5a8ae8', 1)
         // #2863 discoverability: the cabinet greets a waking slot 2 the way
         // the arcade greeted a second player — while a friend's pad or linked
         // phone is alive and the seat still belongs to the CPU, the tag blinks
-        // READY right under itself (the arcade's seat invitation, for the pad
-        // that just woke). Out seats keep their own READY (below).
-        if (!gs.jimmy.out && !gs.jimmy.human && p2wake && gs.tick % 40 < 24) label(ctx, 'READY', 202, 14, '#5a8ae8', 1)
+        // READY beside itself on row two (the arcade's seat invitation, for
+        // the pad that just woke). #9153: beside, not above — the out-seat's
+        // own READY keeps the column above (254, 14) behind its exclusive
+        // state, so the greet ink and the out invitation never share a cell.
+        if (!gs.jimmy.out && !gs.jimmy.human && p2wake && gs.tick % 40 < 24) labelOut(ctx, 'READY', 270, 19, '#5a8ae8', 1)
         if (gs.jimmy.out) {
             // #2899: the empty-seat slot rides column 0; the READY blink
             // drops a row below the strip's band line (y=14), clear of the

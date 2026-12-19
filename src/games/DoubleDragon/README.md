@@ -817,6 +817,24 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **CLOSED by #9153 — the co-op seat tag sat beside the wrong life bank**
+  (scout #7294 round 3, slot d, played as a player: the attract demo, an
+  organic desktop run on real keys, both phone legs): the HUD's only seat
+  label — the blue `2P` tag — printed at (202, 6), the gap between the HI
+  score and the head banks, which put it immediately LEFT of the RED 1UP bank
+  at (214, 8) while the blue 2P bank rode 40 px right at (254, 8) unlabelled.
+  A glance at the top row read `2P ■■■` as the second seat's lives; the
+  headband/gauge colour law was the only disambiguator, and the tag
+  contradicted it. **STRUCK — shipped this session (#9153, branch
+  `forge/dd-scout`)**: the tag rides (254, 19) — row two's free slot, directly
+  under the blue bank it labels, the seat's own pitch column — and the wake
+  READY blink rides (254, 14) above it, the out-seat READY keeping the same
+  slot behind the exclusive state; row one keeps its clearance laws (#4837's
+  HI gap, #2899's corner cap) with the tag gone from the row entirely. Pinned
+  by ddragoncheck: the tag ink paints under the blue bank's column on row two,
+  the old corner cell stays clear, the relief/wind blink paints the tag white
+  in its new cell, and `tag-home-blind` puts the old (202, 6) stamp back and
+  names the harm.
 - **CLOSED by #8969 — the life gauge the cabinet wore is absent: one hit cost
   a life where the arcade gave five** (scout #7294, slot d): the Taito
   operating manual puts the strength graph at the bottom of the screen and the

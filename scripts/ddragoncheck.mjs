@@ -2334,7 +2334,11 @@ const paintFighter = (state) => ({
         const ink = []
         const ctx = { fillStyle: '', globalAlpha: 1, drawImage: () => {}, fillRect: (x, y, w, h) => ink.push([x, y, w, h, ctx.fillStyle]) }
         drawHud(ctx, gsT, true)
-        return ink.filter(([x, y, w, h, c]) => c !== '#000' && x >= 202 && x + w <= 214 && y >= 6 && y + h <= 13)
+        // #9153: the tag's cell moved — it rides (254, 19), under the blue
+        // bank it labels, not the corner beside the red one. #5705: the cell
+        // touches the street moon, so the tag rides a dark ring — the color
+        // laws below read the glyph ink, the ring is chrome.
+        return ink.filter(([x, y, w, h, c]) => c !== '#000' && c !== '#0e131c' && x >= 254 && x + w <= 266 && y >= 19 && y + h <= 26)
     }
     const lit9 = tagInk(9)
     r.check('#2889 the freed blue seat tags his own HUD — the 2P glyph paints white on the lit beat',
@@ -2342,6 +2346,27 @@ const paintFighter = (state) => ({
     const dark8 = tagInk(8)
     r.check('#2889 …and back to seat-blue on the dark beat — the blink ends with the pose, the tag does not stay lit',
         dark8.length >= 2 && dark8.every(([, , , , c]) => c === '#5a8ae8'), dark8.map((q) => q[4]).join(','))
+
+    // #9153 (scout round 3) — the seat tag rides its OWN bank's column. The
+    // blue `2P` tag used to print at (202, 6), immediately left of the RED
+    // 1UP head bank (214, 8), so a glance at the top row read `2P ■■■` as the
+    // second seat's lives; the blue bank rode 40px right unlabelled and the
+    // headband/gauge colour law was the only disambiguator. The tag now sits
+    // under the bank it labels; the old corner cell must stay clear.
+    const seatTagInk = (() => {
+        const gsT = makeGame(31, { coop: true })
+        const ink = []
+        const ctx = { fillStyle: '', globalAlpha: 1, drawImage: () => {}, fillRect: (x, y, w, h) => ink.push([x, y, w, h, ctx.fillStyle]) }
+        drawHud(ctx, gsT, true)
+        return {
+            tag: ink.filter(([x, y, w, h, c]) => c !== '#000' && x >= 254 && x + w <= 266 && y >= 19 && y + h <= 26),
+            oldCell: ink.filter(([x, y, w, h, c]) => c !== '#000' && x >= 202 && x + w <= 214 && y >= 6 && y + h <= 13),
+        }
+    })()
+    r.check('#9153 the seat tag rides its own bank\'s column — the 2P glyph paints on row two under the blue head bank',
+        seatTagInk.tag.length >= 2, `tag ink=${seatTagInk.tag.length}`)
+    r.check('#9153 …and the old corner cell stays clear — no seat label beside the red bank to misread as 2P\'s',
+        seatTagInk.oldCell.length === 0, `old-cell ink=${seatTagInk.oldCell.length}`)
 
     // item 5 — the phone mix law, straight off the source: the blue seat's
     // bare jab keeps its F#4 identity (294 Hz) but rides a triangle, so its
@@ -4883,9 +4908,29 @@ if (MUTANT) {
                     const ink = []
                     const ctx = { fillStyle: '', globalAlpha: 1, drawImage: () => {}, fillRect: (x, y, w, h) => ink.push([x, y, w, h, ctx.fillStyle]) }
                     m.drawHud(ctx, gsT, true)
-                    const white = ink.filter(([x, y, w, h, c]) => c === '#ffffff' && x >= 202 && x + w <= 214 && y >= 6 && y + h <= 13)
+                    const white = ink.filter(([x, y, w, h, c]) => c === '#ffffff' && x >= 254 && x + w <= 266 && y >= 19 && y + h <= 26)
                     return white.length === 0
                         ? 'HARM NAMED: the freed seat throws his arms up and the cabinet says nothing in the corner — the relief pose and the 2P tag were ONE tell (arms up, tag lit); split them and small-screen players watching the HUD miss the rescue beat entirely'
+                        : null
+                },
+            },
+            {
+                // #9153 (scout round 3): put the seat tag back in the corner
+                // beside the red bank and the top row reads `2P ■■■` as the
+                // second seat's lives again — the misread the round found.
+                name: 'tag-home-blind',
+                anchor: "labelOut(ctx, '2P', 254, 19, wind(gs.jimmy) || reliefBlink(gs.jimmy.relief) ? '#ffffff' : '#5a8ae8', 1)",
+                plant: "labelOut(ctx, '2P', 202, 6, wind(gs.jimmy) || reliefBlink(gs.jimmy.relief) ? '#ffffff' : '#5a8ae8', 1) /* MUTANT(tag-home-blind): the tag sits beside the wrong bank again */",
+                harm: async () => {
+                    const m = await import(`../src/games/DoubleDragon/art.js?mutant=tag-home-blind${Date.now()}`)
+                    const gsT = makeGame(31, { coop: true })
+                    const ink = []
+                    const ctx = { fillStyle: '', globalAlpha: 1, drawImage: () => {}, fillRect: (x, y, w, h) => ink.push([x, y, w, h, ctx.fillStyle]) }
+                    m.drawHud(ctx, gsT, true)
+                    const tag = ink.filter(([x, y, w, h, c]) => c !== '#000' && x >= 254 && x + w <= 266 && y >= 19 && y + h <= 26)
+                    const oldCell = ink.filter(([x, y, w, h, c]) => c !== '#000' && x >= 202 && x + w <= 214 && y >= 6 && y + h <= 13)
+                    return tag.length < 2 || oldCell.length > 0
+                        ? 'HARM NAMED: the only seat label sits left of the RED 1UP head bank again — a glance at the top row reads `2P ■■■` as the second seat\'s lives while the blue bank rides unlabelled; small-screen players lose whose lives they are watching'
                         : null
                 },
             },
@@ -5268,7 +5313,13 @@ if (MUTANT) {
     }
     const gsG = makeGame(11, { coop: true })
     gsG.tick = 40 // 40 % 40 = 0 — blink-on phase of the greeting
-    const zone = [196, 14, 244, 22]
+    // #9153: the greeting rides the tag's new column — READY beside the seat
+    // tag at (270, 19), not the old corner cell beside the red bank. The zone
+    // is READY's alone: the tag (254..266) stays left of it, and the out-seat's
+    // own invitation (254, 14, rows 14..20 plus its shadow to row 21) stays
+    // above it — the zone opens at y=22 so a downed seat's greet stays silent
+    // while the wake ink (rows 22..26 of (270, 19)) still reads.
+    const zone = [268, 22, 302, 26]
     const wakeInk = inkIn((c) => drawHud(c, gsG, true, true), ...zone)
     r.check('#2863 greet: a waking slot 2 blinks READY under the 2P tag (CPU seat, blink-on tick)',
         wakeInk.length > 0, `ink=${wakeInk.length}`)
@@ -5943,7 +5994,7 @@ const defuseConsent = async (page) => {
         const ofill = proto.fillRect
         proto.fillRect = function (x, y, w, h) {
             const cs = String(this.fillStyle)
-            if (cs === '#ffffff' && y >= 6 && y + h <= 13 && x >= 202 && x + w <= 214) window.__tagWhite++
+            if (cs === '#ffffff' && y >= 19 && y + h <= 26 && x >= 254 && x + w <= 266) window.__tagWhite++
             if (cs === '#e8e8ec' && w === 8 && h === 8 && y > 40 && x >= 28 && x <= 48) window.__headMin = Math.min(window.__headMin, x)
             return ofill.apply(this, arguments)
         }
