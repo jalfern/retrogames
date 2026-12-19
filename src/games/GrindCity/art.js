@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -126,6 +126,21 @@ function concreteColor(x, z, y, out, worn) {
         r *= 0.92 + ln * 0.14; gr *= 0.92 + ln * 0.14; b *= 0.94 + ln * 0.12
         if (ln > 0.7) { const k = 1 - (ln - 0.7) * 0.55; r *= k; gr *= k; b *= k }   // tire-worked dark
         if (ln < 0.24) { r *= 1.10; gr *= 1.08; b *= 1.02 }   // gravel spill, pale
+    }
+    // #8820 — THE TERMINAL pours terrazzo: the polished aggregate floor of the
+    // city's transit shed, warm grey-brown east of the lot. Keyed off
+    // TERMINAL_LOOK.footprint (mirrors PARK6; #8820 owns the geometry) so the
+    // look follows the ground — the seam vertex at x = 240 takes the
+    // terminal's pour (the lot's own branch stops strictly below it). The
+    // mottle is foot-wear and aggregate: bright where the crowds have polished
+    // it, dark where the walls' edges have gathered the dust. Sets the BASE
+    // only: the depth/slope/mottle laws still ride on top, like every pour.
+    if (x >= TERMINAL_LOOK.footprint.x0 && x < TERMINAL_LOOK.footprint.x1 && z > TERMINAL_LOOK.footprint.z0 && z < TERMINAL_LOOK.footprint.z1) {
+        r = TERMINAL_LOOK.concrete.r; gr = TERMINAL_LOOK.concrete.g; b = TERMINAL_LOOK.concrete.b
+        const tn = n2(Math.round(x * 0.75) + 53, Math.round(z * 0.75) - 29)
+        r *= 0.94 + tn * 0.12; gr *= 0.94 + tn * 0.12; b *= 0.95 + tn * 0.10
+        if (tn > 0.7) { const k = 1 - (tn - 0.7) * 0.4; r *= k; gr *= k; b *= k }   // worn dark at the walls
+        if (tn < 0.24) { r *= 1.08; gr *= 1.07; b *= 1.05 }   // polished bright, the crowd's lanes
     }
     if (y < -0.2) { const d = Math.min(1, -y / 5); r -= d * 0.34; gr -= d * 0.30; b -= d * 0.14 }  // bowls darken cool
     if (y > 1.5) { r += 0.05; gr += 0.04 }                 // decks catch sun
@@ -1694,6 +1709,9 @@ export function lookKeyForStage(stage) {
     // #8780 — the lot's stage declares 'the-lot' and grades as the lot: one
     // lookup per park, the plaza stays the floor.
     if (stage.park === LOT_LOOK.parkKey) return LOT_LOOK.key
+    // #8820 — the terminal's stage declares 'the-terminal' and grades as the
+    // terminal: one lookup per park, the plaza stays the floor.
+    if (stage.park === TERMINAL_LOOK.parkKey) return TERMINAL_LOOK.key
     return 'plaza'
 }
 
@@ -1719,7 +1737,7 @@ export function applyLookGrade(scene, renderer, key, lights = {}) {
     // #8727 — the grade registry grows a fourth key: east keeps its harbour
     // haze, quarry the pit's golden hour, commons the green's early morning,
     // anything else is the plaza's baseline by definition.
-    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : key === 'commons' ? COMMONS_LOOK : key === 'lot' ? LOT_LOOK : null
+    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : key === 'commons' ? COMMONS_LOOK : key === 'lot' ? LOT_LOOK : key === 'terminal' ? TERMINAL_LOOK : null
     // sky stops — mutate IN PLACE so the two pinned loops read the new ladder
     const stops = look ? look.sky : LOOK_BASELINE.stops
     SKY_GRAD.length = 0
@@ -4204,6 +4222,117 @@ export function buildCity(scene) {
                     stone.scale.y = 0.55
                     grp.add(stone)
                 })
+            }
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+            g.add(grp)
+        })
+    }
+    // ── #8820 — THE TERMINAL: the first park with a roof ─────────────────────
+    // The shed's own architecture, drawn once and static: the roof slab on its
+    // cross trusses and purlins, the columns down the long edges, the
+    // skylight shafts (a bright panel in the roof, a warm pool on the floor
+    // under it) and the kit's station furniture. The west mouth stays OPEN —
+    // the shed faces the seam and the lot, so the line rides IN under the
+    // roof. Presentation only: the sim never sees any of it (ambience.js is
+    // data, not law), and every anchor sits off the ridden ground per the
+    // TERMINAL_KIT note. Seated through groundHeightAt — the same seam law
+    // the mesh rides.
+    {
+        const roofMat = new THREE.MeshStandardMaterial({ color: 0x5a6068, roughness: 0.62, metalness: 0.45 })
+        const trussMat = new THREE.MeshStandardMaterial({ color: 0x4a4f56, roughness: 0.55, metalness: 0.55 })
+        const colMat = new THREE.MeshStandardMaterial({ color: 0x565c64, roughness: 0.6, metalness: 0.5 })
+        const panelMat = new THREE.MeshBasicMaterial({ color: 0xfff2d8, side: THREE.DoubleSide })
+        const poolMat = new THREE.MeshBasicMaterial({ color: 0xffe6b0, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide })
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0x3e4248, roughness: 0.7, metalness: 0.4 })
+        const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe2a8 })
+        const seatMats = [
+            new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.85 }),
+            new THREE.MeshStandardMaterial({ color: 0x77593c, roughness: 0.85 }),
+            new THREE.MeshStandardMaterial({ color: 0x6e6e74, roughness: 0.6, metalness: 0.4 }),
+        ]
+        const crateMats = [
+            new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: 0.9 }),
+            new THREE.MeshStandardMaterial({ color: 0x7a6248, roughness: 0.9 }),
+            new THREE.MeshStandardMaterial({ color: 0x6a6e74, roughness: 0.65, metalness: 0.35 }),
+        ]
+        // the roof slab — the whole park under one lid, x 239.5..288.5
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(49, 0.28, 97), roofMat)
+        slab.position.set(264, 7.55, 0)
+        slab.castShadow = true; slab.receiveShadow = true
+        g.add(slab)
+        // the cross trusses — eight beams spanning the shed west-to-east —
+        // and two purlins running its length
+        for (let tz = -42; tz <= 42; tz += 12) {
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(48, 0.55, 0.35), trussMat)
+            beam.position.set(264, 7.0, tz)
+            beam.castShadow = true
+            g.add(beam)
+        }
+        for (const px of [252, 276]) {
+            const purlin = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 96), trussMat)
+            purlin.position.set(px, 7.32, 0)
+            g.add(purlin)
+        }
+        // the columns — down the two long edges, clear of every anchor
+        for (const cx of [241.5, 252, 264, 276, 287.5]) {
+            for (const cz of [-46.5, 46.5]) {
+                const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 7.4, 8), colMat)
+                col.position.set(cx, 3.7, cz)
+                col.castShadow = true
+                g.add(col)
+            }
+        }
+        // the skylight shafts — a bright panel in the roof and a warm pool on
+        // the floor under it: the hall, the window's east side, the shaft's
+        // crown, the concourse. The pools sit a hair above the ground law so
+        // they never z-fight the mesh.
+        for (const [sx, sz] of [[250, -8], [270.5, 0], [276, -2], [278, 12]]) {
+            const panel = new THREE.Mesh(new THREE.PlaneGeometry(5, 3.5), panelMat)
+            panel.rotation.x = -Math.PI / 2
+            panel.position.set(sx, 7.71, sz)
+            g.add(panel)
+            const pool = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 4.5), poolMat)
+            pool.rotation.x = -Math.PI / 2
+            pool.position.set(sx, groundHeightAt(sx, sz) + 0.06, sz)
+            g.add(pool)
+        }
+        // the kit — the station furniture, one group per anchor
+        TERMINAL_KIT.forEach((c) => {
+            const grp = new THREE.Group()
+            grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
+            grp.rotation.y = c.ry
+            grp.scale.setScalar(c.s)
+            if (c.kind === 'lamp') {
+                // the interior standard: base, pole, head and its warm bulb —
+                // the shed's own hour, not the lot's tripod work light
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.12, 8), poleMat)
+                base.position.y = 0.06
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 3.3, 6), poleMat)
+                pole.position.y = 1.75
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 0.26), poleMat)
+                head.position.set(0, 3.44, 0.08)
+                const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), bulbMat)
+                bulb.position.set(0, 3.34, 0.14)
+                grp.add(base, pole, head, bulb)
+            } else if (c.kind === 'bench') {
+                // the seating row: a low plank on two feet — the hall's waiting
+                const seat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 0.48), seatMats[c.hue])
+                seat.position.y = 0.46
+                const f1 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.44, 0.4), poleMat)
+                f1.position.set(-0.7, 0.22, 0)
+                const f2 = f1.clone(); f2.position.x = 0.7
+                grp.add(seat, f1, f2)
+            } else {
+                // the sorting crate: the staged freight, a smaller box riding
+                // the hash's scatter on top
+                const box = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.65, 0.85), crateMats[c.hue])
+                box.position.y = 0.33
+                grp.add(box)
+                const it = c.items[0]
+                const top = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.38, 0.5), crateMats[(c.hue + 1) % 3])
+                top.position.set(it.dx * 0.35, 0.84, it.dz * 0.35)
+                top.rotation.y = it.r
+                grp.add(top)
             }
             grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
