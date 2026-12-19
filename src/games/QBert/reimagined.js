@@ -84,6 +84,7 @@ export const CLASSIC_PAINTER = {
     bonusFieldSprite: () => classicBonusField(),
     critterSprite: (tier, frame) => classicCritter(tier, frame),
     bonusStage: (ctx, w, h) => CLASSIC_STAGE(ctx, w, h),
+    pyramidBase: (ctx, w, h) => CLASSIC_BASE(ctx, w, h),
     text5: (ctx, str, x, y, color, scale = 1) => classicText5(ctx, str, x, y, color, scale),
     textWidth: (str, scale = 1) => textWidth(str, scale),
     lifeGlyph: (ctx, x, y) => CLASSIC_GLYPH(ctx, x, y),
@@ -98,6 +99,7 @@ import {
     discSprite as CLASSIC_DISC, coilySprite as CLASSIC_COILY, runnerSprite as CLASSIC_RUNNER,
     slickSprite as CLASSIC_SLICK, tunnelSprite as CLASSIC_TUNNEL, paintBg as CLASSIC_BG,
     lifeGlyph as CLASSIC_GLYPH, bonusStage as CLASSIC_STAGE,
+    pyramidBase as CLASSIC_BASE,
 } from './art.js'
 
 // ----------------------------------------------------------- reimagined art
@@ -527,6 +529,10 @@ export const REIMAGINED = {
     bonusFieldSprite,
     critterSprite,
     bonusStage,
+    // the vault floor (VAULT_FLOOR_Y = 186) already seats the bottom row's
+    // valleys on its lit edge, so the vault needs no extra base (#9075 gap 3
+    // is a classic-skin gap only)
+    pyramidBase: () => {},
     text5,
     textWidth: (str, scale = 1) => textWidth(str, scale),
     lifeGlyph,
