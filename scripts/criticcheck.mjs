@@ -232,6 +232,10 @@ const MEASURED_META = (check = 'grindstagesc') =>
   `Squad slice — the roster grows\n\n<!-- squad-slice\nlane: c\nquality: breadth\narea: stage-select\nrun: flat\nevidence: measured\ncheck: ${check}\n-->`
 const VISUAL_META = `Squad slice — the plaza\n\n<!-- squad-slice\nlane: c\nquality: park\narea: plaza\nrun: flat\n-->`
 const closingIssue = (n) => JSON.stringify({ data: { repository: { pullRequest: { closingIssuesReferences: { nodes: [{ number: n }] } } } } })
+// #9149: a closing-issue fixture that also carries LABELS — the shape the gate
+// reads for the issue-side squad signal (the claim/director puts squad:<game>
+// on the issue; the PR itself can carry no label at all, the #9147 shape).
+const closingIssueLabeled = (n, labelNames) => JSON.stringify({ data: { repository: { pullRequest: { closingIssuesReferences: { nodes: [{ number: n, labels: { nodes: labelNames.map((name) => ({ name })) } }] } } } } })
 const issueBody = (n, body) => JSON.stringify({ number: n, body })
 
 function evidenceBacked(s, opts = {}) {
@@ -535,6 +539,38 @@ function sectionB() {
   {
     const { r, merged } = gateScenario('nosquad', { labels: [{ name: 'game-queue' }], files: VISIBLE_FILES, comments: [] })
     ok(merged && r.status === 0, 'non-squad PR: untouched by the gate')
+  }
+  // 6b. #9149: the squad signal on the CLOSING ISSUE. A PR that carries no
+  //     squad:<game> label of its own — the lane ran forge-merge before kicking
+  //     its seat, the #9147 shape — is still a squad slice: the gate reads the
+  //     issue's label and blocks the unjudged merge instead of skipping it.
+  //     (Prove-red pin: against a gate that keys squadness off the PR label
+  //     alone, this scenario merges the slice unjudged.)
+  {
+    const { r, merged, out } = gateScenario('issuelabel', { labels: [], files: VISIBLE_FILES, comments: [], graphql: closingIssueLabeled(9140, ['building', 'squad:grind-city']), issue: issueBody(9140, 'the terminal wears its fit-out') })
+    ok(!merged && r.status !== 0, 'unlabeled PR closing a squad issue: the merge is refused (#9149: the issue label is the signal — no more fail-open on a forgotten seat kick)')
+    ok(out.includes('squad:grind-city') && out.includes('#9149'), 'the refusal names the squad and the issue-side signal')
+  }
+  // 6c. The issue-side signal decides squadness only — the verdict law is
+  //     unchanged: a store-backed PASS at the current head still merges.
+  {
+    const s = buildSandbox('issuelabel-pass', { labels: [], files: VISIBLE_FILES, comments: [], graphql: closingIssueLabeled(9140, ['squad:grind-city']), issue: issueBody(9140, 'the slice issue') })
+    fs.writeFileSync(s.env.FAKE_COMMENTS, JSON.stringify(comment(storeBacked(s, { file: 'verdict-issuelabel.json' }))))
+    const r = run('/bin/zsh', [path.join(s.lane, 'scripts', 'forge-merge.sh')], s.lane, s.env)
+    const log = fs.existsSync(s.env.FAKE_LOG) ? fs.readFileSync(s.env.FAKE_LOG, 'utf8') : ''
+    ok(log.includes('merge') && r.status === 0, 'issue-labeled slice with a store-backed PASS merges (only squadness changed, not the verdict law)')
+    fs.rmSync(s.root, { recursive: true, force: true })
+  }
+  // 6d. Guard: the fix must not gate the fleet — a PR whose closing issue
+  //     carries no squad label is still skipped.
+  {
+    const { r, merged, out } = gateScenario('issueplain', { labels: [{ name: 'game-queue' }], files: VISIBLE_FILES, comments: [], graphql: closingIssueLabeled(9149, ['bug']), issue: issueBody(9149, 'a harness bug') })
+    ok(merged && r.status === 0 && out.includes('SKIP'), 'PR and closing issue both squad-less: still skipped (the gate must not slow the whole factory)')
+  }
+  // 6e. The visibility law still applies to the issue-side signal (#7781 item 7).
+  {
+    const { r, merged } = gateScenario('issueunseen', { labels: [], files: INVISIBLE_FILES, comments: [], graphql: closingIssueLabeled(9140, ['squad:grind-city']), issue: issueBody(9140, 'x') })
+    ok(merged && r.status === 0, 'issue-labeled but player-invisible PR: the critic still skips it')
   }
   // 7. Trust: a stranger-shaped CRITIC: PASS is not a verdict.
   {
