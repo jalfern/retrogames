@@ -371,6 +371,21 @@ the game, was failing the library and the summit gear).
    bottom half of the arrival frame is one smooth untextured green plane:
    the ledge the player stands on has no stone, no grit, no edge — half the
    frame is a color. The 1993 summit framed the moon over the works.
+   ~~the old seat could not answer the caption~~
+   **CLOSED by this PR (slot a)** — the moon was seated at (30, 17, 26):
+   its projected box landed inside the arrival frame while the right rock
+   shoulder hid the disk at every heading the node can produce, so the
+   caption's moon drew nothing at any yaw. It moved to (29.6, 24.1, 24.6)
+   r 8 — bearing 44 deg, elevation 19 deg, the same low-green-white placement
+   `selSound` carries — where the sightline clears both shoulders and the
+   disk reads huge in the upper-left sky (center NDC -0.76, +0.69; the top
+   limb clips the frame edge on purpose, and the right limb passes behind
+   the wall shoulder at true depth). The ledge wears the plateau treatment:
+   a `selenG` gravel bed (#7885's law — the ground leaves its sky's hue
+   family) tiled at gravel scale, a dressed-stone curb at the lip, flagstones
+   and grit boulders set into it, the bed top held at 9.38 so every tuft and
+   boulder keeps its seat. Proven by a new law in `mystviewcheck`: the
+   fan-verified `spotNdc` hit plus the disk center in frame (below).
 3. **The cage's deck never enters its own frame.** `mechCar`'s caption is
    "the deck grates over the drop" and the grate is real (underfoot, at the
    player's feet) — but the lens is level and turn is yaw-only, so no
@@ -885,6 +900,14 @@ built + shipped in this PR; bullet 2 stays OPEN for the next lane.
    across the view grid, ≥ 1.4 — envFrac cannot separate a smeared frame from
    a roomy one, both ~0.97 shell cells, but the shell's distance does: 0.92
    vs 3.03). Fail-proven by hand: the old pose turned both laws red.
+   #9016 grew two fields on each `spotNdc` entry: `cx`/`cy`, the spot mesh's
+   unclamped center in NDC, and `hit` — a 7×7 ray fan over the projected box
+   whose first hit must come back on the spot mesh itself (the landmark fan's
+   identity test). The box alone cannot tell a seated target from an occluded
+   one: the old selTop moon projected inside the arrival frame while the rock
+   shoulder hid the disk at every heading. Gates read the center (limbs of an
+   intentionally huge target may clip the frame edge); the cabin's full-box
+   law stays untouched.
 2. **CLOSED by #8681 (forge slot e 2026-12-18 — the threshold breathes).**
    The island's landing was a dead photograph: `amb: 'wind'` played over a
    frame whose canvas was byte-identical across an 8-second window at every

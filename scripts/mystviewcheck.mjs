@@ -52,5 +52,18 @@ r.check('cabin: the safe reads in the arrival frame', !!cbSafe && !cbSafe.behind
   cbSafe.x0 > -0.85 && cbSafe.x1 < 0.85 && cbSafe.y0 > -0.85 && cbSafe.y1 < 0.85,
   cbSafe && !cbSafe.behind ? `x ${cbSafe.x0.toFixed(2)}..${cbSafe.x1.toFixed(2)} y ${cbSafe.y0.toFixed(2)}..${cbSafe.y1.toFixed(2)}` : 'safe behind the lens')
 r.check('cabin: the lens is not pressed against the shell', !!cb && cb.nearEnv >= 1.4, `nearEnv ${cb ? cb.nearEnv : '-'} — gate is 1.4`)
+// #9016 — the summit's moon law. The caption hangs the view on "the moon huge
+// overhead", but the old seat (30, 17, 26) projected inside the arrival frame
+// while the right rock shoulder hid it at every heading the node can produce —
+// a projected box cannot tell a seated moon from an occluded one, so the gate
+// reads the fan-verified `hit` next to the center. The disk is huge on purpose:
+// its top limb may clip the frame edge (that IS "huge"), but the center must
+// land well inside it.
+const st = (v || {}).selTop
+const stMoon = st && st.spotNdc && st.spotNdc.lookMoon
+r.check('selTop: the moon is not behind the rock', !!stMoon && stMoon.hit, stMoon ? (stMoon.hit ? 'the fan returns on the disk' : 'occluded — no fan ray returns on the disk') : 'no lookMoon spot in the view')
+r.check('selTop: the moon lands in the arrival frame', !!stMoon && !stMoon.behind &&
+  stMoon.cx > -0.85 && stMoon.cx < 0.85 && stMoon.cy > -0.85 && stMoon.cy < 0.95,
+  stMoon && !stMoon.behind ? `center ${stMoon.cx.toFixed(2)}, ${stMoon.cy.toFixed(2)}` : 'moon behind the lens')
 r.info('worst single-surface share', `${Math.round(worst * 100)}% — gate is 80%`)
 r.exit(browser)
