@@ -21,6 +21,7 @@ import { audioController } from '../../utils/AudioController'
 import { createRobotSim, createAutopilot, createEpisode, saveEpisode, episodeStats, manifestSummary, MANIFEST_REV, WIN_TICKS } from '../../utils/robot'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, NO_GUIDE } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
+import AttractMessage from '../../components/AttractMessage'
 
 const FIXED_DT = 1000 / 60
 const TOUCH = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches
@@ -252,6 +253,14 @@ const GOAL_ROWS = [
     ['doorClosed', 'CAB SHUT', 50],
 ]
 const GOAL_TOTAL = GOAL_ROWS.reduce((s, r) => s + r[2], 0)
+// #8817 gap #4 (ART.md rule 6): the attract used to stack tagline + press
+// prompt + Y hint at once. The title keeps its press-prompt line (the
+// AttractMessage contract, #365); these are the rotating facts — one on
+// screen at a time. The Y hint leads: #1663 taught Y before the first press.
+const ROBOT_ATTRACT = [
+    'PRESS Y TO WATCH THE PROVEN RUN · AT A FRESH BENCH',
+    'A PLAICRAFT MANIPULATION SANDBOX',
+]
 function GoalChips({ goals, flashKey = null }) {
     return (
         <div className="mt-0.5 flex max-w-[530px] flex-wrap gap-1 font-mono text-[9px] leading-[13px]">
@@ -1185,11 +1194,15 @@ export default function RobotLab() {
             {phase === 'attract' && !rotHint && (
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/40 font-mono text-center">
                     <div className="text-3xl font-bold tracking-widest text-emerald-300">ROBOT LAB</div>
-                    <div className="mt-2 text-xs text-slate-300">A PLAICRAFT MANIPULATION SANDBOX</div>
                     <div className="mt-6 animate-pulse text-sm text-white">PRESS ANY KEY · TAP TO START</div>
-                    {/* #1663 discoverability: teach Y before the first press, and
-                        when it works — the arm only seats at a clean bench. */}
-                    <div className="mt-4 text-[10px] tracking-widest text-slate-400">PRESS Y TO WATCH THE PROVEN RUN · AT A FRESH BENCH</div>
+                    {/* #8817 gap #4 (ART.md rule 6): tagline + the #1663 Y hint used
+                        to stack with the prompt — now ONE message at a time in a
+                        shared slot (the AttractMessage contract, #365: the title
+                        keeps its press-prompt line, facts cycle beneath it). The
+                        slot keeps a fixed height so swaps never shift the column. */}
+                    <div className="mt-4 h-4 px-4">
+                        <AttractMessage messages={ROBOT_ATTRACT} ms={2600} className="tracking-widest text-slate-400" style={{ fontSize: '10px' }} />
+                    </div>
                 </div>
             )}
             {phase === 'won' && (
