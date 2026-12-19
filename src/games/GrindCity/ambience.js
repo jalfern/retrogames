@@ -1407,3 +1407,42 @@ export const BAND_COLLIDERS = [
         return { x, z, kind: k.kind, r: (BAND_FOOTPRINT[k.kind] || 0.5) * s + CAM_WALL_SLACK, y0, y1: y0 + (BAND_TOP[k.kind] || 1.5) * s }
     }),
 ]
+
+// ── #9078 — THE SURROUNDS AND THE CROWD, as keep-off volumes the rig reads ───
+// The L7/L8 law one rung wider, same single-source law: painted == dodged. The
+// map-edge haze bank is the mist cylinder art.js stands (its haze mesh reads
+// HAZE_BANK — the wall seated just outside the ring road that the recorded
+// east head put the chase camera against at point-blank), and the far-city
+// rings are the boxes art.js stands at (a, r, w, dp, h): SKYLINE, FAR_RING and
+// FAR_MASS. The east district's ground pours through the haze wall and THE LOT
+// through the far mass (the slab the lot recording grazed at 0.29 m), so a rig
+// with no refusal for them seated the camera INSIDE its own backdrop. The crowd
+// is the same law's camera side: the figure tables above are draw-only by law
+// (#8891 — the sim never imports ambience), but the rig reads their bodies as
+// keep-off columns at the live world clock, never the sim — the standee the
+// east recording passed through at frame width is a figure here, not a ghost.
+export const HAZE_BANK = { rTop: 66, rBottom: 68, y0: 0, y1: 22 }
+// The rings as oriented boxes in their painted frame: u radial (the box's own
+// depth), v tangential (its width), seated on the floor like art.js stands them.
+export const MASS_BOXES = [...SKYLINE, ...FAR_RING, ...FAR_MASS].map((b) => ({
+    x: Math.cos(b.a) * b.r,
+    z: Math.sin(b.a) * b.r,
+    rot: b.a,
+    hx: b.dp / 2,
+    hz: b.w / 2,
+    y0: 0,
+    y1: b.h,
+}))
+export const CROWD_R = 0.55   // a figure's body column: shoulders at stride
+export const CROWD_H = 1.8    // and its height off its own feet
+// The figure table at one world-second clock — the SAME poses stepLife drives
+// the meshes with (walkerPose / standerPose / lotCrowdPose / commonsWalkerPose),
+// so the column the rig refuses is the column the player sees.
+export function crowdKeepOff(t) {
+    const out = []
+    for (let i = 0; i < WALKERS.length; i++) { const p = walkerPose(i, t); out.push(p) }
+    for (let i = 0; i < STANDERS.length; i++) { const p = standerPose(i, t); out.push(p) }
+    for (let i = 0; i < LOT_CROWD.length; i++) { const p = lotCrowdPose(i, t); out.push(p) }
+    for (let i = 0; i < COMMONS_WALKERS.length; i++) { const p = commonsWalkerPose(i, t); out.push(p) }
+    return out
+}

@@ -4400,7 +4400,10 @@ const GrindCityGame = () => {
                 // what it's filming instead of hunching over the distant board.
                 if (tour && tHit72) skTmp.copy(tL72)
                 else skTmp.set(vst.x, vst.y + 0.9, vst.z)
-                pinch = camPinch(camRig.place(camPos, skTmp, worldDt84))   // eased slide + rise, never under
+                // #9078 L10 — the crowd clock rides in: the rig reads the figure
+                // table at the sim's own tick, the world seconds stepLife drives
+                // the meshes with, so the column it refuses is the column shown.
+                pinch = camPinch(camRig.place(camPos, skTmp, worldDt84, vst.tick))   // eased slide + rise, never under
             }
             camera.position.copy(camPos)
             if (!orbit && sim.camShake > 0.01) {
@@ -5103,6 +5106,36 @@ const GrindCityGame = () => {
                 // #8519 diag — scene/renderer handles so probe scripts can reach
                 // renderer.properties / live programs without re-deriving them.
                 __dbg: { scene, renderer, parkMesh, sun, camera, rig },
+                // #9078 — DEV-only scene ray-name, the #9057 rayAt pattern: the
+                // rig's occluder hunt names what sits between lens and skater
+                // at the repro camera (hit chain + material colour + world
+                // point + the hit mesh's world-space bbox centre), instead of
+                // guessing from pixels. DEV-only like __dbg: production ships
+                // without it.
+                rayAt: (ox, oy, oz, dx, dy, dz, maxD = 80) => {
+                    const rc = new THREE.Raycaster(
+                        new THREE.Vector3(ox, oy, oz),
+                        new THREE.Vector3(dx, dy, dz).normalize(), 0, maxD)
+                    rc.camera = camera   // sprite raycast needs the lens (#9078)
+                    return rc.intersectObjects(scene.children, true).slice(0, 6).map((h) => {
+                        const chain = []
+                        let p = h.object
+                        while (p) { if (p.name) chain.push(p.name); p = p.parent }
+                        const g = h.object.geometry
+                        if (g && !g.boundingSphere) g.computeBoundingSphere()
+                        const c = g && g.boundingSphere
+                            ? h.object.localToWorld(g.boundingSphere.center.clone())
+                            : null
+                        const m = h.object.material
+                        return {
+                            d: Math.round(h.distance * 100) / 100,
+                            chain: chain.join('/') || h.object.type,
+                            color: m && m.color ? m.color.getHexString() : null,
+                            pt: [Math.round(h.point.x * 100) / 100, Math.round(h.point.y * 100) / 100, Math.round(h.point.z * 100) / 100],
+                            bb: c ? [Math.round(c.x * 10) / 10, Math.round(c.y * 10) / 10, Math.round(c.z * 10) / 10] : null,
+                        }
+                    })
+                },
                 // #3941 slice 196 — sky-env A/B: the browser leg flips the IBL
                 // off/on to prove the metals actually reflect the sky (a pixel
                 // delta, not a vibe). Off = intensity 0, on = the shipped value.
