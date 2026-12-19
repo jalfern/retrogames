@@ -2810,11 +2810,20 @@ const PitfallGame = () => {
                     // canopy, drawn cream to read distinct from pit ladders,
                     // with a dark opening punched above its top rung.
                     if (obj.hint) drawLadderHint(ctx, obj.x, CANOPY_Y, GROUND_Y - CANOPY_Y + 4) // #4964
+                    // #9171 — two-tone: the sunlit rail keeps the cream (#4894's
+                    // distinctiveness), the shadow rail drops to grey $06 and each
+                    // rung gains a 1px shadow underside. The exit stays the
+                    // brightest structure in the scene without being a white slab
+                    // that out-shines Harry.
                     ctx.fillStyle = '#ECECEC'
                     ctx.fillRect(obj.x - 12, CANOPY_Y, 4, GROUND_Y - CANOPY_Y + 4)
+                    ctx.fillStyle = '#909090'
                     ctx.fillRect(obj.x + 8, CANOPY_Y, 4, GROUND_Y - CANOPY_Y + 4)
                     for (let ly = CANOPY_Y + 8; ly < GROUND_Y; ly += 20) {
-                        ctx.fillRect(obj.x - 12, ly, 24, 3)
+                        ctx.fillStyle = '#ECECEC'
+                        ctx.fillRect(obj.x - 12, ly, 24, 2)
+                        ctx.fillStyle = '#686868'
+                        ctx.fillRect(obj.x - 12, ly + 2, 24, 1)
                     }
                     ctx.fillStyle = '#000000'
                     ctx.fillRect(obj.x - 16, CANOPY_Y - 12, 32, 14)
@@ -2839,11 +2848,17 @@ const PitfallGame = () => {
                     // it climbs faster than any other ladder, dark opening
                     // punched at the top, and its name signed at cave height.
                     if (obj.hint) drawLadderHint(ctx, obj.x, CANOPY_Y, UNDERGROUND_Y - CANOPY_Y + 4) // #4964
+                    // #9171 — two-tone like the way out: cream sunlit rail,
+                    // grey $06 shadow rail, 1px rung undersides.
                     ctx.fillStyle = '#ECECEC'
                     ctx.fillRect(obj.x - 12, CANOPY_Y, 4, UNDERGROUND_Y - CANOPY_Y + 4)
+                    ctx.fillStyle = '#909090'
                     ctx.fillRect(obj.x + 8, CANOPY_Y, 4, UNDERGROUND_Y - CANOPY_Y + 4)
                     for (let ly = CANOPY_Y + 8; ly < UNDERGROUND_Y; ly += 16) {
-                        ctx.fillRect(obj.x - 12, ly, 24, 3)
+                        ctx.fillStyle = '#ECECEC'
+                        ctx.fillRect(obj.x - 12, ly, 24, 2)
+                        ctx.fillStyle = '#686868'
+                        ctx.fillRect(obj.x - 12, ly + 2, 24, 1)
                     }
                     ctx.fillStyle = '#000000'
                     ctx.fillRect(obj.x - 16, CANOPY_Y - 12, 32, 14)
