@@ -1053,6 +1053,27 @@ const BUILDERS = {
   stairTop(g) {
     terrainField(g, TX.stoneD, 'stairTop')
     rocks(g, TX.stoneD, [[0, 6.2, 2.5, 18, 1.6, 4, 0], [-12, 8, 2, 8, 10, 6, 0.4], [12, 9, 1, 7, 9, 5, -0.4], [-7, 8.4, -1, 5, 5, 3, 0.3], [7, 8.4, -1, 5, 5, 3, -0.3]])
+    // #8920 — the plateau's voice: the stair-top is worn flagstone, not a
+    // dead trapezoid. A processional path of sunken slabs runs from the
+    // stairway's arrival edge to the library door, each one turned and set
+    // a little askew by the feet that climbed here. Draw-side only — the
+    // flat carve keeps groundHeight pure, so the slabs seat on the bed and
+    // nothing the player stands on moves.
+    for (let i = 0; i < 9; i++) {
+      const sx = Math.sin(i * 2.1) * 0.4
+      const sz = -12.2 + i * 1.42
+      const slab = mesh(new THREE.BoxGeometry(1.7 + ((i * 5) % 3) * 0.3, 0.16, 1.16), mat(TX.stoneD),
+        sx, groundHeight(sx, sz, 'stairTop') + 0.02, sz, g)
+      slab.rotation.y = 0.08 * (((i * 3) % 5) - 2)
+      slab.userData.noPick = true
+    }
+    // two kerb stones where the path frays at the bed's shoulder
+    const k1 = mesh(new THREE.BoxGeometry(0.72, 0.34, 0.52), mat(TX.stoneD), -1.6, groundHeight(-1.6, -6.5, 'stairTop') + 0.1, -6.5, g)
+    const k2 = mesh(new THREE.BoxGeometry(0.6, 0.28, 0.44), mat(TX.stoneD), 1.7, groundHeight(1.7, -3.2, 'stairTop') + 0.08, -3.2, g)
+    k1.rotation.y = 0.4
+    k2.rotation.y = -0.3
+    k1.userData.noPick = true
+    k2.userData.noPick = true
     const lib = mesh(new THREE.CylinderGeometry(5.4, 6, 8, 12), mat(TX.stoneD), 0, 14, 6, g)
     lib.userData.noPick = true
     lib.userData.landmark = 'library'
