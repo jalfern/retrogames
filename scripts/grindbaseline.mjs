@@ -33,7 +33,7 @@ const REPO = resolve(dirname(new URL(import.meta.url).pathname), '..')
 // The in-page feature counters report what each run actually showed, and the
 // check ASSERTS the coverage per run — measured, not claimed.
 const RUNS = [
-    { id: 'flat', feature: 'flat-ground riding', seed: 7, stream: 'v5', ticks: 700, markFrom: 340 },   // v5's flat cruise 330-700: no slope, no air, no grind (the kickoff hop 265-325 clears before the window)
+    { id: 'flat', feature: 'flat-ground riding', seed: 7, stream: 'v5', ticks: 700, markFrom: 340 },   // v5's flat cruise 340-700 (re-recorded #8832): the ollie 245 + gap trick 303 + manual 304-319 clear before the window; the window is pure ground riding (grind=0 flip=0, the law's premise)
     { id: 'rail', feature: 'rail grind', seed: 7, stream: 'v4', ticks: 1400, markFrom: 1030 },        // v4 RAIL loop (re-recorded #8694): pop-on air 1037-1068, the plaza rail grind 1069-1195, pop-off + landing 1196-1272
     { id: 'flip', feature: 'flip trick with its landing', seed: 7, stream: 'v3', ticks: 600, markFrom: 250 }, // v3 search bot: air 265-325, the committed flip 306-325, landing + manual 348-351
     { id: 'ramp', feature: 'ramp or transition', seed: 7, stream: 'v10', ticks: 1030, markFrom: 660 }, // v10 AIR route (re-recorded #8694): transitions 630-754 + the kicker air 731-747, landing transitions 816-939, done@1029
