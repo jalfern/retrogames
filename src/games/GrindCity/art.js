@@ -3200,6 +3200,7 @@ const _sparkCol = new THREE.Color()
 let _mistTex = null
 function mistTexture() {
     if (_mistTex) return _mistTex
+    if (typeof document === 'undefined') return null   // Node legs (grindcheck's pool laws) build the pool headless — a null map is the bare pool it has always been
     const cv = document.createElement('canvas')
     cv.width = cv.height = 64
     const g = cv.getContext('2d')

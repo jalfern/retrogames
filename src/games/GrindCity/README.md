@@ -16346,3 +16346,52 @@ commons' circuits.
   (same route), the lot wearing its crowd at every depth, the close frames
   showing the yard idle on the library bodies. eslint clean on the touched
   files; the scoped lint gates and the build green.
+
+## THE MIST WEARS THE GROUND (#9113 — the look axis: the carve trail's own hue, lane d)
+
+The recorded hill sheets carried a row of flat, evenly spaced, pure-white
+cool quads lying on the ground — chips belonging to no surface language in
+the park. Reproduce-first named the family at the repro camera before any
+fix (rayAt + scene projection on the run's frozen pads at tick 840): the
+white quads are **spray-pool points**. The carve-spray emitter threw them
+**silent**, so every slot was painted with the pool's carving-white base
+`0xe8ecf0`, whose 0.8–1.2 flare jitter clamps to pure white — and an
+untextured `PointsMaterial` draws hard squares, so the trail read as a row
+of chips. 93 live particles inside 8 m of the rider projected straight into
+the four quad boxes; the issue's mesh-side anchor was out (the rays' hit
+chain is the ground, the quads sit in front of it).
+
+The fix is draw-only, in three named moves:
+
+- **The writer names its own hue.** The carve spray in `index.jsx` hands
+  over `CONCRETE_MIST` (`0xbfb8ac` — the concrete-mist hue the landing-dust
+  law already owns): the board's edge throws concrete mist off the slope it
+  carves, in the same language as the ground it came off.
+- **The pool base can never render white.** The spray pool builds on
+  `CONCRETE_MIST` as well, so a silent caller inherits concrete mist, never
+  a clamping white — slice-143's discipline ("every writer paints its own
+  particles") completed at the pool itself.
+- **Points get a falloff.** One shared 64px radial-alpha canvas
+  (`mistTexture()`, lazy — the Node legs build the pool headless with a null
+  map) turns every pool's hard squares into soft round puffs: dust, splash
+  and spark all read as mist at the size they draw.
+
+The material law stands untouched: `PointsMaterial` still runs
+white-on-vertex-colors (grindcheck's slice-143 pin, extended by #9113 to
+carry the new hue in the import anchor). The sim stands untouched: the hill
+re-record's sim hashes are byte-identical to `f77664d` (trace diff 0.0) —
+this slice moves pixels, never physics.
+
+- **THE PROOF.** `npm run grindmistcheck` (new, nine rows): the trail exists
+  on the hill run, every trail particle wears a named family with no channel
+  clamped to white (worst linear 0.62 against the 1.0 clamp), the finding's
+  own quad box carries zero cool near-white pixels (pre-fix 13881), an A/B
+  visibility pair proves the mist paints (hiding the pool changes 10392 px —
+  the harness's step drive leaves the loop idle over a held frame, so the
+  pair forces the redraw), the source pins, zero page errors. Prove-red
+  twice: splice the writer out and presence + visibility + the writer pin
+  red (6/9); put the carving-white base back and the hue law reds at channel
+  1.04 with 3362 white pixels returning to the box (6/9). Evidence is the
+  canvas pair-leg on run `hill` frame-08: before `f77664d`'s chip row
+  against after `8c342d2`'s mist, same frozen pads, same route. eslint
+  clean; the scoped lint gates and the build green; grindcheck ALL GREEN.
