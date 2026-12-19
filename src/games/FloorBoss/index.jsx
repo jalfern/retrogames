@@ -1427,9 +1427,19 @@ const FloorBossGame = () => {
                 }
                 ctx.restore()
             }
-            ctx.fillStyle = rush ? (tick % 30 < 16 ? '#ffd23f' : '#8a6a17') : '#243038'
+            // #8959: the unlit lamp was a flat grey disc that vanished into the bar —
+            // read it as a fixture: socket rim, dark lens, glass highlight; the label
+            // carries the state (slate cold, amber hot) so the glyph never reads as
+            // an unlabelled dot.
+            ctx.strokeStyle = rush ? '#8a6a17' : '#3a5468'; ctx.lineWidth = 1.5
+            ctx.beginPath(); ctx.arc(346, 17, 8.5, 0, Math.PI * 2); ctx.stroke()
+            ctx.fillStyle = rush ? (tick % 30 < 16 ? '#ffd23f' : '#8a6a17') : '#1b2836'
             ctx.beginPath(); ctx.arc(346, 17, 7, 0, Math.PI * 2); ctx.fill()
-            ctx.fillStyle = '#cfe6f5'; ctx.font = 'bold 8px monospace'
+            if (!rush) {
+                ctx.strokeStyle = 'rgba(207,230,245,0.3)'; ctx.lineWidth = 1.2
+                ctx.beginPath(); ctx.arc(346, 17, 4.5, Math.PI * 1.05, Math.PI * 1.6); ctx.stroke()
+            }
+            ctx.fillStyle = rush ? '#ffd23f' : '#9fc0d8'; ctx.font = 'bold 8px monospace'
             ctx.fillText('RUSH', 346, 30)
             ctx.textAlign = 'left'
             chip('auto', gs.auto ? 'AUTO ✓' : 'AUTO', gs.auto, '#5dff8f')
@@ -1446,6 +1456,24 @@ const FloorBossGame = () => {
             ctx.fillStyle = '#cfe6f5'; ctx.font = 'bold 10px monospace'
             ctx.fillText('ORDERS', 697, 36)
             const open = gs.orders.slice(0, 5)
+            // #8959: an empty rail read as an empty rectangle — ghost the five socket
+            // outlines so the board always says "orders live here", and stamp the
+            // empty state when nothing is open yet.
+            ctx.strokeStyle = 'rgba(58,84,104,0.45)'; ctx.lineWidth = 1
+            ctx.setLineDash([4, 4])
+            for (let i = 0; i < 5; i++) {
+                const g = orderRect(i)
+                ctx.strokeRect(g.x + 0.5, g.y + 0.5, g.w - 1, g.h - 1)
+            }
+            ctx.setLineDash([])
+            if (open.length === 0) {
+                ctx.textAlign = 'center'
+                ctx.fillStyle = '#7d93a6'; ctx.font = 'bold 8px monospace'
+                ctx.fillText('NO OPEN ORDERS', 742, 224)
+                ctx.fillStyle = '#54708a'
+                ctx.fillText('AWAITING INTAKE', 742, 236)
+                ctx.textAlign = 'left'
+            }
             open.forEach((o, i) => {
                 const r = orderRect(i)
                 const late = o.due - gs.tick < 540
