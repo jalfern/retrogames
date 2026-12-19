@@ -3698,6 +3698,7 @@ if (MUTANT) {
             harm: async (mod) => {
                 const gs = mod.makeGame(7)
                 gs.billy.inv = 0
+                gs.billy.hp = 1 // #8969: the meter rides the probe — the hit that lands must spend the bank the harm names
                 gs.enemies.push({ id: 903, kind: 'williams', x: gs.billy.x + 8, y: gs.billy.y, face: -1, hp: 4, state: 'attack', stateT: 2, anim: 0, hasStick: false, stickDropped: false, attackCooldown: 60, inv: 0, spinHit: false })
                 for (let i = 0; i < 120; i++) { mod.step(gs, {}); gs.events.length = 0 }
                 return gs.billy.lives === 2 && gs.billy.state === 'down'
@@ -3747,6 +3748,7 @@ if (MUTANT) {
                 const gs = mod.makeGame(2)
                 gs.billy.inv = 0
                 gs.billy.x = 100; gs.billy.y = 180
+                gs.billy.hp = 1 // #8969: the meter rides the probe — the wrongly-landed swing must spend the bank the harm names
                 gs.enemies.push({ id: 901, kind: 'williams', x: 112, y: 150, face: 1, hp: 4, state: 'attack', stateT: 1, anim: 0, hasStick: false, stickDropped: false, attackCooldown: 0, inv: 0, spinHit: false })
                 for (let i = 0; i < 8; i++) { mod.step(gs, {}); gs.events.length = 0 }
                 return gs.billy.lives < 3
@@ -3762,6 +3764,7 @@ if (MUTANT) {
                 const gs = mod.makeGame(13)
                 gs.billy.inv = 0
                 gs.billy.y = 180
+                gs.billy.hp = 1 // #8969: the meter rides the probe — the charge that crosses the lane must spend the bank the harm names
                 gs.enemies.push({ id: 902, kind: 'abobo', x: gs.billy.x + 40, y: 168, face: -1, hp: 14, state: 'charge', stateT: 3, anim: 0, hasStick: false, stickDropped: false, attackCooldown: 0, inv: 0, spinHit: false })
                 for (let i = 0; i < 40; i++) { mod.step(gs, {}); gs.events.length = 0 }
                 return gs.billy.lives < 3
@@ -3793,6 +3796,7 @@ if (MUTANT) {
                 const gs = mod.makeGame(41)
                 gs.billy.inv = 0
                 gs.billy.y = 180
+                gs.billy.hp = 1 // #8969: the meter rides the probe — the steel that crosses the lane must spend the bank the harm names
                 gs.projectiles.push({ id: 999, x: gs.billy.x - 40, y: 170, vx: 3, spin: 0, side: 'goon' })
                 for (let i = 0; i < 60; i++) { mod.step(gs, {}); gs.events.length = 0 }
                 return gs.billy.lives < 3
@@ -3849,7 +3853,7 @@ if (MUTANT) {
             harm: async (mod) => {
                 const gs = mod.makeGame(23, { coop: true })
                 gs.waveIdx = 9; gs.camLock = true; gs.camX = 200
-                gs.jimmy.x = gs.camX + 240; gs.jimmy.y = 190; gs.jimmy.inv = 0; gs.jimmy.lives = 1; gs.jimmy.human = true
+                gs.jimmy.x = gs.camX + 240; gs.jimmy.y = 190; gs.jimmy.inv = 0; gs.jimmy.lives = 1; gs.jimmy.hp = 1; gs.jimmy.human = true // #8969: the meter rides the probe — Jimmy's last life must fall for the seat-blind harm to name
                 gs.billy.x = gs.camX + 40; gs.billy.y = 140; gs.billy.inv = 999
                 gs.enemies.push({ id: 912, kind: 'williams', x: gs.camX + 248, y: 190, face: -1, hp: 4, state: 'attack', stateT: 2, anim: 0, hasStick: false, stickDropped: false, attackCooldown: 0, inv: 0, spinHit: false, tgt: 'jimmy' })
                 for (let i = 0; i < 40; i++) { mod.step(gs, {}, {}); gs.events.length = 0 }
