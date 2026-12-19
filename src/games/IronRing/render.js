@@ -592,8 +592,16 @@ export function createScene(canvas) {
             // let lookAt ride up only as much as the highest head needs for
             // margin (topY), so a jump stays in frame without being paid for in
             // dead floor while both fighters are grounded.
-            const topY = Math.max(a.y, b.y) + 2.55
-            const cz = Math.max(5.4, Math.min(10.5, 4.4 + dist * 0.7)) * (16 / 9) / Math.max(1.2, cam.aspect)
+            // #9088 gap 2: the 2.55 "head ceiling" predated the rig's true
+            // height — head-top sits (1.72·H + skull/hair)·1.75 ≈ 4.0 above the
+            // root for the tallest build (BRAKK h 1.12), ~3.9 for HYDE's
+            // mohawk — so at close spacing lookAt rode ~1.5 units low and both
+            // heads clipped into the HUD band. HEAD_TOP is the worst standing
+            // head-top plus band clearance; the cz floor keeps the frame tall
+            // enough for head + 12% HUD band + feet while grounded (jump apex
+            // 1.1 still rides fully in frame, lookAt follows y as in #6874).
+            const topY = Math.max(a.y, b.y) + 4.21
+            const cz = Math.max(6.6, Math.min(10.5, 4.4 + dist * 0.7)) * (16 / 9) / Math.max(1.2, cam.aspect)
             const halfH = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cz
             const lookY = Math.max(1.0, topY - halfH * 0.78)
             cam.position.set(mx + (shake ? (Math.random() - 0.5) * shake : 0), lookY + 0.3 + (shake ? (Math.random() - 0.5) * shake : 0), cz)
