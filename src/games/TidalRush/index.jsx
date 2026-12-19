@@ -3070,8 +3070,17 @@ const TidalRushGame = () => {
                         sunny bay's blue, washed out to nothing over STORM
                         BAY's white foam. It now rides the same plate as the
                         boost bar above it (bg-black/50, the chip idiom), so
-                        the control hints read in both bays. */}
-                    <div className="mx-auto w-fit text-center text-[8px] tracking-normal text-cyan-200/80 mt-1 leading-snug bg-black/50 border border-cyan-300/30 rounded px-2 py-1">
+                        the control hints read in both bays.
+                        #9141: on a short viewport (landscape phone, 390 px
+                        tall) the pad bar plus padLift eat the lower half of
+                        the frame and this plate lands ON the hero hull and
+                        the waterline right ahead of it — exactly the seconds
+                        a player is reading the gate line. The registry
+                        controls list rides the PAUSE card on every device,
+                        so short viewports yield the teachware to the
+                        playfield; tall viewports keep the band untouched.
+                        Render-only — the sim never sees a className. */}
+                    <div className="mx-auto w-fit text-center text-[8px] tracking-normal text-cyan-200/80 mt-1 leading-snug bg-black/50 border border-cyan-300/30 rounded px-2 py-1 [@media(max-height:500px)]:hidden">
                         <div>SPRINT — HOLD BOOST</div>
                         <div>AIR — BRAKE FLIP · BRAKE+GAS HANDSTAND</div>
                     </div>
