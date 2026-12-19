@@ -57,6 +57,16 @@ const RUNS = [
     // shows is the card itself — the STAGE 9/9 · BOWL chip and the card's own
     // tour (SWITCH ×2 / TWIN REVERTS / GRAB ×2) ride the HUD.
     { id: 'east3', feature: 'the EAST district\'s third card — THE BOWL LINE', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 8 },
+    // #8520 — THE HILL run: the slice's own feature, named on it. The win line
+    // (stream v0h, re-recorded headless against the re-grounded sim) over the bowl
+    // pass at t600-1038: in at 7.0, up the west wall at 9.0, MELON GRAB + REVERT,
+    // cresting the far rim (x=-45) at 8.68 and carrying 9.47 back down — the old
+    // law stalled every small hill the lines met (35/35 plaza small hills stopped
+    // a cruise rider); measured after: zero stalls on every plaza card, 0/35 small
+    // hills stop the push cap. The pre-re-ground pads pressed a flip on the rising
+    // wall; under the hotter feed it lands short and the line bails mid-wall — git
+    // holds the old recording.
+    { id: 'hill', feature: 'cresting the park\'s hills at momentum — the #8520 move', seed: 7, stream: 'v0h', ticks: 1038, markFrom: 600 },
     // #8097 — the rider whose difference is a verb: THE PIVOT's manual ladder
     // climbs past the standard ceiling (the ladder words 180→1080, the
     // 900!/1080! words). The pads are hand-crafted open-loop — recorded ONCE

@@ -118,8 +118,11 @@ const CRT_CSS = `
   background:
     /* #5925 — ambient phosphor haze, dosed up again in the #6844 art pass:
        the tube interior reads as a tube, not a void. */
-    radial-gradient(ellipse at 50% 42%, rgba(70,255,140,0.10) 0%, rgba(70,255,140,0.045) 45%, rgba(0,0,0,0) 78%),
-    repeating-linear-gradient(0deg, rgba(0,0,0,0.34) 0px, rgba(0,0,0,0.34) 1px, transparent 1px, transparent 3px),
+    radial-gradient(ellipse at 50% 42%, rgba(70,255,140,0.16) 0%, rgba(70,255,140,0.07) 45%, rgba(0,0,0,0) 78%),
+    /* #: the scanline veil re-dosed to a 4px period — a dark line plus a lit
+       phosphor line — so the glass texture reads at desktop 1x, not only at
+       phone scale (the 3px dark-only veil vanished on a wide tube). */
+    repeating-linear-gradient(0deg, rgba(0,0,0,0.26) 0px, rgba(0,0,0,0.26) 1px, rgba(125,255,174,0.028) 1px, rgba(125,255,174,0.028) 2px, transparent 2px, transparent 4px),
     radial-gradient(ellipse at center, rgba(0,0,0,0) 46%, rgba(0,0,0,0.66) 100%);
   animation: rogueCrtFlicker 3.6s ease-in-out infinite;
 }
@@ -154,15 +157,17 @@ const CRT_CSS = `
    texture), doors a wood double-glow. Draw-side dressing only — the cell
    stays {char,color}; these classes only layer shadows/tints. */
 .rogue-crt .m-wall-h {
-  text-shadow: 0 0 5px currentColor, 0 1px 0 rgba(0,0,0,.5), 0 -1px 0 rgba(255,255,255,.08);
+  font-weight: 700;
+  text-shadow: 0 0 5px currentColor, 0 0 9px currentColor, 0 1px 0 rgba(0,0,0,.5), 0 -1px 0 rgba(255,255,255,.08);
   background: rgba(60,226,115,.05);
 }
 .rogue-crt .m-wall-v {
-  text-shadow: 0 0 5px currentColor, 1px 0 0 rgba(0,0,0,.5), -1px 0 0 rgba(255,255,255,.08);
+  font-weight: 700;
+  text-shadow: 0 0 5px currentColor, 0 0 9px currentColor, 1px 0 0 rgba(0,0,0,.5), -1px 0 0 rgba(255,255,255,.08);
   background: rgba(60,226,115,.05);
 }
-.rogue-crt .m-floor { text-shadow: 0 0 4px currentColor }
-.rogue-crt .m-floor-b { text-shadow: 0 0 4px currentColor, 0 1px 0 rgba(90,160,90,.18) }
+.rogue-crt .m-floor { text-shadow: 0 0 6px currentColor }
+.rogue-crt .m-floor-b { text-shadow: 0 0 6px currentColor, 0 1px 0 rgba(90,160,90,.18) }
 /* #6374: the walked tunnel reads as ground mass — a faint green tint, never a
    neutral gray micro-glow on a one-hue tube. */
 .rogue-crt .m-corridor { text-shadow: 0 0 4px currentColor, 0 0 1px rgba(42,156,85,.5); background: rgba(42,156,85,.045) }
@@ -214,8 +219,8 @@ const PHOS_HERO = '#e6fff1'     // hero: phosphor overdrive, top of the ramp
 const PHOS_BRIGHT = '#7dffae'   // doors, stairs, items, monsters
 const PHOS_STRUCT = '#3ce273'   // walls — the blockers, brightest structure
 const PHOS_CORRIDOR = '#2a9c55' // dug corridor: walkable ground, under the walls
-const PHOS_FLOOR = '#1e6f3c'    // room floor, dim — two grain variants
-const PHOS_FLOOR_B = '#185c31'
+const PHOS_FLOOR = '#2a8a4d'    // room floor, dim — two grain variants
+const PHOS_FLOOR_B = '#217340'
 const PHOS_MEMORY = '#12402a'   // explored ground: phosphor afterglow, deepest tier
 function phosphorColor(ch, x, y, dim, blind) {
   if (ch === '@') return blind ? PHOS_FLOOR : PHOS_HERO    // blinded hero: the tube dims

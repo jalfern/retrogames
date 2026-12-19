@@ -77,7 +77,7 @@ const SAMPLES = 12                 // ground samples along the skater→camera l
 // nothing and grants no m/s (the manual rung stays the only exit kick); the rig
 // only reflects a speed the physics already had. RIDE_FAST saturates below MAXV
 // (11.5) so the whole playable span varies rather than pinning at the ceiling.
-export const RIDE_FAST = 8.5       // m/s — the speed the ride tell saturates at (below MAXV)
+export const RIDE_FAST = 11.5      // m/s — the speed the ride tell saturates at (below MAXV; #8520: 8.5 → 11.5 — the gauge must saturate above the new cruise band (~10) and below MAXV 14, or the ride stops reading its own speed)
 export const rideJuice = (speed) => Math.max(0, Math.min(1, speed / RIDE_FAST))
 export const FOV_RIDE = 9          // degrees the lens opens at full juice (the frame breathes)
 export const RIDE_BACK = 1.6       // m the dolly backs off at full juice

@@ -232,7 +232,11 @@ export function groundWear(x, z, y) {
 }
 
 // ── Grindable lines ──────────────────────────────────────────────────────
-export const RAILS = [
+// The plaza's steel — indices 0..10 ride untouched under every rail the
+// city appended after it (#8761: the latch world is the whole city; the
+// composition `RAILS = plaza + districts` lives after the district arrays,
+// below).
+const PLAZA_RAILS = [
     { id: 'deckedge', ax: -8, ay: DECK_Y + 0.7, az: -29.5, bx: 20, by: DECK_Y + 0.7, bz: -29.5, kind: 'coping' },
     { id: 'dropin', ax: 11, ay: DECK_Y + 0.72, az: -29, bx: 11, by: 0.72, bz: -17.5, kind: 'rail' },
     { id: 'plaza', ax: -14, ay: 0.72, az: -6, bx: -4, by: 0.72, bz: 2, kind: 'rail' },
@@ -243,8 +247,9 @@ export const RAILS = [
     // replay logs and waiting lines keeps pointing at the same rail. The
     // `spot` flag marks the two rails the SPOT LINE sentence gates on.
     // Heights are set by the latch law, not by aesthetics: tryLatch catches
-    // near the ollie's apex (vy ≤ 0.6, |dy| ≤ 0.42), so a rail sits ~0.4 m
-    // below the apex a moderate roll throws — the plaza rail's own geometry.
+    // near the ollie's apex (vy ≤ 0.6, |dy| ≤ 0.52 — #8648 A widened from
+    // 0.42 so the faster momentum pop lands inside the window), so a rail
+    // sits below the apex a roll throws — the plaza rail's own geometry.
     // `stair` runs diagonally across the pad below the stairs (the plaza
     // entry, mirrored); `ledge` grinds the stair-top lip 0.65 above the deck
     // (flagged `lip` — it catches a rider rolling the ledge deck, #3941 slice 28).
@@ -419,11 +424,13 @@ export const KICKER2 = { x0: 66, x1: 78, z0: -7, z1: -3.5, h: 1.0 }
 // corridor. The district's edge (104) is the seam; the corridor itself
 // (TRAM_X 109.5, #8320's line) stays flat apron so the fifth sheet's
 // furniture keeps its seating — every feature lives east of x = 116. The
-// quarry is terrain, not steel: PARK2_RAILS ships dormant by pin (#7816 —
-// "the wiring rides with slices 1–2") and the quarry follows the same law.
-// Its identity is the pit and the light (QUARRY_LOOK), and the card that
-// rides it commutes west to the plaza's steel for the crown — the stage-6
-// pattern, honestly repeated.
+// quarry was terrain, not steel, until #8761 wired the city's steel:
+// PARK2_RAILS shipped dormant by pin (#7816 — "the wiring rides with
+// slices 1–2") and the quarry followed the same law; now PARK3_RAILS rides
+// the benches' ledge line and the pit rim's lip (the house law, 0.7 m over
+// their ground). Its identity is still the pit and the light (QUARRY_LOOK),
+// and the card that rides it still commutes west for the crown — the
+// stage-6 pattern, honestly repeated, now with steel of its own.
 export const PARK3 = {
     key: 'the-quarry',
     name: 'THE QUARRY',
@@ -466,6 +473,26 @@ export const SHELF3 = { x0: 112, x1: 117.4, h: 0.85, z0: 8, z1: 32 }
 // floor stays the pit's deepest point. A rider commits off the lip and the
 // 6 m channel funnels them down its grade into the bowl.
 export const CHUTE3 = { x0: 138, floor: -4.6, cut: 0.9, hw: 3, fade: 0.7 }
+
+// #8761 (squad slice — rails and grinding, lane d) — THE QUARRY'S STEEL: the
+// benches' own ledge line and the pit rim's lip, to the house law (#7816:
+// every rail sits the house's 0.7 m over the ground it caps). The benches are
+// cut in BOTH terraces (#8476's `Math.abs(z)` bench) — each rail rides its
+// flat top at x 114.7 (1.3 m inside the west fade, 2.7 m west of the crisp
+// east lip that pops the rider toward the rim), 0.85 + 0.7 = 1.55, over
+// z 11..29 / -29..-11 (the bench's flat band; the z fades at 8..10.5 /
+// 29.5..32 stay bare). `lip: true` — the roll-on ramp's rider catches the
+// steel from the top (the plaza ledge's own mount law: 0.7 ≤ GRIND_DY +
+// LIP_DOWN). No deck flag: cut rock takes the standard pipe's toll. The pit
+// rim is the waist crest — x 118, the bowl's b2 = 1 line, flat 0 apron under
+// it: the flow line's own steel. A low kicker launch dips into the window
+// and is caught; a speed carrier flies over it exactly as the terrain always
+// did; the stall reads it through lipNear's own reach.
+export const PARK3_RAILS = [
+    { id: 'shelf-north', ax: 114.7, ay: 1.55, az: 11, bx: 114.7, by: 1.55, bz: 29, kind: 'rail', lip: true },
+    { id: 'shelf-south', ax: 114.7, ay: 1.55, az: -29, bx: 114.7, by: 1.55, bz: -11, kind: 'rail', lip: true },
+    { id: 'pit-rim', ax: 118, ay: 0.7, az: -5, bx: 118, by: 0.7, bz: 5, kind: 'coping' },
+]
 
 /** The East District's surface height at (x, z). Same laws as parkHeight,
  *  a different park: pure, deterministic, every feature blends to its
@@ -600,11 +627,13 @@ export function park3ShadeAt(x, z) {
 // edge: a lawn where the other three parks pour concrete, a sunken garden
 // whose rim IS the flow line, a rounded berm the seat's roll crests, a
 // kicker that launches over the garden's west lip, and a poured granite
-// esplanade step along the south edge. Like the quarry it is terrain, not
-// steel: no rail id rides into RAILS (the #7816 dormancy law stands), and
-// the card that rides it commutes west to the plaza's steel for the crown —
-// the stage-6/#7770 pattern, honestly repeated. The kit and the people
-// (ambience.js COMMONS_KIT/COMMONS_WALKERS) carry the rest.
+// esplanade step along the south edge. Like the quarry its steel was filed
+// later (#8761 wired the city's rails): PARK4_RAILS now rides the
+// esplanade's ledge line and the garden rim's lip — the house law, 0.7 m
+// over their ground — and the card that rides it still commutes west for
+// the crown: the stage-6/#7770 pattern, honestly repeated, with stone of
+// its own. The kit and the people (ambience.js COMMONS_KIT/COMMONS_WALKERS)
+// carry the rest.
 export const PARK4 = {
     key: 'the-commons',
     name: 'THE COMMONS',
@@ -637,6 +666,48 @@ export const KICKER4 = { x0: 163, x1: 168.8, z0: 4, z1: 12, h: 1.15 }
 // face (the 0.25 m drop the esplanade answers with). A ledge line, a pop
 // lip and a manual rail-free edge — the commons' own stone.
 export const LEDGE4 = { x0: 154, x1: 194, z0: 40, z1: 42.5, h: 0.9 }
+
+// #8761 (squad slice — rails and grinding, lane d) — THE COMMONS'S STEEL:
+// the esplanade's own ledge line and the garden rim's lip, to the house law.
+// The esplanade: poured granite, flat 0.9 top (x 156..192 inside the band
+// fades, z 41.2 on the flat between the graded north face and the crisp
+// south drop) — the rail rides 0.9 + 0.7 = 1.6: 36 m of ledge, the
+// district's signature line. `lip + deck` like the plaza's ledge: the rider
+// rolling the esplanade top catches it (0.7 ≤ GRIND_DY + LIP_DOWN), and the
+// granite takes the deck steel's toll (the plaza ledge's own precedent). The
+// garden rim is the west lip at the waist — x 169, the ellipse's b2 = 1 line
+// at z 8, near-flat across the kicker's z 4..12 lane, lawn 0 under it: the
+// flow line's steel. The low launch is caught, the speed carrier flies over
+// as the terrain always did, the stall reads it. The berm stays bare — a
+// rounded crown takes no straight steel honestly.
+export const PARK4_RAILS = [
+    { id: 'esplanade', ax: 156, ay: 1.6, az: 41.2, bx: 192, by: 1.6, bz: 41.2, kind: 'rail', lip: true, deck: true },
+    { id: 'garden-rim', ax: 169, ay: 0.7, az: 5, bx: 169, by: 0.7, bz: 11, kind: 'coping' },
+]
+
+// #8761 — TWO MORE DISTRICTS' STEEL IS LIVE: the latch world grows the
+// quarry's benches and the commons' stone. One array, append-only — the
+// plaza's rails keep indices 0..10 (stair 6, ledge 7, link 8, rim 9 and bar
+// 10 ride under every rail appended after them, #7816's own law), then the
+// quarry's three and the commons' two. groundHeightAt already dispatches per
+// district, art.js draws one mesh per entry, and every steel lookup (steelOf,
+// the sparks, the seat names) reads this same array — so the wiring IS the
+// composition, and a district's steel lives the moment the latch loops it.
+// The districts are disjoint ground (plaza west of 56, east 56..104, quarry
+// 104..152, commons 152..196): no plaza line's latch order can move, and no
+// recorded route ever crossed steel that did not exist on its path.
+//
+// THE EAST'S DESCENT LINE AND DOCK PAIR STAY DORMANT (#7816's law stands) —
+// the wiring was built and measured here, and it came back red on the camera
+// law: LINE A/B are end-to-end descent chains (1 m gaps), and the chase cam
+// behind a rider on bowl-rim passes 0.37 m from bank-spur's descending tube —
+// inside the shipped 0.45 m keep-off (CAM_RAIL_R), with 18 clamp push-outs
+// where the hitch-cam law allows 2 (grindcamcheck, measured; ALL GREEN with
+// the East dormant). Steel the camera cannot ride safely is furniture with a
+// latch — the wiring rides with the camera follow-up (#8793), priced as one
+// decision. PARK2_RAILS stays its OWN export, byte-untouched, ready to
+// compose the moment the cam keeps off.
+export const RAILS = [...PLAZA_RAILS, ...PARK3_RAILS, ...PARK4_RAILS]
 
 /** The Commons' surface height at (x, z). Same laws as park3Height, a
  *  different park: the garden's shallow bowl, the berm's rounded crown, the
@@ -1106,26 +1177,27 @@ export const DROPIN_CREST = { x: 5.5, z: -29.5 }
 // rot; physics re-audits them every run. sim.js never mentions yaw, so the
 // witness 20896/t1044 and searched 36530/t2672 pins stay byte-identical.
 export const SADDLE_YAWS = [
-    // THE DRAIN — S@t69 · K@t252 (slice 80: paint slid down the lip row; #7800
-    // momentum re-timed the bank and the saddle heading with it — 0.0104) ·
-    // A@t322 · T@t890 · E@t1045. #8322 re-ground: the stall-speed feed (ROLL
-    // 0.015→0.012, PUSH_GAIN 1.3→1.5) moved the T/FLOOR bank heading
-    // 1.319383 → 1.280046 (0.0393 rad — the U-turn spend is caught a step
-    // later on the faster line); every other entry held to ≤ 0.0002.
-    // Re-derived by scripts/gcsaddle.mjs (the laws' own witness drive),
-    // WORDS66 re-audits it every run.
-    [-0.068140, 0.010194, 0.049360, 1.280046, 1.554212],
-    // THE TIP — S@t28 · K@t322 · A@t890 · T@t930 · E@t1045. #8322: the A/FLOOR
+    // THE DRAIN — S@t44 · K@t235 · A@t306 · T@t867 · E@t1023 (slice 80 slid K
+    // half a metre down the lip row; #7800 momentum re-timed the bank; #8322
+    // moved T/FLOOR 1.319383 → 1.280046 — the U-turn spend is caught a step
+    // later on the faster line). #8520 FOLD re-ground: ROLL 0.012 + the hill
+    // relief band moved every bank tick again (S 69→44, K 252→235, A 322→306,
+    // T 890→867, E 1045→1023) and the headings with them — A drifts the most
+    // (0.119 rad: the bank fires 16 ticks earlier, mid U-turn spend), FLOOR
+    // 0.038, the rest ≤ 0.002. Re-derived by scripts/gcsaddle.mjs (the laws'
+    // own witness drive), WORDS66 re-audits it every run.
+    [-0.069619, 0.008715, -0.069619, 1.317733, 1.552733],
+    // THE TIP — S@t14 · K@t303 · A@t867 · T@t915 · E@t1023. #8322: the A/FLOOR
     // heading fell to meet the T/RAIL one (1.319383/1.280216 → 1.280046 both —
-    // the faster line spends the U-turn before the rail bank); the rest held.
-    [-0.030428, 0.049360, 1.280046, 1.280046, 1.554212],
-    // THE FOOT — S@t97 · K@t252 · A@t322 · T@t890 · E@t1045 (the drain's own
-    // committed crossings, re-hung under a word that opens at the foot —
-    // #4583 B). #8322: the K/LIP crossing now measures the same flat heading
-    // as the drain's (−0.028803 → 0.010194 — both K banks land on the lip
-    // row's flat at t252 under the faster feed), so the row equals the
-    // drain's exactly.
-    [-0.068140, 0.010194, 0.049360, 1.280046, 1.554212],
+    // the faster line spends the U-turn before the rail bank). #8520 fold:
+    // under the folded feed they separate again (A 1.317733 / T 1.278567).
+    [-0.030452, 0.047881, 1.317733, 1.278567, 1.552733],
+    // THE FOOT — S@t70 · K@t235 · A@t306 · T@t867 · E@t1023 (the drain's own
+    // committed crossings, re-hung under a foot-open word — #4583 B). #8322:
+    // the K/LIP crossing now measures the same flat heading as the drain's.
+    // #8520 fold: the row still equals the drain's exactly — both K banks land
+    // on the lip row's flat at the folded tick.
+    [-0.069619, 0.008715, -0.069619, 1.317733, 1.552733],
 ]
 // #3941 slice 67 — BEND IT LIKE THE LINE. A frozen yaw is one angle, but the
 // driven line CARVES across the plate: off the witness, the saddle turns 11.2°
@@ -1159,33 +1231,39 @@ export const SADDLE_YAWS = [
 // line spends it before centre) and 6.7° on TIP, whose landing crosses the
 // first two planes ahead of the ±40 window (the rule's own fallback reads
 // them at the late-window heading — observation, not invention).
+// #8520 fold: the merged feed (ROLL 0.012 + the relief band, PUSH 2.0/11.0)
+// re-drove every crossing again — LAND sweeps 13.5° on DRAIN/FOOT and 11.2°
+// on TIP, and TIP's landing now crosses all five planes inside the window
+// (the #8322 front-flat fallback no longer triggers); RAIL keeps its 9.0°
+// sweep; the faces, the lip and the floor stay flat (≤ 0.002), FLOOR's pose
+// moves 0.038 with its bank tick. gcsaddle re-derived, WORDS67 re-audits.
 export const ARC_D = [-0.36, -0.18, 0, 0.18, 0.36]
 export const SADDLE_ARCS = [
     // THE DRAIN — rows S · K · A(LAND) · T(FLOOR) · E(DOOR)
     [
-        [-0.068140, -0.068140, -0.068140, -0.068140, -0.068140],
-        [0.088527, 0.088527, 0.088527, 0.088527, 0.088527],
-        [-0.107306, -0.185640, -0.224806, -0.263973, -0.303140],
-        [1.280046, 1.280046, 1.280046, 1.280046, 1.280046],
-        [1.554212, 1.554212, 1.554212, 1.554212, 1.554212],
+        [-0.069619, -0.069619, -0.069619, -0.069619, -0.069619],
+        [0.087048, 0.087048, 0.087048, 0.087048, 0.087048],
+        [-0.343785, -0.382952, -0.461285, -0.500452, -0.578785],
+        [1.317733, 1.317733, 1.317733, 1.317733, 1.317733],
+        [1.552733, 1.552733, 1.552733, 1.552733, 1.552733],
     ],
     // THE TIP
     [
-        [-0.030428, -0.030428, -0.030428, -0.030428, -0.030428],
-        [0.088527, 0.088527, 0.049360, 0.010194, -0.028973],
-        [1.280046, 1.280046, 1.280046, 1.280046, 1.280046],
-        [1.358379, 1.397546, 1.436712, 1.475879, 1.515046],
-        [1.554212, 1.554212, 1.554212, 1.554212, 1.554212],
+        [-0.030452, -0.030452, -0.030452, -0.030452, -0.030452],
+        [-0.069619, -0.108785, -0.187119, -0.226285, -0.265452],
+        [1.317733, 1.317733, 1.317733, 1.317733, 1.317733],
+        [1.356900, 1.396067, 1.435233, 1.474400, 1.513567],
+        [1.552733, 1.552733, 1.552733, 1.552733, 1.552733],
     ],
     // THE FOOT — rows S · K(LIP) · A(LAND) · T(FLOOR) · E(DOOR): the drain's
     // crossings under a foot-open word (#4583 B), so rows 1–3 are the DRAIN's
     // measured rows at the same ticks the line already pays them
     [
-        [-0.068140, -0.068140, -0.068140, -0.068140, -0.068140],
-        [0.088527, 0.088527, 0.088527, 0.088527, 0.088527],
-        [-0.107306, -0.185640, -0.224806, -0.263973, -0.303140],
-        [1.280046, 1.280046, 1.280046, 1.280046, 1.280046],
-        [1.554212, 1.554212, 1.554212, 1.554212, 1.554212],
+        [-0.069619, -0.069619, -0.069619, -0.069619, -0.069619],
+        [0.087048, 0.087048, 0.087048, 0.087048, 0.087048],
+        [-0.343785, -0.382952, -0.461285, -0.500452, -0.578785],
+        [1.317733, 1.317733, 1.317733, 1.317733, 1.317733],
+        [1.552733, 1.552733, 1.552733, 1.552733, 1.552733],
     ],
 ]
 export const deckWordsAt = (seed) => {

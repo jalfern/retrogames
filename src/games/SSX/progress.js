@@ -59,3 +59,48 @@ export function saveUnlocks(ids) {
         }
     } catch { /* the session keeps them; the disk does not */ }
 }
+
+// #7294 scout: the freeride memory book. The practice ride's whole purpose is
+// to beat yourself, and until now every run died at the line — the sheet
+// named the tricks and the time, and nothing kept them. The book is one entry
+// (the best ride's score, with its tricks and time as the certificate), in the
+// same guarded-localStorage shape as the unlock ladder: a missing or corrupted
+// book is simply no best yet — the ladder of memory never bricks and never
+// invents a record.
+export const FREERIDE_BEST_KEY = 'ssx.freeride.v1'
+
+// The law, pure: a ride takes the book only by banked MORE points (a tie keeps
+// the incumbent — the first ride to the number holds it); a zero-point ride
+// never writes. `best` is null on a fresh device.
+export function beatBest(best, ride) {
+    if (!ride || !(ride.score > 0)) return best ?? null
+    if (!best || ride.score > best.score) {
+        return { score: ride.score, tricks: ride.tricks | 0, t: ride.t | 0 }
+    }
+    return best
+}
+
+export function loadFreerideBest() {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            const raw = localStorage.getItem(FREERIDE_BEST_KEY)
+            if (raw) {
+                const b = JSON.parse(raw)
+                if (b && Number.isInteger(b.score) && b.score > 0 &&
+                    Number.isInteger(b.tricks) && b.tricks >= 0 &&
+                    Number.isInteger(b.t) && b.t >= 0) {
+                    return { score: b.score, tricks: b.tricks, t: b.t }
+                }
+            }
+        }
+    } catch { /* private mode, a stale book — no best yet */ }
+    return null
+}
+
+export function saveFreerideBest(best) {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(FREERIDE_BEST_KEY, JSON.stringify(best))
+        }
+    } catch { /* the session keeps it; the disk does not */ }
+}
