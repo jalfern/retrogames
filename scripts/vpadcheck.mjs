@@ -204,15 +204,15 @@ const ssxPadDecl = {
         { label: 'BST', code: 'ShiftLeft' },
         { label: '□ GRAB', code: 'KeyX', pad: 2 },
         { label: '△ INVERT', code: 'KeyV', pad: 3 },
-        { label: 'L1 FLIP', code: 'KeyZ', pad: 4 },
-        { label: 'R1 FLIP', code: 'KeyC', pad: 5 },
+        { label: 'L1 B-FLIP', code: 'KeyZ', pad: 4 },
+        { label: 'R1 F-FLIP', code: 'KeyC', pad: 5 },
     ],
 }
 ok(validPad(ssxPadDecl) === true, 'validPad: pad with indexed extra buttons accepted')
 const ssxExtras = extraButtonsOf(ssxPadDecl)
 ok(ssxExtras.length === 4 && ssxExtras.every((e) => e.button >= 2), '#828 SSX declares exactly 4 extra pad buttons (square/triangle/L1/R1), none on reserved 0/1')
 ok(setEq(gamepadToCodes(padWith([2, 3, 4, 5]), { secondAction: 'ShiftLeft', extraButtons: ssxExtras }).codes, ['KeyX', 'KeyV', 'KeyZ', 'KeyC']),
-    '#828 square->KeyX grab, triangle->KeyV invert, L1->KeyZ front flip, R1->KeyC back flip')
+    '#828 square->KeyX grab, triangle->KeyV invert, L1->KeyZ back flip, R1->KeyC front flip (sim ledger: flip=1 +, flip=2 −/#8928)')
 ok(setEq(gamepadToCodes(padWith([2]), { secondAction: 'ShiftLeft', extraButtons: ssxExtras }).codes, ['KeyX']),
     '#828 extras ride beside secondAction without hijacking A/B (square alone = KeyX)')
 ok(extraButtonsOf({ layout: 'dpad', buttons: [{ label: 'B', code: 'KeyX' }], analog: false }).length === 0, 'extraButtonsOf: legacy declarations without pad indices stay empty')
