@@ -787,6 +787,31 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **OPEN — the life gauge the cabinet wore is absent: one hit costs a life where
+  the arcade gave five** (scout #7294, slot d): the Taito operating manual puts
+  the strength graph at the bottom of the screen and the cabinet's meter held
+  five units of health per dragon — a thug's punch took a slice, and only an
+  empty meter cost a life (two to start, an extra at 30,000). Ours replaced the
+  meter with instant death — "one hit from an enemy costs a life — arcade
+  lethal" — so one graze ends a run the cabinet would let you walk out of five
+  times over. A player who knows the original feels it in the first wave: the
+  street is survivable there; here it is not. The instant-death attacks only
+  carry meaning on top of a meter (Willy's magazine, a dynamite stick in the
+  face) — with lethal-on-one-hit they are the only hits that existed.
+- **OPEN — the cabinet's stage clock is absent**: every mission ran on a time
+  limit and the clock reaching zero cost a life (the gameplay law every source
+  repeats; the manual's screen map carries the counter). Ours has no timer
+  anywhere — a player may stand still forever and never pay. The ticking clock
+  over the street is a rule a player would notice missing.
+- **OPEN — no extra life at the cabinet's thresholds**: 30,000 points bought an
+  extra life and every 60,000 after (manual and StrategyWiki agree). Ours:
+  fixed three-life banks per seat — a long run never earns the reward the
+  cabinet paid, and the score ceiling has no payoff.
+- **OPEN — the dragons are immune to their own powder**: the cabinet's dynamite
+  blast took health from anyone caught in it, the thrower included; ours hurts
+  men only (the README's own law, "the dragons know where their own powder
+  lands"). Heaving powder at your own feet is free here and costly there — a
+  missing rule, not a mercy.
 - **CLOSED by #8862 — the touch strip taught a stick the glass never draws**
   (scout #7294, slot e phone legs): the first-timer strip on a touch device read
   `STICK WALKS  JUMP  KICK  PUNCH` while the pad on the glass was the D-PAD
