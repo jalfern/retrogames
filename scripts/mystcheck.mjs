@@ -2047,7 +2047,9 @@ console.log('MYST — the ship floats (#838 item 12: hull on its swell, deck on 
   ok(/gs\.node === 'stoneDeck' && !gs\.ride/.test(srcJX), 'the quarterdeck — and only it — puts the player on the hull')
   ok(/camera\.position\.y = NODES\.stoneDeck\.pos\[1\] \+ fr\.heave/.test(srcJX), 'the quarterdeck lifts with its ship')
   ok(/camera\.rotation\.z = fr\.roll \* SHIP_ROCK\.camGain/.test(srcJX), 'the horizon sways with the deck\u2019s heel, the way the original clip rocks')
-  ok(/else if \(camera\.rotation\.z !== 0\) \{\s*\n\s*camera\.rotation\.z = 0/.test(srcJX), 'step off the deck and the horizon stands still again')
+  // #9028 — the undo follows the flag, not a read-back of rotation.z: a pitched
+  // node's synced euler carries z=pi, and zeroing it rolls the view 180°.
+  ok(/shipRocked = true[\s\S]*?else if \(shipRocked\) \{[\s\S]*?camera\.rotation\.z = 0\s*\n\s*shipRocked = false/.test(srcJX), 'step off the deck and the horizon stands still again')
 
   // — one clock: the Spectator pane rocks the ship by the SAME law (bob is
   //   the hull's heave in pane pixels; the heel is roll × the pane's gain).

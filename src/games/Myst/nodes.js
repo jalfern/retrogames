@@ -263,6 +263,11 @@ export const NODES = {
   },
   mechCar: {
     pos: [0, 1.7, -6.4], yaw: 0, sky: 'mechanical', amb: 'gears',
+    // #9028 — the caption promises the deck grate over the drop, but the grate
+    // is a 1.5-radius disk directly underfoot: at the flat euler aim it projects
+    // entirely below the frame. -0.55 rad (~31.5deg) puts its near edge in the
+    // lower third while the cage controls stay framed (viewcheck proves both).
+    pitch: -0.55,
     caption: 'Inside the bronze cage — the deck grates over the drop',
     expect: ['mechCageGrate'],
     spots: [

@@ -1762,8 +1762,11 @@ const BUILDERS = {
     valve.rotation.x = 1.3; valve.userData.spin = 0.15; valve.userData.noPick = true
   },
   mechCar(g) {
-    const grate = mesh(new THREE.CircleGeometry(1.5, 14), mat(TX.iron, { metalness: 0.5, roughness: 0.4 }), 0, 0.02, -6.4, g)
-    grate.rotation.x = -Math.PI / 2; grate.userData.spot = 'cageOut'; grate.userData.landmark = 'mechCageGrate'
+    // #9028 — a thin cylinder, not a CircleGeometry disk: the view probe's env
+    // class skips CircleGeometry (sky/water/star disks), which hid the grate
+    // from the view grid entirely; a solid plate with thickness reads as floor.
+    const grate = mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.06, 14), mat(TX.iron, { metalness: 0.5, roughness: 0.4 }), 0, 0, -6.4, g)
+    grate.userData.spot = 'cageOut'; grate.userData.landmark = 'mechCageGrate'
     // the cage around the player: thin bars, all round, open at the gantry side
     for (let k = 0; k < 14; k++) {
       const a = k * (Math.PI * 2 / 14)

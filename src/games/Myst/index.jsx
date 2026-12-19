@@ -160,6 +160,10 @@ const MystGame = () => {
     let attractIx = 0, attractT = 0, hudStamp = -1
     let lastSaved = null, lastSaveWt = -9 // #7193 — the throttled expedition write
     let lookYaw = 0
+    let shipRocked = false // #9028 — did the quarterdeck heel write rotation.z? Reading
+    // rotation.z back as "is the camera rolled" misfires on pitched nodes: their
+    // synced euler carries z=π, and zeroing it rolls the view 180° about its own
+    // forward axis (same fwd, up flipped). The flag is the honest state.
 
     const gotoNode = (id) => {
       const i = NODE_IX[id]
@@ -174,6 +178,12 @@ const MystGame = () => {
       const n = NODES[gs.node]
       const yaw = Math.PI + THREE.MathUtils.degToRad(n.yaw + gs.turn * 90 + lookYaw)
       camera.rotation.set(0.02, yaw, 0)
+      // #9028 — per-node vertical aim. rotateX is applied AFTER the euler set,
+      // and at every yaw a positive rotateX tilts the view UP, so a node that
+      // stands on something worth looking at (mechCar: the grate underfoot)
+      // carries a negative pitch here. The view probe mirrors this.
+      if (n.pitch) camera.rotateX(n.pitch)
+      shipRocked = false // #9028 — aim owns the orientation; the heel's undo must not fire after it
     }
     gotoNode(gs.node); aim()
 
@@ -639,8 +649,13 @@ const MystGame = () => {
           camera.position.y = NODES.stoneDeck.pos[1] + fr.heave
           camera.rotation.z = fr.roll * SHIP_ROCK.camGain
           placeSun()
-        } else if (camera.rotation.z !== 0) {
+          shipRocked = true // #9028 — the heel is on; remember to take it off
+        } else if (shipRocked) {
+          // #9028 — only undo the heel the rock itself wrote. A pitched node's
+          // synced euler carries z=π; writing z=0 there rolls the view 180°
+          // about its own forward axis (the cage-ride flip).
           camera.rotation.z = 0
+          shipRocked = false
         }
         if (screenRef.current === 'play' && !gs.panelOpen && !gs.bookOpen && !gs.ride) ambience(NODES[gs.node].amb, SIM_MS / 1000, gs.node)
         // #7200 item 2 — the Age's own bed rides the sim clock (the loop owns
@@ -714,7 +729,7 @@ const MystGame = () => {
         codes: () => ({ seed: gs.seed, ...gs.codes }),
         stars: () => { const out = []; root.traverse((o) => { if (o.userData && o.userData.trueStar != null) out[o.userData.trueStar] = +o.scale.x.toFixed(3) }); return out },
         fresh: (seed) => { gs = freshState(seed); storeSeed(gs.seed); storeExpedition(gs); lastSaved = gs; syncStars(); gotoNode('dock'); aim(); sing = null; singRingRef.current = -1; setSingRing(-1); return gs.seed },
-        goto: (id) => { gs.node = id; gs.turn = 0; gs.link = null; gs.linkT = 0; gotoNode(id); aim(); hudStamp = -1; return gs.node },
+        goto: (id) => { gs.node = id; gs.turn = 0; gs.link = null; gs.linkT = 0; lookYaw = 0; gotoNode(id); aim(); hudStamp = -1; return gs.node }, // #9028 — lookYaw=0: a real arrival resets the attract drift (doAction), so the hook's pose is the canonical one
         // #8593 — the seam audit's A/B arm: hide every mesh whose plane width
         // matches (96 = chop sheet, 400 = terrain field, 2400 = horizon sea) so
         // a before/after pair attributes a band to its layer, the way #8500's
@@ -912,6 +927,7 @@ const MystGame = () => {
             const camPos = new THREE.Vector3(idx * GAP + n.pos[0], n.pos[1], n.pos[2])
             cam.position.copy(camPos)
             cam.rotation.set(0.02, Math.PI + THREE.MathUtils.degToRad(n.yaw), 0)
+            if (n.pitch) cam.rotateX(n.pitch) // #9028 — mirror the player aim's per-node pitch
             cam.updateMatrixWorld(true)
             // buried: camera point inside a solid volume (room shells are BackSide -> the
             // player is meant to be inside them, so they are excluded from `solid`). Only
@@ -927,6 +943,9 @@ const MystGame = () => {
             }
             // view grid: first hit per cell over ALL meshes (occlusion-aware)
             const cnt = {}
+            const lmCnt = {} // #9028 — view-grid share per landmark (the grate underfoot
+            // straddles the camera plane, so a bbox/NDC box test can never pass; the
+            // honest in-frame reading is the share of frame cells it answers for)
             let dom = null
             let envCells = 0
             let nearEnv = Infinity
@@ -941,6 +960,8 @@ const MystGame = () => {
               // scored a clean 0% dominant surface. Count them: envFrac is the
               // share of cells the room shell / sky / water answers.
               if (isEnv(h.object)) { envCells++; nearEnv = Math.min(nearEnv, h.distance); continue }
+              const lm = h.object.userData.landmark
+              if (lm) lmCnt[lm] = (lmCnt[lm] || 0) + 1
               cnt[h.object.uuid] = (cnt[h.object.uuid] || 0) + 1
               if (dom === null || cnt[h.object.uuid] > cnt[dom]) dom = h.object.uuid
             }
@@ -1094,6 +1115,7 @@ const MystGame = () => {
               dominant: domMesh ? label(domMesh) : null,
               expect,
               landmarkSeen,
+              landmarkFrac: Object.fromEntries(Object.entries(lmCnt).map(([k, v]) => [k, Math.round((v / (COLS * ROWS)) * 100) / 100])),
               dbgFirst,
               starsInFrame,
               lit: { n: litSrc.length, min: minLit === Infinity ? -1 : Math.round(minLit * 1000) / 1000 },
