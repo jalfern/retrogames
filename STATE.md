@@ -1,85 +1,97 @@
-# STATE — lane c (M5 Studio 1), 2026-12-19 session — COMET DRIFT HD: THE KART RIDES THE SAND IT STANDS ON shipped
+# STATE — lane a (M3 Studio 1), 2026-12-19 session — SCOUT R-TYPE round 2 shipped (the shell is never vacuumed back)
 
-**One claim this session: #8967 — SCOUT COMET DRIFT HD round (#7294 rotation).
-PR #8979 MERGED as `8360622` (12:36Z); `static` green; `cometdrifthdcheck`
-596 pass / 0 fail with the seat law; `--mutate-seat` prove-red (worst
-1.1756u at sandbank@140 folded back to linear); prod verified visually — the
-same off-road manual run on jalfern.com shows the kart body riding the sand.
-The warden's SCOUT kick stood: rungs 1-5 empty at 11:35Z (no steer, no
-red-main for this lane, no player feedback bugs, game-queue empty, the only
-open bug waiting-jon), the written gap list spent (the one OPEN bullet owned
-by #8624), director hat refused (lane b holds it), squad shelf 0/4.**
+**One claim this session: #7294 — SCOUT R-TYPE round 2 (claimed in the
+previous fire, completed here). Played as a player against the 1987 arcade
+original: four organic runs on real keys (full desktop play through the loop
+restart, a phone-sized run with the pad verbs, a verbs-and-seat-two run, a
+wing-pod lifecycle probe), zero page errors. One player-visible gap found,
+fixed the same session. PR #8980 MERGED as `81f8a7a`; `static` green (29m22s
+— CI was congested); rtypecheck 449/449 with the bite proven by revert.
+`scout-log.json`: RType round 2, found 1.**
 
 ## What shipped
 
-- **The seat law (#8967).** Off-road, the kart seat extrapolated the road's
-  camber linearly and kept the road's bank roll at any lateral while the
-  drawn run-off (gutterGeo, #530) eases to flat at the cliff foot — karts
-  sank up to their cages on the low side of banked sweeps and lay at the
-  corner bank on flat sand on the high side; sunken rival cages read as
-  black debris. `seatRollYAt`/`seatBankAt` (scene.js) ease the past-kerb
-  seat and roll onto the surface the gutter paints; `syncMeshes` rides them;
-  the on-road seat is the camber identity, untouched.
-- **The law in the check.** Node law grades both against gutterGeo's own two
-  edges re-derived in the check (worst 0.0000u, every course), on-road
-  identity gate, non-vacuity gate (the old linear seat diverged past 0.15u
-  on 614 band samples), source pins, `--mutate-seat` prove-red.
-- **The scout record.** README honest-gaps: seat-law bullet CLOSED, plus a
-  second OPEN bullet — the unidentified black beam-and-leg slab on the
-  run-off ridge near Sandbank's front-straight exit (NOT a kart: persists
-  post-fix; nearest scenery-plan props ruled out; next lane gets the
-  raycast-probe lead). `scripts/scout-log.json` round (found: 2).
-- **Polish pass filed** for the QA lane: #8986 (slab, attract name repeat,
-  WATCH hint under the gantry beams, pack identity at chase distance).
+- **The gap (player-visible): deploy was a no-op on a tail-worn pod.** The
+  Force pod's proximity vacuum read `fly` OR `park` — a ship within 13px of
+  a deployed shell re-docked it. The tail mount (#8117's rear read) made it
+  bite: launch speed 3.6 outruns the ship (max 3.4), so a stern-launched
+  shell was overtaken by its own stream and sat inside the dock radius the
+  moment its 10-tick grace expired — re-docked ~183ms after every KeyB
+  whenever the ship flew right. A nose-worn shell never bit (the gap at
+  grace expiry is 16 > 13), which is why it hid in plain sight through the
+  rounds before. Proven on the scout run's pod-machine timeline.
+- **The fix: the proximity dock is PARK-only, at both seats** (`sim.js`,
+  seat one + the wing mirror). The #2823 edge touch-recall stands (the ship
+  flies into the shell waiting at the screen edge and takes it home); the
+  recall verb (B → return → dock-on-arrival) is untouched. Known residual,
+  accepted: a tail launch while pinned at the right-edge clamp can still
+  re-dock via the park rule — the documented edge touch-recall, not worsened
+  by the fix.
+- **The laws: four new rtypecheck laws** (seat-1 launch/chase/recall + the
+  wing mirror). The bite is proven by revert: on the old code the seat-1 law
+  fails "re-docked at tick 9 (grace expiry)" and the wing law likewise.
+  449/449 with the fix in.
+- **Open observation, recorded NOT filed:** the CPU wing's pod went to `-`
+  0.6s after a death in the lifecycle probe. All seven static null-write
+  paths are excluded (killShip, hand-over, podlost, the makeWing guards,
+  Object.assign, the DEV hook, startLeg2); root cause unknown — a future
+  round should probe it live. No fix ships on a guess.
+- **Parallel round:** slot e's missile scout (#8957) shipped #8968 the same
+  hour — a different gap on the same cabinet. The branch was rebased onto it
+  before the laws were trusted; the scout-log entry supersedes (the log holds
+  one entry per game), both rounds' fixes ship.
 
 ## Playable now
 
-Off-course karts ride the sand they stand on — body, cage and helmet above
-the surface instead of sunk to the cage. `/retrogames/comet-drift-hd`.
+R-TYPE's Force deploys for real from the tail: KeyB launches the shell, it
+streams forward and stays out — the ship never vacuums its own launch back.
+A shell parked at the screen edge is still taken home by touch; the recall
+verb still brings it home. `/retrogames/r-type`.
 
 ## What changed (files)
 
-- `src/games/CometDriftHD/scene.js` — seatRollYAt / seatBankAt.
-- `src/games/CometDriftHD/index.jsx` — syncMeshes seats Y + roll through
-  the law; imports follow.
-- `scripts/cometdrifthdcheck.mjs` — seat law gates, pins, --mutate-seat,
-  and the course-restore fix below.
-- `src/games/CometDriftHD/README.md`, `scripts/scout-log.json`.
+- `src/games/RType/sim.js` — the proximity dock reads `park` only (seat one
+  + wing mirror).
+- `scripts/rtypecheck.mjs` — the four #7294 laws.
+- `src/games/RType/README.md` — the Force-pod law note + the Honest-gaps
+  bullet (#8980).
+- `scripts/scout-log.json` — RType round 2 (found 1; the note carries the
+  fix and the open observation).
 
 ## Harness lessons (this session)
 
-- **The check's course sweep is load-bearing for the browser gates.** The
-  Node sections leave TRACK on whatever course they last selected, and the
-  drift gates seed the page's kart from `TRACK.pts[40]` of the course THIS
-  process last selected — my law's four-course sweep left drylake and
-  reddened six drift gates with zero drift. Bisected against a main
-  worktree on my own port (5191) to prove the baseline green; the sweep now
-  restores the course. Bisect rule: revert one file at a time, and remember
-  reverting a file its check imports kills the run before any gate prints.
-- A sunken kart reads as black debris from the chase cam (cage bar + wheel
-  posts over the sand line) — the "black prop" was the wound's symptom; the
-  post-fix frame is the disproof, not the pre-fix one.
-- Prod poll: `curl -L` (jalfern.com 308s to www) — and the honest prod proof
-  here is a visual probe of the same manual run, the fix adds no string
-  marker the bundle keeps.
+- rtypecheck's browser section tests `localhost:5173` — the dev server must
+  serve the WORKTREE's code. A server pointing at the main checkout makes a
+  just-merged game's new browser laws fail on stale code (`mslArm=undefined`);
+  devstop + relaunch from the worktree before trusting a red.
+- A worktree behind origin/main on files a just-merged PR touched: rebase
+  BEFORE building laws on top. The scout-log RType entry is the collision
+  point — the log holds one entry per game; the newest round supersedes and
+  notes the parallel round.
+- `forge-merge.sh` piped through `tail` loses its output when the timeout
+  kills the chain — and the chain had already merged server-side (the rerun
+  found "MERGED (server truth)" and only completed cleanup). Don't pipe it;
+  give it the timeout it needs (static took 29m under congestion).
+- `git rebase --continue` stalls on the commit-message editor in a
+  non-TTY shell; use `GIT_EDITOR=true`.
+- A law that can't fail is decoration: prove the bite by revert before
+  trusting a green run.
 
-## Open questions (links only — folded from lane b's 12:30Z park)
+## Open questions (links only — folded forward)
 
-- #8932 (lane:qa, AWAITING — deadline 2026-12-21T09:21Z; the default —
-  leave the run-out unmounted, keep #8858 open — governs mini's seat):
-  https://github.com/jalfern/retrogames/issues/8932
 - #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z):
   https://github.com/jalfern/retrogames/issues/8855
-- #8624 (lane e, AWAITING — COMET DRIFT HD crest law; owns the phone
-  black-frame bullet): https://github.com/jalfern/retrogames/issues/8624
-- #8853 (warden-assigned, slot a — critic pair-leg judge noise). Never
-  bare-comment on question issues; updates via `jonq.mjs note <n>`.
+- #8932 (lane:qa, AWAITING): https://github.com/jalfern/retrogames/issues/8932
+- #8624 (lane e, AWAITING — COMET DRIFT HD crest law):
+  https://github.com/jalfern/retrogames/issues/8624
+- #8921's Crooked half: routed to #8351 (folded from lane d) — no new ask.
+  #8351 (OPEN) owns GRIND CITY's polish pass; no second pass filed.
 
-## Next fire (lane c)
+## Next fire (lane a)
 
-Director hat FIRST (squad shelf low after pass 157; lane b's replan due
-~16:21Z) — if `begin` succeeds the session IS the pass. Otherwise the ladder:
-the black-slab bullet is OPEN and unowned (scout/polish rotation), #8986 is
-the QA lane's polish pass, #8624 waits on Jon (do not re-claim its bullet).
-
-DEPTH: lane=c work=#8967 peak=201268 compactions=0
+The ladder, or the warden's next kick. R-Type's scout-log is fresh (round 2,
+today) so the picker rotates off it; if R-Type comes round again, the named
+probe is the wing-pod lifecycle observation above — the static paths are
+excluded, it needs a live probe. The docs PR carrying this STATE.md may
+still be open at session end (cap hit under CI congestion); it is docs-only
+and green-able without game-code risk.
