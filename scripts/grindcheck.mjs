@@ -100,7 +100,7 @@
 // trigger). Measured: every plaza card is
 // won by every line with zero stalls; recovery median 4.5 s, none never.
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
@@ -234,6 +234,7 @@ if (MUTI > -1 && !MUT) {
         'decaydead', 'decayflip', 'punishskew', 'stampheal', 'migratekill', 'banknofold', 'stampfrozen', 'habitv1write',
         'staredead', 'stareflip', 'staremeter', 'staredrift', 'dwellblind', 'dwellnoseed', 'dwellnowipe', 'dwelluncapped', 'dwellcapfree',
         'raildead', 'railflip', 'railflat',
+        'transferdrop',
         'lostsilent', 'lostnoisy', 'dwellfade', 'curvecopy', 'resetnoisy', 'doubleflash', 'flashgate',
         'namemix', 'undername', 'overname', 'scopeflat', 'staresilent', 'copyecho', 'renderflat',
         'echolive', 'echodead', 'echotrun', 'echolower', 'echodup', 'echonocap', 'echogate', 'echostale',
@@ -5372,6 +5373,102 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             !stream.tumbled && stream.notch && stream.concourse && stream.latched &&
             stream.successSecs !== null && stream.successSecs < 35,
             `notch=${stream.notch} concourse=${stream.concourse} gate-line=${stream.latched} secs=${stream.successSecs}`)
+    }
+
+    // #8842 — THE TRANSFER: the grind steps rail-to-rail without dropping the
+    // combo (wave 2's first verb, the goal's item 2). The law is the ↓ press at
+    // the bite — the auto-latch's own verb, one button and no new controller: a
+    // second rail inside the transfer window re-latches the grind onto it, the
+    // combo carries (chain, chainPts, lastRail, railLine and the bank clock all
+    // untouched — a transfer is rail→rail with NO air, so it is not a RAIL LINE
+    // link), and the Transfer word banks at land()'s margins like every commit.
+    // A ↓ that MISSES the window bails — the risk is the twin of the reward
+    // (#3233 read = commit). The auto-latch stays forgiving: tryLatch never
+    // transfers. Prove-red: the transferdrop mutant drops the combo at the step
+    // and the carry law reddens.
+    {
+        const idx842 = (id) => RAILS.findIndex((r) => r.id === id)
+        const ledge842 = idx842('ledge'), link842 = idx842('link'), rim842 = idx842('rim'), bar842 = idx842('bar')
+        const head842 = (r) => Math.atan2(r.bz - r.az, r.bx - r.ax)
+        const onRail842 = (ri, t, vt) => {
+            const s = makeGame(7, 'run'); s.phase = 'play'
+            s.grind = { ri, t, travel: 1, vt, bal: 0, drift: 0, name: '50-50', trickle: 0, side: 1 }
+            const p = railAt(RAILS[ri], t)
+            s.x = p.x; s.z = p.z; s.y = p.y + 0.02; s.speed = vt; s.heading = head842(RAILS[ri])
+            s.dPrev = false
+            return s
+        }
+        const DOWN842 = { left: false, right: false, up: false, down: true, a: false, b: false }
+        const NONE842 = { left: false, right: false, up: false, down: false, a: false, b: false }
+
+        // the re-latch + the combo carry + the word's pay + the edge — ONE law
+        const t1 = onRail842(ledge842, 0.9, 4)
+        t1.chain = ['50-50']; t1.chainPts = 90
+        const lr842 = t1.lastRail, rl842 = t1.railLineN
+        t1.events.length = 0
+        step(t1, DOWN842)
+        if (MUT === 'transferdrop') { t1.chain.length = 0; t1.chainPts = 0 }   // prove-red: the combo dropped at the step
+        ok('#8842 the transfer re-latches at the ↓ press and the combo carries — ledge steps onto link, the chain grows the Transfer word (+90 banks into it), lastRail and railLine stand untouched (rail-to-rail with no air is not a RAIL LINE link), no bank fires mid-transfer (the grind branch never reaches the bank clock), the word pays TRANSFER +90, and the press is an EDGE: a held ↓ never re-triggers the step',
+            t1.grind && t1.grind.ri === link842 && t1.chain.includes('Transfer') &&
+            t1.chainPts === 90 + TRICK_PTS.Transfer && t1.lastRail === lr842 && t1.railLineN === rl842 &&
+            t1.events.includes('transfer') && t1.events.some((e) => e.startsWith('trick:Transfer:')) &&
+            !t1.events.some((e) => e.startsWith('bank:')) && /^TRANSFER \+\d+$/.test(t1.msg || ''),
+            `ri=${t1.grind ? t1.grind.ri : 'bail'} chain=${JSON.stringify(t1.chain)} pts=${t1.chainPts} lastRail=${t1.lastRail} railLineN=${t1.railLineN} msg=${t1.msg}`)
+
+        // the miss-bail — an isolated rail has no second steel inside the reach
+        const t2 = onRail842(bar842, 0.5, 4)
+        t2.chain = ['50-50']; t2.chainPts = 90
+        step(t2, DOWN842)
+        ok('#8842 the transfer that MISSES the window bails — the isolated bar has no second steel inside the reach, the ↓ press is a committed miss, and the bail forfeits the unbanked chain (#3233 read = commit: the risk is the twin of the reward)',
+            t2.phase === 'tumble' && t2.grind === null && t2.chainPts === 0,
+            `phase=${t2.phase} grind=${t2.grind ? 'live' : 'null'} pts=${t2.chainPts}`)
+
+        // the control — the verb is inert until asked
+        const t3 = onRail842(ledge842, 0.9, 4)
+        t3.events.length = 0
+        step(t3, NONE842)
+        ok('#8842 the transfer is a deliberate ask — no ↓ during the grind, no transfer (the verb stays inert; the auto-latch never transfers either, so the forgiving catch is untouched)',
+            t3.grind && t3.grind.ri === ledge842 && !t3.events.includes('transfer'),
+            `ri=${t3.grind ? t3.grind.ri : 'null'}`)
+
+        // the window is the exported reach of the sim
+        ok('#8842 the transfer window is the exported reach of the sim — TRANSFER_REACH finite and positive (the authored chains sit 0.4–2.5 m past the rail they leave; the diagonal neighbours stay out of it)',
+            Number.isFinite(TRANSFER_REACH) && TRANSFER_REACH > 0,
+            `TRANSFER_REACH=${TRANSFER_REACH}`)
+
+        // THE TRANSFER STREAM — the verb in front of the critic (the terminal
+        // precedent of #8820): one continuous rail-to-rail line, ledge→link→rim,
+        // stepping on the ↓ press at each window, the combo alive across both
+        // links, no tumble at any tick.
+        const run842 = () => {
+            const s = makeGame(7, 'run'); s.phase = 'play'
+            s.grind = { ri: ledge842, t: 0.05, travel: 1, vt: 5, bal: 0, drift: 0, name: '50-50', trickle: 0, side: 1 }
+            const p0 = railAt(RAILS[ledge842], 0.05)
+            s.x = p0.x; s.z = p0.z; s.y = p0.y + 0.02; s.speed = 5; s.heading = head842(RAILS[ledge842])
+            s.dPrev = false
+            let transfers = 0, tumbled = false, t = 0, lastRi = ledge842, stop = false
+            let pressedLedge = false, pressedLink = false
+            while (t++ < 60 * 25 && !s.done && !stop) {
+                const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+                if (s.phase === 'tumble') { tumbled = true; break }
+                if (s.phase !== 'play') break
+                if (s.grind) {
+                    if (s.grind.ri !== lastRi) { transfers++; lastRi = s.grind.ri }
+                    if (s.grind.bal > 0.08) pad.left = true
+                    if (s.grind.bal < -0.08) pad.right = true
+                    const ri = s.grind.ri
+                    if (ri === ledge842 && s.grind.t > 0.7 && !pressedLedge) { pad.down = true; pressedLedge = true }
+                    else if (ri === link842 && s.grind.t > 0.82 && !pressedLink) { pad.down = true; pressedLink = true }
+                    else if (ri === rim842) { stop = true }
+                }
+                step(s, pad)
+            }
+            return { transfers, tumbled, lastRi, reachedRim: lastRi === rim842 }
+        }
+        const line842 = run842()
+        ok('#8842 the transfer STREAM — the verb rides a rail-to-rail line in front of the critic: the grind steps ledge→link→rim on the ↓ press at each window, two transfers land and the combo stays alive across both links, no tumble at any tick (the terminal precedent of #8820 — one continuous line on the architecture of the steel itself)',
+            line842.transfers === 2 && !line842.tumbled && line842.reachedRim,
+            `transfers=${line842.transfers} tumbled=${line842.tumbled} lastRi=${line842.lastRi} rim=${line842.reachedRim}`)
     }
 
     // #8727 — THE COMMONS's field law: the park keeps its bounds, the features
@@ -19640,14 +19737,14 @@ const WORDS62 = {
 
     // S1 — source & site: the SAME table pays at both balance sites; the flat-era
     // lines are gone; nothing else about the meters moved.
-    ok('#3941 slice 146 source and site — THE METER READS THE GROUND TOO: sim.js spends the slice-145 table at BOTH balance sites — grind `s.grind.bal += ((s.grind.grab ? s.grind.drift * 0.55 : s.grind.drift) * lipPay(s.y) + steer * 1.5) * dt` and stall `st.bal += (st.drift * lipPay(s.y) + steer * 1.6) * dt`, each EXACTLY once — while the flat-era forms (`(s.grind.drift) + steer * 1.5) * dt` after the bare ternary, `(st.drift + steer * 1.6) * dt`) are gone. One table, four spends (money ×2, meters ×2): the lipPay export line still occurs once (no parallel constant), and `lipPay(s.y)` occurs EXACTLY 10 times (slice-149 re-anchor) — money twice, its two bytes twice, the two balance meters, the grindRisk wire, the slice-147 bail-clock read, and the slice-149 tells twice — the table now spends ten. Honest by construction: the seeds are untouched ((rnd(s) − 0.5) × 0.5 grind ×1, × 0.9 stall ×1 — the multiplier rides AFTER the seed), the bail thresholds stand (`> 1` grind, `> STALL_BAIL` stall with STALL_BAIL 1.15), the steer authorities are the only 1.5/1.6 on the meters, the grab damp is still the 0.55 inside the ternary, the vt/toll line is byte-exact, and RUN_V stays 12 (nothing about the state shape grew)',
+    ok('#3941 slice 146 source and site — THE METER READS THE GROUND TOO: sim.js spends the slice-145 table at BOTH balance sites — grind `s.grind.bal += ((s.grind.grab ? s.grind.drift * 0.55 : s.grind.drift) * lipPay(s.y) + steer * 1.5) * dt` and stall `st.bal += (st.drift * lipPay(s.y) + steer * 1.6) * dt`, each EXACTLY once — while the flat-era forms (`(s.grind.drift) + steer * 1.5) * dt` after the bare ternary, `(st.drift + steer * 1.6) * dt`) are gone. One table, four spends (money ×2, meters ×2): the lipPay export line still occurs once (no parallel constant), and `lipPay(s.y)` occurs EXACTLY 10 times (slice-149 re-anchor) — money twice, its two bytes twice, the two balance meters, the grindRisk wire, the slice-147 bail-clock read, and the slice-149 tells twice — the table now spends ten. Honest by construction: the seeds are untouched ((rnd(s) − 0.5) × 0.5 grind ×2 (#8842: the tryLatch bite + the transfer re-latch), × 0.9 stall ×1 — the multiplier rides AFTER the seed), the bail thresholds stand (`> 1` grind, `> STALL_BAIL` stall with STALL_BAIL 1.15), the steer authorities are the only 1.5/1.6 on the meters, the grab damp is still the 0.55 inside the ternary, the vt/toll line is byte-exact, and RUN_V stays 12 (nothing about the state shape grew)',
         (simSrc146.match(/s\.grind\.bal \+= \(\(s\.grind\.grab \? s\.grind\.drift \* 0\.55 : s\.grind\.drift\) \* lipPay\(s\.y\) \+ steer \* 1\.5\) \* dt/g) || []).length === 1
         && (simSrc146.match(/st\.bal \+= \(st\.drift \* lipPay\(s\.y\) \+ steer \* 1\.6\) \* dt/g) || []).length === 1
         && !/drift\) \+ steer \* 1\.5\) \* dt/.test(simSrc146)
         && !/\(st\.drift \+ steer \* 1\.6\)/.test(simSrc146)
         && (simSrc146.match(/export const lipPay = /g) || []).length === 1
         && (simSrc146.match(/lipPay\(s\.y\)/g) || []).length === 10   // #3941 slice 149 re-anchor: 8 + the two tell meters (grind and stall warn in the same money) — ten spends now (money ×2, its two bytes ×2, the balance meters ×2, the grindRisk wire, the bail clock, the tells ×2)
-        && (simSrc146.match(/drift: \(rnd\(s\) - 0\.5\) \* 0\.5/g) || []).length === 1
+        && (simSrc146.match(/drift: \(rnd\(s\) - 0\.5\) \* 0\.5/g) || []).length === 2   // #8842 re-anchor: THE TRANSFER's re-latch seeds its own grind drift — tryLatch's bite + the transfer's re-latch, both × 0.5 with the steel's wobble riding after (the × 0.9 stall seed and every other count stand)
         && (simSrc146.match(/drift: \(rnd\(s\) - 0\.5\) \* 0\.9/g) || []).length === 1
         && /Math\.abs\(s\.grind\.bal\) > 1/.test(simSrc146) && /Math\.abs\(st\.bal\) > STALL_BAIL/.test(simSrc146)
         && /const STALL_BAIL = 1\.15/.test(simSrc146)
@@ -20212,12 +20309,12 @@ const WORDS62 = {
         return { wire, det, prem: Math.round((S149.lipPay(p.y) - 1) * 100) }
     }
 
-    ok('#3941 slice 149 source and site — THE STEEL TELLS YOU FIRST: sim.js exports TELL_WARN = 40 once; the live meter is written at EXACTLY the two steel balance sites — grind `' + TELL_G + '` and stall `' + TELL_S + '`, each once, each IMMEDIATELY before its bail test (the last live read is the crash read); the zero discipline stands at SEVEN sites (`s.tell = 0` — kit save, tumble recovery, ollie-out, rail end, stall pop, grind attach, stall attach), the kit-save zero rides right after `s.fallCut = 0` in the save branch (the kit absorbs the warning with the slam AND the bill); bail() commits `ev(s, `tell:${s.tell || 0}`)` once, ordered after `fall:` and `cut:`; state grows additive `tell: 0,` once; stateOf grows ONE additive `riskTell: (s.grind || s.stall) ? (s.tell || 0) : 0,` — alive-only. The cabinet goes loud at the tell: import of TELL_WARN, flare `if ((vst.riskTell || 0) >= TELL_WARN) emit(` once inside the grind spray block, groan crossing `>= TELL_WARN && tellArmed` once and re-arm `<= TELL_WARN / 2` once. The rig leans it: art.js imports lipPay from sim (one table, ten spends stands from slice 146), grind lean `' + LEAN_G + '` once, stall\u2019s shipped base scaled `* 0.22 * (1 + 0.12 * Math.max(0, lipPay(s.y) - 1))` once, and the carve guard now exempts the rail (`|| s.grind || s.phase === \'tumble\'`) so the lean owns rotation.z while a line stands on steel. RUN_V stays 12 (additive, old packs read undefined \u2192 0)',
+    ok('#3941 slice 149 source and site — THE STEEL TELLS YOU FIRST: sim.js exports TELL_WARN = 40 once; the live meter is written at EXACTLY the two steel balance sites — grind `' + TELL_G + '` and stall `' + TELL_S + '`, each once, each IMMEDIATELY before its bail test (the last live read is the crash read); the zero discipline stands at EIGHT sites (`s.tell = 0` — kit save, tumble recovery, ollie-out, rail end, stall pop, grind attach, stall attach, and the #8842 transfer re-latch), the kit-save zero rides right after `s.fallCut = 0` in the save branch (the kit absorbs the warning with the slam AND the bill); bail() commits `ev(s, `tell:${s.tell || 0}`)` once, ordered after `fall:` and `cut:`; state grows additive `tell: 0,` once; stateOf grows ONE additive `riskTell: (s.grind || s.stall) ? (s.tell || 0) : 0,` — alive-only. The cabinet goes loud at the tell: import of TELL_WARN, flare `if ((vst.riskTell || 0) >= TELL_WARN) emit(` once inside the grind spray block, groan crossing `>= TELL_WARN && tellArmed` once and re-arm `<= TELL_WARN / 2` once. The rig leans it: art.js imports lipPay from sim (one table, ten spends stands from slice 146), grind lean `' + LEAN_G + '` once, stall\u2019s shipped base scaled `* 0.22 * (1 + 0.12 * Math.max(0, lipPay(s.y) - 1))` once, and the carve guard now exempts the rail (`|| s.grind || s.phase === \'tumble\'`) so the lean owns rotation.z while a line stands on steel. RUN_V stays 12 (additive, old packs read undefined \u2192 0)',
         simSrc149 === simRaw149
             && (simRaw149.match(/export const TELL_WARN = 40/g) || []).length === 1
             && (simRaw149.match(new RegExp(TELL_G.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 1
             && (simRaw149.match(new RegExp(TELL_S.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 1
-            && (simRaw149.match(/s\.tell = 0/g) || []).length === 7
+            && (simRaw149.match(/s\.tell = 0/g) || []).length === 8   // #8842 re-anchor: THE TRANSFER's re-latch is the eighth zero site — fresh steel starts its meter silent, exactly as tryLatch's grind attach does
             && /s\.fallCut = 0[^\n]*\n\s*s\.tell = 0/.test(simRaw149)
             && (simRaw149.match(/ev\(s, `tell:\$\{s\.tell \|\| 0\}`\)/g) || []).length === 1
             && simRaw149.indexOf('ev(s, `cut:${cut}`)') < simRaw149.indexOf('ev(s, `tell:${s.tell || 0}`)')
