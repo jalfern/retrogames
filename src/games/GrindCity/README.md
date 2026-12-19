@@ -16114,3 +16114,37 @@ base, in the kit's own language.
   sheet: before is the bare face from the court at chase distance; after wears
   the crate/barrel line and the sodium pools at its foot. eslint clean on the
   touched files; the scoped lint gates and the build green.
+
+## #8351 gap 3 — the east clusters' near field wears single crates and barrels in the gaps
+
+The fifth frozen clip (environment-and-people at chase distance) scored the
+east run of the quay — the five work clusters at x 81..101 — as bare slab
+between their anchors: the west pair reads fine, but on both strips the near
+field between the clusters is a color (the 2026-12-19 survey: the slab bare
+between x 88 and 96, and again past 97). Gap 1 (#8975, d29e648) gave the
+water edge its light, gap 2 (#9019, 6e4c5ff) gave the wall its base; this
+gives the east run its near field, in the kit's own language.
+
+- **THE DRESSING.** `QUAY_EAST_FILL` (ambience.js, pure data — explicit
+  anchors, one hash, zero randomness, Node-safe; the sim never imports it):
+  eleven single crates and barrels seated in the gaps on both quay strips —
+  seven north (x 82.0..100.0), four south (x 88.8..101.0) — the CANAL_KIT's
+  own woods and barrel hues, the #8320 slice-2 kit language. art.js seats
+  them on `parkHeight` through the canal kit's own drawer (the same loop,
+  cast and receive like the rest of the quay furniture). The canal flight
+  keeps its law: x 64..80 carries no dressing.
+- **THE LAW.** grindcheck's #8351 east-fill law: the eleven anchors sit
+  inside the district bounds, in the east run only (x 80.5..101.5 — the west
+  pair reads fine and stays untouched), in the strip bands (north
+  z -5.15..-4.35, south z 0.25..1.05), on the quay strips' own grade (the
+  north band slopes at most ~15 cm toward the trench lip, measured
+  0.949..1.088 across the run; the law pins the grade's 0.2 m ceiling — the
+  renderer seats each prop on `parkHeight`), OFF the canal flight, and IN the
+  gaps — no anchor stacked within 1.1 m of a CANAL_KIT prop or a cluster
+  centre. Prove-red: move one anchor onto the crate at (96.65, 0.87) and the
+  law reddens, then restore.
+- **THE PROOF.** grindcheck ALL GREEN — the east-fill law stands (11 anchors,
+  0 bad), the wall-base and water-edge laws byte-identical. The A/B sheet:
+  before is the bare slab at chase distance on both strips; after wears the
+  crate/barrel line in the clusters' gaps. eslint clean on the touched files;
+  the scoped lint gates and the build green.

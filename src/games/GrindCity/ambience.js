@@ -803,6 +803,39 @@ export const WALL_BASE_KIT = [
     ...WALL_LIGHT_X.map((x, i) => ({ kind: 'light', x, z: -17.1, dir: 1, accent: i === 1 ? 2 : -1 })),
 ]
 
+// ── #8351 gap 3 — THE EAST CLUSTERS' NEAR FIELD: single crates and barrels ────
+// The five east clusters (x 81..101) leave bare-slab gaps between their anchors
+// at chase distance — the west pair reads fine, but the east run's near field
+// is a color: the 2026-12-19 survey measured the slab bare between x 88 and 96
+// and again past 97 on both strips. A working port's quay is never empty
+// between its work clusters, so single crates and barrels seat in the gaps on
+// both quay strips — the CANAL_KIT's own kit language, same woods and barrel
+// hues — at explicit anchors the survey's gaps name, one hash for the
+// turn/scale/hue, zero randomness. The canal flight keeps its law: x 64..80
+// carries no dressing — the district's own gap must fly clean. Pure data:
+// explicit anchors, zero randomness, Node-safe like the rest of this file; the
+// sim never imports it, so nothing here can touch a rule.
+const EAST_FILL_NORTH_X = [82.0, 83.8, 88.6, 93.4, 96.8, 98.6, 100.0]
+const EAST_FILL_SOUTH_X = [88.8, 98.0, 99.5, 101.0]
+export const QUAY_EAST_FILL = [
+    ...EAST_FILL_NORTH_X.map((x, i) => ({
+        kind: ['crate', 'barrel', 'crate'][i % 3],
+        x,
+        z: -4.55 - fr(i, 191) * 0.45,
+        ry: (fr(i, 192) - 0.5) * 0.7,
+        s: 0.9 + fr(i, 193) * 0.25,
+        hue: Math.floor(fr(i, 194) * 3) % 3,
+    })),
+    ...EAST_FILL_SOUTH_X.map((x, i) => ({
+        kind: ['barrel', 'crate', 'crate'][i % 3],
+        x,
+        z: 0.45 + fr(i + 20, 195) * 0.45,
+        ry: (fr(i + 20, 196) - 0.5) * 0.7,
+        s: 0.9 + fr(i + 20, 197) * 0.25,
+        hue: Math.floor(fr(i + 20, 198) * 3) % 3,
+    })),
+]
+
 // ── #8476 item 4 — THE QUARRY KIT: the pit gets objects, not just light ──────
 // The quarry wore one grade and nothing else: the amber pour and the golden-
 // hour fog carried the whole climate, and the apron between the rim and the
