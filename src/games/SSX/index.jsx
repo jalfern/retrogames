@@ -17,12 +17,12 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS, push, rankLabel, ROSTER } from './sim.js'
-import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor } from './progress.js'
+import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, loadVenues, saveVenues, qualifiesVenues, VENUE_LAWS } from './progress.js'
 import { decide } from './planner.js'
 import { RiderPortrait } from './portraits.jsx'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { seatIds, encodeState, decodeState, applyGhost, computeStandings, pruneGhosts } from './net.js'
-import { slopePos, terrainY, DS, HEATS, rotationName, expressAt, sceneryPlan, gladeDefs } from './course.js'
+import { slopePos, terrainY, DS, HEATS, rotationName, expressAt, sceneryPlan, gladeDefs, venueById } from './course.js'
 import { padState } from '../../utils/padState'
 import WatchButton, { AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, WATCH_HELP, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
@@ -73,12 +73,41 @@ const SSXGame = () => {
         audioController.playTone(twoPRef.current ? 660 : 440, 0.06, 'square', 0.05)
     }, [])
     toggle2PRef.current = toggle2P
+    // #9023: the pending mode's secret venue — one spine per mode (course.js
+    // owns the pairing, progress.js the laws), null for race. Pure reads of
+    // refs + module constants, so the effect's closure never goes stale.
+    const venueForMode = useCallback((mode) => {
+        const m = mode || pendingModeRef.current
+        const law = VENUE_LAWS.find((l) => venueById(l.venue)?.mode === m)
+        return law ? venueById(law.venue) : null
+    }, [])
+    // #9023: the venue row's toggle — up for ON, down for OFF, in the select's
+    // own blip language (the 2P chip's). A locked venue refuses with the
+    // card's blip instead: the row names the gate, the toggle will not cheat it.
+    const toggleVenue = useCallback(() => {
+        const v = venueForMode()
+        if (!v) return
+        if (!venuesRef.current.includes(v.id)) { refuseRef.current?.(); return }
+        venueOnRef.current = !venueOnRef.current
+        setVenueOn(venueOnRef.current)
+        audioController.playTone(venueOnRef.current ? 660 : 440, 0.06, 'square', 0.05)
+    }, [venueForMode])
+    const toggleVenueRef = useRef(null)
+    toggleVenueRef.current = toggleVenue
     // #8002 item 4 stage 2 — the unlock ladder's owned set: the starters on
     // a fresh device, earned riders persisting across sessions (progress.js).
     const [unlocked, setUnlocked] = useState(loadUnlocks)
     // #9002 scout: the career book — rank + medal tally the select card wears.
     const [career, setCareer] = useState(loadCareer)
     const unlockedRef = useRef(unlocked)
+    // #9023: the secret venues — the owned set persists like the rider ladder
+    // (progress.js), and venueOn is the select's toggle that rides the pending
+    // mode's venue instead of the rotation. One venue per mode, so the toggle
+    // is a boolean; a mode switch drops it (the row re-reads the new mode).
+    const [venues, setVenues] = useState(loadVenues)
+    const venuesRef = useRef(venues)
+    const [venueOn, setVenueOn] = useState(false)
+    const venueOnRef = useRef(false)
     const refuseRef = useRef(null) // the locked-card refusal blip (assigned in the effect)
     const pendingModeRef = useRef('race')
     const startPlayRef = useRef(null)
@@ -981,6 +1010,20 @@ const SSXGame = () => {
                     saveUnlocks(next)
                     audioController.playSweep(392, 784, 0.3, 'square', 0.06)
                 }
+                // #9023: the venue law books beside the rider ladder — a
+                // cleared house opens PIPE DREAM, a banked freeride opens
+                // UNTRACKED. Pure law (progress.js qualifiesVenues), the owned
+                // set filtered so a repeat ride earns nothing twice, and the
+                // sheet names what opened like the earned-rider banner.
+                const freshVenues = qualifiesVenues({ mode: g.mode, end: g.end })
+                    .filter((id) => !venuesRef.current.includes(id))
+                if (freshVenues.length) {
+                    const nextV = [...venuesRef.current, ...freshVenues]
+                    venuesRef.current = nextV
+                    setVenues(nextV)
+                    saveVenues(nextV)
+                    audioController.playSweep(392, 784, 0.3, 'square', 0.06)
+                }
                 // #7294 scout: the freeride memory book — the practice ride's
                 // best is the one number a practice ride should keep. The law
                 // is pure (progress.js beatBest); a beat is named on the sheet.
@@ -1010,6 +1053,10 @@ const SSXGame = () => {
                     place: heatsRow && heatsRow.length ? Math.min(...heatsRow) : p.place,
                     score: p.score, online: net.racing,
                     earned: fresh.map((i) => ROSTER[i].name),
+                    // #9023: the venue book — what this ride opened, and the
+                    // venue the ride itself wore (null on a rotation ride).
+                    earnedVenues: freshVenues.map((id) => venueById(id).name),
+                    venue: g.venue ? venueById(g.venue).name : null,
                     // #7294 scout: the ride clock and the mountain's best —
                     // the practice sheet's own memory (freeride only).
                     rideT: p.finishT, best: rideBest, newBest: rideNewBest,
@@ -1548,7 +1595,18 @@ const SSXGame = () => {
             }
             // #911: the ribbon names the tour the seed rotated to, not just
             // the mountain, so the backcountry side is out in the open.
-            if (h.heat) h.heat.textContent = g.mode === 'showoff' ? `TARGET ${CFG.showoffTarget}` : g.mode === 'freeride' ? `FREERIDE · ${rotationName(g.seed)} · ${g.course.name}` : g.mode === 'warmup' ? `WARMUP · ${rotationName(g.seed)} · ${g.course.name}` : `HEAT ${g.heat + 1}/3 · ${rotationName(g.seed)} · ${g.course.name}`
+            // #9023: a secret venue ride names its own mountain — the rotation
+            // line would lie about the spine under the rider's feet (the venue
+            // is past the rotation's end; rotationName(g.seed) is not it).
+            if (h.heat) {
+                const rot = `${rotationName(g.seed)} · ${g.course.name}`
+                h.heat.textContent = g.venue
+                    ? g.mode === 'showoff' ? `TARGET ${CFG.showoffTarget} · ${g.course.name}` : `FREERIDE · ${g.course.name}`
+                    : g.mode === 'showoff' ? `TARGET ${CFG.showoffTarget}`
+                    : g.mode === 'freeride' ? `FREERIDE · ${rot}`
+                    : g.mode === 'warmup' ? `WARMUP · ${rot}`
+                    : `HEAT ${g.heat + 1}/3 · ${rot}`
+            }
             if (h.clock) h.clock.textContent = g.mode === 'showoff' ? String(Math.max(0, Math.ceil(g.showoffLeft))) : fmtTime(g.heatT / 60)
             if (h.pop) {
                 h.pop.textContent = pop
@@ -1610,7 +1668,7 @@ const SSXGame = () => {
             if (h.coachText) h.coachText.textContent = coachText
         }
 
-        const startPlay = (mode) => {
+        const startPlay = (mode, venue) => {
             // #1473: honor ?seed=N so a filed feedback report's seed replays this exact
             // tour. Offline races run seed 0 (deterministic tour); net races keep the
             // lobby's seed — overriding there would desync the seats.
@@ -1625,7 +1683,9 @@ const SSXGame = () => {
             // #8002 item 4: the picked rider card rides into the game.
             // #9022: the 2P toggle rides as opts (never online — the lobby's
             // seats are the humans there); P2's card is the sim's auto-pick.
-            g = makeGame(mode, pin != null ? pin >>> 0 : 0, riderSelRef.current, { twoP: twoPRef.current && !net.active })
+            // #9023: the earned venue rides as opts too — the sim enforces the
+            // mode law itself, so a stale pick here could never desync a ride.
+            g = makeGame(mode, pin != null ? pin >>> 0 : 0, riderSelRef.current, { twoP: twoPRef.current && !net.active, venue })
             shownHeat = g.heat
             setCourseVisuals()
             keys.clear()
@@ -1659,8 +1719,14 @@ const SSXGame = () => {
         // never starts (Space/Enter and the card tap both route through).
         confirmSelRef.current = () => {
             if (!unlockedRef.current.includes(selIdxRef.current)) { refuse(); return }
+            // #9023: the venue row rides with the pick. The row's own toggle
+            // refuses a locked venue; this is the belt — a selected venue the
+            // book does not own refuses like a locked card, and the ride
+            // never leaves the select with a venue it did not earn.
+            const v = venueOnRef.current ? venueForMode(pendingModeRef.current) : null
+            if (venueOnRef.current && (!v || !venuesRef.current.includes(v.id))) { refuse(); return }
             riderSelRef.current = selIdxRef.current
-            startPlay(pendingModeRef.current)
+            startPlay(pendingModeRef.current, v ? v.id : null)
         }
         // #8164 item 3: the DEV unlock lever — QA reaches every seat in
         // seconds without earning the gate legitimately or stubbing
@@ -1723,6 +1789,7 @@ const SSXGame = () => {
                 // onto the hill. Digit2/3 still choose the mode; the pick
                 // happens on the select screen.
                 pendingModeRef.current = e.code === 'Digit2' ? 'showoff' : e.code === 'Digit3' ? 'freeride' : 'race'
+                venueOnRef.current = false; setVenueOn(false) // #9023: a mode switch re-reads the venue row from off
                 selIdxRef.current = riderSelRef.current
                 setSelIdx(riderSelRef.current)
                 setMode('select')
@@ -1732,6 +1799,9 @@ const SSXGame = () => {
                 if (e.code === 'Escape') { setMode('attract'); return }
                 if (e.code === 'ArrowLeft') { selIdxRef.current = (selIdxRef.current + ROSTER.length - 1) % ROSTER.length; setSelIdx(selIdxRef.current); return }
                 if (e.code === 'ArrowRight') { selIdxRef.current = (selIdxRef.current + 1) % ROSTER.length; setSelIdx(selIdxRef.current); return }
+                // #9023: ↑/↓ ride the venue row — the pending mode's secret
+                // spine, ON/OFF. Race has no row, so the keys do nothing there.
+                if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { toggleVenueRef.current?.(); return }
                 // #9022: T flips the couch 2P toggle — the keyboard path to the
                 // same chip the mouse clicks (fine-pointer screens only).
                 if (e.code === 'KeyT') { toggle2PRef.current?.(); return }
@@ -1764,6 +1834,7 @@ const SSXGame = () => {
                 if (net.active) { if (net.role === 'host') netHostStart(); return }
                 // #8002 item 4: tap-to-start opens the character select.
                 pendingModeRef.current = 'race'
+                venueOnRef.current = false; setVenueOn(false) // #9023: race has no venue row — the toggle drops
                 selIdxRef.current = riderSelRef.current
                 setSelIdx(riderSelRef.current)
                 setMode('select')
@@ -1805,6 +1876,19 @@ const SSXGame = () => {
                 refuseSfx: () => refuseLog.length,
                 unlockAll: () => unlockLever(true),
                 relock: () => unlockLever(false),
+                // #9023: the venue book + the DEV venue levers — the browser
+                // leg proves the row, the persistence and the venue ride
+                // without grinding a 90-second showoff (the earn laws
+                // themselves are proven in ssxcheck, where they belong).
+                venues: () => [...venuesRef.current],
+                unlockVenues: () => {
+                    const ids = VENUE_LAWS.map((l) => l.venue).filter((v) => venueById(v))
+                    venuesRef.current = ids
+                    setVenues(ids)
+                    saveVenues(ids)
+                    return `DEV lever: ${ids.length} secret venues ride`
+                },
+                relockVenues: () => { venuesRef.current = []; setVenues([]); saveVenues([]); return 'DEV lever: secret venues locked' },
                 // #7846 round-5: the audio beds' live state — wind + carve loop
                 // voices, for proving the bed starts with the run and stops with
                 // pause/finish (render-only, the sim never sees this).
@@ -1813,6 +1897,7 @@ const SSXGame = () => {
                     const p = g.riders[0]
                     return {
                         screen: screenRef.current, end: g.end, why: g.why, mode: g.mode, heat: g.heat, tick: g.tick, phase: g.phase,
+                        venue: g.venue, // #9023: which secret spine this ride wears (null = the rotation)
                         p: { s: p.s, x: p.x, y: p.y, v: p.v, air: p.air, spin: p.spin, flip: p.flip, tumble: p.tumble, meter: p.meter, chain: p.chain, score: p.score, tricks: p.tricksLanded, crashes: p.crashes, place: p.place, finished: p.finished, tuck: p.tuck, scrub: p.scrub, manual: p.manual, manualT: p.manualT, boost: p.boost, boostHum: p.boostHum, press: p.press, takeSpin: p.takeSpin, stomp: p.stomp, stompPow: p.stompPow, bobble: p.bobble, grabKind: p.grab, grab: p.grabKind, grabName: p.grab ? GRAB_NAMES[p.grabKind] : null, invert: p.invert, lastTrick: p.lastTrick, liveTrick: trickPreview(p), carves: p.carves.length },
                         standings: [...g.standings], hash: stateHash(g),
                     }
@@ -2103,6 +2188,9 @@ const SSXGame = () => {
                     // DoubleDragon's GIVE buttons.
                     { label: 'UNLOCK ALL', run: () => unlockLever(true) },
                     { label: 'RELOCK', run: () => unlockLever(false) },
+                    // #9023: the venue levers beside the rider ones.
+                    { label: 'UNLOCK VENUES', run: () => window.__ssxTest.unlockVenues() },
+                    { label: 'RELOCK VENUES', run: () => window.__ssxTest.relockVenues() },
                     { label: 'FULL METER', run: () => { g.riders[0].meter = 100; return 'OVER armed — next takeoff doubles' } },
                     { label: 'BAIL ME', run: () => { g.riders[0].tumble = 60; return 'tumbling' } },
                     { label: 'TO FINISH', run: () => { g.riders[0].s = g.course.finish * DS - 60; return 'near the line' } },
@@ -2146,7 +2234,7 @@ const SSXGame = () => {
             renderer.dispose()
             canvas.remove()
         }
-    }, [setMode])
+    }, [setMode, venueForMode])
 
     const handleResume = useCallback(() => { setPaused(false); pausedRef.current = false }, [])
     const play = screen === 'play'
@@ -2449,6 +2537,26 @@ const SSXGame = () => {
                     {!unlocked.includes(selIdx) && (
                         <div className="text-[10px] tracking-[0.2em] text-yellow-300" style={{ textShadow: '1px 1px 0 #000' }}>LOCKED — EARN: {ROSTER[selIdx].earn}</div>
                     )}
+                    {/* #9023: the secret venue row — the pending mode's earned
+                        spine, in the select's own tile language. Locked it wears
+                        ??? and the gate it demands (the teaser, the way the
+                        locked cards tease); earned it toggles the ride onto the
+                        venue — ↑↓ on a keyboard, a tap on a phone (the 2P
+                        chip's path). Race has no venue, so the row hides and
+                        the keys idle. */}
+                    {(() => {
+                        const v = venueForMode(pendingModeRef.current)
+                        if (!v) return null
+                        const owned = venues.includes(v.id)
+                        const on = venueOn && owned
+                        return (
+                            <button type="button" data-venue={v.id} data-locked={owned ? undefined : '1'} data-on={on ? '1' : undefined}
+                                onPointerDown={(e) => { e.stopPropagation(); toggleVenueRef.current?.() }}
+                                className={`pointer-events-auto mt-1 rounded border px-3 py-1.5 text-[10px] tracking-[0.25em] transition-colors ${!owned ? 'border-cyan-300/15 bg-black/60 text-cyan-200/40' : on ? 'border-yellow-300 bg-cyan-950/80 text-yellow-200' : 'border-cyan-300/30 bg-black/60 text-cyan-200/80 hover:border-cyan-300/60 hover:text-cyan-50'}`}>
+                                {owned ? `SECRET VENUE · ${v.name} · ${on ? 'ON' : 'OFF'} · ↑↓` : `??? SECRET VENUE · EARN: ${v.earn}`}
+                            </button>
+                        )
+                    })()}
                     {/* #8164 item 1 — the phone leg: the cards cannot fit one
                         390px row, and an accidental wrap made the locked cards
                         taller than their neighbours so the LOCKED — EARN text
@@ -2541,6 +2649,8 @@ const SSXGame = () => {
                         {result.mode === 'showoff' ? ` · vs house ${CFG.showoffTarget} pts`
                             : result.mode !== 'freeride' ? ` · best finish P${result.place}`
                                 : result.best ? ` · mountain best ${result.best.score} pts` : ''}
+                        {/* #9023: the ride's own mountain when it was a venue. */}
+                        {result.venue ? ` · ${result.venue}` : ''}
                     </p>
                     {/* #9022: couch 2P — the sheet speaks BOTH seats. P2's own
                         line mirrors the mode's law: the race ranks the seat
@@ -2591,6 +2701,15 @@ const SSXGame = () => {
                         <div className="mb-3 bg-black/50 border border-yellow-300/70 rounded px-5 py-2 text-center animate-pulse">
                             <div className="text-[9px] tracking-[0.3em] text-yellow-200/80">NEW RIDER{result.earned.length > 1 ? 'S' : ''} EARNED</div>
                             <div className="text-lg font-black text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.earned.join(' · ')} {result.earned.length > 1 ? 'JOIN' : 'JOINS'} THE CIRCUIT</div>
+                        </div>
+                    )}
+                    {/* #9023: the secret venue moment — the mountain that just
+                        opened, named like the earned-rider banner (fuchsia, the
+                        select's own accent for the row that earned it). */}
+                    {result.earnedVenues && result.earnedVenues.length > 0 && (
+                        <div className="mb-3 bg-black/50 border border-fuchsia-300/70 rounded px-5 py-2 text-center animate-pulse">
+                            <div className="text-[9px] tracking-[0.3em] text-fuchsia-200/80">SECRET VENUE{result.earnedVenues.length > 1 ? 'S' : ''} OPENED</div>
+                            <div className="text-lg font-black text-fuchsia-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.earnedVenues.join(' · ')}</div>
                         </div>
                     )}
                     {/* #7588: the tournament table — final standings and each

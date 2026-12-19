@@ -8,9 +8,9 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime, rankLabel, ROSTER, RIDER_COLORS, contactPass } from '../src/games/SSX/sim.js'
-import { qualifies, loadUnlocks, saveUnlocks, LAWS, STARTERS, UNLOCK_KEY, beatBest, loadFreerideBest, saveFreerideBest, FREERIDE_BEST_KEY, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, CAREER_KEY, RANKS, RANK_XP, emptyCareer } from '../src/games/SSX/progress.js'
+import { qualifies, loadUnlocks, saveUnlocks, LAWS, STARTERS, UNLOCK_KEY, beatBest, loadFreerideBest, saveFreerideBest, FREERIDE_BEST_KEY, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, CAREER_KEY, RANKS, RANK_XP, emptyCareer, loadVenues, saveVenues, qualifiesVenues, VENUE_LAWS, VENUE_KEY } from '../src/games/SSX/progress.js'
 import { decide, PACE, SKILL, MISS, missChance } from '../src/games/SSX/planner.js'
-import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs } from '../src/games/SSX/course.js'
+import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs, SECRET_COUNT, ALL_COURSES, venueById, venueCourseIdx } from '../src/games/SSX/course.js'
 import { MUSIC } from '../src/utils/AudioController.js'
 import { computeStandings } from '../src/games/SSX/net.js'
 import * as THREE from 'three'
@@ -2350,6 +2350,119 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok('#9022 rankLabel(g) is the seat-0 string', rankLabel(rg) === 'P3/6')
     ok('#9022 rankLabel(g, 1) reads seat 2', rankLabel(rg, 1) === 'P5/6')
     ok('#9022 solo rankLabel is byte-identical to before', rankLabel(makeGame('race')) === 'P1/6')
+}
+
+// ---- #9023: the secret venues — earned spines that ride past the rotation ----
+{
+    // the shelf: two venues, past the six rotation mountains, one mode each
+    ok('#9023 two secret venues exist past the rotation',
+        SECRET_COUNT === 2 && ALL_COURSES === COURSE_COUNT + 2)
+    const pipe = venueById('pipe'), untracked = venueById('untracked')
+    ok('#9023 each venue demands exactly one mode', pipe.mode === 'showoff' && untracked.mode === 'freeride')
+    ok('#9023 an unknown id is not a venue', venueById('junk') === null && venueCourseIdx('junk') === -1)
+    ok('#9023 the venue slots sit past the rotation',
+        venueCourseIdx('pipe') === COURSE_COUNT && venueCourseIdx('untracked') === COURSE_COUNT + 1)
+
+    // the rotation never sees them: tournament() wraps at COURSE_COUNT
+    ok('#9023 tournament() never returns a secret slot',
+        [0, 1, 2, 3, 7, 99, 12345].every((sd) => tournament(sd).every((i) => i >= 0 && i < COURSE_COUNT)))
+    ok('#9023 buildCourse builds the venues by name, keeping the raw idx',
+        buildCourse(COURSE_COUNT).name === 'PIPE DREAM' && buildCourse(COURSE_COUNT).idx === COURSE_COUNT &&
+        buildCourse(COURSE_COUNT + 1).name === 'UNTRACKED' && buildCourse(COURSE_COUNT + 1).idx === COURSE_COUNT + 1)
+    ok('#9023 the venue spines are mountains like any other',
+        buildCourse(COURSE_COUNT).N > 0 && buildCourse(COURSE_COUNT + 1).N > 0 &&
+        buildCourse(COURSE_COUNT).finish > 0 && buildCourse(COURSE_COUNT + 1).finish > 0)
+
+    // the sim's mode law: a venue rides in the mode it demands; anything
+    // else is ignored and the game is the pre-venue build
+    const pg = makeGame('showoff', 0, 0, { venue: 'pipe' })
+    ok('#9023 showoff + pipe rides PIPE DREAM on its own slot',
+        pg.venue === 'pipe' && pg.course.name === 'PIPE DREAM' && pg.course.idx === COURSE_COUNT)
+    const ug = makeGame('freeride', 0, 0, { venue: 'untracked' })
+    ok('#9023 freeride + untracked rides UNTRACKED on its own slot',
+        ug.venue === 'untracked' && ug.course.name === 'UNTRACKED' && ug.course.idx === COURSE_COUNT + 1)
+    const mg = makeGame('freeride', 0, 0, { venue: 'pipe' })
+    ok('#9023 a mode mismatch is ignored — the rotation ride stands',
+        mg.venue === null && mg.course.name === buildCourse(tournament(0)[0]).name)
+    const jg = makeGame('showoff', 0, 0, { venue: 'junk' })
+    ok('#9023 an unknown venue is ignored — the showoff default stands',
+        jg.venue === null && jg.course.name === buildCourse(2).name)
+    const ng = makeGame('showoff', 0, 0)
+    ok('#9023 no venue is the pre-venue showoff', ng.venue === null && ng.course.name === buildCourse(2).name)
+
+    // hash law: the venue rides the hash; the solo rotation hashes stay put
+    const hPipe = stateHash(makeGame('showoff', 0, 0, { venue: 'pipe' }))
+    const hSo = stateHash(makeGame('showoff', 0, 0))
+    ok('#9023 the venue flag rides the state hash', hPipe !== hSo)
+    const ha = makeGame('showoff', 0, 0, { venue: 'pipe' })
+    const hb = makeGame('showoff', 0, 0, { venue: 'pipe' })
+    let h1 = '', h2 = ''
+    for (let i = 0; i < 600; i++) {
+        step(ha, { steer: 1 }); step(hb, { steer: 1 })
+        if (i % 100 === 0) { h1 += stateHash(ha); h2 += stateHash(hb) }
+    }
+    ok('#9023 venue replay is hash-for-hash identical', h1 === h2 && h1.length > 0)
+
+    // the laws, pure: one showoff win opens PIPE DREAM, one banked freeride
+    // opens UNTRACKED; nothing else opens anything
+    ok('#9023 law: a showoff win opens PIPE DREAM',
+        JSON.stringify(qualifiesVenues({ mode: 'showoff', end: 'win' })) === JSON.stringify(['pipe']))
+    ok('#9023 law: a finished freeride opens UNTRACKED',
+        JSON.stringify(qualifiesVenues({ mode: 'freeride', end: 'done' })) === JSON.stringify(['untracked']))
+    ok('#9023 law: a showoff timeout, a race, a warmup, an empty book open nothing',
+        qualifiesVenues({ mode: 'showoff', end: 'time' }).length === 0 &&
+        qualifiesVenues({ mode: 'race', end: 'win' }).length === 0 &&
+        qualifiesVenues({ mode: 'warmup', end: 'warm' }).length === 0 &&
+        qualifiesVenues({}).length === 0)
+
+    // persistence: both venues locked on a fresh device; the book round-trips
+    // and drops stale ids, the way the rider ladder's does
+    ok('#9023 persist: a fresh device has no venues', JSON.stringify(loadVenues()) === '[]')
+    const stub = {
+        store: {},
+        getItem(k) { return Object.prototype.hasOwnProperty.call(this.store, k) ? this.store[k] : null },
+        setItem(k, v) { this.store[k] = String(v) },
+    }
+    globalThis.localStorage = stub
+    try {
+        saveVenues(['untracked', 'pipe', 'pipe'])
+        ok('#9023 persist: the book round-trips, deduped', stub.store[VENUE_KEY] === JSON.stringify(['untracked', 'pipe']))
+        ok('#9023 persist: the saved book comes back', JSON.stringify(loadVenues()) === JSON.stringify(['untracked', 'pipe']))
+        stub.store[VENUE_KEY] = '["pipe", "junk", 42]'
+        ok('#9023 persist: a stale id drops, the real one stays', JSON.stringify(loadVenues()) === JSON.stringify(['pipe']))
+        stub.store[VENUE_KEY] = '{not json'
+        ok('#9023 persist: a corrupted book falls back to locked', JSON.stringify(loadVenues()) === '[]')
+    } finally {
+        delete globalThis.localStorage
+    }
+
+    // the rides: the autopilot clears the house on PIPE DREAM (and brushes
+    // every crystal on the measured corridors) and banks the freeride on
+    // UNTRACKED — the laws' proof rides, the same autopilot the gates use
+    const ps = makeGame('showoff', 0, 0, { venue: 'pipe' })
+    autopilot(ps)
+    ok('#9023 PIPE DREAM is winnable — the autopilot beats the house',
+        ps.end === 'win' && ps.riders[0].score > CFG.showoffTarget)
+    ok('#9023 the venue showoff brushes its crystals — all four, every ride',
+        ps.course.crystals.length === 4 && ps.course.crystals.every((cy) => cy.spent))
+    const uf = makeGame('freeride', 0, 0, { venue: 'untracked' })
+    autopilot(uf)
+    ok('#9023 UNTRACKED banks the freeride — the line ends the ride',
+        uf.end === 'done' && uf.why.startsWith('FREERIDE DONE') && uf.riders[0].finished)
+    // the book law reads the ride's own result — the wins above open their gates
+    ok('#9023 the PIPE DREAM ride opens its own gate', qualifiesVenues({ mode: ps.mode, end: ps.end }).includes('pipe'))
+    ok('#9023 the UNTRACKED ride opens its own gate', qualifiesVenues({ mode: uf.mode, end: uf.end }).includes('untracked'))
+
+    // 2P rides the venue too — both seats on the same secret mountain
+    const p2 = makeGame('showoff', 0, 0, { twoP: true, venue: 'pipe' })
+    ok('#9023 2P showoff rides the venue', p2.venue === 'pipe' && p2.twoP && p2.course.name === 'PIPE DREAM')
+    const f2 = makeGame('freeride', 0, 0, { twoP: true, venue: 'untracked' })
+    ok('#9023 2P freeride rides the venue', f2.venue === 'untracked' && f2.twoP && f2.course.name === 'UNTRACKED' && f2.riders.length === 2)
+
+    // the race never rides a venue, whatever the book says
+    const rg = makeGame('race', 0, 0, { venue: 'pipe' })
+    ok('#9023 the race ignores every venue — the tournament stands',
+        rg.venue === null && rg.course.name === buildCourse(tournament(0)[0]).name)
 }
 
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)

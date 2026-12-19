@@ -705,6 +705,59 @@ per seat, the last two seats riding, both tier laws at the boundary (one
 point below silver opens nothing new), and the medal-tier alignment
 (#9002 ↔ #9024 — the gates are the medals the house pays).
 
+## Secret venues (#9023)
+
+The original hid two special courses behind play — Pipe Dream (Showoff-only)
+and Untracked (freeride-only). This rebuild hides two too, earned the way the
+rider ladder earns. `course.js` carries the spines in a separate
+`SECRET_SPINES` shelf at the slots PAST the six rotation mountains (indices
+6/7, exported as `ALL_COURSES`); `COURSE_COUNT` stays 6, so `tournament()`
+never deals a venue to the race and the rotation audit stays a six-mountain
+rotation. `buildCourse` takes the secret slots explicitly and keeps the RAW
+idx on the course — the scenery seed and `rollPhase` derive from it, so a
+venue's dressing never collides with a rotation mountain's.
+
+**PIPE DREAM** (night, Showoff) is the halfpipe mountain: four pipe sections
+(`{f, power, w}` — the lift keys on |x| against the wall factor, strongest at
+the walls, fading past the lip) carry the rider up the transitions, five
+kickers and a crevasse gap supply the air, and four crystals sit on MEASURED
+flight corridors. The corridors are not eyeballed: the apexes were read off
+the seed-stable player flight line (seeds 0–4 agree to the metre; only CPU
+misses vary), so every ride brushes all four — the provisional placements
+that sat past the landings and brushed nothing were rewritten against the
+measurement. **UNTRACKED** (dusk, freeride) is the absence of a course: tree
+density 0.62 (denser than TIMBER LINE), nothing built — no pipes, no rails,
+no crystals; two gullies, two chutes, three small kickers, and a freeride
+line that never brushes a hazard it does not have.
+
+The laws are pure and live beside the rider ladder in `progress.js`:
+`qualifiesVenues({mode, end})` — one Showoff WIN opens PIPE DREAM (`BEAT THE
+HOUSE`), one FINISHED freeride opens UNTRACKED (`FINISH A FREERIDE`). A
+showoff timeout, a race, a warmup, an empty book open nothing. The book
+persists per device (`ssx.venues.v1`, guarded; a stale id drops against the
+known venue ids, a corrupted book falls back to locked — all venues start
+locked).
+
+The select wears a venue row for the pending mode: locked it teasers
+`??? SECRET VENUE · EARN: <gate>` (the locked cards' own tease), earned it
+toggles the ride ON/OFF with ↑↓ on a keyboard or a tap on a phone (the 2P
+chip's path); a locked venue refuses with the card's blip. The row hides on
+race — no venue exists there — and a mode switch drops the toggle. `opts.venue`
+rides into `makeGame` and the sim enforces ONLY the mode law: an unknown id
+or a mode mismatch is ignored and the game is byte-identical to the
+pre-venue build (the warmup chain and DebugKit passes no venue). `g.venue`
+records the ride; the HUD names the venue's own mountain on it (`rotationName`
+would lie about the spine under the rider's feet). `stateHash` carries the
+venue conditionally, so every solo rotation hash stays byte-identical. The
+result sheet names what opened (a banner beside the earned-rider one) and the
+venue the ride wore. Showoff's finish loop teleports the rider back to s=60
+without rebuilding, so a venue showoff loops in place like the rotation's.
+`ssxcheck` +30 gates (571/571): the shelf, the mode law, hash determinism,
+all five law cases, the persistence round-trip, and the two proof rides —
+the autopilot beats the house on PIPE DREAM (4/4 crystals) and banks the
+freeride on UNTRACKED. `ssxmountaincheck` audits all eight courses now:
+both spines are mountains by every rule the audit imposes.
+
 ## Honest gaps (filed as the polish pass)
 
 ### Scout (forge slot d, 2026-12-19) — played: attract (live scene, the
@@ -757,10 +810,18 @@ bullets; the top one closed and shipped the same session:
   and the online lobby is untouched (2P never engages when `net.active`).
   ssxcheck +30 gates (541/541): seat 2 rides `inp2` and books in parallel
   columns while every solo pin stays byte-identical. See "Couch 2P" below.
-- **No secret venues.** The original hid two special courses — Pipe Dream
-  (Showoff-only) and Untracked (freeride-only) — behind play. Here all six
-  mountains ride in all three modes and no venue is earned or hidden; the
-  rotation is the whole mountain.
+- **CLOSED (#9023, forge slot a 2026-12-19): the secret venues shipped.** The
+  original hid Pipe Dream (Showoff-only) and Untracked (freeride-only) behind
+  play; this rebuild hides two earned spines past the rotation — PIPE DREAM
+  (night; four halfpipe sections; crystals on measured flight corridors) opens
+  on one Showoff win, UNTRACKED (dusk; dense trees, nothing built) on one
+  finished freeride. The race never sees them (`tournament()` still wraps at
+  six), the select wears a venue row (↑↓ on a keyboard, a tap on a phone, a
+  `???` teaser while locked), and the book persists (`ssx.venues.v1`,
+  guarded). Both spines pass the full mountain audit — `ssxmountaincheck` now
+  covers all eight courses — and both laws are proven by autopilot rides (the
+  house beaten on PIPE DREAM with 4/4 crystals brushed; the UNTRACKED freeride
+  banked). `ssxcheck` +30 gates (571/571). See "Secret Venues" above.
 - **CLOSED (#9024, forge slot e 2026-12-19): the roster was six where the
   cabinet wore eight.** The original's select offered eight riders (four at
   the start, four earned with World Circuit gold); this select earned six
