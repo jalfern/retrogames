@@ -364,7 +364,32 @@ export default function DoubleDragon() {
                 }
                 if (ev === 'taken') takenSeen = true
                 if (ev === 'hit') sparks(4, true, 1)
-                else if (ev === 'hit_hard' || ev === 'ko') sparks(8, true, 0)
+                else if (ev === 'hit_hard' || ev === 'hit_hard_b' || ev === 'ko') {
+                    // #8767 item 5: the heavy blow's own confirmation — a
+                    // one-frame spark burst AT THE CONTACT (the man's chest,
+                    // where the fist/foot landed) under two ticks of hit-stop,
+                    // so the snap reads in the hands. The #8093 mass law keeps
+                    // its deeper four-tick freeze on giants: thud_heavy rides
+                    // the same step and Math.max keeps the longer beat. The
+                    // blue seat's heavy hits get the burst too — hit_hard_b
+                    // never had one (#2833's law). No contact truth (the
+                    // intro's scripted swarm) falls back to the old spray.
+                    if (gs.hitFx) {
+                        const hf = gs.hitFx
+                        part.push({ x: hf.x - 2, y: hf.y - 2, vx: 0, vy: 0, t: 2, c: 4, s: 5 })
+                        for (let i = 0; i < 9; i++) {
+                            const a = (i / 9) * Math.PI * 2 + 0.35
+                            const sp = 2.4 + Math.random() * 1.6
+                            part.push({
+                                x: hf.x, y: hf.y,
+                                vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.5,
+                                t: 3, c: i % 2 ? 4 : 0, s: i % 3 === 0 ? 3 : 2,
+                            })
+                        }
+                        gs.hitFx = null
+                    } else sparks(8, true, 0)
+                    hitstop = Math.max(hitstop, 2)
+                }
                 else if (ev === 'stomp') sparks(6, true, 2)
                 else if (ev === 'rescue') sparks(14, true, 1)
                 // #2819 item 3: the cabinet showers staves outward when a barrel goes
@@ -422,6 +447,7 @@ export default function DoubleDragon() {
                 }
             }
             gs.events.length = 0
+            gs.hitFx = null   // #8767 item 5: contact truth lives one step — an unconsumed point never misfires a later burst
         }
 
         // #2810 item 4: Walnuts Street after dark breathes — a very quiet,

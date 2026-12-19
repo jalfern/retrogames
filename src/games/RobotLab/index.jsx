@@ -191,16 +191,18 @@ function surfaceTexture(kind, size = 256) {
             g.beginPath(); g.moveTo(x, 0); g.lineTo(x + (rnd() - 0.5) * 5, size); g.stroke()
         }
         const collar = (y) => { // machined collar band: shadow line + chamfer light
-            g.fillStyle = 'rgba(52,74,70,0.55)'; g.fillRect(0, y, size, 3)
+            // #8817 gap #2: the old 0.35–0.55 alpha lines washed out at play
+            // distance; darker + more opaque so the plating reads on the link.
+            g.fillStyle = 'rgba(20,36,34,0.85)'; g.fillRect(0, y, size, 3)
             g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(0, y + 3, size, 2)
-            g.fillStyle = 'rgba(52,74,70,0.35)'; g.fillRect(0, y + 5, size, 1)
+            g.fillStyle = 'rgba(20,36,34,0.55)'; g.fillRect(0, y + 5, size, 1)
         }
         collar(10); collar(size - 15)
         const seam = Math.floor(size * 0.52) // mid-span panel seam
-        g.fillStyle = 'rgba(52,74,70,0.4)'; g.fillRect(0, seam, size, 2)
+        g.fillStyle = 'rgba(20,36,34,0.6)'; g.fillRect(0, seam, size, 2)
         g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(0, seam + 2, size, 1)
         for (const bx of [size * 0.22, size * 0.78]) { // bolt heads on the seam
-            g.fillStyle = 'rgba(58,80,76,0.6)'
+            g.fillStyle = 'rgba(26,44,41,0.8)'
             g.beginPath(); g.arc(bx, seam + 1, 5, 0, Math.PI * 2); g.fill()
             g.fillStyle = 'rgba(240,246,244,0.55)'
             g.beginPath(); g.arc(bx - 1.4, seam - 0.4, 1.8, 0, Math.PI * 2); g.fill()
@@ -389,6 +391,18 @@ export default function RobotLab() {
             parent.add(o)
             return o
         }
+        // #8817 gap #2: cylinder helper for the arm's machined detail — collars,
+        // pivots and shafts read as geometry at play distance, where the 3 px
+        // texture collars of the #5972 pass do not.
+        const cyl = (r, h, m, x, y, z, parent = scene, axis = 'y') => {
+            const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 14), m)
+            if (axis === 'x') o.rotation.z = Math.PI / 2
+            if (axis === 'z') o.rotation.x = Math.PI / 2
+            o.position.set(x, y, z)
+            o.castShadow = !LITE
+            parent.add(o)
+            return o
+        }
 
         let sim = createRobotSim(1)
 
@@ -485,6 +499,40 @@ export default function RobotLab() {
         meshes.can.userData.kit = 'can'
         meshes.handle.userData.kit = 'drawer'
         meshes.knob.userData.kit = 'door'
+
+        // #8817 gap #2 — the arm is the game's declared "one thing that gets
+        // real care", but at play distance it read as a plain teal column: the
+        // texture collars are a few px on a 0.30 m link, and the wrist hinge
+        // sits 85 mm above the 40 mm-tall hand body with nothing bridging the
+        // gap. Fix is geometry, not pixels: dark machined collars at every
+        // joint (strong value contrast against the teal at any distance), a
+        // wrist shaft + actuator disc, a yoke with uprights and a cross bolt,
+        // and a dressed base column. Every piece is a child of its link mesh,
+        // so sync()'s put() still drives the whole chain — no sim change.
+        // --- base column: foot flange, head collar, corner bolts, accent strip ---
+        box(0.17, 0.025, 0.17, mat.steel, 0, -0.19, 0, meshes.base)
+        box(0.135, 0.03, 0.135, mat.steel, 0, 0.175, 0, meshes.base)
+        box(0.014, 0.26, 0.008, mat.accent, 0, -0.01, 0.057, meshes.base)
+        for (const [bx, bz] of [[-0.07, -0.07], [0.07, -0.07], [-0.07, 0.07], [0.07, 0.07]]) {
+            cyl(0.009, 0.012, mat.dark, bx, -0.172, bz, meshes.base)
+        }
+        // --- shoulder yoke: uprights + cross bolt (the yaw housing) ---
+        box(0.016, 0.11, 0.086, mat.dark, 0.058, 0.012, 0, meshes.yoke)
+        box(0.016, 0.11, 0.086, mat.dark, -0.058, 0.012, 0, meshes.yoke)
+        cyl(0.013, 0.145, mat.steel, 0, 0.03, 0, meshes.yoke, 'x')
+        cyl(0.02, 0.012, mat.dark, 0.074, 0.03, 0, meshes.yoke, 'x')
+        cyl(0.02, 0.012, mat.dark, -0.074, 0.03, 0, meshes.yoke, 'x')
+        cyl(0.062, 0.024, mat.dark, 0, -0.062, 0, meshes.yoke) // yaw collar onto the column
+        // --- upper link: shoulder + elbow collars (hinge axis = local X) ---
+        cyl(0.044, 0.058, mat.dark, 0, 0.122, 0, meshes.upper, 'x')
+        cyl(0.038, 0.062, mat.dark, 0, -0.122, 0, meshes.upper, 'x')
+        // --- fore link: elbow + wrist collars, mid-span band ---
+        cyl(0.042, 0.054, mat.dark, 0, 0.122, 0, meshes.fore, 'x')
+        cyl(0.034, 0.05, mat.dark, 0, -0.122, 0, meshes.fore, 'x')
+        box(0.062, 0.026, 0.062, mat.dark, 0, 0.012, 0, meshes.fore)
+        // --- hand: wrist shaft bridging hinge-to-body + actuator disc at the hinge ---
+        cyl(0.021, 0.068, mat.steel, 0, 0.054, 0, meshes.hand)
+        cyl(0.03, 0.018, mat.dark, 0, 0.082, 0, meshes.hand, 'x')
 
         // --- stage 4a juice (issue #1570 item 3): contact sparks and dust ----
         // One additive-blended THREE.Points pool — fade happens in the color

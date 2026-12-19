@@ -2086,8 +2086,14 @@ export function step(s, input, dt = 1 / 60) {
     }
     collectPretty(s)   // gems + secret spot (#3246) — optional, win law untouched
 
-    // combo commit: clean riding after the last trick banks it
-    if (s.chain.length > 0) {
+    // combo commit: clean riding after the last trick banks it — and the
+    // clock PAUSES under a manual (#8761 CHAIN CARRY: the line carries while
+    // you ride it; a grounded manual no longer banks the chain out from under
+    // its own trick — the manual's pay lands at its end into the still-live
+    // chain, and the bank waits for the manual's own clean-ride clock, which
+    // its start and end reset anyway). Air ticks never ran this block (the
+    // air branch returns above), so the manual is the only pause.
+    if (s.chain.length > 0 && !s.manual) {
         s.chainClean += dt
         if (s.chainClean > CHAIN_BANK_T) bank(s)
     }

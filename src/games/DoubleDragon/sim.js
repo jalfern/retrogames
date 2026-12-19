@@ -1117,6 +1117,16 @@ function hurtEnemy(gs, e, dmg, knockdown, onDowned, seat, kind) {
     const knee = held && kind === 'knee'
     const jab = seat === 'jimmy' && kind === 'punch' && !knockdown && !held
     gs.events.push(blue(seat, knee ? 'knee' : jab ? 'jab' : knockdown ? 'hit_hard' : 'hit'))
+    // #8767 item 5: the blow's own contact point — the shell's heavy-hit burst
+    // lands where the fist/foot actually landed (the man's chest, a half-step
+    // toward the swing), not wherever the striker stands. Same side-channel law
+    // as gs.fx (#2819) and gs.gripFx (#2857): sim truth in, juice out; drain()
+    // consumes it and clears the trail every step. Deterministic — no roll here.
+    {
+        const swinger = fighters(gs).find((pp) => pp.tag === seat)
+        const toward = (swinger ? Math.sign(e.x - swinger.x) : 0) || -e.face
+        gs.hitFx = { x: e.x - toward * 3, y: e.y - 14 }
+    }
     // #2935 weight-true knockback: the blow imparts velocity by ITS weight,
     // divided by the man's MASS (giants barely rock), away from the striker's
     // x — the direction of the fist, not whatever way the goon faces. The
@@ -2423,7 +2433,7 @@ export function continueRun(gs) {
         p.face = 1
     }
     gs.duelIntro = 0
-    gs.scoreFlash = null; gs.livesFx = null; gs.fx = null; gs.gripFx = null
+    gs.scoreFlash = null; gs.livesFx = null; gs.fx = null; gs.gripFx = null; gs.hitFx = null
     gs.barrels = makeBarrels(gs.stage)
     gs.marian = gs.stage === 4 ? { x: 912, y: 170, freed: false, cuts: 0, cutT: 0, cheer: 0 } : null
     gs.rescueT = 0

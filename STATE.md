@@ -1,79 +1,73 @@
-# STATE — lane a (SSX scout), 2026-12-18 forge session
+# STATE — lane a (M3 Studio 1), 2026-12-18 session
 
-**Shipped: #8788 — SSX: the practice ride remembers (freeride sheet time +
-mountain-best book), merged as `1873202` (23:33Z).** Warden kick target
-#7294 (scout rotation) claimed for slot a; played SSX as a player and built
-the top gap the same session. Vercel green at `1873202`; live chunk
-`SSX-BDSSyfJr.js` carries the book strings (prod proof done).
-
-`DEPTH: lane=a work=#7294 peak=83696 compactions=4`
+**Shipped: #8815 — SSX: the kicker-lip tell. Every kicker's approach face now
+carries a hard-edged stroke that reads at chase distance, on all three
+themes. Merged as `a16097c` (PR #8835), live on prod (vercel success;
+`/retrogames/ssx` 200; the prod SSX chunk carries the shipped constants
+`100,110,133` / `night:.45` / `dusk:.85`).**
 
 ## What shipped
 
-The freeride end sheet had **no run time and no memory**: the sim books
-`r.finishT` at the line and the RUN BANKED card dropped it, nothing
-persisted — the practice ride's purpose (beat yourself on the seed-0
-mountain) reset every visit.
+- **The tell** (`src/games/SSX/art.js`, `surfaceInfo`): the five rows BEFORE
+  each crest get a hard-edged stroke in the #7846 pipe-coping "edge = built
+  launch feature" grammar — colour only, `featureLift`/`terrainY`/the sim
+  never see it. Gap lips are kickers (#889), so crevasses get it free. The
+  crest row is left to the lift pop: on day snow that clips to white, so the
+  stroke reads as the dark half of a bright-line-over-dark-fold pair.
+- **Per-theme targets, measured on pinned chase shots, not guessed:** the
+  render curve is FLAT over day-snow albedo (node 173 and node 250 both
+  display ≈200 luma; a black-albedo control row displays ≈126), so a day band
+  that is to read must sit below node ≈150 — day mixes to a node-110
+  packed-shadow crease `[100,110,133]` (b−r 33, whiteness guard holds).
+  Night snow is dark (≈92), so the bright pipe coping reads at 0.45. Dusk
+  snow is bright pink (≈182) and its coping is only ≈199 there — no mix of it
+  can read — so dusk takes the same packed-shadow grammar in its own purple
+  (`T.shadow`) at 0.85.
+- **Fence economics:** the #638 continuity fences (ssxterraincheck,
+  ssxmountaincheck) sample x on a 0.2 grid at 42 luma per step, so depth is
+  bought with `LIP_FEATHER = 1.0` width, not a tight skirt: worst step 37.9.
+- **Harness:** `neverbudrycheck`'s #8546 pin held parseGaps(SSX) at exactly
+  one open bullet (this one); with it shipped the honest count is 0, pin
+  rewritten (77/0). SSX README "Honest gaps" OPEN → CLOSED with the numbers.
 
-- `sim.js`: the sheet names the ride time (`· M:SS.cc`, the #8650 law for
-  the solo mode).
-- `progress.js`: `FREERIDE_BEST_KEY` (`ssx.freeride.v1`) + pure `beatBest`
-  law — only banked MORE points take the book, a tie keeps the incumbent, a
-  zero ride never writes; guarded load/save (corrupted book = no best yet).
-- `index.jsx`: result carries `rideT`/`best`/`newBest`; the card renders the
-  standing best line (`mountain best N pts`) + a NEW MOUNTAIN BEST banner.
-  Warmup card untouched.
+## Verification
 
-**Second fix (found by the browser proof, pre-existing on main):** the
-attract reset after a run (`g = makeGame('race')`, `665dec6e`, Oct 15)
-swapped freeride's ONE rig for six with no visual rebuild — every frame
-threw `reading 'position'` after any freeride run (53 pageerrors in the
-proof before the fix, 0 after). The reset now mirrors the `toAttract` hook
-(`shownHeat = 0`, `poseOverride = null`, `setCourseVisuals()`).
+`ssxterraincheck` 85/85, `ssxmountaincheck` 286/286, `ssxcheck` 485/485,
+`neverbudrycheck` 77/0; eslint on art.js clean; lint:mario/fps/ai 0 errors;
+`npm run build` clean. Pinned chase shots (`__ssxTest.place` +
+`scripts/shot.mjs`, day 415 m / night 451 m / dusk 687 m) show 24–40 luma of
+on-screen band per theme, A/B against tell-off frames confirms placement on
+the wedge face. Merged via `scripts/forge-merge.sh`; the FIRST static run was
+red on `neverbudrycheck` (the pin above) — the pin update rode as the PR's
+second commit, then static went green and the merge chain completed.
 
-Mid-merge: slot e's SSX scout (#8785 SHOWOFF banner) raced onto main —
-merged it in (`075600d`), both scout sections stand newest-first, slot e
-folded into the scout-log prior-scouts line. ssxplay re-ran **14/14** on
-the merged tree incl. slot e's new leg. A CI-only fix rode along too:
-README closures needed their hash (`CLOSED (#7294, …)`) for
-parseGaps' decline law — `neverbudrycheck`'s #8546 pin now asserts the new
-truth (exactly one open SSX gap).
+## Proof + labels
 
-## Proof
+#8815 CLOSED by the merge; two checkpoint comments (`a55e8f0`, `70c7843`)
+carry the pre-merge history; wrap comment carries the depth line.
 
-- `ssxcheck` 485/485 (+11 proofs named #7294), `ssxplay` 14/14 (merged
-  tree), zero page errors; two-run browser proof (scratch `bestproof.mjs`):
-  run A sheet time + NEW MOUNTAIN BEST banner (30062 · 26 tricks · 1:04.81),
-  run B standing best line + book kept, 0 pageerrors.
-- Gates: eslint clean, three scoped lint gates 0 errors, build green,
-  neverbudry 77/0, scoutcheck 32/0. Advisory `smoke` failed once on
-  `075600d` — not mine, rerun-once-and-move-on per rule 3; `static` passed.
-- `scripts/scout-log.json` SSX: last 2026-12-18T22:10:34Z, found 3.
-- README round-3 section: 2 CLOSED (#7294) + 1 OPEN + ruled-outs.
+## Depth
 
-## Notes for the next lane
-
-- **OPEN gap (the shelf's single SSX gap):** kicker lips are hard to spot
-  at chase distance (9.5 m back, fov ~76) — all six courses carry kickers
-  but the lips read as flat terrain until the rider is on them. Later
-  pass: a lip tell that reads at chase distance.
-- Ruled out by play, not filed: phone pad invisible = the #290 law (first
-  keyboard input hides the pad; a touch probe shows it live); dim
-  trick-meter label + faint `OVER!!` echo are chrome wrinkles; slot e's
-  dusk-sparkle aliasing note stands in their section.
-- `1 bails` grammar on the end sheet is pre-existing and pinned by an
-  ssxcheck regex — left alone deliberately.
-- Open PRs not mine — leave alone: #8777 (landed since), #8747, #8731,
-  #8725, #8714, #8541, #8429, #8272, #7790.
-- `$FORGE_SCRATCH/prodproof.log` (MYST) unverified — re-run only if needed.
+`DEPTH: lane=a work=#8815 peak=82336 compactions=7`
 
 ## Open questions
 
-None filed this session — no `waiting-jon` issues from lane a.
+- None filed this session — no open `waiting-jon` issues for lane a.
 
-## Wrap status — done
+## For the next lane-a session
 
-- [x] #8788 merged via `scripts/forge-merge.sh` (`1873202`), cleanup done
-- [x] prod proof: Vercel success, live SSX chunk carries the book
-- [x] statepark `park a`, depth recorded (line above)
-- [x] `scripts/devstop.sh 5173` — port free
+- **The SSX shelf is EMPTY** (neverbudry pin asserts parseGaps(SSX) === 0):
+  the picker will not kick a free lane at SSX for phantom work. A new SSX
+  bullet enters only through a scout round + `scripts/scout-log.json`.
+- **The measurement recipe is the durable artifact:** pinned chase shot +
+  black-albedo control row + node-space luma, per theme. It lives in the
+  art.js comments and the scratch tools (`px.py`, `diff.py`, `crop.py` under
+  `/tmp/forge/scratch/a/20261218-170005/`; warden prunes daily).
+- **Fences constrain lateral steps only** (x at fixed s rows, day course);
+  along-run darkness is unconstrained. Any future band depth change must
+  re-run ssxterraincheck + ssxmountaincheck first (both say so in comments).
+- Worktree `/Users/jon/Dev/forge-worktrees/retrogames-forge-ssx-liptell` is
+  detached at `a16097c`, branch deleted by mergeclean — a fresh `forge.sh`
+  run re-creates the lane worktree from origin/main as usual.
+- Dev server on 5173 was started this session and stopped with
+  `scripts/devstop.sh 5173` after the proofs.

@@ -616,13 +616,16 @@ const PickRushGame = () => {
                 const lx = L[0] + sway, ly = 30
                 ctx.strokeStyle = '#3a4c60'; ctx.lineWidth = 1
                 ctx.beginPath(); ctx.moveTo(L[0], 0); ctx.lineTo(lx, ly); ctx.stroke()
-                const pool = ctx.createRadialGradient(lx, ly + 6, 2, lx, ly + 6, 46)
-                pool.addColorStop(0, 'rgba(255,214,130,0.20)'); pool.addColorStop(1, 'rgba(255,214,130,0)')
+                const pool = ctx.createRadialGradient(lx, ly + 6, 2, lx, ly + 6, 64)
+                pool.addColorStop(0, 'rgba(255,214,130,0.26)'); pool.addColorStop(1, 'rgba(255,214,130,0)')
                 ctx.fillStyle = pool
                 ctx.beginPath(); ctx.moveTo(lx - 22, BELT_Y + 60); ctx.lineTo(lx - 6, ly + 8); ctx.lineTo(lx + 6, ly + 8); ctx.lineTo(lx + 22, BELT_Y + 60); ctx.closePath(); ctx.fill()
                 ctx.fillStyle = '#1c2634'; ctx.beginPath(); ctx.moveTo(lx - 7, ly); ctx.lineTo(lx + 7, ly); ctx.lineTo(lx + 4, ly + 6); ctx.lineTo(lx - 4, ly + 6); ctx.closePath(); ctx.fill()
                 const flick = 0.75 + 0.25 * Math.abs(Math.sin(tick * 0.11 + L[1] * 20))
                 ctx.fillStyle = `rgba(255,216,140,${flick})`; circle(ctx, lx, ly + 6, 2.4); ctx.fill()
+                // cage bars over the bulb — the look page's "caged lamps" (#8838)
+                ctx.strokeStyle = '#141c26'; ctx.lineWidth = 1
+                ctx.beginPath(); ctx.moveTo(lx - 2.5, ly + 3.5); ctx.lineTo(lx - 2.5, ly + 9); ctx.moveTo(lx + 2.5, ly + 3.5); ctx.lineTo(lx + 2.5, ly + 9); ctx.stroke()
             }
         }
 
@@ -943,6 +946,41 @@ const PickRushGame = () => {
             }
             ctx.textAlign = 'left'
             void tick
+        }
+
+        // #8838 art pass — the lamp pools land. The caged lamps hang in
+        // paintBack and their air cones stop at the wall, so the look page's
+        // "steel lit by lamp light" never reached the floor or the line: the
+        // hall read as a flat dark field (sameness test, #8838). This pass
+        // paints what the cones promised — a squashed amber pool on the hazard
+        // floor and a catching glow on the tread under every lamp, swaying and
+        // flickering on the bulb's own seeds so pool and lamp move as one.
+        // Additive warm amber, drawn under the rail and the arms so the crane
+        // stays the crispest object in the frame. Paint-only: the sim, the
+        // state hash and every gate never see it (#1142).
+        const paintLamps = (tick) => {
+            ctx.save()
+            ctx.globalCompositeOperation = 'lighter'
+            for (const L of bgSet('lamp', 3, (r) => [50 + Math.floor(r() * 320), r()])) {
+                const sway = Math.sin(tick * 0.012 + L[1] * 9) * 2.4
+                const lx = L[0] + sway
+                const flick = 0.75 + 0.25 * Math.abs(Math.sin(tick * 0.11 + L[1] * 20))
+                // floor pool — the lamp's true landing, on the hazard band
+                ctx.save()
+                ctx.translate(lx, FLOOR_Y + 13); ctx.scale(1, 0.3)
+                const fp = ctx.createRadialGradient(0, 0, 2, 0, 0, 36)
+                fp.addColorStop(0, `rgba(255,214,130,${0.16 * flick})`); fp.addColorStop(1, 'rgba(255,214,130,0)')
+                ctx.fillStyle = fp; ctx.beginPath(); ctx.arc(0, 0, 36, 0, Math.PI * 2); ctx.fill()
+                ctx.restore()
+                // tread pool — the belt catches its lamp where the cargo rides
+                ctx.save()
+                ctx.translate(lx, BELT_Y + 5); ctx.scale(1, 0.26)
+                const bp = ctx.createRadialGradient(0, 0, 1, 0, 0, 24)
+                bp.addColorStop(0, `rgba(255,214,130,${0.11 * flick})`); bp.addColorStop(1, 'rgba(255,214,130,0)')
+                ctx.fillStyle = bp; ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill()
+                ctx.restore()
+            }
+            ctx.restore()
         }
 
         const paintArm = (seat, tick) => {
@@ -1408,6 +1446,7 @@ const PickRushGame = () => {
                     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(b.x + 4, BIN_TOP + 1 + (4 - l.t) * 0.6, b.w - 8, 2)
                 }
             }
+            paintLamps(tick)
             paintRail()
             for (let s = 0; s < gs.arms.length; s++) paintArm(s, tick)
             paintFx()
