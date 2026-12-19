@@ -114,6 +114,12 @@ export const CFG = {
     },
     attackersMax: 2,      // crowd law: never three at once
     lives: 3,
+    // #8994 gap 2: the cabinet paid lives by points — the first extra at
+    // 30,000, then every 60,000 (manual and StrategyWiki agree). Our board
+    // is a shared co-op score, so the award lands on every seat still in
+    // the run; `nextExtra` is the next threshold — sim truth, rides the hash.
+    firstExtra: 30000,
+    extraEvery: 60000,
     // #8969 scout: the cabinet's life gauge — five units of health per dragon
     // (the strength graph at the bottom of the screen, per the Taito manual).
     // A melee blow takes one unit, thrown steel two, a grab's beating two;
@@ -656,6 +662,7 @@ export function makeGame(seed = 1, opts = {}) {
         // the tick it landed; Jeff copies what is in it. null = nothing read.
         lastStrike: null,
         score: 0, hi: 0,
+        nextExtra: CFG.firstExtra,   // #8994 gap 2: the points that buy the next life
         cleared: false,
         loop: 0,              // #8399: the laps walked — the feet and the waves read it
         stage: 1,               // 1 Walnuts Street · 2 the building site (#7365) · 3 the factory floor (#7526) · 4 the hideout (#2807 S3)
@@ -868,7 +875,21 @@ function payTakedown(gs, base) {
     gs.chain = mult
     gs.chainT = CFG.chainWindow
     if (mult > 1) gs.events.push('chain')
+    awardExtra(gs)   // #8994 gap 2: a take can cross the life threshold
     return base * mult
+}
+
+// #8994 gap 2: the points buy the life — the arcade's 30,000/60,000 ladder.
+// The board is a shared co-op score, so the award lands on every seat still
+// in the run (a spent seat is out; the second wind and the continue refill
+// its bank anyway). The while loop keeps one huge chain payout from skipping
+// a threshold, and the tracker rides stateHash — the award is sim truth.
+function awardExtra(gs) {
+    while (gs.score >= gs.nextExtra) {
+        for (const p of fighters(gs)) if (!p.out) p.lives += 1
+        gs.events.push('life')
+        gs.nextExtra += CFG.extraEvery
+    }
 }
 
 // a swing/blade met a barrel — hp down, splinter when empty
@@ -1866,6 +1887,7 @@ export function updateFighter(gs, p, pad) {
             p.weapon = q.kind
             gs.score += 100
             gs.scoreFlash = { v: 100, t: 48 }
+            awardExtra(gs)   // #8994 gap 2: the steel's 100 can buy the ladder's next life
             gs.events.push(blue(p.tag, 'pickup'))
         }
     }
@@ -2806,6 +2828,7 @@ export function step(gs, pad = {}, pad2 = {}) {
                 gs.bannerKind = gs.stage === 1 ? 'stage1' : gs.stage === 2 ? 'stage2' : 'stage3'
                 gs.score += 500
                 gs.hi = Math.max(gs.hi, gs.score)
+                awardExtra(gs)   // #8994 gap 2: the clear bonus can buy the ladder's next life
                 gs.events.push('clear')
             }
             // stage 4: the duel is won — the ropes are next (see rescue below)
@@ -2833,6 +2856,7 @@ export function step(gs, pad = {}, pad2 = {}) {
                     gs.score += CFG.rescueBonus
                     gs.hi = Math.max(gs.hi, gs.score)
                     gs.scoreFlash = { v: CFG.rescueBonus, t: 48 }
+                    awardExtra(gs)   // #8994 gap 2: the rescue's 1000 can buy the ladder's next life
                     gs.events.push('rescue')
                 }
             }
@@ -3129,6 +3153,7 @@ export function stateHash(gs) {
     mix(gs.tick)
     mix(gs.score)
     mix(gs.chain); mix(gs.chainT)   // #2882: the chain is sim truth
+    mix(gs.nextExtra)   // #8994 gap 2: the life ladder's next rung is sim truth — two boards at one score differ in what comes next
     mix(gs.mode === 'play' ? 1 : gs.mode === 'clear' ? 2 : 3)
     mix(gs.camX)
     mix(gs.waveIdx)

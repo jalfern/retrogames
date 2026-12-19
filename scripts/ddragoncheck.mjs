@@ -322,6 +322,63 @@ const paintFighter = (state) => ({
         `lives=${gs.billy.lives} mode=${gs.mode}`)
 }
 
+{ // #8994 gap 2: the points buy the life — 30,000 for the first, every 60,000 after
+    const gs = makeGame(3)
+    r.check('#8994 a fresh street opens on the ladder\'s first rung',
+        gs.nextExtra === CFG.firstExtra, `nextExtra=${gs.nextExtra}`)
+    // the law itself: a take that crosses the rung buys a life and rings its voice
+    gs.billy.inv = 400 // the wait is the test's own — no stray blow may shadow the law
+    gs.score = gs.nextExtra - 10
+    const ev = []
+    const before = gs.score
+    gs.enemies.push(mk('williams', gs.billy.x + 14, gs.billy.y, { hp: 1, rest: { id: 8100 + gs.tick } }))
+    for (let i = 0; i < 60 && gs.score === before; i++) { step(gs, { b: i % 3 === 0 }); ev.push(...gs.events); gs.events.length = 0 }
+    r.check('#8994 the take that crosses 30,000 buys a life',
+        gs.billy.lives === CFG.lives + 1 && gs.nextExtra === CFG.firstExtra + CFG.extraEvery,
+        `lives=${gs.billy.lives} nextExtra=${gs.nextExtra}`)
+    r.check('#8994 the ladder rings its own voice — the 1UP cue rides the take',
+        ev.includes('life'), `events=${[...new Set(ev)].join(',')}`)
+    // no second paying on the same rung — the ladder climbs once per crossing
+    const lives2 = gs.billy.lives
+    const ev2 = []
+    const before2 = gs.score
+    gs.enemies.push(mk('williams', gs.billy.x + 14, gs.billy.y, { hp: 1, rest: { id: 8200 + gs.tick } }))
+    for (let i = 0; i < 60 && gs.score === before2; i++) { step(gs, { b: i % 3 === 0 }); ev2.push(...gs.events); gs.events.length = 0 }
+    r.check('#8994 the rung pays once — the next take below 90,000 buys nothing',
+        gs.billy.lives === lives2 && !ev2.includes('life') && gs.nextExtra === CFG.firstExtra + CFG.extraEvery,
+        `lives=${gs.billy.lives} nextExtra=${gs.nextExtra}`)
+    // the catch-up: one huge payout across two rungs buys both — the while loop
+    gs.score = CFG.firstExtra + 2 * CFG.extraEvery - 10   // 149,990 — under the 150,000 rung, over the 90,000 one
+    const lives3 = gs.billy.lives
+    const before3 = gs.score
+    gs.enemies.push(mk('williams', gs.billy.x + 14, gs.billy.y, { hp: 1, rest: { id: 8300 + gs.tick } }))
+    for (let i = 0; i < 60 && gs.score === before3; i++) { step(gs, { b: i % 3 === 0 }); gs.events.length = 0 }
+    r.check('#8994 a payout across two rungs buys both lives — the ladder never skips',
+        gs.billy.lives === lives3 + 2 && gs.nextExtra === CFG.firstExtra + 3 * CFG.extraEvery,
+        `lives=${gs.billy.lives} nextExtra=${gs.nextExtra}`)
+}
+
+{ // #8994 gap 2: the ladder's rung is sim truth — it rides the hash
+    const a = makeGame(9)
+    const b = makeGame(9)
+    b.nextExtra = a.nextExtra + CFG.extraEvery
+    r.check('#8994 the ladder\'s rung rides the hash — two boards at one score differ in what comes next',
+        stateHash(a) !== stateHash(b), `${stateHash(a)} vs ${stateHash(b)}`)
+}
+
+{ // #8994 gap 2: a spent seat pays no life — the second wind and the continue refill it
+    const gs = makeGame(9, { coop: true })
+    gs.jimmy.out = true
+    gs.billy.inv = 400
+    gs.score = gs.nextExtra - 10
+    const before = gs.score
+    gs.enemies.push(mk('williams', gs.billy.x + 14, gs.billy.y, { hp: 1, rest: { id: 8400 + gs.tick } }))
+    for (let i = 0; i < 60 && gs.score === before; i++) { step(gs, { b: i % 3 === 0 }); gs.events.length = 0 }
+    r.check('#8994 the award lands on the standing seat only — the out seat keeps its spent bank',
+        gs.billy.lives === CFG.lives + 1 && gs.jimmy.lives === CFG.lives,
+        `billy=${gs.billy.lives} jimmy=${gs.jimmy.lives}`)
+}
+
 { // #8994 gap 3: seats already paying for a fall eat no powder — hitSeat's
   // own gates hold, and the depth law holds for seats too
     const gs = makeGame(3, { coop: true })

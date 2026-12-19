@@ -835,10 +835,20 @@ of nightly 44762398189).
   play. Pinned by ddragoncheck: the tick rides play alone, zero costs a life
   per standing seat and re-arms the clock, the last life still ends the run,
   the field survives the toll, and a fresh stage opens on a full 99.
-- **OPEN — no extra life at the cabinet's thresholds**: 30,000 points bought an
-  extra life and every 60,000 after (manual and StrategyWiki agree). Ours:
-  fixed three-life banks per seat — a long run never earns the reward the
-  cabinet paid, and the score ceiling has no payoff.
+- **CLOSED by #8994 — the points buy the life back**: 30,000 points bought an
+  extra life and every 60,000 after (manual and StrategyWiki agree). It ships:
+  the board carries a `nextExtra` tracker — first rung 30,000, then every
+  60,000 — and every score path checks it (a take with its chain multiplier,
+  the pickup's 100, the stage clear's 500, the rescue's 1000), so a payout
+  across two rungs buys both lives; the while loop means no chain can skip a
+  rung. Our board is a shared co-op score, so the award lands on every seat
+  still in the run — a spent seat is out and the second wind / continue refill
+  its bank anyway. The ladder rings its own voice (`life` sfx, a rising chirp
+  above the pickup chime) and the rung rides `stateHash` — the award is sim
+  truth, and the DEV strip reads the next 1UP threshold. Pinned by
+  ddragoncheck: the first rung, the crossing take buying the life and the
+  voice, the rung paying once, the two-rung catch-up, the hash bit, and the
+  out seat's spent bank staying spent.
 - **CLOSED by #8994 — the dragons are no longer immune to their own powder**:
   the cabinet's dynamite blast took health from anyone caught in it, the
   thrower included. It ships: the blast rides the same radius law for seats as

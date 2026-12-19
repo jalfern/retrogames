@@ -108,6 +108,10 @@ export default function DoubleDragon() {
             jump: () => audioController.playSweep(180, 420, 0.16, 'square', 0.10),
             land: () => audioController.playNoise(0.04, 0.05),
             pickup: () => { audioController.playTone(660, 0.07, 'square', 0.1); audioController.playTone(880, 0.07, 'square', 0.1, 0.07); audioController.playTone(1320, 0.1, 'square', 0.1, 0.14) },
+            // #8994 gap 2: a rung of the life ladder — the cabinet's 1UP chirp,
+            // three notes rising above the pickup chime so an earned life never
+            // reads as grabbed steel.
+            life: () => { audioController.playTone(880, 0.08, 'square', 0.12); audioController.playTone(1175, 0.08, 'square', 0.12, 0.09); audioController.playTone(1568, 0.16, 'square', 0.12, 0.18) },
             // #2833: the blue seat's voice — every seat-centric sound the sim
             // tags `_b` lands here detuned a few percent, so at an ear Billy
             // stays red and Jimmy stays blue without looking at the screen.
@@ -1013,7 +1017,7 @@ export default function DoubleDragon() {
                 title: 'DOUBLE DRAGON',
                 getState: () => [
                     `x ${gs.billy.x.toFixed(0)}/960  y ${gs.billy.y}  z ${gs.billy.z.toFixed(0)}  cam ${Math.round(gs.camX)}${gs.camLock ? ' LOCK' : ''}  stage ${gs.stage}  wave ${gs.waveIdx}/3${gs.marian ? `  marian ${gs.marian.freed ? 'FREE' : 'tied (' + gs.marian.cuts + '/' + CFG.rescueCuts + ')'}` : ''}`,
-                    `score ${gs.score}  hi ${Math.max(hiscore, gs.hi)}  lives ${gs.billy.lives}  weapon ${gs.billy.weapon || '-'}  inv ${gs.billy.inv}  mode ${gs.mode}`,
+                    `score ${gs.score}  hi ${Math.max(hiscore, gs.hi)}  next 1UP @ ${gs.nextExtra}  lives ${gs.billy.lives}  weapon ${gs.billy.weapon || '-'}  inv ${gs.billy.inv}  mode ${gs.mode}`,
                     gs.jimmy ? `JIMMY ${gs.jimmy.out ? 'DOWN (second wind at the next stage)' : `x ${gs.jimmy.x.toFixed(0)}  y ${gs.jimmy.y}  lives ${gs.jimmy.lives}  ${gs.jimmy.human ? 'HUMAN' : 'CPU'}  weapon ${gs.jimmy.weapon || '-'}`}` : 'SOLO — no partner',
                     `enemies ${gs.enemies.map((e) => `${e.kind} ${e.state}${e.hasStick ? '+stick' : ''}${e.hasKnife ? '+knife' : ''}(${e.hp})`).join(' | ') || 'none'}`,
                     `screen ${screen}  paused ${pausedRef.current}`,
@@ -1021,6 +1025,7 @@ export default function DoubleDragon() {
                 ],
                 actions: [
                     { label: '+1 LIFE', run: () => { gs.billy.lives += 1; return 'extra life' } },
+                    { label: 'CROSS THE LADDER', run: () => { gs.score = Math.max(gs.score, gs.nextExtra - 100); return `score ${gs.score} — the next take crosses ${gs.nextExtra} and rings the ladder` } },
                     { label: 'P2: HUMAN SEAT', run: () => { if (!gs.jimmy) return 'no partner this run (?solo=1)'; if (!gs.jimmy.human) { if (gs.jimmy.out) return 'blue seat is down'; gs.jimmy.human = true; gs.jimmy.idle = 0; seatJoin(isReSeat(seat2At)); return 'blue seat: human (WASD FGV) — join fx fired' } gs.jimmy.human = false; gs.jimmy.idle = 0; return 'blue seat: CPU' } },
                     { label: 'TAKE A HIT (P2)', run: () => { if (!gs.jimmy) return 'no partner'; gs.jimmy.lives = 1; window.__ddTest.setup({ killAlly: true }); return 'a goon swings at Jimmy' } },
                     { label: 'GIVE STICK', run: () => { gs.billy.weapon = 'stick'; return 'stick in hand' } },
