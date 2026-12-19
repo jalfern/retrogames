@@ -109,6 +109,7 @@ import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, 
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime, rollVoice, rollRuns, ROLL_MAX, ROLL_TOP, ROLL_FLOOR, ROLL_CUT_LO, ROLL_CUT_HI, ROLL_AIR_K, ROLL_AIR_CUT, ROLL_GRIND_K, ROLL_GRIND_CUT, ROLL_TUMBLE_K, ROLL_TUMBLE_CUT, ROLL_ATTRACT_K, rollSlip, ROLL_SLIP_T, ROLL_SLIP_ATK } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import { PUDDLES, puddleAt, makePuddles, puddleReset, puddleTick, puddleSplash, PUDDLE_MIN_SPEED, PUDDLE_COOLDOWN_S } from '../src/games/GrindCity/puddles.js' // #3941 slice 198 — the park holds water: the law module under test
+import { districtAt, surfaceLaw, STEEL_FINISH, steelFor, LOT_COURT } from '../src/games/GrindCity/surfaces.js' // #8840 — THE SKATE SURFACES: the law module under test — the five districts' ground languages + the steel's finish table; the surfacesflat mutant reads its mutated source below
 import * as COACH from '../src/games/GrindCity/coach.js'
 import * as SHOP from '../src/games/GrindCity/shop.js'
 import * as RIDERS_MOD from '../src/games/GrindCity/riders.js'   // #7970 — the rider-select half: stance multipliers over the gear rig
@@ -235,6 +236,7 @@ if (MUTI > -1 && !MUT) {
         'staredead', 'stareflip', 'staremeter', 'staredrift', 'dwellblind', 'dwellnoseed', 'dwellnowipe', 'dwelluncapped', 'dwellcapfree',
         'raildead', 'railflip', 'railflat',
         'transferdrop',
+        'surfacesflat',
         'lostsilent', 'lostnoisy', 'dwellfade', 'curvecopy', 'resetnoisy', 'doubleflash', 'flashgate',
         'namemix', 'undername', 'overname', 'scopeflat', 'staresilent', 'copyecho', 'renderflat',
         'echolive', 'echodead', 'echotrun', 'echolower', 'echodup', 'echonocap', 'echogate', 'echostale',
@@ -5326,6 +5328,124 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             TERMINAL_RAILS.every((r) => Math.min(r.ax, r.bx) >= PARK6.x0 && Math.max(r.ax, r.bx) <= PARK6.x1 &&
                 Math.min(r.az, r.bz) >= PARK6.z0 && Math.max(r.az, r.bz) <= PARK6.z1),
             `wall=${park6Height(267, 0)} sill=${park6Height(267, 10)} crest=${park6Height(RAMP6.x1, -18)} seam=${groundHeightAt(240, 0)}`)
+    }
+
+    // #8840 — THE SKATE SURFACES: five parks, five ground languages, ONE
+    // palette. surfaces.js is the law module under test (Node-safe, pure —
+    // art.js consumes it; the mesh's vertex palette carries the identity,
+    // never geometry, never an unlit overlay): each district's base pour gets
+    // its own surface language AFTER the pour and BEFORE the aging laws, and
+    // the terminal's key stays #8820's. The laws pin the identity's core: the
+    // district keys mirror the pours' own bounds (east's seam vertex takes the
+    // plaza's pour — strict x > 56 — the others take their own), every
+    // district's language actually lands on its sampled vertices (the
+    // anti-flatten core — a law module that returns the base pour untouched is
+    // five parks in one language), the terminal's samples are FROZEN, the
+    // lot's court sits on the lot's own flat ground clear of its features and
+    // on the mesh's grid (a line is ONE vertex wide), and the steel's finish
+    // table gives every rail its district — the terminal's row byte-identical
+    // to the single material it replaces, the plaza's bar its own current
+    // civic blue-grey. Prove-red: the surfacesflat mutant flattens surfaceLaw
+    // to identity and the distinctness law reddens.
+    {
+        const surfRaw8840 = readFileSync(new URL('../src/games/GrindCity/surfaces.js', import.meta.url), 'utf8')
+        const artRaw8840 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+        const n8840 = (s, x) => s.split(x).length - 1
+        const FLAT_ANCHOR = 'export function surfaceLaw(x, z, y, slope, rgb) {\n    const key = districtAt(x, z)'
+        // the mutant: flatten — surfaceLaw returns the base pour untouched,
+        // every district reads the same ground (the anti-flatten law must die)
+        const mutSurf = MUT === 'surfacesflat'
+            ? surfRaw8840.replace(FLAT_ANCHOR, 'export function surfaceLaw(x, z, y, slope, rgb) {\n    return rgb\n    const key = districtAt(x, z)')
+            : surfRaw8840
+        const S = mutSurf === surfRaw8840
+            ? { districtAt, surfaceLaw, STEEL_FINISH, steelFor, LOT_COURT }
+            : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(mutSurf)).toString('base64'))
+
+        // the module's own contract: pure and Node-safe like the rest of the
+        // law modules — no three, no RNG — and the sim never hears of it
+        ok('#8840 the law module stays pure — surfaces.js imports no three and never rolls an RNG (the ground hash is the single source, the park is stable frame to frame), and RUN_V stays 12 (the slice is art-only: wear.js\'s laws stand, the sim keeps owning the world)',
+            RUN_V === 12 && !/from 'three'|Math\.random\s*\(/.test(surfRaw8840),
+            `runV=${RUN_V}`)
+
+        // the district keys — each footprint owns its own key, mirroring the
+        // pours' own bounds EXACTLY (the key and the base pour can never
+        // disagree about which ground a vertex stands on)
+        ok('#8840 the district keys — every footprint owns its own key at the same strictness as concreteColor\'s branches: east is strict at BOTH bounds (the seam vertex at x = 56 takes the plaza\'s pour, x = 104 takes the quarry\'s), the quarry/commons/lot/terminal seams take their OWN pour, and off-footprint ground (z beyond ±48, x past the terminal) is the plaza\'s default',
+            S.districtAt(0, 0) === 'plaza' && S.districtAt(56, 0) === 'plaza' &&
+            S.districtAt(56.8, 0) === 'east' && S.districtAt(70, 0) === 'east' &&
+            S.districtAt(104, 0) === 'quarry' && S.districtAt(152, 0) === 'commons' &&
+            S.districtAt(196, 0) === 'lot' && S.districtAt(240, 0) === 'terminal' &&
+            S.districtAt(287.2, 0) === 'terminal' && S.districtAt(288, 0) === 'plaza' &&
+            S.districtAt(70, 48) === 'plaza' && S.districtAt(70, 60) === 'plaza',
+            `x56=${S.districtAt(56, 0)} x56.8=${S.districtAt(56.8, 0)} x104=${S.districtAt(104, 0)} x288=${S.districtAt(288, 0)}`)
+
+        // the anti-flatten core — five languages on the vertex palette, one
+        // neutral pour in, five distinct casts out, the terminal frozen
+        const BASE8840 = { r: 0.9, g: 0.9, b: 0.85 }
+        const law8840 = (x, z) => { const o = { ...BASE8840 }; S.surfaceLaw(x, z, 0, 0.1, o); return o }
+        const sig8840 = (q) => `${q.r.toFixed(3)},${q.g.toFixed(3)},${q.b.toFixed(3)}`
+        const pPlaza = law8840(0, 0)         // the joint row — x ≡ 0 mod 4
+        const pEast = law8840(70, 0)         // the brick field (off the canal, off the docks)
+        const pQuarry = law8840(120, 0)      // the sawn seam — 120 ≡ 0 mod 2.4
+        const pCommons = law8840(170, -42)   // on walker circuit 0's own path
+        const pLot = law8840(208, 26.4)      // the court's center line
+        const pTerm = law8840(260, 0)        // frozen — #8820's key
+        ok('#8840 the surfaces law — five parks, five languages on the mesh\'s own vertex palette: the plaza\'s joint row darkens, east\'s brick runs warm (blue down), the quarry\'s sawn seam reads crisp, the commons\' packed earth browns where the walkers walk, the lot\'s court paint lifts pale-yellow over the asphalt — all five pairwise distinct from one neutral pour, and the terminal\'s sample is FROZEN byte-exact (#8820\'s key untouched: surfaceLaw is identity there)',
+            pTerm.r === BASE8840.r && pTerm.g === BASE8840.g && pTerm.b === BASE8840.b &&
+            Math.abs(pPlaza.r - BASE8840.r) > 0.02 && pPlaza.r < BASE8840.r &&
+            pEast.r > BASE8840.r && pEast.b < BASE8840.b &&
+            pQuarry.r < BASE8840.r &&
+            pCommons.b < BASE8840.b - 0.1 &&
+            pLot.b < BASE8840.b - 0.15 && pLot.r > pLot.b &&
+            new Set([sig8840(pPlaza), sig8840(pEast), sig8840(pQuarry), sig8840(pCommons), sig8840(pLot)]).size === 5,
+            `plaza=${sig8840(pPlaza)} east=${sig8840(pEast)} quarry=${sig8840(pQuarry)} commons=${sig8840(pCommons)} lot=${sig8840(pLot)} terminal=${sig8840(pTerm)}`)
+
+        // the lot's court — the yard's own paint, on the yard's own ground
+        ok('#8840 the lot\'s court — boundary and center lines on exact MESH_STEP rows and columns (one vertex wide at the 0.8 m grid — the palette carries it, the heightfield never hears of it), inside the lot\'s footprint, on the lot\'s own flat pour (park5Height is 0 across the whole box) and clear of the ramp, deck, mound, footings, pad and curb (no steel rides it either — the lot holds no rails over the court)',
+            (() => {
+                const C = S.LOT_COURT
+                const onGrid = (v) => Math.abs(v / MESH_STEP - Math.round(v / MESH_STEP)) < 1e-9
+                if (![C.x0, C.x1, C.z0, C.z1, C.cz, C.cx].every(onGrid)) return false
+                if (!(C.x0 > LOT_LOOK.footprint.x0 && C.x1 < LOT_LOOK.footprint.x1 &&
+                    C.z0 > LOT_LOOK.footprint.z0 && C.z1 < LOT_LOOK.footprint.z1)) return false
+                for (let x = C.x0; x <= C.x1 + 1e-9; x += MESH_STEP) {
+                    for (let z = C.z0; z <= C.z1 + 1e-9; z += MESH_STEP) {
+                        if (Math.abs(park5Height(x, z)) > 1e-12) return false
+                    }
+                }
+                // the deck's south pour extends past its box; the mound is an
+                // ellipse — its bounding box is the honest extent
+                const clear = (fx0, fz0, fx1, fz1) =>
+                    fx0 > C.x1 + 1 || fx1 < C.x0 - 1 || fz0 > C.z1 + 1 || fz1 < C.z0 - 1
+                if (!clear(RAMP5.x0, RAMP5.z0, RAMP5.x1, RAMP5.z1)) return false
+                if (!clear(DECK5.x0, DECK5.z0, DECK5.x1, DECK5.z1 + DECK5.pour)) return false
+                if (!clear(MOUND5.x - MOUND5.rx, MOUND5.z - MOUND5.rzN, MOUND5.x + MOUND5.rx, MOUND5.z + MOUND5.rzS)) return false
+                if (!clear(PAD5.x0, PAD5.z0, PAD5.x1, PAD5.z1)) return false
+                if (!clear(CURB5.x0, CURB5.z0, CURB5.x1, CURB5.z1)) return false
+                if (!FOOTINGS5.every((f) => clear(f.x - 2.05, f.z - 2.05, f.x + 2.05, f.z + 2.05))) return false
+                return RAILS.every((r) => {
+                    const mx = (r.ax + r.bx) / 2, mz = (r.az + r.bz) / 2
+                    return !(mx >= C.x0 && mx <= C.x1 && mz >= C.z0 && mz <= C.z1)
+                })
+            })(),
+            `court=${JSON.stringify(S.LOT_COURT)}`)
+
+        // the steel's finish — every rail wears its district's steel, and the
+        // two frozen rows are the bytes they replace
+        ok('#8840 the steel\'s finish — STEEL_FINISH carries all six keys; the terminal\'s bar and cap are the EXACT material they replace (#8820\'s steel untouched: 0x6e767f/0.5/0.6 bar, 0xf2b13c cap at 0.5/0.4); the plaza\'s bar is its own current civic blue-grey; the five districts\' bars are pairwise distinct (a flattened table is one steel everywhere); steelFor reads the SAME districtAt the ground does (one source — rail steel and ground palette can never disagree); and the art wire holds: the hook site, the import, the terminal\'s skipped contact pass, its original single-segment geometry and the cap recipe the terminal row rides',
+            Object.keys(S.STEEL_FINISH).length === 6 &&
+            S.STEEL_FINISH.terminal.bar.color === 0x6e767f && S.STEEL_FINISH.terminal.bar.roughness === 0.5 && S.STEEL_FINISH.terminal.bar.metalness === 0.6 &&
+            S.STEEL_FINISH.terminal.cap === 0xf2b13c &&
+            S.STEEL_FINISH.plaza.bar.color === 0x6e767f && S.STEEL_FINISH.plaza.bar.roughness === 0.5 && S.STEEL_FINISH.plaza.bar.metalness === 0.6 &&
+            new Set(['plaza', 'east', 'quarry', 'commons', 'lot'].map((k) => S.STEEL_FINISH[k].bar.color)).size === 5 &&
+            RAILS.every((r) => S.steelFor(r).key === S.districtAt((r.ax + r.bx) / 2, (r.az + r.bz) / 2)) &&
+            TERMINAL_RAILS.every((r) => S.steelFor(r).key === 'terminal') &&
+            n8840(artRaw8840, "import { surfaceLaw, steelFor, STEEL_FINISH, h2 } from './surfaces.js'") === 1 &&
+            n8840(artRaw8840, 'surfaceLaw(x, z, y, slope, SUR)') === 1 &&
+            n8840(artRaw8840, 'if (!terminal) paintRailSteel(bar, len, r)') === 1 &&
+            n8840(artRaw8840, 'terminal ? 1 : Math.max(1, Math.round(len / 0.5))') === 1 &&
+            n8840(artRaw8840, '{ color: f.cap, roughness: 0.5, metalness: 0.4 }') === 1,
+            `bars=${['plaza', 'east', 'quarry', 'commons', 'lot'].map((k) => S.STEEL_FINISH[k].bar.color.toString(16)).join('/')}`)
     }
 
     // #8820 — THE TERMINAL STREAM: the card's line is architecture, and this
@@ -22724,7 +22844,11 @@ const WORDS62 = {
         n172(artRaw172, 'export function buildPolishLayers(scene) {') === 1
         && n172(artRaw172, "import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js'") === 1
         && n172(artRaw172, 'const RAIL_R = 0.055') === 1
-        && n172(artRaw172, 'new THREE.CylinderGeometry(RAIL_R, RAIL_R, len, 10)') === 1
+        // #8840 re-anchor (#8842 precedent): the pin's site grew heightSegments
+        // for the rail barrel's vertex-contact pass (THE SKATE SURFACES), so the
+        // counted string drops its closing paren — the pin's intent stands: ONE
+        // construction site, RAIL_R single-sourced for the cylinder
+        && n172(artRaw172, 'new THREE.CylinderGeometry(RAIL_R, RAIL_R, len, 10,') === 1
         && n172(artRaw172, 'const rad = RAIL_R + POLISH_LIFT') === 1
         && n172(artRaw172, 'const polishRings(r)') === 0
         && n172(artRaw172, 'polishRings(r)') === 1
@@ -24377,6 +24501,10 @@ const WORDS62 = {
     const artRaw200 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const polishRaw200 = readFileSync(new URL('../src/games/GrindCity/polish.js', import.meta.url), 'utf8')
     const simRaw200 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    // #8840 — the rail steel's bytes moved here: art.js's single railMat is
+    // now surfaces.js's STEEL_FINISH table (the finish the district's steel
+    // reads); the slice-200 pin below follows the site, its intent stands
+    const surfRaw200 = readFileSync(new URL('../src/games/GrindCity/surfaces.js', import.meta.url), 'utf8')
     const LIT200 = 'new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: POLISH_ROUGHNESS, metalness: POLISH_METALNESS, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })'
     const UNLIT200 = 'new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })'
     const NORM200 = "geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3))"
@@ -24424,12 +24552,12 @@ const WORDS62 = {
     // sky IBL (the strip's whole pixel contribution was 0.44/255). The relation
     // this pin argues (mirror strictly smoother + brighter than the rail it sits
     // on) is unchanged and now reads against the weathered numbers.
-    ok('#3941 slice 200 the finish is a mirror over the brushed rail — POLISH_ROUGHNESS 0.12 / POLISH_METALNESS 0.95 export once each from the law module, strictly below the rail\'s roughness and above its metalness (the railMat reference string is pinned in art.js — weathered by slice 201 to 0x6e767f / 0.5 / 0.6 so the earned mirror has contrast; the mirror still strictly outranks it), and the strip material rides the CONSTANTS, never re-declared literals',
+    ok('#3941 slice 200 the finish is a mirror over the brushed rail — POLISH_ROUGHNESS 0.12 / POLISH_METALNESS 0.95 export once each from the law module, strictly below the rail\'s roughness and above its metalness (the railMat reference string is pinned in art.js — weathered by slice 201 to 0x6e767f / 0.5 / 0.6 so the earned mirror has contrast; the mirror still strictly outranks it), and the strip material rides the CONSTANTS, never re-declared literals. #8840 re-anchor (#8842 precedent): the rail steel\'s bytes moved OUT of art.js into surfaces.js\'s STEEL_FINISH — the weathered bar steel (0x6e767f / 0.5 / 0.6) now lives in exactly the TWO rows that must carry it (the plaza\'s own current look and the terminal\'s frozen #8820 row); the pin\'s intent stands — the mirror strictly outranks the rail',
         P200R.POLISH_ROUGHNESS === 0.12
         && P200R.POLISH_METALNESS === 0.95
         && P200R.POLISH_ROUGHNESS < 0.5
         && P200R.POLISH_METALNESS > 0.6
-        && n200(artRaw200, 'new THREE.MeshStandardMaterial({ color: 0x6e767f, roughness: 0.5, metalness: 0.6 })') === 1
+        && n200(surfRaw200, 'bar: { color: 0x6e767f, roughness: 0.50, metalness: 0.60 }') === 2
         && n200(artRaw200, 'roughness: POLISH_ROUGHNESS, metalness: POLISH_METALNESS') === 1)
 
     // lit-by-construction — one mesh recipe, one normal attribute, one helper
