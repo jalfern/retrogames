@@ -1244,6 +1244,62 @@ const PapersPleaseMinGame = () => {
                 ctx.textAlign = 'left'
                 ctx.fillText(`+${CFG.PAY}`, PAYFX.x, PAYFX.base - (PAYFX.ticks - payFx) * (PAYFX.rise / PAYFX.ticks))
             }
+            // #8818 ART PASS continuation — the window sill. The entrant's
+            // hands land on "the frame's counter line" (PORTRAIT.bodyBottom)
+            // but the frame never carried a counter, so the booth's focal
+            // point read as a sprite cut at the chest with the hands resting
+            // on nothing. One sill ledge now spans the jamb band at that line
+            // — lit lip on the room's breath key, seamed front with rivets,
+            // dark returns, a shadow line into the wall — so the applicant
+            // stands behind a sill the way the original's applicant stands
+            // behind a window, and the hands have something to rest on.
+            // Painted before the portrait so the hands ride on top of the lip
+            // (and above it during the settle drop). The band clears every
+            // docked probe by construction: caption window x360+, resting drop
+            // 360,182, brow/mouth ink y64-98, witness y284, EVID y404 — the
+            // sill lives at y148-160 in the entrant lane, the one band no
+            // probe grades, and its shadow stops above the ENTRANT caption's
+            // glyph top (~161). Static geometry; only the lip alpha breathes,
+            // so replay frames stay byte-identical.
+            {
+                const lamp = gameClock(gs)
+                const drift = 0.016 + (1 - lamp.frac) * 0.028
+                const breath = 0.5 + 0.5 * Math.sin(gs.clock * drift)
+                // shadow line into the wall, stopping above the caption ink
+                ctx.fillStyle = 'rgba(0,0,0,0.35)'
+                ctx.fillRect(256, 158, 100, 2)
+                // sill front, the counter's own value ladder
+                ctx.fillStyle = '#232a3c'
+                ctx.fillRect(256, 151, 100, 7)
+                ctx.strokeStyle = 'rgba(0,0,0,0.30)'
+                ctx.lineWidth = 1
+                ctx.beginPath(); ctx.moveTo(289.5, 152); ctx.lineTo(289.5, 157); ctx.stroke()
+                ctx.beginPath(); ctx.moveTo(322.5, 152); ctx.lineTo(322.5, 157); ctx.stroke()
+                ctx.fillStyle = 'rgba(122,136,172,0.32)'
+                ctx.fillRect(264, 154, 2, 2); ctx.fillRect(304, 154, 2, 2); ctx.fillRect(344, 154, 2, 2)
+                // lit lip where the hands land — the same breath key as the lamp
+                ctx.fillStyle = `rgba(90,106,148,${(0.72 + 0.2 * breath).toFixed(3)})`
+                ctx.fillRect(256, 148, 100, 2)
+                ctx.fillStyle = 'rgba(122,136,172,0.26)'
+                ctx.fillRect(256, 150, 100, 1)
+                // side returns: dark posts, edge lit on the inside
+                ctx.fillStyle = '#10141f'
+                ctx.fillRect(256, 148, 3, 12)
+                ctx.fillRect(353, 148, 3, 12)
+                ctx.fillStyle = 'rgba(122,136,172,0.20)'
+                ctx.fillRect(259, 148, 1, 12)
+                ctx.fillRect(352, 148, 1, 12)
+                // the room's warm breath — one more surface for it to land on
+                ctx.save()
+                ctx.beginPath(); ctx.rect(256, 148, 100, 12); ctx.clip()
+                const sill = ctx.createRadialGradient(306, 149, 4, 306, 149, 80)
+                const peak = 0.10 + 0.05 * breath
+                sill.addColorStop(0, `rgba(240,214,120,${peak.toFixed(3)})`)
+                sill.addColorStop(1, 'rgba(232,193,90,0)')
+                ctx.fillStyle = sill
+                ctx.fillRect(256, 148, 100, 12)
+                ctx.restore()
+            }
             // the entrant (during a stamp, the papers shown are the ones
             // just judged — the stamp lands on its own document). #2021: the
             // judged document keeps the counter through the ink AND the pin —
