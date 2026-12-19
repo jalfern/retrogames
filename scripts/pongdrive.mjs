@@ -310,11 +310,16 @@ try {
                 const ctx = canvas.getContext('2d')
                 const dpr = canvas.width / canvas.getBoundingClientRect().width
                 const w = canvas.getBoundingClientRect().width
+                // #9038 — the chip's y rides the score band (top = 12 + scoreH +
+                // 18, and scoreH scales with the table height), so a fixed y band
+                // drifts off it the moment the table resizes — #7326 moved the
+                // chip and this scan never followed. Sweep the centre column
+                // full-height instead: the only exact #ffd23f that lives there is
+                // the chip's block face (the cap-blink dashes ride the table
+                // edges, the FIRST TO label is 0.55 alpha — neither counts).
                 const x0 = Math.round((w / 2 - 60) * dpr)
-                const y0 = Math.round(68 * dpr)
                 const rw = Math.round(120 * dpr)
-                const rh = Math.round(30 * dpr)
-                const d = ctx.getImageData(x0, y0, rw, rh).data
+                const d = ctx.getImageData(x0, 0, rw, canvas.height).data
                 let hit = 0
                 for (let i = 0; i < d.length; i += 4)
                     if (d[i] === 0xff && d[i + 1] === 0xd2 && d[i + 2] === 0x3f) hit++
