@@ -19831,6 +19831,68 @@ const WORDS62 = {
             && RUN_V === 12)
     }
 
+    // ── #8921 (squad slice, lane d) — THE COPING STREAM: the frozen v13
+    // recording. The stream is the DARE hunt's own approach and press with UP
+    // injected through the mount air: the bite fork pays SMITH @34, the
+    // drift-steered washout @67 ends the ride on the flat crest, the 132-tick
+    // tumble and WP_DARE's plaza tour carry the tail. The laws drive the
+    // MUTABLE module (S142), so MUT copingverbs is this stream's prove-red
+    // target: walk the coping band back to the rail vocabulary and the same
+    // pads pay Bluntslide @34 — the law dies on the name alone (the geometry
+    // never moves; the fork is economy).
+    {
+        const driveC8921 = (stream, ticks) => {
+            const s = S142.makeGame(7, 'run'); s.phase = 'play'
+            const rec = { smithAt: -1, name: null, vt: null, travel: null, x: null, z: null, bailAt: -1, relatch: 0, scoreAt: -1, smithPays: 0 }
+            let grindNow = false
+            for (let i = 0; i < ticks; i++) {
+                const b = CHARS.indexOf(stream[i]); const m = b < 0 ? 0 : b
+                S142.step(s, { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }, dt)
+                for (const e of s.events) {
+                    if (e === 'trick:Smith:135') { rec.smithAt = i; rec.smithPays++ }
+                    if (e === 'bail' && rec.bailAt < 0) rec.bailAt = i
+                }
+                s.events.length = 0
+                if (s.grind && !grindNow) {
+                    grindNow = true
+                    if (rec.name === null) { rec.name = s.grind.name; rec.vt = s.grind.vt; rec.travel = s.grind.travel; rec.x = s.x; rec.z = s.z }
+                    else rec.relatch++
+                }
+                if (!s.grind) grindNow = false
+                if (i === 364) rec.scoreAt = s.score
+            }
+            return rec
+        }
+        const C8921 = driveC8921(STREAMS.coping, 420)
+        ok('#8921 THE COPING STREAM pays the lip verb on the wire — the frozen v13 recording (makeBot(13), seed 7, 420 ticks, headless against the shipped sim): the DARE hunt\'s own approach and deck-gate press @11 (a + right ONE tick — the sweep\'s arc carries the board back onto the coping\'s line), UP injected @13-34 through the mount air so the bite fork reads angle + UP, SMITH @34 (trick:Smith:135 exactly once — vt 5.251, travel -1, the latch geometry byte-identical to the bare sweep\'s), the drift-steered washout @67 (bail — the flat crest at x 1.64, not the plaza the DARE hold would tip into), the 132-tick tumble, the resume @199 and WP_DARE\'s plaza circuit out the tail — the tail NEVER re-latches (no second grind in the stream). The score stays under the goal at the mark window\'s last frame: the verb already paid, the washout forfeits the chain\'s sparks. Prove-red: MUT copingverbs walks the coping band back to the rail vocabulary — the same pads pay Bluntslide @34 and this law dies on the name (the fork is economy; the geometry never moves)',
+            C8921.smithAt === 34 && C8921.smithPays === 1 && C8921.name === 'Smith' && C8921.travel === -1
+            && Math.abs(C8921.vt - 5.251) < 0.001 && C8921.bailAt === 67 && C8921.relatch === 0
+            && C8921.scoreAt >= 0 && C8921.scoreAt < SCORE_GOAL)
+        // the control: the same hunt WITHOUT the wire pays the band default —
+        // the verb is the injection's doing, never the route's.
+        ok('#8921 the bare control — the v12 hunt driven live (the same approach, the same deck-gate press, NO injection) latches the SAME tick with the SAME geometry as a Boardslide: tick 34, vt 5.251, travel -1, the same x/z as the stream\'s latch — the wire is the only difference between the Boardslide and the Smith, exactly the #8901 fork\'s reading on a real driven route (the teleport law\'s seated crossing, now hunted)',
+            (() => {
+                const s = S142.makeGame(7, 'run'); s.phase = 'play'
+                const b = makeBot(12)
+                let rec = null
+                for (let i = 0; i < 100 && !rec; i++) {
+                    const p = botPad(S142.stateOf(s), b)
+                    S142.step(s, p, dt)
+                    if (s.grind) rec = { name: s.grind.name, vt: s.grind.vt, travel: s.grind.travel, x: s.x, z: s.z, t: i }
+                }
+                return !!rec && rec.t === 34 && rec.name === 'Boardslide' && rec.travel === -1
+                    && Math.abs(rec.vt - 5.251) < 0.001 && Math.abs(rec.x - C8921.x) < 0.001 && Math.abs(rec.z - C8921.z) < 0.001
+            })())
+        // v13 never rides the cabinet: STYLE_N stays 13 (the attract rotation
+        // reads v0-v12, the styleQ clamp never reaches 13) and no makeBot(13)
+        // call exists in the page — the win lines are makeBot()'s v0.
+        ok('#8921 the variant never rides the cabinet — STYLE_N stays 13 (the attract rotation\'s bound and the styleQ clamp\'s ceiling; #8921 adds no style), no makeBot(13) call exists in the page, and the win lines are makeBot()\'s v0 byte-identical: the frozen recording drives v13, the attract never sees it, and every prior stream\'s law re-proves its own route green',
+            (() => {
+                const cab = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+                return /const STYLE_N = 13/.test(cab) && !/makeBot\(13\)/.test(cab)
+            })())
+    }
+
     // L5 — stale ≡ bare ON each steel's own line: the refund closes to zero at
     // the steel you bit, not at some global average.
     ok('#3941 slice 142 stale lands on its own steel — held past the window (~0.62 s), a ↓ latch comes off at exactly its rail\'s bare toll: coping stale vt == coping bare (8·STEEL_COPING ±0.01, sq 0), plaza stale == RAIL_TOLL×8 exactly as slice 141 pinned — and the flag stays honest (stomp:1, sq 0: legs committed, timing missed, refund zero on all three steels). A mutant that closes the span at the GLOBAL toll instead of the steel\'s base lands coping stale above or below its own line and dies here',

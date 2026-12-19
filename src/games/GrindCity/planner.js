@@ -224,6 +224,38 @@ export const WP_DARE = [
 
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
 
+// #8921 — the hunt's own bytes, shared: v12's DARE approach and v13's COPING
+// approach read the SAME gate — the deck gate's band is one law, not two
+// copies. Pure pad logic over the state's JSON; the press returns true on the
+// tick it fires (the caller owns the fired flag).
+const huntPress = (st, pad) => {
+    const h = ((st.heading % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
+    if (h > 1.396 && h < 2 * Math.PI - 1.396) pad.left = true
+    if (st.speed < 4.5 && !st.air) pad.b = true
+    if (!st.air && st.z >= -30.4 && st.z <= -30.0 && st.speed >= 2.5 && Math.cos(st.heading) >= 0.1) {
+        pad.a = true
+        pad.right = true
+        return true
+    }
+    return false
+}
+// the tour walk — WP_DARE's closed circuit: steer to the leg, lap-reset on
+// arrival, pump the hills and push the flats. v12's ride-out and v13's tail
+// read the same walk (the circuit's non-freeze law rides both).
+const tourPad = (st, bot, pad) => {
+    if (bot.i < WP_DARE.length) {
+        const w = WP_DARE[bot.i]
+        if (Math.hypot(st.x - w.x, st.z - w.z) < w.r) { bot.i++; if (bot.i >= WP_DARE.length) bot.i = 0 }
+        const err = wrap(Math.atan2(w.z - st.z, w.x - st.x) - st.heading)
+        const s = Math.max(-1, Math.min(1, err * 2.6))
+        if (s > 0.12) pad.right = true
+        if (s < -0.12) pad.left = true
+    }
+    if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true
+    if (Math.abs(st.slope) < 0.18 && st.speed < 5 && !st.air && !st.grinding) pad.b = true
+    return pad
+}
+
 /** pad for one tick given the sim's JSON state */
 export function botPad(st, bot) {
     const pad = botInner(st, bot)
@@ -267,6 +299,23 @@ function botInner(st, bot) {
                 pad.a = true
                 bot.barP = 21
             }
+            bot.wasAir = false
+            bot.wasGrind = true
+            return pad
+        }
+        if (bot.v === 13) {
+            // #8921 — THE COPING STREAM's ride leg: steer WITH the meter. The
+            // DARE hold would simmer the ride to the coping's west end and tip
+            // the board into the plaza; steering with the seeded drift washes
+            // the board out on the drop-in's flat crest instead (measured seed
+            // 7: washout at x 1.64, a 132-tick tumble, resume on the flat at
+            // (1.64, 3.10, -29.50)) — the washout is the tail's trigger, and
+            // the resume is where the tour picks the board up. The deadband
+            // rides the first tick (bal 0 at the latch): the drift term moves
+            // the meter off zero within one tick and the steer follows it.
+            bot.copPhase = 2
+            if (st.grindBal > 0.001) pad.right = true
+            else if (st.grindBal < -0.001) pad.left = true
             bot.wasAir = false
             bot.wasGrind = true
             return pad
@@ -427,38 +476,25 @@ function botInner(st, bot) {
                 else bot.barP++
                 return pad
             }
-            if (bot.i < WP_DARE.length) {
-                const w = WP_DARE[bot.i]
-                if (Math.hypot(st.x - w.x, st.z - w.z) < w.r) { bot.i++; if (bot.i >= WP_DARE.length) bot.i = 0 }
-                const err = wrap(Math.atan2(w.z - st.z, w.x - st.x) - st.heading)
-                const s = Math.max(-1, Math.min(1, err * 2.6))
-                if (s > 0.12) pad.right = true
-                if (s < -0.12) pad.left = true
-            }
-            if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true
-            if (Math.abs(st.slope) < 0.18 && st.speed < 5 && !st.air && !st.grinding) pad.b = true
-            return pad
+            // the ride-out: the shared tour walk — WP_DARE's closed circuit
+            // (#8921: the same walk v13's tail reads; the lap law and the
+            // circuit's non-freeze ride both).
+            return tourPad(st, bot, pad)
         }
         if (!bot.dareFired) {
-            // the approach: settle the heading north-ish off the spawn (the
-            // turn gate's 80°), push to speed
-            const h = ((st.heading % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
-            if (h > 1.396 && h < 2 * Math.PI - 1.396) pad.left = true
-            if (st.speed < 4.5 && !st.air) pad.b = true
-            // the deck gate: the press band on the drop-in's crest. The press
+            // the approach — the hunt's own bytes (the turn gate's 80° off the
+            // spawn, the 4.5 push floor, the deck gate's band and cos guard):
+            // ONE law in the shared huntPress (#8921 — the gate literal stands
+            // exactly once in the file; v13's phase 0 reads it too). The press
             // carries RIGHT — the pop's own 180° sweep (spin = steer·180, the
             // heading turning 340°/s through the air): the flight is an arc of
-            // radius ≈ v/ω ≈ 1.1 m that carries the board back onto the coping's
-            // line and bites it on the sweep's DESCENT. The #8520 momentum move
-            // broke the old straight flight — the 6.5 cruise floor carried the
-            // board past the line while it still rose, and the hunt never bit;
-            // the sweep IS the fix. The cos guard keeps the press honest: the
-            // heading north-ish, never a parallel slide.
-            if (!st.air && st.z >= -30.4 && st.z <= -30.0 && st.speed >= 2.5 && Math.cos(st.heading) >= 0.1) {
-                pad.a = true
-                pad.right = true
-                bot.dareFired = true
-            }
+            // radius ≈ v/ω ≈ 1.1 m that carries the board back onto the
+            // coping's line and bites it on the sweep's DESCENT. The #8520
+            // momentum move broke the old straight flight — the 6.5 cruise
+            // floor carried the board past the line while it still rose, and
+            // the hunt never bit; the sweep IS the fix. The cos guard keeps
+            // the press honest: the heading north-ish, never a parallel slide.
+            if (huntPress(st, pad)) bot.dareFired = true
             return pad
         }
         // fired: the grind branch above rides the meter; here only the waits —
@@ -467,6 +503,58 @@ function botInner(st, bot) {
         // end: the dare cashed on the landing, or the miss resumes honest.
         if (!st.air) bot.dareDone = true
         return pad
+    }
+
+    // #8921 — THE COPING STREAM (v13): the DARE hunt's own press, paid as the
+    // lip verb it always was. The approach and the deck-gate press are v12's
+    // byte (settle north-ish off the spawn, push to speed, press ONE tick with
+    // RIGHT riding the pop — the sim's own 180° sweep carries the board back
+    // onto the coping's line and bites it on the descent); the difference is
+    // the wire: UP rides from the press's second tick through the mount air,
+    // so the bite fork reads the angle + UP and pays SMITH (#8901's 135) where
+    // the bare sweep pays the Boardslide. The ride leg then steers WITH the
+    // meter (the grind branch's v13 clause) — the drift-assisted washout is
+    // the tail's trigger: the board tumbles down the drop-in and resumes on
+    // the flat crest, and WP_DARE's closed plaza circuit rides the board out
+    // (the same table and steer v12's ride-out proved never freezes).
+    // Self-contained: the block returns before the manual arm, the gap/rail/
+    // U-turn gates and every other style's choreography — v0–v12 pins hold by
+    // construction, and STYLE_N stays 13, so the attract rotation never sees
+    // this variant and the win lines (makeBot()'s v0) never read it. The
+    // slice's second verb — CROOKED on a second lip — is the honest gap: every
+    // cross-lip chain measures ≥ 400 ticks against the 330-tick mark window,
+    // and the same-lip re-press's mechanisms each carry a measured or
+    // code-derived blocker (the PR's table; #8351 owns GRIND CITY's second
+    // round).
+    if (bot.v === 13) {
+        bot.wasAir = st.air
+        if (bot.copPhase === undefined) { bot.copPhase = 0; bot.copSince = 0 }
+        if (bot.copPhase === 0) {
+            // the approach — the hunt's own bytes, v12's byte for byte (the
+            // shared huntPress: the gate literal stands exactly once in the
+            // file, and the stream rides the same press law the dare does)
+            if (huntPress(st, pad)) bot.copPhase = 1
+            return pad
+        }
+        if (bot.copPhase === 1) {
+            // the mount air: the injection. The press tick itself stays
+            // byte-identical to the bare sweep's pop (UP starts the NEXT
+            // tick); held through the flight, the latch tick's fork reads it.
+            // The grind branch owns the ride from the latch tick on.
+            bot.copSince++
+            if (bot.copSince > 70 && !st.air) { bot.copPhase = 3; return pad }   // a missed pop resumes honest (RIM doctrine)
+            pad.up = bot.copSince >= 2
+            return pad
+        }
+        if (bot.copPhase === 2) {
+            // the washout's tumble owns the wire (botInner's phase guard idles
+            // it); the first grounded tick after the resume opens the tour.
+            bot.copPhase = 3
+        }
+        // the ride-out: the shared tour walk — WP_DARE's closed circuit, the
+        // same non-freeze law v12's ride-out rides (laps repeat until the
+        // stream's own clock ends the ride).
+        return tourPad(st, bot, pad)
     }
 
     // manual timing: arm on landing, press in the grace window, hold, release.
