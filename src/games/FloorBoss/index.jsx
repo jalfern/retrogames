@@ -1127,7 +1127,10 @@ const FloorBossGame = () => {
                 // personality: a rotational impulse when heading changes (sway),
                 // and a deterministic shudder while a JAM brake holds the bot
                 let anim = botAnim.get(b.id)
-                if (!anim) { anim = { dir: b.face, turn: 0, sway: 0, trail: [] }; botAnim.set(b.id, anim) }
+                if (!anim) { anim = { dir: b.face, turn: 0, sway: 0, trail: [], px: b.x, py: b.y, phase: 0 }; botAnim.set(b.id, anim) }
+                // #8945: the tread bars crawl on grid steps only — a standing bot's
+                // treads freeze, so the floor never reads as idle motion.
+                if (b.x !== anim.px || b.y !== anim.py) { anim.px = b.x; anim.py = b.y; anim.phase += 1 }
                 if (anim.dir !== b.face) {
                     // #2732: the body pivots on FACING changes — reversing keeps
                     // the bearing (the cart drives backwards without rotating).
@@ -1164,10 +1167,21 @@ const FloorBossGame = () => {
                 ctx.fillRect(-8, 6, 16, 1)
                 // #2254 item 1: a bright rim so haulers never read as dark crates
                 if (!b.broken && !b.jam) { ctx.strokeStyle = '#7fe9f5'; ctx.lineWidth = 1; ctx.strokeRect(-8.5, -7.5, 17, 15) }
-                // wheel nubs
-                ctx.fillStyle = '#12262e'
-                ctx.fillRect(-10, -6, 2, 5); ctx.fillRect(8, -6, 2, 5)
-                ctx.fillRect(-10, 1, 2, 5); ctx.fillRect(8, 1, 2, 5)
+                // #8945: drive treads, not wheel nubs — the machine silhouette a
+                // cart reads as at 1x. Two flank beds with steel tread bars that
+                // crawl with anim.phase (frozen at rest, above).
+                ctx.fillStyle = '#0b1d26'
+                ctx.fillRect(-10, -7, 3, 14); ctx.fillRect(7, -7, 3, 14)
+                ctx.fillStyle = b.broken ? '#4a3a35' : b.jam ? '#6b4a1c' : '#54747f'
+                const toff = anim.phase % 4
+                for (let ty = -7 + toff; ty < 7; ty += 4) { ctx.fillRect(-10, ty, 3, 2); ctx.fillRect(7, ty, 3, 2) }
+                // #8945: fork prongs on the facing edge — every cart reads as a
+                // lift truck from above, empty forks included; the carry nose
+                // (#2711) still sits beyond them when loaded.
+                ctx.fillStyle = '#9fb6bd'
+                const F = [[0, -1], [1, 0], [0, 1], [-1, 0]][b.face % 4]
+                if (F[1] !== 0) { const y0 = F[1] < 0 ? -7 : 1; ctx.fillRect(-5, y0, 2, 6); ctx.fillRect(3, y0, 2, 6) }
+                else { const x0 = F[0] < 0 ? -7 : 1; ctx.fillRect(x0, -5, 6, 2); ctx.fillRect(x0, 3, 6, 2) }
                 ctx.restore()
                 // amber eye toward facing (#2732: the eye rides the body —
                 // backpedalling drives off without swinging the head)
