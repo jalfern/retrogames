@@ -224,6 +224,12 @@ dusk range, peck → fly on tap, bell rings, 390×844 phone boot with the walker
   fluttering flock in WebGL2 (guest Gemini 4 Neon build), below.
 - `koi-neon.html` — NISHIKIGOI, living Shin-Hanga woodblock koi pond with 2D wave PDE
   optical refraction in WebGL2 + Canvas 2D (guest Gemini 4 Neon build), below.
+- `planet-qwen4.html` — PLANET EXPLORER, five seeded WebGL2 worlds (oceanic, desert, ice,
+  volcanic, banded gas giant) on a displaced icosphere: fBm+ridged terrain with LOD
+  octaves tied to camera altitude, per-kind palettes and night-side glows (city lights,
+  aurora, lava veins, storm bands), cloud and atmosphere shells, sun azimuth/elevation
+  through the terminator, and a continuous orbit→surface→orbit flight with no cut
+  (Qwen4 independent build, #9111), below.
 
 ## physicswalk.core.js engine notes (#1204)
 
@@ -966,3 +972,44 @@ reset; the sheet auto-folds unattended; phone 390×844 boots clean with the
 canvas filling the viewport; zero page errors across the run). Credits card
 `assist: 'solo'`, builder tag INKLING (the original brief — model trial round 4
 against inkling's sibling build #6176).
+
+## planet-qwen4.html engine notes (#9111 — PLANET EXPLORER, Qwen4 edition)
+
+A seeded planet you can orbit, drop onto and walk the surface of — Jon's brief
+asked for an independent Qwen4 build, so this never sees the GPT edition's
+source or renders (#9110 / PR #9112). Engine: hand-written WebGL2 in one
+self-contained file. The world is an adaptive icosphere (SUBDIV 5) displaced by
+a seeded fBm + ridged height field evaluated per-vertex in the VS, with LOD
+octaves tied to camera altitude so the disc is cheap in orbit and detailed at
+foot level. Five world kinds (oceanic, desert, ice, volcanic, banded gas giant)
+each carry their own palette, cloud deck, atmosphere tint and surface law —
+the gas giant has no ground and refuses descent with a cloud-deck toast.
+Flight is continuous: descend runs a 2.6 world-second eased dive from orbit to
+the surface, ascend a 2.2-second climb back, no cut between modes. The sun is a
+real directional light with an azimuth/elevation slider; the atmosphere is a
+fresnel shell and each kind has night-side glows (city lights, aurora, lava
+veins, storm bands) that only read where the terminator says night. Seeds are
+u32 through mulberry32 + `norm32` and restore from `?seed=&kind=` (acceptance
+seeds 7319 and 2171477416); attract mode is a 0.06 rad/s turntable until the
+first input. Audio is fully synthesized, unlocked on first gesture.
+
+Two gotchas cost real time here. WebGL2 has no `preserveDrawingBuffer`, so
+every pixel gate goes through a real `page.screenshot()` decoded by
+`scripts/lib/png.mjs` — `getImageData` returns black. And the fragment shader's
+normal fix-up must flip when `dot(N, vWpos-uCam) > 0`: the visible hemisphere
+already satisfies `dot < 0`, so the inverted test turned every normal inward
+and put the day lobe opposite the sun (the terminator gate then "failed" for
+what looked like a sun-position bug). A single-frame hue test is also flaky —
+one yaw can face a continent — so the palette gate drags through five yaw stops
+and keeps the bluest frame, and the night gate aims the sun from the live
+`yaw`/`pitch` in state rather than guessing.
+
+`window.__planetTest` exposes ready, frames, setSeed, setKind, setSun and state
+(mode, kind, kindIx, seed, dist, alt, lat, lon, heading, attract, sunAz, yaw,
+pitch, w, h). Verified by `npm run planetqwen4check` (23 gates: demo law —
+self-contained, credits.js + feedback.js, honest Qwen4 credit, not registered in
+games.js, inventoried in README + index card + DEMO_INDEX; boots with zero page
+errors; rAF advancing; acceptance-seed URL restore; planet visible and turning;
+all five kinds selectable; oceanic blue sweep; night terminator darkens the
+disc; descend→surface→ascend→orbit with altitude holding; gas giant deck
+refusal; portrait 390×844 boots clean). Credits card `assist: 'solo'`.
