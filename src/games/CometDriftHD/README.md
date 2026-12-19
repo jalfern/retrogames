@@ -748,38 +748,39 @@ brain gate). See the GP README for the full seat design and mutant history.
   `TRACK.pts[40]` of the course THIS process last selected — a sweep that
   does not put the course back reddens six drift gates with zero drift.
 
-- **OPEN — a black beam-and-leg slab stands on the run-off ridge near the
-  front-straight exit (scout slot c 2026-12-19, #7294):** at the first
-  sweeper after Sandbank's front straight a pure-black horizontal beam with
-  legs stands on the sand ridge, in frame on the desktop manual run (5.0 s),
-  the phone portrait leg (6.0 s) and the phone landscape leg (6.0 s), and it
-  is NOT a kart: it persists in the post-seat-law frame after #8967 shipped,
-  and the scenery plan's nearest props at the repro point (marshal_post,
-  barrier, flag, tree_pine) are none of them a black slab. A player reading
-  the run-off sees broken geometry. Identity unresolved inside the scout
-  time-box — next lane: a raycast probe from the chase camera through the
-  slab's screen position (ancestor chain + material + world position), then
-  name the prop and fix or re-scope the bullet.
-  **#8986 probe update (studio, 2026-12-19):** two permanent probes shipped for
-  this — `__cometHDTest.rayAt(nx, ny)` (screen-NDC ray → hit chain + material
-  hex + world position + distance) and `darkVis()` (every dark mesh in the
-  scene, sRGB-space filter so linear-color mid-greens don't mis-rank,
-  opacity-aware, each hit projected to screen and centre-raycast so the answer
-  says what the PLAYER sees). Evidence: a full-scene sweep finds 53 opaque
-  dark meshes and ZERO standalone beam shapes (no mesh ≥ 2.5u long and ≤ 1.2u
-  tall); at the 5 s repro point every dark transparent mesh within 40u is a
-  round prop shadow (3.4u disc, op 0.28) or the kart blob. Named top candidate:
-  **the start/finish gantry** — Sandbank's landmark (`landmark: 'gantry'`), the
-  only beam-and-legs structure in the scene (buildGantry: twin steel towers +
-  a 0x565c66 `beam` board and braces), standing over T.pts[0] on the front
-  straight with its legs in the sand gutter — exactly "a beam with legs on the
-  sand ridge near the front-straight exit", and the 0x565c66 board reads
-  near-black at dusk. Fallback candidate: the mesa-shadow planes (black, op
-  0.5, buildMesaShadows) land outside the track ring and could sit on the
-  run-off ridge. Next lane: rayAt at the scout's exact repro camera (manual
-  5.0 s / phone 6.0 s legs); if the chain lands in the gantry group the fix is
-  a dusk lighting/material pass on the beam board (lift 0x565c66 or rim-light
-  it), proven by screenshot.
+- **CLOSED (#9057, slot e 2026-12-19) — the black beam-and-leg slab on the
+  run-off ridge near the front-straight exit (scout slot c 2026-12-19, #7294
+  rotation):** the bullet was: at the first sweeper after Sandbank's front
+  straight a pure-black horizontal beam with legs stands on the sand ridge —
+  in frame on the desktop manual run (5.0 s), the phone portrait leg (6.0 s)
+  and the phone landscape leg (6.0 s); not a kart (it persists in the
+  post-seat-law frame after #8967); the scenery plan's nearest props at the
+  repro point are none of them a black slab. **#8986 probe update:**
+  `__cometHDTest.rayAt(nx, ny)` (screen-NDC ray → hit chain + material hex +
+  world position + distance) and `darkVis()` (every dark mesh, sRGB-space
+  filter, opacity-aware, projected + centre-raycast so the answer says what
+  the PLAYER sees) shipped for this; a full-scene sweep found no standalone
+  beam shape and named the top candidate — the start/finish gantry
+  (buildGantry: twin steel towers + a 0x565c66 board), the scene's only
+  beam-and-legs structure. **The fix (#9057):** the repro confirms it. Pixel-
+  first black-cluster hunt at the start frame (near-black mask → connected
+  components → rayAt) plus the slab census name the gantry deck (0x9aa0a8)
+  and board (0x565c66); pixel-read luma at the repro point 25–51 — phone
+  portrait deck luma 25, the scout's exact frame. Cause: the gantry was the
+  scene's only IBL-less metal (metalness 0.35/0.3 where the scenery law is
+  ≤ 0.05 — arch strata, windmill wood and dunes all obey it), so its
+  metallic component had no env map to reflect and read near-black at every
+  hour, worst on the shadow-side face. Fix: metalness → 0.05, board lifted
+  to a lit sign-grey 0x767e8a, faint emissive rim on steel + board so the
+  shadow-side face reads as steel at any hour. Proof: pixel-read deck
+  25→115 (portrait) / 51→124 (desktop), board 41→127, with before/after
+  screenshots; the new GANTRY LAW block in `cometdrifthdscenerycheck`
+  (metal ≤ 0.05, non-black emissive rim ≥ 0.2 — THREE defaults intensity to
+  1 over black, so colour matters — board luma ≥ 100) is red on the old code
+  (3 FAILs) and green on the new (138/0). Also shipped: `slabVis()`, a
+  shape-only permanent probe (world bbox ≥ 2u long, ≤ 1.5u tall, projected +
+  centre-raycast, NO luma filter — darkVis's sRGB≤120 filter misses 0x565c66,
+  whose channels sum to 280).
 
 ## Attract course selector (#794)
 

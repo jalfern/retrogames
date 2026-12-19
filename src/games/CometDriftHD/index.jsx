@@ -2488,6 +2488,57 @@ export default function CometDriftHD() {
                 })
                 return out
             },
+            // ---- QA probe for CometDriftHD#1 (the run-off slab) ----
+            // slabVis: every BEAM-SHAPE mesh in the scene (world bbox >= 2u
+            // long horizontally, <= 1.5u tall — the scout's "horizontal beam"
+            // class), each projected to screen and centre-raycast so the answer
+            // says what the PLAYER sees at that pixel. No luma filter: the
+            // slab reads dark under the live lighting (a 0x565c66 board at
+            // dusk/noon-shadow passes no sRGB filter), so the census is by
+            // shape, and rayAt names the prop from the hit chain.
+            slabVis: () => {
+                const out = []
+                const v = new THREE.Vector3()
+                const rc = new THREE.Raycaster()
+                const box = new THREE.Box3()
+                scene.traverse((o) => {
+                    if (!o.isMesh || !o.geometry) return
+                    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox()
+                    const gb = o.geometry.boundingBox
+                    if (!gb) return
+                    box.copy(gb).applyMatrix4(o.matrixWorld)
+                    const sx = box.max.x - box.min.x
+                    const sy = box.max.y - box.min.y
+                    const sz = box.max.z - box.min.z
+                    const longH = Math.max(sx, sz)
+                    if (longH < 2 || sy > 1.5) return
+                    o.getWorldPosition(v)
+                    const world = v.clone()
+                    v.project(camera)
+                    const rec = {
+                        name: o.name || o.type,
+                        world: [Math.round(world.x * 10) / 10, Math.round(world.y * 10) / 10, Math.round(world.z * 10) / 10],
+                        size: [Math.round(sx * 10) / 10, Math.round(sy * 10) / 10, Math.round(sz * 10) / 10],
+                        ndc: [Math.round(v.x * 100) / 100, Math.round(v.y * 100) / 100],
+                        vis: v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1,
+                    }
+                    const ms = Array.isArray(o.material) ? o.material : [o.material]
+                    const m = ms[0]
+                    if (m && m.color) rec.hex = m.color.getHexString()
+                    if (rec.vis) {
+                        rc.setFromCamera({ x: v.x, y: v.y }, camera)
+                        const h = rc.intersectObjects(scene.children, true)[0]
+                        if (h) {
+                            const chain = []
+                            for (let p = h.object; p; p = p.parent) chain.push(p.name || p.type)
+                            const hm = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material
+                            rec.hit = { chain: chain.reverse().join('/'), mat: hm && hm.color ? hm.color.getHexString() : null, dist: Math.round(h.distance) }
+                        }
+                    }
+                    out.push(rec)
+                })
+                return out
+            },
             // ---- QA probes for #5780 (drift-rubber fold) ----
             foldRubber, // drain g.rubberDelta onto the DataTexture exactly like tickWorld does
             rubberCensus: () => {
