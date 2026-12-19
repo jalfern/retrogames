@@ -422,12 +422,18 @@ const SSXGame = () => {
         setCourseVisuals()
         let shownHeat = g.heat
 
-        const putSpray = (x, y, z, vx, vy, vz) => {
+        const putSpray = (x, y, z, vx, vy, vz, sizeMul = 1) => {
             const i = spray.head
             spray.head = (spray.head + 1) % spray.n
             spray.pos[i * 3] = x; spray.pos[i * 3 + 1] = y; spray.pos[i * 3 + 2] = z
             sprayVel[i * 3] = vx; sprayVel[i * 3 + 1] = vy; sprayVel[i * 3 + 2] = vz
             sprayLife[i] = 1
+            // #8935: every flake gets its own grain — a plume is mixed size, not
+            // dots. The range straddles the old uniform 0.5 so the field's
+            // density reads the same; mul scales the whole burst (impacts throw
+            // bigger, softer grain).
+            spray.siz[i] = (0.3 + Math.random() * 0.6) * sizeMul
+            spray.alp[i] = 0
         }
 
         // #7825: the stands answer back. A roar swells with how close the rider
@@ -512,12 +518,20 @@ const SSXGame = () => {
                         const rp = slopePos(g.course, rr.s, rr.x)
                         const nb = 4 + Math.round(e.impact * 10)
                         for (let k = 0; k < nb; k++) {
-                            const fan = (Math.random() - 0.5) * (0.8 + e.impact * 1.4)
+                            // #8935: the impact throws a rooster tail, not a fan —
+                            // the angle spread widens with the drop (a soft roller
+                            // barely lifts, a hard drop sprays shoulder-wide), half
+                            // the grain rides low and fast out of the landing (the
+                            // racing sheet) and half lifts high (the puff), and the
+                            // lateral jitter scales with the impact.
+                            const fan = (Math.random() - 0.5) * (1.5 + e.impact * 2.4)
+                            const low = k % 2 === 0
                             putSpray(
                                 rp.x + Math.cos(rp.th) * fan, rp.y + 0.12, rp.z - Math.sin(rp.th) * fan,
-                                Math.cos(rp.th) * fan * 2 + (Math.random() - 0.5) * 2,
-                                1.8 + e.impact * 3.5 + Math.random() * 1.6,
-                                Math.sin(rp.th) * fan * 2 + (Math.random() - 0.5) * 2,
+                                Math.cos(rp.th) * fan * (low ? 3.2 : 1.6) + (Math.random() - 0.5) * (2.5 + e.impact * 2),
+                                low ? 0.9 + Math.random() * 1.3 : 2.2 + e.impact * 3.5 + Math.random() * 2.2,
+                                Math.sin(rp.th) * fan * (low ? 3.2 : 1.6) + (Math.random() - 0.5) * (2.5 + e.impact * 2),
+                                1.35,
                             )
                         }
                     }
@@ -1123,7 +1137,7 @@ const SSXGame = () => {
                         for (let k = 0; k < 26; k++) {
                             const a = Math.random() * Math.PI * 2
                             putSpray(pp.x + Math.cos(a) * 3, pp.y + 1 + Math.random() * 2, pp.z + Math.sin(a) * 3,
-                                Math.cos(a) * 2, 1.5 + Math.random() * 2, Math.sin(a) * 2)
+                                Math.cos(a) * 2, 1.5 + Math.random() * 2, Math.sin(a) * 2, 1.5)
                         }
                         audioController.playNoise(0.5, 0.12)
                         audioController.playSweep(180, 60, 0.5, 'sine', 0.07)
@@ -1173,9 +1187,18 @@ const SSXGame = () => {
                     spray.pos[i * 3 + 1] += sprayVel[i * 3 + 1] * dt
                     spray.pos[i * 3 + 2] += sprayVel[i * 3 + 2] * dt
                     sprayVel[i * 3 + 1] -= 6 * dt
-                    if (sprayLife[i] <= 0) spray.pos[i * 3 + 1] = -9999
+                    if (sprayLife[i] <= 0) { spray.pos[i * 3 + 1] = -9999; spray.alp[i] = 0 }
+                    else {
+                        // #8935: alpha over life — a ~90 ms fade-in so a flake
+                        // never pops on at full opacity, then a sine decay to
+                        // zero: soft at both ends, no linear cliff at the cut.
+                        const L = sprayLife[i]
+                        spray.alp[i] = Math.min(1, (1 - L) / 0.14) * Math.sin(L * Math.PI * 0.5)
+                    }
                 }
                 spray.geo.attributes.position.needsUpdate = true
+                spray.geo.attributes.aSize.needsUpdate = true
+                spray.geo.attributes.aAlpha.needsUpdate = true
                 // #844: debris boards tumble away from the wipeout site
                 for (let i = debris.length - 1; i >= 0; i--) {
                     const d = debris[i]
@@ -1364,6 +1387,10 @@ const SSXGame = () => {
             animateDecor(world, g.tick, crowdHype(p.s, world.userData.standS ?? Infinity))
             if (crystals) animateCrystals(crystals.userData.gems, g.tick)   // #8544: spin, bob, spent-pop
             syncHud()
+            // #8935: the spray shader's size attenuation — keep it at the
+            // drawing-buffer half-height so aSize reads as world units exactly
+            // where the old PointsMaterial size did.
+            spray.pts.material.uniforms.uScale.value = renderer.domElement.height * 0.5
             renderer.render(scene, camera)
         }
 
@@ -1950,7 +1977,7 @@ const SSXGame = () => {
             window.removeEventListener('pointercancel', onCanvasUp)
             cancelAnimationFrame(raf)
             disposables.forEach((d) => { if (d.dispose) d.dispose() })
-            spray.geo.dispose(); spray.pts.material.map?.dispose(); spray.pts.material.dispose()
+            spray.geo.dispose(); spray.pts.material.uniforms.uMap.value.dispose(); spray.pts.material.dispose()
             for (const gr of grooves) { gr.geo.dispose(); gr.mesh.material.dispose(); scene.remove(gr.mesh) }
             trail.geo.dispose(); trail.mesh.material.dispose(); scene.remove(trail.mesh)
             if (streaks) { streaks.geo.dispose(); streaks.pts.material.map?.dispose(); streaks.pts.material.dispose(); camera.remove(streaks.pts) }

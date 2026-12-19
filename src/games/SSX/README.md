@@ -37,7 +37,9 @@ takeoff throws OVER.
   glade and the crash-obstacle trees/rocks are plan entries, their primitives
   derive from the plan, and the swap removes exactly the primitives whose GLB
   landed), neon rails and city pylons, rigs
-   that crouch/grab/spin/flip/tumble, spray sprites. `index.jsx` is paint,
+   that crouch/grab/spin/flip/tumble, spray sprites (#8935: the spray is a
+  per-particle size/alpha points shader — mixed grain, sine-decayed alpha over
+  life, landing rooster tails — not one uniform `PointsMaterial`). `index.jsx` is paint,
    sound, HUD and input only. #731: trees span all four shelf species
    (`tree_pine`, `tree_pine_snow`, `tree_pine_tall`, `tree_oak`) picked per
    instance, with continuous scale/rotation spread and a per-instance material
