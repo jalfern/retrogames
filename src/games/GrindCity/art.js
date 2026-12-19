@@ -1530,8 +1530,9 @@ function makeCloudTexture(seed) {
         const edge = Math.min(1, Math.min(u, 1 - u) * 4)          // fade the band ends
         const a = (0.08 + rnd01(i * 11 + seed) * 0.14) * edge
         const grad = g.createRadialGradient(x, y, 0, x, y, r)
-        grad.addColorStop(0, `rgba(255,252,244,${a})`)
-        grad.addColorStop(1, 'rgba(255,252,244,0)')
+        // #8729 inc 6 — cloud undersides catch the setting sun, not noon white
+        grad.addColorStop(0, `rgba(255,226,196,${a})`)
+        grad.addColorStop(1, 'rgba(255,226,196,0)')
         g.fillStyle = grad
         g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill()
     }
@@ -1546,9 +1547,12 @@ function makeHazeTexture() {
     cv.width = 8; cv.height = 64
     const g = cv.getContext('2d')
     const grad = g.createLinearGradient(0, 64, 0, 0)
-    grad.addColorStop(0, 'rgba(223,232,239,0.50)')
-    grad.addColorStop(0.55, 'rgba(223,232,239,0.22)')
-    grad.addColorStop(1, 'rgba(223,232,239,0)')
+    // #8729 inc 6 — the mist bank is sunset mist: warm where it was noon blue.
+    // A warm NEUTRAL, not a full amber: the bank is one mesh across every
+    // grade, and the cold districts (east harbour) must still carry it.
+    grad.addColorStop(0, 'rgba(236,214,182,0.50)')
+    grad.addColorStop(0.55, 'rgba(236,214,182,0.22)')
+    grad.addColorStop(1, 'rgba(236,214,182,0)')
     g.fillStyle = grad
     g.fillRect(0, 0, 8, 64)
     const tex = new THREE.CanvasTexture(cv)
@@ -1562,9 +1566,9 @@ function makeGlowTexture() {
     cv.width = cv.height = S
     const g = cv.getContext('2d')
     const grad = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2)
-    grad.addColorStop(0, 'rgba(255,242,192,0.55)')
-    grad.addColorStop(0.4, 'rgba(255,236,178,0.22)')
-    grad.addColorStop(1, 'rgba(255,236,178,0)')
+    grad.addColorStop(0, 'rgba(255,224,168,0.55)')   // #8729 inc 6 — the halo burns gold
+    grad.addColorStop(0.4, 'rgba(255,210,150,0.22)')
+    grad.addColorStop(1, 'rgba(255,210,150,0)')
     g.fillStyle = grad
     g.fillRect(0, 0, S, S)
     const tex = new THREE.CanvasTexture(cv)
@@ -1580,13 +1584,18 @@ function makeGlowTexture() {
 // about the sky is worse than none (reflections would disagree with the
 // backdrop the player sees), so the environment is BUILT from the same stops
 // the dome draws.
+// #8729 inc 6 — GOLDEN HOUR: the city's lit windows only read as lights under
+// a sun-down sky. The plaza keeps its blue identity — zenith a shade deeper
+// than noon, mid steel over the tower ring — but the lower two rungs burn
+// amber → gold where the noon haze band sat. One ladder still feeds the dome
+// AND the IBL (slice 196's law), and the district grades still override it.
 export const SKY_GRAD = [
-    [0, '#2e6fd4'],    // zenith
-    [0.45, '#7db4e8'], // mid
-    [0.75, '#cfe3f2'], // haze band
-    [1, '#f4e9d0'],    // horizon warm
+    [0, '#28509a'],    // zenith — dusk blue, deeper than noon
+    [0.45, '#7d94c0'], // mid — steel over the tower ring
+    [0.75, '#e2a878'], // haze band — amber where the sun set
+    [1, '#ffd9a0'],    // horizon — gold
 ]
-export const SUN_SKY_COL = '#fff2c0'              // the SKY's sun disc
+export const SUN_SKY_COL = '#ffbe6e'              // the SKY's sun disc — inc 6: low and amber
 export const SUN_DIR = { x: -120, y: 60, z: 180 } // where the dome puts it
 export const SKY_ENV_INTENSITY = 0.5              // tuned by eye against the dome
 // #7817 slice 4 — the grade layer's handles: buildSky holds its parts so
@@ -3118,11 +3127,16 @@ export function stepParticles(p, dt) {
 // (cool mullion stripes + slab bands, sparse lit panes), concrete (grey spandrel
 // grid with ledge lines). A tower's family is hashed from its index, so the
 // skyline is the same city every run and never repeats a neighbour.
-function makeBrickFacade() {
+// #8729 inc 6 — every family takes a `lit` flag: the same tile baked sun-down.
+// The base cools and darkens toward dusk, and the punched/mullion grids switch
+// from a sparse noon pattern to a hashed lit one (warm offices, an odd cool
+// floor, dark glass between) — because under a golden-hour sky a facade that
+// shows NO light reads as a wall, and a facade washed flat reads as a sticker.
+function makeBrickFacade(lit = false) {
     const cv = document.createElement('canvas')
     cv.width = 64; cv.height = 128
     const g = cv.getContext('2d')
-    g.fillStyle = '#8a5644'; g.fillRect(0, 0, 64, 128)
+    g.fillStyle = lit ? '#54382f' : '#8a5644'; g.fillRect(0, 0, 64, 128)
     // mortar courses + staggered head joints
     g.strokeStyle = 'rgba(58,36,28,0.5)'; g.lineWidth = 1
     for (let y = 4; y < 128; y += 6) { g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.stroke() }
@@ -3133,12 +3147,17 @@ function makeBrickFacade() {
     // silled punched windows, a few lit
     for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 3; c++) {
-            const lit = (r * 5 + c * 11 + ((r * c) % 4)) % 4 === 0
+            const on = lit
+                ? (r * 5 + c * 11 + ((r * c) % 4)) % 2 === 0          // inc 6: half the brick burns
+                : (r * 5 + c * 11 + ((r * c) % 4)) % 4 === 0          // noon: a few offices
             // #8359 — facade articulation: a recess shadow frame behind each
             // punched window so the opening reads cut-in, not painted on.
             g.fillStyle = 'rgba(34,22,17,0.55)'
             g.fillRect(7 + c * 18, 7 + r * 15, 12, 11)
-            g.fillStyle = lit ? '#ffd98a' : '#2c2320'
+            // #8729 inc 6 — the lit bake warms the burn in three shades so a
+            // grid of windows is not one flat yellow: hash picks the shade.
+            const shade = (r * 3 + c * 7) % 3
+            g.fillStyle = on ? ['#ffd98a', '#ffc46a', '#ffe3a8'][shade] : (lit ? '#241d1a' : '#2c2320')
             g.fillRect(8 + c * 18, 8 + r * 15, 10, 9)
             g.fillStyle = 'rgba(214,190,160,0.8)'
             g.fillRect(7 + c * 18, 17 + r * 15, 12, 2)
@@ -3156,12 +3175,14 @@ function makeBrickFacade() {
     return tex
 }
 
-function makeGlassFacade() {
+function makeGlassFacade(lit = false) {
     const cv = document.createElement('canvas')
     cv.width = 64; cv.height = 128
     const g = cv.getContext('2d')
     const grad = g.createLinearGradient(0, 0, 0, 128)
-    grad.addColorStop(0, '#7d94ae'); grad.addColorStop(1, '#54687e')
+    // #8729 inc 6 — the lit glass tower darkens to dusk steel: the panes that
+    // burn carry the family's light, the rest of the face goes cool and dark.
+    grad.addColorStop(0, lit ? '#46586c' : '#7d94ae'); grad.addColorStop(1, lit ? '#2c3a4a' : '#54687e')
     g.fillStyle = grad; g.fillRect(0, 0, 64, 128)
     // vertical mullions + floor slab bands
     g.fillStyle = 'rgba(38,50,64,0.85)'
@@ -3176,8 +3197,15 @@ function makeGlassFacade() {
     // sparse lit panes read as offices still burning
     for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
-            if ((r * 7 + c * 13) % 11 !== 0) continue
-            g.fillStyle = 'rgba(234,242,255,0.9)'
+            const on = lit
+                ? (r * 7 + c * 13) % 3 === 0                          // inc 6: a third of the panes burn
+                : (r * 7 + c * 13) % 11 === 0                         // noon: a whisper
+            if (!on) continue
+            // #8729 inc 6 — most burn warm, one pane in four stays cool: a
+            // full-warm grid reads as signage, a mixed grid reads as offices.
+            g.fillStyle = lit
+                ? ((r * 3 + c * 5) % 4 === 0 ? 'rgba(214,230,255,0.9)' : 'rgba(255,206,138,0.92)')
+                : 'rgba(234,242,255,0.9)'
             g.fillRect(2 + c * 8, 2 + r * 16, 6, 10)
         }
     }
@@ -3187,11 +3215,11 @@ function makeGlassFacade() {
     return tex
 }
 
-function makeConcreteFacade() {
+function makeConcreteFacade(lit = false) {
     const cv = document.createElement('canvas')
     cv.width = 64; cv.height = 128
     const g = cv.getContext('2d')
-    g.fillStyle = '#98948a'; g.fillRect(0, 0, 64, 128)
+    g.fillStyle = lit ? '#66625a' : '#98948a'; g.fillRect(0, 0, 64, 128)
     // spandrel bands between floors + ledge shadow lines
     for (let y = 0; y < 128; y += 16) {
         g.fillStyle = 'rgba(122,118,110,0.9)'; g.fillRect(0, y + 10, 64, 6)
@@ -3202,10 +3230,12 @@ function makeConcreteFacade() {
     // punched window grid
     for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 4; c++) {
-            const lit = (r * 7 + c * 13 + ((r * c) % 5)) % 3 === 0
+            const on = lit
+                ? (r * 7 + c * 13 + ((r * c) % 5)) % 2 === 0          // inc 6: half the bays burn
+                : (r * 7 + c * 13 + ((r * c) % 5)) % 3 === 0          // noon: a third
             // #8359 — recess shadow frame so the punch reads cut-in.
             g.fillStyle = 'rgba(52,50,46,0.5)'; g.fillRect(5 + c * 14, 3 + r * 16, 11, 10)
-            g.fillStyle = lit ? '#ffe3a1' : '#39435a'
+            g.fillStyle = on ? ((r * 3 + c * 7) % 3 === 0 ? '#ffe3a1' : '#ffc46a') : (lit ? '#2a3242' : '#39435a')
             g.fillRect(6 + c * 14, 4 + r * 16, 9, 8)
         }
     }
@@ -3219,6 +3249,12 @@ function makeConcreteFacade() {
 }
 
 const FACADE_MAKERS = [makeBrickFacade, makeGlassFacade, makeConcreteFacade]
+// #8729 inc 6 — the same three families baked sun-down (the facade pattern's
+// law: a whole lit skyline costs three canvases, not one per tower). Built
+// lazily — art.js is imported by Node-side checkers, and the bakes need a
+// document. Cloned per box with its own repeat like the noon tiles.
+let LIT_FACADES = null
+const litFacades = () => (LIT_FACADES ??= FACADE_MAKERS.map((make) => make(true)))
 // per-family material tint multiplied over the tile: brick warm, glass cool,
 // concrete neutral — the per-building variety the skyline lacked
 const FACADE_TINT = [
@@ -3705,12 +3741,20 @@ export function buildCity(scene) {
     const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff5040 })
     SKYLINE.forEach((b, i) => {
         const style = Math.floor(rnd01(i * 7 + 3) * 3) % 3
-        const tex = facades[style].clone()
+        // #8729 inc 6 — the skyline switches its lights on: most rises wear the
+        // sun-down bake (hashed, so the lit pattern is the city every run), the
+        // rest keep the noon tile on a cool dusk-side shade. A skyline where
+        // every tower glows reads as signage; two thirds glowing reads as dusk.
+        const litTower = rnd01(i * 31 + 7) < 0.66
+        const tex = (litTower ? litFacades() : facades)[style].clone()
         tex.needsUpdate = true
         tex.repeat.set(Math.max(1, Math.round(b.w / 5)), Math.max(2, Math.round(b.h / 5)))
         const tint = 0.62 + b.tone * 0.3
         const ft = FACADE_TINT[style]
-        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0], tint * ft[1], tint * ft[2]) })
+        // inc 6 — unlit rises take the cool shade (the sun's other side); lit
+        // rises keep their tint so the window bake carries the warmth.
+        const shade = litTower ? [1, 1, 1] : [0.8, 0.83, 0.92]
+        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0] * shade[0], tint * ft[1] * shade[1], tint * ft[2] * shade[2]) })
         const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.dp), mat)
         m.position.set(Math.cos(b.a) * b.r, b.h / 2, Math.sin(b.a) * b.r)
         m.rotation.y = -b.a
@@ -3785,8 +3829,46 @@ export function buildCity(scene) {
     // soft radial pool spills on the sidewalk in front — one shared gradient
     // canvas, the facade pattern's law. The dark shops stay dark: the wall
     // reads lived-in, not lit-strip.
-    const LIT_GLASS = [0xffc46a, 0xffb054, 0xffd98c].map((h) => new THREE.MeshBasicMaterial({ color: h }))
-    const LIT_SIGN = [0xffe08a, 0xffcf6e].map((h) => new THREE.MeshBasicMaterial({ color: h }))
+    // #8729 inc 6 — the strips stop being flat stickers: the glass bakes as a
+    // shop INTERIOR (floor glow at the sill, shade at the transom, mullions
+    // and shelf silhouettes for structure) and the sign bakes as a LIGHTBOX
+    // (dark frame, warm core, glyph dashes). Flat saturated amber read as a
+    // color grade pasted on the wall; a gradient with mullions reads as a
+    // lit room behind glass. Two shared canvases, the facade pattern's law.
+    const glassTex = (() => {
+        const cv = document.createElement('canvas')
+        cv.width = 64; cv.height = 32
+        const g = cv.getContext('2d')
+        const grad = g.createLinearGradient(0, 0, 0, 32)
+        grad.addColorStop(0, '#7a4e2c')    // transom shade
+        grad.addColorStop(0.5, '#d99a52')
+        grad.addColorStop(1, '#ffc878')    // floor glow at the sill
+        g.fillStyle = grad; g.fillRect(0, 0, 64, 32)
+        // mullions + a shelf run + a counter block: structure, not a bar
+        g.fillStyle = 'rgba(42,26,16,0.85)'
+        for (let x = 0; x < 64; x += 16) g.fillRect(x, 0, 2, 32)
+        g.fillRect(0, 6, 64, 2)                       // transom rail
+        g.fillRect(20, 14, 14, 3)                    // shelf
+        g.fillRect(40, 18, 12, 3)
+        g.fillRect(6, 22, 10, 6)                      // counter
+        const t = new THREE.CanvasTexture(cv)
+        t.colorSpace = THREE.SRGBColorSpace
+        return t
+    })()
+    const lightboxTex = (() => {
+        const cv = document.createElement('canvas')
+        cv.width = 64; cv.height = 16
+        const g = cv.getContext('2d')
+        g.fillStyle = '#241a10'; g.fillRect(0, 0, 64, 16)   // dark frame
+        g.fillStyle = '#ffd98c'; g.fillRect(3, 3, 58, 10)   // lightbox core
+        g.fillStyle = '#c8863c'                              // glyph dashes
+        for (let x = 8; x < 56; x += 9) g.fillRect(x, 6, 5, 4)
+        const t = new THREE.CanvasTexture(cv)
+        t.colorSpace = THREE.SRGBColorSpace
+        return t
+    })()
+    const LIT_GLASS = [0xffc46a, 0xffb054, 0xffd98c].map((h) => new THREE.MeshBasicMaterial({ map: glassTex, color: h }))
+    const LIT_SIGN = [0xffe08a, 0xffcf6e].map((h) => new THREE.MeshBasicMaterial({ map: lightboxTex, color: h }))
     const poolTex = (() => {
         const cv = document.createElement('canvas')
         cv.width = 64; cv.height = 64
@@ -3801,12 +3883,16 @@ export function buildCity(scene) {
     const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
     const poolGeo = new THREE.PlaneGeometry(1, 1)
     SHOPFRONTS.forEach((s, i) => {
-        const tex = facades[s.style].clone()
+        // #8729 inc 6 — a lit shop wears the sun-down bake (lit windows above
+        // the glass strip, dark glass between); a dark shop keeps the noon
+        // tile. The warm wash softens from inc 3's flat multiply: the bake
+        // already carries the light, so the wash only leans the face gold.
+        const tex = (s.lit ? litFacades() : facades)[s.style].clone()
         tex.needsUpdate = true
         tex.repeat.set(Math.max(1, Math.round(s.w / 5)), Math.max(1, Math.round(s.h / 5)))
         const tint = 0.66 + s.tone * 0.3
         const ft = FACADE_TINT[s.style]
-        const warm = s.lit ? [1.16, 1.02, 0.82] : [1, 1, 1]
+        const warm = s.lit ? [1.06, 0.99, 0.88] : [1, 1, 1]
         const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0] * warm[0], tint * ft[1] * warm[1], tint * ft[2] * warm[2]) })
         const m = new THREE.Mesh(new THREE.BoxGeometry(s.dp, s.h, s.w), mat)
         m.position.set(Math.cos(s.a) * s.r, s.h / 2, Math.sin(s.a) * s.r)
@@ -3850,7 +3936,10 @@ export function buildCity(scene) {
         // bytes, fog grades it with the horizon.
         if (i % 6 === 2) {
             const uh = 7 + rnd01(i * 7 + 11) * 9
-            const utex = facades[s.style].clone()
+            // #8729 inc 6 — the mid-rise follows its shop's lights: a lit block
+            // wears the sun-down bake too, so the storey above a lit shop is
+            // not the only dark slab in an otherwise glowing wall.
+            const utex = (s.lit ? litFacades() : facades)[s.style].clone()
             utex.needsUpdate = true
             utex.repeat.set(Math.max(1, Math.round((s.w * 0.9) / 5)), Math.max(1, Math.round(uh / 5)))
             const utint = 0.66 + rnd01(i * 9 + 3) * 0.3

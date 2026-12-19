@@ -15490,6 +15490,53 @@ stale copy had red'd the s138 gauge pin on `11.5 < 11.5`). gcwearcheck
 ALL GREEN. Build green. Shots at 1280×720 (attract + two ridden views):
 the wall gains vertical depth, the ledge sees blocks instead of a ribbon.
 
+## #8729 increment 6 — the city commits to golden hour
+
+The critic's verdict on inc 1–5 (verdict at 74c4cee) was the pair leg's
+whole story: at the line-run camera the city is a thin band plus sky, and
+the head's only visible delta was inc 3's uniform warm wash — a flat color
+multiply on the shop wall — which the judge read as "a color grade pasted
+on," artificial and glitzy, next to a noon-blue sky with the shop lights
+already on. The incoherence was the tell: a STATIC daytime dome over a
+dusk-lit street. Inc 6 stops hedging — the plaza wears the sun-down it
+already pretends to be, and the wash becomes architecture.
+
+- **THE SKY.** `SKY_GRAD` re-graded in place (slice 196's law: one ladder
+  still feeds the dome AND the IBL, both loop-counted by the pin): zenith a
+  deeper dusk blue, mid steel over the tower ring, the lower two rungs burn
+  amber → gold where the noon haze band sat. `SUN_SKY_COL` goes low and
+  amber; the sun disc's halo and the cloud undersides catch the setting sun
+  instead of noon white; the mist bank is warm neutral (not full amber — one
+  mesh across every grade, the cold districts still carry it).
+- **THE LIGHT.** The plaza baseline in index.jsx — the state the grade layer
+  captures as the floor — goes golden hour: fog sunset haze (0xe9cda6), sun
+  0xffc084 at 2.7, hemi steel-amber over sand at 1.2. The districts'
+  overrides still win over it; `?look=east` verified cold-harbour-identical
+  in character, distinct from the plaza.
+- **THE FACADES.** Each family takes a `lit` bake (lazy — Node-side checkers
+  import art.js and have no document): the base cools and darkens toward
+  dusk and the window grids switch from the sparse noon pattern to a hashed
+  lit one in three shades (brick half burns, glass a third of panes with one
+  in four staying cool, concrete half the bays). Two thirds of the skyline
+  wears the lit bake (`rnd01(i*31+7) < 0.66`), the rest keep the noon tile
+  on a cool dusk-side shade — a skyline where every tower glows reads as
+  signage, two thirds glowing reads as dusk. Lit shops and their inc 5
+  mid-rises wear the same bake; the inc 3 wash softens from a flat multiply
+  to a lean, because the bake now carries the light.
+- **THE STRIPS.** The dusk glass and sign stop being flat saturated amber
+  stickers (the judge's "horizontal bars"): the glass bakes as a shop
+  INTERIOR — floor glow at the sill, transom shade above, mullions and shelf
+  silhouettes for structure — and the sign bakes as a LIGHTBOX: dark frame,
+  warm core, glyph dashes. Two shared canvases, the facade pattern's law;
+  per-shop hue still rides the material color.
+- **THE PROOF.** grindcheck ALL GREEN (the slice-196 pins are loop-counts
+  over the shared stops and an absence check on the old inline ladder — the
+  re-grade moves values, not the law), grindcamcheck ALL GREEN, gcwearcheck
+  ALL GREEN, eslint clean on both changed files. Shots at 1280×720 ridden:
+  the band reads as city lights under a sun-down sky — lit window grids on
+  the towers, lightbox signage and structured shop glass at the wall, warm
+  horizon and low sun disc — instead of a warm filter over noon.
+
 ## THE TERMINAL OPENS (#8820 — the levels axis: the sixth park and card 12, lane mini)
 
 THE TERMINAL is the sixth park (x 240..288) and card 12 (STAGES[12], THE

@@ -587,7 +587,10 @@ const GrindCityGame = () => {
         renderer.shadowMap.enabled = SHA
         renderer.shadowMap.type = THREE.BasicShadowMap
         const scene = new THREE.Scene()
-        scene.fog = new THREE.Fog(0xdfe8ef, 60, 200)
+        // #8729 inc 6 — GOLDEN HOUR plaza baseline: the fog is sunset haze, not
+        // noon blue-grey. This is the shipped state the grade layer captures as
+        // the plaza floor; the districts' overrides still win over it.
+        scene.fog = new THREE.Fog(0xe9cda6, 60, 200)
         const camera = new THREE.PerspectiveCamera(72, 1, 0.1, 600)
 
         buildSky(scene)
@@ -674,7 +677,9 @@ const GrindCityGame = () => {
         buildEdge(scene)
         const life = buildLife(scene)
 
-        const sun = new THREE.DirectionalLight(0xfff3d6, 3.1)
+        // #8729 inc 6 — the sun is low and gold (dusk), not white noon: the
+        // park's own grade floor, overridable per district like everything else.
+        const sun = new THREE.DirectionalLight(0xffc084, 2.7)
         sun.position.set(-40, 55, 40)
         sun.castShadow = true
         // #8519 — the shadow camera was a loose ±60 box with the default
@@ -691,7 +696,9 @@ const GrindCityGame = () => {
         sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60
         sun.shadow.camera.updateProjectionMatrix()
         scene.add(sun)
-        const hemi = new THREE.HemisphereLight(0xcfe2f5, 0x9a8f7a, 1.35)
+        // #8729 inc 6 — the sky fill warms with the grade: steel-amber above,
+        // sand below, a shade down from the noon blue/earth pair.
+        const hemi = new THREE.HemisphereLight(0xd8c2a4, 0xa08a70, 1.2)
         scene.add(hemi)
         // #7817 slice 4 — the park wears its district: ONE grade layer re-paints
         // sky dome, fog, sun, hemisphere and IBL per park identity (art.js).
