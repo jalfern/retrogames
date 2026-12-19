@@ -162,26 +162,41 @@ export function drawTube(ctx, g, tick, opts = {}) {
     ctx.lineWidth = 1
     ctx.globalAlpha = a
 
-    // deep-center glow: the far end breathes with the rim pulse
-    const pulse = 0.55 + 0.45 * Math.sin(tick * 0.06)
+    // deep-center glow: the far end breathes with the rim pulse. #8847: the
+    // pulse floor keeps the vanishing point lit — at the old trough (0.10) the
+    // mouth read as a black hole exactly where the receding read should burn.
+    const pulse = 0.72 + 0.28 * Math.sin(tick * 0.06)
     const grad = ctx.createRadialGradient(CX, CY, 2, CX, CY, RF * 0.92)
-    grad.addColorStop(0, colA(0, 0.26 * pulse * a))
+    grad.addColorStop(0, colA(0, 0.34 * pulse * a))
+    grad.addColorStop(0.5, colA(0.15, 0.14 * pulse * a))
     grad.addColorStop(1, colA(0, 0))
     ctx.fillStyle = grad
     ctx.beginPath(); ctx.arc(CX, CY, RF * 0.92, 0, Math.PI * 2); ctx.fill()
 
-    // far ring, faintly powered — glows with the rim pulse instead of going flat
+    // hot core at the vanishing point — the burn-out the look page promises
+    // (#8847): a small lit disc so the far end converges into light, not a hole
+    const core = ctx.createRadialGradient(CX, CY, 0, CX, CY, RF * 0.3)
+    core.addColorStop(0, colA(0, 0.3 * pulse * a))
+    core.addColorStop(1, colA(0, 0))
+    ctx.fillStyle = core
+    ctx.beginPath(); ctx.arc(CX, CY, RF * 0.3, 0, Math.PI * 2); ctx.fill()
+
+    // far ring, powered — burns with the rim pulse: a wide halo pass under the
+    // core pass so the burn-out reads as phosphor, not a hairline circle (#8847)
     ctx.save()
     const cf = col(0)
     ctx.shadowColor = cf
-    ctx.shadowBlur = (5 + 2.5 * Math.sin(tick * 0.06)) * a
-    ctx.strokeStyle = cf
-    ctx.lineWidth = 1.8
+    ctx.shadowBlur = (9 + 3 * Math.sin(tick * 0.06)) * a
+    ctx.strokeStyle = colA(0, 0.28 * a)
+    ctx.lineWidth = 5
     ctx.beginPath()
     for (let i = 0; i <= n; i++) {
         const p = ringPt(g, i, 0)
         if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y)
     }
+    ctx.stroke()
+    ctx.strokeStyle = cf
+    ctx.lineWidth = 2.2
     ctx.stroke()
     ctx.restore()
 

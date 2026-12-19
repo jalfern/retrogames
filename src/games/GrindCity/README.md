@@ -15489,3 +15489,48 @@ origin/main re-merge brought #8793's `MAXV` literal fix — the branch's
 stale copy had red'd the s138 gauge pin on `11.5 < 11.5`). gcwearcheck
 ALL GREEN. Build green. Shots at 1280×720 (attract + two ridden views):
 the wall gains vertical depth, the ledge sees blocks instead of a ribbon.
+
+## THE TERMINAL OPENS (#8820 — the levels axis: the sixth park and card 12, lane mini)
+
+THE TERMINAL is the sixth park (x 240..288) and card 12 (STAGES[12], THE
+TERMINAL LINE) — and the first with a ROOF: every other park's sky is its
+ceiling; the terminal is the city's transit hall, indoor light against the
+outdoor sun. The line is ARCHITECTURE (the college sheet's signature, built
+original): the card drops on the mezzanine slab, pops its crisp south edge
+onto the ticket hall's floor, weaves the counters and desks, passes the
+broken office-window (WALL6's notch, z -3..3, sill 0.5 — the structural set
+piece; the hall-side KICKER6 launches the flight over the sill), and rides
+the departures concourse to the skylight shaft's crown (MOUND6). The
+terminal's steel is its own furniture: the mezzanine rail run (mezz-rail,
+2.9 over the slab's south edge) and the gate line (gate-line, 0.7 over the
+concourse flats) — appended LAST so every stored grind.ri index rides
+untouched (#8096 precedent). The objectives reuse the established ids
+(railGrab / switch3 / roofMega — the OBJ_TARGETS table stays pinned); the
+clock keeps descending (35 — the ladder runs 65/60/55/50/45/40/35).
+
+- **THE LOOK.** TERMINAL_LOOK is the sixth grade key: terrazzo pour (warm
+  r>g>b, lighter than the quarry's bone), fog pulled IN hardest of the six
+  (22/105 — the shed's interior haze), hemi split cool-above / warm-below
+  (the interior's own signature), late-afternoon sky through the open mouth.
+  The shed's architecture draws: roof slab on eight cross trusses + two
+  purlins, ten columns, four skylight shafts (bright roof panel + warm floor
+  pool — hall, window's east side, the crown, the concourse), and
+  TERMINAL_KIT's 21 station-furniture anchors (9 lamp standards, 6 seating
+  rows, 6 sorting crates) — all seated on flat floor, clear of the
+  mezzanine, climb, both rails, wall, notch, kicker, crown, desks and seat.
+- **THE STREAM (the win condition of the geometry).** grindcheck's
+  `#8820 the terminal STREAM` row rides the line end to end at the CRUISE
+  FLOOR (6.5): seat → south edge → hall → kicker → THROUGH the notch →
+  concourse → ollie onto the gate-line → ride east. No tumble at any tick,
+  12.52 s inside the stage's own 35 s clock, five seeds identical.
+  Prove-red: splice the gate-line out of RAILS and the run never latches —
+  the row is red on the steel's absence. Honest robustness note: closing the
+  notch does NOT kill the run (a raised sill, a zero-width notch or a flat
+  kicker each still carry the rider across — the sim's landing snap sets an
+  airborne rider over a closed wall); the wall-carry finding is filed for a
+  later session, not chased here.
+- **THE PROOF (this checkpoint).** grindcheck ALL GREEN with the new stream
+  row (the run pre-dates the row's final description text — text-only
+  delta, logic verified; CI re-runs the file as committed). eslint clean.
+  STILL OPEN for the next session: browser screenshots (desktop + phone —
+  the sameness test's visual record), the full README polish, then the PR.

@@ -45,6 +45,10 @@ export const PARKS = [
     // east of the commons — a parking structure mid-build. Its card joins
     // LADDER's LOT branch as it lands (one entry each).
     { id: 'LOT', name: 'THE LOT' },
+    // THE TERMINAL — the sixth park (#8820, lane mini): the city's transit
+    // hall, east of the lot — the first park with a roof. Its card joins
+    // LADDER's TERMINAL branch as it lands (one entry each).
+    { id: 'TERMINAL', name: 'THE TERMINAL' },
 ]
 
 // The ladder's shape, as data: each branch names its park, the STAGES indices
@@ -77,6 +81,13 @@ export const LADDER = [
     // flow west across the whole world to the plaza's steel; the branch
     // deepens as the lot's ground does.
     { park: 'LOT', branch: 4, cards: [11], capstone: 11 },
+    // THE TERMINAL (#8820): the descent's sixth park — the city's transit
+    // hall, the first with a roof. One card hangs here — with one card, that
+    // card crowns the branch (the first-card law every prior branch rode).
+    // Its capstone is the park's own line through the architecture (the
+    // mezzanine steel closes the tour in-park); the branch deepens as the
+    // terminal's ground does.
+    { park: 'TERMINAL', branch: 5, cards: [12], capstone: 12 },
 ]
 
 export const STAGES = [
@@ -324,6 +335,37 @@ export const STAGES = [
             { id: 'rev3',    name: 'TRIPLE FLOW · 3 REVERTS',        short: 'REVERT ×3', pts: 1500 },
             { id: 'switch3', name: 'FAKIE THE POUR · 3 SWITCH TRICKS', short: 'SWITCH ×3', pts: 1900 },
             { id: 'grab2',   name: 'THE LONG RIDE WEST · 2 RAIL GRABS', short: 'GRAB ×2', pts: 2500 },
+        ],
+    },
+    {
+        // #8820 (lane mini — the breadth axis of the squad plan, goal #7803
+        // item 1): the TERMINAL's first card, and the ladder's descent past
+        // the work ground — the sixth park and the first with a ROOF. The
+        // park is the city's transit hall: terrain AND steel (TERMINAL_RAILS
+        // — the mezzanine rail run and the gate line, appended last so every
+        // stored grind.ri index rides untouched), and the line is
+        // ARCHITECTURE: the card drops on the mezzanine slab, pops its crisp
+        // south edge onto the ticket hall's furniture floor, weaves the
+        // counters and desks, passes the broken office-window (the wall's
+        // notch — the structural set piece), and rides the departures
+        // concourse to the skylight shaft's crown. The objectives REUSE
+        // established ids (the OBJ_TARGETS table stays pinned — no new gate
+        // ships with a new park): the mezzanine rail run closes the grab in
+        // the park's own steel, switch3 is the established geography-free
+        // counter (the lot's own proof, #8780), and the shaft crown is the
+        // terminal's own launch for the mega (the plaza's roof-deck crest
+        // stays the proven one — the counter is geography-free). The clock
+        // keeps descending (35 — the ladder runs 65/60/55/50/45/40).
+        park: 'the-terminal',
+        capstone: true,
+        name: 'THE TERMINAL LINE',
+        short: 'TERMINAL',
+        time: 35,
+        blurb: 'THE ROOF OPENS — mezzanine steel, fakie the hall, shaft air under the skylight',
+        objs: [
+            { id: 'railGrab', name: 'THE MEZZANINE LINE · RAIL GRAB', short: 'MEZZ GRAB', pts: 2000 },
+            { id: 'switch3',  name: 'FAKIE THE HALL · 3 SWITCH TRICKS', short: 'SWITCH ×3', pts: 2400 },
+            { id: 'roofMega', name: 'THE SHAFT ANSWERS · MEGA AIR',  short: 'SHAFT MEGA', pts: 3000 },
         ],
     },
 ]
