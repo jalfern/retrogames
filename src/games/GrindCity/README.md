@@ -15954,7 +15954,7 @@ or fails to parse (never pops empty). Every swapped prop is tagged
 The skated line crossed bare concrete: the city ring (#8729's baked context)
 starts above ~25 m, the people (#8891) stand at the shop wall, and nothing —
 no palm, lamp, bin, planter or stop — hugged the curb, ledge or rail the line
-grides. The frozen environment-and-people sheet puts the dressing WITH the
+grinds. The frozen environment-and-people sheet puts the dressing WITH the
 line; this slice puts it on the park's own geography, meshes + placement only.
 `STREETLINE_KIT` (ambience.js — explicit anchors, zero randomness) draws
 twelve anchors in buildCity's kit language, seated through `groundHeightAt`:
