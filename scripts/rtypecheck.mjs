@@ -303,6 +303,64 @@ const runBot = (seed, max = 20000) => {
     gs.pod.mount = 'tail'
 }
 
+{ // #7294 scout round 2: the proximity vacuum is a PARK law, never a FLY law —
+  // a ship chasing its own launch downrange never vacuums the shell back. The
+  // tail mount made this bite: launch (3.6) outruns the ship (≤3.4), so a
+  // stern-launched shell was overtaken by its own stream and sat inside the
+  // dock radius the moment its grace expired — deploy was a no-op whenever the
+  // ship flew right. The edge touch-recall (#2823) stands: park-only.
+    const gs = makeGame(31)
+    gs.ship.inv = 999999
+    gs.caps.push({ id: 1, x: gs.ship.x + 4, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'force' })
+    step(gs, {}); gs.events.length = 0 // the capsule plugs in
+    step(gs, { wear: true }); gs.events.length = 0 // turn the Force to the tail
+    step(gs, { b: true }); gs.events.length = 0 // launch from the stern
+    r.check('#7294 the tail-worn shell launches — fly, with the grace window open',
+        gs.pod.state === 'fly' && gs.pod.mount === 'tail' && gs.pod.grace > 0,
+        `state=${gs.pod.state} mount=${gs.pod.mount} grace=${gs.pod.grace}`)
+    let redocked = -1
+    for (let i = 0; i < 15 && redocked < 0; i++) {
+        step(gs, { right: true }); gs.events.length = 0
+        if (gs.pod && gs.pod.state === 'attached') redocked = i
+    }
+    r.check('#7294 the ship chasing its own launch never vacuums it back',
+        redocked === -1, redocked === -1 ? 'stayed out' : `re-docked at tick ${redocked} (grace expiry)`)
+    // the recall verb still brings it home — deploy is a rhythm, not a one-way
+    // ticket: bring the shell within hailing distance and call
+    gs.pod.x = gs.ship.x + 24
+    step(gs, { b: true }); gs.events.length = 0
+    let home = false
+    for (let i = 0; i < 30 && !home; i++) { step(gs, {}); home = gs.pod && gs.pod.state === 'attached'; gs.events.length = 0 }
+    step(gs, {}); gs.events.length = 0 // the snap to the worn home lands on the next tick
+    r.check('#7294 the recall verb still brings the shell home to the WORN end',
+        home && gs.pod.mount === 'tail' && Math.abs(gs.pod.x - gs.ship.x + POD.tailX) < 1e-6,
+        `state=${gs.pod ? gs.pod.state : 'gone'} mount=${gs.pod ? String(gs.pod.mount) : '-'}`)
+}
+
+{ // #7294 the wing's mirror of the same law — seat two's chase never vacuums
+  // its own launch back either (the CPU wing WEARs the tail, #8148, so this
+  // is live gear, not a corner case)
+    const gs = makeGame(23)
+    enableCoop(gs)
+    const w = gs.wing
+    w.human = true
+    w.inv = 999999
+    gs.ship.inv = 999999
+    w.pod = { id: gs.nextId++, state: 'attached', x: w.x + POD.noseX, y: w.y, grace: 0 }
+    step(gs, {}, { wear: true }); gs.events.length = 0 // wear it tail
+    step(gs, {}, { b: true }); gs.events.length = 0 // launch from the stern
+    r.check('#7294 the wing\'s tail-worn shell launches — fly, with the grace window open',
+        w.pod.state === 'fly' && w.pod.mount === 'tail' && w.pod.grace > 0,
+        `state=${w.pod.state} mount=${w.pod.mount} grace=${w.pod.grace}`)
+    let redocked = -1
+    for (let i = 0; i < 15 && redocked < 0; i++) {
+        step(gs, {}, { right: true }); gs.events.length = 0
+        if (w.pod && w.pod.state === 'attached') redocked = i
+    }
+    r.check('#7294 the wing\'s chase never vacuums its own launch back',
+        redocked === -1, redocked === -1 ? 'stayed out' : `re-docked at tick ${redocked} (grace expiry)`)
+}
+
 { // #8117 the rear read — a round chased from behind PLUGS on the tail-worn
   // shell and reaches the hull on the nose-worn one. The contrast IS the lesson.
     const gs = makeGame(22)

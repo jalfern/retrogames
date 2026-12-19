@@ -125,7 +125,8 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   rulebook grinds: hull segments, turrets, mines, pods.
 - **Force-pod law (S2)**: states `attached | fly | park | return`. B (or C)
   toggles deploy/recall; a parked shell holds at `camX + W - 14` so it never
-  leaves the screen; touching the ship re-docks; armour clamps it
+  leaves the screen; the ship touching a PARKED shell re-docks (a flying
+  shell is never vacuumed back — #7294 round 2); armour clamps it
   (`pd.x = wall - rad`) rather than dying — the shell survives by refusal,
   but the left wall still grinds a shell the pilot abandons. Attached, the
   shell burns with the pilot (killShip drops it); a deployed one outlives its

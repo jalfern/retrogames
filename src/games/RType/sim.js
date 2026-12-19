@@ -2062,7 +2062,17 @@ function runWorld(gs, pad, frozen, pad2) {
             pd.x += POD.launch
             if (pd.x >= gs.camX + W - POD.parkPad) { pd.x = gs.camX + W - POD.parkPad; pd.state = 'park' }
         }
-        if (!frozen && sAlive && (pd.state === 'fly' || pd.state === 'park') && !(pd.grace > 0) &&
+        // #7294 scout round 2: the proximity vacuum is a PARK law, never a FLY
+        // law — the deployed shell streams forward, and a ship chasing it
+        // downrange never vacuums its own launch back. The tail mount made
+        // this bite: launch (3.6) outruns the ship (≤3.4), so a stern-launched
+        // shell was overtaken by its own stream and sat inside the dock radius
+        // the moment its grace expired — deploy was a no-op whenever the ship
+        // flew right, against the #8117 law above ("deploy is untouched: the
+        // shell streams forward from wherever it wore"). The edge touch-recall
+        // stands (#2823): the ship flies into the shell waiting at the screen
+        // edge and takes it home.
+        if (!frozen && sAlive && pd.state === 'park' && !(pd.grace > 0) &&
             Math.hypot(pd.x - s.x, pd.y - s.y) <= POD.dock) { pd.state = 'attached'; gs.events.push('poddock') }
         if (pd.state === 'return') {
             const dx = podHomeX(s, pd) - pd.x, dy = s.y - pd.y
@@ -2996,7 +3006,10 @@ function runWing(gs, pad2, frozen) {
             pd.x += POD.launch
             if (pd.x >= gs.camX + W - POD.parkPad) { pd.x = gs.camX + W - POD.parkPad; pd.state = 'park' }
         }
-        if (!frozen && (pd.state === 'fly' || pd.state === 'park') && !(pd.grace > 0) &&
+        // #7294: the same law as seat one — the proximity vacuum is a PARK
+        // law, never a FLY law; the wing's chase never vacuums its own launch
+        // back (and the CPU wing WEARs the tail, #8148, so this is live gear).
+        if (!frozen && pd.state === 'park' && !(pd.grace > 0) &&
             Math.hypot(pd.x - w.x, pd.y - w.y) <= POD.dock) { pd.state = 'attached'; gs.events.push('poddock') }
         if (pd.state === 'return') {
             // #2841: an asked-for shell flies to the CALLER — seat one pressed POD
