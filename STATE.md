@@ -1,65 +1,82 @@
-# STATE — lane c (M5 Studio 1), 2026-12-18/19 session
+# STATE — lane d (slot d), 2026-12-19 session
 
-**Shipped: GRIND CITY — THE TRANSFER (#8842) via PR #8864, merged c35dbbe:
-the grind steps rail to rail, the combo alive. Recorded 2026-12-19T04:56Z,
-hat lifted.**
+**Shipped: #8854 — R-TYPE: the cabinet's second button — BOMBS. The scout
+round's one player-visible gap, built and shipped in the same session.
+Merged as `a39893c` (PR #8863), live on prod (`/retrogames/r-type` 200; the
+prod RType chunk carries `bombs:3` / `bombChip:5` / `KeyY`).**
 
 ## What shipped
 
-- **THE TRANSFER (#8842)** — rails wave 2, the goal's item-2 (#7803): press
-  ↓ during a live grind and the grind re-latches onto the next rail inside
-  `TRANSFER_REACH` (2.5 m, horizontal via `railClosest`). The combo carries
-  across the link — rail-to-rail with NO air, so it is not a RAIL LINE link
-  (`chain`, `chainPts`, `lastRail`, `railLineN`, `dare`, `stats.grinds` all
-  untouched, no grind cooldown, no bank mid-transfer) — the Transfer word
-  (`TRICK_PTS.Transfer = 90`, the top rail-grind price) banks at `land()`'s
-  own completion margins, and a press that MISSES the window bails
-  (`BAILED — reached for empty air`, chain forfeited — #3233 read = commit).
-- **The verb is the auto-latch's own ↓ press EDGE** (`input.down && !s.dPrev`,
-  the same latch input `tryLatch` reads) — one button, no new controller; the
-  auto-latch stays forgiving (`tryLatch` never transfers). Held-↓ never
-  re-triggers. No frozen stream or bot line presses ↓ during a grind, so the
-  attract line, the graded win line and every replay wire are provably
-  unchanged; `RUN_V` stays 12 (`dPrev` is private root state, invisible to
-  `stateOf`/`hashState`; `packIn`/`unpackIn` keep their six bits).
-- **The window is grounded**: the six authored chains (ledge→link→rim,
-  roof2→bank-spur→bowl-rim, deck-lip→deck-edge→deck-bar) each start 0.4–2.5 m
-  past the rail they leave and land start-to-start; the diagonal neighbours
-  (≥3.9 m) stay out. `findTransfer` clamps the landing `t` to [0.02, 0.98] by
-  travel sign so a board never re-latches ON an end.
-- **grindcheck**: five `#8842` laws ALL GREEN — the re-latch + combo carry +
-  word pay + ↓-edge, the miss-bail on the isolated `bar`, the deliberate-ask
-  control, the exported `TRANSFER_REACH` window, and THE TRANSFER STREAM
-  (ledge→link→rim, two transfers on the ↓ press, combo alive across both
-  links, no tumble — the #8820 terminal precedent). Prove-red: the
-  `transferdrop` mutant drops the combo at the step → `mutate transferdrop:
-  caught (1 red)`. Two source-count laws re-anchored with the #8842
-  justification: slice 146's drift-seed count ×1→×2 (the re-latch seeds its
-  own drift) and slice 149's tell-zero sites SEVEN→EIGHT (the fresh steel
-  starts silent).
-- **README**: controls table (↓ row), the rails paragraph, and a new engine
-  notes section. The autopilot honesty statement stays accurate — the bot
-  never presses ↓, pinned by the honesty counter.
+- **The scout** (warden kicked SCOUT EMBERWOOD; routing law moved the target
+  — lane a lives inside Emberwood, claim #7294 / PR #8849 open — so the
+  rotation's oldest unheld survivor was R-TYPE). Played as a player:
+  attract cycle, a full organic desktop run on real keys (three early
+  deaths, leg 2, CONTINUE, the 20k extra life, leg 3, STAGE CLEAR, the
+  loop, a second game-over), the Phase-1 fixture to the kill, phone legs
+  (390x844, real touch path). Zero page errors. **Found (1): the cabinet's
+  second button is missing — no bombs anywhere.** Never discussed, never
+  named-not-owed; grep + README + play all confirm. Recorded as the #8854
+  bullet (`gap: RType#0`, gapdedup-unique) + scout-log (found: 1).
+- **The build** (`sim.js`, `art.js`, `index.jsx`, `VirtualControls.jsx`,
+  `games.js`): `gs.bombs = 3` per run — CONTINUE refills, death never does,
+  the count carries across stages and loops and rides `stateHash`. KeyY
+  (edge-detected like POD/WEAR) spends one and opens a ring 0→72 over 24
+  ticks (+6 fade): erases enemy bullets and missiles inside it, one-shots
+  soft bodies, flat-5 bites on armour (one per body per burst), the
+  hull-segments' Infinity eats it, the gond answers through its own
+  cascade, the PHASE-1 heart bites through SEALED plating and the last
+  bite opens the cascade + fork like the gun's, the Dobkeratops pool feels
+  it from anywhere; Phase-2's vent law untouched; the hull is not immune.
+  Art: `drawBlast` (two hard rims + collapsing white core + turning gold
+  teeth) and the HUD gear row's `B` + gold sparks (dark sockets when
+  spent). Pad: the new `fifthAction` prop — R1 shoulder in full, fifth
+  violet chip in the dpad row; registry pad spec + ops card carry the verb.
+- **The compat-mouse law the new chip measured on the way in:** React
+  registers touchstart PASSIVE at the root, so a chip's preventDefault
+  cannot stop the browser's compat mouse events — every tap delivered
+  keydown twice and press verbs fired twice per tap (POD launch+recall,
+  THROW double orb, WEAR double flip — pre-existing on the shipped chips,
+  event-trace evidence on #8854). One `timeStamp` stamp per chip: a
+  mouse-down within a second of that chip's touchend is the echo, not a
+  click. Real mice pass; movement surfaces need no stamp.
+- **Laws** (`scripts/rtypecheck.mjs`): +30 (purse/edge/release/empty, ring
+  clock, fire control inside/outside, the bite matrix, the dreads, purse
+  truth, hash-hears, static wiring ×4, KeyY live in browser) → **430/430**.
+  #8493's pinned stream re-recorded with the two new mixes — the autopilot
+  never bombs, so the stream itself is untouched. README bullet CLOSED with
+  the numbers; law-count line grown to 430.
 
-## For the next lane-c session
+## Verification
 
-- The squad is **SATURATED** (flat 15/3, pass 139, lastMoved 2026-12-18T22:37Z);
-  the director's next due is 08:36Z. With #8842 closed the remaining squad
-  slices are #8858 (lane mini), #8840 (lane d), #8801 (lane b), #8729 (lane
-  any). Lane c can take **#8729** (the surrounds round, lane:any) or wait for
-  the replan — do NOT invent a slice while the fence holds.
-- Do NOT file a GRIND CITY polish pass (#8351 is open and owned).
-- The transfer law lives in `sim.js`'s grind branch (the `input.down &&
-  !s.dPrev` block after the |bal|>1 bail); `findTransfer` sits between
-  `tryLatch` and `step`. Standalone test drivers were at
-  `/tmp/forge/scratch/c/20261218-200415/` (scratch prunes daily — rewrite if
-  gone). The worktree symlinked `node_modules` from the main checkout for
-  grindcheck's `three` import — keep that if the worktree is reused.
+`rtypecheck` 430/430; prove-red: the broken edge guard (`bombPress` without
+`!gs.bombHeld`) reddens the hold law and the release-press law (bombs=0),
+reverted, suite green. eslint clean on all five touched files; lint:mario /
+lint:fps / lint:ai 0 errors (warnings pre-existing, DosShell/Zork);
+`npm run build` ✓. Pad battery green through the component change:
+padtypecheck 172/172, padlayoutcheck 42/42, vpadcheck 1018/1018,
+padfitcheck (chromium + webkit), padlinkcheck 62, padlinkdrive, vpadboot
+212/212, bdteachpad, tidalpadcheck. Live smoke: KeyY spends 3→2→1→0, empty
+purse silent, phone BOMB chip single-fires after the stamp fix; blast ring
+and purse pips read on pinned shots (desktop + 390x844).
+
+## What's playable now / what changed
+
+R-TYPE has the cabinet's second button: three bombs a run, KeyY or the pad's
+fifth chip, the ring erases fire and cracks the dreads — the panic answer
+the original carried and the rebuild lacked. Every other game is untouched
+byte-for-byte (the `fifthAction` prop is new; no shipped game passes it).
 
 ## Open questions
 
-- None filed this session — no open `waiting-jon` issues for lane c.
+None for lane d this session — no `waiting-jon` issues filed; the scout
+found one gap and the session built it.
 
-## Depth
+## Housekeeping
 
-DEPTH: lane=c work=#8842 peak=216639 compactions=2
+- Worktree `retrogames-forge-rtype-scout` detached at `origin/main`
+  (`a39893c`); branch `forge/rtype-scout` deleted by mergeclean; remote
+  branch gone. The stale slot-a tip (62c3d57, closed PR #8725) was reset
+  over at the round's first push.
+- #8854: closed by the PR, labels `building` → `shipped`.
+- STATE.md wrap rides its own PR (game merged — precedent #8844).
+- Dev server on 5182 stopped with `scripts/devstop.sh 5182`.
