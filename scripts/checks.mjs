@@ -462,6 +462,9 @@ export const MANUAL_CHECKS = [
   // #4968: PELICAN ON THE BOARDWALK — browser-driven demo gate (Chrome via
   // CDP over file://, no dev server); advisory from the lane: npm run pelicanboardwalkcheck.
   "scripts/pelicanboardwalkcheck.mjs",
+  // #9111: PLANET EXPLORER (Qwen4 edition) — browser-driven demo gate (Chrome
+  // over file://, no dev server); advisory from the lane: npm run planetqwen4check.
+  "scripts/planetqwen4check.mjs",
   // #3648: SNOW GLOBE — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run snowglobecheck.
   "scripts/snowglobecheck.mjs",
