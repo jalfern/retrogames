@@ -411,6 +411,41 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         }
     }, [vp, ptype, visible, hidden, secondPad, thirdAction, fourthAction, fifthAction, secondActionProp, diag, skin, measureFit])
 
+    // #8920 — publish the pad band's height as --vcpad-h so a game with
+    // bottom-anchored chrome (a message bar, a caption) can lift it above the
+    // pad on touch screens instead of sitting underneath the thumbs. Unset
+    // means 0px: desktop, and every page the pad is not drawn, byte-for-byte
+    // as before. The bar unmounts while hidden, so the property leaves with it.
+    useEffect(() => {
+        const root = document.documentElement
+        const publish = () => {
+            const el = padRef.current
+            if (!el) { root.style.removeProperty('--vcpad-h'); return }
+            let top = el.getBoundingClientRect().top
+            // The #4323 type chip rides fixed ABOVE the bar; it is chrome too —
+            // a game lifting its copy above --vcpad-h must clear the chip, not
+            // sit under it. Any fixed sibling in the lower half of the screen
+            // counts; top chrome (ARCADE / PAUSE) and absolute copy do not.
+            const host = el.parentElement
+            if (host) {
+                for (const s of Array.from(host.children)) {
+                    if (s === el || getComputedStyle(s).position !== 'fixed') continue
+                    const sr = s.getBoundingClientRect()
+                    if (sr.height > 0 && sr.top > window.innerHeight * 0.5 && sr.top < top) top = sr.top
+                }
+            }
+            root.style.setProperty('--vcpad-h', `${Math.max(0, Math.round(window.innerHeight - top))}px`)
+        }
+        publish()
+        const id = requestAnimationFrame(publish)
+        window.addEventListener('resize', publish)
+        return () => {
+            cancelAnimationFrame(id)
+            window.removeEventListener('resize', publish)
+            root.style.removeProperty('--vcpad-h')
+        }
+    }, [visible, hidden, tFull, measureFit])
+
     const fire = useCallback((code, type) => {
         window.dispatchEvent(new KeyboardEvent(type, {
             code,

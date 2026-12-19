@@ -1117,7 +1117,10 @@ const MystGame = () => {
               {AGE_LIST.filter((a) => hud.links?.[a]).map((a) => <span key={a} className="text-emerald-300/70 mr-2 uppercase">{a}</span>)}
             </div>
           </div>
-          <div className="absolute bottom-0 left-0 right-0 bg-black/70 px-4 py-2 text-[13px] text-amber-50/90 min-h-[52px]" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}>
+          {/* #8920 — on a phone the pad owns the bottom band; --vcpad-h (published
+              by VirtualControls while the bar is drawn) lifts this message above
+              it. Unset on desktop: the bar stays at the foot, as the original's. */}
+          <div className="absolute left-0 right-0 bg-black/70 px-4 py-2 text-[13px] text-amber-50/90 min-h-[52px]" style={{ bottom: 'var(--vcpad-h, 0px)', paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}>
             {/* #7896 item 3: the touch press cue — the spot under the finger,
                 named, until the finger lifts. No desktop counterpart: the
                 cursor already does that job there. */}
