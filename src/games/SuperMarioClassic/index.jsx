@@ -72,6 +72,49 @@ const C = {
     flag: '#00a800',
 }
 
+// ---- Sky: stepped band gradient (#8827 gap 1) ---------------------------
+// The sky was one flat C.sky rect across ~60% of the frame — the shelf's
+// lo-fi void beside textured neighbours (contact sheet, rung 7). The NES
+// graded skies with bands; this does it in its own palette: four blue steps
+// zenith→horizon, each seam dithered with a 2px checker so the steps read
+// as air, not stripes. The gradient is built in CANVAS space (mapped through
+// the letterbox oy/scale) so the side bands meet the 256x240 window with no
+// seam. Underground stays flat — there is no light to band.
+const SKY_BANDS = ['#487ce8', '#5c94fc', '#74a8fc', '#a8ccfc']
+const SKY_SEAMS = [88, 136, 184] // viewBox px; horizon = ground top (11.5 tiles)
+let skyGradCache = null
+let skyGradKey = ''
+let skyGradCtx = null
+
+const skyGradient = (ctx, w, h, oy, scale) => {
+    const key = `${w}x${h}:${oy}:${scale}`
+    if (skyGradKey !== key || skyGradCtx !== ctx) {
+        const g = ctx.createLinearGradient(0, oy, 0, oy + VIEW_H * scale)
+        g.addColorStop(0, SKY_BANDS[0])
+        for (let i = 0; i < SKY_SEAMS.length; i++) {
+            const t = SKY_SEAMS[i] / VIEW_H
+            g.addColorStop(t, SKY_BANDS[i])       // hard step at the seam
+            g.addColorStop(t, SKY_BANDS[i + 1])
+        }
+        skyGradCache = g
+        skyGradKey = key
+        skyGradCtx = ctx
+    }
+    return skyGradCache
+}
+
+const ditherSkySeams = (ctx, w, oy, scale) => {
+    const cell = Math.max(1, Math.round(scale))   // one viewBox pixel on screen
+    for (let i = 0; i < SKY_SEAMS.length; i++) {
+        const ys = Math.round(oy + SKY_SEAMS[i] * scale)
+        ctx.fillStyle = SKY_BANDS[i]              // darker air sinks into the lighter band
+        for (let y = ys; y < ys + 2 * cell; y += cell) {
+            const phase = ((y - ys) / cell) % 2
+            for (let x = phase * cell; x < w; x += 2 * cell) ctx.fillRect(x, y, cell, cell)
+        }
+    }
+}
+
 // ---- Pixel font (5x7) ------------------------------------------------
 // One glyph language for the whole frame: every canvas string (HUD, attract,
 // popups, overlays, block '?') draws through GLYPHS instead of ctx.fillText,
@@ -1080,13 +1123,21 @@ const SuperMarioGame = () => {
         }
 
         const draw = () => {
-            // sky
-            ctx.fillStyle = level.bg === 'under' ? C.skyUnder : C.sky
-            ctx.fillRect(0, 0, viewWidth, viewHeight)
-
             const scale = Math.min(viewWidth / VIEW_W, viewHeight / VIEW_H)
             const ox = Math.floor((viewWidth - VIEW_W * scale) / 2)
             const oy = Math.floor((viewHeight - VIEW_H * scale) / 2)
+
+            // sky — banded gradient + dithered seams in canvas space (#8827);
+            // underground stays flat black
+            if (level.bg === 'under') {
+                ctx.fillStyle = C.skyUnder
+                ctx.fillRect(0, 0, viewWidth, viewHeight)
+            } else {
+                ctx.fillStyle = skyGradient(ctx, viewWidth, viewHeight, oy, scale)
+                ctx.fillRect(0, 0, viewWidth, viewHeight)
+                ditherSkySeams(ctx, viewWidth, oy, scale)
+            }
+
             ctx.save()
             ctx.translate(ox, oy)
             ctx.scale(scale, scale)
