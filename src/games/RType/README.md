@@ -441,6 +441,44 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+- **CLOSED by #8957 — the cabinet's fourth item arrived: the MISSILE
+  upgrade (scout, SCOUT R-TYPE #8957, slot e; built the same session):**
+  the original R-Type (Irem, arcade, 1987) carries four items — laser
+  crystal, Speed Up, Bit and Missile: "when the Missile upgrade is
+  collected, firing the main shot also fires two homing missiles at the
+  same time, including when charging a Wave Cannon shot." This rebuild
+  carried three of the four and the bombs (#8854), but no missile for the
+  pilot anywhere — every missile in the sim was an enemy hunter weapon.
+  The scout proved it by play (attract, an organic desktop run to a
+  Phase-1 clear on the last life, the fixture tour to the finale, the
+  phone legs, zero page errors): the pod stream never offered the fourth
+  case. **The build:** the M pod rides leg 1 at a fixed spot (scroll 940,
+  y 120 — the dcap/scap/ocop/hcap pattern, authored y, zero rng, the
+  tuned streams stay themselves, and it re-rides every loop because the
+  loop rebuilds leg 1's schedule). **The arm:** `ship.missiles` per hull
+  (S4 symmetry), +500 on the first pod and +1000 on the spare like every
+  spare in the house; it rides `stateHash` as sim truth and the wreck
+  strips it with the hull (power-armour law — respawn rebuilds the ship).
+  **The verb-less law:** every main-shot event per hull — vulcan press,
+  charged release, double press, lance release, wave release — looses a
+  pair (two darts in a V at ±0.45 rad); they hunt the nearest threat for
+  `CFG.mslHome` 240 ticks (the hunter's own budget, mirrored — a missile
+  never loops the screen), then straighten and sail past; six in flight
+  is the cap (`CFG.mslCap`) so the stream never floods; each dart bites
+  for one and spends itself on the first body it touches, plating clanking
+  like it clanks the stream. **The art:** the house capsule silhouette in
+  amber with a walking dart stamp; the dart in flight is the hunter's own
+  rotating silhouette turned around with a two-frame exhaust; one amber
+  bead behind the option beads on the gear row says the pair is aboard.
+  **The prove-red:** cutting the press hook reddens the pair law and the
+  cap law (msls=0); the #8493 pins re-recorded with the hash shape (the
+  pod rides past the pin window — the autopilot's stream is untouched);
+  winnability re-measured: solo 5/12, co-op 7/12 — the floors hold.
+  rtypecheck carries the laws (arm and spare, press and cap, the release,
+  the hunt and the straighten, the bite, the strip, the hash, the seat-two
+  symmetry, the fixed spot, and the browser leg's real-key pair) with the
+  pins re-recorded.
+
 - **CLOSED by #8854 — the cabinet's second button arrived: BOMBS
   (scout, SCOUT R-TYPE #8854, slot d; built the same session):** the
   original R-Type (Irem/Namco, arcade, 1987) carries two buttons on the

@@ -140,7 +140,7 @@ export const CFG = {
     // the lane; a spare M pod pays points like every spare in the house.
     mslSpeed: 3.4,     // a hair under the vulcan stream — its own voice
     mslHome: 240,      // ticks of hunt before the straighten (4 s)
-    mslTurn: 0.045,    // rad/tick — purposeful, not a lock
+    mslTurn: 0.02,     // rad/tick — a gentle arc (radius ~170 px), not a loop
     mslCap: 6,         // live missiles in flight
     // #8854 the cabinet's second button — the BOMB. A limited purse of
     // expanding blasts: they erase enemy fire inside the ring, one-shot soft

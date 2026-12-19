@@ -281,6 +281,32 @@ const SPR = has ? {
         g.fillStyle = '#083028' // capsule seam
         g.fillRect(10, 1, 2, 8)
     })),
+    // #8957 the M pod: the arcade's fourth item — an amber case with a dart
+    // stamp walking its shimmer (the pair it arms, in flight)
+    mcap: [0, 1, 2].map((f) => makeSpr(16, 10, (g) => {
+        g.fillStyle = '#5a3008'
+        g.fillRect(1, 1, 14, 8)
+        g.fillStyle = '#c07018'
+        g.fillRect(2, 2, 12, 6)
+        g.fillStyle = '#fff2d0' // the dart: nose forward, exhaust behind
+        const ox = 3 + (f === 1 ? 2 : f === 2 ? 4 : 0)
+        g.fillRect(ox + 3, 4, 2, 2)
+        g.fillRect(ox, 4, 3, 2)
+        g.fillStyle = '#382004' // capsule seam
+        g.fillRect(10, 1, 2, 8)
+    })),
+    // #8957 the pilot's missile in flight: the hunter's own silhouette turned
+    // around — amber body, white nose, a two-frame exhaust flicker
+    msl: [0, 1].map((f) => makeSpr(12, 6, (g) => {
+        g.fillStyle = '#704010'
+        g.fillRect(2, 1, 8, 4)
+        g.fillStyle = '#d88018'
+        g.fillRect(3, 2, 7, 2)
+        g.fillStyle = '#fff2d0' // nose
+        g.fillRect(9, 2, 2, 2)
+        g.fillStyle = f === 1 ? '#ffd870' : '#ff9040' // exhaust
+        g.fillRect(0, 2, 3, 2)
+    })),
     // #2919 the option orb: a golden sphere with a rotating specular facet
     // (the seed's rotation discipline, in the arcade's bullion palette)
     opt: [0, 1, 2, 3].map((f) => makeSpr(8, 8, (g) => {
@@ -1037,6 +1063,16 @@ export function drawMissile(ctx, m, camX) {    const x = Math.round(m.x - camX),
     ctx.restore()
 }
 
+// #8957 the pilot's homing pair rides the shots array as kind 'm' — the same
+// rotating silhouette language as the hunter's, in the M pod's amber
+export function drawMsl(ctx, q, camX) {
+    ctx.save()
+    ctx.translate(Math.round(q.x - camX), Math.round(q.y))
+    ctx.rotate(q.a)
+    ctx.drawImage(SPR.msl[(q.id + Math.floor((q.t || 0) / 3)) % 2], -6, -3)
+    ctx.restore()
+}
+
 export function drawBullet(ctx, b, camX) {
     if (b.dart) { // #2938 the duelist's own round: a crimson dart that reads as
         // ITS gun before your eye finds the shooter — hull colours, hot tip,
@@ -1068,7 +1104,8 @@ export function drawBullet(ctx, b, camX) {
 export function drawCap(ctx, c, camX) {
     const set = c.type === 'force' ? SPR.fcap : c.type === 'bit' ? SPR.bcap
         : c.type === 'double' ? SPR.dcap : c.type === 'speed' ? SPR.scap
-            : c.type === 'options' ? SPR.ocap : c.type === 'half' ? SPR.hcap : SPR.cap
+            : c.type === 'options' ? SPR.ocap : c.type === 'half' ? SPR.hcap
+                : c.type === 'missile' ? SPR.mcap : SPR.cap
     const f = Math.floor(Date.now() / 250) % set.length
     ctx.drawImage(set[f], Math.round(c.x - camX) - 8, Math.round(c.y) - 5)
 }
@@ -1686,6 +1723,12 @@ export function drawHud(ctx, gs) {
     for (let i = 0; i < optN; i++) {
         ctx.fillStyle = ((gs.tick >> 3) % 4) === 0 ? '#fff2c0' : '#ffd870'
         ctx.fillRect(90 + textWidth(wl) + 8 + i * 7, H - 5, 4, 4)
+    }
+    // #8957 the M pod's arm: one amber bead behind the option beads — the
+    // pair is aboard and riding the main shot
+    if (gs.ship.missiles) {
+        ctx.fillStyle = ((gs.tick >> 3) % 4) === 0 ? '#ffe0b0' : '#d88018'
+        ctx.fillRect(90 + textWidth(wl) + 8 + optN * 7, H - 5, 4, 4)
     }
     // #2919 the summon names itself at the score field, ember-style (#2906)
     if (gs.optAnn > 0) drawText(ctx, 'OPTIONS', 108, 8, ((gs.tick >> 2) % 2) ? '#ffd870' : '#7c5a10')
