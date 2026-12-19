@@ -319,10 +319,34 @@ const paintRim = (ctx, gs, bob, doorIdx, dim = 0) => {
     })
     ctx.fillStyle = '#e8ecf5'; ctx.beginPath(); ctx.arc(212, 26, 9, 0, Math.PI * 2); ctx.fill()
     ctx.fillStyle = '#1c1638'; ctx.beginPath(); ctx.arc(216, 23, 8, 0, Math.PI * 2); ctx.fill()
-    ctx.fillStyle = '#05060f'
-    ctx.beginPath(); ctx.moveTo(RIM.keep[0][0], RIM.keep[0][1])
-    for (const p of RIM.keep) ctx.lineTo(p[0], p[1])
-    ctx.closePath(); ctx.fill()
+    // #8856 art pass: the Hollow Keep gets depth. Same silhouette, same pixels
+    // in state — only three presentation layers: dusk haze rising in the stone
+    // (the fill stops at the horizon maroon instead of one flat black), a
+    // moon-side sheen clipped to the silhouette from the crescent at (212,26),
+    // and mist pooling at its foot behind the hamlet, so the skyline anchor
+    // reads as stone at distance instead of a cut-out slab.
+    const keepPath = () => {
+        ctx.beginPath(); ctx.moveTo(RIM.keep[0][0], RIM.keep[0][1])
+        for (const p of RIM.keep) ctx.lineTo(p[0], p[1])
+        ctx.closePath()
+    }
+    keepPath()
+    const kg = ctx.createLinearGradient(0, 48, 0, 130)
+    kg.addColorStop(0, '#05060f'); kg.addColorStop(1, '#1b142c')
+    ctx.fillStyle = kg; ctx.fill()
+    ctx.save(); keepPath(); ctx.clip()
+    const mg = ctx.createRadialGradient(212, 26, 8, 212, 26, 190)
+    mg.addColorStop(0, 'rgba(200,210,255,0.22)'); mg.addColorStop(1, 'rgba(200,210,255,0)')
+    ctx.fillStyle = mg; ctx.fillRect(0, 40, W, 92)
+    // skylight on the crown: the top of the silhouette catches the open sky,
+    // fading out by the crenellations so the towers have mass, not just edge
+    const sg = ctx.createLinearGradient(0, 46, 0, 78)
+    sg.addColorStop(0, 'rgba(190,200,255,0.14)'); sg.addColorStop(1, 'rgba(190,200,255,0)')
+    ctx.fillStyle = sg; ctx.fillRect(0, 46, W, 32)
+    ctx.restore()
+    const mist = ctx.createLinearGradient(0, 102, 0, 126)
+    mist.addColorStop(0, 'rgba(67,38,63,0)'); mist.addColorStop(1, 'rgba(67,38,63,0.5)')
+    ctx.fillStyle = mist; ctx.fillRect(0, 102, W, 24)
     const glow = 0.4 + 0.25 * Math.sin(bob / 14)
     ctx.fillStyle = `rgba(125,255,206,${glow.toFixed(2)})`
     ctx.fillRect(89, 54, 3, 4); ctx.fillRect(93, 54, 3, 4)
