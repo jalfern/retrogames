@@ -102,7 +102,7 @@
 
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
-import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, CANAL_KIT, QUAY_CLUSTERS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
+import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, CANAL_KIT, QUAY_CLUSTERS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
 import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, PARK3, PARK4, park3Height, park4Height, GARDEN4, BERM4, KICKER4, LEDGE4, BOWL3, KICKER3, SHELF3, CHUTE3, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, QUARRY_SEAT, QUARRY_BOUND, COMMONS_SEAT, COMMONS_BOUND, PARK5, park5Height, RAMP5, DECK5, MOUND5, FOOTINGS5, FOOTING5_H, PAD5, CURB5, PARK5_RAILS, LOT_SEAT, LOT_BOUND, PARK6, park6Height, MEZZ6, RAMP6, WALL6, WINDOW6, KICKER6, MOUND6, DESKS6, DESK6_H, TERMINAL_RAILS, TERMINAL_SEAT, TERMINAL_BOUND, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS, PARK3_RAILS, PARK4_RAILS } from '../src/games/GrindCity/park.js'
@@ -6502,6 +6502,74 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         ok('#8780 the lot kit sits inside the park on flat asphalt and off the ridden ground — seat, ramp, deck, dump, footings, pad and curb all clear',
             lotKitBad.length === 0 && LOT_KIT.length >= 20,
             `${LOT_KIT.length} anchors, ${lotKitBad.length} bad${lotKitBad.length ? ': ' + lotKitBad.map(c => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''}`)
+        // #9061 — THE LOT WEARS ITS CROWD: the yard's own people law. The
+        // anchors ride the kit's flat-floor law (the #8780 filter, measured):
+        // inside the park, park5Height exactly 0, clear of the seat's shoulder,
+        // the ramp lane, the deck and its pour, the leaning dump, the footing
+        // grid, the pad and its rims, the street curb AND every rail corridor
+        // the lot's own steel rides — the standers' idle law (#8320): an idle
+        // figure never blocks the line. The pose law is idle by construction:
+        // the anchor never leaves its seat, seated on park5Height, deterministic
+        // off the world clock. The wardrobe is in-palette in the human band
+        // with the kids' own shorter band (#7800 item 2's law). And the rig
+        // law: the crowd rides the library pass like every other district's
+        // (#8891) — the swap wire, the figure build and the idle loop all read.
+        const crowdRails = PARK5_RAILS
+        const segDist = (px, pz, r) => {
+            const dx = r.bx - r.ax, dz = r.bz - r.az
+            const L2 = dx * dx + dz * dz
+            const t = L2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - r.ax) * dx + (pz - r.az) * dz) / L2))
+            return Math.hypot(px - (r.ax + dx * t), pz - (r.az + dz * t))
+        }
+        // the law reads its own mutant source so it is provable red: 'lotflat'
+        // plants a worker on the dump's crown (park5Height != 0) and the flat
+        // law below goes red on it.
+        const amRawC = readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+        const amMutC = MUT === 'lotflat' ? amRawC.replace('{ x: 213.6, z: -7.6,', '{ x: 223, z: -6,') : amRawC
+        const AMBC = amMutC === amRawC
+            ? { LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose }
+            : await import('data:text/javascript;base64,' + Buffer.from(amMutC.replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+        const crowdBad = AMBC.LOT_CROWD.filter((c) => {
+            if (c.x < PARK5.x0 || c.x > PARK5.x1 || c.z < PARK5.z0 || c.z > PARK5.z1) return true
+            if (Math.abs(park5Height(c.x, c.z)) > 1e-9) return true                        // flat asphalt only
+            const dxs = c.x - LOT_SEAT.x, dzs = c.z - LOT_SEAT.z
+            if (dxs * dxs + dzs * dzs < 36) return true                                    // the seat's shoulder
+            if (c.x > RAMP5.x0 - 2 && c.x < RAMP5.x1 + 2 && c.z > RAMP5.z0 - 2 && c.z < RAMP5.z1 + 2) return true   // the ramp lane
+            if (c.x > DECK5.x0 - 2 && c.x < DECK5.x1 + 2 && c.z > DECK5.z0 - 2 && c.z < DECK5.z1 + DECK5.pour + 2) return true  // the deck + pour
+            const m2 = ((c.x - MOUND5.x) / MOUND5.rx) ** 2 + ((c.z - MOUND5.z) / MOUND5.rzN) ** 2
+            if (m2 < 1.15) return true                                                     // the leaning dump
+            for (const f of FOOTINGS5) {
+                if (c.x > f.x - 3 && c.x < f.x + 3 && c.z > f.z - 3 && c.z < f.z + 3) return true  // the footing grid
+            }
+            if (c.x > PAD5.x0 - 1.6 && c.x < PAD5.x1 + 1.6 && c.z > PAD5.z0 - 1.6 && c.z < PAD5.z1 + 1.6) return true  // the pad + rims
+            if (c.x > CURB5.x0 - 2 && c.x < CURB5.x1 + 2 && c.z > CURB5.z0 - 3 && c.z < CURB5.z1 + 3) return true      // the curb
+            for (const r of crowdRails) if (segDist(c.x, c.z, r) < 2.2) return true        // the lot's steel corridors
+            return false
+        })
+        let crowdIdle = true
+        for (let i = 0; i < AMBC.LOT_CROWD.length; i++) for (let t = 0; t < 400; t += 0.7) {
+            const p = AMBC.lotCrowdPose(i, t), q = AMBC.lotCrowdPose(i, t)
+            const c = AMBC.LOT_CROWD[i]
+            if (p.x !== c.x || p.z !== c.z || p.y !== park5Height(c.x, c.z)) crowdIdle = false
+            if (!Number.isFinite(p.breathe) || !Number.isFinite(p.headTurn)) crowdIdle = false
+            if (JSON.stringify(p) !== JSON.stringify(q)) crowdIdle = false
+        }
+        const crowdPal = AMBC.LOT_CROWD_LOOKS.length === AMBC.LOT_CROWD.length && AMBC.LOT_CROWD_LOOKS.every((l, i) =>
+            SKIN_TONES.includes(l.skin) && PANT_HUES.includes(l.pants) &&
+            SHOE_HUES.includes(l.shoe) && HAIR_HUES.includes(l.hair) &&
+            HAT_HUES.includes(l.hatHue) && HAT_KINDS.includes(l.hat) &&
+            (l.jacket === null || JACKET_HUES.includes(l.jacket)) &&
+            l.build >= 0.92 && l.build <= 1.08 &&
+            (AMBC.LOT_CROWD[i].kid ? l.height >= 0.72 && l.height <= 0.82 : l.height >= 0.95 && l.height <= 1.08))
+        const artSrcC = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+        const crowdRig = /lotCrowd: \[\]/.test(artSrcC) &&
+            /LOT_CROWD\.forEach\(\(c, ci\) => \{/.test(artSrcC) &&
+            /swapStanders\(lotCrowdSwaps\)/.test(artSrcC) &&
+            /life\.lotCrowd\.forEach\(\(w, i\) => \{/.test(artSrcC) &&
+            /const p = lotCrowdPose\(i, t\)/.test(artSrcC)
+        ok('#9061 the lot wears its crowd — the yard crowd on flat asphalt off every ridden surface and rail corridor, idle by law, in-palette wardrobe with the kid-height band, riding the library rig pass',
+            crowdBad.length === 0 && AMBC.LOT_CROWD.length >= 12 && crowdIdle && crowdPal && crowdRig,
+            `${AMBC.LOT_CROWD.length} crowd anchors, ${crowdBad.length} bad${crowdBad.length ? ': ' + crowdBad.map(c => c.x + ',' + c.z).join(' ') : ''}`)
         // #8820 — the terminal's kit law: inside the park, seated on FLAT
         // concourse floor, and clear of every ridden surface — the mezzanine
         // and its climb, both rail runs, the bearing wall and its window
