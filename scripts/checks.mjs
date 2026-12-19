@@ -356,6 +356,10 @@ export const MANUAL_CHECKS = [
   "scripts/cometdrifthdphonecheck.mjs",
   "scripts/cometdrifthdsandcheck.mjs",
   "scripts/cometdrifthdscenerycheck.mjs",
+  // #8986 item 4: COMET DRIFT HD rival pack identity — Node-only motif /
+  // clearance / legibility gate for the rear glyph boards; advisory from the
+  // lane: npm run cometdrifthdpackcheck.
+  "scripts/cometdrifthdpackcheck.mjs",
   "scripts/contractcheck.mjs",
   // #2779: CONTRA S1 readiness gate — browser-driven (needs the dev server);
   // advisory from the lane: npm run contracheck.
