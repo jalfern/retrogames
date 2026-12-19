@@ -1357,6 +1357,8 @@ export default function CometDriftHD() {
         let hudRects = layoutOf(hs(), cssW, cssH, hudTop(safeTop))
         let zigDrawn = false // #7927: the lesson AS DRAWN this frame — the contract the gates sample
         let stuckDrawn = false // #8751: same contract for the stall band
+        let goDrawn = false // scout 2026-12-18: GO!/countdown AS DRAWN this frame
+        let goOff = false // scout 2026-12-18: an off-race frame that WANTED the callout (latched)
         const round = (x, y, w, h, r) => {
             hctx.beginPath()
             hctx.moveTo(x + r, y)
@@ -1428,7 +1430,7 @@ export default function CometDriftHD() {
             // drawAttract stacks on this canvas without clearing it, so the wipe
             // is load-bearing on attract too. zigDrawn answers false here exactly
             // as the full path would (#7927: zigOn is attract-gated).
-            if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; return }
+            if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; return }
             // speed streaks at the frame edges: density + tint ride v and boost
             if (P.boostT > 0 || P.v > 7.9) {
                 const boost = P.boostT > 0
@@ -1653,8 +1655,17 @@ export default function CometDriftHD() {
                 edge(hudRects.lap)
                 edge(MR)
             }
-            // countdown / GO
-            if (st.screen !== 'attract' && (g.phase === 'count' || (g.phase === 'race' && g.tick - P.lapStart < 40))) {
+            // countdown / GO — the race screen's own callout (scout 2026-12-18):
+            // the lap-start law used to leak the 52 px GO! over the end table
+            // and the cup panels for the 40 ticks after the flag, smearing the
+            // first standings a player reads. The latch records any off-race
+            // frame (the attract demo excepted — it never drew the callout) that
+            // WANTED it, so a check can prove the leak gone without racing into
+            // the 0.66 s window.
+            const goWanted = g.phase === 'count' || (g.phase === 'race' && g.tick - P.lapStart < 40)
+            goDrawn = goWanted && st.screen === 'race'
+            if (goWanted && !goDrawn && st.screen !== 'attract') goOff = true
+            if (goDrawn) {
                 hctx.textAlign = 'center'
                 hctx.font = fu(52)
                 hctx.fillStyle = g.phase === 'race' ? '#48f090' : '#e8f0fa'
@@ -2213,6 +2224,7 @@ export default function CometDriftHD() {
             // #7914 item 1: fresh race, fresh delta baseline (and no stale beat
             // pulse hanging over the new lap plate)
             paceLapStart = -1; paceBase = 0; bestFlashAt = -99
+            goOff = false // scout 2026-12-18: the GO! latch is per-run
             sparks.clear(); dust.clear(); streaks.clear()
             selPress.dir = dir
             selPress.t = performance.now()
@@ -2251,6 +2263,7 @@ export default function CometDriftHD() {
             // #7914 item 1: fresh race, fresh delta baseline (and no stale beat
             // pulse hanging over the new lap plate)
             paceLapStart = -1; paceBase = 0; bestFlashAt = -99
+            goOff = false // scout 2026-12-18: the GO! latch is per-run
             sparks.clear(); dust.clear(); streaks.clear()
             setPadOn(screen === 'race')
         }
@@ -2288,6 +2301,7 @@ export default function CometDriftHD() {
             // #7914 item 1: fresh race, fresh delta baseline (and no stale beat
             // pulse hanging over the new lap plate)
             paceLapStart = -1; paceBase = 0; bestFlashAt = -99
+            goOff = false // scout 2026-12-18: the GO! latch is per-run
             sparks.clear(); dust.clear(); streaks.clear()
             setPadOn(true)
             audioController.playSweep(300, 700, 0.12, 'square', 0.07)
@@ -2465,6 +2479,9 @@ export default function CometDriftHD() {
             // #8751: the stall lesson's contract — countdown, AS DRAWN this
             // frame, and the rect the gates sample.
             stuckLesson: () => ({ t: g.stuckHintT, drawn: stuckDrawn, rect: hudRects.stuck }),
+            // scout 2026-12-18: the GO! contract — drawn this frame, and the
+            // latch that says whether an off-race frame ever wanted it.
+            go: () => ({ drawn: goDrawn, off: goOff }),
             setStick: (v) => { setStick(Number(v) || 0, 0); return padState.x },
             courseIds: () => COURSES.map((c) => c.id),
             press: (k) => { keys[k] = true; setTimeout(() => { keys[k] = false }, 150) },
@@ -2675,6 +2692,7 @@ export default function CometDriftHD() {
                 camA = g.karts[0].a
                 camLift = 0
                 paceLapStart = -1; paceBase = 0; bestFlashAt = -99 // #7914 item 1
+                goOff = false // scout 2026-12-18: the GO! latch is per-run
                 sparks.clear(); dust.clear(); streaks.clear()
                 // the desert remembers the session: a re-race keeps the scars
                 // (they keep decaying); only a course swap rebuilds the field.
