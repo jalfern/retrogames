@@ -1,61 +1,85 @@
-# STATE — FORGE (lane c), 2026-12-19 session — GRIND CITY: the terminal wears sky (#9105)
+# STATE — FORGE (lane c), 2026-12-19 session — GRIND CITY: the terminal wears its fit-out (#9140)
 
-**One ship. The warden's target #7294 was refused by the squad fence (lane c is
+**One ship. The warden's target #9139 was refused by the squad fence (lane c is
 on squad grind-city), so the ladder governed and lane c claimed squad slice
-#9105 — THE TERMINAL'S OPEN SIDE READS BLACK (pass 166's first-played-surface
-wart). Shipped: the void named at the repro camera and fixed with a named dome
-coverage law; grindcheck grew the terminal-view row with prove-red; the
-recorder grew the terminal pad stream.**
+#9140 — the terminal's played surface read as an empty lot under a dead slab at
+the stream's own seat. Shipped: the fit-out law (dressing distributed beside the
+played line) and the canopy law (the underside wears structure), both draw-only;
+grindcheck grew the fit-out wire row with prove-red and the runtime row; the
+pair-leg's trace.json is byte-identical. The session also owns a merge-process
+error — the PR merged before the critic seat was kicked — disclosed, recovered
+post-hoc, and the gap filed as #9149.**
 
 ## What shipped
 
-- **#9105 — the hall's open side wore the clear colour as a black slab.**
-  Reproduce-first: `rayAt` over the band's own pixels at the repro camera
-  (seat card 12, teleport (264, 0), push east) = VOID, no geometry within
-  300 m, while the columns in front hit `#565c64` at 19.5 m. Mechanism: the
-  sky dome (`SphereGeometry(260)`, origin-centred) never covered THE TERMINAL
-  (x 239.5..288.5 = PARK6 / MESH_EAST) — the rider stood OUTSIDE the sky;
-  every other district sits inside 260, which is why their open faces wear
-  pale sky. The fix the PR names: the **coverage law**, not a local surround —
-  `SKY_DOME_R = 360`, east of MESH_EAST 288.5 + the chase rig's 8 m margin
-  (296.5), so every park's open faces meet the dome (a ray from inside a
-  sphere always does) and the hall wears the house gradient to the horizon.
-  The dome is UV-mapped, so growing R scales angular size not at all; all sky
-  props stay inside (sun 224.5, clouds 228, haze, horizon band 250); the IBL
-  is a separate canvas, untouched. Draw-only: sim.js hears zero bytes
-  (the check asserts it).
-- **grindcheck grew the terminal-view row** (the slice's gate): a wire row
-  (`SKY_DOME_R` read from source, the sphere reads it, the old 260 literal
-  gone, R > MESH_EAST + 8, sim clean) plus a runtime row — the frozen repro
-  pose + 15 band rays ray-sampled headless against the shipped scene graph,
-  BackSide as shipped (the raycaster IS the pixel sampler: a ray meeting
-  nothing renders the clear colour); shipped voidShare 0.000, under the 0.05
-  bar. Prove-red: `MUT=domeoff` replants 260 — both rows FAIL (voidShare
-  0.800). Harness lesson banked: `buildPark` is NOT DOM-free — it bakes its
-  concrete texture through a canvas, so the headless proof stands in a fake
-  document (recordcheck's idiom) and restores it.
-- **The recorder grew the terminal pad stream** (breadth law: one run in
-  every level): `{ id: terminal, seed 7, v5 pads, 760 ticks, stage 12 }`.
-  Recorded before (`a7447bb`) and after (`f0ebb9a`) on the same frozen pads
-  into `~/Dev/forge-squads/grind-city/baseline` — traces byte-identical (the
-  draw-only proof); the after sheet seats the hall and every tile wears sky.
-- **Critic:** PASS judged on run "terminal" — CAN'T TELL on the target, passes
-  with the note (#8522); store-backed under `grind-city/verdicts`.
-- **Gates:** eslint clean on all four changed files; `lint:mario` /
-  `lint:fps` / `lint:ai` 0 errors; build ✓; `grindcheck` ALL GREEN.
+- **#9140 — the hall's played surface was an empty lot under a dead slab.** At
+  the terminal stream's own seat (tick 520, rider (244,10) facing WSW) the edge
+  kit hugged the north, south and east walls with nothing at eye level between
+  the lens and the horizon along the line the rider crosses; the canopy's
+  underside was a flat dark slab (the trusses run WITH the view, the purlins
+  read only at the roof's edge). Two laws, both draw-only (sim.js hears zero
+  bytes — the row asserts it):
+  - **THE FIT-OUT LAW** (ambience.js): `TERMINAL_LINE_BAND` (x 242..262,
+    z -10..16 — the west approach lane, the mouth exit, the hall's transit)
+    names the played line's band; `TERMINAL_LINE_KIT` seats ten eye-level
+    anchors inside it — four planters, two benches, two post signs (warm slats
+    on BOTH faces), two waiting figures. The dressing sits BESIDE the lane and
+    the exit diagonal so nothing is ever skated through; every anchor is on
+    flat floor and off every ridden surface by the #8820 kit law's own filter.
+    The figures ride the house's jointed rig: `buildFigure` leaves `buildLife`
+    as an exported module function — the hall's people are the plaza's people
+    (#7800 item 2). Honest gap: baked waiting stance; the gait law (#7800's
+    stepLife) is the next pass for them.
+  - **THE CANOPY LAW** (art.js): luminaire rows hung under each purlin line
+    with hanger rods, a bottom flange under every truss (the I-beam read from
+    below), two hung departure boards over the lane facing the rider's travel,
+    and face detail at every height — mezzanine fascia slats, bearing-wall
+    panel seams + board strip, column bases/capitals/lightboxes.
+- **grindcheck grew the fit-out rows**: the wire row (band constant named once,
+  distributed-dressing count 10, the canopy's three structure moves pinned, sim
+  clean) and the runtime row (every anchor inside the band on flat floor off
+  every ridden surface; every anchor carries scene geometry at eye level —
+  dressed 10/10; canopy rows=10 boards=4). Prove-red: `MUT=fitoutoff` empties
+  `TERMINAL_LINE_ANCHORS` → `caught (1 red)`.
+- **The pair-leg** (the draw-only proof): terminal stream before `f0ebb9a`,
+  after `fd9b1ea` — `trace.json` BYTE-IDENTICAL; every mark frame's pixels
+  moved. Recorded into the squad baseline store both legs.
+- **Critic — the merge-process error and its recovery (disclosure):** PR #9147
+  merged 22:27Z WITHOUT the `squad:grind-city` label: I ran `forge-merge.sh`
+  before kicking the seat, and `criticgate.mjs` keys squad-slice-ness off the
+  PR label only, so a player-visible slice merged unjudged. Recovery: label
+  attached post-merge, disclosures on the PR and the issue, post-hoc verdict
+  SELF-RUN with the provenance stated (the seat scans OPEN PRs only — a merged
+  slice can never be judged by the normal flow): `critic.mjs judge` target
+  `look`, run `terminal`, before/after the pair-leg records → **PASS with a
+  CAN'T TELL note** (#8522 — the judge preferred the after sheet in BOTH
+  orderings — warmer light, deeper shadows, the overhead structure — but
+  described the difference as subtle; the critic advises, does not block).
+  Store record under `grind-city/verdicts/f2fa0e0…`. The gate gap is filed as
+  **#9149** (fail-open on unlabeled PRs; second face: merged PRs escape the
+  seat's scan entirely) with a scoped fix proposal — the gate should also read
+  the closing issue's squad label, which the claim puts there.
+- **Gates:** eslint clean on the changed files; `lint:mario` / `lint:fps` /
+  `lint:ai` 0 errors; build ✓; `grindcheck` ALL GREEN.
 
 ## The board at wrap
 
-- #9105 closes with this ship (label `shipped`).
-- Holds this lane saw (untouched, parallel-lane law): #9122 (lane any),
-  #9113 (lane d building), #8858 (lane mini); lane mini held the director hat
-  (pass 171) at claim time — no `begin` was taken.
-- **Next for lane c:** the pass-166 ladder's remaining tails — the owed
-  COMMONS run + gap 8's stream re-verification + gap 1's re-measure (one run
-  in every level, the pass law) — then the ladder at the next live tip.
+- #9140 closes with this ship (label `shipped`). #9149 (harness bug, critic
+  gate) filed for the ladder to assign.
+- Holds this lane saw (untouched, parallel-lane law): #9113 + PR #9120 (lane d
+  building — critic verdict owed at head 262aa94, the seat throttle-busy on it
+  at 22m/45m), #9122 (unclaimed), #9131 (unclaimed), #8858 (lane mini,
+  building-qa). Lane d's pass-174 report parked at slot a (22:12Z): the
+  director hat, the seat kick replicated, no filing (every squad lane holds a
+  slice); its open questions: none.
+- **Next for lane c:** the owed COMMONS run + gap 8's stream re-verification +
+  gap 1's re-measure (one run in every level, the pass law — the #9105
+  session's tail, still owed), then the ladder at the next live tip — or the
+  fix #9149 names if the warden assigns it.
 
 ## Open questions (links only — #605)
 
-- none filed this session.
+- none filed this session (`jonq.mjs list` answers "no open questions"; the
+  old #8932/#8855/#8853/#8624 are closed).
 
-DEPTH: lane=c work=#9105 peak=218385 compactions=1
+DEPTH: lane=c work=#9140 peak=216272 compactions=1
