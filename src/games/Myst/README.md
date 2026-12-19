@@ -372,7 +372,7 @@ the game, was failing the library and the summit gear).
    the ledge the player stands on has no stone, no grit, no edge — half the
    frame is a color. The 1993 summit framed the moon over the works.
    ~~the old seat could not answer the caption~~
-   **CLOSED by this PR (slot a)** — the moon was seated at (30, 17, 26):
+   **CLOSED by #9016 (slot a, fix PR #9041)** — the moon was seated at (30, 17, 26):
    its projected box landed inside the arrival frame while the right rock
    shoulder hid the disk at every heading the node can produce, so the
    caption's moon drew nothing at any yaw. It moved to (29.6, 24.1, 24.6)
@@ -390,9 +390,13 @@ the game, was failing the library and the summit gear).
    "the deck grates over the drop" and the grate is real (underfoot, at the
    player's feet) — but the lens is level and turn is yaw-only, so no
    control ever brings the deck or the drop into frame; the arrival shows
-   gears and void. The drop the caption hangs on is never seen. Observation,
-   not filed: the fix is a pose/pitch decision, and the old probe's
-   underfoot law (kept here) is the honest reading of "the grate is real".
+   gears and void. The drop the caption hangs on is never seen. Filed
+   #9028 and **CLOSED by #9028 (QA gpu3090, fix PR #9069)** — the pose
+   question was decided with a per-node pitch: `mechCar` carries
+   `pitch: -0.55` (the grate underfoot), `aim()` applies it after the
+   euler set and the `views()` probe mirrors the line, so the deck grate
+   reads in the arrival frame (~13% of cells against the 8% law, and the
+   dominant surface — `mystviewcheck`'s `mechCar` block).
 
 Scout notes (SCOUT MYST rotation #4, #7294, slot e, 2026-12-17): the island
 was played as a player would — attract, the full proven route on real actions
