@@ -3022,13 +3022,25 @@ const TidalRushGame = () => {
                     </div>
                     <div ref={setHud('coach')} className="mt-2 text-[11px] font-mono tracking-widest text-amber-200 border border-amber-300/40 bg-black/70 rounded px-3 py-1 transition-opacity duration-300" style={{ opacity: 0 }} />
                 </div>
-                <div ref={setHud('count')} className="absolute top-[24%] left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 transition-opacity duration-150" style={{ opacity: 0 }}>
+                {/* #8978 scout round: on a SHORT viewport (landscape phone,
+                    390 px tall) the column — dots row over a text-8xl GO —
+                    started at top-[24%] and painted the gate-rule chip and
+                    the boost-bar/legend stack: measured rects put the chip
+                    at 79–109 px, the boost bar at 146 and the legend at
+                    162–194, leaving ONE free band (109–146) and the lit
+                    dots sat on the chip's words through it. Short viewports
+                    now lay the stack out as one horizontal row (dots beside
+                    a text-3xl GO, 30 px tall) at top-[29%] = 113–143 px:
+                    4 px clear of the chip, 3 px of the boost bar. Render-
+                    only: the sim, the laws and the hash never see a
+                    className. Tall viewports keep the column untouched. */}
+                <div ref={setHud('count')} className="absolute top-[24%] left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 transition-opacity duration-150 [@media(max-height:500px)]:top-[29%] [@media(max-height:500px)]:flex-row" style={{ opacity: 0 }}>
                     <div className="flex gap-3">
                         <span ref={setHud('countDot0')} style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
                         <span ref={setHud('countDot1')} style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
                         <span ref={setHud('countDot2')} style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
                     </div>
-                    <div ref={setHud('countText')} className="text-8xl font-black italic text-yellow-300" style={{ textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #0a6' }} />
+                    <div ref={setHud('countText')} className="text-8xl font-black italic text-yellow-300 [@media(max-height:500px)]:text-3xl" style={{ textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #0a6' }} />
                 </div>
                 <div className="absolute text-right text-cyan-50" style={{ top: 'calc(5.25rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <div className="bg-black/45 border border-cyan-300/30 rounded px-3 py-1.5">

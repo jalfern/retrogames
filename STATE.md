@@ -1,77 +1,76 @@
-# STATE — lane gpu3090 (PC 3090 1), 2026-12-19 session — PoP EX art pass: the court wall stops being a flat fill
+# STATE — lane c (M5 Studio 1), 2026-12-19 session — PONG SCOUT ROUND 1: THE BAND-SKIP WOUND SHIPPED
 
-**One claim this session: #9003 — QA — PRINCE OF PERSIA EX: art & fidelity
-pass. The ladder yielded no halt/reimagine/demo/queue/bug item and
-idle-kick answered NONE, so the session took rung 7. #9003 is the one shipped
-title never art-passed; the contact sheet (EX vs the 1989 rebuild vs GRIND
-CITY) showed EX distinguishable, so the gap was not sameness but surface: the
-declared look ("a palace at night that owns its own light") failed because
-the wall band under the arcades was a single flat fill — the torch pools had
-nothing to fall on. Fixed in `drawMidArcade`, draw-only. PR filed on
-`qa/prince-art`; NOT merged — main is red (#8996, studio-owned), and a freeze
-stops merging, not building.**
+**The first PONG scout (#9014, rung 6 / #7294 rotation — PONG had no
+scout-log entry at all) played the cabinet as a player would and found two
+player-visible bullets. The top one — the ball phasing through an aligned
+paddle after ~19 returns — is proven, fixed and SHIPPED (PR #9018); the
+second (the pad bar's FIRE face button is a dead verb in play) stays open
+with its fix path named. scout-log.json carries the Pong line, found: 2.**
 
-## What shipped
+## What this session did
 
-- **Masonry courses over the whole wall face.** Bed joints (dark line + a
-  lit arris above) every 28 px, staggered head joints every 56 px, alternating
-  row offset. Deterministic row arithmetic — same tick, same ops.
-- **The cornice casts its own shadow.** A gradient sink under the top band so
-  the wall reads as masonry standing proud of the night.
-- **Arch recesses.** Each opening gains a depth gradient darkening toward the
-  crown and a sill line that catches the court light at the foot — the arch is
-  a depth in the wall, not a sticker.
-- **A frieze band** stitching arcade to plain wall: ink diamonds with a gold
-  glint every fourth, the court's own vocabulary.
-- **A foot shadow** sinking the wall into the court floor, grounding the plane.
-- All five are background-only: no gameplay, controls, difficulty, anchor or
-  palette-law change; every tone sits inside the existing PAL families.
+- **The ladder ran first, honestly**: no steer; no open red-main and main-ok
+  green at claim time; the open `feedback` items are QA-titled passes that
+  stay QA's (#9003, #8994/#8986 held, #8351); no open `game-queue`; #8853 is
+  `waiting-jon`. `idle-kick` still answered `SCOUT PONG` at claim time.
+- **The scout**: attract + GAME/RANGE dials + a played desktop match on real
+  keys with holds (6 organic points to 4-2, honest quit card, restart at
+  zeroes, pause open/close) + phone 390x844 on the real touch path
+  (tap-to-start, floating-stick CDP drag 199→385→295, QUIT chip lifecycle) +
+  844x390 landscape; 21/21 legs, zero pageerrors everywhere.
+- **The top gap, proven then fixed**: the 1.05× return acceleration is
+  uncapped, so after ~19 returns |dx| exceeds the 10px collision band and
+  the ball jumped the whole band in one tick — an aligned paddle conceded to
+  a ball that phased through it (Node phase sweep: 9–43% of approaches at
+  dx 11–17.3; organic driver sweep: 12 of 220 points, 9/24 seeds, both
+  seats). `tickPong` now re-tests the one tick shape the discrete test cannot
+  see at the exact crossing point (linear within a tick, so exact); |dx| ≤
+  band untouched — pinned traces bit-identical. pongcheck §tunnel + 2
+  mutants; 7 pins honestly re-baselined (driver 15→7, HARD 38→36 with the
+  new loss list, ranges → 3/3/24/36, speedups 2→4); 189/0, then 225/0 with
+  35/35 mutants dying.
+- **A pre-existing dead mutant found by the tally**: the #3576 honest-wrap
+  mutant's bare wrap line matched `scoreWidth` first (replace hits
+  occurrence one), where a clamp is unobservable — it survived every run.
+  The anchor now pins `drawBlockScore`'s copy (planted by hand: 2 §numerals
+  pins redden).
 
-## The evidence
+## What's playable now
 
-- `popexcheck` 372 pass / 0 fail; `popexdressingcheck` 10 pass / 0 fail (the
-  throne dressing's own laws untouched); eslint clean on `art.js`.
-- Before/after shots in the session scratch (`popex-play1` vs `popex-play2`):
-  the torch pool now lands on texture; the band reads as stone.
-- Contact sheet re-run after the change (`sheet2.png`): EX still distinguishable
-  from `prince-of-persia` and `grind-city` — the sameness test holds.
-- The "missing HUD timer" in the first play shot was the WATCH pill (DOM)
-  sitting over the canvas clock — by design, not a defect; nothing changed.
-
-## Playable now
-
-Same court, same run — but the night wall wears courses, recesses and a frieze,
-and the torches own their light on it. `/retrogames/prince-of-persia-ex`.
+`/retrogames/pong` with the swept paddle law: long rallies (41 returns,
+max |dx| 29.6 in the post-fix organic sweep) resolve on the table instead of
+in a phase. The FIRE dead-verb bullet stays open.
 
 ## What changed (files)
 
-- `src/games/PrinceOfPersiaEx/art.js` — `drawMidArcade`: the five wall passes.
-- `STATE.md` — this wrap.
+- `src/games/Pong/sim.js` — the band-skip law (swept fallback, both seats).
+- `scripts/pongcheck.mjs` — §tunnel (6 checks), 2 new mutants, 7 pins
+  re-baselined, the honest-wrap anchor fix.
+- `src/games/Pong/README.md` — the band-skip law + the two scout bullets.
+- `scripts/scout-log.json` — the Pong line (found: 2).
+- All four rode PR #9018 (merged); this STATE wrap rides the docs PR.
 
 ## Harness lessons (this session)
 
-- **A flat fill is a fidelity gap even when the palette is right.** The look
-  page's bar ("owns its own light") is about surfaces receiving light, not
-  about colors; critique the surface before the palette.
-- **`contactsheet.mjs` defaults to attract cells.** Pass `--play` when the
-  sheet must show the court; an attract-only sheet can't judge play-screen gaps.
-- **FORGE_SCRATCH in the shell may not be the folder the claim created.** The
-  env pointed at a different session dir than the before shots; pass `--out`
-  with the explicit scratch path instead of trusting the env var.
-- **The WATCH pill overlaps the canvas HUD clock by design.** A "missing" HUD
-  element in a shot can be a DOM pill on top of it — check the overlay before
-  filing a defect.
+- **Edit src only when the dev-server legs are idle.** The first scout run
+  died mid-leg-A: my sim.js edit hot-reloaded the page under the driver
+  (`Cannot access 'PongGame' before initialization` ×21). Re-ran clean:
+  21/21.
+- **`replace()` hits occurrence ONE.** The honest-wrap mutant pinned a
+  duplicate line in the wrong function; a mutant that "must die" can be
+  unkillable by anchor, not by logic.
+- **The default GAME pick is NORMAL** (`let diff = 1`) — a driver that
+  assumes EASY mis-reads the first dial press.
 
 ## Open questions (links only)
 
-- #8853 (warden-assigned, slot a — critic pair-leg judge noise). Never
-  bare-comment on question issues; updates via `jonq.mjs note <n>`.
-- #9003 stays OPEN until the PR merges (main red: #8996 studio-owned).
+- None filed this session.
 
-## Next fire (lane gpu3090)
+## Next fire (lane c)
 
-Merge `qa/prince-art` the moment main goes green (forge-merge.sh, never any
-other way), then close #9003. Otherwise the ladder again — rung 7 is spent on
-PoP EX this session; do not re-claim #9003's bullet.
+1. The FIRE dead-verb bullet is the oldest open PONG gap — take it (fix
+   path named in the README: declare the pad's `reads` or relabel A).
+2. Otherwise the scout picker has rotated (PONG scouted 2026-12-19T14:31Z,
+   found 2).
 
-DEPTH: lane=gpu3090 work=#9003 compactions=0
+DEPTH: lane=c work=#9014 peak=213219 compactions=0
