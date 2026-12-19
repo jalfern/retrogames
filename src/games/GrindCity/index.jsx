@@ -3221,15 +3221,17 @@ const GrindCityGame = () => {
                         // the name of every registered trick, rails included (catch
                         // the rail and the page says Boardslide). The pattern IS the
                         // sim's rail vocabulary — tryLatch names `50-50`/`Boardslide`
-                        // at the latch, commitGrindGrab the travel-signed `Feeble`/
-                        // `Crooked`, the stall exit `Stall` — so the shout can say
-                        // nothing the rails never pay. Single slot, rail word wins a
+                        // at the latch (and #8801's slide family — the direction at
+                        // the bite authors `Tailslide`/`Noseslide`/`Bluntslide`
+                        // beside the bare default), commitGrindGrab the travel-signed
+                        // `Feeble`/`Crooked`, the stall exit `Stall` — so the shout can
+                        // say nothing the rails never pay. Single slot, rail word wins a
                         // shared latch (tryLatch pays grab → spin → flip → grind, so
                         // the newest verb takes the slot while the approach trick
                         // still banks apart); the roof is no plaza rail — #3233 gave
                         // the roof line its own voice, so a word paid WHILE RIDING
                         // the roof stays quiet and ROOF GRIND! owns the moment.
-                        || /^(?:50-50|Boardslide|Feeble|Crooked|Stall)$/.test(fname)
+                        || /^(?:50-50|Boardslide|Tailslide|Noseslide|Bluntslide|Feeble|Crooked|Stall)$/.test(fname)
                         // #3941 slice 130 — the MANUAL family joins the tail: THPS
                         // lists Manual / Manual 180 … Manual 720 among its named tricks,
                         // and the page pays them (slice 38's ladder) — yet slice 127's

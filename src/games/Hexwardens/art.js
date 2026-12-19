@@ -20,6 +20,11 @@ const OY = 38
 
 const VOID = '#0b0e1a'
 const FOG = '#05070f'
+// #8873 fix 1: unobserved ground is fog over LAND, not dead canvas — one step
+// above the void so the hex field whispers through instead of reading as a
+// missing render at turn 1.
+const FOG_LAND = '#0a0e1a'
+const FOG_LATTICE = 'rgba(126,148,190,0.10)'
 const GOLD = '#ffd23e'
 const CRIMSON = '#e5484d'
 // plate tops by elevation level (lowland slate → highland pale stone)
@@ -75,7 +80,7 @@ function paintTerrain(ctx, gs) {
             // elevation walls toward the two lower neighbours (odd-r)
             const nbs = (r & 1) ? [[c, r + 1, 90, 150], [c + 1, r + 1, 30, 90]]
                 : [[c - 1, r + 1, 90, 150], [c, r + 1, 30, 90]]
-            const top = seen ? topColor(gs, c, r) : FOG
+            const top = seen ? topColor(gs, c, r) : FOG_LAND
             for (const [nc, nr, a1, a2] of nbs) {
                 const be = inBounds(nc, nr) ? gs.tiles[key(nc, nr)].elev : 0
                 const h = Math.max(0, t.elev - be) * LIFT
@@ -86,7 +91,7 @@ function paintTerrain(ctx, gs) {
                 ctx.moveTo(x1, y1); ctx.lineTo(x2, y2)
                 ctx.lineTo(x2, y2 + h); ctx.lineTo(x1, y1 + h)
                 ctx.closePath()
-                ctx.fillStyle = seen ? shade(top, a1 === 90 ? -26 : -14) : shade(FOG, -2)
+                ctx.fillStyle = seen ? shade(top, a1 === 90 ? -26 : -14) : shade(FOG_LAND, -2)
                 ctx.fill()
             }
 
@@ -94,13 +99,15 @@ function paintTerrain(ctx, gs) {
             hexPath(ctx, cx, cy)
             ctx.fillStyle = top
             ctx.fill()
-            ctx.strokeStyle = 'rgba(5,7,15,0.5)'
+            // #8873 fix 1: observed plates keep the dark seam; unobserved ones
+            // carry a mist lattice so the fog reads as fog over land.
+            ctx.strokeStyle = seen ? 'rgba(5,7,15,0.5)' : FOG_LATTICE
             ctx.lineWidth = 1
             ctx.stroke()
 
             if (!seen) {
-                // unobserved: dead black with a whisper of static
-                ctx.fillStyle = 'rgba(255,255,255,0.03)'
+                // unobserved: night land with a whisper of static
+                ctx.fillStyle = 'rgba(255,255,255,0.06)'
                 ctx.fillRect(cx - 4 + (hsh % 8), cy - 3 + ((hsh >> 3) % 6), 1, 1)
                 ctx.fillRect(cx + 2 - ((hsh >> 5) % 7), cy + 4 - ((hsh >> 7) % 5), 1, 1)
                 continue

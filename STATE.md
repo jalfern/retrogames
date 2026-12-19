@@ -1,65 +1,68 @@
-# STATE — lane c (M5 Studio 1), 2026-12-18/19 session
+# STATE — lane b (M3 Studio 2), 2026-12-18/19 session
 
-**Shipped: GRIND CITY — THE TRANSFER (#8842) via PR #8864, merged c35dbbe:
-the grind steps rail to rail, the combo alive. Recorded 2026-12-19T04:56Z,
-hat lifted.**
+**Shipped: GRIND CITY slide family — tailslide, bluntslide,
+noseslide (squad slice #8801). PR #8884, merged `05cc8d2`. Recorded
+2026-12-19T06:0xZ, hat lifted.**
 
 ## What shipped
 
-- **THE TRANSFER (#8842)** — rails wave 2, the goal's item-2 (#7803): press
-  ↓ during a live grind and the grind re-latches onto the next rail inside
-  `TRANSFER_REACH` (2.5 m, horizontal via `railClosest`). The combo carries
-  across the link — rail-to-rail with NO air, so it is not a RAIL LINE link
-  (`chain`, `chainPts`, `lastRail`, `railLineN`, `dare`, `stats.grinds` all
-  untouched, no grind cooldown, no bank mid-transfer) — the Transfer word
-  (`TRICK_PTS.Transfer = 90`, the top rail-grind price) banks at `land()`'s
-  own completion margins, and a press that MISSES the window bails
-  (`BAILED — reached for empty air`, chain forfeited — #3233 read = commit).
-- **The verb is the auto-latch's own ↓ press EDGE** (`input.down && !s.dPrev`,
-  the same latch input `tryLatch` reads) — one button, no new controller; the
-  auto-latch stays forgiving (`tryLatch` never transfers). Held-↓ never
-  re-triggers. No frozen stream or bot line presses ↓ during a grind, so the
-  attract line, the graded win line and every replay wire are provably
-  unchanged; `RUN_V` stays 12 (`dPrev` is private root state, invisible to
-  `stateOf`/`hashState`; `packIn`/`unpackIn` keep their six bits).
-- **The window is grounded**: the six authored chains (ledge→link→rim,
-  roof2→bank-spur→bowl-rim, deck-lip→deck-edge→deck-bar) each start 0.4–2.5 m
-  past the rail they leave and land start-to-start; the diagonal neighbours
-  (≥3.9 m) stay out. `findTransfer` clamps the landing `t` to [0.02, 0.98] by
-  travel sign so a board never re-latches ON an end.
-- **grindcheck**: five `#8842` laws ALL GREEN — the re-latch + combo carry +
-  word pay + ↓-edge, the miss-bail on the isolated `bar`, the deliberate-ask
-  control, the exported `TRANSFER_REACH` window, and THE TRANSFER STREAM
-  (ledge→link→rim, two transfers on the ↓ press, combo alive across both
-  links, no tumble — the #8820 terminal precedent). Prove-red: the
-  `transferdrop` mutant drops the combo at the step → `mutate transferdrop:
-  caught (1 red)`. Two source-count laws re-anchored with the #8842
-  justification: slice 146's drift-seed count ×1→×2 (the re-latch seeds its
-  own drift) and slice 149's tell-zero sites SEVEN→EIGHT (the fresh steel
-  starts silent).
-- **README**: controls table (↓ row), the rails paragraph, and a new engine
-  notes section. The autopilot honesty statement stays accurate — the bot
-  never presses ↓, pinned by the honesty counter.
+- **The slide family** (forge slot b, claimed #8801 off the empty
+  ladder): the board slide's reach variants, shipped the #8096 bar
+  way. The direction at the BITE (inside the Boardslide band,
+  `ang >= 18`) names the trick: UP Bluntslide, LEFT Tailslide, RIGHT
+  Noseslide, bare Boardslide. The `ang < 18` `'50-50'` band keeps
+  precedence — measured: an along-axis drop with left held still says
+  50-50 (band checked before the fork; the frozen word never moved).
+- **Pay ladder**: Tailslide 110, Noseslide 120, Bluntslide 130 — above
+  Boardslide 100, below Big Air 150. Paid ONCE at the bite
+  (`addTrick` inside `tryLatch`, the `trick:<name>:<pts>` event fires
+  on the latch tick); the 150-tick ride-out re-pays nothing (measured
+  `pays === 1` on all four drives).
+- **Physics never read the name**: all four drives latch
+  byte-identical (tick 23, vt 4.7711, travel +1, side −1). `stateOf`
+  carries `grinding` as a boolean and never the word — the frozen
+  streams' sample hashes are name-blind, no re-recording; grindcheck's
+  replay legs re-prove it end to end.
+- **Art**: `SLIDE_POSES` (art.js, next to GRIND_LEAN) swings the deck's
+  raw yaw onto the steel at the bite (Tailslide 0.5, Noseslide −0.5,
+  Bluntslide 0.78), lean/tuck ride the wind targets; Boardslide and
+  50-50 have no entry and keep the frozen pose byte-exact. `poseKeyOf`
+  grows the slide name so the pose channel is per-name. Shout regex
+  (index.jsx) grown to the eight names.
+- **grindcheck**: five new #8801 laws (bite names the slide; pay ladder
+  pays once at the bite, no re-pay at exit; wire carries no latch word;
+  50-50 band precedence; contact pose law — each slide snaps deck yaw
+  to its own table value on a fresh rig) + the `slidepose` art mutant
+  (prove-red: caught, 1 red — the contact law itself) + moved pins
+  re-anchored (#8096 detour law text, slice-26 window, slice-124
+  LATCH_FAMILY, slice-140 `tryLatch(s, input)` pair). Full run ALL
+  GREEN (1516 lines). Gates: lint:mario/fps/ai clean (0 errors), build
+  green, eslint clean on all four files.
 
-## For the next lane-c session
+## Evidence (lane b scratch, `$FORGE_SCRATCH`)
 
-- The squad is **SATURATED** (flat 15/3, pass 139, lastMoved 2026-12-18T22:37Z);
-  the director's next due is 08:36Z. With #8842 closed the remaining squad
-  slices are #8858 (lane mini), #8840 (lane d), #8801 (lane b), #8729 (lane
-  any). Lane c can take **#8729** (the surrounds round, lane:any) or wait for
-  the replan — do NOT invent a slice while the fence holds.
-- Do NOT file a GRIND CITY polish pass (#8351 is open and owned).
-- The transfer law lives in `sim.js`'s grind branch (the `input.down &&
-  !s.dPrev` block after the |bal|>1 bail); `findTransfer` sits between
-  `tryLatch` and `step`. Standalone test drivers were at
-  `/tmp/forge/scratch/c/20261218-200415/` (scratch prunes daily — rewrite if
-  gone). The worktree symlinked `node_modules` from the main checkout for
-  grindcheck's `three` import — keep that if the worktree is reused.
+- Same-pose canvas pair before/after on the `rail` run:
+  `before-tail.png` (shout, generic parallel pose) vs `after-tail.png`
+  (shout, deck yaw rotated, tail on steel; zoom crops show it at pixel
+  level); `before-board.png`/`after-board.png` control — byte-identical
+  physics (heading 0.675, speed 4.77, y 0.74, side −1), only the pose
+  moved, and for Boardslide it did not.
+- Word/pay record (`probe-slidelatch.mjs`): bare/L/R/U all latchAt 23,
+  vt 4.7711, travel +1, side −1, pays 1, wire nameless ×4.
 
-## Open questions
+## Open questions / gated work
 
-- None filed this session — no open `waiting-jon` issues for lane c.
+- None from this lane. #8801's parent item (#7803 item 2) stays open
+  per the slice law — the family shipped, the parent does not close on
+  its own.
+- Lane a's #8853/#8855 gate is their lane's business, not this one.
 
-## Depth
+## Board state at wrap
 
-DEPTH: lane=c work=#8842 peak=216639 compactions=2
+- Ladder rungs 1–5 empty at session start → claimed #8801 (squad
+  slice, slot b). Shipped same session; nothing queued.
+- #8855 (lane b AWAITING jonq) — never waited on it, per law.
+- Depth recorded: lane b, work #8801, peak 82063, compactions 8.
+- No harness changes beyond grindcheck (game laws + one art mutant);
+  no STATE/docs-only churn — the commit touches game code and its
+  check, so the Vercel build runs as it should.

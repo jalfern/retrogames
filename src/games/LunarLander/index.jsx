@@ -233,7 +233,7 @@ const LunarLanderGame = () => {
                 if (e.type === 'land') {
                     audioController.playSweep(440, 660, 0.18, 'square', 0.08)
                     audioController.playTone(880, 0.14, 'square', 0.07)
-                    say(e.pad ? `TOUCHDOWN ${e.pad} PAD  +${e.pts}` : 'TOUCHDOWN  +points')
+                    say(e.pad ? `TOUCHDOWN ${e.pad} PAD  +${e.pts}` : 'TOUCHDOWN  +POINTS')
                     burst(gs.x, gs.y - 10, 14, '#c9b06a', 26, 28)
                 } else if (e.type === 'launch') {
                     audioController.playNoise(0.5, 0.07)
@@ -327,8 +327,19 @@ const LunarLanderGame = () => {
         }
 
         // ------------------------------------------------------------- render ----
-        const text = (s, x, y, size, col, glow = 0, align = 'center') => {
-            ctx.font = `bold ${size}px monospace`; ctx.textAlign = align
+        // #8879 art pass — one stroke language, finished: every player-facing
+        // surface (attract title, cycling rules, touchdown/crash toasts,
+        // end-of-run stats) rides the beam glyph now, the same tube that drew
+        // the HUD in #7902 and the terrain before it. y is the glyph top, as
+        // drawGlyphText and the attractcheck clip audit read it.
+        const text = (s, x, y, size, col, glow = 0, align = 'center') =>
+            drawGlyphText(ctx, s, x, y, size, col, glow, align)
+
+        // the RL-lab / replay instrumentation keeps system type: policy names
+        // are arbitrary strings the charset can't promise, and this chrome
+        // belongs to the harness, not the cabinet.
+        const chromeText = (s, x, y, size, col, glow = 0) => {
+            ctx.font = `bold ${size}px monospace`; ctx.textAlign = 'center'
             if (glow) { ctx.shadowColor = col; ctx.shadowBlur = glow }
             ctx.fillStyle = col; ctx.fillText(s, x, y); ctx.shadowBlur = 0
         }
@@ -449,13 +460,13 @@ const LunarLanderGame = () => {
             drawWorld()
             drawHud()
             if (replayOn && replay && !replayFailed) {
-                text('POLICY · REPLAY', W / 2, H - 12, 10, '#8fff9f', 6)
-                if (scaledLab) text(`GRAVITY ×${gsScale}`, W / 2, H - 24, 8, '#8fa3d8')
+                chromeText('POLICY · REPLAY', W / 2, H - 12, 10, '#8fff9f', 6)
+                if (scaledLab) chromeText(`GRAVITY ×${gsScale}`, W / 2, H - 24, 8, '#8fa3d8')
             }
             if (labOn && labPolicy && !labFailed) {
                 const pad = labPolicy.pad_rate != null ? ` · ${labPolicy.pad_rate}% PADS /500·HO` : ''
-                text(`${(labPolicy.name || 'PPO').toUpperCase()} · LAB${pad}`, W / 2, H - 12, 10, '#8fff9f', 6)
-                text(`START x ${Math.round(labCfgRef.current.x)} · SIDEWAYS ${labCfgRef.current.vx > 0 ? '+' : ''}${Math.round(labCfgRef.current.vx)}`
+                chromeText(`${(labPolicy.name || 'PPO').toUpperCase()} · LAB${pad}`, W / 2, H - 12, 10, '#8fff9f', 6)
+                chromeText(`START x ${Math.round(labCfgRef.current.x)} · SIDEWAYS ${labCfgRef.current.vx > 0 ? '+' : ''}${Math.round(labCfgRef.current.vx)}`
                     + (scaledLab ? ` · GRAVITY ×${gsScale}` : ''),
                     W / 2, H - 24, 8, '#8fa3d8')
             }
@@ -472,7 +483,7 @@ const LunarLanderGame = () => {
                 ctx.fillStyle = 'rgba(3,4,12,0.78)'; ctx.fillRect(0, 0, W, H)
                 text(gs.win ? 'MISSION COMPLETE — FIVE DOCKS' : 'OUT OF LANDERS', W / 2, 96, 20, gs.win ? '#8fff9f' : '#ff5d5d', 12)
                 text(`SCORE ${String(Math.round(gs.score)).padStart(6, '0')}   MISSIONS ${gs.cycle}/${TARGET_CYCLES}   BEST ×${gs.mult}`, W / 2, 126, 10, '#ffd76b', 4)
-                text(`${gs.crashes} Lander${gs.crashes === 1 ? '' : 's'} lost on the way`, W / 2, 148, 9, '#8fa3d8')
+                text(`${gs.crashes} LANDER${gs.crashes === 1 ? '' : 'S'} LOST ON THE WAY`, W / 2, 148, 9, '#8fa3d8')
                 if (Math.floor(gs.tick / 24) % 2 === 0) text('PRESS ANY KEY', W / 2, 190, 11, '#e9f7ff', 4)
             }
             // #3572 — phosphor tube over the whole frame: glyph bloom (additive

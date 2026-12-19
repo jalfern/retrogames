@@ -205,12 +205,13 @@ function drawGrin(ctx, x, y, tick) {
     p.moveTo(x + r, y); p.arc(x, y, r, 0, Math.PI * 2)
     // the smile
     p.moveTo(x + 7, y + 1); p.arc(x, y + 1, 7, Math.PI * 0.15, Math.PI * 0.85)
-    neon(ctx, '#f8f0a0', 1.8, p)
+    // white-hot so it reads against both the black corridors and the yellow walls
+    neon(ctx, '#f4f4f4', 1.8, p)
     // the eyes — two dashes, always looking at you
     const e = new Path2D()
     e.moveTo(x - 4, y - 5); e.lineTo(x - 4, y - 2)
     e.moveTo(x + 4, y - 5); e.lineTo(x + 4, y - 2)
-    neon(ctx, '#fff8d0', 2, e)
+    neon(ctx, '#ffffff', 2, e)
 }
 
 function drawGate(ctx, x, y, tick) {
@@ -232,7 +233,9 @@ function drawGate(ctx, x, y, tick) {
 
 // ---- world + HUD -------------------------------------------------------------
 export function paintWorld(ctx, s, tick) {
-    neon(ctx, '#35e0f0', 1.6, mazePath(s))
+    // the platform's palette: Berzerk's maze read as bright yellow on black —
+    // that is the five-second recogniser (ART.md rule 1), not a style choice
+    neon(ctx, '#f8e038', 1.6, mazePath(s))
     const gate = cellCenter(EXIT_CELL[0], EXIT_CELL[1])
     drawGate(ctx, gate.x, gate.y, tick)
     for (const rb of s.robots) {

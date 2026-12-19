@@ -62,6 +62,8 @@ import {
 // #8337: the saturation rule — pure store read (scores.jsonl + history
 // windows + verdict records), no gh, no writes.
 import { MIN_FLAT_PASSES, saturationLine, saturationState } from './lib/saturation.mjs';
+// #8868: the sheet's picture-host chain (gist → forge-telemetry → text-only).
+import { hostSheetImage } from './lib/sheetimage.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = 'jalfern/retrogames';
@@ -654,7 +656,8 @@ function routeSlugForDir(dir) {
 
 // The picture half of the sheet: contactsheet.mjs (#7548) shoots the game as
 // it stands — OUR OWN game only, never reference footage, the repo is public —
-// and the PNG rides a gh gist so the issue comment can embed it. Every
+// and lib/sheetimage.mjs hosts the PNG (#8868: gist first, forge-telemetry
+// when the gist refuses a binary) so the issue comment can embed it. Every
 // failure degrades to the text sheet with a one-line note: the lines are the
 // point, the picture helps Jon, and no picture may kill the post.
 function sheetImage(squad, dateStr) {
@@ -662,7 +665,9 @@ function sheetImage(squad, dateStr) {
     if (!existsSync(script)) return { note: 'contactsheet script absent — text-only sheet' };
     const slug = routeSlugForDir(squad.dir);
     if (!slug) return { note: 'no registry slug for the squad dir — text-only sheet' };
-    const out = join(ROOT, 'scripts', '.shots', `sheet-${dateStr}.png`);
+    // The name carries the squad's slug so two squads sharing a box on one
+    // day never overwrite each other's capture (#8868).
+    const out = join(ROOT, 'scripts', '.shots', `sheet-${slug}-${dateStr}.png`);
     try {
         execFileSync(process.execPath, [script, '--games', slug, '--out', out], {
             timeout: 180000, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
@@ -671,19 +676,12 @@ function sheetImage(squad, dateStr) {
         return { note: 'contact sheet unavailable (dev server or Chrome down on this box?) — text-only sheet' };
     }
     if (!existsSync(out)) return { note: 'contact sheet produced no file — text-only sheet' };
-    try {
-        const url = execFileSync('gh', ['gist', 'create', '--public', out], {
-            encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'],
-        }).trim();
-        const m = String(url).match(/gist\.github\.com\/[^/]+\/([0-9a-fA-F]+)/);
-        if (!m) return { note: 'gist created but its URL is unreadable — text-only sheet' };
-        const info = ghJson([`gists/${m[1]}`]);
-        const file = info && info.files ? Object.values(info.files)[0] : null;
-        if (!file || !file.raw_url) return { note: 'gist hosted but no raw URL — text-only sheet' };
-        return { url: file.raw_url };
-    } catch {
-        return { note: 'sheet image could not be hosted — text-only sheet' };
-    }
+    // #8868: gh >= 2.107.0 refuses a binary file in `gist create`, so the
+    // gist alone can no longer carry the picture. The chain (gist →
+    // forge-telemetry → give up) lives in lib/sheetimage.mjs;
+    // scripts/directorcheck.mjs pins it offline.
+    const hosted = hostSheetImage(out, `${slug}-${dateStr}`);
+    return hosted ? { url: hosted.url } : { note: 'sheet image could not be hosted — text-only sheet' };
 }
 
 // #8295: the daily sheet — what shipped in the last 24 hours, one line each,
