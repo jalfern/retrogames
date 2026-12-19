@@ -79,6 +79,11 @@ export const CFG = {
     },
     getupTime: 22,        // then this many ticks of enemy i-frames
     respawnIFrames: 100,
+    // #9084: the breath after a surviving gauge hit — the flicker window that
+    // keeps a surround from eating the meter on consecutive ticks. Shorter
+    // than the respawn mercy (100), longer than a grip escape (24): one unit
+    // per beat, the cabinet's one-at-a-time cadence (#8969's five chances).
+    hitIFrames: 36,
     // #2874 first-timer readability: a life costs a VISIBLE beat — the seat
     // is knocked flat where it fell, then remounts at the usual spawn with
     // the old flicker. The HUD answers a loss with a blinking LIVES tag.
@@ -1097,7 +1102,16 @@ function hitSeat(gs, p, dmg) {
     // as the full stop did before the gauge.
     gs.chain = 0; gs.chainT = 0
     p.chain = 0; p.chainT = 0
-    if (p.hp > 0) return true
+    if (p.hp > 0) {
+        // #9084: the breath — a surviving blow buys a flicker, the cabinet's
+        // one-at-a-time cadence made flesh. Without it a surround ate the
+        // meter on consecutive ticks (two goons, two units, inv never leaving
+        // zero — the scout's head-on probe); with it the pair's second swing
+        // flies past and the seat gets a beat to answer. The respawn flicker
+        // (#2874) is the same language, a shorter sentence.
+        p.inv = Math.max(p.inv, CFG.hitIFrames)
+        return true
+    }
     p.hp = 0
     playerDies(gs, p)
     return true

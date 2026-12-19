@@ -40,7 +40,10 @@ are all shipped). A run now opens the way the arcade did: the kidnapping movie (
   placement. Melee takes one unit, thrown steel and a grab's beating take
   two; an empty meter costs a life and refills with it; 3 lives; 100-tick
   respawn flicker. The cabinet's instant-death attacks skip the meter:
-  Willy's magazine takes the bank outright, as the arcade did.
+  Willy's magazine takes the bank outright, as the arcade did. A surviving
+  blow buys a breath (#9084): `hitSeat` grants `CFG.hitIFrames` (36 ticks)
+  of flicker when the seat lives through the slice, so a surround cannot eat
+  the meter on consecutive ticks — one unit per beat, the cabinet's cadence.
 - **Telegraphs.** `windup` (12 ticks) precedes every `attack`; hitting a goon
   in the windup staggers their turn away.
 - **Crowd law.** At most two goons may windup/attack at once (`attackersMax`).
@@ -861,16 +864,27 @@ of nightly 44762398189).
   Pinned by ddragoncheck: the slice (meter primed above the dmg — hp down, no
   life lost), the men still falling with them, the life toll on a full meter,
   the down/flickering gates, and the radius the seat can stand outside of.
-- **OPEN — a gauge hit buys no breathing room** (scout #7294 round 2, slot a,
-  played the shipped #8969 cabinet on real keys): `hitSeat` spends a unit and
-  returns — no knockdown, no mercy ticks, the seat is still standing and
+- **CLOSED by #9084 — a gauge hit buys no breathing room** (scout #7294 round 2,
+  slot a, played the shipped #8969 cabinet on real keys): `hitSeat` spent a unit
+  and returned — no knockdown, no mercy ticks, the seat was still standing and
   hittable on the next frame. A head-on probe with two goons attacking in
   adjacent lanes took two units in consecutive ticks with `inv` never leaving
   zero; the real-key legs reproduced it standing in a wave-1 brawl (the gauge
   sat at two of five with the sheet boxed and nothing to answer with). The
   cabinet's five-unit meter only reads as five chances if blows land one at a
-  time with a beat to recover between them — here a surround eats the meter
+  time with a beat to recover between them — here a surround ate the meter
   faster than the player can react.
+  **STRUCK — shipped this session (#9084, branch `forge/dd-breathing-room`)**:
+  a surviving blow now buys the breath — `hitSeat` sets `p.inv` to
+  `CFG.hitIFrames` (36 ticks) when the seat lives through the slice, the
+  respawn flicker's own language (#2874), a shorter sentence. The pair's
+  second swing flies past while the flicker holds, the beat ends, and the
+  fight resumes: one unit per breath, the cabinet's cadence. The kill path is
+  untouched — an empty meter still costs the life with its own 100-tick
+  mercy. Pinned by ddragoncheck's #9084 trio: the flicker on the landing
+  tick, the refused swing inside the window, and the blow that lands again
+  once the flicker ends (mercy-blind puts the chain back and the pin names
+  it).
 - **OPEN — the pickup label lands on the 1UP tag** (same round, caught on a
   screenshot leg): `drawHud` stamps the carried weapon's name at (78, 11),
   two rows under "1UP" at (78, 6) — but the glyphs run seven rows, so the
