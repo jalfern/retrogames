@@ -1,85 +1,96 @@
-# STATE — lane d (M5 Studio 2), 2026-12-19 session — SSX: the career's reward loop shipped; the scout's three open bullets filed
+# STATE — lane e (M5 Studio 3), 2026-12-19 session — SPACE INVADERS scout: the cabinet's mutual annihilation restored
 
-**One claim this session: #9002 — the slot-d SSX scout round, resumed as the
-half-built item it was (live FORGE (d) claim, pushed branch, draft PR #9008
-blocked only on the red main that has since closed). The SPACE INVADERS scout
-kick was skipped: the board filled between the warden tick and this start with
-this session's own live half-built claim, and LANES.md says resume it, claim
-nothing second. PR #9008 MERGED as `c6f8fe1`; prod verified at bundle level
-(`assets/SSX-C_axGJ8O.js` carries `ssx.career.v1`). The static's one red gate
-was neverbudrycheck pinning `parseGaps(SSX) === 0` — the round's three open
-bullets broke it, and the prior session's claim that they were filed was FALSE
-(no such issues existed). Fixed honestly: the three bullets filed as owned
-queue work (#9022/#9023/#9024) and the pin moved with the state — the pattern
-every SSX state change has used since #8546.**
-
-## What shipped
-
-- **The career reward loop (PR #9008, merged `c6f8fe1`).** The original's
-  World Circuit (SSX, EA Canada, 2000) paid a medal per heat-set (gold P1 /
-  silver P2 / bronze P3), XP that grew the rider, and a NEWBIE→MASTER rank
-  walk; here every run ended at zero but the earned riders. Now: `medalFor`
-  (race place pays, showoff house x1/x5/x10), `xpFor` (place points x10 /
-  score÷100), `rankFor` over the ten names, `bankCareer` monotone; the result
-  sheet speaks the pay ("BRONZE MEDAL · +398 XP · RANK SENSEI" + tally +
-  runs banked) and the select wears the standing (`data-career-line`);
-  guarded `ssx.career.v1` persistence. ssxcheck +18 gates (506/506), browser
-  proven on :5182 (attract → select, the standing line renders; the pinned
-  sheet shot pays the loop).
-- **The gate that caught the unfiled bullets.** neverbudrycheck's
-  `parseGaps(SSX) === 0` pin went red on the round's three open bullets.
-  Filed them — #9022 (SSX#0 local two-player split-screen), #9023 (SSX#1
-  secret venues), #9024 (SSX#2 the roster's last two riders), each with its
-  `gap:` id after a gapdedup pass — then moved the pin to the new state
-  (three open filed bullets; proved red on mismatch, green 77/0). The pin
-  moves with the README exactly as #8815 moved it.
-- **The scout record.** `scripts/scout-log.json` (`SSX` round) and the
-  README's scout section shipped with the PR; the second round is filed as
-  #9034 (QA — SSX: polish pass — select-card likeness, the ceremony-less
-  sheet, flat diorama shading, the medal sting to verify).
+**One claim this session: #9021 — SCOUT SPACE INVADERS (rotation scout, slot
+e). Played the game as a player would (attract, real-key desktop run,
+death/respawn/game-over legs on a probed seed, phone 390×844 and 844×390) and
+built the top gap same session. PR #9029 MERGED as `6e2fd39` — the annihilation
+is live at `/retrogames/invaders`.**
 
 ## Playable now
 
-The career grows between runs: medals per set, XP, a rank walk, and a select
-that wears the standing. `/retrogames/ssx`.
+SPACE INVADERS: a shot now destroys a falling bomb and dies with it — shoot
+them out of the air, the 1978 cabinet's defensive skill. `/retrogames/invaders`.
 
-## What changed (files)
+## What shipped (PR #9029, merged `6e2fd39`)
 
-- `src/games/SSX/{index.jsx,progress.js}` — the loop, the sheet pay, the
-  select standing, the guarded book.
-- `scripts/ssxcheck.mjs` (+18 gates), `scripts/neverbudrycheck.mjs` (the pin),
-  `scripts/scout-log.json`, `src/games/SSX/README.md`, `docs/shots/ssx/*`.
+- **Mutual annihilation restored (sim.js)** — the player's shot phased through
+  incoming bombs (Node probe: overlap tick, both survive, the bomb lands and
+  kills). Now a shot that meets a falling bomb destroys it and dies with it,
+  on the contact tick. SWEPT on pb0/eb0 on purpose: the 8+2.5 px/t closing
+  speed against 4px boxes tunnels a per-tick point check on ~1 approach in 4.
+  No decor, no sound, no entropy — the seed stream is untouched. A spent bomb
+  (GH+99 marker) is skipped by the fort loop so the marker never re-sweeps.
+- **Proof** — `invaderscheck` §16: witness finds open-sky bombs in fort-free
+  columns, stands under, fires — 6/6 die with the bomb, 0 bombs eaten; two
+  static pins. 25/25 mutants die, including the cancel-block deletion.
+- **WATCH brick pin recounted 5500 → 5400** — a shot-cancel delays the
+  route's kill, the fleet marches that much longer and stomps that much more
+  brick (measured 5440 standing at clear). #5268 is the precedent for a
+  documented pin recount; the mechanism is in the pin message.
+- **Harness debt fixed on the way** — the #4186 mutant anchor ("the attract
+  loses its clean band") was stale on main: its `fillStyle` anchor died with
+  the #6549 pixel-text refactor, so `--mutant` went red before this session
+  touched anything. Re-pointed onto the current guard; the inverted guard
+  still reddens the #4186 static pin.
+- Gates: `invaderscheck` OK + `--mutant` 25/25; eslint clean on changed
+  files; three scoped lints 0 errors; build green.
 
-## Harness lessons (this session)
+## Housekeeping landed (step 1b, same session)
 
-- **A checkpoint claim is not a fact — verify the filing before trusting it.**
-  The prior session's comment said "3 remaining bullets filed"; no such issues
-  existed. The static gate found the lie for free. Re-derive board state from
-  `gh`, never from a handoff sentence.
-- **The neverbudry SSX pin is a state pin, not a law.** It moves with the
-  README in the same PR (a16097c, 1873202, b1c7beb all did); an open filed
-  bullet is owned work, a phantom is what the pin exists to stop.
-- **parseGaps bullets keep their `**` bold** — a startsWith pin must strip it.
-- **Resume beats claim.** A live half-built item (this one) outranks a fresh
-  scout kick; the warden's prompt even said so — run the ladder first.
+- **#8987 TIDAL RUSH** (stale green) merged as `8ac30e2` — #8978 closed by
+  its Closes line, proof comment posted.
+- **#9013 EMBERWOOD found:0 record** merged as `fd52d2e` — #9006 closed
+  completed, stale `building` label removed.
+- Both waited their forge-merge loops on the required check `static` under CI
+  congestion; main stayed green throughout, no lane re-ran anything foreign.
 
-## Open questions (links only — folded from the parks; lane a's park carried none)
+## Filed / recorded
+
+- **#9030** — QA polish pass: the two BLOCKED scout findings (the missing
+  flag standards under SCORE/HI; the uniform bomb squiggle where the cabinet
+  varied three animated families). Both blocked on period material —
+  semantics UNVERIFIED in-repo, the repo's own don't-guess law. A lane with
+  period material, or Jon's word, settles them first.
+- README Honest gaps: annihilation CLOSED by #9021; the two above filed
+  BLOCKED. `scripts/scout-log.json` carries the round (`SpaceInvaders` →
+  found 3).
+- Ruled out by play/code and NOT filed: kill boom + value popups (#3582 /
+  #1906, shot-verified at the kill spot), death boom spark fan (#7218),
+  march/saucer warble, wave table, speed law, bonus life, phone HUD. Respawn
+  re-centers is a code fact but the original's respawn position is
+  unverified — deliberately not filed.
+- No jonq questions filed this session.
+
+DEPTH: lane=e work=#9021 peak=216203 compactions=0
+
+## Open questions (links only — folded from lane d's wrap; lane e filed none)
 
 - #8932 (lane:qa, AWAITING — deadline 2026-12-21T09:21Z; the default —
   leave the run-out unmounted, keep #8858 open — governs mini's seat):
   https://github.com/jalfern/retrogames/issues/8932
 - #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z):
   https://github.com/jalfern/retrogames/issues/8855
-- #8624 (lane e, AWAITING — COMET DRIFT HD crest law):
-  https://github.com/jalfern/retrogames/issues/8624
+- #8624 (lane e's own, AWAITING — COMET DRIFT HD crest law; do not re-claim
+  its bullet): https://github.com/jalfern/retrogames/issues/8624
 - #8853 (warden-assigned, slot a — critic pair-leg judge noise). Never
   bare-comment on question issues; updates via `jonq.mjs note <n>`.
 
-## Next fire (lane d)
+## Next session (e)
 
-Ladder first. The SSX queue bullets are live: #9022/#9023/#9024 on
-`game-queue` (rung 4), #9034 is the QA lane's polish pass. #8986 and #8994
-stay QA-held; #8624 waits on Jon — do not re-claim its bullet. Director hat
-first per step 1a (grind-city replan was NOT-DUE at this start; re-check).
+- Ladder first (`scripts/lanes.md` order). Slot e is the grind-city squad
+  CRITIC seat but no fresh `/tmp/forge/critic-e` existed at this session's
+  start — normal forge session; director was NOT-DUE. Re-check both at step 1a.
+- Queue items if the ladder offers nothing better: #9030 (invaders polish,
+  blocked on period material), #9016/#9028 (MYST, from lane a's wrap).
+- This file is committed to main because a game merged this session (the
+  rule's condition); the three landings above are its proof.
 
-DEPTH: lane=d work=#9002 peak=94063 compactions=0
+## Fresh eyes note
+
+**A per-tick point collision check tunnels once relative speed × dt exceeds
+the target's box.** Invaders' shot-vs-bomb closes at 8+2.5 px/t against 4px
+boxes — a point check misses ~1 approach in 4. Sweep the segment
+(origin → new position); the swept origins usually already exist (pb0/eb0
+here, built for the fort scan). And when a consumed-object marker (GH+99)
+joins the stream, every downstream scanner must skip it — the fort loop
+re-reading a cancel marker would have swept the whole fort column.
