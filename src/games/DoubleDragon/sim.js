@@ -198,8 +198,10 @@ export const CFG = {
     // answer — a swing, not a throw (the beat-em-up's own law; the stick's
     // heavier cousin). The DYNAMITE is thrown and owns its blast radius —
     // contact with man or wood, the stage edge, or the fuse's end: it blows
-    // (men only — the dragons know where their own powder lands). The ROCK
-    // rolls flat and fast ("barrels and rocks roll"), single-hit, spent at
+    // (men AND seats — the dragons know where their own powder lands; #8994
+    // gap 3: the blast takes health from any seat caught in it, the thrower
+    // included). The ROCK rolls flat and fast ("barrels and rocks roll"),
+    // single-hit, spent at
     // its first man. The CARTON arcs and hops ("crates bounce" — the crate's
     // light cousin), spent at the second contact. Spent table items are
     // nobody's pickup (#7745's casing law, extended: powder is not steel).
@@ -929,11 +931,23 @@ function throwCarton(gs, p) {
 // the same law a cast's lane rides). Kills ride hurtEnemy's own law (KO,
 // chain, the twins' fury). The stick itself is spent: powder is not steel,
 // and the spent powder is nobody's pickup (#7745's casing law, extended).
+//
+// #8994 gap 3: the dragons know where their own powder lands — the blast
+// takes health from ANY seat caught in it, the thrower included, on the
+// same radius and the same dmg it pays men. Seats ride hitSeat's own meter
+// law (inv/dying/down gates, gauge first, empty gauge costs the bank), so
+// a graze is a slice and a direct stand is lethal — the cabinet's rule,
+// not a mercy.
 function dynamiteBlast(gs, pr) {
     for (const e of gs.enemies) {
         if (e.state === 'dying' || e.state === 'down' || e.inv > 0) continue
         if (Math.abs(pr.x - e.x) <= CFG.dynamite.blast && Math.abs(pr.y - e.y) <= CFG.dynamite.blastDepth) {
             hurtEnemy(gs, e, CFG.dynamite.dmg, true, undefined, pr.side, 'dynamite')
+        }
+    }
+    for (const f of activeFighters(gs)) {
+        if (Math.abs(pr.x - f.x) <= CFG.dynamite.blast && Math.abs(pr.y - f.y) <= CFG.dynamite.blastDepth) {
+            hitSeat(gs, f, CFG.dynamite.dmg)
         }
     }
     gs.events.push('dynamite_blast')
