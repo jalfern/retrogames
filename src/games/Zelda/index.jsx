@@ -269,11 +269,73 @@ function drawEnemy(ctx, e, t) {
         ctx.fillRect(x + 2, y + 16 - hh - Math.round(sq * 2), 12, hh + Math.round(sq * 2))
         ctx.fillStyle = '#000'; ctx.fillRect(x + 5, y + 16 - hh, 2, 2); ctx.fillRect(x + 9, y + 16 - hh, 2, 2); return
     }
-    if (e.type === 'moblin') { ctx.fillRect(x + 3, y + 2, 10, 12); ctx.fillStyle = '#583000'; ctx.fillRect(x + 3, y + 14, 4, 3); ctx.fillRect(x + 9, y + 14, 4, 3); ctx.fillStyle = '#e8e8e8'; ctx.fillRect(x + (e.dir === 'left' ? -5 : 15), y + 6, 6, 1); return }
+    // #8839 item 2 (art pass): the octorok family stops being a flat square —
+    // NES idiom, original pixel work: a domed body in stacked rows narrowing
+    // upward, a trunk that points where it walks, dark eyes on the face side
+    // and two stubby feet. Presentation only: hitbox and sim untouched.
+    if (e.type === 'octorok' || e.type === 'blueoc') {
+        const col = E_COL[e.type]
+        const shade = e.type === 'blueoc' ? '#003080' : '#a00000'
+        const bob = e.run ? Math.round(Math.sin(e.t * 0.4) * 1.5) : 0
+        const bx = x + 2; const by = y + 3 + bob // body cell 12 wide, 11 tall
+        ctx.fillStyle = col
+        ctx.fillRect(bx + 2, by, 8, 1)            // crown
+        ctx.fillRect(bx + 1, by + 1, 10, 1)       // dome shoulder
+        ctx.fillRect(bx, by + 2, 12, 5)           // body core
+        ctx.fillRect(bx + 1, by + 7, 10, 2)       // belly
+        ctx.fillStyle = shade
+        ctx.fillRect(bx + 1, by + 8, 10, 1)       // belly shade
+        ctx.fillRect(bx + 1, by + 9, 3, 2); ctx.fillRect(bx + 8, by + 9, 3, 2) // stubby feet
+        ctx.fillStyle = col
+        if (e.dir === 'left') {
+            ctx.fillRect(bx - 3, by + 3, 3, 3)   // trunk, pointing where it walks
+            ctx.fillStyle = '#000'; ctx.fillRect(bx - 3, by + 4, 1, 1) // mouth at the tip
+            ctx.fillRect(bx + 2, by + 2, 2, 2)   // eye on the face side
+        } else if (e.dir === 'right') {
+            ctx.fillRect(bx + 12, by + 3, 3, 3)
+            ctx.fillStyle = '#000'; ctx.fillRect(bx + 14, by + 4, 1, 1)
+            ctx.fillRect(bx + 8, by + 2, 2, 2)
+        } else {
+            // up/down: front or back view — trunk below (or above) the face,
+            // eyes only when it faces the camera
+            ctx.fillRect(bx + 4, e.dir === 'down' ? by + 9 : by - 2, 4, 3)
+            if (e.dir === 'down') { ctx.fillStyle = '#000'; ctx.fillRect(bx + 3, by + 2, 2, 2); ctx.fillRect(bx + 7, by + 2, 2, 2) }
+        }
+        return
+    }
+    // #8839 item 2: the moblin gets its read — pointed ears on the crown, a
+    // long pink snout that points where it walks, dark eyes under the brow, a
+    // hunched torso over the same stubby feet; the sword stays where it was.
+    if (e.type === 'moblin') {
+        ctx.fillStyle = E_COL.moblin
+        ctx.fillRect(x + 4, y + 1, 7, 1)            // crown
+        ctx.fillRect(x + 2, y + 1, 2, 2); ctx.fillRect(x + 11, y + 1, 2, 2) // ears
+        ctx.fillRect(x + 3, y + 2, 9, 5)            // head
+        ctx.fillStyle = '#503080'
+        ctx.fillRect(x + 4, y + 7, 7, 1)            // neck shade
+        ctx.fillStyle = E_COL.moblin
+        ctx.fillRect(x + 4, y + 8, 7, 4)            // hunched torso
+        ctx.fillStyle = '#503080'
+        ctx.fillRect(x + 4, y + 12, 7, 1)           // waist shade
+        ctx.fillRect(x + 4, y + 13, 2, 1); ctx.fillRect(x + 9, y + 13, 2, 1) // legs
+        ctx.fillStyle = '#583000'; ctx.fillRect(x + 3, y + 14, 4, 3); ctx.fillRect(x + 9, y + 14, 4, 3) // feet
+        ctx.fillStyle = '#f8b8b8'                   // snout toward the facing
+        if (e.dir === 'left') {
+            ctx.fillRect(x, y + 5, 3, 2)
+            ctx.fillStyle = '#000'; ctx.fillRect(x, y + 5, 1, 1); ctx.fillRect(x + 4, y + 4, 2, 2)
+        } else if (e.dir === 'right') {
+            ctx.fillRect(x + 12, y + 5, 3, 2)
+            ctx.fillStyle = '#000'; ctx.fillRect(x + 14, y + 5, 1, 1); ctx.fillRect(x + 9, y + 4, 2, 2)
+        } else if (e.dir === 'down') {
+            ctx.fillRect(x + 6, y + 7, 4, 2)
+            ctx.fillStyle = '#000'; ctx.fillRect(x + 4, y + 4, 2, 2); ctx.fillRect(x + 9, y + 4, 2, 2)
+        } // up: the back of the head — ears and crown only
+        ctx.fillStyle = '#e8e8e8'; ctx.fillRect(x + (e.dir === 'left' ? -5 : 15), y + 6, 6, 1) // sword
+        return
+    }
     const wob = e.run ? Math.round(Math.sin(e.t * 0.4) * 1.5) : 0
     ctx.fillRect(x + 2, y + 3 + wob, 12, 11)
     ctx.fillStyle = '#000'; ctx.fillRect(x + 4, y + 6, 2, 2); ctx.fillRect(x + 9, y + 6, 2, 2)
-    if (e.type === 'blueoc' || e.type === 'octorok') { ctx.fillStyle = E_COL[e.type]; ctx.fillRect(x + 6, y + 1, 4, 3) }
 }
 
 function drawItem(ctx, it, t) {
