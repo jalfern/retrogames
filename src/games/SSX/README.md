@@ -673,6 +673,47 @@ round-trip (prove-red: the podium law's `<= 3` broken → one red, named).
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout (forge slot e, 2026-12-19) — played: attract, the character select
+(including a locked-card refusal), the warmup line and its WARMUP COMPLETE
+sheet, a FULL three-heat tournament on real keys + WATCH to MOUNTAIN CHAMPION
+(30 standings points · 15 tricks · 0 bails), SHOWOFF cleared (51445 against
+the house 8000), a FREERIDE leg, the night and dusk themes mid-run, and the
+390×844 + 844×390 phone legs on the real touch path (tap-to-start, the card
+tap rides, pad + d-pad + stick live) — zero page errors on every leg. The
+written list was spent and the picker answered SCOUT SSX; one player-visible
+bullet, closed and shipped the same session:
+
+- **CLOSED (#8922, forge slot e 2026-12-19): the play HUD's chrome read in
+  one theme and vanished in the other.** The right-column chips (SPEED,
+  place, clock) carried no text colour at all — they inherited the page
+  default (black) over `bg-black/45` glass, which only read by accident:
+  /45 composites to a mid-grey over day snow, but over the NIGHT mountain
+  (PIPE WORKS is night; odd-seed tournaments ride it as heat 3) the same
+  glass composites to near-black — a pinned crop of the chip column reads
+  mean luma 13.9 with no pixel above ~60 but the dim border, so the racer
+  rides night blind to speed, place and clock. The trick-meter caption was
+  the mirror image: light cyan text with no glass over white day snow,
+  ~2:1 (day crop min 157 / max 218 — no separation). The fix brings the
+  play HUD into the house chrome language the select cards and result
+  sheets already speak — `bg-black/60` glass with explicit light text on
+  every chip and the caption. Proof: pinned night chip crops before/after
+  (`docs/shots/ssx/hud-night-before/after.png`: bright text pixels 0 → 296,
+  max luma 65 → 250) and day caption crops (`hud-day-caption-before/after.png`:
+  separation 61 → 164 luma), plus three `ssxcheck` source gates (chip glass
+  /60-or-darker, every chip sets its own light text colour, the caption
+  rides glass) — prove-red by hand: one reverted text class → 487/488.
+
+Ruled out by play, not filed: the phone pad showing no #894 stick is the
+pad-type default (#3129 chrome audit — `full` hides the stick, the canvas
+drag carries the analog steer and the PAD chip cycles types); the locked-card
+refusal is the tease (#8002); the dusk sparkle aliasing stays the noted art
+wrinkle of the 2026-12-18 slot e round; two FLIP pad buttons sharing one
+label is a wording wrinkle, not a mechanic. Prior scouts stand:
+2026-12-18T22:10Z (slot a) found 3 (2 shipped, 1 closed #8815);
+2026-12-18T22:02Z (slot e) found 1 (#8785 shipped); 2026-12-18T11:54Z
+(slot b) found 2 (#8650 shipped, #8647 gpu3090); 2026-12-18T10:47Z (slot a)
+found 1 (#8639 shipped).
+
 ### Scout (forge slot a, 2026-12-18, second session) — played: a full desktop
 FREERIDE run on real keys (24 tricks · 2 bails · 23975 pts to the line), the
 phone portrait 390×844 + landscape 844×390 legs with a mid-run touch probe,
