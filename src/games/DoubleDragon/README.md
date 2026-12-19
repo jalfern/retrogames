@@ -861,6 +861,23 @@ of nightly 44762398189).
   Pinned by ddragoncheck: the slice (meter primed above the dmg — hp down, no
   life lost), the men still falling with them, the life toll on a full meter,
   the down/flickering gates, and the radius the seat can stand outside of.
+- **OPEN — a gauge hit buys no breathing room** (scout #7294 round 2, slot a,
+  played the shipped #8969 cabinet on real keys): `hitSeat` spends a unit and
+  returns — no knockdown, no mercy ticks, the seat is still standing and
+  hittable on the next frame. A head-on probe with two goons attacking in
+  adjacent lanes took two units in consecutive ticks with `inv` never leaving
+  zero; the real-key legs reproduced it standing in a wave-1 brawl (the gauge
+  sat at two of five with the sheet boxed and nothing to answer with). The
+  cabinet's five-unit meter only reads as five chances if blows land one at a
+  time with a beat to recover between them — here a surround eats the meter
+  faster than the player can react.
+- **OPEN — the pickup label lands on the 1UP tag** (same round, caught on a
+  screenshot leg): `drawHud` stamps the carried weapon's name at (78, 11),
+  two rows under "1UP" at (78, 6) — but the glyphs run seven rows, so the
+  letters interleave: picking up a rock paints "ROCK" through the red "1UP"
+  and both become unreadable. The cabinet wore the weapon name clear of the
+  score row; ours shares its column with it, exactly where the eye already is
+  mid-fight.
 - **CLOSED by #8862 — the touch strip taught a stick the glass never draws**
   (scout #7294, slot e phone legs): the first-timer strip on a touch device read
   `STICK WALKS  JUMP  KICK  PUNCH` while the pad on the glass was the D-PAD
