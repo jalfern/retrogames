@@ -3496,6 +3496,9 @@ function swapStreetProps(entries) {
 // splits the standers: ~45% of the line rides skater-girl — the same pack's
 // second character — so the crowd reads as two kinds of people, not one kit
 // repeated thirty-five times.
+// #8891 — the people pass closes its last crowd: the commons' own five ride
+// the same rig (the green's walkers were born after the pass and rode code
+// figures ever since), and the rig law (userData.rig) lands on every clone.
 const PEDESTRIAN_ID = 'skater-boy'
 const PEDESTRIAN_GIRL_ID = 'skater-girl'
 // The shelf declares facingVerified: false; the yaw is now VERIFIED, not
@@ -3552,6 +3555,10 @@ function mountRig(fig, look, ped, clip, phase, bones) {
     clone.position.y = -box.min.y * s // origin on the ground, shelf law
     clone.rotation.y = PEDESTRIAN_YAW
     clone.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+    // #8891 — the rig law: every library body carries its rig tag (the
+    // raccoon's forearm lesson — sensors and the camera bill read the rig,
+    // never a bone guess). The clone IS the rig; the carrier stays untagged.
+    clone.userData.rig = 'pedestrian'
     const mixer = new THREE.AnimationMixer(clone)
     const action = mixer.clipAction(clip)
     action.play()
@@ -4717,9 +4724,15 @@ export function buildLife(scene) {
     // #8727 — the commons' own people on their own rounds: the same figures,
     // the same wardrobe law, the green's crowd on the green's circuits.
     COMMONS_WALKERS.forEach((w, wi) => {
-        const fig = makeFigure(COMMONS_WALKER_LOOKS[wi % COMMONS_WALKER_LOOKS.length])
+        const look = COMMONS_WALKER_LOOKS[wi % COMMONS_WALKER_LOOKS.length]
+        const fig = makeFigure(look)
         scene.add(fig.g)
         life.commonsWalkers.push(fig)
+        // #8891 — the green's crowd joins the library pass: the same rig, the
+        // same gait law, their own circuits. Before this the commons were the
+        // city's last code-figure crowd — the environment-and-people sheet
+        // read one district back at chase distance.
+        pedSwaps.push({ fig, i: wi, look })
     })
     // #8320 — standers at the line: the same people, standing
     STANDERS.forEach((s, si) => {
@@ -4870,18 +4883,29 @@ export function stepLife(life, t, react) {
         const p = commonsWalkerPose(i, t)
         w.g.position.set(p.x, p.y + p.bob, p.z)
         w.g.rotation.y = p.heading
-        const s = Math.sin(p.phase)
-        w.thighL.rotation.x = -s * 0.55
-        w.thighR.rotation.x = s * 0.55
-        w.kneeL.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9)) * 0.8
-        w.kneeR.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9 + Math.PI)) * 0.8
-        w.shL.rotation.x = s * 0.42
-        w.shR.rotation.x = -s * 0.42
-        w.elL.rotation.x = -0.3 - Math.max(0, s) * 0.2
-        w.elR.rotation.x = -0.3 - Math.max(0, -s) * 0.2
-        w.torso.rotation.y = s * 0.09
-        w.torso.rotation.x = -0.05
-        w.head.rotation.x = 0.05
+        // #8891 — the library body's gait, the plaza's own law: the clip plays
+        // from world time (pause freezes it, like the pose law), each walker
+        // phase-offset so the green does not march in lockstep. The pose law
+        // owns the carrier's seat and heading; the rig's legs answer to the
+        // mixer and no one else.
+        if (w.mixer) {
+            const dt = w._lifeT === undefined ? 0 : Math.max(0, t - w._lifeT)
+            w._lifeT = t
+            if (dt > 0) w.mixer.update(dt)
+        } else {
+            const s = Math.sin(p.phase)
+            w.thighL.rotation.x = -s * 0.55
+            w.thighR.rotation.x = s * 0.55
+            w.kneeL.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9)) * 0.8
+            w.kneeR.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9 + Math.PI)) * 0.8
+            w.shL.rotation.x = s * 0.42
+            w.shR.rotation.x = -s * 0.42
+            w.elL.rotation.x = -0.3 - Math.max(0, s) * 0.2
+            w.elR.rotation.x = -0.3 - Math.max(0, -s) * 0.2
+            w.torso.rotation.y = s * 0.09
+            w.torso.rotation.x = -0.05
+            w.head.rotation.x = 0.05
+        }
     })
     // #8320 — standers idle at the line: breathing, a slow weight shift, a
     // head turn that widens for the watchers; the lean kind settles back on
