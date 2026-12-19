@@ -336,7 +336,13 @@ const KaratekaGame = () => {
     const play = screen === 'play'
 
     return (
-        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
+        // #8925: the rails are real at >=1200px (GameChrome #5160 publishes
+        // --rail-w), and a full-bleed stage lands its edge-pinned HUD on the
+        // wood — "AKIRA" read as "RA", the enforcer's name and TOP score ran
+        // off. Inset the whole surface between the boards like the 58 titles
+        // that already do; the stage then measures the visible box and centers
+        // the canvas inside it.
+        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
             {screen === 'attract' && (
