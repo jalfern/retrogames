@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime, rankLabel, ROSTER, contactPass } from '../src/games/SSX/sim.js'
-import { qualifies, loadUnlocks, saveUnlocks, LAWS, STARTERS, UNLOCK_KEY } from '../src/games/SSX/progress.js'
+import { qualifies, loadUnlocks, saveUnlocks, LAWS, STARTERS, UNLOCK_KEY, beatBest, loadFreerideBest, saveFreerideBest, FREERIDE_BEST_KEY } from '../src/games/SSX/progress.js'
 import { decide, PACE, SKILL, MISS, missChance } from '../src/games/SSX/planner.js'
 import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs } from '../src/games/SSX/course.js'
 import { MUSIC } from '../src/utils/AudioController.js'
@@ -627,6 +627,9 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     autopilot(g)
     ok('#7990 the line ends the ride', g.end === 'done' && g.why.startsWith('FREERIDE DONE'))
     ok('#7990 the sheet carries score, tricks and bails', /FREERIDE DONE — \d+ pts · \d+ tricks · \d+ bails/.test(g.why))
+    ok('#7294 the practice sheet names the ride time too — the #8650 law for the solo mode',
+        /FREERIDE DONE — \d+ pts · \d+ tricks · \d+ bails · \d+:\d\d\.\d\d$/.test(g.why) &&
+        g.why.endsWith(fmtTime(g.riders[0].finishT / 60)))
     ok('#7990 the session books are the totals', g.totTricks === g.riders[0].tricksLanded && g.totCrashes === g.riders[0].crashes)
     ok('#7990 the line banks no standings points', g.standings.every((v) => v === 0))
     ok('#7990 no classified event — there is no field to classify', !hasEv(g, 'classified'))
@@ -635,6 +638,51 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     const h0 = stateHash(g)
     run(g, 30)
     ok('#7990 the step after the line changes nothing', stateHash(g) === h0)
+}
+{ // #7294 scout: the freeride memory book — a practice ride leaves its best
+    // on the device, the same guarded shape as the unlock ladder.
+    // the law, pure: only banked MORE points take the book; a tie keeps the
+    // incumbent (the first ride to a number holds it); a zero ride never writes
+    ok('#7294 law: a fresh device\u2019s first scoring ride opens the book',
+        beatBest(null, { score: 100, tricks: 4, t: 4000 }).score === 100)
+    ok('#7294 law: a smaller ride never takes the book',
+        beatBest({ score: 100, tricks: 4, t: 4000 }, { score: 99, tricks: 9, t: 3900 }).score === 100)
+    ok('#7294 law: a tie keeps the incumbent',
+        beatBest({ score: 100, tricks: 4, t: 4000 }, { score: 100, tricks: 1, t: 5000 }).t === 4000)
+    ok('#7294 law: a zero-point ride never writes',
+        beatBest(null, { score: 0, tricks: 0, t: 0 }) === null &&
+        beatBest({ score: 5, tricks: 1, t: 60 }, { score: 0, tricks: 0, t: 0 }).score === 5)
+    // persistence: a fresh device has no best; the book round-trips; junk and
+    // corruption are no best yet — the memory never bricks and never invents
+    const stub = {
+        store: {},
+        getItem(k) { return Object.prototype.hasOwnProperty.call(this.store, k) ? this.store[k] : null },
+        setItem(k, v) { this.store[k] = String(v) },
+    }
+    globalThis.localStorage = stub
+    try {
+        ok('#7294 persist: a fresh device has no best yet', loadFreerideBest() === null)
+        saveFreerideBest({ score: 23975, tricks: 24, t: 4030 })
+        ok('#7294 persist: the best round-trips',
+            JSON.stringify(loadFreerideBest()) === JSON.stringify({ score: 23975, tricks: 24, t: 4030 }))
+        stub.store[FREERIDE_BEST_KEY] = '{not json'
+        ok('#7294 persist: a corrupted book is no best yet', loadFreerideBest() === null)
+        stub.store[FREERIDE_BEST_KEY] = JSON.stringify({ score: -1, tricks: 1, t: 1 })
+        ok('#7294 persist: a junk book is no best yet', loadFreerideBest() === null)
+    } finally {
+        delete globalThis.localStorage
+    }
+    // the render pin: the sheet names the memory — the beat banner and the
+    // standing best line (the time itself rides the sim's why, proven above)
+    const jsx = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#7294 the sheet renders the memory — beat banner + standing best line',
+        /NEW MOUNTAIN BEST/.test(jsx) && /mountain best \$\{result\.best\.score\} pts/.test(jsx) &&
+        /result\.newBest && result\.best/.test(jsx))
+    // the attract reset rebuilds its visuals — a freeride book has one rig,
+    // makeGame('race') wants six; a bare swap throws every frame after (#7294)
+    const attractReset = jsx.match(/if \(g\.end && screenRef\.current === 'attract'\) \{([\s\S]{0,220}?)\}/)
+    ok('#7294 the attract reset rebuilds the visuals with the new field',
+        !!attractReset && /setCourseVisuals\(\)/.test(attractReset[1]))
 }
 { // #889 the rotation names: seed 0 classic, seed 1 backcountry
     const names = (seed) => {

@@ -81,14 +81,15 @@ const AMNESIA_COPY = {
 // that pop from every other one. Pure module read — sim.js untouched.
 const RIM_RI = RAILS.findIndex((r) => r.id === 'rim')
 // #3941 slice 167 — SPEED IS FELT AS SPEED (#5668): SSX's radial velocity
-// streaks. The gate opens where the ride-tell saturates (RIDE_FAST, 8.5 m/s —
+// streaks. The gate opens where the ride-tell saturates (RIDE_FAST, 11.5 m/s —
 // the lens stops opening there, so the streaks are the NEXT tell, not a
-// duplicate) and fulls a breath under the ceiling (MAXV 11.5). Golden-angle
+// duplicate) and fulls a breath under the ceiling (MAXV 14, #8520 — the
+// streaks are the ceiling tell now). Golden-angle
 // spacing keeps the rays even with no random byte; the alpha ladder is a fixed
 // hash of the index, so the field is deterministic across reloads.
 const STREAK_N = 18
-const STREAK_V0 = 8.5
-const STREAK_V1 = 11.0
+const STREAK_V0 = 11.5
+const STREAK_V1 = 13.5
 const STREAK_ANG = Array.from({ length: STREAK_N }, (_, i) => Math.round(((i * 137.508) % 360) * 10) / 10)
 const STREAK_A = Array.from({ length: STREAK_N }, (_, i) => Math.round((0.4 + 0.32 * (((i * 7919) % 13) / 13)) * 1000) / 1000)
 // #3941 slice 102 — WRECKAGE READER: the apology names the KEY; the wreckage

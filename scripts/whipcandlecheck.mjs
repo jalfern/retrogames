@@ -499,19 +499,38 @@ const run = (gs, inputFn, ticks) => {
             `state ${g.player.state}, vy ${g.player.vy}, slowT ${g.slowT}`)
     }
 
-    // ── death does not take the glass: the niche stays broken, the charge stays banked ──
+    // ── the clock's execution: the run ends once, and the glass stays banked ──
     {
         const g = makeGame()
-        if (!g.niche) ok('death leaves the niche broken and the charge banked', false, 'no niche in the sim')
+        if (!g.niche) ok('the clock execution ends the run, niche broken, charge banked', false, 'no niche in the sim')
         else {
             g.niche.alive = false
             g.glass = 1
             g.timeLeft = 2                // the clock is the cleanest executioner
             for (let i = 0; i < 130; i++) { step(g, {}); g.events.length = 0 }
-            ok('death leaves the niche broken and the charge banked',
-                !g.niche.alive && g.glass === 1 && g.lives === 2,
-                `niche ${g.niche.alive}, glass ${g.glass}, lives ${g.lives}`)
+            // #8782: the execution ends the run — the niche stays broken, the
+            // charge stays banked, and no life drains behind the fall
+            ok('the clock execution ends the run — niche broken, charge banked',
+                !g.niche.alive && g.glass === 1 && g.lives === 3 && g.phase === 'lost',
+                `niche ${g.niche.alive}, glass ${g.glass}, lives ${g.lives}, phase ${g.phase}`)
         }
+    }
+
+    // ── #8782: the execution is not a loop — one fall, then the end, and
+    //    CONTINUE still hands back a fresh clock ──
+    {
+        const g = makeGame()
+        g.timeLeft = 2
+        let deaths = 0
+        for (let i = 0; i < 320; i++) { step(g, {}); for (const e of g.events) if (e.t === 'die') deaths++; g.events.length = 0 }
+        ok('the clock ran out — one fall, then the end: no life drains, no respawn-kill',
+            deaths === 1 && g.phase === 'lost' && !!g.end && g.end.reason === 'time' &&
+            g.lives === 3 && g.timeLeft === 0,
+            `deaths ${deaths}, phase ${g.phase}, reason ${g.end && g.end.reason}, lives ${g.lives}, timeLeft ${g.timeLeft}`)
+        const cont = continueRun(g)
+        ok('CONTINUE after the clock ran out — a fresh clock, the run resumes',
+            cont === true && g.phase === 'play' && g.timeLeft === TIME_LIMIT && g.lives === 3,
+            `continued ${cont}, phase ${g.phase}, timeLeft ${g.timeLeft}, lives ${g.lives}`)
     }
 
     // ── continue clears the dropped glass but keeps the banked charge ──
@@ -696,6 +715,50 @@ const run = (gs, inputFn, ticks) => {
         for (let i = 0; i < HURT_TICKS + 2; i++) { step(gr, {}); maxX = Math.max(maxX, gr.player.x) }
         ok('a rightward stagger cannot cross the east wall — the clamp holds',
             maxX <= WALL_R - 7, `max x ${maxX.toFixed(1)} (ceiling ${WALL_R - 7})`)
+    }
+
+    // ── the wall law beyond the stagger (#8766 job 3): the death-fall is the
+    //    one documented exception — "the body drops as it lists" (#8708's
+    //    note) — so the corpse keeps the walk speed it died at (±0.9) for
+    //    DEAD_TICKS and may slide off the canvas by design. What must never
+    //    happen is stranding: in all six rooms the fall ends with a respawn
+    //    inside the band, and CONTINUE re-places the keeper inside the band
+    //    too. Worst case is both edges — the slide runs up to 90 px, so the
+    //    audit kills him at each clamp floor/ceiling and pins the landing ──
+    {
+        for (const r of [0, 1, 2, 3, 4, 5]) {
+            // the death-fall: killed at each band edge, the fall runs its
+            // DEAD_TICKS, and the respawn must land in the band, on the floor
+            let stranded = null
+            for (const edge of [{ x: WALL_L + 7, vx: -0.9 }, { x: WALL_R - 7, vx: 0.9 }]) {
+                const g = makeGame()
+                g.room = r
+                g.lives = 3
+                g.player.x = edge.x; g.player.y = GROUND_Y; g.player.onGround = true
+                g.player.state = 'dead'; g.player.deadT = 0
+                g.player.vx = edge.vx; g.player.vy = -3.2
+                g.player.inv = 9999                    // the corpse is the corpse — nothing re-hits it
+                for (let i = 0; i < 130; i++) { step(g, {}); g.events.length = 0 }
+                const p = g.player
+                const inBand = p.x >= WALL_L + 7 && p.x <= WALL_R - 7
+                if (!inBand || p.state === 'dead' || p.y !== GROUND_Y || !p.onGround) {
+                    stranded = `edge ${edge.x}: x ${p.x.toFixed(1)}, state ${p.state}, y ${p.y}, onGround ${p.onGround}`
+                }
+            }
+            ok(`room ${r}: the death-fall never strands the keeper — the respawn lands in the band`,
+                stranded === null, stranded ?? `respawns inside [${WALL_L + 7}, ${WALL_R - 7}]`)
+            // CONTINUE: the over-screen retry re-places him in the band too —
+            // every room's spawn constant sits inside the wall law
+            const gc = makeGame()
+            gc.room = r
+            gc.phase = 'lost'; gc.end = { reason: 'slain' }
+            const cont = continueRun(gc)
+            const p = gc.player
+            ok(`room ${r}: CONTINUE re-places the keeper inside the band`,
+                cont === true && p.x >= WALL_L + 7 && p.x <= WALL_R - 7 &&
+                p.y === GROUND_Y && p.onGround && p.state === 'idle',
+                `continued ${cont}, x ${p.x.toFixed(1)}, y ${p.y}, state ${p.state}`)
+        }
     }
 
     // ── the pale light hardens on a beat count: no bite in the emerge's first
@@ -1015,13 +1078,16 @@ const run = (gs, inputFn, ticks) => {
     runEv(gs7, (g, i) => (i < 3 ? { a: true } : {}), 20)
     ok('no steel reaches the throne from the room', gs7.boss.hp === bhp, `boss hp ${gs7.boss.hp}`)
 
-    // 12f. death in the room — respawn in it, clock refilled, candles stay broken
+    // 12f. death in the room — respawn in it, clock refilled, candles stay broken.
+    // The executioner is a manual fall now: the clock's own execution ends the
+    // run (#8782), so it can no longer stand in for a death that respawns.
     const gs8 = makeGame()
     gs8.room = 3
     gs8.clock.candles[0].alive = false
     gs8.clock.broken = 1
-    gs8.timeLeft = 1
-    runEv(gs8, () => ({}), 101)
+    gs8.player.state = 'dead'; gs8.player.deadT = 0
+    gs8.player.vy = -3.2; gs8.player.inv = 9999
+    runEv(gs8, () => ({}), 100)
     ok('death in the room refills the clock, keeps the broken candles',
         gs8.room === 3 && Math.abs(gs8.player.x - ROOM3_SPAWN_X) < 0.01 && gs8.clock.left === CLOCK_TICKS &&
         !gs8.clock.candles[0].alive && gs8.clock.broken === 1,
@@ -1924,14 +1990,16 @@ const run = (gs, inputFn, ticks) => {
     }
     {
         // his death law — the corridor resets its own bonewright; the pillars
-        // stay broken. The clock is the cleanest executioner: death at the
-        // timeout, respawn by the corridor's west wall, the guard back on post.
+        // stay broken. The executioner is a manual fall now: the clock's own
+        // execution ends the run (#8782), so it can no longer stand in for a
+        // death that respawns by the corridor's west wall.
         const g = makeGame()
         g.room = 4
         g.corridorFoe.x = 200; g.corridorFoe.hp = 2; g.corridorFoe.cooldown = 9999
         g.corridor.pillars[0] = false
-        g.timeLeft = 2
-        runEv(g, () => ({}), 115)
+        g.player.state = 'dead'; g.player.deadT = 0
+        g.player.vy = -3.2; g.player.inv = 9999
+        runEv(g, () => ({}), 113)
         ok('the corridor resets its own bonewright on death',
             g.room === 4 && g.lives === 2 && g.corridorFoe.hp === 3 &&
             g.corridorFoe.state === 'walk' && g.corridorFoe.cooldown <= 40 &&
@@ -1943,8 +2011,9 @@ const run = (gs, inputFn, ticks) => {
         const g = makeGame()
         g.room = 4
         g.corridorFoe.state = 'dead'; g.corridorFoe.hp = 0; g.corridorFoe.x = 200
-        g.timeLeft = 2
-        runEv(g, () => ({}), 115)
+        g.player.state = 'dead'; g.player.deadT = 0
+        g.player.vy = -3.2; g.player.inv = 9999
+        runEv(g, () => ({}), 113)
         ok('a kill stands — the dead bonewright does not rise',
             g.room === 4 && g.lives === 2 && g.corridorFoe.state === 'dead' &&
             g.corridorFoe.hp === 0 && g.corridorFoe.x === 200,

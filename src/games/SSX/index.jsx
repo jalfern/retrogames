@@ -17,7 +17,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS, push, rankLabel, ROSTER } from './sim.js'
-import { loadUnlocks, saveUnlocks, qualifies, STARTERS } from './progress.js'
+import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest } from './progress.js'
 import { decide } from './planner.js'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { seatIds, encodeState, decodeState, applyGhost, computeStandings, pruneGhosts } from './net.js'
@@ -293,6 +293,11 @@ const SSXGame = () => {
         let gapFlash = 0, wasChute = false
         let crysFlash = 0, crysFlashCol = '#9beeff'   // #8544: the brush flashes the tier colour
         let poseOverride = null
+        // #8785: the tick the count->run transition happened on — the GO! banner's
+        // fade keys on this delta, not on g.heatT, because SHOWOFF never advances
+        // heatT (its clock is showoffLeft) and a heatT-keyed fade pinned GO! to
+        // mid-screen for the whole 90-second run.
+        let goStamp = -1
         const keys = new Set()
         // #844: the touch trick pad synthesises the same key codes the desktop
         // reads (KeyX grab, KeyZ flip, KeyC front-flip, KeyV invert) into the
@@ -904,12 +909,26 @@ const SSXGame = () => {
                     saveUnlocks(next)
                     audioController.playSweep(392, 784, 0.3, 'square', 0.06)
                 }
+                // #7294 scout: the freeride memory book — the practice ride's
+                // best is the one number a practice ride should keep. The law
+                // is pure (progress.js beatBest); a beat is named on the sheet.
+                let rideBest = null
+                let rideNewBest = false
+                if (g.mode === 'freeride') {
+                    const prevBest = loadFreerideBest()
+                    rideBest = beatBest(prevBest, { score: p.score, tricks: p.tricksLanded, t: p.finishT })
+                    rideNewBest = !!rideBest && rideBest !== prevBest
+                    if (rideNewBest) saveFreerideBest(rideBest)
+                }
                 setResult({
                     mode: g.mode,
                     end: g.end, why: g.why, tricks: g.totTricks, crashes: g.totCrashes,
                     place: heatsRow && heatsRow.length ? Math.min(...heatsRow) : p.place,
                     score: p.score, online: net.racing,
                     earned: fresh.map((i) => ROSTER[i].name),
+                    // #7294 scout: the ride clock and the mountain's best —
+                    // the practice sheet's own memory (freeride only).
+                    rideT: p.finishT, best: rideBest, newBest: rideNewBest,
                     // #7588: the tournament table rule 6 promises — final
                     // standings plus each heat's place, offline only (online
                     // keeps the FRIENDS podium; showoff never scores).
@@ -924,7 +943,16 @@ const SSXGame = () => {
                 overAt = performance.now()
                 setMode('over')
             }
-            if (g.end && screenRef.current === 'attract') g = makeGame('race')
+            // #7294 scout: the attract reset must rebuild the visuals with it —
+            // a freeride book has ONE rig and makeGame('race') wants six, so
+            // without the rebuild every frame throws on the missing rigs (the
+            // toAttract test hook already does exactly this dance).
+            if (g.end && screenRef.current === 'attract') {
+                g = makeGame('race')
+                shownHeat = 0
+                poseOverride = null
+                setCourseVisuals()
+            }
         }
 
         let overAt = 0
@@ -1391,14 +1419,24 @@ const SSXGame = () => {
                 h.air.style.opacity = showAir ? '1' : '0'
             }
             if (h.count) {
+                // #8785: the banner's fade is paint-local. SHOWOFF never advances
+                // heatT, so the old `heatT < 45` branch never ran there and GO!
+                // stayed lit over the whole run; stamping the count->run tick
+                // gives every mode the same law.
                 if (g.phase === 'count' && !g.end) {
                     const n = Math.ceil(g.count / 60)
                     h.count.textContent = n > 0 ? String(n) : 'GO!'
                     h.count.style.opacity = '1'
-                } else if (g.phase === 'run' && g.heatT < 45) {
+                    goStamp = -1
+                } else if (g.phase === 'run') {
+                    if (goStamp < 0) goStamp = g.tick
+                    const dt = g.tick - goStamp
                     h.count.textContent = 'GO!'
-                    h.count.style.opacity = g.heatT < 28 ? '1' : '0'
-                } else h.count.style.opacity = '0'
+                    h.count.style.opacity = dt < 28 ? '1' : '0'
+                } else {
+                    goStamp = -1
+                    h.count.style.opacity = '0'
+                }
             }
             // #8002 item 5: the instructor's card fades on its own clock (4.2 s),
             // the way the pop does — no React churn per tick.
@@ -2018,7 +2056,7 @@ const SSXGame = () => {
                     <div ref={setHud('pop')} className="mt-2 text-xl font-black text-fuchsia-300 transition-opacity duration-300" style={{ opacity: 0, textShadow: '0 0 14px #f0f, 2px 2px 0 #000' }} />
                     <div ref={setHud('air')} className="mt-1 text-xs tracking-[0.35em] text-cyan-200 transition-opacity duration-150" style={{ opacity: 0 }}>A I R</div>
                 </div>
-                <div ref={setHud('count')} className="absolute top-[34%] left-1/2 -translate-x-1/2 text-8xl font-black italic text-yellow-300 transition-opacity duration-100" style={{ opacity: 0, textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #b0147a' }} />
+                <div ref={setHud('count')} data-hud="count" className="absolute top-[34%] left-1/2 -translate-x-1/2 text-8xl font-black italic text-yellow-300 transition-opacity duration-100" style={{ opacity: 0, textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #b0147a' }} />
                 {/* #8002 item 5: the instructor — the warmup's voice rides a
                     card of its own under the top band, where nothing else lives.
                     #8543: compact landscape GROWS the top band (three chips in
@@ -2029,7 +2067,13 @@ const SSXGame = () => {
                     pop/air (~164px), the meter (~170px) and the WATCH pill at
                     340px+ — while toolbar-short arms (the WATCH pill rides up
                     into the band) and portrait and desktop keep 15% untouched. */}
-                <div data-hud="coach" ref={setHud('coach')} className="absolute left-1/2 -translate-x-1/2 max-w-[92%] text-center pointer-events-none transition-opacity duration-300" style={{ opacity: 0, top: compact && roomy ? 'calc(11rem + var(--sat, 0px))' : '15%' }}>
+                {/* #8803: portrait shrink-to-fit caps the card at half the
+                    viewport (390w -> 195px, right edge 292.5) — WebKit's rank
+                    chip measures 2px wider than Chrome's (x291 vs x293), so
+                    the card's right edge landed on it. The tallPhone cap
+                    (176px, measured: same 4-line wrap, right edge 283) clears
+                    the chip by 8px and the meter (y256) by 31px. */}
+                <div data-hud="coach" ref={setHud('coach')} className="absolute left-1/2 -translate-x-1/2 max-w-[92%] text-center pointer-events-none transition-opacity duration-300" style={{ opacity: 0, top: compact && roomy ? 'calc(11rem + var(--sat, 0px))' : '15%', maxWidth: tallPhone ? '11rem' : undefined }}>
                     <div className="bg-black/60 border border-cyan-300/40 rounded px-4 py-2">
                         <div className="text-[8px] tracking-[0.35em] text-cyan-300/70 mb-0.5">INSTRUCTOR</div>
                         <div ref={setHud('coachText')} className="text-[11px] tracking-widest text-cyan-50" />
@@ -2224,8 +2268,17 @@ const SSXGame = () => {
                         the race screen's furniture, not the practice sheet's. */}
                     <p className="text-sm text-cyan-200/80 mb-4">
                         tricks banked: {result.tricks} · bails: {result.crashes}
-                        {result.mode !== 'freeride' ? ` · best finish P${result.place}` : ''}
+                        {result.mode !== 'freeride' ? ` · best finish P${result.place}`
+                            : result.best ? ` · mountain best ${result.best.score} pts` : ''}
                     </p>
+                    {/* #7294 scout: the freeride memory moment — the ride the
+                        mountain remembers, named like the earned-rider banner. */}
+                    {result.mode === 'freeride' && result.newBest && result.best && (
+                        <div className="mb-3 bg-black/50 border border-yellow-300/70 rounded px-5 py-2 text-center animate-pulse">
+                            <div className="text-[9px] tracking-[0.3em] text-yellow-200/80">NEW MOUNTAIN BEST</div>
+                            <div className="text-lg font-black text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.best.score} PTS · {fmtTime(result.best.t / 60)}</div>
+                        </div>
+                    )}
                     {/* #8002 item 4 stage 2 — the earned-rider moment: the
                         gate opens on the book that earned it, named here. */}
                     {result.earned && result.earned.length > 0 && (
@@ -2361,13 +2414,22 @@ const SSXGame = () => {
                 keyboard Z/C and gamepad L1/R1 keep both flips explicit. */}
             {play && !paused && TOUCH_PAD && padTypeUI !== 'full' && (
                 <div
-                    className={`fixed z-50 flex gap-2 pointer-events-auto select-none ${compact ? 'left-1/2 -translate-x-1/2' : 'right-0'}`}
-                    style={compact
-                        // #3960 short chrome — the row sits in the one clear band:
-                        // between the heat strip and the boost meter, centre-screen.
-                        // 44px targets keep that band honest on WebKit metrics.
-                        ? { bottom: 'calc(8.25rem + env(safe-area-inset-bottom))' }
-                        : { bottom: 'calc(9.5rem + env(safe-area-inset-bottom))', paddingRight: 'calc(0.75rem + env(safe-area-inset-right))' }}
+                    className={`fixed z-50 flex gap-2 pointer-events-auto select-none ${compact && padTypeUI !== 'stick' ? 'left-1/2 -translate-x-1/2' : 'right-0'}`}
+                    style={compact && padTypeUI === 'stick'
+                        // #8803: stick mode swaps the VC bar for the game's own
+                        // pad (measured: zero data-vc nodes on the stick arms), so
+                        // the bottom-right lane is the one clear band left — the
+                        // centre band now carries the countdown and the coach card
+                        // (734x283/812x375/852x393: the centred row painted over
+                        // both on Chrome AND WebKit). TILT keeps the centre row:
+                        // its A/B buttons own the bottom-right via the VC bar.
+                        ? { bottom: 'calc(2rem + env(safe-area-inset-bottom))', paddingRight: 'calc(0.75rem + env(safe-area-inset-right))' }
+                        : compact
+                            // #3960 short chrome — the row sits in the one clear band:
+                            // between the heat strip and the boost meter, centre-screen.
+                            // 44px targets keep that band honest on WebKit metrics.
+                            ? { bottom: 'calc(8.25rem + env(safe-area-inset-bottom))' }
+                            : { bottom: 'calc(9.5rem + env(safe-area-inset-bottom))', paddingRight: 'calc(0.75rem + env(safe-area-inset-right))' }}
                 >
                     {[['GRAB', 'KeyX'], ['FLIP', 'KeyZ'], ['INV', 'KeyV']].map(([label, code]) => (
                         <button
@@ -2403,7 +2465,7 @@ const SSXGame = () => {
                     <WatchButton on={watching} />
                 </div>
             )}
-            <VirtualControls visible={play && !paused && TOUCH} secondAction={{ label: 'BST', code: 'ShiftLeft' }} />
+            <VirtualControls visible={play && !paused && TOUCH_PAD} secondAction={{ label: 'BST', code: 'ShiftLeft' }} />
         </div>
     )
 }

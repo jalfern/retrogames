@@ -96,13 +96,24 @@ ok(padRowScale(366, [332, 186]) === padFitScale(366, 332 + 186 + VPAD_CLUSTER_GA
 // ---- 2. live sweep -----------------------------------------------
 const PORTRAIT = [[320, 568], [375, 812], [393, 852], [430, 932]]
 const ARMS = (w, h) => [
-    ['ssx', null], ['ssx?padtype=stick', null], ['ssx?padtype=tilt', null],
+    ['ssx?touchpad=1', null], ['ssx?padtype=stick&touchpad=1', null], ['ssx?padtype=tilt&touchpad=1', null],
     ['lemmings?padtype=full', null], ['tetris', null],
 ].map(([game]) => [game, w, h])
 
 // #7792: Chromium launches muted (SHOT_AUDIO=1 opts back in). WebKit has no such flag, so every browser is also
 // wrapped in quietBrowser(), which mutes at page level.
 const launchOpts = (engine) => (engine === chromium && process.env.SHOT_AUDIO !== '1' ? { args: ['--mute-audio'] } : {})
+
+// #8002 item 4 + #8790: any-tap opens CHARACTER SELECT; Space confirms the
+// pick and drops into the hill. A trusted keydown HIDES the touch pad by
+// design ("hide on real keyboard input" — VirtualControls step 5) and a
+// touchstart re-shows it. A real phone never sees a keydown, so the check
+// simulates that: confirm, then re-show what the keypress hid.
+const startRide = async (page) => {
+    await page.waitForTimeout(150)
+    await page.keyboard.press('Space')
+    await page.evaluate(() => window.dispatchEvent(new Event('touchstart')))
+}
 
 async function sweep(engine, label) {
     const browser = quietBrowser(await engine.launch(launchOpts(engine)))
@@ -119,6 +130,9 @@ async function sweep(engine, label) {
         await page.goto(`${BASE}/${path}`, { waitUntil: 'load' })
         await page.waitForTimeout(1100)
         await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts
+        // #8002 item 4 + #8790: ssx needs the Space confirm past select —
+        // without it every ssx leg measured the select screen (0 controls).
+        if (path.startsWith('ssx')) await startRide(page)
         await page.waitForTimeout(800)
         const tag = `${label} ${path} ${w}x${h}`
         const rep = await page.evaluate(() => {
@@ -159,8 +173,8 @@ async function sweep(engine, label) {
     for (const [w, h] of PORTRAIT) for (const [game] of ARMS(w, h)) {
         await run(game, w, h, { expectStack: game === 'ssx', taps: game === 'ssx' && w === 393 })
     }
-    await run('ssx', 393, 720, {}) // toolbar-shrunk portrait (#2155 family)
-    await run('ssx', 852, 393, { taps: true }) // landscape stays as it is
+    await run('ssx?touchpad=1', 393, 720, {}) // toolbar-shrunk portrait (#2155 family)
+    await run('ssx?touchpad=1', 852, 393, { taps: true }) // landscape stays as it is
     await browser.close()
 }
 
@@ -197,9 +211,10 @@ async function landscapePadFit(engine, label) {
         const page = await ctx.newPage()
         const errs = []
         page.on('pageerror', (e) => errs.push(String(e)))
-        await page.goto(`${BASE}/ssx`, { waitUntil: 'load' })
+        await page.goto(`${BASE}/ssx?touchpad=1`, { waitUntil: 'load' })
         await page.waitForTimeout(1100)
-        await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts
+        await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts -> select
+        await startRide(page)
         await page.waitForTimeout(800)
         const tag = `${label} ssx ${w}x${h} (#3986)`
         const rep = await page.evaluate(({ budget }) => {
@@ -248,9 +263,10 @@ async function portraitStackFit(engine, label) {
         const page = await ctx.newPage()
         const errs = []
         page.on('pageerror', (e) => errs.push(String(e)))
-        await page.goto(`${BASE}/ssx`, { waitUntil: 'load' })
+        await page.goto(`${BASE}/ssx?touchpad=1`, { waitUntil: 'load' })
         await page.waitForTimeout(1100)
-        await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts
+        await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts -> select
+        await startRide(page)
         await page.waitForTimeout(800)
         const tag = `${label} ssx ${w}x${h} (#7778)`
         const rep = await page.evaluate(({ budget }) => {
@@ -301,9 +317,10 @@ async function footerYield(engine, label) {
         const page = await ctx.newPage()
         const errs = []
         page.on('pageerror', (e) => errs.push(String(e)))
-        await page.goto(`${BASE}/ssx`, { waitUntil: 'load' })
+        await page.goto(`${BASE}/ssx?touchpad=1`, { waitUntil: 'load' })
         await page.waitForTimeout(1100)
-        await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts
+        await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts -> select
+        await startRide(page)
         await page.waitForTimeout(900) // the footer's 500ms opacity transition settles
         const tag = `${label} ssx ${w}x${h} (#7040)`
         const rep = await page.evaluate(() => {
@@ -383,9 +400,10 @@ async function chromeCollisions(engine, label) {
         for (const q of ['', '?padtype=stick']) {
             const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true })
             const page = await ctx.newPage()
-            await page.goto(`${BASE}/ssx${q}`, { waitUntil: 'load' })
+            await page.goto(`${BASE}/ssx${q ? q + '&' : '?'}touchpad=1`, { waitUntil: 'load' })
             await page.waitForTimeout(1100)
-            await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts
+            await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts -> select
+            await startRide(page)
             await page.waitForTimeout(700)
             const tag = `${label} ssx${q} ${w}x${h}`
             const rep = await page.evaluate(({ eps, doPad }) => {
@@ -446,7 +464,7 @@ async function coachFit(engine, label) {
         const page = await ctx.newPage()
         const errs = []
         page.on('pageerror', (e) => errs.push(String(e)))
-        await page.goto(`${BASE}/ssx`, { waitUntil: 'load' })
+        await page.goto(`${BASE}/ssx?touchpad=1`, { waitUntil: 'load' })
         await page.waitForTimeout(1100)
         await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts -> select
         await page.waitForTimeout(400)
@@ -458,7 +476,11 @@ async function coachFit(engine, label) {
             const tick = () => {
                 const card = document.querySelector('[data-hud="coach"]')
                 const op = card ? +getComputedStyle(card).opacity : 0
-                const txt = (document.querySelector('[data-hud="coachText"]') || {}).textContent || ''
+                // #8790: the line rides in the card's ref div — the game never
+                // renders a [data-hud="coachText"] attribute, so the old query
+                // matched nothing and the 25s poll timed out on a visible card.
+                const cardEl = document.querySelector('[data-hud="coach"]')
+                const txt = (cardEl && cardEl.textContent) || ''
                 if (op > 0.9 && txt.length > 10) {
                     const cr = rect('[data-hud="coach"]')
                     const chips = ['heat', 'score', 'rank'].map((k) => ({ k, r: rect(`[data-hud="${k}"]`) })).filter((c) => c.r)
@@ -475,9 +497,15 @@ async function coachFit(engine, label) {
             }
             tick()
         }))
-        ok(!rep.timeout, `${tag}: the instructor card became visible inside the warmup window`)
-        ok(!rep.timeout && rep.n === 3 && rep.hit.length === 0,
-            `${tag}: the visible card clears the banner + SCORE/mode chips${rep.hit.length ? ' — over ' + rep.hit.join(', ') : ''}${rep.card ? ` (card ${rep.card[0]}-${rep.card[1]}px vs ${rep.chips.join(' ')})` : ''}`)
+        // #8790: the timeout path resolves { timeout: true } — no hit/card/chips.
+        // The message templates below evaluate eagerly (the ok() guard only
+        // short-circuits the CONDITION), so normalize once and let the fail
+        // path print the report it has instead of crashing the whole matrix.
+        const hit = rep.hit || []
+        const chips = rep.chips || []
+        ok(!rep.timeout, `${tag}: the instructor card became visible inside the warmup window${rep.timeout ? ' — no card with text inside the 25s poll window' : ''}`)
+        ok(!rep.timeout && rep.n === 3 && hit.length === 0,
+            `${tag}: the visible card clears the banner + SCORE/mode chips${rep.timeout ? ' — no report: the card never became visible' : hit.length ? ' — over ' + hit.join(', ') : ''}${rep.card ? ` (card ${rep.card[0]}-${rep.card[1]}px vs ${chips.join(' ')})` : ''}`)
         ok(errs.length === 0, `${tag}: zero page errors${errs.length ? ' — ' + errs[0].slice(0, 120) : ''}`)
         await ctx.close()
     }
