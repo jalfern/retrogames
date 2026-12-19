@@ -26989,7 +26989,7 @@ const WORDS62 = {
     const byId = Object.fromEntries(PARK2_RAILS.map((r) => [r.id, r]))
     const LINES = [['roof2', 'bank-spur', 'bowl-rim'], ['deck-lip', 'deck-edge']]
 
-    ok('#7816 the east district keeps its bounds — every coordinate inside x ∈ [56, 104], z ∈ [-48, 48], above the ground law — and every id rides into the city\'s RAILS (#8793: the wiring composes the moment the camera keeps off — the landing resolves the rail ring in place(), the clamp stays the post-shake last word, and grindcamcheck is ALL GREEN with the East composed: 0 clamp rail-push events over 5528 rail-riding poses, the ride sweep clear on all 27 rails (#8820\'s terminal steel composes beside them, #8871\'s lot steel beside that))',
+    ok('#7816 the east district keeps its bounds — every coordinate inside x ∈ [56, 104], z ∈ [-48, 48], above the ground law — and every id rides into the city\'s RAILS (#8793: the wiring composes the moment the camera keeps off — the landing resolves the rail ring in place(), the clamp stays the post-shake last word, and grindcamcheck is ALL GREEN with the East composed: 0 clamp rail-push events over 6304 rail-riding poses, the ride sweep clear on all 27 rails (#8820\'s terminal steel composes beside them, #8871\'s lot steel beside that — 37824 sweep poses, min rail dist 0.45 the keep-off radius))',
         PARK2_RAILS.every((r) => [r.ax, r.bx].every((x) => x >= 56 && x <= 104)
             && [r.az, r.bz].every((z) => z >= -48 && z <= 48)
             && [r.ay, r.by].every((y) => y > 0))
