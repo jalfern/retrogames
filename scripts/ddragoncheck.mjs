@@ -164,6 +164,7 @@ const paintFighter = (state) => ({
     e.y = gs.billy.y
     e.state = 'attack'; e.stateT = 1
     gs.billy.inv = 0
+    gs.billy.hp = 1 // #8969: prime the meter — the single hit costs the life
     for (let i = 0; i < 8; i++) { step(gs, {}); gs.events.length = 0 }
     r.check('depth: the same swing ON the line lands — the band is real, not an off switch',
         gs.billy.lives === 2, `lives=${gs.billy.lives}`)
@@ -172,27 +173,75 @@ const paintFighter = (state) => ({
 { // one-hit death + respawn mercy
     const gs = makeGame(3)
     gs.billy.inv = 0
+    gs.billy.hp = 1 // #8969: prime the meter — the single hit costs the life
     gs.enemies.push(mk('williams', gs.billy.x + 10, gs.billy.y, { state: 'attack', stateT: 1, attackCooldown: 0 }))
     for (let i = 0; i < 8; i++) { step(gs, {}); gs.events.length = 0 }
     r.check('arcade lethal: one clean hit costs a life', gs.billy.lives === 2, `lives=${gs.billy.lives}`)
     r.check('respawn mercy: the new life flickers (i-frames > 60)', gs.billy.inv > 60, `inv=${gs.billy.inv}`)
+    gs.billy.state = 'idle'; gs.billy.stateT = 0; gs.billy.knock = 0 // #8969: remounted — the next hit is earned from the feet
     gs.billy.inv = 0
+    gs.billy.hp = 1 // #8969: prime the meter — the single hit costs the life
     gs.enemies.push(mk('williams', gs.billy.x + 10, gs.billy.y, { state: 'attack', stateT: 1, attackCooldown: 0 }))
     for (let i = 0; i < 8; i++) { step(gs, {}); gs.events.length = 0 }
+    gs.billy.state = 'idle'; gs.billy.stateT = 0; gs.billy.knock = 0 // #8969: remounted — the next hit is earned from the feet
     gs.billy.inv = 0
+    gs.billy.hp = 1 // #8969: prime the meter — the single hit costs the life
     gs.enemies.push(mk('williams', gs.billy.x + 10, gs.billy.y, { state: 'attack', stateT: 1, attackCooldown: 0 }))
     for (let i = 0; i < 8; i++) { step(gs, {}); gs.events.length = 0 }
     r.check('three lives and no more: the run GAME OVERs on the last one', gs.mode === 'gameover', `mode=${gs.mode} lives=${gs.billy.lives}`)
+}
+{ // #8969 the cabinet's meter: five units, slices not the bank
+    const gs = makeGame(3)
+    gs.billy.inv = 0
+    const h0 = stateHash(gs)
+    gs.enemies.push(mk('williams', gs.billy.x + 10, gs.billy.y, { state: 'attack', stateT: 1, attackCooldown: 0 }))
+    for (let i = 0; i < 8; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#8969 the meter takes the slice — a melee blow costs a unit, the bank stands',
+        gs.billy.hp === CFG.gaugeUnits - 1 && gs.billy.lives === CFG.lives, `hp=${gs.billy.hp} lives=${gs.billy.lives}`)
+    r.check('#8969 the meter rides the hash — a slivered seat is a different future',
+        stateHash(gs) !== h0, `hp=${gs.billy.hp}`)
+    const gk = makeGame(11)
+    gk.billy.inv = 0
+    gk.projectiles.push({ id: 700, x: gk.billy.x - 6, y: gk.billy.y, vx: 4, spin: 0, side: 'goon' })
+    step(gk, {})
+    r.check('#8969 steel takes two units — the blade bites deeper than a fist',
+        gk.billy.hp === CFG.gaugeUnits - 2 && gk.billy.lives === CFG.lives, `hp=${gk.billy.hp} lives=${gk.billy.lives}`)
+    const gw = makeGame(12)
+    gw.billy.inv = 0
+    gw.projectiles.push({ id: 701, x: gw.billy.x - 6, y: gw.billy.y, vx: 6, spin: 0, side: 'goon', bullet: true })
+    step(gw, {})
+    r.check("#8969 the magazine skips the meter — Willy's round takes the bank at full health",
+        gw.billy.lives === CFG.lives - 1 && gw.billy.hp === CFG.gaugeUnits, `lives=${gw.billy.lives} hp=${gw.billy.hp}`)
+    gs.billy.hp = 1
+    continueRun(gs)
+    r.check('#8969 the continue refills the meter with the bank',
+        gs.billy.hp === CFG.gaugeUnits && gs.billy.lives === CFG.lives, `hp=${gs.billy.hp} lives=${gs.billy.lives}`)
+    // the strength graph rides the BOTTOM of the screen — the manual's placement:
+    // lit cells in the seat's headband ink, dark cells for what the meter lost
+    const ghp = makeGame(13)
+    ghp.billy.hp = 3
+    const rects = []
+    const stub = { fillStyle: '', fillRect: (x, y, w, h) => rects.push({ x, y, fill: stub.fillStyle }) }
+    drawHud(stub, ghp, true)
+    const row = rects.filter((q) => q.y === H - 6)
+    r.check('#8969 the graph paints at the screen\'s foot — five cells, three lit red, two dark',
+        row.filter((q) => q.fill === '#c8302f').length === 3 &&
+        row.filter((q) => q.fill === '#262b3d').length === CFG.gaugeUnits - 3 &&
+        rects.some((q) => q.y === H - 9),
+        `lit=${row.filter((q) => q.fill === '#c8302f').length} dark=${row.filter((q) => q.fill === '#262b3d').length}`)
 }
 
 { // #7364 the cabinet's second chance: a spent CONTINUE re-opens the stage
     const gs = makeGame(5)
     gs.score = 4321
     gs.billy.inv = 0
+    gs.billy.hp = 1 // #8969: prime the meter — the single hit costs the life
     for (let k = 0; k < 3; k++) {
         gs.enemies.push(mk('williams', gs.billy.x + 10, gs.billy.y, { state: 'attack', stateT: 1, attackCooldown: 0 }))
         for (let i = 0; i < 8; i++) { step(gs, {}); gs.events.length = 0 }
+        gs.billy.state = 'idle'; gs.billy.stateT = 0; gs.billy.knock = 0 // #8969: remounted — the next hit is earned from the feet
         gs.billy.inv = 0
+        gs.billy.hp = 1 // #8969: prime the meter — the single hit costs the life
     }
     r.check('#7364: the last life ends the run before the credit is spent', gs.mode === 'gameover', `mode=${gs.mode}`)
     continueRun(gs)
@@ -274,6 +323,7 @@ const paintFighter = (state) => ({
     for (let i = 0; i < 24 && gs.billy.state === 'grabbed'; i++) { step(gs, { b: i % 2 === 0 }); gs.events.length = 0 }
     r.check('mash KICK three times and you break his hold', gs.billy.state !== 'grabbed' && gs.billy.lives === 3, `state=${gs.billy.state} lives=${gs.billy.lives}`)
     gs.billy.inv = 0
+    gs.billy.hp = 1 // #8969: prime the meter — the single hit costs the life
     gs.enemies.push(mk('amon', gs.billy.x + 12, gs.billy.y, { attackCooldown: 0 }))
     for (let i = 0; i < 60; i++) { step(gs, {}); gs.events.length = 0 }
     r.check('fail the mash and the knee lands — a life gone', gs.billy.lives === 2, `lives=${gs.billy.lives}`)
@@ -366,6 +416,7 @@ const paintFighter = (state) => ({
     for (let i = 0; i < 12; i++) { step(gs, {}); gs.events.length = 0 }
     r.check('the stick reaches and hits hard', e.hp < 4, `hp=${e.hp} at x+24`)
     gs.billy.inv = 0
+    gs.billy.hp = 1 // #8969: prime the meter — the single hit costs the life
     gs.enemies.push(mk('williams', gs.billy.x + 10, gs.billy.y, { state: 'attack', stateT: 1 }))
     for (let i = 0; i < 8; i++) { step(gs, {}); gs.events.length = 0 }
     r.check('the stick dies with you', gs.billy.lives === 2 && gs.billy.weapon === null, `lives=${gs.billy.lives} weapon=${gs.billy.weapon}`)
@@ -865,6 +916,7 @@ const paintFighter = (state) => ({
     {
         const gs = makeGame(85)
         gs.billy.inv = 0
+        gs.billy.hp = 1 // #8969: prime the meter — the single hit costs the life
         gs.barrels = [{ id: 96, x: gs.billy.x + 55, y: gs.billy.y, hp: 3, shake: 0, kind: 'crate' }]
         gs.enemies.push(mk('roper', gs.billy.x + 95, gs.billy.y, { attackCooldown: 99999 }))
         let sawAim = false, threw = false
@@ -1215,7 +1267,7 @@ const paintFighter = (state) => ({
         const gs = makeGame(97)
         gs.waveIdx = 99
         const p = gs.billy
-        p.x = 238; p.y = 140; p.face = 1; p.inv = 0
+        p.x = 238; p.y = 140; p.face = 1; p.inv = 0; p.hp = 1 // #8969: prime the meter — the single hit costs the life
         step(gs, { punch: true })
         for (let i = 0; i < 8; i++) step(gs, {})
         const loaded = !!p.hoist && gs.barrels.length === 2
@@ -1265,6 +1317,7 @@ const paintFighter = (state) => ({
 { // S3 casters: telegraphed steel — aim before the blade, lethal ON the lane
     const gs = makeGame(40)
     gs.billy.inv = 0
+    gs.billy.hp = 1 // #8969: prime the meter — the single hit costs the life
     gs.enemies.push({ id: 910, kind: 'williams', x: gs.billy.x + 80, y: gs.billy.y, face: -1, hp: 4, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: true, castCooldown: 0, attackCooldown: 9999, inv: 0, spinHit: false })
     let sawAim = false
     let bladeAfterAim = false
@@ -1289,6 +1342,7 @@ const paintFighter = (state) => ({
     r.check('S3: steel is steel whoever throws it — the escaped blade lands as a pickup', g2.pickups.some((p) => p.kind === 'knife'), `pickups=${g2.pickups.map((p) => p.kind).join(',') || 'none'}`)
     const g3 = makeGame(41)
     g3.billy.inv = 0
+    g3.billy.hp = 1 // #8969: prime the meter — the single hit costs the life
     g3.billy.y = 180
     g3.projectiles.push({ id: 998, x: g3.billy.x - 40, y: 176, vx: 3, spin: 0, side: 'goon' })
     for (let i = 0; i < 40; i++) { step(g3, {}); g3.events.length = 0 }
@@ -1436,6 +1490,7 @@ const paintFighter = (state) => ({
     r.check('#2882 (setup) the take heats the chain to ×1', q1 === 200 && gs.chain === 1 && gs.chainT > 0, `chain=${gs.chain}/${gs.chainT}`)
     for (let i = 0; i < 30 && gs.billy.state !== 'idle'; i++) { step(gs, {}); gs.events.length = 0 } // let the kick fully resolve — a live swing would bowl over the test's attacker
     gs.billy.inv = 0
+    gs.billy.hp = 1 // #8969: prime the meter — the single hit costs the life
     gs.enemies.push(mk('williams', gs.billy.x + 10, gs.billy.y, { state: 'attack', stateT: 1, attackCooldown: 0 }))
     for (let i = 0; i < 8 && gs.billy.lives === 3; i++) { step(gs, {}); gs.events.length = 0 }
     r.check('#2882 eating a blow kills a fresh chain dead — the reward is for pressing on untouched',
@@ -1500,6 +1555,7 @@ const paintFighter = (state) => ({
 { // #2810 item 3 — Abobo's shoulder charge: telegraph first, and depth still decides
     const gs = makeGame(13)
     gs.billy.inv = 0
+    gs.billy.hp = 1 // #8969: prime the meter — the single hit costs the life
     gs.enemies.push(mk('abobo', gs.billy.x + 90, gs.billy.y, { attackCooldown: 0 }))
     const saw = { wind: 0, dash: 0 }
     let windBeforeDash = false
@@ -1521,6 +1577,7 @@ const paintFighter = (state) => ({
     r.check('depth law rides the charge: a committed dash on another lane whooses past', g2.billy.lives === 3, `lives=${g2.billy.lives}`)
     const g3 = makeGame(13)
     g3.billy.inv = 0
+    g3.billy.hp = 1 // #8969: prime the meter — the single hit costs the life
     g3.billy.y = 180
     g3.enemies.push(mk('abobo', g3.billy.x + 40, 178, { state: 'charge', stateT: 3, face: -1 }))
     for (let i = 0; i < 40; i++) { step(g3, {}); g3.events.length = 0 }
@@ -1569,7 +1626,7 @@ const paintFighter = (state) => ({
     // teleport to Billy when Billy struts close
     const gs2 = makeGame(22, { coop: true })
     gs2.waveIdx = 9; gs2.camLock = true; gs2.camX = 200
-    gs2.jimmy.x = gs2.camX + 240; gs2.jimmy.y = 190; gs2.jimmy.inv = 0; gs2.jimmy.human = true
+    gs2.jimmy.x = gs2.camX + 240; gs2.jimmy.y = 190; gs2.jimmy.inv = 0; gs2.jimmy.hp = 1; gs2.jimmy.human = true
     gs2.billy.x = gs2.camX + 40; gs2.billy.y = 140; gs2.billy.inv = 999
     gs2.enemies.push(mk('williams', gs2.camX + 250, 190, { state: 'windup', stateT: 1 }))
     gs2.enemies[0].tgt = 'jimmy'
@@ -1580,7 +1637,7 @@ const paintFighter = (state) => ({
     // arcade lethal wears on BOTH seats, and one seat falling is not the end
     const gs3 = makeGame(23, { coop: true })
     gs3.waveIdx = 9; gs3.camLock = true; gs3.camX = 200
-    gs3.jimmy.x = gs3.camX + 240; gs3.jimmy.y = 190; gs3.jimmy.inv = 0; gs3.jimmy.human = true
+    gs3.jimmy.x = gs3.camX + 240; gs3.jimmy.y = 190; gs3.jimmy.inv = 0; gs3.jimmy.hp = 1; gs3.jimmy.human = true
     gs3.billy.x = gs3.camX + 40; gs3.billy.y = 140; gs3.billy.inv = 999
     gs3.enemies.push(mk('williams', gs3.camX + 248, 190, { state: 'attack', stateT: 2 }))
     gs3.enemies[0].tgt = 'jimmy'
@@ -1593,7 +1650,7 @@ const paintFighter = (state) => ({
     const gs4 = makeGame(24, { coop: true })
     gs4.jimmy.lives = 0; gs4.jimmy.out = true; gs4.jimmy.state = 'idle'; gs4.jimmy.stateT = 0
     gs4.waveIdx = 9; gs4.camLock = true; gs4.camX = 200
-    gs4.billy.x = gs4.camX + 40; gs4.billy.y = 170; gs4.billy.inv = 0; gs4.billy.lives = 1
+    gs4.billy.x = gs4.camX + 40; gs4.billy.y = 170; gs4.billy.inv = 0; gs4.billy.hp = 1; gs4.billy.lives = 1
     gs4.enemies.push(mk('williams', gs4.camX + 48, 170, { state: 'attack', stateT: 2 }))
     for (let i = 0; i < 40; i++) { step(gs4, {}, {}); gs4.events.length = 0 }
     r.check('S4: the run ends only when both banks run dry — seat down, last Billy life out, GAME OVER',
@@ -1629,7 +1686,7 @@ const paintFighter = (state) => ({
     const gs7 = makeGame(27, { coop: true })
     gs7.waveIdx = 9; gs7.camLock = true; gs7.camX = 200
     gs7.billy.x = gs7.camX + 100; gs7.billy.y = 140; gs7.billy.inv = 999
-    gs7.jimmy.x = gs7.camX + 120; gs7.jimmy.y = 190; gs7.jimmy.inv = 0; gs7.jimmy.human = true
+    gs7.jimmy.x = gs7.camX + 120; gs7.jimmy.y = 190; gs7.jimmy.inv = 0; gs7.jimmy.hp = 1; gs7.jimmy.human = true
     gs7.projectiles.push({ id: 999, x: gs7.camX + 40, y: 190, vx: 3, spin: 0, side: 'goon' })
     for (let i = 0; i < 60; i++) { step(gs7, {}, {}); gs7.events.length = 0 }
     r.check('S4: a cast blade takes the dragon on its lane — Jimmy\'s lane, Jimmy\'s life; Billy off-lane is safe',
@@ -2383,6 +2440,7 @@ console.log('p2 pad seat (#2860)')
     // The knockdown beat: a life costs a VISIBLE fall, then the old remount.
     const gk = makeGame(7, { coop: true })
     gk.billy.inv = 0
+    gk.billy.hp = 1 // #8969: prime the meter — the single hit costs the life
     const hitX = gk.billy.x
     gk.enemies.push({ id: gk.nextId++, kind: 'williams', x: hitX + 8, y: gk.billy.y, face: -1, hp: 4, state: 'attack', stateT: 2, anim: 0, hasStick: false, stickDropped: false, attackCooldown: 60, inv: 0, spinHit: false })
     step(gk, {}, {})
@@ -2399,7 +2457,7 @@ console.log('p2 pad seat (#2860)')
     for (let i = 0; i < CFG.livesFlash; i++) step(gk, {}, {})
     r.check('#2874 the LIVES flash clears on its own clock (~1.5 s)', gk.livesFx === null, `livesFx=${gk.livesFx && gk.livesFx.t}`)
     const gk2 = makeGame(7)
-    gk2.billy.lives = 1; gk2.billy.inv = 0
+    gk2.billy.lives = 1; gk2.billy.hp = 1; gk2.billy.inv = 0
     gk2.enemies.push({ id: gk2.nextId++, kind: 'williams', x: gk2.billy.x + 8, y: gk2.billy.y, face: -1, hp: 4, state: 'attack', stateT: 2, anim: 0, hasStick: false, stickDropped: false, attackCooldown: 60, inv: 0, spinHit: false })
     step(gk2, {}, {})
     r.check('#2874 game over still costs nothing extra — the last life keeps the dying law, and still flashes',
@@ -2636,6 +2694,7 @@ console.log('p2 pad seat (#2860)')
     const snapAt = (seed, adx, dy, kind, carry) => {
         const gs = makeGame(seed)
         gs.billy.inv = 0
+        gs.billy.hp = 1 // #8969: prime the meter — the single hit costs the life
         gs.enemies.push(mk('williams', gs.billy.x + adx, gs.billy.y + dy,
             { hp: 4, state: 'attack', stateT: 2, attackCooldown: 9999, atkKind: kind, hasWhip: carry === 'whip', hasStick: carry === 'stick' }))
         for (let i = 0; i < 8; i++) { step(gs, {}); gs.events.length = 0 }
@@ -3136,7 +3195,7 @@ console.log('p2 pad seat (#2860)')
     held.state = 'held'; held.kb = 0
     const killer = mk('williams', 104, 160, { hp: 4, attackCooldown: 0, state: 'attack', stateT: 2, rest: { id: 5008 } })
     gs.enemies.push(held, killer)
-    gs.billy.state = 'grab'; gs.billy.holdId = 5007; gs.billy.lives = 1; gs.billy.inv = 0
+    gs.billy.state = 'grab'; gs.billy.holdId = 5007; gs.billy.lives = 1; gs.billy.hp = 1; gs.billy.inv = 0
     step(gs, {})
     r.check('#8288 a life spent mid-grip puts the man back on his feet — even on the last life\'s early return',
         held.state === 'stagger' && gs.billy.holdId === null && gs.mode === 'gameover',
@@ -3639,6 +3698,7 @@ if (MUTANT) {
             harm: async (mod) => {
                 const gs = mod.makeGame(7)
                 gs.billy.inv = 0
+                gs.billy.hp = 1 // #8969: the meter rides the probe — the hit that lands must spend the bank the harm names
                 gs.enemies.push({ id: 903, kind: 'williams', x: gs.billy.x + 8, y: gs.billy.y, face: -1, hp: 4, state: 'attack', stateT: 2, anim: 0, hasStick: false, stickDropped: false, attackCooldown: 60, inv: 0, spinHit: false })
                 for (let i = 0; i < 120; i++) { mod.step(gs, {}); gs.events.length = 0 }
                 return gs.billy.lives === 2 && gs.billy.state === 'down'
@@ -3688,6 +3748,7 @@ if (MUTANT) {
                 const gs = mod.makeGame(2)
                 gs.billy.inv = 0
                 gs.billy.x = 100; gs.billy.y = 180
+                gs.billy.hp = 1 // #8969: the meter rides the probe — the wrongly-landed swing must spend the bank the harm names
                 gs.enemies.push({ id: 901, kind: 'williams', x: 112, y: 150, face: 1, hp: 4, state: 'attack', stateT: 1, anim: 0, hasStick: false, stickDropped: false, attackCooldown: 0, inv: 0, spinHit: false })
                 for (let i = 0; i < 8; i++) { mod.step(gs, {}); gs.events.length = 0 }
                 return gs.billy.lives < 3
@@ -3703,6 +3764,7 @@ if (MUTANT) {
                 const gs = mod.makeGame(13)
                 gs.billy.inv = 0
                 gs.billy.y = 180
+                gs.billy.hp = 1 // #8969: the meter rides the probe — the charge that crosses the lane must spend the bank the harm names
                 gs.enemies.push({ id: 902, kind: 'abobo', x: gs.billy.x + 40, y: 168, face: -1, hp: 14, state: 'charge', stateT: 3, anim: 0, hasStick: false, stickDropped: false, attackCooldown: 0, inv: 0, spinHit: false })
                 for (let i = 0; i < 40; i++) { mod.step(gs, {}); gs.events.length = 0 }
                 return gs.billy.lives < 3
@@ -3734,6 +3796,7 @@ if (MUTANT) {
                 const gs = mod.makeGame(41)
                 gs.billy.inv = 0
                 gs.billy.y = 180
+                gs.billy.hp = 1 // #8969: the meter rides the probe — the steel that crosses the lane must spend the bank the harm names
                 gs.projectiles.push({ id: 999, x: gs.billy.x - 40, y: 170, vx: 3, spin: 0, side: 'goon' })
                 for (let i = 0; i < 60; i++) { mod.step(gs, {}); gs.events.length = 0 }
                 return gs.billy.lives < 3
@@ -3790,7 +3853,7 @@ if (MUTANT) {
             harm: async (mod) => {
                 const gs = mod.makeGame(23, { coop: true })
                 gs.waveIdx = 9; gs.camLock = true; gs.camX = 200
-                gs.jimmy.x = gs.camX + 240; gs.jimmy.y = 190; gs.jimmy.inv = 0; gs.jimmy.lives = 1; gs.jimmy.human = true
+                gs.jimmy.x = gs.camX + 240; gs.jimmy.y = 190; gs.jimmy.inv = 0; gs.jimmy.lives = 1; gs.jimmy.hp = 1; gs.jimmy.human = true // #8969: the meter rides the probe — Jimmy's last life must fall for the seat-blind harm to name
                 gs.billy.x = gs.camX + 40; gs.billy.y = 140; gs.billy.inv = 999
                 gs.enemies.push({ id: 912, kind: 'williams', x: gs.camX + 248, y: 190, face: -1, hp: 4, state: 'attack', stateT: 2, anim: 0, hasStick: false, stickDropped: false, attackCooldown: 0, inv: 0, spinHit: false, tgt: 'jimmy' })
                 for (let i = 0; i < 40; i++) { mod.step(gs, {}, {}); gs.events.length = 0 }
@@ -4310,6 +4373,21 @@ if (MUTANT) {
             },
         },
         {
+            // #8969: the meter never slices — every blow is the lethal lie again
+            name: 'gauge-blind',
+            anchor: 'function hitSeat(gs, p, dmg) {\n    if (gs.mode !== \'play\' || p.inv > 0 || p.state === \'dying\' || p.state === \'down\') return false\n    p.hp -= dmg\n    // #2882 rides the meter: a slice is still a blow eaten — the shared board\n    // cools its chain and the seat\'s own punch chain cools with it, exactly\n    // as the full stop did before the gauge.\n    gs.chain = 0; gs.chainT = 0\n    p.chain = 0; p.chainT = 0\n    if (p.hp > 0) return true\n    p.hp = 0\n    playerDies(gs, p)\n    return true\n}',
+            plant: 'function hitSeat(gs, p, dmg) { if (gs.mode !== \'play\' || p.inv > 0 || p.state === \'dying\' || p.state === \'down\') return false; p.hp = 0; playerDies(gs, p); return true /* MUTANT(gauge-blind): the meter never slices — one blade and the bank pays */ }',
+            harm: async (mod) => {
+                const gs = mod.makeGame(3)
+                gs.billy.inv = 0
+                gs.projectiles.push({ id: 900, x: gs.billy.x - 6, y: gs.billy.y, vx: 4, spin: 0, side: 'goon' })
+                mod.step(gs, {})
+                return gs.billy.lives === mod.CFG.lives - 1 && gs.billy.hp === mod.CFG.gaugeUnits
+                    ? 'HARM NAMED: a single blade slice empties the bank — the meter never slices; the lethal lie is back in force'
+                    : null
+            },
+        },
+        {
             // #8399: the lap never lifts the feet — every lap replays the
             // first pass at the first pass's pace, forever.
             name: 'loop-flat',
@@ -4686,7 +4764,17 @@ if (MUTANT) {
 { // the fetch: walk it back, short cock, aim again
     const gs = makeGame(49)
     gs.billy.inv = 0
-    gs.enemies.push({ id: 941, kind: 'duel', x: gs.billy.x + 70, y: gs.billy.y + 11, face: -1, hp: CFG.duelHp, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: true, knifeUser: true, castCooldown: 0, attackCooldown: 999999, inv: 0, spinHit: false })   // dy 11: the aim is legal, the blade flies past (7)
+    // #8969: the blade is spent on the WOOD — a crate stands between the
+    // lieutenant and the dragon, so the steel lands in the dirt past the
+    // dragon's feet (where the deny law would hand it to the dragon) and the
+    // fetch law gets its honest run: empty hands, steel on the asphalt, the
+    // walk back. A blade that STRIKES its dragon now lands at the dragon's
+    // feet and the living dragon owns it — the retrieval gate stops the
+    // thrower 23px short, so steel at the dragon's feet is the dragon's by
+    // geometry, not by luck (the old leg only worked because death knocked
+    // the seat away from the landing spot).
+    gs.barrels.push({ id: 96, x: gs.billy.x + 45, y: gs.billy.y, hp: 3, shake: 0, kind: 'crate' })
+    gs.enemies.push({ id: 941, kind: 'duel', x: gs.billy.x + 70, y: gs.billy.y + 11, face: -1, hp: CFG.duelHp, state: 'walk', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: true, knifeUser: true, castCooldown: 0, attackCooldown: 999999, inv: 0, spinHit: false })   // dy 11: the aim is legal; the crate takes the blade for the street
     const e = gs.enemies[0]
     let rearedAt = -1, landed = false
     for (let i = 0; i < 600; i++) {
@@ -5034,7 +5122,9 @@ const defuseConsent = async (page) => {
     // clearBarrels in setup, so one call would eat the prop), then the drum.
     // inv: 0 zeroes the spawn i-frames — the fetch gate reads b.inv <= 0, so
     // inside them the roper closes into punch range and the chain never starts.
-    await page.evaluate(() => window.__ddTest.setup({ clearEnemies: true, clearBarrels: true, inv: 0, lives: 3 }))
+    // hp: 1 — #8969: the meter rides the leg, so the drum's single hit spends
+    // the life the way the cabinet's did.
+    await page.evaluate(() => window.__ddTest.setup({ clearEnemies: true, clearBarrels: true, inv: 0, lives: 3, hp: 1 }))
     const p1 = await page.evaluate(() => window.__ddTest.probe())
     await page.evaluate(([x, y]) => window.__ddTest.setup({ barrelAt: [x + 50, y], roper: true }), [p1.x, p1.y])
     const aimed = await waitOr(() => window.__ddTest.probe().enemyKinds.includes('roper:aim'), 8000)

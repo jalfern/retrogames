@@ -2729,6 +2729,21 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
         const t = 'X' + gs.chain
         label(ctx, t, W - textWidth(t, 1) - 4, 19, '#ff7a3c', 1)
     }
+    // #8969 scout: the cabinet's strength graph rides the BOTTOM of the screen
+    // (the Taito manual's own placement) — five units of health per seat in
+    // the seat's headband ink, dark cells for what the meter has lost. A
+    // thug's punch used to end the run here; now it takes a slice, as the
+    // arcade's meter did, and only an empty one costs the bank.
+    ctx.fillStyle = 'rgba(4,6,14,0.72)'
+    ctx.fillRect(0, H - 9, W, 9)
+    const gaugeCells = (p, x0, ink) => {
+        for (let i = 0; i < SIMCFG.gaugeUnits; i++) {
+            ctx.fillStyle = i < p.hp ? ink : '#262b3d'
+            ctx.fillRect(x0 + i * 10, H - 6, 8, 4)
+        }
+    }
+    gaugeCells(gs.billy, 6, wind(gs.billy) ? '#ffffff' : '#c8302f')
+    if (gs.jimmy) gaugeCells(gs.jimmy, W - 6 - SIMCFG.gaugeUnits * 10, wind(gs.jimmy) ? '#ffffff' : '#2f5fd0')
 }
 
 // wave / banner one-message-at-a-time overlays (never over the HUD)
