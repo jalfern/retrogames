@@ -369,14 +369,16 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // as CLOSED (#9002). #9024 shipped (forge slot e, 2026-12-19): the
     // roster's last two seats ride as the house's medal tiers — NOVA on the
     // silver house, VEX on the gold — so the SSX#2 bullet closes and
-    // declines; TWO OPEN filed bullets remain. The pin moves with the state
-    // exactly as #8815 moved it: nothing phantom, nothing unowned.
+    // declines; TWO OPEN filed bullets remain. #9022 shipped (forge slot a,
+    // 2026-12-19): the couch 2P seat rides split-screen on one keyboard, so
+    // the SSX#0 bullet closes and declines; ONE OPEN filed bullet remains.
+    // The pin moves with the state exactly as #8815 and #9024 moved it:
+    // nothing phantom, nothing unowned.
     const gaps = parseGaps(read('src/games/SSX/README.md'))
     const plain = gaps.map((g) => g.replace(/^\*\*/, ''))
-    ok(gaps.length === 2
-        && plain[0].startsWith('No local two-player')
-        && plain[1].startsWith('No secret venues'),
-        '#8546/#8815/#9002/#9024: parseGaps(SSX) === the two filed round-4 bullets still open — #9022 (SSX#0), #9023 (SSX#1); the roster bullet declines as CLOSED (#9024), as do round-3 and the reward loop')
+    ok(gaps.length === 1
+        && plain[0].startsWith('No secret venues'),
+        '#8546/#8815/#9002/#9024/#9022: parseGaps(SSX) === the one filed round-4 bullet still open — #9023 (SSX#1); the couch-seat bullet declines as CLOSED (#9022), as does the roster (#9024), round-3 and the reward loop')
 }
 {
     const md = read('src/games/Adventure/README.md')

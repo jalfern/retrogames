@@ -747,12 +747,16 @@ bullets; the top one closed and shipped the same session:
   `ssxcheck` +18 gates (506/506): every law pure, the bank monotone, the
   persistence round-trip, and the two render pins (the sheet speaks the pay,
   the select wears the standing).
-- **No local two-player — the original's split-screen is online-only here.**
-  SSX (2000) ran two players split-screen on one couch; this rebuild has the
-  online lobby (?net=host / ?net=join&room=CODE) but no desktop 2P option — the
-  mode chips are RACE / SHOWOFF / FREERIDE and the field is always CPU. Per
-  the lane's multiplayer law (CPU default, two players a desktop keyboard
-  option), a local second seat is the missing half.
+- **CLOSED (#9022, forge slot a 2026-12-19): the couch seat shipped.** SSX
+  (2000) ran two players split-screen on one couch; this rebuild now does too —
+  a COUCH 2P chip on the select (fine-pointer screens only; the select is
+  offline by construction, so it never meets a lobby) plus the T hotkey. P1
+  keeps the right keyboard half, P2 rides the left; the screen splits into two
+  vertical halves with independent chase cameras. Per the lane's multiplayer
+  law the chip is hidden on coarse pointers — a phone has no second driver —
+  and the online lobby is untouched (2P never engages when `net.active`).
+  ssxcheck +30 gates (541/541): seat 2 rides `inp2` and books in parallel
+  columns while every solo pin stays byte-identical. See "Couch 2P" below.
 - **No secret venues.** The original hid two special courses — Pipe Dream
   (Showoff-only) and Untracked (freeride-only) — behind play. Here all six
   mountains ride in all three modes and no venue is earned or hidden; the
@@ -1343,3 +1347,65 @@ over the fanfare. All synthesis goes through `audioController.playFilteredNoise`
 and the whole scoring ladder are unaffected. Everything is gated out until
 `attachShelf` records `standS` (and while `standS` is undefined the hype reads
 zero anyway).
+
+## Couch 2P (#9022) — two seats on one keyboard
+
+The original's split-screen couch seat, rebuilt inside the existing solo sim
+rather than as a second engine. Every 2P branch is gated on `g.twoP` (sim) or
+the `twoP` state (shell), so the solo path stays byte-identical — ssxcheck's
+solo pins are the proof, and they never moved.
+
+**The sim.** `step(g, inp, inp2)` — seat 2 steps through `inp2`, the same
+input-field shape as seat 1, only when `g.twoP && g.riders[1] && !finished`;
+the CPU loop skips every `isP` seat, so P2 is never double-stepped by the
+planner. `makeGame(mode, seed, riderId, { twoP, p2RiderId })` sets
+`twoP = !!opts.twoP && mode !== 'warmup'` (2P practices via freeride — the
+shell skips warmup in 2P, the sim refuses it anyway). P2's stats auto-pick the
+next roster seat: `ROSTER[(riderId + 1) % ROSTER.length].stats` — the second
+driver gets a different rider without a second select screen. The seat law
+moved with the rider count: the name is `isP ? (i === 1 ? 'P2' : 'YOU') :
+NAMES[i]`; a race heat ends only when ALL `isP` riders have finished (P1 can
+cross the line while P2 is still riding — a finished seat coasts); freeride
+banks by seat index; showoff wins if EITHER seat reaches the house target;
+`stateHash` appends `|2P` and nothing else; `rankLabel(g, seat = 0)` reads any
+seat's place. Crash/finish FX route by seat: `seat0 = e.who === 0 || e.who ===
+undefined` (solo events keep their voice), `mine = seat0 || (g.twoP && e.who
+=== 1)` gates sound + world FX, popups stay seat 0.
+
+**The screen.** Vertical split (P1 left, P2 right): a second
+`THREE.PerspectiveCamera` + `camera2` state, rendered through
+`setScissorTest(true)` with per-half `setViewport`/`setScissor` (THREE's
+viewport takes CSS pixels — the resize handler stores `viewW`/`viewH` and
+keeps `camera2.aspect` at `(width/2)/height`). Each seat gets its own chase
+cam (`camPos2`/`camFresh2`, reset on world rebuild); the sky dome centers on
+the midpoint of both cam positions so the horizon is continuous across the
+seam, and the sun meshes look at that midpoint. The HUD splits with it: the
+shared top band (heat/pop/air), the trick meter and P1's speed column move
+into P1's half (`left-1/4`/`left-3`), the countdown banner duplicates per half
+(`count` + `count2`, the writer mirrors text + opacity), and seat 2 gets a
+compact strip — score · rank · speed chips in the same black/60 glass, P2
+labelled in fuchsia so the seat is named at a glance — written from
+`g.riders[1]` only while `g.twoP`. The over-sheet speaks both seats per mode
+(race: final place + each heat; freeride: tricks/bails/points; showoff: score
+vs the house).
+
+**Simplification, stated honestly:** seat 2 skips the decorative FX — no trail
+ribbon, no speed streaks, no trick-name popups, no coach card. The sim books
+every one of those for seat 2 (the over-sheet reads them); only the render
+layer drops them, so the second driver's book is complete and the first
+driver's frame keeps its full flourish.
+
+**The toggle.** A COUCH 2P chip on the select screen (`data-toggle-2p`, fine
+pointer only) and the T hotkey in the select branch. The chip owns Space/Enter
+while focused — the game's key handler returns early for keys aimed at it, so
+Tab-to-chip + Space toggles WITHOUT also firing the ride hotkey; scoped to the
+chip alone, because on play the shell's chrome pills must never steal a jump
+and the cards keep the screen's standing law (Space rides, focused or not).
+Online is untouched by construction: select is unreachable when `net.active`,
+`makeGame` passes `twoP: twoPRef.current && !net.active`, and the `exposeGame`
+DEV hooks stay solo-shaped — ssxcheck (Node) is the 2P proof surface.
+
+**Gates.** ssxcheck +30 (541/541): `inp2` actually moves seat 2 and nothing
+in seat 0, the parallel books (score/rank/place per seat), the all-isP-finished
+heat law, the per-seat bank/win laws, `rankLabel(g, 1)`, and the solo pins
+byte-identical before and after.
