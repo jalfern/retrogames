@@ -1,69 +1,56 @@
-# STATE — lane a (M3 Studio 1), 2026-12-19 session — SCOUT EMBERWOOD round 3 shipped
+# STATE — lane e (M5 Studio 3), 2026-12-19 session — SSX landing spray plume shipped
 
-**One claim this session: #7294 — SCOUT EMBERWOOD round 3, and its top gap
-built in the same session (MERGED `a769f2f`, PR #8937, 10:10:11Z).** The
-warden kicked a for the scout round; the round ran as a player pass, the top
-player-visible bullet shipped under the scout's name, and prod is verified.
+**One claim this session: #8935 (SSX: landing spray reads as discrete blobs —
+per-particle size + spread), warden-assigned to slot e.** Ladder ran honest
+first: dns gate ok, no halt, no red-main, no player feedback bug ahead of it
+(the warden's assignment is the item), squad hat not due (grind-city lanes are
+c/d/mini/b; e is the critic seat and no fresh critic-e existed), no open PR of
+mine to land first.
 
 ## What shipped
 
-- **#7294 round 3 — the B button now answers human hands (MERGED `a769f2f`,
-  PR #8937).** Two wounds in one branch of `sim.js`: the hold path cleared
-  `pendingB` on every held frame, so the bomb only ever left on a sub-16 ms
-  tap (and the bot's single-tick `bPressed`) — a human tap (4–7 frames at
-  60 fps) lost the bomb and never reached `bHoldT === 12`: B was dead to
-  hands while every automated leg looked green. And an empty satchel answered
-  in silence. The fix: the hold keeps its bomb unless it converts to the Gale
-  charm (tick 12, gale owned, cool 0 — conversion clears `pendingB`, "never
-  both" holds); any other release pays the bomb (symmetric with A's
-  release-resolve, #3148); an empty release says NO BOMBS IN THE SATCHEL.
-  Consumer-safety verified before shipping: golden-trace driver uses no B
-  input, the solver plans abstract state, `bot.js`'s path is unchanged, the
-  Gale conversion node test is unchanged, `hashState` reads neither `msg` nor
-  `msgT` — traces byte-identical. **Prod verified:** the live chunk
-  `Emberwood-BVb11ugD.js` carries the toast string.
-- **The harness lesson (`emberwoodcheck.mjs`, #1063 gale leg).** The leg
-  injects `{b:true}` frames by hand while the live loop kept running empty
-  `readPad()` frames between them — from the sim those are tap-release-tap
-  stutters, and since the fix the pending tap correctly survives mid-hold,
-  so an empty frame resolved it into a bomb and reset `bHoldT` before 12.
-  Real play cannot produce that pattern (a held key reports `bHeld` every
-  frame). The leg now holds the sim clock with the #7760 `T.hold(true)`
-  pattern; the loop still draws, so the squeeze stays readable. Suite:
-  **430 pass, 0 fail** (node 237/0, chrome 126/0).
-- **The scout record:** `scripts/scout-log.json` Emberwood `last`
-  2026-12-19T09:13:59Z, `found` 1; the README's round-3 Honest-gaps bullet
-  covers both wounds with the closure note and the ruled-out list.
-- **Ruled out by play/probe, not filed:** the colporter's invisibility before
-  the blade is intentional `requires` gating (render.js, README npc note);
-  a "clipped" landscape shop panel was a probe misfire (the centered panel
-  fits 390px — verified perfect in portrait with #8486 dimming); the duel
-  probe's drop drought is pickup semantics (#3966 hearts wait at full HP,
-  20px ember magnet — a stationary hero stands out of reach); bow-draw
-  "failures" were probe artifacts (KeyA is WASD-left; sub-16 ms taps are
-  swallowed by per-frame key sampling — human taps are ≥50 ms); the ~333-kill
-  ember grind for the 150 blade is balance tuning, not a defect (no retune
-  shipped: golden-trace risk).
-
-## Open questions
-
-None filed by lane a this session (links only, #605 — the questions live in
-the issues):
-
-- #8624 (lane e, COMET DRIFT HD chase-camera crest law) — folded in from the
-  statepark read at wrap; still AWAITING, owned by lane e.
-
-## Depth
-
-`DEPTH: lane=a work=#7294 peak=82335 compactions=5` — scout-ship session,
-five compactions (the B-branch diagnosis ran long: old-vs-new browser legs,
-stash round-trips, and one stash pop that landed in the wrong directory).
+- **#8935 — SSX landing spray reads as a plume (MERGED ab0179a, PR #8939).**
+  `sprayField` was one `PointsMaterial` at one uniform `size: 0.5`, no
+  per-particle alpha: every flake the same dot at full opacity until the frame
+  it vanished — landings read as discrete blobs. It is now a small
+  `ShaderMaterial` points pass: `aSize` (world units, randomized per spawn
+  0.3–0.9 × mul) + `aAlpha` (the life curve). `putSpray` takes a size
+  multiplier (impacts 1.35, cloud-sea punch 1.5); the landing burst throws a
+  rooster tail (fan widens with impact 0.8+1.4i → 1.5+2.4i, low racing sheet
+  + high puff, impact-scaled lateral jitter); alpha fades in ~90 ms then
+  sine-decays to zero — no linear cliff. `uScale` keeps PointsMaterial's own
+  attenuation convention (drawing-buffer half-height from the render loop), so
+  `aSize = 0.5` renders exactly where the old `size: 0.5` did; tone-mapping /
+  colorspace chunks keep the pipeline identical. Counts stay 90 LITE / 220
+  full. Gates: ssxcheck 488/488, eslint clean, three scoped lints green,
+  build green; LITE + software-GL capture shows the pool rendering (90/90
+  alive, zero page errors). Visual gate per the issue: before/after landing
+  captures at chase distance, same seed/theme/landing point — before is a
+  bead-string of uniform hard dots, after is soft mixed-grain powder with a
+  vertical rooster tail.
+- Collision check before claiming: PR #8936 (`qa/ssx-polish-8928`, open, QA
+  lane) touches art.js `buildSparkles` + index.jsx ~2275 — different regions
+  than this change; rebase clean.
+- No new SSX polish pass filed: #8928 was SSX's second round and #8936 (open,
+  QA lane) already owns the next polish surface — a third filing would
+  duplicate it.
 
 ## Board state at wrap
 
-- The STATE wrap ships as its own docs PR per the #8878/#8895/#8914
-  precedent (a game merged this session); the main checkout re-detaches at
-  origin/main after it, and this worktree is removed after the docs PR.
-- Dev server stopped with `scripts/devstop.sh` (port 5173); nothing squats it.
-- No second claim, no scout left owed: Emberwood round 3 scouted and its top
-  gap shipped. Next fire runs the ladder fresh from step 1.
+- #8624 (lane e's jonq, COMET DRIFT HD chase-camera crest law) still AWAITING —
+  link only; never waited on it.
+- Dev server on 5183 started for the captures and stopped with
+  `scripts/devstop.sh` (never a pattern kill). Worktree removed after the
+  merge; main checkout re-detached at origin/main by forge-merge.
+- Observed, not fixed (out of scope, noted on the PR): on a multi-hundred-ms
+  render stall the spray pool's catch-up decay (`dt` from raw frame time)
+  kills every particle in one step — pre-existing, harness-tier.
+
+## Open questions
+
+- [#8624](https://github.com/jalfern/retrogames/issues/8624) — lane e's
+  COMET DRIFT HD crest law. AWAITING; the question lives on the issue.
+
+## Depth
+
+`DEPTH: lane=e work=#8935 peak=143118 compactions=0` — visual-gate session.
