@@ -2026,8 +2026,12 @@ const SSXGame = () => {
             <div className={`absolute inset-0 pointer-events-none font-mono transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
                 {/* #911: the crevasse flash — the hole hits like an event */}
                 <div ref={setHud('flash')} className="absolute inset-0 bg-cyan-100" style={{ opacity: 0, mixBlendMode: 'screen' }} />
+                {/* #8922: the HUD chrome speaks one language — /60 glass with
+                    light text, the select-card language — so it reads over day
+                    snow AND night snow; /45 composited to mid-grey by day and
+                    hid any inherited dark text at night. */}
                 {!compact && (
-                    <div data-hud="score" className="absolute left-3 bg-black/45 border border-cyan-300/30 rounded px-3 py-1.5 text-cyan-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
+                    <div data-hud="score" className="absolute left-3 bg-black/60 border border-cyan-300/30 rounded px-3 py-1.5 text-cyan-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
                         <div className="text-[9px] tracking-widest opacity-70">SCORE</div>
                         <div ref={setHud('score')} className="text-2xl font-black text-yellow-200 leading-6">0</div>
                         <div ref={setHud('mult')} className="text-sm font-bold text-orange-300" style={{ opacity: 0.35 }}>x1</div>
@@ -2039,18 +2043,18 @@ const SSXGame = () => {
                             /* #3960 short chrome — score rides the heat strip; the
                                left band belongs to the tilt stick, which has no room
                                to share it with a tile at toolbar height. */
-                            <div data-hud="score" className="bg-black/45 border border-cyan-300/30 rounded px-2 py-0.5 text-cyan-50 whitespace-nowrap">
+                            <div data-hud="score" className="bg-black/60 border border-cyan-300/30 rounded px-2 py-0.5 text-cyan-50 whitespace-nowrap">
                                 <span className="text-[9px] tracking-widest opacity-70">SCORE </span>
                                 <span ref={setHud('score')} className="text-sm font-black text-yellow-200">0</span>
                                 <span ref={setHud('mult')} className="ml-1 text-[10px] font-bold text-orange-300" style={{ opacity: 0.35 }}>x1</span>
                             </div>
                         )}
-                        <div data-hud="heat" ref={setHud('heat')} className={`bg-black/45 border border-cyan-300/30 rounded px-3 ${compact ? 'py-0.5 text-[10px]' : 'py-1 text-[11px]'} tracking-widest text-cyan-100`}>HEAT 1/3</div>
+                        <div data-hud="heat" ref={setHud('heat')} className={`bg-black/60 border border-cyan-300/30 rounded px-3 ${compact ? 'py-0.5 text-[10px]' : 'py-1 text-[11px]'} tracking-widest text-cyan-100`}>HEAT 1/3</div>
                         {/* #3960 short chrome — rank and clock ride the heat strip
                             so the right column holds only SPEED + WATCH and clears
                             the pad bar. */}
                         {compact && (
-                            <div data-hud="rank" className="bg-black/45 border border-cyan-300/30 rounded px-2 py-0.5 text-[10px] tracking-widest text-cyan-100 whitespace-nowrap" ref={setHud('rank')}>P1/6 <span ref={setHud('clock')} className="opacity-90">0:00</span></div>
+                            <div data-hud="rank" className="bg-black/60 border border-cyan-300/30 rounded px-2 py-0.5 text-[10px] tracking-widest text-cyan-100 whitespace-nowrap" ref={setHud('rank')}>P1/6 <span ref={setHud('clock')} className="opacity-90">0:00</span></div>
                         )}
                     </div>
                     <div ref={setHud('pop')} className="mt-2 text-xl font-black text-fuchsia-300 transition-opacity duration-300" style={{ opacity: 0, textShadow: '0 0 14px #f0f, 2px 2px 0 #000' }} />
@@ -2080,14 +2084,19 @@ const SSXGame = () => {
                     </div>
                 </div>
                 <div data-hud="speed-col" className="absolute right-3 text-right" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
-                    <div data-hud="speed" className={`bg-black/45 border border-cyan-300/30 rounded ${compact ? 'px-2.5 py-1' : 'px-3 py-1.5'}`}>
+                    {/* #8922: these three carried no text colour at all — they
+                        inherited the page default (black), which only read because
+                        /45 glass composited to mid-grey over day snow; over night
+                        snow the same glass is near-black and speed/place/clock
+                        vanished. Light text on /60 glass reads in both. */}
+                    <div data-hud="speed" className={`bg-black/60 border border-cyan-300/30 rounded text-cyan-50 ${compact ? 'px-2.5 py-1' : 'px-3 py-1.5'}`}>
                         <div className={`tracking-widest opacity-70 ${compact ? 'text-[8px]' : 'text-[9px]'}`}>SPEED</div>
                         <div ref={setHud('speed')} className={`font-black ${compact ? 'text-xl leading-5' : 'text-2xl leading-6'}`}>0<span className="text-[10px]"> km/h</span></div>
                     </div>
                     {!compact && (
                         <>
-                            <div data-hud="rank" className="mt-1 bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm" ref={setHud('rank')}>P1/6</div>
-                            <div data-hud="clock" className="mt-1 bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm" ref={setHud('clock')}>0:00</div>
+                            <div data-hud="rank" className="mt-1 bg-black/60 border border-cyan-300/30 rounded px-3 py-1 text-sm text-cyan-100" ref={setHud('rank')}>P1/6</div>
+                            <div data-hud="clock" className="mt-1 bg-black/60 border border-cyan-300/30 rounded px-3 py-1 text-sm text-cyan-100" ref={setHud('clock')}>0:00</div>
                         </>
                     )}
                 </div>
@@ -2100,7 +2109,12 @@ const SSXGame = () => {
                     {/* #7588: the pill was unlabeled — the caption says what fills
                         it and what it is for. Compact drops the meter a step so
                         the caption never collides with the centered trick row. */}
-                    <div className="text-center text-[9px] tracking-[0.25em] text-cyan-200/70 mb-1">TRICK METER · FULL ARMS OVER</div>
+                    {/* #8922: the caption was light text on bare snow — ~2:1 over
+                        day snow and all but gone. It rides the same /60 glass as
+                        the chips now, so it reads in both themes. */}
+                    <div className="text-center mb-1">
+                        <span className="inline-block bg-black/60 border border-cyan-300/30 rounded px-2 py-0.5 text-[9px] tracking-[0.25em] text-cyan-100">TRICK METER · FULL ARMS OVER</span>
+                    </div>
                     <div className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
                         <div ref={setHud('meterFill')} className="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: '0%' }} />
                     </div>
