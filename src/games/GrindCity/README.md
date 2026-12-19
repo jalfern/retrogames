@@ -15345,3 +15345,21 @@ re-anchored to the composition, the district bounds pins re-cut to "the steel
 keeps its districts"). grindcamcheck ALL GREEN with the East dormant (RED with
 it wired — the measured bill that filed #8793). eslint on the changed files and
 the scoped lint:mario gate: 0 errors. Build green.
+
+## #8729 increment 4 — the skyline gets a crown
+
+The tower ring (r 72–150) was 26 flat boxes with rooftop machinery on top;
+from any ledge it read as a wall, not a city, and the seat's flat-run pair
+leg called the inc 1–3 delta subtle. Inc 4 gives the tall rises (h > 26) a
+two-step setback crown in roof gray — silhouette massing, with the
+machinery (AC boxes, water tank) moved to the corners so it does not bury
+inside the crown's footprint — an antenna off the top step, and a red
+aviation beacon at its tip. Every third rise (h > 16) wears a rooftop
+marquee on the plaza-facing face near the roofline: the existing sign
+texture, unlit like everything else on the ring, so it always reads lit and
+burns through the fog. Static geometry on purpose: `buildCity` registers
+nothing in `stepLife`, so blinking beacons would need an invasive hook; the
+delta is structural and large enough for the pair leg without motion. The
+slice's named run moves to `line` (#8522): the fast win line streams the
+city past the camera, while the flat cruise is too static for the pair leg
+to judge surrounds (two targetCant verdicts at `flat`, 2026-12-19).
