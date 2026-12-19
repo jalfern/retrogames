@@ -16081,3 +16081,36 @@ twelve anchors in buildCity's kit language, seated through `groundHeightAt`:
   `line` run, both sides): before is twelve frames of bare cracked concrete
   through the north-west quadrant; after wears the furniture walk, the verge,
   the mouth planters and the west touch at rider scale.
+
+## #8351 gap 2 — the north wall wears its base: crates against the face, a light line at the foot
+
+The fifth frozen clip (environment-and-people at chase distance) scored the
+north quay's long boundary wall — the roof butte's crisp 6 m south face,
+x 60..76 at z = -18, the coping steel riding its crest — as a bare concrete
+face at every distance: no dressing, no light, no grade break, and in a
+north-facing chase view it owns the left half of the frame. Gap 1 (#8975,
+d29e648) gave the water edge its shopfront light; this gives the wall its own
+base, in the kit's own language.
+
+- **THE DRESSING.** `WALL_BASE_KIT` (ambience.js, pure data — explicit anchors,
+  one hash, zero randomness, Node-safe; the sim never imports it): six crates
+  and barrels seated against the face on the flat court apron (the CANAL_KIT's
+  own woods and barrel hues, the #8320 slice-2 kit language), plus three low
+  shopfront-light boxes at the foot — the gap 1 idiom exactly: steel plinth,
+  sodium face (0xffd98a), additive pool spilling onto the apron, one awning-hue
+  sign accent. art.js draws them seated on `parkHeight`, cast and receive like
+  the rest of the quay furniture; the pools never cast (light, not furniture).
+- **THE LAW.** grindcheck's #8351 wall-base law: the nine anchors sit inside
+  the district bounds, in the wall-base band (z -17.9..-16.6), on the flat
+  court floor (measured against (70, -17.4)), and OFF the canal flight's OWN
+  FOOTPRINT — the kicker's ramp and the trench it launches (x 64..80 over
+  z -8..2) plus the half-metre margin. The exemption is the footprint, not a
+  blind x-band: gap 1's anchors sat ON the strips the flight crosses; the
+  wall's base is ten metres north of any flight, so the run dresses the whole
+  face while the flight's own lane flies clean. Prove-red: move one anchor to
+  (66.2, -4.6) and the law reddens (`1 bad: 66.2,-4.6`), then restore.
+- **THE PROOF.** grindcheck ALL GREEN — the wall-base law stands (9 anchors,
+  0 bad), the water-edge law byte-identical (11 anchors, 0 bad). The A/B
+  sheet: before is the bare face from the court at chase distance; after wears
+  the crate/barrel line and the sodium pools at its foot. eslint clean on the
+  touched files; the scoped lint gates and the build green.
