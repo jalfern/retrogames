@@ -479,8 +479,8 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   winnability re-measured: solo 5/12, co-op 7/12 — the floors hold.
   rtypecheck carries the laws (arm and spare, press and cap, the release,
   the hunt and the straighten, the bite, the strip, the hash, the seat-two
-  symmetry, the fixed spot, and the browser leg's real-key pair) with the
-  pins re-recorded.
+  symmetry, the fixed spot, and the browser leg's bead and real-key pair)
+  with the pins re-recorded.
 
 - **CLOSED by #8854 — the cabinet's second button arrived: BOMBS
   (scout, SCOUT R-TYPE #8854, slot d; built the same session):** the
