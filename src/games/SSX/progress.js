@@ -1,16 +1,18 @@
 // #8002 item 4 stage 2 — the unlock ladder: the earned-rider law. The
 // original's character select did not hand out its roster — riders were
 // EARNED with World Circuit results (SSX (2000), EA Canada). This ladder is
-// the same law on our six seats: one rider per class rides from the first
-// boot (JEFF / RIFF / TYRONE), the other three are won by the game's own
-// books — a tournament win opens MAC, a cleared house opens SIG, a podium
-// in the circuit opens KAELI. The laws are pure functions of the run's
-// result book (mode, end, place) exactly as the sim ends it: race →
-// 'win'/'lose' with the tournament place (g.place), showoff → 'win'/'time',
-// warmup → 'warm', freeride → 'done'. Warmup and freeride bank nothing, so
-// they open no gate. Unlocks persist per device (localStorage, guarded); a
-// missing or corrupted book falls back to the starters — the ladder never
-// takes a rider back and never bricks the select.
+// the same law on our eight seats (#9024): the three class starters ride
+// from the first boot (JEFF / RIFF / TYRONE), the other five are won by the
+// game's own books — a tournament win opens MAC, a cleared house opens SIG,
+// a podium in the circuit opens KAELI, and the house's own medal tiers open
+// its last two: a silver house (5x the target) opens NOVA, a gold house
+// (10x) opens VEX. The laws are pure functions of the run's result book
+// (mode, end, place, score) exactly as the sim ends it: race → 'win'/'lose'
+// with the tournament place (g.place), showoff → 'win'/'time' with the banked
+// score, warmup → 'warm', freeride → 'done'. Warmup and freeride bank
+// nothing, so they open no gate. Unlocks persist per device (localStorage,
+// guarded); a missing or corrupted book falls back to the starters — the
+// ladder never takes a rider back and never bricks the select.
 
 import { ROSTER, CFG, PLACE_PTS } from './sim.js'
 
@@ -22,16 +24,19 @@ export const LAWS = [
     { rider: 1, test: (mode, end) => mode === 'race' && end === 'win' },
     { rider: 3, test: (mode, end) => mode === 'showoff' && end === 'win' },
     { rider: 5, test: (mode, end, place) => mode === 'race' && place >= 1 && place <= 3 },
+    { rider: 6, test: (mode, end, place, score) => mode === 'showoff' && end === 'win' && score >= CFG.showoffTarget * 5 },
+    { rider: 7, test: (mode, end, place, score) => mode === 'showoff' && end === 'win' && score >= CFG.showoffTarget * 10 },
 ]
 
 // The riders who ride from the first boot: every seat without an earn law.
 export const STARTERS = ROSTER.map((r, i) => (r.earn ? -1 : i)).filter((i) => i >= 0)
 
 // The gates this result opens — pure; the caller filters the owned set so
-// a repeat win earns nothing twice.
-export function qualifies({ mode, end, place = 0 } = {}) {
+// a repeat win earns nothing twice. `score` rides for the house's medal-tier
+// gates (#9024); the place laws ignore it.
+export function qualifies({ mode, end, place = 0, score = 0 } = {}) {
     const out = []
-    for (const law of LAWS) if (law.test(mode, end, place)) out.push(law.rider)
+    for (const law of LAWS) if (law.test(mode, end, place, score)) out.push(law.rider)
     return out
 }
 

@@ -644,10 +644,11 @@ goes red; restore → 257 green.
 
 The original opened on a character select: riders across classes, each with its
 own statistics. Here the six seats were only CPU pace caps. Now `ROSTER`
-(sim.js) carries six original riders in three classes of two — ALLAROUND,
-FREESTYLER, DOWNHILLER — each with three modest multipliers the sim actually
-applies: `top` (the speed ceiling, riding the existing pace law), `spin` (spin
-+ flip rate) and `tuck` (the aero push). The character select screen opens on
+(sim.js) carries the eight original riders (#9024 — the cabinet wore eight)
+in three classes — ALLAROUND, FREESTYLER, DOWNHILLER — each with three
+modest multipliers the sim actually applies: `top` (the speed ceiling,
+riding the existing pace law), `spin` (spin + flip rate) and `tuck` (the aero
+push). The character select screen opens on
 every start of the session (attract keys/taps first); desktop browses with
 ← → and rides with Space/Enter (Esc backs out), a phone taps a card once —
 tap IS browse + ride. The pick rides the player seat through every heat
@@ -687,6 +688,22 @@ per device (`ssx.career.v1`, guarded — corrupted is a fresh career yet); the
 result sheet speaks the pay (medal · +XP · RANK · tally) and the select wears
 the standing (`data-career-line`). `ssxcheck` proves every law pure, the bank
 monotone, the round-trip, and the two render pins.
+
+**Stage 4 — the last two seats (#9024, slot e).** The cabinet wore eight; the
+select wore six. The ladder grew to the full roster with the two seats the
+house's own medal tiers open: `SILVER IN THE HOUSE` (a showoff ride banking
+5x the target — the silver the house already pays) opens NOVA (FREESTYLER,
+the spin king at 1.07), `GOLD IN THE HOUSE` (10x — gold) opens VEX
+(ALLAROUND, the balanced ace). The laws are still pure, now functions of
+`{mode, end, place, score}` exactly as the sim ends it; seats are
+APPEND-ONLY — the saved book (`ssx.riders.v1`) holds rider INDICES, so the
+first six never move and a reordering would hand a player the wrong riders.
+`RIDER_COLORS` grew with the roster (the select swatch indexes it — a hole
+would crash the screen); the select is a 4+4 desktop ladder and a 3+3+2
+phone grid. `ssxcheck` +5 gates (511/511): the eight-seat table, one color
+per seat, the last two seats riding, both tier laws at the boundary (one
+point below silver opens nothing new), and the medal-tier alignment
+(#9002 ↔ #9024 — the gates are the medals the house pays).
 
 ## Honest gaps (filed as the polish pass)
 
@@ -740,11 +757,17 @@ bullets; the top one closed and shipped the same session:
   (Showoff-only) and Untracked (freeride-only) — behind play. Here all six
   mountains ride in all three modes and no venue is earned or hidden; the
   rotation is the whole mountain.
-- **The roster is six where the cabinet wore eight.** The original's select
-  offered eight riders (four at the start, four earned with World Circuit
-  gold); this select earns six (JEFF/RIFF/TYRONE ride, MAC/SIG/KAELI by the
-  books). A light build — ROSTER + RIDER_COLORS + the unlock LAWS entries —
-  the class/stat machinery already carries any number of seats.
+- **CLOSED (#9024, forge slot e 2026-12-19): the roster was six where the
+  cabinet wore eight.** The original's select offered eight riders (four at
+  the start, four earned with World Circuit gold); this select earned six
+  (JEFF/RIFF/TYRONE ride, MAC/SIG/KAELI by the books). The light build
+  shipped exactly as the bullet scoped it — ROSTER +2 (NOVA, VEX),
+  RIDER_COLORS +2, the unlock LAWS +2 — with the last two seats gated on the
+  house's own medal tiers: a silver house (5x the target) opens NOVA, a gold
+  house (10x) opens VEX, so the medals #9002 taught the house to pay now open
+  riders too. Seats are append-only: the saved unlock book holds indices, so
+  the first six never move. The select is a 4+4 desktop ladder / 3+3+2 phone
+  grid. ssxcheck +5 gates (511/511). See "The rider select" Stage 4 above.
 
 Ruled out by play, not filed: the heat-1 crash loop (12 crashes by s=184) was
 the scout driver's own key-release bug — the flip key was never released, so

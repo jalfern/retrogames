@@ -366,15 +366,17 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // owned queue work (#9022 = SSX#0 local two-player, #9023 = SSX#1 secret
     // venues, #9024 = SSX#2 the roster's last two riders, each carrying its
     // `gap:` id), and the round's top bullet (the career reward loop) closed
-    // as CLOSED (#9002). The pin moves with the state exactly as #8815 moved
-    // it: three OPEN filed bullets, nothing phantom, nothing unowned.
+    // as CLOSED (#9002). #9024 shipped (forge slot e, 2026-12-19): the
+    // roster's last two seats ride as the house's medal tiers — NOVA on the
+    // silver house, VEX on the gold — so the SSX#2 bullet closes and
+    // declines; TWO OPEN filed bullets remain. The pin moves with the state
+    // exactly as #8815 moved it: nothing phantom, nothing unowned.
     const gaps = parseGaps(read('src/games/SSX/README.md'))
     const plain = gaps.map((g) => g.replace(/^\*\*/, ''))
-    ok(gaps.length === 3
+    ok(gaps.length === 2
         && plain[0].startsWith('No local two-player')
-        && plain[1].startsWith('No secret venues')
-        && plain[2].startsWith('The roster is six'),
-        '#8546/#8815/#9002: parseGaps(SSX) === the three filed round-4 bullets — #9022 (SSX#0), #9023 (SSX#1), #9024 (SSX#2); round-3 stays closed and the reward loop declines as CLOSED (#9002)')
+        && plain[1].startsWith('No secret venues'),
+        '#8546/#8815/#9002/#9024: parseGaps(SSX) === the two filed round-4 bullets still open — #9022 (SSX#0), #9023 (SSX#1); the roster bullet declines as CLOSED (#9024), as do round-3 and the reward loop')
 }
 {
     const md = read('src/games/Adventure/README.md')

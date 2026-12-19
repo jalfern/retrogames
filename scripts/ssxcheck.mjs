@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime, rankLabel, ROSTER, contactPass } from '../src/games/SSX/sim.js'
+import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime, rankLabel, ROSTER, RIDER_COLORS, contactPass } from '../src/games/SSX/sim.js'
 import { qualifies, loadUnlocks, saveUnlocks, LAWS, STARTERS, UNLOCK_KEY, beatBest, loadFreerideBest, saveFreerideBest, FREERIDE_BEST_KEY, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, CAREER_KEY, RANKS, RANK_XP, emptyCareer } from '../src/games/SSX/progress.js'
 import { decide, PACE, SKILL, MISS, missChance } from '../src/games/SSX/planner.js'
 import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs } from '../src/games/SSX/course.js'
@@ -1893,10 +1893,16 @@ for (let c = 0; c < COURSE_COUNT; c++) {
 
 // ---- #8002 item 4: the rider roster — the pick rides, the stats are real ----
 {
-    // the table: six original riders, three classes of two, modest multipliers
-    ok('roster: six riders in three classes of two',
-        ROSTER.length === 6 && ROSTER.every((r) => r.name && r.klass) &&
-        ['ALLAROUND', 'FREESTYLER', 'DOWNHILLER'].every((c) => ROSTER.filter((r) => r.klass === c).length === 2))
+    // the table: eight original riders (#9024 — the cabinet wore eight),
+    // three classes, modest multipliers. Seats are APPEND-ONLY: the saved
+    // unlock book holds rider indices, so the first six never move.
+    ok('roster: eight riders — the cabinet wore eight (#9024)',
+        ROSTER.length === 8 && ROSTER.every((r) => r.name && r.klass) &&
+        ROSTER.filter((r) => r.klass === 'ALLAROUND').length === 3 &&
+        ROSTER.filter((r) => r.klass === 'FREESTYLER').length === 3 &&
+        ROSTER.filter((r) => r.klass === 'DOWNHILLER').length === 2)
+    ok('roster: one color per seat — the select swatch would crash on a hole',
+        RIDER_COLORS.length === ROSTER.length && RIDER_COLORS.every((c) => Number.isInteger(c) && c > 0))
     ok('roster: the stats are modest multipliers',
         ROSTER.every((r) => ['top', 'spin', 'tuck'].every((k) => r.stats[k] >= 0.95 && r.stats[k] <= 1.08)))
 
@@ -1908,6 +1914,7 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok('pick: the default seat is the neutral all-rounder', JSON.stringify(def.riders[0].stats) === JSON.stringify(ROSTER[0].stats) && ROSTER[0].stats.top === 1 && ROSTER[0].stats.spin === 1 && ROSTER[0].stats.tuck === 1)
     ok('pick: an out-of-range id falls back to the default', JSON.stringify(makeGame('race', 0, 99).riders[0].stats) === JSON.stringify(ROSTER[0].stats))
     ok('pick: the solo modes ride the card too', JSON.stringify(makeGame('freeride', 0, 2).riders[0].stats) === JSON.stringify(ROSTER[2].stats) && JSON.stringify(makeGame('warmup', 0, 3).riders[0].stats) === JSON.stringify(ROSTER[3].stats))
+    ok('pick: the last two seats ride too (#9024)', JSON.stringify(makeGame('race', 0, 6).riders[0].stats) === JSON.stringify(ROSTER[6].stats) && JSON.stringify(makeGame('freeride', 0, 7).riders[0].stats) === JSON.stringify(ROSTER[7].stats))
     const kept = makeGame('race', 0, 4)
     loadHeat(kept, 1)
     ok('pick: the card survives the per-heat rebuild', JSON.stringify(kept.riders[0].stats) === JSON.stringify(ROSTER[4].stats))
@@ -1944,15 +1951,16 @@ for (let c = 0; c < COURSE_COUNT; c++) {
 
 // ---- #8002 item 4 stage 2: the unlock ladder — earned riders, pure laws ----
 {
-    // the table's half: three starters (one per class), three earned (one per
-    // class), every earned seat named by its gate and covered by a law
+    // the table's half: three starters (one per class), five earned (#9024 —
+    // the house's medal tiers open its last two), every earned seat named by
+    // its gate and covered by a law
     ok('unlock: three starters, one per class',
         STARTERS.length === 3 && ['ALLAROUND', 'FREESTYLER', 'DOWNHILLER'].every((c) =>
             STARTERS.filter((i) => ROSTER[i].klass === c).length === 1))
     const earned = ROSTER.map((r, i) => (r.earn ? i : -1)).filter((i) => i >= 0)
-    ok('unlock: three earned, one per class, every earned seat carries its gate word',
-        earned.length === 3 && ['ALLAROUND', 'FREESTYLER', 'DOWNHILLER'].every((c) =>
-            earned.filter((i) => ROSTER[i].klass === c).length === 1) &&
+    ok('unlock: five earned — every class earns one, the last two are the house tiers (#9024)',
+        earned.length === 5 && ['ALLAROUND', 'FREESTYLER', 'DOWNHILLER'].every((c) =>
+            earned.filter((i) => ROSTER[i].klass === c).length >= 1) &&
         earned.every((i) => typeof ROSTER[i].earn === 'string' && ROSTER[i].earn.length > 0))
     ok('unlock: every earned seat has exactly one law and every law names an earned seat',
         LAWS.length === earned.length && earned.every((i) => LAWS.filter((l) => l.rider === i).length === 1) &&
@@ -1969,6 +1977,14 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         qualifies({ mode: 'race', end: 'lose', place: 0 }).length === 0)
     ok('law: clearing the house opens SIG',
         JSON.stringify(qualifies({ mode: 'showoff', end: 'win', place: 0 })) === JSON.stringify([3]))
+    ok('law: the house silver opens NOVA — and one point below it, only SIG (#9024)',
+        JSON.stringify(qualifies({ mode: 'showoff', end: 'win', score: CFG.showoffTarget * 5 })) === JSON.stringify([3, 6]) &&
+        JSON.stringify(qualifies({ mode: 'showoff', end: 'win', score: CFG.showoffTarget * 5 - 1 })) === JSON.stringify([3]))
+    ok('law: the house gold opens the last seat — VEX (#9024)',
+        JSON.stringify(qualifies({ mode: 'showoff', end: 'win', score: CFG.showoffTarget * 10 })) === JSON.stringify([3, 6, 7]))
+    ok('law: the gates are the medal tiers the house already pays (#9002 ↔ #9024)',
+        medalFor({ mode: 'showoff', end: 'win', score: CFG.showoffTarget * 5 }) === 'SILVER' &&
+        medalFor({ mode: 'showoff', end: 'win', score: CFG.showoffTarget * 10 }) === 'GOLD')
     ok('law: the clock keeps it — nothing opens',
         qualifies({ mode: 'showoff', end: 'time', place: 0 }).length === 0)
     ok('law: warmup and freeride bank nothing, so they open no gate',
