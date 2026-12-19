@@ -549,6 +549,41 @@ const ExcitebikeGame = () => {
                 // glint where the sun catches a clod, plus the old near-lip row
                 if (dh(wx, 1) < 0.22) { ctx.fillStyle = 'rgba(0,0,0,0.13)'; ctx.fillRect(sx, gy + 12 + (wx % 6), 2, 2) }
                 if (dh(wx, 5) < 0.06) { ctx.fillStyle = 'rgba(255,230,180,0.10)'; ctx.fillRect(sx, gy + 20 + (wx % 9), 2, 1) }
+                // full-depth crumb (ART.md #3): the old grain stopped ~30px
+                // below the lip and the rest of the cross-section was the bare
+                // gradient — a flat wash. A thin wavy seam at mid depth plus
+                // clods in the mid and deep rows make the dirt read as
+                // compacted earth at every depth. All world-pinned (dh law).
+                const seamY = gy + 21 + Math.sin(wx * 0.017 + 2) * 3
+                ctx.fillStyle = 'rgba(96,52,16,0.30)'
+                ctx.fillRect(sx, seamY, 2, 2)
+                if (dh(wx, 11) < 0.30) {
+                    const cy = gy + 14 + (wx % 7)
+                    ctx.fillStyle = 'rgba(0,0,0,0.12)'
+                    ctx.fillRect(sx, cy, 2, 2)
+                    if (dh(wx, 13) < 0.09) { ctx.fillStyle = 'rgba(255,235,190,0.10)'; ctx.fillRect(sx, cy - 1, 2, 1) }
+                }
+                if (dh(wx, 17) < 0.26) {
+                    const dy2 = gy + 27 + (wx % 5)
+                    ctx.fillStyle = 'rgba(0,0,0,0.14)'
+                    ctx.fillRect(sx, dy2, 3, 2)
+                    ctx.fillStyle = 'rgba(0,0,0,0.10)'
+                    ctx.fillRect(sx, dy2 + 2, 2, 1)
+                }
+                // deep rows: clods keep arriving to the bottom of the column
+                // (on a hill the cut is deep, on flat ground they fall away
+                // below the frame — the H guard drops them there)
+                for (const [rr, dd] of [[40, 23], [52, 29]]) {
+                    if (dh(wx, dd) < 0.24) {
+                        const fy = gy + rr + (wx % 6)
+                        if (fy < H - 2) {
+                            ctx.fillStyle = 'rgba(0,0,0,0.11)'
+                            ctx.fillRect(sx, fy, 2, 2)
+                            ctx.fillStyle = 'rgba(0,0,0,0.08)'
+                            ctx.fillRect(sx, fy + 2, 2, 1)
+                        }
+                    }
+                }
                 if ((Math.floor(wx / 5) % 7) < 2) {
                     ctx.fillStyle = 'rgba(0,0,0,0.16)'
                     ctx.fillRect(sx, gy + 9 + (wx % 3), 2, 2)
