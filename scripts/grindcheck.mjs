@@ -304,7 +304,8 @@ if (MUTI > -1 && !MUT) {
         'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner', 'strayslot', 'fbblind', 'inkdead', 'swellwide',
         'steelpop', 'steelwobble', 'endpop', 'linelost', 'linewindow', 'linewire', 'seatmute',
         'riderflat', 'ridersaveclobber', 'riderjunkaccept', 'riderunwire',
-        'copingverbs', 'lot-link', 'quarry-link', 'quarry-link-south', 'commons-link']
+        'copingverbs', 'lot-link', 'quarry-link', 'quarry-link-south', 'commons-link',
+        'fliquiet', 'floatquiet']
     const survived = []
     const crashed = []
     const anchored = []
@@ -11646,10 +11647,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     ok('#3941 slice 127 FIRST-PAID SPEAKS is the sim\'s own payment order — land() cashes grab → spin → flip → Gap → tier → plant → Revert, so the earlier word is the bigger trick and the priority needs no new arithmetic (tier outranks the glue, and the whole landing sits behind the tricks it rode)',
         (() => {
             const at = (re) => simRaw127.search(re)
+            // #9000: the flip site is a BLOCK now (compose once, pay, speak the
+            // banner) — the order anchor rides the composition line inside it.
             const o = [
                 at(/if \(at\.grab\) \{ const paid = addTrick\(s, at\.grab, grabPts/),
                 at(/if \(Math\.abs\(at\.spin\) > 0\) addTrick\(s, landSpinName/),
-                at(/if \(at\.flip !== 0\) addTrick\(s, flipName/),
+                at(/const fname = flipName\(at\.flipTurns \|\| 1, at\.flipDir, at\.nollie, cab\)/),
                 at(/addTrick\(s, 'Gap', TRICK_PTS\.Gap\)/),
                 at(/addTrick\(s, amp\.tier, amp\.pts\)/),
                 at(/addTrick\(s, 'WallPlant', at\.plantPts\)/),
@@ -12117,6 +12120,87 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && /hud\.callout\.current\.style\.opacity = 0\s*\n\s*flickCalloutT = 0\s*\n\s*roofCalloutT = 0/.test(cabF)
         // the bank line rides the sim's msg channel, untouched by the callout
         && simRawF.includes('say(s, `+${pts}  x${mult(s)}'))
+}
+
+// ── NAME THE TRICKS (#9000 squad slice — lane c) — the msg channel joins the callout; the float carries the chain ──
+{
+    // #5007 item 1 gave the paid flick its NAME on the callout band, but the
+    // msg channel stayed silent — the last paid family without a commit voice
+    // (grabs say theirs at the press AND the landing, grinds at the latch,
+    // gaps/reverts/plants/airs at the landing; the rails, revert and air
+    // families wear BOTH voices). This slice completes the pattern: the
+    // banner says the composed name + the paid value at the commit it pays
+    // (read = commit — the banner wears exactly what addTrick returned), and
+    // the bank float carries the chain's own names (the wire's order, the
+    // sheet's ◆ shape) beside the count and the multiplier. The names were
+    // always on the wire (addTrick pushes them; the trick: events spoke
+    // them) — the float only kept the length. Zero sim change: the callout's
+    // one-fire-site discipline is untouched (#5007's prefix pin rides the
+    // float's unchanged head), hashState hashes stateOf and a say() is
+    // presentation, and RUN_V / the replay wire stay frozen. fliquiet mutes
+    // the banner voice, floatquiet restores the bare count — the laws below
+    // go red on each.
+    const simRaw9000 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const SAY9000 = 'say(s, `${fname.toUpperCase()} +${paid}`)'
+    const FLOAT9000 = "say(s, `+${pts}  x${mult(s)}  ${s.chain.map((n) => n.toUpperCase()).join(' ◆ ')} ${s.chain.length}-TRICK LINE`)"
+    const simMut9000 = MUT === 'fliquiet'
+        ? simRaw9000.replace(SAY9000, ';')
+        : MUT === 'floatquiet'
+            ? simRaw9000.replace(FLOAT9000, 'say(s, `+${pts}  x${mult(s)} ${s.chain.length}-TRICK LINE`)')
+            : simRaw9000
+    const S9000 = simMut9000 === simRaw9000
+        ? { makeGame, step }
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(simMut9000)).toString('base64'))
+
+    // A settled air with the flip already caught, ridden to touchdown on the
+    // flat lane (slice 37/121/122's own shape): speed under the Revert floor
+    // and rise under BIG_RISE, so the landing tick's banner voice is the
+    // flick's own — nothing else in land() speaks over it (the switch branch
+    // needs a 180, the amp needs the rise, the revert needs the speed).
+    const flipDrop = (dir = 1) => {
+        const s = S9000.makeGame(7, 'run'); s.phase = 'play'
+        const gx = 0, gz = -10
+        s.air = true
+        s.x = gx; s.z = gz; s.y = parkHeight(gx, gz) + 2; s.vy = 3
+        s.heading = 0; s.speed = 3
+        s.launchY = s.y; s.airTop = s.y
+        s.airTrick = { t: 0.1, grab: null, flip: 1, flipDir: dir, flipTurns: 1, flipRot: FLIP_DEG * dir, rot: 0, spin: 0 }
+        const tk = () => { S9000.step(s, {}); return s.events.splice(0) }
+        let landMsg = null, landEv = ''
+        for (let t = 0; t < 240 && s.air; t++) { const ev = tk(); landEv += ' ' + ev.join(' '); if (!s.air) landMsg = s.msg }
+        return { s, landMsg, landEv }
+    }
+    // The ground clock then banks the line (CHAIN_BANK_T of clean riding —
+    // the default rig is barefoot, so no PADS say overnames the float):
+    // step to the bank event and read it.
+    const bankOf = (s) => {
+        for (let t = 0; t < 240; t++) {
+            const n0 = s.events.length
+            S9000.step(s, {})
+            if (s.events.slice(n0).some((e) => e.startsWith('bank:'))) return s.msg
+        }
+        return null
+    }
+
+    ok('#9000 the flick says its own name at the commit it pays — the banner voice is the composed name + the paid value (read = commit), kick side and heel side each in their own word, and the wire is untouched (the trick: events byte-exact beside them)',
+        (() => {
+            const k = flipDrop(1), h = flipDrop(-1)
+            return k.landMsg === 'KICKFLIP +80' && /trick:Kickflip:80\b/.test(k.landEv)
+                && h.landMsg === 'HEELFLIP +80' && /trick:Heelflip:80\b/.test(h.landEv)
+        })())
+
+    ok('#9000 the bank float names the chain — one name stands for itself beside the count and the multiplier, and two flicks join in the sheet ◆ shape in wire order, at the price the mult actually pays',
+        (() => {
+            const one = flipDrop(1)
+            const f1 = bankOf(one.s)
+            const two = flipDrop(1)
+            if (two.s.air) return false
+            two.s.air = true; two.s.vy = 3; two.s.launchY = two.s.y; two.s.airTop = two.s.y
+            two.s.airTrick = { t: 0.1, grab: null, flip: 1, flipDir: -1, flipTurns: 1, flipRot: -FLIP_DEG, rot: 0, spin: 0 }
+            const f2 = bankOf(two.s)
+            return f1 === '+160  x2  KICKFLIP 1-TRICK LINE'
+                && f2 === '+480  x3  KICKFLIP ◆ HEELFLIP 2-TRICK LINE'
+        })())
 }
 
 // ── TEACH THE PLANT (#3941 slice 46) — the attract plants for real ────────
