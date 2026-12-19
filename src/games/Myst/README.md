@@ -952,6 +952,31 @@ pageerrors on every leg. Player-visible only. Bullet 1 is the top gap: filed
    chips), a desktop title click starts it, and an ending click relinks to
    the dock.
 
+Scouted 2026-12-19 by QA lane gpu3090 (PC 3090 1, #8920 item 3 — fresh eyes,
+resumed claim): a visual review, not an action replay — the canonical route
+views and the rocket route (nearRocket → cave → seam → silo → the surface
+ending) shot at 1280×720 and 390×844 against `docs/ART.md` and the 1993
+original; zero pageerrors on both legs. The desktop views all read (dock,
+stairTop flagstones, the cave's four true stars, cliffPath, library,
+chanWheel, the rocket climb with its live age HUD, the relink prompt). One
+player-visible bullet, the top gap, built + shipped in this PR.
+
+1. ~~**On a phone the message bar sat under the thumbs.** MYST is the one
+   title whose bottom-anchored chrome is *text* — the arrival/action message
+   bar (`absolute bottom-0`, bg-black/70) — and the fixed VirtualControls
+   pad (stick + USE) docks over the same band on touch: the first message
+   line was cut mid-word on the dock arrival and the cave note, the two
+   frames a phone player reads most. The 1993 game had no pad, so this was
+   purely our shell colliding with our own copy.~~
+   **CLOSED (QA gpu3090, this PR)** — VirtualControls now publishes the
+   bottom-fixed chrome's top edge as `--vcpad-h` on `:root` while the bar is
+   drawn (pad rect + any fixed sibling in the lower half, so the PAD · STICK
+   chip counts too); the message bar's `bottom` reads `var(--vcpad-h, 0px)`.
+   Unset — and therefore pixel-identical — on desktop and wherever the pad
+   is not drawn (probe: `--vcpad-h` empty, bar bottom = viewport bottom at
+   1280×720); on 390×844 the property measures 122px and both message lines
+   read clear of chip and pad. No rule, view or control change.
+
 ## WATCH key (#1624)
 
 Press **Y** in play (or tap ▶ WATCH): the island plays itself on its own

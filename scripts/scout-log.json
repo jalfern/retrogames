@@ -54,6 +54,11 @@
     "found": 1,
     "note": "scout (SCOUT ARMOR OPTIONAL, slot b): headless probe + desktop/phone play + HUD/sim/art read. Filed POLISH #8552 (game-queue + lane:games, gap: ArmorOptional#0) and shipped the same session: the plates readout — a breastplate pip on the bottom strip beside the helms, full steel while the armor is on, an empty frame blinking the suit's red the moment it is not (law 1: the armor IS the health bar, but it was legible only on the 16 px sprite under shake/flash/mercy-blink). Display-side ink in paintHud; armorcheck imports sim+planner only, every gate and proven march untouched. Ruled out by scouting: healing (law 1), ground candles, parity march-ground (armorcheck §49 pins it), bonus stage (new phase vs 267 gates), damage/fx feedback (fx complete), music (SFX-only by design)."
   },
+  "Myst": {
+    "last": "2026-12-19T09:35:00Z",
+    "found": 1,
+    "note": "scout (QA gpu3090, #8920 item 3 fresh eyes — a visual review, not scout #7's action replay): canonical route + rocket route views shot at 1280x720 and 390x844 against ART.md and the 1993 original; zero pageerrors both legs; desktop views all read (dock, stairTop flagstones, cave's four true stars, cliffPath, library, chanWheel, rocket climb, relink prompt). 1 player-visible bullet — the top gap, built + shipped same session: on phone portrait the bottom message bar (the shell's only bottom TEXT chrome) sat under the fixed pad + chip, first line cut mid-word on dock/cave; VirtualControls now publishes --vcpad-h (pad + fixed lower-half siblings), the bar reads var(--vcpad-h, 0px) — desktop unset, probe pixel-identical; 390x844 measures 122px, both lines clear."
+  },
   "Beezee": {
     "last": "2026-12-18T15:41:00Z",
     "found": 1,
