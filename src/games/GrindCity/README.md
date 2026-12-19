@@ -15761,11 +15761,13 @@ the census re-pins the seam below — quarry 17..20, commons 21..22, terminal
   RUN_V stays 12 — the rail is pure park data, `stateOf`/`hashState` never
   hashed RAILS. The frozen streams ride unchanged — grindcheck's stream laws
   re-verify every read against the live sim with the link composed.
-- **HONEST GAPS.** The bench line's south sentence (shelf-south's tip, the
-  mirror) is the quarry's next — one link, one park, one sentence, this
-  slice's own law. The commons arcades, the east quay rails and the terminal
-  platforms stay later fires (#8890's list, minus the benches' sentence this
-  slice closed).
+- **HONEST GAPS.** ~~The bench line's south sentence (shelf-south's tip, the
+  mirror) is the quarry's next~~ — **CLOSED by #8989** (THE BENCH LINE'S SOUTH
+  SENTENCE — the `quarry-link-south` mirror appended LAST inside PARK3_RAILS,
+  the census re-pinned 29→30, the latch proofs 18→19, the ring total
+  re-measured 3872→3923). The commons arcades, the east quay rails and the
+  terminal platforms stay later fires (#8890's list, minus the benches'
+  sentences — both closed).
 
 ## THE RAIL LINE SPREADS (#8890 — the rails-and-grinding axis: the lot's link rail, lane b)
 

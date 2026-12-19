@@ -490,7 +490,8 @@ export const CHUTE3 = { x0: 138, floor: -4.6, cut: 0.9, hw: 3, fade: 0.7 }
 // did; the stall reads it through lipNear's own reach. #8974 appended the
 // quarry's link rail as the fourth (bare, kind 'rail' — the #8890 lot-link's
 // own vocabulary), so the benches' ledge line answers steel north of the
-// bench.
+// bench, and #8989 appended its south sentence as the fifth — the exact
+// mirror: the bench line's south tip answers steel south of the bench.
 export const PARK3_RAILS = [
     { id: 'shelf-north', ax: 114.7, ay: 1.55, az: 11, bx: 114.7, by: 1.55, bz: 29, kind: 'rail', lip: true },
     { id: 'shelf-south', ax: 114.7, ay: 1.55, az: -29, bx: 114.7, by: 1.55, bz: -11, kind: 'rail', lip: true },
@@ -509,6 +510,23 @@ export const PARK3_RAILS = [
     // byte-identical, and the districts below the seam ride the rail table's
     // own re-pin (#8793 composed the East mid-list the same way).
     { id: 'quarry-link', ax: 114.7, ay: 0.7, az: 32, bx: 114.7, by: 0.7, bz: 37, kind: 'rail' },
+    // The south sentence — #8989 THE BENCH LINE'S SOUTH SENTENCE: the exact
+    // mirror of the north link, one park sentence further south. ONE
+    // collinear rail on the bench line's own axis (x = 114.7, the shelves'
+    // ledge line), house 0.7 over the flat apron south of the bench — the
+    // Math.abs(z) terrace is symmetric, measured: park3Height reads 0.850
+    // across z −29..−11, fades to 0.000 by z −32, flat 0.000 from −32
+    // through −37 (the north reads the identical mirror) — the link seated
+    // z −32..−37 with its foot AT shelf-south's fade end ("not a metre past
+    // the tip"): shelf-south's tip pop (z −29, y 1.55) is near-flat — the
+    // feet cross the link's own level (y 0.7) at z ≈ −32.4, inside the
+    // span — and the 1.5 s window carries the catch: steel left, steel
+    // caught, air between. The link's tip pops the rider onto the quarry's
+    // flat south apron. Appended LAST inside PARK3_RAILS: the quarry's five
+    // keep their relative order, and the districts below the seam ride the
+    // rail table's own re-pin (#8793 composed the East mid-list the same
+    // way).
+    { id: 'quarry-link-south', ax: 114.7, ay: 0.7, az: -32, bx: 114.7, by: 0.7, bz: -37, kind: 'rail' },
 ]
 
 /** The East District's surface height at (x, z). Same laws as parkHeight,
