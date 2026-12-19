@@ -96,6 +96,11 @@ function staticLayer() {
   }
 
   const reg = readFileSync(resolve(ROOT, 'src/config/games.js'), 'utf8')
+  // #9128: a demo is "registered" when its slug is a whole path segment of a
+  // registry entry. The old substring test made `/sandstorm-sortie` trip the
+  // `storm` demo's law check — an unrelated game failed every demo PR.
+  const regPaths = [...reg.matchAll(/path:\s*['"]([^'"]+)['"]/gi)].map(m => m[1].toLowerCase())
+  const registered = d => regPaths.some(p => p.split('/').includes(d.toLowerCase()))
 
   for (const d of DEMOS) {
     const p = resolve(ROOT, `public/demos/${d}.html`)
@@ -115,7 +120,7 @@ function staticLayer() {
       ['solo', 'guided'].includes(c.assist) && (c.note || '').length > 8
     ok(`${d}: config complete (name/accent/issues/span/shipped/assist/note)`, complete, JSON.stringify(c))
     ok(`${d}: does not hardcode house model or machine`, !/Qwen3\.8-|Mac Studio/.test(html))
-    ok(`${d}: not registered in games.js (demos law)`, !new RegExp(`path:\\s*['"][^'"]*${d}`, 'i').test(reg))
+    ok(`${d}: not registered in games.js (demos law)`, !registered(d))
     const ext = html.match(/(src|href)\s*=\s*["']https?:\/\//g) || []
     ok(`${d}: self-contained (no absolute external scripts/links)`, ext.length === 0, ext.join(' '))
   }
