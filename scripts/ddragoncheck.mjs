@@ -37,6 +37,9 @@
 // STAGE_TAG) and all four chapters are pinned pixel-exact by decoding the
 // pill zone against FONT; pill-blind puts the fourth chapter back on the
 // first chapter's tag and the pin must name it.
+// #9084 adds the breath — a surviving gauge hit buys a flicker (hitIFrames),
+// so a surround cannot eat the meter on consecutive ticks; mercy-blind puts
+// the chain back and the pin must name it.
 // --mutant replants them and demands the harm is NAMED (#2142 direction).
 // The browser leg drives real key events through the shell: attract -> seat ->
 // walk/kick -> die -> restart, zero page errors; S4 adds the default blue
@@ -229,6 +232,32 @@ const paintFighter = (state) => ({
         row.filter((q) => q.fill === '#262b3d').length === CFG.gaugeUnits - 3 &&
         rects.some((q) => q.y === H - 9),
         `lit=${row.filter((q) => q.fill === '#c8302f').length} dark=${row.filter((q) => q.fill === '#262b3d').length}`)
+}
+
+{ // #9084 the breath: a surviving gauge hit buys a flicker — the surround
+  // cannot eat the meter on consecutive ticks (the scout's head-on probe)
+    const gs = makeGame(3)
+    gs.billy.inv = 0
+    gs.billy.x = 100; gs.billy.y = 180
+    gs.billy.hp = CFG.gaugeUnits
+    gs.enemies.push(mk('williams', gs.billy.x + 14, gs.billy.y, { state: 'attack', stateT: 1, attackCooldown: 0 }))
+    for (let i = 0; i < 8 && gs.billy.hp === CFG.gaugeUnits; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#9084 the surviving blow costs a flicker — the meter spends a unit and the seat flickers',
+        gs.billy.hp === CFG.gaugeUnits - 1 && gs.billy.inv > 0, `hp=${gs.billy.hp} inv=${gs.billy.inv}`)
+    // the pair's second swing flies past while the flicker holds
+    const e2 = mk('williams', gs.billy.x - 14, gs.billy.y, { state: 'attack', stateT: 1, face: 1, attackCooldown: 0 })
+    gs.enemies.push(e2)
+    const hp1 = gs.billy.hp
+    for (let i = 0; i < 6; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check("#9084 the next frame's swing flies past — one unit per breath, not per frame",
+        gs.billy.hp === hp1, `hp=${gs.billy.hp} inv=${gs.billy.inv}`)
+    // …and the beat ends: the flicker expires and the blow can land again
+    for (let i = 0; i < CFG.hitIFrames + 2; i++) { step(gs, {}); gs.events.length = 0 }
+    e2.state = 'attack'; e2.stateT = 1; e2.attackCooldown = 0
+    e2.x = gs.billy.x - 14; e2.y = gs.billy.y
+    for (let i = 0; i < 10 && gs.billy.hp === hp1; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#9084 the flicker ends and the blow lands again — the breath, not a shield',
+        gs.billy.hp < hp1, `hp=${gs.billy.hp}`)
 }
 
 { // #8994 the cabinet's stage clock: zero costs a life, the street stays
