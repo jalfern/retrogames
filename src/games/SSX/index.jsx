@@ -29,6 +29,12 @@ import { isWatchKey, isTakeoverKey, WATCH_HELP, playWatchStart, playWatchStop, w
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { buildTerrain, buildRails, buildScenery, buildSky, buildSparkles, buildRimJags, attachShelf, makeHeroRider, poseRider, sprayField, makeSprite, makeBoard, THEMES, RIDER_MODELS, SUN, GROOVE, SPARKLE_PULSE, slopeAt, cpuSprayCount, landingSound, carveVoice, retunePose, MUSIC_TRACKS, MUSIC_STEP, START_VISTA, animateDecor, crowdHype, speedStreakK, CLOUD_LAYER, buildClouds, buildCrystals, animateCrystals, CRYSTAL_TIERS } from './art.js'
 
+// #9034 fix #2 — the ceremony's medal faces, code-drawn (house law: no image
+// assets): disc + rim + star per tier, the presentation the cabinet made, worn
+// beside the plinth on the result sheet.
+const MEDAL_FACE = { GOLD: '#fde047', SILVER: '#e2e8f0', BRONZE: '#fdba74' }
+const MEDAL_RIM = { GOLD: '#a16207', SILVER: '#64748b', BRONZE: '#9a3412' }
+
 const TOUCH = typeof window !== 'undefined' &&
     (window.matchMedia?.('(pointer: coarse)')?.matches === true || 'ontouchstart' in window)
 // #844: the harness forces the touch trick-pad on headless Chrome (no coarse
@@ -1049,6 +1055,9 @@ const SSXGame = () => {
                 }
                 setResult({
                     mode: g.mode,
+                    // #9034 fix #2 — the ceremony wears the hero seat's likeness:
+                    // seat 1's rig id is the roster seat the run was ridden on.
+                    riderSeat: g.riders[0]?.id ?? 0,
                     end: g.end, why: g.why, tricks: g.totTricks, crashes: g.totCrashes,
                     place: heatsRow && heatsRow.length ? Math.min(...heatsRow) : p.place,
                     score: p.score, online: net.racing,
@@ -1889,6 +1898,24 @@ const SSXGame = () => {
                     return `DEV lever: ${ids.length} secret venues ride`
                 },
                 relockVenues: () => { venuesRef.current = []; setVenues([]); saveVenues([]); return 'DEV lever: secret venues locked' },
+                // #9034 fix #2: the ceremony lever — the result sheet is a
+                // 90-second showoff away, so the browser leg photographs the
+                // podium without grinding the house (the earn laws stay proven
+                // in ssxcheck). DEV-only: fabricates the sheet's own book shape;
+                // exit rides the sheet's normal any-key path back to attract.
+                resultPreview: () => {
+                    setResult({
+                        mode: 'showoff', end: 'win', why: 'SHOWOFF CLEARED — 39772 pts beats the house 8000',
+                        riderSeat: 1, tricks: 12, crashes: 1, place: 1, score: 39772, online: false,
+                        earned: ['SIG'], earnedVenues: [], venue: null,
+                        rideT: 0, best: null, newBest: false,
+                        standings: null, heats: [], heatTimes: [],
+                        medal: 'BRONZE', xp: 398, career: { medals: { GOLD: 0, SILVER: 0, BRONZE: 1 }, runs: 1, xp: 398 },
+                        twoP: false, tricks2: 0, crashes2: 0, place2: null, end2: null, heats2: [], score2: 0,
+                    })
+                    setMode('over')
+                    return 'DEV lever: ceremony sheet previewed'
+                },
                 // #7846 round-5: the audio beds' live state — wind + carve loop
                 // voices, for proving the bed starts with the run and stops with
                 // pause/finish (render-only, the sim never sees this).
@@ -2298,6 +2325,7 @@ const SSXGame = () => {
             : { cls: twoP ? 'left-1/4 -translate-x-1/2 bottom-24' : 'left-1/2 -translate-x-1/2 bottom-24', style: undefined }
 
     return (
+        <>
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={stageRef} className="absolute inset-0" />
 
@@ -2630,115 +2658,6 @@ const SSXGame = () => {
                 </div>
             )}
 
-            {screen === 'over' && result && (
-                <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-cyan-50 font-mono px-6">
-                    <h2 className={`text-4xl font-black mb-1 ${result.end === 'win' || result.end === 'done' ? 'text-yellow-300' : 'text-red-400'}`}>
-                        {/* #8928: showoff rides the house, not the field — the
-                            sheet speaks score-vs-target, never "champion". */}
-                        {result.mode === 'showoff'
-                            ? (result.end === 'win' ? 'HOUSE BEATEN' : 'TIME UP')
-                            : result.end === 'win' ? 'MOUNTAIN CHAMPION' : result.end === 'time' ? 'TIME UP' : result.end === 'done' ? 'RUN BANKED' : 'THE FIELD TOOK IT'}
-                    </h2>
-                    <p className="text-lg mb-3">{result.why}</p>
-                    {/* #7990: freeride rides alone — a "best finish" place is
-                        the race screen's furniture, not the practice sheet's. */}
-                    <p className="text-sm text-cyan-200/80 mb-4">
-                        tricks banked: {result.tricks} · bails: {result.crashes}
-                        {/* #8928: showoff has no field to place in — the tally
-                            quotes the house target instead of a phantom P#. */}
-                        {result.mode === 'showoff' ? ` · vs house ${CFG.showoffTarget} pts`
-                            : result.mode !== 'freeride' ? ` · best finish P${result.place}`
-                                : result.best ? ` · mountain best ${result.best.score} pts` : ''}
-                        {/* #9023: the ride's own mountain when it was a venue. */}
-                        {result.venue ? ` · ${result.venue}` : ''}
-                    </p>
-                    {/* #9022: couch 2P — the sheet speaks BOTH seats. P2's own
-                        line mirrors the mode's law: the race ranks the seat
-                        (final place + each heat), freeride counts the seat's
-                        book, showoff quotes the seat's score vs the house. */}
-                    {result.twoP && (
-                        <p data-sheet="p2" className="text-sm text-fuchsia-200/90 mb-4">
-                            {result.mode === 'race'
-                                ? `P2: final P${result.place2 || '—'}${(result.heats2 || []).filter(Boolean).length ? ` · heats ${(result.heats2 || []).filter(Boolean).map((pl) => `P${pl}`).join(' · ')}` : ''}`
-                                : result.mode === 'freeride'
-                                    ? `P2: tricks banked ${result.tricks2} · bails ${result.crashes2} · ${result.score2} pts`
-                                    : `P2: ${result.score2} pts vs house ${CFG.showoffTarget}`}
-                        </p>
-                    )}
-                    {/* #7294 scout: the freeride memory moment — the ride the
-                        mountain remembers, named like the earned-rider banner. */}
-                    {result.mode === 'freeride' && result.newBest && result.best && (
-                        <div className="mb-3 bg-black/50 border border-yellow-300/70 rounded px-5 py-2 text-center animate-pulse">
-                            <div className="text-[9px] tracking-[0.3em] text-yellow-200/80">NEW MOUNTAIN BEST</div>
-                            <div className="text-lg font-black text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.best.score} PTS · {fmtTime(result.best.t / 60)}</div>
-                        </div>
-                    )}
-                    {/* #9002 scout: the career's pay — the medal the set earned,
-                        the XP it walked the rank, and the book the mountain
-                        keeps. The original's sheets spoke medal and rank; this
-                        one does too now. */}
-                    {result.career && (result.medal || result.xp > 0) && (
-                        <div className="mb-3 bg-black/50 border border-cyan-300/40 rounded px-5 py-2 text-center">
-                            <div className="text-[9px] tracking-[0.3em] text-cyan-200/70">CAREER — THE MOUNTAIN KEEPS SCORE</div>
-                            <div className="text-lg font-black" style={{ textShadow: '2px 2px 0 #000' }}>
-                                {result.medal && (
-                                    <span className={result.medal === 'GOLD' ? 'text-yellow-300' : result.medal === 'SILVER' ? 'text-cyan-100' : 'text-orange-300'}>
-                                        {result.medal} MEDAL
-                                    </span>
-                                )}
-                                {result.medal && result.xp > 0 && <span className="text-cyan-200/70"> · </span>}
-                                {result.xp > 0 && <span className="text-cyan-100">+{result.xp} XP</span>}
-                                {` · RANK ${rankFor(result.career.xp)}`}
-                            </div>
-                            <div className="text-[10px] text-cyan-200/60 tracking-widest mt-1">
-                                GOLD {result.career.medals.GOLD} · SILVER {result.career.medals.SILVER} · BRONZE {result.career.medals.BRONZE} · {result.career.runs} RUN{result.career.runs === 1 ? '' : 'S'} BANKED
-                            </div>
-                        </div>
-                    )}
-                    {/* #8002 item 4 stage 2 — the earned-rider moment: the
-                        gate opens on the book that earned it, named here. */}
-                    {result.earned && result.earned.length > 0 && (
-                        <div className="mb-3 bg-black/50 border border-yellow-300/70 rounded px-5 py-2 text-center animate-pulse">
-                            <div className="text-[9px] tracking-[0.3em] text-yellow-200/80">NEW RIDER{result.earned.length > 1 ? 'S' : ''} EARNED</div>
-                            <div className="text-lg font-black text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.earned.join(' · ')} {result.earned.length > 1 ? 'JOIN' : 'JOINS'} THE CIRCUIT</div>
-                        </div>
-                    )}
-                    {/* #9023: the secret venue moment — the mountain that just
-                        opened, named like the earned-rider banner (fuchsia, the
-                        select's own accent for the row that earned it). */}
-                    {result.earnedVenues && result.earnedVenues.length > 0 && (
-                        <div className="mb-3 bg-black/50 border border-fuchsia-300/70 rounded px-5 py-2 text-center animate-pulse">
-                            <div className="text-[9px] tracking-[0.3em] text-fuchsia-200/80">SECRET VENUE{result.earnedVenues.length > 1 ? 'S' : ''} OPENED</div>
-                            <div className="text-lg font-black text-fuchsia-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.earnedVenues.join(' · ')}</div>
-                        </div>
-                    )}
-                    {/* #7588: the tournament table — final standings and each
-                        heat's place, so the race ends on where the field landed. */}
-                    {result.standings && (
-                        <div className="mb-4 bg-black/45 border border-cyan-300/30 rounded px-5 py-3 text-left">
-                            <div className="text-[9px] tracking-[0.3em] opacity-70 mb-1 text-center">FINAL STANDINGS</div>
-                            {result.standings.map((row, i) => (
-                                <div key={row.name} className={`flex items-baseline gap-3 text-sm leading-6 ${row.you ? 'text-yellow-300 font-bold' : 'text-cyan-100'}`}>
-                                    <span className="w-6 opacity-60">P{i + 1}</span>
-                                    <span className="w-20" style={{ color: row.you ? undefined : `#${row.color.toString(16).padStart(6, '0')}` }}>{row.name}</span>
-                                    <span className="ml-auto tabular-nums">{row.pts}</span>
-                                </div>
-                            ))}
-                            {result.heats && result.heats.length > 0 && (
-                                <div className="mt-1 pt-1 border-t border-cyan-300/20 text-[10px] tracking-widest opacity-70 text-center">
-                                    EACH HEAT {result.heats.map((pl) => `P${pl}`).join(' · ')}
-                                </div>
-                            )}
-                            {result.heatTimes && result.heatTimes.some((t) => t != null) && (
-                                <div className="text-[10px] tracking-widest opacity-70 text-center">
-                                    HEAT TIMES {result.heatTimes.map((t) => (t == null ? '—' : fmtTime(t / 60))).join(' · ')}
-                                </div>
-                            )}
-                        </div>
-                    )}
-                    <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
-                </div>
-            )}
 
             {/* #1039 shared waiting room — same code/QR/seat/hint layout in every game. */}
             {screen === 'attract' && netUi && netUi.role && (
@@ -2892,6 +2811,163 @@ const SSXGame = () => {
             )}
             <VirtualControls visible={play && !paused && TOUCH_PAD} secondAction={{ label: 'BST', code: 'ShiftLeft' }} />
         </div>
+
+        {screen === 'over' && result && (
+            <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 text-cyan-50 font-mono backdrop-blur-[3px]">
+                {/* #9034 fix #2 — the sheet is a ceremony now, and a ceremony
+                    must fit — min-h-full centers when it fits and scrolls on
+                    a short phone instead of clipping the headline away. */}
+                {/* The sheet lives OUTSIDE the route root on purpose: the root
+                    is `fixed`, and a fixed element is a stacking context, so
+                    everything inside it paints under the shell's fixed
+                    JALFERN.COM footer (later in the DOM) at any inner z — the
+                    phone shot caught the footer landing on the career panel.
+                    As a sibling of the root it competes in the shell's own
+                    context, where z-50 (PauseOverlay's modal law) beats the
+                    footer's z-auto. */}
+                <div className="min-h-full flex flex-col items-center justify-center px-6 py-4">
+                    <h2 className={`text-4xl font-black mb-1 ${result.end === 'win' || result.end === 'done' ? 'text-yellow-300' : 'text-red-400'}`}>
+                        {/* #8928: showoff rides the house, not the field — the
+                            sheet speaks score-vs-target, never "champion". */}
+                        {result.mode === 'showoff'
+                            ? (result.end === 'win' ? 'HOUSE BEATEN' : 'TIME UP')
+                            : result.end === 'win' ? 'MOUNTAIN CHAMPION' : result.end === 'time' ? 'TIME UP' : result.end === 'done' ? 'RUN BANKED' : 'THE FIELD TOOK IT'}
+                    </h2>
+                    <p className="text-lg mb-3">{result.why}</p>
+                    {/* #7990: freeride rides alone — a "best finish" place is
+                        the race screen's furniture, not the practice sheet's. */}
+                    <p className="text-sm text-cyan-200/80 mb-4">
+                        tricks banked: {result.tricks} · bails: {result.crashes}
+                        {/* #8928: showoff has no field to place in — the tally
+                            quotes the house target instead of a phantom P#. */}
+                        {result.mode === 'showoff' ? ` · vs house ${CFG.showoffTarget} pts`
+                            : result.mode !== 'freeride' ? ` · best finish P${result.place}`
+                                : result.best ? ` · mountain best ${result.best.score} pts` : ''}
+                        {/* #9023: the ride's own mountain when it was a venue. */}
+                        {result.venue ? ` · ${result.venue}` : ''}
+                    </p>
+                    {/* #9022: couch 2P — the sheet speaks BOTH seats. P2's own
+                        line mirrors the mode's law: the race ranks the seat
+                        (final place + each heat), freeride counts the seat's
+                        book, showoff quotes the seat's score vs the house. */}
+                    {result.twoP && (
+                        <p data-sheet="p2" className="text-sm text-fuchsia-200/90 mb-4">
+                            {result.mode === 'race'
+                                ? `P2: final P${result.place2 || '—'}${(result.heats2 || []).filter(Boolean).length ? ` · heats ${(result.heats2 || []).filter(Boolean).map((pl) => `P${pl}`).join(' · ')}` : ''}`
+                                : result.mode === 'freeride'
+                                    ? `P2: tricks banked ${result.tricks2} · bails ${result.crashes2} · ${result.score2} pts`
+                                    : `P2: ${result.score2} pts vs house ${CFG.showoffTarget}`}
+                        </p>
+                    )}
+                    {/* #9034 fix #2 — the ceremony. The original's result moment
+                        was a podium presentation: the rider on the plinth, the
+                        medal shown, the name read out. Ours was a text block
+                        floating over a bare valley, and the earned card landed
+                        on the rider's head. The stage is drawn in the select's
+                        own glass language and wears fix #1's bust, so the
+                        ceremony names the seat it crowned; the medal stands
+                        beside the plinth the way the cabinet presented it, and
+                        the dimmed+blurred valley behind is backdrop, not stage. */}
+                    <div data-ceremony="1" className="mb-4 flex items-end justify-center gap-5">
+                        {result.medal && (
+                            <div className="flex flex-col items-center" title={`${result.medal} medal`}>
+                                <svg width="36" height="36" viewBox="0 0 36 36" aria-label={`${result.medal} medal`}>
+                                    <circle cx="18" cy="18" r="15" fill={MEDAL_FACE[result.medal]} stroke={MEDAL_RIM[result.medal]} strokeWidth="2.5" />
+                                    <circle cx="18" cy="18" r="9.5" fill="none" stroke={MEDAL_RIM[result.medal]} strokeWidth="1.5" opacity="0.8" />
+                                    <path d="M18 11.5 L19.71 15.65 L24.18 15.99 L20.76 18.9 L21.82 23.26 L18 20.9 L14.18 23.26 L15.24 18.9 L11.82 15.99 L16.29 15.65 Z" fill={MEDAL_RIM[result.medal]} opacity="0.9" />
+                                    <path d="M9.5 9.5 A12 12 0 0 1 16 6.6" stroke="#fff" strokeWidth="2" fill="none" opacity="0.45" strokeLinecap="round" />
+                                </svg>
+                                <div className="w-1.5 h-3 bg-cyan-200/25" />
+                                <div className="w-7 h-1.5 rounded-sm bg-cyan-200/30" />
+                            </div>
+                        )}
+                        <div className="flex flex-col items-center">
+                            <RiderPortrait seat={result.riderSeat ?? 0} color={RIDER_COLORS[result.riderSeat ?? 0]} height={64} />
+                            {/* the plinth: top face the rider stands on, then
+                                the front face reading the name + the mode */}
+                            <div className="-mt-1 h-1.5 w-28 rounded-sm bg-cyan-200/70 shadow-[0_0_14px_rgba(103,232,249,0.4)]" />
+                            <div className="w-32 border-x border-b border-cyan-300/40 bg-black/70 px-2 py-1 text-center" style={{ clipPath: 'polygon(4% 0, 96% 0, 100% 100%, 0 100%)' }}>
+                                <div className="text-sm font-black tracking-widest text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{ROSTER[result.riderSeat ?? 0]?.name}</div>
+                                <div className="text-[8px] tracking-[0.25em] text-cyan-200/70">{result.twoP ? 'P1 · ' : ''}{result.mode === 'showoff' ? 'SHOWOFF' : result.mode === 'freeride' ? 'FREERIDE' : 'TOURNAMENT'}</div>
+                            </div>
+                        </div>
+                    </div>
+                    {/* #7294 scout: the freeride memory moment — the ride the
+                        mountain remembers, named like the earned-rider banner. */}
+                    {result.mode === 'freeride' && result.newBest && result.best && (
+                        <div className="mb-3 bg-black/50 border border-yellow-300/70 rounded px-5 py-2 text-center animate-pulse">
+                            <div className="text-[9px] tracking-[0.3em] text-yellow-200/80">NEW MOUNTAIN BEST</div>
+                            <div className="text-lg font-black text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.best.score} PTS · {fmtTime(result.best.t / 60)}</div>
+                        </div>
+                    )}
+                    {/* #9002 scout: the career's pay — the medal the set earned,
+                        the XP it walked the rank, and the book the mountain
+                        keeps. The original's sheets spoke medal and rank; this
+                        one does too now. */}
+                    {result.career && (result.medal || result.xp > 0) && (
+                        <div className="mb-3 bg-black/50 border border-cyan-300/40 rounded px-5 py-2 text-center">
+                            <div className="text-[9px] tracking-[0.3em] text-cyan-200/70">CAREER — THE MOUNTAIN KEEPS SCORE</div>
+                            <div className="text-lg font-black" style={{ textShadow: '2px 2px 0 #000' }}>
+                                {result.medal && (
+                                    <span className={result.medal === 'GOLD' ? 'text-yellow-300' : result.medal === 'SILVER' ? 'text-cyan-100' : 'text-orange-300'}>
+                                        {result.medal} MEDAL
+                                    </span>
+                                )}
+                                {result.medal && result.xp > 0 && <span className="text-cyan-200/70"> · </span>}
+                                {result.xp > 0 && <span className="text-cyan-100">+{result.xp} XP</span>}
+                                {` · RANK ${rankFor(result.career.xp)}`}
+                            </div>
+                            <div className="text-[10px] text-cyan-200/60 tracking-widest mt-1">
+                                GOLD {result.career.medals.GOLD} · SILVER {result.career.medals.SILVER} · BRONZE {result.career.medals.BRONZE} · {result.career.runs} RUN{result.career.runs === 1 ? '' : 'S'} BANKED
+                            </div>
+                        </div>
+                    )}
+                    {/* #8002 item 4 stage 2 — the earned-rider moment: the
+                        gate opens on the book that earned it, named here. */}
+                    {result.earned && result.earned.length > 0 && (
+                        <div className="mb-3 bg-black/50 border border-yellow-300/70 rounded px-5 py-2 text-center animate-pulse">
+                            <div className="text-[9px] tracking-[0.3em] text-yellow-200/80">NEW RIDER{result.earned.length > 1 ? 'S' : ''} EARNED</div>
+                            <div className="text-lg font-black text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.earned.join(' · ')} {result.earned.length > 1 ? 'JOIN' : 'JOINS'} THE CIRCUIT</div>
+                        </div>
+                    )}
+                    {/* #9023: the secret venue moment — the mountain that just
+                        opened, named like the earned-rider banner (fuchsia, the
+                        select's own accent for the row that earned it). */}
+                    {result.earnedVenues && result.earnedVenues.length > 0 && (
+                        <div className="mb-3 bg-black/50 border border-fuchsia-300/70 rounded px-5 py-2 text-center animate-pulse">
+                            <div className="text-[9px] tracking-[0.3em] text-fuchsia-200/80">SECRET VENUE{result.earnedVenues.length > 1 ? 'S' : ''} OPENED</div>
+                            <div className="text-lg font-black text-fuchsia-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.earnedVenues.join(' · ')}</div>
+                        </div>
+                    )}
+                    {/* #7588: the tournament table — final standings and each
+                        heat's place, so the race ends on where the field landed. */}
+                    {result.standings && (
+                        <div className="mb-4 bg-black/45 border border-cyan-300/30 rounded px-5 py-3 text-left">
+                            <div className="text-[9px] tracking-[0.3em] opacity-70 mb-1 text-center">FINAL STANDINGS</div>
+                            {result.standings.map((row, i) => (
+                                <div key={row.name} className={`flex items-baseline gap-3 text-sm leading-6 ${row.you ? 'text-yellow-300 font-bold' : 'text-cyan-100'}`}>
+                                    <span className="w-6 opacity-60">P{i + 1}</span>
+                                    <span className="w-20" style={{ color: row.you ? undefined : `#${row.color.toString(16).padStart(6, '0')}` }}>{row.name}</span>
+                                    <span className="ml-auto tabular-nums">{row.pts}</span>
+                                </div>
+                            ))}
+                            {result.heats && result.heats.length > 0 && (
+                                <div className="mt-1 pt-1 border-t border-cyan-300/20 text-[10px] tracking-widest opacity-70 text-center">
+                                    EACH HEAT {result.heats.map((pl) => `P${pl}`).join(' · ')}
+                                </div>
+                            )}
+                            {result.heatTimes && result.heatTimes.some((t) => t != null) && (
+                                <div className="text-[10px] tracking-widest opacity-70 text-center">
+                                    HEAT TIMES {result.heatTimes.map((t) => (t == null ? '—' : fmtTime(t / 60))).join(' · ')}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
+                </div>
+            </div>
+        )}
+        </>
     )
 }
 
