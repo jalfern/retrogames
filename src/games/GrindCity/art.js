@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, FAR_MASS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -1668,6 +1668,57 @@ function makeHazeTexture() {
     return tex
 }
 
+// ── #8729 inc 7 — THE HORIZON BAND: silhouette paint + aerial-perspective tint ──
+// One canvas wraps the band cylinder seated inside the dome: 84 hashed profiles
+// from ambience's HORIZON_BAND, painted far-rung-first so the near rungs overlap
+// them (painter's order = aerial perspective). The tint reads the LIVE sky
+// ladder — SKY_GRAD, already mutated by the grade when this repaints: the
+// horizon stop is the air the silhouettes dissolve into, the mid stop halved is
+// the shadow mass they hold. No gradient loop here: the dome's pinned loops
+// stay at two (#7817 slice 4's law), so the tones read stops by index only.
+const HORIZON_PX = { w: 1024, h: 128 }
+const HORIZON_R = 250
+const HORIZON_H = 46
+
+function horizonTones() {
+    const px = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)]
+    const hz = px(SKY_GRAD[SKY_GRAD.length - 1][1])
+    const mid = px(SKY_GRAD[1] ? SKY_GRAD[1][1] : SKY_GRAD[SKY_GRAD.length - 1][1])
+    const dk = mid.map((v) => v * 0.5)
+    const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t))
+    return [mix(hz, dk, 0.45), mix(hz, dk, 0.68), mix(hz, dk, 0.88)]
+}
+
+function paintHorizon(cv) {
+    const g = cv.getContext('2d')
+    const { w: W, h: H } = HORIZON_PX
+    g.clearRect(0, 0, W, H)
+    const tones = horizonTones()
+    const circ = 2 * Math.PI * HORIZON_R
+    for (let step = 0; step < HORIZON_STEPS; step++) {
+        const [r, gg, b] = tones[step]
+        g.fillStyle = `rgb(${r},${gg},${b})`
+        for (const s of HORIZON_BAND) {
+            if (s.step !== step) continue
+            const x = (s.a / (Math.PI * 2)) * W
+            const wp = Math.max(2, (s.w / circ) * W)
+            const hp = (s.h / HORIZON_H) * H
+            const top = H - hp
+            // the seam wrap: a profile straddling u=0 draws on both ends so the
+            // ring never shows a missing tower
+            for (const dx of [-W, 0, W]) {
+                if (x + dx + wp / 2 < 0 || x + dx - wp / 2 > W) continue
+                g.fillRect(x + dx - wp / 2, top, wp, hp)
+                // the crown's step-back: a narrower box on the roof
+                const cw = wp * (0.45 + s.setback * 0.3)
+                const ch = hp * (0.16 + s.setback * 0.22)
+                g.fillRect(x + dx - cw / 2, top - ch, cw, ch)
+                if (s.mast) g.fillRect(x + dx - 1, top - ch - 7, 2, 7)
+            }
+        }
+    }
+}
+
 function makeGlowTexture() {
     const S = 128
     const cv = document.createElement('canvas')
@@ -1795,10 +1846,26 @@ export function buildSky(scene) {
     haze.position.y = 11
     haze.renderOrder = 2
     scene.add(haze)
+    // #8729 inc 7 — the horizon band: the city's far silhouette seated inside
+    // the dome and past every fog plane (the plaza's fog ends at 200, the band
+    // lives at 250), so the horizon reads as a city that continues in every
+    // direction — the layer the fog cannot erase and the grade repaints.
+    const hcv = document.createElement('canvas')
+    hcv.width = HORIZON_PX.w
+    hcv.height = HORIZON_PX.h
+    paintHorizon(hcv)
+    const htex = new THREE.CanvasTexture(hcv)
+    htex.colorSpace = THREE.SRGBColorSpace
+    const horizon = new THREE.Mesh(
+        new THREE.CylinderGeometry(HORIZON_R, HORIZON_R, HORIZON_H, 72, 1, true),
+        new THREE.MeshBasicMaterial({ map: htex, transparent: true, fog: false, depthWrite: false, side: THREE.DoubleSide })
+    )
+    horizon.position.y = HORIZON_H / 2 - 4   // base −4 (the floor hides it), crest 42
+    scene.add(horizon)
     // #7817 slice 4 — hold the parts: the grade layer repaints THIS dome's
     // canvas and re-tints the disc + glow when the park identity changes.
     // One sky, one source of truth — the grade never builds a second sky.
-    SKY_PARTS = { dome, sun, glow, cv, tex }
+    SKY_PARTS = { dome, sun, glow, cv, tex, horizon: { mesh: horizon, cv: hcv, tex: htex } }
     return dome
 }
 
@@ -1869,6 +1936,13 @@ export function applyLookGrade(scene, renderer, key, lights = {}) {
         SKY_PARTS.tex.needsUpdate = true
         SKY_PARTS.sun.material.color.set(look ? look.sunSkyCol : SUN_SKY_COL)
         SKY_PARTS.glow.material.color.setHex(look ? look.glowTint : 0xffffff)
+        // #8729 inc 7 — the horizon band repaints from the SAME mutated ladder:
+        // its three aerial-perspective rungs key off the new sky's horizon and
+        // mid stops, so every park's horizon wears that park's air.
+        if (SKY_PARTS.horizon) {
+            paintHorizon(SKY_PARTS.horizon.cv)
+            SKY_PARTS.horizon.tex.needsUpdate = true
+        }
     }
     // fog + lights
     const fog = look ? look.fog : LOOK_BASELINE.fog

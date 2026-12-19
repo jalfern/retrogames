@@ -436,6 +436,33 @@ export const FAR_MASS = Array.from({ length: 44 }, (_, i) => {
     }
 })
 
+// ── #8729 inc 7 — THE HORIZON LAYER: the city that keeps going, unfogged ────
+// The plaza's fog ends at 200 and FAR_MASS's boxes (r 185–251) sit past that
+// far plane: at chase distance they render as pure fog colour, so the horizon
+// read as a blank wash in every direction the wind did not blow from. The far
+// 3D rings keep their near job (the parks whose fog reaches that far), but the
+// horizon itself needs a layer the fog cannot erase: a silhouette band seated
+// inside the dome, tinted by aerial perspective from the SAME sky ladder the
+// dome draws — the far rung nearly the sky's own horizon colour, the near rung
+// holding its own dark. Tall towers sit on the near rung (the downtown core
+// reads dark against the light far band), masts crown a fifth of them, and a
+// setback fraction steps each crown. Pure data: one hash, zero randomness,
+// Node-safe like the rest of this file; the renderer paints the profile and
+// the grade layer repaints the tint — one sky, one source of truth.
+export const HORIZON_STEPS = 3          // aerial-perspective rungs, far → near
+export const HORIZON_BAND = Array.from({ length: 84 }, (_, i) => {
+    const a = (i / 84) * Math.PI * 2 + (fr(i, 191) - 0.5) * 0.05
+    const h = 4 + Math.pow(fr(i, 193), 1.6) * 38
+    return {
+        a,
+        w: 5 + fr(i, 195) * 14,         // metres of arc at the band's radius
+        h,
+        step: h > 20 ? 2 : h > 10 ? 1 : 0,   // the tall core on the near rung
+        mast: h > 20 && fr(i, 197) < 0.3,    // masts crown the tall fifth
+        setback: fr(i, 199),                 // 0..1 — the crown's step-back
+    }
+})
+
 // ── #8729 inc 3 — traffic beyond the ring road ──────────────────────────────
 // The ring road's six cars own the plaza's edge; the baked grid past it was
 // paint with no motion in it, so from any ledge the streets outside the park
