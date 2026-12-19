@@ -6,7 +6,7 @@ import { setStick, clearStick } from '../utils/padState'
 import { methodOf, press, release, setStickVec, clearHeld } from '../utils/onePad'
 import { actionCodeAt } from './actionHit'
 import { vpadSize } from './vpadSize'
-import { padFitScale, padRowScale, VPAD_FULL_HEIGHT_BUDGET, VPAD_STACK_HEIGHT_BUDGET, chipDocked } from './padFit'
+import { padFitScale, padRowScale, VPAD_FULL_HEIGHT_BUDGET, VPAD_STACK_HEIGHT_BUDGET, chipHome as chipHomeOf, CHIP_SIDE_TOP_MIN_PX } from './padFit'
 import { currentPadType, typesFor, setPadType, setChipDocked, PAD_TYPE_LABELS, tiltVec, tiltDeadZoned, tiltDirs } from './padTypes'
 import { GLASS, chipCls as skinChip, KNOB, STICK_RING, stickRingCls, stickKnobCls, IDLE_GHOST_MS, verbOf } from './padSkin'
 import { getPadVerbs, PADVERBS_EVENT, verbFor } from './padVerbs'
@@ -147,20 +147,37 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const padRef = useRef(null)
     const fitRef = useRef(1)
     const [barH, setBarH] = useState(0) // #4323 — type-chip anchor (see measureFit)
+    // #8880 — the stage the chip must dodge: the game canvas's measured rect,
+    // the safe-area insets at each side (a landscape notch eats one), and the
+    // pad bar's top edge. Measured inside measureFit on every viewport move;
+    // null until the first measurement (the law then keeps the #7019 dock).
+    const [stage, setStage] = useState(null)
     // #7019 — where the type chip rides. Above the bar while that anchor
     // keeps it in the bottom band; docked in the top chrome band once a tall
-    // bar (landscape full pad) would lift it over the playfield's centre text.
-    // The law is pure in padFit (chipDocked) so padtypecheck pins it directly.
-    const chipDock = chipDocked(barH, vp.h)
+    // bar (landscape full pad) would lift it over the playfield's centre text
+    // — and #8880: only where that band IS chrome. A full-height canvas
+    // (the landscape phone) puts the playfield under the top band, and the
+    // chip rides the side letterbox instead. The law is pure in padFit
+    // (chipHome) so padtypecheck pins it directly.
+    const chipHome = chipHomeOf(barH, vp.h, vp.w, stage ? stage.canvas : null, stage ? stage.barTop : 0, stage ? stage.sal : 0, stage ? stage.sar : 0)
+    const chipSide = chipHome === 'left' || chipHome === 'right'
+    // The side letterbox's free band runs from under the corner pills (ARCADE
+    // + FeedbackButton, left; PAUSE + mute, right) to just above the bar; the
+    // chip centres in it.
+    const chipSideY = chipSide && stage
+        ? Math.max(CHIP_SIDE_TOP_MIN_PX, Math.round((CHIP_SIDE_TOP_MIN_PX + stage.barTop - 10) / 2) - 11)
+        : 0
     // #7040 — publish where the chip rides: the shell footer (App.jsx Layout)
     // yields the top chrome band while the docked chip competes with it on
     // padBand phones. Only a drawn chip competes — the chip exists when the
-    // game offers a real type choice. Unmount frees the band for the next
-    // route (the store keeps the last state; the footer must not stay faded).
+    // game offers a real type choice. #8880: only the 'top' home competes for
+    // that band — a side-letterbox or above-bar chip never touches it, so the
+    // footer keeps it. Unmount frees the band for the next route (the store
+    // keeps the last state; the footer must not stay faded).
     const chipShown = typesFor(pad).length > 1
     useEffect(() => {
-        setChipDocked(chipDock && chipShown)
-    }, [chipDock, chipShown])
+        setChipDocked(chipHome === 'top' && chipShown)
+    }, [chipHome, chipShown])
     useEffect(() => () => setChipDocked(false), [])
     const measureFit = useCallback(() => {
         const el = padRef.current
@@ -197,6 +214,38 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         // layout height to sit right. Layout height ignores child transforms,
         // so this is stable across fit-scaling.
         setBarH(rect.height)
+        // #8880 — the stage scan for the chip-home law: the game canvas (the
+        // first light-DOM canvas — the same pick dosCanvas falls back to),
+        // the bar's top edge, and the safe-area insets at each side (a
+        // landscape notch eats one; the law docks the chip on the roomier
+        // side). All three move together on a rotation. The functional-setter
+        // guard keeps this every-commit measurement from re-rendering when
+        // nothing moved (measureFit runs on every commit).
+        const barTop = Math.round(rect.top)
+        const cv = document.querySelector('canvas')
+        const cvr = cv ? cv.getBoundingClientRect() : null
+        // The insets come from env() through a throwaway probe: --sal/--sar on
+        // :root hold the raw env() token (unregistered custom properties never
+        // compute), so the only honest read is to lay one out and measure it.
+        const readInset = (side) => {
+            const el = document.createElement('div')
+            el.style.cssText = `position:fixed;top:0;left:0;height:0;visibility:hidden;pointer-events:none;width:env(safe-area-inset-${side}, 0px)`
+            document.body.appendChild(el)
+            const w = el.offsetWidth
+            el.remove()
+            return w
+        }
+        const sal = readInset('left')
+        const sar = readInset('right')
+        setStage((prev) => {
+            const canvas = cvr ? { x: Math.round(cvr.x), y: Math.round(cvr.y), w: Math.round(cvr.width), h: Math.round(cvr.height) } : null
+            const same = prev
+                && prev.barTop === barTop && prev.sal === sal && prev.sar === sar
+                && (prev.canvas === null) === (canvas === null)
+                && (!canvas || (prev.canvas.x === canvas.x && prev.canvas.y === canvas.y
+                    && prev.canvas.w === canvas.w && prev.canvas.h === canvas.h))
+            return same ? prev : { canvas, barTop, sal, sar }
+        })
         // #8775 — the row wrapper has TWO regimes, and the pivot differs:
         //  OVERFLOW (min-w-max engaged, box wider than the bar): the wrapper is
         //    ONE scaling block from bottom left, the #7778 stack law — its box
@@ -1579,10 +1628,14 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                 and never scales with the clusters. #7019 — it rode above the
                 bar unconditionally, and on a short landscape viewport a tall
                 bar (the #3986 full-pad budget) lifted it into the middle of the
-                playfield, over the countdown. The chipDocked law (padFit) now
+                playfield, over the countdown. The chipHome law (padFit) now
                 picks its home: above the bar while that keeps it in the bottom
                 band, docked in the top chrome band (the ARCADE/PAUSE row) when
-                it would not — the centre of the picture belongs to the game. */}
+                it would not — the centre of the picture belongs to the game.
+                #8880 — the top band is only chrome where the canvas is
+                letterboxed; on a full-height canvas (the landscape phone) the
+                chip rides the side letterbox in its compact form instead, so a
+                control never parks on the game's HUD. */}
             {typesFor(pad).length > 1 && (
                 <button
                     data-vc="typecycle"
@@ -1593,11 +1646,23 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                         setPadType(pad, next)
                     }}
                     className="fixed left-1/2 -translate-x-1/2 z-50 pointer-events-auto rounded-full px-3 py-1 font-mono text-[9px] tracking-[0.3em] text-white/50 ring-1 ring-white/20 bg-white/5 backdrop-blur-md active:bg-white/20 select-none"
-                    style={chipDock
+                    style={chipHome === 'top'
                         ? { top: 'calc(0.75rem + env(safe-area-inset-top))' }
-                        : { bottom: `calc(0.5rem + env(safe-area-inset-bottom) + ${barH + 2}px)` }}
+                        : chipSide
+                            ? {
+                                top: chipSideY,
+                                ...(chipHome === 'left'
+                                    ? { left: 'calc(env(safe-area-inset-left, 0px) + 0.75rem)' }
+                                    : { left: 'auto', right: 'calc(env(safe-area-inset-right, 0px) + 0.75rem)' }),
+                                // Tailwind v4's -translate-x-1/2 rides the native
+                                // `translate` property — none of `transform` cancels
+                                // it; the side home must clear both explicitly.
+                                translate: 'none',
+                                transform: 'none',
+                            }
+                            : { bottom: `calc(0.5rem + env(safe-area-inset-bottom) + ${barH + 2}px)` }}
                 >
-                    PAD · {PAD_TYPE_LABELS[ptype] || ptype} ▸
+                    {chipSide ? `${PAD_TYPE_LABELS[ptype] || ptype} ▸` : `PAD · ${PAD_TYPE_LABELS[ptype] || ptype} ▸`}
                 </button>
             )}
         </>
