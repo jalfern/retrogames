@@ -31,10 +31,14 @@ const STONE_L = '#989078'
 const STONE_M = '#706858'
 const STONE_D = '#484038'
 const STONE_O = '#302820'
-const BRICK_L = '#985028'
-const BRICK_M = '#783818'
-const BRICK_V = '#683010'
-const BRICK_D = '#502008'
+// #8839 item 5 art pass: the masonry ramp moved from red-orange to
+// brown-tan — the NES overworld wall reads as sunlit tan brick with dark
+// seams, not a rust-red house wall.
+const BRICK_L = '#b8905c'
+const BRICK_M = '#906838'
+const BRICK_V = '#705020'
+const BRICK_D = '#483010'
+const CAVE_D = '#0c0804'
 
 // #7956 art pass: one terrain language. A stone reads as a rounded boulder —
 // outline ring, light top-left facet, dark bottom-right shade, 1px corner
@@ -80,6 +84,30 @@ function drawBrick(ctx, x, y, c, r) {
     ctx.fillRect(x + 11, y + 8, 1, 7)
 }
 
+// #8839 item 5 art pass: the cave mouth is a dark arch carved into the same
+// masonry as the rock mass it sits in — the old grey slab with two black
+// humps read as a garage door. Two adjacent C tiles share one wide arch;
+// the stepped rows keep the 1px-curve idiom instead of a vector arc.
+function drawCave(ctx, x, y, c, r, scr) {
+    drawBrick(ctx, x, y, c, r)
+    const leftC = c > 0 && scr.rows[r][c - 1] === 'C'
+    const rightC = c < COLS - 1 && scr.rows[r][c + 1] === 'C'
+    const wide = leftC !== rightC // one half of a two-tile arch
+    const cx = wide ? (rightC ? x + TILE : x) : x + 8
+    const hw = (dy) => {
+        if (wide) return dy < 4 ? 0 : dy === 4 ? 5 : dy === 5 ? 7 : dy === 6 ? 9 : dy === 7 ? 10 : 11
+        return dy < 5 ? 0 : dy === 5 ? 3 : dy === 6 ? 4 : 5
+    }
+    ctx.fillStyle = CAVE_D
+    for (let dy = 0; dy < TILE; dy++) {
+        const h = hw(dy)
+        if (!h) continue
+        const lo = Math.max(cx - h, x)
+        const hi = Math.min(cx + h - 1, x + TILE - 1)
+        ctx.fillRect(lo, y + dy, hi - lo + 1, 1)
+    }
+}
+
 function tileColor(ch, kind, t, c, r) {
     if (ch === 'W') return `hsl(215,85%,${38 + 8 * Math.sin((t + c * 4 + r * 2) * 0.06)}%)`
     return null
@@ -87,11 +115,11 @@ function tileColor(ch, kind, t, c, r) {
 
 const NES = {
     '#': ['#585858', '#282828'], R: ['#783818', '#502008'], x: ['#6868a0', '#383868'],
-    g: ['#a8a8a8', '#707070'], C: ['#404040', '#000000'], D: ['#783818', '#000000'],
+    g: ['#a8a8a8', '#707070'], D: ['#783818', '#000000'],
     S: ['#783818', '#a04040'], T: ['#887050', '#584028'],
 }
 
-function drawTile(ctx, ch, x, y, kind, t, c, r) {
+function drawTile(ctx, ch, x, y, kind, t, c, r, scr) {
     const over = kind === 'over'
     const bg = over ? GRASS : (kind === 'shop' ? '#382008' : DK_BG)
     ctx.fillStyle = bg
@@ -110,6 +138,7 @@ function drawTile(ctx, ch, x, y, kind, t, c, r) {
         ctx.fillStyle = GRASS_L
         ctx.fillRect(x + 8, y + 8, 1, 1)
     }
+    if (ch === 'C') drawCave(ctx, x, y, c, r, scr) // #8839 item 5 art pass
     const w = NES[ch]
     if (w) {
         if (ch === '#') drawStone(ctx, x, y, c, r, bg)
@@ -119,7 +148,6 @@ function drawTile(ctx, ch, x, y, kind, t, c, r) {
             ctx.fillStyle = w[1]
             if (ch === 'x') { ctx.fillRect(x, y + 12, TILE, 4); ctx.fillRect(x + 11, y, 5, 12) }
             if (ch === 'g') { ctx.fillRect(x + 3, y + 2, 10, 12); ctx.fillStyle = '#38200a'; ctx.fillRect(x + 6, y + 6, 4, 6) }
-            if (ch === 'C') { ctx.beginPath(); ctx.arc(x + 8, y + 16, 9, Math.PI, 0); ctx.fill() }
             if (ch === 'D') { ctx.fillStyle = '#000'; ctx.fillRect(x + 2, y + 3, 12, 13); ctx.fillStyle = '#f8d878'; ctx.fillRect(x + 7, y + 9, 2, 2) }
             if (ch === 'S') { ctx.fillStyle = '#000'; ctx.fillRect(x + 2, y + 4, 12, 12) }
             if (ch === 'T') { ctx.fillStyle = '#301808'; ctx.fillRect(x + 6, y + 1, 3, 14); ctx.fillRect(x + 3, y + 7, 3, 3) }
@@ -594,7 +622,7 @@ export default function Zelda() {
             const scr = screenOf(g.scr)
             c.save(); c.translate(0, HUD) // #3132: scene renders under the top HUD band
             for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
-                drawTile(c, scr.rows[r][cc], cc * TILE, r * TILE, scr.kind, t, cc, r)
+                drawTile(c, scr.rows[r][cc], cc * TILE, r * TILE, scr.kind, t, cc, r, scr)
             }
             if (scr.blocksState !== false) { for (const b of g.blocks) { c.fillStyle = '#885030'; c.fillRect(b.c * TILE + 1, b.r * TILE + 1, 14, 14); c.fillStyle = '#583018'; c.fillRect(b.c * TILE + 4, b.r * TILE + 4, 8, 8) } }
             for (const p of g.pots) if (!p.smashed) { c.fillStyle = '#c86818'; c.fillRect(p.c * TILE + 3, p.r * TILE + 2, 10, 13); c.fillStyle = '#783808'; c.fillRect(p.c * TILE + 5, p.r * TILE + 4, 6, 3) }
