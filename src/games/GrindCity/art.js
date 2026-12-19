@@ -3156,8 +3156,9 @@ function makeBrickFacade(lit = false) {
             g.fillRect(7 + c * 18, 7 + r * 15, 12, 11)
             // #8729 inc 6 — the lit bake warms the burn in three shades so a
             // grid of windows is not one flat yellow: hash picks the shade.
+            // The noon bake keeps its single shade, byte-identical.
             const shade = (r * 3 + c * 7) % 3
-            g.fillStyle = on ? ['#ffd98a', '#ffc46a', '#ffe3a8'][shade] : (lit ? '#241d1a' : '#2c2320')
+            g.fillStyle = on ? (lit ? ['#ffd98a', '#ffc46a', '#ffe3a8'][shade] : '#ffd98a') : (lit ? '#241d1a' : '#2c2320')
             g.fillRect(8 + c * 18, 8 + r * 15, 10, 9)
             g.fillStyle = 'rgba(214,190,160,0.8)'
             g.fillRect(7 + c * 18, 17 + r * 15, 12, 2)
@@ -3235,7 +3236,9 @@ function makeConcreteFacade(lit = false) {
                 : (r * 7 + c * 13 + ((r * c) % 5)) % 3 === 0          // noon: a third
             // #8359 — recess shadow frame so the punch reads cut-in.
             g.fillStyle = 'rgba(52,50,46,0.5)'; g.fillRect(5 + c * 14, 3 + r * 16, 11, 10)
-            g.fillStyle = on ? ((r * 3 + c * 7) % 3 === 0 ? '#ffe3a1' : '#ffc46a') : (lit ? '#2a3242' : '#39435a')
+            // #8729 inc 6 — the lit bake's bays burn in two shades; the noon
+            // bake keeps its single shade, byte-identical.
+            g.fillStyle = on ? (lit ? ((r * 3 + c * 7) % 3 === 0 ? '#ffe3a1' : '#ffc46a') : '#ffe3a1') : (lit ? '#2a3242' : '#39435a')
             g.fillRect(6 + c * 14, 4 + r * 16, 9, 8)
         }
     }
