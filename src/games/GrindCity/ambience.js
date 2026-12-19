@@ -1206,3 +1206,35 @@ export const COMMONS_KIT = COMMONS_ANCHORS.map((a, i) => ({
 }))
 
 
+
+// ── #9001 — the camera's prop keep-off: the dressing props become solid bodies ──
+// camrig.js's sight-line walk treats them the way L4 treats the rails: a prop
+// column on the skater→ideal line stops the camera before it, so the post never
+// stands between the lens and the skater mid-roll. Single source: the SAME kit
+// placements art.js renders (STREETLINE_KIT's palms/lamps/bins/planters/shelter,
+// #8948/#8972; LOT_KIT's site props, #8955). Footprints and tops cite the kit's
+// own drawn dimensions (art.js: bin r0.34 h0.92, lamp_post 3.2 m, bench 1.5 m
+// seat, …); the ground is the park's own truth (parkHeight at the prop's x,z —
+// this module already imports it), so a prop on a slope stands on its column.
+const PROP_FOOTPRINT = {
+    palm: 0.35, tree: 0.35, oak: 0.35, pine: 0.3, lamp: 0.14, bin: 0.34,
+    planter: 0.6, flower: 0.5, stop: 1.0, shelter: 1.0, verge: 0.8, barrier: 0.5,
+    bench: 0.55, hydrant: 0.18, sign: 0.16, signpost: 0.16, gravel: 0.9,
+}
+const PROP_TOP = {
+    palm: 7.0, tree: 6.0, oak: 6.5, pine: 5.5, lamp: 3.2, bin: 0.92,
+    planter: 0.65, flower: 0.5, stop: 2.6, shelter: 2.6, verge: 0.4, barrier: 1.0,
+    bench: 0.5, hydrant: 0.6, sign: 2.2, signpost: 2.6, gravel: 0.5,
+}
+export const CAM_PROP_SLACK = 0.35  // lens near plane 0.1 + bail-shake budget 0.25 — the same derivation CAM_RAIL_R carries
+export const PROP_COLLIDERS = [
+    ...STREETLINE_KIT, ...LOT_KIT,
+].map((k) => {
+    const s = k.s || 1
+    const y0 = parkHeight(k.x, k.z)
+    return {
+        x: k.x, z: k.z, kind: k.kind,
+        y0, y1: y0 + (PROP_TOP[k.kind] || 1.5) * s,
+        r: (PROP_FOOTPRINT[k.kind] || 0.3) * s + CAM_PROP_SLACK,
+    }
+})
