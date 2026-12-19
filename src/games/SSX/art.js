@@ -700,11 +700,27 @@ export function buildSparkles(course, geo, layer = 0) {
     sg.setAttribute('color', new THREE.BufferAttribute(col, 3))
     sg.setIndex(geo.getIndex())
     const P = SPARKLE_PULSE[layer] || SPARKLE_PULSE[0]
-    const mesh = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({
+    const mat = new THREE.MeshBasicMaterial({
         vertexColors: true, map: sparkleTexture(course.theme, layer), transparent: true,
         blending: THREE.AdditiveBlending, depthWrite: false, opacity: P.base,
         polygonOffset: true, polygonOffsetFactor: -3 - layer, polygonOffsetUnits: -3 - layer,
-    }))
+    })
+    // #8928: distance-tightened mask. Three's fog mixes a fogged fragment's
+    // rgb toward the fog tint but never touches alpha — with additive
+    // blending the rows beyond the glitter range kept adding light and
+    // minified into white ticks at chase distance (worst at dusk, whose fog
+    // is the brightest). Fade the sparkle's own alpha as fog takes the
+    // fragment, so the glitter dies out with the haze instead of through it.
+    mat.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace(
+            '#include <fog_fragment>',
+            `#include <fog_fragment>
+#ifdef USE_FOG
+	gl_FragColor.a *= 1.0 - smoothstep(0.3, 0.9, fogFactor);
+#endif`,
+        )
+    }
+    const mesh = new THREE.Mesh(sg, mat)
     mesh.userData.keepGeo = 1
     mesh.userData.layer = layer
     mesh.frustumCulled = false

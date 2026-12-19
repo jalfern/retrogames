@@ -2275,15 +2275,22 @@ const SSXGame = () => {
             {screen === 'over' && result && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-cyan-50 font-mono px-6">
                     <h2 className={`text-4xl font-black mb-1 ${result.end === 'win' || result.end === 'done' ? 'text-yellow-300' : 'text-red-400'}`}>
-                        {result.end === 'win' ? 'MOUNTAIN CHAMPION' : result.end === 'time' ? 'TIME UP' : result.end === 'done' ? 'RUN BANKED' : 'THE FIELD TOOK IT'}
+                        {/* #8928: showoff rides the house, not the field — the
+                            sheet speaks score-vs-target, never "champion". */}
+                        {result.mode === 'showoff'
+                            ? (result.end === 'win' ? 'HOUSE BEATEN' : 'TIME UP')
+                            : result.end === 'win' ? 'MOUNTAIN CHAMPION' : result.end === 'time' ? 'TIME UP' : result.end === 'done' ? 'RUN BANKED' : 'THE FIELD TOOK IT'}
                     </h2>
                     <p className="text-lg mb-3">{result.why}</p>
                     {/* #7990: freeride rides alone — a "best finish" place is
                         the race screen's furniture, not the practice sheet's. */}
                     <p className="text-sm text-cyan-200/80 mb-4">
                         tricks banked: {result.tricks} · bails: {result.crashes}
-                        {result.mode !== 'freeride' ? ` · best finish P${result.place}`
-                            : result.best ? ` · mountain best ${result.best.score} pts` : ''}
+                        {/* #8928: showoff has no field to place in — the tally
+                            quotes the house target instead of a phantom P#. */}
+                        {result.mode === 'showoff' ? ` · vs house ${CFG.showoffTarget} pts`
+                            : result.mode !== 'freeride' ? ` · best finish P${result.place}`
+                                : result.best ? ` · mountain best ${result.best.score} pts` : ''}
                     </p>
                     {/* #7294 scout: the freeride memory moment — the ride the
                         mountain remembers, named like the earned-rider banner. */}
