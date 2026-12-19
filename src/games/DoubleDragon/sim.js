@@ -124,6 +124,12 @@ export const CFG = {
     seatMelee: 1,
     seatBlade: 2,
     seatGrab: 2,
+    // #8994: the cabinet's stage clock — every mission ran on a time limit
+    // and the clock reaching zero cost a life (the gameplay law every source
+    // repeats; the manual's screen map carries the counter). 99 = the era's
+    // two-digit counter; the measured autopilot clears every stage inside
+    // 78s, so the limit is a real law that never taxes honest play.
+    timeLimit: 99 * 60,   // ticks at 60Hz — the seconds the cabinet gives a stage
     clearHold: 150,       // STAGE CLEAR banner ticks before the loop re-runs
     // #8399 scout: the continuation law — the cabinet's loop made each lap
     // after the rescue meaner. One multiplier per lap, capped; lap 0 is
@@ -660,6 +666,7 @@ export function makeGame(seed = 1, opts = {}) {
         barrels: makeBarrels(1),   // stage props: barrels out front, steel on the site, presses on the factory floor, crates in the yard
         projectiles: [],
         waveIdx: 0, waveActive: false, banner: 0,
+        timeLeft: CFG.timeLimit,   // #8994: the cabinet's clock — zero costs a life
         duelIntro: 0,       // #2825: the lieutenant announces himself (banner + held pose)
         marian: null,           // set when stage 2 opens — tied at the yard's end
         rescueT: 0,             // cheer ticks after the ropes part
@@ -1105,6 +1112,22 @@ function playerDies(gs, p) {
     p.grabFrom = null
     gs.livesFx = { tag: p.tag, t: CFG.livesFlash }
     gs.enemies.forEach((e) => { if (e.state === 'grab' && e.tgt === p.tag) { e.state = 'stagger'; e.stateT = CFG.hitstun } })
+}
+
+// #8994: the clock's law — the counter reaching zero costs a life, as every
+// source of the cabinet's rules repeats. It rides the death law itself (the
+// knockdown, the remount at the spawn point, the i-frames, the refilled
+// gauge; an empty bank still ends in seat_down/gameover) and deliberately
+// does NOT clear the field — the street stays as it was; only the clock
+// resets for the next try. Seats already paying for a fall (hitSeat's own
+// guard: dying and down seats take no hits) pay no second time.
+function timeUp(gs) {
+    gs.events.push('time_up')
+    for (const p of activeFighters(gs)) {
+        if (p.state === 'down') continue
+        playerDies(gs, p)
+    }
+    if (gs.mode !== 'gameover') gs.timeLeft = CFG.timeLimit
 }
 
 // hit an enemy; returns true if it died
@@ -2395,6 +2418,7 @@ function clearField(gs) {
     gs.pickups = makeTable(gs.stage)   // #7775 gap 3: every fresh field re-stocks the table for its chapter
     gs.projectiles = []
     gs.camX = 0
+    gs.timeLeft = CFG.timeLimit   // #8994: every fresh field re-arms the cabinet's clock
     // S4 second wind: when the road opens a fresh stage, a drained seat
     // returns with one life — the dragons enter the next street together.
     // #2833: the return stamps `backAt` so the cabinet can blink the seat
@@ -2551,6 +2575,13 @@ export function step(gs, pad = {}, pad2 = {}) {
         gs.enemies.forEach((e) => updateEnemy(gs, e))
         return gs
     }
+
+    // #8994: the cabinet's clock — everything above returned, so this rides
+    // the play path alone: the intro gate, STAGE CLEAR and the game over all
+    // pause it, as the cabinet's did. Zero costs every standing seat a life
+    // and re-arms the counter (timeUp's own law).
+    gs.timeLeft = (gs.timeLeft ?? CFG.timeLimit) - 1
+    if (gs.timeLeft <= 0) timeUp(gs)
 
     updateFighter(gs, gs.billy, pad)
     // #3005 the walked-away friend law (Jon's #2908/#2930): the blue seat
@@ -3088,6 +3119,7 @@ export function stateHash(gs) {
     mix(gs.camX)
     mix(gs.waveIdx)
     mix(gs.stage)
+    mix(gs.timeLeft ?? CFG.timeLimit)   // #8994: the clock is sim truth — a run that diverges on the counter diverges here
     mix(gs.loop || 0)   // #8399: the lap is the future — lap two's street is not lap one's
     mix(gs.marian ? (gs.marian.freed ? 2 : 1) : 0)
     mix(gs.coop ? 1 : 0)
