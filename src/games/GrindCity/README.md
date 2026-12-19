@@ -15709,6 +15709,55 @@ the terminal's own vocabulary — and the census reads them as standard steel
   3307→3770, and THE LOT STREAM). grindcamcheck ALL GREEN (57 PASS). eslint
   clean on the touched files (0 errors). Build green.
 
+## THE RAIL LINE SPREADS (#8890 — the rails-and-grinding axis: the lot's link rail, lane b)
+
+#8871 gave the lot its own steel; this slice extends the line east: ONE
+collinear link rail at the deck-line's tip — the city's first RAIL LINE link.
+The RAIL_LINE law itself is untouched — the slice adds the link rail and its
+pop/latch geometry only, appended LAST into PARK5_RAILS (the lot's four take
+24..27, #8820's append precedent) so every stored `grind.ri` index rides
+untouched — the census reads 28 rails across six districts.
+
+- **THE LINK RAIL.** `{234, 0.7, -16} → {239, 0.7, -16}`: the house law 0.7
+  over flat asphalt (ground 0 across the whole span — the deck pour fades at
+  x 233, the mound's z-term and the footings exclude z -16, the ramp's z-gate
+  too), collinear with the deck-line's own z = -16, its west end 3 m east of
+  the deck-line's tip at x 231 and 2 m below it (y 2.7 → 0.7): the tip pop is
+  a drop-down onto the link, the deck-line's own catch shape one park further
+  east. It rides bare (`kind: 'rail'`, no lip/deck flags) and the census reads
+  it as standard steel (RAIL_TOLL).
+- **THE PROOF.** The #8890 grindcheck row: the deck-line's tip pop carries the
+  rider down into the latch window and the link catches him — `linked=true`,
+  the Rail Line pays (the `railline` event: the first PAID link of the run —
+  lastRail starts -1, the deck-line latch alone never pays it, the stamp
+  lands on exit), the link's own tip pops the rider across the seam column
+  (240 pours flat 0, #8820's law) onto the terminal's concourse floor and the
+  run-out reads at rest (6.9 s, past the deck-line's own successSecs 4.62 —
+  one sentence: steel left, steel caught, air between). No tumble at any
+  tick. The #8871 row stays green beside it (its own read, no bound). The
+  stream's runOut read was amended (`!s.air && !s.grind`) so the CATCH tick —
+  tryLatch clears air mid-step — never ends the read early; #8871's drive
+  reads the same run-out in both worlds.
+- **PROVE-RED.** Splice the link out of the composed city (`--mutate
+  lot-link`) and the grind never bites it — linked/railLine read false, the
+  row red on the link's absence while the #8871 drive stays green; the census
+  laws redden beside it (28→27 rails, latch proofs 17→16, ring total
+  3821→3770). The latch-proof loop carries a `if (!r) return false` guard so
+  the MUT child reddens clean instead of crashing (a crash reads as harness
+  fault, not a red row).
+- **THE RE-CUTS.** Census 27→28 (the lot's four at 24..27), latch proofs
+  16→17, slice-174 ring total 3770→3821 (the link's measured 51), grindcheck
+  grain law 3821 rings (mean 0.99981, the 53× margin), grindcamcheck sweep
+  37824→38340 poses and ride 6304→6390 — both re-measured from the runs.
+  grindcamcheck ALL GREEN, gcwearcheck ALL GREEN (mutants 3/3 CAUGHT).
+  RUN_V stays 12 — the rail is pure park data, `stateOf`/`hashState` never
+  hashed RAILS.
+- **HONEST GAPS.** The remaining RAIL LINE sentences are later fires: the
+  quarry benches, the commons arcades, the east quay rails, the terminal
+  platforms. This slice is one link, one park, one sentence — the #8871
+  handrail's first real ride and the beam's in-and-out line are still the
+  next players' (#8871's own gaps list stands).
+
 ## THE SKATE SURFACES (#8840 — the look axis: five parks, five ground languages, lane d)
 
 The sameness test's answer: the five live parks shared ONE surface language —
