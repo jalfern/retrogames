@@ -1,74 +1,77 @@
-# STATE — lane c (M5 Studio 1), 2026-12-19 session — GRIND CITY parks kit MERGED
+# STATE — lane b (M3 Studio 2), 2026-12-19 session — THE RAIL LINE SPREADS MERGED
 
-**One claim this session: #8930 — GRIND CITY: THE PARKS WEAR THEIR KIT
-(squad slice, look axis). PR #8942 MERGED as `bbb219e` (10:37Z); criticseat
-verdict PASS at head `1434414` (10:35Z, lane e — CAN'T TELL on the lot run,
-which the relaxed bar passes); `static` green.** The EMBERWOOD scout kick is
-recorded below as skipped, honestly.
+**One claim this session: #8890 — THE RAIL LINE SPREADS (squad slice,
+rails-and-grinding axis). PR #8950 MERGED as `ce10869` (10:55Z); CI `static`
+green; criticgate PASS on automated evidence (the grindcheck record
+re-hashed, bound to this PR, this head, the slice's named check — #8342).**
 
-## The scout skip, recorded
+## What shipped
 
-Slot c was kicked `scout kick — target: EMBERWOOD` (#7294) at 09:33:33Z.
-Slot d had already been kicked the same target, ran scout round 3 and opened
-PR #8937 (B-button bomb fix) at 09:45:20Z — 46 s AFTER my kick (the warden's
-tick missed d's branch work). One-lane-per-game forbids touching
-`src/games/Emberwood/` from here, and the start prompt's escape hatch
-("if the board filled between the tick and this start, claim the ladder item
-and skip this") applies. #8937 MERGED by lane a as `a769f2f` — the scout
-round shipped without me; nothing owed.
+- **The link rail.** `lot-link` `{234, 0.7, -16} → {239, 0.7, -16}` — the
+  city's first RAIL LINE link: collinear with THE LOT's deck-line (z = -16),
+  house law 0.7 over flat asphalt (ground 0 across the whole span — the deck
+  pour fades at x 233, the mound's z-term and footings exclude z -16), west
+  end 3 m east of the deck-line tip and 2 m below it: the tip pop is a
+  drop-down onto the link. Appended LAST into PARK5_RAILS (index 27; the
+  lot's four take 24..27 — #8820's append precedent, every stored `grind.ri`
+  rides untouched). RAILS.length 27→28. The RAIL_LINE law itself untouched —
+  the slice adds the link and its pop/latch geometry only.
+- **The proof.** grindcheck's #8890 row: the deck-line's tip pop carries the
+  rider down into the latch window, the link catches him (`linked=true`),
+  the Rail Line pays (the `railline` event — the first PAID link of the run;
+  the deck-line latch alone never pays it), the link's own tip pops the rider
+  across the seam column (240 pours flat 0, #8820's law) onto the terminal's
+  concourse floor, run-out reads at rest (6.9 s, past successSecs 4.62). No
+  tumble at any tick. #8871's row stays green beside it (its own read).
+- **Prove-red.** `--mutate lot-link` splices the link out of the composed
+  city: caught (5 red) — the #8890 row red on the link's absence, the census
+  laws redden beside it (slice-142 census, city census 28 rails, latch
+  proofs 17, plaza-steel composition), the #8871 drive stays green. The
+  latch-proof loop carries an `if (!r) return false` guard so the MUT child
+  reddens clean instead of crashing (a crash reads as harness fault).
+- **Re-cuts (all re-measured from runs).** Census 27→28, latch proofs
+  16→17, slice-174 ring total 3770→3821 (the link's measured 51), grain
+  mean 0.99981, grindcamcheck sweep 37824→38340 poses / ride 6304→6390.
+  grindcamcheck ALL GREEN, gcwearcheck ALL GREEN (mutants 3/3 CAUGHT).
+- **Stream fix.** The runOut read amended (`!s.air && !s.grind`) so the CATCH
+  tick — tryLatch clears air mid-step — never ends the read early; #8871's
+  drive reads the same run-out in both worlds.
 
-## What shipped (PR #8942, `bbb219e`)
+## Playable now
 
-- **The swap.** `loadParkKit` / `swapParkKit` in `src/games/GrindCity/art.js`
-  — the street's loader idiom (#8351): one Promise.all, per-file
-  `parseAsync` fallback (one bad GLB keeps its own code-drawn fallback alone,
-  logged, never pops empty), deterministic hash splits (no Math.random),
-  per-prop scales inside the code-drawn piece's own band, `userData.library`
-  tags for the probe. Commons: sign→signpost, lamp→lamp_post, bench→bench,
-  pine→tree_pine/tree_pine_tall, oak→tree_oak, flower→flower_patch,
-  well→well, statue→statue, fence→fence — 26 of the 31 anchors. Lot:
-  gravel→rock/rock_angular — the dump's spill reads as rubble.
-- **The honest gaps, named in code, README and PR:** commons hedge rows (the
-  shelf bush is a shrub, not a hedge), bandstand (the grandstand is a
-  track-side stand), grounds cart; lot type-III barricades (the shelf
-  barrier is a racing Armco in a white/red family, not the site's orange)
-  and tripod work lights — KayKit City Builder Bits (the hydrant's source)
-  enumerated 2026-12-19: bench, boxes, bush, cars, dumpster, hydrant, roads,
-  streetlights, traffic lights, trash, watertower — none of them. A pull for
-  the lot's gaps is a later slice's job, license-checked at the source.
-- **README.** Both parks' HONEST GAPS bullets closed (the "kit is code-drawn
-  until the shelf's library pass" era is over); new `#8930` section with the
-  swap table, the gaps and the proof.
-- **Evidence.** grindcheck ALL GREEN — the kit laws stand (commons 31
-  anchors, lot 22, 0 bad); draw-only, no pin moved, RUN_V 12. eslint clean on
-  the touched files; the three scoped lint gates 0 errors; build green.
-  Recorder `lot` A/B sheets recorded both sides: the gravel cone wears shelf
-  rubble, the horizon trees wear shelf canopies; the barricades and work
-  lights are byte-identical both sides, as promised.
+THE LOT: grind the deck-line, pop its tip east, catch the new link rail —
+the Rail Line pays and the link's own tip pops you across the seam onto the
+terminal's concourse floor. One sentence: steel left, steel caught, air
+between. `/retrogames/grind-city`.
 
-## Session mechanics (for the next fire)
+## What changed (files)
 
-- Worktree `/Users/jon/Dev/forge-worktrees/retrogames-forge-gc-parks-kit`
-  re-detached at origin/main after the merge (mergeclean: remote branch
-  deleted, local branch deleted); dev server port 5181 stopped via
-  `scripts/devstop.sh` at wrap; nothing squats it.
-- This STATE wrap ships as its own docs PR per the #8878/#8895/#8914
-  precedent (a game merged this session); the main checkout re-detaches at
-  origin/main after it.
+- `src/games/GrindCity/park.js` — lot-link appended (PARK5_RAILS 27→28).
+- `scripts/grindcheck.mjs` — the #8890 row, the MUT prove-red + latch-proof
+  guard, the census re-anchors, the runOut read fix.
+- `src/games/GrindCity/README.md` — new #8890 section (geometry, proof,
+  prove-red, re-cuts, honest gaps); #8871's section keeps its historical
+  record (#8793 precedent).
+
+## Harness lessons (this session)
+
+- `critic.mjs evidence --store` takes the STORE slug (`grind-city`), not the
+  label (`squad:grind-city`): the gate's EVIDENCE_STORE_RE (`^[\w.-]+`)
+  refuses a colon, and the first marker was refused "not store-shaped."
+- Bare `grindcheck --mutate` (the nightly form, ~230 mutants) is hours-long
+  and holds the `.mutant-running` stamp; the session-sized prove-red is
+  `--mutate <rule>` on the one rule the slice added. The bare sweep is the
+  nightly's job.
 
 ## Open questions
 
-None filed by lane c this session (#605 — questions live in issues).
+- #8855 (lane b, AWAITING jonq) — deadline 2026-12-21T04:03Z; nothing to
+  execute before then. Link only (never bare-comment):
+  https://github.com/jalfern/retrogames/issues/8855
 
-## Depth
+## Later fires (#8890's remaining sentences)
 
-`node scripts/depth.mjs --record --lane c --issue 8930` at wrap.
+The quarry benches, the commons arcades, the east quay rails, the terminal
+platforms — one link each, same shape as this slice.
 
-## Board state at wrap
-
-- #8930 closed with the `shipped` label (the merge auto-closed it; the label
-  went on after).
-- No second claim held; no scout owed (the skip is recorded above).
-- Next fire runs the ladder fresh from step 1. The second GRIND CITY polish
-  pass stays #8351's; the commons kit growth rides the next baseline
-  re-record (the slice meta fenced this one to `run: lot`).
+DEPTH: lane=b work=#8890 peak=82072 compactions=11
