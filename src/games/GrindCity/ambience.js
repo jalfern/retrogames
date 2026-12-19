@@ -1275,3 +1275,52 @@ export const PROP_COLLIDERS = [
         r: (PROP_FOOTPRINT[k.kind] || 0.3) * s + CAM_PROP_SLACK,
     }
 })
+
+// ── #9054 — THE BAND IS SOLID: the street wall's face joins the camera's refusal set ──
+// camrig's sight-line walk read the ground, the rails and PROP_COLLIDERS and
+// NOTHING else, so a ride that steers into the street band — the line's own
+// direction of travel (#8948's lane-side dressing, the mid-ground #9042 faces)
+// — ended with the chase camera INSIDE the band's dressing cluster: the
+// shopfront face ate ~45% of the frame, a road lamp bisected it, a curb kit
+// sat at the lens and the skater was a red sliver behind the wall's edge
+// (director pass 163's FULL play-scout, frame a-ride-20; the recorded pad
+// route never reaches the band, so real play is the only surface). The band's
+// face is surrounds geometry (#8320/#8729): not a prop, in NO set. This adds
+// the face as keep-off volume in the idiom the rails (L4 cylinders) and the
+// props (L7 columns) already use: the shopfronts as oriented slabs — the wall
+// itself, local -x facing the plaza like art.js draws them — and the road
+// lamps plus the curb kit standing on it as columns, citing the kit's own
+// drawn dimensions (art.js:4305-4354: tree canopy 3.4, newsbox 1.05, planter
+// bush 1.1, lamp post…). Ground law, rail keep-off and the prop fence are
+// UNTOUCHED: #9001's fence holds, props stay PROP_COLLIDERS — this adds the
+// wall, it does not re-do the props. Placement-only by design like L7: the
+// walk stops before the face and the settled body never sits inside it;
+// clamp() and the landing ring stay rail-exclusive (a vertical push along a
+// vertical wall is a crane shot L3's grammar forbids). Padded by
+// CAM_WALL_SLACK — the same derivation CAM_PROP_SLACK carries.
+export const CAM_WALL_SLACK = 0.35  // lens near plane 0.1 + bail-shake budget 0.25
+const BAND_FOOTPRINT = { tree: 1.05, bin: 0.34, bench: 0.75, hydrant: 0.14, newsbox: 0.22, planter: 0.65 }
+const BAND_TOP = { tree: 3.4, bin: 0.92, bench: 0.92, hydrant: 0.69, newsbox: 1.05, planter: 1.1 }
+export const BAND_COLLIDERS = [
+    // the wall: one oriented slab per shopfront — radial half-depth dp/2,
+    // tangential half-width w/2, its own drawn height above the ground truth
+    ...SHOPFRONTS.map((s) => {
+        const x = Math.cos(s.a) * s.r, z = Math.sin(s.a) * s.r
+        const y0 = parkHeight(x, z)
+        return { x, z, rot: s.a, slab: true, hx: s.dp / 2 + CAM_WALL_SLACK, hz: s.w / 2 + CAM_WALL_SLACK, y0, y1: y0 + s.h }
+    }),
+    // the poles on the face: road lamps, their drawn post heights
+    ...ROAD_LAMPS.map((l) => {
+        const x = Math.cos(l.a) * l.r, z = Math.sin(l.a) * l.r
+        const y0 = parkHeight(x, z)
+        return { x, z, r: 0.14 + CAM_WALL_SLACK, y0, y1: y0 + l.h }
+    }),
+    // the curb kit on the face: the sidewalk ring (r<52, seated on the
+    // sidewalk plane like art.js:4306) and the verge ring, kit dims * scale
+    ...STREET_KIT.map((k) => {
+        const x = Math.cos(k.a) * k.r, z = Math.sin(k.a) * k.r
+        const s = k.s || 1
+        const y0 = k.r < 52 ? 0.02 : 0
+        return { x, z, kind: k.kind, r: (BAND_FOOTPRINT[k.kind] || 0.5) * s + CAM_WALL_SLACK, y0, y1: y0 + (BAND_TOP[k.kind] || 1.5) * s }
+    }),
+]
