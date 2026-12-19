@@ -63,8 +63,9 @@ import { fileURLToPath } from 'node:url'
 import {
   QUALITIES, RUBRIC, pairQuestion, absoluteQuestion, pairCallParts, pairCallPartsA, parseVerdict, parseVerdictA, parseScore,
   normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule, namedVerdictWord, formatVerdict,
+  sameDeclared, SIM_BOUND_QUALITIES,
   resolveEndpoint, judgeCall, buildSheet, fmtTick, markerLine, pool,
-  recordingRuns, recordingCamSplit, referenceSheets,
+  recordingRuns, recordingCamSplit, referenceSheets, simTracesIdentical,
 } from './lib/critic.mjs'
 import { zeroCallRecord } from './lib/zerocall.mjs'
 import { parseSliceMeta, renderSliceMeta, sliceMetaErrors } from './lib/squadplan.mjs'
@@ -288,6 +289,67 @@ function sectionA() {
   ok(runPairVerdict([{ answer: 'SAME', order: r0.order }, { answer: 'SAME', order: r1.order }]).side === 'same', 'agreement: SAME both runs')
   ok(runPairVerdict([r0, { answer: null, order: r1.order }]).side === 'cant', 'an unparseable run is "can\'t tell"')
   ok(normalizeRun('SOUTH', ['after', 'before']) === 'before', 'normalize: SOUTH in a swapped run is the before recording')
+  // #8828: an identical-pixel / byte-identical-sim pair must not REJECT via
+  // incoherent judge verdicts. The 116dbac fixture: effects' two runs name
+  // `before` (NORTH in run 0, SOUTH in run 1 — swapped orders) while the sim
+  // traces are byte-identical and the texts confabulate DIFFERENT differences
+  // (shadows vs confetti) — neither ever says "identical".
+  ok(SIM_BOUND_QUALITIES.join(',') === 'effects,momentum', '#8828: the sim-bound qualities are effects and momentum')
+  const fx0 = { answer: 'NORTH', order: ['before', 'after'], text: 'The shadow under the board is a cool, dark blue-grey. NORTH better' }
+  const fx1 = { answer: 'SOUTH', order: ['after', 'before'], text: 'The confetti or paper particles are bright, saturated orange. SOUTH better' }
+  ok(runPairVerdict([fx0, fx1]).side === 'before', '#8828 baseline: the 116dbac effects runs agree on `before` — this is what REJECTED a byte-identical sim')
+  ok(!sameDeclared(fx0.text) && !sameDeclared(fx1.text), '#8828: confabulated differences never say "identical" — the text guard alone would have missed 116dbac')
+  const fxSim = runPairVerdict([fx0, fx1], { simIdentical: true, qualityKey: 'effects' })
+  ok(fxSim.side === 'same' && /byte-identical/.test(fxSim.note || ''), '#8828: byte-identical sim + sim-bound quality -> reads same with a note, never before')
+  ok(runPairVerdict([fx0, fx1], { simIdentical: true, qualityKey: 'momentum' }).side === 'same', '#8828: momentum is sim-bound too — the override covers both qualities')
+  ok(runPairVerdict([fx0, fx1], { simIdentical: true, qualityKey: 'look' }).side === 'before', '#8828: sheet-bound quality still judges on its sheets — sim identity does not override it')
+  // The text-coherence guard: letters name a side while the texts declare identity.
+  ok(sameDeclared('Both clips are identical — same layout, same palette.'), 'sameDeclared: "both clips are identical"')
+  ok(sameDeclared('The two runs show no difference at all.'), 'sameDeclared: "runs show no difference"')
+  ok(!sameDeclared('The clips are not identical.'), 'sameDeclared: negated — "not identical" is not a declaration')
+  ok(!sameDeclared('The clips are never the same.'), 'sameDeclared: negated — "never the same" is not a declaration')
+  ok(!sameDeclared(''), 'sameDeclared: empty text never declares')
+  const tg = runPairVerdict([
+    { answer: 'NORTH', order: ['before', 'after'], text: 'Both clips are identical. NORTH better' },
+    { answer: 'SOUTH', order: ['after', 'before'], text: 'The runs show no difference. SOUTH better' },
+  ])
+  ok(tg.side === 'same' && /incoherent/.test(tg.note || ''), '#8828: agreeing side letters + both texts declaring identity -> reads same with a note')
+  // simTracesIdentical: byte comparison of trace.json per (run, cam).
+  const simRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'criticcheck-sim-'))
+  const mkTrace = (side, trace) => {
+    const d = path.join(simRoot, side, 'run-flat-game')
+    fs.mkdirSync(d, { recursive: true })
+    fs.writeFileSync(path.join(d, 'trace.json'), trace)
+  }
+  mkTrace('before', '{"run":"flat","cam":"game","seed":1}')
+  mkTrace('after', '{"run":"flat","cam":"game","seed":1}')
+  ok(simTracesIdentical(path.join(simRoot, 'before'), path.join(simRoot, 'after')).identical, 'simTracesIdentical: identical trace.json bytes -> identical')
+  fs.writeFileSync(path.join(simRoot, 'after', 'run-flat-game', 'trace.json'), '{"run":"flat","cam":"game","seed":2}')
+  ok(!simTracesIdentical(path.join(simRoot, 'before'), path.join(simRoot, 'after')).identical, 'simTracesIdentical: a differing trace -> not identical')
+  fs.rmSync(path.join(simRoot, 'after', 'run-flat-game', 'trace.json'))
+  const skip = simTracesIdentical(path.join(simRoot, 'before'), path.join(simRoot, 'after'))
+  ok(!skip.identical && skip.compared === 0, 'simTracesIdentical: no trace on one side -> honest skip (compared 0), never assumed identical')
+  fs.rmSync(simRoot, { recursive: true, force: true })
+  // The fail-able end-to-end proof: the real 116dbac pair leg, fixed. Every
+  // quality's runs from the fixture; effects gains the sim-identity override.
+  // Old verdict: REJECT (effects before). Fixed verdict: PASS.
+  const fixtureRuns = {
+    animation: [['SOUTH', ['before', 'after']], ['SOUTH', ['after', 'before']]],
+    board: [['SOUTH', ['before', 'after']], ['SOUTH', ['after', 'before']]],
+    camera: [['SOUTH', ['before', 'after']], ['SAME', ['after', 'before']]],
+    park: [['SOUTH', ['before', 'after']], ['SOUTH', ['after', 'before']]],
+    momentum: [['SAME', ['before', 'after']], ['SAME', ['after', 'before']]],
+    tricks: [['SAME', ['before', 'after']], ['SAME', ['after', 'before']]],
+    look: [['SOUTH', ['before', 'after']], ['SOUTH', ['after', 'before']]],
+    effects: [['NORTH', ['before', 'after']], ['SOUTH', ['after', 'before']]],
+  }
+  const fixtureVerdicts = (simFix) => Object.fromEntries(QUALITIES.map((q) => {
+    const rs = fixtureRuns[q.key].map(([answer, order]) => ({ answer, order }))
+    const v = runPairVerdict(rs, simFix && q.key === 'effects' ? { simIdentical: true, qualityKey: 'effects' } : {})
+    return [q.key, { side: v.side }]
+  }))
+  ok(!applyPassRule({ pairVerdicts: fixtureVerdicts(false), target: 'look', strictness: 'low' }).pass, '#8828 fail-able: the 116dbac fixture as judged REJECTs (effects before) — the proof can fail')
+  ok(applyPassRule({ pairVerdicts: fixtureVerdicts(true), target: 'look', strictness: 'low' }).pass, '#8828: the identical-pixel pair no longer REJECTs — effects reads same, nothing went down -> PASS')
   // Pass rules (#8522, Jon 2026-12-17 — "that rule is clearly too strict.
   // Relax it."): the critic advises more than it blocks. It blocks ONLY when
   // a quality got WORSE (side 'before'); BETTER, SAME and "can't tell" pass

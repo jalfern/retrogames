@@ -92,7 +92,7 @@ import {
   QUALITIES, RUBRIC, pairQuestion, absoluteQuestion, pairCallParts, parseVerdict, parseScore,
   normalizeRun, runPairVerdict, applyPassRule, applyAbsoluteRule,
   resolveEndpoint, judgeCall, buildSheet, recordingFrames, recordingRuns, recordingCamSplit,
-  referenceSheets, formatVerdict,
+  simTracesIdentical, referenceSheets, formatVerdict,
   markerLine, postComment, pool,
 } from './lib/critic.mjs'
 import { zeroCallRecord } from './lib/zerocall.mjs'
@@ -264,6 +264,15 @@ async function judge() {
   // every run (run 0: NORTH=before, SOUTH=after; run 1 inverted; …). Both
   // sheets go in ONE call, named by the word printed on them.
   if (!routeChanged) {
+    // #8828: byte-identical-sim detection. The sim trace is a pure function of
+    // (sim, seed, pads) — frames can still differ (presentation-only slice),
+    // but for the sim-bound qualities (effects, momentum) an identical trace
+    // means an identical result, so a side letter there reads `same`. No
+    // comparable trace.json pairs -> no override (honest skip, never assumed).
+    const sim = simTracesIdentical(beforeDir, afterDir, filterRun)
+    console.error(sim.compared
+      ? `critic: sim traces #8828 — ${sim.identical ? `byte-identical (${sim.compared} pairs)` : `differ (${sim.compared} pairs)`}`
+      : 'critic: sim traces #8828 — no comparable trace.json pairs; sim-identity override skipped')
     const pairJobs = []
     for (const q of quals) {
       const cam = q.camera
@@ -286,10 +295,10 @@ async function judge() {
     for (const q of quals) {
       const mine = results.filter((x) => x.q.key === q.key).sort((a, b) => a.r - b.r)
       const firstTwo = mine.slice(0, 2).map((x) => ({ answer: x.answer, order: x.order, text: x.text }))
-      const v = runPairVerdict(firstTwo)
-      pairVerdicts[q.key] = { side: v.side }
+      const v = runPairVerdict(firstTwo, { simIdentical: sim.identical, qualityKey: q.key })
+      pairVerdicts[q.key] = v.note ? { side: v.side, note: v.note } : { side: v.side }
       pairRuns[q.key] = mine.map((x) => ({ run: x.r, order: x.order, answer: x.answer, secs: x.secs, promptTokens: x.promptTokens, text: (x.text || x.error || '').slice(0, 400) }))
-      console.error(`critic: ${q.key} -> ${v.side} (${mine.map((x) => x.answer).join('/')})`)
+      console.error(`critic: ${q.key} -> ${v.side} (${mine.map((x) => x.answer).join('/')})${v.note ? ` — ${v.note}` : ''}`)
     }
   }
 
