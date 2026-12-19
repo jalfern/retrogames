@@ -442,6 +442,25 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+- **OPEN — the charge has no price: the Vulcan stream keeps flowing while
+  the hold drinks charge (scout, SCOUT R-TYPE round 3, #9012, slot b):**
+  the original R-Type (Irem, arcade, 1987) charges on the held fire button
+  and the charge BLOCKS the Vulcan stream — the central trade-off of the
+  game: a pilot buying a charged round pays for it in suppressed volume.
+  Here the hold never costs anything: `sim.js` 1715-1748 fires the stream
+  every cooldown tick while `pad.a` is held and the charge drink runs in
+  parallel, so a player who just holds the trigger gets the stream AND the
+  tier-3 bite with zero trade-off. This is the recorded #7372 fidelity
+  interpretation ("Hold the trigger and VULCAN keeps streaming while the
+  hold drinks charge"), not an oversight — and the autopilot is built on
+  it (it never releases on vulcan, which keeps the measured winnability
+  waters byte-identical). Filed OPEN, not built this session: the honest
+  fix is a chain — block the stream while charging, teach the autopilot
+  trigger discipline (release-to-fire cadence), then re-measure the
+  winnability floors (the 6/6-seeds gate-1 fall and the co-op floors all
+  move) — too large to overturn a documented interpretation and re-pin
+  measured water inside one scout box. A future lane takes it whole.
+
 - **CLOSED by #8980 — a launched shell is never vacuumed back into its own
   launch (scout, SCOUT R-TYPE round 2, #7294, slot a; built the same
   session):** the proximity vacuum that re-docks a shell the ship touched
