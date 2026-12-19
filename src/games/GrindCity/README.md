@@ -15564,3 +15564,83 @@ the terminal's own vocabulary — and the census reads them as standard steel
   branch, the #7816 dormancy pin inverted, the slice-174 ring total
   3307→3770, and THE LOT STREAM). grindcamcheck ALL GREEN (57 PASS). eslint
   clean on the touched files (0 errors). Build green.
+
+## THE SKATE SURFACES (#8840 — the look axis: five parks, five ground languages, lane d)
+
+The sameness test's answer: the five live parks shared ONE surface language —
+the line read as one park in five places, one tint apart. This slice gives
+each district the ground language it actually is, and it rides the mesh's OWN
+vertex palette — slice 199's composite law (wear rides the palette; the
+surface identity rides the same palette, never an unlit overlay, never
+geometry: park.js's heightfield is still the physics).
+
+- **THE LAW MODULE.** `surfaces.js` — Node-safe and pure like the rest of the
+  law modules (wear.js / polish.js / puddles.js): no THREE, no DOM, no RNG.
+  Every number comes from the ground hash (the same n2 shape the district
+  mottles use — single-sourced as `h2`), so the park is stable frame to frame
+  and identical on any machine. `districtAt(x, z)` mirrors concreteColor's
+  branches EXACTLY (east strict at both bounds — the seam vertex at x = 56
+  takes the plaza's pour; the quarry/commons/lot/terminal seams take their
+  own), so the key and the base pour can never disagree about which ground a
+  vertex stands on. `surfaceLaw` runs AFTER the district's base pour and
+  BEFORE the depth/slope/mottle/wear laws: the identity sets the language,
+  the aging laws still age it. THE TERMINAL IS IDENTITY — #8820's key stays,
+  ground and steel alike.
+- **THE FIVE LANGUAGES.** PLAZA: expansion-joint seams on the 4 m grid —
+  aligned with the baked texture's own 4 m tiles, so the palette DOUBLES the
+  tile law — plus slab-scale pour/repair patches. EAST: a warm brick cast in
+  running bond (course-scale mottle, spalled courses), the dock aprons as
+  cool steel plate with 4 m panel seams, the canal's damp kept. QUARRY: sawn
+  block seams (straighter and more regular than the plaza's joints — cut
+  stone is squareness) with course banding. COMMONS: packed-earth paths along
+  the walkers' OWN circuits (`COMMONS_WALKERS` single-sourced — earth never
+  appears where no one walks) with a dry grass-edge fringe. THE LOT: worn
+  court-paint lines — boundary, center line, center circle — on the yard's
+  flat open ground, hash-broken where the paint has lifted, the center line
+  keyed yellow.
+- **THE COURT'S PLACEMENT LAWS.** Every court edge a whole MESH_STEP multiple
+  (one vertex wide at the 0.8 m grid — a worn stripe at speed, never a
+  geometry claim), the lines clamp to the court's extent (paint never bleeds
+  past a corner), the box sits on ground where `park5Height` is exactly 0 and
+  clear of the ramp/deck/mound/footings/pad/curb (no steel rides it — the
+  lot holds no rails over the court). grindcheck pins all of it.
+- **THE STEEL WEARS ITS DISTRICT.** `STEEL_FINISH` — galvanized zinc at the
+  water and the work yards (EAST, LOT: cooler, brighter, more metallic),
+  painted steel in the park (PLAZA's faded civic blue-grey — its own current
+  look, QUARRY's bone, COMMONS's garden green), coping paint per district,
+  district caps at the latch points. `paintRailSteel` rides the barrel's own
+  vertex colors: the ridden top line carries the contact sheen — brightest at
+  the latch points (t = 0.18/0.5/0.82, the same single-sourced list the feet
+  and caps ride), oxidized dark between; copings chip to bare steel at the
+  hash's spots; `lip: true` rails earn a wider, brighter highlight line so the
+  edge reads at speed. This is the park's traffic remembered AT BUILD TIME —
+  wear.js still owns this run's scuffs, and the two layers ride separately.
+  THE TERMINAL keeps its exact current steel: same geometry (one height
+  segment), same materials, no vertex pass.
+- **THE TRANSITION STAIN.** The arc under a coping's crest is the one every
+  landing walks: the transition face (sloped ground within 1.8 m of a coping,
+  below its crest) carries the walked-hundred-times stain, deepening toward
+  the crest. The slope gate keeps it on the ARC — flat aprons keep their own
+  wear laws. The terminal never.
+- **THE PROOF.** grindcheck grows five `#8840` laws — the module's purity
+  (no three, no RNG, RUN_V stays 12), the district keys (the pours' own
+  strictness), the ANTI-FLATTEN core (five distinct languages from one
+  neutral pour at sampled vertices, the terminal's sample frozen byte-exact),
+  the court's placement (grid / flat / clear / footprint), and the steel's
+  finish (six keys, the terminal's row the bytes it replaces, the plaza's bar
+  its own current look, five pairwise-distinct bars, steelFor reading the
+  SAME districtAt the ground does, and the art wire: hook site, import, the
+  terminal's skipped contact pass, its original geometry, the cap recipe).
+  Prove-red: the `surfacesflat` mutant flattens surfaceLaw to identity and
+  the anti-flatten law reddens (`mutate surfacesflat: caught`). Two source
+  pins re-anchored with justification (#8842 precedent): slice 172's cylinder
+  construction site grew heightSegments (the contact pass needs segments
+  along the barrel), and slice 200's railMat bytes moved from art.js into
+  surfaces.js's STEEL_FINISH — both pins' intents stand, their sites moved.
+- **HONEST GAPS.** The lip highlight is lip-only by design (ledge,
+  shelf-north/south, esplanade — the `lip: true` rails); non-lip copings get
+  chips + contact sheen, not the wider line. The lot's court is palette-only
+  — it marks the yard, it never implies a geometry the sim doesn't have. The
+  vertex pass is static: a run's scuffs still come from wear.js over the top
+  (two layers, one source each). And the terminal is untouched everywhere —
+  its pair on the sheet is the freeze's proof, not a before/after.

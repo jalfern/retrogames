@@ -9,6 +9,7 @@ import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walker
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
+import { surfaceLaw, steelFor, STEEL_FINISH, h2 } from './surfaces.js' // #8840 — THE SKATE SURFACES: the law module under test — the five districts' ground languages ride the mesh's own vertex palette (slice 199's composite law), the terminal's key stays (#8820); the rail build reads the steel's finish table from the same module
 
 // slice 69: the grid and its stride come from park.js (MESH_RANGE/MESH_STEP)
 // — park.meshHeightAt reconstructs THIS triangulation, so a word plate seats
@@ -26,6 +27,10 @@ function n2(x, z) {
     h = (h ^ (h >>> 13)) >>> 0
     return (h % 1000) / 1000
 }
+
+// #8840 — the reused palette carrier for surfaceLaw (the fill loop must not
+// allocate per vertex; the law module mutates this object in place).
+const SUR = { r: 0, g: 0, b: 0 }
 
 // deterministic hash for baked-in speckle (no Math.random — art is stable frame to frame)
 function rnd01(i) {
@@ -142,6 +147,15 @@ function concreteColor(x, z, y, out, worn) {
         if (tn > 0.7) { const k = 1 - (tn - 0.7) * 0.4; r *= k; gr *= k; b *= k }   // worn dark at the walls
         if (tn < 0.24) { r *= 1.08; gr *= 1.07; b *= 1.05 }   // polished bright, the crowd's lanes
     }
+    // #8840 — THE SKATE SURFACES: the district's own ground language rides
+    // this vertex palette (surfaces.js, the law module — pure, deterministic,
+    // terminal-identity), after the base pours above and before the aging
+    // laws below: the identity sets the language, the depth/slope/mottle/
+    // wear laws still age it. The reused object keeps the fill loop
+    // allocation-free (the mesh is ~56k vertices × 3 palettes).
+    SUR.r = r; SUR.g = gr; SUR.b = b
+    surfaceLaw(x, z, y, slope, SUR)
+    r = SUR.r; gr = SUR.g; b = SUR.b
     if (y < -0.2) { const d = Math.min(1, -y / 5); r -= d * 0.34; gr -= d * 0.30; b -= d * 0.14 }  // bowls darken cool
     if (y > 1.5) { r += 0.05; gr += 0.04 }                 // decks catch sun
     if (slope > 0.5) { r -= 0.10; gr -= 0.10; b -= 0.04 }   // steep walls shade
@@ -1368,6 +1382,56 @@ export function buildPolishLayers(scene) {
     }
 }
 
+// #8840 — the latch points: the cap joints every rail carries (t = 0.18 /
+// 0.5 / 0.82 — the feet and caps below ride the same single-sourced list),
+// and where the board latches and the feet land the steel is contact-polished.
+const LATCH_TS = [0.18, 0.5, 0.82]
+
+// #8840 — THE STATIC CONTACT PASS on a rail barrel: the steel remembers the
+// park's traffic, not this run (wear.js owns the run's scuffs). The ridden top
+// line carries the contact sheen — brightest at the latch points, oxidized
+// dark between them; copings wear their district's paint and chip to bare
+// steel at the hash's spots (cool-dark where the paint lifted); lip rails earn
+// a wider, brighter highlight line on the lip so the edge reads at speed. The
+// vertex colors MULTIPLY the district's finish color — one pass serves every
+// district, and the terminal never comes here (#8820's steel stays).
+function paintRailSteel(bar, len, r) {
+    const geo = bar.geometry
+    const pos = geo.attributes.position
+    // world-up in the cylinder's local space: the rail axis is local +Y, so
+    // the up vector's radial part names the barrel's top line. Sloped rails
+    // (the drop-in, the bank spur) keep their own true top — the radial part
+    // is normalized, so the band sits on the line the sun actually rakes.
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(bar.quaternion.clone().invert())
+    const upR = Math.hypot(up.x, up.z)
+    const cols = new Float32Array(pos.count * 3)
+    const lip = r.lip === true
+    const coping = r.kind === 'coping'
+    const grime = lip ? 0.66 : 0.78          // the oxidized base — a lip reads brighter against it
+    const bandPow = lip ? 5 : 8             // the lip's highlight line is the wider one
+    for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
+        const rad = Math.hypot(x, z)
+        let v = grime, cr = 1, cg = 1, cb = 1
+        if (rad > 0.001 && upR > 0.001) {
+            const t = (y + len / 2) / len
+            const topAlign = (x * up.x + z * up.z) / (rad * upR)
+            const topBand = Math.pow(Math.max(0, topAlign), bandPow)
+            let latchW = 0
+            for (const lt of LATCH_TS) { const d = (t - lt) / 0.07; latchW += Math.exp(-d * d) }
+            if (latchW > 1) latchW = 1
+            v = grime + (1 - grime) * topBand * (0.45 + 0.55 * latchW)
+            if (coping) {
+                // the paint chips where the hash says — bare steel shows cool
+                const ch = h2(Math.round(y * 3), Math.round((x + z) * 20))
+                if (ch < 0.16 && topAlign > -0.3) { v *= 0.74; cr = 0.92; cg = 0.96; cb = 1.04 }
+            }
+        }
+        cols[i * 3] = v * cr; cols[i * 3 + 1] = v * cg; cols[i * 3 + 2] = v * cb
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3))
+}
+
 export function buildPark(scene) {
     const N = Math.ceil((RANGE * 2) / STEP)
     // #8161 — THE DISTRICT BECOMES REAL TERRAIN: the grid's x span runs east
@@ -1496,17 +1560,42 @@ export function buildPark(scene) {
     // was invisible (measured: the strip's whole pixel contribution was 0.44/255
     // at the chase seat). A darker, rougher, oxidized rail gives the mirror
     // something to read against: the ridden line is the bright one.
-    const railMat = new THREE.MeshStandardMaterial({ color: 0x6e767f, roughness: 0.5, metalness: 0.6 })
-    const capMat = new THREE.MeshStandardMaterial({ color: 0xf2b13c, roughness: 0.5, metalness: 0.4 })
+    // #8840 — and the steel wears its DISTRICT (surfaces.js's finish table):
+    // galvanized zinc at the water and the work yards (EAST, LOT), painted
+    // steel in the park (PLAZA's faded civic blue-grey — its own current
+    // look — QUARRY's bone, COMMONS's garden green), coping paint on the
+    // ridden lips, district caps at the latch points. The static contact
+    // sheen rides the barrel's own vertex colors (paintRailSteel below) —
+    // the park's traffic remembered at build time, never this run's paint
+    // (wear.js owns the run). THE TERMINAL keeps its exact current steel:
+    // same geometry, same materials, no vertex pass (#8820 untouched).
+    const railMats = new Map()
+    const steelMat = (key, kind, vertex) => {
+        const id = `${key}:${kind}:${vertex ? 1 : 0}`
+        let m = railMats.get(id)
+        if (!m) {
+            const f = STEEL_FINISH[key] || STEEL_FINISH.plaza
+            const p = kind === 'cap' ? { color: f.cap, roughness: 0.5, metalness: 0.4 }
+                : kind === 'coping' ? f.coping : f.bar
+            m = new THREE.MeshStandardMaterial({ color: p.color, roughness: p.roughness, metalness: p.metalness, vertexColors: vertex === true })
+            railMats.set(id, m)
+        }
+        return m
+    }
     for (const r of RAILS) {
         const a = new THREE.Vector3(r.ax, r.ay, r.az), b = new THREE.Vector3(r.bx, r.by, r.bz)
         const len = a.distanceTo(b)
-        const bar = new THREE.Mesh(new THREE.CylinderGeometry(RAIL_R, RAIL_R, len, 10), railMat)
+        const fin = steelFor(r)
+        const terminal = fin.key === 'terminal'
+        const bar = new THREE.Mesh(
+            new THREE.CylinderGeometry(RAIL_R, RAIL_R, len, 10, terminal ? 1 : Math.max(1, Math.round(len / 0.5))),
+            steelMat(fin.key, r.kind === 'coping' ? 'coping' : 'bar', !terminal))
         bar.position.copy(a).lerp(b, 0.5)
         bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())
+        if (!terminal) paintRailSteel(bar, len, r)   // #8840 — the static contact pass
         bar.castShadow = true
         scene.add(bar)
-        for (const t of [0.18, 0.5, 0.82]) {
+        for (const t of LATCH_TS) {
             const p0 = a.clone().lerp(b, t)
             // #8871 — ground-aware leg base: the world's steel stands on the
             // ground under it. Every prior rail's feet sit on ground at or
@@ -1515,11 +1604,13 @@ export function buildPark(scene) {
             // steel over a bed BELOW 0 — its legs stand on the drained pad
             // floor, not the plaza plane. min(0, ground) keeps every prior
             // leg byte-identical.
+            // #8840 — and the foot wears its district's steel: the same
+            // STEEL_FINISH law the barrel and caps ride, never a shared grey.
             const base = Math.min(0, groundHeightAt(p0.x, p0.z))
-            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.07, p0.y - base, 0.07), railMat)
+            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.07, p0.y - base, 0.07), steelMat(fin.key, 'bar', false))
             foot.position.set(p0.x, (p0.y + base) / 2, p0.z)
             scene.add(foot)
-            const cap = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), capMat)
+            const cap = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), steelMat(fin.key, 'cap', false))
             cap.position.copy(p0)
             scene.add(cap)
         }
