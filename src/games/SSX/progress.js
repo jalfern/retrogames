@@ -12,7 +12,7 @@
 // missing or corrupted book falls back to the starters — the ladder never
 // takes a rider back and never bricks the select.
 
-import { ROSTER } from './sim.js'
+import { ROSTER, CFG, PLACE_PTS } from './sim.js'
 
 export const UNLOCK_KEY = 'ssx.riders.v1'
 
@@ -101,6 +101,100 @@ export function saveFreerideBest(best) {
     try {
         if (typeof localStorage !== 'undefined') {
             localStorage.setItem(FREERIDE_BEST_KEY, JSON.stringify(best))
+        }
+    } catch { /* the session keeps it; the disk does not */ }
+}
+
+// #9002 scout (slot d, 2026-12-19) — the career's reward loop. The original's
+// World Circuit was the mode players spent most of their time in (SSX (2000),
+// EA Canada): a three-heat set paid a MEDAL (gold P1 / silver P2 / bronze P3),
+// medals paid EXPERIENCE that grew the rider's stats, and the experience walked
+// a rank ladder from NEWBIE to MASTER. Here every run ended at zero but the
+// three earned riders — no medal language on any sheet, nothing that grew
+// between runs. This is the same loop on our books, pure and guarded like the
+// rest of progress.js:
+//
+// - MEDALS by the tournament's own place (g.place — the final standings rank,
+//   the number the unlock ladder already reads): P1 GOLD, P2 SILVER, P3 BRONZE.
+//   SHOWOFF medals scale off the house bank the way the original's Showoff
+//   medals scaled off its course targets (Snowdream paid 10k/50k/100k bronze/
+//   silver/gold on a ~10k course — so x1 / x5 / x10 of the house; our house is
+//   CFG.showoffTarget, 8000). A cleared house therefore always pays at least
+//   bronze; 40k silver; 80k gold. Warmup and freeride bank nothing, so they
+//   win nothing — the same law the unlock ladder lives by.
+// - XP from the game's own economy: race place points x10 (the 10/7/5/3/2/1
+//   table rule 6 already pays), Showoff score/100. The original's XP table is
+//   not public; the curve is ours and named here so the next pass can re-tune
+//   it against a measured ladder.
+// - RANKS are the original's ten names, walked at the XP marks below.
+export const CAREER_KEY = 'ssx.career.v1'
+
+export const RANKS = ['NEWBIE', 'ROOKIE', 'SENSEI', 'CONTENDER', 'NATURAL', 'STAR', 'VETERAN', 'CHAMP', 'SUPERSTAR', 'MASTER']
+export const RANK_XP = [0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200]
+
+export const emptyCareer = () => ({ medals: { GOLD: 0, SILVER: 0, BRONZE: 0 }, xp: 0, runs: 0 })
+
+// The medal a run pays, pure. `place` is the tournament place (g.place);
+// `score` is the rider's banked score at the line.
+export function medalFor({ mode, end, place = 0, score = 0 } = {}) {
+    if (mode === 'race' && (end === 'win' || end === 'lose')) {
+        if (place === 1) return 'GOLD'
+        if (place === 2) return 'SILVER'
+        if (place === 3) return 'BRONZE'
+        return null
+    }
+    if (mode === 'showoff' && end === 'win') {
+        if (score >= CFG.showoffTarget * 10) return 'GOLD'
+        if (score >= CFG.showoffTarget * 5) return 'SILVER'
+        return 'BRONZE'
+    }
+    return null
+}
+
+// The experience a run pays, pure — zero for a ride that banks nothing.
+export function xpFor({ mode, end, place = 0, score = 0 } = {}) {
+    if (mode === 'race' && (end === 'win' || end === 'lose') && place >= 1) {
+        return PLACE_PTS[Math.min(PLACE_PTS.length - 1, place - 1)] * 10
+    }
+    if (mode === 'showoff' && end === 'win') return Math.round(score / 100)
+    return 0
+}
+
+// The rank an XP total walks, pure — monotone by construction (the marks rise).
+export function rankFor(xp) {
+    let r = 0
+    for (let i = 0; i < RANK_XP.length; i++) if ((xp | 0) >= RANK_XP[i]) r = i
+    return RANKS[r]
+}
+
+// The bank, pure: a new book from the old plus one run's pay. A repeat never
+// takes a medal back; the totals only grow.
+export function bankCareer(book, { medal = null, xp = 0 } = {}) {
+    const src = book && book.medals ? book : emptyCareer()
+    const next = { medals: { GOLD: 0, SILVER: 0, BRONZE: 0, ...src.medals }, xp: (src.xp | 0) + (xp | 0), runs: (src.runs | 0) + 1 }
+    if (medal && next.medals[medal] != null) next.medals[medal] += 1
+    return next
+}
+
+export function loadCareer() {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            const raw = localStorage.getItem(CAREER_KEY)
+            if (raw) {
+                const b = JSON.parse(raw)
+                if (b && b.medals && Number.isFinite(b.xp) && b.xp >= 0 && Number.isFinite(b.runs) && b.runs >= 0) {
+                    return { medals: { GOLD: b.medals.GOLD | 0, SILVER: b.medals.SILVER | 0, BRONZE: b.medals.BRONZE | 0 }, xp: b.xp | 0, runs: b.runs | 0 }
+                }
+            }
+        }
+    } catch { /* private mode, a stale book — the career starts at zero */ }
+    return emptyCareer()
+}
+
+export function saveCareer(book) {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(CAREER_KEY, JSON.stringify(book))
         }
     } catch { /* the session keeps it; the disk does not */ }
 }
