@@ -1082,11 +1082,9 @@ export function park6Height(x, z) {
     }
     // The wall — the ridge with the broken window: the notch drops the wall
     // to its sill, the rest stands at full height. max() against the field.
-    if (x > WALL6.x0 - 0.6 && x < WALL6.x1 + 0.6 && z > WALL6.z0 && z < WALL6.z1) {
-        const inWindow = z > WINDOW6.z0 && z < WINDOW6.z1
-        const wh = inWindow ? WINDOW6.sill : WALL6.h
-        h = Math.max(h, wh * band(x, WALL6.x0 - 0.6, WALL6.x0, WALL6.x1, WALL6.x1 + 0.6))
-    }
+    // (#9011: the term itself IS wallFieldHeight below — the wall's own voice
+    // reads the same field, one law, one expression.)
+    h = Math.max(h, wallFieldHeight(x, z))
     // The kicker — K2's law (a pow(ss, 2) wedge) facing the window (+x):
     // the zero grade at the west end is the roll-on, the crest's step-off
     // is the launch over the sill.
@@ -1105,6 +1103,22 @@ export function park6Height(x, z) {
             band(z, d.z - 0.85, d.z - 0.55, d.z + 0.55, d.z + 0.85)
     }
     return h
+}
+
+/** The wall field's OWN height at (x, z) — the bearing ridge where the notch
+ *  does not drop it, the sill where it does, 0 outside the band. THE WALL'S
+ *  OWN VOICE (#9011): the sim's landing snap and grounded follow ask this,
+ *  never max() — no other field's height enters the question, so the sill's
+ *  floor route, the mezzanine's slab, the kicker's face, the roof, the
+ *  transitions, the banks and the desks keep their own laws untouched. One
+ *  law, one expression: park6Height's wall term IS this function. */
+export function wallFieldHeight(x, z) {
+    if (x > WALL6.x0 - 0.6 && x < WALL6.x1 + 0.6 && z > WALL6.z0 && z < WALL6.z1) {
+        const inWindow = z > WINDOW6.z0 && z < WINDOW6.z1
+        const wh = inWindow ? WINDOW6.sill : WALL6.h
+        return wh * band(x, WALL6.x0 - 0.6, WALL6.x0, WALL6.x1, WALL6.x1 + 0.6)
+    }
+    return 0
 }
 
 /** The terminal's gradient — park5GradAt's central-difference law on

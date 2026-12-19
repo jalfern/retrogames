@@ -5570,6 +5570,71 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             `notch=${stream.notch} concourse=${stream.concourse} gate-line=${stream.latched} secs=${stream.successSecs}`)
     }
 
+    // #9011 — THE WALL HOLDS ITS LINE: the #8820 robustness note's named
+    // future. The resume fire's reproduction measured the carry: a GROUNDED
+    // FACE-CLIMB (land() fires zero times inside the band), so the law answers
+    // at BOTH contacts through the wall's own field (park.wallFieldHeight),
+    // never max() — the wall must BE the ground at the contact. Close the
+    // notch with the prove-red's own splices (raised sill, zero-width) and the
+    // stream DIES at the ridge: the rider tumbles into the wall's west face
+    // instead of crawling across the top. The open-notch run above stays green
+    // and byte-identical (the sill's peak field 0.5 stays under the body line
+    // 1.5 — the floor route never hears the law). Prove-red: splice the wall
+    // check out of the grounded follow and this row reds on the carry's return.
+    {
+        const streamRun = (v0) => {
+            const s = makeGame(7, 'run', 12)
+            s.phase = 'play'
+            s.speed = v0
+            const wps = [
+                { x: 252, z: -9 }, { x: 259, z: -2 }, { x: 261, z: 0 },
+                { x: 268.5, z: 0 }, { x: 274, z: 8 }, { x: 278, z: 10 }, { x: 284, z: 10 },
+            ]
+            let wi = 0, t = 0
+            while (t++ < 60 * 60 && !s.done) {
+                const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+                if (s.phase === 'tumble') return { tumbled: true, x: s.x, y: s.y, z: s.z }
+                if (s.phase !== 'play') break
+                const st = stateOf(s)
+                if (st.grinding) {
+                    if (st.grindBal > 0.12) pad.left = true
+                    if (st.grindBal < -0.12) pad.right = true
+                } else {
+                    const wp = wps[Math.min(wi, wps.length - 1)]
+                    const dx = wp.x - s.x, dz = wp.z - s.z
+                    if (Math.hypot(dx, dz) < 3.4 && wi < wps.length - 1) wi++
+                    const want = Math.atan2(dz, dx)
+                    let err = want - s.heading
+                    while (err > Math.PI) err -= 2 * Math.PI
+                    while (err < -Math.PI) err += 2 * Math.PI
+                    if (err > 0.05) pad.right = true
+                    if (err < -0.05) pad.left = true
+                    if (s.speed < CRUISE_MIN + 0.4) pad.b = true
+                }
+                step(s, pad, dt)
+            }
+            return { tumbled: false, x: s.x, y: s.y, z: s.z }
+        }
+        const sill0 = WINDOW6.sill
+        const z10 = WINDOW6.z1
+        let raised = null, zeroWidth = null
+        try {
+            WINDOW6.sill = 3.0            // the raised-sill splice — the ridge stands at the window
+            raised = streamRun(CRUISE_MIN)
+            WINDOW6.sill = sill0
+            WINDOW6.z1 = WINDOW6.z0       // the zero-width splice — the window was never broken
+            zeroWidth = streamRun(CRUISE_MIN)
+        } finally {
+            WINDOW6.sill = sill0
+            WINDOW6.z1 = z10
+        }
+        // at the wall: tumbled, on the band's west face, above the sill's peak
+        const atWall = (r) => r.tumbled && r.x > WALL6.x0 - 0.6 && r.x < WALL6.x1 && r.y >= 0.6
+        ok('#9011 THE WALL HOLDS ITS LINE — the wall-carry is dead: close the notch (the prove-red\'s own splices — raised sill, zero-width) and the terminal stream\'s grounded climb DIES at the ridge: the rider tumbles into the wall\'s west face (x inside the band, y above the sill) instead of crawling across the top and carrying to the concourse; the open-notch run above stays green and byte-identical (the sill\'s peak field 0.5 stays under the body line 1.5, and the wall must BE the ground at the contact — the mezzanine\'s slab and the kicker\'s face keep their laws); prove-red: splice the wall check out of the grounded follow and this row reds on the carry\'s return',
+            atWall(raised) && atWall(zeroWidth),
+            `raised=${JSON.stringify(raised)} zeroWidth=${JSON.stringify(zeroWidth)}`)
+    }
+
     // #8871 — THE LOT STREAM: the park's line rides its own steel end to end
     // (the issue's read: drop-in → ramp → deck → deck-edge grind → run-out).
     // One continuous run from the seat's north apron at the CRUISE FLOOR
