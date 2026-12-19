@@ -309,8 +309,15 @@ export default function MarioKart() {
                     const fc1 = FOG_C[1] + (deep ? FOG_C2[1] - FOG_C[1] : 0)
                     const fc2 = FOG_C[2] + (deep ? FOG_C2[2] - FOG_C[2] : 0)
                     for (let x = 0; x < W; x++) {
-                        const tx = wx | 0; const ty = wy | 0
-                        const c = (tx < 0 || ty < 0 || tx >= TX || ty >= TY) ? 0xff30a028 : gnd[ty * TX + tx]
+                        // #9106: torus-wrap into the 2048² ground (TX/TY are
+                        // powers of two, so & is the modulo). buildGround fills
+                        // every texel, so a wrapped sample always lands on
+                        // painted grass or road. The old OOB fallback 0xff30a028
+                        // was packed as 0xAARRGGBB into an 0xAABBGGRR buffer —
+                        // it decoded to (40,160,48), the grass R↔B-swapped, and
+                        // slabbed a flat off-palette tone over 23% of the frame
+                        // wherever the far fan left the texture.
+                        const c = gnd[(((wy | 0) & (TY - 1)) * TX) + ((wx | 0) & (TX - 1))]
                         const r = c & 255; const gg = (c >> 8) & 255; const b = (c >> 16) & 255
                         // shallow-water grain: a slow world-space ripple nudges
                         // the haze target a couple of levels so the band breathes
@@ -323,8 +330,7 @@ export default function MarioKart() {
                     }
                 } else {
                     for (let x = 0; x < W; x++) {
-                        const tx = wx | 0; const ty = wy | 0
-                        px[o++] = (tx < 0 || ty < 0 || tx >= TX || ty >= TY) ? 0xff30a028 : gnd[ty * TX + tx]
+                        px[o++] = gnd[(((wy | 0) & (TY - 1)) * TX) + ((wx | 0) & (TX - 1))] // #9106: wrapped, see above
                         wx += stepX; wy += stepY
                     }
                 }
