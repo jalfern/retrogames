@@ -974,24 +974,61 @@ const MystGame = () => {
               spotNdc[sid] = box
             }
             const domMesh = dom ? meshes.find((m) => m.uuid === dom) : null
-            // the caption's landmark(s) in frame: a tagged mesh the camera sees before any occluder
             const expect = n.expect || []
             const lm = meshes.filter((m) => m.userData.landmark && expect.includes(m.userData.landmark))
             let landmarkSeen = expect.length === 0
             let dbgFirst = null
-            const inFrustum = (c) => c.clone().applyMatrix4(cam.matrixWorldInverse).z < 0
-            for (const m of lm) {
-              m.updateWorldMatrix(true, false)
+            // two ways a landmark reads as seen, unioned:
+            //  a) underfoot — the straight ray to the landmark's center comes
+            //     back on it (the mechCar deck grate sits at the player's feet,
+            //     below a level lens, and is real);
+            //  b) in-frame — a fan over the landmark's projected box comes back
+            //     on it. The old single center ray could never hit a closed
+            //     building (its center hides behind the door) or a ring (its
+            //     center is the hole): the library and the summit gear read as
+            //     "not in view" while filling the arrival frame — scout #8.
+            const centerSeen = (m) => {
               const c = new THREE.Vector3()
               m.getWorldPosition(c)
               const dir = c.clone().sub(camPos)
-              if (dir.lengthSq() < 1e-6) continue
-              if (!inFrustum(c)) continue
+              if (dir.lengthSq() < 1e-6) return false
               dir.normalize()
               ray.set(camPos, dir)
               const h = ray.intersectObjects(meshes, false)[0]
-              if (dbgFirst === null && h) dbgFirst = label(h.object)
-              if (h && h.object === m) { landmarkSeen = true; break }
+              return !!(h && h.object === m)
+            }
+            for (const m of lm) {
+              if (centerSeen(m)) { landmarkSeen = true; break }
+              m.updateWorldMatrix(true, false)
+              if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
+              const gb = m.geometry.boundingBox
+              let x0 = 9, y0 = 9, x1 = -9, y1 = -9, front = 0
+              for (let ci = 0; ci < 8; ci++) {
+                const p = new THREE.Vector3(
+                  ci & 1 ? gb.max.x : gb.min.x,
+                  ci & 2 ? gb.max.y : gb.min.y,
+                  ci & 4 ? gb.max.z : gb.min.z)
+                p.applyMatrix4(m.matrixWorld)
+                p.applyMatrix4(cam.matrixWorldInverse)
+                if (p.z > -0.05) continue // corner behind the eye: drop it
+                front++
+                p.applyMatrix4(cam.projectionMatrix)
+                x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x)
+                y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y)
+              }
+              if (!front) continue
+              x0 = Math.max(x0, -1); x1 = Math.min(x1, 1)
+              y0 = Math.max(y0, -1); y1 = Math.min(y1, 1)
+              if (x1 <= x0 || y1 <= y0) continue
+              for (let fi = 0; fi <= 6; fi++) for (let fj = 0; fj <= 6; fj++) {
+                ray.setFromCamera(new THREE.Vector2(
+                  x0 + (x1 - x0) * (fi / 6),
+                  y0 + (y1 - y0) * (fj / 6)), cam)
+                const h = ray.intersectObjects(meshes, false)[0]
+                if (dbgFirst === null && h) dbgFirst = label(h.object)
+                if (h && h.object === m) { landmarkSeen = true; break }
+              }
+              if (landmarkSeen) break
             }
             // #8203 — the light law's data: every PointLight in the view and
             // the dimmest hot spot's irradiance (Σ I/d², inverse-square, zero
