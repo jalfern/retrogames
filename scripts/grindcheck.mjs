@@ -102,7 +102,7 @@
 
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
-import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
+import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT, STREETLINE_KIT, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
 import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, PARK3, PARK4, park3Height, park4Height, GARDEN4, BERM4, KICKER4, LEDGE4, BOWL3, KICKER3, SHELF3, CHUTE3, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, QUARRY_SEAT, QUARRY_BOUND, COMMONS_SEAT, COMMONS_BOUND, PARK5, park5Height, RAMP5, DECK5, MOUND5, FOOTINGS5, FOOTING5_H, PAD5, CURB5, PARK5_RAILS, LOT_SEAT, LOT_BOUND, PARK6, park6Height, MEZZ6, RAMP6, WALL6, WINDOW6, KICKER6, MOUND6, DESKS6, DESK6_H, TERMINAL_RAILS, TERMINAL_SEAT, TERMINAL_BOUND, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS, PARK3_RAILS, PARK4_RAILS } from '../src/games/GrindCity/park.js'
@@ -6167,6 +6167,52 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         ok('#8820 the terminal kit sits inside the park on flat floor and off the ridden ground — mezzanine, climb, both rails, wall, notch, kicker, crown, desks and seat all clear',
             terminalKitBad.length === 0 && TERMINAL_KIT.length >= 20,
             `${TERMINAL_KIT.length} anchors, ${terminalKitBad.length} bad${terminalKitBad.length ? ': ' + terminalKitBad.map(c => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''}`)
+    }
+
+    // #8948 — THE STREET WEARS THE LINE: the line-side dressing law. The kit
+    // sits inside the plaza, on FLAT concrete, and clear of every ridden
+    // surface — the drop-in ramp, the deck and its west fade, the pipe, the
+    // trench, both kickers, THE SPOT, the plaza rail, the apron, the secret
+    // bowl — AND clear of the recorded win line's own legs: the six trace
+    // boxes at baseline/f348c22 (run line, game cam) grown by 1.5 m. The
+    // dressing hugs the lane it dresses; it never stands in it.
+    {
+        const SL_BANDS = [
+            [-1, 13, -31, -17],      // the drop-in ramp
+            [-12, 30, -48, -31],     // the deck slab and its west fade seat
+            [-45, -25, -22, 10],     // the halfpipe
+            [-3, 13, 4, 10],         // the trench
+            [-1, 11, 1, 4.5],        // kicker K1
+            [-20, -14, -6.5, -3.5],  // kicker K2
+            [15.5, 21, -13.5, 1],    // THE SPOT and its pad
+            [-16, -2, -8, 4],        // the plaza rail's corridor
+            [21.5, 31.5, -6.5, 5],   // the apron
+        ]
+        const SL_LEGS = [
+            [2.9, 7.3, -25.5, -3.3],    // leg 0: drop-in bottom → gap-lane head
+            [2.0, 5.9, -6.3, 14.1],     // leg 1: the gap lane south
+            [-1.8, 5.0, 11.1, 17.8],    // leg 2: the south turn
+            [-9.0, 1.2, 4.7, 17.8],     // leg 3: the west climb
+            [-20.1, -6.0, -12.8, 7.7],  // leg 4: the west diagonal
+            [-28.0, -17.1, -30.3, -9.8],// leg 5: the north-west curve
+            [-28.0, -9.2, -36.8, -27.3],// leg 6: the north edge east
+        ]
+        const slBad = STREETLINE_KIT.filter((c) => {
+            if (c.x < -BOUND || c.x > BOUND || c.z < -BOUND || c.z > BOUND) return true
+            if (Math.abs(parkHeight(c.x, c.z)) > 1e-9) return true                        // flat plaza only
+            for (const [x0, x1, z0, z1] of SL_BANDS) {
+                if (c.x > x0 - 1.5 && c.x < x1 + 1.5 && c.z > z0 - 1.5 && c.z < z1 + 1.5) return true
+            }
+            for (const [x0, x1, z0, z1] of SL_LEGS) {
+                if (c.x > x0 && c.x < x1 && c.z > z0 && c.z < z1) return true
+            }
+            const r2 = ((c.x - SECRET.x) / SECRET.r) ** 2 + ((c.z - SECRET.z) / SECRET.r) ** 2
+            if (r2 < 1.2) return true                                                      // the secret bowl
+            return false
+        })
+        ok('#8948 the street-line dressing sits inside the plaza on flat concrete and off the ridden ground — every feature band and the legs of the recorded win line all clear',
+            slBad.length === 0 && STREETLINE_KIT.length >= 10,
+            `${STREETLINE_KIT.length} anchors, ${slBad.length} bad${slBad.length ? ': ' + slBad.map(c => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''}`)
     }
 
     // Scenario drives reuse the shapes every earlier slice pinned: the plaza

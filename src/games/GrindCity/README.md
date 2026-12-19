@@ -15899,3 +15899,54 @@ or fails to parse (never pops empty). Every swapped prop is tagged
   The A/B sheets (recorder `lot` run, both sides): the gravel cone reads as a
   rubble pile, the horizon trees wear the shelf's canopies; the barricades and
   work lights are byte-identical on both sides, as promised.
+
+## THE STREET WEARS THE LINE (#8948 — the look axis: the line-side dressing the frozen sheet puts WITH the line, lane c)
+
+The skated line crossed bare concrete: the city ring (#8729's baked context)
+starts above ~25 m, the people (#8891) stand at the shop wall, and nothing —
+no palm, lamp, bin, planter or stop — hugged the curb, ledge or rail the line
+grides. The frozen environment-and-people sheet puts the dressing WITH the
+line; this slice puts it on the park's own geography, meshes + placement only.
+`STREETLINE_KIT` (ambience.js — explicit anchors, zero randomness) draws
+twelve anchors in buildCity's kit language, seated through `groundHeightAt`:
+
+- **THE FURNITURE WALK.** North of the line's last leg (z = -39.5, x -31 →
+  -13.6): palm, lamp, bin, planter, bus stop, palm, bin — the sheet's street
+  furniture line beside the skated lane. The lamps and bins ride the shelf
+  through the street's own loader (#8351 idiom, per-file parse fallback,
+  `userData.library` tag): `lamp`→lamp_post ×1.4 (the park kit's own GLB and
+  scale, #8930), `bin`→trash_a/trash_b by index — no new pull, no new license.
+- **THE VERGE.** One 19.6 m moss strip at z = -37.6 (x -32.1 → -12.5) between
+  the walk and the ridden lane, with two darker hash patches keeping it from
+  reading one slab — the sheet's planted verge between walk and road.
+- **THE PLAZA MOUTH.** Stone planters (trough + three blooms) at (0.5, -15)
+  and (9.5, -15), flanking the drop-in mouth the line enters by, 4.6 m off
+  the lane — the sheet's stone planters at the plaza mouth.
+- **THE WEST TOUCH.** A palm at (-29.5, -24.5) and a lamp at (-30.6, -28.2)
+  beside the line's west leg.
+- **THE TRAM CLAUSE.** Moving city life crossing the frame rides #8729's
+  existing traffic law — no new AI. On the plaza line run the tram rides its
+  own corridor 120 m east (TRAM_X 109.5), out of frame; nothing was built for
+  it here, and that is the honest state, not a gap.
+- **THE HONEST GAPS, NAMED.** What the shelf does not carry stays code-drawn:
+  the palms (no palm on the shelf; KayKit City Builder Bits — the hydrant's
+  source — enumerated 2026-12-19 carries none), the bus stop, the planters and
+  the verge. A pull for any of them is a later slice's job, license-checked at
+  the source (docs/MODELS.md).
+- **THE LAW.** grindcheck's street-line law: the twelve anchors sit inside the
+  plaza, on FLAT concrete, and clear of every ridden surface — the drop-in
+  ramp, the deck and its west fade, the pipe, the trench, both kickers, THE
+  SPOT, the plaza rail, the apron, the secret bowl — AND clear of the recorded
+  win line's own six legs (the trace at baseline/f348c22 grown by 1.5 m). The
+  dressing hugs the lane it dresses; it never stands in it. Prove-red: move
+  one anchor into a leg box and the law reddens, then restore.
+- **THE SCOPE FENCE.** Meshes + placement only: no sim change (RUN_V stays 12,
+  no pin moved), no steel law (#8761/#8871), no ground language (#8840 — the
+  verge is a placed mesh strip, not a surface pour), no people density
+  (#8351/#8891), no #8729 prop placement. eslint clean on the touched files;
+  the three scoped lint gates and the build green.
+- **THE PROOF.** grindcheck ALL GREEN — the street-line law stands (12 anchors,
+  0 bad) and every earlier law is byte-identical. The A/B sheets (recorder
+  `line` run, both sides): before is twelve frames of bare cracked concrete
+  through the north-west quadrant; after wears the furniture walk, the verge,
+  the mouth planters and the west touch at rider scale.
