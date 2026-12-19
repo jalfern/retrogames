@@ -862,6 +862,9 @@ if (!NODE_ONLY) {
         await page.evaluate(() => {
             const g = window.__game
             g.reset(3141)
+            g.release() // #8358: reset() closes the contract loop lock (#7780); this
+                        // section drives with real keys, so hand the clock back or the
+                        // sim never steps and every press below lands on a frozen world
             const gs = window.__tidybotTest.sim()
             gs.items.push(
                 { id: 9101, kind: 'cup', x: gs.rx + 5, y: gs.ry, vx: 0, vy: 0, state: 'loose', cont: null },
@@ -1160,6 +1163,7 @@ if (!NODE_ONLY) {
         ok(pTeal >= 3, `the papercraft bot is painted at its sim coords (teal pixels: ${pTeal})`)
         await paper.evaluate(() => {
             window.__game.reset(3141)
+            window.__game.release() // #8358: same loop-lock handback as the classic CARRY block
             const gs = window.__tidybotTest.sim()
             gs.items.push(
                 { id: 9101, kind: 'cup', x: gs.rx + 5, y: gs.ry, vx: 0, vy: 0, state: 'loose', cont: null },
