@@ -177,27 +177,38 @@ function drawLink(ctx, s) {
     const y = y0 - (walking && ph ? 1 : 0)
     if (s.dieT || s.inv) { ctx.globalAlpha = (s.dieT ? s.dieT : s.tick) % 8 < 4 ? 1 : 0.3 }
     if (walking) {
-        ctx.fillStyle = '#007800'
+        ctx.fillStyle = '#583018' // #8839: stride legs match the boots
         if (s.dir === 'left' || s.dir === 'right') {
             const sgn = s.dir === 'left' ? -1 : 1
             if (ph) { ctx.fillRect(x + 6 + sgn * 3, y + 13, 3, 5); ctx.fillRect(x + 3 - sgn * 2, y + 14, 3, 4) }
             else { ctx.fillRect(x + 2, y + 14, 3, 4); ctx.fillRect(x + 6, y + 14, 3, 4) }
         } else if (ph) { ctx.fillRect(x - 1, y + 13, 3, 5); ctx.fillRect(x + 8, y + 13, 3, 5) }
-        else { ctx.fillRect(x + 2, y + 14, 3, 4); ctx.fillRect(x + 5, y + 14, 3, 4) }
+        else { ctx.fillRect(x + 2, y + 14, 2, 4); ctx.fillRect(x + 6, y + 14, 2, 4) }
     }
-    // #6638 art pass: shade the flat slab — silhouette, the #f8b800 face
-    // geometry (the zeldaplay probe: >=8 px of #f8b800 in the box the sim
-    // puts him in) and the 10px footprint are unchanged. Presentation only;
-    // palette unchanged — bright highlight #30c040, shadow #004010, brim
-    // #005818, belt #583018, chin #d89800 all already in the palette.
-    ctx.fillStyle = '#30c040'; ctx.fillRect(x, y + 6, 10, 2)      // shoulder highlight
+    // #8839 art pass (rung 7): the slab read as a stack of stripes, so rebuild
+    // the silhouette in NES idiom — cap dome over a brim with side flaps, a
+    // shaded face with eyes and a chin line, sleeves at the tunic sides, a
+    // flared hem and separate brown boots. The #f8b800 face geometry (the
+    // zeldaplay probe: >=8 px of #f8b800 in the box the sim puts him in —
+    // side/chin shades leave ~26 centre px) and the 10px footprint are
+    // unchanged. Presentation only; palette unchanged — bright highlight
+    // #30c040, shadow #004010, brim #005818, belt/boots #583018, chin #d89800.
+    ctx.fillStyle = '#583018'                                   // boots, under the hem
+    if (!walking) { ctx.fillRect(x + 2, y + 15, 2, 3); ctx.fillRect(x + 6, y + 15, 2, 3) }
+    ctx.fillStyle = '#007800'; ctx.fillRect(x - 1, y + 8, 1, 4); ctx.fillRect(x + 10, y + 8, 1, 4)  // sleeves
+    ctx.fillStyle = '#f8b800'; ctx.fillRect(x - 1, y + 12, 1, 2); ctx.fillRect(x + 10, y + 12, 1, 2) // hands
+    ctx.fillStyle = '#30c040'; ctx.fillRect(x, y + 7, 10, 1)      // shoulder highlight
     ctx.fillStyle = '#00a800'; ctx.fillRect(x, y + 8, 10, 5)      // tunic body
-    ctx.fillStyle = '#004010'; ctx.fillRect(x, y + 13, 10, 2)      // hem shade
     ctx.fillStyle = '#583018'; ctx.fillRect(x, y + 11, 10, 1)      // belt
-    ctx.fillStyle = '#f8b800'; ctx.fillRect(x + 1, y, 8, 6)
-    ctx.fillStyle = '#d89800'; ctx.fillRect(x + 1, y + 5, 8, 1)     // chin shade
-    ctx.fillStyle = '#30c040'; ctx.fillRect(x + 2, y - 4, 6, 1)     // peak highlight
-    ctx.fillStyle = '#00a800'; ctx.fillRect(x + 2, y - 3, 6, 2)     // peak body
+    ctx.fillStyle = '#00a800'; ctx.fillRect(x - 1, y + 13, 12, 1)  // flared hem
+    ctx.fillStyle = '#004010'; ctx.fillRect(x - 1, y + 14, 12, 1)  // hem shade
+    ctx.fillStyle = '#f8b800'; ctx.fillRect(x + 1, y, 8, 6)        // face
+    ctx.fillStyle = '#d89800'
+    ctx.fillRect(x + 1, y, 1, 5); ctx.fillRect(x + 8, y, 1, 5)     // head-side shade
+    ctx.fillRect(x + 1, y + 5, 8, 1)                                // chin shade
+    ctx.fillStyle = '#30c040'; ctx.fillRect(x + 2, y - 4, 6, 1)     // cap dome highlight
+    ctx.fillStyle = '#00a800'; ctx.fillRect(x + 1, y - 3, 8, 2)     // cap dome
+    ctx.fillStyle = '#005818'; ctx.fillRect(x, y, 1, 2); ctx.fillRect(x + 9, y, 1, 2)  // cap side flaps
     ctx.fillStyle = '#005818'; ctx.fillRect(x - 1, y - 1, 12, 2)     // brim
     ctx.fillStyle = '#30c040'; ctx.fillRect(x - 1, y - 1, 12, 1)     // brim highlight
     ctx.fillStyle = '#000'; const eo = s.dir === 'left' ? -1 : s.dir === 'right' ? 2 : 1
