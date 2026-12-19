@@ -567,6 +567,71 @@ export function buildNoseArt(accentHex, variant) {
     return g
 }
 
+// ---- #8986 item 4: per-rival identity at chase distance.
+// The seven liveries read as seven at the grid, but mid-pack at speed colour
+// compresses — and the nose motifs face FORWARD, inside buildKart's view, so
+// the GLB swap removes them with it and the chase camera only ever sees a
+// rival's TAIL anyway. So each driver carries a rear glyph board: a dark plate
+// with one of seven deterministic accent glyphs, mounted on the kart ROOT (like
+// the driver) so it survives the model swap. The board tilts up toward the
+// chase eye (rear-upper hemisphere law, gated in cometdrifthdpackcheck) and
+// sits behind the tailgate, under the cage top. Node-safe: plain primitives.
+export const REAR_ART = {
+    // primitive fallback: over the wing (top 0.525), behind the brake lamps (z -0.631)
+    primitive: { y: 0.56, z: -0.66 },
+    // authored GLB (root units, measured from dune_buggy.glb): the cage/paint
+    // mass never passes z -0.73, the chrome exhaust tail ends at z -0.77, the
+    // cage tops at y 0.72 (whole model y 0.74), exhaust outlets exit y 0.221 —
+    // the board sits behind the cage mass, under the top line, above the pipes.
+    glb: { y: 0.58, z: -0.80 },
+    plate: { w: 0.56, h: 0.26, t: 0.035, tilt: 0.30 },
+    glyphEmissive: 0.45,
+}
+// One glyph per driver in the pack — the motif count IS the field size.
+export const REAR_MOTIFS = 7
+
+export function buildRearArt(accentHex, variant) {
+    const g = new THREE.Group()
+    const v = ((variant | 0) % REAR_MOTIFS + REAR_MOTIFS) % REAR_MOTIFS
+    const plateMat = new THREE.MeshStandardMaterial({ color: 0x14101a, roughness: 0.7, metalness: 0.15 })
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(REAR_ART.plate.w, REAR_ART.plate.h, REAR_ART.plate.t), plateMat)
+    g.add(plate)
+    const m = new THREE.MeshStandardMaterial({
+        color: accentHex, emissive: new THREE.Color(accentHex), emissiveIntensity: REAR_ART.glyphEmissive,
+        metalness: 0.25, roughness: 0.35,
+    })
+    m.userData.ghost = true // the accent mirrors in the asphalt smear, like the trim
+    const bar = (w, h, x, y, rot = 0) => {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.03), m)
+        b.position.set(x, y, -0.03); b.rotation.z = rot; g.add(b)
+    }
+    const ring = (r, tube, seg, rotZ = 0) => {
+        const t = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 6, seg), m)
+        t.position.set(0, 0.005, -0.03); t.rotation.z = rotZ; g.add(t)
+    }
+    if (v === 0) { // twin chevrons over a bar
+        bar(0.24, 0.045, -0.065, 0.05, 0.55); bar(0.24, 0.045, 0.065, 0.05, -0.55); bar(0.24, 0.045, 0, -0.06)
+    } else if (v === 1) { // ring + centre dot
+        ring(0.085, 0.026, 14)
+        const d = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.03), m); d.position.set(0, 0.005, -0.03); g.add(d)
+    } else if (v === 2) { // cross
+        bar(0.3, 0.05, 0, 0.005, Math.PI / 4); bar(0.3, 0.05, 0, 0.005, -Math.PI / 4)
+    } else if (v === 3) { // triple stripes
+        for (const x of [-0.13, 0, 0.13]) bar(0.05, 0.22, x, 0.005)
+    } else if (v === 4) { // arrow
+        bar(0.26, 0.05, -0.04, 0.005)
+        bar(0.14, 0.045, 0.11, 0.055, -0.7); bar(0.14, 0.045, 0.11, -0.045, 0.7)
+    } else if (v === 5) { // diamond ring (a 4-segment torus reads as a diamond)
+        ring(0.09, 0.026, 4)
+    } else { // zigzag
+        bar(0.18, 0.045, -0.08, 0.07); bar(0.18, 0.045, 0.08, 0.005); bar(0.18, 0.045, -0.08, -0.06)
+    }
+    g.rotation.x = REAR_ART.plate.tilt // face the rear-upper hemisphere the chase eye lives in
+    g.userData.parts = ['plate']
+    g.userData.variant = v
+    return g
+}
+
 // ---- karts: exposed-wheel buggies assembled from primitives, livery per
 // driver. Node-safe: plain materials, no textures.
 // #8227: the livery glow. In canyon shade at a ~7° dusk sun a kart body reads

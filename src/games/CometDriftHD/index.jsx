@@ -19,7 +19,7 @@ import WatchButton, { WatchToast, AttractWatchButton } from '../../components/Wa
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import {
     S, trackGeometryStats, buildKart, makePool, buildArch, buildTireBars, buildSceneryItem, buildMesas, buildHills, wallTopYAt, worldAnchor, courseFloorY,
-    loadBuggy, decorateBuggy, kartYaw, BUGGY_SCALE, elevAt, roadRollYAt, seatRollYAt, seatBankAt, buildDriver, spinBlurAt, landingSquash, makeStreakPool, plateauYAt,
+    loadBuggy, decorateBuggy, kartYaw, BUGGY_SCALE, elevAt, roadRollYAt, seatRollYAt, seatBankAt, buildDriver, buildRearArt, REAR_ART, spinBlurAt, landingSquash, makeStreakPool, plateauYAt,
     applySkyDither, makeStarDefs, twinkle, makeBlobShadow, exhaustOutlets, BRAKE_IDLE, BRAKE_ON, STEER_MAX,
     hudScale, hudTop, tintFor, envWashFor, SKY_STOPS, refOverlayStats, attractLayout, attractSelectGeom, sunShadow, PILL_DOCK,
     buildKartGhost, GHOST, buildMesaShadows, MESA_SHADOW,
@@ -665,6 +665,14 @@ export default function CometDriftHD() {
             // survives the GLB swap and tilts with the suspension.
             const driver = buildDriver(ACCENT[k.color] || '#fff')
             m.add(driver)
+            // #8986 item 4: the rear glyph board rides the root too — the nose
+            // art inside the view dies with the GLB swap, and the chase camera
+            // only ever sees this tail anyway. Repositioned to the GLB anchor
+            // when the authored model lands below.
+            const rearArt = buildRearArt(ACCENT[k.color] || '#fff', kartMeshes.length)
+            rearArt.position.set(0, REAR_ART.primitive.y, REAR_ART.primitive.z)
+            m.add(rearArt)
+            m.userData.rearArt = rearArt
             scene.add(m)
             // #481 item 2: an ellipse hugging the buggy footprint that steers
             // with the kart, replacing the fixed-axis disc that dwarfed it.
@@ -709,6 +717,8 @@ export default function CometDriftHD() {
                 m.userData.brakeMat = dec.brakeMat
                 m.userData.wheelDefs = dec.wheels
                 km.spinMats = dec.spinMats
+                // #8986 item 4: the board moves to the authored tailgate anchor.
+                if (m.userData.rearArt) m.userData.rearArt.position.set(0, REAR_ART.glb.y, REAR_ART.glb.z)
                 // #1002: the ghost must mirror the AUTHORED body, not the
                 // primitive stand-in — rebuild it from the swapped group.
                 scene.remove(km.ghost)
