@@ -836,9 +836,10 @@ export const CURB5 = { x0: 198, x1: 236, z0: 44, z1: 45.5, h: 0.45 }
 // in code (docs/ART.md), squared to the lot's grid. Appended LAST into
 // RAILS so every stored grind.ri index into the plaza/East/quarry/commons/
 // terminal steel rides untouched (the TERMINAL_RAILS precedent #8820, the
-// deck-bar law #8096). All three ride bare — kind 'rail', no lip/deck/spot
-// flags, the terminal's own vocabulary — and the #7816 dormancy law is
-// RETIRED for the lot (this IS the later slice the law waited for).
+// deck-bar law #8096). All four ride bare (#8890 appended the lot's link
+// rail as the fourth) — kind 'rail', no lip/deck/spot flags, the terminal's
+// own vocabulary — and the #7816 dormancy law is RETIRED for the lot (this
+// IS the later slice the law waited for).
 export const PARK5_RAILS = [
     // The deck-edge line — the house law 0.7 over DECK5's crisp south pour
     // lip (the deck top 2.0 + 0.7 = 2.7, at z = DECK5.z1 = -16: the
@@ -869,6 +870,17 @@ export const PARK5_RAILS = [
     // ground-aware leg base) and its trail ribbon is skipped (the #5655
     // parkHeight plane would float above the drained floor).
     { id: 'foundation-beam', ax: 232.5, ay: 0.15, az: 21, bx: 232.5, by: 0.15, bz: 37, kind: 'rail' },
+    // The link rail — #8890 THE RAIL LINE SPREADS, the lot's first RAIL
+    // LINE link: one collinear east-west rail at the deck-line's own
+    // z (-16), house 0.7 over the flat asphalt east of the deck (the
+    // pour's east face fades out at x 233; the link stands a metre beyond
+    // it, x 234..239). The deck-line's tip pop carries the rider down onto
+    // it inside the latch window — steel left, steel caught, air between,
+    // the #3941 link law's own read at the park's cruise floor — and the
+    // link's tip pops the rider across the seam column (240 pours flat 0,
+    // #8820's law) onto the terminal's concourse floor. Appended LAST
+    // inside PARK5_RAILS: the #8871 three keep 24..26 byte-identical.
+    { id: 'lot-link', ax: 234, ay: 0.7, az: -16, bx: 239, by: 0.7, bz: -16, kind: 'rail' },
 ]
 
 /** The lot's surface height at (x, z). The same helper laws (ss/band), a
@@ -1013,7 +1025,8 @@ export const TERMINAL_RAILS = [
 // appended LAST (the TERMINAL_RAILS precedent, #8820) so every stored
 // grind.ri index — the plaza's 0..10, the East's 11..16, the quarry's
 // 17..19, the commons' 20..21, the terminal's 22..23 — rides untouched,
-// and the lot's three take 24..26.
+// and the lot's four take 24..27 (#8890's link rail appended last inside
+// PARK5_RAILS, the same append-only law one array down).
 export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS]
 
 /** The terminal's surface height at (x, z). The same helper laws (ss/band),
