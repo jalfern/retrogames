@@ -81,7 +81,7 @@ function pushClear(a, r, w, dp) {
 
 // ── skyline ─────────────────────────────────────────────────────────────────
 // Flat dusk towers at r 72–150 m: beyond every ride line, inside the sky dome
-// (r 260), deep enough in the fog band (far 200) to read as atmosphere. The
+// (r 360 — #9105's coverage law), deep enough in the fog band (far 200) to read as atmosphere. The
 // sun sits at azimuth atan2(180,-120) ≈ 123.7° — towers near that azimuth are
 // clamped low so the disc never gets swallowed whole. #8181: the radius is
 // post-push — towers whose box stood on the East District's ground (or on the
@@ -451,7 +451,7 @@ export const ROAD_LAMPS = Array.from({ length: 14 }, (_, i) => {
 
 // ── #8320 — the far ring: skyline depth behind the first ────────────────────
 // A second, slimmer, hazier ring past the first (r 152–178, inside the city
-// floor's 180 and the sky dome's 260): the fog band does the rest. Flat
+// floor's 180 and the sky dome's 360): the fog band does the rest. Flat
 // boxes, no machinery — depth, not detail.
 export const FAR_RING = Array.from({ length: 34 }, (_, i) => {
     const a = (i / 34) * Math.PI * 2 + (fr(i, 101) - 0.5) * 0.3
@@ -488,7 +488,7 @@ export const lotTone = (k, j) => fr(k * 41 + j * 7, 139)
 
 // ── #8729 — the far mass: the city keeps going past the far ring ────────────
 // Low hazed boxes past FAR_RING (r 185–251, on the extended floor, inside the
-// dome's 260): ground-level mass so the horizon reads as a city that continues,
+// dome's 360): ground-level mass so the horizon reads as a city that continues,
 // not a cut edge. Flat boxes, no machinery — depth, not detail.
 export const FAR_MASS = Array.from({ length: 44 }, (_, i) => {
     const a = (i / 44) * Math.PI * 2 + (fr(i, 141) - 0.5) * 0.25
@@ -542,7 +542,7 @@ export const HORIZON_BAND = Array.from({ length: 84 }, (_, i) => {
 // above): run the clear span, flip the heading at the ends, run it back.
 const HOLE = { x0: -MESH_RANGE, x1: MESH_EAST, z0: -MESH_RANGE, z1: MESH_RANGE }
 const OUT_R0 = 74                 // past the street wall's own reach (r 67 + dp/2 ≤ 72.3)
-const OUT_R1 = 246                // inside the frame's edge and the dome's 260
+const OUT_R1 = 246                // inside the frame's edge and the dome's 360
 const OUT_MIN = 40                // a span shorter than this is a alley, not a street
 
 // The radial span a blocker (polar center, footprint w×dp) takes off the

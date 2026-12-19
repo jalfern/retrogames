@@ -1773,6 +1773,17 @@ export const SKY_GRAD = [
 export const SUN_SKY_COL = '#ffbe6e'              // the SKY's sun disc — inc 6: low and amber
 export const SUN_DIR = { x: -120, y: 60, z: 180 } // where the dome puts it
 export const SKY_ENV_INTENSITY = 0.5              // tuned by eye against the dome
+// #9105 — the dome's radius is a COVERAGE LAW, not a taste: the sixth park
+// stands at x 239.5..288.5 (PARK6 / MESH_EAST), past the old 260 — a rider at
+// THE TERMINAL stood OUTSIDE the sky, so the hall's open side wore the clear
+// colour as a black slab (the band between the beam line and the floor, named
+// by rayAt at the repro camera: VOID — no geometry within 300 m, while every
+// other district's open face wore pale sky because it sits inside 260). R must
+// stand east of the shelf's farthest ride point plus the chase rig's margin
+// (MESH_EAST 288.5 + 8 = 296.5): every park's open faces then meet the dome —
+// a ray from inside a sphere always does — and the sky the hall wears is the
+// house's own gradient, not the void.
+export const SKY_DOME_R = 360
 // #7817 slice 4 — the grade layer's handles: buildSky holds its parts so
 // applyLookGrade can repaint the dome in place, and the scene's shipped
 // (plaza) state is captured once as the restore baseline.
@@ -1827,7 +1838,7 @@ export function buildSky(scene) {
     g.fillRect(0, 0, 16, 256)
     const tex = new THREE.CanvasTexture(cv)
     const dome = new THREE.Mesh(
-        new THREE.SphereGeometry(260, 24, 12),
+        new THREE.SphereGeometry(SKY_DOME_R, 24, 12),
         new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
     )
     scene.add(dome)
