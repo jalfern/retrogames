@@ -33,6 +33,10 @@ public final class WebGLRenderer {
     public var toneMappingExposure = 1.0
     public let shadowMap = ShadowMapSettings()
     public var autoClear = true
+    /// alpha the canvas clears to (premultiplied). 0 = see-through, for a headset's passthrough.
+    public var clearAlpha = 1.0
+    /// the canvas pass writes reversed depth (near = 1, far = 0): set it with an EyeCamera's `reverseZ`
+    public var reversedDepth = false
     /// beyond the web: MSAA on the canvas itself (WebGL's `antialias`)
     public var canvasSamples = 1
     /// stats for -perf
@@ -50,6 +54,9 @@ public final class WebGLRenderer {
     private var target: WebGLRenderTarget? = nil
     private var canvas: MTLTexture? = nil
     private var canvasMSAA: MTLTexture? = nil, canvasDepth: MTLTexture? = nil
+    /// a depth texture the caller wants the canvas pass's depth left in (a headset's drawable)
+    private var canvasDepthOut: MTLTexture? = nil
+    private var passReversed = false
     private var commandBuffer: MTLCommandBuffer? = nil
     public private(set) var width = 1, height = 1
 
@@ -72,8 +79,9 @@ public final class WebGLRenderer {
 
     /// the canvas for this frame (a drawable's texture or an offscreen texture);
     /// its pixel format must be non-sRGB (the shader encodes, like the web canvas)
-    public func setCanvas(_ tex: MTLTexture) {
+    public func setCanvas(_ tex: MTLTexture, depth: MTLTexture? = nil) {
         canvas = tex
+        canvasDepthOut = depth
         if canvasSamples > 1 {
             if canvasMSAA == nil || canvasMSAA!.width != tex.width || canvasMSAA!.height != tex.height || canvasMSAA!.pixelFormat != tex.pixelFormat {
                 let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: tex.pixelFormat, width: tex.width, height: tex.height, mipmapped: false)
@@ -218,11 +226,11 @@ public final class WebGLRenderer {
         pipelines[key] = p
         return p
     }
-    private func depthState(test: Bool, write: Bool) -> MTLDepthStencilState {
-        let key = "\(test)\(write)"
+    private func depthState(test: Bool, write: Bool, reversed: Bool = false) -> MTLDepthStencilState {
+        let key = "\(test)\(write)\(reversed)"
         if let s = depthStates[key] { return s }
         let d = MTLDepthStencilDescriptor()
-        d.depthCompareFunction = test ? .lessEqual : .always
+        d.depthCompareFunction = test ? (reversed ? .greaterEqual : .lessEqual) : .always
         d.isDepthWriteEnabled = write
         let s = device.makeDepthStencilState(descriptor: d)!
         depthStates[key] = s
@@ -363,15 +371,28 @@ public final class WebGLRenderer {
                 rpd.colorAttachments[0].texture = c
                 rpd.colorAttachments[0].storeAction = .store
             }
-            rpd.depthAttachment.texture = canvasDepth; rpd.depthAttachment.loadAction = .clear; rpd.depthAttachment.clearDepth = 1; rpd.depthAttachment.storeAction = .dontCare
+            rpd.depthAttachment.texture = canvasDepth; rpd.depthAttachment.loadAction = .clear; rpd.depthAttachment.clearDepth = reversedDepth ? 0 : 1; rpd.depthAttachment.storeAction = .dontCare
+            if let out = canvasDepthOut {
+                if canvasMSAA != nil {
+                    // the nearest sample wins
+                    rpd.depthAttachment.resolveTexture = out
+                    rpd.depthAttachment.depthResolveFilter = reversedDepth ? .max : .min
+                    rpd.depthAttachment.storeAction = .multisampleResolve
+                } else {
+                    rpd.depthAttachment.texture = out
+                    rpd.depthAttachment.storeAction = .store
+                }
+            }
         }
+        passReversed = toCanvas && reversedDepth
         F.viewport = SIMD4(Float(w), Float(h), 0, 0)
         let hasDepth = rpd.depthAttachment.texture != nil
         if autoClear {
             var bg = (scene as? Scene)?.background ?? Color(r: 0, g: 0, b: 0)
             if toCanvas && outputColorSpace == .srgb { bg = Color(r: Color.linearToSRGB(bg.r), g: Color.linearToSRGB(bg.g), b: Color.linearToSRGB(bg.b)) }
             rpd.colorAttachments[0].loadAction = .clear
-            rpd.colorAttachments[0].clearColor = MTLClearColor(red: bg.r, green: bg.g, blue: bg.b, alpha: 1)
+            let ca = toCanvas ? clearAlpha : 1
+            rpd.colorAttachments[0].clearColor = MTLClearColor(red: bg.r * ca, green: bg.g * ca, blue: bg.b * ca, alpha: ca)
         } else { rpd.colorAttachments[0].loadAction = .load }
 
         guard let enc = cb.makeRenderCommandEncoder(descriptor: rpd) else { return }
@@ -420,7 +441,7 @@ public final class WebGLRenderer {
             return
         }
         var U = objUniforms(o, m, camera)
-        enc.setDepthStencilState(depthState(test: m.depthTest && hasDepth, write: m.depthWrite && hasDepth))
+        enc.setDepthStencilState(depthState(test: m.depthTest && hasDepth, write: m.depthWrite && hasDepth, reversed: passReversed))
         let flip = o.matrixWorld.determinant < 0
         enc.setFrontFacing(flip ? .clockwise : .counterClockwise)
         switch m.side { case .front: enc.setCullMode(.back); case .back: enc.setCullMode(.front); case .double: enc.setCullMode(.none) }

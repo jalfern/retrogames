@@ -31,7 +31,7 @@ The native Apple ports (tvOS first, iPhone and iPad too) are an offshoot of the 
 | Game | Web source | Native | Notes |
 |---|---|---|---|
 | Joust | `src/games/Joust` | `native/joust-claude` | |
-| Emberwood | `src/games/Emberwood` | `native/emberwood-claude` | MiniThree (three.js subset on Metal) |
+| Emberwood | `src/games/Emberwood` | `native/emberwood-claude` | MiniThree (three.js subset on Metal); also Apple Vision Pro, as a tabletop model in the room |
 | Gauntlet | `src/games/Gauntlet` | `native/gauntlet-claude` | |
 
 ## Wanted (Jon, 2026-11-24)

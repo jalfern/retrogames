@@ -2,7 +2,10 @@
 // Scene lifecycle is mandatory on the 27 SDKs (a no-scene app traps at launch).
 import UIKit
 
+// visionOS has its own entry point (VisionApp.swift): the window plus the immersive diorama
+#if !os(visionOS)
 @main
+#endif
 final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let cfg = UISceneConfiguration(name: "Default", sessionRole: session.role)

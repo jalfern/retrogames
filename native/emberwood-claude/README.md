@@ -131,6 +131,28 @@ Team LD5J9B949R, automatic signing. Run device builds in the background (an
 interrupted build orphans the keychain dialog). Scene lifecycle is mandatory
 on the 27 SDKs.
 
+## Apple Vision Pro: the diorama in the room
+
+The same app also builds for visionOS (`xros`, device family 7). There the room is a tabletop
+model in the user's space, in stereo, with the real room around it; the window keeps the HUD
+and menus on its glass and the flat picture rests.
+
+- `App/VisionApp.swift`: the visionOS entry point (SwiftUI): the game's window plus a mixed
+  immersive space whose `CompositorLayer` hands a `LayerRenderer` to `SpatialDiorama`.
+- `App/SpatialDiorama.swift`: a second `EmberwoodRenderer` on the same sim, drawn once per eye
+  through MiniThree's `EyeCamera` with reversed depth written into the headset's drawable. Its
+  header lists what visionOS insists on (near plane, projection call, depth) and the threading.
+- No post chain on the model (no bloom, tilt-shift or vignette): the scene goes straight to the
+  drawable. The sim, the traces and the render-parity gate are untouched.
+- Placement: in front of the head at launch (`-dioDist`, `-dioDrop`, `-dioTilt`, `-dioWidth`);
+  pinch on the model and drag to move it; "Bring the model here" under the window recentres it.
+- Input is a paired gamepad only (no on-screen pad or Remote on visionOS).
+- Run it: `xcodebuild -project Emberwood.xcodeproj -scheme Emberwood -destination 'id=<headset>'
+  -allowProvisioningUpdates build`, then `xcrun devicectl device install app` and
+  `xcrun devicectl device process launch`. The visionOS simulator shows one eye only.
+- Not done yet: a visionOS app icon, TestFlight upload (`../testflight.sh`), the App Store Connect
+  visionOS platform.
+
 ## Layout
 
 - [`../RetroKit`](../RetroKit/README.md): what the ports share — JS math
