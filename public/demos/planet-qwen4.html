@@ -10,7 +10,7 @@
   #ui{position:fixed;top:0;left:0;right:0;z-index:2;pointer-events:none;
     font-family:system-ui,'Segoe UI',Roboto,sans-serif;color:#cdd6e4;
     padding:calc(10px + env(safe-area-inset-top)) 14px 0;user-select:none;-webkit-user-select:none}
-  #title{font-size:12px;font-weight:700;letter-spacing:.34em;color:#e8edf5;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+  #hud{font-size:12px;font-weight:700;letter-spacing:.34em;color:#e8edf5;text-shadow:0 1px 8px rgba(0,0,0,.8)}
   #subtitle{font-size:9px;letter-spacing:.22em;color:#8fa0b8;margin-top:4px;text-shadow:0 1px 6px rgba(0,0,0,.8)}
   #chips{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;pointer-events:auto}
   .chip{font:600 9px/1 system-ui,sans-serif;letter-spacing:.16em;color:#9fb0c6;
@@ -58,7 +58,7 @@
 <body>
 <canvas id="cv"></canvas>
 <div id="ui">
-  <div id="title">PLANET EXPLORER</div>
+  <div id="hud">PLANET EXPLORER</div>
   <div id="subtitle">FIVE SEEDED WORLDS · EVERY SEED A DIFFERENT PLANET</div>
   <div id="chips"></div>
   <div id="seedrow">
@@ -799,6 +799,7 @@ requestAnimationFrame(frame);
 <script>
 window.DEMO_CREDITS = {
   name: 'PLANET EXPLORER', accent: '#4f8fe8',
+  builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode on a 3090 node' },
   issues: [9111], span: '~1 h', shipped: '2026-12-19',
   assist: 'solo',
   note: 'five seeded WebGL2 worlds, orbit-to-surface flight in one file; built independently of the GPT edition per Jon\'s brief.',
