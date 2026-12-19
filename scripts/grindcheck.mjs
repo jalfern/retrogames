@@ -5242,7 +5242,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             // that none rides ITS ground — every rail ends at or west of the
             // lot's west edge, or starts at or east of the lot's east edge
             // where the terminal's furniture steel begins, #8820)
-            RAILS.every((r) => Math.max(r.ax, r.bx) <= PARK5.x0 || Math.min(r.ax, r.bx) >= PARK6.x1),
+            RAILS.every((r) => Math.max(r.ax, r.bx) <= PARK5.x0 || Math.min(r.ax, r.bx) >= PARK6.x0),
             `deck=${park5Height(223, -21)} pad=${park5Height(232.5, 29)} crest=${park5Height(220, -26)} seam=${groundHeightAt(196, 0)}`)
     }
 
@@ -18918,10 +18918,10 @@ const WORDS62 = {
         && RUN_V === 12)
 
     // L2 — the census: the city the sim prices is the city park builds.
-    ok('#3941 slice 142 the census (#8761 re-anchor — the city grows, the plaza stands) — the latch world now rides three districts\' steel (the East\'s stays dormant — #8793\'s camera bill), and the plaza\'s subset is byte-identical to the slice-142 census: the four polished lips (deckedge, pipe-far, pipe-near, roof — kind coping) charge STEEL_COPING, the spot\'s `ledge` charges STEEL_DECK, the six standard steels (dropin, plaza, stair, link, rim, bar) charge RAIL_TOLL. The new districts ride the same three steels: the quarry\'s pit-rim and the commons\' garden-rim join the lips; the quarry\'s two shelf lines join the standard steel; the commons\' esplanade is the second `deck: true` line (granite, the plaza ledge\'s own precedent). Every rail is priced inside (0.85, 1) — no rail is free and none takes the whole board — and the census reads the SAME steelOf the latch spends',
+    ok('#3941 slice 142 the census (#8761 re-anchor — the city grows, the plaza stands) — the latch world now rides three districts\' steel (the East\'s stays dormant — #8793\'s camera bill), and the plaza\'s subset is byte-identical to the slice-142 census: the four polished lips (deckedge, pipe-far, pipe-near, roof — kind coping) charge STEEL_COPING, the spot\'s `ledge` charges STEEL_DECK, the six standard steels (dropin, plaza, stair, link, rim, bar) charge RAIL_TOLL. The new districts ride the same three steels: the quarry\'s pit-rim and the commons\' garden-rim join the lips; the quarry\'s two shelf lines join the standard steel; the commons\' esplanade is the second `deck: true` line (granite, the plaza ledge\'s own precedent), and the terminal\'s mezzanine run and gate line join the standard steel (#8820). Every rail is priced inside (0.85, 1) — no rail is free and none takes the whole board — and the census reads the SAME steelOf the latch spends',
         RAILS.filter((r) => r.deck === true).map((r) => r.id).join(',') === 'ledge,esplanade'
         && RAILS.filter((r) => r.kind === 'coping').map((r) => r.id).sort().join(',') === 'deckedge,garden-rim,pipe-far,pipe-near,pit-rim,roof'
-        && RAILS.filter((r) => steelOf(r) === 'rail').map((r) => r.id).sort().join(',') === 'bar,dropin,link,plaza,rim,shelf-north,shelf-south,stair'
+        && RAILS.filter((r) => steelOf(r) === 'rail').map((r) => r.id).sort().join(',') === 'bar,dropin,gate-line,link,mezz-rail,plaza,rim,shelf-north,shelf-south,stair'
         && RAILS.every((r) => steelToll(r) > 0.85 && steelToll(r) < 1)
         && RAILS.filter((r) => steelOf(r) === 'rail').every((r) => steelToll(r) === RAIL_TOLL)
         && steelToll({ kind: 'coping' }) === STEEL_COPING && steelToll({ kind: 'rail', deck: true }) === STEEL_DECK
@@ -18977,14 +18977,14 @@ const WORDS62 = {
                 }
                 return true
             }))
-        ok('#8761 the latch proofs — every one of the 5 new city rails catches a rider dropped onto its midpoint at 8 m/s along its own axis (the sim\'s own tryLatch, per rail — the wire names the rail the latch actually took, so a district rail that latched a plaza neighbour would read wrong): the quarry\'s shelf ledge-lines and pit rim, the commons\' esplanade and garden rim — the steel lives the moment the latch loops it; each drop rides its own district\'s stage — the sim clamps x to the park bound, so the district\'s steel is only reachable on its own card; the East\'s proofs wait with its wiring, #8793)',
+        ok('#8761 the latch proofs — every one of the 7 new city rails catches a rider dropped onto its midpoint at 8 m/s along its own axis (the sim\'s own tryLatch, per rail — the wire names the rail the latch actually took, so a district rail that latched a plaza neighbour would read wrong): the quarry\'s shelf ledge-lines and pit rim, the commons\' esplanade and garden rim, the terminal\'s mezzanine run and gate line (#8820) — the steel lives the moment the latch loops it; each drop rides its own district\'s stage — the sim clamps x to the park bound, so the district\'s steel is only reachable on its own card; the East\'s proofs wait with its wiring, #8793)',
             CITY.every((id) => {
                 const r = RAILS.find((x) => x.id === id)
                 // the stage is the district's own: the sim clamps x to the
                 // stage's park bound (xHiOf), so a district rail is only
-                // reachable on its own card — 9 quarry, 10 commons (the
-                // East's 6 waits with #8793's wiring)
-                const stage = r.ax >= PARK4.x0 ? 10 : r.ax >= PARK3.x0 ? 9 : r.ax >= PARK2.x0 ? 6 : 0
+                // reachable on its own card — 9 quarry, 10 commons, 12
+                // terminal (#8820; the East's 6 waits with #8793's wiring)
+                const stage = r.ax >= PARK6.x0 ? 12 : r.ax >= PARK4.x0 ? 10 : r.ax >= PARK3.x0 ? 9 : r.ax >= PARK2.x0 ? 6 : 0
                 return latch8761(r, stage) === id
             }))
     }
@@ -22504,12 +22504,12 @@ const WORDS62 = {
             return holds === 0 && span && rN > r0
         })())
 
-    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the plaza\'s `deckedge` ring count is pinned (281 rings × 5 arc points — deckedge is no longer the city\'s longest: #8761\'s esplanade rides 36 m at 361, pinned beside it — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 2399 (THE LONG LINE\'s `rim` added its 28 named rings — 1425 → 1453 — the plaza\'s `bar` its 61 — 1453 → 1514 — and #8761 wired two more districts\' steel: the quarry\'s three 463 and the commons\' two 422 — 1514 → 2399, re-measured from the law module; the East\'s six 646 wait with #8793\'s camera bill and take 2399 → 3045 when they compose; the plaza\'s 1514 ride byte-identical under the append-only composition, and the blit\'s cost is law, not luck: any future rail re-measures this pin)',
+    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the plaza\'s `deckedge` ring count is pinned (281 rings × 5 arc points — deckedge is no longer the city\'s longest: #8761\'s esplanade rides 36 m at 361, pinned beside it — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 2661 (THE LONG LINE\'s `rim` added its 28 named rings — 1425 → 1453 — the plaza\'s `bar` its 61 — 1453 → 1514 — #8761 wired two more districts\' steel: the quarry\'s three 463 and the commons\' two 422 — 1514 → 2399 — and #8820 wired the terminal\'s furniture steel: the mezzanine run\'s 141 and the gate line\'s 121 — 2399 → 2661, re-measured from the law module; the East\'s six 646 wait with #8793\'s camera bill and take 2661 → 3307 when they compose; the plaza\'s 1514 ride byte-identical under the append-only composition, and the blit\'s cost is law, not luck: any future rail re-measures this pin)',
         P174.POLISH_SEG === 0.1
         && RAILS.every((r) => P174.polishRings(r) === Math.max(2, Math.ceil(Math.hypot(r.bx - r.ax, r.bz - r.az) / 0.1) + 1))
         && P174.polishRings(DECK) === 281
         && P174.polishRings(RAILS.find((r) => r.id === 'esplanade')) === 361
-        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 2399)
+        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 2661)
 
     ok('#3941 slice 174 freeze-dot law — one stall\'s mark is a decimetre dot, not a quarter-metre band: a single stall on the 28 m deckedge paints exactly ONE ring, and that ring\'s cell width — the mark\'s width in metres — is ≤ 0.1 m (slice 173\'s own gap sharpened: the freeze remembers a point; segcoarse widens the dot back to a 0.25 m band — this law is what dies)',
         (() => {
