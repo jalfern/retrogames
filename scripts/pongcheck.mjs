@@ -108,8 +108,12 @@ console.log('seedpin: one stream, honest terminal')
     ok(/done: state\.over, seed: seed/.test(src), 'production report carries the seed + honest terminal')
     ok(/tick: tickN, score: state\.left\.score/.test(src), 'report carries tick and the player score')
     const simSrc = readFileSync('src/games/Pong/sim.js', 'utf8')
+    // #9014 re-pin: TWO acceleration sites became FOUR — the discrete path per
+    // paddle AND the swept fallback per paddle (the fallback re-tests the
+    // band-skip tick shape at |dx| > band; the law is unchanged: every return
+    // accelerates 1.05×, on every path).
     const speedups = (simSrc.match(/b\.dx \*= -1\.05/g) || []).length
-    ok(speedups === 2, 'the rally accelerates the ball on BOTH paddle returns (1.05×/hit)', `${speedups}/2`)
+    ok(speedups === 4, 'the rally accelerates the ball on BOTH paddle returns (1.05×/hit) — discrete path + #9014 swept fallback, 2+2', `${speedups}/4`)
     const sr = src.match(/const startRun = \(\) => \{[\s\S]*?\n        \}/)
     ok(!!sr && /state\.left\.score = 0/.test(sr[0]) && /state\.right\.score = 0/.test(sr[0]),
         'startRun resets BOTH scores (pre-port the comment literally asked "Reset score? Maybe")')
@@ -197,7 +201,11 @@ console.log('driver: the proven route (seat of the WATCH key)')
     ok(wins === 40, 'the driver beats the machine on ALL 40 seeds (floor pinned at the cabinet head)',
         `wins ${wins}, losses ${losses.join(' ')}`)
     ok(losses.length === 0, 'no forced losses remain — seed 25 fell off with the scatter (#3532)', losses.join(' '))
-    ok(con === 15, 'the driver concedes exactly the measured 15 points across the sweep', `${con} points conceded`)
+    // #9014 re-pin: the conceded count fell 15 -> 7 because eight of the old
+    // concessions were points the driver's aligned paddle phased through
+    // (the band-skip wound); with the swept fallback those returns happen.
+    // The win floor (40/40) never moved — the wound only ever cost points.
+    ok(con === 7, 'the driver concedes exactly the measured 7 points across the sweep (#9014 re-pin — the tunnel gifts are gone)', `${con} points conceded`)
     ok(worstT < 60 * 600, 'no rally runs out the hour cap (no ping-pong deadlock)', `${worstT}t`)
     const d1 = [], d2 = []
     for (let i = 0; i < 15; i++) { d1.push(JSON.stringify(playSeed(424242 + i))); d2.push(JSON.stringify(playSeed(424242 + i))) }
@@ -264,6 +272,108 @@ console.log('driver: the proven route (seat of the WATCH key)')
     ok(/path: '\/pong'[\s\S]{0,700}WATCH_HELP/.test(reg), 'the registry advertises WATCH for PONG')
 }
 
+// ------------------------------------------------------------------ tunnel ----
+// #9014 — the swept-fallback law. The 1.05× acceleration is uncapped on
+// NORMAL/HARD/TWO, so after ~19 returns |dx| exceeds the 10px collision band
+// and the ball can jump the WHOLE band in one tick: the discrete check never
+// sees the paddle, and an aligned paddle concedes the point to a ball that
+// phased through it. The scout measured the wound at the pre-fix head: 12 of
+// 220 organic driver points (9 of 24 seeds) were such phases, at BOTH seats.
+// The fallback re-tests the one tick shape the discrete check cannot see —
+// prev right of the band, new left of it — at the exact crossing point (the
+// within-tick motion is linear, the wall flip changes velocity only after the
+// move, so the interpolation is exact, not an estimate). For |dx| <= band the
+// shape is unreachable (prevX > 30 forces newX > 20), the fallback never
+// fires, and every pinned trace replays bit-identical; only the wound changed.
+console.log('tunnel: the swept fallback (#9014)')
+{
+    const W = 600, H = 800
+    const mk = (dx, phase, aligned = true) => ({
+        ball: { x: PADDLE_OFFSET + PADDLE_WIDTH + phase, y: H / 2, dx, dy: 0 },
+        left: { y: aligned ? H / 2 - PADDLE_HEIGHT / 2 : -400, score: 0 },
+        right: { y: H / 2 - PADDLE_HEIGHT / 2, score: 0 },
+        width: W, height: H, over: false, watching: false, rand: seedRng(5),
+    })
+    // the mechanism: dx beyond the band, phase inside the skip window, paddle
+    // aligned — the ball must come BACK, not through
+    const g1 = mk(-12, 0.5)
+    const ev1 = tickPong(g1, null)
+    ok(ev1.hitL === true && g1.ball.dx > 0 && g1.right.score === 0 && g1.ball.x === PADDLE_OFFSET + PADDLE_WIDTH + 1,
+        'an aligned paddle returns the ball that jumps the band (dx=-12, phase 0.5)',
+        `hitL ${ev1.hitL}, dx ${g1.ball.dx}, score ${g1.right.score}, x ${g1.ball.x}`)
+    // the whole skip window: every phase of dx=-12 with an aligned paddle hits
+    let phases = 0, missed = 0
+    for (let phase = 0.25; phase < 12; phase += 0.25) {
+        const g = mk(-12, phase)
+        if (!tickPong(g, null).hitL) missed++
+        phases++
+    }
+    ok(missed === 0, `every phase of the dx=-12 skip window returns off an aligned paddle (${phases} phases)`, `${missed} missed`)
+    // the honest miss stays a miss: paddle NOT there, the point still lands —
+    // the fallback is not a shield
+    const g2 = mk(-12, 0.5, false)
+    let t2 = 0
+    while (g2.right.score === 0 && t2++ < 400) tickPong(g2, null)
+    ok(g2.right.score === 1, 'a paddle that was NOT there still concedes the point (the fallback is not a shield)', `score ${g2.right.score}`)
+    // |dx| <= band: the discrete check remains the whole law — from just
+    // outside the band, dx=-10 lands INSIDE it and hits on the discrete path
+    // (same push-out); the fallback shape is unreachable there
+    const g3 = mk(-10, 0.5)
+    const ev3 = tickPong(g3, null)
+    ok(ev3.hitL === true && g3.ball.x === PADDLE_OFFSET + PADDLE_WIDTH + 1,
+        'dx=-10 (band width) hits on the discrete path exactly as before — the fallback never fires there',
+        `hitL ${ev3.hitL}, x ${g3.ball.x}`)
+    // the machine seat's mirror: the CPU's paddle returns the jump too
+    const g4 = {
+        ball: { x: W - PADDLE_OFFSET - PADDLE_WIDTH - BALL_SIZE - 0.5, y: H / 2, dx: 12, dy: 0 },
+        left: { y: H / 2 - PADDLE_HEIGHT / 2, score: 0 },
+        right: { y: H / 2 - PADDLE_HEIGHT / 2, score: 0 },
+        width: W, height: H, over: false, watching: false, rand: seedRng(5),
+    }
+    const ev4 = tickPong(g4, null)
+    ok(ev4.hitR === true && g4.ball.dx < 0,
+        'the machine paddle returns the jump too (the mirror fallback)',
+        `hitR ${ev4.hitR}, dx ${g4.ball.dx}`)
+    // the organic law: across a real driver sweep, not one point may be
+    // decided by a ball that jumped an aligned paddle's band (the scout's
+    // 12-of-220 wound). The jump flag is set on the skip tick and read at the
+    // score tick a few ticks later; a return clears it (the ball cannot hit
+    // again after passing the plane).
+    let organicPoints = 0, organicTunnels = 0
+    for (let s = 1; s <= 12; s++) {
+        const rand = seedRng(s * 7919 + 13)
+        const gs = { ball: { x: 0, y: 0, dx: BASE_SPEED, dy: BASE_SPEED }, left: { y: (H - PADDLE_HEIGHT) / 2, score: 0 }, right: { y: (H - PADDLE_HEIGHT) / 2, score: 0 }, width: W, height: H, over: false, watching: true, rand }
+        gs.ball = serveBall(rand, W, H)
+        let prevX = gs.ball.x, prevY = gs.ball.y, jumpL = false, jumpR = false, ticks = 0
+        while (!gs.over && ticks++ < 60 * 600 && gs.left.score < 5 && gs.right.score < 5) {
+            prevX = gs.ball.x; prevY = gs.ball.y
+            const ev = tickPong(gs, null)
+            const newX = gs.ball.x, newY = gs.ball.y
+            if (ev.hitL) jumpL = false
+            if (ev.hitR) jumpR = false
+            if (!ev.hitL && prevX > PADDLE_OFFSET + PADDLE_WIDTH && newX < PADDLE_OFFSET) {
+                const t = Math.max(0, Math.min(1, (prevX - (PADDLE_OFFSET + PADDLE_WIDTH)) / (prevX - newX)))
+                const yC = prevY + (newY - prevY) * t
+                if (yC + BALL_SIZE >= gs.left.y && yC <= gs.left.y + PADDLE_HEIGHT) jumpL = true
+            }
+            if (!ev.hitR && prevX + BALL_SIZE < W - PADDLE_OFFSET - PADDLE_WIDTH && newX + BALL_SIZE > W - PADDLE_OFFSET) {
+                const plane = W - PADDLE_OFFSET - PADDLE_WIDTH
+                const t = Math.max(0, Math.min(1, (plane - (prevX + BALL_SIZE)) / (newX + BALL_SIZE - (prevX + BALL_SIZE))))
+                const yC = prevY + (newY - prevY) * t
+                if (yC + BALL_SIZE >= gs.right.y && yC <= gs.right.y + PADDLE_HEIGHT) jumpR = true
+            }
+            if (ev.scored) {
+                organicPoints++
+                if ((ev.scored === 1 && jumpL) || (ev.scored === 2 && jumpR)) organicTunnels++
+                jumpL = false; jumpR = false
+            }
+        }
+    }
+    ok(organicTunnels === 0,
+        `no organic point is decided by a ball phasing through an aligned paddle (${organicPoints} points across 12 seeds)`,
+        `${organicTunnels} tunnel points`)
+}
+
 // ------------------------------------------------------------------- tiers ----
 // #3502 — the cabinet AUTO/RANGE switches: EASY / NORMAL / HARD / 2P.
 // NORMAL is the default pick and falls back for every diff-less replay;
@@ -318,8 +428,13 @@ console.log('tiers: the cabinet switches (#3502)')
         `wins ${easy.wins}, losses ${easy.losses.join(' ') || '-'}`)
     ok(easy.con === 0, 'EASY concedes exactly the measured 0 points (#3532 re-pin)', `${easy.con}`)
     ok(normalM.wins === 40, 'NORMAL — the default pick — sweeps clean at the cabinet head', `wins ${normalM.wins}`)
-    ok(hard.wins === 38 && hard.losses.length === 2 && hard.losses[0].startsWith('14:') && hard.losses[1].startsWith('24:'),
-        'the driver beats HARD on 38 of 40 — seeds 14 and 24 fall (measured, pinned; the old 13/29 pair was scatter-drawn)',
+    // #9014 re-pin: HARD moved 38/40 -> 36/40. The old floor was measured
+    // WITH the band-skip wound live (some HARD "wins" were points the CPU's
+    // aligned paddle phased through, some "losses" the other way); the swept
+    // fallback makes every point earned. Seeds 8, 14, 20, 21 fall at 2-5/4-5/
+    // 1-5/2-5 — the honest HARD floor is 36/40.
+    ok(hard.wins === 36 && hard.losses.length === 4 && hard.losses[0].startsWith('8:') && hard.losses[1].startsWith('14:') && hard.losses[2].startsWith('20:') && hard.losses[3].startsWith('21:'),
+        'the driver beats HARD on 36 of 40 — seeds 8, 14, 20, 21 fall (#9014 re-pin; the wound inflated the old 38/40)',
         `wins ${hard.wins}, losses ${hard.losses.join(' ')}`)
     ok(easy.wins >= normalM.wins && normalM.wins >= hard.wins, 'ordering law: the driver wins at least as much on EASY as NORMAL as HARD',
         `${easy.wins}/${normalM.wins}/${hard.wins}`)
@@ -596,20 +711,20 @@ console.log('range: the selectable max-score knob (#3565)')
     ok(RANGES.join(',') === 'FREE,1,3,5,7,9', 'the ladder is FREE · 1 · 3 · 5 · 7 · 9 (the classic dial steps)', RANGES.join(','))
     const r3 = sweep(3, 40)
     ok(r3.wins === 40 && r3.deadServe === 0, 'range 3: the driver wins ALL 40 seeds, every match ending at exactly 3, never a dead serve', `wins ${r3.wins}, dead ${r3.deadServe}`)
-    ok(r3.con === 5, 'the range-3 sweep concedes exactly the measured 5 points (pinned)', `${r3.con}`)
+    ok(r3.con === 3, 'the range-3 sweep concedes exactly the measured 3 points (#9014 re-pin — was 5 with the tunnel wound live)', `${r3.con}`)
     ok(r3.worstT < 60 * 600, 'no range-3 match runs out the hour cap', `${r3.worstT}t`)
     const r1 = sweep(1, 20)
     ok(r1.wins === 20 && r1.deadServe === 0, 'range 1: the very first point ends the match honestly (20 seeds)', `wins ${r1.wins}, dead ${r1.deadServe}`)
     const r5 = sweep(5, 12)
     ok(r5.wins === 12 && r5.deadServe === 0, 'range 5 terminates honestly too (the driver still owns the table)', `wins ${r5.wins}/12`)
-    ok(r5.con === 5, 'the range-5 sweep concedes exactly the measured 5 points (pinned)', `${r5.con}`)
+    ok(r5.con === 3, 'the range-5 sweep concedes exactly the measured 3 points (#9014 re-pin — was 5 with the tunnel wound live)', `${r5.con}`)
     const r7 = sweep(7, 60)
     ok(r7.wins === 60 && r7.deadServe === 0, 'range 7: the driver wins ALL 60 seeds, every match ending at exactly 7', `wins ${r7.wins}, dead ${r7.deadServe}`)
-    ok(r7.con === 31, 'the range-7 sweep concedes exactly the measured 31 points (pinned)', `${r7.con}`)
+    ok(r7.con === 24, 'the range-7 sweep concedes exactly the measured 24 points (#9014 re-pin — was 31 with the tunnel wound live)', `${r7.con}`)
     ok(r7.worstT < 60 * 600, 'no range-7 match runs out the hour cap', `${r7.worstT}t`)
     const r9 = sweep(9, 60)
     ok(r9.wins === 60 && r9.deadServe === 0, 'range 9: the driver wins ALL 60 seeds, every match ending at exactly 9', `wins ${r9.wins}, dead ${r9.deadServe}`)
-    ok(r9.con === 44, 'the range-9 sweep concedes exactly the measured 44 points (pinned)', `${r9.con}`)
+    ok(r9.con === 36, 'the range-9 sweep concedes exactly the measured 36 points (#9014 re-pin — was 44 with the tunnel wound live)', `${r9.con}`)
     ok(r9.worstT < 60 * 600, 'no range-9 match runs out the hour cap', `${r9.worstT}t`)
     const one = (sd, r) => { const gs = mk(sd, r); let t = 0; while (!gs.over && t < 60 * 600) { tickPong(gs, null); t++ } return `${gs.left.score}-${gs.right.score}@${t}` }
     ok(one(888888, 3) === one(888888, 3), 'seed + range replay bit-identical')
@@ -795,6 +910,14 @@ if (process.argv.includes('--mutant')) {
         ['the honest wrap clamps to 99 (score 123 lies)', N,
             `const s = String(((Math.round(n) % 100) + 100) % 100)`,
             `const s = String(Math.min(99, Math.max(0, Math.round(n))))`],
+        // #9014 tunnel law — gutting either swept fallback brings the
+        // band-skip wound back; the tunnel section must redden.
+        ['the left swept fallback is removed (aligned paddles phase the return again)', S,
+            `if (!ev.hitL && prevX > PADDLE_OFFSET + PADDLE_WIDTH && b.x < PADDLE_OFFSET) {`,
+            `if (false && !ev.hitL && prevX > PADDLE_OFFSET + PADDLE_WIDTH && b.x < PADDLE_OFFSET) {`],
+        ['the right swept fallback is removed (the mirror skip wound returns)', S,
+            `if (!ev.hitR && prevX + BALL_SIZE < gs.width - PADDLE_OFFSET - PADDLE_WIDTH &&`,
+            `if (false && !ev.hitR && prevX + BALL_SIZE < gs.width - PADDLE_OFFSET - PADDLE_WIDTH &&`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
