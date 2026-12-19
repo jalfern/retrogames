@@ -31,6 +31,8 @@
 
 import { makeGame, step, stateOf } from '../src/games/GrindCity/sim.js'
 import { parkHeight, BOUND, SECRET, RAILS, railAt, railClosest } from '../src/games/GrindCity/park.js'
+import { crowdKeepOff, CROWD_R } from '../src/games/GrindCity/ambience.js' // #9078 L10 — the figure table the rig's columns come from
+import { STREAMS, CHARS } from './lib/grindbaseline-streams.mjs' // #9078 — the recorded frozen streams the instance rows drive
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -56,6 +58,13 @@ const MUTS = {
     // #9054 L8 — gut the walk's band term: the band-hug seats settle INSIDE the
     // street wall's face and the sight line crosses it — red.
     wallclear: [['\n                    && bandClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0', '']],
+    // #9078 L9 — gut the surround/crowd cap: the lot head's body eases out
+    // through the far-city mass's face (the sheet's frame-01, ~55 ticks of pale
+    // wall) and the east head's lens seats in the haze bank's band — red.
+    masscap: [['const target = Math.min(blocked ? s : d, sSC)', 'const target = blocked ? s : d']],
+    // #9078 L10 — gut the cap's crowd term: the body lands inside a figure's
+    // column and stays there — red.
+    crowdclear: [['const clearSC = (t) => massClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0\n                    && crowdClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t, crowd) >= 0', 'const clearSC = (t) => massClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0']],
     railpush: [['if (h.d < CAM_RAIL_R && pos.y < h.y + CAM_RAIL_R) pos.y = h.y + CAM_RAIL_R', ';']],
     riseflat: [['pos.y = Math.max(pos.y, floor + CAM_MARGIN)', ';']],
     liftsnap: [['lift += Math.max(-maxStep, Math.min(maxStep, dl))', 'lift = liftT']],
@@ -863,6 +872,112 @@ ok('#4369 pins: rail keep-off ≥ bar+near+shake (+slack), depth cap sane, FOV r
     ok('#9054 L8 a band-hug ride keeps the sight line clear of the wall face and the settled body outside it (the skater silhouette unoccluded)',
         inside === 0 && sightHit === 0,
         `${seats.length} seats: ${inside} settled inside the face, ${sightHit} sight-line samples through it, worst settled ${worstSettled.toFixed(2)} m, worst sight ${worstSight.toFixed(2)} m`)
+}
+
+// ── #9078 L9/L10 — the map edge and the crowd join the refusal set ──────────
+// The recorded heads lost the skater to the game's own backdrop. THE LOT head
+// (sheet frame-01): the skater rode INSIDE a far-city mass (FAR_MASS) while
+// the ideal lens sat outside it — endpoint-only blocking let the pin ease the
+// body out through the mass's face over ~55 ticks of pale wall. THE EAST head
+// (sheet frame-01): the chase lens seated in the map-edge haze bank's band
+// (the mist wall at r 66-68) under the deck's own slab. L9 keeps the body out
+// of every surround with a cap that fires even when the endpoint is clear; L10
+// keeps it out of every figure column the same way. Rows per instance, and the
+// mutants (masscap, crowdclear) per law.
+const padAt9078 = (i) => {
+    const b = CHARS.indexOf(STREAMS.v5[i])
+    const m = b < 0 ? 0 : b
+    return { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }
+}
+// Drive a recorded stream to `tick` with the rig riding every tick — the pin's
+// ease is history, and the sheet's frame is where the ease landed.
+function drive9078(stage, tick) {
+    const s = makeGame(7, 'run', stage)
+    s.phase = 'play'
+    const rig = makeCamRig()
+    const marks = new Map()
+    for (let t = 0; t <= tick; t++) {
+        if (t > 0) step(s, padAt9078(t - 1))
+        const st = stateOf(s)
+        const ideal = camPose(st, { mode: modeOf(st), attract: false })
+        const p = { x: ideal.pos.x, y: ideal.pos.y, z: ideal.pos.z }
+        const sk = { x: st.x, y: st.y + 0.9, z: st.z }
+        const r = rig.place(p, sk, dt, t)
+        rig.clamp(p)
+        marks.set(t, { p: { ...p }, sk, r })
+    }
+    return marks
+}
+{
+    // INSTANCE 1 — the lot head: body and skater on the SAME side of every mass
+    // face for the whole ride through the mass (inside together; a FrontSide
+    // surround culls from inside, so the lens sees the skater). Endpoint-only
+    // blocking eased the body out through the face over ~55 ticks of pale wall
+    // — the sheet's frame-01 — so the row watches the WHOLE window, not one
+    // tick: the cap is what holds the pin at CAM_MIN_D while the skater is
+    // inside, and the masscap mutant's pin escapes the face mid-window.
+    const marks = drive9078(11, 460)
+    let crossings = 0
+    let worstSk = 0, worstCam = 0
+    for (let t = 360; t <= 460; t++) {
+        const m = marks.get(t)
+        const mSk = CAM.massClearance(m.sk.x, m.sk.y, m.sk.z)
+        const mCam = CAM.massClearance(m.p.x, m.p.y, m.p.z)
+        if ((mSk < 0) !== (mCam < 0)) crossings++
+        worstSk = Math.min(worstSk, mSk)
+        worstCam = Math.min(worstCam, mCam)
+    }
+    ok("#9078 L9 the lot head keeps the body on the skater's side of the far-city mass face for the whole ride (no face crossing — both inside, the mass culls)",
+        crossings === 0 && worstSk < 0,
+        `${crossings} face crossings in [360,460], skater to ${worstSk.toFixed(2)} m, body to ${worstCam.toFixed(2)} m`)
+}
+{
+    // INSTANCE 2 — the east head at 370: the haze bank's band entry blocks the
+    // line, and the ease's graze stays inside the band's own slack (never
+    // seated deeper than the law keeps off).
+    const m = drive9078(6, 400).get(370)
+    const mCam = CAM.massClearance(m.p.x, m.p.y, m.p.z)
+    ok("#9078 L9 the east head's haze-bank entry blocks the line and the ease graze stays inside the band slack",
+        m.r.blocked && mCam >= -0.35,
+        `blocked ${m.r.blocked}, body ${mCam.toFixed(2)} m (slack -0.35)`)
+}
+{
+    // INSTANCE 2b — the east head past the band: over [440,500] the body never
+    // seats deeper than the slack, and at 490 — the ideal INSIDE the band —
+    // the cap holds it outside. The witness the masscap mutant reddens.
+    const marks = drive9078(6, 500)
+    let worst = Infinity
+    for (let t = 440; t <= 500; t++) {
+        const p = marks.get(t).p
+        worst = Math.min(worst, CAM.massClearance(p.x, p.y, p.z))
+    }
+    const p490 = marks.get(490).p
+    const at490 = CAM.massClearance(p490.x, p490.y, p490.z)
+    ok("#9078 L9 the east head's cap holds the body out of the haze band past the entry (worst graze within slack; at 490 the ideal sits inside and the body stays out)",
+        worst >= -0.35 && at490 >= 0,
+        `worst ${worst.toFixed(2)} m, at 490 ${at490.toFixed(2)} m`)
+}
+{
+    // INSTANCE 3 — the crowd's columns, column-BETWEEN geometry: skater and
+    // body candidate on opposite sides of a figure, so the ENDPOINT is clear
+    // and the column sits mid-line — the shape the recorded east head's
+    // standee graze belongs to (a figure between lens and skater). The cap
+    // stops the body before the column; the crowdclear mutant's body lands
+    // past it, on the wrong side, with the figure between.
+    const crowd = crowdKeepOff(300 * dt)
+    const c = crowd[0]
+    const rig = makeCamRig()
+    // the line rides the band between the ground margin (+0.9) and the
+    // column top (+1.8), so the ground law stays silent and the column is
+    // the only block on the line — the cap's alone (measured: endpoint
+    // clear, no L1-L8 term fires, the cap stops it at the column face).
+    const sk = { x: c.x, y: c.y + 1.2, z: c.z + 6 }
+    const p = { x: c.x, y: c.y + 1.2, z: c.z - 6 }
+    rig.place(p, sk, dt, 300)
+    const d = CAM.crowdClearance(p.x, p.y, p.z, crowd)
+    ok('#9078 L10 a figure column on the sight line stops the body before it (the cap fires mid-line, not at the endpoint)',
+        d >= 0 && p.z > c.z,
+        `body ${d.toFixed(2)} m off the nearest column, ${(p.z - c.z).toFixed(2)} m on the skater's side (radius ${(CROWD_R + 0.3).toFixed(2)} m)`)
 }
 
 if (MUT) {
