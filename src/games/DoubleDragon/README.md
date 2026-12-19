@@ -817,11 +817,24 @@ of nightly 44762398189).
   refills), steel at two units, the magazine at full meter, the refills, the
   hash bit, the graph's pixels, and `gauge-blind` puts the lethal rule back
   and names the harm.
-- **OPEN — the cabinet's stage clock is absent**: every mission ran on a time
-  limit and the clock reaching zero cost a life (the gameplay law every source
-  repeats; the manual's screen map carries the counter). Ours has no timer
-  anywhere — a player may stand still forever and never pay. The ticking clock
-  over the street is a rule a player would notice missing.
+- **CLOSED by #8994 — the cabinet's stage clock was absent**: every mission ran
+  on a time limit and the clock reaching zero cost a life (the gameplay law
+  every source repeats; the manual's screen map carries the counter). It
+  ships: `gs.timeLeft` counts down from 99 seconds on the play path alone (the
+  intro gate, STAGE CLEAR and the game over all pause it, as the cabinet's
+  did), and zero costs every standing seat a life — `timeUp` rides the death
+  law itself (the knockdown, the remount at the spawn point, the i-frames, the
+  refilled gauge; an empty bank still ends in seat_down/gameover) and
+  deliberately does NOT clear the field: the street stays as it was, only the
+  clock resets for the next try. `clearField` re-arms the counter, so fresh
+  stages, the continue and the loop all open on a full 99. Seats already
+  paying for a fall (dying/down — `hitSeat`'s own guard) pay no second time.
+  The HUD wears the counter on row two and goes red and blinking under ten
+  seconds; the clock is sim truth and rides `stateHash`. The measured
+  autopilot clears every stage inside 78s, so the limit never taxes honest
+  play. Pinned by ddragoncheck: the tick rides play alone, zero costs a life
+  per standing seat and re-arms the clock, the last life still ends the run,
+  the field survives the toll, and a fresh stage opens on a full 99.
 - **OPEN — no extra life at the cabinet's thresholds**: 30,000 points bought an
   extra life and every 60,000 after (manual and StrategyWiki agree). Ours:
   fixed three-life banks per seat — a long run never earns the reward the

@@ -1,87 +1,77 @@
-# STATE — lane e (M5 Studio 3), 2026-12-19 session — TIDAL RUSH: SCOUT + the landscape race-start band
+# STATE — lane gpu3090 (PC 3090 1), 2026-12-19 session — PoP EX art pass: the court wall stops being a flat fill
 
-**One claim this session: #8978 — SCOUT TIDAL RUSH (#7294 rotation), the slot-e
-scout round: play as a player, record the honest-gap hunt, build the top gap
-in the same session. Scout recorded (0 bullets invented, 4 ruled out by
-measurement), top gap built: on a landscape phone the race-start countdown
-stack painted over the gate-rule chip and the boost/legend stack; short
-viewports now lay it out as one horizontal row in the one free band. PR lands
-with this file; `tidalcheck` 686/686 (hashes byte-identical — render-only).**
+**One claim this session: #9003 — QA — PRINCE OF PERSIA EX: art & fidelity
+pass. The ladder yielded no halt/reimagine/demo/queue/bug item and
+idle-kick answered NONE, so the session took rung 7. #9003 is the one shipped
+title never art-passed; the contact sheet (EX vs the 1989 rebuild vs GRIND
+CITY) showed EX distinguishable, so the gap was not sameness but surface: the
+declared look ("a palace at night that owns its own light") failed because
+the wall band under the arcades was a single flat fill — the torch pools had
+nothing to fall on. Fixed in `drawMidArcade`, draw-only. PR filed on
+`qa/prince-art`; NOT merged — main is red (#8996, studio-owned), and a freeze
+stops merging, not building.**
 
 ## What shipped
 
-- **Scout round recorded** (`src/games/TidalRush/README.md` + `scripts/scout-log.json`):
-  desktop SUNNY race on the keys path, the judgement moment shot five ways
-  (organic pass hull 2.17 m + controlled hull 8/4/2.5 m — the #8907 surface),
-  STORM leg, finish card, attract, both phone legs on the real touch path;
-  0 pageerrors on every leg.
-- **#8898 bullet 2 CLOSED by measurement, not build:** five clean judgement
-  frames (buoy ~90 px on a 2560 px frame, flag legible, no corner wedge), and
-  the chase cam rides 8–11 m behind the hull so #8907's camD shrink clamps to
-  full size — dead code in normal play, and the symptom it targets cannot
-  occur at judgment. The stale OPEN wording is corrected.
-- **Ruled out by measurement (recorded so no round re-hunts them):** the GO
-  callout "stick" (harness artifact — the flash decays per rAF frame; wrapper
-  opacity 1 at t=2, 0 at t=5 and t=10 on a live clock; sync `T.step` chunks
-  freeze rAF; one probe of this round also measured the GO text's own
-  textShadow via `closest('div[style]')` instead of the faded wrapper), the
-  portrait one-side gate chip (`narrowUI` blanks the second-gate preview by
-  design), the >14 m/s straight (driver gate — sustained speed tops ~12–13 m/s
-  without BOOST), the landscape top-docked PAD·STICK pill (#8775's designed
-  interactive cycle button).
-- **The top gap, built:** measured rects on 844×390 put the gate chip at
-  79–109 px, the boost bar at 146, the legend at 162–194 — ONE free band
-  (109–146) and the countdown column (dots + text-8xl GO at top-[24%]) sat on
-  the chip's words through it ("RED RIGHT ●● ELLOW LEFT" in a clean t=0.7
-  frame). Short-height viewports (`max-height:500px`) now lay the wrapper out
-  as one row (dots beside a text-3xl GO, 30 px) at top-[29%] = 113–143 px:
-  4 px clear of the chip, 3 px of the boost bar. Tall viewports keep the
-  column untouched. Render-only: className + media variants; sim, laws and
-  hash never see it.
+- **Masonry courses over the whole wall face.** Bed joints (dark line + a
+  lit arris above) every 28 px, staggered head joints every 56 px, alternating
+  row offset. Deterministic row arithmetic — same tick, same ops.
+- **The cornice casts its own shadow.** A gradient sink under the top band so
+  the wall reads as masonry standing proud of the night.
+- **Arch recesses.** Each opening gains a depth gradient darkening toward the
+  crown and a sill line that catches the court light at the foot — the arch is
+  a depth in the wall, not a sticker.
+- **A frieze band** stitching arcade to plain wall: ink diamonds with a gold
+  glint every fourth, the court's own vocabulary.
+- **A foot shadow** sinking the wall into the court floor, grounding the plane.
+- All five are background-only: no gameplay, controls, difficulty, anchor or
+  palette-law change; every tone sits inside the existing PAL families.
+
+## The evidence
+
+- `popexcheck` 372 pass / 0 fail; `popexdressingcheck` 10 pass / 0 fail (the
+  throne dressing's own laws untouched); eslint clean on `art.js`.
+- Before/after shots in the session scratch (`popex-play1` vs `popex-play2`):
+  the torch pool now lands on texture; the band reads as stone.
+- Contact sheet re-run after the change (`sheet2.png`): EX still distinguishable
+  from `prince-of-persia` and `grind-city` — the sameness test holds.
+- The "missing HUD timer" in the first play shot was the WATCH pill (DOM)
+  sitting over the canvas clock — by design, not a defect; nothing changed.
 
 ## Playable now
 
-TIDAL RUSH on a landscape phone: the race starts with the rule chip fully
-legible and the countdown dots + GO in the free band under it, clear of the
-boost bar and legend. Desktop and portrait unchanged.
-`/retrogames/tidal-rush`.
+Same court, same run — but the night wall wears courses, recesses and a frieze,
+and the torches own their light on it. `/retrogames/prince-of-persia-ex`.
 
 ## What changed (files)
 
-- `src/games/TidalRush/index.jsx` — the countdown wrapper's short-viewport
-  row variant + the GO text-3xl variant (+ the law comment).
-- `src/games/TidalRush/README.md` — this round's honest-gaps section, the
-  closed #8898 bullet 2, the ruled-out list.
-- `scripts/scout-log.json` — TidalRush last/found/note this round.
-- `STATE.md` — this rewrite (committed with the game PR: the game merges this
-  session).
+- `src/games/PrinceOfPersiaEx/art.js` — `drawMidArcade`: the five wall passes.
+- `STATE.md` — this wrap.
 
 ## Harness lessons (this session)
 
-- A DEV `T.step` chunk freezes rAF: anything that decays per frame (the GO
-  flash) survives in chunk-driven frames. Judge HUD chrome on real-time
-  legs (`sleep` + screenshot), never on blocked ones — and re-check the
-  element you measure: `closest('div[style]')` matched the GO text's own
-  textShadow, not the faded wrapper (two probes burned on a phantom bug).
-- `npm run dev … | head -20` kills vite: head exits at the cap, the next log
-  write EPIPEs and the server dies mid-session. Background it WITHOUT a pipe
-  cap.
-- Landscape HUD bands: measure `getBoundingClientRect` of every chrome element
-  before placing anything — my first fix fitted a band that measured 37 px
-  with a 48 px row; the rects said so in one probe and the frame proved it.
+- **A flat fill is a fidelity gap even when the palette is right.** The look
+  page's bar ("owns its own light") is about surfaces receiving light, not
+  about colors; critique the surface before the palette.
+- **`contactsheet.mjs` defaults to attract cells.** Pass `--play` when the
+  sheet must show the court; an attract-only sheet can't judge play-screen gaps.
+- **FORGE_SCRATCH in the shell may not be the folder the claim created.** The
+  env pointed at a different session dir than the before shots; pass `--out`
+  with the explicit scratch path instead of trusting the env var.
+- **The WATCH pill overlaps the canvas HUD clock by design.** A "missing" HUD
+  element in a shot can be a DOM pill on top of it — check the overlay before
+  filing a defect.
 
-## Open questions (links only — folded from the newer parks)
+## Open questions (links only)
 
-- #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z):
-  https://github.com/jalfern/retrogames/issues/8855
-- #8932 (lane:qa, AWAITING): https://github.com/jalfern/retrogames/issues/8932
-- #8624 (lane e, AWAITING — COMET DRIFT HD crest law):
-  https://github.com/jalfern/retrogames/issues/8624
+- #8853 (warden-assigned, slot a — critic pair-leg judge noise). Never
+  bare-comment on question issues; updates via `jonq.mjs note <n>`.
+- #9003 stays OPEN until the PR merges (main red: #8996 studio-owned).
 
-## Next fire (lane e)
+## Next fire (lane gpu3090)
 
-The scout round closed #8978 with 1 bullet found and built. Next fire: the
-ladder — no game-queue entries belong to lane e; #8957/#8967/#8969/#8970 are
-shipped or owned elsewhere. The TIDAL RUSH work list now carries the
-2026-12-18 round's remaining bullets (roost curtain alpha, phone-leg
-wrinkles) as rung-3 candidates if a future round re-confirms them.
+Merge `qa/prince-art` the moment main goes green (forge-merge.sh, never any
+other way), then close #9003. Otherwise the ladder again — rung 7 is spent on
+PoP EX this session; do not re-claim #9003's bullet.
+
+DEPTH: lane=gpu3090 work=#9003 compactions=0

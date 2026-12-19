@@ -1329,6 +1329,10 @@ const FloorBossGame = () => {
             ctx.globalAlpha = 1
             for (let i = gs.fx.length - 1; i >= 0; i--) {
                 const f = gs.fx[i]
+                f.k++ // #8960: the age was never incremented anywhere — messages never
+                // rose, never faded, never expired, and every stow parked a frozen label
+                // on the rack anchor for good (the "SERVO"/"SERVO" stack). Age it here,
+                // painter-side like parts' p.t++; fx stays out of the sim hash.
                 if (f.k > 50) { gs.fx.splice(i, 1); continue }
                 const a = Math.max(0, 1 - f.k / 50)
                 ctx.globalAlpha = a

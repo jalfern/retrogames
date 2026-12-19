@@ -231,6 +231,67 @@ const paintFighter = (state) => ({
         `lit=${row.filter((q) => q.fill === '#c8302f').length} dark=${row.filter((q) => q.fill === '#262b3d').length}`)
 }
 
+{ // #8994 the cabinet's stage clock: zero costs a life, the street stays
+    const gs = makeGame(3)
+    r.check('#8994 a fresh street opens on the full 99', gs.timeLeft === CFG.timeLimit, `timeLeft=${gs.timeLeft}`)
+    step(gs, {})
+    r.check('#8994 the clock rides the play path — one tick, one unit',
+        gs.timeLeft === CFG.timeLimit - 1, `timeLeft=${gs.timeLeft}`)
+    // the law itself: two seconds of slack (the test's, not the cabinet's),
+    // a witness on another lane, and the counter crossing zero.
+    gs.timeLeft = 130
+    gs.billy.inv = 400 // the wait is the test's own — no stray blow may shadow the law
+    const witness = mk('williams', gs.billy.x + 90, gs.billy.y - 50)
+    gs.enemies.push(witness)
+    for (let i = 0; i < 129; i++) { step(gs, {}); gs.events.length = 0 }
+    gs.events.length = 0
+    step(gs, {}) // the tick that crosses zero
+    r.check('#8994 the clock\'s own voice: zero pushes time_up',
+        gs.events.includes('time_up'), `events=${gs.events.join(',')}`)
+    r.check('#8994 the clock\'s toll: zero costs a standing seat a life and re-arms the counter',
+        gs.billy.lives === CFG.lives - 1 && gs.timeLeft === CFG.timeLimit && gs.mode === 'play',
+        `lives=${gs.billy.lives} timeLeft=${gs.timeLeft} mode=${gs.mode}`)
+    r.check('#8994 the toll is a life, not a sweep — the street stays as it was',
+        gs.enemies.includes(witness), `enemies=${gs.enemies.length}`)
+}
+
+{ // #8994 seats already paying for a fall pay no second time (hitSeat's guard)
+    const gs = makeGame(3, { coop: true })
+    gs.billy.state = 'down'; gs.billy.stateT = 0; gs.billy.knock = 0 // mid-fall — the seat that is already paying
+    gs.timeLeft = 3
+    for (let i = 0; i < 2; i++) { step(gs, {}); gs.events.length = 0 }
+    step(gs, {}) // crosses zero
+    r.check('#8994 the down seat pays no second time; the standing seat does',
+        gs.billy.lives === CFG.lives && gs.jimmy.lives === CFG.lives - 1,
+        `billy=${gs.billy.lives} jimmy=${gs.jimmy.lives}`)
+}
+
+{ // #8994 the last life still ends the run — the clock grants no second chance
+    const gs = makeGame(3)
+    gs.billy.lives = 1
+    gs.timeLeft = 3
+    for (let i = 0; i < 2; i++) { step(gs, {}); gs.events.length = 0 }
+    step(gs, {})
+    r.check('#8994 the clock\'s toll on the last life ends the run',
+        gs.mode === 'gameover' && gs.billy.out === true, `mode=${gs.mode} out=${gs.billy.out}`)
+    r.check('#8994 a spent clock stays spent — the game over holds the zero',
+        gs.timeLeft <= 0, `timeLeft=${gs.timeLeft}`)
+}
+
+{ // #8994 the clock pauses where the cabinet paused it, and fresh fields re-arm it
+    const gs = makeGame(3)
+    gs.mode = 'gameover'
+    const tl = gs.timeLeft
+    for (let i = 0; i < 10; i++) step(gs, {})
+    r.check('#8994 the clock holds off the play path — it rides the play path alone',
+        gs.timeLeft === tl, `timeLeft=${gs.timeLeft}`)
+    const g2 = makeGame(3)
+    g2.timeLeft = 42
+    enterStage2(g2)
+    r.check('#8994 every fresh field re-arms the cabinet\'s clock',
+        g2.timeLeft === CFG.timeLimit, `timeLeft=${g2.timeLeft}`)
+}
+
 { // #7364 the cabinet's second chance: a spent CONTINUE re-opens the stage
     const gs = makeGame(5)
     gs.score = 4321
@@ -4401,6 +4462,21 @@ if (MUTANT) {
                 const e = gs.enemies[0]
                 return e && e.spd === mod.ENEMY_DEF[e.kind].speed
                     ? 'HARM NAMED: lap two\'s feet walk lap one\'s pace — the continuation never gets harder, the loop replays the first pass forever and the run has no rising curve'
+                    : null
+            },
+        },
+        {
+            // #8994: the clock never counts — a player may stand still forever
+            // and never pay, the hole every source of the cabinet's rules
+            // names as the missing stage limit.
+            name: 'clock-blind',
+            anchor: "    gs.timeLeft = (gs.timeLeft ?? CFG.timeLimit) - 1",
+            plant: "    /* MUTANT(clock-blind): the cabinet's clock never counts down — the stage never taxes a standstill */",
+            harm: async (mod) => {
+                const gs = mod.makeGame(3)
+                for (let i = 0; i < 30; i++) mod.step(gs, {})
+                return gs.timeLeft === mod.CFG.timeLimit
+                    ? 'HARM NAMED: the clock never counts — stand still forever and never pay; the cabinet\'s stage limit is gone'
                     : null
             },
         },

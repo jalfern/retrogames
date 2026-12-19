@@ -3379,8 +3379,13 @@ if (process.argv.includes('--mutate')) {
         ['the drop never banks', 'src/games/WhipAndCandle/sim.js',
             'gs.cross += CROSS_CHARGES', 'gs.cross += 0'],
         // the watch's own law (stage 3 of #7904)
+        // #8787 reshaped the guard (one paren, `&& gs.timeLeft > 0` added) —
+        // the anchor below is the current shape; the mutant still strips the
+        // stopHold freeze and the 15c clock law kills it (299 hold ticks burn
+        // exactly the raise tick, t0 - 1, never the full rate).
         ['the watch never freezes the torch clock', 'src/games/WhipAndCandle/sim.js',
-            '!hallHold(gs) && !stopHold(gs)) gs.timeLeft--', '!hallHold(gs)) gs.timeLeft--'],
+            '!hallHold(gs) && !stopHold(gs) && gs.timeLeft > 0) gs.timeLeft--',
+            '!hallHold(gs) && gs.timeLeft > 0) gs.timeLeft--'],
         ['the freeze never holds the living', 'src/games/WhipAndCandle/sim.js',
             'const held = stopHold(gs)', 'const held = false'],
         ['the Sovereign freezes too', 'src/games/WhipAndCandle/sim.js',
