@@ -800,18 +800,22 @@ of nightly 44762398189).
   draw a d-pad as the walk surface (read straight off `src/config/games.js`, so
   a future 'stick' entry reddens the pin), and the strip's verb must name that
   surface; `tip-blind` puts the old wording back and the pin names the harm.
-- **OPEN — the landscape phone parks the pad-type chip on the HUD's score row**:
-  on a landscape viewport the canvas fills the full height, and the #7019 dock
-  law homes the type-switch chip (always present while the game offers more
-  than one pad type) in the top-centre chrome band — which on a full-height
-  canvas is where the game draws its 1UP / HI score row. The scout's landscape
-  shot shows the `PAD · D-PAD` pill sitting over `1UP 000… HI …` for the whole
-  landscape session: a control hiding information. The fix belongs to the
-  shared chrome — `padFit`'s `chipDocked` law picks the docked home, and the
-  top band is only chrome where the canvas is letterboxed — so this is a
-  cross-game pass, not a DD one-liner; recorded here so the next lane owns it
-  with a shot (the portrait phone is clean: the chip rides the letterbox
-  under the canvas).
+- **CLOSED by #8893 — the landscape phone parks the pad-type chip on the HUD's
+  score row no more** (scout #7294, slot e phone legs): on a landscape viewport
+  the canvas fills the full height, and the #7019 dock law homed the
+  type-switch chip (always present while the game offers more than one pad
+  type) in the top-centre chrome band — which on a full-height canvas is
+  where the game draws its 1UP / HI score row. The scout's landscape shot
+  showed the `PAD · D-PAD` pill sitting over `1UP 000… HI …` for the whole
+  landscape session: a control hiding information. The fix landed in the
+  shared chrome exactly as predicted: `padFit.chipHome` now picks the docked
+  home from the measured stage — the top band is chrome only where the canvas
+  is letterboxed, and a full-height canvas side-docks the chip (compact
+  label, inset-aware) in the roomier side letterbox, between the corner pills
+  and the bar; where no chrome side home exists the #7019 dock stands, never
+  worse. `padtypecheck` pins the law on the measured DD geometry and the
+  landscape shot shows the score row clear (the portrait phone was clean
+  all along: the chip rides the letterbox under the canvas).
 - **CLOSED by #7745 — the hideout ended on the lieutenant; the arcade ended on the
   leader's machine gun** (scout #7294, 2026-12-15): the cabinet's run ended in the
   gang's main hall "where Willy awaits" — Willy Mackey, the Black Warriors' leader,
