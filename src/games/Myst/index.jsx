@@ -71,6 +71,14 @@ const MystGame = () => {
   const [watchToast, setWatchToast] = useState(null)
   const watchRef = useRef({ seq: null, i: 0, wait: 0, pending: false, budget: 0 })
   const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
+  // #8906 — the title and the ending answer taps like keys. The canvas already
+  // starts/restarts on a pointer that reaches it, but these two overlays sit
+  // over it and swallow the tap, so a phone (no keys for "PRESS ANY KEY") had
+  // no door into the island except the WATCH pill, and a reached fate could
+  // not be relinked by touch. The overlays re-dispatch the same synthetic
+  // keydown the WATCH pill uses, so the tested key path runs: onKeyDown takes
+  // attract -> any key, ending -> Space/Enter.
+  const tapToStart = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true }))
   const ctl = useRef(null)
   const syncHud = (s) => setHud({ message: s.message, caption: NODES[s.node].caption, pages: { ...s.pages }, placed: { ...s.placed }, panel: s.panelOpen, book: s.bookOpen, ending: s.ending, links: Object.fromEntries(AGE_LIST.map((a) => [a, !!s.flags[`link_${a}`]])), visions: spectatorViews(s), sphere: [...s.sphereDial], star: [...s.starDial], wheel: [...s.wheelDial], switches: [...s.switches], gears: gearRows(s), dial: s.safeDial, markerDial: s.markerDial, link: s.link, portraits: portraitViews(s) })
 
@@ -1303,7 +1311,7 @@ const MystGame = () => {
       )}
 
       {screen === 'attract' && (
-        <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/40 to-black/80 flex flex-col items-center justify-center text-center p-6 [html[data-rotate-hint]_&]:invisible">
+        <div onPointerDown={tapToStart} className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/40 to-black/80 flex flex-col items-center justify-center text-center p-6 [html[data-rotate-hint]_&]:invisible">
           <h1 className="text-6xl font-bold tracking-[0.5em] text-amber-100 drop-shadow-[0_0_18px_rgba(255,190,90,0.6)] mb-8">MYST</h1>
           {/* #1027 — the Spectator shot: the four lenses, live, on the title
             screen. Small and dimmed — the title stays the hero. */}
@@ -1326,7 +1334,7 @@ const MystGame = () => {
       )}
 
       {screen === 'ending' && (
-        <div className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center text-center p-8">
+        <div onPointerDown={tapToStart} className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center text-center p-8">
           <h1 className={`text-3xl font-bold mb-4 ${hud.ending === 'atrus' || hud.ending === 'surface' ? 'text-emerald-300' : 'text-red-400'}`}>
             {hud.ending === 'atrus' ? 'ATRUS COMES HOME' : hud.ending === 'surface' ? 'YOU LEAVE MYST' : hud.ending === 'sirrus' ? 'SIRRUUS IS FREE — AND YOU ARE NOT' : 'ACHENAR IS FREE — AND YOU ARE NOT'}
           </h1>
