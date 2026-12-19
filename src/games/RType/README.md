@@ -441,6 +441,23 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+- **The cabinet's second button is missing — there are no bombs
+  (scout, SCOUT R-TYPE #8854, slot d):** the original R-Type (Irem/Namco,
+  arcade, 1987) carries two buttons on the stick: the trigger (hold to
+  charge the laser/wave arms) and the BOMB — a limited purse (three) of
+  expanding blasts that erase enemy fire in their radius and crack armour
+  and the dreads: the cabinet's panic answer to a lane war and to plated
+  mass. This rebuild mapped that second button to the POD launch instead
+  and never carried the bombs: no bomb count anywhere on the HUD, no bomb
+  verb on the keyboard or the phone pad, and the ops card lists four verbs
+  with no fifth. A player who knows the cabinet reaches for the second
+  button in a crisis and gets a pod launch; the maw fight has no answer
+  beyond the gape window. Found by play: a full organic desktop run (three
+  early deaths, leg 2, CONTINUE, the 20k extra life, leg 3, STAGE CLEAR,
+  the loop, a second game-over), the Phase-1 fixture to the kill, and the
+  phone legs — every mechanic the README names answered, and the bombs
+  answered nowhere.
+
 - **CLOSED by #8508 — the road forks, and the road has its own place
   (scout, SCOUT R-TYPE #7294, slot d; #8493 slice 1; #8508 the bridgehead):**
   the cabinet's hidden alternate routes were absent — every run walked the
