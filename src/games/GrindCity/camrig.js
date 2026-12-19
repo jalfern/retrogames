@@ -43,12 +43,25 @@
 //      everything between cuts is eased. When pinned, the lens also opens by
 //      FOV_PIN degrees × the pinch (1 − pin/d, #4369 item 6): THPS widens at
 //      the pin so the skater keeps their size in frame at close quarters.
+//   L7 PROPS ARE SOLID (#9001) — the rig collided with the ground and the rails
+//      and NOTHING else, so the chase camera sat INSIDE the street line's own
+//      lampposts and the post stood between lens and skater mid-roll. Every
+//      dressing prop's footprint (ambience.js PROP_COLLIDERS — the same kit
+//      placements art.js renders) is a keep-off column the sight-line walk reads
+//      like a rail (L4): a prop on the line stops the camera before it, eased by
+//      the L5 pin like every other block. Placement-only by design — clamp() and
+//      the landing ring stay rail-exclusive: a vertical push along a vertical
+//      axis widens no radial distance, and rising over a palm's top would be a
+//      crane shot L3's grammar forbids. The eased pin may cross a thin prop's
+//      column transiently (no-snap spent on a smooth slide-around, not a hitch);
+//      the settled body never sits inside a keep-off (grindcamcheck's witness).
 // Pure module: Node + browser, zero randomness. Its one dependency is the
 // truth: park.js (the ridden surface) and sim.js's G (the parabola land()
 // rides). camPose() is the SOLE pose source — index.jsx renders it,
 // grindcamcheck proves it; a second copy of the math would prove nothing.
 
 import { parkHeight, RAILS } from './park.js'
+import { PROP_COLLIDERS } from './ambience.js' // #9001 L7 — the kit placements ARE the colliders (single source: painted == dodged)
 import { G } from './sim.js'
 
 export const CAM_MARGIN = 0.9      // m of clear air placement keeps above any surface
@@ -119,6 +132,20 @@ export function railProximity(x, y, z) {
         const ay = r.ay + dy * t
         const d = Math.hypot(x - (r.ax + dx * t), y - ay, z - (r.az + dz * t))
         if (!best || d < best.d) best = { d, y: ay, id: r.id }
+    }
+    return best
+}
+
+/** L7 (#9001): signed clearance of a camera position from every dressing
+ *  prop's keep-off column — ≥0 ⇔ the body is out of ALL of them (each column
+ *  carries its kit footprint plus CAM_PROP_SLACK, ambience.js). The walk reads
+ *  it the way L4 reads railProximity: a prop on the sight line blocks. */
+export function propClearance(x, y, z) {
+    let best = Infinity
+    for (const c of PROP_COLLIDERS) {
+        const ay = y < c.y0 ? c.y0 : y > c.y1 ? c.y1 : y
+        const m = Math.hypot(x - c.x, y - ay, z - c.z) - c.r
+        if (m < best) best = m
     }
     return best
 }
@@ -197,8 +224,11 @@ export function makeCamRig() {
                 const ux = dx / d, uy = dy / d, uz = dz / d
                 const groundAt = (t) => parkHeight(sk.x + ux * t, sk.z + uz * t)
                 // L4: a rail on the sight line is as hard as the ground it crosses.
+                // L7 (#9001): and so is a dressing prop — the post that hid the
+                // skater mid-roll is a block the walk stops before, like a rail.
                 const clear = (t) => sk.y + uy * t + 1e-9 >= groundAt(t) + CAM_MARGIN
                     && railProximity(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t).d >= CAM_RAIL_R
+                    && propClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0
                 blocked = !clear(d)
                 if (blocked) {
                     // Slide closer: coarse walk from the skater outward to the
