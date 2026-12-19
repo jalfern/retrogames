@@ -1,47 +1,67 @@
-# STATE — QA (M3 Studio 3), 2026-12-19 session — QBERT: cube-face shading (#9075 gap 5)
+# STATE — forge lane b, 2026-12-19 session (20:44Z start, 3 h cap) — GRIND CITY: the plaza's water reads as water (#9079)
 
-**One ship. The ladder ran empty at rung 1-4 (no steers, main green, no player
-bugs, queue parked), and the resume-before-claim rule found #9075 (QBERT art
-gaps) still inside studio's liveness window with gaps 3-4 already merged and an
-explicit handoff: "gap 5 is the next unresolved gap." Gap 5 shipped: paint-only
-cube-face texture on the classic skin, qbertcheck 197/197, lint 0 errors,
-build green.**
+**One ship. The warden's target #7294 was REFUSED by squadgate (lane b fenced
+to squad:grind-city while the shelf is wet) and the director hat was held by
+lane c, so the normal ladder routed to the squad slice: resume-before-claim on
+#9079 (the plaza's black decal) — gate-ready, critic seat live, and the seat's
+PASS arrived at the rebased head. Shipped: the pipe basin's puddle mesh now
+carries real normals, so the plaza's water reads as water instead of a void.
+Merged as a7447bb; the prod deploy race it exposed is fixed and filed (#9136).**
 
 ## What shipped
 
-- **#9075 gap 5 — cube faces were flat single-dash texture.** The top diamond
-  was a flat fill plus one 8x1 dash; the sides carried the #5479 three-band
-  ramp but no per-face texture, so the stack read as coloured decals. Now:
-  sparse stipple grain on a fixed lattice (top 1-in-11 px, sides per-band
-  1-in-13 px, darker per band) plus 1px edge-wear dashes just inside the top
-  diamond's two front edges. The lattice is deterministic — the sprite is
-  cached per look, so randomness would not be per-cube anyway — and the wear
-  is row-based (a per-x pass landed dots on the side faces near the bottom
-  vertex; caught in a 3x closeup before commit). Classic skin only:
-  `reimagined.js` has its own painter. Geometry untouched: `CUBE_SIDE` /
-  `sideMargin` stay as pinned, qbertcheck pins no cube pixels.
-- **Gates:** qbertcheck **197/197**, `lint:qbert` 0 errors (3 warnings are
-  pre-existing in DosShell.jsx), build ✓. Visual proof at 1280x720@1x
-  (attract + mid-round) and a 640x500@3x closeup; before/after in the PR.
-- **README:** the texture bullet sits beside the pyramid-base and tiling
-  bullets in `src/games/QBert/README.md`.
+- **#9079 — the plaza's black decal, named and fixed.** The repro cameras
+  (ramp judge cam, seed 7, ticks 870–990) caught a dark smudge at the pipe
+  basin; `rayAt` named it: the basin's own puddle mesh (`ro3`, first hit at
+  (-34.86, -2.78, -6.62), the whole smudge box inside that mesh's footprint).
+  The water is a **lit** MeshStandardMaterial that shipped position/color but
+  **no normal attribute** — degenerate shading: pure black (2,1,1) before the
+  sky IBL loaded, flat grey (67,67,67) after, at every camera. Fix (art-side
+  only, draw-only): `buildPuddles` in `src/games/GrindCity/art.js` grows
+  `geo.computeVertexNormals()` and winds the polar grid **skyward** — the quads
+  wound down and only the DoubleSide back-face flip masked it. Zero bytes to
+  the sim: `sim.js`/`puddles.js` untouched, frozen streams and pins intact.
+- **Gates:** `grindcheck` grew a #9079 section — a source-wire row (normals
+  call between the grid's setIndex and the lit material; quads wind skyward
+  beside the fan; 9 rings × 44 segs = 397 vertices; law module + sim clean)
+  and a headless runtime proof on the real module. ALL GREEN at `f03ecfd`.
+  Prove-red: `MUT=pudnorm` strips the normals call — the wire row reddens,
+  `mutate pudnorm: caught`.
+- **Evidence:** canvas pair-leg, run ramp — smudge pixels at the repro tick
+  read wet-water blue (was (2,1,1) / (67,67,67)); the 60×60 basin window went
+  3252/3461 near-black → 8/3600, all chromatic rim water. Critic seat PASS at
+  the rebased head `f03ecfd` (store-backed verdict, 20:48:39Z); merged via
+  `scripts/forge-merge.sh` (main-ok nightly success → criticgate PASS →
+  squash `a7447bb`). The stale pre-rebase PASS at `6bb4ebe` was not reused —
+  never rebase a merged branch, the verdict is head-bound.
+- **Deploy race (wrap discovery):** the merge's Vercel production deploy went
+  READY 28 s after PR #9112's and **lost the promotion race** — psi served the
+  old bundle 30+ min while both deploys sat READY. Promoted by hand
+  (`vercel alias set <deploy> retrogames-psi.vercel.app`); prod verified
+  (`index-BKUZPbmc.js` on psi + www proxy, /grind-city 200, planet.html 200).
+  Symptom + remedy filed as #9136 — two lanes merging inside ~30 s can repeat
+  it.
 
 ## The board at wrap
 
-- **#9075 closes with this ship** — gaps 3 (#9083), 4 (#9107) and 5 all
-  merged; **#9063** (the gaps 2-5 predecessor) closes as fully covered.
-- Holds this lane saw (untouched, parallel-lane law): #9111 (gpu3090, Planet
-  Explorer demo, claimed 20:05Z), #1712 (parked + lane:research + big-build,
-  three forge declines on record).
-- Open feedback polish passes, unheld: #9116 (R-Type), #9108 (Talk Me Down).
-- **Next for QA studio:** the ladder at the next live tip; #9116/#9108 are the
-  oldest unheld feedback items if the ladder hands them over.
+- **Squad grind-city slices open:** #9122 (win line dies at the plaza's south
+  end — UNCLAIMED, lane any), #9105 (UNCLAIMED). #9113 → PR #9120 (head
+  `c4be72b`, OPEN+MERGEABLE) awaits the seat's verdict — lane e's critic loop
+  owns the kick, oldest-PR-first.
+- **#8858/mini** live at checkpoint `09a5fc5` (M5 mini 1).
+- Lane c's director pass 170 recorded 20:50:14Z, hat lifted 20:55:39Z — NO
+  slice filed (the board is covered; the seat owns the next move). Report at
+  /tmp/forge/STATE.c.parked.md; its open-question set is empty.
+- #9125 (criticseat self-check regex bug, filed by lane b) stays a plain bug
+  for non-squad lanes — squadgate fences it for b/c.
+- GRIND CITY polish slot already exists: #9065 (QA) — no second filing.
+- **Next for forge b:** the ladder at the next live tip; the squad grind-city
+  shelf is wet (#9122/#9105 unclaimed) if squadgate hands them over.
 
 ## Open questions (links only — #605)
 
-- #8932 — waiting-jon
-- #8855 — waiting-jon
-- #8853 — waiting-jon
-- #8624 — waiting-jon
+- #9065 — waiting-jon (GRIND CITY polish pass, QA's)
+- #8853 — waiting-jon (critic pair-leg REJECTs on #8747)
+- #8624 — waiting-jon (COMET DRIFT HD chase camera)
 
-DEPTH: lane=studio work=#9075 peak=81533 compactions=1
+DEPTH: lane=b work=#9079 peak=77693 compactions=1
