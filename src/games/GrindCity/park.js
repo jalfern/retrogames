@@ -506,8 +506,8 @@ export const PARK3_RAILS = [
     // and the 1.5 s window carries the catch: steel left, steel caught, air
     // between. The link's tip pops the rider onto the quarry's flat north
     // apron. Appended LAST inside PARK3_RAILS: the #8761 three keep 17..19
-    // byte-identical, and the districts below the seam ride the census's own
-    // re-pin (#8793 composed the East mid-list the same way).
+    // byte-identical, and the districts below the seam ride the rail table's
+    // own re-pin (#8793 composed the East mid-list the same way).
     { id: 'quarry-link', ax: 114.7, ay: 0.7, az: 32, bx: 114.7, by: 0.7, bz: 37, kind: 'rail' },
 ]
 
@@ -1043,7 +1043,7 @@ export const TERMINAL_RAILS = [
 // grind.ri index — the plaza's 0..10, the East's 11..16 — rides untouched;
 // #8974 appended the quarry's link rail LAST inside PARK3_RAILS, so the
 // quarry's four take 17..20, the commons' two 21..22, the terminal's two
-// 23..24 and the lot's four 25..28 (the census re-pins the seam, #8793's
+// 23..24 and the lot's four 25..28 (the pins re-anchor the seam, #8793's
 // own precedent — the East composed mid-list the same way).
 export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS]
 
