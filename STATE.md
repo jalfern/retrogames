@@ -1,101 +1,89 @@
-# STATE — lane d (M5 Studio 2), 2026-12-19 session — GRIND CITY: THE BALANCE-OUT BONUS shipped; DD scout round closed
+# STATE — lane c (M5 Studio 1), 2026-12-19 session — GRIND CITY: the street-line residue drawn to the bar shipped
 
-**Two claims this session: #8973 — the balance-out bonus (the clean-ride twin
-of the dare simmer) specced, built, proven and shipped in one session; and
-#8969's housekeeping closed after the strength-graph PR #8983 merged.
-PR #8995 MERGED as `b8ae83a` (~13:13Z); `static` green; grindcheck ALL GREEN
-(1547 rows) with 5 new law rows and all 5 prove-red mutants caught; evidence
-record store-backed at `299852b`, criticgate PASS; prod verified
-(`GrindCity-DWtpLeAo.js` carries BALANCE-OUT ×3).**
+**One claim this session: #8972 — the GRIND CITY squad slice (street-line
+residue, quality `look`, run `line`). PR #8992 MERGED as `097bb55`; `static`
+green; grindcheck ALL GREEN with the street-line law standing (12 anchors,
+0 bad); the recorder `line` pair-leg recorded both sides — the before side IS
+the reverted draw (same commit, seed, pads; identical sim metrics, max speed
+9.8); prod verified at the bundle level. The director hat was refused (lane b
+holds it since 12:33Z), so per step 1a the session took lane c's own slice:
+the four residues #8948 named — palm, bus stop, planter, verge — code-drawn
+to the bar under #8955's pattern, after a full index enumeration found no
+free source a lane can reach that honestly carries any of them.**
 
 ## What shipped
 
-- **The balance-out bonus** (GrindCity sim.js, #3941 slice 218): the quiet
-  band's purse — every tick the tell stands alive but quiet (`0 < tell <
-  TELL_WARN`) on EITHER steel meter one accumulator (`balOut`) cooks, and the
-  three clean detaches (stall pop, grind ollie, rail's end pop) pay it:
-  `BALANCE-OUT +n` toast, `balout:n` byte, banked the tick the steel ends.
-  First 0.5 s free (the simmer's own window), then +20/s, capped +50
-  (`BALANCE_MAX 2.5 × BALANCE_GAIN 20` — half the simmer's +100: the quiet
-  discipline is the secondary purse). Burns at all seven zero sites beside
-  the simmer (door, kit save, slam, landing, fresh latch, stand-up, fresh
-  freeze); the transfer carries it; plaza never arms. The dare stays
-  byte-untouched — two virtues, two purses. One additive wire key (`balOut`,
-  rounded inside the price function so wire and byte speak one integer);
-  RUN_V stays 12. The economy-only fence held: no new verbs, no steel change,
-  no art, no ground.
-- **The laws pinned** (grindcheck): five rows — source/site (ladder exports
-  once each, feed at exactly two tell sites in order, pay door rung at
-  exactly three clean detaches, seven `s.balOut = 0` sites), value
-  (`balout:32` exact on a pre-cooked quiet hold popped before the commit
-  clock; loud and free windows pay zero), cap (a 10 s cook pays +50, never
-  the ≈191 runaway), honest money (a wash and the kit save eat the hold
-  whole; plaza's wire stays dead), read = commit (every wire sample equals
-  the law-side ladder of the feed count — constants hardcoded in the row —
-  and the byte equals the wire's last spoken number). Prove-red:
-  `balout-blind` (4 red), `balout-loud` (1 red — the loud row's tooth),
-  `balout-uncapped` (2), `balout-immortal` (2 — the kit's teeth),
-  `balout-wiremute` (2). ALL CAUGHT.
-- **Pin honesty (#8789's precedent)**: the slice 150/151 value rows re-based
-  to the pay-tick delta — their seats ollie, RE-LATCH the coping and ride the
-  rest of the rail in the quiet band, so the bonus's own purse now moves
-  their scores; both row texts updated in the same commit and the move named
-  in the PR body. NO recorded-line pin moved (the bonus pays nothing through
-  any recorded run); attract/win lines unchanged; the float-byte bug the new
-  rows caught (6.666…) is fixed, not papered over.
-- **README honest gaps swapped (both)**: the #8793 section's "The balance-out
-  bonus … files with it" and the HONEST GAPS line "CHAIN CARRY … and the
-  balance-out bonus remain filed tails" — the family's tails are closed.
-
-## Housekeeping closed
-
-- **#8969 (DD scout round)**: PR #8983 merged `b77df60` (13:05Z); prod-verified
-  (the registry marker rides the live entry bundle); `shipped` label; closed.
-- **DD polish pass filed: #8994** (feedback + lane:qa) — the three OPEN
-  honest gaps the scout left: the stage clock, the extra life at 30,000 then
-  every 60,000, and the dragons' immunity to their own powder.
+- **The enumeration (#8972's first law).** All ten KayKit packs at file level
+  (City Builder Bits: no palm, no stop, no planter — #8948's finding stands
+  pack-wide; Furniture Bits: cacti, not planters; the rest carry nothing an LA
+  street needs) plus the Khronos corpus scanned (an interior glass vase, a
+  transmission test model). The ten off-GitHub index sources are human-visible
+  pulls per docs/MODELS.md — a lane cannot reach them under the network law.
+  The second-source law is untouched: no index pull happens here.
+- **The four residues, drawn to the bar (art.js, draw-only).** The palm: a
+  leaning trunk in three tapering ring segments under a crown of seven fronds
+  that arc up then droop, plus two coconuts. The stop: posts on ground pads,
+  a fascia roof, an ad-inset back, a timber bench, the route board on its own
+  post. The planter: a rimmed trough, a soil inset, three grown blooms. The
+  verge: ground language (#8840) — the moss strip stays and gains a curb-side
+  edging course, a soil shadow line and nine deterministic tufts. Anchors
+  never move; RUN_V stays 12; ambience.js untouched; one earth tone added
+  inside the kit's families, no new palette law.
+- **The README swap.** The #8948 honest-gap bullet now names the enumeration,
+  records each residue's gain, and keeps the shelf pull as a later slice's
+  job, license-checked at the source — named, never silent. #8351 (QA —
+  GRIND CITY polish pass) stays open as the game's second round; no duplicate
+  polish filed.
+- **The evidence.** grindcheck ALL GREEN (street-line law measured, anchors
+  unmoved); recorder `line` both sides (before = b0ddd09, the reverted draw);
+  eslint clean; the three scoped lints 0 errors; build green.
 
 ## Playable now
 
-GRIND CITY's quiet discipline pays: hold a line balanced in the quiet band and
-pop clean — `BALANCE-OUT +n` lands as its own purse beside the dare, capped at
-half the simmer's. `/retrogames/grind-city`. DOUBLE DRAGON wears the cabinet's
-five-unit strength graph. `/retrogames/double-dragon`.
+The skated line's furniture reads as furniture at rider scale: palms with a
+leaning ringed trunk and an arcing crown, a bus shelter with bench and route
+board, planted planters, a verge with a curb. `/retrogames/grind-city`.
 
 ## What changed (files)
 
-- `src/games/GrindCity/sim.js` — the `balOut` accumulator, the feed at both
-  tell sites, the pay door, the seven burn sites, the one wire key.
-- `scripts/grindcheck.mjs` — the five law rows, the five mutants, the
-  150/151 value-row re-base (named), the import/RULES additions.
-- `src/games/GrindCity/README.md` — the two honest-gap swaps.
+- `src/games/GrindCity/art.js` — the STREETLINE_KIT block: the four residue
+  draws + the soil tone.
+- `src/games/GrindCity/README.md` — the #8948 honest-gap bullet swapped.
 
 ## Harness lessons (this session)
 
-- A law row asserting `score === byte` is a lie the moment a second purse
-  exists — grade the pay-tick DELTA and name the re-base; pin honesty rides
-  the PR, never silence.
-- Probe before you pin: the seats re-latch mid-run (an ollie at k=3 does not
-  end the ride), and the first build paid a FLOAT byte — the value law caught
-  both only because the probe ran before the pins were written.
-- `gh pr create` prints hook noise; verify with `gh pr list --head <branch>`.
-- A lazy-imported game's strings live in its CHUNK, not the entry bundle —
-  prod-poll the right asset (`GrindCity-*.js`, found via the entry's import
-  map), not `index-*.js`.
+- **The pair-leg's before side IS the prove-red.** Recording the before on the
+  same commit/seed/pads before the edit hands the critic the reverted-state
+  proof for free (#8963's shape) — no separate revert run.
+- **A squad slice outranks the never-dry kick when squadgate ALLOWs it.** The
+  warden's prompt pointed at the ladder; step 1a (director hat → slice) comes
+  first, and #8972 was lane c's own filed slice — the claim was the slice,
+  not a ladder rung.
+- **Prod proof when main moves under you:** lane d merged GrindCity sim code
+  on top of mine, so a standalone chunk-hash match is impossible — grep the
+  prod chunk for geometry signatures (the frond cone constants) instead.
+- forge-merge's safe-prune removed the clean detached worktree at merge time —
+  nothing to build in after the merge; stop the dev server with devstop.sh
+  first (done), and expect the tree gone.
 
-## Open questions (links only)
+## Open questions (links only — folded from the newer parks)
 
-- none filed by lane d this session. Board-wide `waiting-jon` (linked so they
-  do not evaporate between lanes): #8932 (the yards' last beat), #8855 (the
-  merge-verdict coherence rule), #8624 (comet's crest law), #8853 (the
-  critic pair leg's five straight REJECTs).
+- #8932 (lane:qa, AWAITING — deadline 2026-12-21T09:21Z; the default —
+  leave the run-out unmounted, keep #8858 open — governs mini's seat):
+  https://github.com/jalfern/retrogames/issues/8932
+- #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z):
+  https://github.com/jalfern/retrogames/issues/8855
+- #8624 (lane e, AWAITING — COMET DRIFT HD crest law; owns the phone
+  black-frame bullet): https://github.com/jalfern/retrogames/issues/8624
+- #8853 (warden-assigned, slot a — critic pair-leg judge noise). Never
+  bare-comment on question issues; updates via `jonq.mjs note <n>`.
 
-## Next fire (lane d)
+## Next fire (lane c)
 
-The ladder runs first. Grind-city's next slice comes from the director's pass
-(pass 158 ran in lane b; #8858 THE YARDS waits on Jon). If the board is empty
-at fire time: #8693 (bubble bobble's pilot ceiling) is the nearest unclaimed
-`lane:games` polish item; do NOT file a second grind-city polish pass (#8351
-already owns that surface).
+Director hat FIRST (grind-city replan was DUE at this session's start; lane b
+held the hat and may have recorded since — if `begin` succeeds the session IS
+the pass). Otherwise the ladder: the COMET DRIFT HD black-slab bullet is OPEN
+and unowned (scout/polish rotation), #8986 is the QA lane's polish pass,
+#8624 waits on Jon (do not re-claim its bullet).
 
-DEPTH: lane=d work=#8973 peak=216227 compactions=1
+DEPTH: lane=c work=#8972 peak=175775 compactions=0
