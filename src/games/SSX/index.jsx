@@ -17,7 +17,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS, push, rankLabel, ROSTER } from './sim.js'
-import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest } from './progress.js'
+import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor } from './progress.js'
 import { decide } from './planner.js'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { seatIds, encodeState, decodeState, applyGhost, computeStandings, pruneGhosts } from './net.js'
@@ -55,6 +55,8 @@ const SSXGame = () => {
     // #8002 item 4 stage 2 — the unlock ladder's owned set: the starters on
     // a fresh device, earned riders persisting across sessions (progress.js).
     const [unlocked, setUnlocked] = useState(loadUnlocks)
+    // #9002 scout: the career book — rank + medal tally the select card wears.
+    const [career, setCareer] = useState(loadCareer)
     const unlockedRef = useRef(unlocked)
     const refuseRef = useRef(null) // the locked-card refusal blip (assigned in the effect)
     const pendingModeRef = useRef('race')
@@ -934,6 +936,18 @@ const SSXGame = () => {
                     rideNewBest = !!rideBest && rideBest !== prevBest
                     if (rideNewBest) saveFreerideBest(rideBest)
                 }
+                // #9002 scout: the career's reward loop — the run's medal and
+                // XP bank once, the way the original's World Circuit paid per
+                // set. Warmup and freeride bank nothing (medalFor/xpFor read
+                // null/0 for them, so nothing writes).
+                const medal = medalFor({ mode: g.mode, end: g.end, place: g.place, score: p.score })
+                const xp = xpFor({ mode: g.mode, end: g.end, place: g.place, score: p.score })
+                let careerNext = null
+                if (medal || xp > 0) {
+                    careerNext = bankCareer(loadCareer(), { medal, xp })
+                    saveCareer(careerNext)
+                    setCareer(careerNext)
+                }
                 setResult({
                     mode: g.mode,
                     end: g.end, why: g.why, tricks: g.totTricks, crashes: g.totCrashes,
@@ -953,6 +967,9 @@ const SSXGame = () => {
                     // #8650: dense per-heat books (null = a heat the player
                     // never crossed) so the sheet can render a dash per DNF.
                     heatTimes: Array.from({ length: HEATS }, (_, i) => g.heatTimes?.[i] ?? null),
+                    // #9002 scout: the career's pay — medal, XP and the book
+                    // the run grew (null for a ride that banks nothing).
+                    medal, xp, career: careerNext,
                 })
                 overAt = performance.now()
                 setMode('over')
@@ -2244,6 +2261,12 @@ const SSXGame = () => {
                     <div className="text-[10px] tracking-[0.4em] text-cyan-300/80">CHARACTER SELECT</div>
                     <div className="text-2xl font-black tracking-widest text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{ROSTER[selIdx].name}</div>
                     <div className="text-[10px] tracking-[0.3em] text-cyan-200/70">{ROSTER[selIdx].klass}</div>
+                    {/* #9002 scout: the career line — the rank the XP walked and
+                        the medal tally, so the select wears what the mountain
+                        keeps (the original's select showed the rider's standing). */}
+                    <div data-career-line="1" className="text-[10px] tracking-[0.25em] text-cyan-200/80">
+                        RANK {rankFor(career.xp)} · GOLD {career.medals.GOLD} · SILVER {career.medals.SILVER} · BRONZE {career.medals.BRONZE}
+                    </div>
                     {/* #8002 item 4 stage 2 — the ladder on the header: a
                         locked seat names its gate, the way the select teaches
                         the earn law without a menu. */}
@@ -2325,6 +2348,28 @@ const SSXGame = () => {
                         <div className="mb-3 bg-black/50 border border-yellow-300/70 rounded px-5 py-2 text-center animate-pulse">
                             <div className="text-[9px] tracking-[0.3em] text-yellow-200/80">NEW MOUNTAIN BEST</div>
                             <div className="text-lg font-black text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.best.score} PTS · {fmtTime(result.best.t / 60)}</div>
+                        </div>
+                    )}
+                    {/* #9002 scout: the career's pay — the medal the set earned,
+                        the XP it walked the rank, and the book the mountain
+                        keeps. The original's sheets spoke medal and rank; this
+                        one does too now. */}
+                    {result.career && (result.medal || result.xp > 0) && (
+                        <div className="mb-3 bg-black/50 border border-cyan-300/40 rounded px-5 py-2 text-center">
+                            <div className="text-[9px] tracking-[0.3em] text-cyan-200/70">CAREER — THE MOUNTAIN KEEPS SCORE</div>
+                            <div className="text-lg font-black" style={{ textShadow: '2px 2px 0 #000' }}>
+                                {result.medal && (
+                                    <span className={result.medal === 'GOLD' ? 'text-yellow-300' : result.medal === 'SILVER' ? 'text-cyan-100' : 'text-orange-300'}>
+                                        {result.medal} MEDAL
+                                    </span>
+                                )}
+                                {result.medal && result.xp > 0 && <span className="text-cyan-200/70"> · </span>}
+                                {result.xp > 0 && <span className="text-cyan-100">+{result.xp} XP</span>}
+                                {` · RANK ${rankFor(result.career.xp)}`}
+                            </div>
+                            <div className="text-[10px] text-cyan-200/60 tracking-widest mt-1">
+                                GOLD {result.career.medals.GOLD} · SILVER {result.career.medals.SILVER} · BRONZE {result.career.medals.BRONZE} · {result.career.runs} RUN{result.career.runs === 1 ? '' : 'S'} BANKED
+                            </div>
                         </div>
                     )}
                     {/* #8002 item 4 stage 2 — the earned-rider moment: the

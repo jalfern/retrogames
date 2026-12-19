@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime, rankLabel, ROSTER, contactPass } from '../src/games/SSX/sim.js'
-import { qualifies, loadUnlocks, saveUnlocks, LAWS, STARTERS, UNLOCK_KEY, beatBest, loadFreerideBest, saveFreerideBest, FREERIDE_BEST_KEY } from '../src/games/SSX/progress.js'
+import { qualifies, loadUnlocks, saveUnlocks, LAWS, STARTERS, UNLOCK_KEY, beatBest, loadFreerideBest, saveFreerideBest, FREERIDE_BEST_KEY, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, CAREER_KEY, RANKS, RANK_XP, emptyCareer } from '../src/games/SSX/progress.js'
 import { decide, PACE, SKILL, MISS, missChance } from '../src/games/SSX/planner.js'
 import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs } from '../src/games/SSX/course.js'
 import { MUSIC } from '../src/utils/AudioController.js'
@@ -683,6 +683,85 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     const attractReset = jsx.match(/if \(g\.end && screenRef\.current === 'attract'\) \{([\s\S]{0,220}?)\}/)
     ok('#7294 the attract reset rebuilds the visuals with the new field',
         !!attractReset && /setCourseVisuals\(\)/.test(attractReset[1]))
+}
+{ // #9002 scout: the career's reward loop — medals per set, XP, a rank walk.
+    // The original's World Circuit paid a medal per heat-set, XP grew the
+    // rider, and a NEWBIE→MASTER ladder named the standing (SSX (2000), EA
+    // Canada). These are the same laws on our books, pure and guarded.
+    // the medal law, pure: the tournament place pays gold/silver/bronze; P4+
+    // pays nothing; showoff scales off the house bank (x10/x5/x1 — a cleared
+    // house always pays at least bronze); warmup and freeride bank nothing.
+    ok('#9002 medal law: the podium pays — P1 gold, P2 silver, P3 bronze',
+        medalFor({ mode: 'race', end: 'win', place: 1 }) === 'GOLD' &&
+        medalFor({ mode: 'race', end: 'win', place: 2 }) === 'SILVER' &&
+        medalFor({ mode: 'race', end: 'lose', place: 3 }) === 'BRONZE')
+    ok('#9002 medal law: P4+ pays no medal',
+        medalFor({ mode: 'race', end: 'lose', place: 4 }) === null &&
+        medalFor({ mode: 'race', end: 'lose', place: 6 }) === null)
+    ok('#9002 medal law: showoff scales off the house — x1 bronze, x5 silver, x10 gold',
+        medalFor({ mode: 'showoff', end: 'win', score: CFG.showoffTarget }) === 'BRONZE' &&
+        medalFor({ mode: 'showoff', end: 'win', score: CFG.showoffTarget * 5 }) === 'SILVER' &&
+        medalFor({ mode: 'showoff', end: 'win', score: CFG.showoffTarget * 10 }) === 'GOLD')
+    ok('#9002 medal law: an uncleared house pays nothing',
+        medalFor({ mode: 'showoff', end: 'time', score: CFG.showoffTarget * 20 }) === null)
+    ok('#9002 medal law: warmup and freeride bank nothing',
+        medalFor({ mode: 'warmup', end: 'warm' }) === null &&
+        medalFor({ mode: 'freeride', end: 'done' }) === null)
+    // the XP law, pure: race place points x10 (the table rule 6 already pays);
+    // showoff score/100; a ride that banks nothing pays nothing
+    ok('#9002 xp law: the place table pays x10 — P1 100, P6 10',
+        xpFor({ mode: 'race', end: 'win', place: 1 }) === 100 &&
+        xpFor({ mode: 'race', end: 'lose', place: 6 }) === 10)
+    ok('#9002 xp law: showoff pays score/100',
+        xpFor({ mode: 'showoff', end: 'win', score: 12345 }) === 123)
+    ok('#9002 xp law: a ride that banks nothing pays nothing',
+        xpFor({ mode: 'freeride', end: 'done', score: 99999 }) === 0 &&
+        xpFor({ mode: 'warmup', end: 'warm', score: 99999 }) === 0)
+    // the rank walk: the original's ten names, monotone by construction
+    ok('#9002 rank law: ten names, NEWBIE at zero, MASTER at the top',
+        RANKS.length === 10 && RANKS[0] === 'NEWBIE' && RANKS[9] === 'MASTER')
+    ok('#9002 rank law: the walk is monotone and names the marks',
+        rankFor(0) === 'NEWBIE' && rankFor(RANK_XP[1] - 1) === 'NEWBIE' &&
+        rankFor(RANK_XP[1]) === RANKS[1] && rankFor(1e9) === 'MASTER')
+    // the bank, pure: a new book from the old plus one run's pay; a repeat
+    // never takes a medal back; the totals only grow
+    ok('#9002 bank law: a fresh book grows by one run',
+        JSON.stringify(bankCareer(emptyCareer(), { medal: 'GOLD', xp: 100 })) ===
+        JSON.stringify({ medals: { GOLD: 1, SILVER: 0, BRONZE: 0 }, xp: 100, runs: 1 }))
+    ok('#9002 bank law: medals stack and xp never goes back',
+        bankCareer({ medals: { GOLD: 1, SILVER: 1, BRONZE: 0 }, xp: 250, runs: 2 }, { medal: 'GOLD', xp: 100 }).medals.GOLD === 2 &&
+        bankCareer({ medals: { GOLD: 0, SILVER: 0, BRONZE: 0 }, xp: 250, runs: 2 }, { medal: null, xp: 0 }).xp === 250)
+    // persistence: a fresh device is a fresh career; the book round-trips;
+    // junk and corruption are a fresh career yet — the book never bricks
+    const stub = {
+        store: {},
+        getItem(k) { return Object.prototype.hasOwnProperty.call(this.store, k) ? this.store[k] : null },
+        setItem(k, v) { this.store[k] = String(v) },
+    }
+    globalThis.localStorage = stub
+    try {
+        ok('#9002 persist: a fresh device starts at zero',
+            JSON.stringify(loadCareer()) === JSON.stringify(emptyCareer()))
+        saveCareer({ medals: { GOLD: 2, SILVER: 1, BRONZE: 3 }, xp: 742, runs: 6 })
+        ok('#9002 persist: the career book round-trips',
+            JSON.stringify(loadCareer()) === JSON.stringify({ medals: { GOLD: 2, SILVER: 1, BRONZE: 3 }, xp: 742, runs: 6 }))
+        stub.store[CAREER_KEY] = '{not json'
+        ok('#9002 persist: a corrupted book is a fresh career yet', JSON.stringify(loadCareer()) === JSON.stringify(emptyCareer()))
+        stub.store[CAREER_KEY] = JSON.stringify({ medals: 'nope', xp: -5, runs: 1 })
+        ok('#9002 persist: a junk book is a fresh career yet', JSON.stringify(loadCareer()) === JSON.stringify(emptyCareer()))
+    } finally {
+        delete globalThis.localStorage
+    }
+    // the render pins: the sheet speaks the pay (medal, XP, rank, tally) and
+    // the select wears the standing — the mountain keeps score where a player
+    // can read it (#9002 scout: the original's sheets spoke medal and rank)
+    const jsx = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#9002 the sheet speaks the pay — medal, XP, rank and the tally',
+        /result\.medal \&\& \(/.test(jsx) && /result\.xp > 0/.test(jsx) &&
+        /RANK \$\{rankFor\(result\.career\.xp\)\}/.test(jsx) &&
+        /GOLD \{result\.career\.medals\.GOLD\}/.test(jsx))
+    ok('#9002 the select wears the standing — rank + tally line',
+        /data-career-line="1"/.test(jsx) && /RANK \{rankFor\(career\.xp\)\}/.test(jsx))
 }
 { // #889 the rotation names: seed 0 classic, seed 1 backcountry
     const names = (seed) => {
