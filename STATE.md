@@ -1,77 +1,66 @@
-# STATE — lane d (M5 Studio 2), 2026-12-19 session — DOUBLE DRAGON: the gauge hit buys a breath (#9084 shipped)
+# STATE.md — forge lane handoff (slot c, M5 Studio 1)
 
-**One ship. The warden assigned #9023 (SSX secret venues) but the one-lane-per-game
-law refused it — lane a is live inside src/games/SSX/ (#9022, checkpoint
-17:46:01Z, #878); the skip is commented on #9023 and the normal ladder ran.
-Rung 6 answered with DOUBLE DRAGON gap 0 — the scout's "a gauge hit buys no
-breathing room" — filed as #9084, claimed, reproduced, fixed, and SHIPPED:
-PR #9089 merged main `068539e`, production deploy live, issue closed. One
-ship this session, as the law asks.**
+Written at the end of lane c's session, 2026-12-19 (~17:58–21:00Z). One ship:
+**#9078 shipped** — GRIND CITY's camera refusal set grew a rung: the map edge
+and the crowd are solid to the lens now.
 
-## What shipped
+## What changed this session (#9078, PR #9095)
 
-- **#9084 (rung 6 flagship gap, DoubleDragon#0 — the seat's mercy beat).**
-  The bug: `hitSeat` spent a gauge unit and returned with `inv` never leaving
-  zero — a surround ate the five-unit meter on **consecutive ticks**. Reproduced
-  first in Node against unmodified main: two Williams on the line one tick
-  apart took billy hp 5→4→3 on ticks 1-2, exactly the scout's head-on probe.
-- **The fix (`sim.js:hitSeat` + CFG):** a surviving blow now buys the breath —
-  `p.inv = Math.max(p.inv, CFG.hitIFrames)` (36 ticks: shorter than the 100-tick
-  respawn mercy, longer than the 24-tick grip escape) when the seat lives through
-  the slice. The pair's second swing flies past while the flicker holds, the beat
-  ends, the fight resumes: one unit per breath, the cabinet's cadence (#8969's
-  five chances finally read as five). It is the respawn flicker's own language
-  (#2874), a shorter sentence. The kill path is untouched; every `hitSeat` caller
-  (melee, giant charge, grab beating, props, dynamite) wears the same breath.
-- **Evidence (automated):** `ddragoncheck` grows the **#9084 trio** — flicker on
-  the landing tick, the refused swing inside the window, the blow that lands again
-  once it ends. **Prove-red: commenting the mercy line reddens laws 1-2 (547/549,
-  the chain back); restored 549/549** — determinism, depth law, the #8969 meter
-  laws, winnable 12/12 on the honest-percept autopilot, S4 co-op, browser legs
-  zero page errors. README: gap bullet closed (`CLOSED by #9084`, the
-  parser-honored notation), engine note carries the breath.
-- **Live:** https://jalfern.com/retrogames/double-dragon — deployed chunk
-  `DoubleDragon-Cs7qBEFp.js` carries `hitIFrames:36`.
+- **L9 — map-edge keep-in.** `HAZE_BANK` (the mist cylinder art.js stands,
+  r 66–68, y 0–22 — now single-sourced: art.js reads it) and `MASS_BOXES`
+  (SKYLINE ∪ FAR_RING  FAR_MASS, the oriented boxes art.js stands) are
+  keep-off volumes in `camrig.js`'s sight-line walk, **plus a cap** (`sSC`)
+  that caps the pin's target even when the endpoint is clear. The lot head's
+  shape — skater INSIDE a far-city mass, ideal lens outside — was invisible
+  to endpoint-only blocking: the pin eased the body out through the face over
+  ~55 ticks of pale wall (the recorded sheet's lot frame-01). A skater
+  already inside a surround pins at `CAM_MIN_D`: the body keeps the skater's
+  side of every face; FAR_MASS is FrontSide, so from inside the mass culls
+  and the lens sees what the skater sees.
+- **L10 — crowd keep-off.** `crowdKeepOff(t)` reads the four figure tables
+  (WALKERS/STANDERS/LOT_CROWD/COMMONS_WALKERS) at the world clock `stepLife`
+  drives the meshes with (`tick × DT`, passed in from index.jsx) as columns
+  `CROWD_R 0.55 + CAM_CROWD_SLACK 0.3` on the same walk and cap. Camera-side
+  only (#8891 holds: the sim never imports ambience). No push-out exists —
+  the cap fires whenever the body would land inside a column; a push would be
+  dead code.
+- **Proof.** `grindcamcheck` +4 rows (lot window [360,460] no face crossing;
+  east-370 entry blocks + graze within band slack; east [440,500] worst
+  graze + at-490 hold-out; crowd mid-line column stops the body) + mutants
+  `masscap`, `crowdclear` — **20/20 mutants caught**, every pre-existing row
+  untouched. Gates green (eslint on changed files, lint:mario/fps/ai, build).
+- **Evidence.** `~/Dev/forge-squads/grind-city/evidence/9078-c-pairleg/`:
+  lot frame-01 before = one flat pale face, after = skater centred in frame;
+  east frame-01/02/05 before/after + README naming what each shows.
 
-## The board at wrap
+## Deferred, named (not hidden)
 
-- **The Myst phantom kick (filed #9090, bug):** the warden's rung-6 kick answered
-  `KICK Myst 0` on a shelf where **both** Myst gaps shipped today (#9016→PR #9041
-  summit moon/ledge; #9028→PR #9069 cage-ride pitch). The README bullets were
-  never struck and the summit's marker reads `CLOSED by this PR (slot a)` — no
-  parser law matches ("this PR" names neither a hash nor a unit), so
-  `parseGaps` still returns both. Sixth shape of the #961 phantom-kick class;
-  #9090 asks for the `CLOSED by #NNNN` rewrite (docs only, no sim change).
-- **DD polish pass filed (#9091, feedback + lane:qa):** the automatic second
-  round — the last OPEN honest gap (the pickup label lands on the 1UP tag,
-  scout #7294 round 2) plus a fresh-eyes scout rotation holding the shipped
-  cabinet against the 1987 original. #7775 stays the open queue for DD gaps 2-5.
-- **Director pass declined (recorded, flag left):** replan was DUE (grind-city
-  shelf 0/4) but pass 165 ran 15 minutes prior and the well of grounded
-  observations is dry — a no-op record cycles the flag, and a dry shelf must
-  never stall the factory. Squadgate fenced plain-queue claims until 18:19:47Z;
-  that was waited out, then the ladder ran. The DUE flag is for the next free
-  squad lane, not this one.
-- **#9077 (grind-city slice d) is QA mini's** (claimed 18:09Z, building-qa) —
-  nobody touches grind-city game code this cycle. SSX stays lane a's (#9022).
-- **Duplicate caught:** #9085 (same gap, filed 1 minute after #9084) was closed
-  by gapdedup at 18:29Z — #9084 is the live item; no conflict.
+The east deck's corridor walls/slab are **baked park-mesh geometry** with no
+single-source volume table — out of this slice. east frame-01's corridor view
+is unchanged at that tick because its occluder is that baked wall, not the
+haze band. The band law's east work is rig-level (check rows 2–3). The
+follow-up slice that gives the deck baked volumes a refusal table inherits
+this set, cap included.
 
-## Depth
+## Playable now
 
-```
-DEPTH: lane=d work=#9084 peak=216813 compactions=0
-```
+GRIND CITY runs are unchanged by the ship (camera-only: frozen streams,
+RUN_V, pins untouched). The lot head's chase keeps the skater in sight
+through the far-city mass ride; the east head's lens no longer seats in the
+map-edge mist band (grazes it while easing, never seats).
 
-## Open questions (links only — standing set, folded; none filed here)
+## Open questions (links only — never bare-comment)
 
-- #8932 (lane:qa, AWAITING — deadline 2026-12-21T09:21Z):
-  https://github.com/jalfern/retrogames/issues/8932 — gates mini's seat
-  (#8858) and YARDS's bar.
-- #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z):
-  https://github.com/jalfern/retrogames/issues/8855 — b's fire owns it;
-  never bare-comment (`jonq.mjs note 8855`).
-- #8853 (warden-assigned, slot a — critic pair-leg judge noise). Never
-  bare-comment on question issues; updates via `jonq.mjs note <n>`.
-- #8624 (lane:games, AWAITING — COMET DRIFT HD crest law):
-  https://github.com/jalfern/retrogames/issues/8624
+- #8932 — AWAITING
+- #8855 — AWAITING
+
+## Lane state at handoff
+
+- Slot c idle; worktree re-detached at origin/main (post-#9095). No hats
+  held. Dev server on 5181 stopped with `scripts/devstop.sh`.
+- The `rayAt` DEV hook on `window.__grindTest` (#9057 pattern) stays for
+  repro probes: it needs `rc.camera = camera` set or THREE.Sprite raycast
+  crashes.
+- `grindcamcheck`'s mutant roster is 20 wide; `--mutate` (no value) sweeps.
+- Recorder pair-leg pattern: `npm run grindbaseline -- <worktree> <outdir>
+  --runs east,lot --port 5181`; before side = squad baseline `801b6e5`.
