@@ -495,34 +495,43 @@ export function tunnelArch(w, h) {
 
 // #6599: the shaft's depth ramp. #5638's two steps sat within a few values of
 // black, so at play scale the mouth was one flat black arch — the frame's only
-// flat fill. Four readable steps now (throat darkest, floor lighter where the
-// cabinet's horizon glow reaches), each boundary biting the next band with a
-// dither row like the cube band seams. Paint-only data: qbertcheck pins the
-// step count and the luminance delta so a flat-black ramp goes red.
-export const TUNNEL_RAMP = ['#06060f', '#101026', '#1a1a36', '#242446']
+// flat fill. #9058 re-valued the ramp off the scene's own violet: the top
+// steps still read as absence at play distance, so the throat keeps the
+// darkest slot but every step below it climbs into the sky's light family
+// (throat -> wall wash -> floor wash -> lit floor). Paint-only data:
+// qbertcheck pins the step count and the luminance delta so a flat-black ramp
+// goes red.
+export const TUNNEL_RAMP = ['#0a0a1a', '#282450', '#443c78', '#6658a4']
 
 // #5638: the slab was the flattest thing in frame — one grey fill, one black
 // fill. Now it speaks the cube's vocabulary (ART.md bar 3): a checker dither
 // on the frame body, a bevel lit from above, and an opening with a dithered
-// depth ramp and a lit back wall so the mouth reads as a recessed shaft. The
+// depth ramp and a lit back wall so the mouth reads as a recessed shaft.
+// #9058 (gap 1): the frame wore the one neutral grey in a saturated scene, and
+// the shaft's interior read as a void. The frame is now violet stone drawn
+// from the sky's light family, and the shaft's end is a two-part composition —
+// a lit back wall standing on a floor plane that brightens toward the viewer —
+// so the mouth reads as a recessed shaft with a floor at play distance. The
 // pure arch profile and the sim's spans stay as pinned; paint only.
 export function tunnelSprite(side) {
     const t = side < 0 ? TUNNEL.left : TUNNEL.right
     const w = t.x1 - t.x0, h = t.y1 - t.y0
     return sprite(`tun-${side}`, w, h, (g) => {
-        // frame body: grey with a 2px checker dither, like the cube band seams
-        px(g, 0, 0, w, h, '#404058')
-        for (let y = 0; y < h; y++) for (let x = y & 1; x < w; x += 2) px(g, x, y, 1, 1, '#363650')
+        // frame body: violet stone with a 2px checker dither, like the cube
+        // band seams — the frame belongs to the scene's light family, not to
+        // a neutral grey
+        px(g, 0, 0, w, h, '#54487a')
+        for (let y = 0; y < h; y++) for (let x = y & 1; x < w; x += 2) px(g, x, y, 1, 1, '#463c66')
         // bevel: bright crown + outer jamb catch the light, dark sill grounds
         // the frame; a 1px recess shadow follows the arch on every row so the
         // opening sits INTO the frame instead of on top of it
         const outer = side < 0 ? 0 : w - 2
-        px(g, 0, 0, w, 1, '#8888b0')
-        px(g, outer, 0, 2, h - 1, '#8888b0')
-        px(g, 0, h - 1, w, 1, '#26263a')
-        // the dark opening, row by row, per the pure arch profile: two-step
-        // depth ramp (throat darkest, floor a step lighter where the cabinet's
-        // horizon glow reaches) with the seam dithered, per the cube bands
+        px(g, 0, 0, w, 1, '#a898d4')
+        px(g, outer, 0, 2, h - 1, '#a898d4')
+        px(g, 0, h - 1, w, 1, '#262040')
+        // the dark opening, row by row, per the pure arch profile: depth ramp
+        // (throat darkest, floor bands lighter where the horizon glow reaches)
+        // with the seam dithered, per the cube bands
         const arch = tunnelArch(w, h)
         const step = Math.max(1, Math.floor((h - 1) / TUNNEL_RAMP.length))
         for (let y = 1; y < h; y++) {
@@ -535,15 +544,31 @@ export function tunnelSprite(side) {
                 for (let x = a; x < b; x += 2) px(g, x, y, 1, 1, TUNNEL_RAMP[band - 1])
             }
             // jambs: recess shadow with a rim catch so the arch edge reads
-            px(g, a - 1, y, 1, 1, '#343452')
-            px(g, b, y, 1, 1, '#343452')
+            px(g, a - 1, y, 1, 1, '#302a50')
+            px(g, b, y, 1, 1, '#302a50')
         }
         // the mouth's keystone catches the cabinet light
         const [ka, kb] = arch[1]
-        px(g, ka, 1, kb - ka, 1, '#2e2e50')
-        // the far end of the shaft: a small lit back wall with a crown rim
-        px(g, (w - 10) / 2, h - 6, 10, 4, '#2c2c56')
-        px(g, (w - 10) / 2, h - 6, 10, 1, '#44447c')
+        px(g, ka, 1, kb - ka, 1, TUNNEL_RAMP[2])
+        // the shaft's end: a lit back wall standing on a floor plane. The wall
+        // is the glow at the end of the shaft (lit crown + wash body); the
+        // floor brightens toward the viewer in three bands with a lit leading
+        // edge, so the opening has a floor to walk on instead of reading as
+        // a void
+        const fw = 12, fx = (w - fw) / 2
+        const floorTop = h - 8
+        px(g, fx, floorTop - 8, fw, 9, '#6e5ca8')
+        px(g, fx, floorTop - 8, fw, 1, '#9c8cd0')
+        const floor = ['#5a4c92', '#6e5ca8', '#8272bc']
+        for (let i = 0; i < 3; i++) {
+            const y0 = floorTop + i * 2 + 1
+            for (let y = y0; y < Math.min(h, y0 + 2); y++) {
+                const [a, b] = arch[y]
+                px(g, a, y, b - a, 1, floor[i])
+            }
+        }
+        const [fa, fb] = arch[h - 1]
+        px(g, fa, h - 1, fb - fa, 1, '#a898d8')
     })
 }
 
