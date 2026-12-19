@@ -1732,8 +1732,13 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
 {
     const jsx = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
     const linkJs = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/components/LinkPads.jsx'), 'utf8')
-    const centre = jsx.match(/<div className="absolute flex flex-col items-center text-center" style=\{\{\s*top: '([^']+)', left: '([^']+)', right: '([^']+)'/)
-    ok('centre bay/gate band composes the insets (top+left+right)', !!centre && centre[1] === 'calc(0.5rem + var(--sat, 0px))' && centre[2] === 'var(--sal, 0px)' && centre[3] === 'var(--sar, 0px)')
+    // #8775: the top inset is now a template — while the pad's type chip is
+    // docked in this band (#7019 law, tall landscape bar) the band yields one
+    // chip-height (0.5 → 2.75rem) so the bay label never sits under the chip.
+    // The pin keeps the inset composition AND the two branch constants.
+    const centre = jsx.match(/<div className="absolute flex flex-col items-center text-center" style=\{\{\s*top: `calc\(\$\{chipDocked \? 2\.75 : 0\.5\}rem \+ var\(--sat, 0px\)\)`, left: '([^']+)', right: '([^']+)'/)
+    ok('centre bay/gate band composes the insets (top+left+right) and yields the docked chip', !!centre && centre[1] === 'var(--sal, 0px)' && centre[2] === 'var(--sar, 0px)')
+    ok('centre band yield reads the chip-dock store (#8775)', jsx.includes('useSyncExternalStore(subscribeChipDocked, getChipDocked)') && jsx.includes("import { subscribeChipDocked, getChipDocked } from '../../components/padTypes'"))
     ok('room chip rides --sat (raw top-16 would land on the descending bay)', jsx.includes("top: 'calc(4rem + var(--sat, 0px))'") && !jsx.includes('top-16'))
     // PAUSE lives fixed at calc(0.75rem + sat) top-right; all three LINK PADS
     // variants stack one row below it (2.75rem) — the house ARCADE→FEEDBACK row.

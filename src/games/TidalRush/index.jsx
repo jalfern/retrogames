@@ -4,10 +4,11 @@
 // the GPU sea that IS the physics surface, spray off every carve, FOV kick,
 // a leaning rider, and a synth engine that winds up with the throttle.
 
-import React, { useEffect, useRef, useState, useCallback } from 'react'
+import React, { useEffect, useRef, useState, useCallback, useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
+import { subscribeChipDocked, getChipDocked } from '../../components/padTypes'
 import AttractMessage from '../../components/AttractMessage'
 import Lobby from '../../components/Lobby'
 import { GAMES } from '../../config/games'
@@ -2907,6 +2908,37 @@ const TidalRushGame = () => {
 
     const play = screen === 'play'
     const entry = GAMES.find((g) => g.label === 'TIDAL RUSH')
+    // #8775 item 4 — the two chrome collisions on phones. (a) The pad's type
+    // chip docks in the top band exactly when the bar is tall enough to lift
+    // it over the playfield centre (#7019's law) — in landscape that is the
+    // bay label's own row, so the centre band yields one chip-height down
+    // while the chip is docked (the same store App.jsx's footer reads, #7040).
+    // (b) The bottom stack (misjudge toast / sprint bar / legend) sat at
+    // bottom-24 — inside the pad's ~180px band in BOTH orientations. Like
+    // Minesweeper's #1353 padBand it now rides 8px above the bar's top edge
+    // while the pad is mounted, and falls back to the class offset when it is
+    // not.
+    const chipDocked = useSyncExternalStore(subscribeChipDocked, getChipDocked)
+    const [padLift, setPadLift] = useState(0)
+    useEffect(() => {
+        if (!play) { setPadLift(0); return }
+        const measure = () => {
+            // From the bar's TOP edge, not its height: the bar rides 8px off
+            // the viewport bottom, so height+8 (Minesweeper's flush-bottom case)
+            // would land the stack exactly ON the bar top. top-based gives a
+            // true 8px gap in every orientation and after any bar-height change.
+            const padEl = document.querySelector('[data-vc="1"]')
+            const r = padEl && padEl.getBoundingClientRect()
+            const h = r ? Math.max(0, Math.round(innerHeight - r.top) + 8) : 0
+            setPadLift((prev) => (prev === h ? prev : h))
+        }
+        measure()
+        const padEl = document.querySelector('[data-vc="1"]')
+        const ro = padEl && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+        ro?.observe(padEl)
+        window.addEventListener('resize', measure)
+        return () => { ro?.disconnect(); window.removeEventListener('resize', measure) }
+    }, [play, paused])
 
     return (
         <div
@@ -2936,8 +2968,12 @@ const TidalRushGame = () => {
                 </div>
                 {/* #3395: the centre band rides the insets like every other pill —
                     at a notch the chrome cluster descends 59px; a raw top-2 left the
-                    bay/gate sitting in the notch hardware zone itself. */}
-                <div className="absolute flex flex-col items-center text-center" style={{ top: 'calc(0.5rem + var(--sat, 0px))', left: 'var(--sal, 0px)', right: 'var(--sar, 0px)' }}>
+                    bay/gate sitting in the notch hardware zone itself. #8775: while
+                    the type chip is docked up here (#7019 — the tall landscape bar),
+                    the band drops one chip-height (0.5 → 2.75rem; the chip's bottom
+                    edge lands ≈ 12+24px down, so the 8px law holds) and the bay
+                    label never sits under it. */}
+                <div className="absolute flex flex-col items-center text-center" style={{ top: `calc(${chipDocked ? 2.75 : 0.5}rem + var(--sat, 0px))`, left: 'var(--sal, 0px)', right: 'var(--sar, 0px)' }}>
                     <div ref={setHud('bay')} className="text-[10px] tracking-[0.35em] mb-1" style={{ color: '#bfe9ff' }}>SUNNY BAY</div>
                     {/* #6301 item 3: the sea-state meter — the swell the hull
                         actually feels (front-mixed dominant amp, the same law
@@ -2989,7 +3025,7 @@ const TidalRushGame = () => {
                     deliberate lines; the shared JALFERN.COM footer is opted
                     out of (registry `footer: 'none'`) so the chrome no longer
                     stacks a fifth line under it. */}
-                <div className="absolute bottom-24 left-1/2 -translate-x-1/2 w-64">
+                <div className="absolute bottom-24 left-1/2 -translate-x-1/2 w-64" style={padLift ? { bottom: `${padLift}px` } : undefined}>
                     <div ref={setHud('pen')} className="mx-auto w-fit mb-1.5 px-3 py-1 border border-red-400/60 bg-black/70 rounded text-[10px] font-black tracking-widest text-red-300 transition-opacity duration-200" style={{ opacity: 0 }}>WRONG SIDE — CHOKED</div>
                     <div className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
                         <div ref={setHud('boost')} className="h-full bg-gradient-to-r from-cyan-300 to-sky-500" style={{ width: '0%' }} />
