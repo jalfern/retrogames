@@ -125,7 +125,8 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   rulebook grinds: hull segments, turrets, mines, pods.
 - **Force-pod law (S2)**: states `attached | fly | park | return`. B (or C)
   toggles deploy/recall; a parked shell holds at `camX + W - 14` so it never
-  leaves the screen; touching the ship re-docks; armour clamps it
+  leaves the screen; the ship touching a PARKED shell re-docks (a flying
+  shell is never vacuumed back — #7294 round 2); armour clamps it
   (`pd.x = wall - rad`) rather than dying — the shell survives by refusal,
   but the left wall still grinds a shell the pilot abandons. Attached, the
   shell burns with the pilot (killShip drops it); a deployed one outlives its
@@ -440,6 +441,29 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   Measured: 359/359, prove-red 8 reds on a broken flip guard.
 
 ## Honest gaps (S5+)
+
+- **CLOSED by #8980 — a launched shell is never vacuumed back into its own
+  launch (scout, SCOUT R-TYPE round 2, #7294, slot a; built the same
+  session):** the proximity vacuum that re-docks a shell the ship touched
+  read `fly` OR `park` — which made deploy a silent no-op on a tail-worn
+  pod. The Force is worn at the nose or the tail (#8117's rear read); a
+  stern-launched shell streams forward at 3.6, faster than the ship can
+  fly (max 3.4), so a ship chasing its own launch downrange was overtaken
+  by it and the shell sat inside the 13px dock radius the moment its
+  10-tick grace expired — re-docked ~183ms after every KeyB whenever the
+  ship flew right. A nose-worn shell never bit (the launch outruns the
+  ship; the gap at grace expiry is 16 > 13), which is why it hid in plain
+  sight through the rounds before. Proven on the scout run's pod-machine
+  timeline, then fixed as a law: the proximity vacuum is **park-only** at
+  both seats — the ship still takes home a shell parked at the screen
+  edge (#2823's touch-recall stands) and the recall verb (B → return →
+  dock-on-arrival) is untouched. Four new rtypecheck laws carry it, and
+  their bite is proven by revert: on the old code the seat-1 law fails
+  "re-docked at tick 9 (grace expiry)". One open observation recorded,
+  NOT filed: the CPU wing's pod went to `-` 0.6s after a death in the
+  lifecycle probe — all seven static null-write paths are excluded, root
+  cause unknown, a future round should probe it live (no fix ships on a
+  guess).
 
 - **CLOSED by #8957 — the cabinet's fourth item arrived: the MISSILE
   upgrade (scout, SCOUT R-TYPE #8957, slot e; built the same session):**
