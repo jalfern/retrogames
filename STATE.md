@@ -33,6 +33,8 @@ closed `shipped`.**
   PLAY IN PORTRAIT — designed RotateHint-gate behavior, noted only, no
   issue (shell-owned, out of MYST's scope).
 
+DEPTH: lane=a work=#9010 peak=82306 compactions=3
+
 ## Next session (a)
 
 - Ladder first (`scripts/lanes.md` order). No goals parked; STATE carries no
