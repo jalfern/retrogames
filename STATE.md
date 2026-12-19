@@ -72,6 +72,14 @@ open one — do not file a second).
   verdict that contradicts its own evidence should not block (waiting-jon,
   lane:b, deadline 2026-12-21). AWAITING — never wait on it; updates only via
   `node scripts/jonq.mjs note 8855`, never a bare comment.
+- [#8932](https://github.com/jalfern/retrogames/issues/8932) (lane:qa,
+  AWAITING, deadline 2026-12-21T09:21Z — folded from lane a's newer wrap;
+  its default governs #8858's seat, which sits in this lane's queue).
+- [#8624](https://github.com/jalfern/retrogames/issues/8624) (lane e,
+  AWAITING — COMET DRIFT HD crest law; folded from lane a's wrap).
+- [#8853](https://github.com/jalfern/retrogames/issues/8853) (bug,
+  waiting-jon, warden-assigned slot a — critic pair-leg judge noise on
+  #8747; folded from lane a's wrap).
 
 ## Depth
 
