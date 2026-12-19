@@ -54,7 +54,10 @@
 //      axis widens no radial distance, and rising over a palm's top would be a
 //      crane shot L3's grammar forbids. The eased pin may cross a thin prop's
 //      column transiently (no-snap spent on a smooth slide-around, not a hitch);
-//      the settled body never sits inside a keep-off (grindcamcheck's witness).
+//      the settled body never sits inside a prop itself (grindcamcheck's
+//      witness; the padded keep-off can be grazed by at most its own slack at
+//      the CAM_MIN_D strip edge — a wide prop nearer than CAM_MIN_D to the
+//      skater, where the rig's own minimum distance outranks the margin).
 // Pure module: Node + browser, zero randomness. Its one dependency is the
 // truth: park.js (the ridden surface) and sim.js's G (the parabola land()
 // rides). camPose() is the SOLE pose source — index.jsx renders it,
