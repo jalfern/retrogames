@@ -56,6 +56,7 @@ descent chains compose. Merged as `d40a856` (PR #8831), live on prod.**
 - GRIND CITY is not in `scripts/settled.json`; its polish round is already
   open at #8351 — no duplicate filed.
 - #8731 (this slot's stale STATE wrap) closed as superseded before the claim.
+- `DEPTH: lane=d work=#8793 peak=217473 compactions=1`
 
 ## Ladder state at wrap
 
