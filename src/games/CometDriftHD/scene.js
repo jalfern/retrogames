@@ -1427,8 +1427,17 @@ export const GANTRY_SPAN = 7.6
 export const GANTRY_DECK_Y = 4.6
 export function buildGantry(strataMap) {
     const g = new THREE.Group()
-    const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, map: strataMap || null, metalness: 0.35, roughness: 0.55 })
-    const beam = new THREE.MeshStandardMaterial({ color: 0x565c66, metalness: 0.3, roughness: 0.6 })
+    // #9057 (CometDriftHD#1): the gantry was the ONLY scenery metal in the
+    // scene (0.35/0.3) — with no env map on scenery materials the metallic
+    // component had no IBL to reflect and the deck/board rendered near-black
+    // at noon (pixel-read luma 41-51): "a pure-black beam with legs on the
+    // ridge", broken geometry to the player. The scenery law is metalness
+    // <= 0.05 (arch strata, windmill wood, dunes); the board lifts to a lit
+    // sign-grey. The camera-side face still sits in shadow (sun from the
+    // right), so both carry a faint emissive rim — a lift independent of
+    // face orientation — and the lamps stay emissive as authored.
+    const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, map: strataMap || null, metalness: 0.05, roughness: 0.6, emissive: 0x8f96a0, emissiveIntensity: 0.28 })
+    const beam = new THREE.MeshStandardMaterial({ color: 0x767e8a, metalness: 0.05, roughness: 0.65, emissive: 0x6f7784, emissiveIntensity: 0.3 })
     const concrete = new THREE.MeshStandardMaterial({ color: 0xb8b0a4, map: strataMap || null, metalness: 0.02, roughness: 0.95 })
     const tower = new THREE.BoxGeometry(0.42, GANTRY_DECK_Y, 0.42)
     for (const s of [-1, 1]) {
