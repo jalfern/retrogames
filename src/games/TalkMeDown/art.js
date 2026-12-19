@@ -408,31 +408,62 @@ export function moduleFrame(g, r, m, selected, cursorFlash, tick) {
     g.fillStyle = '#26292e'; g.fillRect(r.x, r.y, r.w, r.h)
     // #6260: the bay is a machined recess, not a void — vertical shade ramp in
     // the steel family (dark under the top lip, lifting toward the floor) so
-    // the module has material before any grain lands.
+    // the module has material before any grain lands. #9108: stops lifted one
+    // step brighter — at play scale the old range read as black paper, and the
+    // recess needs to read as steel for the wires to sit on material.
     const bay = g.createLinearGradient(0, r.y + 2, 0, r.y + r.h - 2)
-    bay.addColorStop(0, '#101318')
-    bay.addColorStop(0.55, '#171a21')
-    bay.addColorStop(1, '#1d212a')
+    bay.addColorStop(0, '#12161d')
+    bay.addColorStop(0.55, '#1a1e27')
+    bay.addColorStop(1, '#242a36')
     g.fillStyle = bay; g.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4)
     // #5535: recessed bay — shadow inside the top/left lip, light inside the
     // bottom/right, so the module sits INTO the panel instead of pasted on it.
-    g.fillStyle = 'rgba(0,0,0,0.45)'
-    g.fillRect(r.x + 2, r.y + 2, r.w - 4, 2); g.fillRect(r.x + 2, r.y + 2, 2, r.h - 4)
-    g.fillStyle = 'rgba(255,255,255,0.06)'
-    g.fillRect(r.x + 2, r.y + r.h - 4, r.w - 4, 2); g.fillRect(r.x + r.w - 4, r.y + 2, 2, r.h - 4)
+    // #9108: the lip shadow is a 3-step ramp, not a flat 2px line — at play
+    // scale a hard 2px edge read as a drawn border; the ramp is the depth cue
+    // that makes the recess read as machined steel.
+    for (let d = 0; d < 3; d++) {
+        g.fillStyle = `rgba(0,0,0,${(0.45 - d * 0.13).toFixed(2)})`
+        g.fillRect(r.x + 2 + d, r.y + 2 + d, r.w - 4 - d * 2, 2)
+        g.fillRect(r.x + 2 + d, r.y + 2 + d, 2, r.h - 4 - d * 2)
+    }
+    for (let d = 0; d < 2; d++) {
+        g.fillStyle = `rgba(255,255,255,${(0.07 - d * 0.03).toFixed(2)})`
+        g.fillRect(r.x + 2 + d, r.y + r.h - 4 - d, r.w - 4 - d * 2, 2)
+        g.fillRect(r.x + r.w - 4 - d, r.y + 2 + d, 2, r.h - 4 - d * 2)
+    }
     // #1373: brushed-aluminium grain — horizontal streaks seeded from the
     // stamp so the texture is welded to the module, not a per-frame shimmer.
     // #6260: denser, with seeded per-streak alpha so streaks vary like real
     // brushing instead of a uniform screen-door of hairlines.
+    // #9108: grooves alternate light AND dark (real brushing is specular on one
+    // side, shadow on the other) and every third streak is 2px wide — at play
+    // scale the old single-sided 1px hairlines vanished and the bay read as
+    // ruled paper over a void.
     const seed = m.stamp.charCodeAt(0) * 31 + m.stamp.charCodeAt(1)
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 40; i++) {
         const gy = r.y + 5 + ((seed * (i + 3) * 17) % Math.max(1, r.h - 10))
-        const a = 0.06 + ((seed * (i + 7) * 13) % 9) * 0.009 // #8102: lifted so the recess reads as brushed metal
-        g.fillStyle = i % 2
-            ? `rgba(255,255,255,${a.toFixed(3)})`
-            : `rgba(158,178,205,${(a * 0.8).toFixed(3)})`
-        g.fillRect(r.x + 4, gy, r.w - 8, 1)
+        const t = ((seed * (i + 7) * 13) % 11) / 11 // seeded 0..1 per streak
+        const h = (seed + i) % 3 === 0 ? 2 : 1
+        if (i % 3 === 2) g.fillStyle = `rgba(0,0,0,${(0.12 + t * 0.12).toFixed(3)})`
+        else g.fillStyle = i % 2
+            ? `rgba(255,255,255,${(0.06 + t * 0.1).toFixed(3)})`
+            : `rgba(158,178,205,${(0.05 + t * 0.09).toFixed(3)})`
+        g.fillRect(r.x + 4, gy, r.w - 8, h)
     }
+    // #9108: corner vignette + raking specular sweep — two broad seeded passes
+    // so the recess has falloff and a light direction at play scale. Both derive
+    // from the stamp seed: stable per module, never a per-frame shimmer.
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2
+    const vg = g.createRadialGradient(cx, cy, Math.min(r.w, r.h) * 0.22, cx, cy, Math.max(r.w, r.h) * 0.74)
+    vg.addColorStop(0, 'rgba(0,0,0,0)')
+    vg.addColorStop(1, 'rgba(0,0,0,0.45)')
+    g.fillStyle = vg; g.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4)
+    const sweep = 0.28 + ((seed % 45) / 100)
+    const sp = g.createLinearGradient(r.x, 0, r.x + r.w, 0)
+    sp.addColorStop(Math.max(0, sweep - 0.2), 'rgba(255,255,255,0)')
+    sp.addColorStop(Math.min(1, sweep), 'rgba(255,255,255,0.09)')
+    sp.addColorStop(Math.min(1, sweep + 0.2), 'rgba(255,255,255,0)')
+    g.fillStyle = sp; g.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4)
     // corner screws, bottom edge (top corners carry the label + lamp)
     for (const sx of [r.x + 5, r.x + r.w - 5]) {
         const sy = r.y + r.h - 5
