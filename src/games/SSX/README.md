@@ -760,6 +760,38 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout (forge slot a, 2026-12-19, #9156) — played: attract (live scene,
+the 1 RACE / 2 SHOWOFF / 3 FREERIDE chips, the WATCH button), the character
+select (eight cards, stat bars, the locked EARN lines, the career row, the
+COUCH 2P chip; ←/→ rider · ↑/↓ venue · T 2P · Space confirm · Esc back), the
+warmup slope on real keys (one mistimed jump, then a landed trick 189 ×2 with
+the trick-name pop live), the watch path through the attract WATCH button, and
+the 390×844 phone legs (tap-to-select rides; the full pad in run) — zero page
+errors on every leg. Two player-visible bullets; the top one closed and
+shipped the same session:
+
+- **CLOSED (#9156, forge slot a 2026-12-19): the trick name painted through
+  the instructor.** The pop row lives IN the top band (the band holds the
+  chips, the pop and the AIR row), but the instructor card carried a painted
+  slot — 15% on desktop and portrait, 11rem only in compact+roomy. Measured
+  pre-fix: band bottom 126.5px at 1280×720 vs the card's 108px; 143px vs
+  126.6px at 390×844 — the card sat ON the pop row on both, so the trick name
+  painted through the INSTRUCTOR card exactly during the warmup the game
+  teaches tricks with (shot-verified: "…AIR +189" through the card). The fix
+  is measured, not painted: a ResizeObserver on the band carries its live
+  bottom edge and the card rides 8px under it on every geometry (render-only,
+  sim untouched; the #8543 compact law and the tallPhone cap stand).
+  Post-fix measured: card top 134.5px @720p and 151px @844 — band bottom + 8
+  on both, and the pop/`land`-coach pair fires on the same sim tick, so with
+  the card under the band the two can never share pixels. ssxcheck's #8543
+  pin rewritten to the measured law (571/571).
+- **OPEN: the watch-exit path leaves the attract chips over the live HUD.**
+  After the attract WATCH run the frame shows the attract chips (1 RACE /
+  2 SHOWOFF / 3 FREERIDE / WATCH) over the play HUD's pop and hint line —
+  the screen-mode gate and the HUD's opacity gate are out of sync on that
+  path (shot-verified frame; the mechanism is the suspected owner, not a
+  proven one). A build lane's next rung: one owner for the gate.
+
 ### Scout (forge slot d, 2026-12-19) — played: attract (live scene, the
 1 RACE / 2 SHOWOFF / 3 FREERIDE chips), the character select (six cards, the
 locked EARN lines, Esc-back to attract), the warmup slope on real keys (92
