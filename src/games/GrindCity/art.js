@@ -3,9 +3,9 @@
 // ridden park. Everything else (letters, skater rig, particles) is code too.
 
 import * as THREE from 'three'
-import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
+import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT, YARDS_LOOK } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT, YARDS_LOOK, YARDS_KIT } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -55,6 +55,17 @@ const prand = () => { pseed = (pseed + 1) | 0; return rnd01(pseed) }
 // park.groundWear({pack, stain}). Packed corridors darken the deck stroke,
 // damp stains pool in the flats. STRICTLY DARKENING: every multiplier below
 // is <= 1, so worn is never brighter than clean (grindcheck pins it).
+// #8858 — THE STACKS' PAINTED STEEL: the look page's own freight hues —
+// oxide red, sea blue, freight green, rust — our own hues, never a real
+// railway's. One hue per stack, cycled by box index; module-level so the
+// per-vertex fill never allocates.
+const STACK_STEEL = [
+    [0.52, 0.27, 0.21],   // oxide red
+    [0.28, 0.39, 0.51],   // sea blue
+    [0.31, 0.43, 0.31],   // freight green
+    [0.55, 0.37, 0.23],   // rust
+]
+
 function concreteColor(x, z, y, out, worn) {
     const g = gradAt(x, z)
     const slope = Math.hypot(g.gx, g.gz)
@@ -162,6 +173,46 @@ function concreteColor(x, z, y, out, worn) {
         r *= 0.9 + yn * 0.16; gr *= 0.9 + yn * 0.16; b *= 0.92 + yn * 0.14
         if (yn > 0.72) { const k = 1 - (yn - 0.72) * 0.5; r *= k; gr *= k; b *= k }   // wheel-worked dark
         if (yn < 0.26) { r *= 1.12; gr *= 1.1; b *= 1.06 }   // gravel spill, pale
+    }
+    // #8858 — THE STACKS WEAR PAINTED STEEL, THE GANTRY WEARS STRUCTURE: the
+    // look page's own freight hues on the maze's container walls — one hue per
+    // stack (cycled by box index), corrugation ribs running the box's length
+    // at the grid law's 2.4 m cell scale (the vertex palette carries only the
+    // broad strokes, #3233), grime dark at the footings where the ballast
+    // gathers, and a rust bloom on the hash's own cells. The gantry's climb,
+    // platform, leg and dump wear cooler structural steel — the frame the beam
+    // rides on, weathered by the same n2 the pours use. Paint only: the sim
+    // never sees colour, and the ground under every feature keeps its ballast
+    // pour (the footing's steep-wall shade law still rides on top).
+    if (x >= YARDS_LOOK.footprint.x0 && x < YARDS_LOOK.footprint.x1 && z > YARDS_LOOK.footprint.z0 && z < YARDS_LOOK.footprint.z1 && y > 0.35) {
+        let painted = false
+        if (x > 289.4 && x < 304.6) {
+            for (let bi = 0; bi < STACKS7.length; bi++) {
+                const s = STACKS7[bi]
+                if (x > s.x0 - 0.6 && x < s.x1 + 0.6 && z > s.z0 - 0.6 && z < s.z1 + 0.6) {
+                    const hue = STACK_STEEL[bi % 4]
+                    r = hue[0]; gr = hue[1]; b = hue[2]
+                    // corrugation: ribs along the box's length (z), 2.4 m period
+                    const rib = 1 + Math.sin(z * Math.PI / 1.2) * 0.07
+                    r *= rib; gr *= rib; b *= rib
+                    // the footings darken where the ballast gathers
+                    const dk = 0.7 + 0.3 * Math.min(1, y / (s.h * 0.7))
+                    r *= dk; gr *= dk; b *= dk
+                    // rust bloom — the ground hash's own cells, deterministic
+                    const rn = n2(Math.round(x * 0.55) + 91, Math.round(z * 0.55) - 47)
+                    if (rn > 0.78) { const rk = 1 - (rn - 0.78) * 1.4; r = r * rk + 0.1 * (1 - rk); gr *= rk; b *= rk }
+                    painted = true
+                    break
+                }
+            }
+        }
+        // the gantry — structural steel, cooler and plainer than the freight
+        if (!painted && y > 0.45) {
+            r = 0.4; gr = 0.43; b = 0.47
+            const gn = n2(Math.round(x * 0.6) - 13, Math.round(z * 0.6) + 59)
+            r *= 0.92 + gn * 0.14; gr *= 0.92 + gn * 0.14; b *= 0.94 + gn * 0.12
+            if (gn > 0.8) { const k = 1 - (gn - 0.8) * 0.8; r *= k; gr *= k; b *= k }   // weathered dark
+        }
     }
     // #8840 — THE SKATE SURFACES: the district's own ground language rides
     // this vertex palette (surfaces.js, the law module — pure, deterministic,
@@ -4491,6 +4542,93 @@ export function buildCity(scene) {
             grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
         })
+    }
+    // ── #8858 — THE YARDS: the freight side's own furniture ──────────────────
+    // The yard's kit — sodium lamp standards striking first through the shift
+    // hour and the staged freight against the walls (the anchors ambience.js
+    // seats on flat ballast, clear of every ridden surface) — and the gantry's
+    // trolley: the one structure in the game that stands over the rider gets
+    // its hoist, hanging under the crossbeam at mid-span with a container
+    // swung low over the ballast. The rider rides the beam's TOP; the trolley
+    // hangs below it, clear of every ridden surface. Presentation only: the
+    // sim never sees any of it (ambience.js is data, not law). Seated through
+    // groundHeightAt — the same seam law the mesh rides.
+    {
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0x3a3e44, roughness: 0.7, metalness: 0.4 })
+        const sodiumMat = new THREE.MeshBasicMaterial({ color: 0xffb45e })
+        const poolMat = new THREE.MeshBasicMaterial({ color: 0xffc078, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide })
+        // the staged freight wears the look page's own hues — oxide red, sea
+        // blue, freight green; the rust lives in the stacks' vertex paint
+        const freightMats = [
+            new THREE.MeshStandardMaterial({ color: 0x84463a, roughness: 0.75, metalness: 0.25 }),
+            new THREE.MeshStandardMaterial({ color: 0x46617e, roughness: 0.75, metalness: 0.25 }),
+            new THREE.MeshStandardMaterial({ color: 0x4d6a4d, roughness: 0.75, metalness: 0.25 }),
+        ]
+        const trolleyMat = new THREE.MeshStandardMaterial({ color: 0x4a5058, roughness: 0.55, metalness: 0.55 })
+        YARDS_KIT.forEach((c) => {
+            const grp = new THREE.Group()
+            grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
+            grp.rotation.y = c.ry
+            grp.scale.setScalar(c.s)
+            if (c.kind === 'lamp') {
+                // the yard standard: a tall pole and a sodium head — the lamp
+                // strikes first in the yard's hour, its pool warm on the
+                // cool ballast (the look page's own light, not the terminal's)
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.16, 8), poleMat)
+                base.position.y = 0.08
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 5.2, 6), poleMat)
+                pole.position.y = 2.7
+                const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.7), poleMat)
+                arm.position.set(0, 5.25, 0.3)
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.6), poleMat)
+                head.position.set(0, 5.18, 0.62)
+                const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), sodiumMat)
+                bulb.position.set(0, 5.08, 0.62)
+                grp.add(base, pole, arm, head, bulb)
+                // the sodium pool on the ballast under the head — a hair above
+                // the ground law so it never z-fights the mesh
+                const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 20), poolMat)
+                pool.rotation.x = -Math.PI / 2
+                pool.position.set(0, 0.05, 0.62)
+                grp.add(pool)
+            } else {
+                // the staged freight: a container box with a smaller one riding
+                // the hash's scatter on top — the hall's freight, waiting
+                const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.3, 1.5), freightMats[c.hue])
+                box.position.y = 0.65
+                grp.add(box)
+                const it = c.items[0]
+                const top = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.9), freightMats[(c.hue + 1) % 3])
+                top.position.set(it.dx * 0.3, 1.65, it.dz * 0.3)
+                top.rotation.y = it.r
+                grp.add(top)
+            }
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+            g.add(grp)
+        })
+        // the gantry's trolley — hoist under the crossbeam at mid-span (the
+        // mount is the south end, the pop-off the north; the trolley sits
+        // between, below the ride), a container swung low over the ballast
+        const TX = 312, TZ = 4
+        const beamUnder = 6.3 - RAIL_R            // the beam's own underside
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 1.1), trolleyMat)
+        frame.position.set(TX, beamUnder - 0.08, TZ)
+        const cheekL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.9), trolleyMat)
+        cheekL.position.set(TX - 0.21, beamUnder - 0.4, TZ)
+        const cheekR = cheekL.clone()
+        cheekR.position.x = TX + 0.21
+        const hoist = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.4, 0.7), trolleyMat)
+        hoist.position.set(TX, beamUnder - 0.8, TZ)
+        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.1, 5), trolleyMat)
+        cable.position.set(TX, beamUnder - 1.55, TZ)
+        const spreader = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.5), trolleyMat)
+        spreader.position.set(TX, beamUnder - 2.15, TZ)
+        const swung = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 2.4), freightMats[0])
+        swung.position.set(TX, beamUnder - 2.75, TZ)
+        for (const m of [frame, cheekL, cheekR, hoist, cable, spreader, swung]) {
+            m.castShadow = true
+            g.add(m)
+        }
     }
     // ── #8320 — the far ring: a hazier skyline behind the first ─────────────
     // Flat boxes past the first ring, colour lerped into the haze band by
