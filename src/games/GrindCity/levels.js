@@ -49,6 +49,11 @@ export const PARKS = [
     // hall, east of the lot — the first park with a roof. Its card joins
     // LADDER's TERMINAL branch as it lands (one entry each).
     { id: 'TERMINAL', name: 'THE TERMINAL' },
+    // THE YARDS — the seventh park (#8858, lane mini): the freight side of
+    // the transit hall, east of the terminal — where the city's freight
+    // leaves it. Its card joins LADDER's YARDS branch as it lands (one entry
+    // each).
+    { id: 'YARDS', name: 'THE YARDS' },
 ]
 
 // The ladder's shape, as data: each branch names its park, the STAGES indices
@@ -88,6 +93,12 @@ export const LADDER = [
     // mezzanine steel closes the tour in-park); the branch deepens as the
     // terminal's ground does.
     { park: 'TERMINAL', branch: 5, cards: [12], capstone: 12 },
+    // THE YARDS (#8858): the descent's seventh park — the freight side of the
+    // transit hall. One card hangs here — with one card, that card crowns the
+    // branch (the first-card law every prior branch rode). Its capstone is the
+    // park's own climb (the crossbeam ride closes the tour above the yard);
+    // the branch deepens as the yards' ground does.
+    { park: 'YARDS', branch: 6, cards: [13], capstone: 13 },
 ]
 
 export const STAGES = [
@@ -368,6 +379,38 @@ export const STAGES = [
             { id: 'railGrab', name: 'THE MEZZANINE LINE · RAIL GRAB', short: 'MEZZ GRAB', pts: 2000 },
             { id: 'switch3',  name: 'FAKIE THE HALL · 3 SWITCH TRICKS', short: 'SWITCH ×3', pts: 2400 },
             { id: 'roofMega', name: 'THE SHAFT ANSWERS · MEGA AIR',  short: 'SHAFT MEGA', pts: 3000 },
+        ],
+    },
+    {
+        // #8858 (lane mini — the breadth axis of the squad plan, goal #7803
+        // item 1): the YARDS's first card, and the ladder's descent past the
+        // transit hall — the seventh park and the first whose line is a CLIMB.
+        // The park is the city's freight yard: terrain AND steel (YARDS_RAILS
+        // — the gantry beam and the worn yard-track, appended last so every
+        // stored grind.ri index rides untouched), and the line is the climb:
+        // the card drops on the seat stack's top (A1, the container the maze
+        // enters by), pops its crisp south edge onto the maze floor, weaves
+        // the stacks as walls, climbs the gantry's ramp to the platform,
+        // rides the crossbeam north over the whole yard (the new vantage no
+        // park has), pours down the north leg's dump and runs the ballast
+        // run-out out along the worn rail-head. The objectives REUSE
+        // established ids (the OBJ_TARGETS table stays pinned — no new gate
+        // ships with a new park): the crossbeam closes the grab in the
+        // park's own steel, switch3 is the established geography-free counter
+        // (the terminal's own proof, #8820), and the mega is the park's own
+        // drop — the seat-stack pop and the beam-to-dump pour feed the
+        // geography-free counter. The clock keeps descending (30 — the ladder
+        // runs 65/60/55/50/45/40/35).
+        park: 'the-yards',
+        capstone: true,
+        name: 'THE YARDS LINE',
+        short: 'YARDS',
+        time: 30,
+        blurb: 'THE FREIGHT OPENS — weave the maze, climb the gantry, beam the yard, run the track',
+        objs: [
+            { id: 'railGrab', name: 'THE CROSSBEAM · RAIL GRAB', short: 'BEAM GRAB', pts: 2400 },
+            { id: 'switch3',  name: 'FAKIE THE MAZE · 3 SWITCH TRICKS', short: 'SWITCH ×3', pts: 2900 },
+            { id: 'roofMega', name: 'THE STACKS ANSWER · MEGA AIR', short: 'STACK MEGA', pts: 3500 },
         ],
     },
 ]

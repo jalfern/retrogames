@@ -817,6 +817,79 @@ export const TERMINAL_KIT = TERMINAL_ANCHORS.map((a, i) => ({
         r: fr(i * 7 + j, 217) * Math.PI,
     })),
 }))
+
+// #8858 — THE YARDS: the seventh park's grade — the freight hour. The yards
+// is OUTdoors where the terminal was indoor: the sky keeps its whole dome
+// but an hour LATER than every park before it — the shift light, sun low and
+// orange behind the freight side of the city while the yard's sodium lamps
+// strike first. The ballast answers cool and neutral (coal-grey gravel, not
+// the lot's warm asphalt nor the terminal's terrazzo gold), the fog is the
+// open yard's own dust haze (longer view than the shed's interior), and the
+// hemispheric pair splits cool-evening-above / ballast-below. Never two parks
+// wearing one sky (#7851): the terminal wore late afternoon; the yards wear
+// the hour after it. All original, all in code.
+export const YARDS_LOOK = {
+    key: 'yards',
+    parkKey: 'the-yards',           // the stage field #8858 sets to bind
+    sky: [
+        [0, '#46617e'],                 // early-evening zenith, deepening blue
+        [0.45, '#7e8b99'],              // the steel band, the sun already behind the city
+        [0.75, '#cf9a6e'],              // orange band, low over the freight side
+        [1, '#e0b884'],                 // horizon, the shift light's last warm
+    ],
+    sunSkyCol: '#ffc98e',               // the disc, low and orange through dust
+    glowTint: 0xdfa878,
+    fog: { color: 0xb5aea2, near: 30, far: 130 },   // the open yard's dust haze —
+                                                    // longer view than the shed's
+                                                    // interior (the terminal's 105)
+    envIntensity: 0.6,                  // evening: the strike of the yard lamps, dampened
+    sunTint: 0xffc890, sunIntensity: 1.9,
+    hemiSky: 0x8fa3b8, hemiGround: 0x5c564e, hemiIntensity: 1.1,   // cool evening above,
+                                                 // ballast grey below: the yards' own signature
+    // the yards footprint (x 288–336, z −48..48 — east of the terminal, the
+    // world's east edge; mirrors PARK7)
+    footprint: { x0: 288, x1: 336, z0: -48, z1: 48 },
+    // ballast: the gravel bed under the track — cool neutral coal-grey,
+    // darker and colder than the lot's asphalt, no warm cast. The
+    // depth/slope/mottle laws still ride on top, so the maze and the run-out
+    // darken cool through the y law like every pour.
+    concrete: { r: 0.44, g: 0.435, b: 0.425 },
+}
+
+// #8858 — THE YARDS KIT: the freight yard's furniture on the flat ballast.
+// The yards is a working freight side — the kit is yard light and staged
+// freight, not park furniture: lamp standards hold the maze's south exit and
+// the run-out through the shift hour, and the crates stack against the west
+// wall where the hall's freight waits. Same laws as TERMINAL_KIT: anchors sit
+// on flat ballast (park7Height 0) clear of every ridden surface — the seat
+// stack, the maze walls, the climb, the platform, the legs and the dump, the
+// beam and the track; one hash, zero randomness; the sim never imports it, so
+// nothing here can touch a rule.
+const YARDS_ANCHORS = [
+    // the lamp standards — maze south exit, run-out, west approach
+    { kind: 'lamp', x: 300, z: 30 },
+    { kind: 'lamp', x: 307, z: 34 },
+    { kind: 'lamp', x: 326, z: -18 },
+    { kind: 'lamp', x: 332, z: -28 },
+    { kind: 'lamp', x: 292, z: -44 },
+    { kind: 'lamp', x: 306, z: -42 },
+    // the staged crates — against the west edge and off the run-out's line
+    { kind: 'crate', x: 307, z: 4 },
+    { kind: 'crate', x: 330, z: 20 },
+    { kind: 'crate', x: 320, z: -40 },
+    { kind: 'crate', x: 289.5, z: 10 },
+]
+export const YARDS_KIT = YARDS_ANCHORS.map((a, i) => ({
+    ...a,
+    ry: fr(i, 231) * Math.PI * 2,
+    s: 0.9 + fr(i, 232) * 0.25,
+    hue: Math.floor(fr(i, 233) * 3) % 3,
+    items: Array.from({ length: 3 }, (_, j) => ({
+        dx: (fr(i * 7 + j, 235) - 0.5) * 1.6,
+        dz: (fr(i * 7 + j, 236) - 0.5) * 1.6,
+        r: fr(i * 7 + j, 237) * Math.PI,
+    })),
+}))
 // flat lawn — the north esplanade walk, the garden's south path, the east
 // walk, the west cross and the northeast stroll. Every path sits on ground
 // that pours flat 0 (checked: park4Height is 0 along every circuit), every
