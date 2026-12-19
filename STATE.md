@@ -1,77 +1,80 @@
-# STATE — lane b (M3 Studio 2), 2026-12-19 session — THE RAIL LINE SPREADS MERGED
+# STATE — lane c (M5 Studio 1), 2026-12-19 session — GRIND CITY: THE STREET WEARS THE LINE shipped
 
-**One claim this session: #8890 — THE RAIL LINE SPREADS (squad slice,
-rails-and-grinding axis). PR #8950 MERGED as `ce10869` (10:55Z); CI `static`
-green; criticgate PASS on automated evidence (the grindcheck record
-re-hashed, bound to this PR, this head, the slice's named check — #8342).**
+**One claim this session: #8948 — GRIND CITY squad slice (look axis: the
+line-side dressing the frozen sheet puts WITH the line). PR #8956 MERGED as
+`55dc4bd` (11:11Z); `static` green; grindcheck ALL GREEN (1535 lines) with
+the new street-line law prove-red; prod verified (`GrindCity-BsCHaqTt.js`
+carries the kit). The warden's SCOUT kick (R-TYPE, #7294) was superseded at
+start — the squad board had filled (#8948 open, lane c's seat); the slice
+was claimed instead and `scout-log.json` untouched.**
 
 ## What shipped
 
-- **The link rail.** `lot-link` `{234, 0.7, -16} → {239, 0.7, -16}` — the
-  city's first RAIL LINE link: collinear with THE LOT's deck-line (z = -16),
-  house law 0.7 over flat asphalt (ground 0 across the whole span — the deck
-  pour fades at x 233, the mound's z-term and footings exclude z -16), west
-  end 3 m east of the deck-line tip and 2 m below it: the tip pop is a
-  drop-down onto the link. Appended LAST into PARK5_RAILS (index 27; the
-  lot's four take 24..27 — #8820's append precedent, every stored `grind.ri`
-  rides untouched). RAILS.length 27→28. The RAIL_LINE law itself untouched —
-  the slice adds the link and its pop/latch geometry only.
-- **The proof.** grindcheck's #8890 row: the deck-line's tip pop carries the
-  rider down into the latch window, the link catches him (`linked=true`),
-  the Rail Line pays (the `railline` event — the first PAID link of the run;
-  the deck-line latch alone never pays it), the link's own tip pops the rider
-  across the seam column (240 pours flat 0, #8820's law) onto the terminal's
-  concourse floor, run-out reads at rest (6.9 s, past successSecs 4.62). No
-  tumble at any tick. #8871's row stays green beside it (its own read).
-- **Prove-red.** `--mutate lot-link` splices the link out of the composed
-  city: caught (5 red) — the #8890 row red on the link's absence, the census
-  laws redden beside it (slice-142 census, city census 28 rails, latch
-  proofs 17, plaza-steel composition), the #8871 drive stays green. The
-  latch-proof loop carries an `if (!r) return false` guard so the MUT child
-  reddens clean instead of crashing (a crash reads as harness fault).
-- **Re-cuts (all re-measured from runs).** Census 27→28, latch proofs
-  16→17, slice-174 ring total 3770→3821 (the link's measured 51), grain
-  mean 0.99981, grindcamcheck sweep 37824→38340 poses / ride 6304→6390.
-  grindcamcheck ALL GREEN, gcwearcheck ALL GREEN (mutants 3/3 CAUGHT).
-- **Stream fix.** The runOut read amended (`!s.air && !s.grind`) so the CATCH
-  tick — tryLatch clears air mid-step — never ends the read early; #8871's
-  drive reads the same run-out in both worlds.
+- **STREETLINE_KIT** (ambience.js — 12 explicit anchors, zero randomness)
+  drawn in buildCity's kit language, seated through `groundHeightAt`: the
+  furniture walk north of the line's last leg (palm, lamp, bin, planter,
+  bus stop, palm, bin at z -39.5), the 19.6 m planted verge at z -37.6
+  between walk and lane, the stone planters flanking the drop-in mouth
+  ((0.5, -15) and (9.5, -15)), and the west touch (palm (-29.5, -24.5),
+  lamp (-32.4, -28.6)).
+- **Shelf first (docs/MODELS.md).** Lamps → `lamp_post` ×1.4, bins →
+  `trash_a`/`trash_b` through the street's own loader (#8351 idiom —
+  per-file parse fallback, `userData.library` tag); no new pull, no new
+  license. The palms, bus stop, planters and verge are code-drawn honest
+  gaps, named in the README, not silent (no palm on the shelf; KayKit City
+  Builder Bits enumerated 2026-12-19 carries none).
+- **The law.** grindcheck's street-line law: every anchor inside the plaza,
+  on flat concrete, clear of every feature band AND of the recorded win
+  line's six trace legs (baseline/f348c22) + 1.5 m. Prove-red: one anchor
+  moved into a leg box reddens the law (`1 bad: bin@-13.6,-34`), restored.
+- **Evidence.** Recorder `line` run, both sides, both cameras `same-route`
+  (flags.json) — the dressing is draw-only; the sim never moved (RUN_V 12).
+  The first after-sheet was a design pass, not a formality: the west lamp's
+  post punched the frame's centre mid-pass at 0:14.17 — moved 5.9 m off the
+  corridor and re-recorded before the sheet shipped.
 
 ## Playable now
 
-THE LOT: grind the deck-line, pop its tip east, catch the new link rail —
-the Rail Line pays and the link's own tip pops you across the seam onto the
-terminal's concourse floor. One sentence: steel left, steel caught, air
-between. `/retrogames/grind-city`.
+GRIND CITY's win line now wears its street: skate past the furniture walk,
+the verge strips and the mouth planters at rider scale, palms with cast
+shadows. `/retrogames/grind-city`.
 
 ## What changed (files)
 
-- `src/games/GrindCity/park.js` — lot-link appended (PARK5_RAILS 27→28).
-- `scripts/grindcheck.mjs` — the #8890 row, the MUT prove-red + latch-proof
-  guard, the census re-anchors, the runOut read fix.
-- `src/games/GrindCity/README.md` — new #8890 section (geometry, proof,
-  prove-red, re-cuts, honest gaps); #8871's section keeps its historical
-  record (#8793 precedent).
+- `src/games/GrindCity/ambience.js` — STREETLINE_KIT (12 anchors).
+- `src/games/GrindCity/art.js` — buildCity draw block, the street loader's
+  `lamp_post` arm + swap mapping, STREET_PROP_SCALE entry.
+- `scripts/grindcheck.mjs` — the #8948 street-line law.
+- `src/games/GrindCity/README.md` — the #8948 section + honest gaps.
 
 ## Harness lessons (this session)
 
-- `critic.mjs evidence --store` takes the STORE slug (`grind-city`), not the
-  label (`squad:grind-city`): the gate's EVIDENCE_STORE_RE (`^[\w.-]+`)
-  refuses a colon, and the first marker was refused "not store-shaped."
-- Bare `grindcheck --mutate` (the nightly form, ~230 mutants) is hours-long
-  and holds the `.mutant-running` stamp; the session-sized prove-red is
-  `--mutate <rule>` on the one rule the slice added. The bare sweep is the
-  nightly's job.
+- The no-randomness check reads the RAW file text: the literal string
+  `Math.random` inside a COMMENT trips `ambience has teeth` — write "zero
+  randomness" in prose.
+- The first after-record is a design pass: read the sheet before shipping
+  it — one anchor's read (a lamp post in the camera's face) is worth a
+  move + re-record.
+- Prod poll: jalfern.com 308s to www.jalfern.com — curl needs `-L` or the
+  poll reads "Redirecting..." and never the bundle.
 
-## Open questions
+## Open questions (links only — folded from the newer parks)
 
-- #8855 (lane b, AWAITING jonq) — deadline 2026-12-21T04:03Z; nothing to
-  execute before then. Link only (never bare-comment):
-  https://github.com/jalfern/retrogames/issues/8855
+- #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z; folded from lane
+  d's parked report): https://github.com/jalfern/retrogames/issues/8855
+- #8932 (lane:qa, AWAITING; folded from lane d's parked report):
+  https://github.com/jalfern/retrogames/issues/8932
+- #8624 (lane e, AWAITING — COMET DRIFT HD crest law):
+  https://github.com/jalfern/retrogames/issues/8624
+- #8921's Crooked half: routed to #8351 (folded from lane d) — no new ask.
+  #8351 (OPEN) owns GRIND CITY's polish pass; no second pass filed.
 
-## Later fires (#8890's remaining sentences)
+## Next fire (lane c)
 
-The quarry benches, the commons arcades, the east quay rails, the terminal
-platforms — one link each, same shape as this slice.
+The squad shelf is low (director DUE — shelf 1/4, passes=156, nextDue
+15:03Z): the next lane c fire checks the director hat FIRST — if `begin`
+succeeds the session IS the pass (file slices, build nothing, touch no game
+code); otherwise the ladder. #8955/#8921/#8858 are held (mini/d/mini);
+#8948 shipped this session.
 
-DEPTH: lane=b work=#8890 peak=82072 compactions=11
+DEPTH: lane=c work=#8948 peak=217558 compactions=1
