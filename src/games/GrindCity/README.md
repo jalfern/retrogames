@@ -15181,8 +15181,12 @@ THE ESPLANADE the crown rides. The look carries the rest.
   reading quarry dust into commons green with no seam artifact.
 - **HONEST GAPS.** No steel of its own (#7816's dormancy stands — the card
   rides counters, not rails); the garden is dry (a water law is another
-  park's promise, not this one's); the kit is code-drawn until the shelf's
-  library pass swaps it (docs/MODELS.md — look before you model); the mega
+  park's promise, not this one's); the kit wears the shelf's models where the
+  shelf carries them (#8930 — sign, lamps, benches, pines, oaks, flower beds,
+  the well, the statue, the fence line); what the shelf does not carry stays
+  code-drawn and named here — the hedge rows (the shelf's bush is a shrub,
+  not a hedge), the bandstand (the grandstand is a track-side stand), the
+  grounds cart; the mega
   is rejected with measurement above, not deferred.
 - **THE PROOF.** grindcheck ALL GREEN (1488 PASS, 0 FAIL — every pin
   repinned: the branch law `rev3,switch3,grab2`, the seat law, the kit
@@ -15461,8 +15465,14 @@ a line you weave rather than circle.
 - **HONEST GAPS.** No steel of its own (#7816's dormancy stands — the card
   rides counters, not rails); the deck top is bare (a parking structure
   mid-build would wear columns under the deck — the deck is a plateau and
-  columns are another park's promise); the kit is code-drawn until the
-  shelf's library pass swaps it (docs/MODELS.md — look before you model);
+  columns are another park's promise); the kit wears the shelf's models where
+  the shelf carries them (#8930 — the dump's gravel spills as the shelf's
+  rubble rocks); what the shelf does not carry stays code-drawn and named
+  here — the type-III barricades (the shelf's barrier is a racing Armco in a
+  white/red family, not the site's own orange) and the tripod work lights (no
+  library pull carried a work light at filing time — KayKit City Builder
+  Bits enumerated 2026-12-19: bench, boxes, bush, cars, dumpster, hydrant,
+  roads, streetlights, traffic lights, trash, watertower);
   the dump's gravel is furniture, not a physics spill; the `lot` run's
   recording rode the 2026-12-18 baseline re-record (both sides of the
   judge pair, in the squad store — THE RUN above).
@@ -15852,3 +15862,40 @@ about the ride changes — the name is authorship, the physics never reads it.
   `rail` as its axis run until then; the transfer precedent (#8842) is
   the path when the stream comes. The verbs ride every coping in the
   city (the nine polished lips included) — no rail is privileged.
+
+## THE PARKS WEAR THEIR KIT (#8930 — the look axis: the parks' code-drawn furniture rides the shelf, lane c)
+
+The curb line already rode the shelf (#8351); the two parks' own kit was the
+last code-drawn residue of the environment sheet. This slice swaps it the
+street's way — one loader (`loadParkKit`, the street's per-file-parse idiom),
+one swap pass (`swapParkKit`), deterministic hash splits (no Math.random —
+replays stay byte-exact), per-prop scales inside the code-drawn piece's own
+band, and the code-drawn kit stays as the fallback whenever a GLB is missing
+or fails to parse (never pops empty). Every swapped prop is tagged
+`userData.library` for the probe.
+
+- **THE SWAPS.** Commons: `sign`→signpost, `lamp`→lamp_post ×1.4,
+  `bench`→bench, `pine`→tree_pine ×1.25 / tree_pine_tall (hash split),
+  `oak`→tree_oak ×1.7, `flower`→flower_patch ×1.6, `well`→well ×1.1,
+  `statue`→statue ×1.05, `fence`→fence — 26 of the 31 commons anchors.
+  Lot: `gravel`→rock ×1.3 / rock_angular (hash split) — the dump's spill
+  reads as rubble at the mound's flanks and toe. Sources: the shelf's
+  `scenery/` GLBs (forge kit, vertex-coloured, the site's own idiom — no new
+  license, no pull); the street's tree scales ride #8351 slice 4's precedent.
+- **THE HONEST GAPS, NAMED.** What the shelf does not carry stays code-drawn:
+  the commons' hedge rows (the shelf's bush is a shrub, not a hedge row), the
+  bandstand (the grandstand is a track-side stand, not a bandstand), the
+  grounds cart; the lot's type-III barricades (the shelf's barrier is a
+  racing Armco in a white/red family, not the site's own orange) and the
+  tripod work lights. The library index was walked at filing time: KayKit
+  City Builder Bits (the hydrant's source) enumerated 2026-12-19 — bench,
+  boxes, bush, cars, dumpster, hydrant, roads, streetlights, traffic lights,
+  trash, watertower: no barricade, no work light, no cone, no gravel. A pull
+  for the lot's gaps is a later slice's job, license-checked at the source.
+- **THE PROOF.** grindcheck ALL GREEN — the kit laws stand (the commons' 31
+  anchors, the lot's 22 anchors, 0 bad): the swap is draw-only, the anchors,
+  the kinds and the positions never move, and the sim never sees it
+  (RUN_V 12, no pin moved). eslint clean on the touched files. Build green.
+  The A/B sheets (recorder `lot` run, both sides): the gravel cone reads as a
+  rubble pile, the horizon trees wear the shelf's canopies; the barricades and
+  work lights are byte-identical on both sides, as promised.
