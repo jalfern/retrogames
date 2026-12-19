@@ -12,7 +12,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, autopilot, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal } from './sim.js'
-import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal } from './art.js'
+import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
@@ -65,6 +65,7 @@ export default function RType() {
         let podQ = false // POD is a press-verb: latch so sub-frame taps (bots) still reach the sim
         let launchQ = false // #2925 Options-launch (N/M) — press-verb, seat one
         let wearQ = false // #8117 WEAR (T) flips the worn end — press-verb, seat one
+        let bombQ = false // #8854 BOMB (Y) spends the purse — press-verb, seat one
         // seat two (S4): WASD + F fire + G pod + R wear (#8148), V relieves the
         // human. No second touchpad — Jon's multiplayer rule: the pad stays
         // seat one's, and on a thumb-only screen the CPU holds seat two anyway.
@@ -106,6 +107,9 @@ export default function RType() {
             woptspent: () => { audioController.playTone(520, 0.04, 'triangle', 0.06); audioController.playTone(260, 0.05, 'triangle', 0.05, 0.04) },
             hit: () => audioController.playTone(300, 0.05, 'square', 0.08),
             boom: () => { audioController.playNoise(0.16, 0.14); audioController.playSweep(160, 50, 0.2, 'sawtooth', 0.1); shake = Math.max(shake, 3) },
+            // #8854 the bomb speaks heavier than a boom: a long low collapse
+            // under the crackle, and the frame rocks with it
+            bomb: () => { audioController.playNoise(0.34, 0.17); audioController.playSweep(300, 46, 0.42, 'sawtooth', 0.13); audioController.playTone(82, 0.34, 'square', 0.09); shake = Math.max(shake, 8) },
             clank: () => audioController.playTone(160, 0.04, 'square', 0.07),
             corehit: () => { audioController.playTone(120, 0.09, 'sawtooth', 0.14); shake = Math.max(shake, 2) },
             bigboom: () => { audioController.playNoise(0.5, 0.2); audioController.playSweep(200, 30, 0.6, 'sawtooth', 0.16); shake = Math.max(shake, 7) },
@@ -308,6 +312,7 @@ export default function RType() {
             launchQ2 = false
             wearQ = false // #8117 the flip is a press too
             wearQ2 = false // #8148 seat two's flip dies with the run too
+            bombQ = false // #8854 the bomb is a press too
             setMode('play')
             screen = 'play'
             startBed() // #7730 the fight has its bed from the first tick
@@ -356,10 +361,11 @@ export default function RType() {
         }
 
         const simPad = () => {
-            const p = { left: keys.l, right: keys.r, up: keys.u, down: keys.d, a: keys.f, b: podQ, l: launchQ, wear: wearQ }
+            const p = { left: keys.l, right: keys.r, up: keys.u, down: keys.d, a: keys.f, b: podQ, l: launchQ, wear: wearQ, bomb: bombQ }
             podQ = false
             launchQ = false // #2925 the throw is a press too — drain the latch
             wearQ = false // #8117 the flip drains the same way
+            bombQ = false // #8854 the bomb drains the same way
             return p
         }
 
@@ -428,6 +434,7 @@ export default function RType() {
                 for (const o of (gs.wing.opts || [])) drawOption(ctx, o, gs.camX) // #2919 per-hull orbs
                 drawShipWing(ctx, gs.wing, gs.camX)
             }
+            for (const bl of gs.blasts) drawBlast(ctx, bl, gs.camX) // #8854 the cabinet's second button — the ring rides over the field
             // particles (juice layer — Math.random law: never reaches state)
             for (let i = part.length - 1; i >= 0; i--) {
                 const p = part[i]
@@ -531,6 +538,8 @@ export default function RType() {
             if ((e.code === 'KeyN' || e.code === 'KeyM') && !e.repeat) launchQ = true
             // #8117 WEAR: T turns the Force around — nose to tail, tail to nose
             if (e.code === 'KeyT' && !e.repeat) wearQ = true
+            // #8854 BOMB: Y spends one from the purse — the cabinet's second button
+            if (e.code === 'KeyY' && !e.repeat) bombQ = true
             // seat two (S4): any press at the seat takes it (drop-in); V relieves
             if (e.code === 'KeyW') { keys2.u = true; takeSeat2() }
             if (e.code === 'KeyA') { keys2.l = true; takeSeat2() }
@@ -592,6 +601,7 @@ export default function RType() {
                     mode: gs.mode, cleared: gs.cleared ? 1 : 0,
                     fin: gs.finale ? gs.finale.t : -1, // #7372 item 4: the curtain's clock (-1: no finale)
                     enemies: gs.enemies.length, bullets: gs.bullets.length,
+                    bombs: gs.bombs, blasts: gs.blasts.length, // #8854 the purse and the live bursts
                     missiles: gs.missiles.length, shots: gs.shots.length,
                     pod: gs.pod ? gs.pod.state : '-', podX: gs.pod ? Math.round(gs.pod.x) : 0,
                     podMount: gs.pod ? (gs.pod.mount === 'tail' ? 'tail' : 'nose') : '-', // #8117 the worn end
@@ -822,7 +832,7 @@ export default function RType() {
             })
             exposeGame({
                 id: 'r-type',
-                buttons: ['left', 'right', 'up', 'down', 'a', 'b', 'l', 'wear'], // #8117 the flip joins the contract
+                buttons: ['left', 'right', 'up', 'down', 'a', 'b', 'l', 'wear', 'bomb'], // #8117 the flip joins the contract; #8854 the bomb joins it too
                 reset: (seed) => {
                     gs = makeGame(seed >>> 0)
                     enableCoop(gs) // the shipped default: co-op from tick one
@@ -891,7 +901,7 @@ export default function RType() {
                 (established by Double Dragon/PoP/Excitebike — still ONE pad, Jon's
                 no-second-pad rule), dispatching the exact KeyN the keyboard path
                 already hears. With no orbs aboard the press is silence, per law. */}
-            <VirtualControls visible={mode === 'play' && !paused} secondAction={{ label: 'POD', code: 'KeyB' }} thirdAction={{ label: 'THROW', code: 'KeyN' }} fourthAction={{ label: 'WEAR', code: 'KeyT' }} />
+            <VirtualControls visible={mode === 'play' && !paused} secondAction={{ label: 'POD', code: 'KeyB' }} thirdAction={{ label: 'THROW', code: 'KeyN' }} fourthAction={{ label: 'WEAR', code: 'KeyT' }} fifthAction={{ label: 'BOMB', code: 'KeyY' }} />
         </div>
     )
 }

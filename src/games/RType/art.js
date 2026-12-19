@@ -5,7 +5,7 @@
 // S.E.E.D. force pod: a rotating cyan energy ball with a blue capsule seed.
 // Everything generated in code; nothing borrowed. 320x224, no smoothing.
 
-import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, DUEL, FINALE, GOND, PORTAL } from './sim.js'
+import { W, H, FIELD_TOP, FIELD_BOT, POD, CORE_Y, DOBK, DUEL, FINALE, GOND, PORTAL, CFG } from './sim.js'
 
 // #7730 — seat two is keyboard-only by design (Jon's rule: no second
 // on-screen pad), and a phone has no WASD to teach. The mid-run drop-in
@@ -1623,6 +1623,35 @@ export function drawDobk(ctx, dk, camX, tick, alt = 0) {
 }
 
 // ---------------------------------------------------------------- HUD ----
+// #8854 the cabinet's second button: the burst. Two hard rims (the portal's
+// own idiom) over a collapsing white core, gold teeth turning on the rim —
+// the blast reads as Bydo-energy, not a clean circle, and it fades over the
+// last few ticks instead of blinking out.
+export function drawBlast(ctx, bl, camX) {
+    const x = Math.round(bl.x - camX)
+    const y = Math.round(bl.y)
+    const fade = bl.age > CFG.bombT ? Math.max(0, 1 - (bl.age - CFG.bombT) / CFG.bombFade) : 1
+    if (fade <= 0 || bl.r <= 0) return
+    if (bl.age <= 5) { // the opening flash — the core collapses as the ring takes over
+        ctx.fillStyle = `rgba(255,255,255,${(0.45 * (1 - bl.age / 6)).toFixed(2)})`
+        ctx.beginPath(); ctx.arc(x, y, Math.max(2, bl.r * 0.65), 0, Math.PI * 2); ctx.fill()
+    }
+    ctx.strokeStyle = `rgba(240,248,255,${(0.9 * fade).toFixed(2)})`
+    ctx.lineWidth = 2
+    ctx.beginPath(); ctx.arc(x, y, bl.r, 0, Math.PI * 2); ctx.stroke()
+    ctx.strokeStyle = `rgba(138,224,255,${(0.5 * fade).toFixed(2)})`
+    ctx.lineWidth = 1
+    ctx.beginPath(); ctx.arc(x, y, Math.max(1, bl.r - 3), 0, Math.PI * 2); ctx.stroke()
+    ctx.strokeStyle = `rgba(255,210,60,${(0.7 * fade).toFixed(2)})`
+    for (let i = 0; i < 8; i++) {
+        const a = bl.age * 0.09 + (i * Math.PI) / 4
+        ctx.beginPath()
+        ctx.moveTo(Math.round(x + Math.cos(a) * (bl.r - 2)), Math.round(y + Math.sin(a) * (bl.r - 2)))
+        ctx.lineTo(Math.round(x + Math.cos(a) * (bl.r + 3)), Math.round(y + Math.sin(a) * (bl.r + 3)))
+        ctx.stroke()
+    }
+}
+
 export function drawHud(ctx, gs) {
     drawText(ctx, '1UP', 8, 8, (gs.tick % 50) < 36 ? '#e03030' : '#601010')
     drawText(ctx, String(gs.score).padStart(7, '0'), 44, 8, '#f0f0f0')
@@ -1674,6 +1703,15 @@ export function drawHud(ctx, gs) {
         ctx.fillRect(bx + 2, by, 4, 4); ctx.fillRect(bx + 1, by + 1, 6, 2); ctx.fillRect(bx + 3, by - 1, 2, 6)
     }
     if (gs.bits.length === 4) drawText(ctx, 'SHIELD', 246, H - 7, (gs.tick % 40) < 28 ? '#7ad64a' : '#2c5018')
+    // #8854 the bomb purse: one gold spark per bomb in the bank, riding the
+    // gear row's right end — spent bombs stay as dark sockets, so the purse
+    // is never a mystery (the second button the cabinet always carried)
+    drawText(ctx, 'B', 284, H - 7, gs.bombs > 0 ? '#ffd23c' : '#4a4434')
+    for (let i = 0; i < CFG.bombs; i++) {
+        const bx = 292 + i * 7
+        ctx.fillStyle = i < gs.bombs ? ((gs.tick >> 3) % 4 === 0 ? '#fff2c0' : '#ffd23c') : '#3a3f4a'
+        ctx.fillRect(bx + 1, H - 6, 2, 4); ctx.fillRect(bx, H - 5, 4, 2) // a small spark cross
+    }
     if (gs.ship.weapon === 'wave' || gs.ship.weapon === 'laser' || gs.ship.weapon === 'vulcan') {
         // charge gauge: three tier boxes (gold-green for the charging vulcan
         // #7372, cyan for the crescent, hot for the lance) — #4060 shifted
