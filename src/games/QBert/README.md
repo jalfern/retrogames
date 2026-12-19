@@ -62,8 +62,11 @@ the player actually gets, in plain Node.
 - The flying disc is a real spinning disc, not a bar of dashes: `art.js` models
    its projected half-width as a pure function of the spin frame (`discHalfW`,
    broadside -> edge-on -> broadside, pinned in `qbertcheck` — a static-width
-   bar goes red), drawn larger (28px across) as a rimmed, lit, hubbed ellipse
-    so it reads as a 1982 spinning disc. The red ball's per-cube bounce-squash
+   bar goes red), drawn larger (28px across) as a rimmed, lit, hubbed ellipse.
+   The rim's height squeezes with the width (`discRy`, pinned the same way —
+   height never exceeds width per frame): the edge-on frames read as a small
+   rimmed pill instead of collapsing to a vertical bar (#9063 gap 2), so the
+   whole cycle reads as one spinning disc. The red ball's per-cube bounce-squash
     is modelled the same way: `ballScale` is a pure damped boing (impact
     flatten -> spring past round -> settle) and the painter anchors it to the
     cube surface line (pinned in `qbertcheck` — a static ball goes red).

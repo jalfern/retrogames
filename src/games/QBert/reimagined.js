@@ -11,7 +11,7 @@
 
 import {
     HW, HH, CUBE_SIDE, BERT_GEO, BALL_R, BALL_W, BALL_H, BALL_BOT, ballScale,
-    DISC_R, DISC_RY, discHalfW, COILS, COIL_W, COIL_H, coilX, coilY,
+    DISC_R, DISC_RY, discHalfW, discRy, COILS, COIL_W, COIL_H, coilX, coilY,
     tunnelArch, cubeTopCol, cubeDarkCol, text5 as classicText5, textWidth,
     bonusFieldSprite as classicBonusField, critterSprite as classicCritter,
     CRITTER_W, CRITTER_H,
@@ -316,22 +316,24 @@ export function ballSprite(frame) {
     })
 }
 
-// magenta halo + mint core; same spinning-width model (discHalfW).
+// magenta halo + mint core; same spin model (discHalfW width, discRy height —
+// the rim never gets taller than wide, #9063 gap 2).
 export function discSprite(phase) {
     const f = ((phase % 8) + 8) % 8
     return sprite(`halo-${f}`, DISC_R * 2, DISC_RY * 2 + 2, (g) => {
         const cx = DISC_R, cy = DISC_RY + 1
-        const rx = Math.max(1, discHalfW(f))
+        const rx = discHalfW(f)
+        const ry = discRy(f)
         g.shadowColor = 'rgba(232,92,208,0.8)'
         g.shadowBlur = 5
         g.fillStyle = REIMAGINED_PAL.magentaDk
-        g.beginPath(); g.ellipse(cx, cy, rx, DISC_RY + 1, 0, 0, Math.PI * 2); g.fill()
+        g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.fill()
         g.shadowBlur = 0
         g.fillStyle = REIMAGINED_PAL.magenta
-        g.beginPath(); g.ellipse(cx, cy, rx, DISC_RY, 0, 0, Math.PI * 2); g.fill()
+        g.beginPath(); g.ellipse(cx, cy, rx, Math.max(1, ry - 1), 0, 0, Math.PI * 2); g.fill()
         if (rx > 2) {
             g.fillStyle = REIMAGINED_PAL.mintPale
-            g.beginPath(); g.ellipse(cx, cy - 1, Math.max(1, rx * 0.62), Math.max(1, DISC_RY - 2), 0, 0, Math.PI * 2); g.fill()
+            g.beginPath(); g.ellipse(cx, cy - 1, Math.max(1, rx * 0.62), Math.max(1, ry - 2.5), 0, 0, Math.PI * 2); g.fill()
         }
         px(g, cx - 1, cy - 2, 2, 4, REIMAGINED_PAL.mint)
     })
