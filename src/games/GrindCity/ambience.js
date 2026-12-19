@@ -731,7 +731,92 @@ export const LOT_KIT = LOT_ANCHORS.map((a, i) => ({
     })),
 }))
 
-// #8727 — the commons' OWN PEOPLE: five two-point shuttle circuits on the
+// #8820 — THE TERMINAL: the sixth park's grade — the FIRST indoors. Every
+// other park wears the sky as its ceiling; the terminal wears a roof, and
+// its light is the building's own: cool daylight spills through the skylight
+// shafts and the open west mouth while the floor answers warm — terrazzo
+// under lamp-gold, not sun-bleached concrete. The fog pulls IN hardest of
+// the six (the shed's interior haze, the shortest view of the city), the
+// hemispheric pair splits cool-above / warm-below (the interior's own
+// signature), and the sky the dome keeps through the open mouth is the
+// city's late afternoon — never two parks wearing one sky (#7851). All
+// original, all in code.
+export const TERMINAL_LOOK = {
+    key: 'terminal',
+    parkKey: 'the-terminal',           // the stage field #8820 sets to bind
+    sky: [
+        [0, '#5f7d9c'],                 // late-afternoon zenith, cool city blue
+        [0.45, '#93a4ac'],              // the haze of the shed's mouth
+        [0.75, '#d9b98e'],              // warm band, the sun already low
+        [1, '#efd7a6'],                 // horizon, the city's last warm light
+    ],
+    sunSkyCol: '#ffdf9e',               // the disc, low and warm through haze
+    glowTint: 0xe9c88e,
+    fog: { color: 0xc2b6a2, near: 22, far: 105 },   // the shed's interior haze —
+                                                    // pulled IN hardest of the six:
+                                                    // the shortest view of the city
+    envIntensity: 0.5,                  // interior: the shaft light, dampened
+    sunTint: 0xffdca0, sunIntensity: 2.1,
+    hemiSky: 0x9ab2c6, hemiGround: 0x6e5f4c, hemiIntensity: 1.2,   // the INTERIOR bounce —
+                                                // cool skylight above, terrazzo lamp-gold
+                                                // below: the terminal's own light signature
+    // the terminal footprint (x 240–288, z −48..48 — east of the lot, the
+    // world's east edge; mirrors PARK6)
+    footprint: { x0: 240, x1: 288, z0: -48, z1: 48 },
+    // terrazzo: the polished aggregate floor — warm grey-brown pour with the
+    // building's own wear, warmer and lighter than the lot's asphalt, not
+    // quarry-bone. The depth/slope/mottle laws still ride on top, so the
+    // hall and the concourse darken cool through the y law like every pour.
+    concrete: { r: 0.5, g: 0.455, b: 0.395 },
+}
+
+// #8820 — THE TERMINAL KIT: the hall's furniture on the flat concourse
+// floor. The terminal is a transit shed — the kit is station furniture, not
+// park furniture: interior lamp standards hold the hall and the concourse
+// through the shed's own hour, the seating rows wait north and south of the
+// line, and the sorting crates stack against the walls where the hall's
+// freight is staged. Same laws as LOT_KIT: anchors sit on flat floor
+// (park6Height 0) clear of every ridden surface — the mezzanine and its
+// climb, the rail runs, the bearing wall and its window notch, the kicker,
+// the shaft's crown, the desks and the gate line; one hash, zero
+// randomness; the sim never imports it, so nothing here can touch a rule.
+const TERMINAL_ANCHORS = [
+    // the lamp standards — hall north, hall south, concourse, west approach
+    { kind: 'lamp', x: 246, z: -30 },
+    { kind: 'lamp', x: 258, z: -30 },
+    { kind: 'lamp', x: 283, z: -30 },
+    { kind: 'lamp', x: 248, z: 24 },
+    { kind: 'lamp', x: 260, z: 28 },
+    { kind: 'lamp', x: 272, z: 32 },
+    { kind: 'lamp', x: 284, z: 26 },
+    { kind: 'lamp', x: 286, z: -16 },
+    { kind: 'lamp', x: 244, z: 4 },
+    // the seating rows — north and south of the line, waiting for departures
+    { kind: 'bench', x: 274, z: -36 },
+    { kind: 'bench', x: 279, z: -38 },
+    { kind: 'bench', x: 254, z: 34 },
+    { kind: 'bench', x: 258, z: 36 },
+    { kind: 'bench', x: 243, z: 10 },
+    { kind: 'bench', x: 266, z: 38 },
+    // the sorting crates — staged against the walls, off every line
+    { kind: 'crate', x: 244, z: -38 },
+    { kind: 'crate', x: 248, z: -40 },
+    { kind: 'crate', x: 252, z: -38 },
+    { kind: 'crate', x: 246, z: 38 },
+    { kind: 'crate', x: 286, z: 36 },
+    { kind: 'crate', x: 245, z: -4 },
+]
+export const TERMINAL_KIT = TERMINAL_ANCHORS.map((a, i) => ({
+    ...a,
+    ry: fr(i, 211) * Math.PI * 2,
+    s: 0.9 + fr(i, 212) * 0.25,
+    hue: Math.floor(fr(i, 213) * 3) % 3,
+    items: Array.from({ length: 3 }, (_, j) => ({
+        dx: (fr(i * 7 + j, 215) - 0.5) * 1.6,
+        dz: (fr(i * 7 + j, 216) - 0.5) * 1.6,
+        r: fr(i * 7 + j, 217) * Math.PI,
+    })),
+}))
 // flat lawn — the north esplanade walk, the garden's south path, the east
 // walk, the west cross and the northeast stroll. Every path sits on ground
 // that pours flat 0 (checked: park4Height is 0 along every circuit), every
