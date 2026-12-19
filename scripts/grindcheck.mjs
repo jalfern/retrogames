@@ -294,7 +294,7 @@ if (MUTI > -1 && !MUT) {
         'envoff', 'envflat', 'envsplit',
         'wearoff', 'wearbright', 'wearcrown', 'wearflat',
         'runsat', 'runflip', 'runghost', 'runcap',
-        'pudorder', 'pudrim', 'pudgate', 'pudcd', 'pudbox', 'pudnorm',
+        'pudorder', 'pudrim', 'pudgate', 'pudcd', 'pudbox', 'pudnorm', 'domeoff',
         'polishunlit', 'polishnorm', 'polishflat', 'polishflat201', 'polishinvert',
         'echofake', 'echozero', 'echopersist', 'echoendless', 'echodeaf',
         'rippledead', 'ripplescope', 'rippleflat', 'rippletravel', 'ringfall', 'swellflat',
@@ -29367,6 +29367,93 @@ const WORDS62 = {
     }
     ok('#9079 the runtime proof — the REAL module, headless: three named basins (trench, pipe, bowl), each mesh a 397-vertex polar grid (1 hub + 9 rings × 44 segs) whose geometry carries a normal attribute of the same count, every normal unit-length and SKYWARD — measured ny: trench 1.0000 (dead flat), pipe ≥ 0.9955, bowl sump ≥ 0.7230 (the steepest water tilts ~44° and still answers the sky) — and every hub exactly (0, 1, 0): the water faces the sky at every basin, the attribute that was missing when the pixels read black',
         pudOK9079, `nyMin=${nyMin9079.join(',')}`)
+}
+
+// ── #9105 — THE TERMINAL'S OPEN SIDE WEARS SKY, NOT THE VOID ───────────────
+// The repro camera (seat card 12, teleport (264,0), push east — pass 166's
+// recipe, frozen pose + ray grid below) caught a pure-black slab across the
+// frame: the band between the roof beam and the platform floor, behind the
+// columns. rayAt at the band's own pixels named it: VOID — no geometry within
+// 300 m — while every other district's open face wore pale sky. The mechanism
+// is the sky dome's radius: SphereGeometry(260), origin-centred, and THE
+// TERMINAL stands at x 239.5..288.5 (PARK6 / MESH_EAST) — the rider stood
+// OUTSIDE the sky and the clear colour wore the hall's open side. The fix is
+// the coverage law: SKY_DOME_R = 360 (east of MESH_EAST 288.5 + the chase
+// rig's 8 m margin = 296.5), so every park's open faces meet the dome — a ray
+// from inside a sphere always does — and the hall wears the house gradient to
+// the horizon. Draw-only: sim.js hears zero bytes. Prove-red: MUT=domeoff
+// replants 260 — the terminal stands outside the sky again; the wire row's
+// coverage law and the runtime row's void share (15/15 = 1.000) both redden.
+{
+    const artRaw9105 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const simRaw9105 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    // the plant: replant the old radius — the coverage law breaks, the void returns
+    const R9105_OF = (s) => { const m = s.match(/export const SKY_DOME_R = (\d+)/); return m ? Number(m[1]) : NaN }
+    const artMut9105 = MUT === 'domeoff'
+        ? artRaw9105.replace('export const SKY_DOME_R = 360', 'export const SKY_DOME_R = 260')
+        : artRaw9105
+    const n9105 = (s, sub) => s.split(sub).length - 1
+    const R9105 = R9105_OF(artMut9105)
+
+    // the wire — the fix is one named constant at the dome site and nowhere
+    // else: the sphere reads the constant, the old literal is gone, the law
+    // stands east of the shelf's farthest ride point, and the sim hears none
+    ok('#9105 the terminal\'s open side wears sky, not the void — the repro camera\'s black slab is NAMED and FIXED: rayAt at the band\'s own pixels is VOID (no geometry within 300 m) because the sky dome (sphere r 260, origin-centred) does not cover THE TERMINAL (x 239.5..288.5 — the rider stood OUTSIDE the sky and the clear colour wore the hall\'s open side as the band between beam and floor); the fix is the coverage law — SKY_DOME_R = 360, east of MESH_EAST 288.5 + the chase rig\'s 8 m margin (296.5) — so every park\'s open faces meet the dome (a ray from inside a sphere always does) and the hall wears the house gradient to the horizon, draw-only (sim.js hears zero bytes); prove-red: MUT=domeoff replants 260 — the coverage law breaks (260 < 296.5) and this row reddens',
+        n9105(artMut9105, 'export const SKY_DOME_R = 360') === 1
+        && n9105(artMut9105, 'new THREE.SphereGeometry(SKY_DOME_R, 24, 12)') === 1
+        && n9105(artMut9105, 'SphereGeometry(260,') === 0
+        && R9105 > MESH_EAST + 8
+        && !/SKY_DOME_R/.test(simRaw9105),
+        `R=${R9105} law=${MESH_EAST}+8 sphere=${n9105(artMut9105, 'new THREE.SphereGeometry(SKY_DOME_R, 24, 12)')} old=${n9105(artMut9105, 'SphereGeometry(260,')} simClean=${!/SKY_DOME_R/.test(simRaw9105)}`)
+
+    // the runtime proof — the terminal-view row: the frozen repro view (pose +
+    // 15 band rays from the repro camera) ray-sampled against the SHIPPED scene
+    // graph and the source-carried dome radius, BackSide as shipped: the
+    // raycaster is the pixel sampler here (a ray that meets nothing renders the
+    // clear colour — the black band), so the row's number IS the band's
+    // black-pixel share over the band grid. Shipped: every ray meets the dome —
+    // share 0.000, under the 0.05 bar. Under domeoff the pose stands outside
+    // the sphere and all 15 rays escape — share 1.000, over the bar, row red.
+    // buildPark bakes its concrete texture through a canvas, so the check
+    // stands in a fake document for the build (recordcheck's idiom) and
+    // restores it: the raycast never touches the pixels.
+    const ctx9105 = new Proxy({}, {
+        get: (t, p) => (p in t ? t[p] : (..._a) => ({ addColorStop() {} })),
+        set: (t, p, v) => { t[p] = v; return true },
+    })
+    const prevDoc9105 = globalThis.document
+    Object.defineProperty(globalThis, 'document', {
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9105 }) },
+        configurable: true, writable: true,
+    })
+    const THREE9105 = await import('three')
+    const AA9105 = await import('../src/games/GrindCity/art.js')
+    const scene9105 = new THREE9105.Scene()
+    AA9105.buildPark(scene9105)
+    scene9105.add(new THREE9105.Mesh(
+        new THREE9105.SphereGeometry(R9105, 24, 12),
+        new THREE9105.MeshBasicMaterial({ side: THREE9105.BackSide })))
+    const POSE9105 = [264.001325, 2.4, 33.020444]
+    const DIRS9105 = [
+        [0.603929, 0.126572, 0.786924], [0.610698, 0.079934, 0.787819], [0.616206, 0.032164, 0.786928],
+        [0.437883, 0.142777, 0.887622], [0.444157, 0.090445, 0.891372], [0.449305, 0.036486, 0.892633],
+        [0.211481, 0.155228, 0.964977], [0.215077, 0.098592, 0.971608], [0.218051, 0.03986, 0.975123],
+        [-0.054259, 0.158595, 0.985852], [-0.055221, 0.100806, 0.993372], [-0.056017, 0.040781, 0.997597],
+        [-0.397648, 0.145742, 0.905889], [-0.403587, 0.092379, 0.910266], [-0.408468, 0.037285, 0.912011],
+    ]
+    const rc9105 = new THREE9105.Raycaster()
+    let void9105 = 0
+    for (const d of DIRS9105) {
+        rc9105.set(new THREE9105.Vector3(POSE9105[0], POSE9105[1], POSE9105[2]),
+            new THREE9105.Vector3(d[0], d[1], d[2]).normalize())
+        rc9105.far = 400
+        if (rc9105.intersectObjects(scene9105.children, true).length === 0) void9105++
+    }
+    if (prevDoc9105 === undefined) { try { delete globalThis.document } catch { /* keep */ } }
+    else Object.defineProperty(globalThis, 'document', { value: prevDoc9105, configurable: true, writable: true })
+    const share9105 = void9105 / DIRS9105.length
+    ok('#9105 the terminal-view row — the frozen repro view (seat card 12, teleport (264,0), push east; pose + 15 band rays frozen from the repro camera) ray-sampled against the shipped scene graph and the source-carried dome radius (BackSide as shipped): the band\'s black-pixel share = void rays / 15, the raycaster the pixel sampler (a ray meeting nothing renders the clear colour) — shipped 0.000 (every ray meets the dome: the open side wears the house gradient to the horizon), and the mutant proves the tooth (domeoff: the pose stands outside the sphere, all 15 rays escape, share 1.000 > the 0.05 bar)',
+        share9105 < 0.05, `voidShare=${share9105.toFixed(3)} (${void9105}/${DIRS9105.length}) R=${R9105}`)
 }
 
 // Verdict contract (#6203, #7978): these tail lines are the only signal the
