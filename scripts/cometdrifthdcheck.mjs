@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { makeGame, step, decide, stateHash } from '../src/games/CometDrift/sim.js'
 import { TRACK, COURSES, selectCourse, crestDipLaw, crestDust, wallLatAt } from '../src/games/CometDrift/track.js'
 import { BANDS } from '../src/games/CometDrift/bands.js'
-import { trackGeometryStats, buildKart, makePool, makeStreakPool, kartYaw, BUGGY_SCALE, cameraCorridorAudit, wallTopSideAt, BANK_RISE, refOverlayStats, bloomDiscs, BLOOM2D_MIN_LUMA } from '../src/games/CometDriftHD/scene.js'
+import { trackGeometryStats, buildKart, makePool, makeStreakPool, kartYaw, BUGGY_SCALE, cameraCorridorAudit, wallTopSideAt, BANK_RISE, refOverlayStats, bloomDiscs, BLOOM2D_MIN_LUMA, seatRollYAt, seatBankAt, kerbOuterAt, wallOffSideAt, roadRollYAt, S } from '../src/games/CometDriftHD/scene.js'
 import { selectorGeom, selectorHit } from '../src/games/CometDrift/selector.js'
 import * as THREE from 'three'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -32,6 +32,7 @@ const MUTATE_ZIG = args.includes('--mutate-zig')
 const MUTATE_CULL = args.includes('--mutate-cull')
 const MUTATE_LINKREAD = args.includes('--mutate-linkread')
 const MUTATE_CWALL = args.includes('--mutate-cwall')
+const MUTATE_SEAT = args.includes('--mutate-seat')
 const SKIP_BROWSER = args.includes('--skip-browser')
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SHARD = resolve(HERE, '../src/games/CometDriftHD/index.jsx')
@@ -133,6 +134,28 @@ if (MUTATE_CWALL) {
         if (cwallmutat) {
             pull(SHARD)
             console.log('  ..    cwall mutation restored')
+        }
+    })
+}
+
+// #8967 seat mutant: fold the off-road seat law back to the linear road-camber
+// extrapolation — the pre-fix build WAS this mutant (the kart sank up to its
+// cage in the sand). The seat law gates MUST report a FAIL on this run; the
+// law grades a cache-busted import of scene.js so the planted body is the one
+// under test.
+const SEAT_L = 'return (side * kr * rb + 0.045) * (1 - t) + 0.045 * t'
+let seatmutat = false
+if (MUTATE_SEAT) {
+    const seatPath = resolve(HERE, '../src/games/CometDriftHD/scene.js')
+    const ssrc = readFileSync(seatPath, 'utf8')
+    if (!ssrc.includes(SEAT_L)) { console.error('MUTATE_SEAT: seat law line not found — probing stale code.'); process.exit(2) }
+    plant(seatPath, ssrc.replace(SEAT_L, 'return lat * rb'))
+    seatmutat = true
+    console.log('  ..    mutated: the off-road seat law is dead (linear camber extrapolation) — the seat law gates MUST report a FAIL')
+    process.on('exit', () => {
+        if (seatmutat) {
+            pull(seatPath)
+            console.log('  ..    seat mutation restored')
         }
     })
 }
@@ -2422,6 +2445,72 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
     const hd = readFileSync(SHARD, 'utf8')
     ok(hd.includes('const camCap = wallLatAt(nCam.i, nCam.lat >= 0 ? 1 : -1) + 20'), 'index.jsx clamps the chase camera lateral to the wall-band skirt (#8542)')
     ok(hd.includes(CWALL_L), 'the clamp fires only past the skirt — on the racing line it is the identity')
+}
+
+// ---- #8967: the off-road seat law ------------------------------------------
+// The scout (slot c) drove off the racing line on every viewport and the frame
+// said so: a kart in the sand sank up to its cage on the low side of a banked
+// sweep, and lay at the corner's bank angle on flat sand on the high side —
+// the sunken cages read as black debris on the run-off (the phone portrait and
+// landscape legs and the desktop manual run all caught it). The seat used to
+// extrapolate the road's camber linearly (roadRollYAt) and keep the road's bank
+// roll (-roadRollAt) at ANY lateral, while the DRAWN run-off (gutterGeo, #530)
+// eases from the bowl's roll at the kerb edge to flat at the cliff foot.
+// seatRollYAt/seatBankAt now follow the surface the gutter paints. This law
+// grades both against gutterGeo's own two edges, re-derived here so the check
+// never reads the law's code; the seat under test is a cache-busted import so
+// --mutate-seat grades the planted body.
+{
+    const seatUrl = new URL('../src/games/CometDriftHD/scene.js', import.meta.url).href
+    const seat = await import(`${seatUrl}?seatlaw=${MUTATE_SEAT ? 'mut' : 'live'}`)
+    const drawnRoll = (i, lat) => {
+        const p = TRACK.pts[i]
+        const side = lat < 0 ? -1 : 1
+        const al = Math.abs(lat)
+        const kr = kerbOuterAt(i, side)
+        const rb = S * Math.tan(p.bank)
+        if (al <= kr) return lat * rb
+        const w = wallOffSideAt(i, side)
+        const t = Math.min(1, Math.max(0, (al - kr) / Math.max(1e-6, w - kr)))
+        return (side * kr * rb + 0.045) * (1 - t) + 0.045 * t
+    }
+    let worst = 0, worstAt = '', wound = 0, drift = 0
+    // the browser gates below seed the page's kart from TRACK.pts[40] of the
+    // course THIS process last selected — the sweep must put it back or the
+    // seeds land off the page's track and every drift gate reads zero.
+    const seatLawCourse = TRACK.id
+    for (const c of COURSES) {
+        selectCourse(c.id)
+        const n = TRACK.pts.length
+        for (let i = 0; i < n; i += 7) {
+            for (const side of [-1, 1]) {
+                const kr = kerbOuterAt(i, side)
+                const w = wallOffSideAt(i, side)
+                // on the road the seat is the road itself — the identity
+                const onLat = side * kr * 0.5
+                if (Math.abs(seat.seatRollYAt(i, onLat) - roadRollYAt(i, onLat)) > 1e-9) drift++
+                if (Math.abs(seat.seatBankAt(i, onLat) + TRACK.pts[i].bank) > 1e-9) drift++
+                // past the kerb: the seat rides the drawn gutter surface, and
+                // the bank roll eases to flat with it (the same t, re-derived)
+                for (const f of [0.15, 0.5, 0.85]) {
+                    const lat = side * (kr + (w - kr) * f)
+                    const d = Math.abs(seat.seatRollYAt(i, lat) - drawnRoll(i, lat))
+                    if (d > worst) { worst = d; worstAt = `${c.id}@${i} side ${side} f ${f}` }
+                    const t = Math.min(1, Math.max(0, (Math.abs(lat) - kr) / Math.max(1e-6, w - kr)))
+                    if (Math.abs(seat.seatBankAt(i, lat) + TRACK.pts[i].bank * (1 - t)) > 1e-9) drift++
+                    // non-vacuity: the old linear seat really did diverge here
+                    if (f > 0.5 && Math.abs(lat * S * Math.tan(TRACK.pts[i].bank) - drawnRoll(i, lat)) > 0.15) wound++
+                }
+            }
+        }
+    }
+    selectCourse(seatLawCourse)
+    ok(worst <= 0.02, `the off-road seat rides the drawn gutter surface (worst ${worst.toFixed(4)}u at ${worstAt || 'n/a'})`)
+    ok(drift === 0, `the on-road seat is the camber identity and the run-off roll eases to flat with the surface (${drift} drifts)`)
+    ok(wound > 0, `the law is not vacuous — the old linear seat diverged past 0.15u on ${wound} band samples`)
+    const hd = readFileSync(SHARD, 'utf8')
+    ok(hd.includes('seatRollYAt(k.idx, k.lat || 0)'), 'index.jsx seats the kart Y through the seat law (#8967)')
+    ok(hd.includes('seatBankAt(k.idx, k.lat || 0)'), 'index.jsx eases the kart roll through the seat law (#8967)')
 }
 
 // ---------------------------------------------------------------- browser

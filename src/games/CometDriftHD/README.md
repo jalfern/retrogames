@@ -726,6 +726,41 @@ brain gate). See the GP README for the full seat design and mutant history.
   the gate never races the window. Proven live on both panels the same
   session before the check was wired.
 
+- **CLOSED (#8967, scout slot c 2026-12-19, #7294 rotation; shipped this
+  PR):** off-road karts sank into the sand. The seat extrapolated the road's
+  camber linearly with the lateral offset (`roadRollYAt`) and kept the road's
+  bank roll (`-roadRollAt`) at ANY lateral, while the DRAWN run-off
+  (`gutterGeo`, #530) eases from the bowl's roll at the kerb edge to flat at
+  the cliff foot — so a kart in the sand sank up to its cage on the low side
+  of a banked sweep (body swallowed, cage and helmet above the surface) and
+  lay at the corner's bank angle on flat sand on the high side; sunken rival
+  cages read as black debris on the run-off (caught on the desktop manual
+  run and both phone legs). Fix: the seat law — `seatRollYAt`/`seatBankAt`
+  (scene.js) ease the past-kerb seat and roll onto the surface the gutter
+  actually paints, and `syncMeshes` rides them; the on-road seat is untouched
+  (the camber identity). Gates: the Node law grades both against gutterGeo's
+  own two edges, re-derived in the check so it never reads the law's code, on
+  every course (worst 0.0000u), with a non-vacuity gate (the old linear seat
+  diverged past 0.15u on 614 band samples) and source pins; `--mutate-seat`
+  folds the law back to the linear extrapolation and MUST go red. One scout
+  lesson the law cost: the check's own course sweep left Node's TRACK on the
+  last course, and the browser drift gates seed the page's kart from
+  `TRACK.pts[40]` of the course THIS process last selected — a sweep that
+  does not put the course back reddens six drift gates with zero drift.
+
+- **OPEN — a black beam-and-leg slab stands on the run-off ridge near the
+  front-straight exit (scout slot c 2026-12-19, #7294):** at the first
+  sweeper after Sandbank's front straight a pure-black horizontal beam with
+  legs stands on the sand ridge, in frame on the desktop manual run (5.0 s),
+  the phone portrait leg (6.0 s) and the phone landscape leg (6.0 s), and it
+  is NOT a kart: it persists in the post-seat-law frame after #8967 shipped,
+  and the scenery plan's nearest props at the repro point (marshal_post,
+  barrier, flag, tree_pine) are none of them a black slab. A player reading
+  the run-off sees broken geometry. Identity unresolved inside the scout
+  time-box — next lane: a raycast probe from the chase camera through the
+  slab's screen position (ancestor chain + material + world position), then
+  name the prop and fix or re-scope the bullet.
+
 ## Attract course selector (#794)
 
 The 2D twin's #534 lesson, ported: the title's ‹ › are real thumb-sized
