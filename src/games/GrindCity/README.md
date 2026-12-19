@@ -15278,3 +15278,101 @@ re-anchored to the composition, the district bounds pins re-cut to "the steel
 keeps its districts"). grindcamcheck ALL GREEN with the East dormant (RED with
 it wired — the measured bill that filed #8793). eslint on the changed files and
 the scoped lint:mario gate: 0 errors. Build green.
+
+## THE LOT OPENS (#8780 — the levels axis: the fifth park and card 11, lane mini)
+
+The world had four parks and a lawn. #8780 kept Jon's order ("levels first"):
+THE LOT is the fifth — the east edge moves from x 196 to x 240 — and card 11
+(STAGE 12/12, THE LOT LINE) is the capstone that rides it. The lot is the
+city's work ground: a parking structure mid-build, asphalt and poured
+concrete where the other four parks pour steel, dust or lawn. Its layout does
+not rhyme: the four landed parks organize around a CENTER (the plaza's basin,
+the district's spine, the quarry's pit, the commons' garden); the lot
+organizes around a GRID — one ramp-to-deck spine plus parallel poured pads,
+a line you weave rather than circle.
+
+- **THE LAND.** park.js grows PARK5 (x0 196, x1 240 — MESH_EAST follows it,
+  so the mesh grid extends generically and every west column keeps its node
+  heights byte-identical) and park5Height: RAMP5 (the structure's climb — a
+  smoothstep lane x 216..224 from the north apron to the deck's crest, h 2.0,
+  x-flanks faded 1 m), DECK5 (the plateau x 214..232 at z −26..−16, h 2.0 —
+  the SOUTH pour IS the drop-off line, 2.0 m over 1.8 m of grade, and the
+  shoulders' north faces are crisp 2 m walls: the deck's hazard, not its
+  line), MOUND5 (the leaning gravel dump — x 223, z −6, rx 6, h 1.5, but the
+  crown LEANS: rzN 7 north vs rzS 3 south, so the angle of repose IS the
+  south face and the crest spits the rider south onto the footing field),
+  FOOTINGS5 (five poured pads staggered across the lot's middle — x 203..219
+  at z 4/10, h 0.55 with 0.3 m graded rolls: pop lips and manual pads
+  between them, the grid made rideable), PAD5 (the sunken foundation — x
+  226..239 at z 20..38, floor −0.55: the world's only RECTANGULAR depression,
+  poured rims on all four sides, rideable in and out at speed) and CURB5 (the
+  street curb x 198..236 at z 44..45.5 — LEDGE4's law on the lot's own
+  concrete: a manual line at the lot's edge). The seat (LOT_SEAT 220, −42)
+  drops at speed on the north apron facing the ramp's mouth; LOT_BOUND = 240
+  is the sim's new clamp. The seam column (x = 196) reads park4Height — the
+  commons' esplanade ends at 194, so the seam pours flat 0 and the districts
+  are continuous by construction (the law #7770 and #8727 rode).
+- **THE CARD.** STAGES[11]: time 40, the capstone. The card's gates are
+  rev3 → switch3 → grab2 — reused counters (OBJ_TARGETS stays pinned), the
+  card that rides the ground commutes west to the plaza's steel for the
+  crown. The ladder's fifth branch (branch 4: cards [11], capstone 11) names
+  the park; the shelf, the lobby line and the stage-grid hint move to TWELVE
+  CARDS · FIVE PARKS. No new rails: #7816's dormancy law stands (the lot is
+  terrain, not steel — like the quarry and the commons).
+- **THE LOOK.** LOT_LOOK is the fifth climate: the work-light hour — an
+  overcast slate zenith thickening to a low hazy warm band, the dust fog
+  pulled IN (near 26, far 120 — the shortest view of the five parks), the
+  asphalt pour (concrete 0.34/0.35/0.37 — cooler and darker than the
+  district's marine concrete, without its oil stains) and the ASPHALT ground
+  bounce (hemiGround 0x4a4d52 — the lot's own light signature). The grade
+  registry's fifth key, lookKeyForStage += lot, the forced-look whitelist
+  grown with it; art.js pours the asphalt off the LOT_LOOK footprint (the
+  commons' lawn-pour law, one park east again).
+- **THE KIT (#8780 increment 2).** LOT_KIT: 22 anchors of site furniture —
+  not park furniture. The lot's read is squared to the grid: 10 type-III
+  barricades (the ramp's mouth flanks, boards across the approach; the seam
+  line, five boards running along the yard's west boundary; the drained
+  foundation's north rim, boards across the mouth), 7 tripod work lights
+  (the grid's corners and the walks between — the work-light hour's own
+  props, drum heads with warm bulbs), and 5 gravel piles of the dump (the
+  loader's spill at the mound's west and east flanks, the deck-corner stack,
+  the toe's east shoulder — the landing line runs clean between — and the
+  staged fill south of the pad, the wash pile reading lighter). Anchors that
+  carry a `yaw` face the line they mark; the hash spins the rest. One hash,
+  zero randomness; the sim never imports it. The kit law (grindcheck): every
+  anchor inside the park, seated on FLAT asphalt (park5Height reads 0 — no
+  prop ever sits on a lip, a rim or a roll), 6 m off the seat's shoulder,
+  and clear of the ramp lane, the deck and its pour, the leaning dump, the
+  footing grid, the pad and its rims and the street curb. 22 anchors, 0 bad.
+- **THE RUN.** grindbaseline's RUNS grows the `lot` leg (the baseline law:
+  one run in every level, so the park shows up in front of the critic the
+  day it lands): v5's open-loop flat-cruise pads on the lot's ground,
+  ?stage=11 seating the rung (the recording itself lives outside the repo,
+  in the squad store). **The re-record happened (2026-12-18, lane mini):**
+  the leg is recorded on BOTH sides of the slice's judge pair — head
+  `df79e6c` rides THE LOT (stage 11 measured: max speed 4.02, 17.7 m);
+  base `d0497ac` clamps stage=11 to 0 (`clampStage` is out-of-range -> 0),
+  so the game before the slice rides the same pads on the plaza (9.95,
+  86.5 m) — the honest before of a park that did not exist. The slice's
+  meta `run:` line moved line -> lot with it: the line run never enters
+  the park, and its base/head judge-camera sheets measured **0 differing
+  pixels** with all four trace.json byte-identical — the REJECT #1
+  animation/effects signal was judge noise on identical inputs, not a
+  regression in this diff (draw-only kit dressing + keyed map entries).
+- **THE PLATE THAT LIDDED THE ATTRACT.** Found while carrying the schema:
+  the attract title plate still read FOUR PARKS · ELEVEN LINES — increment
+  1 grew the shelf and the stage-grid hint, but the plate is its own string.
+  It reads FIVE PARKS · TWELVE LINES now; the shelf string stays pinned by
+  grindcheck's n169 law.
+- **HONEST GAPS.** No steel of its own (#7816's dormancy stands — the card
+  rides counters, not rails); the deck top is bare (a parking structure
+  mid-build would wear columns under the deck — the deck is a plateau and
+  columns are another park's promise); the kit is code-drawn until the
+  shelf's library pass swaps it (docs/MODELS.md — look before you model);
+  the dump's gravel is furniture, not a physics spill; the `lot` run's
+  recording rode the 2026-12-18 baseline re-record (both sides of the
+  judge pair, in the squad store — THE RUN above).
+- **THE PROOF.** grindcheck ALL GREEN (1494 PASS, 0 FAIL — twelve stages,
+  the ladder law, the gate law with the lot seat/hold, the fifth grade
+  binding, the lot field law, and the new lot kit law: 22 anchors, 0 bad).
+  eslint clean on the touched files. Build green.

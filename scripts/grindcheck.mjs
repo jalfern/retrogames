@@ -102,10 +102,10 @@
 
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
-import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
+import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
-import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, PARK3, PARK4, park3Height, park4Height, GARDEN4, BERM4, KICKER4, LEDGE4, BOWL3, KICKER3, SHELF3, CHUTE3, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, QUARRY_SEAT, QUARRY_BOUND, COMMONS_SEAT, COMMONS_BOUND, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS, PARK3_RAILS, PARK4_RAILS } from '../src/games/GrindCity/park.js'
+import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, PARK3, PARK4, park3Height, park4Height, GARDEN4, BERM4, KICKER4, LEDGE4, BOWL3, KICKER3, SHELF3, CHUTE3, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, QUARRY_SEAT, QUARRY_BOUND, COMMONS_SEAT, COMMONS_BOUND, PARK5, park5Height, RAMP5, DECK5, MOUND5, FOOTINGS5, FOOTING5_H, PAD5, CURB5, LOT_SEAT, LOT_BOUND, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS, PARK3_RAILS, PARK4_RAILS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime, rollVoice, rollRuns, ROLL_MAX, ROLL_TOP, ROLL_FLOOR, ROLL_CUT_LO, ROLL_CUT_HI, ROLL_AIR_K, ROLL_AIR_CUT, ROLL_GRIND_K, ROLL_GRIND_CUT, ROLL_TUMBLE_K, ROLL_TUMBLE_CUT, ROLL_ATTRACT_K, rollSlip, ROLL_SLIP_T, ROLL_SLIP_ATK } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import { PUDDLES, puddleAt, makePuddles, puddleReset, puddleTick, puddleSplash, PUDDLE_MIN_SPEED, PUDDLE_COOLDOWN_S } from '../src/games/GrindCity/puddles.js' // #3941 slice 198 — the park holds water: the law module under test
@@ -4870,10 +4870,11 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
 // pay(), and crowning a tour stamps `stage:<n>:clear` so the cabinet can
 // unlock the next rung and persist the ladder across the page.
 {
-    ok('#3941 levels law: eleven stages — the commons opens past the quarry (#8727) — descending clocks, every objective has a target',
-        STAGES.length === 11 && STAGES[0].time === 120 && STAGES[1].time === 110 && STAGES[2].time === 100 &&
+    ok('#3941 levels law: twelve stages — the lot opens past the commons (#8780) — descending clocks, every objective has a target',
+        STAGES.length === 12 && STAGES[0].time === 120 && STAGES[1].time === 110 && STAGES[2].time === 100 &&
         STAGES[3].time === 90 && STAGES[4].time === 80 && STAGES[5].time === 70 && STAGES[6].time === 65 &&
         STAGES[7].time === 60 && STAGES[8].time === 55 && STAGES[9].time === 50 && STAGES[10].time === 45 &&
+        STAGES[11].time === 40 &&
         STAGES.every(g => g.name && g.short && g.blurb && g.objs.length === 3 &&
             g.objs.every(o => o.name && o.short && o.pts > 0 && Number.isInteger(OBJ_TARGETS[o.id]) && OBJ_TARGETS[o.id] >= 1)))
     // #7814 slice 2 — the EAST branch's first card: the district's gate is the
@@ -4938,15 +4939,17 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         // opened past the crown, so rung 7 is a rung (65s). #8095 deepened
         // the branch: rung 8 is a rung too (60s). #8219 deepened it again:
         // rung 9 was a rung (55s). #7770 opened the quarry: rung 10 was the
-        // pit's own (50s). #8727 opened the commons: rung 11 is the green's
-        // own (45s — the ladder keeps descending), and the junk list starts
-        // PAST it (10 is no longer junk — it is the commons' card).
+        // pit's own (50s). #8727 opened the commons: rung 11 was the green's
+        // own (45s). #8780 opened the lot: rung 12 is the grid's own (40s —
+        // the ladder keeps descending), and the junk list starts PAST it
+        // (11 is no longer junk — it is the lot's card).
         makeGame(3, 'run', 6).stage === 6 && Math.abs(makeGame(3, 'run', 6).timeLeft - 65) < 0.01 &&
         makeGame(3, 'run', 7).stage === 7 && Math.abs(makeGame(3, 'run', 7).timeLeft - 60) < 0.01 &&
         makeGame(3, 'run', 8).stage === 8 && Math.abs(makeGame(3, 'run', 8).timeLeft - 55) < 0.01 &&
         makeGame(3, 'run', 9).stage === 9 && Math.abs(makeGame(3, 'run', 9).timeLeft - 50) < 0.01 &&
         makeGame(3, 'run', 10).stage === 10 && Math.abs(makeGame(3, 'run', 10).timeLeft - 45) < 0.01 &&
-        [11, -3, 'x', NaN, null, 1.5].every(j => makeGame(3, 'run', j).stage === 0) &&
+        makeGame(3, 'run', 11).stage === 11 && Math.abs(makeGame(3, 'run', 11).timeLeft - 40) < 0.01 &&
+        [12, -3, 'x', NaN, null, 1.5].every(j => makeGame(3, 'run', j).stage === 0) &&
         makeGame(3, 'free', 2).stage === 2 && Math.abs(makeGame(3, 'free', 2).timeLeft - 300) < 0.01)
 
     // #7814 slice 2 — the ladder law: the descent is a LADDER, not a line.
@@ -4964,20 +4967,22 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 if (!STAGES[b.capstone].capstone) return false
             }
             // the cards' own park fields agree with their branch's park
-            const parkOf = { PLAZA: 'PLAZA', EAST: 'east-district', QUARRY: 'the-quarry', COMMONS: 'the-commons' }
+            const parkOf = { PLAZA: 'PLAZA', EAST: 'east-district', QUARRY: 'the-quarry', COMMONS: 'the-commons', LOT: 'the-lot' }
             return LADDER.every(b => b.cards.every(i => STAGES[i].park === parkOf[b.park])) &&
                 // one crown per branch, never appended past another's:
                 // PLAZA's capstone stays PLAZA's, and the EAST branch's crown
                 // rides its LAST card (#8095 deepened the branch, #8219
                 // deepened it again — the crown moved with each). #7770
                 // opened the QUARRY branch: its one card crowns it. #8727
-                // opened the COMMONS branch: its one card crowns it too, and
-                // the crown never swallows the next branch (there is none past
-                // the green — yet).
+                // opened the COMMONS branch: its one card crowns it too.
+                // #8780 opened the LOT branch: its one card crowns it as
+                // well, and the crown never swallows the next branch (there
+                // is none past the grid — yet).
                 LADDER[0].capstone === 5 && STAGES[5].park === 'PLAZA' &&
                 LADDER[1].capstone === 8 && STAGES[8].park === 'east-district' &&
                 LADDER[2].capstone === 9 && STAGES[9].park === 'the-quarry' &&
-                LADDER[3].capstone === 10 && STAGES[10].park === 'the-commons'
+                LADDER[3].capstone === 10 && STAGES[10].park === 'the-commons' &&
+                LADDER[4].capstone === 11 && STAGES[11].park === 'the-lot'
         })())
 
     // #8161 — THE GATE: the district's ground is RIDABLE, not just drawn.
@@ -5018,6 +5023,14 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return g.x === COMMONS_SEAT.x && g.z === COMMONS_SEAT.z &&
                 g.x > PARK3.x1 && g.y === 0 && g.y === park4Height(g.x, g.z)
         })
+        // #8780 — the lot's card drops on the grid's own ground: the ramp
+        // foot's north apron (0, the lot's flat) east of the commons' edge,
+        // riding park5Height through the seam.
+        const lotSeatOK = [11].every(i => {
+            const g = makeGame(5, 'run', i)
+            return g.x === LOT_SEAT.x && g.z === LOT_SEAT.z &&
+                g.x > PARK4.x1 && g.y === 0 && g.y === park5Height(g.x, g.z)
+        })
         // clamp law: a rider past any ceiling is held at it — the east stage
         // at the district's own edge, the quarry stage at the quarry's own,
         // every other stage at the plaza's.
@@ -5028,35 +5041,39 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             step(g, {})
             return g.x
         }
-        ok('#8161 the gate — every park\'s cards drop on its own ground and ride to its own edge (#8727 grew the law to the commons); the plaza\'s seat and clamp never move',
-            plazaSeatOK && eastSeatOK && quarrySeatOK && commonsSeatOK &&
-            EAST_BOUND === PARK2.x1 && MESH_EAST === PARK4.x1 &&
+        ok('#8161 the gate — every park\'s cards drop on its own ground and ride to its own edge (#8780 grew the law to the lot); the plaza\'s seat and clamp never move',
+            plazaSeatOK && eastSeatOK && quarrySeatOK && commonsSeatOK && lotSeatOK &&
+            EAST_BOUND === PARK2.x1 && MESH_EAST === PARK5.x1 &&
             Math.abs(holdAt(7, EAST_BOUND + 5, false) - EAST_BOUND) < 1e-6 &&
             Math.abs(holdAt(7, EAST_BOUND + 5, true) - EAST_BOUND) < 1e-6 &&
             Math.abs(holdAt(9, QUARRY_BOUND + 5, false) - QUARRY_BOUND) < 1e-6 &&
             Math.abs(holdAt(9, QUARRY_BOUND + 5, true) - QUARRY_BOUND) < 1e-6 &&
             Math.abs(holdAt(10, COMMONS_BOUND + 5, false) - COMMONS_BOUND) < 1e-6 &&
             Math.abs(holdAt(10, COMMONS_BOUND + 5, true) - COMMONS_BOUND) < 1e-6 &&
+            Math.abs(holdAt(11, LOT_BOUND + 5, false) - LOT_BOUND) < 1e-6 &&
+            Math.abs(holdAt(11, LOT_BOUND + 5, true) - LOT_BOUND) < 1e-6 &&
             Math.abs(holdAt(0, BOUND + 5, false) - BOUND) < 1e-6 &&
             Math.abs(holdAt(0, BOUND + 5, true) - BOUND) < 1e-6 &&
             // the law's shape: both clamp sites read the stage-aware ceiling,
             // the seat dispatch reads the park bind, and the gate's data lives
             // with the field it gates (park.js, next to the seam law). #7770:
             // the lookups are one park→data map each — the plaza stays the
-            // fallback, the maps stay beside the clamp sites. #8727 grows both
-            // maps by one entry each; the shape never changes.
+            // fallback, the maps stay beside the clamp sites. #8727 and #8780
+            // grow both maps by one entry each; the shape never changes.
             (simSrcGate.match(/Math\.min\(xHiOf\(s\.stage\), s\.x\)/g) || []).length === 2 &&
-            /const X_HI_OF = \{ \[PARK2\.key\]: EAST_BOUND, \[PARK3\.key\]: QUARRY_BOUND, \[PARK4\.key\]: COMMONS_BOUND \}/.test(simSrcGate) &&
+            /const X_HI_OF = \{ \[PARK2\.key\]: EAST_BOUND, \[PARK3\.key\]: QUARRY_BOUND, \[PARK4\.key\]: COMMONS_BOUND, \[PARK5\.key\]: LOT_BOUND \}/.test(simSrcGate) &&
             /const xHiOf = \(stage\) => X_HI_OF\[STAGES\[clampStage\(stage\)\]\.park\] \?\? BOUND/.test(simSrcGate) &&
-            /const DROPIN_OF = \{ \[PARK2\.key\]: DISTRICT_SEAT, \[PARK3\.key\]: QUARRY_SEAT, \[PARK4\.key\]: COMMONS_SEAT \}/.test(simSrcGate) &&
+            /const DROPIN_OF = \{ \[PARK2\.key\]: DISTRICT_SEAT, \[PARK3\.key\]: QUARRY_SEAT, \[PARK4\.key\]: COMMONS_SEAT, \[PARK5\.key\]: LOT_SEAT \}/.test(simSrcGate) &&
             /const seat = DROPIN_OF\[st\.park\] \?\? \{ x: 6, z: -31\.5 \}/.test(simSrcGate) &&
             /export const EAST_BOUND = PARK2\.x1/.test(parkSrcGate) &&
             /export const DISTRICT_SEAT = \{ x: 68, z: -27 \}/.test(parkSrcGate) &&
             /export const QUARRY_BOUND = PARK3\.x1/.test(parkSrcGate) &&
             /export const QUARRY_SEAT = \{ x: 130, z: -33 \}/.test(parkSrcGate) &&
             /export const COMMONS_BOUND = PARK4\.x1/.test(parkSrcGate) &&
-            /export const COMMONS_SEAT = \{ x: 158, z: -34 \}/.test(parkSrcGate),
-            `plaza=${plazaSeatOK} east=${eastSeatOK} quarry=${quarrySeatOK} commons=${commonsSeatOK} holdE=${holdAt(7, EAST_BOUND + 5, false)} holdQ=${holdAt(9, QUARRY_BOUND + 5, false)} holdC=${holdAt(10, COMMONS_BOUND + 5, false)} holdP=${holdAt(0, BOUND + 5, false)}`)
+            /export const COMMONS_SEAT = \{ x: 158, z: -34 \}/.test(parkSrcGate) &&
+            /export const LOT_BOUND = PARK5\.x1/.test(parkSrcGate) &&
+            /export const LOT_SEAT = \{ x: 220, z: -42 \}/.test(parkSrcGate),
+            `plaza=${plazaSeatOK} east=${eastSeatOK} quarry=${quarrySeatOK} commons=${commonsSeatOK} lot=${lotSeatOK} holdE=${holdAt(7, EAST_BOUND + 5, false)} holdQ=${holdAt(9, QUARRY_BOUND + 5, false)} holdC=${holdAt(10, COMMONS_BOUND + 5, false)} holdL=${holdAt(11, LOT_BOUND + 5, false)} holdP=${holdAt(0, BOUND + 5, false)}`)
     }
 
     // #7770 — THE QUARRY's field law: the park keeps its bounds, the features
@@ -5109,6 +5126,65 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             PARK3_RAILS.every((r) => Math.min(r.ax, r.bx) >= PARK3.x0 && Math.max(r.ax, r.bx) <= PARK3.x1
                 && Math.min(r.az, r.bz) >= PARK3.z0 && Math.max(r.az, r.bz) <= PARK3.z1),
             `bowl=${park3Height(BOWL3.x, BOWL3.z)} crest=${park3Height(KICKER3.x1 - 0.05, 0)} seat=${park3Height(QUARRY_SEAT.x, QUARRY_SEAT.z)}`)
+    }
+
+    // #8780 — THE LOT's field law: the park keeps its bounds, the features
+    // ride the ground law, the seam columns stay byte-identical, and the
+    // commons' edge pours flat under the lot's approach. The lot is terrain,
+    // not steel: no rail rides the lot's own ground (#8761 re-anchor — the
+    // city's steel runs plaza → district → quarry → commons; the lot's law
+    // is that none of it reaches x 196), and the card that rides the grid
+    // commutes west to the plaza's steel for the crown — the longest commute
+    // in the ladder. The ramp and the deck meet at the crest column without
+    // a step and never stack (the max() law), the dump's crown leans south,
+    // the pad is the world's only rectangular depression, and the curb is
+    // LEDGE4's law on the lot's own concrete.
+    {
+        ok('#8780 the lot keeps its bounds — the ramp, deck, mound, footings, pad and curb inside x ∈ [196,240], z ∈ [-48,48], the deck\'s top its high point, the pad\'s floor its deepest, the ramp cresting into the deck without a step, the curb graded north and crisp south',
+            PARK5.x0 === 196 && PARK5.x1 === 240 && PARK5.z0 === -48 && PARK5.z1 === 48 &&
+            RAMP5.x0 - 1 > PARK5.x0 && RAMP5.x1 + 1 < PARK5.x1 && RAMP5.z0 > PARK5.z0 &&
+            RAMP5.z1 === DECK5.z0 &&
+            DECK5.x0 - 1 > PARK5.x0 && DECK5.x1 + 1 < PARK5.x1 &&
+            DECK5.z1 + DECK5.pour < MOUND5.z - MOUND5.rzN &&
+            MOUND5.x - MOUND5.rx > PARK5.x0 && MOUND5.x + MOUND5.rx < PARK5.x1 &&
+            MOUND5.z - MOUND5.rzN > DECK5.z1 + DECK5.pour - 2 && MOUND5.z + MOUND5.rzS < PARK5.z1 &&
+            FOOTINGS5.every(f => f.x - 2.05 > PARK5.x0 && f.x + 2.05 < PARK5.x1 && Math.abs(f.z) + 2.05 < 48) &&
+            PAD5.x0 - 0.6 > PARK5.x0 && PAD5.x1 + 0.6 < PARK5.x1 && PAD5.z0 - 0.6 > PARK5.z0 && PAD5.z1 + 0.6 < PARK5.z1 &&
+            CURB5.x0 - 0.8 > PARK5.x0 && CURB5.x1 + 0.8 < PARK5.x1 && CURB5.z1 + 0.2 < PARK5.z1 &&
+            // the deck's top is its high point; the pad's floor its deepest
+            Math.abs(park5Height(223, -21) - DECK5.h) < 1e-9 &&
+            Math.abs(park5Height(232.5, 29) - PAD5.floor) < 1e-9 &&
+            // the ramp's crest IS the deck's edge — no step, no stacking
+            Math.abs(park5Height(220, -26) - DECK5.h) < 1e-9 &&
+            Math.abs(park5Height(220, -25.9) - DECK5.h) < 1e-9 &&
+            // the ramp mid-climb is half height (the smoothstep law), the
+            // mound crowns at its center, the footings top out, the curb
+            // stands at its height, and the asphalt pours flat 0 at the seam
+            Math.abs(park5Height(220, -33) - RAMP5.h / 2) < 1e-9 &&
+            Math.abs(park5Height(MOUND5.x, MOUND5.z) - MOUND5.h) < 1e-9 &&
+            Math.abs(park5Height(FOOTINGS5[0].x, FOOTINGS5[0].z) - FOOTING5_H) < 1e-9 &&
+            Math.abs(park5Height(217, (CURB5.z0 + CURB5.z1) / 2) - CURB5.h) < 1e-9 &&
+            Math.abs(park5Height(197, 0)) < 1e-9 && Math.abs(park5Height(196.8, 47)) < 1e-9 &&
+            Math.abs(park5Height(239.9, -47)) < 1e-9 &&
+            // the seam law's shape: one ternary chain — plaza west, district
+            // second, quarry third, commons fourth, lot east — and every
+            // column at or west of the commons' edge reads the field it
+            // always read (the commons' own pin above owns that sweep)
+            (() => {
+                for (let x = 196.8; x <= 240.001; x += 0.8) for (let z = -52; z <= 52; z += 3.2) {
+                    if (Math.abs(groundHeightAt(x, z) - park5Height(x, z)) > 1e-12) return false
+                }
+                return true
+            })() &&
+            // mesh continuity at the seam: the commons' edge pours flat under
+            // the lot's approach
+            Math.abs(groundHeightAt(196, 0)) < 1e-9 && Math.abs(meshHeightAt(196, 0)) < 1e-9 &&
+            // the lot carries NO steel — its identity is the ground, the grid
+            // and the light (#8761 re-anchor: the city's rails now run plaza →
+            // district → quarry → commons, so the lot's law is that none rides
+            // ITS ground — every rail ends at or west of the lot's own edge)
+            RAILS.every((r) => Math.max(r.ax, r.bx) <= PARK5.x0),
+            `deck=${park5Height(223, -21)} pad=${park5Height(232.5, 29)} crest=${park5Height(220, -26)} seam=${groundHeightAt(196, 0)}`)
     }
 
     // #8727 — THE COMMONS's field law: the park keeps its bounds, the features
@@ -5367,7 +5443,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             QUARRY_LOOK.footprint.x0 === PARK3.x0 && QUARRY_LOOK.footprint.x1 === PARK3.x1 &&
             QUARRY_LOOK.footprint.z0 === PARK3.z0 && QUARRY_LOOK.footprint.z1 === PARK3.z1 &&
             /stage\.park === QUARRY_LOOK\.parkKey\) return QUARRY_LOOK\.key/.test(artSrcQ) &&
-            /key === 'quarry' \? QUARRY_LOOK : key === 'commons' \? COMMONS_LOOK : null/.test(artSrcQ) &&
+            /key === 'quarry' \? QUARRY_LOOK : key === 'commons' \? COMMONS_LOOK : key === 'lot' \? LOT_LOOK : null/.test(artSrcQ) &&
             /x >= QUARRY_LOOK\.footprint\.x0/.test(artSrcQ) &&
             EAST_LOOK.concrete.g > EAST_LOOK.concrete.r &&
             QUARRY_LOOK.concrete.r > QUARRY_LOOK.concrete.g && QUARRY_LOOK.concrete.g > QUARRY_LOOK.concrete.b &&
@@ -5389,10 +5465,30 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             COMMONS_LOOK.footprint.x0 === PARK4.x0 && COMMONS_LOOK.footprint.x1 === PARK4.x1 &&
             COMMONS_LOOK.footprint.z0 === PARK4.z0 && COMMONS_LOOK.footprint.z1 === PARK4.z1 &&
             /stage\.park === COMMONS_LOOK\.parkKey\) return COMMONS_LOOK\.key/.test(artSrcC) &&
-            /key === 'commons' \? COMMONS_LOOK : null/.test(artSrcC) &&
+            /key === 'commons' \? COMMONS_LOOK : key === 'lot' \? LOT_LOOK : null/.test(artSrcC) &&
             /x >= COMMONS_LOOK\.footprint\.x0/.test(artSrcC) &&
             COMMONS_LOOK.concrete.g > COMMONS_LOOK.concrete.r && COMMONS_LOOK.concrete.g > COMMONS_LOOK.concrete.b &&
             COMMONS_LOOK.fog.color !== QUARRY_LOOK.fog.color && COMMONS_LOOK.fog.far > QUARRY_LOOK.fog.far)
+    }
+
+    // #8780 — THE GRADE BINDING, fifth key: the lot's stage IS what
+    // lookKeyForStage reads, and the registry grows the work-light hour with
+    // zero new machinery. The #7851 sameness test stays measured: five parks,
+    // five climates — the lot pours ASPHALT (the only grey ground in the
+    // world, b > g > r like no other pour) under fog pulled IN (the shortest
+    // view of the five) — never two parks wearing one sky.
+    {
+        const artSrcL = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+        ok('#8780 the grade binding — the lot stage binds LOT_LOOK, the registry reads all parks\' keys, the footprint mirrors PARK5, and the pours read as five climates',
+            LOT_LOOK.parkKey === 'the-lot' && LOT_LOOK.key === 'lot' &&
+            STAGES[11].park === LOT_LOOK.parkKey &&
+            LOT_LOOK.footprint.x0 === PARK5.x0 && LOT_LOOK.footprint.x1 === PARK5.x1 &&
+            LOT_LOOK.footprint.z0 === PARK5.z0 && LOT_LOOK.footprint.z1 === PARK5.z1 &&
+            /stage\.park === LOT_LOOK\.parkKey\) return LOT_LOOK\.key/.test(artSrcL) &&
+            /key === 'lot' \? LOT_LOOK : null/.test(artSrcL) &&
+            /x >= LOT_LOOK\.footprint\.x0/.test(artSrcL) &&
+            LOT_LOOK.concrete.b > LOT_LOOK.concrete.g && LOT_LOOK.concrete.g > LOT_LOOK.concrete.r &&
+            LOT_LOOK.fog.color !== COMMONS_LOOK.fog.color && LOT_LOOK.fog.far < COMMONS_LOOK.fog.far)
     }
 
     // #8727 — THE COMMONS's people and furniture: the green's crowd rides the
@@ -5445,6 +5541,31 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         ok('#8727 the commons kit sits inside the park and off the ridden ground — seat, launch lane, garden, berm and esplanade all clear',
             kitBad.length === 0 && COMMONS_KIT.length >= 20,
             `${COMMONS_KIT.length} anchors, ${kitBad.length} bad${kitBad.length ? ': ' + kitBad.map(c => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''}`)
+        // #8780 — the lot's kit law: inside the park, seated on FLAT asphalt,
+        // and clear of every ridden surface — the seat's drop shoulder, the
+        // ramp lane, the deck and its pour, the leaning dump, the footing
+        // grid, the pad and its rims, the street curb. The flat check is the
+        // lot's own: every anchor reads park5Height 0, so no prop ever sits
+        // on a lip, a rim or a roll.
+        const lotKitBad = LOT_KIT.filter((c) => {
+            if (c.x < PARK5.x0 || c.x > PARK5.x1 || c.z < PARK5.z0 || c.z > PARK5.z1) return true
+            if (Math.abs(park5Height(c.x, c.z)) > 1e-9) return true                        // flat asphalt only
+            const dxs = c.x - LOT_SEAT.x, dzs = c.z - LOT_SEAT.z
+            if (dxs * dxs + dzs * dzs < 36) return true                                    // the seat's shoulder
+            if (c.x > RAMP5.x0 - 2 && c.x < RAMP5.x1 + 2 && c.z > RAMP5.z0 - 2 && c.z < RAMP5.z1 + 2) return true   // the ramp lane
+            if (c.x > DECK5.x0 - 2 && c.x < DECK5.x1 + 2 && c.z > DECK5.z0 - 2 && c.z < DECK5.z1 + DECK5.pour + 2) return true  // the deck + pour
+            const m2 = ((c.x - MOUND5.x) / MOUND5.rx) ** 2 + ((c.z - MOUND5.z) / MOUND5.rzN) ** 2
+            if (m2 < 1.15) return true                                                     // the leaning dump
+            for (const f of FOOTINGS5) {
+                if (c.x > f.x - 3 && c.x < f.x + 3 && c.z > f.z - 3 && c.z < f.z + 3) return true  // the footing grid
+            }
+            if (c.x > PAD5.x0 - 1.6 && c.x < PAD5.x1 + 1.6 && c.z > PAD5.z0 - 1.6 && c.z < PAD5.z1 + 1.6) return true  // the pad + rims
+            if (c.x > CURB5.x0 - 2 && c.x < CURB5.x1 + 2 && c.z > CURB5.z0 - 3 && c.z < CURB5.z1 + 3) return true      // the curb
+            return false
+        })
+        ok('#8780 the lot kit sits inside the park on flat asphalt and off the ridden ground — seat, ramp, deck, dump, footings, pad and curb all clear',
+            lotKitBad.length === 0 && LOT_KIT.length >= 20,
+            `${LOT_KIT.length} anchors, ${lotKitBad.length} bad${lotKitBad.length ? ': ' + lotKitBad.map(c => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''}`)
     }
 
     // Scenario drives reuse the shapes every earlier slice pinned: the plaza
@@ -21784,7 +21905,7 @@ const WORDS62 = {
         && n169(cabRaw169, 'EVERY RUNG CROWNED — THE PARK IS YOURS') === 1
         && n169(cabRaw169, '...(ladderDone ? [LADDER_DONE_MSG] : [])') === 1
         && n169(cabRaw169, "const LADDER_DONE_MSG = 'THE PARK IS YOURS — EVERY RUNG CROWNED'") === 1
-        && n169(cabRaw169, "'ELEVEN CARDS · FOUR PARKS — EVERY CARD OPEN FROM THE START · CROWN A TOUR +1500'") === 1
+        && n169(cabRaw169, "'TWELVE CARDS · FIVE PARKS — EVERY CARD OPEN FROM THE START · CROWN A TOUR +1500'") === 1
         && !/THREE RUNGS/.test(cabRaw169) && !/LADDER COMPLETE/.test(cabRaw169) && !/SEVEN RUNGS/.test(cabRaw169))
 
     // #7814 slice 2 — the branch read: the lobby names the park the selection
@@ -21814,7 +21935,7 @@ const WORDS62 = {
         && n169(cabRaw169, 'lookGrade(0)') === 1
         && n169(cabRaw169, 'lookGrade(n)') === 2
         && n169(cabRaw169, 'lookGrade(stageSelRef.current)') === 1
-        && n169(cabRaw169, "forcedLook === 'east' || forcedLook === 'quarry' || forcedLook === 'commons' || forcedLook === 'plaza'") === 1
+        && n169(cabRaw169, "forcedLook === 'east' || forcedLook === 'quarry' || forcedLook === 'commons' || forcedLook === 'lot' || forcedLook === 'plaza'") === 1
         && !/lookKeyForStage\(STAGES\[0\]\)/.test(cabRaw169))
 
     ok('#3941 slice 169 sim discipline — the finale adds no sim state the hash could see: RUN_V stays 12, the validator line is the codec\'s whole done-law (`undefined` stays valid, a boolean passes, anything else refuses), and the sim carries no cabinet byte — the word ladderDone never reaches sim.js (the finale is the cabinet\'s alone)',

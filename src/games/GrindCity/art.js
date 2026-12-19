@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -110,6 +110,22 @@ function concreteColor(x, z, y, out, worn) {
         r *= 0.90 + cn * 0.16; gr *= 0.92 + cn * 0.14; b *= 0.88 + cn * 0.12
         if (cn > 0.72) { const k = 1 - (cn - 0.72) * 0.7; r *= k; gr *= k; b *= k * 0.96 }
         if (cn < 0.22) { r *= 1.05; gr *= 1.08; b *= 0.92 }   // the worn, dry hints
+    }
+    // #8780 — THE LOT pours asphalt: the city's work ground, poured dark grey
+    // east of the commons. Keyed off LOT_LOOK.footprint (mirrors PARK5; #8780
+    // owns the geometry) so the look follows the ground — the seam vertex at
+    // x = 196 takes the lot's pour (the commons' own branch stops strictly
+    // below it). The mottle is tire wear and gravel spill, not mown stripe:
+    // the same n2 the other pours use, weighted darker where the wheels have
+    // worked the surface. Sets the BASE only: the depth/slope/mottle laws
+    // still ride on top, so the pad and the deck darken cool through the y
+    // law below, like every other pour in the world.
+    if (x >= LOT_LOOK.footprint.x0 && x < LOT_LOOK.footprint.x1 && z > LOT_LOOK.footprint.z0 && z < LOT_LOOK.footprint.z1) {
+        r = LOT_LOOK.concrete.r; gr = LOT_LOOK.concrete.g; b = LOT_LOOK.concrete.b
+        const ln = n2(Math.round(x * 0.8) - 17, Math.round(z * 0.8) + 31)
+        r *= 0.92 + ln * 0.14; gr *= 0.92 + ln * 0.14; b *= 0.94 + ln * 0.12
+        if (ln > 0.7) { const k = 1 - (ln - 0.7) * 0.55; r *= k; gr *= k; b *= k }   // tire-worked dark
+        if (ln < 0.24) { r *= 1.10; gr *= 1.08; b *= 1.02 }   // gravel spill, pale
     }
     if (y < -0.2) { const d = Math.min(1, -y / 5); r -= d * 0.34; gr -= d * 0.30; b -= d * 0.14 }  // bowls darken cool
     if (y > 1.5) { r += 0.05; gr += 0.04 }                 // decks catch sun
@@ -1675,6 +1691,9 @@ export function lookKeyForStage(stage) {
     // #8727 — the commons' stage declares 'the-commons' and grades as the
     // commons: one lookup per park, the plaza stays the floor.
     if (stage.park === COMMONS_LOOK.parkKey) return COMMONS_LOOK.key
+    // #8780 — the lot's stage declares 'the-lot' and grades as the lot: one
+    // lookup per park, the plaza stays the floor.
+    if (stage.park === LOT_LOOK.parkKey) return LOT_LOOK.key
     return 'plaza'
 }
 
@@ -1700,7 +1719,7 @@ export function applyLookGrade(scene, renderer, key, lights = {}) {
     // #8727 — the grade registry grows a fourth key: east keeps its harbour
     // haze, quarry the pit's golden hour, commons the green's early morning,
     // anything else is the plaza's baseline by definition.
-    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : key === 'commons' ? COMMONS_LOOK : null
+    const look = key === 'east' ? EAST_LOOK : key === 'quarry' ? QUARRY_LOOK : key === 'commons' ? COMMONS_LOOK : key === 'lot' ? LOT_LOOK : null
     // sky stops — mutate IN PLACE so the two pinned loops read the new ladder
     const stops = look ? look.sky : LOOK_BASELINE.stops
     SKY_GRAD.length = 0
@@ -4097,6 +4116,81 @@ export function buildCity(scene) {
                 const hb = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.8, 0.7), c.hue === 1 ? leafMat2 : mossMat)
                 hb.position.y = 0.4
                 grp.add(hb)
+            }
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+            g.add(grp)
+        })
+    }
+    // ── #8780 — THE LOT KIT: the work yard's furniture on the flat asphalt ────
+    // The renderer's own kit language — iron/concrete/gravel tones inside the
+    // lot's slate-and-dust family with the site's own safety orange, boxes,
+    // cylinders and cones only, no machinery and no new palette law. The
+    // barricades mark the ramp's mouth, the seam line and the drained
+    // foundation; the tripod work lights hold the grid's corners through the
+    // work-light hour; the dump's gravel spills at the mound's flanks and toe.
+    // Static furniture only; the sim never sees it (ambience.js is data, not
+    // law), and every anchor sits off the ridden ground per the LOT_KIT note.
+    // Seated through groundHeightAt — the same seam law the mesh rides, so the
+    // kit sits ON the lot's asphalt.
+    {
+        const ironMat = new THREE.MeshStandardMaterial({ color: 0x4a4a48, roughness: 0.7, metalness: 0.4 })
+        const boardMat = new THREE.MeshStandardMaterial({ color: 0xc85a28, roughness: 0.85 })
+        const stripeMat = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.85 })
+        const gravelMat = new THREE.MeshStandardMaterial({ color: 0x857d6e, roughness: 1 })
+        const gravelMat2 = new THREE.MeshStandardMaterial({ color: 0x6e6759, roughness: 1 })
+        const washMat = new THREE.MeshStandardMaterial({ color: 0x9a927e, roughness: 1 })
+        const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd98a })
+        LOT_KIT.forEach((c) => {
+            const grp = new THREE.Group()
+            grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
+            grp.rotation.y = c.ry
+            grp.scale.setScalar(c.s)
+            if (c.kind === 'barrier') {
+                // the type-III barricade: two splayed feet, the board across
+                // them, two stripe blocks — the site's own voice
+                const f1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.62, 0.5), ironMat)
+                f1.position.set(-0.72, 0.31, 0)
+                f1.rotation.x = 0.18
+                const f2 = f1.clone(); f2.position.x = 0.72; f2.rotation.x = -0.18
+                const board = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.42, 0.07), boardMat)
+                board.position.y = 0.62
+                const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.42, 0.09), stripeMat)
+                s1.position.set(-0.5, 0.62, 0)
+                const s2 = s1.clone(); s2.position.x = 0.5
+                grp.add(f1, f2, board, s1, s2)
+            } else if (c.kind === 'lamp') {
+                // the work light: three splayed legs, the hub, the drum head
+                // and its warm bulb — the lot's own hour
+                for (let l = 0; l < 3; l++) {
+                    const a = (l / 3) * Math.PI * 2
+                    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.35, 5), ironMat)
+                    leg.position.set(Math.sin(a) * 0.3, 0.62, Math.cos(a) * 0.3)
+                    leg.rotation.x = -Math.cos(a) * 0.42
+                    leg.rotation.z = Math.sin(a) * 0.42
+                    grp.add(leg)
+                }
+                const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.16, 6), ironMat)
+                hub.position.y = 1.32
+                const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.24, 10), ironMat)
+                drum.rotation.x = Math.PI / 2 + 0.35
+                drum.position.set(0, 1.52, 0.08)
+                const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), bulbMat)
+                bulb.position.set(0, 1.47, 0.2)
+                grp.add(hub, drum, bulb)
+            } else {
+                // the dump's gravel: a low cone of stone with the hash's
+                // scatter at its foot — the wash pile reads lighter
+                const mat = c.hue === 2 ? washMat : c.hue === 1 ? gravelMat2 : gravelMat
+                const cone = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.42, 7), mat)
+                cone.position.y = 0.21
+                grp.add(cone)
+                c.items.forEach((it, j) => {
+                    const stone = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16 + (j % 2) * 0.1, 0), mat)
+                    stone.position.set(it.dx * 1.15, 0.1, it.dz * 1.15)
+                    stone.rotation.set(it.r, it.r * 0.7, it.r * 1.3)
+                    stone.scale.y = 0.55
+                    grp.add(stone)
+                })
             }
             grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
