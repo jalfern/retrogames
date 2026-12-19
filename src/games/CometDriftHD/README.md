@@ -703,9 +703,10 @@ brain gate). See the GP README for the full seat design and mutant history.
   leg cannot see a planted file, so the red rides the hand proof, not a
   mutant flag.
 
-- **CLOSED (scout slot a 2026-12-18, #7294 rotation; shipped this
-  session): the flag's GO! smears the first standings a player reads** —
-  the cup scout walked the COMET CUP x3 on real keys (C to arm, tap to
+- **CLOSED (#8870):** the flag's GO! smears the first standings a player
+  reads (scout slot a 2026-12-18, #7294 rotation; the fix PR #8870
+  shipped the same session) — the cup scout walked the COMET CUP x3 on
+  real keys (C to arm, tap to
   start, the certified autopilot's legs) and caught the 52 px glowing
   GO! sitting on top of the leg-1 standings break, right across the
   RACE 2/3 line. The mechanism: the final crossing RE-ARMS `lapStart`
