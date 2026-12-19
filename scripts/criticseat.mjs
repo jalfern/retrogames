@@ -142,7 +142,10 @@ const newestClaimLane = (comments) => {
         // kicked for a fresh head (#7968 sat held since 05:54Z on one).
         // Prefix-scoped on purpose: a builder comment that merely mentions the
         // critic seat mid-prose is still a claim (#7941 item 6 needs that).
-        if (/^(QA|FORGE) \([a-z0-9-]+\): critic seat\b/i.test(body)) continue
+        // #9125: the prose after the lane colon is free-form — the seat's
+        // report opened "FORGE (e): — critic seat report, …", so the exclusion
+        // tolerates dashes and spaces between the colon and the words.
+        if (/^(QA|FORGE) \([a-z0-9-]+\): *(?:[-–—] *)*critic seat\b/i.test(body)) continue
         // A line-start verdict marker is a verdict, not a claim either.
         if (/^\s*CRITIC:\s*(PASS|REJECT)\b/im.test(body)) continue
         const m = /^(QA|FORGE) \(([a-z0-9-]+)\):/.exec(body)

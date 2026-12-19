@@ -601,6 +601,18 @@ csFresh();
 r = cs({ CS_ISSUE_COMMENTS: '[{"body":"FORGE (c): claimed 2026-12-15 — plan: build","createdAt":"2026-12-15T01:00:00Z","author_association":"OWNER","user":{"login":"jalfern"}},{"body":"FORGE (e): item 2 — the critic seat deadlock is a different subsystem (#8001); this slice stays self-built","createdAt":"2026-12-16T01:00:00Z","author_association":"OWNER","user":{"login":"jalfern"}}]' });
 ok(csOut(r).includes('SELF pr #100') && !csOut(r).includes('KICK') && !csOut(r).includes('LABEL'),
     'criticseat: a mid-prose mention of the critic seat is still a claim — prefix-scoped, not anywhere (#8001)');
+// 4d. #9125 — the seat's prose after the lane colon is free-form: the report
+//     opened "FORGE (e): — critic seat report, …" and the exclusion missed the
+//     em-dash shape, reading the seat's own report as a claim by the seat lane
+//     -> false SELF on a slice a builder lane built (warden 2026-12-19 20:10Z).
+csFresh();
+r = cs({
+    CS_PRS: '[{"number":100,"title":"GRIND CITY: test slice (#500)","body":"Closes #500","headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","labels":[],"isDraft":false}]',
+    CS_PR_COMMENTS: '[{"body":"CRITIC: REJECT (head aaaaaaa)\\nhead: aaaaaaaa\\n\\nVERDICT: REJECT","createdAt":"2026-12-16T01:30:00Z","author_association":"OWNER","user":{"login":"jalfern"}}]',
+    CS_ISSUE_COMMENTS: '[{"body":"FORGE (c): claimed 2026-12-19 — plan: build the ramp","createdAt":"2026-12-19T01:00:00Z","author_association":"OWNER","user":{"login":"jalfern"}},{"body":"FORGE (c): checkpoint bbbbbbb — ramp in","createdAt":"2026-12-19T01:20:00Z","author_association":"OWNER","user":{"login":"jalfern"}},{"body":"FORGE (e): — critic seat report, PR #100 judged at aaaaaaa: REJECT","createdAt":"2026-12-19T01:30:00Z","author_association":"OWNER","user":{"login":"jalfern"}}]'
+});
+ok(csOut(r).includes('DRY-KICK pr #100') && !csOut(r).includes('SELF'),
+    'criticseat: an em-dash-shaped seat report is not a claim either — no false SELF (#9125)');
 // 5. a trusted verdict at the CURRENT head needs nothing.
 csFresh();
 r = cs({ CS_PR_COMMENTS: '[{"body":"CRITIC: PASS (head aaaaaaa)\\nhead: aaaaaaaa\\n\\nVERDICT: PASS","createdAt":"2026-12-16T02:00:00Z","author_association":"OWNER","user":{"login":"jalfern"}}]' });
