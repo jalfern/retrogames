@@ -6,7 +6,7 @@ import WatchButton, { WatchToast, AttractWatchButton } from '../../components/Wa
 import { GAMES } from '../../config/games'
 import { attractFrame, DIM } from './attract.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
-import { serveBall, tickPong, BASE_SPEED, PADDLE_HEIGHT, BALL_SIZE, DIFFS, RANGES } from './sim.js'
+import { serveBall, tickPong, watchStep, BASE_SPEED, PADDLE_HEIGHT, BALL_SIZE, DIFFS, RANGES } from './sim.js'
 import { rallyVoice, serveEcho, wallVoice, scoreThud, detentVoice } from './voice.js'
 import { blockLineFit, drawBlockLine, drawBlockScore, drawBlockTitle, scorePairCx, titleFit } from './numerals.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
@@ -296,7 +296,16 @@ const PongGame = () => {
                 if (flashTicks === 0) setScreen('over') // the card lands with the last blink
                 return
             }
-            const ev = tickPong(state, { up: keys.ArrowUp, down: keys.ArrowDown, up2: keys.KeyW, down2: keys.KeyS })
+            // #9031-art — attract is a self-playing table behind the word-mark:
+            // both seats ride the proven intercept route (watchStep, #1637 b24)
+            // and the score never accumulates — the demo is a rally, not a
+            // match, so the title card never fades onto a frozen table. The
+            // driver's decisions ride the tick's OWN input channel (never
+            // `keys`), so no stale demo input leaks into a fresh match.
+            const demo = isAttractMode ? watchStep(state) : null
+            const ev = tickPong(state, isAttractMode
+                ? { up: !!(demo && demo.up), down: !!(demo && demo.down), up2: false, down2: false }
+                : { up: keys.ArrowUp, down: keys.ArrowDown, up2: keys.KeyW, down2: keys.KeyS })
             if (ev.wall) sfx('wall', wallVoice())
             if (ev.hitL || ev.hitR) {
                 const v = rallyVoice(state.ball.dy, state.ball.dx, state.diff)
@@ -327,6 +336,7 @@ const PongGame = () => {
                 sfx('win', { freq: 880, dur: 0.16, type: 'square', vol: 0.12, delay: 0.12 })
             }
             if (ev.hitL) hitN++ // proof of interception for the pilot (b24)
+            if (demo && ev.scored) { state.left.score = 0; state.right.score = 0 }
         }
 
         const draw = () => {
