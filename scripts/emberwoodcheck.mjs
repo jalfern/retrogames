@@ -504,6 +504,23 @@ function arcScript(seed) {
     ok(signs.length >= 3, `town has ${signs.length} signposts (both entrances + shop)`)
 }
 {
+    // #7294 scout: every open screen edge is a wired exit. The town and the
+    // shrine both ran their row-5 corridor to the map edge with no `e` exit —
+    // a dead end that read as a road, and the town signpost promised EAST.
+    // The margins now carry an edge tree; this pins the invariant for all maps.
+    const OPEN_EDGE = new Set(['.', ',', 'b', '"', 'a'])
+    const dead = []
+    for (const [id, sc] of Object.entries(SCREENS)) {
+        const rows = sc.rows
+        const exits = sc.exits || {}
+        if (!exits.n && [...rows[0]].some(t => OPEN_EDGE.has(t))) dead.push(`${id}:n`)
+        if (!exits.s && [...rows[rows.length - 1]].some(t => OPEN_EDGE.has(t))) dead.push(`${id}:s`)
+        if (!exits.w && rows.some(r => OPEN_EDGE.has(r[0]))) dead.push(`${id}:w`)
+        if (!exits.e && rows.some(r => OPEN_EDGE.has(r[r.length - 1]))) dead.push(`${id}:e`)
+    }
+    ok(dead.length === 0, `every open screen edge is a wired exit (${dead.length} dead-end margins${dead.length ? ': ' + dead.join(', ') : ''})`)
+}
+{
     // #7379 safe ground: the town carries no monsters. The hub screen held a
     // cinderling that respawned on re-entry and hunted the player mid-shop and
     // mid-sign; death respawns back into town, so a patrol there is a loop.
