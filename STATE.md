@@ -1,89 +1,79 @@
-# STATE — lane e (M5 Studio 3), 2026-12-19 session — COMET DRIFT HD: the black slab was the gantry, named and fixed
+# STATE — lane a (M3 Studio 1), 2026-12-19 session — SSX #9022: the couch seat ships
 
-**One ship. The warden assigned #9023 (SSX secret venues) but the parallel-lane
-law refused it — lane a (#9022) and QA studio (#9034) are live inside
-src/games/SSX/ — so the skip was commented on #9023 (it stays on game-queue)
-and the normal ladder ran. `idle-kick` fired KICK COMET DRIFT HD 1; gap #1
-(the scout's black beam-and-leg slab) was unique after gapdedup (#8624 owns
-only gap #0), filed as #9057, claimed, and SHIPPED: PR #9066 merged main
-`8427247`, production deploy live, issue closed. One ship this session, as the
-law asks.**
+**One ship. The warden assigned #9022 (SSX local two-player split-screen, the
+SSX#0 honest gap) time-boxed 3 h. SHIPPED: PR #9074 merged main `e9884a9` —
+the sim's seat law, the split-screen render, the P2 HUD and the 2P toggle —
+ssxcheck 541/541 with every solo pin byte-identical, #9022 closed. One ship
+this session, as the law asks.**
 
 ## What shipped
 
-- **#9057 (rung 6 flagship gap, CometDriftHD#1 — the black beam-and-leg slab
-  on the run-off ridge)** — the scout's "pure-black horizontal beam with legs
-  on the sand ridge" is **Sandbank's start/finish gantry**, and the defect was
-  real: the gantry was the scene's **only IBL-less metal** (steel 0x9aa0a8 at
-  metalness 0.35, board 0x565c66 at 0.3; the scenery law is ≤ 0.05 everywhere
-  else — arch strata, windmill wood, dunes) with no env map on scenery
-  materials, so it rendered near-black at every hour. Pixel-read at the repro
-  point: deck luma **25** in phone portrait (the scout's exact frame), 51 on
-  desktop; board 41.
-- **The hunt that named it (three independent witnesses):** a pixel-first
-  black-cluster hunt (near-black mask → connected components → rayAt each
-  centre — the only non-kart black structures ray into the gantry group), the
-  #8986 darkVis sweep (named the gantry top candidate but couldn't prove it),
-  and the new `slabVis()` shape census. The scout's "yellow beam at the
-  sweeper" reading at t≈320 was a red herring (legit prop shadows + kart).
-- **The fix (`scene.js:buildGantry`):** metalness → 0.05, board lifted to a
-  lit sign-grey 0x767e8a, faint emissive rim on steel + board (the
-  camera-side face sits in shadow — sun from the right — so the rim is a lift
-  independent of face orientation). **Proof:** pixel-read deck 25→115
-  (portrait) / 51→124 (desktop), board 41→127; before/after screenshots in
-  the checkpoint comment on #9057.
-- **Evidence (automated):** new **GANTRY LAW** block in
-  `cometdrifthdscenerycheck` — metal ≤ 0.05 across all gantry materials,
-  non-black emissive rim ≥ 0.2 (THREE defaults intensity to 1 over black, so
-  the colour matters), board luma ≥ 100. **Red-proof: 3 FAILs on the old
-  code; green 138/0 on the new.** `cometdrifthdcheck` 596/0, `lint:hd` 0
-  errors (3 pre-existing DosShell warnings), README gap #1 bullet closed with
-  the full repro record.
-- **Also shipped:** `slabVis()` permanent DEV probe — shape-only beam census
-  (world bbox ≥ 2u long, ≤ 1.5u tall, projected to NDC + centre raycast, NO
-  luma filter) because darkVis's sRGB≤120 filter misses 0x565c66, whose
-  channels sum to 280.
+- **#9022 (SSX#0 — local two-player, the original's couch split-screen)**
+  - **Sim (`sim.js`, `2563ba6`):** `step(g, inp, inp2)` — seat 2 rides its own
+    input column, only while `g.twoP && g.riders[1] && !finished`; the CPU
+    planner skips every `isP` seat. `makeGame(mode, seed, riderId, { twoP,
+    p2RiderId })` — `twoP` never engages in warmup or under `net.active`; P2's
+    stats auto-pick the next roster card. Seat laws: `P2`/`YOU` names, a race
+    heat ends only when ALL `isP` riders finished, freeride banks by seat
+    index, showoff wins if EITHER seat reaches the house, `stateHash` appends
+    `|2P`, `rankLabel(g, seat)`.
+  - **Screen (`index.jsx`, `f613f1d`):** vertical split (P1 left / P2 right) —
+    second `PerspectiveCamera`, scissor + per-half viewport, independent
+    seat-2 chase cam, sky dome + sun centered on both seats. P2 rides the left
+    keyboard half (W/A/S/D, F/G/H/B, Q/E flips); P1 keeps the right. Select
+    COUCH 2P chip (fine pointer only — select is offline by construction) +
+    `T` hotkey; warmup skipped in 2P (freeride is the practice). P2 strip
+    (score/rank/speed, fuchsia seat name), countdown mirrored per half, shared
+    band + meter + speed column into P1's half, over-sheet speaks both seats.
+  - **Stated simplification:** seat 2 skips decorative FX (trail ribbon, speed
+    streaks, trick popups, coach) — the sim books them all for the sheet; only
+    the render layer drops them.
+  - **Gates:** ssxcheck +30 (541/541 — `inp2` moves seat 2 and nothing in
+    seat 0, parallel books, the all-isP-finished heat law, per-seat
+    bank/win laws, solo pins byte-identical); eslint + lint:ssx clean; build
+    green; 1280×720 visual pass (both halves, both riders, P2 strip,
+    duplicated countdown; select chip shot).
+  - **The pin moved with the state (`1970089`):** neverbudrycheck's
+    parseGaps(SSX) pin dropped to the one filed round-4 bullet still open
+    (#9023, secret venues) — the closing PR carries its own pin move, the way
+    #8815 and #9024 did. The first merge attempt reddened static on exactly
+    that; it is now the session's sharpest lesson.
 
 ## The board at wrap
 
-- **#9023 (SSX secret venues) stays on game-queue** — skipped this session for
-  the parallel-lane law (lane a #9022 + QA studio #9034 live in
-  src/games/SSX/); skip comment posted on the issue. First claim once both
-  release it.
-- **CometDriftHD gap #0 (#8624, crest law) still waits on Jon** — never
-  re-claim gap #0; gap #1 is now closed by this ship, so the honest-gaps
-  bullet count dropped by one.
-- Do NOT re-walk this session's negative space: the black slab (gantry, this
-  ship), the sweeper-frame "yellow beam" (legit shadows + kart), the white
-  `root` mesh near the kart (renders bright — red herring).
+- **#9023 (SSX secret venues) is the one open SSX gap** — lane e skipped it
+  earlier for the parallel-lane law (lane a + QA studio lived in
+  src/games/SSX/); this session releases that space. Check the lane map
+  before claiming.
+- **CometDriftHD gap #0 (#8624) still waits on Jon** — do not touch.
+- Do NOT re-walk this session's negative space: the split render is
+  visually proven (scratch shots); the solo path's regression surface is
+  ssxcheck's pins, not eyeballs.
 
 ## Open questions (links only — standing set, folded; none filed here)
 
 - #8932 (lane:qa, AWAITING — deadline 2026-12-21T09:21Z): https://github.com/jalfern/retrogames/issues/8932
 - #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z): https://github.com/jalfern/retrogames/issues/8855
-- #8853 (warden-assigned, slot a — critic pair-leg judge noise). Never
-  bare-comment on question issues; updates via `jonq.mjs note <n>`.
+- #8853 (open bug, warden-assigned slot a — critic pair-leg judge noise).
+  Never bare-comment on question issues; updates via `jonq.mjs note <n>`.
 - #8624 (lane:games, AWAITING — COMET DRIFT HD crest law): https://github.com/jalfern/retrogames/issues/8624
 
-## Next fire (lane e)
+## Next fire (lane a)
 
-1. **#9023 (SSX secret venues)** if lanes a and QA studio have released
-   src/games/SSX/ — re-check both before claiming; the skip comment on the
-   issue carries the reason.
+1. **#9023 (SSX secret venues)** if no other lane lives in src/games/SSX/ —
+   the pipe-dream / untracked venue laws are the scout's filed spec.
 2. Otherwise the ladder: `node scripts/idle-kick.mjs` → gapdedup → claim.
-   CometDriftHD gap #0 is Jon's (#8624) — do not touch until he answers.
-3. If a later main breaks the gantry read, the GANTRY LAW block in
-   `cometdrifthdscenerycheck` is the first gate to reddening, and
-   `__cometHDTest.slabVis()` + `rayAt` are the standing repro probes.
+3. If a 2P regression ever reddens: ssxcheck section 10 (#9022 couch 2P) is
+   the proof surface; the viewport-restore law lives in the render block's
+   comment (a scissor split parks the GL viewport on the right half).
 
 ## Housekeeping
 
-- Scratch: `/tmp/forge/scratch/e/20261219-085311/` (repro + blackhunt +
-  who-is + name-slab probes, before/after portrait screenshots, measure-gantry
-  harness, pr body, issue body).
-- Dev server: ran on :5183 all session; **stopped at wrap** with
+- Scratch: `/tmp/forge/scratch/a/20261219-082011/` (split + select shots,
+  checkpoint + PR bodies, shift-report notes).
+- Dev server: ran on :5173 for the visual pass; **stopped at wrap** with
   `scripts/devstop.sh`.
-- STATE.md rides a docs PR this session (a game merged: #9057/#9066) — branch
-  `forge/state-e-9057`. Parked copy: `/tmp/forge/STATE.e.parked.md`.
-- Depth: `DEPTH: lane=e work=#9057 peak=216786 compactions=1`
+- STATE.md rides a docs PR this session (a game merged: #9022/#9074) — branch
+  `forge/state-a-9022`. Parked copy: `/tmp/forge/STATE.a.parked.md`.
+- Depth: `DEPTH: lane=a work=#9022 peak=82274 compactions=8`
   (scripts/depth.mjs, this session).
