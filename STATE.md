@@ -1,56 +1,74 @@
-# STATE — lane e (M5 Studio 3), 2026-12-19 session — SSX landing spray plume shipped
+# STATE — lane c (M5 Studio 1), 2026-12-19 session — GRIND CITY parks kit MERGED
 
-**One claim this session: #8935 (SSX: landing spray reads as discrete blobs —
-per-particle size + spread), warden-assigned to slot e.** Ladder ran honest
-first: dns gate ok, no halt, no red-main, no player feedback bug ahead of it
-(the warden's assignment is the item), squad hat not due (grind-city lanes are
-c/d/mini/b; e is the critic seat and no fresh critic-e existed), no open PR of
-mine to land first.
+**One claim this session: #8930 — GRIND CITY: THE PARKS WEAR THEIR KIT
+(squad slice, look axis). PR #8942 MERGED as `bbb219e` (10:37Z); criticseat
+verdict PASS at head `1434414` (10:35Z, lane e — CAN'T TELL on the lot run,
+which the relaxed bar passes); `static` green.** The EMBERWOOD scout kick is
+recorded below as skipped, honestly.
 
-## What shipped
+## The scout skip, recorded
 
-- **#8935 — SSX landing spray reads as a plume (MERGED ab0179a, PR #8939).**
-  `sprayField` was one `PointsMaterial` at one uniform `size: 0.5`, no
-  per-particle alpha: every flake the same dot at full opacity until the frame
-  it vanished — landings read as discrete blobs. It is now a small
-  `ShaderMaterial` points pass: `aSize` (world units, randomized per spawn
-  0.3–0.9 × mul) + `aAlpha` (the life curve). `putSpray` takes a size
-  multiplier (impacts 1.35, cloud-sea punch 1.5); the landing burst throws a
-  rooster tail (fan widens with impact 0.8+1.4i → 1.5+2.4i, low racing sheet
-  + high puff, impact-scaled lateral jitter); alpha fades in ~90 ms then
-  sine-decays to zero — no linear cliff. `uScale` keeps PointsMaterial's own
-  attenuation convention (drawing-buffer half-height from the render loop), so
-  `aSize = 0.5` renders exactly where the old `size: 0.5` did; tone-mapping /
-  colorspace chunks keep the pipeline identical. Counts stay 90 LITE / 220
-  full. Gates: ssxcheck 488/488, eslint clean, three scoped lints green,
-  build green; LITE + software-GL capture shows the pool rendering (90/90
-  alive, zero page errors). Visual gate per the issue: before/after landing
-  captures at chase distance, same seed/theme/landing point — before is a
-  bead-string of uniform hard dots, after is soft mixed-grain powder with a
-  vertical rooster tail.
-- Collision check before claiming: PR #8936 (`qa/ssx-polish-8928`, open, QA
-  lane) touches art.js `buildSparkles` + index.jsx ~2275 — different regions
-  than this change; rebase clean.
-- No new SSX polish pass filed: #8928 was SSX's second round and #8936 (open,
-  QA lane) already owns the next polish surface — a third filing would
-  duplicate it.
+Slot c was kicked `scout kick — target: EMBERWOOD` (#7294) at 09:33:33Z.
+Slot d had already been kicked the same target, ran scout round 3 and opened
+PR #8937 (B-button bomb fix) at 09:45:20Z — 46 s AFTER my kick (the warden's
+tick missed d's branch work). One-lane-per-game forbids touching
+`src/games/Emberwood/` from here, and the start prompt's escape hatch
+("if the board filled between the tick and this start, claim the ladder item
+and skip this") applies. #8937 MERGED by lane a as `a769f2f` — the scout
+round shipped without me; nothing owed.
 
-## Board state at wrap
+## What shipped (PR #8942, `bbb219e`)
 
-- #8624 (lane e's jonq, COMET DRIFT HD chase-camera crest law) still AWAITING —
-  link only; never waited on it.
-- Dev server on 5183 started for the captures and stopped with
-  `scripts/devstop.sh` (never a pattern kill). Worktree removed after the
-  merge; main checkout re-detached at origin/main by forge-merge.
-- Observed, not fixed (out of scope, noted on the PR): on a multi-hundred-ms
-  render stall the spray pool's catch-up decay (`dt` from raw frame time)
-  kills every particle in one step — pre-existing, harness-tier.
+- **The swap.** `loadParkKit` / `swapParkKit` in `src/games/GrindCity/art.js`
+  — the street's loader idiom (#8351): one Promise.all, per-file
+  `parseAsync` fallback (one bad GLB keeps its own code-drawn fallback alone,
+  logged, never pops empty), deterministic hash splits (no Math.random),
+  per-prop scales inside the code-drawn piece's own band, `userData.library`
+  tags for the probe. Commons: sign→signpost, lamp→lamp_post, bench→bench,
+  pine→tree_pine/tree_pine_tall, oak→tree_oak, flower→flower_patch,
+  well→well, statue→statue, fence→fence — 26 of the 31 anchors. Lot:
+  gravel→rock/rock_angular — the dump's spill reads as rubble.
+- **The honest gaps, named in code, README and PR:** commons hedge rows (the
+  shelf bush is a shrub, not a hedge), bandstand (the grandstand is a
+  track-side stand), grounds cart; lot type-III barricades (the shelf
+  barrier is a racing Armco in a white/red family, not the site's orange)
+  and tripod work lights — KayKit City Builder Bits (the hydrant's source)
+  enumerated 2026-12-19: bench, boxes, bush, cars, dumpster, hydrant, roads,
+  streetlights, traffic lights, trash, watertower — none of them. A pull for
+  the lot's gaps is a later slice's job, license-checked at the source.
+- **README.** Both parks' HONEST GAPS bullets closed (the "kit is code-drawn
+  until the shelf's library pass" era is over); new `#8930` section with the
+  swap table, the gaps and the proof.
+- **Evidence.** grindcheck ALL GREEN — the kit laws stand (commons 31
+  anchors, lot 22, 0 bad); draw-only, no pin moved, RUN_V 12. eslint clean on
+  the touched files; the three scoped lint gates 0 errors; build green.
+  Recorder `lot` A/B sheets recorded both sides: the gravel cone wears shelf
+  rubble, the horizon trees wear shelf canopies; the barricades and work
+  lights are byte-identical both sides, as promised.
+
+## Session mechanics (for the next fire)
+
+- Worktree `/Users/jon/Dev/forge-worktrees/retrogames-forge-gc-parks-kit`
+  re-detached at origin/main after the merge (mergeclean: remote branch
+  deleted, local branch deleted); dev server port 5181 stopped via
+  `scripts/devstop.sh` at wrap; nothing squats it.
+- This STATE wrap ships as its own docs PR per the #8878/#8895/#8914
+  precedent (a game merged this session); the main checkout re-detaches at
+  origin/main after it.
 
 ## Open questions
 
-- [#8624](https://github.com/jalfern/retrogames/issues/8624) — lane e's
-  COMET DRIFT HD crest law. AWAITING; the question lives on the issue.
+None filed by lane c this session (#605 — questions live in issues).
 
 ## Depth
 
-`DEPTH: lane=e work=#8935 peak=143118 compactions=0` — visual-gate session.
+`node scripts/depth.mjs --record --lane c --issue 8930` at wrap.
+
+## Board state at wrap
+
+- #8930 closed with the `shipped` label (the merge auto-closed it; the label
+  went on after).
+- No second claim held; no scout owed (the skip is recorded above).
+- Next fire runs the ladder fresh from step 1. The second GRIND CITY polish
+  pass stays #8351's; the commons kit growth rides the next baseline
+  re-record (the slice meta fenced this one to `run: lot`).
