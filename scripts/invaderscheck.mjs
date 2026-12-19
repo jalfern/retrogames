@@ -22,10 +22,10 @@ import { seedRng } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { parseGaps } from './lib/idle.mjs'
 import {
-    GW, PLAYER_Y, PLAYER_W, ROW_SCORE, RESPAWN_TICKS, UFO_Y,
+    GW, GH, PLAYER_Y, PLAYER_W, ROW_SCORE, RESPAWN_TICKS, UFO_Y,
     BUNKER_W, BUNKER_ROWS, bunkerBricks, ufoBounty, COLS, waveRows, marchSpeed,
     makeWorld, step, loseLife, hash, done, activeCount, waveSpeed, watchRoute,
-    INVADER_W, MARCH_STEP,
+    INVADER_W, MARCH_STEP, fortBlocks,
 } from '../src/games/SpaceInvaders/sim.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -330,7 +330,7 @@ const INVADER_BOTTOM_PROBE = 20 // sits above the landing check until one edge-d
     ok(deaths === 0, `the route never banks a life across 20 seeded flights (${deaths})`)
     ok(slowest <= 1560, `slowest clean clear tick ${slowest} <= 1560 (#3573: whole-step release delays each target's arrival by <1 step — the law's average speed is exact, only phase quantizes; #3540: time-aware crossing + hold cut 1506 -> 1443, stepped march lands ~+90; deleting the crossing runs 1732, the HOLD fallback 1651, the b20 fold 2007)`)
     ok(slowestGap <= 190, `no seed stalls longer than 190 ticks between kills (slowest ${slowestGap}; #5268 arch recount: the bottom-centre arch shifts which brick eats the route's shots, worst 181 on seed 1924, was <=155 under the crown-slot fort; #3573 step phase adds <1 step of arrival lag; #3540 cut 197 -> 128; b18's fort stall ran 511)`)
-    ok(bricksAtClear >= 5500, `the route wastes few bricks on shots that cannot reach (forts still stand ${bricksAtClear}/6240 at clear — #5268 arch recount: honest chewing is ~670/6240 across 20 seeds, was ~1060/6560 under the crown-slot fort)`)
+    ok(bricksAtClear >= 5400, `the route wastes few bricks on shots that cannot reach (forts still stand ${bricksAtClear}/6240 at clear — #9021 annihilation recount: a shot-cancel delays the route's kill (the shot dies with the bomb), so the fleet marches that much longer and stomps that much more brick; honest chewing is ~800/6240 across 20 seeds, was ~740 with no cancels; measured 5440 standing, pin 5400 — #5268 arch recount: honest chewing is ~670/6240, was ~1060/6560 under the crown-slot fort)`)
     ok(/watchRoute\(world\)/.test(jsx) && !/attractInput/.test(jsx),
         'index.jsx runs watchRoute from sim.js — attract and seat share one brain')
     ok((jsx.match(/watchRoute\(world\)/g) || []).length >= 2, 'attract AND the Y seat call the same brain')
@@ -508,6 +508,51 @@ const INVADER_BOTTOM_PROBE = 20 // sits above the landing check until one edge-d
         '#5262: the plain 1x4 bomb tick is gone (a bomb must never read as a player shot)')
 }
 
+// ---------- 16. #9021 mutual annihilation: a shot that meets a bomb dies with it ----------
+{
+    // The cabinet's defensive skill: shoot the bomb out of the air. Witness
+    // shape: march a seeded world to a bomb hanging in open sky BELOW the
+    // formation in a fort-free column, stand under it, fire; the shot and the
+    // bomb must die on the SAME tick and the player must never eat that bomb.
+    // Deleting the cancel block (the mutant) flies the shot on past the bomb
+    // and lets the bomb land — RED.
+    let cancelled = 0, trials = 0, eaten = 0
+    for (let seed = 5; seed <= 60 && cancelled < 6; seed++) {
+        const rand = seedRng(seed * 101 + 3)
+        let s = makeWorld(rand)
+        let bomb = null
+        let guard = 0
+        while (guard++ < 2500 && s.phase === 'play') {
+            step(s, {}, rand)
+            bomb = s.enemyBullets.find((b) => b.y > 100 && b.y < 160 && !fortBlocks(s, b.x))
+            if (bomb) break
+        }
+        if (!bomb || s.phase !== 'play') continue
+        trials++
+        s.playerX = Math.max(4, Math.min(GW - PLAYER_W - 4, bomb.x - PLAYER_W / 2))
+        const lives0 = s.lives
+        let died = false
+        for (let t = 0; t < 60 && s.phase === 'play' && !died; t++) {
+            const hadShot = !!s.playerBullet
+            step(s, { left: false, right: false, fire: t === 0 }, rand)
+            const shotGone = hadShot && !s.playerBullet
+            const bombGone = bomb.y >= GH // the consumed marker; the filter drops it next tick
+            if (shotGone) {
+                died = true
+                if (bombGone) cancelled++
+            }
+        }
+        if (s.lives < lives0) eaten++
+    }
+    ok(trials >= 6, `the witness found open-sky bombs in fort-free columns to shoot at (${trials} trials)`)
+    ok(cancelled === trials, `every shot that met a bomb died WITH it (#9021 mutual annihilation: ${cancelled}/${trials})`)
+    ok(eaten === 0, `the defended column never eats the bomb it shot out of the air (${eaten})`)
+    ok(/Math\.abs\(b\.x - eb\.x\) <= 1 && b\.y <= eb\.y \+ BULLET_H && pb0 \+ BULLET_H >= eb0\[k\]/.test(simSrc),
+        '#9021: the cancel is SWEPT on pb0/eb0 — the 8+2.5 px/t closing speed tunnels a per-tick point check on ~1 approach in 4')
+    ok(/if \(b\.y >= GH \+ 50\) continue/.test(simSrc),
+        '#9021: a spent bomb (fort hit or cancel marker) is skipped by the fort loop — the GH+99 marker never re-sweeps a fort')
+}
+
 // prove-it-can-fail: planted bugs the witness MUST die on
 if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     const S = 'src/games/SpaceInvaders/sim.js'
@@ -585,6 +630,13 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['src/games/SpaceInvaders/README.md', 'the drop BLOCKED marker is stripped (#3582 phantom gap returns)',
             '**BLOCKED**: the cabinet\'s drop',
             'The cabinet\'s drop'],
+        [S, 'shots phase through bombs again (#9021 mutual annihilation deleted)',
+            'if (Math.abs(b.x - eb.x) <= 1 && b.y <= eb.y + BULLET_H && pb0 + BULLET_H >= eb0[k]) {',
+            'if (false && Math.abs(b.x - eb.x) <= 1 && b.y <= eb.y + BULLET_H && pb0 + BULLET_H >= eb0[k]) {'],
+        // NOTE: no mutant for the GH+50 spent-bomb guard — a cancel over a fort
+        // column requires a fully chewed column (the shot dies at any standing
+        // brick first), so the re-scan the guard blocks is a no-op anyway; a
+        // mutant that cannot die is a harness lie. The guard stays as defense.
     ]
     for (const [F, what, from, to] of MUTANTS) {
         const orig = readFileSync(F, 'utf8')

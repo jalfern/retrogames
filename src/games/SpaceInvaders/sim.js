@@ -444,8 +444,32 @@ export const step = (s, input, rand) => {
         if (consumed) s.playerBullet = null
     }
 
+    // #9021 — the cabinet's mutual annihilation: a shot that meets a falling
+    // bomb destroys it, and is destroyed with it. This is the original's
+    // defensive skill — shooting the bomb out of the air — and the reason a
+    // bomb crossing your own shot's column dies on contact instead of landing.
+    // SWEPT on purpose: the closing speed is 8 + 2.5 px/tick against 4px boxes,
+    // so a per-tick point check tunnels on ~1 approach in 4 (gap 4..6.5 px at
+    // tick start lands past the window in one tick); pb0/eb0 are the same
+    // swept origins the fort scan uses. Both bullets vanish on the contact
+    // tick — no decor, no sound, no entropy (the seed stream is untouched).
+    if (s.playerBullet) {
+        const b = s.playerBullet
+        for (let k = 0; k < s.enemyBullets.length; k++) {
+            const eb = s.enemyBullets[k]
+            if (Math.abs(b.x - eb.x) <= 1 && b.y <= eb.y + BULLET_H && pb0 + BULLET_H >= eb0[k]) {
+                eb.y = GH + 99 // the consumed marker the fort hit already uses
+                s.playerBullet = null
+                break
+            }
+        }
+    }
+
     for (let k = 0; k < s.enemyBullets.length; k++) {
         const b = s.enemyBullets[k]
+        // #9021 — a bomb already consumed this tick (fort hit, or shot-cancelled
+        // above) is spent: its GH+99 marker must not sweep the forts again
+        if (b.y >= GH + 50) continue
         // the forts shield the player: a falling shot eats one brick and is lost
         if (shotVsBunkers(s, Math.floor(b.x), eb0[k], b.y + BULLET_H, true)) {
             b.y = GH + 99 // consumed by the fort
