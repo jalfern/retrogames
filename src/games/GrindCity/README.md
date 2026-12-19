@@ -105,7 +105,7 @@ a real verdict, and attract skates alone (no ghost, no stale card).
 | key / pad | action |
 |---|---|
 | ← → | steer |
-| ↓ | crouch / pump (speed down slopes) |
+| ↓ | crouch / pump (speed down slopes) · **press mid-grind** = TRANSFER onto the next rail in reach — the combo carries, a miss bails (#8842) |
 | A (`Space`) | ollie · **hold in the air** = grab (MONGOL, MEND, STALEFISH…) · **press on landing** = manual · **↓+A at a coping lip** = STALL (#3289) · **A on a steep wall (≥0.7)** = WALL PLANT — the climb converts into pop (#3941) |
 | B (`Shift`) | kickflip on the ground · flat spin in the air · **hold on a rail** = rail grab (FEEBLE/CROOKED, #3289) |
 | steer + A | land the completed 180 rolling = **SWITCH** (+25% per trick until the next rolling 180, #3941) |
@@ -116,8 +116,11 @@ a real verdict, and attract skates alone (no ghost, no stale card).
 Touch pad (phones): **A = OLLIE** (Space), **B = PUMP** (Shift) — verb labels from the registry `pad:` block (`src/config/games.js`), not letters.
 
 Rails auto-latch when airborne nearby (nose or tail, travel-aware). Grinds
-break off the end with a pop. Combo multiplier = distinct tricks + 1 (cap ×10);
-bailing forfeits the unbanked chain — the same rule as the real games.
+break off the end with a pop. **Press ↓ mid-grind to TRANSFER** onto a second
+rail inside the reach (#8842) — the combo carries across the link (rail-to-rail
+with no air, so it is not a RAIL LINE), the Transfer word banks at the landing,
+and a press that misses the window bails. Combo multiplier = distinct tricks + 1
+(cap ×10); bailing forfeits the unbanked chain — the same rule as the real games.
 
 ## The park (all in `park.js`)
 
@@ -15437,3 +15440,47 @@ clock keeps descending (35 — the ladder runs 65/60/55/50/45/40/35).
   delta, logic verified; CI re-runs the file as committed). eslint clean.
   STILL OPEN for the next session: browser screenshots (desktop + phone —
   the sameness test's visual record), the full README polish, then the PR.
+
+## THE TRANSFER (#8842 — the tricks-and-combos axis: rail-to-rail without dropping the line, lane c)
+
+A grind that ends where it began is a dead end; the classics let you *move*
+between steels mid-line. **THE TRANSFER** steps the grind from one rail onto a
+second rail inside the reach — the combo carries across the link, the Transfer
+word banks at the landing, and a press that MISSES the window bails. The verb
+is the auto-latch's own ↓ press, one button and no new controller: *press ↓
+mid-grind* to re-latch onto the next steel.
+
+- **THE INPUT.** The ↓ press EDGE during a live grind — the same latch input
+  `tryLatch` reads (held-↓ never re-triggers; a tap is the ask). No frozen
+  stream or bot line presses ↓ during a grind, so the attract line, the graded
+  win line and every replay wire are provably unchanged (the autopilot never
+  presses ↓, and `grindcheck`'s honesty counter pins it).
+- **THE WINDOW.** `TRANSFER_REACH = 2.5` m horizontal, measured via
+  `railClosest` from the rider's body to the candidate rail. Only rails the
+  sim already authors sit inside it: the six natural chains (ledge→link→rim,
+  roof2→bank-spur→bowl-rim, deck-lip→deck-edge→deck-bar) all land start-to-start
+  (B.t=0, travel=+1) inside 2.5 m; the diagonal neighbours (plaza→stair etc.)
+  sit ≥3.9 m out and stay out. `findTransfer` clamps the landing `t` to
+  `[0.02, 0.98]` by travel sign so a transfer never lands on a rail's cap.
+- **THE COMBO CARRIES.** A transfer is rail→rail with NO air, so it is not a
+  RAIL LINE link: `chain`, `chainPts`, `chainClean`, `lastRail`, `railLineN`,
+  `dare` and `stats.grinds` are all untouched, no grind cooldown fires, and the
+  grind branch returns before the bank clock so no bank can fire mid-transfer.
+  The Transfer word banks at `land()`'s completion margins like every commit
+  (`TRICK_PTS.Transfer = 90`, the top rail-grind price). The re-latch seeds its
+  own grind drift (`(rnd(s) − 0.5) × 0.5 × steelWobble`) — slice 146's seed
+  count re-anchors ×1→×2, and slice 149's tell-zero discipline re-anchors
+  SEVEN→EIGHT sites (the fresh steel starts its meter silent).
+- **THE MISS BAILES.** A ↓ that MISSES the window is a committed miss
+  (#3233 read = commit): the rider tumbles and the unbanked chain is forfeited
+  — the risk is the twin of the reward. The isolated `bar` rail (>3.7 m from
+  any neighbour) is the miss-bail proof steel.
+- **THE PROOF.** grindcheck grows five `#8842` laws — the re-latch + combo
+  carry + word pay + ↓-edge, the miss-bail on the isolated bar, the
+  deliberate-ask control (no ↓ = inert), the exported `TRANSFER_REACH` window,
+  and THE TRANSFER STREAM (ledge→link→rim, two transfers on the ↓ press at each
+  window, combo alive across both links, no tumble). Prove-red: the
+  `transferdrop` mutant drops the combo at the step and the carry law reddens
+  (`mutate transferdrop: caught`). The auto-latch stays forgiving — `tryLatch`
+  never transfers. `RUN_V` stays 12 (`dPrev` is invisible to `stateOf`/
+  `hashState`); both bot lines stay byte-identical.

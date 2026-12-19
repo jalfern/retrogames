@@ -239,6 +239,11 @@ export const TRICK_PTS = {
     Grab: 60, Spin: 40, Flip: 80, Boardslide: 100, '50-50': 90,
     Manual: 30, Gap: 500, Manual180: 120,
     Feeble: 70, Crooked: 70, Stall: 40,
+    // #8842 — THE TRANSFER: the rail-to-rail link pays as its own word — the
+    // combo's continuation, priced at a top rail grind. A deliberate ask (the ↓
+    // press at the bite), never an auto-catch; it banks at land()'s own
+    // completion margins like every other commit (#3233 read = commit).
+    Transfer: 90,
     'Big Air': 150, 'Mega Air': 150,
     Revert: 100,
     // #3941 slice 35: base money; the climb (speed·slope) rides on top at pay time.
@@ -387,6 +392,13 @@ export const railJuice = (speed) => Math.max(0, Math.min(1, speed / RAIL_FAST))
 // paces the shortest pop (~0.4 s), so 1.5 s is reach, not slack.
 export const RAIL_LINE_PTS = 250
 export const RAIL_LINE_WINDOW = 1.5
+// #8842 — THE TRANSFER WINDOW: how close the next steel must sit (horizontal
+// metres, railClosest) for a live grind's ↓ press to re-latch onto it. The
+// park's authored chains (ledge→link→rim, roof2→bank-spur→bowl-rim, the deck
+// trio) each start 0.4–2.5 m past the rail they leave, so 2.5 covers every
+// link and still excludes the diagonal neighbours (≥3.9 m). Reach, not slack:
+// the transfer is a deliberate ask and a miss bails (#3233 read = commit).
+export const TRANSFER_REACH = 2.5
 // #8220 — THE MANUAL CARRIES THE LINE (Jon's #8248-C answer: "give the sixth
 // skater a different ability, one that visibly works in the park as it is
 // today (for example carrying speed through a manual)"). The railWindow reach
@@ -879,6 +891,9 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         camShake: 0,
         stats: { tricks: 0, bestChain: 0, grinds: 0 },
         aPrev: false, bPrev: false,
+        // #8842 — the ↓ edge field: THE TRANSFER's press detector, the same
+        // plumbing as aPrev/bPrev (private root state — never on stateOf).
+        dPrev: false,
         // #3941 slice 141 — the compress clock (see COMPRESS_HOLD): held-time of
         // ↓, counted at the one site in step(), spent by tryLatch at the bite.
         cAge: 0,
@@ -1548,6 +1563,47 @@ function tryLatch(s, down) {
     }
 }
 
+// #8842 — THE TRANSFER's target search. The rider is on a LIVE grind (rail A);
+// find the steel to re-latch onto: the rail B (≠ A) whose closest point sits
+// inside the transfer window, AHEAD of the rider in the direction of travel.
+// Returns the re-latch spec { ri, t, travel, side } or null — null is the miss
+// that bails (#3233 read = commit). Pure: reads the rail geometry and the
+// grind's own state, seeds nothing and writes nothing (the grind branch spends
+// the spec). The landing rides the closest point, nudged just inside the tip in
+// the travel direction so a board never re-latches ON an end and pops at once —
+// the park's authored chains are start-to-start (B.t = 0), so that nudge is the
+// whole difference between a link and a tip-out.
+function findTransfer(s) {
+    const g = s.grind
+    const rA = RAILS[g.ri]
+    const LA = railLen(rA)
+    // the rider's velocity direction: along the current rail, in the travel sign
+    const vx = (rA.bx - rA.ax) / LA * g.travel
+    const vz = (rA.bz - rA.az) / LA * g.travel
+    let best = null
+    for (let ri = 0; ri < RAILS.length; ri++) {
+        if (ri === g.ri) continue                              // never the rail you're on
+        const c = railClosest(RAILS[ri], s.x, s.z)
+        if (c.d > TRANSFER_REACH) continue                      // out of the window
+        const p = railAt(RAILS[ri], c.t)
+        if ((p.x - s.x) * vx + (p.z - s.z) * vz <= 0) continue  // ahead only — never behind
+        if (!best || c.d < best.d) best = { ri, t: c.t, d: c.d }
+    }
+    if (!best) return null
+    const rB = RAILS[best.ri]
+    const LB = railLen(rB)
+    // travel on B: the rider's velocity projected onto B's own direction
+    const along = vx * (rB.bx - rB.ax) / LB + vz * (rB.bz - rB.az) / LB
+    const travel = Math.sign(along) || 1
+    // land just inside the tip in the travel direction (never re-latch ON an end)
+    const t = travel > 0 ? Math.max(best.t, 0.02) : Math.min(best.t, 0.98)
+    // side: a collinear re-latch reads the on-line default (+1) — the exact
+    // share tryLatch's own on-the-line latch reads. The park's transfer chains
+    // are collinear (the rider never reaches the next steel from the side), so
+    // the slice-91 sign law has no lateral offset to sign at a transfer.
+    return { ri: best.ri, t, travel }
+}
+
 /** One 60 Hz tick. input = {left,right,up,down,a,b} booleans. */
 export function step(s, input, dt = 1 / 60) {
     s.tick++
@@ -1576,7 +1632,7 @@ export function step(s, input, dt = 1 / 60) {
     // field rides JSON save/restore like aPrev/bPrev already do.
     s.cAge = input.down ? (s.cAge || 0) + dt : 0
 
-    if (s.phase === 'menu' || s.phase === 'over') { s.aPrev = a; s.bPrev = b; return s }
+    if (s.phase === 'menu' || s.phase === 'over') { s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down; return s }
 
     if (s.mode === 'run') {
         s.timeLeft -= dt
@@ -1596,7 +1652,7 @@ export function step(s, input, dt = 1 / 60) {
             s.y = h; s.speed = 1.6; s.vy = 0; s.grind = null; s.stall = null; s.manual = null
             s.tell = 0   // #3941 slice 149 — standing back up clears the warning: the crash already committed its number; the next one must start silent
         }
-        s.aPrev = a; s.bPrev = b
+        s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down
         return s
     }
 
@@ -1624,7 +1680,7 @@ export function step(s, input, dt = 1 / 60) {
         if (s.tell > s.darePeak) s.darePeak = s.tell   // #3941 slice 150 — the stall rides the same dare as the rail: a frozen board on expensive steel is a dared board too
         if (s.tell >= TELL_WARN) s.dareSizzle += dt   // #3941 slice 151 — the freeze simmers too: a board parked in the loud band is daring, and the dwell feeds the SAME one accumulator as the rail below
         if (s.tell >= TELL_WARN) s.dareStallDwell += dt   // #3941 slice 153 — the stall's own kitchen counter: names the dominant feed at the cash (the purse above still cooks BOTH — one accumulator, two stoves)
-        if (Math.abs(st.bal) > STALL_BAIL) { bail(s, 'BAILED — slipped out the stall'); s.aPrev = a; s.bPrev = b; return s }
+        if (Math.abs(st.bal) > STALL_BAIL) { bail(s, 'BAILED — slipped out the stall'); s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down; return s }
         if (aEdge || st.t > STALL_MAX_T) {
             if (st.t >= STALL_COMMIT_T) {
                 s.stallCnt++   // STALL & GO counts committed pops (#3941 slice 7)
@@ -1640,7 +1696,7 @@ export function step(s, input, dt = 1 / 60) {
             s.chainClean = 0
             ev(s, 'ollie')
         }
-        s.aPrev = a; s.bPrev = b
+        s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down
         return s
     }
 
@@ -1675,7 +1731,46 @@ export function step(s, input, dt = 1 / 60) {
         if (s.tell > s.darePeak) s.darePeak = s.tell   // #3941 slice 150 — the ride carries its hottest meter: the dare you RAN is the dare that pays
         if (s.tell >= TELL_WARN) s.dareSizzle += dt   // #3941 slice 151 — the dwell simmers: every tick the tell stands loud, the dare cooks one step hotter (gated — quiet steel adds nothing)
         if (s.tell >= TELL_WARN) s.dareRailDwell += dt   // #3941 slice 153 — the rail's own kitchen counter: same naming rule, same shared purse (the price reads the ONE accumulator, never these)
-        if (Math.abs(s.grind.bal) > 1) { bail(s, 'BAILED — washed out the grind'); s.aPrev = a; s.bPrev = b; return s }
+        if (Math.abs(s.grind.bal) > 1) { bail(s, 'BAILED — washed out the grind'); s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down; return s }
+        // ── THE TRANSFER (#8842): rail to rail, the combo alive ──────────────
+        // ↓ is the transfer verb on a live grind — the same latch input the
+        // auto-latch reads, one verb and no new button. The PRESS (edge) asks for
+        // the next steel: a second rail inside the transfer window re-latches the
+        // grind onto it — a deliberate ask, never an auto-catch (the auto-latch
+        // stays forgiving). The combo carries: chain, chainPts, chainClean,
+        // lastRail, railLine and the dare all untouched — a transfer is rail→rail
+        // with NO air, so it is not a RAIL LINE link (that law pays steel-left →
+        // steel-caught with air between, stamped at the exit). The Transfer word
+        // banks at land()'s own completion margins like every commit. A ↓ that
+        // MISSES the window bails: the risk is the reward's twin (#3233).
+        if (input.down && !s.dPrev) {
+            const tr = findTransfer(s)
+            if (tr) {
+                commitGrindGrab(s)   // a held grab ends with the steel it grabbed
+                const rB = RAILS[tr.ri]
+                s.grind = {
+                    ri: tr.ri, t: tr.t, travel: tr.travel,
+                    vt: Math.max(1.6, s.grind.vt),   // the speed carries across the link
+                    bal: 0, drift: (rnd(s) - 0.5) * 0.5 * steelWobble(rB),   // a fresh meter; the new steel seeds the fight
+                    name: '50-50',   // a collinear re-latch reads as the ride it is
+                    trickle: 0,
+                    side: 1,   // the on-line default — a collinear re-latch (findTransfer)
+                }
+                const pB = railAt(rB, s.grind.t)
+                s.x = pB.x; s.z = pB.z; s.y = pB.y + 0.02
+                s.speed = s.grind.vt
+                s.heading = Math.atan2((rB.bz - rB.az) * tr.travel, (rB.bx - rB.ax) * tr.travel)
+                s.tell = 0   // the fresh steel starts its meter silent (#3289's discipline)
+                const paid = addTrick(s, 'Transfer', TRICK_PTS.Transfer)
+                say(s, `TRANSFER +${paid}`)
+                ev(s, 'transfer')
+                s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down
+                return s
+            }
+            bail(s, 'BAILED — reached for empty air')
+            s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down
+            return s
+        }
         const p = railAt(r, s.grind.t)
         s.x = p.x; s.z = p.z; s.y = p.y + 0.02
         s.speed = s.grind.vt
@@ -1703,7 +1798,7 @@ export function step(s, input, dt = 1 / 60) {
             s.airTrick = null
             ev(s, 'grind:end')
         }
-        s.aPrev = a; s.bPrev = b
+        s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down
         return s
     }
 
@@ -1800,7 +1895,7 @@ export function step(s, input, dt = 1 / 60) {
         collectPretty(s)   // gems and the secret spot read in the air too
         tryLatch(s, input.down)   // #3941 slice 140 — the latch reads the held ↓ for the stomp (input is the step's own pad)
         if (!s.grind && s.y <= groundHeightAt(s.x, s.z)) { s.airVXZ = s.speed; land(s) }
-        s.aPrev = a; s.bPrev = b
+        s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down
         return s
     }
 
@@ -1823,7 +1918,7 @@ export function step(s, input, dt = 1 / 60) {
             s.chainClean = 0
             say(s, 'STALL')
             ev(s, 'stall')
-            s.aPrev = a; s.bPrev = b
+            s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down
             return s
         }
     }
@@ -2102,7 +2197,7 @@ export function step(s, input, dt = 1 / 60) {
     // wherever the progress landed this tick (latency law, grindcheck-pinned).
     chalCheck(s)
 
-    s.aPrev = a; s.bPrev = b
+    s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down
     return s
 }
 
