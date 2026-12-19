@@ -29456,6 +29456,104 @@ const WORDS62 = {
         share9105 < 0.05, `voidShare=${share9105.toFixed(3)} (${void9105}/${DIRS9105.length}) R=${R9105}`)
 }
 
+// #9140 — THE FIT-OUT LAW: the terminal's dressing is distributed along the
+// played line and the canopy's underside wears its structure. The scout's
+// frame (the terminal stream's own seat — tick 520, rider (244,10) facing WSW)
+// showed the hall's played surface reading as an empty lot under a dead slab:
+// the edge kit hugging the north, south and east walls, nothing at eye level
+// between the lens and the horizon along the line the rider crosses. The fix
+// names the law in code (TERMINAL_LINE_BAND + TERMINAL_LINE_KIT in ambience.js)
+// and seats the dressing inside the band — planters, benches, post signs and
+// the house's jointed waiting figures — with the canopy wearing luminaire rows,
+// truss bottom flanges and hung departure boards in the shed's own steel.
+// Draw-only: sim.js hears zero bytes. Prove-red: MUT=fitoutoff empties
+// TERMINAL_LINE_ANCHORS — the distributed-dressing count falls to zero and the
+// wire row reddens.
+{
+    const ambRaw9140 = readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+    const artRaw9140 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const simRaw9140 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    // the plant: empty the line kit — the hall's dressing returns to the edges
+    const ambMut9140 = MUT === 'fitoutoff'
+        ? ambRaw9140.replace(/const TERMINAL_LINE_ANCHORS = \[[\s\S]*?\n\]/, 'const TERMINAL_LINE_ANCHORS = []')
+        : ambRaw9140
+    const n9140 = (s, sub) => s.split(sub).length - 1
+    // the wire — the band is named, the line kit is DISTRIBUTED dressing (eye-
+    // level kinds inside the anchors slice), the canopy wears its three
+    // structure moves, and the sim hears none of it
+    const slice9140 = (s) => {
+        const i = s.indexOf('const TERMINAL_LINE_ANCHORS = [')
+        const j = s.indexOf('export const TERMINAL_LINE_KIT')
+        return i >= 0 && j > i ? s.slice(i, j) : ''
+    }
+    const slc9140 = slice9140(ambMut9140)
+    const kinds9140 = ['planter', 'bench', 'sign', 'stand'].reduce((n, k) => n + (slc9140.match(new RegExp(`kind: '${k}'`, 'g')) || []).length, 0)
+    ok('#9140 the fit-out law — the terminal\'s dressing is DISTRIBUTED ALONG THE PLAYED LINE and the canopy wears its structure: TERMINAL_LINE_BAND names the band (x 242..262, z -10..16 — the west approach lane, the mouth exit and the hall\'s transit, clear of every ridden surface by the #8820 law\'s margins), TERMINAL_LINE_KIT seats eye-level dressing inside it (planters, benches, post signs, waiting figures), and the canopy\'s underside carries luminaire rows under the purlin lines, truss bottom flanges and hung departure boards in the shed\'s own steel — draw-only (sim.js hears zero bytes); prove-red: MUT=fitoutoff empties TERMINAL_LINE_ANCHORS and the distributed-dressing count falls to zero',
+        n9140(ambMut9140, 'export const TERMINAL_LINE_BAND = { x0: 242, x1: 262, z0: -10, z1: 16 }') === 1
+        && kinds9140 >= 8
+        && n9140(artRaw9140, 'THE CANOPY LAW') === 1
+        && n9140(artRaw9140, 'const housing = new THREE.Mesh') === 1
+        && n9140(artRaw9140, 'const flange = new THREE.Mesh') === 1
+        && n9140(artRaw9140, 'const frame6 = new THREE.Mesh') === 1
+        && !/TERMINAL_LINE/.test(simRaw9140),
+        `kinds=${kinds9140} band=${n9140(ambMut9140, 'export const TERMINAL_LINE_BAND')} canopy=${n9140(artRaw9140, 'THE CANOPY LAW')} simClean=${!/TERMINAL_LINE/.test(simRaw9140)}`)
+
+    // the runtime row — the shipped scene wears the law: every line anchor
+    // sits inside the band on flat floor and off every ridden surface (the
+    // #8820 kit law's own filter), every anchor carries scene geometry at eye
+    // level (the kit renderer covers every kind it names — a dropped kind
+    // reddens this row), and the canopy wears its luminaire rows and hung
+    // boards above the hall
+    const ctx9140 = new Proxy({}, {
+        get: (t, p) => (p in t ? t[p] : (..._a) => ({ addColorStop() {} })),
+        set: (t, p, v) => { t[p] = v; return true },
+    })
+    const prevDoc9140 = globalThis.document
+    Object.defineProperty(globalThis, 'document', {
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9140 }) },
+        configurable: true, writable: true,
+    })
+    const THREE9140 = await import('three')
+    const AMBC9140 = await import('../src/games/GrindCity/ambience.js')
+    const AA9140 = await import('../src/games/GrindCity/art.js')
+    const scene9140 = new THREE9140.Scene()
+    AA9140.buildPark(scene9140)
+    await AA9140.buildCity(scene9140)
+    scene9140.updateMatrixWorld(true)
+    const meshes9140 = []
+    scene9140.traverse((o) => { if (o.isMesh) meshes9140.push(o.getWorldPosition(new THREE9140.Vector3())) })
+    const bad9140 = AMBC9140.TERMINAL_LINE_KIT.filter((c) => {
+        if (c.x < AMBC9140.TERMINAL_LINE_BAND.x0 || c.x > AMBC9140.TERMINAL_LINE_BAND.x1) return true
+        if (c.z < AMBC9140.TERMINAL_LINE_BAND.z0 || c.z > AMBC9140.TERMINAL_LINE_BAND.z1) return true
+        if (Math.abs(park6Height(c.x, c.z)) > 1e-9) return true
+        if (c.x > RAMP6.x0 - 2 && c.x < MEZZ6.x1 + 2 && c.z > MEZZ6.z0 - 2 && c.z < MEZZ6.z1 + 2) return true
+        for (const r of TERMINAL_RAILS) {
+            if (c.x > Math.min(r.ax, r.bx) - 2 && c.x < Math.max(r.ax, r.bx) + 2
+                && c.z > Math.min(r.az, r.bz) - 2 && c.z < Math.max(r.az, r.bz) + 2) return true
+        }
+        if (c.x > WALL6.x0 - 2 && c.x < WALL6.x1 + 2 && c.z > WALL6.z0 - 2 && c.z < WALL6.z1 + 2) return true
+        if (c.x > KICKER6.x0 - 2 && c.x < KICKER6.x1 + 2 && c.z > KICKER6.z0 - 2 && c.z < KICKER6.z1 + 2) return true
+        const rzT = c.z < MOUND6.z ? MOUND6.rzN : MOUND6.rzS
+        const m2 = ((c.x - MOUND6.x) / (MOUND6.rx * 1.15)) ** 2 + ((c.z - MOUND6.z) / (rzT * 1.15)) ** 2
+        if (m2 < 1) return true
+        for (const d of DESKS6) {
+            if (c.x > d.x - 3 && c.x < d.x + 3 && c.z > d.z - 3 && c.z < d.z + 3) return true
+        }
+        if (c.x > TERMINAL_SEAT.x - 3 && c.x < TERMINAL_SEAT.x + 3 && c.z > TERMINAL_SEAT.z - 3 && c.z < TERMINAL_SEAT.z + 3) return true
+        return false
+    })
+    const dressed9140 = AMBC9140.TERMINAL_LINE_KIT.filter((c) => meshes9140.some((p) =>
+        Math.abs(p.x - c.x) < 1 && Math.abs(p.z - c.z) < 1 && p.y > 0.2 && p.y < 3.4)).length
+    const rows9140 = meshes9140.filter((p) => p.y > 6.4 && p.y < 7.2 && (Math.abs(p.x - 252) < 1 || Math.abs(p.x - 276) < 1)).length
+    const boards9140 = meshes9140.filter((p) => Math.abs(p.y - 5.3) < 0.1 && Math.abs(p.x - 250) < 2.5).length
+    if (prevDoc9140 === undefined) { try { delete globalThis.document } catch { /* keep */ } }
+    else Object.defineProperty(globalThis, 'document', { value: prevDoc9140, configurable: true, writable: true })
+    ok('#9140 the fit-out\'s runtime row — the shipped scene wears the law: every TERMINAL_LINE_KIT anchor sits inside TERMINAL_LINE_BAND on flat floor and off every ridden surface (the #8820 kit law\'s own filter), every anchor carries scene geometry at eye level (the kit renderer covers every kind it names — a dropped kind reddens this row), and the canopy wears its luminaire rows (x 252/276) and hung departure boards above the hall',
+        bad9140.length === 0 && dressed9140 === AMBC9140.TERMINAL_LINE_KIT.length
+        && AMBC9140.TERMINAL_LINE_KIT.length >= 8 && rows9140 >= 4 && boards9140 >= 2,
+        `bad=${bad9140.length} dressed=${dressed9140}/${AMBC9140.TERMINAL_LINE_KIT.length} rows=${rows9140} boards=${boards9140}`)
+}
+
 // Verdict contract (#6203, #7978): these tail lines are the only signal the
 // `--mutate` parent reads — a crash without them is a harness fault, not a survivor.
 // A missed plant anchor (exit 2) is a harness fault too: the child ran pristine.

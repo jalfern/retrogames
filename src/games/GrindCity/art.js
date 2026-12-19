@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, HAZE_BANK } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, HAZE_BANK } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -5396,6 +5396,10 @@ export function buildCity(scene) {
             new THREE.MeshStandardMaterial({ color: 0x7a6248, roughness: 0.9 }),
             new THREE.MeshStandardMaterial({ color: 0x6a6e74, roughness: 0.65, metalness: 0.35 }),
         ]
+        // #9140 — the fit-out's own materials: the house's tree hues for the
+        // planters' green and the signs' dark board
+        const leafMats6 = TREE_HUES.map((h) => new THREE.MeshStandardMaterial({ color: h, roughness: 0.9 }))
+        const signMat6 = new THREE.MeshStandardMaterial({ color: 0x2e343c, roughness: 0.6, metalness: 0.4 })
         // the roof slab — the whole park under one lid, x 239.5..288.5
         const slab = new THREE.Mesh(new THREE.BoxGeometry(49, 0.28, 97), roofMat)
         slab.position.set(264, 7.55, 0)
@@ -5437,8 +5441,90 @@ export function buildCity(scene) {
             pool.position.set(sx, groundHeightAt(sx, sz) + 0.06, sz)
             g.add(pool)
         }
-        // the kit — the station furniture, one group per anchor
-        TERMINAL_KIT.forEach((c) => {
+        // #9140 — THE CANOPY LAW: the underside wears structure, not a dead
+        // slab. The scout's frame showed the top third of the view as flat
+        // dark underside — the trusses run WITH the view and read as slats at
+        // the roof's own edge only. Three moves in the same material language:
+        // a luminaire row hung under each purlin line (the x 252 row passes
+        // over the played lane) with hanger rods, a bottom flange under every
+        // truss so the beams read as steel from below, and two hung departure
+        // boards over the line facing the rider's travel.
+        for (const px of [252, 276]) {
+            const housing = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 76), trussMat)
+            housing.position.set(px, 6.98, 0)
+            const tube = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 75), bulbMat)
+            tube.position.set(px, 6.9, 0)
+            g.add(housing, tube)
+            for (let tz = -42; tz <= 42; tz += 12) {
+                const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.45, 6), poleMat)
+                rod.position.set(px, 7.2, tz)
+                g.add(rod)
+            }
+        }
+        // the trusses' bottom flanges — the I-beam read from below
+        for (let tz = -42; tz <= 42; tz += 12) {
+            const flange = new THREE.Mesh(new THREE.BoxGeometry(48, 0.16, 0.55), trussMat)
+            flange.position.set(264, 6.66, tz)
+            g.add(flange)
+        }
+        // the hung departure boards — over the played lane, their -z face the
+        // one the rider's southbound travel reads
+        for (const bz of [6, -6]) {
+            const frame6 = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.1, 0.16), trussMat)
+            frame6.position.set(250, 5.3, bz)
+            g.add(frame6)
+            for (let bi = 0; bi < 4; bi++) {
+                const bslat = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.12, 0.03), bulbMat)
+                bslat.position.set(250, 5.66 - bi * 0.22, bz - 0.1)
+                g.add(bslat)
+            }
+            for (const rx of [248.4, 251.6]) {
+                const brod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 6), poleMat)
+                brod.position.set(rx, 6.45, bz)
+                g.add(brod)
+            }
+        }
+        // faces with detail, every height: the mezzanine's crisp south edge
+        // wears its fascia and sign slats, the bearing wall's hall face wears
+        // panel seams and a board strip, the columns wear bases, capitals and
+        // a lightbox panel — the reference's own law (structure at every
+        // height), in the shed's own steel
+        const fascia6 = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.42, 0.14), colMat)
+        fascia6.position.set(258, 1.99, -13.93)
+        g.add(fascia6)
+        for (let fi = 0; fi < 4; fi++) {
+            const fslat = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.22, 0.03), bulbMat)
+            fslat.position.set(252 + fi * 3, 1.99, -13.85)
+            g.add(fslat)
+        }
+        for (let wz = -20; wz <= 20; wz += 8) {
+            const seam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.6, 0.12), poleMat)
+            seam.position.set(265.92, 1.5, wz)
+            g.add(seam)
+        }
+        const wallBoard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.6, 20), signMat6)
+        wallBoard.position.set(265.9, 2.3, 0)
+        g.add(wallBoard)
+        for (let wi = 0; wi < 4; wi++) {
+            const wslat = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 3.2), bulbMat)
+            wslat.position.set(265.8, 2.3, -9 + wi * 6)
+            g.add(wslat)
+        }
+        for (const cx of [241.5, 252, 264, 276, 287.5]) {
+            for (const cz of [-46.5, 46.5]) {
+                const base6 = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.45, 8), colMat)
+                base6.position.set(cx, 0.22, cz)
+                const cap6 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.3, 8), colMat)
+                cap6.position.set(cx, 6.9, cz)
+                const lbox = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.3, 0.05), panelMat)
+                lbox.position.set(cx, 2.3, cz + (cz < 0 ? 0.21 : -0.21))
+                g.add(base6, cap6, lbox)
+            }
+        }
+        // the kit — the station furniture, one group per anchor; #9140's
+        // fit-out law rides the same renderer: the line dressing (planters,
+        // benches, post signs, waiting figures) is kit of this district
+        for (const c of [...TERMINAL_KIT, ...TERMINAL_LINE_KIT]) {
             const grp = new THREE.Group()
             grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
             grp.rotation.y = c.ry
@@ -5463,6 +5549,44 @@ export function buildCity(scene) {
                 f1.position.set(-0.7, 0.22, 0)
                 const f2 = f1.clone(); f2.position.x = 0.7
                 grp.add(seat, f1, f2)
+            } else if (c.kind === 'planter') {
+                // #9140 — the planter: the hall's green at eye level, a
+                // concrete trough with the house's tree hues in it
+                const trough = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 1.1), colMat)
+                trough.position.y = 0.25
+                grp.add(trough)
+                for (let li = 0; li < 3; li++) {
+                    const blob = new THREE.Mesh(new THREE.SphereGeometry(0.34 + c.items[li].r * 0.06, 8, 6), leafMats6[(c.hue + li) % leafMats6.length])
+                    blob.position.set(c.items[li].dx * 0.3, 0.62 + li * 0.07, c.items[li].dz * 0.3)
+                    blob.scale.y = 0.75
+                    grp.add(blob)
+                }
+            } else if (c.kind === 'sign') {
+                // #9140 — the post sign: the wayfinding the mouth reads, a
+                // dark board on a pole with the hall's warm slats on its face
+                const post6 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.3, 6), poleMat)
+                post6.position.y = 1.15
+                const board6 = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 0.09), signMat6)
+                board6.position.y = 2.42
+                grp.add(post6, board6)
+                for (let si = 0; si < 3; si++) {
+                    // slats on BOTH faces — the board reads from either side of
+                    // the lane, never as a black slab
+                    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.15), bulbMat)
+                    slat.position.set(0, 2.62 - si * 0.2, 0)
+                    grp.add(slat)
+                }
+            } else if (c.kind === 'stand') {
+                // #9140 — the waiting figure: the house's jointed rig (#7800),
+                // baked into a waiting stance — weight on one leg, head turned
+                // down the lane — so the hall wears people, not nobody's statues
+                const fig = buildFigure(c.look)
+                fig.thighL.rotation.x = -0.1
+                fig.kneeL.rotation.x = 0.18
+                fig.torso.rotation.z = 0.045
+                fig.head.rotation.y = 0.35
+                fig.shR.rotation.x = 0.12
+                grp.add(fig.g)
             } else {
                 // the sorting crate: the staged freight, a smaller box riding
                 // the hash's scatter on top
@@ -5477,7 +5601,7 @@ export function buildCity(scene) {
             }
             grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
-        })
+        }
     }
     // ── #8320 — the far ring: a hazier skyline behind the first ─────────────
     // Flat boxes past the first ring, colour lerped into the haze band by
@@ -5627,120 +5751,128 @@ export function buildEdge(scene) {
 // WALKER_LOOKS — deterministic wardrobes, one per circuit. Geometry is built
 // per walker from shared dimensions; the walk cycle (stepLife) swings the
 // joints off the gait phase ambience.js owns.
+// #8320 — one figure builder for walkers and standers: same proportions,
+// same wardrobe law, same joints; only the poses differ (stepLife).
+// #9140 — exported: THE TERMINAL's waiting figures (TERMINAL_LINE_KIT's
+// 'stand' anchors) ride the same rig, so the hall's people are the plaza's
+// people — not a lower grade of character (#7800 item 2).
+export function buildFigure(look) {
+    const mat = (color, rough = 0.88) => new THREE.MeshStandardMaterial({ color, roughness: rough })
+    const grp = new THREE.Group()
+    grp.scale.set(look.build, look.height, look.build)
+    const skin = mat(look.skin, 0.72)
+    const shirt = mat(look.shirt)
+    const sleeve = look.jacket ? mat(look.jacket) : shirt
+    const pant = mat(look.pants)
+    const shoeM = mat(look.shoe, 0.7)
+    const hairM = mat(look.hair, 0.95)
+    const hatM = mat(look.hatHue, 0.9)
+    const eyeM = mat(0x241a12, 0.6)
+    const HIP = 0.88
+
+    const leg = (side) => {
+        const hipG = new THREE.Group()
+        hipG.position.set(side * 0.095, HIP, 0)
+        const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.42, 0.14), pant)
+        thigh.position.y = -0.21
+        const kneeG = new THREE.Group()
+        kneeG.position.y = -0.42
+        const shin = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.40, 0.12), pant)
+        shin.position.y = -0.20
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.26), shoeM)
+        foot.position.set(0, -0.425, 0.05)
+        kneeG.add(shin, foot)
+        hipG.add(thigh, kneeG)
+        grp.add(hipG)
+        return { hipG, kneeG }
+    }
+    const legL = leg(-1), legR = leg(1)
+
+    const torso = new THREE.Group()
+    torso.position.y = HIP
+    const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.18, 0.20), pant)
+    pelvis.position.y = 0.03
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.22), shirt)
+    chest.position.y = 0.30
+    torso.add(pelvis, chest)
+    if (look.jacket) {
+        // an open jacket: back panel + two front panels, the shirt stripe
+        // between them still reads from every angle the plaza shows
+        const jm = mat(look.jacket)
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.36, 0.035), jm)
+        back.position.set(0, 0.30, -0.125)
+        const fl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, 0.035), jm)
+        fl.position.set(-0.14, 0.30, 0.125)
+        const fr = fl.clone()
+        fr.position.x = 0.14
+        torso.add(back, fl, fr)
+    }
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.09, 8), skin)
+    neck.position.y = 0.52
+    const headG = new THREE.Group()
+    headG.position.y = 0.58
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), skin)
+    head.scale.set(0.92, 1.12, 0.98)
+    head.position.y = 0.10
+    headG.add(head)
+    if (look.hat === 'none') {
+        const hair = new THREE.Mesh(
+            new THREE.SphereGeometry(0.112, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hairM)
+        hair.position.set(0, 0.115, -0.02)
+        headG.add(hair)
+    } else if (look.hat === 'beanie') {
+        const beanie = new THREE.Mesh(
+            new THREE.SphereGeometry(0.118, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hatM)
+        beanie.position.y = 0.12
+        headG.add(beanie)
+    } else {
+        const cap = new THREE.Mesh(
+            new THREE.SphereGeometry(0.115, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hatM)
+        cap.position.y = 0.125
+        const brim = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.018, 0.13), hatM)
+        brim.position.set(0, 0.118, 0.115)
+        headG.add(cap, brim)
+    }
+    for (const sx of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.032, 0.012), eyeM)
+        eye.position.set(sx * 0.042, 0.105, 0.096)
+        headG.add(eye)
+    }
+    torso.add(neck, headG)
+
+    const arm = (side) => {
+        const shG = new THREE.Group()
+        shG.position.set(side * 0.225, 0.44, 0)
+        const upper = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.28, 0.11), sleeve)
+        upper.position.y = -0.14
+        const elG = new THREE.Group()
+        elG.position.y = -0.28
+        const fore = new THREE.Mesh(
+            new THREE.BoxGeometry(0.085, 0.26, 0.095), look.longSleeve ? sleeve : skin)
+        fore.position.y = -0.13
+        const hand = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.07), skin)
+        hand.position.y = -0.29
+        elG.add(fore, hand)
+        shG.add(upper, elG)
+        torso.add(shG)
+        return { shG, elG }
+    }
+    const armL = arm(-1), armR = arm(1)
+    grp.add(torso)
+    grp.traverse(o => { if (o.isMesh) o.castShadow = true })
+    return {
+        g: grp, torso, head: headG,
+        thighL: legL.hipG, thighR: legR.hipG, kneeL: legL.kneeG, kneeR: legR.kneeG,
+        shL: armL.shG, shR: armR.shG, elL: armL.elG, elR: armR.elG,
+    }
+}
 export function buildLife(scene) {
     const life = { walkers: [], commonsWalkers: [], cars: [], standers: [], trams: [], outCars: [], lotCrowd: [] }
     // #8320 — one figure builder for walkers and standers: same proportions,
     // same wardrobe law, same joints; only the poses differ (stepLife).
-    const makeFigure = (look) => {
-        const mat = (color, rough = 0.88) => new THREE.MeshStandardMaterial({ color, roughness: rough })
-        const grp = new THREE.Group()
-        grp.scale.set(look.build, look.height, look.build)
-        const skin = mat(look.skin, 0.72)
-        const shirt = mat(look.shirt)
-        const sleeve = look.jacket ? mat(look.jacket) : shirt
-        const pant = mat(look.pants)
-        const shoeM = mat(look.shoe, 0.7)
-        const hairM = mat(look.hair, 0.95)
-        const hatM = mat(look.hatHue, 0.9)
-        const eyeM = mat(0x241a12, 0.6)
-        const HIP = 0.88
-
-        const leg = (side) => {
-            const hipG = new THREE.Group()
-            hipG.position.set(side * 0.095, HIP, 0)
-            const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.42, 0.14), pant)
-            thigh.position.y = -0.21
-            const kneeG = new THREE.Group()
-            kneeG.position.y = -0.42
-            const shin = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.40, 0.12), pant)
-            shin.position.y = -0.20
-            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.26), shoeM)
-            foot.position.set(0, -0.425, 0.05)
-            kneeG.add(shin, foot)
-            hipG.add(thigh, kneeG)
-            grp.add(hipG)
-            return { hipG, kneeG }
-        }
-        const legL = leg(-1), legR = leg(1)
-
-        const torso = new THREE.Group()
-        torso.position.y = HIP
-        const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.18, 0.20), pant)
-        pelvis.position.y = 0.03
-        const chest = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.22), shirt)
-        chest.position.y = 0.30
-        torso.add(pelvis, chest)
-        if (look.jacket) {
-            // an open jacket: back panel + two front panels, the shirt stripe
-            // between them still reads from every angle the plaza shows
-            const jm = mat(look.jacket)
-            const back = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.36, 0.035), jm)
-            back.position.set(0, 0.30, -0.125)
-            const fl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, 0.035), jm)
-            fl.position.set(-0.14, 0.30, 0.125)
-            const fr = fl.clone()
-            fr.position.x = 0.14
-            torso.add(back, fl, fr)
-        }
-        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.09, 8), skin)
-        neck.position.y = 0.52
-        const headG = new THREE.Group()
-        headG.position.y = 0.58
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), skin)
-        head.scale.set(0.92, 1.12, 0.98)
-        head.position.y = 0.10
-        headG.add(head)
-        if (look.hat === 'none') {
-            const hair = new THREE.Mesh(
-                new THREE.SphereGeometry(0.112, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hairM)
-            hair.position.set(0, 0.115, -0.02)
-            headG.add(hair)
-        } else if (look.hat === 'beanie') {
-            const beanie = new THREE.Mesh(
-                new THREE.SphereGeometry(0.118, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hatM)
-            beanie.position.y = 0.12
-            headG.add(beanie)
-        } else {
-            const cap = new THREE.Mesh(
-                new THREE.SphereGeometry(0.115, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hatM)
-            cap.position.y = 0.125
-            const brim = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.018, 0.13), hatM)
-            brim.position.set(0, 0.118, 0.115)
-            headG.add(cap, brim)
-        }
-        for (const sx of [-1, 1]) {
-            const eye = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.032, 0.012), eyeM)
-            eye.position.set(sx * 0.042, 0.105, 0.096)
-            headG.add(eye)
-        }
-        torso.add(neck, headG)
-
-        const arm = (side) => {
-            const shG = new THREE.Group()
-            shG.position.set(side * 0.225, 0.44, 0)
-            const upper = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.28, 0.11), sleeve)
-            upper.position.y = -0.14
-            const elG = new THREE.Group()
-            elG.position.y = -0.28
-            const fore = new THREE.Mesh(
-                new THREE.BoxGeometry(0.085, 0.26, 0.095), look.longSleeve ? sleeve : skin)
-            fore.position.y = -0.13
-            const hand = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.07), skin)
-            hand.position.y = -0.29
-            elG.add(fore, hand)
-            shG.add(upper, elG)
-            torso.add(shG)
-            return { shG, elG }
-        }
-        const armL = arm(-1), armR = arm(1)
-        grp.add(torso)
-        grp.traverse(o => { if (o.isMesh) o.castShadow = true })
-        return {
-            g: grp, torso, head: headG,
-            thighL: legL.hipG, thighR: legR.hipG, kneeL: legL.kneeG, kneeR: legR.kneeG,
-            shL: armL.shG, shR: armR.shG, elL: armL.elG, elR: armR.elG,
-        }
-    }
+    // #9140 — the builder lives at module scope (exported buildFigure); the
+    // walkers and standers ride it here, posed every frame by stepLife.
+    const makeFigure = buildFigure
     const pedSwaps = []
     const standerSwaps = []
     WALKERS.forEach((w, wi) => {
