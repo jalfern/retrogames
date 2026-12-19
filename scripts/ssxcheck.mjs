@@ -2130,5 +2130,27 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     }
 }
 
+// #8922 (scout, lane e 2026-12-19): the play HUD's chrome reads in one theme
+// and vanishes in the other. The right-column chips carried NO text colour —
+// they inherited the page default (black) over bg-black/45 glass, which only
+// read because /45 composited to a mid-grey over day snow; over night snow the
+// same glass composites to near-black (pinned crop mean luma 13.9) and
+// speed/place/clock disappeared. The trick-meter caption was the mirror image:
+// light text on bare snow, ~2:1 over day snow. The house chrome language is
+// /60 glass + light text (select cards, result sheets). These gates read the
+// markup, so either failure mode — an inherited dark text colour, or glass too
+// thin to carry light text over either snow — goes red.
+{
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/SSX/index.jsx'), 'utf8')
+    const chipLines = src.split('\n').filter(
+        (l) => /data-hud="(score|heat|rank|clock|speed)"/.test(l) && /bg-black\//.test(l))
+    ok('#8922 every play-HUD chip carries /60-or-darker glass (thin glass cannot carry light text over day snow OR night snow)',
+        chipLines.length >= 7 && chipLines.every((l) => /bg-black\/[6-9][0-9](?![0-9])/.test(l)))
+    ok('#8922 every play-HUD chip sets its own light text colour — none inherits the page default (black text vanishes at night)',
+        chipLines.every((l) => /text-(cyan|yellow|orange|fuchsia)-(50|100|200|300)/.test(l)))
+    ok('#8922 the trick-meter caption rides glass with light text (it was light-on-bare-snow)',
+        /inline-block bg-black\/[6-9][0-9](?![0-9])[^"]*text-cyan-100">TRICK METER · FULL ARMS OVER/.test(src))
+}
+
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)
 process.exit(fail ? 1 : 0)
