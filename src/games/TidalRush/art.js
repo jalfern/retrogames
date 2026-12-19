@@ -954,10 +954,17 @@ const spraySprite = () => {
 
 export function makeSpray(n = 700) {
     const pos = new Float32Array(n * 3)
+    // #8775 item 2 — per-particle alpha on the spray pool: a vec4 color
+    // attribute (the wake pool's #3337/#6168 path) born all-1s, so a
+    // camera-less pool renders byte-identical; sprayStep writes the
+    // distance-domain sheet alpha into the alpha channel each tick.
+    const col = new Float32Array(n * 4).fill(1)
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 4))
     const mat = new THREE.PointsMaterial({
         map: spraySprite(), color: 0xf2fbff, size: 0.30, transparent: true, opacity: 0.9,
+        vertexColors: true,
         depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true,
     })
     const pts = new THREE.Points(geo, mat)
@@ -978,7 +985,7 @@ export function makeSpray(n = 700) {
     // arm: the ±1 toggle wakeSpray flips per emit (#3342) — seeded so every
     // hull starts on the same arm and replays place identically.
     return {
-        pts, geo, mat, pos, life, vel, wake, n, ev0,
+        pts, geo, mat, pos, col, life, vel, wake, n, ev0,
         cursor: 0, cursorE: ev0, arm: 1, evictWake: 0, evictMoney: 0,
     }
 }
@@ -1087,6 +1094,22 @@ export function roostSpawn(sp, x, y, z, dirX, dirZ, opts = {}) {
 // camera-less caller are safe), and the census (life > 0 slots) is unchanged
 // for camera-less runs.
 export const SPRAY_NEAR_R = 5
+// #8775 item 2 — SHEET ALPHA: the roost curtain reads loose at chase distance
+// because a 2–6 droplet burst compresses into a few pixels 20+ m out — the
+// #8760 stitch closed the curtain ROOT, but the far fan still scattered into
+// ticks. This is the bullet's own second option: a distance-domain sheet alpha
+// that thickens with compression. Droplets inside SPRAY_SHEET_NEAR render at
+// alpha 1 (the player's own spray fires ~8 m ahead of the chase cam and stays
+// untouched); past SPRAY_SHEET_FAR the per-particle alpha rides
+// SPRAY_SHEET_GAIN, so the additive overlaps of a compressed distant fan
+// accumulate into one coherent sheet instead of loose white ticks. Additive
+// blending makes gain > 1 legal light — the ramp only adds, never stains
+// (#3337 law intact), and a recycled slot restarts clean because death resets
+// its alpha to 1. Camera-less callers (fixtures, census runs) never enter the
+// block: `col` stays all-1s and the pool renders byte-identical.
+export const SPRAY_SHEET_NEAR = 8
+export const SPRAY_SHEET_FAR = 24
+export const SPRAY_SHEET_GAIN = 2.1
 export function sprayStep(sp, dt, cam) {
     for (let i = 0; i < sp.n; i++) {
         if (sp.life[i] <= 0) continue
@@ -1097,14 +1120,24 @@ export function sprayStep(sp, dt, cam) {
             const dz = sp.pos[i * 3 + 2] - cam.z
             const d = Math.sqrt(dx * dx + dy * dy + dz * dz)
             if (d < SPRAY_NEAR_R) sp.life[i] -= dt * 7 * (1 - d / SPRAY_NEAR_R)
+            if (sp.col) {
+                const t = (d - SPRAY_SHEET_NEAR) / (SPRAY_SHEET_FAR - SPRAY_SHEET_NEAR)
+                sp.col[i * 4 + 3] = t <= 0 ? 1 : t >= 1 ? SPRAY_SHEET_GAIN
+                    : 1 + (SPRAY_SHEET_GAIN - 1) * t
+            }
         }
-        if (sp.life[i] <= 0) { sp.pos[i * 3 + 1] = -40; continue }
+        if (sp.life[i] <= 0) {
+            sp.pos[i * 3 + 1] = -40
+            if (sp.col) sp.col[i * 4 + 3] = 1 // recycled slot restarts clean
+            continue
+        }
         sp.vel[i * 3 + 1] -= (sp.wake[i] ? 1.2 : 7.5) * dt
         sp.pos[i * 3] += sp.vel[i * 3] * dt
         sp.pos[i * 3 + 1] += sp.vel[i * 3 + 1] * dt
         sp.pos[i * 3 + 2] += sp.vel[i * 3 + 2] * dt
     }
     sp.geo.attributes.position.needsUpdate = true
+    if (sp.col) sp.geo.attributes.color.needsUpdate = true
 }
 
 // #3368 — storm spray headroom. Same law the crest lines use (#3349): under
