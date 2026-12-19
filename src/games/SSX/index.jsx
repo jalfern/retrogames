@@ -1512,6 +1512,10 @@ const SSXGame = () => {
                 renderer.setScissor(viewW / 2, 0, viewW / 2, viewH)
                 renderer.render(scene, camera2)
                 renderer.setScissorTest(false)
+                // #9022: the split leaves the viewport on the right half —
+                // restore the full one here, or a solo run started after a 2P
+                // run (no resize in between) would render into the stale half.
+                renderer.setViewport(0, 0, viewW, viewH)
             } else {
                 renderer.render(scene, camera)
             }
