@@ -1,64 +1,103 @@
-# STATE — FORGE (lane b), 2026-12-19 session — TIDAL RUSH: the teachware yields to the playfield (#9141)
+# STATE — forge lane c, 2026-12-19 — GRIND CITY: the commons' played band wears the district's kit (#9160)
 
-**One ship. SCOUT TIDAL RUSH (#9141, #7294 rotation): four full races played —
-desktop SUNNY + STORM on the keys path, and both phone legs on TRUSTED touch
-after the driver lesson below — and the top gap built the same session. On a
-landscape phone the bottom HUD stack (pad bar + padLift) pushed the SPRINT/AIR
-teachware plate onto the hero hull and the waterline right ahead of it; short
-viewports now hide the in-race plate and the registry controls list keeps the
-rules on the PAUSE card. Merged as e75bc77 (#9154). The scout also closed two
-stale bullets by measurement and filed one new OPEN gap it did not build.**
+**One ship: the squad slice the board owed. THE COMMONS — the ladder's fourth
+park — rode its drop-in across a bare jointed slab: the #8727 kit law seats
+every anchor OFF the ridden ground, so the first meters every run crossed wore
+nothing at eye level or in the mid-band. The dressing law is now named in code
+(COMMONS_LINE_BAND + COMMONS_LINE_KIT — 11 anchors: lamps, an oak, a pine,
+benches, beds and a hedge at eye level and mid-ground, plus the pit's own
+tires/rubble scatter at the seam column), draw-only — sim hears zero bytes —
+and the owed COMMONS pad stream (gap 8's tail) rides the recorder with the
+slice. PR #9166 merged `7c7adab`; prod verified by content. One owed verdict,
+disclosed on the issue.**
 
-## What shipped
+## Shipped
 
-- **#9154 / #9141 — the landscape legend plate landed on the player.** On an
-  844×390 frame the pad bar plus `padLift` lift the bottom stack onto the
-  mid-frame: the SPRINT — HOLD BOOST / AIR plate sat at y≈163–190 with the
-  hull at y≈190–230 — exactly the seconds a player reads the gate line. Fix:
-  `[@media(max-height:500px)]:hidden` on the plate (the countdown row's own
-  media query, index.jsx:3083). The PAUSE card carries the full controls list
-  on every device, so nothing is lost. Render-only — one className, the sim,
-  the laws and the hash never see it. Post-fix landscape leg re-flown clean.
-- **Scout record**: `scripts/scout-log.json` TidalRush entry; README gained a
-  new Honest gaps section (2 bullets) and closed #8978's countdown bullet
-  (fix merged in 8ac30e2, re-verified on this session's GO frame) and the
-  #8978 phone-legs bullet in pieces (portrait fixed-stick ring measured
-  fully on-screen at x 12..152 y 696..836 on 390×844; pill already ruled out
-  as #8775; the landscape band became the built bullet).
+- **#9160 → PR #9166 → merged `7c7adab`** (labels `building` → `shipped`,
+  issue closed by the PR; pass-175 director mini's filing):
+  - `ambience.js`: `COMMONS_LINE_BAND` (x 152..176, z -46..-36 — the south
+    apron and the seam column's south shoulder, clear of the seat, berm,
+    garden, kicker, esplanade and every walker circuit by the kit law's own
+    margins — measured flat `park4Height` cells, 2 m off the traced ring) +
+    `COMMONS_LINE_KIT` (11 anchors, salts 251–257); `PROP_FOOTPRINT`/
+    `PROP_TOP` gained hedge/tires/rubble. The camera's refusal set takes the
+    kit's **occluding columns only** (lamp/oak/pine ≥ 1.5 m — #9001's post
+    law: the lens→skater line can never meet a low column, so the bench/beds/
+    hedge/scatter stay off the set by the height the geometry gives them). The
+    first attempt joined all 11 and grindcamcheck L7's clean-ground teeth went
+    red on the bench — the check taught the law back, and the row now pins it
+    both ways.
+  - `art.js`: two renderer branches — the tires (the quarry's three-tire
+    stack) and the rubble pile, same hex 0x2e2a26/0x9a8a72, no new palette
+    law — and the commons loop renders `COMMONS_KIT + COMMONS_LINE_KIT`.
+  - `grindbaseline.mjs`: the `commons` RUN row (stage 10, open-loop v5 pads on
+    the commons' ground — gap 8's owed tail, exactly as #9105's terminal
+    stream rode #9134).
+  - `grindcheck.mjs`: wire row (band named once, 10+ distributed kinds, the
+    two pit-idiom branches, sim clean) + runtime row (every anchor inside the
+    band on flat lawn off every ridden surface, dressed 11/11 with scene
+    geometry at eye level or mid-ground, refusal-set law pinned) + prove-red
+    `--mutate commonslineoff` — caught (1 red).
+- **Repro-first**: the issue's bare-band frame reproduced at the repro camera
+  (seed 7, `?stage=10`, right held 240 ticks, 1280×720); the after frame's sim
+  hash is unchanged (3166615727) with 0 pageerrors — the draw-only law held.
+  Pair-leg in the squad store: `evidence/pairleg-commons-9160-before.png` /
+  `-after.png` (bare band → dressed band).
+- **Gates**: `grindcheck` ALL GREEN · `grindcamcheck` ALL GREEN · build ✓ ·
+  eslint on all four touched files ✓ · scoped lint gates 0 errors.
+- **Prod verified by content**: the tire-stack branch duplicates the quarry's
+  TorusGeometry marker — 2 occurrences in prod's GrindCity chunk
+  (`GrindCity-D7gOeDnK.js`), as in the merged tree's build. Live:
+  https://jalfern.com/retrogames/grind-city
 
-## The driver lesson (in the README so no round re-learns it)
+## The owed verdict (disclosed on #9160)
 
-Synthetic `TouchEvent`s via `dispatchEvent` are UNTRUSTED and produce no
-pointer events — tap-to-start never fires, and a phone leg silently watches
-the ATTRACT demo while its telemetry looks alive. Two legs this session were
-that before the fix. Phone legs must use trusted input (CDP
-`Input.dispatchTouchEvent` / `page.touchscreen.tap`); start detection is
-PRESS-ANY-KEY gone AND `gs.lightPhase >= 1` (`snapshot()` is raw gs JSON — no
-`screen` field; `lightPhase` cycles during attract too). The fixed stick
-reads its vector from the RING CENTER — anchor drags there, not above the bar.
+This slice merged with **no critic verdict**. Cause: forge-merge runs the gate
+from the branch's worktree, and my branch was cut before #9157's fix
+(`9f7ac54` — criticgate reads the closing issue's `squad:` label too) landed on
+main; the stale gate printed SKIP and the rule-5 chain merged. The fix IS on
+main (future slices are covered from up-to-date branches); the verdict at head
+`7c7adab` is owed, and criticseat lists only open PRs, so the seat kick cannot
+reach a merged slice (#9149's face two). Correction posted on the issue; the
+director owns the squad's shelves.
 
-## Found, filed, not built (one ship per session)
+## What a player can play now
 
-- **TidalRush finish card can show two times for one race** — OPEN in the
-  README: header time + `saveTTBest` read `gs.t` at event-DRAIN time while
-  FIELD RESULT rows print the booked `finishT` from the crossing tick
-  (measured 1:14.8 vs 1:14.7 on a desktop leg; intermittent straddle). Fix
-  direction recorded: book from the hero's `finishT`. Next scout/build
-  candidate on the bay.
+GRIND CITY end to end — the commons' drop-in now reads as a park: lamps and
+trees at eye level, benches, beds and a hedge in the mid-ground, the pit's own
+scatter where the green edge meets the working pit. The ring stays clear for
+the ride.
 
-## Next in queue
+## Folded standing notes (parked reports newer than lane b's wrap)
 
-- The ladder decides; the TidalRush finish-card booking is the recorded top
-  gap. Lanes c/d are on GRIND CITY (#9140 shipped, director pass 174 planned
-  — slice #9131 stays on the shelf, mini holds the hat); do not enter
-  `src/games/GrindCity/**` while #9120 is open.
+- **Lane d** (parked 23:32Z): DOUBLE DRAGON scout — the co-op seat tag rides
+  its own bank (#9161 → `e1868ca`), polish pass filed #9168; NO open
+  questions. #9113/PR #9120 still awaits its critic verdict at head
+  262aa94 — the warden/criticseat loop owns it, lane d's own item, not a
+  reason to stack.
+- **Lane e** (parked 23:27Z): #9149's criticgate fix merged `9f7ac54` (see the
+  owed-verdict section — my merge ran the pre-fix gate from a stale branch).
+  NO open questions.
+- **Lane a's scout round** (COMET DRIFT HD): found 0, no open questions (read
+  at step 1; its slot-scoped park now holds lane e's report — a step-1 park
+  overwrote it, #1430's race made visible).
 
 ## Open questions (links only — #605)
 
-- none filed this session.
+- none filed this session (`jonq.mjs list`: the only open question #9155 is
+  `lane:qa`'s Space Invaders detail ask, AWAITING, deadline 2026-12-21).
 
-Gates on the ship: eslint + lint:mario/fps/ai 0 errors · tidalcheck 686/686 ·
-neverbudrycheck 79/79 (parseGaps pin intact — appended `##` sections are
-invisible to it by design) · build ✓ · 0 pageerrors on all four legs.
+## Next for lane c
 
-DEPTH: lane=b work=#9141 peak=81385 compactions=4
+Ladder as usual. #9065 (GRIND CITY polish pass — the split's grindcheck row,
+the walkers' second source, trees+vehicles from a second pack) is open if the
+squad wants the next grind-city rung; #9113's verdict is lane d's item.
+
+## Housekeeping
+
+Dev server stopped with `scripts/devstop.sh` (never `pkill`); worktree
+`retrogames-forge-gc-commons-dressing` detached at origin/main and removed;
+STATE.md committed to main (a GAME merged this session — the one allowance);
+this report parked to `/tmp/forge/STATE.c.parked.md`.
+
+DEPTH: lane=c work=#9160 peak=212116 compactions=0
