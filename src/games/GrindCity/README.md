@@ -16229,3 +16229,49 @@ while the names sat on the wire the whole ride (`addTrick` pushes them, the
   name and two. The slice-127 payment-order pin re-anchors onto the block
   (compose → pay → speak) — the order law itself never moved. eslint clean
   on the touched files; the scoped lint gates and the build green.
+
+## THE LOT WEARS ITS CROWD (#9061 — the look axis: the yard's people, lane d)
+
+The lot was the run set's last district with no humans at any depth: every
+other park wears its own crowd (`WALKERS` on the street ring, #8729; the
+commons' circuits, #8727; `STANDERS` at the plaza's line, #8320) while the
+lot wore kit only — the recorded `lot` run on `99eff3c` read a vast worn
+field with a foreground skater and nobody at any depth. The yard's people
+belong to the yard's site, never a copy of the plaza's standers or the
+commons' circuits.
+
+- **THE CROWD.** `ambience.js` grows `LOT_CROWD` — eighteen idle figures in
+  three groups on the lot's own site: six spectators at the seam line's fence
+  (the yard's west boundary, #8780's barrier row, facing the yard), seven
+  workers by the staged kit (the ramp mouth, the walk lights, the gravel
+  spills, the pad's rim, the staged fill south of the pad), and five kids on
+  the court's flat (`LOT_COURT`'s worn paint, #8840 — the yard's own ground).
+  The standers' idle law (#8320): seated, idle, they never block the line —
+  `lotCrowdPose` is pure idle math (breathing, a slow weight shift, the
+  watchers' head turn) seated on `park5Height`, draw-only; the sim never
+  imports ambience, so nothing here can touch a rule.
+- **THE ANCHOR LAW.** The kit's own flat-floor law (#8780), measured: every
+  seat reads `park5Height` exactly 0 and sits clear of the seat's shoulder,
+  the ramp lane, the deck and its pour, the leaning dump, the footing grid,
+  the pad and its rims, the street curb AND every rail corridor the lot's
+  steel rides (`PARK5_RAILS`, a 2.2 m point-segment corridor each). The
+  wardrobe is the same palettes in the same human build range (#7800 item
+  2's law) in a different salt window — and the kids ride a shorter band
+  (0.72–0.82) than the adults' (0.95–1.08): a yard's kids are kids.
+- **THE RIG.** The crowd rides the library pass like every other district's
+  (#8891's law): `art.js` builds the figures off the same `makeFigure`,
+  puts them through `swapStanders` (the idle clip on the Kenney bodies,
+  `userData.rig = 'pedestrian'`, the kid/adult height law measured off the
+  code figure itself), and `stepLife` idles them on the standers' law — the
+  rig's mixer first, the pose law writing onto the bones on top. A failed
+  fetch keeps the code wardrobe: the yard never pops empty.
+- **THE PROOF.** grindcheck grows the #9061 law (the flat-floor +
+  ridden-surface + rail-corridor filter, the idle law, the wardrobe bands
+  with the kid band, the rig wire — build, swap and idle loop) and its
+  prove-red: `--mutate lotflat` plants a worker on the dump's crown and the
+  law reds on it (1 bad: 223,-6). The evidence is the canvas pair-leg on
+  run `lot`: the before sheet (`99eff3c`, zero humans at any depth) against
+  the after on the same frozen pads — the speed column byte-identical
+  (same route), the lot wearing its crowd at every depth, the close frames
+  showing the yard idle on the library bodies. eslint clean on the touched
+  files; the scoped lint gates and the build green.
