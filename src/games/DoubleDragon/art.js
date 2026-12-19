@@ -2664,8 +2664,6 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
             ctx.fillRect(254 + i * 10 + 2, 5, 4, 3)
         }
     }
-    // #8513: the hand law — the table lives above; STICK is a safety net, not a label
-    if (gs.billy.weapon) label(ctx, WEAPON_LABEL[gs.billy.weapon] || 'STICK', 78, 11, WEAPON_INK[gs.billy.weapon] || '#e8c87a', 1)
     // #2810 item 6: wave ticks where the cabinet shows the stage number — the
     // current wave blinks before it starts, fills gold once it is live/cleared.
     // #7354: the street carries four waves now (the champion closes it); the
@@ -2756,6 +2754,18 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     }
     gaugeCells(gs.billy, 6, wind(gs.billy) ? '#ffffff' : '#c8302f')
     if (gs.jimmy) gaugeCells(gs.jimmy, W - 6 - SIMCFG.gaugeUnits * 10, wind(gs.jimmy) ? '#ffffff' : '#2f5fd0')
+    // #8513: the hand law — the table lives above; STICK is a safety net, not a label.
+    // #9091: the hand rides with the heart — the name used to be stamped at (78, 11),
+    // two rows under the 1UP tag, and the seven-row glyphs interleaved: a rock painted
+    // "ROCK" through the red "1UP" and DYNAMITE reached the score column (x 124). No
+    // seven-row glyph fits between the score row's bleed (row 12) and the tick row
+    // (row 19), so the label leaves the top area entirely: it rides the gauge band's
+    // own 10px pitch column (x=66) right of the strength graph — the Taito manual's
+    // vitals band (#8969), the read the eye already visits on every hit — and is drawn
+    // after the band so the dark strip never dims the name. Clear of every top law
+    // (#2895/#2899/#4837/#7775/#2874/#2882/#2889) by geometry, co-op included: Jimmy's
+    // gauge rides the right edge (x>=264) and the label ends at x=113 at the latest.
+    if (gs.billy.weapon) label(ctx, WEAPON_LABEL[gs.billy.weapon] || 'STICK', 66, H - 8, WEAPON_INK[gs.billy.weapon] || '#e8c87a', 1)
 }
 
 // wave / banner one-message-at-a-time overlays (never over the HUD)

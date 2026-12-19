@@ -780,11 +780,33 @@ themselves:
   `makeTable` plus the street drop trio and demands a label and an ink
   for every one, so a new signature weapon cannot ship unnamed.
 
+#9091 the hand rides with the heart (scout round 2) — the weapon's name
+leaves the score row:
+
+- **The misread** — the hand law stamped the name at (78, 11), two rows under
+  the `1UP` tag at (78, 6): the glyphs run seven rows, so the letters
+  interleaved — picking up a rock painted "ROCK" through the red "1UP"
+  (reproduced in Node against main: 16 rock-ink pixels landing on 1UP ink
+  coordinates, both unreadable) and DYNAMITE reached x 124, through the score
+  column. No seven-row glyph fits between the score row's bleed (row 12) and
+  the wave-tick row (row 19, x 78 on the seven-wave yard), so the label had
+  no home in the top area at all.
+- **The fix** — the name rides the gauge band's own 10px pitch column:
+  `(66, H - 8)`, right of the strength graph — the Taito manual's vitals band
+  (#8969), the read the eye already visits on every hit — drawn after the band
+  so the dark strip never dims it. Co-op safe by geometry: Jimmy's gauge rides
+  the right edge (x>=264) and the label ends at x=113 at the latest.
+- **The pin** — `ddragoncheck`'s #9091 trio: every kind's ink inside the
+  band's column and never above row 200; no foreign ink shares the column (the
+  gauges end ten pixels short, the strip's own paint excluded); the source
+  order puts the strip before the name. Prove-red: the old (78, 11) stamp
+  reddens the first law (ink at rows 11..17).
+
 ## Verify
 
 ```bash
 npm run dev -- --port 5173 --strictPort   # one terminal
-npm run ddragoncheck                    # 515 checks: boots, laws, casters, duel, rescue, co-op seats, personality (guardian/release/cadence), p2 pad seat, stage pill (#7755: table names all four chapters + pixel-exact decode + unknown-stage fallback), yard art (cast/swarf/drip), partner read (glint/relief/flair/jab/wobble/ropes-phase), the opening movie (gates/story-order/curtain-hash/skip/grace + #2897 flash/hold/straggler pins and settle/flash/box/jitter/stride pixel legs), weight-true knockback (ladder/mass/depth/outward/wood/bounds/shove/hash), #2889 tells (chevron geometry/reach/shimmer, strut drift curve, KO squash gate/ease, relief clock + 2P-tag ink, phone-mix source-law, + browser legs for every tell), #2942 phone-scale QA (strut cut-continuity + edge clamp, chevron non-fuse at dock zoom, tag-blink duty, squash beat width, offline-rendered mix dB), #2944 carrier rotation (escalation order, whip/stick reach + depth, airborne + point-blank folds, telegraph beat, KO payout, hash truth, brain reads the loop, heard telegraphs), #3005 idle seat hand-back (threshold 299→300, nudge-holds-at-4s, stream re-seat + steering after resume, never-held seats, fallen-seat edge, hash purity, + a real-key browser leg seat→silence→CPU→grey ink→re-seat), #3007 hand-back phone pass (arm geometry/plates/ink-lum pins, 4.5-s thinking nudge, seat-join grammar, + browser legs: frozen-scene grey contrast native & binned, offline seatBack-vs-burst dB, P2-BACK banner on a live re-seat), #7775 roster (Linda/Roper/Mibobo/Jeff/Zack&Jack: wave tables, the whip law verbatim, the fetch-hoist-heave chain, the giant-family charge + grab, the rival's mirror law — react/window/cool gates, the buffer spent on the answer, the clean fight — the twins' pair law: the volley (one charge live at a time, the partner holds his run-up), the fury (the growl under the ko, the survivor's clock, the snapped read, the faster legs, the fury rides the hash), the pincer entrance and the seven-wave yard — plus the brain's laws and cabinet legs on a ?solo=1 street where the CPU seat can't steal the wave), #8399 the continuation law (lap table, spawned feet lap-0-equals-table, the fuller wave under the boss-wave exception, the hash bit, a live second lap the autopilot walks), #8511 the props paint (render smoke draws all 19 fighter states through a stub ctx + the source-level shadow-read pin), #8513 the HUD reads the hand (the kind list derived from the sim's makeTable + the drop trio, every holdable weapon named and inked), winnable, browser legs
+npm run ddragoncheck                    # 515 checks: boots, laws, casters, duel, rescue, co-op seats, personality (guardian/release/cadence), p2 pad seat, stage pill (#7755: table names all four chapters + pixel-exact decode + unknown-stage fallback), yard art (cast/swarf/drip), partner read (glint/relief/flair/jab/wobble/ropes-phase), the opening movie (gates/story-order/curtain-hash/skip/grace + #2897 flash/hold/straggler pins and settle/flash/box/jitter/stride pixel legs), weight-true knockback (ladder/mass/depth/outward/wood/bounds/shove/hash), #2889 tells (chevron geometry/reach/shimmer, strut drift curve, KO squash gate/ease, relief clock + 2P-tag ink, phone-mix source-law, + browser legs for every tell), #2942 phone-scale QA (strut cut-continuity + edge clamp, chevron non-fuse at dock zoom, tag-blink duty, squash beat width, offline-rendered mix dB), #2944 carrier rotation (escalation order, whip/stick reach + depth, airborne + point-blank folds, telegraph beat, KO payout, hash truth, brain reads the loop, heard telegraphs), #3005 idle seat hand-back (threshold 299→300, nudge-holds-at-4s, stream re-seat + steering after resume, never-held seats, fallen-seat edge, hash purity, + a real-key browser leg seat→silence→CPU→grey ink→re-seat), #3007 hand-back phone pass (arm geometry/plates/ink-lum pins, 4.5-s thinking nudge, seat-join grammar, + browser legs: frozen-scene grey contrast native & binned, offline seatBack-vs-burst dB, P2-BACK banner on a live re-seat), #7775 roster (Linda/Roper/Mibobo/Jeff/Zack&Jack: wave tables, the whip law verbatim, the fetch-hoist-heave chain, the giant-family charge + grab, the rival's mirror law — react/window/cool gates, the buffer spent on the answer, the clean fight — the twins' pair law: the volley (one charge live at a time, the partner holds his run-up), the fury (the growl under the ko, the survivor's clock, the snapped read, the faster legs, the fury rides the hash), the pincer entrance and the seven-wave yard — plus the brain's laws and cabinet legs on a ?solo=1 street where the CPU seat can't steal the wave), #8399 the continuation law (lap table, spawned feet lap-0-equals-table, the fuller wave under the boss-wave exception, the hash bit, a live second lap the autopilot walks), #8511 the props paint (render smoke draws all 19 fighter states through a stub ctx + the source-level shadow-read pin), #8513 the HUD reads the hand (the kind list derived from the sim's makeTable + the drop trio, every holdable weapon named and inked), #9091 the hand rides with the heart (every kind's name inked in the gauge band's column and never above it, no foreign ink in the column, the strip painted before the name), winnable, browser legs
 npm run ddragoncheck -- --mutant     # depth/charge/blade-blind, barrel-ghost, rescue-blind, ally-blind, seat-blind, guardian-deaf, grip-permanent, cadence-mirror, seat-swap, same-phase, street-on, shimmer, chain-frozen, glint-deaf, flair-dead, movie-frozen, skip-deaf, crime-unnamed, curtain-stuck, straggle-gone, knock-flat, bounds-off, glint-flat, strut-frozen, strut-pop, squash-missing, tag-deaf, mix-clash, leather-short, carrier-thrift, escalation-flat, loop-cheap, idle-deaf, no-resume, grey-thin, reseat-blind, seat-deaf, pill-blind, linda-plain, roper-coward, mibobo-flat, twin-volley-blind, twin-fury-dead, roper-dead, whip-dead, table-blind, dynamite-dud, bat-soft, carton-stone, casing-blind, hash-blind, loop-flat, shadow-cfg, label-drop must go RED (named)
 CONTRACT_ONLY=double-dragon npm run contractcheck   # window.__game contract leg
 ```
@@ -885,13 +907,21 @@ of nightly 44762398189).
   tick, the refused swing inside the window, and the blow that lands again
   once the flicker ends (mercy-blind puts the chain back and the pin names
   it).
-- **OPEN — the pickup label lands on the 1UP tag** (same round, caught on a
-  screenshot leg): `drawHud` stamps the carried weapon's name at (78, 11),
-  two rows under "1UP" at (78, 6) — but the glyphs run seven rows, so the
-  letters interleave: picking up a rock paints "ROCK" through the red "1UP"
-  and both become unreadable. The cabinet wore the weapon name clear of the
-  score row; ours shares its column with it, exactly where the eye already is
-  mid-fight.
+- **CLOSED by #9091 — the pickup label lands on the 1UP tag** (same round,
+  caught on a screenshot leg): `drawHud` stamped the carried weapon's name at
+  (78, 11), two rows under "1UP" at (78, 6) — but the glyphs run seven rows,
+  so the letters interleaved: picking up a rock painted "ROCK" through the red
+  "1UP" and both became unreadable (reproduced in Node against main: 16
+  rock-ink pixels landing on 1UP ink coordinates; DYNAMITE reached x 124,
+  through the score column). **The hand rides with the heart:** the name now
+  rides the gauge band's own 10px pitch column — `(66, H - 8)`, right of the
+  strength graph, the Taito manual's vitals band (#8969) — drawn after the
+  band so the strip never dims it. No seven-row glyph fits between the score
+  row's bleed (row 12) and the tick row (row 19), so the label left the top
+  area entirely. The #9091 trio in `ddragoncheck` pins it: every kind's ink
+  inside the band's column and never above, no foreign ink in the column, the
+  strip painted before the name. Prove-red: the old (78, 11) stamp reddens
+  the first law. The scout rotation this round filed with stays open on #9091.
 - **CLOSED by #8862 — the touch strip taught a stick the glass never draws**
   (scout #7294, slot e phone legs): the first-timer strip on a touch device read
   `STICK WALKS  JUMP  KICK  PUNCH` while the pad on the glass was the D-PAD
