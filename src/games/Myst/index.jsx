@@ -971,6 +971,31 @@ const MystGame = () => {
                 box.x0 = Math.min(box.x0, p.x); box.x1 = Math.max(box.x1, p.x)
                 box.y0 = Math.min(box.y0, p.y); box.y1 = Math.max(box.y1, p.y)
               }
+              // #9016 — where the spot's center lands and whether the sightline
+              // comes back on it. The box alone cannot tell a seated target from
+              // an occluded one: the old selTop moon projected inside the arrival
+              // frame while the rock shoulder hid it at every heading. The fan is
+              // the landmark fan's test (a ring's or a closed door's center hides;
+              // a fan over the box does not).
+              const ctr = new THREE.Vector3()
+              m.getWorldPosition(ctr)
+              const cv = ctr.applyMatrix4(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix)
+              box.cx = cv.x; box.cy = cv.y
+              let hit = false
+              if (!box.behind) {
+                const fx0 = Math.max(box.x0, -1), fx1 = Math.min(box.x1, 1)
+                const fy0 = Math.max(box.y0, -1), fy1 = Math.min(box.y1, 1)
+                if (fx1 > fx0 && fy1 > fy0) {
+                  for (let fi = 0; fi <= 6 && !hit; fi++) for (let fj = 0; fj <= 6 && !hit; fj++) {
+                    ray.setFromCamera(new THREE.Vector2(
+                      fx0 + (fx1 - fx0) * (fi / 6),
+                      fy0 + (fy1 - fy0) * (fj / 6)), cam)
+                    const h = ray.intersectObjects(meshes, false)[0]
+                    if (h && h.object === m) hit = true
+                  }
+                }
+              }
+              box.hit = hit
               spotNdc[sid] = box
             }
             const domMesh = dom ? meshes.find((m) => m.uuid === dom) : null
