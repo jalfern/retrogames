@@ -612,7 +612,16 @@ export const TIP = 'ARROWS WALK  Z PUNCH  X KICK  SPACE JUMP'
 // JUMP / KICK / PUNCH — the hint now wears the pad's wording there. TIP above
 // stays the keyboard strip (the check pins its words); the component picks
 // which one the sim wears via makeGame's `tip` option.
-export const TIP_TOUCH = 'STICK WALKS  JUMP  KICK  PUNCH'
+//
+// #8862 scout: the strip must name a walk surface the glass actually draws.
+// The pad this game declares offers D-PAD and FULL PAD (games.js `supports`),
+// and BOTH draw a d-pad as the walk surface — the only pad type where a stick
+// is the walk surface ('stick') is not offered here, so the old "STICK WALKS"
+// wording taught a thumb to hunt a stick that never appears on the glass
+// (the scout's phone legs: the chip read PAD · D-PAD under a STICK WALKS
+// strip). The verb is D-PAD until the declaration changes; ddragoncheck pins
+// it against the declared types (`tip-blind` goes red on the old wording).
+export const TIP_TOUCH = 'D-PAD WALKS  JUMP  KICK  PUNCH'
 
 export function makeGame(seed = 1, opts = {}) {
     // rng rides IN the state so snapshot/restore is byte-exact (#391):
