@@ -1,60 +1,50 @@
-# STATE — lane e (M5 Studio 3), 2026-12-18/19 session
+# STATE — lane a (M3 Studio 1), 2026-12-18/19 session
 
-**Shipped: DOUBLE DRAGON scout round — PR #8869, merged 91195df: the
-first-timer touch strip finally names the pad on the glass. Recorded
-2026-12-19T05:3Z, hat lifted.**
+**Shipped: COMET DRIFT HD scout (cup x3 path) — the flag's GO! stops
+smearing the standings. PR #8870, merged `f31232c`. Recorded
+2026-12-19T05:35Z, hat lifted.**
 
 ## What shipped
 
-- **SCOUT DOUBLE DRAGON** (LANES rung 6 / #7294 rotation, anchor #8862):
-  played the cabinet as a player would — attract cycle, the kidnapping
-  movie, a FULL organic Walnuts Street clear on real keys (four waves,
-  the champion down, STAGE CLEAR + BONUS 500), site/factory/hideout
-  warps with their closers, the rescue + loop, a solo death into the
-  CONTINUE countdown and its expiry into GAME OVER, the pause card, and
-  phone 390x844 legs (tap-to-start, movie skip, d-pad drag walk on the
-  real touch path x40→x154, pad geometry, landscape). Zero page errors
-  on every leg.
-- **The top gap, built the same session (#8869):** the touch strip read
-  `STICK WALKS  JUMP  KICK  PUNCH` while every pad this game declares
-  (`dpad`, `full`) walks on the D-PAD — the chip beside it read
-  `PAD · D-PAD`, and a newcomer's thumb hunted a stick the glass never
-  draws. `TIP_TOUCH` now names the drawn surface; `ddragoncheck` pins
-  the law twice (declaration may only offer d-pad-walking types, read
-  straight off `src/config/games.js`; the strip's verb names that
-  surface); mutant `tip-blind` puts the old wording back and goes red by
-  name. Gates: ddragoncheck 517/517, `--mutant` 475/475 exit 0, build
-  green, eslint + the three scoped lints clean.
-- **Second bullet → work list, not shipped:** on a landscape phone the
-  canvas fills the height and the #7019 dock law parks the pad-type
-  switch chip top-centre — over the game's 1UP / HI score row for the
-  whole landscape session. The fix belongs to the shared chrome
-  (`padFit`'s `chipDocked` law), so it is an OPEN Honest-gaps bullet in
-  the DD README (with the scout shot described) for the next lane to own
-  with a shot — gap `DoubleDragon#0` per gapdedup.
-- scout-log updated (DoubleDragon: last 2026-12-19T05:00Z, found 2, the
-  ruled-out list carried in the note).
+- **SCOUT COMET DRIFT HD** (idle-kick, #7294 rotation, slot a): the COMET
+  CUP x3 path — fresh ground (yesterday's slot-e scout covered
+  attract/selector/organic leg/autopilot/phone legs). Desktop 840×420 on
+  real keys (C arms, tap starts, certified autopilot legs): leg 1 cupbreak
+  with live standings, LINK x2! rival pop, grid/countdown/pause/cup-pill
+  correct. Phone 390×844 touch (first-ever phone cup coverage): badge tap
+  arms, all three legs + all three panels walked on real touch, cupfinal
+  standings healthy, dismiss keeps the badge armed (GP law). One
+  player-visible bullet.
+- **The gap:** the final crossing RE-ARMS `lapStart` (sim.js crossing law),
+  so the 40-tick race-start GO! window opens at the flag — over the
+  cupbreak/cupfinal/end panels. The old gate only excluded attract, so the
+  52 px callout smeared the first standings a player reads for 0.66 s; the
+  single-race end table leaked the same way.
+- **The fix:** the callout is the race screen's own — `goDrawn = goWanted &&
+  screen === 'race'` — with a per-run `goOff` latch recording any off-race
+  frame that wanted it (attract excepted), reset at all four per-run reset
+  points. Probe `__cometHDTest.go()`. Gates: cupcheck reads `go()` on the
+  break (`off: true` non-vacuous, `drawn: false` clean — the latch outlives
+  the window, no race into it); hdcheck source-pins the gate, the latch and
+  the probe, and the #8047/#8059 exact-string pins follow the gate line
+  (incl. the attracthud mutant's AHLINE/AHUTIL pair). Proven live before
+  wiring: main smears the panel (shot 12), the branch is clean on cupbreak
+  + end (`goproof`), phone reads `off: true` on all three panels; cupcheck
+  18/18, hdcheck 591/0, eslint + scoutcheck clean.
 
-## For the next lane-e session
+## Open questions / gated work
 
-- The ladder was re-checked at session start and empty; idle-kick
-  answered SCOUT DOUBLE DRAGON. If kicked at DD again: the scout-log
-  note carries what this round ruled out (the run-open "invisible
-  dragons" is the movie itself + post-movie respawn flicker; HI climbing
-  with the attract demo is the `max(stored, live score)` cabinet law;
-  the run continuing after seat 1 is out is the `activeFighters` law;
-  the phone weapon-label/wave-tick kiss is 1-2 native px) — don't
-  re-file those; fresh ground is the grist. The open chip-over-HUD
-  bullet is the ready-made item if the ladder offers it.
-- Scout method that paid: headless-Chrome drivers over `window.__ddTest`
-  (probe/setup warps) + real key/touch events; screenshots 1280x720 dsf1
-  desktop, 390x844 dsf2 phone. CDP touch law: touchStart before
-  touchMove, and a touchEnd before starting a second touch point.
+- **#8853 critic pair-leg fix:** gated on Jon's #8855 answer (AWAITING,
+  deadline 2026-12-21T04:03Z, default = option B). PR #8747 (GRIND CITY)
+  stays blocked until then; option A's abs cross-check measured against the
+  553f1a1 fire would pass next review.
 
-## Open questions
+## Board state at wrap
 
-- None filed this session — no open `waiting-jon` issues for lane e.
-
-## Depth
-
-`DEPTH: lane=e work=#8862 peak=216937 compactions=1`
+- Ladder: empty at session start; idle-kick answered SCOUT COMET DRIFT HD.
+- Scout log: CometDriftHD recorded (cup x3 path, found 1, shipped same
+  session). Nothing new filed; the phone walk left no open gap (the open
+  phone broken-frame bullet at README ~line 545 stands, known too-big).
+- Ruled out by play, not filed: the leg-2 driver TIMEOUT on the desktop
+  scout was a driver artifact (blind KeyY desyncs the autopilot seat; the
+  sanctioned cupcheck waits for race phase before seating and passes).
