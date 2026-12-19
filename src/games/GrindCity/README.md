@@ -15543,9 +15543,10 @@ the terminal's own vocabulary — and the census reads them as standard steel
   ride sweep clear on all 27 rails (37824 poses — both directions ×
   chase/action/replay × bomb/crawl), 0 clamp rail-push events over 6304
   rail-riding poses, min rail dist 0.45 (the keep-off radius), min ground
-  clear 0.30. The rails sit clear of the ramp lane, the deck pour, the
-  leaning dump, the footing grid, the pad rims and the street curb (the kit
-  law's own clearances — every anchor ≥ 3 m from the new steel).
+  clear 0.30. The kit law stands unchanged and still true: all three rails
+  lie inside zones it already excludes (the handrail inside the ramp lane's
+  band, the deck-line inside the deck + pour, the beam inside the pad +
+  rims), so no anchor sits on or beside the new steel.
 - **HONEST GAPS.** The stream rides the deck-edge line; the handrail and the
   beam are proven by the latch proofs (16 rails, the lot's three at stage 11),
   the mount law and the camera sweep, but no recorded stream rides them — the
