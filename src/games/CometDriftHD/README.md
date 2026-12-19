@@ -703,6 +703,29 @@ brain gate). See the GP README for the full seat design and mutant history.
   leg cannot see a planted file, so the red rides the hand proof, not a
   mutant flag.
 
+- **CLOSED (#8870):** the flag's GO! smears the first standings a player
+  reads (scout slot a 2026-12-18, #7294 rotation; the fix PR #8870
+  shipped the same session) — the cup scout walked the COMET CUP x3 on
+  real keys (C to arm, tap to
+  start, the certified autopilot's legs) and caught the 52 px glowing
+  GO! sitting on top of the leg-1 standings break, right across the
+  RACE 2/3 line. The mechanism: the final crossing RE-ARMS `lapStart`
+  (sim.js's crossing law — every line crossing resets it), so the
+  race-start window (`phase === 'race' && tick - lapStart < 40`) opens
+  at the flag moment, and the HUD callout gate only excluded the
+  attract — the callout kept drawing over the cupbreak / cupfinal / end
+  panels for the 0.66 s that remained, over the exact table the player
+  reads first. The single-race end table carried the same leak. Fix:
+  the callout is the race screen's own — drawn only while
+  `screen === 'race'`, with a per-run `goOff` latch recording any
+  off-race frame that wanted it (the attract demo excepted: it never
+  drew the callout at all). Gates: the cup check reads
+  `__cometHDTest.go()` on the break — `off: true` proves the window was
+  open over the panel (the check cannot pass vacuously), `drawn: false`
+  proves the panel stayed clean; the latch outlives the 40 ticks, so
+  the gate never races the window. Proven live on both panels the same
+  session before the check was wired.
+
 ## Attract course selector (#794)
 
 The 2D twin's #534 lesson, ported: the title's ‹ › are real thumb-sized

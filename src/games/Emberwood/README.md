@@ -461,6 +461,19 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   legend, so a stray character can never ship again — proved red by putting an
   's' back and watching the scan fail on the exact tile.)
 
+- **(scout 2026-12-18, #7294) The town and the shrine ran their row-5
+  corridor off the map edge.** `ow-11` and `ow-10` both left their east
+  margin as open floor with no `e` exit — a dead end that read as a road —
+  and the town signpost at (13,3) made it worse by promising "EAST AND
+  NORTH: THE SHRINE, THE WOOD, AND TWO DARK DOORS BELOW". Found by walking
+  it as a player (the hero pressed against the map edge at x=250/256 with
+  no transition) and by an audit of every screen margin in the world data.
+  — **CLOSED by #7294 scout round 2**: both margins now carry an edge tree,
+  the signpost tells the truth (north to the shrine, the wood beyond it,
+  the two dark doors below), and `emberwoodcheck` pins the invariant —
+  every open screen edge is a wired exit — proved red by re-opening both
+  margins in a clone of the screens.
+
 ## Hero poses: gait + stop/turn accents (#8054)
 
 The hero's walk is a **two-beat gait** (`w1`/`w2`, `anim = floor(t*7) % 2`) —

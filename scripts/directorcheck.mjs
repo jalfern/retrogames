@@ -73,6 +73,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { isOpenIssue } from './lib/lanes.mjs';
+import { hostSheetImage, sheetTelemetryPath } from './lib/sheetimage.mjs';
 import {
     QUALITIES, checkSliceInvariants, normalizeQuality, parsePlan, parseSliceMeta,
     readFixtureIssues, renderSliceMeta, sliceMetaErrors, writeFixtureIssues,
@@ -502,6 +503,54 @@ try {
     }
 }
 
+// ---------- 13. #8868: the sheet's picture-host chain ----------
+// gh 2.107.0 refuses a binary file in `gist create` (client-side — the
+// refusal reproduces on more than one box), so the daily sheet degraded to
+// text-only for two days running. The chain in lib/sheetimage.mjs: gist
+// first (unchanged where gh still accepts a binary), forge-telemetry's
+// Contents API next (the base64 host the film strips already ride, #1132),
+// and only then the text-only degrade (#8295's law: no picture may kill
+// the post). Pinned offline with fake hosts — no network, no real gist, no
+// repo write. Proof it can fail: make hostSheetImage return null when the
+// gist leg throws instead of falling through — the second ok() below reds.
+{
+    const calls = [];
+    const gistOk = () => { calls.push('gist'); return 'https://gist.githubusercontent.com/x/abc123/raw/p.png'; };
+    const gistRefuses = () => { calls.push('gist'); throw new Error('failed to upload p.png: binary file not supported'); };
+    const telOk = (t) => { calls.push(`telemetry:${t.path}`); };
+    const telRefuses = (t) => { calls.push(`telemetry:${t.path}`); throw new Error('boom (HTTP 422)'); };
+
+    // a working gist hosts the sheet untouched — telemetry never touched.
+    calls.length = 0;
+    const a = hostSheetImage('p.png', 'grind-city-2026-12-19', { gist: gistOk, telemetry: telOk });
+    ok(a && a.url === 'https://gist.githubusercontent.com/x/abc123/raw/p.png' && calls.join(',') === 'gist',
+        `a working gist must host the sheet with no fallback: ${JSON.stringify(a)} calls=[${calls}]`);
+
+    // the gist refuses the binary → forge-telemetry hosts it under sheets/.
+    calls.length = 0;
+    const b = hostSheetImage('p.png', 'grind-city-2026-12-19', { gist: gistRefuses, telemetry: telOk });
+    ok(b && b.url === 'https://raw.githubusercontent.com/jalfern/forge-telemetry/main/sheets/grind-city-2026-12-19.png',
+        `a refused gist must fall through to forge-telemetry: ${JSON.stringify(b)}`);
+    ok(calls.join(',') === 'gist,telemetry:sheets/grind-city-2026-12-19.png',
+        `the fallback must upload under sheets/<slug>-<date>.png: calls=[${calls}]`);
+
+    // both hosts refuse → null: the sheet degrades to text-only, never dies.
+    calls.length = 0;
+    const c = hostSheetImage('p.png', 'grind-city-2026-12-19', { gist: gistRefuses, telemetry: telRefuses });
+    ok(c === null && calls.join(',') === 'gist,telemetry:sheets/grind-city-2026-12-19.png',
+        `two refused hosts must degrade to null (text-only), got: ${JSON.stringify(c)} calls=[${calls}]`);
+
+    // the key law: a crafted name can never escape sheets/ (the same law
+    // telemetryPath honors for strips, #1132).
+    const evil = sheetTelemetryPath('../../evil');
+    ok(evil && evil.path === 'sheets/..-..-evil.png' && !evil.path.slice('sheets/'.length).includes('/'),
+        `a traversal name must fold to a flat sheets/ key, got: ${JSON.stringify(evil)}`);
+    ok(sheetTelemetryPath('') === null && sheetTelemetryPath(null) === null,
+        `an empty name must yield no key, not a bare sheets/.png`);
+    ok(sheetTelemetryPath('grind-city-2026-12-19').url.startsWith('https://raw.githubusercontent.com/jalfern/forge-telemetry/main/sheets/'),
+        `the hosted URL must be the forge-telemetry raw CDN`);
+}
+
 // ---------- 6/7. live proofs where a store exists ----------
 const liveFlag = process.argv.includes('--live');
 const storeRoot = process.env.FORGE_SQUADS || join(process.env.HOME || '~', 'Dev', 'forge-squads');
@@ -615,4 +664,4 @@ if (fails.length) {
     for (const f of fails) console.error(`  ✗ ${f}`);
     process.exit(1);
 }
-console.log('directorcheck: OK — #7558 done-whens proven (one slice per lane, one area per slice, no game-code change) + #7806 (one hat at a time, pulse reports both states) + #8295 (shelf rule, wait stamp, daily sheet) + #8353 (PR-shaped items are not slices) + #8360 (OBJECT-shaped labels list)');
+console.log('directorcheck: OK — #7558 done-whens proven (one slice per lane, one area per slice, no game-code change) + #7806 (one hat at a time, pulse reports both states) + #8295 (shelf rule, wait stamp, daily sheet) + #8353 (PR-shaped items are not slices) + #8360 (OBJECT-shaped labels list) + #8868 (the sheet picture-host chain: gist → forge-telemetry → text-only)');

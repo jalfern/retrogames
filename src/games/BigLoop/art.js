@@ -163,7 +163,46 @@ function drawRingStructure(ctx, st, pal, cam, t) {
     const loops = ZONES[st.zoneIdx].loops || []
     let dist = Infinity
     for (const [s0] of loops) { const dd = s0 - st.d; if (dd > 0 && dd < dist) dist = dd }
-    if (!isFinite(dist) || dist > 340 || dist < 5) return
+    if (!isFinite(dist) || dist < 5) return
+    // Far silhouette (#8896): the look page's first sentence is a ring hanging
+    // over the ribbon — but past the old 340 window the loop mouth projects to
+    // a couple of px and the signature is absent from the rush frame. Beyond
+    // 340, hang a faint truss ghost on the horizon (radius clamped so it reads)
+    // that crossfades into the near pass at 340. The near pass (dist <= 340)
+    // keeps its pixels byte-identical (#7599 pin).
+    if (dist > 340) {
+        const FAR = 1100
+        const w = Math.min(1, (dist - 340) / 160) * Math.min(1, (FAR - dist) / 300)
+        if (w <= 0.02) return
+        const p = proj(0, RING_R, dist, cam)
+        const r = Math.max(RING_R * p.s, 9 + 6 * w)
+        const a = 0.26 * w
+        ctx.save()
+        const g = ctx.createRadialGradient(p.x, p.y, r * 0.2, p.x, p.y, r * 1.6)
+        g.addColorStop(0, pal.gridGlow); g.addColorStop(1, 'rgba(0,0,0,0)')
+        ctx.globalAlpha = a * 0.5
+        ctx.fillStyle = g
+        ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.6, 0, Math.PI * 2); ctx.fill()
+        ctx.globalAlpha = a * 0.6
+        ctx.strokeStyle = pal.gridGlow
+        ctx.lineWidth = 1
+        for (let i = 0; i < 6; i++) {
+            const sa = (i / 6) * Math.PI * 2 + t * 0.004
+            ctx.beginPath()
+            ctx.moveTo(p.x + Math.cos(sa) * r * 0.86, p.y + Math.sin(sa) * r * 0.86)
+            ctx.lineTo(p.x + Math.cos(sa) * r * 1.14, p.y + Math.sin(sa) * r * 1.14)
+            ctx.stroke()
+        }
+        ctx.globalAlpha = a
+        ctx.strokeStyle = pal.grid
+        ctx.lineWidth = Math.max(1, r * 0.09)
+        ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.14, 0, Math.PI * 2); ctx.stroke()
+        ctx.strokeStyle = '#eaffff'
+        ctx.lineWidth = Math.max(1, r * 0.045)
+        ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.86, 0, Math.PI * 2); ctx.stroke()
+        ctx.restore()
+        return
+    }
     const fade = Math.min(1, (340 - dist) / 90) * Math.min(1, (dist - 5) / 12)
     const shape = RING_SHAPES[st.zoneIdx % RING_SHAPES.length]
     const p = proj(0, RING_R, dist, cam)

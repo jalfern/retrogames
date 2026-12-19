@@ -9,6 +9,7 @@ import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walker
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
+import { surfaceLaw, steelFor, STEEL_FINISH, h2 } from './surfaces.js' // #8840 — THE SKATE SURFACES: the law module under test — the five districts' ground languages ride the mesh's own vertex palette (slice 199's composite law), the terminal's key stays (#8820); the rail build reads the steel's finish table from the same module
 
 // slice 69: the grid and its stride come from park.js (MESH_RANGE/MESH_STEP)
 // — park.meshHeightAt reconstructs THIS triangulation, so a word plate seats
@@ -26,6 +27,10 @@ function n2(x, z) {
     h = (h ^ (h >>> 13)) >>> 0
     return (h % 1000) / 1000
 }
+
+// #8840 — the reused palette carrier for surfaceLaw (the fill loop must not
+// allocate per vertex; the law module mutates this object in place).
+const SUR = { r: 0, g: 0, b: 0 }
 
 // deterministic hash for baked-in speckle (no Math.random — art is stable frame to frame)
 function rnd01(i) {
@@ -142,6 +147,15 @@ function concreteColor(x, z, y, out, worn) {
         if (tn > 0.7) { const k = 1 - (tn - 0.7) * 0.4; r *= k; gr *= k; b *= k }   // worn dark at the walls
         if (tn < 0.24) { r *= 1.08; gr *= 1.07; b *= 1.05 }   // polished bright, the crowd's lanes
     }
+    // #8840 — THE SKATE SURFACES: the district's own ground language rides
+    // this vertex palette (surfaces.js, the law module — pure, deterministic,
+    // terminal-identity), after the base pours above and before the aging
+    // laws below: the identity sets the language, the depth/slope/mottle/
+    // wear laws still age it. The reused object keeps the fill loop
+    // allocation-free (the mesh is ~56k vertices × 3 palettes).
+    SUR.r = r; SUR.g = gr; SUR.b = b
+    surfaceLaw(x, z, y, slope, SUR)
+    r = SUR.r; gr = SUR.g; b = SUR.b
     if (y < -0.2) { const d = Math.min(1, -y / 5); r -= d * 0.34; gr -= d * 0.30; b -= d * 0.14 }  // bowls darken cool
     if (y > 1.5) { r += 0.05; gr += 0.04 }                 // decks catch sun
     if (slope > 0.5) { r -= 0.10; gr -= 0.10; b -= 0.04 }   // steep walls shade
@@ -394,6 +408,15 @@ export function buildGroundMarks(scene) {
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     })
     for (const rail of RAILS) {
+        // #8871 — the foundation beam's ribbon is skipped: the trail rides
+        // the parkHeight plane (the #5655 law — the drawn park IS the ridden
+        // park), and the beam is the one rail whose bed is DRAINED. The
+        // plaza plane would leave its trail floating 0.55 m above the pad
+        // floor inside the pit; the beam wears its own line instead — the
+        // steel and its legs, standing on the drained floor. Every other
+        // rail's ribbon hugs its plane as before (the elevated rails'
+        // ribbons hide under their structures, the mezz-rail's own law).
+        if (rail.id === 'foundation-beam') continue
         const m = new THREE.Mesh(trailRibbon(rail, 1.15, 0.04), trailMat)
         m.renderOrder = 1
         g.add(m)
@@ -1359,6 +1382,56 @@ export function buildPolishLayers(scene) {
     }
 }
 
+// #8840 — the latch points: the cap joints every rail carries (t = 0.18 /
+// 0.5 / 0.82 — the feet and caps below ride the same single-sourced list),
+// and where the board latches and the feet land the steel is contact-polished.
+const LATCH_TS = [0.18, 0.5, 0.82]
+
+// #8840 — THE STATIC CONTACT PASS on a rail barrel: the steel remembers the
+// park's traffic, not this run (wear.js owns the run's scuffs). The ridden top
+// line carries the contact sheen — brightest at the latch points, oxidized
+// dark between them; copings wear their district's paint and chip to bare
+// steel at the hash's spots (cool-dark where the paint lifted); lip rails earn
+// a wider, brighter highlight line on the lip so the edge reads at speed. The
+// vertex colors MULTIPLY the district's finish color — one pass serves every
+// district, and the terminal never comes here (#8820's steel stays).
+function paintRailSteel(bar, len, r) {
+    const geo = bar.geometry
+    const pos = geo.attributes.position
+    // world-up in the cylinder's local space: the rail axis is local +Y, so
+    // the up vector's radial part names the barrel's top line. Sloped rails
+    // (the drop-in, the bank spur) keep their own true top — the radial part
+    // is normalized, so the band sits on the line the sun actually rakes.
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(bar.quaternion.clone().invert())
+    const upR = Math.hypot(up.x, up.z)
+    const cols = new Float32Array(pos.count * 3)
+    const lip = r.lip === true
+    const coping = r.kind === 'coping'
+    const grime = lip ? 0.66 : 0.78          // the oxidized base — a lip reads brighter against it
+    const bandPow = lip ? 5 : 8             // the lip's highlight line is the wider one
+    for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
+        const rad = Math.hypot(x, z)
+        let v = grime, cr = 1, cg = 1, cb = 1
+        if (rad > 0.001 && upR > 0.001) {
+            const t = (y + len / 2) / len
+            const topAlign = (x * up.x + z * up.z) / (rad * upR)
+            const topBand = Math.pow(Math.max(0, topAlign), bandPow)
+            let latchW = 0
+            for (const lt of LATCH_TS) { const d = (t - lt) / 0.07; latchW += Math.exp(-d * d) }
+            if (latchW > 1) latchW = 1
+            v = grime + (1 - grime) * topBand * (0.45 + 0.55 * latchW)
+            if (coping) {
+                // the paint chips where the hash says — bare steel shows cool
+                const ch = h2(Math.round(y * 3), Math.round((x + z) * 20))
+                if (ch < 0.16 && topAlign > -0.3) { v *= 0.74; cr = 0.92; cg = 0.96; cb = 1.04 }
+            }
+        }
+        cols[i * 3] = v * cr; cols[i * 3 + 1] = v * cg; cols[i * 3 + 2] = v * cb
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3))
+}
+
 export function buildPark(scene) {
     const N = Math.ceil((RANGE * 2) / STEP)
     // #8161 — THE DISTRICT BECOMES REAL TERRAIN: the grid's x span runs east
@@ -1487,22 +1560,57 @@ export function buildPark(scene) {
     // was invisible (measured: the strip's whole pixel contribution was 0.44/255
     // at the chase seat). A darker, rougher, oxidized rail gives the mirror
     // something to read against: the ridden line is the bright one.
-    const railMat = new THREE.MeshStandardMaterial({ color: 0x6e767f, roughness: 0.5, metalness: 0.6 })
-    const capMat = new THREE.MeshStandardMaterial({ color: 0xf2b13c, roughness: 0.5, metalness: 0.4 })
+    // #8840 — and the steel wears its DISTRICT (surfaces.js's finish table):
+    // galvanized zinc at the water and the work yards (EAST, LOT), painted
+    // steel in the park (PLAZA's faded civic blue-grey — its own current
+    // look — QUARRY's bone, COMMONS's garden green), coping paint on the
+    // ridden lips, district caps at the latch points. The static contact
+    // sheen rides the barrel's own vertex colors (paintRailSteel below) —
+    // the park's traffic remembered at build time, never this run's paint
+    // (wear.js owns the run). THE TERMINAL keeps its exact current steel:
+    // same geometry, same materials, no vertex pass (#8820 untouched).
+    const railMats = new Map()
+    const steelMat = (key, kind, vertex) => {
+        const id = `${key}:${kind}:${vertex ? 1 : 0}`
+        let m = railMats.get(id)
+        if (!m) {
+            const f = STEEL_FINISH[key] || STEEL_FINISH.plaza
+            const p = kind === 'cap' ? { color: f.cap, roughness: 0.5, metalness: 0.4 }
+                : kind === 'coping' ? f.coping : f.bar
+            m = new THREE.MeshStandardMaterial({ color: p.color, roughness: p.roughness, metalness: p.metalness, vertexColors: vertex === true })
+            railMats.set(id, m)
+        }
+        return m
+    }
     for (const r of RAILS) {
         const a = new THREE.Vector3(r.ax, r.ay, r.az), b = new THREE.Vector3(r.bx, r.by, r.bz)
         const len = a.distanceTo(b)
-        const bar = new THREE.Mesh(new THREE.CylinderGeometry(RAIL_R, RAIL_R, len, 10), railMat)
+        const fin = steelFor(r)
+        const terminal = fin.key === 'terminal'
+        const bar = new THREE.Mesh(
+            new THREE.CylinderGeometry(RAIL_R, RAIL_R, len, 10, terminal ? 1 : Math.max(1, Math.round(len / 0.5))),
+            steelMat(fin.key, r.kind === 'coping' ? 'coping' : 'bar', !terminal))
         bar.position.copy(a).lerp(b, 0.5)
         bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())
+        if (!terminal) paintRailSteel(bar, len, r)   // #8840 — the static contact pass
         bar.castShadow = true
         scene.add(bar)
-        for (const t of [0.18, 0.5, 0.82]) {
+        for (const t of LATCH_TS) {
             const p0 = a.clone().lerp(b, t)
-            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.07, p0.y, 0.07), railMat)
-            foot.position.set(p0.x, p0.y / 2, p0.z)
+            // #8871 — ground-aware leg base: the world's steel stands on the
+            // ground under it. Every prior rail's feet sit on ground at or
+            // above 0 (the legs ran from the 0 plane and hid inside the
+            // structures they ride); the lot's foundation beam is the first
+            // steel over a bed BELOW 0 — its legs stand on the drained pad
+            // floor, not the plaza plane. min(0, ground) keeps every prior
+            // leg byte-identical.
+            // #8840 — and the foot wears its district's steel: the same
+            // STEEL_FINISH law the barrel and caps ride, never a shared grey.
+            const base = Math.min(0, groundHeightAt(p0.x, p0.z))
+            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.07, p0.y - base, 0.07), steelMat(fin.key, 'bar', false))
+            foot.position.set(p0.x, (p0.y + base) / 2, p0.z)
             scene.add(foot)
-            const cap = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), capMat)
+            const cap = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), steelMat(fin.key, 'cap', false))
             cap.position.copy(p0)
             scene.add(cap)
         }
@@ -2387,7 +2495,7 @@ export const posePop = () => POP
 function poseKeyOf(s) {
     if (s.phase === 'tumble') return 'tumble'
     if (s.stall) return 'stall'
-    if (s.grind) return 'grind' + (s.grind.grab ? ':g' : '')
+    if (s.grind) return 'grind' + (SLIDE_POSES[s.grind.name] ? ':' + s.grind.name : '') + (s.grind.grab ? ':g' : '')
     if (s.air) {
         const a = s.airTrick
         if (!a) return 'air'
@@ -2401,6 +2509,19 @@ function poseKeyOf(s) {
 // (rotation.x; side·LEAN drops the deck edge toward the rail). Exported so
 // grindcheck pins them instead of re-typifying the literals.
 export const GRIND_LEAN = 0.1, STALL_LEAN = 0.12
+
+// #8801 — THE SLIDE FAMILY'S CONTACT POSES (squad slice — the deck rotates
+// perpendicular at the bite and the contact end names the trick): yaw is the
+// deck's RAW rotation.y channel (the name is set at the bite and constant
+// while the board slides, exactly like deckFlip), lean/tuck ride the wind
+// targets so the body loads over the contact. Tail and nose MIRROR; the blunt
+// plants deepest and folds lowest. No entry = the frozen pose: Boardslide and
+// 50-50 write yaw 0 and byte-exact old channels (pinned by grindcheck).
+export const SLIDE_POSES = {
+    Tailslide: { yaw: 0.5, lean: -0.1, tuck: 0.1 },
+    Noseslide: { yaw: -0.5, lean: 0.12, tuck: 0.1 },
+    Bluntslide: { yaw: 0.78, lean: -0.06, tuck: 0.2 },
+}
 
 // #3941 slice 115 — CARVE LEAN. Steering was the only verb in the game with
 // no pose: the sim charges turn-drag (CARVE, slice 33) and the spray pool
@@ -2690,7 +2811,7 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     // sq = landing squash depth (#3941 slice 8, landSquash law): the extra
     // crouch the impact stamps, decaying back to cruise in ~300 ms.
     const crouch = (s.stall ? 0.16 : s.manual ? 0.08 : 0.12) + sq
-    let deckTilt = 0, deckRoll = 0, deckFlip = 0, armOut = 0.35
+    let deckTilt = 0, deckRoll = 0, deckFlip = 0, armOut = 0.35, deckYaw = 0
     // slice 10 (#3964 finding 6) pose-library knobs: lean = torso arch, tuck =
     // knee lift, twist = spin look-over progress (−1..1), hug = flip arm fold,
     // swing = pitch of the reaching arm, hands = reach bitmask (1 lead, 2 trail).
@@ -2754,6 +2875,17 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
         // resumed state or ghost lines: byte-exact old pose, no lean.
         const gside = s.grind.side || 0
         deckTilt = gside * GRIND_LEAN
+        // #8801 — THE SLIDE WEARS ITS CONTACT: the family the state carries
+        // swings the deck's contact end onto the steel and loads the body over
+        // it, so the pose on the rig says the same trick the callout speaks.
+        // Raw yaw (constant while the board slides) + wind-blended body load;
+        // Boardslide / 50-50 carry no entry and keep the frozen pose exact.
+        const sp = SLIDE_POSES[s.grind.name] || null
+        if (sp) {
+            deckYaw = sp.yaw
+            lean += sp.lean
+            tuck += sp.tuck
+        }
         // #3941 slice 149 — THE BOARD TELLS THE TILT: the grind finally wears
         // the stall's balance grammar (#3289) — the whole body leans INTO the
         // side the meter is running toward, written on g.rotation.z exactly like
@@ -2878,7 +3010,7 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     // np null (every flat flip, every save, the ground) writes nothing: the
     // byte-exact pre-5037 pose. Dead-zero at the catch — it lands flat.
     if (np) deck.rotation.z += np.pitch
-    deck.rotation.y = deckFlip
+    deck.rotation.y = deckFlip + deckYaw
     // #3941 slice 118 — THE SLAM TAKES THE BOARD OFF: while a full tumble
     // runs, the deck flies ahead of the rider, turns over twice, clatters
     // onto its own ground (parkHeight at the board's position — the never-

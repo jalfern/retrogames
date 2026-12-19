@@ -37,7 +37,7 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 ## Verified
 ```bash
 npm run dev -- --port 5178 &      # or any free port + RTYPE_URL / DEV_PORT
-node scripts/rtypecheck.mjs       # sim + browser: 392 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks, #8508 the road's bridgehead)
+node scripts/rtypecheck.mjs       # sim + browser: 430 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks, #8508 the road's bridgehead, #8854 the cabinet's second button)
 node scripts/rtypecheck.mjs --mutant   # red as `armour-blind` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak` + `core-soft` + `ring-still` + `answer-deaf` + `cycle-deaf` + `half-blind` + `wear-deaf` + `route-deaf` + `bridge-deaf`
 ```
 `rtypecheck` covers the S1 laws — camera right-only + the grinding left edge,
@@ -440,6 +440,54 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   Measured: 359/359, prove-red 8 reds on a broken flip guard.
 
 ## Honest gaps (S5+)
+
+- **CLOSED by #8854 — the cabinet's second button arrived: BOMBS
+  (scout, SCOUT R-TYPE #8854, slot d; built the same session):** the
+  original R-Type (Irem/Namco, arcade, 1987) carries two buttons on the
+  stick: the trigger (hold to charge the laser/wave arms) and the BOMB — a
+  limited purse of expanding blasts that erase enemy fire in their radius
+  and crack armour and the dreads: the cabinet's panic answer to a lane war
+  and to plated mass. The scout found that second button missing entirely —
+  no purse, no verb on keyboard or pad, no HUD count, four verbs on the ops
+  card — proven by play across both legs (an organic desktop run to a second
+  game-over, the Phase-1 fixture to the kill, the phone legs, zero page
+  errors): every mechanic the README named answered, and the bombs answered
+  nowhere. The build gave the cabinet its button back. **The purse:** three
+  bombs per run — CONTINUE refills it, death never does, the count carries
+  across stages and loops, and it rides `stateHash` as sim truth (#8493's
+  pinned stream re-recorded with the two new mixes; the autopilot never
+  bombs, so the winnability waters are byte-identical). **The verb:** KeyY
+  on the keyboard, edge-detected like POD/WEAR — a press spends one and
+  opens the burst at the hull's position; an empty purse is silent. The
+  phone pad carries it as a fifth button: the R1 shoulder in the full
+  layout, a fifth chip (violet, `data-vc="e"`) in the dpad row —
+  VirtualControls' new `fifthAction` prop, which no shipped game passes but
+  R-Type. **The burst:** a ring grows from 0 to r 72 over 24 ticks and fades
+  over 6 more; every tick it erases enemy bullets and missiles inside it,
+  one-shots soft bodies (hp ≤ 2), and takes armour a flat 5 per burst —
+  exactly one bite per body per burst, the hull-segments' Infinity armour
+  eats it like it eats shots, the gond answers through its own cascade (the
+  ring law was never the vulcan's to break), the PHASE-1 heart takes the
+  bite through SEALED plating — one bite per burst, and the last bite opens
+  the death cascade and the fork exactly like the gun's — and the
+  Dobkeratops' flesh pool feels it from anywhere on the field. Phase-2's
+  vent law stands untouched: its plating eats the bomb like it eats shots.
+  The hull is NOT immune — contact still kills; the bomb is fire control,
+  not a shield. **The art:** two hard rims (the portal's own idiom) over a
+  collapsing white core with eight turning gold teeth; the HUD gear row
+  wears `B` + one gold spark per bomb, dark sockets when spent. **The law
+  it measured on the way in:** React registers touchstart as PASSIVE at the
+  root, so a chip's `preventDefault` cannot stop the browser's compat mouse
+  events — every tap delivered keydown twice and press verbs fired twice per
+  tap (POD launched and recalled, THROW burned two orbs, WEAR flipped and
+  flipped back — pre-existing on the shipped chips, caught here on the new
+  one). One timeStamp stamp per chip: a mouse-down within a second of that
+  chip's touchend is the echo, not a click; real mice pass untouched.
+  rtypecheck carries the bomb's laws (purse and edge, ring clock, fire
+  control, the bite matrix, the dreads, purse truth, hash, static wiring,
+  and KeyY live in the browser) with the #8493 pins re-recorded; the pad
+  battery stayed green through the component change (padtypecheck 172/172,
+  padlayoutcheck 42/42, vpadcheck 1018/1018).
 
 - **CLOSED by #8508 — the road forks, and the road has its own place
   (scout, SCOUT R-TYPE #7294, slot d; #8493 slice 1; #8508 the bridgehead):**

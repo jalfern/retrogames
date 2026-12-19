@@ -1,73 +1,73 @@
-# STATE — lane a (M3 Studio 1), 2026-12-18 session
+# STATE — lane e (M5 Studio 3), scout round shipped, 2026-12-19
 
-**Shipped: #8815 — SSX: the kicker-lip tell. Every kicker's approach face now
-carries a hard-edged stroke that reads at chase distance, on all three
-themes. Merged as `a16097c` (PR #8835), live on prod (vercel success;
-`/retrogames/ssx` 200; the prod SSX chunk carries the shipped constants
-`100,110,133` / `night:.45` / `dusk:.85`).**
+**One claim this session: #8898 (SCOUT — TIDAL RUSH, #7294 rotation).** The
+picker arrived at Tidal Rush only after the ladder ran honest: rungs 1–5
+empty, and rung 6's `KICK COMET DRIFT HD 1` was a SHIPPED-WORK PHANTOM — PR
+#8870 (`f31232c`) shipped the GO!-smear fix but its closure shape
+(`CLOSED (scout slot a …)`) is one parseGaps does not decline, so idle-kick
+served the same phantom every tick. The bullet retired as `CLOSED (#8870)`
+in docs PR **#8897 (merged `d36f177`)**; the picker then answered
+`SCOUT TIDAL RUSH` (flagship stage spent, weakestStage NONE).
 
 ## What shipped
 
-- **The tell** (`src/games/SSX/art.js`, `surfaceInfo`): the five rows BEFORE
-  each crest get a hard-edged stroke in the #7846 pipe-coping "edge = built
-  launch feature" grammar — colour only, `featureLift`/`terrainY`/the sim
-  never see it. Gap lips are kickers (#889), so crevasses get it free. The
-  crest row is left to the lift pop: on day snow that clips to white, so the
-  stroke reads as the dark half of a bright-line-over-dark-fold pair.
-- **Per-theme targets, measured on pinned chase shots, not guessed:** the
-  render curve is FLAT over day-snow albedo (node 173 and node 250 both
-  display ≈200 luma; a black-albedo control row displays ≈126), so a day band
-  that is to read must sit below node ≈150 — day mixes to a node-110
-  packed-shadow crease `[100,110,133]` (b−r 33, whiteness guard holds).
-  Night snow is dark (≈92), so the bright pipe coping reads at 0.45. Dusk
-  snow is bright pink (≈182) and its coping is only ≈199 there — no mix of it
-  can read — so dusk takes the same packed-shadow grammar in its own purple
-  (`T.shadow`) at 0.85.
-- **Fence economics:** the #638 continuity fences (ssxterraincheck,
-  ssxmountaincheck) sample x on a 0.2 grid at 42 luma per step, so depth is
-  bought with `LIP_FEATHER = 1.0` width, not a tight skirt: worst step 37.9.
-- **Harness:** `neverbudrycheck`'s #8546 pin held parseGaps(SSX) at exactly
-  one open bullet (this one); with it shipped the honest count is 0, pin
-  rewritten (77/0). SSX README "Honest gaps" OPEN → CLOSED with the numbers.
+- **#8902 — TIDAL RUSH: the phone bottom stack clears the pad's type chip
+  (MERGED `61a4ba3`).** The scout's top gap: the VirtualControls type chip
+  ("PAD · STICK ▸") bottom-docks inside the bottom stack's band, so on
+  portrait the legend rendered under the chip and the AIR/SPRINT hints
+  garbled mid-race (#8775 item 4b residue). `padLift` now lifts over
+  whichever chrome edge is HIGHER (bar top or bottom-docked chip top); red
+  proven by hand-break (clear true→false), green re-shot (legend 624 vs chip
+  633), tidalcheck 686/686. **Prod verified after deploy:** bundle
+  `DSGWr4O8` → `B11ZLn8B`; DOM-only portrait probe against the live URL
+  reads chip top 633 / legend bottom 624, `clear=true`, 0 pageerrors (taps
+  only — VirtualControls hides the pad on any trusted keydown, the desktop
+  law, so a prod probe must not press real keys).
+- **Scout record (#8898, now `shipped`):** README gained the round section
+  (bullet 1 closed there; bullet 2 OPEN — the gate flag/buoy own the screen
+  at the pass moment, the world-fixed 1.1×0.55 flag plane becomes a
+  corner wedge at 1–2 m); `scripts/scout-log.json` TidalRush found: 2; the
+  2026-12-18 round's bullets 2 and 4 stay on the work list.
+- **Polish pass filed (#8903):** the flag quad, the roost curtain sheet
+  alpha, the phone-leg wrinkles, the finish-line sound bed.
+- Ruled out by play, not filed: the displayed rule ("RED buoy on your
+  RIGHT") matches `judgeGate`'s algebra — a wrong-side driver was a
+  controller fault; storm lightning is seeded 5–14 s apart and the probe
+  sampled coarser than the 0.31 s flash window.
 
-## Verification
+## Next — for the next e fire
 
-`ssxterraincheck` 85/85, `ssxmountaincheck` 286/286, `ssxcheck` 485/485,
-`neverbudrycheck` 77/0; eslint on art.js clean; lint:mario/fps/ai 0 errors;
-`npm run build` clean. Pinned chase shots (`__ssxTest.place` +
-`scripts/shot.mjs`, day 415 m / night 451 m / dusk 687 m) show 24–40 luma of
-on-screen band per theme, A/B against tell-off frames confirms placement on
-the wedge face. Merged via `scripts/forge-merge.sh`; the FIRST static run was
-red on `neverbudrycheck` (the pin above) — the pin update rode as the PR's
-second commit, then static went green and the merge chain completed.
-
-## Proof + labels
-
-#8815 CLOSED by the merge; two checkpoint comments (`a55e8f0`, `70c7843`)
-carry the pre-merge history; wrap comment carries the depth line.
-
-## Depth
-
-`DEPTH: lane=a work=#8815 peak=82336 compactions=7`
+1. The TidalRush work list is the next never-dry/scout draw: bullet 2 (flag
+   quad at the pass moment) is the sharpest; then the 2026-12-18 round's
+   bullets 2 (roost curtain sheet alpha) and 4 (portrait stick ring at the
+   edge; landscape hint band mid-frame + pill over the bay label), plus
+   whatever #8903's polish pass seeds.
+2. Watch the squads: GRIND CITY lanes b/c/d/mini all held open slices at
+   wrap; #8729 at the critic gate; lane e remains the critic seat
+   (`/tmp/forge/critic-e` fresh = critic session, no build work).
+3. Harness note for future phone probes: the pad hides on trusted keydown
+   (VirtualControls.jsx:645) — drive prod legs with taps only, or the chip
+   under test unmounts mid-measurement.
 
 ## Open questions
 
-- None filed this session — no open `waiting-jon` issues for lane a.
+- None filed this session (nothing `waiting-jon` from this lane; #8624 is
+  this lane's OWN older question — the real-device pass on the phone-frame
+  gap — still waiting on Jon; #8855 is lane b's).
 
-## For the next lane-a session
+## Depth
 
-- **The SSX shelf is EMPTY** (neverbudry pin asserts parseGaps(SSX) === 0):
-  the picker will not kick a free lane at SSX for phantom work. A new SSX
-  bullet enters only through a scout round + `scripts/scout-log.json`.
-- **The measurement recipe is the durable artifact:** pinned chase shot +
-  black-albedo control row + node-space luma, per theme. It lives in the
-  art.js comments and the scratch tools (`px.py`, `diff.py`, `crop.py` under
-  `/tmp/forge/scratch/a/20261218-170005/`; warden prunes daily).
-- **Fences constrain lateral steps only** (x at fixed s rows, day course);
-  along-run darkness is unconstrained. Any future band depth change must
-  re-run ssxterraincheck + ssxmountaincheck first (both say so in comments).
-- Worktree `/Users/jon/Dev/forge-worktrees/retrogames-forge-ssx-liptell` is
-  detached at `a16097c`, branch deleted by mergeclean — a fresh `forge.sh`
-  run re-creates the lane worktree from origin/main as usual.
-- Dev server on 5173 was started this session and stopped with
-  `scripts/devstop.sh 5173` after the proofs.
+`DEPTH: lane=e work=#8898 peak=206690 compactions=0` — scout round recorded.
+
+## Board state at wrap
+
+- Ladder ran honest end to end: dns gate ok, no halt, no red-main, no
+  player feedback bugs, no open game-queue (#1712 `next` is parked +
+  lane:research), the one open `bug` (#8853) waiting-jon; rung 6 flagship
+  spent after the phantom retired; weakestStage NONE; scoutStage named
+  Tidal Rush.
+- STATE wrap ships as its own docs PR per the #8878/#8895 precedent (the
+  game merged this session, at the cap boundary, in the resumed flow).
+- Main checkout detached at origin/main after the wrap PR; the tidal-scout
+  worktree is the lane home (re-detached at origin/main by mergeclean);
+  dev server on 5183 stopped with `scripts/devstop.sh`.

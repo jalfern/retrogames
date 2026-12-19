@@ -25,39 +25,60 @@ const GRASS = '#60b050'
 const GRASS_D = '#388838'
 const GRASS_L = '#7cc864'
 const DK_BG = '#301010'
-// #7956 art pass: the terrain's warm-shadow family — stone and brick sit in
-// the same ramp as the browns and greens instead of a cool concrete neutral.
-const STONE_L = '#989078'
-const STONE_M = '#706858'
-const STONE_D = '#484038'
-const STONE_O = '#302820'
-const BRICK_L = '#985028'
-const BRICK_M = '#783818'
-const BRICK_V = '#683010'
-const BRICK_D = '#502008'
+// #8839 item 5 art pass: the masonry ramp moved from red-orange to
+// brown-tan — the NES overworld wall reads as sunlit tan brick with dark
+// seams, not a rust-red house wall.
+const BRICK_L = '#b8905c'
+const BRICK_M = '#906838'
+const BRICK_V = '#705020'
+const BRICK_D = '#483010'
+const CAVE_D = '#0c0804'
 
-// #7956 art pass: one terrain language. A stone reads as a rounded boulder —
-// outline ring, light top-left facet, dark bottom-right shade, 1px corner
-// chamfers — not the old cool beveled concrete slab.
-function drawStone(ctx, x, y, c, r, bg) {
-    ctx.fillStyle = STONE_O
-    ctx.fillRect(x + 1, y + 1, 14, 14)
-    ctx.fillStyle = STONE_M
-    ctx.fillRect(x + 2, y + 2, 12, 12)
-    ctx.fillStyle = STONE_L
-    ctx.fillRect(x + 2, y + 2, 12, 2)
-    ctx.fillRect(x + 2, y + 4, 2, 9)
-    ctx.fillStyle = STONE_D
-    ctx.fillRect(x + 4, y + 12, 10, 2)
-    ctx.fillRect(x + 12, y + 4, 2, 8)
-    const h = (c * 5 + r * 3) & 3
-    ctx.fillRect(x + 5 + h, y + 6 + (h & 1), 1, 1)
-    ctx.fillRect(x + 9 - (h & 1), y + 9 + (h >> 1), 1, 1)
-    ctx.fillStyle = bg // corner chamfers round the silhouette off
-    ctx.fillRect(x + 1, y + 1, 1, 1)
-    ctx.fillRect(x + 14, y + 1, 1, 1)
-    ctx.fillRect(x + 1, y + 14, 1, 1)
-    ctx.fillRect(x + 14, y + 14, 1, 1)
+// #8881 art pass (rung 7): the world's own legend (world.js line 9) calls '#'
+// a tree, but the renderer drew it with the grey stone masonry — the field's
+// decorations read as crates and the screen lost the tree-fringed meadow the
+// original overworld is recognisable by. Now an NES-idiom tree: a canopy dome
+// in stacked rows with a 1px outline in its own shade, a top-left highlight,
+// two foliage notches, a brown trunk and a ground-contact shadow; a per-tile
+// hash shifts the highlight and notches so a cluster doesn't stamp. Palette
+// stays inside the file's greens and browns. Presentation only: isWall, sim
+// and hitboxes untouched.
+function drawTree(ctx, x, y, c, r) {
+    const h = (c * 7 + r * 13) & 3
+    ctx.fillStyle = GRASS_D                                            // ground shadow
+    ctx.fillRect(x + 5, y + 15, 6, 1)
+    ctx.fillStyle = '#783818'                                           // trunk
+    ctx.fillRect(x + 6, y + 11, 4, 4)
+    ctx.fillStyle = '#502008'
+    ctx.fillRect(x + 9, y + 12, 1, 3)
+    ctx.fillStyle = '#004010'                                           // canopy outline
+    ctx.fillRect(x + 6, y, 4, 1)
+    ctx.fillRect(x + 4, y + 1, 8, 1)
+    ctx.fillRect(x + 2, y + 2, 12, 1)
+    ctx.fillRect(x + 1, y + 3, 14, 7)
+    ctx.fillRect(x + 2, y + 10, 12, 1)
+    ctx.fillRect(x + 4, y + 11, 8, 1)
+    ctx.fillRect(x + 6, y + 12, 4, 1)
+    ctx.fillStyle = '#00a800'                                           // canopy body
+    ctx.fillRect(x + 6, y + 1, 4, 1)
+    ctx.fillRect(x + 4, y + 2, 8, 1)
+    ctx.fillRect(x + 3, y + 3, 10, 1)
+    ctx.fillRect(x + 2, y + 4, 12, 5)
+    ctx.fillRect(x + 3, y + 9, 10, 1)
+    ctx.fillRect(x + 4, y + 10, 8, 1)
+    ctx.fillRect(x + 6, y + 11, 4, 1)
+    ctx.fillStyle = '#007800'                                           // shaded underside
+    ctx.fillRect(x + 3, y + 9, 10, 1)
+    ctx.fillRect(x + 4, y + 10, 8, 1)
+    ctx.fillRect(x + 6, y + 11, 4, 1)
+    ctx.fillStyle = '#30c040'                                           // top-left highlight
+    ctx.fillRect(x + 6, y + 1, 2, 1)
+    ctx.fillRect(x + 5, y + 2, 2, 1)
+    ctx.fillRect(x + 4, y + 3, 1, 2)
+    ctx.fillRect(x + 8 + h, y + 2, 1, 1)
+    ctx.fillStyle = '#004010'                                           // foliage notches
+    ctx.fillRect(x + 5 + (h & 1), y + 6, 1, 1)
+    ctx.fillRect(x + 10 - (h >> 1), y + 8, 1, 1)
 }
 
 // #7956 art pass: the wall reads as staggered brick courses with 1px mortar
@@ -80,44 +101,70 @@ function drawBrick(ctx, x, y, c, r) {
     ctx.fillRect(x + 11, y + 8, 1, 7)
 }
 
+// #8839 item 5 art pass: the cave mouth is a dark arch carved into the same
+// masonry as the rock mass it sits in — the old grey slab with two black
+// humps read as a garage door. Two adjacent C tiles share one wide arch;
+// the stepped rows keep the 1px-curve idiom instead of a vector arc.
+function drawCave(ctx, x, y, c, r, scr) {
+    drawBrick(ctx, x, y, c, r)
+    const leftC = c > 0 && scr.rows[r][c - 1] === 'C'
+    const rightC = c < COLS - 1 && scr.rows[r][c + 1] === 'C'
+    const wide = leftC !== rightC // one half of a two-tile arch
+    const cx = wide ? (rightC ? x + TILE : x) : x + 8
+    const hw = (dy) => {
+        if (wide) return dy < 4 ? 0 : dy === 4 ? 5 : dy === 5 ? 7 : dy === 6 ? 9 : dy === 7 ? 10 : 11
+        return dy < 5 ? 0 : dy === 5 ? 3 : dy === 6 ? 4 : 5
+    }
+    ctx.fillStyle = CAVE_D
+    for (let dy = 0; dy < TILE; dy++) {
+        const h = hw(dy)
+        if (!h) continue
+        const lo = Math.max(cx - h, x)
+        const hi = Math.min(cx + h - 1, x + TILE - 1)
+        ctx.fillRect(lo, y + dy, hi - lo + 1, 1)
+    }
+}
+
 function tileColor(ch, kind, t, c, r) {
     if (ch === 'W') return `hsl(215,85%,${38 + 8 * Math.sin((t + c * 4 + r * 2) * 0.06)}%)`
     return null
 }
 
 const NES = {
-    '#': ['#585858', '#282828'], R: ['#783818', '#502008'], x: ['#6868a0', '#383868'],
-    g: ['#a8a8a8', '#707070'], C: ['#404040', '#000000'], D: ['#783818', '#000000'],
+    'R': ['#783818', '#502008'], x: ['#6868a0', '#383868'],
+    g: ['#a8a8a8', '#707070'], D: ['#783818', '#000000'],
     S: ['#783818', '#a04040'], T: ['#887050', '#584028'],
 }
 
-function drawTile(ctx, ch, x, y, kind, t, c, r) {
+function drawTile(ctx, ch, x, y, kind, t, c, r, scr) {
     const over = kind === 'over'
     const bg = over ? GRASS : (kind === 'shop' ? '#382008' : DK_BG)
     ctx.fillStyle = bg
     ctx.fillRect(x, y, TILE, TILE)
-    // grass texture (#7956 art pass): grain as texture, not litter — sparse
-    // 1px dark dots + one 2x1 dash at hashed positions, uniform density and
-    // low amplitude, plus an occasional light speck. The old isolated 2px
-    // dashes read as noise on the field and dulled entity readability.
+    // grass texture (#8839 item 3 art pass): the NES overworld floor is a
+    // REGULAR dot grid — the same 1px dark dots at the same offsets in every
+    // tile, which reads as woven texture. The #7956 pass scattered them by
+    // hash, and the field read as noise; a light centre dot completes the
+    // two-tone weave. Presentation only: no sim, hitbox or probe change.
     if (over) {
-        const h = (c * 7 + r * 13) & 7
         ctx.fillStyle = GRASS_D
-        ctx.fillRect(x + 2 + (h & 3), y + 3 + ((h >> 1) & 3), 1, 1)
-        ctx.fillRect(x + 10 - (h & 1), y + 9 + (h & 3), 1, 1)
-        ctx.fillRect(x + 5 + ((h >> 2) & 1), y + 12 - (h & 1), 2, 1)
-        if (h & 4) { ctx.fillStyle = GRASS_L; ctx.fillRect(x + 11 - (h & 3), y + 5 + (h & 1), 1, 1) }
+        ctx.fillRect(x + 4, y + 4, 1, 1)
+        ctx.fillRect(x + 12, y + 4, 1, 1)
+        ctx.fillRect(x + 4, y + 12, 1, 1)
+        ctx.fillRect(x + 12, y + 12, 1, 1)
+        ctx.fillStyle = GRASS_L
+        ctx.fillRect(x + 8, y + 8, 1, 1)
     }
+    if (ch === 'C') drawCave(ctx, x, y, c, r, scr) // #8839 item 5 art pass
+    if (ch === '#') drawTree(ctx, x, y, c, r)      // #8881: the legend's tree, not stone
     const w = NES[ch]
     if (w) {
-        if (ch === '#') drawStone(ctx, x, y, c, r, bg)
-        else if (ch === 'R') drawBrick(ctx, x, y, c, r)
+        if (ch === 'R') drawBrick(ctx, x, y, c, r)
         else {
             ctx.fillStyle = w[0]; ctx.fillRect(x, y, TILE, TILE)
             ctx.fillStyle = w[1]
             if (ch === 'x') { ctx.fillRect(x, y + 12, TILE, 4); ctx.fillRect(x + 11, y, 5, 12) }
             if (ch === 'g') { ctx.fillRect(x + 3, y + 2, 10, 12); ctx.fillStyle = '#38200a'; ctx.fillRect(x + 6, y + 6, 4, 6) }
-            if (ch === 'C') { ctx.beginPath(); ctx.arc(x + 8, y + 16, 9, Math.PI, 0); ctx.fill() }
             if (ch === 'D') { ctx.fillStyle = '#000'; ctx.fillRect(x + 2, y + 3, 12, 13); ctx.fillStyle = '#f8d878'; ctx.fillRect(x + 7, y + 9, 2, 2) }
             if (ch === 'S') { ctx.fillStyle = '#000'; ctx.fillRect(x + 2, y + 4, 12, 12) }
             if (ch === 'T') { ctx.fillStyle = '#301808'; ctx.fillRect(x + 6, y + 1, 3, 14); ctx.fillRect(x + 3, y + 7, 3, 3) }
@@ -338,11 +385,66 @@ function drawEnemy(ctx, e, t) {
     ctx.fillStyle = '#000'; ctx.fillRect(x + 4, y + 6, 2, 2); ctx.fillRect(x + 9, y + 6, 2, 2)
 }
 
+// #8839 item 6: ground pickups stop being flat slabs. Each one is a pixel map
+// with a dark outline in its own hue (the NES idiom: every sprite carries one
+// dedicated shade color), two-tone shading and a glint — the heart is nubs over
+// a shaded body, the rupee a cut diamond matching the HUD gem (static, the
+// era's rupees did not blink), the container a beveled gold frame around a
+// heart window with one slow sparkle. Original maps, code-generated; the
+// outlines come from a 4-neighbour pass over the body silhouettes.
+const HEART_ITEM = [
+    '..OO.OO...',
+    '.OXXOXXOO.',
+    'OXHHXXXXXO',
+    'OXXXXXXXXO',
+    '.OXXXXXXO.',
+    '..ORRRRO..',
+    '...ORRO...',
+    '....OO....',
+]
+const GEM_ITEM = [
+    '....O....',
+    '...OGO...',
+    '..OWGGO..',
+    '.OLLGGDO.',
+    'OLLGGGDDO',
+    '.OGGGDDO.',
+    '..OGGDO..',
+    '...ODO...',
+    '....O....',
+]
+const CONTAINER_ITEM = [
+    '.OOOOOOOOOOOO.',
+    'OWGGGGGGGGSSO',
+    'OGGGGGGGGGSSO',
+    'OGGIIIIIIISSO',
+    'OGG.XX.XX.SSO',
+    'OGGXHHXXXXSSO',
+    'OGGXXXXXXXXSSO',
+    'OGG.XXXXXX.SSO',
+    'OGG..RRRR..SSO',
+    'OGG...RR...SSO',
+    'OGGIIIIIIISSO',
+    'OSSSSSSSSSSSSO',
+    'OSSSSSSSSSSSSO',
+    '.OOOOOOOOOOOO.',
+]
+const ITEM_PAL = {
+    heart: { O: '#500000', X: '#f80000', R: '#a00000', H: '#f8b8b8' },
+    rupee: { O: '#004000', G: '#00d800', L: '#78f878', D: '#007800', W: '#f8f8f8' },
+    container: { O: '#402000', G: '#f8d800', S: '#a85000', I: '#000000', X: '#f80000', R: '#a00000', H: '#f8b8b8' },
+}
+function drawMap(ctx, map, x, y, pal) {
+    for (let r = 0; r < map.length; r++) for (let c = 0; c < map[r].length; c++) {
+        const col = pal[map[r][c]]
+        if (col) { ctx.fillStyle = col; ctx.fillRect(x + c, y + r, 1, 1) }
+    }
+}
 function drawItem(ctx, it, t) {
-    const x = Math.round(it.x + 3); const y = Math.round(it.y + 4)
-    if (it.kind === 'heart') { const b = (t >> 3) % 2; ctx.fillStyle = '#f80000' + ''; ctx.fillRect(x, y + b * 0, 10, 7); ctx.fillRect(x + 1, y - 2, 3, 3); ctx.fillRect(x + 6, y - 2, 3, 3); ctx.fillStyle = '#f8a8a8'; ctx.fillRect(x + 1, y + 1, 2, 2) }
-    else if (it.kind === 'rupee') { ctx.fillStyle = (t >> 4) % 2 ? '#00d800' : '#00a800'; ctx.fillRect(x + 2, y - 3, 6, 13); ctx.fillRect(x, y, 10, 7) }
-    else if (it.kind === 'container') { ctx.fillStyle = '#f8d800'; ctx.fillRect(x - 2, y - 4, 14, 14); ctx.fillStyle = '#a85000'; ctx.fillRect(x + 1, y + 2, 8, 4); ctx.fillStyle = '#f85800'; ctx.fillRect(x + 5, y - 1, 2, 2) }
+    const x = Math.round(it.x); const y = Math.round(it.y)
+    if (it.kind === 'heart') drawMap(ctx, HEART_ITEM, x + 3, y + 3, ITEM_PAL.heart)
+    else if (it.kind === 'rupee') drawMap(ctx, GEM_ITEM, x + 3, y + 3, ITEM_PAL.rupee)
+    else if (it.kind === 'container') drawMap(ctx, CONTAINER_ITEM, x + 1, y, { ...ITEM_PAL.container, W: (t >> 5) % 2 ? '#f8f8f8' : '#f8d800' })
 }
 
 function drawShot(ctx, q) {
@@ -380,12 +482,67 @@ function drawHeart(ctx, x, y, v) {
     if (v >= 1) { ctx.fillStyle = '#f8b8b8'; ctx.fillRect(x + 1, y + 1, 2, 1) }
 }
 
+// #8839 item 4: the status bar goes icon-driven, NES idiom. The gem is a cut
+// diamond — light facet top-left, dark facet bottom-right, one glint pixel —
+// and the bomb is a round body with a neck, a fuse and a spark that blinks on
+// the game tick. Original pixel maps, no assets.
+const GEM = [
+    '...G...',
+    '..WGG..',
+    '.LLGGD.',
+    'LLGGGDD',
+    '.GGGDD.',
+    '..GGD..',
+    '...D...',
+]
+const BOMB_ICON = [
+    '....S..',
+    '...F...',
+    '..N....',
+    '.BBBB..',
+    'HBBBBB.',
+    'HBBBBB.',
+    '.DDDD..',
+]
+function drawGem(ctx, x, y) {
+    for (let r = 0; r < GEM.length; r++) for (let c = 0; c < 7; c++) {
+        const ch = GEM[r][c]
+        if (ch === '.') continue
+        ctx.fillStyle = ch === 'L' ? '#78f878' : ch === 'D' ? '#007800' : ch === 'W' ? '#f8f8f8' : '#00d800'
+        ctx.fillRect(x + c, y + r, 1, 1)
+    }
+}
+function drawBombIcon(ctx, x, y, tick) {
+    for (let r = 0; r < BOMB_ICON.length; r++) for (let c = 0; c < 7; c++) {
+        const ch = BOMB_ICON[r][c]
+        if (ch === '.') continue
+        let col
+        if (ch === 'S') col = (tick >> 4) % 2 ? '#f8d800' : '#f8f8f8'
+        else if (ch === 'F') col = '#d8d8d8'
+        else if (ch === 'B') col = '#686868'
+        else if (ch === 'H') col = '#a8a8a8'
+        else if (ch === 'D') col = '#404040'
+        else col = '#686868' // N: neck, same as the body
+        ctx.fillStyle = col
+        ctx.fillRect(x + c, y + r, 1, 1)
+    }
+}
+
 // #6946: a tiny sword glyph for the HUD's weapon slot — lit when earned,
-// grey when not. Original pixel shape (blade / crossguard / grip), no assets.
+// grey when not. #8839 item 4: shaped further — a tapered tip, a two-tone
+// blade (light edge / shaded edge), a gold crossguard and a pommel, so the
+// silhouette reads as a sword even in the dim "not yet" state. No assets.
 function drawSwordIcon(ctx, x, y, dim) {
-    ctx.fillStyle = dim ? '#585858' : '#f8f8f8'; ctx.fillRect(x + 2, y, 2, 7)
-    ctx.fillStyle = dim ? '#585858' : '#f8d800'; ctx.fillRect(x, y + 6, 6, 2)
-    ctx.fillStyle = dim ? '#585858' : '#583018'; ctx.fillRect(x + 2, y + 8, 2, 3)
+    const lite = dim ? '#585858' : '#f8f8f8'
+    const edge = dim ? '#404040' : '#b8b8b8'
+    const gold = dim ? '#585858' : '#f8d800'
+    const grip = dim ? '#404040' : '#583018'
+    ctx.fillStyle = lite; ctx.fillRect(x + 2, y - 1, 1, 1) // tapered tip
+    ctx.fillStyle = lite; ctx.fillRect(x + 1, y, 3, 6) // blade
+    ctx.fillStyle = edge; ctx.fillRect(x + 3, y, 1, 6) // shaded right edge
+    ctx.fillStyle = gold; ctx.fillRect(x, y + 6, 6, 2) // crossguard
+    ctx.fillStyle = grip; ctx.fillRect(x + 2, y + 8, 1, 3) // grip
+    ctx.fillStyle = gold; ctx.fillRect(x + 1, y + 11, 3, 1) // pommel
 }
 
 // #4524: the shell chrome pills (ARCADE/FEEDBACK left, PAUSE/PADS/WATCH right)
@@ -402,13 +559,13 @@ function drawHud(ctx, s) {
     for (let i = 0; i < Math.ceil(s.maxHearts / 2); i++) {
         drawHeart(ctx, 84 + i * 11, 5, s.hearts - i * 2)
     }
-    ctx.fillStyle = '#f8f8f8'
-    ctx.fillText('RUPEE', 122, 13)
-    ctx.fillStyle = '#00d800'; ctx.fillRect(124, 17, 6, 9)
-    ctx.fillStyle = '#f8f8f8'; ctx.fillText(String(s.rupees), 132, 25)
-    ctx.fillText('BOMB', 160, 13)
-    ctx.fillStyle = '#a0a0a0'; ctx.beginPath(); ctx.arc(164, 21, 4, 0, 7); ctx.fill()
-    ctx.fillStyle = '#f8f8f8'; ctx.fillText(String(s.bombs), 171, 25)
+    // #8839 item 4: icon-driven status bar — the RUPEE/BOMB words are gone
+    // (RUPEE was a singular non-word); the gem and bomb glyphs carry the
+    // meaning the way the NES bar does, with the count beside each.
+    drawGem(ctx, 122, 17)
+    ctx.fillStyle = '#f8f8f8'; ctx.fillText(String(s.rupees), 131, 25)
+    drawBombIcon(ctx, 152, 17, s.tick)
+    ctx.fillStyle = '#f8f8f8'; ctx.fillText(String(s.bombs), 161, 25)
     // #6946: the pink RING bar is gone — no game rule ever fed it.
     // Row B (y 34..60): MAP + minimap (left), screen name (center-left), flags
     // (right) — full width, clear of every pill on every viewport.
@@ -433,7 +590,7 @@ function drawHud(ctx, s) {
     ctx.fillStyle = s.flags.sword ? '#f8f8f8' : '#585858'
     ctx.fillText(s.flags.sword ? 'MASTER SWORD' : 'NO SWORD', 144, 44)
     if (s.flags.bombsTaken || s.flags.bought) {
-        ctx.fillStyle = '#a0a0a0'; ctx.beginPath(); ctx.arc(138, 52, 4, 0, 7); ctx.fill()
+        drawBombIcon(ctx, 134, 48, s.tick)
         ctx.fillStyle = '#f8f8f8'; ctx.fillText('BOMB', 144, 55)
     } else {
         ctx.fillStyle = '#585858'; ctx.fillText('NO ITEMS', 134, 55)
@@ -537,7 +694,7 @@ export default function Zelda() {
             const scr = screenOf(g.scr)
             c.save(); c.translate(0, HUD) // #3132: scene renders under the top HUD band
             for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
-                drawTile(c, scr.rows[r][cc], cc * TILE, r * TILE, scr.kind, t, cc, r)
+                drawTile(c, scr.rows[r][cc], cc * TILE, r * TILE, scr.kind, t, cc, r, scr)
             }
             if (scr.blocksState !== false) { for (const b of g.blocks) { c.fillStyle = '#885030'; c.fillRect(b.c * TILE + 1, b.r * TILE + 1, 14, 14); c.fillStyle = '#583018'; c.fillRect(b.c * TILE + 4, b.r * TILE + 4, 8, 8) } }
             for (const p of g.pots) if (!p.smashed) { c.fillStyle = '#c86818'; c.fillRect(p.c * TILE + 3, p.r * TILE + 2, 10, 13); c.fillStyle = '#783808'; c.fillRect(p.c * TILE + 5, p.r * TILE + 4, 6, 3) }

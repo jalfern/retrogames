@@ -6,7 +6,7 @@ import { setStick, clearStick } from '../utils/padState'
 import { methodOf, press, release, setStickVec, clearHeld } from '../utils/onePad'
 import { actionCodeAt } from './actionHit'
 import { vpadSize } from './vpadSize'
-import { padFitScale, padRowScale, VPAD_FULL_HEIGHT_BUDGET, VPAD_STACK_HEIGHT_BUDGET, chipDocked } from './padFit'
+import { padFitScale, padRowScale, VPAD_FULL_HEIGHT_BUDGET, VPAD_STACK_HEIGHT_BUDGET, chipHome as chipHomeOf, CHIP_SIDE_TOP_MIN_PX } from './padFit'
 import { currentPadType, typesFor, setPadType, setChipDocked, PAD_TYPE_LABELS, tiltVec, tiltDeadZoned, tiltDirs } from './padTypes'
 import { GLASS, chipCls as skinChip, KNOB, STICK_RING, stickRingCls, stickKnobCls, IDLE_GHOST_MS, verbOf } from './padSkin'
 import { getPadVerbs, PADVERBS_EVENT, verbFor } from './padVerbs'
@@ -39,7 +39,7 @@ const IconBolt = ({ s }) => (
 // direction. Below this a touch is a tap (tap-to-start keeps its own meaning).
 const SWIPE_MIN = 24
 
-const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, visible = true, diag = false, skin = null }) => {
+const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdAction = null, fourthAction = null, fifthAction = null, visible = true, diag = false, skin = null }) => {
     const [held, setHeld] = useState(() => new Set())
     const [diagKeysState, setDiagKeysState] = useState(() => new Set())
 
@@ -147,20 +147,37 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const padRef = useRef(null)
     const fitRef = useRef(1)
     const [barH, setBarH] = useState(0) // #4323 — type-chip anchor (see measureFit)
+    // #8880 — the stage the chip must dodge: the game canvas's measured rect,
+    // the safe-area insets at each side (a landscape notch eats one), and the
+    // pad bar's top edge. Measured inside measureFit on every viewport move;
+    // null until the first measurement (the law then keeps the #7019 dock).
+    const [stage, setStage] = useState(null)
     // #7019 — where the type chip rides. Above the bar while that anchor
     // keeps it in the bottom band; docked in the top chrome band once a tall
-    // bar (landscape full pad) would lift it over the playfield's centre text.
-    // The law is pure in padFit (chipDocked) so padtypecheck pins it directly.
-    const chipDock = chipDocked(barH, vp.h)
+    // bar (landscape full pad) would lift it over the playfield's centre text
+    // — and #8880: only where that band IS chrome. A full-height canvas
+    // (the landscape phone) puts the playfield under the top band, and the
+    // chip rides the side letterbox instead. The law is pure in padFit
+    // (chipHome) so padtypecheck pins it directly.
+    const chipHome = chipHomeOf(barH, vp.h, vp.w, stage ? stage.canvas : null, stage ? stage.barTop : 0, stage ? stage.sal : 0, stage ? stage.sar : 0)
+    const chipSide = chipHome === 'left' || chipHome === 'right'
+    // The side letterbox's free band runs from under the corner pills (ARCADE
+    // + FeedbackButton, left; PAUSE + mute, right) to just above the bar; the
+    // chip centres in it.
+    const chipSideY = chipSide && stage
+        ? Math.max(CHIP_SIDE_TOP_MIN_PX, Math.round((CHIP_SIDE_TOP_MIN_PX + stage.barTop - 10) / 2) - 11)
+        : 0
     // #7040 — publish where the chip rides: the shell footer (App.jsx Layout)
     // yields the top chrome band while the docked chip competes with it on
     // padBand phones. Only a drawn chip competes — the chip exists when the
-    // game offers a real type choice. Unmount frees the band for the next
-    // route (the store keeps the last state; the footer must not stay faded).
+    // game offers a real type choice. #8880: only the 'top' home competes for
+    // that band — a side-letterbox or above-bar chip never touches it, so the
+    // footer keeps it. Unmount frees the band for the next route (the store
+    // keeps the last state; the footer must not stay faded).
     const chipShown = typesFor(pad).length > 1
     useEffect(() => {
-        setChipDocked(chipDock && chipShown)
-    }, [chipDock, chipShown])
+        setChipDocked(chipHome === 'top' && chipShown)
+    }, [chipHome, chipShown])
     useEffect(() => () => setChipDocked(false), [])
     const measureFit = useCallback(() => {
         const el = padRef.current
@@ -197,6 +214,38 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         // layout height to sit right. Layout height ignores child transforms,
         // so this is stable across fit-scaling.
         setBarH(rect.height)
+        // #8880 — the stage scan for the chip-home law: the game canvas (the
+        // first light-DOM canvas — the same pick dosCanvas falls back to),
+        // the bar's top edge, and the safe-area insets at each side (a
+        // landscape notch eats one; the law docks the chip on the roomier
+        // side). All three move together on a rotation. The functional-setter
+        // guard keeps this every-commit measurement from re-rendering when
+        // nothing moved (measureFit runs on every commit).
+        const barTop = Math.round(rect.top)
+        const cv = document.querySelector('canvas')
+        const cvr = cv ? cv.getBoundingClientRect() : null
+        // The insets come from env() through a throwaway probe: --sal/--sar on
+        // :root hold the raw env() token (unregistered custom properties never
+        // compute), so the only honest read is to lay one out and measure it.
+        const readInset = (side) => {
+            const el = document.createElement('div')
+            el.style.cssText = `position:fixed;top:0;left:0;height:0;visibility:hidden;pointer-events:none;width:env(safe-area-inset-${side}, 0px)`
+            document.body.appendChild(el)
+            const w = el.offsetWidth
+            el.remove()
+            return w
+        }
+        const sal = readInset('left')
+        const sar = readInset('right')
+        setStage((prev) => {
+            const canvas = cvr ? { x: Math.round(cvr.x), y: Math.round(cvr.y), w: Math.round(cvr.width), h: Math.round(cvr.height) } : null
+            const same = prev
+                && prev.barTop === barTop && prev.sal === sal && prev.sar === sar
+                && (prev.canvas === null) === (canvas === null)
+                && (!canvas || (prev.canvas.x === canvas.x && prev.canvas.y === canvas.y
+                    && prev.canvas.w === canvas.w && prev.canvas.h === canvas.h))
+            return same ? prev : { canvas, barTop, sal, sar }
+        })
         // #8775 — the row wrapper has TWO regimes, and the pivot differs:
         //  OVERFLOW (min-w-max engaged, box wider than the bar): the wrapper is
         //    ONE scaling block from bottom left, the #7778 stack law — its box
@@ -241,6 +290,24 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const cPtr = useRef(null)
     const fBtnRef = useRef(null) // #8117 the fourth verb (WEAR) rides the same law
     const fPtr = useRef(null)
+    const eBtnRef = useRef(null) // #8854 the fifth verb (BOMB) rides it one step further out
+    const ePtr = useRef(null)
+    // #8854 the compat-mouse law — measured on the new BOMB chip, and it
+    // predates the chip: React registers touchstart as PASSIVE at the root, so
+    // a chip's preventDefault cannot stop the browser's compat mouse events,
+    // and every tap delivered keydown TWICE (the touch, then the synthetic
+    // mouse after touchend) — a press verb fired twice per tap (POD launched
+    // and recalled, THROW burned two orbs, WEAR flipped and flipped back).
+    // One stamp per chip, on the event's OWN timeStamp (a pure read — the
+    // compat mouse lands within milliseconds of the touchend that spawned it,
+    // on the same clock): a mouse-down within a second of that chip's touchend
+    // is the touch's echo, not a click. A real mouse (stamp never set) passes
+    // untouched; the movement surfaces need no stamp — a doubled direction is
+    // absorbed, a doubled verb is not.
+    const aAt = useRef(-1e9)
+    const cAt = useRef(-1e9)
+    const fAt = useRef(-1e9)
+    const eAt = useRef(-1e9)
     const dirCodes = useRef([])
     const actCode = useRef(null)
     const dPtr = useRef(null)
@@ -342,7 +409,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                 vv.removeEventListener('scroll', measureFit)
             }
         }
-    }, [vp, ptype, visible, hidden, secondPad, thirdAction, fourthAction, secondActionProp, diag, skin, measureFit])
+    }, [vp, ptype, visible, hidden, secondPad, thirdAction, fourthAction, fifthAction, secondActionProp, diag, skin, measureFit])
 
     const fire = useCallback((code, type) => {
         window.dispatchEvent(new KeyboardEvent(type, {
@@ -361,10 +428,11 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         if (actCode.current) s.add(actCode.current)
         if (thirdAction && cPtr.current !== null) s.add(thirdAction.code)
         if (fourthAction && fPtr.current !== null) s.add(fourthAction.code) // #8117
+        if (fifthAction && ePtr.current !== null) s.add(fifthAction.code) // #8854
         for (const c of p2Codes.current) s.add(c)
         for (const c of diagCodes.current) s.add(c)
         setHeld(s)
-    }, [thirdAction, fourthAction])
+    }, [thirdAction, fourthAction, fifthAction])
 
     const setDirCodes = useCallback((codes) => {
         const prev = new Set(dirCodes.current)
@@ -437,6 +505,10 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             fPtr.current = null
             if (fourthAction) fire(fourthAction.code, 'keyup')
         }
+        if (ePtr.current !== null) { // #8854 the fifth verb releases with everything else
+            ePtr.current = null
+            if (fifthAction) fire(fifthAction.code, 'keyup')
+        }
         for (const c of p2Codes.current) fire(c, 'keyup')
         p2Codes.current = new Set()
         for (const c of diagCodes.current) fire(c, 'keyup')
@@ -472,7 +544,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         clearHeld()
         setStickUI({ active: false, ax: 0, ay: 0 })
         syncHeld()
-    }, [fire, syncHeld, thirdAction, fourthAction, fsReGhost])
+    }, [fire, syncHeld, thirdAction, fourthAction, fifthAction, fsReGhost])
 
     useEffect(() => {
         const onBlur = () => releaseAll()
@@ -826,9 +898,10 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         for (const t of e.changedTouches) aMove(t.clientX, t.clientY, t.identifier)
     }
     const aTE = (e) => {
+        aAt.current = e.timeStamp // #8854 the echo stamp: compat mouse follows the release
         for (const t of e.changedTouches) aEnd(t.identifier)
     }
-    const aMD = (e) => { e.preventDefault(); if (aPtr.current === null) aStart(e.clientX, e.clientY, 'm') }
+    const aMD = (e) => { e.preventDefault(); if (e.timeStamp - aAt.current < 1000) return; if (aPtr.current === null) aStart(e.clientX, e.clientY, 'm') }
     const aMM = (e) => { aMove(e.clientX, e.clientY, 'm') }
     const aMU = () => { aEnd('m') }
 
@@ -852,8 +925,8 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         syncHeld()
     }
     const cTS = (e) => { e.preventDefault(); for (const t of e.changedTouches) if (cPtr.current === null) cDown(t.identifier) }
-    const cTE = (e) => { for (const t of e.changedTouches) if (t.identifier === cPtr.current) cUp() }
-    const cMD = (e) => { e.preventDefault(); cDown('m') }
+    const cTE = (e) => { cAt.current = e.timeStamp; for (const t of e.changedTouches) if (t.identifier === cPtr.current) cUp() } // #8854 echo stamp
+    const cMD = (e) => { e.preventDefault(); if (e.timeStamp - cAt.current < 1000) return; cDown('m') }
     const cMU = () => { cUp() }
 
     // --- Fourth action (#8117): the same held-button law one verb further out —
@@ -873,9 +946,31 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         syncHeld()
     }
     const fTS = (e) => { e.preventDefault(); for (const t of e.changedTouches) if (fPtr.current === null) fDown(t.identifier) }
-    const fTE = (e) => { for (const t of e.changedTouches) if (t.identifier === fPtr.current) fUp() }
-    const fMD = (e) => { e.preventDefault(); fDown('m') }
+    const fTE = (e) => { fAt.current = e.timeStamp; for (const t of e.changedTouches) if (t.identifier === fPtr.current) fUp() } // #8854 echo stamp
+    const fMD = (e) => { e.preventDefault(); if (e.timeStamp - fAt.current < 1000) return; fDown('m') }
     const fMU = () => { fUp() }
+
+    // --- Fifth action (#8854): the same held-button law one verb further out —
+    // R-TYPE's BOMB (Y) spends the purse, the cabinet's second button. Own
+    // pointer, same synthesized keydown/keyup contract; a game that does not
+    // pass the prop never sees it.
+    const eDown = (id) => {
+        if (!fifthAction || ePtr.current !== null) return
+        ePtr.current = id
+        tick()
+        fire(fifthAction.code, 'keydown')
+        syncHeld()
+    }
+    const eUp = () => {
+        if (ePtr.current === null) return
+        ePtr.current = null
+        if (fifthAction) fire(fifthAction.code, 'keyup')
+        syncHeld()
+    }
+    const eTS = (e) => { e.preventDefault(); for (const t of e.changedTouches) if (ePtr.current === null) eDown(t.identifier) }
+    const eTE = (e) => { eAt.current = e.timeStamp; for (const t of e.changedTouches) if (t.identifier === ePtr.current) eUp() } // #8854 echo stamp
+    const eMD = (e) => { e.preventDefault(); if (e.timeStamp - eAt.current < 1000) return; eDown('m') }
+    const eMU = () => { eUp() }
 
     // --- #3108 extras: shoulder / diamond buttons, each with its own pointer.
     // The actzone law (#2324) pins ONE pointer per zone; the full pad's extra
@@ -1396,7 +1491,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                         ) : null}
                         {faceGrid}
                     </div>
-                ) : thirdAction || fourthAction ? (
+                ) : thirdAction || fourthAction || fifthAction ? (
                     <div className="pointer-events-auto flex items-end select-none" style={{ gap: sz.gap }}>
                         {fourthAction && (
                             <div
@@ -1430,6 +1525,23 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                                 onMouseLeave={cMU}
                             >
                                 <span className="text-white font-bold leading-none" style={{ fontSize: sz.font((thirdAction.label || 'C').length) }}>{thirdAction.label || 'C'}</span>
+                            </div>
+                        )}
+                        {fifthAction && (
+                            <div
+                                ref={eBtnRef}
+                                data-vc="e"
+                                data-key={fifthAction.code}
+                                style={btnStyle}
+                                className={`${actBase} touch-none ${isHeld(fifthAction.code) ? 'bg-violet-400/40 ring-white/90 scale-95 brightness-150' : 'bg-violet-500/25 ring-white/60'}`}
+                                onTouchStart={eTS}
+                                onTouchEnd={eTE}
+                                onTouchCancel={eTE}
+                                onMouseDown={eMD}
+                                onMouseUp={eMU}
+                                onMouseLeave={eMU}
+                            >
+                                <span className="text-white font-bold leading-none" style={{ fontSize: sz.font((fifthAction.label || 'E').length) }}>{fifthAction.label || 'E'}</span>
                             </div>
                         )}
                         {(showA || secondAction) ? (
@@ -1516,10 +1628,14 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                 and never scales with the clusters. #7019 — it rode above the
                 bar unconditionally, and on a short landscape viewport a tall
                 bar (the #3986 full-pad budget) lifted it into the middle of the
-                playfield, over the countdown. The chipDocked law (padFit) now
+                playfield, over the countdown. The chipHome law (padFit) now
                 picks its home: above the bar while that keeps it in the bottom
                 band, docked in the top chrome band (the ARCADE/PAUSE row) when
-                it would not — the centre of the picture belongs to the game. */}
+                it would not — the centre of the picture belongs to the game.
+                #8880 — the top band is only chrome where the canvas is
+                letterboxed; on a full-height canvas (the landscape phone) the
+                chip rides the side letterbox in its compact form instead, so a
+                control never parks on the game's HUD. */}
             {typesFor(pad).length > 1 && (
                 <button
                     data-vc="typecycle"
@@ -1530,11 +1646,23 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                         setPadType(pad, next)
                     }}
                     className="fixed left-1/2 -translate-x-1/2 z-50 pointer-events-auto rounded-full px-3 py-1 font-mono text-[9px] tracking-[0.3em] text-white/50 ring-1 ring-white/20 bg-white/5 backdrop-blur-md active:bg-white/20 select-none"
-                    style={chipDock
+                    style={chipHome === 'top'
                         ? { top: 'calc(0.75rem + env(safe-area-inset-top))' }
-                        : { bottom: `calc(0.5rem + env(safe-area-inset-bottom) + ${barH + 2}px)` }}
+                        : chipSide
+                            ? {
+                                top: chipSideY,
+                                ...(chipHome === 'left'
+                                    ? { left: 'calc(env(safe-area-inset-left, 0px) + 0.75rem)' }
+                                    : { left: 'auto', right: 'calc(env(safe-area-inset-right, 0px) + 0.75rem)' }),
+                                // Tailwind v4's -translate-x-1/2 rides the native
+                                // `translate` property — none of `transform` cancels
+                                // it; the side home must clear both explicitly.
+                                translate: 'none',
+                                transform: 'none',
+                            }
+                            : { bottom: `calc(0.5rem + env(safe-area-inset-bottom) + ${barH + 2}px)` }}
                 >
-                    PAD · {PAD_TYPE_LABELS[ptype] || ptype} ▸
+                    {chipSide ? `${PAD_TYPE_LABELS[ptype] || ptype} ▸` : `PAD · ${PAD_TYPE_LABELS[ptype] || ptype} ▸`}
                 </button>
             )}
         </>

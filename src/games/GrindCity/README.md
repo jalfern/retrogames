@@ -105,7 +105,7 @@ a real verdict, and attract skates alone (no ghost, no stale card).
 | key / pad | action |
 |---|---|
 | ← → | steer |
-| ↓ | crouch / pump (speed down slopes) |
+| ↓ | crouch / pump (speed down slopes) · **press mid-grind** = TRANSFER onto the next rail in reach — the combo carries, a miss bails (#8842) |
 | A (`Space`) | ollie · **hold in the air** = grab (MONGOL, MEND, STALEFISH…) · **press on landing** = manual · **↓+A at a coping lip** = STALL (#3289) · **A on a steep wall (≥0.7)** = WALL PLANT — the climb converts into pop (#3941) |
 | B (`Shift`) | kickflip on the ground · flat spin in the air · **hold on a rail** = rail grab (FEEBLE/CROOKED, #3289) |
 | steer + A | land the completed 180 rolling = **SWITCH** (+25% per trick until the next rolling 180, #3941) |
@@ -116,8 +116,11 @@ a real verdict, and attract skates alone (no ghost, no stale card).
 Touch pad (phones): **A = OLLIE** (Space), **B = PUMP** (Shift) — verb labels from the registry `pad:` block (`src/config/games.js`), not letters.
 
 Rails auto-latch when airborne nearby (nose or tail, travel-aware). Grinds
-break off the end with a pop. Combo multiplier = distinct tricks + 1 (cap ×10);
-bailing forfeits the unbanked chain — the same rule as the real games.
+break off the end with a pop. **Press ↓ mid-grind to TRANSFER** onto a second
+rail inside the reach (#8842) — the combo carries across the link (rail-to-rail
+with no air, so it is not a RAIL LINE), the Transfer word banks at the landing,
+and a press that misses the window bails. Combo multiplier = distinct tricks + 1
+(cap ×10); bailing forfeits the unbanked chain — the same rule as the real games.
 
 ## The park (all in `park.js`)
 
@@ -15581,3 +15584,207 @@ clock keeps descending (35 — the ladder runs 65/60/55/50/45/40/35).
   delta, logic verified; CI re-runs the file as committed). eslint clean.
   STILL OPEN for the next session: browser screenshots (desktop + phone —
   the sameness test's visual record), the full README polish, then the PR.
+
+## THE TRANSFER (#8842 — the tricks-and-combos axis: rail-to-rail without dropping the line, lane c)
+
+A grind that ends where it began is a dead end; the classics let you *move*
+between steels mid-line. **THE TRANSFER** steps the grind from one rail onto a
+second rail inside the reach — the combo carries across the link, the Transfer
+word banks at the landing, and a press that MISSES the window bails. The verb
+is the auto-latch's own ↓ press, one button and no new controller: *press ↓
+mid-grind* to re-latch onto the next steel.
+
+- **THE INPUT.** The ↓ press EDGE during a live grind — the same latch input
+  `tryLatch` reads (held-↓ never re-triggers; a tap is the ask). No frozen
+  stream or bot line presses ↓ during a grind, so the attract line, the graded
+  win line and every replay wire are provably unchanged (the autopilot never
+  presses ↓, and `grindcheck`'s honesty counter pins it).
+- **THE WINDOW.** `TRANSFER_REACH = 2.5` m horizontal, measured via
+  `railClosest` from the rider's body to the candidate rail. Only rails the
+  sim already authors sit inside it: the six natural chains (ledge→link→rim,
+  roof2→bank-spur→bowl-rim, deck-lip→deck-edge→deck-bar) all land start-to-start
+  (B.t=0, travel=+1) inside 2.5 m; the diagonal neighbours (plaza→stair etc.)
+  sit ≥3.9 m out and stay out. `findTransfer` clamps the landing `t` to
+  `[0.02, 0.98]` by travel sign so a transfer never lands on a rail's cap.
+- **THE COMBO CARRIES.** A transfer is rail→rail with NO air, so it is not a
+  RAIL LINE link: `chain`, `chainPts`, `chainClean`, `lastRail`, `railLineN`,
+  `dare` and `stats.grinds` are all untouched, no grind cooldown fires, and the
+  grind branch returns before the bank clock so no bank can fire mid-transfer.
+  The Transfer word banks at `land()`'s completion margins like every commit
+  (`TRICK_PTS.Transfer = 90`, the top rail-grind price). The re-latch seeds its
+  own grind drift (`(rnd(s) − 0.5) × 0.5 × steelWobble`) — slice 146's seed
+  count re-anchors ×1→×2, and slice 149's tell-zero discipline re-anchors
+  SEVEN→EIGHT sites (the fresh steel starts its meter silent).
+- **THE MISS BAILES.** A ↓ that MISSES the window is a committed miss
+  (#3233 read = commit): the rider tumbles and the unbanked chain is forfeited
+  — the risk is the twin of the reward. The isolated `bar` rail (>3.7 m from
+  any neighbour) is the miss-bail proof steel.
+- **THE PROOF.** grindcheck grows five `#8842` laws — the re-latch + combo
+  carry + word pay + ↓-edge, the miss-bail on the isolated bar, the
+  deliberate-ask control (no ↓ = inert), the exported `TRANSFER_REACH` window,
+  and THE TRANSFER STREAM (ledge→link→rim, two transfers on the ↓ press at each
+  window, combo alive across both links, no tumble). Prove-red: the
+  `transferdrop` mutant drops the combo at the step and the carry law reddens
+  (`mutate transferdrop: caught`). The auto-latch stays forgiving — `tryLatch`
+  never transfers. `RUN_V` stays 12 (`dPrev` is invisible to `stateOf`/
+  `hashState`); both bot lines stay byte-identical.
+
+## THE LOT WEARS STEEL (#8871 — the rails-and-grinding axis: the fifth park's own steel, lane c)
+
+The game's own honest list said it: THE LOT was *the only park in prod with no
+grindable steel* — plaza, East, quarry, commons and the terminal all pour
+steel; the lot poured asphalt. Jon's item 2 ("I love grinding/rails, so
+something there") closes the gap: **PARK5_RAILS**, three pieces of construction
+steel squared to the lot's grid, appended LAST into RAILS (the TERMINAL_RAILS
+precedent, #8820) so every stored `grind.ri` index rides untouched — the
+census reads 27 rails across six districts, the lot's three taking 24..26.
+The #7816 dormancy law is RETIRED for the lot and the pin INVERTS: the lot's
+ground carries only the lot's own steel, and every other rail still stays out
+of its interval. All three ride bare — `kind: 'rail'`, no lip/deck/spot flags,
+the terminal's own vocabulary — and the census reads them as standard steel
+(RAIL_TOLL, the plaza bar's precedent).
+
+- **THE DECK-EDGE LINE.** `{215, 2.7, -16} → {231, 2.7, -16}`: the house law
+  0.7 over DECK5's crisp south pour lip (deck top 2.0 + 0.7), inset 1 m from
+  the deck's x-ends (the mezz-rail precedent, #8820). The 0.7 mount stands
+  above the non-lip auto-latch window exactly like the mezz-rail (0.7 >
+  GRIND_DY 0.52) — the rider **ollies** onto it, and the pour below stays the
+  drop-off line it always was. The deck's south face IS the line; its edge
+  becomes grindable steel.
+- **THE RAMP HANDRAIL.** `{215.5, 0.7, -40} → {215.5, 2.7, -26}`: a straight
+  chord flanking RAMP5's climb lane at x = 215.5, inside the lane's west
+  x-flank band [215, 216] and clear of the smoothstep (the band fades the lane
+  to half height there, so the rail never rides the surface the board rolls
+  on). A chord cannot hold the strict 0.7±0.02 mount mid-span — the chord
+  opens over the flank's smoothstep — so it stands its own honest law: **stands
+  ≥ 0.7 over ground everywhere** (measured 0.79 min over the samples, 1.70 at
+  the crest) **and its foot end caps house 0.7 exactly**. It auto-catches a
+  rider rolling the lane's west edge in the crest's last metres (the chord
+  closes on the smoothstep up there, inside the dy window), and is ollie steel
+  elsewhere on the climb. The bot at lane center (x ≈ 220) is 4.5 m away — it
+  never latches.
+- **THE FOUNDATION BEAM.** `{232.5, 0.15, 21} → {232.5, 0.15, 37}`: steel
+  across PAD5's drained floor at the pad's center line, inset 1 m from the
+  mouth, house 0.7 over the floor (-0.55 + 0.7 = 0.15) — grindable in and out
+  at speed (pop the north rim, drop onto the beam, ride south, pop the south
+  rim; the poured rims stay terrain pop lips). The world's only sunken-bed
+  steel: its legs stand on the pad floor (art.js's leg base becomes
+  `min(0, groundHeightAt)` — strictly additive, every prior leg byte-identical
+  since no prior leg site has sub-zero ground), and its trail ribbon is
+  skipped (the #5655 `parkHeight` plane would float 0.55 above the drained
+  floor; the beam wears its own line — the steel and its legs).
+- **THE STREAM.** THE LOT STREAM rides the park's line end to end on its own
+  steel: drop-in at the seat's north apron → the ramp climb → the deck → the
+  ollie onto the deck-edge line from the lip approach (the press at x 222.1
+  heading 20° — the flight carries the rider into the latch window mid-rail:
+  latch at x 225.5, t 0.66) → the 5.5 m ride east → the tip pop → the run-out
+  onto the lot's flat. No tumble at any tick, 4.62 s inside the stage's own
+  40 s clock, five seeds identical. Prove-red: splice the deck-line out of
+  PARK5_RAILS and the run never latches — `pressed=true deck-line=false
+  secs=null` — the row is red on the steel's absence (the census and plaza
+  laws redden beside it — they pin the steel's existence, which is the point).
+- **THE CAMERA BILL.** grindcamcheck ALL GREEN over the composed rails: the
+  ride sweep clear on all 27 rails (37824 poses — both directions ×
+  chase/action/replay × bomb/crawl), 0 clamp rail-push events over 6304
+  rail-riding poses, min rail dist 0.45 (the keep-off radius), min ground
+  clear 0.30. The kit law stands unchanged and still true: all three rails
+  lie inside zones it already excludes (the handrail inside the ramp lane's
+  band, the deck-line inside the deck + pour, the beam inside the pad +
+  rims), so no anchor sits on or beside the new steel.
+- **HONEST GAPS.** The stream rides the deck-edge line; the handrail and the
+  beam are proven by the latch proofs (16 rails, the lot's three at stage 11),
+  the mount law and the camera sweep, but no recorded stream rides them — the
+  handrail's first real ride is the next player's, and the beam's in-and-out
+  line is the pad's own, a later session's read. The `lot` leg re-record rides
+  the baseline floor when #8832's pin clears (gap 8's tail); until then the
+  critic judges on the standard recorded runs at the low bar with the note
+  (#8522's own rule) — the grindcheck laws carry the proof either way. The
+  pinned bot lines stay byte-identical (the new rails enter no frozen stream —
+  the #8842 precedent); RUN_V stays 12 (the rails are pure park data —
+  `stateOf`/`hashState` never hashed RAILS).
+- **THE PROOF.** grindcheck ALL GREEN (1516 PASS, 0 FAIL — the census
+  re-anchored 24→27, the mount law strict for deck-line + beam with the
+  handrail chord's own law, the latch proofs 13→16 with the lot's stage-11
+  branch, the #7816 dormancy pin inverted, the slice-174 ring total
+  3307→3770, and THE LOT STREAM). grindcamcheck ALL GREEN (57 PASS). eslint
+  clean on the touched files (0 errors). Build green.
+
+## THE SKATE SURFACES (#8840 — the look axis: five parks, five ground languages, lane d)
+
+The sameness test's answer: the five live parks shared ONE surface language —
+the line read as one park in five places, one tint apart. This slice gives
+each district the ground language it actually is, and it rides the mesh's OWN
+vertex palette — slice 199's composite law (wear rides the palette; the
+surface identity rides the same palette, never an unlit overlay, never
+geometry: park.js's heightfield is still the physics).
+
+- **THE LAW MODULE.** `surfaces.js` — Node-safe and pure like the rest of the
+  law modules (wear.js / polish.js / puddles.js): no THREE, no DOM, no RNG.
+  Every number comes from the ground hash (the same n2 shape the district
+  mottles use — single-sourced as `h2`), so the park is stable frame to frame
+  and identical on any machine. `districtAt(x, z)` mirrors concreteColor's
+  branches EXACTLY (east strict at both bounds — the seam vertex at x = 56
+  takes the plaza's pour; the quarry/commons/lot/terminal seams take their
+  own), so the key and the base pour can never disagree about which ground a
+  vertex stands on. `surfaceLaw` runs AFTER the district's base pour and
+  BEFORE the depth/slope/mottle/wear laws: the identity sets the language,
+  the aging laws still age it. THE TERMINAL IS IDENTITY — #8820's key stays,
+  ground and steel alike.
+- **THE FIVE LANGUAGES.** PLAZA: expansion-joint seams on the 4 m grid —
+  aligned with the baked texture's own 4 m tiles, so the palette DOUBLES the
+  tile law — plus slab-scale pour/repair patches. EAST: a warm brick cast in
+  running bond (course-scale mottle, spalled courses), the dock aprons as
+  cool steel plate with 4 m panel seams, the canal's damp kept. QUARRY: sawn
+  block seams (straighter and more regular than the plaza's joints — cut
+  stone is squareness) with course banding. COMMONS: packed-earth paths along
+  the walkers' OWN circuits (`COMMONS_WALKERS` single-sourced — earth never
+  appears where no one walks) with a dry grass-edge fringe. THE LOT: worn
+  court-paint lines — boundary, center line, center circle — on the yard's
+  flat open ground, hash-broken where the paint has lifted, the center line
+  keyed yellow.
+- **THE COURT'S PLACEMENT LAWS.** Every court edge a whole MESH_STEP multiple
+  (one vertex wide at the 0.8 m grid — a worn stripe at speed, never a
+  geometry claim), the lines clamp to the court's extent (paint never bleeds
+  past a corner), the box sits on ground where `park5Height` is exactly 0 and
+  clear of the ramp/deck/mound/footings/pad/curb (no steel rides it — the
+  lot holds no rails over the court). grindcheck pins all of it.
+- **THE STEEL WEARS ITS DISTRICT.** `STEEL_FINISH` — galvanized zinc at the
+  water and the work yards (EAST, LOT: cooler, brighter, more metallic),
+  painted steel in the park (PLAZA's faded civic blue-grey — its own current
+  look, QUARRY's bone, COMMONS's garden green), coping paint per district,
+  district caps at the latch points. `paintRailSteel` rides the barrel's own
+  vertex colors: the ridden top line carries the contact sheen — brightest at
+  the latch points (t = 0.18/0.5/0.82, the same single-sourced list the feet
+  and caps ride), oxidized dark between; copings chip to bare steel at the
+  hash's spots; `lip: true` rails earn a wider, brighter highlight line so the
+  edge reads at speed. This is the park's traffic remembered AT BUILD TIME —
+  wear.js still owns this run's scuffs, and the two layers ride separately.
+  THE TERMINAL keeps its exact current steel: same geometry (one height
+  segment), same materials, no vertex pass.
+- **THE TRANSITION STAIN.** The arc under a coping's crest is the one every
+  landing walks: the transition face (sloped ground within 1.8 m of a coping,
+  below its crest) carries the walked-hundred-times stain, deepening toward
+  the crest. The slope gate keeps it on the ARC — flat aprons keep their own
+  wear laws. The terminal never.
+- **THE PROOF.** grindcheck grows five `#8840` laws — the module's purity
+  (no three, no RNG, RUN_V stays 12), the district keys (the pours' own
+  strictness), the ANTI-FLATTEN core (five distinct languages from one
+  neutral pour at sampled vertices, the terminal's sample frozen byte-exact),
+  the court's placement (grid / flat / clear / footprint), and the steel's
+  finish (six keys, the terminal's row the bytes it replaces, the plaza's bar
+  its own current look, five pairwise-distinct bars, steelFor reading the
+  SAME districtAt the ground does, and the art wire: hook site, import, the
+  terminal's skipped contact pass, its original geometry, the cap recipe).
+  Prove-red: the `surfacesflat` mutant flattens surfaceLaw to identity and
+  the anti-flatten law reddens (`mutate surfacesflat: caught`). Two source
+  pins re-anchored with justification (#8842 precedent): slice 172's cylinder
+  construction site grew heightSegments (the contact pass needs segments
+  along the barrel), and slice 200's railMat bytes moved from art.js into
+  surfaces.js's STEEL_FINISH — both pins' intents stand, their sites moved.
+- **HONEST GAPS.** The lip highlight is lip-only by design (ledge,
+  shelf-north/south, esplanade — the `lip: true` rails); non-lip copings get
+  chips + contact sheen, not the wider line. The lot's court is palette-only
+  — it marks the yard, it never implies a geometry the sim doesn't have. The
+  vertex pass is static: a run's scuffs still come from wear.js over the top
+  (two layers, one source each). And the terminal is untouched everywhere —
+  its pair on the sheet is the freeze's proof, not a before/after.
