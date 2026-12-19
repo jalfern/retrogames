@@ -4,7 +4,7 @@
 // math for that backdrop: a skyline ring, plaza walkers and ring-road traffic.
 // Zero THREE, zero randomness (every jitter derives from the index), Node-safe —
 // grindcheck laws it directly. The sim never imports this file.
-import { parkHeight, park4Height, PARK2, MESH_RANGE, MESH_EAST } from './park.js'
+import { parkHeight, park4Height, park5Height, PARK2, MESH_RANGE, MESH_EAST } from './park.js'
 
 // deterministic hash — same tower, same world, every run
 const fr = (i, salt) => {
@@ -1048,6 +1048,89 @@ export const LOT_KIT = LOT_ANCHORS.map((a, i) => ({
         r: fr(i * 7 + j, 207) * Math.PI,
     })),
 }))
+
+// ── #9061 — THE LOT WEARS ITS CROWD: the work yard's own people ─────────────
+// The lot was the run set's last district with no humans at any depth: every
+// other park wears its own crowd (WALKERS on the street ring #8729, the
+// commons' circuits #8727, STANDERS at the plaza's line #8320) while the lot
+// wore kit only. The yard's people belong to the yard's site — spectators at
+// the seam line's fence (the yard's west boundary, #8780's barrier row),
+// workers by the staged kit (the gravel spills, the tripod lights, the pad's
+// rim barriers), kids on the court's flat (LOT_COURT's worn paint, #8840).
+// The standers' IDLE law (#8320): seated, idle, they never block the line —
+// pure idle math, draw-only, the sim never sees any of it. Anchors ride the
+// kit's own flat-floor law: every seat reads park5Height 0 and sits clear of
+// the seat's shoulder, the ramp lane, the deck and its pour, the leaning
+// dump, the footing grid, the pad and its rims, the street curb and every
+// rail corridor (grindcheck's #9061 law measures all of it). The wardrobe is
+// the same palettes in the same human build range (#7800 item 2's law), a
+// different salt window so the yard's crowd is not the plaza's re-hued — and
+// the kids run shorter than the adults' band, the yard's own read.
+export const LOT_CROWD = [
+    // the spectators at the seam line's fence — west boundary, facing the yard
+    { x: 199.1, z: -26, ry: Math.PI / 2, kind: 'watch' },
+    { x: 199.1, z: -17, ry: Math.PI / 2, kind: 'watch' },
+    { x: 199.4, z: -5, ry: Math.PI * 0.55, kind: 'lean' },
+    { x: 199.1, z: 9, ry: Math.PI / 2, kind: 'watch' },
+    { x: 199.1, z: 21, ry: Math.PI / 2, kind: 'phone' },
+    { x: 199.1, z: 31, ry: Math.PI / 2, kind: 'watch' },
+    // the workers by the staged kit — the ramp mouth, the walk lights, the
+    // gravel spills, the pad's rim, the staged fill south of the pad
+    { x: 211.6, z: -40.6, ry: -Math.PI * 0.4, kind: 'lean' },
+    { x: 206.3, z: -19.2, ry: Math.PI * 0.9, kind: 'lean' },
+    { x: 213.6, z: -7.6, ry: Math.PI * 1.2, kind: 'phone' },
+    { x: 229.6, z: -6.2, ry: -Math.PI * 0.7, kind: 'lean' },
+    { x: 234.3, z: -7.4, ry: -Math.PI * 0.6, kind: 'phone' },
+    { x: 231.2, z: 16.2, ry: Math.PI * 0.15, kind: 'lean' },
+    { x: 231.9, z: 40.5, ry: Math.PI * 0.9, kind: 'phone' },
+    // the kids on the court's flat — the worn paint is their ground
+    { x: 206.6, z: 24.8, ry: Math.PI * 0.3, kind: 'watch', kid: true },
+    { x: 216.9, z: 29.6, ry: Math.PI * 1.1, kind: 'watch', kid: true },
+    { x: 210.4, z: 34.8, ry: Math.PI * 0.8, kind: 'watch', kid: true },
+    { x: 220.6, z: 21.8, ry: -Math.PI * 0.5, kind: 'lean', kid: true },
+    { x: 212.2, z: 18.6, ry: Math.PI * 0.95, kind: 'watch', kid: true },
+]
+
+/** Pose of lot-crowd figure i at world time t — the standers' idle law
+ *  (breathing, a slow weight shift, the watchers' head turn) seated on the
+ *  lot's OWN ground: park5Height at the anchor, which the #9061 law pins to
+ *  exactly 0. Pure function of t, draw-only like the rest of this file. */
+export function lotCrowdPose(i, t) {
+    const c = LOT_CROWD[i % LOT_CROWD.length]
+    const ph = t * 1.7 + i * 3.7
+    return {
+        x: c.x,
+        z: c.z,
+        y: park5Height(c.x, c.z),
+        ry: c.ry,
+        kind: c.kind,
+        breathe: Math.sin(ph) * 0.012,
+        shift: Math.sin(ph * 0.43 + 1.2) * 0.5 + 0.5,
+        headTurn: Math.sin(ph * 0.31 + i) * (c.kind === 'watch' ? 0.55 : 0.22),
+        lean: c.kind === 'lean' ? 0.16 : 0,
+    }
+}
+
+// The yard's wardrobe: the same palettes the plaza's and the commons' wear
+// (#7800 item 2's law — in-palette, deterministic, human build range), a
+// different salt window so the lot's crowd is not either's crowd re-hued;
+// the kids ride a shorter band than the adults' — a yard's kids are kids.
+export const LOT_CROWD_LOOKS = LOT_CROWD.map((c, i) => {
+    const pick = (salt, arr) => arr[Math.min(arr.length - 1, Math.floor(fr(i, salt) * arr.length))]
+    return {
+        skin: pick(176, SKIN_TONES),
+        shirt: LIFE_HUES[(i + 4) % LIFE_HUES.length],
+        pants: pick(177, PANT_HUES),
+        shoe: pick(178, SHOE_HUES),
+        hair: pick(179, HAIR_HUES),
+        hat: pick(188, HAT_KINDS),
+        hatHue: pick(189, HAT_HUES),
+        jacket: fr(i, 190) < 0.34 ? pick(198, JACKET_HUES) : null,
+        longSleeve: fr(i, 199) < 0.5,
+        height: c.kid ? 0.72 + fr(i, 180) * 0.1 : 0.95 + fr(i, 180) * 0.13,
+        build: 0.92 + fr(i, 152) * 0.16,
+    }
+})
 
 // #8820 — THE TERMINAL: the sixth park's grade — the FIRST indoors. Every
 // other park wears the sky as its ceiling; the terminal wears a roof, and
