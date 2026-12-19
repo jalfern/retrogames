@@ -487,11 +487,28 @@ export const CHUTE3 = { x0: 138, floor: -4.6, cut: 0.9, hw: 3, fade: 0.7 }
 // rim is the waist crest — x 118, the bowl's b2 = 1 line, flat 0 apron under
 // it: the flow line's own steel. A low kicker launch dips into the window
 // and is caught; a speed carrier flies over it exactly as the terrain always
-// did; the stall reads it through lipNear's own reach.
+// did; the stall reads it through lipNear's own reach. #8974 appended the
+// quarry's link rail as the fourth (bare, kind 'rail' — the #8890 lot-link's
+// own vocabulary), so the benches' ledge line answers steel north of the
+// bench.
 export const PARK3_RAILS = [
     { id: 'shelf-north', ax: 114.7, ay: 1.55, az: 11, bx: 114.7, by: 1.55, bz: 29, kind: 'rail', lip: true },
     { id: 'shelf-south', ax: 114.7, ay: 1.55, az: -29, bx: 114.7, by: 1.55, bz: -11, kind: 'rail', lip: true },
     { id: 'pit-rim', ax: 118, ay: 0.7, az: -5, bx: 118, by: 0.7, bz: 5, kind: 'coping' },
+    // The link rail — #8974 THE QUARRY BENCHES RIDE THE LINE: the quarry's
+    // first RAIL LINE link, the #8890 lot-link's own shape one park further
+    // west. ONE collinear rail on the bench line's own axis (x = 114.7, the
+    // shelves' ledge line), house 0.7 over the flat apron north of the bench
+    // (the bench band ends at z 32; ground 0 beyond — the mount law's
+    // every-sample read), the link seated z 32..37 with its foot AT the
+    // fade's end: shelf-north's tip pop (z 29, y 1.55) is near-flat — the
+    // feet cross the link's own level (y 0.7) at z ≈ 32.4, inside the span —
+    // and the 1.5 s window carries the catch: steel left, steel caught, air
+    // between. The link's tip pops the rider onto the quarry's flat north
+    // apron. Appended LAST inside PARK3_RAILS: the #8761 three keep 17..19
+    // byte-identical, and the districts below the seam ride the census's own
+    // re-pin (#8793 composed the East mid-list the same way).
+    { id: 'quarry-link', ax: 114.7, ay: 0.7, az: 32, bx: 114.7, by: 0.7, bz: 37, kind: 'rail' },
 ]
 
 /** The East District's surface height at (x, z). Same laws as parkHeight,
@@ -1023,10 +1040,11 @@ export const TERMINAL_RAILS = [
 // rides untouched, the deck-bar precedent #8096).
 // #8871 — the array's sixth source: PARK5_RAILS, the lot's own steel,
 // appended LAST (the TERMINAL_RAILS precedent, #8820) so every stored
-// grind.ri index — the plaza's 0..10, the East's 11..16, the quarry's
-// 17..19, the commons' 20..21, the terminal's 22..23 — rides untouched,
-// and the lot's four take 24..27 (#8890's link rail appended last inside
-// PARK5_RAILS, the same append-only law one array down).
+// grind.ri index — the plaza's 0..10, the East's 11..16 — rides untouched;
+// #8974 appended the quarry's link rail LAST inside PARK3_RAILS, so the
+// quarry's four take 17..20, the commons' two 21..22, the terminal's two
+// 23..24 and the lot's four 25..28 (the census re-pins the seam, #8793's
+// own precedent — the East composed mid-list the same way).
 export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS]
 
 /** The terminal's surface height at (x, z). The same helper laws (ss/band),

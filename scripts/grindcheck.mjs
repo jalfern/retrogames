@@ -303,7 +303,7 @@ if (MUTI > -1 && !MUT) {
         'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner', 'strayslot', 'fbblind', 'inkdead', 'swellwide',
         'steelpop', 'steelwobble', 'endpop', 'linelost', 'linewindow', 'linewire', 'seatmute',
         'riderflat', 'ridersaveclobber', 'riderjunkaccept', 'riderunwire',
-        'copingverbs', 'lot-link']
+        'copingverbs', 'lot-link', 'quarry-link']
     const survived = []
     const crashed = []
     const anchored = []
@@ -5678,6 +5678,86 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             !stream.tumbled && stream.linked && stream.railLine &&
             stream.popped && stream.runOut !== null && stream.runOut > stream.successSecs,
             `linked=${stream.linked} railLine=${stream.railLine} secs=${stream.successSecs} runOut=${stream.runOut} tumbled=${stream.tumbled}`)
+    }
+
+    // #8974 — THE QUARRY BENCHES RIDE THE LINE: the quarry's first RAIL LINE
+    // link, the #8890 lot-link's own shape one park further west. The bench
+    // line's tip pop carries the rider onto the link, the Rail Line pays, the
+    // link's tip pops him onto the flat north apron. Prove-red: splice the
+    // link out of the composed city and the sentence loses its second steel —
+    // linked/railLine false, the link row red on the link's absence while the
+    // base sentence stays green (its own read, no bound) and the census laws
+    // redden beside it.
+    {
+        if (MUT === 'quarry-link') RAILS.splice(RAILS.findIndex((r) => r.id === 'quarry-link'), 1)
+        const streamRun8974 = (v0) => {
+            const s = makeGame(7, 'run', 9)   // the quarry's own card
+            s.phase = 'play'
+            // the census's own drop-in: shelf-north's midpoint, v0 along its axis
+            const r = RAILS.find((x) => x.id === 'shelf-north')
+            const L = Math.hypot(r.bx - r.ax, r.bz - r.az)
+            const rx = (r.bx - r.ax) / L, rz = (r.bz - r.az) / L
+            const p = railAt(r, 0.5)
+            s.x = p.x; s.z = p.z; s.y = p.y + 0.15
+            s.heading = Math.atan2(rz, rx); s.speed = v0; s.vy = -0.5; s.air = true; s.grindCd = 0
+            let wi = 0
+            const wps = [{ x: 114.7, z: 31 }, { x: 114.7, z: 36.5 }]
+            let t = 0, latched = false, linkSecs = null, linked = false, railLine = false
+            let popped = false, runOut = null
+            while (t++ < 60 * 45 && !s.done) {
+                const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+                if (s.phase === 'tumble') return { tumbled: true, latched, linkSecs, linked, railLine, popped, runOut }
+                if (s.phase !== 'play') break
+                const st = stateOf(s)
+                if (st.grinding) {
+                    const id = RAILS[s.grind.ri].id
+                    if (id === 'shelf-north') latched = true
+                    // #8974 — the link's own read: the grind bit the quarry-link
+                    if (id === 'quarry-link') { linked = true; if (linkSecs === null) linkSecs = +(t / 60).toFixed(2) }
+                    if (st.grindBal > 0.12) pad.left = true
+                    if (st.grindBal < -0.12) pad.right = true
+                } else {
+                    const wp = wps[Math.min(wi, wps.length - 1)]
+                    const dx = wp.x - s.x, dz = wp.z - s.z
+                    if (Math.hypot(dx, dz) < 3.4 && wi < wps.length - 1) wi++
+                    const want = Math.atan2(dz, dx)
+                    let err = want - s.heading
+                    while (err > Math.PI) err -= 2 * Math.PI
+                    while (err < -Math.PI) err += 2 * Math.PI
+                    if (err > 0.05) pad.right = true
+                    if (err < -0.05) pad.left = true
+                    if (s.speed < CRUISE_MIN + 0.4) pad.b = true
+                }
+                if (latched && !s.grind && s.air && !popped) popped = true
+                // #8974 — the run-out reads at REST: !s.grind joins !s.air so
+                // the link's CATCH tick never ends the drive mid-sentence (the
+                // #8890 amendment's own law)
+                if (popped && runOut === null && !s.air && !s.grind && s.phase === 'play') { runOut = +(t / 60).toFixed(2); break }
+                step(s, pad, dt)
+                // #8974 — the Rail Line's own byte: 'railline' fires on the
+                // PAID link (lastRail ≥ 0, different rail, window live). The
+                // shelf latch alone never pays it (lastRail starts -1).
+                if (s.events.includes('railline')) railLine = true
+            }
+            return { tumbled: false, latched, linkSecs, linked, railLine, popped, runOut }
+        }
+        const stream8974 = streamRun8974(8)
+        ok('#8974 the bench sentence stands on its own — the census\'s own drop-in lands the rider on shelf-north\'s mid-span at 8 m/s along its axis, the lip mount takes him (0.7 ≤ GRIND_DY + LIP_DOWN, the plaza ledge\'s own read), the ride north ends in the tip pop at z 29 and the run-out reads at rest on the quarry\'s flat north apron (ground 0 past the bench\'s z 32 fade) — no tumble at any tick; splice the link out of the composed city and this row stays green (its own read, no bound: the pop and the run-out ride the flat either way) while the #8974 link row below reddens on the link\'s absence',
+            !stream8974.tumbled && stream8974.latched &&
+            stream8974.popped && stream8974.runOut !== null,
+            `latched=${stream8974.latched} popped=${stream8974.popped} runOut=${stream8974.runOut} tumbled=${stream8974.tumbled}`)
+        // #8974 — the rail line spreads north: the SAME drop must ride the
+        // link rail after the shelf's tip pop. linked (the grind bit
+        // quarry-link), railLine (the 'railline' event — the FIRST PAID link
+        // of the run: the shelf latch never pays it, lastRail starts -1),
+        // popped + run-out after the catch (the tip pops onto the flat north
+        // apron). Splice quarry-link out of the composed RAILS and
+        // linked/railLine read false — this row reddens on the link's absence
+        // while the base sentence above stays green.
+        ok('#8974 the quarry benches ride the line — the quarry\'s steel answers steel: shelf-north\'s tip pop carries the rider down into the latch window and the link rail catches him — the grind bit the quarry-link at z 32.3, the Rail Line paid (the\'railline\' event: the first PAID link of the run, the shelf latch alone never pays it — lastRail starts -1, the stamp lands on exit), the link\'s own tip pops the rider onto the flat north apron and the run-out reads at rest past the catch — one sentence, steel left, steel caught, air between, the #3941 link law\'s own read at the bench\'s cruise floor; splice the link out of the composed city and the grind never bites it — linked/railLine read false, this row red on the link\'s absence while the base sentence stays green (its own read, no bound)',
+            !stream8974.tumbled && stream8974.linked && stream8974.railLine &&
+            stream8974.popped && stream8974.runOut !== null && stream8974.runOut > stream8974.linkSecs,
+            `linked=${stream8974.linked} railLine=${stream8974.railLine} catch=${stream8974.linkSecs} runOut=${stream8974.runOut} tumbled=${stream8974.tumbled}`)
     }
 
     // #8842 — THE TRANSFER: the grind steps rail-to-rail without dropping the
@@ -19530,10 +19610,10 @@ const WORDS62 = {
         && RUN_V === 12)
 
     // L2 — the census: the city the sim prices is the city park builds.
-    ok('#3941 slice 142 the census (#8793 re-anchor — the city grows, the plaza stands) — the latch world now rides FOUR districts\' steel (the East composes: its camera bill is paid — the landing resolves the rail ring, grindcamcheck ALL GREEN) and the terminal joins as the fifth source (#8820), the lot as the sixth (#8871), and the plaza\'s subset is byte-identical to the slice-142 census: the four polished lips (deckedge, pipe-far, pipe-near, roof — kind coping) charge STEEL_COPING, the spot\'s `ledge` charges STEEL_DECK, the six standard steels (dropin, plaza, stair, link, rim, bar) charge RAIL_TOLL. The other districts ride the same three steels: the East\'s three copings (roof2, bowl-rim, deck-edge) join the lips and its three standard steels (bank-spur, deck-lip, deck-bar — kind bar rides RAIL_TOLL, the plaza bar\'s own precedent) join the standard steel; the quarry\'s pit-rim and the commons\' garden-rim join the lips; the quarry\'s two shelf lines join the standard steel; the commons\' esplanade is the second `deck: true` line (granite, the plaza ledge\'s own precedent), and the terminal\'s mezzanine run and gate line join the standard steel (#8820); the lot\'s deck-edge line, ramp handrail, foundation beam and link rail join the standard steel (#8871, #8890 — construction steel, kind rail, no lip or deck flags). Every rail is priced inside (0.85, 1) — no rail is free and none takes the whole board — and the census reads the SAME steelOf the latch spends',
+    ok('#3941 slice 142 the census (#8793 re-anchor — the city grows, the plaza stands) — the latch world now rides FOUR districts\' steel (the East composes: its camera bill is paid — the landing resolves the rail ring, grindcamcheck ALL GREEN) and the terminal joins as the fifth source (#8820), the lot as the sixth (#8871), and the plaza\'s subset is byte-identical to the slice-142 census: the four polished lips (deckedge, pipe-far, pipe-near, roof — kind coping) charge STEEL_COPING, the spot\'s `ledge` charges STEEL_DECK, the six standard steels (dropin, plaza, stair, link, rim, bar) charge RAIL_TOLL. The other districts ride the same three steels: the East\'s three copings (roof2, bowl-rim, deck-edge) join the lips and its three standard steels (bank-spur, deck-lip, deck-bar — kind bar rides RAIL_TOLL, the plaza bar\'s own precedent) join the standard steel; the quarry\'s pit-rim and the commons\' garden-rim join the lips; the quarry\'s two shelf lines and #8974\'s link rail join the standard steel; the commons\' esplanade is the second `deck: true` line (granite, the plaza ledge\'s own precedent), and the terminal\'s mezzanine run and gate line join the standard steel (#8820); the lot\'s deck-edge line, ramp handrail, foundation beam and link rail join the standard steel (#8871, #8890 — construction steel, kind rail, no lip or deck flags). Every rail is priced inside (0.85, 1) — no rail is free and none takes the whole board — and the census reads the SAME steelOf the latch spends',
         RAILS.filter((r) => r.deck === true).map((r) => r.id).join(',') === 'ledge,esplanade'
         && RAILS.filter((r) => r.kind === 'coping').map((r) => r.id).sort().join(',') === 'bowl-rim,deck-edge,deckedge,garden-rim,pipe-far,pipe-near,pit-rim,roof,roof2'
-        && RAILS.filter((r) => steelOf(r) === 'rail').map((r) => r.id).sort().join(',') === 'bank-spur,bar,deck-bar,deck-line,deck-lip,dropin,foundation-beam,gate-line,link,lot-link,mezz-rail,plaza,ramp-handrail,rim,shelf-north,shelf-south,stair'
+        && RAILS.filter((r) => steelOf(r) === 'rail').map((r) => r.id).sort().join(',') === 'bank-spur,bar,deck-bar,deck-line,deck-lip,dropin,foundation-beam,gate-line,link,lot-link,mezz-rail,plaza,quarry-link,rim,shelf-north,shelf-south,stair'
         && RAILS.every((r) => steelToll(r) > 0.85 && steelToll(r) < 1)
         && RAILS.filter((r) => steelOf(r) === 'rail').every((r) => steelToll(r) === RAIL_TOLL)
         && steelToll({ kind: 'coping' }) === STEEL_COPING && steelToll({ kind: 'rail', deck: true }) === STEEL_DECK
@@ -19548,7 +19628,7 @@ const WORDS62 = {
     // their ground), and every new rail catches a rider dropped onto it — the
     // sim's OWN tryLatch, per rail.
     {
-        const CITY = ['shelf-north', 'shelf-south', 'pit-rim', 'esplanade', 'garden-rim', 'mezz-rail', 'gate-line', 'deck-line', 'ramp-handrail', 'foundation-beam', 'lot-link']
+        const CITY = ['shelf-north', 'shelf-south', 'pit-rim', 'quarry-link', 'esplanade', 'garden-rim', 'mezz-rail', 'gate-line', 'deck-line', 'ramp-handrail', 'foundation-beam', 'lot-link']
         const EAST = ['roof2', 'bank-spur', 'bowl-rim', 'deck-lip', 'deck-edge', 'deck-bar']
         const latch8761 = (r, stage) => {
             const s = makeGame(7, 'run', stage); s.phase = 'play'
@@ -19561,14 +19641,14 @@ const WORDS62 = {
             while (!s.grind && s.air && t++ < 240) step(s, {}, dt)
             return s.grind ? RAILS[s.grind.ri].id : null
         }
-        ok('#8761 the city census — 28 rails across six districts (#8793 + #8820 + #8871 + #8890 re-anchor): the plaza\'s 11 keep indices 0..10 byte-identical (deckedge, dropin, plaza, pipe-near, pipe-far, roof, stair, ledge, link, rim, bar — #7816\'s append law), the East\'s six ride at 11..16 (roof2, bank-spur, bowl-rim, deck-lip, deck-edge, deck-bar — the wiring composes PARK2_RAILS between the plaza and the districts, so the quarry\'s three shift to 17..19 and the commons\' two to 20..21; every stored PLAZA grind.ri index stands), the quarry\'s three at 17..19, the commons\' two at 20..21, the terminal\'s two at 22..23 (mezz-rail, gate-line — #8820) and the lot\'s four at 24..27 (deck-line, ramp-handrail, foundation-beam — #8871, and the lot-link (#8890 — the first RAIL LINE link) appended LAST so every stored grind.ri index rides untouched); the East composes the moment the cam keeps off (#8793 — the landing resolves the rail ring, grindcamcheck ALL GREEN), pinned here so the census reddens if any district composes unpriced; every district rail sits inside its own park bounds (x and z), so the city earns its grind spots district by district',
-            RAILS.length === 28
+        ok('#8761 the city census — 29 rails across six districts (#8793 + #8820 + #8871 + #8890 + #8974 re-anchor): the plaza\'s 11 keep indices 0..10 byte-identical (deckedge, dropin, plaza, pipe-near, pipe-far, roof, stair, ledge, link, rim, bar — #7816\'s append law), the East\'s six ride at 11..16 (roof2, bank-spur, bowl-rim, deck-lip, deck-edge, deck-bar — the wiring composes PARK2_RAILS between the plaza and the districts; every stored PLAZA grind.ri index stands), the quarry\'s four at 17..20 (#8974\'s link rail appended LAST inside PARK3_RAILS — the #8761 three keep 17..19 byte-identical, and the seam re-pins the districts below it, #8793\'s own precedent), the commons\' two at 21..22, the terminal\'s two at 23..24 (mezz-rail, gate-line — #8820) and the lot\'s four at 25..28 (deck-line, ramp-handrail, foundation-beam — #8871, and the lot-link (#8890 — the first RAIL LINE link) appended LAST inside PARK5_RAILS); the East composes the moment the cam keeps off (#8793 — the landing resolves the rail ring, grindcamcheck ALL GREEN), pinned here so the census reddens if any district composes unpriced; every district rail sits inside its own park bounds (x and z), so the city earns its grind spots district by district',
+            RAILS.length === 29
             && RAILS.slice(0, 11).map((r) => r.id).join(',') === 'deckedge,dropin,plaza,pipe-near,pipe-far,roof,stair,ledge,link,rim,bar'
             && RAILS.slice(11, 17).map((r) => r.id).join(',') === 'roof2,bank-spur,bowl-rim,deck-lip,deck-edge,deck-bar'
-            && RAILS.slice(17, 20).map((r) => r.id).join(',') === 'shelf-north,shelf-south,pit-rim'
-            && RAILS.slice(20, 22).map((r) => r.id).join(',') === 'esplanade,garden-rim'
-            && RAILS.slice(22, 24).map((r) => r.id).join(',') === 'mezz-rail,gate-line'
-            && RAILS.slice(24).map((r) => r.id).join(',') === 'deck-line,ramp-handrail,foundation-beam,lot-link'
+            && RAILS.slice(17, 21).map((r) => r.id).join(',') === 'shelf-north,shelf-south,pit-rim,quarry-link'
+            && RAILS.slice(21, 23).map((r) => r.id).join(',') === 'esplanade,garden-rim'
+            && RAILS.slice(23, 25).map((r) => r.id).join(',') === 'mezz-rail,gate-line'
+            && RAILS.slice(25).map((r) => r.id).join(',') === 'deck-line,ramp-handrail,foundation-beam,lot-link'
             && [...PARK3_RAILS].every((r) => Math.min(r.ax, r.bx) >= PARK3.x0 && Math.max(r.ax, r.bx) <= PARK3.x1
                 && Math.min(r.az, r.bz) >= PARK3.z0 && Math.max(r.az, r.bz) <= PARK3.z1)
             && [...PARK4_RAILS].every((r) => Math.min(r.ax, r.bx) >= PARK4.x0 && Math.max(r.ax, r.bx) <= PARK4.x1
@@ -19581,7 +19661,7 @@ const WORDS62 = {
                 && Math.min(r.az, r.bz) >= PARK2.z0 && Math.max(r.az, r.bz) <= PARK2.z1)
             && CITY.every((id) => RAILS.some((r) => r.id === id))
             && PARK2_RAILS.every((r) => RAILS.some((p) => p.id === r.id)))
-        ok('#8761 the mount law — the house law, exact: every NEW district rail (the quarry\'s shelves and pit rim, the commons\' esplanade and garden rim, the terminal\'s mezzanine run and gate line, and #8871/#8890 the lot\'s deck-edge line, foundation beam and link rail) sits 0.7 m ±0.02 over the ground it caps at every sample of its span (groundHeightAt dispatches per district, so the probe reads the quarry\'s benches, the commons\' granite and the lot\'s drained pad floor, not the plaza\'s field); the lot\'s ramp handrail stands its own honest law — a straight chord over the ramp\'s faded west flank cannot hold 0.7 mid-span, so it must stand AT LEAST house height everywhere (measured 0.79 min over the samples, the chord opening over the smoothstep) and its foot end caps house 0.7 exactly; the East\'s steel stands above its ground everywhere too (the spur\'s 0.7 and the bar\'s probed 0.45..0.85 are #7816\'s own numbers, sanity-pinned here, never re-cut — #8793 composes it: the export rides the city)',
+        ok('#8761 the mount law — the house law, exact: every NEW district rail (the quarry\'s shelves, pit rim and #8974\'s link rail, the commons\' esplanade and garden rim, the terminal\'s mezzanine run and gate line, and #8871/#8890 the lot\'s deck-edge line, foundation beam and link rail) sits 0.7 m ±0.02 over the ground it caps at every sample of its span (groundHeightAt dispatches per district, so the probe reads the quarry\'s benches, the commons\' granite and the lot\'s drained pad floor, not the plaza\'s field); the lot\'s ramp handrail stands its own honest law — a straight chord over the ramp\'s faded west flank cannot hold 0.7 mid-span, so it must stand AT LEAST house height everywhere (measured 0.79 min over the samples, the chord opening over the smoothstep) and its foot end caps house 0.7 exactly; the East\'s steel stands above its ground everywhere too (the spur\'s 0.7 and the bar\'s probed 0.45..0.85 are #7816\'s own numbers, sanity-pinned here, never re-cut — #8793 composes it: the export rides the city)',
             [...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS,
                 ...PARK5_RAILS.filter((r) => r.id !== 'ramp-handrail')].every((r) => {
                 for (let t = 0.05; t <= 0.951; t += 0.05) {
@@ -19607,7 +19687,7 @@ const WORDS62 = {
                 }
                 return true
             }))
-        ok('#8761 the latch proofs — every one of the 17 new city rails catches a rider dropped onto its midpoint at 8 m/s along its own axis (the sim\'s own tryLatch, per rail — the wire names the rail the latch actually took, so a district rail that latched a plaza neighbour would read wrong): the quarry\'s shelf ledge-lines and pit rim, the commons\' esplanade and garden rim, the terminal\'s mezzanine run and gate line (#8820), and #8871/#8890 the lot\'s deck-edge line, ramp handrail, foundation beam and link rail — the steel lives the moment the latch loops it — and #8793 the East\'s six (roof2, bank-spur, bowl-rim, deck-lip, deck-edge, deck-bar), measured 6/6 on the East\'s own card; each drop rides its own district\'s stage — the sim clamps x to the park bound, so the district\'s steel is only reachable on its own card',
+        ok('#8761 the latch proofs — every one of the 18 new city rails catches a rider dropped onto its midpoint at 8 m/s along its own axis (the sim\'s own tryLatch, per rail — the wire names the rail the latch actually took, so a district rail that latched a plaza neighbour would read wrong): the quarry\'s shelf ledge-lines, pit rim and #8974\'s link rail, the commons\' esplanade and garden rim, the terminal\'s mezzanine run and gate line (#8820), and #8871/#8890 the lot\'s deck-edge line, ramp handrail, foundation beam and link rail — the steel lives the moment the latch loops it — and #8793 the East\'s six (roof2, bank-spur, bowl-rim, deck-lip, deck-edge, deck-bar), measured 6/6 on the East\'s own card; each drop rides its own district\'s stage — the sim clamps x to the park bound, so the district\'s steel is only reachable on its own card',
             [...CITY, ...EAST].every((id) => {
                 const r = RAILS.find((x) => x.id === id)
                 // #8890 — MUT safety: the prove-red splice takes lot-link out
@@ -23352,12 +23432,12 @@ const WORDS62 = {
             return holds === 0 && span && rN > r0
         })())
 
-    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the plaza\'s `deckedge` ring count is pinned (281 rings × 5 arc points — deckedge is no longer the city\'s longest: #8761\'s esplanade rides 36 m at 361, pinned beside it — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 3821 (THE LONG LINE\'s `rim` added its 28 named rings — 1425 → 1453 — the plaza\'s `bar` its 61 — 1453 → 1514 — #8761 wired two more districts\' steel: the quarry\'s three 463 and the commons\' two 422 — 1514 → 2399 — #8793 composed the East\'s six, whose 646 take 2399 → 3045 — #8820 wired the terminal\'s furniture steel: the mezzanine run\'s 141 and the gate line\'s 121 — 3045 → 3307 — and #8871 wired the lot\'s own steel: the deck-edge line\'s 161, the ramp handrail\'s 141 and the foundation beam\'s 161 — 3307 → 3770 — and #8890 spread the line east: the link rail\'s 51 — 3770 → 3821, re-measured from the law module; the plaza\'s 1514 ride byte-identical under the append-only composition, and the blit\'s cost is law, not luck: any future rail re-measures this pin)',
+    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the plaza\'s `deckedge` ring count is pinned (281 rings × 5 arc points — deckedge is no longer the city\'s longest: #8761\'s esplanade rides 36 m at 361, pinned beside it — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 3821 (THE LONG LINE\'s `rim` added its 28 named rings — 1425 → 1453 — the plaza\'s `bar` its 61 — 1453 → 1514 — #8761 wired two more districts\' steel: the quarry\'s three 463 and the commons\' two 422 — 1514 → 2399 — #8793 composed the East\'s six, whose 646 take 2399 → 3045 — #8820 wired the terminal\'s furniture steel: the mezzanine run\'s 141 and the gate line\'s 121 — 3045 → 3307 — and #8871 wired the lot\'s own steel: the deck-edge line\'s 161, the ramp handrail\'s 141 and the foundation beam\'s 161 — 3307 → 3770 — and #8890 spread the line east: the link rail\'s 51 — 3770 → 3821 — and #8974 spread it north: the quarry link\'s 51 — 3821 → 3872, both re-measured from the law module; the plaza\'s 1514 ride byte-identical under the append-only composition, and the blit\'s cost is law, not luck: any future rail re-measures this pin)',
         P174.POLISH_SEG === 0.1
         && RAILS.every((r) => P174.polishRings(r) === Math.max(2, Math.ceil(Math.hypot(r.bx - r.ax, r.bz - r.az) / 0.1) + 1))
         && P174.polishRings(DECK) === 281
         && P174.polishRings(RAILS.find((r) => r.id === 'esplanade')) === 361
-        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 3821)
+        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 3872)
 
     ok('#3941 slice 174 freeze-dot law — one stall\'s mark is a decimetre dot, not a quarter-metre band: a single stall on the 28 m deckedge paints exactly ONE ring, and that ring\'s cell width — the mark\'s width in metres — is ≤ 0.1 m (slice 173\'s own gap sharpened: the freeze remembers a point; segcoarse widens the dot back to a 0.25 m band — this law is what dies)',
         (() => {
@@ -24053,7 +24133,7 @@ const WORDS62 = {
     const PLAZA180 = RAILS[2]
     const at180 = (t) => railAt(PLAZA180, t)
 
-    ok('#3941 slice 180 grain law — the grain is a well-formed wear curve: over the WHOLE board grid (every rail, every ring — 3821 rings) polishGrain stays inside [GRAIN_LO, GRAIN_HI] — 0.7 to 1.3, exported once each — touches GRAIN_LO exactly (the u=0 point: rail 0 ring 0) and comes within 0.005 of GRAIN_HI (measured 1.2998 — frac < 1, the sequence never quite reaches the top), and its MEAN is 1.0 within 0.01 (measured 0.99981): the 4:2:1 ladder of slices 176/177 survives ON AVERAGE — grain tilts each stroke, never the ladder\'s proportions as a whole. Pure and deterministic: the same ring always answers the same grain (two calls, one number), no Math.random anywhere in the module, and the only import is still the park\'s rail table (φ and ψ are the module\'s own constants)',
+    ok('#3941 slice 180 grain law — the grain is a well-formed wear curve: over the WHOLE board grid (every rail, every ring — 3872 rings) polishGrain stays inside [GRAIN_LO, GRAIN_HI] — 0.7 to 1.3, exported once each — touches GRAIN_LO exactly (the u=0 point: rail 0 ring 0) and comes within 0.005 of GRAIN_HI (measured 1.2998 — frac < 1, the sequence never quite reaches the top), and its MEAN is 1.0 within 0.01 (measured 0.99981): the 4:2:1 ladder of slices 176/177 survives ON AVERAGE — grain tilts each stroke, never the ladder\'s proportions as a whole. Pure and deterministic: the same ring always answers the same grain (two calls, one number), no Math.random anywhere in the module, and the only import is still the park\'s rail table (φ and ψ are the module\'s own constants)',
         (() => {
             let sum = 0, n = 0, min = 2, max = 0
             for (let ri = 0; ri < RAILS.length; ri++) {
@@ -27518,7 +27598,7 @@ const WORDS62 = {
 
     ok('#7816 the plaza\'s steel rides byte-untouched — the city\'s eleven plaza rails keep indices 0..10 in the shipped order (#8793 re-anchor: the composition still appends the districts AFTER the plaza — the East between plaza and quarry — so every stored plaza grind.ri index stands byte-where it was) — and PARK2_RAILS stays its OWN export the sim reads through the composition (the wiring #7816 deferred was BUILT and MEASURED by #8761 and rode with #8793\'s camera bill: one array, append-only, the sim never names a district array, and the East now composes — the camera keeps off: the landing resolves the rail ring and grindcamcheck is ALL GREEN with all 28 rails — the terminal\'s furniture steel composes beside it (#8820) and the lot\'s own four (#8871, #8890))',
         RAILS.slice(0, 11).map((r) => r.id).join(',') === 'deckedge,dropin,plaza,pipe-near,pipe-far,roof,stair,ledge,link,rim,bar'
-        && RAILS.length === 28
+        && RAILS.length === 29
         && /export const PARK2_RAILS = \[/.test(parkSrc)
         && /export const RAILS = \[\.\.\.PLAZA_RAILS, \.\.\.PARK2_RAILS, \.\.\.PARK3_RAILS, \.\.\.PARK4_RAILS, \.\.\.TERMINAL_RAILS, \.\.\.PARK5_RAILS\]/.test(parkSrc)
         && !/PARK2_RAILS/.test(simSrc))
