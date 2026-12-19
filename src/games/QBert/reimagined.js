@@ -38,7 +38,10 @@ export const rememberSkin = (skin) => { try { window.localStorage.setItem('qbert
 export const CLASSIC_CHROME = {
     active: '#f8f8f8', inactive: '#6a6a6a', round: '#f8d800', left: '#58d8f8',
     toast: '#f8d800', player: '#58d8f8', clear: '#58f878',
-    popBright: '#f8f8f8', popFade: '#787878',
+    // #9075 gap 4: the fade was grey-on-purple, the lowest-contrast text in
+    // the frame — it lifts to the Gottlieb lemon, and the 1px sky-dark shadow
+    // (popShadow) gives both phases an edge over sky and cubes alike
+    popBright: '#f8f8f8', popFade: '#f8f858', popShadow: '#101028',
     balloon: '#f8f8f8', balloonText: '#101010',
     flash: '248,128,0', death: '#f88000', lure: '#00c850',
 }

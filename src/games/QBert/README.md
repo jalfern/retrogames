@@ -85,6 +85,13 @@ the player actually gets, in plain Node.
    dissolving the sill into the cabinet's floor glow (#9075 gap 3). The
    Obsidian skin's vault floor (`VAULT_FLOOR_Y`) already seats the row on its
    lit edge, so that painter's base hook is a no-op.
+- Score floats keep their edge: every popup draws a 1px sky-dark shadow copy
+  (`chrome.popShadow`) offset +1/+1 under the glyphs, then the face in
+  `popBright` (white) or `popFade` (Gottlieb lemon — it was grey-on-purple,
+  the lowest-contrast text in the frame, #9075 gap 4). The shadow is the
+  arcade outlined-text trick, so the float reads against the sky and the cube
+  field alike; the Obsidian skin sets no `popShadow` and keeps its own
+  pale-mint float untouched.
 - The cube tops tile contiguously, the way the 1982 cabinet does: each iso
    cube's side faces run `CUBE_SIDE` (16) below the top diamond — deep enough
    to reach the front neighbour's top edge, which sits one row-pitch (15)
