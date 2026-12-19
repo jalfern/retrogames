@@ -15777,8 +15777,12 @@ the census re-pins the seam below — quarry 17..20, commons 21..22, terminal
   (THE COMMONS ARCADES RIDE THE LINE — the `commons-link` appended LAST
   inside PARK4_RAILS on the esplanade's own axis, the census re-pinned
   30→31, the latch proofs 19→20, the ring total re-measured 3923→3944).
-  The east quay rails and the terminal platforms stay later fires (#8890's
-  list, minus the benches' and the commons' sentences).
+  ~~The terminal platforms~~ — **CLOSED by #9052** (THE TERMINAL PLATFORMS
+  RIDE THE LINE — the `terminal-link` appended LAST inside TERMINAL_RAILS on
+  the mezzanine run's own axis, the census re-pinned 31→32, the latch proofs
+  20→21, the ring total re-measured 3944→3975). The east quay rails remain
+  the last unowned sentence (#8890's list, minus the benches', the commons'
+  and the terminal's sentences).
 
 ## THE RAIL LINE SPREADS (#8890 — the rails-and-grinding axis: the lot's link rail, lane b)
 
@@ -15823,15 +15827,82 @@ untouched — the census reads 28 rails across six districts.
   grindcamcheck ALL GREEN, gcwearcheck ALL GREEN (mutants 3/3 CAUGHT).
   RUN_V stays 12 — the rail is pure park data, `stateOf`/`hashState` never
   hashed RAILS.
-- **HONEST GAPS.** The remaining RAIL LINE sentences are later fires: the
-  east quay rails, the terminal platforms — the quarry benches' sentence
+- **HONEST GAPS.** The remaining RAIL LINE sentence is a later fire: the
+  east quay rails — the quarry benches' sentence
   CLOSED with #8974 (the link rail on the bench line's own axis, the census's
-  own drop-in catching it north of the bench), and the commons arcades with
+  own drop-in catching it north of the bench), the commons arcades with
   #8999 (the `commons-link` on the esplanade's own axis — the tip pop feeds
-  the west apron's link, the link's tip pops over the seam onto the quarry).
+  the west apron's link, the link's tip pops over the seam onto the quarry),
+  and the terminal platforms with #9052 (the `terminal-link` on the mezzanine
+  run's own axis — the west tip pop feeds the approach's link, the link's tip
+  pops over the seam onto the flat).
   This slice is one link, one park, one sentence — the #8871 handrail's first
   real ride and the beam's in-and-out line are still the next players'
   (#8871's own gaps list stands).
+
+## THE TERMINAL PLATFORMS RIDE THE LINE (#9052 — the rails-and-grinding axis: the terminal's link rail, lane c)
+
+#8890 named the terminal platforms a later fire; this is the last named
+successor — the final unowned sentence on its list. ONE collinear link rail
+on the mezzanine run's own axis (z = -14, the slab's south edge line), the
+#8999 commons-link's shape one park further east. The RAIL_LINE law itself is
+untouched — the slice adds the link rail and its pop/latch geometry only,
+appended LAST into TERMINAL_RAILS (the #8820 two keep 25..26 byte-identical;
+the census re-pins the seam below — terminal 25..27, lot 28..31 — #8793's own
+precedent).
+
+- **THE LINK RAIL.** `{246.2, 0.7, -14} → {243.2, 0.7, -14}`: the house law
+  0.7 over the flat WEST approach — the ramp's west face is the climb and its
+  foot stands at x 246 (park6Height reads 0.000 at 246.0 and 0.095 at 246.5,
+  the smoothstep's own toe, measured), so the link is the approach's own 3 m:
+  its foot (the a end, east) stands at the ramp's toe where the ground still
+  reads 0.001 at the mount law's first sample (t 0.05 → x 246.05), and the
+  span never straddles the climb. Collinear with the mezzanine run's own axis.
+  It rides bare (`kind: 'rail'`, no lip/deck flags) and the census reads it as
+  standard steel (RAIL_TOLL).
+- **THE SEAT — the flight's own answer.** The rider rides the mezzanine run
+  WEST (heading is its a→b axis reversed, toward the x 251 tip — the #8999
+  mirror's own law), and the tip pop (y 2.92, vy 1.2 — measured) clears the
+  ramp's crest by 0.75. The drive's own latch takes him 0.65 s after the pop
+  at x 246.09 — 0.11 west of the foot, inside the span (the ballistic
+  feet-cross of the link's level, y 0.7, at x ≈ 245.8 — 0.37 west of the foot,
+  the #8974 foot law's own 0.4 — is the same flight a tick later) — and the
+  1.5 s RAIL_LINE_WINDOW carries the catch with room. The east tip is dead:
+  the pop at the x 265 end meets the bearing wall's full-height face (WALL6,
+  3.0 at z -14) a metre out — a tumble, measured. The gate line's east tip is
+  dead too: its pop's run-out crosses the world's east bound (288).
+- **THE PROOF.** The #9052 grindcheck rows: the census's own drop-in lands the
+  rider on the mezzanine run's mid-span at 8 m/s along its axis (west), the
+  rail mount takes him (house 2.9 = the slab's 2.2 + 0.7), the tip pop carries
+  him down into the latch window and the link catches him at x ≈ 246.1 —
+  `linked=true`, the Rail Line pays (the `railline` event: the mezzanine latch
+  is the first steel, the link the second — lastRail ≥ 0, different rail,
+  window live), the link's tip pops him across the seam column (240 pours flat
+  0, #8820's law) onto the flat and the run-out reads at rest past the catch
+  (2.45 s, x 240.08 — one sentence: steel left, steel caught, air between). No
+  tumble at any tick; FIVE seeds identical. The base sentence row stays green
+  beside it (its own read, no bound: the pop and the run-out ride the flat
+  either way — splice-out settles at x 245.21 in front of the climb).
+- **PROVE-RED.** Splice the link out of the composed city (`--mutate
+  terminal-link`) and the grind never bites it — linked/railLine read false,
+  the link row red on the link's absence while the base sentence stays green;
+  the census laws redden beside it (`caught (5 red)`: the #8761 city census
+  32→31, the slice-142 steel list, the latch proof's missing 21st rail and the
+  #7816 plaza byte-pin all read the composed length the splice shortens). The
+  splice hits the composed RAILS only; TERMINAL_RAILS keeps its three (the
+  mount law reads the source array and stays green).
+- **THE RE-CUTS.** Census 31→32 (the terminal's three at 25..27, the lot's
+  four re-pinned 28..31 — the seam re-pin, #8793's precedent), latch proofs
+  20→21, slice-174 ring total 3944→3975 (the link's measured 31), grindcheck
+  grain law 3975 rings. grindcamcheck ALL GREEN, gcwearcheck ALL GREEN.
+  RUN_V stays 12 — the rail is pure park data, `stateOf`/`hashState` never
+  hashed RAILS. The frozen streams ride unchanged — grindcheck's stream laws
+  re-verify every read against the live sim with the link composed.
+- **HONEST GAPS.** ~~The terminal platforms~~ — **CLOSED by #9052** (this
+  slice). The east quay rails remain the last unowned sentence on #8890's
+  list. This slice is one link, one park, one sentence — #8820's mezz-rail and
+  gate-line ride byte-identical at 25..26 (the append-only law), their
+  slab-edge and ledge-to-ledge reads untouched furniture.
 
 ## THE SKATE SURFACES (#8840 — the look axis: five parks, five ground languages, lane d)
 
