@@ -174,6 +174,7 @@ const LS = {
 
 const MinesweeperGame = () => {
     const stageRef = useRef(null)
+    const groundRef = useRef(null)
     const [screen, setScreen] = useState('attract')
     const [paused, setPaused] = useState(false)
     const [watching, setWatching] = useState(false) // #1637 WATCH: mirrors the seat flag for the chrome
@@ -186,6 +187,34 @@ const MinesweeperGame = () => {
     const overAtRef = useRef(0)
     const hudRef = useRef({})
     const setHud = (k) => (el) => { hudRef.current[k] = el }
+
+    // #8917: the minefield sits ON ground, not in a void. The ground wears the
+    // dug cells' own material language — dark earth, speckle grain off the same
+    // LCG family paintOpen uses, a soft light pool under the board and a vignette
+    // at the field's edges. The grain tile is generated once in code (fixed seed,
+    // no assets, no per-frame randomness) and tiled at 1:1, so the speckle stays
+    // pixel-fine instead of stretching with the viewport.
+    useEffect(() => {
+        const el = groundRef.current
+        if (!el) return
+        const t = document.createElement('canvas')
+        t.width = 128; t.height = 128
+        const g = t.getContext('2d')
+        if (!g) return
+        let h = 0x9e3779b9
+        for (let k = 0; k < 460; k++) {
+            h = (Math.imul(h, 1664525) + 1013904223) >>> 0
+            const s = 1 + (k & 1)
+            g.fillStyle = k % 3 ? 'rgba(4,8,18,0.45)' : 'rgba(140,160,210,0.05)'
+            g.fillRect(h & 127, (h >>> 7) & 127, s, s)
+        }
+        el.style.backgroundImage = [
+            `url(${t.toDataURL()})`,
+            'radial-gradient(120% 95% at 50% 46%, rgba(74,88,132,0.30) 0%, rgba(36,44,74,0.16) 40%, rgba(10,13,26,0) 72%)',
+            'radial-gradient(90% 70% at 50% 44%, rgba(255,196,110,0.07) 0%, rgba(255,196,110,0) 55%)',
+            'radial-gradient(140% 115% at 50% 50%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.58) 100%)',
+        ].join(', ')
+    }, [])
 
     useEffect(() => {
         const wrap = stageRef.current
@@ -275,6 +304,11 @@ const MinesweeperGame = () => {
             canvas.className = 'block'
             canvas.style.imageRendering = 'pixelated'
             canvas.style.touchAction = 'none'
+            // #8917: the board rests ON its ground — a contact shadow under the
+            // field, so the lit minefield reads as a table the board sits on
+            // instead of a sticker on the void. Presentation only: the shadow
+            // paints outside the border box, so readback and layout are untouched.
+            canvas.style.boxShadow = '0 16px 48px rgba(0,0,0,0.62), 0 4px 12px rgba(0,0,0,0.5)'
             wrap.appendChild(canvas)
             ctx = canvas.getContext('2d')
             ctx.imageSmoothingEnabled = false
@@ -1148,6 +1182,9 @@ const MinesweeperGame = () => {
     const play = screen === 'play'
     return (
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
+            {/* #8917: the ground the minefield sits on — painted by the grain
+                effect above; behind every overlay, never in the pointer path. */}
+            <div ref={groundRef} aria-hidden className="absolute inset-0 pointer-events-none" style={{ backgroundColor: '#0c101f' }} />
             {/* #1353: the HUD lives in the stage column, directly above the
                 board, so the mine counter and timer ride the board instead of
                 hiding under the ARCADE/PAUSE corner chrome — and the stage
