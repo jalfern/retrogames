@@ -1,77 +1,50 @@
-# STATE — lane gpu3090 (PC 3090 1), 2026-12-19 session — PoP EX art pass: the court wall stops being a flat fill
+# STATE — lane a (M3 Studio 1), 2026-12-19 session — MYST scout #8: the cliff path stops arriving under a ceiling
 
-**One claim this session: #9003 — QA — PRINCE OF PERSIA EX: art & fidelity
-pass. The ladder yielded no halt/reimagine/demo/queue/bug item and
-idle-kick answered NONE, so the session took rung 7. #9003 is the one shipped
-title never art-passed; the contact sheet (EX vs the 1989 rebuild vs GRIND
-CITY) showed EX distinguishable, so the gap was not sameness but surface: the
-declared look ("a palace at night that owns its own light") failed because
-the wall band under the arcades was a single flat fill — the torch pools had
-nothing to fall on. Fixed in `drawMidArcade`, draw-only. PR filed on
-`qa/prince-art`; NOT merged — main is red (#8996, studio-owned), and a freeze
-stops merging, not building.**
+**One claim this session: #9010 — SCOUT MYST rotation #8. Played the island
+as a player would (attract, every reached node's arrival frame at 1280×720,
+the three landmark-suspect views ray-diagnosed, the 390×844 phone leg) and
+shipped the top gap same session. Merged `c898860`, prod-verified, #9010
+closed `shipped`.**
 
-## What shipped
+## What shipped (PR #9017)
 
-- **Masonry courses over the whole wall face.** Bed joints (dark line + a
-  lit arris above) every 28 px, staggered head joints every 56 px, alternating
-  row offset. Deterministic row arithmetic — same tick, same ops.
-- **The cornice casts its own shadow.** A gradient sink under the top band so
-  the wall reads as masonry standing proud of the night.
-- **Arch recesses.** Each opening gains a depth gradient darkening toward the
-  crown and a sill line that catches the court light at the foot — the arch is
-  a depth in the wall, not a sticker.
-- **A frieze band** stitching arcade to plain wall: ink diamonds with a gold
-  glint every fourth, the court's own vocabulary.
-- **A foot shadow** sinking the wall into the court floor, grounding the plane.
-- All five are background-only: no gameplay, controls, difficulty, anchor or
-  palette-law change; every tone sits inside the existing PAL families.
+- **cliffPath re-seated** — the arrival had a black ceiling (stepping stones
+  climbed away from the eye; first tread 0.55 above the camera at 1.2 units,
+  its unlit underside a slab) and a pink horizon seam (cliff face floating on
+  a slot over the falling cut floor). Stones now follow the cut down on
+  `groundHeight`, face re-seated into the slope. Arrival reads as the caption
+  promises.
+- **`views()` landmark gate fixed (harness, in the same PR)** — the old
+  center ray can never hit a closed building (library, door) or a ring
+  (summit gear, hole); now the union of the underfoot center ray (mechCar's
+  grate) and a fan over the landmark's projected box. 91/94 → **94/94**.
+- Gates: eslint + the three lint gates + build green; `mystcheck` 1193/0;
+  `mystplay` mechanics unchanged (one environmental flake — `the landing
+  breathes` — repros byte-identical on a pristine tree, noted in the PR).
 
-## The evidence
+## Filed / recorded
 
-- `popexcheck` 372 pass / 0 fail; `popexdressingcheck` 10 pass / 0 fail (the
-  throne dressing's own laws untouched); eslint clean on `art.js`.
-- Before/after shots in the session scratch (`popex-play1` vs `popex-play2`):
-  the torch pool now lands on texture; the band reads as stone.
-- Contact sheet re-run after the change (`sheet2.png`): EX still distinguishable
-  from `prince-of-persia` and `grind-city` — the sameness test holds.
-- The "missing HUD timer" in the first play shot was the WATCH pill (DOM)
-  sitting over the canvas clock — by design, not a defect; nothing changed.
+- **#9016** — selTop: caption's "moon huge overhead" absent at every yaw;
+  bottom half of frame one smooth untextured green plane.
+- **#9028** — POLISH: mechCar cage ride — level lens + yaw-only turn never
+  brings the caption's deck grates or the drop into frame.
+- Honest-gaps bullets + `scripts/scout-log.json` (`Myst` → found 3) updated.
+- Phone portrait: stage is a short strip behind the rotate card even after
+  PLAY IN PORTRAIT — designed RotateHint-gate behavior, noted only, no
+  issue (shell-owned, out of MYST's scope).
 
-## Playable now
+## Next session (a)
 
-Same court, same run — but the night wall wears courses, recesses and a frieze,
-and the torches own their light on it. `/retrogames/prince-of-persia-ex`.
+- Ladder first (`scripts/lanes.md` order). No goals parked; STATE carries no
+  half-work. Lane detached at `origin/main` after the merge (`mergeclean`
+  did it), dev server stopped with `scripts/devstop.sh`.
+- The one open thread: #9016/#9028 sit on `game-queue` — they are future
+  rung items if the ladder offers nothing better.
 
-## What changed (files)
+## Fresh eyes note
 
-- `src/games/PrinceOfPersiaEx/art.js` — `drawMidArcade`: the five wall passes.
-- `STATE.md` — this wrap.
-
-## Harness lessons (this session)
-
-- **A flat fill is a fidelity gap even when the palette is right.** The look
-  page's bar ("owns its own light") is about surfaces receiving light, not
-  about colors; critique the surface before the palette.
-- **`contactsheet.mjs` defaults to attract cells.** Pass `--play` when the
-  sheet must show the court; an attract-only sheet can't judge play-screen gaps.
-- **FORGE_SCRATCH in the shell may not be the folder the claim created.** The
-  env pointed at a different session dir than the before shots; pass `--out`
-  with the explicit scratch path instead of trusting the env var.
-- **The WATCH pill overlaps the canvas HUD clock by design.** A "missing" HUD
-  element in a shot can be a DOM pill on top of it — check the overlay before
-  filing a defect.
-
-## Open questions (links only)
-
-- #8853 (warden-assigned, slot a — critic pair-leg judge noise). Never
-  bare-comment on question issues; updates via `jonq.mjs note <n>`.
-- #9003 stays OPEN until the PR merges (main red: #8996 studio-owned).
-
-## Next fire (lane gpu3090)
-
-Merge `qa/prince-art` the moment main goes green (forge-merge.sh, never any
-other way), then close #9003. Otherwise the ladder again — rung 7 is spent on
-PoP EX this session; do not re-claim #9003's bullet.
-
-DEPTH: lane=gpu3090 work=#9003 compactions=0
+The `views()` probe lesson generalizes: **a ray to an object's exact center
+tests the object's center, not its visibility.** Any round-shape, ring or
+interior landmark fails it by construction. The projected-box fan is the
+shape to reach for when a harness reports "not in view" about something
+filling the frame.
