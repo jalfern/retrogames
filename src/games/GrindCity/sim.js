@@ -1041,7 +1041,13 @@ function bank(s) {
     const pts = Math.round(s.chainPts * mult(s))
     s.score += pts
     s.stats.bestChain = Math.max(s.stats.bestChain, pts)
-    say(s, `+${pts}  x${mult(s)} ${s.chain.length}-TRICK LINE`)
+    // #9000 (grind-city squad slice — lane c): THE LINE NAMES ITS TRICKS —
+    // the float carries the chain's own names (the wire's order, the sheet's
+    // ◆ shape) beside the count and the multiplier, instead of a bare count.
+    // The names were always on the wire (addTrick pushes them, the trick:
+    // events spoke them) — the float only kept the length. A presentation
+    // read of existing wire state: hashState, RUN_V and the replay frozen.
+    say(s, `+${pts}  x${mult(s)}  ${s.chain.map((n) => n.toUpperCase()).join(' ◆ ')} ${s.chain.length}-TRICK LINE`)
     ev(s, `bank:${pts}`)
     s.bankFlashT = 1.2; s.bankFlashPts = pts
     s.chain = []; s.chainPts = 0; s.chainClean = 0
@@ -1335,7 +1341,19 @@ function land(s) {
             const cab = s.sw && landsSwitch(at.spin, at.rot, landSpeed)
             if (at.grab) { const paid = addTrick(s, at.grab, grabPts(at.grab)); say(s, `${at.grab.toUpperCase()} GRAB +${paid}`) }
             if (Math.abs(at.spin) > 0) addTrick(s, landSpinName(at.spin, cab), spinPts(at.spin))
-            if (at.flip !== 0) addTrick(s, flipName(at.flipTurns || 1, at.flipDir, at.nollie, cab), flipPts(at.flipTurns || 1, at.nollie))
+            if (at.flip !== 0) {
+                // #9000 (grind-city squad slice — lane c): THE FLICK NAMES
+                // ITSELF — the composed word (slice 119/120's flipName) finally
+                // speaks on the msg channel at the commit it pays, the same
+                // voice the grabs use one line up, and read = commit: the
+                // banner wears exactly what addTrick returned. The rail latch
+                // stays quiet by design — a latch's own voice is the grind
+                // name (#8901) — and the named bank float carries the latch
+                // flip at bank time.
+                const fname = flipName(at.flipTurns || 1, at.flipDir, at.nollie, cab)
+                const paid = addTrick(s, fname, flipPts(at.flipTurns || 1, at.nollie))
+                say(s, `${fname.toUpperCase()} +${paid}`)
+            }
         }
         s.airTrick = null
     }

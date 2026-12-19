@@ -6934,13 +6934,18 @@ art mirroring `flipRot` across it — only the NAME was generic.
   drives, and both chip-retire source strings + mutants. Failing proof:
   dropping `, at.flipDir` from the land() choke reddens the driven
   Kickflip/Double-Kickflip pins (and the slice-43 catch pins), restored.
-- **Honest gaps:** the name lives on the wire (events, chain, state) — no
+- **Honest gaps:** ~~the name lives on the wire (events, chain, state) — no
   on-screen callout SAYS "KICKFLIP!" yet (grabs say their name at the
   press; the flick is the remaining family silent on the msg channel —
-  filed for QA); the coach chips still teach the family verb (`TAP B IN
-  AIR — FLIP`) rather than the two named verbs — naming the lesson is a
-  taste call for the feel gate; the legacy `Flip` name stays reachable only
-  through non-finite dirs, never through live play.
+  filed for QA)~~ **Closed — the callout by #5020** (the paid `trick:` event
+  lights `KICKFLIP!` on the callout band; this bullet never caught up with
+  it), **the msg voice and the named float by #9000** (the banner speaks the
+  composed name + the paid value at the commit it pays, and the bank float
+  carries the chain's own names beside the count and the multiplier — see
+  "Name the tricks" at the foot); the coach chips still teach the family verb
+  (`TAP B IN AIR — FLIP`) rather than the two named verbs — naming the lesson
+  is a taste call for the feel gate; the legacy `Flip` name stays reachable
+  only through non-finite dirs, never through live play.
 
 ## The nose takes the load — NOLLIE (#3941 slice 120)
 
@@ -16153,3 +16158,45 @@ gives the east run its near field, in the kit's own language.
   before is the bare slab at chase distance on both strips; after wears the
   crate/barrel line in the clusters' gaps. eslint clean on the touched files;
   the scoped lint gates and the build green.
+
+## NAME THE TRICKS (#9000 — the voice axis: the flick speaks at its commit and the bank float carries the chain, lane c)
+
+The flick got its name on the wire (slice 119) and its callout shout
+(#5020) — but two voices were still missing. The msg channel, the game's
+banner ticker, stayed silent for the flick at the commit it pays: grabs say
+theirs at the press AND the landing, grinds at the latch, gaps, reverts,
+plants and airs at the landing — the rails, revert and air families wear
+BOTH a msg say and a callout shout; the flick wore only the shout. And the
+bank float counted the line without naming it: `+480  x3 2-TRICK LINE`,
+while the names sat on the wire the whole ride (`addTrick` pushes them, the
+`trick:` events spoke them) — the float only kept the length.
+
+- **THE BANNER SAYS THE FLICK (#9000, sim.js `land()`).** The flip site
+  composes the name ONCE (`flipName` — the same composed word the wire pays,
+  nollie and double shapes included), pays it, and the banner wears exactly
+  what `addTrick` returned: `KICKFLIP +80` / `HEELFLIP +80` at the landing
+  tick, the same voice the grabs use one line up. Read = commit by
+  construction — the shout reads the paid value, never a press. The rail
+  latch stays quiet by design (a latch's own voice is the grind name,
+  #8901) and the named float carries the latch flip at bank time.
+- **THE FLOAT CARRIES THE LINE (#9000, sim.js `bank()`).** The float splices
+  the chain's own names — wire order, the sheet's ◆ shape, UPPERCASE like
+  every shout on the channel — beside the count and the multiplier:
+  `+160  x2  KICKFLIP 1-TRICK LINE`, `+480  x3  KICKFLIP ◆ HEELFLIP
+  2-TRICK LINE`. The mult math is the shipped one (`min(chain.length + 1,
+  10)`): one name pays x2, two pay x3 — the pin measures the price the mult
+  actually pays, not an example's.
+- **THE WIRE IS FROZEN.** Zero sim change: `hashState` hashes `stateOf`
+  (which carries `chain: s.chain.length`, never the msg text), `RUN_V` stays
+  12, the replay wire and every stored bank byte stand — a `say()` is
+  presentation. The #5007 callout's one-fire-site discipline is untouched
+  (its prefix pin rides the float's unchanged head), and no script pinned
+  the bare `N-TRICK LINE` string.
+- **THE PROOF.** grindcheck grows two #9000 laws + two mutants
+  (`fliquiet` mutes the banner voice, `floatquiet` restores the bare count —
+  each caught, 1 red): the synthetic flick drop says its own name at the
+  commit on both sides (kick and heel, the `trick:` events byte-exact
+  beside them), and the bank float stands at the exact strings above, one
+  name and two. The slice-127 payment-order pin re-anchors onto the block
+  (compose → pay → speak) — the order law itself never moved. eslint clean
+  on the touched files; the scoped lint gates and the build green.
