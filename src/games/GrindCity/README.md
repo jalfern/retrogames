@@ -15922,8 +15922,10 @@ twelve anchors in buildCity's kit language, seated through `groundHeightAt`:
 - **THE PLAZA MOUTH.** Stone planters (trough + three blooms) at (0.5, -15)
   and (9.5, -15), flanking the drop-in mouth the line enters by, 4.6 m off
   the lane — the sheet's stone planters at the plaza mouth.
-- **THE WEST TOUCH.** A palm at (-29.5, -24.5) and a lamp at (-30.6, -28.2)
-  beside the line's west leg.
+- **THE WEST TOUCH.** A palm at (-29.5, -24.5) and a lamp at (-32.4, -28.6)
+  beside the line's west leg — the lamp sits 5.9 m off the corridor so the
+  post never punches the frame's centre as the camera passes (the first
+  record at (-30.6, -28.2) did; moved before the sheet shipped).
 - **THE TRAM CLAUSE.** Moving city life crossing the frame rides #8729's
   existing traffic law — no new AI. On the plaza line run the tram rides its
   own corridor 120 m east (TRAM_X 109.5), out of frame; nothing was built for

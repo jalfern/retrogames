@@ -407,7 +407,7 @@ export const STREETLINE_KIT = [
     { kind: 'planter', x: 0.5, z: -15.0, ry: 0.2, s: 1 },
     { kind: 'planter', x: 9.5, z: -15.0, ry: -0.2, s: 1 },
     { kind: 'palm', x: -29.5, z: -24.5, ry: 0.3, s: 1.05 },
-    { kind: 'lamp', x: -30.6, z: -28.2, ry: 0, s: 1 },
+    { kind: 'lamp', x: -32.4, z: -28.6, ry: 0, s: 1 },
 ]
 
 // road-side lamps: the ring road's own light line, taller than the plaza's
