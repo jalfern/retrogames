@@ -668,6 +668,35 @@ export const SIZZLE_FREE = 0.5 // the first half-second of danger is free — th
 export const SIZZLE_MAX = 2.5  // the simmer caps at +100: a bonus for the long seat, never a runaway
 function simmerPts(s) { return Math.max(0, Math.min(s.dareSizzle || 0, SIZZLE_FREE + SIZZLE_MAX) - SIZZLE_FREE) * DWELL_GAIN }
 
+// #3941 slice 218 (#8973) — THE BALANCE-OUT BONUS: the clean-ride twin of the
+// dare simmer. Slice 151 priced the DWELL on LOUD steel — every tick the tell
+// stands ≥ TELL_WARN feeds dareSizzle and the landing cashes it with the peak.
+// This prices the HOLD on the QUIET band: every tick the tell stands alive but
+// quiet (0 < tell < TELL_WARN — the meter speaks, the line is held, the rider
+// balanced the fight against the seeded drift) feeds one accumulator (balOut,
+// both steel meters — one purse, the same discipline). The first BALANCE_FREE
+// seconds are free — the simmer's own window, the kiss pays no premium — then
+// BALANCE_GAIN a second, capped at its own SIZZLE_MAX twin so a marathon held
+// line pays a bonus (+50, half the simmer's +100), never a runaway. It pays at
+// the CLEAN-DETACH family — the stall pop, the grind ollie, the rail's end pop
+// (the line lived, the rider balanced, the exit was clean): its own purse,
+// banked the tick the steel ends; the dare at the landing is a different
+// virtue and stays byte-untouched. It burns at every zero site beside the
+// simmer — a stale bonus can never re-spend itself at a later crash — and a
+// washed line pays nothing, byte-exact. Plaza never arms: the tell never
+// speaks where the premium is 0, mirroring slice 150. The transfer carries it
+// (rail→rail with NO air is the same ride — the dare carries there too).
+// Additive; old packs read undefined → 0; RUN_V stays 12.
+export const BALANCE_GAIN = 20   // what one second of held quiet balance adds at the clean detach
+export const BALANCE_FREE = 0.5  // the first half-second of the hold is free — the simmer's own window
+export const BALANCE_MAX = 2.5   // the hold caps at its SIZZLE_MAX twin: +50, a bonus, never a runaway
+function balOutPts(s) { return Math.round(Math.max(0, Math.min(s.balOut || 0, BALANCE_FREE + BALANCE_MAX) - BALANCE_FREE) * BALANCE_GAIN) }
+function payBalanceOut(s) {   // the bonus's pay door — the three clean detaches ring it (one purse, one voice)
+    const n = balOutPts(s)
+    s.balOut = 0
+    if (n > 0) { s.score += n; say(s, `BALANCE-OUT +${n}`); ev(s, `balout:${n}`) }
+}
+
 // #3941 slice 155 — THE PURSE BUYS SPEED: slices 150–153 made survived danger
 // money, but the money only ever landed in the till — #3406's "more inherent
 // momentum" note got push, carry, the carve brake, the plant payback, the rung
@@ -885,6 +914,11 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         // Burned at every zero site beside the simmer. Additive: old packs
         // read undefined → 0.
         dareRailDwell: 0, dareStallDwell: 0,
+        // #3941 slice 218 — the balance-out hold: seconds of held quiet balance
+        // (0 < tell < TELL_WARN) banked by both steel meters; the clean-ride
+        // twin of the simmer. Burns at every zero site beside the simmer; pays
+        // at the three clean detaches. Additive: old packs read undefined → 0.
+        balOut: 0,
         // #3941 slice 149 — the LIVE danger percent the board stands on right
         // now (0..100): close × expensive. Written on every grind/stall tick,
         // zeroed the tick the line leaves the steel for good (attach, clean
@@ -1175,6 +1209,7 @@ function bail(s, why) {
         s.darePeak = 0                            // …and no dare: a scramble cashes nothing (#3941 slice 150 — the kit absorbs the slam, its bill, its warning AND its dare)
         s.dareSizzle = 0                          // …nor a simmer: the kit eats the whole ride, premium and all (#3941 slice 151)
         s.dareRailDwell = 0; s.dareStallDwell = 0 // …nor the kitchens' names: the kit eats the attribution whole too (#3941 slice 153)
+        s.balOut = 0                          // …nor the hold: the kit eats the balanced ride whole too (#3941 slice 218)
         s.speed = 0; s.vy = 0
         s.camShake = 0.45
         say(s, s.saveLeft > 0 ? `SAVE — ${s.saveLeft} MORE IN THE POCKET` : 'SAVE — THE KIT TOOK IT!')
@@ -1206,6 +1241,7 @@ function bail(s, why) {
     s.darePeak = 0                           // #3941 slice 150 — the crash burns the dare it failed to survive: a slam can never cash the ride that slammed
     s.dareSizzle = 0                         // #3941 slice 151 — …and burns the simmer with it: a stale dwell can never leak into the next dare
     s.dareRailDwell = 0; s.dareStallDwell = 0 // #3941 slice 153 — …and burns the kitchen names with it: a stale attribution can never leak into the next dare
+    s.balOut = 0                           // #3941 slice 218 — …and burns the hold with it: a washed line pays nothing, byte-exact
     s.grind = null; s.stall = null; s.manual = null; s.airTrick = null; s.air = false
     s.lastRail = -1; s.lastRailT = 0; s.railLineN = 0         // RAIL LINE — the line dies with the bail: a slam never links steel
     s.chain = []; s.chainPts = 0; s.chainClean = 0
@@ -1321,6 +1357,7 @@ function land(s) {
     s.darePeak = 0
     s.dareSizzle = 0   // one dare, one purse: the simmer is consumed on the tick it cashes (or dies unpaid) with the peak (#3941 slice 151)
     s.dareRailDwell = 0; s.dareStallDwell = 0   // #3941 slice 153 — one dare, one purse, one naming: the kitchens' counters die with it
+    s.balOut = 0   // #3941 slice 218 — one purse discipline: the hold dies with the dare's consumption (it paid at the detach by construction — this is the belt)
     // gap resolution: cleared the trench without touching it
     let gapThis = false
     if (s.gapArmed) {
@@ -1520,6 +1557,7 @@ function tryLatch(s, input) {
         s.air = false; s.vy = 0
         s.y = p.y
         s.tell = 0   // #3941 slice 149 — a fresh latch starts its meter silent
+        s.balOut = 0   // #3941 slice 218 — a fresh latch starts its hold empty: the last ride's balance is spent or burned
         // #3941 slice 25 — GRAB THE LATCH: the rail is a landing surface too.
         // land() pays a registered grab; until now tryLatch ate it — grabbing
         // on the way to a rail lost the points a bare landing would have paid.
@@ -1694,6 +1732,7 @@ export function step(s, input, dt = 1 / 60) {
             const h = groundHeightAt(s.x, s.z)
             s.y = h; s.speed = 1.6; s.vy = 0; s.grind = null; s.stall = null; s.manual = null
             s.tell = 0   // #3941 slice 149 — standing back up clears the warning: the crash already committed its number; the next one must start silent
+            s.balOut = 0   // #3941 slice 218 — standing back up clears the hold too: the crash ate the line, the balance with it
         }
         s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down
         return s
@@ -1723,6 +1762,7 @@ export function step(s, input, dt = 1 / 60) {
         if (s.tell > s.darePeak) s.darePeak = s.tell   // #3941 slice 150 — the stall rides the same dare as the rail: a frozen board on expensive steel is a dared board too
         if (s.tell >= TELL_WARN) s.dareSizzle += dt   // #3941 slice 151 — the freeze simmers too: a board parked in the loud band is daring, and the dwell feeds the SAME one accumulator as the rail below
         if (s.tell >= TELL_WARN) s.dareStallDwell += dt   // #3941 slice 153 — the stall's own kitchen counter: names the dominant feed at the cash (the purse above still cooks BOTH — one accumulator, two stoves)
+        if (s.tell > 0 && s.tell < TELL_WARN) s.balOut += dt   // #3941 slice 218 — the freeze holds the quiet band: the meter speaks, the line is held — the simmer's twin cooks the calm side of the same fight (gated — a dead-steady board feeds neither purse)
         if (Math.abs(st.bal) > STALL_BAIL) { bail(s, 'BAILED — slipped out the stall'); s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down; return s }
         if (aEdge || st.t > STALL_MAX_T) {
             if (st.t >= STALL_COMMIT_T) {
@@ -1732,6 +1772,7 @@ export function step(s, input, dt = 1 / 60) {
             }
             s.stall = null
             s.tell = 0   // #3941 slice 149 — a clean pop leaves the steel before it warns twice: the tell dies with the latch
+            payBalanceOut(s)   // #3941 slice 218 — the clean pop rings the bonus door: the line lived, the rider balanced, the exit was clean
             s.grindCd = 0.3
             s.air = true; s.vy = 2.8; s.speed = 1.2
             lift(s)   // amplitude base + spend a full meter (#3941)
@@ -1774,6 +1815,7 @@ export function step(s, input, dt = 1 / 60) {
         if (s.tell > s.darePeak) s.darePeak = s.tell   // #3941 slice 150 — the ride carries its hottest meter: the dare you RAN is the dare that pays
         if (s.tell >= TELL_WARN) s.dareSizzle += dt   // #3941 slice 151 — the dwell simmers: every tick the tell stands loud, the dare cooks one step hotter (gated — quiet steel adds nothing)
         if (s.tell >= TELL_WARN) s.dareRailDwell += dt   // #3941 slice 153 — the rail's own kitchen counter: same naming rule, same shared purse (the price reads the ONE accumulator, never these)
+        if (s.tell > 0 && s.tell < TELL_WARN) s.balOut += dt   // #3941 slice 218 — the dwell simmers quiet: every tick the tell stands alive but held, the balance-out cooks one step hotter (gated — the loud band is the simmer's alone)
         if (Math.abs(s.grind.bal) > 1) { bail(s, 'BAILED — washed out the grind'); s.aPrev = a; s.bPrev = b; s.dPrev = !!input.down; return s }
         // ── THE TRANSFER (#8842): rail to rail, the combo alive ──────────────
         // ↓ is the transfer verb on a live grind — the same latch input the
@@ -1824,6 +1866,7 @@ export function step(s, input, dt = 1 / 60) {
             s.lastRail = s.grind.ri; s.lastRailT = 0   // RAIL LINE — the exit stamps the steel the line left
             s.grind = null
             s.tell = 0   // #3941 slice 149 — leaving the steel clean retires the warning: an air bail after this says tell:0, honest — no live meter was speaking
+            payBalanceOut(s)   // #3941 slice 218 — the ollie rings the bonus door the same tick the steel ends: the hold is banked before the air begins
             s.grindCd = 0.3
             s.air = true; s.vy = (OLLIE_VY * 0.9 + s.rig.pop * RIG_POP) * steelPop(r)   // #3941 slice 217 — the chosen hop rides the steel: the lip throws, concrete eats (STEEL_POP; rail neutral = byte-exact)
             lift(s)   // amplitude base + spend a full meter (#3941)
@@ -1835,6 +1878,7 @@ export function step(s, input, dt = 1 / 60) {
             s.lastRail = s.grind.ri; s.lastRailT = 0   // RAIL LINE — the end pop stamps the steel too; the link is the air between, not the ride
             s.grind = null
             s.tell = 0   // #3941 slice 149 — the rail ended; the warning ends with it (#3289's own exit discipline)
+            payBalanceOut(s)   // #3941 slice 218 — the end pop rings the bonus door too: riding off the steel clean is the cleanest exit of all
             s.grindCd = 0.4
             s.air = true; s.vy = 1.2
             lift(s)   // amplitude base + spend a full meter (#3941)
@@ -1956,6 +2000,7 @@ export function step(s, input, dt = 1 / 60) {
             const lat = -ox * Math.sin(s.heading) + oz * Math.cos(s.heading)
             s.stall = { ri: lip.ri, rt: lip.rt, t: 0, bal: 0, drift: (rnd(s) - 0.5) * 0.9, trickle: 0, side: lat > 0 ? -1 : 1 }
             s.tell = 0   // #3941 slice 149 — a fresh freeze starts its meter silent
+            s.balOut = 0   // #3941 slice 218 — a fresh freeze starts its hold empty: the last ride's balance is spent or burned
             s.x = lp.x; s.z = lp.z; s.y = lp.y   // lock onto the coping immediately
             s.speed = 0; s.vy = 0
             s.chainClean = 0
@@ -2338,6 +2383,13 @@ export function stateOf(s) {
         dareSimmer: simmerPts(s),
         dareDwell: s.dareSizzle || 0,
         dareSrc: dareSrcOf(s),
+        // #3941 slice 218 — the bonus's LIVE voice: the pending balance-out as
+        // points (what a clean detach from here right now would pay — the hold
+        // so far, through the same free window and cap the law prices). The
+        // purse is the bonus's own (it pays at the detach, never in the dare);
+        // this names it for the cabinet and the legs. Additive: old packs read
+        // undefined → 0.
+        balOut: balOutPts(s),
         // #3941 slice 142: the steel the rider is actually on — 'coping' | 'deck' |
         // 'rail' | '' (off rail), read off the grind's own rail index (read = commit;
         // the same lookup the sim priced vt by a moment earlier). Presentation-channel

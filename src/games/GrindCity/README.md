@@ -15330,8 +15330,11 @@ the bank clock and the line carries through the manual's own trick) — is built
 pinned and measured but FILED (#8789): its bank timing cascades into the save
 economy, so the recorded lines re-price (searched v3 36813/t2630 → 40488/t2728,
 five seeds) and 32 recorded-line pins move their honesty claims, not just their
-numbers. The balance-out bonus (the clean-ride twin of the dare simmer) files
-with it. And the recorded runs don't ride the new steel yet — the streams are
+numbers. The balance-out bonus (the clean-ride twin of the dare simmer) landed
+separately with #8973 (slice 218): it prices the quiet band (0 < tell < TELL_WARN)
+the simmer never touched, pays at the three clean detaches — and it paid nothing
+through any recorded run (every recorded-line pin stands; the census numbers
+above are unchanged by it). And the recorded runs don't ride the new steel yet — the streams are
 stage-locked plaza runs; the district's steel lives for the player the moment it
 lands, and rides the recorded routes when the shelf's second round re-verifies
 the streams (#8694 workflow).
@@ -15373,7 +15376,7 @@ One line composes the East: `RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_R
 
 **The re-cuts.** The census reads the 22-rail city (the East's three copings join the lips, its three standard steels — kind `bar` rides RAIL_TOLL, the plaza bar's own precedent — join the standard steel); the ring total moves 2399 → 3045 (the East's six add exactly the measured 646); the latch proofs grow to 11 rails — the East's six measured 6/6 catching a mid-drop at 8 m/s on the East's own card (stage 6); #7816's dormancy pins re-anchor to the wiring law ("every id rides into the city's RAILS"), the bounds and vocabulary pins untouched.
 
-**HONEST GAPS.** The recorded runs still don't ride the new steel (the #8761 note stands — the streams are stage-locked plaza runs; the district's steel lives for the player the moment it lands, and rides the recorded routes when the shelf's second round re-verifies the streams, #8694). CHAIN CARRY (#8789, lane c) and the balance-out bonus remain filed tails of this slice's family. The East's steel has never been walked by a human — the sweep proves the camera's law on every rail, but the district's first real ride is the next player's.
+**HONEST GAPS.** The recorded runs still don't ride the new steel (the #8761 note stands — the streams are stage-locked plaza runs; the district's steel lives for the player the moment it lands, and rides the recorded routes when the shelf's second round re-verifies the streams, #8694). CHAIN CARRY (#8789, lane c) and the balance-out bonus (#8973, slice 218) have both landed since — the family's filed tails are closed. The East's steel has never been walked by a human — the sweep proves the camera's law on every rail, but the district's first real ride is the next player's.
 
 **THE PROOF.** grindcheck ALL GREEN (1503 PASS, 0 FAIL). grindcamcheck ALL GREEN (22 rails composed; 0 clamp pushes; the new last-word row green). ALL MUTANTS CAUGHT (16/16). eslint on the changed files: 0 errors; the scoped gates: 0 errors. Build green.
 
