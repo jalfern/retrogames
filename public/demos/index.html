@@ -203,7 +203,7 @@
   </a>
 
   <p class="themegroup">FIRE, SKY &amp; SNOW
-    <span class="gl-sub">THIRTEEN STUDIES — PLANETS, RAYMARCHED WEATHER, NIGHT SKIES &amp; WINTER</span></p>
+    <span class="gl-sub">FOURTEEN STUDIES — PLANETS, RAYMARCHED WEATHER, NIGHT SKIES &amp; WINTER</span></p>
 
 
   <a class="card" id="campfire">
@@ -363,6 +363,19 @@
       Every window burns amber against the slate night. Tap for the synthesized whistle and a
       burst of steam; drag to look around. Portrait phone first.</p>
     <div class="meta"><span>CANVAS 2D · STEAM CONSIST · WORLD SCROLL · SYNTH WHISTLE</span><span>2026-12-11</span></div>
+  </a>
+
+  <a class="card" id="planet-qwen4" style="margin-top:18px">
+    <div class="row">
+      <span class="name">PLANET EXPLORER <span class="mchip m-qwen4" title="Qwen4 35B-A3B oQ4e (MTP) · via opencode">QWEN4</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">Five seeded worlds on one hand-written WebGL2 sphere — oceanic, desert, ice,
+      volcanic and a banded gas giant — turning slowly over a starfield. Drag to orbit, wheel or
+      pinch to zoom, slide the sun through the terminator, then DESCEND: the camera dives from orbit
+      to skimming the same coastline it picked, altitude and heading under your control, with no cut
+      on the way back up. Every seed rebuilds the continents, cloud bands and night-side lights.</p>
+    <div class="meta"><span>WEBGL2 · SEEDED fBm WORLD · ORBIT-TO-SURFACE FLIGHT</span><span>2026-12-19</span></div>
   </a>
 
   <p class="themegroup">CITY &amp; NIGHT
@@ -899,6 +912,7 @@
   document.getElementById('fireflymeadow').href = base + 'fireflymeadow.html'
   document.getElementById('tidepool').href = base + 'tidepool.html'
   document.getElementById('tidepool-qwen4').href = base + 'tidepool-qwen4.html'
+  document.getElementById('planet-qwen4').href = base + 'planet-qwen4.html'
   document.getElementById('watchmovement').href = base + 'watchmovement.html'
   document.getElementById('watchmovement-oneshot').href = base + 'watchmovement-oneshot.html'
   document.getElementById('lanternriver').href = base + 'lanternriver.html'
@@ -1003,6 +1017,8 @@ window.DEMO_INDEX = { demos: [
   { el: 'origami-inkling', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [6172], span: '~14 h', assist: 'solo' },
   { el: 'balloondawn-inkling', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [6169], span: '~1 h', assist: 'solo' },
   { el: 'gossamer', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode on a MacBook Pro' }, issues: [5417], span: '~1 h', assist: 'solo' },
+  // DEMO — Planet Explorer, independent Qwen4 edition (#9111): five seeded WebGL2 worlds, orbit-to-surface flight
+  { el: 'planet-qwen4', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode on a 3090 node' }, issues: [9111], span: '~1 h', assist: 'solo' },
 ]};
 </script>
 <script src="credits.js"></script>
