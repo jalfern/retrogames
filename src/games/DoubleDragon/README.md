@@ -839,11 +839,18 @@ of nightly 44762398189).
   extra life and every 60,000 after (manual and StrategyWiki agree). Ours:
   fixed three-life banks per seat — a long run never earns the reward the
   cabinet paid, and the score ceiling has no payoff.
-- **OPEN — the dragons are immune to their own powder**: the cabinet's dynamite
-  blast took health from anyone caught in it, the thrower included; ours hurts
-  men only (the README's own law, "the dragons know where their own powder
-  lands"). Heaving powder at your own feet is free here and costly there — a
-  missing rule, not a mercy.
+- **CLOSED by #8994 — the dragons are no longer immune to their own powder**:
+  the cabinet's dynamite blast took health from anyone caught in it, the
+  thrower included. It ships: the blast rides the same radius law for seats as
+  for men (34×16, the depth law holding), pays the same `CFG.dynamite.dmg`,
+  and every seat inside goes through `hitSeat`'s own meter law — the i-frame
+  and down/dying gates stay the gate, a slice is a slice, and an empty meter
+  (or the blast's full 6 against a full 5) costs the bank exactly as any other
+  empty gauge does. The thrower is not exempt: heaving powder at your own feet
+  is costly there and costly here now — the missing rule is back, not a mercy.
+  Pinned by ddragoncheck: the slice (meter primed above the dmg — hp down, no
+  life lost), the men still falling with them, the life toll on a full meter,
+  the down/flickering gates, and the radius the seat can stand outside of.
 - **CLOSED by #8862 — the touch strip taught a stick the glass never draws**
   (scout #7294, slot e phone legs): the first-timer strip on a touch device read
   `STICK WALKS  JUMP  KICK  PUNCH` while the pad on the glass was the D-PAD
@@ -937,8 +944,9 @@ of nightly 44762398189).
   beat-em-up's own law, the stick's heavier cousin), and the swing splinters
   wood like any swing. The **DYNAMITE** is thrown on the knife's delivery beat
   and walks the lane on a 90-tick fuse — contact with man or wood, the stage
-  edge, or the fuse's end: it blows, and the blast owns its radius (34×16, men
-  only — the dragons know where their own powder lands). The **ROCK** rolls
+  edge, or the fuse's end: it blows, and the blast owns its radius (34×16 —
+  men AND seats: the dragons know where their own powder lands, #8994 gap 3;
+  the thrower included, on `hitSeat`'s own meter law). The **ROCK** rolls
   flat and fast (the roll law, single-hit, spent at its first man — "barrels
   and rocks roll"). The **CARTON** arcs and hops (the bounce law, two hops
   where a crate takes three, bite 2 — "crates bounce", the crate's light

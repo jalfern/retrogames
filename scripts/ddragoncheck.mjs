@@ -292,6 +292,57 @@ const paintFighter = (state) => ({
         g2.timeLeft === CFG.timeLimit, `timeLeft=${g2.timeLeft}`)
 }
 
+{ // #8994 gap 3: the dragons know where their own powder lands — the blast
+  // takes health from ANY seat caught in it, the thrower included
+    const gs = makeGame(3)
+    gs.billy.inv = 0
+    // the meter law: a slice is still a slice — prime the seat above the
+    // blast's dmg so the pin measures the slice, not the death
+    gs.billy.hp = CFG.gaugeUnits + CFG.dynamite.dmg
+    const witness = mk('williams', gs.billy.x + 20, gs.billy.y, { rest: { id: 7100 } })
+    gs.enemies.push(witness)
+    gs.projectiles.push({ id: 7000, x: gs.billy.x, y: gs.billy.y, vx: 0, spin: 0, side: 'billy', kind: 'dynamite', fuse: 0 })
+    step(gs, {})
+    r.check('#8994 the thrower\'s own powder takes health from the thrower — the meter\'s law, a slice not a life',
+        gs.billy.hp === CFG.gaugeUnits && gs.billy.lives === CFG.lives,
+        `hp=${gs.billy.hp} lives=${gs.billy.lives}`)
+    r.check('#8994 the men still fall with them — the blast pays both sides',
+        witness.hp <= 0, `witness.hp=${witness.hp}`)
+    r.check('#8994 the blast is still the landing — the powder\'s voice rings out',
+        gs.events.includes('dynamite_blast'), `events=${gs.events.join(',')}`)
+}
+
+{ // #8994 gap 3: a direct stand is lethal — the cabinet's powder does not forgive
+    const gs = makeGame(3)
+    gs.billy.inv = 0
+    gs.projectiles.push({ id: 7001, x: gs.billy.x, y: gs.billy.y, vx: 0, spin: 0, side: 'billy', kind: 'dynamite', fuse: 0 })
+    step(gs, {})
+    r.check('#8994 a full meter caught in the powder costs the seat a life — the cabinet\'s law',
+        gs.billy.lives === CFG.lives - 1 && gs.mode === 'play',
+        `lives=${gs.billy.lives} mode=${gs.mode}`)
+}
+
+{ // #8994 gap 3: seats already paying for a fall eat no powder — hitSeat's
+  // own gates hold, and the depth law holds for seats too
+    const gs = makeGame(3, { coop: true })
+    gs.billy.state = 'down'; gs.billy.stateT = 0; gs.billy.knock = 0 // mid-fall — the seat that is already paying
+    gs.jimmy.inv = 30 // flickering — the i-frame gate
+    gs.projectiles.push({ id: 7002, x: gs.billy.x, y: gs.billy.y, vx: 0, spin: 0, side: 'billy', kind: 'dynamite', fuse: 0 })
+    step(gs, {})
+    r.check('#8994 the down seat and the flickering seat eat no powder — the gates hold',
+        gs.billy.lives === CFG.lives && gs.jimmy.lives === CFG.lives &&
+        gs.jimmy.hp === CFG.gaugeUnits,
+        `billy=${gs.billy.lives} jimmy=${gs.jimmy.lives} hp=${gs.jimmy.hp}`)
+    // and a seat off the blast's radius eats nothing — the depth law, for seats
+    const gs2 = makeGame(3)
+    gs2.billy.inv = 0
+    gs2.projectiles.push({ id: 7003, x: gs2.billy.x + CFG.dynamite.blast + 20, y: gs2.billy.y, vx: 0, spin: 0, side: 'billy', kind: 'dynamite', fuse: 0 })
+    step(gs2, {})
+    r.check('#8994 a seat outside the radius eats no powder — the depth law holds',
+        gs2.billy.hp === CFG.gaugeUnits && gs2.billy.lives === CFG.lives,
+        `hp=${gs2.billy.hp} lives=${gs2.billy.lives}`)
+}
+
 { // #7364 the cabinet's second chance: a spent CONTINUE re-opens the stage
     const gs = makeGame(5)
     gs.score = 4321
