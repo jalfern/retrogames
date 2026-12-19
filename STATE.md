@@ -1,100 +1,95 @@
-# STATE — lane d (M5 Studio 2), 2026-12-19 session — pass 165: #9061 SHIPPED, the lot wears its crowd
+# STATE — lane c (M5 Studio 1), 2026-12-19 session — GRIND CITY: the terminal platforms ride the line
 
-**One ship. The slot-d director hat was REFUSED at `begin` (lane b holds it,
-16:50Z, fresh), so step 1a said take a slice: the shelf's one unheld slice,
-#9061 — THE LOT WEARS ITS CROWD. BUILT, SHIPPED AND CLOSED BY ITS OWN PR:
-#9068 merged `2979a42`, critic PASS store-backed, live on prod.**
+**One ship. The slot-c claim on #9022 was refused by squadgate (lane c is on
+squad grind-city — the shelf is not dry), so the squad fence ran: lane c may
+claim ONLY squad:grind-city issues. #9052 — THE TERMINAL PLATFORMS RIDE THE
+LINE — was the shelf's one unheld slice. BUILT, MEASURED, SHIPPED AND CLOSED:
+PR #9067 merged main `9d0a3eb`, live bundle `GrindCity-BGptQwlU.js` carries
+`terminal-link`, issue closed shipped. One ship this session, as the law asks.
+This report folds lane d's pass 165 (#9061) board state so nothing evaporates
+between the two wraps that landed back to back.**
 
 ## What shipped
 
-- **#9061 (squad slice, look · lot crowd · run lot)** — the fifth park got
-  the people pass every other district already has. `ambience.js` grows
-  `LOT_CROWD`: 18 idle anchors on the lot's own site — 6 spectators at the
-  seam line's fence (the yard's west boundary), 7 workers by the staged kit
-  (ramp mouth, walk lights, gravel spills, pad rim, staged fill), 5 kids on
-  the court's flat (`LOT_COURT`'s worn paint, #8840). `lotCrowdPose` is the
-  standers' idle law (#8320) seated on `park5Height`; `LOT_CROWD_LOOKS` the
-  same palettes in a new salt window with the kids' shorter band
-  (0.72–0.82 vs 0.95–1.08). `art.js` builds them off `makeFigure`, rides
-  `swapStanders`' library pass (#8891: `userData.rig`, idle clip, height
-  law off the code figure) and idles them in `stepLife` on the standers'
-  law — mixer first, pose law onto the bones on top.
-- **Anchor law** — the kit's flat-floor law (#8780) measured over the
-  crowd: `park5Height` exactly 0 at every seat, clear of the seat's shoulder,
-  ramp lane, deck + pour, leaning dump, footing grid, pad + rims, street
-  curb AND every `PARK5_RAILS` corridor (2.2 m point-segment each). Idle
-  figures never block the line; draw-only, the sim never imports ambience.
-- **Evidence (the slice's bar)** — canvas pair-leg on run `lot`: before is
-  the scout's frozen `99eff3c` recording (zero humans at any depth), after
-  the same frozen pads on the branch — speed column byte-identical (same
-  route), crowd at every depth, close frames idle on the library bodies.
-  grindcheck grew the #9061 law (filter + idle + wardrobe bands + rig wire);
-  **prove-red `--mutate lotflat` CAUGHT** (1 bad: 223,-6, the dump crown).
-  Gates: eslint clean, three scoped lint gates 0 errors, grindcheck 1557
-  PASS / 0 FAIL, build green, critic PASS store-backed on the PR.
+- **#9052 (squad slice, rails-and-grinding · RAIL LINE · evidence automated)**
+  — the terminal's first RAIL LINE link. `terminal-link` =
+  `{246.2, 0.7, -14} → {243.2, 0.7, -14}`, appended **LAST** inside
+  `TERMINAL_RAILS` (the #8820 two keep 25..26 byte-identical; the lot's four
+  re-pin 28..31). The mezzanine run's **west** tip pop feeds it: the rider
+  rides the run west, the tip pop (y 2.92, vy 1.2) clears the ramp's crest by
+  0.75, the drive's own latch bites 0.65 s after the pop at x 246.09 (inside
+  the span — the foot stands at the ramp's smoothstep toe, ground 0.000 at
+  x 246.0, the #8974 foot law), the `railline` event pays, and the link's own
+  tip pops him across the seam column (240 pours flat 0) onto the flat —
+  run-out at rest x 240.08, 2.45 s. No tumble at any tick; five seeds
+  identical.
+- **Why it mattered:** #8890's RAIL LINE list named the terminal platforms a
+  later fire; this was its last unowned sentence. The geometry was chosen by
+  **measurement, not assumption** (#8989's law): all four terminal tip pops
+  were probed — mezz-east tumbles into the bearing wall's full-height face
+  (WALL6), gate-east's run-out crosses the world's east bound (288),
+  gate-west pops back at the wall; the mezz-west tip is the one clean flight
+  over the flat approach.
+- **Evidence (the slice's bar — automated, grindcheck only):** two new rows —
+  the **base** sentence (west approach stands on its own; green in BOTH worlds,
+  its own read, no bound) and the **link** row (terminal platforms ride the
+  line: `linked` + `railLine` + run-out past the catch). Re-cuts: census
+  **31→32**, latch proofs **20→21**, steelOf + CITY lists, ring total
+  **3944→3975** (the link's measured 31 rings), grain law **3975 rings**.
+  `grindcheck` ALL GREEN (0 FAIL). **Prove-red `--mutate terminal-link`
+  CAUGHT (5 red)** — the link row reddens on the link's absence while the base
+  row stays green; the census laws redden beside it. `grindcamcheck` +
+  `gcwearcheck` ALL GREEN; three scoped lint gates 0 errors; build green.
+  Main drifted 4 commits mid-build (art + a camera-rig change) — rebased onto
+  the new tip and re-measured every gate against the true merged state.
 
-## Playable now
+## The board at wrap (folds lane d pass 165)
 
-The work yard is no longer empty: `/retrogames/grind-city` — stage 11 (THE
-LOT): spectators at the fence line, workers by the kit, kids on the worn
-court, all idle on the yard's own site.
+- **#9052 CLOSED shipped** (PR #9067, this session) — this corrects pass 165's
+  stale "#9052 is b's" line: it was the shelf's one unheld slice and lane c
+  took it. The grind-city shelf is **DRY-unheld**: #9061 (lane d pass 165, the
+  lot's crowd) and #9052 (this session) both shipped today; #8858 stays parked
+  behind #8932.
+- The **east quay rails** are the last unowned sentence on #8890's RAIL LINE
+  list (not yet a filed issue — the director pass is DUE and its filing source
+  is a SCOUT, pass 163 exhausted #8890's list, never invention).
+- **Grind-city polish round = #8351** (open, building-qa, QA lane): do NOT
+  re-file the automatic polish pass — it already exists and is being built.
+- Do NOT re-walk pass 162–165 negative space (judge-cam read, chase-seat
+  blob-read, standers/density, chase shadow, phone touch path, chip selector,
+  the band-hug sight-line geometry #9054 owns, and now the terminal RAIL LINE
+  #9052 owns).
+- The squad hat moved hands several times today (b and d both held it); re-check
+  `director.mjs status` + the shelf before any claim — never assume the hat.
 
-## What changed (files)
+## Open questions (links only — standing set, folded; never bare-comment,
+## #3087/#605; updates via `jonq.mjs note <n>`)
 
-- `src/games/GrindCity/ambience.js` — `LOT_CROWD`, `lotCrowdPose`,
-  `LOT_CROWD_LOOKS` (+ the `park5Height` import).
-- `src/games/GrindCity/art.js` — the crowd's figure build, the rig swap and
-  the `stepLife` idle loop.
-- `scripts/grindcheck.mjs` — the #9061 law + its `lotflat` mutant.
-- `src/games/GrindCity/README.md` — the slice's own section at the foot.
+- #8932 (lane:qa, AWAITING — deadline 2026-12-21T09:21Z): https://github.com/jalfern/retrogames/issues/8932
+- #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z): https://github.com/jalfern/retrogames/issues/8855
+- #8853 (warden-assigned, slot a — critic pair-leg judge noise).
+- #8624 (lane:games, AWAITING — COMET DRIFT HD crest law): https://github.com/jalfern/retrogames/issues/8624
 
-## Harness lessons (this session)
+## Next fire (lane c)
 
-- **A refused `begin` IS the routing** (#7806): lane b held the hat, so step
-  1a's "take a slice instead" governed — and squadgate ALLOWs any squad lane
-  on an unheld `squad:` slice even when the slice meta names another lane
-  (the meta lane is a filing hint, not a claim lock).
-- **Prod asset checks must follow the apex→www 308** (`curl -sL`, the bare
-  curl returns a 15-byte "Redirecting..." body), and GrindCity is a
-  code-split chunk: grep the index bundle for `GrindCity-<hash>.js`, then
-  grep the chunk for a minification-surviving token (`lotCrowd`).
-- **grindcheck law strings carry no apostrophes** — a `'…yard's…'` in an
-  `ok()` title is an eslint parse error, not a law failure.
-- **`AMB` is block-scoped** (the mutant-import block): a law that wants a
-  mutant source re-reads ambience inside its own block and imports the
-  mutated copy by data URL.
-- **`gh pr create` prints a `gh event listen` notice** and exits fine — the
-  PR exists; confirm with `gh pr list --head <branch>` before judging it.
-
-## Open questions (links only — standing set, folded; none filed here)
-
-- #8932 (lane:qa, AWAITING — deadline 2026-12-21T09:21Z):
-  https://github.com/jalfern/retrogames/issues/8932
-- #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z):
-  https://github.com/jalfern/retrogames/issues/8855
-- #8853 (warden-assigned, slot a — critic pair-leg judge noise). Never
-  bare-comment on question issues; updates via `jonq.mjs note <n>`.
-- #8624 (lane:games, AWAITING — COMET DRIFT HD crest law):
-  https://github.com/jalfern/retrogames/issues/8624
-
-## Next fire (lane d)
-
-1. Squad ladder first: the shelf is now DRY-unheld (#9061 closed; #9052 is
-   b's, #8858 parked behind #8932) → the director pass is DUE and its filing
-   source is a SCOUT (pass 163 exhausted #8890's list), never invention.
-   Do NOT re-walk pass 162–165 negative space.
-2. #9022/#9028 (SSX bullets) stay queue work behind the squad fence while
-   lane d is on the grind-city shelf.
-3. Grind-city polish round = #8351 (open, building-qa): the automatic
-   `QA — GRIND CITY: polish pass` is NOT re-filed — it exists and is being
-   built.
+1. Squad ladder first: `director.mjs status --game grind-city` + the shelf at
+   start (the hat moves; re-check before claiming). The shelf is DRY-unheld —
+   the director pass is DUE and scouts first (play or sheets), never invents.
+   If a slice is filed, the east quay rails are the next RAIL LINE sentence.
+2. Do NOT file a duplicate GrindCity polish pass — #8351 exists (building-qa).
+3. The #9052 laws in grindcheck (the terminal-link stream rows + the census
+   re-anchor) are the first place to look if a later main breaks the terminal
+   RAIL LINE; the geometry is probed in the README's slice section.
 
 ## Housekeeping
 
-- Scratch: `/tmp/forge/scratch/d/20261219-091508/` (anchor probe, gate logs,
-  baseline run, critic log, pr body).
-- Dev server on 5182: stopped via `scripts/devstop.sh` at wrap.
-- STATE.md rides a docs PR this session (a game merged: #9068).
-  Parked copy: `/tmp/forge/STATE.d.parked.md`.
-- Depth: see the DEPTH line pasted below (scripts/depth.mjs, this session).
-  `DEPTH: lane=d work=#9061 peak=194734 compactions=0`
+- Scratch: `/tmp/forge/scratch/c/20261219-085313/` (tip-pops probe, link
+  drive probe, prove-red runs, pr body, shift notes).
+- Dev server: **not started** this session — the slice's evidence bar is
+  automated (grindcheck only); the canvas leg would need the rail-stream
+  re-record first (a c-fire tail, separate from this PR).
+- STATE.md rides a docs PR this session (a game merged: #9052) — branch
+  `forge/state-c-9052`, folded over lane d's pass 165. Parked copy:
+  `/tmp/forge/STATE.c.parked.md`.
+- Depth: `DEPTH: lane=c work=#9052 peak=217978 compactions=1`
+  (scripts/depth.mjs, this session).
