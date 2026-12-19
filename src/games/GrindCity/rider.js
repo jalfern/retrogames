@@ -158,6 +158,25 @@ export const OFFS = {
     // few degrees of open hip yaw the whole time it rolls (twist rides on top).
     stanceStagger: 0.05,                // m, model +Z: front foot fore, back foot aft
     stanceOpen: 0.12,                  // rad of standing torso yaw, sign flips with the stance
+    // #8812 — the landing carries the impact OUT of the body: past recSq the
+    // squash earns a recovery beat (a stagger-step — the torso folds deeper
+    // over the catch, the balance arms swing wide, the lead foot steps) that
+    // fades with the squash before the roll resumes. A clean landing (sq at
+    // or under the threshold) earns nothing — earned-quiet, the house law.
+    recSq: 0.15,                      // landSquash depth where the beat arms (≈ |vy| 5.0)
+    recSpan: 0.15,                    // arm → full beat (sq 0.30 = |vy| 8.5, the law's cap)
+    recFold: 0.30,                    // extra torso fold over the catch
+    recArm: 0.55,                     // balance arms swing wider
+    recStep: 0.09,                    // m, model +Z: the lead foot steps forward
+}
+
+// #8812 — the recovery-beat law: dead at or under the pinned threshold,
+// ramping to full at the cap, never negative. Pure — grindcheck pins the law
+// and the pose it buys on the bones.
+export function recBeat(sq) {
+    const k = isFinite(sq) ? sq : 0
+    if (k <= OFFS.recSq) return 0
+    return Math.min(1, (k - OFFS.recSq) / OFFS.recSpan)
 }
 
 const CLIP_CYCLE = { skate: 0.5166, idle: 1.3333 }
@@ -306,6 +325,7 @@ function sampleClip(clip, time) {
 export function composeHeroTargets(base, C, twist, reach, lead, t, sq = 0, push = 0) {
     const [crouch, lean] = [C[2], C[3]]
     const O = OFFS
+    const rec = recBeat(sq)   // #8812 — the landing's recovery beat, dead on a clean land
     const out = {}
     const bone = (name) => out[name] || (out[name] = {})
     const qb = (name, x, y, z) => {
@@ -341,19 +361,22 @@ export function composeHeroTargets(base, C, twist, reach, lead, t, sq = 0, push 
             dy -= (0.5 + 0.5 * kickPhase) * push * O.kickDrop          // foot reaches the ground on the drive half
         }
         qb(side, x, 0, sgn * 0.04 * crouch)
-        pb(side, 0, dy, (side === frontLeg ? 1 : -1) * O.stanceStagger)
+        // #8812 — the recovery beat steps: the lead foot reaches forward to
+        // catch the balance; the trail foot holds its stagger.
+        pb(side, 0, dy, (side === frontLeg ? 1 : -1) * O.stanceStagger + (side === frontLeg ? rec * O.recStep : 0))
     }
     // #4675 — open hip: regular rolls with the chest turned a few degrees onto
     // the lead shoulder's side (+x = model left), switch mirrors; a spin's
     // look-over twist adds on top of the standing open.
-    qb('torso', crouch * O.torsoCrouch + lean * O.torsoLean + sq * O.sqFold, twist * O.torsoTwist + (lead === 0 ? 1 : -1) * O.stanceOpen, 0)
+    qb('torso', crouch * O.torsoCrouch + lean * O.torsoLean + sq * O.sqFold + rec * O.recFold, twist * O.torsoTwist + (lead === 0 ? 1 : -1) * O.stanceOpen, 0)
     qb('head', crouch * O.headSpot, twist * O.headTwist, 0)
     const names = ['arm-left', 'arm-right']
     const sgns = [1, -1]
     const rz = [C[6], C[7]]
     const rx = [C[4], C[5]]
     for (let i = 0; i < 2; i++) {
-        let spread = rz[i] * O.armSpread
+        // #8812 — the recovery beat swings the balance arms wide over the catch.
+        let spread = rz[i] * O.armSpread + rec * O.recArm
         let pitch = rx[i] * O.armPitch
         const holding = reach & (i === lead ? 1 : 2)
         if (holding) spread = Math.max(spread, O.reachOut)

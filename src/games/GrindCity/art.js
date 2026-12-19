@@ -2299,6 +2299,14 @@ export function applyWear(rig, worn) {
 // tuck = knee lift on top of the base crouch. Data-driven so grindcheck can
 // prove every grip reads apart from every other, and a collapsed library
 // (MUT=poses) goes red.
+// #8812 — the air names the trick: the family constants the air block keys
+// on. A flip tucks IN (knees to chest, the hug fold holding the deck), a spin
+// opens the arms WIDE under the look-over twist, a plain hop rides loose and
+// open. GRAB keeps its own GRAB_POSES grammar — untouched.
+export const AIR_FLIP_TUCK = 0.40
+export const AIR_SPIN_ARM = 1.30
+export const AIR_HOP_ARM = 1.15
+
 export const GRAB_POSES = {
     Indy: { tilt: -0.34, roll: 0.06, hand: 'front', swing: 0.50, lean: 0.14, tuck: 0.10 },
     Nosegrab: { tilt: 0.14, roll: 0.04, hand: 'front', swing: -1.05, lean: -0.12, tuck: 0.06 },
@@ -2702,7 +2710,12 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
             // into the rotation as rot races toward spin; finished tricks sit full.
             if (Math.abs(at.spin || 0) > 0) twist = Math.sign(at.spin) * Math.min(1, Math.abs(at.rot || 0) / Math.abs(at.spin))
         }
-        armOut = 0.9 - hug * 0.32   // flips pull the arms in over the knees (slice 10)
+        // #8812 — the air names the trick: the family the state carries picks
+        // the body that flies it. Grab keeps slice 10's hug fold; a pure flip
+        // tucks in deeper than the old touch-lift; spin and hop open the arms.
+        const fam = !at ? 'hop' : at.grab ? 'grab' : at.flip ? 'flip' : Math.abs(at.spin || 0) > 0 ? 'spin' : 'hop'
+        if (fam === 'flip') tuck = Math.max(tuck, AIR_FLIP_TUCK)
+        armOut = fam === 'spin' ? AIR_SPIN_ARM : fam === 'hop' ? AIR_HOP_ARM : 0.9 - hug * 0.32
     }
     if (s.grind) {
         deckRoll = Math.sin(t * 40) * 0.05 + 0.1

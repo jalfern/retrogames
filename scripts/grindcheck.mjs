@@ -1078,6 +1078,20 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             && Math.abs(fl.r.deck.rotation.y - 200 * Math.PI / 180) < 1e-9)
     }
     {
+        // #8812 — the air names the trick: every family flies its OWN body,
+        // and no family flies the generic one.
+        const hop = poseOf(airState({ airTrick: fakeTrick() })).r
+        const flip = poseOf(airState({ airTrick: fakeTrick({ flip: 1, flipRot: 200 }) })).r
+        const spin = poseOf(airState({ airTrick: fakeTrick({ spin: 180, rot: 90 }) })).r
+        const grab = poseOf(airState({ airTrick: fakeTrick({ grab: 'Indy' }) })).r
+        const armZ = (r) => Math.abs(r.arms[0].rotation.z)
+        const sigs = new Set([hop, flip, spin, grab].map((r) => poseSig(r)))
+        ok('#8812 the air names the trick — the flip tucks in deeper than the hop (knees to chest), the spin opens the arms wider than the hop, the hop rides open, and the four families fly four silhouettes: no family flies the generic body',
+            flip.legs[0].scale.y < hop.legs[0].scale.y - 0.05
+            && armZ(spin) > armZ(hop) && armZ(hop) > armZ(flip)
+            && sigs.size === 4)
+    }
+    {
         const reg = poseOf(airState({ airTrick: fakeTrick({ grab: 'Nosegrab' }) }))
         const swi = poseOf(airState({ sw: true, airTrick: fakeTrick({ grab: 'Nosegrab' }) }))
         ok('switch mirror: the reaching hand swaps sides on switch stance and the pose reads mirrored (#3964 finding 6)',
@@ -1425,6 +1439,17 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         && q1['leg-left'].q[0] <= q0['leg-left'].q[0] - 0.02 && q1['leg-right'].q[0] <= q0['leg-right'].q[0] - 0.02
         && q1.torso.q[0] >= q0.torso.q[0] + 0.02
         && JSON.stringify(q0b) === JSON.stringify(q0))
+    // #8812 — the landing carries the impact OUT: the recovery beat arms past
+    // the pinned threshold and dies on a clean land (earned-quiet).
+    const rLaw = [0, 0.1, SQMOD.OFFS.recSq, SQMOD.OFFS.recSq + SQMOD.OFFS.recSpan / 2, 0.3].map(SQMOD.recBeat)
+    const qEdge = SQMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, undefined, SQMOD.OFFS.recSq, 0)
+    const qDeep = SQMOD.composeHeroTargets(base7(), Cc(), 0, 0, 0, undefined, 0.3, 0)
+    ok('#8812 the landing carries the impact out — recBeat is dead at or under the pinned threshold and full at the cap (junk squashes nothing); past it the deep landing folds the torso deeper, opens the balance arms and steps the lead foot forward over the same-depth clean edge',
+        rLaw[0] === 0 && rLaw[1] === 0 && rLaw[2] === 0 && rLaw[3] > 0 && rLaw[3] < 1 && rLaw[4] === 1
+        && SQMOD.recBeat(undefined) === 0 && SQMOD.recBeat(NaN) === 0
+        && qDeep.torso.q[0] > qEdge.torso.q[0] + 0.02
+        && Math.abs(qDeep['arm-left'].q[2]) > Math.abs(qEdge['arm-left'].q[2]) + 0.02
+        && qDeep['leg-left'].p[2] > qEdge['leg-left'].p[2] + 0.02)
     // the push kick (item 4): the trail leg presses back-and-down through the
     // stroke, sole near the ground, on the clock; the lead leg never moves;
     // switch mirrors which leg kicks.
