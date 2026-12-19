@@ -3592,6 +3592,102 @@ function swapStreetProps(entries) {
     })
 }
 
+// ── #8930 — the parks wear their kit: the shelf's models on the park furniture ──
+// The curb line already rides the shelf (#8351); the parks' own kit was the
+// last code-drawn residue of the environment-and-people sheet — the commons'
+// sign, lamps, benches, pines and oaks, the flower beds, the well, the statue,
+// the fence line, and the lot's dump gravel. Same law as the street: the
+// code-drawn kit stays as the fallback until — or if — the GLBs arrive, a
+// failed fetch keeps the boxes, and every swap is tagged for the probe.
+// What the shelf does not carry stays code-drawn, honestly (the README's
+// honest gaps name each): the commons' hedges (the shelf's bush is a shrub,
+// not a hedge row), the bandstand (the grandstand is a track-side stand, not
+// a bandstand), the grounds cart, and the lot's type-III barricades and
+// tripod work lights — the shelf's barrier is a racing Armco in a white/red
+// family, not the site's own orange, and no library pull carried a work
+// light at filing time (KayKit City Builder Bits enumerated 2026-12-19:
+// bench, boxes, bush, cars, dumpster, hydrant, roads, streetlights, traffic
+// lights, trash, watertower — no barricade, no work light, no cone, no
+// gravel; a pull is a later slice's job, license-checked at the source).
+const PARK_KIT_IDS = ['signpost', 'lamp_post', 'bench', 'tree_pine', 'tree_pine_tall',
+    'tree_oak', 'flower_patch', 'well', 'statue', 'fence', 'rock', 'rock_angular']
+// Art calls per prop, each landing inside the code-drawn piece's own band:
+// signpost ×1.2 reads the code sign's 2.2 m post; lamp_post ×1.4 the code
+// lamp's 3.2 m; tree_oak ×1.7 / tree_pine ×1.25 ride the street's own scales
+// (#8351 slice 4); flower_patch ×1.6 the code bed's mound; well ×1.1 and
+// statue ×1.05 their code pieces; bench/fence ×1 are near-identical to the
+// code drawings; rock ×1.3 the dump's spill at the pile's low-wide read.
+const PARK_KIT_SCALE = { signpost: 1.2, lamp_post: 1.4, bench: 1, tree_pine: 1.25, tree_pine_tall: 1,
+    tree_oak: 1.7, flower_patch: 1.6, well: 1.1, statue: 1.05, fence: 1, rock: 1.3, rock_angular: 1.3 }
+// The commons kinds that swap; hedge/stand/cart (commons) and the lot's
+// barrier/lamp keep their code-drawn voices (the honest gaps above). The
+// lot's 'lamp' is a tripod work light, never the commons' lamp post — the
+// swap entries decide, the kind alone does not.
+const PARK_SWAP_KINDS = new Set(['sign', 'lamp', 'bench', 'pine', 'oak', 'flower', 'well', 'statue', 'fence'])
+let parkKitCache = null
+function loadParkKit() {
+    if (!parkKitCache) {
+        const base = (import.meta.env && import.meta.env.BASE_URL) || '/'
+        parkKitCache = Promise.all([
+            import('three/examples/jsm/loaders/GLTFLoader.js'),
+            ...PARK_KIT_IDS.map((id) =>
+                fetch(`${base}models/scenery/${id}.glb`)
+                    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`park kit ${id} ${r.status}`))))
+                    .catch((e) => { console.error(`#8930 park kit ${id} fetch failed:`, e && (e.message || e)); return null })),
+        ])
+            .then(async ([mod, ...bufs]) => {
+                const out = {}
+                // per-file parse, the street's idiom (#8351 slice 4): one bad
+                // GLB keeps its own code-drawn fallback alone, and the failure
+                // is logged instead of swallowed
+                await Promise.all(bufs.map((b, i) => {
+                    if (!b) return null
+                    return new mod.GLTFLoader().parseAsync(b, '')
+                        .then((g) => { out[PARK_KIT_IDS[i]] = g.scene })
+                        .catch((e) => { console.error(`#8930 park kit ${PARK_KIT_IDS[i]} failed to parse:`, e && (e.message || e)) })
+                }))
+                return out
+            })
+            .catch((e) => { console.error('#8930 park-kit load failed:', e && (e.message || e)); return null })
+    }
+    return parkKitCache
+}
+// kind → shelf id; the hash split is the street's idiom (#8351 slice 3):
+// deterministic, no Math.random, replays stay byte-exact.
+function parkKitIdFor(kind, i) {
+    const spin = (((i + 1) * 2654435761) >>> 0) % 100
+    if (PARK_SWAP_KINDS.has(kind)) {
+        if (kind === 'sign') return 'signpost'
+        if (kind === 'lamp') return 'lamp_post'
+        if (kind === 'bench') return 'bench'
+        if (kind === 'pine') return spin < 60 ? 'tree_pine' : 'tree_pine_tall'
+        if (kind === 'oak') return 'tree_oak'
+        if (kind === 'flower') return 'flower_patch'
+        if (kind === 'well') return 'well'
+        if (kind === 'statue') return 'statue'
+        if (kind === 'fence') return 'fence'
+    }
+    if (kind === 'gravel') return spin < 50 ? 'rock' : 'rock_angular'
+    return null
+}
+function swapParkKit(entries) {
+    loadParkKit().then((props) => {
+        if (!props) return
+        for (const { grp, kind, i } of entries) {
+            const id = parkKitIdFor(kind, i)
+            if (!id || !props[id]) continue
+            while (grp.children.length) grp.remove(grp.children[0])
+            const clone = props[id].clone(true)
+            clone.userData.library = id // the probe counts swapped kit props by this tag
+            clone.scale.setScalar(PARK_KIT_SCALE[id])
+            // #8519 — library props arrive with no shadow setup: the kit casts
+            // and catches like everything else it stands in for
+            clone.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+            grp.add(clone)
+        }
+    })
+}
+
 // ── #8729 — the baked streetscape: the city floor stops being a void ────────
 // One 1024² bake over the ground frame's square (planar UVs in buildCity):
 // sidewalk bands, ring streets and radial avenues with lane paint, seeded lot
@@ -4574,6 +4670,9 @@ export function buildCity(scene) {
     // sees it (ambience.js is data, not law), and every anchor sits off the
     // ridden ground per the COMMONS_KIT note. Seated through groundHeightAt —
     // the same seam law the mesh rides, so the kit sits ON the commons' lawn.
+    // #8930 — one swap list feeds both parks' kits: the lot's block below
+    // pushes into the same array, and swapParkKit runs after both loops.
+    const parkSwaps = []
     {
         const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6a4a32, roughness: 0.95 })
         const leafMat = new THREE.MeshStandardMaterial({ color: 0x4a7a38, roughness: 0.9 })
@@ -4589,7 +4688,7 @@ export function buildCity(scene) {
             new THREE.MeshStandardMaterial({ color: 0xe8c04a, roughness: 0.9 }),
             new THREE.MeshStandardMaterial({ color: 0xb06ad0, roughness: 0.9 }),
         ]
-        COMMONS_KIT.forEach((c) => {
+        COMMONS_KIT.forEach((c, ci) => {
             const grp = new THREE.Group()
             grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
             grp.rotation.y = c.ry
@@ -4704,6 +4803,9 @@ export function buildCity(scene) {
                 hb.position.y = 0.4
                 grp.add(hb)
             }
+            // #8930 — the shelf-carried kinds ride the models; the rest
+            // (hedge, stand, cart) keep their code-drawn voices
+            if (PARK_SWAP_KINDS.has(c.kind)) parkSwaps.push({ grp, kind: c.kind, i: ci })
             grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
         })
@@ -4727,7 +4829,7 @@ export function buildCity(scene) {
         const gravelMat2 = new THREE.MeshStandardMaterial({ color: 0x6e6759, roughness: 1 })
         const washMat = new THREE.MeshStandardMaterial({ color: 0x9a927e, roughness: 1 })
         const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd98a })
-        LOT_KIT.forEach((c) => {
+        LOT_KIT.forEach((c, ci) => {
             const grp = new THREE.Group()
             grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
             grp.rotation.y = c.ry
@@ -4779,10 +4881,16 @@ export function buildCity(scene) {
                     grp.add(stone)
                 })
             }
+            // #8930 — the dump's gravel swaps for the shelf's rocks; the
+            // type-III barricades and tripod work lights are the honest gaps
+            // named in loadParkKit's note (no shelf fit, no library pull)
+            if (c.kind === 'gravel') parkSwaps.push({ grp, kind: c.kind, i: ci })
             grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
         })
     }
+    // #8930 — both parks' kits registered; one load, one swap pass
+    swapParkKit(parkSwaps)
     // ── #8820 — THE TERMINAL: the first park with a roof ─────────────────────
     // The shed's own architecture, drawn once and static: the roof slab on its
     // cross trusses and purlins, the columns down the long edges, the
