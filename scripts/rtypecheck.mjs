@@ -4788,6 +4788,40 @@ if (MUTANT) {
         'games.js pad.buttons / controls line')
 }
 
+// ---------------------------------------- #8977 no silent ceremonies ---
+{
+    // The polish pass measured the sim's events against the sfx table and found
+    // the ceremonies that draw their banner in silence. The diff is now a law,
+    // carrying the two traps that hid the first findings: a key quoted and
+    // starting with a digit ('1up'), and a push whose names live in a ternary
+    // (bits.length === 4 ? ... : ...) — the scan balances parens, not lines.
+    // The size floor keeps the law honest: a scan that finds nothing passes
+    // vacuously, so it must still see a full table of events.
+    const simSrc8977 = readFileSync(SIM, 'utf8')
+    const jsxSrc8977 = readFileSync(SHELL, 'utf8')
+    const pushed8977 = new Set()
+    const re8977 = /events\.push\(/g
+    let m8977
+    while ((m8977 = re8977.exec(simSrc8977))) {
+        let depth = 1, i = m8977.index + m8977[0].length, args = ''
+        while (i < simSrc8977.length && depth > 0) {
+            const c = simSrc8977[i]
+            if (c === '(') depth++
+            else if (c === ')') { depth--; if (depth === 0) break }
+            else if (depth > 0) args += c
+            i++
+        }
+        for (const q of args.matchAll(/'([^']+)'/g)) pushed8977.add(q[1])
+    }
+    const iTable8977 = jsxSrc8977.indexOf('const sfx = {')
+    const table8977 = jsxSrc8977.slice(iTable8977, jsxSrc8977.indexOf('\n        }', iTable8977))
+    const voiced8977 = new Set([...table8977.matchAll(/'?([A-Za-z0-9_]+)'?:\s*\(\)/g)].map((x) => x[1]))
+    const silent8977 = [...pushed8977].filter((ev) => !voiced8977.has(ev)).sort()
+    r.check('#8977 no silent ceremonies: every event the sim pushes has a voice in the sfx table',
+        silent8977.length === 0 && pushed8977.size >= 90,
+        silent8977.length ? `silent: ${silent8977.join(', ')}` : `${pushed8977.size} events, all voiced`)
+}
+
 // ------------------------------------------ #8957 the cabinet's fourth item ---
 {
     // THE MISSILE UPGRADE: the scout's find, built. The arcade's fourth item —

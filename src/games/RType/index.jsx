@@ -144,6 +144,11 @@ export default function RType() {
             // S3: the chain snaps on, the shield rings, deflected lead ticks off it
             bit: () => { audioController.playTone(700, 0.06, 'square', 0.09); audioController.playTone(1050, 0.08, 'square', 0.09, 0.06) },
             shield: () => { const n = [523, 659, 784, 1046, 1318]; n.forEach((f, i) => audioController.playTone(f, 0.1, 'triangle', 0.1, i * 0.05)) },
+            // #8977 the wing's pair speaks from above: the latch rings a fourth
+            // over the pilot's, and the full shield is the pilot's arpeggio from
+            // its top four notes — seat two's own voice, never a copy
+            wbit: () => { audioController.playTone(880, 0.05, 'square', 0.08); audioController.playTone(1320, 0.07, 'square', 0.08, 0.05) },
+            wshield: () => { const n = [659, 784, 1046, 1318]; n.forEach((f, i) => audioController.playTone(f, 0.1, 'triangle', 0.09, i * 0.05)) },
             deflect: () => audioController.playTone(210, 0.03, 'square', 0.06),
             // #2831: a hunter popped by the orbit bursts as a cyan ring at the bit
             hunterring: () => { audioController.playSweep(980, 240, 0.14, 'square', 0.09); audioController.playNoise(0.05, 0.06) },
@@ -157,7 +162,14 @@ export default function RType() {
             gondhit: () => { audioController.playSweep(330, 150, 0.12, 'sawtooth', 0.09) },
             gondkill: () => { audioController.playNoise(0.3, 0.15); audioController.playSweep(190, 42, 0.45, 'sawtooth', 0.12); shake = Math.max(shake, 3) },
             bitslost: () => audioController.playSweep(500, 120, 0.25, 'triangle', 0.09),
+            // #8977 the stage calls are one family: each leg's call is a rise,
+            // the alt roads drop it colder (leg3alt for leg3, leg2alt for leg2),
+            // and leg 1 — the run's own opening — sits the family's lowest rung
+            leg1: () => { audioController.playTone(294, 0.12, 'square', 0.1); audioController.playTone(392, 0.14, 'square', 0.1, 0.1) },
             leg2: () => { audioController.playTone(392, 0.12, 'square', 0.1); audioController.playTone(523, 0.14, 'square', 0.1, 0.1) },
+            // #8977 the road's own leg 2: leg 2's climb dropped two semitones —
+            // the violet road announces itself in the road's register
+            leg2alt: () => { audioController.playTone(349, 0.12, 'square', 0.1); audioController.playTone(466, 0.14, 'square', 0.1, 0.1) },
             p2arrive: () => { audioController.playSweep(70, 110, 0.7, 'sawtooth', 0.14); audioController.playTone(140, 0.6, 'triangle', 0.07) },
             p2open: () => audioController.playSweep(70, 150, 0.45, 'sawtooth', 0.11),
             // #2835: the salvo is the horn's punchline — three low reports in a
@@ -176,6 +188,9 @@ export default function RType() {
             // #7360 the loop's voice: a climb over the leg-3 call — the fleet
             // closes ranks and the run starts hotter.
             loopin: () => { audioController.playTone(262, 0.1, 'square', 0.1); audioController.playTone(392, 0.1, 'square', 0.1, 0.09); audioController.playTone(523, 0.1, 'square', 0.1, 0.18); audioController.playTone(659, 0.18, 'square', 0.1, 0.27) },
+            // #8977 the disc takes you: a bright latch, then the pull-down —
+            // the road is taken in one heard moment; the banner names it at leg 2
+            portalin: () => { audioController.playTone(1046, 0.05, 'square', 0.09); audioController.playTone(1318, 0.06, 'square', 0.08, 0.05); audioController.playSweep(880, 220, 0.24, 'triangle', 0.07, null, 0.08) },
             dobkarrive: () => { audioController.playSweep(46, 92, 1.2, 'sawtooth', 0.16); audioController.playTone(58, 1.0, 'triangle', 0.08) },
             dobkstep: () => { audioController.playTone(52, 0.06, 'square', 0.05); audioController.playNoise(0.04, 0.03); shake = Math.max(shake, 1) },
             dobkopen: () => audioController.playSweep(60, 130, 0.6, 'sawtooth', 0.12),
@@ -310,6 +325,7 @@ export default function RType() {
             gs = makeGame(freshSeed())
             gs.hi = hiscore
             enableCoop(gs) // S4: the wingman is live from the first frame
+            gs.events.push('leg1') // #8977 the first stage start speaks too — the cabinet announces it
             part.length = 0
             rings.length = 0
             demoHold = 0
