@@ -65,5 +65,22 @@ r.check('selTop: the moon is not behind the rock', !!stMoon && stMoon.hit, stMoo
 r.check('selTop: the moon lands in the arrival frame', !!stMoon && !stMoon.behind &&
   stMoon.cx > -0.85 && stMoon.cx < 0.85 && stMoon.cy > -0.85 && stMoon.cy < 0.95,
   stMoon && !stMoon.behind ? `center ${stMoon.cx.toFixed(2)}, ${stMoon.cy.toFixed(2)}` : 'moon behind the lens')
+// #9028 — the cage grate law. The caption promises "the deck grates over the
+// drop", but the grate is a 1.5-radius disk directly underfoot: at the flat euler
+// arrival it projected entirely below the frame, and as a CircleGeometry the grid
+// classified it as env (sky/water disks), hiding it from the grid altogether. A
+// bbox/NDC box test can never pass — the grate straddles the camera plane — so
+// the honest in-frame reading is the share of frame cells it answers for: with
+// pitch -0.55 rad the grate dominates the arrival frame (~13% of cells measured).
+const mc = (v || {}).mechCar
+const mcLm = mc && mc.landmarkFrac && mc.landmarkFrac.mechCageGrate
+r.check('mechCar: the deck grate reads in the arrival frame', !!mcLm && mcLm >= 0.08, mcLm ? `grate answers for ${Math.round(mcLm * 100)}% of frame cells — gate is 8%` : 'no mechCageGrate cell share in the view')
+r.check('mechCar: the grate is the dominant surface', !!mc && mc.dominant === 'mechCageGrate', `dominant ${mc && mc.dominant || '-'}`)
+// …and the pitch that brings the grate in must not lose the cage controls:
+// the raise/descend levers sit ~7.6 units ahead at the top of the frame.
+const mcRaise = mc && mc.spotNdc && mc.spotNdc.cageRaise
+r.check('mechCar: the cage controls stay framed', !!mcRaise && !mcRaise.behind &&
+  mcRaise.cx > -0.9 && mcRaise.cx < 0.9 && mcRaise.cy < 0.95,
+  mcRaise && !mcRaise.behind ? `raise center ${mcRaise.cx.toFixed(2)}, ${mcRaise.cy.toFixed(2)}` : 'raise lever behind the lens or out of frame')
 r.info('worst single-surface share', `${Math.round(worst * 100)}% — gate is 80%`)
 r.exit(browser)
