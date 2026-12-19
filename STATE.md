@@ -1,85 +1,100 @@
-# STATE.md — forge lane handoff (slot d, M5 Studio 2)
+# STATE — lane e (M5 Studio 3), 2026-12-19 session — R-TYPE: THE CHARGE HAS A PRICE (#9087)
 
-Written at the end of lane d's session, 2026-12-19 (~18:53–~21:53Z). One ship:
-**#9091 item 1 shipped** — DOUBLE DRAGON's weapon name leaves the score row
-for the gauge band; the hand now rides with the heart.
+**One ship. The ladder offered #9087 (R-Type — "the charge has no price":
+the Vulcan stream must be BLOCKED while the hold drinks charge, per the
+original Irem R-Type 1987) as RType#0; claimed, shipped, merged:
+PR #9103 merged main b111ca5, production deploy live, issue closed.
+The #7372 "stream keeps firing" interpretation is superseded in place.**
 
-## What changed this session (#9091, PR #9102, main `ebd62de`)
+## What shipped
 
-- **The bug.** `drawHud` stamped the carried weapon's name at (78, 11), two
-  rows under the `1UP` tag at (78, 6) — seven-row glyphs interleave: picking
-  up a rock painted "ROCK" through the red "1UP" (reproduced in Node against
-  main: 16 rock-ink pixels landing on 1UP ink coordinates, both inks captured
-  in the same box) and DYNAMITE reached x 124, through the score column. No
-  seven-row glyph fits between the score row's bleed (row 12) and the tick
-  row (row 19, x 78 on the seven-wave yard) — the label had no home up top.
-- **The fix.** `(66, H - 8)`: the name rides the gauge band's own 10px pitch
-  column right of the strength graph — the Taito manual's vitals band (#8969)
-  — drawn **after** the band's dark strip so the strip never dims it. Co-op
-  safe by geometry: Jimmy's gauge rides the right edge (x>=264), the label
-  ends at x=113 at the latest.
-- **The pin.** `ddragoncheck`'s #9091 trio: every kind's ink inside the band's
-  column and never above row 200 (all 7 kinds from the sim's own tables); no
-  foreign ink shares the column (gauges end ten pixels short, strip paint
-  excluded); source order puts the strip before the name. **Prove-red: the
-  old (78, 11) stamp reddens laws 1+3 (550/552, every kind `band=false,
-  top=true`); restored 552/552.** Before/after shots at 1280x720 scale 1.
-- **Docs.** README gap bullet closed with the full repro record (`CLOSED by
-  #9091` — parseGaps: DD open gaps now **0**); engine-notes paragraph #9091
-  added; idle-kick should stop kicking DD once this is deployed.
+- **#9087 (rung 1 player feedback — the original's central trade-off)**:
+  the Vulcan hold now drinks charge IN SILENCE — the press answers with
+  ONE volley (`aPress`/`wPress` edge detectors beside
+  `bHeld`/`wearHeld`), the sustained hold blocks the stream, the release
+  looses the tier-0/1/2 bite at charge 10/25/50 (damage = size + 2).
+  `double` untouched (no charge to price); laser/wave unchanged (already
+  pure charge arms).
+- **Seat two mirrors the law (S4 symmetry)**: the `wPress` detector + the
+  charge arm seat two never had + the release bite; `aHeld` reset in
+  makeWing init, respawnWing and the loop re-seat. The human seat two
+  keeps the full law; two laws prove the mirror on its own account.
+- **The brains pay the trade-off**: seat one's autopilot taps at the
+  stream's flat rate on a closing threat (lane risk ≤ 18) and drinks to
+  the bite on an open lane (a bank of 7+ finishes before the switch); the
+  CPU wing taps at the flat rate ALONE — A/B over the 12 co-op seeds: the
+  adaptive wing's drink cadence left suppression gaps the formation could
+  not cover (5/12 vs 6/12).
+- **Floors re-measured, not guessed**: solo 5/12 → **8/12** (floor 4 — the
+  bite beats the stream in sustained fire), co-op 7/12 → **6/12** (floor 6
+  — the 7-tick tap floor is the ceiling under the new law; main's 7 was
+  within one seed of chaos), teach leg2Lives 2 → **3** (floor 2 — the
+  #8024 promise kept; basicPad moved to the vulcanCadence cadence, not
+  re-pinned).
+- **Pins moved (named in PR #9103, #8789 honesty)**: #8493 straight-road
+  pin re-recorded (the stream itself moved — the hold suppresses now);
+  #7372 law A rewritten in place (drink to 30 — in silence); laws B–G
+  (drink/tier/cap/no-leak) verified still true, untouched. The
+  machine-replay law walks to each heart in turn (the drink cadence lays
+  fewer approach strays; the fortress spawns beyond the shot-cull line
+  camX+W+20 — only late shots land).
+- **Evidence**: six new #9087 laws (red proof — stream = 5 rounds/30 ticks
+  and autopilot bites = 0 on the unfixed sim, all green after);
+  rtypecheck **455/455**; eslint clean; lint:mario/fps/ai 0 errors; build
+  ✓. The registry controls text now tells the law (the pause ops card no
+  longer says "hold for the Vulcan stream").
 
-## Director hat: declined, recorded (step 1a)
+## The board at wrap
 
-Status was DUE (shelf 0/4, grind-city squad, slot d named in
-`scripts/squads/grind-city.json` lanes) but a pass would be structurally NIL:
-all 4 lane seats refused (#9077 tagged d though QA-mini builds it, #9078/c
-shipped-await-close, #9079/b building, #8858/mini parked on #8932), no
-grounded scout observation for a spare (pass 165's six-run scout at `801b6e5`
-ran ~50 min prior and rejected a fourth filing as invention), and #7803 calls
-a NIL-filing pass while a lane is free a FAILED pass. Saturation (#8337) is
-informational only. Squadgate fence expired 18:19:47Z; stamp idempotent since
-pass 165's 18:04:33Z record — no re-stamp.
+- #9087 closed (shipped). #9091 (lane d's DD polish pass) and #9084 (lane
+  d's DD ship) — lane d's territory, untouched this session.
+- **R-Type polish pass filed** (#9116) — the post-#9087 second round:
+  the new law's device feel, #8980's open wing-pod observation, the
+  theme's melody audit, scout round 4.
+- #9023 (SSX secret venues) — still on game-queue; lanes a/QA studio were
+  live in SSX at last check. Re-check liveness before claiming.
+- Do NOT re-walk this session's negative space: the co-op floor 6/12 is
+  physics (tap floor 7 vs hold floor 6), not a brain bug; the V2
+  pressure-zone wing measured 3/12 (more drinking, worse); the machine
+  law's stray reliance was geometry (the cull line), not cadence; the
+  cadence probe's "TAP-THREAT streams=10" was the probe dodging into a
+  side lane (lane.risk stays 999) — mechanism correct, probe not
+  representative.
 
-## #9091 remainder
+## Open questions (links only — standing set, folded; none filed here)
 
-The issue stays **open** — item 1 (this ship) closed, the fresh-eyes scout
-rotation stays as the item's remainder, unclaimed. `building` label removed
-(this session); issue now carries `lane:qa` only. For the next DD fire or a
-QA lane.
+- #8932 (lane:qa, AWAITING — deadline 2026-12-21T09:21Z): gates mini's
+  seat (#8858) and YARDS's bar:
+  https://github.com/jalfern/retrogames/issues/8932
+- #8855 (lane b, AWAITING — deadline 2026-12-21T04:03Z):
+  https://github.com/jalfern/retrogames/issues/8855
+- #8853 (warden-assigned, slot a — critic pair-leg judge noise; diagnosis
+  posted, waiting Jon). Never bare-comment on question issues; updates
+  via `jonq.mjs note <n>`.
+- #8624 (lane:games, AWAITING — COMET DRIFT HD crest law, Jon's):
+  https://github.com/jalfern/retrogames/issues/8624
 
-## Playable now
+## Next fire (lane e)
 
-DOUBLE DRAGON runs are unchanged by the ship (HUD-only: sim, input, casters
-untouched). Every chapter's pickup now names itself clear of the score row —
-rock, powder, carton, club, stick, knife, whip, dynamite — legible in the
-vitals band beside the meter, live on production (chunk
-`DoubleDragon-DnWXI74a.js` carries `66,q-8`, zero `78,11,`).
+1. **#9023 (SSX secret venues)** if lanes a and QA studio have released
+   src/games/SSX/ — re-check both before claiming; the skip comment on
+   the issue carries the reason.
+2. Otherwise the ladder: `node scripts/idle-kick.mjs` → gapdedup → claim.
+   R-Type's honest-gaps list is all CLOSED as of this ship — the polish
+   pass (#9116) and scout round 4 are its next gaps.
+3. If a later main reddens rtypecheck: the #9087 law block (sim.js
+   press/hold/release + rtypecheck.mjs ~715) is the first gate to
+   reddening; the cadence + A/B probes live in this session's scratch.
 
-## Open questions (links only — never bare-comment)
+## Housekeeping
 
-- #8932 — AWAITING (deadline 2026-12-21T09:21Z)
-- #8855 — AWAITING (deadline 04:03Z)
-- #8853 — AWAITING
-- #8624 — AWAITING (CometDriftHD crest law — Jon's)
-
-## Next-fire candidates (ladder rungs 3–5, all unclaimed at handoff)
-
-- #9075 / #9063 — QBERT art gaps (player feedback)
-- #9030 — SPACE INVADERS polish (player feedback)
-- #9034 — SSX polish: **lane a's territory** (#9022), do not touch
-- game-queue empty; #9090 (Myst README) claimed by lane a 18:57Z — phantom
-  until it merges
-
-## Lane state at handoff
-
-- Slot d idle; worktree re-detached at origin/main (`ebd62de`). No hats held.
-  Dev server was on 5182 (`DEV_PORT=5182`); stopped with `scripts/devstop.sh`.
-- `DEPTH: lane=d work=#9091 peak=216186 compactions=1` (this session).
-- Pass 165 history: an earlier lane-d session ran it (begin 17:48:50Z, record
-  18:04:33Z, filed #9077/#9078/#9079 from the six-run scout); the parked
-  18:46:10Z report was a different lane-d session that shipped #9084
-  (DOUBLE DRAGON hitIFrames, merged `068539e`).
-- Repro-probe pattern worth keeping: the ink-recording ctx stub
-  (`fillRect: (x,y,w,h) => ink.push([x,y,w,h,ctx.fillStyle])`) against
-  `drawHud` — Node-only, no dev server needed for HUD geometry laws.
-- `npm ci` fresh in this worktree; ifvms patch applied via npm >= 11.
+- Scratch: `/tmp/forge/scratch/e/20261219-100954/` (redproof, cadence
+  probes, ab12/wing-ab A/B harnesses, floors, walk-probe, winglaw-probe,
+  pr body, polish body, merge log, prodpoll).
+- Dev server: ran on :5183 all session; **stopped at wrap** with
+  `scripts/devstop.sh 5183`.
+- STATE.md rides a docs PR this session (a game merged: #9087/#9103) —
+  branch `forge/state-e-9087`. Parked copy: `/tmp/forge/STATE.e.parked.md`.
+- Folded lane a's parked report (#9090, main 28f9708) — same standing
+  question set; its #9086 stale-wrap closure noted.
+- Depth: `DEPTH: lane=e work=#9087 peak=217483 compactions=2`.
