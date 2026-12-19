@@ -775,6 +775,94 @@ export const COMMONS_LOOK = {
     concrete: { r: 0.44, g: 0.56, b: 0.33 },
 }
 
+// #8780 — THE LOT: the fifth park's grade. The work-light hour: a pale
+// overcast zenith with the sun low and warm through haze — the lot's dust
+// pulls the fog IN (the shortest view of the five parks, the quarry's own
+// trick), and the ground bounce is asphalt, not green: the lot's light
+// signature is grey-on-grey with one warm edge. All original, all in code.
+export const LOT_LOOK = {
+    key: 'lot',
+    parkKey: 'the-lot',                 // the stage field #8780 sets to bind
+    sky: [
+        [0, '#78848f'],                 // overcast zenith, slate and cool
+        [0.45, '#9aa4ac'],              // the haze thickens
+        [0.75, '#cfc8b8'],              // warm band where the sun sits low
+        [1, '#e4dcc8'],                 // horizon, dust-light
+    ],
+    sunSkyCol: '#ffe9c0',               // the disc, low and hazy warm
+    glowTint: 0xd8cfae,
+    fog: { color: 0xb4b0a4, near: 26, far: 120 },   // the lot's dust pulls the
+                                                    // fog IN — the shortest view
+                                                    // of the five parks
+    envIntensity: 0.45,                 // overcast: the plaza's day, dampened
+    sunTint: 0xffd9a0, sunIntensity: 2.0,
+    hemiSky: 0xa8b0b8, hemiGround: 0x4a4d52, hemiIntensity: 1.1,   // the ASPHALT ground bounce —
+                                                // the lot's own light signature
+    // the lot footprint (x 196–240, z −48..48 — east of the commons)
+    footprint: { x0: 196, x1: 240, z0: -48, z1: 48 },
+    // asphalt: the city's work ground — poured dark grey with the lot's own
+    // wear, cooler and darker than the district's marine concrete, without
+    // its oil stains. The depth/slope/mottle laws still ride on top, so the
+    // pad and the deck darken cool through the y law like every other pour.
+    concrete: { r: 0.34, g: 0.35, b: 0.37 },
+}
+
+// #8780 — THE LOT KIT: the work yard's furniture on the flat asphalt. The lot
+// is the city's work ground — a parking structure mid-build — so the kit is
+// site furniture, not park furniture: barricades mark the ramp's mouth, the
+// seam line and the drained foundation; tripod work lights hold the grid's
+// corners through the work-light hour; and the dump's gravel spills at the
+// mound's flanks, the toe's east shoulder (the landing line runs clean
+// between) and the staged fill south of the pad. Same laws as COMMONS_KIT:
+// anchors sit on flat asphalt clear of the seat's shoulder, the ramp lane,
+// the deck and its pour, the leaning dump, the footing grid, the pad and its
+// rims and the street curb; one hash, zero randomness; the sim never imports
+// it, so nothing here can touch a rule. The lot's own read: squared to the
+// grid — an anchor may carry its own `yaw` where the read matters (the seam
+// line's boards run along the line, the mouth's boards across the approach);
+// the hash spins the rest.
+const LOT_ANCHORS = [
+    // the ramp's mouth — the climb's flanks, boards across the approach
+    { kind: 'barrier', x: 213, z: -41.5, yaw: 0 },
+    { kind: 'barrier', x: 227, z: -41.5, yaw: 0 },
+    // the seam line — the yard's west boundary, boards along the line
+    { kind: 'barrier', x: 197.5, z: -30, yaw: Math.PI / 2 },
+    { kind: 'barrier', x: 197.5, z: -14, yaw: Math.PI / 2 },
+    { kind: 'barrier', x: 197.5, z: 2, yaw: Math.PI / 2 },
+    { kind: 'barrier', x: 197.5, z: 18, yaw: Math.PI / 2 },
+    { kind: 'barrier', x: 197.5, z: 34, yaw: Math.PI / 2 },
+    // the drained foundation — the pad's north rim, boards across the mouth
+    { kind: 'barrier', x: 229, z: 17, yaw: 0 },
+    { kind: 'barrier', x: 233, z: 17, yaw: 0 },
+    { kind: 'barrier', x: 237, z: 17, yaw: 0 },
+    // the work lights — tripods on the grid's corners and the walks between
+    { kind: 'lamp', x: 211, z: -44.5 },
+    { kind: 'lamp', x: 229, z: -44.5 },
+    { kind: 'lamp', x: 205, z: -20 },
+    { kind: 'lamp', x: 235, z: -8 },
+    { kind: 'lamp', x: 236, z: 12 },
+    { kind: 'lamp', x: 210, z: 24 },
+    { kind: 'lamp', x: 222, z: 34 },
+    // the dump's gravel — the loader's spill: west flank, east flank, the
+    // deck-corner stack, the toe's east shoulder, the staged fill south
+    { kind: 'gravel', x: 215, z: -9 },
+    { kind: 'gravel', x: 231.5, z: -8 },
+    { kind: 'gravel', x: 211, z: -13 },
+    { kind: 'gravel', x: 230.5, z: 0.5 },
+    { kind: 'gravel', x: 233, z: 40 },
+]
+export const LOT_KIT = LOT_ANCHORS.map((a, i) => ({
+    ...a,
+    ry: a.yaw !== undefined ? a.yaw : fr(i, 201) * Math.PI * 2,
+    s: 0.9 + fr(i, 202) * 0.25,
+    hue: Math.floor(fr(i, 203) * 3) % 3,
+    items: Array.from({ length: 3 }, (_, j) => ({
+        dx: (fr(i * 7 + j, 205) - 0.5) * 1.6,
+        dz: (fr(i * 7 + j, 206) - 0.5) * 1.6,
+        r: fr(i * 7 + j, 207) * Math.PI,
+    })),
+}))
+
 // #8727 — the commons' OWN PEOPLE: five two-point shuttle circuits on the
 // flat lawn — the north esplanade walk, the garden's south path, the east
 // walk, the west cross and the northeast stroll. Every path sits on ground

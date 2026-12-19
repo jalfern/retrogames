@@ -777,8 +777,31 @@ function drawFactoryFloor(ctx, camX, tick) {
     // under the run. Same wear law as the street (#8671), factory-flavoured.
     const aoff = Math.round(camX % 26)
     const anchor = Math.floor(camX / 26)
-    ctx.fillStyle = 'rgba(20,22,28,0.16)'
-    ctx.fillRect(0, DEEP_TOP + 41, W, 6)                            // polished band
+    // #8767 item 2: the polished band was a flat 6px stripe that read as
+    // nothing against the plate speckle at 1x. Rebuilt in the trodden-lane
+    // grammar (#8770): a stepped sheen gradient — darkest on the cart line,
+    // feathered at both edges, coverage broken per world anchor — plus a
+    // broken specular dash on the core rows where the polish catches the
+    // lamp light. Pixel rows only; no soft band, no screen-space scroll.
+    const BAND_Y = DEEP_TOP + 43                              // cart line, mid-band
+    const BAND_A = [0.08, 0.16, 0.24, 0.24, 0.16, 0.08]       // feather → core → feather
+    for (let row = 0; row < 6; row++) {
+        const gy = BAND_Y - 2 + row
+        const t = row < 3 ? row : 5 - row                     // 0 at feather, 2 on the line
+        for (let gx = 0; gx < W; gx += 4) {
+            const wx = Math.floor((gx + camX) / 4)
+            if (R(wx * 29 + gy * 9 + 17) <= 0.30 + t * 0.28) {
+                ctx.fillStyle = `rgba(16,18,24,${BAND_A[row]})`
+                ctx.fillRect(gx, gy, 3, 1)
+            }
+        }
+    }
+    // specular: broken 2px sheen dashes on the core rows — the polish itself
+    for (let gx = 0; gx < W; gx += 6) {
+        const wx = Math.floor((gx + camX) / 6)
+        if (R(wx * 37 + 23) > 0.5) { ctx.fillStyle = 'rgba(148,158,180,0.10)'; ctx.fillRect(gx, BAND_Y, 2, 1) }
+        if (R(wx * 43 + 7) > 0.66) { ctx.fillStyle = 'rgba(148,158,180,0.07)'; ctx.fillRect(gx + 2, BAND_Y - 1, 2, 1) }
+    }
     for (let i = -1; i < 14; i++) {
         const wx = (i + anchor) * 26
         const r = R(wx * 7 + 5)
@@ -799,11 +822,19 @@ function drawFactoryFloor(ctx, camX, tick) {
         ctx.fillRect(sx - 8, ry, 16, 3)
         ctx.fillRect(sx - 5, ry + 3, 10, 2)
         ctx.fillRect(sx - 10, ry + 1, 3, 1)
-        // #8745: drip run — the stain weeps a dashed thread down-slope
+        // #8767 item 2: drip run — the stain weeps a pixel-dashed 2px thread
+        // down-slope (the #8745 1px squares vanished at 1x): 2px dashes with
+        // seeded gaps and a one-pixel wobble, one alpha step darker near the
+        // stain and fading down-slope, so the run reads as weeping, not speckle.
         if (R(i * 53 + 11) > 0.5) {
-            ctx.fillStyle = 'rgba(16,18,24,0.32)'
-            for (let d = 0; d < 7; d++) {
-                if (R(i * 61 + d) > 0.4) ctx.fillRect(sx - 2 + Math.round(R(i * 67 + d) * 4), ry + 5 + d, 1, 1)
+            let dx = sx - 2 + Math.round(R(i * 67) * 3)
+            for (let d = 0; d < 10; d++) {
+                if (R(i * 61 + d) > 0.34) {
+                    ctx.fillStyle = d < 4 ? 'rgba(16,18,24,0.42)' : d < 7 ? 'rgba(16,18,24,0.32)' : 'rgba(16,18,24,0.22)'
+                    ctx.fillRect(dx, ry + 5 + d, 2, 1)
+                }
+                if (R(i * 71 + d) > 0.8) dx += R(i * 73 + d) > 0.5 ? 1 : -1
+                dx = Math.max(sx - 4, Math.min(sx + 2, dx))
             }
         }
     }
@@ -2346,8 +2377,38 @@ export function drawEnemy(ctx, e, camX) {
     if (e.flash > 0 && e.state !== 'dying') {
         ctx.globalAlpha = 0.22 + e.flash * 0.05
         ctx.fillStyle = '#ffffff'
-        ctx.fillRect(sx - 7 * def, sy - 28 * def, 14 * def, 28 * def)
+        if (pose === 'down') {
+            // #8767 item 4: the wash follows the sprawl — the fighter's flat
+            // body spans x -11..18, y -9..0 (mirrored by face); a standing-
+            // height box over it read as a lit crate, not a hit on a man.
+            const fw = Math.round(29 * def)
+            const fh = Math.round(9 * def)
+            ctx.fillRect(e.face >= 0 ? sx - Math.round(11 * def) : sx - Math.round(18 * def), sy - fh, fw, fh)
+        } else {
+            ctx.fillRect(sx - 7 * def, sy - 28 * def, 14 * def, 28 * def)
+        }
         ctx.globalAlpha = 1
+    }
+    // #8767 item 4: the downed beat is never scenery — the 44-tick street
+    // clock is the man's own and the read has to show it: a daze pixel lifts
+    // off the sprawl and fades, one beat per 12 ticks, starting once the
+    // hit-flash has spent itself (stateT 0..5 stay clean). Paint only, keyed
+    // to stateT: deterministic, world-anchored, and the pin law / stomp /
+    // the man's position are untouched.
+    if (e.state === 'down') {
+        // the sprawl's head sits at x 11..18 mirrored by face, crown at y -9
+        const hx = sx + (e.face >= 0 ? Math.round(14 * def) : -Math.round(17 * def))
+        const cyc = (e.stateT + 6) % 12
+        if (cyc < 6) {
+            const hy = sy - Math.round(13 * def) - cyc
+            ctx.fillStyle = '#f4f4ec'
+            ctx.fillRect(hx, hy, 2, 2)
+            if (cyc > 1) {
+                ctx.globalAlpha = 0.55
+                ctx.fillRect(hx + 1, hy + 3, 1, 1)   // the spark trails above, never over the face
+                ctx.globalAlpha = 1
+            }
+        }
     }
     if (e.state !== 'dying' && e.hp > 0 && e.hp < ENEMY_DEF[e.kind].hp) {
         const bw = Math.round(16 * def)

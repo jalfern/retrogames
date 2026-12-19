@@ -135,6 +135,9 @@ if (MUT) {
         // #8775 item 3 — the near-camera dissolve dies: rival roost droplets
         // near the lens keep their full life and project above the horizon.
         nearspray: { file: 'src/games/TidalRush/art.js', from: 'if (d < SPRAY_NEAR_R) sp.life[i] -= dt * 7 * (1 - d / SPRAY_NEAR_R)', to: 'if (d < SPRAY_NEAR_R) sp.life[i] += 0', note: 'the near-camera dissolve dies — the rival roost sky ticks return (#8775 item 3)' },
+        // #8775 item 2 — the sheet alpha dies: the ramp flattens to 1 and the
+        // compressed far fan scatters back into loose white ticks.
+        sheetalpha: { file: 'src/games/TidalRush/art.js', from: 'sp.col[i * 4 + 3] = t <= 0 ? 1 : t >= 1 ? SPRAY_SHEET_GAIN\n                    : 1 + (SPRAY_SHEET_GAIN - 1) * t', to: 'sp.col[i * 4 + 3] = 1', note: 'the distance-domain sheet alpha dies — the roost curtain un-knits back into loose ticks at chase distance (#8775 bullet 2)' },
         balloonsize: { file: 'src/games/TidalRush/art.js', from: 'size: 0.30, transparent: true, opacity: 0.9', to: 'size: 0.42, transparent: true, opacity: 0.9', note: '#4569 pool size inflated back — near-camera orbs cover the shot' },
         // #5558: rain drops rasterise as square sprites again — the map comes
         // off and each point is an axis-aligned white square once more.
@@ -1729,8 +1732,13 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
 {
     const jsx = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
     const linkJs = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/components/LinkPads.jsx'), 'utf8')
-    const centre = jsx.match(/<div className="absolute flex flex-col items-center text-center" style=\{\{\s*top: '([^']+)', left: '([^']+)', right: '([^']+)'/)
-    ok('centre bay/gate band composes the insets (top+left+right)', !!centre && centre[1] === 'calc(0.5rem + var(--sat, 0px))' && centre[2] === 'var(--sal, 0px)' && centre[3] === 'var(--sar, 0px)')
+    // #8775: the top inset is now a template — while the pad's type chip is
+    // docked in this band (#7019 law, tall landscape bar) the band yields one
+    // chip-height (0.5 → 2.75rem) so the bay label never sits under the chip.
+    // The pin keeps the inset composition AND the two branch constants.
+    const centre = jsx.match(/<div className="absolute flex flex-col items-center text-center" style=\{\{\s*top: `calc\(\$\{chipDocked \? 2\.75 : 0\.5\}rem \+ var\(--sat, 0px\)\)`, left: '([^']+)', right: '([^']+)'/)
+    ok('centre bay/gate band composes the insets (top+left+right) and yields the docked chip', !!centre && centre[1] === 'var(--sal, 0px)' && centre[2] === 'var(--sar, 0px)')
+    ok('centre band yield reads the chip-dock store (#8775)', jsx.includes('useSyncExternalStore(subscribeChipDocked, getChipDocked)') && jsx.includes("import { subscribeChipDocked, getChipDocked } from '../../components/padTypes'"))
     ok('room chip rides --sat (raw top-16 would land on the descending bay)', jsx.includes("top: 'calc(4rem + var(--sat, 0px))'") && !jsx.includes('top-16'))
     // PAUSE lives fixed at calc(0.75rem + sat) top-right; all three LINK PADS
     // variants stack one row below it (2.75rem) — the house ARCADE→FEEDBACK row.
@@ -2696,6 +2704,68 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     for (let t = 0; t < 30; t++) sprayStep(sp3, 1 / 60, { x: 0, y: 2.4, z: 500 })
     ok('#8775 a far cam is byte-identical to no cam — the radius is local',
         sp3.life[0] === sp2.life[0] && sp3.life[1] === sp2.life[1] && sp3.life[2] === sp2.life[2])
+}
+
+// #8775 item 2: the SHEET ALPHA. A 2–6 droplet burst compresses into a few
+// pixels 20+ m out, so the far roost fan scattered into loose white ticks even
+// after the #8760 stitch closed the curtain root (README honest-gap 2, the
+// bullet's own second option: a distance-domain sheet alpha that thickens with
+// compression). The per-particle alpha now rides the distance: 1 inside
+// SPRAY_SHEET_NEAR (the player's own spray, ~8 m ahead of the chase cam,
+// untouched), ramping to SPRAY_SHEET_GAIN at SPRAY_SHEET_FAR, where the
+// additive overlaps accumulate into one coherent sheet. Death resets alpha to
+// 1 so a recycled slot restarts clean, and a camera-less step never writes
+// alpha at all — the pool renders byte-identical.
+{
+    const { sprayStep, SPRAY_SHEET_NEAR, SPRAY_SHEET_FAR, SPRAY_SHEET_GAIN } =
+        await import('../src/games/TidalRush/art.js')
+    const mkDrop = (rows) => ({
+        pos: new Float32Array(rows.length * 3), life: new Float32Array(rows.length),
+        vel: new Float32Array(rows.length * 3), wake: new Float32Array(rows.length),
+        col: new Float32Array(rows.length * 4).fill(1),
+        n: rows.length, cursor: 0, arm: 1, evictWake: 0, evictMoney: 0,
+        geo: { attributes: { position: {}, color: {} } },
+    })
+    // four droplets on the cam axis: 7 m (inside NEAR), 16 m (mid-ramp),
+    // 30 m (past FAR), and a dying one at 30 m with 0.01 s of life left.
+    const rows = [[0, 0, 7], [0, 0, 16], [0, 0, 30], [0, 0, 30]]
+    const cam = { x: 0, y: 0, z: 0 }
+    const sp = mkDrop(rows)
+    rows.forEach((r, i) => {
+        sp.pos[i * 3] = r[0]; sp.pos[i * 3 + 1] = r[1]; sp.pos[i * 3 + 2] = r[2]
+        sp.life[i] = i === 3 ? 0.01 : 1
+    })
+    sprayStep(sp, 1 / 60, cam)
+    const a = (i) => sp.col[i * 4 + 3]
+    ok('#8775 sheet alpha: inside SPRAY_SHEET_NEAR the droplet renders at alpha 1 (the player-spray band)',
+        a(0) === 1, `near=${a(0)}`)
+    const midLaw = 1 + (SPRAY_SHEET_GAIN - 1) * (16 - SPRAY_SHEET_NEAR) / (SPRAY_SHEET_FAR - SPRAY_SHEET_NEAR)
+    ok('#8775 sheet alpha: the mid fan rides the linear ramp (thickens with compression)',
+        Math.abs(a(1) - midLaw) < 1e-6 && a(0) < a(1) && a(1) < a(2),
+        `near=${a(0)} mid=${a(1)} far=${a(2)}`)
+    ok('#8775 sheet alpha: past SPRAY_SHEET_FAR the droplet rides full gain — the compressed fan accumulates into a sheet',
+        Math.abs(a(2) - SPRAY_SHEET_GAIN) < 1e-6 && SPRAY_SHEET_GAIN > 1, `far=${a(2)}`)
+    ok('#8775 sheet alpha: a dying droplet resets to 1 — the recycled slot restarts clean',
+        sp.life[3] <= 0 && a(3) === 1 && sp.pos[3 * 3 + 1] === -40,
+        `life=${sp.life[3]} alpha=${a(3)}`)
+    // no cam → no alpha writes at all: the byte-identical camera-less path.
+    const sp2 = mkDrop(rows)
+    rows.forEach((r, i) => {
+        sp2.pos[i * 3] = r[0]; sp2.pos[i * 3 + 1] = r[1]; sp2.pos[i * 3 + 2] = r[2]
+        sp2.life[i] = 1
+    })
+    sprayStep(sp2, 1 / 60)
+    let allOne = true
+    for (let i = 0; i < rows.length; i++) if (sp2.col[i * 4 + 3] !== 1) allOne = false
+    ok('#8775 sheet alpha: a camera-less step writes nothing — every alpha stays 1',
+        allOne)
+    // a fixture WITHOUT col (the pre-item-2 hand-built pools) steps untouched.
+    const sp3 = mkDrop(rows)
+    delete sp3.col
+    rows.forEach((r, i) => { sp3.pos[i * 3 + 2] = r[2]; sp3.life[i] = 1 })
+    sprayStep(sp3, 1 / 60, cam)
+    ok('#8775 sheet alpha: a col-less fixture skips the ramp — no crash, life still ages',
+        Math.abs(sp3.life[0] - (1 - 1 / 60)) < 1e-6)
 }
 
 // 6d. the two moments (#3351): launch POP and touchdown ABSORB — cosmetic

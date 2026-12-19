@@ -41,6 +41,10 @@ export const PARKS = [
     // east of the quarry. Its card joins LADDER's COMMONS branch as it
     // lands (one entry each).
     { id: 'COMMONS', name: 'THE COMMONS' },
+    // THE LOT — the fifth park (#8780, lane mini): the city's work ground,
+    // east of the commons — a parking structure mid-build. Its card joins
+    // LADDER's LOT branch as it lands (one entry each).
+    { id: 'LOT', name: 'THE LOT' },
 ]
 
 // The ladder's shape, as data: each branch names its park, the STAGES indices
@@ -67,6 +71,12 @@ export const LADDER = [
     // rides the long flow west across the whole world to the plaza's steel;
     // the branch deepens as the commons' ground does.
     { park: 'COMMONS', branch: 3, cards: [10], capstone: 10 },
+    // THE LOT (#8780): the descent's fifth park — the city's work ground.
+    // One card hangs here — with one card, that card crowns the branch (the
+    // first-card law every prior branch rode). Its capstone rides the long
+    // flow west across the whole world to the plaza's steel; the branch
+    // deepens as the lot's ground does.
+    { park: 'LOT', branch: 4, cards: [11], capstone: 11 },
 ]
 
 export const STAGES = [
@@ -286,6 +296,34 @@ export const STAGES = [
             { id: 'rev3',    name: 'TRIPLE FLOW · 3 REVERTS',        short: 'REVERT ×3', pts: 1400 },
             { id: 'switch3', name: 'FAKIE THE GREEN · 3 SWITCH TRICKS', short: 'SWITCH ×3', pts: 1800 },
             { id: 'grab2',   name: 'THE LONG RIDE WEST · 2 RAIL GRABS', short: 'GRAB ×2', pts: 2200 },
+        ],
+    },
+    {
+        // #8780 (lane mini — the breadth axis of the squad plan): the LOT's
+        // first card, and the ladder's descent past the green edge. The park
+        // is the city's work ground — terrain, not steel (the #7816
+        // dormancy law stands; no rail id rides into RAILS) — so the card
+        // asks what the lot's own ground closes: three reverts down the
+        // footing field's poured rolls and the deck's pour (the grid IS the
+        // flow line, the quarry's and commons' own law), three fakies on the
+        // same poured faces the commons card rode on green (switch3 is the
+        // established geography-free counter id — the commons' own proof,
+        // #8727), and the crown — the longest commute in the ladder: west
+        // across every district to the plaza's steel, two rail grabs to
+        // close the tour. The objectives REUSE established ids (the
+        // OBJ_TARGETS table stays pinned — no new gate ships with a new
+        // park), and the clock keeps descending (40 — the ladder runs
+        // 65/60/55/50/45).
+        park: 'the-lot',
+        capstone: true,
+        name: 'THE LOT LINE',
+        short: 'LOT',
+        time: 40,
+        blurb: 'THE GRID OPENS — ramp the deck, weave the footings, crown on old steel',
+        objs: [
+            { id: 'rev3',    name: 'TRIPLE FLOW · 3 REVERTS',        short: 'REVERT ×3', pts: 1500 },
+            { id: 'switch3', name: 'FAKIE THE POUR · 3 SWITCH TRICKS', short: 'SWITCH ×3', pts: 1900 },
+            { id: 'grab2',   name: 'THE LONG RIDE WEST · 2 RAIL GRABS', short: 'GRAB ×2', pts: 2500 },
         ],
     },
 ]

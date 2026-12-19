@@ -197,10 +197,37 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         // layout height to sit right. Layout height ignores child transforms,
         // so this is stable across fit-scaling.
         setBarH(rect.height)
-        kids.forEach((kid, i) => {
-            kid.style.transform = kFit < 0.999 ? `scale(${kFit})` : ''
-            kid.style.transformOrigin = stack || i < kids.length - 1 ? 'bottom left' : 'bottom right'
-        })
+        // #8775 — the row wrapper has TWO regimes, and the pivot differs:
+        //  OVERFLOW (min-w-max engaged, box wider than the bar): the wrapper is
+        //    ONE scaling block from bottom left, the #7778 stack law — its box
+        //    starts at the content left edge, so a 'bottom right' pivot swings
+        //    the paint off-screen (a 470px row at k≈0.78 would land [116, 482]
+        //    on a 390px phone — 104px past the edge — instead of [12, 378]).
+        //  FITS (box = content box): any shrink is the #3986 HEIGHT leg, so the
+        //    two zone chains scale IN PLACE — first bottom left, last bottom
+        //    right — the per-cluster pivot the old direct-kid layout used.
+        //    Scaling the fitted wrapper itself would drag the right cluster
+        //    across the playfield (ssx 734x283: the watch chip landed on the
+        //    face buttons — padfitcheck red).
+        const single = kids.length === 1
+        const row = single && !stack
+        const chains = row ? Array.from(kids[0].children) : []
+        if (row && widths[0] <= usable + 0.5) {
+            kids[0].style.transform = ''
+            kids[0].style.transformOrigin = 'bottom left'
+            chains.forEach((c, i) => {
+                c.style.transform = kFit < 0.999 ? `scale(${kFit})` : ''
+                c.style.transformOrigin = i < chains.length - 1 ? 'bottom left' : 'bottom right'
+            })
+        } else {
+            // clear any in-place chain scaling left by a previous fits regime
+            // (rotate landscape → portrait re-measures into the overflow law)
+            chains.forEach((c) => { c.style.transform = ''; c.style.transformOrigin = '' })
+            kids.forEach((kid, i) => {
+                kid.style.transform = kFit < 0.999 ? `scale(${kFit})` : ''
+                kid.style.transformOrigin = stack || single || i < kids.length - 1 ? 'bottom left' : 'bottom right'
+            })
+        }
     }, [])
     // Step 5 (#290, feel): the touch pad hides as soon as a keyboard or gamepad is
     // used, and comes back on the next touch.
@@ -1225,7 +1252,26 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                        stay honest. */
                     <div className="flex flex-col items-stretch gap-1.5">{stackRows}</div>
                 ) : (
-                <>
+                /* #8775 — ONE wrapper around the two zone chains, so padFit
+                   measures an honest row width. The chains used to be direct
+                   flex kids of the bar: when their natural widths overflowed a
+                   phone (TidalRush's stick + action row is ~462px on a 390px
+                   screen) flex-shrink squashed the LEFT chain's box to ~79px
+                   around a fixed 112px ring — the ring clipped off-screen and
+                   padRowScale measured the squashed scrollWidth, so the one
+                   fit factor came out dishonest (0.94 instead of ~0.79).
+                   w-full keeps the fit case byte-identical (the wrapper spans
+                   the content box and justify-between still pins the clusters
+                   to its ends); min-w-max engages only on overflow, where the
+                   box harmlessly overflows the fixed bar (fixed elements never
+                   extend the scroll area — no bars). measureFit then scales
+                   per regime: overflow → the wrapper as one block from bottom
+                   left (a 470px row at k≈0.78 lands [12, 378], not [116, 482]
+                   off-screen); fits → the chains in place (see the note there).
+                   gap-2 = VPAD_CLUSTER_GAP, the gap padRowScale's law assumes.
+                   The fixed kids (second pad, type chip) stay OUTSIDE this
+                   wrapper so the transform never re-anchors them. */
+                <div className="flex w-full min-w-max items-end justify-between gap-2 shrink-0">
                 {/* Left control, by CONTROLLER TYPE (#3108): pointer — nothing
                     (the canvas is the surface); tilt — enable/re-centre pill;
                     full — Sony cluster; stick — fixed stick (method) or a
@@ -1445,7 +1491,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                 ) : (
                     <div className="w-2" />
                 )}
-                </>
+                </div>
                 )}
 
                 {/* Second-player pad (local 2P titles) */}
