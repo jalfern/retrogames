@@ -396,11 +396,19 @@ const DigDugGame = () => {
                 const body = e.flee && (gs.tick >> 3) % 2 === 0 ? '#ff8a5d' : '#e05d3a'
                 ctx.fillStyle = body
                 ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, Math.PI * 2); ctx.fill()
-                // feet stubs shuffle as it walks (#5851)
-                const sh = (gs.tick >> 4) % 2
-                ctx.fillStyle = shade(body, 0.62)
-                ctx.fillRect(Math.round(e.x - r * 0.62) + sh, Math.round(e.y + r - 2), 3, 3)
-                ctx.fillRect(Math.round(e.x + r * 0.62) - 3 - (1 - sh), Math.round(e.y + r - 2), 3, 3)
+                // feet: a real 2-frame walk (#9118) — one foot plants, the
+                // other lifts a pixel, alternating on a 6-tick cadence with
+                // the digger's step; the darker tone keeps them off the body
+                const wf = Math.floor(gs.tick / 6) % 2
+                const fy = Math.round(e.y + r - 2)
+                ctx.fillStyle = shade(body, 0.5)
+                if (wf === 0) {
+                    ctx.fillRect(Math.round(e.x - r * 0.62), fy, 3, 3)
+                    ctx.fillRect(Math.round(e.x + r * 0.62) - 3, fy - 1, 3, 2)
+                } else {
+                    ctx.fillRect(Math.round(e.x - r * 0.62), fy - 1, 3, 2)
+                    ctx.fillRect(Math.round(e.x + r * 0.62) - 3, fy, 3, 3)
+                }
                 // mask face-plate (#5851): a pale plate on the facing side with
                 // dark eye slits — the Pooka reads as a masked face, not a ball
                 // with eyes, and the plate gives it its own silhouette
@@ -438,8 +446,17 @@ const DigDugGame = () => {
                 ctx.fillStyle = '#0b0b1c'
                 ctx.fillRect(e.x + (fd2 >= 0 ? 2 : -6), e.y - 3, 4, 1)
                 ctx.fillRect(e.x + (fd2 >= 0 ? 4 : -4), e.y - 1, 1.6, 1.6)
+                // feet: the same 2-frame lift/plant walk as the Pooka (#9118)
+                const wf2 = Math.floor(gs.tick / 6) % 2
+                const fy2 = Math.round(e.y + r - 2)
                 ctx.fillStyle = '#ffd23f'
-                ctx.fillRect(e.x - r, e.y + r - 2, 3, 2); ctx.fillRect(e.x + r - 3, e.y + r - 2, 3, 2)
+                if (wf2 === 0) {
+                    ctx.fillRect(Math.round(e.x - r), fy2, 3, 3)
+                    ctx.fillRect(Math.round(e.x + r - 3), fy2 - 1, 3, 2)
+                } else {
+                    ctx.fillRect(Math.round(e.x - r), fy2 - 1, 3, 2)
+                    ctx.fillRect(Math.round(e.x + r - 3), fy2, 3, 3)
+                }
                 if (e.fireT > 0) {
                     const dir = e.fireDir || 1
                     for (let i = 0; i < e.fireLen; i += 3) {
