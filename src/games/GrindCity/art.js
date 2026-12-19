@@ -3177,12 +3177,41 @@ export const STEEL_SPARK = {
     deck: 0xaec0e0,     // cold steel-blue — stone scratches, it does not glow
 }
 export const STEEL_DUST = { deck: 0xa8b4c4 }   // ledge grit: colder than landing dust (0xbfb8ac, warm)
+// #9113 — THE GROUND'S OWN MIST: one named hue for every particle the park's
+// surfaces throw (landing dust, carve mist), so a thrown puff wears the
+// concrete language of the surface it came off instead of a pool base. The
+// spray pool's old carving-white base (0xe8ecf0) is retired with it: a silent
+// caller now inherits concrete mist, never a white that the 0.8-1.2 flare
+// jitters to pure white — slice-143's discipline ("every writer paints its
+// own particles") completed at the pool itself, and the white chip row dies.
+export const CONCRETE_MIST = 0xbfb8ac
 // #8220 — the carried line: sodium-warm wake dust, the park's light language
 // (the quay's sodium line, the crown's gold family), warmer still than landing
 // dust so the Linker's wake reads as HIS tell on the plaza flats.
 export const CARRY_DUST = 0xd9a45f
 export const steelSpark = (k) => STEEL_SPARK[k] || STEEL_SPARK.rail   // unknown byte lies → amber (steelV cache mirror)
 const _sparkCol = new THREE.Color()
+
+// #9113 — the mist's own falloff: an untextured PointsMaterial draws HARD
+// SQUARES, so a near-camera trail read as a row of flat chips lying on the
+// ground (the #9113 finding). One shared 64px radial-alpha canvas turns every
+// pool's points into soft round puffs — dust, splash and spark alike — while
+// the material's white-on-vertex-colors law stands untouched.
+let _mistTex = null
+function mistTexture() {
+    if (_mistTex) return _mistTex
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = 64
+    const g = cv.getContext('2d')
+    const grad = g.createRadialGradient(32, 32, 2, 32, 32, 31)
+    grad.addColorStop(0, 'rgba(255,255,255,1)')
+    grad.addColorStop(0.5, 'rgba(255,255,255,0.62)')
+    grad.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, 64, 64)
+    _mistTex = new THREE.CanvasTexture(cv)
+    return _mistTex
+}
 
 export function buildParticles(scene, k = 1) {
     const mk = (n, color, size) => {
@@ -3196,7 +3225,7 @@ export function buildParticles(scene, k = 1) {
         const c0 = new THREE.Color(color)
         for (let i = 0; i < n; i++) cols.setXYZ(i, c0.r, c0.g, c0.b)
         geo.setAttribute('color', cols)
-        const mat = new THREE.PointsMaterial({ color: 0xffffff, size, transparent: true, opacity: 0.9, fog: false, vertexColors: true })
+        const mat = new THREE.PointsMaterial({ color: 0xffffff, size, map: mistTexture(), transparent: true, opacity: 0.9, fog: false, vertexColors: true })
         const pts = new THREE.Points(geo, mat)
         pts.frustumCulled = false
         scene.add(pts)
@@ -3206,7 +3235,7 @@ export function buildParticles(scene, k = 1) {
     // stepParticles() already read `pool.length`, so a smaller pool is honest
     // capacity, not a clipped ring): half the sparks on ?lite=1.
     const N = (n) => Math.max(24, Math.round(n * k))
-    return { sparks: mk(N(220), STEEL_SPARK.rail, 0.14), spray: mk(N(160), 0xe8ecf0, 0.16), burst: mk(N(120), 0x8dffc0, 0.16), dust: mk(N(140), 0xbfb8ac, 0.18) }
+    return { sparks: mk(N(220), STEEL_SPARK.rail, 0.14), spray: mk(N(160), CONCRETE_MIST, 0.16), burst: mk(N(120), 0x8dffc0, 0.16), dust: mk(N(140), CONCRETE_MIST, 0.18) }
 }
 
 // #3941 slice 8 (#3964 finding 1) — touchdown dust: a hard landing kicks a
@@ -3241,11 +3270,11 @@ export function dust(p, x, y, z, dirX, dirZ, power, color) {
 }
 
 // #3941 slice 198 — the water throws: a low WIDE fan off the spray pool,
-// water-tinted (the pool's base is carving white; every writer repaints its
-// own slots — slice-143 discipline). Low and fast: barely any lift, the
-// horizontal throw wide around the travel heading — water displaced by a
-// board, not dust kicked by it. power is the splash's own strength (the
-// cabinet feeds it the crossing speed).
+// water-tinted (the pool's base is concrete mist, a fallback only since
+// #9113 — every writer repaints its own slot, slice-143 discipline). Low and
+// fast: barely any lift, the horizontal throw wide around the travel heading —
+// water displaced by a board, not dust kicked by it. power is the splash's own
+// strength (the cabinet feeds it the crossing speed).
 const WATER_DROP = new THREE.Color(0x9fc4d8)   // droplets catching the dusk sky
 export function splash(p, x, y, z, dirX, dirZ, power) {
     const n = 9 + Math.min(9, Math.round(power * 4))
