@@ -237,6 +237,14 @@ export function applyRig(s, rig) {
 
 export const TRICK_PTS = {
     Grab: 60, Spin: 40, Flip: 80, Boardslide: 100, '50-50': 90,
+    // #8801 (squad slice — THE SLIDE FAMILY): the board slide's reach variants,
+    // priced the way slice 41 priced the grabs — the authored name IS the price,
+    // by reach difficulty. Boardslide (100) stays the bare default; the deck
+    // rotates perpendicular at the bite and the contact end names the trick:
+    // Tailslide 110, Noseslide 120, Bluntslide 130 — above the default, below
+    // Big Air (150). The genre's own difficulty read on the three poses; the
+    // pay ladder mirrors GRAB_PTS's reach ladder one band up.
+    Tailslide: 110, Noseslide: 120, Bluntslide: 130,
     Manual: 30, Gap: 500, Manual180: 120,
     Feeble: 70, Crooked: 70, Stall: 40,
     'Big Air': 150, 'Mega Air': 150,
@@ -1381,7 +1389,7 @@ function land(s) {
     checkGoals(s)
 }
 
-function tryLatch(s, down) {
+function tryLatch(s, input) {
     if (s.vy > 0.6 || s.grindCd > 0) return
     // #8520 — the ollie approach (slice 28): launch air is terrain — never latches.
     if (s.airTrick && s.airTrick.launch) return
@@ -1421,7 +1429,10 @@ function tryLatch(s, down) {
         // at commit is this leg's job already), and no-↓ (bare latch pays full).
         // The grind object stays byte-identical for bare latches — the stomp
         // flag is spread in ONLY on a hit — so every pinned attract line stands.
-        const stomp = !!down && !s.manual && !(s.airTrick && s.airTrick.nollie)
+        // #8801: the parameter is the whole pad now (was `down` alone) — the
+        // slide fork below reads the same input the stomp does; the stomp's own
+        // law is untouched.
+        const stomp = !!input.down && !s.manual && !(s.airTrick && s.airTrick.nollie)
         // #3941 slice 141 — THE COMPRESS WINDOW (doctrine at COMPRESS_HOLD/
         // COMPRESS_FADE): the refusal is priced by FRESHNESS. credit = compress
         // Fresh of the held-age at the bite; the refund spans from the rail's OWN
@@ -1454,7 +1465,14 @@ function tryLatch(s, down) {
             // shares < 1 — grants nothing.
             vt: Math.max(2.2, Math.abs(along) * bite),
             bal: 0, drift: (rnd(s) - 0.5) * 0.5 * steelWobble(r),   // #3941 slice 217 — the steel seeds the fight (STEEL_WOBBLE; rail neutral = byte-exact)
-            name: ang < 18 ? (r.kind === 'coping' ? '50-50' : '50-50') : 'Boardslide',
+            // #8801 — THE DIRECTION AT THE BITE NAMES THE SLIDE (slice 36's own
+            // idiom: direction steers authorship, not physics — the air grabs
+            // read the same pad at the reach). Bare stays Boardslide byte-exact
+            // (the frozen default; the pinned attract lines and streams stand).
+            // ←/→/↑ rotate the deck perpendicular at the contact and name their
+            // pose: Tailslide / Noseslide / Bluntslide. The ang < 18 band is
+            // frozen — parallel steel keeps its own word (50-50).
+            name: ang < 18 ? (r.kind === 'coping' ? '50-50' : '50-50') : (input.up ? 'Bluntslide' : input.left ? 'Tailslide' : input.right ? 'Noseslide' : 'Boardslide'),
             trickle: 0,
             side: lat > 0 ? -1 : 1,   // exactly-on-line latches read +1 (deterministic default)
             ...(stomp ? { stomp: 1, sq: Math.round(fresh * 100) } : {}),
@@ -1798,7 +1816,7 @@ export function step(s, input, dt = 1 / 60) {
             if (overVoid(s.x, s.z)) s.overHole = true
         }
         collectPretty(s)   // gems and the secret spot read in the air too
-        tryLatch(s, input.down)   // #3941 slice 140 — the latch reads the held ↓ for the stomp (input is the step's own pad)
+        tryLatch(s, input)   // #3941 slice 140 — the latch reads the held ↓ for the stomp (input is the step's own pad). #8801 — the whole pad rides now: the bite's direction names the slide (slice 36's authorship idiom)
         if (!s.grind && s.y <= groundHeightAt(s.x, s.z)) { s.airVXZ = s.speed; land(s) }
         s.aPrev = a; s.bPrev = b
         return s

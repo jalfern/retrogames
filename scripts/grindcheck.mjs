@@ -190,7 +190,7 @@ if (MUTI > -1 && !MUT) {
     writeFileSync(stamp, `pid ${process.pid} bare-sweep #6224\n`)
     const finish = (code) => { try { rmSync(stamp, { force: true }) } catch { /* stamp already gone */ } process.exit(code) }
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'verdict', 'racedelta', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'verdict', 'racedelta', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'slidepose', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext',
         'savebank', 'savecash', 'savecap', 'savedep', 'savewire',
         'keeptryon', 'equipchime', 'deckmarks', 'stickyheads', 'soldflash',
@@ -1021,6 +1021,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
 {
     const artRaw = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const artMut = MUT === 'poses' ? artRaw.replace('GRAB_POSES[at.grab] || GRAB_POSES.Indy', 'GRAB_POSES.Indy')
+        : MUT === 'slidepose' ? artRaw.replace('const sp = SLIDE_POSES[s.grind.name] || null', 'const sp = null')
         : MUT === 'twist' ? artRaw.replace('torso.rotation.y = twist * 0.5', 'torso.rotation.y = 0')
         : MUT === 'tuck' ? artRaw.replace('crouch + tuck', 'crouch + 0')
         : MUT === 'mirror' ? artRaw.replace('s.sw ? 1 : 0', '0')
@@ -1048,9 +1049,10 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         r.brim.position, r.arms.map(a => [a.rotation.x, a.rotation.y, a.rotation.z, a.position.x, a.position.y]),
         r.legs.map(l => [l.scale.y, l.position.y])])
     const poseOf = st => { const r = fakeRig(); AM.poseSkater(r, st, 0.5); return { r, sig: poseSig(r) } }
-    ok('pose mutants have teeth: the four load-bearing lines exist verbatim in art.js',
+    ok('pose mutants have teeth: the five load-bearing lines exist verbatim in art.js',
         /GRAB_POSES\[at\.grab\] \|\| GRAB_POSES\.Indy/.test(artRaw) && /torso\.rotation\.y = twist \* 0\.5/.test(artRaw)
-        && /crouch \+ tuck/.test(artRaw) && /s\.sw \? 1 : 0/.test(artRaw))
+        && /crouch \+ tuck/.test(artRaw) && /s\.sw \? 1 : 0/.test(artRaw)
+        && /const sp = SLIDE_POSES\[s\.grind\.name\] \|\| null/.test(artRaw))
     const simSrc10 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     // #3941 slice 36 re-ground: the grips live at the naming site (direction +
     // A) now, not in a roulette array — derive the names the sim CAN throw from
@@ -1090,6 +1092,21 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             flip.legs[0].scale.y < hop.legs[0].scale.y - 0.05
             && armZ(spin) > armZ(hop) && armZ(hop) > armZ(flip)
             && sigs.size === 4)
+    }
+    {
+        // #8801 — the grind wears its contact: the slide family's poses swing
+        // the deck's RAW yaw onto the steel at the bite (constant while the
+        // board slides, exactly like deckFlip — a fresh rig renders it exact)
+        // and load the body over it; Boardslide and 50-50 carry no table
+        // entry and keep the frozen pose byte-exact.
+        const grind8801 = (name) => ({ ...airState(), air: false, grind: { name, side: -1, grab: false } })
+        const yaw8801 = ['Tailslide', 'Noseslide', 'Bluntslide'].map((n) => poseOf(grind8801(n)).r.deck.rotation.y)
+        const frozen8801 = poseOf(grind8801('Boardslide')).sig
+        const slideSigs = ['Tailslide', 'Noseslide', 'Bluntslide'].map((n) => poseOf(grind8801(n)).sig)
+        ok('#8801 the grind wears its contact — Tailslide/Noseslide/Bluntslide each snap the deck yaw to their OWN SLIDE_POSES value on a fresh rig (raw channel, like deckFlip: the pose says the same trick the callout speaks), the three read apart, and the frozen pair (Boardslide, 50-50 — no table entry, yaw 0) reads identical to itself and apart from all three',
+            Math.abs(yaw8801[0] - AM.SLIDE_POSES.Tailslide.yaw) < 1e-9 && Math.abs(yaw8801[1] - AM.SLIDE_POSES.Noseslide.yaw) < 1e-9 && Math.abs(yaw8801[2] - AM.SLIDE_POSES.Bluntslide.yaw) < 1e-9
+            && poseOf(grind8801('50-50')).sig === frozen8801
+            && new Set([...slideSigs, frozen8801]).size === 4)
     }
     {
         const reg = poseOf(airState({ airTrick: fakeTrick({ grab: 'Nosegrab' }) }))
@@ -7628,7 +7645,10 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // margins now end ~3824 into the function. Same probe, honest plumbing.
     // slice-140 note: 3900→5200 — the latch grew the stomp block (gate + named
     // toll) and the grab-fork note ahead of the margins; same probe, same law.
-    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 7800)   // #8764 re-anchor: the window grew with the BUFFER's refusal block inserted inside tryLatch (the spin/flip margins ride at ~7.0k now — the laws they pin never moved)
+    // #8801 note: 5200→9000 — the latch grew the slide-family comment blocks
+    // (the stomp pad note and the direction-at-the-bite fork note) ahead of the
+    // margins; same probe, same law — the margins ride ~7.6k now.
+    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 9000)   // #8764 re-anchor: the window grew with the BUFFER's refusal block inserted inside tryLatch (the spin/flip margins ride at ~7.0k now — the laws they pin never moved)
     ok('#3941 slice 26 the law is written where the grind begins and reuses land()\u2019s completion margins (spin |rot| \u2265 |spin|\u221235\u2212pad, flip |flipRot| \u2265 300\u2212pad — slice 43 re-ground: the margin now rides the turns, FLIP_DEG×turns\u2212SLACK, the single still 300\u2212pad)',
         /at\.spin\)\s*-\s*35/.test(tl26) && /at\.flipRot\)\s*>=\s*FLIP_DEG \* \(at\.flipTurns \|\| 1\) - FLIP_SLACK/.test(tl26))
 }
@@ -10460,27 +10480,29 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // byte-exact by construction — the sim already spoke these words.
     const cabRaw123 = MUT === 'railquiet'
         ? readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-            .replace('/^(?:50-50|Boardslide|Feeble|Crooked|Stall)$/.test(fname)', 'false')
+            .replace('/^(?:50-50|Boardslide|Tailslide|Noseslide|Bluntslide|Feeble|Crooked|Stall)$/.test(fname)', 'false')
         : readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
 
     // The vocabulary law, EXTRACTED on BOTH sides: pull the shout's rail
-    // pattern out of the cabinet, pull the five names out of the sim's own
-    // rail sites (the latch ternary, the travel-signed grab ternary, the
-    // stall literal), and pin the sets equal.
-    const railShoutSrc = cabRaw123.match(/(\/\^\(\?:50-50\|Boardslide\|Feeble\|Crooked\|Stall\)\$\/)\.test\(fname\)/)
+    // pattern out of the cabinet, pull the eight names out of the sim's own
+    // rail sites (the latch ternary — #8801 grew it with the slide family —
+    // the travel-signed grab ternary, the stall literal), and pin the sets
+    // equal.
+    const railShoutSrc = cabRaw123.match(/(\/\^\(\?:50-50\|Boardslide\|Tailslide\|Noseslide\|Bluntslide\|Feeble\|Crooked\|Stall\)\$\/)\.test\(fname\)/)
     const railShoutRe = railShoutSrc ? new RegExp(railShoutSrc[1].slice(1, -1)) : null
     const simRaw123 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-    const latch123 = simRaw123.match(/name: ang < 18 \? \(r\.kind === 'coping' \? '([^']+)' : '([^']+)'\) : '([^']+)'/)
+    const latch123 = simRaw123.match(/name: ang < 18 \? \(r\.kind === 'coping' \? '([^']+)' : '([^']+)'\) : \(input\.up \? '([^']+)' : input\.left \? '([^']+)' : input\.right \? '([^']+)' : '([^']+)'\)/)
     const grab123 = simRaw123.match(/s\.grind\.grab = s\.grind\.travel > 0 \? '([^']+)' : '([^']+)'/)
     const stall123 = simRaw123.match(/addTrick\(s, '([^']+)', TRICK_PTS\.Stall/)
     const railWords = [...new Set([
-        latch123 && latch123[1], latch123 && latch123[2], latch123 && latch123[3],
+        latch123 && latch123[1], latch123 && latch123[2],
+        latch123 && latch123[3], latch123 && latch123[4], latch123 && latch123[5], latch123 && latch123[6],
         grab123 && grab123[1], grab123 && grab123[2], stall123 && stall123[1],
     ])]
 
-    ok('#3941 slice 123 the shout speaks the whole rail family and nothing else — the cabinet pattern (extracted from source) accepts every word the sim\'s own rail sites compose (the latch ternary, the travel-signed grab ternary, the stall literal — five names, no sixth), and rejects every other paid word on the board: every other TRICK_PTS name, every GRAB_PTS name, the spin ladder, the flip/halfcab/nollie stack, the manual family, and adversarial shapes (trailing-space, caps, s-plural, dash games)',
+    ok('#3941 slice 123 the shout speaks the whole rail family and nothing else — the cabinet pattern (extracted from source) accepts every word the sim\'s own rail sites compose (the latch ternary — #8801\'s slide family grew it to eight names, the travel-signed grab ternary, the stall literal — eight names, no ninth), and rejects every other paid word on the board: every other TRICK_PTS name, every GRAB_PTS name, the spin ladder, the flip/halfcab/nollie stack, the manual family, and adversarial shapes (trailing-space, caps, s-plural, dash games)',
         !!railShoutRe && !!latch123 && !!grab123 && !!stall123
-        && railWords.length === 5
+        && railWords.length === 8
         && railWords.every((w) => railShoutRe.test(w))
         && Object.keys(TRICK_PTS).filter((k) => !railWords.includes(k))
             .every((k) => !railShoutRe.test(k))
@@ -10496,8 +10518,8 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && !railShoutRe.test('Stalls') && !railShoutRe.test('STALL')
         && !railShoutRe.test('Crooked!') && !railShoutRe.test('50-50Boardslide'))
 
-    ok('#3941 slice 123 the cabinet keeps its discipline — the rail rule rides the SAME whitelist tail (right after the spin pattern, inside the paid `trick:` gate, live play + bot-led attract only), the roof guard wraps the single fire site (a word paid while riding the roof rail stays quiet — #3233 keeps its voice), the shout still says the wire name verbatim uppercase, and the fire-site count is still exactly ONE (a second site would be the press speaking). Slice-127 amendment per the 120→121 / 122→123 precedent: the tail grew again (the landing family) — the rail rule\'s position right after the spin pattern is unchanged, and slice 127\'s own laws pin the new tail. Slice-130 amendment, same precedent: the manual family joined between the rails and the landing words; the rail rule\'s own position still unchanged',
-        /\/\/ #3941 slice 123[\s\S]*?\|\| \/\^\(\?:50-50\|Boardslide\|Feeble\|Crooked\|Stall\)\$\/\.test\(fname\)(?:\s*(?:\/\/[^\n]*|\|\| fname === '(?:Revert|Big Air|Mega Air)'|\|\| fname === 'Manual'|\|\| \/\^Manual\\d\{3\}\$\/\.test\(fname\)))*\) \{/.test(cabRaw123)
+    ok('#3941 slice 123 the cabinet keeps its discipline — the rail rule rides the SAME whitelist tail (right after the spin pattern, inside the paid `trick:` gate, live play + bot-led attract only), the roof guard wraps the single fire site (a word paid while riding the roof rail stays quiet — #3233 keeps its voice), the shout still says the wire name verbatim uppercase, and the fire-site count is still exactly ONE (a second site would be the press speaking). Slice-127 amendment per the 120→121 / 122→123 precedent: the tail grew again (the landing family) — the rail rule\'s position right after the spin pattern is unchanged, and slice 127\'s own laws pin the new tail. Slice-130 amendment, same precedent: the manual family joined between the rails and the landing words; the rail rule\'s own position still unchanged. #8801 amendment, same precedent: the slide family joined the rails\' OWN alternation (Tailslide/Noseslide/Bluntslide beside 50-50/Boardslide); the rail rule\'s position still unchanged',
+        /\/\/ #3941 slice 123[\s\S]*?\|\| \/\^\(\?:50-50\|Boardslide\|Tailslide\|Noseslide\|Bluntslide\|Feeble\|Crooked\|Stall\)\$\/\.test\(fname\)(?:\s*(?:\/\/[^\n]*|\|\| fname === '(?:Revert|Big Air|Mega Air)'|\|\| fname === 'Manual'|\|\| \/\^Manual\\d\{3\}\$\/\.test\(fname\)))*\) \{/.test(cabRaw123)
         && /const onRoof = !!\(actor\.grind && RAILS\[actor\.grind\.ri\][\s\S]*?id === 'roof'\)\s*const landWord =[\s\S]*?if \(!onRoof && !\(landWord && flickCalloutT > 0\)\) \{/.test(cabRaw123)
         && (cabRaw123.match(/flickCalloutT = 1\.1/g) || []).length === 1
         && cabRaw123.includes('flickCalloutName = `${fname.toUpperCase()}!`')
@@ -10637,9 +10659,16 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // word still closes and nobody bails. If the origin ever moves again, this
     // law moves with it — the demo cannot claim a rail the first loop doesn\'t ride.
     const railRe124 = (() => {
-        const m = cabRaw124.match(/(\/\^\(\?:50-50\|Boardslide\|Feeble\|Crooked\|Stall\)\$\/)\.test\(fname\)/)
+        const m = cabRaw124.match(/(\/\^\(\?:50-50\|Boardslide\|Tailslide\|Noseslide\|Bluntslide\|Feeble\|Crooked\|Stall\)\$\/)\.test\(fname\)/)
         return m ? new RegExp(m[1].slice(1, -1)) : null
     })()
+    // #8801 — the latch family: the direction at the bite authors the slide
+    // name (Tailslide/Noseslide/Bluntslide beside the bare 50-50/Boardslide),
+    // so the crossing word is any of the five; measured: the v4 approach's
+    // steering rides the bite and ALL FIVE seeds latch Tailslide, seed-
+    // invariant as this law demands. The physics never moved — the name is
+    // economy only (the vt/commit bytes below stand).
+    const LATCH_FAMILY = ['50-50', 'Boardslide', 'Tailslide', 'Noseslide', 'Bluntslide']
     const firstRide124 = (seed) => {
         const s = makeGame(seed, 'run'); s.phase = 'play'
         const bot = makeBot(firstV)
@@ -10649,7 +10678,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             for (const e of s.events.splice(0, s.events.length)) {
                 const w = e.match(/^trick:([^:]+):/)
                 if (w && railRe124 && railRe124.test(w[1])) {
-                    if (!latchWord && (w[1] === '50-50' || w[1] === 'Boardslide')) latchWord = w[1]
+                    if (!latchWord && LATCH_FAMILY.includes(w[1])) latchWord = w[1]
                     if (w[1] === 'Feeble' || w[1] === 'Crooked') commitWord = w[1]
                 }
             }
@@ -10661,9 +10690,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         return { grind, bail, won: !!s.won, letters: Object.keys(s.letters).length, latchWord, commitWord }
     }
     const rides124 = [3, 5, 7, 11, 42].map(firstRide124)
-    ok('#3941 slice 124 the loop the visitor sees first really rides the rail and really speaks — driven from the cabinet-picked origin, seed-invariant: the latch holds ~2 s and pays its crossing word (50-50/Boardslide), the held-B lip verb commits (Feeble), every paid word passes the cabinet\'s OWN shout regex (extracted from the same read — the demo can only promise words the callout can say), the word closes after the rail and nobody bails',
+    ok('#3941 slice 124 the loop the visitor sees first really rides the rail and really speaks — driven from the cabinet-picked origin, seed-invariant: the latch holds ~2 s and pays its crossing word (#8801: the latch family — 50-50/Boardslide/Tailslide/Noseslide/Bluntslide; measured Tailslide on all five seeds, the approach\'s steering riding the bite), the held-B lip verb commits (Feeble), every paid word passes the cabinet\'s OWN shout regex (extracted from the same read — the demo can only promise words the callout can say), the word closes after the rail and nobody bails',
         !!railRe124 && rides124.every((r) => r.grind >= 120 && !r.bail && r.won && r.letters === 5
-            && ['50-50', 'Boardslide'].includes(r.latchWord) && r.commitWord === 'Feeble'
+            && LATCH_FAMILY.includes(r.latchWord) && r.commitWord === 'Feeble'
             && railRe124.test(r.latchWord) && railRe124.test(r.commitWord)),
         JSON.stringify(rides124.map((r) => `${r.grind}t/${r.latchWord}+${r.commitWord}${r.bail ? '!bail' : ''}`).join(' ')))
 
@@ -10918,7 +10947,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 'Nollie Kickflip', 'Nollie Heelflip', 'Nollie Double Kickflip', 'Nollie Double Heelflip',
                 'Halfcab', 'Halfcab Kickflip', 'Halfcab Heelflip', 'Halfcab Double Kickflip', 'Halfcab Double Heelflip',
                 'Halfcab Nollie Kickflip', 'Halfcab Nollie Heelflip', 'Halfcab Nollie Double Kickflip', 'Halfcab Nollie Double Heelflip']
-            return (f) => flip.includes(f) || /^Spin( \d+)?$/.test(f) || /^(?:50-50|Boardslide|Feeble|Crooked|Stall)$/.test(f)
+            return (f) => flip.includes(f) || /^Spin( \d+)?$/.test(f) || /^(?:50-50|Boardslide|Tailslide|Noseslide|Bluntslide|Feeble|Crooked|Stall)$/.test(f)
                 || f === 'Revert' || f === 'Big Air' || f === 'Mega Air'
                 || f === 'Manual' || /^Manual\d{3}$/.test(f)   // slice 130 grew the family
         })()
@@ -11042,7 +11071,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 'Nollie Kickflip', 'Nollie Heelflip', 'Nollie Double Kickflip', 'Nollie Double Heelflip',
                 'Halfcab', 'Halfcab Kickflip', 'Halfcab Heelflip', 'Halfcab Double Kickflip', 'Halfcab Double Heelflip',
                 'Halfcab Nollie Kickflip', 'Halfcab Nollie Heelflip', 'Halfcab Nollie Double Kickflip', 'Halfcab Nollie Double Heelflip']
-            return (f) => flip.includes(f) || /^Spin( \d+)?$/.test(f) || /^(?:50-50|Boardslide|Feeble|Crooked|Stall)$/.test(f)
+            return (f) => flip.includes(f) || /^Spin( \d+)?$/.test(f) || /^(?:50-50|Boardslide|Tailslide|Noseslide|Bluntslide|Feeble|Crooked|Stall)$/.test(f)
                 || f === 'Revert' || f === 'Big Air' || f === 'Mega Air'
                 || f === 'Manual' || /^Manual\d{3}$/.test(f)   // slice 130 grew the family
         })()
@@ -17896,7 +17925,7 @@ const WORDS62 = {
     const g131a = /\/\/ #3941 slice 130[\s\S]*\|\| fname === 'Manual' \|\| \/\^Manual\\d\{3\}\$\/\.test\(fname\)/.test(cabRaw131)
     const g131b = /fname === 'Revert' \|\| fname === 'Big Air' \|\| fname === 'Mega Air'/.test(cabRaw131)
     const g131c = /fname === 'Kickflip' \|\| fname === 'Heelflip' \|\| fname === 'Flip'/.test(cabRaw131)
-    const g131d = /\/\^\(\?:50-50\|Boardslide\|Feeble\|Crooked\|Stall\)\$\/\.test\(fname\)/.test(cabRaw131)
+    const g131d = /\/\^\(\?:50-50\|Boardslide\|Tailslide\|Noseslide\|Bluntslide\|Feeble\|Crooked\|Stall\)\$\/\.test\(fname\)/.test(cabRaw131)
     const g131e = /\/\^Spin\( \\d\+\)\?\$\/\.test\(fname\)/.test(cabRaw131)
     const shoutRe131 = g131a && g131b && g131c && g131d && g131e
         ? (() => {
@@ -17904,7 +17933,7 @@ const WORDS62 = {
                 'Nollie Kickflip', 'Nollie Heelflip', 'Nollie Double Kickflip', 'Nollie Double Heelflip',
                 'Halfcab', 'Halfcab Kickflip', 'Halfcab Heelflip', 'Halfcab Double Kickflip', 'Halfcab Double Heelflip',
                 'Halfcab Nollie Kickflip', 'Halfcab Nollie Heelflip', 'Halfcab Double Kickflip', 'Halfcab Double Heelflip']
-            return (f) => flip.includes(f) || /^Spin( \d+)?$/.test(f) || /^(?:50-50|Boardslide|Feeble|Crooked|Stall)$/.test(f)
+            return (f) => flip.includes(f) || /^Spin( \d+)?$/.test(f) || /^(?:50-50|Boardslide|Tailslide|Noseslide|Bluntslide|Feeble|Crooked|Stall)$/.test(f)
                 || f === 'Revert' || f === 'Big Air' || f === 'Mega Air'
                 || f === 'Manual' || /^Manual\d{3}$/.test(f)   // slice-130's family, still the only tail
         })()
@@ -18781,15 +18810,15 @@ const WORDS62 = {
     // spends the toll line only, flags itself additively, and no line that names
     // the verb touches s.speed. Constants: the toll is real (<1), the refusal is
     // real (>toll) and incomplete (<1) — the trucks are still on the rail.
-    ok('#3941 slice 140 source and site — STOMP THE LATCH lives in one gate written at the bite: `const stomp = !!down && !s.manual && !(s.airTrick && s.airTrick.nollie)` inside tryLatch, exactly one vt line (slice 141 re-anchor: the toll spends through the named kept-share — `Math.max(2.2, Math.abs(along) * kept)`; both the old inline 0.92 and the flat ternary are gone, the share has a name AND a curve), the grab fork `if (at.grab && !stomp)`, the additive flag `...(stomp ? { stomp: 1, sq: Math.round(fresh * 100) } : {})` (slice 141 re-anchor: the flag travels with the refused share — bare latches keep a byte-identical grind object), the single byte `if (stomp) ev(s, \'stomp:\' + Math.round(fresh * 100))` (slice 141: the byte now carries the economy, rungflow precedent), and the one call site `tryLatch(s, input.down)`. Honest by construction: NO non-comment line names the verb and writes s.speed — the verb scales a share, never grants, so exit speed can never exceed entry speed and the manual rung (slice 135) stays the only exit kick. Constants pinned by literal: 0 < RAIL_TOLL < 1 (the rail CHARGES — blade friction is genre physics), RAIL_TOLL < STOMP_KEEP < 1 (refused, not waived), RUN_V rides at 12 — slice 141 grew the sim shape',
-        (simSrc140.match(/const stomp = !!down && !s\.manual && !\(s\.airTrick && s\.airTrick\.nollie\)/g) || []).length === 1
+    ok('#3941 slice 140 source and site — STOMP THE LATCH lives in one gate written at the bite: `const stomp = !!input.down && !s.manual && !(s.airTrick && s.airTrick.nollie)` inside tryLatch (#8801 re-anchor: the gate reads the whole pad now — `input` replaced the bare `down` parameter so the slide fork beside it reads the same pad; the stomp\'s own law never moved, it still reads the held ↓ at the bite), exactly one vt line (slice 141 re-anchor: the toll spends through the named kept-share — `Math.max(2.2, Math.abs(along) * kept)`; both the old inline 0.92 and the flat ternary are gone, the share has a name AND a curve), the grab fork `if (at.grab && !stomp)`, the additive flag `...(stomp ? { stomp: 1, sq: Math.round(fresh * 100) } : {})` (slice 141 re-anchor: the flag travels with the refused share — bare latches keep a byte-identical grind object), the single byte `if (stomp) ev(s, \'stomp:\' + Math.round(fresh * 100))` (slice 141: the byte now carries the economy, rungflow precedent), and the definition `function tryLatch(s, input)` with its one call site `tryLatch(s, input)` — the pair, exactly twice (#8801: the pad rides whole — the bite\'s direction names the slide). Honest by construction: NO non-comment line names the verb and writes s.speed — the verb scales a share, never grants, so exit speed can never exceed entry speed and the manual rung (slice 135) stays the only exit kick. Constants pinned by literal: 0 < RAIL_TOLL < 1 (the rail CHARGES — blade friction is genre physics), RAIL_TOLL < STOMP_KEEP < 1 (refused, not waived), RUN_V rides at 12 — slice 141 grew the sim shape',
+        (simSrc140.match(/const stomp = !!input\.down && !s\.manual && !\(s\.airTrick && s\.airTrick\.nollie\)/g) || []).length === 1
         && (simSrc140.match(/vt: Math\.max\(2\.2, Math\.abs\(along\) \* bite\)/g) || []).length === 1   // #8764 re-anchor: the vt line spends `bite` (the curve, refused by the BUFFER's one factor — bit-identical to `kept` for every rig without the sig key)
         && !/Math\.abs\(along\) \* 0\.92/.test(simSrc140)
         && !/\(stomp \? STOMP_KEEP : RAIL_TOLL\)/.test(simSrc140)   // slice 141: the flat ternary is gone — the share is named AND curved
         && (simSrc140.match(/if \(at\.grab && !stomp\) addTrick\(s, at\.grab, grabPts\(at\.grab\)\)/g) || []).length === 1
         && (simSrc140.match(/\.\.\.\(stomp \? \{ stomp: 1, sq: Math\.round\(fresh \* 100\) \} : \{\}\)/g) || []).length === 1
         && (simSrc140.match(/if \(stomp\) ev\(s, 'stomp:' \+ Math\.round\(fresh \* 100\)\)/g) || []).length === 1
-        && (simSrc140.match(/tryLatch\(s, input\.down\)/g) || []).length === 1
+        && (simSrc140.match(/tryLatch\(s, input\)/g) || []).length === 2 && (simSrc140.match(/function tryLatch\(s, input\)/g) || []).length === 1   // #8801: the pad rides whole (was `input.down`) — the definition and the call site now read the SAME text, so the pair pins 2 with exactly one `function` site
         && simSrc140.split('\n').filter((l) => /\bstomp\b/.test(l) && /s\.speed \+=/.test(l) && !/^\s*\/\//.test(l)).length === 0
         && (() => {
             const lit = (n) => { const m = simSrc140.match(new RegExp(`export const ${n} = ([0-9.]+)`)); return m ? Number(m[1]) : NaN }
@@ -19171,8 +19200,10 @@ const WORDS62 = {
     // site: the bar bite deposits one EXTRA charge on top of the latch's own
     // commit. So a bare bar latch pays +2, every other steel +1, and the
     // cap-crossing says READY once like every other deposit. The grind name
-    // stays the steel's own ('50-50'/'Boardslide' — TRICK_PTS untouched): the
-    // bar rides the rail's economy, the meter is the only new voice.
+    // stays the steel's own ('50-50'/'Boardslide' — #8801 grew TRICK_PTS with
+    // the slide family, but a BARE bar latch — no direction at the bite —
+    // still reads the steel's own word): the bar rides the rail's economy,
+    // the meter is the only new voice.
     // MUT: drop the bar site's deposit in sim.js tryLatch → the bar half dies
     // here by name (prove-red before ship).
     {
@@ -19196,6 +19227,65 @@ const WORDS62 = {
         const bc8096 = barLatch(RB8096, SPECIAL_MAX - 2)
         ok('#8096 the bar\'s cap-crossing says READY once — pre-filled to SPECIAL_MAX−2, one bar bite lands the meter at the cap (the commit stops at 5, the bite\'s EXTRA crosses it) and fires special:ready exactly once',
             !!bc8096 && bc8096.charge === SPECIAL_MAX && bc8096.readies === 1)
+    }
+
+    // ── #8801 (squad slice, lane b) — THE SLIDE FAMILY: the board slide's
+    // reach variants. The direction at the BITE (inside the Boardslide band,
+    // ang >= 18) names the trick — UP Bluntslide, LEFT Tailslide, RIGHT
+    // Noseslide, bare Boardslide — and the ang < 18 '50-50' band keeps
+    // precedence over all of them (measured: an along-axis drop with left
+    // held still says 50-50). Economy only, priced the way slice 41 priced
+    // the grabs: the authored name IS the price, paid ONCE at the bite
+    // (addTrick inside tryLatch — the trick:<name>:<pts> event fires on the
+    // latch tick and the ride-out never re-pays it). The grind's physics
+    // never read the name: the four drives below latch byte-identical (tick
+    // 23, vt 4.7711, travel +1, side −1), and stateOf's wire carries
+    // `grinding` as a boolean and never the word — so the frozen streams'
+    // sample hashes cannot move with the family (the replay legs prove it
+    // end to end). The contact POSE law lives in the slice-10 pose block
+    // (MUT: slidepose).
+    {
+        const slideLatch = (pad) => {
+            const s = S142.makeGame(5, 'run'); s.phase = 'play'
+            s.x = -12; s.z = -2; s.y = parkHeight(-12, -2); s.heading = 0; s.speed = 6; s.vy = 0
+            S142.step(s, { a: true }, dt)
+            let t = 0
+            while (!s.grind && t++ < 160) S142.step(s, pad, dt)
+            if (!s.grind) return null
+            const rec = { name: s.grind.name, latchAt: t, vt: Math.round(s.grind.vt * 1e4) / 1e4, travel: s.grind.travel, side: s.grind.side }
+            rec.wire = JSON.stringify(S142.stateOf(s))
+            for (let i = 0; i < 150; i++) S142.step(s, {}, dt)
+            rec.pays = s.events.filter((e) => e === `trick:${rec.name}:${TRICK_PTS[rec.name]}`).length
+            rec.exited = !s.grind
+            return rec
+        }
+        const bare8801 = slideLatch({}), L8801 = slideLatch({ left: true }), R8801 = slideLatch({ right: true }), U8801 = slideLatch({ up: true })
+        ok('#8801 the bite names the slide — bare Boardslide, LEFT Tailslide, RIGHT Noseslide, UP Bluntslide: one ollie onto the plaza rail from the same seat, the four names differ and NOTHING else does — all four drives latch byte-identical (tick 23, vt 4.7711, travel +1, side −1), the name is economy only and the physics never read it',
+            !!bare8801 && !!L8801 && !!R8801 && !!U8801
+            && bare8801.name === 'Boardslide' && L8801.name === 'Tailslide' && R8801.name === 'Noseslide' && U8801.name === 'Bluntslide'
+            && [bare8801, L8801, R8801, U8801].every((r) => r.latchAt === 23 && r.vt === 4.7711 && r.travel === 1 && r.side === -1))
+        ok('#8801 the family pays the ladder once, at the bite — Tailslide 110, Noseslide 120, Bluntslide 130: above the bare Boardslide (100), below the Big Air (150), the genre\'s reach difficulty priced the way slice 41 priced the grabs; each drive\'s trick event fires exactly its table value EXACTLY ONCE across latch + a 150-tick ride-out and clean exit — the bite is the pay, the exit never re-pays',
+            TRICK_PTS.Tailslide === 110 && TRICK_PTS.Noseslide === 120 && TRICK_PTS.Bluntslide === 130
+            && TRICK_PTS.Tailslide > TRICK_PTS.Boardslide && TRICK_PTS.Bluntslide < TRICK_PTS['Big Air']
+            && [bare8801, L8801, R8801, U8801].every((r) => r && r.pays === 1 && r.exited))
+        ok('#8801 the wire cannot hear the family — stateOf\'s JSON during any of the four grinds carries NONE of the five latch words (grinding stays a boolean; the rail\'s own grab word stays Feeble/Crooked): the frozen streams\' sample hashes are name-blind, so the family moves no mark — the replay legs re-prove it end to end',
+            [bare8801, L8801, R8801, U8801].every((r) => r && !['50-50', 'Boardslide', 'Tailslide', 'Noseslide', 'Bluntslide'].some((w) => r.wire.includes(w))))
+        // the 50-50 band keeps precedence: an along-axis drop is parallel by
+        // construction (ang ≈ 0 < 18), so even a held direction says 50-50.
+        const along8801 = (pad) => {
+            const R = RAILS.find((r) => r.id === 'plaza')
+            const s = S142.makeGame(7, 'run'); s.phase = 'play'
+            const L = Math.hypot(R.bx - R.ax, R.bz - R.az)
+            const rx = (R.bx - R.ax) / L, rz = (R.bz - R.az) / L
+            const p = railAt(R, 0.5)
+            s.x = p.x; s.z = p.z; s.y = p.y + 0.519; s.heading = Math.atan2(rz, rx)
+            s.speed = 8; s.vy = -0.5; s.air = true; s.grindCd = 0
+            let t = 0
+            while (!s.grind && s.air && t++ < 480) S142.step(s, pad, dt)
+            return s.grind && s.grind.name
+        }
+        ok('#8801 the parallel band keeps precedence — the ang < 18 \'50-50\' is not a direction fork: an along-axis drop onto the plaza rail with left HELD still says 50-50 (the band is checked before the slide fork; the frozen word never moved)',
+            along8801({}) === '50-50' && along8801({ left: true }) === '50-50')
     }
 
     // L5 — stale ≡ bare ON each steel's own line: the refund closes to zero at
@@ -20859,8 +20949,8 @@ const WORDS62 = {
         && (plannerRaw152.match(/bot\.barP >= 36 && bot\.barP < 90/g) || []).length === 1
         && !/barP/.test(simRaw152))
 
-    ok('#8096 the detour rides the bar and lands it — on seeds 1, 7 AND 42, byte-identical: the return chord\'s pop — fired WHERE THE CHORD CROSSES THE BAR\'S OWN LINE (#8520 re-ground: the 6.5 cruise floor\'s faster approach made the old pop-from-south bite at 17.75/vt 3.22, whose hop crawl landed 20.38 and whose grace walk rolled PAST the bowl rim\'s drop-away at 21.53 — the press fired in mid-air and the board fell into the bowl; #8648 A re-ground again: the hunt\'s faster cash shifts the tour\'s phase, the pop still fires ON the line and the bite lands a tick earlier at 17.72) — bites the bar as a Boardslide at x 17.65-17.75 riding EAST (travel +1, the measured 2.695 m/s crawl — the deep-angle return bite\'s |along| × the bar\'s coping, above the 2.2 floor; the bite pays +3: the sweep\'s completed Spin, the Boardslide commit, and the bar\'s EXTRA), ONE grind and ONE exit per ride (the hop is the latch tick\'s own choice — the bite lands east of the 16.65 threshold; exit x ≤ 18.5, never the tip: the end pop lands inside the bowl\'s reach where the cruise floor cannot turn the ≈90° before the drop-away), the hop lands flat at x 19.5-20.5 (z 5.5 ±0.3, ground ≤ 0.05 — measured 19.83), the grace is walked out and the ollie flip — 65 ticks later, the 13-tick walk ending 0.29 m WEST of the drop-away — puts the board on the south floor: z ≥ 6.5, x 18.5-21.5, ground ≤ 0.1, speed ≥ 3.5, heading west within 28° of 180° — and the tour\'s own legs above stay clean from there (measured: exit x 17.76, hop landing (19.83, 5.50), flip press (21.24, 5.50) grounded on flat 0.00, flip landing (18.97, 7.55) hdg 183.6°, dt 65)',
-        R152.every((r) => r.bar.latch > 0 && r.bar.name === 'Boardslide' && r.bar.vt === 2.695424123132949 && r.bar.travel === 1
+    ok('#8096 the detour rides the bar and lands it — on seeds 1, 7 AND 42, byte-identical: the return chord\'s pop — fired WHERE THE CHORD CROSSES THE BAR\'S OWN LINE (#8520 re-ground: the 6.5 cruise floor\'s faster approach made the old pop-from-south bite at 17.75/vt 3.22, whose hop crawl landed 20.38 and whose grace walk rolled PAST the bowl rim\'s drop-away at 21.53 — the press fired in mid-air and the board fell into the bowl; #8648 A re-ground again: the hunt\'s faster cash shifts the tour\'s phase, the pop still fires ON the line and the bite lands a tick earlier at 17.72) — bites the bar as a Tailslide at x 17.65-17.75 riding EAST (#8801 re-anchor: the direction at the bite names the slide — the return chord\'s pad rides LEFT at the bite, measured Tailslide on seeds 1/7/42, seed-invariant; the vt/travel/dCharge/x bytes never moved, the name is economy only) (travel +1, the measured 2.695 m/s crawl — the deep-angle return bite\'s |along| × the bar\'s coping, above the 2.2 floor; the bite pays +3: the sweep\'s completed Spin, the slide commit, and the bar\'s EXTRA), ONE grind and ONE exit per ride (the hop is the latch tick\'s own choice — the bite lands east of the 16.65 threshold; exit x ≤ 18.5, never the tip: the end pop lands inside the bowl\'s reach where the cruise floor cannot turn the ≈90° before the drop-away), the hop lands flat at x 19.5-20.5 (z 5.5 ±0.3, ground ≤ 0.05 — measured 19.83), the grace is walked out and the ollie flip — 65 ticks later, the 13-tick walk ending 0.29 m WEST of the drop-away — puts the board on the south floor: z ≥ 6.5, x 18.5-21.5, ground ≤ 0.1, speed ≥ 3.5, heading west within 28° of 180° — and the tour\'s own legs above stay clean from there (measured: exit x 17.76, hop landing (19.83, 5.50), flip press (21.24, 5.50) grounded on flat 0.00, flip landing (18.97, 7.55) hdg 183.6°, dt 65)',
+        R152.every((r) => r.bar.latch > 0 && r.bar.name === 'Tailslide' && r.bar.vt === 2.695424123132949 && r.bar.travel === 1   // #8801: the bite's name moved Boardslide→Tailslide (the pad rides LEFT at the bite); every physics byte stands
             && r.bar.dCharge === 3 && r.bar.x >= 17.65 && r.bar.x <= 17.75
             && r.bar.episodes === 1 && r.bar.exits === 1 && r.bar.exitX <= 18.5
             && r.bar.exitZ >= 5.2 && r.bar.exitZ <= 5.8
