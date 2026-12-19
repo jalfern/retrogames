@@ -115,7 +115,10 @@ h1{font-size:42px;margin:6px 0}.props{margin:12px 0 14px}.type,dt{font-size:9px}
 <canvas id="space" aria-hidden="true"></canvas><canvas id="view" aria-label="Interactive planet. Drag to rotate, scroll or pinch to zoom." tabindex="0"></canvas>
 <div class="veil"></div>
 <header>
-<div class="brand"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="13.5"/><path d="M7 20C-7 33 9 33 23 24S45 4 30 10M11 10q9 1 14 8"/><circle cx="33" cy="6" r="2" fill="currentColor" stroke="none"/></svg>PLANET EXPLORER</div>
+<!-- #hud: this page's persistent readout is the brand, not a bottom caption —
+     the bottom band is the lifted footer, which planetcheck keeps clear of the
+     tag. The id lets credits.js/#1078 measure it like every other demo. -->
+<div class="brand" id="hud"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="13.5"/><path d="M7 20C-7 33 9 33 23 24S45 4 30 10M11 10q9 1 14 8"/><circle cx="33" cy="6" r="2" fill="currentColor" stroke="none"/></svg>PLANET EXPLORER</div>
 <div class="actions"><button class="round" id="guide" aria-label="Flight guide" title="Flight guide" data-i="help"></button><button class="round" id="full" aria-label="Full screen" title="Full screen" data-i="expand"></button><button class="glass" id="share" data-i="share" aria-label="Copy link" title="Copy link to world">Share</button></div>
 </header>
 <main>
