@@ -687,56 +687,98 @@ const DonkeyKongGame = () => {
             const scene = captureScene(gs.captureTimer)
             const gx = scene ? scene.px : px
             const gy = scene ? scene.py : py
-            // #5649 art pass — she was a flat pink triangle with pink hair:
-            // outlined silhouette, two-tone dress with a lit hem, dark hair
-            // framing the face, skin arms — one raised while she calls HELP.
+            // #5649 art pass — she was a flat pink triangle with pink hair.
+            // #8984 pass — the triangle still read as a traffic cone at play
+            // scale: the dark hair vanished into the void so the head floated,
+            // the dress had no body, and the 1px calling arm disappeared.
+            // Rebuilt as a person in the same idiom: hair with a lit rim so the
+            // head separates from the black, bodice → pinched waist → flared
+            // skirt with a bright hem, and a two-frame wave on a 2px raised arm
+            // (ART.md bar 2). Visual only — footprint, capture scene and sim
+            // untouched.
             const calling = gs.tickN % 60 < 40 && gs.collapse === 0 && !scene
+            const wave = Math.floor(gs.tickN / 12) % 2
             const DRESS = '#ff88aa'
             const DRESS_D = '#c85078'
             const DRESS_L = '#ffb8cc'
             const HAIR = '#3a1c08'
+            const HAIR_L = '#7a4418' // lit rim: the head must not melt into the void
             const SKIN = '#e8a060'
-            // Outlined silhouette: dress grown 1px + head/hair halo.
-            ctx.fillStyle = '#401020'
+            const SKIN_D = '#b06830'
+            const OUT = '#401020'
+            // Outlined silhouette grown 1px behind the body: head/hair halo,
+            // then the dress flare.
+            ctx.fillStyle = OUT
+            ctx.fillRect(gx, gy - 4, 8, 10)
+            // Raised-arm sleeve: the halo grows 1px around the whole wave
+            // column and is laid down with the silhouette, so the arm reads as
+            // sheathed in the outline instead of a frame floating beside her
+            // head (#8984 zoom pass).
+            if (calling) ctx.fillRect(gx + 6, gy - 4, 4, 10)
             ctx.beginPath()
-            ctx.moveTo(gx - 1, gy + 17)
-            ctx.lineTo(gx + 4, gy + 5)
-            ctx.lineTo(gx + 9, gy + 17)
+            ctx.moveTo(gx + 1, gy + 4)
+            ctx.lineTo(gx - 2, gy + 18)
+            ctx.lineTo(gx + 10, gy + 18)
+            ctx.lineTo(gx + 7, gy + 4)
+            ctx.closePath()
             ctx.fill()
-            ctx.fillRect(gx + 1, gy - 3, 6, 9)
-            // Dress: base, shaded half, bright hem.
+            // Hair: dark cap with a lit top rim, locks down both sides.
+            ctx.fillStyle = HAIR
+            ctx.fillRect(gx + 1, gy - 3, 6, 3)
+            ctx.fillRect(gx, gy, 1, 6)
+            ctx.fillRect(gx + 7, gy, 1, 6)
+            ctx.fillStyle = HAIR_L
+            ctx.fillRect(gx + 1, gy - 3, 6, 1)
+            // Face: eyes, mouth, jaw shade at the corners only (a full shade
+            // row read as a beard at 4x).
+            ctx.fillStyle = SKIN
+            ctx.fillRect(gx + 1, gy, 6, 4)
+            ctx.fillStyle = SKIN_D
+            ctx.fillRect(gx + 1, gy + 3, 1, 1)
+            ctx.fillRect(gx + 6, gy + 3, 1, 1)
+            ctx.fillStyle = OUT
+            ctx.fillRect(gx + 2, gy + 1, 1, 1)
+            ctx.fillRect(gx + 5, gy + 1, 1, 1)
+            ctx.fillRect(gx + 3, gy + 3, 2, 1)
+            // Bodice: shoulders, shaded right half, then the pinched waist.
+            ctx.fillStyle = DRESS
+            ctx.fillRect(gx + 1, gy + 4, 6, 3)
+            ctx.fillStyle = DRESS_D
+            ctx.fillRect(gx + 5, gy + 4, 2, 3)
+            ctx.fillStyle = DRESS
+            ctx.fillRect(gx + 2, gy + 7, 4, 2)
+            // Skirt: flared to the hem, shaded right half, bright hem line.
             ctx.fillStyle = DRESS
             ctx.beginPath()
-            ctx.moveTo(gx, gy + 16)
-            ctx.lineTo(gx + 4, gy + 6)
-            ctx.lineTo(gx + 8, gy + 16)
+            ctx.moveTo(gx + 2, gy + 9)
+            ctx.lineTo(gx - 1, gy + 17)
+            ctx.lineTo(gx + 9, gy + 17)
+            ctx.lineTo(gx + 6, gy + 9)
+            ctx.closePath()
             ctx.fill()
             ctx.fillStyle = DRESS_D
             ctx.beginPath()
-            ctx.moveTo(gx + 4, gy + 6)
-            ctx.lineTo(gx + 8, gy + 16)
-            ctx.lineTo(gx + 4, gy + 16)
+            ctx.moveTo(gx + 4, gy + 9)
+            ctx.lineTo(gx + 4, gy + 17)
+            ctx.lineTo(gx + 9, gy + 17)
+            ctx.lineTo(gx + 6, gy + 9)
+            ctx.closePath()
             ctx.fill()
             ctx.fillStyle = DRESS_L
-            ctx.fillRect(gx, gy + 15, 8, 1)
-            // Arms at her sides.
+            ctx.fillRect(gx - 1, gy + 16, 10, 1)
+            // Arms: left at her side; right raised in a two-frame wave while
+            // she calls — its own halo so the skin never eats the outline.
             ctx.fillStyle = SKIN
-            ctx.fillRect(gx + 1, gy + 8, 1, 4)
-            ctx.fillRect(gx + 6, gy + 8, 1, 4)
-            // Hair: dark cap + locks framing the face.
-            ctx.fillStyle = HAIR
-            ctx.fillRect(gx + 1, gy - 2, 6, 3)
-            ctx.fillRect(gx + 1, gy + 1, 1, 5)
-            ctx.fillRect(gx + 6, gy + 1, 1, 5)
-            // Face + eye.
-            ctx.fillStyle = SKIN
-            ctx.fillRect(gx + 2, gy, 4, 5)
-            ctx.fillStyle = '#401020'
-            ctx.fillRect(gx + 4, gy + 2, 1, 1)
-            // One arm raised while she calls for help.
+            ctx.fillRect(gx, gy + 5, 1, 4)
             if (calling) {
+                // Rooted at the shoulder (bodice row gy+4); the wave is the
+                // hand pumping between two heights, not a floating slab.
                 ctx.fillStyle = SKIN
-                ctx.fillRect(gx + 6, gy + 3, 1, 5)
+                if (wave) ctx.fillRect(gx + 7, gy - 3, 2, 8) // hand high
+                else ctx.fillRect(gx + 7, gy - 1, 2, 6) // hand pumps down mid-wave
+            } else {
+                ctx.fillStyle = SKIN
+                ctx.fillRect(gx + 7, gy + 5, 1, 4)
             }
             // HELP text — she stops calling once the tower itself is answering
             // (#3786: or once the counter has paid — the arm being out is the
