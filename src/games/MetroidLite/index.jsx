@@ -32,6 +32,37 @@ const SIM_MS = 1000 / 60
 const RIGHT_WALL = MW * TS - VIEW_W
 const BOTTOM = MH * TS - VIEW_H
 const speck = (x, y) => ((x * 7349 + y * 8453 + x * y * 31) % 11) / 11
+// Distant ridges (#8938 art pass): the old 24 hard triangles (60–164 px, screen-
+// bottom anchored) poked into every room's airspace and read as foreground
+// pyramids inside the cave — the critique's #1 gap. Now a continuous stepped-mesa
+// ridgeline pinned to the bottom 30 px: the cave occludes it honestly (it is
+// distance), it shows through the shaft column and the hall's open column, and
+// its crests (y ≥ 242) stay clear of the metroidplay star-scan band (stars end
+// at y ≤ 233 — starWorld caps at VIEW_H − 40, the scan box adds ±2). Two depths:
+// a far range at factor 0.12 and the near range at the old 0.28. 2 px steps keep
+// the tile plane's hard-edge language (#6857); deterministic speck hashes only.
+const RIDGE_COLS = 1000 // 2 px columns over the 2000 px star period — wraps seamlessly
+function ridgeProfile(seed, maxH) {
+    const prof = new Uint8Array(RIDGE_COLS)
+    let i = 0
+    let h = 4 + 2 * ((speck(seed, 1) * (maxH / 2 - 2)) | 0)
+    let guard = 0
+    while (i < RIDGE_COLS && guard++ < 400) {
+        const w = 8 + ((speck(seed, i + 2) * 17) | 0)          // plateau 16–48 px wide
+        const nh = 4 + 2 * ((speck(seed, i + 7) * (maxH / 2 - 2)) | 0)
+        const ramp = Math.min(4, w)                             // 2–8 px stepped ramps between plateaus
+        for (let k = 0; k < ramp && i + k < RIDGE_COLS; k++)
+            prof[i + k] = h + 2 * Math.round((nh - h) * (k + 1) / ramp / 2)
+        for (let k = ramp; k < w && i + k < RIDGE_COLS; k++) prof[i + k] = nh
+        i += w
+        h = nh
+    }
+    return prof
+}
+const RIDGES = [
+    { f: 0.12, body: '#0a1120', crest: '#16223c', prof: ridgeProfile(7, 20) },
+    { f: 0.28, body: '#0d1526', crest: '#1a2947', prof: ridgeProfile(23, 30) },
+]
 // Rock material (#5294): four pre-rendered 16×16 variants — base plus dithered
 // strata lines (Bayer 4×4, NES-era two-colour dither) plus grain clusters. Built
 // once, lazily, from a fixed-seed LCG (no Math.random: the cave stays
@@ -381,32 +412,22 @@ const MetroidGame = () => {
                 }
             }
             ctx.globalAlpha = 1
-            // distant ridges behind the stars (also parallaxed, mid factor)
-            // #7581: two-tone — the ridge body sinks a step deeper than the old
-            // flat #101a2e and the top rows catch a cooler sky tone, so the
-            // silhouettes read as distance (atmospheric perspective) instead
-            // of more navy shapes on the navy field
-            ctx.fillStyle = '#0d1526'
-            for (let i = 0; i < 24; i++) {
-                const bx = ((i * 337) % 2000) - (c.x * 0.28) % 2000
-                const px = ((bx % 2000) + 2000) % 2000
-                if (px >= VIEW_W + 120 || px <= -120) continue
-                const hgt = 60 + (i % 5) * 26
-                // #6857: stair-step the silhouette in 2px rows — the same
-                // triangle spoken in the tile plane's hard-edge language
-                ctx.fillRect(px - 1, VIEW_H - hgt, 2, 2)
-                for (let dy = 2; dy < hgt; dy += 2) {
-                    const w = Math.round(90 * dy / hgt / 2) * 2
-                    ctx.fillRect(px - w, VIEW_H - hgt + dy, w * 2, 2)
+            // distant ridges behind the stars (also parallaxed) — #8938: stepped
+            // mesas pinned to the bottom 30 px, far range first so the near one
+            // overlaps. Screen-column walk, 2 px steps, wrapped over the star
+            // period so the range scrolls seamlessly at its own factor.
+            for (const R of RIDGES) {
+                for (let sx = 0; sx < VIEW_W; sx += 2) {
+                    const col = ((Math.floor((sx + c.x * R.f) / 2) % RIDGE_COLS) + RIDGE_COLS) % RIDGE_COLS
+                    const hgt = R.prof[col]
+                    if (!hgt) continue
+                    ctx.fillStyle = R.body
+                    ctx.fillRect(sx, VIEW_H - hgt, 2, hgt)
+                    // sky-lit crest: the top 2 px of every column in the cooler
+                    // distance tone (atmospheric perspective, #7581)
+                    ctx.fillStyle = R.crest
+                    ctx.fillRect(sx, VIEW_H - hgt, 2, 2)
                 }
-                // sky-lit crest: the top 6px in the cooler distance tone
-                ctx.fillStyle = '#1a2947'
-                ctx.fillRect(px - 1, VIEW_H - hgt, 2, 2)
-                for (let dy = 2; dy < 6; dy += 2) {
-                    const w = Math.round(90 * dy / hgt / 2) * 2
-                    ctx.fillRect(px - w, VIEW_H - hgt + dy, w * 2, 2)
-                }
-                ctx.fillStyle = '#0d1526'
             }
             // Impact shake (#6622): translate the WORLD plane only — sky, haze,
             // stars and ridges stay pinned, because metroidplay predicts their
