@@ -234,8 +234,8 @@ if (MUTATE_ZIG && !SKIP_BROWSER) {
 // carries the demo race's HUD again (POS / speed / LAP / minimap over the
 // menu), exactly the pre-#8047 hole. The law pin AND the browser clean-race
 // gates MUST report a FAIL under this run.
-const AHLINE = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; return }"
-const AHUTIL = "if (false && st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; return }"
+const AHLINE = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; return }"
+const AHUTIL = "if (false && st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; return }"
 let attracthudmutat = false
 if (args.includes('--mutate-attracthud')) {
     const asrc = readFileSync(SHARD, 'utf8')
@@ -1635,6 +1635,17 @@ console.log('the off-road stall lesson (#8751, Node half):')
     ok(jsx.includes('const Z = hudRects.zig'), 'the drawn lesson reads the contract rect (hudRects.zig — one geometry, #7910 law)')
     ok(jsx.includes('zigLesson: () =>'), 'the harness reads the lesson via __cometHDTest.zigLesson()')
 }
+{
+    // scout 2026-12-18: the GO! leak. The final crossing RE-ARMS lapStart
+    // (sim.js crossing law), so the 40-tick race-start window opens over the
+    // cupbreak/cupfinal/end panels and the callout smeared the standings.
+    // The callout is the race screen's own; goOff latches any off-race frame
+    // that wanted it — the cup check reads it for a non-vacuous proof.
+    const jsx = readFileSync(SHARD, 'utf8')
+    ok(jsx.includes("goDrawn = goWanted && st.screen === 'race'"), 'the GO! callout belongs to the race screen (scout 2026-12-18 leak)')
+    ok(jsx.includes("if (goWanted && !goDrawn && st.screen !== 'attract') goOff = true"), 'an off-race want latches — the window-opened proof cannot pass vacuously')
+    ok(jsx.includes('go: () => ({ drawn: goDrawn, off: goOff })'), 'HD publishes the GO! contract (probe)')
+}
 
 // #8047: the attract-clean HUD law — the GP twin hides the HUD on attract
 // (`if (st.screen !== 'attract') drawHud()`); HD called drawHud unconditionally,
@@ -1646,7 +1657,7 @@ console.log('the off-road stall lesson (#8751, Node half):')
 console.log('attract-clean HUD (#8047 — the title rides a clean demo race):')
 {
     const jsx = readFileSync(SHARD, 'utf8')
-    const AH = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; return }"
+    const AH = "if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; return }"
     ok(jsx.includes(AH), 'drawHud is gated on attract — no instrument panel rides the demo (the twin\'s own law)')
     const iLayout = jsx.indexOf('hudRects = layoutOf(u, W, H, TOP)')
     const iWipe = jsx.indexOf('hctx.clearRect(0, 0, W, H)')
@@ -1680,7 +1691,7 @@ console.log('course-name HUD law (#8059 — the race names its course):')
         'the row carries the dark halo (#7914 readability law — legible over whatever sand the camera swings past)')
     ok((jsx.match(/TOP \+ 48 \* u/g) || []).length === 3 && !jsx.includes('TOP + 41 * u'),
         'the BEST row clears the course row (all three fills at 48u, no 41u remnant; the zig band stays 50u)')
-    const iAttractGate = jsx.indexOf("if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; return }")
+    const iAttractGate = jsx.indexOf("if (st.screen === 'attract') { zigDrawn = false; stuckDrawn = false; goDrawn = false; return }")
     ok(iAttractGate > 0 && iAttractGate < iCourse,
         "the row sits behind the #8047 attract gate — the menu never sees the race's course name")
 }
