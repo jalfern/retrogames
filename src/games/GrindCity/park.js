@@ -1080,9 +1080,11 @@ export const YARDS_RAILS = [
     // West end re-cut 324 → 321 (#8932, Jon: "Roll onto the worn rail, not a
     // wall-plant. Preserve the roll-on intent.") — the rail head reaches west
     // under the run-out's press window so the roll-on's descending pass latches
-    // instead of tipping out past the old 324 head. Hand-check: press
-    // (321.3, -25.3) θ 0.25 → latch t 0.88, lateral 0.55/0.6 — THIN; the
-    // five-seed verify + the grindcheck row ride the next increment.
+    // instead of tipping out past the old 324 head. Verified five seeds
+    // (7/13/29/44/61, byte-identical): the foot press (320.83, -25.51) heading
+    // 0.23 at v 13.2 → catch x 332.7 at t 0.90 — lateral ~0.2 of the 0.6
+    // window, converged from the thin 0.55 hand-check — then the tip pop and
+    // the run-out; the grindcheck #8858 row rides the line end to end.
     { id: 'yard-track', ax: 321, ay: 0.35, az: -23, bx: 334, by: 0.35, bz: -23, kind: 'rail' },
 ]
 

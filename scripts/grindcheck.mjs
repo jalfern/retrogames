@@ -5632,6 +5632,97 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             `pressed=${stream.pressed} deck-line=${stream.latched} secs=${stream.successSecs} runOut=${stream.runOut}`)
     }
 
+    // #8858 — THE YARDS STREAM: the card's line rides the yards' own steel end
+    // to end — the maze climb onto the gantry's platform, the beam press at the
+    // crossbeam's south end, the ride north over the whole yard, the pop onto
+    // the leg, the dump pour, and the run-out's ROLL-ON (#8932, Jon: "Roll onto
+    // the worn rail, not a wall-plant. Preserve the roll-on intent."): the press
+    // lands grounded and steer-neutral in the foot's zero-grade band south of
+    // the line at heading ~13°, and the ollie's flight carries the rider north
+    // onto the worn rail — the flight's drift IS the mount (latch at x 332.7,
+    // t 0.90 — the 0.35 mount's own read), the ride east to the tip pop and the
+    // run-out onto the ballast. No tumble at any tick, inside the stage's own
+    // 30 s clock (21.37 s measured, five seeds identical — the sim is
+    // deterministic on this line). THIS LINE MEASURES ON THE 10.9 RULE (the
+    // dump's feed rides the hotter pedal cap; the other stream rows use
+    // CRUISE_MIN+0.4 — the handoff pins the difference so a re-measure never
+    // silently swaps the rule). Prove-red: splice the yard-track out of
+    // YARDS_RAILS and the run never latches — successSecs stays null and this
+    // row goes red on the steel's absence (the beam leg still rides: the
+    // row's red is the run-out's steel, and the run-out's steel is the point).
+    {
+        const streamRun8858 = (v0) => {
+            const s = makeGame(7, 'run', 13)
+            s.phase = 'play'
+            s.speed = v0
+            const wps = [
+                { x: 292.5, z: -31 }, { x: 296.8, z: -25 }, { x: 297, z: -14 }, { x: 296.6, z: -2 },
+                { x: 297.4, z: 8 }, { x: 297.2, z: 17 }, { x: 299.5, z: 20.8 }, { x: 303, z: 22.5 },
+                { x: 307, z: 24 }, { x: 311.5, z: 23.5 }, { x: 312.8, z: 21.6 }, { x: 312.5, z: 20.3 },
+                { x: 318.5, z: -24 }, { x: 334, z: -23 },
+            ]
+            const POST = 12
+            let wi = 0, t = 0, lastPress = -9999, lastBeam = -9999, beamRode = false
+            let latched = false, successSecs = null, pressed = false
+            let popped = false, runOut = null
+            while (t++ < 60 * 30 && !s.done) {
+                const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+                if (s.phase === 'tumble') return { tumbled: true, pressed, latched, successSecs, popped, runOut, beamRode }
+                if (s.phase !== 'play') break
+                const st = stateOf(s)
+                if (st.grinding) {
+                    const rail = RAILS[s.grind.ri]
+                    if (rail.id === 'gantry-beam') beamRode = true
+                    if (rail.id === 'yard-track') {
+                        latched = true
+                        if (successSecs === null && s.x >= 331) successSecs = +(t / 60).toFixed(2)
+                    }
+                    if (st.grindBal > 0.12) pad.left = true
+                    if (st.grindBal < -0.12) pad.right = true
+                } else {
+                    if (beamRode && wi < POST) wi = POST
+                    const wp = wps[Math.min(wi, wps.length - 1)]
+                    const dx = wp.x - s.x, dz = wp.z - s.z
+                    if (Math.hypot(dx, dz) < 3.4 && wi < wps.length - 1) wi++
+                    const want = Math.atan2(dz, dx)
+                    let err = want - s.heading
+                    while (err > Math.PI) err -= 2 * Math.PI
+                    while (err < -Math.PI) err += 2 * Math.PI
+                    if (err > 0.05) pad.right = true
+                    if (err < -0.05) pad.left = true
+                    if (s.speed < 10.9) pad.b = true   // the 10.9 rule — pinned in the row text
+                    // the beam press: the card's line climbs the gantry and asks
+                    // the crossbeam at its south end — grounded, heading north,
+                    // steer-neutral
+                    let e2 = s.heading + Math.PI / 2
+                    while (e2 > Math.PI) e2 -= 2 * Math.PI
+                    while (e2 < -Math.PI) e2 += 2 * Math.PI
+                    if (!beamRode && !s.air && s.y > 5 && s.x > 311.4 && s.x < 313.4
+                        && s.z > 19.8 && s.z < 21.0 && s.speed >= 5.5 && Math.abs(e2) < 0.3
+                        && !pad.left && !pad.right && t - lastBeam > 20 * 60) { pad.a = true; lastBeam = t }
+                    // the roll-on press: grounded in the run-out foot's
+                    // zero-grade band, south of the line, steer-neutral — the
+                    // flight's north drift IS the mount. Re-armed every 0.5 s
+                    // (the gate-line precedent); the first bite wins.
+                    if (!latched && !s.air && s.x > 320.8 && s.x < 324 && s.z > -27 && s.z < -24
+                        && s.speed >= 5 && !pad.left && !pad.right && t - lastPress > 30) {
+                        pad.a = true; lastPress = t; pressed = true
+                    }
+                }
+                if (latched && !s.grind && s.air && !popped) popped = true
+                if (popped && runOut === null && !s.air && s.phase === 'play') { runOut = +(t / 60).toFixed(2); break }
+                step(s, pad, dt)
+            }
+            return { tumbled: false, pressed, latched, successSecs, popped, runOut, beamRode }
+        }
+        const stream = streamRun8858(CRUISE_MIN)
+        ok('#8858 the yards STREAM — one continuous line on the yards\' own steel: the card rides its architecture start to finish — the maze climb onto the gantry\'s platform, the beam press at the crossbeam\'s south end, the ride north over the whole yard, the pop onto the leg, the dump pour, and the run-out\'s roll-on (the press grounded + steer-neutral in the foot\'s zero-grade band at heading ~13°, v 13.2 — the ollie\'s flight carries the rider north onto the worn rail: latch at x 332.7, t 0.90, the 0.35 mount\'s own read; Jon\'s #8932 answer stands — roll onto the worn rail, never the wall-plant), the ride east to the tip pop and the run-out onto the ballast — no tumble at any tick, inside the stage\'s own 30 s clock (21.37 s measured, five seeds identical); THIS LINE MEASURES ON THE 10.9 RULE (the dump\'s feed rides the hotter pedal cap; the stream rows use CRUISE_MIN+0.4); splice the yard-track out of YARDS_RAILS and the run never latches — the row is red on the steel\'s absence (the beam leg still rides)',
+            !stream.tumbled && stream.beamRode && stream.pressed && stream.latched &&
+            stream.successSecs !== null && stream.successSecs < 30 &&
+            stream.popped && stream.runOut !== null,
+            `beam=${stream.beamRode} pressed=${stream.pressed} yard-track=${stream.latched} secs=${stream.successSecs} runOut=${stream.runOut}`)
+    }
+
     // #8842 — THE TRANSFER: the grind steps rail-to-rail without dropping the
     // combo (wave 2's first verb, the goal's item 2). The law is the ↓ press at
     // the bite — the auto-latch's own verb, one button and no new controller: a
@@ -23108,14 +23199,14 @@ const WORDS62 = {
             return holds === 0 && span && rN > r0
         })())
 
-    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the plaza\'s `deckedge` ring count is pinned (281 rings × 5 arc points — deckedge is no longer the city\'s longest: #8761\'s esplanade rides 36 m at 361 and #8858\'s gantry beam 44 m at 441 — the city\'s longest, pinned beside it — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 3770 (THE LONG LINE\'s `rim` added its 28 named rings — 1425 → 1453 — the plaza\'s `bar` its 61 — 1453 → 1514 — #8761 wired two more districts\' steel: the quarry\'s three 463 and the commons\' two 422 — 1514 → 2399 — #8793 composed the East\'s six, whose 646 take 2399 → 3045 — #8820 wired the terminal\'s furniture steel: the mezzanine run\'s 141 and the gate line\'s 121 — 3045 → 3307 — and #8871 wired the lot\'s own steel: the deck-edge line\'s 161, the ramp handrail\'s 141 and the foundation beam\'s 161 — 3307 → 3770 — and #8858 wired the yards\' own steel: the gantry beam\'s 441 (the city\'s longest line now — 44 m across the yard) and the worn yard-track\'s 101 — 3770 → 4312, re-measured from the law module; the plaza\'s 1514 ride byte-identical under the append-only composition, and the blit\'s cost is law, not luck: any future rail re-measures this pin)',
+    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the plaza\'s `deckedge` ring count is pinned (281 rings × 5 arc points — deckedge is no longer the city\'s longest: #8761\'s esplanade rides 36 m at 361 and #8858\'s gantry beam 44 m at 441 — the city\'s longest, pinned beside it — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 3770 (THE LONG LINE\'s `rim` added its 28 named rings — 1425 → 1453 — the plaza\'s `bar` its 61 — 1453 → 1514 — #8761 wired two more districts\' steel: the quarry\'s three 463 and the commons\' two 422 — 1514 → 2399 — #8793 composed the East\'s six, whose 646 take 2399 → 3045 — #8820 wired the terminal\'s furniture steel: the mezzanine run\'s 141 and the gate line\'s 121 — 3045 → 3307 — and #8871 wired the lot\'s own steel: the deck-edge line\'s 161, the ramp handrail\'s 141 and the foundation beam\'s 161 — 3307 → 3770 — and #8858 wired the yards\' own steel: the gantry beam\'s 441 (the city\'s longest line now — 44 m across the yard) and the worn yard-track\'s 101 — 3770 → 4312; #8932\'s west-end re-cut (the head reaches west to 321 for the roll-on approach, 10 m → 13 m) took the yard-track to 131 rings — 4312 → 4342, both re-measured from the law module; the plaza\'s 1514 ride byte-identical under the append-only composition, and the blit\'s cost is law, not luck: any future rail re-measures this pin)',
         P174.POLISH_SEG === 0.1
         && RAILS.every((r) => P174.polishRings(r) === Math.max(2, Math.ceil(Math.hypot(r.bx - r.ax, r.bz - r.az) / 0.1) + 1))
         && P174.polishRings(DECK) === 281
         && P174.polishRings(RAILS.find((r) => r.id === 'esplanade')) === 361
         && P174.polishRings(RAILS.find((r) => r.id === 'gantry-beam')) === 441
-        && P174.polishRings(RAILS.find((r) => r.id === 'yard-track')) === 101
-        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 4312)
+        && P174.polishRings(RAILS.find((r) => r.id === 'yard-track')) === 131
+        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 4342)
 
     ok('#3941 slice 174 freeze-dot law — one stall\'s mark is a decimetre dot, not a quarter-metre band: a single stall on the 28 m deckedge paints exactly ONE ring, and that ring\'s cell width — the mark\'s width in metres — is ≤ 0.1 m (slice 173\'s own gap sharpened: the freeze remembers a point; segcoarse widens the dot back to a 0.25 m band — this law is what dies)',
         (() => {
