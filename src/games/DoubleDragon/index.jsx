@@ -169,6 +169,10 @@ export default function DoubleDragon() {
             // alive, and the drop-in chime when a human takes the second dragon
             jimmy_die: () => { audioController.playSweep(360, 70, 0.45, 'sawtooth', 0.16); shake = Math.max(shake, 5) },
             seat_down: () => audioController.playSweep(300, 140, 0.22, 'triangle', 0.10),
+            // #8994: the clock's own voice — a hard descending square, the
+            // cabinet's "move" turned into the life it costs. The die events
+            // it fires carry their own rumbles.
+            time_up: () => { audioController.playSweep(700, 100, 0.45, 'square', 0.13); shake = Math.max(shake, 5) },
             p2join: () => { audioController.playSweep(440, 880, 0.12, 'square', 0.05); audioController.playTone(1100, 0.1, 'square', 0.04, 0.1) },
             // #3007 item 4: the returning friend's chirp — the handback
             // descent run backwards (587→1175 + the top note), a fifth above

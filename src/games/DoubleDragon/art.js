@@ -2686,6 +2686,18 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     // through to '1-1' past stage 3)
     const st = stageTag(gs.stage)
     label(ctx, st.tag, 124, 19, st.color, 1)
+    // #8994: the cabinet's clock — the counter the manual's screen map
+    // carries, riding row two between the stage pill (ends x=141) and the
+    // chain tag (x>=305), clear of the READY blinks (y=14, x>=202). Under
+    // ten seconds the ink goes red and blinks off on the wave ticks' own
+    // beat — the read that says "move". Outside the play path the sim
+    // freezes the clock (its own law), so the cell simply holds its number
+    // under a banner.
+    const secs = Math.ceil(Math.max(0, gs.timeLeft ?? SIMCFG.timeLimit) / 60)
+    const tickOff = secs <= 10 && gs.tick % 30 >= 18
+    const tInk = secs <= 10 ? (tickOff ? '#8a7333' : '#ff5a52') : '#ffd98a'
+    label(ctx, 'TIME', 152, 19, tInk, 1)
+    label(ctx, String(secs).padStart(2, '0'), 179, 19, secs <= 10 ? (tickOff ? '#8a7333' : '#ff5a52') : '#fff', 1)
     // #7354 the boss tell: while a boss lives, a segmented bar counts his
     // points down on the HUD's third row (the score popup owns row two, the
     // left flank owns the life flash). The lieutenant's ten hit-points used to
