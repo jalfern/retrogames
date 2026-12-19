@@ -12,7 +12,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, autopilot, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal } from './sim.js'
-import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast } from './art.js'
+import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
@@ -95,6 +95,9 @@ export default function RType() {
             // #2922 the H pod says the opposite of scap: a falling slide plus
             // a dull latch — the arm stepping down, heard as a descent
             hcap: () => { audioController.playSweep(920, 240, 0.22, 'square', 0.1); audioController.playTone(180, 0.09, 'triangle', 0.09, 0.18) },
+            // #8957 the M pod speaks amber: a faster, higher stacked punch
+            // than dcap's — two dart clacks and the snap of the case opening
+            mcap: () => { audioController.playTone(700, 0.05, 'square', 0.11); audioController.playTone(1050, 0.05, 'square', 0.1, 0.06); audioController.playNoise(0.04, 0.05) },
             optdock: () => { audioController.playTone(440, 0.05, 'square', 0.09); audioController.playTone(660, 0.06, 'square', 0.09, 0.05); audioController.playNoise(0.02, 0.03) },
             woptdock: () => { audioController.playTone(392, 0.05, 'triangle', 0.07); audioController.playTone(588, 0.05, 'triangle', 0.07, 0.05) },
             optslost: () => audioController.playSweep(560, 130, 0.28, 'triangle', 0.09),
@@ -122,6 +125,10 @@ export default function RType() {
             hotspeed: () => { audioController.playSweep(140, 420, 0.5, 'sawtooth', 0.12); audioController.playTone(660, 0.12, 'square', 0.1); audioController.playTone(880, 0.12, 'square', 0.1, 0.14); audioController.playNoise(0.18, 0.09); audioController.playSweep(420, 116, 2.0, 'sawtooth', 0.06, null, 0.5); audioController.playTone(92, 2.0, 'triangle', 0.045, 0.55); shake = Math.max(shake, 4) },
             p1spasm: () => { audioController.playTone(70, 0.07, 'square', 0.07); audioController.playNoise(0.05, 0.04) },
             missile: () => { audioController.playTone(620, 0.06, 'square', 0.08); audioController.playTone(520, 0.06, 'square', 0.08, 0.09) },
+            // #8957 the pilot's pair looses quieter than the hunter's own —
+            // it rides EVERY main shot, so it is a zip under the stream, not
+            // over it
+            msl: () => { audioController.playNoise(0.04, 0.04); audioController.playSweep(500, 1000, 0.09, 'triangle', 0.045) },
             laser: () => audioController.playSweep(1400, 320, 0.18, 'sawtooth', 0.11),
             force: () => { const n = [523, 784, 1046, 1568]; n.forEach((f, i) => audioController.playTone(f, 0.08, 'triangle', 0.11, i * 0.06)) },
             podlaunch: () => audioController.playSweep(500, 1150, 0.14, 'square', 0.08),
@@ -411,6 +418,7 @@ export default function RType() {
                 if (q.kind === 'v' && q.charged) drawCharged(ctx, q, gs.camX) // #7372 the charged vulcan round
                 else if (q.kind === 'v') drawBullet(ctx, { x: q.x + 8, y: q.y }, gs.camX)
                 else if (q.kind === 'l') drawLance(ctx, q, gs.camX)
+                else if (q.kind === 'm') drawMsl(ctx, q, gs.camX) // #8957 the pilot's pair
                 else drawWave(ctx, q, gs.camX)
             }
             drawShip(ctx, gs.ship, gs.camX)
@@ -603,6 +611,8 @@ export default function RType() {
                     enemies: gs.enemies.length, bullets: gs.bullets.length,
                     bombs: gs.bombs, blasts: gs.blasts.length, // #8854 the purse and the live bursts
                     missiles: gs.missiles.length, shots: gs.shots.length,
+                    msls: gs.shots.filter((q) => q.kind === 'm').length, // #8957 the pair in flight
+                    mslArm: gs.ship.missiles ? 1 : 0, wingMslArm: gs.wing ? (gs.wing.missiles ? 1 : 0) : -1,
                     pod: gs.pod ? gs.pod.state : '-', podX: gs.pod ? Math.round(gs.pod.x) : 0,
                     podMount: gs.pod ? (gs.pod.mount === 'tail' ? 'tail' : 'nose') : '-', // #8117 the worn end
                     crawlers: gs.enemies.filter((e) => e.kind === 'crawler').length, // #8117 mobs from behind
@@ -689,6 +699,10 @@ export default function RType() {
                     if (opts.spawnOCap) gs.caps.push({ id: gs.nextId++, x: gs.ship.x + 6, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'options' })
                     // #2922 the H pod fixture (downgrade at the nose)
                     if (opts.spawnHCap) gs.caps.push({ id: gs.nextId++, x: gs.ship.x + 6, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'half' })
+                    // #8957 the M pod fixture + straight-arm fixtures (both hulls)
+                    if (opts.spawnMCap) gs.caps.push({ id: gs.nextId++, x: gs.ship.x + 6, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'missile' })
+                    if (opts.giveMissiles) gs.ship.missiles = true
+                    if (opts.giveWingMissiles && gs.wing) gs.wing.missiles = true
                     if (opts.giveOptions && !gs.ship.opts) gs.ship.opts = [-1, 1].map((side) => ({
                         id: gs.nextId++, side, px: gs.ship.x - (opts.pinOptions === false ? 90 : OPT.back),
                         py: gs.ship.y + side * OPT.gap, docked: opts.pinOptions !== false,
@@ -817,6 +831,7 @@ export default function RType() {
                     { label: 'GIVE SPEED UP', run: () => { window.__rTest.setup({ giveSpeed: (gs.ship.spd || 0) + 1 }); return `speed ${Math.min(2, (gs.ship.spd || 0))} — the stick answers quicker` } },
                     { label: 'SPAWN O POD', run: () => { window.__rTest.setup({ spawnOCap: true }); return 'the O capsule is at your nose — claim the shield-guns' } },
                     { label: 'SPAWN H POD', run: () => { window.__rTest.setup({ spawnHCap: true }); return `the H capsule is at your nose — arming ${gs.ship.weapon === 'vulcan' ? 'nothing left to halve' : 'a step down'}` } },
+                    { label: 'GIVE MISSILES', run: () => { if (gs.ship.missiles) return 'the pair is already aboard — every main shot looses it'; window.__rTest.setup({ giveMissiles: true }); return 'the M pod arms — press fire and watch the lane answer itself' } },
                     { label: 'GIVE OPTIONS', run: () => { if (gs.ship.opts) return gs.ship.opts.filter((o) => o.docked).length === 2 ? 'both orbs already on their mounts' : 'orbs already inbound'; window.__rTest.setup({ giveOptions: true }); return 'options pinned to the mounts — press fire for the mirrored wall' } },
                     { label: 'THROW OPTIONS', run: () => { if (!gs.ship.opts) return 'no orbs aboard — GIVE OPTIONS first'; if (!gs.ship.opts.some((o) => o.docked)) return 'the mounts are empty — a fresh O pod re-arms the pair'; window.__rTest.setup({ throwOptions: true }); return 'both orbs away — the throw bites once, then the shield is naked' } },
                     { label: 'TO PHASE-1', run: () => { window.__rTest.setup({ toPhase1: true }); return 'the dreadnought looms' } },

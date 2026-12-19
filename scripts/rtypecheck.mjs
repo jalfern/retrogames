@@ -4388,6 +4388,9 @@ if (MUTANT) {
     // #8854 re-recorded: the purse and the live ring joined stateHash as sim
     // truth, so every mark carries two more mixes. The autopilot never bombs —
     // the stream itself is untouched, the pins only moved with the hash.
+    // #8957 re-recorded again: the M pod's arm joined the hash too (a spare
+    // mix per hull); the pod rides past the pin window at scroll 940, so the
+    // autopilot's stream is still untouched — the marks moved with the hash.
     const gs = makeGame(1)
     const marks = {}
     while (gs.tick < 1500 && gs.mode === 'play') {
@@ -4396,8 +4399,8 @@ if (MUTANT) {
         if ([300, 600, 900, 1200, 1500].includes(gs.tick)) marks[gs.tick] = stateHash(gs)
     }
     r.check('#8493 the straight road is byte-identical — the fork leaks nothing into the pinned stream',
-        marks[300] === 3168025797 && marks[600] === 2832585885 && marks[900] === 1523672319 &&
-        marks[1200] === 3322102080 && marks[1500] === 2435097548,
+        marks[300] === 1083424707 && marks[600] === 4137312099 && marks[900] === 3899704677 &&
+        marks[1200] === 2636415886 && marks[1500] === 1172005250,
         JSON.stringify(marks))
 }
 
@@ -4785,6 +4788,134 @@ if (MUTANT) {
         'games.js pad.buttons / controls line')
 }
 
+// ------------------------------------------ #8957 the cabinet's fourth item ---
+{
+    // THE MISSILE UPGRADE: the scout's find, built. The arcade's fourth item —
+    // "firing the main shot also fires two homing missiles at the same time,
+    // including when charging" — was the one item of the original's four with
+    // no counterpart here. The M pod arms a pair per main shot; they hunt the
+    // nearest threat for the hunter's own 240-tick budget and then straighten;
+    // the arm is sim truth and strips with the hull (power armour law).
+    const pad = (o = {}) => ({ left: false, right: false, up: false, down: false, a: false, b: false, l: false, wear: false, bomb: false, ...o })
+    const mCap = (gs) => gs.caps.push({ id: gs.nextId++, x: gs.ship.x + 6, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'missile' })
+    const msls = (gs) => gs.shots.filter((q) => q.kind === 'm')
+
+    const gs = makeGame(1)
+    gs.enemies.length = 0; gs.bullets.length = 0; gs.missiles.length = 0
+    const s0 = gs.score
+    mCap(gs)
+    step(gs, pad())
+    r.check('#8957 the M pod arms the pair — the fourth item answers (mcap speaks)',
+        gs.ship.missiles === true && gs.score - s0 === 500 && gs.events.includes('mcap'),
+        `arm=${gs.ship.missiles} score+${gs.score - s0}`)
+    const s1 = gs.score
+    mCap(gs)
+    step(gs, pad())
+    r.check('#8957 a spare M pays points like every spare in the house',
+        gs.score - s1 === 1000 && gs.events.includes('capsule'), `score+${gs.score - s1}`)
+
+    step(gs, pad({ a: true }))
+    r.check('#8957 one press looses the pair — two homing rounds leave the hull (msl speaks)',
+        msls(gs).length === 2 && gs.events.includes('msl'), `msls=${msls(gs).length}`)
+    for (let i = 0; i < 40 && msls(gs).length < CFG.mslCap; i++) step(gs, pad({ a: true }))
+    r.check(`#8957 the cap holds — six in flight and the stream never floods`,
+        msls(gs).length === CFG.mslCap, `msls=${msls(gs).length} cap=${CFG.mslCap}`)
+
+    // the charged release rides too — the arcade's "including when charging"
+    // (laser arm: the hold looses nothing until the release, so the pair on
+    // the release is unambiguous)
+    const g2 = makeGame(2)
+    g2.enemies.length = 0; g2.bullets.length = 0; g2.missiles.length = 0
+    g2.ship.missiles = true
+    g2.ship.weapon = 'laser'
+    for (let i = 0; i < 20; i++) step(g2, pad({ a: true }))
+    const held = msls(g2).length
+    step(g2, pad({}))
+    r.check('#8957 the release looses its own pair — the hold drank charge, the pair rides out',
+        held === 0 && msls(g2).length === 2 && g2.events.includes('laser'),
+        `held=${held} after=${msls(g2).length}`)
+
+    // homing: the pair bends toward the nearest threat inside the budget,
+    // then straightens — the hunter's law mirrored for the seat
+    const g3 = makeGame(3)
+    g3.enemies.length = 0; g3.bullets.length = 0; g3.missiles.length = 0
+    g3.ship.missiles = true
+    g3.enemies.push({ id: 9101, kind: 'larva', x: g3.ship.x + 140, y: g3.ship.y - 46, hp: 4, baseY: g3.ship.y - 46, state: 'dive', vx: 0, vy: 0 })
+    step(g3, pad({ a: true }))
+    const m0 = msls(g3).find((q) => q.a < 0)
+    const a0 = m0.a
+    const lar = g3.enemies.find((e) => e.id === 9101)
+    const d0 = Math.hypot(lar.x - m0.x, lar.y - m0.y)
+    for (let i = 0; i < 25; i++) step(g3, pad())
+    const m1 = msls(g3).find((q) => q.id === m0.id)
+    r.check('#8957 the pair hunts — the upper missile bends toward the larva inside its budget',
+        m1 && Math.abs(m1.a - a0) > 0.05 && m1.t < CFG.mslHome &&
+        Math.hypot(lar.x - m1.x, lar.y - m1.y) < d0 - 20,
+        `a ${a0.toFixed(3)} -> ${m1 ? m1.a.toFixed(3) : 'gone'} t=${m1 ? m1.t : '-'} closing ${Math.round(d0)}->${m1 ? Math.round(Math.hypot(lar.x - m1.x, lar.y - m1.y)) : '-'}`)
+    const a2 = m1.a
+    for (let i = 0; i < CFG.mslHome + 30; i++) step(g3, pad())
+    const m2 = msls(g3).find((q) => q.id === m0.id)
+    // the straighten is arithmetic: past the budget the angle holds and the
+    // advance is pure cos/sin of it (a planted missile with t = 0 proves it)
+    g3.shots.push({ id: 9201, x: g3.ship.x + 40, y: 120, kind: 'm', size: 0, pierce: false, hit: [], a: 0.3, t: 0 })
+    const x0 = g3.ship.x + 40
+    step(g3, pad())
+    const planted = g3.shots.find((q) => q.id === 9201)
+    r.check('#8957 then it straightens — past the budget the angle holds (no loop-back)',
+        (!m2 || Math.abs(m2.a - a2) < 0.001) &&
+        planted && Math.abs(planted.a - 0.3) < 0.001 &&
+        Math.abs(planted.x - x0 - Math.cos(0.3) * CFG.mslSpeed) < 0.01,
+        `m2=${m2 ? m2.a.toFixed(3) : 'gone'} planted=${planted ? `${planted.a.toFixed(3)}@${Math.round(planted.x - x0)}` : 'gone'}`)
+
+    // the pair dies on the first body it touches, and bites for one
+    const g4 = makeGame(4)
+    g4.enemies.length = 0; g4.bullets.length = 0; g4.missiles.length = 0
+    g4.ship.missiles = true
+    const hp0 = 4
+    // the larva sits on the upper missile's launch ray — head-on, so the
+    // bite is the only answer the pair can give
+    g4.enemies.push({ id: 9102, kind: 'larva', x: g4.ship.x + 100, y: g4.ship.y - 49, hp: hp0, baseY: g4.ship.y - 49, state: 'dive', vx: 0, vy: 0 })
+    step(g4, pad({ a: true }))
+    // one of the pair is the witness: the other flies home and spends itself
+    const wi = g4.shots.findIndex((q) => q.kind === 'm' && q.a > 0)
+    if (wi >= 0) g4.shots.splice(wi, 1)
+    for (let i = 0; i < 60 && g4.enemies.some((e) => e.id === 9102 && e.hp === hp0); i++) step(g4, pad())
+    const larva = g4.enemies.find((e) => e.id === 9102)
+    r.check('#8957 the pair bites once and spends itself on the body',
+        larva && larva.hp === hp0 - 1 && msls(g4).length === 0, `larva=${larva ? larva.hp : 'down'} msls=${msls(g4).length}`)
+
+    // power armour law: the wreck strips the arm with the hull
+    const g5 = makeGame(5)
+    g5.enemies.length = 0; g5.bullets.length = 0; g5.missiles.length = 0
+    g5.ship.missiles = true
+    g5.ship.inv = 0
+    g5.bullets.push({ id: 9301, x: g5.ship.x, y: g5.ship.y, vx: 0, vy: 0 })
+    for (let i = 0; i < CFG.dying + 10; i++) step(g5, pad())
+    r.check('#8957 the wreck strips the M pod — the arm resets with the pilot',
+        g5.ship.missiles === false, `arm=${g5.ship.missiles}`)
+
+    // sim truth: the hash hears the arm
+    const hA = makeGame(6), hB = makeGame(6)
+    hA.ship.missiles = true
+    r.check('#8957 the arm is sim truth — stateHash hears the M pod',
+        stateHash(hA) !== stateHash(hB), `${stateHash(hA)} vs ${stateHash(hB)}`)
+
+    // S4 symmetry: seat two's hull carries its own pair
+    const g6 = makeGame(7)
+    enableCoop(g6)
+    g6.wing.missiles = true
+    g6.wing.human = true
+    g6.enemies.length = 0; g6.bullets.length = 0; g6.missiles.length = 0
+    step(g6, pad(), { left: false, right: false, up: false, down: false, a: true, b: false, l: false, wear: false, bomb: false })
+    r.check('#8957 seat two looses its own pair — the law is per hull (S4 symmetry)',
+        msls(g6).length >= 2 && g6.events.includes('msl'), `msls=${msls(g6).length}`)
+
+    // the fixed spot: the M pod rides leg 1's authored schedule, zero rng
+    const sched = scheduleFor(1, 0)
+    r.check('#8957 the M pod is a fixed spot in leg 1 — authored like its siblings',
+        sched.some((w) => w.mcap && w.mcap.y === 120), JSON.stringify(sched.filter((w) => w.mcap)))
+}
+
 // ------------------------------------------------------------- browser leg ---
 await requireDevServer(`${BASE}/r-type`)
 const browser = await launch()
@@ -4851,6 +4982,23 @@ const browser = await launch()
     await page.waitForTimeout(500)
     const armed = await page.evaluate(() => window.__rTest.probe())
     r.check('a capsule in the lane changes the arm (state, not just pixels)', armed.weapon === 'laser' || armed.weapon === 'wave' || armed.charge > 0, `weapon=${armed.weapon}`)
+
+    // #8957 the M pod's pair flies through the shell: the arm answers through
+    // the real key and the dart draws without a page error. The capsule law
+    // above left the arm on laser (charge-gated — a short tap looses nothing
+    // on the release), so this law hands itself vulcan: the press fires at
+    // once and the pair rides it. The field is cleared so the homing pair
+    // cannot bite and spend itself before the probe reads the sky.
+    await page.evaluate(() => window.__rTest.setup({ giveMissiles: true, weapon: 'vulcan', clearEnemies: true }))
+    const mslArm = await page.evaluate(() => window.__rTest.probe())
+    r.check('#8957 the arm rides the shell — the bead is on the board',
+        mslArm.mslArm === 1 && mslArm.weapon === 'vulcan', `mslArm=${mslArm.mslArm} weapon=${mslArm.weapon}`)
+    await page.keyboard.down('Space')
+    await page.waitForTimeout(100)
+    await page.keyboard.up('Space')
+    await page.waitForTimeout(100)
+    const mslFly = await page.evaluate(() => window.__rTest.probe())
+    r.check('#8957 one real-key press looses the pair — the darts fly through the shell', mslFly.msls >= 2, `msls=${mslFly.msls}`)
 
     await page.evaluate(() => window.__rTest.setup({ spawnFCap: true }))
     await page.waitForTimeout(500)
