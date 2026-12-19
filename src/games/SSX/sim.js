@@ -142,17 +142,22 @@ const NAMES = ['JEFF', 'MAC', 'RIFF', 'SIG', 'TYRONE', 'KAELI']
 
 // #8002 item 4: the rider roster — the original's character select offered
 // riders across classes, each with its own statistics; here the six seats
-// were only CPU pace caps (no choice, no stats, no class). Six original
-// riders in three classes of two, each carrying three modest multipliers
-// the sim ACTUALLY applies: top (the speed ceiling, riding the existing
-// pace law), spin (spin + flip rate — the acrobat's air) and tuck (the aero
-// push on the hill). Seat 0 is the neutral all-rounder, so makeGame('race')
-// with no pick is byte-identical play; the CPU seats keep their pace caps.
+// were only CPU pace caps (no choice, no stats, no class). Eight original
+// riders (#9024 — the cabinet wore eight: four at the start, the rest earned
+// with circuit results), each carrying three modest multipliers the sim
+// ACTUALLY applies: top (the speed ceiling, riding the existing pace law),
+// spin (spin + flip rate — the acrobat's air) and tuck (the aero push on the
+// hill). Seat 0 is the neutral all-rounder, so makeGame('race') with no pick
+// is byte-identical play; the CPU seats keep their pace caps. Seats are
+// APPEND-ONLY: the saved unlock book (ssx.riders.v1) holds rider INDICES,
+// so reordering would hand a player the wrong riders.
 export const RIDER_CLASSES = ['ALLAROUND', 'FREESTYLER', 'DOWNHILLER']
 // #8002 item 4 stage 2 — the unlock ladder: `earn` marks an EARNED seat and
 // names its gate (progress.js tests the law against the run's book); the
 // seats without it ride from the first boot, one per class. The earned law
 // is the original's — riders are won with circuit results, not handed out.
+// #9024 — the last two seats are the house's top medal tiers: the house
+// already pays silver/gold (#9002), and the medals now open riders too.
 export const ROSTER = [
     { name: 'JEFF', klass: 'ALLAROUND', stats: { top: 1.0, spin: 1.0, tuck: 1.0 } },
     { name: 'MAC', klass: 'ALLAROUND', stats: { top: 1.02, spin: 1.02, tuck: 1.0 }, earn: 'WIN THE MOUNTAIN' },
@@ -160,8 +165,10 @@ export const ROSTER = [
     { name: 'SIG', klass: 'FREESTYLER', stats: { top: 1.0, spin: 1.05, tuck: 1.02 }, earn: 'CLEAR THE HOUSE' },
     { name: 'TYRONE', klass: 'DOWNHILLER', stats: { top: 1.04, spin: 0.97, tuck: 1.05 } },
     { name: 'KAELI', klass: 'DOWNHILLER', stats: { top: 1.03, spin: 0.98, tuck: 1.04 }, earn: 'PODIUM IN THE CIRCUIT' },
+    { name: 'NOVA', klass: 'FREESTYLER', stats: { top: 0.98, spin: 1.07, tuck: 1.01 }, earn: 'SILVER IN THE HOUSE' },
+    { name: 'VEX', klass: 'ALLAROUND', stats: { top: 1.02, spin: 1.03, tuck: 1.02 }, earn: 'GOLD IN THE HOUSE' },
 ]
-export const RIDER_COLORS = [0x3ec8ff, 0xff4fa3, 0xffc23e, 0x7bff5e, 0xb381ff, 0xff7a3e]
+export const RIDER_COLORS = [0x3ec8ff, 0xff4fa3, 0xffc23e, 0x7bff5e, 0xb381ff, 0xff7a3e, 0xff4646, 0x3effd8]
 
 // #7580: the argument is SECONDS (the HUD passes g.heatT / 60), not ticks —
 // the old body read it as ticks, so the race clock swept integer seconds

@@ -914,9 +914,11 @@ const SSXGame = () => {
                 // #8002 item 4 stage 2 — the earned-rider law reads the run's
                 // book: the tournament's own place (g.place — the final
                 // standings' rank, not the best-heat place the sheet shows),
-                // a cleared house. Warmup and freeride bank nothing, so they
-                // open no gate; the grants persist and the sheet names them.
-                const fresh = qualifies({ mode: g.mode, end: g.end, place: g.place })
+                // a cleared house, and ( #9024) the house's banked score for
+                // the silver/gold medal-tier gates. Warmup and freeride bank
+                // nothing, so they open no gate; the grants persist and the
+                // sheet names them.
+                const fresh = qualifies({ mode: g.mode, end: g.end, place: g.place, score: p.score })
                     .filter((i) => !unlockedRef.current.includes(i))
                 if (fresh.length) {
                     const next = [...unlockedRef.current, ...fresh]
@@ -1545,7 +1547,7 @@ const SSXGame = () => {
             unlockedRef.current = ids
             setUnlocked(ids)
             saveUnlocks(ids)
-            return on ? 'DEV lever: all six seats ride' : 'DEV lever: back to the three starters'
+            return on ? `DEV lever: all ${ROSTER.length} seats ride` : 'DEV lever: back to the three starters'
         }
 
         let dragId = null
@@ -2233,14 +2235,15 @@ const SSXGame = () => {
 
             {screen === 'select' && (
                 /* #8002 item 4 — the character select. The original opened on a
-                   rider pick: six riders, three classes, each with its own
-                   statistics. The cards reuse the HUD tile language (black
-                   glass, cyan border, mono type) and the stat bars read the
-                   roster's real multipliers. Desktop browses with ← → and
-                   rides with Space/Enter (Esc backs out); a phone taps a card
-                   once — tap IS browse + ride. The picked card rides every
-                   start of the session; seat 0's neutral all-rounder is the
-                   default, so the unpicked flow is untouched. */
+                   rider pick: eight riders (#9024 — the cabinet wore eight),
+                   three classes, each with its own statistics. The cards reuse
+                   the HUD tile language (black glass, cyan border, mono type)
+                   and the stat bars read the roster's real multipliers.
+                   Desktop browses with ← → and rides with Space/Enter (Esc
+                   backs out); a phone taps a card once — tap IS browse +
+                   ride. The picked card rides every start of the session;
+                   seat 0's neutral all-rounder is the default, so the
+                   unpicked flow is untouched. */
                 <div data-screen="select" className="absolute inset-0 z-20 pointer-events-auto bg-black/70 flex flex-col items-center justify-center gap-2 px-3 font-mono">
                     {/* #8639 scout (slot a): the select is a one-way door on a
                         phone — the card tap IS browse + ride (#8046), so the
@@ -2273,15 +2276,17 @@ const SSXGame = () => {
                     {!unlocked.includes(selIdx) && (
                         <div className="text-[10px] tracking-[0.2em] text-yellow-300" style={{ textShadow: '1px 1px 0 #000' }}>LOCKED — EARN: {ROSTER[selIdx].earn}</div>
                     )}
-                    {/* #8164 item 1 — the phone leg: six 96px cards cannot fit
-                        one 390px row, and an accidental 3+3 wrap made the
-                        locked cards taller than their neighbours so the
-                        LOCKED — EARN text crowded the stat bars. On a phone
-                        the ladder is a deliberate 3x2 grid (wider cells,
-                        equal heights, the lock row pinned to the card foot);
-                        from sm up it is the original single row, byte-for-byte
-                        the same cards. */}
-                    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:max-w-2xl mt-1">
+                    {/* #8164 item 1 — the phone leg: the cards cannot fit one
+                        390px row, and an accidental wrap made the locked cards
+                        taller than their neighbours so the LOCKED — EARN text
+                        crowded the stat bars. On a phone the ladder is a
+                        deliberate grid (wider cells, equal heights, the lock
+                        row pinned to the card foot); from sm up it is centred
+                        wrapped rows. #9024 grew the roster to eight seats, so
+                        the desktop cap holds exactly FOUR 96px cards per row
+                        (4x96 + 3x8 = 416px) — a clean 4+4 ladder instead of
+                        a 6+2 stutter; the phone grid takes 3+3+2. */}
+                    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:max-w-[26rem] mt-1">
                         {ROSTER.map((r, i) => {
                             // #8002 item 4 stage 2 — an earned seat rides dim
                             // with its gate named; browsing still cycles
