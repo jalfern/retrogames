@@ -1084,11 +1084,12 @@ export const TERMINAL_RAILS = [
     // rider rides the mezzanine run WEST (heading is its a→b axis
     // reversed, toward the x 251 tip — the #8999 mirror's own law), and
     // the tip pop (y 2.92, vy 1.2 — the measured pop) clears the ramp's
-    // crest by 0.75 and the feet cross the link's level (y 0.7) at
-    // x ≈ 245.8 at the census drop-in's 8 m/s — 0.37 west of the foot,
-    // inside the span, the #8974 foot law's own 0.4 — and the 1.5 s window
-    // carries the catch (measured: 0.68 s after the pop, inside
-    // RAIL_LINE_WINDOW). The east tip is dead: the pop at the x 265 end
+    // crest by 0.75 and the drive's own latch takes him 0.65 s after the
+    // pop at x 246.09 — 0.11 west of the foot, inside the span (the
+    // ballistic feet-cross of the link's level, y 0.7, at x ≈ 245.8 —
+    // 0.37 west of the foot, the #8974 foot law's own 0.4 — is the same
+    // flight a tick later) — and the 1.5 s window carries the catch with
+    // room (measured, inside RAIL_LINE_WINDOW). The east tip is dead: the pop at the x 265 end
     // meets the bearing wall's full-height face (WALL6, 3.0 at z -14) a
     // metre out — a tumble, measured. The gate line's east tip is dead
     // too: its pop's run-out crosses the world's east bound (288). The
