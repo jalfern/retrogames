@@ -2475,6 +2475,10 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
         return (side * kr * rb + 0.045) * (1 - t) + 0.045 * t
     }
     let worst = 0, worstAt = '', wound = 0, drift = 0
+    // the browser gates below seed the page's kart from TRACK.pts[40] of the
+    // course THIS process last selected — the sweep must put it back or the
+    // seeds land off the page's track and every drift gate reads zero.
+    const seatLawCourse = TRACK.id
     for (const c of COURSES) {
         selectCourse(c.id)
         const n = TRACK.pts.length
@@ -2500,6 +2504,7 @@ console.log('2D bloom fallback for the refuge tier (#1016):')
             }
         }
     }
+    selectCourse(seatLawCourse)
     ok(worst <= 0.02, `the off-road seat rides the drawn gutter surface (worst ${worst.toFixed(4)}u at ${worstAt || 'n/a'})`)
     ok(drift === 0, `the on-road seat is the camber identity and the run-off roll eases to flat with the surface (${drift} drifts)`)
     ok(wound > 0, `the law is not vacuous — the old linear seat diverged past 0.15u on ${wound} band samples`)
