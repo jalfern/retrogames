@@ -416,9 +416,28 @@ function yardFloor(ctx, camX) {
             const w2 = 14 - Math.abs(4 - r2) * 3 + Math.round(R(i * 31 + r2) * 3)
             if (w2 > 2) ctx.fillRect(sx - Math.floor(w2 / 2), py + r2, w2, 1)
         }
-        ctx.fillStyle = 'rgba(10,12,10,0.3)'                        // dashed rim
-        for (let d = 0; d < 12; d += 3) {
-            if (R(i * 37 + d) > 0.4) ctx.fillRect(sx - 6 + d, py - 1, 2, 1)
+        // #8767 item 3: the rim traces the stepped silhouette, one step
+        // LIGHTER than the body, so at 1x a blot reads as a wet patch with a
+        // hard pixel edge — never a smooth dark ellipse. Side pixels hug each
+        // row's outside on the dash rhythm; the caps dash across row 0 and
+        // row 8's own widths, re-deriving them so the caps line up exactly.
+        ctx.fillStyle = 'rgba(102,108,94,0.34)'
+        for (let r2 = 0; r2 < 9; r2++) {
+            const w2 = 14 - Math.abs(4 - r2) * 3 + Math.round(R(i * 31 + r2) * 3)
+            if (w2 <= 2) continue
+            const x0 = sx - Math.floor(w2 / 2)
+            if (R(i * 41 + r2 * 3) > 0.4) ctx.fillRect(x0 - 1, py + r2, 1, 1)
+            if (R(i * 43 + r2 * 5) > 0.4) ctx.fillRect(x0 + w2, py + r2, 1, 1)
+        }
+        const w0 = 2 + Math.round(R(i * 31) * 3)
+        const x00 = sx - Math.floor(w0 / 2)
+        for (let d = 0; d < w0; d += 3) {
+            if (R(i * 37 + d) > 0.4) ctx.fillRect(x00 + d, py - 1, Math.min(2, w0 - d), 1)
+        }
+        const w8 = 2 + Math.round(R(i * 31 + 8) * 3)
+        const x08 = sx - Math.floor(w8 / 2)
+        for (let d = 0; d < w8; d += 3) {
+            if (R(i * 47 + d) > 0.4) ctx.fillRect(x08 + d, py + 9, Math.min(2, w8 - d), 1)
         }
     }
 }
