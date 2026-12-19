@@ -25,7 +25,7 @@ import {
     buildKartGhost, GHOST, buildMesaShadows, MESA_SHADOW,
     bloomDiscs, BLOOM2D_MIN_LUMA,
 } from './scene.js'
-import { tracksidePlan, buildTracksidePrimitives, attachShelfProps, camCullHit, CULL_BIG_R } from './scenery.js'
+import { tracksidePlan, buildTracksidePrimitives, attachShelfProps, camCullHit, CULL_BIG_R, clampPx } from './scenery.js'
 import { makeWear, stampKarts, decayWear, deformGeo, scarStats, SAND_WEAR, STAMP_PLUME, syncMarks, simStats } from './sand.js'
 
 // =====================================================================
@@ -1250,10 +1250,26 @@ export default function CometDriftHD() {
             const behind = surfaceAt((hx - fx0 * back) / S, (hz - fz0 * back) / S, P.hint)
             const needWall = behind.surf === 'sand' || behind.surf === 'wall'
                 ? Math.max(0, wallTopYAt(behind.i) + 0.45 - (hp + baseUp)) : 0
+            // The pin-escape crane: when BOTH the kart and the trail column
+            // are past the sim's wall clamp (the run-off escape pin — scout
+            // repro, straight into Gulch's first sweeper: kart lat 220, eye
+            // lat 227), the eye rides over the wall tops between camera and
+            // kart (+1.4u, the sightline to the kart clears the far top) so
+            // the frame keeps kart and road instead of ground-at-feet and a
+            // wall ridge. The certified line and every shipped seat pose
+            // (the #8285 cull seat, the #8542 spin pin) keep the kart at or
+            // under the clamp, so the term is the identity there.
+            const nCamC = TRACK.nearest((hx - fx0 * back) / S, (hz - fz0 * back) / S, P.hint)
+            let needCrane = 0
+            if (Math.abs(P.lat) > clampPx + 2 && Math.abs(nCamC.lat) > clampPx + 2) {
+                let top = wallTopYAt(nCamC.i)
+                for (let w = 2; w <= 26; w += 2) top = Math.max(top, wallTopYAt((nCamC.i + w + TRACK.N) % TRACK.N))
+                needCrane = Math.max(0, top + 1.4 - (hp + baseUp))
+            }
             let crest = hp
             for (let w = 4; w <= 32; w += 4) crest = Math.max(crest, TRACK.pts[(P.hint + w + TRACK.N) % TRACK.N].h * S)
             const needCrest = Math.max(0, crest + 0.6 - (hp + baseUp))
-            camLift += (Math.max(needWall, needCrest) - camLift) * 0.18
+            camLift += (Math.max(needWall, needCrest, needCrane) - camLift) * 0.18
             camera.position.set(hx - fx0 * back, hp + baseUp + camLift, hz - fz0 * back)
             // #8542: the camera's wall-band law. A spin against the wall swings
             // the trail camera ~100px outside the terrain ring — the eye ends up
@@ -1298,9 +1314,16 @@ export default function CometDriftHD() {
             if (propsGroup) {
                 const cx = camera.position.x / S
                 const cz = camera.position.z / S
+                // #8285 extension: past the sim's wall clamp the eye is in the
+                // run-off (escape / spin pin), where the thin line-side family
+                // is the point-blank slab, not scenery beside the line — cull
+                // any footprint containing the eye there; on the line band is
+                // false and the no-pop law is byte-identical.
+                const nCull = TRACK.nearest(cx, cz, g.karts[0].hint)
+                const band = Math.abs(nCull.lat) > clampPx + 2
                 for (const ch of propsGroup.children) {
                     const c = ch.userData.cull
-                    if (c) ch.visible = !camCullHit(cx, cz, c)
+                    if (c) ch.visible = !camCullHit(cx, cz, c, band)
                 }
             }
             camera.up.set(0, 1, 0)

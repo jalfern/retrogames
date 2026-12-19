@@ -271,6 +271,31 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (scout slot e 2026-12-19, #7294 rotation; shipped with this
+  PR):** the player's first mistake ended in a black slab — drive straight
+  into Gulch's first sweeper and the kart pins on the sim's wall clamp
+  (lat 220) while #8542's skirt cap parks the chase eye at ~227px, INSIDE
+  the thin line-side band (solid sponsor barriers and tire walls at 250-
+  252px lateral). The #8285 cull law never culls that family ("hiding them
+  at the skim would pop mid-race"), so at 1u distance the barrier's board
+  fills the frame: a near-black slab with neither kart nor road (scout
+  repro: 5.0 s straight-on run on real keys; rayAt's first hit d0-1, a
+  vertex-tinted board mesh). Culling alone still lost the frame — the eye
+  rides outside the wall 0.5u over its top, reading ground-at-feet and a
+  wall ridge. Fix, two laws: (1) the band — past the sim's 216px wall
+  clamp every footprint containing the eye culls, and on the line `band`
+  stays false so the no-pop law is byte-identical; (2) the pin-escape
+  crane — when kart AND camera are past the clamp the eye rides 1.4u over
+  the wall tops between camera and kart, so the frame keeps the road
+  curving away, the rival pack ahead and the kart's nose (verified at the
+  repro). The scout's organic-run wedge at the shadow-side sweeper shares
+  the band-occlusion mechanism. Gates: camCullHit band pins (the barrier
+  culls in band, stands on the skim), source pins for the band condition
+  and the crane, and the repro pose itself. Ruled out same session: the
+  phone legs' passive-listener `preventDefault` warnings are cosmetic —
+  every touchable surface carries `touch-action: none` and a real CDP
+  drag pans the page 0px.
+
 - **CLOSED (#8285, scout slot e 2026-12-17, #7294 rotation; shipped
   b5201ee / PR #8291):** the chase
   camera has no law of its own — the placement law (`place()`) clears every

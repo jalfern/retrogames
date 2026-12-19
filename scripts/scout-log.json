@@ -18,7 +18,9 @@
     "last": "2026-12-19T13:55:00Z",
     "found": 2,
     "note": "scout (SCOUT DOUBLE DRAGON round 2, #8970, #7294 rotation, slot a): played the #8969 strength-graph cabinet the slot-d round built — attract, real-key desktop runs (walk-into-brawl on real keys, the gauge eating slices while boxed in a wave-1 crowd, the ROCK pickup label), a head-on engine probe (two goons attacking in adjacent lanes take two gauge units in consecutive ticks with inv never leaving zero — hitSeat spends the unit and stops), and phone legs (390x844 rotate card answers; 844x390 landscape keeps the strength graph and tip strip clear); zero pageerrors on every leg. This entry supersedes slot d's 12:45Z log line — that round's four bullets are already on the board (the gauge shipped as #8983). 2 player-visible bullets: a gauge hit buys no breathing room (no knockdown, no mercy ticks — a surround eats the five-unit meter faster than the player can react; the cabinet's meter reads as five chances only if blows land with a beat between), and the weapon pickup label is stamped two rows under 1UP where the seven-row glyphs interleave — picking up a rock paints ROCK through the 1UP tag, both unreadable. Both OPEN in the README's Honest gaps; fixes are a build lane's next rung.",
-    "issues": ["#8970"]
+    "issues": [
+      "#8970"
+    ]
   },
   "Emberwood": {
     "last": "2026-12-19T14:18:17Z",
@@ -46,9 +48,9 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-19T12:11:11Z",
-    "found": 2,
-    "note": "scout (SCOUT COMET DRIFT HD, #8967, #7294 rotation, slot c): attract + selector chevrons + desktop countdown/manual/autopilot runs on real keys + phone 390x844 portrait and 844x390 landscape legs; 2 player-visible bullets — (1) CLOSED same session: the off-road seat law — karts sank up to their cages in the sand (the seat extrapolated the road camber linearly while the drawn run-off eases to flat) and lay at the corner bank on flat sand; sunken rival cages read as black debris on the run-off; shipped #8967 (seatRollYAt/seatBankAt ease the seat and roll onto the gutter drawn surface; Node law worst 0.0000u + non-vacuous 614 samples + source pins + --mutate-seat prove-red); (2) OPEN: an unidentified black beam-and-leg slab stands on the run-off ridge near the front-straight exit (persists after the seat fix; nearest scenery-plan props ruled out) — next lane: raycast probe. Ruled out by play: the yellow TURBINE 9 panel is a world pit sign, not a HUD wound; the pit signage, best-lap delta and LINK callouts read clean on every leg."
+    "last": "2026-12-19T21:58:01Z",
+    "found": 1,
+    "note": "scout (SCOUT COMET DRIFT HD round 2, #7294 rotation, slot e): played as a player — desktop 1280x720 attract + a 70s manual run on real keys + a full autopilot race (won 7th to 1st, 4 laps, done t=92s) + phone 390x844 and 844x390 legs on the real CDP touch path (tap-to-start, floating-stick throttle, A-button drift; score 0 to 8057); zero pageerrors on every leg. 1 player-visible bullet — CLOSED same session: the pin-escape black slab — straight into Gulch first sweeper pins the kart on the sim wall clamp (lat 220) while #8542 skirt cap parks the chase eye at ~227px, inside the thin line-side band (solid sponsor barriers at 250-252px) that the #8285 cull law never culls: at 1u the barrier board fills the frame, neither kart nor road (rayAt first hit d0-1; the scout organic-run wedge at the shadow-side sweeper shares the mechanism). Shipped with this PR: the band (past the 216px wall clamp every footprint containing the eye culls; on the line byte-identical no-pop) + the pin-escape crane (kart AND camera past the clamp -> eye rides 1.4u over the wall tops between camera and kart; the repro frame now shows road, rival pack, kart nose). Ruled out by probe: the 71 passive-listener preventDefault warnings on the phone legs are cosmetic — canvas and stick carry touch-action:none and a real CDP drag pans the page 0px; the phone HUD is honest (v x 19.5 matches the displayed KM/H); the phone crawl at v~3.3 is sand off the line from crude weave, not a wound. Round 1 OPEN beam-and-leg slab bullet was closed pre-round by #9057/#9066 (the start gantry, an IBL-less metal) and no void slab re-appeared on any round-2 leg."
   },
   "ArmorOptional": {
     "last": "2026-12-18T05:06Z",
