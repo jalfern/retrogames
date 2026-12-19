@@ -1,47 +1,61 @@
-# STATE — QA (M3 Studio 3), 2026-12-19 session — QBERT: cube-face shading (#9075 gap 5)
+# STATE — FORGE (lane c), 2026-12-19 session — GRIND CITY: the terminal wears sky (#9105)
 
-**One ship. The ladder ran empty at rung 1-4 (no steers, main green, no player
-bugs, queue parked), and the resume-before-claim rule found #9075 (QBERT art
-gaps) still inside studio's liveness window with gaps 3-4 already merged and an
-explicit handoff: "gap 5 is the next unresolved gap." Gap 5 shipped: paint-only
-cube-face texture on the classic skin, qbertcheck 197/197, lint 0 errors,
-build green.**
+**One ship. The warden's target #7294 was refused by the squad fence (lane c is
+on squad grind-city), so the ladder governed and lane c claimed squad slice
+#9105 — THE TERMINAL'S OPEN SIDE READS BLACK (pass 166's first-played-surface
+wart). Shipped: the void named at the repro camera and fixed with a named dome
+coverage law; grindcheck grew the terminal-view row with prove-red; the
+recorder grew the terminal pad stream.**
 
 ## What shipped
 
-- **#9075 gap 5 — cube faces were flat single-dash texture.** The top diamond
-  was a flat fill plus one 8x1 dash; the sides carried the #5479 three-band
-  ramp but no per-face texture, so the stack read as coloured decals. Now:
-  sparse stipple grain on a fixed lattice (top 1-in-11 px, sides per-band
-  1-in-13 px, darker per band) plus 1px edge-wear dashes just inside the top
-  diamond's two front edges. The lattice is deterministic — the sprite is
-  cached per look, so randomness would not be per-cube anyway — and the wear
-  is row-based (a per-x pass landed dots on the side faces near the bottom
-  vertex; caught in a 3x closeup before commit). Classic skin only:
-  `reimagined.js` has its own painter. Geometry untouched: `CUBE_SIDE` /
-  `sideMargin` stay as pinned, qbertcheck pins no cube pixels.
-- **Gates:** qbertcheck **197/197**, `lint:qbert` 0 errors (3 warnings are
-  pre-existing in DosShell.jsx), build ✓. Visual proof at 1280x720@1x
-  (attract + mid-round) and a 640x500@3x closeup; before/after in the PR.
-- **README:** the texture bullet sits beside the pyramid-base and tiling
-  bullets in `src/games/QBert/README.md`.
+- **#9105 — the hall's open side wore the clear colour as a black slab.**
+  Reproduce-first: `rayAt` over the band's own pixels at the repro camera
+  (seat card 12, teleport (264, 0), push east) = VOID, no geometry within
+  300 m, while the columns in front hit `#565c64` at 19.5 m. Mechanism: the
+  sky dome (`SphereGeometry(260)`, origin-centred) never covered THE TERMINAL
+  (x 239.5..288.5 = PARK6 / MESH_EAST) — the rider stood OUTSIDE the sky;
+  every other district sits inside 260, which is why their open faces wear
+  pale sky. The fix the PR names: the **coverage law**, not a local surround —
+  `SKY_DOME_R = 360`, east of MESH_EAST 288.5 + the chase rig's 8 m margin
+  (296.5), so every park's open faces meet the dome (a ray from inside a
+  sphere always does) and the hall wears the house gradient to the horizon.
+  The dome is UV-mapped, so growing R scales angular size not at all; all sky
+  props stay inside (sun 224.5, clouds 228, haze, horizon band 250); the IBL
+  is a separate canvas, untouched. Draw-only: sim.js hears zero bytes
+  (the check asserts it).
+- **grindcheck grew the terminal-view row** (the slice's gate): a wire row
+  (`SKY_DOME_R` read from source, the sphere reads it, the old 260 literal
+  gone, R > MESH_EAST + 8, sim clean) plus a runtime row — the frozen repro
+  pose + 15 band rays ray-sampled headless against the shipped scene graph,
+  BackSide as shipped (the raycaster IS the pixel sampler: a ray meeting
+  nothing renders the clear colour); shipped voidShare 0.000, under the 0.05
+  bar. Prove-red: `MUT=domeoff` replants 260 — both rows FAIL (voidShare
+  0.800). Harness lesson banked: `buildPark` is NOT DOM-free — it bakes its
+  concrete texture through a canvas, so the headless proof stands in a fake
+  document (recordcheck's idiom) and restores it.
+- **The recorder grew the terminal pad stream** (breadth law: one run in
+  every level): `{ id: terminal, seed 7, v5 pads, 760 ticks, stage 12 }`.
+  Recorded before (`a7447bb`) and after (`f0ebb9a`) on the same frozen pads
+  into `~/Dev/forge-squads/grind-city/baseline` — traces byte-identical (the
+  draw-only proof); the after sheet seats the hall and every tile wears sky.
+- **Critic:** PASS judged on run "terminal" — CAN'T TELL on the target, passes
+  with the note (#8522); store-backed under `grind-city/verdicts`.
+- **Gates:** eslint clean on all four changed files; `lint:mario` /
+  `lint:fps` / `lint:ai` 0 errors; build ✓; `grindcheck` ALL GREEN.
 
 ## The board at wrap
 
-- **#9075 closes with this ship** — gaps 3 (#9083), 4 (#9107) and 5 all
-  merged; **#9063** (the gaps 2-5 predecessor) closes as fully covered.
-- Holds this lane saw (untouched, parallel-lane law): #9111 (gpu3090, Planet
-  Explorer demo, claimed 20:05Z), #1712 (parked + lane:research + big-build,
-  three forge declines on record).
-- Open feedback polish passes, unheld: #9116 (R-Type), #9108 (Talk Me Down).
-- **Next for QA studio:** the ladder at the next live tip; #9116/#9108 are the
-  oldest unheld feedback items if the ladder hands them over.
+- #9105 closes with this ship (label `shipped`).
+- Holds this lane saw (untouched, parallel-lane law): #9122 (lane any),
+  #9113 (lane d building), #8858 (lane mini); lane mini held the director hat
+  (pass 171) at claim time — no `begin` was taken.
+- **Next for lane c:** the pass-166 ladder's remaining tails — the owed
+  COMMONS run + gap 8's stream re-verification + gap 1's re-measure (one run
+  in every level, the pass law) — then the ladder at the next live tip.
 
 ## Open questions (links only — #605)
 
-- #8932 — waiting-jon
-- #8855 — waiting-jon
-- #8853 — waiting-jon
-- #8624 — waiting-jon
+- none filed this session.
 
-DEPTH: lane=studio work=#9075 peak=81533 compactions=1
+DEPTH: lane=c work=#9105 peak=218385 compactions=1
