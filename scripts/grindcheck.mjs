@@ -305,7 +305,7 @@ if (MUTI > -1 && !MUT) {
         'steelpop', 'steelwobble', 'endpop', 'linelost', 'linewindow', 'linewire', 'seatmute',
         'riderflat', 'ridersaveclobber', 'riderjunkaccept', 'riderunwire',
         'copingverbs', 'lot-link', 'quarry-link', 'quarry-link-south', 'commons-link', 'terminal-link',
-        'fliquiet', 'floatquiet']
+        'fliquiet', 'floatquiet', 'civildrop']
     const survived = []
     const crashed = []
     const anchored = []
@@ -29211,6 +29211,35 @@ const WORDS62 = {
             const byteOk = !!hold.pay && hold.pay.n === hold.wires[hold.wires.length - 1] && hold.pay.n === 20
             return agreeOk && monoOk && firstOk && byteOk
         })())
+}
+
+// ── #9065 — THE STANDERS SPLIT LAW: the second source's source-law row ──
+// The split (#8351 slice 5) is presentation — the sim is untouched (hashState
+// hashes stateOf, RUN_V stays 12, replays byte-exact), so no sim law covers
+// it. This row reads art.js as text in the established art8 pattern and pins
+// the four laws the split lives by: the civil list carries BOTH KayKit ids,
+// the pick is hash-driven (never Math.random), KayKit's bone map carries the
+// pose law's full ten refs, and the bob-law strip filters the idle clip's
+// root .position/.scale tracks so the clip never fights the carrier's
+// placement. Prove-red: MUT=civildrop drops 'barbarian' from the civil list
+// and the row reddens — #9065 item 1's own proof, via the anchor guard.
+{
+    const art9 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const art9m = MUT === 'civildrop'
+        ? art9.replace("const PEDESTRIAN_CIVIL_IDS = ['rogue_plain', 'barbarian']",
+            "const PEDESTRIAN_CIVIL_IDS = ['rogue_plain']")
+        : art9
+    const civList = /const PEDESTRIAN_CIVIL_IDS = \[([^\]]*)\]/.exec(art9m)
+    const bothCivil = !!civList && /'rogue_plain'/.test(civList[1]) && /'barbarian'/.test(civList[1])
+    const pickBody = /const standerSource = \(si\) => \{([\s\S]*?)\n\}/.exec(art9m)
+    const hashPick = !!pickBody && /2654435761/.test(pickBody[1]) && !/Math\.random/.test(pickBody[1])
+    const kaykitBody = /const KAYKIT_BONES = \{([\s\S]*?)\n\}/.exec(art9m)
+    const tenRefs = !!kaykitBody && ['torso', 'head', 'thighL', 'thighR', 'kneeL', 'kneeR',
+        'elL', 'elR', 'shL', 'shR'].every((k) => new RegExp(`\\b${k}:`).test(kaykitBody[1]))
+    const bobStrip = /raw\.tracks\.filter\(\(tr\) => !tr\.name\.endsWith\('\.position'\) && !tr\.name\.endsWith\('\.scale'\)\)/.test(art9m)
+    ok('#9065 the standers split is law, not luck — the civil list carries BOTH KayKit ids (rogue_plain, barbarian), the pick is hash-driven (standerSource\'s body carries the Knuth multiplier 2654435761 and NO Math.random anywhere in it), KayKit\'s bone map carries the pose law\'s full ten refs (torso, head, both thighs, both knees, both elbows, both shoulders), and the bob-law strip filters the idle clip\'s root .position and .scale tracks, so the clip\'s own root motion never fights the carrier\'s placement',
+        bothCivil && hashPick && tenRefs && bobStrip,
+        `civ=${bothCivil} hash=${hashPick} ten=${tenRefs} strip=${bobStrip}`)
 }
 
 // Verdict contract (#6203, #7978): these tail lines are the only signal the
