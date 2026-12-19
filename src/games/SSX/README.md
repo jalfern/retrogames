@@ -1470,3 +1470,17 @@ DEV hooks stay solo-shaped — ssxcheck (Node) is the 2P proof surface.
 in seat 0, the parallel books (score/rank/place per seat), the all-isP-finished
 heat law, the per-seat bank/win laws, `rankLabel(g, 1)`, and the solo pins
 byte-identical before and after.
+
+**Art pass — result-sheet ceremony (#9034 fix #2).** The sheet was a text
+block over a bare valley and the earned-rider card landed on the 3D rider's
+head; the original's result moment was a podium presentation. Now the sheet
+wears a ceremony stage: the crowned rider's bust (fix #1's portrait) on a
+code-drawn plinth reading name + mode, the earned medal on its own stand
+beside the plinth, the dimmed+blurred valley as backdrop. The sheet mounts
+OUTSIDE the route root at `z-50`: the root is `fixed` (a stacking context),
+so anything inside it painted under the shell's fixed JALFERN.COM footer at
+any inner z — as a sibling it beats the footer, PauseOverlay's modal law.
+`min-h-full` centers when it fits and scrolls on a short phone. DEV lever
+`window.__ssxTest.resultPreview()` fabricates the sheet so the browser leg
+can photograph the podium; shots: `career-sheet-showoff.png` (before) →
+`career-sheet-ceremony-after.png` (after).
