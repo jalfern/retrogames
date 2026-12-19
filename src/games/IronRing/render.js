@@ -11,6 +11,12 @@ import { WALL } from '../../engine/fighting.js'
 const BOX = new THREE.BoxGeometry(1, 1, 1)
 const SPHERE = new THREE.SphereGeometry(0.5, 10, 8)
 const PLANE = new THREE.PlaneGeometry(1, 1)
+// #9080: impact burst for `spark()` — a small hot core plus radial shard
+// streaks, both additive so a hit reads as light, not a solid ball parked on
+// the fighter. SHARD is anchored at its inner end (translated +0.5 in y) so
+// the streaks fly outward from the impact point instead of straddling it.
+const SHARD = new THREE.PlaneGeometry(0.14, 1).translate(0, 0.5, 0)
+const CORE = new THREE.IcosahedronGeometry(0.5, 0)
 
 function mat(color, opts = {}) {
     return new THREE.MeshStandardMaterial({ color, roughness: opts.rough ?? 0.75, metalness: opts.metal ?? 0.05, emissive: opts.emissive ?? 0x000000, emissiveIntensity: opts.ei ?? 1, flatShading: true, transparent: !!opts.transparent, opacity: opts.opacity ?? 1 })
@@ -625,22 +631,69 @@ export function createScene(canvas) {
                 const col = PROJ_COLOR[p.kind] || 0xffffff
                 mesh.material.color.setHex(col); mesh.material.emissive.setHex(col)
             }
-            // sparks
+            // sparks — #9080: burst lifecycle (core flare, shard kick, fade)
             for (let i = sparks.length - 1; i >= 0; i--) {
                 const s = sparks[i]
                 s.t--
                 const k = 1 - s.t / s.max
-                s.mesh.scale.setScalar(0.4 + k * 1.4)
-                s.mesh.material.opacity = 1 - k
-                if (s.t <= 0) { scene.remove(s.mesh); sparks.splice(i, 1) }
+                const flare = Math.min(1, k * 3)
+                s.core.scale.setScalar((0.4 + 0.85 * flare) * (1 - k))
+                s.core.material.opacity = 1 - k
+                s.shardMat.opacity = 0.95 * (1 - k)
+                const e = 1 - (1 - k) * (1 - k)   // fast kick-out, ease to rest
+                for (const shard of s.burst.children) {
+                    if (shard === s.core) continue
+                    const u = shard.userData
+                    const d = u.sp * e * 0.32
+                    shard.position.set(Math.cos(u.a) * d, Math.sin(u.a) * d, 0)
+                    shard.scale.y = u.len * (0.55 + 0.75 * k)
+                }
+                if (s.t <= 0) {
+                    scene.remove(s.burst)
+                    s.core.material.dispose()
+                    s.shardMat.dispose()
+                    sparks.splice(i, 1)
+                }
             }
             renderer.render(scene, cam)
         },
         spark(x, y, color) {
-            const mesh = new THREE.Mesh(SPHERE, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 }))
-            mesh.position.set(x, y, 0.1)
-            scene.add(mesh)
-            sparks.push({ mesh, t: 12, max: 12 })
+            // #9080: was one unshaded sphere ballooning to 1.8 world units —
+            // torso-sized on a ~2.2-unit fighter — so every hit read as a gray
+            // blob glued to the body. Now an 8-frame additive burst: a white
+            // flash core that flares and dies, plus radial shard streaks in the
+            // hit colour kicking outward. Presentation only; same
+            // `spark(x, y, color)` API, nothing here feeds back into the sim.
+            const burst = new THREE.Group()
+            // z clears the fighters' torso depth (~0.3): at z=0.1 the flash core
+            // sat inside the hit body and got depth-rejected, so only shards that
+            // had already flown out were ever visible (#9080 after-shot).
+            burst.position.set(x, y, 0.5)
+            // Call sites pass plain white for ordinary hits (#9080 critique): white
+            // shards on the sunlit deck read as grey slabs and an additive white
+            // core vanishes into it. Desaturate-check the input and swap in the
+            // signature gold so every impact flashes hot, whatever it was passed.
+            const c = new THREE.Color(color)
+            const vivid = Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) >= 0.08
+            const hitCol = vivid ? color : 0xffb62a
+            const core = new THREE.Mesh(CORE, new THREE.MeshBasicMaterial({ color: new THREE.Color(hitCol).lerp(new THREE.Color(0xffffff), 0.5), transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }))
+            core.scale.setScalar(0.55)
+            burst.add(core)
+            // shards use normal blending, not additive: additive pale-yellow
+            // washed out to cream on the sunlit deck. Saturated shards stay
+            // crisp on both the bright floor and the dark crowd band; the
+            // additive core carries the flash.
+            const shardMat = new THREE.MeshBasicMaterial({ color: hitCol, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide })
+            const n = 6 + Math.floor(Math.random() * 3)
+            for (let i = 0; i < n; i++) {
+                const shard = new THREE.Mesh(SHARD, shardMat)
+                const a = (i / n) * Math.PI * 2 + Math.random() * 0.5
+                shard.rotation.z = a
+                shard.userData = { a, len: 0.5 + Math.random() * 0.35, sp: 2.2 + Math.random() * 1.6 }
+                burst.add(shard)
+            }
+            scene.add(burst)
+            sparks.push({ burst, core, shardMat, t: 8, max: 8 })
         },
     }
 }
