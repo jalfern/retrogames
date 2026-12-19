@@ -15768,9 +15768,12 @@ the census re-pins the seam below — quarry 17..20, commons 21..22, terminal
   mirror) is the quarry's next~~ — **CLOSED by #8989** (THE BENCH LINE'S SOUTH
   SENTENCE — the `quarry-link-south` mirror appended LAST inside PARK3_RAILS,
   the census re-pinned 29→30, the latch proofs 18→19, the ring total
-  re-measured 3872→3923). The commons arcades, the east quay rails and the
-  terminal platforms stay later fires (#8890's list, minus the benches'
-  sentences — both closed).
+  re-measured 3872→3923). ~~The commons arcades~~ — **CLOSED by #8999**
+  (THE COMMONS ARCADES RIDE THE LINE — the `commons-link` appended LAST
+  inside PARK4_RAILS on the esplanade's own axis, the census re-pinned
+  30→31, the latch proofs 19→20, the ring total re-measured 3923→3944).
+  The east quay rails and the terminal platforms stay later fires (#8890's
+  list, minus the benches' and the commons' sentences).
 
 ## THE RAIL LINE SPREADS (#8890 — the rails-and-grinding axis: the lot's link rail, lane b)
 
@@ -15816,12 +15819,14 @@ untouched — the census reads 28 rails across six districts.
   RUN_V stays 12 — the rail is pure park data, `stateOf`/`hashState` never
   hashed RAILS.
 - **HONEST GAPS.** The remaining RAIL LINE sentences are later fires: the
-  commons arcades, the east quay rails, the terminal platforms — the quarry
-  benches' sentence CLOSED with #8974 (the link rail on the bench line's own
-  axis, the census's own drop-in catching it north of the bench). This slice
-  is one link, one park, one sentence — the #8871 handrail's first real ride
-  and the beam's in-and-out line are still the next players' (#8871's own
-  gaps list stands).
+  east quay rails, the terminal platforms — the quarry benches' sentence
+  CLOSED with #8974 (the link rail on the bench line's own axis, the census's
+  own drop-in catching it north of the bench), and the commons arcades with
+  #8999 (the `commons-link` on the esplanade's own axis — the tip pop feeds
+  the west apron's link, the link's tip pops over the seam onto the quarry).
+  This slice is one link, one park, one sentence — the #8871 handrail's first
+  real ride and the beam's in-and-out line are still the next players'
+  (#8871's own gaps list stands).
 
 ## THE SKATE SURFACES (#8840 — the look axis: five parks, five ground languages, lane d)
 
