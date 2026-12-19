@@ -102,7 +102,7 @@
 
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
-import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, CANAL_KIT, QUAY_CLUSTERS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
+import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_BAND, COMMONS_LINE_KIT, PROP_COLLIDERS, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, STREETLINE_KIT, PLAZA_BAND_KIT, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, CANAL_KIT, QUAY_CLUSTERS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
 import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, PARK3, PARK4, park3Height, park4Height, GARDEN4, BERM4, KICKER4, LEDGE4, BOWL3, KICKER3, SHELF3, CHUTE3, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, QUARRY_SEAT, QUARRY_BOUND, COMMONS_SEAT, COMMONS_BOUND, PARK5, park5Height, RAMP5, DECK5, MOUND5, FOOTINGS5, FOOTING5_H, PAD5, CURB5, PARK5_RAILS, LOT_SEAT, LOT_BOUND, PARK6, park6Height, MEZZ6, RAMP6, WALL6, WINDOW6, KICKER6, MOUND6, DESKS6, DESK6_H, TERMINAL_RAILS, TERMINAL_SEAT, TERMINAL_BOUND, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS, PARK3_RAILS, PARK4_RAILS } from '../src/games/GrindCity/park.js'
@@ -29552,6 +29552,101 @@ const WORDS62 = {
         bad9140.length === 0 && dressed9140 === AMBC9140.TERMINAL_LINE_KIT.length
         && AMBC9140.TERMINAL_LINE_KIT.length >= 8 && rows9140 >= 4 && boards9140 >= 2,
         `bad=${bad9140.length} dressed=${dressed9140}/${AMBC9140.TERMINAL_LINE_KIT.length} rows=${rows9140} boards=${boards9140}`)
+}
+
+// #9160 — THE LINE DRESSING LAW: the commons' dressing is distributed along
+// the played line and not clustered at the edges. The pass-175 play-scout's
+// frame (seed 7, ?stage=10, right held 240 ticks, 1280x720) showed the
+// drop-in's band reading as a bare jointed slab: the district's kit hugging
+// the frame's edges (the pit's machinery pile and the brick towers left, the
+// poles and the signpost right) with nothing at eye level or mid-ground along
+// the line the rider circles — ONE tree, ONE lamp, TWO poles, ONE sign, a
+// SINGLE pedestrian across the whole band. The fix names the law in code
+// (COMMONS_LINE_BAND + COMMONS_LINE_KIT in ambience.js) and seats the
+// commons' own family beside the band — lamps, trees, benches, beds, a hedge —
+// plus the pit's own scatter at the seam column (the tires and rubble idiom,
+// the quarry's own hex), and joins the line kit to the camera's refusal set
+// so the chase camera never stands inside one of its columns (#9001/#9054's
+// law). Draw-only: sim.js hears zero bytes. Prove-red: MUT=commonslineoff
+// empties COMMONS_LINE_ANCHORS — the distributed-dressing count falls to zero
+// and the wire row reddens.
+{
+    const ambRaw9160 = readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+    const artRaw9160 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const simRaw9160 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    // the plant: empty the line kit — the commons' band returns to the edges
+    const ambMut9160 = MUT === 'commonslineoff'
+        ? ambRaw9160.replace(/const COMMONS_LINE_ANCHORS = \[[\s\S]*?\n\]/, 'const COMMONS_LINE_ANCHORS = []')
+        : ambRaw9160
+    const n9160 = (s, sub) => s.split(sub).length - 1
+    const slice9160 = (s) => {
+        const i = s.indexOf('const COMMONS_LINE_ANCHORS = [')
+        const j = s.indexOf('export const COMMONS_LINE_KIT')
+        return i >= 0 && j > i ? s.slice(i, j) : ''
+    }
+    const slc9160 = slice9160(ambMut9160)
+    const kinds9160 = ['lamp', 'oak', 'pine', 'bench', 'flower', 'hedge', 'tires', 'rubble']
+        .reduce((n, k) => n + (slc9160.match(new RegExp(`kind: '${k}'`, 'g')) || []).length, 0)
+    ok('#9160 the line dressing law — the commons\' dressing is DISTRIBUTED ALONG THE PLAYED LINE: COMMONS_LINE_BAND names the band (x 152..176, z -46..-36 — the south apron and the seam column\'s south shoulder, clear of the seat, the berm, the garden, the kicker, the esplanade and every walker circuit by the #8727 kit law\'s margins), COMMONS_LINE_KIT seats the commons\' own family beside it (lamps, trees, benches, beds, a hedge) plus the pit\'s scatter at the seam (tires, rubble — the quarry\'s own idiom and hex), the line kit joins PROP_COLLIDERS so the camera\'s sight-line walk refuses its columns, and the sim hears none of it; prove-red: MUT=commonslineoff empties COMMONS_LINE_ANCHORS and the distributed-dressing count falls to zero',
+        n9160(ambMut9160, 'export const COMMONS_LINE_BAND = { x0: 152, x1: 176, z0: -46, z1: -36 }') === 1
+        && kinds9160 >= 10
+        && n9160(artRaw9160, "c.kind === 'tires'") >= 2
+        && n9160(artRaw9160, "c.kind === 'rubble'") >= 2
+        && n9160(ambMut9160, '...COMMONS_LINE_KIT.filter(') === 1
+        && !/COMMONS_LINE/.test(simRaw9160),
+        `kinds=${kinds9160} band=${n9160(ambMut9160, 'export const COMMONS_LINE_BAND')} simClean=${!/COMMONS_LINE/.test(simRaw9160)}`)
+
+    // the runtime row — the shipped scene wears the law: every line anchor
+    // sits inside the band on flat lawn and off every ridden surface (the
+    // #8727 kit law's own filter), every anchor carries scene geometry at eye
+    // level or mid-ground (the kit renderer covers every kind it names — a
+    // dropped kind reddens this row), and the line kit stands in the camera's
+    // refusal set
+    const ctx9160 = new Proxy({}, {
+        get: (t, p) => (p in t ? t[p] : (..._a) => ({ addColorStop() {} })),
+        set: (t, p, v) => { t[p] = v; return true },
+    })
+    const prevDoc9160 = globalThis.document
+    Object.defineProperty(globalThis, 'document', {
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9160 }) },
+        configurable: true, writable: true,
+    })
+    const THREE9160 = await import('three')
+    const AMBC9160 = await import('../src/games/GrindCity/ambience.js')
+    const AA9160 = await import('../src/games/GrindCity/art.js')
+    const scene9160 = new THREE9160.Scene()
+    AA9160.buildPark(scene9160)
+    await AA9160.buildCity(scene9160)
+    scene9160.updateMatrixWorld(true)
+    const meshes9160 = []
+    scene9160.traverse((o) => { if (o.isMesh) meshes9160.push(o.getWorldPosition(new THREE9160.Vector3())) })
+    const bad9160 = AMBC9160.COMMONS_LINE_KIT.filter((c) => {
+        if (c.x < AMBC9160.COMMONS_LINE_BAND.x0 || c.x > AMBC9160.COMMONS_LINE_BAND.x1) return true
+        if (c.z < AMBC9160.COMMONS_LINE_BAND.z0 || c.z > AMBC9160.COMMONS_LINE_BAND.z1) return true
+        if (Math.abs(park4Height(c.x, c.z)) > 0.05) return true
+        if (Math.hypot(c.x - COMMONS_SEAT.x, c.z - COMMONS_SEAT.z) < 3) return true
+        const b2 = ((c.x - BERM4.x) / (BERM4.rx * 1.15)) ** 2 + ((c.z - BERM4.z) / (BERM4.rz * 1.15)) ** 2
+        if (b2 < 1) return true
+        const g2 = ((c.x - GARDEN4.x) / (GARDEN4.rx * 1.15)) ** 2 + ((c.z - GARDEN4.z) / (GARDEN4.rz * 1.15)) ** 2
+        if (g2 < 1) return true
+        if (c.x > KICKER4.x0 - 2 && c.x < KICKER4.x1 + 2 && c.z > KICKER4.z0 - 2 && c.z < KICKER4.z1 + 2) return true
+        if (c.z > LEDGE4.z0 - 2 && c.z < LEDGE4.z1 + 2) return true
+        for (const r of PARK4_RAILS) {
+            if (c.x > Math.min(r.ax, r.bx) - 2 && c.x < Math.max(r.ax, r.bx) + 2
+                && c.z > Math.min(r.az, r.bz) - 2 && c.z < Math.max(r.az, r.bz) + 2) return true
+        }
+        return false
+    })
+    const dressed9160 = AMBC9160.COMMONS_LINE_KIT.filter((c) => meshes9160.some((p) =>
+        Math.abs(p.x - c.x) < 1 && Math.abs(p.z - c.z) < 1 && p.y > 0.2 && p.y < 3.4)).length
+    if (prevDoc9160 === undefined) { try { delete globalThis.document } catch { /* keep */ } }
+    else Object.defineProperty(globalThis, 'document', { value: prevDoc9160, configurable: true, writable: true })
+    ok('#9160 the line dressing\'s runtime row — the shipped scene wears the law: every COMMONS_LINE_KIT anchor sits inside COMMONS_LINE_BAND on flat lawn and off every ridden surface (the #8727 kit law\'s own filter), every anchor carries scene geometry at eye level or mid-ground (the kit renderer covers every kind it names — a dropped kind reddens this row), and the refusal set carries the kit\'s OCCLUDING columns only (the lamp column at 155.5,-40 stands in PROP_COLLIDERS; the bench column at 158.5,-39 stands below the lens→skater line and stays off it — #9001\'s post law)',
+        bad9160.length === 0 && dressed9160 === AMBC9160.COMMONS_LINE_KIT.length
+        && AMBC9160.COMMONS_LINE_KIT.length >= 10
+        && AMBC9160.PROP_COLLIDERS.some((p) => Math.abs(p.x - 155.5) < 0.01 && Math.abs(p.z + 40) < 0.01)
+        && !AMBC9160.PROP_COLLIDERS.some((p) => Math.abs(p.x - 158.5) < 0.01 && Math.abs(p.z + 39) < 0.01),
+        `bad=${bad9160.length} dressed=${dressed9160}/${AMBC9160.COMMONS_LINE_KIT.length} colliders=${AMBC9160.PROP_COLLIDERS.length}`)
 }
 
 // Verdict contract (#6203, #7978): these tail lines are the only signal the

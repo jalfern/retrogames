@@ -1452,28 +1452,24 @@ const PROP_FOOTPRINT = {
     palm: 0.35, tree: 0.35, oak: 0.35, pine: 0.3, lamp: 0.14, bin: 0.34,
     planter: 0.6, flower: 0.5, stop: 1.0, shelter: 1.0, verge: 0.8, barrier: 0.5,
     bench: 0.55, hydrant: 0.18, sign: 0.16, signpost: 0.16, gravel: 0.9,
-    // #9160 — the commons line kit's own kinds: the hedge block's half-width
-    // and the pit scatter's tire stack / rubble pile footprints (the quarry's
-    // drawn dimensions, the same sources PROP_TOP cites)
-    hedge: 1.3, tires: 0.56, rubble: 0.65,
 }
 const PROP_TOP = {
     palm: 7.0, tree: 6.0, oak: 6.5, pine: 5.5, lamp: 3.2, bin: 0.92,
     planter: 0.65, flower: 0.5, stop: 2.6, shelter: 2.6, verge: 0.4, barrier: 1.0,
     bench: 0.5, hydrant: 0.6, sign: 2.2, signpost: 2.6, gravel: 0.5,
-    // #9160 — the hedge's 0.8 block, the three-tire stack's crown and the
-    // rubble pile's rock crown (the quarry kit's own drawn heights)
-    hedge: 0.8, tires: 0.94, rubble: 0.5,
 }
 export const CAM_PROP_SLACK = 0.35  // lens near plane 0.1 + bail-shake budget 0.25 — the same derivation CAM_RAIL_R carries
 export const PROP_COLLIDERS = [
     ...STREETLINE_KIT, ...LOT_KIT,
-    // #9160 — the commons line kit joins the refusal set: dressing BESIDE the
-    // played line still swings through the chase camera's orbit on the
-    // drop-in's ring, so the sight-line walk refuses its columns the way
-    // #9001 refuses every other kit's (#9054's lesson: a camera inside a
-    // dressing cluster eats the frame)
-    ...COMMONS_LINE_KIT,
+    // #9160 — the commons line kit's OCCLUDING columns join the refusal set:
+    // the sight-line walk refuses a column the lens→skater line can meet, and
+    // only the tall kinds meet it (lamp 3.2, oak 6.5, pine 5.5). The line
+    // kit's low kinds (bench, beds, hedge, the pit's scatter) stand below the
+    // lens→skater line and can never stand between lens and skater — #9001's
+    // own low kinds ride the table for propNear's measurement and are never
+    // toothed on clean ground (L7's own skip is their whole history), so the
+    // law seats them off the set by the same height the geometry gives them.
+    ...COMMONS_LINE_KIT.filter((k) => (PROP_TOP[k.kind] || 0) >= 1.5),
 ].map((k) => {
     const s = k.s || 1
     const y0 = parkHeight(k.x, k.z)
