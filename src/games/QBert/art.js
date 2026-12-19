@@ -488,6 +488,43 @@ export function bonusStage(ctx, w, h) {
     px(ctx, 0, gy + BONUS_PLINTH, w, 1, PAL.turfLit)
 }
 
+// The pyramid's own ground (#9075 gap 3): the stack used to float — the
+// bottom row's V bottoms hung over empty sky and the cabinet's floor glow
+// (paintBg's warm horizon) touched nothing. The cube-bottom silhouette is a
+// zigzag (valley y+24, side vertices y+16), so the plinth is seated INTO it
+// rather than placed under it: violet stone in the tunnel frames' own family,
+// a lit crown following the cube bottoms px for px, seam grooves marking the
+// cube columns, and a dithered contact-shadow pool dissolving the sill into
+// the glow. Paint-only: the sim owns ROWS/cubeXY, the play field never moves.
+export const BASE_CX = [98, 128, 158] // the bottom row's three cube centres
+export const BASE_X0 = 83, BASE_X1 = 173 // that row's outer side vertices
+export const BASE_VALLEY = 185, BASE_VERTEX = 177, BASE_SILL = 196
+// The cube-bottom silhouette at column x: 8px rise over 15 columns from the
+// valley to the side vertex. Pure like tunnelArch, so qbertcheck pins it.
+export function baseSeatY(x) {
+    for (const cx of BASE_CX) {
+        const d = Math.abs(x - cx)
+        if (d <= 15) return BASE_VALLEY - Math.round((8 * d) / 15)
+    }
+    return -1
+}
+export function pyramidBase(ctx, _w, _h) {
+    const stone = '#54487a', dither = '#463c66', crown = '#a898d4', sill = '#262040'
+    // plinth body, seated into the zigzag
+    for (let x = BASE_X0; x <= BASE_X1; x++) px(ctx, x, baseSeatY(x), 1, BASE_SILL - baseSeatY(x), stone)
+    // two-step checker dither, like the cube band seams and the tunnel frame
+    for (let y = BASE_VERTEX; y < BASE_SILL; y++)
+        for (let x = BASE_X0 + (y & 1); x <= BASE_X1; x += 2) px(ctx, x, y, 1, 1, dither)
+    // lit crown along the zigzag, then the cube-column seam grooves + sill
+    for (let x = BASE_X0; x <= BASE_X1; x++) px(ctx, x, baseSeatY(x), 1, 1, crown)
+    for (const gx of [113, 143]) px(ctx, gx, baseSeatY(gx) + 1, 1, BASE_SILL - baseSeatY(gx) - 1, sill)
+    px(ctx, BASE_X0, BASE_SILL, BASE_X1 - BASE_X0 + 1, 1, sill)
+    // contact shadow: three dithered bands tapering into the floor glow
+    for (const [y0, y1, x0, x1, a] of [[197, 202, 75, 181, 0.3], [203, 209, 79, 177, 0.18], [210, 214, 87, 169, 0.1]])
+        for (let y = y0; y <= y1; y++)
+            for (let x = x0 + (y & 1); x <= x1; x += 2) px(ctx, x, y, 1, 1, `rgba(16,10,32,${a})`)
+}
+
 // The tunnel mouths (#220 item 2): the cabinet's bottom-corner portals — a
 // dark arch with a rim highlight, not a placeholder black square. The spans
 // are the sim's TUNNEL rects (flush with the widest row's edges, pinned in

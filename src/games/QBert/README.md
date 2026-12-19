@@ -78,6 +78,13 @@ the player actually gets, in plain Node.
   for `BERT_LAND_TICKS` before idle. `qbertcheck` pins the schedule and every
    pose's literal bounds — a flat pose set (no tuck, no stretch, no squash)
    goes red.
+- The pyramid stands on its own base, not in mid-air: the cube-bottom zigzag
+   (valley y+24, side vertices y+16) seats a violet-stone plinth — `pyramidBase`
+   with the pure seat `baseSeatY`, pinned in `qbertcheck` — lit crown along the
+   zigzag, seam grooves at the cube columns, and a dithered contact-shadow pool
+   dissolving the sill into the cabinet's floor glow (#9075 gap 3). The
+   Obsidian skin's vault floor (`VAULT_FLOOR_Y`) already seats the row on its
+   lit edge, so that painter's base hook is a no-op.
 - The cube tops tile contiguously, the way the 1982 cabinet does: each iso
    cube's side faces run `CUBE_SIDE` (16) below the top diamond — deep enough
    to reach the front neighbour's top edge, which sits one row-pitch (15)

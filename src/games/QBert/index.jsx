@@ -182,6 +182,9 @@ const QBertGame = () => {
             if (s.phase === 'bonus') { paintBonus(s); return }
             ctx.drawImage(PA.tunnelSprite(-1), TUNNEL.left.x0, TUNNEL.left.y0)
             ctx.drawImage(PA.tunnelSprite(1), TUNNEL.right.x0, TUNNEL.right.y0)
+            // the pyramid's grounded base (#9075 gap 3): plinth + contact
+            // shadow under the bottom row, so the cubes seat INTO it below
+            PA.pyramidBase(ctx, W, H)
             // discs
             for (const d of s.discs) ctx.drawImage(PA.discSprite(Math.floor(t / 4) % DISC_FRAMES), Math.round(d.x - DISC_R), Math.round(d.y - (DISC_RY + 1)))
             // cubes back row to front
