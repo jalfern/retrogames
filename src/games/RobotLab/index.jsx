@@ -993,9 +993,26 @@ export default function RobotLab() {
                 // PIP shows the hand and the workspace ahead. At +0.03 m ahead it sat
                 // centimetres from bench steel at bench range and the feed blew out
                 // to a blank white rectangle (~25% of the frame). Draw-only.
-                wcam.position.set(hp.x - wd.x * 0.09 + wu.x * 0.07, hp.y - wd.y * 0.09 + wu.y * 0.07, hp.z - wd.z * 0.09 + wu.z * 0.07)
+                // #8817 gap #5: axis-following seats still framed the feed at
+                // 0.1-0.3 m off whatever vertical surface the hand faced — brushed
+                // steel blew out under the work-pool spot, the hand's own shaft cut
+                // the frame mid-way: an abstract white rectangle, not a workspace.
+                // A wrist cam earns its keep by showing the work, so aim it at the
+                // live IK target (the point the gripper is actually reaching for)
+                // from a seat clear of the shaft: fingers at the bottom edge,
+                // cavity/bench/crate sharing the frame with the steel. Draw-only.
+                const wtp = sim.arm.target
+                // Seat overhead the hand and nudged back along the hand-to-target
+                // horizontal: the view cone then looks straight down the work axis,
+                // fingers at the bottom edge, and the arm's own links (which run up
+                // and back from the wrist) stay out of it. Up stays hand-tied so the
+                // feed rolls with the wrist like a real tool cam. Draw-only.
+                const wdx = hp.x - wtp.x
+                const wdz = hp.z - wtp.z
+                const wdl = Math.hypot(wdx, wdz) || 1
+                wcam.position.set(hp.x + (wdx / wdl) * 0.1, hp.y + 0.26, hp.z + (wdz / wdl) * 0.1)
                 wcam.up.copy(wu)
-                wcam.lookAt(hp.x + wd.x * 0.42 + wu.x * 0.02, hp.y + wd.y * 0.42 + wu.y * 0.02, hp.z + wd.z * 0.42 + wu.z * 0.02)
+                wcam.lookAt(wtp.x, wtp.y + 0.04, wtp.z)
                 const pw = Math.max(120, Math.round(W() * 0.28))
                 const ph = Math.round(pw * 0.75)
                 const px = W() - pw - 8 - railInsetRef.current
@@ -1005,7 +1022,13 @@ export default function RobotLab() {
                 renderer.setViewport(px, py, pw, ph)
                 renderer.setScissor(px, py, pw, ph)
                 renderer.setScissorTest(true)
+                // #8817 gap #5: the PIP sees the work zone at arm's length, where
+                // the work-pool spot and the steel clip to white at the room
+                // exposure. A real wrist cam carries its own exposure — one stop
+                // down for the inset pass only, restored for the next frame.
+                renderer.toneMappingExposure = 0.75
                 renderer.render(scene, wcam)
+                renderer.toneMappingExposure = 1.0
                 renderer.setScissorTest(false)
                 renderer.setViewport(0, 0, W(), H())
             }
