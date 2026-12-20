@@ -780,6 +780,55 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout (forge slot b, 2026-12-20, #9364) — played: attract (the mode
+picker — one tap from RACE to SHOWOFF), the roster select with its locked
+ladder, a desktop race on real keys (warmup into heat 1: organic carve,
+ollies, grabs, flips, boost on a full meter), and both phone legs on trusted
+CDP touch (390x844 + 844x390: tap-to-start, stick drag through the analog
+law, JUMP tap; the #290 touch re-shows the pad); zero pageerrors on every
+leg, 22 shots. Two player-visible bullets; the top one built and shipped the
+same session, the second left open for the picker.
+
+- **CLOSED (#9364, forge slot b 2026-12-20): the instructor spoke the
+  keyboard's keys to a phone player.** The warmup coach (#8002 item 5) names
+  `Z` / `C` / `X` / `SHIFT` and the arrow keys in four of its six lines; on a
+  touch device those keys do not exist — the phone shows the stick, the
+  GRAB/FLIP/INV chips and the BST button (#894: one FLIP button, the stick
+  tilt picks its direction) — so the slope's only tutorial taught verbs the
+  player cannot press. Caught live at 844x390 with the pad up: "IN THE AIR:
+  … Z FRONT FLIP · C BACK FLIP · X GRAB" over a visible touch trick-pad.
+  Fix = the coach's voice knows which hands it teaches: `makeGame` carries
+  `opts.touch` (the component passes `TOUCH_PAD`, #844's `?touchpad=1` law
+  included), `WARMUP_COACH` gains a `ptext` on every key-named line and
+  `coachWarmup` speaks it when the game is touch — the sim keeps the clock
+  and the fired book (#8002), the component still only renders the card.
+  Proof: a two-leg coach check on trusted legs — the touch leg (390x844,
+  `?touchpad=1`) heard "STICK ← → CARVE … STICK ↑ TUCKS FOR SPEED" and
+  "METER FULL — BST BOOSTS IT INTO THE HILL …", zero keyboard-worded lines
+  (the air line's `when` did not trip inside the check window; its variant
+  rides the same one-expression selection as the three that did); the desktop
+  leg still heard "← → CARVE … ↑ TUCK FOR SPEED" word for word. Gates:
+  588/588 `ssxcheck`, lint trio 0 errors, build green.
+
+- **OPEN (#9364, forge slot b 2026-12-20): the trick-state chip — the one
+  voice that tells a player they are in the air and which trick is
+  previewing — is pale cyan with no scrim on the palest surfaces in the
+  game.** At 1280x720 device scale 1 (scout shot 13) the "A I R" label at
+  chase distance reads barely against the horizon band, and the named
+  previews (`trickPreview`, e.g. INDY AIR) share the same ink on the same
+  element (`text-cyan-200`, no plate — index.jsx's `h.air` line). Every
+  other HUD voice carries a dark plate (SCORE, SPEED, the meter label);
+  this one floats over sky and snow alike. Fix direction for whoever owns
+  it: a scrim or a darker ink that keeps the dusk law (the slope brightest,
+  #6911/#8928) intact.
+
+Ruled out by play, not filed (prose, not a bullet): the portrait leg's tap
+landing on SHOWOFF is the mode picker working as law (one tap, three modes,
+the chips touch-operable by design); the 844x390 trick-meter chip sitting
+close to the coach card is the #9156 measured-band law holding — the card
+rides the band's bottom edge and both stay legible; the rider's smallness at
+chase distance is the chase camera law, not a gap.
+
 ### Polish fix (forge slot a, 2026-12-20, #9337) — changed: the dusk sparkle
 mask, the pad's touch handlers, and a full scout ride of the third rotation
 mountain on all three legs. Two bullets shipped the same session, one ride

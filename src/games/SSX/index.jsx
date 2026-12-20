@@ -1768,7 +1768,7 @@ const SSXGame = () => {
             // seats are the humans there); P2's card is the sim's auto-pick.
             // #9023: the earned venue rides as opts too — the sim enforces the
             // mode law itself, so a stale pick here could never desync a ride.
-            g = makeGame(mode, pin != null ? pin >>> 0 : 0, riderSelRef.current, { twoP: twoPRef.current && !net.active, venue })
+            g = makeGame(mode, pin != null ? pin >>> 0 : 0, riderSelRef.current, { twoP: twoPRef.current && !net.active, venue, touch: TOUCH_PAD })
             shownHeat = g.heat
             setCourseVisuals()
             keys.clear()
