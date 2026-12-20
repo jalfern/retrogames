@@ -1848,6 +1848,15 @@ export const PROP_COLLIDERS = [
     // filter: kiosk 2.8 and lamp 3.2 stand above the lens->skater line; the
     // curb's low course and the planters stay off it, #9001's own low-kind law.
     ...PLAZA_CORRIDOR_KIT.filter((k) => (PROP_TOP[k.kind] || 0) >= 1.5),
+    // #9354 — the plaza BAND kit's OCCLUDING columns join through the same
+    // filter: its two sign posts (2.2) and the lamp (3.2) stand above the
+    // lens→skater line; the benches (0.5), planters (0.65) and the bollards
+    // (no PROP_TOP entry) stay below it, #9001's own low-kind law. The band
+    // is draw-only mid-ground (#9042), so its signs sat in NO refusal set:
+    // the recorded flat line's frame-03 put the chase lens behind a band sign
+    // and the skater out of frame for ~0.5 s — the slab ate two-thirds of the
+    // frame. The walk now stops before the post like any L7 column.
+    ...PLAZA_BAND_KIT.filter((k) => (PROP_TOP[k.kind] || 0) >= 1.5),
 ].map((k) => {
     const s = k.s || 1
     const y0 = parkHeight(k.x, k.z)
