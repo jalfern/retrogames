@@ -2504,6 +2504,27 @@ export function drawPickup(ctx, p, camX) {
     const bobY = (stuck ? 0 : Math.round(Math.sin(p.bob / 9) * 2)) + hopY
     const y = Math.round(p.y) + bobY
     drawShadow(ctx, sx, Math.round(p.y) + 1, 12, 0.3)
+    if (p.kind === 'chicken') {
+        // #9168 item 1: the breath between fights — a roast bird, original
+        // pixel ink per docs/ART.md (never the cabinet's sprite): roast-gold
+        // body over a sear-brown base, the breast risen, two sear stripes,
+        // the bone grinning out at the flight side. The bob above is the
+        // steel loop's own — the bird breathes like everything else here.
+        ctx.fillStyle = '#b06a28'
+        ctx.fillRect(sx - 6, y - 7, 12, 7)      // the body, sear-brown
+        ctx.fillRect(sx - 4, y - 9, 8, 2)       // the breast rises
+        ctx.fillStyle = '#e8a33c'
+        ctx.fillRect(sx - 4, y - 8, 6, 3)       // roast-gold sheen
+        ctx.fillRect(sx - 2, y - 9, 3, 1)
+        ctx.fillStyle = '#7a4418'
+        ctx.fillRect(sx - 5, y - 4, 10, 1)      // the sear line under
+        ctx.fillRect(sx + 1, y - 7, 1, 3)       // a stripe down the breast
+        ctx.fillStyle = '#e8ecf2'
+        ctx.fillRect(sx + 6, y - 8, 3, 2)       // the bone out
+        ctx.fillRect(sx + 8, y - 9, 1, 1)
+        ctx.fillRect(sx + 8, y - 7, 1, 1)
+        return
+    }
     if (stuck && p.kind === 'knife') {
         // #2819 item 1: the blade stands proud of the asphalt and quivers
         const jit = p.stick > 15 ? p.stick % 2 : 0
@@ -2601,6 +2622,11 @@ export const WEAPON_INK = {
     stick: '#e8c87a', knife: '#e8ecf2', whip: '#b07840',
     bat: '#e8c87a', rock: '#b8bcc4', dynamite: '#e05548', carton: '#c8a068',
 }
+// #9168 item 1: the breath between fights wears the same law (#8513/#9091) —
+// the food names itself and inks its own, so the HUD reads the meal the way it
+// reads the hand. One bird on the shelf; the table keeps its shape.
+export const FOOD_LABEL = { chicken: 'CHICKEN' }
+export const FOOD_INK = { chicken: '#e8a33c' }
 
 export function drawHud(ctx, gs, playing = true, p2wake = false) {
     ctx.fillStyle = 'rgba(4,6,14,0.72)'
@@ -2773,7 +2799,12 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     // after the band so the dark strip never dims the name. Clear of every top law
     // (#2895/#2899/#4837/#7775/#2874/#2882/#2889) by geometry, co-op included: Jimmy's
     // gauge rides the right edge (x>=264) and the label ends at x=113 at the latest.
-    if (gs.billy.weapon) label(ctx, WEAPON_LABEL[gs.billy.weapon] || 'STICK', 66, H - 8, WEAPON_INK[gs.billy.weapon] || '#e8c87a', 1)
+    // #9168 item 1: the eat beat — the bird's name takes the hand's column for
+    // the blink (#9091's law: same column, same rows, painted after the band),
+    // and the hand's name rides back when the beat lapses. One name at a time:
+    // the meal answers for the moment it matters.
+    if (gs.eatFlash && gs.eatFlash.t % 8 < 6) label(ctx, FOOD_LABEL.chicken, 66, H - 8, FOOD_INK.chicken, 1)
+    else if (gs.billy.weapon) label(ctx, WEAPON_LABEL[gs.billy.weapon] || 'STICK', 66, H - 8, WEAPON_INK[gs.billy.weapon] || '#e8c87a', 1)
 }
 
 // wave / banner one-message-at-a-time overlays (never over the HUD)
