@@ -30,6 +30,12 @@
 // a climber and spends one shared life; the partner must reach the body and
 // touch it to revive. Solo, summit 3 is impossible — and the audit proves the
 // revive is load-bearing.
+//
+// Ground beasts (#9465 scout): the original walks every stage with animals on
+// the ground row. Same fixed-patrol idiom as the condors, but on the floor:
+// a beast is 1.0 tall, so a full jump (rise 2.1) clears it in the open —
+// under the massif the jump ceiling is 0.5 and a beast there would be a wall,
+// which is why every band lives in the open approach (levels.js).
 
 export const W = 15
 export const H = 34
@@ -59,10 +65,24 @@ export const CFG = {
     down: true,                // #3151 the DOWN verb: dive, shelf drop-through, crouch
     shoulder: true,            // the partner's head is ground (the co-op)
     revive: true,              // touch revives a downed climber
+    beast: true,               // #9465 ground beasts down a climber on touch
     moveLeft: true, moveRight: true,
 }
 
 const idx = (x, y) => y * W + x
+
+// A ground beast: 1.0 tall (a full jump's rise of 2.1 clears it), patrol box
+// in cell units, feet on whatever row it spawned on. Same fixed-triangle-wave
+// idiom as the condors — deterministic, so a route can be timed and audited.
+export const BEAST_H = 1.0
+export const BEAST_HW = 0.45
+
+// The one place a beast is born: level data in, live entity out, feet default
+// to the floor row (H-2 — the same row the climbers spawn on). Both makeGame
+// and the planner's nextMountain call this, so a mountain change can never
+// leave a stale beast behind.
+export const mkBeasts = (level) =>
+    (level.beasts || []).map((e, i) => ({ id: i, ...e, y: e.y ?? H - 2, dir: e.dir || 1 }))
 
 export function cellAt(g, cx, cy) {
     if (cx < 0 || cx >= W || cy < 0 || cy >= H) return ROCK   // world edges are rock
@@ -84,6 +104,7 @@ export function stateHash(g) {
     let s = `${g.tick}|${g.level}|${g.lives}|${g.score}|${g.end}`
     for (const c of g.climbers) s += `|${c.x.toFixed(4)},${c.y.toFixed(4)},${c.vy.toFixed(4)},${c.down ? 1 : 0}${c.climbing ? 'C' : ''}`
     for (const b of g.birds) s += `|b${b.x.toFixed(4)},${b.dir}`
+    for (const e of g.beasts) s += `|e${e.x.toFixed(4)},${e.dir}`
     s += '|' + (g.carrot ? g.carrot.join(',') : '-') + (g.carrotTaken ? '!' : '')
     for (let i = 0; i < g.grid.length; i++) s += String.fromCharCode(48 + g.grid[i])
     return hash(s)
@@ -95,6 +116,7 @@ export function cloneGame(g) {
         grid: Uint8Array.from(g.grid),
         climbers: g.climbers.map(c => ({ ...c })),
         birds: g.birds.map(b => ({ ...b })),
+        beasts: g.beasts.map(e => ({ ...e })),
         carrot: g.carrot ? [...g.carrot] : null,
         events: [],
     }
@@ -323,6 +345,18 @@ function stepClimber(g, c, inp, partner) {
                 return
             }
         }
+        // ---- ground beasts (#9465): the animal owns the floor row. A full
+        // jump (rise 2.1) clears its 1.0 height in the open; the band lives
+        // where that jump exists, so the dodge is a skill, not a lottery.
+        if (CFG.beast) {
+            for (const e of g.beasts) {
+                if (Math.abs(c.x - e.x) < CFG.hw + BEAST_HW &&
+                    c.y > e.y - BEAST_H && c.y - CFG.h < e.y) {
+                    goDown(g, c, 'beast')
+                    return
+                }
+            }
+        }
     }
     // ---- the carrot ends the mountain ----
     if (!g.end && !g.carrotTaken && g.carrot) {
@@ -349,6 +383,11 @@ export function step(g, inputs = { a: {}, b: {} }) {
         b.x += b.dir * b.spd
         if (b.x >= b.max) { b.x = b.max; b.dir = -1 }
         if (b.x <= b.min) { b.x = b.min; b.dir = 1 }
+    }
+    for (const e of g.beasts) {
+        e.x += e.dir * e.spd
+        if (e.x >= e.max) { e.x = e.max; e.dir = -1 }
+        if (e.x <= e.min) { e.x = e.min; e.dir = 1 }
     }
 
     const [a, b] = g.climbers
@@ -380,6 +419,7 @@ export function makeGame(level) {
         carrotTaken: false,
         climbers: [newClimber(level.spawn.x, level.spawn.y, 0), newClimber(level.spawn.x, level.spawn.y, 1)],
         birds: (level.birds || []).map((b, i) => ({ id: i, ...b, dir: b.dir || 1 })),
+        beasts: mkBeasts(level),
         lives: level.lives ?? CFG.lives,
         score: level.score || 0,
         tick: 0,

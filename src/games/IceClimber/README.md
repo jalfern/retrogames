@@ -50,13 +50,23 @@ and the audit pins it (`revive=false` must fail the forced-accident pin).
   bail was 60000). Entry-relative so a PROGNOSIS clone aged deep into a
   session still gets its full remaining budget; `icecheck` pins all three
   properties (trimmed value, scaling loop, aged-state resume).
-- `scripts/icecheck.mjs` — the Node audit (59 checks, 6 mutants).
+- `scripts/icecheck.mjs` — the Node audit (88 checks, 7 mutants).
 - `scripts/iceplay.mjs` — the browser proof (17 checks): simultaneous keys,
   tiles deleted by real keystrokes, paint-follows-physics, a stack-jump win
   won with real fingers, condor down, partner revive, pause door.
 
 ## The rules worth remembering
 
+- **The beast band lives in the OPEN approach, by geometry (#9465).** A full
+  jump rises 2.1 — enough to clear a 1.0-tall beast only where the head row
+  finds no ice. Cols 2–4 are the only ground that clears; under the massif the
+  jump ceiling is 0.5 and a beast there would be a wall, so every band ends
+  short of the flank (col 5) and the autopilot's hop gate clone-verifies each
+  hop against the triangle-wave patrol before committing (the jump stalls on
+  the massif face, so landing safety is phase-dependent — hand math is not
+  trustworthy, the clone is). A downed climber is immune to beasts; a body
+  knocked down INSIDE a band's reach cannot be safely walked to — revive it
+  from outside the band, or wait for the patrol to turn.
 - **DOWN is a verb (#3151).** Off a partner's head it dismounts; on a PLAT
   shelf it drops through (the classic); on solid ground it answers with a
   crouch tell; held while climbing it cuts the grip into a dive (`CFG.dive`,

@@ -128,6 +128,7 @@ section('RULE PINS (each one is the game, not a mood)')
 {
     // un-punched ice blocks an upward climb; a bored shaft does not
     const g = sim.makeGame(buildLevel(0))
+    g.beasts.length = 0   // mechanism pin — the animal is pinned in BEASTS, not here
     let t = 0
     for (; t < 900 && Math.abs(g.climbers[0].x - 8.5) > 0.12; t++) sim.step(g, { a: { r: 1 }, b: {} })
     const y0 = g.climbers[0].y
@@ -164,6 +165,62 @@ section('RULE PINS (each one is the game, not a mood)')
     for (let t = 0; t < 20; t++) sim.step(g3, { a: {}, b: {} })
     sim.CFG.revive = true
     ok(g3.climbers[0].down, 'a touch revived with revive DISABLED — the rule switch is not wired')
+}
+// ------------------------------------------------------- ground beasts #9465 ----
+section('BEASTS (#9465: the animal owns the floor row)')
+{
+    // Every mountain walks with one, and the band obeys two geometry laws:
+    // its reach never touches an idle spawn, and it lives only where a full
+    // jump exists — the open approach. Under the massif the jump ceiling is
+    // 0.5 and a beast there would be a wall, not a dodge.
+    for (let i = 0; i < LEVELS.length; i++) {
+        const meta = buildLevel(i)
+        const g = sim.makeGame(meta)
+        ok(g.beasts.length === 1, `${meta.name}: ${g.beasts.length} beasts — every mountain walks with exactly one`)
+        const e = g.beasts[0]
+        const reach = sim.CFG.hw + sim.BEAST_HW
+        ok(e.min - reach > meta.spawn.x,
+            `${meta.name}: beast reach ${(e.min - reach).toFixed(2)} touches the spawn ${meta.spawn.x} — an idle climber dies before the walk`)
+        ok(e.max < 5,
+            `${meta.name}: beast band reaches the massif flank (col 5) — the dodge stall lives at the face, the band must stay in the open approach`)
+        ok(e.y === sim.H - 2, `${meta.name}: beast feet at y=${e.y}, not the floor row ${sim.H - 2}`)
+    }
+}
+{
+    // Walking into a beast downs the climber, spends one shared life, and the
+    // event names the cause. This is the pin the `beast=false` mutant kills.
+    const g = sim.makeGame(buildLevel(0))
+    g.climbers[0].x = 2.5
+    let downAt = -1
+    for (let t = 0; t < 90 && downAt < 0; t++) {
+        sim.step(g, { a: { r: 1 }, b: {} })
+        if (g.events.some(e => e.type === 'down')) downAt = t
+    }
+    ok(downAt >= 0, 'a climber walking the corridor into a beast was never downed')
+    ok(g.events.some(e => e.type === 'down' && e.cause === 'beast'), 'the down did not name the beast')
+    ok(g.lives === sim.CFG.lives - 1, `a beast down must cost exactly one shared life: lives=${g.lives}`)
+    ok(g.climbers[1].y === 32 && !g.climbers[1].down, 'the beast took the wrong climber (setup bug, not a rule)')
+}
+{
+    // The dodge is a skill, not a lottery: the player policy the planner's hop
+    // gate implements — walk right, tap JUMP when a CLOSING beast sits inside
+    // the hop window [1.9, 2.5] (the rise of 2.1 clears the animal's 1.0 with
+    // the crossing finishing mid-air) — crosses the whole band with the
+    // climber alive and the jump counted.
+    const g = sim.makeGame(buildLevel(0))
+    const c = g.climbers[0]
+    c.x = 2.5
+    let crossed = false
+    for (let t = 0; t < 240 && !crossed; t++) {
+        const e = g.beasts[0]
+        const dx = e.x - c.x
+        const hop = c.grounded && dx > 0 && dx >= 1.9 && dx <= 2.5 && dx * e.dir < 0
+        sim.step(g, { a: hop ? { r: 1, j: 1 } : { r: 1 }, b: {} })
+        crossed = c.x > 5.6 && !c.down   // past the band's right reach (4.8 + 0.75)
+    }
+    ok(crossed, `the timed hop did not cross the band (x=${c.x.toFixed(2)}, down=${c.down}) — the dodge is a lottery`)
+    ok(c.jumps >= 1, 'the crossing never jumped — the policy walked through the animal')
+    ok(!c.down, 'the timed hop still ate the beast — the rise of 2.1 does not clear 1.0')
 }
 {
     // the shoulder rule is NOT decorative: stand a climber on a climber
@@ -216,6 +273,7 @@ section('RULE PINS (each one is the game, not a mood)')
     ok(!evs.some(e => e.type === 'land' && Math.round(p.y) === 6), 'the drop re-landed ON the shelf it fell through')
     // dive: grip the column, then DOWN releases it with a fast-fall kick
     const d = sim.makeGame(buildLevel(0))
+    d.beasts.length = 0   // mechanism pin — the animal is pinned in BEASTS, not here
     const c = d.climbers[0]
     let t = 0
     for (; t < 900 && Math.abs(c.x - 8.5) > 0.12; t++) sim.step(d, { a: { r: 1 }, b: {} })
@@ -231,6 +289,7 @@ section('RULE PINS (each one is the game, not a mood)')
 {
     // #3151 THE BORE ANSWERS WHILE IT WORKS: chips arrive before the cell pops.
     const g = sim.makeGame(buildLevel(0))
+    g.beasts.length = 0   // mechanism pin — the animal is pinned in BEASTS, not here
     const c = g.climbers[0]
     let t = 0
     for (; t < 900 && Math.abs(c.x - 8.5) > 0.12; t++) sim.step(g, { a: { r: 1 }, b: {} })
@@ -256,13 +315,15 @@ section('DETERMINISM (the attract demo IS a replay of this solve)')
     const h1 = sim.stateHash(g)
     const r = replay(buildLevel(0), p.script, p.advanceAt)
     ok(sim.stateHash(r) === h1, `replaying the solve through step() diverged — the sim is not a pure function (replay ${sim.stateHash(r)} vs ${h1})`)
-    // tamper: flip the FIRST player-A jump tick (the stack's first hop)
-    const jTick = p.script.findIndex(t => t.a.j)
+    // tamper: flip the LAST player-A jump (THE STACK's hop onto the carrot —
+    // the co-op apex; the earlier A jumps are beast hops, and dropping one of
+    // those only costs a life, which proves nothing about the stack)
+    const jTick = p.script.findLastIndex(t => t.a.j)
     ok(jTick > 0, 'the winning script contains no player-A jump — tamper probe could not run')
     const bad = p.script.map((t, i) => (i === jTick ? { ...t, a: { ...t.a, j: 0 } } : t))
     const w = replay(buildLevel(0), bad, p.advanceAt)
     ok(sim.stateHash(w) !== h1, 'the hash ignores a dropped jump — determinism could not catch a desync')
-    ok(w.end !== 'win', 'THE STACK was cleared with the first hop not taken — the stack was theatre')
+    ok(w.end !== 'win', 'THE STACK was cleared with the carrot hop not taken — the stack was theatre')
 }
 
 // --------------------------------------------------------------- mutations ------
@@ -289,6 +350,14 @@ if (MUT) {
         sim.step(g, { a: {}, b: {} })
         sim.step(g, { a: { d: 1 }, b: {} })
         return g.events.some(e => e.type === 'crouch')
+    })
+    // #9465: the beast must be load-bearing for its own pin — silence it and
+    // the walk-into-animal check loses its accident (the animal is a ghost)
+    tryMut('beast=false (the animal is a ghost)', { beast: false }, () => {
+        const g = sim.makeGame(buildLevel(0))
+        g.climbers[0].x = 2.5
+        for (let t = 0; t < 90; t++) sim.step(g, { a: { r: 1 }, b: {} })
+        return g.climbers[0].down
     })
 }
 
