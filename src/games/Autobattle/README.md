@@ -89,7 +89,11 @@ same inputs, same duel. Mastery is the content.
   for the bot, and the slice-2 win pins survive slice 3 untouched.
 - `art.js` — the look: pixel-map pieces (14×18, drawn 1:1 — the knight's
   crested helm, the bishop's mitre and flaring robe, the rook's crenellated
-  tower), the deterministic marble grain (integer hash, never `Math.random`),
+  tower), each with a 1px silhouette rim in the side's deepest tone and a 1px
+  contact-shadow band at the baseline, so a piece reads on every square and
+  plane — ivory on cream included — and stands on the surface instead of
+  floating over it; the deterministic marble grain (integer hash, never
+  `Math.random`),
   a hand-set 3×5 font, the warm-world/cold-arena duality, the snap transition.
   The dormant rook draws dim on the world map until deployed; the HUD names
   the pad's driver (ROOK/KNIGHT) once the rook is out.

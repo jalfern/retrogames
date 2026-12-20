@@ -7,13 +7,16 @@
 // The two planes must read as two planes at a glance: the world map is a
 // warm marble chessboard under lamplight; the arena is a cold void plane with
 // a glowing grid — the snap between them is the game's signature move.
+// Every piece carries a 1px silhouette rim and a contact shadow, so it reads
+// on every square and plane — ivory on cream included — and stands on the
+// surface instead of floating over it.
 
 import { W, H, WORLD, ARENA, HP } from './sim.js'
 
 // ---- the palette (the duality, declared once) ----
 export const PAL = {
-  light: { body: '#e9d9a9', shade: '#b39055', high: '#fff6d8', eye: '#3a2414', base: '#7c5c2e', glow: '#f8d030' },
-  dark: { body: '#54406e', shade: '#2a1c3e', high: '#9678be', eye: '#d9aef5', base: '#332347', glow: '#b070e8' },
+  light: { body: '#e9d9a9', shade: '#b39055', high: '#fff6d8', eye: '#3a2414', base: '#7c5c2e', glow: '#f8d030', rim: '#3a2414' },
+  dark: { body: '#54406e', shade: '#2a1c3e', high: '#9678be', eye: '#d9aef5', base: '#332347', glow: '#b070e8', rim: '#150d24' },
   boardLight: '#c9b585',
   boardDark: '#5a4632',
   boardEdge: '#2a1f14',
@@ -164,23 +167,37 @@ function buildSprite(side, flip, alpha = 1, form = 'knight') {
   const pal = PAL[side]
   const rows = flip ? mirror(SPRITES[form] || KNIGHT) : (SPRITES[form] || KNIGHT)
   const eye = EYE[form] || EYE.knight
+  // 16 x 20: the 14 x 18 map plus a 1px rim ring on every side
   const cv = document.createElement('canvas')
-  cv.width = 14
-  cv.height = 18
+  cv.width = 16
+  cv.height = 20
   const c = cv.getContext('2d')
   c.globalAlpha = alpha
+  const solid = (r, col) =>
+    r >= 0 && r < rows.length && col >= 0 && col < 14 && rows[r][col] !== '.'
+  // the rim: one 1px silhouette stroke around the whole piece, in the side's
+  // deepest tone — without it ivory-on-cream melts and the dark side muddies
+  c.fillStyle = pal.rim
+  for (let r = -1; r <= rows.length; r++) {
+    for (let col = -1; col <= 14; col++) {
+      if (solid(r, col)) continue
+      if (solid(r - 1, col) || solid(r + 1, col) || solid(r, col - 1) || solid(r, col + 1)) {
+        c.fillRect(col + 1, r + 1, 1, 1)
+      }
+    }
+  }
   for (let r = 0; r < rows.length; r++) {
     for (let col = 0; col < rows[r].length; col++) {
       const ch = rows[r][col]
       if (ch === '.') continue
       c.fillStyle = ch === 'B' ? pal.body : ch === 'S' ? pal.shade : ch === 'H' ? pal.high : pal.base
-      c.fillRect(col, r, 1, 1)
+      c.fillRect(col + 1, r + 1, 1, 1)
     }
   }
   // the eye — a bright pixel with a 1px socket
   const er = flip ? rows[eye.r].length - 1 - eye.c : eye.c
   c.fillStyle = pal.eye
-  c.fillRect(er, eye.r, 1, 1)
+  c.fillRect(er + 1, eye.r + 1, 1, 1)
   spriteCache.set(key, cv)
   return cv
 }
@@ -206,7 +223,11 @@ export function drawKnight(ctx, cx, by, side, tick = 0, opts = {}) {
     }
     ctx.restore()
   }
-  ctx.drawImage(spr, x, y)
+  // the contact shadow: a 1px band at the baseline, so the piece stands on
+  // the square or the plane instead of floating a sticker over it
+  ctx.fillStyle = '#00000045'
+  ctx.fillRect(x, by + 1, 14, 1)
+  ctx.drawImage(spr, x - 1, y - 1)
   if (squash > 0) {
     // landing dust
     ctx.fillStyle = '#00000033'
