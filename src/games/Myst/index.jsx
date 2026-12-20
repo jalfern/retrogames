@@ -72,6 +72,9 @@ const MystGame = () => {
   const [hoverSpot, setHoverSpot] = useState(null)
   const hoverRef = useRef(null)
   const touchRef = useRef(null)
+  // #9335 — the focus ring's in-scene anchor: the frame loop writes its
+  // transform every frame while the keyboard focus is set.
+  const focusMarkRef = useRef(null)
   // #1624 WATCH: the island plays itself on solveScript's proven route.
   const watchingRef = useRef(false)
   const [watching, setWatching] = useState(false)
@@ -315,6 +318,12 @@ const MystGame = () => {
     // real finger replaces it (setHover).
     let focusId = null
     const clearFocus = () => { focusId = null; setHoverSpot(null) }
+    // #9335 — the focus ring's anchors: spot id → mesh, and the scratch the
+    // per-frame projection reuses (no allocation in the loop).
+    const spotMesh = new Map()
+    for (const h of hot) if (!spotMesh.has(h.id)) spotMesh.set(h.id, h.mesh)
+    const _markBox = new THREE.Box3()
+    const _markV = new THREE.Vector3()
 
     const doAction = (a) => {
       const prevNode = gs.node
@@ -740,6 +749,37 @@ const MystGame = () => {
         }
       }
       renderer.render(scene, camera)
+      // #9335 — the focus ring rides the focused spot's projected centre: the
+      // band cue names the spot, the ring shows WHERE it is, so the keyboard
+      // player reads the cue at a glance instead of hunting the scene (the
+      // mechWalk cone's call lever and boarding spot sit 4° apart — a name in
+      // the band alone cannot tell them apart). Object-contain letterboxing
+      // maps back through containMap, the transform pick() runs in reverse.
+      // A spot out of frame (the cage hangs above the mechWalk frame until the
+      // lever calls it) clamps the ring to the frame edge instead of hiding:
+      // "focus is up there" is still readable at a glance, and points the
+      // player at the very lever the cage's needMsg sends them to.
+      const markEl = focusMarkRef.current
+      if (markEl) {
+        const mm = focusId ? spotMesh.get(focusId) : null
+        if (!mm) markEl.style.opacity = '0'
+        else {
+          _markBox.setFromObject(mm)
+          _markBox.getCenter(_markV)
+          _markV.project(camera)
+          let nx = _markV.x, ny = _markV.y
+          if (nx !== nx || ny !== ny) { markEl.style.opacity = '0' }
+          else {
+            if (_markV.z > 1) { nx = -nx; ny = -ny } // behind the lens: mirror, then clamp
+            const r = canvas.getBoundingClientRect()
+            const cm = containMap(VW, VH, r.width, r.height)
+            const x = cm.ox + (Math.max(-0.94, Math.min(0.94, nx)) + 1) * 0.5 * VW * cm.s
+            const y = cm.oy + (1 - Math.max(-0.94, Math.min(0.94, ny))) * 0.5 * VH * cm.s
+            markEl.style.opacity = '1'
+            markEl.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
+          }
+        }
+      }
       canvas.style.filter = fade > 0 ? `brightness(${1 - fade})` : 'none'
       if (gs.time !== hudStamp || fade > 0.9) { hudStamp = gs.time; syncHud(gs) }
     }
@@ -1235,6 +1275,17 @@ const MystGame = () => {
   return (
     <div className="absolute inset-0 bg-black overflow-hidden font-mono select-none" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
       <div ref={stageRef} className="absolute inset-0" />
+
+      {/* #9335 — the focus ring: the keyboard focus cue's in-scene anchor. The
+          frame loop writes its transform every frame while the focus is set
+          (via 'key'); the band below still names the spot. Mouse hover keeps
+          the 1993 cursor's job and touch keeps the press cue — this ring is
+          the keyboard player's eye. */}
+      {screen === 'play' && !hud.ending && hoverSpot && hoverSpot.via === 'key' && (
+        <div ref={focusMarkRef} data-mystmark={hoverSpot.id} className="absolute left-0 top-0 z-10 pointer-events-none" style={{ opacity: 0, transition: 'opacity 120ms linear' }}>
+          <div className="w-5 h-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-amber-300/85 shadow-[0_0_10px_rgba(252,211,77,0.45)] animate-pulse" />
+        </div>
+      )}
 
       {/* #1031 — the linking-book starfield: the page cover rushes up, the
         seam of light opens, and the Ages wheel past until the destination
