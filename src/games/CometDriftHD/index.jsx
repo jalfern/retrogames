@@ -2319,8 +2319,17 @@ export default function CometDriftHD() {
                 // black frame. Alpha is not light.
                 let lum = 0
                 for (let i = 0; i < buf.length; i += 4) lum += buf[i] + buf[i + 1] + buf[i + 2]
-                if (lum === 0 && ++blackRuns >= 2) healIfNeeded('black frames')
-                else blackRuns = 0
+                // #9257 round 8: the accumulator WAS the fifth blind layer.
+                // `lum === 0 && ++blackRuns >= 2` with `else blackRuns = 0`
+                // reset the run on every sub-threshold BLACK read, so the
+                // counter oscillated 0->1->0 and could never reach 2 — the
+                // law never fired on any machine (measured end-to-end: forced
+                // void, nine consecutive lum-0 beats from pixelHeartbeat,
+                // zero heals). Accumulate on black, reset only on light —
+                // the census net's proven shape, same designed 2-beat rule.
+                if (lum === 0) {
+                    if (++blackRuns >= 2) healIfNeeded('black frames')
+                } else blackRuns = 0
             } catch { /* no readback available */ }
         }
 
