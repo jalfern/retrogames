@@ -835,6 +835,40 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **CLOSED by #9291 — a straight press leaned on the wood instead of walking
+  round it** (scout #7294 round 5, slot d, played as a player: attract, the
+  kidnapping movie, an organic desktop run on real keys, both phone legs): the
+  street's three squat barrels are solid to a grounded body and the goons' law
+  walked them AROUND — `moveEntity`'s k-slip slides a refused step to the
+  nearest open lane, "real thugs walk AROUND the barrels, they do not lean on
+  them." The fighters wore no slip of their own: a held forward into a barrel
+  froze the seat on the spot (the walk denies the x-step and stops), while the
+  wave gate waits on `leadX` and the stage clock runs — a player who does not
+  know to steer depth or hop bleeds a life every 99 s on an empty street
+  (measured headless: seed 1 frozen at x=419 against the 560 trigger, clock
+  deaths at ticks 5944 and 11884 with foes empty; the browser run's wave-3
+  window was the same freeze with the clock at 10). **STRUCK — shipped this
+  session (#9291, branch `forge/dd-scout-5`)**: a refused horizontal step with
+  no depth wanted takes the same slip the goons wear — down lane first, then
+  up, the enemy law's own order, inside the band; depth input is never
+  slipped, so the dodge axis stays the player's. Pinned by ddragoncheck's
+  #9291 trio: the held forward slips to an open lane and passes the wood, the
+  slip stays inside the street band, and a held forward reaches the third
+  wave's trigger end to end — plus the wood's own denial re-pinned lane-held
+  (boots still stop while the lane is held: props are solid, not paint).
+  Prove-red: lift the slip and the trio reddens on the lean.
+- **OPEN — the run has no ending: the rescue banner is the whole curtain**
+  (same round): after the ropes part and the cheer pays, the run closes on a
+  2.5 s banner — `MARIAN SAVED! / THANKS, BILLY! / BONUS 1000` — and the same
+  Walnuts Street reopens with no loop tell: `gs.cleared` and `gs.loop` are sim
+  truth the screen never shows. The arcade closed the run with an ending
+  sequence — the rescue, then the message the two players remember (the
+  brothers turn on each other for Marian, the winner takes her), then a
+  closing card — before it looped. A player who finishes the run gets no
+  conclusion at all, and the loop's speed-up (#8399) arrives unannounced.
+  Next round owns it: an ending-sequence card between the cheer and
+  `loopRun` (draw-only, skippable), a loop tell on the stage pill, and the
+  arcade's twist message where two human seats can read it.
 - **CLOSED by #9153 — the co-op seat tag sat beside the wrong life bank**
   (scout #7294 round 3, slot d, played as a player: the attract demo, an
   organic desktop run on real keys, both phone legs): the HUD's only seat

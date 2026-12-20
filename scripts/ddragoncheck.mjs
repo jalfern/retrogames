@@ -699,8 +699,10 @@ const paintFighter = (state) => ({
     gs.camLock = true; gs.camX = 280
     gs.waveIdx = 9; gs.waveActive = false
     gs.billy.x = 400; gs.billy.y = bar.y; gs.billy.face = 1
-    for (let i = 0; i < 60; i++) { step(gs, { right: true }); gs.events.length = 0 }
-    r.check('barrel: boots stop at the wood — props are solid, not paint', gs.billy.x <= bar.x - 9.5, `x=${gs.billy.x.toFixed(1)} vs barrel ${bar.x}`)
+    // #9291: the wood's own denial is the law — hold the lane (y re-pinned
+    // every tick) so the straight press's slip cannot rescue the read.
+    for (let i = 0; i < 60; i++) { gs.billy.y = bar.y; step(gs, { right: true }); gs.events.length = 0 }
+    r.check('barrel: boots stop at the wood while the lane is held — props are solid, not paint', gs.billy.x <= bar.x - 9.5, `x=${gs.billy.x.toFixed(1)} vs barrel ${bar.x}`)
     let around = false
     for (let i = 0; i < 40 && gs.billy.y > bar.y - 12; i++) { step(gs, { up: true, right: true }); gs.events.length = 0 }
     for (let i = 0; i < 120 && !around; i++) { step(gs, { right: true }); gs.events.length = 0; if (gs.billy.x > bar.x + 11) around = true }
@@ -719,6 +721,38 @@ const paintFighter = (state) => ({
     r.check('barrel: the lash splinters it (+100)', !gs.barrels.includes(bar2) && gs.score >= scoreBefore + 100, `gone=${!gs.barrels.includes(bar2)} score ${scoreBefore}->${gs.score}`)
     r.check('barrel: and it spits out the steel inside', gs.pickups.some((p) => ['knife', 'whip', 'stick'].includes(p.kind)), `dropped=${gs.pickups.map((p) => p.kind).join(',') || 'nothing'}`)
     r.check('barrel: mid-lane wood never wedges a body — stuckFree keeps the street flowing', gs.billy.x > 0 && gs.barrels.length >= 1, `billy x=${gs.billy.x.toFixed(0)} barrels=${gs.barrels.length}`)
+}
+
+{ // #9291 — the straight press walks AROUND the wood: the fighters wear the
+  // goons' k-slip law ("real thugs walk AROUND the barrels, they do not lean
+  // on them"), and the street's gate no longer waits on a leaning dragon.
+    const gs = makeGame(22)
+    const bar = gs.barrels.find((q) => q.x === 430)
+    gs.camLock = true; gs.camX = 280
+    gs.waveIdx = 9; gs.waveActive = false
+    gs.billy.x = 400; gs.billy.y = bar.y; gs.billy.face = 1
+    let slipped = -1
+    for (let i = 0; i < 120; i++) {
+        step(gs, { right: true }); gs.events.length = 0
+        if (slipped < 0 && Math.abs(gs.billy.y - bar.y) > 4) slipped = i
+    }
+    r.check('#9291 the held forward slips to an open lane — it never leans on the wood',
+        slipped >= 0 && gs.billy.x > bar.x + 11,
+        `slip@${slipped} x=${gs.billy.x.toFixed(1)} y=${gs.billy.y.toFixed(1)} vs barrel ${bar.x},${bar.y}`)
+    r.check('#9291 the slip stays inside the street band', gs.billy.y >= DEEP_TOP && gs.billy.y <= DEEP_BOT,
+        `y=${gs.billy.y.toFixed(1)} band ${DEEP_TOP}..${DEEP_BOT}`)
+    // end to end: a held forward walks the street and opens the gate the
+    // lean used to hold — the freeze's own measurement (seed 1: frozen at
+    // 419 against the 560 trigger, clock deaths on the empty street).
+    const g2 = makeGame(7)
+    let reached = -1
+    for (let i = 0; i < 3000; i++) {
+        g2.enemies.length = 0
+        step(g2, { right: true }); g2.events.length = 0
+        if (g2.billy.x > 560) { reached = i; break }
+    }
+    r.check('#9291 a held forward reaches the third wave trigger — the lean no longer holds the street',
+        reached >= 0, `x=${g2.billy.x.toFixed(1)} @${reached}`)
 }
 
 { // S2 — one weapon in hand; and the stage loop re-arms the street
