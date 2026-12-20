@@ -2606,6 +2606,11 @@ export function bedFor(gs) {
     if (gs.intro) return null
     if (gs.enemies.some((e) => CLOSERS.includes(e.kind))) return 'ddBoss'
     if (gs.stage === 4 && gs.marian && (gs.marian.freed || rescueReady(gs))) return 'ddEnd'
+    // #9177: the fight changes rooms — the factory floor (3) gets the press
+    // room, the hideout (4) its cold room, until the ropes lift the ending.
+    // The building site (2) is still the street's fight.
+    if (gs.stage === 3) return 'ddFactory'
+    if (gs.stage === 4) return 'ddHideout'
     return 'ddStreet'
 }
 

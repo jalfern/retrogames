@@ -426,6 +426,15 @@ S4 (the second dragon, #2807):
   the bed (#2336's law).
   Attract stays quiet; the opening movie runs on its own voices and the theme
   drops when the street opens.
+- **The place beds (#9177)**: the fight changes rooms, so the room changes the
+  music — two more ORIGINAL beds join the table: "THE PRESS ROOM" (`ddFactory`,
+  stage 3: a low D-minor hook with the Bb machine-hall bite over a pumping D2
+  bass, the kick as the press heartbeat) and "THE HIDEOUT" (`ddHideout`,
+  stage 4 before the ropes: a colder, sparser A-minor descent with long air
+  between the notes). The building site (stage 2) is still the street's fight.
+  Precedence is unchanged: a named closer still outranks the place, and the
+  ropes still lift the hideout to "THE RESCUE". Same header law, same purity —
+  `bedFor` grew two stage branches, the bed stays shell state (#8324).
 
 #8399 the continuation law (scout) — the loop walks meaner each lap:
 

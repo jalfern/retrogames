@@ -3757,8 +3757,9 @@ console.log('p2 pad seat (#2860)')
 }
 
 // --------------------------------------------- #8324 the music under the fight ---
-// The cabinet's music law: three ORIGINAL beds in AudioController's MUSIC
-// table ("WALNUTS STREET", "THE CLOSER", "THE RESCUE"), the pure bedFor law
+// The cabinet's music law: five ORIGINAL beds in AudioController's MUSIC
+// table ("WALNUTS STREET", "THE CLOSER", "THE RESCUE", "THE PRESS ROOM",
+// "THE HIDEOUT"), the pure bedFor law
 // in sim.js, and the shell director that only notices the change. The ears
 // are ears — the browser leg below proves the ENGINE plays what the law
 // names. Node pins what can be pinned without ears: the table, the originals
@@ -3767,7 +3768,7 @@ console.log('p2 pad seat (#2860)')
 // enters gs, so stateHash stays byte-stable).
 {
     const { MUSIC } = await import('../src/utils/AudioController.js')
-    const beds = ['ddStreet', 'ddBoss', 'ddEnd']
+    const beds = ['ddStreet', 'ddBoss', 'ddEnd', 'ddFactory', 'ddHideout']
     const tableOk = beds.every((k) => {
         const t = MUSIC[k]
         return t && t.step > 0 && t.lead.length === 32 && t.bass.length === 32 && t.perc.length === 32 &&
@@ -3775,7 +3776,7 @@ console.log('p2 pad seat (#2860)')
             t.bass.every((n) => Number.isInteger(n) && n >= 0 && n <= 108) &&
             t.perc.every((n) => n === 0 || n === 1 || n === 2)
     })
-    r.check('#8324 the bed table is sound — three 32-step tracks, MIDI-clean lanes, live steps',
+    r.check('#8324 the bed table is sound — five 32-step tracks, MIDI-clean lanes, live steps',
         tableOk,
         beds.map((k) => `${k}:${MUSIC[k] ? `${MUSIC[k].lead.length}/${MUSIC[k].bass.length}/${MUSIC[k].perc.length}@${MUSIC[k].step}` : 'MISSING'}`).join(' '))
     // header law: no transcribed cabinet themes — the mechanical half of the
@@ -3827,6 +3828,31 @@ console.log('p2 pad seat (#2860)')
     cleared.mode = 'clear'
     r.check('#8324 bedFor — the clear banner hands the beat to the clear jingle: silence',
         bedFor(cleared) === null, `bed=${bedFor(cleared)}`)
+    // #9177: the fight changes rooms — the place beds, every branch.
+    const factory = makeGame(71)
+    factory.stage = 3
+    r.check('#9177 bedFor — the factory floor rides the press room, not the street',
+        bedFor(factory) === 'ddFactory', `bed=${bedFor(factory)}`)
+    const hideout = makeGame(72)
+    hideout.stage = 4
+    r.check('#9177 bedFor — the hideout rides its cold room until the ropes lift it',
+        bedFor(hideout) === 'ddHideout', `bed=${bedFor(hideout)}`)
+    const site = makeGame(73)
+    site.stage = 2
+    r.check('#9177 bedFor — the building site is still the street\'s fight',
+        bedFor(site) === 'ddStreet', `bed=${bedFor(site)}`)
+    const factoryBoss = makeGame(74)
+    factoryBoss.stage = 3
+    factoryBoss.enemies.push({ kind: 'foreman', state: 'walk' })
+    r.check('#9177 bedFor — the named man still outranks the place: the factory walk-in shifts to the closer bed',
+        bedFor(factoryBoss) === 'ddBoss', `bed=${bedFor(factoryBoss)}`)
+    const hideoutRopes = makeGame(75)
+    hideoutRopes.stage = 4
+    hideoutRopes.marian = { x: 912, y: 170, freed: false, cuts: 0, cutT: 0, cheer: 0 }
+    hideoutRopes.waveIdx = WAVES_S3.length
+    hideoutRopes.enemies.length = 0
+    r.check('#9177 bedFor — the ropes still outrank the room: the hideout lifts to the ending bed',
+        bedFor(hideoutRopes) === 'ddEnd', `bed=${bedFor(hideoutRopes)}`)
     r.check('#8324 every bed the law names resolves in the engine (cross-file contract)',
         beds.every((k) => !!MUSIC[k]), beds.join(','))
     // the hash law: the bed is presentation OUTSIDE the sim — gs never holds
@@ -4710,6 +4736,21 @@ if (MUTANT) {
                 const bed = mod.bedFor(gs)
                 return bed === null
                     ? 'HARM NAMED: bedFor answers silence for the plain street fight — no bed ever starts, the closer walk-in never shifts, the ending never lifts: #8324\'s music ships dead and the cabinet runs mute under the fight'
+                    : null
+            },
+        },
+        {
+            // #9177: the rooms never change the music — the place law goes
+            // flat, factory and hideout both keep the street bed.
+            name: 'bed-flat',
+            anchor: "    if (gs.stage === 3) return 'ddFactory'\n    if (gs.stage === 4) return 'ddHideout'\n    return 'ddStreet'\n}",
+            plant: "    return 'ddStreet' /* MUTANT(bed-flat): the rooms never change the music — every fight keeps the street bed */\n}",
+            harm: async (mod) => {
+                const gs = mod.makeGame(76)
+                gs.stage = 3
+                const bed = mod.bedFor(gs)
+                return bed === 'ddStreet'
+                    ? 'HARM NAMED: bedFor ignores the room — the factory floor rides the street bed and so does the hideout: #9177\'s place beds never play and the cabinet keeps one theme under every fight'
                     : null
             },
         },
