@@ -13,7 +13,8 @@ const C = {
     sun: '#fff2c2', sunGlow: '#ffd27a',
     roof: '#9c3b2e', roofDark: '#7a2c22', wall: '#d8b98c', wallDark: '#b8956a',
     door: '#6b4326', doorDark: '#4c2f1a',
-    grassA: '#659a33', grassB: '#84ba4b', grassEdge: '#5c8a2f',
+    // #9237: sod deepened toward the dusk hour the sky already promises
+    grassA: '#5b8a2e', grassB: '#77a844', grassEdge: '#5c8a2f',
     trayWood: '#6b4a2a', trayWoodHi: '#875f38', trayWoodDark: '#4a3219',
     ink: '#2b1d12', cream: '#fff3d6',
     acorn: '#9a6a34', acornDark: '#6f4a22', acornCap: '#c98a4b',
@@ -165,6 +166,58 @@ export function drawLawn(ctx, _g) {
             ctx.strokeRect(x + 0.5, y + 0.5, CW - 1, CH - 1)
         }
     }
+    // ---- dusk light story (#9237) ----------------------------------------
+    // The sun sits low at the upper right (drawBackground), so the field now
+    // tells that story too: a warm rake from the sun side, a cool fill on the
+    // far side, and orchard dirt under everything off the sod instead of the
+    // page void. All deterministic (hashed lattice, fixed gradient) — drawLawn
+    // runs in the attract scene too, so replays stay byte-identical.
+    const lawnW = COLS * CW, lawnH = ROWS * CH // 702 x 450 at (76,122)
+    const apronX = GLX + lawnW                 // 778 — right margin start
+    // orchard-dirt apron: bottom strip (the HUD panel paints over its left
+    // half later) + right margin, so the plot reads as sitting in an orchard
+    ctx.fillStyle = '#4e3a20'
+    ctx.fillRect(0, GLY + lawnH, W, H - GLY - lawnH)
+    ctx.fillRect(apronX, GLY, W - apronX, lawnH)
+    // dirt tone patches (hashed, like the cottage plaster)
+    for (let i = 0; i < 26; i++) {
+        const inBottom = rnd(i, 13) > 0.35
+        const px = inBottom ? rnd(i, 7) * (W - 26) : apronX + 2 + rnd(i, 7) * 12
+        const py = inBottom ? GLY + lawnH + 2 + rnd(i, 29) * 22 : GLY + 6 + rnd(i, 29) * (lawnH - 12)
+        ctx.fillStyle = `rgba(${rnd(i, 53) > 0.5 ? '122,92,58' : '58,42,24'},${(0.10 + rnd(i, 71) * 0.12).toFixed(3)})`
+        ctx.fillRect(px, py, inBottom ? 12 + rnd(i, 17) * 22 : 8 + rnd(i, 17) * 8, 5 + rnd(i, 23) * 8)
+    }
+    // leaf litter on the apron — autumn tones, hashed placement, each leaf a
+    // tilted ellipse with a stub stem; a few golden ones catch the low sun
+    const LEAF_TONES = ['#a8622a', '#8f5a24', '#c07833', '#7a4e20', '#c9963f']
+    for (let i = 0; i < 54; i++) {
+        const inBottom = rnd(i, 3) > 0.3
+        const lx = inBottom ? 7 + rnd(i, 11) * (W - 14) : apronX + 4 + rnd(i, 11) * (W - apronX - 8)
+        const ly = inBottom ? GLY + lawnH + 4 + rnd(i, 31) * 20 : GLY + 8 + rnd(i, 31) * (lawnH - 16)
+        const rot = (rnd(i, 43) - 0.5) * 1.6
+        ctx.save(); ctx.translate(lx, ly); ctx.rotate(rot)
+        ctx.fillStyle = LEAF_TONES[Math.floor(rnd(i, 59) * LEAF_TONES.length)]
+        ctx.beginPath(); ctx.ellipse(0, 0, 4.4 + rnd(i, 67) * 2.2, 1.9 + rnd(i, 73), 0, 0, 7); ctx.fill()
+        ctx.strokeStyle = 'rgba(58,38,18,0.7)'; ctx.lineWidth = 1
+        ctx.beginPath(); ctx.moveTo(-3.6, 0); ctx.lineTo(-6, 1.3); ctx.stroke()
+        ctx.restore()
+    }
+    // seam shadows where the dirt meets the sod, so the plot edge reads cut
+    ctx.fillStyle = 'rgba(20,14,8,0.35)'
+    ctx.fillRect(0, GLY + lawnH, W, 3)
+    ctx.fillRect(apronX, GLY, 3, lawnH)
+    // the dusk wash over the sod: warm rake from the sun corner (upper right),
+    // through neutral, to a cool shadow fill at the far corner (lower left)
+    const wash = ctx.createLinearGradient(apronX, GLY, GLX, GLY + lawnH)
+    wash.addColorStop(0, 'rgba(255,186,100,0.22)')
+    wash.addColorStop(0.5, 'rgba(255,186,100,0)')
+    wash.addColorStop(1, 'rgba(38,48,96,0.24)')
+    ctx.fillStyle = wash
+    ctx.fillRect(GLX, GLY, lawnW, lawnH)
+    // sun-side rim: the low sun catches the top and right edges of the cut sod
+    ctx.fillStyle = 'rgba(255,214,140,0.45)'
+    ctx.fillRect(GLX, GLY, lawnW, 2)
+    ctx.fillRect(apronX - 2, GLY, 2, lawnH)
     // house-side danger line
     ctx.fillStyle = 'rgba(150,40,30,0.35)'
     ctx.fillRect(HOUSE_X - 4, GLY, 3, CH * ROWS)
@@ -635,6 +688,10 @@ const FIELD_SCALE = 1.5
 export function drawPlant(ctx, p, t) {
     const cx = colX(p.c), cy = rowY(p.r)
     const def = PLANTS[p.type]
+    // dusk light (#9237): the sun rakes from the upper right, so every defender
+    // throws a long cool shadow toward the lower left, pooled around the mound
+    ctx.fillStyle = 'rgba(30,42,74,0.26)'
+    ctx.beginPath(); ctx.ellipse(cx - 13, cy + 26, 33, 8.5, -0.32, 0, 7); ctx.fill()
     // soil mound
     ctx.fillStyle = 'rgba(70,45,25,0.35)'; ctx.beginPath(); ctx.ellipse(cx, cy + 22, 26, 9, 0, 0, 7); ctx.fill()
     const sway = Math.sin((t * 2 + p.anim)) * 1.5
@@ -724,8 +781,11 @@ export function drawEnemy(ctx, e, t) {
     ctx.save(); ctx.translate(e.x, cy + bob)
     const slowed = e.slowT > 0
     const flash = type === 'warlord' ? '#3f6b22' : def.color
-    // shadow — the flyP taper sells the airtime
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, def.r * 0.7, def.r * 0.8 * (1 - flyP * 0.45), 5 * (1 - flyP * 0.4), 0, 0, 7); ctx.fill()
+    // shadow — the flyP taper sells the airtime; #9237 cools it off pure black
+    // and drags it to the lower left so the whole field shares one light
+    // direction (the sun rakes from the upper right)
+    ctx.fillStyle = 'rgba(26,34,66,0.30)'
+    ctx.beginPath(); ctx.ellipse(-def.r * 0.34, def.r * 0.72, def.r * 0.95 * (1 - flyP * 0.45), 5.5 * (1 - flyP * 0.4), -0.22, 0, 7); ctx.fill()
     ctx.rotate(lean + (flying ? ph * 1.3 : 0))
     if (flying) ctx.translate(0, lift)
     // brute ground-shake dust at each footfall (the dip of the bob)
@@ -899,6 +959,11 @@ export function drawAcornDrop(ctx, d, t) {
 // streams out behind with a fast flutter while the sweeper runs (`stream` 0..1;
 // the sweep travels right, so the tail trails left). Spent cloth hangs limp.
 function scarecrowAt(ctx, x, gy, armed, tilt = 0, sec = 0, stream = 0) {
+    // dusk shadow at the pole foot, dragged lower-left like everything else on
+    // the field (#9237); drawn before the tilt so a spent scarecrow's shadow
+    // stays flat on the ground
+    ctx.fillStyle = 'rgba(26,34,66,0.22)'
+    ctx.beginPath(); ctx.ellipse(x - 6, gy + 2.5, 15, 4.2, -0.22, 0, 7); ctx.fill()
     ctx.save()
     ctx.translate(x, gy); ctx.rotate(tilt)
     if (armed) { ctx.fillStyle = 'rgba(255,210,74,0.30)'; ctx.beginPath(); ctx.arc(0, -26, 17, 0, 7); ctx.fill() }
