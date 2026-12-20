@@ -500,6 +500,18 @@ const TidalRushGame = () => {
         // teaches the move while the pop line screams the score
         let coachFlash = 0
         const coachShown = { flip: false, handstand: false }
+        // #9229: the dead button answers back — B on an EMPTY sprint meter is
+        // the moment a player learns the charge rule (or decides the button is
+        // broken: the scout's portrait leg held BOOST through the opening at
+        // boost=0 and saw nothing). One-per-race coach line names the rule;
+        // the empty bar itself glows for as long as B is held on it, stamped
+        // in SIM time (the #9206 law — a display never counts frames). The
+        // pulse re-arms per empty press; the line never repeats inside a race.
+        // Render-only: the sim law (charge from clean gates, drain while
+        // boosting) never sees a byte — the hash is untouched.
+        let boostEmptyShown = false
+        let boostPulseUntil = -1
+        let boostPulseLit = false
 
         const keys = new Set()
         // #7070: the press that took the seat is a start, not an input. Every
@@ -1974,6 +1986,31 @@ const TidalRushGame = () => {
             }
             if (hud.clock) hud.clock.textContent = fmt(gs.t)
             if (hud.boost) hud.boost.style.width = `${Math.round(p.boost * 100)}%`
+            // #9229: the dead button answers back — while B is held on an
+            // EMPTY meter the bar glows (sim-time decay, #9206 law), and the
+            // race's FIRST empty-B press fires the one-time coach line that
+            // names the charge rule. The sim law stays untouched: boost is
+            // still 0, boosting still false — only the player's eye moves.
+            if (screenRef.current === 'play' && padRef.b && p.boost <= 0 && !p.finished) {
+                boostPulseUntil = gs.t + 1.2
+                if (!boostEmptyShown) {
+                    boostEmptyShown = true
+                    coachSay('SPRINT EMPTY — CLEAN GATES CHARGE IT')
+                }
+            }
+            if (hud.boostwrap) {
+                if (gs.t < boostPulseUntil) {
+                    const k = (boostPulseUntil - gs.t) / 1.2
+                    hud.boostwrap.style.boxShadow = `0 0 14px 2px rgba(125,211,252,${(0.85 * k).toFixed(3)})`
+                    hud.boostwrap.style.borderColor = `rgba(186,230,253,${(0.3 + 0.7 * k).toFixed(3)})`
+                    boostPulseLit = true
+                } else if (boostPulseLit) {
+                    // one write retires the glow back to the Tailwind idiom
+                    boostPulseLit = false
+                    hud.boostwrap.style.boxShadow = ''
+                    hud.boostwrap.style.borderColor = ''
+                }
+            }
             if (hud.pen) {
                 hud.pen.style.opacity = p.penalty > 0 ? 1 : 0
                 // #8006: the chip's text rides the cause while the burn is lit
@@ -2219,6 +2256,10 @@ const TidalRushGame = () => {
             coachFlash = 0
             coachShown.flip = false
             coachShown.handstand = false
+            // #9229: a fresh run owns its dead-button lesson again; the glow
+            // retires itself on the next draw (boostPulseLit clears the style)
+            boostEmptyShown = false
+            boostPulseUntil = -1
             if (hudRef.current.coach) hudRef.current.coach.style.opacity = 0
             const h = hudRef.current
             if (h.count) h.count.style.opacity = 0
@@ -2329,6 +2370,8 @@ const TidalRushGame = () => {
             coachFlash = 0
             coachShown.flip = false
             coachShown.handstand = false
+            boostEmptyShown = false
+            boostPulseUntil = -1
             setMode('attract')
         }
         // #6168: on a series over-screen the key is the season's voice —
@@ -3092,7 +3135,7 @@ const TidalRushGame = () => {
                     stacks a fifth line under it. */}
                 <div className="absolute bottom-24 left-1/2 -translate-x-1/2 w-64" style={padLift ? { bottom: `${padLift}px` } : undefined}>
                     <div ref={setHud('pen')} className="mx-auto w-fit mb-1.5 px-3 py-1 border border-red-400/60 bg-black/70 rounded text-[10px] font-black tracking-widest text-red-300 transition-opacity duration-200" style={{ opacity: 0 }}>WRONG SIDE — CHOKED</div>
-                    <div className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
+                    <div ref={setHud('boostwrap')} className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
                         <div ref={setHud('boost')} className="h-full bg-gradient-to-r from-cyan-300 to-sky-500" style={{ width: '0%' }} />
                     </div>
                     {/* #8564: the legend wore bare cyan ink — fine over the
