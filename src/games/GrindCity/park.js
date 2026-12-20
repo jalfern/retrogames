@@ -132,6 +132,28 @@ const CONTOUR_TRACKS = [
     [-2.9, 2.5, -22.7, -18.1],     // coping 340-354
     [12.5, 42.5, -26.5, -23.5],    // slice 139's flat stretch (+1 m sampling room)
 ]
+// the LIVE-BOT families' own footprints — #9342's second gate. The frozen
+// streams above ride text; the attract's thinking bot (search.js) and the
+// heel-line witness (makeBot(5)) are CLOSED-LOOP: their routes roam onto the
+// poured ground wherever the contour nudges them, so their pins move with the
+// ground under them. Measured (scratch gcbotroutes/gcdiff/gcboxes, seed 7+):
+// replaying every pinned drive on a flat tree (parkHeight's contour term
+// disabled) and on the contoured one, ONLY those two kinds diverge — style 5
+// first touches the pour at tick 354 (22610/t1353 -> 22640/t1362) and the
+// search line at tick 893 (39918/t2324 -> 39852/t2323), identically on all
+// eight seeds (the routes are seed-independent). Their flat routes' physics
+// windows (the rider point + gradAt's +/-0.22 m) were sampled along the route;
+// the contact ticks chunked every 20 into the +3 m boxes below, so the window
+// reads EXACT zero inside and the closed-loop runs replay byte-identical to
+// the flat sim. The other seven witness styles never touch the pour (56 of 72
+// lines byte-identical across the eight seeds), so they need no gate.
+const CONTOUR_BOTS = [
+    [5.864, 13.805, 9.973, 17.256],   // style 5 t354-373 — the north deck wander
+    [7.885, 14.461, 9.239, 15.879],   // style 5 t374-381
+    [26.379, 33.948, -13.828, -7.616],  // search t893-912 — the bowl apron wander
+    [24.441, 32.271, -13.824, -6.989],  // search t913-932
+    [23.376, 30.367, -12.91, -5.762],   // search t933-947
+]
 // the dressing law's anchors — #8948/#9042 seat the street-line and mid-ground
 // kits on FLAT plaza concrete (|parkHeight| <= 1e-9 at every anchor); the
 // contour yields there. Mirrors ambience.js's STREETLINE_KIT + PLAZA_BAND_KIT
@@ -196,6 +218,9 @@ function contourAt(x, z) {
     // corridors) and slice 139's flat stretch — the lines replay byte-identical
     // on the flat ground inside
     for (const b of CONTOUR_TRACKS) g *= ss(0, 2.5, distToBox(x, z, b))
+    // the live-bot families' wander footprints — the closed-loop pins replay
+    // byte-identical on the flat ground inside (measured, see CONTOUR_BOTS)
+    for (const b of CONTOUR_BOTS) g *= ss(0, 2.5, distToBox(x, z, b))
     // the collectibles' pads
     for (const [px, pz] of CONTOUR_PADS) g *= ss(1.6, 4.0, Math.hypot(x - px, z - pz))
     // the dressing anchors — #8948/#9042's flat-concrete law
