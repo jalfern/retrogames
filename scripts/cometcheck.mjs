@@ -1606,6 +1606,18 @@ selectorGate(await loadSelector())
         /if \(st\.screen !== 'attract'\) drawHud\(\)/.test(src))
 }
 
+// ---- #9192: the attract's own Y hint keeps its promise — seat the prover ----
+// The HD twin's hole (#9186): a bare Y on the title fell through the manual
+// start branch and dropped the reader into a blind race while the screen
+// printed `Y — WATCH THE PROVEN ROUTE`. The law: seat AFTER the reset —
+// resetTo('race') wipes st.plan, so a seat before the start dies silently.
+{
+    const src = readFileSync(IDXJS, 'utf8')
+    check('#9192: Y on the attract seats the prover AFTER the reset (resetTo wipes st.plan — a seat before the start dies silently)',
+        src.includes("if (isWatchKey(e)) {\n                    if (cupOn) startCupRace(); else resetTo('race')\n                    st.plan = true"),
+        'the attract branch carries the seat law (the #9186 mirror)')
+}
+
 // ---- #1737: the COMET CUP — a three-race points grand prix (#419 cups) ----
 // The cup rules live in cup.js (pure): the boards are the LIVE place-ordering
 // when the player finishes, the table is arcade GP spacing, and the standings
@@ -3817,6 +3829,24 @@ const browserClearanceGates = async (url) => {
     const browser = await launch()
     let ran = 0
     try {
+        // #9192 browser gate: the attract's green pill promises
+        // `Y — WATCH THE PROVEN ROUTE` — a bare Y on the title must start the
+        // run AND seat the certified prover (the ▶ button's one-tap law).
+        // Pre-fix the key fell through the attract branch into a blind manual
+        // race. Isolated on its own page so the gates below keep page one's
+        // untouched flow.
+        const yPage = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })
+        await yPage.goto(url, { waitUntil: 'load' })
+        await yPage.waitForFunction(() => !!window.__cometTest && window.__cometTest.screen() === 'attract', null, { timeout: 30000 })
+        await yPage.keyboard.press('KeyY')
+        await yPage.waitForTimeout(500)
+        const ySeat = await yPage.evaluate(() => ({ screen: window.__cometTest.screen(), watching: window.__cometTest.watching() }))
+        check(`#9192: Y on the attract seats the proven route instead of a blind race (screen ${ySeat.screen}, watching ${ySeat.watching})`,
+            ySeat.screen === 'race' && ySeat.watching === true)
+        await yPage.waitForFunction(() => window.__cometTest.probe().v > 2, null, { timeout: 8000 }).catch(() => {})
+        const yV = await yPage.evaluate(() => window.__cometTest.probe().v)
+        check(`#9192: the seated prover drives itself off the grid (v ${yV.toFixed(2)})`, yV > 2)
+        await yPage.close()
         for (const [label, viewport] of [['desktop', { width: 1280, height: 720 }], ['portrait', { width: 390, height: 844 }]]) {
             const page = await browser.newPage({ viewport, deviceScaleFactor: 1 })
             await page.goto(url, { waitUntil: 'load' })

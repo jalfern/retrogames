@@ -1547,6 +1547,18 @@ export default function CometDrift() {
                 if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { cycleCourse(e.code === 'ArrowRight' ? 1 : -1); return }
                 if (e.code === 'KeyC') { toggleCup(); return }
                 audioController.init()
+                // #9192: the attract's green pill promises `Y — WATCH THE
+                // PROVEN ROUTE` — but a bare Y fell through to the manual
+                // start below and dropped the reader into a blind race (HD's
+                // twin hole, fixed in #9186). Seat AFTER the reset:
+                // resetTo('race') wipes st.plan, so a seat before it dies.
+                if (isWatchKey(e)) {
+                    if (cupOn) startCupRace(); else resetTo('race')
+                    st.plan = true
+                    setWatching(true)
+                    playWatchStart()
+                    return
+                }
                 if (cupOn) startCupRace(); else resetTo('race')
                 return
             }
