@@ -10,7 +10,7 @@ import { makeGame, step, CFG } from './sim.js'
 import { RACES, GRID, W, H, TW, TH, TZ, PAIRS, SKY_TOP, SKY_BOT, SIDE1, SIDE2, tileTint, bedFor, musicStepFor } from './levels.js'
 import { dynamicsFor } from './dynamics.js'
 import { wobbleAt, knockVibrato, WOBBLE_TICKS } from './wobble.js'
-import { ZOOM_BASE, ZOOM_SMOOTH, targetZoom } from './camera.js'
+import { ZOOM_BASE, ZOOM_SMOOTH, targetZoom, goalCompass } from './camera.js'
 import { plan, bfsPath, press, decide } from './planner.js'
 import { padState } from '../../utils/padState'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
@@ -657,6 +657,46 @@ const MarbleMadnessGame = () => {
             }
             particles = particles.filter((p) => p.life > 0)
             ctx.restore()
+
+            // #9437 scout round 1 — the goal compass. The push-in camera loses
+            // the gold ring off-screen at race start and in every narrow
+            // section (the attract diorama never had this problem — it frames
+            // the whole course), so the player steered by feel. While the ring
+            // is off-canvas, an edge chevron in the ring's own gold points at
+            // it and a tile count names the distance. Painter-only; the sim
+            // never sees it and stateHash is untouched.
+            if (gs.phase === 'play' && !gs.end && gs.race) {
+                const gc = gs.race.goal
+                const gz = gs.heights[gc.r]?.[gc.c] ?? 0
+                const [gx, gy] = toScreen(gc.c + 0.5, gc.r + 0.5, gz)
+                const mp = marblePx()
+                const comp = goalCompass(gx, gy, mp.x, mp.y, { w: W, h: H, top: 20, margin: 14, slack: 14 })
+                if (comp) {
+                    ctx.save()
+                    ctx.globalAlpha = 0.72 + 0.28 * Math.sin(gs.tick * 0.09)
+                    ctx.translate(comp.x, comp.y)
+                    ctx.rotate(comp.angle)
+                    // chevron in the ring's gold with the world's dark 1px rim
+                    ctx.beginPath()
+                    ctx.moveTo(7, 0); ctx.lineTo(-5, -6); ctx.lineTo(-2, 0); ctx.lineTo(-5, 6)
+                    ctx.closePath()
+                    ctx.fillStyle = '#ffd75e'
+                    ctx.strokeStyle = 'rgba(6,8,24,0.8)'
+                    ctx.lineWidth = 1.5
+                    ctx.fill(); ctx.stroke()
+                    ctx.restore()
+                    // distance in tiles, gold on dark, inboard of the chevron
+                    const dist = Math.max(1, Math.round(Math.hypot(gc.c + 0.5 - gs.m.x, gc.r + 0.5 - gs.m.y)))
+                    const tx = comp.x - Math.cos(comp.angle) * 17
+                    const ty = comp.y - Math.sin(comp.angle) * 17 + 3
+                    ctx.font = 'bold 9px monospace'
+                    ctx.textAlign = 'center'
+                    ctx.fillStyle = 'rgba(6,8,24,0.85)'
+                    ctx.fillText(`GOAL ${dist}`, tx + 1, ty + 1)
+                    ctx.fillStyle = '#ffd75e'
+                    ctx.fillText(`GOAL ${dist}`, tx, ty)
+                }
+            }
 
             // ---- HUD (drawn in every mode: the cabinet's attract bled the live
             // race/timer/score of the demo — #1758 item 3. The attract card starts
