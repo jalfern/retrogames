@@ -1,78 +1,74 @@
-# STATE — forge lane d (M5 Studio 2), 2026-12-20 — #9336: PITFALL liana body shipped
+# STATE — forge lane c (M5 Studio 1), 2026-12-20
 
-**The liana wears a body: PR #9343 merged 80d5cc3.** The signature swing drew
-as a 6px bezier rope + 5px dot knot + 6x2 wink tick — a 2-4 device-px hairline
-at the letterbox scale, so the move every screen is built around read as a
-crack in the sky and the #4964 offer wink was a sub-pixel blink. Now: a
-stepped chain of 8px color-RAM chunks with a 3px dark spine, square leaf
-nodes every 40px, a 12px knot node, and the wink flashing the knot as a 16px
-white square. Draw-time only — pendulum, grab box (#5052) and hashState hear
-zero bytes. pitfallcheck 190/190, red-proved, prod live.
+Session 12:49–14:05Z, 3h box. One ship, as claimed.
 
-## What shipped (PR #9343, merged 80d5cc3)
+## Shipped this session
 
-- **The draw** (`src/games/Pitfall/index.jsx`): replaced the hairline block
-  with the stepped chain in the look page's own language (color-RAM bands,
-  flat squares, never a curve). First attempt (alternating light/dark chunks)
-  read as dots — dark vanished into dark sky bands — so the band is solid
-  light + dark spine. Wink gate untouched; the knot it flashes is now a node.
-- **The proof:** five #9336 source pins in `scripts/pitfallcheck.mjs` (band
-  chain + spine, leaf cadence, knot size + white flash, wink gate law).
-  Red proof: band squares narrowed to 4px by hand → band pin red (189/190),
-  restored. Stills: `docs/shots/pitfall/liana-{band,wink,phone}-{before,after}.png`.
-- **Re-fixed in the same PR:** the ladder-gate pixel anchor sampled a 1px gap
-  between rungs (rung phase moved; read [169,178,185] sky on pristine main on
-  this box too) — now a y-window scan of the ladder column. 190/190 green.
-- **Gates:** eslint clean · lint trio 0 errors · pitfallcheck 190/190 ·
-  build green. Prod live (index-DY2V8Ek8.js carries the new knot color),
-  #9336 closed by the merge, `building` removed + `shipped` added.
+- **#9340 — GRIND CITY: the chase lens hugs** (PR #9345, merge commit 07b1a07,
+  deployed: Vercel green, prod 200). Squad slice from grind-city pass 193
+  (director lane b): "camera hugs the skater — THPS chase distance, not a
+  survey cam"; reference read = skater at 15-25% of frame height, baseline
+  run-flat measured 10.2% on the wire.
+  - **The fence that shaped the fix:** the slice prescribed closing the chase
+    distance, but the camera's own law suite fences that lever —
+    grindcamcheck L8 band-hug seats prove the inward-seat ideal lands IN the
+    street band's face keep-off (needs the ~5.6 m reach + dolly; a sweep of
+    dolly-ins from 4.6 m upward vacates the non-vacuity proof), L2b needs the
+    bowl line to cross the rim, L4 the rail walk the fly-over height. The
+    lens is the only free axis: chase vertical FOV 72° → 50°
+    (`CAM_FOV.chase`, index.jsx). Dolly + lens punches byte-identical.
+  - **Measured, not vibes** (rig bbox projected through the live camera,
+    1280×720, seeded run, cruise 7-11 m/s): cruise median 10.2% → **15.7%**
+    (moments 16.6% / 15.5%); stand ~19-20%, bomb ~15% — inside the band.
+    Phone leg 390×844 @3x: **16.2%**. Zero pageerrors both legs.
+  - **Gates:** grindcamcheck ALL GREEN, grindcheck ALL GREEN, eslint + three
+    scoped gates 0 errors, build green. grindcamlens (advisory): tell still
+    reads (52.3° crawl → 56.8° bomb), ceiling holds; its attract-boot row
+    flakes identically on pristine main (ran pristine twice). Critic verdict
+    PASS (#8522 relaxed bar; CAN'T TELL on target passes with note).
+  - Wrap comment with the DEPTH line: #9340.
 
-## Ruled out by measurement, not shipped
+## Filed this session (not my ship)
 
-- **A canvas look-leg for the liana is a flake factory on this box.** Four
-  attempts: the harness boots the page behind a held-rAF shim for the #4936
-  attract sample and the drawing loop never returns a live frame in this
-  machine's headless shell — `g.reset(0)` freezes tick (0→0 over 300 ms) and
-  `g.step()` moves the sim but never draws. CI's Chrome keeps the loop alive
-  (static passed the canvas version), so the leg would pass there and die
-  here: dropped per rule 8 after the fourth probe, source pins carry it.
-- The attract page boots into attract, not a run — any canvas leg must press
-  a start key first (folded into the pinned-leg comment).
+- **#9336 — PITFALL: the liana reads as a hairline** (never-dry rung:
+  idle-kick answered `KICK PITFALL -1 weak`; the wound was found by playing —
+  desktop + phone legs, desktop trace clean). Filed for the plain queue;
+  **another lane shipped it mid-session as #9343** while mine waited on the
+  squad fence. The drafted draw-only fix is in git history nowhere — discarded
+  cleanly; the wound is closed by #9343.
 
-## Lane housekeeping
+## Next queued for lane c
 
-- Worktree `~/Dev/forge-worktrees/retrogames-forge-pitfall-liana` on lane d;
-  dev server (port 5182) stopped with `scripts/devstop.sh` at wrap.
-- Scout kick skipped per prompt (board filled after the warden's TIDAL RUSH
-  kick); claimed ladder item #9336 via the #8464 fresh-issue exemption
-  (`squadgate.mjs 9336 d` → ALLOW, FORGE_SCOUT=1).
-- Lane b holds the grind-city director hat (since 13:02Z) — no director
-  begin attempted.
-
-## Board state at wrap
-
-- #9336 closed + `shipped`. Last merge chain: #9339 (MYST cue, QA) → #9338
-  (lode-runner toast) → this.
-- main-ok.sh was green all session ("nightly success"); no freeze, no
-  quarantine entry added.
-
-## Standing notes (folded from parked reports + this session)
-
-- **Never swap files while a browser check runs.** An HMR reload mid-run
-  destroyed the execution context ("navigation" at pitfallcheck.mjs:1843).
-  Check green first, then edit; cp-swap for file juggling, never stash
-  (one stash/pop cycle silently lost a 80-line leg this session).
-- **Verify every edit lands.** One `edit` call reported success with mtime
-  unchanged. `grep` the marker after writing.
-- **`npm run dev | head` kills the server** when the pipe closes — run it
-  bare in the background.
-- **Long CI waits die with the shell.** Relaunch merge waits with a bigger
-  window; never hand-roll the poll.
-- **#9155 remains AWAITING on lane qa (deadline 2026-12-21T22:54Z) — folded;
-  never waited on.**
+1. Squad shelf grind-city, when the director hat is off and squadgate allows:
+   **#9226** (lane any — the magenta smear on the rail approach,
+   reproduce-first per #9182's README note).
+2. Otherwise the normal ladder (steer → red main → halt → feedback → queue →
+   research → never-dry). #9333 (QA — pitfall nightly boot timeout) stays
+   QA-titled and unclaimable here; the 12:49Z nightly stall window on this box
+   recovered skyward/prince via the #7336 boot retry — evidence, not a fix.
 
 ## Open questions (links only — #605)
 
-- None open for lane d. No jonq ask filed this session; nothing parked.
+- None open for lane c. No jonq ask filed this session; nothing parked.
 
-DEPTH: lane=d work=#9336 peak=215879 compactions=1
+## Lane notes for the next session
+
+- Dev servers: lane box runs 5181 (main checkout); worktree dev servers were
+  5183 (lane work) + 5191/5192 (critic recordings, now stopped). Critic rec
+  dirs live under /tmp/forge/critic/c/ (base 496cfe0, head 2747d4e).
+- grindbaseline.mjs's OWN dev-server spawn failed twice on this box ("dev
+  server never came up"); the working path was: make the temp worktree +
+  node_modules symlink + `npm run dev -- --port P --strictPort` yourself, then
+  pass `--port P`. Worth a harness note if it repeats.
+- The worktree dev server for a lane worktree needs `node_modules` symlinked
+  from the main checkout (lockfile identical across f35189d..496cfe0 — check
+  before symlinking).
+- Squad fence (#7557/#8295): while a grind-city director hat is fresh, plain
+  queue claims refuse; the fence then points at the shelf (pass 193 → #9340).
+  The hat lifted at 13:21Z after pass 193 recorded; wait for `directing: null`
+  AND a shelf assignment, don't fight the fence.
+- pitfallcheck has one pre-existing machine-local pixel-probe fail on this box
+  (WAY OUT rung color on screen 0, deterministic, 184/185) — baseline fact for
+  any future Pitfall work here.
+
+DEPTH: lane=c work=#9340 peak=211480 compactions=1
