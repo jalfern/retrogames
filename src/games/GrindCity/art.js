@@ -1820,22 +1820,33 @@ export function buildSky(scene) {
     g.fillStyle = grad
     g.fillRect(0, 0, 16, 256)
     const tex = new THREE.CanvasTexture(cv)
+    // #8858 — the sky rides a RIG that follows the lens. The dome is a skybox:
+    // every park's camera must stay INSIDE it. The yards' footprint (x 288–336)
+    // put the chase cam outside a 260 m dome centred on the origin — BackSide
+    // culled the near hemisphere and the silhouette's outside read as the
+    // clear's black (the maze/beam lookread's black wedge). The rig translates
+    // with the camera each frame (updateSkyRig below); the dome also stops
+    // writing depth so it can never occlude world geometry at any park's
+    // distance. Draw-only: zero sim bytes.
+    const rig = new THREE.Group()
+    scene.add(rig)
     const dome = new THREE.Mesh(
         new THREE.SphereGeometry(260, 24, 12),
-        new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
+        new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false })
     )
-    scene.add(dome)
+    dome.renderOrder = -1
+    rig.add(dome)
     // low sun + glow
     const sun = new THREE.Mesh(new THREE.SphereGeometry(7, 16, 16),
         new THREE.MeshBasicMaterial({ color: SUN_SKY_COL, fog: false }))
     sun.position.set(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z)
-    scene.add(sun)
+    rig.add(sun)
     // the glow rides just inside the disc so the disc keeps its edge
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(52, 52),
         new THREE.MeshBasicMaterial({ map: makeGlowTexture(), transparent: true, fog: false, depthWrite: false }))
     glow.position.copy(sun.position).multiplyScalar(0.98)
     glow.lookAt(0, sun.position.y, 0)
-    scene.add(glow)
+    rig.add(glow)
     // cloud bands: four long strips at three altitudes, inside the dome
     for (let i = 0; i < 4; i++) {
         const alt = 62 + rnd01(i * 13 + 1) * 58
@@ -1844,7 +1855,7 @@ export function buildSky(scene) {
         const a0 = rnd01(i * 19 + 3) * Math.PI * 2
         const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, 22 + rnd01(i * 23) * 16),
             new THREE.MeshBasicMaterial({ map: makeCloudTexture(i * 31 + 5), transparent: true, fog: false, depthWrite: false, side: THREE.DoubleSide }))
-        scene.add(mesh)
+        rig.add(mesh)
         CLOUDS.push({ mesh, rad, alt, a0, speed: 0.0016 + rnd01(i * 29) * 0.0012 })
     }
     // the haze bank: a mist wall seated just outside the ring road, in front of
@@ -1859,8 +1870,17 @@ export function buildSky(scene) {
     // #7817 slice 4 — hold the parts: the grade layer repaints THIS dome's
     // canvas and re-tints the disc + glow when the park identity changes.
     // One sky, one source of truth — the grade never builds a second sky.
-    SKY_PARTS = { dome, sun, glow, cv, tex }
+    SKY_PARTS = { dome, sun, glow, cv, tex, rig }
     return dome
+}
+
+// #8858 — the sky rig rides the lens: one call per rendered frame, once the
+// camera's position is final (every mode — chase, orbit, attract). Translation
+// only: the rig never rotates, so the dome's polar gradient, the sun's world
+// direction and the cloud bands stay world-locked and the sky never swims.
+export function updateSkyRig(camera) {
+    const rig = SKY_PARTS && SKY_PARTS.rig
+    if (rig) rig.position.copy(camera.position)
 }
 
 // ── #7817 slice 4 — THE PARK WEARS ITS DISTRICT ────────────────────────────
@@ -4957,7 +4977,11 @@ export function stepLife(life, t, react) {
     for (const c of CLOUDS) {
         const a = c.a0 + t * c.speed
         c.mesh.position.set(Math.cos(a) * c.rad, c.alt, Math.sin(a) * c.rad)
-        c.mesh.lookAt(0, c.alt, 0)
+        // face the rig's column (the lens), not the world origin: with the sky
+        // rig translated to the camera, an origin target would edge-on the
+        // bands at the far parks (#8858)
+        const rp = c.mesh.parent ? c.mesh.parent.position : null
+        c.mesh.lookAt(rp ? rp.x : 0, c.alt, rp ? rp.z : 0)
     }
     life.walkers.forEach((w, i) => {
         const p = walkerPose(i, t)
