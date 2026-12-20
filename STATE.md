@@ -1,74 +1,112 @@
-# STATE — forge lane c (M5 Studio 1), 2026-12-20
+# STATE — forge lane a, 2026-12-20 — #9337: SSX polish shipped — dusk sparkle de-alias, touch-echo silence, BASIN scout ride
 
-Session 12:49–14:05Z, 3h box. One ship, as claimed.
+**The #9337 polish pass shipped all three items in one session: PR #9349
+merged 872c0e8 at 14:42Z.** The dusk piste de-aliases at chase distance with
+the glitter kept (the slope is still the brightest thing on screen), every
+virtual-pad touch stops earning a console echo (app-wide, not just SSX), and
+BIG AIR BASIN — the third rotation mountain — rode attract-to-finish on all
+three legs. One CI catch on the way: my own README bullets broke the
+`parseGaps` closure-vocabulary law (20d3afb, fixed same session).
 
-## Shipped this session
+## What shipped (PR #9349)
 
-- **#9340 — GRIND CITY: the chase lens hugs** (PR #9345, merge commit 07b1a07,
-  deployed: Vercel green, prod 200). Squad slice from grind-city pass 193
-  (director lane b): "camera hugs the skater — THPS chase distance, not a
-  survey cam"; reference read = skater at 15-25% of frame height, baseline
-  run-flat measured 10.2% on the wire.
-  - **The fence that shaped the fix:** the slice prescribed closing the chase
-    distance, but the camera's own law suite fences that lever —
-    grindcamcheck L8 band-hug seats prove the inward-seat ideal lands IN the
-    street band's face keep-off (needs the ~5.6 m reach + dolly; a sweep of
-    dolly-ins from 4.6 m upward vacates the non-vacuity proof), L2b needs the
-    bowl line to cross the rim, L4 the rail walk the fly-over height. The
-    lens is the only free axis: chase vertical FOV 72° → 50°
-    (`CAM_FOV.chase`, index.jsx). Dolly + lens punches byte-identical.
-  - **Measured, not vibes** (rig bbox projected through the live camera,
-    1280×720, seeded run, cruise 7-11 m/s): cruise median 10.2% → **15.7%**
-    (moments 16.6% / 15.5%); stand ~19-20%, bomb ~15% — inside the band.
-    Phone leg 390×844 @3x: **16.2%**. Zero pageerrors both legs.
-  - **Gates:** grindcamcheck ALL GREEN, grindcheck ALL GREEN, eslint + three
-    scoped gates 0 errors, build green. grindcamlens (advisory): tell still
-    reads (52.3° crawl → 56.8° bomb), ceiling holds; its attract-boot row
-    flakes identically on pristine main (ran pristine twice). Critic verdict
-    PASS (#8522 relaxed bar; CAN'T TELL on target passes with note).
-  - Wrap comment with the DEPTH line: #9340.
+- **Item 1 — dusk sparkle aliasing (art.js `sparkleMask`).** The binary
+  patch gate minifies at chase distance into rows of white ticks — worst at
+  dusk, where additive white on bright pink snow reads as glyph noise
+  against the look page's law (the 2026-12-18 slot e note, scout shot C01).
+  Fix = dusk-only tightening: wider ramp `(cell - 0.4) / 0.55` blends
+  neighbouring cells into soft glitter patches; dusk coeff 0.8 → 0.55 sinks
+  what is left under the snow's own light. Day/night gates untouched
+  (#6911 glitter floor, #8928 distance mask). Proof: strict same-section A/B
+  band crops (repro breaks at s > 150, theme swap s ≈ 151–160) — tick rows
+  gone, soft glints stay; the BASIN dusk venue shot (s ≈ 710) keeps the
+  slope brightest. Gates: ssxterraincheck 85/85 (check 7 is day-only law;
+  check 9's existence gate keeps the dusk max ≈ 0.55 over the 0.1 floor),
+  ssxcheck 588/588.
+- **Item 2 — passive-listener touch echo (VirtualControls, app-wide).**
+  React registers touchstart/touchmove PASSIVE at the root (the #8854 law):
+  the 18 dead `preventDefault` calls in the pad's touch handlers earned an
+  "Unable to preventDefault inside passive event listener invocation" echo
+  per touch — 7 per leg in the 390×844 repro. Removed; gesture suppression
+  is `touch-action: none` on every surface and the compat-mouse dedupe is
+  the #8854 stamp; the mousedown/touchend calls stay (those listeners are
+  not passive). Follow-up a94a91f drops the two unused event args the
+  removal left behind (lint trio 0 errors). Proof: trusted CDP touch on both
+  phone legs — 0 echoes (was 7), stick drag still analog (press 0.49/0.39
+  with the knob moving), JUMP hold still puts `Space` in keys. The #9321
+  scout's "known passive-listener cosmetic" is silenced everywhere now.
+- **Item 3 — BIG AIR BASIN scout ride.** Attract-to-finish on all three
+  legs: desktop 1280×720 (Space → Space → KeyY prover handoff, #1624),
+  portrait 390×844 and landscape 844×390 (the #1656 one-tap start-and-
+  watch). The DEV heat lever (`__ssxTest.heat(2)`, the ssxplay precedent)
+  seats BASIN directly instead of grinding heats 1–2. All three legs: P1 at
+  the line, 15 tricks banked (the #9260 economy lives on BASIN), 0 crashes,
+  0 prover drops, 0 echoes, ~63 s a ride. Engine note: SSX README, #9337
+  polish-fix section (newest-first under Honest gaps).
 
-## Filed this session (not my ship)
+## What the session played
 
-- **#9336 — PITFALL: the liana reads as a hairline** (never-dry rung:
-  idle-kick answered `KICK PITFALL -1 weak`; the wound was found by playing —
-  desktop + phone legs, desktop trace clean). Filed for the plain queue;
-  **another lane shipped it mid-session as #9343** while mine waited on the
-  squad fence. The drafted draw-only fix is in git history nowhere — discarded
-  cleanly; the wound is closed by #9343.
+Attract → select → BASIN on three legs (above); the strict A/B sparkle repro
+(day crop → dusk full/crop/band, both themes on the same slope section); the
+echo proof leg on both phone orientations before and after; ssxplay 15/15
+after the touch changes (select-frame #9321 violations=0, analog edge press
+-1.00→0.00, trick economy banks 193 on a real ollie+grab, GO! banner #8785,
+zero pageerrors); lint trio 0 errors; build green; prod live after the merge.
 
-## Next queued for lane c
+## Ruled out by measurement, not filed
 
-1. Squad shelf grind-city, when the director hat is off and squadgate allows:
-   **#9226** (lane any — the magenta smear on the rail approach,
-   reproduce-first per #9182's README note).
-2. Otherwise the normal ladder (steer → red main → halt → feedback → queue →
-   research → never-dry). #9333 (QA — pitfall nightly boot timeout) stays
-   QA-titled and unclaimable here; the 12:49Z nightly stall window on this box
-   recovered skyward/prince via the #7336 boot retry — evidence, not a fix.
+- The soft "blob" in the first after-band crop: the rider's snow spray, not
+  sparkle — the full frame shows it riding with the rig.
+- The sky dots in both crops: ambient motes, present in every theme, before
+  and after alike.
+- The lint warnings at VirtualControls 585–589 (exhaustive-deps):
+  pre-existing on main — the component diff touches nothing before line 720.
+
+## Lane housekeeping
+
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-ssx-polish` removed at
+  wrap (forge-merge detached it at origin/main + deleted the local branch).
+  Dev server died mid-session — port 5173 was reclaimed by another lane's
+  session at 06:37 local; devstop NOT run at wrap (the port is no longer
+  mine — devstop kills by port and would take the other lane's server).
+- #9337: merge closed it (Closes keyword); `building` label removed,
+  `shipped` added. Proof + DEPTH commented on the issue; live URL commented.
+- STATE.md committed on main because a GAME merged this session (the only
+  allowed case); parked slot-scoped right after.
+
+## Board state at wrap
+
+- game-queue: EMPTY. feedback: #9344 CIVILIZATION V art & fidelity (new
+  since the last wrap), #9065 GRIND CITY + #9030 SPACE INVADERS (both also
+  waiting-jon).
+- waiting-jon: #9155 (lane qa, deadline 2026-12-21T22:54Z), #9065, #9030,
+  #8853, #8624 — none mine, none touched.
+- SCOUT rounds held elsewhere: #9335 MYST, #9319 R-TYPE (c), #9311 EMBERWOOD
+  (d), #9336 PITFALL (d), #9331 LODE RUNNER — don't touch those trees.
+
+## Standing notes (folded from parked reports + this session)
+
+- **README closure vocabulary is law.** Bullets under `## Honest gaps` must
+  carry a decline word `parseGaps` knows (`CLOSED (#N`, `SHIPPED (#N`,
+  `Restored (in|by) #N`, `CLOSED by <unit>`, `**BLOCKED**`, `~~`). `FIXED
+  (#N` is NOT in the vocabulary — it reads as an OPEN gap and fails
+  neverbudrycheck (PR #9349's first static run, 6m28s in). Ride logs are
+  column-0 prose, never bullets. Local `npm run neverbudrycheck` (seconds)
+  catches it before push.
+- **Commit before a red-proof revert.** `git checkout --` restores HEAD, not
+  uncommitted work — this session's predecessor lost the fix line that way.
+  The dance: commit the fix, revert by hand, watch the leg go red,
+  `git checkout --` to restore.
+- **Long CI waits die with the shell.** Relaunch the merge wait with a bigger
+  window (background forge-merge, ≥90 min), never hand-roll it.
+- **Heartbeat phase-lock law (lane c):** `g.tick % N === 0` read after the
+  catch-up loop phase-locks under stable low-fps jumps; elapsed-tick cadence
+  is the fix.
+- **#9155 remains AWAITING on lane qa (deadline 2026-12-21T22:54Z, default:
+  leave both undrawn) — folded; never waited on.**
 
 ## Open questions (links only — #605)
 
-- None open for lane c. No jonq ask filed this session; nothing parked.
+- None open for lane a. No jonq ask filed this session; nothing parked.
 
-## Lane notes for the next session
-
-- Dev servers: lane box runs 5181 (main checkout); worktree dev servers were
-  5183 (lane work) + 5191/5192 (critic recordings, now stopped). Critic rec
-  dirs live under /tmp/forge/critic/c/ (base 496cfe0, head 2747d4e).
-- grindbaseline.mjs's OWN dev-server spawn failed twice on this box ("dev
-  server never came up"); the working path was: make the temp worktree +
-  node_modules symlink + `npm run dev -- --port P --strictPort` yourself, then
-  pass `--port P`. Worth a harness note if it repeats.
-- The worktree dev server for a lane worktree needs `node_modules` symlinked
-  from the main checkout (lockfile identical across f35189d..496cfe0 — check
-  before symlinking).
-- Squad fence (#7557/#8295): while a grind-city director hat is fresh, plain
-  queue claims refuse; the fence then points at the shelf (pass 193 → #9340).
-  The hat lifted at 13:21Z after pass 193 recorded; wait for `directing: null`
-  AND a shelf assignment, don't fight the fence.
-- pitfallcheck has one pre-existing machine-local pixel-probe fail on this box
-  (WAY OUT rung color on screen 0, deterministic, 184/185) — baseline fact for
-  any future Pitfall work here.
-
-DEPTH: lane=c work=#9340 peak=211480 compactions=1
+DEPTH: lane=a work=#9337 peak=81959 compactions=6
