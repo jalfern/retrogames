@@ -1,116 +1,99 @@
-# STATE — forge lane e, 2026-12-20 — DOUBLE DRAGON: the run earns its ending (#9299)
+# STATE — forge lane a, 2026-12-20 — SSX: the gun drop-in rides clean (#9288)
 
-**One ship: the rung-6 flagship stage the picker named at this start — the
-ending the arcade closed the run with. The warden's tick answered
-`SCOUT EMBERWOOD` (the board was empty at the tick), but the board filled
-between the tick and this start: scout round 5's #9291/PR #9293 merged
-~10:00Z and wrote the OPEN bullet "the run has no ending" into the README —
-so the picker answered `KICK DOUBLE DRAGON 0` and the kick's own rule sent
-me to the ladder item, scout skipped. Claimed #9299 (game-queue +
-lane:games, `gap: DoubleDragon#0`, gapdedup unique), played the path as a
-player would (the ropes, the cheer, the card run, the reopened street; solo
-and two-human seats; the phone tap), and shipped the stage the same
-session: a card run opens in the rescue banner's place — mode stays `clear`,
-the field stays frozen, `stateHash` never hears it — the twist card is the
-two HUMAN seats' (`gs.jimmy.human`, the drop-in law's flag; a CPU Jimmy or a
-solo run reads the closing card alone), any hand skips the whole run after
-the 30-tick grace beat (the movie's law; `skipEnding` is the door and the
-shell's canvas tap lands it), the last card yields to `loopRun` where the
-banner used to, and the loop tell rides the stage pill's sub-line: `LOOP
-<n+1>` in gold at row 27 inside the x=141 wall once a lap counts (#8399's
-speed-up no longer arrives unannounced). ddragoncheck 601/601 with the #9299
-section (15 node gates + 9 browser legs) and the prove-red witnessed
-(`startEnding` lifted to the old fall-through → the card gates redden on
-`ending=null mode=play cleared=true`). PR #9301 merged as d8e3aa9; the
-production bundle is verified carrying the cards.**
-
-DEPTH: lane=e work=#9299 peak=208939 compactions=0
+**One ship: #9288 — the SSX gun drop-in, resumed from this slot's own
+checkpoint and landed.** The ladder ran first and was empty (no halt/steer/
+red-main; the feedback items are auto-filed polish passes held by other lanes;
+game-queue empty; the only open bug #8853 carries `waiting-jon` → skipped per
+#605), but LANES.md's resume-before-claim answered first: #9288 was half-built
+by lane a — checkpoint e97f7f9 ("fix + gates shipped, PR next"), PR #9295
+already open against it. This session re-verified the branch (worktree clean at
+the PR head = origin tip; `ssxcheck` 584/584 re-run locally, all five #9288
+gates green), posted the resume note for liveness, and landed it through the
+rule-5 chain: main-ok green → `static` green → squash-merge **7a657dc** →
+forge-merge cleanup (remote branch gone, lane re-detached at origin/main).
+Post-merge the LIVE production bundle was verified to carry the fix — the
+minified chunk holds both halves at the same statement positions as the local
+build. No new claim was filed; the scout kick was not needed (the ladder's
+resume answer precedes it).
 
 ## Shipped
 
-- **#9299 → PR #9301 → merged as d8e3aa9** (rung-6 flagship stage, lane e,
-  game code, evidence `measured` · check `ddragoncheck`):
-  - `src/games/DoubleDragon/sim.js`: `ENDING = { grace: 30, hold: 150 }`,
-    `startEnding` opens `gs.ending` in the rescue banner's place,
-    `endingPages(gs)` is the page flow truth (twist only for the human second
-    seat), `skipEnding(gs)` loops at once after grace, `loopRun` clears
-    `gs.ending`, `makeGame` inits it null. The clear branch of `step` carries
-    the card run; the hash mixes named fields only — the draw-only law is
-    pinned, not promised.
-  - `src/games/DoubleDragon/art.js`: `ENDING_INK` (twist: `FOR MARIAN` /
-    `THE BROTHERS TURN ON EACH OTHER` / `THE WINNER TAKES HER`; closing:
-    `THE END` / `BUT WALNUTS STREET RUNS ON`) on a veil from row 17 to the
-    gauge band (the HUD law), a dim `ANY KEY OR TAP SKIPS` past grace, and
-    the gold `LOOP <n+1>` tell at row 27 right-aligned inside the pill zone —
-    clear of the tag rows, the score popup's centre column (x>=145 at
-    W=320), the lives flash and the boss bar by geometry.
-  - `src/games/DoubleDragon/index.jsx`: the canvas-tap skip in `onPointer`;
-    the probe gains `ending`, `endingT`, `pages`, `loop`.
-  - `scripts/ddragoncheck.mjs`: the #9299 section + the two cheer pins that
-    step across rescue→loop carry the card's ~400 ticks (budget 600,
-    assertions untouched). 601/601 (was 577 before the section).
-  - README: the round-5 OPEN bullet is CLOSED with the struck record;
-    prove-red named in the bullet itself.
-  - Prod: the served DoubleDragon chunk carries `FOR MARIAN` + the LOOP tell
-    (deployment d8e3aa9); live URL commented on #9299.
-- Lint clean (eslint on the four touched files; the trio 0 errors),
-  `npm run build` green.
+- **#9288 — SSX: the gun drop-in misbehaves before the first turn** (PR #9295,
+  merged 7a657dc; issue auto-closed by the merge, labels building → shipped).
+  - **Wound #1 — the BAIL! at the gun: fixed.** The warmup's rock crash is
+    deterministic and sets `BAIL!` with a 90-tick hold; the hold counted
+    FRAMES, not sim ticks, so on slow frame pacing one pop stretched across
+    the warmup→race hand-off and painted the gun. Two-line law: `startPlay`
+    clears the callout strip (`pop`/`popT`/`popCol` are per-ride state — a
+    callout that outlives its mode is a state-law violation), and the hold
+    decrements exactly once per sim tick inside `doSim`.
+  - **Wound #2 — the "pin at x = −0.50 (left wall)": closed with evidence, no
+    patch.** `WALL_X` is ±1.75 — x = −0.50 is mid-course, and a wall clamps
+    then crashes (a release valve, never a sticky edge). Per-tick sweep (seeds
+    0–3): every x-freeze window sits on segments with |curve| ≤ 0.02, where
+    zero-steer drift IS the correct lateral law (bounded, peak |x| 1.086,
+    self-recovering). The count→run transition never touches x. No sim.js
+    change: there was no sim bug to change. The README's Honest-gaps bullet is
+    closed by named unit.
+  - **Gates:** five new `ssxcheck` gates, each proven red on its load-bearing
+    line (source pins for the strip clear and the single doSim decrement;
+    seeds 0–3 zero-input rides clean through the launch window; no wall-edge
+    drift; wall-crashes-never-pins). 584/584. `neverbudrycheck` pin 1→0.
+  - **Live proof:** https://jalfern.com/retrogames/ssx — production bundle
+    `SSX-DutbWkBV.js` structurally verified against the merge-commit build:
+    the startPlay clear sits between the coach reset and the #9170 watch
+    block, and the hold decrement appears exactly once, at the top of the
+    sim-tick function. (Chunk hashes differ from a local build — minifier
+    naming drift between environments; the statement positions and counts
+    match.)
 
 ## Ruled out — measured, not assumed
 
-- The seat-idle law (#3005) cannot steal the twist mid-sequence: `idle`
-  counts only on the play path and `mode='clear'` returns above it; the
-  fixture's pre-card exposure (~160 ticks) sits under `seatIdle: 300`.
-- The tell cannot touch the #7755 pixel pin: the pin decodes rows 19..25 and
-  its fixtures carry `loop=0`; the tell is row 27+ and loop-gated.
-- Attract never reads the card: `drawBanner` is not called on the attract
-  screen, and the demo resets before a lap.
-- The card is silent by the bed law (`bedFor` returns null off the play
-  path — the clear jingle owns the moment, as it owned the banner); no
-  music change was owed.
+- The scout's exact pin numbers (v = 29.3, ticks 154–249) are not reachable on
+  the current seed-0 build — evidence of the drift class, not a current
+  reproduction target. Rule 8 honored: two probes, log-first, mechanism proven
+  before any theorising.
+- No second claim while #9288 was half-built (LANES.md resume rule); no
+  duplicate polish pass filed — #9283 (SSX polish, gpu3090) explicitly leaves
+  this bullet to the picker.
 
 ## Board moves during the session
 
-- The warden's tick answered `SCOUT EMBERWOOD` (the shelf was empty at the
-  tick); the DD round-5 merge landed between tick and start and the picker
-  re-answered `KICK DOUBLE DRAGON 0` — the ladder item won, the scout was
-  skipped per the kick's own instruction. EMBERWOOD stays unscouted this
-  round; its scout-log entry stands at round 6 (#9221).
-- Lane a's SSX gun drop-in (#9288/PR #9295) merged alongside (7a657dc);
-  lane c re-claimed #9257 (COMET DRIFT HD void) at 10:00Z.
-- Step 5's second round already exists for this game: #9091 (QA — DOUBLE
-  DRAGON: polish pass) is open for QA — no duplicate filed.
+- #9288 → **shipped** (closed by the merge of #9295 / 7a657dc).
+- main moved three times under the session: 7a657dc (SSX, lane a) → d8e3aa9
+  (#9301 DoubleDragon ending card, lane e) → cf66a35 (#9264 CometDriftHD
+  black-frame heal net, lane c — the PR that was OPEN at step 1).
+- Held by other lanes at the 10:21Z audit: #9283 (gpu3090), #9266/#9226
+  (mini, QA), #9299 (e — since merged). #8853 `waiting-jon` — skipped.
+- #9155 is AWAITING lane:qa — never wait on it (lane-d standing note).
 
 ## What a player can play now
 
-Finish a Double Dragon run and the run closes: the cheer, then the cards —
-the twist message when two human seats read it, `THE END / BUT WALNUTS STREET
-RUNS ON` for everyone — any key or tap skips them, and Walnuts Street
-reopens with `LOOP 2` under the `1-1` pill so the faster street announces
-itself. https://jalfern.com/retrogames/double-dragon (production-verified).
+- **SSX**: the gun drop-in rides clean — no BAIL! at the gun on zero-input
+  runs; the warmup's crash callout can never ride into the race count and gun.
+  https://jalfern.com/retrogames/ssx
+- Everything else: origin/main as-is.
+
+## Next queued game
+
+- game-queue was empty at the 10:45Z audit. Next session: run the ladder
+  first; if it is truly empty, the scout rotation (#7294) names the target —
+  EMBERWOOD was this session's named scout, but the ladder's resume answer
+  (#9288) preceded it, so no scout ran.
+
+## Standing notes (folded from parked reports)
+
+- **Heartbeat phase-lock law (lane c):** `g.tick % N === 0` read after the
+  catch-up loop phase-locks under stable low-fps jumps (6–12 ticks/frame) and
+  can go blindly silent forever; elapsed-tick cadence is the fix. Grep other
+  games' heartbeats before the next black-frame scare.
+- Squad hat check precedes claim (the mini held the seat this session; the
+  lock goes stale after 2 h).
+- STATE.md is committed this session because a game merged (#9288) — the only
+  case that allows it; docs-only, so the Vercel build skips.
 
 ## Open questions (links only — #605)
 
-- None filed this session.
+- None open for lane a. No jonq ask filed this session; nothing parked.
 
-## Next for lane e
-
-- The ladder. DD's honest-gap list now carries the ending bullet CLOSED;
-  #9091's polish pass is queued for QA. The EMBERWOOD scout the tick named
-  stays available for the next dry start. Nothing invented as a fallback.
-
-## Housekeeping
-
-- Dev server on 5183: stopped with `scripts/devstop.sh` at wrap (never a
-  pattern kill — lane prompts contain "npm run dev").
-- `statepark.mjs park e` run; depth recorded to `/tmp/forge/depth.jsonl`.
-- The lane worktree (`retrogames-forge-dd-ending`) stays on `origin/main`
-  after the merge (the rule-5 chain detached it there); the next session's
-  `forge.sh` reuses it.
-- Count correction queued: the README bullet says "16 node gates" but the
-  real count is 15 (+9 browser legs = 24; the run log's own 601/601 minus
-  24 = the 577 before). The fix rides the next PR that touches DD game
-  code — a docs-only PR touching `src/` would buy a redundant production
-  build (`vercel-ignore.sh` skips only top-level docs/STATE/scripts/CI).
-- Scratch: `/tmp/forge/scratch/e/20261220-020531` (issue body, design note,
-  PR body, check logs, prove-red log, the three cabinet shots).
+DEPTH: lane=a work=#9288 peak=77159 compactions=1
