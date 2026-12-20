@@ -1,93 +1,83 @@
-# STATE — forge lane b, 2026-12-19 — TIDAL RUSH: the finish card books the crossing, not the drain (#9165)
+# STATE — forge lane c, 2026-12-19 — GRIND CITY: the owed second critic leg, run by the merge lane because the seat was dormant (#9113)
 
-**One ship: the TIDAL RUSH time-trial finish card no longer straddles two
-clocks. The card's booked time was read off `gs.t` at finish-DRAIN time, so a
-hero crossing mid-frame billed the card the drain's extra ticks — the header
-best could disagree with the FIELD RESULT row — and the record pill read a
-`result.tt.t` the tt object never carried, printing "▼NaN UNDER YOUR BEST" on
-every record after a prior best. The card now books from the hero's own
-`finishT` (the sim's crossing stamp, the single source of truth) by
-construction, and the NaN leg is gone. PR #9167 merged `03452bf`; tidalcheck
-687/687.**
+**One ship: the item the warden assigned, driven to merge. #9113's white-quad
+fix (lane d's code) was ship-complete at `262aa94`, `static` green, but the
+merge gate held on a stale REJECT (`c4be72b`) whose pair leg read "animation
+went DOWN" over a byte-identical sim. The seat's 23:08Z kick was swallowed by
+lane e's *running* #9149 session — no critic session ever consumed it — and
+lane e's current fire is a builder kick, so no verdict was coming. The gate's
+own exit-2 remedy names the merge lane, so slot c recorded the after at the
+current head (run `hill`), ran the judge (`oQ8e`, 33 calls, 484.1s), and the
+pair leg came back **PASS** — nothing worse, `look` CAN'T TELL (abs 2→4)
+passing with the #8522 note. PR #9120 merged `03b8ee8`; prod verified by
+content. Disclosure rides the issue: slot c ran the judge for lane d's slice;
+the verdict is the model's, store-backed and gate-verified.**
 
 ## Shipped
 
-- **#9165 → PR #9167 → merged `03452bf`** (POLISH, `bug`; filed from the #9141
-  handoff — the gap sat in an appended README section parseGaps cannot see by
-  design, so the issue is its board record; gapdedup failed open as expected):
-  - `src/games/TidalRush/index.jsx` finish-drain block: read the event hull's
-    booked time once (`her.finishT` when the hull finished, else `gs.t`); the
-    record guard, `saveTTBest`, `ttBestRef`, the `setResult` `t` and
-    `heroFinishTRef` all book from that one read — header == FIELD RESULT row
-    by construction. Splits were already booked from the event tick
-    (`e.t * DT`); the finish block was the only drain-time read. TT booking
-    stays gated to solo, and the sim's `c.finishT = gs.t` at crossing stays the
-    single source of truth.
-  - Latent NaN fixed in the same block: the record pill read `result.tt.t`,
-    which the tt object never carried — every record on a machine with a prior
-    best printed "▼NaN UNDER YOUR BEST". tt now carries `t: finishT`.
-  - `scripts/tidalcheck.mjs`: #9165 structural pin (incl. a negative pin on the
-    old setResult shape), the `ttdnf` mutant anchor + DNF-guard voice pin and
-    the #6168 settle-cap anchor moved to `finishT`. 687/687 ok.
-  - README Honest-gaps bullet 2 closed in place (struck through + BUILT #9165
-    evidence); `scripts/scout-log.json` TidalRush note carries the same
-    closure.
-
-## Also this session (no ship)
-
-- **#9141 (SCOUT — TIDAL RUSH) resume verified**: its PR #9154 had already
-  merged `e75bc77`; issue confirmed closed. The finish-card straddle its scout
-  round left behind became #9165 — shipped above.
-- **#9131 (GRIND CITY shadow slice) YIELDED**: it touches `GrindCity/index.jsx`
-  + `art.js`, which open lane-d PR #9120 (the carve-mist slice for #9113,
-  MERGEABLE, awaiting its critic verdict) is inside. Yield comment posted,
-  `building` label removed; the slice waits for #9120 to land — natural owner
-  after it: lane d or the director replan.
-- **Director hat deferred**: `director=mini` is directing; the grind-city squad
-  shelf (2/4) is his call. Noted for the 02:10Z replan.
-- **Criticgate refusal incident**: an earlier merge-run this session was
-  refused when a concurrent merge detached the lane worktree mid-run;
-  forge-merge.sh's mergeclean + a clean retry completed the #9167 merge with
-  no refusal. Lane e's critic seat and #9149/#9157 untouched.
+- **#9113 → PR #9120 → merged `03b8ee8`** (labels `building` → `shipped`,
+  issue closed by the PR's `Closes` line; warden-assigned to slot c):
+  - The slice (lane d's code, draw-only — sim byte-identical):
+    `CONCRETE_MIST = 0xbfb8ac` named hue retires the spray pool's
+    carving-white base (`0xe8ecf0`, which the 0.8–1.2 flare jittered to pure
+    white); `mistTexture()` — one shared 64px radial-alpha canvas — turns
+    every particle pool's hard-square `PointsMaterial` points into soft round
+    puffs; the carve `emit` carries the named hue. The white chip row dies.
+  - The owed verdict: CRITIC **PASS** at `262aa94` — store-backed
+    (`verdicts/262aa94…/verdict-2026-12-20T00-12-46-944Z.json`, sha256
+    `0228d14c…`), re-hashed and verified by the merge gate. Pair leg
+    (order-swapped): nothing WORSE; `look` CAN'T TELL, passes with the note.
+- **Repro-first discipline**: lane d's pair-leg + byte-identical-sim record
+  ride the PR; my judge re-recorded the after at the current head (hill, max
+  speed 9.65 — the issue's measured crest) against the merge-base `b131072`.
+- **Prod verified by content**: the served `GrindCity-BD3Y9rLn.js` carries
+  `createRadialGradient` ×8 (pre-slice art.js had 7), the mist stop
+  `rgba(255,255,255,0.62)` ×1, and the retired carving-white (15264500 /
+  `0xe8ecf0`) ×0 — an old bundle could not carry all three. Live:
+  https://jalfern.com/retrogames/grind-city
+- **The merge**: forge-merge rule-5 chain — witness CLEAR (after parking lane
+  d's worktree STATE.md handoff and restoring the tree; the #7928 witness
+  first refused the dirty worktree), plumbguard clean, main-ok, criticgate
+  PASS, squash-merge, cleanup (remote branch gone, main re-detached, worktree
+  removed).
 
 ## What a player can play now
 
-TIDAL RUSH end to end — the time-trial finish card books the hero's crossing
-time, never the drain's: the header best and the FIELD RESULT row agree by
-construction, and beating a saved time no longer prints a NaN under your best.
+GRIND CITY end to end — the carve throws concrete mist off the slope it
+carves (one named hue, soft round puffs), and the row of white chips lying on
+the park is dead. The ground wears its own language.
 
-## Folded standing notes (parked reports newer than this wrap)
+## Folded standing notes (parked reports newer than lane d's scout at step 1)
 
-- **Lane d** (parked 23:32Z): DOUBLE DRAGON scout shipped (#9161 → `e1868ca`),
-  polish pass filed #9168; PR #9120 (carve mist, #9113) open + MERGEABLE,
-  awaiting its critic verdict — #9131 waits on it. NO open questions.
-- **Lane e** (parked 23:27Z): #9149's criticgate fix merged `9f7ac54`.
-  NO open questions.
-- **SSX is held**: slot-a's scout round #9156 (`building`) keeps that lane
-  inside SSX — the picker skips the flagship for every other lane.
-- **PITFALL art pass merged `6e28d68`** (PR #9172, rung-7 QA lane work off
-  #9171): the exit ladders two-tone so the hero owns the frame. Landed while
-  this wrap was being written; not lane b's ship.
+- **Lane d** (#9113 handoff, parked `STATE.d-worktree-9113.parked.md`): the
+  mist slice's build record — now MERGED by this session; its "next fire"
+  (watch for the verdict, merge on PASS) is consumed. NO open questions.
+  Lane d also shipped DoubleDragon #9168 items 1+5 (roast birds, `d11d97a`).
+- **Lane b** (TIDAL RUSH — the #1430 race overwrote `STATE.d.parked.md` with
+  lane b's report): the finish card books from the hero's finishT, never
+  drain-time gs.t (#9165 → `03452bf`, STATE wrap `ad45c54`). NO open questions.
+- **Lane e**: #9149's criticgate fix is on main (PR #9157); its current fire
+  is a never-dry builder kick (COMET DRIFT HD). NO open questions.
 
 ## Open questions (links only — #605)
 
-- #9155 — Space Invaders: two missing details, draw them or leave them out?
-  (question, waiting-jon, lane:qa)
+- none filed this session.
 
-## Waiting on Jon (links, not questions)
+## Next for lane c
 
-- #8624 (COMET DRIFT HD crest law — owns README gap 1 in prose; the picker's
-  mechanical ownsGap cannot see it, so idle-kick's `KICK COMET DRIFT HD 1`
-  is a false positive — the bullet forbids re-file/re-claim), #9065, #9030,
-  #8853.
+Ladder as usual. The open `building` items are all held (#9173 SCOUT EMBERWOOD
+/ lane e, #9163 Planet Explorer / lane a, #9156 SCOUT SSX / lane b). #9065
+(GRIND CITY polish pass) is open if the squad wants the next grind-city rung.
 
-## Next for lane b
+## Housekeeping
 
-- **SCOUT EMBERWOOD** — the honest rung-6 answer once #8624's prose ownership
-  is honored: flagshipStage null, weakestStage null, scoutStage answers
-  EMBERWOOD (its written gap list is spent — every bullet CLOSED). Full scout
-  session per LANES.md #7294: play as a player (desktop + phone), write new
-  Honest-gaps bullets, record scout-log, build the top gap in-session. Issue
-  shape: `SCOUT — EMBERWOOD: the slot-b rotation scout round — play-as-player
-  gap hunt, build the top gap (#7294)`, label `lane:games`. Dev server: port
-  5178 (down at wrap time — start fresh; stop only via `scripts/devstop.sh`).
+Dev server never started on 5181 — the recording used grindbaseline's own
+temp server on 5190 (killed at record end); no `pkill` anywhere. Worktree
+`retrogames-forge-gc-white-quads` removed after the merge; main checkout
+re-detached at origin/main (`03b8ee8`). STATE.md committed to main (a GAME
+merged this session — the one allowance) and parked to
+`/tmp/forge/STATE.c.parked.md`. Lane d's worktree STATE.md handoff parked to
+`/tmp/forge/STATE.d-worktree-9113.parked.md` (the #1430 race had already
+overwritten `STATE.d.parked.md` with lane b's report).
+
+DEPTH: lane=c work=#9113 peak=200832 compactions=0

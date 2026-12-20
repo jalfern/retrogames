@@ -44,6 +44,15 @@ are all shipped). A run now opens the way the arcade did: the kidnapping movie (
   blow buys a breath (#9084): `hitSeat` grants `CFG.hitIFrames` (36 ticks)
   of flicker when the seat lives through the slice, so a surround cannot eat
   the meter on consecutive ticks — one unit per beat, the cabinet's cadence.
+- **The breath between fights (#9168 item 1).** Clearing a wave with road left
+  drops ONE roast bird in the gap — ahead of the lead dragon, short of the
+  next trigger (a fight never opens on top of it), and never doubled while one
+  stands. Walk-over eats it: +1 gauge unit, capped at the cabinet's five; a
+  full gauge leaves the bird standing for the next wound. The eat never
+  scores — the unit IS the reward — and the bird's name takes the hand's
+  column for the beat (#9091's label law, food edition: `FOOD_LABEL`/
+  `FOOD_INK`, painted after the band). Original in-code prop per docs/ART.md;
+  `food-blind` plants the never-eat and the pin names it.
 - **Telegraphs.** `windup` (12 ticks) precedes every `attack`; hitting a goon
   in the windup staggers their turn away.
 - **Crowd law.** At most two goons may windup/attack at once (`attackersMax`).
@@ -417,6 +426,15 @@ S4 (the second dragon, #2807):
   the bed (#2336's law).
   Attract stays quiet; the opening movie runs on its own voices and the theme
   drops when the street opens.
+- **The place beds (#9177)**: the fight changes rooms, so the room changes the
+  music — two more ORIGINAL beds join the table: "THE PRESS ROOM" (`ddFactory`,
+  stage 3: a low D-minor hook with the Bb machine-hall bite over a pumping D2
+  bass, the kick as the press heartbeat) and "THE HIDEOUT" (`ddHideout`,
+  stage 4 before the ropes: a colder, sparser A-minor descent with long air
+  between the notes). The building site (stage 2) is still the street's fight.
+  Precedence is unchanged: a named closer still outranks the place, and the
+  ropes still lift the hideout to "THE RESCUE". Same header law, same purity —
+  `bedFor` grew two stage branches, the bed stays shell state (#8324).
 
 #8399 the continuation law (scout) — the loop walks meaner each lap:
 
@@ -1096,7 +1114,7 @@ of nightly 44762398189).
   answer. **STRUCK — shipped this session (#7354)**: wave four is the champion
   (KANE, THE CHAMPION): solo, announced on the banner with the held pose, stick in
   hand, twelve points; the depth law still decides his lane.
-- **OPEN — two places loop where the arcade walked four** (scout #7294): street →
+- **CLOSED by #7526 — two places loop where the arcade walked four** (scout #7294): street →
   hideout → loop, forever. The cabinet's run was street, construction site, factory
   and hideout to a rescue ending. A third set — the construction site — is the next
   lane's routed work; it is the biggest player-visible difference left on the shelf.

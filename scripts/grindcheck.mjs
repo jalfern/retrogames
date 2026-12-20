@@ -20697,7 +20697,7 @@ const WORDS62 = {
         && /cols\.setXYZ\(i, c0\.r, c0\.g, c0\.b\)/.test(artSrc143)
         && (artSrc143.match(/const col = color === undefined \? p\.base : _sparkCol\.set\(color\)/g) || []).length === 3   // the three particle writers — splash, emit, and since #8220 dust: the caller's hue or the pool base
         && (artSrc143.match(/p\.cols\.setXYZ\(idx, col\.r \* j, col\.g \* j, col\.b \* j\)/g) || []).length === 3   // all three paint through the same named-hue line
-        && /steelSpark, STEEL_DUST, CARRY_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE[^}]*\} from '\.\/art\.js'/.test(cabSrc143)   // slice-166 re-anchor: the tuck laws ride the same import; #7780 grew it with resetParticleSeed; #8220 with the carried line's hue
+        && /steelSpark, STEEL_DUST, CARRY_DUST, CONCRETE_MIST, TUCK_V0, TUCK_V1, TUCK_CARVE[^}]*\} from '\.\/art\.js'/.test(cabSrc143)   // slice-166 re-anchor: the tuck laws ride the same import; #7780 grew it with resetParticleSeed; #8220 with the carried line's hue; #9113 with the ground's own mist hue
         && (cabSrc143.match(/const sparkT = steelSpark\(steelK\)/g) || []).length === 1
         && (cabSrc143.match(/emit\(fx\.sparks,[^)]*pw, sparkT\)/g) || []).length === 2
         && /emit\(fx\.sparks,[^)]*pw \* 0\.8, sparkT\)/.test(cabSrc143)

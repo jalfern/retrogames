@@ -108,6 +108,9 @@ export default function DoubleDragon() {
             jump: () => audioController.playSweep(180, 420, 0.16, 'square', 0.10),
             land: () => audioController.playNoise(0.04, 0.05),
             pickup: () => { audioController.playTone(660, 0.07, 'square', 0.1); audioController.playTone(880, 0.07, 'square', 0.1, 0.07); audioController.playTone(1320, 0.1, 'square', 0.1, 0.14) },
+            // #9168 item 1: the eat — a chomp low, then the bought-back unit
+            // rings a step brighter; the ride is the audio spine's own
+            eat: () => { audioController.playNoise(0.05, 0.11); audioController.playTone(330, 0.07, 'square', 0.11, 0.05); audioController.playTone(494, 0.09, 'square', 0.11, 0.12) },
             // #8994 gap 2: a rung of the life ladder — the cabinet's 1UP chirp,
             // three notes rising above the pickup chime so an earned life never
             // reads as grabbed steel.
@@ -121,6 +124,7 @@ export default function DoubleDragon() {
             jump_b: () => audioController.playSweep(200, 460, 0.16, 'square', 0.10),
             land_b: () => audioController.playNoise(0.05, 0.045),
             pickup_b: () => { audioController.playTone(698, 0.07, 'square', 0.1); audioController.playTone(932, 0.07, 'square', 0.1, 0.07); audioController.playTone(1397, 0.1, 'square', 0.1, 0.14) },
+            eat_b: () => { audioController.playNoise(0.05, 0.11); audioController.playTone(392, 0.07, 'square', 0.11, 0.05); audioController.playTone(587, 0.09, 'square', 0.11, 0.12) },   // #9168 item 1: the blue seat's chomp answers a step brighter, like every _b bite
             struggle_b: () => audioController.playNoise(0.03, 0.045),
             escape_b: () => audioController.playSweep(330, 740, 0.12, 'square', 0.12),
             throw_b: () => audioController.playSweep(980, 330, 0.12, 'triangle', 0.10),

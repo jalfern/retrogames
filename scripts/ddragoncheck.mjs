@@ -53,7 +53,7 @@ import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
 import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, TIP, TIP_TOUCH, continueRun, makeTable, WEAPON_HASH, bedFor, CLOSERS, loopSpeedMul } from '../src/games/DoubleDragon/sim.js'
-import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT, drawBilly, WEAPON_LABEL, WEAPON_INK } from '../src/games/DoubleDragon/art.js'
+import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT, drawBilly, WEAPON_LABEL, WEAPON_INK, FOOD_LABEL, FOOD_INK } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -1556,6 +1556,78 @@ const paintFighter = (state) => ({
   const bandIdx = HUD_ART.indexOf('ctx.fillRect(0, H - 9, W, 9)')
   r.check('#9091: the strip is painted before the name — the dark band can never dim the hand law',
       labelIdx > 0 && bandIdx > 0 && labelIdx > bandIdx, `label@${labelIdx} band@${bandIdx}`)
+}
+
+{ // #9168 item 1: the breath between fights — the cabinet's food rides the wave gaps
+    // a) a cleared wave with road left drops ONE bird: ahead of the lead dragon,
+    //    short of the next trigger, inside the street band
+    const gs = makeGame(11)
+    gs.billy.x = 60
+    gs.waveActive = true
+    gs.enemies.length = 0
+    step(gs, {})
+    const birds = gs.pickups.filter((q) => q.kind === 'chicken')
+    r.check('#9168: the wave gap breathes — a cleared wave with road left drops one roast bird ahead of the lead dragon and short of the next trigger',
+        birds.length === 1 && birds[0].x > gs.billy.x && birds[0].x < WAVES[1].triggerX - 20 &&
+        birds[0].y >= DEEP_TOP && birds[0].y <= DEEP_BOT,
+        `birds=${birds.length} x=${birds[0] && birds[0].x} lead=${gs.billy.x} next=${WAVES[1].triggerX} y=${birds[0] && birds[0].y}`)
+    // b) walk-over eat — a wounded seat buys one unit back and the bird is gone
+    const gs2 = makeGame(12)
+    gs2.waveActive = true; gs2.enemies.length = 0; gs2.billy.x = 60
+    step(gs2, {})
+    const ch = gs2.pickups.find((q) => q.kind === 'chicken')
+    gs2.billy.hp = 3
+    gs2.billy.x = ch.x; gs2.billy.y = ch.y
+    step(gs2, {})
+    r.check('#9168: walk-over eat — a wounded seat buys one unit back and the bird is gone',
+        gs2.billy.hp === 4 && !gs2.pickups.some((q) => q.kind === 'chicken') && gs2.events.includes('eat'),
+        `hp=${gs2.billy.hp} bird=${gs2.pickups.some((q) => q.kind === 'chicken')} ev=${gs2.events.includes('eat')}`)
+    // c) the cap holds — a full gauge never eats the bird; it stands for the next wound
+    const gs3 = makeGame(13)
+    gs3.waveActive = true; gs3.enemies.length = 0; gs3.billy.x = 60
+    step(gs3, {})
+    const ch3 = gs3.pickups.find((q) => q.kind === 'chicken')
+    gs3.billy.hp = CFG.gaugeUnits
+    gs3.billy.x = ch3.x; gs3.billy.y = ch3.y
+    step(gs3, {})
+    r.check('#9168: the cap holds — a full gauge leaves the bird standing for the next wound',
+        gs3.billy.hp === CFG.gaugeUnits && gs3.pickups.some((q) => q.kind === 'chicken'), `hp=${gs3.billy.hp}`)
+    // d) one bird per gap — a skipped bird is not doubled by the next clear
+    const gs4 = makeGame(14)
+    gs4.waveActive = true; gs4.enemies.length = 0; gs4.billy.x = 60
+    step(gs4, {})
+    gs4.waveActive = true; gs4.enemies.length = 0; gs4.billy.x = 320
+    step(gs4, {})
+    r.check('#9168: one bird per gap — a skipped bird is not doubled by the next clear',
+        gs4.pickups.filter((q) => q.kind === 'chicken').length === 1, `birds=${gs4.pickups.filter((q) => q.kind === 'chicken').length}`)
+    // e) the gap is seeded — the same seed drops the bird at the same pixel
+    const dA = makeGame(21); dA.waveActive = true; dA.enemies.length = 0; dA.billy.x = 60; step(dA, {})
+    const dB = makeGame(21); dB.waveActive = true; dB.enemies.length = 0; dB.billy.x = 60; step(dB, {})
+    const bA = dA.pickups.find((q) => q.kind === 'chicken'), bB = dB.pickups.find((q) => q.kind === 'chicken')
+    r.check('#9168: the gap is seeded — the same seed drops the bird at the same pixel',
+        !!bA && !!bB && bA.x === bB.x && bA.y === bB.y && stateHash(dA) === stateHash(dB),
+        `x=${bA && bA.x}/${bB && bB.x} y=${bA && bA.y}/${bB && bB.y}`)
+    // f) the eat beat rides the label law (#9091) — CHICKEN named, inked, in the band's column
+    r.check('#9168: the food names itself — CHICKEN carries its own label and ink (#8513\'s law, food edition)',
+        !!FOOD_LABEL.chicken && !!FOOD_INK.chicken && FOOD_LABEL.chicken !== 'STICK',
+        FOOD_LABEL.chicken || 'unnamed')
+    const gE = makeGame(78, { coop: true })
+    gE.billy.weapon = 'knife'
+    gE.eatFlash = { t: 40 }
+    const inkE = []
+    const ctxE = { fillStyle: '', globalAlpha: 1, drawImage: () => {}, fillRect: (x, y, w, h) => inkE.push([x, y, w, h, ctxE.fillStyle]) }
+    drawHud(ctxE, gE, true, true)
+    const mineE = inkE.filter(([, , , , c]) => c === FOOD_INK.chicken)
+    const wpxE = FOOD_LABEL.chicken.length * 6 - 1
+    const inBandE = mineE.length > 0 && mineE.every(([x, y]) => y >= H - 8 && y <= H - 2 && x >= 66 && x <= 66 + wpxE - 1)
+    const inTopE = mineE.some(([, y]) => y <= 200)
+    r.check('#9168: the eat beat rides the label law — CHICKEN inks the gauge band\'s own column (x 66.., rows H-8..H-2) and never the top area',
+        inBandE && !inTopE, `${mineE.length} ink px, band=${inBandE}, top=${inTopE}`)
+    const HUD_ART9168 = readFileSync(new URL('../src/games/DoubleDragon/art.js', import.meta.url), 'utf8')
+    const bandIdx9168 = HUD_ART9168.indexOf('ctx.fillRect(0, H - 9, W, 9)')
+    const eatIdx9168 = HUD_ART9168.indexOf('FOOD_LABEL.chicken')
+    r.check('#9168: …and the beat answers the band — the bird\'s name is painted after the dark strip, like the hand\'s',
+        bandIdx9168 > 0 && eatIdx9168 > bandIdx9168, `eat@${eatIdx9168} band@${bandIdx9168}`)
 }
 
 { // S3 casters: telegraphed steel — aim before the blade, lethal ON the lane
@@ -3685,8 +3757,9 @@ console.log('p2 pad seat (#2860)')
 }
 
 // --------------------------------------------- #8324 the music under the fight ---
-// The cabinet's music law: three ORIGINAL beds in AudioController's MUSIC
-// table ("WALNUTS STREET", "THE CLOSER", "THE RESCUE"), the pure bedFor law
+// The cabinet's music law: five ORIGINAL beds in AudioController's MUSIC
+// table ("WALNUTS STREET", "THE CLOSER", "THE RESCUE", "THE PRESS ROOM",
+// "THE HIDEOUT"), the pure bedFor law
 // in sim.js, and the shell director that only notices the change. The ears
 // are ears — the browser leg below proves the ENGINE plays what the law
 // names. Node pins what can be pinned without ears: the table, the originals
@@ -3695,7 +3768,7 @@ console.log('p2 pad seat (#2860)')
 // enters gs, so stateHash stays byte-stable).
 {
     const { MUSIC } = await import('../src/utils/AudioController.js')
-    const beds = ['ddStreet', 'ddBoss', 'ddEnd']
+    const beds = ['ddStreet', 'ddBoss', 'ddEnd', 'ddFactory', 'ddHideout']
     const tableOk = beds.every((k) => {
         const t = MUSIC[k]
         return t && t.step > 0 && t.lead.length === 32 && t.bass.length === 32 && t.perc.length === 32 &&
@@ -3703,7 +3776,7 @@ console.log('p2 pad seat (#2860)')
             t.bass.every((n) => Number.isInteger(n) && n >= 0 && n <= 108) &&
             t.perc.every((n) => n === 0 || n === 1 || n === 2)
     })
-    r.check('#8324 the bed table is sound — three 32-step tracks, MIDI-clean lanes, live steps',
+    r.check('#8324 the bed table is sound — five 32-step tracks, MIDI-clean lanes, live steps',
         tableOk,
         beds.map((k) => `${k}:${MUSIC[k] ? `${MUSIC[k].lead.length}/${MUSIC[k].bass.length}/${MUSIC[k].perc.length}@${MUSIC[k].step}` : 'MISSING'}`).join(' '))
     // header law: no transcribed cabinet themes — the mechanical half of the
@@ -3755,6 +3828,31 @@ console.log('p2 pad seat (#2860)')
     cleared.mode = 'clear'
     r.check('#8324 bedFor — the clear banner hands the beat to the clear jingle: silence',
         bedFor(cleared) === null, `bed=${bedFor(cleared)}`)
+    // #9177: the fight changes rooms — the place beds, every branch.
+    const factory = makeGame(71)
+    factory.stage = 3
+    r.check('#9177 bedFor — the factory floor rides the press room, not the street',
+        bedFor(factory) === 'ddFactory', `bed=${bedFor(factory)}`)
+    const hideout = makeGame(72)
+    hideout.stage = 4
+    r.check('#9177 bedFor — the hideout rides its cold room until the ropes lift it',
+        bedFor(hideout) === 'ddHideout', `bed=${bedFor(hideout)}`)
+    const site = makeGame(73)
+    site.stage = 2
+    r.check('#9177 bedFor — the building site is still the street\'s fight',
+        bedFor(site) === 'ddStreet', `bed=${bedFor(site)}`)
+    const factoryBoss = makeGame(74)
+    factoryBoss.stage = 3
+    factoryBoss.enemies.push({ kind: 'foreman', state: 'walk' })
+    r.check('#9177 bedFor — the named man still outranks the place: the factory walk-in shifts to the closer bed',
+        bedFor(factoryBoss) === 'ddBoss', `bed=${bedFor(factoryBoss)}`)
+    const hideoutRopes = makeGame(75)
+    hideoutRopes.stage = 4
+    hideoutRopes.marian = { x: 912, y: 170, freed: false, cuts: 0, cutT: 0, cheer: 0 }
+    hideoutRopes.waveIdx = WAVES_S3.length
+    hideoutRopes.enemies.length = 0
+    r.check('#9177 bedFor — the ropes still outrank the room: the hideout lifts to the ending bed',
+        bedFor(hideoutRopes) === 'ddEnd', `bed=${bedFor(hideoutRopes)}`)
     r.check('#8324 every bed the law names resolves in the engine (cross-file contract)',
         beds.every((k) => !!MUSIC[k]), beds.join(','))
     // the hash law: the bed is presentation OUTSIDE the sim — gs never holds
@@ -4642,9 +4740,24 @@ if (MUTANT) {
             },
         },
         {
+            // #9177: the rooms never change the music — the place law goes
+            // flat, factory and hideout both keep the street bed.
+            name: 'bed-flat',
+            anchor: "    if (gs.stage === 3) return 'ddFactory'\n    if (gs.stage === 4) return 'ddHideout'\n    return 'ddStreet'\n}",
+            plant: "    return 'ddStreet' /* MUTANT(bed-flat): the rooms never change the music — every fight keeps the street bed */\n}",
+            harm: async (mod) => {
+                const gs = mod.makeGame(76)
+                gs.stage = 3
+                const bed = mod.bedFor(gs)
+                return bed === 'ddStreet'
+                    ? 'HARM NAMED: bedFor ignores the room — the factory floor rides the street bed and so does the hideout: #9177\'s place beds never play and the cabinet keeps one theme under every fight'
+                    : null
+            },
+        },
+        {
             // #8969: the meter never slices — every blow is the lethal lie again
             name: 'gauge-blind',
-            anchor: 'function hitSeat(gs, p, dmg) {\n    if (gs.mode !== \'play\' || p.inv > 0 || p.state === \'dying\' || p.state === \'down\') return false\n    p.hp -= dmg\n    // #2882 rides the meter: a slice is still a blow eaten — the shared board\n    // cools its chain and the seat\'s own punch chain cools with it, exactly\n    // as the full stop did before the gauge.\n    gs.chain = 0; gs.chainT = 0\n    p.chain = 0; p.chainT = 0\n    if (p.hp > 0) return true\n    p.hp = 0\n    playerDies(gs, p)\n    return true\n}',
+            anchor: 'function hitSeat(gs, p, dmg) {\n    if (gs.mode !== \'play\' || p.inv > 0 || p.state === \'dying\' || p.state === \'down\') return false\n    p.hp -= dmg\n    // #2882 rides the meter: a slice is still a blow eaten — the shared board\n    // cools its chain and the seat\'s own punch chain cools with it, exactly\n    // as the full stop did before the gauge.\n    gs.chain = 0; gs.chainT = 0\n    p.chain = 0; p.chainT = 0\n    if (p.hp > 0) {\n        // #9084: the breath — a surviving blow buys a flicker, the cabinet\'s\n        // one-at-a-time cadence made flesh. Without it a surround ate the\n        // meter on consecutive ticks (two goons, two units, inv never leaving\n        // zero — the scout\'s head-on probe); with it the pair\'s second swing\n        // flies past and the seat gets a beat to answer. The respawn flicker\n        // (#2874) is the same language, a shorter sentence.\n        p.inv = Math.max(p.inv, CFG.hitIFrames)\n        return true\n    }\n    p.hp = 0\n    playerDies(gs, p)\n    return true\n}',
             plant: 'function hitSeat(gs, p, dmg) { if (gs.mode !== \'play\' || p.inv > 0 || p.state === \'dying\' || p.state === \'down\') return false; p.hp = 0; playerDies(gs, p); return true /* MUTANT(gauge-blind): the meter never slices — one blade and the bank pays */ }',
             harm: async (mod) => {
                 const gs = mod.makeGame(3)
@@ -4685,6 +4798,26 @@ if (MUTANT) {
                 for (let i = 0; i < 30; i++) mod.step(gs, {})
                 return gs.timeLeft === mod.CFG.timeLimit
                     ? 'HARM NAMED: the clock never counts — stand still forever and never pay; the cabinet\'s stage limit is gone'
+                    : null
+            },
+        },
+        {
+            // #9168 item 1: the breath between fights — a bird under a wounded
+            // dragon's boots that never feeds puts the gauge back to drain-only
+            // and the single recovery stays the 30,000-point life buy (#8994).
+            name: 'food-blind',
+            anchor: "            if (p.hp < CFG.gaugeUnits) {",
+            plant: "            if (false) {",
+            harm: async (mod) => {
+                const gs = mod.makeGame(11)
+                gs.waveActive = true; gs.enemies.length = 0; gs.billy.x = 60
+                mod.step(gs, {})
+                const ch = gs.pickups.find((q) => q.kind === 'chicken')
+                if (!ch) return 'HARM NAMED: the gap never drops a bird at all — the run never breathes between fights'
+                gs.billy.hp = 3; gs.billy.x = ch.x; gs.billy.y = ch.y
+                mod.step(gs, {})
+                return gs.billy.hp === 3
+                    ? "HARM NAMED: the breath never breathes — a bird under a wounded dragon's boots is never eaten; the gauge only ever drains and the single recovery stays the 30,000-point life buy (#8994)"
                     : null
             },
         },
