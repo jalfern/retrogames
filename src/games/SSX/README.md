@@ -785,7 +785,7 @@ mask, the pad's touch handlers, and a full scout ride of the third rotation
 mountain on all three legs. Two bullets shipped the same session, one ride
 logged.
 
-- **FIXED (#9337 item 1, forge slot a 2026-12-20): dusk sparkle aliased into
+- **CLOSED (#9337 item 1, forge slot a 2026-12-20): dusk sparkle aliased into
   rows of white ticks across the piste at chase distance.** The 2026-12-18
   slot e note (scout shot C01): the binary patch gate — `smooth01((cell -
   0.55) / 0.3)` on the 1.7 m × 0.43 m hash cell — minifies into hard white
@@ -803,7 +803,7 @@ logged.
   dusk venue shot (mid-slope, s ≈ 710) keeps the slope brightest. Gates:
   85/85 `ssxterraincheck`, 588/588 `ssxcheck`.
 
-- **FIXED (#9337 item 2, forge slot a 2026-12-20): every touch on the
+- **CLOSED (#9337 item 2, forge slot a 2026-12-20): every touch on the
   virtual pad earned a console echo — app-wide, not just SSX.** React
   registers touchstart/touchmove as PASSIVE at the root (the #8854 law,
   measured on the BOMB chip): the 18 `preventDefault` calls in the pad's
@@ -818,15 +818,15 @@ logged.
   still analog (press 0.49/0.39 with the knob moving), JUMP hold still puts
   `Space` in keys.
 
-- **Scout ride (#9337 item 3): BIG AIR BASIN — the third rotation mountain,
-  dusk — ridden attract-to-finish on all three legs.** Desktop 1280×720
-  (Space → Space, then KeyY hands the hill to the prover, #1624), portrait
-  390×844 and landscape 844×390 (the #1656 one-tap start-and-watch). The DEV
-  heat lever (`__ssxTest.heat(2)`, the ssxplay precedent) seats BASIN
-  directly instead of grinding heats 1–2. All three legs: P1 at the line, 15
-  tricks banked (the #9260 economy lives on BASIN), 0 crashes, 0 prover
-  drops, 0 echoes, ~63 s a ride; the mid-slope dusk venue shot is the
-  item-1 evidence.
+**Scout ride (#9337 item 3): BIG AIR BASIN — the third rotation mountain,
+dusk — ridden attract-to-finish on all three legs.** Desktop 1280×720
+(Space → Space, then KeyY hands the hill to the prover, #1624), portrait
+390×844 and landscape 844×390 (the #1656 one-tap start-and-watch). The DEV
+heat lever (`__ssxTest.heat(2)`, the ssxplay precedent) seats BASIN
+directly instead of grinding heats 1–2. All three legs: P1 at the line, 15
+tricks banked (the #9260 economy lives on BASIN), 0 crashes, 0 prover
+drops, 0 echoes, ~63 s a ride; the mid-slope dusk venue shot is the
+item-1 evidence.
 
 Ruled out by measurement, not filed (prose, not a bullet): the soft blob in
 the first after-band crop was the rider's snow spray, not sparkle — the full
