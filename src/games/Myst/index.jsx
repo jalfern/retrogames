@@ -697,7 +697,13 @@ const MystGame = () => {
       if (gs.panelOpen === 'spectator') {
         for (const v of spectatorViews(gs)) {
           const cv = visionRefs.current[v.age]
-          if (cv) drawVision(cv.getContext('2d'), v.age, wt, v.unlocked, cv.width, cv.height)
+          if (!cv) continue
+          // #9251 item 4 — the phone lens is bigger (.myst-lens), so the
+          // backing follows the on-screen width at 2× (the #1027 law, the
+          // link-overlay's resize pattern); drawVision is resolution-free.
+          const bw = Math.round((cv.clientWidth || 152) * 2)
+          if (cv.width !== bw) { cv.width = bw; cv.height = Math.round(bw * 0.75) }
+          drawVision(cv.getContext('2d'), v.age, wt, v.unlocked, cv.width, cv.height)
         }
         // #838 item 7 — the dome's home optic is never sealed: you stand there.
         const cvM = visionRefs.current.myst
@@ -1361,18 +1367,19 @@ const MystGame = () => {
           {/* #1027 — a taller single-column stack on phones (portrait), two
             columns on wider screens. Each lens paints at 2× its on-screen size
             so the gear teeth, the ship and the wheel hold their detail on a
-            low-quality phone screen. */}
+            low-quality phone screen. #9251 item 4 — on a phone the pane fills
+            its column (.myst-lens) instead of sitting small in dead space;
+            the frame loop resizes the backing to keep the 2× law. */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 justify-items-center mb-1">
             {(hud.visions || []).map((v) => (
-              <div key={v.age} className="text-center">
+              <div key={v.age} className="text-center w-full">
                 <canvas
                   ref={(el) => { visionRefs.current[v.age] = el }}
                   data-vision={v.age}
                   data-unlocked={v.unlocked ? '1' : '0'}
                   width={304}
                   height={228}
-                  className="block"
-                  style={{ width: 152, height: 114 }}
+                  className="block mx-auto myst-lens"
                 />
                 <div className={`text-[10px] uppercase tracking-widest mt-1 ${v.unlocked ? 'text-amber-200/80' : 'text-zinc-500'}`}>
                   {v.unlocked ? v.age : 'sealed'}
@@ -1528,6 +1535,12 @@ const PANEL_CSS = `
 .myst-rivet{position:absolute;width:7px;height:7px;border-radius:9999px;background:radial-gradient(circle at 35% 30%,#d9d9de,#63666d 55%,#232327);box-shadow:0 1px 2px rgba(0,0,0,.8)}
 .myst-gutter{position:absolute;top:6px;bottom:6px;left:50%;width:9px;margin-left:-4.5px;background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.18) 45%,rgba(0,0,0,.26) 50%,rgba(0,0,0,.18) 55%,rgba(0,0,0,0));pointer-events:none}
 .myst-panel button{min-height:44px;min-width:44px}
+/* #9251 item 4 — the Spectator lenses: fixed panes on wide screens, but a
+   phone's single column has the width to spare — below sm a lens fills its
+   column (capped so it never stretches), and the paint loop follows the
+   on-screen width at 2× backing so the #1027 crispness law holds. */
+.myst-lens{width:152px;height:114px}
+@media (max-width:639px){.myst-lens{width:min(100%,320px);height:auto;aspect-ratio:4/3}}
 @media (prefers-reduced-motion:reduce){.myst-seam{animation:none;opacity:.8}}
 `
 const tintHex = (age) => `#${(LINK_PALETTE[age] || LINK_PALETTE.myst).tint.map((v) => v.toString(16).padStart(2, '0')).join('')}`
