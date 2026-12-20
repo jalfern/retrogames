@@ -619,14 +619,17 @@ function buildTextures() {
         // a dark stripe. Base lifted out of the murk band, per-brick tone range
         // widened, mortar bed darkened and the bed-joint highlight strengthened
         // so each course carries its own relief at render scale.
-        g.fillStyle = '#191411'; g.fillRect(0, 0, TEX, TEX)
+        // #9401 art pass: body and bed lifted one more step (peak luma ~206, the
+        // brightest plane in the stack) so the wall reads warm-bright against the
+        // cool floor and vault instead of joining their murk.
+        g.fillStyle = '#201814'; g.fillRect(0, 0, TEX, TEX)
         const r = rng(7)
         for (let row = 0; row < 8; row++) {
             const off = (row % 2) * 8
             for (let col = -1; col < 5; col++) {
                 const x = col * 16 + off, y = row * 8
                 const t = 0.62 + r() * 0.55
-                g.fillStyle = `rgb(${Math.round(152 * t)},${Math.round(84 * t)},${Math.round(60 * t)})`
+                g.fillStyle = `rgb(${Math.round(176 * t)},${Math.round(98 * t)},${Math.round(70 * t)})`
                 g.fillRect(x + 1, y + 1, 14, 6)
                 g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(x + 1, y + 5, 14, 2)
                 g.fillStyle = 'rgba(255,220,190,0.16)'; g.fillRect(x + 1, y + 1, 14, 1)
@@ -770,11 +773,14 @@ function buildTextures() {
         // Beveled slabs: a lit top edge and a dark foot so near-camera tiles read as
         // shaped stone, not a flat sheet — the old 14px-solid tiles read as a
         // near-black void against the ceiling (#5118, ART.md bar 3).
-        g.fillStyle = '#242833'; g.fillRect(0, 0, TEX, TEX)
+        // #9401 art pass: body lifted out of the murk band (peak luma ~142, cool
+        // mid) — the near floor now reads as lit stone under the keep's light and
+        // sits a clear value step below the walls and above the vault.
+        g.fillStyle = '#2b303c'; g.fillRect(0, 0, TEX, TEX)
         const r = rng(61)
         for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
             const t = 0.62 + r() * 0.6
-            g.fillStyle = `rgb(${78 * t | 0},${80 * t | 0},${98 * t | 0})`
+            g.fillStyle = `rgb(${92 * t | 0},${96 * t | 0},${116 * t | 0})`
             g.fillRect(x * 16 + 1, y * 16 + 1, 14, 14)
             g.fillStyle = 'rgba(215,225,250,0.16)'; g.fillRect(x * 16 + 1, y * 16 + 1, 14, 1)
             g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(x * 16 + 1, y * 16 + 13, 14, 2)
@@ -793,8 +799,12 @@ function buildTextures() {
     // void decorated with dark mushrooms. The base stays a step darker than wall
     // stone so the vault reads *overhead*, and ×0.12 fog still sinks the far band
     // to black, so long halls keep their gloom and the fpscheck mid-door gap pin.
+    // #9401 art pass: body lifted one step (peak luma ~108, darkest-cool family)
+    // — the vault keeps its overhead read but the coffers stop competing with
+    // the floor tiles in the same murk; the value stack now runs brick > stone
+    // > floor > vault.
     T.ceil = texCanvas((g) => {
-        g.fillStyle = '#33374a'; g.fillRect(0, 0, TEX, TEX)
+        g.fillStyle = '#363b4d'; g.fillRect(0, 0, TEX, TEX)
         const r = rng(71)
         // One wide rib per 16px strip: dark seam, bright lit ridge, coffered body below.
         // #7307 art pass: the body used to be one uniform plate per strip (narrow
@@ -811,7 +821,7 @@ function buildTextures() {
             for (let cx = 0; cx < 4; cx++) {
                 const x = cx * 16
                 const t = 0.66 + r() * 0.62
-                g.fillStyle = `rgb(${Math.round(58 * t)},${Math.round(62 * t)},${Math.round(78 * t)})`
+                g.fillStyle = `rgb(${Math.round(64 * t)},${Math.round(69 * t)},${Math.round(84 * t)})`
                 g.fillRect(x + 1, y + 4, 14, 12)
                 g.fillStyle = 'rgba(216,226,244,0.14)'; g.fillRect(x + 1, y + 4, 14, 1)
                 g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(x + 1, y + 15, 14, 1)
