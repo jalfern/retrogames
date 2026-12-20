@@ -46,6 +46,11 @@ COMET DRIFT HD at tick; the board was empty (queue=0), so the scout stood
 - Lane d's unheld squad slice **#9341** (grind-city street density) still
   open; director replan deferred to a squad-lane session (same resolution as
   slot b's #9346).
+- **Nightly freeze at wrap:** nightly 50622374622 (started 12:01Z, before
+  this session's merge) finished failure on `full-smoke` ~15:05Z, so
+  `forge-merge` holds this wrap's docs PR (#9363) — #5a owner is M3
+  Studio 3; the freeze stops merges, not builds. STATE.md is parked
+  (`/tmp/forge/STATE.d.parked.md`); #9363 merges when main clears.
 
 ## Open questions
 
