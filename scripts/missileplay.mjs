@@ -254,6 +254,10 @@ r.check('the banner hands the sky over to the script', !!st, `phase=${(await pro
     await wait(1400)
     let o = await probe()
     r.check('the over screen is up', o.screen === 'over', `screen=${o.screen}`)
+    // #9467 scout: the arcade entered EVERY game's score — a dark map is its
+    // normal ending, not a void. A lost run must still enter the hall of fame.
+    r.check('a lost run still enters the hall of fame', o.board.some((b) => b.score === o.score),
+        `board=${JSON.stringify(o.board)} score=${o.score}`)
     await page.keyboard.press('KeyZ')
     await wait(400)
     o = await probe()
