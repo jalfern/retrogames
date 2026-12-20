@@ -350,3 +350,24 @@ export const NODES = {
 }
 
 export const AGE_LIST = ['selenitic', 'stoneship', 'mechanical', 'channelwood']
+
+// #9314 — the view cone: every spot within ±55° of the pose's look direction,
+// nearest first. The keyboard aim used to keep only the NEAREST cone spot, so
+// a second spot sharing the cone could never be activated — at mechWalk,
+// ArrowUp hit mechCall (Δ13) over boardCar (Δ17) at every pose, a soft-lock
+// for keyboard/pad-only players. viewSpots enumerates the whole cone so
+// ArrowDown can cycle it; every spot of every node sits inside some pose's
+// cone (124/124, pinned by mystcheck), so turning + cycling reaches all.
+export const viewSpots = (nodeId, turn, flags) => {
+  const n = NODES[nodeId]
+  const view = n.yaw + turn * 90
+  const cone = []
+  for (const s of n.spots) {
+    if (s.gone && flags && flags[s.gone]) continue
+    let d = ((s.yaw - view + 540) % 360) - 180
+    d = Math.abs(d)
+    if (d < 55) cone.push({ s, d })
+  }
+  cone.sort((a, b) => a.d - b.d)
+  return cone.map((x) => x.s)
+}

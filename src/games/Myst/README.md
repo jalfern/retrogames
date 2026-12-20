@@ -340,6 +340,45 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #11, #9314, slot a, 2026-12-20): the island
+was played as a player would — a 156-action desktop organic run on real keys,
+settled arrival frames for all 28 nodes at 1280×720, and the phone legs at
+390×844 portrait / 844×390 landscape on real CDP touch; zero pageerrors
+across every run. The organic run is how the top gap was found: it stalled at
+the Mechanical cage, every ArrowUp re-toggling the call lever instead of
+boarding. The phone leg's suspects were cleared by measurement, not by eye:
+portrait draws no arrow chips because the floating stick IS the portrait
+padtype — and it turns the view (measured turn 0→3→0 under real swipes); the
+touch press cue fires under real touch; a backdrop tap closes the tallest
+panel; and the rotate hint must be dismissed before tap-to-start answers —
+the #1748 law, not a gap. Bullet 1 is the top gap: built + shipped in this
+PR.
+
+1. ~~**Keyboard and pad aiming could not finish the game. The aim kept only
+   the NEAREST spot of the ±55° view cone, so every second spot sharing a
+   cone was unreachable by keys: 37 of the island's 124 spots at
+   quarter-turn poses — four traversal blockers (step into the cage at
+   mechWalk, through the open door at mechTop, the float at the head of the
+   channel at chanChannels, the hub of the great wheel at chanWheel) plus
+   the whole marker path (markers 0–4 and 6, and the forechamber panel) that
+   gates the ending. Mouse and touch raycast past the cone and were never
+   affected; a keyboard-only or pad-only player could walk the island but
+   never finish it — at mechWalk, ArrowUp hit the cage call lever (Δ13°)
+   over the boarding spot (Δ17°) at every pose, toggling the cage up and
+   down.**~~
+   **CLOSED by this PR (slot a)** — ArrowDown now cycles the focus through
+   the whole cone, nearest first, the label cue naming the focused spot
+   (▲ to examine); ArrowUp/Space/Enter activates the focus and falls back
+   to the nearest spot when focus is unset or the pose turned away — the
+   pre-fix behaviour, so a stray focus never blocks a shot. Turning,
+   travelling, a pose reset and a real finger all clear the focus. The cone
+   is now a pure `viewSpots(node, turn, flags)` in nodes.js, and new
+   mystcheck laws pin the soft-lock's named shape plus the two properties
+   the fix leans on: all 124 spots sit inside some pose's cone, and all 112
+   poses list their whole cone, never just the nearest (1207 pass / 0 fail).
+   Verified live on real keys: call the cage, cycle, board (mechWalk →
+   mechCar).
+
 Scout notes (SCOUT MYST rotation #10, #9240, slot e, 2026-12-20): the island
 was played as a player would — attract, a full desktop run on real keys and
 the game's own click/action path through every Age (markers + forechamber
