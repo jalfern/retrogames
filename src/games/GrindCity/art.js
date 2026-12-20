@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js' // #9256 — the stacks' ribs merge per stack (the RaccoonHeist idiom): one mesh per hue family, not 374 draw calls
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_LOOK, YARDS_KIT, HAZE_BANK } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_LOOK, YARDS_KIT, HAZE_BANK } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -399,32 +399,49 @@ function makeTrailTexture() {
     return tex
 }
 
+// #9226 — THE GROUND TAGS WEAR THEIR OWN FADED PAINT, NOT THE PEOPLE'S
+// WARDROBE. The splats borrowed LIFE_HUES (the little people + cars palette:
+// sun-faded street colours with a saturated magenta 0xb04f9e and violet
+// 0x7d6be0 in it), so the rail-foot and plaza-middle tags drew saturated
+// magenta puddles on warm concrete — the scout's "magenta smear on the rail
+// approach" (#9226, logged in the #9182 pass): at distance the soft blobs
+// fused into one saturated stain that read as a glitch, not as paint. The
+// ground now wears GROUND_TAG: the same sun-faded idea pushed into the
+// plaza's own concrete language (rust, tar, brick, slate, ochre, putty —
+// every hue low-saturation, warm-to-neutral, none clamping past the lit
+// concrete band), and the weight drops with it (core 0.7 → 0.52, mid
+// 0.35 → 0.26, drip 0.45 → 0.34, stroke 0.75 → 0.55) so a tag reads as
+// worn paint lying ON the slab instead of a puddle lying over it. Shape,
+// spots, sizes and alphas' ordering are untouched — draw-only, the people
+// palette stays the people's.
+export const GROUND_TAG = [0x8a6a52, 0x6f675c, 0x7d5a44, 0x5e6660, 0x9a8468, 0x6a6156]
+
 function makeSplatTexture(seed) {
     const S = 128
     const cv = document.createElement('canvas')
     cv.width = cv.height = S
     const g = cv.getContext('2d')
-    const hue = LIFE_HUES[Math.floor(rnd01(seed * 3 + 1) * LIFE_HUES.length) % LIFE_HUES.length]
+    const hue = GROUND_TAG[Math.floor(rnd01(seed * 3 + 1) * GROUND_TAG.length) % GROUND_TAG.length]
     const [r0, g0, b0] = hexRgb(hue)
     for (let i = 0; i < 7; i++) {
         const x = 20 + rnd01(i * 5 + seed) * 88
         const y = 20 + rnd01(i * 7 + seed) * 70
         const rad = 8 + rnd01(i * 11 + seed) * 18
         const grad = g.createRadialGradient(x, y, 0, x, y, rad)
-        grad.addColorStop(0, `rgba(${r0},${g0},${b0},0.7)`)
-        grad.addColorStop(0.7, `rgba(${r0},${g0},${b0},0.35)`)
+        grad.addColorStop(0, `rgba(${r0},${g0},${b0},0.52)`)
+        grad.addColorStop(0.7, `rgba(${r0},${g0},${b0},0.26)`)
         grad.addColorStop(1, `rgba(${r0},${g0},${b0},0)`)
         g.fillStyle = grad
         g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill()
         if (rnd01(i * 13 + seed) < 0.5) {
-            g.fillStyle = `rgba(${r0},${g0},${b0},0.45)`
+            g.fillStyle = `rgba(${r0},${g0},${b0},0.34)`
             g.fillRect(x - 1.5, y, 3, rad * 0.9)          // the drip
         }
     }
     // a tag stroke in a contrasting street colour
-    const alt = LIFE_HUES[(Math.floor(rnd01(seed * 17 + 3) * LIFE_HUES.length) + 3) % LIFE_HUES.length]
+    const alt = GROUND_TAG[(Math.floor(rnd01(seed * 17 + 3) * GROUND_TAG.length) + 3) % GROUND_TAG.length]
     const [r1, g1, b1] = hexRgb(alt)
-    g.strokeStyle = `rgba(${r1},${g1},${b1},0.75)`
+    g.strokeStyle = `rgba(${r1},${g1},${b1},0.55)`
     g.lineWidth = 4
     g.lineCap = 'round'
     for (let i = 0; i < 3; i++) {
