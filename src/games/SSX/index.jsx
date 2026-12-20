@@ -190,7 +190,22 @@ const SSXGame = () => {
         // the sim and stateHash hear zero bytes of it.
         const NEAR_RIDE_M = 7
         const _nearV = new THREE.Vector3()
+        const _nearV2 = new THREE.Vector3()
         const nearRide = (m) => m.getWorldPosition(_nearV).distanceTo(camera.position) < NEAR_RIDE_M
+        // #9283 item 3: does this rig's origin — the feet/board, since the rig
+        // body rises upward from it (art.js makeHeroRider) — project below the
+        // bottom frame edge right now? Feet-below-edge is exactly the bottom
+        // clip: the rig is at best a half-cut hood along the border, and hiding
+        // it for the frame cures the defect. Rigs fully in frame never match;
+        // rigs fully out are invisible anyway, so the hide is a no-op there and
+        // never pops a rider who was whole. Render-only — sim + stateHash hear
+        // zero bytes of it.
+        const edgeClip = (m, cam) => {
+            const v = m.getWorldPosition(_nearV2)
+            v.project(cam)
+            if (v.z > 1 || v.z < -1) return false
+            return v.y < -1
+        }
         let spray = sprayField(LITE)
         scene.add(spray.pts)
         const sprayVel = new Float32Array(spray.n * 3)
@@ -1226,12 +1241,27 @@ const SSXGame = () => {
             const fov = counting ? START_VISTA.fov : 66 + Math.min(16, Math.max(0, (p.v - 12) * 0.55)) + (p.boost ? 8 : 0)
             if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * 0.12; camera.updateProjectionMatrix() }
 
+            g.riders.forEach((r, i) => placeRider(riders[i], r))
             // #9211: on select a rig inside NEAR_RIDE_M of the camera is
             // hidden for the frame, so no hood paints across the roster
             // (decoration yields to function — the #7040 footer law).
+            // #9283 item 3: on play the same render-only hide extends to CPU
+            // rigs (index > 0) whose feet project below the bottom frame edge —
+            // the late-run half-clip the round-4 scout caught. The player's own
+            // rig is never hidden; render-only, the sim hears zero bytes.
+            // Solo only: twoP scissor-renders this one scene with two cameras
+            // (#9022) and a single visible flag cannot be per-camera — seat 2
+            // must keep its own frame intact. The hide runs after placeRider
+            // and refreshes the camera inverse, so it reads the positions this
+            // frame actually renders: no frame of lag at the crossing instant,
+            // and probe's screenList predicts the hide exactly.
             const menuHide = screenRef.current === 'select'
-            for (const m of riders) m.visible = !(menuHide && nearRide(m))
-            g.riders.forEach((r, i) => placeRider(riders[i], r))
+            const playHide = screenRef.current === 'play' && !g.twoP
+            camera.updateMatrixWorld()
+            camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+            riders.forEach((m, i) => {
+                m.visible = !(menuHide && nearRide(m)) && !(playHide && i > 0 && edgeClip(m, camera))
+            })
             // #986: the shadow box rides with the leader each frame — one tight
             // ortho pass around the pack instead of the old faded blob, so the
             // contact darkening under the board is cast geometry, not a decal.
@@ -1972,6 +2002,16 @@ const SSXGame = () => {
                         // #9211 proof hook: how many rigs sit inside the
                         // menu clip radius right now (DEV-only observation).
                         nearRiders: riders.reduce((n, m) => n + (nearRide(m) ? 1 : 0), 0),
+                        // #9283 item 3 verdict hook: WHICH rigs sit inside the
+                        // radius and how close (index 0 = the player's own rig,
+                        // the `riders` array follows g.riders). DEV-only.
+                        nearList: riders.map((m, i) => ({ i, d: +m.getWorldPosition(_nearV2).distanceTo(camera.position).toFixed(2) })).filter((o) => o.d < NEAR_RIDE_M),
+                        // #9283 item 3 verdict hook 2: every rig's screen-space
+                        // position (NDC; y=-1 is the bottom frame edge), z depth,
+                        // distance and live visible flag — so a frame-edge clip
+                        // pins to a rider index and the play-hide can be asserted
+                        // against the exact contract the frame loop uses. DEV-only.
+                        screenList: riders.map((m, i) => { const v = m.getWorldPosition(_nearV2); const d = +v.distanceTo(camera.position).toFixed(2); v.project(camera); return { i, x: +v.x.toFixed(2), y: +v.y.toFixed(2), z: +v.z.toFixed(2), d, vis: m.visible } }),
                     }
                 },
                 netProbe: () => ({
