@@ -617,8 +617,37 @@ export default function RType() {
             // and the #9087 charge gauge ride the field's bottom edge, and
             // that is exactly where the WEAR disc used to land.
             const pad = parseFloat(getComputedStyle(wrap).paddingBottom) || 0
-            const availH = r.height - pad
-            const fit = Math.min(r.width / W, availH / H)
+            const touch = window.matchMedia('(pointer: coarse)').matches
+            // #9238 (scout round 6) — the landscape phone's pad is
+            // side-mounted (#3986): the d-pad docks left, the action dock
+            // right, and the middle column under the field is dead black.
+            // Reserving the band's full height there strands the cabinet at
+            // 1:1 (measured 844x390: field 320x224, 38% of the width — smaller
+            // in play than the 557x390 the pad-less attract shows). The
+            // cabinet's real free glass is right of the d-pad and above the
+            // action row (the row carries third/fourth/fifth actions beside
+            // the actzone, #2324 — its top edge, not the actzone's left, is
+            // the dock's edge). Fit against that box when it clears the
+            // cabinet.
+            let availW = r.width
+            let availH = r.height - pad
+            let sideCol = false
+            let freeTop = 0
+            if (touch && r.width > r.height) {
+                // the whole action row, not just the actzone: third/fourth/
+                // fifth actions ride BESIDE it (#2324), so the row's left
+                // edge is the right dock's real edge.
+                const dl = document.querySelector('[data-vc="dpad"]')
+                const az = document.querySelector('[data-vc="actzone"]')
+                const dr = dl && dl.getBoundingClientRect()
+                const row = az && az.parentElement && az.parentElement.getBoundingClientRect()
+                if (dr && row && row.top > H) {
+                    availW = r.width - (dr.right + 8)
+                    availH = row.top - 4
+                    if (availW > W && availH > H) { sideCol = true; freeTop = row.top }
+                }
+            }
+            const fit = Math.min(availW / W, availH / H)
             // RETRO integer scale on the fine-pointer glass (docs/ART.md: the
             // original machine's pixels, 5 s recognition): a fractional fit
             // (3.214x at 1280x720) resamples every edge unevenly and the whole
@@ -638,7 +667,6 @@ export default function RType() {
             // when it is >= 1 — never below cabinet size, which keeps #9139's
             // overflow pin the answer on a pad-band landscape — and desktop
             // keeps the whole-pixel floor byte-identical.
-            const touch = window.matchMedia('(pointer: coarse)').matches
             const sc = touch && fit >= 1 ? fit : Math.max(1, Math.floor(fit))
             canvas.style.width = `${W * sc}px`
             canvas.style.height = `${H * sc}px`
@@ -656,7 +684,19 @@ export default function RType() {
             // gear row and the #9087 gauge ride beside the d-pad and the dead
             // band dies. Fine pointers keep the even letterbox.
             const over = H * sc - availH
-            if (over > 0) {
+            if (sideCol) {
+                // side-mounted: center the cabinet in the free glass —
+                // right of the d-pad, above the action row — no chip lives
+                // there, so the band's top edge is not a ceiling (the
+                // portrait pin law stands).
+                canvas.style.transform = ''
+                const cr = canvas.getBoundingClientRect()
+                const dl = document.querySelector('[data-vc="dpad"]')
+                const colL = dl ? dl.getBoundingClientRect().right + 8 : 0
+                const dx = colL + (availW - W * sc) / 2 - cr.left
+                const dy = (freeTop - H * sc) / 2 - cr.top
+                canvas.style.transform = `translate(${Math.round(dx)}px, ${Math.round(dy)}px)`
+            } else if (over > 0) {
                 canvas.style.transform = `translateY(${Math.round(over / 2)}px)`
             } else if (touch) {
                 // measured, not derived: the centered rect is the truth (the
