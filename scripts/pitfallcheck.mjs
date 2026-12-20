@@ -199,6 +199,36 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         `fired=${fired} reachT=${fresh.reachT} reachFires=${fresh.reachFires}`)
 }
 
+{ // ------------------------------------------- #9336 the liana's body ----
+    // The hairline draw (6px bezier rope, 5px dot knot, 6x2 wink tick) read as
+    // a crack in the sky at the letterbox scale — a phone and the 1280 deck
+    // both run ~0.4-0.7, so 6 world px landed at ~2-4 device px. The fix is
+    // draw-only (the pendulum, the honest grab box and the hash hear zero
+    // bytes), so the proof is the draw's own source pinned here in the same
+    // idiom as the #5052 pins below, plus the before/after stills in
+    // docs/shots/pitfall/. A canvas look-leg was attempted four times and
+    // dropped: this harness boots the page behind a held-rAF shim for the
+    // attract sample and the drawing loop never comes back for a live frame
+    // (g.step moves the sim, never the canvas), so a held-canvas proof would
+    // be a flake factory — the stills carry the picture, these pins carry the
+    // regression.
+    const src = readFileSync(GAME_FILE, 'utf8')
+    r.check('#9336 the band is a stepped 8px color-RAM chain (the old rope was a 6px stroke)',
+        src.includes('ctx.fillRect(cx - 4, cy - 4, 8, 8)') &&
+        src.includes('for (let s = 0; s <= obj.length; s += 6)'))
+    r.check('#9336 the band carries a continuous dark spine (rope texture, not a flat stick)',
+        src.includes('ctx.fillRect(cx - 1, cy - 1, 3, 3)'))
+    r.check('#9336 leaf nodes step every 40px down the swing',
+        src.includes('for (let s = 40; s < obj.length - 20; s += 40)'))
+    r.check('#9336 the tip knot is a 12px node and the wink flashes it 16px white',
+        src.includes('const k = wink ? 16 : 12') &&
+        src.includes("ctx.fillStyle = wink ? '#FFFFFF' : '#646410'") &&
+        src.includes('ctx.fillRect(tipX - k / 2, tipY - k / 2, k, k)'))
+    r.check('#9336 the wink gate is the #4964 law untouched (lead window, grounded, returning)',
+        src.includes('tipX - player.x > VINE_LEAD_LO && tipX - player.x < VINE_LEAD_HI &&') &&
+        src.includes('tipY > VINE_OFFER_Y && obj.vAngle < 0 && (gameTime % 8) < 4'))
+}
+
 { // the ladder is DRAWN — cream rungs on screen 0, dark canopy hole above.
     // The canvas letterboxes the 800x600 world at scale*0.9 with trans offsets
     // (draw()'s own math) — reproduce it exactly, then sample a rung (24px of
@@ -219,12 +249,21 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             const p = g.getImageData(x, y, 2, 2).data
             return [p[0], p[1], p[2]]
         }
-        return { rung: at(30, 269), hole: at(30, 135), ground: at(60, 420) }
+        // #9336 — the rung anchor was a fixed y=269 and the rung phase moved:
+        // the gate sampled a 1px gap between rungs and read sky. Scan the
+        // ladder column's y-window instead: a cream rung anywhere in it is
+        // the rung the law paints, at any phase.
+        let rung = at(30, 269)
+        for (let wy = 250; wy <= 290 && !(rung[0] > 220 && rung[1] > 220 && rung[2] > 220); wy += 1) {
+            rung = at(30, wy)
+        }
+        return { rung, hole: at(30, 135), ground: at(60, 420) }
     })
     const near = (c, t) => Math.abs(c[0] - t[0]) <= 16 && Math.abs(c[1] - t[1]) <= 16 && Math.abs(c[2] - t[2]) <= 16
     r.check('the WAY OUT ladder paints cream rungs on screen 0', near(px.rung, [0xEC, 0xEC, 0xEC]), JSON.stringify(px.rung))
     r.check('a dark opening sits above the ladder top, in content not letterbox', near(px.hole, [0, 0, 0]) && px.ground[0] + px.ground[1] + px.ground[2] > 90, JSON.stringify(px))
 }
+
 
 { // escape with nothing: ends the run, no bonus (a finish, not a win-tier)
     const s = await escapeWith(0)
