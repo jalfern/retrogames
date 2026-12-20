@@ -537,22 +537,43 @@ const MarbleMadnessGame = () => {
                     ctx.strokeStyle = 'rgba(255,255,255,0.35)'
                     ctx.lineWidth = 1
                     ctx.beginPath(); ctx.moveTo(ax, ay - 0.5); ctx.lineTo(tx, ty - 0.5); ctx.stroke()
-                    // mallet head in the roster's shaded language: rounded body,
-                    // lit-top/dark-underrim gradient, 1px rim, specular dot
+                    // mallet head in the roster's shaded language — but a BLOCK
+                    // with mass, not a sticker: an extruded far face peeks
+                    // down-right, a bevelled top panel catches the light, the
+                    // shaft lands in a collar + bolt on the post side, then the
+                    // rim and glint. Same 11x11 silhouette, so readability is
+                    // untouched; the head now reads "heavy, swinging".
                     const hw = 5.5
+                    const hy0 = hy - 11.5
+                    ctx.fillStyle = shade(head, 0.5)
+                    ctx.beginPath(); ctx.roundRect(hx - hw + 1.5, hy0 + 1.5, hw * 2, 11, 2.5); ctx.fill()
                     ctx.fillStyle = head
-                    ctx.beginPath(); ctx.roundRect(hx - hw, hy - 11.5, hw * 2, 11, 2.5); ctx.fill()
-                    const hg = ctx.createLinearGradient(0, hy - 11.5, 0, hy - 0.5)
-                    hg.addColorStop(0, 'rgba(255,255,255,0.45)')
+                    ctx.beginPath(); ctx.roundRect(hx - hw, hy0, hw * 2, 11, 2.5); ctx.fill()
+                    ctx.fillStyle = 'rgba(255,255,255,0.28)'
+                    ctx.beginPath(); ctx.roundRect(hx - hw + 1.2, hy0 + 1.2, hw * 2 - 2.4, 4.2, 1.6); ctx.fill()
+                    ctx.fillStyle = 'rgba(0,0,0,0.3)'
+                    ctx.beginPath(); ctx.roundRect(hx - hw + 1.2, hy0 + 6.6, hw * 2 - 2.4, 3.2, 1.6); ctx.fill()
+                    const hg = ctx.createLinearGradient(0, hy0, 0, hy0 + 11)
+                    hg.addColorStop(0, 'rgba(255,255,255,0.35)')
                     hg.addColorStop(0.35, 'rgba(255,255,255,0)')
                     hg.addColorStop(1, 'rgba(0,0,0,0.35)')
                     ctx.fillStyle = hg
-                    ctx.beginPath(); ctx.roundRect(hx - hw, hy - 11.5, hw * 2, 11, 2.5); ctx.fill()
+                    ctx.beginPath(); ctx.roundRect(hx - hw, hy0, hw * 2, 11, 2.5); ctx.fill()
                     ctx.strokeStyle = 'rgba(12,14,34,0.55)'
                     ctx.lineWidth = 1
-                    ctx.beginPath(); ctx.roundRect(hx - hw, hy - 11.5, hw * 2, 11, 2.5); ctx.stroke()
-                    ctx.fillStyle = 'rgba(255,255,255,0.8)'
-                    ctx.beginPath(); ctx.arc(hx - 2.2, hy - 9, 1.1, 0, Math.PI * 2); ctx.fill()
+                    ctx.beginPath(); ctx.roundRect(hx - hw, hy0, hw * 2, 11, 2.5); ctx.stroke()
+                    // shaft joint: the rod's collar + bolt on the side it comes
+                    // from, so the swing's force path is visible on the head
+                    const side = bx < hx ? -1 : 1
+                    const cx = hx + side * hw
+                    ctx.fillStyle = 'rgba(12,14,34,0.6)'
+                    ctx.fillRect(side < 0 ? cx : cx - 2, hy - 8.5, 2, 5)
+                    ctx.fillStyle = '#20242e'
+                    ctx.beginPath(); ctx.arc(cx + side * 1.2, hy - 6, 1.6, 0, Math.PI * 2); ctx.fill()
+                    ctx.fillStyle = 'rgba(255,255,255,0.5)'
+                    ctx.beginPath(); ctx.arc(cx + side * 1.2 - 0.5, hy - 6.5, 0.6, 0, Math.PI * 2); ctx.fill()
+                    ctx.fillStyle = 'rgba(255,255,255,0.85)'
+                    ctx.beginPath(); ctx.arc(hx - 2.6, hy0 + 2.6, 1.1, 0, Math.PI * 2); ctx.fill()
                 }
                 // post + pivot hub: the swing's axis reads as a joint, not a post
                 ctx.fillStyle = '#555568'
@@ -567,12 +588,31 @@ const MarbleMadnessGame = () => {
             for (const st of gs.steelies) {
                 const z = gs.heights[Math.floor(st.y)]?.[Math.floor(st.x)]
                 const zz = z == null ? gs.m.z : z
-                ctx.fillStyle = 'rgba(0,0,0,0.4)'
-                ctx.beginPath(); ctx.ellipse(isoX(st.x, st.y), isoY(st.x, st.y, zz), 5, 2.4, 0, 0, Math.PI * 2); ctx.fill()
-                ctx.fillStyle = '#101018'
-                ctx.beginPath(); ctx.arc(isoX(st.x, st.y), isoY(st.x, st.y, zz) - 5, 5.5, 0, Math.PI * 2); ctx.fill()
-                ctx.fillStyle = 'rgba(255,255,255,0.85)'
-                ctx.beginPath(); ctx.arc(isoX(st.x, st.y) - 2, isoY(st.x, st.y, zz) - 7, 1.6, 0, Math.PI * 2); ctx.fill()
+                const sx = isoX(st.x, st.y), sy = isoY(st.x, st.y, zz)
+                // the steelie wears dark chrome, not placeholder black: one
+                // radial lit from the marble's side falling to near-black at
+                // the rim (the silhouette keeps its weight), a 1px chrome edge
+                // on the lit side, two seeded nicks so the chrome reads used,
+                // and a softened glint where the old sticker dot sat.
+                // Painter-only; the sim never sees any of it.
+                ctx.fillStyle = 'rgba(0,0,0,0.45)'
+                ctx.beginPath(); ctx.ellipse(sx, sy, 4.8, 2.2, 0, 0, Math.PI * 2); ctx.fill()
+                const bg = ctx.createRadialGradient(sx - 2, sy - 7.5, 1, sx, sy - 5, 6.5)
+                bg.addColorStop(0, '#8b96ac')
+                bg.addColorStop(0.35, '#3a4152')
+                bg.addColorStop(0.75, '#171a24')
+                bg.addColorStop(1, '#0a0c12')
+                ctx.fillStyle = bg
+                ctx.beginPath(); ctx.arc(sx, sy - 5, 5.5, 0, Math.PI * 2); ctx.fill()
+                ctx.strokeStyle = 'rgba(196,210,232,0.6)'
+                ctx.lineWidth = 1
+                ctx.beginPath(); ctx.arc(sx, sy - 5, 5, Math.PI, Math.PI * 1.6); ctx.stroke()
+                const wear = (st.hx * 7 + st.hy * 13) % 4
+                ctx.fillStyle = 'rgba(0,0,0,0.5)'
+                ctx.beginPath(); ctx.arc(sx + 1.5 + (wear % 2), sy - 3.4, 0.9, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(sx - 2.6, sy - 6.6 + (wear > 1 ? 1 : 0), 0.7, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = 'rgba(235,242,252,0.9)'
+                ctx.beginPath(); ctx.arc(sx - 2, sy - 7.2, 1.2, 0, Math.PI * 2); ctx.fill()
             }
 
             // marble + shadow
