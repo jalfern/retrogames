@@ -4062,3 +4062,68 @@ cycles during attract too).
    see it. gates: eslint/lint×3 clean, tidalcheck 687/687 (new #9165 pin:
    header/TT-best/margin read finishT, never drain-time gs.t; the ttdnf and
    DNF-guard anchors moved with the booked time), build ✓.
+
+## Honest gaps
+
+Scouted 2026-12-19 by FORGE slot a (SCOUT TIDAL RUSH, #9206, #7294
+rotation): the bay was played as a player would — attract, a desktop SUNNY
+race on the keys path (rank 2, 1:22.3, 5806 pts), TIME TRIAL twice (rank 1,
+1:19.4, NEW RECORD 1:18.64, then a ghost run for the record), a desktop
+STORM BAY race with the squall live (rain 1.0 the whole leg, fronts at 77%
+and 43%), a full BAY SERIES ride to champion (KAI 28 pts, 4 wins, done), and
+both phone legs on TRUSTED touch (CDP `Input.dispatchTouchEvent`): 390×844
+portrait and 844×390 landscape, stick throttle driving 4.97 → 12.65 m/s.
+0 pageerrors across every leg; the finish card and FIELD RESULT read clean.
+The display chain was the story of this round: with DOM instrumentation the
+GO banner was caught still up mid-race three times (t=12.5 on the desktop
+race, through the squall shot, into the TT ghost run) with ZERO style writes
+on the count container while the HUD clock kept advancing — and a 61 km/h
+chase frame rendered the hero hull as a small dot mid-frame.
+
+Driver note for the next scout: gating debug logs on `gs.tick % N` LIES
+under software rendering — the sim advances 5-15 ticks per render frame
+(catch-up bursts, measured), so a `% 60` gate can be skipped entirely; count
+FRAMES, not ticks. And to prove a HUD element's lifecycle, a MutationObserver
+on its style attribute is the clean instrument — zero writes is a finding,
+not a null result.
+
+1. ~~**OPEN — the GO banner and the chase camera were frame-rate-locked: on
+   a slow phone the "1.1 s" GO flash hung for seconds over the race, and at
+   speed the hero read as a dot.**~~ **BUILT (#9206, same session).**
+   Measured: after GO the HUD block ran every frame and `hud.count` was
+   truthy, yet the container's style saw zero mutations — `goFlash -= DT`
+   decayed one 1/60 per RENDER frame while the sim ran 5-15 ticks per frame,
+   so the "1.1 s" flash took ~9 s of wall clock at 7 fps and never decayed
+   at all when ticks ran without frames (fast-forward). The same lock hit
+   the chase cam: `k = 1 − e^(−4.2·DT)` per frame put the steady-state lag
+   at ≈30 m on a 7 fps phone (≈4 m at 60) — the hero-as-dot frame, scaled by
+   the device. The fix makes both ride SIM time: the GO tick stamps
+   `goUntil = gs.t + 1.1` and the banner paints `gs.t < goUntil ? 1 : 0`
+   (clears 1.1 sim-seconds later at ANY frame rate; after a fast-forward it
+   is already gone on the first frame drawn), and the camera position + FOV
+   ease by the ticks the frame actually ran (`frameTicks × DT`, counted in
+   the loop, clamped 0.25 s) — identical feel at 60 fps (k ≈ 0.067; the old
+   0.06/frame FOV step was also silently doubling on 120 Hz screens).
+   Proof: the repro driver's MutationObserver now records exactly ONE write,
+   opacity '0' between t=2.32 and t=3.5 (was: zero writes through t=12.5);
+   a full-throttle camcheck frame at 40 km/h shows the full rider, spray and
+   wake trail (was: a dot at the same speed). Render-only — the sim, the
+   laws and the hash never see it. No new harness pin: the bug is DOM-layer
+   and tidalcheck is zero-DOM by design; the repro drivers + shots are the
+   record. gates: eslint clean, tidalcheck 687/687, build ✓.
+
+2. **OPEN — BOOST is a dead button until the sprint meter is earned, and
+   nothing in the game teaches the charge.** On the portrait leg the player
+   held BOOST through the opening and the probe read `boost=0` the whole
+   time: the meter only charges from clean gate passes (+0.10) and handstand
+   paydays (+0.34) — a correct sim law — but the in-race legend just says
+   "SPRINT — HOLD BOOST", the HUD bar starts empty, and pressing B on an
+   empty meter lights the button and does nothing with no feedback at all
+   (no empty-flash, no hint; the coach line system teaches flip and
+   handstand but never the charge). The dead-button window is exactly the
+   early-race / missed-gate run, when a new player is learning the controls;
+   the desktop legs scored through gates so the meter filled and the button
+   came alive — in practice the empty-meter experience lands on phones and
+   new players first. Candidate fix (feel, one line): the first B press on
+   an empty meter fires a one-time coach line ("CHARGE — PASS GATES CLEAN")
+   or pulses the empty bar; the sim law stays untouched.
