@@ -4,7 +4,9 @@
 //
 // Layout (metres, y up, park bounded to ±48):
 //   Plaza            flat y=0 everywhere the features don't reach
-//   Upper deck       y=3.2 north strip; front edge = long grindable coping
+//   Upper deck       y=3.2 north strip; front edge = long grindable coping;
+//                    west end = a 10 m rideable bank (#9122 — the win line
+//                    rides over it at speed instead of dying on the slab edge)
 //   Drop-in          ramp deck -> plaza (the speed-maker)
 //   Halfpipe         west, parabolic, 2.8 m deep, open both ends
 //   Bowl             east, rounded, 5 m deep
@@ -60,8 +62,20 @@ export const APRON_H = 1.1
 /** Park surface height at (x, z). Every feature blends to its neighbours. */
 export function parkHeight(x, z) {
     let h = 0
-    // Upper deck (north strip, solid slab to its z=-31 wall)
-    if (z <= -31) h += DECK_Y * band(x, -12, -10, 30, 32)
+    // Upper deck (north strip, solid slab to its z=-31 wall). THE WEST BANK
+    // (#9122): the slab's west end is a 10 m rideable shoulder, not a 2 m
+    // sheer fade — the recorded win line (frozen v0) rides into this end under
+    // the #8520 momentum floor, and the old face (peak grade 2.4, full G above
+    // the 0.55 hill band) ate it at 7.2 m/s: the 3.2 m climb demands 9.2 m/s
+    // at full G, so the line dead-stopped at (-10.7, -35.2) and #9077's escape
+    // rolled it back down — a crawl where it used to fly. The foot stays at
+    // -12 (the street-line kit's bin at -13.6 keeps its flat, #8948); the rise
+    // runs to -2, so the smoothstep's peak grade is 0.48 across the field and
+    // 0.42 along the line's own heading — in-band both directions, and the same
+    // 3.2 m climb costs g·0.55·3.2: a 7.2 m/s arrival crests at ~2 and the deck
+    // top's cruise floor carries it on at 6.5. The drop-in ramp (x -1..13)
+    // stays the designed way down; the bank is the west end's own answer.
+    if (z <= -31) h += DECK_Y * band(x, -12, -2, 30, 32)
     // Drop-in ramp: the deck's rideable way down (continuous with the slab edge)
     if (z < -17 && z > -31) h += DECK_Y * ss(0, 1, (-z - 17) / 14) * band(x, -1, 0.5, 11.5, 13)
     // Halfpipe (west): parabola u=(x+35)/10, floor -2.8

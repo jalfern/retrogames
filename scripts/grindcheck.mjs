@@ -29459,6 +29459,43 @@ const WORDS62 = {
         copPop >= 6.0, `resumePop=${copPop.toFixed(2)}`)
 }
 
+// ── #9122 — THE WIN LINE CARRIES THE WEST BANK: the frozen v0 line rides
+// over the deck's west end instead of dying on its slab edge. Measured at the
+// fix's tip: the line meets the bank's foot at 7.22 and climbs it at 4.6–7.2
+// through the window 976–1046 — the dead stop at (-10.7, -35.2) is gone. The
+// old west face was a 2 m smoothstep (peak grade 2.4, full G above the 0.55
+// hill band): the 3.2 m climb demands 9.2 m/s and the line arrived at 7.2, so
+// it stalled, #9077's escape armed under 0.5 and rolled it back down — a
+// crawl where it used to fly. The bank's rise runs -12..-2 (10 m): peak grade
+// 0.48 across the field, 0.42 along the line's own heading — in-band both
+// directions — so the climb costs g·0.55·3.2 and the deck top's cruise floor
+// carries the crest. The foot stays at -12 (the street-line kit's bin at
+// -13.6 keeps its flat, #8948) and every other frozen stream is byte-identical
+// (the sweep: carry/coping/man/v0h/v10/v12/v3/v4/v5 unchanged — the field only
+// differs on x -12..-2, z <= -31, and only v0 rides there).
+// Prove-red: splice the band back to (-12, -10) and this row reddens on the
+// crawl — the window's min drops to 0.75 and a 10-tick run under 1.0 returns
+// (measured pre-fix at 0457df1).
+{
+    const dtC9122 = 1 / 60
+    const lineC9122 = (() => {
+        const s = makeGame(7, 'run'); s.phase = 'play'
+        const sp = []
+        for (let i = 0; i < 1047; i++) {
+            const b = CHARS.indexOf(STREAMS.v0[i]); const m = b < 0 ? 0 : b
+            step(s, { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }, dtC9122)
+            sp.push(s.speed)
+        }
+        return sp
+    })()
+    const winMinC9122 = Math.min(...lineC9122.slice(976, 1047))
+    let runC9122 = 0, worstC9122 = 0
+    for (let t = 976; t <= 1046; t++) { if (lineC9122[t] < 1.0) { runC9122++; if (runC9122 > worstC9122) worstC9122 = runC9122 } else runC9122 = 0 }
+    ok('#9122 THE WIN LINE CARRIES — the frozen v0 line rides over the deck\'s west bank, not into a dead stop: inside the bank window 976–1046 no tick drops under 1.0 (measured run 0 — the pre-fix crawl ran 10 under 1.0 and the line died at 0.75 at (-10.7, -35.2)), and the window never drops under 4.0 (measured min 4.61, max 7.22 — the line meets the foot at 7.22 and climbs the in-band grade at speed, the carry the issue asked for)',
+        worstC9122 === 0 && winMinC9122 >= 4.0,
+        `winMin=${winMinC9122.toFixed(2)} run<1.0=${worstC9122}`)
+}
+
 // ── #9079 — THE PLAZA'S WATER READS AS WATER, NOT A VOID ─────────────────
 // The repro cameras caught a smudge at the pipe basin (ramp judge cam, seed
 // 7, ticks 870–990): NAMED by rayAt — first hit ro3 at (-34.86, -2.78,
