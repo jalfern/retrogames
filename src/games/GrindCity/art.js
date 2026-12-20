@@ -3,6 +3,7 @@
 // ridden park. Everything else (letters, skater rig, particles) is code too.
 
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js' // #9256 — the stacks' ribs merge per stack (the RaccoonHeist idiom): one mesh per hue family, not 374 draw calls
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_LOOK, YARDS_KIT, HAZE_BANK } from './ambience.js'
@@ -5800,7 +5801,6 @@ export function buildCity(scene) {
             new THREE.MeshStandardMaterial({ color: 0x46617e, roughness: 0.75, metalness: 0.25 }),
             new THREE.MeshStandardMaterial({ color: 0x4d6a4d, roughness: 0.75, metalness: 0.25 }),
         ]
-        const trolleyMat = new THREE.MeshStandardMaterial({ color: 0x4a5058, roughness: 0.55, metalness: 0.55 })
         YARDS_KIT.forEach((c) => {
             const grp = new THREE.Group()
             grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
@@ -5848,26 +5848,146 @@ export function buildCity(scene) {
         })
         // the gantry's trolley — hoist under the crossbeam at mid-span (the
         // mount is the south end, the pop-off the north; the trolley sits
-        // between, below the ride), a container swung low over the ballast
+        // between, below the ride), a container swung low over the ballast.
+        // #9256 — the trolley WEARS ITS STEEL: the parts the crossbeam
+        // lens sees at ride height (the rider on the beam looking DOWN on
+        // it — the look page's own vantage) were flat boxes in one
+        // material, so the machine read as a box on a line. Each part now
+        // carries its own value in the gantry's own steel family (the
+        // vertex paint's 0.40/0.43/0.47 idiom, stepped per part), the
+        // cable is thick enough to read at that distance, and the grip the
+        // look page promises — the trolley that RIDES the beam — is drawn:
+        // side plates and wheels hugging the beam's flanks, topping out
+        // under the ride's line (nothing rises over the beam top, 6.355).
         const TX = 312, TZ = 4
         const beamUnder = 6.3 - RAIL_R            // the beam's own underside
-        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 1.1), trolleyMat)
+        const steel = (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.55 })
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 1.1), steel(0x6a727c))
         frame.position.set(TX, beamUnder - 0.08, TZ)
-        const cheekL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.9), trolleyMat)
+        const cheekL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.9), steel(0x59616b))
         cheekL.position.set(TX - 0.21, beamUnder - 0.4, TZ)
         const cheekR = cheekL.clone()
         cheekR.position.x = TX + 0.21
-        const hoist = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.4, 0.7), trolleyMat)
+        const hoist = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.4, 0.7), steel(0x767e88))
         hoist.position.set(TX, beamUnder - 0.8, TZ)
-        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.1, 5), trolleyMat)
+        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 6), steel(0x3a4046))
         cable.position.set(TX, beamUnder - 1.55, TZ)
-        const spreader = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.5), trolleyMat)
+        const spreader = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.5), steel(0x606872))
         spreader.position.set(TX, beamUnder - 2.15, TZ)
         const swung = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 2.4), freightMats[0])
         swung.position.set(TX, beamUnder - 2.75, TZ)
-        for (const m of [frame, cheekL, cheekR, hoist, cable, spreader, swung]) {
+        // the grip: side plates straddling the beam's flanks and the wheels
+        // they carry — the trolley riding the beam, the parts the lens at
+        // beam height sees first.
+        const grip = []
+        for (const sx of [-1, 1]) {
+            const plate = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.42, 0.9), steel(0x4a525c))
+            plate.position.set(TX + sx * 0.11, 6.13, TZ)
+            grip.push(plate)
+            for (const sz of [-1, 1]) {
+                const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 8), steel(0x4a525c))
+                wheel.rotation.z = Math.PI / 2
+                wheel.position.set(TX + sx * 0.08, 6.26, TZ + sz * 0.32)
+                grip.push(wheel)
+            }
+        }
+        for (const m of [frame, cheekL, cheekR, hoist, cable, spreader, swung, ...grip]) {
             m.castShadow = true
             g.add(m)
+        }
+    }
+    // ── #9256 — THE STACKS WEAR THEIR OWN CORRUGATION: the look page's
+    // promise drawn (the #8858 remaining bar: "painted-steel corrugation").
+    // The vertex palette carries broad strokes only (#3233) — the maze's
+    // walls never reached the lens: flat hue bands where the look page's
+    // containers should read as corrugated steel, exactly where the
+    // crossbeam run's lens looks down on them. The fix is geometry,
+    // merged per stack (one mesh per stack, the RaccoonHeist idiom — 11
+    // meshes, not ~700 draw calls): vertical rib fins chained along each
+    // face's own smoothstep chamfer (the footing law's band — the chain
+    // follows the curve's tangent, so the relief hugs the wall), pitched
+    // 0.3 m along the face with a 0.18 m rib — the containers' own
+    // proportion, so the face reads as one continuous corrugated relief at
+    // the lens's distance instead of spaced pickets — and each rib tinted
+    // within its stack's hue family by the ground hash (shading within the
+    // hue, never a new hue). Draw-only: park.js hears zero bytes — the
+    // fins ride the walls' own slope, the tops stay the ledges and the
+    // footings stay ballast, and the sim never sees colour. The sameness
+    // test holds: the ribs are the containers' own language in the yard's
+    // cool freight hues, nowhere near the terminal's terrazzo gold or the
+    // lot's warm asphalt.
+    {
+        const RIB_T = 0.08          // fin thickness, off the face
+        const RIB_W = 0.18          // fin width along the face — the corrugation's
+                                    // own proportion: rib and gap read as one
+                                    // continuous relief, not spaced pickets
+        const PITCH = 0.3           // the corrugation's pitch, metres
+        const MARGIN = 0.35         // corner margin, metres
+        const K = 4                 // slabs per rib — the chain follows the curve
+        const U0 = 0.18, U1 = 0.86  // the rib's band on the chamfer (clear of the
+                                    // rounded shoulder and the ballast line)
+        const S = (u) => u * u * (3 - 2 * u)     // the band's own smoothstep
+        const SD = (u) => 6 * u * (1 - u)        // its derivative
+        for (let bi = 0; bi < STACKS7.length; bi++) {
+            const s = STACKS7[bi]
+            const hue = STACK_STEEL[bi % 4]
+            const geos = []
+            // one face: outward sign `o` on axis `a` (0 = x, 1 = z), the
+            // footprint edge `e`, the face's length from `l0` to `l1`. The
+            // chamfer is the footing law's own band — a smoothstep S-curve
+            // from the ballast (u 0) to the ledge (u 1): a(u) = e + o·0.6·
+            // (1-u), y(u) = h·S(u). Each rib is a chain of K slabs on the
+            // curve's own tangent and outward normal, so the corrugation
+            // hugs the wall instead of standing off it.
+            const face = (o, a, e, l0, l1, seed) => {
+                for (let l = l0 + MARGIN; l <= l1 - MARGIN + 1e-6; l += PITCH) {
+                    const v = 0.92 + 0.14 * n2(Math.round(l * 3.4) + bi * 37, Math.round(e * 1.3) + seed)
+                    for (let j = 0; j < K; j++) {
+                        const ua = U0 + (U1 - U0) * j / K
+                        const ub = U0 + (U1 - U0) * (j + 1) / K
+                        const um = (ua + ub) / 2
+                        // the chord's own direction and the curve's outward
+                        // normal at the segment's middle
+                        const ca = -o * 0.6 * (ub - ua)
+                        const cy = s.h * (S(ub) - S(ua))
+                        const clen = Math.hypot(ca, cy) + 0.015
+                        const dy = s.h * SD(um)
+                        const da = -o * 0.6
+                        const Ln = Math.hypot(dy, da)
+                        const na = o * dy / Ln
+                        const ny = -o * da / Ln
+                        const off = RIB_T / 2 - 0.02
+                        const pa = e + o * 0.6 * (1 - um)
+                        const py = s.h * S(um)
+                        const box = a === 0
+                            ? new THREE.BoxGeometry(RIB_T, clen, RIB_W)
+                            : new THREE.BoxGeometry(RIB_W, clen, RIB_T)
+                        if (a === 0) {
+                            box.rotateZ(Math.atan2(-ca, cy))
+                            box.translate(pa + na * off, py + ny * off, l)
+                        } else {
+                            box.rotateX(Math.atan2(ca, cy))
+                            box.translate(l, py + ny * off, pa + na * off)
+                        }
+                        const cnt = box.attributes.position.count
+                        const col = new Float32Array(cnt * 3)
+                        for (let ci = 0; ci < cnt; ci++) { col[ci * 3] = v; col[ci * 3 + 1] = v; col[ci * 3 + 2] = v }
+                        box.setAttribute('color', new THREE.BufferAttribute(col, 3))
+                        geos.push(box)
+                    }
+                }
+            }
+            face(-1, 0, s.x0, s.z0, s.z1, 11)   // west — the maze side's face
+            face(1, 0, s.x1, s.z0, s.z1, 23)    // east
+            face(-1, 1, s.z0, s.x0, s.x1, 41)   // south
+            face(1, 1, s.z1, s.x0, s.x1, 57)    // north
+            const merged = mergeGeometries(geos, false)
+            for (const geo of geos) geo.dispose()
+            const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(hue[0], hue[1], hue[2]), roughness: 0.75, metalness: 0.25, vertexColors: true })
+            const mesh = new THREE.Mesh(merged, mat)
+            mesh.castShadow = true
+            mesh.receiveShadow = true
+            g.add(mesh)
         }
     }
     // ── #8320 — the far ring: a hazier skyline behind the first ─────────────
