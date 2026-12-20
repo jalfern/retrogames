@@ -762,14 +762,22 @@ export function makeDeck(course, mi) {
 }
 
 export function makeMarble(env) {
-    // Glass-marble swirl so the rolling reads on a near-mirror sphere: thin
-    // streaks at a light base (e″ #6386 fix 1 — the old single wide stroke on
-    // a pale fill read as one dark stripe, i.e. frost, not a turning swirl).
+    // Glass-marble swirl so the rolling reads on the sphere. The chase-cam
+    // distance is the whole game, so the ribbons are bold enough to read across
+    // the ribbon (#9427 gap 1 — hairline streaks on a near-white base vanished
+    // into the pale floor at play scale; the swirl kept the e″ #6386 fix-1
+    // lesson: several turned strokes, never one wide stripe).
     const c = document.createElement('canvas')
     c.width = 256
     c.height = 128
     const g = c.getContext('2d')
-    g.fillStyle = '#e9f1f7'
+    // Cool glass base, a shade deeper than the floor so the sphere never melts
+    // into the pale ribbon at distance.
+    const base = g.createLinearGradient(0, 0, 0, 128)
+    base.addColorStop(0, '#b4c6d8')
+    base.addColorStop(0.5, '#d3e1ec')
+    base.addColorStop(1, '#a9bdd1')
+    g.fillStyle = base
     g.fillRect(0, 0, 256, 128)
     const streak = (x, w, col, lift) => {
         g.lineWidth = w
@@ -779,29 +787,46 @@ export function makeMarble(env) {
         g.bezierCurveTo(x + 26 * lift, 84, x - 22 * lift, 48, x + 18, 0)
         g.stroke()
     }
-    streak(30, 4, 'rgba(46,96,148,0.55)', 1)
-    streak(78, 3, 'rgba(32,132,146,0.5)', -1)
-    streak(126, 4.5, 'rgba(46,96,148,0.45)', 0.8)
-    streak(174, 3, 'rgba(255,148,88,0.4)', -0.9)
-    streak(216, 4, 'rgba(32,132,146,0.45)', 1)
-    streak(54, 1.5, 'rgba(255,255,255,0.6)', -1)
-    streak(150, 1.5, 'rgba(255,255,255,0.55)', 1)
-    streak(240, 2, 'rgba(46,96,148,0.35)', -1)
+    // bold swirl ribbons — deep teal/indigo body with one warm amber accent
+    streak(24, 13, 'rgba(23,64,110,0.85)', 1)
+    streak(96, 15, 'rgba(18,104,118,0.8)', -1)
+    streak(168, 12, 'rgba(30,58,116,0.8)', 0.9)
+    streak(228, 13, 'rgba(214,110,52,0.7)', -0.9)
+    // hairline counter-strokes and white glints keep the glass read up close
+    streak(58, 3, 'rgba(255,255,255,0.7)', -1)
+    streak(140, 3, 'rgba(255,255,255,0.65)', 1)
+    streak(202, 2.5, 'rgba(190,225,240,0.6)', -1)
+    streak(120, 2, 'rgba(23,64,110,0.5)', 0.7)
+    // a few trapped bubbles — the glass-marble signature at close range
+    for (const [bx, by, br] of [[70, 40, 3], [150, 88, 2.4], [210, 30, 2.8], [40, 96, 2.2]]) {
+        const bg = g.createRadialGradient(bx, by, 0.4, bx, by, br)
+        bg.addColorStop(0, 'rgba(255,255,255,0.85)')
+        bg.addColorStop(0.7, 'rgba(210,230,242,0.35)')
+        bg.addColorStop(1, 'rgba(210,230,242,0)')
+        g.fillStyle = bg
+        g.beginPath()
+        g.arc(bx, by, br, 0, Math.PI * 2)
+        g.fill()
+    }
     const tex = new THREE.CanvasTexture(c)
     tex.colorSpace = THREE.SRGBColorSpace
     const mesh = new THREE.Mesh(
         new THREE.SphereGeometry(MARBLE_R, 28, 20),
-        // Near-mirror chrome: the env glint + streak map are the whole read,
-        // so no emissive wash over the reflection (e″ #6386 fix 1).
-        new THREE.MeshStandardMaterial({ map: tex, color: 0xffffff, metalness: 0.92, roughness: 0.07, envMap: env, envMapIntensity: 2.4 }),
+        // Chrome-with-body: enough metal for the env glint, enough diffuse for
+        // the ribbons to read at chase distance (#9427 gap 1 — metalness 0.92
+        // turned the swirl into a tint on a mirror and the ball read as sky).
+        new THREE.MeshStandardMaterial({ map: tex, color: 0xffffff, metalness: 0.55, roughness: 0.16, envMap: env, envMapIntensity: 2.0 }),
     )
     // contact shadow blob
     const sc2 = document.createElement('canvas')
     sc2.width = 64
     sc2.height = 64
     const g2 = sc2.getContext('2d')
+    // #9427 gap 1: a firm dark core (soft edge kept) — the old single soft
+    // stop had no visible center, so the ball floated free of its ribbon.
     const grd2 = g2.createRadialGradient(32, 32, 4, 32, 32, 30)
-    grd2.addColorStop(0, 'rgba(0,0,0,0.5)')
+    grd2.addColorStop(0, 'rgba(0,0,0,0.62)')
+    grd2.addColorStop(0.55, 'rgba(0,0,0,0.34)')
     grd2.addColorStop(1, 'rgba(0,0,0,0)')
     g2.fillStyle = grd2
     g2.fillRect(0, 0, 64, 64)
