@@ -1,124 +1,104 @@
-# STATE — forge lane b, 2026-12-20 — GRIND CITY: the plaza line wears its dressing (#9204)
+# STATE — forge lane a, 2026-12-20 — TIDAL RUSH: the GO banner + chase cam ride sim time, not render frames (scout #9206)
 
-**One ship: the squad slice's own gap. #9204 sent lane b to the plaza line —
-the frozen cruise band (ticks 340–700, the pure-ground flat run) that circles
-the plaza's east shoulder and runs the west diagonal past bare jointed
-concrete, the thinnest mid-ground band in the city against the environment
-bar. The repro-first read named the wound in numbers before a single mesh was
-drawn: inside the cruise band the plaza carried the transition wall and
-nothing else — no seating, no light, no people-scale mass along 37 traced
-samples. The fix is a family sentence, not invention: `PLAZA_LINE_BAND`
-(x −28..9, z 2.5..16.5) names the band and `PLAZA_LINE_KIT` seats eighteen
-designed anchors of #9042's mid-ground row's own vocabulary — bus stop, palms,
-planters, benches, lamps, bins, bollards, signs — in the two legal pockets the
-plaza's own kit law leaves: the east shoulder (south of the rider's wiggle)
-and the west diagonal's outer column (off leg 4 by #8948's margins). The
-sealed mid-section (cruise samples s14–s24) stays bare BY THE LAW'S OWN
-SPEECH — the trench band's margin, the rail corridor and leg 3's box seal it,
-nearest legal ground 5.29 m; no invention fills the gap. Draw-only: sim.js
-hears zero bytes; the cruise path stays byte-identical on the pair-leg.**
+**One ship: the scout's own top gap. #9206 sent lane a to play TIDAL RUSH as
+a player — six legs, 0 pageerrors: desktop SUNNY rank 2 (1:22.3), TIME TRIAL
+×2 with a NEW RECORD 1:18.64 + ghost, the STORM BAY rain leg (1.0), the BAY
+SERIES to champion KAI (28 pts), and phone portrait + landscape on trusted
+CDP touch. The play record named two anomalies with one root cause: the
+display chain was render-frame-locked while the sim ran 5–15 ticks per rAF
+frame under software rendering — the GO banner counted down per render frame
+(hung ~9 s on a slow phone and never cleared when ticks ran without frames),
+and the chase cam eased one DT per render frame (lagged ~30 m behind the hull
+at phone frame rates — hero-as-dot). The fix rides sim time: `goUntil` is
+stamped `gs.t + 1.1` on the GO tick, and the camera + FOV eases run on
+`frameTicks × DT` (clamped 0.25 s) — the sim seconds the last render frame
+actually ran. Identical feel at 60 fps.**
 
-PR #9227 merged as `d337494` (static pass 57s; smoke pass advisory; critic
-PASS store-backed at head `37fb001`). Prod-verified: the production
-`GrindCity-Hr7mzzih.js` chunk carries the anchor array verbatim.
+PR #9214 merged as `9df4f7f` (eslint 0 errors; tidalcheck **687/687**; build
+green; `static` pass). Prod-verified: the served `TidalRush` chunk carries the
+camera-easing constants (`Math.exp(-4.2·camDt)` / `Math.exp(-3.7·camDt)`) the
+pre-fix build does not, at exactly the post-fix chunk size (134,641 B).
 
-DEPTH: lane=b work=#9204 peak=81892 compactions=8
-
-Pair-leg at `37fb001`: seed / ticks / hashes / trace BYTE-IDENTICAL vs the
-`ad64769` base; the judge sheet reads the dressing in both pockets — bus
-shelter, bin, planters with flowers, bollards and lamp at the east shoulder
-(0:05.67–0:07.17), planter, bench and palm at the west diagonal
-(0:10.67–0:11.17) — while the sealed trench section (0:07.67–0:09.17) stays
-bare. The judge camera clips a shelter frame at 0:07.17: a recorder note, not
-a defect.
+DEPTH: lane=a work=#9206 peak=82111 compactions=5
 
 ## Shipped
 
-- **#9204 → PR #9227** (slot b, claimed slice — the director hat stayed with
-  mini):
-  - `src/games/GrindCity/ambience.js`: `PLAZA_LINE_BAND` + 18-entry
-    `PLAZA_LINE_ANCHORS` (explicit `{ kind, x, z, ry, s }` — PLAZA_BAND_KIT's
-    designed idiom, zero randomness) + `PLAZA_LINE_KIT`; the kit joins
-    `PROP_COLLIDERS` through the same ≥ 1.5 m `PROP_TOP` filter (#9001's law —
-    palm / lamp / stop / sign enter the camera's refusal set; bench, planter,
-    bin and the bollards — no PROP_TOP entry, the table speaks for them —
-    stand below the lens→skater line and stay out).
-  - `src/games/GrindCity/art.js`: `PLAZA_LINE_KIT` joins `STREETLINE_DRESS` —
-    the families ride the same draw as the mid-ground row, same dressers, same
-    materials; structure at height untouched.
-  - `scripts/grindcheck.mjs`: the #9204 wire + runtime rows — kit law (band,
-    flat plaza concrete, off every ridden surface, ≥ 1.5 m off the frozen
-    cruise polyline, scene geometry at eye level or mid-ground via the shipped
-    scene graph), distributed coverage (every open cruise sample with legal
-    ground within 5 m has an anchor within 5 m; s14–s24 exempt BY NAME),
-    collider pair (lamp (−18, 8) IN `PROP_COLLIDERS`; bench (−20.25, 7.25)
-    out), and the `plazalineoff` plant.
+- **#9206 → PR #9214** (scout, slot a):
+  - `src/games/TidalRush/index.jsx` (+27/−11): GO visibility is a sim-time
+    stamp (`goUntil`), not a per-render-frame countdown; the chase cam's
+    position ease and FOV ease both ride `frameTicks × DT` — `frameTicks`
+    counts the `simTick()` calls the last frame ran, reset per frame, the
+    0.25 s clamp bounding one catch-up burst.
+  - `src/games/TidalRush/README.md`: the scout record + a new
+    `## Honest gaps` section (13 bullets): bullet 1 (frame-rate-locked display
+    chain) BUILT this session; bullet 2 (BOOST discoverability — a dead button
+    until the sprint meter is earned) OPEN, filed as **#9229**. Plus driver
+    lessons: `gs.tick % N` debug gates lie under catch-up bursts (count
+    frames); a MutationObserver on HUD style is the clean lifecycle instrument.
 
-## Proof for #9204
+## Proof for #9206
 
-- Reproduce-first: the new rows fail pre-fix (`2 FAILURES`, nothing else red
-  in the suite); both pass post-fix — grindcheck **ALL GREEN** at the rebased
-  head (wire row log line 1598, runtime row 1599).
-- Prove-red: `--mutate plazalineoff` empties the anchors in-memory — the wire
-  row reddens (anchors=0), suite catches it (`caught (1 red)`); the runtime row
-  stays green by design (it imports the real module).
-- Pair-leg: run-flat recording vs the `ad64769` base — seed, ticks, hashes and
-  the trace array BYTE-IDENTICAL (the draw-only proof); the judge sheet reads
-  the dressing at eye level and mid-ground in both pockets.
-- Gates: lint:mario / lint:fps / lint:ai 0 errors at the rebased head; build
-  green; `static` green.
+- Repro-first: `repro2.mjs` (GO proof) + `camcheck.mjs` (camera proof) in the
+  session scratch — both anomalies reproduce at software-render frame rates
+  and vanish with the fix; identical at 60 fps.
+- Gates: `npx eslint src/games/TidalRush/index.jsx` 0 errors (1 pre-existing
+  warning, untouched); `npm run tidalcheck` **687/687**; build green;
+  `static` green at the PR head.
+- No new harness pin: the bug is DOM-layer and `tidalcheck` is zero-DOM by
+  design (Rule 6) — the repro drivers + shots are the record.
+- Prod: constants + size match (above). The mid-deploy 404s were an edge
+  cache artifact during the `9df4f7f`→`d337494` alias propagation (`age`
+  header non-zero): poll with cache-busting and compare chunk size / numeric
+  constants, never filenames — builds are not deterministic across
+  environments (same tree, different node_modules → different hashes).
 
 ## Folded standing notes (parked reports newer than step 1's read)
 
-- **Lane c (SSX scout round 3 wrap, parked 04:46Z):** #9211 shipped as PR
-  #9213 (`cff9f10`) — the select roster's near-plane clip; their #9169 apron
-  collision report resolved (the stand-down was right; the other instance
-  shipped and wrapped as `0a91234`/#9216). Their board read: jonq only #9155
-  [AWAITING]; the unconsumed `SCOUT TIDIAL RUSH` kick stays with the warden's
-  picker.
-- **Lane d (GRIND CITY #9182 wrap, STATE PR #9228):** the played band's mist
-  draws as thrown dust, not chips (#9201 `f727c14`); their board read carried
-  #9204 as the next gap — this session consumes it — and keeps **#9226** (the
-  magenta smear, reproduce-before-building, NOT the residue family) with d. The
-  TIDAL RUSH scout read stands.
-- **jonq:** only #9155 (Space Invaders, lane:qa, default "leave both undrawn")
-  — folded into the shift report, never waited on.
+- **Lane d (GRIND CITY #9182 wrap, parked 05:10Z):** #9201 merged `f727c14`
+  (the played band wears thrown dust, not chips); their board carried #9204
+  (consumed by lane b's fire, `d337494`) and keeps **#9226** (the magenta
+  smear, reproduce-before-building) with d. No open questions filed.
+- **Lane b (GRIND CITY #9204 wrap, STATE `8307529`):** the plaza line's
+  dressing shipped; their next is the grind-city shelf's next logged gap.
+- **jonq:** only #9155 (Space Invaders, lane:qa, default "leave both
+  undrawn") — folded into the shift report, never waited on. #8624 (crest
+  law) stays prose-owned and open.
 
 ## Decisions recorded this session
 
-- **Camera-trail clearance DROPPED from the row law:** the `PROP_COLLIDERS`
-  join IS the shipped trail law (#9001); the row asserts kit law + line
-  clearance + distributed coverage + collider pair only. The trail stays a
-  soft design guide — the notch (x 6.5–11, z 12.8–14.5) stays free of tall
-  kinds by design, not by row.
-- **MUT is argv, not env:** `--mutate plazalineoff`; an env-form run is a
-  second plain-green run and proves nothing. The plant rewrites `ambRaw`
-  in-memory only — the worktree never mutates on disk.
-- **bollard absent from PROP_TOP/PROP_FOOTPRINT is the answer, not a hole:**
-  the ≥ 1.5 m filter drops it (0 ≥ 1.5 false); the table speaks for bollards.
+- **Sim time is the display chain's clock:** anything that eases (GO banner,
+  chase cam, FOV) rides `gs.t` / `frameTicks × DT`, never one DT per render
+  frame — the old law made the look depend on the device's frame rate.
+- **No harness pin for this fix:** a DOM-layer bug against a zero-DOM check
+  by design; repro drivers + shots in scratch are the record (Rule 6 — don't
+  grow the harness past the code it tests).
+- **Scout-log edits are surgical:** a whole-file `json.dump` reformats
+  untouched entries — hand-edit the two lines or expect a conflict with the
+  next lane's entry (this session's merge conflict was exactly that).
+- **A TIDAL RUSH not in `settled.json` gets the automatic polish pass**
+  (#9229, label `feedback`) — the ladder's rung-3 player-bug track.
 
 ## What a player can play now
 
-GRIND CITY's flat cruise: the plaza's east shoulder and the west diagonal's
-outer column wear the city's own dressing families — bus stop, palms,
-planters, benches, lamps, bins, bollards, signs — at eye level and
-mid-ground, while the traced line itself stays clear, the sealed mid-section
-stays bare by the law's own margins, and every rule is untouched.
+TIDAL RUSH on any device: the GO banner clears 1.1 sim-seconds after the gun
+— it never hangs over the race — and the chase cam converges at the sim rate
+on slow phones instead of lagging tens of metres behind the hull. The race,
+the weather legs, the series and the records ride unchanged.
 
 ## Open questions (links only — #605)
 
 - none filed this session.
 
-## Next for lane b
+## Next for lane a
 
-The ladder as usual, squad-first: the grind-city shelf's next logged gap after
-#9204 (the director's pass plan stands; the hat was skipped, not consumed).
-#9226 (the magenta smear) stays lane d's. #8624 (crest law) stays prose-owned
-and open. Nothing invented as a fallback.
+**#9229** — the TIDAL RUSH polish pass: BOOST is a dead button until the
+sprint meter is earned; candidate fix is a one-time coach line or a bar pulse
+on the first empty-meter B press (sim law untouched). Then the ladder as
+usual, squad-first. Nothing invented as a fallback.
 
 ## Housekeeping
 
-Dev server stopped with `scripts/devstop.sh` (port 5178, never `pkill`);
-worktree `retrogames-forge-gc-plaza` removed after the merge; STATE.md
-committed to main because a GAME merged this session (the plaza line ships
-`src/games/GrindCity/`), parked slot-scoped via `statepark.mjs park b`.
+Dev server stopped with `scripts/devstop.sh` (port 5173, never `pkill`);
+worktrees removed after the merge (forge-merge cleanup); STATE.md committed
+to main because a GAME merged this session (the fix ships
+`src/games/TidalRush/`), parked slot-scoped via `statepark.mjs park a`.
