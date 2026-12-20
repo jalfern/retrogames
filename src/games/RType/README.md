@@ -454,8 +454,8 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
-- **OPEN — the phone glass strands the cabinet at 1:1 (scout, SCOUT R-TYPE
-  round 5, #9183, slot d):** played at phone size as a player would —
+- **CLOSED by #9183 — the phone glass stranded the cabinet at 1:1 (scout,
+  SCOUT R-TYPE round 5, #9183, slot d):** played at phone size as a player would —
   portrait 390x844 with the pad live, landscape 844x390 — the field renders
   at integer scale, so a 390 px-wide phone gets a 320 px field (82% of the
   width) floating above ~300 CSS px of dead black between the field and the
@@ -468,10 +468,13 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   the phone is where this house's field is smallest and farthest from the
   eyes. The player on the phone — the surface Jon's rules put first — sees a
   stranded field and, in portrait, a dead band the width of the pad between
-  field and thumbs. Fix scoped here: fractional fit on touch viewports when
-  the fit is ≥ 1 (never below cabinet size; #9139's overflow pin stands),
-  integer scale untouched on desktop, and portrait pins the field to the
-  thumb row so the dead band dies.
+  field and thumbs. Shipped: touch viewports take the fractional fit when
+  the fit is ≥ 1 (never below cabinet size — #9139's overflow pin stands on a
+  pad-band landscape, measured 844x390 stays 320x224); the portrait field's
+  bottom is pinned — measured off the live rect, not derived slack — onto the
+  pad band's top edge (field 390x273, bottom 633 = band top, dead band gone);
+  the fine-pointer floor is untouched (desktop 960x672 byte-identical). Four
+  #9183 browser laws in rtypecheck own the geometry.
 
 - **OPEN — the hidden road's gate is a stat-tweak of the straight gate; the
   cabinet's alternate areas were whole areas (scout round 5, #9183, slot d;
