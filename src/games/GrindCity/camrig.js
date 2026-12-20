@@ -244,22 +244,60 @@ export function bandClearance(x, y, z) {
  *  without the walk a pillar on the lens side blanks the recorded frame while
  *  the player's own camera — which runs the same keep-off — never stands
  *  behind one. Pure: (state, the static world) — the recording stays a
- *  function of the route (#7780's law), and the sim never sees the camera. */
+ *  function of the route (#7780's law), and the sim never sees the camera.
+ *
+ *  #9341 rework 2 — THE CORRIDOR (#9341's second REJECT, head ebc1cbe): the
+ *  single ray missed what the sheet showed — the recording lens passed within
+ *  ~1 m of the run-out pocket's sign and the post cut the frame's mid-section
+ *  (row-3 tile-2, the frozen v0 win line at tick 963) while every ray sample
+ *  stayed clear of the column (its padded radius 0.51 m left the ray point
+ *  +0.03 m outside). A body BETWEEN lens and rider leaves the frame only when
+ *  the lens stands in front of it, so the walk now reads a corridor: at every
+ *  step the ray point AND its two lateral offsets ±JUDGE_CAM_LAT are tested,
+ *  and the first blocked step stops the lens exactly as an on-line body does.
+ *  The half-width is measured from both ends of the kit's own geometry: the
+ *  corridor-point test leaves an untested sliver [R, B−R] for a column of
+ *  padded radius R, and the thinnest occluding column is the lamp's
+ *  (0.14 + CAM_PROP_SLACK = 0.49), so B ≤ 2·0.49 = 0.98 keeps every occluding
+ *  kind gap-free; and the REJECT sheet's sign swept lateral +1.43→−1.38 m
+ *  across ticks 949-969, so B ≥ 1.43 − 0.51 = 0.92 catches the whole sweep.
+ *  0.95 sits inside [0.92, 0.98]; on the frozen line it moves exactly one
+ *  recorded frame (tick 963, the muddy tile) off the sign and leaves the
+ *  other eleven at 3.6 (grindcheck measures both). */
 export const JUDGE_CAM_D = 3.6
 export const JUDGE_CAM_STEP = 0.25
+export const JUDGE_CAM_LAT = 0.95  // #9341 rework 2 — the corridor's half-width (derivation above)
 export function judgeCamDist(x, y, z, heading) {
     const jx = Math.sin(heading || 0), jz = -Math.cos(heading || 0)
+    const ox = Math.cos(heading || 0), oz = Math.sin(heading || 0)
     let jd = JUDGE_CAM_D
     for (let t = JUDGE_CAM_STEP; t <= JUDGE_CAM_D; t += JUDGE_CAM_STEP) {
         const py = y + 0.75 + 0.55 * (t / JUDGE_CAM_D)
         const px = x + jx * t, pz = z + jz * t
-        if (propClearance(px, py, pz) < 0 || bandClearance(px, py, pz) < 0) {
+        if (propClearance(px, py, pz) < 0 || bandClearance(px, py, pz) < 0
+            || propClearance(px + ox * JUDGE_CAM_LAT, py, pz + oz * JUDGE_CAM_LAT) < 0
+            || bandClearance(px + ox * JUDGE_CAM_LAT, py, pz + oz * JUDGE_CAM_LAT) < 0
+            || propClearance(px - ox * JUDGE_CAM_LAT, py, pz - oz * JUDGE_CAM_LAT) < 0
+            || bandClearance(px - ox * JUDGE_CAM_LAT, py, pz - oz * JUDGE_CAM_LAT) < 0) {
             jd = Math.max(CAM_MIN_D, t - JUDGE_CAM_STEP)
             break
         }
     }
     return jd
 }
+
+/** #9341 rework 2 — the pinned lens opens like the player rig's (L5's idiom,
+ *  #4369 item 6: THPS widens at the pin so the skater keeps their size in
+ *  frame at close quarters). A lateral body can only leave the frame by
+ *  standing the lens in front of it, and the pin's own depth (JUDGE_CAM_D −
+ *  CAM_MIN_D = 1.9 m) puts the lens at the rig's minimum volume; at 35° the
+ *  frame would crop the rider's board underside to cap top (~1.4 m of extent
+ *  around the chest lookAt). 8° per metre of pin-in buys the 14.4° the extent
+ *  needs at CAM_MIN_D (halfV = atan(0.78/1.7) ≈ 24.7°) with margin: 50.2° at
+ *  the pin, a 1.59 m frame span — the whole rider keeps their size, measured
+ *  on the muddy tick. Harness-only: ?judgecam=1 never reaches the player. */
+export const JUDGE_FOV_K = 8
+export const judgeFov = (jd) => 35 + JUDGE_FOV_K * (JUDGE_CAM_D - jd)
 
 /** L9 (#9078): signed clearance of a camera position from every map-edge
  *  surround — ≥0 ⇔ the body is out of ALL of them. The haze bank is the

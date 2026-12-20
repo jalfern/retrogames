@@ -115,7 +115,7 @@ import * as SHOP from '../src/games/GrindCity/shop.js'
 import * as RIDERS_MOD from '../src/games/GrindCity/riders.js'   // #7970 — the rider-select half: stance multipliers over the gear rig
 import { CHARS, STREAMS } from './lib/grindbaseline-streams.mjs'   // #8764 — the frozen v12 geometry the seventh rider's refusal rides (#8520 re-ground: v4 no longer latches under momentum)
 import { loadHabit, habitEff, habitBank, HABIT_HALF_MS, HABIT_MAX, loadDwell, dwellCredit, dwellSee, DWELL_CAP_MS, storeLost } from '../src/games/GrindCity/habit.js'
-import { judgeCamDist, propClearance, bandClearance, CAM_MIN_D } from '../src/games/GrindCity/camrig.js' // #9341 rework — the judging lens's keep-off: the law module under test
+import { judgeCamDist, judgeFov, propClearance, bandClearance, CAM_MIN_D, JUDGE_CAM_LAT } from '../src/games/GrindCity/camrig.js' // #9341 rework — the judging lens's keep-off: the law module under test
 import { readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 
@@ -7062,7 +7062,8 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // with it and this row reddens on the kit's absence (the law's input): the
     // kit is read through a mutation-aware import so the plant bites the row's
     // own predicate, the way the shade/riderhook rows re-import their mutated
-    // source.
+    // source. #9341 rework 2: the corridor (±JUDGE_CAM_LAT) re-measured on this
+    // on-line state leaves it unchanged — first block still t=2.5, jd 2.25.
     {
         const mutAmb9341 = MUT === 'streetfaceoff'
             ? await import('data:text/javascript;base64,' + Buffer.from(
@@ -7087,6 +7088,67 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         ok('#9341 rework — the judging lens keeps off the street like the player rig: a pillar on its line stops the lens in front of it (off-distance in the measured band, segment and lens point clear, the column still standing behind at 3.6); prove-red: MUT=streetfaceoff empties STREETFACE_KIT and the lens returns to 3.6',
             !!jc9341 && jd9341 >= 2.0 && jd9341 <= 2.5 && seg9341 && lens9341 && behind9341,
             `jd=${jd9341.toFixed(2)} seg=${seg9341} lens=${lens9341} behind=${behind9341}`)
+    }
+
+    // #9341 rework 2 — THE CORRIDOR CATCHES WHAT THE RAY MISSED (#9341's
+    // second REJECT, head ebc1cbe): the sheet's row-3 tile-2 is the frozen v0
+    // win line at replay tick 963 — the recording lens passed within ~1 m of
+    // the run-out pocket's sign (kit anchor -21.9,-4.4) and the post cut the
+    // frame's mid-section while every ray sample stayed clear of its column
+    // (padded radius 0.51 left the ray point +0.03 m outside). Measured on the
+    // replay: the sign sits at along 2.0 / lateral -0.54 of the lens ray there,
+    // the ray law left the lens at 3.6 (the muddied frame), and the corridor
+    // law pins it in front of the column — jd < 2.0 puts the column behind the
+    // lens plane, out of frame by construction — with ray + corridor clear
+    // along the pinned segment and the opposite heading untouched at 3.6.
+    // judgeFov opens the pinned lens (L5's idiom) so the one frame the
+    // corridor pins keeps the rider's whole extent: 50.2° at the pin, a 1.59 m
+    // span over the ~1.4 m board-underside-to-cap-top extent. Prove-red:
+    // MUT=streetfaceoff empties STREETFACE_KIT — the sign's column leaves with
+    // the kit and this row reddens on the kit's absence, the mutation-aware
+    // read the row above carries.
+    {
+        const mutAmb2 = MUT === 'streetfaceoff'
+            ? await import('data:text/javascript;base64,' + Buffer.from(
+                readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+                    .replace(/export const STREETFACE_KIT = \[[\s\S]*?\n\]/, 'export const STREETFACE_KIT = []')
+                    .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            ).toString('base64'))
+            : null
+        const kit2 = mutAmb2 ? mutAmb2.STREETFACE_KIT : STREETFACE_KIT
+        const sign2 = kit2.find((c) => c.kind === 'sign' && c.x === -21.9 && c.z === -4.4)
+        // the muddy frame, replayed: the frozen v0 pads to replay tick 963
+        const dt2 = 1 / 60
+        const s2 = makeGame(7, 'run'); s2.phase = 'play'
+        for (let i = 0; i <= 963; i++) {
+            const b = CHARS.indexOf(STREAMS.v0[i]); const m = b < 0 ? 0 : b
+            step(s2, { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }, dt2)
+        }
+        const f2 = { x: s2.x, y: s2.y, z: s2.z, heading: s2.heading || 0 }
+        const jd2 = judgeCamDist(f2.x, f2.y, f2.z, f2.heading)
+        const jx2 = Math.sin(f2.heading), jz2 = -Math.cos(f2.heading)
+        const ox2 = Math.cos(f2.heading), oz2 = Math.sin(f2.heading)
+        // the sign's column behind the lens plane at jd2 (out of frame)
+        const along2 = sign2 ? (sign2.x - f2.x) * jx2 + (sign2.z - f2.z) * jz2 : null
+        const behind2 = !!sign2 && along2 > jd2
+        // ray + corridor clear along the pinned segment
+        const seg2 = (() => {
+            for (let t = 0.25; t <= jd2; t += 0.25) {
+                const py = f2.y + 0.75 + 0.55 * (t / 3.6)
+                const px = f2.x + jx2 * t, pz = f2.z + jz2 * t
+                if (propClearance(px, py, pz) < 0 || bandClearance(px, py, pz) < 0
+                    || propClearance(px + ox2 * JUDGE_CAM_LAT, py, pz + oz2 * JUDGE_CAM_LAT) < 0
+                    || bandClearance(px + ox2 * JUDGE_CAM_LAT, py, pz + oz2 * JUDGE_CAM_LAT) < 0
+                    || propClearance(px - ox2 * JUDGE_CAM_LAT, py, pz - oz2 * JUDGE_CAM_LAT) < 0
+                    || bandClearance(px - ox2 * JUDGE_CAM_LAT, py, pz - oz2 * JUDGE_CAM_LAT) < 0) return false
+            }
+            return true
+        })()
+        const opp2 = judgeCamDist(f2.x, f2.y, f2.z, f2.heading + Math.PI)
+        const fov2 = judgeFov(jd2)
+        ok('#9341 rework 2 — the corridor catches the lateral column the ray missed: on the frozen win line\'s measured muddy tick the sign\'s post sits ~1 m beside the lens ray and the widened keep-off pins the lens in front of it (jd < 2.0, column behind the lens plane, ray + corridor clear along the pinned segment, opposite heading untouched, pinned lens opened to keep the rider\'s extent); prove-red: MUT=streetfaceoff empties STREETFACE_KIT and the row reddens on the kit\'s absence',
+            !!sign2 && jd2 < 2.0 && behind2 && seg2 && opp2 >= 3.59 && fov2 >= 49,
+            `jd=${jd2.toFixed(2)} along=${along2 === null ? 'gone' : along2.toFixed(2)} behind=${behind2} seg=${seg2} opp=${opp2.toFixed(2)} fov=${fov2.toFixed(1)}`)
     }
 
     // #8351 gap 1 — THE WATER-EDGE LIGHT LINE LAW: the shopfront light line

@@ -136,7 +136,7 @@ const census = (raw) => {
 // crane holds the names after its last station (presentation clock, like every
 // timer here — the 2 s stare promise measures separately and is untouched).
 const WHISPER_T = 1.4
-import { makeCamRig, camClearance, camPose, camPinch, camBank, FOV_PIN, FOV_RIDE, rideJuice, judgeCamDist, JUDGE_CAM_D } from './camrig.js'
+import { makeCamRig, camClearance, camPose, camPinch, camBank, FOV_PIN, FOV_RIDE, rideJuice, judgeCamDist, judgeFov, JUDGE_CAM_D } from './camrig.js'
 import { attachRider } from './rider.js'
 
 const FIXED_DT = 1000 / 60
@@ -4500,15 +4500,21 @@ const GrindCityGame = () => {
                 // deterministic function of the route alone.
                 // #9341 rework — the lens keeps off the street the way the
                 // player rig does (#9001): judgeCamDist walks the lens→rider
-                // line and stops the lens in front of any prop column or band
-                // slab on it, so a recorded frame never hides the rider behind
-                // geometry the player's own camera never stands behind.
+                // corridor and stops the lens in front of any prop column or
+                // band slab in it, so a recorded frame never hides the rider
+                // behind geometry the player's own camera never stands behind.
+                // #9341 rework 2 — the corridor reads ±JUDGE_CAM_LAT lateral
+                // offsets too (the second REJECT's sign cut the frame from
+                // beside the ray), and judgeFov opens the pinned lens the way
+                // L5 opens the player rig's, so the one frame the corridor
+                // pins keeps the rider's whole extent in frame.
                 const jh = vst.heading || 0
                 const jd = judgeCamDist(vst.x, vst.y, vst.z, jh)
                 camera.position.set(vst.x + Math.sin(jh) * jd, vst.y + 0.75 + 0.55 * (jd / JUDGE_CAM_D), vst.z - Math.cos(jh) * jd)
                 camera.up.copy(UPV)
                 camera.lookAt(vst.x, vst.y + 0.75, vst.z)
-                if (Math.abs(camera.fov - 35) > 0.05) { camera.fov = 35; camera.updateProjectionMatrix() }
+                const jf = judgeFov(jd)
+                if (Math.abs(camera.fov - jf) > 0.05) { camera.fov = jf; camera.updateProjectionMatrix() }
             }
 updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
             // #9131 — the shadow frustum rides the skater: sun and target move
