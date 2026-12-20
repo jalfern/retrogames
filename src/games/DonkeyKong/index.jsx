@@ -238,6 +238,11 @@ const DonkeyKongGame = () => {
                 audioController.playSweep(400, 80, 0.4, 'sawtooth')
             }
             if (ev.won) audioController.playSweep(400, 1000, 0.8, 'square')
+            if (ev.extraLife) { // #9384 — the cabinet's 7,000 pays a life with a rising call
+                audioController.playTone(523, 0.07, 'square')
+                audioController.playTone(659, 0.07, 'square')
+                audioController.playTone(784, 0.14, 'square')
+            }
             // #3786 — the fuse ran out: the grab is a descending doom-sweep,
             // not the barrel-death voice (Mario was never touched — she is).
             if (ev.captured) {
@@ -1261,6 +1266,7 @@ const DonkeyKongGame = () => {
                     fire: gs.fireballs.length, // #3796 — flames on the tower
                     flames: gs.fireballs.map(f => [Math.round(f.x), Math.round(f.y), f.onLadder ? 1 : 0]), // #3796 patrol readout
                     lap: gs.lap, // #3796 — escalation witness
+                    bonusLife: gs.bonusLife ? 1 : 0, // #9384 — the cabinet's 1UP book
                     // #3618 half-rung state for the drive harness
                     hang: gs.player.hanging,
                     brk: gs.player.climbLadder && gs.player.climbLadder.broken
@@ -1297,6 +1303,10 @@ const DonkeyKongGame = () => {
                 // #3786 — burn the fuse to one step from zero so the drive can
                 // watch the capture law fire inside two seconds, no 50-second wait.
                 burnFuse: () => { gs.bonus = 100; gs.bonusTick = 0 },
+                // #9384 — set the score so the drive can cross the cabinet's
+                // 7,000 bar without a five-minute climb (the award law stays
+                // the sim's own: the next tick books it).
+                setScore: (n) => { gs.score = n },
                 // #3796 — light the drum on the next tick (the spawn keeps its
                 // stand-off law: the drive positions the runner first), and a
                 // deterministic live-kill rig mirroring kongcheck §fire: flame
@@ -1345,7 +1355,7 @@ const DonkeyKongGame = () => {
             mountDbg({
                 title: 'DONKEY KONG',
                 getState: () => [
-                    `score ${gs.score}  bonus ${gs.bonus}  lives ${gs.lives}  barrels ${gs.barrels.length}`,
+                    `score ${gs.score}  bonus ${gs.bonus}  lives ${gs.lives}  barrels ${gs.barrels.length}  1UP ${gs.bonusLife ? 'yes' : 'no'}`,
                     `jumpman ${Math.round(gs.player.x)},${Math.round(gs.player.y)} climb ${gs.player.climbing}  watching ${gs.watching}`,
                     `seed ${gs.seed}  tick ${gs.tickN}  over ${gs.over}`,
                 ],

@@ -24,6 +24,7 @@ export const SPEED = 1.5
 export const LADDER_SPEED = 1.2
 export const BARREL_SPEED = 1.2
 export const START_LIVES = 3
+export const BONUS_LIFE_SCORE = 7000 // #9384 — the cabinet's one sourced scoring fact: a bonus life at 7,000
 // #3786 — the score bonus timer (Wikipedia, Donkey Kong §Gameplay: points for
 // "completing each stage according to a steadily decreasing bonus counter";
 // "a life is lost when ... the bonus counter reaches zero"). The arcade fuse:
@@ -304,6 +305,7 @@ export function makeRun(seed, opts = {}) {
         tickN: 0,
         score: 0,
         lives: START_LIVES,
+        bonusLife: false, // #9384 — the cabinet's 7,000 pays once per run; a fresh run clears it
         over: false,
         attract: !!opts.attract,
         watching: false, // #1637 b27 — the WATCH seat
@@ -732,7 +734,7 @@ function attractPlan(gs) {
 // human input, watchStep drives instead.
 // ---------------------------------------------------------------------------
 export function tickDonkeyKong(gs, input = null) {
-    const ev = { jump: false, jumpedBarrel: 0, passedBarrel: 0, died: false, respawn: false, captured: false, won: false, over: false, barrel: false, hammerUp: false, swing: false, hammered: 0, hammerDown: false, climbed: false, hang: false, noClimb: false, reached: false, pull: false, rivet: false, collapse: false, fire: 0, fireOut: false, barrelVoices: [] }
+    const ev = { jump: false, jumpedBarrel: 0, passedBarrel: 0, died: false, respawn: false, captured: false, won: false, over: false, barrel: false, hammerUp: false, swing: false, hammered: 0, hammerDown: false, climbed: false, hang: false, noClimb: false, reached: false, pull: false, rivet: false, collapse: false, fire: 0, fireOut: false, extraLife: false, barrelVoices: [] }
     const p = gs.player
     gs.tickN++
     // #3761 — popups age at the top of the tick, so the tick that pays a
@@ -1258,6 +1260,19 @@ export function tickDonkeyKong(gs, input = null) {
         // stopped; these are the ones already climbing).
         if (gs.fireballs.length) { gs.fireballs = []; ev.fireOut = true }
     }
+
+    // ---- BONUS LIFE (#9384 scout round — the cabinet's 7,000) ----
+    // Wikipedia carries exactly one scoring fact for the 1981 cabinet: a bonus
+    // life at 7,000 points. Once per run, score-driven and dice-free, so every
+    // seeded barrel floor stays byte-identical; the flag rides cloneWorld and
+    // the state hash like every other book, and a board rebuild (the lap) keeps
+    // it because the score lives.
+    if (!gs.bonusLife && gs.score >= BONUS_LIFE_SCORE) {
+        gs.bonusLife = true
+        gs.lives += 1
+        gs.popups.push({ x: p.x + p.w / 2, y: p.y - 8, text: '1UP', age: 0 })
+        ev.extraLife = true
+    }
     return ev
 }
 
@@ -1322,6 +1337,7 @@ function cloneWorld(gs) {
         fireballs, // #3796
         fireTimer: gs.fireTimer,
         lap: gs.lap,
+        bonusLife: gs.bonusLife, // #9384 — the 1UP book rides the rollout clone
         platforms: gs.platforms,
         ladders: gs.ladders,
         hammers: gs.hammers.map(h => ({ ...h })),
@@ -1623,7 +1639,7 @@ export function stateHash(gs) {
     let s = `K${gs.tickN}|${gs.score}|${gs.lives}|${gs.over ? 1 : 0}|${gs.deathTimer}|${gs.winTimer}|${gs.barrelTimer}|${gs.bonus}|${gs.captured ? 1 : 0}${gs.captureTimer}|${gs.rngState}|`
     s += `H${gs.hammer}|${gs.swingSeq}|${gs.hammers.map(h => (h.taken ? 1 : 0)).join('')}|`
     s += `R${gs.rivetPhase ? 1 : 0}${gs.rivets.map(r => (r.pulled ? 1 : 0)).join('')}|${gs.pullTimer}|${gs.collapse}|${Math.round(gs.dkFall * 1e4)}|`
-    s += `F${gs.lap}|${gs.fireTimer}|` // #3796 — the fire clock and the escalation ride the witness
+    s += `F${gs.lap}|${gs.fireTimer}|${gs.bonusLife ? 1 : 0}|` // #3796 — the fire clock and the escalation ride the witness; #9384 — the 1UP book too
     s += `${r4(p.x)},${r4(p.y)},${r4(p.vx)},${r4(p.vy)},${p.grounded ? 1 : 0},${p.climbing ? 1 : 0},${p.dir},${p.jumpedBarrels.size}|${p.passedBarrels.size}|`
     s += gs.barrels.map(b => `${r4(b.x)},${r4(b.y)},${r4(b.vx)},${r4(b.vy)},${b.onLadder ? 1 : 0},${b.falling ? 1 : 0},${b.ladderBot || 0},${b.takenBits || 0},${b.ladderIdx ?? -1}`).join(';')
     s += `|f${gs.fireballs.map(f => `${r4(f.x)},${r4(f.y)},${r4(f.vx)},${r4(f.vy)},${f.onLadder ? 1 : 0},${f.ladderIdx ?? -1}`).join(';')}`
