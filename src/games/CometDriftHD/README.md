@@ -822,9 +822,10 @@ brain gate). See the GP README for the full seat design and mutant history.
   centre-raycast, NO luma filter — darkVis's sRGB≤120 filter misses 0x565c66,
   whose channels sum to 280).
 
-- **OPEN — the void beneath the sky: the black-frame heal net was blind at
-  four separate layers (scout round 7, slot c 2026-12-20, #7294 rotation,
-  #9257):** on a machine whose three WebGPU renderer falls onto its WebGL2
+- **CLOSED (#9257, scout round 7, slot c 2026-12-20, #7294 rotation):** the
+  void beneath the sky — the black-frame heal net was blind at four separate
+  layers; the end-to-end proof found a fifth. On a machine whose three
+  WebGPU renderer falls onto its WebGL2
   node backend without an adapter, the whole course presents as a black void
   under the painted dusk sky (compositor captures: sky + skyline present,
   everything below the horizon black, attract AND race; the classic
@@ -849,12 +850,19 @@ brain gate). See the GP README for the full seat design and mutant history.
   cadence, fail-open) for the true-WebGPU backend class where readPixels is
   spec-black — the heal gate now admits `webgpu` too. Gates: twelve source
   pins (cometdrifthdcheck, 512/512 source-level) + the `presentCensus()`
-  probe. NOT YET PROVEN END-TO-END: on this box the read chain is now
-  measurably correct at every layer, but the heal did not reproduce inside
-  the session time-box — the device-loss heal path (same refuge, proven by
-  the #478 gate) is the fallback witness. The end-to-end black-frame heal
-  (void machine → census → `webgl2-legacy` → lit frame) is the open proof
-  step; do not close #9257 on the pins alone.
+  probe. The end-to-end proof then shipped the same session and found the
+  FIFTH blind layer — the net's own law: `lum === 0 && ++blackRuns >= 2`
+  with `else blackRuns = 0` reset the run on every sub-threshold BLACK
+  read, so the counter oscillated 0→1→0 and never reached 2 (measured:
+  nine consecutive lum-0 beats from `pixelHeartbeat`, zero heals in 60 s).
+  Fixed to accumulate on black and reset only on light, and the chain
+  closed end-to-end — two black beats → `healIfNeeded('black frames')` →
+  witness `backend rebuilt after black frames` → `webgl2-legacy` → lit
+  presented frame (center avg 117.1, race live), fail-open holding on
+  unforced lit frames. PR #9264 merged as cf66a35; #9257 shipped. Bullet
+  retired here — the fix merged but the ledger still read OPEN, so
+  idle-kick served the phantom kick again (the #9174 shape, second
+  generation; retired the #8075/#8110 way).
 
 ## Attract course selector (#794)
 
