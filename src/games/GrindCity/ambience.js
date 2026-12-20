@@ -853,7 +853,16 @@ export const YARDS_LOOK = {
     // darker and colder than the lot's asphalt, no warm cast. The
     // depth/slope/mottle laws still ride on top, so the maze and the run-out
     // darken cool through the y law like every pour.
-    concrete: { r: 0.44, g: 0.435, b: 0.425 },
+    // #8858 — the pour read warm-leaning AND too light (r 0.44 > b 0.425 at
+    // ~0.43), so the 1.9 freight hour tanned the gravel into a warm beige the
+    // look page forbids ("cool coal-grey, no warm cast", "darker than the
+    // lot's asphalt"). Coal-grey is DARK: dropped the pour to a coal bed
+    // (≈0.31, darker than the lot's 0.34-0.37 asphalt) and leaned it cool
+    // WITHIN the #8858 neutrality law (every channel pair < 0.02 — the yards
+    // stays the one cast-free pour): b 0.325 > r 0.30. A dark cool bed
+    // reflects the hour as grey, not tan — the cast lands on the STEEL.
+    // Draw-only — zero sim bytes.
+    concrete: { r: 0.30, g: 0.31, b: 0.325 },
 }
 
 // #8858 — THE YARDS KIT: the freight yard's furniture on the flat ballast.

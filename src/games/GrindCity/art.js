@@ -1960,7 +1960,14 @@ export function applyLookGrade(scene, renderer, key, lights = {}) {
     if (lights.sun) { lights.sun.color.setHex(look ? look.sunTint : LOOK_BASELINE.sunCol); lights.sun.intensity = look ? look.sunIntensity : LOOK_BASELINE.sunInt }
     if (lights.hemi) {
         lights.hemi.color.setHex(look ? look.hemiSky : LOOK_BASELINE.hemiSky)
-        lights.hemi.groundColor.setHex(look ? look.hemiGnd : LOOK_BASELINE.hemiGnd)
+        // #8858 key fix — every look defines `hemiGround` (ambience.js), but
+        // this line read `look.hemiGnd`: undefined → setHex(undefined) → the
+        // hemi ground landed BLACK in every graded park, silently dropping the
+        // per-park authored bounce (the commons' green ground, the lot's
+        // asphalt bounce, the yards' ballast grey below). Read the key the
+        // looks actually define; LOOK_BASELINE.hemiGnd is this function's own
+        // snapshot field, not a look key.
+        lights.hemi.groundColor.setHex(look ? look.hemiGround : LOOK_BASELINE.hemiGnd)
         lights.hemi.intensity = look ? look.hemiIntensity : LOOK_BASELINE.hemiInt
     }
     // the IBL is rebuilt from the SAME mutated stops (slice 196's law): the
