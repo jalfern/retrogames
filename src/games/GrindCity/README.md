@@ -16506,3 +16506,65 @@ the sun moves — no redraw, no shadow change, nothing a held frame can leak.
   GREEN (the sim is byte-identical — this moves pixels, never physics);
   grindperf within the 10 Hz floor with the ladder legs (RESCUE/STORM)
   stepping down as designed. eslint clean; the scoped lint gates green.
+
+## THE WIN LINE CARRIES THE WEST BANK (#9122 — the momentum axis: the deck's west end rides instead of eating the line, lane d)
+
+The recorded win line (frozen v0, seed 7) died at the plaza's north-west
+edge: ticks 976→1000 rode (−12.3, −34.2)@7.22 → (−10.8, −35.1)@**0.75**, a
+dead stop at the foot of the deck's west slab edge, then #9077's escape
+rolled it back down and the run ended in a crawl. The scout's window put the
+change between Dec 15 and Dec 19 morning; the bisect with the HEAD pad pinned
+it to **`cce1bf0` (#8520 momentum re-grounding)** — alive at its parent
+`b8bc1de` (WON, max 11.47: the line the pad was recorded against, #8694's
+done@1046), dead at `cce1bf0` with a trace byte-identical to main's today.
+#8520's comment claimed "the attract line re-pins here" but v0's pad never
+moved (md5 identical across it): the frozen win line has been riding the new
+physics since Dec 18, and the new physics walks it somewhere else.
+
+**The mechanism, named at the death site.** #8520's cruise floor (2.2 → 6.5)
+kept the rider off the slow flats that used to aim the line into the
+halfpipe — the drifted route crawls the plaza's north-west at the floor and
+never exceeds 7.24 m/s (the old line built 10–11 in the pipe). It never
+collects the word's A (5, 13) or T (−35, −3.8, the pipe-floor plate) — the
+route drift is the same change that kills the line, and it is logged here,
+not fixed: the pads are frozen and the floor is Jon's measured directive.
+What kills the RUN is the geography it drifts into: the deck's west end was a
+2 m smoothstep (peak grade 2.4) — full G above the 0.55 hill band, and the
+3.2 m climb demands **9.2 m/s** at full G (G = 9.8·1.35). The line arrives at
+7.2. It stalls; #9077's escape arms under 0.5 and rolls it back down the
+face. A crawl where it used to fly.
+
+**The fix is the west end's own answer: a 10 m rideable bank.** The slab's
+west rise now runs −12..−2 instead of −12..−10 (`band(x, -12, -2, 30, 32)`).
+The foot stays at −12 — the street-line kit's bin at −13.6 keeps its flat
+(#8948's flat-plaza law, 1e-9 exact) — and the smoothstep's peak grade is
+0.48 across the field, **0.42 along the line's own heading** (fx ≈ 0.87):
+in-band both directions, so the climb costs g·0.55·3.2 = 46.6 (v² units)
+instead of 84.7. The line meets the foot at 7.22 and climbs the bank at
+4.6–7.2 through the window 976–1046 (min 4.61 at the last tick — the frozen
+stream ends mid-bank; the crest and the deck top's 6.5 floor carry sit just
+past it, earned by the same in-band law). The drop-in ramp (x −1..13) stays
+the designed way down; the bank is the west end's shoulder, and the deck's
+south wall silhouette (the z = −31 face) is unchanged — the field only
+differs on x −12..−2, z ≤ −31.
+
+**The sweep proves the bank touches one line.** Every other frozen stream is
+byte-identical (carry/coping/man/v0h/v10/v12/v3/v4/v5 — the witness line's
+19530/win stands byte-exact): only v0 rides the changed strip. The pin that
+moved is the v0 line's own trace — the fix itself, the pair-leg below;
+nothing else re-prices.
+
+**The row.** grindcheck's `#9122 THE WIN LINE CARRIES` drives the frozen v0
+stream and pins the bank window 976–1046: no tick under 1.0 (measured run 0)
+and the window never under 4.0 (measured min 4.61, max 7.22). **Prove-red:**
+splice the band back to (−12, −10) and the row reddens on the crawl — min
+drops to 0.75 and a 10-tick run under 1.0 returns (measured at 0457df1), the
+trace dying at the same (−10.7, −35.2). grindcheck ALL GREEN with the row;
+eslint clean; the scoped lint gates green; build clean.
+
+**Companions, logged not claimed.** The flip run's bail (ticks ~280–340) and
+the word's missing A/T are the same route drift landing on other air — one
+root cause, one family; the director files them on their own if they survive
+(one spare per pass, #7558). The line's win (done@1046) is unreachable on the
+drifted route by construction — the carry is this slice's claim, and the
+faster feel wins.
