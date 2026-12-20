@@ -1,8 +1,8 @@
 {
   "RType": {
-    "last": "2026-12-19T14:58:00Z",
-    "found": 1,
-    "note": "scout (SCOUT R-TYPE round 4, #9116): played as a player — an organic leg-1 run on real keys (3 deaths on the teach curve, zero page errors), then clean phase captures (join window, DOBK gate, the taken road, the finale). Two open observations CLOSED by probe, no bug: the evenly-spaced cyan dot rows over the play field are the live CPU wingman's own vulcan stream (probe `shots` 7 with the wing live while `bullets` 0 — the probe's `bullets` counts enemy fire only), and the missing ending card at fin=99 is pacing, not a hole (FINALE = {clear:180, home:360, card:360, hold:90}, sim.js:476 — fin=99 is pre-card flight-home). ONE player-visible gap FOUND AND FIXED in-session: the seat-two announcement line (\"PILOT TWO JOINS THE FIGHT\", y=118) shared its row with the hull crossing the banner — the hull ate the headline's first glyphs, blue-on-hull-cyan reads as nothing (pre-fix proof captures; the crossing hull is the player's own y=120 row, not the wingman, which spawns at y=76). Fix: the seat-two line now speaks from a dark card band — rgba(4,4,15,0.72) fillRect(0,112,W,19), the GAME OVER card's own slab — drawn before the text, slot logic unchanged (art.js drawBanner). Post-fix capture confirms the band, the hull behind it, and the headline readable. rtypecheck 455/455 before and after."
+    "last": "2026-12-20T01:01:27Z",
+    "found": 2,
+    "note": "scout (SCOUT R-TYPE round 5, #9183, slot d): attract + organic desktop run to the Phase-2 fortress (one core down) + portrait/landscape phone legs + boss fixture tour; two OPEN player-visible gaps filed — the phone glass strands the field at 1:1 (integer scale + a dead band between field and thumbs in portrait), and the hidden road's gate is a stat-tweak of the straight gate where the cabinet's alternate areas were whole areas; the top gap (phone fit) is being built this session."
   },
   "Arkanoid": {
     "last": "2026-12-15T15:10:00Z",
