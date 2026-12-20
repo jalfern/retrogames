@@ -1236,6 +1236,40 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             src5107.includes("(o.type === 'log' || o.type === 'scorpion') && o.spawnX !== undefined"), 'source')
     }
 
+    { // ------------------------------------------------ #9395 scorpion reads ----
+        // Scout round (#9395): the cave's hunter was drawn under the crocs'
+        // cave shade (#4936, the pool's shadow) — at 0.35 the dark-end
+        // palette alpha-blends to luma ~62 over the ~40 strata: a smudge a
+        // player walks into. The scorpion now draws undimmed and the dark-end
+        // palette carries the cave mood on its own. This gate samples the live
+        // canvas through draw's own letterbox math and pins that the silhouette
+        // actually reads: sprite luma >= 75 and >= 30 above the bare strata
+        // beside it. The old 0.35 dim measures 62 / +22 and dies here.
+        await page.evaluate(() => { window.__game.reset(0); window.__pitfallTest.warpScreen(2) })
+        await sleep(150)
+        const read = await page.evaluate(() => {
+            const c = document.querySelector('canvas')
+            const ctx = c.getContext('2d')
+            const dpr = window.devicePixelRatio || 1
+            const sc = Math.min(c.width / dpr / 800, c.height / dpr / 600) * 0.9
+            const tx = (c.width / dpr - 800 * sc) / 2
+            const ty = (c.height / dpr - 600 * sc) / 2
+            const sx = window.__game.state().scorpXs[0]
+            const luma = (p) => 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]
+            const scan = (x0, x1) => {
+                let max = 0
+                for (let wx = x0; wx <= x1; wx += 1) for (let wy = 526; wy <= 547; wy += 1) {
+                    const L = luma(ctx.getImageData(Math.round((tx + wx * sc) * dpr), Math.round((ty + wy * sc) * dpr), 1, 1).data)
+                    if (L > max) max = L
+                }
+                return max
+            }
+            return { sprite: Math.round(scan(sx - 19, sx + 19)), strata: Math.round(scan(sx + 70, sx + 130)) }
+        })
+        r.check('#9395 the cave scorpion reads against the strata — luma >= 75 and >= 30 above the bare rock beside it (the 0.35 cave shade was a smudge)',
+            read.sprite >= 75 && read.sprite - read.strata >= 30, JSON.stringify(read))
+    }
+
     await page.evaluate(() => window.__game.reset(0))
     await sleep(100)
 }
