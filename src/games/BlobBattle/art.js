@@ -305,16 +305,22 @@ function wellInteriorCanvas(cols, rows, cell) {
     grd.addColorStop(1, '#04050f')
     g.fillStyle = grd
     g.fillRect(0, 0, w, h)
-    // subtle per-row banding: odd rows carry a whisper of light
+    // per-row banding: odd rows carry a readable step of light — the whisper
+    // at 0.028 was invisible at play distance and the 12 rows read as one void
     for (let r = 1; r < rows; r += 2) {
-        g.fillStyle = 'rgba(220,230,255,0.028)'
+        g.fillStyle = 'rgba(220,230,255,0.075)'
         g.fillRect(0, r * cell, w, cell)
     }
-    // depth seams every four rows — the "every-4-rows" plate ridge
-    g.fillStyle = 'rgba(0,0,0,0.3)'
-    for (let r = 4; r < rows; r += 4) g.fillRect(0, r * cell - 1, w, 2)
-    // faint cell grid — readable structure without fighting the orbs
-    g.strokeStyle = 'rgba(150,165,215,0.075)'
+    // depth seams every four rows — the "every-4-rows" plate ridge, bevelled
+    // like the walls: a dark shadow line with a lit line under it
+    for (let r = 4; r < rows; r += 4) {
+        g.fillStyle = 'rgba(0,0,0,0.42)'
+        g.fillRect(0, r * cell - 1, w, 2)
+        g.fillStyle = 'rgba(140,160,215,0.16)'
+        g.fillRect(0, r * cell + 1, w, 1)
+    }
+    // cell grid — readable structure without fighting the orbs
+    g.strokeStyle = 'rgba(150,165,215,0.16)'
     g.lineWidth = 1
     for (let i = 1; i < cols; i++) {
         g.beginPath()
@@ -329,21 +335,21 @@ function wellInteriorCanvas(cols, rows, cell) {
         g.stroke()
     }
     // inner shadow: cool light strip at the lip, fading dark just beneath
-    g.fillStyle = 'rgba(205,220,255,0.16)'
+    g.fillStyle = 'rgba(205,220,255,0.30)'
     g.fillRect(0, 0, w, 2)
-    g.fillStyle = 'rgba(0,0,0,0.45)'
+    g.fillStyle = 'rgba(0,0,0,0.5)'
     g.fillRect(0, 2, w, 2)
-    // soft side shadows so the well reads as a box, not a screen
-    const side = g.createLinearGradient(0, 0, 6, 0)
-    side.addColorStop(0, 'rgba(0,0,0,0.55)')
+    // deeper side shadows so the well reads as a recessed enamel box, not a screen
+    const side = g.createLinearGradient(0, 0, 10, 0)
+    side.addColorStop(0, 'rgba(0,0,0,0.7)')
     side.addColorStop(1, 'rgba(0,0,0,0)')
     g.fillStyle = side
-    g.fillRect(0, 0, 6, h)
-    const side2 = g.createLinearGradient(w, 0, w - 6, 0)
-    side2.addColorStop(0, 'rgba(0,0,0,0.55)')
+    g.fillRect(0, 0, 10, h)
+    const side2 = g.createLinearGradient(w, 0, w - 10, 0)
+    side2.addColorStop(0, 'rgba(0,0,0,0.7)')
     side2.addColorStop(1, 'rgba(0,0,0,0)')
     g.fillStyle = side2
-    g.fillRect(w - 6, 0, 6, h)
+    g.fillRect(w - 10, 0, 10, h)
     wellPlateCache = c
     wellPlateKey = key
     return c
