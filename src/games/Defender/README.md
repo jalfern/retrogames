@@ -144,6 +144,42 @@ the witness so copy and measurement cannot drift apart).
 
 ## Honest gaps
 
+- **OPEN (#9391 scout round, 2026-12-20) — the hostiles never shoot.** The
+  cabinet's landers fire projectiles at the fighter and its mutants fire while
+  they hunt ("Mutants track the player's ship, firing projectiles at it";
+  "a ship is lost if it is hit by an enemy or its projectiles" — Williams
+  source/README and every gameplay reference). This port's hostiles kill by
+  CONTACT only: the sim has no enemy projectile at all, so every engagement is
+  a collision race instead of the gun duel the original is built on. A player
+  who knows Defender notices in the first ten seconds that nothing ever flies
+  back at them. THE TOP GAP — built this round.
+- **OPEN (#9391) — five humanoids where the cabinet carries ten.** The original
+  planet opens with ten humanoids per wave (MobyGames, Gamia, Ninerpedia:
+  "protect ten humanoids scattered across the surface"); this port seeds five
+  (`HUMAN_COUNT`). Half the street means half the rescue economy and half the
+  wave-end bonus pool, and the surface reads emptier than the cabinet's.
+- **OPEN (#9391) — no wave-end bonus for the survivors.** The cabinet pays a
+  bonus for every humanoid still alive when the wave is completed (~100 each,
+  up to 1,000 with all ten saved — Grokipedia/MobyGames/Gamia); this port pays
+  the flat +1000 wave clear and nothing for the street that lived. Saving
+  humans is the point of the game and the wave beat never says so.
+- **OPEN (#9391) — the planet never explodes and never comes back.** Lose
+  every humanoid and the cabinet's planet blows: you fly open space with all
+  landers now mutants, and the fifth wave restores the planet with ten new
+  humanoids (MobyGames/Ninerpedia/Gamia). This port keeps the terrain after
+  the overrun (#4305's desperation law fires) and the dead street stays dead
+  for the rest of the run — humans are seeded once at sim birth and never
+  re-seeded.
+- **OPEN (#9391) — the second wave roster is missing.** After the first stage
+  the cabinet adds baiters (fast discs that shoot or ram), bombers (drop
+  floating mines), pods and swarmers (Wikipedia); this port's waves are
+  landers, mutants and the storm's rocks only, so late waves never change
+  shape.
+- **OPEN (#9391) — landers drop in all at once.** The cabinet's landers
+  teleport into the level in staggered waves through the beat; this port's
+  `spawnWave` places the whole field at the wave instant, so the pressure
+  arrives as one wall instead of a trickle.
+
 - **CLOSED by #4704 (2026-12-04) — the ridge bands follow whole peaks.** #4699
   stroked the wireframe in fixed 250 px slices of world index, so a mountain could
   straddle two tones at a slice edge (audit: fixed-index edges landed mid-flank
