@@ -507,18 +507,22 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   411x288 at x 316-728, 1.6x the stranded box's area, clearing every
   chip); rtypecheck's #9238 law pins the geometry.
 
-- **OPEN — the gate is a free-standing tank on a stilt, not the cabinet's
-  wall-attached Dobkeratops (scout round 6, #9238, slot b):** the fixture
-  tour and the organic leg-3 lock show the gate as a green segmented tower
-  standing on the terrain on one stilt leg, framed orange maw, red eye
-  above; Irem's Dobkeratops is one biomechanical creature ATTACHED to the
-  right wall, its segmented tail waving over the field while the face in
-  its abdomen spits at the pilots. The port has the maw's verbs (fan,
-  ricochet, the road's ring/wave/lance) and the WARNING card, and the gate
-  walks its beat (#9191) — but there is no tail anywhere (zero tail code in
-  sim.js) and it stands free instead of attached. docs/ART.md designs the
-  look from the original; the silhouette and the waving tail are the owed
-  art. The fight reads as a tank duel, not the cabinet's wall creature.
+- **CLOSED by #9262 — the gate is a free-standing tank on a stilt, not the
+  cabinet's wall-attached Dobkeratops (scout round 6, #9238, slot b):** the
+  fixture tour showed the gate as a green segmented tower standing on the
+  terrain, framed orange maw and red eye, while Irem's Dobkeratops is one
+  biomechanical creature ATTACHED to the right wall with a segmented tail
+  waving over the field. The owed art is now drawn (`drawDobk`, #9262): a
+  rooted membrane column at the field's right edge, drawn last and outside
+  the death-list transform so the hull's right flank disappears into it on
+  the walk-in and the wreck lists behind it when it falls; and an eight-plate
+  tail rooted in the carapace's right shoulder, draped over the dome as a
+  dark horn chain (near-black halo, lit crest per plate — silhouette
+  contrast, because a same-family chain read as more dome tabs) shrinking to
+  two bone talons at the tip. The wave rides `tick` + `walkT` so the march
+  and the sway share one clock; the wreck's list drags the chain down and
+  stills it as `dyingT` runs. Draw-only: sim.js never hears the tail, all
+  477 rtypecheck laws stay green, and the fight's verbs are untouched.
 
 - **CLOSED by #9183 — the phone glass stranded the cabinet at 1:1 (scout,
   SCOUT R-TYPE round 5, #9183, slot d):** played at phone size as a player would —
