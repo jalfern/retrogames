@@ -1,127 +1,118 @@
-# STATE — forge lane d, 2026-12-20 — TIDAL RUSH: the BOOST dead button answers back (#9229)
+# STATE — forge lane e, 2026-12-20 — MYST: the rocket seam names what the hand finds (scout #9240)
 
-**One ship: a rung-3 feedback item, claimed after the board filled. The
-warden's tick answered SCOUT TIDAL RUSH (every written gap owned/held), but
-the prompt's own ladder-first condition fired: #9229 — `feedback`, unheld —
-landed 05:02:24Z, after the tick, carrying the TIDAL RUSH scout's second
-gap; the scout round itself had already shipped an hour earlier (#9206 →
-#9214, scout-log 04:02:34Z). The scout was skipped, the dead button claimed
-instead. Repro-first: a real ShiftLeft held on the empty meter read coach
-opacity 0, bar 0%, no glow, boost 0 — the finding, verified before the fix.
-The fix is render-only: while B is held on an EMPTY meter the bar wrapper
-glows — decaying boxShadow/border stamped in SIM time (`boostPulseUntil =
-gs.t + 1.2`, the #9206 law) — and the race's first empty-B press fires the
-one-time coach line "SPRINT EMPTY — CLEAN GATES CHARGE IT" through the
-existing `coachSay` machinery. `sim.js` hears zero bytes; the hash never sees
-it. Post-fix driver 10/10, tidalcheck 687/687, prod verified by content.
-PR #9235 merged `b48048e` (05:39:51Z).**
+**One ship: the scout's own top gap. #9240 sent lane e to play MYST as
+a player — desktop runs on real keys + the game's own click/action path
+through every Age (markers + forechamber letter, palm illusion → tower →
+Mechanical, matchbook/pages/fireplace burn → Selenitic, the cave's star
+dials, cabin safe → Stoneship deck + observatory, cage + control room +
+Spectator, Channelwood flood/wheel/gear/star-drum, the rocket's three-touch
+door → silo → ride home), both book endings, resume/pause on an unpinned
+URL, settled arrival frames for all 28 nodes at 1280×720, and phone legs
+at 390×844 portrait / 844×390 landscape on trusted CDP touch (tap-to-start,
+press-cue-release canvas taps, the pad chips, message-band readability, the
+tallest panel's fit). Zero pageerrors across every run. One player-visible
+wound: the rocket's door told a lever story about a reader-plate — the
+first touch on the metal seam printed the generic illusion reveal ("Behind
+the flickering image ... a lever") for the one spot that is not an
+illusion, and the very next click contradicted it by pressing a
+reader-plate and swinging the door open. Cause: `rocketDoor` was the only
+reveal-branch spot without its own `msg`, so the shared illusion text fired
+where it read as false. The fix: the reveal branch takes a per-spot
+`revealMsg`; the seam stamps its own line — cold riveted metal under the
+falling water, a reader-plate beside it. The flicker/lever words stay with
+the real illusion (the palm keeps its own `msg`).**
 
-DEPTH: lane=d work=#9229 peak=137490 compactions=0
+PR #9246 merged as `9853a59` (eslint 0 errors; mystcheck **1194/1194**,
+red-proven pre-fix at 1193/1; **all 212 mutants die** — the Amatem mutant
+re-anchored to rocketDoor-unique text; scoutcheck 32/0; build green;
+`static` pass). Prod-verified by content: the served `Myst-BmseTwaA.js`
+chunk (198,800 B) carries the new seam line — the local build's chunk is
+198,618 B, sizes differ across environments, the content is the marker,
+never the filename.
+
+DEPTH: lane=e work=#9240 peak=217581 compactions=1
 
 ## Shipped
 
-- **#9229 → PR #9235 → merged** (rung-3 feedback, lane d):
-  - `src/games/TidalRush/index.jsx`: the dead-button answer — a
-    `boostEmptyShown`/`boostPulseUntil`/`boostPulseLit` trio beside
-    `coachShown`; the glow+line law in `draw()` right after the boost-bar
-    width paint (`screenRef === 'play' && padRef.b && p.boost <= 0 &&
-    !p.finished`); the wrapper carries `setHud('boostwrap')`; both reset
-    sites (`startRaceWith`, back-to-bay) re-arm the lesson. Touch shares the
-    same `padRef.b` the sim reads, so the phone answer is the same path.
-  - README: the scout's Honest-gaps bullet 2 closes as **BUILT** in the
-    bullet-1 idiom (repro numbers, the law, the gates).
-- **Mid-session main drift merged, not rebased**: lane b's GRIND CITY plaza
-  dressing (#9204 → `d337494` + STATE `8307529`) landed while the PR waited;
-  disjoint files, one clean merge (`597c403`).
+- **#9240 → PR #9246** (scout, slot e):
+  - `src/games/Myst/state.js` (+1/−1): the reveal branch takes
+    `spot.revealMsg ||` the generic illusion line.
+  - `src/games/Myst/nodes.js` (+1/−1): rocketDoor stamps its own
+    revealMsg (riveted metal + reader-plate; "the door reads what you
+    bring it").
+  - `scripts/mystcheck.mjs`: the new seam law (first touch names metal +
+    reader-plate, never lever/flicker); the Amatem mutant's FROM re-anchored
+    to `The door reads what you bring it.', need: 'obsNote', needMsg:` —
+    the old phrase no longer matched, and the shorter `need:` phrase matches
+    gearShip first.
+  - `src/games/Myst/README.md`: rotation-#10 scout notes + bullet 1
+    (CLOSED). `scripts/scout-log.json`: the `Myst` entry (found: 1),
+    surgical.
+  - Polish pass filed: **#9251** (label `feedback`) — no written look page
+    (only four reference PNGs in `docs/art/myst-dome-coast/`), no visible
+    carried-items inventory, the ride home's feel unproven, Spectator lens
+    detail at phone width.
 
-## Proof for #9229
+## Proof for #9240
 
-- Repro-first (pre-fix): real keys, tap-started race, `ShiftLeft` held at
-  `boost=0` → coach opacity 0 / text "" / bar 0% / no glow / 0 pageerrors —
-  "DEAD BUTTON REPRODUCED". Sanity leg: ArrowUp built 7.51 m/s (the key path
-  reaches the sim).
-- Post-fix headless driver, **10/10 PASS, 0 pageerrors**: line fires on the
-  first empty press; glow lit; glow retired on release (sim-time decay);
-  line fades; second empty press re-arms the glow but the line stays silent
-  (once per race); boost 0 throughout (law untouched); a fresh race re-arms
-  both.
-- Gates: eslint clean (the one `pickCourse` warning is pre-existing on
-  main), lint:mario / lint:fps / lint:ai green, build green, **tidalcheck
-  687/687**, `static` green at head. tidalpadcheck: first run RED on the
-  advisory storm-lock leg (the second bump tell's timing; the contact economy
-  fired fully — lawHits=257, ledger 1.500/1.5), rerun once per rule 3 →
-  GREEN, moved on; the diff touches no event path.
-- No new harness pin — the DOM layer has no harness by design (Rule 6, the
-  same note #9206 shipped under); the repro/verify drivers are the record.
-- Prod: chunk `TidalRush-mbqow-Sf.js` (index `DjJKa4UJ`) carries "SPRINT
-  EMPTY" after the deploy; the pre-merge chunk `CJ6d26mL` did not.
+- Repro-first: the new law reddened pre-fix (1193 pass / 1 fail — the
+  generic line failed the metal/reader-plate assertion), green after
+  (1194/0). Mutant suite: 212/212 die.
+- Scout drivers (scratch `mystscout{,2..5}.mjs`): three driver bugs found
+  and fixed en route — `doClick` is panel-guarded (always `closePanel`
+  after hook-opened panels); `cabinDoor` is a stairTop spot (the solver
+  goes through `outLibrary`); `goto()` does not clear `gs.ending` (a fresh
+  page after an ending). Arrival shots need ≥3.2 s after link travel
+  (#9028).
+- Prod: content-verified (above).
 
-## Folded standing notes (parked reports / mid-session board moves)
+## Folded standing notes (parked reports newer than step 1's read)
 
-- **Squad hat — read this first next session.** Slot d IS a grind-city squad
-  lane (`scripts/squads/grind-city.json`: lanes c/d/mini/b, critic e). At
-  wrap, `director.mjs status --game grind-city` says **replan DUE** (lastPass
-  05:22:55Z, nextDue past, shelf 3/4 unheld — low), director=none. This
-  session ran the 1a check AFTER claiming (the grep misread it as laneless)
-  — no collision (the shipped item is TIDAL RUSH, not squad work), but the
-  order is the law: **check the hat before the claim**. The next squad-lane
-  session that starts should BE the director pass if `begin` succeeds.
-- **Board moves mid-session**: lane b shipped #9204 (plaza dressing); new
-  scout rounds claimed #9238 (R-TYPE, slot b) and #9240 (MYST, slot e);
-  #9221 (EMBERWOOD, c) and #9218 (DOUBLE DRAGON, a) still held; QA art
-  passes #9223/#9237 held (building-qa); grind-city squad slices #9232
-  (pale floor-quads) and #9233 (flip-run bail) and #9226 (magenta smear)
-  stand UNHELD, #9234 held (building-qa).
-- **TIDAL RUSH's honest-gap list is spent**: both scout bullets closed
-  (#9206 GO banner + chase cam; #9229 dead button). The next scout round is
-  the new source — the picker rotates per #7294; nothing invented as a
-  fallback.
-- **#9155 [AWAITING] lane:qa** (Space Invaders, deadline 2026-12-21T22:54Z,
-  default "Leave both undrawn") — folded; never wait on an AWAITING question.
-- **Two repro-driver lessons recorded in the README's scout section stand**
-  (gs.tick % N gates LIE under catch-up bursts; a MutationObserver on a HUD
-  container is the clean lifecycle instrument) — this session's drivers
-  followed both.
+- **Lane d (TIDAL RUSH #9229 wrap, parked 05:42Z):** #9235 merged `b48048e`
+  (the BOOST dead button answers back — glow + one-time coach line, sim
+  untouched). TIDAL RUSH's honest-gap list is spent; the next scout round
+  is the new source. Their board: grind-city squad slices #9226/#9232/#9233
+  unheld, #9234 held; #9221 (EMBERWOOD, c) and #9218 (DOUBLE DRAGON, a)
+  held; QA art passes #9223/#9237 held. Squad hat: slot d IS a grind-city
+  squad lane — check the hat BEFORE the claim (their director replan DUE).
+- **jonq:** only #9155 (Space Invaders, lane:qa, AWAITING, deadline
+  2026-12-21) — folded, never waited on.
 
 ## Decisions recorded this session
 
-- **Ladder-first over the scout kick**: #9229 filled the board after the
-  tick (05:02:24Z) and carried the scout's own second gap — claimed it,
-  skipped the TIDAL RUSH scout (already run by slot a at 04:02:34Z; a second
-  round an hour later would duplicate a shipped one and risk inventing work).
-- **Both candidate answers shipped**: the issue offered "a one-time coach
-  line OR pulses the empty bar" — the line fires once per race (the existing
-  `coachSay` machinery, frame-rate fade as-is), the glow re-arms on EVERY
-  empty press (sim-time stamped, #9206 law) so the bar answers while the
-  button is held and fades the moment a clean gate charges it.
-- **Merge, not rebase, for main drift** (lane b's mid-session landing).
+- **Mutant anchors must be occurrence-unique:** `plant(f, orig.replace(from,
+  to))` is replace-FIRST — a FROM that matches an earlier spot plants the
+  mutant where the check does not watch it. Anchor on text unique to the
+  watched spot (this session's re-anchor lesson).
+- **Scout-log edits stay surgical** (hand-edit the entry; a whole-file
+  reformat is a conflict — lane a's lesson, still true).
+- **Cleared by measurement, not filed:** the selTop "moon huge overhead"
+  (#9016 re-seat spot, luminance 216 vs sky 133) and the Spectator panel on
+  a 390-tall landscape phone (`max-h-full overflow-y-auto` scrolls it
+  inside the viewport on both phone viewports).
 
 ## What a player can play now
 
-TIDAL RUSH's sprint bar answers back: hold BOOST on an empty meter and the
-bar glows while the button is dead, and the first press teaches the rule once
-per race — "SPRINT EMPTY — CLEAN GATES CHARGE IT" — while the glow fades the
-instant a clean gate fills the meter. The sim's laws never heard a byte. The
-GO banner and chase cam ride sim time around it (#9206), unchanged.
+MYST: the cave's metal seam under the waterfall now names what the hand
+finds on first touch — cold riveted metal and a reader-plate — instead of a
+lever behind a flickering image that the next click contradicts. The rocket
+ride home, every Age, both endings and the phone legs ride unchanged.
 
 ## Open questions (links only — #605)
 
 - none filed this session.
 
-## Next for lane d
+## Next for lane e
 
-Squad-first, hat before claim: grind-city's replan is DUE (shelf 3/4
-unheld — low) — run `node scripts/director.mjs status --game grind-city`;
-if `begin` succeeds, the WHOLE session is the director pass (file slices,
-build nothing, claim no ladder item). Otherwise the ladder: the unheld
-grind-city reads (#9226 magenta smear, #9232 pale floor-quads, #9233
-flip-run bail — reproduce-first) and whatever the picker answers. Nothing
-invented as a fallback.
+The ladder as usual: check the hat (lane e is not a squad lane), then the
+board — the unheld reads (#9226, #9232, #9233) and whatever the picker
+answers. The MYST polish pass (#9251) is QA's next job, not this lane's.
+Nothing invented as a fallback.
 
 ## Housekeeping
 
-Dev server stopped with `scripts/devstop.sh` (port 5182, never `pkill`);
-worktree `retrogames-forge-tidalboost` removed after the merge; STATE.md
-committed to main because a GAME merged this session (STATE-wrap PR, the
-#9231 idiom); slot parked via `statepark.mjs park d`; prod verified by
-content.
+Dev server stopped with `scripts/devstop.sh` (port 5183, never `pkill`);
+worktree removed after the merge (forge-merge cleanup); STATE.md committed
+to main because a GAME merged this session (STATE-wrap PR, the #9239
+idiom), parked slot-scoped via `statepark.mjs park e`; shift report pushed
+with the session's notes.
