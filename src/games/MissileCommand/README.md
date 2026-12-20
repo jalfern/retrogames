@@ -270,6 +270,32 @@ npm run attractcheck              # attract screen rule 6
 ```
 
 ## Honest gaps
+- **OPEN** The phone fire path spends double and loses the aim. Measured on
+  trusted CDP touch: every FIRE tap fires TWO interceptors — the pad's Space
+  keydown at the stick-aimed crosshair, then the browser's compat mouse events
+  (a face-button tap synthesizes mousemove+mousedown ~5 ms after touchend)
+  fire a second shot at the crosshair the mousemove just teleported to the
+  button's mapped position — off-board (y≈1116 on a 600-tall board), invisible,
+  so every later shot flies void; tap-to-start wastes one shot through the
+  same leak. One phone segment burned 21 of 30 missiles for score 0, zero
+  kills. The stick itself is clean (no compat events leave its zone); the
+  leak lands on the shell's window-level mouse handlers.
+- **OPEN** The WAVE COMPLETE card says BONUS POINTS and shows no number — the
+  bonus lands in the corner ledger while the card promises a value it never
+  prints; the 'wave' event has no sound handler, so the card is silent too
+  (ART.md bar 4: a sound on every action). THE END is silent the same way
+  ('over' has no handler).
+- **OPEN** Losing a city or a silo sounds exactly like a routine intercept —
+  both are the generic 'boom'; the game's gravest negative event has no voice
+  of its own (ART.md bar 4, death).
+- **OPEN** A held Space machine-guns the magazine — 13 interceptors in a
+  0.55 s hold (OS-shaped auto-repeat keydowns); no edge latch, where the house
+  law (MissileBattle keepplay) fires exactly one per press.
+- **OPEN** Pressing a dead or empty battery is silent — fireFrom returns false
+  with no sound or tell; a dud is indistinguishable from a missed keypress.
+- **OPEN** No personal best anywhere — a score-attack run that remembers
+  nothing; 63 of 112 titles keep a localStorage best and the original cabinet
+  displayed one (in-repo sourcing is thin; noted honestly).
 - **BLOCKED** The two-player game (shipped, #3630 slice 2) does not expose the
   arcade's game-number table (games 18–34 selected waves-per-game, starting wave
   and smart-bomb on/off with the dial). The structure is sourced (manual §6,
