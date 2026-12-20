@@ -673,6 +673,14 @@ console.log('MYST — the rocket (#1010): the seam, the saddle, the ride home')
   let s = { ...freshState(), node: 'cave' }
   const rv = dispatch(s, { t: 'click', id: 'rocketDoor' })
   ok(!!rv.state.flags.rocketSeen && rv.events.includes('reveal'), 'the waterfall hides a metal seam (first touch reveals it)')
+  // #9240 scout round 10 — the reveal branch's generic line ("Behind the
+  // flickering image ... a lever") is the illusion idiom, and rocketDoor is
+  // the ONLY spot that reaches the branch without its own msg: the player's
+  // first touch on the seam read a lever that is not there, then the next
+  // click pressed a reader-plate. The spot's own revealMsg must name the
+  // metal and the plate; the flicker/lever words stay with real illusions.
+  ok(!/lever|flicker/i.test(rv.state.message) && /metal|reader-plate/i.test(rv.state.message),
+    "the seam's first touch names what the hand finds — metal and reader-plate — not a lever behind a flicker")
   s = dispatch(rv.state, { t: 'click', id: 'rocketDoor' }).state
   ok(!s.flags.rocketOpen && s.node === 'cave', 'a second touch without the observatory note still opens nothing')
   let w = { ...freshState(), node: 'cave', flags: { obsNote: true } }
@@ -2672,8 +2680,8 @@ console.log('MYST — mutants (each MUST die)')
       `  const rnd = mulberry32(seed >>> 0)`,
       `  const rnd = mulberry32(0)`],
     ['the Amatem note stops opening the seam', ND,
-      `reveal: 'rocketSeen', need: 'obsNote', needMsg:`,
-      `reveal: 'rocketSeen', needMsg:`],
+      `The door reads what you bring it.', need: 'obsNote', needMsg:`,
+      `The door reads what you bring it.', need: 'obsNoteX', needMsg:`],
     ['the ride never reaches the surface', ST,
       `s.ride = 'landed'; s.rideT = 0; s.ending = 'surface'`,
       `s.ride = 'landed'; s.rideT = 0`],

@@ -155,7 +155,7 @@ export function dispatch(st, a) {
       const spot = n.spots.find((x) => x.id === a.id)
       if (!spot) return { state: st, events: [] }
       if (spot.msg) { s.message = spot.msg; ev.push('look'); if (spot.reveal && !has(s, spot.reveal)) { s.flags[spot.reveal] = true; ev.push('reveal') } break }
-      if (spot.reveal && !has(s, spot.reveal)) { s.flags[spot.reveal] = true; s.message = 'Behind the flickering image your fingers find cold iron — a lever, set into the rock.'; ev.push('reveal'); break }
+      if (spot.reveal && !has(s, spot.reveal)) { s.flags[spot.reveal] = true; s.message = spot.revealMsg || 'Behind the flickering image your fingers find cold iron — a lever, set into the rock.'; ev.push('reveal'); break }
       if (spot.need && !has(s, spot.need)) { s.message = spot.needMsg || 'It will not move.'; ev.push('blocked'); break }
       if (spot.to) {
         s.node = spot.to; s.turn = 0; s.message = NODES[spot.to].caption
