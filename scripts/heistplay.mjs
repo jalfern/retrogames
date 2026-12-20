@@ -387,6 +387,62 @@ r.check('the pad wears a SPRINT button', sprint.found, 'no SPRINT button in the 
 r.check('a tapped sprint dashes: faster than a walk, wind drains', sprint.speedDash > 4 && sprint.windDash < sprint.windBefore - 0.15, JSON.stringify(sprint))
 r.check('tapping it again disarms: walk speed, wind coming back', sprint.speedWalk < sprint.speedDash - 1 && sprint.windAfter > sprint.windDash, JSON.stringify(sprint))
 
+console.log('\nTHE CAMERA ON THUMBS')
+// #9420 scout (slot a): `G` recentred and the wheel zoomed, both keyboard/mouse-only,
+// while the touch-only pad's own footer told phone players to press G — a key their
+// device does not have. The fix is a CAM button (the pad's twin of G: it pushes the
+// same 'cam' action the KEYMAP handler pushes, so the engine's own path recentres) and
+// a two-finger pinch on the look surface (the wheel's twin: same ratio, same 4.5-13 m
+// clamp). Both are pinned through the REAL DOM, the way the dash is: a bubbling
+// pointerdown on the button React answers, and synthetic two-pointer events on the
+// canvas the component listens to. The suite leaves the camera where it finds it
+// (setCam below re-seats it for the sections that follow).
+const camTouch = await api(async () => {
+    const t = window.__heistTest
+    // --- CAM button: swing the camera off the actor's back, tap, it snaps behind ---
+    const btn = [...document.querySelectorAll('button')].find(b => b.textContent.startsWith('CAM'))
+    if (!btn) return { found: false }
+    const yaw = t.probe().yaw
+    t.setCam(yaw + 2.2, 0.55, 7.2)
+    await window.__simSleep(0.15)
+    const before = t.probe()
+    btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))
+    await window.__simSleep(0.2)
+    const after = t.probe()
+    // --- pinch: two fingers on the look surface, spread = closer, together = further ---
+    const canvas = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0]
+    const r = canvas.getBoundingClientRect()
+    const cx = r.left + r.width / 2
+    const cy = r.top + r.height / 2
+    const pe = (type, id, x) => canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, clientX: x, clientY: cy }))
+    const dist0 = t.engine().st.camDist
+    pe('pointerdown', 91, cx - 40)
+    pe('pointerdown', 92, cx + 40)
+    await window.__simSleep(0.05)
+    pe('pointermove', 91, cx - 130)
+    pe('pointermove', 92, cx + 130)
+    await window.__simSleep(0.05)
+    const spread = t.engine().st.camDist
+    pe('pointermove', 91, cx - 30)
+    pe('pointermove', 92, cx + 30)
+    await window.__simSleep(0.05)
+    const together = t.engine().st.camDist
+    pe('pointerup', 91, cx - 30)
+    pe('pointerup', 92, cx + 30)
+    await window.__simSleep(0.1)
+    // leave the camera where the suite found it: this section measured, it did not move in
+    t.setCam(undefined, undefined, dist0)
+    await window.__simSleep(0.05)
+    return {
+        found: true, yawActor: yaw, yawBefore: before.camYaw, yawAfter: after.camYaw,
+        dist0, spread, together,
+    }
+})
+r.check('the pad wears a CAM button', camTouch.found, 'no CAM button in the pad DOM')
+r.check('tapping CAM recentres behind the raccoon', camTouch.found && Math.abs(camTouch.yawAfter - camTouch.yawActor) < 0.05 && Math.abs(camTouch.yawBefore - camTouch.yawActor) > 1, JSON.stringify(camTouch))
+r.check('pinch spread draws the camera closer', camTouch.found && camTouch.spread < camTouch.dist0 - 0.5, JSON.stringify(camTouch))
+r.check('pinch together pulls it back out', camTouch.found && camTouch.together > camTouch.spread + 0.5, JSON.stringify(camTouch))
+
 console.log('\nTHE HELP SCREEN TELLS THE TRUTH')
 // The pause card promised "B / E: fling a shiny" and "F: crouch". B did nothing, E
 // grabbed, and F lured. A player who believes an arcade help screen and finds the keys

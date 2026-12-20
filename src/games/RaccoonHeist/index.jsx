@@ -513,14 +513,49 @@ const RaccoonHeistGame = () => {
         // Camera: drag anywhere on the canvas. On a phone the left thumb owns the
         // stick and the right owns the camera, which is the only two-thumb mapping
         // that does not require looking at the screen to find the pad.
+        // Two fingers on the look surface pinch-zoom — the wheel's touch twin, riding
+        // the same 4.5–13 m clamp so a phone and a mouse agree on how close the camera
+        // may get (#9420 scout: the wheel was mouse-only, and a player who swung the
+        // camera into the bank facade had no way to pull it back). One finger stays the
+        // orbit drag it was; a second finger cancels the drag (two thumbs orbiting one
+        // stick is how a camera ends up inside a wall), and lifting back to one finger
+        // re-anchors the drag so the orbit never skips.
+        const pointers = new Map()
         let drag = null
+        let pinch = null
         const onDown = (e) => {
             if (e.target !== canvas) { start(); return }
-            drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
-            canvas.setPointerCapture?.(e.pointerId)
+            // A synthetic pointer id (the harness's pinch) has no active pointer to
+            // capture; setPointerCapture throws NotFoundError for those and the gesture
+            // must survive it.
+            try { canvas.setPointerCapture?.(e.pointerId) } catch { /* synthetic id */ }
             if (screenRef.current === 'attract' || screenRef.current === 'brief') start()
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+            if (pointers.size === 2) {
+                drag = null
+                const [a, b] = [...pointers.values()]
+                pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }
+            } else if (pointers.size === 1) {
+                drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
+            }
         }
         const onMove = (e) => {
+            const p = pointers.get(e.pointerId)
+            if (!p) return
+            p.x = e.clientX
+            p.y = e.clientY
+            if (pinch && pointers.size >= 2) {
+                const [a, b] = [...pointers.values()]
+                const d = Math.hypot(a.x - b.x, a.y - b.y)
+                // Spread = closer, together = further — the direction the wheel reads
+                // (deltaY < 0 zooms in). The 24 px floor keeps the ratio finite while
+                // the fingers are nearly touching.
+                if (engine && d > 24 && pinch.d > 24) {
+                    engine.st.camDist = Math.max(4.5, Math.min(13, engine.st.camDist * (pinch.d / d)))
+                }
+                pinch.d = d
+                return
+            }
             if (!drag || e.pointerId !== drag.id) return
             const dx = e.clientX - drag.x
             const dy = e.clientY - drag.y
@@ -529,6 +564,15 @@ const RaccoonHeistGame = () => {
             if (screenRef.current === 'play') engine?.nudgeCamera(dx * 0.006, dy * 0.005)
         }
         const onUp = (e) => {
+            pointers.delete(e.pointerId)
+            if (pinch) {
+                if (pointers.size < 2) {
+                    pinch = null
+                    const rest = [...pointers.entries()][0]
+                    drag = rest ? { id: rest[0], x: rest[1].x, y: rest[1].y } : null
+                }
+                return
+            }
             if (drag && e.pointerId === drag.id) drag = null
         }
         const onWheel = (e) => {
@@ -539,6 +583,9 @@ const RaccoonHeistGame = () => {
         canvas.addEventListener('pointerdown', onDown)
         window.addEventListener('pointermove', onMove)
         window.addEventListener('pointerup', onUp)
+        // pointercancel matters more now than it used to: the pointers Map would keep a
+        // stale entry, and a stale entry plus one new finger reads as a two-finger pinch.
+        window.addEventListener('pointercancel', onUp)
         canvas.addEventListener('wheel', onWheel, { passive: false })
 
         // --------------------------------------------------------- 6. dev hook
@@ -775,6 +822,7 @@ const RaccoonHeistGame = () => {
             window.removeEventListener('keyup', onKeyUp)
             window.removeEventListener('pointermove', onMove)
             window.removeEventListener('pointerup', onUp)
+            window.removeEventListener('pointercancel', onUp)
             canvas.removeEventListener('pointerdown', onDown)
             canvas.removeEventListener('wheel', onWheel)
             if (import.meta.env.DEV && window.__heistTest) delete window.__heistTest
@@ -1005,7 +1053,21 @@ function HeistPad({ inputRef, hint, shinies, onSwap }) {
             </div>
 
             <div className="absolute right-3 bottom-[11vh] flex flex-col items-end gap-2 touch-none">
-                <SprintButton inputRef={inputRef} />
+                <div className="flex gap-2">
+                    <SprintButton inputRef={inputRef} />
+                    {/* The pad's twin of G: the same 'cam' action the KEYMAP handler
+                        pushes, so one tap recentres behind the raccoon (#9420 scout —
+                        the footer used to tell phone players to press a key their
+                        device does not have). Quiet cyan ink: it is a camera utility,
+                        not the loud/fast amber. */}
+                    <button
+                        onPointerDown={tap('cam')}
+                        className="w-14 h-14 rounded-full border-2 border-cyan-200/25 bg-black/40 font-mono text-[9px] leading-tight tracking-widest text-cyan-100/80 active:scale-95"
+                        style={{ touchAction: 'none' }}
+                    >
+                        CAM<span className="block text-[7px] opacity-70">RECENTRE</span>
+                    </button>
+                </div>
                 <div className="flex gap-2">
                     <button
                         onPointerDown={tap('throw')}
@@ -1041,7 +1103,7 @@ function HeistPad({ inputRef, hint, shinies, onSwap }) {
             </div>
 
             <p className="absolute bottom-[2vh] right-3 font-mono text-[8px] tracking-[0.2em] text-cyan-200/35 pointer-events-none">
-                DRAG RIGHT SIDE = LOOK · G RECENTRE
+                DRAG RIGHT = LOOK · PINCH = ZOOM · CAM = RECENTRE
             </p>
             <CrouchButton inputRef={inputRef} />
             {/* crew chips in the HUD are the swap control — this pad does not duplicate them */}
@@ -1148,7 +1210,7 @@ function TitleCard() {
                 </p>
                 <p className="font-mono text-[9px] sm:text-[11px] tracking-[0.18em] text-cyan-200/45 mt-3">
                     WASD MOVE · SHIFT/R SPRINT · C CROUCH · E HOLD TO WORK · F LURE · Q SWITCH<br />
-                    DRAG TO LOOK · WHEEL ZOOM · ? FOR CONTROLS
+                    DRAG TO LOOK · WHEEL OR PINCH ZOOM · ? FOR CONTROLS
                 </p>
             </div>
         </div>
