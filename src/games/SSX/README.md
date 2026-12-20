@@ -805,12 +805,14 @@ session; the look page above joins with it (Rule 1, #7548):
   line legible; `ssxcheck` + `ssxplay` green. Pair-leg:
   `docs/shots/ssx/select-clip-before.png` → `select-clip-after.png`.
 
-- **Ruled out by measurement, not filed:** select's first "12 fps" read was
-  shared-box CPU contention — settled re-measures put no screen apart
-  (attract 32/15/25, select 22/29/24, run 28/19/17 at +2/+6/+10 s); the
-  phone leg's six console errors came from this scout's own mis-tap path (a
-  blind tap landing on the SHOWOFF chip, then a locked card) — the clean tap
-  path logs zero, and the refuse path logs zero with the refuse sfx banking.
+Ruled out by measurement, not filed (prose, not a bullet — a bullet here
+scores as an open gap and phantom-kicks the never-dry stage): select's first
+"12 fps" read was shared-box CPU contention — settled re-measures put no
+screen apart (attract 32/15/25, select 22/29/24, run 28/19/17 at
++2/+6/+10 s); the phone leg's six console errors came from this scout's own
+mis-tap path (a blind tap landing on the SHOWOFF chip, then a locked card) —
+the clean tap path logs zero, and the refuse path logs zero with the refuse
+sfx banking.
 
 ### Scout (forge slot a, 2026-12-19, #9156) — played: attract (live scene,
 the 1 RACE / 2 SHOWOFF / 3 FREERIDE chips, the WATCH button), the character
