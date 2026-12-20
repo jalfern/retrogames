@@ -118,33 +118,59 @@ function buildCity(city, h, exOrig) {
     const g = new THREE.Group()
     const { x, z } = hexToWorld(city.c, city.r)
     const col = new THREE.Color(CIVS[city.civ].hex)
+    // #9344: the city is the game's visual anchor, so it reads as a settlement:
+    // warm stone houses in a ring with civ-coloured pyramid roofs (owner at a
+    // glance), the plaza centre left empty so a worker parked inside stays
+    // visible, and a curtain wall from size 3 so growth shows on the board.
+    const roof = col.clone().lerp(new THREE.Color(0xffffff), 0.2)
     const n = Math.min(6, 1 + city.size)
     for (let i = 0; i < n; i++) {
-        const a = (i / 6) * Math.PI * 2, rr = i === 0 ? 0 : 0.42
-        const bh = 0.34 + (i === 0 ? 0.5 : hash2(i, city.id, 3) * 0.4)
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.34, bh, 0.34), new THREE.MeshStandardMaterial({ color: i === 0 ? col.clone().lerp(new THREE.Color(0xffffff), 0.35) : 0xb9b3a4, flatShading: true, roughness: 0.8 }))
+        const a = (i / n) * Math.PI * 2 + 0.55, rr = 0.44
+        const bh = 0.46 + hash2(i, city.id, 3) * 0.42
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.36, bh, 0.36), new THREE.MeshStandardMaterial({ color: 0xd8cfba, flatShading: true, roughness: 0.85 }))
         b.position.set(Math.cos(a) * rr, bh / 2 + h, Math.sin(a) * rr)
+        b.rotation.y = -a
         g.add(b)
+        const rf = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.26, 4), new THREE.MeshStandardMaterial({ color: roof, flatShading: true, roughness: 0.7 }))
+        rf.position.set(Math.cos(a) * rr, bh + 0.13 + h, Math.sin(a) * rr)
+        rf.rotation.y = -a + Math.PI / 4
+        g.add(rf)
     }
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 5), new THREE.MeshStandardMaterial({ color: 0x2a2a2a }))
-    pole.position.set(0.32, 0.6 + h, -0.32); g.add(pole)
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.32), new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, emissive: col, emissiveIntensity: 0.25 }))
-    flag.position.set(0.58, 1.02 + h, -0.32); g.add(flag)
-    if (city.capital) { const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshStandardMaterial({ color: 0xffe66b, emissive: 0xffcf4a, emissiveIntensity: 0.9 }))
-        star.position.set(0, 1.35 + h, 0); g.add(star) }
+    if (city.size >= 3) {
+        // curtain wall just outside the house ring (corners reach 0.695) and
+        // inside the hex's 0.866 in-radius, so it reads as a ring, not clutter
+        const wall = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.06, 6, 24), new THREE.MeshStandardMaterial({ color: 0xbfb69f, flatShading: true, roughness: 0.9 }))
+        wall.rotation.x = Math.PI / 2
+        wall.position.y = 0.1 + h
+        g.add(wall)
+    }
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.3, 5), new THREE.MeshStandardMaterial({ color: 0x2a2a2a }))
+    pole.position.set(0.45, 0.65 + h, -0.4); g.add(pole)
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.32), new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, emissive: col, emissiveIntensity: 0.3 }))
+    flag.position.set(0.7, 1.1 + h, -0.4); g.add(flag)
+    // raised above the house roofs and the neighbour-tile tree canopies, or the
+    // capital marker hides behind forest on half the board (#9344)
+    if (city.capital) { const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), new THREE.MeshStandardMaterial({ color: 0xffe66b, emissive: 0xffcf4a, emissiveIntensity: 1.1 }))
+        star.position.set(0, 1.78 + h, 0); g.add(star) }
+    // #9344: place the group on its own tile — it was never positioned before,
+    // so every city stacked at the world origin and the board showed none.
+    // Children bake in the terrain height `h`, so the group itself stays y = 0.
+    g.position.set(x, 0, z)
+    // set before the blocks below so their userData attachments survive
+    g.userData = { x, z, h, id: city.id }
     // #1783 item 3: the founder's first seat held by another hand wears a dimmed
     // ghost-star outline — the pill counts these falls; the board now shows them.
     // Wireframe + MeshBasic so it reads as an outline at any light, never a claim.
-    if (exOrig) { const ghost = new THREE.Mesh(new THREE.OctahedronGeometry(0.13), new THREE.MeshBasicMaterial({ color: 0xb0a891, transparent: true, opacity: 0.45, wireframe: true }))
-        ghost.position.set(0, 1.32 + h, 0); g.add(ghost); g.userData.ghostStar = ghost }
+    if (exOrig) { const ghost = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: 0xb0a891, transparent: true, opacity: 0.45, wireframe: true }))
+        ghost.position.set(0, 1.48 + h, 0); g.add(ghost); g.userData.ghostStar = ghost }
     if (city.cs) {
-        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.66, 8), new THREE.MeshStandardMaterial({ color: 0xe8e4d8, flatShading: true, roughness: 0.85 }))
-        tower.position.set(-0.42, 0.33 + h, 0.3); g.add(tower)
+        // lighthouse stands beyond the wall ring so it never shares a lot with a house
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.72, 8), new THREE.MeshStandardMaterial({ color: 0xe8e4d8, flatShading: true, roughness: 0.85 }))
+        tower.position.set(-0.6, 0.36 + h, 0.44); g.add(tower)
         const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshStandardMaterial({ color: 0xfff0c0, emissive: 0xffd870, emissiveIntensity: 1.4 }))
-        beacon.position.set(-0.42, 0.72 + h, 0.3); g.add(beacon)
+        beacon.position.set(-0.6, 0.8 + h, 0.44); g.add(beacon)
         g.userData.beacon = beacon
     }
-    g.userData = { x, z, h, id: city.id }
     return g
 }
 
