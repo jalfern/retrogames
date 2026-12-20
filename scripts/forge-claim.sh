@@ -19,6 +19,19 @@ n=${1:-}; slot=${2:-}; plan=${3:-}
 repo=jalfern/retrogames
 [ -n "$n" ] && [ -n "$slot" ] || { echo "usage: forge-claim.sh <issue> <slot a|b> \"<plan>\""; exit 2; }
 
+# #9312: a claim on a CLOSED issue is a corpse claim — 2026-12-20, slot a's
+# forge-claim on #9308 succeeded 10 s after lane d closed it, labeled the
+# corpse `building` and burned a session on done work. Read the issue state
+# before any fence or resume path: CLOSED refuses here — the gap-dedup
+# refusal's shape. FAIL-OPEN on a gh error (same posture as squadgate and
+# gapdedup — a lookup blip must not brick every claim; the liveness fence
+# still guards the race window).
+ISSUE_STATE=$(${GH:-gh} api "repos/$repo/issues/$n" --jq .state 2>/dev/null) || ISSUE_STATE=""
+if [ "$ISSUE_STATE" = "CLOSED" ]; then
+  echo "forge-claim: refusing #$n — already closed. Pick another item." >&2
+  exit 1
+fi
+
 # #7557: the claim-time squad fence. A lane inside a squad claims only that
 # squad's issues (the item-6 fallback excepted — the gate checks the shelf),
 # and a `squad:<game>` issue is claimed only by the squad's lanes. The gate
