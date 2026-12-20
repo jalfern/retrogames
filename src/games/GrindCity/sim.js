@@ -244,6 +244,11 @@ export function applyRig(s, rig) {
     // rigs stay byte-identical (no new key) and the latch's kept share reads
     // it back through biteKeepOf (junk-safe to the standard toll).
     if (Number.isFinite(rig?.biteKeep) && rig.biteKeep > 0) s.rig.biteKeep = rig.biteKeep
+    // #9234: THE KEEPER's sig rides through the same way — `chainKeep` only
+    // when the rig carries a finite positive one, so the seven other personas'
+    // rigs stay byte-identical (no new key) and the ground bail's refused share
+    // reads it back through chainKeepOf (junk-safe to the standard death).
+    if (Number.isFinite(rig?.chainKeep) && rig.chainKeep > 0) s.rig.chainKeep = rig.chainKeep
     s.saveLeft = s.rig.save
     s.saveCnt = 0
     s.saveBank = 0
@@ -461,6 +466,18 @@ export const manualKeepOf = (rig) => (Number.isFinite(rig?.manualKeep) && rig.ma
 // byte-exact, exactly as it always did. Refusal only, never a gift: the
 // refused loss shrinks the share toward 1 but never reaches it.
 export const biteKeepOf = (rig) => (Number.isFinite(rig?.biteKeep) && rig.biteKeep > 0 && rig.biteKeep < 1 ? rig.biteKeep : 1)
+
+// #9234 — THE KEEPER's junk-safe refusal factor, read at the ground bail's ONE
+// site: a finite factor in (0, 1) refuses that share of the chain's OWN death
+// (the sparks pay (1 − factor); the line's record — its names, its multiplier —
+// stands); everything else — the standard 1 (the chain dies whole, byte-exact,
+// exactly as it always did), a HIGHER sig (the refusal never overshoots), NaN,
+// strings, missing keys, null, undefined, 0, negative — reads 1. Refusal only,
+// never a gift: the refused death shrinks the toll toward 0 but the factor
+// never reaches it, the ground's cut reads the LIVING chain untouched (slice
+// 148's formula never moves), and the save path stays the helmet's law — a
+// persona never touches it, so the kit still eats the slam whole, chain and all.
+export const chainKeepOf = (rig) => (Number.isFinite(rig?.chainKeep) && rig.chainKeep > 0 && rig.chainKeep < 1 ? rig.chainKeep : 1)
 // #3941 TRIPLE LINE (Jon's #6841 DEPTH: "reasons to seek the next one") — the
 // line ESCALATES: the second steel pays RAIL_LINE as before; every steel after
 // it (a third, a fourth — the line keeps growing, ledge→link→ledge is a real
@@ -1266,11 +1283,35 @@ function bail(s, why) {
     s.balOut = 0                           // #3941 slice 218 — …and burns the hold with it: a washed line pays nothing, byte-exact
     s.grind = null; s.stall = null; s.manual = null; s.airTrick = null; s.air = false
     s.lastRail = -1; s.lastRailT = 0; s.railLineN = 0         // RAIL LINE — the line dies with the bail: a slam never links steel
-    s.chain = []; s.chainPts = 0; s.chainClean = 0
+    // #9234 — THE KEEPER: the slam refuses its own toll on the chain — the
+    // fourth sig's verb, and the roster's chain fate: the chain died at EVERY
+    // slam ("the rules are the rules", spoken twice — the kit's save and the
+    // ground's bill) and no rider refused it. THE KEEPER's one factor refuses a
+    // share of that death at the GROUND bail: the sparks pay the refused share's
+    // toll (chainPts × (1 − chainKeep), rounded), the line's RECORD — its
+    // names, its multiplier — stands, and the bank clock restarts as it always
+    // did (the slam interrupted the run; the rider gets the window back).
+    // Refusal only, never a gift: chainKeepOf reads 1 off every rig without the
+    // key (the seven other personas, every pinned line and every frozen stream
+    // die byte-identically), the factor is strictly in (0, 1) — the chain never
+    // survives whole — the ground's cut read the LIVING chain above (slice 148
+    // never moves), and the save path stays the helmet's law (a persona never
+    // touches it). The event + the pill are the verb's own tell; the sim adds
+    // no state for it.
+    s.chainClean = 0
+    const chainF = chainKeepOf(s.rig)
+    let chainHeld = false
+    if (chainF < 1 && s.chain.length > 0 && Math.round(s.chainPts * (1 - chainF)) > 0) {
+        s.chainPts = Math.round(s.chainPts * (1 - chainF))
+        chainHeld = true
+        ev(s, 'chain:hold')
+    } else {
+        s.chain = []; s.chainPts = 0
+    }
     s.spotArmed = false; s.spotOut = false       // the sentence dies with the line (#21)
     s.speed = 0; s.vy = 0
     s.camShake = 1
-    say(s, rk > 1 ? (cut > 0 ? `${why} ×${rk.toFixed(1)} — GROUND TAKES ${cut}` : `${why} ×${rk.toFixed(1)}`) : why)   // the pill wears the premium it just paid, and the bill when the ground collected one; plaza text stays bare
+    say(s, (rk > 1 ? (cut > 0 ? `${why} ×${rk.toFixed(1)} — GROUND TAKES ${cut}` : `${why} ×${rk.toFixed(1)}`) : why) + (chainHeld ? ` — CHAIN HOLDS ×${mult(s)}` : ''))   // the pill wears the premium it just paid, the bill when the ground collected one and (#9234) the chain the KEEPER's refusal left standing; plaza text stays bare
     if (cut > 0) { s.cutFlashT = 1.2; s.cutFlashPts = cut }   // the red mirror of the bank flash — money leaving (#3941 slice 148)
     ev(s, 'bail')
     ev(s, `fall:${s.fallRk}`)   // read = commit — the byte carries the premium the clock just paid (0..100); fall:0 is a plaza slam, priced nothing
