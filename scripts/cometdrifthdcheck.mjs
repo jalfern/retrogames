@@ -2344,7 +2344,7 @@ console.log('attract column v2 (#4026 — watch pill, chevron boxes, drawn name)
 
 // #478 item 9 heal mutant: disarm the self-heal — the device-loss gates MUST
 // go red under this run (the race must die with the backend, which it mustn't).
-const HL2LINE = "if (disposed || backendName !== 'webgl2') return"
+const HL2LINE = "if (disposed || (backendName !== 'webgl2' && backendName !== 'webgpu')) return"
 const HL2UTIL = 'if (true) return /* healmut */'
 let healmutat = false
 if (args.includes('--mutate-heal')) {
@@ -2359,6 +2359,31 @@ if (args.includes('--mutate-heal')) {
             console.log('  ..    heal mutation restored')
         }
     })
+}
+
+// #9257: the presented-frame net. The WebGPU backend has no readback law
+// (readPixels answers null/black by spec), so pixelHeartbeat's GL net is
+// structurally blind to it — a black-but-alive present healed nothing and
+// the player raced a void under the painted sky. The witness reads the
+// canvas's OWN captureStream (the presented frame, not a readback), censes
+// the lower band on the 120-tick cadence, and 3 consecutive ≥97% near-black
+// samples rebuild the classic refuge through the same heal gate. Fail-open:
+// no stream, no frames, or a lit census keeps today's net.
+console.log('presented-frame net (#9257 — a black-but-alive WebGPU present heals):')
+{
+    const s92 = readFileSync(SHARD, 'utf8')
+    ok(s92.includes("if (disposed || (backendName !== 'webgl2' && backendName !== 'webgpu')) return"), 'the heal gate admits the webgpu backend (the void class) — not only the GL-node backend')
+    ok(s92.includes('glCanvas.captureStream ? glCanvas.captureStream(5) : null'), 'the witness reads the canvas captureStream — the presented frame, not a spec-black readback')
+    ok(s92.includes("if (backendName !== 'webgpu' || g.tick - prLast < 120) return"), 'the census rides an elapsed-tick cadence and only the webgpu backend')
+    ok(s92.includes("if (backendName !== 'webgl2' || g.tick - hbLast < 120) return"), 'the GL net beats by elapsed tick — the %120 edge trigger phase-locks under catch-up jumps (measured: 0 beats in 22 s)')
+    ok(s92.includes('const PRESENT_BLACK_FRAC = 0.97') && s92.includes('const PRESENT_BLACK_RUNS = 3'), 'the black-run law: 3 consecutive ≥97% near-black samples (a lit dusk course reads ~2%)')
+    ok(/getImageData\(0, 20, 64, 16\)/.test(s92), 'the census reads the LOWER band — the void lives below the horizon, the sky keeps presenting')
+    ok(s92.includes('healIfNeeded(\'presented black frames\')'), 'the census heals through the one refuge path (buildLegacy), not a second renderer')
+    ok(s92.split('disarmPresentWitness()').length >= 3, 'the witness disarms on heal AND unmount (no leaked stream/video)')
+    ok(s92.includes('presentCensus: () => ({'), 'the census is a QA probe (the gate can watch the net arm, run and heal)')
+    ok(s92.includes('new Uint8Array(4 * 4 * 4)'), 'the net reads 4x4 RGBA at the CORRECT size — the 16-byte allocation made every read INVALID_OPERATION (measured: err 1282)')
+    ok(s92.includes('for (let i = 0; i < buf.length; i += 4) lum += buf[i] + buf[i + 1] + buf[i + 2]'), 'the black law sums RGB only — alpha-blind summing read opaque black as 16x255 and never healed (measured: lum 4080)')
+    ok(s92.includes("const cands = [glCanvas.getContext('webgl2'), glCanvas.getContext('webgl'), nodeGL]"), 'the canvas context is the first witness — it is the presented surface; the stashed node context answered a DIFFERENT buffer (measured: lit gray vs exact black)')
 }
 
 // ------------------------------------------- 2D bloom fallback for the refuge (#1016)

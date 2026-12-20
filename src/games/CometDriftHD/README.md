@@ -822,6 +822,40 @@ brain gate). See the GP README for the full seat design and mutant history.
   centre-raycast, NO luma filter — darkVis's sRGB≤120 filter misses 0x565c66,
   whose channels sum to 280).
 
+- **OPEN — the void beneath the sky: the black-frame heal net was blind at
+  four separate layers (scout round 7, slot c 2026-12-20, #7294 rotation,
+  #9257):** on a machine whose three WebGPU renderer falls onto its WebGL2
+  node backend without an adapter, the whole course presents as a black void
+  under the painted dusk sky (compositor captures: sky + skyline present,
+  everything below the horizon black, attract AND race; the classic
+  `?gl=webgl2` path paints the scene — the node backend's light rig fails:
+  `LightsNode.setupNodeLights: Light node not found for HemisphereLight /
+  AmbientLight / DirectionalLight`, console-measured). The refuge that exists
+  for exactly this could never fire, and the fix PR for #9257 measures four
+  stacked causes, each with its own instrument: (1) the beat gate
+  `g.tick % 120 === 0` is an edge trigger read AFTER the catch-up loop — a
+  stable frame rate jumps 6-12 ticks per frame and the post-catch-up tick
+  phase-locks onto values that never hit a multiple of 120 (measured: 0 beats
+  in 22 s on this box); (2) the net's 4x4 RGBA read allocated 16 bytes —
+  every read INVALID_OPERATION (measured: err 1282, buffer never written);
+  (3) the black law summed ALPHA — opaque black ((0,0,0,255) per pixel, what
+  a dead light rig presents) summed to 16x255 and never read as black
+  (measured: lum 4080); (4) the net read the STASHED node context first, and
+  that context answers a DIFFERENT buffer than the presented canvas (measured:
+  lit gray 4080 where the canvas context reads exact black). The fix beats by
+  elapsed tick, reads the canvas context (the presented surface) first at the
+  correct size with an error-checked read, sums RGB only, and adds a
+  captureStream census witness (lower band, ≥97% near-black ×3, elapsed-tick
+  cadence, fail-open) for the true-WebGPU backend class where readPixels is
+  spec-black — the heal gate now admits `webgpu` too. Gates: twelve source
+  pins (cometdrifthdcheck, 512/512 source-level) + the `presentCensus()`
+  probe. NOT YET PROVEN END-TO-END: on this box the read chain is now
+  measurably correct at every layer, but the heal did not reproduce inside
+  the session time-box — the device-loss heal path (same refuge, proven by
+  the #478 gate) is the fallback witness. The end-to-end black-frame heal
+  (void machine → census → `webgl2-legacy` → lit frame) is the open proof
+  step; do not close #9257 on the pins alone.
+
 ## Attract course selector (#794)
 
 The 2D twin's #534 lesson, ported: the title's ‹ › are real thumb-sized
