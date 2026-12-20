@@ -7059,9 +7059,20 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // lens must stand off (jd in [2.0, 2.5]), its point and the whole segment
     // clear, the column still standing behind it at 3.6. Prove-red:
     // MUT=streetfaceoff empties STREETFACE_KIT — the pillar's collider leaves
-    // with it, the lens returns to 3.6 and this row reddens.
+    // with it and this row reddens on the kit's absence (the law's input): the
+    // kit is read through a mutation-aware import so the plant bites the row's
+    // own predicate, the way the shade/riderhook rows re-import their mutated
+    // source.
     {
-        const jc9341 = STREETFACE_KIT.find((c) => c.kind === 'pillar' && c.x === -6.5 && c.z === -14.5)
+        const mutAmb9341 = MUT === 'streetfaceoff'
+            ? await import('data:text/javascript;base64,' + Buffer.from(
+                readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+                    .replace(/export const STREETFACE_KIT = \[[\s\S]*?\n\]/, 'export const STREETFACE_KIT = []')
+                    .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            ).toString('base64'))
+            : null
+        const kit9341 = mutAmb9341 ? mutAmb9341.STREETFACE_KIT : STREETFACE_KIT
+        const jc9341 = kit9341.find((c) => c.kind === 'pillar' && c.x === -6.5 && c.z === -14.5)
         const jy9341 = jc9341 ? parkHeight(jc9341.x, jc9341.z) : 0
         const jd9341 = judgeCamDist(-6.5, jy9341, -11.5, 0)
         const seg9341 = (() => {
