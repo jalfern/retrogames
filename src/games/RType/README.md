@@ -476,15 +476,21 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   the fine-pointer floor is untouched (desktop 960x672 byte-identical). Four
   #9183 browser laws in rtypecheck own the geometry.
 
-- **OPEN — the hidden road's gate is a stat-tweak of the straight gate; the
-  cabinet's alternate areas were whole areas (scout round 5, #9183, slot d;
-  named-not-owed in #8508):** a player who takes the disc walks legs 2–3 on
-  the road's own tables and ends at the road's gate — the same walker
-  grammar, thirty hits instead of twenty-six, a five-round fan instead of
-  three ricochets. Irem's fork forked into whole places: a second road (the
-  fork forks again) or a boss beyond the gate's variant is the missing
-  content; today the gamble buys atmosphere and stat deltas, not a different
-  fight. Recorded in #8508 as a later round; filed here so the board owns it.
+- **CLOSED by #9191 — the road's gate paces; it is no longer a stat-tweak
+  standing statue (scout round 5, #9183, slot d; named-not-owed in #8508):**
+  the hidden road's gate walks a beat over its bridgehead instead of planting
+  — it advances toward the pilots' lanes, retreats back onto the station, and
+  the retreat half of the beat carries a snap double-volley (two aimed rounds
+  at 2.1, no ricochet) on its own clock. The maw's fan and the straight gate's
+  plant-and-battery law (#2911) are untouched; rtypecheck's #9191 laws own the
+  beat, the snap and the fork.
+
+- **OPEN — the cabinet's alternate areas were whole areas (scout round 5,
+  #9183, slot d; named-not-owed in #8508):** Irem's fork forked into whole
+  places: a second road (the fork forks again) or a boss beyond the gate's
+  variant is the missing content. #9191 gave the road's gate its own verbs,
+  but the gamble still ends at the same walker's beat — the fork buys a
+  pacing place, not a different fight. Recorded in #8508 as a later round.
 
 - **CLOSED by #9087 — the charge has a price: the Vulcan stream keeps flowing
   while the hold drinks charge (scout, SCOUT R-TYPE round 3, #9012, slot b):**
