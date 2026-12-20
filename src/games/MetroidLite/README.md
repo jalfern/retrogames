@@ -66,12 +66,13 @@ that never started), re-seats on a new road, and releases.
 
 ## Honest gaps
 
-- The attract demo's last toast leaks into the fresh run: press start within
+- ~~The attract demo's last toast leaks into the fresh run: press start within
   ~1.5 s of a demo pickup/save/relic and the run opens on "POWER BEAM
   ACQUIRED" (or "THE RELIC IS YOURS") while the BEAM chip stays dim and X
-  fires nothing — the HUD asserts an event the run never had. `startPlay()`
-  resets gs, evLog, shake, flash and deathFx but not `toast`/`toastMsg` (the
-  contract `reset()` does reset them).
+  fires nothing — the HUD asserts an event the run never had.~~
+  #9461: `startPlay()` now clears `toast`/`toastMsg` the way `reset()` does;
+  metroidplay gates the leak with real keys — start inside a live demo toast
+  opens a silent run, and the run's own beacon toast still speaks.
 - On phone portrait the WATCH pill sits on the score readout: the HUD row
   (pips + three chips + score) and the pill share `top: 4.75rem`, and at
   390 px the row runs under the pill — the score prints "000" and stops.
