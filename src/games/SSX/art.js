@@ -707,8 +707,17 @@ export function sparkleMask(c, s, x, layer = 0) {
     const rockKill = 1 - smooth01((rockT - 0.08) / 0.3)
     const iceKill = 1 - Math.min(1, iceT * 2.5)
     const cell = hash(Math.floor(s / 1.7) * 17.3 + Math.floor(x * 2.3) * 5.7 + 9.2 + layer * 13.7)
-    const patch = smooth01((cell - 0.55) / 0.3)
-    const theme = c.theme === 'night' ? 0.5 : c.theme === 'dusk' ? 0.8 : 1
+    // #9337: the binary patch gate minifies at chase distance into rows of
+    // white ticks across the piste — worst at dusk, where additive white on
+    // bright pink snow reads as glyph noise against the look page's "the
+    // slope is the brightest thing on screen". A wider ramp blends
+    // neighbouring cells into soft glitter patches instead of hard dashes;
+    // the lower dusk coeff sinks what is left under the snow's own light.
+    // Day and night keep their gates untouched (#6911 glitter floor,
+    // #8928 distance mask).
+    const dusk = c.theme === 'dusk'
+    const patch = smooth01((cell - (dusk ? 0.4 : 0.55)) / (dusk ? 0.55 : 0.3))
+    const theme = c.theme === 'night' ? 0.5 : dusk ? 0.55 : 1
     const damp = layer ? 0.7 : 1
     // #6911: the glitter gate — flat sunlit snow keeps a real glitter floor
     // (the old 0.35 gate left open faces matte; SSX's snow sparkles in the sun)

@@ -720,6 +720,16 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
 
     if (!visible || hidden) return null
 
+    // #9337 — the TOUCH handlers below never call preventDefault. React
+    // registers touchstart/touchmove as PASSIVE at the root (the #8854 law,
+    // measured on the BOMB chip up top): a preventDefault there is a dead
+    // call that only earns a console echo — "Unable to preventDefault inside
+    // passive event listener invocation" — once per touch on every phone
+    // leg. Gesture suppression is touch-action:none on every surface (each
+    // zone's className carries it); compat-mouse dedupe is the #8854 stamp.
+    // The mousedown and touchend handlers DO call preventDefault — those
+    // listeners are not passive, and the calls there work.
+
     // --- D-pad: single touch zone, 8-way ---
     const dDirs = (x, y) => {
         const r = dPadRef.current.getBoundingClientRect()
@@ -730,11 +740,9 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const dEnd = (id) => { if (id === dPtr.current) { dPtr.current = null; setDirCodes([]) } }
 
     const dTS = (e) => {
-        e.preventDefault()
         for (const t of e.changedTouches) if (dPtr.current === null) dStart(t.clientX, t.clientY, t.identifier)
     }
     const dTM = (e) => {
-        e.preventDefault()
         for (const t of e.changedTouches) dMove(t.clientX, t.clientY, t.identifier)
     }
     const dTE = (e) => {
@@ -783,11 +791,9 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         clearStick()
     }
     const sTS = (e) => {
-        e.preventDefault()
         for (const t of e.changedTouches) if (stickPtr.current === null) sStart(t.clientX, t.clientY, t.identifier)
     }
     const sTM = (e) => {
-        e.preventDefault()
         for (const t of e.changedTouches) sMove(t.clientX, t.clientY, t.identifier)
     }
     const sTE = (e) => {
@@ -824,8 +830,8 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         if (fsKnobRef.current) fsKnobRef.current.style.transform = 'translate(-50%, -50%)'
         fsReGhost() // #7239 — the stick fades back once the thumb leaves
     }
-    const fsTS = (e) => { e.preventDefault(); for (const t of e.changedTouches) if (fsPtr.current === null) fsStart(t.clientX, t.clientY, t.identifier) }
-    const fsTM = (e) => { e.preventDefault(); for (const t of e.changedTouches) fsMove(t.clientX, t.clientY, t.identifier) }
+    const fsTS = (e) => { for (const t of e.changedTouches) if (fsPtr.current === null) fsStart(t.clientX, t.clientY, t.identifier) }
+    const fsTM = (e) => { for (const t of e.changedTouches) fsMove(t.clientX, t.clientY, t.identifier) }
     const fsTE = (e) => { for (const t of e.changedTouches) fsEnd(t.identifier) }
     const fsMD = (e) => { e.preventDefault(); if (fsPtr.current === null) fsStart(e.clientX, e.clientY, 'm') }
     const fsMM = (e) => { fsMove(e.clientX, e.clientY, 'm') }
@@ -867,8 +873,8 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         if (ways === 4) setDirCodes(dgLast.current)
         else setDirCodes([])
     }
-    const dgTS = (e) => { e.preventDefault(); for (const t of e.changedTouches) if (dgPtr.current === null) dgStart(t.clientX, t.clientY, t.identifier) }
-    const dgTM = (e) => { e.preventDefault(); for (const t of e.changedTouches) dgMove(t.clientX, t.clientY, t.identifier) }
+    const dgTS = (e) => { for (const t of e.changedTouches) if (dgPtr.current === null) dgStart(t.clientX, t.clientY, t.identifier) }
+    const dgTM = (e) => { for (const t of e.changedTouches) dgMove(t.clientX, t.clientY, t.identifier) }
     const dgTE = (e) => { for (const t of e.changedTouches) dgEnd(t.identifier) }
     const dgMD = (e) => { e.preventDefault(); if (dgPtr.current === null) dgStart(e.clientX, e.clientY, 'm') }
     const dgMM = (e) => { dgMove(e.clientX, e.clientY, 'm') }
@@ -925,11 +931,9 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const aEnd = (id) => { if (id === aPtr.current) { aPtr.current = null; setActCode(null) } }
 
     const aTS = (e) => {
-        e.preventDefault()
         for (const t of e.changedTouches) if (aPtr.current === null) aStart(t.clientX, t.clientY, t.identifier)
     }
     const aTM = (e) => {
-        e.preventDefault()
         for (const t of e.changedTouches) aMove(t.clientX, t.clientY, t.identifier)
     }
     const aTE = (e) => {
@@ -959,7 +963,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         if (thirdAction) fire(thirdAction.code, 'keyup')
         syncHeld()
     }
-    const cTS = (e) => { e.preventDefault(); for (const t of e.changedTouches) if (cPtr.current === null) cDown(t.identifier) }
+    const cTS = (e) => { for (const t of e.changedTouches) if (cPtr.current === null) cDown(t.identifier) }
     const cTE = (e) => { cAt.current = e.timeStamp; for (const t of e.changedTouches) if (t.identifier === cPtr.current) cUp() } // #8854 echo stamp
     const cMD = (e) => { e.preventDefault(); if (e.timeStamp - cAt.current < 1000) return; cDown('m') }
     const cMU = () => { cUp() }
@@ -980,7 +984,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         if (fourthAction) fire(fourthAction.code, 'keyup')
         syncHeld()
     }
-    const fTS = (e) => { e.preventDefault(); for (const t of e.changedTouches) if (fPtr.current === null) fDown(t.identifier) }
+    const fTS = (e) => { for (const t of e.changedTouches) if (fPtr.current === null) fDown(t.identifier) }
     const fTE = (e) => { fAt.current = e.timeStamp; for (const t of e.changedTouches) if (t.identifier === fPtr.current) fUp() } // #8854 echo stamp
     const fMD = (e) => { e.preventDefault(); if (e.timeStamp - fAt.current < 1000) return; fDown('m') }
     const fMU = () => { fUp() }
@@ -1002,7 +1006,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         if (fifthAction) fire(fifthAction.code, 'keyup')
         syncHeld()
     }
-    const eTS = (e) => { e.preventDefault(); for (const t of e.changedTouches) if (ePtr.current === null) eDown(t.identifier) }
+    const eTS = (e) => { for (const t of e.changedTouches) if (ePtr.current === null) eDown(t.identifier) }
     const eTE = (e) => { eAt.current = e.timeStamp; for (const t of e.changedTouches) if (t.identifier === ePtr.current) eUp() } // #8854 echo stamp
     const eMD = (e) => { e.preventDefault(); if (e.timeStamp - eAt.current < 1000) return; eDown('m') }
     const eMU = () => { eUp() }
@@ -1026,7 +1030,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         setExHeld((s) => { const n = new Set(s); n.delete(code); return n })
     }
     const exBind = (code) => ({
-        onTouchStart: (e) => { e.preventDefault(); for (const t of e.changedTouches) if (exPtrs.current[code] == null) exDown(code, t.identifier) },
+        onTouchStart: (e) => { for (const t of e.changedTouches) if (exPtrs.current[code] == null) exDown(code, t.identifier) },
         onTouchEnd: (e) => { for (const t of e.changedTouches) if (t.identifier === exPtrs.current[code]) exUp(code) },
         onTouchCancel: (e) => { for (const t of e.changedTouches) if (t.identifier === exPtrs.current[code]) exUp(code) },
         onMouseDown: (e) => { e.preventDefault(); exDown(code, 'm') },
@@ -1060,8 +1064,8 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         setDirCodes([])
         if (fzKnobRef.current) fzKnobRef.current.style.transform = 'translate(-50%, -50%)'
     }
-    const fzTS = (e) => { e.preventDefault(); for (const t of e.changedTouches) if (fzPtr.current === null) { fzPtr.current = t.identifier; fzUpdate(t.clientX, t.clientY) } }
-    const fzTM = (e) => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === fzPtr.current) fzUpdate(t.clientX, t.clientY) }
+    const fzTS = (e) => { for (const t of e.changedTouches) if (fzPtr.current === null) { fzPtr.current = t.identifier; fzUpdate(t.clientX, t.clientY) } }
+    const fzTM = (e) => { for (const t of e.changedTouches) if (t.identifier === fzPtr.current) fzUpdate(t.clientX, t.clientY) }
     const fzTE = (e) => { for (const t of e.changedTouches) if (t.identifier === fzPtr.current) fzEnd() }
     const fzMD = (e) => { e.preventDefault(); if (fzPtr.current === null) { fzPtr.current = 'm'; fzUpdate(e.clientX, e.clientY) } }
     const fzMM = (e) => { if (fzPtr.current === 'm') fzUpdate(e.clientX, e.clientY) }
@@ -1092,7 +1096,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             onMouseDown: (e) => { e.preventDefault(); setP2Code(c, true) },
             onMouseUp: (e) => { e.preventDefault(); setP2Code(c, false) },
             onMouseLeave: () => setP2Code(c, false),
-            onTouchStart: (e) => { e.preventDefault(); setP2Code(c, true) },
+            onTouchStart: () => { setP2Code(c, true) },
             onTouchEnd: (e) => { e.preventDefault(); setP2Code(c, false) },
         }
     }
@@ -1102,7 +1106,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         onMouseDown: (e) => { e.preventDefault(); setDiagKey(key, true) },
         onMouseUp: (e) => { e.preventDefault(); setDiagKey(key, false) },
         onMouseLeave: () => setDiagKey(key, false),
-        onTouchStart: (e) => { e.preventDefault(); setDiagKey(key, true) },
+        onTouchStart: () => { setDiagKey(key, true) },
         onTouchEnd: (e) => { e.preventDefault(); setDiagKey(key, false) },
     })
 
