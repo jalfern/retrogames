@@ -430,9 +430,17 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // way #9156 moved it: nothing phantom (the closed bullet declines), and
     // the open bullet is the picker's fuel — measured evidence plus probe
     // guidance for the lane it gets kicked to.
+    // #9288 (forge slot a, 2026-12-20): the gun drop-in bullet CLOSED as a
+    // named-unit closure same session it was fixed — instrumented the window
+    // (the warmup BAIL! was a frame-counted callout leak across the
+    // warmup→race hand-off; the "wall pin" was zero-steer drift on curve≈0
+    // segments, walls being crash valves), fixed both in index.jsx, pinned
+    // by ssxcheck ×5 proven red. The pin moves 1 -> 0 the same way #9260
+    // moved it: nothing phantom (the closed bullet declines), and a clean
+    // gaps list stops the picker kicking resolved evidence.
     const gaps = parseGaps(read('src/games/SSX/README.md'))
-    ok(gaps.length === 1,
-        '#8546/#8815/#9002/#9024/#9022/#9023/#9156/#9170/#9260: parseGaps(SSX) === 1 — the #9260 showoff bullet shipped as a named-unit closure; the one open bullet is the measured gun drop-in, the picker\'s fuel; nothing phantom, nothing stale')
+    ok(gaps.length === 0,
+        '#8546/#8815/#9002/#9024/#9022/#9023/#9156/#9170/#9260/#9288: parseGaps(SSX) === 0 — every bullet shipped as a named-unit closure; nothing phantom, nothing stale, nothing left to kick')
 }
 {
     const md = read('src/games/Adventure/README.md')

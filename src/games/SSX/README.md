@@ -811,15 +811,25 @@ select-only, and the `nearRiders` play probe settles which in one run.
   clears the house at x6.43 (51,447 pts), the pipe venue at x5.82, the slack
   economy at x4.95; the passive line banks 0 on both venues; freeride's
   passive 9,789 is unchanged.
-- **OPEN: the gun drop-in misbehaves before the first turn.** In one of
+- ~~**OPEN: the gun drop-in misbehaves before the first turn.** In one of
   three zero-input measure runs the rider BAIL!ed at the gun (shot:
   measure-race-m0); a dedicated gun probe ran clean — and instead exposed a
   second anomaly: after the drop-in launch the rider pinned at x = -0.50
   (the left wall edge) at v = 29.3 for ~1.6 s (ticks ~154–249) before
-  snapping back to centre. Probed twice (rule 8): the auto-launch path needs
-  v > 12, so nothing launches at the gun itself; the mechanism is unresolved
-  and these stay evidence-only. Next scout: instrument the pin window — log
-  s/x/v/steer per tick through ticks ~150–260 before theorising again.
+  snapping back to centre.~~ #9288: CLOSED by named unit — instrumented the
+  window before theorising (s/x/v/steer/seg.curve per tick, seeds 0–3, plus
+  a frame-level pop trace). The BAIL! was the warmup's rock-crash callout
+  (deterministic warmEnd crash, tick ~2252) riding across the warmup→race
+  hand-off: `popT` counted render FRAMES, so a slow frame pace stretched the
+  90-tick hold across the count into the run — the "1-in-3" was frame
+  pacing, not the sim. Fixed: startPlay clears the strip, and the hold ticks
+  inside doSim (sim ticks at any frame pacing). The "left wall pin" was
+  never a pin: x = −0.50 is mid-course, WALL_X is ±1.75, the wall is a
+  release valve (clamp, then crash — never sticky), and every freeze window
+  sits on curve≈0 segments where zero-steer x-freeze is the correct lateral
+  law — bounded, self-recovering, and zero input never reaches the wall.
+  Gates: ssxcheck ×5 (source pins + zero-crash launch + wall-never-occupied),
+  proven red by breaking both load-bearing lines.
 
 ### Scout (forge slot c, 2026-12-19, #9211) — played: attract (live scene, the
 mode chips, the WATCH button), select (eight seats, the locked EARN lines, the
