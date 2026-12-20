@@ -2611,6 +2611,71 @@ if (!SKIP_BROWSER) {
             `the release fades the ring out (visible=${gone.visible}, locked=${gone.locked})`)
         await withBudget(pd.close(), 10000, 'draw-cue page close')
     })
+
+    await phoneLeg('#9357 say bubble clears the pad band + type chip', async (br) => {
+        // Scout round 8 gate: on phones the world's say bubble sat UNDER the pad
+        // band and its fixed type chip — the BOMB refusal rendered half-hidden
+        // behind "PAD · STICK ▸" at 390x844 and mid-line at 844x390. #8920
+        // publishes --vcpad-h (band + bottom-half chip); the bubble lifts by it.
+        // The whole phone leg is TOUCH-ONLY on purpose: a trusted keydown hides
+        // the pad (step-5 feel law) — openGame's ArrowRight start already did —
+        // so a keyboard press mid-leg would drop the pad and the property
+        // before the measure. Tapping the pad's own BOMB button is also what a
+        // player does, and its touchstart keeps the pad up.
+        const measure = (pg) => pg.evaluate(() => {
+            const b = document.querySelector('[data-msg-bubble]')
+            const pill = document.querySelector('[data-vc="typecycle"]')
+            const pr = pill ? pill.getBoundingClientRect() : null
+            return {
+                bubble: b ? Math.round(b.getBoundingClientRect().bottom) : null,
+                pillTop: pr ? Math.round(pr.top) : null,
+                pillLower: pr ? pr.top > window.innerHeight * 0.5 : false,
+                vcpad: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vcpad-h')) || 0,
+                innerH: window.innerHeight,
+            }
+        })
+        for (const vp of [{ width: 390, height: 844, tag: 'portrait' }, { width: 844, height: 390, tag: 'landscape' }]) {
+            const pg = await openGame(br, { url: URL, viewport: { width: vp.width, height: vp.height }, start: true, hook: '__emberwoodTest', touch: true, dsf: 1 })
+            // a bare tap re-shows the pad (touchstart -> show); it lands mid-canvas,
+            // clear of the side chip homes and the bar
+            await pg.touchscreen.tap(Math.round(vp.width * 0.5), Math.round(vp.height * 0.35))
+            await pg.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--vcpad-h') !== '', null, { timeout: 15000 })
+            const bomb = await pg.evaluate(() => {
+                const el = document.querySelector('[data-vc="b"]')
+                if (!el) return null
+                const r = el.getBoundingClientRect()
+                return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }
+            })
+            cok(bomb !== null, `#9357 ${vp.tag}: the pad's BOMB button exists to tap`)
+            if (bomb) {
+                // CDP touch events, not page.touchscreen.tap: the action buttons
+                // bind through exBind + touch-none, and a synthesized Playwright
+                // tap never reaches them (#9357 probe: 10 polls of nothing, CDP
+                // tap fires the refusal on the first try — ddragoncheck's idiom)
+                const cdp = await pg.context().newCDPSession(pg)
+                await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: bomb.x, y: bomb.y, id: 9 }] })
+                await pg.waitForTimeout(90)
+                await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+                await pg.waitForFunction(() => !!document.querySelector('[data-msg-bubble]'), null, { timeout: 15000 })
+            }
+            await pg.waitForTimeout(250)
+            const m = await measure(pg)
+            const bandTop = m ? m.innerH - m.vcpad : 0
+            cok(m && m.bubble !== null && m.vcpad > 0 && m.bubble <= bandTop + 1
+                && (!m.pillLower || m.bubble <= m.pillTop + 1),
+                `#9357 ${vp.tag} ${vp.width}x${vp.height}: the say bubble clears the pad band and any bottom-half type chip (bubble bottom=${m ? m.bubble : 'n/a'} vs band top=${bandTop}, chip top=${m ? m.pillTop : 'n/a'}${m && m.pillLower ? ' (bottom half)' : ''})`)
+            await withBudget(pg.close(), 10000, `${vp.tag} bubble page close`)
+        }
+        // desktop: no pad drawn -> --vcpad-h unset -> the 6rem anchor holds
+        const pd = await openGame(br, { url: URL, viewport: { width: 900, height: 760 }, start: true, hook: '__emberwoodTest' })
+        await pd.waitForTimeout(400)
+        await pd.keyboard.press('KeyX')
+        await pd.waitForTimeout(400)
+        const md = await measure(pd)
+        cok(md && md.vcpad === 0 && Math.abs(md.innerH - md.bubble - 96) <= 2,
+            `#9357 desktop: no pad drawn, the bubble keeps its 6rem anchor (bottom gap=${md ? md.innerH - md.bubble : 'n/a'}px)`)
+        await withBudget(pd.close(), 10000, 'desktop bubble page close')
+    })
 } else {
     console.log('(Chrome leg skipped: EMBERWOOD_NO_BROWSER=1)')
 }

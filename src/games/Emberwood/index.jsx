@@ -588,19 +588,28 @@ export default function Emberwood() {
                 (inline style beats class), which piled the toast onto the pill row.
                 The top now rides in the style prop, where it wins. 13.75rem = 220px:
                 18.6px under the pill row, 5.6px under the room column's wrap-worst
-                (watchpillcheck re-derives both). The message box at bottom-24 is not
-                modeled — house precedent, and at 375px-tall se-landscape the band
-                between HUD and message box is empty for any toast that clears the HUD. */}
+                (watchpillcheck re-derives both). The message box below was once the
+                un-modeled exception ("house precedent") — #9357 scout round 8
+                measured it under the phone pad band and its type chip, so it now
+                lifts by --vcpad-h like every other bottom chrome. */}
             {inGame && watching && (
                 <WatchToast style={{ top: 'calc(13.75rem + var(--sat, 0px))', textShadow: 'none' }} />
             )}
             {inGame && hud.msg && !hud.shop && (
-                <div className="absolute bottom-24 left-1/2 -translate-x-1/2 bg-black/80 border border-amber-500 text-amber-100 font-mono text-sm px-4 py-2 rounded pointer-events-none text-center max-w-[80%]">
+                // #9357 scout round 8: the bubble LIFTS above the pad band — on a
+                // phone it sat under the band and its fixed type chip ("PAD ·
+                // STICK ▸"), so "NO BOMBS IN THE SATCHEL" rendered half-hidden
+                // behind the pill at 390x844 and mid-line at 844x390. #8920
+                // publishes --vcpad-h (band + chip); unset on desktop = 0px, so
+                // the 6rem anchor is byte-identical where no pad is drawn.
+                <div data-msg-bubble className="absolute left-1/2 -translate-x-1/2 bg-black/80 border border-amber-500 text-amber-100 font-mono text-sm px-4 py-2 rounded pointer-events-none text-center max-w-[80%]"
+                    style={{ bottom: 'calc(6rem + var(--vcpad-h, 0px))' }}>
                     {hud.msg}
                 </div>
             )}
             {inGame && hud.nearShop && !hud.shop && !hud.death && (
-                <div className="absolute bottom-40 left-1/2 -translate-x-1/2 bg-black/70 border border-amber-600 text-amber-200 font-mono text-xs px-3 py-1 rounded pointer-events-none animate-pulse">
+                <div data-trade-prompt className="absolute left-1/2 -translate-x-1/2 bg-black/70 border border-amber-600 text-amber-200 font-mono text-xs px-3 py-1 rounded pointer-events-none animate-pulse"
+                    style={{ bottom: 'calc(10rem + var(--vcpad-h, 0px))' }}>
                     {hud.nearColporter ? 'A — TRADE WITH THE COLPORTER' : 'A — TRADE AT THE EMBER SHOP'}
                 </div>
             )}
