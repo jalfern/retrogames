@@ -142,7 +142,7 @@ r.check('the played band mist draws at the ground weight (no pale chip the pool 
 const artSrc = readFileSync(resolve(HERE, '../src/games/GrindCity/art.js'), 'utf8')
 const cabSrc = readFileSync(resolve(HERE, '../src/games/GrindCity/index.jsx'), 'utf8')
 r.check('the carve-spray writer names CONCRETE_MIST (no silent caller into the spray pool)', /emit\(fx\.spray,[\s\S]{0,200}?CONCRETE_MIST\)/.test(cabSrc))
-r.check('the pools build off named hues (the carving-white base literal is gone from every mk call)', !/(sparks|spray|burst|dust): mk\(N\(\d+\), 0xe8ecf0/.test(artSrc) && /spray: mk\(N\(160\), CONCRETE_MIST, 0\.16\)/.test(artSrc))
+r.check('the pools build off named hues (the carving-white base literal is gone from every mk call)', !/(sparks|spray|burst|dust): mk\(N\(\d+\), 0xe8ecf0/.test(artSrc) && /spray: mk\(N\(160\), CONCRETE_MIST, 0\.16,/.test(artSrc))
 r.check('art.js exports the named mist hue', /export const CONCRETE_MIST = 0xbfb8ac/.test(artSrc))
 r.check('the ground mist pools draw at GROUND_WEIGHT; steel heat and gem ceremony keep 0.9', /export const GROUND_WEIGHT = 0\.45/.test(artSrc) && /spray: mk\(N\(160\), CONCRETE_MIST, 0\.16, GROUND_WEIGHT\)/.test(artSrc) && /dust: mk\(N\(140\), CONCRETE_MIST, 0\.18, GROUND_WEIGHT\)/.test(artSrc) && /sparks: mk\(N\(220\), STEEL_SPARK\.rail, 0\.14\)/.test(artSrc))
 r.check('the particle material still runs white-on-vertex-colors (grindcheck\'s slice-143 pin)', /PointsMaterial\(\{ color: 0xffffff,[^}]*vertexColors: true/.test(artSrc))
