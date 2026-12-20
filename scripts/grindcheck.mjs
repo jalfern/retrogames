@@ -29764,6 +29764,99 @@ const WORDS62 = {
         `bad=${bad9140.length} dressed=${dressed9140}/${AMBC9140.TERMINAL_LINE_KIT.length} rows=${rows9140} boards=${boards9140}`)
 }
 
+// #9169 — THE APRON LAW: the fit-out's band ended at the transit lane and the
+// hall's open side stayed the thinnest band in the terminal. Pass 175's read
+// at the post-fit-out frames (`f2fa0e0`), re-named at the repro camera (tick
+// 520, rider (244,10) on the mouth exit): ONE anchor beside the exit line,
+// ONE at the band's north edge, the bench at (243,10) 0.42 m from the traced
+// line — no green, no people, no light line over a band the rider crosses
+// every run. The fix names the law in code (TERMINAL_APRON_BAND +
+// TERMINAL_APRON_KIT in ambience.js) and seats nine anchors of #9140's family
+// BESIDE the exit diagonal, both sides — planters, a bench, a post sign, two
+// waiting figures, a lamp standard, a sorting crate — the line itself never
+// dressed (measured 2.1..4.8 m off the traced diagonal). Draw-only: sim.js
+// hears zero bytes. Prove-red: MUT=apronoff empties TERMINAL_APRON_ANCHORS —
+// the apron dressing count falls to zero and the wire row reddens.
+{
+    const ambRaw9169 = readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+    const simRaw9169 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    // the plant: empty the apron kit — the exit band returns to bare terrazzo
+    const ambMut9169 = MUT === 'apronoff'
+        ? ambRaw9169.replace(/const TERMINAL_APRON_ANCHORS = \[[\s\S]*?\n\]/, 'const TERMINAL_APRON_ANCHORS = []')
+        : ambRaw9169
+    const n9169 = (s, sub) => s.split(sub).length - 1
+    // the wire — the band is named, the apron kit is the family's dressing
+    // (all six kinds inside the anchors slice), and the sim hears none of it
+    const slice9169 = (s) => {
+        const i = s.indexOf('const TERMINAL_APRON_ANCHORS = [')
+        const j = s.indexOf('export const TERMINAL_APRON_KIT')
+        return i >= 0 && j > i ? s.slice(i, j) : ''
+    }
+    const slc9169 = slice9169(ambMut9169)
+    const kinds9169 = ['planter', 'bench', 'sign', 'stand', 'lamp', 'crate'].reduce((n, k) => n + (slc9169.match(new RegExp(`kind: '${k}'`, 'g')) || []).length, 0)
+    ok('#9169 the apron law — the terminal\'s OPEN side wears the fit-out family: TERMINAL_APRON_BAND names the band (x 240..253, z 4..18 — the mouth exit the run crosses, the hall\'s open west side, clear of every ridden surface by the #8820 law\'s margins), TERMINAL_APRON_KIT seats nine anchors of #9140\'s family BESIDE the exit diagonal on both sides (planters, bench, post sign, waiting figures, lamp standard, sorting crate) with the line itself never dressed (every anchor 2.1..4.8 m off the traced diagonal, flat floor, 1.6 m off every other anchor) and the height ladder the environment-and-people bar names (0.46 bench, 0.62 trough, 0.85 crate, 1.7 figure, 2.4 sign, 3.4 lamp) — draw-only (sim.js hears zero bytes); prove-red: MUT=apronoff empties TERMINAL_APRON_ANCHORS and the apron dressing count falls to zero',
+        n9169(ambMut9169, 'export const TERMINAL_APRON_BAND = { x0: 240, x1: 253, z0: 4, z1: 18 }') === 1
+        && kinds9169 >= 8
+        && !/TERMINAL_APRON/.test(simRaw9169),
+        `kinds=${kinds9169} band=${n9169(ambMut9169, 'export const TERMINAL_APRON_BAND')} simClean=${!/TERMINAL_APRON/.test(simRaw9169)}`)
+
+    // the runtime row — the shipped scene wears the law: every apron anchor
+    // sits inside the band on flat floor and off every ridden surface (the
+    // #8820 kit law's own filter, the #9140 runtime row's own set), every
+    // anchor carries scene geometry at eye level (the kit renderer covers
+    // every kind it names — a dropped kind reddens this row)
+    const ctx9169 = new Proxy({}, {
+        get: (t, p) => (p in t ? t[p] : (..._a) => ({ addColorStop() {} })),
+        set: (t, p, v) => { t[p] = v; return true },
+    })
+    const prevDoc9169 = globalThis.document
+    Object.defineProperty(globalThis, 'document', {
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9169 }) },
+        configurable: true, writable: true,
+    })
+    const THREE9169 = await import('three')
+    const AMBC9169 = await import('../src/games/GrindCity/ambience.js')
+    const AA9169 = await import('../src/games/GrindCity/art.js')
+    const scene9169 = new THREE9169.Scene()
+    AA9169.buildPark(scene9169)
+    await AA9169.buildCity(scene9169)
+    scene9169.updateMatrixWorld(true)
+    const meshes9169 = []
+    scene9169.traverse((o) => { if (o.isMesh) meshes9169.push(o.getWorldPosition(new THREE9169.Vector3())) })
+    const bad9169 = AMBC9169.TERMINAL_APRON_KIT.filter((c) => {
+        if (c.x < AMBC9169.TERMINAL_APRON_BAND.x0 || c.x > AMBC9169.TERMINAL_APRON_BAND.x1) return true
+        if (c.z < AMBC9169.TERMINAL_APRON_BAND.z0 || c.z > AMBC9169.TERMINAL_APRON_BAND.z1) return true
+        if (Math.abs(park6Height(c.x, c.z)) > 1e-9) return true
+        if (c.x > RAMP6.x0 - 2 && c.x < MEZZ6.x1 + 2 && c.z > MEZZ6.z0 - 2 && c.z < MEZZ6.z1 + 2) return true
+        for (const r of TERMINAL_RAILS) {
+            if (c.x > Math.min(r.ax, r.bx) - 2 && c.x < Math.max(r.ax, r.bx) + 2
+                && c.z > Math.min(r.az, r.bz) - 2 && c.z < Math.max(r.az, r.bz) + 2) return true
+        }
+        if (c.x > WALL6.x0 - 2 && c.x < WALL6.x1 + 2 && c.z > WALL6.z0 - 2 && c.z < WALL6.z1 + 2) return true
+        if (c.x > KICKER6.x0 - 2 && c.x < KICKER6.x1 + 2 && c.z > KICKER6.z0 - 2 && c.z < KICKER6.z1 + 2) return true
+        const rzT = c.z < MOUND6.z ? MOUND6.rzN : MOUND6.rzS
+        const m2 = ((c.x - MOUND6.x) / (MOUND6.rx * 1.15)) ** 2 + ((c.z - MOUND6.z) / (rzT * 1.15)) ** 2
+        if (m2 < 1) return true
+        for (const d of DESKS6) {
+            if (c.x > d.x - 3 && c.x < d.x + 3 && c.z > d.z - 3 && c.z < d.z + 3) return true
+        }
+        if (c.x > TERMINAL_SEAT.x - 3 && c.x < TERMINAL_SEAT.x + 3 && c.z > TERMINAL_SEAT.z - 3 && c.z < TERMINAL_SEAT.z + 3) return true
+        // the exit line itself stays clear: no anchor skated through
+        const dx = 240 - 251, dz = 7 - 16
+        const t = Math.max(0, Math.min(1, ((c.x - 251) * dx + (c.z - 16) * dz) / (dx * dx + dz * dz)))
+        if (Math.hypot(c.x - (251 + dx * t), c.z - (16 + dz * t)) < 1.6) return true
+        return false
+    })
+    const dressed9169 = AMBC9169.TERMINAL_APRON_KIT.filter((c) => meshes9169.some((p) =>
+        Math.abs(p.x - c.x) < 1 && Math.abs(p.z - c.z) < 1 && p.y > 0.2 && p.y < 3.4)).length
+    if (prevDoc9169 === undefined) { try { delete globalThis.document } catch { /* keep */ } }
+    else Object.defineProperty(globalThis, 'document', { value: prevDoc9169, configurable: true, writable: true })
+    ok('#9169 the apron\'s runtime row — the shipped scene wears the law: every TERMINAL_APRON_KIT anchor sits inside TERMINAL_APRON_BAND on flat floor and off every ridden surface AND off the exit diagonal itself (the #8820 kit law\'s own filter, 1.6 m off the traced line), and every anchor carries scene geometry at eye level (the kit renderer covers every kind it names — a dropped kind reddens this row)',
+        bad9169.length === 0 && dressed9169 === AMBC9169.TERMINAL_APRON_KIT.length
+        && AMBC9169.TERMINAL_APRON_KIT.length >= 8,
+        `bad=${bad9169.length} dressed=${dressed9169}/${AMBC9169.TERMINAL_APRON_KIT.length}`)
+}
+
 // #9160 — THE LINE DRESSING LAW: the commons' dressing is distributed along
 // the played line and not clustered at the edges. The pass-175 play-scout's
 // frame (seed 7, ?stage=10, right held 240 ticks, 1280x720) showed the

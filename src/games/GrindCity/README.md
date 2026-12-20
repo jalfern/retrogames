@@ -16668,3 +16668,51 @@ root cause, one family; the director files them on their own if they survive
 (one spare per pass, #7558). The line's win (done@1046) is unreachable on the
 drifted route by construction — the carry is this slice's claim, and the
 faster feel wins.
+
+## THE TERMINAL'S OPEN SIDE WEARS THE FAMILY (#9169 — the look axis: the terminal apron, lane c)
+
+Pass 175's read at the post-fit-out frames (`f2fa0e0`, the head #9147's PASS
+leg judged) logged the terminal's open-side apron — the ground band the run
+exits across, the mouth exit ((251,16) → (240,7)) on the hall's open west
+side — as the thinnest band in the terminal even after #9140's fit-out. This
+slice re-named it at the repro camera (the terminal stream's own seat — tick
+520, rider (244,10) on the exit diagonal) and seated the fix in numbers
+before drawing: inside the band ONE anchor beside the exit line (the post sign
+at (244.5,14)), ONE at the band's north edge (the lamp at (244,4)) and the
+bench at (243,10) sitting 0.42 m from the traced line — no green, no people,
+no light line, no mid-ground over a band the rider crosses every run, against
+the environment-and-people bar (curb, verge, ledge, bin, person in every meter
+of the skated path; structure at every height). Draw-only; sim.js hears zero
+bytes — gameplay, controls and difficulty untouched.
+
+- **THE APRON LAW.** `TERMINAL_APRON_BAND` (ambience.js) names the band — x
+  240..253, z 4..18: the exit diagonal's corridor on the hall's open side,
+  clear of the mezzanine + climb, both rail runs, the bearing wall, the
+  kicker, the crown, the desks and the seat by the #8820 kit law's own
+  margins. `TERMINAL_APRON_KIT` seats nine anchors of #9140's shipped family
+  BESIDE the exit line, both sides — three planters (the hall's green at eye
+  level), two waiting figures (the house's jointed rig, #7800's people law),
+  a bench, a post sign, one lamp standard (the apron's light line at the
+  mouth) and one sorting crate (the staged freight, the bar's bin) — and the
+  line itself is never dressed: every anchor measures 2.1..4.8 m off the
+  traced diagonal, 1.6 m off every other anchor, flat `park6Height` (the probe
+  in the slice's PR carries the measurements). The height ladder the bar
+  names: 0.46 bench, 0.62 planter trough, 0.85 crate, 1.7 figure, 2.4 sign
+  board, 3.4 lamp head — structure at every height over the apron. Same laws
+  as TERMINAL_LINE_KIT: one hash, zero randomness; the sim never imports it.
+- **THE PROOF.** grindcheck's apron wire row (the band constant named once,
+  the family's six kinds reading nine, sim clean) and its runtime row (every
+  apron anchor inside the band on flat floor off every ridden surface AND off
+  the exit diagonal itself, every anchor carrying scene geometry at eye level
+  — dressed 9/9). Plus the terminal stream's canvas pair-leg at the repro
+  camera: before this head, after — the route traces byte-identical (the
+  draw-only proof), the sheet's open-side tiles dressed.
+- **PROVE-RED.** `--mutate apronoff` empties `TERMINAL_APRON_ANCHORS`: the
+  apron dressing count falls to zero and the wire row reds; the runtime row
+  reddens beside it if the kit renderer ever drops a kind the law names.
+- **HONEST GAPS.** The apron's dressing is the family at eye level and in the
+  mid-ground — the mouth's own edge (a lintel or beam-end over the open side,
+  shed steel at the roofline) stays the next pass for the canopy law to grow;
+  and the bench at (243,10) still sits 0.42 m off the traced exit line (the
+  #8820 edge kit's own placement, predating the line law — moving it is a
+  placement pass, not a dressing one).

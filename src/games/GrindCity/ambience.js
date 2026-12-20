@@ -1360,6 +1360,54 @@ export const TERMINAL_LINE_KIT = TERMINAL_LINE_ANCHORS.map((a, i) => ({
     })),
     look: STANDER_LOOKS[Math.min(STANDER_LOOKS.length - 1, Math.floor(fr(i, 234) * STANDER_LOOKS.length))],
 }))
+// #9169 — THE APRON LAW: the fit-out's own band ended at the transit lane, and
+// the hall's OPEN side — the ground band the run exits across, the mouth exit
+// ((251,16) -> (240,7)) — stayed the thinnest band in the terminal: pass 175's
+// read at the post-fit-out frames (`f2fa0e0`), named again at the repro camera
+// (tick 520, rider (244,10) on the exit diagonal): ONE anchor beside the line
+// (the post sign at (244.5,14)), ONE at the band's north edge (the lamp at
+// (244,4)) and the bench at (243,10) sitting 0.42 m from the traced line — no
+// green, no people, no light line, no mid-ground over a band the rider crosses
+// every run, against the environment-and-people bar (curb, verge, ledge, bin,
+// person in every meter of the skated path; structure at every height). The
+// band is the exit's own: x 240..253, z 4..18 — the open (west) side of the
+// hall, clear of the mezzanine + climb, both rail runs, the bearing wall, the
+// kicker, the crown, the desks and the seat by the #8820 kit law's own margins.
+// The dressing is #9140's family at the exit: planters for the green, the
+// waiting figures for the people, one bench, one post sign, one lamp standard
+// and one sorting crate — nine anchors BESIDE the exit line, both sides, the
+// line itself never dressed (measured: every anchor 2.1..4.8 m off the traced
+// diagonal, flat park6Height, 1.6 m off every other anchor). The height ladder
+// the bar names: 0.46 bench, 0.62 planter trough, 0.85 crate, 1.7 figure,
+// 2.4 sign board, 3.4 lamp head — structure at every height over the apron.
+// Same laws as TERMINAL_LINE_KIT: one hash, zero randomness; the sim never
+// imports it, so nothing here can touch a rule.
+export const TERMINAL_APRON_BAND = { x0: 240, x1: 253, z0: 4, z1: 18 }
+const TERMINAL_APRON_ANCHORS = [
+    // the OPEN side — the strip the exit crosses, the frame's foreground:
+    { kind: 'planter', x: 242, z: 13.5 },
+    { kind: 'lamp', x: 240.8, z: 12.2 },
+    { kind: 'bench', x: 246.5, z: 16.5 },
+    { kind: 'stand', x: 244.8, z: 16.8 },
+    { kind: 'planter', x: 243.2, z: 15.8 },
+    // the HALL side — between the exit and the transit band:
+    { kind: 'sign', x: 247.5, z: 8.2 },
+    { kind: 'stand', x: 244.6, z: 6.6 },
+    { kind: 'crate', x: 242.6, z: 5.6 },
+    { kind: 'planter', x: 250.2, z: 12.6 },
+]
+export const TERMINAL_APRON_KIT = TERMINAL_APRON_ANCHORS.map((a, i) => ({
+    ...a,
+    ry: fr(i, 251) * Math.PI * 2,
+    s: 0.9 + fr(i, 252) * 0.25,
+    hue: Math.floor(fr(i, 253) * 3) % 3,
+    items: Array.from({ length: 3 }, (_, j) => ({
+        dx: (fr(i * 7 + j, 261) - 0.5) * 1.6,
+        dz: (fr(i * 7 + j, 262) - 0.5) * 1.6,
+        r: fr(i * 7 + j, 263) * Math.PI,
+    })),
+    look: STANDER_LOOKS[Math.min(STANDER_LOOKS.length - 1, Math.floor(fr(i, 254) * STANDER_LOOKS.length))],
+}))
 // flat lawn — the north esplanade walk, the garden's south path, the east
 // walk, the west cross and the northeast stroll. Every path sits on ground
 // that pours flat 0 (checked: park4Height is 0 along every circuit), every
