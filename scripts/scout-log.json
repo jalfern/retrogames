@@ -138,5 +138,11 @@
     "issues": [
       "#9402"
     ]
+  },
+  "DonkeyKong": {
+    "last": "2026-12-20T17:55:00Z",
+    "found": 4,
+    "note": "scout (SCOUT DONKEY KONG round 1, #9384, slot e): played as a player — attract (the demo moves), a human desktop run on real keys (ground mallet picked up and shattered by held swings, six-ladder climb to girder 2, honest barrel deaths and respawns, the drum lit and a flame climbing, the seat's own autopilot banking a full lap to 4200), the game-over card, and both phone legs 390x844 + 844x390 on trusted CDP touch (tap-to-start, stick drag dx=75, up-drag climb, jump chip); zero pageerrors on every leg. found: 4 — (1) the GAME OVER card is the whole curtain with no restart cue; (2) no player-alternating mode the cabinet shipped; (3) the run begins cold, no climb-in movie; (4) the prose-carried 7,000 bonus life promoted to a bullet and BUILT same session as the top gap (BONUS_LIFE_SCORE law, once per run, dice-free, rides cloneWorld + stateHash; kongcheck §bonus-life proved red by flipping >= to > and green restored; kongdrive 23/23 pays it live and carries it across the capture rebuild). Ruled out by play, not filed: DK animates (chest-beat cadence + throw pose), HELP! calls during play and stops when the tower answers, popup grammar, fire law, half-rungs, corner pair, phone HUD readability — the portrait letterbox dead space is the shared shell scaling law, not game code.",
+    "issues": ["#9384"]
   }
 }
