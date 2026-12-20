@@ -780,6 +780,48 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout (forge slot e, 2026-12-20, #9321) — played: attract (live scene, the
+mode chips, the WATCH button), the roster select, a manual desktop race on
+real keys (warmup into heat 1, then heat 2 — organic line, ollies, grabs,
+inverts, flips, the pause door mid-run), and both phone legs on trusted CDP
+touch (390x844 + 844x390: tap-to-start, stick drag through the analog law at
+press ±1.00, JUMP tap; the #290 touch re-shows the pad the keyboard confirm
+hid); zero pageerrors on every leg. One player-visible bullet, built and
+shipped the same session. The eight console echoes on the phone legs are the
+known passive-listener cosmetic (the DoubleDragon family), not player-visible,
+not filed.
+
+- **CLOSED (#9321, forge slot e 2026-12-20): the select screen painted a
+  half-cut hood in its corners.** The seam between two shipped laws: #9211
+  hides demo rigs inside NEAR_RIDE_M (7 m) on select, #9302 extends the
+  edge-clip hide to PLAY only — so a demo rig between 7 m and the frame edge
+  whose feet project below the bottom edge painted its hood half-cut at the
+  frame corner (shot-caught on the first select visit; probe-caught live at
+  y=-1.07 d=13.87 and y=-1.13 d=8.72, tick 192). Fix = the select screen
+  wears the same frame law: `menuHide` hides near rigs AND edge-clipped ones
+  (`menuHide && (nearRide(m) || edgeClip(m, camera))`); mid-ground riders
+  whose feet stay in frame are untouched, so the through-the-glass read
+  stands; render-only, the sim and `stateHash` hear zero bytes. Proof: the
+  law leg (`ssxplay` leg 2b, also run standalone) samples `screenList` on
+  select for a 20-30 s window and fails on any PAINTED clip (feet below the
+  edge, in front of the camera, horizontally in frame — behind-camera
+  projection garbage paints nothing and is not a clip); proved red by
+  reverting the line by hand (9 violations in 30 s, `y=-1.46 d=12.15 x=0.96`
+  caught and screenshotted), green post-fix (violations=0, worstY=-0.99,
+  mid-ground samples 755, 0 errors).
+
+Ruled out by measurement, not filed (prose, not a bullet — a bullet here
+scores as an open gap and phantom-kicks the never-dry stage): round 4's open
+half — the player's own rig never clips at the bottom edge even in a tumble
+(tumble samples y -0.18..-0.38 at d 13-15 m across two heats and six bails);
+every bottom-edge sample in play is a CPU rig (y -0.82..-0.95, d 7.7-18.5),
+the family #9302 already hides at y<-1, so the round-4 observation is fully
+closed. The wood-grain side rails in every frame are the arcade cabinet's
+GameChrome deck (#4463), app-level on every game — not scene geometry. The
+2026-12-18 dusk sparkle-aliasing note stands unfiled (no dusk venue rode this
+round). The phone JUMP tap read `air=false` at sample time — a landed ollie
+and a dead button look identical at one sample; no fix ships on a guess.
+
 ### Scout (forge slot a, 2026-12-19, #9260) — played: attract, the ceremony
 legs, roster select (the Space-confirm walk), a manual desktop run, Showoff
 and Freeride rides, the 390x844 phone cards in both orientations, plus two

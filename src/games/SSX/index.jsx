@@ -1254,6 +1254,15 @@ const SSXGame = () => {
             // rigs (index > 0) whose feet project below the bottom frame edge —
             // the late-run half-clip the round-4 scout caught. The player's own
             // rig is never hidden; render-only, the sim hears zero bytes.
+            // #9321 (scout round 5): select wears the same edge law — a demo
+            // rig between NEAR_RIDE_M and the frame edge whose feet project
+            // below the bottom edge paints a half-cut hood in a corner (probe-
+            // caught at y=-1.07 d=13.87 and y=-1.13 d=8.72, tick 192). The
+            // select screen's function is the roster, so decoration yields to
+            // the frame law there too: menuHide hides near rigs AND edge-clipped
+            // ones. Mid-ground riders whose feet stay in frame are untouched —
+            // the through-the-glass read stands. Render-only, sim + stateHash
+            // hear zero bytes.
             // Solo only: twoP scissor-renders this one scene with two cameras
             // (#9022) and a single visible flag cannot be per-camera — seat 2
             // must keep its own frame intact. The hide runs after placeRider
@@ -1265,7 +1274,7 @@ const SSXGame = () => {
             camera.updateMatrixWorld()
             camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
             riders.forEach((m, i) => {
-                m.visible = !(menuHide && nearRide(m)) && !(playHide && i > 0 && edgeClip(m, camera))
+                m.visible = !(menuHide && (nearRide(m) || edgeClip(m, camera))) && !(playHide && i > 0 && edgeClip(m, camera))
             })
             // #986: the shadow box rides with the leader each frame — one tight
             // ortho pass around the pack instead of the old faded blob, so the

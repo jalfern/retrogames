@@ -67,6 +67,28 @@ r.check('DEV hook exists', true)
     await page.keyboard.press('ArrowRight')
     for (let i = 0; i < 60; i++) { const s = await P(); if (s.screen === 'select') { sel = s; break } await wait(100) }
     r.check('a real key opens the character select (#8002 item 4)', !!sel, sel ? '' : `screen=${(await P()).screen}`)
+    // ---- 2b. #9321: select wears the frame law — no PAINTED bottom-edge clip.
+    // A rig between NEAR_RIDE_M and the frame edge whose feet project below
+    // the bottom edge (in front of the camera, horizontally in frame) paints a
+    // half-cut hood; the hide must take it for the frame. Behind-camera
+    // projection garbage (y=-858 x=1022) paints nothing and is not a clip.
+    // Mid-ground riders (feet in frame) must stay visible — the design read.
+    {
+        let viol = 0, worst = 9, mid = 0
+        const t0 = Date.now()
+        while (Date.now() - t0 < 20000) {
+            const sl = await page.evaluate(() => window.__ssxTest.probe().screenList || [])
+            for (const r of sl) {
+                if (!r.vis) continue
+                if (r.y < -1 && r.z > -1 && r.z < 1 && Math.abs(r.x) <= 1) viol++
+                else if (r.y < worst) worst = r.y
+                if (r.y >= -1 && r.y <= 0.6 && r.d > 7) mid++
+            }
+            await wait(150)
+        }
+        r.check('select keeps whole rigs — no painted bottom-edge clip (#9321)', viol === 0 && mid > 0,
+            `violations=${viol} worstY=${worst.toFixed(2)} midgroundSamples=${mid}`)
+    }
     // Space confirms the pick. The lock gate refuses a locked seat (the ladder
     // is real, #8002 item 4 stage 2), so walk the roster until one confirms —
     // the starters ride from the first boot, so this lands within three taps.
