@@ -337,6 +337,41 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #9, #9181, slot c, 2026-12-20): the island
+was played as a player would — attract, a full desktop run on real keys to
+both endings (atrus with the eight pages placed, then the red-book trap to
+sirrus) with all 95 in-run messages read for story flow, every reached
+node's settled arrival frame at 1280×720 with offline pixel-luminance
+stats, the four dial panels and the marker/spectator overlays, and phone
+legs at 390×844 portrait (trusted touch tap-to-start, the organic stair
+climb, library, red book, shelf note) and 844×390 landscape; zero
+pageerrors. Player-visible only. Bullet 1 is the top gap: built + shipped
+in this PR. Two suspects were cleared by measurement, not by eye: the
+selTop caption's "huge moon overhead" — the disk reads at luminance 216
+against the sky's 133, the tone-mapped mint sky fooled the eye (the #9016
+re-seat holds) — and the phone rotate-card / portrait letterbox, round 8's
+designed gate, unchanged.
+
+1. ~~**The library — the hub every Age returns to — arrived as a black
+   void: its shell rendered at median 7/255 against the cave's 37 and the
+   cabin's 30 (walls 7, floor 23), so the room a player crosses a dozen
+   times a run read as darkness around its own puzzles.** The #8203 wash
+   lit the hot spots but decayed to ~0.3 irradiance at the radius-7 wall,
+   and no centre light can reach that shell without scorching the floor
+   under it: the room's own shelves, rug and exits were the void.~~
+   **CLOSED by this PR (slot c)** — the wash now carries the shell (16→36)
+   and three candle sconces on the shelf tops (the hearth candle's own
+   idiom: brass stick, emissive flickering flame, steady light) pool light
+   on the east aisle, the book wall and the west aisle — three beat five at
+   equal median (13.8 vs 14.2) for two fewer scene-wide lights. The room
+   reads as candlelit wood: probe median 19 against a new gate's 12. The
+   gate is new this PR: `mystviewcheck`'s interior shell law — the `lum()`
+   probe renders each room's arrival frame through the player camera and
+   reads the frame's luminance off the canvas; all five interiors pass
+   (library 19, cave 40, cabin 34, towerBase 46, towerTop 63). The old
+   `lit` law passed while the room was black because it measured hot-spot
+   irradiance, not the shell.
+
 Scout notes (SCOUT MYST rotation #8, #9010, slot a, 2026-12-19): the island
 was played as a player would after the QA fresh-eyes review of the same
 morning — attract, the arrival frame of every reached node at 1280×720
