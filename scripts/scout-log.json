@@ -51,9 +51,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-20T12:21:26Z",
+    "last": "2026-12-20T15:11:43Z",
     "found": 1,
-    "note": "scout (SCOUT MYST rotation #11, #9314, slot a): played as a player - 156-action desktop organic run on real keys (stalled at the Mechanical cage: ArrowUp re-toggled the call lever instead of boarding - the soft-lock), 28-node tour at 1280x720, phone legs at 390x844/844x390 on real CDP touch (floating-stick turn measured 0-3-0, touch press-cue fired, backdrop tap closes the panel; rotate-hint-then-start is the #1748 law); zero pageerrors. Top gap: keyboard/pad aim kept only the NEAREST cone spot - 37 of 124 spots shadowed out of reach, incl. 4 traversal blockers and the marker/forechamber path that gates the ending; keyboard-only players could not finish. Built + shipped: ArrowDown cycles the whole +/-55deg cone (pure viewSpots in nodes.js), ArrowUp/Space/Enter activates the focus with nearest fallback, focus clears on turn/travel/finger; mystcheck pins the soft-lock shape + both reachability laws (1207/0)."
+    "note": "scout (SCOUT MYST rotation #12, #9361, slot c): played as a player - attract, a desktop tour of all 28 settled arrival frames at 1280x720 (the goto pose is the canonical arrival pose, #9028), and a phone leg at 390x844 on trusted touch; zero pageerrors. found: 1 - the Selenitic terraces (selGate) arrived as a flat green sheet: the floor the player stands on was a thin moss slab of TX.selen (the sky own hue, #7885 law) tiled flat at eye level, the bottom ~45% of the arrival frame one untextured green gradient, and the caption switchback steps read as two anonymous grey boxes against it; #9016 gave the summit ledge (selTop) the plateau treatment and the terrace below it never got it. Built + shipped same session (top): the terrace now wears the #9016 treatment - a selenG gravel bed tiled at gravel scale + a dressed-stone curb at the lip + flagstones and grit boulders set in, bed top held at 4.44 so tufts/boulders keep their seats; the ground leaves its sky hue family and the frame reads as cut stone terraces; proven by the before/after arrival pair (desktop + phone) with mystviewcheck 104/104 + mystcheck 1207/0 holding. Prior round stands: 2026-12-20T12:21Z (#9314, slot a) found 1 (the view-cone soft-lock, built there)."
   },
   "BigLoop": {
     "last": "2026-12-15T14:05:00Z",
