@@ -271,6 +271,21 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#9186, scout slot e 2026-12-20, #7294 rotation):** the attract's
+  green pill promises `Y — WATCH THE PROVEN ROUTE` and the ▶ button seats the
+  prover in one tap — but a bare Y on the title fell through the attract
+  branch into the manual start, and `resetTo('race')` wipes `st.plan`, so the
+  player who followed the screen's own hint landed in a blind manual race with
+  a parked kart (scout repro: KeyY on attract → `watching()` false, kart at
+  0 km/h through the whole countdown). The key law and the button law
+  disagreed on the one screen that prints the hint. Fix: the attract branch
+  seats the prover after the reset — `isWatchKey` starts the run (cup-aware,
+  same as the manual start) and then sets `st.plan = true` + the watch voice,
+  mirroring `AttractWatchButton`'s Space-then-Y one-tap law. Seat AFTER the
+  reset or it dies silently. Gates: a source pin for the seat-after-reset and
+  a browser gate on its own page (Y on attract → seated + the kart drives off
+  the grid). The 2D twin carries the same hole and keeps its own bug note.
+
 - **CLOSED (#9144, scout slot e 2026-12-19, #7294 rotation):** the player's
   first mistake ended in a black slab — drive straight
   into Gulch's first sweeper and the kart pins on the sim's wall clamp

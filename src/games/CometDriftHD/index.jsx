@@ -2397,6 +2397,18 @@ export default function CometDriftHD() {
                 // a screen, so one key carries both without a conflict.
                 if (e.code === 'KeyC') { audioController.init(); toggleCup(); return }
                 audioController.init()
+                // #9186 scout: the attract's green pill promises `Y — WATCH THE
+                // PROVEN ROUTE` and the ▶ button seats the prover in one tap —
+                // but a bare Y fell through to the manual start below and
+                // dropped the reader into a blind race. Seat AFTER the reset:
+                // resetTo('race') wipes st.plan, so seating before it dies.
+                if (isWatchKey(e)) {
+                    if (cupOn) startCupRace(); else resetTo('race')
+                    st.plan = true
+                    setWatching(true)
+                    playWatchStart()
+                    return
+                }
                 if (cupOn) startCupRace(); else resetTo('race')
                 return
             }
