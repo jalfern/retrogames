@@ -356,7 +356,9 @@ export function makeCamRig() {
     return {
         // Mutate `pos` (this frame's smoothed camera candidate, world space) so it
         // obeys L1–L5 against the skater at `sk`. Returns evidence of the pass:
-        // { blocked, s (the pin actually placed at), d, lift, depth }.
+        // { blocked, s (the pin actually placed at), d, lift, depth, cap (the
+        // mid-line cap the target may not exceed — #9354: what the check's L5
+        // model reads back) }.
         // No frame-rate assumption: dt is this tick's world dt (seconds).
         // `tick` is the sim's own tick (#9078 L10): the crowd clock the figure
         // table is read at, the same world seconds stepLife drives the meshes
@@ -364,7 +366,7 @@ export function makeCamRig() {
         place(pos, sk, dt, tick = 0) {
             const dx = pos.x - sk.x, dy = pos.y - sk.y, dz = pos.z - sk.z
             const d = Math.hypot(dx, dy, dz)
-            let s = d, blocked = false, depth = 0
+            let s = d, blocked = false, depth = 0, midCap = d
             if (d > CAM_MIN_D) {
                 const ux = dx / d, uy = dy / d, uz = dz / d
                 const groundAt = (t) => parkHeight(sk.x + ux * t, sk.z + uz * t)
@@ -447,7 +449,50 @@ export function makeCamRig() {
                         sSC = a
                     }
                 }
-                const target = Math.min(blocked ? s : d, sSC)
+                // #9354 mid-line cap: props and the band's face cap the TARGET
+                // even when the endpoint is clear. Frame-03's geometry: the
+                // band kit's sign post stood BETWEEN lens and skater while the
+                // ideal lens sat clear of it — the endpoint-only walk never
+                // ran, so the refusal-set half (the post joining
+                // PROP_COLLIDERS) alone could not move that frame. The cap
+                // walks the same grid with the prop+band terms alone: the
+                // first block sets the farthest the target may sit, and the
+                // body stays on the skater's side of every post and face.
+                // Ground and rails stay OUT of it — ground mid-line is the
+                // rise's to lift over and rails are the landing ring's to push
+                // over (an always-walk re-fired `blocked` on ground rims and
+                // L2b died: the rise already owns ground mid-segment).
+                const clearPB = (t) => propClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0
+                    && bandClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0
+                let sPB = d
+                if (!clearPB(0)) sPB = CAM_MIN_D
+                else {
+                    const pbStep = (d - CAM_MIN_D) / SAMPLES
+                    let lastPB = CAM_MIN_D
+                    let iPB = 1
+                    for (; iPB <= SAMPLES; iPB++) {
+                        const t = CAM_MIN_D + pbStep * iPB
+                        if (!clearPB(t)) break
+                        lastPB = t
+                    }
+                    sPB = lastPB
+                    if (iPB <= SAMPLES) {
+                        let a = lastPB, b = CAM_MIN_D + pbStep * iPB
+                        for (let j = 0; j < 5; j++) {
+                            const m = (a + b) / 2
+                            if (clearPB(m)) a = m; else b = m
+                        }
+                        sPB = a
+                    }
+                }
+                // The cap the target may not exceed — what the check's L5 model
+                // reads back (a capped pin against the bare endpoint reads as
+                // frozen). min(sSC, sPB) ≤ s_walk whenever blocked (the walks
+                // share the grid and clear() implies both terms), so the
+                // blocked branch keeps its own target untouched. Named midCap:
+                // the LIFT cap below owns the name `cap` at function scope.
+                midCap = Math.min(sSC, sPB)
+                const target = Math.min(blocked ? s : d, midCap)
                 if (pin === null || Math.abs(d - lastD) > CAM_PIN_SNAP) pin = target
                 else {
                     const step = PIN_RATE * dt
@@ -513,7 +558,7 @@ export function makeCamRig() {
                 pos.y = h.y + CAM_RAIL_R
             }
             s = Math.min(pin === null ? d : pin, d)
-            return { blocked, s, d, lift, depth }
+            return { blocked, s, d, lift, depth, cap: midCap }
         },
         // Post-shake guard: the bail shake jitters the camera; the body's
         // keep-off floor outranks the effect — but only the strip below
