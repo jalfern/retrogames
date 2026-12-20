@@ -1736,7 +1736,10 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     // docked in this band (#7019 law, tall landscape bar) the band yields one
     // chip-height (0.5 → 2.75rem) so the bay label never sits under the chip.
     // The pin keeps the inset composition AND the two branch constants.
-    const centre = jsx.match(/<div className="absolute flex flex-col items-center text-center" style=\{\{\s*top: `calc\(\$\{chipDocked \? 2\.75 : 0\.5\}rem \+ var\(--sat, 0px\)\)`, left: '([^']+)', right: '([^']+)'/)
+    // #9346: the band carries the DOM-ref hooks the couch seam audit writes
+    // (data-hud="mid"); the pin keeps the inset composition AND the two
+    // branch constants, hooks and all.
+    const centre = jsx.match(/<div ref=\{setHud\('mid'\)\} data-hud="mid" className="absolute flex flex-col items-center text-center" style=\{\{\s*top: `calc\(\$\{chipDocked \? 2\.75 : 0\.5\}rem \+ var\(--sat, 0px\)\)`, left: '([^']+)', right: '([^']+)'/)
     ok('centre bay/gate band composes the insets (top+left+right) and yields the docked chip', !!centre && centre[1] === 'var(--sal, 0px)' && centre[2] === 'var(--sar, 0px)')
     ok('centre band yield reads the chip-dock store (#8775)', jsx.includes('useSyncExternalStore(subscribeChipDocked, getChipDocked)') && jsx.includes("import { subscribeChipDocked, getChipDocked } from '../../components/padTypes'"))
     ok('room chip rides --sat (raw top-16 would land on the descending bay)', jsx.includes("top: 'calc(4rem + var(--sat, 0px))'") && !jsx.includes('top-16'))

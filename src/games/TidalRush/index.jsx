@@ -2079,6 +2079,18 @@ const TidalRushGame = () => {
             // in the source; the couch pull-left-of-the-seam is written here,
             // same DOM-ref law as the rest of the HUD, same var in both arms.
             if (hud.col1) hud.col1.style.right = couchSplit ? 'calc(50% + 0.75rem + var(--sar, 0px))' : 'calc(0.75rem + var(--sar, 0px))'
+            // #9346 scout round — the seam audit: in the split, col1 is pulled
+            // left of the seam but the centre band (miss toast, air hint, coach
+            // line) and the countdown column stayed pinned to 50% — the seam
+            // itself. Measured at 1280x720: the MISS toast (max-w-50vw, ~244 px
+            // wide) straddled the seam and painted over col1's SPEED chip on
+            // EVERY miss, the airHint box landed on the rank chip, and the GO
+            // column sat on the clock chip through the countdown. The centre
+            // cluster now rides the LEFT eye (band right edge = the seam,
+            // countdown centred at 25%); solo keeps both at 50% byte-for-byte.
+            // Render-only: sim, laws and the hash never see a style.
+            if (hud.mid) hud.mid.style.right = couchSplit ? '50%' : 'var(--sar, 0px)'
+            if (hud.count) hud.count.style.left = couchSplit ? '25%' : '50%'
             if (hud.boost) hud.boost.style.width = `${Math.round(p.boost * 100)}%`
             // #9229: the dead button answers back — while B is held on an
             // EMPTY meter the bar glows (sim-time decay, #9206 law), and the
@@ -3234,7 +3246,7 @@ const TidalRushGame = () => {
                     the band drops one chip-height (0.5 → 2.75rem; the chip's bottom
                     edge lands ≈ 12+24px down, so the 8px law holds) and the bay
                     label never sits under it. */}
-                <div className="absolute flex flex-col items-center text-center" style={{ top: `calc(${chipDocked ? 2.75 : 0.5}rem + var(--sat, 0px))`, left: 'var(--sal, 0px)', right: 'var(--sar, 0px)' }}>
+                <div ref={setHud('mid')} data-hud="mid" className="absolute flex flex-col items-center text-center" style={{ top: `calc(${chipDocked ? 2.75 : 0.5}rem + var(--sat, 0px))`, left: 'var(--sal, 0px)', right: 'var(--sar, 0px)' }}>
                     <div ref={setHud('bay')} className="text-[10px] tracking-[0.35em] mb-1" style={{ color: '#bfe9ff' }}>SUNNY BAY</div>
                     {/* #6301 item 3: the sea-state meter — the swell the hull
                         actually feels (front-mixed dominant amp, the same law
@@ -3271,7 +3283,7 @@ const TidalRushGame = () => {
                     4 px clear of the chip, 3 px of the boost bar. Render-
                     only: the sim, the laws and the hash never see a
                     className. Tall viewports keep the column untouched. */}
-                <div ref={setHud('count')} className="absolute top-[24%] left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 transition-opacity duration-150 [@media(max-height:500px)]:top-[29%] [@media(max-height:500px)]:flex-row" style={{ opacity: 0 }}>
+                <div ref={setHud('count')} data-hud="count" className="absolute top-[24%] left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 transition-opacity duration-150 [@media(max-height:500px)]:top-[29%] [@media(max-height:500px)]:flex-row" style={{ opacity: 0 }}>
                     <div className="flex gap-3">
                         <span ref={setHud('countDot0')} style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
                         <span ref={setHud('countDot1')} style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
@@ -3279,7 +3291,7 @@ const TidalRushGame = () => {
                     </div>
                     <div ref={setHud('countText')} className="text-8xl font-black italic text-yellow-300 [@media(max-height:500px)]:text-3xl" style={{ textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #0a6' }} />
                 </div>
-                <div className="absolute text-right text-cyan-50" ref={setHud('col1')} style={{ top: 'calc(5.25rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute text-right text-cyan-50" ref={setHud('col1')} data-hud="col1" style={{ top: 'calc(5.25rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <div className="bg-black/45 border border-cyan-300/30 rounded px-3 py-1.5">
                         <div className="text-[9px] tracking-widest opacity-70">SPEED</div>
                         <div ref={setHud('speed')} className="text-2xl font-black leading-6">0<span className="text-[10px]"> km/h</span></div>

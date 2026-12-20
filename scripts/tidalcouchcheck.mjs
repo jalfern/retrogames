@@ -1,0 +1,132 @@
+// #9346 scout round — the couch-split seam audit. The split pulls P1's
+// speed/rank/clock column left of the seam (#9279), but the centre band
+// (miss toast, air hint, coach line) and the countdown column stayed pinned
+// to 50% — the seam itself. Measured at 1280x720: the MISS toast straddled
+// the seam and painted over the SPEED chip on every miss, the airHint box
+// landed on the rank chip, and the GO column sat on the clock chip through
+// the countdown. The fix rides the centre cluster in the LEFT eye; this
+// check proves it by RECT, in both directions: in the split nothing in the
+// centre cluster intersects col1 and the cluster centre sits in the left
+// eye; solo keeps both at 50% and retiring the seat restores it. Advisory
+// lane tool (#3104 rung 3) — run: npm run tidalcouchcheck.
+import { launch } from './lib/harness.mjs'
+
+const BASE = `http://localhost:${process.env.DEV_PORT || 5173}/retrogames`
+const browser = await launch()
+const out = []
+const ok = (n, c, x = '') => { out.push(`${c ? 'PASS' : 'FAIL'} ${n} ${x}`); if (!c) process.exitCode = 1 }
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+
+const rects = (page) => page.evaluate(() => {
+    const r = (sel) => {
+        const el = document.querySelector(sel)
+        if (!el) return null
+        const b = el.getBoundingClientRect()
+        return { x: b.x, y: b.y, right: b.right, bottom: b.bottom, w: b.width, h: b.height, op: +getComputedStyle(el).opacity }
+    }
+    // the HUD layer, not the window: the arcade rail (--rail-w) insets the
+    // game root, so every % the HUD writes resolves against the layer rect.
+    // Seam = layer centre; left eye centre = layer.x + layer.w/4.
+    const midEl = document.querySelector('[data-hud="mid"]')
+    const op = midEl && midEl.offsetParent
+    const layer = op ? (() => { const b = op.getBoundingClientRect(); return { x: b.x, right: b.right, w: b.width } })() : null
+    return {
+        layer,
+        mid: r('[data-hud="mid"]'), count: r('[data-hud="count"]'),
+        pop: r('[data-hud="pop"]'), col1: r('[data-hud="col1"]'),
+    }
+})
+const hit = (a, b) => a && b && !(a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y)
+const centre = (r) => (r.x + r.right) / 2
+
+try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })
+    page.setDefaultTimeout(60000)
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.goto(`${BASE}/tidal-rush`, { waitUntil: 'load' })
+    await page.waitForFunction('window.__tidalTest', null, { timeout: 20000 })
+    await page.waitForFunction('window.__game', null, { timeout: 20000 })
+    await wait(2000)
+    ok('boots clean', errors.length === 0, errors.join(';'))
+
+    // --- solo baseline: the centre band and the countdown sit at 50%
+    await page.mouse.click(640, 400)
+    await page.waitForFunction(() => window.__tidalTest.probe().screen === 'play', { timeout: 8000 })
+    await wait(600)
+    let R = await rects(page)
+    const seamS = R.layer ? R.layer.x + R.layer.w / 2 : NaN
+    ok('solo mid centred', R.mid && Math.abs(centre(R.mid) - seamS) < 4, R.mid ? `centre ${centre(R.mid).toFixed(0)} want ${seamS.toFixed(0)}` : 'no mid')
+    ok('solo countdown centred', R.count && Math.abs(centre(R.count) - seamS) < 4, R.count ? `centre ${centre(R.count).toFixed(0)} want ${seamS.toFixed(0)}` : 'no count')
+    // NOTE: no band-level "mid clear of col1" assertion — the mid band is a
+    // full-width flex container BY DESIGN (that is how the toast centres);
+    // only its children (toast/legend/countdown) carry pixels. The split
+    // assertions below test the lit toast rect, which is the real paint.
+
+    // quit to the bay, seat P2 with C, race again in the split
+    await page.keyboard.press('?'); await wait(600)
+    await page.keyboard.press('ArrowDown'); await wait(250); await page.keyboard.press('Enter')
+    await wait(900)
+    await page.keyboard.press('KeyC'); await wait(400)
+    const chip = await page.evaluate(() => {
+        const el = [...document.querySelectorAll('div, span, button')].find((n) => /2P ·/.test(n.textContent || '') && (n.textContent || '').length < 12)
+        return el ? el.textContent.trim() : ''
+    })
+    ok('C seats P2', /ON/.test(chip), chip)
+    await page.mouse.click(640, 400)
+    await page.waitForFunction(() => window.__tidalTest.probe().screen === 'play', { timeout: 8000 })
+    await wait(400)
+
+    // --- split leg: the centre cluster rides the LEFT EYE of the HUD layer
+    //     (rail-inset; the seam is the layer centre, not the window centre)
+    R = await rects(page)
+    const seam = R.layer ? R.layer.x + R.layer.w / 2 : NaN
+    const eyeC = R.layer ? R.layer.x + R.layer.w / 4 : NaN
+    ok('split mid edge on seam', R.mid && Math.abs(R.mid.right - seam) < 2, R.mid ? `mid.right ${R.mid.right.toFixed(0)} seam ${seam.toFixed(0)}` : 'no mid')
+    ok('split mid rides left eye', R.mid && Math.abs(centre(R.mid) - eyeC) < 4, R.mid ? `centre ${centre(R.mid).toFixed(0)} want ${eyeC.toFixed(0)}` : 'no mid')
+    ok('split countdown clear of col1', !hit(R.count, R.col1), R.count && R.col1 ? `count ${R.count.x.toFixed(0)}-${R.count.right.toFixed(0)} col1 ${R.col1.x.toFixed(0)}-${R.col1.right.toFixed(0)}` : 'missing')
+    ok('split countdown in left eye', R.count && R.count.right < seam, R.count ? `right ${R.count.right.toFixed(0)}` : 'no count')
+
+    // --- miss-toast leg: straight into the first gate line skips it, the
+    //     toast lights, and it must stay in the left eye, off col1
+    await page.keyboard.down('ArrowUp')
+    let pop = null
+    for (let i = 0; i < 100; i++) {
+        await wait(200)
+        R = await rects(page)
+        if (R.pop && R.pop.op > 0.5 && (R.pop.w > 20)) { pop = R.pop; break }
+        if (i === 40) await page.keyboard.down('ArrowLeft') // force the miss if straight did not
+        if (i === 60) await page.keyboard.up('ArrowLeft')
+    }
+    await page.keyboard.up('ArrowUp')
+    ok('miss toast lit', !!pop, pop ? `w ${pop.w.toFixed(0)}` : 'never lit')
+    if (pop) {
+        ok('split toast clear of col1', !hit(pop, R.col1), `pop ${pop.x.toFixed(0)}-${pop.right.toFixed(0)} col1 ${R.col1.x.toFixed(0)}-${R.col1.right.toFixed(0)}`)
+        ok('split toast inside left eye', pop.right < seam, `right ${pop.right.toFixed(0)} seam ${seam.toFixed(0)}`)
+    }
+
+    // --- retire leg: leaving RACE retires the seat; the centre rides 50% again
+    await page.keyboard.press('?'); await wait(600)
+    await page.keyboard.press('ArrowDown'); await wait(250); await page.keyboard.press('Enter')
+    await wait(900)
+    await page.keyboard.press('ArrowUp'); await wait(300) // race -> series: the seat retires
+    await page.keyboard.press('ArrowDown'); await wait(300) // series -> race
+    const chip2 = await page.evaluate(() => {
+        const el = [...document.querySelectorAll('div, span, button')].find((n) => /2P ·/.test(n.textContent || '') && (n.textContent || '').length < 12)
+        return el ? el.textContent.trim() : ''
+    })
+    ok('leaving race retires seat', /OFF/.test(chip2), chip2)
+    await page.mouse.click(640, 400)
+    await page.waitForFunction(() => window.__tidalTest.probe().screen === 'play', { timeout: 8000 })
+    await wait(600)
+    R = await rects(page)
+    const seamR = R.layer ? R.layer.x + R.layer.w / 2 : NaN
+    ok('retired mid centred again', R.mid && Math.abs(centre(R.mid) - seamR) < 4, R.mid ? `centre ${centre(R.mid).toFixed(0)} want ${seamR.toFixed(0)}` : 'no mid')
+    ok('zero pageerrors', errors.length === 0, errors.slice(0, 3).join(';'))
+    await page.close()
+} finally {
+    await browser.close()
+}
+console.log(out.join('\n'))
+console.log(out.every((l) => l.startsWith('PASS')) ? 'TIDAL COUCH CHECK GREEN' : 'TIDAL COUCH CHECK RED')
+process.exit(process.exitCode || 0)
