@@ -532,24 +532,63 @@ export function detailTexture(theme) {
             // blue-grey cast into every snow pixel under the wind motifs.
             g.fillStyle = night ? '#c8cce8' : '#f7f9fc'
             g.fillRect(0, 0, 256, 256)
-            // wind cords: soft dark troughs with lit crests, integer sine
-            // cycles across x so the tile wraps seamlessly east-west
+            // #9283 item 1: the field no longer wears contour rings. The old
+            // motif was four full-width parallel sine cords per tile — at chase
+            // distance they averaged into regular horizontal lines down the
+            // snowfield, reading as contour map, not weather. The replacement
+            // is irregular wind scour: soft mottle blotches (mid-scale tone so
+            // a distant field is not a flat gradient) plus broken sastrugi
+            // strokes at varied angles around one dominant wind bearing. Every
+            // motif is stamp-drawn at the wrap offsets so the tile stays
+            // seamless (seamless() alone cannot fix an edge-crossing stroke).
             const rnd = lcg(7717)
-            const n = 4
-            for (let i = 0; i < n; i++) {
-                const y = (i + 0.5) * (256 / n)
-                const cy = 1 + Math.floor(rnd() * 3)
-                const ph = rnd() * Math.PI * 2
-                const amp = 4 + rnd() * 3
-                for (const [style, lift] of [['rgba(96,108,140,0.24)', 0], ['rgba(255,255,255,0.30)', -2.5]]) {
-                    g.strokeStyle = style
-                    g.lineWidth = lift === 0 ? 5 : 2.6
-                    g.beginPath()
-                    for (let px = 0; px <= 256; px += 4) {
-                        const yy = y + lift + amp * Math.sin((px / 256) * Math.PI * 2 * cy + ph)
-                        if (px === 0) g.moveTo(px, yy); else g.lineTo(px, yy)
-                    }
-                    g.stroke()
+            const wrap = (px, py, fn) => {
+                for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) fn(px + dx, py + dy)
+            }
+            // mottle blotches: big soft radial tones, dark and light alternating
+            for (let i = 0; i < 7; i++) {
+                const px = rnd() * 256, py = rnd() * 256
+                const r = 46 + rnd() * 62
+                const dark = i % 2 === 0
+                const a = 0.05 + rnd() * 0.05
+                wrap(px, py, (x, y) => {
+                    const grad = g.createRadialGradient(x, y, r * 0.15, x, y, r)
+                    grad.addColorStop(0, dark ? `rgba(120,134,168,${a})` : `rgba(255,255,255,${a * 1.5})`)
+                    grad.addColorStop(1, 'rgba(255,255,255,0)')
+                    g.fillStyle = grad
+                    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill()
+                })
+            }
+            // sastrugi: broken wind ridges. One dominant bearing (~1.1 rad off
+            // the fall line) with per-stroke jitter; each ridge is 2-3 short
+            // segments with gaps, a dark trough and a lit crest offset upwind.
+            const wind = 1.1
+            for (let i = 0; i < 16; i++) {
+                const px = rnd() * 256, py = rnd() * 256
+                const ang = wind + (rnd() - 0.5) * 1.1
+                const len = 16 + rnd() * 30
+                const segs = 2 + Math.floor(rnd() * 2)
+                for (let sg = 0; sg < segs; sg++) {
+                    const x0 = px + Math.cos(ang) * sg * (len / segs) * 1.35
+                    const y0 = py + Math.sin(ang) * sg * (len / segs) * 1.35
+                    const sl = (len / segs) * (0.6 + rnd() * 0.4)
+                    const bend = (rnd() - 0.5) * 0.7
+                    wrap(x0, y0, (x, y) => {
+                        for (const [style, lift, w] of [
+                            [night ? 'rgba(10,14,44,0.20)' : 'rgba(96,108,140,0.20)', 0, 3.4],
+                            [night ? 'rgba(190,200,240,0.26)' : 'rgba(255,255,255,0.26)', -2.2, 1.6],
+                        ]) {
+                            g.strokeStyle = style
+                            g.lineWidth = w
+                            g.beginPath()
+                            g.moveTo(x + Math.cos(ang) * lift, y + Math.sin(ang) * lift)
+                            g.quadraticCurveTo(
+                                x + Math.cos(ang + bend) * sl * 0.5, y + Math.sin(ang + bend) * sl * 0.5 + lift,
+                                x + Math.cos(ang) * sl, y + Math.sin(ang) * sl + lift,
+                            )
+                            g.stroke()
+                        }
+                    })
                 }
             }
             // crust: a few branching crack lines
@@ -1309,6 +1348,65 @@ export function buildSky(course) {
             peak.add(cap)
         }
         g.add(peak)
+    }
+
+    // #9283 item 1: treeline break — a band of pines skirt the lower slope of
+    // every peak, so each cone reads as a mountain with a forest hem instead
+    // of one unshaded tone from base to tip. The band sits under the snowline
+    // (f ≤ 0.29 of the cone, caps start at 0.345) and the per-instance colour
+    // carries that peak's own haze tier, so the hem recedes with the range
+    // instead of pasting one green ring on the horizon. One InstancedMesh for
+    // the whole ring — a single draw call; the plan is hash-seeded so every
+    // load grows the same forest (same law as peaksRing).
+    {
+        const treeGeo = new THREE.ConeGeometry(1, 1, 5)
+        const treeMat = new THREE.MeshLambertMaterial({ color: 0xffffff })
+        const base = course.theme === 'night' ? new THREE.Color(0x1c2a44)
+            : course.theme === 'dusk' ? new THREE.Color(0x2a4a46)
+                : new THREE.Color(0x2c6a3a)
+        const entries = []
+        for (let ti = 0; ti < peaks.length; ti++) {
+            const pk = peaks[ti]
+            const spin = hash(pk.ang * 5.3) * Math.PI
+            const px = Math.sin(pk.ang) * pk.dist
+            const pz = Math.cos(pk.ang) * pk.dist
+            const py = -pk.h + pk.tip + pk.h / 2
+            const cs = Math.cos(spin), sn = Math.sin(spin)
+            const n = 6 + Math.floor(hash(ti * 41.3 + 5.7) * 7)
+            const haze = hazeTier(aerialHaze(pk.dist))
+            const col = base.clone().lerp(fogC, Math.min(1, haze * 0.92 + 0.04))
+            for (let k = 0; k < n; k++) {
+                const f = 0.05 + hash(ti * 3.1 + k * 7.7) * 0.24      // up from the cone base
+                const a = hash(ti * 11.9 + k * 3.3) * Math.PI * 2     // around the cone
+                const r = pk.rad * (1 - f) * (1.0 + hash(ti * 5.5 + k * 1.9) * 0.05)
+                const th = 9 + hash(ti * 13.1 + k * 9.4) * 8          // tree height, m
+                // cone-local surface point, base sunk a little into the slope
+                const lx = Math.cos(a) * r
+                const lz = Math.sin(a) * r
+                const ly = -pk.h / 2 + f * pk.h - th * 0.12 + th / 2
+                // peak transform T · Ry(spin) · S(sx,1,sz) applied to the local point
+                const ex = pk.sx * lx, ez = pk.sz * lz
+                entries.push({
+                    x: px + cs * ex + sn * ez,
+                    y: py + ly,
+                    z: pz - sn * ex + cs * ez,
+                    rw: th * 0.21, th, col,
+                })
+            }
+        }
+        const im = new THREE.InstancedMesh(treeGeo, treeMat, entries.length)
+        const m4 = new THREE.Matrix4()
+        const q = new THREE.Quaternion()
+        const v = new THREE.Vector3()
+        const sc = new THREE.Vector3()
+        entries.forEach((e, i) => {
+            m4.compose(v.set(e.x, e.y, e.z), q, sc.set(e.rw, e.th, e.rw))
+            im.setMatrixAt(i, m4)
+            im.setColorAt(i, e.col)
+        })
+        im.instanceMatrix.needsUpdate = true
+        if (im.instanceColor) im.instanceColor.needsUpdate = true
+        g.add(im)
     }
     return g
 }
