@@ -3061,7 +3061,7 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         jsxS.includes('const finishT = her && her.finished ? her.finishT : gs.t')
             && jsxS.includes('const record = prev == null || finishT < prev')
             && jsxS.includes('saveTTBest(course.key, finishT)')
-            && jsxS.includes('tt = { record, prev, name: course.name, t: finishT }')
+            && jsxS.includes('tt = { record, prev, name: course.name, t: finishT, streak }')
             && jsxS.includes('setResult({ place: gs.rank, t: finishT')
             && !jsxS.includes('setResult({ place: gs.rank, t: gs.t'),
         'finish card still books drain-time gs.t — one race, two times')
@@ -5585,7 +5585,8 @@ console.log('\n24. the hull reflection (rung 9)')
     ok('TT DNF: the book write and the record sting ride one guard',
         // #9165: the guarded write books finishT (the crossing tick's time),
         // never drain-time gs.t — the pin rides the guard, not the time source.
-        jsxTT.includes('if (record) { saveTTBest(course.key, finishT); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = finishT; sfx.record(true) }'))
+        // #9375: the streak write rides the SAME guard — one ledger, one guard.
+        jsxTT.includes('if (record) { saveTTBest(course.key, finishT); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); saveTTStreak(course.key, streak); ttBestRef.current = finishT; sfx.record(true) }'))
     ok('TT DNF: the sting has no second, unguarded call site',
         jsxTT.split('sfx.record(').length === 3)
 }
