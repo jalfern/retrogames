@@ -59,6 +59,105 @@ export const SPOT_PAD = { x0: 15.5, x1: 21.0, z0: -2.5, z1: 1.0 }
 // of z = 5.0 so the trench corridor and letter lanes stay plaza-flat.
 export const APRON_H = 1.1
 
+// ── THE CONTOUR (#9342): poured ground that undulates ───────────────────────
+// The baseline's skated surface read as flat tan plates — the park's own
+// features (pipe, bowl, trench, quarterpipe, kickers, the spot) undulate,
+// but every metre BETWEEN them was poured dead flat, so the open ground had
+// no flow: the director's pass-193 read against the five frozen sheets —
+// the reference parks ride banked transitions and quarters so the surface
+// undulates and the skater is always on a transition. This is the plaza's
+// answer: a poured undulation, two octaves of the park's own value-noise
+// grain (wearHash — the wear laws' shape, single-sourced so the contour and
+// the wear can never drift) over 11 m and 23 m cells, ±0.8 m total, peak
+// grade ~0.18 — the gentle half of the pump hill band (PUMP_HILL_SLOPE
+// 0.30): a bank here is pumpable THROUGH, never a wall, never a stall.
+//
+// THE LINES STAY BYTE-IDENTICAL — the whole point: the contour vanishes on
+// every ridden surface (the feature footprints dilated past their own blend
+// fades, the wear corridors, the frozen cruise polyline and the win-line
+// legs the streams replay, the letter and gem pads, the secret's hole) and
+// fades at the plaza's own edge so the district seam (x = MESH_RANGE) never
+// feels it. What is left is the open ground — the pour between the lines —
+// where a free ride now rolls over banks instead of plates. The keepout
+// literals mirror grindcheck's PB9204 corridors and the LETTERS/GEMS pads;
+// grindcheck's frozen-stream replays are the proof they never drift.
+const CONTOUR_KEEP = [
+    // the feature footprints, dilated +2.5 past their own blend fades
+    [-14.5, 32.5, -50, -28.5],   // the upper deck slab
+    [-3.5, 15.5, -33.5, -14.5],  // the drop-in ramp
+    [-47.5, -22.5, -24.5, 12.5], // the halfpipe
+    [-5.5, 15.5, 1.5, 12.5],     // the trench
+    [-34.5, -1.5, 5.5, 16.5],    // the south quarterpipe wall
+    [-34.5, 4.5, 11.5, 26],      // the roof deck
+    [-3.5, 13.5, -1.5, 7],       // kicker K1
+    [-22.5, -11.5, -9, -1],      // kicker K2
+    [19, 34, -9, 7.5],           // the apron
+    [13, 23.5, -16, 3.5],        // THE SPOT and its pad
+    [-18.5, 0.5, -10.5, 6.5],    // the plaza rail's corridor (#9042's band)
+]
+// the frozen lines' corridors — grindcheck's CRUISE9204 (the run-flat trace)
+// and PB9204_LEGS (the recorded win line). The contour keeps them flat so
+// every frozen replay stays byte-identical; the legs mirror grindcheck's own
+// record of the v0 line.
+const CONTOUR_FROZEN = [
+    [[7.13, 12.78], [6.2, 12.17], [5.49, 13.01], [6.29, 13.72], [6.99, 12.95], [6.25, 12.25], [5.56, 12.96], [6.24, 13.66], [6.93, 13], [6.29, 12.31], [5.08, 12.66], [3.74, 12.63], [2.45, 12.27], [1.17, 11.9], [-0.1, 11.54], [-1.38, 11.17], [-2.65, 10.81], [-3.92, 10.45], [-5.18, 10.09], [-6.43, 9.73], [-7.69, 9.37], [-8.94, 9.02], [-10.2, 8.66], [-11.45, 8.3], [-12.71, 7.94], [-13.96, 7.59], [-15.2, 7.23], [-16.45, 6.88], [-17.68, 6.48], [-18.9, 6.08], [-20.12, 5.68], [-21.34, 5.28], [-22.56, 4.92], [-23.8, 4.62], [-25.03, 4.32], [-26.32, 4.01], [-27.69, 3.67]],
+    [[2.9, 7.3, -25.5, -3.3], [2.0, 5.9, -6.3, 14.1], [-1.8, 5.0, 11.1, 17.8], [-9.0, 1.2, 4.7, 17.8], [-20.1, -6.0, -12.8, 7.7], [-28.0, -17.1, -30.3, -9.8], [-28.0, -9.2, -36.8, -27.3]],
+]
+// the collectibles' pads — the letter/gem anchors the frozen lines close on
+// (the letters ride the wear corridors; the gems' pads are named here so the
+// contour can never move a gem's ground under it)
+const CONTOUR_PADS = [
+    [5.8, -25], [4.5, 3.5], [5, 13], [-35, -3.8], [-12, -1],   // S K A T E
+    [-26, 18], [-21, 18], [-16, 18], [-11, 18],                // the roof line
+    [26, 6], [28, 6], [24, 6], [26, 8], [26, 4], [27.4, 7.4],  // the secret hoard
+    [-40, -16], [18, -14], [-16, 9], [30, 14],                 // the far corners
+]
+// value noise over an s-metre cell, -1..1 — wearNoise's own bilinear-smoothed
+// shape over wearHash's grain, at the contour's own cell size
+function contourNoise(x, z, s) {
+    const xi = Math.floor(x / s), zi = Math.floor(z / s)
+    const fx = x / s - xi, fz = z / s - zi
+    const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz)
+    const a = wearHash(xi, zi), b = wearHash(xi + 1, zi)
+    const c = wearHash(xi, zi + 1), d = wearHash(xi + 1, zi + 1)
+    return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1
+}
+// the leg boxes of the frozen corridors — a leg is a box, not a polyline
+const distToBox = (x, z, b) => Math.max(b[0] - x, x - b[1], b[2] - z, z - b[3], 0)
+// contourAt — the poured undulation × the keepout gate. Zero on every ridden
+// surface and at the plaza's edge; ±0.8 m in the open pour between the lines.
+function contourAt(x, z) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return 0
+    let g = 1
+    // the plaza's edge fade — the district seam never feels the contour
+    g *= 1 - ss(44, 47, Math.abs(x))
+    g *= 1 - ss(44, 47, Math.abs(z))
+    // the feature footprints and the rail corridor
+    for (const b of CONTOUR_KEEP) g *= ss(0, 2.5, distToBox(x, z, b))
+    // the bowl and the secret's hole — dilated past their own lips
+    const r2 = ((x - 38) / 8) ** 2 + ((z + 7) / 9) ** 2
+    g *= ss(1.0, 1.45, r2)
+    const r3 = ((x - SECRET.x) / SECRET.r) ** 2 + ((z - SECRET.z) / SECRET.r) ** 2
+    g *= ss(1.0, 1.35, r3)
+    // the wear corridors — the park's own record of the ridden lines
+    for (const L of WEAR_LINES) g *= ss(L.w + 2.0, L.w + 4.5, lineDist(L.pts, x, z))
+    // the frozen lines' corridors — the cruise trace and the win-line legs
+    const cruise = CONTOUR_FROZEN[0]
+    for (let k = 0; k + 1 < cruise.length; k++) {
+        const [ax, az] = cruise[k], [bx, bz] = cruise[k + 1]
+        const dx = bx - ax, dz = bz - az
+        const L2 = dx * dx + dz * dz
+        const t = L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0
+        g *= ss(2.5, 5.0, Math.hypot(x - (ax + dx * t), z - (az + dz * t)))
+    }
+    for (const b of CONTOUR_FROZEN[1]) g *= ss(2.5, 5.0, distToBox(x, z, b))
+    // the collectibles' pads
+    for (const [px, pz] of CONTOUR_PADS) g *= ss(1.6, 4.0, Math.hypot(x - px, z - pz))
+    if (g <= 0) return 0
+    // the pour itself — two octaves of the park's own grain
+    return g * (0.55 * contourNoise(x, z, 11) + 0.25 * contourNoise(x, z, 23))
+}
+
 /** Park surface height at (x, z). Every feature blends to its neighbours. */
 export function parkHeight(x, z) {
     let h = 0
@@ -136,7 +235,10 @@ export function parkHeight(x, z) {
             h += (LEDGE_Y - (LEDGE_Y / 3) * (i + ss(0.3, 1, f))) * sx
         }
     }
-    return h
+    // THE CONTOUR (#9342) — the open pour between the lines undulates; every
+    // ridden surface is gated flat above, so the features and the frozen
+    // replays never feel it.
+    return h + contourAt(x, z)
 }
 
 /** Baked shading factor for the renderer (#3233 tail) — VISUAL ONLY, the sim
