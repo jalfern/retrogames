@@ -29952,6 +29952,184 @@ const WORDS62 = {
         `bad=${bad9160.length} dressed=${dressed9160}/${AMBC9160.COMMONS_LINE_KIT.length} colliders=${AMBC9160.PROP_COLLIDERS.length}`)
 }
 
+// #9204 — THE PLAZA LINE WEARS ITS DRESSING: the cruise band's flat run,
+// dressed with the plaza's own shipped families. The frozen cruise (ticks
+// 340-700, pure ground — the scout's run-flat sheet reads a bare jointed
+// concrete joint with only the transition wall as mid-ground mass) circles
+// the plaza's east shoulder and runs the west diagonal with nothing at eye
+// level beside it. The fix names the law in code (PLAZA_LINE_BAND +
+// PLAZA_LINE_ANCHORS + PLAZA_LINE_KIT in ambience.js) and seats eight of the
+// plaza's dressing families — bus stop, palms, planters, benches, lamps,
+// bins, bollards, signs (#9042's mid-ground row's own vocabulary: a family
+// sentence, not invention) — in the two legal pockets the plaza's own kit
+// law leaves: the east shoulder (x 5..8.75, z 11.5..16.25, south of the
+// rider's wiggle) and the west diagonal's outer column (x -23.5..-18,
+// z 3..8, off leg 4 by #8948's own margins). The sealed mid-section
+// (samples s14-s24) stays bare BY THE LAW'S OWN SPEECH: the trench band's
+// margin, the rail corridor and leg 3's box seal it, nearest legal ground
+// 5.29 m — no invention fills it. The line kit joins PROP_COLLIDERS through
+// the same >= 1.5 m filter so the chase camera's sight-line walk refuses its
+// columns (#9001/#9054's law); bollards and the other low kinds stand below
+// the lens->skater line and stay off it. Draw-only: sim.js hears zero bytes.
+// Prove-red: MUT=plazalineoff empties PLAZA_LINE_ANCHORS — the distributed
+// dressing count falls to zero and the wire row reddens.
+{
+    const ambRaw9204 = readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+    const artRaw9204 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const simRaw9204 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    // the plant: empty the line kit — the cruise band returns to bare concrete
+    const ambMut9204 = MUT === 'plazalineoff'
+        ? ambRaw9204.replace(/const PLAZA_LINE_ANCHORS = \[[\s\S]*?\n\]/, 'const PLAZA_LINE_ANCHORS = []')
+        : ambRaw9204
+    const n9204 = (s, sub) => s.split(sub).length - 1
+    const slice9204 = (s) => {
+        const i = s.indexOf('const PLAZA_LINE_ANCHORS = [')
+        const j = s.indexOf('export const PLAZA_LINE_KIT')
+        return i >= 0 && j > i ? s.slice(i, j) : ''
+    }
+    const slc9204 = slice9204(ambMut9204)
+    const PLAZA_LINE_KINDS9204 = ['stop', 'palm', 'planter', 'bench', 'lamp', 'bin', 'bollard', 'sign']
+    const kinds9204 = PLAZA_LINE_KINDS9204.filter((k) => slc9204.includes(`kind: '${k}'`)).length
+    const anchorCount9204 = (slc9204.match(/kind: '/g) || []).length
+    const spine9204 = ['stop', 'palm', 'planter', 'bench', 'lamp'].every((k) => slc9204.includes(`kind: '${k}'`))
+    ok('#9204 the plaza-line dressing law — the cruise band\'s flat run is dressed with the plaza\'s own shipped families, designed not scattered: PLAZA_LINE_BAND names the band (x -28..9, z 2.5..16.5 — the cruise strip and the dressing margins of both pockets, clear of the drop-in, the deck, the halfpipe, the trench, both kickers, the spot, the rail corridor, the apron and every win-line leg by #9042\'s own margins), PLAZA_LINE_KIT seats eight of the plaza\'s dressing families along it (bus stop, palms, planters, benches, lamps, bins, bollards, signs — #9042\'s mid-ground row\'s own vocabulary, no invention), the line kit joins PROP_COLLIDERS through the same >= 1.5 m filter so the camera\'s sight-line walk refuses its columns, and the sim hears none of it; prove-red: MUT=plazalineoff empties PLAZA_LINE_ANCHORS and the distributed-dressing count falls to zero',
+        n9204(ambMut9204, 'export const PLAZA_LINE_BAND = { x0: -28, x1: 9, z0: 2.5, z1: 16.5 }') === 1
+        && anchorCount9204 >= 12
+        && kinds9204 >= 6
+        && spine9204
+        && n9204(artRaw9204, '...PLAZA_LINE_KIT') === 1
+        && n9204(ambMut9204, '...PLAZA_LINE_KIT.filter(') === 1
+        && !/PLAZA_LINE/.test(simRaw9204),
+        `anchors=${anchorCount9204} kinds=${kinds9204}/8 spine=${spine9204} artJoin=${n9204(artRaw9204, '...PLAZA_LINE_KIT')} simClean=${!/PLAZA_LINE/.test(simRaw9204)}`)
+
+    // the runtime row — the shipped scene wears the law: every line anchor
+    // sits inside the band on flat plaza concrete and off every ridden
+    // surface (the #9042 kit law's own predicates, block-local copies — its
+    // literals are block-scoped) and >= 1.5 m from the frozen cruise polyline
+    // (the lens->skater line stays clear), every anchor carries scene geometry
+    // at eye level or mid-ground (the kit renderer covers every kind it names
+    // — a dropped kind reddens this row), the dressing is DISTRIBUTED along
+    // the open cruise (every sample with legal ground within 5 m has an anchor
+    // within 5 m; the sealed mid-section s14-s24 is exempt BY NAME — the
+    // plaza's own kit law speaks, no invention), and the refusal set carries
+    // the kit's OCCLUDING columns only
+    const ctx9204 = new Proxy({}, {
+        get: (t, p) => (p in t ? t[p] : (..._a) => ({ addColorStop() {} })),
+        set: (t, p, v) => { t[p] = v; return true },
+    })
+    const prevDoc9204 = globalThis.document
+    Object.defineProperty(globalThis, 'document', {
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9204 }) },
+        configurable: true, writable: true,
+    })
+    const THREE9204 = await import('three')
+    const AMBC9204 = await import('../src/games/GrindCity/ambience.js')
+    const AA9204 = await import('../src/games/GrindCity/art.js')
+    // guarded: pre-fix the exports don't exist yet — the reproduce reddens the
+    // rows through the length thresholds, not a crash (a crash without the
+    // verdict tail is a harness fault, #6203)
+    const KIT9204 = AMBC9204.PLAZA_LINE_KIT || []
+    const BAND9204 = AMBC9204.PLAZA_LINE_BAND || { x0: 0, x1: 0, z0: 0, z1: 0 }
+    const scene9204 = new THREE9204.Scene()
+    AA9204.buildPark(scene9204)
+    await AA9204.buildCity(scene9204)
+    scene9204.updateMatrixWorld(true)
+    const meshes9204 = []
+    scene9204.traverse((o) => { if (o.isMesh) meshes9204.push(o.getWorldPosition(new THREE9204.Vector3())) })
+    const PB9204_BANDS = [
+        [-1, 13, -31, -17],      // the drop-in ramp
+        [-12, 30, -48, -31],     // the deck slab and its west fade seat
+        [-45, -25, -22, 10],     // the halfpipe
+        [-3, 13, 4, 10],         // the trench
+        [-1, 11, 1, 4.5],        // kicker K1
+        [-20, -14, -6.5, -3.5],  // kicker K2
+        [15.5, 21, -13.5, 1],    // THE SPOT and its pad
+        [-16, -2, -8, 4],        // the plaza rail's corridor
+        [21.5, 31.5, -6.5, 5],   // the apron
+    ]
+    const PB9204_LEGS = [
+        [2.9, 7.3, -25.5, -3.3],    // leg 0: drop-in bottom → gap-lane head
+        [2.0, 5.9, -6.3, 14.1],     // leg 1: the gap lane south
+        [-1.8, 5.0, 11.1, 17.8],    // leg 2: the south turn
+        [-9.0, 1.2, 4.7, 17.8],     // leg 3: the west climb
+        [-20.1, -6.0, -12.8, 7.7],  // leg 4: the west diagonal
+        [-28.0, -17.1, -30.3, -9.8],// leg 5: the north-west curve
+        [-28.0, -9.2, -36.8, -27.3],// leg 6: the north edge east
+    ]
+    // the frozen cruise polyline — the run-flat trace (ticks 340-700), the
+    // path the pair-leg recording drives; byte-identical to the frozen path
+    const CRUISE9204 = [
+        [7.13, 12.78], [6.2, 12.17], [5.49, 13.01], [6.29, 13.72], [6.99, 12.95],
+        [6.25, 12.25], [5.56, 12.96], [6.24, 13.66], [6.93, 13], [6.29, 12.31],
+        [5.08, 12.66], [3.74, 12.63], [2.45, 12.27], [1.17, 11.9], [-0.1, 11.54],
+        [-1.38, 11.17], [-2.65, 10.81], [-3.92, 10.45], [-5.18, 10.09], [-6.43, 9.73],
+        [-7.69, 9.37], [-8.94, 9.02], [-10.2, 8.66], [-11.45, 8.3], [-12.71, 7.94],
+        [-13.96, 7.59], [-15.2, 7.23], [-16.45, 6.88], [-17.68, 6.48], [-18.9, 6.08],
+        [-20.12, 5.68], [-21.34, 5.28], [-22.56, 4.92], [-23.8, 4.62], [-25.03, 4.32],
+        [-26.32, 4.01], [-27.69, 3.67],
+    ]
+    const distToPath9204 = (x, z) => {
+        let best = Infinity
+        for (let i = 0; i + 1 < CRUISE9204.length; i++) {
+            const [ax, az] = CRUISE9204[i], [bx, bz] = CRUISE9204[i + 1]
+            const dx = bx - ax, dz = bz - az
+            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+            best = Math.min(best, Math.hypot(x - (ax + dx * t), z - (az + dz * t)))
+        }
+        return best
+    }
+    // a legal ground cell: flat plaza, off every ridden surface by #9042's
+    // own predicates, and clear of the lens->skater line (the same 1.5 m the
+    // kit's own anchors must keep)
+    const legal9204 = (c) => {
+        if (c.x < -BOUND || c.x > BOUND || c.z < -BOUND || c.z > BOUND) return false
+        if (Math.abs(parkHeight(c.x, c.z)) > 1e-9) return false
+        for (const [x0, x1, z0, z1] of PB9204_BANDS) {
+            if (c.x > x0 - 1.5 && c.x < x1 + 1.5 && c.z > z0 - 1.5 && c.z < z1 + 1.5) return false
+        }
+        for (const [x0, x1, z0, z1] of PB9204_LEGS) {
+            if (c.x > x0 && c.x < x1 && c.z > z0 && c.z < z1) return false
+        }
+        const r2 = ((c.x - SECRET.x) / SECRET.r) ** 2 + ((c.z - SECRET.z) / SECRET.r) ** 2
+        if (r2 < 1.2) return false
+        if (distToPath9204(c.x, c.z) < 1.5) return false
+        return true
+    }
+    const bad9204 = KIT9204.filter((c) => {
+        if (c.x < BAND9204.x0 || c.x > BAND9204.x1 || c.z < BAND9204.z0 || c.z > BAND9204.z1) return true
+        if (!legal9204(c)) return true
+        return false
+    })
+    const dressed9204 = KIT9204.filter((c) => meshes9204.some((p) =>
+        Math.abs(p.x - c.x) < 1 && Math.abs(p.z - c.z) < 1 && p.y > 0.2 && p.y < 3.4)).length
+    // the distributed-coverage law: every open cruise sample (legal ground
+    // within 5 m) must have an anchor within 5 m. The sealed mid-section
+    // s14-s24 is exempt BY NAME — the trench band's margin, the rail corridor
+    // and leg 3's box seal it (nearest legal ground 5.29 m); the plaza's own
+    // kit law speaks, no invention fills the gap.
+    const cells9204 = []
+    for (let gx = -30; gx <= 14; gx += 0.5)
+        for (let gz = -4; gz <= 18; gz += 0.5)
+            if (legal9204({ x: gx, z: gz })) cells9204.push([gx, gz])
+    let uncovered9204 = 0
+    let open9204 = 0
+    CRUISE9204.forEach(([x, z], i) => {
+        if (i >= 14 && i <= 24) return
+        if (!cells9204.some(([cx, cz]) => Math.hypot(cx - x, cz - z) < 5)) return
+        open9204++
+        if (!KIT9204.some((c) => Math.hypot(c.x - x, c.z - z) < 5)) uncovered9204++
+    })
+    if (prevDoc9204 === undefined) { try { delete globalThis.document } catch { /* keep */ } }
+    else Object.defineProperty(globalThis, 'document', { value: prevDoc9204, configurable: true, writable: true })
+    ok('#9204 the line dressing\'s runtime row — the shipped scene wears the law: every PLAZA_LINE_KIT anchor sits inside PLAZA_LINE_BAND on flat plaza concrete and off every ridden surface (the #9042 kit law\'s own predicates) and >= 1.5 m from the frozen cruise polyline, every anchor carries scene geometry at eye level or mid-ground (the kit renderer covers every kind it names — a dropped kind reddens this row), the dressing is DISTRIBUTED along the open cruise (every sample with legal ground within 5 m has an anchor within 5 m; the sealed mid-section s14-s24 is exempt BY NAME — the plaza\'s own kit law speaks, no invention fills it), and the refusal set carries the kit\'s OCCLUDING columns only (the lamp column at -18,8 stands in PROP_COLLIDERS; the bench column at -20.25,7.25 stands below the lens->skater line and stays off it — #9001\'s post law)',
+        bad9204.length === 0 && dressed9204 === KIT9204.length
+        && KIT9204.length >= 12
+        && uncovered9204 === 0
+        && AMBC9204.PROP_COLLIDERS.some((p) => Math.abs(p.x + 18) < 0.01 && Math.abs(p.z - 8) < 0.01)
+        && !AMBC9204.PROP_COLLIDERS.some((p) => Math.abs(p.x + 20.25) < 0.01 && Math.abs(p.z - 7.25) < 0.01),
+        `bad=${bad9204.length}${bad9204.length ? ': ' + bad9204.map((c) => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''} dressed=${dressed9204}/${KIT9204.length} kit=${KIT9204.length} open=${open9204} uncovered=${uncovered9204}`)
+}
+
 // Verdict contract (#6203, #7978): these tail lines are the only signal the
 // `--mutate` parent reads — a crash without them is a harness fault, not a survivor.
 // A missed plant anchor (exit 2) is a harness fault too: the child ran pristine.
