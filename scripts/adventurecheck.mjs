@@ -1722,8 +1722,12 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['#1572: the variant never reaches the sim (SELECT GAME is a lie)', I,
             'sim = createSim(seedRng(seed), variant)',
             'sim = createSim(seedRng(seed))'],
+        // re-pinned by the #9409 scout round: the readout moved from index.jsx's
+        // 0.82/28 frame into attract.js (0.54/24) when the attract art was
+        // extracted — the anchor tracked the old bytes, so the mutant never
+        // planted and the suite cried anchor-missing instead of dying.
         ['#1572: the attract hides the variant (no dot-matrix readout)', AF,
-            "{ text: String(variant), x: w / 2, y: h * 0.82, size: 28, col: '#ffff00', glow: 0 },",
+            "{ text: String(variant), x: w / 2, y: h * 0.54, size: 24, col: '#ffff00', glow: 0 },",
             ''],
         ['#1591: state().hash drops the digest (the nightly false softlock returns)', I,
             'hash: stateHash(sim),',
