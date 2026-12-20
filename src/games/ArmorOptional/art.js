@@ -1007,9 +1007,18 @@ function paintIcon(ctx, ic, camX, tick) {
 }
 
 function wallTorch(ctx, x, y, phase) {
+    // The warm half of the palette says so wherever the flame burns (#9285):
+    // a quantized halo on the flame and a low pool on the stone around it,
+    // breathing with the flicker — the rampart finally answers the moon.
+    // The crypt's slice-32 pools stack on this; that stacking is the point.
+    const f = (phase >> 2) % 3
+    ctx.globalAlpha = 0.1 + (f === 1 ? 0.03 : 0)
+    disc(ctx, x, y + 1, 6, '#f08020')
+    ctx.globalAlpha = 0.05 + (f === 2 ? 0.02 : 0)
+    disc(ctx, x, y + 5, 13, '#f8d048')
+    ctx.globalAlpha = 1
     ctx.fillStyle = '#404858'
     ctx.fillRect(x - 1, y + 4, 2, 4)
-    const f = (phase >> 2) % 3
     ctx.fillStyle = '#f08020'
     ctx.fillRect(x - 2, y - 2 + (f === 1 ? 1 : 0), 4, 5)
     ctx.fillStyle = '#f8d040'
