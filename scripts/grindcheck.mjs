@@ -100,7 +100,7 @@
 // trigger). Measured: every plaza card is
 // won by every line with zero stalls; recovery median 4.5 s, none never.
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, chainKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_BAND, COMMONS_LINE_KIT, PROP_COLLIDERS, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, YARDS_LOOK, STREETLINE_KIT, PLAZA_BAND_KIT, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, CANAL_KIT, QUAY_CLUSTERS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
@@ -28915,8 +28915,8 @@ const WORDS62 = {
     const cnt70 = (hay, needle) => hay.split(needle).length - 1
 
     // L1 — the roster: six stances, one trade each, no dominance.
-    ok('#7970 the roster is seven stances and every non-local rides ONE UP ONE DOWN — THE LOCAL is the flat baseline (k = 1 on every channel), THE BOMBER { pop 1.6, roll 0.85, land 1 }, THE FLOWRIDER { pop 0.85, roll 1.5, land 1 }, THE GRINDER { pop 1, roll 0.9, land 1.5 }, (#8097) THE PIVOT { pop 0.85, roll 1, land 1.15 }, (#8220) THE LINKER { pop 1.15, roll 1, land 0.85 } and (#8764) THE BUFFER { pop 1, roll 1.15, land 0.85 } each carry exactly one channel above 1 and exactly one below, the third stays at 1 — a stance is a trade, never a free upgrade. And NO PAIR DOMINATES: for any two personas, one is never >= on all three channels with a strict win somewhere — a hierarchy of stances would make the shelf a tax, so the trade is the point',
-        RID70.RIDER_IDS.join(',') === 'local,bomber,flow,grinder,pivot,linker,buffer'
+    ok('#7970 the roster is eight stances and every non-local rides ONE UP ONE DOWN — THE LOCAL is the flat baseline (k = 1 on every channel), THE BOMBER { pop 1.6, roll 0.85, land 1 }, THE FLOWRIDER { pop 0.85, roll 1.5, land 1 }, THE GRINDER { pop 1, roll 0.9, land 1.5 }, (#8097) THE PIVOT { pop 0.85, roll 1, land 1.15 }, (#8220) THE LINKER { pop 1.15, roll 1, land 0.85 }, (#8764) THE BUFFER { pop 1, roll 1.15, land 0.85 } and (#9234) THE KEEPER { pop 1.15, roll 0.9, land 1 } each carry exactly one channel above 1 and exactly one below, the third stays at 1 — a stance is a trade, never a free upgrade. And NO PAIR DOMINATES: for any two personas, one is never >= on all three channels with a strict win somewhere — a hierarchy of stances would make the shelf a tax, so the trade is the point',
+        RID70.RIDER_IDS.join(',') === 'local,bomber,flow,grinder,pivot,linker,buffer,keeper'
         && RID70.defaultRider === 'local'
         && RID70.RIDERS.every((r) => ['pop', 'roll', 'land'].every((k) => Number.isFinite(r.k[k]) && r.k[k] > 0))
         && (() => {
@@ -29138,7 +29138,7 @@ const WORDS62 = {
 // difference — bare rig, bare rig + the key, bare rig + junk: the junk reads
 // the standard share bit-identically and the BUFFER's latch keeps more.
 {
-    ok('#8764 biteKeepOf is the junk-safe refusal factor at the latch\'s ONE site — a finite factor in (0, 1) refuses that share of the bite\'s OWN loss (0.5 → 0.5, 0.35 → 0.35); everything else reads the standard 1 — the standard itself (1 → 1: the refusal never overshoots), a HIGHER sig (1.5 → 1), junk (NaN, a string, missing key, null, undefined, 0, negative) all → 1. A rig that never heard of the key keeps the slice-140/141/142 curve byte-exact, which is what makes the six other personas\' bites and every frozen stream resume bit-identically',
+    ok('#8764 biteKeepOf is the junk-safe refusal factor at the latch\'s ONE site — a finite factor in (0, 1) refuses that share of the bite\'s OWN loss (0.5 → 0.5, 0.35 → 0.35); everything else reads the standard 1 — the standard itself (1 → 1: the refusal never overshoots), a HIGHER sig (1.5 → 1), junk (NaN, a string, missing key, null, undefined, 0, negative) all → 1. A rig that never heard of the key keeps the slice-140/141/142 curve byte-exact, which is what makes the seven other personas\' bites and every frozen stream resume bit-identically',
         biteKeepOf({ biteKeep: 0.5 }) === 0.5
         && biteKeepOf({ biteKeep: 0.35 }) === 0.35
         && biteKeepOf({ biteKeep: 1 }) === 1
@@ -29147,7 +29147,7 @@ const WORDS62 = {
         && biteKeepOf({ biteKeep: NaN }) === 1 && biteKeepOf({ biteKeep: 'yes' }) === 1
         && biteKeepOf({ biteKeep: 0 }) === 1 && biteKeepOf({ biteKeep: -0.5 }) === 1,
         'the steel\'s factor reads junk-safe')
-    ok('#8764 the sig rides ONE conditional key across the roster — applyRider grows `biteKeep` only for THE BUFFER (finite AND > 0): the BUFFER\'s rig lands at 0.5 and ZERO wink units off a bare rig (the stance grants nothing of its own — save passes through as the helmet\'s 0/1, and the trade law holds: pop 1, roll 1.15 above, land 0.85 below), the six other personas\' rigs carry NO such key at all; applyRig copies the key under the same finite-positive gate, so the flat personas\' rigs stay byte-identical and no new top-level state field rides (RUN_V never moved)',
+    ok('#8764 the sig rides ONE conditional key across the roster — applyRider grows `biteKeep` only for THE BUFFER (finite AND > 0): the BUFFER\'s rig lands at 0.5 and ZERO wink units off a bare rig (the stance grants nothing of its own — save passes through as the helmet\'s 0/1, and the trade law holds: pop 1, roll 1.15 above, land 0.85 below), the seven other personas\' rigs carry NO such key at all; applyRig copies the key under the same finite-positive gate, so the flat personas\' rigs stay byte-identical and no new top-level state field rides (RUN_V never moved)',
         (() => {
             const bare76 = { pop: 0, roll: 0, land: 0, save: 0 }
             const buf76 = RIDERS_MOD.applyRider(bare76, 'buffer')
@@ -29194,6 +29194,103 @@ const WORDS62 = {
                 && (sim76.match(/if \(biteF < 1\) ev\(s, \'bite:refuse\'\)/g) || []).length === 1
                 && (sim76.match(/vt: Math\.max\(2\.2, Math\.abs\(along\) \* bite\)/g) || []).length === 1
                 && (sim76.match(/const kept = stomp \? base \+ \(STOMP_KEEP - base\) \* fresh : base/g) || []).length === 1
+        })(), 'the refusal rides the frozen stream')
+}
+
+// ── #9234 — THE KEEPER: the eighth rider's refusal at the slam. chainKeepOf is
+// the junk-safe factor read at the ground bail's ONE site: a finite factor in
+// (0, 1) refuses that share of the chain's OWN death — the sparks pay (1 −
+// factor), the line's record (its names, its multiplier) stands; everything
+// else reads the standard 1 and the chain dies whole, byte-exact, exactly as
+// it always did. The save path stays the helmet's law: the kit still eats the
+// slam whole, chain and all. ──
+{
+    ok('#9234 chainKeepOf is the junk-safe refusal factor at the ground bail\'s ONE site — a finite factor in (0, 1) refuses that share of the chain\'s OWN death (0.5 → 0.5, 0.35 → 0.35); everything else reads the standard 1 — the standard itself (1 → 1: the refusal never overshoots), a HIGHER sig (1.5 → 1), junk (NaN, a string, missing key, null, undefined, 0, negative) all → 1. A rig that never heard of the key keeps the chain\'s death byte-exact, which is what makes the seven other personas\' slams and every frozen stream resume bit-identically',
+        chainKeepOf({ chainKeep: 0.5 }) === 0.5
+        && chainKeepOf({ chainKeep: 0.35 }) === 0.35
+        && chainKeepOf({ chainKeep: 1 }) === 1
+        && chainKeepOf({ chainKeep: 1.5 }) === 1
+        && chainKeepOf({}) === 1 && chainKeepOf(null) === 1 && chainKeepOf(undefined) === 1
+        && chainKeepOf({ chainKeep: NaN }) === 1 && chainKeepOf({ chainKeep: 'yes' }) === 1
+        && chainKeepOf({ chainKeep: 0 }) === 1 && chainKeepOf({ chainKeep: -0.5 }) === 1)
+
+    ok('#9234 the sig rides ONE conditional key across the roster — applyRider grows `chainKeep` only for THE KEEPER (finite AND > 0): the KEEPER\'s rig lands at 0.5 and ZERO wink units off a bare rig (the stance grants nothing of its own — save passes through as the helmet\'s 0/1, and the trade law holds: pop 1.15 above, roll 0.9 below, land at 1), the seven other personas\' rigs carry NO such key at all; applyRig copies the key under the same finite-positive gate, so the flat personas\' rigs stay byte-identical and no new top-level state field rides (RUN_V never moved)',
+        (() => {
+            const bare92 = { pop: 0, roll: 0, land: 0, save: 0 }
+            const kp92 = RIDERS_MOD.applyRider(bare92, 'keeper')
+            const full92 = { pop: RIG_POP * 2, roll: RIG_ROLL * 3, land: RIG_LAND * 1, save: 1 }
+            const kpFull92 = RIDERS_MOD.applyRider(full92, 'keeper')
+            const others92 = RIDERS_MOD.RIDERS.filter((r) => r.id !== 'keeper')
+            const s92 = makeGame(7, 'run')
+            applyRig(s92, RIDERS_MOD.applyRider(full92, 'keeper'))
+            const s93 = makeGame(7, 'run')
+            applyRig(s93, RIDERS_MOD.applyRider(full92, 'local'))
+            return kp92.chainKeep === 0.5 && kp92.pop === 0 && kp92.roll === 0 && kp92.land === 0 && kp92.save === 0
+                && kpFull92.pop === full92.pop * 1.15 && kpFull92.roll === full92.roll * 0.9 && kpFull92.land === full92.land && kpFull92.save === 1 && kpFull92.chainKeep === 0.5
+                && others92.every((r) => RIDERS_MOD.applyRider(bare92, r.id).chainKeep === undefined)
+                && s92.rig.chainKeep === 0.5 && s93.rig.chainKeep === undefined
+        })(), 'one key, one rider')
+
+    ok('#9234 the slam refuses its own toll on the chain — source: the refusal is the ground bail\'s chain site only (the save path stays the helmet\'s — the kit still eats the slam whole), the factor reads 1 off every rig without the key (the death stays byte-exact), the ground\'s cut reads the LIVING chain (the cut line never moved — slice 148 stands), the bank clock restarts as it always did, and the event + pill are the verb\'s own tell (no new sim state). Prove-red: walk the factor arm to the whole death and the hold test reddens; drop the `chainF < 1` gate and every slam feeds the tell too',
+        (() => {
+            const sim92 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+            return (sim92.match(/const chainF = chainKeepOf\(s\.rig\)/g) || []).length === 1
+                && (sim92.match(/if \(chainF < 1 && s\.chain\.length > 0 && Math\.round\(s\.chainPts \* \(1 - chainF\)\) > 0\) \{/g) || []).length === 1
+                && (sim92.match(/ev\(s, \'chain:hold\'\)/g) || []).length === 1
+                && (sim92.match(/export const chainKeepOf = /g) || []).length === 1
+                && (sim92.match(/if \(Number\.isFinite\(rig\?\.chainKeep\) && rig\.chainKeep > 0\) s\.rig\.chainKeep = rig\.chainKeep/g) || []).length === 1
+                && RIDERS_MOD.RIDERS.find((r) => r.id === 'keeper')?.sig?.chainKeep === 0.5
+        })())
+
+    // #9234 — the refusal rides the frozen keep geometry. The roster recording
+    // measured STALE at this slice's merge (the carry stream's recorded Linker
+    // carry is dead on the shipped sim — no manual words, the route moved under
+    // the frozen pads; measured: the replay rides a trick line that banks at
+    // 9495), so the slice's own clause (#8764's, via #8522 item 1) rides the
+    // re-derived stream: keep = the carry route's first 286 ticks verbatim (the
+    // trick build — Big Air + Revert at 245, the chain living at 2 links / 269
+    // pts) + the measured bail tail (the B hold @286 — "BAILED — landed it
+    // short") + a neutral ride-out. The open-loop replay below reproduces the
+    // drive tick-for-tick: the bail lands at 286 on every rig (the factor reads
+    // AT the bail site only — the route never moves), the standard's chain dies
+    // whole, the KEEPER's holds and pays the toll.
+    ok('#9234 the chain refuses its own death on the frozen keep geometry — four bare rigs (the recorded route\'s own), the sig key the ONLY difference: the standard slam keeps the chain\'s death byte-exact (0 links, 0 pts, no tell), the KEEPER\'s bail HOLDS the line (the chain survives at 2 links, the sparks pay the toll 269 → 135 rounded, the record stands, `chain:hold` fires once, the pill reads "BAILED — landed it short — CHAIN HOLDS ×3"), the junk rig and the LINKER\'s rig both read the standard death BIT-IDENTICALLY (the chain\'s fate is the KEEPER\'s alone), and the bail ticks identically on all four (286 — the factor reads at the bail site only, the route never moves under it). The living chain at the bail is measured at the cut: 2 links / 269 pts (Big Air 159 + Revert 100 at 245). Prove-red: walk the factor arm to the whole death and the hold test reddens; drop the `chainF < 1` gate and every slam feeds the tell too',
+        (() => {
+            const drive92 = (rig) => {
+                const s = makeGame(7, 'run'); s.phase = 'play'
+                if (rig) applyRig(s, rig)
+                let bailAt = null, holds = 0, pre = null, post = null, msg = null
+                for (let i = 0; i < STREAMS.keep.length; i++) {
+                    const preChain = s.chain.length, prePts = s.chainPts
+                    const b = CHARS.indexOf(STREAMS.keep[i]); const m = b < 0 ? 0 : b
+                    step(s, { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }, dt)
+                    if (bailAt === null && s.events.includes('bail')) {
+                        bailAt = i
+                        pre = { chain: preChain, pts: prePts }
+                        post = { chain: s.chain.length, pts: s.chainPts }
+                        msg = s.msg
+                    }
+                    for (const e of s.events) if (e === 'chain:hold') holds++
+                    s.events.length = 0
+                }
+                return { bailAt, holds, pre, post, msg }
+            }
+            const std92 = drive92(null)
+            const kp92 = drive92({ chainKeep: 0.5 })
+            const junk92 = drive92({ chainKeep: 'yes' })
+            const ln92 = drive92({ manualKeep: 0.35 })
+            return std92.bailAt === 286 && kp92.bailAt === 286 && junk92.bailAt === 286 && ln92.bailAt === 286
+                && std92.pre.chain === 2 && std92.pre.pts === 269
+                && std92.post.chain === 0 && std92.post.pts === 0 && std92.holds === 0
+                && std92.msg === 'BAILED — landed it short'
+                && kp92.post.chain === 2 && kp92.post.pts === 135 && kp92.holds === 1
+                && kp92.msg === 'BAILED — landed it short — CHAIN HOLDS ×3'
+                && junk92.post.chain === 0 && junk92.post.pts === 0 && junk92.holds === 0
+                && ln92.post.chain === 0 && ln92.post.pts === 0 && ln92.holds === 0
+                && JSON.stringify(junk92.post) === JSON.stringify(std92.post)
+                && JSON.stringify(ln92.post) === JSON.stringify(std92.post)
+                && JSON.stringify(junk92.msg) === JSON.stringify(std92.msg)
+                && JSON.stringify(ln92.msg) === JSON.stringify(std92.msg)
         })(), 'the refusal rides the frozen stream')
 }
 

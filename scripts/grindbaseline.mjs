@@ -113,6 +113,21 @@ const RUNS = [
     // tick (its loss halved by the one factor), and `bite:refuse` is the
     // verb's own tell. ?rider=buffer seats the rig on the harness reset.
     { id: 'bite', feature: 'THE BUFFER refuses the bite — the roster\'s seventh rider\'s own verb (the rail run\'s v4 geometry, the rider the only difference)', seed: 7, stream: 'v4', ticks: 1400, markFrom: 1030, rider: 'buffer' },
+    // #9234 — the roster's eighth ride: THE KEEPER's chain refusal. The pads
+    // are the roster run's OWN carry geometry to the trick build (the first 286
+    // ticks verbatim — Big Air + Revert at 245, the chain living at 2 links /
+    // 269 pts) plus the measured bail tail (the B hold @286 — the gap's
+    // landing reads short, "BAILED — landed it short", the chain living at the
+    // bail), because the roster recording measured STALE at this slice's merge
+    // (the recorded Linker carry is dead on the shipped sim — the slice's
+    // clause, #8764's via #8522 item 1, rides the re-derived stream). The A/B
+    // pair: the same text, the rider the only difference — the bare rig's chain
+    // dies whole at the bail (0 links / 0 pts), the KEEPER's holds (2 links,
+    // the sparks pay the toll 269 → 135, the record stands, `chain:hold` is
+    // the verb's tell and the pill reads CHAIN HOLDS). The mark window seats
+    // the bail on frame 6 (286) and the pill on frames 7-9; the resume rides
+    // frame 11 (436). ?rider=keeper seats the rig on the harness reset.
+    { id: 'keep', feature: 'THE KEEPER refuses the chain\'s death — the roster\'s eighth rider\'s own verb (the roster run\'s carry geometry to the trick build + the measured bail tail; the rider the only difference)', seed: 7, stream: 'keep', ticks: 460, markFrom: 106, rider: 'keeper' },
     // #8780 — the fifth park: THE LOT gets its own run (the same breadth law
     // — one run in every level, so the park shows up in front of the critic
     // the day it lands). The pads are open-loop v5's flat cruise on the lot's

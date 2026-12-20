@@ -48,6 +48,27 @@
 // move, and a rig without the key reads 1 — the six existing personas' bites,
 // every pinned attract line and every frozen stream read the share they always
 // did, bit for bit. SAVE stays the helmet law: the stance never touches it.
+//
+// #9234 — the roster grows to eight: THE KEEPER's sig is `chainKeep` — the
+// slam refuses its own toll on the chain. The chain died at EVERY slam ("the
+// rules are the rules", spoken twice — the kit's save and the ground's bill)
+// and no rider refused it, though the chain is the run's currency (mult =
+// chain length, chainPts = raw sparks, the bank pays chainPts × mult): one
+// slam annihilated everything the run built, and no stance changed that. THE
+// KEEPER's one factor refuses a share of that death at the GROUND bail: the
+// sparks pay the refused share's toll (chainPts × (1 − chainKeep), rounded),
+// the line's RECORD — its names, its multiplier — stands, and the bank clock
+// restarts as it always did. The factor is the share of the death that is PAID
+// (manualKeep/biteKeep's own semantics): 1 = the chain dies whole, byte-exact
+// — the seven other personas, every pinned line and every frozen stream — and
+// it is strictly in (0, 1): the chain never survives whole. The ground's cut
+// reads the LIVING chain untouched (slice 148 never moves), the save path stays
+// the helmet's law (a persona never touches it — the kit still eats the slam
+// whole), and a rig without the key dies byte-identically. The trade law holds
+// across eight: `{ pop 1.15, roll 0.9, land 1 }` — air pays a little more,
+// ground drag a little more. Refusal only, never a gift: the stance grants no
+// wink units of its own, so a bare rig rides zero under the Keeper too. SAVE
+// stays the helmet law: the stance never touches it.
 
 /** The roster. `k` is the stance multiplier per wink channel; `sig` (optional)
  *  is the signature verb's own field. Order is shelf order (THE LOCAL first —
@@ -60,6 +81,7 @@ export const RIDERS = [
     { id: 'pivot', name: 'THE PIVOT', tag: 'the ladder never ends', k: { pop: 0.85, roll: 1, land: 1.15 }, sig: { manualMax: 1080 } },
     { id: 'linker', name: 'THE LINKER', tag: 'the line never dies', k: { pop: 1.15, roll: 1, land: 0.85 }, sig: { manualKeep: 0.35 } },
     { id: 'buffer', name: 'THE BUFFER', tag: 'the steel never keeps it', k: { pop: 1, roll: 1.15, land: 0.85 }, sig: { biteKeep: 0.5 } },
+    { id: 'keeper', name: 'THE KEEPER', tag: 'the chain outlives the slam', k: { pop: 1.15, roll: 0.9, land: 1 }, sig: { chainKeep: 0.5 } },
 ]
 
 export const RIDER_IDS = RIDERS.map((r) => r.id)
@@ -93,6 +115,7 @@ export function applyRider(rig, id) {
     if (Number.isFinite(r.sig?.manualMax) && r.sig.manualMax > 0) out.ladderMax = r.sig.manualMax
     if (Number.isFinite(r.sig?.manualKeep) && r.sig.manualKeep > 0) out.manualKeep = r.sig.manualKeep
     if (Number.isFinite(r.sig?.biteKeep) && r.sig.biteKeep > 0) out.biteKeep = r.sig.biteKeep
+    if (Number.isFinite(r.sig?.chainKeep) && r.sig.chainKeep > 0) out.chainKeep = r.sig.chainKeep
     return out
 }
 

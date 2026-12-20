@@ -16841,3 +16841,40 @@ The v3 family's identity moves with the re-cut: the committed flip is now
 the Kickflip at 285 (the old text's B@258/B@305 presses are the stale
 drive's), and the recorded window is the one measured above — the streams
 file's provenance note carries the numbers forward.
+## THE KEEPER joins the roster (#9234 — the roster's fourth sig: the chain's fate, squad slice, lane mini)
+
+The chain died at EVERY slam — the save path said it outright ("the chain still
+dies (the rules are the rules)") and the ground path cleared it twice over — and
+no rider refused it, though the chain is the run's currency (`mult` = chain
+length, `chainPts` = raw sparks, the bank pays `chainPts × mult`). THE KEEPER's
+one factor refuses a share of that death at the GROUND bail: the sparks pay the
+refused share's toll (`chainPts × (1 − chainKeep)`, rounded), the line's RECORD
+— its names, its multiplier — stands, and the bank clock restarts as it always
+did. `{ id: 'keeper', k: { pop 1.15, roll 0.9, land 1 }, sig: { chainKeep: 0.5 } }`
+— one-up-one-down across the eight, no pair dominates. Tell: the `chain:hold`
+event + the bail pill's `— CHAIN HOLDS ×N`; the shelf card names the verb
+(`· CHAIN HOLDS`). `chainKeepOf` is the family's junk-safe factor (finite, in
+(0,1), else 1): every rig without the key — the seven other personas, every
+pinned line, every frozen stream — dies byte-identically, and the save path
+stays the helmet's law (the kit still eats the slam whole). Seated on the
+harness by `?rider=keeper` (empty card = barefoot — the stance multiplies zero,
+so the sheet IS the only difference).
+
+**The evidence rides the re-derived stream — the roster recording measured
+STALE.** The slice names `run: roster`; the carry stream's recorded Linker carry
+is dead on the shipped sim (no manual words — the route moved under the frozen
+pads; the replay now rides a trick line that banks at 9495, measured). The
+slice's own clause (#8764's, via #8522 item 1) rides the re-derived stream:
+`keep` = the carry route's first 286 ticks verbatim (the trick build — Big Air +
+Revert at 245, the chain living at 2 links / 269 pts) + the measured bail tail
+(the B hold @286 — the gap's landing reads short, "BAILED — landed it short") +
+a neutral ride-out (tumble 286-414, resume @415). The A/B, measured tick-for-
+tick on the frozen text: the standard's chain dies whole (0/0, no tell); the
+KEEPER's holds (2 links, the sparks pay 269 → 135, `chain:hold` once, the pill
+reads `BAILED — landed it short — CHAIN HOLDS ×3`); the junk rig and the
+LINKER's rig read the standard death byte-identically. The bail lands at 286 on
+all four rigs — the factor reads at the bail site only, the route never moves
+under it. grindcheck pins the law (the #9234 section: junk-safe factor, one-key-
+one-rider, bail-site source pins, the frozen-stream leg); the recorder carries
+the `keep` run (markFrom 106 — the bail on frame 6, the pill on frames 7-9, the
+resume on frame 11).

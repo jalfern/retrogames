@@ -6635,7 +6635,11 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                                 // manualKeepOf, the manual's refused losses).
                                 const sig = r.sig?.manualMax ? ` · LADDER TO ${r.sig.manualMax}°`
                                     : r.sig?.manualKeep ? ' · MANUALS CARRY'
-                                    : r.sig?.biteKeep ? ' · STEEL SLIDES' : ''
+                                    : r.sig?.biteKeep ? ' · STEEL SLIDES'
+                                    // #9234 — THE KEEPER's verb reads = commit: the shelf
+                                    // names the chain's refused death (sig.chainKeep →
+                                    // chainKeepOf, the ground bail's kept share).
+                                    : r.sig?.chainKeep ? ' · CHAIN HOLDS' : ''
                                 return (
                                     <div key={r.id} data-rider={r.id} className={`gc-press flex items-center justify-between gap-3 rounded border px-3 py-1.5 ${on ? 'border-[#ffd35e]/70 bg-[#ffd35e]/10' : 'border-white/15 bg-black/40'}`}>
                                         <div className="min-w-0">
