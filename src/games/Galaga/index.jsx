@@ -395,20 +395,32 @@ const GalagaGame = () => {
             for (const s of stars) {
                 const y = Math.round((s.y + tk * s.sp) % H)
                 const x = s.x
-                const tw = s.near ? 0.5 + 0.5 * Math.sin(tk * 0.12 + s.phase)
-                                  : 0.35 + 0.5 * Math.sin(tk * 0.12 + s.phase)
+                // Twinkle is normalized [0,1] for BOTH layers (#9422): the far layer
+                // used 0.35 + 0.5*sin, which goes NEGATIVE at the trough — an invalid
+                // rgba() string, so the fillStyle assignment was silently dropped and
+                // the star painted with the previous fill at full opacity. One range,
+                // no invalid colors, and the floor lift below keeps hues readable.
+                const tw = 0.5 + 0.5 * Math.sin(tk * 0.12 + s.phase)
                 if (s.near) {
                     const core = Math.min(tw, 0.92)
                     ctx.fillStyle = `rgba(205,214,255,${core.toFixed(3)})`
                     ctx.fillRect(x, y, s.size, s.size)
-                    const ray = (0.16 + 0.34 * tw).toFixed(3)
+                    // Arms lift with the peak so a flare reads as bright starlight
+                    // (#9422: at 0.16–0.5 the plus-mark rendered as gray dust); the
+                    // core cap stays — #7377's no-glare rule is untouched.
+                    const ray = (0.25 + 0.55 * tw).toFixed(3)
                     ctx.fillStyle = `rgba(205,214,255,${ray})`
                     ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + s.size, y, 1, 1)
                     ctx.fillRect(x, y - 1, s.size, 1); ctx.fillRect(x, y + s.size, s.size, 1)
                 } else {
                     // Colored tiers (gold/rose) draw a touch stronger so the hue reads
                     // through the twinkle; ice tiers keep the dim 0.85 factor (#6652).
-                    const a = s.tier < 2 ? tw * 0.85 : tw
+                    // The floor (0.47/0.55, #9422) means even a trough star keeps its
+                    // hue instead of sinking to slate gray — the arcade sky is COLORED
+                    // dots, and gray dust was the one thing it never was.
+                    const base = s.tier < 2 ? 0.47 : 0.55
+                    const span = s.tier < 2 ? 0.38 : 0.45
+                    const a = Math.min(1, base + span * tw)
                     ctx.fillStyle = `rgba(${STAR_TIERS[s.tier]},${a.toFixed(3)})`
                     ctx.fillRect(x, y, 1, 1)
                 }
