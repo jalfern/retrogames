@@ -57,6 +57,12 @@ function canvasTex(w, h, draw) {
     draw(c.getContext('2d'), w, h)
     const t = new THREE.CanvasTexture(c)
     t.anisotropy = 4
+    // Painted colour, not data: the renderer outputs sRGB (index.jsx), so an
+    // untagged canvas is treated as linear and lifted by the output conversion
+    // — the sage envelope and the orange belt mipped to a washed grey/tan egg.
+    // Tag like the sibling 3D titles (SSX, CometDriftHD). Cloud/vapor textures
+    // are white-with-alpha, so the decode is a no-op for them.
+    t.colorSpace = THREE.SRGBColorSpace
     return t
 }
 
@@ -935,6 +941,7 @@ export function buildBoard(rig, area = 1) {
     const ctx = canvas.getContext('2d')
     const tex = new THREE.CanvasTexture(canvas)
     tex.anisotropy = 4
+    tex.colorSpace = THREE.SRGBColorSpace   // painted board, not data (see canvasTex)
     // 2x resolution: the plate is a fixed 6.8m x 3.2m world surface — a 512x256
     // canvas left the glyphs blurred at 26m+. Sharper, not bigger: the panel
     // stays 6.8m x 3.2m; the glyphs just stop smearing.
