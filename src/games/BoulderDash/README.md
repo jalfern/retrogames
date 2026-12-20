@@ -254,8 +254,8 @@ slide resumes only on ground.
   a dead end where it spent itself against a decoy gem.
 
 ## Honest gaps
-- **The cave never hunts you — the original's Boulder Man was absent (top gap;
-  BUILT this session, PR #9449).** Boulder Dash's signature active
+- **SHIPPED (#9449): the cave never hunts you — the original's Boulder Man was
+  absent (top gap, built this session).** Boulder Dash's signature active
   threat is a boulder that comes alive and walks the tunnels toward Rockford;
   every hazard here was environmental (gravity, fire, slime, walls). BUILT:
   the man wakes when the digger comes within its wake, steps toward the player
