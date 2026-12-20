@@ -2299,16 +2299,24 @@ const SSXGame = () => {
         mq.addEventListener('change', on)
         return () => mq.removeEventListener('change', on)
     }, [])
-    // #8543 — the compact coach slot needs the band under the top stack to be
-    // free: at toolbar-short heights (~283px) the WATCH pill rides up into
-    // 176px (measured 207px top), so those arms keep the 15% slot they have
-    // today. 340px is the measured floor where the pill clears the card.
-    const [roomy, setRoomy] = useState(() => window.matchMedia('(min-height: 340px)').matches)
+    // #9156 — the coach card rides a measured anchor, not a painted one. The
+    // top band's bottom edge moves with compactness, banner wrap and the
+    // safe-area inset, and every painted slot was tuned to the geometry it
+    // was measured on: the 15% desktop slot landed ON the pop row at 720p
+    // (band bottom ~158px vs 15% = 108px) and on the portrait phone (127px),
+    // so the trick name painted through the instructor exactly when the game
+    // teaches tricks. Measure the band's live bottom edge (ResizeObserver —
+    // the band is layout-static per mode, so this fires on mode and safe-area
+    // changes) and paint the card 8px under it; before the first measurement
+    // the old compact anchor stands in.
+    const bandRef = useRef(null)
+    const [bandBottom, setBandBottom] = useState(0)
     useEffect(() => {
-        const mq = window.matchMedia('(min-height: 340px)')
-        const on = (e) => setRoomy(e.matches)
-        mq.addEventListener('change', on)
-        return () => mq.removeEventListener('change', on)
+        const el = bandRef.current
+        if (!el || typeof ResizeObserver === 'undefined') return undefined
+        const ro = new ResizeObserver(() => setBandBottom(el.getBoundingClientRect().bottom))
+        ro.observe(el)
+        return () => ro.disconnect()
     }, [])
     // #8002 item 3 — short landscape: the bottom band belongs to the pad, the
     // stick ring and the rider's corridor (the chase cam puts the rider
@@ -2345,7 +2353,7 @@ const SSXGame = () => {
                 )}
                 {/* #9022: the shared top band rides P1's half in 2P (the split
                     line belongs to nobody's HUD); solo keeps screen center. */}
-                <div className={`absolute -translate-x-1/2 text-center ${twoP ? 'left-1/4' : 'left-1/2'}`} style={{ top: `calc(${compact ? '4.5rem' : '4.75rem'} + var(--sat, 0px))` }}>
+                <div ref={bandRef} className={`absolute -translate-x-1/2 text-center ${twoP ? 'left-1/4' : 'left-1/2'}`} style={{ top: `calc(${compact ? '4.5rem' : '4.75rem'} + var(--sat, 0px))` }}>
                     <div className={`flex items-center justify-center ${compact ? 'gap-2' : 'flex-col'}`}>
                         {compact && (
                             /* #3960 short chrome — score rides the heat strip; the
@@ -2379,19 +2387,20 @@ const SSXGame = () => {
                     card of its own under the top band, where nothing else lives.
                     #8543: compact landscape GROWS the top band (three chips in
                     one row plus the pop/air rows and the right column's meter),
-                    so the 15% slot painted the card over the banner and the
-                    SCORE/mode chips at 844x390. The compact anchor drops the
-                    card under the whole stack — measured clear of chips (~108px),
-                    pop/air (~164px), the meter (~170px) and the WATCH pill at
-                    340px+ — while toolbar-short arms (the WATCH pill rides up
-                    into the band) and portrait and desktop keep 15% untouched. */}
+                    so a painted slot painted the card over the banner and the
+                    SCORE/mode chips at 844x390. #9156: the slot is measured,
+                    not painted — the band's live bottom edge (ResizeObserver)
+                    plus an 8px gap carries the card on every geometry, so the
+                    trick pop (which lives IN the band) and the card can never
+                    share pixels; the pre-measurement fallback is the old
+                    compact anchor, then 15%. */}
                 {/* #8803: portrait shrink-to-fit caps the card at half the
                     viewport (390w -> 195px, right edge 292.5) — WebKit's rank
                     chip measures 2px wider than Chrome's (x291 vs x293), so
                     the card's right edge landed on it. The tallPhone cap
                     (176px, measured: same 4-line wrap, right edge 283) clears
                     the chip by 8px and the meter (y256) by 31px. */}
-                <div data-hud="coach" ref={setHud('coach')} className="absolute left-1/2 -translate-x-1/2 max-w-[92%] text-center pointer-events-none transition-opacity duration-300" style={{ opacity: 0, top: compact && roomy ? 'calc(11rem + var(--sat, 0px))' : '15%', maxWidth: tallPhone ? '11rem' : undefined }}>
+                <div data-hud="coach" ref={setHud('coach')} className="absolute left-1/2 -translate-x-1/2 max-w-[92%] text-center pointer-events-none transition-opacity duration-300" style={{ opacity: 0, top: bandBottom ? `${bandBottom + 8}px` : compact ? 'calc(11rem + var(--sat, 0px))' : '15%', maxWidth: tallPhone ? '11rem' : undefined }}>
                     <div className="bg-black/60 border border-cyan-300/40 rounded px-4 py-2">
                         <div className="text-[8px] tracking-[0.35em] text-cyan-300/70 mb-0.5">INSTRUCTOR</div>
                         <div ref={setHud('coachText')} className="text-[11px] tracking-widest text-cyan-50" />
