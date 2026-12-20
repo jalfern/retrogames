@@ -61,6 +61,12 @@ const drawSprite = (ctx, rows, x, y, col) => {
 // so the backdrop breathes without ever competing with the fleet (drawn under
 // every sprite). Seeded from a local PRNG so the audited gameplay rand stream in
 // sim.js is never touched, and positions are fixed so nothing snaps between runs.
+// #9469 — the floor was 0.12 and the breath never landed: measured at play
+// exposure (1280x720 scale 1, wave 1) only ~10 of the 54 dots cleared lum 45
+// and the rest sat under the perceptual threshold, so the declared "backdrop
+// breathes" was code, not picture. The floor lifts to 0.2 (ceiling, count,
+// family and twinkle untouched): at a glance the void still reads the cabinet's
+// pure black, up close the dots breathe. Render-only — sim/seed stream untouched.
 const makeStars = () => {
     let s = 0x5934a17
     const rnd = () => {
@@ -75,7 +81,7 @@ const makeStars = () => {
         out.push({
             x: Math.floor(rnd() * GW),
             y: 14 + Math.floor(rnd() * (GH - 22)),
-            a: 0.12 + rnd() * 0.3,
+            a: 0.2 + rnd() * 0.32,
             tw: 0.02 + rnd() * 0.05,
             ph: rnd() * Math.PI * 2,
             col: cols[Math.floor(rnd() * cols.length)],
