@@ -1005,6 +1005,7 @@ function HeistPad({ inputRef, hint, shinies, onSwap }) {
             </div>
 
             <div className="absolute right-3 bottom-[11vh] flex flex-col items-end gap-2 touch-none">
+                <SprintButton inputRef={inputRef} />
                 <div className="flex gap-2">
                     <button
                         onPointerDown={tap('throw')}
@@ -1070,6 +1071,42 @@ function CrouchButton({ inputRef }) {
             }}
         >
             CROUCH
+        </button>
+    )
+}
+
+/**
+ * The dash, on thumbs. The sim's contract is that a walk gets you caught and the
+ * dash is how you escape — but the dash lived only in `DASH_KEYS`, three keyboard
+ * codes, so on a phone the escape half of the stealth economy did not exist: a
+ * spotted raccoon could walk (caught) or crouch (still caught, slower). A toggle,
+ * not a hold: the right thumb cannot hold this and work the action button at the
+ * same time. The engine already makes a toggle safe — wind only drains while the
+ * stick is pushed, so an armed sprint that stops moving recovers, and below the
+ * wind floor the sim walks anyway. Amber is the game's loud/fast ink (the active
+ * crew chip, the lit action ring); CROUCH keeps the quiet green.
+ */
+function SprintButton({ inputRef }) {
+    const [on, setOn] = useState(false)
+    const flip = (e) => {
+        e.preventDefault()
+        const next = !on
+        setOn(next)
+        if (next) inputRef.current.keys.add('ShiftLeft')
+        else inputRef.current.keys.delete('ShiftLeft')
+    }
+    return (
+        <button
+            onPointerDown={flip}
+            className="w-14 h-14 rounded-full border-2 font-mono text-[9px] tracking-widest active:scale-95"
+            style={{
+                touchAction: 'none',
+                borderColor: on ? '#ffb45c' : 'rgba(160,220,255,0.22)',
+                background: on ? 'rgba(255,140,40,0.22)' : 'rgba(6,16,26,0.45)',
+                color: on ? '#ffd9a0' : 'rgba(180,220,240,0.55)',
+            }}
+        >
+            SPRINT
         </button>
     )
 }
