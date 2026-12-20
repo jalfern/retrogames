@@ -244,18 +244,21 @@ export function stage() {
     grd.addColorStop(1, '#060614')
     g.fillStyle = grd
     g.fillRect(0, 0, W, H)
-    // dithered arena spotlight: a checker-dithered pool of violet light behind
-    // the VS column. The old horizon-only dither at alpha 0.12 was invisible —
-    // the centre of the cabinet was flat void. Hard pixels, Bayer-thresholded
-    // density falloff, so the glow reads as 1991 cabinet light, not airbrush.
-    const gx0 = W / 2, gy0 = H * 0.58, rad = 168
+    // dithered arena spotlight: a checker-dithered pool of violet light
+    // ringing the centre spine. The old horizon-only dither at alpha 0.12 was
+    // invisible — the centre of the cabinet was flat void. Hard pixels,
+    // Bayer-thresholded density falloff, so the glow reads as 1991 cabinet
+    // light, not airbrush. #9223 — the spine panel now owns the middle, so the
+    // pool tightens (168 -> 150) and brightens (0.20 -> 0.24) to read as light
+    // spilling around the slab, not a halo behind it.
+    const gx0 = W / 2, gy0 = H * 0.58, rad = 150
     for (let py = 0; py < H; py++) {
         for (let px = 0; px < W; px++) {
             const d = Math.hypot(px - gx0, py - gy0) / rad
             if (d > 1) continue
             const dens = (1 - d) * 0.85
             if (BAYER[px & 1][py & 1] / 3 >= dens) continue
-            g.fillStyle = `rgba(96,72,210,${(0.20 * (1 - d * d)).toFixed(3)})`
+            g.fillStyle = `rgba(96,72,210,${(0.24 * (1 - d * d)).toFixed(3)})`
             g.fillRect(px, py, 1, 1)
         }
     }
@@ -352,12 +355,18 @@ export function wellFrame(ctx, x, y, cols, rows, cell) {
     ctx.fillRect(x - 3, y - 3, cols * cell + 6, rows * cell + 6)
     const plate = wellInteriorCanvas(cols, rows, cell)
     ctx.drawImage(plate, x, y)
-    // Chrome well walls: the old 2px + 1.5px strokeRects landed on half pixels
-    // and read as a soft wireframe on a pixel cabinet. Four integer rects make
-    // a real 4px band — dark outline outside, light bevel on the top/left where
-    // the stage light falls, dark bevel on the bottom/right — then rivets in the
-    // riveted-slab language the garbage carries.
-    const w = cols * cell, h = rows * cell
+    chromeSlab(ctx, x, y, cols * cell, rows * cell)
+}
+
+// #9223 — the riveted chrome slab language, shared by the well frames and the
+// centre spine panel so the cabinet face reads as one material. (x, y, w, h)
+// is the INTERIOR rect; the chrome grows T+1 px outward on every side.
+// Chrome well walls: the old 2px + 1.5px strokeRects landed on half pixels
+// and read as a soft wireframe on a pixel cabinet. Four integer rects make
+// a real 4px band — dark outline outside, light bevel on the top/left where
+// the stage light falls, dark bevel on the bottom/right — then rivets in the
+// riveted-slab language the garbage carries.
+function chromeSlab(ctx, x, y, w, h) {
     const T = 4
     ctx.fillStyle = '#161c38' // outline
     ctx.fillRect(x - T - 1, y - T - 1, w + 2 * T + 2, h + 2 * T + 2)
@@ -403,4 +412,55 @@ export function wellFrame(ctx, x, y, cols, rows, cell) {
     ctx.fillRect(x + w + T - 4, y - T, 2, 2)
     ctx.fillRect(x - T, y + h + T - 4, 2, 2)
     ctx.fillRect(x + w + T - 4, y + h + T - 4, 2, 2)
+}
+
+// #9223 — the centre spine panel. The 118px column between the well frames
+// was bare stage dither: VS, pips, ROUND/tier text and the NEXT previews
+// floated on it with no surface. This slab fills the void flush with both
+// frames — its chrome outline lands exactly where the wells' own outlines
+// end (cols 125/242, rows 21/222) — so the three dark interiors read as one
+// riveted cabinet face: well | spine | well. The enamel matches the well
+// plates (same gradient, top-light lip, side shadows) but carries no cell
+// grid or row banding: the panel holds HUD, not playfield.
+let panelPlateCache = null
+
+function panelInteriorCanvas(w, h) {
+    if (panelPlateCache) return panelPlateCache
+    const c = document.createElement('canvas')
+    c.width = w
+    c.height = h
+    const g = c.getContext('2d')
+    // base: the wells' enamel language — a cool lit lip at the top, dark foot
+    const grd = g.createLinearGradient(0, 0, 0, h)
+    grd.addColorStop(0, '#121633')
+    grd.addColorStop(0.5, '#0b0e26')
+    grd.addColorStop(1, '#04050f')
+    g.fillStyle = grd
+    g.fillRect(0, 0, w, h)
+    // inner shadow: cool light strip at the lip, fading dark just beneath
+    g.fillStyle = 'rgba(205,220,255,0.16)'
+    g.fillRect(0, 0, w, 2)
+    g.fillStyle = 'rgba(0,0,0,0.45)'
+    g.fillRect(0, 2, w, 2)
+    // soft side shadows so the slab reads as a box, not a screen
+    const side = g.createLinearGradient(0, 0, 6, 0)
+    side.addColorStop(0, 'rgba(0,0,0,0.55)')
+    side.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = side
+    g.fillRect(0, 0, 6, h)
+    const side2 = g.createLinearGradient(w, 0, w - 6, 0)
+    side2.addColorStop(0, 'rgba(0,0,0,0.55)')
+    side2.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = side2
+    g.fillRect(w - 6, 0, 6, h)
+    panelPlateCache = c
+    return c
+}
+
+// (x, y, w, h) is the panel INTERIOR; the shared chrome slab grows outward to
+// fill the void column exactly. Callers derive it from the well layout so the
+// seam never drifts: interior = void inset by the slab's 5px chrome reach.
+export function centerPanel(ctx, x, y, w, h) {
+    ctx.drawImage(panelInteriorCanvas(w, h), x, y)
+    chromeSlab(ctx, x, y, w, h)
 }
