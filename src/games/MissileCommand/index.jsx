@@ -345,26 +345,74 @@ const MissileCommandGame = () => {
         }
 
         // ---------- input ----------
+        // #9407 scout — the touch-then-mouse shield. A touch tap on ANY element
+        // synthesizes compat mouse events ~5 ms after touchend (measured on the
+        // FIRE chip: mousemove + mousedown). These window-level handlers are
+        // the desktop yoke's door, so the leak reached them: a face-button tap
+        // fired a second interceptor at the crosshair its own compat mousemove
+        // had just teleported off-board (y≈1116 on a 600-tall board — the
+        // crosshair vanished and every later shot flew void), and tap-to-start
+        // spent a missile through the run it had just opened. VirtualControls
+        // already shields ITS OWN dispatch with a one-second touch-then-mouse
+        // window (#9337, aMD); the game handlers get the same shield. The
+        // starting gesture gets its own law: a start (key, click, tap) opens
+        // the raid and never fires — the gesture's mousedown is swallowed.
+        let lastTouchAt = -1e9
+        let startedAt = -1e9
+        const markTouch = () => { lastTouchAt = performance.now() }
+        const touchRecently = () => performance.now() - lastTouchAt < 1000
+        const justStarted = () => performance.now() - startedAt < 300
+
+        // #9407 — the board's own draw transform, INVERTED (draw() centers the
+        // 800x600 board at 0.95 scale; this is its client→game leg). Every
+        // client→game mapping must land where the player points: the old
+        // handleMouseMove mapped over the FULL rect while the board draws
+        // centered, so the crosshair sat at 0.95·x+20 game units — up to 20 px
+        // off the pointer (measured: a click on the drawn (300,250) read back
+        // (304,252)). Mouse aim and the board's tap-to-fire share this law.
+        const clientToBoard = (clientX, clientY) => {
+            const rect = canvas.getBoundingClientRect()
+            const scale = Math.min(rect.width / SCREEN_WIDTH, rect.height / SCREEN_HEIGHT) * 0.95
+            const transX = (rect.width - SCREEN_WIDTH * scale) / 2
+            const transY = (rect.height - SCREEN_HEIGHT * scale) / 2
+            return {
+                x: Math.min(SCREEN_WIDTH, Math.max(0, (clientX - rect.left - transX) / scale)),
+                y: Math.min(SCREEN_HEIGHT, Math.max(0, (clientY - rect.top - transY) / scale)),
+            }
+        }
+
         const handleMouseMove = (e) => {
             if (pausedRef.current) return
+            if (touchRecently()) return // the compat echo of a touch: the touch paths own it
             if (gs.watch && gs.tick > armUntil) release() // the mouse is the yoke here
-            const rect = canvas.getBoundingClientRect()
-            const scaleX = SCREEN_WIDTH / rect.width
-            const scaleY = SCREEN_HEIGHT / rect.height
-            gs.crosshair.x = (e.clientX - rect.left) * scaleX
-            gs.crosshair.y = (e.clientY - rect.top) * scaleY
+            const b = clientToBoard(e.clientX, e.clientY)
+            gs.crosshair.x = b.x
+            gs.crosshair.y = b.y
         }
 
         // phones: a tap on the board starts/restarts the raid (rule: any tap);
-        // a tap DURING a watched raid hands the crosshair back.
-        const handleCanvasTap = () => {
+        // a tap DURING a watched raid hands the crosshair back; and a TOUCH tap
+        // during play is the board's own fire — aim and launch at the tapped
+        // point in one beat (the MissileBattle tap-path law). Touch-only: the
+        // desktop mouse keeps the window mousedown law (handleClick), and the
+        // shield above keeps the two from ever doubling a shot.
+        const handleCanvasTap = (e) => {
             if (pausedRef.current) return
             if (attractUiRef.current || gs.over) { startRun(); return }
             if (gs.watch) release()
+            if (e && e.pointerType === 'touch' && gs.state === 'playing'
+                && !(gs.twoP && gs.turn === 2)) {
+                const b = clientToBoard(e.clientX, e.clientY)
+                gs.crosshair.x = b.x
+                gs.crosshair.y = b.y
+                fireAt(gs, b.x, b.y)
+            }
         }
 
         const handleClick = () => {
             if (pausedRef.current) return
+            if (touchRecently()) return // the compat echo of a touch: the touch paths own it
+            if (justStarted()) return // the starting gesture's own mousedown — it started, not fired
             if (attractUiRef.current) { startRun(); return }
             if (gs.over) { startRun(); return }
             if (gs.twoP && gs.turn === 2) return // #3630 slice 2: the mouse
@@ -382,6 +430,7 @@ const MissileCommandGame = () => {
         const startRun = (mode = null) => {
             const is2P = mode === null ? gs.twoP === true : mode === true
             gs = makeRun(seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000), { twoPlayer: is2P })
+            startedAt = performance.now() // the starting gesture never fires (#9407)
             attractUiRef.current = false
             setAttractUi(false)
             setTwoP(is2P)
@@ -484,6 +533,7 @@ const MissileCommandGame = () => {
             window.addEventListener('mousemove', handleMouseMove)
             window.addEventListener('mousedown', handleClick)
             window.addEventListener('resize', resize)
+            window.addEventListener('touchstart', markTouch, { passive: true })
             canvas.addEventListener('pointerdown', handleCanvasTap)
             animationFrameId = requestAnimationFrame(loop)
         }
@@ -1302,6 +1352,7 @@ const MissileCommandGame = () => {
             window.removeEventListener('mousemove', handleMouseMove)
             window.removeEventListener('mousedown', handleClick)
             window.removeEventListener('resize', resize)
+            window.removeEventListener('touchstart', markTouch)
             canvas.removeEventListener('pointerdown', handleCanvasTap)
             cancelAnimationFrame(animationFrameId)
             unexposeFeedbackState()

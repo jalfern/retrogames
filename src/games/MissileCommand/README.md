@@ -270,16 +270,22 @@ npm run attractcheck              # attract screen rule 6
 ```
 
 ## Honest gaps
-- **OPEN** The phone fire path spends double and loses the aim. Measured on
-  trusted CDP touch: every FIRE tap fires TWO interceptors — the pad's Space
-  keydown at the stick-aimed crosshair, then the browser's compat mouse events
-  (a face-button tap synthesizes mousemove+mousedown ~5 ms after touchend)
-  fire a second shot at the crosshair the mousemove just teleported to the
-  button's mapped position — off-board (y≈1116 on a 600-tall board), invisible,
-  so every later shot flies void; tap-to-start wastes one shot through the
-  same leak. One phone segment burned 21 of 30 missiles for score 0, zero
-  kills. The stick itself is clean (no compat events leave its zone); the
-  leak lands on the shell's window-level mouse handlers.
+- **CLOSED** (same session) The phone fire path spent double and lost the aim.
+  Measured on trusted CDP touch: every FIRE tap fired TWO interceptors — the
+  pad's Space keydown at the stick-aimed crosshair, then the browser's compat
+  mouse events (a face-button tap synthesizes mousemove+mousedown ~5 ms after
+  touchend) fired a second shot at the crosshair the mousemove had just
+  teleported off-board (y≈1116 on a 600-tall board), so every later shot flew
+  void; tap-to-start (click OR tap) spent a missile through the run it had
+  just opened. One phone segment burned 21 of 30 missiles for score 0, zero
+  kills. Fixed shell-side (the pad component is untouched): a one-second
+  touch-then-mouse shield (#9337 law) on the window mouse handlers, a
+  start-gesture law (a start opens the raid and never fires), the crosshair
+  clamped onto the board, the client→game mapping inverted from the real draw
+  transform (the old full-rect mapping put the crosshair up to 20 px off the
+  pointer), and a deliberate touch tap-to-aim-and-fire on the board's right
+  half (the left half is the stick zone). Proven by scripts/mctouchdrive.mjs
+  (14/14, prove-red documented in its header).
 - **OPEN** The WAVE COMPLETE card says BONUS POINTS and shows no number — the
   bonus lands in the corner ledger while the card promises a value it never
   prints; the 'wave' event has no sound handler, so the card is silent too
