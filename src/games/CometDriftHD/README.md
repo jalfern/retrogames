@@ -271,8 +271,8 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
-- **CLOSED (scout slot e 2026-12-19, #7294 rotation; shipped with this
-  PR):** the player's first mistake ended in a black slab — drive straight
+- **CLOSED (#9144, scout slot e 2026-12-19, #7294 rotation):** the player's
+  first mistake ended in a black slab — drive straight
   into Gulch's first sweeper and the kart pins on the sim's wall clamp
   (lat 220) while #8542's skirt cap parks the chase eye at ~227px, INSIDE
   the thin line-side band (solid sponsor barriers and tire walls at 250-
