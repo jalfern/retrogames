@@ -28,6 +28,10 @@ const PAL = {
     star: '#cdd3ff',
     moon: '#f4ecd8', moonGlow: 'rgba(244,236,216,0.10)',
     far: '#161629', farEdge: '#20203a',
+    // the far city as a silhouette *against* the lit horizon (#9430): darker
+    // than the sky at that height, so the domes and minarets read even with
+    // their feet behind the court's masonry
+    citySil: '#0d0d1e',
     mid: '#232340', midDark: '#1b1b32', arch: '#141428',
     window: '#e8a84a',
     stone: '#3a3a58', stoneDark: '#2c2c46', mortar: '#22223a',
@@ -79,7 +83,7 @@ function mulberry32(seed) {
     }
 }
 const rngStars = mulberry32(20261214)
-const STARS = Array.from({ length: 46 }, () => ({
+const STARS = Array.from({ length: 64 }, () => ({
     x: rngStars() * VW, y: rngStars() * (SKY - 24) + 4,
     r: 0.6 + rngStars() * 1.1, ph: rngStars() * 6.28,
 }))
@@ -160,7 +164,7 @@ function drawSky(ctx, g, opts) {
     for (let i = 0; i < n; i++) {
         const s = STARS[i]
         const tw = 0.55 + 0.45 * Math.sin(g.tick * 0.02 + s.ph)
-        ctx.fillStyle = `rgba(205,211,255,${0.5 * tw})`
+        ctx.fillStyle = `rgba(205,211,255,${0.65 * tw})`
         ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill()
     }
     // the moon, well clear of the reserved corners
@@ -177,23 +181,45 @@ function drawSky(ctx, g, opts) {
     ctx.beginPath(); ctx.arc(mx + 7, my + 8, 3.4, 0, 6.283); ctx.fill()
 }
 
-function drawFarCity(ctx, camX) {
-    // parallax skyline: domes and minarets, deterministic from x
+function drawFarCity(ctx, g, camX) {
+    // parallax skyline: domes and minarets, deterministic from x. The city
+    // stands half behind the court's masonry, so it reads as a silhouette
+    // against the lit horizon — darker fill, a moonlit rim on every roofline
+    // and a few breathing window lights (#9430: the band above the court was
+    // the flattest thing on screen; the look page's city now shows)
     const px = -camX * 0.22
     ctx.save()
     ctx.translate(px, 0)
-    ctx.fillStyle = PAL.far
     const base = SKY + 8 // the city stands behind the wall's cornice
     for (let i = 0; i < 26; i++) {
         const x = i * 130 - 60
         const h = 40 + ((i * 73) % 57)
+        ctx.fillStyle = PAL.citySil
         ctx.fillRect(x, base - h, 96, h)
+        ctx.fillStyle = 'rgba(244,236,216,0.13)'
+        ctx.fillRect(x, base - h, 96, 2)
         if (i % 3 === 0) { // dome
+            ctx.fillStyle = PAL.citySil
             ctx.beginPath(); ctx.arc(x + 48, base - h, 30, Math.PI, 0); ctx.fill()
+            ctx.strokeStyle = 'rgba(244,236,216,0.13)'
+            ctx.lineWidth = 2
+            ctx.beginPath(); ctx.arc(x + 48, base - h, 29, Math.PI, 0); ctx.stroke()
         }
         if (i % 4 === 1) { // minaret
+            ctx.fillStyle = PAL.citySil
             ctx.fillRect(x + 100, base - h - 50, 12, h + 50)
             ctx.beginPath(); ctx.arc(x + 106, base - h - 50, 9, Math.PI, 0); ctx.fill()
+            ctx.fillStyle = 'rgba(244,236,216,0.13)'
+            ctx.fillRect(x + 100, base - h - 51, 12, 2)
+        }
+        // window lights: sparse, deterministic, breathing on the court's tick
+        for (let k = 0; k < 3; k++) {
+            if ((i * 7 + k * 13) % 4 !== 0) continue
+            const wx = x + 12 + ((i * 31 + k * 47) % 72)
+            const wy = base - h + 10 + ((i * 17 + k * 29) % Math.max(1, h - 18))
+            const br = 0.55 + 0.45 * Math.sin(g.tick * 0.015 + i * 1.7 + k * 2.3)
+            ctx.fillStyle = `rgba(232,168,74,${0.22 + 0.30 * br})`
+            ctx.fillRect(wx, wy, 3, 5)
         }
     }
     ctx.fillStyle = PAL.farEdge
@@ -219,6 +245,28 @@ function drawMidArcade(ctx, g, camX) {
     cor.addColorStop(1, 'rgba(8,8,20,0)')
     ctx.fillStyle = cor
     ctx.fillRect(-80, top + 8, wallW, 44)
+    // the cornice catches the moon on its top edge — the wall reads as masonry
+    // standing proud of the night from the first frame (#9430)
+    ctx.fillStyle = 'rgba(244,236,216,0.18)'
+    ctx.fillRect(-80, top, wallW, 2)
+    // a row of small arched windows rides the strip the court actually shows
+    // (the tall arches below sit behind the masonry mass): the arcade's
+    // breathing life belongs in the visible band, every third one lit
+    for (let i = 0; i < Math.ceil((wallW + 160) / 96); i++) {
+        const x = -80 + i * 96 + 40
+        const wy = top + 12
+        ctx.fillStyle = PAL.arch
+        ctx.beginPath()
+        ctx.moveTo(x, wy + 22); ctx.lineTo(x, wy + 8)
+        ctx.arc(x + 7, wy + 8, 7, Math.PI, 0)
+        ctx.lineTo(x + 14, wy + 22); ctx.closePath()
+        ctx.fill()
+        if (i % 3 === 1) {
+            const br = 0.55 + 0.45 * Math.sin(g.tick * 0.02 + i * 1.7)
+            ctx.fillStyle = `rgba(232,168,74,${0.28 + 0.32 * br})`
+            ctx.fillRect(x + 3, wy + 9, 8, 12)
+        }
+    }
     // masonry courses over the whole face — bed joints with a lit arris above
     // and staggered head joints. The flat fill was the court's flattest gap:
     // courses give the torch pools and the moon something to fall on
@@ -1856,7 +1904,7 @@ export function drawScene(ctx, g, a, opts = {}) {
         ctx.rotate(Math.PI)
         ctx.translate(-VW / 2, -VH / 2)
     }
-    drawFarCity(ctx, camX)
+    drawFarCity(ctx, g, camX)
     drawMidArcade(ctx, g, camX)
     drawTiles(ctx, g, camX)
     drawDoor(ctx, g, camX)
