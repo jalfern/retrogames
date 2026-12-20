@@ -1577,6 +1577,49 @@ export const COMMONS_LINE_KIT = COMMONS_LINE_ANCHORS.map((a, i) => ({
 
 
 
+// ── #9204 — THE PLAZA LINE WEARS ITS DRESSING ──
+// The frozen cruise (ticks 340-700, pure ground) circles the plaza's east
+// shoulder and runs the west diagonal past bare jointed concrete — only the
+// transition wall as mid-ground mass. This is the band's dressing law: the
+// plaza's own shipped families (#9042's mid-ground row's vocabulary — bus
+// stop, palms, planters, benches, lamps, bins, bollards, signs), a family
+// sentence, not invention, seated where the plaza's own kit law leaves legal
+// ground: the east shoulder (south of the rider's wiggle, x 5..8.75, z
+// 11.5..16.25) and the west diagonal's outer column (off leg 4 by #8948's
+// own margins, x -23.5..-18, z 3..8). The sealed mid-section (cruise samples
+// s14-s24) stays bare BY THE LAW'S OWN SPEECH — the trench band's margin,
+// the rail corridor and leg 3's box seal it, nearest legal ground 5.29 m;
+// no invention fills it. Anchors are designed, not scattered: explicit ry/s
+// (PLAZA_BAND_KIT's idiom), every one flat plaza concrete, off every ridden
+// surface, and >= 1.5 m from the cruise polyline so the lens->skater line
+// stays clear. Same laws as COMMONS_LINE: zero randomness — the sim never
+// imports it, so nothing here can touch a rule. Structure at height stays:
+// the pale ghost towers keep the house depth-fade idiom untouched.
+export const PLAZA_LINE_BAND = { x0: -28, x1: 9, z0: 2.5, z1: 16.5 }
+const PLAZA_LINE_ANCHORS = [
+    // the east shoulder — the rider's wiggle pocket, dressed shoulder-down
+    { kind: 'stop', x: 8, z: 11.5, ry: -0.5, s: 1 },           // the stop faces the wiggle
+    { kind: 'lamp', x: 8.75, z: 12.75, ry: 0, s: 1 },          // the shoulder's light line
+    { kind: 'bin', x: 8.5, z: 14.5, ry: 0.2, s: 1 },
+    { kind: 'palm', x: 8.75, z: 15.5, ry: 0.15, s: 1.05 },     // the crown reads over the stop
+    { kind: 'planter', x: 5, z: 14.75, ry: 0.2, s: 1 },
+    { kind: 'planter', x: 6.75, z: 15.25, ry: -0.15, s: 1 },
+    { kind: 'bench', x: 7.5, z: 16, ry: Math.PI - 0.2, s: 1 }, // facing the plaza, waiting
+    { kind: 'bench', x: 5.75, z: 15.75, ry: Math.PI + 0.2, s: 1 },
+    { kind: 'bollard', x: 7.75, z: 14.75, ry: 0, s: 1 },
+    { kind: 'bollard', x: 5.5, z: 15.75, ry: 0, s: 1 },
+    { kind: 'sign', x: 6.25, z: 16.25, ry: -0.45, s: 1 },
+    // the west diagonal's outer column — off leg 4 by #8948's own margins
+    { kind: 'lamp', x: -18, z: 8, ry: 0, s: 1 },
+    { kind: 'palm', x: -19, z: 7.75, ry: -0.15, s: 1 },
+    { kind: 'bench', x: -20.25, z: 7.25, ry: Math.PI + 0.2, s: 1 },
+    { kind: 'sign', x: -21.75, z: 6.75, ry: -0.4, s: 1 },
+    { kind: 'planter', x: -22, z: 3.5, ry: 0.1, s: 1 },
+    { kind: 'bin', x: -23, z: 3.25, ry: -0.2, s: 1 },
+    { kind: 'bollard', x: -23.5, z: 3, ry: 0, s: 1 },
+]
+export const PLAZA_LINE_KIT = PLAZA_LINE_ANCHORS.map((a) => ({ ...a }))
+
 // ── #9001 — the camera's prop keep-off: the dressing props become solid bodies ──
 // camrig.js's sight-line walk treats them the way L4 treats the rails: a prop
 // column on the skater→ideal line stops the camera before it, so the post never
@@ -1608,6 +1651,12 @@ export const PROP_COLLIDERS = [
     // toothed on clean ground (L7's own skip is their whole history), so the
     // law seats them off the set by the same height the geometry gives them.
     ...COMMONS_LINE_KIT.filter((k) => (PROP_TOP[k.kind] || 0) >= 1.5),
+    // #9204 — the plaza line kit's OCCLUDING columns join through the same
+    // filter: palm 7.0, lamp 3.2, stop 2.6 and sign 2.2 stand above the
+    // lens→skater line; bench 0.5, planter 0.65, bin 0.92 and the bollards
+    // (no PROP_TOP entry — the table speaks for them) stand below it and
+    // stay off the set, #9001's own low-kind law.
+    ...PLAZA_LINE_KIT.filter((k) => (PROP_TOP[k.kind] || 0) >= 1.5),
 ].map((k) => {
     const s = k.s || 1
     const y0 = parkHeight(k.x, k.z)
