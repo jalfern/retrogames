@@ -555,6 +555,10 @@ export const MANUAL_CHECKS = [
   // button + ESC/`, pause sheet CONTINUE / QUIT TO BAY; browser-driven,
   // needs the dev server); advisory from the lane: npm run tidalbaycheck.
   "scripts/tidalbaycheck.mjs",
+  // #9346: TIDAL RUSH — the couch-split seam audit (centre band + countdown
+  // ride the left eye in the split; browser-driven, needs the dev server);
+  // advisory from the lane: npm run tidalcouchcheck.
+  "scripts/tidalcouchcheck.mjs",
   // #6792 item 3: TIDAL RUSH trick-cue legibility at 420×800 ?lite=1 (browser-
   // driven, needs the dev server); advisory from the lane: npm run tidalcuecheck.
   "scripts/tidalcuecheck.mjs",
