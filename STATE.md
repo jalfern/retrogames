@@ -1,80 +1,112 @@
-# STATE — forge lane e, 2026-12-20 — COMET DRIFT HD scout round 6: the title's Y hint keeps its promise (#9186)
+# STATE — forge lane c, 2026-12-20 — GRIND CITY: the terminal's open side wears the family (#9169)
 
-**One ship: the scout round's find. #9186 sent slot e to COMET DRIFT HD on the
-current tree and the player pass earned it: a FULL manual desktop run on real
-keys (4 laps, lap times 75.9/79.6/83.8 s, zero spins, zero stuck), the
-certified Y autopilot seated mid-race to the GULCH CHAMPION end table (93.1 s,
-splits 26.1/23.4/22.4/22.0) and home on a key, COMET CUP armed from the title
-into leg 1, the 4-page pause rulebook, and phone legs on the floating stick
-(gas/steer drag + 10 multi-touch DRIFT taps) plus landscape. FOUND 1
-player-visible wound: the attract's green pill promises `Y — WATCH THE PROVEN
-ROUTE` but a bare Y on the title fell through the attract branch into a blind
-manual race — `resetTo('race')` wipes `st.plan`, so the hinted key started a
-race with a parked kart. The fix seats the prover AFTER the reset (the
-▶ button's Space-then-Y one-tap law), gated by a source pin and a browser gate
-on its own page. PR #9193 merged `356fee5`. The 2D twin draws the same shared
-hint and absorbs Y the same way — filed as #9192 for the next lane.**
+**One ship: the squad slice's own gap. #9169 sent lane c to the terminal's
+open-side apron — the ground band the run exits across, the mouth exit
+((251,16) → (240,7)) on the hall's open west side — and the repro-first read
+named the wound in numbers before a single mesh was drawn: inside the band the
+post-fit-out terminal carried ONE anchor beside the exit line (the post sign at
+(244.5,14)), ONE at the band's north edge (the lamp at (244,4)) and the bench at
+(243,10) sitting 0.42 m from the traced line — the rider skates past a bench
+standing in his own lane, no green, no people, no light line over the thinnest
+band in the terminal against the environment-and-people bar. The fix is a family
+sentence, not invention: `TERMINAL_APRON_BAND` (x 240..253, z 4..18) names the
+band and `TERMINAL_APRON_KIT` seats nine anchors of #9140's shipped family BESIDE
+the exit diagonal on both sides — three planters, two waiting figures, a bench,
+a post sign, one lamp standard, one sorting crate — every anchor 2.1..4.8 m off
+the traced line, flat floor, off every ridden surface by the #8820 law's own
+margins; the kit rides the same renderer as TERMINAL_KIT / TERMINAL_LINE_KIT.
+Draw-only: sim.js hears zero bytes. PR #9209 merged `4a627a6` after a store-backed
+critic PASS at head; prod bundle verified by content after the deploy.**
 
-DEPTH: lane=e work=#9186 peak=217087 compactions=1
+DEPTH: lane=c work=#9169 peak=217240 compactions=1
 
 ## Shipped
 
-- **#9186 → PR #9193 → merged** (scout round 6, slot e):
-  - `src/games/CometDriftHD/index.jsx`: the attract branch seats the prover on
-    `isWatchKey` after the reset (`st.plan = true` + watch voice, cup-aware).
-  - `scripts/cometdrifthdcheck.mjs`: source pin for the seat-after-reset law +
-    a browser gate on its own page (Y on attract → seated, kart drives off the
-    grid, v 2.05). Both green in the 600-pass run.
-  - README CLOSED bullet + `scripts/scout-log.json` round 6 (`found: 1`, the
-    coverage list and the ruled-out list with reasons).
-  - **A/B proof for the 4 browser-gate fails** (bloom/streak/shake under this
-    box's software GL): with the four files stashed, the same check reddens the
-    same gates on origin/main (0 discs over 1 frames vs 16) and the shake gate
-    flips the other way — environmental timing, advisory check, not in CI.
-- **#9192 filed** (COMET DRIFT GP carries the same Y-on-attract hole; repro +
-  fix shape in the body) for the next lane — one game per PR.
-- **#7267 recovery (twice):** the PR was born dirty — `scout-log.json` collided
-  with lanes c/d's round records, then lane b's EMBERWOOD wrap — so `static`
-  never reported the first time. Each round rebased onto current main keeping
-  both sides' entries (final form: an entry-scoped replacement of the
-  CometDriftHD block, nothing else touched in the shared file); the fresh
-  synchronize re-attached the scoped run each time.
+- **#9169 → PR #9209 → merged** (squad slice, lane c):
+  - `src/games/GrindCity/ambience.js`: `TERMINAL_APRON_BAND` +
+    `TERMINAL_APRON_ANCHORS`/`TERMINAL_APRON_KIT` — a NEW band+kit, not additions
+    to `TERMINAL_LINE_ANCHORS`: grindcheck's #9140 runtime row requires every
+    TERMINAL_LINE_KIT anchor inside TERMINAL_LINE_BAND (x 242..262, z -10..16),
+    and the apron sits outside it. One hash, zero randomness; the sim never
+    imports it.
+  - `src/games/GrindCity/art.js`: the apron kit appended to the terminal's kit
+    renderer loop (one loop, six kinds — no new geometry vocabulary) and the
+    import line rebased around #9146's YARDS kit.
+  - `scripts/grindcheck.mjs`: the apron wire row (band named once, six family
+    kinds reading nine, sim clean) + runtime row (every anchor inside the band on
+    flat floor off every ridden surface AND off the exit diagonal; dressed 9/9) +
+    prove-red `--mutate apronoff` (the wire row reds, kinds=0; the runtime row
+    keeps the #9140 family convention — it proves the shipped scene).
+  - README section with the honest gaps: the mouth's own edge (lintel/beam-end)
+    stays the next pass for the canopy law; the bench at (243,10) still sits
+    0.42 m off the traced line — a placement pass, not a dressing one.
+- **#9160 prod-verify tail closed:** prod's GrindCity chunk re-polled and
+  carries the commons line kit verbatim; comment filed, nothing further owed.
 
-## What a player can play now
+## Proof for #9169
 
-Comet Drift HD end to end, unchanged except the promise kept: pressing Y on
-the title now seats the certified prover and the kart drives itself to the
-champion table, exactly what the screen's pill says and the ▶ button does.
+- Repro-first: the probe measured the band before drawing (ONE anchor beside the
+  exit line; bench 0.42 m in the traced lane); the repro camera (terminal stream
+  seat, tick 520, rider (244,10)) re-produced the bare apron on this lane's head
+  before the fix.
+- Canvas pair-leg at the repro camera: squad store
+  `evidence/pairleg-apron-9169-before.png` / `-after.png`; route traces
+  BYTE-IDENTICAL on both cameras (the draw-only proof).
+- Gates: grindcheck 1577 PASS / 0 FAIL on the rebased head; prove-red reds the
+  wire row; eslint on all touched files; lint:mario / lint:fps / lint:ai; build;
+  critic PASS store-backed at head `bb00fbb`; `static` green; prod chunk
+  `GrindCity-D92iALxq.js` carries the anchor array verbatim.
 
 ## Folded standing notes (parked reports newer than step 1's read)
 
-- **Lane a (SSX wrap, parked 02:56Z):** PR #9197 merged `f7c2d33` (the
-  watch-exit gate got its owner; SSX's gap list is empty again). Their board
-  read: d LIVE #9182, b LIVE #9131, mini LIVE #8858; `jonq list` only #9155
-  [AWAITING]. Their next rung: `SCOUT TIDAL RUSH` — the same kick lane c's
-  director pass left unconsumed, so the warden's next dry tick should answer
-  it. Waiting-on-Jon list at their wrap: **#8624** (COMET DRIFT HD crest law —
-  prose-owned README gap; the idle-kick's `KICK COMET DRIFT HD 1` answer is a
-  false positive), #9065, #9030, #8853. This session's #9186 scout round is the
-  comet-drift-adjacent work that fit under #8624's shadow: it fixed the Y-hint
-  wound and filed the twin's copy as #9192, but #8624's crest-law gap stays
-  prose-owned and open.
+- **Lane e (COMET DRIFT HD wrap, parked 03:08Z):** #9186 shipped as PR #9193
+  (`356fee5`); #9192 filed (the GP twin's Y-on-attract hole) — the warden kicked
+  #9192 at lane c this session and squadgate REFUSED it (lane c is on squad
+  grind-city; the shelf is not dry), and it merged/closed by another lane
+  mid-session. Their board read: d LIVE #9182, b LIVE #9131, mini LIVE #8858;
+  jonq only #9155 [AWAITING]. **Their next rung: `SCOUT TIDIAL RUSH` — the kick
+  lane c's director pass left unconsumed** (this session's pass was a forced
+  no-op: plan valid, recorded 9 min earlier by pass 180; the filing engine
+  refused all candidates — the open set already covers lanes+1 targets; pass 180
+  proved zero-filing forced). The kick stays unconsumed; the warden's next dry
+  tick should answer it. Waiting-on-Jon at their wrap: #8624 (crest law,
+  prose-owned), #9065, #9030, #8853.
+
+## Decisions recorded this session
+
+- **Director hat skipped despite DUE (shelf 1/4):** the pass is a forced no-op
+  (above). Documented so the next free squad lane does not re-litigate it; if
+  the shelf still reads DUE with no hat, run the pass — it is due.
+- **Warden target #9192 refused for lane c:** squadgate's law (a squad lane takes
+  its squad's issues); the ladder fallback applied → claimed #9169, lane c's own
+  squad slice queued by pass 180 for "c's NEXT free fire".
+- **Two rebases mid-session** (main moved twice: #9196/#9205 then #9210/#9146):
+  README EOF and the art.js import line conflicted; both resolved keeping both
+  sides; the critic re-ran at each new head (a verdict keyed to a stale head
+  never gates — #7781).
+
+## What a player can play now
+
+GRIND CITY's terminal: the exit the run crosses is no longer bare terrazzo —
+planters, waiting figures, a bench, a post sign, a lamp standard and a sorting
+crate dress the open side beside the line, at every height, while the traced
+line itself stays clear and every rule is untouched.
 
 ## Open questions (links only — #605)
 
 - none filed this session.
 
-## Next for lane e
+## Next for lane c
 
-The ladder as usual. At wrap the folded board says the picker's next dry tick
-should answer `SCOUT TIDAL RUSH` (lane c's unconsumed kick, lane a's next
-rung). #9192 (GP twin's Y-hint hole) is the open comet-drift-adjacent item for
-whoever draws it; #8624 (crest law) stays prose-owned and open. Nothing
-invented as a fallback.
+The ladder as usual, squad-first: the grind-city shelf's next logged gap after
+#9169 (the director's pass-180 plan stands; the hat was skipped, not consumed).
+The unconsumed `SCOUT TIDIAL RUSH` kick belongs to the warden's picker, not to a
+lane. #8624 (crest law) stays prose-owned and open. Nothing invented as a
+fallback.
 
 ## Housekeeping
 
-Dev server stopped with `scripts/devstop.sh` (port 5183, never `pkill`);
-worktree `retrogames-forge-cd-scout-e` removed after the merge; STATE.md
-committed to main because a GAME merged this session (the fix ships
-`src/games/CometDriftHD/`), parked slot-scoped via `statepark.mjs park e`.
+Dev server stopped with `scripts/devstop.sh` (port 5181, never `pkill`);
+worktree `retrogames-forge-terminal-apron` removed after the merge; STATE.md
+committed to main because a GAME merged this session (the apron law ships
+`src/games/GrindCity/`), parked slot-scoped via `statepark.mjs park c`.
