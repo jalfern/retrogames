@@ -1212,6 +1212,27 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 2.1, 0.35), 0, 1, 0, undefined); return Math.abs(t['arm-left'].q[2]) > 0.6 && t['arm-left'].q[2] > 0 && Math.abs(t['arm-right'].q[2]) < 0.25 })()
         && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 0.35, 2.1), 0, 2, 0, undefined); return Math.abs(t['arm-right'].q[2]) > 0.6 && t['arm-right'].q[2] < 0 })()
         && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 0.35, 2.1), 0, 1, 1, undefined); return Math.abs(t['arm-right'].q[2]) > 0.6 && Math.abs(t['arm-left'].q[2]) < 0.25 })())
+    // #9474 — the roll breathes: the stride cycle is the grounded cruise's
+    // only motion. stride 0 must stay the byte-exact eight-arg pose (every
+    // law above keeps reading it), and a clocked stride swings the balance
+    // arms opposed and bobs the root on the deck's beat — the cycle the
+    // welded skate clip never had.
+    ok('#9474 the roll cycle: stride 0 is the byte-exact old pose; a clocked stride swings the arms opposed, flips across the phase and bobs the root',
+        (() => {
+            const eight = POSEMOD.composeHeroTargets(base7(), Cc(0.3), 0, 0, 0, 0.7, 0, 0)
+            const zero = POSEMOD.composeHeroTargets(base7(), Cc(0.3), 0, 0, 0, 0.7, 0, 0, 0)
+            const R = POSEMOD.ROLL_CYCLE
+            const cad = R.cad + R.quicken
+            const at = (t) => POSEMOD.composeHeroTargets(base7(), Cc(0.3), 0, 0, 0, t, 0, 0, 1)
+            const a = at(1 / cad)                 // ph = 1.0 rad: sin +0.84
+            const b = at((1 + Math.PI) / cad)     // ph = 1+π: sin -0.84 — opposed swing
+            const rHi = at((Math.PI / 4) / cad)   // bob = sin(π/2) = +1
+            const rLo = at(((3 * Math.PI) / 4) / cad)   // bob = sin(3π/2) = -1
+            return JSON.stringify(zero) === JSON.stringify(eight)
+                && a['arm-left'].q[0] > 0.05 && a['arm-right'].q[0] < -0.05
+                && b['arm-left'].q[0] < -0.05 && b['arm-right'].q[0] > 0.05
+                && rHi.root.p[1] > rLo.root.p[1] + 1e-6
+        })())
     // real board on real THREE: four wheels, the poseSkater spin contract, trucks.
     const mkMats = () => ({ deck: new T.MeshStandardMaterial(), grip: new T.MeshStandardMaterial(), wheel: new T.MeshStandardMaterial(), pad: new T.MeshStandardMaterial(), foot: new T.MeshStandardMaterial(), sole: new T.MeshStandardMaterial(), helm: new T.MeshStandardMaterial() })
     const bRig = () => ({ deck: new T.Group(), mats: mkMats(), wheels: [] })
