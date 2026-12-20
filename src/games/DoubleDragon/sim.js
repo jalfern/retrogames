@@ -685,6 +685,7 @@ export function makeGame(seed = 1, opts = {}) {
         marian: null,           // set when stage 2 opens — tied at the yard's end
         rescueT: 0,             // cheer ticks after the ropes part
         scoreFlash: null, // { v, t } — HUD score delta on a KO/pickup (juice, not scored state)
+        eatFlash: null,   // #9168 item 1: { t } — the eat beat's blink (juice, never scored state)
         livesFx: null,  // #2874 { tag, t } — a seat just lost a life; the HUD blinks its LIVES
         tipT: CFG.tipHold, // #2874 ticks left showing the key strip at play's start
         tipText: opts.tip || TIP,   // #2874 the strip itself (a sim constant so checks can pin its words); #7365 item 4: `tip` lets a pad device wear TIP_TOUCH
@@ -1896,7 +1897,20 @@ export function updateFighter(gs, p, pad) {
         q.bob += 1
         if (q.clatter > 0) q.clatter -= 1
         if (q.stick > 0) { q.stick -= 1; continue }   // still standing in the asphalt
-        if (Math.abs(q.x - p.x) <= 10 && Math.abs(q.y - p.y) <= 8 && !p.weapon) {
+        if (Math.abs(q.x - p.x) > 10 || Math.abs(q.y - p.y) > 8) continue
+        if (q.kind === 'chicken') {
+            // #9168 item 1: the walk-over eat — a wounded seat buys the unit
+            // back (capped at the cabinet's five, #8969); a full gauge leaves
+            // the bird standing for later. No score: the unit IS the reward.
+            if (p.hp < CFG.gaugeUnits) {
+                gs.pickups.splice(i, 1)
+                p.hp += 1
+                gs.eatFlash = { t: 48 }
+                gs.events.push(blue(p.tag, 'eat'))
+            }
+            continue
+        }
+        if (!p.weapon) {
             gs.pickups.splice(i, 1)
             p.weapon = q.kind
             gs.score += 100
@@ -2549,6 +2563,7 @@ export function continueRun(gs) {
     }
     gs.duelIntro = 0
     gs.scoreFlash = null; gs.livesFx = null; gs.fx = null; gs.gripFx = null; gs.hitFx = null
+    gs.eatFlash = null // #9168 item 1: a fresh field clears the eat beat with everything else
     gs.barrels = makeBarrels(gs.stage)
     gs.marian = gs.stage === 4 ? { x: 912, y: 170, freed: false, cuts: 0, cutT: 0, cheer: 0 } : null
     gs.rescueT = 0
@@ -2599,6 +2614,7 @@ export function step(gs, pad = {}, pad2 = {}) {
     if (gs.mode === 'play' && gs.banner > 0) gs.banner -= 1
     if (gs.duelIntro > 0) gs.duelIntro -= 1
     if (gs.scoreFlash && --gs.scoreFlash.t <= 0) gs.scoreFlash = null
+    if (gs.eatFlash && --gs.eatFlash.t <= 0) gs.eatFlash = null // #9168 item 1
     if (gs.livesFx && --gs.livesFx.t <= 0) gs.livesFx = null // #2874
     if (gs.tipT > 0 && !gs.intro && gs.mode === 'play') gs.tipT -= 1 // #2874
     if (gs.chainT > 0 && --gs.chainT <= 0) gs.chain = 0   // #2882: the window lapses, the chain cools
@@ -2846,6 +2862,22 @@ export function step(gs, pad = {}, pad2 = {}) {
                 gs.events.push('clear')
             }
             // stage 4: the duel is won — the ropes are next (see rescue below)
+        } else {
+            // #9168 item 1: the breath between fights — the cabinet dropped food
+            // in the wave gaps so a run arrived at the next fight with what it
+            // kept, not with whatever the gauge happened to spare. One roast
+            // bird per gap: ahead of the lead dragon, short of the next trigger
+            // (a fight never opens on top of it), and only while the street
+            // holds one — a skipped bird is not doubled. Original in-code prop
+            // (docs/ART.md); the walk-over eat rides the steel loop in
+            // updateFighter, capped at the cabinet's five (#8969), and never
+            // scores — the unit bought back IS the reward.
+            const nextWave = wavesFor(gs)[gs.waveIdx]
+            if (nextWave && nextWave.triggerX - leadX >= 56 && !gs.pickups.some((q) => q.kind === 'chicken')) {
+                const fx = clamp(leadX + 24 + Math.floor(rng(gs) * 41), gs.camX + 16, nextWave.triggerX - 24)
+                const fy = DEEP_TOP + 10 + Math.floor(rng(gs) * (DEEP_BOT - DEEP_TOP - 18))
+                gs.pickups.push({ x: clamp(fx, 8, STAGE_W - 8), y: fy, kind: 'chicken', bob: 0 })
+            }
         }
     }
 
