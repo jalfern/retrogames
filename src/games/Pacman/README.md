@@ -71,6 +71,20 @@ other axis; a 180 is instant; turns start up to 4px early).
   220 Hz sub-shadow) — a low rumble that reads on phone speakers. The tracker
   never writes ghost state and rolls no dice, so the round-1 identity floor and
   the seeded stream are untouched. Pinned in `pacmancheck §rumble`.
+- **The siren (#9377):** the cabinet's background voice, the scout round's top
+  gap. `stepSiren` (pure, in `move.js`, dice-free like the rumble) reads ONE
+  axis — the eaten fraction `sirenEaten(dotsLeft, TOTAL_PELLETS)` — into three
+  laws: the climb warble's pitch (`SIREN_FREQ_LOW`→`SIREN_FREQ_HIGH`) and tempo
+  (`SIREN_PULSE_FULL`→`SIREN_PULSE_EMPTY`) rise as dots run out; the fright band
+  (`SIREN_FREQ_FRIGHT`, 0.6× cadence) rides `powerTimer > 0`; `sirenMode` goes
+  silent once every ghost is `dead` (eyes on the road home). `TOTAL_PELLETS` is
+  counted from MAP, never hardcoded. The component answers each pulse with one
+  `playSweep` of the warble's two alternating tones, gated to live play
+  (`phase === ''`, no capture collapse, no game over) so the READY! flash, the
+  spin and the round-lift machine stay silent like the cabinet. Sim, seed
+  stream and hash never see it — the round-1 identity floor is pinned.
+  `pacmancheck §siren` (25 legs) and `pacmandrive`'s two wiring legs prove it;
+  the DEV probe carries `siren` and the F1 panel reads the mode.
 - **The energizer bites (#5087):** eating a power pellet now flips the board.
   `frighten(ghosts)` (pure, dice-free, in `move.js`) instant-reverses every
   out-of-pen ghost the tick the pellet goes — the player's own #472 180 law
@@ -128,9 +142,10 @@ other axis; a 180 is instant; turns start up to 4px early).
 
 ## Verify
 ```
-npm run pacmancheck            # 214 checks: input rules, maze, attract, seed replay, fruit, eyes-home, #3661 progression, #3667 clear/briefs/cues/tell, #5063 face pins, #5087 energizer laws, #5095 waves/tones/dare
+npm run pacmancheck            # 244 checks: input rules, maze, attract, seed replay, fruit, eyes-home, #3661 progression, #3667 clear/briefs/cues/tell, #5063 face pins, #5087 energizer laws, #5095 waves/tones/dare, #9377 the siren
 npm run pacmancheck -- --mutate  # 51 mutants, all must die
 npm run pacprogressiondrive  # real Chrome: HUD fruit paint vs probe, ladder cheats, restart (advisory #737)
+npm run pacmandrive  # real Chrome: the human loop end to end + the #9377 siren bed (advisory)
 npm run feedbackcheck          # pin law + rollout floor (48)
 ```
 
@@ -179,3 +194,25 @@ npm run feedbackcheck          # pin law + rollout floor (48)
 - ~~Frighten-expiry reversal unverified~~ — DECLINED by #5095 after re-check:
   sourced material attributes the reversal to the pickup only; expiry is a
   flash back to normal with no direction change. See the #5087 engine note.
+- ~~No background siren — the maze sat silent between the one-shot cues.~~
+  Shipped by the #9377 scout round (slot c): the cabinet's warble is back as a
+  pure law in `move.js` — pitch AND tempo climb with the eaten-dot fraction, a
+  faster fright band rides the energizer, and silence falls once every ghost is
+  eyes — with the loop answering each pulse by one short warble sweep. The exact
+  bands and cadence are this repo's pinned spec (Dossier-sourced laws).
+- **No extra life at 7,000 points.** The arcade cabinet awards one extra life
+  at 7,000 points (the default dip-switch setting) with its chime; here lives
+  are fixed at 3 for the whole game, so a long run never earns the fourth
+  wedge the cabinet's players remember.
+- **No HIGH SCORE call-out.** The arcade paints HIGH SCORE at the top centre of
+  the cabinet HUD; our HUD carries SCORE, lives, ROUND and the fruit icon but
+  never the best run — Galaga and Joust keep the board here, PAC-MAN does not.
+- **No Cruise Elroy.** Per the Dossier, Blinky (red) surges once the dots left
+  on the board fall under the level's threshold; here every ghost's speed is
+  score-stage only (#3661), so the end-of-level red surge a veteran expects
+  never arrives.
+- **No two-player alternate.** The cabinet seats two players alternating lives;
+  this build is single-player only.
+- **Game over is an un-cued dead end.** The cabinet returns to attract after the
+  game-over display; here the maze freezes under "GAME OVER" and waits forever
+  for a key that nothing on screen hints at.

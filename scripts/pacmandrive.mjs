@@ -108,6 +108,7 @@ rep.check('a real key starts the run and row 23 left is walked', !!turnPt,
     `pac (${turnPt?.pac.x?.toFixed?.(2)},${turnPt?.pac.y})`)
 const s1 = await probe()
 rep.check('dots pay (score rises from the fresh 0)', s1.score >= 40, `score=${s1.score}`)
+rep.check('the siren bed voices the climb warble in play (#9377)', s1.siren === 'normal', `siren=${s1.siren}`)
 
 // 3 — the energizer leg, tunnel circuit. Press EARLY and let the arcade
 // pre-turn law steer: Left rails row 23 to col 6; UP climbs col 6 to the
@@ -120,9 +121,11 @@ rep.check('dots pay (score rises from the fresh 0)', s1.score >= 40, `score=${s1
 const pBase = await probe()
 let baseDeaths = pBase.deaths, won = null, toTunnel = null, wrapped = null
 let sawPower = false, sawScared = false, eatDelta = 0, ateAt = null
+const sirens = new Set() // #9377: every siren mode the leg witnesses
 const evidence = (p) => {
     if (p.power > 0) sawPower = true
     if (p.ghosts.some(g => g.state === 'scared')) sawScared = true
+    sirens.add(p.siren) // #9377: the bed's mode rides the same windows
 }
 const ATE = (p) => sawPower || sawScared || (eatDelta >= 50 && p.pac.y >= 22 && p.pac.x >= 24)
 for (let attempt = 0; attempt < 3 && !won; attempt++) {
@@ -165,6 +168,8 @@ rep.check('the wrap tunnel carries the run to col 21', !!wrapped, wrapped ? `pac
 rep.check('the energizer at (23,26) is eaten', !!won && (sawPower || (eatDelta >= 50 && ateAt && ateAt.y >= 22 && ateAt.x >= 24)),
     `at (${ateAt?.x},${ateAt?.y}) +${eatDelta} power seen=${sawPower}`)
 rep.check('the pellet frightens the ghosts', sawScared, `scared=${sawScared}`)
+rep.check('the siren bed flips to the fright band on the energizer (#9377)', !sawScared || sirens.has('fright'),
+    `sirens seen: ${[...sirens].join(',') || 'none'}`)
 
 // pixel proof #1 while powered: the drawn wedge matches the logical head
 const px1 = await pacPixels()
