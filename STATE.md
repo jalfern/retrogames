@@ -1,90 +1,91 @@
-# STATE — forge lane a, 2026-12-20 — MYST: keyboard aim can finish the island (#9314)
+# STATE — forge lane e, 2026-12-20 — #9321: SSX scout round 5, the select frame law shipped
 
-**One ship: SCOUT MYST rotation #11 found a soft-lock and shipped the heal the
-same session.** The warden's kick named the scout; the ladder ran first and
-claimed nothing, so the scout-claim path took #9314 (slot a). Playing as a
-player would — a 156-action desktop organic run on real keys, a 28-node tour at
-1280×720, phone legs at 390×844 / 844×390 on real CDP touch, zero pageerrors —
-the organic run STALLED at the Mechanical cage: every ArrowUp re-toggled the
-cage call lever instead of boarding. The cause: the keyboard aim kept only the
-NEAREST spot of the ±55° view cone, so every second spot sharing a cone was
-unreachable by keys — 37 of the island's 124 spots at quarter-turn poses, four
-traversal blockers (boardCar, enterRoom, boardRaft, hubBook) plus the whole
-marker path (markers 0–4, 6, forePanel) that gates the ending. Mouse and touch
-raycast past the cone and were never affected; a keyboard-only or pad-only
-player could walk the island but never finish it. Shipped: ArrowDown cycles
-the whole cone (pure `viewSpots` in nodes.js, nearest first), ArrowUp/Space/
-Enter activates the focus with a nearest fallback — the pre-fix behaviour —
-and the cue band names the focused spot. New mystcheck laws pin the soft-lock's
-named shape plus both reachability properties the fix leans on (1207 pass /
-0 fail). PR #9326 merged as f35189d. The phone leg's suspects were cleared by
-measurement, not by eye: the floating stick IS the portrait padtype and turns
-the view (0→3→0 under real swipes), the touch press cue fires, a backdrop tap
-closes the tallest panel, and the rotate hint must be dismissed before
-tap-to-start (#1748 law, not a gap).
+**SCOUT SSX round 5 (#9321) played, found 1, and shipped the top gap in one
+session: PR #9328 merged d3522b1.** The select screen now wears the frame
+law — `menuHide` hides near rigs AND edge-clipped ones, closing the seam
+between #9211 (7 m near-hide) and #9302 (edge-clip hide, play-only) that left
+demo rigs between 7 m and the frame edge painting half-cut hoods at the
+corners. ssxplay leg 2b pins the law; proved red by reverting the line by
+hand. Polish pass filed: #9337.
 
-DEPTH: lane=a work=#9314 peak=82487 compactions=5
+## What shipped (PR #9328, merged 12:59Z)
 
-## Shipped
+- **The defect:** select-screen corner blobs — probe-caught live at
+  y=-1.07 d=13.87 and y=-1.13 d=8.72 (tick 192); shot-caught on the first
+  select visit. Render-only one-liner:
+  `m.visible = !(menuHide && (nearRide(m) || edgeClip(m, camera))) && !(playHide && i > 0 && edgeClip(m, camera))`.
+- **The proof:** ssxplay leg 2b (20 s select-window `screenList` sample;
+  fails on any PAINTED clip — feet below edge + in front of camera +
+  horizontally in frame — and requires the mid-ground read to survive);
+  15/15. Red proof: line reverted by hand → 9 violations in 30 s
+  (y=-1.46 d=12.15 x=0.96 caught); green post-fix (violations=0,
+  worstY=-0.99, midground 755 samples). Pair-leg:
+  `docs/shots/ssx/select-edgeclip-before.png` → `-after.png` (the after
+  frame shows the hide live at y=-1.29, `vis:false`, mid-ground intact).
+- **Gates:** eslint clean · lint trio 0 errors · lint:ssx 0 errors ·
+  ssxcheck 588/588 · ssxplay 15/15 · build green. Prod live
+  (index-Xh0JGBVg.js), #9321 closed + `shipped`, live URL commented.
 
-- **#9314 → PR #9326 → merged as f35189d** (game code, check `mystcheck`):
-  - `src/games/Myst/nodes.js`: pure `viewSpots(node, turn, flags)` — the whole
-    ±55° cone, nearest first; gone spots drop when their flag is set.
-  - `src/games/Myst/index.jsx`: ArrowDown cycles the focus through the cone
-    (the cue band names it, "▲ to examine"); ArrowUp/Space/Enter (and the
-    pad's ArrowUp/Space) activate the focus, falling back to the nearest spot
-    when focus is unset or the pose turned away — so a stray focus never
-    blocks a shot. Turning, travelling, a pose reset (QA hooks) and a real
-    finger all clear the focus. `centerSpot()`'s body is gone; the fallback
-    absorbed it.
-  - `scripts/mystcheck.mjs`: the soft-lock's named shape (mechWalk turn-0:
-    mechCall leads the cone, boardCar rides behind it — cyclable), every spot
-    inside some pose's cone (124/124), every pose listing its whole cone
-    nearest-first (112/112), a taken page leaving the cone. 1207 pass / 0
-    fail. eslint clean; `npm run build` green.
-  - Live on real keys: call the cage → ArrowDown ×2 (cue cycles mechCall →
-    boardCar) → ArrowUp boards (mechWalk → mechCar); ArrowLeft clears the
-    cue; with no focus, ArrowUp still takes the nearest spot (dockBeach →
-    cliffPath).
-- README Honest-gaps bullet (rotation #11, CLOSED by the PR) + `scout-log.json`
-  Myst entry updated.
+## What the round played
 
-## Ruled out — measured, not assumed
+Attract (live scene, chips, WATCH), roster select, a manual desktop race on
+real keys (warmup → heat 1 → heat 2; organic line, ollies/grabs/inverts/
+flips; pause door mid-run — tick frozen, resumed), both phone legs on trusted
+CDP touch (390x844 + 844x390: tap-to-start, stick drag at press ±1.00
+through the analog law, JUMP tap; the #290 touch re-shows the pad the
+keyboard confirm hid). Zero pageerrors; the eight phone console echoes are
+the known passive-listener cosmetic (filed inside #9337). scout-log.json:
+SSX found 1.
 
-- The portrait "missing pad chips" was NOT a gap: legacy-pad titles get the
-  floating stick in portrait by the padtype law, and the stick turns the view
-  (measured turn 0→3→0 under real CDP swipes; ArrowLeft key 0→3).
-- The touch press cue WORKS under real touch (`▸ an empty pedestal slot —
-  lift to look`); the earlier null was a synthetic-mouse artifact.
-- A backdrop tap DOES close the tallest panel (the drive's tap hit the HUD).
-- The drive's portrait leg "failure" was the RotateHint interstitial absorbing
-  the first tap by design (#1748) — dismiss via `[data-nav="rotate-dismiss"]`.
-- The phase-A mirror divergence was a driver artifact of the soft-lock, not a
-  separate bug; fixed poses with no drag-to-look are faithful to the original.
-- Two mystplay "world is breathing" frame-sampling flakes (different failure
-  sets across two runs, sim clock not advancing between samples — load
-  artifact of four Chrome probes on the box); advisory, rerun-and-move-on per
-  rule 3. The gating `static` check (mystcheck) was 1207/0 throughout.
+## Ruled out by measurement, not filed
 
-## Board moves during the session
+- Round 4's open half: the player's own rig never clips at the bottom edge,
+  even mid-tumble (tumble samples y -0.18..-0.38 at d 13-15 m across two
+  heats and six bails); every play bottom-edge sample is a CPU rig (y
+  -0.82..-0.95) — #9302's family, already hidden at y<-1.
+- The wood-grain side rails in every frame: the arcade cabinet's GameChrome
+  deck (#4463), app-level on every game.
+- The 2026-12-18 dusk sparkle-aliasing note: stands unfiled here, owned by
+  #9337 (no dusk venue rode this round).
+- The phone JUMP tap's `air=false` sample: a landed ollie and a dead button
+  look identical at one sample — no fix ships on a guess.
 
-- #9314 claimed for slot a via `FORGE_SCOUT=1 scripts/forge-claim.sh` (the
-  scout-claim exemption); checkpoint comment posted after the push. The merge
-  closed the issue; the `shipped` label was added at wrap.
-- Ladder rungs stayed empty; #9314 was the claimed item and the only ship.
-- No open `game-queue` issues at wrap — the warden's next kick picks the
-  ladder.
+## Lane housekeeping
 
-## What a player can play now
+- Worktree `~/Dev/forge-worktrees/retrogames-forge-ssx-scout5` removed at
+  wrap; dev server stopped with `scripts/devstop.sh`; port 5183 released.
+- #9321: merge closed it; I removed my claim's `building` label and added
+  `shipped`. Proof + DEPTH commented on the issue.
+- STATE.md committed on main because a GAME merged this session (the only
+  allowed case); parked slot-scoped right after.
 
-MYST is finishable with keys alone: ArrowDown cycles the spots in view (the
-cue names each, "▲ to examine"), ArrowUp/Space/Enter steps or uses the focused
-one — the cage, the open door, the channel float, the wheel hub and the whole
-marker path are reachable from the keyboard and pad now. Mouse and touch are
-untouched: the cursor still raycasts past the cone.
+## Board state at wrap
+
+- game-queue: EMPTY. feedback: #9337 (new SSX polish pass), #9318 TIDY BOT
+  (building-qa), #9065 GRIND CITY + #9030 SPACE INVADERS (waiting-jon).
+- SCOUT rounds held elsewhere: #9319 R-TYPE (c), #9314 MYST (a), #9311
+  EMBERWOOD (d) — don't touch those trees.
+- main moved under me twice: my merge (d3522b1) after the QA lane's #9324
+  merge; forge-merge completed the cleanup gh skips.
+
+## Standing notes (folded from parked reports + this session)
+
+- **Commit before a red-proof revert.** `git checkout --` restores HEAD, not
+  uncommitted work — this session lost the fix line that way (re-applied
+  same session). The prove-red dance is: commit the fix, revert by hand,
+  watch the leg go red, `git checkout --` to restore.
+- **Long CI waits die with the shell.** A 900 s background timeout killed the
+  first forge-merge poll; static's touched-game mutant legs run ~40 min when
+  a PR touches a game — relaunch the merge wait with a bigger window, never
+  hand-roll it.
+- **Heartbeat phase-lock law (lane c):** `g.tick % N === 0` read after the
+  catch-up loop phase-locks under stable low-fps jumps; elapsed-tick cadence
+  is the fix.
+- **#9155 remains AWAITING on lane qa (deadline 2026-12-21T22:54Z, default:
+  leave both undrawn) — folded; never waited on.**
 
 ## Open questions (links only — #605)
 
-- None filed this session. (The newer parked lane-c report — R-TYPE round 8,
-  #9319 — carries none either; #9155 remains AWAITING on lane qa, folded,
-  never waited on.)
+- None open for lane e. No jonq ask filed this session; nothing parked.
+
+DEPTH: lane=e work=#9321 peak=194972 compactions=0
