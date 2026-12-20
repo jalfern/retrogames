@@ -198,6 +198,13 @@ export default function RType() {
             dobkhurt: () => audioController.playTone(104, 0.05, 'sawtooth', 0.1),
             dobkshut: () => { audioController.playSweep(180, 54, 0.24, 'square', 0.1); audioController.playNoise(0.09, 0.08) },
             dobkdie: () => { audioController.playSweep(120, 24, 1.1, 'sawtooth', 0.18); shake = Math.max(shake, 8) },
+            // #9199 the wound beyond the gate: its rise is slower and deeper
+            // than the walker's arrival — a mass waking, not a machine walking
+            // in. Its rage is a fast dissonant pulse over the enrage's shape.
+            // Its death is the longest fall in the wound.
+            beyondrise: () => { audioController.playSweep(30, 66, 1.7, 'sawtooth', 0.17); audioController.playTone(38, 1.5, 'triangle', 0.09, 0.15); audioController.playNoise(0.5, 0.05) },
+            beyondrage: () => { audioController.playTone(932, 0.07, 'square', 0.1); audioController.playTone(880, 0.07, 'square', 0.1, 0.08); audioController.playTone(932, 0.07, 'square', 0.1, 0.16); audioController.playTone(622, 0.14, 'sawtooth', 0.09, 0.24) },
+            beyonddie: () => { audioController.playSweep(140, 16, 1.5, 'sawtooth', 0.2); audioController.playNoise(0.6, 0.12); shake = Math.max(shake, 10) },
             // #7372 item 4 — the finale's voice: a resolving cadence over the
             // stopped heart, a soft sweep as the convoy rides home, a high
             // chime as the card lands (original, synthesized — nothing borrowed).
@@ -739,6 +746,10 @@ export default function RType() {
                     p3x: gs.dobk ? Math.round(gs.dobk.x - gs.camX) : -1,
                     p3mouth: gs.dobk ? gs.dobk.mouth : '', p3walk: gs.dobk ? gs.dobk.walkT : -1,
                     p3dying: gs.dobk ? gs.dobk.dyingT : 0, p3fire: gs.bullets.filter((b) => b.bounce).length,
+                    // #9199 — the mass beyond the gate: is it awake, which verb
+                    // it holds, what the rotation has turned to
+                    p3beyond: gs.dobk && gs.dobk.beyond ? 1 : 0,
+                    p3verb: gs.dobk && gs.dobk.beyond ? gs.dobk.verb : '', p3beats: gs.dobk && gs.dobk.beyond ? gs.dobk.beats : -1,
                     p2last: gs.p2 ? gs.p2.lastCore : -1,
                     wing: gs.wing ? (gs.wing.out ? 'out' : gs.wing.dead ? 'down' : 'live') : 'none',
                     wingX: gs.wing ? Math.round(gs.wing.x) : 0, wingY: gs.wing ? Math.round(gs.wing.y) : 0,
@@ -824,6 +835,9 @@ export default function RType() {
                     // #7372 item 4 — the final heart's cascade, already running
                     // (the exact death state: hp 0, the 240-tick wreck stagger)
                     if (opts.dobkDie && gs.dobk) { gs.dobk.hp = 0; gs.dobk.dyingT = 240 }
+                    // #9199 — the gate's last tick: the next step's dying branch
+                    // hands the field over (route 1 wakes the wound beyond)
+                    if (opts.killGate && gs.dobk) gs.dobk.dyingT = 1
                     // #8493 — the heart's cascade already running (the exact death
                     // state: core down, the 170-tick stagger, the fork open)
                     if (opts.p1Die && gs.p1) {

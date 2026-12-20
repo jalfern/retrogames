@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, DOBK_ALT, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt } from '../src/games/RType/sim.js'
+import { STAGE_END, STAGE_END2, STAGE_END3, CORE_Y, W, POD, OPT, DUEL, STING, GOND, CRAWL, WAVES, WAVES2, WAVES3, HEAT_AT, DOBK, DOBK_ALT, DOBK_BEYOND, FIELD_TOP, FIELD_BOT, CFG, SCROLL, RAMP, FINALE, LOOP_EXTRA, PORTAL, scheduleFor, escalate, makeGame, step, autopilot, wingBrain, stateHash, enableCoop, continueRun, spawnGondran, spawnCrawler, gondOrbList, COLONY, colCeilY, colFloorY, openPortal, startLeg2Alt, startLeg3Alt } from '../src/games/RType/sim.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -1746,6 +1746,123 @@ const coopGame = (seed) => { const gs = makeGame(seed); enableCoop(gs); return g
     hB.dobk.hp -= 1
     r.check('#2911: the gate is sim truth — stateHash covers the tank',
         stateHash(hA) !== stateHash(hB), `${stateHash(hA)} vs ${stateHash(hB)}`)
+}
+
+// ----------------------------------------- #9199 the wound beyond the gate --
+{ // THE WOUND BEYOND THE ROAD'S GATE: the taken road's gate fall wakes a
+  // pinned mass behind it — sealed hide until the fissure gapes, an authored
+  // rotation (spore ring, gap wave, aimed lance) with zero rng, a race past
+  // half pool, and a death that is the road's clear. The straight road's
+  // gate still ends the stage, byte for byte.
+    const tankBeyond = (seed = 5) => {
+        const gs = makeGame(seed)
+        gs.p1 = null; gs.p2 = null
+        gs.route = 1
+        gs.leg = 3; gs.camX = STAGE_END3; gs.legAt = gs.tick
+        step(gs, {}); gs.events.length = 0
+        gs.ship.inv = 999999
+        gs.dobk.dyingT = 1
+        step(gs, {}) // the gate's last tick — the handoff fires here
+        gs.events.length = 0
+        return gs
+    }
+    const gs = tankBeyond()
+    r.check("#9199: the road's gate fall wakes the wound — no clear, the mass is live",
+        !!gs.dobk && gs.dobk.beyond === 1 && !gs.cleared && gs.mode === 'play' && gs.dobk.hp === Math.round(DOBK_BEYOND.hp * gs.hpMul),
+        `beyond=${gs.dobk ? gs.dobk.beyond : 0} hp=${gs.dobk ? gs.dobk.hp : '-'} mode=${gs.mode}`)
+    r.check('#9199: the mass is pinned deeper than the gate and seals the field sky to floor',
+        Math.round(gs.dobk.x - gs.camX) === DOBK_BEYOND.station && gs.dobk.bodyTop === DOBK_BEYOND.top && gs.dobk.bodyBot === DOBK_BEYOND.bot,
+        `station ${Math.round(gs.dobk.x - gs.camX)} band ${gs.dobk.bodyTop}..${gs.dobk.bodyBot}`)
+    // the mass is rooted: it never walks, paces or staggers while it lives
+    const bx = gs.dobk.x
+    for (let t = 0; t < 60; t++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#9199: the mass is rooted — no walk, no pace, no stagger while it lives', gs.dobk.x === bx, `x ${bx} -> ${gs.dobk.x}`)
+    // sealed hide: the closed face eats the fire whole (the fortress's clank
+    // law, #2835's grammar) — the gape window is the only door the fire knows
+    gs.ship.x = gs.camX + 60; gs.ship.y = 100
+    const hpSealed = gs.dobk.hp
+    let clanks = 0
+    for (let t = 0; t < 40; t++) {
+        step(gs, { a: vulcanCadence(t) })
+        if (gs.events.includes('clank')) clanks++
+        gs.events.length = 0
+    }
+    r.check('#9199: sealed hide — the closed face eats the fire whole; every shot rings and dies',
+        gs.dobk.hp === hpSealed && clanks > 0, `hp ${hpSealed}->${gs.dobk.hp} clanks ${clanks}`)
+    // the gape is the only door: fire through the open window bites the pool
+    let hurts = 0
+    for (let t = 0; t < 160; t++) {
+        step(gs, { a: vulcanCadence(t) })
+        if (gs.events.includes('dobkhurt')) hurts++
+        gs.events.length = 0
+    }
+    r.check('#9199: the gape is the only door — fire through the open window bites the pool',
+        hurts > 0 && gs.dobk.hp < hpSealed && gs.mode === 'play', `hurts ${hurts} hp ${gs.dobk.hp}/${gs.dobk.max}`)
+    // the heart-beat's authored rotation: ring, wave, lance — zero rng, in order
+    const rot = tankBeyond()
+    const verbsOf = (g, ticks) => {
+        const seen = new Set(); const verbs = []
+        for (let t = 0; t < ticks; t++) {
+            step(g, {})
+            if (g.events.includes('dobkfire')) {
+                const fresh = g.bullets.filter((b) => !seen.has(b.id))
+                for (const b of fresh) seen.add(b.id)
+                if (fresh.length) verbs.push(fresh[0].ring ? 'ring' : fresh[0].wave ? 'wave' : fresh[0].lance ? 'lance' : '?')
+            }
+            g.events.length = 0
+        }
+        return verbs
+    }
+    const verbs = verbsOf(rot, 900)
+    r.check('#9199: the heart-beat turns its authored rotation — ring, wave, lance, in order, no rng',
+        verbs.join(',') === 'ring,wave,lance,ring' && rot.dobk.beats >= 4, `verbs ${verbs.join(',')} beats ${rot.dobk.beats}`)
+    // determinism: the same seed breathes the identical breath
+    const verbs2 = verbsOf(tankBeyond(), 900)
+    r.check('#9199: zero rng — the same seed breathes the identical breath', verbs.join(',') === verbs2.join(','), verbs2.join(','))
+    // past half pool the heart races — and the race is flagged exactly once
+    const rg = tankBeyond()
+    rg.dobk.hp = Math.round(rg.dobk.max / 2) // the crossing tick
+    let rages = 0
+    for (let t = 0; t < 300; t++) { step(rg, {}); if (rg.events.includes('beyondrage')) rages++; rg.events.length = 0 }
+    r.check('#9199: past half pool the heart races — hotter, shorter, and the race is flagged once',
+        rages === 1 && rg.dobk.raged === 1 && rg.dobk.beats > 1, `rages ${rages} beats ${rg.dobk.beats}`)
+    // the mass dies in its own voice, and its death train is the road's clear
+    const dl = tankBeyond()
+    dl.dobk.hp = 1
+    dl.dobk.mouth = 'open'; dl.dobk.mouthT = 46 // force the gape — the only door
+    dl.ship.x = dl.camX + 60; dl.ship.y = 100
+    let died = false, sawVoice = false
+    for (let t = 0; t < 120 && !died; t++) {
+        step(dl, { a: vulcanCadence(t) })
+        if (dl.dobk.dyingT > 0) { died = true; sawVoice = dl.events.includes('beyonddie') }
+        dl.events.length = 0
+    }
+    r.check("#9199: the mass dies in its own voice — the death train runs, the road is not clear yet",
+        died && sawVoice && dl.mode === 'play' && dl.dobk.dyingT > 0, `died=${died} voice=${sawVoice} mode=${dl.mode}`)
+    dl.dobk.dyingT = 2
+    for (let t = 0; t < 4; t++) { step(dl, {}); dl.events.length = 0 }
+    r.check("#9199: the mass's fall clears the taken road", dl.mode === 'clear' && dl.cleared && !dl.dobk,
+        `mode ${dl.mode} cleared ${dl.cleared} dobk ${!!dl.dobk}`)
+    // the mass has no alley: the gate's under-belly sky is wall here
+    const wl = tankBeyond()
+    wl.ship.inv = 0; wl.ship.y = FIELD_BOT - 6; wl.ship.x = wl.dobk.x + 1
+    step(wl, {})
+    r.check("#9199: the mass has no alley — where the gate's belly sky flew free, its face is wall floor to ceiling",
+        wl.ship.dead && wl.lastDeath === 'dobk', `dead=${wl.ship.dead} why=${wl.lastDeath}`)
+    // the straight road is untouched: its gate still ends the stage, byte for byte
+    const g0 = makeGame(5)
+    g0.p1 = null; g0.p2 = null
+    g0.leg = 3; g0.camX = STAGE_END3; g0.legAt = g0.tick
+    step(g0, {}); g0.events.length = 0
+    g0.ship.inv = 999999
+    g0.dobk.dyingT = 1
+    step(g0, {}); g0.events.length = 0
+    r.check("#9199: the straight road is untouched — its gate's fall still ends the stage, no beyond",
+        !g0.dobk && g0.mode === 'clear' && g0.cleared, `dobk=${!!g0.dobk} mode=${g0.mode}`)
+    // sim truth: the mass rides the hash
+    const hA = tankBeyond(), hB = tankBeyond()
+    hB.dobk.hp -= 1
+    r.check('#9199: the mass is sim truth — stateHash covers it', stateHash(hA) !== stateHash(hB), `${stateHash(hA)} vs ${stateHash(hB)}`)
 }
 
 // ------------- #2915 special pods: DOUBLE and SPEED UP (capsule list) ------
