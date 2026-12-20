@@ -29496,6 +29496,47 @@ const WORDS62 = {
         `winMin=${winMinC9122.toFixed(2)} run<1.0=${worstC9122}`)
 }
 
+// ── #9233 — THE FLIP RUN CARRIES: the frozen v3 line lands its committed
+// flip on the deck past the trench instead of bailing on the south wall.
+// Measured at the re-cut's tip: the search bot's drive re-derived headless
+// at seed 7 (the freeze predates the current sim's law — #9122 bisected the
+// win line's death to the #8520 fold and logged this bail as the same route
+// drift landing on another air; the old text crest-rolled K1 at 237, the
+// drop-away launch read the south
+// face (lastSlope -1.457 → the 0.4 floor) and the flip landed mid-rotation
+// (255°) on the wall at (3.62, 9.55), 2.45 m short of GAP_LAND — "BAILED —
+// landed it short", tumble 273-341, 69 ticks). The fresh run: ollie 244,
+// the committed Kickflip 285, touchdown 302 on the deck at (4.75, 11.09) —
+// Indy + Kickflip + Gap (500) pay at the landing tick (306° at the law's
+// read — over the 300 threshold), Manual720 pays at 433, zero tumble ticks
+// over 700. The sim's laws never moved; only the recorded RUN was stale
+// (the #9114 shape: the mechanism was whole, the freeze predates it).
+// Prove-red: re-freeze the pre-#9233 text (git holds it) and this row
+// reddens — 69 tumble ticks, the bail at 273, no Gap on the wire.
+{
+    const dtC9233 = 1 / 60
+    const sC9233 = makeGame(7, 'run'); sC9233.phase = 'play'
+    let tumbleC9233 = 0, bailC9233 = 0
+    const tricksC9233 = []
+    let landC9233 = null, prevAirC9233 = false
+    for (let i = 0; i < STREAMS.v3.length; i++) {
+        const b = CHARS.indexOf(STREAMS.v3[i]); const m = b < 0 ? 0 : b
+        step(sC9233, { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }, dtC9233)
+        if (sC9233.phase === 'tumble') tumbleC9233++
+        for (const e of sC9233.events) {
+            if (e === 'bail') bailC9233++
+            else if (e.startsWith('trick:')) tricksC9233.push(e)
+        }
+        sC9233.events.length = 0
+        if (prevAirC9233 && !sC9233.air && landC9233 === null && i >= 240 && i <= 340) landC9233 = { t: i, x: sC9233.x, z: sC9233.z, y: sC9233.y }
+        prevAirC9233 = sC9233.air
+    }
+    ok('#9233 THE FLIP RUN CARRIES — the frozen v3 line lands its committed flip on the deck past the trench, not on the south wall: zero tumble ticks and zero bails over 700 (the pre-recut text ran 69 — tumble 273-341, the flip landing 255° at (3.62, 9.55), 2.45 m short of GAP_LAND), the gap-air touchdown at 302 rides the deck (measured (4.75, 11.09) — z ≥ 10, the south wall ends at 10), and the wire pays the carried line at the landing tick (trick:Indy + trick:Kickflip + trick:Gap — the trench cleared without touching it, the designed beat)',
+        tumbleC9233 === 0 && bailC9233 === 0 && landC9233 !== null && landC9233.z >= 10 &&
+        tricksC9233.some(e => e.startsWith('trick:Kickflip')) && tricksC9233.some(e => e.startsWith('trick:Gap')),
+        `tumble=${tumbleC9233} bail=${bailC9233} land=${landC9233 ? `t${landC9233.t} (${landC9233.x.toFixed(2)},${landC9233.z.toFixed(2)}) y=${landC9233.y.toFixed(2)}` : '—'} tricks=${JSON.stringify(tricksC9233)}`)
+}
+
 // ── #9079 — THE PLAZA'S WATER READS AS WATER, NOT A VOID ─────────────────
 // The repro cameras caught a smudge at the pipe basin (ramp judge cam, seed
 // 7, ticks 870–990): NAMED by rayAt — first hit ro3 at (-34.86, -2.78,

@@ -337,6 +337,42 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #10, #9240, slot e, 2026-12-20): the island
+was played as a player would — attract, a full desktop run on real keys and
+the game's own click/action path through every Age (markers + forechamber
+letter, palm illusion → tower → Mechanical, matchbook/pages/fireplace burn →
+Selenitic, the cave's star dials, cabin safe → Stoneship deck + observatory,
+cage + control room + Spectator, Channelwood flood/wheel/gear/star-drum, the
+rocket's three-touch door → silo → ride home), both book endings and the
+resume/pause path on an unpinned URL, plus settled arrival frames for all 28
+nodes at 1280×720 and phone legs at 390×844 portrait / 844×390 landscape on
+trusted touch (tap-to-start, press-cue-release canvas taps, the pad chips,
+message-band readability, the tallest panel's fit on both viewports); zero
+pageerrors across every run. Player-visible only. Bullet 1 is the top gap:
+built + shipped in this PR. Two suspects were cleared by measurement, not by
+eye: the selTop caption's "the moon huge overhead" — the disk sits at its
+#9016 re-seated spot (NDC −0.76/+0.69, top edge clipped by design) at
+luminance 216 against the sky's 133 — and the Spectator panel on a 390-tall
+landscape phone: the fit probe scrolls it inside the viewport on both phone
+viewports, the `max-h-full overflow-y-auto` law holding.
+
+1. ~~**The rocket's door told a lever story about a reader-plate: the first
+   touch on the metal seam printed the generic illusion line — "Behind the
+   flickering image your fingers find cold iron — a lever, set into the
+   rock" — for the one spot in the game that is not an illusion, and the
+   very next click contradicted it by pressing a reader-plate and swinging
+   the door open.** Nothing at that seam flickers (the flicker idiom belongs
+   to the palm illusion) and no lever is ever found: the rocketDoor spot was
+   the only reveal-branch spot without its own message, so the shared
+   illusion text fired where it read as false.~~
+   **CLOSED by this PR (slot e)** — the reveal branch now takes a per-spot
+   `revealMsg`; nodes.js stamps the seam's own line (cold riveted metal
+   under the falling water, a reader-plate beside it — "the door reads what
+   you bring it"), and the flicker/lever words stay with the real illusion
+   (the palm keeps its own `msg`). New mystcheck law: the seam's first touch
+   must name the metal and the reader-plate and must never say lever or
+   flicker — proven red pre-fix (1193 pass / 1 fail), green after (1194/0).
+
 Scout notes (SCOUT MYST rotation #9, #9181, slot c, 2026-12-20): the island
 was played as a player would — attract, a full desktop run on real keys to
 both endings (atrus with the eight pages placed, then the red-book trap to

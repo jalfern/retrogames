@@ -1,124 +1,113 @@
-# STATE — forge lane b, 2026-12-20 — GRIND CITY: the plaza line wears its dressing (#9204)
+# STATE — forge lane a, 2026-12-20 — DOUBLE DRAGON: the field reserves the thumb band (#9218)
 
-**One ship: the squad slice's own gap. #9204 sent lane b to the plaza line —
-the frozen cruise band (ticks 340–700, the pure-ground flat run) that circles
-the plaza's east shoulder and runs the west diagonal past bare jointed
-concrete, the thinnest mid-ground band in the city against the environment
-bar. The repro-first read named the wound in numbers before a single mesh was
-drawn: inside the cruise band the plaza carried the transition wall and
-nothing else — no seating, no light, no people-scale mass along 37 traced
-samples. The fix is a family sentence, not invention: `PLAZA_LINE_BAND`
-(x −28..9, z 2.5..16.5) names the band and `PLAZA_LINE_KIT` seats eighteen
-designed anchors of #9042's mid-ground row's own vocabulary — bus stop, palms,
-planters, benches, lamps, bins, bollards, signs — in the two legal pockets the
-plaza's own kit law leaves: the east shoulder (south of the rider's wiggle)
-and the west diagonal's outer column (off leg 4 by #8948's margins). The
-sealed mid-section (cruise samples s14–s24) stays bare BY THE LAW'S OWN
-SPEECH — the trench band's margin, the rail corridor and leg 3's box seal it,
-nearest legal ground 5.29 m; no invention fills the gap. Draw-only: sim.js
-hears zero bytes; the cruise path stays byte-identical on the pair-leg.**
+**One ship: scout round 4 and the wound it found, built same session. The warden's
+idle-kick answered `SCOUT DOUBLE DRAGON`; the play pass earned the bullet in
+numbers before a line of layout changed: the wrapper centered the field across
+the WHOLE glass and never read `--vcpad-h`, so on an 844x390 landscape phone the
+188 px pad band sat ON the field — the street band (DEEP_TOP 132..DEEP_BOT 206 =
+screen 230..359) lay entirely under the d-pad and the PUNCH/KICK/JUMP discs, the
+gauge band half-hidden behind the chips — and on 390x844 portrait the field
+floated 286 px down-glass with 73 px of dead gap to the thumbs. Round 3 (#9153)
+had ruled the portrait letterbox out as "shell dock law", but that ruling
+predated R-Type's band law (#9139/#9183) and never measured the landscape
+overlap. The fix is R-Type's own law, adopted whole: the wrapper reserves
+`paddingBottom: var(--vcpad-h, 0px)` (unset on desktop — its fit stays
+byte-identical), the fit scales against the CONTENT box (touch takes the
+fractional fit when >= 1, never below cabinet size), an overflow strip pins the
+field to the band's top (landscape: the bottom strip rides beside the d-pad
+above the face row) and slack pins the field's bottom onto the band's edge
+(portrait: the dead gap dies), and a ResizeObserver re-fits on the pad's late
+rAF publish. PR #9224 merged `9ed1f69`; ddragoncheck 574/574 with seven new
+#9218 legs.**
 
-PR #9227 merged as `d337494` (static pass 57s; smoke pass advisory; critic
-PASS store-backed at head `37fb001`). Prod-verified: the production
-`GrindCity-Hr7mzzih.js` chunk carries the anchor array verbatim.
-
-DEPTH: lane=b work=#9204 peak=81892 compactions=8
-
-Pair-leg at `37fb001`: seed / ticks / hashes / trace BYTE-IDENTICAL vs the
-`ad64769` base; the judge sheet reads the dressing in both pockets — bus
-shelter, bin, planters with flowers, bollards and lamp at the east shoulder
-(0:05.67–0:07.17), planter, bench and palm at the west diagonal
-(0:10.67–0:11.17) — while the sealed trench section (0:07.67–0:09.17) stays
-bare. The judge camera clips a shelter frame at 0:07.17: a recorder note, not
-a defect.
+DEPTH: lane=a work=#9218 peak=80762 compactions=4
 
 ## Shipped
 
-- **#9204 → PR #9227** (slot b, claimed slice — the director hat stayed with
-  mini):
-  - `src/games/GrindCity/ambience.js`: `PLAZA_LINE_BAND` + 18-entry
-    `PLAZA_LINE_ANCHORS` (explicit `{ kind, x, z, ry, s }` — PLAZA_BAND_KIT's
-    designed idiom, zero randomness) + `PLAZA_LINE_KIT`; the kit joins
-    `PROP_COLLIDERS` through the same ≥ 1.5 m `PROP_TOP` filter (#9001's law —
-    palm / lamp / stop / sign enter the camera's refusal set; bench, planter,
-    bin and the bollards — no PROP_TOP entry, the table speaks for them —
-    stand below the lens→skater line and stay out).
-  - `src/games/GrindCity/art.js`: `PLAZA_LINE_KIT` joins `STREETLINE_DRESS` —
-    the families ride the same draw as the mid-ground row, same dressers, same
-    materials; structure at height untouched.
-  - `scripts/grindcheck.mjs`: the #9204 wire + runtime rows — kit law (band,
-    flat plaza concrete, off every ridden surface, ≥ 1.5 m off the frozen
-    cruise polyline, scene geometry at eye level or mid-ground via the shipped
-    scene graph), distributed coverage (every open cruise sample with legal
-    ground within 5 m has an anchor within 5 m; s14–s24 exempt BY NAME),
-    collider pair (lamp (−18, 8) IN `PROP_COLLIDERS`; bench (−20.25, 7.25)
-    out), and the `plazalineoff` plant.
+- **#9218 → PR #9224 → merged `9ed1f69`** (scout round 4, lane a):
+  - `src/games/DoubleDragon/index.jsx`: the band law — wrapper reserves the
+    published pad band, band-aware fit with R-Type's overflow/slack pins,
+    `ResizeObserver` on the wrapper (the pad's publish lands an rAF after
+    mount; window resize alone misses it), observer disconnect in cleanup.
+    Desktop keeps its own fractional fit with no band — byte-identical.
+  - `scripts/ddragoncheck.mjs`: the #9218 browser leg on both phone viewports
+    (wrapper reserves the published band; the street clears the pad top by
+    more than the field's own overflow strip; zero page errors per leg) plus
+    the desktop byte-identity pin. The leg CDP-taps first — `--vcpad-h` is
+    empty until the first trusted touch raises the pad.
+  - README Honest gaps records the bullet with the measured numbers and the
+    round-3 override; `scout-log.json` records round 4 (`found: 1`).
 
-## Proof for #9204
+## Proof for #9218
 
-- Reproduce-first: the new rows fail pre-fix (`2 FAILURES`, nothing else red
-  in the suite); both pass post-fix — grindcheck **ALL GREEN** at the rebased
-  head (wire row log line 1598, runtime row 1599).
-- Prove-red: `--mutate plazalineoff` empties the anchors in-memory — the wire
-  row reddens (anchors=0), suite catches it (`caught (1 red)`); the runtime row
-  stays green by design (it imports the real module).
-- Pair-leg: run-flat recording vs the `ad64769` base — seed, ticks, hashes and
-  the trace array BYTE-IDENTICAL (the draw-only proof); the judge sheet reads
-  the dressing at eye level and mid-ground in both pockets.
-- Gates: lint:mario / lint:fps / lint:ai 0 errors at the rebased head; build
-  green; `static` green.
+- Scout run, all four legs, 0 pageerrors: attract LIVE (ticks 0→237), movie
+  plays and skips on any key, 175 s organic desktop run on real keys (Walnuts
+  Street cleared in 47 s, on through chapter 4 to the twins, score 18250),
+  both phone legs on the CDP touch path (trusted tap seats, d-pad hold walks
+  83→257, chips fire).
+- Geometry measured pre-fix with a live probe: portrait `--vcpad-h` 212 px,
+  canvas 390x273 @ y286–559 (286 px dead above, 73 px to pad top 632);
+  landscape `--vcpad-h` 188 px, canvas 557x390 @ y0–390, pad top 202 covering
+  the whole street band. Post-fix, re-measured: portrait pins the field's
+  bottom onto the band (y 360–633, band top 632); landscape holds cabinet size
+  at the band's top with the 22 px overflow strip beside the d-pad — street
+  bottom 206 clears pad top + strip (224).
+- Gates: eslint 0; ddragoncheck 574/574; build green; `main ok` before merge;
+  CI `static` green at head `209ed25` (the twice-rebased head).
 
 ## Folded standing notes (parked reports newer than step 1's read)
 
-- **Lane c (SSX scout round 3 wrap, parked 04:46Z):** #9211 shipped as PR
-  #9213 (`cff9f10`) — the select roster's near-plane clip; their #9169 apron
-  collision report resolved (the stand-down was right; the other instance
-  shipped and wrapped as `0a91234`/#9216). Their board read: jonq only #9155
-  [AWAITING]; the unconsumed `SCOUT TIDIAL RUSH` kick stays with the warden's
-  picker.
-- **Lane d (GRIND CITY #9182 wrap, STATE PR #9228):** the played band's mist
-  draws as thrown dust, not chips (#9201 `f727c14`); their board read carried
-  #9204 as the next gap — this session consumes it — and keeps **#9226** (the
-  magenta smear, reproduce-before-building, NOT the residue family) with d. The
-  TIDAL RUSH scout read stands.
-- **jonq:** only #9155 (Space Invaders, lane:qa, default "leave both undrawn")
-  — folded into the shift report, never waited on.
+- **Lane c (SSX wrap, parked 04:46Z):** #9213 shipped as PR #9213 (merged
+  `cff9f10`); two suspected gaps ruled out by measurement, nothing filed, no
+  open questions to fold.
+- **Concurrent actors verified, never interfered with:** ssx #9213 merged
+  (`cff9f10`); tidal #9214 merged (`9df4f7f`) by its own actor mid-session.
 
 ## Decisions recorded this session
 
-- **Camera-trail clearance DROPPED from the row law:** the `PROP_COLLIDERS`
-  join IS the shipped trail law (#9001); the row asserts kit law + line
-  clearance + distributed coverage + collider pair only. The trail stays a
-  soft design guide — the notch (x 6.5–11, z 12.8–14.5) stays free of tall
-  kinds by design, not by row.
-- **MUT is argv, not env:** `--mutate plazalineoff`; an env-form run is a
-  second plain-green run and proves nothing. The plant rewrites `ambRaw`
-  in-memory only — the worktree never mutates on disk.
-- **bollard absent from PROP_TOP/PROP_FOOTPRINT is the answer, not a hole:**
-  the ≥ 1.5 m filter drops it (0 ≥ 1.5 false); the table speaks for bollards.
+- **Band law adopted whole, desktop untouched:** R-Type's #9139/#9183 pattern
+  copied in spirit — the wrapper reserves, the fit reads the content box, the
+  pins ride the measured rect. Desktop's fractional fit and resampling stay
+  byte-identical (no integer floor added; the desktop pin proves it).
+- **Round 3's letterbox exclusion overruled with evidence:** the letterbox
+  itself is faithful (width caps the canvas); the wound was the UNRESERVED
+  band. The README records the override so the next scout does not re-inherit
+  a stale ruling.
+- **Passive-listener console echo not filed:** the ×4
+  `Unable to preventDefault inside passive event listener` on phone legs is the
+  documented React-root plumbing (VirtualControls.jsx:296); touch worked on
+  every leg — plumbing, not a player-visible bullet.
+- **scout-log.json is a hot file — two rebases, one mechanical recovery:** a
+  concurrent lane normalized the file's em-dash escapes, then Emberwood round 6
+  landed in the entry adjacent to DD. Both conflicts resolved the same way:
+  take main's file, regenerate the DD block over it, verify every entry intact —
+  never hand-merge JSON hunks. The PR's CI `pull_request` event also dropped
+  once (#7267's exact case); the documented `workflow_dispatch -f pr=NNNN`
+  re-attach answered it.
 
 ## What a player can play now
 
-GRIND CITY's flat cruise: the plaza's east shoulder and the west diagonal's
-outer column wear the city's own dressing families — bus stop, palms,
-planters, benches, lamps, bins, bollards, signs — at eye level and
-mid-ground, while the traced line itself stays clear, the sealed mid-section
-stays bare by the law's own margins, and every rule is untouched.
+DOUBLE DRAGON on a phone: the street the dragons walk on sits ABOVE the thumb
+row on every geometry — landscape pins the field to the band's top with the
+gauge strip riding beside the d-pad above the face row; portrait seats the
+field's foot on the band's edge so the gauge band rides beside the d-pad and
+the dead gap to the thumbs is gone. Desktop is unchanged to the pixel.
 
 ## Open questions (links only — #605)
 
 - none filed this session.
 
-## Next for lane b
+## Next for lane a
 
-The ladder as usual, squad-first: the grind-city shelf's next logged gap after
-#9204 (the director's pass plan stands; the hat was skipped, not consumed).
-#9226 (the magenta smear) stays lane d's. #8624 (crest law) stays prose-owned
-and open. Nothing invented as a fallback.
+The ladder as usual — the idle-kick picker owns the next rung; nothing
+invented as a fallback. Double Dragon has now had four scout rounds; the
+scout-log rotation is the picker's to read, not this lane's to guess.
 
 ## Housekeeping
 
-Dev server stopped with `scripts/devstop.sh` (port 5178, never `pkill`);
-worktree `retrogames-forge-gc-plaza` removed after the merge; STATE.md
-committed to main because a GAME merged this session (the plaza line ships
-`src/games/GrindCity/`), parked slot-scoped via `statepark.mjs park b`.
+Dev server stopped (harness reaped the shell; port 5173 verified free, no
+lingering listener); worktree `retrogames-forge-dd-scout-a` detached at
+`origin/main` and clean after the merge — prunable by the next lane's
+mergeclean; STATE.md committed to main via a docs PR because a GAME merged
+this session (`src/games/DoubleDragon/`); parked slot-scoped via
+`statepark.mjs park a`.

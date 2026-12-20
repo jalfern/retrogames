@@ -813,12 +813,52 @@ export default function DoubleDragon() {
         const resize = () => {
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
-            const sc = Math.min(r.width / W, r.height / H)
+            // #9218 — the band law (R-Type #9139/#9183): on touch the pad owns
+            // the bottom band and the wrapper reserves it (paddingBottom:
+            // var(--vcpad-h), published by VirtualControls #8920; unset on
+            // desktop, so 0px and the fit stays byte-identical). Scale against
+            // the CONTENT box so the street never sits under the thumb row:
+            // measured before this fix, the 188 px band on a 390 px landscape
+            // glass covered the whole street band (DEEP_TOP 132..DEEP_BOT 206
+            // = screen 230..359 under pad tops 202 — the thumbs rode the lane
+            // the dragons walk), and portrait stranded the field 286 px
+            // down-glass with only 73 px of gap to the thumbs.
+            const pad = parseFloat(getComputedStyle(wrap).paddingBottom) || 0
+            const availH = r.height - pad
+            const touch = window.matchMedia('(pointer: coarse)').matches
+            const fit = Math.min(r.width / W, availH / H)
+            // #9183's law: a touch viewport takes the fractional fit when it
+            // is >= 1 — never below cabinet size; desktop keeps its own fit.
+            const sc = touch ? (fit >= 1 ? fit : 1) : Math.min(r.width / W, r.height / H)
             canvas.style.width = `${Math.floor(W * sc)}px`
             canvas.style.height = `${Math.floor(H * sc)}px`
+            // A pad-band landscape leaves less than the field's own height:
+            // pin the field to the TOP of the band, the bottom strip riding
+            // the letterbox gap beside the d-pad above the face row. Where the
+            // band leaves SLACK (portrait, where the width binds) centering
+            // strands the field above the thumb row — pin its bottom onto the
+            // band's top edge so the gauge band rides beside the d-pad and the
+            // dead band dies. Fine pointers keep the even letterbox.
+            const over = H * sc - availH
+            if (over > 0) {
+                canvas.style.transform = `translateY(${Math.round(over / 2)}px)`
+            } else if (touch) {
+                canvas.style.transform = ''
+                const cr = canvas.getBoundingClientRect()
+                const dy = r.bottom - pad - cr.bottom
+                canvas.style.transform = dy > 0 ? `translateY(${Math.round(dy)}px)` : ''
+            } else {
+                canvas.style.transform = ''
+            }
         }
         window.addEventListener('resize', resize)
         resize()
+        // #9218 — --vcpad-h lands an rAF after the pad mounts and moves with
+        // every rotation; the wrapper's content box travels with it, and the
+        // ResizeObserver sees exactly that change (window resize alone can
+        // miss the pad's late publish).
+        const ro = new ResizeObserver(resize)
+        ro.observe(wrap)
         raf = requestAnimationFrame(frame)
 
         if (import.meta.env.DEV) {
@@ -1138,6 +1178,7 @@ export default function DoubleDragon() {
             window.removeEventListener('blur', onBlur)
             window.removeEventListener('pointerdown', onPointer)
             window.removeEventListener('resize', resize)
+            ro.disconnect() // #9218: the band observer leaves with the mount
             cancelAnimationFrame(raf)
             canvas.remove()
         }
@@ -1146,7 +1187,7 @@ export default function DoubleDragon() {
     const handleResume = () => { pausedRef.current = false; setPaused(false); audioController.setMusicLevel(1) }   // #8324: the bed comes back with the fight
 
     return (
-        <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
+        <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)', paddingBottom: 'var(--vcpad-h, 0px)' }}>
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'DOUBLE DRAGON')} onResume={handleResume} />}
             <VirtualControls
                 visible={mode === 'play' && !paused}

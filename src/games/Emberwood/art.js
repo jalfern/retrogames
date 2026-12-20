@@ -427,6 +427,35 @@ export function makeTextures() {
         g.fillStyle = '#8b94a2'; g.fillRect(7, 2, 1, 1); g.fillRect(13, 8, 1, 1)
         return c
     })()
+    // #9221 scout round 6: the summit's own floor and tufts — pale wind-scoured
+    // crag with fixed grain and hairline cracks, and dry straw tufts for the
+    // '“' tiles (the vale's green brush is the wrong country up here). ZERO rnd()
+    // calls in both: the texture bank is one seeded sequence (#2440) and an
+    // inserted texture that draws would shift every texture defined after it.
+    T.summitRock = (() => {
+        const [c, g] = mk(16, 16)
+        g.fillStyle = '#87817a'; g.fillRect(0, 0, 16, 16)
+        const speck = [[2, 1], [7, 3], [12, 2], [4, 6], [9, 5], [14, 7], [1, 9], [6, 10], [11, 12], [3, 14], [8, 13], [13, 10], [5, 2], [10, 8], [15, 4], [2, 12], [7, 7], [12, 14]]
+        for (let i = 0; i < speck.length; i++) {
+            g.fillStyle = i % 2 ? '#948d84' : '#767068'
+            g.fillRect(speck[i][0], speck[i][1], 1, 2)
+        }
+        g.fillStyle = '#655f57'; g.fillRect(2, 4, 4, 1); g.fillRect(9, 10, 5, 1); g.fillRect(5, 13, 3, 1)
+        g.fillStyle = '#a29b91'; g.fillRect(12, 3, 2, 1); g.fillRect(4, 8, 1, 1)
+        return c
+    })()
+    T.summitTuft = (() => {
+        const [c, g] = mk(16, 16)
+        g.fillStyle = '#7a7264'; g.fillRect(0, 0, 16, 16)
+        for (let x = 1; x < 15; x += 2) {
+            const hgt = 7 + (x * 5 % 5)
+            g.fillStyle = '#a89c78'
+            g.fillRect(x, 16 - hgt, 1, hgt)
+            g.fillStyle = '#c0b488'
+            g.fillRect(x, 16 - hgt, 1, 2)
+        }
+        return c
+    })()
     T.snowCrag = (() => {
         const [c, g] = mk(16, 16)
         g.fillStyle = '#5a6270'; g.fillRect(0, 0, 16, 16)

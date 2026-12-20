@@ -178,6 +178,7 @@ export const SCREENS = {
     ], {
         exits: {},
         spawn: [8, 6],
+        summit: true, // #9221: the clifftop is its own country — rock, crags, thin light
         warps: [{ x: 8, y: 5, to: 'ow-40', sx: 5, sy: 1 }],
         cracks: [{ id: 'ck-41', x: 3, y: 2, reveal: 'embers', amount: 40 }],
         chests: [{ id: 'ch-41h', x: 5, y: 7, item: 'heart' }],
