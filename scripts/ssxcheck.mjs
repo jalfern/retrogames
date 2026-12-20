@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime, rankLabel, ROSTER, RIDER_COLORS, contactPass } from '../src/games/SSX/sim.js'
-import { qualifies, loadUnlocks, saveUnlocks, LAWS, STARTERS, UNLOCK_KEY, beatBest, loadFreerideBest, saveFreerideBest, FREERIDE_BEST_KEY, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, CAREER_KEY, RANKS, RANK_XP, emptyCareer, loadVenues, saveVenues, qualifiesVenues, VENUE_LAWS, VENUE_KEY } from '../src/games/SSX/progress.js'
+import { qualifies, loadUnlocks, saveUnlocks, LAWS, STARTERS, UNLOCK_KEY, beatBest, loadFreerideBest, saveFreerideBest, FREERIDE_BEST_KEY, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, payCues, CAREER_KEY, RANKS, RANK_XP, emptyCareer, loadVenues, saveVenues, qualifiesVenues, VENUE_LAWS, VENUE_KEY } from '../src/games/SSX/progress.js'
 import { decide, PACE, SKILL, MISS, missChance } from '../src/games/SSX/planner.js'
 import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs, SECRET_COUNT, ALL_COURSES, venueById, venueCourseIdx } from '../src/games/SSX/course.js'
 import { MUSIC } from '../src/utils/AudioController.js'
@@ -731,6 +731,32 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok('#9002 bank law: medals stack and xp never goes back',
         bankCareer({ medals: { GOLD: 1, SILVER: 1, BRONZE: 0 }, xp: 250, runs: 2 }, { medal: 'GOLD', xp: 100 }).medals.GOLD === 2 &&
         bankCareer({ medals: { GOLD: 0, SILVER: 0, BRONZE: 0 }, xp: 250, runs: 2 }, { medal: null, xp: 0 }).xp === 250)
+    // #9283 item 2: the pay ceremony's voice, pure — a banked medal stings in
+    // its tier (gold rings the widest arpeggio, bronze the humblest two
+    // notes), a rank walk adds one ascending swell that lands after the
+    // sting, and a ride that banks nothing says nothing. Every cue stays
+    // finite and inside the house volume band.
+    const goldCues = payCues({ medal: 'GOLD' })
+    const silverCues = payCues({ medal: 'SILVER' })
+    const bronzeCues = payCues({ medal: 'BRONZE' })
+    ok('#9283 ceremony law: a blank ride is silent',
+        payCues({}).length === 0 && payCues({ medal: null, rankUp: false }).length === 0)
+    ok('#9283 ceremony law: the tier climbs — gold rings widest, bronze humblest',
+        goldCues.length > silverCues.length && silverCues.length > bronzeCues.length &&
+        Math.max(...goldCues.map((c) => c.freq)) > Math.max(...bronzeCues.map((c) => c.freq)))
+    ok('#9283 ceremony law: the rank walk swells after the sting', (() => {
+        const solo = payCues({ rankUp: true })
+        const paired = payCues({ medal: 'GOLD', rankUp: true })
+        const sting = paired.filter((c) => c.kind === 'tone')
+        const swell = paired.filter((c) => c.kind === 'sweep')
+        return solo.length === 1 && solo[0].to > solo[0].freq &&
+            swell.length === 1 && sting.length === goldCues.length &&
+            swell[0].delay >= Math.max(...sting.map((c) => c.delay + c.dur))
+    })())
+    ok('#9283 ceremony law: every cue finite, in the house volume band',
+        [...goldCues, ...silverCues, ...bronzeCues, ...payCues({ medal: 'SILVER', rankUp: true })]
+            .every((c) => Number.isFinite(c.freq) && Number.isFinite(c.dur) && c.dur > 0 &&
+                c.vol >= 0.04 && c.vol <= 0.12 && (c.kind !== 'sweep' || (Number.isFinite(c.to) && c.to > c.freq))))
     // persistence: a fresh device is a fresh career; the book round-trips;
     // junk and corruption are a fresh career yet — the book never bricks
     const stub = {
