@@ -1129,3 +1129,16 @@ reins back. A position with no junction — you wandered off the proven line —
 reports **no guide yet**; never a fake demo. Node gates in `mystcheck` (#1624);
 the browser leg (dock resume, takeover, no-guide honesty) lives in
 `npm run watchcheck` — needs `npm run dev`.
+
+## CARRIED-ITEMS READOUT (#9251 item 2)
+
+The top band now also names what the hand holds beyond pages: carried gears
+(⚙ + the age they were stamped for, amber), the matchbook, Atrus's observatory
+chart and the white page. `carriedItems(s)` (state.js) is a pure read of the
+flags that already exist — a gear is "in hand" when `gearHeld && !gearSeated`
+(the take flag persists once a gear drops into the wall, so the readout
+follows the hand, not the wall, and rides again when a gear is lifted back).
+Pages are deliberately not listed — the band's own `holding R/B` counts already
+speak for them (#7967). Render-only: no rule moved, no new chrome. Node laws in
+`mystcheck`; `__mystTest.probe().carry` and the band's `data-carry` attributes
+expose it to browser suites.
