@@ -1260,7 +1260,7 @@ of nightly 44762398189).
   exact), the fuller wave under the boss exception, the hash bit, and a live
   second lap the autopilot opens and walks; `loop-flat` names the flat lap.
 
-- **FOUND by #9218 — the field never reserved the thumb band; on a phone the
+- **CLOSED by #9218 — the field never reserved the thumb band; on a phone the
   thumbs rode the street** (scout round 4, slot a, played as a player: the
   attract demo, the opening movie and a 175 s organic desktop run on real keys
   that cleared four chapters to the twins, both phone legs 390x844 + 844x390
