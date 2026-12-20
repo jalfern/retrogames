@@ -2469,5 +2469,31 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         rg.venue === null && rg.course.name === buildCourse(tournament(0)[0]).name)
 }
 
+{ // #9170: the watch-exit gate law — one owner, and the WATCH tap seats the
+    // prover on a multi-screen boot. The attract card's WATCH (Space then Y,
+    // the #1656 tap) lands its Y on the select grid on SSX; the select branch
+    // arms the prover and confirms in the same beat, startPlay consumes the
+    // arm once (a session starts cold, a ride seats watched), and the
+    // warmup→race chain — this session's hand-off — keeps the prover seated.
+    // The gate law itself: React `screen` owns the HUD wrapper's opacity AND
+    // the attract card's mount, and over → attract is held 900 ms on BOTH the
+    // key and the pointer paths, so the 300 ms crossfade can never meet chips.
+    const src = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    const selArm = src.match(/if \(sc === 'select'\) \{([\s\S]{0,2600}?)\n            \}/)
+    ok('#9170 the select branch arms the prover on the watch key and confirms in the same beat',
+        !!selArm && /isWatchKey\(e\)\) \{ armWatchRef\.current = true; confirmSelRef\.current\?\.\(\); return \}/.test(selArm[1]))
+    ok('#9170 startPlay consumes the watch arm once — a ride seats watched, a session starts cold',
+        /const armed = armWatchRef\.current\n            armWatchRef\.current = false\n            watchingRef\.current = armed\n            setWatching\(armed\)\n            if \(armed\) playWatchStart\(\)/.test(src))
+    const chain = src.match(/if \(g\.end === 'warm' && g\.mode === 'warmup' && screenRef\.current === 'play'\) \{([\s\S]{0,500}?)\n            \}/)
+    ok('#9170 the warmup→race chain keeps the prover seated across the session hand-off',
+        !!chain && /const w = watchingRef\.current\n                startPlay\('race'\)\n                if \(w\) \{ watchingRef\.current = true; setWatching\(true\) \}/.test(chain[1]))
+    ok('#9170 one owner for the gate: `screen` drives the HUD opacity AND the attract mount, and over→attract is held 900 ms on both paths',
+        /const play = screen === 'play'/.test(src) &&
+        /transition-opacity duration-300 \$\{play \? 'opacity-100' : 'opacity-0'\}/.test(src) &&
+        /\{screen === 'attract' && !\(netUi && netUi\.role\) && \(/.test(src) &&
+        /if \(performance\.now\(\) - overAt < 900\) return/.test(src) &&
+        /sc === 'over' && performance\.now\(\) - overAt > 900/.test(src))
+}
+
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)
 process.exit(fail ? 1 : 0)
