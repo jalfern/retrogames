@@ -171,10 +171,12 @@ function groundOverlay() {
     damp(10, 1, 3)
     // #6308 light pools: the yard is lit, not flat — sun patches where the
     // ground is open, kept off the lane control strip and the plant's leg gap
-    lightPool(P(2.5), P(6.5), 44, 20, 0.30, 700)   // west of the haul lane, by the pile face
-    lightPool(P(10), P(3) + 16, 34, 20, 0.26, 500) // east of the plant, around its stands
-    lightPool(P(14), P(2), 24, 24, 0.28, 450)      // the undisturbed east corner
-    lightPool(P(8), P(5) + 16, 60, 13, 0.42, 1400) // the haul lane, raked bright
+    // #9306 art pass: alpha raised with the wash so the pools read at play
+    // scale — same seeded speckle, now actual sun on open gravel
+    lightPool(P(2.5), P(6.5), 44, 20, 0.40, 700)   // west of the haul lane, by the pile face
+    lightPool(P(10), P(3) + 16, 34, 20, 0.34, 500) // east of the plant, around its stands
+    lightPool(P(14), P(2), 24, 24, 0.36, 450)      // the undisturbed east corner
+    lightPool(P(8), P(5) + 16, 60, 13, 0.52, 1400) // the haul lane, raked bright
     g.fillStyle = 'rgba(52,36,22,0.15)'
     g.fillRect(P(7), P(4), 2 * TILE, TILE)
     for (let i = 0; i < 4; i++) {
@@ -188,7 +190,7 @@ function groundOverlay() {
 // so every standing object throws a long skewed shadow east across the ground
 // plane. Drawn under the sprite, never over it: the yard gets a light
 // direction instead of flat noon fill.
-function sunCast(ctx, x, y, w, len, a = 0.20) {
+function sunCast(ctx, x, y, w, len, a = 0.28) {
     ctx.fillStyle = `rgba(30,16,8,${a})`
     ctx.beginPath()
     ctx.moveTo(x, y)
@@ -805,10 +807,15 @@ export default function GravelYard() {
             // #8266 golden-hour wash: warm rakes in from the west over the pile
             // face, shade gathers cool toward the dock. Ground plane only —
             // sprites keep their own colour, so machines stay crisp.
+            // #9306 art pass: the old stops (0.13 warm / 0.13 cool, clear by
+            // mid-yard) averaged into flat noon at play scale — the wash is the
+            // yard's light direction, so it now carries: a stronger warm rake
+            // that reaches past mid-yard before handing over to a deeper cool
+            // shade at the dock. Same palette language, readable in five seconds.
             const wash = ctx.createLinearGradient(WORLD_X, WORLD_Y, WORLD_X + GRID_W * TILE, WORLD_Y)
-            wash.addColorStop(0, 'rgba(255,176,92,0.13)')
-            wash.addColorStop(0.55, 'rgba(255,176,92,0)')
-            wash.addColorStop(1, 'rgba(56,40,46,0.13)')
+            wash.addColorStop(0, 'rgba(255,166,84,0.22)')
+            wash.addColorStop(0.5, 'rgba(255,176,92,0.08)')
+            wash.addColorStop(1, 'rgba(46,34,42,0.20)')
             ctx.fillStyle = wash
             ctx.fillRect(WORLD_X, WORLD_Y, GRID_W * TILE, GRID_H * TILE)
 
@@ -816,7 +823,7 @@ export default function GravelYard() {
             // top of the ground so no fence post or rail can slice it
             // #6308: wheel contact + a pressed pool, so the trailer sits, not floats
             const tX = WORLD_X + 14 * TILE, tY = WORLD_Y + 7 * TILE
-            sunCast(ctx, tX + 2, tY + 58, 60, 16, 0.22) // #8266 long shade east of the trailer
+            sunCast(ctx, tX + 2, tY + 58, 60, 26, 0.30) // #8266/#9306 long shade east of the trailer
             ctx.fillStyle = 'rgba(20,10,4,0.20)'
             ctx.fillRect(tX + 2, tY + 60, 60, 4)
             ctx.fillStyle = 'rgba(20,10,4,0.30)'
@@ -837,7 +844,7 @@ export default function GravelYard() {
             for (const lx of [plantX + 12, plantX + 44, plantX + 80]) {
                 ctx.beginPath(); ctx.ellipse(lx, baseY - 1, 7, 3, 0, 0, Math.PI * 2); ctx.fill()
             }
-            sunCast(ctx, plantX + 8, baseY - 4, 80, 22, 0.24) // #8266 the plant's shade across the apron
+            sunCast(ctx, plantX + 8, baseY - 4, 80, 38, 0.32) // #8266/#9306 the plant's shade across the apron
             ctx.drawImage(S.plant, plantX, plantY)
             // #1390 shaker life: stones bounce on the deck while it runs...
             if (g.plant.running && !g.plant.jammed) {
@@ -964,7 +971,7 @@ export default function GravelYard() {
                 // stays on the ground whatever way the machine faces
                 ctx.fillStyle = 'rgba(20,10,4,0.25)'
                 ctx.beginPath(); ctx.ellipse(cx, cy + h / 2 - 2, w / 2 - 3, 3.5, 0, 0, Math.PI * 2); ctx.fill()
-                sunCast(ctx, cx - w / 2 + 5, cy + h / 2 - 5, w - 10, 11, 0.26) // #8266 sun-side shade under the tracks
+                sunCast(ctx, cx - w / 2 + 5, cy + h / 2 - 5, w - 10, 18, 0.30) // #8266/#9306 sun-side shade under the tracks
                 ctx.save()
                 ctx.translate(cx, cy)
                 ctx.rotate(ROTS[m.face] || 0)
