@@ -25,12 +25,15 @@ repo=jalfern/retrogames
 # before any fence or resume path: CLOSED refuses here — the gap-dedup
 # refusal's shape. FAIL-OPEN on a gh error (same posture as squadgate and
 # gapdedup — a lookup blip must not brick every claim; the liveness fence
-# still guards the race window).
+# still guards the race window). GitHub answers the state LOWERCASE ("closed");
+# the comparison is case-insensitive — the first cut compared against "CLOSED"
+# and waved every real answer through (the live dry-run on #850 caught it).
 ISSUE_STATE=$(${GH:-gh} api "repos/$repo/issues/$n" --jq .state 2>/dev/null) || ISSUE_STATE=""
-if [ "$ISSUE_STATE" = "CLOSED" ]; then
-  echo "forge-claim: refusing #$n — already closed. Pick another item." >&2
-  exit 1
-fi
+case "$(printf '%s' "$ISSUE_STATE" | tr '[:upper:]' '[:lower:]')" in
+  closed)
+    echo "forge-claim: refusing #$n — already closed. Pick another item." >&2
+    exit 1 ;;
+esac
 
 # #7557: the claim-time squad fence. A lane inside a squad claims only that
 # squad's issues (the item-6 fallback excepted — the gate checks the shelf),

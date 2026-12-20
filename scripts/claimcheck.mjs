@@ -34,11 +34,15 @@
 // labeled the corpse `building` and burned a session on done work. Neither
 // script read the issue state at all. Both now read it FIRST (before the
 // squad fence, the holder fence and the resume path) and refuse CLOSED —
-// fail-open on a gh error, the squadgate/gapdedup posture. D1-D5 pin the
-// refusal, the nothing-posted proof and the fail-open; B pins the block in
-// both scripts, ahead of the label POST. Mutant proof: drop the state block
-// from either script -> D1/D2 go red; reorder it after the resume path -> D3
-// goes red; make it fail-closed on a gh error -> D5 goes red.
+// fail-open on a gh error, the squadgate/gapdedup posture. D1-D6 pin the
+// refusal, the nothing-posted proof, the ordering and the fail-open; B pins
+// the block in both scripts, ahead of the label POST. The stub answers the
+// state LOWERCASE, as GitHub does. Mutant proof: drop the state block from
+// either script -> D1/D2 go red; reorder it after the resume path -> D3 goes
+// red; make it fail-closed on a gh error -> D5 goes red; drop the case
+// normalization -> D6 goes red. The mirror mistake (comparing against
+// "CLOSED" literally while GitHub answers lowercase) turned D1-D4 red on the
+// first cut of this fix — the live dry-run on #850 caught it before ship.
 
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
@@ -84,7 +88,7 @@ case "$endpoint" in
     # #9312: the issue-state read the claim scripts do before anything else.
     # QA_STUB_STATE_FAIL=1 makes the read error out (the fail-open probe).
     if [ "\${QA_STUB_STATE_FAIL:-}" = "1" ]; then exit 1; fi
-    echo "\${QA_STUB_ISSUE_STATE:-OPEN}"
+    echo "\${QA_STUB_ISSUE_STATE:-open}"
     ;;
 esac
 exit 0
@@ -305,9 +309,10 @@ section('D. closed-issue refusal (#9312 — the #9308 corpse claim)')
 
 // D1 — qa-claim.sh refuses a CLOSED issue: exit 1, the refusal message, and
 // NO label, NO comment. The #9308 race labeled a closed issue `building` 10 s
-// after its close and left the claim comment on the corpse.
+// after its close and left the claim comment on the corpse. The state rides
+// lowercase, as GitHub's API answers it.
 {
-  const { code, out, posted, labels } = runClaim([], 'studio', 'CLOSED')
+  const { code, out, posted, labels } = runClaim([], 'studio', 'closed')
   ok(code === 1 && out.includes('refusing #900 — already closed'),
     `D1 qa refuses closed: code=${code} out=${out.trim()}`)
   ok(posted.length === 0 && labels.length === 0,
@@ -316,7 +321,7 @@ section('D. closed-issue refusal (#9312 — the #9308 corpse claim)')
 
 // D2 — forge-claim.sh, the same rule (#1258: one namespace, one answer).
 {
-  const { code, out, posted, labels } = runForge([], 'a', 'CLOSED')
+  const { code, out, posted, labels } = runForge([], 'a', 'closed')
   ok(code === 1 && out.includes('refusing #900 — already closed'),
     `D2 forge refuses closed: code=${code} out=${out.trim()}`)
   ok(posted.length === 0 && labels.length === 0,
@@ -326,7 +331,7 @@ section('D. closed-issue refusal (#9312 — the #9308 corpse claim)')
 // D3 — the state check precedes the resume path: YOUR fresh claim on a CLOSED
 // issue still refuses — "already yours" is never true on a corpse.
 {
-  const { code, out, posted } = runClaim([cmt('QA (studio): claimed recently — plan: x', 5)], 'studio', 'CLOSED')
+  const { code, out, posted } = runClaim([cmt('QA (studio): claimed recently — plan: x', 5)], 'studio', 'closed')
   const newClaims = posted.filter((b) => b.includes('test plan'))
   ok(code === 1 && out.includes('already closed') && newClaims.length === 0,
     `D3 closed beats resume: code=${code} out=${out.trim()}`)
@@ -336,7 +341,7 @@ section('D. closed-issue refusal (#9312 — the #9308 corpse claim)')
 // claim refuses as closed, not as held — a closed issue has no holder to
 // yield to, and the message must name the state.
 {
-  const { code, out } = runForge([cmt('FORGE (b): claimed recently — plan: x', 5)], 'a', 'CLOSED')
+  const { code, out } = runForge([cmt('FORGE (b): claimed recently — plan: x', 5)], 'a', 'closed')
   ok(code === 1 && out.includes('already closed') && !out.includes('REFUSED'),
     `D4 closed beats the holder fence: code=${code} out=${out.trim()}`)
 }
@@ -345,9 +350,20 @@ section('D. closed-issue refusal (#9312 — the #9308 corpse claim)')
 // posture: a lookup blip must not brick every claim). The claim proceeds
 // exactly as on an OPEN issue.
 {
-  const { code, out } = runClaim([], 'studio', 'OPEN', true)
+  const { code, out } = runClaim([], 'studio', 'open', true)
   ok(code === 0 && out.includes('CLAIMED #900 for studio'),
     `D5 state-read error fails open: code=${code} out=${out.trim()}`)
+}
+
+// D6 — the comparison is case-insensitive: an UPPERCASE "CLOSED" answer must
+// refuse too. The first cut of this fix compared against "CLOSED" literally
+// while GitHub answers lowercase — every real closed answer waved through;
+// the live dry-run on #850 caught it before ship.
+{
+  const a = runClaim([], 'studio', 'CLOSED')
+  const b = runForge([], 'a', 'CLOSED')
+  ok(a.code === 1 && a.out.includes('already closed') && b.code === 1 && b.out.includes('already closed'),
+    `D6 uppercase CLOSED also refuses: qa=${a.code} forge=${b.code}`)
 }
 
 section('B. wiring tripwires')
