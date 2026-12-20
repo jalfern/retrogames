@@ -358,6 +358,34 @@ const SpyHunterGame = () => {
             ctx.fillRect(x - 8 - wide, y - 11, 2, 6); ctx.fillRect(x + 6 + wide, y - 11, 2, 6)
             ctx.fillRect(x - 8 - wide, y + 6, 2, 6); ctx.fillRect(x + 6 + wide, y + 6, 2, 6)
         }
+        // Traffic silhouettes (#9479 gap 1): the road's civilian cars are
+        // three shapes in the same paint language — sedan (drawCar), wagon
+        // (longer greenhouse + roof rack), van (taller box, flat bulkhead).
+        // Purely visual: one collision box for all, so the dodge rules never
+        // move. Chosen from the entity id (state-serialized → replays and the
+        // autopilot see the same shape forever).
+        const drawWagon = (x, y, col, dark) => {
+            ctx.fillStyle = col
+            ctx.fillRect(x - 7, y - 14, 14, 28)
+            ctx.fillStyle = dark
+            ctx.fillRect(x - 5, y - 11, 10, 12)     // long greenhouse
+            ctx.fillRect(x - 5, y + 6, 10, 4)       // rear window
+            ctx.fillStyle = '#c9c9c9'
+            ctx.fillRect(x - 4, y - 14, 8, 2)       // roof rack
+            ctx.fillStyle = '#111'
+            ctx.fillRect(x - 8, y - 12, 2, 6); ctx.fillRect(x + 6, y - 12, 2, 6)
+            ctx.fillRect(x - 8, y + 7, 2, 6); ctx.fillRect(x + 6, y + 7, 2, 6)
+        }
+        const drawVan = (x, y, col, dark) => {
+            ctx.fillStyle = col
+            ctx.fillRect(x - 7, y - 16, 14, 30)     // taller box, flat bulkhead
+            ctx.fillStyle = dark
+            ctx.fillRect(x - 5, y - 14, 10, 6)      // bulkhead glass
+            ctx.fillRect(x - 5, y - 4, 10, 10)      // cargo-side window band
+            ctx.fillStyle = '#111'
+            ctx.fillRect(x - 8, y - 13, 2, 6); ctx.fillRect(x + 6, y - 13, 2, 6)
+            ctx.fillRect(x - 8, y + 8, 2, 6); ctx.fillRect(x + 6, y + 8, 2, 6)
+        }
         // Player car: assembled like the traffic cars — wheels on the sills,
         // glass bands, lights ON the body. The old version floated the
         // headlight/blink row one px above the roof and left the middle a
@@ -1273,7 +1301,12 @@ const SpyHunterGame = () => {
                     ctx.fillStyle = '#c9c9c9'
                     ctx.fillRect(e.x - 13, e.y - 17, 26, 4)
                 } else if (e.type === 'killer') drawCar(e.x, e.y, '#2a2a2e', '#000')
-                else if (e.type === 'traffic') drawCar(e.x, e.y, '#4ac0d8', '#164a58')
+                else if (e.type === 'traffic') {
+                    const v = Number(e.id.slice(e.id.lastIndexOf('-') + 1)) % 3
+                    if (v === 1) drawWagon(e.x, e.y, '#4ac0d8', '#164a58')
+                    else if (v === 2) drawVan(e.x, e.y, '#4ac0d8', '#164a58')
+                    else drawCar(e.x, e.y, '#4ac0d8', '#164a58')
+                }
                 else if (e.type === 'supporter') {
                     if (inRiver(gs)) drawRaft(e)          // the raft carries the same contract
                     else {
