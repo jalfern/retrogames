@@ -5,6 +5,33 @@ S-K-A-T-E, gap the trench, grinds and manuals included, before 2:00 drops.
 Original IP (no licensed names, trademarks or levels); the genre is Tony Hawk,
 the park and every trick name are ours.
 
+## THE YARDS — the look (#8858, the seventh park's look page)
+
+- **What the player should remember seeing:** freight at the shift hour —
+  container walls in shadow, one high steel beam cut against an evening sky,
+  gravel glinting under lamps that strike first.
+- **Technique:** full 3D at screen resolution (GRIND CITY's own technique).
+  The yard is one analytic height field like every park: the stacks are
+  banded boxes, the gantry a smoothstep grade — nothing is a prop the
+  physics cannot read.
+- **Palette and light:** cool coal-grey ballast — neutral, darker than the
+  lot's asphalt, no warm cast. The stacks carry painted steel: oxide red,
+  sea blue, freight green, rust — our own hues, never a real railway's. The
+  light is the hour AFTER the terminal's: sun low and orange behind the
+  city, sodium yard lamps striking first, the cool evening sky over the top.
+- **The one thing that gets real care:** the gantry — the only structure in
+  the game that stands over the rider: the legs, the crossbeam and the
+  trolley that rides it. The crossbeam run is the only place in the arcade
+  where the rider looks DOWN on a whole park.
+- **What it must not look like:** SSX (snow — white fields and wide fast
+  lines; the yards is tight, vertical, shadowed walls and one climb) and
+  TIDAL RUSH (water and sunset gloss; the yards' warmth is industrial —
+  sodium and ballast dust, not sea glare). Within GRIND CITY it never wears
+  the terminal's terrazzo gold or the lot's warm asphalt — the ballast is
+  cool and neutral (the sameness test, ART.md Rule 3).
+- **Ours:** the stacks, the gantry and the track are our own freight yard.
+  The genre named in the brief is the bar for feel, never a model sheet.
+
 ## Layout of the code
 
 | file | role |
@@ -16458,6 +16485,79 @@ this slice moves pixels, never physics.
   PR #9120 and in the squad evidence store (`pairleg-hill-rider.png`); a
   changed head re-arms the seat, and this paragraph is the record that
   follows it.
+## THE YARDS OPENS (#8858 — the levels axis: the seventh park and card 13, lane mini)
+
+THE YARDS is the seventh park (x 288..336) and card 13 (STAGES[13], THE
+YARDS LINE) — and the first whose line is a CLIMB: every park before it ran
+a corridor or a tour; the yards runs UP. The park is the city's freight side
+— where the freight LEAVES the transit hall: ballast under the wheels,
+container stacks as the maze's walls, one gantry the line climbs. The look
+page rides at the top of this file (ART.md Rule 1): cool coal-grey ballast,
+painted-steel stacks, the shift hour's sodium light — never the terminal's
+terrazzo gold, never the lot's warm asphalt.
+
+**The spine that landed (#8858, this session):**
+
+- **THE GROUND.** PARK7 (x 288..336, the seam law's seventh field — MESH_EAST
+  = PARK7.x1, the seam column at 288 still reads park6Height, flat 0: the
+  terminal's desks and crown end by 284, continuous by construction).
+  STACKS7: eleven container boxes in two staggered rows (A x 290..295,
+  B x 299..304) — the 4 m corridor between the rows is the weaving lane,
+  the tops the ledges the line pops onto; A1 (5.2 m) is the seat stack.
+  RAMP7 (the gantry's climb — 5.6 m over an 8 m run, the dump's own
+  proportion, so it rides like a grade and not a wall) → PLAT7 (the south
+  leg's base, the beam's mount deck) → LEG7N (the north leg) → RAMP7N (the
+  leg's east face poured down to the ballast) → the run-out. park7Height /
+  park7GradAt / park7ShadeAt ride the same helper laws (ss/band, the lot's
+  banded-box footing law) — pure and deterministic like all seven fields.
+- **THE STEEL.** YARDS_RAILS: gantry-beam (6.3 = the platform's 5.6 + the
+  house 0.7, x 312 across z 22..-22 — the crossbeam ride, the high steel
+  that looks down on the whole yard, the new vantage no park has) and
+  yard-track (0.35 over the ballast at z -23 — the run-out's last beat,
+  the ledge-to-ledge read the gate-line proved). Appended LAST: the plaza's
+  0..10, the East's 11..16, the quarry's 17..21, the commons' 22..24, the
+  terminal's 25..27, the lot's 28..31 ride untouched; the yards' two take
+  32..33.
+- **THE GATE.** YARDS_BOUND = PARK7.x1, YARDS_SEAT = { x: 292.5, z: -37 } —
+  the card's hot drop-in lands on the seat stack's top and pops its crisp
+  south edge into the maze. sim.js: X_HI_OF and DROPIN_OF grow the seventh
+  entry; the other six seats never move.
+- **THE CARD.** LADDER branch 6 (cards [13], capstone 13 — the first-card
+  law every prior branch rode) and STAGES[13] (THE YARDS LINE, 30 s — the
+  clock keeps descending 65/60/55/50/45/40/35/30) with established ids:
+  railGrab (the crossbeam — the park's own steel), switch3 (the established
+  geography-free counter, the terminal's own proof), roofMega (the
+  geography-free counter fed by the seat-stack pop and the beam-to-dump
+  pour). OBJ_TARGETS stays pinned — no new gate ships with a new park.
+- **THE GRADE.** YARDS_LOOK (ambience.js): the yards' own sky — the hour
+  AFTER the terminal's late afternoon (deepening zenith, steel band, orange
+  over the freight side), the open yard's dust haze (fog far 130, longer
+  view than the shed's 105), hemispheric cool-evening-above / ballast-grey
+  below. art.js: lookKeyForStage binds 'the-yards', the grade registry
+  grows its seventh key, and the ballast pour (cool neutral coal-grey,
+  wheel-worked dark at the stacks' edges, gravel spill pale) keyed off
+  YARDS_LOOK.footprint.
+
+**The line (the card's own):** drop on the seat stack's top → pop the crisp
+south edge into the maze → weave the stacks (pop the 2.6 tops, wall the 5.2)
+→ exit south → climb RAMP7 → mount the gantry-beam off the platform (the
+0.7 house law — the ollie IS the mount, the gate-line's own read) → ride the
+crossbeam north over the whole yard → pop off at the north end onto LEG7N's
+top → pour down RAMP7N → run the ballast run-out out along the worn
+yard-track to the east edge. One continuous line, no dismount required.
+
+**What rides next (the slice's remaining bar):** the grindcheck `yards`
+STREAM row + the prove-red (splice the gantry-beam out of YARDS_RAILS and
+the run never latches), YARDS_KIT's rendering (ambience.js carries the
+anchors — yard lamps and staged crates on flat ballast, clear of every
+ridden surface; art.js draws them the way it draws TERMINAL_KIT), and the
+stacks' and gantry's own art detail (painted-steel corrugation, the trolley
+on the beam). The pins GREW this session (#8858): fourteen stages, the
+yards' gate/seat/clamp law, the seventh district key with its frozen
+pour-law sample and the painted-freight-steel finish row, the census at
+34 rails across seven districts, the decimeter total re-measured to 4547
+(the gantry beam's 441 the city's longest line) — grindcheck ALL GREEN
+with the park riding from the hub.
 ## THE SHADOWS WEAR FILTERED EDGES (#9131 — the look axis: PCFSoft on a frustum that follows the skater, lane b)
 
 The scout's recorded sheet carried the wound: every shadow in the park stairs
