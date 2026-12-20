@@ -4112,7 +4112,7 @@ not a null result.
    and tidalcheck is zero-DOM by design; the repro drivers + shots are the
    record. gates: eslint clean, tidalcheck 687/687, build ✓.
 
-2. **OPEN — BOOST is a dead button until the sprint meter is earned, and
+2. ~~**OPEN — BOOST is a dead button until the sprint meter is earned, and
    nothing in the game teaches the charge.** On the portrait leg the player
    held BOOST through the opening and the probe read `boost=0` the whole
    time: the meter only charges from clean gate passes (+0.10) and handstand
@@ -4124,6 +4124,24 @@ not a null result.
    early-race / missed-gate run, when a new player is learning the controls;
    the desktop legs scored through gates so the meter filled and the button
    came alive — in practice the empty-meter experience lands on phones and
-   new players first. Candidate fix (feel, one line): the first B press on
-   an empty meter fires a one-time coach line ("CHARGE — PASS GATES CLEAN")
-   or pulses the empty bar; the sim law stays untouched.
+   new players first.~~ **BUILT (#9229, FORGE slot d, 2026-12-20).** The
+   dead button answers back, render-only: while B is held on an EMPTY meter
+   the bar wrapper glows — a decaying `boxShadow` + border stamped in SIM
+   time (`boostPulseUntil = gs.t + 1.2`, the #9206 law — a display never
+   counts frames), retired with one write when the stamp passes — and the
+   race's FIRST empty-B press fires the one-time coach line "SPRINT EMPTY —
+   CLEAN GATES CHARGE IT" through the existing `coachSay` machinery. The
+   glow re-arms on every empty press and fades the moment a clean gate
+   charges the meter under a held B; the line never repeats inside a race
+   (restart and back-to-bay re-arm both). The sim law is untouched:
+   `sim.js` hears zero bytes, `boost` stays 0 on the press, the hash never
+   sees the fix. Repro-first: real `ShiftLeft` held on the empty meter read
+   coach opacity 0, bar 0%, no glow, boost 0, 0 pageerrors (the finding);
+   post-fix the headless driver reads 10/10 — line fires, glow lit, glow
+   retired on release, line silent on the second press, a fresh race re-arms
+   both, boost 0 throughout. Touch shares the same `padRef.b` the sim reads
+   (tidalpadcheck's "BOOST button lands on pad.b" leg), so the phone answer
+   is the same code path. No new harness pin — the same design note as
+   bullet 1: the DOM layer has no harness by design (Rule 6); the repro and
+   verify drivers are the record. Gates: eslint clean, the lint trio green,
+   tidalcheck 687/687, build ✓.
