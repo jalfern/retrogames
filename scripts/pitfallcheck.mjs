@@ -219,11 +219,108 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             const p = g.getImageData(x, y, 2, 2).data
             return [p[0], p[1], p[2]]
         }
-        return { rung: at(30, 269), hole: at(30, 135), ground: at(60, 420) }
+        // #9336 — the rung anchor was a fixed y=269 and the rung phase moved:
+        // the gate sampled a 1px gap between rungs and read sky. Scan the
+        // ladder column's y-window instead: a cream rung anywhere in it is
+        // the rung the law paints, at any phase.
+        let rung = at(30, 269)
+        for (let wy = 250; wy <= 290 && !(rung[0] > 220 && rung[1] > 220 && rung[2] > 220); wy += 1) {
+            rung = at(30, wy)
+        }
+        return { rung, hole: at(30, 135), ground: at(60, 420) }
     })
     const near = (c, t) => Math.abs(c[0] - t[0]) <= 16 && Math.abs(c[1] - t[1]) <= 16 && Math.abs(c[2] - t[2]) <= 16
     r.check('the WAY OUT ladder paints cream rungs on screen 0', near(px.rung, [0xEC, 0xEC, 0xEC]), JSON.stringify(px.rung))
     r.check('a dark opening sits above the ladder top, in content not letterbox', near(px.hole, [0, 0, 0]) && px.ground[0] + px.ground[1] + px.ground[2] > 90, JSON.stringify(px))
+}
+
+{ // ------------------------------------------- #9336 the liana's body ----
+    // The hairline draw (6px bezier rope, 5px dot knot, 6x2 wink tick) read as
+    // a crack in the sky at the letterbox scale — a phone and the 1280 deck
+    // both run ~0.4-0.7, so 6 world px landed at ~2-4 device px. The fix is
+    // draw-only (the hash hears zero bytes), so the proof is pixels, measured
+    // in WORLD space so the verdict cannot drift with the viewport. Placed
+    // here, on the live rAF, right after the ladder gate: the band and knot
+    // are sampled in ONE synchronous evaluate straight after warpScreen — the
+    // pendulum resets to PI/4 on loadScreen and no tick runs between warp and
+    // sample, so the geometry is the fixed 45-degree one the thresholds were
+    // derived on (the stepped chain measures ~7.3 world px across there and
+    // the old rope 6; the knot square 12 and the old dot 10). The wink's white
+    // flash is polled on live ticks and measured in the frame it fires — the
+    // old tick measured ~2 world px of white, the new knot flash ~15.
+    await page.evaluate(() => window.__game.reset(0))
+    await sleep(120)
+    const look = await page.evaluate(() => {
+        const T = window.__pitfallTest
+        T.warpScreen(2)
+        T.warpTo(250)
+        const g = window.__game
+        const c = document.querySelector('canvas')
+        const gc = c.getContext('2d')
+        const dpr = window.devicePixelRatio || 1
+        const sc = Math.min(c.width / dpr / 800, c.height / dpr / 600) * 0.9
+        const tx = (c.width / dpr - 800 * sc) / 2
+        const ty = (c.height / dpr - 600 * sc) / 2
+        const at = (wx, wy) => {
+            const p = gc.getImageData(Math.round((tx + wx * sc) * dpr), Math.round((ty + wy * sc) * dpr), 1, 1).data
+            return [p[0], p[1], p[2]]
+        }
+        // tight tolerance: AA edge pixels (blend below ~89% coverage) never
+        // join a run, so a measured width is the draw's own width
+        const near = (p, t) => Math.abs(p[0] - t[0]) <= 10 && Math.abs(p[1] - t[1]) <= 10 && Math.abs(p[2] - t[2]) <= 10
+        const VINE = [0x6C, 0x98, 0x50], SPINE = [0x34, 0x5C, 0x1C], KNOT = [0x64, 0x64, 0x10]
+        const isVine = (p) => near(p, VINE) || near(p, SPINE)
+        const runThrough = (x0, y0, ux, uy, span, pred) => {
+            if (!pred(at(x0, y0))) return 0
+            let lo = 0, hi = 0
+            for (let t = 0.25; t <= span; t += 0.25) { if (pred(at(x0 + ux * t, y0 + uy * t))) hi = t; else break }
+            for (let t = -0.25; t >= -span; t -= 0.25) { if (pred(at(x0 + ux * t, y0 + uy * t))) lo = -t; else break }
+            return lo + hi
+        }
+        const s = g.state()
+        if (s.vineAngle == null) return { err: 'no vine on screen 2' }
+        const dx = Math.sin(s.vineAngle), dy = Math.cos(s.vineAngle)
+        const px = Math.cos(s.vineAngle), py = -Math.sin(s.vineAngle)
+        const band = runThrough(400 + dx * 140, 80 + dy * 140, px, py, 14, isVine)
+        const tipX = 400 + dx * 280, tipY = 80 + dy * 280
+        const knot = runThrough(tipX, tipY, 1, 0, 12, (p) => near(p, KNOT) || near(p, [0xFF, 0xFF, 0xFF]))
+        return { band, knot }
+    })
+    const flash = await page.evaluate(() => new Promise((resolve) => {
+        const g = window.__game
+        const c = document.querySelector('canvas')
+        const gc = c.getContext('2d')
+        const dpr = window.devicePixelRatio || 1
+        const sc = Math.min(c.width / dpr / 800, c.height / dpr / 600) * 0.9
+        const tx = (c.width / dpr - 800 * sc) / 2
+        const ty = (c.height / dpr - 600 * sc) / 2
+        const white = (wx, wy) => {
+            const p = gc.getImageData(Math.round((tx + wx * sc) * dpr), Math.round((ty + wy * sc) * dpr), 1, 1).data
+            return p[0] >= 235 && p[1] >= 235 && p[2] >= 235
+        }
+        const t0 = Date.now()
+        const poll = () => {
+            const st = g.state()
+            const tx2 = 400 + Math.sin(st.vineAngle) * 280, ty2 = 80 + Math.cos(st.vineAngle) * 280
+            const live = st.pstate !== 'swing' && st.vineVAngle < 0 && (st.tick % 8) < 4 &&
+                tx2 - st.x > 130 && tx2 - st.x < 210 && ty2 > 315
+            if (live) {
+                let run = 0
+                for (let t = 0.25; t <= 12; t += 0.25) { if (white(tx2, ty2 + t)) run = t; else break }
+                for (let t = -0.25; t >= -12; t -= 0.25) { if (white(tx2, ty2 + t)) run += -t; else break }
+                return resolve(run)
+            }
+            if (Date.now() - t0 > 20000) return resolve(-1)
+            requestAnimationFrame(poll)
+        }
+        poll()
+    }))
+    r.check('#9336 the liana band has a body (>=6.7 world px across at the 45-degree reset, the old rope measured 6)',
+        look.band >= 6.7, JSON.stringify({ ...look, flash }))
+    r.check('#9336 the tip knot is a node (>=11 world px across, the old dot measured 10)',
+        look.knot >= 11, JSON.stringify({ ...look, flash }))
+    r.check('#9336 the offer wink flashes a readable square (>=8 world px of white, the old tick measured 2)',
+        flash >= 8, JSON.stringify({ ...look, flash }))
 }
 
 { // escape with nothing: ends the run, no bonus (a finish, not a win-tier)

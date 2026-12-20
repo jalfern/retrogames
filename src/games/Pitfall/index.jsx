@@ -2984,42 +2984,61 @@ const PitfallGame = () => {
                     }
                 }
                 if (obj.type === 'vine') {
-                    // Vine — thick green rope like original TIA ball sprite
+                    // #9336 — the liana wears a BODY. The old draw was a 6px
+                    // bezier rope plus a 5px dot: at the letterbox scale a phone
+                    // and this deck both run (~0.4-0.5), a 6px world rope lands
+                    // at ~2-3 device px — a hairline the player reads as a crack
+                    // in the sky, and the #4964 offer wink was a sub-pixel tick.
+                    // Now: a stepped chain of 8px color-RAM chunks down the swing
+                    // line (the 2600's own playfield weight — flat squares, never
+                    // a curve, per the look page), square leaf nodes every 40px
+                    // alternating sides, and a 12px knot node at the tip so the
+                    // wink can flash a 16px white square that reads at phone
+                    // scale. Draw-time only: the pendulum, the honest grab box
+                    // (#5052) and the hash hear zero bytes.
                     const tipX = obj.pivotX + Math.sin(obj.angle) * obj.length
                     const tipY = obj.pivotY + Math.cos(obj.angle) * obj.length
-                    // Draw vine as thick segmented rope with slight curve
-                    ctx.strokeStyle = '#6C9850' // Green, matching canopy ($D6)
-                    ctx.lineWidth = 6
-                    ctx.lineCap = 'round'
-                    ctx.beginPath()
-                    // Slight catenary curve via quadratic bezier
-                    const midX = (obj.pivotX + tipX) / 2 + Math.sin(obj.angle) * 12
-                    const midY = (obj.pivotY + tipY) / 2 + 8
-                    ctx.moveTo(obj.pivotX, obj.pivotY)
-                    ctx.quadraticCurveTo(midX, midY, tipX, tipY)
-                    ctx.stroke()
-                    // Darker vine texture lines
-                    ctx.strokeStyle = '#345C1C'
-                    ctx.lineWidth = 2
-                    ctx.beginPath()
-                    ctx.moveTo(obj.pivotX, obj.pivotY)
-                    ctx.quadraticCurveTo(midX, midY, tipX, tipY)
-                    ctx.stroke()
-                    // Knot/grip at the tip where Harry grabs
-                    ctx.fillStyle = '#646410'
-                    ctx.beginPath()
-                    ctx.arc(tipX, tipY, 5, 0, Math.PI * 2)
-                    ctx.fill()
+                    const dx = Math.sin(obj.angle)
+                    const dy = Math.cos(obj.angle)
+                    const px = Math.cos(obj.angle) // perpendicular to the swing line
+                    const py = -Math.sin(obj.angle)
+                    // the stepped band — one solid light chain (a dark alternation
+                    // vanished into the dark sky bands and read as dots), 6px steps
+                    // of 8px squares so it never gaps at any swing angle, with a
+                    // continuous 3px dark spine down the middle for rope texture
+                    for (let s = 0; s <= obj.length; s += 6) {
+                        const cx = obj.pivotX + dx * s
+                        const cy = obj.pivotY + dy * s
+                        ctx.fillStyle = '#6C9850'
+                        ctx.fillRect(cx - 4, cy - 4, 8, 8)
+                    }
+                    for (let s = 0; s <= obj.length; s += 3) {
+                        const cx = obj.pivotX + dx * s
+                        const cy = obj.pivotY + dy * s
+                        ctx.fillStyle = '#345C1C'
+                        ctx.fillRect(cx - 1, cy - 1, 3, 3)
+                    }
+                    // leaf nodes every 40px, alternating sides of the band
+                    for (let s = 40; s < obj.length - 20; s += 40) {
+                        const side = (Math.floor(s / 40) % 2 === 0) ? 1 : -1
+                        const lx = obj.pivotX + dx * s + px * 9 * side
+                        const ly = obj.pivotY + dy * s + py * 9 * side
+                        ctx.fillStyle = '#6C9850'
+                        ctx.fillRect(lx - 5, ly - 5, 10, 10)
+                        ctx.fillStyle = '#345C1C'
+                        ctx.fillRect(lx - 2, ly - 2, 4, 4)
+                    }
                     // #5052 — the offer wink: from the bank, a jump NOW meets the
                     // tip at the apex (the reel's own lead law, shown to the eye).
                     // Only a grounded Harry gets the wink — it teaches the take-off,
-                    // not the catch.
-                    if (player.state !== 'swing' && player.vineCooldown <= 0 && player.onGround &&
+                    // not the catch. #9336 — the wink IS the knot: a 16px white
+                    // square flash where the old one was a 6x2 tick beside a dot.
+                    const wink = player.state !== 'swing' && player.vineCooldown <= 0 && player.onGround &&
                         tipX - player.x > VINE_LEAD_LO && tipX - player.x < VINE_LEAD_HI &&
-                        tipY > VINE_OFFER_Y && obj.vAngle < 0 && (gameTime % 8) < 4) {
-                        ctx.fillStyle = '#FFFFFF'
-                        ctx.fillRect(tipX - 3, tipY + 5, 6, 2)
-                    }
+                        tipY > VINE_OFFER_Y && obj.vAngle < 0 && (gameTime % 8) < 4
+                    const k = wink ? 16 : 12
+                    ctx.fillStyle = wink ? '#FFFFFF' : '#646410'
+                    ctx.fillRect(tipX - k / 2, tipY - k / 2, k, k)
                 }
             })
 
