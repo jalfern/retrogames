@@ -4145,3 +4145,55 @@ not a null result.
    bullet 1: the DOM layer has no harness by design (Rule 6); the repro and
    verify drivers are the record. Gates: eslint clean, the lint trio green,
    tidalcheck 687/687, build ✓.
+
+## Honest gaps — scout round, slot e (#9267, 2026-12-20)
+
+Scouted as a player would: attract + the menu walk, a full desktop RACE on
+real keys with the field (rank 2, 87.7 s, tricks landed, one honest side-miss
+choke), a TIME TRIAL to the record card (1:40.1, NEW RECORD, the book's
+splits read), the pause card, STORM BAY with the squall live (rain 1.0 at the
+hull, lightning seen, swell 1.79), and both phone legs on trusted CDP touch —
+390x844 portrait drove the whole pad (tap-to-start, stick throttle 0 -> 10.4
+m/s, steer turns the hull, BRAKE/BOOST/SPIN chips land, 0 pageerrors); the
+landscape first tap landed on a menu chip (chips stop propagation by design —
+a second tap on open water starts; ruled not a gap). Ruled out by play, not
+filed: the dark attract sky is the sun-away side of the view-dependent
+gradient (the race frame carries the look page's sun and glitter); music is
+present (the #8016 bay theme bed); the boost-empty answer (#9229) did not fire
+in the phone probe because the probe pressed B on a CHARGED meter — correct
+behaviour, not a dead button.
+
+1. ~~**OPEN — the bay picker was a one-way door: after any race every key on
+   the finish card raced again, and no key, button or menu led back to the
+   RACE / BAY SERIES / TIME TRIAL picker — a player wanting another mode had
+   to reload the page.**~~ **BUILT (#9267, same session).** Measured first:
+   the route probe pressed Escape / Backquote / Slash / Tab on the finish card
+   (race AND time-trial variants) — the screen stayed `over`, dead; ArrowUp /
+   ArrowDown / Enter / Space restarted the race; the card carried no button of
+   its own; a plain race's pause sheet rendered only RESUME (the four-row WR64
+   sheet is series-only, #6168 slice 3). Wave Race 64 returns you to the menu
+   from every surface. Built: the finish card carries a **BACK TO BAY** button
+   (its pointerdown stops propagation — the root tap-to-start eats an
+   unpinned card button and races again; the first click proved that trap) with
+   an `ESC / `` hint line; Escape / Backquote on the card calls `endToMenu`
+   (Slash stays dead — it is the rules' key); the pause sheet's pinned-actions
+   machinery now carries CONTINUE / QUIT TO BAY for a plain race and time
+   trial, the pause cursor walks and picks it (ArrowUp/Down, A/Enter), and the
+   cursor resets to CONTINUE on every open so a stale season selection can
+   never light a row the two-row sheet does not have; the championship sheet
+   keeps its four rows byte-identical. Render + handler only — `sim.js` hears
+   zero bytes and the hash never sees the fix. Proof: `scripts/tidalbaycheck.mjs`
+   (`npm run tidalbaycheck`), 13/13 — the button leg, the Backquote leg, the
+   Escape leg, the plain-race sheet rows + cursor pick, the championship
+   regression and zero pageerrors; proved red by dropping the button's
+   stopPropagation (the click was eaten by tap-to-start, screen=play) — the
+   exact bug the first run hit, restored green.
+
+2. **OPEN — the cabinet has no couch two-player.** Wave Race 64's headline
+   mode is split-screen two riders on one machine; this bay's multiplayer is
+   online rooms only (net.js, #3220). Jon's multiplayer law keeps CPU rivals
+   the default and names two players a desktop keyboard option — that option
+   does not exist here: no second pad mapping, no second camera or viewport,
+   no shared-screen race. A player with a friend on the same keyboard has
+   nothing to press. Not built this session — a second camera/viewport/pad/HUD
+   pass is bigger than one scout box — the next round owns it.

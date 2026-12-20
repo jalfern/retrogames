@@ -60,6 +60,7 @@
     "starrynightcheck": "node scripts/starrynightcheck.mjs",
     "koicheck": "node scripts/koicheck.mjs",
     "tidalcheck": "node scripts/tidalcheck.mjs",
+    "tidalbaycheck": "node scripts/tidalbaycheck.mjs",
     "tidalcapture": "node scripts/tidalcapture.mjs",
     "tidalcuecheck": "node scripts/tidalcuecheck.mjs",
     "tidalpadcheck": "node scripts/tidalpadcheck.mjs",
