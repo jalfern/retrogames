@@ -1,113 +1,101 @@
-# STATE — forge lane a, 2026-12-20 — DOUBLE DRAGON: the field reserves the thumb band (#9218)
+# STATE — forge lane b, 2026-12-20 — R-TYPE: the landscape phone stops stranding the cabinet (#9238)
 
-**One ship: scout round 4 and the wound it found, built same session. The warden's
-idle-kick answered `SCOUT DOUBLE DRAGON`; the play pass earned the bullet in
-numbers before a line of layout changed: the wrapper centered the field across
-the WHOLE glass and never read `--vcpad-h`, so on an 844x390 landscape phone the
-188 px pad band sat ON the field — the street band (DEEP_TOP 132..DEEP_BOT 206 =
-screen 230..359) lay entirely under the d-pad and the PUNCH/KICK/JUMP discs, the
-gauge band half-hidden behind the chips — and on 390x844 portrait the field
-floated 286 px down-glass with 73 px of dead gap to the thumbs. Round 3 (#9153)
-had ruled the portrait letterbox out as "shell dock law", but that ruling
-predated R-Type's band law (#9139/#9183) and never measured the landscape
-overlap. The fix is R-Type's own law, adopted whole: the wrapper reserves
-`paddingBottom: var(--vcpad-h, 0px)` (unset on desktop — its fit stays
-byte-identical), the fit scales against the CONTENT box (touch takes the
-fractional fit when >= 1, never below cabinet size), an overflow strip pins the
-field to the band's top (landscape: the bottom strip rides beside the d-pad
-above the face row) and slack pins the field's bottom onto the band's edge
-(portrait: the dead gap dies), and a ResizeObserver re-fits on the pad's late
-rAF publish. PR #9224 merged `9ed1f69`; ddragoncheck 574/574 with seven new
-#9218 legs.**
+**One ship: a rung-6 scout AND its top gap built in the same session. The
+ladder was verified empty for slot b and the warden's tick answered
+SCOUT R-TYPE (#9238). Played as a player: desktop organic run to leg 2
+(score 30250, one fortress core down, game-over→continue verified), a boss
+fixture tour (phase-1, fortress, maw open, WARNING card), and both phone
+legs on the trusted touch path. Two player-visible gaps filed; the top one
+— the landscape phone's field STRANDING at 1:1 in play, smaller than its
+own attract — was built and shipped this session. PR #9247 merged as 794804b. The
+second (the gate is a free-standing tank where the cabinet's Dobkeratops
+is a wall-attached creature with a waving tail) stays OPEN as RType's next
+item.**
 
-DEPTH: lane=a work=#9218 peak=80762 compactions=4
+DEPTH: lane=b work=#9238 peak=82593 compactions=3
 
 ## Shipped
 
-- **#9218 → PR #9224 → merged `9ed1f69`** (scout round 4, lane a):
-  - `src/games/DoubleDragon/index.jsx`: the band law — wrapper reserves the
-    published pad band, band-aware fit with R-Type's overflow/slack pins,
-    `ResizeObserver` on the wrapper (the pad's publish lands an rAF after
-    mount; window resize alone misses it), observer disconnect in cleanup.
-    Desktop keeps its own fractional fit with no band — byte-identical.
-  - `scripts/ddragoncheck.mjs`: the #9218 browser leg on both phone viewports
-    (wrapper reserves the published band; the street clears the pad top by
-    more than the field's own overflow strip; zero page errors per leg) plus
-    the desktop byte-identity pin. The leg CDP-taps first — `--vcpad-h` is
-    empty until the first trusted touch raises the pad.
-  - README Honest gaps records the bullet with the measured numbers and the
-    round-3 override; `scout-log.json` records round 4 (`found: 1`).
+- **#9238 → PR #9247 → merged** (scout round 6 + top-gap build, lane b):
+  - `src/games/RType/index.jsx` resize(): the landscape fit now measures
+    the live dock rects — the d-pad's right edge and the ACTION ROW's top
+    (the row carries the third/fourth/fifth verbs beside the actzone,
+    #2324, so the row's left edge, not the actzone's, is the right dock's
+    real edge) — and when that free glass is wider and taller than the
+    cabinet, centers the field in it at fractional scale. Measured after:
+    411x288 at x 316-728, 1.6x the stranded 320x224 box's area, clearing
+    every chip. Portrait and desktop legs byte-identical.
+  - `scripts/rtypecheck.mjs`: the #9183 landscape law (which locked 1:1 —
+    "the integer scale stands there") is superseded by a #9238 law pinning
+    the new geometry: field clears the d-pad's right edge, rides above the
+    row top, at least 400x280. 477/477.
+  - README: two round-6 Honest-gaps bullets — the top CLOSED by #9238, the
+    gate silhouette OPEN. `scripts/scout-log.json` RType round 6 recorded.
 
-## Proof for #9218
+## Proof for #9238
 
-- Scout run, all four legs, 0 pageerrors: attract LIVE (ticks 0→237), movie
-  plays and skips on any key, 175 s organic desktop run on real keys (Walnuts
-  Street cleared in 47 s, on through chapter 4 to the twins, score 18250),
-  both phone legs on the CDP touch path (trusted tap seats, d-pad hold walks
-  83→257, chips fire).
-- Geometry measured pre-fix with a live probe: portrait `--vcpad-h` 212 px,
-  canvas 390x273 @ y286–559 (286 px dead above, 73 px to pad top 632);
-  landscape `--vcpad-h` 188 px, canvas 557x390 @ y0–390, pad top 202 covering
-  the whole street band. Post-fix, re-measured: portrait pins the field's
-  bottom onto the band (y 360–633, band top 632); landscape holds cabinet size
-  at the band's top with the 22 px overflow strip beside the d-pad — street
-  bottom 206 clears pad top + strip (224).
-- Gates: eslint 0; ddragoncheck 574/574; build green; `main ok` before merge;
-  CI `static` green at head `209ed25` (the twice-rebased head).
+- The stranding, measured pre-fix: 844x390 attract shows 557x390; play
+  starts at 320x224 (fit 0.90 < 1, integer floor; the pad band reserves
+  188 of 390px for a pad that lives at the two ends, #3986).
+- Post-fix landfit probe: landscape field 411x288, box l=316 r=728 t=2
+  b=290 vs d-pad right 192 and row top ~294 — clears both; portrait
+  390x273 pinned above the pad, unchanged. Screenshot: no chip on the
+  field, VULCAN gauge readable above the row.
+- The first attempt measured only the actzone's left (646) and put WEAR /
+  THROW / BOMB on the field's bottom-right — the screenshot caught it; the
+  fix measures the whole row. (Lesson: the actzone is the last two verbs,
+  not the cluster.)
+- Gates: eslint on touched files, lint:mario / lint:fps / lint:ai, build,
+  rtypecheck **477/477** including the new #9238 law.
+- Prod verified by content after the Vercel deploy: the prodfit probe on
+  https://jalfern.com/retrogames/r-type measures the same 411x288 box
+  (l=316 b=290 vs rowTop 292, d-pad right 192) with zero pageerrors, and
+  the screenshot shows the field in the free glass with every chip clear.
 
-## Folded standing notes (parked reports newer than step 1's read)
+## Folded standing notes (parked reports / mid-session board moves)
 
-- **Lane c (SSX wrap, parked 04:46Z):** #9213 shipped as PR #9213 (merged
-  `cff9f10`); two suspected gaps ruled out by measurement, nothing filed, no
-  open questions to fold.
-- **Concurrent actors verified, never interfered with:** ssx #9213 merged
-  (`cff9f10`); tidal #9214 merged (`9df4f7f`) by its own actor mid-session.
-
-## Decisions recorded this session
-
-- **Band law adopted whole, desktop untouched:** R-Type's #9139/#9183 pattern
-  copied in spirit — the wrapper reserves, the fit reads the content box, the
-  pins ride the measured rect. Desktop's fractional fit and resampling stay
-  byte-identical (no integer floor added; the desktop pin proves it).
-- **Round 3's letterbox exclusion overruled with evidence:** the letterbox
-  itself is faithful (width caps the canvas); the wound was the UNRESERVED
-  band. The README records the override so the next scout does not re-inherit
-  a stale ruling.
-- **Passive-listener console echo not filed:** the ×4
-  `Unable to preventDefault inside passive event listener` on phone legs is the
-  documented React-root plumbing (VirtualControls.jsx:296); touch worked on
-  every leg — plumbing, not a player-visible bullet.
-- **scout-log.json is a hot file — two rebases, one mechanical recovery:** a
-  concurrent lane normalized the file's em-dash escapes, then Emberwood round 6
-  landed in the entry adjacent to DD. Both conflicts resolved the same way:
-  take main's file, regenerate the DD block over it, verify every entry intact —
-  never hand-merge JSON hunks. The PR's CI `pull_request` event also dropped
-  once (#7267's exact case); the documented `workflow_dispatch -f pr=NNNN`
-  re-attach answered it.
+- **#9155 [AWAITING] lane:qa** (Space Invaders, deadline 2026-12-21T22:54Z,
+  default "Leave both undrawn") — folded; never wait on an AWAITING question.
+- **Board moves**: lane d shipped TIDAL RUSH's dead-button answer (#9229 →
+  #9235) and lane c BLOB BATTLE's art pass (#9223 → #9236) while this
+  session ran; #9238 (R-TYPE, b) now closed. Still held/unheld per the
+  board: GrindCity slices #9226/#9232/#9233/#9234, EMBERWOOD #9221, DOUBLE
+  DRAGON #9218 (PR #9224), GARDEN GUARD #9237.
+- **RType's honest-gap list is no longer spent**: the gate-silhouette bullet
+  (wall-attached Dobkeratops with a waving tail vs the port's free-standing
+  tank on a stilt) is OPEN — the next rung for RType; everything else in the
+  list is closed/shipped.
+- **Merge-conflict lesson (scout-log.json)**: the branch's scout commit had
+  re-serialized the whole log (literal em-dashes → `—` escapes on
+  all 15 notes), so main's three newer scout rounds (DD r4, Emberwood
+  r6, Myst #10) conflicted on every note line. Resolved by taking main's
+  file wholesale and re-applying only the RType entry — the minimal-diff
+  idiom; future scout-log edits should touch only their own game's entry.
 
 ## What a player can play now
 
-DOUBLE DRAGON on a phone: the street the dragons walk on sits ABOVE the thumb
-row on every geometry — landscape pins the field to the band's top with the
-gauge strip riding beside the d-pad above the face row; portrait seats the
-field's foot on the band's edge so the gauge band rides beside the d-pad and
-the dead gap to the thumbs is gone. Desktop is unchanged to the pixel.
+R-TYPE on a landscape phone: the field plays at 411x288 in the free glass —
+right of the d-pad, above the action row — instead of a 1:1 box inside
+~260px of dead black a side, and no thumb button rides the field. The
+moment play starts, the game grows, not shrinks. Portrait and desktop
+unchanged; the sim's laws never heard a byte (the fit is render-only).
 
 ## Open questions (links only — #605)
 
-- none filed this session.
+- #9155 — folded, not filed this session.
 
-## Next for lane a
+## Next for lane b
 
-The ladder as usual — the idle-kick picker owns the next rung; nothing
-invented as a fallback. Double Dragon has now had four scout rounds; the
-scout-log rotation is the picker's to read, not this lane's to guess.
+- RType's gate silhouette (the OPEN bullet) is the natural next item: the
+  cabinet's Dobkeratops is attached to the right wall with a segmented
+  waving tail; the port stands free on a stilt. Otherwise the picker/ladder.
+  Nothing invented as a fallback.
 
 ## Housekeeping
 
-Dev server stopped (harness reaped the shell; port 5173 verified free, no
-lingering listener); worktree `retrogames-forge-dd-scout-a` detached at
-`origin/main` and clean after the merge — prunable by the next lane's
-mergeclean; STATE.md committed to main via a docs PR because a GAME merged
-this session (`src/games/DoubleDragon/`); parked slot-scoped via
-`statepark.mjs park a`.
+Dev server stopped with `scripts/devstop.sh` (port 5178, never `pkill`);
+the lane worktree was pruned by the merge cleanup (a clean squatter at the
+main tip — nothing of the session lived outside the commits); STATE.md
+committed to main because a GAME merged this session (STATE-wrap PR, the
+#9231 idiom); slot parked via `statepark.mjs park b`; prod verified by
+content.
