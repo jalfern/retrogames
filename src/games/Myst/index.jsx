@@ -17,7 +17,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { containMap } from '../../utils/fitCanvas'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { NODES, AGE_LIST } from './nodes.js'
+import { NODES, AGE_LIST, viewSpots } from './nodes.js'
 import { gearRows } from './gears.js'
 import { freshState, dispatch, runSolver, solveScript, watchResume, RIDE, WHEEL_POINTS, WHEEL_RINGS, WHEEL_NOTCH, spectatorViews, portraitViews, carriedItems } from './state.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
@@ -308,8 +308,17 @@ const MystGame = () => {
       }
     }
 
+    // #9314 — keyboard/pad aiming focus. ArrowDown cycles the focused spot
+    // through the view cone (nearest first); ArrowUp/Space/Enter activates the
+    // focus, falling back to the nearest spot when focus is unset or the pose
+    // has turned away from it. Travelling or turning clears the focus, and a
+    // real finger replaces it (setHover).
+    let focusId = null
+    const clearFocus = () => { focusId = null; setHoverSpot(null) }
+
     const doAction = (a) => {
       const prevNode = gs.node
+      const prevTurn = gs.turn
       const r = dispatch(gs, a)
       gs = r.state
       syncStars()
@@ -319,6 +328,7 @@ const MystGame = () => {
         sfx(e)
       }
       if (gs.node !== prevNode) { gotoNode(gs.node); gs.turn === 0 && (lookYaw = 0) }
+      if (gs.node !== prevNode || gs.turn !== prevTurn) clearFocus()
       aim()
       if (gs.ending && screenRef.current !== 'ending') setMode('ending')
       hudStamp = -1
@@ -380,16 +390,23 @@ const MystGame = () => {
       w.wait = a.t === 'move' ? 26 : (a.t === 'click' || a.t === 'closePanel' || a.t === 'closeBook' || a.t === 'toggle') ? 10 : 5
     }
 
-    const centerSpot = () => {
-      const view = NODES[gs.node].yaw + gs.turn * 90
-      let best = null, bd = 999
-      for (const s of NODES[gs.node].spots) {
-        if (s.gone && gs.flags[s.gone]) continue
-        let d = ((s.yaw - view + 540) % 360) - 180
-        d = Math.abs(d)
-        if (d < bd && d < 55) { bd = d; best = s }
-      }
-      return best
+    // #9314 — ArrowDown cycles the focus through the whole cone (the old
+    // nearest-only pick is what soft-locked keyboard aim); the cue names the
+    // focused spot like the touch press cue does. Activation takes the focus
+    // when it is still in the cone, else falls back to the nearest spot —
+    // the pre-fix behaviour, so a stray focus never blocks a shot.
+    const cycleFocus = () => {
+      const list = viewSpots(gs.node, gs.turn, gs.flags)
+      if (!list.length) return
+      const ix = list.findIndex((s) => s.id === focusId)
+      const next = list[(ix + 1) % list.length]
+      focusId = next.id
+      setHoverSpot({ id: next.id, label: next.label, via: 'key' })
+    }
+    const activateSpot = () => {
+      const list = viewSpots(gs.node, gs.turn, gs.flags)
+      const s = list.find((x) => x.id === focusId) || list[0]
+      if (s) doClick(s.id)
     }
 
     // ------------------------------------------------------------- input ----
@@ -410,15 +427,14 @@ const MystGame = () => {
       switch (e.code) {
         case 'ArrowLeft': e.preventDefault(); doAction({ t: 'turn', dir: 3 }); break
         case 'ArrowRight': e.preventDefault(); doAction({ t: 'turn', dir: 1 }); break
+        case 'ArrowDown': e.preventDefault(); cycleFocus(); break
         case 'ArrowUp': case 'KeyW': {
           e.preventDefault()
-          const s = centerSpot()
-          if (s) doClick(s.id)
+          activateSpot()
           break
         }
         case 'Space': case 'Enter': {
-          const s = centerSpot()
-          if (s) doClick(s.id)
+          activateSpot()
           break
         }
         case 'KeyX': doAction({ t: 'turn', dir: 3 }); break
@@ -436,8 +452,9 @@ const MystGame = () => {
       if (gs.link) return
       if (c === 'ArrowLeft') doAction({ t: 'turn', dir: 3 })
       else if (c === 'ArrowRight') doAction({ t: 'turn', dir: 1 })
-      else if (c === 'ArrowUp') { const s = centerSpot(); if (s) doClick(s.id) }
-      else if (c === 'Space') { const s = centerSpot(); if (s) doClick(s.id) }
+      else if (c === 'ArrowDown') cycleFocus()
+      else if (c === 'ArrowUp') activateSpot()
+      else if (c === 'Space') activateSpot()
       else if (c === 'KeyX') doAction({ t: 'turn', dir: 3 })
     }
 
@@ -461,6 +478,7 @@ const MystGame = () => {
     // it. The desktop cursor keeps the 1993 cursor's job: pointer over a hot
     // spot, click on press.
     const setHover = (h) => {
+      focusId = null // a real finger replaces the keyboard focus (#9314)
       const spot = h && NODES[h.node].spots.find((s) => s.id === h.id)
       const next = spot ? { id: spot.id, label: spot.label } : null
       hoverRef.current = next
@@ -737,12 +755,12 @@ const MystGame = () => {
         state: () => gs,
         action: (a) => { doAction(a); return gs.message },
         click: (id) => doClick(id),
-        solve: () => { gs = runSolver(freshState(gs.seed)); gs = { ...gs, link: null, linkT: 0 }; syncStars(); gotoNode(gs.node); aim(); hudStamp = -1; if (gs.ending) setMode('ending'); return gs.ending },
+        solve: () => { gs = runSolver(freshState(gs.seed)); gs = { ...gs, link: null, linkT: 0 }; syncStars(); clearFocus(); gotoNode(gs.node); aim(); hudStamp = -1; if (gs.ending) setMode('ending'); return gs.ending },
         script: () => solveScript(gs.codes),
         codes: () => ({ seed: gs.seed, ...gs.codes }),
         stars: () => { const out = []; root.traverse((o) => { if (o.userData && o.userData.trueStar != null) out[o.userData.trueStar] = +o.scale.x.toFixed(3) }); return out },
-        fresh: (seed) => { gs = freshState(seed); storeSeed(gs.seed); storeExpedition(gs); lastSaved = gs; syncStars(); gotoNode('dock'); aim(); sing = null; singRingRef.current = -1; setSingRing(-1); return gs.seed },
-        goto: (id) => { gs.node = id; gs.turn = 0; gs.link = null; gs.linkT = 0; lookYaw = 0; gotoNode(id); aim(); hudStamp = -1; return gs.node }, // #9028 — lookYaw=0: a real arrival resets the attract drift (doAction), so the hook's pose is the canonical one
+        fresh: (seed) => { gs = freshState(seed); storeSeed(gs.seed); storeExpedition(gs); lastSaved = gs; syncStars(); clearFocus(); gotoNode('dock'); aim(); sing = null; singRingRef.current = -1; setSingRing(-1); return gs.seed },
+        goto: (id) => { gs.node = id; gs.turn = 0; gs.link = null; gs.linkT = 0; lookYaw = 0; clearFocus(); gotoNode(id); aim(); hudStamp = -1; return gs.node }, // #9028 — lookYaw=0: a real arrival resets the attract drift (doAction), so the hook's pose is the canonical one
         // #8593 — the seam audit's A/B arm: hide every mesh whose plane width
         // matches (96 = chop sheet, 400 = terrain field, 2400 = horizon sea) so
         // a before/after pair attributes a band to its layer, the way #8500's
@@ -1258,11 +1276,13 @@ const MystGame = () => {
               it. Unset on desktop: the bar stays at the foot, as the original's. */}
           <div className="absolute left-0 right-0 bg-black/70 px-4 py-2 text-[13px] text-amber-50/90 min-h-[52px]" style={{ bottom: 'var(--vcpad-h, 0px)', paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}>
             {/* #7896 item 3: the touch press cue — the spot under the finger,
-                named, until the finger lifts. No desktop counterpart: the
-                cursor already does that job there. */}
+                named, until the finger lifts. #9314: the keyboard focus cue
+                rides the same band — ArrowDown cycles it, the suffix names
+                the activating key. No desktop mouse counterpart: the cursor
+                already does that job there. */}
             {hoverSpot && (
               <div data-mysthover={hoverSpot.id} className="text-[11px] text-amber-300/90 mb-0.5">
-                ▸ {hoverSpot.label} — lift to look
+                ▸ {hoverSpot.label} — {hoverSpot.via === 'key' ? '▲ to examine' : 'lift to look'}
               </div>
             )}
             {hud.message}

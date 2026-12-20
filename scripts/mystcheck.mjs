@@ -2,7 +2,7 @@
 // every gate really gates, all eight pages are collectible, both bad endings
 // trap you, and the white page brings Atrus home. Node-only, no browser.
 
-import { NODES, AGE_LIST } from '../src/games/Myst/nodes.js'
+import { NODES, AGE_LIST, viewSpots } from '../src/games/Myst/nodes.js'
 import { freshState, dispatch, solveScript, runSolver, watchResume, isWin, STONE_SIZES, SUN_MOON, RIDE, STAR_SHAPES, WHEEL_SPOKES, WHEEL_BITE, WHEEL_RINGS, WHEEL_NOTCH, WHEEL_POINTS, spectatorViews, portraitViews, carriedItems } from '../src/games/Myst/state.js'
 import { drawVision, drawPortrait, PORTRAIT_TEAR0 } from '../src/games/Myst/visions.js'
 import { LINK_TICKS, linkingBook, linkEnvelope, linkTint, linkStars, drawLink, linkAccel, linkSeam, LINK_PALETTE, TRAP_LINK } from '../src/games/Myst/link.js'
@@ -38,6 +38,39 @@ for (const [id, n] of Object.entries(NODES)) {
 // #7896 item 3 — the touch hover cue names the spot under the finger, so the
 // label is load-bearing: every spot of every node must carry a readable one.
 ok(Object.values(NODES).every((n) => n.spots.every((s) => typeof s.label === 'string' && s.label.length > 0)), 'every spot carries a label — the touch press cue (#7896) reads it')
+
+// #9314 — the keyboard aim soft-lock. centerSpot used to keep only the NEAREST
+// spot of the ±55° view cone, so a second spot sharing the cone could never be
+// activated by keyboard/pad: at mechWalk, ArrowUp hit mechCall (Δ13) over
+// boardCar (Δ17) at every pose — four traversal blockers and the whole
+// marker/solve path shadowed out of reach. viewSpots enumerates the whole cone
+// (ArrowDown cycles it); these laws pin the shape that broke, and the two
+// reachability properties the fix leans on.
+const angDist = (a, b) => { let d = (a - b) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; return Math.abs(d) }
+const mw0 = viewSpots('mechWalk', 0)
+ok(mw0[0] && mw0[0].id === 'mechCall' && mw0.some((s) => s.id === 'boardCar'), 'mechWalk turn-0: mechCall leads the cone, boardCar rides behind it — ArrowDown cycles to the boarding spot (the #9314 soft-lock, named)')
+const outside = []
+for (const [id, n] of Object.entries(NODES)) {
+  for (const s of n.spots) {
+    if (![0, 1, 2, 3].some((t) => angDist(s.yaw, n.yaw + t * 90) < 55)) outside.push(`${id}/${s.id}`)
+  }
+}
+ok(outside.length === 0, `every spot sits inside some pose's cone — turning + cycling reaches all ${Object.values(NODES).reduce((a, n) => a + n.spots.length, 0)} spots${outside.length ? ` (outside: ${outside.join(', ')})` : ''}`)
+let coneBad = 0
+for (const [id, n] of Object.entries(NODES)) {
+  for (let t = 0; t < 4; t++) {
+    const view = n.yaw + t * 90
+    const want = n.spots
+      .filter((s) => angDist(s.yaw, view) < 55)
+      .sort((a, b) => angDist(a.yaw, view) - angDist(b.yaw, view))
+      .map((s) => s.id)
+      .join(',')
+    if (viewSpots(id, t).map((s) => s.id).join(',') !== want) coneBad++
+  }
+}
+ok(coneBad === 0, `every pose's cone is complete and nearest-first — all ${Object.keys(NODES).length * 4} poses list their whole cone, never just the nearest`)
+const prT = [0, 1, 2, 3].find((t) => viewSpots('selenitic', t).some((s) => s.id === 'pageSeleniticRed'))
+ok(prT != null && !viewSpots('selenitic', prT, { pageRed_selenitic: 1 }).some((s) => s.id === 'pageSeleniticRed'), 'a taken page leaves the cone once its flag is set')
 // every node reachable from dock via pure moves/clicks (BFS)
 const seen = new Set(['dock'])
 const q = ['dock']
