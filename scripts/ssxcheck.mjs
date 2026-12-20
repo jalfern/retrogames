@@ -921,6 +921,35 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok('#889 the field actually risks the crevasses (seeded gap falls)', g1.events.filter((e) => e.type === 'crash' && e.what === 'gap' && e.who !== 0).length >= 2)
 }
 
+// ---- 4b. #9260 the house pays for SHOW ----------------------------------------
+{ // a pure-air landing banks nothing in Showoff; a real trick pays as ever
+    const g = makeGame('showoff'); run(g, 181); clear(g)
+    const p = g.riders[0]
+    p.air = true; p.y = terrainY(g.course, p.s, p.x) + 6; p.vy = 2
+    let t = 0; while (p.air && t < 300) { step(g, {}); t++ }
+    ok('#9260 a pure-air landing banks nothing in Showoff',
+        p.score === 0 && p.tricksLanded === 0 && p.chain === 0 && p.meter === 0 && !hasEv(g, 'land'))
+    const g2 = makeGame('showoff'); run(g2, 181); clear(g2)
+    const q = g2.riders[0]
+    q.air = true; q.y = terrainY(g2.course, q.s, q.x) + 6; q.vy = 2; q.spin = 540; q.grab = 1
+    t = 0; while (q.air && t < 300) { step(g2, {}); t++ }
+    ok('#9260 a real trick still pays in Showoff',
+        hasEv(g2, 'land', (e) => /540/.test(e.name || '')) && q.score > 0 && q.tricksLanded === 1 && q.chain === 1)
+    // the gate is the mode's, not the economy's — air keeps its full pay elsewhere
+    const g3 = makeGame('race'); run(g3, 181); clear(g3)
+    const r3 = g3.riders[0]
+    r3.air = true; r3.y = terrainY(g3.course, r3.s, r3.x) + 6; r3.vy = 2
+    t = 0; while (r3.air && t < 300) { step(g3, {}); t++ }
+    ok("#9260 air keeps its pay in race — the gate is the mode's, not the economy's",
+        r3.score > 0 && r3.tricksLanded === 1)
+    // the headline law: a rider who never touches a key cannot farm the house
+    const idle = makeGame('showoff')
+    t = 0
+    while (!idle.end && t < 400000) { step(idle, {}); t++ }
+    const ip = idle.riders[0]
+    ok('#9260 an idle rider cannot farm the house', idle.end === 'time' && ip.score === 0 && ip.tricksLanded === 0)
+}
+
 // ---- 5. slack rule -----------------------------------------------------------
 { // one fewer of every supply the winning script consumes
     const gain = CFG.boostGain, cap = CFG.comboCap

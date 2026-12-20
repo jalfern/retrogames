@@ -38,11 +38,12 @@
     "note": "scout (SCOUT GRIND CITY, #7294): attract + a full desktop run + a phone run against THPS (PS1999) and docs/ART.md; 3 player-visible gaps written — the park's edge was unframed (the ±48 clamp invisible, dead margin to the ring road; top gap built + shipped same session, #7407: curb ring + sidewalk + paint line, grindcheck byte-identical), the phone HUD truncates and the watermark sits behind the buttons, the skater reads blocky at chase distance. Slot d scouted earlier the same day and shipped the cold-attract black (#7402); their phone-HUD collisions (coach pill under PUMP, PAD·STICK into SPECIAL) stand with mine in the README."
   },
   "SSX": {
-    "last": "2026-12-20T03:49:44Z",
-    "found": 1,
-    "note": "scout (SCOUT SSX round 3, #9211, #7294 rotation, slot c): played as a player — attract (live scene, mode chips, WATCH), select (8 seats, locked EARN lines, career row, COUCH 2P), a ~95-world-second manual run on real keys (28 tricks, two OVER, four crashes), the prover WATCH run, and 390x844 phone legs (portrait run, pad expanded via its own chip: stick+TILT, FLIP/INV, BST/JUMP; landscape mid-run); zero pageerrors on every clean leg. 1 player-visible bullet, built + shipped the same session: the demo heat riding behind select painted near-plane rider hoods across the locked roster cards — fix = per-frame clip hiding rigs within NEAR_RIDE_M (7 m) of the camera on select only, render-only (sim and stateHash hear zero bytes), probe gains a nearRiders proof hook, attract keeps riders by design; the #7548 look page joins the same PR. Ruled out by measurement: select 12 fps was shared-box CPU contention (settled re-measures show no screen apart) and the phone leg six console errors were the scout mis-tap path (clean + refuse paths log zero).",
+    "last": "2026-12-20T07:55:00Z",
+    "found": 2,
+    "note": "scout (SCOUT SSX round 4, #9260, #7294 rotation, slot a): played as a player — attract, ceremony legs, roster select (Space-confirm walk), a manual desktop run, Showoff + Freeride rides, 390x844 phone cards in both orientations, plus two instrumented probes (race-start frames, 90 s zero-input Showoff); zero pageerrors every leg. 2 player-visible bullets, top built + shipped the same session: Showoff was clearable with zero input — an untouched rider auto-banked 18,626 vs the 8,000 house (10 pure-air landings, measured twice; evalTrick pays air/pipe-air with no trick behind, and the default showoff course is the pipes-only BIG AIR BASIN); fix = the house pays for SHOW — pure-air landings bank nothing in Showoff, gate before the chain climbs, real tricks pay as before, air keeps full pay in race/freeride/warmup (#3901 economy untouched); proof ssxcheck 579/579 with four new gates, autopilot margins x6.43/x5.82/x4.95 measured, passive banks 0 on both venues. OPEN: the gun drop-in — 1-in-3 zero-input BAIL at the gun + a left-wall pin (x=-0.50, v=29.3, ~1.6 s post drop-in) probed twice, mechanism unresolved, evidence-only. Also seen not filed: a run-screen near-plane rig clip (select-only #9211 clip does not cover play; nearRiders probe decides).",
     "issues": [
-      "#9211"
+      "#9211",
+      "#9260"
     ]
   },
   "Myst": {

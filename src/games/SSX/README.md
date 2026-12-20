@@ -780,6 +780,47 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Scout (forge slot a, 2026-12-19, #9260) — played: attract, the ceremony
+legs, roster select (the Space-confirm walk), a manual desktop run, Showoff
+and Freeride rides, the 390x844 phone cards in both orientations, plus two
+instrumented probes (race-start frames around GO, and a 90-second zero-input
+Showoff measured to the tick); zero pageerrors on every leg. Two
+player-visible bullets — the top one built and shipped the same session.
+Also seen, not filed: one late-run frame showed a rig half-clipped at the
+bottom edge (`shots` d-landscape-04-run-late) — a CPU at camera range or the
+player's own tumble with the chase cam lagging; the #9211 clip is
+select-only, and the `nearRiders` play probe settles which in one run.
+
+- **CLOSED (#9260, forge slot a 2026-12-19): Showoff could be cleared with
+  zero input.** An untouched rider auto-banked 18,626 pts against the 8,000
+  house across a full 90 s — 10 tricks, every one a pure-air landing paid by
+  airtime alone (measured twice: a scout-leg coast and a dedicated measure
+  run). `evalTrick` pays the air line and the pipe-air bonus with no trick
+  behind them, and the default showoff course is the pipes-only BIG AIR
+  BASIN, so the mountain fed the house for free and the mode's challenge was
+  decorative (rule 13 knew the farm shape and capped only the manual). Fix =
+  the house pays for SHOW: in Showoff a pure-air landing — no spin, flip,
+  grab, invert or revert behind it — banks nothing, and the gate sits before
+  the chain climbs so an idle rider never builds the x4 chain either. Real
+  tricks pay exactly as before in every mode; air keeps its full pay in
+  race/freeride/warmup, where it is the economy — the #3901 boost law is
+  untouched, the meter still eats paid tricks, so OVER is still earned.
+  Proof: ssxcheck 579/579 with four new gates (pure-air banks nothing; a
+  real trick still pays; air keeps its pay in race; an idle rider cannot
+  farm the house), and the margins measured, not assumed — the autopilot
+  clears the house at x6.43 (51,447 pts), the pipe venue at x5.82, the slack
+  economy at x4.95; the passive line banks 0 on both venues; freeride's
+  passive 9,789 is unchanged.
+- **OPEN: the gun drop-in misbehaves before the first turn.** In one of
+  three zero-input measure runs the rider BAIL!ed at the gun (shot:
+  measure-race-m0); a dedicated gun probe ran clean — and instead exposed a
+  second anomaly: after the drop-in launch the rider pinned at x = -0.50
+  (the left wall edge) at v = 29.3 for ~1.6 s (ticks ~154–249) before
+  snapping back to centre. Probed twice (rule 8): the auto-launch path needs
+  v > 12, so nothing launches at the gun itself; the mechanism is unresolved
+  and these stay evidence-only. Next scout: instrument the pin window — log
+  s/x/v/steer per tick through ticks ~150–260 before theorising again.
+
 ### Scout (forge slot c, 2026-12-19, #9211) — played: attract (live scene, the
 mode chips, the WATCH button), select (eight seats, the locked EARN lines, the
 career row, COUCH 2P), a full ~95-world-second manual run on real keys (28
