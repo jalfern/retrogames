@@ -399,6 +399,34 @@ eight named mutants (`kbSweepR`, `kbSweepL`, `kbSweepSticky`, `kbSweepSquat`,
 `kbSweepSide`, `kbSweepWhoosh`, `kbSweepStub`, `kbSweepDim` — all 33 mutants
 in the file die).
 
+## The backglass — high score & the REPLAY (#9442)
+
+The scout round played the cabinet as a player and found the score
+evaporating: the run ended, the card said FINAL, and nothing remembered. The
+real cabinet kept a HIGH SCORE on the backglass and fed a free REPLAY game at
+a score milestone. Both are here now, in this table's units:
+
+- **REPLAY (`TABLE.rules.replayScore`)** — crossing the threshold once per run
+  pays one free ball (CABINET ONE 12000 · EMBER RIDER 15000 — the hotter table
+  asks more, like every ember price), calls `REPLAY!` on the strip as a hot
+  shout and fires a three-note fanfare. Once per run (`gs.replay`); a table
+  without the rule never fires it, and smith layouts ride the house rules by
+  reference (`compileTable` shares `TABLE.rules`), so the bench inherits the
+  award with the chassis. The award is in `stateHash` — a replayed run replays
+  differently.
+- **The backglass (`HI_STORE`, `retrogames.pinball.hiscores`)** — per-cabinet
+  best score of this browser, committed once at game over (the same
+  private-mode-silent law as the kit store). The results card answers
+  `NEW HIGH SCORE!` when the run beat it, else the old `HIGH <score>` waits
+  under FINAL; the attract row wears `HIGH <score>` in gold under the selected
+  card's kit badge, so the row always answers "what's the best here?".
+
+Proof: `pinballcheck` §#9442 — nine pins (threshold literals on both tables,
+below-threshold silence, the crossing pay + call + event, once-per-run, hash
+coverage, the ember mirror, the smith rules identity, the shell store/commit/
+results line, the hot-strip regex), proved red by moving the cabinet-one
+threshold by hand and back.
+
 ## Verify
 
 ```bash
@@ -551,3 +579,18 @@ npm run dev -- --port 5173 --strictPort      # then /retrogames/pinball
   The JET LANE combo banner landed with #3468: the
   flank SET announces itself `JET LANE! +<set>` (hot, pulsing, crawl-in — the
   same class as the right-ramp RAMP SET), mirroring the launch-lane SET.
+- **CLOSED by #9442:** no high score and no score-milestone free play — the
+  run's score evaporated at game over and the row never answered "what's the
+  best here?". The cabinet now keeps a per-browser HIGH SCORE per cabinet
+  (results card + a gold line under the selected attract card) and pays the
+  score-milestone REPLAY as one free ball with a hot shout and a fanfare. See
+  "The backglass" above.
+- **OPEN:** the results card sits ON the DMD glass — at game over the strip's
+  last announce (the ball's BONUS total, or GAME OVER) paints behind the card's
+  title and lines (measured at 1280×720: "BONUS +200" under "GAME OVER", both
+  on the strip's row). The card should reserve the strip, or the strip should
+  park while the card is open.
+- **OPEN:** TILT still pays the ball's bonus — a tilted ball drains and the
+  drop-target ladder pays as if nothing happened; the real cabinet forfeits the
+  collected bonus on tilt (the flippers-dying penalty is here, the forfeit is
+  not).

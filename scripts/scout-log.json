@@ -125,5 +125,10 @@
     "last": "2026-12-20T23:20:00Z",
     "found": 3,
     "note": "scout (SCOUT SIMCITY-MIN round, #9472, slot e): played as a player - desktop leg on real keys (hand-built city on the keyboard path: road corridor, plant on the wire, RES/IND/FIRE/floodplain RES, then years 8-18 live: smolder watch, scripted fire doused by the station, quake foreshock + collapses, tax steering, watch-decline on a self-built city, pause overlay, flood drown + drain), the planner win leg replayed in-browser (charter y16 pop 432), and phone legs 390x844 + 844x390 on trusted touch (tap-to-start, tap-to-place, pad). Zero page errors. Gaps: (1) the attract named no map and the pointer door opened only RIVERBEND - SMOKESTACK/EMBERFALL keyboard-only, unreachable on touch (shipped this PR: map chips fire the same Digit keydown); (2) tool prices invisible - TOOLTIPS dead code, legend names without costs; (3) win card never reads back simcitymin.best though it is written. Screenshots + report in the lane scratch."
+  },
+  "Pinball": {
+    "last": "2026-12-20T20:53:53Z",
+    "found": 3,
+    "note": "scout (SCOUT PINBALL round 1, #9442, slot e): played as a player — attract row, a full desktop run on real keys (spinner/orbit/ramp-set/magnet/kickback/bonus ladder all fired), the three-strike TILT, EMBER RIDER's mirror leg, and both phone legs (tap-start, PULL hold, NUDGE, dpad); top gap built same session — per-cabinet backglass high score + the score-milestone REPLAY free ball; two bullets left open (results card sits on the DMD glass; TILT still pays the ball's bonus)."
   }
 }
