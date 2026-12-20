@@ -345,9 +345,16 @@ export function stepSim(sim, inp) {
     if (inp.bPressed) { sim.pendingB = 1; sim.bHoldT = 1 }
     else if (inp.bHeld && sim.bHoldT > 0) {
         sim.bHoldT++
-        sim.pendingB = 0
+        // #7294 scout round 3: the hold used to clear pendingB on every frame,
+        // so the bomb only ever left on a sub-16 ms tap — a human tap (4–7
+        // frames at 60 fps) fell into this branch, lost the bomb and never
+        // reached bHoldT 12: the B button was dead at human speed. The hold now
+        // only spends its pending bomb when it turns into the Gale charm; any
+        // other release pays the bomb below ("never both" still holds: galing
+        // clears pendingB at the conversion tick).
         if (sim.bHoldT === 12 && sim.items.gale && sim.galeCool === 0) {
             sim.galing = true
+            sim.pendingB = 0
             emit(sim, 'galecharge', h.x, h.y)
         }
     } else if (sim.pendingB > 0) {
@@ -356,6 +363,12 @@ export function stepSim(sim, inp) {
             sim.bombCool = 30
             sim.bombs.push({ x: h.x, y: h.y + 4, fuse: 70 })
             emit(sim, 'placebomb', h.x, h.y)
+        } else if (sim.items.bombs === 0) {
+            // An empty satchel used to answer a B tap with silence — a dead
+            // button in the first minute on every platform (the pad shows B).
+            // Symmetric with the bow's 'THE BOW NEEDS ARROWS': the press gets
+            // an answer before the player concludes the button broke.
+            say(sim, 'NO BOMBS IN THE SATCHEL', 90)
         }
         sim.pendingB = 0; sim.bHoldT = 0
     }

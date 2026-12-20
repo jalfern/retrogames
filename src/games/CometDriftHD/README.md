@@ -271,6 +271,31 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#9144, scout slot e 2026-12-19, #7294 rotation):** the player's
+  first mistake ended in a black slab — drive straight
+  into Gulch's first sweeper and the kart pins on the sim's wall clamp
+  (lat 220) while #8542's skirt cap parks the chase eye at ~227px, INSIDE
+  the thin line-side band (solid sponsor barriers and tire walls at 250-
+  252px lateral). The #8285 cull law never culls that family ("hiding them
+  at the skim would pop mid-race"), so at 1u distance the barrier's board
+  fills the frame: a near-black slab with neither kart nor road (scout
+  repro: 5.0 s straight-on run on real keys; rayAt's first hit d0-1, a
+  vertex-tinted board mesh). Culling alone still lost the frame — the eye
+  rides outside the wall 0.5u over its top, reading ground-at-feet and a
+  wall ridge. Fix, two laws: (1) the band — past the sim's 216px wall
+  clamp every footprint containing the eye culls, and on the line `band`
+  stays false so the no-pop law is byte-identical; (2) the pin-escape
+  crane — when kart AND camera are past the clamp the eye rides 1.4u over
+  the wall tops between camera and kart, so the frame keeps the road
+  curving away, the rival pack ahead and the kart's nose (verified at the
+  repro). The scout's organic-run wedge at the shadow-side sweeper shares
+  the band-occlusion mechanism. Gates: camCullHit band pins (the barrier
+  culls in band, stands on the skim), source pins for the band condition
+  and the crane, and the repro pose itself. Ruled out same session: the
+  phone legs' passive-listener `preventDefault` warnings are cosmetic —
+  every touchable surface carries `touch-action: none` and a real CDP
+  drag pans the page 0px.
+
 - **CLOSED (#8285, scout slot e 2026-12-17, #7294 rotation; shipped
   b5201ee / PR #8291):** the chase
   camera has no law of its own — the placement law (`place()`) clears every
@@ -726,6 +751,62 @@ brain gate). See the GP README for the full seat design and mutant history.
   the gate never races the window. Proven live on both panels the same
   session before the check was wired.
 
+- **CLOSED (#8967, scout slot c 2026-12-19, #7294 rotation; shipped this
+  PR):** off-road karts sank into the sand. The seat extrapolated the road's
+  camber linearly with the lateral offset (`roadRollYAt`) and kept the road's
+  bank roll (`-roadRollAt`) at ANY lateral, while the DRAWN run-off
+  (`gutterGeo`, #530) eases from the bowl's roll at the kerb edge to flat at
+  the cliff foot — so a kart in the sand sank up to its cage on the low side
+  of a banked sweep (body swallowed, cage and helmet above the surface) and
+  lay at the corner's bank angle on flat sand on the high side; sunken rival
+  cages read as black debris on the run-off (caught on the desktop manual
+  run and both phone legs). Fix: the seat law — `seatRollYAt`/`seatBankAt`
+  (scene.js) ease the past-kerb seat and roll onto the surface the gutter
+  actually paints, and `syncMeshes` rides them; the on-road seat is untouched
+  (the camber identity). Gates: the Node law grades both against gutterGeo's
+  own two edges, re-derived in the check so it never reads the law's code, on
+  every course (worst 0.0000u), with a non-vacuity gate (the old linear seat
+  diverged past 0.15u on 614 band samples) and source pins; `--mutate-seat`
+  folds the law back to the linear extrapolation and MUST go red. One scout
+  lesson the law cost: the check's own course sweep left Node's TRACK on the
+  last course, and the browser drift gates seed the page's kart from
+  `TRACK.pts[40]` of the course THIS process last selected — a sweep that
+  does not put the course back reddens six drift gates with zero drift.
+
+- **CLOSED (#9057, slot e 2026-12-19) — the black beam-and-leg slab on the
+  run-off ridge near the front-straight exit (scout slot c 2026-12-19, #7294
+  rotation):** the bullet was: at the first sweeper after Sandbank's front
+  straight a pure-black horizontal beam with legs stands on the sand ridge —
+  in frame on the desktop manual run (5.0 s), the phone portrait leg (6.0 s)
+  and the phone landscape leg (6.0 s); not a kart (it persists in the
+  post-seat-law frame after #8967); the scenery plan's nearest props at the
+  repro point are none of them a black slab. **#8986 probe update:**
+  `__cometHDTest.rayAt(nx, ny)` (screen-NDC ray → hit chain + material hex +
+  world position + distance) and `darkVis()` (every dark mesh, sRGB-space
+  filter, opacity-aware, projected + centre-raycast so the answer says what
+  the PLAYER sees) shipped for this; a full-scene sweep found no standalone
+  beam shape and named the top candidate — the start/finish gantry
+  (buildGantry: twin steel towers + a 0x565c66 board), the scene's only
+  beam-and-legs structure. **The fix (#9057):** the repro confirms it. Pixel-
+  first black-cluster hunt at the start frame (near-black mask → connected
+  components → rayAt) plus the slab census name the gantry deck (0x9aa0a8)
+  and board (0x565c66); pixel-read luma at the repro point 25–51 — phone
+  portrait deck luma 25, the scout's exact frame. Cause: the gantry was the
+  scene's only IBL-less metal (metalness 0.35/0.3 where the scenery law is
+  ≤ 0.05 — arch strata, windmill wood and dunes all obey it), so its
+  metallic component had no env map to reflect and read near-black at every
+  hour, worst on the shadow-side face. Fix: metalness → 0.05, board lifted
+  to a lit sign-grey 0x767e8a, faint emissive rim on steel + board so the
+  shadow-side face reads as steel at any hour. Proof: pixel-read deck
+  25→115 (portrait) / 51→124 (desktop), board 41→127, with before/after
+  screenshots; the new GANTRY LAW block in `cometdrifthdscenerycheck`
+  (metal ≤ 0.05, non-black emissive rim ≥ 0.2 — THREE defaults intensity to
+  1 over black, so colour matters — board luma ≥ 100) is red on the old code
+  (3 FAILs) and green on the new (138/0). Also shipped: `slabVis()`, a
+  shape-only permanent probe (world bbox ≥ 2u long, ≤ 1.5u tall, projected +
+  centre-raycast, NO luma filter — darkVis's sRGB≤120 filter misses 0x565c66,
+  whose channels sum to 280).
+
 ## Attract course selector (#794)
 
 The 2D twin's #534 lesson, ported: the title's ‹ › are real thumb-sized
@@ -739,6 +820,23 @@ d-pad via Arrow keys; a press lights the box. Cycle sound 540±120 Hz.
 Harness: 8 Node + 10 browser gates in `cometdrifthdcheck` (real mouse
 clicks, stick flick steps exactly one, wrap over all 4 circuits, centre
 still launches); `--mutate-select` (offset collapse) dies.
+
+## Attract polish (#8986)
+
+- **CLOSED (#8986 item 2):** the attract repeated the course name twice — the
+  yellow title line carried `H D · SANDBANK SPEED BOWL` and the selector band
+  directly under it repeated `SANDBANK SPEED BOWL`. One message per line, as
+  the issue asked: the yellow line is now the `H D` badge under the COMET
+  DRIFT title (the identity), and the selector row is the only place the
+  course name reads (the picker's label). The #4026 chevron-flank law follows
+  the drawn row — the boxes flank the sel-row name measured at the sel font,
+  not the retired letter-spaced line.
+- **CLOSED (#8986 item 3):** the green `Y — WATCH THE PROVEN ROUTE` hint rode
+  the sky strip exactly where the start gantry's dark beams cross the attract
+  frame — the thinnest text on the screen over the busiest geometry behind it.
+  The cup badge's pill pattern now gives it a floor: an rgba(8,10,22,0.72)
+  rounded strip filling the #1654 reserved strip, so the hint keeps its seat
+  and reads over any scenery.
 
 ## Sand remembers the pack (#995)
 

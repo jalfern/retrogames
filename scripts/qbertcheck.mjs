@@ -18,7 +18,7 @@ import {
 import { plan } from '../src/games/QBert/planner.js'
 import { sfxFor, VOICED, SILENT } from '../src/games/QBert/sound.js'
 import { MUSIC } from '../src/utils/AudioController.js'
-import { COILS, coilX, coilY, discHalfW, DISC_FRAMES, ballScale, BALL_FRAMES, BALL_R, bertFrame, BERT_GEO, BERT_LAND_TICKS, CUBE_SIDE, sideMargin, tunnelArch, TUNNEL_RAMP, BONUS_PLINTH, bonusGroundY } from '../src/games/QBert/art.js'
+import { COILS, coilX, coilY, discHalfW, discRy, DISC_FRAMES, DISC_RY, ballScale, BALL_FRAMES, BALL_R, bertFrame, BERT_GEO, BERT_LAND_TICKS, CUBE_SIDE, sideMargin, tunnelArch, TUNNEL_RAMP, BONUS_PLINTH, bonusGroundY, baseSeatY } from '../src/games/QBert/art.js'
 import { PAINTERS, VAULT_FLOOR_Y } from '../src/games/QBert/reimagined.js'
 import { Report } from './lib/harness.mjs'
 import { MESSAGES, PRESS } from '../src/games/QBert/attract.js'
@@ -455,6 +455,13 @@ r.check('the apex has exactly the two down-diagonal neighbours', JSON.stringify(
         mn <= 3, `min=${Math.round(mn * 10) / 10}`)
     r.check('the rotating disc stays inside its 28px sprite (2 x half-width <= 28, no clipping)',
         mx * 2 <= 28, `max=${Math.round(mx * 10) / 10}`)
+    // #9063 gap 2: the spin silhouette must never collapse to a vertical bar —
+    // the rim's height squeezes with the width, so every frame is wider than
+    // tall (edge-on: a 6x6 rimmed pill, not a 4x10 pillar). discRy is the pin.
+    r.check('the disc never reads as a vertical bar: its height never exceeds its width (discRy <= discHalfW per frame)',
+        ws.every((w, i) => discRy(i) <= w + 1e-9), JSON.stringify(ws.map((_, i) => Math.round(discRy(i) * 10) / 10)))
+    r.check('the disc keeps its full height at broadside (discRy(0) = DISC_RY + 1)',
+        discRy(0) === DISC_RY + 1, `discRy(0)=${discRy(0)}`)
 }
 
 // ------------------------------------------------------ the bouncing ball ----
@@ -931,6 +938,21 @@ for (const seed of [1, 7, 42, 101, 777, 0xbeef, 2026, 1982]) {
             `sill=${sill} plinth=${BONUS_PLINTH} H=${H}`)
         r.check('the vault pedestal spans the slab sill to the vault floor',
             VAULT_FLOOR_Y > sill && VAULT_FLOOR_Y < H, `sill=${sill} floor=${VAULT_FLOOR_Y}`)
+    }
+
+    // the pyramid's base (#9075 gap 3): both painters must hook it, and the
+    // classic seat zigzag must meet the bottom row exactly — valleys at the
+    // cube bottoms, side vertices at the row's outer edges, sky either side.
+    // A base that floats off the row, or a painter that drops the hook,
+    // goes red here.
+    {
+        r.check('both painters hook the pyramid base',
+            typeof PAINTERS.classic.pyramidBase === 'function' && typeof PAINTERS.reimagined.pyramidBase === 'function')
+        r.check('the seat zigzag meets the bottom row and stops at its edges',
+            baseSeatY(98) === 185 && baseSeatY(128) === 185 && baseSeatY(158) === 185 &&
+            baseSeatY(83) === 177 && baseSeatY(113) === 177 && baseSeatY(173) === 177 &&
+            baseSeatY(82) === -1 && baseSeatY(174) === -1,
+            `seat@83,98,113,173=${[83, 98, 113, 173].map(baseSeatY).join(',')}`)
     }
 
     // the cadence: rounds 1 and 2 clear into a fresh pyramid; round 3 opens the field

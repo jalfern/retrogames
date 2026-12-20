@@ -21,6 +21,7 @@ import { audioController } from '../../utils/AudioController'
 import { createRobotSim, createAutopilot, createEpisode, saveEpisode, episodeStats, manifestSummary, MANIFEST_REV, WIN_TICKS } from '../../utils/robot'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, NO_GUIDE } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
+import AttractMessage from '../../components/AttractMessage'
 
 const FIXED_DT = 1000 / 60
 const TOUCH = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches
@@ -252,6 +253,14 @@ const GOAL_ROWS = [
     ['doorClosed', 'CAB SHUT', 50],
 ]
 const GOAL_TOTAL = GOAL_ROWS.reduce((s, r) => s + r[2], 0)
+// #8817 gap #4 (ART.md rule 6): the attract used to stack tagline + press
+// prompt + Y hint at once. The title keeps its press-prompt line (the
+// AttractMessage contract, #365); these are the rotating facts — one on
+// screen at a time. The Y hint leads: #1663 taught Y before the first press.
+const ROBOT_ATTRACT = [
+    'PRESS Y TO WATCH THE PROVEN RUN · AT A FRESH BENCH',
+    'A PLAICRAFT MANIPULATION SANDBOX',
+]
 function GoalChips({ goals, flashKey = null }) {
     return (
         <div className="mt-0.5 flex max-w-[530px] flex-wrap gap-1 font-mono text-[9px] leading-[13px]">
@@ -346,7 +355,9 @@ export default function RobotLab() {
         scene.environmentIntensity = 0.4
         // #6641: fog pushed out so the backdrop wall (~3 m) reads hazy-but-present
         // while the bench (1.3–2 m) stays crisp; the far floor still fades.
-        scene.fog = new THREE.Fog(0x10151f, 2.6, 6.0)
+        // #8817 gap #3: one step lighter — the wall faces away from the key,
+        // so off-strip it fell to near-black and the arm lost its backdrop.
+        scene.fog = new THREE.Fog(0x161d2b, 2.6, 6.0)
         const cam = new THREE.PerspectiveCamera(46, W() / H(), 0.05, 12)
         const CAM_BASE = [0.12, 1.52, 1.18]
         cam.position.set(...CAM_BASE)
@@ -356,9 +367,22 @@ export default function RobotLab() {
         key.castShadow = !LITE
         scene.add(key)
         scene.add(new THREE.HemisphereLight(0x9db4d8, 0x1c2333, 1.1))
-        const rim = new THREE.PointLight(0x35e0c8, 6, 3)
-        rim.position.set(-0.9, 1.6, -0.6)
+        // #8817 gap #3: the rim sat 0.9 m off the set at distance 3, so its
+        // teal never landed. It now hugs the arm's left flank at bench height
+        // and actually grazes the links and the cabinet's right face.
+        const rim = new THREE.PointLight(0x35e0c8, 11, 4.5)
+        rim.position.set(-0.72, 1.32, -0.72)
         scene.add(rim)
+        // #8817 gap #3: the work pool. A cool task spot over the bench's work
+        // zone gives the frame a value hierarchy — machinery brightest, bench
+        // mid, backdrop dark — where the warm key alone left the wood the most
+        // detailed thing on screen. Cone falloff only, no shadow map: the key
+        // light already carries shadows, and CI stays cheap.
+        const pool = new THREE.SpotLight(0xd9ecff, 11, 6, 0.62, 0.55, 1.6)
+        pool.position.set(0.28, 2.05, 0.52)
+        pool.target.position.set(0, 0.88, -0.14)
+        scene.add(pool)
+        scene.add(pool.target)
 
         const wcam = new THREE.PerspectiveCamera(58, 4 / 3, 0.02, 4)
 
@@ -422,7 +446,9 @@ export default function RobotLab() {
         const strip = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.045, 0.02), new THREE.MeshStandardMaterial({ color: 0x0a0f18, emissive: 0x2fd8c0, emissiveIntensity: 1.5, roughness: 0.4 }))
         strip.position.set(0, 1.32, -1.775)
         scene.add(strip)
-        const stripGlow = new THREE.PointLight(0x2fd8c0, 1.1, 2.6) // the strip casts on the bench back edge
+        // #8817 gap #3: the strip is the wall's only diegetic source — a wider,
+        // stronger wash so the backdrop reads as a room, not a black void.
+        const stripGlow = new THREE.PointLight(0x2fd8c0, 2.0, 3.6) // the strip casts on the bench back edge
         stripGlow.position.set(0, 1.3, -1.55)
         scene.add(stripGlow)
         const benchTop = box(1.8, 0.05, 1.1, mat.wood, 0, 0.875, -0.15)
@@ -580,6 +606,40 @@ export default function RobotLab() {
             }
             pGeo.attributes.position.needsUpdate = true
             pGeo.attributes.color.needsUpdate = true
+        }
+
+        // #8817 gap #3: ambient motes — the MODERN bar asks for particles on
+        // the set itself, not only on impacts. A second tiny Points cloud of
+        // slow-drifting dust hanging in the work pool's air; wraps at the top
+        // of its volume, never touches the sim.
+        const M_MAX = 40
+        const mPos = new Float32Array(M_MAX * 3)
+        const mGeo = new THREE.BufferGeometry()
+        mGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3))
+        const motes = new THREE.Points(mGeo, new THREE.PointsMaterial({
+            size: 0.011, color: 0x9fc4d8, transparent: true, opacity: 0.4,
+            depthWrite: false, blending: THREE.AdditiveBlending,
+        }))
+        motes.frustumCulled = false
+        scene.add(motes)
+        const moteSeed = []
+        for (let i = 0; i < M_MAX; i++) {
+            moteSeed.push({
+                x: -0.9 + Math.random() * 1.8, y: 0.95 + Math.random() * 0.85,
+                z: -0.9 + Math.random() * 1.3, vy: 0.00002 + Math.random() * 0.00002,
+                ph: Math.random() * Math.PI * 2,
+            })
+        }
+        const stepMotes = (t) => {
+            for (let i = 0; i < M_MAX; i++) {
+                const m = moteSeed[i]
+                m.y += m.vy * FIXED_DT
+                if (m.y > 1.85) m.y = 0.95
+                mPos[i * 3] = m.x + Math.sin(t * 0.0004 + m.ph) * 0.03
+                mPos[i * 3 + 1] = m.y
+                mPos[i * 3 + 2] = m.z + Math.cos(t * 0.0003 + m.ph) * 0.02
+            }
+            mGeo.attributes.position.needsUpdate = true
         }
 
         const sync = () => {
@@ -913,6 +973,7 @@ export default function RobotLab() {
             }
             sync()
             stepParts()
+            stepMotes(now)
             if (drawerHit.t > 0) drawerHit.t = Math.max(0, drawerHit.t - dt / 1000)
             if (impactLight.intensity > 0.02) impactLight.intensity *= 0.78
             else impactLight.intensity = 0
@@ -932,9 +993,26 @@ export default function RobotLab() {
                 // PIP shows the hand and the workspace ahead. At +0.03 m ahead it sat
                 // centimetres from bench steel at bench range and the feed blew out
                 // to a blank white rectangle (~25% of the frame). Draw-only.
-                wcam.position.set(hp.x - wd.x * 0.09 + wu.x * 0.07, hp.y - wd.y * 0.09 + wu.y * 0.07, hp.z - wd.z * 0.09 + wu.z * 0.07)
+                // #8817 gap #5: axis-following seats still framed the feed at
+                // 0.1-0.3 m off whatever vertical surface the hand faced — brushed
+                // steel blew out under the work-pool spot, the hand's own shaft cut
+                // the frame mid-way: an abstract white rectangle, not a workspace.
+                // A wrist cam earns its keep by showing the work, so aim it at the
+                // live IK target (the point the gripper is actually reaching for)
+                // from a seat clear of the shaft: fingers at the bottom edge,
+                // cavity/bench/crate sharing the frame with the steel. Draw-only.
+                const wtp = sim.arm.target
+                // Seat overhead the hand and nudged back along the hand-to-target
+                // horizontal: the view cone then looks straight down the work axis,
+                // fingers at the bottom edge, and the arm's own links (which run up
+                // and back from the wrist) stay out of it. Up stays hand-tied so the
+                // feed rolls with the wrist like a real tool cam. Draw-only.
+                const wdx = hp.x - wtp.x
+                const wdz = hp.z - wtp.z
+                const wdl = Math.hypot(wdx, wdz) || 1
+                wcam.position.set(hp.x + (wdx / wdl) * 0.1, hp.y + 0.26, hp.z + (wdz / wdl) * 0.1)
                 wcam.up.copy(wu)
-                wcam.lookAt(hp.x + wd.x * 0.42 + wu.x * 0.02, hp.y + wd.y * 0.42 + wu.y * 0.02, hp.z + wd.z * 0.42 + wu.z * 0.02)
+                wcam.lookAt(wtp.x, wtp.y + 0.04, wtp.z)
                 const pw = Math.max(120, Math.round(W() * 0.28))
                 const ph = Math.round(pw * 0.75)
                 const px = W() - pw - 8 - railInsetRef.current
@@ -944,7 +1022,13 @@ export default function RobotLab() {
                 renderer.setViewport(px, py, pw, ph)
                 renderer.setScissor(px, py, pw, ph)
                 renderer.setScissorTest(true)
+                // #8817 gap #5: the PIP sees the work zone at arm's length, where
+                // the work-pool spot and the steel clip to white at the room
+                // exposure. A real wrist cam carries its own exposure — one stop
+                // down for the inset pass only, restored for the next frame.
+                renderer.toneMappingExposure = 0.75
                 renderer.render(scene, wcam)
+                renderer.toneMappingExposure = 1.0
                 renderer.setScissorTest(false)
                 renderer.setViewport(0, 0, W(), H())
             }
@@ -1133,11 +1217,15 @@ export default function RobotLab() {
             {phase === 'attract' && !rotHint && (
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/40 font-mono text-center">
                     <div className="text-3xl font-bold tracking-widest text-emerald-300">ROBOT LAB</div>
-                    <div className="mt-2 text-xs text-slate-300">A PLAICRAFT MANIPULATION SANDBOX</div>
                     <div className="mt-6 animate-pulse text-sm text-white">PRESS ANY KEY · TAP TO START</div>
-                    {/* #1663 discoverability: teach Y before the first press, and
-                        when it works — the arm only seats at a clean bench. */}
-                    <div className="mt-4 text-[10px] tracking-widest text-slate-400">PRESS Y TO WATCH THE PROVEN RUN · AT A FRESH BENCH</div>
+                    {/* #8817 gap #4 (ART.md rule 6): tagline + the #1663 Y hint used
+                        to stack with the prompt — now ONE message at a time in a
+                        shared slot (the AttractMessage contract, #365: the title
+                        keeps its press-prompt line, facts cycle beneath it). The
+                        slot keeps a fixed height so swaps never shift the column. */}
+                    <div className="mt-4 h-4 px-4">
+                        <AttractMessage messages={ROBOT_ATTRACT} ms={2600} className="tracking-widest text-slate-400" style={{ fontSize: '10px' }} />
+                    </div>
                 </div>
             )}
             {phase === 'won' && (

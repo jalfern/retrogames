@@ -43,12 +43,72 @@
 //      everything between cuts is eased. When pinned, the lens also opens by
 //      FOV_PIN degrees × the pinch (1 − pin/d, #4369 item 6): THPS widens at
 //      the pin so the skater keeps their size in frame at close quarters.
+//   L7 PROPS ARE SOLID (#9001) — the rig collided with the ground and the rails
+//      and NOTHING else, so the chase camera sat INSIDE the street line's own
+//      lampposts and the post stood between lens and skater mid-roll. Every
+//      dressing prop's footprint (ambience.js PROP_COLLIDERS — the same kit
+//      placements art.js renders) is a keep-off column the sight-line walk reads
+//      like a rail (L4): a prop on the line stops the camera before it, eased by
+//      the L5 pin like every other block. Placement-only by design — clamp() and
+//      the landing ring stay rail-exclusive: a vertical push along a vertical
+//      axis widens no radial distance, and rising over a palm's top would be a
+//      crane shot L3's grammar forbids. The eased pin may cross a thin prop's
+//      column transiently (no-snap spent on a smooth slide-around, not a hitch);
+//      the settled body never sits inside a prop itself (grindcamcheck's
+//      witness; the padded keep-off can be grazed by at most its own slack at
+//      the CAM_MIN_D strip edge — a wide prop nearer than CAM_MIN_D to the
+//      skater, where the rig's own minimum distance outranks the margin).
+//   L8 THE BAND IS SOLID (#9054) — the street wall's face was surrounds
+//      geometry in NO refusal set, so a ride that steers into the band (the
+//      line's own direction of travel) left the chase camera INSIDE the
+//      dressing cluster: shopfront face eating the frame, a road lamp
+//      bisecting it, the skater a sliver behind the wall's edge. The band's
+//      face (ambience.js BAND_COLLIDERS — shopfront slabs + the road lamps
+//      and curb kit standing on it) is read by the sight-line walk exactly
+//      the way L4 reads rails and L7 reads props: a face on the line stops
+//      the camera before it, eased by the L5 pin like every other block; the
+//      settled body never sits inside the face (grindcamcheck's band-hug
+//      witness). Placement-only by design, like L7 — clamp() and the landing
+//      ring stay rail-exclusive; ground law, rail keep-off and the prop fence
+//      are untouched.
+//   L9 THE MAP EDGE IS SOLID (#9078) — the recorded east and lot heads lost the
+//      skater to the game's OWN backdrop: the chase camera seated inside the
+//      map-edge haze bank (the mist wall at r 66-68, art.js's haze mesh — its
+//      texture at point-blank is the "dark angled plane" and the "pale slab"
+//      of the sheets) and inside a FAR_MASS box (the lot's untextured pale
+//      face, the far-city mass the lot's ground pours through). Neither was in
+//      ANY refusal set. The surrounds are now a map-edge keep-in read by the
+//      sight-line walk exactly like L4/L7/L8: the haze bank is a cylindrical
+//      shell (the cone the paint stands), the rings (SKYLINE/FAR_RING/FAR_MASS,
+//      ambience's MASS_BOXES — the boxes art.js stands) oriented-box
+//      penetrations; a surround on the line stops the camera before it, eased
+//      by the L5 pin like every other block. The cap walks the line with the
+//      surround terms ALONE and caps the pin's target even when the endpoint
+//      is clear — the lot head's skater rode INSIDE a mass while the ideal
+//      lens sat outside it, and endpoint-only blocking eased the body out
+//      through the face over ~55 ticks of pale wall. A skater already inside
+//      a surround pins at CAM_MIN_D: the body keeps the skater's side of every
+//      face (a FrontSide surround culls from inside — the lens sees what the
+//      skater sees). Placement-only by design — ground law, rail keep-off and
+//      the prop fence are untouched.
+//   L10 THE CROWD IS SOLID TO THE CAMERA (#9078) — the point-blank standee
+//      graze (east frames 9-10: a draw-only figure's body at frame width as
+//      the camera passes through it). The figures stay draw-only by law (#8891
+//      — the sim never imports ambience); the rig reads the SAME figure table
+//      at the SAME world clock stepLife drives the meshes with (crowdKeepOff)
+//      as keep-off columns: a figure on the sight line stops the camera before
+//      it, eased by the L5 pin, and the SC cap keeps the body out of the
+//      columns entirely — the cap fires whenever the body would land inside
+//      one, so no separate push-out exists (dead code is harness bloat).
+//      Camera-side only — the sim never sees the crowd, and the crowd never
+//      sees the rig.
 // Pure module: Node + browser, zero randomness. Its one dependency is the
 // truth: park.js (the ridden surface) and sim.js's G (the parabola land()
 // rides). camPose() is the SOLE pose source — index.jsx renders it,
 // grindcamcheck proves it; a second copy of the math would prove nothing.
 
 import { parkHeight, RAILS } from './park.js'
+import { PROP_COLLIDERS, BAND_COLLIDERS, HAZE_BANK, MASS_BOXES, crowdKeepOff, CROWD_R, CROWD_H } from './ambience.js' // #9001 L7 — the kit placements ARE the colliders (single source: painted == dodged); #9054 L8 — the street wall's face; #9078 L9/L10 — the map-edge surrounds and the crowd's columns
 import { G } from './sim.js'
 
 export const CAM_MARGIN = 0.9      // m of clear air placement keeps above any surface
@@ -64,6 +124,9 @@ export const LIFT_RATE = 3.0       // L3: metres per second the lift may gain or
 export const PIN_RATE = 4.5        // L5: metres per second the pin may travel along the line
 export const CAM_PIN_SNAP = 2.0    // L5: a bigger pose jump is a CUT — reset the pin, don't chase it
 export const FOV_PIN = 12          // #4369 item 6: degrees of lens the pin buys at full pinch
+export const CAM_MASS_SLACK = 0.35 // L9: m of clear air the body keeps off a surround's faces
+export const CAM_CROWD_SLACK = 0.3 // L10: and off a figure's column (shoulders + stride + slack)
+const CROWD_DT = 1 / 60            // the fixed-timestep law: the crowd clock is tick × DT world seconds
 const SAMPLES = 12                 // ground samples along the skater→camera line
 
 // #3941 slice 138 — THE RIDE LOOKS ITS SPEED. THPS/SSX sell velocity the moment
@@ -119,6 +182,112 @@ export function railProximity(x, y, z) {
         const ay = r.ay + dy * t
         const d = Math.hypot(x - (r.ax + dx * t), y - ay, z - (r.az + dz * t))
         if (!best || d < best.d) best = { d, y: ay, id: r.id }
+    }
+    return best
+}
+
+/** L7 (#9001): signed clearance of a camera position from every dressing
+ *  prop's keep-off column — ≥0 ⇔ the body is out of ALL of them (each column
+ *  carries its kit footprint plus CAM_PROP_SLACK, ambience.js). The walk reads
+ *  it the way L4 reads railProximity: a prop on the sight line blocks. */
+export function propClearance(x, y, z) {
+    let best = Infinity
+    for (const c of PROP_COLLIDERS) {
+        const ay = y < c.y0 ? c.y0 : y > c.y1 ? c.y1 : y
+        const m = Math.hypot(x - c.x, y - ay, z - c.z) - c.r
+        if (m < best) best = m
+    }
+    return best
+}
+
+/** L8 (#9054): signed clearance of a camera position from the street band's
+ *  face — ≥0 ⇔ the body is out of ALL of it (BAND_COLLIDERS: shopfront slabs
+ *  in their own oriented frame + the road-lamp / curb-kit columns standing on
+ *  the face, each padded by CAM_WALL_SLACK, ambience.js). The walk reads it
+ *  the way L4 reads railProximity and L7 reads propClearance: a face on the
+ *  sight line blocks. Slabs measure the oriented-box penetration (negative
+ *  inside, the box's own depth), columns the cylinder like L7. */
+export function bandClearance(x, y, z) {
+    let best = Infinity
+    for (const c of BAND_COLLIDERS) {
+        let m
+        if (c.slab) {
+            const ca = Math.cos(c.rot), sa = Math.sin(c.rot)
+            const dx = x - c.x, dz = z - c.z
+            const u = dx * ca + dz * sa            // radial: the wall's own depth axis
+            const v = -dx * sa + dz * ca           // tangential: the facade's width axis
+            const du = Math.abs(u) - c.hx, dv = Math.abs(v) - c.hz
+            if (y < c.y0 || y > c.y1) {
+                const d2 = Math.hypot(Math.max(du, 0), Math.max(dv, 0))
+                m = Math.hypot(d2, y < c.y0 ? c.y0 - y : y - c.y1)
+            } else if (du <= 0 && dv <= 0) {
+                m = -Math.min(-du, -dv)            // inside: the shallowest axis penetration
+            } else {
+                m = Math.hypot(Math.max(du, 0), Math.max(dv, 0))
+            }
+        } else {
+            const ay = y < c.y0 ? c.y0 : y > c.y1 ? c.y1 : y
+            m = Math.hypot(x - c.x, y - ay, z - c.z) - c.r
+        }
+        if (m < best) best = m
+    }
+    return best
+}
+
+/** L9 (#9078): signed clearance of a camera position from every map-edge
+ *  surround — ≥0 ⇔ the body is out of ALL of them. The haze bank is the
+ *  cylindrical mist wall the paint stands (HAZE_BANK, ambience): a cone shell
+ *  from rBottom at y0 to rTop at y1, measured radially inside its height band.
+ *  The far-city rings are oriented boxes in their painted polar frame (MASS_BOXES
+ *  — SKYLINE/FAR_RING/FAR_MASS), measured the way L8 measures its slabs:
+ *  penetration negative inside, the box's own shallower axis outside. Polar
+ *  pre-filters keep the 104 boxes off the hot path (a sample only ever tests
+ *  the boxes whose ring it could plausibly stand in). */
+export function massClearance(x, y, z) {
+    let best = Infinity
+    const r = Math.hypot(x, z)
+    if (y > HAZE_BANK.y0 - CAM_MASS_SLACK && y < HAZE_BANK.y1 + CAM_MASS_SLACK) {
+        const k = Math.min(1, Math.max(0, (y - HAZE_BANK.y0) / (HAZE_BANK.y1 - HAZE_BANK.y0)))
+        const rc = HAZE_BANK.rBottom + (HAZE_BANK.rTop - HAZE_BANK.rBottom) * k
+        best = Math.min(best, Math.abs(r - rc) - CAM_MASS_SLACK)
+    }
+    for (const c of MASS_BOXES) {
+        const rc = Math.hypot(c.x, c.z)
+        // radial pre-filter (provably safe: a hit needs |u| ≤ hx, and
+        // u = r·cos(da) − rc, so |r − rc| ≤ hx + hz inside the box's reach)
+        if (Math.abs(r - rc) > c.hx + c.hz + CAM_MASS_SLACK) continue
+        const ca = Math.cos(c.rot), sa = Math.sin(c.rot)
+        const dx = x - c.x, dz = z - c.z
+        const u = dx * ca + dz * sa            // radial: the box's own depth axis
+        const v = -dx * sa + dz * ca           // tangential: the box's width axis
+        const du = Math.abs(u) - c.hx, dv = Math.abs(v) - c.hz
+        let m
+        if (y < c.y0 || y > c.y1) {
+            const d2 = Math.hypot(Math.max(du, 0), Math.max(dv, 0))
+            m = Math.hypot(d2, y < c.y0 ? c.y0 - y : y - c.y1)
+        } else if (du <= 0 && dv <= 0) {
+            m = -Math.min(-du, -dv)            // inside: the shallowest axis penetration
+        } else {
+            m = Math.hypot(Math.max(du, 0), Math.max(dv, 0))
+        }
+        if (m < best) best = m
+    }
+    return best
+}
+
+/** L10 (#9078): signed clearance of a camera position from every figure's
+ *  keep-off column at one world-second clock — ≥0 ⇔ out of ALL of them. The
+ *  columns are the figure table's own bodies (crowdKeepOff — the SAME poses
+ *  stepLife drives the meshes with), each a cylinder CROWD_R off its feet
+ *  height plus CAM_CROWD_SLACK. Camera-side only: the sim never imports the
+ *  crowd, and the crowd never sees the rig. */
+export function crowdClearance(x, y, z, crowd) {
+    let best = Infinity
+    for (const c of crowd) {
+        if (Math.abs(x - c.x) > 3 || Math.abs(z - c.z) > 3) continue
+        const ay = y < c.y + 0.2 ? c.y + 0.2 : y > c.y + CROWD_H ? c.y + CROWD_H : y
+        const m = Math.hypot(x - c.x, y - ay, z - c.z) - (CROWD_R + CAM_CROWD_SLACK)
+        if (m < best) best = m
     }
     return best
 }
@@ -189,16 +358,35 @@ export function makeCamRig() {
         // obeys L1–L5 against the skater at `sk`. Returns evidence of the pass:
         // { blocked, s (the pin actually placed at), d, lift, depth }.
         // No frame-rate assumption: dt is this tick's world dt (seconds).
-        place(pos, sk, dt) {
+        // `tick` is the sim's own tick (#9078 L10): the crowd clock the figure
+        // table is read at, the same world seconds stepLife drives the meshes
+        // with — default 0 keeps the old call shape honest (no crowd column).
+        place(pos, sk, dt, tick = 0) {
             const dx = pos.x - sk.x, dy = pos.y - sk.y, dz = pos.z - sk.z
             const d = Math.hypot(dx, dy, dz)
             let s = d, blocked = false, depth = 0
             if (d > CAM_MIN_D) {
                 const ux = dx / d, uy = dy / d, uz = dz / d
                 const groundAt = (t) => parkHeight(sk.x + ux * t, sk.z + uz * t)
+                // L9 (#9078): the surrounds are read ONCE per call — the clock
+                // does not move inside one frame, and 50 figure poses per
+                // sight-line sample would be the harness's idea of cheap.
+                const crowd = crowdKeepOff((tick || 0) * CROWD_DT)
                 // L4: a rail on the sight line is as hard as the ground it crosses.
+                // L7 (#9001): and so is a dressing prop — the post that hid the
+                // skater mid-roll is a block the walk stops before, like a rail.
+                // L8 (#9054): and so is the street band's face — the shopfront
+                // wall, the road lamps and the curb kit on it are what a band-hug
+                // ride put between lens and skater; the walk stops before them.
+                // L9/L10 (#9078): and so is a map-edge surround (the haze bank,
+                // the far-city rings) or a figure's column — the backdrop and the
+                // crowd the recorded heads put the lens inside are blocks now.
                 const clear = (t) => sk.y + uy * t + 1e-9 >= groundAt(t) + CAM_MARGIN
                     && railProximity(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t).d >= CAM_RAIL_R
+                    && propClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0
+                    && bandClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0
+                    && massClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0
+                    && crowdClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t, crowd) >= 0
                 blocked = !clear(d)
                 if (blocked) {
                     // Slide closer: coarse walk from the skater outward to the
@@ -225,7 +413,41 @@ export function makeCamRig() {
                 // result while pinned, the full pose when free) instead of
                 // snapping — the rim-seam jitter killer. A pose jump bigger than
                 // CAM_PIN_SNAP is a cut: reset, don't chase.
-                const target = blocked ? s : d
+                // L9/L10 cap (#9078): the surrounds and the crowd cap the TARGET
+                // even when the endpoint is clear. The recorded lot head had the
+                // skater INSIDE a far-city mass and the ideal lens OUTSIDE it:
+                // endpoint-only blocking (`blocked = !clear(d)`) let the pin ease
+                // the body out through the mass over ~55 ticks of pale wall — the
+                // sheet's lot frame-01. The cap walks the same line with the SC
+                // terms alone: the first block sets the farthest the target may
+                // sit, and a skater already inside a surround pins at CAM_MIN_D —
+                // the body stays on the skater's side of every face, which for a
+                // FrontSide surround is the side that renders (from inside, the
+                // mass culls and the lens sees what the skater sees).
+                const clearSC = (t) => massClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0
+                    && crowdClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t, crowd) >= 0
+                let sSC = d
+                if (!clearSC(0)) sSC = CAM_MIN_D
+                else {
+                    const scStep = (d - CAM_MIN_D) / SAMPLES
+                    let lastSC = CAM_MIN_D
+                    let iSC = 1
+                    for (; iSC <= SAMPLES; iSC++) {
+                        const t = CAM_MIN_D + scStep * iSC
+                        if (!clearSC(t)) break
+                        lastSC = t
+                    }
+                    sSC = lastSC
+                    if (iSC <= SAMPLES) {
+                        let a = lastSC, b = CAM_MIN_D + scStep * iSC
+                        for (let j = 0; j < 5; j++) {
+                            const m = (a + b) / 2
+                            if (clearSC(m)) a = m; else b = m
+                        }
+                        sSC = a
+                    }
+                }
+                const target = Math.min(blocked ? s : d, sSC)
                 if (pin === null || Math.abs(d - lastD) > CAM_PIN_SNAP) pin = target
                 else {
                     const step = PIN_RATE * dt

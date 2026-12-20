@@ -12,7 +12,7 @@ import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, seedFromQuery, exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 import { W, H, STAGE_END, STAGE_END2, STAGE_END3, HEAT_AT, POD, OPT, DUEL, makeGame, step, autopilot, stateHash, shieldOn, shieldOnAt, enableCoop, escalate, continueRun, spawnCrawler, FINALE, openPortal } from './sim.js'
-import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast } from './art.js'
+import { drawBackground, drawShip, drawShipWing, drawLarva, drawTurret, drawPod, drawBitPod, drawDuelist, drawSting, drawMissile, drawMsl, drawBullet, drawCap, drawWave, drawSeg, drawP1, drawP2, drawDobk, drawBit, drawHud, drawBanner, drawAttractPanel, drawAttract, drawText, textWidth, drawSeedPod, drawLance, drawCharged, drawPodTether, drawForceMerge, drawOption, drawEnding, drawContinue, drawGond, drawCrawler, drawPortal, drawBlast } from './art.js'
 
 const SIM_MS = 1000 / 60
 const HS_KEY = 'r-type:hiscore'
@@ -95,6 +95,9 @@ export default function RType() {
             // #2922 the H pod says the opposite of scap: a falling slide plus
             // a dull latch — the arm stepping down, heard as a descent
             hcap: () => { audioController.playSweep(920, 240, 0.22, 'square', 0.1); audioController.playTone(180, 0.09, 'triangle', 0.09, 0.18) },
+            // #8957 the M pod speaks amber: a faster, higher stacked punch
+            // than dcap's — two dart clacks and the snap of the case opening
+            mcap: () => { audioController.playTone(700, 0.05, 'square', 0.11); audioController.playTone(1050, 0.05, 'square', 0.1, 0.06); audioController.playNoise(0.04, 0.05) },
             optdock: () => { audioController.playTone(440, 0.05, 'square', 0.09); audioController.playTone(660, 0.06, 'square', 0.09, 0.05); audioController.playNoise(0.02, 0.03) },
             woptdock: () => { audioController.playTone(392, 0.05, 'triangle', 0.07); audioController.playTone(588, 0.05, 'triangle', 0.07, 0.05) },
             optslost: () => audioController.playSweep(560, 130, 0.28, 'triangle', 0.09),
@@ -122,6 +125,10 @@ export default function RType() {
             hotspeed: () => { audioController.playSweep(140, 420, 0.5, 'sawtooth', 0.12); audioController.playTone(660, 0.12, 'square', 0.1); audioController.playTone(880, 0.12, 'square', 0.1, 0.14); audioController.playNoise(0.18, 0.09); audioController.playSweep(420, 116, 2.0, 'sawtooth', 0.06, null, 0.5); audioController.playTone(92, 2.0, 'triangle', 0.045, 0.55); shake = Math.max(shake, 4) },
             p1spasm: () => { audioController.playTone(70, 0.07, 'square', 0.07); audioController.playNoise(0.05, 0.04) },
             missile: () => { audioController.playTone(620, 0.06, 'square', 0.08); audioController.playTone(520, 0.06, 'square', 0.08, 0.09) },
+            // #8957 the pilot's pair looses quieter than the hunter's own —
+            // it rides EVERY main shot, so it is a zip under the stream, not
+            // over it
+            msl: () => { audioController.playNoise(0.04, 0.04); audioController.playSweep(500, 1000, 0.09, 'triangle', 0.045) },
             laser: () => audioController.playSweep(1400, 320, 0.18, 'sawtooth', 0.11),
             force: () => { const n = [523, 784, 1046, 1568]; n.forEach((f, i) => audioController.playTone(f, 0.08, 'triangle', 0.11, i * 0.06)) },
             podlaunch: () => audioController.playSweep(500, 1150, 0.14, 'square', 0.08),
@@ -137,6 +144,11 @@ export default function RType() {
             // S3: the chain snaps on, the shield rings, deflected lead ticks off it
             bit: () => { audioController.playTone(700, 0.06, 'square', 0.09); audioController.playTone(1050, 0.08, 'square', 0.09, 0.06) },
             shield: () => { const n = [523, 659, 784, 1046, 1318]; n.forEach((f, i) => audioController.playTone(f, 0.1, 'triangle', 0.1, i * 0.05)) },
+            // #8977 the wing's pair speaks from above: the latch rings a fourth
+            // over the pilot's, and the full shield is the pilot's arpeggio from
+            // its top four notes — seat two's own voice, never a copy
+            wbit: () => { audioController.playTone(880, 0.05, 'square', 0.08); audioController.playTone(1320, 0.07, 'square', 0.08, 0.05) },
+            wshield: () => { const n = [659, 784, 1046, 1318]; n.forEach((f, i) => audioController.playTone(f, 0.1, 'triangle', 0.09, i * 0.05)) },
             deflect: () => audioController.playTone(210, 0.03, 'square', 0.06),
             // #2831: a hunter popped by the orbit bursts as a cyan ring at the bit
             hunterring: () => { audioController.playSweep(980, 240, 0.14, 'square', 0.09); audioController.playNoise(0.05, 0.06) },
@@ -150,7 +162,14 @@ export default function RType() {
             gondhit: () => { audioController.playSweep(330, 150, 0.12, 'sawtooth', 0.09) },
             gondkill: () => { audioController.playNoise(0.3, 0.15); audioController.playSweep(190, 42, 0.45, 'sawtooth', 0.12); shake = Math.max(shake, 3) },
             bitslost: () => audioController.playSweep(500, 120, 0.25, 'triangle', 0.09),
+            // #8977 the stage calls are one family: each leg's call is a rise,
+            // the alt roads drop it colder (leg3alt for leg3, leg2alt for leg2),
+            // and leg 1 — the run's own opening — sits the family's lowest rung
+            leg1: () => { audioController.playTone(294, 0.12, 'square', 0.1); audioController.playTone(392, 0.14, 'square', 0.1, 0.1) },
             leg2: () => { audioController.playTone(392, 0.12, 'square', 0.1); audioController.playTone(523, 0.14, 'square', 0.1, 0.1) },
+            // #8977 the road's own leg 2: leg 2's climb dropped two semitones —
+            // the violet road announces itself in the road's register
+            leg2alt: () => { audioController.playTone(349, 0.12, 'square', 0.1); audioController.playTone(466, 0.14, 'square', 0.1, 0.1) },
             p2arrive: () => { audioController.playSweep(70, 110, 0.7, 'sawtooth', 0.14); audioController.playTone(140, 0.6, 'triangle', 0.07) },
             p2open: () => audioController.playSweep(70, 150, 0.45, 'sawtooth', 0.11),
             // #2835: the salvo is the horn's punchline — three low reports in a
@@ -169,6 +188,9 @@ export default function RType() {
             // #7360 the loop's voice: a climb over the leg-3 call — the fleet
             // closes ranks and the run starts hotter.
             loopin: () => { audioController.playTone(262, 0.1, 'square', 0.1); audioController.playTone(392, 0.1, 'square', 0.1, 0.09); audioController.playTone(523, 0.1, 'square', 0.1, 0.18); audioController.playTone(659, 0.18, 'square', 0.1, 0.27) },
+            // #8977 the disc takes you: a bright latch, then the pull-down —
+            // the road is taken in one heard moment; the banner names it at leg 2
+            portalin: () => { audioController.playTone(1046, 0.05, 'square', 0.09); audioController.playTone(1318, 0.06, 'square', 0.08, 0.05); audioController.playSweep(880, 220, 0.24, 'triangle', 0.07, null, 0.08) },
             dobkarrive: () => { audioController.playSweep(46, 92, 1.2, 'sawtooth', 0.16); audioController.playTone(58, 1.0, 'triangle', 0.08) },
             dobkstep: () => { audioController.playTone(52, 0.06, 'square', 0.05); audioController.playNoise(0.04, 0.03); shake = Math.max(shake, 1) },
             dobkopen: () => audioController.playSweep(60, 130, 0.6, 'sawtooth', 0.12),
@@ -303,6 +325,7 @@ export default function RType() {
             gs = makeGame(freshSeed())
             gs.hi = hiscore
             enableCoop(gs) // S4: the wingman is live from the first frame
+            gs.events.push('leg1') // #8977 the first stage start speaks too — the cabinet announces it
             part.length = 0
             rings.length = 0
             demoHold = 0
@@ -411,6 +434,7 @@ export default function RType() {
                 if (q.kind === 'v' && q.charged) drawCharged(ctx, q, gs.camX) // #7372 the charged vulcan round
                 else if (q.kind === 'v') drawBullet(ctx, { x: q.x + 8, y: q.y }, gs.camX)
                 else if (q.kind === 'l') drawLance(ctx, q, gs.camX)
+                else if (q.kind === 'm') drawMsl(ctx, q, gs.camX) // #8957 the pilot's pair
                 else drawWave(ctx, q, gs.camX)
             }
             drawShip(ctx, gs.ship, gs.camX)
@@ -578,16 +602,77 @@ export default function RType() {
         const resize = () => {
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
-            // RETRO integer scale (docs/ART.md: the original machine's pixels,
-            // 5 s recognition): a fractional fit (3.214x at 1280x720) resamples
-            // every edge unevenly and the whole cabinet shimmers. Floor to whole
-            // pixels — the flex wrapper letterboxes evenly around it.
-            const sc = Math.max(1, Math.floor(Math.min(r.width / W, r.height / H)))
+            // #9139 — on touch the pad owns the bottom band and the wrapper
+            // reserves it (paddingBottom: var(--vcpad-h), published by
+            // VirtualControls #8920; unset on desktop, so 0px and the fit is
+            // byte-identical). Scale against the CONTENT box so the
+            // letterboxed field never sits under the thumb row: the gear row
+            // and the #9087 charge gauge ride the field's bottom edge, and
+            // that is exactly where the WEAR disc used to land.
+            const pad = parseFloat(getComputedStyle(wrap).paddingBottom) || 0
+            const availH = r.height - pad
+            const fit = Math.min(r.width / W, availH / H)
+            // RETRO integer scale on the fine-pointer glass (docs/ART.md: the
+            // original machine's pixels, 5 s recognition): a fractional fit
+            // (3.214x at 1280x720) resamples every edge unevenly and the whole
+            // cabinet shimmers. Floor to whole pixels — the flex wrapper
+            // letterboxes evenly around it.
+            //
+            // #9183 (scout round 5) — the phone glass gets its pixels. On a
+            // coarse-pointer viewport the integer floor strands the cabinet:
+            // a 390 px-wide phone floors 1.22 to 1 (a 320 px field, 82% of the
+            // width, ~300 CSS px of dead black between field and thumb row in
+            // portrait) and an 844 px landscape floors 1.74 to 1 (the same box
+            // inside ~260 px of margin a side) — the smallest, farthest field
+            // in the house on the surface Jon's rules put first. The recorded
+            // integer reason is a desktop-coefficient argument, not a phone
+            // one (fit <= 2.6x here), and this canvas already renders
+            // `pixelated`. Touch viewports therefore take the fractional fit
+            // when it is >= 1 — never below cabinet size, which keeps #9139's
+            // overflow pin the answer on a pad-band landscape — and desktop
+            // keeps the whole-pixel floor byte-identical.
+            const touch = window.matchMedia('(pointer: coarse)').matches
+            const sc = touch && fit >= 1 ? fit : Math.max(1, Math.floor(fit))
             canvas.style.width = `${W * sc}px`
             canvas.style.height = `${H * sc}px`
+            // #9139 — when the reserved band leaves less than the field's own
+            // height (a 390px-tall phone gives the full pad 188 of them), flex
+            // centering splits the overflow and clips the score row at the top.
+            // Pin the field to the TOP of the band instead: the score stays whole
+            // and the field's bottom strip rides the letterbox gap beside the
+            // d-pad, above the face row (measured: face tops 292 vs field bottom
+            // 224 at 844x390) — the gauge reads with the pad up.
+            //
+            // #9183 — the other half of the band law on touch: when the band
+            // leaves SLACK (portrait, where the width binds), centering strands
+            // the field above the thumb row; pin its bottom to the band so the
+            // gear row and the #9087 gauge ride beside the d-pad and the dead
+            // band dies. Fine pointers keep the even letterbox.
+            const over = H * sc - availH
+            if (over > 0) {
+                canvas.style.transform = `translateY(${Math.round(over / 2)}px)`
+            } else if (touch) {
+                // measured, not derived: the centered rect is the truth (the
+                // flex baseline is not the content box the fit computed
+                // against — a derived slack overshot onto the pad band once
+                // already). Clear, read, and drop the field's bottom exactly
+                // onto the band's top edge so the gear row rides the thumbs.
+                canvas.style.transform = ''
+                const cr = canvas.getBoundingClientRect()
+                const dy = r.bottom - pad - cr.bottom
+                canvas.style.transform = dy > 0 ? `translateY(${Math.round(dy)}px)` : ''
+            } else {
+                canvas.style.transform = ''
+            }
         }
         window.addEventListener('resize', resize)
         resize()
+        // #9139 — --vcpad-h lands an rAF after the pad mounts and moves with
+        // every rotation; the wrapper's content box travels with it, and the
+        // ResizeObserver sees exactly that change (window resize alone can
+        // miss the pad's late publish).
+        const ro = new ResizeObserver(resize)
+        ro.observe(wrap)
         raf = requestAnimationFrame(frame)
 
         if (import.meta.env.DEV) {
@@ -603,6 +688,8 @@ export default function RType() {
                     enemies: gs.enemies.length, bullets: gs.bullets.length,
                     bombs: gs.bombs, blasts: gs.blasts.length, // #8854 the purse and the live bursts
                     missiles: gs.missiles.length, shots: gs.shots.length,
+                    msls: gs.shots.filter((q) => q.kind === 'm').length, // #8957 the pair in flight
+                    mslArm: gs.ship.missiles ? 1 : 0, wingMslArm: gs.wing ? (gs.wing.missiles ? 1 : 0) : -1,
                     pod: gs.pod ? gs.pod.state : '-', podX: gs.pod ? Math.round(gs.pod.x) : 0,
                     podMount: gs.pod ? (gs.pod.mount === 'tail' ? 'tail' : 'nose') : '-', // #8117 the worn end
                     crawlers: gs.enemies.filter((e) => e.kind === 'crawler').length, // #8117 mobs from behind
@@ -689,6 +776,10 @@ export default function RType() {
                     if (opts.spawnOCap) gs.caps.push({ id: gs.nextId++, x: gs.ship.x + 6, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'options' })
                     // #2922 the H pod fixture (downgrade at the nose)
                     if (opts.spawnHCap) gs.caps.push({ id: gs.nextId++, x: gs.ship.x + 6, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'half' })
+                    // #8957 the M pod fixture + straight-arm fixtures (both hulls)
+                    if (opts.spawnMCap) gs.caps.push({ id: gs.nextId++, x: gs.ship.x + 6, y: gs.ship.y, baseY: gs.ship.y, bob: 0, type: 'missile' })
+                    if (opts.giveMissiles) gs.ship.missiles = true
+                    if (opts.giveWingMissiles && gs.wing) gs.wing.missiles = true
                     if (opts.giveOptions && !gs.ship.opts) gs.ship.opts = [-1, 1].map((side) => ({
                         id: gs.nextId++, side, px: gs.ship.x - (opts.pinOptions === false ? 90 : OPT.back),
                         py: gs.ship.y + side * OPT.gap, docked: opts.pinOptions !== false,
@@ -817,6 +908,7 @@ export default function RType() {
                     { label: 'GIVE SPEED UP', run: () => { window.__rTest.setup({ giveSpeed: (gs.ship.spd || 0) + 1 }); return `speed ${Math.min(2, (gs.ship.spd || 0))} — the stick answers quicker` } },
                     { label: 'SPAWN O POD', run: () => { window.__rTest.setup({ spawnOCap: true }); return 'the O capsule is at your nose — claim the shield-guns' } },
                     { label: 'SPAWN H POD', run: () => { window.__rTest.setup({ spawnHCap: true }); return `the H capsule is at your nose — arming ${gs.ship.weapon === 'vulcan' ? 'nothing left to halve' : 'a step down'}` } },
+                    { label: 'GIVE MISSILES', run: () => { if (gs.ship.missiles) return 'the pair is already aboard — every main shot looses it'; window.__rTest.setup({ giveMissiles: true }); return 'the M pod arms — press fire and watch the lane answer itself' } },
                     { label: 'GIVE OPTIONS', run: () => { if (gs.ship.opts) return gs.ship.opts.filter((o) => o.docked).length === 2 ? 'both orbs already on their mounts' : 'orbs already inbound'; window.__rTest.setup({ giveOptions: true }); return 'options pinned to the mounts — press fire for the mirrored wall' } },
                     { label: 'THROW OPTIONS', run: () => { if (!gs.ship.opts) return 'no orbs aboard — GIVE OPTIONS first'; if (!gs.ship.opts.some((o) => o.docked)) return 'the mounts are empty — a fresh O pod re-arms the pair'; window.__rTest.setup({ throwOptions: true }); return 'both orbs away — the throw bites once, then the shield is naked' } },
                     { label: 'TO PHASE-1', run: () => { window.__rTest.setup({ toPhase1: true }); return 'the dreadnought looms' } },
@@ -887,6 +979,7 @@ export default function RType() {
             window.removeEventListener('blur', onBlur)
             window.removeEventListener('pointerdown', onPointer)
             window.removeEventListener('resize', resize)
+            ro.disconnect()
             cancelAnimationFrame(raf)
             canvas.remove()
         }
@@ -895,7 +988,7 @@ export default function RType() {
     const handleResume = () => { pausedRef.current = false; setPaused(false); audioController.setMusicLevel(1) } // #3047: the bed comes back with the fight
 
     return (
-        <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
+        <div ref={wrapRef} className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)', paddingBottom: 'var(--vcpad-h, 0px)' }}>
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'R-TYPE')} onResume={handleResume} />}
             {/* #2931 the thumb gets the throw too: VirtualControls' third verb
                 (established by Double Dragon/PoP/Excitebike — still ONE pad, Jon's

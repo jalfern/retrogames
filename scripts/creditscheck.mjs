@@ -38,7 +38,7 @@ try { ({ chromium } = require('playwright-core')) } catch {
 
 const PORT = process.argv.includes('--port') ? process.argv[process.argv.indexOf('--port') + 1] : '9381'
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const DEMOS = ['ocean', 'shore', 'campfire', 'mountains', 'storm', 'reef', 'blackhole', 'neonrain', 'volcano', 'deepglass', 'stickwalk', 'physicswalk', 'learnedwalk', 'horse', 'horse-gemini', 'furlong', 'fox-gemini', 'fox', 'horse-gemini-hd', 'starry-night', 'koi', 'fireflymeadow', 'tidepool', 'lanternriver', 'orrery', 'snowglobe', 'bonsai', 'nightmarket', 'aurora', 'cranes', 'koi-neon', 'tidepool-qwen4', 'murmuration', 'watchmovement', 'watchmovement-oneshot', 'pelican-boardwalk', 'xmas-santa', 'citywalk-qwen4', 'citywalk-flash', 'citywalk-inkling', 'citysketch-inkling', 'citysketch-flash', 'citysketch-qwen4', 'citysketch-qwen4-webgl', 'xmas-fire', 'xmas-presents', 'xmas-treats', 'balloondawn-inkling', 'snowviaduct-inkling', 'inkwater-inkling', 'inkwater-qwen4', 'balloondawn-qwen4', 'snowviaduct-qwen4', 'origami-qwen4', 'origami-inkling', 'gossamer']
+const DEMOS = ['ocean', 'shore', 'campfire', 'mountains', 'storm', 'reef', 'planet', 'planet-qwen4', 'blackhole', 'neonrain', 'volcano', 'deepglass', 'stickwalk', 'physicswalk', 'learnedwalk', 'horse', 'horse-gemini', 'furlong', 'fox-gemini', 'fox', 'horse-gemini-hd', 'starry-night', 'koi', 'fireflymeadow', 'tidepool', 'lanternriver', 'orrery', 'snowglobe', 'bonsai', 'nightmarket', 'aurora', 'cranes', 'koi-neon', 'tidepool-qwen4', 'murmuration', 'watchmovement', 'watchmovement-oneshot', 'pelican-boardwalk', 'xmas-santa', 'citywalk-qwen4', 'citywalk-flash', 'citywalk-inkling', 'citysketch-inkling', 'citysketch-flash', 'citysketch-qwen4', 'citysketch-qwen4-webgl', 'xmas-fire', 'xmas-presents', 'xmas-treats', 'balloondawn-inkling', 'snowviaduct-inkling', 'inkwater-inkling', 'inkwater-qwen4', 'balloondawn-qwen4', 'snowviaduct-qwen4', 'origami-qwen4', 'origami-inkling', 'gossamer']
 const LAB_PAGES = ['weightsurgery']
 
 const results = []
@@ -96,6 +96,11 @@ function staticLayer() {
   }
 
   const reg = readFileSync(resolve(ROOT, 'src/config/games.js'), 'utf8')
+  // #9128: a demo is "registered" when its slug is a whole path segment of a
+  // registry entry. The old substring test made `/sandstorm-sortie` trip the
+  // `storm` demo's law check — an unrelated game failed every demo PR.
+  const regPaths = [...reg.matchAll(/path:\s*['"]([^'"]+)['"]/gi)].map(m => m[1].toLowerCase())
+  const registered = d => regPaths.some(p => p.split('/').includes(d.toLowerCase()))
 
   for (const d of DEMOS) {
     const p = resolve(ROOT, `public/demos/${d}.html`)
@@ -115,7 +120,7 @@ function staticLayer() {
       ['solo', 'guided'].includes(c.assist) && (c.note || '').length > 8
     ok(`${d}: config complete (name/accent/issues/span/shipped/assist/note)`, complete, JSON.stringify(c))
     ok(`${d}: does not hardcode house model or machine`, !/Qwen3\.8-|Mac Studio/.test(html))
-    ok(`${d}: not registered in games.js (demos law)`, !new RegExp(`path:\\s*['"][^'"]*${d}`, 'i').test(reg))
+    ok(`${d}: not registered in games.js (demos law)`, !registered(d))
     const ext = html.match(/(src|href)\s*=\s*["']https?:\/\//g) || []
     ok(`${d}: self-contained (no absolute external scripts/links)`, ext.length === 0, ext.join(' '))
   }

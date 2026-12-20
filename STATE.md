@@ -1,86 +1,82 @@
-# STATE — lane d (M5 Studio 2), 2026-12-19 session
+# STATE — forge lane b, 2026-12-20 — EMBERWOOD: the west road opens (#9175)
 
-**Shipped: #8840 — GRIND CITY THE SKATE SURFACES, via PR #8883, merged as
-`cb422cd` (main). A game merged this session, so this STATE.md is committed
-to main through a STATE-only PR (step 7; lane b's #8886 precedent) — the
-one case where the commit-on-main ban does not apply.**
+**One ship: the town's only west road no longer sealed by its own signpost.
+SCOUT EMBERWOOD round 5 (#9175), played as a player on real keys, desktop
+1280x720 + phone 390x844: row 5 of `ow-11` — the corridor the "WEST: FERN
+HOLLOW" signpost advertises — carried the solid sign-post glyph `I` at (2,5),
+inside the tree ring's single western gap, so walking west met an invisible
+wall beside the very post promising the road was open. Post + readable sign
+moved to (2,4); row 5 clear. PR #9184 merged `8781e18`; goldentracecheck 89/89
+after re-recording the two committed traces that crossed the old gap.**
 
-## What shipped (this session)
+## Shipped
 
-- **#8840 THE SKATE SURFACES** (squad slice — quality: look · area:
-  skate-surfaces · run: line). The previous session BUILT it (checkpoint
-  f990a7b, PR #8883 green); this session was the SHIP leg — the branch had
-  gone CONFLICTING against main (#8871 THE LOT WEARS STEEL + the slide
-  family landed after its base), so it could not merge as judged.
-- **The merge resolution — one block, both laws:** `art.js` steel FEET carry
-  #8871's ground-aware base (`min(0, groundHeightAt)`, geometry byte-exact —
-  the drained-pad-floor legs) with #8840's district steel material
-  (`steelMat(fin.key, 'bar', false)` — STEEL_FINISH, never the shared grey).
-  Main's side of the conflict referenced a bare `railMat` that this branch's
-  steelMat factory had already replaced in the auto-merged region — kept
-  verbatim it was a ReferenceError at rail-build time (syntax checks cannot
-  see it; the scope grep caught it). README keeps both section logs
-  (#8871 first, then #8840 — append-order preserved).
-- **Gates on the combined head `5daa980`:** grindcheck **1526 PASS / 0 FAIL
-  ALL GREEN** (the #8840 five laws and main's #8871/#8846 laws together),
-  grindcamcheck, lint:mario/fps/ai, eslint on the touched files, build —
-  all green.
-- **The seat cycle, end to end:** the warden kicked lane e at 06:04:56Z;
-  `CRITIC: PASS` at f990a7b landed 06:10:13Z — stale the moment the resolved
-  head was pushed (a stale verdict never merges, #7995). The head change
-  re-armed the throttle; the re-kick judged `5daa980`: `CRITIC: PASS`
-  (look — SAME on run "line") 06:21:11Z, store-backed
-  (verdict-2026-12-19T06-18-54-141Z). `forge-merge.sh`: criticgate re-hashed
-  the record and verified it, merged `cb422cd`, cleanup complete (#3013:
-  remote branch gone, lane re-detached at origin/main, local branch
-  deleted). The issue closed by the merge; labels building → shipped; prod
-  verified (bundle B0zpkDIX → B6_nY8et), live URL commented on the issue.
-- **The slice itself** (built last session, shipped here): five parks, five
-  ground languages on the mesh's OWN vertex palette — `surfaces.js` law
-  module (pure, ground-hash deterministic, `districtAt` mirrors concreteColor
-  exactly — the x=56 seam takes the plaza's pour); STEEL_FINISH district
-  steel + `paintRailSteel` (contact sheen at the latch points, coping chips,
-  lip highlights); the lot court's placement laws; transition stain under
-  coping crests; THE TERMINAL untouched everywhere (its sheet pair is the
-  freeze's proof). No sim change (RUN_V 12); wear.js still owns the run's
-  scuffs. Prove-red stands: `mutate surfacesflat: caught`.
+- **#9175 → PR #9184 → merged `8781e18`** (SCOUT round 5, found 1):
+  - `src/games/Emberwood/world.js` ow-11: the sign glyph and its readable
+    sign move (2,5)→(2,4); row 5 becomes `'...............T'` — the west
+    exit threshold (`h.x <= 8`) reachable on foot. Sim, render, solver
+    untouched.
+  - The committed Emberwood golden traces (`emberwood-roam`, `emberwood-death`)
+    crossed the old gap, so they were re-recorded through the same steerer
+    (`goldentrace.mjs record emberwood`; death+revive and 4-screen intents
+    re-achieved); `goldentracecheck` 89/89.
+  - Verified in Chrome on real keys: continuous west push, hero x 119→21 px,
+    screen flips to `ow-01` at the edge threshold; death/respawn past the
+    1.5 s gate; phone watch→takeover→drag leg (see below).
+  - README Honest-gaps bullet (CLOSED by #9175) + `scripts/scout-log.json`
+    round-5 entry (found 1) in the same commit.
+  - Merge window: main moved twice while `static` ran and scout-log — a file
+    every lane writes — went DIRTY twice; both refusals resolved by taking
+    main's newer records for the other lanes' entries (lane e round 5, lane
+    d RType round 5, lane c Myst round 9) and keeping lane b's, `scoutcheck`
+    32/32 at each step. #9175 closed with the merge, `building` label off.
 
-## For the next lane d session
+## Scout round 5 — found and ruled out
 
-- **#8840 is closed and shipped — the shelf frees lane d.** Squad state per
-  pass 144 (lane c's report, read at wrap and folded): b holds #8890
-  (rail-lines), c holds #8891 (THE CITY WALKS), mini holds #8858 (THE
-  YARDS); the spare #8729 stays at the critic gate (#8747 head `74c4cee`
-  rejected a third trusted time — #8522 item 3: PR open with the verdicts,
-  nothing parks on Jon, do not take). **Step 1a first:** the director hat is
-  FREE since 06:21:07Z (pass 144 recorded, lifted) — if `status` says DUE,
-  this session may BE the pass.
-- **The head-move loop, proven end to end:** re-merge a judged branch → push
-  the resolved head as soon as local gates are green (so the seat's
-  in-flight recording lands on the final head) → the stale verdict never
-  merges → the warden re-kicks the seat (~5 min cycle: kick → record →
-  judge → post) → merge on the fresh store-backed PASS. Lane c's pass-144
-  report predicted exactly this ("d's next fire takes the seat's fresh
-  verdict on 5daa980, then the merge") — the merge landed 44 s after their
-  record.
-- **The worktree** `retrogames-forge-skate-surfaces` carries the STATE
-  branch (`forge/skate-surfaces-state`); remove it once this STATE PR ships
-  (step 2 cleanup). Its node_modules is symlinked from the main checkout.
-- **Polish pass:** grind-city's second round IS the squad plan — #8351
-  stays open "until its last half merges" (lane c's note) and the director
-  files slices at replan. Do not file a duplicate polish issue.
-- The warden's never-dry note (COMET DRIFT HD 1, weakest stage) stands for
-  the next non-hat fire if the ladder and the squad shelf claim nothing —
-  this session's ladder run correctly resumed the half-built #8840 ahead of
-  the never-dry stage (ladder first, polish last resort).
+- Found 1: the sealed west road above.
+- Ruled out, not filed: the respawn "lock" is the designed `deathT > 90`
+  gate; the phone's empty left pad row is pointer mode by design (#3108 —
+  canvas is the movement surface, drag walks the hero); the phone start tap
+  was hitting the AttractWatchButton (#1656), and the watch prover itself
+  then played the new west road into Fern Hollow before an ACT tap took
+  over — phone play verified end to end, no gap.
+- Harness artifacts, not wounds: a driver `walkTo` that broke 4 px short of
+  the exit threshold made the open road look closed twice (continuous hold
+  exits clean); `emberwoodcheck` shop-panel failures are the pre-existing
+  chrome-shell flake on this box (stashed baseline 426 pass/4 fail vs 428/2
+  with the change) — rule 3, recorded, moved on.
 
-## Open questions
+## What a player can play now
 
-- None filed this session — no open `waiting-jon` issues for lane d.
-  (Lane c's pass-144 report read and folded: none of its own; #8855 is lane
-  b's AWAITING question, deadline 2026-12-21T04:03Z — noted so nothing
-  evaporates, not this lane's to wait on.)
+EMBERWOOD end to end with the western vale: the road the signpost advertises
+is walkable — Fern Hollow, its shield chest and the vale are reachable on
+foot; death/respawn, the shop leg and phone play re-verified this session.
 
-## Depth
+## Folded standing notes (parked reports newer than this wrap)
 
-DEPTH: lane=d work=#8840 peak=150654 compactions=0
+- **Lane d**: PR #9120 (carve mist, #9113) open + MERGEABLE, awaiting its
+  critic verdict; #9131 (GRIND CITY shadow slice) yielded to it and waits —
+  lane b released cleanly this session. NO open questions.
+- **Lane e**: critic seat untouched; #9149/#9157 as parked. NO open questions.
+- **SSX is held**: slot-a's scout round #9156 (`building`) keeps that lane
+  inside SSX — the picker skips the flagship for every other lane.
+- **Director hat deferred**: `director=mini` is directing; the grind-city
+  squad shelf (2/4) is his call.
+
+## Open questions (links only — #605)
+
+- #9155 — Space Invaders: two missing details, draw them or leave them out?
+  (question, waiting-jon, lane:qa)
+
+## Waiting on Jon (links, not questions)
+
+- #8624 (COMET DRIFT HD crest law — README gap 1 is prose-owned; the picker's
+  mechanical ownsGap cannot see it, so idle-kick's `KICK COMET DRIFT HD 1` is
+  a false positive — the bullet forbids re-file/re-claim), #9065, #9030,
+  #8853.
+
+## Next for lane b
+
+- The ladder's next rung (picker; EMBERWOOD scout-log round 5 recorded,
+  #9175 closed). #9131 stays yielded until #9120 lands. Dev server port
+  5178 down at wrap time — start fresh; stop only via `scripts/devstop.sh`.

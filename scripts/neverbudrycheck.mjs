@@ -75,7 +75,7 @@ const idleDeclinesPhantom = (t) => /idle-kick\/i\.test\(q\.title/.test(t) && /\\
 // `QA —` convention prefix AND the work-item shape must BOTH be present,
 // so a complaint wearing the prefix keeps its full power (#3981 boundary).
 const idleDeclinesQaPass = (t) => /QA\\s\*\[—–-\]/.test(t)
-    && /polish pass\(es\)\?\|polish round\|polish carry\|fidelity pass\|first-time player pass/.test(t)
+    && /polish pass\(es\)\?\|polish round\|polish carry\|fidelity pass\|first-time player pass\|art gaps\? \\d\|from the #\\d\+ pass/.test(t)
 // #3479: the import regex must carry the default-alias branch — a shelf that
 // silently drops `import XGame from '../games/X'` mis-scores never-dry.
 const idleParsesDefaults = (t) => /\(\?:\\\{\[\^\}\]\*\\\}\|\\w\+\)\\s\+from/.test(t)
@@ -331,6 +331,33 @@ ok(weakestStage({ games: [{ dir: 'Ultima4', label: 'ULTIMA IV', gaps: [] }],
         '#2910 boundary: a complaint wearing the `QA —` prefix still weakens — the decline needs the work-item shape too (the RACCOON HEIST art-defect family)')
 }
 
+// ---- QA's ranked art-gap lists are work items too (#9063/#9075, 2026-12-19) --
+// Same leak one shape wider: `KICK Q*BERT -1 weak` on a gap-free README whose
+// only named source was #9063/#9075 (`QA — QBERT: art gaps 2-5 from the
+// #9058 pass`, `feedback` + `lane:qa`) — QA's ranked gap lists pulled from an
+// internal art pass, the same work-item family as #6513's polish pass. Worse
+// than the #2910 original: the phantom KICK means weakestStage never misses,
+// so the SCOUT rung (#7294) sat shut behind false weakness. The decline is
+// the ranked-list shape (numbered gaps, or a citation of a forge pass); a
+// real art complaint wearing `QA —` keeps its full power.
+{
+    ok(weakestStage({ games: [
+        { dir: 'QBert', label: 'Q*BERT', gaps: [] },
+        { dir: 'Pong', label: 'PONG', gaps: [] },
+    ], qaIssues: [
+        { title: 'QA — QBERT: art gaps 2-5 from the #9058 pass', body: 'ranked critique, bar: RETRO', labels: ['feedback'] },
+        { title: 'QA — QBERT: art gaps 3-5 from the #9058 pass', body: 'ranked critique, bar: RETRO', labels: ['feedback'] },
+    ], heldDirs: [] }) === null,
+        '#9063: a gap-free game named only by ranked art-gap work items scores 0 for the builder rung — never `KICK Q*BERT -1 weak` from QA\'s own pass list (the SCOUT rung stays reachable)')
+    ok(weakestStage({ games: [
+        { dir: 'QBert', label: 'Q*BERT', gaps: [] },
+        { dir: 'Pong', label: 'PONG', gaps: [] },
+    ], qaIssues: [
+        { title: 'QA — QBERT: the flying disc collapses to a narrow bar mid-spin', body: 'seen in play on desktop', labels: ['feedback'] },
+    ], heldDirs: [] }).dir === 'QBert',
+        '#9063 boundary: a real art complaint wearing the `QA —` prefix still weakens — the decline is the ranked-list shape, not the word "art" (#3981 law holds)')
+}
+
 // ---- Restored subsections do not score (#3553 follow-up, 2026-11-26) ----
 // `### Restored in …` subsections inside Honest gaps are shipped history. The
 // old parser stopped only at h2 and counted nine restored Adventure bullets as
@@ -361,9 +388,36 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // 2026-12-18): the lip tell closes that last bullet, so the shelf's SSX
     // gap list is EMPTY — every round-3 bullet has shipped and declines, and
     // the picker no longer kicks a free lane at SSX for phantom work.
+    // #7294 scout round 4 (slot d, 2026-12-19, #9002) then played the cabinet
+    // and left THREE open bullets; all three were filed the same session as
+    // owned queue work (#9022 = SSX#0 local two-player, #9023 = SSX#1 secret
+    // venues, #9024 = SSX#2 the roster's last two riders, each carrying its
+    // `gap:` id), and the round's top bullet (the career reward loop) closed
+    // as CLOSED (#9002). #9024 shipped (forge slot e, 2026-12-19): the
+    // roster's last two seats ride as the house's medal tiers — NOVA on the
+    // silver house, VEX on the gold — so the SSX#2 bullet closes and
+    // declines; TWO OPEN filed bullets remain. #9022 shipped (forge slot a,
+    // 2026-12-19): the couch 2P seat rides split-screen on one keyboard, so
+    // the SSX#0 bullet closes and declines; ONE OPEN filed bullet remains.
+    // #9023 shipped (forge slot a, 2026-12-19): the secret venues ride —
+    // PIPE DREAM (a showoff win opens it) and UNTRACKED (a finished freeride
+    // opens it) sit on earned spines past the rotation, so the SSX#1 bullet
+    // closes and declines and the SSX gap list is EMPTY — every filed bullet
+    // has shipped and declines, and no picker kicks a free lane at SSX for
+    // phantom work. The pin moves with the state exactly as #8815, #9024 and
+    // #9022 moved it: nothing phantom, nothing unowned.
+    // #9156 (forge slot a scout round, 2026-12-19): the round played SSX as a
+    // player and filed two bullets — the top one (the trick-name pop painting
+    // through the instructor card) CLOSED same session as CLOSED (#9156); the
+    // second (the watch-exit gate mismatch) filed as POLISH #9170 and rides as
+    // the one OPEN bullet. The pin moves 0 -> 1 the same way #9024, #9022 and
+    // #9023 moved it: nothing phantom (the closed bullet declines), nothing
+    // unowned (the open bullet names its issue).
     const gaps = parseGaps(read('src/games/SSX/README.md'))
-    ok(gaps.length === 0,
-        '#8546/#8815: parseGaps(SSX) === 0 — the kicker-lips bullet closes and declines with the #8543 card, the #8544 snowflakes and the #7294 closures')
+    const plain = gaps.map((g) => g.replace(/^\*\*/, ''))
+    ok(gaps.length === 1
+        && plain[0].startsWith('OPEN (#9170'),
+        '#8546/#8815/#9002/#9024/#9022/#9023/#9156/#9170: parseGaps(SSX) === 1 — the #9170 watch-exit bullet is the one OPEN filed bullet, owned by its issue; every other filed bullet has shipped as a named-unit closure; nothing phantom, nothing unowned')
 }
 {
     const md = read('src/games/Adventure/README.md')

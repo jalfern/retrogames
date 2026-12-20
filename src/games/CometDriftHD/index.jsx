@@ -19,13 +19,13 @@ import WatchButton, { WatchToast, AttractWatchButton } from '../../components/Wa
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import {
     S, trackGeometryStats, buildKart, makePool, buildArch, buildTireBars, buildSceneryItem, buildMesas, buildHills, wallTopYAt, worldAnchor, courseFloorY,
-    loadBuggy, decorateBuggy, kartYaw, BUGGY_SCALE, elevAt, roadRollYAt, roadRollAt, buildDriver, spinBlurAt, landingSquash, makeStreakPool, plateauYAt,
+    loadBuggy, decorateBuggy, kartYaw, BUGGY_SCALE, elevAt, roadRollYAt, seatRollYAt, seatBankAt, buildDriver, buildRearArt, REAR_ART, spinBlurAt, landingSquash, makeStreakPool, plateauYAt,
     applySkyDither, makeStarDefs, twinkle, makeBlobShadow, exhaustOutlets, BRAKE_IDLE, BRAKE_ON, STEER_MAX,
     hudScale, hudTop, tintFor, envWashFor, SKY_STOPS, refOverlayStats, attractLayout, attractSelectGeom, sunShadow, PILL_DOCK,
     buildKartGhost, GHOST, buildMesaShadows, MESA_SHADOW,
     bloomDiscs, BLOOM2D_MIN_LUMA,
 } from './scene.js'
-import { tracksidePlan, buildTracksidePrimitives, attachShelfProps, camCullHit, CULL_BIG_R } from './scenery.js'
+import { tracksidePlan, buildTracksidePrimitives, attachShelfProps, camCullHit, CULL_BIG_R, clampPx } from './scenery.js'
 import { makeWear, stampKarts, decayWear, deformGeo, scarStats, SAND_WEAR, STAMP_PLUME, syncMarks, simStats } from './sand.js'
 
 // =====================================================================
@@ -665,6 +665,14 @@ export default function CometDriftHD() {
             // survives the GLB swap and tilts with the suspension.
             const driver = buildDriver(ACCENT[k.color] || '#fff')
             m.add(driver)
+            // #8986 item 4: the rear glyph board rides the root too — the nose
+            // art inside the view dies with the GLB swap, and the chase camera
+            // only ever sees this tail anyway. Repositioned to the GLB anchor
+            // when the authored model lands below.
+            const rearArt = buildRearArt(ACCENT[k.color] || '#fff', kartMeshes.length)
+            rearArt.position.set(0, REAR_ART.primitive.y, REAR_ART.primitive.z)
+            m.add(rearArt)
+            m.userData.rearArt = rearArt
             scene.add(m)
             // #481 item 2: an ellipse hugging the buggy footprint that steers
             // with the kart, replacing the fixed-axis disc that dwarfed it.
@@ -709,6 +717,8 @@ export default function CometDriftHD() {
                 m.userData.brakeMat = dec.brakeMat
                 m.userData.wheelDefs = dec.wheels
                 km.spinMats = dec.spinMats
+                // #8986 item 4: the board moves to the authored tailgate anchor.
+                if (m.userData.rearArt) m.userData.rearArt.position.set(0, REAR_ART.glb.y, REAR_ART.glb.z)
                 // #1002: the ghost must mirror the AUTHORED body, not the
                 // primitive stand-in — rebuild it from the swapped group.
                 scene.remove(km.ghost)
@@ -1129,7 +1139,7 @@ export default function CometDriftHD() {
                 const k = g.karts[i]
                 const { m, shadow, spinMats, ghost, ghostMats } = kartMeshes[i]
                 const hT = elevAt(k.idx); const pT = Math.atan(k.grade || 0)
-                const rT = roadRollYAt(k.idx, k.lat || 0); const bT = -roadRollAt(k.idx)
+                const rT = seatRollYAt(k.idx, k.lat || 0); const bT = seatBankAt(k.idx, k.lat || 0)
                 k.hSm = k.hSm === undefined ? hT : k.hSm + (hT - k.hSm) * 0.4
                 k.rSm = k.rSm === undefined ? rT : k.rSm + (rT - k.rSm) * 0.4
                 k.rollSm = k.rollSm === undefined ? bT : k.rollSm + (bT - k.rollSm) * 0.3
@@ -1240,10 +1250,26 @@ export default function CometDriftHD() {
             const behind = surfaceAt((hx - fx0 * back) / S, (hz - fz0 * back) / S, P.hint)
             const needWall = behind.surf === 'sand' || behind.surf === 'wall'
                 ? Math.max(0, wallTopYAt(behind.i) + 0.45 - (hp + baseUp)) : 0
+            // The pin-escape crane: when BOTH the kart and the trail column
+            // are past the sim's wall clamp (the run-off escape pin — scout
+            // repro, straight into Gulch's first sweeper: kart lat 220, eye
+            // lat 227), the eye rides over the wall tops between camera and
+            // kart (+1.4u, the sightline to the kart clears the far top) so
+            // the frame keeps kart and road instead of ground-at-feet and a
+            // wall ridge. The certified line and every shipped seat pose
+            // (the #8285 cull seat, the #8542 spin pin) keep the kart at or
+            // under the clamp, so the term is the identity there.
+            const nCamC = TRACK.nearest((hx - fx0 * back) / S, (hz - fz0 * back) / S, P.hint)
+            let needCrane = 0
+            if (Math.abs(P.lat) > clampPx + 2 && Math.abs(nCamC.lat) > clampPx + 2) {
+                let top = wallTopYAt(nCamC.i)
+                for (let w = 2; w <= 26; w += 2) top = Math.max(top, wallTopYAt((nCamC.i + w + TRACK.N) % TRACK.N))
+                needCrane = Math.max(0, top + 1.4 - (hp + baseUp))
+            }
             let crest = hp
             for (let w = 4; w <= 32; w += 4) crest = Math.max(crest, TRACK.pts[(P.hint + w + TRACK.N) % TRACK.N].h * S)
             const needCrest = Math.max(0, crest + 0.6 - (hp + baseUp))
-            camLift += (Math.max(needWall, needCrest) - camLift) * 0.18
+            camLift += (Math.max(needWall, needCrest, needCrane) - camLift) * 0.18
             camera.position.set(hx - fx0 * back, hp + baseUp + camLift, hz - fz0 * back)
             // #8542: the camera's wall-band law. A spin against the wall swings
             // the trail camera ~100px outside the terrain ring — the eye ends up
@@ -1288,9 +1314,16 @@ export default function CometDriftHD() {
             if (propsGroup) {
                 const cx = camera.position.x / S
                 const cz = camera.position.z / S
+                // #8285 extension: past the sim's wall clamp the eye is in the
+                // run-off (escape / spin pin), where the thin line-side family
+                // is the point-blank slab, not scenery beside the line — cull
+                // any footprint containing the eye there; on the line band is
+                // false and the no-pop law is byte-identical.
+                const nCull = TRACK.nearest(cx, cz, g.karts[0].hint)
+                const band = Math.abs(nCull.lat) > clampPx + 2
                 for (const ch of propsGroup.children) {
                     const c = ch.userData.cull
-                    if (c) ch.visible = !camCullHit(cx, cz, c)
+                    if (c) ch.visible = !camCullHit(cx, cz, c, band)
                 }
             }
             camera.up.set(0, 1, 0)
@@ -1768,7 +1801,10 @@ export default function CometDriftHD() {
             hctx.shadowBlur = 0
             hctx.font = fa(A.name.fs)
             hctx.fillStyle = '#ffd840'
-            const spaced = 'H D · ' + COURSE.name.split('').join(' ')
+            // #8986 item 2: the title carries the identity, the band carries
+            // the name — the yellow line is the HD badge under COMET DRIFT and
+            // the selector row below is the only place the course name reads.
+            const spaced = 'H D'
             const realW = hctx.measureText(spaced).width
             const fit = Math.min(1, A.availW / Math.max(1, realW))
             if (fit < 1) {
@@ -1801,8 +1837,10 @@ export default function CometDriftHD() {
             hctx.font = fa(A.sel.fs)
             // #4026: flank the DRAWN name — the boxes used to hug only
             // COURSE.name measured unspaced, so the wider letter-spaced
-            // 'H D · NAME' line spilled over both chevron boxes.
-            const selNameW = realW * fit
+            // 'H D · NAME' line spilled over both chevron boxes. #8986 item 2:
+            // the yellow line lost the course name, so the boxes now flank the
+            // sel-row name itself — the widest thing drawn on that row.
+            const selNameW = hctx.measureText(COURSE.name).width
             const G = attractSelectGeom(W, H, u, A.sel.y, selNameW / 2)
             selGeomRef.current = G
             const nowP = performance.now()
@@ -1866,9 +1904,19 @@ export default function CometDriftHD() {
             // #1654: the discoverable WATCH line. Above the panel, in the sky —
             // the fitted stack inside the band shrinks-to-fit and owns every
             // pixel below b0; the road and the pad own everything above b1.
-            hctx.font = fa(Math.max(8, 9 * u))
+            // #8986 item 3: that sky strip is exactly where the start gantry's
+            // dark beams cross the attract frame — the thinnest text on the
+            // screen over the busiest geometry behind it. The cup badge's pill
+            // pattern gives it a floor, filling the #1654 reserved strip.
+            const hFs = Math.max(8, 9 * u)
+            hctx.font = fa(hFs)
+            const wHint = hctx.measureText(WATCH_ATTRACT_HINT).width
+            const yHint = Math.round(A.band[0] - Math.max(6, 6 * u))
+            round(W / 2 - wHint / 2 - 5 * u, yHint - hFs * 0.78, wHint + 10 * u, hFs * 1.1, hFs * 0.55)
+            hctx.fillStyle = 'rgba(8,10,22,0.72)'
+            hctx.fill()
             hctx.fillStyle = '#7dd39a'
-            hctx.fillText(WATCH_ATTRACT_HINT, W / 2, Math.round(A.band[0] - Math.max(6, 6 * u)))
+            hctx.fillText(WATCH_ATTRACT_HINT, W / 2, yHint)
             hctx.textAlign = 'left'
         }
 
@@ -2401,6 +2449,119 @@ export default function CometDriftHD() {
 
         window.__cometHDTest = {
             game: () => g,
+            // ---- QA probes for #8986 (the run-off slab) ----
+            // rayAt: cast from the chase camera through a screen point (NDC in,
+            // -1..1) and answer the hits — ancestor chain, material, world
+            // position — so a prop gets NAMED instead of guessed. darkScan:
+            // every near-black opaque mesh in the scene, chain + world pos.
+            rayAt: (nx, ny) => {
+                const rc = new THREE.Raycaster()
+                rc.setFromCamera({ x: nx, y: ny }, camera)
+                return rc.intersectObjects(scene.children, true).slice(0, 4).map((h) => {
+                    const chain = []
+                    for (let o = h.object; o; o = o.parent) chain.push(o.name || o.type)
+                    const ms = Array.isArray(h.object.material) ? h.object.material : [h.object.material]
+                    const m = (h.face && ms[h.face.materialIndex]) || ms[0]
+                    return {
+                        chain: chain.reverse().join('/'),
+                        name: h.object.name || h.object.type,
+                        ph: h.object.userData.ph ? (h.object.userData.phId || 'ph') : null,
+                        mat: m ? `${m.type} #${m.color ? m.color.getHexString() : '--'} op${m.opacity ?? 1}${m.transparent ? ' T' : ''}` : null,
+                        at: [h.point.x.toFixed(1), h.point.y.toFixed(1), h.point.z.toFixed(1)],
+                        dist: Math.round(h.distance),
+                    }
+                })
+            },
+            darkVis: () => {
+                // sRGB-space dark filter (getHexString is sRGB; the Color
+                // channels are linear and would mis-rank mid-greens), then
+                // project each hit to screen and raycast through its centre
+                // so the answer says what the PLAYER sees at that pixel.
+                const out = []
+                const v = new THREE.Vector3()
+                const rc = new THREE.Raycaster()
+                scene.traverse((o) => {
+                    if (!o.isMesh || !o.material) return
+                    const ms = Array.isArray(o.material) ? o.material : [o.material]
+                    const m = ms.find((mm) => mm.color)
+                    if (!m) return
+                    const hex = m.color.getHexString()
+                    const sum = parseInt(hex.slice(0, 2), 16) + parseInt(hex.slice(2, 4), 16) + parseInt(hex.slice(4, 6), 16)
+                    if (sum > 120) return
+                    o.getWorldPosition(v)
+                    const world = v.clone()
+                    v.project(camera)
+                    const rec = { hex, op: m.opacity ?? 1, name: o.name || o.type, ph: o.userData.ph ? (o.userData.phId || 'ph') : null, world: [Math.round(world.x * 10) / 10, Math.round(world.y * 10) / 10, Math.round(world.z * 10) / 10], ndc: [Math.round(v.x * 100) / 100, Math.round(v.y * 100) / 100], vis: v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 }
+                    if (o.geometry && !o.geometry.boundingBox) o.geometry.computeBoundingBox()
+                    if (o.geometry && o.geometry.boundingBox) {
+                        const s = o.geometry.boundingBox
+                        rec.size = [Math.round((s.max.x - s.min.x) * 10) / 10, Math.round((s.max.y - s.min.y) * 10) / 10, Math.round((s.max.z - s.min.z) * 10) / 10]
+                    }
+                    if (rec.vis) {
+                        rc.setFromCamera({ x: v.x, y: v.y }, camera)
+                        const h = rc.intersectObjects(scene.children, true)[0]
+                        if (h) {
+                            const chain = []
+                            for (let p = h.object; p; p = p.parent) chain.push(p.name || p.type)
+                            const hm = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material
+                            rec.hit = { chain: chain.reverse().join('/'), mat: hm ? `${hm.type} #${hm.color ? hm.color.getHexString() : '--'}` : null, dist: Math.round(h.distance) }
+                        }
+                    }
+                    out.push(rec)
+                })
+                return out
+            },
+            // ---- QA probe for CometDriftHD#1 (the run-off slab) ----
+            // slabVis: every BEAM-SHAPE mesh in the scene (world bbox >= 2u
+            // long horizontally, <= 1.5u tall — the scout's "horizontal beam"
+            // class), each projected to screen and centre-raycast so the answer
+            // says what the PLAYER sees at that pixel. No luma filter: the
+            // slab reads dark under the live lighting (a 0x565c66 board at
+            // dusk/noon-shadow passes no sRGB filter), so the census is by
+            // shape, and rayAt names the prop from the hit chain.
+            slabVis: () => {
+                const out = []
+                const v = new THREE.Vector3()
+                const rc = new THREE.Raycaster()
+                const box = new THREE.Box3()
+                scene.traverse((o) => {
+                    if (!o.isMesh || !o.geometry) return
+                    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox()
+                    const gb = o.geometry.boundingBox
+                    if (!gb) return
+                    box.copy(gb).applyMatrix4(o.matrixWorld)
+                    const sx = box.max.x - box.min.x
+                    const sy = box.max.y - box.min.y
+                    const sz = box.max.z - box.min.z
+                    const longH = Math.max(sx, sz)
+                    if (longH < 2 || sy > 1.5) return
+                    o.getWorldPosition(v)
+                    const world = v.clone()
+                    v.project(camera)
+                    const rec = {
+                        name: o.name || o.type,
+                        world: [Math.round(world.x * 10) / 10, Math.round(world.y * 10) / 10, Math.round(world.z * 10) / 10],
+                        size: [Math.round(sx * 10) / 10, Math.round(sy * 10) / 10, Math.round(sz * 10) / 10],
+                        ndc: [Math.round(v.x * 100) / 100, Math.round(v.y * 100) / 100],
+                        vis: v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1,
+                    }
+                    const ms = Array.isArray(o.material) ? o.material : [o.material]
+                    const m = ms[0]
+                    if (m && m.color) rec.hex = m.color.getHexString()
+                    if (rec.vis) {
+                        rc.setFromCamera({ x: v.x, y: v.y }, camera)
+                        const h = rc.intersectObjects(scene.children, true)[0]
+                        if (h) {
+                            const chain = []
+                            for (let p = h.object; p; p = p.parent) chain.push(p.name || p.type)
+                            const hm = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material
+                            rec.hit = { chain: chain.reverse().join('/'), mat: hm && hm.color ? hm.color.getHexString() : null, dist: Math.round(h.distance) }
+                        }
+                    }
+                    out.push(rec)
+                })
+                return out
+            },
             // ---- QA probes for #5780 (drift-rubber fold) ----
             foldRubber, // drain g.rubberDelta onto the DataTexture exactly like tickWorld does
             rubberCensus: () => {

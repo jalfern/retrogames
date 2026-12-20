@@ -7,10 +7,10 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime, rankLabel, ROSTER, contactPass } from '../src/games/SSX/sim.js'
-import { qualifies, loadUnlocks, saveUnlocks, LAWS, STARTERS, UNLOCK_KEY, beatBest, loadFreerideBest, saveFreerideBest, FREERIDE_BEST_KEY } from '../src/games/SSX/progress.js'
+import { makeGame, step, loadHeat, CFG, PLACE_PTS, cloneGame, stateHash, CARVE_FADE, grabKindFor, GRAB_NAMES, GRAB_POSES, flipDirFromTilt, bodyFromTilt, STICK_TILT, trickPreview, fmtTime, rankLabel, ROSTER, RIDER_COLORS, contactPass } from '../src/games/SSX/sim.js'
+import { qualifies, loadUnlocks, saveUnlocks, LAWS, STARTERS, UNLOCK_KEY, beatBest, loadFreerideBest, saveFreerideBest, FREERIDE_BEST_KEY, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, CAREER_KEY, RANKS, RANK_XP, emptyCareer, loadVenues, saveVenues, qualifiesVenues, VENUE_LAWS, VENUE_KEY } from '../src/games/SSX/progress.js'
 import { decide, PACE, SKILL, MISS, missChance } from '../src/games/SSX/planner.js'
-import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs } from '../src/games/SSX/course.js'
+import { buildCourse, terrainY, slopePos, COURSE_COUNT, HEATS, tournament, rotationName, gapAt, expressAt, chuteAt, GAP_X, EXPRESS, DS, WALL_X, sceneryPlan, SHELF_PROPS, outcropAt, gladeDefs, SECRET_COUNT, ALL_COURSES, venueById, venueCourseIdx } from '../src/games/SSX/course.js'
 import { MUSIC } from '../src/utils/AudioController.js'
 import { computeStandings } from '../src/games/SSX/net.js'
 import * as THREE from 'three'
@@ -683,6 +683,85 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     const attractReset = jsx.match(/if \(g\.end && screenRef\.current === 'attract'\) \{([\s\S]{0,220}?)\}/)
     ok('#7294 the attract reset rebuilds the visuals with the new field',
         !!attractReset && /setCourseVisuals\(\)/.test(attractReset[1]))
+}
+{ // #9002 scout: the career's reward loop — medals per set, XP, a rank walk.
+    // The original's World Circuit paid a medal per heat-set, XP grew the
+    // rider, and a NEWBIE→MASTER ladder named the standing (SSX (2000), EA
+    // Canada). These are the same laws on our books, pure and guarded.
+    // the medal law, pure: the tournament place pays gold/silver/bronze; P4+
+    // pays nothing; showoff scales off the house bank (x10/x5/x1 — a cleared
+    // house always pays at least bronze); warmup and freeride bank nothing.
+    ok('#9002 medal law: the podium pays — P1 gold, P2 silver, P3 bronze',
+        medalFor({ mode: 'race', end: 'win', place: 1 }) === 'GOLD' &&
+        medalFor({ mode: 'race', end: 'win', place: 2 }) === 'SILVER' &&
+        medalFor({ mode: 'race', end: 'lose', place: 3 }) === 'BRONZE')
+    ok('#9002 medal law: P4+ pays no medal',
+        medalFor({ mode: 'race', end: 'lose', place: 4 }) === null &&
+        medalFor({ mode: 'race', end: 'lose', place: 6 }) === null)
+    ok('#9002 medal law: showoff scales off the house — x1 bronze, x5 silver, x10 gold',
+        medalFor({ mode: 'showoff', end: 'win', score: CFG.showoffTarget }) === 'BRONZE' &&
+        medalFor({ mode: 'showoff', end: 'win', score: CFG.showoffTarget * 5 }) === 'SILVER' &&
+        medalFor({ mode: 'showoff', end: 'win', score: CFG.showoffTarget * 10 }) === 'GOLD')
+    ok('#9002 medal law: an uncleared house pays nothing',
+        medalFor({ mode: 'showoff', end: 'time', score: CFG.showoffTarget * 20 }) === null)
+    ok('#9002 medal law: warmup and freeride bank nothing',
+        medalFor({ mode: 'warmup', end: 'warm' }) === null &&
+        medalFor({ mode: 'freeride', end: 'done' }) === null)
+    // the XP law, pure: race place points x10 (the table rule 6 already pays);
+    // showoff score/100; a ride that banks nothing pays nothing
+    ok('#9002 xp law: the place table pays x10 — P1 100, P6 10',
+        xpFor({ mode: 'race', end: 'win', place: 1 }) === 100 &&
+        xpFor({ mode: 'race', end: 'lose', place: 6 }) === 10)
+    ok('#9002 xp law: showoff pays score/100',
+        xpFor({ mode: 'showoff', end: 'win', score: 12345 }) === 123)
+    ok('#9002 xp law: a ride that banks nothing pays nothing',
+        xpFor({ mode: 'freeride', end: 'done', score: 99999 }) === 0 &&
+        xpFor({ mode: 'warmup', end: 'warm', score: 99999 }) === 0)
+    // the rank walk: the original's ten names, monotone by construction
+    ok('#9002 rank law: ten names, NEWBIE at zero, MASTER at the top',
+        RANKS.length === 10 && RANKS[0] === 'NEWBIE' && RANKS[9] === 'MASTER')
+    ok('#9002 rank law: the walk is monotone and names the marks',
+        rankFor(0) === 'NEWBIE' && rankFor(RANK_XP[1] - 1) === 'NEWBIE' &&
+        rankFor(RANK_XP[1]) === RANKS[1] && rankFor(1e9) === 'MASTER')
+    // the bank, pure: a new book from the old plus one run's pay; a repeat
+    // never takes a medal back; the totals only grow
+    ok('#9002 bank law: a fresh book grows by one run',
+        JSON.stringify(bankCareer(emptyCareer(), { medal: 'GOLD', xp: 100 })) ===
+        JSON.stringify({ medals: { GOLD: 1, SILVER: 0, BRONZE: 0 }, xp: 100, runs: 1 }))
+    ok('#9002 bank law: medals stack and xp never goes back',
+        bankCareer({ medals: { GOLD: 1, SILVER: 1, BRONZE: 0 }, xp: 250, runs: 2 }, { medal: 'GOLD', xp: 100 }).medals.GOLD === 2 &&
+        bankCareer({ medals: { GOLD: 0, SILVER: 0, BRONZE: 0 }, xp: 250, runs: 2 }, { medal: null, xp: 0 }).xp === 250)
+    // persistence: a fresh device is a fresh career; the book round-trips;
+    // junk and corruption are a fresh career yet — the book never bricks
+    const stub = {
+        store: {},
+        getItem(k) { return Object.prototype.hasOwnProperty.call(this.store, k) ? this.store[k] : null },
+        setItem(k, v) { this.store[k] = String(v) },
+    }
+    globalThis.localStorage = stub
+    try {
+        ok('#9002 persist: a fresh device starts at zero',
+            JSON.stringify(loadCareer()) === JSON.stringify(emptyCareer()))
+        saveCareer({ medals: { GOLD: 2, SILVER: 1, BRONZE: 3 }, xp: 742, runs: 6 })
+        ok('#9002 persist: the career book round-trips',
+            JSON.stringify(loadCareer()) === JSON.stringify({ medals: { GOLD: 2, SILVER: 1, BRONZE: 3 }, xp: 742, runs: 6 }))
+        stub.store[CAREER_KEY] = '{not json'
+        ok('#9002 persist: a corrupted book is a fresh career yet', JSON.stringify(loadCareer()) === JSON.stringify(emptyCareer()))
+        stub.store[CAREER_KEY] = JSON.stringify({ medals: 'nope', xp: -5, runs: 1 })
+        ok('#9002 persist: a junk book is a fresh career yet', JSON.stringify(loadCareer()) === JSON.stringify(emptyCareer()))
+    } finally {
+        delete globalThis.localStorage
+    }
+    // the render pins: the sheet speaks the pay (medal, XP, rank, tally) and
+    // the select wears the standing — the mountain keeps score where a player
+    // can read it (#9002 scout: the original's sheets spoke medal and rank)
+    const jsx = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    ok('#9002 the sheet speaks the pay — medal, XP, rank and the tally',
+        /result\.medal \&\& \(/.test(jsx) && /result\.xp > 0/.test(jsx) &&
+        /RANK \$\{rankFor\(result\.career\.xp\)\}/.test(jsx) &&
+        /GOLD \{result\.career\.medals\.GOLD\}/.test(jsx))
+    ok('#9002 the select wears the standing — rank + tally line',
+        /data-career-line="1"/.test(jsx) && /RANK \{rankFor\(career\.xp\)\}/.test(jsx))
 }
 { // #889 the rotation names: seed 0 classic, seed 1 backcountry
     const names = (seed) => {
@@ -1651,17 +1730,21 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         /import \{ padState \}/.test(src) && /padState\.engaged \? padState\.x/.test(src))
 }
 
-// #8543 (phone landscape): the warmup lesson card is HUD furniture too — at
-// 844x390 the compact top band is a three-chip row plus the pop/air rows and
-// the card's old 15% slot painted the banner and the SCORE/mode chips over.
-// The pin keeps the compact+roomy anchor (11rem, under the stack) and the 15%
-// fallback (toolbar-short arms where the WATCH pill rides into the band,
-// portrait, desktop) in one place, so neither leg can drift back alone.
+// #8543 (phone landscape) then #9156 (scout slot a): the warmup lesson card
+// is HUD furniture too — at 844x390 a painted slot put it over the banner and
+// the SCORE/mode chips, and the 15% desktop slot sat ON the pop row at 720p
+// and on the portrait phone (band bottom ~158px vs 108px / 127px), so the
+// trick name painted through the instructor while the game teaches tricks.
+// The law is now measured, not painted: a ResizeObserver on the top band
+// carries its live bottom edge and the card rides 8px under it on every
+// geometry; the pin keeps that path and the pre-measurement fallback (old
+// compact anchor, then 15%) in one place, so neither leg can drift back alone.
 {
     const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/SSX/index.jsx'), 'utf8')
-    ok('#8543 the compact coach card anchors under the top band (11rem) with the 15% fallback and the 340px roomy floor intact',
-        /top: compact && roomy \? 'calc\(11rem \+ var\(--sat, 0px\)\)' : '15%'/.test(src) &&
-        /window\.matchMedia\('\(min-height: 340px\)'\)/.test(src))
+    ok('#9156 the coach card anchors under the measured top-band bottom (ResizeObserver + 8px gap) with the pre-measurement compact anchor then 15% as fallback',
+        /const ro = new ResizeObserver\(\(\) => setBandBottom\(el\.getBoundingClientRect\(\)\.bottom\)\)/.test(src) &&
+        /top: bandBottom \? `\$\{bandBottom \+ 8\}px` : compact \? 'calc\(11rem \+ var\(--sat, 0px\)\)' : '15%'/.test(src) &&
+        /ref=\{bandRef\}/.test(src))
 }
 
 // ---- #904 (Jon, phone): flips somersault front/back, inverts/carves roll ----
@@ -1814,10 +1897,16 @@ for (let c = 0; c < COURSE_COUNT; c++) {
 
 // ---- #8002 item 4: the rider roster — the pick rides, the stats are real ----
 {
-    // the table: six original riders, three classes of two, modest multipliers
-    ok('roster: six riders in three classes of two',
-        ROSTER.length === 6 && ROSTER.every((r) => r.name && r.klass) &&
-        ['ALLAROUND', 'FREESTYLER', 'DOWNHILLER'].every((c) => ROSTER.filter((r) => r.klass === c).length === 2))
+    // the table: eight original riders (#9024 — the cabinet wore eight),
+    // three classes, modest multipliers. Seats are APPEND-ONLY: the saved
+    // unlock book holds rider indices, so the first six never move.
+    ok('roster: eight riders — the cabinet wore eight (#9024)',
+        ROSTER.length === 8 && ROSTER.every((r) => r.name && r.klass) &&
+        ROSTER.filter((r) => r.klass === 'ALLAROUND').length === 3 &&
+        ROSTER.filter((r) => r.klass === 'FREESTYLER').length === 3 &&
+        ROSTER.filter((r) => r.klass === 'DOWNHILLER').length === 2)
+    ok('roster: one color per seat — the select swatch would crash on a hole',
+        RIDER_COLORS.length === ROSTER.length && RIDER_COLORS.every((c) => Number.isInteger(c) && c > 0))
     ok('roster: the stats are modest multipliers',
         ROSTER.every((r) => ['top', 'spin', 'tuck'].every((k) => r.stats[k] >= 0.95 && r.stats[k] <= 1.08)))
 
@@ -1829,6 +1918,7 @@ for (let c = 0; c < COURSE_COUNT; c++) {
     ok('pick: the default seat is the neutral all-rounder', JSON.stringify(def.riders[0].stats) === JSON.stringify(ROSTER[0].stats) && ROSTER[0].stats.top === 1 && ROSTER[0].stats.spin === 1 && ROSTER[0].stats.tuck === 1)
     ok('pick: an out-of-range id falls back to the default', JSON.stringify(makeGame('race', 0, 99).riders[0].stats) === JSON.stringify(ROSTER[0].stats))
     ok('pick: the solo modes ride the card too', JSON.stringify(makeGame('freeride', 0, 2).riders[0].stats) === JSON.stringify(ROSTER[2].stats) && JSON.stringify(makeGame('warmup', 0, 3).riders[0].stats) === JSON.stringify(ROSTER[3].stats))
+    ok('pick: the last two seats ride too (#9024)', JSON.stringify(makeGame('race', 0, 6).riders[0].stats) === JSON.stringify(ROSTER[6].stats) && JSON.stringify(makeGame('freeride', 0, 7).riders[0].stats) === JSON.stringify(ROSTER[7].stats))
     const kept = makeGame('race', 0, 4)
     loadHeat(kept, 1)
     ok('pick: the card survives the per-heat rebuild', JSON.stringify(kept.riders[0].stats) === JSON.stringify(ROSTER[4].stats))
@@ -1865,15 +1955,16 @@ for (let c = 0; c < COURSE_COUNT; c++) {
 
 // ---- #8002 item 4 stage 2: the unlock ladder — earned riders, pure laws ----
 {
-    // the table's half: three starters (one per class), three earned (one per
-    // class), every earned seat named by its gate and covered by a law
+    // the table's half: three starters (one per class), five earned (#9024 —
+    // the house's medal tiers open its last two), every earned seat named by
+    // its gate and covered by a law
     ok('unlock: three starters, one per class',
         STARTERS.length === 3 && ['ALLAROUND', 'FREESTYLER', 'DOWNHILLER'].every((c) =>
             STARTERS.filter((i) => ROSTER[i].klass === c).length === 1))
     const earned = ROSTER.map((r, i) => (r.earn ? i : -1)).filter((i) => i >= 0)
-    ok('unlock: three earned, one per class, every earned seat carries its gate word',
-        earned.length === 3 && ['ALLAROUND', 'FREESTYLER', 'DOWNHILLER'].every((c) =>
-            earned.filter((i) => ROSTER[i].klass === c).length === 1) &&
+    ok('unlock: five earned — every class earns one, the last two are the house tiers (#9024)',
+        earned.length === 5 && ['ALLAROUND', 'FREESTYLER', 'DOWNHILLER'].every((c) =>
+            earned.filter((i) => ROSTER[i].klass === c).length >= 1) &&
         earned.every((i) => typeof ROSTER[i].earn === 'string' && ROSTER[i].earn.length > 0))
     ok('unlock: every earned seat has exactly one law and every law names an earned seat',
         LAWS.length === earned.length && earned.every((i) => LAWS.filter((l) => l.rider === i).length === 1) &&
@@ -1890,6 +1981,14 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         qualifies({ mode: 'race', end: 'lose', place: 0 }).length === 0)
     ok('law: clearing the house opens SIG',
         JSON.stringify(qualifies({ mode: 'showoff', end: 'win', place: 0 })) === JSON.stringify([3]))
+    ok('law: the house silver opens NOVA — and one point below it, only SIG (#9024)',
+        JSON.stringify(qualifies({ mode: 'showoff', end: 'win', score: CFG.showoffTarget * 5 })) === JSON.stringify([3, 6]) &&
+        JSON.stringify(qualifies({ mode: 'showoff', end: 'win', score: CFG.showoffTarget * 5 - 1 })) === JSON.stringify([3]))
+    ok('law: the house gold opens the last seat — VEX (#9024)',
+        JSON.stringify(qualifies({ mode: 'showoff', end: 'win', score: CFG.showoffTarget * 10 })) === JSON.stringify([3, 6, 7]))
+    ok('law: the gates are the medal tiers the house already pays (#9002 ↔ #9024)',
+        medalFor({ mode: 'showoff', end: 'win', score: CFG.showoffTarget * 5 }) === 'SILVER' &&
+        medalFor({ mode: 'showoff', end: 'win', score: CFG.showoffTarget * 10 }) === 'GOLD')
     ok('law: the clock keeps it — nothing opens',
         qualifies({ mode: 'showoff', end: 'time', place: 0 }).length === 0)
     ok('law: warmup and freeride bank nothing, so they open no gate',
@@ -2128,6 +2227,246 @@ for (let c = 0; c < COURSE_COUNT; c++) {
             gm.holder.visible === false && gm.holder.scale.x === 0
             && gems[1].holder.visible === true && gems[1].gem.rotation.y === 520 * 0.05 + gems[1].phase)
     }
+}
+
+// #8922 (scout, lane e 2026-12-19): the play HUD's chrome reads in one theme
+// and vanishes in the other. The right-column chips carried NO text colour —
+// they inherited the page default (black) over bg-black/45 glass, which only
+// read because /45 composited to a mid-grey over day snow; over night snow the
+// same glass composites to near-black (pinned crop mean luma 13.9) and
+// speed/place/clock disappeared. The trick-meter caption was the mirror image:
+// light text on bare snow, ~2:1 over day snow. The house chrome language is
+// /60 glass + light text (select cards, result sheets). These gates read the
+// markup, so either failure mode — an inherited dark text colour, or glass too
+// thin to carry light text over either snow — goes red.
+{
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/SSX/index.jsx'), 'utf8')
+    const chipLines = src.split('\n').filter(
+        (l) => /data-hud="(score|heat|rank|clock|speed)"/.test(l) && /bg-black\//.test(l))
+    ok('#8922 every play-HUD chip carries /60-or-darker glass (thin glass cannot carry light text over day snow OR night snow)',
+        chipLines.length >= 7 && chipLines.every((l) => /bg-black\/[6-9][0-9](?![0-9])/.test(l)))
+    ok('#8922 every play-HUD chip sets its own light text colour — none inherits the page default (black text vanishes at night)',
+        chipLines.every((l) => /text-(cyan|yellow|orange|fuchsia)-(50|100|200|300)/.test(l)))
+    ok('#8922 the trick-meter caption rides glass with light text (it was light-on-bare-snow)',
+        /inline-block bg-black\/[6-9][0-9](?![0-9])[^"]*text-cyan-100">TRICK METER · FULL ARMS OVER/.test(src))
+}
+
+// ---- 10. #9022 couch 2P: two humans, one keyboard, honest books --------------
+{
+    // boots: the toggle seats exactly two humans and nobody else
+    const g2 = makeGame('race', 0, 0, { twoP: true })
+    ok('#9022 twoP seats exactly two humans', g2.twoP === true && g2.riders.filter((r) => r.isP).length === 2)
+    ok('#9022 seat 0 is YOU, seat 1 is P2 — never two YOUs', g2.riders[0].name === 'YOU' && g2.riders[1].name === 'P2')
+    ok("#9022 P2 rides the next roster card after P1's pick", g2.riders[1].stats === ROSTER[1].stats && g2.riders[0].stats === ROSTER[0].stats)
+    ok('#9022 both human seats start on the grid (gridBack 2)', g2.riders[0].s === -14 && g2.riders[1].s === -14)
+    ok('#9022 the CPUs keep the field law', g2.riders.slice(2).every((r) => !r.isP))
+    ok('#9022 warmup stays solo — the toggle cannot seat two on the practice line',
+        makeGame('warmup', 0, 0, { twoP: true }).twoP === false)
+    ok('#9022 solo default is untouched', makeGame('race').twoP === false && makeGame('race').riders.filter((r) => r.isP).length === 1)
+    ok('#9022 the 2P books exist as parallel columns',
+        g2.totTricks2 === 0 && g2.totCrashes2 === 0 && Array.isArray(g2.heatPlaces2) && g2.place2 === 0 && g2.end2 === null)
+
+    // the heat-end law: P1's line waits on P2's
+    const race = makeGame('race', 0, 0, { twoP: true })
+    run(race, 181)
+    const finS = race.course.finish * DS
+    race.riders[0].s = finS + 1
+    step(race, {}, {})
+    ok('#9022 P1 alone at the line does NOT open the ride-out', race.phase === 'run' && race.riders[0].finished && !race.riders[1].finished)
+    ok("#9022 P1's finish books the P1 column only", race.heatPlaces[0] >= 1 && !race.heatPlaces2[0])
+    race.riders[1].s = finS + 1
+    step(race, {}, {})
+    ok('#9022 when BOTH seats cross, the heat ends for the whole field', race.phase === 'heatEnd' && race.riders[1].finished)
+    ok("#9022 P2's finish books the P2 column", race.heatPlaces2[0] >= 1 && race.heatTimes2[0] > 0)
+    // solo flips on the first human line — byte-identical law
+    const solo = makeGame('race')
+    run(solo, 181)
+    solo.riders[0].s = solo.course.finish * DS + 1
+    step(solo, {})
+    ok('#9022 solo still flips the phase on the first line', solo.phase === 'heatEnd')
+
+    // both seats ride a full tournament under the CPU brain
+    const ap2 = (g, maxT = 400000) => {
+        let t = 0
+        while (!g.end && t < maxT) {
+            const riding = g.phase === 'run'
+            step(g, riding ? decide(g, g.riders[0]) : {}, riding ? decide(g, g.riders[1]) : {})
+            t++
+        }
+        return g
+    }
+    const full = ap2(makeGame('race', 0, 0, { twoP: true }))
+    ok('#9022 the 2P tournament runs to its end', full.end === 'win' || full.end === 'lose')
+    ok('#9022 both seats finish all three heats', full.heatPlaces.length === 3 && full.heatPlaces2.length === 3)
+    ok("#9022 both seats' trick books bank", full.totTricks > 0 && full.totTricks2 > 0)
+    ok("#9022 P1's place reads the CPUs only (1..5 among four)", full.place >= 1 && full.place <= 5)
+    ok('#9022 P2 gets its own place and verdict', full.place2 >= 1 && full.place2 <= 5 && (full.end2 === 'win' || full.end2 === 'lose'))
+
+    // freeride 2P: the first to the line ends the session and books BY SEAT
+    const fr = makeGame('freeride', 0, 0, { twoP: true })
+    ok('#9022 freeride 2P seats both humans, no field', fr.riders.length === 2 && fr.riders.every((r) => r.isP))
+    run(fr, 181)
+    fr.riders[0].tricksLanded = 3
+    fr.riders[1].tricksLanded = 7
+    fr.riders[1].s = fr.course.finish * DS + 1 // P2 first to the line
+    step(fr, {}, {})
+    ok('#9022 P2 first to the line still ends the freeride session', fr.end === 'done')
+    ok('#9022 freeride books BY SEAT INDEX, not by finisher', fr.totTricks === 3 && fr.totTricks2 === 7)
+
+    // showoff 2P: the house falls if EITHER seat beats the target
+    const so2 = makeGame('showoff', 0, 0, { twoP: true })
+    ok('#9022 showoff 2P seats both humans', so2.riders[0].isP && so2.riders[1].isP && so2.riders[1].name === 'P2')
+    run(so2, 181)
+    so2.showoffLeft = 1 / 60
+    so2.riders[0].score = 0
+    so2.riders[1].score = CFG.showoffTarget + 10
+    so2.riders[1].tricksLanded = 5
+    step(so2, {}, {})
+    ok('#9022 P2 beating the house wins the 2P showoff', so2.end === 'win')
+    ok("#9022 showoff 2P banks both seats' totals", so2.totTricks2 === 5 && so2.totTricks === 0)
+    // ...and the gate never leaks into solo: a high CPU score is not a win
+    const so1 = makeGame('showoff')
+    run(so1, 181)
+    so1.showoffLeft = 1 / 60
+    so1.riders[0].score = 0
+    so1.riders[1].score = CFG.showoffTarget + 10
+    step(so1, {})
+    ok("#9022 solo showoff ignores the field's score — the gate holds", so1.end === 'time' && so1.totTricks2 === 0)
+
+    // hash law: the flag rides the hash, solo hashes stay as pinned
+    const hSolo = stateHash(makeGame('race'))
+    const h2p = stateHash(makeGame('race', 0, 0, { twoP: true }))
+    ok('#9022 the 2P flag rides the state hash', hSolo !== h2p)
+    const ra = makeGame('race', 0, 0, { twoP: true })
+    const rb = makeGame('race', 0, 0, { twoP: true })
+    let ha = '', hb = ''
+    for (let i = 0; i < 600; i++) {
+        step(ra, { steer: 1 }, { steer: -1 })
+        step(rb, { steer: 1 }, { steer: -1 })
+        if (i % 100 === 0) { ha += stateHash(ra); hb += stateHash(rb) }
+    }
+    ok('#9022 2P replay is hash-for-hash identical', ha === hb && ha.length > 0)
+
+    // rankLabel: the seat picks the mirror, solo string unchanged
+    const rg = makeGame('race', 0, 0, { twoP: true })
+    rg.riders[0].place = 3
+    rg.riders[1].place = 5
+    ok('#9022 rankLabel(g) is the seat-0 string', rankLabel(rg) === 'P3/6')
+    ok('#9022 rankLabel(g, 1) reads seat 2', rankLabel(rg, 1) === 'P5/6')
+    ok('#9022 solo rankLabel is byte-identical to before', rankLabel(makeGame('race')) === 'P1/6')
+}
+
+// ---- #9023: the secret venues — earned spines that ride past the rotation ----
+{
+    // the shelf: two venues, past the six rotation mountains, one mode each
+    ok('#9023 two secret venues exist past the rotation',
+        SECRET_COUNT === 2 && ALL_COURSES === COURSE_COUNT + 2)
+    const pipe = venueById('pipe'), untracked = venueById('untracked')
+    ok('#9023 each venue demands exactly one mode', pipe.mode === 'showoff' && untracked.mode === 'freeride')
+    ok('#9023 an unknown id is not a venue', venueById('junk') === null && venueCourseIdx('junk') === -1)
+    ok('#9023 the venue slots sit past the rotation',
+        venueCourseIdx('pipe') === COURSE_COUNT && venueCourseIdx('untracked') === COURSE_COUNT + 1)
+
+    // the rotation never sees them: tournament() wraps at COURSE_COUNT
+    ok('#9023 tournament() never returns a secret slot',
+        [0, 1, 2, 3, 7, 99, 12345].every((sd) => tournament(sd).every((i) => i >= 0 && i < COURSE_COUNT)))
+    ok('#9023 buildCourse builds the venues by name, keeping the raw idx',
+        buildCourse(COURSE_COUNT).name === 'PIPE DREAM' && buildCourse(COURSE_COUNT).idx === COURSE_COUNT &&
+        buildCourse(COURSE_COUNT + 1).name === 'UNTRACKED' && buildCourse(COURSE_COUNT + 1).idx === COURSE_COUNT + 1)
+    ok('#9023 the venue spines are mountains like any other',
+        buildCourse(COURSE_COUNT).N > 0 && buildCourse(COURSE_COUNT + 1).N > 0 &&
+        buildCourse(COURSE_COUNT).finish > 0 && buildCourse(COURSE_COUNT + 1).finish > 0)
+
+    // the sim's mode law: a venue rides in the mode it demands; anything
+    // else is ignored and the game is the pre-venue build
+    const pg = makeGame('showoff', 0, 0, { venue: 'pipe' })
+    ok('#9023 showoff + pipe rides PIPE DREAM on its own slot',
+        pg.venue === 'pipe' && pg.course.name === 'PIPE DREAM' && pg.course.idx === COURSE_COUNT)
+    const ug = makeGame('freeride', 0, 0, { venue: 'untracked' })
+    ok('#9023 freeride + untracked rides UNTRACKED on its own slot',
+        ug.venue === 'untracked' && ug.course.name === 'UNTRACKED' && ug.course.idx === COURSE_COUNT + 1)
+    const mg = makeGame('freeride', 0, 0, { venue: 'pipe' })
+    ok('#9023 a mode mismatch is ignored — the rotation ride stands',
+        mg.venue === null && mg.course.name === buildCourse(tournament(0)[0]).name)
+    const jg = makeGame('showoff', 0, 0, { venue: 'junk' })
+    ok('#9023 an unknown venue is ignored — the showoff default stands',
+        jg.venue === null && jg.course.name === buildCourse(2).name)
+    const ng = makeGame('showoff', 0, 0)
+    ok('#9023 no venue is the pre-venue showoff', ng.venue === null && ng.course.name === buildCourse(2).name)
+
+    // hash law: the venue rides the hash; the solo rotation hashes stay put
+    const hPipe = stateHash(makeGame('showoff', 0, 0, { venue: 'pipe' }))
+    const hSo = stateHash(makeGame('showoff', 0, 0))
+    ok('#9023 the venue flag rides the state hash', hPipe !== hSo)
+    const ha = makeGame('showoff', 0, 0, { venue: 'pipe' })
+    const hb = makeGame('showoff', 0, 0, { venue: 'pipe' })
+    let h1 = '', h2 = ''
+    for (let i = 0; i < 600; i++) {
+        step(ha, { steer: 1 }); step(hb, { steer: 1 })
+        if (i % 100 === 0) { h1 += stateHash(ha); h2 += stateHash(hb) }
+    }
+    ok('#9023 venue replay is hash-for-hash identical', h1 === h2 && h1.length > 0)
+
+    // the laws, pure: one showoff win opens PIPE DREAM, one banked freeride
+    // opens UNTRACKED; nothing else opens anything
+    ok('#9023 law: a showoff win opens PIPE DREAM',
+        JSON.stringify(qualifiesVenues({ mode: 'showoff', end: 'win' })) === JSON.stringify(['pipe']))
+    ok('#9023 law: a finished freeride opens UNTRACKED',
+        JSON.stringify(qualifiesVenues({ mode: 'freeride', end: 'done' })) === JSON.stringify(['untracked']))
+    ok('#9023 law: a showoff timeout, a race, a warmup, an empty book open nothing',
+        qualifiesVenues({ mode: 'showoff', end: 'time' }).length === 0 &&
+        qualifiesVenues({ mode: 'race', end: 'win' }).length === 0 &&
+        qualifiesVenues({ mode: 'warmup', end: 'warm' }).length === 0 &&
+        qualifiesVenues({}).length === 0)
+
+    // persistence: both venues locked on a fresh device; the book round-trips
+    // and drops stale ids, the way the rider ladder's does
+    ok('#9023 persist: a fresh device has no venues', JSON.stringify(loadVenues()) === '[]')
+    const stub = {
+        store: {},
+        getItem(k) { return Object.prototype.hasOwnProperty.call(this.store, k) ? this.store[k] : null },
+        setItem(k, v) { this.store[k] = String(v) },
+    }
+    globalThis.localStorage = stub
+    try {
+        saveVenues(['untracked', 'pipe', 'pipe'])
+        ok('#9023 persist: the book round-trips, deduped', stub.store[VENUE_KEY] === JSON.stringify(['untracked', 'pipe']))
+        ok('#9023 persist: the saved book comes back', JSON.stringify(loadVenues()) === JSON.stringify(['untracked', 'pipe']))
+        stub.store[VENUE_KEY] = '["pipe", "junk", 42]'
+        ok('#9023 persist: a stale id drops, the real one stays', JSON.stringify(loadVenues()) === JSON.stringify(['pipe']))
+        stub.store[VENUE_KEY] = '{not json'
+        ok('#9023 persist: a corrupted book falls back to locked', JSON.stringify(loadVenues()) === '[]')
+    } finally {
+        delete globalThis.localStorage
+    }
+
+    // the rides: the autopilot clears the house on PIPE DREAM (and brushes
+    // every crystal on the measured corridors) and banks the freeride on
+    // UNTRACKED — the laws' proof rides, the same autopilot the gates use
+    const ps = makeGame('showoff', 0, 0, { venue: 'pipe' })
+    autopilot(ps)
+    ok('#9023 PIPE DREAM is winnable — the autopilot beats the house',
+        ps.end === 'win' && ps.riders[0].score > CFG.showoffTarget)
+    ok('#9023 the venue showoff brushes its crystals — all four, every ride',
+        ps.course.crystals.length === 4 && ps.course.crystals.every((cy) => cy.spent))
+    const uf = makeGame('freeride', 0, 0, { venue: 'untracked' })
+    autopilot(uf)
+    ok('#9023 UNTRACKED banks the freeride — the line ends the ride',
+        uf.end === 'done' && uf.why.startsWith('FREERIDE DONE') && uf.riders[0].finished)
+    // the book law reads the ride's own result — the wins above open their gates
+    ok('#9023 the PIPE DREAM ride opens its own gate', qualifiesVenues({ mode: ps.mode, end: ps.end }).includes('pipe'))
+    ok('#9023 the UNTRACKED ride opens its own gate', qualifiesVenues({ mode: uf.mode, end: uf.end }).includes('untracked'))
+
+    // 2P rides the venue too — both seats on the same secret mountain
+    const p2 = makeGame('showoff', 0, 0, { twoP: true, venue: 'pipe' })
+    ok('#9023 2P showoff rides the venue', p2.venue === 'pipe' && p2.twoP && p2.course.name === 'PIPE DREAM')
+    const f2 = makeGame('freeride', 0, 0, { twoP: true, venue: 'untracked' })
+    ok('#9023 2P freeride rides the venue', f2.venue === 'untracked' && f2.twoP && f2.course.name === 'UNTRACKED' && f2.riders.length === 2)
+
+    // the race never rides a venue, whatever the book says
+    const rg = makeGame('race', 0, 0, { venue: 'pipe' })
+    ok('#9023 the race ignores every venue — the tournament stands',
+        rg.venue === null && rg.course.name === buildCourse(tournament(0)[0]).name)
 }
 
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)

@@ -337,6 +337,102 @@ mirroring clouds or seating land — each turns the suite red.
 
 ## Honest gaps vs the original
 
+Scout notes (SCOUT MYST rotation #9, #9181, slot c, 2026-12-20): the island
+was played as a player would — attract, a full desktop run on real keys to
+both endings (atrus with the eight pages placed, then the red-book trap to
+sirrus) with all 95 in-run messages read for story flow, every reached
+node's settled arrival frame at 1280×720 with offline pixel-luminance
+stats, the four dial panels and the marker/spectator overlays, and phone
+legs at 390×844 portrait (trusted touch tap-to-start, the organic stair
+climb, library, red book, shelf note) and 844×390 landscape; zero
+pageerrors. Player-visible only. Bullet 1 is the top gap: built + shipped
+in this PR. Two suspects were cleared by measurement, not by eye: the
+selTop caption's "huge moon overhead" — the disk reads at luminance 216
+against the sky's 133, the tone-mapped mint sky fooled the eye (the #9016
+re-seat holds) — and the phone rotate-card / portrait letterbox, round 8's
+designed gate, unchanged.
+
+1. ~~**The library — the hub every Age returns to — arrived as a black
+   void: its shell rendered at median 7/255 against the cave's 37 and the
+   cabin's 30 (walls 7, floor 23), so the room a player crosses a dozen
+   times a run read as darkness around its own puzzles.** The #8203 wash
+   lit the hot spots but decayed to ~0.3 irradiance at the radius-7 wall,
+   and no centre light can reach that shell without scorching the floor
+   under it: the room's own shelves, rug and exits were the void.~~
+   **CLOSED by this PR (slot c)** — the wash now carries the shell (16→36)
+   and three candle sconces on the shelf tops (the hearth candle's own
+   idiom: brass stick, emissive flickering flame, steady light) pool light
+   on the east aisle, the book wall and the west aisle — three beat five at
+   equal median (13.8 vs 14.2) for two fewer scene-wide lights. The room
+   reads as candlelit wood: probe median 19 against a new gate's 12. The
+   gate is new this PR: `mystviewcheck`'s interior shell law — the `lum()`
+   probe renders each room's arrival frame through the player camera and
+   reads the frame's luminance off the canvas; all five interiors pass
+   (library 19, cave 40, cabin 34, towerBase 46, towerTop 63). The old
+   `lit` law passed while the room was black because it measured hot-spot
+   irradiance, not the shell.
+
+Scout notes (SCOUT MYST rotation #8, #9010, slot a, 2026-12-19): the island
+was played as a player would after the QA fresh-eyes review of the same
+morning — attract, the arrival frame of every reached node at 1280×720
+(94 view probes), the three landmark-suspect views ray-diagnosed, and the
+390×844 phone leg (rotate card, portrait play); zero pageerrors. Player-
+visible only. Bullet 1 is the top gap: built + shipped in this PR. The
+`views()` landmark gate itself was wrong in two ways and is fixed here too
+(a center ray can never hit a closed building or a ring — the harness, not
+the game, was failing the library and the summit gear).
+
+1. ~~**The cliff path arrived under a black ceiling: the player's first
+   step onto the island's shore path was a stone slab overhead.** The four
+   stepping stones climbed AWAY from the arrival eye — the first tread sat
+   at y 4.75, 0.55 above the camera at 1.2 units, so its unlit underside
+   was a black slab across the top of the frame — and the far cliff face
+   stood on a slot: its bottom sat at the flat's 4.2 while the cut floor
+   fell away beneath it (3.5 at z 6, 2.4 at z 3.5), so the dusk horizon
+   showed through as a pink seam under the wall the caption calls "a path
+   cut into the cliffs above the sea".~~
+   **CLOSED by this PR (slot a)** — the stones now follow the cut down
+   toward the sea, every tread seated on `groundHeight` at or under eye
+   height, and the cliff face is re-seated to the ground (12×12.4 at y 6.6,
+   bottom buried in the slope). The arrival frame reads as the caption
+   promises: cliff walls left and right, the water corridor between, no
+   ceiling. Proven by the same probe that failed it: `mystviewcheck`'s
+   cliffPath landmark law was red before, green after.
+2. **The summit ledge is a flat green sheet and the moon is not there**
+   (filed #9016).
+   `selTop`'s caption promises "the moon huge overhead, and a brass gear in
+   a wall slot" — the gear reads (center frame, brass ring in its stone
+   plate), but no moon appears at any yaw the node can produce, and the
+   bottom half of the arrival frame is one smooth untextured green plane:
+   the ledge the player stands on has no stone, no grit, no edge — half the
+   frame is a color. The 1993 summit framed the moon over the works.
+   ~~the old seat could not answer the caption~~
+   **CLOSED by #9016 (slot a, fix PR #9041)** — the moon was seated at (30, 17, 26):
+   its projected box landed inside the arrival frame while the right rock
+   shoulder hid the disk at every heading the node can produce, so the
+   caption's moon drew nothing at any yaw. It moved to (29.6, 24.1, 24.6)
+   r 8 — bearing 44 deg, elevation 19 deg, the same low-green-white placement
+   `selSound` carries — where the sightline clears both shoulders and the
+   disk reads huge in the upper-left sky (center NDC -0.76, +0.69; the top
+   limb clips the frame edge on purpose, and the right limb passes behind
+   the wall shoulder at true depth). The ledge wears the plateau treatment:
+   a `selenG` gravel bed (#7885's law — the ground leaves its sky's hue
+   family) tiled at gravel scale, a dressed-stone curb at the lip, flagstones
+   and grit boulders set into it, the bed top held at 9.38 so every tuft and
+   boulder keeps its seat. Proven by a new law in `mystviewcheck`: the
+   fan-verified `spotNdc` hit plus the disk center in frame (below).
+3. **The cage's deck never enters its own frame.** `mechCar`'s caption is
+   "the deck grates over the drop" and the grate is real (underfoot, at the
+   player's feet) — but the lens is level and turn is yaw-only, so no
+   control ever brings the deck or the drop into frame; the arrival shows
+   gears and void. The drop the caption hangs on is never seen. Filed
+   #9028 and **CLOSED by #9028 (QA gpu3090, fix PR #9069)** — the pose
+   question was decided with a per-node pitch: `mechCar` carries
+   `pitch: -0.55` (the grate underfoot), `aim()` applies it after the
+   euler set and the `views()` probe mirrors the line, so the deck grate
+   reads in the arrival frame (~13% of cells against the 8% law, and the
+   dominant surface — `mystviewcheck`'s `mechCar` block).
+
 Scout notes (SCOUT MYST rotation #4, #7294, slot e, 2026-12-17): the island
 was played as a player would — attract, the full proven route on real actions
 at player pace (every message, panel and book read), all 27 reached node views
@@ -843,6 +939,14 @@ built + shipped in this PR; bullet 2 stays OPEN for the next lane.
    across the view grid, ≥ 1.4 — envFrac cannot separate a smeared frame from
    a roomy one, both ~0.97 shell cells, but the shell's distance does: 0.92
    vs 3.03). Fail-proven by hand: the old pose turned both laws red.
+   #9016 grew two fields on each `spotNdc` entry: `cx`/`cy`, the spot mesh's
+   unclamped center in NDC, and `hit` — a 7×7 ray fan over the projected box
+   whose first hit must come back on the spot mesh itself (the landmark fan's
+   identity test). The box alone cannot tell a seated target from an occluded
+   one: the old selTop moon projected inside the arrival frame while the rock
+   shoulder hid the disk at every heading. Gates read the center (limbs of an
+   intentionally huge target may clip the frame edge); the cabin's full-box
+   law stays untouched.
 2. **CLOSED by #8681 (forge slot e 2026-12-18 — the threshold breathes).**
    The island's landing was a dead photograph: `amb: 'wind'` played over a
    frame whose canvas was byte-identical across an 8-second window at every
@@ -918,6 +1022,64 @@ built + shipped in this PR.
    3.03). `mystcheck` grew the pin: the trio exists, every source is a pool
    (intensity ≤ 2.2, reach ≤ 9), and the shell's grain is a clone at repeat —
    fail-proven by hand (the old 9/18 candle turned the pool law red).
+
+Scouted 2026-12-19 by FORGE slot a (`SCOUT MYST` rotation #7, #7294 — the
+rotation's oldest unheld survivor): a full player playthrough, not a visual
+sweep — the canonical route end to end on real actions (dock → 4/4 pages →
+the atrus ending), the rocket route end to end (the door's three acts → the
+silo → board → ignite → the surface ending), unpinned resume (landing →
+landing), and the 390×844 phone leg started and played by touch only; zero
+pageerrors on every leg. Player-visible only. Bullet 1 is the top gap: filed
+#8906 and built + shipped in this PR.
+
+1. ~~**The title and the ending swallowed taps: a phone player could neither
+   start nor relink.** The shell law is "attract first — any key or tap
+   starts", and the phone is a declared surface, but the attract and ending
+   overlays were plain `absolute inset-0` divs over the canvas with no pointer
+   handler of their own — they ate every tap before it could reach the
+   canvas, where the correct `startPlay()`/`restart()` branches live. A phone
+   visitor's title said PRESS ANY KEY TO START (there is no key), and the
+   only tap that moved anywhere landed on the ▶ WATCH pill — the island
+   playing *itself*, not the player; the ending promised "SPACE / TAP — LINK
+   TO MYST AGAIN" and a tap there did nothing, so a player who reached a
+   fate was stuck with no way to relink. Desktop mouse clicks on the title
+   were dead the same way.~~
+   **CLOSED by #8906 (forge slot a, this PR)** — both overlays now re-dispatch
+   the same synthetic `keydown` the WATCH pill already uses
+   (`onPointerDown` → `KeyboardEvent('keydown', { code: 'Space' })`), so a tap
+   runs the tested key path (`onKeyDown`: attract → any key starts, ending →
+   Space/Enter relinks); no new state, no rule change. `attract.js`'s `PRESS`
+   reads 'TAP TO START' on a coarse pointer and keeps the shell's original
+   elsewhere (the `typeof window` guard keeps the node-side static audits on
+   the desktop string; the pinned `{PRESS}` JSX is untouched). Verified with
+   real taps and clicks: a phone tap starts the island (the pad shows its six
+   chips), a desktop title click starts it, and an ending click relinks to
+   the dock.
+
+Scouted 2026-12-19 by QA lane gpu3090 (PC 3090 1, #8920 item 3 — fresh eyes,
+resumed claim): a visual review, not an action replay — the canonical route
+views and the rocket route (nearRocket → cave → seam → silo → the surface
+ending) shot at 1280×720 and 390×844 against `docs/ART.md` and the 1993
+original; zero pageerrors on both legs. The desktop views all read (dock,
+stairTop flagstones, the cave's four true stars, cliffPath, library,
+chanWheel, the rocket climb with its live age HUD, the relink prompt). One
+player-visible bullet, the top gap, built + shipped in this PR.
+
+1. ~~**On a phone the message bar sat under the thumbs.** MYST is the one
+   title whose bottom-anchored chrome is *text* — the arrival/action message
+   bar (`absolute bottom-0`, bg-black/70) — and the fixed VirtualControls
+   pad (stick + USE) docks over the same band on touch: the first message
+   line was cut mid-word on the dock arrival and the cave note, the two
+   frames a phone player reads most. The 1993 game had no pad, so this was
+   purely our shell colliding with our own copy.~~
+   **CLOSED (QA gpu3090, this PR)** — VirtualControls now publishes the
+   bottom-fixed chrome's top edge as `--vcpad-h` on `:root` while the bar is
+   drawn (pad rect + any fixed sibling in the lower half, so the PAD · STICK
+   chip counts too); the message bar's `bottom` reads `var(--vcpad-h, 0px)`.
+   Unset — and therefore pixel-identical — on desktop and wherever the pad
+   is not drawn (probe: `--vcpad-h` empty, bar bottom = viewport bottom at
+   1280×720); on 390×844 the property measures 122px and both message lines
+   read clear of chip and pad. No rule, view or control change.
 
 ## WATCH key (#1624)
 

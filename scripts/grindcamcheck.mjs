@@ -31,6 +31,8 @@
 
 import { makeGame, step, stateOf } from '../src/games/GrindCity/sim.js'
 import { parkHeight, BOUND, SECRET, RAILS, railAt, railClosest } from '../src/games/GrindCity/park.js'
+import { crowdKeepOff, CROWD_R } from '../src/games/GrindCity/ambience.js' // #9078 L10 — the figure table the rig's columns come from
+import { STREAMS, CHARS } from './lib/grindbaseline-streams.mjs' // #9078 — the recorded frozen streams the instance rows drive
 import { botPad, makeBot } from '../src/games/GrindCity/planner.js'
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -52,6 +54,17 @@ const MUTS = {
     clampgut: [['clamp(pos) {\n            const g', 'clamp(pos) {\n            return //']],
     railzero: [['export const CAM_RAIL_R = 0.45', 'export const CAM_RAIL_R = 0']],
     railclear: [['&& railProximity(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t).d >= CAM_RAIL_R', '']],
+    propclear: [['&& propClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0', '']],
+    // #9054 L8 — gut the walk's band term: the band-hug seats settle INSIDE the
+    // street wall's face and the sight line crosses it — red.
+    wallclear: [['\n                    && bandClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0', '']],
+    // #9078 L9 — gut the surround/crowd cap: the lot head's body eases out
+    // through the far-city mass's face (the sheet's frame-01, ~55 ticks of pale
+    // wall) and the east head's lens seats in the haze bank's band — red.
+    masscap: [['const target = Math.min(blocked ? s : d, sSC)', 'const target = blocked ? s : d']],
+    // #9078 L10 — gut the cap's crowd term: the body lands inside a figure's
+    // column and stays there — red.
+    crowdclear: [['const clearSC = (t) => massClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0\n                    && crowdClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t, crowd) >= 0', 'const clearSC = (t) => massClearance(sk.x + ux * t, sk.y + uy * t, sk.z + uz * t) >= 0']],
     railpush: [['if (h.d < CAM_RAIL_R && pos.y < h.y + CAM_RAIL_R) pos.y = h.y + CAM_RAIL_R', ';']],
     riseflat: [['pos.y = Math.max(pos.y, floor + CAM_MARGIN)', ';']],
     liftsnap: [['lift += Math.max(-maxStep, Math.min(maxStep, dl))', 'lift = liftT']],
@@ -91,9 +104,10 @@ const CAM = await (async () => {
     const abs = (p) => new URL(`../src/games/GrindCity/${p}`, import.meta.url).href
     src = src.replace(/from '\.\/park\.js'/g, `from '${abs('park.js')}'`)
         .replace(/from '\.\/sim\.js'/g, `from '${abs('sim.js')}'`)
+        .replace(/from '\.\/ambience\.js'/g, `from '${abs('ambience.js')}'`)
     return import(camUrl(src))
 })()
-const { makeCamRig, camPose, camClearance, camPinch, LIFT_RATE, LIFT_MAX, LIFT_DEPTH_K, LIFT_DEPTH_MAX, CAM_MARGIN, CAM_FLOOR_MARGIN, CAM_MIN_D, CAM_PIN_SNAP, PIN_RATE, CAM_RAIL_R, SHAKE_KEEP, FOV_PIN, camBank, CAM_BANK_GAIN, CAM_BANK_MAX, rideJuice, FOV_RIDE, RIDE_BACK, RIDE_LEAD, RIDE_FAST } = CAM
+const { makeCamRig, camPose, camClearance, camPinch, bandClearance, LIFT_RATE, LIFT_MAX, LIFT_DEPTH_K, LIFT_DEPTH_MAX, CAM_MARGIN, CAM_FLOOR_MARGIN, CAM_MIN_D, CAM_PIN_SNAP, PIN_RATE, CAM_RAIL_R, SHAKE_KEEP, FOV_PIN, camBank, CAM_BANK_GAIN, CAM_BANK_MAX, rideJuice, FOV_RIDE, RIDE_BACK, RIDE_LEAD, RIDE_FAST } = CAM
 
 // Independent physical bound for L4 (never reads CAM_RAIL_R, so a mutated
 // radius can't make its own row trivially true): bar 0.055 + near plane 0.1 +
@@ -689,6 +703,281 @@ ok('#4369 pins: rail keep-off ≥ bar+near+shake (+slack), depth cap sane, FOV r
     ok('#3941 s138 honest by construction — sim.js mentions no rideJuice/FOV_RIDE/RIDE_BACK/RIDE_LEAD/RIDE_FAST and RUN_V stays 12 (the whole tell is presentation off committed speed)',
         !/rideJuice|FOV_RIDE|RIDE_BACK|RIDE_LEAD|RIDE_FAST/.test(simSrc138)
         && /export const RUN_V = 12\b/.test(simSrc138))
+}
+
+// ── #9001 L7 prop keep-off — the witness that kills propclear ───────────────
+// INDEPENDENT measurement (own column maths over ambience's PROP_COLLIDERS, so
+// the law can't pass by sharing a bug with camrig's propClearance) + a synthetic
+// teeth block: a body placed inside a prop column on an otherwise-clean line
+// MUST come back blocked and placed OUTSIDE the keep-off. Gut the walk's prop
+// term (propclear) and every clean-line tooth goes unblocked — red.
+{
+    const AMB = await import('../src/games/GrindCity/ambience.js')
+    const props = AMB.PROP_COLLIDERS
+    const propNear = (p) => {
+        let best = Infinity
+        for (const c of props) {
+            const ay = p.y < c.y0 ? c.y0 : p.y > c.y1 ? c.y1 : p.y
+            const m = Math.hypot(p.x - c.x, p.y - ay, p.z - c.z) - c.r
+            if (m < best) best = m
+        }
+        return best
+    }
+    ok('#9001 L7 the collider table is the kit own placements (non-vacuous: props exist)',
+        props.length >= 20 && props.every((c) => c.r > 0 && c.y1 > c.y0),
+        `${props.length} keep-off columns from STREETLINE_KIT + LOT_KIT`)
+    // Teeth: for each prop, stand the skater 3 m west on its own ground and put
+    // the candidate INSIDE the column (1.4 m above the prop's ground). The line
+    // crosses the column; only the prop term can block it when ground+rails are
+    // clean — so blocked MUST be true, and the placed body MUST land outside the
+    // prop ITSELF. The padded keep-off (footprint + CAM_PROP_SLACK) may be grazed
+    // by at most the slack at the CAM_MIN_D strip edge (a wide prop closer than
+    // CAM_MIN_D + slack to the skater) — that margin is reported, never asserted:
+    // the lens keeps its air off the physical prop, which is the player law.
+    let teeth = 0, unblocked = 0, physInside = 0, worstSlack = 0, worst = ''
+    for (const c of props) {
+        const skx = c.x - 3, skz = c.z
+        const g = parkHeight(skx, skz)
+        const gc = parkHeight(c.x, c.z)
+        const sk = { x: skx, y: g + 0.9, z: skz }
+        const pos = { x: c.x, y: gc + 1.4, z: c.z }
+        // is the line otherwise clean (ground + rails)? if not, the row proves
+        // nothing about the prop term — skip it rather than fake a tooth.
+        let otherClean = true
+        for (let i = 0; i <= 12 && otherClean; i++) {
+            const t = (i / 12) * 3
+            const px = skx + t, py = g + 0.9 + ((gc + 1.4) - (g + 0.9)) * (t / 3), pz = skz
+            if (py < parkHeight(px, pz) + CAM_MARGIN - 1e-9) otherClean = false
+            else if (railNear({ x: px, y: py, z: pz }).d < CAM_RAIL_R) otherClean = false
+        }
+        if (!otherClean) continue
+        const rig = makeCamRig()
+        const ev = rig.place(pos, sk, dt)
+        if (!ev.blocked) { unblocked++; if (!worst) worst = `${c.kind}@${c.x},${c.z}` }
+        // independent physical measurement: distance to the column minus the
+        // bare footprint (camrig's slack is padded into c.r by ambience.js)
+        let phys = Infinity
+        for (const pc of props) {
+            const ay = pos.y < pc.y0 ? pc.y0 : pos.y > pc.y1 ? pc.y1 : pos.y
+            const m = Math.hypot(pos.x - pc.x, pos.y - ay, pos.z - pc.z) - (pc.r - AMB.CAM_PROP_SLACK)
+            if (m < phys) phys = m
+        }
+        if (phys < -1e-9) physInside++
+        const slackEaten = Math.max(0, -propNear(pos))
+        if (slackEaten > worstSlack) worstSlack = slackEaten
+        teeth++
+    }
+    ok('#9001 L7 a prop on the sight line blocks alone (endpoint in the column over clean ground ⇒ the rig sees it) and the placed body lands OUTSIDE the prop itself',
+        teeth > 0 && unblocked === 0 && physInside === 0,
+        `${teeth} clean-line teeth, ${unblocked} unblocked${worst ? ` (first: ${worst})` : ''}, ${physInside} placed inside the physical prop, worst keep-off slack grazed ${worstSlack.toFixed(2)} m ≤ ${AMB.CAM_PROP_SLACK}`)
+}
+
+// ── #9054 L8 band-hug — the witness that kills wallclear ────────────────────
+// INDEPENDENT measurement (own oriented-slab + column maths over the RAW kit —
+// SHOPFRONTS / ROAD_LAMPS / STREET_KIT — so the law can't pass by sharing a bug
+// with camrig's bandClearance or ambience's BAND_COLLIDERS). Seats: band-hug
+// positions on the line's band-facing legs — the v0 win line's far point
+// (-27.2,-28.2, bearing -2.34 rad) and the north-edge leg it turns onto — the
+// skater seated on the park's own outer rim (r 58, rideable ground) at cruise,
+// heading BACK across the band: the played state director pass 163's play-scout
+// caught on camera (frame a-ride-20 — the chase cam inside the band's dressing
+// cluster, the shopfront face eating ~45% of the frame, a road lamp bisecting
+// it, the skater a red sliver behind the wall's edge; the recorded pad route
+// never reaches the band, so real play is the only surface). The chase dolly
+// backs 7.2 m at cruise, so the ideal candidate lands INSIDE the face keep-off
+// at the inward seats: the walk must stop before the face, the settled body must
+// land outside the physical face, and the camera→skater sight line over the
+// rig's own range (t ≥ CAM_MIN_D) must stay clear of it — the skater's
+// silhouette unoccluded. Gut the walk's band term (wallclear) and the inward
+// seats settle inside the face — red.
+{
+    const AMB = await import('../src/games/GrindCity/ambience.js')
+    // The check's own physical SDF over raw dims (no slack): each shopfront an
+    // oriented slab (radial dp/2, tangential w/2, its own drawn height over the
+    // ground truth), road lamps and curb kit columns with the kit's drawn
+    // footprints (art.js:4305-4354). Above a member's top the face is clear by
+    // the vertical gap (the lens looks over low kit); inside its span the signed
+    // penetration is negative.
+    const FP = { tree: 1.05, bin: 0.34, bench: 0.75, hydrant: 0.14, newsbox: 0.22, planter: 0.65 }
+    const TP = { tree: 3.4, bin: 0.92, bench: 0.92, hydrant: 0.69, newsbox: 1.05, planter: 1.1 }
+    const faceClear = (x, y, z) => {
+        let best = Infinity
+        for (const s of AMB.SHOPFRONTS) {
+            const cx = Math.cos(s.a) * s.r, cz = Math.sin(s.a) * s.r
+            const y0 = parkHeight(cx, cz), y1 = y0 + s.h
+            const ca = Math.cos(s.a), sa = Math.sin(s.a)
+            const dx = x - cx, dz = z - cz
+            const du = Math.abs(dx * ca + dz * sa) - s.dp / 2, dv = Math.abs(-dx * sa + dz * ca) - s.w / 2
+            const d2 = Math.hypot(Math.max(du, 0), Math.max(dv, 0))
+            const m = y < y0 || y > y1 ? Math.hypot(d2, y < y0 ? y0 - y : y - y1) : du <= 0 && dv <= 0 ? -Math.min(-du, -dv) : d2
+            if (m < best) best = m
+        }
+        for (const l of AMB.ROAD_LAMPS) {
+            const cx = Math.cos(l.a) * l.r, cz = Math.sin(l.a) * l.r
+            const y0 = parkHeight(cx, cz), y1 = y0 + l.h
+            const rad = Math.hypot(x - cx, z - cz) - 0.14
+            const m = y < y0 || y > y1 ? Math.hypot(Math.max(rad, 0), y < y0 ? y0 - y : y - y1) : rad
+            if (m < best) best = m
+        }
+        for (const k of AMB.STREET_KIT) {
+            const cx = Math.cos(k.a) * k.r, cz = Math.sin(k.a) * k.r
+            const s = k.s || 1, y0 = k.r < 52 ? 0.02 : 0, y1 = y0 + (TP[k.kind] || 1.5) * s
+            const rad = Math.hypot(x - cx, z - cz) - (FP[k.kind] || 0.5) * s
+            const m = y < y0 || y > y1 ? Math.hypot(Math.max(rad, 0), y < y0 ? y0 - y : y - y1) : rad
+            if (m < best) best = m
+        }
+        return best
+    }
+    const seats = [
+        { id: 'W-leg', b: -2.64, r: 58, sp: 11.5, hd: 'in' },
+        { id: 'W-leg2', b: -2.54, r: 58, sp: 11.5, hd: 'in' },
+        { id: 'W-north', b: -2.04, r: 58, sp: 11.5, hd: 'in' },
+        { id: 'W-north2', b: -1.94, r: 58, sp: 11.5, hd: 'in' },
+        { id: 'C-out', b: -2.64, r: 53, sp: 8, hd: 'out' },
+        { id: 'T-tan', b: -2.3, r: 50.5, sp: 8, hd: 'tan' },
+    ]
+    let inside = 0, sightHit = 0, blockedIn = 0, vacuousIn = 0
+    let worstIdealIn = Infinity, worstSettled = Infinity, worstSight = Infinity
+    for (const s of seats) {
+        const px = Math.cos(s.b) * s.r, pz = Math.sin(s.b) * s.r
+        const h = s.hd === 'in' ? s.b + Math.PI : s.hd === 'out' ? s.b : s.b + Math.PI / 2
+        const st = { x: px, y: parkHeight(px, pz), z: pz, heading: h, speed: s.sp, air: false, vy: 0, airRise: 0, phase: 'play', grinding: false, manual: false, stall: false, railGrab: false, airBig: false, airGrab: false }
+        const rig = makeCamRig()
+        let p = null, blocked = false, ideal = Infinity
+        for (let t = 0; t < 40; t++) {
+            const i0 = camPose(st, { mode: 'chase', attract: false })
+            ideal = Math.min(ideal, bandClearance(i0.pos.x, i0.pos.y, i0.pos.z))
+            p = { x: i0.pos.x, y: i0.pos.y, z: i0.pos.z }
+            const ev = rig.place(p, { x: st.x, y: st.y + 0.9, z: st.z }, dt)
+            if (ev.blocked) blocked = true
+            rig.clamp(p)
+        }
+        const pc = faceClear(p.x, p.y, p.z)
+        if (pc < -1e-9) inside++
+        if (pc < worstSettled) worstSettled = pc
+        if (ideal < worstIdealIn && s.hd === 'in') worstIdealIn = ideal
+        const d = Math.hypot(p.x - st.x, p.y - st.y - 0.9, p.z - st.z)
+        for (let i = 0; i <= 16; i++) {
+            const f = i / 16
+            if (d * f < CAM_MIN_D) continue
+            const m = faceClear(st.x + (p.x - st.x) * f, st.y + 0.9 + (p.y - st.y - 0.9) * f, st.z + (p.z - st.z) * f)
+            if (m < -1e-9) sightHit++
+            if (m < worstSight) worstSight = m
+        }
+        if (s.hd === 'in') { if (ideal < 0 || blocked) blockedIn++; else vacuousIn++ }
+    }
+    ok('#9054 L8 the band-hug seats really hug — the ideal camera candidate lands in the face keep-off at the inward seats (non-vacuous)',
+        vacuousIn === 0 && blockedIn >= 3,
+        `${blockedIn}/${seats.filter((s) => s.hd === 'in').length} inward seats in-or-blocked, worst ideal keep-off ${worstIdealIn.toFixed(2)} m`)
+    ok('#9054 L8 a band-hug ride keeps the sight line clear of the wall face and the settled body outside it (the skater silhouette unoccluded)',
+        inside === 0 && sightHit === 0,
+        `${seats.length} seats: ${inside} settled inside the face, ${sightHit} sight-line samples through it, worst settled ${worstSettled.toFixed(2)} m, worst sight ${worstSight.toFixed(2)} m`)
+}
+
+// ── #9078 L9/L10 — the map edge and the crowd join the refusal set ──────────
+// The recorded heads lost the skater to the game's own backdrop. THE LOT head
+// (sheet frame-01): the skater rode INSIDE a far-city mass (FAR_MASS) while
+// the ideal lens sat outside it — endpoint-only blocking let the pin ease the
+// body out through the mass's face over ~55 ticks of pale wall. THE EAST head
+// (sheet frame-01): the chase lens seated in the map-edge haze bank's band
+// (the mist wall at r 66-68) under the deck's own slab. L9 keeps the body out
+// of every surround with a cap that fires even when the endpoint is clear; L10
+// keeps it out of every figure column the same way. Rows per instance, and the
+// mutants (masscap, crowdclear) per law.
+const padAt9078 = (i) => {
+    const b = CHARS.indexOf(STREAMS.v5[i])
+    const m = b < 0 ? 0 : b
+    return { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }
+}
+// Drive a recorded stream to `tick` with the rig riding every tick — the pin's
+// ease is history, and the sheet's frame is where the ease landed.
+function drive9078(stage, tick) {
+    const s = makeGame(7, 'run', stage)
+    s.phase = 'play'
+    const rig = makeCamRig()
+    const marks = new Map()
+    for (let t = 0; t <= tick; t++) {
+        if (t > 0) step(s, padAt9078(t - 1))
+        const st = stateOf(s)
+        const ideal = camPose(st, { mode: modeOf(st), attract: false })
+        const p = { x: ideal.pos.x, y: ideal.pos.y, z: ideal.pos.z }
+        const sk = { x: st.x, y: st.y + 0.9, z: st.z }
+        const r = rig.place(p, sk, dt, t)
+        rig.clamp(p)
+        marks.set(t, { p: { ...p }, sk, r })
+    }
+    return marks
+}
+{
+    // INSTANCE 1 — the lot head: body and skater on the SAME side of every mass
+    // face for the whole ride through the mass (inside together; a FrontSide
+    // surround culls from inside, so the lens sees the skater). Endpoint-only
+    // blocking eased the body out through the face over ~55 ticks of pale wall
+    // — the sheet's frame-01 — so the row watches the WHOLE window, not one
+    // tick: the cap is what holds the pin at CAM_MIN_D while the skater is
+    // inside, and the masscap mutant's pin escapes the face mid-window.
+    const marks = drive9078(11, 460)
+    let crossings = 0
+    let worstSk = 0, worstCam = 0
+    for (let t = 360; t <= 460; t++) {
+        const m = marks.get(t)
+        const mSk = CAM.massClearance(m.sk.x, m.sk.y, m.sk.z)
+        const mCam = CAM.massClearance(m.p.x, m.p.y, m.p.z)
+        if ((mSk < 0) !== (mCam < 0)) crossings++
+        worstSk = Math.min(worstSk, mSk)
+        worstCam = Math.min(worstCam, mCam)
+    }
+    ok("#9078 L9 the lot head keeps the body on the skater's side of the far-city mass face for the whole ride (no face crossing — both inside, the mass culls)",
+        crossings === 0 && worstSk < 0,
+        `${crossings} face crossings in [360,460], skater to ${worstSk.toFixed(2)} m, body to ${worstCam.toFixed(2)} m`)
+}
+{
+    // INSTANCE 2 — the east head at 370: the haze bank's band entry blocks the
+    // line, and the ease's graze stays inside the band's own slack (never
+    // seated deeper than the law keeps off).
+    const m = drive9078(6, 400).get(370)
+    const mCam = CAM.massClearance(m.p.x, m.p.y, m.p.z)
+    ok("#9078 L9 the east head's haze-bank entry blocks the line and the ease graze stays inside the band slack",
+        m.r.blocked && mCam >= -0.35,
+        `blocked ${m.r.blocked}, body ${mCam.toFixed(2)} m (slack -0.35)`)
+}
+{
+    // INSTANCE 2b — the east head past the band: over [440,500] the body never
+    // seats deeper than the slack, and at 490 — the ideal INSIDE the band —
+    // the cap holds it outside. The witness the masscap mutant reddens.
+    const marks = drive9078(6, 500)
+    let worst = Infinity
+    for (let t = 440; t <= 500; t++) {
+        const p = marks.get(t).p
+        worst = Math.min(worst, CAM.massClearance(p.x, p.y, p.z))
+    }
+    const p490 = marks.get(490).p
+    const at490 = CAM.massClearance(p490.x, p490.y, p490.z)
+    ok("#9078 L9 the east head's cap holds the body out of the haze band past the entry (worst graze within slack; at 490 the ideal sits inside and the body stays out)",
+        worst >= -0.35 && at490 >= 0,
+        `worst ${worst.toFixed(2)} m, at 490 ${at490.toFixed(2)} m`)
+}
+{
+    // INSTANCE 3 — the crowd's columns, column-BETWEEN geometry: skater and
+    // body candidate on opposite sides of a figure, so the ENDPOINT is clear
+    // and the column sits mid-line — the shape the recorded east head's
+    // standee graze belongs to (a figure between lens and skater). The cap
+    // stops the body before the column; the crowdclear mutant's body lands
+    // past it, on the wrong side, with the figure between.
+    const crowd = crowdKeepOff(300 * dt)
+    const c = crowd[0]
+    const rig = makeCamRig()
+    // the line rides the band between the ground margin (+0.9) and the
+    // column top (+1.8), so the ground law stays silent and the column is
+    // the only block on the line — the cap's alone (measured: endpoint
+    // clear, no L1-L8 term fires, the cap stops it at the column face).
+    const sk = { x: c.x, y: c.y + 1.2, z: c.z + 6 }
+    const p = { x: c.x, y: c.y + 1.2, z: c.z - 6 }
+    rig.place(p, sk, dt, 300)
+    const d = CAM.crowdClearance(p.x, p.y, p.z, crowd)
+    ok('#9078 L10 a figure column on the sight line stops the body before it (the cap fires mid-line, not at the endpoint)',
+        d >= 0 && p.z > c.z,
+        `body ${d.toFixed(2)} m off the nearest column, ${(p.z - c.z).toFixed(2)} m on the skater's side (radius ${(CROWD_R + 0.3).toFixed(2)} m)`)
 }
 
 if (MUT) {

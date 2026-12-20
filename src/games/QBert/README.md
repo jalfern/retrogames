@@ -62,8 +62,11 @@ the player actually gets, in plain Node.
 - The flying disc is a real spinning disc, not a bar of dashes: `art.js` models
    its projected half-width as a pure function of the spin frame (`discHalfW`,
    broadside -> edge-on -> broadside, pinned in `qbertcheck` — a static-width
-   bar goes red), drawn larger (28px across) as a rimmed, lit, hubbed ellipse
-    so it reads as a 1982 spinning disc. The red ball's per-cube bounce-squash
+   bar goes red), drawn larger (28px across) as a rimmed, lit, hubbed ellipse.
+   The rim's height squeezes with the width (`discRy`, pinned the same way —
+   height never exceeds width per frame): the edge-on frames read as a small
+   rimmed pill instead of collapsing to a vertical bar (#9063 gap 2), so the
+   whole cycle reads as one spinning disc. The red ball's per-cube bounce-squash
     is modelled the same way: `ballScale` is a pure damped boing (impact
     flatten -> spring past round -> settle) and the painter anchors it to the
     cube surface line (pinned in `qbertcheck` — a static ball goes red).
@@ -75,6 +78,20 @@ the player actually gets, in plain Node.
   for `BERT_LAND_TICKS` before idle. `qbertcheck` pins the schedule and every
    pose's literal bounds — a flat pose set (no tuck, no stretch, no squash)
    goes red.
+- The pyramid stands on its own base, not in mid-air: the cube-bottom zigzag
+   (valley y+24, side vertices y+16) seats a violet-stone plinth — `pyramidBase`
+   with the pure seat `baseSeatY`, pinned in `qbertcheck` — lit crown along the
+   zigzag, seam grooves at the cube columns, and a dithered contact-shadow pool
+   dissolving the sill into the cabinet's floor glow (#9075 gap 3). The
+   Obsidian skin's vault floor (`VAULT_FLOOR_Y`) already seats the row on its
+   lit edge, so that painter's base hook is a no-op.
+- Score floats keep their edge: every popup draws a 1px sky-dark shadow copy
+  (`chrome.popShadow`) offset +1/+1 under the glyphs, then the face in
+  `popBright` (white) or `popFade` (Gottlieb lemon — it was grey-on-purple,
+  the lowest-contrast text in the frame, #9075 gap 4). The shadow is the
+  arcade outlined-text trick, so the float reads against the sky and the cube
+  field alike; the Obsidian skin sets no `popShadow` and keeps its own
+  pale-mint float untouched.
 - The cube tops tile contiguously, the way the 1982 cabinet does: each iso
    cube's side faces run `CUBE_SIDE` (16) below the top diamond — deep enough
    to reach the front neighbour's top edge, which sits one row-pitch (15)
@@ -83,6 +100,13 @@ the player actually gets, in plain Node.
    face); `qbertcheck` pins it >= 1px (an anti-aliasing overlap) and pins the
    old 10px depth red — the shallow face left the background gradient showing
    through as a seam at every cube's bottom corners.
+ - The cube faces carry texture, not decals: past the three-band side ramp
+    (#5479), every face gets sparse stipple grain on a fixed lattice — the top
+    diamond 1-in-11 px plus 1px edge-wear dashes just inside its two front
+    edges (row-based, so the wear never lands on the side faces), and both side
+    faces per-band 1-in-13 px (#9075 gap 5). The lattice is deterministic: the
+    sprite is cached per look, so randomness would not be per-cube anyway, and
+    the era's texture language is a dither, not noise.
 - Levels escalate snake count/speed and switch the flip mode, but there is no
   original point-value table match beyond the documented singles/roundtrip/heli.
   (1-UP every 10,000 is now in: a life per 10k boundary crossed, capped at 9.

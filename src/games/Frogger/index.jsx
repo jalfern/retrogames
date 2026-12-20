@@ -725,8 +725,18 @@ const FroggerGame = () => {
             const startY = rowMid(START_ROW) - CELL / 2
             band(startY, CELL, '#1c3f1c', 1.28, 0.74)
             grain(startY, CELL, 77)
-            ctx.fillStyle = '#2f6b2f'
-            for (let i = 0; i < COLS; i++) ctx.fillRect(i * CELL + 4, rowMid(START_ROW) - 2, 10, 3)
+            // #9081 art pass — the start strip used to wear a dashed centre line
+            // (one 10x3 dash per cell): road paint on the one band that must read
+            // as pure grass, so the bottom of the board echoed the asphalt rows
+            // above it. Sparse hashed tufts instead — 1x2..3px blades in two
+            // greens at hashed offsets, no row they align to. Rect-only, same
+            // pixel language; draw-code only, the sim never reads this.
+            for (let i = 0; i < COLS * 3; i++) {
+                const seg = hash2(i * 7 + 3, START_ROW * 13 + 5)
+                const tx = ((seg % 101) / 101) * W
+                ctx.fillStyle = (seg >> 6) % 2 ? '#2f6b2f' : '#255a25'
+                ctx.fillRect(tx, rowMid(START_ROW) - 4 + ((seg >> 9) % 7), 1, 2 + ((seg >> 3) % 2))
+            }
 
             // ---- frog ----
             let fx = frog.x

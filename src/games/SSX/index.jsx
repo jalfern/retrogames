@@ -17,16 +17,23 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS, push, rankLabel, ROSTER } from './sim.js'
-import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest } from './progress.js'
+import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, loadVenues, saveVenues, qualifiesVenues, VENUE_LAWS } from './progress.js'
 import { decide } from './planner.js'
+import { RiderPortrait } from './portraits.jsx'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { seatIds, encodeState, decodeState, applyGhost, computeStandings, pruneGhosts } from './net.js'
-import { slopePos, terrainY, DS, HEATS, rotationName, expressAt, sceneryPlan, gladeDefs } from './course.js'
+import { slopePos, terrainY, DS, HEATS, rotationName, expressAt, sceneryPlan, gladeDefs, venueById } from './course.js'
 import { padState } from '../../utils/padState'
 import WatchButton, { AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, WATCH_HELP, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import { exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { buildTerrain, buildRails, buildScenery, buildSky, buildSparkles, buildRimJags, attachShelf, makeHeroRider, poseRider, sprayField, makeSprite, makeBoard, THEMES, RIDER_MODELS, SUN, GROOVE, SPARKLE_PULSE, slopeAt, cpuSprayCount, landingSound, carveVoice, retunePose, MUSIC_TRACKS, MUSIC_STEP, START_VISTA, animateDecor, crowdHype, speedStreakK, CLOUD_LAYER, buildClouds, buildCrystals, animateCrystals, CRYSTAL_TIERS } from './art.js'
+
+// #9034 fix #2 — the ceremony's medal faces, code-drawn (house law: no image
+// assets): disc + rim + star per tier, the presentation the cabinet made, worn
+// beside the plinth on the result sheet.
+const MEDAL_FACE = { GOLD: '#fde047', SILVER: '#e2e8f0', BRONZE: '#fdba74' }
+const MEDAL_RIM = { GOLD: '#a16207', SILVER: '#64748b', BRONZE: '#9a3412' }
 
 const TOUCH = typeof window !== 'undefined' &&
     (window.matchMedia?.('(pointer: coarse)')?.matches === true || 'ontouchstart' in window)
@@ -34,6 +41,11 @@ const TOUCH = typeof window !== 'undefined' &&
 // pointer there): ?touchpad=1 shows the pad exactly as a phone sees it.
 const TOUCH_PAD = TOUCH || (typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).has('touchpad'))
+// #9022: couch 2P is a desktop keyboard law — one keyboard, two seats. The
+// toggle hides on a coarse pointer (a phone has no second driver); a
+// touch-laptop with a mouse still reads fine and keeps it.
+const FINE_POINTER = typeof window !== 'undefined' &&
+    window.matchMedia?.('(pointer: fine)')?.matches === true
 
 const SSXGame = () => {
     const stageRef = useRef(null)
@@ -52,10 +64,56 @@ const SSXGame = () => {
     const [selIdx, setSelIdx] = useState(0)
     const selIdxRef = useRef(0)
     const riderSelRef = useRef(0)
+    // #9022: couch 2P — the select screen's toggle seats a second human (P2
+    // rides the left keyboard half; P1 keeps the right). The ref is what the
+    // sim-owning effect reads at startPlay; the state drives the HUD/JSX.
+    const [twoP, setTwoP] = useState(false)
+    const twoPRef = useRef(false)
+    const toggle2PRef = useRef(null)
+    // #9022: the toggle's blip is the select screen's own language — up for
+    // ON, down for OFF. The ref lets the effect's key handler (T on select)
+    // ride the same path as the chip.
+    const toggle2P = useCallback(() => {
+        twoPRef.current = !twoPRef.current
+        setTwoP(twoPRef.current)
+        audioController.playTone(twoPRef.current ? 660 : 440, 0.06, 'square', 0.05)
+    }, [])
+    toggle2PRef.current = toggle2P
+    // #9023: the pending mode's secret venue — one spine per mode (course.js
+    // owns the pairing, progress.js the laws), null for race. Pure reads of
+    // refs + module constants, so the effect's closure never goes stale.
+    const venueForMode = useCallback((mode) => {
+        const m = mode || pendingModeRef.current
+        const law = VENUE_LAWS.find((l) => venueById(l.venue)?.mode === m)
+        return law ? venueById(law.venue) : null
+    }, [])
+    // #9023: the venue row's toggle — up for ON, down for OFF, in the select's
+    // own blip language (the 2P chip's). A locked venue refuses with the
+    // card's blip instead: the row names the gate, the toggle will not cheat it.
+    const toggleVenue = useCallback(() => {
+        const v = venueForMode()
+        if (!v) return
+        if (!venuesRef.current.includes(v.id)) { refuseRef.current?.(); return }
+        venueOnRef.current = !venueOnRef.current
+        setVenueOn(venueOnRef.current)
+        audioController.playTone(venueOnRef.current ? 660 : 440, 0.06, 'square', 0.05)
+    }, [venueForMode])
+    const toggleVenueRef = useRef(null)
+    toggleVenueRef.current = toggleVenue
     // #8002 item 4 stage 2 — the unlock ladder's owned set: the starters on
     // a fresh device, earned riders persisting across sessions (progress.js).
     const [unlocked, setUnlocked] = useState(loadUnlocks)
+    // #9002 scout: the career book — rank + medal tally the select card wears.
+    const [career, setCareer] = useState(loadCareer)
     const unlockedRef = useRef(unlocked)
+    // #9023: the secret venues — the owned set persists like the rider ladder
+    // (progress.js), and venueOn is the select's toggle that rides the pending
+    // mode's venue instead of the rotation. One venue per mode, so the toggle
+    // is a boolean; a mode switch drops it (the row re-reads the new mode).
+    const [venues, setVenues] = useState(loadVenues)
+    const venuesRef = useRef(venues)
+    const [venueOn, setVenueOn] = useState(false)
+    const venueOnRef = useRef(false)
     const refuseRef = useRef(null) // the locked-card refusal blip (assigned in the effect)
     const pendingModeRef = useRef('race')
     const startPlayRef = useRef(null)
@@ -93,6 +151,10 @@ const SSXGame = () => {
         const scene = new THREE.Scene()
         const camera = new THREE.PerspectiveCamera(START_VISTA.fov, 1, 0.1, 900)
         scene.add(camera)
+        // #9022: couch 2P — the right half rides a second chase camera. One
+        // scene, two viewports (scissor split at render); camera2's aspect is
+        // the HALF width, set in resize().
+        const camera2 = new THREE.PerspectiveCamera(START_VISTA.fov, 1, 0.1, 900)
         // #986: the sun is a real shadow caster. The ortho box rides with the
         // pack each frame; #5746 widened it ±16 → ±26 m so trees/rocks/fences
         // near the run actually land in the shadow map (the old box rarely
@@ -278,6 +340,11 @@ const SSXGame = () => {
         let fpsEMA = 60
         let shake = 0, camPos = new THREE.Vector3()
         let camFresh = true
+        // #9022: seat 2's own chase state + the CSS-pixel viewport size the
+        // scissor split reads (resize owns it).
+        let camPos2 = new THREE.Vector3()
+        let camFresh2 = true
+        let viewW = 0, viewH = 0
         let musicTrack = null, musicStepT = 0
         let swishT = 0, boostT = 0, crowdT = 0
         let pop = '', popT = 0, popCol = ''
@@ -402,6 +469,7 @@ const SSXGame = () => {
             })
             scene.add(world)
             camFresh = true
+            camFresh2 = true // #9022: seat 2's chase snaps with the new course
             attachShelf(g.course, world, () => gen === worldGen)
                 .then((n) => {
                     if (n && gen === worldGen) {
@@ -422,12 +490,18 @@ const SSXGame = () => {
         setCourseVisuals()
         let shownHeat = g.heat
 
-        const putSpray = (x, y, z, vx, vy, vz) => {
+        const putSpray = (x, y, z, vx, vy, vz, sizeMul = 1) => {
             const i = spray.head
             spray.head = (spray.head + 1) % spray.n
             spray.pos[i * 3] = x; spray.pos[i * 3 + 1] = y; spray.pos[i * 3 + 2] = z
             sprayVel[i * 3] = vx; sprayVel[i * 3 + 1] = vy; sprayVel[i * 3 + 2] = vz
             sprayLife[i] = 1
+            // #8935: every flake gets its own grain — a plume is mixed size, not
+            // dots. The range straddles the old uniform 0.5 so the field's
+            // density reads the same; mul scales the whole burst (impacts throw
+            // bigger, softer grain).
+            spray.siz[i] = (0.3 + Math.random() * 0.6) * sizeMul
+            spray.alp[i] = 0
         }
 
         // #7825: the stands answer back. A roar swells with how close the rider
@@ -448,7 +522,13 @@ const SSXGame = () => {
 
         const sfx = (evs) => {
             for (const e of evs) {
-                const mine = e.who === 0 || e.who === undefined
+                // #9022: two seats share one speaker — sound and world FX are
+                // seatAny (P2's jump chirps and crash sprays are heard/drawn
+                // too), but the POP line is P1's own callout strip, so only
+                // seat-0 events name it. In solo, seatAny === seat0 (the CPUs
+                // stay muted either way: who is 2..5 there).
+                const seat0 = e.who === 0 || e.who === undefined
+                const mine = seat0 || (g.twoP && e.who === 1)
                 if (e.type === 'count') audioController.playTone(660, 0.1, 'square', 0.1)
                 if (e.type === 'go') audioController.playSweep(440, 880, 0.4, 'square', 0.12)
                 // #8002 item 5: the instructor's card — a soft two-note call;
@@ -512,12 +592,20 @@ const SSXGame = () => {
                         const rp = slopePos(g.course, rr.s, rr.x)
                         const nb = 4 + Math.round(e.impact * 10)
                         for (let k = 0; k < nb; k++) {
-                            const fan = (Math.random() - 0.5) * (0.8 + e.impact * 1.4)
+                            // #8935: the impact throws a rooster tail, not a fan —
+                            // the angle spread widens with the drop (a soft roller
+                            // barely lifts, a hard drop sprays shoulder-wide), half
+                            // the grain rides low and fast out of the landing (the
+                            // racing sheet) and half lifts high (the puff), and the
+                            // lateral jitter scales with the impact.
+                            const fan = (Math.random() - 0.5) * (1.5 + e.impact * 2.4)
+                            const low = k % 2 === 0
                             putSpray(
                                 rp.x + Math.cos(rp.th) * fan, rp.y + 0.12, rp.z - Math.sin(rp.th) * fan,
-                                Math.cos(rp.th) * fan * 2 + (Math.random() - 0.5) * 2,
-                                1.8 + e.impact * 3.5 + Math.random() * 1.6,
-                                Math.sin(rp.th) * fan * 2 + (Math.random() - 0.5) * 2,
+                                Math.cos(rp.th) * fan * (low ? 3.2 : 1.6) + (Math.random() - 0.5) * (2.5 + e.impact * 2),
+                                low ? 0.9 + Math.random() * 1.3 : 2.2 + e.impact * 3.5 + Math.random() * 2.2,
+                                Math.sin(rp.th) * fan * (low ? 3.2 : 1.6) + (Math.random() - 0.5) * (2.5 + e.impact * 2),
+                                1.35,
                             )
                         }
                     }
@@ -618,16 +706,18 @@ const SSXGame = () => {
                 if (e.type === 'grind' && mine) audioController.playTone(1100, 0.08, 'square', 0.05)
                 if (e.type === 'grindstart' && mine) audioController.playSweep(900, 1500, 0.15, 'square', 0.05)
                 if (e.type === 'rockbounce' && mine) audioController.playSweep(180, 520, 0.16, 'square', 0.1)
-                if (e.type === 'rockbounce' && mine) setPop(`${e.name || 'ROCK BOUNCE'} +${e.pts}`, 110)
+                if (e.type === 'rockbounce' && seat0) setPop(`${e.name || 'ROCK BOUNCE'} +${e.pts}`, 110)
                 // #3901 manuals: a soft tail-thump as the nose lifts, a dry hiss
                 // off the snow when the hold hands off clean; the pop names the pay.
                 if (e.type === 'manualstart' && mine) audioController.playTone(196, 0.07, 'triangle', 0.07)
                 if (e.type === 'manual' && mine) {
                     audioController.playSweep(300, 150, 0.14, 'triangle', 0.07)
-                    if (e.pts > 0) setPop(`MANUAL ${e.secs.toFixed(1)}s +${e.pts}`, 110)
+                    if (seat0 && e.pts > 0) setPop(`MANUAL ${e.secs.toFixed(1)}s +${e.pts}`, 110)
                 }
                 if (e.type === 'finish' && mine) {
-                    if (e.place === 1) { audioController.playFanfare(); crowdRoar(0, 1.5, 0.1); crowdRoar(0, 1.8, 0.08, 0.45) }
+                    // #9022: the roar rides the finisher's own spot on the hill.
+                    const at = e.who ?? 0
+                    if (e.place === 1) { audioController.playFanfare(); crowdRoar(at, 1.5, 0.1); crowdRoar(at, 1.8, 0.08, 0.45) }
                     else {
                         // #7846 round-5: the finish-line stinger — the bed ducks
                         // under a rising three-note figure so even a non-win
@@ -637,7 +727,7 @@ const SSXGame = () => {
                         audioController.playTone(392, 0.14, 'square', 0.07)
                         audioController.playTone(494, 0.14, 'square', 0.07, 0.1)
                         audioController.playTone(587, 0.24, 'square', 0.08, 0.2)
-                        crowdRoar(0, 1.2, 0.07)
+                        crowdRoar(at, 1.2, 0.07)
                     }
                 }
                 if (e.type === 'win') { audioController.playFanfare(); crowdRoar(0, 2.2, 0.1) }
@@ -651,16 +741,16 @@ const SSXGame = () => {
                     audioController.playTone(1240, 0.09, 'square', 0.05)
                     audioController.playTone(1660, 0.12, 'square', 0.04, 0.07)
                     crowdRoar(e.who, 0.5, 0.028)
-                    setPop(`PIPE AIR · ${e.name} +${e.pts}`, 130)
+                    if (seat0) setPop(`PIPE AIR · ${e.name} +${e.pts}`, 130)
                 }
                 else if (e.type === 'land' && mine && e.pts > 0) {
                     // #8544: the banked multiplier rides the pay callout —
                     // "METHOD 540 +2400 ×3" in the tier's gold, so the payout
                     // reads as one number and the crystal reads as why.
                     const col = e.crystal > 1 ? (CRYSTAL_TIERS[e.crystal] || CRYSTAL_TIERS[2]).css : ''
-                    setPop(`${e.name} +${e.pts}${e.crystal > 1 ? ` ×${e.crystal}` : ''}`, e.pts > 800 ? 150 : 120, col)
+                    if (seat0) setPop(`${e.name} +${e.pts}${e.crystal > 1 ? ` ×${e.crystal}` : ''}`, e.pts > 800 ? 150 : 120, col)
                 }
-                if (e.type === 'crash' && mine) { pipeAirSeen = false; setPop(e.what === 'gap' ? 'CREVASS!' : 'BAIL!', e.what === 'gap' ? 110 : 90) }
+                if (e.type === 'crash' && mine) { pipeAirSeen = false; if (seat0) setPop(e.what === 'gap' ? 'CREVASS!' : 'BAIL!', e.what === 'gap' ? 110 : 90) }
                 if (e.type === 'heat') { pipeAirSeen = false; audioController.playTone(520, 0.12, 'square', 0.08) }
             }
         }
@@ -823,7 +913,22 @@ const SSXGame = () => {
                 tuck: keys.has('ArrowUp') || (tiltActive && bodyFromTilt(tiltY).tuck),
                 scrub: keys.has('ArrowDown') || (tiltActive && bodyFromTilt(tiltY).scrub),
             }
-            step(g, inp)
+            // #9022: couch 2P — P2 rides the LEFT keyboard half (W tuck, A/D
+            // steer, S scrub, F jump, G boost, H grab, B invert, Q/E flips),
+            // the same inp shape P1's right half assembles. Solo passes
+            // nothing: step's inp2 default is untouched and the CPU loop
+            // still owns riders 1..5.
+            const inp2 = g.twoP ? {
+                steer: (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0),
+                jump: keys.has('KeyF'),
+                boost: keys.has('KeyG'),
+                grab: keys.has('KeyH'),
+                invert: keys.has('KeyB'),
+                flip: keys.has('KeyQ') ? 1 : keys.has('KeyE') ? 2 : 0,
+                tuck: keys.has('KeyW'),
+                scrub: keys.has('KeyS'),
+            } : undefined
+            step(g, inp, inp2)
             sfx(g.events.splice(0))
             if (net.active) onlineTick()
             if (g.heat !== shownHeat) { shownHeat = g.heat; setCourseVisuals(); wasChute = false }
@@ -898,15 +1003,31 @@ const SSXGame = () => {
                 // #8002 item 4 stage 2 — the earned-rider law reads the run's
                 // book: the tournament's own place (g.place — the final
                 // standings' rank, not the best-heat place the sheet shows),
-                // a cleared house. Warmup and freeride bank nothing, so they
-                // open no gate; the grants persist and the sheet names them.
-                const fresh = qualifies({ mode: g.mode, end: g.end, place: g.place })
+                // a cleared house, and ( #9024) the house's banked score for
+                // the silver/gold medal-tier gates. Warmup and freeride bank
+                // nothing, so they open no gate; the grants persist and the
+                // sheet names them.
+                const fresh = qualifies({ mode: g.mode, end: g.end, place: g.place, score: p.score })
                     .filter((i) => !unlockedRef.current.includes(i))
                 if (fresh.length) {
                     const next = [...unlockedRef.current, ...fresh]
                     unlockedRef.current = next
                     setUnlocked(next)
                     saveUnlocks(next)
+                    audioController.playSweep(392, 784, 0.3, 'square', 0.06)
+                }
+                // #9023: the venue law books beside the rider ladder — a
+                // cleared house opens PIPE DREAM, a banked freeride opens
+                // UNTRACKED. Pure law (progress.js qualifiesVenues), the owned
+                // set filtered so a repeat ride earns nothing twice, and the
+                // sheet names what opened like the earned-rider banner.
+                const freshVenues = qualifiesVenues({ mode: g.mode, end: g.end })
+                    .filter((id) => !venuesRef.current.includes(id))
+                if (freshVenues.length) {
+                    const nextV = [...venuesRef.current, ...freshVenues]
+                    venuesRef.current = nextV
+                    setVenues(nextV)
+                    saveVenues(nextV)
                     audioController.playSweep(392, 784, 0.3, 'square', 0.06)
                 }
                 // #7294 scout: the freeride memory book — the practice ride's
@@ -920,12 +1041,31 @@ const SSXGame = () => {
                     rideNewBest = !!rideBest && rideBest !== prevBest
                     if (rideNewBest) saveFreerideBest(rideBest)
                 }
+                // #9002 scout: the career's reward loop — the run's medal and
+                // XP bank once, the way the original's World Circuit paid per
+                // set. Warmup and freeride bank nothing (medalFor/xpFor read
+                // null/0 for them, so nothing writes).
+                const medal = medalFor({ mode: g.mode, end: g.end, place: g.place, score: p.score })
+                const xp = xpFor({ mode: g.mode, end: g.end, place: g.place, score: p.score })
+                let careerNext = null
+                if (medal || xp > 0) {
+                    careerNext = bankCareer(loadCareer(), { medal, xp })
+                    saveCareer(careerNext)
+                    setCareer(careerNext)
+                }
                 setResult({
                     mode: g.mode,
+                    // #9034 fix #2 — the ceremony wears the hero seat's likeness:
+                    // seat 1's rig id is the roster seat the run was ridden on.
+                    riderSeat: g.riders[0]?.id ?? 0,
                     end: g.end, why: g.why, tricks: g.totTricks, crashes: g.totCrashes,
                     place: heatsRow && heatsRow.length ? Math.min(...heatsRow) : p.place,
                     score: p.score, online: net.racing,
                     earned: fresh.map((i) => ROSTER[i].name),
+                    // #9023: the venue book — what this ride opened, and the
+                    // venue the ride itself wore (null on a rotation ride).
+                    earnedVenues: freshVenues.map((id) => venueById(id).name),
+                    venue: g.venue ? venueById(g.venue).name : null,
                     // #7294 scout: the ride clock and the mountain's best —
                     // the practice sheet's own memory (freeride only).
                     rideT: p.finishT, best: rideBest, newBest: rideNewBest,
@@ -939,6 +1079,15 @@ const SSXGame = () => {
                     // #8650: dense per-heat books (null = a heat the player
                     // never crossed) so the sheet can render a dash per DNF.
                     heatTimes: Array.from({ length: HEATS }, (_, i) => g.heatTimes?.[i] ?? null),
+                    // #9002 scout: the career's pay — medal, XP and the book
+                    // the run grew (null for a ride that banks nothing).
+                    medal, xp, career: careerNext,
+                    // #9022: couch 2P — seat 2's own book rides the sheet.
+                    // Race books a place (final + per heat), freeride books
+                    // tricks/bails by seat, showoff books the seat's score.
+                    twoP: g.twoP, tricks2: g.totTricks2, crashes2: g.totCrashes2,
+                    place2: g.place2, end2: g.end2, heats2: g.heatPlaces2 || [],
+                    score2: g.riders[1]?.score ?? 0,
                 })
                 overAt = performance.now()
                 setMode('over')
@@ -1007,14 +1156,43 @@ const SSXGame = () => {
             camera.position.copy(camPos)
             if (counting) camera.lookAt(pp.x + fwdX * START_VISTA.look, pp.y - START_VISTA.drop, pp.z + fwdZ * START_VISTA.look)
             else camera.lookAt(pp.x + fwdX * 16, (p.air ? p.y : pp.y) + 1.2, pp.z + fwdZ * 16)
+            // #9022: seat 2's chase — the same goal law on rider 1's own line
+            // (no shared shake: the wobble is P1's event to feel). Solo never
+            // enters this branch, so the solo frame is byte-identical.
+            if (g.twoP) {
+                const q = g.riders[1]
+                const qp = slopePos(g.course, q.s, q.x)
+                const qfx = Math.sin(qp.th), qfz = Math.cos(qp.th)
+                let qgoal
+                if (counting) {
+                    const V = START_VISTA
+                    const pan = Math.sin(g.tick * 0.008) * V.drift
+                    qgoal = new THREE.Vector3(qp.x - Math.sin(qp.th + pan) * V.back, qp.y + V.up, qp.z - Math.cos(qp.th + pan) * V.back)
+                } else {
+                    const back = 9.5, up = 4.1 + q.v * 0.028
+                    qgoal = new THREE.Vector3(qp.x - qfx * back, (q.air ? q.y : qp.y) + up, qp.z - qfz * back)
+                }
+                camPos2.lerp(qgoal, camFresh2 ? 1 : counting ? 0.06 : 0.18)
+                camFresh2 = false
+                camera2.position.copy(camPos2)
+                if (counting) camera2.lookAt(qp.x + qfx * START_VISTA.look, qp.y - START_VISTA.drop, qp.z + qfz * START_VISTA.look)
+                else camera2.lookAt(qp.x + qfx * 16, (q.air ? q.y : qp.y) + 1.2, qp.z + qfz * 16)
+                const fov2 = counting ? START_VISTA.fov : 66 + Math.min(16, Math.max(0, (q.v - 12) * 0.55)) + (q.boost ? 8 : 0)
+                if (Math.abs(camera2.fov - fov2) > 0.05) { camera2.fov += (fov2 - camera2.fov) * 0.12; camera2.updateProjectionMatrix() }
+            }
             if (skyObj) {
-                skyObj.position.set(camPos.x, camPos.y - 60, camPos.z)
+                // #9022: the sky dome centers on the midpoint of both chases so
+                // neither half of the split sees the dome's edge.
+                const sx = g.twoP ? (camPos.x + camPos2.x) / 2 : camPos.x
+                const sy = g.twoP ? (camPos.y + camPos2.y) / 2 : camPos.y
+                const sz = g.twoP ? (camPos.z + camPos2.z) / 2 : camPos.z
+                skyObj.position.set(sx, sy - 60, sz)
                 const sunMesh = skyObj.userData.sun
                 if (sunMesh) {
                     const sd = SUN[skyObj.userData.theme] || SUN.day
                     const az = pp.th + sd.az, rad = Math.cos(sd.el) * 680
                     sunMesh.position.set(Math.sin(az) * rad, Math.sin(sd.el) * 680, Math.cos(az) * rad)
-                    sunMesh.lookAt(camPos.x, camPos.y, camPos.z)
+                    sunMesh.lookAt(sx, sy, sz)
                 }
             }
             if (sparkles) sparkles.forEach((sp, i) => {
@@ -1123,7 +1301,7 @@ const SSXGame = () => {
                         for (let k = 0; k < 26; k++) {
                             const a = Math.random() * Math.PI * 2
                             putSpray(pp.x + Math.cos(a) * 3, pp.y + 1 + Math.random() * 2, pp.z + Math.sin(a) * 3,
-                                Math.cos(a) * 2, 1.5 + Math.random() * 2, Math.sin(a) * 2)
+                                Math.cos(a) * 2, 1.5 + Math.random() * 2, Math.sin(a) * 2, 1.5)
                         }
                         audioController.playNoise(0.5, 0.12)
                         audioController.playSweep(180, 60, 0.5, 'sine', 0.07)
@@ -1173,9 +1351,18 @@ const SSXGame = () => {
                     spray.pos[i * 3 + 1] += sprayVel[i * 3 + 1] * dt
                     spray.pos[i * 3 + 2] += sprayVel[i * 3 + 2] * dt
                     sprayVel[i * 3 + 1] -= 6 * dt
-                    if (sprayLife[i] <= 0) spray.pos[i * 3 + 1] = -9999
+                    if (sprayLife[i] <= 0) { spray.pos[i * 3 + 1] = -9999; spray.alp[i] = 0 }
+                    else {
+                        // #8935: alpha over life — a ~90 ms fade-in so a flake
+                        // never pops on at full opacity, then a sine decay to
+                        // zero: soft at both ends, no linear cliff at the cut.
+                        const L = sprayLife[i]
+                        spray.alp[i] = Math.min(1, (1 - L) / 0.14) * Math.sin(L * Math.PI * 0.5)
+                    }
                 }
                 spray.geo.attributes.position.needsUpdate = true
+                spray.geo.attributes.aSize.needsUpdate = true
+                spray.geo.attributes.aAlpha.needsUpdate = true
                 // #844: debris boards tumble away from the wipeout site
                 for (let i = debris.length - 1; i >= 0; i--) {
                     const d = debris[i]
@@ -1364,7 +1551,30 @@ const SSXGame = () => {
             animateDecor(world, g.tick, crowdHype(p.s, world.userData.standS ?? Infinity))
             if (crystals) animateCrystals(crystals.userData.gems, g.tick)   // #8544: spin, bob, spent-pop
             syncHud()
-            renderer.render(scene, camera)
+            // #8935: the spray shader's size attenuation — keep it at the
+            // drawing-buffer half-height so aSize reads as world units exactly
+            // where the old PointsMaterial size did.
+            spray.pts.material.uniforms.uScale.value = renderer.domElement.height * 0.5
+            // #9022: couch 2P — one scene, two viewports. Left half is P1's
+            // chase, right half P2's; the scissor keeps each half from bleeding
+            // into the other. Solo takes the plain single render (the split
+            // path never runs, so the solo frame is untouched).
+            if (g.twoP && viewW > 1) {
+                renderer.setScissorTest(true)
+                renderer.setViewport(0, 0, viewW / 2, viewH)
+                renderer.setScissor(0, 0, viewW / 2, viewH)
+                renderer.render(scene, camera)
+                renderer.setViewport(viewW / 2, 0, viewW / 2, viewH)
+                renderer.setScissor(viewW / 2, 0, viewW / 2, viewH)
+                renderer.render(scene, camera2)
+                renderer.setScissorTest(false)
+                // #9022: the split leaves the viewport on the right half —
+                // restore the full one here, or a solo run started after a 2P
+                // run (no resize in between) would render into the stale half.
+                renderer.setViewport(0, 0, viewW, viewH)
+            } else {
+                renderer.render(scene, camera)
+            }
         }
 
         let lastHud = 0
@@ -1383,9 +1593,29 @@ const SSXGame = () => {
             // design's P1 until the first run tick books a live place, so the
             // rAF loop can never paint the unbooked P0/6 over it.
             if (h.rank) h.rank.textContent = rankLabel(g)
+            // #9022: couch 2P — the right half's own strip (score/rank/
+            // speed) reads rider 1's book. Gated on g.twoP so the solo
+            // frame's HUD writes never touch these nodes.
+            if (g.twoP && g.riders[1]) {
+                const q = g.riders[1]
+                if (h.score2) h.score2.textContent = String(q.score)
+                if (h.rank2) h.rank2.textContent = rankLabel(g, 1)
+                if (h.speed2) h.speed2.textContent = String(Math.round(q.v * 3.6))
+            }
             // #911: the ribbon names the tour the seed rotated to, not just
             // the mountain, so the backcountry side is out in the open.
-            if (h.heat) h.heat.textContent = g.mode === 'showoff' ? `TARGET ${CFG.showoffTarget}` : g.mode === 'freeride' ? `FREERIDE · ${rotationName(g.seed)} · ${g.course.name}` : g.mode === 'warmup' ? `WARMUP · ${rotationName(g.seed)} · ${g.course.name}` : `HEAT ${g.heat + 1}/3 · ${rotationName(g.seed)} · ${g.course.name}`
+            // #9023: a secret venue ride names its own mountain — the rotation
+            // line would lie about the spine under the rider's feet (the venue
+            // is past the rotation's end; rotationName(g.seed) is not it).
+            if (h.heat) {
+                const rot = `${rotationName(g.seed)} · ${g.course.name}`
+                h.heat.textContent = g.venue
+                    ? g.mode === 'showoff' ? `TARGET ${CFG.showoffTarget} · ${g.course.name}` : `FREERIDE · ${g.course.name}`
+                    : g.mode === 'showoff' ? `TARGET ${CFG.showoffTarget}`
+                    : g.mode === 'freeride' ? `FREERIDE · ${rot}`
+                    : g.mode === 'warmup' ? `WARMUP · ${rot}`
+                    : `HEAT ${g.heat + 1}/3 · ${rot}`
+            }
             if (h.clock) h.clock.textContent = g.mode === 'showoff' ? String(Math.max(0, Math.ceil(g.showoffLeft))) : fmtTime(g.heatT / 60)
             if (h.pop) {
                 h.pop.textContent = pop
@@ -1437,6 +1667,9 @@ const SSXGame = () => {
                     goStamp = -1
                     h.count.style.opacity = '0'
                 }
+                // #9022: seat 2's half gets the same countdown — mirror the
+                // paint (one writer, two banners, never a tick of drift).
+                if (h.count2) { h.count2.textContent = h.count.textContent; h.count2.style.opacity = h.count.style.opacity }
             }
             // #8002 item 5: the instructor's card fades on its own clock (4.2 s),
             // the way the pop does — no React churn per tick.
@@ -1444,7 +1677,7 @@ const SSXGame = () => {
             if (h.coachText) h.coachText.textContent = coachText
         }
 
-        const startPlay = (mode) => {
+        const startPlay = (mode, venue) => {
             // #1473: honor ?seed=N so a filed feedback report's seed replays this exact
             // tour. Offline races run seed 0 (deterministic tour); net races keep the
             // lobby's seed — overriding there would desync the seats.
@@ -1452,10 +1685,16 @@ const SSXGame = () => {
             // #8002 item 5: the first RACE of a session opens on the warmup
             // slope — the instructor's practice descent — before heat 1. The
             // book is earned once per session; online seats keep the lobby's
-            // flow (a warmup there would desync the field's clock).
-            if (mode === 'race' && !warmupDoneRef.current && !net.active) mode = 'warmup'
+            // flow (a warmup there would desync the field's clock). #9022:
+            // couch 2P skips it too — the sim would refuse to seat two on the
+            // practice line, and two players practice in FREERIDE instead.
+            if (mode === 'race' && !warmupDoneRef.current && !net.active && !twoPRef.current) mode = 'warmup'
             // #8002 item 4: the picked rider card rides into the game.
-            g = makeGame(mode, pin != null ? pin >>> 0 : 0, riderSelRef.current)
+            // #9022: the 2P toggle rides as opts (never online — the lobby's
+            // seats are the humans there); P2's card is the sim's auto-pick.
+            // #9023: the earned venue rides as opts too — the sim enforces the
+            // mode law itself, so a stale pick here could never desync a ride.
+            g = makeGame(mode, pin != null ? pin >>> 0 : 0, riderSelRef.current, { twoP: twoPRef.current && !net.active, venue })
             shownHeat = g.heat
             setCourseVisuals()
             keys.clear()
@@ -1489,8 +1728,14 @@ const SSXGame = () => {
         // never starts (Space/Enter and the card tap both route through).
         confirmSelRef.current = () => {
             if (!unlockedRef.current.includes(selIdxRef.current)) { refuse(); return }
+            // #9023: the venue row rides with the pick. The row's own toggle
+            // refuses a locked venue; this is the belt — a selected venue the
+            // book does not own refuses like a locked card, and the ride
+            // never leaves the select with a venue it did not earn.
+            const v = venueOnRef.current ? venueForMode(pendingModeRef.current) : null
+            if (venueOnRef.current && (!v || !venuesRef.current.includes(v.id))) { refuse(); return }
             riderSelRef.current = selIdxRef.current
-            startPlay(pendingModeRef.current)
+            startPlay(pendingModeRef.current, v ? v.id : null)
         }
         // #8164 item 3: the DEV unlock lever — QA reaches every seat in
         // seconds without earning the gate legitimately or stubbing
@@ -1501,7 +1746,7 @@ const SSXGame = () => {
             unlockedRef.current = ids
             setUnlocked(ids)
             saveUnlocks(ids)
-            return on ? 'DEV lever: all six seats ride' : 'DEV lever: back to the three starters'
+            return on ? `DEV lever: all ${ROSTER.length} seats ride` : 'DEV lever: back to the three starters'
         }
 
         let dragId = null
@@ -1530,6 +1775,16 @@ const SSXGame = () => {
             // codes carry it) — trust the key the browser resolved.
             const code = e.key === '?' ? 'Question' : e.shiftKey && e.code === 'Slash' ? 'Question' : e.code
             if (code === 'Question') { pausedRef.current = !pausedRef.current; setPaused(pausedRef.current); return }
+            // #9022: the 2P toggle chip owns Space/Enter while it is focused —
+            // the browser default (activating the button) must not also fire
+            // the game's ride hotkey, or Tab-to-chip + Space would toggle AND
+            // start the run. Scoped to the chip alone: the cards keep the
+            // screen's standing law (Space rides, focused or not), and on play
+            // the game eats those keys — the shell's chrome pills must never
+            // steal a jump.
+            const aet = e.target
+            if (aet instanceof Element && aet.closest?.('[data-toggle-2p]')
+                && (e.code === 'Space' || e.code === 'Enter')) return
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault()
             const sc = screenRef.current
             if (sc === 'attract') {
@@ -1543,6 +1798,7 @@ const SSXGame = () => {
                 // onto the hill. Digit2/3 still choose the mode; the pick
                 // happens on the select screen.
                 pendingModeRef.current = e.code === 'Digit2' ? 'showoff' : e.code === 'Digit3' ? 'freeride' : 'race'
+                venueOnRef.current = false; setVenueOn(false) // #9023: a mode switch re-reads the venue row from off
                 selIdxRef.current = riderSelRef.current
                 setSelIdx(riderSelRef.current)
                 setMode('select')
@@ -1552,6 +1808,12 @@ const SSXGame = () => {
                 if (e.code === 'Escape') { setMode('attract'); return }
                 if (e.code === 'ArrowLeft') { selIdxRef.current = (selIdxRef.current + ROSTER.length - 1) % ROSTER.length; setSelIdx(selIdxRef.current); return }
                 if (e.code === 'ArrowRight') { selIdxRef.current = (selIdxRef.current + 1) % ROSTER.length; setSelIdx(selIdxRef.current); return }
+                // #9023: ↑/↓ ride the venue row — the pending mode's secret
+                // spine, ON/OFF. Race has no row, so the keys do nothing there.
+                if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { toggleVenueRef.current?.(); return }
+                // #9022: T flips the couch 2P toggle — the keyboard path to the
+                // same chip the mouse clicks (fine-pointer screens only).
+                if (e.code === 'KeyT') { toggle2PRef.current?.(); return }
                 if (e.code === 'Space' || e.code === 'Enter') { confirmSelRef.current?.(); return }
                 return
             }
@@ -1581,6 +1843,7 @@ const SSXGame = () => {
                 if (net.active) { if (net.role === 'host') netHostStart(); return }
                 // #8002 item 4: tap-to-start opens the character select.
                 pendingModeRef.current = 'race'
+                venueOnRef.current = false; setVenueOn(false) // #9023: race has no venue row — the toggle drops
                 selIdxRef.current = riderSelRef.current
                 setSelIdx(riderSelRef.current)
                 setMode('select')
@@ -1601,8 +1864,13 @@ const SSXGame = () => {
             const r = wrap.getBoundingClientRect()
             if (!r.width || !r.height) return
             renderer.setSize(r.width, r.height, false)
+            viewW = r.width; viewH = r.height // #9022: the scissor split reads these
             camera.aspect = r.width / r.height
             camera.updateProjectionMatrix()
+            // #9022: seat 2's camera sees HALF the width — its aspect is the
+            // half-viewport's, or the right half draws stretched.
+            camera2.aspect = r.width / 2 / r.height
+            camera2.updateProjectionMatrix()
         }
         window.addEventListener('resize', resize)
         resize()
@@ -1617,6 +1885,37 @@ const SSXGame = () => {
                 refuseSfx: () => refuseLog.length,
                 unlockAll: () => unlockLever(true),
                 relock: () => unlockLever(false),
+                // #9023: the venue book + the DEV venue levers — the browser
+                // leg proves the row, the persistence and the venue ride
+                // without grinding a 90-second showoff (the earn laws
+                // themselves are proven in ssxcheck, where they belong).
+                venues: () => [...venuesRef.current],
+                unlockVenues: () => {
+                    const ids = VENUE_LAWS.map((l) => l.venue).filter((v) => venueById(v))
+                    venuesRef.current = ids
+                    setVenues(ids)
+                    saveVenues(ids)
+                    return `DEV lever: ${ids.length} secret venues ride`
+                },
+                relockVenues: () => { venuesRef.current = []; setVenues([]); saveVenues([]); return 'DEV lever: secret venues locked' },
+                // #9034 fix #2: the ceremony lever — the result sheet is a
+                // 90-second showoff away, so the browser leg photographs the
+                // podium without grinding the house (the earn laws stay proven
+                // in ssxcheck). DEV-only: fabricates the sheet's own book shape;
+                // exit rides the sheet's normal any-key path back to attract.
+                resultPreview: () => {
+                    setResult({
+                        mode: 'showoff', end: 'win', why: 'SHOWOFF CLEARED — 39772 pts beats the house 8000',
+                        riderSeat: 1, tricks: 12, crashes: 1, place: 1, score: 39772, online: false,
+                        earned: ['SIG'], earnedVenues: [], venue: null,
+                        rideT: 0, best: null, newBest: false,
+                        standings: null, heats: [], heatTimes: [],
+                        medal: 'BRONZE', xp: 398, career: { medals: { GOLD: 0, SILVER: 0, BRONZE: 1 }, runs: 1, xp: 398 },
+                        twoP: false, tricks2: 0, crashes2: 0, place2: null, end2: null, heats2: [], score2: 0,
+                    })
+                    setMode('over')
+                    return 'DEV lever: ceremony sheet previewed'
+                },
                 // #7846 round-5: the audio beds' live state — wind + carve loop
                 // voices, for proving the bed starts with the run and stops with
                 // pause/finish (render-only, the sim never sees this).
@@ -1625,6 +1924,7 @@ const SSXGame = () => {
                     const p = g.riders[0]
                     return {
                         screen: screenRef.current, end: g.end, why: g.why, mode: g.mode, heat: g.heat, tick: g.tick, phase: g.phase,
+                        venue: g.venue, // #9023: which secret spine this ride wears (null = the rotation)
                         p: { s: p.s, x: p.x, y: p.y, v: p.v, air: p.air, spin: p.spin, flip: p.flip, tumble: p.tumble, meter: p.meter, chain: p.chain, score: p.score, tricks: p.tricksLanded, crashes: p.crashes, place: p.place, finished: p.finished, tuck: p.tuck, scrub: p.scrub, manual: p.manual, manualT: p.manualT, boost: p.boost, boostHum: p.boostHum, press: p.press, takeSpin: p.takeSpin, stomp: p.stomp, stompPow: p.stompPow, bobble: p.bobble, grabKind: p.grab, grab: p.grabKind, grabName: p.grab ? GRAB_NAMES[p.grabKind] : null, invert: p.invert, lastTrick: p.lastTrick, liveTrick: trickPreview(p), carves: p.carves.length },
                         standings: [...g.standings], hash: stateHash(g),
                     }
@@ -1915,6 +2215,9 @@ const SSXGame = () => {
                     // DoubleDragon's GIVE buttons.
                     { label: 'UNLOCK ALL', run: () => unlockLever(true) },
                     { label: 'RELOCK', run: () => unlockLever(false) },
+                    // #9023: the venue levers beside the rider ones.
+                    { label: 'UNLOCK VENUES', run: () => window.__ssxTest.unlockVenues() },
+                    { label: 'RELOCK VENUES', run: () => window.__ssxTest.relockVenues() },
                     { label: 'FULL METER', run: () => { g.riders[0].meter = 100; return 'OVER armed — next takeoff doubles' } },
                     { label: 'BAIL ME', run: () => { g.riders[0].tumble = 60; return 'tumbling' } },
                     { label: 'TO FINISH', run: () => { g.riders[0].s = g.course.finish * DS - 60; return 'near the line' } },
@@ -1950,7 +2253,7 @@ const SSXGame = () => {
             window.removeEventListener('pointercancel', onCanvasUp)
             cancelAnimationFrame(raf)
             disposables.forEach((d) => { if (d.dispose) d.dispose() })
-            spray.geo.dispose(); spray.pts.material.map?.dispose(); spray.pts.material.dispose()
+            spray.geo.dispose(); spray.pts.material.uniforms.uMap.value.dispose(); spray.pts.material.dispose()
             for (const gr of grooves) { gr.geo.dispose(); gr.mesh.material.dispose(); scene.remove(gr.mesh) }
             trail.geo.dispose(); trail.mesh.material.dispose(); scene.remove(trail.mesh)
             if (streaks) { streaks.geo.dispose(); streaks.pts.material.map?.dispose(); streaks.pts.material.dispose(); camera.remove(streaks.pts) }
@@ -1958,7 +2261,7 @@ const SSXGame = () => {
             renderer.dispose()
             canvas.remove()
         }
-    }, [setMode])
+    }, [setMode, venueForMode])
 
     const handleResume = useCallback(() => { setPaused(false); pausedRef.current = false }, [])
     const play = screen === 'play'
@@ -1996,16 +2299,24 @@ const SSXGame = () => {
         mq.addEventListener('change', on)
         return () => mq.removeEventListener('change', on)
     }, [])
-    // #8543 — the compact coach slot needs the band under the top stack to be
-    // free: at toolbar-short heights (~283px) the WATCH pill rides up into
-    // 176px (measured 207px top), so those arms keep the 15% slot they have
-    // today. 340px is the measured floor where the pill clears the card.
-    const [roomy, setRoomy] = useState(() => window.matchMedia('(min-height: 340px)').matches)
+    // #9156 — the coach card rides a measured anchor, not a painted one. The
+    // top band's bottom edge moves with compactness, banner wrap and the
+    // safe-area inset, and every painted slot was tuned to the geometry it
+    // was measured on: the 15% desktop slot landed ON the pop row at 720p
+    // (band bottom ~158px vs 15% = 108px) and on the portrait phone (127px),
+    // so the trick name painted through the instructor exactly when the game
+    // teaches tricks. Measure the band's live bottom edge (ResizeObserver —
+    // the band is layout-static per mode, so this fires on mode and safe-area
+    // changes) and paint the card 8px under it; before the first measurement
+    // the old compact anchor stands in.
+    const bandRef = useRef(null)
+    const [bandBottom, setBandBottom] = useState(0)
     useEffect(() => {
-        const mq = window.matchMedia('(min-height: 340px)')
-        const on = (e) => setRoomy(e.matches)
-        mq.addEventListener('change', on)
-        return () => mq.removeEventListener('change', on)
+        const el = bandRef.current
+        if (!el || typeof ResizeObserver === 'undefined') return undefined
+        const ro = new ResizeObserver(() => setBandBottom(el.getBoundingClientRect().bottom))
+        ro.observe(el)
+        return () => ro.disconnect()
     }, [])
     // #8002 item 3 — short landscape: the bottom band belongs to the pad, the
     // stick ring and the rider's corridor (the chase cam puts the rider
@@ -2017,80 +2328,122 @@ const SSXGame = () => {
         ? { cls: 'left-1/2 -translate-x-1/2', style: { top: 'calc(16rem + var(--sat, 0px))' } }
         : compact
             ? { cls: '', style: { top: 'calc(7.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' } }
-            : { cls: 'left-1/2 -translate-x-1/2 bottom-24', style: undefined }
+            // #9022: 2P pulls the meter into P1's half — the screen's center
+            // is the split line, where a centered bar is half-read by each.
+            : { cls: twoP ? 'left-1/4 -translate-x-1/2 bottom-24' : 'left-1/2 -translate-x-1/2 bottom-24', style: undefined }
 
     return (
+        <>
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={stageRef} className="absolute inset-0" />
 
             <div className={`absolute inset-0 pointer-events-none font-mono transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
                 {/* #911: the crevasse flash — the hole hits like an event */}
                 <div ref={setHud('flash')} className="absolute inset-0 bg-cyan-100" style={{ opacity: 0, mixBlendMode: 'screen' }} />
+                {/* #8922: the HUD chrome speaks one language — /60 glass with
+                    light text, the select-card language — so it reads over day
+                    snow AND night snow; /45 composited to mid-grey by day and
+                    hid any inherited dark text at night. */}
                 {!compact && (
-                    <div data-hud="score" className="absolute left-3 bg-black/45 border border-cyan-300/30 rounded px-3 py-1.5 text-cyan-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
+                    <div data-hud="score" className="absolute left-3 bg-black/60 border border-cyan-300/30 rounded px-3 py-1.5 text-cyan-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
                         <div className="text-[9px] tracking-widest opacity-70">SCORE</div>
                         <div ref={setHud('score')} className="text-2xl font-black text-yellow-200 leading-6">0</div>
                         <div ref={setHud('mult')} className="text-sm font-bold text-orange-300" style={{ opacity: 0.35 }}>x1</div>
                     </div>
                 )}
-                <div className="absolute left-1/2 -translate-x-1/2 text-center" style={{ top: `calc(${compact ? '4.5rem' : '4.75rem'} + var(--sat, 0px))` }}>
+                {/* #9022: the shared top band rides P1's half in 2P (the split
+                    line belongs to nobody's HUD); solo keeps screen center. */}
+                <div ref={bandRef} className={`absolute -translate-x-1/2 text-center ${twoP ? 'left-1/4' : 'left-1/2'}`} style={{ top: `calc(${compact ? '4.5rem' : '4.75rem'} + var(--sat, 0px))` }}>
                     <div className={`flex items-center justify-center ${compact ? 'gap-2' : 'flex-col'}`}>
                         {compact && (
                             /* #3960 short chrome — score rides the heat strip; the
                                left band belongs to the tilt stick, which has no room
                                to share it with a tile at toolbar height. */
-                            <div data-hud="score" className="bg-black/45 border border-cyan-300/30 rounded px-2 py-0.5 text-cyan-50 whitespace-nowrap">
+                            <div data-hud="score" className="bg-black/60 border border-cyan-300/30 rounded px-2 py-0.5 text-cyan-50 whitespace-nowrap">
                                 <span className="text-[9px] tracking-widest opacity-70">SCORE </span>
                                 <span ref={setHud('score')} className="text-sm font-black text-yellow-200">0</span>
                                 <span ref={setHud('mult')} className="ml-1 text-[10px] font-bold text-orange-300" style={{ opacity: 0.35 }}>x1</span>
                             </div>
                         )}
-                        <div data-hud="heat" ref={setHud('heat')} className={`bg-black/45 border border-cyan-300/30 rounded px-3 ${compact ? 'py-0.5 text-[10px]' : 'py-1 text-[11px]'} tracking-widest text-cyan-100`}>HEAT 1/3</div>
+                        <div data-hud="heat" ref={setHud('heat')} className={`bg-black/60 border border-cyan-300/30 rounded px-3 ${compact ? 'py-0.5 text-[10px]' : 'py-1 text-[11px]'} tracking-widest text-cyan-100`}>HEAT 1/3</div>
                         {/* #3960 short chrome — rank and clock ride the heat strip
                             so the right column holds only SPEED + WATCH and clears
                             the pad bar. */}
                         {compact && (
-                            <div data-hud="rank" className="bg-black/45 border border-cyan-300/30 rounded px-2 py-0.5 text-[10px] tracking-widest text-cyan-100 whitespace-nowrap" ref={setHud('rank')}>P1/6 <span ref={setHud('clock')} className="opacity-90">0:00</span></div>
+                            <div data-hud="rank" className="bg-black/60 border border-cyan-300/30 rounded px-2 py-0.5 text-[10px] tracking-widest text-cyan-100 whitespace-nowrap" ref={setHud('rank')}>P1/6 <span ref={setHud('clock')} className="opacity-90">0:00</span></div>
                         )}
                     </div>
                     <div ref={setHud('pop')} className="mt-2 text-xl font-black text-fuchsia-300 transition-opacity duration-300" style={{ opacity: 0, textShadow: '0 0 14px #f0f, 2px 2px 0 #000' }} />
                     <div ref={setHud('air')} className="mt-1 text-xs tracking-[0.35em] text-cyan-200 transition-opacity duration-150" style={{ opacity: 0 }}>A I R</div>
                 </div>
-                <div ref={setHud('count')} data-hud="count" className="absolute top-[34%] left-1/2 -translate-x-1/2 text-8xl font-black italic text-yellow-300 transition-opacity duration-100" style={{ opacity: 0, textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #b0147a' }} />
+                {/* #9022: the countdown banners each sit in their OWN half in
+                    2P — a banner on the split line is half-read by each
+                    player; solo keeps the one centered banner. */}
+                <div ref={setHud('count')} data-hud="count" className={`absolute top-[34%] -translate-x-1/2 text-8xl font-black italic text-yellow-300 transition-opacity duration-100 ${twoP ? 'left-1/4' : 'left-1/2'}`} style={{ opacity: 0, textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #b0147a' }} />
+                {twoP && (
+                    <div ref={setHud('count2')} data-hud="count2" className="absolute top-[34%] left-3/4 -translate-x-1/2 text-8xl font-black italic text-yellow-300 transition-opacity duration-100" style={{ opacity: 0, textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #b0147a' }} />
+                )}
                 {/* #8002 item 5: the instructor — the warmup's voice rides a
                     card of its own under the top band, where nothing else lives.
                     #8543: compact landscape GROWS the top band (three chips in
                     one row plus the pop/air rows and the right column's meter),
-                    so the 15% slot painted the card over the banner and the
-                    SCORE/mode chips at 844x390. The compact anchor drops the
-                    card under the whole stack — measured clear of chips (~108px),
-                    pop/air (~164px), the meter (~170px) and the WATCH pill at
-                    340px+ — while toolbar-short arms (the WATCH pill rides up
-                    into the band) and portrait and desktop keep 15% untouched. */}
+                    so a painted slot painted the card over the banner and the
+                    SCORE/mode chips at 844x390. #9156: the slot is measured,
+                    not painted — the band's live bottom edge (ResizeObserver)
+                    plus an 8px gap carries the card on every geometry, so the
+                    trick pop (which lives IN the band) and the card can never
+                    share pixels; the pre-measurement fallback is the old
+                    compact anchor, then 15%. */}
                 {/* #8803: portrait shrink-to-fit caps the card at half the
                     viewport (390w -> 195px, right edge 292.5) — WebKit's rank
                     chip measures 2px wider than Chrome's (x291 vs x293), so
                     the card's right edge landed on it. The tallPhone cap
                     (176px, measured: same 4-line wrap, right edge 283) clears
                     the chip by 8px and the meter (y256) by 31px. */}
-                <div data-hud="coach" ref={setHud('coach')} className="absolute left-1/2 -translate-x-1/2 max-w-[92%] text-center pointer-events-none transition-opacity duration-300" style={{ opacity: 0, top: compact && roomy ? 'calc(11rem + var(--sat, 0px))' : '15%', maxWidth: tallPhone ? '11rem' : undefined }}>
+                <div data-hud="coach" ref={setHud('coach')} className="absolute left-1/2 -translate-x-1/2 max-w-[92%] text-center pointer-events-none transition-opacity duration-300" style={{ opacity: 0, top: bandBottom ? `${bandBottom + 8}px` : compact ? 'calc(11rem + var(--sat, 0px))' : '15%', maxWidth: tallPhone ? '11rem' : undefined }}>
                     <div className="bg-black/60 border border-cyan-300/40 rounded px-4 py-2">
                         <div className="text-[8px] tracking-[0.35em] text-cyan-300/70 mb-0.5">INSTRUCTOR</div>
                         <div ref={setHud('coachText')} className="text-[11px] tracking-widest text-cyan-50" />
                     </div>
                 </div>
-                <div data-hud="speed-col" className="absolute right-3 text-right" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
-                    <div data-hud="speed" className={`bg-black/45 border border-cyan-300/30 rounded ${compact ? 'px-2.5 py-1' : 'px-3 py-1.5'}`}>
+                {/* #9022: in 2P the speed column joins P1's half (stacked under
+                    the score card) — the screen's right edge is P2's viewport,
+                    and P1's speed there reads as P2's. */}
+                <div data-hud="speed-col" className={`absolute text-right ${twoP ? 'left-3' : 'right-3'}`} style={{ top: twoP ? 'calc(10.75rem + var(--sat, 0px))' : 'calc(4.75rem + var(--sat, 0px))' }}>
+                    {/* #8922: these three carried no text colour at all — they
+                        inherited the page default (black), which only read because
+                        /45 glass composited to mid-grey over day snow; over night
+                        snow the same glass is near-black and speed/place/clock
+                        vanished. Light text on /60 glass reads in both. */}
+                    <div data-hud="speed" className={`bg-black/60 border border-cyan-300/30 rounded text-cyan-50 ${compact ? 'px-2.5 py-1' : 'px-3 py-1.5'}`}>
                         <div className={`tracking-widest opacity-70 ${compact ? 'text-[8px]' : 'text-[9px]'}`}>SPEED</div>
                         <div ref={setHud('speed')} className={`font-black ${compact ? 'text-xl leading-5' : 'text-2xl leading-6'}`}>0<span className="text-[10px]"> km/h</span></div>
                     </div>
                     {!compact && (
                         <>
-                            <div data-hud="rank" className="mt-1 bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm" ref={setHud('rank')}>P1/6</div>
-                            <div data-hud="clock" className="mt-1 bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm" ref={setHud('clock')}>0:00</div>
+                            <div data-hud="rank" className="mt-1 bg-black/60 border border-cyan-300/30 rounded px-3 py-1 text-sm text-cyan-100" ref={setHud('rank')}>P1/6</div>
+                            <div data-hud="clock" className="mt-1 bg-black/60 border border-cyan-300/30 rounded px-3 py-1 text-sm text-cyan-100" ref={setHud('clock')}>0:00</div>
                         </>
                     )}
                 </div>
+                {twoP && (
+                    /* #9022: couch 2P — seat 2's strip rides the top of the
+                        RIGHT half: the same /60 glass as P1's chips, one row
+                        (score · rank · speed), P2 in fuchsia so the seat is
+                        named at a glance. syncHud writes it from riders[1]. */
+                    <div data-hud="p2strip" className="absolute bg-black/60 border border-cyan-300/30 rounded px-3 py-1.5 text-cyan-50 flex items-center gap-3" style={{ top: 'calc(4.75rem + var(--sat, 0px))', left: 'calc(50% + 0.75rem)' }}>
+                        <div className="text-[10px] tracking-widest text-fuchsia-300 font-black">P2</div>
+                        <div>
+                            <div className="text-[9px] tracking-widest opacity-70">SCORE</div>
+                            <div ref={setHud('score2')} className="text-xl font-black text-yellow-200 leading-5">0</div>
+                        </div>
+                        <div ref={setHud('rank2')} className="text-sm font-bold text-cyan-100">P1/6</div>
+                        <div>
+                            <div className="text-[9px] tracking-widest opacity-70">SPEED</div>
+                            <div className="text-xl font-black leading-5"><span ref={setHud('speed2')}>0</span><span className="text-[10px]"> km/h</span></div>
+                        </div>
+                    </div>
+                )}
                 {/* #7778 touch portrait: the bottom anchor sat under the stick
                     ring and measured half-covered; the pad owns the bottom band
                     there, so the meter rides below the WATCH pill instead.
@@ -2100,7 +2453,12 @@ const SSXGame = () => {
                     {/* #7588: the pill was unlabeled — the caption says what fills
                         it and what it is for. Compact drops the meter a step so
                         the caption never collides with the centered trick row. */}
-                    <div className="text-center text-[9px] tracking-[0.25em] text-cyan-200/70 mb-1">TRICK METER · FULL ARMS OVER</div>
+                    {/* #8922: the caption was light text on bare snow — ~2:1 over
+                        day snow and all but gone. It rides the same /60 glass as
+                        the chips now, so it reads in both themes. */}
+                    <div className="text-center mb-1">
+                        <span className="inline-block bg-black/60 border border-cyan-300/30 rounded px-2 py-0.5 text-[9px] tracking-[0.25em] text-cyan-100">TRICK METER · FULL ARMS OVER</span>
+                    </div>
                     <div className="h-3 rounded bg-black/50 border border-cyan-300/30 overflow-hidden">
                         <div ref={setHud('meterFill')} className="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400" style={{ width: '0%' }} />
                     </div>
@@ -2175,14 +2533,15 @@ const SSXGame = () => {
 
             {screen === 'select' && (
                 /* #8002 item 4 — the character select. The original opened on a
-                   rider pick: six riders, three classes, each with its own
-                   statistics. The cards reuse the HUD tile language (black
-                   glass, cyan border, mono type) and the stat bars read the
-                   roster's real multipliers. Desktop browses with ← → and
-                   rides with Space/Enter (Esc backs out); a phone taps a card
-                   once — tap IS browse + ride. The picked card rides every
-                   start of the session; seat 0's neutral all-rounder is the
-                   default, so the unpicked flow is untouched. */
+                   rider pick: eight riders (#9024 — the cabinet wore eight),
+                   three classes, each with its own statistics. The cards reuse
+                   the HUD tile language (black glass, cyan border, mono type)
+                   and the stat bars read the roster's real multipliers.
+                   Desktop browses with ← → and rides with Space/Enter (Esc
+                   backs out); a phone taps a card once — tap IS browse +
+                   ride. The picked card rides every start of the session;
+                   seat 0's neutral all-rounder is the default, so the
+                   unpicked flow is untouched. */
                 <div data-screen="select" className="absolute inset-0 z-20 pointer-events-auto bg-black/70 flex flex-col items-center justify-center gap-2 px-3 font-mono">
                     {/* #8639 scout (slot a): the select is a one-way door on a
                         phone — the card tap IS browse + ride (#8046), so the
@@ -2203,21 +2562,49 @@ const SSXGame = () => {
                     <div className="text-[10px] tracking-[0.4em] text-cyan-300/80">CHARACTER SELECT</div>
                     <div className="text-2xl font-black tracking-widest text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{ROSTER[selIdx].name}</div>
                     <div className="text-[10px] tracking-[0.3em] text-cyan-200/70">{ROSTER[selIdx].klass}</div>
+                    {/* #9002 scout: the career line — the rank the XP walked and
+                        the medal tally, so the select wears what the mountain
+                        keeps (the original's select showed the rider's standing). */}
+                    <div data-career-line="1" className="text-[10px] tracking-[0.25em] text-cyan-200/80">
+                        RANK {rankFor(career.xp)} · GOLD {career.medals.GOLD} · SILVER {career.medals.SILVER} · BRONZE {career.medals.BRONZE}
+                    </div>
                     {/* #8002 item 4 stage 2 — the ladder on the header: a
                         locked seat names its gate, the way the select teaches
                         the earn law without a menu. */}
                     {!unlocked.includes(selIdx) && (
                         <div className="text-[10px] tracking-[0.2em] text-yellow-300" style={{ textShadow: '1px 1px 0 #000' }}>LOCKED — EARN: {ROSTER[selIdx].earn}</div>
                     )}
-                    {/* #8164 item 1 — the phone leg: six 96px cards cannot fit
-                        one 390px row, and an accidental 3+3 wrap made the
-                        locked cards taller than their neighbours so the
-                        LOCKED — EARN text crowded the stat bars. On a phone
-                        the ladder is a deliberate 3x2 grid (wider cells,
-                        equal heights, the lock row pinned to the card foot);
-                        from sm up it is the original single row, byte-for-byte
-                        the same cards. */}
-                    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:max-w-2xl mt-1">
+                    {/* #9023: the secret venue row — the pending mode's earned
+                        spine, in the select's own tile language. Locked it wears
+                        ??? and the gate it demands (the teaser, the way the
+                        locked cards tease); earned it toggles the ride onto the
+                        venue — ↑↓ on a keyboard, a tap on a phone (the 2P
+                        chip's path). Race has no venue, so the row hides and
+                        the keys idle. */}
+                    {(() => {
+                        const v = venueForMode(pendingModeRef.current)
+                        if (!v) return null
+                        const owned = venues.includes(v.id)
+                        const on = venueOn && owned
+                        return (
+                            <button type="button" data-venue={v.id} data-locked={owned ? undefined : '1'} data-on={on ? '1' : undefined}
+                                onPointerDown={(e) => { e.stopPropagation(); toggleVenueRef.current?.() }}
+                                className={`pointer-events-auto mt-1 rounded border px-3 py-1.5 text-[10px] tracking-[0.25em] transition-colors ${!owned ? 'border-cyan-300/15 bg-black/60 text-cyan-200/40' : on ? 'border-yellow-300 bg-cyan-950/80 text-yellow-200' : 'border-cyan-300/30 bg-black/60 text-cyan-200/80 hover:border-cyan-300/60 hover:text-cyan-50'}`}>
+                                {owned ? `SECRET VENUE · ${v.name} · ${on ? 'ON' : 'OFF'} · ↑↓` : `??? SECRET VENUE · EARN: ${v.earn}`}
+                            </button>
+                        )
+                    })()}
+                    {/* #8164 item 1 — the phone leg: the cards cannot fit one
+                        390px row, and an accidental wrap made the locked cards
+                        taller than their neighbours so the LOCKED — EARN text
+                        crowded the stat bars. On a phone the ladder is a
+                        deliberate grid (wider cells, equal heights, the lock
+                        row pinned to the card foot); from sm up it is centred
+                        wrapped rows. #9024 grew the roster to eight seats, so
+                        the desktop cap holds exactly FOUR 96px cards per row
+                        (4x96 + 3x8 = 416px) — a clean 4+4 ladder instead of
+                        a 6+2 stutter; the phone grid takes 3+3+2. */}
+                    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:max-w-[26rem] mt-1">
                         {ROSTER.map((r, i) => {
                             // #8002 item 4 stage 2 — an earned seat rides dim
                             // with its gate named; browsing still cycles
@@ -2229,8 +2616,16 @@ const SSXGame = () => {
                                 onPointerDown={(e) => { e.stopPropagation(); selIdxRef.current = i; setSelIdx(i); if (locked) refuseRef.current?.(); else confirmSelRef.current?.() }}
                                 className={`pointer-events-auto flex flex-col w-full sm:w-24 rounded border px-2 py-1.5 text-left transition-colors ${locked ? 'bg-black/60 border-cyan-300/15 opacity-55' : i === selIdx ? 'bg-cyan-950/80 border-yellow-300' : 'bg-black/60 border-cyan-300/30'}`}
                                 style={{ boxShadow: !locked && i === selIdx ? '0 0 12px rgba(253,224,71,0.35)' : undefined }}>
-                                <div className="flex items-center gap-1.5">
-                                    <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: `#${RIDER_COLORS[i].toString(16).padStart(6, '0')}` }} />
+                                {/* #9034 fix #1 — the likeness: a code-drawn bust
+                                    per seat in the seat's own colour, so the pick
+                                    reads at a glance. The original's select wore a
+                                    face per seat; eight colour dots failed the
+                                    sameness test (docs/shots/ssx/roster8-select.png). */}
+                                <div className="rounded-sm border border-white/10 bg-black/50 flex items-center justify-center py-0.5"
+                                    style={i === selIdx && !locked ? { borderColor: 'rgba(253,224,71,0.45)' } : undefined}>
+                                    <RiderPortrait seat={i} color={RIDER_COLORS[i]} selected={i === selIdx && !locked} height={34} />
+                                </div>
+                                <div className="flex items-center gap-1.5 mt-1">
                                     <span className={`text-[11px] font-bold tracking-wider ${i === selIdx ? 'text-yellow-200' : 'text-cyan-100'}`}>{r.name}</span>
                                 </div>
                                 <div className="text-[8px] tracking-[0.18em] text-cyan-200/60 mt-0.5">{r.klass}</div>
@@ -2247,73 +2642,31 @@ const SSXGame = () => {
                             )
                         })}
                     </div>
+                    {/* #9022: the couch 2P chip — one keyboard, two seats (P2
+                        rides the left half of the keys; P1 keeps the right).
+                        Fine-pointer screens only: a phone has no second
+                        driver (Jon's multiplayer law), and the select screen
+                        is offline by construction, so the chip never meets a
+                        lobby. T is the keyboard path to the same toggle. */}
+                    {FINE_POINTER && (
+                        <button type="button" data-toggle-2p="1"
+                            onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.blur() }}
+                            onClick={() => toggle2PRef.current?.()}
+                            className={`pointer-events-auto mt-1 rounded border px-3 py-1.5 text-[10px] tracking-[0.25em] transition-colors ${twoP ? 'border-fuchsia-300 bg-fuchsia-950/70 text-fuchsia-200' : 'border-cyan-300/30 bg-black/60 text-cyan-200/80 hover:border-cyan-300/60 hover:text-cyan-50'}`}>
+                            COUCH 2P · {twoP ? 'ON' : 'OFF'} · T
+                        </button>
+                    )}
                     {/* #8639: the hint quotes keys on a device that has none of
                         them — on touch it teaches the tap law instead (title
                         screen already adapts its copy the same way). */}
                     <div className="text-[9px] tracking-[0.3em] text-cyan-200/60 mt-1">
                         {TOUCH_PAD
                             ? `TAP A CARD TO RIDE · TAP ← BACK TO LEAVE${pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}`
-                            : `← → BROWSE · SPACE RIDE · ESC BACK${pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}`}
+                            : `← → BROWSE · SPACE RIDE · ESC BACK${FINE_POINTER ? ' · T 2P' : ''}${pendingModeRef.current !== 'race' ? ` · ${pendingModeRef.current === 'showoff' ? 'SHOWOFF' : 'FREERIDE'}` : ''}`}
                     </div>
                 </div>
             )}
 
-            {screen === 'over' && result && (
-                <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-cyan-50 font-mono px-6">
-                    <h2 className={`text-4xl font-black mb-1 ${result.end === 'win' || result.end === 'done' ? 'text-yellow-300' : 'text-red-400'}`}>
-                        {result.end === 'win' ? 'MOUNTAIN CHAMPION' : result.end === 'time' ? 'TIME UP' : result.end === 'done' ? 'RUN BANKED' : 'THE FIELD TOOK IT'}
-                    </h2>
-                    <p className="text-lg mb-3">{result.why}</p>
-                    {/* #7990: freeride rides alone — a "best finish" place is
-                        the race screen's furniture, not the practice sheet's. */}
-                    <p className="text-sm text-cyan-200/80 mb-4">
-                        tricks banked: {result.tricks} · bails: {result.crashes}
-                        {result.mode !== 'freeride' ? ` · best finish P${result.place}`
-                            : result.best ? ` · mountain best ${result.best.score} pts` : ''}
-                    </p>
-                    {/* #7294 scout: the freeride memory moment — the ride the
-                        mountain remembers, named like the earned-rider banner. */}
-                    {result.mode === 'freeride' && result.newBest && result.best && (
-                        <div className="mb-3 bg-black/50 border border-yellow-300/70 rounded px-5 py-2 text-center animate-pulse">
-                            <div className="text-[9px] tracking-[0.3em] text-yellow-200/80">NEW MOUNTAIN BEST</div>
-                            <div className="text-lg font-black text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.best.score} PTS · {fmtTime(result.best.t / 60)}</div>
-                        </div>
-                    )}
-                    {/* #8002 item 4 stage 2 — the earned-rider moment: the
-                        gate opens on the book that earned it, named here. */}
-                    {result.earned && result.earned.length > 0 && (
-                        <div className="mb-3 bg-black/50 border border-yellow-300/70 rounded px-5 py-2 text-center animate-pulse">
-                            <div className="text-[9px] tracking-[0.3em] text-yellow-200/80">NEW RIDER{result.earned.length > 1 ? 'S' : ''} EARNED</div>
-                            <div className="text-lg font-black text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.earned.join(' · ')} {result.earned.length > 1 ? 'JOIN' : 'JOINS'} THE CIRCUIT</div>
-                        </div>
-                    )}
-                    {/* #7588: the tournament table — final standings and each
-                        heat's place, so the race ends on where the field landed. */}
-                    {result.standings && (
-                        <div className="mb-4 bg-black/45 border border-cyan-300/30 rounded px-5 py-3 text-left">
-                            <div className="text-[9px] tracking-[0.3em] opacity-70 mb-1 text-center">FINAL STANDINGS</div>
-                            {result.standings.map((row, i) => (
-                                <div key={row.name} className={`flex items-baseline gap-3 text-sm leading-6 ${row.you ? 'text-yellow-300 font-bold' : 'text-cyan-100'}`}>
-                                    <span className="w-6 opacity-60">P{i + 1}</span>
-                                    <span className="w-20" style={{ color: row.you ? undefined : `#${row.color.toString(16).padStart(6, '0')}` }}>{row.name}</span>
-                                    <span className="ml-auto tabular-nums">{row.pts}</span>
-                                </div>
-                            ))}
-                            {result.heats && result.heats.length > 0 && (
-                                <div className="mt-1 pt-1 border-t border-cyan-300/20 text-[10px] tracking-widest opacity-70 text-center">
-                                    EACH HEAT {result.heats.map((pl) => `P${pl}`).join(' · ')}
-                                </div>
-                            )}
-                            {result.heatTimes && result.heatTimes.some((t) => t != null) && (
-                                <div className="text-[10px] tracking-widest opacity-70 text-center">
-                                    HEAT TIMES {result.heatTimes.map((t) => (t == null ? '—' : fmtTime(t / 60))).join(' · ')}
-                                </div>
-                            )}
-                        </div>
-                    )}
-                    <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
-                </div>
-            )}
 
             {/* #1039 shared waiting room — same code/QR/seat/hint layout in every game. */}
             {screen === 'attract' && netUi && netUi.role && (
@@ -2467,6 +2820,163 @@ const SSXGame = () => {
             )}
             <VirtualControls visible={play && !paused && TOUCH_PAD} secondAction={{ label: 'BST', code: 'ShiftLeft' }} />
         </div>
+
+        {screen === 'over' && result && (
+            <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 text-cyan-50 font-mono backdrop-blur-[3px]">
+                {/* #9034 fix #2 — the sheet is a ceremony now, and a ceremony
+                    must fit — min-h-full centers when it fits and scrolls on
+                    a short phone instead of clipping the headline away. */}
+                {/* The sheet lives OUTSIDE the route root on purpose: the root
+                    is `fixed`, and a fixed element is a stacking context, so
+                    everything inside it paints under the shell's fixed
+                    JALFERN.COM footer (later in the DOM) at any inner z — the
+                    phone shot caught the footer landing on the career panel.
+                    As a sibling of the root it competes in the shell's own
+                    context, where z-50 (PauseOverlay's modal law) beats the
+                    footer's z-auto. */}
+                <div className="min-h-full flex flex-col items-center justify-center px-6 py-4">
+                    <h2 className={`text-4xl font-black mb-1 ${result.end === 'win' || result.end === 'done' ? 'text-yellow-300' : 'text-red-400'}`}>
+                        {/* #8928: showoff rides the house, not the field — the
+                            sheet speaks score-vs-target, never "champion". */}
+                        {result.mode === 'showoff'
+                            ? (result.end === 'win' ? 'HOUSE BEATEN' : 'TIME UP')
+                            : result.end === 'win' ? 'MOUNTAIN CHAMPION' : result.end === 'time' ? 'TIME UP' : result.end === 'done' ? 'RUN BANKED' : 'THE FIELD TOOK IT'}
+                    </h2>
+                    <p className="text-lg mb-3">{result.why}</p>
+                    {/* #7990: freeride rides alone — a "best finish" place is
+                        the race screen's furniture, not the practice sheet's. */}
+                    <p className="text-sm text-cyan-200/80 mb-4">
+                        tricks banked: {result.tricks} · bails: {result.crashes}
+                        {/* #8928: showoff has no field to place in — the tally
+                            quotes the house target instead of a phantom P#. */}
+                        {result.mode === 'showoff' ? ` · vs house ${CFG.showoffTarget} pts`
+                            : result.mode !== 'freeride' ? ` · best finish P${result.place}`
+                                : result.best ? ` · mountain best ${result.best.score} pts` : ''}
+                        {/* #9023: the ride's own mountain when it was a venue. */}
+                        {result.venue ? ` · ${result.venue}` : ''}
+                    </p>
+                    {/* #9022: couch 2P — the sheet speaks BOTH seats. P2's own
+                        line mirrors the mode's law: the race ranks the seat
+                        (final place + each heat), freeride counts the seat's
+                        book, showoff quotes the seat's score vs the house. */}
+                    {result.twoP && (
+                        <p data-sheet="p2" className="text-sm text-fuchsia-200/90 mb-4">
+                            {result.mode === 'race'
+                                ? `P2: final P${result.place2 || '—'}${(result.heats2 || []).filter(Boolean).length ? ` · heats ${(result.heats2 || []).filter(Boolean).map((pl) => `P${pl}`).join(' · ')}` : ''}`
+                                : result.mode === 'freeride'
+                                    ? `P2: tricks banked ${result.tricks2} · bails ${result.crashes2} · ${result.score2} pts`
+                                    : `P2: ${result.score2} pts vs house ${CFG.showoffTarget}`}
+                        </p>
+                    )}
+                    {/* #9034 fix #2 — the ceremony. The original's result moment
+                        was a podium presentation: the rider on the plinth, the
+                        medal shown, the name read out. Ours was a text block
+                        floating over a bare valley, and the earned card landed
+                        on the rider's head. The stage is drawn in the select's
+                        own glass language and wears fix #1's bust, so the
+                        ceremony names the seat it crowned; the medal stands
+                        beside the plinth the way the cabinet presented it, and
+                        the dimmed+blurred valley behind is backdrop, not stage. */}
+                    <div data-ceremony="1" className="mb-4 flex items-end justify-center gap-5">
+                        {result.medal && (
+                            <div className="flex flex-col items-center" title={`${result.medal} medal`}>
+                                <svg width="36" height="36" viewBox="0 0 36 36" aria-label={`${result.medal} medal`}>
+                                    <circle cx="18" cy="18" r="15" fill={MEDAL_FACE[result.medal]} stroke={MEDAL_RIM[result.medal]} strokeWidth="2.5" />
+                                    <circle cx="18" cy="18" r="9.5" fill="none" stroke={MEDAL_RIM[result.medal]} strokeWidth="1.5" opacity="0.8" />
+                                    <path d="M18 11.5 L19.71 15.65 L24.18 15.99 L20.76 18.9 L21.82 23.26 L18 20.9 L14.18 23.26 L15.24 18.9 L11.82 15.99 L16.29 15.65 Z" fill={MEDAL_RIM[result.medal]} opacity="0.9" />
+                                    <path d="M9.5 9.5 A12 12 0 0 1 16 6.6" stroke="#fff" strokeWidth="2" fill="none" opacity="0.45" strokeLinecap="round" />
+                                </svg>
+                                <div className="w-1.5 h-3 bg-cyan-200/25" />
+                                <div className="w-7 h-1.5 rounded-sm bg-cyan-200/30" />
+                            </div>
+                        )}
+                        <div className="flex flex-col items-center">
+                            <RiderPortrait seat={result.riderSeat ?? 0} color={RIDER_COLORS[result.riderSeat ?? 0]} height={64} />
+                            {/* the plinth: top face the rider stands on, then
+                                the front face reading the name + the mode */}
+                            <div className="-mt-1 h-1.5 w-28 rounded-sm bg-cyan-200/70 shadow-[0_0_14px_rgba(103,232,249,0.4)]" />
+                            <div className="w-32 border-x border-b border-cyan-300/40 bg-black/70 px-2 py-1 text-center" style={{ clipPath: 'polygon(4% 0, 96% 0, 100% 100%, 0 100%)' }}>
+                                <div className="text-sm font-black tracking-widest text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{ROSTER[result.riderSeat ?? 0]?.name}</div>
+                                <div className="text-[8px] tracking-[0.25em] text-cyan-200/70">{result.twoP ? 'P1 · ' : ''}{result.mode === 'showoff' ? 'SHOWOFF' : result.mode === 'freeride' ? 'FREERIDE' : 'TOURNAMENT'}</div>
+                            </div>
+                        </div>
+                    </div>
+                    {/* #7294 scout: the freeride memory moment — the ride the
+                        mountain remembers, named like the earned-rider banner. */}
+                    {result.mode === 'freeride' && result.newBest && result.best && (
+                        <div className="mb-3 bg-black/50 border border-yellow-300/70 rounded px-5 py-2 text-center animate-pulse">
+                            <div className="text-[9px] tracking-[0.3em] text-yellow-200/80">NEW MOUNTAIN BEST</div>
+                            <div className="text-lg font-black text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.best.score} PTS · {fmtTime(result.best.t / 60)}</div>
+                        </div>
+                    )}
+                    {/* #9002 scout: the career's pay — the medal the set earned,
+                        the XP it walked the rank, and the book the mountain
+                        keeps. The original's sheets spoke medal and rank; this
+                        one does too now. */}
+                    {result.career && (result.medal || result.xp > 0) && (
+                        <div className="mb-3 bg-black/50 border border-cyan-300/40 rounded px-5 py-2 text-center">
+                            <div className="text-[9px] tracking-[0.3em] text-cyan-200/70">CAREER — THE MOUNTAIN KEEPS SCORE</div>
+                            <div className="text-lg font-black" style={{ textShadow: '2px 2px 0 #000' }}>
+                                {result.medal && (
+                                    <span className={result.medal === 'GOLD' ? 'text-yellow-300' : result.medal === 'SILVER' ? 'text-cyan-100' : 'text-orange-300'}>
+                                        {result.medal} MEDAL
+                                    </span>
+                                )}
+                                {result.medal && result.xp > 0 && <span className="text-cyan-200/70"> · </span>}
+                                {result.xp > 0 && <span className="text-cyan-100">+{result.xp} XP</span>}
+                                {` · RANK ${rankFor(result.career.xp)}`}
+                            </div>
+                            <div className="text-[10px] text-cyan-200/60 tracking-widest mt-1">
+                                GOLD {result.career.medals.GOLD} · SILVER {result.career.medals.SILVER} · BRONZE {result.career.medals.BRONZE} · {result.career.runs} RUN{result.career.runs === 1 ? '' : 'S'} BANKED
+                            </div>
+                        </div>
+                    )}
+                    {/* #8002 item 4 stage 2 — the earned-rider moment: the
+                        gate opens on the book that earned it, named here. */}
+                    {result.earned && result.earned.length > 0 && (
+                        <div className="mb-3 bg-black/50 border border-yellow-300/70 rounded px-5 py-2 text-center animate-pulse">
+                            <div className="text-[9px] tracking-[0.3em] text-yellow-200/80">NEW RIDER{result.earned.length > 1 ? 'S' : ''} EARNED</div>
+                            <div className="text-lg font-black text-yellow-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.earned.join(' · ')} {result.earned.length > 1 ? 'JOIN' : 'JOINS'} THE CIRCUIT</div>
+                        </div>
+                    )}
+                    {/* #9023: the secret venue moment — the mountain that just
+                        opened, named like the earned-rider banner (fuchsia, the
+                        select's own accent for the row that earned it). */}
+                    {result.earnedVenues && result.earnedVenues.length > 0 && (
+                        <div className="mb-3 bg-black/50 border border-fuchsia-300/70 rounded px-5 py-2 text-center animate-pulse">
+                            <div className="text-[9px] tracking-[0.3em] text-fuchsia-200/80">SECRET VENUE{result.earnedVenues.length > 1 ? 'S' : ''} OPENED</div>
+                            <div className="text-lg font-black text-fuchsia-300" style={{ textShadow: '2px 2px 0 #000' }}>{result.earnedVenues.join(' · ')}</div>
+                        </div>
+                    )}
+                    {/* #7588: the tournament table — final standings and each
+                        heat's place, so the race ends on where the field landed. */}
+                    {result.standings && (
+                        <div className="mb-4 bg-black/45 border border-cyan-300/30 rounded px-5 py-3 text-left">
+                            <div className="text-[9px] tracking-[0.3em] opacity-70 mb-1 text-center">FINAL STANDINGS</div>
+                            {result.standings.map((row, i) => (
+                                <div key={row.name} className={`flex items-baseline gap-3 text-sm leading-6 ${row.you ? 'text-yellow-300 font-bold' : 'text-cyan-100'}`}>
+                                    <span className="w-6 opacity-60">P{i + 1}</span>
+                                    <span className="w-20" style={{ color: row.you ? undefined : `#${row.color.toString(16).padStart(6, '0')}` }}>{row.name}</span>
+                                    <span className="ml-auto tabular-nums">{row.pts}</span>
+                                </div>
+                            ))}
+                            {result.heats && result.heats.length > 0 && (
+                                <div className="mt-1 pt-1 border-t border-cyan-300/20 text-[10px] tracking-widest opacity-70 text-center">
+                                    EACH HEAT {result.heats.map((pl) => `P${pl}`).join(' · ')}
+                                </div>
+                            )}
+                            {result.heatTimes && result.heatTimes.some((t) => t != null) && (
+                                <div className="text-[10px] tracking-widest opacity-70 text-center">
+                                    HEAT TIMES {result.heatTimes.map((t) => (t == null ? '—' : fmtTime(t / 60))).join(' · ')}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
+                </div>
+            </div>
+        )}
+        </>
     )
 }
 

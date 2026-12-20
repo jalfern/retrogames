@@ -25,7 +25,7 @@ import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepB
 import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resume echo's honest life — its own line so the slice-185 import law keeps its exact braces
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA, chipText, padVerbsFor } from './coach.js'
-import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, CARRY_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed, updateSkyRig } from './art.js'
+import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, CARRY_DUST, CONCRETE_MIST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed, updateSkyRig } from './art.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V2, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { RIDERS, RIDER_KEY, isRider, loadRider, packRider, applyRider, defaultRider } from './riders.js'   // #7970 — the rider-select half: a stance on the rig, never a new body
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -587,7 +587,10 @@ const GrindCityGame = () => {
         renderer.shadowMap.enabled = SHA
         renderer.shadowMap.type = THREE.BasicShadowMap
         const scene = new THREE.Scene()
-        scene.fog = new THREE.Fog(0xdfe8ef, 60, 200)
+        // #8729 inc 6 — GOLDEN HOUR plaza baseline: the fog is sunset haze, not
+        // noon blue-grey. This is the shipped state the grade layer captures as
+        // the plaza floor; the districts' overrides still win over it.
+        scene.fog = new THREE.Fog(0xe9cda6, 60, 200)
         const camera = new THREE.PerspectiveCamera(72, 1, 0.1, 600)
 
         buildSky(scene)
@@ -674,7 +677,9 @@ const GrindCityGame = () => {
         buildEdge(scene)
         const life = buildLife(scene)
 
-        const sun = new THREE.DirectionalLight(0xfff3d6, 3.1)
+        // #8729 inc 6 — the sun is low and gold (dusk), not white noon: the
+        // park's own grade floor, overridable per district like everything else.
+        const sun = new THREE.DirectionalLight(0xffc084, 2.7)
         sun.position.set(-40, 55, 40)
         sun.castShadow = true
         // #8519 — the shadow camera was a loose ±60 box with the default
@@ -691,7 +696,9 @@ const GrindCityGame = () => {
         sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60
         sun.shadow.camera.updateProjectionMatrix()
         scene.add(sun)
-        const hemi = new THREE.HemisphereLight(0xcfe2f5, 0x9a8f7a, 1.35)
+        // #8729 inc 6 — the sky fill warms with the grade: steel-amber above,
+        // sand below, a shade down from the noon blue/earth pair.
+        const hemi = new THREE.HemisphereLight(0xd8c2a4, 0xa08a70, 1.2)
         scene.add(hemi)
         // #7817 slice 4 — the park wears its district: ONE grade layer re-paints
         // sky dome, fog, sun, hemisphere and IBL per park identity (art.js).
@@ -3223,15 +3230,18 @@ const GrindCityGame = () => {
                         // sim's rail vocabulary — tryLatch names `50-50`/`Boardslide`
                         // at the latch (and #8801's slide family — the direction at
                         // the bite authors `Tailslide`/`Noseslide`/`Bluntslide`
-                        // beside the bare default), commitGrindGrab the travel-signed
-                        // `Feeble`/`Crooked`, the stall exit `Stall` — so the shout can
-                        // say nothing the rails never pay. Single slot, rail word wins a
-                        // shared latch (tryLatch pays grab → spin → flip → grind, so
-                        // the newest verb takes the slot while the approach trick
-                        // still banks apart); the roof is no plaza rail — #3233 gave
-                        // the roof line its own voice, so a word paid WHILE RIDING
-                        // the roof stays quiet and ROOF GRIND! owns the moment.
-                        || /^(?:50-50|Boardslide|Tailslide|Noseslide|Bluntslide|Feeble|Crooked|Stall)$/.test(fname)
+                        // beside the bare default; #8901 grows the lip with `Smith`,
+                        // the coping's directional verb — `Crooked`'s word already
+                        // rides the travel-signed grab), commitGrindGrab the
+                        // travel-signed `Feeble`/`Crooked`, the stall exit `Stall` —
+                        // so the shout can say nothing the rails never pay. Single
+                        // slot, rail word wins a shared latch (tryLatch pays grab →
+                        // spin → flip → grind, so the newest verb takes the slot
+                        // while the approach trick still banks apart); the roof is no
+                        // plaza rail — #3233 gave the roof line its own voice, so a
+                        // word paid WHILE RIDING the roof stays quiet and ROOF
+                        // GRIND! owns the moment.
+                        || /^(?:50-50|Boardslide|Tailslide|Noseslide|Bluntslide|Feeble|Crooked|Stall|Smith)$/.test(fname)
                         // #3941 slice 130 — the MANUAL family joins the tail: THPS
                         // lists Manual / Manual 180 … Manual 720 among its named tricks,
                         // and the page pays them (slice 38's ladder) — yet slice 127's
@@ -3533,7 +3543,12 @@ const GrindCityGame = () => {
                 proxTicks159 += 1   // slice 159 telemetry — the leg counts ticks, never hears them
             }
             if (!vst.air && vst.speed > 6 && Math.abs(vst.slope) > 0.35) {
-                emit(fx.spray, vst.x, vst.y + 0.1, vst.z, -Math.sin(vst.heading), Math.cos(vst.heading), 1.5)
+                // #9113 — the carve mist wears the ground's own language: the
+                // board's edge throwing concrete mist off the slope it carves,
+                // one named hue (CONCRETE_MIST) — never the spray pool's
+                // retired carving-white base, which jittered to pure white and
+                // read as a row of chips lying on the park.
+                emit(fx.spray, vst.x, vst.y + 0.1, vst.z, -Math.sin(vst.heading), Math.cos(vst.heading), 1.5, CONCRETE_MIST)
             }
             const ta84 = PERF ? performance.now() : 0
             stepParticles(fx.sparks, worldDt84); stepParticles(fx.spray, worldDt84); stepParticles(fx.burst, worldDt84); stepParticles(fx.dust, worldDt84)
@@ -4390,7 +4405,10 @@ const GrindCityGame = () => {
                 // what it's filming instead of hunching over the distant board.
                 if (tour && tHit72) skTmp.copy(tL72)
                 else skTmp.set(vst.x, vst.y + 0.9, vst.z)
-                pinch = camPinch(camRig.place(camPos, skTmp, worldDt84))   // eased slide + rise, never under
+                // #9078 L10 — the crowd clock rides in: the rig reads the figure
+                // table at the sim's own tick, the world seconds stepLife drives
+                // the meshes with, so the column it refuses is the column shown.
+                pinch = camPinch(camRig.place(camPos, skTmp, worldDt84, vst.tick))   // eased slide + rise, never under
             }
             camera.position.copy(camPos)
             if (!orbit && sim.camShake > 0.01) {
@@ -5094,6 +5112,36 @@ const GrindCityGame = () => {
                 // #8519 diag — scene/renderer handles so probe scripts can reach
                 // renderer.properties / live programs without re-deriving them.
                 __dbg: { scene, renderer, parkMesh, sun, camera, rig },
+                // #9078 — DEV-only scene ray-name, the #9057 rayAt pattern: the
+                // rig's occluder hunt names what sits between lens and skater
+                // at the repro camera (hit chain + material colour + world
+                // point + the hit mesh's world-space bbox centre), instead of
+                // guessing from pixels. DEV-only like __dbg: production ships
+                // without it.
+                rayAt: (ox, oy, oz, dx, dy, dz, maxD = 80) => {
+                    const rc = new THREE.Raycaster(
+                        new THREE.Vector3(ox, oy, oz),
+                        new THREE.Vector3(dx, dy, dz).normalize(), 0, maxD)
+                    rc.camera = camera   // sprite raycast needs the lens (#9078)
+                    return rc.intersectObjects(scene.children, true).slice(0, 6).map((h) => {
+                        const chain = []
+                        let p = h.object
+                        while (p) { if (p.name) chain.push(p.name); p = p.parent }
+                        const g = h.object.geometry
+                        if (g && !g.boundingSphere) g.computeBoundingSphere()
+                        const c = g && g.boundingSphere
+                            ? h.object.localToWorld(g.boundingSphere.center.clone())
+                            : null
+                        const m = h.object.material
+                        return {
+                            d: Math.round(h.distance * 100) / 100,
+                            chain: chain.join('/') || h.object.type,
+                            color: m && m.color ? m.color.getHexString() : null,
+                            pt: [Math.round(h.point.x * 100) / 100, Math.round(h.point.y * 100) / 100, Math.round(h.point.z * 100) / 100],
+                            bb: c ? [Math.round(c.x * 10) / 10, Math.round(c.y * 10) / 10, Math.round(c.z * 10) / 10] : null,
+                        }
+                    })
+                },
                 // #3941 slice 196 — sky-env A/B: the browser leg flips the IBL
                 // off/on to prove the metals actually reflect the sky (a pixel
                 // delta, not a vibe). Off = intensity 0, on = the shipped value.

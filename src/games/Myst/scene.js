@@ -964,11 +964,21 @@ const BUILDERS = {
     const sea = seaPlane(g, -1, SEA_EXTENT)
     sea.userData.landmark = 'sea'
     // the far cliff the path is cut into; side cliffs frame the corridor
-    const face = mesh(new THREE.BoxGeometry(12, 8.6, 5), mat(TX.rock), 0, 8.5, 6, g)
+    // scout #8 (#9010): the face bottom sat at the flat's 4.2 while the cut
+    // floor falls away under it (3.5 at z 6, 2.4 at z 3.5) — the wall stood on
+    // a slot and the dusk horizon showed through as a pink seam. Seat it.
+    const face = mesh(new THREE.BoxGeometry(12, 12.4, 5), mat(TX.rock), 0, 6.6, 6, g)
     face.userData.landmark = 'cliffFace'
     rocks(g, TX.rock, [[-6.5, 7, 14, 7, 14, 10, 0], [6.5, 6.5, 12, 7, 13, 10, 0]])
     rocks(g, TX.moss, [[-6.5, 14, 13, 3, 1, 2, 0], [6.5, 13, 11, 2.6, 1.2, 1.8, 0], [2, 13.5, 4.5, 3, 1, 2, 0]])
-    for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(2.4, 0.16, 1), mat(TX.stoneD), i % 2 * 0.6, 4.75 + i * 0.55, 16.8 - i * 1.2, g)
+    // scout #8 (#9010): the path stones climbed AWAY from the arrival eye —
+    // the first tread sat 0.55 above the camera at 1.2 units, so its underside
+    // was the black ceiling over the top third of the frame. They now follow
+    // the cut down to the sea, every tread at or under eye height.
+    for (let i = 0; i < 4; i++) {
+      const sx = i % 2 * 0.6, sz = 9.5 - i * 1.6
+      mesh(new THREE.BoxGeometry(2.4, 0.16, 1), mat(TX.stoneD), sx, groundHeight(sx, sz, 'cliffPath') + 0.08, sz, g)
+    }
     tree(g, -7.5, 14, 12, 1.3); tree(g, 7.5, 13, 10.5, 1.2); tree(g, -2, 13.5, 4, 1.4)
     boulder(g, TX.rock, -5.2, 13.6, 8, 0.9, 0.5); boulder(g, TX.moss, 5.6, 12.6, 7, 0.7, 1.2)
     tuft(g, -4.4, 14.6, 10, 1.3); tuft(g, 4.8, 13.6, 9, 1.1); tuft(g, 1.8, groundHeight(1.8, 17.4, 'cliffPath') + 0.06, 17.4, 0.8)
@@ -1053,6 +1063,27 @@ const BUILDERS = {
   stairTop(g) {
     terrainField(g, TX.stoneD, 'stairTop')
     rocks(g, TX.stoneD, [[0, 6.2, 2.5, 18, 1.6, 4, 0], [-12, 8, 2, 8, 10, 6, 0.4], [12, 9, 1, 7, 9, 5, -0.4], [-7, 8.4, -1, 5, 5, 3, 0.3], [7, 8.4, -1, 5, 5, 3, -0.3]])
+    // #8920 — the plateau's voice: the stair-top is worn flagstone, not a
+    // dead trapezoid. A processional path of sunken slabs runs from the
+    // stairway's arrival edge to the library door, each one turned and set
+    // a little askew by the feet that climbed here. Draw-side only — the
+    // flat carve keeps groundHeight pure, so the slabs seat on the bed and
+    // nothing the player stands on moves.
+    for (let i = 0; i < 9; i++) {
+      const sx = Math.sin(i * 2.1) * 0.4
+      const sz = -12.2 + i * 1.42
+      const slab = mesh(new THREE.BoxGeometry(1.7 + ((i * 5) % 3) * 0.3, 0.16, 1.16), mat(TX.stoneD),
+        sx, groundHeight(sx, sz, 'stairTop') + 0.02, sz, g)
+      slab.rotation.y = 0.08 * (((i * 3) % 5) - 2)
+      slab.userData.noPick = true
+    }
+    // two kerb stones where the path frays at the bed's shoulder
+    const k1 = mesh(new THREE.BoxGeometry(0.72, 0.34, 0.52), mat(TX.stoneD), -1.6, groundHeight(-1.6, -6.5, 'stairTop') + 0.1, -6.5, g)
+    const k2 = mesh(new THREE.BoxGeometry(0.6, 0.28, 0.44), mat(TX.stoneD), 1.7, groundHeight(1.7, -3.2, 'stairTop') + 0.08, -3.2, g)
+    k1.rotation.y = 0.4
+    k2.rotation.y = -0.3
+    k1.userData.noPick = true
+    k2.userData.noPick = true
     const lib = mesh(new THREE.CylinderGeometry(5.4, 6, 8, 12), mat(TX.stoneD), 0, 14, 6, g)
     lib.userData.noPick = true
     lib.userData.landmark = 'library'
@@ -1138,11 +1169,32 @@ const BUILDERS = {
     // the ladder mouth and the pedestal, and a stand light over each book so
     // the two books read at a glance. The hearth's 8/14 alone decayed to
     // nothing at their distance under inverse-square falloff.
-    const wash = new THREE.PointLight(0xffb870, 16, 30)
+    // #9181 — the wash also carried the SHELL: 16 decayed to ~0.3 at the
+    // radius-7 wall, so the hub rendered as a black void around its own
+    // puzzles (median 7/255 against the cave's 37). 30 lifts the shell into
+    // the cabin's band without blowing the pedestal pool.
+    const wash = new THREE.PointLight(0xffb870, 36, 30)
     wash.position.set(0, 3.6, 0); g.add(wash)
     for (const sx of [-3.4, 3.4]) {
       const standLit = new THREE.PointLight(0xffd9a0, 2.4, 8)
       standLit.position.set(sx, 2.3, -5.6); g.add(standLit)
+    }
+    // #9181 — the shell law's other half: no single centre light can reach a
+    // radius-7 shell without scorching the floor under it, so the walls get
+    // their own pools — three candle sconces on the shelf tops (the hearth
+    // candle's own idiom: brass stick, emissive flame, flicker on the mesh,
+    // the light steady because the flicker law rewrites a tagged light's
+    // intensity). Seated at shelves 2/5/8: east aisle, book wall, west aisle
+    // — the azimuths the wash and the hearth leave dark. Three beat five at
+    // equal median (13.8 vs 14.2) for two fewer scene-wide lights.
+    for (const k of [2, 5, 8]) {
+      const a = k * 0.628
+      const sx = Math.sin(a) * 6.3, sz = Math.cos(a) * 6.3
+      mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.34), mat(TX.brass, { metalness: 0.5 }), sx, 3.77, sz, g).userData.noPick = true
+      const flame = mesh(new THREE.SphereGeometry(0.05, 6, 6), new THREE.MeshStandardMaterial({ color: 0xffe9a0, emissive: 0xffb040, emissiveIntensity: 1.6 }), sx, 3.99, sz, g)
+      flame.userData.flicker = true; flame.userData.noPick = true
+      const sconce = new THREE.PointLight(0xffc270, 8, 13)
+      sconce.position.set(Math.sin(a) * 5.6, 4.7, Math.cos(a) * 5.6); g.add(sconce)
     }
     const ped = mesh(new THREE.CylinderGeometry(0.5, 0.7, 1, 8), mat(TX.stoneD), 0, 0.5, -1, g)
     ped.userData.spot = 'pedestal'
@@ -1481,15 +1533,34 @@ const BUILDERS = {
   },
   selTop(g) {
     // camera at [0,9.5,-6] on the summit ledge facing +z: the rock wall with
-    // the gear dead ahead, the moon huge off the right shoulder, drop behind
+    // the gear dead ahead, the moon huge in the upper-left sky (world +x reads
+    // screen-left under the +z-facing lens), drop behind
     const floor = mesh(new THREE.BoxGeometry(14, 0.6, 12), mat(TX.grey), 0, 9, -6, g); floor.userData.noPick = true
     const wall = mesh(new THREE.BoxGeometry(12, 8, 2), mat(TX.selen), 0, 13, 2.5, g); wall.userData.noPick = true
     rocks(g, TX.selen, [[-7.5, 9, 2, 4, 7, 5, 0.2], [7.6, 8.5, 2.5, 4, 7, 5, -0.2]])
     for (let k = 0; k < 7; k++) mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.1), mat(TX.brass, { metalness: 0.7 }), -6 + k * 2, 9.85, -11.4, g).userData.noPick = true
     mesh(new THREE.TorusGeometry(6.4, 0.07, 6, 20, Math.PI), mat(TX.brass, { metalness: 0.7 }), 0, 10.4, -11.4, g).userData.noPick = true
-    moon(g, 30, 17, 26, 8, null, 'lookMoon')
+    // #9016 — the caption's moon, seated where the arrival frame can see it:
+    // bearing 44 deg, elevation 19 deg — inside the half-FOV at heading 0 and
+    // at the lookMoon turn, and the sightline clears both rock shoulders (the
+    // old seat (30, 17, 26) projected in-frame but the right rock hid it at
+    // every heading). Huge on purpose: the top limb clips the frame edge.
+    moon(g, 29.6, 24.1, 24.6, 8, null, 'lookMoon')
     const glow2 = new THREE.PointLight(0xbfe8cc, 12, 60); glow2.position.set(4, 12, -2); g.add(glow2)
-    const moss2 = mesh(new THREE.BoxGeometry(13.4, 0.14, 11.4), mat(TX.selen), 0, 9.31, -6, g); moss2.userData.noPick = true
+    // #9016 — the ledge leaves the flat green sheet: the bed wears the
+    // Selenitic ground (selenG — #7885's law: ground leaves its sky's hue
+    // family) tiled at gravel scale, with a dressed-stone curb at the lip and
+    // flagstones + grit set into it, the plateau views' treatment. The bed top
+    // stays at 9.38 so the tufts and boulders keep their seats.
+    const selenGravel = TX.selenG.clone(); selenGravel.repeat.set(4, 3.4); selenGravel.needsUpdate = true
+    const bed = mesh(new THREE.BoxGeometry(13.6, 0.16, 11.6), mat(selenGravel), 0, 9.3, -6, g); bed.userData.noPick = true
+    const curb = mesh(new THREE.BoxGeometry(13.6, 0.16, 0.5), mat(TX.stoneD), 0, 9.41, -0.25, g); curb.userData.noPick = true
+    for (const [sx, sz, sw, sd, sy] of [[-3.2, -1.6, 1.9, 1.3, 0.12], [0.4, -2.6, 2.4, 1.6, -0.08], [3.4, -1.2, 1.7, 1.2, 0.2], [-1.4, -4.2, 2.2, 1.5, 0.05], [2.2, -4.8, 1.8, 1.4, -0.15], [-4.4, -3.4, 1.5, 1.8, 0.18]]) {
+      const slab = mesh(new THREE.BoxGeometry(sw, 0.06, sd), mat(TX.grey), sx, 9.38, sz, g)
+      slab.rotation.y = sy; slab.userData.noPick = true
+    }
+    for (const [gx, gz, gs] of [[-2.1, -0.7, 0.2], [1.2, -0.55, 0.16], [4.9, -2.2, 0.22], [-5.1, -5.6, 0.18], [0.8, -6.4, 0.15], [-3.6, -7.8, 0.2], [5.4, -8.6, 0.16], [-0.6, -9.8, 0.18], [2.8, -3.2, 0.14], [-6.2, -1.1, 0.2]]) boulder(g, gs > 0.19 ? TX.grey : TX.selenG, gx, 9.33, gz, gs, gx * 1.7)
+    tuft(g, -2.6, 9.38, -2.9, 0.9, 0x2f6a44); tuft(g, 4.2, 9.38, -6.8, 1, 0x2f6a44)
     // the gear, brass against green-black rock, riding its sun-and-moon slot —
     // everything mounted at z descending toward the camera so nothing buries
     // the pickable torus behind its own backing slab
@@ -1712,8 +1783,11 @@ const BUILDERS = {
     valve.rotation.x = 1.3; valve.userData.spin = 0.15; valve.userData.noPick = true
   },
   mechCar(g) {
-    const grate = mesh(new THREE.CircleGeometry(1.5, 14), mat(TX.iron, { metalness: 0.5, roughness: 0.4 }), 0, 0.02, -6.4, g)
-    grate.rotation.x = -Math.PI / 2; grate.userData.spot = 'cageOut'; grate.userData.landmark = 'mechCageGrate'
+    // #9028 — a thin cylinder, not a CircleGeometry disk: the view probe's env
+    // class skips CircleGeometry (sky/water/star disks), which hid the grate
+    // from the view grid entirely; a solid plate with thickness reads as floor.
+    const grate = mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.06, 14), mat(TX.iron, { metalness: 0.5, roughness: 0.4 }), 0, 0, -6.4, g)
+    grate.userData.spot = 'cageOut'; grate.userData.landmark = 'mechCageGrate'
     // the cage around the player: thin bars, all round, open at the gantry side
     for (let k = 0; k < 14; k++) {
       const a = k * (Math.PI * 2 / 14)

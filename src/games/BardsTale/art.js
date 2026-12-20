@@ -391,18 +391,53 @@ export function drawMonster(ctx, art, cx, cy, s, t, hitFlash = 0) {
         mangar: '#6e4fa0',
     }[art] || '#c8b050'
     const flash = hitFlash > 0 ? `rgb(255,${Math.round(120 * (1 - hitFlash))},${Math.round(120 * (1 - hitFlash))})` : pal
-    ctx.save(); ctx.translate(cx, cy + bob); ctx.scale(s, s)
+    // Three-stop torch ramp (#8931): every portrait is lit from above by the
+    // party's light — bright crown, true mid body, shaded feet — from the
+    // monster's own palette, so each keeps its identity but gains volume.
+    // A hit frame stays flat white-red; the ramp is for the idle look.
+    let body = flash
+    if (hitFlash <= 0) {
+        const g = ctx.createLinearGradient(0, -28, 0, 28)
+        g.addColorStop(0, shade(pal, 1.4)); g.addColorStop(0.55, pal); g.addColorStop(1, shade(pal, 0.5))
+        body = g
+    }
+    // Breathing idle (#8931, ART.md bar 2): a slow squash-and-stretch under the
+    // whole-body bob, phase-shifted per mob so a group never breathes in sync.
+    const breathe = Math.sin(t / 340 + cx * 0.7) * 0.025
+    ctx.save(); ctx.translate(cx, cy + bob); ctx.scale(s * (1 - breathe * 0.6), s * (1 + breathe))
     ctx.lineJoin = 'round'
     const E = () => { // shared eye glint
-        ctx.fillStyle = flash
+        ctx.fillStyle = body
     }
     switch (art) {
         case 'rat': case 'ratking': {
-            ctx.fillStyle = flash
-            ctx.beginPath(); ctx.ellipse(0, 6, 22, 14, 0, 0, 7); ctx.fill()
-            ctx.beginPath(); ctx.arc(-6, -8, 7, 0, 7); ctx.arc(6, -8, 7, 0, 7); ctx.fill()
-            ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(-7, 2, 2, 0, 7); ctx.arc(7, 2, 2, 0, 7); ctx.fill()
-            if (art === 'ratking') { ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.moveTo(-14, -18); ctx.lineTo(-9, -26); ctx.lineTo(-4, -18); ctx.lineTo(0, -26); ctx.lineTo(4, -18); ctx.lineTo(9, -26); ctx.lineTo(14, -18); ctx.fill() }
+            // Rebuilt in parts (#8931): the first monster every party meets
+            // gets a face — muzzle, inner ears, forepaws, whiskers, and a
+            // tail that sways as the idle frame between attacks.
+            const tail = Math.sin(t / 300 + cx * 0.5) * 4
+            ctx.strokeStyle = shade(pal, 0.75); ctx.lineWidth = 3; ctx.lineCap = 'round'
+            ctx.beginPath(); ctx.moveTo(16, 12); ctx.quadraticCurveTo(30 + tail, 8, 27 + tail, -6); ctx.stroke()
+            ctx.lineCap = 'butt'
+            ctx.fillStyle = body
+            ctx.beginPath(); ctx.ellipse(0, 8, 20, 13, 0, 0, 7); ctx.fill()          // body
+            ctx.beginPath(); ctx.arc(0, -8, 12, 0, 7); ctx.fill()                     // head
+            ctx.beginPath(); ctx.arc(-9, -17, 5.5, 0, 7); ctx.arc(9, -17, 5.5, 0, 7); ctx.fill() // ears
+            ctx.fillStyle = shade(pal, 1.5)
+            ctx.beginPath(); ctx.arc(-9, -17, 3, 0, 7); ctx.arc(9, -17, 3, 0, 7); ctx.fill()     // inner ears
+            ctx.beginPath(); ctx.ellipse(0, -3, 5, 4, 0, 0, 7); ctx.fill()            // muzzle
+            ctx.fillStyle = '#241209'
+            ctx.beginPath(); ctx.arc(0, -2, 1.6, 0, 7); ctx.fill()                    // nose
+            ctx.beginPath(); ctx.arc(-5, -10, 2.2, 0, 7); ctx.arc(5, -10, 2.2, 0, 7); ctx.fill() // eyes
+            ctx.fillStyle = '#fff'
+            ctx.beginPath(); ctx.arc(-4.4, -10.8, 0.7, 0, 7); ctx.arc(5.6, -10.8, 0.7, 0, 7); ctx.fill()
+            ctx.fillStyle = shade(pal, 0.7)
+            ctx.beginPath(); ctx.ellipse(-8, 19, 3.5, 2.5, 0, 0, 7); ctx.ellipse(8, 19, 3.5, 2.5, 0, 0, 7); ctx.fill() // forepaws
+            ctx.strokeStyle = shade(pal, 1.6); ctx.lineWidth = 1; ctx.globalAlpha = 0.7
+            ctx.beginPath()
+            ctx.moveTo(-3, -3); ctx.lineTo(-14, -6); ctx.moveTo(-3, -1); ctx.lineTo(-14, 0)
+            ctx.moveTo(3, -3); ctx.lineTo(14, -6); ctx.moveTo(3, -1); ctx.lineTo(14, 0)
+            ctx.stroke(); ctx.globalAlpha = 1
+            if (art === 'ratking') { ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.moveTo(-10, -22); ctx.lineTo(-6, -30); ctx.lineTo(-2, -22); ctx.lineTo(2, -30); ctx.lineTo(6, -22); ctx.lineTo(10, -30); ctx.lineTo(12, -21); ctx.lineTo(-12, -21); ctx.closePath(); ctx.fill() }
             break
         }
         case 'spider': {
@@ -412,18 +447,18 @@ export function drawMonster(ctx, art, cx, cy, s, t, hitFlash = 0) {
                 ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(i * 12, -14); ctx.lineTo(i * 16, 4); ctx.stroke()
                 ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(i * 12, 18); ctx.lineTo(i * 16, 30); ctx.stroke()
             }
-            ctx.fillStyle = flash; ctx.beginPath(); ctx.arc(0, 0, 12, 0, 7); ctx.fill()
+            ctx.fillStyle = body; ctx.beginPath(); ctx.arc(0, 0, 12, 0, 7); ctx.fill()
             ctx.fillStyle = '#ff3030'; ctx.beginPath(); ctx.arc(-4, -2, 2, 0, 7); ctx.arc(4, -2, 2, 0, 7); ctx.fill()
             break
         }
         case 'slime': {
-            ctx.fillStyle = flash; ctx.globalAlpha = 0.85
+            ctx.fillStyle = body; ctx.globalAlpha = 0.85
             ctx.beginPath(); ctx.moveTo(-20, 18); ctx.quadraticCurveTo(-22, -12, 0, -14); ctx.quadraticCurveTo(22, -12, 20, 18); ctx.closePath(); ctx.fill()
             ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-6, 0, 3, 0, 7); ctx.arc(6, 0, 3, 0, 7); ctx.fill()
             break
         }
         case 'troll': case 'orc': {
-            ctx.fillStyle = flash
+            ctx.fillStyle = body
             ctx.beginPath(); ctx.moveTo(-18, 24); ctx.lineTo(-14, -6); ctx.lineTo(14, -6); ctx.lineTo(18, 24); ctx.closePath(); ctx.fill()
             ctx.beginPath(); ctx.arc(0, -14, 13, 0, 7); ctx.fill()
             ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-7, -12); ctx.lineTo(-3, -6); ctx.lineTo(-9, -6); ctx.fill(); ctx.moveTo(7, -12); ctx.lineTo(3, -6); ctx.lineTo(9, -6); ctx.fill()
@@ -431,7 +466,7 @@ export function drawMonster(ctx, art, cx, cy, s, t, hitFlash = 0) {
             break
         }
         case 'skelet': {
-            ctx.fillStyle = flash
+            ctx.fillStyle = body
             ctx.beginPath(); ctx.arc(0, -14, 12, 0, 7); ctx.fill()
             ctx.fillRect(-3, -6, 6, 26)
             ctx.strokeStyle = flash; ctx.lineWidth = 3
@@ -441,7 +476,7 @@ export function drawMonster(ctx, art, cx, cy, s, t, hitFlash = 0) {
         }
         case 'ghost': case 'wraith': {
             ctx.globalAlpha = 0.8
-            ctx.fillStyle = flash
+            ctx.fillStyle = body
             ctx.beginPath(); ctx.moveTo(-14, 24); ctx.quadraticCurveTo(-18, -16, 0, -18); ctx.quadraticCurveTo(18, -16, 14, 24);
             ctx.lineTo(7, 16); ctx.lineTo(2, 24); ctx.lineTo(-4, 16); ctx.lineTo(-9, 24); ctx.closePath(); ctx.fill()
             ctx.globalAlpha = 1; ctx.fillStyle = art === 'wraith' ? '#ff2040' : '#20304a'
@@ -449,7 +484,7 @@ export function drawMonster(ctx, art, cx, cy, s, t, hitFlash = 0) {
             break
         }
         case 'gargoyle': {
-            ctx.fillStyle = flash
+            ctx.fillStyle = body
             ctx.beginPath(); ctx.moveTo(-16, 20); ctx.lineTo(-10, -8); ctx.lineTo(10, -8); ctx.lineTo(16, 20); ctx.closePath(); ctx.fill()
             ctx.beginPath(); ctx.moveTo(-12, -6); ctx.lineTo(-20, -20); ctx.lineTo(-6, -12); ctx.fill(); ctx.moveTo(12, -6); ctx.lineTo(20, -20); ctx.lineTo(6, -12); ctx.fill()
             ctx.beginPath(); ctx.arc(0, -12, 9, 0, 7); ctx.fill()
@@ -457,7 +492,7 @@ export function drawMonster(ctx, art, cx, cy, s, t, hitFlash = 0) {
             break
         }
         case 'gremlin': {
-            ctx.fillStyle = flash
+            ctx.fillStyle = body
             ctx.beginPath(); ctx.arc(0, -8, 11, 0, 7); ctx.fill()
             ctx.beginPath(); ctx.moveTo(-10, -12); ctx.lineTo(-15, -24); ctx.lineTo(-4, -16); ctx.fill(); ctx.moveTo(10, -12); ctx.lineTo(15, -24); ctx.lineTo(4, -16); ctx.fill()
             ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-4, -9, 2, 0, 7); ctx.arc(4, -9, 2, 0, 7); ctx.fill()
@@ -465,7 +500,7 @@ export function drawMonster(ctx, art, cx, cy, s, t, hitFlash = 0) {
             break
         }
         case 'mage': case 'wizard': {
-            ctx.fillStyle = flash
+            ctx.fillStyle = body
             ctx.beginPath(); ctx.moveTo(-16, 24); ctx.lineTo(-6, -6); ctx.lineTo(6, -6); ctx.lineTo(16, 24); ctx.closePath(); ctx.fill()
             ctx.beginPath(); ctx.moveTo(-12, -6); ctx.lineTo(0, -28); ctx.lineTo(12, -6); ctx.closePath(); ctx.fill()
             ctx.fillStyle = '#1a1a2a'; ctx.beginPath(); ctx.arc(0, -6, 6, 0, 7); ctx.fill()
@@ -473,7 +508,7 @@ export function drawMonster(ctx, art, cx, cy, s, t, hitFlash = 0) {
             break
         }
         case 'warlord': {
-            ctx.fillStyle = flash
+            ctx.fillStyle = body
             ctx.beginPath(); ctx.moveTo(-20, 26); ctx.lineTo(-15, -4); ctx.lineTo(15, -4); ctx.lineTo(20, 26); ctx.closePath(); ctx.fill()
             ctx.beginPath(); ctx.arc(0, -12, 12, 0, 7); ctx.fill()
             ctx.fillStyle = '#2a1010'; ctx.fillRect(-11, -14, 22, 5)
@@ -482,7 +517,7 @@ export function drawMonster(ctx, art, cx, cy, s, t, hitFlash = 0) {
             break
         }
         case 'demon': {
-            ctx.fillStyle = flash
+            ctx.fillStyle = body
             ctx.beginPath(); ctx.moveTo(-16, 22); ctx.lineTo(-12, -6); ctx.lineTo(12, -6); ctx.lineTo(16, 22); ctx.closePath(); ctx.fill()
             ctx.beginPath(); ctx.arc(0, -12, 11, 0, 7); ctx.fill()
             ctx.strokeStyle = flash; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-10, -18); ctx.lineTo(-16, -28); ctx.moveTo(10, -18); ctx.lineTo(16, -28); ctx.stroke()
@@ -490,7 +525,7 @@ export function drawMonster(ctx, art, cx, cy, s, t, hitFlash = 0) {
             break
         }
         case 'mangar': {
-            ctx.fillStyle = flash
+            ctx.fillStyle = body
             ctx.beginPath(); ctx.moveTo(-22, 28); ctx.lineTo(-10, -6); ctx.lineTo(10, -6); ctx.lineTo(22, 28); ctx.closePath(); ctx.fill()
             ctx.beginPath(); ctx.arc(0, -12, 13, 0, 7); ctx.fill()
             ctx.beginPath(); ctx.moveTo(-11, -18); ctx.lineTo(-20, -34); ctx.lineTo(-6, -22); ctx.fill(); ctx.moveTo(11, -18); ctx.lineTo(20, -34); ctx.lineTo(6, -22); ctx.fill()
@@ -500,7 +535,7 @@ export function drawMonster(ctx, art, cx, cy, s, t, hitFlash = 0) {
             break
         }
         default: {
-            ctx.fillStyle = flash; ctx.beginPath(); ctx.arc(0, 0, 16, 0, 7); ctx.fill()
+            ctx.fillStyle = body; ctx.beginPath(); ctx.arc(0, 0, 16, 0, 7); ctx.fill()
         }
     }
     ctx.restore()

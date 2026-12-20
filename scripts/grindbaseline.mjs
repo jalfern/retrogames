@@ -34,7 +34,7 @@ const REPO = resolve(dirname(new URL(import.meta.url).pathname), '..')
 // check ASSERTS the coverage per run — measured, not claimed.
 const RUNS = [
     { id: 'flat', feature: 'flat-ground riding', seed: 7, stream: 'v5', ticks: 700, markFrom: 340 },   // v5's flat cruise 340-700 (re-recorded #8832): the ollie 245 + gap trick 303 + manual 304-319 clear before the window; the window is pure ground riding (grind=0 flip=0, the law's premise)
-    { id: 'rail', feature: 'rail grind', seed: 7, stream: 'v4', ticks: 1400, markFrom: 1030 },        // v4 RAIL loop (re-recorded #8694): pop-on air 1037-1068, the plaza rail grind 1069-1195, pop-off + landing 1196-1272
+    { id: 'rail', feature: 'rail grind', seed: 7, stream: 'v4', ticks: 1400, markFrom: 1030 },        // v4 RAIL loop (#9114 re-record): pop-on air 1097-1141, the plaza rail grind 1142-1295, pop-off + landing 1296-1321
     { id: 'flip', feature: 'flip trick with its landing', seed: 7, stream: 'v3', ticks: 600, markFrom: 250 }, // v3 search bot: air 265-325, the committed flip 306-325, landing + manual 348-351
     { id: 'ramp', feature: 'ramp or transition', seed: 7, stream: 'v10', ticks: 1030, markFrom: 660 }, // v10 AIR route (re-recorded #8694): transitions 630-754 + the kicker air 731-747, landing transitions 816-939, done@1029
     { id: 'line', feature: 'full line at speed', seed: 7, stream: 'v0', ticks: 1047, markFrom: 700 },  // v0's whole win line (re-recorded #8694: done@1046, max speed 11.47): the fast late line + win approach
@@ -121,6 +121,41 @@ const RUNS = [
     // span when the baseline re-records (the east legs' law); ?stage=11 seats
     // the rung on the harness reset (index.jsx).
     { id: 'lot', feature: "THE LOT — the ladder's fifth park, the city's work ground", seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 11 },
+    // #9105 — THE TERMINAL: the sixth park's own run (the breadth law — one run
+    // in every level; the recorder carried no TERMINAL entry until this slice).
+    // The pads are open-loop v5's flat cruise on the hall's ground; what the run
+    // shows is the park itself — the STAGE 12 chip and the card's own tour ride
+    // the HUD — and with #9105's dome coverage law the hall's open side wears
+    // the house sky in every tile the sheet shoots. The mark window seats on the
+    // measured span when the baseline re-records (the east legs' law);
+    // ?stage=12 seats the rung on the harness reset (index.jsx).
+    { id: 'terminal', feature: 'THE TERMINAL — the ladder\'s sixth park, the city\'s transit hall', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 12 },
+    // #9160 — THE COMMONS: the fourth park's own run (the breadth law — one run
+    // in every level; the recorder carried no COMMONS entry until this slice,
+    // gap 8's owed tail). The pads are open-loop v5's flat cruise on the
+    // commons' ground; what the run shows is the park itself — the STAGE 10 chip
+    // and the card's own tour ride the HUD — and with this slice's line dressing
+    // the drop-in's band wears kit at eye level and mid-ground in every tile the
+    // sheet shoots. The mark window seats on the measured span when the baseline
+    // re-records (the east legs' law); ?stage=10 seats the rung on the harness
+    // reset (index.jsx).
+    { id: 'commons', feature: 'THE COMMONS — the ladder\'s fourth park, the city\'s green edge', seed: 7, stream: 'v5', ticks: 760, markFrom: 340, stage: 10 },
+    // #8921 — THE COPING STREAM: the lip verb paid on the wire. v13 is
+    // makeBot(13) at seed 7, frozen (scripts/lib/grindbaseline-streams.mjs):
+    // the DARE hunt's own approach and deck-gate press (@11, a + right one
+    // tick — the sweep), UP injected through the mount air (@13-34) so the
+    // bite fork reads angle + UP and pays SMITH @34 (trick:Smith:135, vt
+    // 5.251, travel -1 — the latch geometry byte-identical to the bare
+    // sweep's Boardslide @34, the wire the only difference), the drift-
+    // steered washout @67 (the flat crest, not the plaza), the 132-tick
+    // tumble, the resume @199, and WP_DARE's plaza circuit out the tail. The
+    // mark window seats the latch on frame 0 (34) and the ride on frame 1
+    // (64 — still on the steel; the washout is 67). CROOKED — the slice's
+    // second verb — is the honest gap: every cross-lip chain measures >= 400
+    // ticks against the 330-tick window and the same-lip re-press's six
+    // mechanisms each carry a measured or code-derived blocker (the PR's
+    // table; #8351 owns GRIND CITY's second round).
+    { id: 'coping', feature: 'the coping verbs — Smith on the lip (the stream\'s first verb)', seed: 7, stream: 'coping', ticks: 420, markFrom: 34 },
 ]
 
 const runMarks = (run) => Array.from({ length: 12 }, (_, i) => run.markFrom + i * 30)

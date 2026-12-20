@@ -1070,6 +1070,46 @@ export const MUSIC = {
             1, 0, 0, 2, 1, 0, 0, 2, 1, 0, 0, 2, 1, 0, 2, 2,
         ],
     },
+    // #9177 — two place beds: the fight changes rooms, so the room changes the
+    // music. Same header law — original work, not a transcription.
+    // "THE PRESS ROOM" (stage 3): low and warm, a D-minor hook with the Bb bite
+    // the machine hall's cold color, over a D2 pump that shifts to Bb and C;
+    // the kick is the press heartbeat, tek the off-beat — steady machinery, not
+    // a street brawl.
+    ddFactory: {
+        step: 0.125,
+        lead: [
+            62, 0, 65, 0, 69, 0, 65, 62, 60, 0, 62, 0, 65, 0, 62, 0,
+            58, 0, 62, 0, 65, 0, 67, 0, 65, 0, 64, 0, 62, 0, 0, 0,
+        ],
+        bass: [
+            38, 50, 38, 50, 38, 50, 38, 50, 34, 46, 34, 46, 36, 48, 36, 48,
+            38, 50, 38, 50, 43, 55, 43, 55, 34, 46, 36, 48, 38, 50, 38, 50,
+        ],
+        perc: [
+            1, 0, 2, 2, 1, 0, 2, 0, 1, 0, 2, 2, 1, 0, 2, 2,
+            1, 0, 2, 2, 1, 0, 2, 0, 1, 0, 2, 2, 1, 2, 2, 2,
+        ],
+    },
+    // "THE HIDEOUT" (stage 4, before the ropes): colder and sparser — an A
+    // minor descent with long air between the notes, a bass that speaks every
+    // four steps, a kick like a far-off heartbeat. The room where Marian waits
+    // is quiet before the rescue lifts it to "THE RESCUE".
+    ddHideout: {
+        step: 0.15,
+        lead: [
+            69, 0, 0, 72, 0, 0, 71, 0, 69, 0, 67, 0, 65, 0, 0, 0,
+            64, 0, 65, 0, 67, 0, 0, 69, 67, 0, 65, 0, 64, 0, 0, 0,
+        ],
+        bass: [
+            45, 0, 0, 0, 45, 0, 0, 0, 41, 0, 0, 0, 41, 0, 0, 0,
+            43, 0, 0, 0, 43, 0, 0, 0, 40, 0, 0, 0, 45, 0, 0, 0,
+        ],
+        perc: [
+            1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0,
+            1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0,
+        ],
+    },
 }
 
 class AudioController {

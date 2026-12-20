@@ -668,14 +668,21 @@ const FloorBossGame = () => {
             // perimeter, then the edge vignette the old painter had
             // (#8043: lift 0.10→0.17 and vignette 0.30→0.24 — the pool is the
             // room's light source; at 0.10 it lit nothing and the vignette won)
-            const lift = c.createRadialGradient(fw / 2, fh * 0.40, TILE * 2, fw / 2, fh * 0.46, Math.max(fw, fh) * 0.74)
-            lift.addColorStop(0, 'rgba(200,228,255,0.17)')
-            lift.addColorStop(0.55, 'rgba(0,0,0,0)')
-            lift.addColorStop(1, 'rgba(0,0,0,0.20)')
+            // (#8958: the 0.17 lift spread over 0.74·max read near-uniform at 2x —
+            // one gentle ramp, no hot core, and the black stop never reached the
+            // corners (0.74·676 ≈ 500 > 390 corner distance). Reshaped: hotter
+            // core, shaped mid-band falloff, radius pulled in so the perimeter
+            // actually goes black; centre and inner radius unchanged)
+            const lift = c.createRadialGradient(fw / 2, fh * 0.40, TILE * 2, fw / 2, fh * 0.46, Math.max(fw, fh) * 0.62)
+            lift.addColorStop(0, 'rgba(200,228,255,0.28)')
+            lift.addColorStop(0.22, 'rgba(190,220,252,0.17)')
+            lift.addColorStop(0.48, 'rgba(120,170,220,0.06)')
+            lift.addColorStop(0.72, 'rgba(0,0,0,0)')
+            lift.addColorStop(1, 'rgba(0,0,0,0.28)')
             c.fillStyle = lift; c.fillRect(0, 0, fw, fh)
             const vign = c.createRadialGradient(fw / 2, fh / 2, Math.min(fw, fh) * 0.42, fw / 2, fh / 2, Math.max(fw, fh) * 0.78)
             vign.addColorStop(0, 'rgba(0,0,0,0)')
-            vign.addColorStop(1, 'rgba(0,0,0,0.24)')
+            vign.addColorStop(1, 'rgba(0,0,0,0.30)')
             c.fillStyle = vign; c.fillRect(0, 0, fw, fh)
             return tex
         }
@@ -1127,7 +1134,10 @@ const FloorBossGame = () => {
                 // personality: a rotational impulse when heading changes (sway),
                 // and a deterministic shudder while a JAM brake holds the bot
                 let anim = botAnim.get(b.id)
-                if (!anim) { anim = { dir: b.face, turn: 0, sway: 0, trail: [] }; botAnim.set(b.id, anim) }
+                if (!anim) { anim = { dir: b.face, turn: 0, sway: 0, trail: [], px: b.x, py: b.y, phase: 0 }; botAnim.set(b.id, anim) }
+                // #8945: the tread bars crawl on grid steps only — a standing bot's
+                // treads freeze, so the floor never reads as idle motion.
+                if (b.x !== anim.px || b.y !== anim.py) { anim.px = b.x; anim.py = b.y; anim.phase += 1 }
                 if (anim.dir !== b.face) {
                     // #2732: the body pivots on FACING changes — reversing keeps
                     // the bearing (the cart drives backwards without rotating).
@@ -1164,10 +1174,21 @@ const FloorBossGame = () => {
                 ctx.fillRect(-8, 6, 16, 1)
                 // #2254 item 1: a bright rim so haulers never read as dark crates
                 if (!b.broken && !b.jam) { ctx.strokeStyle = '#7fe9f5'; ctx.lineWidth = 1; ctx.strokeRect(-8.5, -7.5, 17, 15) }
-                // wheel nubs
-                ctx.fillStyle = '#12262e'
-                ctx.fillRect(-10, -6, 2, 5); ctx.fillRect(8, -6, 2, 5)
-                ctx.fillRect(-10, 1, 2, 5); ctx.fillRect(8, 1, 2, 5)
+                // #8945: drive treads, not wheel nubs — the machine silhouette a
+                // cart reads as at 1x. Two flank beds with steel tread bars that
+                // crawl with anim.phase (frozen at rest, above).
+                ctx.fillStyle = '#0b1d26'
+                ctx.fillRect(-10, -7, 3, 14); ctx.fillRect(7, -7, 3, 14)
+                ctx.fillStyle = b.broken ? '#4a3a35' : b.jam ? '#6b4a1c' : '#54747f'
+                const toff = anim.phase % 4
+                for (let ty = -7 + toff; ty < 7; ty += 4) { ctx.fillRect(-10, ty, 3, 2); ctx.fillRect(7, ty, 3, 2) }
+                // #8945: fork prongs on the facing edge — every cart reads as a
+                // lift truck from above, empty forks included; the carry nose
+                // (#2711) still sits beyond them when loaded.
+                ctx.fillStyle = '#9fb6bd'
+                const F = [[0, -1], [1, 0], [0, 1], [-1, 0]][b.face % 4]
+                if (F[1] !== 0) { const y0 = F[1] < 0 ? -7 : 1; ctx.fillRect(-5, y0, 2, 6); ctx.fillRect(3, y0, 2, 6) }
+                else { const x0 = F[0] < 0 ? -7 : 1; ctx.fillRect(x0, -5, 6, 2); ctx.fillRect(x0, 3, 6, 2) }
                 ctx.restore()
                 // amber eye toward facing (#2732: the eye rides the body —
                 // backpedalling drives off without swinging the head)
@@ -1308,6 +1329,10 @@ const FloorBossGame = () => {
             ctx.globalAlpha = 1
             for (let i = gs.fx.length - 1; i >= 0; i--) {
                 const f = gs.fx[i]
+                f.k++ // #8960: the age was never incremented anywhere — messages never
+                // rose, never faded, never expired, and every stow parked a frozen label
+                // on the rack anchor for good (the "SERVO"/"SERVO" stack). Age it here,
+                // painter-side like parts' p.t++; fx stays out of the sim hash.
                 if (f.k > 50) { gs.fx.splice(i, 1); continue }
                 const a = Math.max(0, 1 - f.k / 50)
                 ctx.globalAlpha = a
@@ -1413,9 +1438,19 @@ const FloorBossGame = () => {
                 }
                 ctx.restore()
             }
-            ctx.fillStyle = rush ? (tick % 30 < 16 ? '#ffd23f' : '#8a6a17') : '#243038'
+            // #8959: the unlit lamp was a flat grey disc that vanished into the bar —
+            // read it as a fixture: socket rim, dark lens, glass highlight; the label
+            // carries the state (slate cold, amber hot) so the glyph never reads as
+            // an unlabelled dot.
+            ctx.strokeStyle = rush ? '#8a6a17' : '#3a5468'; ctx.lineWidth = 1.5
+            ctx.beginPath(); ctx.arc(346, 17, 8.5, 0, Math.PI * 2); ctx.stroke()
+            ctx.fillStyle = rush ? (tick % 30 < 16 ? '#ffd23f' : '#8a6a17') : '#1b2836'
             ctx.beginPath(); ctx.arc(346, 17, 7, 0, Math.PI * 2); ctx.fill()
-            ctx.fillStyle = '#cfe6f5'; ctx.font = 'bold 8px monospace'
+            if (!rush) {
+                ctx.strokeStyle = 'rgba(207,230,245,0.3)'; ctx.lineWidth = 1.2
+                ctx.beginPath(); ctx.arc(346, 17, 4.5, Math.PI * 1.05, Math.PI * 1.6); ctx.stroke()
+            }
+            ctx.fillStyle = rush ? '#ffd23f' : '#9fc0d8'; ctx.font = 'bold 8px monospace'
             ctx.fillText('RUSH', 346, 30)
             ctx.textAlign = 'left'
             chip('auto', gs.auto ? 'AUTO ✓' : 'AUTO', gs.auto, '#5dff8f')
@@ -1432,6 +1467,24 @@ const FloorBossGame = () => {
             ctx.fillStyle = '#cfe6f5'; ctx.font = 'bold 10px monospace'
             ctx.fillText('ORDERS', 697, 36)
             const open = gs.orders.slice(0, 5)
+            // #8959: an empty rail read as an empty rectangle — ghost the five socket
+            // outlines so the board always says "orders live here", and stamp the
+            // empty state when nothing is open yet.
+            ctx.strokeStyle = 'rgba(58,84,104,0.45)'; ctx.lineWidth = 1
+            ctx.setLineDash([4, 4])
+            for (let i = 0; i < 5; i++) {
+                const g = orderRect(i)
+                ctx.strokeRect(g.x + 0.5, g.y + 0.5, g.w - 1, g.h - 1)
+            }
+            ctx.setLineDash([])
+            if (open.length === 0) {
+                ctx.textAlign = 'center'
+                ctx.fillStyle = '#7d93a6'; ctx.font = 'bold 8px monospace'
+                ctx.fillText('NO OPEN ORDERS', 742, 224)
+                ctx.fillStyle = '#54708a'
+                ctx.fillText('AWAITING INTAKE', 742, 236)
+                ctx.textAlign = 'left'
+            }
             open.forEach((o, i) => {
                 const r = orderRect(i)
                 const late = o.due - gs.tick < 540

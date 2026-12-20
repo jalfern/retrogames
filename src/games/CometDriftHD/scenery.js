@@ -26,7 +26,7 @@ import { propGroundY } from './scene.js'
 
 const T = TRACK
 const S = 1 / 60
-const clampPx = 216               // the sim's lateral clamp, in px from centerline
+export const clampPx = 216        // the sim's lateral clamp, in px from centerline
 const PERP = (a) => [-Math.sin(a), Math.cos(a)]
 
 // deterministic fractional hash (same spirit as the SSX scenery plan)
@@ -90,11 +90,18 @@ export const SPONSOR_PAIRS = [
     [0xf2ece2, 0xc0392b], [0x2e6db0, 0xf1c40f], [0xf1c40f, 0x2a2320],
     [0x27ae60, 0xf2ece2], [0xe67e22, 0x2a2320], [0x8e44ad, 0xf2ece2],
 ]
+// sRGB-ish luma of a 0xRRGGBB, for ordering a sponsor pair (base vs stripe).
+const luma = (c) => 0.2126 * ((c >> 16) & 255) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255)
 export const barrierSkin = (seed) => {
     const i = Math.floor(shash(seed * 1.77 + 0.31) * SPONSOR_PAIRS.length) % SPONSOR_PAIRS.length
-    const flip = shash(seed * 2.11 + 0.7) < 0.5
     const [a, b] = SPONSOR_PAIRS[i]
-    return { base: flip ? b : a, stripe: flip ? a : b, stripes: 3 + Math.floor(shash(seed * 3.19 + 5.3) * 2) }
+    // #8986: the dark half of a pair is an accent, never the wall. A barrier
+    // whose whole body took #2a2320 read at dusk as a pure-black slab on the
+    // run-off — broken geometry, not a sponsor wall — so the lighter member
+    // always carries `base` and the darker the `stripe`.
+    const base = luma(a) >= luma(b) ? a : b
+    const stripe = base === a ? b : a
+    return { base, stripe, stripes: 3 + Math.floor(shash(seed * 3.19 + 5.3) * 2) }
 }
 
 // #675: signage. Boards now carry real branding — a brand line and a big
@@ -195,13 +202,22 @@ export const CAM_CULL_MARGIN_PX = 50
 // sand-skim (~216px). The thin line-side family (barrier/tire walls at
 // 250-252px) never culls: hiding them at the skim would pop mid-race.
 export const CULL_BIG_R = 100
-export const camCullHit = (cx, cz, c) => {
-    if (c.r < CULL_BIG_R) return false
+// band: the chase camera is past the sim's 216px wall clamp — a run-off
+// escape or a spin pin, the poses #8542's skirt cap parks at ~wallLat+20,
+// INSIDE the thin line-side band (barrier/tire walls at 250-252px). Out
+// there the family stops being "beside the racing line" and becomes "the
+// slab the eye is pinned against": the scout repro (straight into Gulch's
+// first sweeper, eye lat 227) filled the frame with one solid barrier's
+// unculled board at 1u. Inside the band every footprint that contains the
+// eye culls; on the line (skim at or under the clamp) band stays false and
+// the no-pop law above holds byte-identical.
+export const camCullHit = (cx, cz, c, band = false) => {
+    if (!band && c.r < CULL_BIG_R) return false
     const dx = c.x - cx; const dz = c.z - cz
     const r = c.r + CAM_CULL_MARGIN_PX
     return dx * dx + dz * dz < r * r
 }
-export const camCulls = (cx, cz, props) => props.map((c) => camCullHit(cx, cz, c))
+export const camCulls = (cx, cz, props, band = false) => props.map((c) => camCullHit(cx, cz, c, band))
 
 // clearance test in px: a prop footprint r must be clear of every track point
 // AND outside the sim clamp. Returns the centre in px or null if it collides.

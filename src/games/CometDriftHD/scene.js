@@ -106,6 +106,38 @@ export const elevAt = (i) => T.pts[i].h * S
 export const roadRollYAt = (i, lat) => lat * S * Math.tan(T.pts[i].bank)
 export const roadRollAt = (i) => T.pts[i].bank
 
+// #8967 (scout slot c): the off-road seat law. On the road the kart rides the
+// cambered surface; past the kerb the DRAWN run-off (gutterGeo, #530) eases
+// from the bowl's roll at the kerb edge to flat at the cliff foot — but the
+// seat used to extrapolate the road's roll linearly with the lateral offset,
+// so a kart in the sand sank up to its cage on the low side of a banked sweep
+// and lay at the corner's bank angle on flat sand on the high side (the sunken
+// cages read as black debris on the run-off). The seat now follows the surface
+// the gutter actually paints: the same ease, and the bank roll eases to flat
+// with it. Node-safe; cometdrifthdcheck grades it against gutterGeo's edges.
+export const seatRollYAt = (i, lat) => {
+    const p = T.pts[i]
+    const side = lat < 0 ? -1 : 1
+    const al = Math.abs(lat)
+    const kr = kerbOuterAt(i, side)
+    const rb = S * Math.tan(p.bank)
+    if (al <= kr) return lat * rb
+    const w = wallOffSideAt(i, side)
+    const t = Math.min(1, Math.max(0, (al - kr) / Math.max(1e-6, w - kr)))
+    // gutterGeo's two edges minus the elevAt base: kerb edge side*kr*rb + 0.045,
+    // cliff foot flat 0.045 — the run-off sinks with the asphalt into a dip.
+    return (side * kr * rb + 0.045) * (1 - t) + 0.045 * t
+}
+export const seatBankAt = (i, lat) => {
+    const side = lat < 0 ? -1 : 1
+    const al = Math.abs(lat)
+    const kr = kerbOuterAt(i, side)
+    const w = wallOffSideAt(i, side)
+    if (al <= kr) return -T.pts[i].bank
+    const t = Math.min(1, Math.max(0, (al - kr) / Math.max(1e-6, w - kr)))
+    return -T.pts[i].bank * (1 - t)
+}
+
 // rockier than a sine: two detuned waves give the rim a natural profile.
 // #471: the shipped walls towered over the road and blocked the view — tops
 // dropped to ~1.7–3.3u and the face set back outside the sim's clamp. The
@@ -532,6 +564,71 @@ export function buildNoseArt(accentHex, variant) {
         ring.rotation.x = Math.PI / 2; ring.position.set(0, 0.405, 0.72); g.add(ring)
         const cap = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.02, 0.05), m); cap.position.set(0, 0.53, -0.52); g.add(cap)
     }
+    return g
+}
+
+// ---- #8986 item 4: per-rival identity at chase distance.
+// The seven liveries read as seven at the grid, but mid-pack at speed colour
+// compresses — and the nose motifs face FORWARD, inside buildKart's view, so
+// the GLB swap removes them with it and the chase camera only ever sees a
+// rival's TAIL anyway. So each driver carries a rear glyph board: a dark plate
+// with one of seven deterministic accent glyphs, mounted on the kart ROOT (like
+// the driver) so it survives the model swap. The board tilts up toward the
+// chase eye (rear-upper hemisphere law, gated in cometdrifthdpackcheck) and
+// sits behind the tailgate, under the cage top. Node-safe: plain primitives.
+export const REAR_ART = {
+    // primitive fallback: over the wing (top 0.525), behind the brake lamps (z -0.631)
+    primitive: { y: 0.56, z: -0.66 },
+    // authored GLB (root units, measured from dune_buggy.glb): the cage/paint
+    // mass never passes z -0.73, the chrome exhaust tail ends at z -0.77, the
+    // cage tops at y 0.72 (whole model y 0.74), exhaust outlets exit y 0.221 —
+    // the board sits behind the cage mass, under the top line, above the pipes.
+    glb: { y: 0.58, z: -0.80 },
+    plate: { w: 0.56, h: 0.26, t: 0.035, tilt: 0.30 },
+    glyphEmissive: 0.45,
+}
+// One glyph per driver in the pack — the motif count IS the field size.
+export const REAR_MOTIFS = 7
+
+export function buildRearArt(accentHex, variant) {
+    const g = new THREE.Group()
+    const v = ((variant | 0) % REAR_MOTIFS + REAR_MOTIFS) % REAR_MOTIFS
+    const plateMat = new THREE.MeshStandardMaterial({ color: 0x14101a, roughness: 0.7, metalness: 0.15 })
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(REAR_ART.plate.w, REAR_ART.plate.h, REAR_ART.plate.t), plateMat)
+    g.add(plate)
+    const m = new THREE.MeshStandardMaterial({
+        color: accentHex, emissive: new THREE.Color(accentHex), emissiveIntensity: REAR_ART.glyphEmissive,
+        metalness: 0.25, roughness: 0.35,
+    })
+    m.userData.ghost = true // the accent mirrors in the asphalt smear, like the trim
+    const bar = (w, h, x, y, rot = 0) => {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.03), m)
+        b.position.set(x, y, -0.03); b.rotation.z = rot; g.add(b)
+    }
+    const ring = (r, tube, seg, rotZ = 0) => {
+        const t = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 6, seg), m)
+        t.position.set(0, 0.005, -0.03); t.rotation.z = rotZ; g.add(t)
+    }
+    if (v === 0) { // twin chevrons over a bar
+        bar(0.24, 0.045, -0.065, 0.05, 0.55); bar(0.24, 0.045, 0.065, 0.05, -0.55); bar(0.24, 0.045, 0, -0.06)
+    } else if (v === 1) { // ring + centre dot
+        ring(0.085, 0.026, 14)
+        const d = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.03), m); d.position.set(0, 0.005, -0.03); g.add(d)
+    } else if (v === 2) { // cross
+        bar(0.3, 0.05, 0, 0.005, Math.PI / 4); bar(0.3, 0.05, 0, 0.005, -Math.PI / 4)
+    } else if (v === 3) { // triple stripes
+        for (const x of [-0.13, 0, 0.13]) bar(0.05, 0.22, x, 0.005)
+    } else if (v === 4) { // arrow
+        bar(0.26, 0.05, -0.04, 0.005)
+        bar(0.14, 0.045, 0.11, 0.055, -0.7); bar(0.14, 0.045, 0.11, -0.045, 0.7)
+    } else if (v === 5) { // diamond ring (a 4-segment torus reads as a diamond)
+        ring(0.09, 0.026, 4)
+    } else { // zigzag
+        bar(0.18, 0.045, -0.08, 0.07); bar(0.18, 0.045, 0.08, 0.005); bar(0.18, 0.045, -0.08, -0.06)
+    }
+    g.rotation.x = REAR_ART.plate.tilt // face the rear-upper hemisphere the chase eye lives in
+    g.userData.parts = ['plate']
+    g.userData.variant = v
     return g
 }
 
@@ -1330,8 +1427,17 @@ export const GANTRY_SPAN = 7.6
 export const GANTRY_DECK_Y = 4.6
 export function buildGantry(strataMap) {
     const g = new THREE.Group()
-    const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, map: strataMap || null, metalness: 0.35, roughness: 0.55 })
-    const beam = new THREE.MeshStandardMaterial({ color: 0x565c66, metalness: 0.3, roughness: 0.6 })
+    // #9057 (CometDriftHD#1): the gantry was the ONLY scenery metal in the
+    // scene (0.35/0.3) — with no env map on scenery materials the metallic
+    // component had no IBL to reflect and the deck/board rendered near-black
+    // at noon (pixel-read luma 41-51): "a pure-black beam with legs on the
+    // ridge", broken geometry to the player. The scenery law is metalness
+    // <= 0.05 (arch strata, windmill wood, dunes); the board lifts to a lit
+    // sign-grey. The camera-side face still sits in shadow (sun from the
+    // right), so both carry a faint emissive rim — a lift independent of
+    // face orientation — and the lamps stay emissive as authored.
+    const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, map: strataMap || null, metalness: 0.05, roughness: 0.6, emissive: 0x8f96a0, emissiveIntensity: 0.28 })
+    const beam = new THREE.MeshStandardMaterial({ color: 0x767e8a, metalness: 0.05, roughness: 0.65, emissive: 0x6f7784, emissiveIntensity: 0.3 })
     const concrete = new THREE.MeshStandardMaterial({ color: 0xb8b0a4, map: strataMap || null, metalness: 0.02, roughness: 0.95 })
     const tower = new THREE.BoxGeometry(0.42, GANTRY_DECK_Y, 0.42)
     for (const s of [-1, 1]) {

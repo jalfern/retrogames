@@ -30,6 +30,18 @@ for (const id of ROOMS) {
   const lit = s && s.lit
   r.check(`${id}: every hot spot reads (interior light law)`, !!lit && lit.min >= 0.25 && lit.n >= 2, `min ${lit ? lit.min : '-'} over ${lit ? lit.n : 0} lights`)
 }
+// #9181 — the shell law: interiors are navigated by sight, and the hub was the
+// island's blackest frame — the library's shell rendered at median 7/255
+// against the cave's 37. #8203 lit the hot spots, but its wash decayed to
+// nothing at the radius-7 wall, so the room read as a void around its own
+// puzzles. The lum() probe renders each room's arrival frame through the
+// player camera and reads the frame's luminance off the canvas; every
+// interior's shell must stay out of the toe — candlelit, not black.
+const lum = await page.evaluate((ids) => window.__mystTest.lum(ids), ROOMS)
+for (const id of ROOMS) {
+  const l = (lum || {})[id]
+  r.check(`${id}: the shell reads (interior shell law)`, !!l && l.p50 >= 12, `p50 ${l ? l.p50 : '-'} — gate 12`)
+}
 // #8478 — the cave's clue law: the dome's four true stars ARE the star code's
 // only in-world clue, so all four must land inside the arrival frame (they used
 // to ride at 61-65 deg elevation, above every pose the node could produce), and
@@ -52,5 +64,35 @@ r.check('cabin: the safe reads in the arrival frame', !!cbSafe && !cbSafe.behind
   cbSafe.x0 > -0.85 && cbSafe.x1 < 0.85 && cbSafe.y0 > -0.85 && cbSafe.y1 < 0.85,
   cbSafe && !cbSafe.behind ? `x ${cbSafe.x0.toFixed(2)}..${cbSafe.x1.toFixed(2)} y ${cbSafe.y0.toFixed(2)}..${cbSafe.y1.toFixed(2)}` : 'safe behind the lens')
 r.check('cabin: the lens is not pressed against the shell', !!cb && cb.nearEnv >= 1.4, `nearEnv ${cb ? cb.nearEnv : '-'} — gate is 1.4`)
+// #9016 — the summit's moon law. The caption hangs the view on "the moon huge
+// overhead", but the old seat (30, 17, 26) projected inside the arrival frame
+// while the right rock shoulder hid it at every heading the node can produce —
+// a projected box cannot tell a seated moon from an occluded one, so the gate
+// reads the fan-verified `hit` next to the center. The disk is huge on purpose:
+// its top limb may clip the frame edge (that IS "huge"), but the center must
+// land well inside it.
+const st = (v || {}).selTop
+const stMoon = st && st.spotNdc && st.spotNdc.lookMoon
+r.check('selTop: the moon is not behind the rock', !!stMoon && stMoon.hit, stMoon ? (stMoon.hit ? 'the fan returns on the disk' : 'occluded — no fan ray returns on the disk') : 'no lookMoon spot in the view')
+r.check('selTop: the moon lands in the arrival frame', !!stMoon && !stMoon.behind &&
+  stMoon.cx > -0.85 && stMoon.cx < 0.85 && stMoon.cy > -0.85 && stMoon.cy < 0.95,
+  stMoon && !stMoon.behind ? `center ${stMoon.cx.toFixed(2)}, ${stMoon.cy.toFixed(2)}` : 'moon behind the lens')
+// #9028 — the cage grate law. The caption promises "the deck grates over the
+// drop", but the grate is a 1.5-radius disk directly underfoot: at the flat euler
+// arrival it projected entirely below the frame, and as a CircleGeometry the grid
+// classified it as env (sky/water disks), hiding it from the grid altogether. A
+// bbox/NDC box test can never pass — the grate straddles the camera plane — so
+// the honest in-frame reading is the share of frame cells it answers for: with
+// pitch -0.55 rad the grate dominates the arrival frame (~13% of cells measured).
+const mc = (v || {}).mechCar
+const mcLm = mc && mc.landmarkFrac && mc.landmarkFrac.mechCageGrate
+r.check('mechCar: the deck grate reads in the arrival frame', !!mcLm && mcLm >= 0.08, mcLm ? `grate answers for ${Math.round(mcLm * 100)}% of frame cells — gate is 8%` : 'no mechCageGrate cell share in the view')
+r.check('mechCar: the grate is the dominant surface', !!mc && mc.dominant === 'mechCageGrate', `dominant ${mc && mc.dominant || '-'}`)
+// …and the pitch that brings the grate in must not lose the cage controls:
+// the raise/descend levers sit ~7.6 units ahead at the top of the frame.
+const mcRaise = mc && mc.spotNdc && mc.spotNdc.cageRaise
+r.check('mechCar: the cage controls stay framed', !!mcRaise && !mcRaise.behind &&
+  mcRaise.cx > -0.9 && mcRaise.cx < 0.9 && mcRaise.cy < 0.95,
+  mcRaise && !mcRaise.behind ? `raise center ${mcRaise.cx.toFixed(2)}, ${mcRaise.cy.toFixed(2)}` : 'raise lever behind the lens or out of frame')
 r.info('worst single-surface share', `${Math.round(worst * 100)}% — gate is 80%`)
 r.exit(browser)

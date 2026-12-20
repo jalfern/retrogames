@@ -546,22 +546,27 @@ const DashGame = () => {
                             ctx.fillRect(px + 2, py + 4, 3, 2); ctx.fillRect(px + 9, py + 2, 2, 2); ctx.fillRect(px + 7, py + 10, 3, 2)
                         }
                     } else if (t === STEEL) {
-                        ctx.fillStyle = '#5b6b7a'; ctx.fillRect(px, py, TS, TS)
+                        ctx.fillStyle = '#c8d1d6'; ctx.fillRect(px, py, TS, TS)
                         // #8146 art pass: the frame gets structure at a glance —
                         // a shadow edge on the away sides, four corner rivets
                         // with a lit crown, and one brushed streak per block.
                         // Era-honest plate metal; no hue off the steel family.
                         // Renderer only: sim, rules and levels untouched.
-                        ctx.fillStyle = '#333f4b'; ctx.fillRect(px, py + TS - 2, TS, 2); ctx.fillRect(px + TS - 2, py, 2, TS)
-                        ctx.fillStyle = '#8595a4'; ctx.fillRect(px, py, TS, 3); ctx.fillRect(px, py, 3, TS)
-                        ctx.fillStyle = '#3d4a57'
+                        // #8964 art pass: the family re-valued to the ORIGINAL's
+                        // white stone — the Spectrum/C64 frame is near-white
+                        // plate, not blue slate. Same structure (seam, rivets,
+                        // streak), same family, white-grey values: the cave's
+                        // color signature is white stone on orange dirt on black.
+                        ctx.fillStyle = '#78848c'; ctx.fillRect(px, py + TS - 2, TS, 2); ctx.fillRect(px + TS - 2, py, 2, TS)
+                        ctx.fillStyle = '#eef3f5'; ctx.fillRect(px, py, TS, 3); ctx.fillRect(px, py, 3, TS)
+                        ctx.fillStyle = '#8b969e'
                         ctx.fillRect(px + 3, py + 3, 2, 2); ctx.fillRect(px + TS - 5, py + 3, 2, 2)
                         ctx.fillRect(px + 3, py + TS - 5, 2, 2); ctx.fillRect(px + TS - 5, py + TS - 5, 2, 2)
-                        ctx.fillStyle = '#9fb0bf'
+                        ctx.fillStyle = '#ffffff'
                         ctx.fillRect(px + 3, py + 3, 1, 1); ctx.fillRect(px + TS - 5, py + 3, 1, 1)
                         ctx.fillRect(px + 3, py + TS - 5, 1, 1); ctx.fillRect(px + TS - 5, py + TS - 5, 1, 1)
                         if (speck(x * 3 + 11, y * 5 + 29) > 0.62) {
-                            ctx.fillStyle = 'rgba(159,176,191,0.30)'
+                            ctx.fillStyle = 'rgba(255,255,255,0.35)'
                             ctx.fillRect(px + 4, py + 6 + ((speck(x + 7, y + 3) * (TS - 11)) | 0), TS - 8, 1)
                         }
                     } else if (t === BOULDER) {
@@ -570,18 +575,22 @@ const DashGame = () => {
                         // deterministic crack per cell, and a contact shadow
                         // only when it rests on solid ground. Renderer only;
                         // the sim, the crush rules and the levels are untouched.
+                        // #8964 art pass: same sphere, the ORIGINAL's white
+                        // rock — grey rim, near-white body, white specular,
+                        // near-black crack. The old blue-grey read as slate;
+                        // the Spectrum/C64 boulder is a white stone.
                         const cx = px + 8, cy = py + 8
                         const below = y + 1 < H ? gs.grid[(y + 1) * W + x] : STEEL
                         if (below !== EMPTY && below !== FIRE) {
                             ctx.fillStyle = 'rgba(10,5,2,0.35)'
                             ctx.beginPath(); ctx.ellipse(cx, py + 14, 6, 2.5, 0, 0, Math.PI * 2); ctx.fill()
                         }
-                        ctx.fillStyle = '#49525c'; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill()
-                        ctx.fillStyle = '#6f7d8a'; ctx.beginPath(); ctx.arc(cx - 0.5, cy - 0.5, 6, 0, Math.PI * 2); ctx.fill()
-                        ctx.fillStyle = '#8a99a6'; ctx.beginPath(); ctx.arc(cx - 2, cy - 2, 3.5, 0, Math.PI * 2); ctx.fill()
-                        ctx.fillStyle = '#a8b6c2'; ctx.beginPath(); ctx.arc(cx - 2.5, cy - 2.5, 1.5, 0, Math.PI * 2); ctx.fill()
+                        ctx.fillStyle = '#8a949b'; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill()
+                        ctx.fillStyle = '#c6cfd5'; ctx.beginPath(); ctx.arc(cx - 0.5, cy - 0.5, 6, 0, Math.PI * 2); ctx.fill()
+                        ctx.fillStyle = '#e9eef1'; ctx.beginPath(); ctx.arc(cx - 2, cy - 2, 3.5, 0, Math.PI * 2); ctx.fill()
+                        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx - 2.5, cy - 2.5, 1.5, 0, Math.PI * 2); ctx.fill()
                         const cv = Math.floor(speck(x, y) * 3)
-                        ctx.fillStyle = '#3d454e'
+                        ctx.fillStyle = '#2f363c'
                         if (cv === 0) { ctx.fillRect(cx + 1, cy, 4, 1); ctx.fillRect(cx + 4, cy + 1, 1, 3) }
                         else if (cv === 1) { ctx.fillRect(cx - 5, cy + 2, 3, 1); ctx.fillRect(cx - 3, cy + 1, 1, 2); ctx.fillRect(cx + 1, cy + 4, 3, 1) }
                         else { ctx.fillRect(cx - 1, cy + 1, 1, 4); ctx.fillRect(cx, cy + 4, 3, 1) }
@@ -753,8 +762,8 @@ const DashGame = () => {
                 ctx.fillStyle = '#5f4c2e'; ctx.fillRect(ex + 3, ey + 2, TS - 6, 2)   // lit top plank
                 ctx.fillStyle = '#2c2010'                                            // plank seams
                 ctx.fillRect(ex + 5, ey + 2, 1, TS - 3); ctx.fillRect(ex + 10, ey + 2, 1, TS - 3)
-                ctx.fillStyle = '#8595a4'; ctx.fillRect(ex + 2, ey + 6, TS - 4, 2)   // metal band
-                ctx.fillStyle = '#3d4a57'; ctx.fillRect(ex + 2, ey + 8, TS - 4, 1)   // band shadow
+                ctx.fillStyle = '#c8d1d6'; ctx.fillRect(ex + 2, ey + 6, TS - 4, 2)   // metal band
+                ctx.fillStyle = '#78848c'; ctx.fillRect(ex + 2, ey + 8, TS - 4, 1)   // band shadow
                 ctx.fillStyle = '#7a6a4a'
                 ctx.beginPath(); ctx.arc(ex + TS - 5, ey + 11, 1.6, 0, Math.PI * 2); ctx.fill()   // handle glint
             }

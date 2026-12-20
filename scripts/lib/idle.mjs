@@ -436,8 +436,18 @@ export function weakestStage({ games = [], qaIssues = [], heldDirs = [], settled
             // scroll lock` is lanecheck A11e2). #3074 asymmetry holds: only
             // false weakness is removed — ownership and holds are untouched,
             // so a declined work item still SUPPRESSES the gaps it names.
+            // #9063/#9075 (2026-12-19): the same leak in QA's RANKED ART-GAP
+            // shape — `QA — QBERT: art gaps 2-5 from the #9058 pass` scored
+            // `KICK Q*BERT -1 weak` (index -1: named-only, README gap-free)
+            // and held the SCOUT rung (#7294) shut behind false weakness:
+            // weakestStage never misses while a phantom kick scores. A ranked
+            // gap list pulled from an internal pass is a work-item record
+            // like the polish passes above — a player complaint neither
+            // numbers gaps nor cites a forge pass number. Same prefix law:
+            // only the QA-record shape declines; real art complaints wearing
+            // `QA —` keep their full power (#3981 boundary).
             if (/^QA\s*[—–-]/.test(q.title || '')
-                && /\b(polish pass(es)?|polish round|polish carry|fidelity pass|first-time player pass)\b/i.test(q.title || '')) return false
+                && /\b(polish pass(es)?|polish round|polish carry|fidelity pass|first-time player pass|art gaps? \d|from the #\d+ pass)\b/i.test(q.title || '')) return false
             // #3981: the phantom's own reporter is not weakness. Meta-issues
             // about the kick machinery quote the verdict (`KICK <GAME> …` in
             // caps, the kick's output format) or open with `idle-kick:` — and

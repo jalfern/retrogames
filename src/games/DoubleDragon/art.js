@@ -416,9 +416,28 @@ function yardFloor(ctx, camX) {
             const w2 = 14 - Math.abs(4 - r2) * 3 + Math.round(R(i * 31 + r2) * 3)
             if (w2 > 2) ctx.fillRect(sx - Math.floor(w2 / 2), py + r2, w2, 1)
         }
-        ctx.fillStyle = 'rgba(10,12,10,0.3)'                        // dashed rim
-        for (let d = 0; d < 12; d += 3) {
-            if (R(i * 37 + d) > 0.4) ctx.fillRect(sx - 6 + d, py - 1, 2, 1)
+        // #8767 item 3: the rim traces the stepped silhouette, one step
+        // LIGHTER than the body, so at 1x a blot reads as a wet patch with a
+        // hard pixel edge — never a smooth dark ellipse. Side pixels hug each
+        // row's outside on the dash rhythm; the caps dash across row 0 and
+        // row 8's own widths, re-deriving them so the caps line up exactly.
+        ctx.fillStyle = 'rgba(102,108,94,0.34)'
+        for (let r2 = 0; r2 < 9; r2++) {
+            const w2 = 14 - Math.abs(4 - r2) * 3 + Math.round(R(i * 31 + r2) * 3)
+            if (w2 <= 2) continue
+            const x0 = sx - Math.floor(w2 / 2)
+            if (R(i * 41 + r2 * 3) > 0.4) ctx.fillRect(x0 - 1, py + r2, 1, 1)
+            if (R(i * 43 + r2 * 5) > 0.4) ctx.fillRect(x0 + w2, py + r2, 1, 1)
+        }
+        const w0 = 2 + Math.round(R(i * 31) * 3)
+        const x00 = sx - Math.floor(w0 / 2)
+        for (let d = 0; d < w0; d += 3) {
+            if (R(i * 37 + d) > 0.4) ctx.fillRect(x00 + d, py - 1, Math.min(2, w0 - d), 1)
+        }
+        const w8 = 2 + Math.round(R(i * 31 + 8) * 3)
+        const x08 = sx - Math.floor(w8 / 2)
+        for (let d = 0; d < w8; d += 3) {
+            if (R(i * 47 + d) > 0.4) ctx.fillRect(x08 + d, py + 9, Math.min(2, w8 - d), 1)
         }
     }
 }
@@ -2485,6 +2504,27 @@ export function drawPickup(ctx, p, camX) {
     const bobY = (stuck ? 0 : Math.round(Math.sin(p.bob / 9) * 2)) + hopY
     const y = Math.round(p.y) + bobY
     drawShadow(ctx, sx, Math.round(p.y) + 1, 12, 0.3)
+    if (p.kind === 'chicken') {
+        // #9168 item 1: the breath between fights — a roast bird, original
+        // pixel ink per docs/ART.md (never the cabinet's sprite): roast-gold
+        // body over a sear-brown base, the breast risen, two sear stripes,
+        // the bone grinning out at the flight side. The bob above is the
+        // steel loop's own — the bird breathes like everything else here.
+        ctx.fillStyle = '#b06a28'
+        ctx.fillRect(sx - 6, y - 7, 12, 7)      // the body, sear-brown
+        ctx.fillRect(sx - 4, y - 9, 8, 2)       // the breast rises
+        ctx.fillStyle = '#e8a33c'
+        ctx.fillRect(sx - 4, y - 8, 6, 3)       // roast-gold sheen
+        ctx.fillRect(sx - 2, y - 9, 3, 1)
+        ctx.fillStyle = '#7a4418'
+        ctx.fillRect(sx - 5, y - 4, 10, 1)      // the sear line under
+        ctx.fillRect(sx + 1, y - 7, 1, 3)       // a stripe down the breast
+        ctx.fillStyle = '#e8ecf2'
+        ctx.fillRect(sx + 6, y - 8, 3, 2)       // the bone out
+        ctx.fillRect(sx + 8, y - 9, 1, 1)
+        ctx.fillRect(sx + 8, y - 7, 1, 1)
+        return
+    }
     if (stuck && p.kind === 'knife') {
         // #2819 item 1: the blade stands proud of the asphalt and quivers
         const jit = p.stick > 15 ? p.stick % 2 : 0
@@ -2582,6 +2622,11 @@ export const WEAPON_INK = {
     stick: '#e8c87a', knife: '#e8ecf2', whip: '#b07840',
     bat: '#e8c87a', rock: '#b8bcc4', dynamite: '#e05548', carton: '#c8a068',
 }
+// #9168 item 1: the breath between fights wears the same law (#8513/#9091) —
+// the food names itself and inks its own, so the HUD reads the meal the way it
+// reads the hand. One bird on the shelf; the table keeps its shape.
+export const FOOD_LABEL = { chicken: 'CHICKEN' }
+export const FOOD_INK = { chicken: '#e8a33c' }
 
 export function drawHud(ctx, gs, playing = true, p2wake = false) {
     ctx.fillStyle = 'rgba(4,6,14,0.72)'
@@ -2614,21 +2659,29 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     // blue-Billy is exactly this trim blue). Out seat: dimmed slot + the ready
     // blink when its bank still holds lives — the arcade's seat invitation.
     if (gs.jimmy) {
-        // #2833: the tiny blue 2P tag — 12px of chrome in the gap between
-        // the HI score and the band column; it clears the weapon label zone
-        // (x=78, y=11) by a street. #2899: one px left, so the tag's drop
-        // shadow never touches the 1P column's first band. #4837: the HI
-        // cell slid left so the tag's gap is 10px, not a 1px toe-touch.
+        // #9153 (scout round 3): the tag rides the seat's OWN column. It used
+        // to print at (202, 6) — the gap between the HI score and the band
+        // columns — which put the only seat label immediately LEFT of the RED
+        // 1UP head bank, so a glance at the top row read `2P ■■■` as the
+        // second seat's lives while the blue bank rode 40px right unlabelled.
+        // The tag now sits at (254, 19): row two's free slot, directly under
+        // the blue bank it labels, the seat's own 10px-pitch column. Row one
+        // keeps its clearance laws (#4837's HI gap, #2899's corner cap) with
+        // the tag gone from the row entirely.
         // #2889 item 2: it also blinks white on the relief clock — the freed
-        // grip flashes in the corner while Jimmy still holds his arms up on
-        // the street.
-        label(ctx, '2P', 202, 6, wind(gs.jimmy) || reliefBlink(gs.jimmy.relief) ? '#ffffff' : '#5a8ae8', 1)
+        // grip flashes in the seat's column while Jimmy holds his arms up.
+        // #5705: the new cell's bottom rows touch the street's pale moon
+        // (arc 258,34 r11), so the tag rides the dark ring like every other
+        // overlay message — a plain drop shadow vanished over the moon.
+        labelOut(ctx, '2P', 254, 19, wind(gs.jimmy) || reliefBlink(gs.jimmy.relief) ? '#ffffff' : '#5a8ae8', 1)
         // #2863 discoverability: the cabinet greets a waking slot 2 the way
         // the arcade greeted a second player — while a friend's pad or linked
         // phone is alive and the seat still belongs to the CPU, the tag blinks
-        // READY right under itself (the arcade's seat invitation, for the pad
-        // that just woke). Out seats keep their own READY (below).
-        if (!gs.jimmy.out && !gs.jimmy.human && p2wake && gs.tick % 40 < 24) label(ctx, 'READY', 202, 14, '#5a8ae8', 1)
+        // READY beside itself on row two (the arcade's seat invitation, for
+        // the pad that just woke). #9153: beside, not above — the out-seat's
+        // own READY keeps the column above (254, 14) behind its exclusive
+        // state, so the greet ink and the out invitation never share a cell.
+        if (!gs.jimmy.out && !gs.jimmy.human && p2wake && gs.tick % 40 < 24) labelOut(ctx, 'READY', 270, 19, '#5a8ae8', 1)
         if (gs.jimmy.out) {
             // #2899: the empty-seat slot rides column 0; the READY blink
             // drops a row below the strip's band line (y=14), clear of the
@@ -2645,8 +2698,6 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
             ctx.fillRect(254 + i * 10 + 2, 5, 4, 3)
         }
     }
-    // #8513: the hand law — the table lives above; STICK is a safety net, not a label
-    if (gs.billy.weapon) label(ctx, WEAPON_LABEL[gs.billy.weapon] || 'STICK', 78, 11, WEAPON_INK[gs.billy.weapon] || '#e8c87a', 1)
     // #2810 item 6: wave ticks where the cabinet shows the stage number — the
     // current wave blinks before it starts, fills gold once it is live/cleared.
     // #7354: the street carries four waves now (the champion closes it); the
@@ -2667,6 +2718,18 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     // through to '1-1' past stage 3)
     const st = stageTag(gs.stage)
     label(ctx, st.tag, 124, 19, st.color, 1)
+    // #8994: the cabinet's clock — the counter the manual's screen map
+    // carries, riding row two between the stage pill (ends x=141) and the
+    // chain tag (x>=305), clear of the READY blinks (y=14, x>=202). Under
+    // ten seconds the ink goes red and blinks off on the wave ticks' own
+    // beat — the read that says "move". Outside the play path the sim
+    // freezes the clock (its own law), so the cell simply holds its number
+    // under a banner.
+    const secs = Math.ceil(Math.max(0, gs.timeLeft ?? SIMCFG.timeLimit) / 60)
+    const tickOff = secs <= 10 && gs.tick % 30 >= 18
+    const tInk = secs <= 10 ? (tickOff ? '#8a7333' : '#ff5a52') : '#ffd98a'
+    label(ctx, 'TIME', 152, 19, tInk, 1)
+    label(ctx, String(secs).padStart(2, '0'), 179, 19, secs <= 10 ? (tickOff ? '#8a7333' : '#ff5a52') : '#fff', 1)
     // #7354 the boss tell: while a boss lives, a segmented bar counts his
     // points down on the HUD's third row (the score popup owns row two, the
     // left flank owns the life flash). The lieutenant's ten hit-points used to
@@ -2710,6 +2773,38 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
         const t = 'X' + gs.chain
         label(ctx, t, W - textWidth(t, 1) - 4, 19, '#ff7a3c', 1)
     }
+    // #8969 scout: the cabinet's strength graph rides the BOTTOM of the screen
+    // (the Taito manual's own placement) — five units of health per seat in
+    // the seat's headband ink, dark cells for what the meter has lost. A
+    // thug's punch used to end the run here; now it takes a slice, as the
+    // arcade's meter did, and only an empty one costs the bank.
+    ctx.fillStyle = 'rgba(4,6,14,0.72)'
+    ctx.fillRect(0, H - 9, W, 9)
+    const gaugeCells = (p, x0, ink) => {
+        for (let i = 0; i < SIMCFG.gaugeUnits; i++) {
+            ctx.fillStyle = i < p.hp ? ink : '#262b3d'
+            ctx.fillRect(x0 + i * 10, H - 6, 8, 4)
+        }
+    }
+    gaugeCells(gs.billy, 6, wind(gs.billy) ? '#ffffff' : '#c8302f')
+    if (gs.jimmy) gaugeCells(gs.jimmy, W - 6 - SIMCFG.gaugeUnits * 10, wind(gs.jimmy) ? '#ffffff' : '#2f5fd0')
+    // #8513: the hand law — the table lives above; STICK is a safety net, not a label.
+    // #9091: the hand rides with the heart — the name used to be stamped at (78, 11),
+    // two rows under the 1UP tag, and the seven-row glyphs interleaved: a rock painted
+    // "ROCK" through the red "1UP" and DYNAMITE reached the score column (x 124). No
+    // seven-row glyph fits between the score row's bleed (row 12) and the tick row
+    // (row 19), so the label leaves the top area entirely: it rides the gauge band's
+    // own 10px pitch column (x=66) right of the strength graph — the Taito manual's
+    // vitals band (#8969), the read the eye already visits on every hit — and is drawn
+    // after the band so the dark strip never dims the name. Clear of every top law
+    // (#2895/#2899/#4837/#7775/#2874/#2882/#2889) by geometry, co-op included: Jimmy's
+    // gauge rides the right edge (x>=264) and the label ends at x=113 at the latest.
+    // #9168 item 1: the eat beat — the bird's name takes the hand's column for
+    // the blink (#9091's law: same column, same rows, painted after the band),
+    // and the hand's name rides back when the beat lapses. One name at a time:
+    // the meal answers for the moment it matters.
+    if (gs.eatFlash && gs.eatFlash.t % 8 < 6) label(ctx, FOOD_LABEL.chicken, 66, H - 8, FOOD_INK.chicken, 1)
+    else if (gs.billy.weapon) label(ctx, WEAPON_LABEL[gs.billy.weapon] || 'STICK', 66, H - 8, WEAPON_INK[gs.billy.weapon] || '#e8c87a', 1)
 }
 
 // wave / banner one-message-at-a-time overlays (never over the HUD)

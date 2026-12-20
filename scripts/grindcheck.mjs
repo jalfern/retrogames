@@ -100,9 +100,9 @@
 // trigger). Measured: every plaza card is
 // won by every line with zero stalls; recovery median 4.5 s, none never.
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
-import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT, YARDS_LOOK, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
+import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_BAND, COMMONS_LINE_KIT, PROP_COLLIDERS, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, YARDS_LOOK, STREETLINE_KIT, PLAZA_BAND_KIT, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, CANAL_KIT, QUAY_CLUSTERS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
 import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, PARK3, PARK4, park3Height, park4Height, GARDEN4, BERM4, KICKER4, LEDGE4, BOWL3, KICKER3, SHELF3, CHUTE3, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, QUARRY_SEAT, QUARRY_BOUND, COMMONS_SEAT, COMMONS_BOUND, PARK5, park5Height, RAMP5, DECK5, MOUND5, FOOTINGS5, FOOTING5_H, PAD5, CURB5, PARK5_RAILS, LOT_SEAT, LOT_BOUND, PARK6, park6Height, MEZZ6, RAMP6, WALL6, WINDOW6, KICKER6, MOUND6, DESKS6, DESK6_H, TERMINAL_RAILS, TERMINAL_SEAT, TERMINAL_BOUND, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS, PARK3_RAILS, PARK4_RAILS, PARK7, park7Height, STACKS7, YARDS_SEAT, YARDS_BOUND, YARDS_RAILS } from '../src/games/GrindCity/park.js'
@@ -263,6 +263,7 @@ if (MUTI > -1 && !MUT) {
         'lipflat', 'lipinvert', 'lipfloorless',
         'dareflat', 'dareall', 'dareafterwreck', 'darenomon',
         'sizzflat', 'sizzfree', 'sizzuncapped', 'sizzafterwreck', 'sizzmute', 'sizzwiremute',
+        'balout-blind', 'balout-loud', 'balout-uncapped', 'balout-immortal', 'balout-wiremute',
         'darepop', 'dareband', 'dareplate',
         'daregate', 'dareremind', 'daredemo', 'daretext', 'daresteal',
         'srcmute', 'srcswap', 'srccap', 'srcflashmute',
@@ -293,7 +294,7 @@ if (MUTI > -1 && !MUT) {
         'envoff', 'envflat', 'envsplit',
         'wearoff', 'wearbright', 'wearcrown', 'wearflat',
         'runsat', 'runflip', 'runghost', 'runcap',
-        'pudorder', 'pudrim', 'pudgate', 'pudcd', 'pudbox',
+        'pudorder', 'pudrim', 'pudgate', 'pudcd', 'pudbox', 'pudnorm', 'domeoff',
         'polishunlit', 'polishnorm', 'polishflat', 'polishflat201', 'polishinvert',
         'echofake', 'echozero', 'echopersist', 'echoendless', 'echodeaf',
         'rippledead', 'ripplescope', 'rippleflat', 'rippletravel', 'ringfall', 'swellflat',
@@ -302,7 +303,9 @@ if (MUTI > -1 && !MUT) {
         'ownonly', 'crosswrong', 'spawnflat',
         'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner', 'strayslot', 'fbblind', 'inkdead', 'swellwide',
         'steelpop', 'steelwobble', 'endpop', 'linelost', 'linewindow', 'linewire', 'seatmute',
-        'riderflat', 'ridersaveclobber', 'riderjunkaccept', 'riderunwire']
+        'riderflat', 'ridersaveclobber', 'riderjunkaccept', 'riderunwire',
+        'copingverbs', 'lot-link', 'quarry-link', 'quarry-link-south', 'commons-link', 'terminal-link',
+        'fliquiet', 'floatquiet', 'civildrop']
     const survived = []
     const crashed = []
     const anchored = []
@@ -1110,6 +1113,20 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             Math.abs(yaw8801[0] - AM.SLIDE_POSES.Tailslide.yaw) < 1e-9 && Math.abs(yaw8801[1] - AM.SLIDE_POSES.Noseslide.yaw) < 1e-9 && Math.abs(yaw8801[2] - AM.SLIDE_POSES.Bluntslide.yaw) < 1e-9
             && poseOf(grind8801('50-50')).sig === frozen8801
             && new Set([...slideSigs, frozen8801]).size === 4)
+        // #8901 — the lip's verbs wear THEIR contact: Smith/Crooked snap to
+        // their OWN SLIDE_POSES entries (the deck turned further across the
+        // lip / the board angled off it) and read apart from the slide family
+        // AND the frozen pair — which stays byte-exact (the clause above
+        // stands unchanged). MUT 'slidepose' (const sp = null) kills both
+        // snaps here too: the verbs read frozen and die.
+        {
+            const verbYaw8901 = ['Smith', 'Crooked'].map((n) => poseOf(grind8801(n)).r.deck.rotation.y)
+            const verbSigs8901 = ['Smith', 'Crooked'].map((n) => poseOf(grind8801(n)).sig)
+            ok('#8901 the lip verbs wear their contact — Smith/Crooked each snap the deck yaw to their OWN SLIDE_POSES value on a fresh rig and their full pose sig reads apart from the slide family AND the frozen pair: five contact poses plus the frozen default, all six read apart (Boardslide/50-50 keep no table entry — the frozen pose byte-exact, the #8801 clause above stands unchanged)',
+                Math.abs(verbYaw8901[0] - AM.SLIDE_POSES.Smith.yaw) < 1e-9 && Math.abs(verbYaw8901[1] - AM.SLIDE_POSES.Crooked.yaw) < 1e-9
+                && poseOf(grind8801('50-50')).sig === frozen8801
+                && new Set([...slideSigs, ...verbSigs8901, frozen8801]).size === 6)
+        }
     }
     {
         const reg = poseOf(airState({ airTrick: fakeTrick({ grab: 'Nosegrab' }) }))
@@ -1731,6 +1748,41 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         ok('traffic rings the park on the road\'s own band — every car within 6 m of the centre line (the band half-width plus its lane offset) and outside the ±48 walls, faces its motion, and the two directions never share a lane (#3964 finding 7; #8181 re-aimed the reach: the east side rings past the district at RROAD_E)',
             AMB.CARS.length >= 4 && finite && clear && onBand && tangent && laneAvg.f.length >= 2 && laneAvg.r.length >= 2 && Math.abs(avg(laneAvg.f) - avg(laneAvg.r)) >= 1.5,
             `mean lane radius ${avg(laneAvg.f).toFixed(1)} / ${avg(laneAvg.r).toFixed(1)}`)
+    }
+    {
+        // #8729 inc 3 — the outer-traffic law: the shuttles beyond the ring
+        // road never touch skatable ground and never enter a building. The
+        // hole is the park mesh's own footprint; the blockers are the shipped
+        // mass arrays. Sampled over each car's own reach (its body straddles
+        // the span's ends), and the pose must stay on its span at every
+        // clock. The dusk shift rides the same pin: the shop wall's lit
+        // pattern is hashed, but it must stay a pattern — roughly two thirds
+        // of the wall lit, never all or none.
+        const HOLE = { x0: -MESH_RANGE, x1: MESH_EAST, z0: -MESH_RANGE, z1: MESH_RANGE }
+        const blockers = [...AMB.SKYLINE, ...AMB.FAR_RING, ...AMB.FAR_MASS]
+        let clean = true, onSpan = true, finite = true
+        AMB.OUT_LANES.forEach((l, j) => {
+            const ca = Math.cos(l.a), sa = Math.sin(l.a)
+            if (l.s1 - l.s0 < 40) clean = false
+            for (let k = 0; k <= 32; k++) {
+                const s = l.s0 - 1.8 + (l.s1 - l.s0 + 3.6) * (k / 32)
+                const x = ca * s, z = sa * s
+                if (x > HOLE.x0 && x < HOLE.x1 && z > HOLE.z0 && z < HOLE.z1) clean = false
+                for (const b of blockers) {
+                    if (Math.hypot(Math.cos(b.a) * b.r - x, Math.sin(b.a) * b.r - z) < Math.hypot(b.w, b.dp) / 2 + 0.9) clean = false
+                }
+            }
+            for (let t = 0; t <= 90; t += 0.75) {
+                const p = AMB.outCarPose(j, t)
+                if (!Object.values(p).every(Number.isFinite)) finite = false
+                const s = Math.hypot(p.x, p.z)
+                if (s < l.s0 - 2.5 || s > l.s1 + 2.5) onSpan = false
+            }
+        })
+        const lit = AMB.SHOPFRONTS.filter((s) => s.lit).length / AMB.SHOPFRONTS.length
+        ok('outer traffic stays off the park\'s footprint and out of every tower mass — the shuttles ride the grid\'s own avenues on computed clean spans, and the shop wall keeps a hashed two-thirds lit at dusk (#8729 inc 3)',
+            AMB.OUT_LANES.length >= 6 && clean && finite && onSpan && lit >= 0.5 && lit <= 0.85,
+            `${AMB.OUT_LANES.length} outer lanes, ${(lit * 100).toFixed(0)}% of the wall lit`)
     }
     // coach — the three beats (coach.js is zero-import: the mutant re-imports itself)
     const coRaw = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
@@ -5246,8 +5298,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // ride the ground law, the seam columns stay byte-identical, and the
     // commons' edge pours flat under the lot's approach. When the lot landed
     // it was terrain, not steel (#8761 re-anchor — no rail reached x 196);
-    // #8871 inverted the law: the lot's own three rails ride INSIDE its
-    // bounds and every OTHER rail still stays out of the lot's interval —
+    // #8871 inverted the law: the lot's own rails ride INSIDE its
+    // bounds (#8890 appended the link — four now) and every OTHER rail
+    // still stays out of the lot's interval —
     // the lot's ground carries only the lot's own steel. The card that rides
     // the grid still commutes west to the plaza's steel for the crown — the
     // longest commute in the ladder. The ramp and the deck meet at the crest
@@ -5255,7 +5308,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // crown leans south, the pad is the world's only rectangular depression,
     // and the curb is LEDGE4's law on the lot's own concrete.
     {
-        ok('#8780 the lot keeps its bounds — the ramp, deck, mound, footings, pad and curb inside x ∈ [196,240], z ∈ [-48,48], the deck\'s top its high point, the pad\'s floor its deepest, the ramp cresting into the deck without a step, the curb graded north and crisp south, and #8871 the lot\'s own three rails ride inside its bounds while every other rail stays out of its interval — the dormancy law inverted',
+        ok('#8780 the lot keeps its bounds — the ramp, deck, mound, footings, pad and curb inside x ∈ [196,240], z ∈ [-48,48], the deck\'s top its high point, the pad\'s floor its deepest, the ramp cresting into the deck without a step, the curb graded north and crisp south, and #8871/#8890 the lot\'s own four rails ride inside its bounds while every other rail stays out of its interval — the dormancy law inverted',
             PARK5.x0 === 196 && PARK5.x1 === 240 && PARK5.z0 === -48 && PARK5.z1 === 48 &&
             RAMP5.x0 - 1 > PARK5.x0 && RAMP5.x1 + 1 < PARK5.x1 && RAMP5.z0 > PARK5.z0 &&
             RAMP5.z1 === DECK5.z0 &&
@@ -5294,8 +5347,9 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             // mesh continuity at the seam: the commons' edge pours flat under
             // the lot's approach
             Math.abs(groundHeightAt(196, 0)) < 1e-9 && Math.abs(meshHeightAt(196, 0)) < 1e-9 &&
-            // #8871 — the lot wears steel: its own three rails ride INSIDE
-            // the lot's bounds (the census prices them, the mount law plants
+            // #8871 — the lot wears steel: its own rails ride INSIDE the
+            // lot's bounds (#8890's link is the fourth — the census prices
+            // them, the mount law plants
             // them), and every OTHER rail still stays out of the lot's
             // interval — the dormancy law inverted: the lot's ground carries
             // only the lot's own steel, and the city's rails never ride it
@@ -5559,6 +5613,71 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             `notch=${stream.notch} concourse=${stream.concourse} gate-line=${stream.latched} secs=${stream.successSecs}`)
     }
 
+    // #9011 — THE WALL HOLDS ITS LINE: the #8820 robustness note's named
+    // future. The resume fire's reproduction measured the carry: a GROUNDED
+    // FACE-CLIMB (land() fires zero times inside the band), so the law answers
+    // at BOTH contacts through the wall's own field (park.wallFieldHeight),
+    // never max() — the wall must BE the ground at the contact. Close the
+    // notch with the prove-red's own splices (raised sill, zero-width) and the
+    // stream DIES at the ridge: the rider tumbles into the wall's west face
+    // instead of crawling across the top. The open-notch run above stays green
+    // and byte-identical (the sill's peak field 0.5 stays under the body line
+    // 1.5 — the floor route never hears the law). Prove-red: splice the wall
+    // check out of the grounded follow and this row reds on the carry's return.
+    {
+        const streamRun = (v0) => {
+            const s = makeGame(7, 'run', 12)
+            s.phase = 'play'
+            s.speed = v0
+            const wps = [
+                { x: 252, z: -9 }, { x: 259, z: -2 }, { x: 261, z: 0 },
+                { x: 268.5, z: 0 }, { x: 274, z: 8 }, { x: 278, z: 10 }, { x: 284, z: 10 },
+            ]
+            let wi = 0, t = 0
+            while (t++ < 60 * 60 && !s.done) {
+                const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+                if (s.phase === 'tumble') return { tumbled: true, x: s.x, y: s.y, z: s.z }
+                if (s.phase !== 'play') break
+                const st = stateOf(s)
+                if (st.grinding) {
+                    if (st.grindBal > 0.12) pad.left = true
+                    if (st.grindBal < -0.12) pad.right = true
+                } else {
+                    const wp = wps[Math.min(wi, wps.length - 1)]
+                    const dx = wp.x - s.x, dz = wp.z - s.z
+                    if (Math.hypot(dx, dz) < 3.4 && wi < wps.length - 1) wi++
+                    const want = Math.atan2(dz, dx)
+                    let err = want - s.heading
+                    while (err > Math.PI) err -= 2 * Math.PI
+                    while (err < -Math.PI) err += 2 * Math.PI
+                    if (err > 0.05) pad.right = true
+                    if (err < -0.05) pad.left = true
+                    if (s.speed < CRUISE_MIN + 0.4) pad.b = true
+                }
+                step(s, pad, dt)
+            }
+            return { tumbled: false, x: s.x, y: s.y, z: s.z }
+        }
+        const sill0 = WINDOW6.sill
+        const z10 = WINDOW6.z1
+        let raised = null, zeroWidth = null
+        try {
+            WINDOW6.sill = 3.0            // the raised-sill splice — the ridge stands at the window
+            raised = streamRun(CRUISE_MIN)
+            WINDOW6.sill = sill0
+            WINDOW6.z1 = WINDOW6.z0       // the zero-width splice — the window was never broken
+            zeroWidth = streamRun(CRUISE_MIN)
+        } finally {
+            WINDOW6.sill = sill0
+            WINDOW6.z1 = z10
+        }
+        // at the wall: tumbled, on the band's west face, above the sill's peak
+        const atWall = (r) => r.tumbled && r.x > WALL6.x0 - 0.6 && r.x < WALL6.x1 && r.y >= 0.6
+        ok('#9011 THE WALL HOLDS ITS LINE — the wall-carry is dead: close the notch (the prove-red\'s own splices — raised sill, zero-width) and the terminal stream\'s grounded climb DIES at the ridge: the rider tumbles into the wall\'s west face (x inside the band, y above the sill) instead of crawling across the top and carrying to the concourse; the open-notch run above stays green and byte-identical (the sill\'s peak field 0.5 stays under the body line 1.5, and the wall must BE the ground at the contact — the mezzanine\'s slab and the kicker\'s face keep their laws); prove-red: splice the wall check out of the grounded follow and this row reds on the carry\'s return',
+            atWall(raised) && atWall(zeroWidth),
+            `raised=${JSON.stringify(raised)} zeroWidth=${JSON.stringify(zeroWidth)}`)
+    }
+
     // #8871 — THE LOT STREAM: the park's line rides its own steel end to end
     // (the issue's read: drop-in → ramp → deck → deck-edge grind → run-out).
     // One continuous run from the seat's north apron at the CRUISE FLOOR
@@ -5576,6 +5695,15 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // (the census/latch laws redden beside it — they pin the steel's
     // existence, which is the point).
     {
+        // #8890 prove-red: splice the link out of the composed city — the
+        // #8871 stream then rides linkless (its own row stays green: the
+        // deck-line tip pops and the run-out reads on the flat), and the
+        // #8890 row reddens on the link's absence (linked/railLine false —
+        // the census laws redden beside it: they pin the link's existence,
+        // which is the point). The splice hits the composed RAILS only;
+        // PARK5_RAILS keeps its four. An array op on the shared instance —
+        // no string anchor, the transferdrop precedent's own form.
+        if (MUT === 'lot-link') RAILS.splice(RAILS.findIndex((r) => r.id === 'lot-link'), 1)
         const streamRun8871 = (v0) => {
             const s = makeGame(7, 'run', 11)
             s.phase = 'play'
@@ -5587,9 +5715,10 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             let wi = 0, t = 0, lastPress = -99
             let latched = false, successSecs = null, pressed = false
             let popped = false, runOut = null
+            let linked = false, railLine = false   // #8890 — the link's two proofs
             while (t++ < 60 * 45 && !s.done) {
                 const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
-                if (s.phase === 'tumble') return { tumbled: true, pressed, latched, successSecs, popped, runOut }
+                if (s.phase === 'tumble') return { tumbled: true, pressed, latched, successSecs, popped, runOut, linked, railLine }
                 if (s.phase !== 'play') break
                 const st = stateOf(s)
                 if (st.grinding) {
@@ -5597,6 +5726,8 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                         latched = true
                         if (successSecs === null && s.x >= 228) successSecs = +(t / 60).toFixed(2)
                     }
+                    // #8890 — the link's own read: the grind bit the lot-link
+                    if (RAILS[s.grind.ri].id === 'lot-link') linked = true
                     if (st.grindBal > 0.12) pad.left = true
                     if (st.grindBal < -0.12) pad.right = true
                 } else {
@@ -5619,10 +5750,23 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                     }
                 }
                 if (latched && !s.grind && s.air && !popped) popped = true
-                if (popped && runOut === null && !s.air && s.phase === 'play') { runOut = +(t / 60).toFixed(2); break }
+                // #8890 — the run-out reads at REST: !s.grind joins !s.air so
+                // the lot-link's CATCH tick (tryLatch clears air but sets
+                // grind) no longer ends the drive mid-sentence — the rider
+                // rides the link to its tip, pops across the seam, and the
+                // run-out reads on the terminal's flat. The #8871 row's own
+                // read stands in both worlds (popped + run-out).
+                if (popped && runOut === null && !s.air && !s.grind && s.phase === 'play') { runOut = +(t / 60).toFixed(2); break }
                 step(s, pad, dt)
+                // #8890 — the Rail Line's own byte: 'railline' fires on the
+                // PAID link (lastRail ≥ 0, different rail, window live). The
+                // deck-line latch alone never pays it (lastRail starts -1,
+                // land() retires the stamp), so the event IS the link's
+                // proof. events never clear mid-run — the tick-after-step
+                // read catches it the tick it fires.
+                if (s.events.includes('railline')) railLine = true
             }
-            return { tumbled: false, pressed, latched, successSecs, popped, runOut }
+            return { tumbled: false, pressed, latched, successSecs, popped, runOut, linked, railLine }
         }
         const stream = streamRun8871(CRUISE_MIN)
         ok('#8871 the lot STREAM — one continuous line at the cruise floor: the park\'s line rides its own steel end to end — the drop-in at the seat\'s north apron, the ramp climb, the deck, the ollie onto the deck-edge line from the lip approach (the press at x 222.1 heading 20° — the flight carries the rider into the latch window mid-rail: latch at x 225.5, t 0.66 — the flagless 0.7 mount stands above the auto-latch window, so the ollie IS the mount, the mezz-rail\'s own read), the 5.5 m ride east to the tip pop and the run-out onto the lot\'s flat — no tumble at any tick, inside the stage\'s own 40 s clock (4.62 s measured, five seeds identical); splice the deck-line out of PARK5_RAILS and the run never latches — the row is red on the steel\'s absence',
@@ -5630,6 +5774,367 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             stream.successSecs !== null && stream.successSecs < 40 &&
             stream.popped && stream.runOut !== null,
             `pressed=${stream.pressed} deck-line=${stream.latched} secs=${stream.successSecs} runOut=${stream.runOut}`)
+        // #8890 — the rail line spreads: the SAME stream must ride the link
+        // rail after the deck-line pop. linked (the grind bit lot-link),
+        // railLine (the 'railline' event — the FIRST PAID link of the run:
+        // the deck-line latch never pays it, lastRail starts -1), popped +
+        // run-out after success (the tip pops across the seam column onto
+        // the terminal's flat). Splice lot-link out of the composed RAILS
+        // and linked/railLine read false — this row reddens on the link's
+        // absence while the #8871 row above stays green (its own read, no
+        // bound: runOut fires on the flat either way).
+        ok('#8890 the rail line spreads — the lot\'s steel answers steel: the deck-line\'s tip pop carries the rider down into the latch window and the link rail catches him — the grind bit the lot-link, the Rail Line paid (the\'railline\' event: the first PAID link of the run, the deck-line latch alone never pays it — lastRail starts -1, the stamp lands on exit), the link\'s own tip pops the rider across the seam column (240 pours flat 0, #8820\'s law) onto the terminal\'s concourse floor and the run-out reads at rest — one sentence, steel left, steel caught, air between, the #3941 link law\'s own read at the park\'s cruise floor; splice the link out of the composed city and the grind never bites it — linked/railLine read false, this row red on the link\'s absence while the #8871 row stays green (its own read, no bound)',
+            !stream.tumbled && stream.linked && stream.railLine &&
+            stream.popped && stream.runOut !== null && stream.runOut > stream.successSecs,
+            `linked=${stream.linked} railLine=${stream.railLine} secs=${stream.successSecs} runOut=${stream.runOut} tumbled=${stream.tumbled}`)
+    }
+
+    // #8974 — THE QUARRY BENCHES RIDE THE LINE: the quarry's first RAIL LINE
+    // link, the #8890 lot-link's own shape one park further west. The bench
+    // line's tip pop carries the rider onto the link, the Rail Line pays, the
+    // link's tip pops him onto the flat north apron. Prove-red: splice the
+    // link out of the composed city and the sentence loses its second steel —
+    // linked/railLine false, the link row red on the link's absence while the
+    // base sentence stays green (its own read, no bound) and the census laws
+    // redden beside it.
+    {
+        if (MUT === 'quarry-link') RAILS.splice(RAILS.findIndex((r) => r.id === 'quarry-link'), 1)
+        const streamRun8974 = (v0) => {
+            const s = makeGame(7, 'run', 9)   // the quarry's own card
+            s.phase = 'play'
+            // the census's own drop-in: shelf-north's midpoint, v0 along its axis
+            const r = RAILS.find((x) => x.id === 'shelf-north')
+            const L = Math.hypot(r.bx - r.ax, r.bz - r.az)
+            const rx = (r.bx - r.ax) / L, rz = (r.bz - r.az) / L
+            const p = railAt(r, 0.5)
+            s.x = p.x; s.z = p.z; s.y = p.y + 0.15
+            s.heading = Math.atan2(rz, rx); s.speed = v0; s.vy = -0.5; s.air = true; s.grindCd = 0
+            let wi = 0
+            const wps = [{ x: 114.7, z: 31 }, { x: 114.7, z: 36.5 }]
+            let t = 0, latched = false, linkSecs = null, linked = false, railLine = false
+            let popped = false, runOut = null
+            while (t++ < 60 * 45 && !s.done) {
+                const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+                if (s.phase === 'tumble') return { tumbled: true, latched, linkSecs, linked, railLine, popped, runOut }
+                if (s.phase !== 'play') break
+                const st = stateOf(s)
+                if (st.grinding) {
+                    const id = RAILS[s.grind.ri].id
+                    if (id === 'shelf-north') latched = true
+                    // #8974 — the link's own read: the grind bit the quarry-link
+                    if (id === 'quarry-link') { linked = true; if (linkSecs === null) linkSecs = +(t / 60).toFixed(2) }
+                    if (st.grindBal > 0.12) pad.left = true
+                    if (st.grindBal < -0.12) pad.right = true
+                } else {
+                    const wp = wps[Math.min(wi, wps.length - 1)]
+                    const dx = wp.x - s.x, dz = wp.z - s.z
+                    if (Math.hypot(dx, dz) < 3.4 && wi < wps.length - 1) wi++
+                    const want = Math.atan2(dz, dx)
+                    let err = want - s.heading
+                    while (err > Math.PI) err -= 2 * Math.PI
+                    while (err < -Math.PI) err += 2 * Math.PI
+                    if (err > 0.05) pad.right = true
+                    if (err < -0.05) pad.left = true
+                    if (s.speed < CRUISE_MIN + 0.4) pad.b = true
+                }
+                if (latched && !s.grind && s.air && !popped) popped = true
+                // #8974 — the run-out reads at REST: !s.grind joins !s.air so
+                // the link's CATCH tick never ends the drive mid-sentence (the
+                // #8890 amendment's own law)
+                if (popped && runOut === null && !s.air && !s.grind && s.phase === 'play') { runOut = +(t / 60).toFixed(2); break }
+                step(s, pad, dt)
+                // #8974 — the Rail Line's own byte: 'railline' fires on the
+                // PAID link (lastRail ≥ 0, different rail, window live). The
+                // shelf latch alone never pays it (lastRail starts -1).
+                if (s.events.includes('railline')) railLine = true
+            }
+            return { tumbled: false, latched, linkSecs, linked, railLine, popped, runOut }
+        }
+        const stream8974 = streamRun8974(8)
+        ok('#8974 the bench sentence stands on its own — the census\'s own drop-in lands the rider on shelf-north\'s mid-span at 8 m/s along its axis, the lip mount takes him (0.7 ≤ GRIND_DY + LIP_DOWN, the plaza ledge\'s own read), the ride north ends in the tip pop at z 29 and the run-out reads at rest on the quarry\'s flat north apron (ground 0 past the bench\'s z 32 fade) — no tumble at any tick; splice the link out of the composed city and this row stays green (its own read, no bound: the pop and the run-out ride the flat either way) while the #8974 link row below reddens on the link\'s absence',
+            !stream8974.tumbled && stream8974.latched &&
+            stream8974.popped && stream8974.runOut !== null,
+            `latched=${stream8974.latched} popped=${stream8974.popped} runOut=${stream8974.runOut} tumbled=${stream8974.tumbled}`)
+        // #8974 — the rail line spreads north: the SAME drop must ride the
+        // link rail after the shelf's tip pop. linked (the grind bit
+        // quarry-link), railLine (the 'railline' event — the FIRST PAID link
+        // of the run: the shelf latch never pays it, lastRail starts -1),
+        // popped + run-out after the catch (the tip pops onto the flat north
+        // apron). Splice quarry-link out of the composed RAILS and
+        // linked/railLine read false — this row reddens on the link's absence
+        // while the base sentence above stays green.
+        ok('#8974 the quarry benches ride the line — the quarry\'s steel answers steel: shelf-north\'s tip pop carries the rider down into the latch window and the link rail catches him — the grind bit the quarry-link at z 32.3, the Rail Line paid (the\'railline\' event: the first PAID link of the run, the shelf latch alone never pays it — lastRail starts -1, the stamp lands on exit), the link\'s own tip pops the rider onto the flat north apron and the run-out reads at rest past the catch — one sentence, steel left, steel caught, air between, the #3941 link law\'s own read at the bench\'s cruise floor; splice the link out of the composed city and the grind never bites it — linked/railLine read false, this row red on the link\'s absence while the base sentence stays green (its own read, no bound)',
+            !stream8974.tumbled && stream8974.linked && stream8974.railLine &&
+            stream8974.popped && stream8974.runOut !== null && stream8974.runOut > stream8974.linkSecs,
+            `linked=${stream8974.linked} railLine=${stream8974.railLine} catch=${stream8974.linkSecs} runOut=${stream8974.runOut} tumbled=${stream8974.tumbled}`)
+    }
+
+    // #8989 — THE BENCH LINE'S SOUTH SENTENCE: the exact mirror of #8974's
+    // north link, one park sentence further south. The shelf's tip pop
+    // carries the rider onto the link, the Rail Line pays the south sentence's
+    // first PAID link, the link's tip pops him onto the flat south apron.
+    // Prove-red: splice the link out of the composed city and the sentence
+    // loses its second steel — linked/railLine false, the link row red on the
+    // link's absence while the base sentence stays green (its own read, no
+    // bound) and the census laws redden beside it.
+    {
+        if (MUT === 'quarry-link-south') RAILS.splice(RAILS.findIndex((r) => r.id === 'quarry-link-south'), 1)
+        const streamRun8989 = (v0) => {
+            const s = makeGame(7, 'run', 9)   // the quarry's own card
+            s.phase = 'play'
+            // the census's own drop-in: shelf-south's midpoint, v0 along its axis
+            const r = RAILS.find((x) => x.id === 'shelf-south')
+            const L = Math.hypot(r.bx - r.ax, r.bz - r.az)
+            const rx = (r.bx - r.ax) / L, rz = (r.bz - r.az) / L
+            const p = railAt(r, 0.5)
+            s.x = p.x; s.z = p.z; s.y = p.y + 0.15
+            // the mirror rides OUTWARD: shelf-south's a→b axis points north
+            // (−29 → −11), but the sentence rides toward the tip (z −29, the
+            // a end), so the heading is the a→b axis reversed
+            s.heading = Math.atan2(-rz, -rx); s.speed = v0; s.vy = -0.5; s.air = true; s.grindCd = 0
+            let wi = 0
+            const wps = [{ x: 114.7, z: -31 }, { x: 114.7, z: -36.5 }]
+            let t = 0, latched = false, linkSecs = null, linked = false, railLine = false
+            let popped = false, runOut = null
+            while (t++ < 60 * 45 && !s.done) {
+                const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+                if (s.phase === 'tumble') return { tumbled: true, latched, linkSecs, linked, railLine, popped, runOut }
+                if (s.phase !== 'play') break
+                const st = stateOf(s)
+                if (st.grinding) {
+                    const id = RAILS[s.grind.ri].id
+                    if (id === 'shelf-south') latched = true
+                    // #8989 — the link's own read: the grind bit the south sentence
+                    if (id === 'quarry-link-south') { linked = true; if (linkSecs === null) linkSecs = +(t / 60).toFixed(2) }
+                    if (st.grindBal > 0.12) pad.left = true
+                    if (st.grindBal < -0.12) pad.right = true
+                } else {
+                    const wp = wps[Math.min(wi, wps.length - 1)]
+                    const dx = wp.x - s.x, dz = wp.z - s.z
+                    if (Math.hypot(dx, dz) < 3.4 && wi < wps.length - 1) wi++
+                    const want = Math.atan2(dz, dx)
+                    let err = want - s.heading
+                    while (err > Math.PI) err -= 2 * Math.PI
+                    while (err < -Math.PI) err += 2 * Math.PI
+                    if (err > 0.05) pad.right = true
+                    if (err < -0.05) pad.left = true
+                    if (s.speed < CRUISE_MIN + 0.4) pad.b = true
+                }
+                if (latched && !s.grind && s.air && !popped) popped = true
+                // #8989 — the run-out reads at REST: !s.grind joins !s.air so
+                // the link's CATCH tick never ends the drive mid-sentence (the
+                // #8890 amendment's own law)
+                if (popped && runOut === null && !s.air && !s.grind && s.phase === 'play') { runOut = +(t / 60).toFixed(2); break }
+                step(s, pad, dt)
+                // #8989 — the Rail Line's own byte: 'railline' fires on the
+                // PAID link (lastRail ≥ 0, different rail, window live). The
+                // shelf latch alone never pays it (lastRail starts -1).
+                if (s.events.includes('railline')) railLine = true
+            }
+            return { tumbled: false, latched, linkSecs, linked, railLine, popped, runOut }
+        }
+        const stream8989 = streamRun8989(8)
+        ok('#8989 the south sentence stands on its own — the census\'s own drop-in lands the rider on shelf-south\'s mid-span at 8 m/s along its axis (the mirror rides outward: heading is shelf-south\'s a→b axis reversed, toward the z −29 tip), the lip mount takes him (0.7 ≤ GRIND_DY + LIP_DOWN, the plaza ledge\'s own read), the ride south ends in the tip pop at z −29 and the run-out reads at rest on the quarry\'s flat south apron (ground 0 past the bench\'s z −32 fade, measured) — no tumble at any tick; splice the link out of the composed city and this row stays green (its own read, no bound: the pop and the run-out ride the flat either way) while the #8989 link row below reddens on the link\'s absence',
+            !stream8989.tumbled && stream8989.latched &&
+            stream8989.popped && stream8989.runOut !== null,
+            `latched=${stream8989.latched} popped=${stream8989.popped} runOut=${stream8989.runOut} tumbled=${stream8989.tumbled}`)
+        // #8989 — the rail line spreads south: the SAME drop must ride the
+        // link rail after the shelf's tip pop. linked (the grind bit
+        // quarry-link-south), railLine (the 'railline' event — the FIRST PAID
+        // link of the run: the shelf latch never pays it, lastRail starts -1,
+        // the south sentence's first), popped + run-out after the catch (the
+        // tip pops onto the flat south apron). Splice quarry-link-south out
+        // of the composed RAILS and linked/railLine read false — this row
+        // reddens on the link's absence while the base sentence above stays
+        // green.
+        ok('#8989 the bench line rides the line south — the quarry\'s steel answers steel: shelf-south\'s tip pop carries the rider down into the latch window and the link rail catches him — the grind bit the quarry-link-south at z ≈ −32.3 (the mirror of #8974\'s 32.3 catch), the Rail Line paid (the\'railline\' event: the first PAID link of the run, the shelf latch alone never pays it — lastRail starts -1, the stamp lands on exit), the link\'s own tip pops the rider onto the flat south apron and the run-out reads at rest past the catch — one sentence, steel left, steel caught, air between, the #3941 link law\'s own read at the bench\'s cruise floor; splice the link out of the composed city and the grind never bites it — linked/railLine read false, this row red on the link\'s absence while the base sentence stays green (its own read, no bound)',
+            !stream8989.tumbled && stream8989.linked && stream8989.railLine &&
+            stream8989.popped && stream8989.runOut !== null && stream8989.runOut > stream8989.linkSecs,
+            `linked=${stream8989.linked} railLine=${stream8989.railLine} catch=${stream8989.linkSecs} runOut=${stream8989.runOut} tumbled=${stream8989.tumbled}`)
+    }
+
+    // #8999 — THE COMMONS ARCADES RIDE THE LINE: the commons' first RAIL LINE
+    // link. #8890's list's unowned sentence — the esplanade's tip pop feeds
+    // the west apron's 2 m link, the link's own tip pops over the seam column
+    // onto the quarry's apron. Prove-red: splice commons-link out of the
+    // composed RAILS and the link's absence reddens this block's link row
+    // while the base sentence stays green (its own read, no bound) and the
+    // census's re-anchor laws redden beside it.
+    {
+        if (MUT === 'commons-link') RAILS.splice(RAILS.findIndex((r) => r.id === 'commons-link'), 1)
+        const streamRun8999 = (v0) => {
+            const s = makeGame(7, 'run', 10)   // the commons' own card
+            s.phase = 'play'
+            // the census's own drop-in: esplanade's midpoint, v0 along its axis
+            const r = RAILS.find((x) => x.id === 'esplanade')
+            const L = Math.hypot(r.bx - r.ax, r.bz - r.az)
+            const rx = (r.bx - r.ax) / L, rz = (r.bz - r.az) / L
+            const p = railAt(r, 0.5)
+            s.x = p.x; s.z = p.z; s.y = p.y + 0.15
+            // the ride heads WEST: the esplanade's a→b axis points east (the
+            // a end IS the x 156 tip), but the sentence rides toward the tip,
+            // so the heading is the a→b axis reversed — the #8989 mirror's
+            // own law
+            s.heading = Math.atan2(-rz, -rx); s.speed = v0; s.vy = -0.5; s.air = true; s.grindCd = 0
+            let wi = 0
+            // steer west past the tip: the link's span (x 152..154) then the
+            // quarry apron beyond the seam column (152 pours flat 0 both
+            // parks, measured — the landing is the apron's own)
+            const wps = [{ x: 153, z: 41.2 }, { x: 149, z: 41.2 }]
+            let t = 0, latched = false, linkSecs = null, linked = false, railLine = false
+            let popped = false, runOut = null
+            while (t++ < 60 * 45 && !s.done) {
+                const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+                if (s.phase === 'tumble') return { tumbled: true, latched, linkSecs, linked, railLine, popped, runOut }
+                if (s.phase !== 'play') break
+                const st = stateOf(s)
+                if (st.grinding) {
+                    const id = RAILS[s.grind.ri].id
+                    if (id === 'esplanade') latched = true
+                    // #8999 — the link's own read: the grind bit the commons link
+                    if (id === 'commons-link') { linked = true; if (linkSecs === null) linkSecs = +(t / 60).toFixed(2) }
+                    if (st.grindBal > 0.12) pad.left = true
+                    if (st.grindBal < -0.12) pad.right = true
+                } else {
+                    const wp = wps[Math.min(wi, wps.length - 1)]
+                    const dx = wp.x - s.x, dz = wp.z - s.z
+                    if (Math.hypot(dx, dz) < 3.4 && wi < wps.length - 1) wi++
+                    const want = Math.atan2(dz, dx)
+                    let err = want - s.heading
+                    while (err > Math.PI) err -= 2 * Math.PI
+                    while (err < -Math.PI) err += 2 * Math.PI
+                    if (err > 0.05) pad.right = true
+                    if (err < -0.05) pad.left = true
+                    if (s.speed < CRUISE_MIN + 0.4) pad.b = true
+                }
+                if (latched && !s.grind && s.air && !popped) popped = true
+                // #8999 — the run-out reads at REST: !s.grind joins !s.air so
+                // the link's CATCH tick never ends the drive mid-sentence (the
+                // #8890 amendment's own law)
+                if (popped && runOut === null && !s.air && !s.grind && s.phase === 'play') { runOut = +(t / 60).toFixed(2); break }
+                step(s, pad, dt)
+                // #8999 — the Rail Line's own byte: 'railline' fires on the
+                // PAID link (lastRail ≥ 0, different rail, window live — the
+                // esplanade's own latch is the first steel, the link the
+                // second). The esplanade's 20 m ride seeds spark events past
+                // ev()'s 24-entry cap, so the events drain EVERY tick after
+                // the check (grindcheck's own idiom) — 'railline' must never
+                // queue-behind the sparks and drop.
+                if (s.events.includes('railline')) railLine = true
+                s.events.length = 0
+            }
+            return { tumbled: false, latched, linkSecs, linked, railLine, popped, runOut }
+        }
+        const stream8999 = streamRun8999(8)
+        ok('#8999 the west apron stands on its own — the census\'s own drop-in lands the rider on the esplanade\'s mid-span at 8 m/s along its axis (the ride heads west: heading is the esplanade\'s a→b axis reversed, toward the x 156 tip), the deck mount takes him (granite 1.6, the plaza ledge\'s own precedent), the ride west ends in the tip pop at x 156 (y 1.62, vy 1.2 — the measured pop) and the run-out reads at rest on the flat west apron (the granite fades to 0 at the band\'s west edge, park4Height reads 0 from x 152 through 154, measured) — no tumble at any tick; splice the link out of the composed city and this row stays green (its own read, no bound: the pop and the run-out ride the flat either way) while the #8999 link row below reddens on the link\'s absence',
+            !stream8999.tumbled && stream8999.latched &&
+            stream8999.popped && stream8999.runOut !== null,
+            `latched=${stream8999.latched} popped=${stream8999.popped} runOut=${stream8999.runOut} tumbled=${stream8999.tumbled}`)
+        // #8999 — the commons arcades ride the line: the SAME drop must ride
+        // the link rail after the esplanade's tip pop. linked (the grind bit
+        // commons-link), railLine (the 'railline' event — the FIRST PAID link
+        // of the run: the esplanade latch is the first steel, the link the
+        // second, the stamp lands on exit inside RAIL_LINE_WINDOW), popped +
+        // run-out after the catch (the link's tip pops the rider over the seam
+        // column onto the quarry's flat apron). Splice commons-link out of the
+        // composed RAILS and linked/railLine read false — this row reddens on
+        // the link's absence while the base sentence above stays green.
+        ok('#8999 the commons arcades ride the line — the commons\' steel answers steel: the esplanade\'s tip pop carries the rider down into the latch window and the link rail catches him — the grind bit commons-link at x ≈ 153 (the apron\'s own 2 m span, the feet crossing the link\'s level mid-flight, the catch 0.42 s after the pop inside RAIL_LINE_WINDOW), the Rail Line paid (the\'railline\' event: the esplanade latch is the first steel, the link the second — lastRail ≥ 0, different rail, window live), the link\'s own tip pops the rider over the seam column (152 pours flat 0 both parks, measured) onto the quarry\'s apron and the run-out reads at rest past the catch — one sentence, steel left, steel caught, air between, the #3941 link law\'s own read at the esplanade\'s cruise floor; splice the link out of the composed city and the grind never bites it — linked/railLine read false, this row red on the link\'s absence while the base sentence stays green (its own read, no bound)',
+            !stream8999.tumbled && stream8999.linked && stream8999.railLine &&
+            stream8999.popped && stream8999.runOut !== null && stream8999.runOut > stream8999.linkSecs,
+            `linked=${stream8999.linked} railLine=${stream8999.railLine} catch=${stream8999.linkSecs} runOut=${stream8999.runOut} tumbled=${stream8999.tumbled}`)
+    }
+
+    // #9052 — THE TERMINAL PLATFORMS RIDE THE LINE: the terminal's first RAIL
+    // LINE link. #8890's list's unowned sentence — the mezzanine run's west
+    // tip pop feeds the west approach's 3 m link, the link's own tip pops
+    // across the seam column onto the flat. Prove-red: splice terminal-link
+    // out of the composed RAILS and the link's absence reddens this block's
+    // link row while the base sentence stays green (its own read, no bound)
+    // and the census's re-anchor laws redden beside it.
+    {
+        if (MUT === 'terminal-link') RAILS.splice(RAILS.findIndex((r) => r.id === 'terminal-link'), 1)
+        const streamRun9052 = (v0) => {
+            const s = makeGame(7, 'run', 12)   // the terminal's own card
+            s.phase = 'play'
+            // the census's own drop-in: mezz-rail's midpoint, v0 along its axis
+            const r = RAILS.find((x) => x.id === 'mezz-rail')
+            const L = Math.hypot(r.bx - r.ax, r.bz - r.az)
+            const rx = (r.bx - r.ax) / L, rz = (r.bz - r.az) / L
+            const p = railAt(r, 0.5)
+            s.x = p.x; s.z = p.z; s.y = p.y + 0.15
+            // the ride heads WEST: the mezz-rail's a→b axis points east (the
+            // a end IS the x 251 tip), but the sentence rides toward the tip,
+            // so the heading is the a→b axis reversed — the #8999 mirror's
+            // own law
+            s.heading = Math.atan2(-rz, -rx); s.speed = v0; s.vy = -0.5; s.air = true; s.grindCd = 0
+            let wi = 0
+            // steer west past the tip: the link's span (x 243.2..246.2) then
+            // the flat west approach beyond the seam column (240 pours flat 0,
+            // #8820's law — the landing is the approach's own)
+            const wps = [{ x: 245, z: -14 }, { x: 240, z: -14 }]
+            let t = 0, latched = false, linkSecs = null, linked = false, railLine = false
+            let popped = false, runOut = null
+            while (t++ < 60 * 45 && !s.done) {
+                const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+                if (s.phase === 'tumble') return { tumbled: true, latched, linkSecs, linked, railLine, popped, runOut }
+                if (s.phase !== 'play') break
+                const st = stateOf(s)
+                if (st.grinding) {
+                    const id = RAILS[s.grind.ri].id
+                    if (id === 'mezz-rail') latched = true
+                    // #9052 — the link's own read: the grind bit the terminal link
+                    if (id === 'terminal-link') { linked = true; if (linkSecs === null) linkSecs = +(t / 60).toFixed(2) }
+                    if (st.grindBal > 0.12) pad.left = true
+                    if (st.grindBal < -0.12) pad.right = true
+                } else {
+                    const wp = wps[Math.min(wi, wps.length - 1)]
+                    const dx = wp.x - s.x, dz = wp.z - s.z
+                    if (Math.hypot(dx, dz) < 3.4 && wi < wps.length - 1) wi++
+                    const want = Math.atan2(dz, dx)
+                    let err = want - s.heading
+                    while (err > Math.PI) err -= 2 * Math.PI
+                    while (err < -Math.PI) err += 2 * Math.PI
+                    if (err > 0.05) pad.right = true
+                    if (err < -0.05) pad.left = true
+                    if (s.speed < CRUISE_MIN + 0.4) pad.b = true
+                }
+                if (latched && !s.grind && s.air && !popped) popped = true
+                // #9052 — the run-out reads at REST: !s.grind joins !s.air so
+                // the link's CATCH tick never ends the drive mid-sentence (the
+                // #8890 amendment's own law)
+                if (popped && runOut === null && !s.air && !s.grind && s.phase === 'play') { runOut = +(t / 60).toFixed(2); break }
+                step(s, pad, dt)
+                // #9052 — the Rail Line's own byte: 'railline' fires on the
+                // PAID link (lastRail ≥ 0, different rail, window live — the
+                // mezzanine latch is the first steel, the link the second).
+                // The mezzanine's 14 m ride seeds spark events past ev()'s
+                // 24-entry cap, so the events drain EVERY tick after the
+                // check (grindcheck's own idiom) — 'railline' must never
+                // queue-behind the sparks and drop.
+                if (s.events.includes('railline')) railLine = true
+                s.events.length = 0
+            }
+            return { tumbled: false, latched, linkSecs, linked, railLine, popped, runOut }
+        }
+        const stream9052 = streamRun9052(8)
+        ok('#9052 the west approach stands on its own — the census\'s own drop-in lands the rider on the mezzanine run\'s mid-span at 8 m/s along its axis (the ride heads west: heading is the mezz-rail\'s a→b axis reversed, toward the x 251 tip — the #8999 mirror\'s own law), the rail mount takes him (house 2.9 = the slab\'s 2.2 + 0.7), the ride west ends in the tip pop at x 251 (y 2.92, vy 1.2 — the measured pop, measured to clear the ramp\'s crest by 0.75) and the run-out reads at rest on the flat west approach (the ramp\'s smoothstep toe reads 0.000 at x 246.0 and 0.095 at 246.5, measured — the rider settles in front of the climb, x 245.21 spliced out) — no tumble at any tick; splice the link out of the composed city and this row stays green (its own read, no bound: the pop and the run-out ride the flat either way) while the #9052 link row below reddens on the link\'s absence',
+            !stream9052.tumbled && stream9052.latched &&
+            stream9052.popped && stream9052.runOut !== null,
+            `latched=${stream9052.latched} popped=${stream9052.popped} runOut=${stream9052.runOut} tumbled=${stream9052.tumbled}`)
+        // #9052 — the terminal platforms ride the line: the SAME drop must ride
+        // the link rail after the mezzanine run's tip pop. linked (the grind bit
+        // terminal-link), railLine (the 'railline' event — the FIRST PAID link
+        // of the run: the mezzanine latch is the first steel, the link the
+        // second, the stamp lands on exit inside RAIL_LINE_WINDOW), popped +
+        // run-out after the catch (the link's tip pops the rider across the seam
+        // column onto the flat). Splice terminal-link out of the composed RAILS
+        // and linked/railLine read false — this row reddens on the link's
+        // absence while the base sentence above stays green.
+        ok('#9052 the terminal platforms ride the line — the terminal\'s steel answers steel: the mezzanine run\'s tip pop carries the rider down into the latch window and the link rail catches him — the grind bit terminal-link at x ≈ 246.1 (the approach\'s own 3 m span, the latch reaching him 0.11 west of the foot at the ramp\'s toe — inside the span, the #8974 foot law\'s own; the ballistic feet-cross of y 0.7 at x 245.8 is the same flight a tick later — the catch 0.65 s after the pop inside RAIL_LINE_WINDOW), the Rail Line paid (the\'railline\' event: the mezzanine latch is the first steel, the link the second — lastRail ≥ 0, different rail, window live), the link\'s own tip pops the rider across the seam column (240 pours flat 0, #8820\'s law) onto the flat and the run-out reads at rest past the catch (x 240.08, 2.45 s) — one sentence, steel left, steel caught, air between, the #3941 link law\'s own read at the mezzanine\'s cruise floor; splice the link out of the composed city and the grind never bites it — linked/railLine read false, this row red on the link\'s absence while the base sentence stays green (its own read, no bound)',
+            !stream9052.tumbled && stream9052.linked && stream9052.railLine &&
+            stream9052.popped && stream9052.runOut !== null && stream9052.runOut > stream9052.linkSecs,
+            `linked=${stream9052.linked} railLine=${stream9052.railLine} catch=${stream9052.linkSecs} runOut=${stream9052.runOut} tumbled=${stream9052.tumbled}`)
     }
 
     // #8858 — THE YARDS STREAM: the card's line rides the yards' own steel end
@@ -6252,6 +6757,74 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         ok('#8780 the lot kit sits inside the park on flat asphalt and off the ridden ground — seat, ramp, deck, dump, footings, pad and curb all clear',
             lotKitBad.length === 0 && LOT_KIT.length >= 20,
             `${LOT_KIT.length} anchors, ${lotKitBad.length} bad${lotKitBad.length ? ': ' + lotKitBad.map(c => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''}`)
+        // #9061 — THE LOT WEARS ITS CROWD: the yard's own people law. The
+        // anchors ride the kit's flat-floor law (the #8780 filter, measured):
+        // inside the park, park5Height exactly 0, clear of the seat's shoulder,
+        // the ramp lane, the deck and its pour, the leaning dump, the footing
+        // grid, the pad and its rims, the street curb AND every rail corridor
+        // the lot's own steel rides — the standers' idle law (#8320): an idle
+        // figure never blocks the line. The pose law is idle by construction:
+        // the anchor never leaves its seat, seated on park5Height, deterministic
+        // off the world clock. The wardrobe is in-palette in the human band
+        // with the kids' own shorter band (#7800 item 2's law). And the rig
+        // law: the crowd rides the library pass like every other district's
+        // (#8891) — the swap wire, the figure build and the idle loop all read.
+        const crowdRails = PARK5_RAILS
+        const segDist = (px, pz, r) => {
+            const dx = r.bx - r.ax, dz = r.bz - r.az
+            const L2 = dx * dx + dz * dz
+            const t = L2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - r.ax) * dx + (pz - r.az) * dz) / L2))
+            return Math.hypot(px - (r.ax + dx * t), pz - (r.az + dz * t))
+        }
+        // the law reads its own mutant source so it is provable red: 'lotflat'
+        // plants a worker on the dump's crown (park5Height != 0) and the flat
+        // law below goes red on it.
+        const amRawC = readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+        const amMutC = MUT === 'lotflat' ? amRawC.replace('{ x: 213.6, z: -7.6,', '{ x: 223, z: -6,') : amRawC
+        const AMBC = amMutC === amRawC
+            ? { LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose }
+            : await import('data:text/javascript;base64,' + Buffer.from(amMutC.replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+        const crowdBad = AMBC.LOT_CROWD.filter((c) => {
+            if (c.x < PARK5.x0 || c.x > PARK5.x1 || c.z < PARK5.z0 || c.z > PARK5.z1) return true
+            if (Math.abs(park5Height(c.x, c.z)) > 1e-9) return true                        // flat asphalt only
+            const dxs = c.x - LOT_SEAT.x, dzs = c.z - LOT_SEAT.z
+            if (dxs * dxs + dzs * dzs < 36) return true                                    // the seat's shoulder
+            if (c.x > RAMP5.x0 - 2 && c.x < RAMP5.x1 + 2 && c.z > RAMP5.z0 - 2 && c.z < RAMP5.z1 + 2) return true   // the ramp lane
+            if (c.x > DECK5.x0 - 2 && c.x < DECK5.x1 + 2 && c.z > DECK5.z0 - 2 && c.z < DECK5.z1 + DECK5.pour + 2) return true  // the deck + pour
+            const m2 = ((c.x - MOUND5.x) / MOUND5.rx) ** 2 + ((c.z - MOUND5.z) / MOUND5.rzN) ** 2
+            if (m2 < 1.15) return true                                                     // the leaning dump
+            for (const f of FOOTINGS5) {
+                if (c.x > f.x - 3 && c.x < f.x + 3 && c.z > f.z - 3 && c.z < f.z + 3) return true  // the footing grid
+            }
+            if (c.x > PAD5.x0 - 1.6 && c.x < PAD5.x1 + 1.6 && c.z > PAD5.z0 - 1.6 && c.z < PAD5.z1 + 1.6) return true  // the pad + rims
+            if (c.x > CURB5.x0 - 2 && c.x < CURB5.x1 + 2 && c.z > CURB5.z0 - 3 && c.z < CURB5.z1 + 3) return true      // the curb
+            for (const r of crowdRails) if (segDist(c.x, c.z, r) < 2.2) return true        // the lot's steel corridors
+            return false
+        })
+        let crowdIdle = true
+        for (let i = 0; i < AMBC.LOT_CROWD.length; i++) for (let t = 0; t < 400; t += 0.7) {
+            const p = AMBC.lotCrowdPose(i, t), q = AMBC.lotCrowdPose(i, t)
+            const c = AMBC.LOT_CROWD[i]
+            if (p.x !== c.x || p.z !== c.z || p.y !== park5Height(c.x, c.z)) crowdIdle = false
+            if (!Number.isFinite(p.breathe) || !Number.isFinite(p.headTurn)) crowdIdle = false
+            if (JSON.stringify(p) !== JSON.stringify(q)) crowdIdle = false
+        }
+        const crowdPal = AMBC.LOT_CROWD_LOOKS.length === AMBC.LOT_CROWD.length && AMBC.LOT_CROWD_LOOKS.every((l, i) =>
+            SKIN_TONES.includes(l.skin) && PANT_HUES.includes(l.pants) &&
+            SHOE_HUES.includes(l.shoe) && HAIR_HUES.includes(l.hair) &&
+            HAT_HUES.includes(l.hatHue) && HAT_KINDS.includes(l.hat) &&
+            (l.jacket === null || JACKET_HUES.includes(l.jacket)) &&
+            l.build >= 0.92 && l.build <= 1.08 &&
+            (AMBC.LOT_CROWD[i].kid ? l.height >= 0.72 && l.height <= 0.82 : l.height >= 0.95 && l.height <= 1.08))
+        const artSrcC = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+        const crowdRig = /lotCrowd: \[\]/.test(artSrcC) &&
+            /LOT_CROWD\.forEach\(\(c, ci\) => \{/.test(artSrcC) &&
+            /swapStanders\(lotCrowdSwaps\)/.test(artSrcC) &&
+            /life\.lotCrowd\.forEach\(\(w, i\) => \{/.test(artSrcC) &&
+            /const p = lotCrowdPose\(i, t\)/.test(artSrcC)
+        ok('#9061 the lot wears its crowd — the yard crowd on flat asphalt off every ridden surface and rail corridor, idle by law, in-palette wardrobe with the kid-height band, riding the library rig pass',
+            crowdBad.length === 0 && AMBC.LOT_CROWD.length >= 12 && crowdIdle && crowdPal && crowdRig,
+            `${AMBC.LOT_CROWD.length} crowd anchors, ${crowdBad.length} bad${crowdBad.length ? ': ' + crowdBad.map(c => c.x + ',' + c.z).join(' ') : ''}`)
         // #8820 — the terminal's kit law: inside the park, seated on FLAT
         // concourse floor, and clear of every ridden surface — the mezzanine
         // and its climb, both rail runs, the bearing wall and its window
@@ -6280,6 +6853,177 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         ok('#8820 the terminal kit sits inside the park on flat floor and off the ridden ground — mezzanine, climb, both rails, wall, notch, kicker, crown, desks and seat all clear',
             terminalKitBad.length === 0 && TERMINAL_KIT.length >= 20,
             `${TERMINAL_KIT.length} anchors, ${terminalKitBad.length} bad${terminalKitBad.length ? ': ' + terminalKitBad.map(c => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''}`)
+    }
+
+    // #8948 — THE STREET WEARS THE LINE: the line-side dressing law. The kit
+    // sits inside the plaza, on FLAT concrete, and clear of every ridden
+    // surface — the drop-in ramp, the deck and its west fade, the pipe, the
+    // trench, both kickers, THE SPOT, the plaza rail, the apron, the secret
+    // bowl — AND clear of the recorded win line's own legs: the six trace
+    // boxes at baseline/f348c22 (run line, game cam) grown by 1.5 m. The
+    // dressing hugs the lane it dresses; it never stands in it.
+    {
+        const SL_BANDS = [
+            [-1, 13, -31, -17],      // the drop-in ramp
+            [-12, 30, -48, -31],     // the deck slab and its west fade seat
+            [-45, -25, -22, 10],     // the halfpipe
+            [-3, 13, 4, 10],         // the trench
+            [-1, 11, 1, 4.5],        // kicker K1
+            [-20, -14, -6.5, -3.5],  // kicker K2
+            [15.5, 21, -13.5, 1],    // THE SPOT and its pad
+            [-16, -2, -8, 4],        // the plaza rail's corridor
+            [21.5, 31.5, -6.5, 5],   // the apron
+        ]
+        const SL_LEGS = [
+            [2.9, 7.3, -25.5, -3.3],    // leg 0: drop-in bottom → gap-lane head
+            [2.0, 5.9, -6.3, 14.1],     // leg 1: the gap lane south
+            [-1.8, 5.0, 11.1, 17.8],    // leg 2: the south turn
+            [-9.0, 1.2, 4.7, 17.8],     // leg 3: the west climb
+            [-20.1, -6.0, -12.8, 7.7],  // leg 4: the west diagonal
+            [-28.0, -17.1, -30.3, -9.8],// leg 5: the north-west curve
+            [-28.0, -9.2, -36.8, -27.3],// leg 6: the north edge east
+        ]
+        const slBad = STREETLINE_KIT.filter((c) => {
+            if (c.x < -BOUND || c.x > BOUND || c.z < -BOUND || c.z > BOUND) return true
+            if (Math.abs(parkHeight(c.x, c.z)) > 1e-9) return true                        // flat plaza only
+            for (const [x0, x1, z0, z1] of SL_BANDS) {
+                if (c.x > x0 - 1.5 && c.x < x1 + 1.5 && c.z > z0 - 1.5 && c.z < z1 + 1.5) return true
+            }
+            for (const [x0, x1, z0, z1] of SL_LEGS) {
+                if (c.x > x0 && c.x < x1 && c.z > z0 && c.z < z1) return true
+            }
+            const r2 = ((c.x - SECRET.x) / SECRET.r) ** 2 + ((c.z - SECRET.z) / SECRET.r) ** 2
+            if (r2 < 1.2) return true                                                      // the secret bowl
+            return false
+        })
+        ok('#8948 the street-line dressing sits inside the plaza on flat concrete and off the ridden ground — every feature band and the legs of the recorded win line all clear',
+            slBad.length === 0 && STREETLINE_KIT.length >= 10,
+            `${STREETLINE_KIT.length} anchors, ${slBad.length} bad${slBad.length ? ': ' + slBad.map(c => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''}`)
+    }
+
+    // #9042 — THE PLAZA WEARS ITS MID-GROUND: the band the lane faces. #8948's
+    // own clearance law, extended not broken: the same feature bands and the
+    // same win-line legs, plus the band's pocket — the travel-side ground the
+    // chase camera faces over legs 5-6 (x -17..2, z -26..-14), so the direction
+    // of travel carries furniture to its edge — and the band's east reach to
+    // the planters #8948 seated at the drop-in mouth's shoulder. Draw-only:
+    // the sim never sees it (RUN_V 12, no pin moved, hashState byte-identical).
+    {
+        const PB_BANDS = [
+            [-1, 13, -31, -17],      // the drop-in ramp
+            [-12, 30, -48, -31],     // the deck slab and its west fade seat
+            [-45, -25, -22, 10],     // the halfpipe
+            [-3, 13, 4, 10],         // the trench
+            [-1, 11, 1, 4.5],        // kicker K1
+            [-20, -14, -6.5, -3.5],  // kicker K2
+            [15.5, 21, -13.5, 1],    // THE SPOT and its pad
+            [-16, -2, -8, 4],        // the plaza rail's corridor
+            [21.5, 31.5, -6.5, 5],   // the apron
+        ]
+        const PB_LEGS = [
+            [2.9, 7.3, -25.5, -3.3],    // leg 0: drop-in bottom → gap-lane head
+            [2.0, 5.9, -6.3, 14.1],     // leg 1: the gap lane south
+            [-1.8, 5.0, 11.1, 17.8],    // leg 2: the south turn
+            [-9.0, 1.2, 4.7, 17.8],     // leg 3: the west climb
+            [-20.1, -6.0, -12.8, 7.7],  // leg 4: the west diagonal
+            [-28.0, -17.1, -30.3, -9.8],// leg 5: the north-west curve
+            [-28.0, -9.2, -36.8, -27.3],// leg 6: the north edge east
+        ]
+        const pbBad = PLAZA_BAND_KIT.filter((c) => {
+            if (c.x < -BOUND || c.x > BOUND || c.z < -BOUND || c.z > BOUND) return true
+            if (Math.abs(parkHeight(c.x, c.z)) > 1e-9) return true                        // flat plaza only
+            for (const [x0, x1, z0, z1] of PB_BANDS) {
+                if (c.x > x0 - 1.5 && c.x < x1 + 1.5 && c.z > z0 - 1.5 && c.z < z1 + 1.5) return true
+            }
+            for (const [x0, x1, z0, z1] of PB_LEGS) {
+                if (c.x > x0 && c.x < x1 && c.z > z0 && c.z < z1) return true
+            }
+            const r2 = ((c.x - SECRET.x) / SECRET.r) ** 2 + ((c.z - SECRET.z) / SECRET.r) ** 2
+            if (r2 < 1.2) return true                                                      // the secret bowl
+            return false
+        })
+        const pbPocket = PLAZA_BAND_KIT.every((c) => c.x >= -17 && c.x <= 2 && c.z >= -26 && c.z <= -14)
+        ok('#9042 the plaza mid-ground band sits in the travel-side pocket on flat concrete and off the ridden ground — every feature band and the win-line legs clear, the band stays in its pocket and carries east to the drop-in mouth planters',
+            pbBad.length === 0 && pbPocket && PLAZA_BAND_KIT.length >= 8 && PLAZA_BAND_KIT.filter((c) => c.x > -2).length >= 1,
+            `${PLAZA_BAND_KIT.length} anchors, ${pbBad.length} bad${pbBad.length ? ': ' + pbBad.map(c => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''}${pbPocket ? '' : ', pocket missed'}`)
+    }
+
+    // #8351 gap 1 — THE WATER-EDGE LIGHT LINE LAW: the shopfront light line
+    // sits on the quay's own edge bands — the strips beside the trench lip
+    // (north z −4.15..−3.5, south z −0.5..0.15, the same 0.4 m band QUAY_LAMPS
+    // wear) — on flat concrete, inside the district's bounds (58..102), and
+    // OFF the canal flight: the kicker's ramp and the trench it launches
+    // (x 64..80, KICKER2 + CANAL2) stay clean by law, with the same half-metre
+    // margin the lamps keep. The line dresses the water it dresses; it never
+    // stands in the flight.
+    {
+        const wlBad = WATERFRONT_LIGHTS.filter((c) => {
+            if (c.x < 58 || c.x > 102) return true                                   // district bounds
+            if (c.x > 63.5 && c.x < 80.5) return true                                // the canal flight stays clean
+            const northBand = c.z >= -4.15 && c.z <= -3.5
+            const southBand = c.z >= -0.5 && c.z <= 0.15
+            if (!northBand && !southBand) return true                                // the edge bands only
+            if (Math.abs(parkHeight(c.x, c.z) - 1.1) > 1e-9) return true             // the district floor pours flat (measured across both strips)
+            return false
+        })
+        ok("#8351 the water-edge light line sits on the quay edge bands on flat concrete and off the canal flight — the district's own gap flies clean",
+            wlBad.length === 0 && WATERFRONT_LIGHTS.length >= 8,
+            `${WATERFRONT_LIGHTS.length} anchors, ${wlBad.length} bad${wlBad.length ? ': ' + wlBad.map(c => c.x + ',' + c.z).join(' ') : ''}`)
+    }
+
+    // #8351 gap 2 — THE NORTH WALL BASE LAW: the wall's base dressing (the
+    // crates, barrels and the foot light line against the roof butte's crisp
+    // 6 m south face at z = -18) sits on the court apron in the wall-base
+    // band, on the district's flat court floor, inside the district's bounds,
+    // and OFF the canal flight's OWN FOOTPRINT — the kicker's ramp and the
+    // trench it launches (x 64..80 over z -8..2) plus the half-metre margin
+    // the lamps keep. The wall's base is ten metres north of any flight, so
+    // the run dresses the whole face; the flight's own lane stays the
+    // district's gap. The exemption is the footprint, not a blind x-band:
+    // gap 1's anchors sat ON the strips the flight crosses, these sit behind
+    // it — the law pins what the stage actually risks.
+    {
+        const wbBad = WALL_BASE_KIT.filter((c) => {
+            if (c.x < 58 || c.x > 102) return true                                   // district bounds
+            if (c.x > 63.5 && c.x < 80.5 && c.z > -9 && c.z < 2) return true         // the flight's own footprint
+            if (c.z < -17.9 || c.z > -16.6) return true                              // the wall-base band only
+            if (Math.abs(parkHeight(c.x, c.z) - parkHeight(70, -17.4)) > 1e-9) return true  // flat court floor
+            return false
+        })
+        ok("#8351 the north wall's base wears crates and a light line on the flat court apron, off the canal flight's footprint",
+            wbBad.length === 0 && WALL_BASE_KIT.length >= 8,
+            `${WALL_BASE_KIT.length} anchors, ${wbBad.length} bad${wbBad.length ? ': ' + wbBad.map(c => c.x + ',' + c.z).join(' ') : ''}`)
+    }
+
+    // #8351 gap 3 — THE EAST FILL LAW: the single crates and barrels seated in
+    // the east clusters' near-field gaps sit on the quay strips in the strip
+    // bands, inside the district's bounds, in the east run only (the west pair
+    // reads fine and stays untouched), OFF the canal flight, on the district's
+    // flat floor, and IN the gaps — no prop stacked on an anchor the survey
+    // already counted (CANAL_KIT's props or the clusters' centres). The fill
+    // dresses the bare slab; it never piles on the furniture.
+    {
+        const seated = [
+            ...CANAL_KIT.map((k) => ({ x: k.x, z: k.z })),
+            ...QUAY_CLUSTERS.map((c) => ({ x: c.x, z: c.z })),
+        ]
+        const efBad = QUAY_EAST_FILL.filter((c) => {
+            if (c.x < 58 || c.x > 102) return true                                   // district bounds
+            if (c.x > 63.5 && c.x < 80.5) return true                                // the canal flight stays clean
+            if (c.x < 80.5 || c.x > 101.5) return true                               // the east run only
+            const northBand = c.z >= -5.15 && c.z <= -4.35
+            const southBand = c.z >= 0.25 && c.z <= 1.05
+            if (!northBand && !southBand) return true                                // the strip bands only
+            // the quay strips grade: the north band slopes at most ~15 cm toward
+            // the trench lip (measured 0.949..1.088 across the run), the south
+            // pours flat — the renderer seats each prop on parkHeight, so the
+            // law pins the grade's ceiling, not a single level
+            if (Math.abs(parkHeight(c.x, c.z) - 1.1) > 0.2) return true
+            return seated.some((s) => Math.hypot(s.x - c.x, s.z - c.z) < 1.1)        // in the gaps, not on the anchors
+        })
+        ok("#8351 the east clusters' near field wears single crates and barrels in the gaps on both quay strips, off the canal flight",
+            efBad.length === 0 && QUAY_EAST_FILL.length >= 8,
+            `${QUAY_EAST_FILL.length} anchors, ${efBad.length} bad${efBad.length ? ': ' + efBad.map(c => c.x + ',' + c.z).join(' ') : ''}`)
     }
 
     // Scenario drives reuse the shapes every earlier slice pinned: the plaza
@@ -8106,7 +8850,10 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // #8801 note: 5200→9000 — the latch grew the slide-family comment blocks
     // (the stomp pad note and the direction-at-the-bite fork note) ahead of the
     // margins; same probe, same law — the margins ride ~7.6k now.
-    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 9000)   // #8764 re-anchor: the window grew with the BUFFER's refusal block inserted inside tryLatch (the spin/flip margins ride at ~7.0k now — the laws they pin never moved)
+    // #8901 note: 9000→10000 — the latch grew the lip-verb comment block ahead
+    // of the margins (the coping fork note); same probe, same law — the margins
+    // ride ~8.9k/9.0k now, the window clears the flip margin by ~1k.
+    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 10000)   // #8764 re-anchor: the window grew with the BUFFER's refusal block inserted inside tryLatch (the spin/flip margins ride at ~7.0k now — the laws they pin never moved)
     ok('#3941 slice 26 the law is written where the grind begins and reuses land()\u2019s completion margins (spin |rot| \u2265 |spin|\u221235\u2212pad, flip |flipRot| \u2265 300\u2212pad — slice 43 re-ground: the margin now rides the turns, FLIP_DEG×turns\u2212SLACK, the single still 300\u2212pad)',
         /at\.spin\)\s*-\s*35/.test(tl26) && /at\.flipRot\)\s*>=\s*FLIP_DEG \* \(at\.flipTurns \|\| 1\) - FLIP_SLACK/.test(tl26))
 }
@@ -10938,29 +11685,28 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // byte-exact by construction — the sim already spoke these words.
     const cabRaw123 = MUT === 'railquiet'
         ? readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-            .replace('/^(?:50-50|Boardslide|Tailslide|Noseslide|Bluntslide|Feeble|Crooked|Stall)$/.test(fname)', 'false')
+            .replace('/^(?:50-50|Boardslide|Tailslide|Noseslide|Bluntslide|Feeble|Crooked|Stall|Smith)$/.test(fname)', 'false')
         : readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
 
     // The vocabulary law, EXTRACTED on BOTH sides: pull the shout's rail
-    // pattern out of the cabinet, pull the eight names out of the sim's own
-    // rail sites (the latch ternary — #8801 grew it with the slide family —
-    // the travel-signed grab ternary, the stall literal), and pin the sets
-    // equal.
-    const railShoutSrc = cabRaw123.match(/(\/\^\(\?:50-50\|Boardslide\|Tailslide\|Noseslide\|Bluntslide\|Feeble\|Crooked\|Stall\)\$\/)\.test\(fname\)/)
+    // pattern out of the cabinet, pull the nine names out of the sim's own
+    // rail sites (the latch ternary — #8801 grew it with the slide family,
+    // #8901 with the lip's verbs — the travel-signed grab ternary, the stall
+    // literal), and pin the sets equal.
+    const railShoutSrc = cabRaw123.match(/(\/\^\(\?:50-50\|Boardslide\|Tailslide\|Noseslide\|Bluntslide\|Feeble\|Crooked\|Stall\|Smith\)\$\/)\.test\(fname\)/)
     const railShoutRe = railShoutSrc ? new RegExp(railShoutSrc[1].slice(1, -1)) : null
     const simRaw123 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-    const latch123 = simRaw123.match(/name: ang < 18 \? \(r\.kind === 'coping' \? '([^']+)' : '([^']+)'\) : \(input\.up \? '([^']+)' : input\.left \? '([^']+)' : input\.right \? '([^']+)' : '([^']+)'\)/)
+    const latch123 = simRaw123.match(/name: ang < 18 \? '([^']+)' : r\.kind === 'coping' \? \(input\.up \? '([^']+)' : input\.left \|\| input\.right \? '([^']+)' : '([^']+)'\) : \(input\.up \? '([^']+)' : input\.left \? '([^']+)' : input\.right \? '([^']+)' : '([^']+)'\)/)
     const grab123 = simRaw123.match(/s\.grind\.grab = s\.grind\.travel > 0 \? '([^']+)' : '([^']+)'/)
     const stall123 = simRaw123.match(/addTrick\(s, '([^']+)', TRICK_PTS\.Stall/)
     const railWords = [...new Set([
-        latch123 && latch123[1], latch123 && latch123[2],
-        latch123 && latch123[3], latch123 && latch123[4], latch123 && latch123[5], latch123 && latch123[6],
+        ...(latch123 ? latch123.slice(1) : []),
         grab123 && grab123[1], grab123 && grab123[2], stall123 && stall123[1],
     ])]
 
-    ok('#3941 slice 123 the shout speaks the whole rail family and nothing else — the cabinet pattern (extracted from source) accepts every word the sim\'s own rail sites compose (the latch ternary — #8801\'s slide family grew it to eight names, the travel-signed grab ternary, the stall literal — eight names, no ninth), and rejects every other paid word on the board: every other TRICK_PTS name, every GRAB_PTS name, the spin ladder, the flip/halfcab/nollie stack, the manual family, and adversarial shapes (trailing-space, caps, s-plural, dash games)',
+    ok('#3941 slice 123 the shout speaks the whole rail family and nothing else — the cabinet pattern (extracted from source) accepts every word the sim\'s own rail sites compose (the latch ternary — #8801\'s slide family grew it, #8901 grew the lip\'s verbs into it, the travel-signed grab ternary, the stall literal — nine names, no tenth), and rejects every other paid word on the board: every other TRICK_PTS name, every GRAB_PTS name, the spin ladder, the flip/halfcab/nollie stack, the manual family, and adversarial shapes (trailing-space, caps, s-plural, dash games)',
         !!railShoutRe && !!latch123 && !!grab123 && !!stall123
-        && railWords.length === 8
+        && railWords.length === 9
         && railWords.every((w) => railShoutRe.test(w))
         && Object.keys(TRICK_PTS).filter((k) => !railWords.includes(k))
             .every((k) => !railShoutRe.test(k))
@@ -10976,8 +11722,8 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && !railShoutRe.test('Stalls') && !railShoutRe.test('STALL')
         && !railShoutRe.test('Crooked!') && !railShoutRe.test('50-50Boardslide'))
 
-    ok('#3941 slice 123 the cabinet keeps its discipline — the rail rule rides the SAME whitelist tail (right after the spin pattern, inside the paid `trick:` gate, live play + bot-led attract only), the roof guard wraps the single fire site (a word paid while riding the roof rail stays quiet — #3233 keeps its voice), the shout still says the wire name verbatim uppercase, and the fire-site count is still exactly ONE (a second site would be the press speaking). Slice-127 amendment per the 120→121 / 122→123 precedent: the tail grew again (the landing family) — the rail rule\'s position right after the spin pattern is unchanged, and slice 127\'s own laws pin the new tail. Slice-130 amendment, same precedent: the manual family joined between the rails and the landing words; the rail rule\'s own position still unchanged. #8801 amendment, same precedent: the slide family joined the rails\' OWN alternation (Tailslide/Noseslide/Bluntslide beside 50-50/Boardslide); the rail rule\'s position still unchanged',
-        /\/\/ #3941 slice 123[\s\S]*?\|\| \/\^\(\?:50-50\|Boardslide\|Tailslide\|Noseslide\|Bluntslide\|Feeble\|Crooked\|Stall\)\$\/\.test\(fname\)(?:\s*(?:\/\/[^\n]*|\|\| fname === '(?:Revert|Big Air|Mega Air)'|\|\| fname === 'Manual'|\|\| \/\^Manual\\d\{3\}\$\/\.test\(fname\)))*\) \{/.test(cabRaw123)
+    ok('#3941 slice 123 the cabinet keeps its discipline — the rail rule rides the SAME whitelist tail (right after the spin pattern, inside the paid `trick:` gate, live play + bot-led attract only), the roof guard wraps the single fire site (a word paid while riding the roof rail stays quiet — #3233 keeps its voice), the shout still says the wire name verbatim uppercase, and the fire-site count is still exactly ONE (a second site would be the press speaking). Slice-127 amendment per the 120→121 / 122→123 precedent: the tail grew again (the landing family) — the rail rule\'s position right after the spin pattern is unchanged, and slice 127\'s own laws pin the new tail. Slice-130 amendment, same precedent: the manual family joined between the rails and the landing words; the rail rule\'s own position still unchanged. #8801 amendment, same precedent: the slide family joined the rails\' OWN alternation (Tailslide/Noseslide/Bluntslide beside 50-50/Boardslide); the rail rule\'s position still unchanged. #8901 amendment, same precedent: the lip\'s verbs joined the rails\' OWN alternation (Smith beside the family — Crooked\'s word already rode the travel-signed grab); the rail rule\'s position still unchanged',
+        /\/\/ #3941 slice 123[\s\S]*?\|\| \/\^\(\?:50-50\|Boardslide\|Tailslide\|Noseslide\|Bluntslide\|Feeble\|Crooked\|Stall\|Smith\)\$\/\.test\(fname\)(?:\s*(?:\/\/[^\n]*|\|\| fname === '(?:Revert|Big Air|Mega Air)'|\|\| fname === 'Manual'|\|\| \/\^Manual\\d\{3\}\$\/\.test\(fname\)))*\) \{/.test(cabRaw123)
         && /const onRoof = !!\(actor\.grind && RAILS\[actor\.grind\.ri\][\s\S]*?id === 'roof'\)\s*const landWord =[\s\S]*?if \(!onRoof && !\(landWord && flickCalloutT > 0\)\) \{/.test(cabRaw123)
         && (cabRaw123.match(/flickCalloutT = 1\.1/g) || []).length === 1
         && cabRaw123.includes('flickCalloutName = `${fname.toUpperCase()}!`')
@@ -11117,7 +11863,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // word still closes and nobody bails. If the origin ever moves again, this
     // law moves with it — the demo cannot claim a rail the first loop doesn\'t ride.
     const railRe124 = (() => {
-        const m = cabRaw124.match(/(\/\^\(\?:50-50\|Boardslide\|Tailslide\|Noseslide\|Bluntslide\|Feeble\|Crooked\|Stall\)\$\/)\.test\(fname\)/)
+        const m = cabRaw124.match(/(\/\^\(\?:50-50\|Boardslide\|Tailslide\|Noseslide\|Bluntslide\|Feeble\|Crooked\|Stall\|Smith\)\$\/)\.test\(fname\)/)
         return m ? new RegExp(m[1].slice(1, -1)) : null
     })()
     // #8801 — the latch family: the direction at the bite authors the slide
@@ -11271,10 +12017,12 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     ok('#3941 slice 127 FIRST-PAID SPEAKS is the sim\'s own payment order — land() cashes grab → spin → flip → Gap → tier → plant → Revert, so the earlier word is the bigger trick and the priority needs no new arithmetic (tier outranks the glue, and the whole landing sits behind the tricks it rode)',
         (() => {
             const at = (re) => simRaw127.search(re)
+            // #9000: the flip site is a BLOCK now (compose once, pay, speak the
+            // banner) — the order anchor rides the composition line inside it.
             const o = [
                 at(/if \(at\.grab\) \{ const paid = addTrick\(s, at\.grab, grabPts/),
                 at(/if \(Math\.abs\(at\.spin\) > 0\) addTrick\(s, landSpinName/),
-                at(/if \(at\.flip !== 0\) addTrick\(s, flipName/),
+                at(/const fname = flipName\(at\.flipTurns \|\| 1, at\.flipDir, at\.nollie, cab\)/),
                 at(/addTrick\(s, 'Gap', TRICK_PTS\.Gap\)/),
                 at(/addTrick\(s, amp\.tier, amp\.pts\)/),
                 at(/addTrick\(s, 'WallPlant', at\.plantPts\)/),
@@ -11405,7 +12153,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 'Nollie Kickflip', 'Nollie Heelflip', 'Nollie Double Kickflip', 'Nollie Double Heelflip',
                 'Halfcab', 'Halfcab Kickflip', 'Halfcab Heelflip', 'Halfcab Double Kickflip', 'Halfcab Double Heelflip',
                 'Halfcab Nollie Kickflip', 'Halfcab Nollie Heelflip', 'Halfcab Nollie Double Kickflip', 'Halfcab Nollie Double Heelflip']
-            return (f) => flip.includes(f) || /^Spin( \d+)?$/.test(f) || /^(?:50-50|Boardslide|Tailslide|Noseslide|Bluntslide|Feeble|Crooked|Stall)$/.test(f)
+            return (f) => flip.includes(f) || /^Spin( \d+)?$/.test(f) || /^(?:50-50|Boardslide|Tailslide|Noseslide|Bluntslide|Feeble|Crooked|Stall|Smith)$/.test(f)
                 || f === 'Revert' || f === 'Big Air' || f === 'Mega Air'
                 || f === 'Manual' || /^Manual\d{3}$/.test(f)   // slice 130 grew the family
         })()
@@ -11529,7 +12277,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
                 'Nollie Kickflip', 'Nollie Heelflip', 'Nollie Double Kickflip', 'Nollie Double Heelflip',
                 'Halfcab', 'Halfcab Kickflip', 'Halfcab Heelflip', 'Halfcab Double Kickflip', 'Halfcab Double Heelflip',
                 'Halfcab Nollie Kickflip', 'Halfcab Nollie Heelflip', 'Halfcab Nollie Double Kickflip', 'Halfcab Nollie Double Heelflip']
-            return (f) => flip.includes(f) || /^Spin( \d+)?$/.test(f) || /^(?:50-50|Boardslide|Tailslide|Noseslide|Bluntslide|Feeble|Crooked|Stall)$/.test(f)
+            return (f) => flip.includes(f) || /^Spin( \d+)?$/.test(f) || /^(?:50-50|Boardslide|Tailslide|Noseslide|Bluntslide|Feeble|Crooked|Stall|Smith)$/.test(f)
                 || f === 'Revert' || f === 'Big Air' || f === 'Mega Air'
                 || f === 'Manual' || /^Manual\d{3}$/.test(f)   // slice 130 grew the family
         })()
@@ -11742,6 +12490,87 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && /hud\.callout\.current\.style\.opacity = 0\s*\n\s*flickCalloutT = 0\s*\n\s*roofCalloutT = 0/.test(cabF)
         // the bank line rides the sim's msg channel, untouched by the callout
         && simRawF.includes('say(s, `+${pts}  x${mult(s)}'))
+}
+
+// ── NAME THE TRICKS (#9000 squad slice — lane c) — the msg channel joins the callout; the float carries the chain ──
+{
+    // #5007 item 1 gave the paid flick its NAME on the callout band, but the
+    // msg channel stayed silent — the last paid family without a commit voice
+    // (grabs say theirs at the press AND the landing, grinds at the latch,
+    // gaps/reverts/plants/airs at the landing; the rails, revert and air
+    // families wear BOTH voices). This slice completes the pattern: the
+    // banner says the composed name + the paid value at the commit it pays
+    // (read = commit — the banner wears exactly what addTrick returned), and
+    // the bank float carries the chain's own names (the wire's order, the
+    // sheet's ◆ shape) beside the count and the multiplier. The names were
+    // always on the wire (addTrick pushes them; the trick: events spoke
+    // them) — the float only kept the length. Zero sim change: the callout's
+    // one-fire-site discipline is untouched (#5007's prefix pin rides the
+    // float's unchanged head), hashState hashes stateOf and a say() is
+    // presentation, and RUN_V / the replay wire stay frozen. fliquiet mutes
+    // the banner voice, floatquiet restores the bare count — the laws below
+    // go red on each.
+    const simRaw9000 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const SAY9000 = 'say(s, `${fname.toUpperCase()} +${paid}`)'
+    const FLOAT9000 = "say(s, `+${pts}  x${mult(s)}  ${s.chain.map((n) => n.toUpperCase()).join(' ◆ ')} ${s.chain.length}-TRICK LINE`)"
+    const simMut9000 = MUT === 'fliquiet'
+        ? simRaw9000.replace(SAY9000, ';')
+        : MUT === 'floatquiet'
+            ? simRaw9000.replace(FLOAT9000, 'say(s, `+${pts}  x${mult(s)} ${s.chain.length}-TRICK LINE`)')
+            : simRaw9000
+    const S9000 = simMut9000 === simRaw9000
+        ? { makeGame, step }
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(simMut9000)).toString('base64'))
+
+    // A settled air with the flip already caught, ridden to touchdown on the
+    // flat lane (slice 37/121/122's own shape): speed under the Revert floor
+    // and rise under BIG_RISE, so the landing tick's banner voice is the
+    // flick's own — nothing else in land() speaks over it (the switch branch
+    // needs a 180, the amp needs the rise, the revert needs the speed).
+    const flipDrop = (dir = 1) => {
+        const s = S9000.makeGame(7, 'run'); s.phase = 'play'
+        const gx = 0, gz = -10
+        s.air = true
+        s.x = gx; s.z = gz; s.y = parkHeight(gx, gz) + 2; s.vy = 3
+        s.heading = 0; s.speed = 3
+        s.launchY = s.y; s.airTop = s.y
+        s.airTrick = { t: 0.1, grab: null, flip: 1, flipDir: dir, flipTurns: 1, flipRot: FLIP_DEG * dir, rot: 0, spin: 0 }
+        const tk = () => { S9000.step(s, {}); return s.events.splice(0) }
+        let landMsg = null, landEv = ''
+        for (let t = 0; t < 240 && s.air; t++) { const ev = tk(); landEv += ' ' + ev.join(' '); if (!s.air) landMsg = s.msg }
+        return { s, landMsg, landEv }
+    }
+    // The ground clock then banks the line (CHAIN_BANK_T of clean riding —
+    // the default rig is barefoot, so no PADS say overnames the float):
+    // step to the bank event and read it.
+    const bankOf = (s) => {
+        for (let t = 0; t < 240; t++) {
+            const n0 = s.events.length
+            S9000.step(s, {})
+            if (s.events.slice(n0).some((e) => e.startsWith('bank:'))) return s.msg
+        }
+        return null
+    }
+
+    ok('#9000 the flick says its own name at the commit it pays — the banner voice is the composed name + the paid value (read = commit), kick side and heel side each in their own word, and the wire is untouched (the trick: events byte-exact beside them)',
+        (() => {
+            const k = flipDrop(1), h = flipDrop(-1)
+            return k.landMsg === 'KICKFLIP +80' && /trick:Kickflip:80\b/.test(k.landEv)
+                && h.landMsg === 'HEELFLIP +80' && /trick:Heelflip:80\b/.test(h.landEv)
+        })())
+
+    ok('#9000 the bank float names the chain — one name stands for itself beside the count and the multiplier, and two flicks join in the sheet ◆ shape in wire order, at the price the mult actually pays',
+        (() => {
+            const one = flipDrop(1)
+            const f1 = bankOf(one.s)
+            const two = flipDrop(1)
+            if (two.s.air) return false
+            two.s.air = true; two.s.vy = 3; two.s.launchY = two.s.y; two.s.airTop = two.s.y
+            two.s.airTrick = { t: 0.1, grab: null, flip: 1, flipDir: -1, flipTurns: 1, flipRot: -FLIP_DEG, rot: 0, spin: 0 }
+            const f2 = bankOf(two.s)
+            return f1 === '+160  x2  KICKFLIP 1-TRICK LINE'
+                && f2 === '+480  x3  KICKFLIP ◆ HEELFLIP 2-TRICK LINE'
+        })())
 }
 
 // ── TEACH THE PLANT (#3941 slice 46) — the attract plants for real ────────
@@ -14302,7 +15131,7 @@ const WORDS62 = {
         && /airT = st\.air \? airT \+ worldDt84 : 0/.test(cabRaw84)
         && /coachT \+= worldDt84/.test(cabRaw84)
         && /stepParticles\(fx\.sparks, worldDt84\)/.test(cabRaw84)
-        && /camRig\.place\(camPos, skTmp, worldDt84\)/.test(cabRaw84)
+        && /camRig\.place\(camPos, skTmp, worldDt84[,)]/.test(cabRaw84)
         && /demoAirT = sim\.air \? demoAirT \+ DT : 0/.test(cabRaw84) && /demoT \+= DT/.test(cabRaw84)
         && /clock \+= DT/.test(cabRaw84))
     const simRaw84 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
@@ -18383,7 +19212,7 @@ const WORDS62 = {
     const g131a = /\/\/ #3941 slice 130[\s\S]*\|\| fname === 'Manual' \|\| \/\^Manual\\d\{3\}\$\/\.test\(fname\)/.test(cabRaw131)
     const g131b = /fname === 'Revert' \|\| fname === 'Big Air' \|\| fname === 'Mega Air'/.test(cabRaw131)
     const g131c = /fname === 'Kickflip' \|\| fname === 'Heelflip' \|\| fname === 'Flip'/.test(cabRaw131)
-    const g131d = /\/\^\(\?:50-50\|Boardslide\|Tailslide\|Noseslide\|Bluntslide\|Feeble\|Crooked\|Stall\)\$\/\.test\(fname\)/.test(cabRaw131)
+    const g131d = /\/\^\(\?:50-50\|Boardslide\|Tailslide\|Noseslide\|Bluntslide\|Feeble\|Crooked\|Stall\|Smith\)\$\/\.test\(fname\)/.test(cabRaw131)
     const g131e = /\/\^Spin\( \\d\+\)\?\$\/\.test\(fname\)/.test(cabRaw131)
     const shoutRe131 = g131a && g131b && g131c && g131d && g131e
         ? (() => {
@@ -18391,7 +19220,7 @@ const WORDS62 = {
                 'Nollie Kickflip', 'Nollie Heelflip', 'Nollie Double Kickflip', 'Nollie Double Heelflip',
                 'Halfcab', 'Halfcab Kickflip', 'Halfcab Heelflip', 'Halfcab Double Kickflip', 'Halfcab Double Heelflip',
                 'Halfcab Nollie Kickflip', 'Halfcab Nollie Heelflip', 'Halfcab Double Kickflip', 'Halfcab Double Heelflip']
-            return (f) => flip.includes(f) || /^Spin( \d+)?$/.test(f) || /^(?:50-50|Boardslide|Tailslide|Noseslide|Bluntslide|Feeble|Crooked|Stall)$/.test(f)
+            return (f) => flip.includes(f) || /^Spin( \d+)?$/.test(f) || /^(?:50-50|Boardslide|Tailslide|Noseslide|Bluntslide|Feeble|Crooked|Stall|Smith)$/.test(f)
                 || f === 'Revert' || f === 'Big Air' || f === 'Mega Air'
                 || f === 'Manual' || /^Manual\d{3}$/.test(f)   // slice-130's family, still the only tail
         })()
@@ -19501,6 +20330,12 @@ const WORDS62 = {
     // never fires). The rail half stands either way: slice 4's economy is the
     // floor, the bite's EXTRA is the amendment.
     if (MUT === 'bardrop') simSrc142 = simSrc142.replace("        if (r.kind === 'bar' && s.charge < SPECIAL_MAX) {\n            s.charge = Math.min(SPECIAL_MAX, s.charge + 1)\n            if (s.charge >= SPECIAL_MAX) ev(s, 'special:ready')\n        }\n", '')
+    // #8901 prove-red: walk the coping band back to the rail vocabulary — the
+    // lip's verbs die by name (a 50° crossing onto deckedge with UP held names
+    // Bluntslide, not Smith; LEFT/RIGHT name Tailslide/Noseslide, not Crooked).
+    // The rail branch and the 50-50 band never move here — the mutant only
+    // denies the lip its own fork.
+    if (MUT === 'copingverbs') simSrc142 = simSrc142.replace("name: ang < 18 ? '50-50' : r.kind === 'coping' ? (input.up ? 'Smith' : input.left || input.right ? 'Crooked' : 'Boardslide') : (input.up ? 'Bluntslide' : input.left ? 'Tailslide' : input.right ? 'Noseslide' : 'Boardslide'),", "name: ang < 18 ? '50-50' : (input.up ? 'Bluntslide' : input.left ? 'Tailslide' : input.right ? 'Noseslide' : 'Boardslide'),")
     // The driven rigs below run the MUTATED module when a plant fired (the
     // slice-29 data-URL pattern — HARNESS.md's survivor law: economics and the
     // wire need the child to drive, text pins alone prove nothing about the sim).
@@ -19526,10 +20361,10 @@ const WORDS62 = {
         && RUN_V === 12)
 
     // L2 — the census: the city the sim prices is the city park builds.
-    ok('#3941 slice 142 the census (#8793 re-anchor — the city grows, the plaza stands) — the latch world now rides FOUR districts\' steel (the East composes: its camera bill is paid — the landing resolves the rail ring, grindcamcheck ALL GREEN) and the terminal joins as the fifth source (#8820), the lot as the sixth (#8871), and the plaza\'s subset is byte-identical to the slice-142 census: the four polished lips (deckedge, pipe-far, pipe-near, roof — kind coping) charge STEEL_COPING, the spot\'s `ledge` charges STEEL_DECK, the six standard steels (dropin, plaza, stair, link, rim, bar) charge RAIL_TOLL. The other districts ride the same three steels: the East\'s three copings (roof2, bowl-rim, deck-edge) join the lips and its three standard steels (bank-spur, deck-lip, deck-bar — kind bar rides RAIL_TOLL, the plaza bar\'s own precedent) join the standard steel; the quarry\'s pit-rim and the commons\' garden-rim join the lips; the quarry\'s two shelf lines join the standard steel; the commons\' esplanade is the second `deck: true` line (granite, the plaza ledge\'s own precedent), and the terminal\'s mezzanine run and gate line join the standard steel (#8820); the lot\'s deck-edge line, ramp handrail and foundation beam join the standard steel (#8871 — construction steel, kind rail, no lip or deck flags); the yards\' gantry beam and worn yard-track join the standard steel (#8858 — freight steel, kind rail, no lip or deck flags). Every rail is priced inside (0.85, 1) — no rail is free and none takes the whole board — and the census reads the SAME steelOf the latch spends',
+    ok('#3941 slice 142 the census (#8793 re-anchor — the city grows, the plaza stands) — the latch world now rides FOUR districts\' steel (the East composes: its camera bill is paid — the landing resolves the rail ring, grindcamcheck ALL GREEN) and the terminal joins as the fifth source (#8820), the lot as the sixth (#8871), and the plaza\'s subset is byte-identical to the slice-142 census: the four polished lips (deckedge, pipe-far, pipe-near, roof — kind coping) charge STEEL_COPING, the spot\'s `ledge` charges STEEL_DECK, the six standard steels (dropin, plaza, stair, link, rim, bar) charge RAIL_TOLL. The other districts ride the same three steels: the East\'s three copings (roof2, bowl-rim, deck-edge) join the lips and its three standard steels (bank-spur, deck-lip, deck-bar — kind bar rides RAIL_TOLL, the plaza bar\'s own precedent) join the standard steel; the quarry\'s pit-rim and the commons\' garden-rim join the lips; the quarry\'s two shelf lines, #8974\'s link rail and #8989\'s south sentence join the standard steel; the commons\' esplanade is the second `deck: true` line (granite, the plaza ledge\'s own precedent), #8999\'s commons link joins the standard steel, and the terminal\'s mezzanine run, gate line and #9052\'s link rail join the standard steel (#8820, #9052); the lot\'s deck-edge line, ramp handrail, foundation beam and link rail join the standard steel (#8871, #8890 — construction steel, kind rail, no lip or deck flags); the yards\' gantry beam and worn yard-track join the standard steel (#8858 — freight steel, kind rail, no lip or deck flags). Every rail is priced inside (0.85, 1) — no rail is free and none takes the whole board — and the census reads the SAME steelOf the latch spends',
         RAILS.filter((r) => r.deck === true).map((r) => r.id).join(',') === 'ledge,esplanade'
         && RAILS.filter((r) => r.kind === 'coping').map((r) => r.id).sort().join(',') === 'bowl-rim,deck-edge,deckedge,garden-rim,pipe-far,pipe-near,pit-rim,roof,roof2'
-        && RAILS.filter((r) => steelOf(r) === 'rail').map((r) => r.id).sort().join(',') === 'bank-spur,bar,deck-bar,deck-line,deck-lip,dropin,foundation-beam,gantry-beam,gate-line,link,mezz-rail,plaza,ramp-handrail,rim,shelf-north,shelf-south,stair,yard-track'
+        && RAILS.filter((r) => steelOf(r) === 'rail').map((r) => r.id).sort().join(',') === 'bank-spur,bar,commons-link,deck-bar,deck-line,deck-lip,dropin,foundation-beam,gantry-beam,gate-line,link,lot-link,mezz-rail,plaza,quarry-link,quarry-link-south,ramp-handrail,rim,shelf-north,shelf-south,stair,terminal-link,yard-track'
         && RAILS.every((r) => steelToll(r) > 0.85 && steelToll(r) < 1)
         && RAILS.filter((r) => steelOf(r) === 'rail').every((r) => steelToll(r) === RAIL_TOLL)
         && steelToll({ kind: 'coping' }) === STEEL_COPING && steelToll({ kind: 'rail', deck: true }) === STEEL_DECK
@@ -19544,7 +20379,7 @@ const WORDS62 = {
     // their ground), and every new rail catches a rider dropped onto it — the
     // sim's OWN tryLatch, per rail.
     {
-        const CITY = ['shelf-north', 'shelf-south', 'pit-rim', 'esplanade', 'garden-rim', 'mezz-rail', 'gate-line', 'deck-line', 'ramp-handrail', 'foundation-beam', 'gantry-beam', 'yard-track']
+        const CITY = ['shelf-north', 'shelf-south', 'pit-rim', 'quarry-link', 'quarry-link-south', 'esplanade', 'garden-rim', 'commons-link', 'mezz-rail', 'gate-line', 'terminal-link', 'deck-line', 'ramp-handrail', 'foundation-beam', 'lot-link', 'gantry-beam', 'yard-track']
         const EAST = ['roof2', 'bank-spur', 'bowl-rim', 'deck-lip', 'deck-edge', 'deck-bar']
         const latch8761 = (r, stage) => {
             const s = makeGame(7, 'run', stage); s.phase = 'play'
@@ -19557,15 +20392,15 @@ const WORDS62 = {
             while (!s.grind && s.air && t++ < 240) step(s, {}, dt)
             return s.grind ? RAILS[s.grind.ri].id : null
         }
-        ok('#8761 the city census — 29 rails across seven districts (#8793 + #8820 + #8871 + #8858 re-anchor): the plaza\'s 11 keep indices 0..10 byte-identical (deckedge, dropin, plaza, pipe-near, pipe-far, roof, stair, ledge, link, rim, bar — #7816\'s append law), the East\'s six ride at 11..16 (roof2, bank-spur, bowl-rim, deck-lip, deck-edge, deck-bar — the wiring composes PARK2_RAILS between the plaza and the districts, so the quarry\'s three shift to 17..19 and the commons\' two to 20..21; every stored PLAZA grind.ri index stands), the quarry\'s three at 17..19, the commons\' two at 20..21, the terminal\'s two at 22..23 (mezz-rail, gate-line — #8820), the lot\'s three at 24..26 (deck-line, ramp-handrail, foundation-beam — #8871) and the yards\' two at 27..28 (gantry-beam, yard-track — #8858, appended LAST so every stored grind.ri index rides untouched); the East composes the moment the cam keeps off (#8793 — the landing resolves the rail ring, grindcamcheck ALL GREEN), pinned here so the census reddens if any district composes unpriced; every district rail sits inside its own park bounds (x and z), so the city earns its grind spots district by district',
-            RAILS.length === 29
+        ok('#8761 the city census — 34 rails across seven districts (#8793 + #8820 + #8871 + #8858 + #8890 + #8974 + #8989 + #8999 + #9052 re-anchor): the plaza\'s 11 keep indices 0..10 byte-identical (deckedge, dropin, plaza, pipe-near, pipe-far, roof, stair, ledge, link, rim, bar — #7816\'s append law), the East\'s six ride at 11..16 (roof2, bank-spur, bowl-rim, deck-lip, deck-edge, deck-bar — the wiring composes PARK2_RAILS between the plaza and the districts; every stored PLAZA grind.ri index stands), the quarry\'s five at 17..21 (#8974\'s link rail and #8989\'s south sentence appended LAST inside PARK3_RAILS — the #8761 three keep 17..19 byte-identical, and the seam re-pins the districts below it, #8793\'s own precedent), the commons\' three at 22..24 (#8999\'s commons link appended LAST inside PARK4_RAILS — the #8761 two keep 22..23 byte-identical), the terminal\'s three at 25..27 (mezz-rail, gate-line — #8820, and terminal-link (#9052 — the terminal\'s first RAIL LINE link) appended LAST inside TERMINAL_RAILS — the #8820 two keep 25..26 byte-identical, and the seam re-pins the lot below it, #8793\'s own precedent) and the lot\'s four at 28..31 (deck-line, ramp-handrail, foundation-beam — #8871, and the lot-link (#8890 — the first RAIL LINE link) appended LAST inside PARK5_RAILS) and the yards\' two at 32..33 (gantry-beam, yard-track — #8858, appended LAST after the lot so every stored grind.ri index in the six districts rides untouched); the East composes the moment the cam keeps off (#8793 — the landing resolves the rail ring, grindcamcheck ALL GREEN), pinned here so the census reddens if any district composes unpriced; every district rail sits inside its own park bounds (x and z), so the city earns its grind spots district by district',
+            RAILS.length === 34
             && RAILS.slice(0, 11).map((r) => r.id).join(',') === 'deckedge,dropin,plaza,pipe-near,pipe-far,roof,stair,ledge,link,rim,bar'
             && RAILS.slice(11, 17).map((r) => r.id).join(',') === 'roof2,bank-spur,bowl-rim,deck-lip,deck-edge,deck-bar'
-            && RAILS.slice(17, 20).map((r) => r.id).join(',') === 'shelf-north,shelf-south,pit-rim'
-            && RAILS.slice(20, 22).map((r) => r.id).join(',') === 'esplanade,garden-rim'
-            && RAILS.slice(22, 24).map((r) => r.id).join(',') === 'mezz-rail,gate-line'
-            && RAILS.slice(24, 27).map((r) => r.id).join(',') === 'deck-line,ramp-handrail,foundation-beam'
-            && RAILS.slice(27).map((r) => r.id).join(',') === 'gantry-beam,yard-track'
+            && RAILS.slice(17, 22).map((r) => r.id).join(',') === 'shelf-north,shelf-south,pit-rim,quarry-link,quarry-link-south'
+            && RAILS.slice(22, 25).map((r) => r.id).join(',') === 'esplanade,garden-rim,commons-link'
+            && RAILS.slice(25, 28).map((r) => r.id).join(',') === 'mezz-rail,gate-line,terminal-link'
+            && RAILS.slice(28, 32).map((r) => r.id).join(',') === 'deck-line,ramp-handrail,foundation-beam,lot-link'
+            && RAILS.slice(32).map((r) => r.id).join(',') === 'gantry-beam,yard-track'
             && [...PARK3_RAILS].every((r) => Math.min(r.ax, r.bx) >= PARK3.x0 && Math.max(r.ax, r.bx) <= PARK3.x1
                 && Math.min(r.az, r.bz) >= PARK3.z0 && Math.max(r.az, r.bz) <= PARK3.z1)
             && [...PARK4_RAILS].every((r) => Math.min(r.ax, r.bx) >= PARK4.x0 && Math.max(r.ax, r.bx) <= PARK4.x1
@@ -19580,7 +20415,7 @@ const WORDS62 = {
                 && Math.min(r.az, r.bz) >= PARK7.z0 && Math.max(r.az, r.bz) <= PARK7.z1)
             && CITY.every((id) => RAILS.some((r) => r.id === id))
             && PARK2_RAILS.every((r) => RAILS.some((p) => p.id === r.id)))
-        ok('#8761 the mount law — the house law, exact: every NEW district rail (the quarry\'s shelves and pit rim, the commons\' esplanade and garden rim, the terminal\'s mezzanine run and gate line, and #8871 the lot\'s deck-edge line and foundation beam) sits 0.7 m ±0.02 over the ground it caps at every sample of its span (groundHeightAt dispatches per district, so the probe reads the quarry\'s benches, the commons\' granite and the lot\'s drained pad floor, not the plaza\'s field); the lot\'s ramp handrail stands its own honest law — a straight chord over the ramp\'s faded west flank cannot hold 0.7 mid-span, so it must stand AT LEAST house height everywhere (measured 0.79 min over the samples, the chord opening over the smoothstep) and its foot end caps house 0.7 exactly; the East\'s steel stands above its ground everywhere too (the spur\'s 0.7 and the bar\'s probed 0.45..0.85 are #7816\'s own numbers, sanity-pinned here, never re-cut — #8793 composes it: the export rides the city)',
+        ok('#8761 the mount law — the house law, exact: every NEW district rail (the quarry\'s shelves, pit rim, #8974\'s link rail and #8989\'s south sentence, the commons\' esplanade, garden rim and #8999\'s link rail, the terminal\'s mezzanine run, gate line and #9052\'s link rail, and #8871/#8890 the lot\'s deck-edge line, foundation beam and link rail) sits 0.7 m ±0.02 over the ground it caps at every sample of its span (groundHeightAt dispatches per district, so the probe reads the quarry\'s benches, the commons\' granite and the lot\'s drained pad floor, not the plaza\'s field); the lot\'s ramp handrail stands its own honest law — a straight chord over the ramp\'s faded west flank cannot hold 0.7 mid-span, so it must stand AT LEAST house height everywhere (measured 0.79 min over the samples, the chord opening over the smoothstep) and its foot end caps house 0.7 exactly; the East\'s steel stands above its ground everywhere too (the spur\'s 0.7 and the bar\'s probed 0.45..0.85 are #7816\'s own numbers, sanity-pinned here, never re-cut — #8793 composes it: the export rides the city)',
             [...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS,
                 ...PARK5_RAILS.filter((r) => r.id !== 'ramp-handrail')].every((r) => {
                 for (let t = 0.05; t <= 0.951; t += 0.05) {
@@ -19606,9 +20441,15 @@ const WORDS62 = {
                 }
                 return true
             }))
-        ok('#8761 the latch proofs — every one of the 18 new city rails catches a rider dropped onto its midpoint at 8 m/s along its own axis (the sim\'s own tryLatch, per rail — the wire names the rail the latch actually took, so a district rail that latched a plaza neighbour would read wrong): the quarry\'s shelf ledge-lines and pit rim, the commons\' esplanade and garden rim, the terminal\'s mezzanine run and gate line (#8820), and #8871 the lot\'s deck-edge line, ramp handrail and foundation beam — the steel lives the moment the latch loops it — and #8793 the East\'s six (roof2, bank-spur, bowl-rim, deck-lip, deck-edge, deck-bar), measured 6/6 on the East\'s own card, and #8858 the yards\' gantry beam and worn yard-track on the yards\' own card (13 — the beam\'s midpoint drops from gantry height onto the crossbeam, the track\'s from 0.15 onto the ballast rail-head); each drop rides its own district\'s stage — the sim clamps x to the park bound, so the district\'s steel is only reachable on its own card',
+        ok('#8761 the latch proofs — every one of the 23 new city rails catches a rider dropped onto its midpoint at 8 m/s along its own axis (the sim\'s own tryLatch, per rail — the wire names the rail the latch actually took, so a district rail that latched a plaza neighbour would read wrong): the quarry\'s shelf ledge-lines, pit rim, #8974\'s link rail and #8989\'s south sentence, the commons\' esplanade, garden rim and #8999\'s link rail, the terminal\'s mezzanine run, gate line and #9052\'s link rail (#8820, #9052), and #8871/#8890 the lot\'s deck-edge line, ramp handrail, foundation beam and link rail — the steel lives the moment the latch loops it — and #8793 the East\'s six (roof2, bank-spur, bowl-rim, deck-lip, deck-edge, deck-bar), measured 6/6 on the East\'s own card, and #8858 the yards\' gantry beam and worn yard-track on the yards\' own card (13 — the beam\'s midpoint drops from gantry height onto the crossbeam, the track\'s from 0.15 onto the ballast rail-head); each drop rides its own district\'s stage — the sim clamps x to the park bound, so the district\'s steel is only reachable on its own card',
             [...CITY, ...EAST].every((id) => {
                 const r = RAILS.find((x) => x.id === id)
+                // #8890 — MUT safety: the prove-red splice takes lot-link out
+                // of the composed city, and this loop iterates the CITY list —
+                // without the guard the find's undefined would throw (a crash
+                // reads as harness fault, not a clean red row). The row goes
+                // red on the link's absence, which is the proof.
+                if (!r) return false
                 // the stage is the district's own: the sim clamps x to the
                 // stage's park bound (xHiOf), so a district rail is only
                 // reachable on its own card — 9 quarry, 10 commons, the
@@ -19763,6 +20604,152 @@ const WORDS62 = {
             along8801({}) === '50-50' && along8801({ left: true }) === '50-50')
     }
 
+    // ── #8901 (squad slice, lane d) — SMITH & CROOKED: the coping's
+    // directional grinds. The same fork #8801 grew on rails, read on the
+    // LIP: inside the ang >= 18 band on a coping rail, UP names Smith (the
+    // deck presented toward the quarter, trucks riding the lip) and
+    // LEFT/RIGHT name Crooked (one truck on the lip, the deck angled over
+    // the edge). The ang < 18 '50-50' band keeps precedence on every steel,
+    // and the RAIL branch of the fork is byte-identical to #8801's (the same
+    // pad, the same four names). Bare-at-angle stays Boardslide on both
+    // steels — the band default never moved. The verbs price on their own
+    // band: GRIND_VERB_PTS (Smith 135, Crooked 145) reads FIRST at the
+    // grind's pay site and falls through to TRICK_PTS for every other name —
+    // TRICK_PTS.Crooked's 70 stays the held-B grab's word (#3289's doctrine,
+    // untouched). Economy only, exactly like #8801: the drives below latch
+    // byte-identical (the name is authorship, not physics) and stateOf's wire
+    // stays name-blind (RUN_V 12 — zero new persistent state). The contact
+    // POSE law lives in the slice-10 pose block (MUT: slidepose); the verb
+    // law is the prove-red target of MUT copingverbs (the coping band walks
+    // back to the rail vocabulary and dies by name).
+    {
+        const RC8901 = RAILS.find((r) => r.id === 'deckedge')
+        const RP8901 = RAILS.find((r) => r.id === 'plaza')
+        // Teleport placement, slice-142's own: seat the skater ON the rail
+        // line at t=0.5, 0.519 above it (inside the 0.52 window), falling —
+        // the heading sets the crossing angle directly (ang = the offset from
+        // the rail's own axis). deckedge runs along +x; the plaza rail runs
+        // (10, 8) — the driver reads each rail's axis, so both seats share
+        // one body. |along| = 8·cos(crossDeg) stays ≥ 1.6 at 50° (≈5.14), so
+        // every crossing latches on its first tick inside the window. The
+        // bite's vt reads the crossing's ALONG component (measured: exactly
+        // 8·cos 50°·toll — the steel's toll rides on top of the projection,
+        // as a real cross-line bite would); the ride-out window is 300 ticks
+        // because the 28 m deckedge needs ~172 of them at the cross vt.
+        const COS50 = Math.cos(50 * Math.PI / 180)
+        const verbLatch = (R, crossDeg, pad) => {
+            const s = S142.makeGame(7, 'run'); s.phase = 'play'
+            const L = Math.hypot(R.bx - R.ax, R.bz - R.az)
+            const rx = (R.bx - R.ax) / L, rz = (R.bz - R.az) / L
+            const p = railAt(R, 0.5)
+            s.x = p.x; s.z = p.z; s.y = p.y + 0.519
+            s.heading = Math.atan2(rz, rx) + crossDeg * Math.PI / 180
+            s.speed = 8; s.vy = -0.5; s.air = true; s.grindCd = 0
+            let t = 0
+            while (!s.grind && s.air && t++ < 480) S142.step(s, pad, dt)
+            if (!s.grind) return null
+            const rec = { name: s.grind.name, latchAt: t, vt: s.grind.vt, travel: s.grind.travel, side: s.grind.side }
+            rec.wire = JSON.stringify(S142.stateOf(s))
+            for (let i = 0; i < 300; i++) S142.step(s, {}, dt)
+            rec.pays = s.events.filter((e) => e === `trick:${rec.name}:${grindVerbPts(rec.name)}`).length
+            rec.exited = !s.grind
+            return rec
+        }
+        const bareC8901 = verbLatch(RC8901, 50, {}), U8901 = verbLatch(RC8901, 50, { up: true })
+        const L8901 = verbLatch(RC8901, 50, { left: true }), R8901 = verbLatch(RC8901, 50, { right: true })
+        ok('#8901 the lip names its verbs — bare Boardslide, UP Smith, LEFT/RIGHT Crooked: one 50° crossing drop onto the deck-edge coping from the same seat, the names differ where the fork says and NOTHING else does — all four drives latch byte-identical (same tick, same vt = 8·cos 50°·STEEL_COPING ±0.01 — the bite reads the crossing\'s along component, the steel\'s toll rides on top, same travel +1 and side), the name is economy only and the physics never read it; bare-at-angle stays the band default Boardslide (the #8801 reading, byte-exact)',
+            !!bareC8901 && !!U8901 && !!L8901 && !!R8901
+            && bareC8901.name === 'Boardslide' && U8901.name === 'Smith' && L8901.name === 'Crooked' && R8901.name === 'Crooked'
+            && [bareC8901, U8901, L8901, R8901].every((r) => r.latchAt === bareC8901.latchAt && Math.abs(r.vt - 8 * COS50 * STEEL_COPING) < 0.01 && r.travel === 1 && r.side === bareC8901.side))
+        ok('#8901 the lip\'s verbs price on their own band — GRIND_VERB_PTS Smith 135, Crooked 145: above the slide family\'s ceiling (Bluntslide 130) and above 50-50\'s 90, Crooked below only Big Air (150) — the least stable contact the lip pays; the overlay reads FIRST at the grind\'s pay site and falls through to TRICK_PTS for every other name (TRICK_PTS.Crooked\'s 70 stays the held-B grab\'s word, #3289 untouched — the overlay touches exactly one TRICK_PTS name); each verb drive\'s trick event fires exactly its overlay value EXACTLY ONCE across latch + a 300-tick ride-out and clean exit — the bite is the pay, the exit never re-pays',
+            GRIND_VERB_PTS.Smith === 135 && GRIND_VERB_PTS.Crooked === 145
+            && GRIND_VERB_PTS.Smith > TRICK_PTS.Bluntslide && GRIND_VERB_PTS.Smith > TRICK_PTS['50-50']
+            && GRIND_VERB_PTS.Crooked < TRICK_PTS['Big Air'] && GRIND_VERB_PTS.Crooked > GRIND_VERB_PTS.Smith
+            && TRICK_PTS.Crooked === 70
+            && Object.keys(TRICK_PTS).every((n) => n === 'Crooked' || grindVerbPts(n) === TRICK_PTS[n])
+            && [U8901, L8901, R8901].every((r) => r && r.pays === 1 && r.exited))
+        // the parallel band keeps precedence on the LIP too: an along-axis
+        // drop is parallel by construction (ang ≈ 0 < 18), so even a held
+        // direction says 50-50 — the frozen word never moved on any steel.
+        const alongC8901 = (pad) => { const r = verbLatch(RC8901, 0, pad); return r && r.name }
+        ok('#8901 the parallel band keeps precedence on the lip — the ang < 18 \'50-50\' is not a direction fork: an along-axis drop onto the deck-edge coping with left OR up HELD still says 50-50 (the band is checked before the lip fork; the frozen word never moved on any steel)',
+            alongC8901({}) === '50-50' && alongC8901({ left: true }) === '50-50' && alongC8901({ up: true }) === '50-50')
+        // the rail branch never moved: #8801's slide vocabulary is
+        // byte-identical under the restructure — the same 50° crossing on the
+        // plaza rail (standard steel) still names the same four words.
+        const bareR8901 = verbLatch(RP8901, 50, {}), UR8901 = verbLatch(RP8901, 50, { up: true })
+        const LR8901 = verbLatch(RP8901, 50, { left: true }), RR8901 = verbLatch(RP8901, 50, { right: true })
+        ok('#8901 the rail branch never moved — #8801\'s slide vocabulary is byte-identical under the restructure: the same 50° crossing on the plaza rail (standard steel) still names bare Boardslide, UP Bluntslide, LEFT Tailslide, RIGHT Noseslide, and the four drives latch byte-identical at vt = 8·cos 50°·RAIL_TOLL ±0.01 — the coping fork grew ALONGSIDE the rail fork, not through it',
+            !!bareR8901 && !!UR8901 && !!LR8901 && !!RR8901
+            && bareR8901.name === 'Boardslide' && UR8901.name === 'Bluntslide' && LR8901.name === 'Tailslide' && RR8901.name === 'Noseslide'
+            && [bareR8901, UR8901, LR8901, RR8901].every((r) => r.latchAt === bareR8901.latchAt && Math.abs(r.vt - 8 * COS50 * RAIL_TOLL) < 0.01 && r.travel === 1 && r.side === bareR8901.side))
+        ok('#8901 the wire cannot hear the lip\'s verbs — stateOf\'s JSON during any Smith/Crooked grind carries NEITHER word (grinding stays a boolean; Crooked\'s only other wire path is the travel-signed grab, which none of these drives sets): the frozen streams\' sample hashes are name-blind, so the verbs move no mark — and RUN_V stays 12 (zero new persistent state: the grind object\'s shape is untouched, #8801\'s own precedent)',
+            [U8901, L8901, R8901].every((r) => r && !r.wire.includes('Smith') && !r.wire.includes('Crooked'))
+            && RUN_V === 12)
+    }
+
+    // ── #8921 (squad slice, lane d) — THE COPING STREAM: the frozen v13
+    // recording. The stream is the DARE hunt's own approach and press with UP
+    // injected through the mount air: the bite fork pays SMITH @34, the
+    // drift-steered washout @67 ends the ride on the flat crest, the 132-tick
+    // tumble and WP_DARE's plaza tour carry the tail. The laws drive the
+    // MUTABLE module (S142), so MUT copingverbs is this stream's prove-red
+    // target: walk the coping band back to the rail vocabulary and the same
+    // pads pay Bluntslide @34 — the law dies on the name alone (the geometry
+    // never moves; the fork is economy).
+    {
+        const driveC8921 = (stream, ticks) => {
+            const s = S142.makeGame(7, 'run'); s.phase = 'play'
+            const rec = { smithAt: -1, name: null, vt: null, travel: null, x: null, z: null, bailAt: -1, relatch: 0, scoreAt: -1, smithPays: 0 }
+            let grindNow = false
+            for (let i = 0; i < ticks; i++) {
+                const b = CHARS.indexOf(stream[i]); const m = b < 0 ? 0 : b
+                S142.step(s, { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }, dt)
+                for (const e of s.events) {
+                    if (e === 'trick:Smith:135') { rec.smithAt = i; rec.smithPays++ }
+                    if (e === 'bail' && rec.bailAt < 0) rec.bailAt = i
+                }
+                s.events.length = 0
+                if (s.grind && !grindNow) {
+                    grindNow = true
+                    if (rec.name === null) { rec.name = s.grind.name; rec.vt = s.grind.vt; rec.travel = s.grind.travel; rec.x = s.x; rec.z = s.z }
+                    else rec.relatch++
+                }
+                if (!s.grind) grindNow = false
+                if (i === 364) rec.scoreAt = s.score
+            }
+            return rec
+        }
+        const C8921 = driveC8921(STREAMS.coping, 420)
+        ok('#8921 THE COPING STREAM pays the lip verb on the wire — the frozen v13 recording (makeBot(13), seed 7, 420 ticks, headless against the shipped sim): the DARE hunt\'s own approach and deck-gate press @11 (a + right ONE tick — the sweep\'s arc carries the board back onto the coping\'s line), UP injected @13-34 through the mount air so the bite fork reads angle + UP, SMITH @34 (trick:Smith:135 exactly once — vt 5.251, travel -1, the latch geometry byte-identical to the bare sweep\'s), the drift-steered washout @67 (bail — the flat crest at x 1.64, not the plaza the DARE hold would tip into), the 132-tick tumble, the resume @199 and WP_DARE\'s plaza circuit out the tail — the tail NEVER re-latches (no second grind in the stream). The score stays under the goal at the mark window\'s last frame: the verb already paid, the washout forfeits the chain\'s sparks. Prove-red: MUT copingverbs walks the coping band back to the rail vocabulary — the same pads pay Bluntslide @34 and this law dies on the name (the fork is economy; the geometry never moves)',
+            C8921.smithAt === 34 && C8921.smithPays === 1 && C8921.name === 'Smith' && C8921.travel === -1
+            && Math.abs(C8921.vt - 5.251) < 0.001 && C8921.bailAt === 67 && C8921.relatch === 0
+            && C8921.scoreAt >= 0 && C8921.scoreAt < SCORE_GOAL)
+        // the control: the same hunt WITHOUT the wire pays the band default —
+        // the verb is the injection's doing, never the route's.
+        ok('#8921 the bare control — the v12 hunt driven live (the same approach, the same deck-gate press, NO injection) latches the SAME tick with the SAME geometry as a Boardslide: tick 34, vt 5.251, travel -1, the same x/z as the stream\'s latch — the wire is the only difference between the Boardslide and the Smith, exactly the #8901 fork\'s reading on a real driven route (the teleport law\'s seated crossing, now hunted)',
+            (() => {
+                const s = S142.makeGame(7, 'run'); s.phase = 'play'
+                const b = makeBot(12)
+                let rec = null
+                for (let i = 0; i < 100 && !rec; i++) {
+                    const p = botPad(S142.stateOf(s), b)
+                    S142.step(s, p, dt)
+                    if (s.grind) rec = { name: s.grind.name, vt: s.grind.vt, travel: s.grind.travel, x: s.x, z: s.z, t: i }
+                }
+                return !!rec && rec.t === 34 && rec.name === 'Boardslide' && rec.travel === -1
+                    && Math.abs(rec.vt - 5.251) < 0.001 && Math.abs(rec.x - C8921.x) < 0.001 && Math.abs(rec.z - C8921.z) < 0.001
+            })())
+        // v13 never rides the cabinet: STYLE_N stays 13 (the attract rotation
+        // reads v0-v12, the styleQ clamp never reaches 13) and no makeBot(13)
+        // call exists in the page — the win lines are makeBot()'s v0.
+        ok('#8921 the variant never rides the cabinet — STYLE_N stays 13 (the attract rotation\'s bound and the styleQ clamp\'s ceiling; #8921 adds no style), no makeBot(13) call exists in the page, and the win lines are makeBot()\'s v0 byte-identical: the frozen recording drives v13, the attract never sees it, and every prior stream\'s law re-proves its own route green',
+            (() => {
+                const cab = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+                return /const STYLE_N = 13/.test(cab) && !/makeBot\(13\)/.test(cab)
+            })())
+    }
+
     // L5 — stale ≡ bare ON each steel's own line: the refund closes to zero at
     // the steel you bit, not at some global average.
     ok('#3941 slice 142 stale lands on its own steel — held past the window (~0.62 s), a ↓ latch comes off at exactly its rail\'s bare toll: coping stale vt == coping bare (8·STEEL_COPING ±0.01, sq 0), plaza stale == RAIL_TOLL×8 exactly as slice 141 pinned — and the flag stays honest (stomp:1, sq 0: legs committed, timing missed, refund zero on all three steels). A mutant that closes the span at the GLOBAL toll instead of the steel\'s base lands coping stale above or below its own line and dies here',
@@ -19876,7 +20863,7 @@ const WORDS62 = {
         && /cols\.setXYZ\(i, c0\.r, c0\.g, c0\.b\)/.test(artSrc143)
         && (artSrc143.match(/const col = color === undefined \? p\.base : _sparkCol\.set\(color\)/g) || []).length === 3   // the three particle writers — splash, emit, and since #8220 dust: the caller's hue or the pool base
         && (artSrc143.match(/p\.cols\.setXYZ\(idx, col\.r \* j, col\.g \* j, col\.b \* j\)/g) || []).length === 3   // all three paint through the same named-hue line
-        && /steelSpark, STEEL_DUST, CARRY_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE[^}]*\} from '\.\/art\.js'/.test(cabSrc143)   // slice-166 re-anchor: the tuck laws ride the same import; #7780 grew it with resetParticleSeed; #8220 with the carried line's hue
+        && /steelSpark, STEEL_DUST, CARRY_DUST, CONCRETE_MIST, TUCK_V0, TUCK_V1, TUCK_CARVE[^}]*\} from '\.\/art\.js'/.test(cabSrc143)   // slice-166 re-anchor: the tuck laws ride the same import; #7780 grew it with resetParticleSeed; #8220 with the carried line's hue; #9113 with the ground's own mist hue
         && (cabSrc143.match(/const sparkT = steelSpark\(steelK\)/g) || []).length === 1
         && (cabSrc143.match(/emit\(fx\.sparks,[^)]*pw, sparkT\)/g) || []).length === 2
         && /emit\(fx\.sparks,[^)]*pw \* 0\.8, sparkT\)/.test(cabSrc143)
@@ -20950,12 +21937,13 @@ const WORDS62 = {
         for (let k = 0; k < 600; k++) {
             const input = { left: false, right: false, up: false, down: false, a: k === ollie, b: false }
             if (hopAfter && ground && k > ground.k + 4 && hops < hopAfter) { input.a = true; hops++ }
+            const scorePrev = s.score   // #8973 — the score BEFORE this tick: the dare law grades the pay tick's OWN movement (slice 218's bonus may have paid earlier in the ride — its own purse)
             S150.step(s, input)
             const st = S150.stateOf(s)
             const evs = s.events.slice(); s.events.length = 0
             if (spinBail && exit && !exit.faked) { exit.faked = true; s.airTrick = { t: 0.5, grab: null, flip: 0, spin: 360, rot: 0, spinDir: 1 }; s.vy = -20 }
             const db = evs.find((e) => e.startsWith('dare:'))
-            if (db && !pay) pay = { k, n: parseInt(db.slice(5), 10), score: s.score, msg: s.msg, air: s.air }
+            if (db && !pay) pay = { k, n: parseInt(db.slice(5), 10), score: s.score, scorePrev, msg: s.msg, air: s.air }
             else if (db && pay) secondByte = true
             if (evs.includes('ollie') && !exit) exit = { k, dare: S150.stateOf(s).dare, risk: S150.stateOf(s).riskTell }
             if (!crash && s.phase === 'tumble') {
@@ -20998,7 +21986,7 @@ const WORDS62 = {
             && /startsWith\('dare'\)\)\s*\{\s*const n = parseInt\(e\.slice\(5\), 10\)\s*\|\|\s*0;\s*if \(n > 0\)/.test(cabSrc150)
             && S150.RUN_V === 12)
 
-    ok('#3941 slice 150 the dare pays by value — clean ollie off the deckedge at bal 0.9 cashes dare:328 = round(82 × 4) (the byte IS the banked money: score moves by EXACTLY the byte and the toast speaks the same number), the SAME bail off the roof pays the roof\'s own dare 240 = round(60 × 4), bal 0.5 off the deckedge pays 184 = round(46 × 4) — strict ladder deckedge > roof, expensive steel pays its premium; and NOTHING arms below the line: plaza at bal 0.9 (premium 0) and deckedge at bal 0.35 (36 < TELL_WARN 40) cash ZERO — no byte, no toast, score unmoved: the dare starts where the metal speaks',
+    ok('#3941 slice 150 the dare pays by value — clean ollie off the deckedge at bal 0.9 cashes dare:328 = round(82 × 4) (the byte IS the banked money: the score moves by EXACTLY the byte across the pay tick — slice 218\'s balance-out may have paid EARLIER in the ride, the re-latched quiet line\'s own clean-detach purse — and the toast speaks the same number), the SAME bail off the roof pays the roof\'s own dare 240 = round(60 × 4), bal 0.5 off the deckedge pays 184 = round(46 × 4) — strict ladder deckedge > roof, expensive steel pays its premium; and NOTHING arms below the line: plaza at bal 0.9 (premium 0) keeps its score at 0, and deckedge at bal 0.35 (36 < TELL_WARN 40) cashes ZERO — no dare byte, no dare toast: the dare starts where the metal speaks (the cool seat\'s re-latched quiet ride pays the balance-out purse — slice 218 grades that money, this row grades the dare)',
         (() => {
             const hot = dareSeat('deckedge', 0.9)
             const roof = dareSeat('roof', 0.9)
@@ -21006,11 +21994,11 @@ const WORDS62 = {
             const plaza = dareSeat('plaza', 0.9)
             const cool = dareSeat('deckedge', 0.35)
             const want = (id, b) => Math.round(Math.round(Math.min(1, b) * E150(id)) * S150.DARE_GAIN)
-            return !!hot.pay && hot.pay.n === want('deckedge', 0.9) && hot.pay.n === 328 && hot.pay.score === hot.pay.n && /DAREDEVIL \+328/.test(String(hot.pay.msg))
+            return !!hot.pay && hot.pay.n === want('deckedge', 0.9) && hot.pay.n === 328 && hot.pay.score - hot.pay.scorePrev === hot.pay.n && /DAREDEVIL \+328/.test(String(hot.pay.msg))
                 && !!roof.pay && roof.pay.n === want('roof', 0.9) && roof.pay.n === 240 && roof.pay.n < hot.pay.n
                 && !!half.pay && half.pay.n === want('deckedge', 0.5) && half.pay.n === 184
                 && !plaza.pay && plaza.ground && plaza.ground.score === 0
-                && !cool.pay && cool.ground && cool.ground.score === 0
+                && !cool.pay && cool.ground && cool.ground.dare === 0
         })())
 
     ok('#3941 slice 150 honest money — a slam BURNS the dare it failed to survive: off the deckedge at bal 0.9, a faked short flip after the clean exit crashes (spin 360 rot 0) and pays NOTHING — no dare byte at any tick, score unmoved through the crash, and the wire stays dead through every tumble sample; the kit save eats the dare whole too (save off the same hot seat: no dare byte, the save text stands); a paid dare is CONSUMED — two extra hops after cashing 328 never produce a second dare byte; and no dare ever lands mid-air: at the cash tick the board is already off the sky',
@@ -21117,12 +22105,13 @@ const WORDS62 = {
         for (let k = 0; k < 600; k++) {
             const input = { left: false, right: false, up: false, down: false, a: k === ollie, b: false }
             if (hopAfter && ground && k > ground.k + 4 && hops < hopAfter) { input.a = true; hops++ }
+            const scorePrev = s.score   // #8973 — the score BEFORE this tick: the simmer law grades the pay tick's OWN movement (slice 218's bonus may have paid earlier — its own purse)
             S151.step(s, input)
             const st = S151.stateOf(s)
             const evs = s.events.slice(); s.events.length = 0
             if (spinBail && exit && !exit.faked) { exit.faked = true; s.airTrick = { t: 0.5, grab: null, flip: 0, spin: 360, rot: 0, spinDir: 1 }; s.vy = -20 }
             const db = evs.find((e) => e.startsWith('dare:'))
-            if (db && !pay) pay = { k, n: parseInt(db.slice(5), 10), score: s.score, msg: s.msg, air: s.air }
+            if (db && !pay) pay = { k, n: parseInt(db.slice(5), 10), score: s.score, scorePrev, msg: s.msg, air: s.air }
             else if (db && pay) secondByte = true
             if (evs.includes('ollie') && !exit) exit = { k }
             if (!crash && s.phase === 'tumble') {
@@ -21165,17 +22154,17 @@ const WORDS62 = {
             && (cabSrc151.match(/'#6bff5e'/g) || []).length === 1
             && S151.RUN_V === 12)
 
-    ok('#3941 slice 151 the simmer pays by value — a SHORT hot ollie off the deckedge at bal 0.9 cashes dare:328 exactly (three grind ticks of dwell sit inside the FREE half-second — the kiss pays no premium; score moves by EXACTLY the byte and the toast speaks it), while riding the SAME lip off its END (no ollie — the whole dare, survived) pays the peak cash PLUS the dwell: the byte EXCEEDS 328, lands inside the cap (≤ 428 = 328 + 2.5 × 40), and EQUALS the wire\'s LAST spoken number (read = commit through the simmer — the air spoke this exact cash); and NOTHING simmers below the line: plaza at bal 0.9 and deckedge at bal 0.35 (36 < TELL_WARN 40) cash ZERO with the wire dare dead at 0 on every sample — the simmer starts where the metal speaks',
+    ok('#3941 slice 151 the simmer pays by value — a SHORT hot ollie off the deckedge at bal 0.9 cashes dare:328 exactly (three grind ticks of dwell sit inside the FREE half-second — the kiss pays no premium; the score moves by EXACTLY the byte across the pay tick — slice 218\'s balance-out may have paid EARLIER in the ride, the re-latched quiet line\'s own purse — and the toast speaks it), while riding the SAME lip off its END (no ollie — the whole dare, survived) pays the peak cash PLUS the dwell: the byte EXCEEDS 328, lands inside the cap (≤ 428 = 328 + 2.5 × 40), and EQUALS the wire\'s LAST spoken number (read = commit through the simmer — the air spoke this exact cash); and NOTHING simmers below the line: plaza at bal 0.9 keeps its score at 0 and deckedge at bal 0.35 (36 < TELL_WARN 40) cashes ZERO with the wire dare dead at 0 on every sample — the simmer starts where the metal speaks (the cool seat\'s re-latched quiet ride pays the balance-out purse — slice 218 grades that money, this row grades the simmer)',
         (() => {
             const hot = seat151('deckedge', 0.9)
             const end = seat151('deckedge', 0.9, { ollie: -1 })
             const plaza = seat151('plaza', 0.9)
             const cool = seat151('deckedge', 0.35)
             const endWire = end.wire.length ? end.wire[end.wire.length - 1].d : -1
-            return !!hot.pay && hot.pay.n === 328 && hot.pay.score === 328 && /DAREDEVIL \+328/.test(String(hot.pay.msg)) && hot.pay.air === false
+            return !!hot.pay && hot.pay.n === 328 && hot.pay.score - hot.pay.scorePrev === 328 && /DAREDEVIL \+328/.test(String(hot.pay.msg)) && hot.pay.air === false
                 && !!end.pay && end.pay.n === endWire && end.pay.n > 328 && end.pay.n <= 428
                 && !plaza.pay && plaza.ground && plaza.ground.score === 0
-                && !cool.pay && cool.ground && cool.ground.score === 0 && cool.wire.every((w) => w.d === 0)
+                && !cool.pay && cool.ground && cool.ground.dare === 0 && cool.wire.every((w) => w.d === 0)
         })())
 
     ok('#3941 slice 151 honest simmer — the burn discipline TRIPLES: a slam BURNS the simmer beside the dare it failed to survive (off the deckedge at bal 0.9, a faked short flip after the clean exit crashes with the accumulator COOKED — s.dareSizzle reads EXACTLY 0 at the crash tick, no dare byte at any tick, score unmoved, the wire dead through every tumble sample); the kit save eats the simmer whole too (save off the same hot seat: crash, no pay, accumulator 0 at the crash tick); the ride-end landing CONSUMES it — feet home, the accumulator reads 0 and the dare is 0 (one dare, one purse); and two extra hops after cashing never produce a second dare byte',
@@ -23199,14 +24188,14 @@ const WORDS62 = {
             return holds === 0 && span && rN > r0
         })())
 
-    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the plaza\'s `deckedge` ring count is pinned (281 rings × 5 arc points — deckedge is no longer the city\'s longest: #8761\'s esplanade rides 36 m at 361 and #8858\'s gantry beam 44 m at 441 — the city\'s longest, pinned beside it — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 3770 (THE LONG LINE\'s `rim` added its 28 named rings — 1425 → 1453 — the plaza\'s `bar` its 61 — 1453 → 1514 — #8761 wired two more districts\' steel: the quarry\'s three 463 and the commons\' two 422 — 1514 → 2399 — #8793 composed the East\'s six, whose 646 take 2399 → 3045 — #8820 wired the terminal\'s furniture steel: the mezzanine run\'s 141 and the gate line\'s 121 — 3045 → 3307 — and #8871 wired the lot\'s own steel: the deck-edge line\'s 161, the ramp handrail\'s 141 and the foundation beam\'s 161 — 3307 → 3770 — and #8858 wired the yards\' own steel: the gantry beam\'s 441 (the city\'s longest line now — 44 m across the yard) and the worn yard-track\'s 101 — 3770 → 4312; #8932\'s west-end re-cut (the head reaches west to 321 for the roll-on approach, 10 m → 13 m) took the yard-track to 131 rings — 4312 → 4342, both re-measured from the law module; the plaza\'s 1514 ride byte-identical under the append-only composition, and the blit\'s cost is law, not luck: any future rail re-measures this pin)',
+    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the plaza\'s `deckedge` ring count is pinned (281 rings × 5 arc points — deckedge is no longer the city\'s longest: #8761\'s esplanade rides 36 m at 361 and #8858\'s gantry beam 44 m at 441 — the city\'s longest, pinned beside it — bounded, no growth by accident), and the whole park\'s ring total stays at the measured 4547 (THE LONG LINE\'s `rim` added its 28 named rings — 1425 → 1453 — the plaza\'s `bar` its 61 — 1453 → 1514 — #8761 wired two more districts\' steel: the quarry\'s three 463 and the commons\' two 422 — 1514 → 2399 — #8793 composed the East\'s six, whose 646 take 2399 → 3045 — #8820 wired the terminal\'s furniture steel: the mezzanine run\'s 141 and the gate line\'s 121 — 3045 → 3307 — and #8871 wired the lot\'s own steel: the deck-edge line\'s 161, the ramp handrail\'s 141 and the foundation beam\'s 161 — 3307 → 3770 — and #8890 spread the line east: the link rail\'s 51 — 3770 → 3821 — and #8974 spread it north: the quarry link\'s 51 — 3821 → 3872 — and #8989 spread it south: the quarry link\'s measured 51 — 3872 → 3923 — and #8999 spread it west: the commons link\'s measured 21 — 3923 → 3944 — and #9052 spread it to the terminal: the link rail\'s measured 31 — 3944 → 3975 — and #8858 wired the yards\' own steel: the gantry beam\'s 441 (the city\'s longest line now — 44 m across the yard) and the worn yard-track\'s 101 — 3975 → 4517; #8932\'s west-end re-cut (the head reaches west to 321 for the roll-on approach, 10 m → 13 m) took the yard-track to 131 rings — 4517 → 4547, all re-measured from the law module; the plaza\'s 1514 ride byte-identical under the append-only composition, and the blit\'s cost is law, not luck: any future rail re-measures this pin)',
         P174.POLISH_SEG === 0.1
         && RAILS.every((r) => P174.polishRings(r) === Math.max(2, Math.ceil(Math.hypot(r.bx - r.ax, r.bz - r.az) / 0.1) + 1))
         && P174.polishRings(DECK) === 281
         && P174.polishRings(RAILS.find((r) => r.id === 'esplanade')) === 361
         && P174.polishRings(RAILS.find((r) => r.id === 'gantry-beam')) === 441
         && P174.polishRings(RAILS.find((r) => r.id === 'yard-track')) === 131
-        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 4342)
+        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 4547)
 
     ok('#3941 slice 174 freeze-dot law — one stall\'s mark is a decimetre dot, not a quarter-metre band: a single stall on the 28 m deckedge paints exactly ONE ring, and that ring\'s cell width — the mark\'s width in metres — is ≤ 0.1 m (slice 173\'s own gap sharpened: the freeze remembers a point; segcoarse widens the dot back to a 0.25 m band — this law is what dies)',
         (() => {
@@ -23902,7 +24891,7 @@ const WORDS62 = {
     const PLAZA180 = RAILS[2]
     const at180 = (t) => railAt(PLAZA180, t)
 
-    ok('#3941 slice 180 grain law — the grain is a well-formed wear curve: over the WHOLE board grid (every rail, every ring — 1365 rings) polishGrain stays inside [GRAIN_LO, GRAIN_HI] — 0.7 to 1.3, exported once each — touches GRAIN_LO exactly (the u=0 point: rail 0 ring 0) and comes within 0.005 of GRAIN_HI (measured 1.2997 — frac < 1, the sequence never quite reaches the top), and its MEAN is 1.0 within 0.01 (measured 0.999717): the 4:2:1 ladder of slices 176/177 survives ON AVERAGE — grain tilts each stroke, never the ladder\'s proportions as a whole. Pure and deterministic: the same ring always answers the same grain (two calls, one number), no Math.random anywhere in the module, and the only import is still the park\'s rail table (φ and ψ are the module\'s own constants)',
+    ok('#3941 slice 180 grain law — the grain is a well-formed wear curve: over the WHOLE board grid (every rail, every ring — 3975 rings) polishGrain stays inside [GRAIN_LO, GRAIN_HI] — 0.7 to 1.3, exported once each — touches GRAIN_LO exactly (the u=0 point: rail 0 ring 0) and comes within 0.005 of GRAIN_HI (measured 1.2998 — frac < 1, the sequence never quite reaches the top), and its MEAN is 1.0 within 0.01 (measured 0.99981): the 4:2:1 ladder of slices 176/177 survives ON AVERAGE — grain tilts each stroke, never the ladder\'s proportions as a whole. Pure and deterministic: the same ring always answers the same grain (two calls, one number), no Math.random anywhere in the module, and the only import is still the park\'s rail table (φ and ψ are the module\'s own constants)',
         (() => {
             let sum = 0, n = 0, min = 2, max = 0
             for (let ri = 0; ri < RAILS.length; ri++) {
@@ -27365,9 +28354,9 @@ const WORDS62 = {
         !!gM, gM ? gM[0] : 'MISSING')
     const GM = gM ? parseFloat(gM[1]) * parseFloat(gM[2]) : NaN
 
-    ok('#7816 the plaza\'s steel rides byte-untouched — the city\'s eleven plaza rails keep indices 0..10 in the shipped order (#8793 re-anchor: the composition still appends the districts AFTER the plaza — the East between plaza and quarry — so every stored plaza grind.ri index stands byte-where it was) — and PARK2_RAILS stays its OWN export the sim reads through the composition (the wiring #7816 deferred was BUILT and MEASURED by #8761 and rode with #8793\'s camera bill: one array, append-only, the sim never names a district array, and the East now composes — the camera keeps off: the landing resolves the rail ring and grindcamcheck is ALL GREEN with the rails it carried — the terminal\'s furniture steel composes beside it (#8820), the lot\'s own three (#8871) and the yards\' two ride last (#8858, appended LAST so every stored grind.ri index stands): 29 rails now, the plaza\'s 0..10 byte-where they were)',
+    ok('#7816 the plaza\'s steel rides byte-untouched — the city\'s eleven plaza rails keep indices 0..10 in the shipped order (#8793 re-anchor: the composition still appends the districts AFTER the plaza — the East between plaza and quarry — so every stored plaza grind.ri index stands byte-where it was) — and PARK2_RAILS stays its OWN export the sim reads through the composition (the wiring #7816 deferred was BUILT and MEASURED by #8761 and rode with #8793\'s camera bill: one array, append-only, the sim never names a district array, and the East now composes — the camera keeps off: the landing resolves the rail ring and grindcamcheck is ALL GREEN with all 28 rails — the terminal\'s furniture steel composes beside it (#8820), the lot\'s own four (#8871, #8890) and the yards\' two ride last (#8858, appended LAST so every stored grind.ri index stands): 34 rails now, the plaza\'s 0..10 byte-where they were)',
         RAILS.slice(0, 11).map((r) => r.id).join(',') === 'deckedge,dropin,plaza,pipe-near,pipe-far,roof,stair,ledge,link,rim,bar'
-        && RAILS.length === 29
+        && RAILS.length === 34
         && /export const PARK2_RAILS = \[/.test(parkSrc)
         && /export const RAILS = \[\.\.\.PLAZA_RAILS, \.\.\.PARK2_RAILS, \.\.\.PARK3_RAILS, \.\.\.PARK4_RAILS, \.\.\.TERMINAL_RAILS, \.\.\.PARK5_RAILS, \.\.\.YARDS_RAILS\]/.test(parkSrc)
         && !/PARK2_RAILS/.test(simSrc))
@@ -27375,7 +28364,7 @@ const WORDS62 = {
     const byId = Object.fromEntries(PARK2_RAILS.map((r) => [r.id, r]))
     const LINES = [['roof2', 'bank-spur', 'bowl-rim'], ['deck-lip', 'deck-edge']]
 
-    ok('#7816 the east district keeps its bounds — every coordinate inside x ∈ [56, 104], z ∈ [-48, 48], above the ground law — and every id rides into the city\'s RAILS (#8793: the wiring composes the moment the camera keeps off — the landing resolves the rail ring in place(), the clamp stays the post-shake last word, and grindcamcheck is ALL GREEN with the East composed: 0 clamp rail-push events over 6304 rail-riding poses, the ride sweep clear on all 27 rails (#8820\'s terminal steel composes beside them, #8871\'s lot steel beside that — 37824 sweep poses, min rail dist 0.45 the keep-off radius))',
+    ok('#7816 the east district keeps its bounds — every coordinate inside x ∈ [56, 104], z ∈ [-48, 48], above the ground law — and every id rides into the city\'s RAILS (#8793: the wiring composes the moment the camera keeps off — the landing resolves the rail ring in place(), the clamp stays the post-shake last word, and grindcamcheck is ALL GREEN with the East composed: 0 clamp rail-push events over 6390 rail-riding poses, the ride sweep clear on all 28 rails (#8820\'s terminal steel composes beside them, #8871\'s lot steel and #8890\'s link beside that — 38340 sweep poses, min rail dist 0.45 the keep-off radius))',
         PARK2_RAILS.every((r) => [r.ax, r.bx].every((x) => x >= 56 && x <= 104)
             && [r.az, r.bz].every((z) => z >= -48 && z <= 48)
             && [r.ay, r.by].every((y) => y > 0))
@@ -28241,6 +29230,591 @@ const WORDS62 = {
                 && cbT === 0.6
                 && (simSrcCarry.match(/if \(s\.chain\.length > 0 && !s\.manual\) \{/g) || []).length === 1
         })())
+}
+
+// ── #3941 slice 218 (#8973) — THE BALANCE-OUT BONUS: the clean-ride twin of the
+// dare simmer. Slice 151 priced the DWELL on LOUD steel (tell ≥ TELL_WARN feeds
+// dareSizzle, the landing cashes it with the peak); this prices the HOLD on the
+// QUIET band: every tick the tell stands alive but quiet (0 < tell < TELL_WARN)
+// on EITHER steel meter, one accumulator (balOut) cooks — and the CLEAN-DETACH
+// family (the stall pop, the grind ollie, the rail's end pop) pays it: its own
+// purse (BALANCE-OUT +n toast, balout:n byte), banked the tick the steel ends.
+// The first BALANCE_FREE seconds are FREE (the simmer's own window — the kiss
+// pays no premium), then BALANCE_GAIN a second, capped at BALANCE_MAX ×
+// BALANCE_GAIN = +50 (half the simmer's +100 — the quiet discipline is the
+// secondary purse, the dare stays the headline). It burns at every zero site
+// beside the simmer — a washed line pays nothing, byte-exact — and the dare is
+// byte-untouched: two virtues, two purses (a wash is ALWAYS loud on both
+// steels — bail at |bal| > 1 means tell ≥ 91 — so a quiet hold only ever
+// cooks BEFORE the line goes loud, and the slam burns it whole). The wire grows
+// ONE additive key (balOut — the pending bonus, read = commit). Additive; old
+// packs read undefined → 0; RUN_V stays 12. ──
+{
+    const simRaw218 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    let simSrc218 = simRaw218
+    const FEED218 = 'if (s.tell > 0 && s.tell < TELL_WARN) s.balOut += dt'
+    const DOOR218 = 'if (n > 0) { s.score += n; say(s, `BALANCE-OUT +${n}`); ev(s, `balout:${n}`) }'
+    const RING218 = 'payBalanceOut(s)   // #3941 slice 218'
+    if (MUT === 'balout-blind') simSrc218 = simSrc218.replace(DOOR218, 'if (false) { s.score += n; say(s, `BALANCE-OUT +${n}`); ev(s, `balout:${n}`) }')
+    if (MUT === 'balout-loud') simSrc218 = simSrc218.replace(new RegExp(FEED218.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), 'if (s.tell > 0) s.balOut += dt')
+    if (MUT === 'balout-uncapped') simSrc218 = simSrc218.replace('Math.min(s.balOut || 0, BALANCE_FREE + BALANCE_MAX)', 'Math.min(s.balOut || 0, 99)')
+    if (MUT === 'balout-immortal') simSrc218 = simSrc218.replace(/\n[ ]*s\.balOut = 0[ ]*\/\/ …nor the hold[^\n]*/, '')
+    if (MUT === 'balout-wiremute') simSrc218 = simSrc218.replace('balOut: balOutPts(s),', 'balOut: 0,')
+    const S218 = simSrc218 === simRaw218
+        ? { makeGame, step, stateOf, lipPay, RUN_V, TELL_WARN, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX }
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(simSrc218)).toString('base64'))
+
+    // the highest coping — the same frozen board slices 150/151 grade on
+    const cop218 = RAILS.map((r, i) => ({ r, i })).filter(({ r }) => r.kind === 'coping' && r.ay > 1.2).sort((a, b) => b.r.ay - a.r.ay)[0]
+    // the law-side copy of the bonus ladder — the WHOLE price table hardcoded
+    // HERE (0.5 s free, +20/s, cap 3.0 s → +50), so a mutated sim can never
+    // agree with itself. n = feed ticks; dt is the fixed 1/60.
+    const lawBal218 = (n) => Math.round(Math.max(0, Math.min(n / 60, 3.0) - 0.5) * 20)
+
+    // the frozen board's seat: cook pre-seeds the hold (the cap law injects a
+    // stale hold the pop must still price under the cap); popAt presses the
+    // pop tick (aEdge). The wire samples carry the spoken pending bonus.
+    const stallSeat218 = (bal, { cook = 0, popAt = 5, tail = 0 } = {}) => {
+        const s = S218.makeGame(7, 'run'); s.phase = 'play'
+        const p = railAt(cop218.r, 0.5)
+        s.x = p.x; s.z = p.z; s.y = p.y; s.speed = 0; s.vy = 0
+        s.stall = { ri: cop218.i, rt: 0.5, t: 0.01, bal, drift: 0, trickle: 0, side: 1 }
+        if (cook) s.balOut = cook
+        const wires = [], tells = []; const bytes = []
+        let pay = null, scoreAtPop = null
+        for (let k = 0; k < 300 + tail; k++) {
+            const scorePrev = s.score
+            S218.step(s, { left: false, right: false, up: false, down: false, a: k === popAt, b: false })
+            const evs = s.events.slice(); s.events.length = 0
+            const bo = evs.find((e) => e.startsWith('balout:'))
+            if (bo) { const n = parseFloat(bo.slice(7)); bytes.push(n); if (!pay) { pay = { k, n, score: s.score, scorePrev, msg: s.msg, integer: Number.isInteger(n) }; scoreAtPop = s.balOut } }
+            if (s.stall) { const st = S218.stateOf(s); wires.push(st.balOut); tells.push(st.riskTell) }
+            else if (k >= popAt) break
+        }
+        return { pay, bytes, wires, tells, balOutAfter: s.balOut, scoreAtPop }
+    }
+
+    // the grinding seat: rides the deckedge with the given bal/drift; wash =
+    // |bal| > 1 bails. cook pre-seeds the hold (the burn laws inject a stale
+    // hold the slam must eat whole). save arms the kit.
+    const grindSeat218 = (id, bal, { drift = 0, cook = 0, save = 0 } = {}) => {
+        const s = S218.makeGame(7, 'run'); s.phase = 'play'
+        const r = RAILS[RAILS.findIndex((x) => x.id === id)]
+        const ri = RAILS.findIndex((x) => x.id === id)
+        if (save) s.saveLeft = save
+        s.x = r.ax; s.z = r.az; s.y = r.ay + 0.02
+        s.air = false; s.vy = 0
+        s.grind = { ri, t: 0.9, vt: 1.6, bal, drift, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0, side: 1 }
+        if (cook) s.balOut = cook
+        const bytes = [], wires = []
+        let crash = null
+        for (let k = 0; k < 600; k++) {
+            S218.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
+            const evs = s.events.slice(); s.events.length = 0
+            const bo = evs.find((e) => e.startsWith('balout:'))
+            if (bo) bytes.push(parseFloat(bo.slice(7)))
+            if (s.grind) wires.push(S218.stateOf(s).balOut)
+            if (s.phase === 'tumble') { crash = { k, balOut: s.balOut, score: s.score }; break }
+        }
+        return { bytes, wires, crash, balOut: s.balOut, score: s.score }
+    }
+
+    ok('#3941 slice 218 source and site — THE BALANCE-OUT BONUS: sim.js exports the ladder ONCE each — BALANCE_GAIN = 20, BALANCE_FREE = 0.5, BALANCE_MAX = 2.5 — and the price function ONCE (rounded INSIDE balOutPts — the byte and the wire speak the SAME integer, read = commit by construction); the state init carries `balOut: 0` once; BOTH steel meters feed the SAME accumulator — `' + FEED218 + '` at EXACTLY two sites, the stall feed after the stall tell line and the grind feed after the grind tell line (one purse, two kitchens, in that order — the loud band is the simmer\'s alone, the gate is the band); the pay door is defined ONCE (`payBalanceOut` — zero, price, toast `BALANCE-OUT +${n}`, byte `balout:${n}`) and RINGED at EXACTLY the three clean detaches (`' + RING218 + '` ×3 — the stall pop, the grind ollie, the rail\'s end pop, each the line after its `s.tell = 0`); the burn discipline stands at SEVEN `s.balOut = 0` sites — the door\'s own zero plus the six the simmer burns beside (kit save, slam, landing consumption, fresh latch, stand-up, fresh freeze); stateOf grows ONE additive `balOut: balOutPts(s),`. RUN_V stays 12 (additive, old packs read undefined → 0)',
+        simSrc218 === simRaw218
+            && (simRaw218.match(/export const BALANCE_GAIN = 20/g) || []).length === 1
+            && (simRaw218.match(/export const BALANCE_FREE = 0\.5/g) || []).length === 1
+            && (simRaw218.match(/export const BALANCE_MAX = 2\.5/g) || []).length === 1
+            && (simRaw218.match(/function balOutPts\(s\) \{ return Math\.round\(/g) || []).length === 1
+            && (simRaw218.match(/\n\s*balOut: 0,/g) || []).length === 1
+            && (simRaw218.match(new RegExp(FEED218.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 2
+            && (() => {
+                const iS = simRaw218.indexOf('Math.abs(st.bal) / STALL_BAIL) * Math.round((lipPay(s.y) - 1) * 100))')
+                const iG = simRaw218.indexOf('Math.abs(s.grind.bal)) * Math.round((lipPay(s.y) - 1) * 100))')
+                const fS = simRaw218.indexOf(FEED218, iS); const fG = simRaw218.indexOf(FEED218, iG)
+                return iS >= 0 && iG > iS && fS > iS && fS < iG && fG > iG
+            })()
+            && (simRaw218.match(/function payBalanceOut\(s\)/g) || []).length === 1
+            && (simRaw218.match(new RegExp(RING218.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 3
+            && (simRaw218.match(/s\.balOut = 0/g) || []).length === 7
+            && (simRaw218.match(/balOut: balOutPts\(s\),/g) || []).length === 1
+            && S218.RUN_V === 12)
+
+    ok('#3941 slice 218 the bonus pays by value — a quiet hold is real money at the clean detach: the frozen board at bal 0.25 (tell ~20, the meter speaks but stays under TELL_WARN 40 — the rider balanced the fight) with a PRE-COOKED 2.0 s hold pops BEFORE the commit clock (t 0.11 < STALL_COMMIT_T 0.30 — no trick rides the tick) and cashes balout:32 = (2.0 + 6 ticks × 1/60 − 0.5) × 20 EXACTLY — an INTEGER byte, the score moves by EXACTLY the byte across the pay tick, the toast speaks the same number, and the hold is CONSUMED (balOut reads 0 after, no second byte in the tail); while the LOUD board feeds nothing (bal 1.0, tell ≥ 40 — the simmer\'s band alone): the same pop cashes ZERO, no byte, score unmoved; and the FREE window holds (a 0.4 s cook + 3 ticks of feed = 0.45 s stands inside BALANCE_FREE — the kiss pays no premium, no byte, score 0)',
+        (() => {
+            const quiet = stallSeat218(0.25, { cook: 2.0, popAt: 5, tail: 20 })
+            const loud = stallSeat218(1.0, { popAt: 5, tail: 20 })
+            const free = stallSeat218(0.25, { cook: 0.4, popAt: 2, tail: 20 })
+            return quiet.tells.length > 0 && quiet.tells[0] > 0 && quiet.tells[0] < S218.TELL_WARN
+                && !!quiet.pay && quiet.pay.n === 32 && quiet.pay.integer && quiet.pay.score - quiet.pay.scorePrev === 32
+                && /BALANCE-OUT \+32/.test(String(quiet.pay.msg)) && quiet.bytes.length === 1 && quiet.balOutAfter === 0
+                && loud.tells.length > 0 && loud.tells[0] >= S218.TELL_WARN
+                && loud.bytes.length === 0 && !loud.pay
+                && !free.pay && free.bytes.length === 0
+        })())
+
+    ok('#3941 slice 218 the cap is a TABLE, not a vibe — the constants ladder stands at EXACTLY 20 / 0.5 / 2.5 and MAX × GAIN === 50 (half the simmer\'s +100 — the bonus ceiling in bytes, the quiet discipline the secondary purse); and the cap bites: PRE-COOKING the hold to 10 s pops at EXACTLY +50 (the cap, never the runaway (10.05 − 0.5) × 20 ≈ 191), the cook\'s own feed ticks cannot move it (the cap dominates), and the pop-before-commit keeps the tick pure (no trick, no simmer — the bonus is the WHOLE of the money)',
+        (() => {
+            const ladder = S218.BALANCE_GAIN === 20 && S218.BALANCE_FREE === 0.5 && S218.BALANCE_MAX === 2.5 && S218.BALANCE_MAX * S218.BALANCE_GAIN === 50
+            const big = stallSeat218(0.25, { cook: 10, popAt: 2 })
+            return ladder && !!big.pay && big.pay.n === 50 && big.pay.score - big.pay.scorePrev === 50 && big.pay.n < 191
+        })())
+
+    ok('#3941 slice 218 honest money — the burn discipline stands beside the simmer\'s: a WASH eats the hold whole (the deckedge at bal 0.35 with the worst shipped drift +0.5 cooks a quiet 2.0 s hold, then the drift carries the board past |bal| > 1 — it washes out, the slam burns the hold: NO balout byte at any tick, the accumulator reads EXACTLY 0 at the crash tick, the score unmoved); the KIT SAVE eats it whole too (the same wash with a lid in the pocket: crash, no byte, the hold 0 at the crash tick — the kit absorbs the balanced ride whole); and PLAZA never arms (the same quiet ride on plaza steel — the tell never speaks where the premium is 0: no byte across the whole ride, the wire dead at 0 on every sample — mirroring slice 150\'s plaza-exact zero)',
+        (() => {
+            const wash = grindSeat218('deckedge', 0.35, { drift: 0.5, cook: 2.0 })
+            const kit = grindSeat218('deckedge', 0.35, { drift: 0.5, cook: 2.0, save: 1 })
+            const plaza = grindSeat218('plaza', 0.9, { drift: 0 })
+            return !!wash.crash && wash.bytes.length === 0 && wash.crash.balOut === 0 && wash.crash.score === 0
+                && !!kit.crash && kit.bytes.length === 0 && kit.crash.balOut === 0
+                && plaza.bytes.length === 0 && plaza.wires.every((w) => w === 0)
+        })())
+
+    ok('#3941 slice 218 read = commit on the frozen board — a quiet hold IS pending money: the board frozen at bal 0.25 (no input, inside the stall clock) with NO cook, every tick the wire speaks EXACTLY the law\'s own ladder of the feed count — round(max(0, min(n/60, 3.0) − 0.5) × 20), n = the ticks fed so far (0.5 s free, +20/s, cap +50) — graded against constants hardcoded in the law, so the sim can never agree with a mutated self; the number is monotonic non-decreasing across the hold, its FIRST sample stands at 0 (the free window — the hold has not priced yet), and the pop at 1.5 s cashes the byte EQUAL to the wire\'s LAST spoken number (read = commit through the rounding — the frozen board spoke this exact cash). The band partition is the simmer\'s mirror: tell ≥ 40 cooks the dare, 0 < tell < 40 cooks the bonus, tell 0 cooks neither — one fight, two purses',
+        (() => {
+            const hold = stallSeat218(0.25, { popAt: 90, tail: 30 })
+            const n = hold.wires.length
+            const agreeOk = n > 80 && hold.wires.every((w, i) => w === lawBal218(i + 1))
+            const monoOk = hold.wires.every((w, i) => i === 0 || w >= hold.wires[i - 1])
+            const firstOk = n > 0 && hold.wires[0] === 0
+            const byteOk = !!hold.pay && hold.pay.n === hold.wires[hold.wires.length - 1] && hold.pay.n === 20
+            return agreeOk && monoOk && firstOk && byteOk
+        })())
+}
+
+// ── #9065 — THE STANDERS SPLIT LAW: the second source's source-law row ──
+// The split (#8351 slice 5) is presentation — the sim is untouched (hashState
+// hashes stateOf, RUN_V stays 12, replays byte-exact), so no sim law covers
+// it. This row reads art.js as text in the established art8 pattern and pins
+// the four laws the split lives by: the civil list carries BOTH KayKit ids,
+// the pick is hash-driven (never Math.random), KayKit's bone map carries the
+// pose law's full ten refs, and the bob-law strip filters the idle clip's
+// root .position/.scale tracks so the clip never fights the carrier's
+// placement. Prove-red: MUT=civildrop drops 'barbarian' from the civil list
+// and the row reddens — #9065 item 1's own proof, via the anchor guard.
+{
+    const art9 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const art9m = MUT === 'civildrop'
+        ? art9.replace("const PEDESTRIAN_CIVIL_IDS = ['rogue_plain', 'barbarian']",
+            "const PEDESTRIAN_CIVIL_IDS = ['rogue_plain']")
+        : art9
+    const civList = /const PEDESTRIAN_CIVIL_IDS = \[([^\]]*)\]/.exec(art9m)
+    const bothCivil = !!civList && /'rogue_plain'/.test(civList[1]) && /'barbarian'/.test(civList[1])
+    const pickBody = /const standerSource = \(si\) => \{([\s\S]*?)\n\}/.exec(art9m)
+    const hashPick = !!pickBody && /2654435761/.test(pickBody[1]) && !/Math\.random/.test(pickBody[1])
+    const kaykitBody = /const KAYKIT_BONES = \{([\s\S]*?)\n\}/.exec(art9m)
+    const tenRefs = !!kaykitBody && ['torso', 'head', 'thighL', 'thighR', 'kneeL', 'kneeR',
+        'elL', 'elR', 'shL', 'shR'].every((k) => new RegExp(`\\b${k}:`).test(kaykitBody[1]))
+    const bobStrip = /raw\.tracks\.filter\(\(tr\) => !tr\.name\.endsWith\('\.position'\) && !tr\.name\.endsWith\('\.scale'\)\)/.test(art9m)
+    ok('#9065 the standers split is law, not luck — the civil list carries BOTH KayKit ids (rogue_plain, barbarian), the pick is hash-driven (standerSource\'s body carries the Knuth multiplier 2654435761 and NO Math.random anywhere in it), KayKit\'s bone map carries the pose law\'s full ten refs (torso, head, both thighs, both knees, both elbows, both shoulders), and the bob-law strip filters the idle clip\'s root .position and .scale tracks, so the clip\'s own root motion never fights the carrier\'s placement',
+        bothCivil && hashPick && tenRefs && bobStrip,
+        `civ=${bothCivil} hash=${hashPick} ten=${tenRefs} strip=${bobStrip}`)
+}
+
+// ── #9077 — THE CARRY ROWS: the frozen streams carry through their transition
+// windows under the committed dead-stop escape. Measured at the fix's tip:
+// the ramp escapes the dead band (worst sub-0.5 run 6 ticks — the arm
+// transient — against the old ~190-tick stranded crawl) and rides out at 7.1;
+// the bar's mark window averages 5.24 (was a 0.5-1.4 crawl); the coping's
+// #8921 washout is untouched (the law never fires on it — bail@67 and the
+// resume pop stand, and the #8921 law above already pins the geometry).
+// Prove-red: walk `|| s.deadStopArm` out of the dead-stop gate and the ramp
+// and bar rows redden — the single-tick fire strands the equilibrium again.
+{
+    const dtC9077 = 1 / 60
+    const driveC9077 = (stream, ticks) => {
+        const s = makeGame(7, 'run'); s.phase = 'play'
+        const sp = []
+        for (let i = 0; i < ticks; i++) {
+            const b = CHARS.indexOf(stream[i]); const m = b < 0 ? 0 : b
+            step(s, { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }, dtC9077)
+            sp.push(s.speed)
+        }
+        return sp
+    }
+    const longestRunC9077 = (sp, a, b, under) => {
+        let run = 0, worst = 0
+        for (let t = a; t <= b; t++) { if (sp[t] < under) { run++; if (run > worst) worst = run } else run = 0 }
+        return worst
+    }
+    const rampC9077 = driveC9077(STREAMS.v10, 1030)
+    const runHalf = longestRunC9077(rampC9077, 840, 1029, 0.5)
+    const runOne = longestRunC9077(rampC9077, 840, 1029, 1.0)
+    const tailMin = Math.min(...rampC9077.slice(1020, 1030))
+    ok('#9077 THE RAMP CARRIES — the v10 transition window is ridden, not crawled: under the committed escape the longest run of ticks below 0.5 inside 840-1029 is the arm transient (measured 6, the old stranded crawl was ~190 — the gate refuses any run over 10), no run below 1.0 stretches past 20 (measured 8), and the tail (1020-1029) never drops under 1.0 (measured min 7.10 — the line rides OUT of the ramp at speed, the carry the issue asked for)',
+        runHalf <= 10 && runOne <= 20 && tailMin >= 1.0,
+        `run<0.5=${runHalf} run<1.0=${runOne} tailMin=${tailMin.toFixed(2)}`)
+    const barC9077 = driveC9077(STREAMS.v12, 2200)
+    const segC9077 = barC9077.slice(1500, 2001)
+    const barMean = segC9077.reduce((x, y) => x + y) / segC9077.length
+    ok('#9077 THE BAR CARRIES — the v12 mark window averages real speed: the early escape re-routes the run under the same pads (the #7780 caveat), and the window 1500-2000 averages over 5 m/s (measured 5.24 — the crawl died at 0.5-1.4; the capped re-arm plateau dips to 1.5 inside the window and the line recovers to 6.5+ by the landing, the honest shape of a committed escape)',
+        barMean >= 5, `mean1500-2000=${barMean.toFixed(2)}`)
+    const copC9077 = driveC9077(STREAMS.coping, 420)
+    const copPop = Math.max(...copC9077.slice(195, 215))
+    ok('#9077 THE COPING IS UNTOUCHED — the committed escape never fires on the #8921 washout: the bail@67 tumble and the resume pop stand (the pop reads over 6.0 in 195-215, measured 6.5 — the lift of the cruise floor itself, byte-identical to the pre-fix stream; the #8921 law above pins the geometry and passed unchanged)',
+        copPop >= 6.0, `resumePop=${copPop.toFixed(2)}`)
+}
+
+// ── #9079 — THE PLAZA'S WATER READS AS WATER, NOT A VOID ─────────────────
+// The repro cameras caught a smudge at the pipe basin (ramp judge cam, seed
+// 7, ticks 870–990): NAMED by rayAt — first hit ro3 at (-34.86, -2.78,
+// -6.62), the pipe basin's own puddle mesh; the whole smudge box (37242/
+// 37242 px) sits inside that mesh's footprint. The mesh is a lit
+// MeshStandardMaterial water (vertex colors + vertex alpha) that shipped
+// position/color but NO normal attribute — a lit material with no normals
+// shades DEGENERATE: pure black (2,1,1) before the sky IBL loaded, flat
+// grey (67,67,67) after, at every camera. Same code, same site — the
+// 801b6e5 baseline sheets caught the black state, the live page caught the
+// grey; the runtime env state diverged, the pixels never lied. The fix is
+// art-side only (sim.js and puddles.js hear zero bytes; frozen streams,
+// RUN_V, pins untouched): the polar grid computes its normals from its own
+// triangles (slice 166's black-void-band remedy, the ring idiom of slices
+// 202/204), and the grid winds SKYWARD — the fan already did, the quads
+// wound down and only the DoubleSide shader's back-face flip masked it, so
+// the attribute is true geometry, not a mask. Prove-red: MUT=pudnorm
+// strips the normals call — the black material re-planted, the wire row
+// reddens while the runtime proof (real module, headless — slice 204's
+// idiom) keeps answering for the shipped geometry.
+{
+    const artRaw9079 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const simRaw9079 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const pudRaw9079 = readFileSync(new URL('../src/games/GrindCity/puddles.js', import.meta.url), 'utf8')
+    // the plant: strip the normals call from the puddle grid. The two-line
+    // anchor is unique — the ribbon helper's geo.computeVertexNormals() near
+    // the top of the file is followed by `return geo`, not the material.
+    const NORMS9079 = 'geo.computeVertexNormals()\n        const mat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.14'
+    const artMut9079 = MUT === 'pudnorm'
+        ? artRaw9079.replace(NORMS9079, 'const mat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.14')
+        : artRaw9079
+    const n9079 = (s, sub) => s.split(sub).length - 1
+
+    // the wire — the fix lives in buildPuddles and nowhere else: the normals
+    // call sits between the grid's setIndex and the lit material, the quads
+    // wind skyward beside the fan, the grid law (9 rings × 44 segs = 397
+    // vertices), the vertex-alpha k, the baseY rest state and the render-3
+    // wire are untouched, and the law module plus the sim hear no byte.
+    ok('#9079 the plaza\'s water is water, not a void — the repro cameras\' smudge is NAMED and FIXED: rayAt\'s first hit is ro3 at (-34.86, -2.78, -6.62), the pipe basin\'s own puddle mesh, and the whole smudge box (37242/37242 px) sits inside its footprint; the lit MeshStandardMaterial water shipped position/color but NO normal attribute and shaded DEGENERATE — pure black (2,1,1) before the sky IBL, flat grey (67,67,67) after — so the polar grid now computes its normals from its own triangles (slice 166\'s black-void-band remedy, the ring idiom of slices 202/204) and winds SKYWARD (the fan always did; the quads wound down and only the DoubleSide flip masked it), while the grid law (PUDDLE_RINGS 9 × PUDDLE_SEGS 44 — 397 vertices), the vertex-alpha k, the baseY rest state and the render-3 wire stay untouched and sim.js + puddles.js hear zero bytes of it (no normal vocabulary in either); prove-red: MUT=pudnorm strips the normals call — the black material re-planted, this row reds',
+        n9079(artMut9079, NORMS9079) === 1
+        && n9079(artMut9079, 'idx.push(v0, v1, v0 + PUDDLE_SEGS, v1, v1 + PUDDLE_SEGS, v0 + PUDDLE_SEGS)') === 1
+        && n9079(artMut9079, 'idx.push(0, 1 + (si + 1) % PUDDLE_SEGS, 1 + si)') === 1
+        && n9079(artMut9079, 'const PUDDLE_RINGS = 9') === 1
+        && n9079(artMut9079, 'const PUDDLE_SEGS = 44') === 1
+        && n9079(artMut9079, "geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4))") === 1
+        && n9079(artMut9079, 'mesh.userData.baseY = geo.attributes.position.array.slice()') === 1
+        && !/normal/i.test(pudRaw9079)
+        && !/computeVertexNormals/.test(simRaw9079),
+        `normals=${n9079(artMut9079, NORMS9079)} quads=${n9079(artMut9079, 'idx.push(v0, v1, v0 + PUDDLE_SEGS, v1, v1 + PUDDLE_SEGS, v0 + PUDDLE_SEGS)')} law=${n9079(artMut9079, 'const PUDDLE_RINGS = 9') + n9079(artMut9079, 'const PUDDLE_SEGS = 44')} lawClean=${!/normal/i.test(pudRaw9079)} simClean=${!/computeVertexNormals/.test(simRaw9079)}`)
+
+    // the runtime proof — the REAL module, headless (slice 204's idiom): three
+    // named basins (trench, pipe, bowl), each mesh a 397-vertex polar grid
+    // (1 hub + 9 rings × 44 segs) whose geometry carries a normal attribute
+    // of the same count, every normal unit-length and SKYWARD — measured:
+    // trench ny 1.0000 (dead flat), pipe ny ≥ 0.9955, bowl sump ny ≥ 0.7230
+    // (the steepest water tilts ~44° and still answers the sky) — and every
+    // hub exactly (0, 1, 0). Under pudnorm the import still reads the real
+    // file: the wire row above carries the prove-red, this row answers for
+    // the geometry that ships.
+    const AA9079 = await import('../src/games/GrindCity/art.js')
+    const pudG9079 = AA9079.buildPuddles({ add() {} })
+    let pudOK9079 = pudG9079.children.length === 3
+    const nyMin9079 = []
+    for (const m9079 of pudG9079.children) {
+        const pos9079 = m9079.geometry.attributes.position
+        const nrm9079 = m9079.geometry.attributes.normal
+        if (!nrm9079 || nrm9079.count !== pos9079.count || pos9079.count !== 1 + 9 * 44) {
+            pudOK9079 = false; nyMin9079.push('MISSING'); continue
+        }
+        let nyLo9079 = 9
+        for (let i = 0; i < nrm9079.count; i++) {
+            const ny9079 = nrm9079.getY(i)
+            if (Math.abs(Math.hypot(nrm9079.getX(i), ny9079, nrm9079.getZ(i)) - 1) > 1e-6) pudOK9079 = false
+            if (ny9079 <= 0.5) pudOK9079 = false   // skyward, never groundward
+            if (ny9079 < nyLo9079) nyLo9079 = ny9079
+        }
+        if (Math.abs(nrm9079.getX(0)) > 1e-9 || Math.abs(nrm9079.getY(0) - 1) > 1e-9 || Math.abs(nrm9079.getZ(0)) > 1e-9) pudOK9079 = false
+        nyMin9079.push(nyLo9079.toFixed(4))
+    }
+    ok('#9079 the runtime proof — the REAL module, headless: three named basins (trench, pipe, bowl), each mesh a 397-vertex polar grid (1 hub + 9 rings × 44 segs) whose geometry carries a normal attribute of the same count, every normal unit-length and SKYWARD — measured ny: trench 1.0000 (dead flat), pipe ≥ 0.9955, bowl sump ≥ 0.7230 (the steepest water tilts ~44° and still answers the sky) — and every hub exactly (0, 1, 0): the water faces the sky at every basin, the attribute that was missing when the pixels read black',
+        pudOK9079, `nyMin=${nyMin9079.join(',')}`)
+}
+
+// ── #9105 — THE TERMINAL'S OPEN SIDE WEARS SKY, NOT THE VOID ───────────────
+// The repro camera (seat card 12, teleport (264,0), push east — pass 166's
+// recipe, frozen pose + ray grid below) caught a pure-black slab across the
+// frame: the band between the roof beam and the platform floor, behind the
+// columns. rayAt at the band's own pixels named it: VOID — no geometry within
+// 300 m — while every other district's open face wore pale sky. The mechanism
+// is the sky dome's radius: SphereGeometry(260), origin-centred, and THE
+// TERMINAL stands at x 239.5..288.5 (PARK6 / MESH_EAST) — the rider stood
+// OUTSIDE the sky and the clear colour wore the hall's open side. The fix is
+// the coverage law: SKY_DOME_R = 360 (east of MESH_EAST 288.5 + the chase
+// rig's 8 m margin = 296.5), so every park's open faces meet the dome — a ray
+// from inside a sphere always does — and the hall wears the house gradient to
+// the horizon. Draw-only: sim.js hears zero bytes. Prove-red: MUT=domeoff
+// replants 260 — the terminal stands outside the sky again; the wire row's
+// coverage law and the runtime row's void share (15/15 = 1.000) both redden.
+{
+    const artRaw9105 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const simRaw9105 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    // the plant: replant the old radius — the coverage law breaks, the void returns
+    const R9105_OF = (s) => { const m = s.match(/export const SKY_DOME_R = (\d+)/); return m ? Number(m[1]) : NaN }
+    const artMut9105 = MUT === 'domeoff'
+        ? artRaw9105.replace('export const SKY_DOME_R = 360', 'export const SKY_DOME_R = 260')
+        : artRaw9105
+    const n9105 = (s, sub) => s.split(sub).length - 1
+    const R9105 = R9105_OF(artMut9105)
+
+    // the wire — the fix is one named constant at the dome site and nowhere
+    // else: the sphere reads the constant, the old literal is gone, the law
+    // stands east of the shelf's farthest ride point, and the sim hears none
+    ok('#9105 the terminal\'s open side wears sky, not the void — the repro camera\'s black slab is NAMED and FIXED: rayAt at the band\'s own pixels is VOID (no geometry within 300 m) because the sky dome (sphere r 260, origin-centred) does not cover THE TERMINAL (x 239.5..288.5 — the rider stood OUTSIDE the sky and the clear colour wore the hall\'s open side as the band between beam and floor); the fix is the coverage law — SKY_DOME_R = 360, east of MESH_EAST 288.5 + the chase rig\'s 8 m margin (296.5) — so every park\'s open faces meet the dome (a ray from inside a sphere always does) and the hall wears the house gradient to the horizon, draw-only (sim.js hears zero bytes); prove-red: MUT=domeoff replants 260 — the coverage law breaks (260 < 296.5) and this row reddens',
+        n9105(artMut9105, 'export const SKY_DOME_R = 360') === 1
+        && n9105(artMut9105, 'new THREE.SphereGeometry(SKY_DOME_R, 24, 12)') === 1
+        && n9105(artMut9105, 'SphereGeometry(260,') === 0
+        && R9105 > MESH_EAST + 8
+        && !/SKY_DOME_R/.test(simRaw9105),
+        `R=${R9105} law=${MESH_EAST}+8 sphere=${n9105(artMut9105, 'new THREE.SphereGeometry(SKY_DOME_R, 24, 12)')} old=${n9105(artMut9105, 'SphereGeometry(260,')} simClean=${!/SKY_DOME_R/.test(simRaw9105)}`)
+
+    // the runtime proof — the terminal-view row: the frozen repro view (pose +
+    // 15 band rays from the repro camera) ray-sampled against the SHIPPED scene
+    // graph and the source-carried dome radius, BackSide as shipped: the
+    // raycaster is the pixel sampler here (a ray that meets nothing renders the
+    // clear colour — the black band), so the row's number IS the band's
+    // black-pixel share over the band grid. Shipped: every ray meets the dome —
+    // share 0.000, under the 0.05 bar. Under domeoff the pose stands outside
+    // the sphere and all 15 rays escape — share 1.000, over the bar, row red.
+    // buildPark bakes its concrete texture through a canvas, so the check
+    // stands in a fake document for the build (recordcheck's idiom) and
+    // restores it: the raycast never touches the pixels.
+    const ctx9105 = new Proxy({}, {
+        get: (t, p) => (p in t ? t[p] : (..._a) => ({ addColorStop() {} })),
+        set: (t, p, v) => { t[p] = v; return true },
+    })
+    const prevDoc9105 = globalThis.document
+    Object.defineProperty(globalThis, 'document', {
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9105 }) },
+        configurable: true, writable: true,
+    })
+    const THREE9105 = await import('three')
+    const AA9105 = await import('../src/games/GrindCity/art.js')
+    const scene9105 = new THREE9105.Scene()
+    AA9105.buildPark(scene9105)
+    scene9105.add(new THREE9105.Mesh(
+        new THREE9105.SphereGeometry(R9105, 24, 12),
+        new THREE9105.MeshBasicMaterial({ side: THREE9105.BackSide })))
+    const POSE9105 = [264.001325, 2.4, 33.020444]
+    const DIRS9105 = [
+        [0.603929, 0.126572, 0.786924], [0.610698, 0.079934, 0.787819], [0.616206, 0.032164, 0.786928],
+        [0.437883, 0.142777, 0.887622], [0.444157, 0.090445, 0.891372], [0.449305, 0.036486, 0.892633],
+        [0.211481, 0.155228, 0.964977], [0.215077, 0.098592, 0.971608], [0.218051, 0.03986, 0.975123],
+        [-0.054259, 0.158595, 0.985852], [-0.055221, 0.100806, 0.993372], [-0.056017, 0.040781, 0.997597],
+        [-0.397648, 0.145742, 0.905889], [-0.403587, 0.092379, 0.910266], [-0.408468, 0.037285, 0.912011],
+    ]
+    const rc9105 = new THREE9105.Raycaster()
+    let void9105 = 0
+    for (const d of DIRS9105) {
+        rc9105.set(new THREE9105.Vector3(POSE9105[0], POSE9105[1], POSE9105[2]),
+            new THREE9105.Vector3(d[0], d[1], d[2]).normalize())
+        rc9105.far = 400
+        if (rc9105.intersectObjects(scene9105.children, true).length === 0) void9105++
+    }
+    if (prevDoc9105 === undefined) { try { delete globalThis.document } catch { /* keep */ } }
+    else Object.defineProperty(globalThis, 'document', { value: prevDoc9105, configurable: true, writable: true })
+    const share9105 = void9105 / DIRS9105.length
+    ok('#9105 the terminal-view row — the frozen repro view (seat card 12, teleport (264,0), push east; pose + 15 band rays frozen from the repro camera) ray-sampled against the shipped scene graph and the source-carried dome radius (BackSide as shipped): the band\'s black-pixel share = void rays / 15, the raycaster the pixel sampler (a ray meeting nothing renders the clear colour) — shipped 0.000 (every ray meets the dome: the open side wears the house gradient to the horizon), and the mutant proves the tooth (domeoff: the pose stands outside the sphere, all 15 rays escape, share 1.000 > the 0.05 bar)',
+        share9105 < 0.05, `voidShare=${share9105.toFixed(3)} (${void9105}/${DIRS9105.length}) R=${R9105}`)
+}
+
+// #9140 — THE FIT-OUT LAW: the terminal's dressing is distributed along the
+// played line and the canopy's underside wears its structure. The scout's
+// frame (the terminal stream's own seat — tick 520, rider (244,10) facing WSW)
+// showed the hall's played surface reading as an empty lot under a dead slab:
+// the edge kit hugging the north, south and east walls, nothing at eye level
+// between the lens and the horizon along the line the rider crosses. The fix
+// names the law in code (TERMINAL_LINE_BAND + TERMINAL_LINE_KIT in ambience.js)
+// and seats the dressing inside the band — planters, benches, post signs and
+// the house's jointed waiting figures — with the canopy wearing luminaire rows,
+// truss bottom flanges and hung departure boards in the shed's own steel.
+// Draw-only: sim.js hears zero bytes. Prove-red: MUT=fitoutoff empties
+// TERMINAL_LINE_ANCHORS — the distributed-dressing count falls to zero and the
+// wire row reddens.
+{
+    const ambRaw9140 = readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+    const artRaw9140 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const simRaw9140 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    // the plant: empty the line kit — the hall's dressing returns to the edges
+    const ambMut9140 = MUT === 'fitoutoff'
+        ? ambRaw9140.replace(/const TERMINAL_LINE_ANCHORS = \[[\s\S]*?\n\]/, 'const TERMINAL_LINE_ANCHORS = []')
+        : ambRaw9140
+    const n9140 = (s, sub) => s.split(sub).length - 1
+    // the wire — the band is named, the line kit is DISTRIBUTED dressing (eye-
+    // level kinds inside the anchors slice), the canopy wears its three
+    // structure moves, and the sim hears none of it
+    const slice9140 = (s) => {
+        const i = s.indexOf('const TERMINAL_LINE_ANCHORS = [')
+        const j = s.indexOf('export const TERMINAL_LINE_KIT')
+        return i >= 0 && j > i ? s.slice(i, j) : ''
+    }
+    const slc9140 = slice9140(ambMut9140)
+    const kinds9140 = ['planter', 'bench', 'sign', 'stand'].reduce((n, k) => n + (slc9140.match(new RegExp(`kind: '${k}'`, 'g')) || []).length, 0)
+    ok('#9140 the fit-out law — the terminal\'s dressing is DISTRIBUTED ALONG THE PLAYED LINE and the canopy wears its structure: TERMINAL_LINE_BAND names the band (x 242..262, z -10..16 — the west approach lane, the mouth exit and the hall\'s transit, clear of every ridden surface by the #8820 law\'s margins), TERMINAL_LINE_KIT seats eye-level dressing inside it (planters, benches, post signs, waiting figures), and the canopy\'s underside carries luminaire rows under the purlin lines, truss bottom flanges and hung departure boards in the shed\'s own steel — draw-only (sim.js hears zero bytes); prove-red: MUT=fitoutoff empties TERMINAL_LINE_ANCHORS and the distributed-dressing count falls to zero',
+        n9140(ambMut9140, 'export const TERMINAL_LINE_BAND = { x0: 242, x1: 262, z0: -10, z1: 16 }') === 1
+        && kinds9140 >= 8
+        && n9140(artRaw9140, 'THE CANOPY LAW') === 1
+        && n9140(artRaw9140, 'const housing = new THREE.Mesh') === 1
+        && n9140(artRaw9140, 'const flange = new THREE.Mesh') === 1
+        && n9140(artRaw9140, 'const frame6 = new THREE.Mesh') === 1
+        && !/TERMINAL_LINE/.test(simRaw9140),
+        `kinds=${kinds9140} band=${n9140(ambMut9140, 'export const TERMINAL_LINE_BAND')} canopy=${n9140(artRaw9140, 'THE CANOPY LAW')} simClean=${!/TERMINAL_LINE/.test(simRaw9140)}`)
+
+    // the runtime row — the shipped scene wears the law: every line anchor
+    // sits inside the band on flat floor and off every ridden surface (the
+    // #8820 kit law's own filter), every anchor carries scene geometry at eye
+    // level (the kit renderer covers every kind it names — a dropped kind
+    // reddens this row), and the canopy wears its luminaire rows and hung
+    // boards above the hall
+    const ctx9140 = new Proxy({}, {
+        get: (t, p) => (p in t ? t[p] : (..._a) => ({ addColorStop() {} })),
+        set: (t, p, v) => { t[p] = v; return true },
+    })
+    const prevDoc9140 = globalThis.document
+    Object.defineProperty(globalThis, 'document', {
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9140 }) },
+        configurable: true, writable: true,
+    })
+    const THREE9140 = await import('three')
+    const AMBC9140 = await import('../src/games/GrindCity/ambience.js')
+    const AA9140 = await import('../src/games/GrindCity/art.js')
+    const scene9140 = new THREE9140.Scene()
+    AA9140.buildPark(scene9140)
+    await AA9140.buildCity(scene9140)
+    scene9140.updateMatrixWorld(true)
+    const meshes9140 = []
+    scene9140.traverse((o) => { if (o.isMesh) meshes9140.push(o.getWorldPosition(new THREE9140.Vector3())) })
+    const bad9140 = AMBC9140.TERMINAL_LINE_KIT.filter((c) => {
+        if (c.x < AMBC9140.TERMINAL_LINE_BAND.x0 || c.x > AMBC9140.TERMINAL_LINE_BAND.x1) return true
+        if (c.z < AMBC9140.TERMINAL_LINE_BAND.z0 || c.z > AMBC9140.TERMINAL_LINE_BAND.z1) return true
+        if (Math.abs(park6Height(c.x, c.z)) > 1e-9) return true
+        if (c.x > RAMP6.x0 - 2 && c.x < MEZZ6.x1 + 2 && c.z > MEZZ6.z0 - 2 && c.z < MEZZ6.z1 + 2) return true
+        for (const r of TERMINAL_RAILS) {
+            if (c.x > Math.min(r.ax, r.bx) - 2 && c.x < Math.max(r.ax, r.bx) + 2
+                && c.z > Math.min(r.az, r.bz) - 2 && c.z < Math.max(r.az, r.bz) + 2) return true
+        }
+        if (c.x > WALL6.x0 - 2 && c.x < WALL6.x1 + 2 && c.z > WALL6.z0 - 2 && c.z < WALL6.z1 + 2) return true
+        if (c.x > KICKER6.x0 - 2 && c.x < KICKER6.x1 + 2 && c.z > KICKER6.z0 - 2 && c.z < KICKER6.z1 + 2) return true
+        const rzT = c.z < MOUND6.z ? MOUND6.rzN : MOUND6.rzS
+        const m2 = ((c.x - MOUND6.x) / (MOUND6.rx * 1.15)) ** 2 + ((c.z - MOUND6.z) / (rzT * 1.15)) ** 2
+        if (m2 < 1) return true
+        for (const d of DESKS6) {
+            if (c.x > d.x - 3 && c.x < d.x + 3 && c.z > d.z - 3 && c.z < d.z + 3) return true
+        }
+        if (c.x > TERMINAL_SEAT.x - 3 && c.x < TERMINAL_SEAT.x + 3 && c.z > TERMINAL_SEAT.z - 3 && c.z < TERMINAL_SEAT.z + 3) return true
+        return false
+    })
+    const dressed9140 = AMBC9140.TERMINAL_LINE_KIT.filter((c) => meshes9140.some((p) =>
+        Math.abs(p.x - c.x) < 1 && Math.abs(p.z - c.z) < 1 && p.y > 0.2 && p.y < 3.4)).length
+    const rows9140 = meshes9140.filter((p) => p.y > 6.4 && p.y < 7.2 && (Math.abs(p.x - 252) < 1 || Math.abs(p.x - 276) < 1)).length
+    const boards9140 = meshes9140.filter((p) => Math.abs(p.y - 5.3) < 0.1 && Math.abs(p.x - 250) < 2.5).length
+    if (prevDoc9140 === undefined) { try { delete globalThis.document } catch { /* keep */ } }
+    else Object.defineProperty(globalThis, 'document', { value: prevDoc9140, configurable: true, writable: true })
+    ok('#9140 the fit-out\'s runtime row — the shipped scene wears the law: every TERMINAL_LINE_KIT anchor sits inside TERMINAL_LINE_BAND on flat floor and off every ridden surface (the #8820 kit law\'s own filter), every anchor carries scene geometry at eye level (the kit renderer covers every kind it names — a dropped kind reddens this row), and the canopy wears its luminaire rows (x 252/276) and hung departure boards above the hall',
+        bad9140.length === 0 && dressed9140 === AMBC9140.TERMINAL_LINE_KIT.length
+        && AMBC9140.TERMINAL_LINE_KIT.length >= 8 && rows9140 >= 4 && boards9140 >= 2,
+        `bad=${bad9140.length} dressed=${dressed9140}/${AMBC9140.TERMINAL_LINE_KIT.length} rows=${rows9140} boards=${boards9140}`)
+}
+
+// #9160 — THE LINE DRESSING LAW: the commons' dressing is distributed along
+// the played line and not clustered at the edges. The pass-175 play-scout's
+// frame (seed 7, ?stage=10, right held 240 ticks, 1280x720) showed the
+// drop-in's band reading as a bare jointed slab: the district's kit hugging
+// the frame's edges (the pit's machinery pile and the brick towers left, the
+// poles and the signpost right) with nothing at eye level or mid-ground along
+// the line the rider circles — ONE tree, ONE lamp, TWO poles, ONE sign, a
+// SINGLE pedestrian across the whole band. The fix names the law in code
+// (COMMONS_LINE_BAND + COMMONS_LINE_KIT in ambience.js) and seats the
+// commons' own family beside the band — lamps, trees, benches, beds, a hedge —
+// plus the pit's own scatter at the seam column (the tires and rubble idiom,
+// the quarry's own hex), and joins the line kit to the camera's refusal set
+// so the chase camera never stands inside one of its columns (#9001/#9054's
+// law). Draw-only: sim.js hears zero bytes. Prove-red: MUT=commonslineoff
+// empties COMMONS_LINE_ANCHORS — the distributed-dressing count falls to zero
+// and the wire row reddens.
+{
+    const ambRaw9160 = readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+    const artRaw9160 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const simRaw9160 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    // the plant: empty the line kit — the commons' band returns to the edges
+    const ambMut9160 = MUT === 'commonslineoff'
+        ? ambRaw9160.replace(/const COMMONS_LINE_ANCHORS = \[[\s\S]*?\n\]/, 'const COMMONS_LINE_ANCHORS = []')
+        : ambRaw9160
+    const n9160 = (s, sub) => s.split(sub).length - 1
+    const slice9160 = (s) => {
+        const i = s.indexOf('const COMMONS_LINE_ANCHORS = [')
+        const j = s.indexOf('export const COMMONS_LINE_KIT')
+        return i >= 0 && j > i ? s.slice(i, j) : ''
+    }
+    const slc9160 = slice9160(ambMut9160)
+    const kinds9160 = ['lamp', 'oak', 'pine', 'bench', 'flower', 'hedge', 'tires', 'rubble']
+        .reduce((n, k) => n + (slc9160.match(new RegExp(`kind: '${k}'`, 'g')) || []).length, 0)
+    ok('#9160 the line dressing law — the commons\' dressing is DISTRIBUTED ALONG THE PLAYED LINE: COMMONS_LINE_BAND names the band (x 152..176, z -46..-36 — the south apron and the seam column\'s south shoulder, clear of the seat, the berm, the garden, the kicker, the esplanade and every walker circuit by the #8727 kit law\'s margins), COMMONS_LINE_KIT seats the commons\' own family beside it (lamps, trees, benches, beds, a hedge) plus the pit\'s scatter at the seam (tires, rubble — the quarry\'s own idiom and hex), the line kit joins PROP_COLLIDERS so the camera\'s sight-line walk refuses its columns, and the sim hears none of it; prove-red: MUT=commonslineoff empties COMMONS_LINE_ANCHORS and the distributed-dressing count falls to zero',
+        n9160(ambMut9160, 'export const COMMONS_LINE_BAND = { x0: 152, x1: 176, z0: -46, z1: -36 }') === 1
+        && kinds9160 >= 10
+        && n9160(artRaw9160, "c.kind === 'tires'") >= 2
+        && n9160(artRaw9160, "c.kind === 'rubble'") >= 2
+        && n9160(ambMut9160, '...COMMONS_LINE_KIT.filter(') === 1
+        && !/COMMONS_LINE/.test(simRaw9160),
+        `kinds=${kinds9160} band=${n9160(ambMut9160, 'export const COMMONS_LINE_BAND')} simClean=${!/COMMONS_LINE/.test(simRaw9160)}`)
+
+    // the runtime row — the shipped scene wears the law: every line anchor
+    // sits inside the band on flat lawn and off every ridden surface (the
+    // #8727 kit law's own filter), every anchor carries scene geometry at eye
+    // level or mid-ground (the kit renderer covers every kind it names — a
+    // dropped kind reddens this row), and the line kit stands in the camera's
+    // refusal set
+    const ctx9160 = new Proxy({}, {
+        get: (t, p) => (p in t ? t[p] : (..._a) => ({ addColorStop() {} })),
+        set: (t, p, v) => { t[p] = v; return true },
+    })
+    const prevDoc9160 = globalThis.document
+    Object.defineProperty(globalThis, 'document', {
+        value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx9160 }) },
+        configurable: true, writable: true,
+    })
+    const THREE9160 = await import('three')
+    const AMBC9160 = await import('../src/games/GrindCity/ambience.js')
+    const AA9160 = await import('../src/games/GrindCity/art.js')
+    const scene9160 = new THREE9160.Scene()
+    AA9160.buildPark(scene9160)
+    await AA9160.buildCity(scene9160)
+    scene9160.updateMatrixWorld(true)
+    const meshes9160 = []
+    scene9160.traverse((o) => { if (o.isMesh) meshes9160.push(o.getWorldPosition(new THREE9160.Vector3())) })
+    const bad9160 = AMBC9160.COMMONS_LINE_KIT.filter((c) => {
+        if (c.x < AMBC9160.COMMONS_LINE_BAND.x0 || c.x > AMBC9160.COMMONS_LINE_BAND.x1) return true
+        if (c.z < AMBC9160.COMMONS_LINE_BAND.z0 || c.z > AMBC9160.COMMONS_LINE_BAND.z1) return true
+        if (Math.abs(park4Height(c.x, c.z)) > 0.05) return true
+        if (Math.hypot(c.x - COMMONS_SEAT.x, c.z - COMMONS_SEAT.z) < 3) return true
+        const b2 = ((c.x - BERM4.x) / (BERM4.rx * 1.15)) ** 2 + ((c.z - BERM4.z) / (BERM4.rz * 1.15)) ** 2
+        if (b2 < 1) return true
+        const g2 = ((c.x - GARDEN4.x) / (GARDEN4.rx * 1.15)) ** 2 + ((c.z - GARDEN4.z) / (GARDEN4.rz * 1.15)) ** 2
+        if (g2 < 1) return true
+        if (c.x > KICKER4.x0 - 2 && c.x < KICKER4.x1 + 2 && c.z > KICKER4.z0 - 2 && c.z < KICKER4.z1 + 2) return true
+        if (c.z > LEDGE4.z0 - 2 && c.z < LEDGE4.z1 + 2) return true
+        for (const r of PARK4_RAILS) {
+            if (c.x > Math.min(r.ax, r.bx) - 2 && c.x < Math.max(r.ax, r.bx) + 2
+                && c.z > Math.min(r.az, r.bz) - 2 && c.z < Math.max(r.az, r.bz) + 2) return true
+        }
+        return false
+    })
+    const dressed9160 = AMBC9160.COMMONS_LINE_KIT.filter((c) => meshes9160.some((p) =>
+        Math.abs(p.x - c.x) < 1 && Math.abs(p.z - c.z) < 1 && p.y > 0.2 && p.y < 3.4)).length
+    if (prevDoc9160 === undefined) { try { delete globalThis.document } catch { /* keep */ } }
+    else Object.defineProperty(globalThis, 'document', { value: prevDoc9160, configurable: true, writable: true })
+    ok('#9160 the line dressing\'s runtime row — the shipped scene wears the law: every COMMONS_LINE_KIT anchor sits inside COMMONS_LINE_BAND on flat lawn and off every ridden surface (the #8727 kit law\'s own filter), every anchor carries scene geometry at eye level or mid-ground (the kit renderer covers every kind it names — a dropped kind reddens this row), and the refusal set carries the kit\'s OCCLUDING columns only (the lamp column at 155.5,-40 stands in PROP_COLLIDERS; the bench column at 158.5,-39 stands below the lens→skater line and stays off it — #9001\'s post law)',
+        bad9160.length === 0 && dressed9160 === AMBC9160.COMMONS_LINE_KIT.length
+        && AMBC9160.COMMONS_LINE_KIT.length >= 10
+        && AMBC9160.PROP_COLLIDERS.some((p) => Math.abs(p.x - 155.5) < 0.01 && Math.abs(p.z + 40) < 0.01)
+        && !AMBC9160.PROP_COLLIDERS.some((p) => Math.abs(p.x - 158.5) < 0.01 && Math.abs(p.z + 39) < 0.01),
+        `bad=${bad9160.length} dressed=${dressed9160}/${AMBC9160.COMMONS_LINE_KIT.length} colliders=${AMBC9160.PROP_COLLIDERS.length}`)
 }
 
 // Verdict contract (#6203, #7978): these tail lines are the only signal the

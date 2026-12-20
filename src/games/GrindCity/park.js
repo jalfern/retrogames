@@ -487,11 +487,46 @@ export const CHUTE3 = { x0: 138, floor: -4.6, cut: 0.9, hw: 3, fade: 0.7 }
 // rim is the waist crest — x 118, the bowl's b2 = 1 line, flat 0 apron under
 // it: the flow line's own steel. A low kicker launch dips into the window
 // and is caught; a speed carrier flies over it exactly as the terrain always
-// did; the stall reads it through lipNear's own reach.
+// did; the stall reads it through lipNear's own reach. #8974 appended the
+// quarry's link rail as the fourth (bare, kind 'rail' — the #8890 lot-link's
+// own vocabulary), so the benches' ledge line answers steel north of the
+// bench, and #8989 appended its south sentence as the fifth — the exact
+// mirror: the bench line's south tip answers steel south of the bench.
 export const PARK3_RAILS = [
     { id: 'shelf-north', ax: 114.7, ay: 1.55, az: 11, bx: 114.7, by: 1.55, bz: 29, kind: 'rail', lip: true },
     { id: 'shelf-south', ax: 114.7, ay: 1.55, az: -29, bx: 114.7, by: 1.55, bz: -11, kind: 'rail', lip: true },
     { id: 'pit-rim', ax: 118, ay: 0.7, az: -5, bx: 118, by: 0.7, bz: 5, kind: 'coping' },
+    // The link rail — #8974 THE QUARRY BENCHES RIDE THE LINE: the quarry's
+    // first RAIL LINE link, the #8890 lot-link's own shape one park further
+    // west. ONE collinear rail on the bench line's own axis (x = 114.7, the
+    // shelves' ledge line), house 0.7 over the flat apron north of the bench
+    // (the bench band ends at z 32; ground 0 beyond — the mount law's
+    // every-sample read), the link seated z 32..37 with its foot AT the
+    // fade's end: shelf-north's tip pop (z 29, y 1.55) is near-flat — the
+    // feet cross the link's own level (y 0.7) at z ≈ 32.4, inside the span —
+    // and the 1.5 s window carries the catch: steel left, steel caught, air
+    // between. The link's tip pops the rider onto the quarry's flat north
+    // apron. Appended LAST inside PARK3_RAILS: the #8761 three keep 17..19
+    // byte-identical, and the districts below the seam ride the rail table's
+    // own re-pin (#8793 composed the East mid-list the same way).
+    { id: 'quarry-link', ax: 114.7, ay: 0.7, az: 32, bx: 114.7, by: 0.7, bz: 37, kind: 'rail' },
+    // The south sentence — #8989 THE BENCH LINE'S SOUTH SENTENCE: the exact
+    // mirror of the north link, one park sentence further south. ONE
+    // collinear rail on the bench line's own axis (x = 114.7, the shelves'
+    // ledge line), house 0.7 over the flat apron south of the bench — the
+    // Math.abs(z) terrace is symmetric, measured: park3Height reads 0.850
+    // across z −29..−11, fades to 0.000 by z −32, flat 0.000 from −32
+    // through −37 (the north reads the identical mirror) — the link seated
+    // z −32..−37 with its foot AT shelf-south's fade end ("not a metre past
+    // the tip"): shelf-south's tip pop (z −29, y 1.55) is near-flat — the
+    // feet cross the link's own level (y 0.7) at z ≈ −32.4, inside the
+    // span — and the 1.5 s window carries the catch: steel left, steel
+    // caught, air between. The link's tip pops the rider onto the quarry's
+    // flat south apron. Appended LAST inside PARK3_RAILS: the quarry's five
+    // keep their relative order, and the districts below the seam ride the
+    // rail table's own re-pin (#8793 composed the East mid-list the same
+    // way).
+    { id: 'quarry-link-south', ax: 114.7, ay: 0.7, az: -32, bx: 114.7, by: 0.7, bz: -37, kind: 'rail' },
 ]
 
 /** The East District's surface height at (x, z). Same laws as parkHeight,
@@ -683,6 +718,27 @@ export const LEDGE4 = { x0: 154, x1: 194, z0: 40, z1: 42.5, h: 0.9 }
 export const PARK4_RAILS = [
     { id: 'esplanade', ax: 156, ay: 1.6, az: 41.2, bx: 192, by: 1.6, bz: 41.2, kind: 'rail', lip: true, deck: true },
     { id: 'garden-rim', ax: 169, ay: 0.7, az: 5, bx: 169, by: 0.7, bz: 11, kind: 'coping' },
+    // #8999 — THE COMMONS ARCADES RIDE THE LINE: the commons' first RAIL LINE
+    // link, #8890's list's unowned sentence. ONE collinear rail on the
+    // esplanade's own axis (z 41.2, the ledge's line), house 0.7 over the
+    // flat WEST apron — the esplanade's granite fades to 0 at the band's west
+    // edge (park4Height reads 0 from x 152 through 154 at z 41.2, and
+    // park3Height reads 0 at the seam column 152), so the link is the
+    // apron's own 2 m (x 152..154), NOT the house 5 m — a 5 m span would
+    // straddle the fade and fail the mount law. The seat is the flight's own
+    // answer: the rider rides the esplanade WEST (heading is its a→b axis
+    // reversed), and the tip pop at the x 156 end (y 1.62, vy 1.2 — the
+    // measured pop) is near-flat — the feet cross the link's own level
+    // (y 0.7) at x ≈ 153, inside the span, and the 1.5 s window carries the
+    // catch (measured: the catch reads 0.42 s after the pop, x ≈ 153, inside
+    // RAIL_LINE_WINDOW). The rim axis is dead: the garden rim's 0.7 pop lands
+    // 0.558 below at the cooldown's expiry — outside the GRIND_DY 0.52
+    // window, a 0.7 rail cannot feed a 0.7 pop. The link's tip pops the rider
+    // over the seam column (152 pours flat 0 both parks, measured) onto the
+    // quarry's apron. Appended LAST inside PARK4_RAILS: the #8761 two keep
+    // 22..23 byte-identical, and the districts below the seam ride the rail
+    // table's own re-pin (#8793 composed the East mid-list the same way).
+    { id: 'commons-link', ax: 152, ay: 0.7, az: 41.2, bx: 154, by: 0.7, bz: 41.2, kind: 'rail' },
 ]
 
 // #8761 — TWO MORE DISTRICTS' STEEL IS LIVE: the latch world grows the
@@ -836,9 +892,10 @@ export const CURB5 = { x0: 198, x1: 236, z0: 44, z1: 45.5, h: 0.45 }
 // in code (docs/ART.md), squared to the lot's grid. Appended LAST into
 // RAILS so every stored grind.ri index into the plaza/East/quarry/commons/
 // terminal steel rides untouched (the TERMINAL_RAILS precedent #8820, the
-// deck-bar law #8096). All three ride bare — kind 'rail', no lip/deck/spot
-// flags, the terminal's own vocabulary — and the #7816 dormancy law is
-// RETIRED for the lot (this IS the later slice the law waited for).
+// deck-bar law #8096). All four ride bare (#8890 appended the lot's link
+// rail as the fourth) — kind 'rail', no lip/deck/spot flags, the terminal's
+// own vocabulary — and the #7816 dormancy law is RETIRED for the lot (this
+// IS the later slice the law waited for).
 export const PARK5_RAILS = [
     // The deck-edge line — the house law 0.7 over DECK5's crisp south pour
     // lip (the deck top 2.0 + 0.7 = 2.7, at z = DECK5.z1 = -16: the
@@ -869,6 +926,17 @@ export const PARK5_RAILS = [
     // ground-aware leg base) and its trail ribbon is skipped (the #5655
     // parkHeight plane would float above the drained floor).
     { id: 'foundation-beam', ax: 232.5, ay: 0.15, az: 21, bx: 232.5, by: 0.15, bz: 37, kind: 'rail' },
+    // The link rail — #8890 THE RAIL LINE SPREADS, the lot's first RAIL
+    // LINE link: one collinear east-west rail at the deck-line's own
+    // z (-16), house 0.7 over the flat asphalt east of the deck (the
+    // pour's east face fades out at x 233; the link stands a metre beyond
+    // it, x 234..239). The deck-line's tip pop carries the rider down onto
+    // it inside the latch window — steel left, steel caught, air between,
+    // the #3941 link law's own read at the park's cruise floor — and the
+    // link's tip pops the rider across the seam column (240 pours flat 0,
+    // #8820's law) onto the terminal's concourse floor. Appended LAST
+    // inside PARK5_RAILS: the #8871 three keep 24..26 byte-identical.
+    { id: 'lot-link', ax: 234, ay: 0.7, az: -16, bx: 239, by: 0.7, bz: -16, kind: 'rail' },
 ]
 
 /** The lot's surface height at (x, z). The same helper laws (ss/band), a
@@ -1003,6 +1071,34 @@ export const DESK6_H = 0.55
 export const TERMINAL_RAILS = [
     { id: 'mezz-rail', ax: 251, ay: 2.9, az: -14, bx: 265, by: 2.9, bz: -14, kind: 'rail' },
     { id: 'gate-line', ax: 272, ay: 0.7, az: 10, bx: 284, by: 0.7, bz: 10, kind: 'rail' },
+    // #9052 — THE TERMINAL PLATFORMS RIDE THE LINE: the terminal's first
+    // RAIL LINE link, #8890's list's LAST unowned sentence. ONE collinear
+    // rail on the mezzanine run's own axis (z -14, the slab's south edge
+    // line), house 0.7 over the flat WEST approach — the ramp's west face
+    // is the climb and its foot stands at x 246 (park6Height reads 0.000
+    // at 246.0 and 0.095 at 246.5, the smoothstep's own toe), so the link
+    // is the approach's own 3 m (x 243.2..246.2): its foot (the a end,
+    // east) stands at the ramp's toe where the ground still reads 0.001 at
+    // the mount law's first sample (t 0.05 → x 246.05), and the span
+    // never straddles the climb. The seat is the flight's own answer: the
+    // rider rides the mezzanine run WEST (heading is its a→b axis
+    // reversed, toward the x 251 tip — the #8999 mirror's own law), and
+    // the tip pop (y 2.92, vy 1.2 — the measured pop) clears the ramp's
+    // crest by 0.75 and the drive's own latch takes him 0.65 s after the
+    // pop at x 246.09 — 0.11 west of the foot, inside the span (the
+    // ballistic feet-cross of the link's level, y 0.7, at x ≈ 245.8 —
+    // 0.37 west of the foot, the #8974 foot law's own 0.4 — is the same
+    // flight a tick later) — and the 1.5 s window carries the catch with
+    // room (measured, inside RAIL_LINE_WINDOW). The east tip is dead: the pop at the x 265 end
+    // meets the bearing wall's full-height face (WALL6, 3.0 at z -14) a
+    // metre out — a tumble, measured. The gate line's east tip is dead
+    // too: its pop's run-out crosses the world's east bound (288). The
+    // link's tip pops the rider across the seam column (240 pours flat 0,
+    // #8820's law — the #8999 seam's own outcome) and the run-out reads at
+    // rest on the flat. Appended LAST inside TERMINAL_RAILS: the #8820
+    // two keep 25..26 byte-identical, and the lot's four ride the rail
+    // table's own re-pin below (#8793's precedent).
+    { id: 'terminal-link', ax: 246.2, ay: 0.7, az: -14, bx: 243.2, by: 0.7, bz: -14, kind: 'rail' },
 ]
 
 // #8858 — THE YARDS: the seventh park, east of the terminal. The terminal's
@@ -1094,9 +1190,21 @@ export const YARDS_RAILS = [
 // rides untouched, the deck-bar precedent #8096).
 // #8871 — the array's sixth source: PARK5_RAILS, the lot's own steel,
 // appended LAST (the TERMINAL_RAILS precedent, #8820) so every stored
-// grind.ri index — the plaza's 0..10, the East's 11..16, the quarry's
-// 17..19, the commons' 20..21, the terminal's 22..23, the lot's 24..26 —
-// rides untouched, and the yards' two take 27..28.
+// grind.ri index — the plaza's 0..10, the East's 11..16 — rides untouched;
+// #8974 appended the quarry's link rail LAST inside PARK3_RAILS, so the
+// quarry's four take 17..20, the commons' two 21..22, the terminal's two
+// 23..24 and the lot's four 25..28 (the pins re-anchor the seam, #8793's
+// own precedent — the East composed mid-list the same way).
+// #8989 appended the quarry's south sentence LAST inside PARK3_RAILS (the
+// quarry's five take 17..21), and #8999 appended the commons' link rail LAST
+// inside PARK4_RAILS — the pins re-anchor the seam again: the commons' three
+// take 22..24, the terminal's two 25..26 and the lot's four 27..30 (#8793's
+// own precedent). #9052 appended the terminal's link rail LAST inside
+// TERMINAL_RAILS — the seam re-pins once more: the terminal's three take
+// 25..27 and the lot's four 28..31 (#8793's own precedent).
+// #8858 appended the yards' two LAST after the lot (gantry-beam, yard-track
+// take 32..33) — the append-only law holds: every stored grind.ri index in
+// the six districts rides untouched.
 export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS]
 
 /** The terminal's surface height at (x, z). The same helper laws (ss/band),
@@ -1116,11 +1224,9 @@ export function park6Height(x, z) {
     }
     // The wall — the ridge with the broken window: the notch drops the wall
     // to its sill, the rest stands at full height. max() against the field.
-    if (x > WALL6.x0 - 0.6 && x < WALL6.x1 + 0.6 && z > WALL6.z0 && z < WALL6.z1) {
-        const inWindow = z > WINDOW6.z0 && z < WINDOW6.z1
-        const wh = inWindow ? WINDOW6.sill : WALL6.h
-        h = Math.max(h, wh * band(x, WALL6.x0 - 0.6, WALL6.x0, WALL6.x1, WALL6.x1 + 0.6))
-    }
+    // (#9011: the term itself IS wallFieldHeight below — the wall's own voice
+    // reads the same field, one law, one expression.)
+    h = Math.max(h, wallFieldHeight(x, z))
     // The kicker — K2's law (a pow(ss, 2) wedge) facing the window (+x):
     // the zero grade at the west end is the roll-on, the crest's step-off
     // is the launch over the sill.
@@ -1139,6 +1245,22 @@ export function park6Height(x, z) {
             band(z, d.z - 0.85, d.z - 0.55, d.z + 0.55, d.z + 0.85)
     }
     return h
+}
+
+/** The wall field's OWN height at (x, z) — the bearing ridge where the notch
+ *  does not drop it, the sill where it does, 0 outside the band. THE WALL'S
+ *  OWN VOICE (#9011): the sim's landing snap and grounded follow ask this,
+ *  never max() — no other field's height enters the question, so the sill's
+ *  floor route, the mezzanine's slab, the kicker's face, the roof, the
+ *  transitions, the banks and the desks keep their own laws untouched. One
+ *  law, one expression: park6Height's wall term IS this function. */
+export function wallFieldHeight(x, z) {
+    if (x > WALL6.x0 - 0.6 && x < WALL6.x1 + 0.6 && z > WALL6.z0 && z < WALL6.z1) {
+        const inWindow = z > WINDOW6.z0 && z < WINDOW6.z1
+        const wh = inWindow ? WINDOW6.sill : WALL6.h
+        return wh * band(x, WALL6.x0 - 0.6, WALL6.x0, WALL6.x1, WALL6.x1 + 0.6)
+    }
+    return 0
 }
 
 /** The terminal's gradient — park5GradAt's central-difference law on

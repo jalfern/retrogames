@@ -23,7 +23,7 @@
 //   short at a practice line, one rider, nothing banked; the first race of
 //   a session chains off its end.
 
-import { buildCourse, buildWarmupCourse, terrainY, segAt, featureLift, HEATS, WALL_X, tournament, gapAt, expressAt, GAP_X, DS } from './course.js'
+import { buildCourse, buildWarmupCourse, terrainY, segAt, featureLift, HEATS, WALL_X, tournament, gapAt, expressAt, GAP_X, DS, COURSE_COUNT, venueById, venueCourseIdx } from './course.js'
 import { decide, PACE, SKILL, cpuMiss } from './planner.js'
 
 export const FIXED_DT = 1000 / 60
@@ -142,17 +142,22 @@ const NAMES = ['JEFF', 'MAC', 'RIFF', 'SIG', 'TYRONE', 'KAELI']
 
 // #8002 item 4: the rider roster — the original's character select offered
 // riders across classes, each with its own statistics; here the six seats
-// were only CPU pace caps (no choice, no stats, no class). Six original
-// riders in three classes of two, each carrying three modest multipliers
-// the sim ACTUALLY applies: top (the speed ceiling, riding the existing
-// pace law), spin (spin + flip rate — the acrobat's air) and tuck (the aero
-// push on the hill). Seat 0 is the neutral all-rounder, so makeGame('race')
-// with no pick is byte-identical play; the CPU seats keep their pace caps.
+// were only CPU pace caps (no choice, no stats, no class). Eight original
+// riders (#9024 — the cabinet wore eight: four at the start, the rest earned
+// with circuit results), each carrying three modest multipliers the sim
+// ACTUALLY applies: top (the speed ceiling, riding the existing pace law),
+// spin (spin + flip rate — the acrobat's air) and tuck (the aero push on the
+// hill). Seat 0 is the neutral all-rounder, so makeGame('race') with no pick
+// is byte-identical play; the CPU seats keep their pace caps. Seats are
+// APPEND-ONLY: the saved unlock book (ssx.riders.v1) holds rider INDICES,
+// so reordering would hand a player the wrong riders.
 export const RIDER_CLASSES = ['ALLAROUND', 'FREESTYLER', 'DOWNHILLER']
 // #8002 item 4 stage 2 — the unlock ladder: `earn` marks an EARNED seat and
 // names its gate (progress.js tests the law against the run's book); the
 // seats without it ride from the first boot, one per class. The earned law
 // is the original's — riders are won with circuit results, not handed out.
+// #9024 — the last two seats are the house's top medal tiers: the house
+// already pays silver/gold (#9002), and the medals now open riders too.
 export const ROSTER = [
     { name: 'JEFF', klass: 'ALLAROUND', stats: { top: 1.0, spin: 1.0, tuck: 1.0 } },
     { name: 'MAC', klass: 'ALLAROUND', stats: { top: 1.02, spin: 1.02, tuck: 1.0 }, earn: 'WIN THE MOUNTAIN' },
@@ -160,8 +165,10 @@ export const ROSTER = [
     { name: 'SIG', klass: 'FREESTYLER', stats: { top: 1.0, spin: 1.05, tuck: 1.02 }, earn: 'CLEAR THE HOUSE' },
     { name: 'TYRONE', klass: 'DOWNHILLER', stats: { top: 1.04, spin: 0.97, tuck: 1.05 } },
     { name: 'KAELI', klass: 'DOWNHILLER', stats: { top: 1.03, spin: 0.98, tuck: 1.04 }, earn: 'PODIUM IN THE CIRCUIT' },
+    { name: 'NOVA', klass: 'FREESTYLER', stats: { top: 0.98, spin: 1.07, tuck: 1.01 }, earn: 'SILVER IN THE HOUSE' },
+    { name: 'VEX', klass: 'ALLAROUND', stats: { top: 1.02, spin: 1.03, tuck: 1.02 }, earn: 'GOLD IN THE HOUSE' },
 ]
-export const RIDER_COLORS = [0x3ec8ff, 0xff4fa3, 0xffc23e, 0x7bff5e, 0xb381ff, 0xff7a3e]
+export const RIDER_COLORS = [0x3ec8ff, 0xff4fa3, 0xffc23e, 0x7bff5e, 0xb381ff, 0xff7a3e, 0xff4646, 0x3effd8]
 
 // #7580: the argument is SECONDS (the HUD passes g.heatT / 60), not ticks —
 // the old body read it as ticks, so the race clock swept integer seconds
@@ -175,7 +182,8 @@ export const fmtTime = (t) => {
 
 function newRider(i, isP, gridBack, stats) {
     return {
-        id: i, isP, name: isP ? 'YOU' : NAMES[i],
+        // #9022: seat 1 is the couch's second human — named P2, never YOU.
+        id: i, isP, name: isP ? (i === 1 ? 'P2' : 'YOU') : NAMES[i],
         // #8002 item 4: the player's rider card — null for the CPU seats,
         // which keep the plain pace law.
         stats: stats || null,
@@ -201,31 +209,61 @@ function newRider(i, isP, gridBack, stats) {
     }
 }
 
-export function makeGame(mode = 'race', seed = 0, riderId = 0) {
+export function makeGame(mode = 'race', seed = 0, riderId = 0, opts = {}) {
     // #8002 item 4: the picked rider card rides into the game — seat 0's
     // neutral all-rounder is the default, so an unpicked game is unchanged.
     const pick = ROSTER[riderId] || ROSTER[0]
+    // #9022: the couch 2P law — seat 1 is a second human on the same
+    // keyboard (desktop option per Jon; the component never sets twoP on a
+    // touch device or in an online room). P2's card is the next roster seat
+    // after P1's pick — the select screen stays a single-card browse.
+    // Warmup stays solo: the coach text names P1's keys and its end books
+    // are single-rider, so a 2P session practices via freeride instead.
+    const twoP = !!opts.twoP && mode !== 'warmup'
+    const p2pick = ROSTER[(riderId + 1) % ROSTER.length] || ROSTER[0]
     // #8002 item 5: the warmup rides the opening of the course you are about
     // to race, cut short at a practice line — solo, no clock against you,
     // nothing banked. The component chains the first race of the session off
     // the warmup's end; makeGame('race') itself is byte-identical to before.
-    const courseIdx = mode === 'showoff' ? 2 : tournament(seed)[0]
+    // #9023: the secret venues ride their own slot past the rotation. The sim
+    // enforces only the MODE law — a venue rides in the mode it demands
+    // (course.js owns the pairing); anything else (unknown id, mode mismatch)
+    // is ignored and the game is byte-identical to the pre-venue build. The
+    // earn laws live in progress.js; the component checks them before it
+    // passes opts.venue.
+    const venue = opts.venue ? venueById(opts.venue) : null
+    const venueOk = !!(venue && venue.mode === mode)
+    const courseIdx = venueOk
+        ? venueCourseIdx(venue.id)
+        : mode === 'showoff' ? 2 : tournament(seed)[0]
     const g = {
         mode, seed, tick: 0,
+        twoP,
+        venue: venueOk ? venue.id : null,
         heat: 0, course: mode === 'warmup' ? buildWarmupCourse(courseIdx) : buildCourse(courseIdx),
         phase: 'count', count: 180, runT: 0, heatT: 0,
         // #7990: freeride is the practice ride — one rider, the whole mountain,
         // nobody to beat. The field, the standings and the classify are race
         // furniture; freeride keeps the hill and the trick economy only.
         // #8002 item 5: the warmup rides the same solo law on a short slope.
-        riders: mode === 'freeride' || mode === 'warmup'
-            ? [newRider(0, true, 2, pick.stats)]
-            : Array.from({ length: 6 }, (_, i) => newRider(i, i === 0, mode === 'showoff' ? i * 2 : (i === 0 ? 2 : i - 1), i === 0 ? pick.stats : null)),
+        // #9022: freeride 2P seats both humans on the practice line — the
+        // first to the line ends the session and books BOTH seats' totals.
+        riders: mode === 'freeride'
+            ? (twoP
+                ? [newRider(0, true, 2, pick.stats), newRider(1, true, 2, p2pick.stats)]
+                : [newRider(0, true, 2, pick.stats)])
+            : mode === 'warmup'
+                ? [newRider(0, true, 2, pick.stats)]
+                : Array.from({ length: 6 }, (_, i) => newRider(i, twoP ? i < 2 : i === 0, twoP && i < 2 ? 2 : (mode === 'showoff' ? i * 2 : (i === 0 ? 2 : i - 1)), i === 0 ? pick.stats : twoP && i === 1 ? p2pick.stats : null)),
         heatResults: [], standings: [0, 0, 0, 0, 0, 0],
         // #7989: tournament totals — loadHeat rebuilds the riders per heat
         // (tricksLanded/crashes reset to 0), so the end summary reads these
         // accumulated books instead of the final heat's leftovers.
         totTricks: 0, totCrashes: 0, heatPlaces: [], heatTimes: [],
+        // #9022: seat 2's parallel books — same laws, own column, so the
+        // final sheet can speak for both seats of the couch.
+        totTricks2: 0, totCrashes2: 0, heatPlaces2: [], heatTimes2: [], lastHeatPlace2: 0,
+        place2: 0, end2: null,
         end: null, why: '', place: 0,
         showoffLeft: mode === 'showoff' ? CFG.showoffTime : 0,
         lastHeatPlace: 0, flash: {},
@@ -243,6 +281,13 @@ export function loadHeat(g, heat) {
     g.totTricks += g.riders[0].tricksLanded
     g.totCrashes += g.riders[0].crashes
     if (g.lastHeatPlace) g.heatPlaces[g.heat] ??= g.lastHeatPlace
+    // #9022: seat 2's parallel books bank by the same law — solo keeps
+    // riders[1] a CPU, so the twoP gate keeps this out of the solo path.
+    if (g.twoP && g.riders[1]) {
+        g.totTricks2 += g.riders[1].tricksLanded
+        g.totCrashes2 += g.riders[1].crashes
+        if (g.lastHeatPlace2) g.heatPlaces2[g.heat] ??= g.lastHeatPlace2
+    }
     g.heat = heat
     g.course = buildCourse(tournament(g.seed)[heat])
     g.phase = 'count'; g.count = 180; g.heatT = 0
@@ -703,8 +748,12 @@ function finishCheck(g, r) {
         if (r.s >= finishS) {
             r.finished = true
             r.finishT = g.heatT
-            g.totTricks = r.tricksLanded
-            g.totCrashes = r.crashes
+            // #9022: the 2P session books BOTH seats — by seat index, not by
+            // finisher, so a P2 first-to-line never books into P1's column.
+            g.totTricks = g.riders[0].tricksLanded
+            g.totCrashes = g.riders[0].crashes
+            g.totTricks2 = g.riders[1] ? g.riders[1].tricksLanded : 0
+            g.totCrashes2 = g.riders[1] ? g.riders[1].crashes : 0
             g.end = 'done'
             // #7294 scout: the practice ride's sheet names the ride time too —
             // the #8650 law for the solo mode: the clock the HUD just showed is
@@ -739,18 +788,33 @@ function finishCheck(g, r) {
         r.points = g.standings[r.id]
         push(g, { type: 'finish', who: r.id, place: r.place, t: r.finishT })
         if (r.isP) {
-            g.lastHeatPlace = r.place
-            // #7588: the player's place in THIS heat, banked the moment the line
-            // is crossed — the final table's "each heat" row reads it back.
-            g.heatPlaces = g.heatPlaces || []
-            g.heatPlaces[g.heat] = r.place
-            // #8650: the time is the race's own number — the sim has always
-            // booked r.finishT at the line, and the interlude/final sheet now
-            // read it back. Player-only book, mirroring heatPlaces; a DNF'd
-            // heat banks no time (the sheet renders it as a dash).
-            g.heatTimes = g.heatTimes || []
-            g.heatTimes[g.heat] = r.finishT
-            g.phase = 'heatEnd'; g.heatT = 0
+            // #9022: books are per seat — rider 1's finish rides into the P2
+            // column, so P1's "each heat" row stays the seat's own.
+            if (r.id === 0) {
+                g.lastHeatPlace = r.place
+                // #7588: the player's place in THIS heat, banked the moment the line
+                // is crossed — the final table's "each heat" row reads it back.
+                g.heatPlaces = g.heatPlaces || []
+                g.heatPlaces[g.heat] = r.place
+                // #8650: the time is the race's own number — the sim has always
+                // booked r.finishT at the line, and the interlude/final sheet now
+                // read it back. Player-only book, mirroring heatPlaces; a DNF'd
+                // heat banks no time (the sheet renders it as a dash).
+                g.heatTimes = g.heatTimes || []
+                g.heatTimes[g.heat] = r.finishT
+            } else {
+                g.lastHeatPlace2 = r.place
+                g.heatPlaces2 = g.heatPlaces2 || []
+                g.heatPlaces2[g.heat] = r.place
+                g.heatTimes2 = g.heatTimes2 || []
+                g.heatTimes2[g.heat] = r.finishT
+            }
+            // #9022: the 2P heat opens the ride-out only when EVERY human
+            // seat has crossed — P1's finish waits on P2's line, so both
+            // seats' books are honest when the interlude reads them.
+            if (!g.twoP || g.riders.every((q) => !q.isP || q.finished || q.dnf)) {
+                g.phase = 'heatEnd'; g.heatT = 0
+            }
         }
     }
 }
@@ -773,6 +837,8 @@ function classifyField(g) {
     }
     const p = g.riders[0]
     if (!p.finished) g.lastHeatPlace = p.place
+    // #9022: seat 2's DNF place books by the same rule into its own column.
+    if (g.twoP && g.riders[1] && !g.riders[1].finished) g.lastHeatPlace2 = g.riders[1].place
 }
 
 // #8002 item 5: the instructor — the original's warmup taught the verbs on
@@ -838,7 +904,7 @@ export function contactPass(g) {
     }
 }
 
-export function step(g, inp = {}) {
+export function step(g, inp = {}, inp2 = {}) {
     if (g.end) return
     g.tick++
 
@@ -880,9 +946,17 @@ export function step(g, inp = {}) {
     g.runT++
     if (g.mode !== 'showoff') g.heatT++
     const p = g.riders[0]
-    riderStep(g, p, inp)
-    finishCheck(g, p)
+    // #9022: a finished seat coasts — in 2P, P1 can cross the line while P2
+    // is still riding. Solo flips phase on the same tick the finish books,
+    // so the guard never fires there and the run stays byte-identical.
+    if (!p.finished) { riderStep(g, p, inp); finishCheck(g, p) }
     if (g.mode === 'warmup') coachWarmup(g, p) // #8002 item 5: the instructor speaks
+    // #9022: seat 2 rides its own input — the CPU loop below skips every isP
+    // seat, so P2 is only ever stepped through inp2.
+    if (g.twoP && g.riders[1] && !g.riders[1].finished) {
+        riderStep(g, g.riders[1], inp2)
+        finishCheck(g, g.riders[1])
+    }
     for (const r of g.riders) {
         if (r.isP) continue
         riderStep(g, r, decide(g, r))
@@ -896,9 +970,14 @@ export function step(g, inp = {}) {
         g.showoffLeft -= 1 / 60
         if (g.showoffLeft <= 0) {
             // #7989: showoff is one 90 s session — its books are the totals.
+            // #9022: the 2P session books BOTH seats' totals and the house
+            // falls if EITHER seat beats the target.
             g.totTricks = p.tricksLanded
             g.totCrashes = p.crashes
-            g.end = p.score >= CFG.showoffTarget ? 'win' : 'time'
+            const q = g.twoP ? g.riders[1] : null
+            g.totTricks2 = q ? q.tricksLanded : 0
+            g.totCrashes2 = q ? q.crashes : 0
+            g.end = p.score >= CFG.showoffTarget || (q && q.score >= CFG.showoffTarget) ? 'win' : 'time'
             g.why = g.end === 'win' ? `SHOWOFF CLEARED — ${p.score} pts beats the house ${CFG.showoffTarget}` : `THE CLOCK KEEPS IT — ${p.score}/${CFG.showoffTarget} pts`
             push(g, { type: g.end, score: p.score, target: CFG.showoffTarget })
         }
@@ -906,6 +985,8 @@ export function step(g, inp = {}) {
 
     // face-plate rank among the field
     p.place = 1 + g.riders.filter((q) => q.id !== 0 && q.s > p.s).length
+    // #9022: seat 2's chip gets its own rank — the same law, its own mirror.
+    if (g.twoP && g.riders[1]) g.riders[1].place = 1 + g.riders.filter((q) => q.id !== 1 && q.s > g.riders[1].s).length
 }
 
 // #8002: the face-plate rank law lives in the sim so the Node audit can pin
@@ -914,11 +995,13 @@ export function step(g, inp = {}) {
 // design's P1 — never the P0 of a rider the field has not ranked. Showoff
 // never shows a place at all, and neither does freeride (#7990): there is no
 // field to place. Display only: nothing here writes `place`.
-export function rankLabel(g) {
+export function rankLabel(g, seat = 0) {
     if (g.mode === 'showoff') return 'SHOWOFF'
     if (g.mode === 'freeride') return 'FREERIDE'
     if (g.mode === 'warmup') return 'WARMUP' // #8002 item 5: no field to place
-    return `P${g.riders[0].place || 1}/6`
+    // #9022: seat picks the mirror — solo callers keep the default and the
+    // string is byte-identical to before.
+    return `P${(g.riders[seat] || g.riders[0]).place || 1}/6`
 }
 
 function endHeatEnd(g) {
@@ -928,11 +1011,28 @@ function endHeatEnd(g) {
     g.totTricks += p.tricksLanded
     g.totCrashes += p.crashes
     if (g.lastHeatPlace) g.heatPlaces[g.heat] ??= g.lastHeatPlace
+    // #9022: seat 2's books bank by the same law into the parallel column.
+    const q = g.twoP ? g.riders[1] : null
+    if (q) {
+        g.totTricks2 += q.tricksLanded
+        g.totCrashes2 += q.crashes
+        if (g.lastHeatPlace2) g.heatPlaces2[g.heat] ??= g.lastHeatPlace2
+    }
     g.heatResults.push({ heat: g.heat, place: g.lastHeatPlace })
-    const best = Math.max(...g.standings.filter((_, i) => i !== 0))
-    g.place = 1 + g.standings.filter((v, i) => i !== 0 && v > g.standings[0]).length
+    // #9022: P1's place reads the CPUs only — P2 races the seat, not the
+    // field. opp=-1 matches no id in solo, so the solo book is byte-identical.
+    const opp = q ? 1 : -1
+    const best = Math.max(...g.standings.filter((_, i) => i !== 0 && i !== opp))
+    g.place = 1 + g.standings.filter((v, i) => i !== 0 && i !== opp && v > g.standings[0]).length
     g.end = g.standings[0] >= best && g.standings[0] > 0 ? 'win' : 'lose'
     g.why = g.end === 'win' ? `MOUNTAIN CHAMPION — ${p.points} standings points` : `THE FIELD TOOK IT — ${p.points}/${best} points`
+    if (q) {
+        // #9022: P2's sheet speaks the same law against the CPUs only —
+        // seat 0 is excluded too, or P1 would "beat" itself for the crown.
+        const best2 = Math.max(...g.standings.filter((_, i) => i !== 0 && i !== 1))
+        g.place2 = 1 + g.standings.filter((v, i) => i !== 0 && i !== 1 && v > g.standings[1]).length
+        g.end2 = g.standings[1] >= best2 && g.standings[1] > 0 ? 'win' : 'lose'
+    }
     push(g, { type: g.end, points: p.points, standings: [...g.standings] })
 }
 
@@ -943,6 +1043,11 @@ export function stateHash(g) {
     let h = 0x811c9dc5
     const add = (str) => { for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) } }
     add(`${g.tick}|${g.heat}|${g.phase}|${g.mode}|${g.end}|${g.showoffLeft.toFixed(2)}|${g.count}`)
+    // #9022: the 2P flag rides the hash — solo hashes stay exactly as pinned.
+    if (g.twoP) add('|2P')
+    // #9023: the venue rides the hash the same way — rotation rides keep
+    // their pinned hashes byte-identical, venue rides are their own world.
+    if (g.venue) add(`|${g.venue}`)
     for (const r of g.riders) {
         add(`|${r.id}:${r.s.toFixed(2)},${r.x.toFixed(3)},${r.y.toFixed(2)},${r.v.toFixed(2)},${r.vy.toFixed(2)},${r.spin.toFixed(1)},${r.flip.toFixed(1)},${r.meter.toFixed(1)},${r.chain},${r.score},${r.tumble},${r.finished ? 1 : 0},${r.air ? 1 : 0},${r.tuck ? 1 : 0}${r.scrub ? 1 : 0},p${r.press.toFixed(3)},ts${r.takeSpin},st${r.stomp}:${r.stompPow.toFixed(2)},bb${r.bobble},iv${r.invert.toFixed(1)},mn${r.manual ? 1 : 0}:${r.manualT.toFixed(2)}`)
     }

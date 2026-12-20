@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>PLANET EXPLORER — five seeded worlds (Qwen4)</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#04060c;overflow:hidden}
+  canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
+  #ui{position:fixed;top:0;left:0;right:0;z-index:2;pointer-events:none;
+    font-family:system-ui,'Segoe UI',Roboto,sans-serif;color:#cdd6e4;
+    padding:calc(10px + env(safe-area-inset-top)) 14px 0;user-select:none;-webkit-user-select:none}
+  #hud{font-size:12px;font-weight:700;letter-spacing:.34em;color:#e8edf5;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+  #subtitle{font-size:9px;letter-spacing:.22em;color:#8fa0b8;margin-top:4px;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+  #chips{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;pointer-events:auto}
+  .chip{font:600 9px/1 system-ui,sans-serif;letter-spacing:.16em;color:#9fb0c6;
+    background:rgba(10,16,28,.55);border:1px solid rgba(120,140,170,.28);border-radius:20px;
+    padding:9px 13px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:all .15s}
+  .chip:hover{color:#dfe7f2;border-color:rgba(160,180,210,.5)}
+  .chip.on{color:#0a0f18;background:#dfe7f2;border-color:#dfe7f2}
+  #seedrow{display:flex;gap:6px;margin-top:8px;align-items:center;pointer-events:auto;flex-wrap:wrap}
+  #seedinput{font:500 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.06em;color:#dfe7f2;
+    background:rgba(10,16,28,.55);border:1px solid rgba(120,140,170,.28);border-radius:8px;
+    padding:9px 10px;width:118px;outline:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  #seedinput:focus{border-color:rgba(180,200,230,.55)}
+  .btn{font:600 9px/1 system-ui,sans-serif;letter-spacing:.14em;color:#9fb0c6;
+    background:rgba(10,16,28,.55);border:1px solid rgba(120,140,170,.28);border-radius:8px;
+    padding:9px 12px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .btn:hover{color:#dfe7f2;border-color:rgba(160,180,210,.5)}
+  #sunrow{display:flex;gap:10px;margin-top:8px;align-items:center;pointer-events:auto;flex-wrap:wrap}
+  .sunlab{font:600 8px/1 system-ui,sans-serif;letter-spacing:.18em;color:#7688a0}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:120px;height:2px;border-radius:2px;
+    background:rgba(140,160,190,.4);outline:none;cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;
+    border-radius:50%;background:#dfe7f2;border:none;box-shadow:0 0 8px rgba(180,200,240,.5)}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#dfe7f2;border:none}
+  #hint{position:fixed;right:14px;bottom:calc(100px + env(safe-area-inset-bottom));z-index:2;
+    font:500 9px/1.7 system-ui,sans-serif;letter-spacing:.14em;color:#6d7f96;text-align:right;
+    pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.8);white-space:pre-line}
+  #flightctl{position:fixed;left:14px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:3;display:none;
+    gap:8px;pointer-events:auto}
+  #flightctl .btn{padding:12px 14px}
+  #attract{position:fixed;inset:0;z-index:1;display:flex;align-items:flex-end;justify-content:center;
+    pointer-events:none;padding-bottom:18vh;transition:opacity .6s}
+  #attract span{font:600 10px/1 system-ui,sans-serif;letter-spacing:.4em;color:#aebdd2;
+    text-shadow:0 1px 10px rgba(0,0,0,.9);animation:pulse 2.2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+  #toast{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:4;pointer-events:none;
+    font:600 9px/1 system-ui,sans-serif;letter-spacing:.22em;color:#dfe7f2;background:rgba(10,16,28,.8);
+    border:1px solid rgba(140,160,190,.35);border-radius:20px;padding:10px 16px;opacity:0;transition:opacity .3s}
+  @media (max-width:640px){
+    #sunrow input[type=range]{width:88px}
+    #hint{font-size:8px}
+    #seedinput{width:96px}
+  }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="ui">
+  <div id="hud">PLANET EXPLORER</div>
+  <div id="subtitle">FIVE SEEDED WORLDS · EVERY SEED A DIFFERENT PLANET</div>
+  <div id="chips"></div>
+  <div id="seedrow">
+    <input id="seedinput" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="world seed">
+    <button class="btn" id="newseed" aria-label="new random seed">NEW SEED</button>
+    <button class="btn" id="copylink" aria-label="copy link to this world">COPY LINK</button>
+  </div>
+  <div id="sunrow">
+    <span class="sunlab">SUN AZ</span><input type="range" id="sunaz" min="0" max="360" step="1" value="135" aria-label="sun azimuth">
+    <span class="sunlab">SUN EL</span><input type="range" id="sunelev" min="-60" max="60" step="1" value="12" aria-label="sun elevation">
+  </div>
+</div>
+<div id="flightctl">
+  <button class="btn" id="descend" aria-label="descend to surface">DESCEND ▾</button>
+  <button class="btn" id="ascend" aria-label="return to orbit" style="display:none">ORBIT ▴</button>
+</div>
+<div id="hint"></div>
+<div id="attract"><span>TAP OR PRESS ANY KEY</span></div>
+<div id="toast"></div>
+<script>
+'use strict';
+/* PLANET EXPLORER — five seeded worlds, hand-written WebGL2, zero libraries.
+   Seeded fBm height field on an icosphere; LOD octaves follow camera altitude.
+   Orbit → continuous descent → surface flight → back to orbit, no cuts. */
+
+const KINDS = [
+  { id:'oceanic',  label:'OCEANIC',   amp:0.055, sea:0.500, cloud:0.62, atmo:[0.36,0.55,1.00],
+    night:'cities', desc:'archipelagos under city-light night sides' },
+  { id:'desert',   label:'DESERT',    amp:0.075, sea:-9.0,  cloud:0.10, atmo:[0.95,0.72,0.42],
+    night:'none',   desc:'dune seas and canyon plates' },
+  { id:'ice',      label:'ICE',       amp:0.065, sea:0.440, cloud:0.30, atmo:[0.55,0.78,1.00],
+    night:'aurora', desc:'frozen oceans, aurora at the poles' },
+  { id:'volcanic', label:'VOLCANIC',  amp:0.095, sea:0.360, cloud:0.34, atmo:[1.00,0.45,0.25],
+    night:'lava',   desc:'basalt worlds with glowing veins' },
+  { id:'gasgiant', label:'GAS GIANT', amp:0.000, sea:-9.0,  cloud:0.00, atmo:[0.95,0.70,0.45],
+    night:'storm',  desc:'banded turbulence — flight ends at the cloud deck' },
+];
+
+// ---- seeded RNG (mulberry32 on u32 seeds) -------------------------------
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const norm32 = s => (Number.isFinite(+s) ? (+s>>>0) : 7319);
+const smooth01 = x => { const t=Math.max(0,Math.min(1,x)); return t*t*(3-2*t); };
+
+// ---- URL state (?seed=&kind=) -------------------------------------------
+const urlq = new URLSearchParams(location.search);
+let seed = urlq.has('seed') ? norm32(urlq.get('seed')) : (Math.random()*4294967296)>>>0;
+let kindIx = Math.max(0, Math.min(KINDS.length-1, parseInt(urlq.get('kind'),10)||0));
+let kind = KINDS[kindIx];
+
+// ---- camera / world state -----------------------------------------------
+const R = 1.0;                       // planet radius in world units
+const cam = {
+  mode:'orbit',                     // orbit | diving | surface | climbing
+  w:0,                              // surface-camera blend: 0=orbit, 1=surface
+  yaw:0.6, pitch:0.32,             // orbit look angles
+  dist:3.1,                        // orbit distance (units of R)
+  lat:0.32, lon:0.9,               // surface anchor (radians)
+  alt:0.055,                       // surface altitude above mean radius
+  heading:0.0,                     // surface flight heading (radians)
+  deckDist:1.06, deckAlt:0.06,     // descent targets (gas giants: cloud deck)
+  climbW0:1,                       // blend weight when a climb began
+  spin:0,                          // attract spin rate
+};
+const sun = { az:135*Math.PI/180, el:12*Math.PI/180 };
+let attract = true, interacted = false;
+let tPrev = 0, tNow = 0, simT = 0, frames = 0;
+
+// ---- DOM -----------------------------------------------------------------
+const $ = id => document.getElementById(id);
+const cv=$('cv'), chipsEl=$('chips'), seedIn=$('seedinput'), hintEl=$('hint'),
+      toastEl=$('toast'), attractEl=$('attract'), flightctl=$('flightctl'),
+      btnDescend=$('descend'), btnAscend=$('ascend');
+
+function buildChips(){
+  chipsEl.innerHTML='';
+  KINDS.forEach((k,i)=>{
+    const b=document.createElement('button');
+    b.className='chip'+(i===kindIx?' on':''); b.textContent=k.label;
+    b.onclick=()=>{ if(i!==kindIx){ setKind(i); } };
+    chipsEl.appendChild(b);
+  });
+}
+let toastTimer=0;
+function toast(msg){ toastEl.textContent=msg; toastEl.style.opacity=1;
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>toastEl.style.opacity=0,1600); }
+function hint(){
+  if(cam.mode==='orbit'||cam.mode==='climbing')
+    hintEl.textContent='DRAG TO ORBIT · PINCH/WHEEL TO ZOOM\n'+kind.desc.toUpperCase();
+  else hintEl.textContent='DRAG TO STEER · SLIDE ALT WITH TWO FINGERS\nWASD/ARROWS FLY · Q/E ALTITUDE';
+}
+// ---- GLSL: shared noise ---------------------------------------------------
+const NOISE_GLSL = `
+vec3 hash3(vec3 p){ p=vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),
+  dot(p,vec3(113.5,271.9,124.6))); return fract(sin(p)*43758.5453123)*2.0-1.0; }
+float vnoise(vec3 p){
+  vec3 i=floor(p), f=fract(p); vec3 u=f*f*(3.0-2.0*f);
+  float a=dot(hash3(i+vec3(0,0,0)),f-vec3(0,0,0));
+  float b=dot(hash3(i+vec3(1,0,0)),f-vec3(1,0,0));
+  float c=dot(hash3(i+vec3(0,1,0)),f-vec3(0,1,0));
+  float d=dot(hash3(i+vec3(1,1,0)),f-vec3(1,1,0));
+  float e=dot(hash3(i+vec3(0,0,1)),f-vec3(0,0,1));
+  float g=dot(hash3(i+vec3(1,0,1)),f-vec3(1,0,1));
+  float h=dot(hash3(i+vec3(0,1,1)),f-vec3(0,1,1));
+  float k=dot(hash3(i+vec3(1,1,1)),f-vec3(1,1,1));
+  return mix(mix(mix(a,b,u.x),mix(c,d,u.x),u.y),mix(mix(e,g,u.x),mix(h,k,u.x),u.y),u.z)*0.5+0.5;
+}
+// pure seed helpers (#9163): bounded per-seed domain rotation. The phase must
+// be computed in JS float64 before upload -- a raw uint32 seed quantizes in a
+// float32 uniform (spacing 256 at 2^31) and every fract() collapses alike.
+float hash11(float p){ return fract(sin(p*127.1)*43758.5453); }
+vec3 seedAxis(float s){
+  vec3 h=vec3(hash11(s+1.7),hash11(s+4.3),hash11(s+9.1))-0.5;
+  h+=vec3(0.013,0.029,0.017);            // never degenerate
+  return normalize(h);
+}
+vec3 seedRot(vec3 v,float phase,float off){
+  float a=fract(phase+off)*6.28318530718;
+  vec3 ax=seedAxis(phase*3.1+off*7.77);
+  float c=cos(a),s=sin(a);
+  return v*c + cross(ax,v)*s + ax*dot(ax,v)*(1.0-c);
+}
+// fractional octaves (#9163): the last octave blends by weight, so an LOD
+// change ramps terrain complexity instead of stepping it mid-flight.
+float fbm(vec3 p,float oct){
+  float s=0.0,a=0.5; vec3 n=normalize(p+vec3(0.0001));
+  for(int i=0;i<8;i++){
+    float w=clamp(oct-float(i),0.0,1.0);
+    if(w<=0.0)break;
+    s+=a*w*vnoise(n); n=n*2.03+vec3(17.1,9.2,4.7); a*=0.5;
+  }
+  return s;
+}
+float ridged(vec3 p,float oct){
+  float s=0.0,a=0.5; vec3 n=normalize(p+vec3(0.0001));
+  for(int i=0;i<8;i++){
+    float w=clamp(oct-float(i),0.0,1.0);
+    if(w<=0.0)break;
+    float v=1.0-abs(vnoise(n)*2.0-1.0); s+=a*w*v*v; n=n*2.11+vec3(5.3,11.7,2.9); a*=0.52;
+  }
+  return s;
+}`;
+
+// ---- starfield background (fullscreen triangle) ----------------------------
+const STAR_VS = `#version 300 es
+layout(location=0) in vec2 aPos; out vec2 vNdc;
+void main(){ vNdc=aPos; gl_Position=vec4(aPos,0.9999,1.0); }`;
+const STAR_FS = `#version 300 es
+precision highp float; in vec2 vNdc; out vec4 o; uniform float uTime; uniform vec2 uRes;
+${NOISE_GLSL}
+float stars(vec3 d,float dens,float sz){
+  vec3 c=floor(d*dens); vec3 f=fract(d*dens)-0.5;
+  vec3 h=hash3(c); float r=fract(sin(dot(c,vec3(12.9898,78.233,37.719)))*43758.5453);
+  if(r>0.10) return 0.0;
+  vec3 off=(h*0.5)*0.8; float dd=length(f-off);
+  float tw=0.75+0.25*sin(uTime*(1.5+r*9.0)+r*40.0);
+  return smoothstep(sz,sz*0.2,dd)*tw*(0.4+0.6*fract(r*91.7));
+}
+void main(){
+  vec2 uv=vNdc; uv.x*=uRes.x/uRes.y;
+  vec3 d=normalize(vec3(uv*0.9,1.4));
+  float s=stars(d,26.0,0.16)+0.6*stars(d+31.7,44.0,0.12);
+  float band=exp(-pow((d.y*0.8+d.x*0.35)*3.2,2.0));
+  float neb=fbm(vec3(d.xy*3.0,d.z*2.0+7.0),4.0);
+  vec3 col=vec3(0.012,0.016,0.030)+vec3(0.9,0.95,1.0)*s
+    +band*vec3(0.05,0.06,0.10)*(0.4+0.6*neb);
+  o=vec4(col,1.0);
+}`;
+
+// ---- planet -----------------------------------------------------------------
+const PLANET_VS = `#version 300 es
+layout(location=0) in vec3 aDir;
+uniform mat4 uVP; uniform float uSeed; uniform float uOct; uniform float uAmp;
+uniform float uSea; uniform float uKind;
+out vec3 vDir; out vec3 vWpos; out float vH;
+${NOISE_GLSL}
+float terrain(vec3 d){
+  if(uKind>3.5) return 0.0;
+  float base=fbm(seedRot(d*2.3,uSeed,0.0),uOct);
+  float rg=ridged(seedRot(d*4.1,uSeed,0.31)+13.0,max(uOct-1.0,2.0));
+  float cont=smoothstep(uSea-0.10,uSea+0.02,base);
+  return (base-uSea)*0.9 + rg*cont*0.55;
+}
+void main(){
+  vDir=aDir;
+  float h=terrain(aDir);
+  vH=h;
+  float r=1.0+max(h,0.0)*uAmp + min(h,0.0)*uAmp*0.35;
+  if(uKind>3.5) r=1.0;
+  vec3 wp=aDir*r;
+  vWpos=wp;
+  gl_Position=uVP*vec4(wp,1.0);
+}`;
+const PLANET_FS = `#version 300 es
+precision highp float;
+in vec3 vDir; in vec3 vWpos; in float vH;
+uniform vec3 uSunDir; uniform vec3 uCam; uniform vec3 uAtmo; uniform float uSeed;
+uniform float uKind; uniform float uTime; uniform float uSea; uniform float uDetail;
+out vec4 o;
+${NOISE_GLSL}
+vec3 palette(vec3 d,float h){
+  float k=uKind;
+  if(k<0.5){
+    if(h<0.0){ float dp=clamp(-h*6.0,0.0,1.0); return mix(vec3(0.06,0.35,0.45),vec3(0.01,0.08,0.22),dp); }
+    vec3 sand=vec3(0.76,0.70,0.50), grass=vec3(0.16,0.42,0.18), rock=vec3(0.42,0.36,0.30);
+    vec3 c=mix(sand,grass,smoothstep(0.02,0.10,h));
+    c=mix(c,rock,smoothstep(0.10,0.22,h));
+    c=mix(c,vec3(0.92,0.94,0.96),smoothstep(0.20,0.30,h)*smoothstep(0.55,0.8,abs(d.y)+h*0.5));
+    return c;
+  } else if(k<1.5){
+    float band=0.5+0.5*sin(d.y*14.0+fbm(seedRot(d*3.0,uSeed,0.62),3.0)*4.0);
+    vec3 c=mix(vec3(0.72,0.48,0.26),vec3(0.86,0.68,0.42),band);
+    c=mix(vec3(0.45,0.25,0.14),c,smoothstep(-0.05,0.08,h));
+    c=mix(c,vec3(0.93,0.85,0.66),smoothstep(0.18,0.30,h));
+    return c;
+  } else if(k<2.5){
+    if(h<0.0){ return mix(vec3(0.55,0.72,0.85),vec3(0.30,0.48,0.66),clamp(-h*5.0,0.0,1.0)); }
+    vec3 c=mix(vec3(0.82,0.88,0.94),vec3(0.95,0.97,1.0),smoothstep(0.0,0.15,h));
+    c=mix(c,vec3(0.35,0.33,0.34),smoothstep(0.14,0.26,h)*(1.0-smoothstep(0.6,0.9,abs(d.y))));
+    return c;
+  } else {
+    vec3 c=mix(vec3(0.10,0.08,0.09),vec3(0.24,0.18,0.16),smoothstep(-0.05,0.12,h));
+    c=mix(c,vec3(0.38,0.32,0.28),smoothstep(0.14,0.28,h));
+    float vein=ridged(seedRot(d*9.0,uSeed,0.19),4.0);
+    c=mix(c,vec3(0.9,0.25,0.05),smoothstep(0.62,0.85,vein)*smoothstep(0.30,0.05,h)*0.8);
+    return c;
+  }
+  return vec3(0.5);
+}
+void main(){
+  vec3 N=normalize(cross(dFdx(vWpos),dFdy(vWpos)));
+  if(dot(N,vWpos-uCam)>0.0) N=-N;
+  vec3 d=normalize(vDir);
+  vec3 base;
+  if(uKind>3.5){
+    vec3 q=d*vec3(1.0,2.6,1.0);
+    float warp=fbm(q*2.2+vec3(sin(uTime*0.02)*0.8,0.0,sin(uTime*0.013)*0.8),5.0);
+    float band=0.5+0.5*sin(q.y*9.0+warp*5.5);
+    float fine=fbm(q*7.0+vec3(0.0,sin(uTime*0.05)*0.5,0.0),4.0);
+    base=mix(vec3(0.72,0.52,0.34),vec3(0.92,0.82,0.66),band);
+    base=mix(base,vec3(0.55,0.30,0.20),smoothstep(0.55,0.85,fine)*0.5);
+    float spot=smoothstep(0.16,0.0,length(d.xz-vec2(0.35,-0.2)));
+    base=mix(base,vec3(0.75,0.28,0.18),spot*0.85);
+  } else {
+    base=palette(d,vH);
+    float g=fbm(seedRot(d*24.0,uSeed,0.53),3.0);
+    base*=0.86+0.28*g*uDetail;
+    float slope=1.0-abs(dot(N,d));
+    base*=1.0-slope*0.35*uDetail;
+  }
+  float ndl=dot(N,uSunDir);
+  float day=smoothstep(-0.08,0.22,ndl);
+  vec3 lit=base*(0.06+1.15*max(ndl,0.0));
+  float rim=pow(1.0-max(dot(N,normalize(uCam-vWpos)),0.0),2.5);
+  lit+=uAtmo*rim*0.20*day;
+  float night=1.0-day;
+  if(night>0.02){
+    vec3 glow=vec3(0.0);
+    if(uKind<0.5){
+      float land=step(0.0,vH)*(1.0-smoothstep(0.03,0.12,vH));  // coastal lowlands only
+      float cl=fbm(seedRot(d*14.0,uSeed,0.83),3.0);
+      float city=smoothstep(0.62,0.75,cl)*land;
+      float tw=0.8+0.2*sin(uTime*3.0+cl*60.0);
+      glow+=vec3(1.0,0.75,0.35)*city*0.9*tw;
+    } else if(uKind<2.5){
+      float band=smoothstep(0.55,0.85,abs(d.y));
+      float w=fbm(d*5.0+vec3(0.0,sin(uTime*0.10)*0.6,0.0),4.0);
+      glow+=vec3(0.2,0.9,0.5)*band*smoothstep(0.45,0.75,w)*0.55;
+      glow+=vec3(0.4,0.3,0.9)*band*smoothstep(0.6,0.9,w)*0.3;
+    } else if(uKind<3.5){
+      float vein=ridged(seedRot(d*9.0,uSeed,0.71),4.0);
+      glow+=vec3(1.0,0.30,0.05)*smoothstep(0.58,0.85,vein)*0.8;
+    } else {
+      float st=smoothstep(0.72,0.9,fbm(d*6.0+vec3(sin(uTime*0.03)*0.8,0.0,0.0),4.0));
+      glow+=vec3(0.9,0.6,0.3)*st*0.25;
+    }
+    lit+=glow*night;
+  }
+  o=vec4(lit,1.0);
+}`;
+// ---- clouds -----------------------------------------------------------------
+const CLOUD_VS = `#version 300 es
+layout(location=0) in vec3 aDir;
+uniform mat4 uVP; uniform float uScale;
+out vec3 vDir; out vec3 vWpos; out float vH;
+void main(){ vDir=aDir; vH=0.0; vec3 wp=aDir*uScale; vWpos=wp; gl_Position=uVP*vec4(wp,1.0); }`;
+const CLOUD_FS = `#version 300 es
+precision highp float;
+in vec3 vDir; in vec3 vWpos; in float vH;
+uniform vec3 uSunDir; uniform vec3 uCam; uniform float uSeed; uniform float uTime;
+uniform float uCover; uniform vec3 uTint;
+out vec4 o;
+${NOISE_GLSL}
+void main(){
+  if(uCover<=0.001){ discard; }
+  vec3 d=normalize(vDir);
+  vec3 q=seedRot(d*3.4,uSeed,0.44)+vec3(0.0,sin(uTime*0.008)*0.3,0.0);
+  float w=fbm(q+vec3(fbm(q*1.9,3.0)*0.8),6.0);
+  float cov=smoothstep(0.66-uCover*0.28,0.86-uCover*0.18,w);
+  if(cov<0.01) discard;
+  float ndl=dot(normalize(vWpos),uSunDir);
+  float day=smoothstep(-0.12,0.25,ndl);
+  vec3 c=mix(uTint*0.25,uTint,day)*(0.55+0.45*day);
+  // silver lining near terminator
+  float term=exp(-pow(ndl*4.0,2.0));
+  c+=uTint*term*0.25;
+  o=vec4(c,cov*0.85);
+}`;
+
+// ---- atmosphere shell --------------------------------------------------------
+const ATMO_VS = `#version 300 es
+layout(location=0) in vec3 aDir;
+uniform mat4 uVP; uniform float uScale;
+out vec3 vWpos; out vec3 vDir;
+void main(){ vDir=aDir; vec3 wp=aDir*uScale; vWpos=wp; gl_Position=uVP*vec4(wp,1.0); }`;
+const ATMO_FS = `#version 300 es
+precision highp float;
+in vec3 vWpos; in vec3 vDir;
+uniform vec3 uSunDir; uniform vec3 uCam; uniform vec3 uAtmo; uniform float uKind;
+out vec4 o;
+void main(){
+  vec3 n=normalize(vDir);
+  vec3 v=normalize(uCam-vWpos);
+  float rim=pow(1.0-max(dot(n,v),0.0),3.0);
+  float ndl=dot(n,uSunDir);
+  float day=smoothstep(-0.35,0.45,ndl);
+  float glow=rim*(0.25+1.1*day);
+  // forward-scatter halo toward the sun
+  float fs=pow(max(dot(v,uSunDir),0.0),6.0)*rim*0.8;
+  vec3 c=uAtmo*(glow+fs);
+  if(uKind>3.5) c*=1.25;
+  o=vec4(c,clamp(glow+fs,0.0,1.0));
+}`;
+
+// ---- WebGL setup --------------------------------------------------------------
+const gl = cv.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
+if(!gl){ document.body.innerHTML='<p style="color:#8fa0b8;font-family:system-ui;padding:2em">WebGL2 is required for PLANET EXPLORER.</p>'; throw new Error('no webgl2'); }
+
+function compile(vsSrc,fsSrc){
+  const mk=(t,s)=>{const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh)+'\n'+s.split('\n').map((l,i)=>(i+1)+': '+l).join('\n'));return sh;};
+  const p=gl.createProgram();
+  gl.attachShader(p,mk(gl.VERTEX_SHADER,vsSrc)); gl.attachShader(p,mk(gl.FRAGMENT_SHADER,fsSrc));
+  gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+  const u={}; const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);
+  for(let i=0;i<n;i++){const info=gl.getActiveUniform(p,i);u[info.name.replace('[0]','')]=gl.getUniformLocation(p,info.name);}
+  return {p,u};
+}
+const progStars=compile(STAR_VS,STAR_FS);
+const progPlanet=compile(PLANET_VS,PLANET_FS);
+const progCloud=compile(CLOUD_VS,CLOUD_FS);
+const progAtmo=compile(ATMO_VS,ATMO_FS);
+
+// fullscreen triangle (star background)
+const SUBDIV = 5;
+function buildGeo(subdiv){
+  const t=(1+Math.sqrt(5))/2;
+  const verts=[[-1,t,0],[1,t,0],[-1,-t,0],[1,-t,0],[0,-1,t],[0,1,t],[0,-1,-t],[0,1,-t],[t,0,-1],[t,0,1],[-t,0,-1],[-t,0,1]].map(v=>{
+    const l=Math.hypot(v[0],v[1],v[2]); return [v[0]/l,v[1]/l,v[2]/l];});
+  let faces=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],
+    [3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];
+  const midCache=new Map();
+  const mid=(a,b)=>{
+    const key=a<b?a+','+b:b+','+a;
+    if(midCache.has(key))return midCache.get(key);
+    const va=verts[a],vb=verts[b];
+    let m=[(va[0]+vb[0])/2,(va[1]+vb[1])/2,(va[2]+vb[2])/2];
+    const l=Math.hypot(m[0],m[1],m[2]); m=[m[0]/l,m[1]/l,m[2]/l];
+    verts.push(m); midCache.set(key,verts.length-1); return verts.length-1;
+  };
+  for(let s=0;s<subdiv;s++){
+    const nf=[];
+    for(const [a,b,c] of faces){
+      const ab=mid(a,b), bc=mid(b,c), ca=mid(c,a);
+      nf.push([a,ab,ca],[b,bc,ab],[c,ca,bc],[ab,bc,ca]);
+    }
+    faces=nf;
+  }
+  const idx=new Uint32Array(faces.length*3);
+  faces.forEach((f,i)=>{idx[i*3]=f[0];idx[i*3+1]=f[1];idx[i*3+2]=f[2];});
+  const pos=new Float32Array(verts.length*3);
+  verts.forEach((v,i)=>{pos[i*3]=v[0];pos[i*3+1]=v[1];pos[i*3+2]=v[2];});
+  return {pos,idx,count:idx.length};
+}
+const geo=buildGeo(SUBDIV);
+function makeVao(posBuf,idxBuf){
+  const v=gl.createVertexArray(); gl.bindVertexArray(v);
+  gl.bindBuffer(gl.ARRAY_BUFFER,posBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,idxBuf);
+  gl.bindVertexArray(null); return v;
+}
+const dirBuf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,dirBuf); gl.bufferData(gl.ARRAY_BUFFER,geo.pos,gl.STATIC_DRAW);
+const idxBuf=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,idxBuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,geo.idx,gl.STATIC_DRAW);
+const planetVao=makeVao(dirBuf,idxBuf);
+// fullscreen triangle
+const fsTriBuf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,fsTriBuf);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+const triVao2=gl.createVertexArray(); gl.bindVertexArray(triVao2);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0); gl.bindVertexArray(null);
+// ---- matrices -----------------------------------------------------------------
+function mat4Perspective(fov,asp,near,far){
+  const f=1/Math.tan(fov/2), nf=1/(near-far);
+  return new Float32Array([f/asp,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
+}
+function mat4LookAt(eye,center,up){
+  const z=norm3v(sub3(eye,center)), x=norm3v(cross3(up,z)), y=cross3(z,x);
+  return new Float32Array([
+    x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0,
+    -dot3(x,eye),-dot3(y,eye),-dot3(z,eye),1]);
+}
+function sub3(a,b){return [a[0]-b[0],a[1]-b[1],a[2]-b[2]];}
+function cross3(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+function dot3(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+function norm3v(v){const l=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/l,v[1]/l,v[2]/l];}
+function mul4(a,b){ // a*b column-major
+  const o=new Float32Array(16);
+  for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s;}
+  return o;
+}
+
+// ---- camera math -----------------------------------------------------------------
+function latLonToVec(lat,lon){
+  const cl=Math.cos(lat);
+  return [cl*Math.cos(lon), Math.sin(lat), cl*Math.sin(lon)];
+}
+function sunVec(){
+  const ce=Math.cos(sun.el);
+  return [ce*Math.cos(sun.az), Math.sin(sun.el), ce*Math.sin(sun.az)];
+}
+
+// ---- render ------------------------------------------------------------------------
+let vpMat=null, camPos=[0,0,3];
+function resize(){
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const w=Math.round(cv.clientWidth*dpr), h=Math.round(cv.clientHeight*dpr);
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+}
+function render(){
+  resize();
+  const asp=cv.width/cv.height;
+  // #9163: compute BOTH cameras every frame and blend by cam.w (0=orbit,
+  // 1=surface). The old branch switch swapped the whole view in one frame --
+  // a cut. Dive/climb now ease one continuous camera.
+  const w=cam.w;
+  const oc=Math.cos(cam.pitch);
+  const oEye=[cam.dist*oc*Math.cos(cam.yaw), cam.dist*Math.sin(cam.pitch), cam.dist*oc*Math.sin(cam.yaw)];
+  const u=latLonToVec(cam.lat,cam.lon);
+  const r=1+cam.alt;
+  const sEye=[u[0]*r,u[1]*r,u[2]*r];
+  const east=norm3v([-u[2],0.0001,u[0]]);
+  const north=norm3v(cross3(u,east));
+  const hx=Math.cos(cam.heading), hz=Math.sin(cam.heading);
+  const fwd=[east[0]*hx+north[0]*hz, east[1]*hx+north[1]*hz, east[2]*hx+north[2]*hz];
+  // look point: ahead along great circle at same radius
+  const ax=u[0]+fwd[0]*0.18, ay=u[1]+fwd[1]*0.18, az=u[2]+fwd[2]*0.18;
+  const al=Math.hypot(ax,ay,az);
+  const sT=[ax/al*r, ay/al*r, az/al*r];
+  // look slightly down when high, up when very low
+  sT[1]+= (cam.alt>0.12? -0.02 : 0.01);
+  const eye=[oEye[0]+(sEye[0]-oEye[0])*w, oEye[1]+(sEye[1]-oEye[1])*w, oEye[2]+(sEye[2]-oEye[2])*w];
+  const target=[sT[0]*w, sT[1]*w, sT[2]*w];
+  const up=norm3v([u[0]*w, 1+(u[1]-1)*w, u[2]*w]);
+  camPos=eye;
+  const fov=0.85+0.30*w;
+  const proj=mat4Perspective(fov,asp,0.01,100);
+  const view=mat4LookAt(eye,target,up);
+  vpMat=mul4(proj,view);
+
+  const sv=sunVec();
+  // #9163: bounded golden-ratio phase, computed in float64 -- a raw uint32
+  // seed quantizes in the float32 uniform and every seed samples one lattice.
+  const seedPhase=((seed>>>0)*0.6180339887498949)%1.0;
+  // LOD (#9163): continuous ramps -- stepped thresholds made terrain
+  // complexity jump in a single frame mid-flight.
+  const camDistToSurf=Math.max(0,Math.hypot(eye[0],eye[1],eye[2])-1);
+  const oct=4+smooth01((1.2-camDistToSurf)/0.7)+2*smooth01((0.5-camDistToSurf)/0.35);
+  const detail=0.3+0.3*smooth01((1.0-camDistToSurf)/0.6)+0.4*smooth01((0.4-camDistToSurf)/0.4);
+
+  gl.viewport(0,0,cv.width,cv.height);
+  gl.clearColor(0.012,0.016,0.03,1);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+
+  // stars (no depth write)
+  gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+  gl.useProgram(progStars.p);
+  gl.uniform1f(progStars.u.uTime,simT);
+  gl.uniform2f(progStars.u.uRes,cv.width,cv.height);
+  gl.bindVertexArray(triVao2);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+
+  // planet
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+  gl.useProgram(progPlanet.p);
+  gl.uniformMatrix4fv(progPlanet.u.uVP,false,vpMat);
+  gl.uniform1f(progPlanet.u.uSeed,seedPhase);
+  gl.uniform1f(progPlanet.u.uOct,oct);
+  gl.uniform1f(progPlanet.u.uAmp,kind.amp);
+  gl.uniform1f(progPlanet.u.uSea,kind.sea);
+  gl.uniform1f(progPlanet.u.uKind,kindIx);
+  gl.uniform3fv(progPlanet.u.uSunDir,sv);
+  gl.uniform3fv(progPlanet.u.uCam,eye);
+  gl.uniform3fv(progPlanet.u.uAtmo,kind.atmo);
+  gl.uniform1f(progPlanet.u.uTime,simT);
+  gl.uniform1f(progPlanet.u.uDetail,detail);
+  gl.bindVertexArray(planetVao);
+  gl.drawElements(gl.TRIANGLES,geo.count,gl.UNSIGNED_INT,0);
+
+  // clouds (blended, depth-tested but not written)
+  if(kind.cloud>0.001){
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    gl.useProgram(progCloud.p);
+    gl.uniformMatrix4fv(progCloud.u.uVP,false,vpMat);
+    gl.uniform1f(progCloud.u.uSeed,seedPhase);
+    gl.uniform1f(progCloud.u.uTime,simT);
+    gl.uniform1f(progCloud.u.uCover,kind.cloud);
+    gl.uniform3fv(progCloud.u.uSunDir,sv);
+    gl.uniform3fv(progCloud.u.uCam,eye);
+    const ct=kindIx===2?[0.85,0.92,1.0]:kindIx===3?[0.55,0.45,0.42]:[1.0,1.0,1.0];
+    gl.uniform3fv(progCloud.u.uTint,ct);
+    gl.uniform1f(progCloud.u.uScale,1.035);
+    gl.bindVertexArray(planetVao);
+    gl.drawElements(gl.TRIANGLES,geo.count,gl.UNSIGNED_INT,0);
+    gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+
+  // atmosphere shell (additive, back faces culled → draw front faces with rim)
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+  gl.depthMask(false);
+  gl.useProgram(progAtmo.p);
+  gl.uniformMatrix4fv(progAtmo.u.uVP,false,vpMat);
+  gl.uniform1f(progAtmo.u.uScale,1.045);
+  gl.uniform3fv(progAtmo.u.uSunDir,sv);
+  gl.uniform3fv(progAtmo.u.uCam,eye);
+  gl.uniform3fv(progAtmo.u.uAtmo,kind.atmo);
+  gl.uniform1f(progAtmo.u.uKind,kindIx);
+  gl.bindVertexArray(planetVao);
+  gl.drawElements(gl.TRIANGLES,geo.count,gl.UNSIGNED_INT,0);
+  gl.depthMask(true); gl.disable(gl.BLEND);
+  gl.bindVertexArray(null);
+}
+// ---- mode transitions ---------------------------------------------------------
+function setKind(i){
+  kindIx=i; kind=KINDS[i];
+  [...chipsEl.children].forEach((c,j)=>c.classList.toggle('on',j===i));
+  if(cam.mode==='surface'||cam.mode==='diving'){ cam.mode='climbing'; cam.climbT=0; cam.climbFrom=cam.alt; cam.climbW0=cam.w; cam.climbDist0=cam.dist; }
+  syncURL(); hint(); toast(kind.label+' WORLD');
+  if(audio.on) audio.setKind(kindIx);
+}
+function setSeed(s,quiet){
+  seed=norm32(s); seedIn.value=String(seed);
+  syncURL(); if(!quiet) toast('SEED '+seed);
+}
+function syncURL(){
+  try{ history.replaceState(null,'','?seed='+seed+'&kind='+kindIx); }catch(e){}
+}
+function startDescent(){
+  if(cam.mode!=='orbit') return;
+  const e=camPos, l=Math.hypot(e[0],e[1],e[2])||1;
+  const u0=[e[0]/l,e[1]/l,e[2]/l];
+  cam.lat=Math.asin(Math.max(-1,Math.min(1,u0[1])));
+  cam.lon=Math.atan2(u0[2],u0[0]);
+  // #9163: heading = world-up projected onto the tangent plane at the entry
+  // point (the old random heading swapped the view direction on frame one).
+  const du=u0[1];
+  const tp=[-u0[0]*du, 1-du*du, -u0[2]*du];
+  const tl=Math.hypot(tp[0],tp[1],tp[2]);
+  if(tl<1e-4) cam.heading=0;                     // at a pole: fall back to east
+  else{
+    const east=norm3v([-u0[2],0.0001,u0[0]]);
+    const north=norm3v(cross3(u0,east));
+    cam.heading=Math.atan2(tp[0]*north[0]+tp[1]*north[1]+tp[2]*north[2],
+                           tp[0]*east[0]+tp[1]*east[1]+tp[2]*east[2]);
+  }
+  cam.deckDist=kindIx===4?1.35:1.06;             // gas giants: the cloud deck
+  cam.deckAlt=kindIx===4?0.35:0.06;
+  cam.mode='diving'; cam.diveT=0; cam.diveFrom=cam.dist;
+  btnDescend.style.display='none'; btnAscend.style.display='none';
+}
+function startClimb(){
+  if(cam.mode!=='surface') return;
+  cam.mode='climbing'; cam.climbT=0; cam.climbFrom=cam.alt;
+  cam.climbW0=cam.w; cam.climbDist0=cam.dist;
+  // pin the orbit camera at the current surface anchor so the two cameras
+  // converge as the climb blends w -> 0 (the old per-frame yaw=lon snapped it)
+  cam.yaw=cam.lon; cam.pitch=cam.lat;
+  btnAscend.style.display='none';
+}
+function updateModes(dt){
+  if(cam.mode==='diving'){
+    cam.diveT=Math.min(1,cam.diveT+dt/2.6);
+    const e=cam.diveT*cam.diveT*(3-2*cam.diveT);
+    cam.dist=cam.diveFrom+(cam.deckDist-cam.diveFrom)*e;
+    cam.w=e;                                     // orbit camera eases into the surface one
+    cam.alt=cam.deckAlt*e;
+    if(cam.diveT>=1){ cam.mode='surface'; cam.w=1; cam.alt=cam.deckAlt;
+      btnAscend.style.display=''; hint(); if(audio.on) audio.setKind(kindIx,true); }
+  } else if(cam.mode==='climbing'){
+    cam.climbT=Math.min(1,cam.climbT+dt/2.2);
+    const e=cam.climbT*cam.climbT*(3-2*cam.climbT);
+    const from=cam.climbFrom!==undefined?cam.climbFrom:cam.deckAlt;
+    cam.alt=from*(1-e);                          // eases to 0: the end reset is a no-op
+    cam.w=(cam.climbW0!==undefined?cam.climbW0:1)*(1-e);
+    const d0=cam.climbDist0!==undefined?cam.climbDist0:cam.deckDist;
+    cam.dist=d0+(3.1-d0)*e;
+    if(cam.climbT>=1){ cam.mode='orbit'; cam.dist=3.1; cam.alt=0; cam.w=0;
+      btnDescend.style.display=''; hint(); if(audio.on) audio.setKind(kindIx); }
+  }
+}
+
+// ---- input ---------------------------------------------------------------------
+const pointers=new Map();
+let pinchDist0=0, pinchZoom0=0;
+function firstTouch(){
+  if(!interacted){ interacted=true; attract=false;
+    attractEl.style.opacity=0; setTimeout(()=>{ if(attractEl.parentNode) attractEl.remove(); },700);
+    flightctl.style.display='flex';     // #9163: touch-only visitors could not fly
+    initAudio(); }
+}
+cv.addEventListener('pointerdown',e=>{
+  firstTouch(); cv.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===2){
+    const [a,b]=[...pointers.values()];
+    // #9163: baseline is dimensionless in the ACTIVE channel -- the old code
+    // stored cam.dist and multiplied cam.alt by it (world units over pixels).
+    pinchDist0=Math.hypot(a.x-b.x,a.y-b.y);
+    pinchZoom0=(cam.mode==='orbit'||cam.mode==='climbing')?cam.dist:cam.alt;
+  }
+});
+cv.addEventListener('pointermove',e=>{
+  if(!pointers.has(e.pointerId))return;
+  const p=pointers.get(e.pointerId);
+  const dx=e.clientX-p.x, dy=e.clientY-p.y;
+  p.x=e.clientX; p.y=e.clientY;
+  if(pointers.size===2){
+    const [a,b]=[...pointers.values()];
+    const d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(pinchDist0>0){
+      const f=pinchDist0/Math.max(d,20);
+      if(cam.mode==='orbit'||cam.mode==='climbing') cam.dist=Math.max(1.25,Math.min(8,pinchZoom0*f));
+      else cam.alt=Math.max(0.025,Math.min(0.5,pinchZoom0*f));
+    }
+    return;
+  }
+  if(cam.mode==='orbit'||cam.mode==='climbing'){
+    cam.yaw-=dx*0.005; cam.pitch=Math.max(-1.45,Math.min(1.45,cam.pitch+dy*0.005));
+  } else if(cam.mode==='surface'){
+    cam.heading+=dx*0.004;
+    cam.lat=Math.max(-1.5,Math.min(1.5,cam.lat-dy*0.002));
+  }
+});
+const endPointer=e=>{ pointers.delete(e.pointerId); };
+cv.addEventListener('pointerup',endPointer);
+cv.addEventListener('pointercancel',endPointer);
+cv.addEventListener('wheel',e=>{
+  e.preventDefault(); firstTouch();
+  const f=Math.exp(e.deltaY*0.0012);
+  if(cam.mode==='orbit'||cam.mode==='climbing') cam.dist=Math.max(1.25,Math.min(8,cam.dist*f));
+  else cam.alt=Math.max(0.025,Math.min(0.5,cam.alt*f));
+},{passive:false});
+const keys=new Set();
+window.addEventListener('keydown',e=>{
+  firstTouch();
+  // #9163: guard on e.target too -- Enter blurs the field in the target phase,
+  // so by bubble time activeElement is gone and the keystroke reached the game.
+  if(document.activeElement===seedIn||e.target===seedIn)return;
+  keys.add(e.code);
+  if(e.code==='Space'||e.code==='Enter'){
+    if(cam.mode==='orbit') startDescent();
+    else if(cam.mode==='surface') startClimb();
+    e.preventDefault();
+  }
+  if(e.code==='Escape'&&cam.mode==='surface') startClimb();
+});
+window.addEventListener('keyup',e=>keys.delete(e.code));
+function applyKeys(dt){
+  if(cam.mode==='surface'){
+    const sp=dt*0.9;
+    if(keys.has('ArrowLeft')||keys.has('KeyA')) cam.heading-=sp;
+    if(keys.has('ArrowRight')||keys.has('KeyD')) cam.heading+=sp;
+    if(keys.has('ArrowUp')||keys.has('KeyW')) cam.lat=Math.min(1.5,cam.lat+sp*0.5);
+    if(keys.has('ArrowDown')||keys.has('KeyS')) cam.lat=Math.max(-1.5,cam.lat-sp*0.5);
+    if(keys.has('KeyQ')) cam.alt=Math.max(0.025,cam.alt-dt*0.25);
+    if(keys.has('KeyE')) cam.alt=Math.min(0.5,cam.alt+dt*0.25);
+  } else if(cam.mode==='orbit'){
+    if(keys.has('ArrowLeft')) cam.yaw-=dt*0.8;
+    if(keys.has('ArrowRight')) cam.yaw+=dt*0.8;
+    if(keys.has('ArrowUp')) cam.pitch=Math.min(1.45,cam.pitch+dt*0.6);
+    if(keys.has('ArrowDown')) cam.pitch=Math.max(-1.45,cam.pitch-dt*0.6);
+  }
+}
+
+// ---- UI wiring -------------------------------------------------------------------
+buildChips(); hint();
+seedIn.value=String(seed);
+// #9163: the seed field only ever displayed -- commit it on Enter or blur
+seedIn.addEventListener('keydown',e=>{ if(e.key==='Enter') seedIn.blur(); });
+seedIn.addEventListener('blur',()=>{
+  const raw=seedIn.value.trim();
+  if(!raw){ seedIn.value=String(seed); return; }
+  const v=norm32(raw); if(v!==seed) setSeed(v);
+});
+$('newseed').onclick=()=>{ firstTouch(); setSeed((Math.random()*4294967296)>>>0); };
+$('copylink').onclick=async()=>{
+  firstTouch(); syncURL();
+  try{ await navigator.clipboard.writeText(location.href); toast('LINK COPIED'); }
+  catch(e){ seedIn.select(); toast('URL IN ADDRESS BAR'); }
+};
+$('sunaz').oninput=e=>{ sun.az=(+e.target.value)*Math.PI/180; firstTouch(); };
+$('sunelev').oninput=e=>{ sun.el=(+e.target.value)*Math.PI/180; firstTouch(); };
+btnDescend.onclick=()=>{ firstTouch(); startDescent(); };
+btnAscend.onclick=()=>{ firstTouch(); startClimb(); };
+window.addEventListener('resize',resize);
+// ---- audio (synthesized, unlocked on first touch) --------------------------------
+const audio={
+  on:false, ctx:null, master:null, windFilter:null, windGain:null, droneOsc:[], lfo:null,
+  init(){
+    if(this.on)return;
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return;
+      this.ctx=new AC();
+      this.master=this.ctx.createGain(); this.master.gain.value=0.0;
+      this.master.connect(this.ctx.destination);
+      // wind: looped noise through lowpass
+      const len=this.ctx.sampleRate*2;
+      const buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate);
+      const d=buf.getChannelData(0);
+      let last=0;
+      for(let i=0;i<len;i++){ const w=Math.random()*2-1; last=(last+0.02*w)/1.02; d[i]=last*3.2; }
+      const src=this.ctx.createBufferSource(); src.buffer=buf; src.loop=true;
+      this.windFilter=this.ctx.createBiquadFilter(); this.windFilter.type='lowpass';
+      this.windFilter.frequency.value=420; this.windFilter.Q.value=0.7;
+      this.windGain=this.ctx.createGain(); this.windGain.gain.value=0.5;
+      src.connect(this.windFilter).connect(this.windGain).connect(this.master);
+      src.start();
+      // slow gust LFO on wind gain
+      this.lfo=this.ctx.createOscillator(); this.lfo.frequency.value=0.13;
+      const lg=this.ctx.createGain(); lg.gain.value=0.22;
+      this.lfo.connect(lg).connect(this.windGain.gain); this.lfo.start();
+      // drone: two detuned oscillators
+      [55,55*1.007].forEach((f,i)=>{
+        const o=this.ctx.createOscillator(); o.type=i?'triangle':'sine'; o.frequency.value=f;
+        const g=this.ctx.createGain(); g.gain.value=0.10;
+        o.connect(g).connect(this.master); o.start(); this.droneOsc.push(o);
+      });
+      this.on=true;
+      this.master.gain.linearRampToValueAtTime(0.14,this.ctx.currentTime+2.5);
+      this.setKind(kindIx);
+    }catch(e){ /* audio is a garnish, never fatal */ }
+  },
+  setKind(ix,surface){
+    if(!this.on)return;
+    const t=this.ctx.currentTime;
+    const F=[520,300,760,190,260], G=[0.5,0.42,0.6,0.55,0.65], D=[55,49,62,41,58];
+    this.windFilter.frequency.linearRampToValueAtTime(F[ix],t+1.2);
+    this.windGain.gain.linearRampToValueAtTime(G[ix]*(surface?1.25:1.0),t+1.2);
+    this.droneOsc.forEach(o=>o.frequency.linearRampToValueAtTime(D[ix]*(surface?0.75:1.0),t+1.5));
+  },
+};
+function initAudio(){ audio.init(); }
+
+// ---- main loop ---------------------------------------------------------------------
+function frame(t){
+  requestAnimationFrame(frame);
+  if(!tPrev)tPrev=t;
+  let dt=(t-tPrev)/1000; tPrev=t;
+  if(dt>0.05)dt=0.05;
+  simT+=dt; frames++;
+  if(attract) cam.yaw+=dt*0.06;          // slow turntable on the attract screen
+  applyKeys(dt);
+  updateModes(dt);
+  // surface flight drift: gentle forward slide so the world moves
+  if(cam.mode==='surface') cam.lon+=dt*0.012*Math.cos(cam.heading);
+  render();
+  if(!ready){ ready=true; window.__planetTest&&(window.__planetTest.ready=true); }
+}
+let ready=false;
+
+// ---- DEV test hook ------------------------------------------------------------------
+window.__planetTest={
+  ready:false,
+  get frames(){ return frames; },
+  get state(){
+    return { mode:cam.mode, kind:KINDS[kindIx].id, kindIx, seed,
+      dist:+cam.dist.toFixed(3), alt:+cam.alt.toFixed(3),
+      lat:+cam.lat.toFixed(3), lon:+cam.lon.toFixed(3),
+      heading:+cam.heading.toFixed(3), attract, sunAz:+sun.az.toFixed(2),
+      yaw:+cam.yaw.toFixed(3), pitch:+cam.pitch.toFixed(3),
+      w:cv.width, h:cv.height };
+  },
+  setSeed(s){ setSeed(s,true); },
+  setKind(i){ setKind(Math.max(0,Math.min(4,i|0))); },
+  descend(){ startDescent(); },
+  ascend(){ startClimb(); },
+  setSun(az,el){ sun.az=az*Math.PI/180; sun.el=el*Math.PI/180; },
+};
+requestAnimationFrame(frame);
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'PLANET EXPLORER', accent: '#4f8fe8',
+  builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode on a 3090 node' },
+  issues: [9111], span: '~1 h', shipped: '2026-12-19',
+  assist: 'solo',
+  note: 'five seeded WebGL2 worlds, orbit-to-surface flight in one file; built independently of the GPT edition per Jon\'s brief.',
+};
+</script>
+<script src="feedback.js"></script>
+<script src="credits.js"></script>
+</body>
+</html>

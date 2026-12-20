@@ -71,6 +71,14 @@ const MystGame = () => {
   const [watchToast, setWatchToast] = useState(null)
   const watchRef = useRef({ seq: null, i: 0, wait: 0, pending: false, budget: 0 })
   const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
+  // #8906 — the title and the ending answer taps like keys. The canvas already
+  // starts/restarts on a pointer that reaches it, but these two overlays sit
+  // over it and swallow the tap, so a phone (no keys for "PRESS ANY KEY") had
+  // no door into the island except the WATCH pill, and a reached fate could
+  // not be relinked by touch. The overlays re-dispatch the same synthetic
+  // keydown the WATCH pill uses, so the tested key path runs: onKeyDown takes
+  // attract -> any key, ending -> Space/Enter.
+  const tapToStart = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true }))
   const ctl = useRef(null)
   const syncHud = (s) => setHud({ message: s.message, caption: NODES[s.node].caption, pages: { ...s.pages }, placed: { ...s.placed }, panel: s.panelOpen, book: s.bookOpen, ending: s.ending, links: Object.fromEntries(AGE_LIST.map((a) => [a, !!s.flags[`link_${a}`]])), visions: spectatorViews(s), sphere: [...s.sphereDial], star: [...s.starDial], wheel: [...s.wheelDial], switches: [...s.switches], gears: gearRows(s), dial: s.safeDial, markerDial: s.markerDial, link: s.link, portraits: portraitViews(s) })
 
@@ -152,6 +160,10 @@ const MystGame = () => {
     let attractIx = 0, attractT = 0, hudStamp = -1
     let lastSaved = null, lastSaveWt = -9 // #7193 — the throttled expedition write
     let lookYaw = 0
+    let shipRocked = false // #9028 — did the quarterdeck heel write rotation.z? Reading
+    // rotation.z back as "is the camera rolled" misfires on pitched nodes: their
+    // synced euler carries z=π, and zeroing it rolls the view 180° about its own
+    // forward axis (same fwd, up flipped). The flag is the honest state.
 
     const gotoNode = (id) => {
       const i = NODE_IX[id]
@@ -166,6 +178,12 @@ const MystGame = () => {
       const n = NODES[gs.node]
       const yaw = Math.PI + THREE.MathUtils.degToRad(n.yaw + gs.turn * 90 + lookYaw)
       camera.rotation.set(0.02, yaw, 0)
+      // #9028 — per-node vertical aim. rotateX is applied AFTER the euler set,
+      // and at every yaw a positive rotateX tilts the view UP, so a node that
+      // stands on something worth looking at (mechCar: the grate underfoot)
+      // carries a negative pitch here. The view probe mirrors this.
+      if (n.pitch) camera.rotateX(n.pitch)
+      shipRocked = false // #9028 — aim owns the orientation; the heel's undo must not fire after it
     }
     gotoNode(gs.node); aim()
 
@@ -631,8 +649,13 @@ const MystGame = () => {
           camera.position.y = NODES.stoneDeck.pos[1] + fr.heave
           camera.rotation.z = fr.roll * SHIP_ROCK.camGain
           placeSun()
-        } else if (camera.rotation.z !== 0) {
+          shipRocked = true // #9028 — the heel is on; remember to take it off
+        } else if (shipRocked) {
+          // #9028 — only undo the heel the rock itself wrote. A pitched node's
+          // synced euler carries z=π; writing z=0 there rolls the view 180°
+          // about its own forward axis (the cage-ride flip).
           camera.rotation.z = 0
+          shipRocked = false
         }
         if (screenRef.current === 'play' && !gs.panelOpen && !gs.bookOpen && !gs.ride) ambience(NODES[gs.node].amb, SIM_MS / 1000, gs.node)
         // #7200 item 2 — the Age's own bed rides the sim clock (the loop owns
@@ -706,7 +729,7 @@ const MystGame = () => {
         codes: () => ({ seed: gs.seed, ...gs.codes }),
         stars: () => { const out = []; root.traverse((o) => { if (o.userData && o.userData.trueStar != null) out[o.userData.trueStar] = +o.scale.x.toFixed(3) }); return out },
         fresh: (seed) => { gs = freshState(seed); storeSeed(gs.seed); storeExpedition(gs); lastSaved = gs; syncStars(); gotoNode('dock'); aim(); sing = null; singRingRef.current = -1; setSingRing(-1); return gs.seed },
-        goto: (id) => { gs.node = id; gs.turn = 0; gs.link = null; gs.linkT = 0; gotoNode(id); aim(); hudStamp = -1; return gs.node },
+        goto: (id) => { gs.node = id; gs.turn = 0; gs.link = null; gs.linkT = 0; lookYaw = 0; gotoNode(id); aim(); hudStamp = -1; return gs.node }, // #9028 — lookYaw=0: a real arrival resets the attract drift (doAction), so the hook's pose is the canonical one
         // #8593 — the seam audit's A/B arm: hide every mesh whose plane width
         // matches (96 = chop sheet, 400 = terrain field, 2400 = horizon sea) so
         // a before/after pair attributes a band to its layer, the way #8500's
@@ -904,6 +927,7 @@ const MystGame = () => {
             const camPos = new THREE.Vector3(idx * GAP + n.pos[0], n.pos[1], n.pos[2])
             cam.position.copy(camPos)
             cam.rotation.set(0.02, Math.PI + THREE.MathUtils.degToRad(n.yaw), 0)
+            if (n.pitch) cam.rotateX(n.pitch) // #9028 — mirror the player aim's per-node pitch
             cam.updateMatrixWorld(true)
             // buried: camera point inside a solid volume (room shells are BackSide -> the
             // player is meant to be inside them, so they are excluded from `solid`). Only
@@ -919,6 +943,9 @@ const MystGame = () => {
             }
             // view grid: first hit per cell over ALL meshes (occlusion-aware)
             const cnt = {}
+            const lmCnt = {} // #9028 — view-grid share per landmark (the grate underfoot
+            // straddles the camera plane, so a bbox/NDC box test can never pass; the
+            // honest in-frame reading is the share of frame cells it answers for)
             let dom = null
             let envCells = 0
             let nearEnv = Infinity
@@ -933,6 +960,8 @@ const MystGame = () => {
               // scored a clean 0% dominant surface. Count them: envFrac is the
               // share of cells the room shell / sky / water answers.
               if (isEnv(h.object)) { envCells++; nearEnv = Math.min(nearEnv, h.distance); continue }
+              const lm = h.object.userData.landmark
+              if (lm) lmCnt[lm] = (lmCnt[lm] || 0) + 1
               cnt[h.object.uuid] = (cnt[h.object.uuid] || 0) + 1
               if (dom === null || cnt[h.object.uuid] > cnt[dom]) dom = h.object.uuid
             }
@@ -963,27 +992,89 @@ const MystGame = () => {
                 box.x0 = Math.min(box.x0, p.x); box.x1 = Math.max(box.x1, p.x)
                 box.y0 = Math.min(box.y0, p.y); box.y1 = Math.max(box.y1, p.y)
               }
+              // #9016 — where the spot's center lands and whether the sightline
+              // comes back on it. The box alone cannot tell a seated target from
+              // an occluded one: the old selTop moon projected inside the arrival
+              // frame while the rock shoulder hid it at every heading. The fan is
+              // the landmark fan's test (a ring's or a closed door's center hides;
+              // a fan over the box does not).
+              const ctr = new THREE.Vector3()
+              m.getWorldPosition(ctr)
+              const cv = ctr.applyMatrix4(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix)
+              box.cx = cv.x; box.cy = cv.y
+              let hit = false
+              if (!box.behind) {
+                const fx0 = Math.max(box.x0, -1), fx1 = Math.min(box.x1, 1)
+                const fy0 = Math.max(box.y0, -1), fy1 = Math.min(box.y1, 1)
+                if (fx1 > fx0 && fy1 > fy0) {
+                  for (let fi = 0; fi <= 6 && !hit; fi++) for (let fj = 0; fj <= 6 && !hit; fj++) {
+                    ray.setFromCamera(new THREE.Vector2(
+                      fx0 + (fx1 - fx0) * (fi / 6),
+                      fy0 + (fy1 - fy0) * (fj / 6)), cam)
+                    const h = ray.intersectObjects(meshes, false)[0]
+                    if (h && h.object === m) hit = true
+                  }
+                }
+              }
+              box.hit = hit
               spotNdc[sid] = box
             }
             const domMesh = dom ? meshes.find((m) => m.uuid === dom) : null
-            // the caption's landmark(s) in frame: a tagged mesh the camera sees before any occluder
             const expect = n.expect || []
             const lm = meshes.filter((m) => m.userData.landmark && expect.includes(m.userData.landmark))
             let landmarkSeen = expect.length === 0
             let dbgFirst = null
-            const inFrustum = (c) => c.clone().applyMatrix4(cam.matrixWorldInverse).z < 0
-            for (const m of lm) {
-              m.updateWorldMatrix(true, false)
+            // two ways a landmark reads as seen, unioned:
+            //  a) underfoot — the straight ray to the landmark's center comes
+            //     back on it (the mechCar deck grate sits at the player's feet,
+            //     below a level lens, and is real);
+            //  b) in-frame — a fan over the landmark's projected box comes back
+            //     on it. The old single center ray could never hit a closed
+            //     building (its center hides behind the door) or a ring (its
+            //     center is the hole): the library and the summit gear read as
+            //     "not in view" while filling the arrival frame — scout #8.
+            const centerSeen = (m) => {
               const c = new THREE.Vector3()
               m.getWorldPosition(c)
               const dir = c.clone().sub(camPos)
-              if (dir.lengthSq() < 1e-6) continue
-              if (!inFrustum(c)) continue
+              if (dir.lengthSq() < 1e-6) return false
               dir.normalize()
               ray.set(camPos, dir)
               const h = ray.intersectObjects(meshes, false)[0]
-              if (dbgFirst === null && h) dbgFirst = label(h.object)
-              if (h && h.object === m) { landmarkSeen = true; break }
+              return !!(h && h.object === m)
+            }
+            for (const m of lm) {
+              if (centerSeen(m)) { landmarkSeen = true; break }
+              m.updateWorldMatrix(true, false)
+              if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
+              const gb = m.geometry.boundingBox
+              let x0 = 9, y0 = 9, x1 = -9, y1 = -9, front = 0
+              for (let ci = 0; ci < 8; ci++) {
+                const p = new THREE.Vector3(
+                  ci & 1 ? gb.max.x : gb.min.x,
+                  ci & 2 ? gb.max.y : gb.min.y,
+                  ci & 4 ? gb.max.z : gb.min.z)
+                p.applyMatrix4(m.matrixWorld)
+                p.applyMatrix4(cam.matrixWorldInverse)
+                if (p.z > -0.05) continue // corner behind the eye: drop it
+                front++
+                p.applyMatrix4(cam.projectionMatrix)
+                x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x)
+                y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y)
+              }
+              if (!front) continue
+              x0 = Math.max(x0, -1); x1 = Math.min(x1, 1)
+              y0 = Math.max(y0, -1); y1 = Math.min(y1, 1)
+              if (x1 <= x0 || y1 <= y0) continue
+              for (let fi = 0; fi <= 6; fi++) for (let fj = 0; fj <= 6; fj++) {
+                ray.setFromCamera(new THREE.Vector2(
+                  x0 + (x1 - x0) * (fi / 6),
+                  y0 + (y1 - y0) * (fj / 6)), cam)
+                const h = ray.intersectObjects(meshes, false)[0]
+                if (dbgFirst === null && h) dbgFirst = label(h.object)
+                if (h && h.object === m) { landmarkSeen = true; break }
+              }
+              if (landmarkSeen) break
             }
             // #8203 — the light law's data: every PointLight in the view and
             // the dimmest hot spot's irradiance (Σ I/d², inverse-square, zero
@@ -1024,12 +1115,45 @@ const MystGame = () => {
               dominant: domMesh ? label(domMesh) : null,
               expect,
               landmarkSeen,
+              landmarkFrac: Object.fromEntries(Object.entries(lmCnt).map(([k, v]) => [k, Math.round((v / (COLS * ROWS)) * 100) / 100])),
               dbgFirst,
               starsInFrame,
               lit: { n: litSrc.length, min: minLit === Infinity ? -1 : Math.round(minLit * 1000) / 1000 },
               pass: !buried && maxFrac < 0.8 && landmarkSeen,
             }
           })
+          return out
+        },
+        // #9181 — the shell law's eyes: render each interior's arrival frame
+        // through the probe camera (the player camera's own fov and aspect) and
+        // read the frame's luminance percentiles off the canvas —
+        // preserveDrawingBuffer is on, so the readback is real pixels with fog
+        // and tone mapping included. The fade is a CSS filter on the canvas,
+        // never a scene quad, so the frame read here is the clean frame.
+        lum: (ids) => {
+          const c2 = document.createElement('canvas')
+          c2.width = 160; c2.height = 90
+          const g2 = c2.getContext('2d')
+          const cam = new THREE.PerspectiveCamera(72, VW / VH, 0.1, 2000)
+          const fogC = scene.fog.color.clone(), fogN = scene.fog.near, fogF = scene.fog.far
+          const out = {}
+          for (const id of ids) {
+            const n = NODES[id]
+            cam.position.set(NODE_IX[id] * GAP + n.pos[0], n.pos[1], n.pos[2])
+            cam.rotation.set(0.02, Math.PI + THREE.MathUtils.degToRad(n.yaw), 0)
+            if (n.pitch) cam.rotateX(n.pitch)
+            cam.updateMatrixWorld(true)
+            const at = atmosphere(id)
+            scene.fog.color.set(at.fog.color); scene.fog.near = at.fog.near; scene.fog.far = at.fog.far
+            renderer.render(scene, cam)
+            g2.drawImage(renderer.domElement, 0, 0, 160, 90)
+            const d = g2.getImageData(0, 0, 160, 90).data
+            const lum = []
+            for (let p = 0; p < d.length; p += 4) lum.push(0.2126 * d[p] + 0.7152 * d[p + 1] + 0.0722 * d[p + 2])
+            lum.sort((a, b) => a - b)
+            out[id] = { p10: Math.round(lum[(lum.length * 0.1) | 0]), p50: Math.round(lum[(lum.length * 0.5) | 0]) }
+          }
+          scene.fog.color.copy(fogC); scene.fog.near = fogN; scene.fog.far = fogF
           return out
         },
       }
@@ -1109,7 +1233,10 @@ const MystGame = () => {
               {AGE_LIST.filter((a) => hud.links?.[a]).map((a) => <span key={a} className="text-emerald-300/70 mr-2 uppercase">{a}</span>)}
             </div>
           </div>
-          <div className="absolute bottom-0 left-0 right-0 bg-black/70 px-4 py-2 text-[13px] text-amber-50/90 min-h-[52px]" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}>
+          {/* #8920 — on a phone the pad owns the bottom band; --vcpad-h (published
+              by VirtualControls while the bar is drawn) lifts this message above
+              it. Unset on desktop: the bar stays at the foot, as the original's. */}
+          <div className="absolute left-0 right-0 bg-black/70 px-4 py-2 text-[13px] text-amber-50/90 min-h-[52px]" style={{ bottom: 'var(--vcpad-h, 0px)', paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}>
             {/* #7896 item 3: the touch press cue — the spot under the finger,
                 named, until the finger lifts. No desktop counterpart: the
                 cursor already does that job there. */}
@@ -1303,7 +1430,7 @@ const MystGame = () => {
       )}
 
       {screen === 'attract' && (
-        <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/40 to-black/80 flex flex-col items-center justify-center text-center p-6 [html[data-rotate-hint]_&]:invisible">
+        <div onPointerDown={tapToStart} className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/40 to-black/80 flex flex-col items-center justify-center text-center p-6 [html[data-rotate-hint]_&]:invisible">
           <h1 className="text-6xl font-bold tracking-[0.5em] text-amber-100 drop-shadow-[0_0_18px_rgba(255,190,90,0.6)] mb-8">MYST</h1>
           {/* #1027 — the Spectator shot: the four lenses, live, on the title
             screen. Small and dimmed — the title stays the hero. */}
@@ -1326,7 +1453,7 @@ const MystGame = () => {
       )}
 
       {screen === 'ending' && (
-        <div className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center text-center p-8">
+        <div onPointerDown={tapToStart} className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center text-center p-8">
           <h1 className={`text-3xl font-bold mb-4 ${hud.ending === 'atrus' || hud.ending === 'surface' ? 'text-emerald-300' : 'text-red-400'}`}>
             {hud.ending === 'atrus' ? 'ATRUS COMES HOME' : hud.ending === 'surface' ? 'YOU LEAVE MYST' : hud.ending === 'sirrus' ? 'SIRRUUS IS FREE — AND YOU ARE NOT' : 'ACHENAR IS FREE — AND YOU ARE NOT'}
           </h1>

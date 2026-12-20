@@ -11,7 +11,7 @@
 
 import {
     HW, HH, CUBE_SIDE, BERT_GEO, BALL_R, BALL_W, BALL_H, BALL_BOT, ballScale,
-    DISC_R, DISC_RY, discHalfW, COILS, COIL_W, COIL_H, coilX, coilY,
+    DISC_R, DISC_RY, discHalfW, discRy, COILS, COIL_W, COIL_H, coilX, coilY,
     tunnelArch, cubeTopCol, cubeDarkCol, text5 as classicText5, textWidth,
     bonusFieldSprite as classicBonusField, critterSprite as classicCritter,
     CRITTER_W, CRITTER_H,
@@ -38,7 +38,10 @@ export const rememberSkin = (skin) => { try { window.localStorage.setItem('qbert
 export const CLASSIC_CHROME = {
     active: '#f8f8f8', inactive: '#6a6a6a', round: '#f8d800', left: '#58d8f8',
     toast: '#f8d800', player: '#58d8f8', clear: '#58f878',
-    popBright: '#f8f8f8', popFade: '#787878',
+    // #9075 gap 4: the fade was grey-on-purple, the lowest-contrast text in
+    // the frame — it lifts to the Gottlieb lemon, and the 1px sky-dark shadow
+    // (popShadow) gives both phases an edge over sky and cubes alike
+    popBright: '#f8f8f8', popFade: '#f8f858', popShadow: '#101028',
     balloon: '#f8f8f8', balloonText: '#101010',
     flash: '248,128,0', death: '#f88000', lure: '#00c850',
 }
@@ -84,6 +87,7 @@ export const CLASSIC_PAINTER = {
     bonusFieldSprite: () => classicBonusField(),
     critterSprite: (tier, frame) => classicCritter(tier, frame),
     bonusStage: (ctx, w, h) => CLASSIC_STAGE(ctx, w, h),
+    pyramidBase: (ctx, w, h) => CLASSIC_BASE(ctx, w, h),
     text5: (ctx, str, x, y, color, scale = 1) => classicText5(ctx, str, x, y, color, scale),
     textWidth: (str, scale = 1) => textWidth(str, scale),
     lifeGlyph: (ctx, x, y) => CLASSIC_GLYPH(ctx, x, y),
@@ -98,6 +102,7 @@ import {
     discSprite as CLASSIC_DISC, coilySprite as CLASSIC_COILY, runnerSprite as CLASSIC_RUNNER,
     slickSprite as CLASSIC_SLICK, tunnelSprite as CLASSIC_TUNNEL, paintBg as CLASSIC_BG,
     lifeGlyph as CLASSIC_GLYPH, bonusStage as CLASSIC_STAGE,
+    pyramidBase as CLASSIC_BASE,
 } from './art.js'
 
 // ----------------------------------------------------------- reimagined art
@@ -316,22 +321,24 @@ export function ballSprite(frame) {
     })
 }
 
-// magenta halo + mint core; same spinning-width model (discHalfW).
+// magenta halo + mint core; same spin model (discHalfW width, discRy height —
+// the rim never gets taller than wide, #9063 gap 2).
 export function discSprite(phase) {
     const f = ((phase % 8) + 8) % 8
     return sprite(`halo-${f}`, DISC_R * 2, DISC_RY * 2 + 2, (g) => {
         const cx = DISC_R, cy = DISC_RY + 1
-        const rx = Math.max(1, discHalfW(f))
+        const rx = discHalfW(f)
+        const ry = discRy(f)
         g.shadowColor = 'rgba(232,92,208,0.8)'
         g.shadowBlur = 5
         g.fillStyle = REIMAGINED_PAL.magentaDk
-        g.beginPath(); g.ellipse(cx, cy, rx, DISC_RY + 1, 0, 0, Math.PI * 2); g.fill()
+        g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.fill()
         g.shadowBlur = 0
         g.fillStyle = REIMAGINED_PAL.magenta
-        g.beginPath(); g.ellipse(cx, cy, rx, DISC_RY, 0, 0, Math.PI * 2); g.fill()
+        g.beginPath(); g.ellipse(cx, cy, rx, Math.max(1, ry - 1), 0, 0, Math.PI * 2); g.fill()
         if (rx > 2) {
             g.fillStyle = REIMAGINED_PAL.mintPale
-            g.beginPath(); g.ellipse(cx, cy - 1, Math.max(1, rx * 0.62), Math.max(1, DISC_RY - 2), 0, 0, Math.PI * 2); g.fill()
+            g.beginPath(); g.ellipse(cx, cy - 1, Math.max(1, rx * 0.62), Math.max(1, ry - 2.5), 0, 0, Math.PI * 2); g.fill()
         }
         px(g, cx - 1, cy - 2, 2, 4, REIMAGINED_PAL.mint)
     })
@@ -525,6 +532,10 @@ export const REIMAGINED = {
     bonusFieldSprite,
     critterSprite,
     bonusStage,
+    // the vault floor (VAULT_FLOOR_Y = 186) already seats the bottom row's
+    // valleys on its lit edge, so the vault needs no extra base (#9075 gap 3
+    // is a classic-skin gap only)
+    pyramidBase: () => {},
     text5,
     textWidth: (str, scale = 1) => textWidth(str, scale),
     lifeGlyph,

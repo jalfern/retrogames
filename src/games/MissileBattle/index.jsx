@@ -308,40 +308,66 @@ const MissileBattleGame = () => {
         // flat base with the mast down for an antenna — with brick embers
         // still glowing in the rubble.
         const CITY_FORMS = [1, 0, 2, 2, 0, 1] // 0 block, 1 spire, 2 antenna
+        // #8971: night windows. Warm lit slits, with one dark window per fifth
+        // city-slot so no skyline pulses as a lit sign; seeded by city index and
+        // slot, never by tick, so the grid holds still between waves.
+        const winCol = (ci, k) => ((ci * 2 + k) % 5 === 0 ? '#0a2233' : '#ffca6a')
         const drawCity = (x, alive, ci) => {
             const gY = CFG.groundY
             const form = CITY_FORMS[ci] ?? 0
             if (alive) {
                 if (form === 1) {
-                    // spire: tapered tower, lit tip, window slits
-                    ctx.fillStyle = '#2fb9e8'
+                    // spire: tapered tower, lit tip, window slits. #8971: the shell
+                    // drops to a night teal and the left face carries the horizon
+                    // glow — a side, not a flat cut-out.
+                    ctx.fillStyle = '#1f7fa8'
                     ctx.beginPath()
                     ctx.moveTo(x - 6, gY); ctx.lineTo(x - 2, gY - 11); ctx.lineTo(x, gY - 15); ctx.lineTo(x + 2, gY - 11); ctx.lineTo(x + 6, gY)
                     ctx.closePath(); ctx.fill()
+                    ctx.fillStyle = '#2fb9e8'
+                    ctx.beginPath()
+                    ctx.moveTo(x - 6, gY); ctx.lineTo(x - 2, gY - 11); ctx.lineTo(x, gY - 15); ctx.lineTo(x - 1.5, gY)
+                    ctx.closePath(); ctx.fill()
                     ctx.fillStyle = '#8fe8ff'
                     ctx.fillRect(x - 1, gY - 15, 2, 2)
-                    ctx.fillStyle = '#0a2233'
-                    ctx.fillRect(x - 3, gY - 8, 2, 2); ctx.fillRect(x + 1, gY - 8, 2, 2); ctx.fillRect(x - 1, gY - 4, 2, 2)
+                    ctx.fillStyle = winCol(ci, 0)
+                    ctx.fillRect(x - 3, gY - 8, 2, 2)
+                    ctx.fillStyle = winCol(ci, 1)
+                    ctx.fillRect(x + 1, gY - 8, 2, 2)
+                    ctx.fillStyle = winCol(ci, 2)
+                    ctx.fillRect(x - 1, gY - 4, 2, 2)
                 } else if (form === 2) {
                     // antenna: low hut, one mast, a beacon that blinks out of
                     // phase with its neighbours so the skyline never pulses as one
-                    ctx.fillStyle = '#39d2ff'
+                    ctx.fillStyle = '#1f7fa8'
                     ctx.fillRect(x - 6, gY - 5, 12, 5)
-                    ctx.fillStyle = '#0a2233'
-                    ctx.fillRect(x - 4, gY - 4, 2, 2); ctx.fillRect(x + 2, gY - 4, 2, 2)
+                    ctx.fillStyle = '#2fb9e8'
+                    ctx.fillRect(x - 6, gY - 5, 12, 1) // lit roof edge under the sky
+                    ctx.fillStyle = winCol(ci, 0)
+                    ctx.fillRect(x - 4, gY - 4, 2, 2)
+                    ctx.fillStyle = winCol(ci, 1)
+                    ctx.fillRect(x + 2, gY - 4, 2, 2)
                     ctx.strokeStyle = '#8fe8ff'
                     ctx.lineWidth = 1
                     ctx.beginPath(); ctx.moveTo(x + 0.5, gY - 5); ctx.lineTo(x + 0.5, gY - 14); ctx.stroke()
                     ctx.fillStyle = (gs.tick + ci * 13) % 48 < 24 ? '#ff9d8a' : '#4d2b30'
                     ctx.fillRect(x - 1, gY - 16, 2, 2)
                 } else {
-                    // block: flat-roofed slab, bright cornice, window grid
-                    ctx.fillStyle = '#2fb9e8'
+                    // block: flat-roofed slab, bright cornice, window grid — the
+                    // grid is night-lit (#8971), the left edge a lit face
+                    ctx.fillStyle = '#1f7fa8'
                     ctx.fillRect(x - 7, gY - 11, 14, 11)
+                    ctx.fillStyle = '#2fb9e8'
+                    ctx.fillRect(x - 7, gY - 11, 2, 11)
                     ctx.fillStyle = '#bff2ff'
                     ctx.fillRect(x - 7, gY - 11, 14, 1)
-                    ctx.fillStyle = '#0a2233'
-                    for (const wy of [-8, -4]) { ctx.fillRect(x - 4, gY + wy, 2, 2); ctx.fillRect(x + 2, gY + wy, 2, 2) }
+                    let k = 0
+                    for (const wy of [-8, -4]) {
+                        ctx.fillStyle = winCol(ci, k++)
+                        ctx.fillRect(x - 4, gY + wy, 2, 2)
+                        ctx.fillStyle = winCol(ci, k++)
+                        ctx.fillRect(x + 2, gY + wy, 2, 2)
+                    }
                 }
             } else {
                 ctx.fillStyle = '#4d2b30'
@@ -430,6 +456,17 @@ const MissileBattleGame = () => {
                 vg.addColorStop(1, 'rgba(2,2,8,0.42)')
                 sc.fillStyle = vg
                 sc.fillRect(0, 0, W, H)
+                // #8971: light pollution — the defended ground's own glow. A warm
+                // band hugging the horizon, brightest at the ground line, baked
+                // into the sky so the ridge silhouette cuts against it: the night
+                // city anchors the bottom of every frame instead of floating in
+                // the same void as the site's other night titles.
+                const hg = sc.createLinearGradient(0, CFG.groundY - 46, 0, CFG.groundY - 4)
+                hg.addColorStop(0, 'rgba(255,146,64,0)')
+                hg.addColorStop(0.5, 'rgba(255,146,64,0.07)')
+                hg.addColorStop(1, 'rgba(255,176,96,0.22)')
+                sc.fillStyle = hg
+                sc.fillRect(0, CFG.groundY - 46, W, 46)
             }
             ctx.drawImage(skyLayer, 0, 0)
             const tk = gs.tick

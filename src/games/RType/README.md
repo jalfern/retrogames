@@ -37,7 +37,7 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 ## Verified
 ```bash
 npm run dev -- --port 5178 &      # or any free port + RTYPE_URL / DEV_PORT
-node scripts/rtypecheck.mjs       # sim + browser: 430 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks, #8508 the road's bridgehead, #8854 the cabinet's second button)
+node scripts/rtypecheck.mjs       # sim + browser: 430 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks, #8508 the road's bridgehead, #8854 the cabinet's second button, #9087 the charge has a price)
 node scripts/rtypecheck.mjs --mutant   # red as `armour-blind` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak` + `core-soft` + `ring-still` + `answer-deaf` + `cycle-deaf` + `half-blind` + `wear-deaf` + `route-deaf` + `bridge-deaf`
 ```
 `rtypecheck` covers the S1 laws — camera right-only + the grinding left edge,
@@ -125,7 +125,8 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   rulebook grinds: hull segments, turrets, mines, pods.
 - **Force-pod law (S2)**: states `attached | fly | park | return`. B (or C)
   toggles deploy/recall; a parked shell holds at `camX + W - 14` so it never
-  leaves the screen; touching the ship re-docks; armour clamps it
+  leaves the screen; the ship touching a PARKED shell re-docks (a flying
+  shell is never vacuumed back — #7294 round 2); armour clamps it
   (`pd.x = wall - rad`) rather than dying — the shell survives by refusal,
   but the left wall still grinds a shell the pilot abandons. Attached, the
   shell burns with the pilot (killShip drops it); a deployed one outlives its
@@ -158,7 +159,10 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   (length 24/42/62, damage 1/2/3 — tier 3 flats a turret); the crescent is
   slow, tall and sweeps a lane. Both pierce; both spend themselves on armour.
   The harness Phase-1 browser leg PULSES the trigger for this reason: with a
-  charge arm in hand a dead-held key charges forever and never fires.
+  charge arm in hand a dead-held key charges forever and never fires. The
+  VULCAN obeys the same family of laws since #9087 — the press answers with
+  one stream volley, the hold drinks in silence, the release bites — so a
+  pulse is a stream round and a held key is a bought bite.
 - **Maw law** (S1, still the stage's heart): open ~3 s on a ~20 s cycle while
   locked; fire-lane shots only damage the core while it gapes.
 - **Missiles home for 4 s then straighten** — a hunter can never loop back
@@ -168,7 +172,16 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   proof): scores lanes by time-to-impact across bullets, divers, missiles,
   slabs and larvae, suppresses launchers at lane height, dives into the maw
   lane while strafing the cycle. The charge arms release when the lane
-  breathes (`pad.a = risk > 18` for wave AND laser). It never deploys the
+  breathes (`pad.a = risk > 18` for wave AND laser); the vulcan pays the
+  #9087 trade-off the way the cabinet's pilot does — a closing threat gets
+  the stream's flat rate on a tap cadence, an open lane banks the drink to
+  the bite (`charge < CFG.vulcanMin`), and a bank of seven or more finishes
+  before the switch so the bite lands into whatever closed the lane —
+  because the hold drinks in silence now. The CPU wing taps at the flat rate
+  alone (#9087 A/B: its job is cover-fire; the drink cadence left
+  suppression gaps the formation could not cover — co-op 5/12 vs 6/12) —
+  the human at seat two keeps the bite for itself.
+  It never deploys the
   pod — attached plugging is pure upside for it; human pod-work is on top
   of the proven floor. It does WEAR the tail while a crawler holds the field
   (#8117 — plug + ram, the lesson itself) and noses back when the yard
@@ -441,6 +454,132 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+- **CLOSED by #9183 — the phone glass stranded the cabinet at 1:1 (scout,
+  SCOUT R-TYPE round 5, #9183, slot d):** played at phone size as a player would —
+  portrait 390x844 with the pad live, landscape 844x390 — the field renders
+  at integer scale, so a 390 px-wide phone gets a 320 px field (82% of the
+  width) floating above ~300 CSS px of dead black between the field and the
+  thumb row, and an 844 px landscape gets the same 320 px box inside ~260 px
+  of margin a side. ~40 pixel titles in the repo (ArenaArchery, BardsTale,
+  …) and GAME-SHELL's own "CSS-scaled to fit" give the viewport its pixels
+  with `image-rendering: pixelated` — already on this canvas. The integer
+  reason recorded below (fractional fit "shimmers") is a desktop-coefficient
+  argument, 3.214x resampling every edge, not a phone one (fit ≤ 2.6x) — and
+  the phone is where this house's field is smallest and farthest from the
+  eyes. The player on the phone — the surface Jon's rules put first — sees a
+  stranded field and, in portrait, a dead band the width of the pad between
+  field and thumbs. Shipped: touch viewports take the fractional fit when
+  the fit is ≥ 1 (never below cabinet size — #9139's overflow pin stands on a
+  pad-band landscape, measured 844x390 stays 320x224); the portrait field's
+  bottom is pinned — measured off the live rect, not derived slack — onto the
+  pad band's top edge (field 390x273, bottom 633 = band top, dead band gone);
+  the fine-pointer floor is untouched (desktop 960x672 byte-identical). Four
+  #9183 browser laws in rtypecheck own the geometry.
+
+- **CLOSED by #9191 — the road's gate paces; it is no longer a stat-tweak
+  standing statue (scout round 5, #9183, slot d; named-not-owed in #8508):**
+  the hidden road's gate walks a beat over its bridgehead instead of planting
+  — it advances toward the pilots' lanes, retreats back onto the station, and
+  the retreat half of the beat carries a snap double-volley (two aimed rounds
+  at 2.1, no ricochet) on its own clock. The maw's fan and the straight gate's
+  plant-and-battery law (#2911) are untouched; rtypecheck's #9191 laws own the
+  beat, the snap and the fork.
+
+- **OPEN — the cabinet's alternate areas were whole areas (scout round 5,
+  #9183, slot d; named-not-owed in #8508):** Irem's fork forked into whole
+  places: a second road (the fork forks again) or a boss beyond the gate's
+  variant is the missing content. #9191 gave the road's gate its own verbs,
+  but the gamble still ends at the same walker's beat — the fork buys a
+  pacing place, not a different fight. Recorded in #8508 as a later round.
+
+- **CLOSED by #9087 — the charge has a price: the Vulcan stream keeps flowing
+  while the hold drinks charge (scout, SCOUT R-TYPE round 3, #9012, slot b):**
+  the original R-Type (Irem, arcade, 1987) charges on the held fire button
+  and the charge BLOCKS the Vulcan stream — the central trade-off of the
+  game: a pilot buying a charged round pays for it in suppressed volume.
+  The old build carried the recorded #7372 fidelity interpretation ("Hold
+  the trigger and VULCAN keeps streaming while the hold drinks charge"):
+  the hold never cost anything — `sim.js` fired the stream every cooldown
+  tick while `pad.a` was held and the charge drink ran in parallel, so a
+  player who just held the trigger got the stream AND the bite with zero
+  trade-off. #9087 overturns that interpretation and builds the original's
+  law whole: the press answers with ONE stream volley (`aPress` edge-detector
+  beside `bHeld`/`wearHeld`), the sustained hold drinks in silence, and the
+  release looses the tier-0/1/2 bite at the 10/25/50 boundaries — seat two
+  mirrors it (S4 symmetry: `wPress`, its own charge arm and release, which
+  seat two never had). The `double` arm is untouched: it has no charge to
+  price. The autopilot pays the trade-off the way the cabinet's pilot does —
+  tap under a closing threat, drink-to-the-bite on an open lane (the cadence
+  law measures the drink-and-loose cycle on a cleared field) — and the
+  winnability floors were re-measured, not assumed; the
+  #7372 "never releases on vulcan" law is superseded by #9087's cadence
+  laws. The stream is suppressed, never deleted: the press answers again
+  after every release.
+
+- **CLOSED by #8980 — a launched shell is never vacuumed back into its own
+  launch (scout, SCOUT R-TYPE round 2, #7294, slot a; built the same
+  session):** the proximity vacuum that re-docks a shell the ship touched
+  read `fly` OR `park` — which made deploy a silent no-op on a tail-worn
+  pod. The Force is worn at the nose or the tail (#8117's rear read); a
+  stern-launched shell streams forward at 3.6, faster than the ship can
+  fly (max 3.4), so a ship chasing its own launch downrange was overtaken
+  by it and the shell sat inside the 13px dock radius the moment its
+  10-tick grace expired — re-docked ~183ms after every KeyB whenever the
+  ship flew right. A nose-worn shell never bit (the launch outruns the
+  ship; the gap at grace expiry is 16 > 13), which is why it hid in plain
+  sight through the rounds before. Proven on the scout run's pod-machine
+  timeline, then fixed as a law: the proximity vacuum is **park-only** at
+  both seats — the ship still takes home a shell parked at the screen
+  edge (#2823's touch-recall stands) and the recall verb (B → return →
+  dock-on-arrival) is untouched. Four new rtypecheck laws carry it, and
+  their bite is proven by revert: on the old code the seat-1 law fails
+  "re-docked at tick 9 (grace expiry)". One open observation recorded,
+  NOT filed: the CPU wing's pod went to `-` 0.6s after a death in the
+  lifecycle probe — all seven static null-write paths are excluded, root
+  cause unknown, a future round should probe it live (no fix ships on a
+  guess).
+
+- **CLOSED by #8957 — the cabinet's fourth item arrived: the MISSILE
+  upgrade (scout, SCOUT R-TYPE #8957, slot e; built the same session):**
+  the original R-Type (Irem, arcade, 1987) carries four items — laser
+  crystal, Speed Up, Bit and Missile: "when the Missile upgrade is
+  collected, firing the main shot also fires two homing missiles at the
+  same time, including when charging a Wave Cannon shot." This rebuild
+  carried three of the four and the bombs (#8854), but no missile for the
+  pilot anywhere — every missile in the sim was an enemy hunter weapon.
+  The scout proved it by play (attract, an organic desktop run to a
+  Phase-1 clear on the last life, the fixture tour to the finale, the
+  phone legs, zero page errors): the pod stream never offered the fourth
+  case. **The build:** the M pod rides leg 1 at a fixed spot (scroll 940,
+  y 120 — the dcap/scap/ocop/hcap pattern, authored y, zero rng, the
+  tuned streams stay themselves, and it re-rides every loop because the
+  loop rebuilds leg 1's schedule). **The arm:** `ship.missiles` per hull
+  (S4 symmetry), +500 on the first pod and +1000 on the spare like every
+  spare in the house; it rides `stateHash` as sim truth and the wreck
+  strips it with the hull (power-armour law — respawn rebuilds the ship).
+  **The verb-less law:** every main-shot event per hull — vulcan press,
+  charged release, double press, lance release, wave release — looses a
+  pair (two darts in a V at ±0.45 rad); they hunt the nearest threat for
+  `CFG.mslHome` 240 ticks (the hunter's own budget, mirrored — a missile
+  never loops the screen), then straighten and sail past; six in flight
+  is the cap (`CFG.mslCap`) so the stream never floods; each dart bites
+  for one and spends itself on the first body it touches, plating clanking
+  like it clanks the stream. **The art:** the house capsule silhouette in
+  amber with a walking dart stamp; the dart in flight is the hunter's own
+  rotating silhouette turned around with a two-frame exhaust; one amber
+  bead behind the option beads on the gear row says the pair is aboard.
+  The pod speaks its own name (two dart clacks and a case snap — the
+  dcap/scap/ocap/hcap family), and the loose is a quiet zip UNDER the
+  stream: the pair rides every main shot, so it may not drown the gun.
+  **The prove-red:** cutting the press hook reddens the pair law and the
+  cap law (msls=0); the #8493 pins re-recorded with the hash shape (the
+  pod rides past the pin window — the autopilot's stream is untouched);
+  winnability re-measured: solo 5/12, co-op 7/12 — the floors hold.
+  rtypecheck carries the laws (arm and spare, press and cap, the release,
+  the hunt and the straighten, the bite, the strip, the hash, the seat-two
+  symmetry, the fixed spot, and the browser leg's bead and real-key pair)
+  with the pins re-recorded.
+
 - **CLOSED by #8854 — the cabinet's second button arrived: BOMBS
   (scout, SCOUT R-TYPE #8854, slot d; built the same session):** the
   original R-Type (Irem/Namco, arcade, 1987) carries two buttons on the
@@ -543,17 +682,21 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   loop 1 — winnable, and harder.
 - **CLOSED by #7372** — the starting arm charges now (scout, SCOUT R-TYPE
   #7294): the cabinet's default shot charges from the first second. Hold the
-  trigger and VULCAN keeps streaming while the hold drinks charge — the HUD's
-  three tier boxes light at the release floor (10 ticks) and the two tier
-  breaks (25/50), with a rising whine you hear drink — and the release looses
-  a gold charged round that bites 2/3/4 by tier: a fighter the stream needs
-  two of dies in one bite. A tap under the floor still only streams (the
-  stream law stands untouched), the drink empties on a capsule change or a
-  wreck and never leaks into a new arm, and the autopilot holds its trigger
-  (it never releases on vulcan), so the measured winnability waters stay
-  byte-identical — a pin proves it. Fidelity interpretation (#7372 item 1):
-  the charged round is this rebuild's reading of the cabinet's charge shot —
-  one gold orb per tier, original art, within the era's palette.
+  trigger and the drink climbs — the HUD's three tier boxes light at the
+  release floor (10 ticks) and the two tier breaks (25/50), with a rising
+  whine you hear drink — and the release looses a gold charged round that
+  bites 2/3/4 by tier: a fighter the stream needs two of dies in one bite.
+  A tap under the floor still only streams, the drink empties on a capsule
+  change or a wreck and never leaks into a new arm. Fidelity interpretation
+  (#7372 item 1): the charged round is this rebuild's reading of the
+  cabinet's charge shot — one gold orb per tier, original art, within the
+  era's palette. **SUPERSEDED by #9087 on the stream law**: this bullet
+  originally read "VULCAN keeps streaming while the hold drinks charge" and
+  pinned an autopilot that never released — the original's central
+  trade-off says the charge BLOCKS the stream, so under #9087 the press
+  answers with one volley, the hold drinks in silence and the release
+  bites; the autopilot drinks-to-the-bite cadence replaced the hold-forever
+  pin and the winnability waters were re-measured, not assumed.
 - **CLOSED by #7372** — the Force pod fires now (scout, SCOUT R-TYPE #7294,
   PR #7399): a deployed shell streams forward on its own cadence — the
   cabinet's forward gun; attached or flying home it stays a shield.

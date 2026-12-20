@@ -356,6 +356,10 @@ export const MANUAL_CHECKS = [
   "scripts/cometdrifthdphonecheck.mjs",
   "scripts/cometdrifthdsandcheck.mjs",
   "scripts/cometdrifthdscenerycheck.mjs",
+  // #8986 item 4: COMET DRIFT HD rival pack identity — Node-only motif /
+  // clearance / legibility gate for the rear glyph boards; advisory from the
+  // lane: npm run cometdrifthdpackcheck.
+  "scripts/cometdrifthdpackcheck.mjs",
   "scripts/contractcheck.mjs",
   // #2779: CONTRA S1 readiness gate — browser-driven (needs the dev server);
   // advisory from the lane: npm run contracheck.
@@ -400,6 +404,10 @@ export const MANUAL_CHECKS = [
   // #7402: GRIND CITY — the cold-load attract lighting gate (browser-driven;
   // needs the dev server); advisory from the lane: npm run grindcoldcheck.
   "scripts/grindcoldcheck.mjs",
+  // #9113: GRIND CITY — the carve-mist gate (browser-driven; needs the dev
+  // server): the spray pool's trail wears a named hue on the page, never a
+  // clamped white chip row; advisory from the lane: npm run grindmistcheck.
+  "scripts/grindmistcheck.mjs",
   // #8364: GRIND CITY — the phone-controls DOM-UI gate (browser-driven; needs
   // the dev server): the pad faces and coach chips really read at phone size
   // off the live DOM; advisory from the lane: npm run grindphonecheck.
@@ -458,6 +466,11 @@ export const MANUAL_CHECKS = [
   // #4968: PELICAN ON THE BOARDWALK — browser-driven demo gate (Chrome via
   // CDP over file://, no dev server); advisory from the lane: npm run pelicanboardwalkcheck.
   "scripts/pelicanboardwalkcheck.mjs",
+  // #9111: PLANET EXPLORER (Qwen4 edition) — browser-driven demo gate (Chrome
+  // over file://, no dev server); advisory from the lane: npm run planetqwen4check.
+  "scripts/planetqwen4check.mjs",
+  // #9110: Planet Explorer needs a running arcade dev server and WebGL 2.
+  "scripts/planetcheck.mjs",
   // #3648: SNOW GLOBE — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run snowglobecheck.
   "scripts/snowglobecheck.mjs",

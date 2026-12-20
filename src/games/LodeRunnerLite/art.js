@@ -263,14 +263,19 @@ const PALETTES = {
     // so the trailing element reads without leaving the pinned aqua window.
     runner: { w: '#98e8c8', s: '#84dcc0', b: '#3ec8b4', k: '#0e2a33',
         W: '#c8f6e4', S: '#63c4ae', X: '#6cc4ac', Y: '#2aa896', f: '#177f70' },
-    guard: { o: '#f08434', s: '#f2b078', p: '#c8681c', k: '#2a1808',
-        W: '#ffb46e', S: '#d08c50', X: '#c76a24', Y: '#a05416' },
+    // #8911: the warm window is pinned (r > g + 10, never olive), but the old
+    // steps were ~15 luma apart — at 1x the hunter read as one orange column.
+    // Widen the value spread INSIDE the family: brighter crown, deeper brim
+    // shadow and pants/waist shadow, so cap / face / torso / legs read the way
+    // the runner's kit does. Hue law untouched on every tone.
+    guard: { o: '#f08434', s: '#f2b078', p: '#9c4e12', k: '#2a1808',
+        W: '#ffd9a8', S: '#b06a34', X: '#c76a24', Y: '#7c3c0e' },
     // #1949: THE ROPE hunts with a pair (#1991), and two identical orange kits
     // side by side blur at phone scale. The original told its guards apart by
     // kit colour, so the second hunter wears a deeper red-orange: still warm,
     // still the original's family, but a one-glance read of "two guards".
-    guard2: { o: '#e05030', s: '#eca470', p: '#a83818', k: '#2a1008',
-        W: '#ff9068', S: '#c87848', X: '#b84020', Y: '#882c10' },
+    guard2: { o: '#e05030', s: '#eca470', p: '#8a2c10', k: '#2a1008',
+        W: '#ffb894', S: '#a85028', X: '#b84020', Y: '#6c2008' },
     ghost: { w: '#b8c8dc', s: '#ccd8e8', b: '#5e7a9e', k: '#16202e',
         W: '#e4eef8', S: '#98aec8', X: '#8ea4c0', Y: '#4c688c', f: '#5e9e8e' },
 }

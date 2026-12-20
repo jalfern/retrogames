@@ -252,7 +252,12 @@ case "$1" in
       tok=$(head -n1 "$FAKE_API_SEQ")
       if [[ $(wc -l < "$FAKE_API_SEQ") -gt 1 ]]; then tail -n +2 "$FAKE_API_SEQ" > "$FAKE_API_SEQ.t"; mv "$FAKE_API_SEQ.t" "$FAKE_API_SEQ"; fi
     fi
-    [[ -n "$FAKE_LOG" ]] && print -r -- "api:\${sha}:\${tok}" >> "$FAKE_LOG"
+    # #9149 — the critic gate now resolves the PR's closing issues through
+    # "api graphql" on EVERY run (the issue-side squad signal), including the
+    # label-less PRs every sandbox here answers. The log's meaning is the
+    # #3269 check-runs consults ("api:<sha>:<tok>"), so only those paths log;
+    # the gate's graphql traffic stays out of the ordering proofs.
+    [[ "$apipath" == */commits/* && -n "$FAKE_LOG" ]] && print -r -- "api:\${sha}:\${tok}" >> "$FAKE_LOG"
     case "$tok" in
       success) emit '{"check_runs":[{"name":"scope","status":"completed","conclusion":"success"},{"name":"static","status":"completed","conclusion":"success"}]}' ;;
       failure) emit '{"check_runs":[{"name":"static","status":"completed","conclusion":"failure"}]}' ;;

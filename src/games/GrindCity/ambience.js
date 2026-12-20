@@ -4,7 +4,7 @@
 // math for that backdrop: a skyline ring, plaza walkers and ring-road traffic.
 // Zero THREE, zero randomness (every jitter derives from the index), Node-safe —
 // grindcheck laws it directly. The sim never imports this file.
-import { parkHeight, park4Height, PARK2 } from './park.js'
+import { parkHeight, park4Height, park5Height, PARK2, MESH_RANGE, MESH_EAST } from './park.js'
 
 // deterministic hash — same tower, same world, every run
 const fr = (i, salt) => {
@@ -81,7 +81,7 @@ function pushClear(a, r, w, dp) {
 
 // ── skyline ─────────────────────────────────────────────────────────────────
 // Flat dusk towers at r 72–150 m: beyond every ride line, inside the sky dome
-// (r 260), deep enough in the fog band (far 200) to read as atmosphere. The
+// (r 360 — #9105's coverage law), deep enough in the fog band (far 200) to read as atmosphere. The
 // sun sits at azimuth atan2(180,-120) ≈ 123.7° — towers near that azimuth are
 // clamped low so the disc never gets swallowed whole. #8181: the radius is
 // post-push — towers whose box stood on the East District's ground (or on the
@@ -343,6 +343,10 @@ export const SHOPFRONTS = Array.from({ length: 44 }, (_, i) => {
         awning: fr(i, 65) < 0.72 ? Math.floor(fr(i, 67) * 4) % 4 : -1,
         sign: fr(i, 69) < 0.6,
         tone: fr(i, 71),
+        // #8729 inc 3 — the dusk shift: most shopfronts keep their lights on
+        // after the sun goes under the towers; the rest sit dark. Hashed, so
+        // the lit pattern is the same every run (grindcheck pins the ratio).
+        lit: fr(i, 73) < 0.68,
     }
 }).filter(Boolean)
 
@@ -372,6 +376,72 @@ export const STREET_KIT = Array.from({ length: 88 }, (_, i) => {
     }
 }).filter(Boolean)
 
+// ── #8948 — THE STREET WEARS THE LINE: the line-side dressing ────────────────
+// The frozen environment-and-people sheet puts the furniture WITH the line —
+// palms, lamp posts, bins, planted planters and a bus stop hugging the walk
+// the skater rides past, a planted verge between walk and ridden ground,
+// stone planters framing the plaza mouth. The recorded line run (v0's win
+// line, baseline/f348c22) crosses the park's north-west quadrant and north
+// edge on bare concrete — the city ring starts above ~25 m — so the dressing
+// sits on the plaza's own flat: a furniture walk north of the line's last
+// leg, the verge between it and the lane, planters flanking the drop-in mouth
+// the line enters by, and a palm + lamp beside the line's west leg. Meshes +
+// placement only: the sim never sees it, every anchor seats through
+// groundHeightAt and sits OFF the ridden ground (grindcheck's street-line law
+// measures it: inside the plaza, flat, clear of every feature band AND of the
+// recorded win line's legs + 1.5 m). Shelf first (docs/MODELS.md): lamps swap
+// to lamp_post, bins to trash_a/trash_b through the street's own loader; what
+// no library carries stays code-drawn and is named, not silent — the palms (no
+// palm on the shelf; KayKit City Builder Bits enumerated 2026-12-19 carries
+// none), the bus stop, the planters, the verge. Explicit anchors, zero
+// randomness: the street is designed, not scattered.
+export const STREETLINE_KIT = [
+    { kind: 'palm', x: -31.0, z: -39.5, ry: 0.12, s: 1.0 },
+    { kind: 'lamp', x: -28.1, z: -39.5, ry: 0, s: 1 },
+    { kind: 'bin', x: -25.2, z: -39.5, ry: -0.2, s: 1 },
+    { kind: 'planter', x: -22.3, z: -39.5, ry: 0.1, s: 1 },
+    { kind: 'stop', x: -19.4, z: -39.5, ry: 0, s: 1 },
+    { kind: 'palm', x: -16.5, z: -39.5, ry: -0.15, s: 1.05 },
+    { kind: 'bin', x: -13.6, z: -39.5, ry: 0.25, s: 1 },
+    { kind: 'verge', x: -22.3, z: -37.6, ry: 0, s: 1 },
+    { kind: 'planter', x: 0.5, z: -15.0, ry: 0.2, s: 1 },
+    { kind: 'planter', x: 9.5, z: -15.0, ry: -0.2, s: 1 },
+    { kind: 'palm', x: -29.5, z: -24.5, ry: 0.3, s: 1.05 },
+    { kind: 'lamp', x: -32.4, z: -28.6, ry: 0, s: 1 },
+]
+
+// ── #9042 — THE PLAZA WEARS ITS MID-GROUND: the band the lane faces ──────────
+// The fifth frozen sheet (environment-and-people) and the college-line sheet
+// both carry the street's furniture along the ride on BOTH sides, so the
+// direction of travel always carries something to its edge. #8948 dressed the
+// line's west band (the walk north of the last leg); the recorded line run's
+// FORWARD and TRAVEL-SIDE view — the two-thirds of the frame the chase camera
+// faces over legs 5-6 — was bare apron out to the transition band. This band
+// is that mid-ground: a planted run, two benches, a bollard line, a lamp and
+// two signs set AHEAD and BESIDE the line's legs on the plaza's own flat,
+// carrying east to the pair of planters #8948 already seated at the drop-in
+// mouth's shoulder. Same law as STREETLINE_KIT, extended not broken: draw-only
+// (the sim never sees it), seated through groundHeightAt, and clear of every
+// ridden surface AND of the recorded win line's legs — grindcheck's #9042 row
+// measures it with #8948's own predicates plus the band's pocket. Kit pulls
+// only from license-checked shelf sources: the benches ride bench_city and the
+// lamp lamp_post through the street's own loader; the bollards and the signs
+// stay code-drawn — the street shelf carries neither (the signpost on the
+// shelf rides the park kit's loader, not the street's), named here, never
+// silent. Explicit anchors, zero randomness: the street is designed.
+export const PLAZA_BAND_KIT = [
+    { kind: 'planter', x: -16.0, z: -25.0, ry: 0.25, s: 1 },
+    { kind: 'bench', x: -13.0, z: -24.2, ry: Math.PI + 0.2, s: 1 },
+    { kind: 'bench', x: -10.6, z: -23.2, ry: Math.PI - 0.25, s: 1 },
+    { kind: 'bollard', x: -8.6, z: -22.4, ry: 0, s: 1 },
+    { kind: 'bollard', x: -7.8, z: -22.0, ry: 0, s: 1 },
+    { kind: 'bollard', x: -7.0, z: -21.6, ry: 0, s: 1 },
+    { kind: 'planter', x: -5.0, z: -20.8, ry: -0.15, s: 1 },
+    { kind: 'sign', x: -4.2, z: -17.6, ry: -0.45, s: 1 },
+    { kind: 'lamp', x: -2.6, z: -19.9, ry: 0, s: 1 },
+    { kind: 'sign', x: 0.8, z: -14.8, ry: -0.4, s: 1 },
+]
+
 // road-side lamps: the ring road's own light line, taller than the plaza's
 export const ROAD_LAMPS = Array.from({ length: 14 }, (_, i) => {
     const a = (i / 14) * Math.PI * 2 + 0.13
@@ -381,7 +451,7 @@ export const ROAD_LAMPS = Array.from({ length: 14 }, (_, i) => {
 
 // ── #8320 — the far ring: skyline depth behind the first ────────────────────
 // A second, slimmer, hazier ring past the first (r 152–178, inside the city
-// floor's 180 and the sky dome's 260): the fog band does the rest. Flat
+// floor's 180 and the sky dome's 360): the fog band does the rest. Flat
 // boxes, no machinery — depth, not detail.
 export const FAR_RING = Array.from({ length: 34 }, (_, i) => {
     const a = (i / 34) * Math.PI * 2 + (fr(i, 101) - 0.5) * 0.3
@@ -394,6 +464,161 @@ export const FAR_RING = Array.from({ length: 34 }, (_, i) => {
         tone: fr(i, 111),
     }
 })
+
+// ── #8729 — the ground grid: streets and blocks under the surrounds ─────────
+// The city floor was one flat tone from the park's edge outward: from any
+// ledge the surrounds read as boxes on a parking lot. Pure data for the baked
+// streetscape (one canvas, drawn in art.js): ring streets and radial avenues
+// with widths, the sidewalk band that frames every block, and the lot tone per
+// block. Math stays here; pixels stay there.
+export const GRID_RINGS = [
+    { r: 78, w: 3.4 },             // first ring street, past the shop wall
+    { r: 108, w: 4.2 },            // mid ring street
+    { r: 140, w: 4.2 },            // outer ring street
+    { r: 170, w: 5.0 },            // the far avenue, past the tower ring
+]
+export const GRID_AVENUES = Array.from({ length: 12 }, (_, i) => ({
+    a: (i / 12) * Math.PI * 2 + 0.13,
+    w: 3.4 + fr(i, 131) * 2.0,
+}))
+export const GRID_SIDEWALK = 1.5   // the walk band flanking every street
+// Lot tone per block (ring band k, avenue sector j): 0..1, seeds the baked
+// concrete variation so blocks read as parcels, not one slab.
+export const lotTone = (k, j) => fr(k * 41 + j * 7, 139)
+
+// ── #8729 — the far mass: the city keeps going past the far ring ────────────
+// Low hazed boxes past FAR_RING (r 185–251, on the extended floor, inside the
+// dome's 360): ground-level mass so the horizon reads as a city that continues,
+// not a cut edge. Flat boxes, no machinery — depth, not detail.
+export const FAR_MASS = Array.from({ length: 44 }, (_, i) => {
+    const a = (i / 44) * Math.PI * 2 + (fr(i, 141) - 0.5) * 0.25
+    return {
+        a,
+        r: 185 + fr(i, 143) * 66,
+        w: 14 + fr(i, 145) * 22,
+        dp: 10 + fr(i, 147) * 12,
+        h: 5 + Math.pow(fr(i, 149), 1.5) * 17,
+        tone: fr(i, 151),
+    }
+})
+
+// ── #8729 inc 7 — THE HORIZON LAYER: the city that keeps going, unfogged ────
+// The plaza's fog ends at 200 and FAR_MASS's boxes (r 185–251) sit past that
+// far plane: at chase distance they render as pure fog colour, so the horizon
+// read as a blank wash in every direction the wind did not blow from. The far
+// 3D rings keep their near job (the parks whose fog reaches that far), but the
+// horizon itself needs a layer the fog cannot erase: a silhouette band seated
+// inside the dome, tinted by aerial perspective from the SAME sky ladder the
+// dome draws — the far rung nearly the sky's own horizon colour, the near rung
+// holding its own dark. Tall towers sit on the near rung (the downtown core
+// reads dark against the light far band), masts crown a fifth of them, and a
+// setback fraction steps each crown. Pure data: one hash, zero randomness,
+// Node-safe like the rest of this file; the renderer paints the profile and
+// the grade layer repaints the tint — one sky, one source of truth.
+export const HORIZON_STEPS = 3          // aerial-perspective rungs, far → near
+export const HORIZON_BAND = Array.from({ length: 84 }, (_, i) => {
+    const a = (i / 84) * Math.PI * 2 + (fr(i, 191) - 0.5) * 0.05
+    const h = 4 + Math.pow(fr(i, 193), 1.6) * 38
+    return {
+        a,
+        w: 5 + fr(i, 195) * 14,         // metres of arc at the band's radius
+        h,
+        step: h > 20 ? 2 : h > 10 ? 1 : 0,   // the tall core on the near rung
+        mast: h > 20 && fr(i, 197) < 0.3,    // masts crown the tall fifth
+        setback: fr(i, 199),                 // 0..1 — the crown's step-back
+    }
+})
+
+// ── #8729 inc 3 — traffic beyond the ring road ──────────────────────────────
+// The ring road's six cars own the plaza's edge; the baked grid past it was
+// paint with no motion in it, so from any ledge the streets outside the park
+// read as a static model. These lanes put cars back on the grid's own avenues
+// — but only on spans that are provably clean: outside the ground frame's
+// HOLE (the park mesh's own footprint — skatable ground, never street), outside
+// every tower / FAR_RING / FAR_MASS footprint (a car clipping a building reads
+// worse than no car at all), and inside the frame's own edge. All of it is
+// computed here from the same arrays the renderer stands on: pure, hashed,
+// one answer — the module's law. The shuttle law is the tram's own (tramPose
+// above): run the clear span, flip the heading at the ends, run it back.
+const HOLE = { x0: -MESH_RANGE, x1: MESH_EAST, z0: -MESH_RANGE, z1: MESH_RANGE }
+const OUT_R0 = 74                 // past the street wall's own reach (r 67 + dp/2 ≤ 72.3)
+const OUT_R1 = 246                // inside the frame's edge and the dome's 360
+const OUT_MIN = 40                // a span shorter than this is a alley, not a street
+
+// The radial span a blocker (polar center, footprint w×dp) takes off the
+// avenue at angle va: its conservative circle, widened by the car's length.
+function blockSpan(va, ba, br, w, dp) {
+    const R = Math.hypot(w, dp) / 2 + 1.4
+    const cx = Math.cos(ba) * br, cz = Math.sin(ba) * br
+    const sc = cx * Math.cos(va) + cz * Math.sin(va)   // projection on the ray
+    const d = Math.abs(cx * Math.sin(va) - cz * Math.cos(va))
+    if (d >= R) return null
+    const half = Math.sqrt(R * R - d * d) + 2.2
+    return [sc - half, sc + half]
+}
+
+// The hole's radial span on a ray: where s·(ca,sa) stands inside the rect,
+// widened by the car's own reach (its body straddles the span's endpoints) so
+// no tail ever parks on skatable ground.
+const HOLE_M = 2.5
+function holeSpan(ca, sa) {
+    let lo = 0, hi = Infinity
+    for (const [c, b0, b1] of [[ca, HOLE.x0 - HOLE_M, HOLE.x1 + HOLE_M], [sa, HOLE.z0 - HOLE_M, HOLE.z1 + HOLE_M]]) {
+        if (c === 0) { if (0 < b0 || 0 > b1) return null; continue }
+        let a0 = b0 / c, a1 = b1 / c
+        if (a0 > a1) { const t = a0; a0 = a1; a1 = t }
+        lo = Math.max(lo, a0); hi = Math.min(hi, a1)
+    }
+    return hi > lo ? [lo, hi] : null
+}
+
+// One avenue's longest provably clean span: [s0, s1] along its ray, or null.
+export function aveClearSpan(v) {
+    const ca = Math.cos(v.a), sa = Math.sin(v.a)
+    const sMax = Math.min(OUT_R1, 258 / Math.max(Math.abs(ca), Math.abs(sa)) - 8)
+    if (sMax <= OUT_R0) return null
+    const blocks = []
+    const hs = holeSpan(ca, sa)
+    if (hs) blocks.push(hs)
+    for (const b of SKYLINE) { const s = blockSpan(v.a, b.a, b.r, b.w, b.dp); if (s) blocks.push(s) }
+    for (const b of FAR_RING) { const s = blockSpan(v.a, b.a, b.r, b.w, b.dp); if (s) blocks.push(s) }
+    for (const b of FAR_MASS) { const s = blockSpan(v.a, b.a, b.r, b.w, b.dp); if (s) blocks.push(s) }
+    let best = null, cur = OUT_R0
+    for (const [b0, b1] of blocks.sort((p, q) => p[0] - q[0])) {
+        if (b0 > cur) { const L = b0 - cur; if (!best || L > best[1] - best[0]) best = [cur, b0] }
+        cur = Math.max(cur, b1)
+    }
+    if (sMax > cur) { const L = sMax - cur; if (!best || L > best[1] - best[0]) best = [cur, sMax] }
+    return best && best[1] - best[0] >= OUT_MIN ? best : null
+}
+
+// The outer traffic itself: one shuttle per avenue that has a clean span.
+export const OUT_LANES = GRID_AVENUES.map((v, i) => {
+    const s = aveClearSpan(v)
+    if (!s) return null
+    return {
+        a: v.a, s0: s[0], s1: s[1],
+        speed: 7.5 + fr(i, 153) * 4.5,
+        phase: fr(i, 155) * 240,
+        hue: i % CAR_HUES.length,
+    }
+}).filter(Boolean)
+
+/** Pose of outer car j at world time t: the shuttle span on its avenue,
+ *  tangent heading flipping at the turnarounds (the tram's law). */
+export function outCarPose(j, t) {
+    const c = OUT_LANES[j % OUT_LANES.length]
+    const L = c.s1 - c.s0
+    const u = ((t * c.speed + c.phase) % (2 * L) + 2 * L) % (2 * L)
+    const s = c.s0 + (u <= L ? u : 2 * L - u)
+    const dir = u <= L ? 1 : -1
+    const ca = Math.cos(c.a), sa = Math.sin(c.a)
+    return {
+        x: ca * s, z: sa * s,
+        y: 0.32,
+        heading: Math.atan2(ca * dir, sa * dir),
+    }
+}
 
 // ── #8320 — STANDERS: people AT the line, not only on their rounds ──────────
 // The reference's pedestrians stand as well as walk: leaning on the curb,
@@ -425,6 +650,11 @@ export const STANDERS = [
     { x: 46, z: 12, ry: -Math.PI / 2, kind: 'watch' },
     { x: 12, z: 44, ry: Math.PI, kind: 'phone' },
     { x: -16, z: 44, ry: Math.PI * 1.05, kind: 'lean' },
+    // #9042 — the band's own two: a watcher and a phone-thumb beside the new
+    // furniture on the plaza's flat, so the mid-ground reads lived-in and not
+    // placed (the fifth sheet's NPC law: how they stand, where they sit).
+    { x: -12.4, z: -23.4, ry: Math.PI * 0.95, kind: 'watch' },
+    { x: -5.8, z: -19.6, ry: Math.PI * 1.05, kind: 'phone' },
 ]
 
 /** Pose of stander i at world time t: breathing, a slow weight shift, and a
@@ -553,6 +783,94 @@ const SOUTH_LAMP_X = [61, 83, 87.5, 92, 96.5, 101]
 export const QUAY_LAMPS = [
     ...NORTH_LAMP_X.map((x, i) => ({ x, z: -3.9, h: 1.45 + fr(i, 171) * 0.25 })),
     ...SOUTH_LAMP_X.map((x, i) => ({ x, z: -0.1, h: 1.45 + fr(i + 40, 172) * 0.25 })),
+]
+
+// ── #8351 gap 1 — THE WATER-EDGE SHOPFRONT LIGHT LINE ────────────────────────
+// The quay's light line is 1.45 m bollard bulbs: at chase distance the water
+// line reads dark and unlit between the lamp posts, and the trench lip — the
+// corridor's strongest horizontal — wears no light of its own. The fifth
+// sheet's waterfront carries shopfront-scale light along the water: warm pools
+// in the district's sodium family with a couple of sign-colour accents. This
+// is that line: low light boxes seated on the quay edge bands (the same 0.4 m
+// off the lip as QUAY_LAMPS), their warm faces and additive pools spilling
+// onto the strip the rider skates, interleaved with the lamps so the line
+// reads continuous. Both runs stay OFF the canal flight: the kicker's ramp
+// and the trench it launches (x 64..80, KICKER2 + CANAL2) carry no dressing —
+// the district's own gap must fly clean (the #8351 quay law). Pure data:
+// explicit anchors, zero randomness, Node-safe like the rest of this file;
+// the sim never imports it, so nothing here can touch a rule.
+const NORTH_SHOP_X = [61.2, 83.2, 87.7, 92.2, 96.7, 101.2]
+const SOUTH_SHOP_X = [58.8, 85.2, 89.7, 94.2, 98.7]
+// dir: the side the fixture faces — the strip the rider skates (the north run
+// faces −z, the south run +z). accent: an AWNING_HUES index for the sign
+// panel, −1 for none — two accents on the whole line, never a rainbow.
+export const WATERFRONT_LIGHTS = [
+    ...NORTH_SHOP_X.map((x, i) => ({ x, z: -3.9, dir: -1, accent: i === 2 ? 3 : -1 })),
+    ...SOUTH_SHOP_X.map((x, i) => ({ x, z: -0.1, dir: 1, accent: i === 3 ? 0 : -1 })),
+]
+
+// ── #8351 gap 2 — THE NORTH WALL'S BASE: crates against the face, a light line ──
+// The north quay's long boundary wall — the roof butte's crisp 6 m south face
+// (x 60..76 at z = -18, the coping steel riding its crest) — is a bare
+// concrete face at every distance: no dressing, no light, no grade break, and
+// in a north-facing chase view it owns the left half of the frame. The fifth
+// sheet's waterfront carries clutter and shopfront light along its walls, so
+// the wall now wears its own base: crates and barrels seated against the face
+// on the flat court apron (the CANAL_KIT's own kit language — same woods and
+// barrel hues), and a low shopfront-light line at the foot (the gap 1 idiom:
+// steel plinth, sodium face, additive pool, one sign accent) spilling onto the
+// apron the rider crosses. The canal flight keeps its law: the kicker's ramp
+// and the trench it launches (x 64..80 over z -8..2) plus a half-metre margin
+// stay clean — the wall's base is ten metres north of any flight, so the run
+// dresses the whole face while the flight's own footprint flies empty; the
+// #8351 wall law in grindcheck pins the band, the flat floor and that
+// footprint. Pure data: explicit anchors, zero randomness, Node-safe like the
+// rest of this file; the sim never imports it, so nothing here can touch a rule.
+const WALL_CRATE_X = [60.6, 63.4, 66.2, 69.0, 71.8, 74.6]
+const WALL_LIGHT_X = [61.8, 67.4, 73.0]
+export const WALL_BASE_KIT = [
+    ...WALL_CRATE_X.map((x, i) => ({
+        kind: ['crate', 'barrel', 'crate'][i % 3],
+        x,
+        z: -17.55 - fr(i, 181) * 0.25,
+        ry: (fr(i, 182) - 0.5) * 0.7,
+        s: 0.9 + fr(i, 183) * 0.25,
+        hue: Math.floor(fr(i, 184) * 3) % 3,
+    })),
+    ...WALL_LIGHT_X.map((x, i) => ({ kind: 'light', x, z: -17.1, dir: 1, accent: i === 1 ? 2 : -1 })),
+]
+
+// ── #8351 gap 3 — THE EAST CLUSTERS' NEAR FIELD: single crates and barrels ────
+// The five east clusters (x 81..101) leave bare-slab gaps between their anchors
+// at chase distance — the west pair reads fine, but the east run's near field
+// is a color: the 2026-12-19 survey measured the slab bare between x 88 and 96
+// and again past 97 on both strips. A working port's quay is never empty
+// between its work clusters, so single crates and barrels seat in the gaps on
+// both quay strips — the CANAL_KIT's own kit language, same woods and barrel
+// hues — at explicit anchors the survey's gaps name, one hash for the
+// turn/scale/hue, zero randomness. The canal flight keeps its law: x 64..80
+// carries no dressing — the district's own gap must fly clean. Pure data:
+// explicit anchors, zero randomness, Node-safe like the rest of this file; the
+// sim never imports it, so nothing here can touch a rule.
+const EAST_FILL_NORTH_X = [82.0, 83.8, 88.6, 93.4, 96.8, 98.6, 100.0]
+const EAST_FILL_SOUTH_X = [88.8, 98.0, 99.5, 101.0]
+export const QUAY_EAST_FILL = [
+    ...EAST_FILL_NORTH_X.map((x, i) => ({
+        kind: ['crate', 'barrel', 'crate'][i % 3],
+        x,
+        z: -4.55 - fr(i, 191) * 0.45,
+        ry: (fr(i, 192) - 0.5) * 0.7,
+        s: 0.9 + fr(i, 193) * 0.25,
+        hue: Math.floor(fr(i, 194) * 3) % 3,
+    })),
+    ...EAST_FILL_SOUTH_X.map((x, i) => ({
+        kind: ['barrel', 'crate', 'crate'][i % 3],
+        x,
+        z: 0.45 + fr(i + 20, 195) * 0.45,
+        ry: (fr(i + 20, 196) - 0.5) * 0.7,
+        s: 0.9 + fr(i + 20, 197) * 0.25,
+        hue: Math.floor(fr(i + 20, 198) * 3) % 3,
+    })),
 ]
 
 // ── #8476 item 4 — THE QUARRY KIT: the pit gets objects, not just light ──────
@@ -731,6 +1049,89 @@ export const LOT_KIT = LOT_ANCHORS.map((a, i) => ({
     })),
 }))
 
+// ── #9061 — THE LOT WEARS ITS CROWD: the work yard's own people ─────────────
+// The lot was the run set's last district with no humans at any depth: every
+// other park wears its own crowd (WALKERS on the street ring #8729, the
+// commons' circuits #8727, STANDERS at the plaza's line #8320) while the lot
+// wore kit only. The yard's people belong to the yard's site — spectators at
+// the seam line's fence (the yard's west boundary, #8780's barrier row),
+// workers by the staged kit (the gravel spills, the tripod lights, the pad's
+// rim barriers), kids on the court's flat (LOT_COURT's worn paint, #8840).
+// The standers' IDLE law (#8320): seated, idle, they never block the line —
+// pure idle math, draw-only, the sim never sees any of it. Anchors ride the
+// kit's own flat-floor law: every seat reads park5Height 0 and sits clear of
+// the seat's shoulder, the ramp lane, the deck and its pour, the leaning
+// dump, the footing grid, the pad and its rims, the street curb and every
+// rail corridor (grindcheck's #9061 law measures all of it). The wardrobe is
+// the same palettes in the same human build range (#7800 item 2's law), a
+// different salt window so the yard's crowd is not the plaza's re-hued — and
+// the kids run shorter than the adults' band, the yard's own read.
+export const LOT_CROWD = [
+    // the spectators at the seam line's fence — west boundary, facing the yard
+    { x: 199.1, z: -26, ry: Math.PI / 2, kind: 'watch' },
+    { x: 199.1, z: -17, ry: Math.PI / 2, kind: 'watch' },
+    { x: 199.4, z: -5, ry: Math.PI * 0.55, kind: 'lean' },
+    { x: 199.1, z: 9, ry: Math.PI / 2, kind: 'watch' },
+    { x: 199.1, z: 21, ry: Math.PI / 2, kind: 'phone' },
+    { x: 199.1, z: 31, ry: Math.PI / 2, kind: 'watch' },
+    // the workers by the staged kit — the ramp mouth, the walk lights, the
+    // gravel spills, the pad's rim, the staged fill south of the pad
+    { x: 211.6, z: -40.6, ry: -Math.PI * 0.4, kind: 'lean' },
+    { x: 206.3, z: -19.2, ry: Math.PI * 0.9, kind: 'lean' },
+    { x: 213.6, z: -7.6, ry: Math.PI * 1.2, kind: 'phone' },
+    { x: 229.6, z: -6.2, ry: -Math.PI * 0.7, kind: 'lean' },
+    { x: 234.3, z: -7.4, ry: -Math.PI * 0.6, kind: 'phone' },
+    { x: 231.2, z: 16.2, ry: Math.PI * 0.15, kind: 'lean' },
+    { x: 231.9, z: 40.5, ry: Math.PI * 0.9, kind: 'phone' },
+    // the kids on the court's flat — the worn paint is their ground
+    { x: 206.6, z: 24.8, ry: Math.PI * 0.3, kind: 'watch', kid: true },
+    { x: 216.9, z: 29.6, ry: Math.PI * 1.1, kind: 'watch', kid: true },
+    { x: 210.4, z: 34.8, ry: Math.PI * 0.8, kind: 'watch', kid: true },
+    { x: 220.6, z: 21.8, ry: -Math.PI * 0.5, kind: 'lean', kid: true },
+    { x: 212.2, z: 18.6, ry: Math.PI * 0.95, kind: 'watch', kid: true },
+]
+
+/** Pose of lot-crowd figure i at world time t — the standers' idle law
+ *  (breathing, a slow weight shift, the watchers' head turn) seated on the
+ *  lot's OWN ground: park5Height at the anchor, which the #9061 law pins to
+ *  exactly 0. Pure function of t, draw-only like the rest of this file. */
+export function lotCrowdPose(i, t) {
+    const c = LOT_CROWD[i % LOT_CROWD.length]
+    const ph = t * 1.7 + i * 3.7
+    return {
+        x: c.x,
+        z: c.z,
+        y: park5Height(c.x, c.z),
+        ry: c.ry,
+        kind: c.kind,
+        breathe: Math.sin(ph) * 0.012,
+        shift: Math.sin(ph * 0.43 + 1.2) * 0.5 + 0.5,
+        headTurn: Math.sin(ph * 0.31 + i) * (c.kind === 'watch' ? 0.55 : 0.22),
+        lean: c.kind === 'lean' ? 0.16 : 0,
+    }
+}
+
+// The yard's wardrobe: the same palettes the plaza's and the commons' wear
+// (#7800 item 2's law — in-palette, deterministic, human build range), a
+// different salt window so the lot's crowd is not either's crowd re-hued;
+// the kids ride a shorter band than the adults' — a yard's kids are kids.
+export const LOT_CROWD_LOOKS = LOT_CROWD.map((c, i) => {
+    const pick = (salt, arr) => arr[Math.min(arr.length - 1, Math.floor(fr(i, salt) * arr.length))]
+    return {
+        skin: pick(176, SKIN_TONES),
+        shirt: LIFE_HUES[(i + 4) % LIFE_HUES.length],
+        pants: pick(177, PANT_HUES),
+        shoe: pick(178, SHOE_HUES),
+        hair: pick(179, HAIR_HUES),
+        hat: pick(188, HAT_KINDS),
+        hatHue: pick(189, HAT_HUES),
+        jacket: fr(i, 190) < 0.34 ? pick(198, JACKET_HUES) : null,
+        longSleeve: fr(i, 199) < 0.5,
+        height: c.kid ? 0.72 + fr(i, 180) * 0.1 : 0.95 + fr(i, 180) * 0.13,
+        build: 0.92 + fr(i, 152) * 0.16,
+    }
+})
+
 // #8820 — THE TERMINAL: the sixth park's grade — the FIRST indoors. Every
 // other park wears the sky as its ceiling; the terminal wears a roof, and
 // its light is the building's own: cool daylight spills through the skylight
@@ -908,6 +1309,57 @@ export const YARDS_KIT = YARDS_ANCHORS.map((a, i) => ({
         r: fr(i * 7 + j, 237) * Math.PI,
     })),
 }))
+// #9140 — THE FIT-OUT LAW: the terminal's dressing is DISTRIBUTED ALONG THE
+// PLAYED LINE, not clustered at the edges. The scout's frame (the terminal
+// stream's own seat — tick 520, rider (244,10) facing WSW) showed the hall's
+// played surface reading as an empty lot: the edge kit hugging the north,
+// south and east walls with nothing at eye level between the lens and the
+// horizon along the line the rider crosses. The reference law (the frozen
+// sheets' streets and interiors) puts dressing in every meter of the skated
+// path. The band is the line's own: the west approach lane (x ~246..254, the
+// drop-in's lane), the mouth exit ((251,16) -> (240,7)) and the hall's transit
+// toward the gate desks — x 242..262, z -10..16, which clears the mezzanine +
+// climb, both rail runs, the bearing wall, the kicker, the crown, the desks
+// and the seat by the #8820 kit law's own margins. The kit is station dressing
+// in the district's own idiom: planters and benches to wait on, post signs to
+// read, and the house's jointed figures (#7800's people law — the same rig the
+// plaza's standers ride) standing watch over the concourse. Same laws as
+// TERMINAL_KIT: anchors sit on flat floor (park6Height 0) clear of every
+// ridden surface, one hash, zero randomness; the sim never imports it, so
+// nothing here can touch a rule.
+export const TERMINAL_LINE_BAND = { x0: 242, x1: 262, z0: -10, z1: 16 }
+// The dressing sits BESIDE the played line, not on it: the lane (x ~251 on
+// the approach, the (251,16)->(240,7) diagonal on the exit) stays clear so no
+// figure or planter is ever skated through — the band's view is dressed, the
+// ride is not obstructed (the same read the reference's curbs and verges make).
+const TERMINAL_LINE_ANCHORS = [
+    // the planters — the green flanking the lane, east and west
+    { kind: 'planter', x: 255, z: 8 },
+    { kind: 'planter', x: 256, z: 14 },
+    { kind: 'planter', x: 246, z: 2 },
+    { kind: 'planter', x: 246.5, z: -4 },
+    // the benches — facing the lane, the hall's own waiting
+    { kind: 'bench', x: 254, z: 11 },
+    { kind: 'bench', x: 246, z: -8 },
+    // the post signs — the mouth's wayfinding and the hall's board
+    { kind: 'sign', x: 254, z: 2 },
+    { kind: 'sign', x: 244.5, z: 14 },
+    // the waiting figures — two watchers over the concourse
+    { kind: 'stand', x: 253.5, z: 5.5 },
+    { kind: 'stand', x: 247, z: 0 },
+]
+export const TERMINAL_LINE_KIT = TERMINAL_LINE_ANCHORS.map((a, i) => ({
+    ...a,
+    ry: fr(i, 231) * Math.PI * 2,
+    s: 0.9 + fr(i, 232) * 0.25,
+    hue: Math.floor(fr(i, 233) * 3) % 3,
+    items: Array.from({ length: 3 }, (_, j) => ({
+        dx: (fr(i * 7 + j, 241) - 0.5) * 1.6,
+        dz: (fr(i * 7 + j, 242) - 0.5) * 1.6,
+        r: fr(i * 7 + j, 243) * Math.PI,
+    })),
+    look: STANDER_LOOKS[Math.min(STANDER_LOOKS.length - 1, Math.floor(fr(i, 234) * STANDER_LOOKS.length))],
+}))
 // flat lawn — the north esplanade walk, the garden's south path, the east
 // walk, the west cross and the northeast stroll. Every path sits on ground
 // that pours flat 0 (checked: park4Height is 0 along every circuit), every
@@ -1015,4 +1467,193 @@ export const COMMONS_KIT = COMMONS_ANCHORS.map((a, i) => ({
     })),
 }))
 
+// #9160 — THE LINE DRESSING LAW: the commons' kit sat OFF the ridden ground
+// (the COMMONS_KIT note's own law), so the drop-in's played band — the seam
+// column's south shoulder and the south apron, the first meters every run
+// crosses — wore nothing at all. The pass-175 play-scout's frame (seed 7,
+// ?stage=10, right held 240 ticks, 1280x720) carried ONE tree, ONE lamp, TWO
+// poles, ONE sign and a SINGLE pedestrian across the whole band: the
+// district's kit clustered at the frame's edges (the pit's machinery pile and
+// the brick towers left, the poles and the signpost right) while the ground
+// the rider circled was a bare jointed slab — no curb, verge, ledge, bin or
+// person at eye level or in the mid-band. The reference law (the frozen
+// sheets' streets and interiors) puts dressing in every meter of the skated
+// path; THE COMMONS was the surface furthest from it. The band is the line's
+// own: the south apron (z -46..-36) from the seam column east to the berm's
+// south skirt — which clears the seat, the berm's crown, the garden's bowl,
+// the kicker's lane, the esplanade step and every walker circuit by the
+// COMMONS_KIT law's own margins (measured: flat park4Height cells, 2 m off
+// the traced ring). The dressing sits BESIDE the played line, not on it: the
+// ring stays clear so no prop is ever skated through — the band's view is
+// dressed, the ride is not obstructed (the same read #9140's terminal line
+// and the reference's curbs and verges make). The kit is the commons' own
+// family at eye level and in the mid-ground — lamps and trees to read,
+// benches and beds to wait on, a hedge to close the apron's east — plus the
+// pit's own scatter at the seam column where the green edge meets the
+// working pit (the site pile's props: the quarry's tires and rubble idiom,
+// the same hex, no new palette law). Structure at height stays: the pale
+// ghost towers keep the house depth-fade idiom untouched. Same laws as
+// COMMONS_KIT: anchors sit on flat lawn, one hash, zero randomness; the sim
+// never imports it, so nothing here can touch a rule.
+export const COMMONS_LINE_BAND = { x0: 152, x1: 176, z0: -46, z1: -36 }
+const COMMONS_LINE_ANCHORS = [
+    // the seam column's scatter — the pit's own props at the green edge
+    { kind: 'rubble', x: 153.5, z: -41 },
+    { kind: 'tires', x: 152.5, z: -44 },
+    // the lamps — the apron's light line, eye level
+    { kind: 'lamp', x: 155.5, z: -40 },
+    { kind: 'lamp', x: 163.5, z: -40 },
+    // the trees — shade at eye level and above
+    { kind: 'oak', x: 157.5, z: -44 },
+    { kind: 'pine', x: 168.5, z: -44 },
+    // the benches — facing the apron, the park's own waiting
+    { kind: 'bench', x: 158.5, z: -39 },
+    { kind: 'bench', x: 162.5, z: -37 },
+    // the beds — flowers soften the apron's walks
+    { kind: 'flower', x: 158.5, z: -45 },
+    { kind: 'flower', x: 161.5, z: -46 },
+    // the hedge — the apron's east edge softener
+    { kind: 'hedge', x: 165.5, z: -38 },
+]
+export const COMMONS_LINE_KIT = COMMONS_LINE_ANCHORS.map((a, i) => ({
+    ...a,
+    ry: fr(i, 251) * Math.PI * 2,
+    s: 0.9 + fr(i, 252) * 0.25,
+    hue: Math.floor(fr(i, 253) * 3) % 3,
+    items: Array.from({ length: 3 }, (_, j) => ({
+        dx: (fr(i * 7 + j, 255) - 0.5) * 1.6,
+        dz: (fr(i * 7 + j, 256) - 0.5) * 1.6,
+        r: fr(i * 7 + j, 257) * Math.PI,
+    })),
+}))
 
+
+
+// ── #9001 — the camera's prop keep-off: the dressing props become solid bodies ──
+// camrig.js's sight-line walk treats them the way L4 treats the rails: a prop
+// column on the skater→ideal line stops the camera before it, so the post never
+// stands between the lens and the skater mid-roll. Single source: the SAME kit
+// placements art.js renders (STREETLINE_KIT's palms/lamps/bins/planters/shelter,
+// #8948/#8972; LOT_KIT's site props, #8955). Footprints and tops cite the kit's
+// own drawn dimensions (art.js: bin r0.34 h0.92, lamp_post 3.2 m, bench 1.5 m
+// seat, …); the ground is the park's own truth (parkHeight at the prop's x,z —
+// this module already imports it), so a prop on a slope stands on its column.
+const PROP_FOOTPRINT = {
+    palm: 0.35, tree: 0.35, oak: 0.35, pine: 0.3, lamp: 0.14, bin: 0.34,
+    planter: 0.6, flower: 0.5, stop: 1.0, shelter: 1.0, verge: 0.8, barrier: 0.5,
+    bench: 0.55, hydrant: 0.18, sign: 0.16, signpost: 0.16, gravel: 0.9,
+}
+const PROP_TOP = {
+    palm: 7.0, tree: 6.0, oak: 6.5, pine: 5.5, lamp: 3.2, bin: 0.92,
+    planter: 0.65, flower: 0.5, stop: 2.6, shelter: 2.6, verge: 0.4, barrier: 1.0,
+    bench: 0.5, hydrant: 0.6, sign: 2.2, signpost: 2.6, gravel: 0.5,
+}
+export const CAM_PROP_SLACK = 0.35  // lens near plane 0.1 + bail-shake budget 0.25 — the same derivation CAM_RAIL_R carries
+export const PROP_COLLIDERS = [
+    ...STREETLINE_KIT, ...LOT_KIT,
+    // #9160 — the commons line kit's OCCLUDING columns join the refusal set:
+    // the sight-line walk refuses a column the lens→skater line can meet, and
+    // only the tall kinds meet it (lamp 3.2, oak 6.5, pine 5.5). The line
+    // kit's low kinds (bench, beds, hedge, the pit's scatter) stand below the
+    // lens→skater line and can never stand between lens and skater — #9001's
+    // own low kinds ride the table for propNear's measurement and are never
+    // toothed on clean ground (L7's own skip is their whole history), so the
+    // law seats them off the set by the same height the geometry gives them.
+    ...COMMONS_LINE_KIT.filter((k) => (PROP_TOP[k.kind] || 0) >= 1.5),
+].map((k) => {
+    const s = k.s || 1
+    const y0 = parkHeight(k.x, k.z)
+    return {
+        x: k.x, z: k.z, kind: k.kind,
+        y0, y1: y0 + (PROP_TOP[k.kind] || 1.5) * s,
+        r: (PROP_FOOTPRINT[k.kind] || 0.3) * s + CAM_PROP_SLACK,
+    }
+})
+
+// ── #9054 — THE BAND IS SOLID: the street wall's face joins the camera's refusal set ──
+// camrig's sight-line walk read the ground, the rails and PROP_COLLIDERS and
+// NOTHING else, so a ride that steers into the street band — the line's own
+// direction of travel (#8948's lane-side dressing, the mid-ground #9042 faces)
+// — ended with the chase camera INSIDE the band's dressing cluster: the
+// shopfront face ate ~45% of the frame, a road lamp bisected it, a curb kit
+// sat at the lens and the skater was a red sliver behind the wall's edge
+// (director pass 163's FULL play-scout, frame a-ride-20; the recorded pad
+// route never reaches the band, so real play is the only surface). The band's
+// face is surrounds geometry (#8320/#8729): not a prop, in NO set. This adds
+// the face as keep-off volume in the idiom the rails (L4 cylinders) and the
+// props (L7 columns) already use: the shopfronts as oriented slabs — the wall
+// itself, local -x facing the plaza like art.js draws them — and the road
+// lamps plus the curb kit standing on it as columns, citing the kit's own
+// drawn dimensions (art.js:4305-4354: tree canopy 3.4, newsbox 1.05, planter
+// bush 1.1, lamp post…). Ground law, rail keep-off and the prop fence are
+// UNTOUCHED: #9001's fence holds, props stay PROP_COLLIDERS — this adds the
+// wall, it does not re-do the props. Placement-only by design like L7: the
+// walk stops before the face and the settled body never sits inside it;
+// clamp() and the landing ring stay rail-exclusive (a vertical push along a
+// vertical wall is a crane shot L3's grammar forbids). Padded by
+// CAM_WALL_SLACK — the same derivation CAM_PROP_SLACK carries.
+export const CAM_WALL_SLACK = 0.35  // lens near plane 0.1 + bail-shake budget 0.25
+const BAND_FOOTPRINT = { tree: 1.05, bin: 0.34, bench: 0.75, hydrant: 0.14, newsbox: 0.22, planter: 0.65 }
+const BAND_TOP = { tree: 3.4, bin: 0.92, bench: 0.92, hydrant: 0.69, newsbox: 1.05, planter: 1.1 }
+export const BAND_COLLIDERS = [
+    // the wall: one oriented slab per shopfront — radial half-depth dp/2,
+    // tangential half-width w/2, its own drawn height above the ground truth
+    ...SHOPFRONTS.map((s) => {
+        const x = Math.cos(s.a) * s.r, z = Math.sin(s.a) * s.r
+        const y0 = parkHeight(x, z)
+        return { x, z, rot: s.a, slab: true, hx: s.dp / 2 + CAM_WALL_SLACK, hz: s.w / 2 + CAM_WALL_SLACK, y0, y1: y0 + s.h }
+    }),
+    // the poles on the face: road lamps, their drawn post heights
+    ...ROAD_LAMPS.map((l) => {
+        const x = Math.cos(l.a) * l.r, z = Math.sin(l.a) * l.r
+        const y0 = parkHeight(x, z)
+        return { x, z, r: 0.14 + CAM_WALL_SLACK, y0, y1: y0 + l.h }
+    }),
+    // the curb kit on the face: the sidewalk ring (r<52, seated on the
+    // sidewalk plane like art.js:4306) and the verge ring, kit dims * scale
+    ...STREET_KIT.map((k) => {
+        const x = Math.cos(k.a) * k.r, z = Math.sin(k.a) * k.r
+        const s = k.s || 1
+        const y0 = k.r < 52 ? 0.02 : 0
+        return { x, z, kind: k.kind, r: (BAND_FOOTPRINT[k.kind] || 0.5) * s + CAM_WALL_SLACK, y0, y1: y0 + (BAND_TOP[k.kind] || 1.5) * s }
+    }),
+]
+
+// ── #9078 — THE SURROUNDS AND THE CROWD, as keep-off volumes the rig reads ───
+// The L7/L8 law one rung wider, same single-source law: painted == dodged. The
+// map-edge haze bank is the mist cylinder art.js stands (its haze mesh reads
+// HAZE_BANK — the wall seated just outside the ring road that the recorded
+// east head put the chase camera against at point-blank), and the far-city
+// rings are the boxes art.js stands at (a, r, w, dp, h): SKYLINE, FAR_RING and
+// FAR_MASS. The east district's ground pours through the haze wall and THE LOT
+// through the far mass (the slab the lot recording grazed at 0.29 m), so a rig
+// with no refusal for them seated the camera INSIDE its own backdrop. The crowd
+// is the same law's camera side: the figure tables above are draw-only by law
+// (#8891 — the sim never imports ambience), but the rig reads their bodies as
+// keep-off columns at the live world clock, never the sim — the standee the
+// east recording passed through at frame width is a figure here, not a ghost.
+export const HAZE_BANK = { rTop: 66, rBottom: 68, y0: 0, y1: 22 }
+// The rings as oriented boxes in their painted frame: u radial (the box's own
+// depth), v tangential (its width), seated on the floor like art.js stands them.
+export const MASS_BOXES = [...SKYLINE, ...FAR_RING, ...FAR_MASS].map((b) => ({
+    x: Math.cos(b.a) * b.r,
+    z: Math.sin(b.a) * b.r,
+    rot: b.a,
+    hx: b.dp / 2,
+    hz: b.w / 2,
+    y0: 0,
+    y1: b.h,
+}))
+export const CROWD_R = 0.55   // a figure's body column: shoulders at stride
+export const CROWD_H = 1.8    // and its height off its own feet
+// The figure table at one world-second clock — the SAME poses stepLife drives
+// the meshes with (walkerPose / standerPose / lotCrowdPose / commonsWalkerPose),
+// so the column the rig refuses is the column the player sees.
+export function crowdKeepOff(t) {
+    const out = []
+    for (let i = 0; i < WALKERS.length; i++) { const p = walkerPose(i, t); out.push(p) }
+    for (let i = 0; i < STANDERS.length; i++) { const p = standerPose(i, t); out.push(p) }
+    for (let i = 0; i < LOT_CROWD.length; i++) { const p = lotCrowdPose(i, t); out.push(p) }
+    for (let i = 0; i < COMMONS_WALKERS.length; i++) { const p = commonsWalkerPose(i, t); out.push(p) }
+    return out
+}

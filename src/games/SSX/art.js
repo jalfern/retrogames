@@ -700,11 +700,27 @@ export function buildSparkles(course, geo, layer = 0) {
     sg.setAttribute('color', new THREE.BufferAttribute(col, 3))
     sg.setIndex(geo.getIndex())
     const P = SPARKLE_PULSE[layer] || SPARKLE_PULSE[0]
-    const mesh = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({
+    const mat = new THREE.MeshBasicMaterial({
         vertexColors: true, map: sparkleTexture(course.theme, layer), transparent: true,
         blending: THREE.AdditiveBlending, depthWrite: false, opacity: P.base,
         polygonOffset: true, polygonOffsetFactor: -3 - layer, polygonOffsetUnits: -3 - layer,
-    }))
+    })
+    // #8928: distance-tightened mask. Three's fog mixes a fogged fragment's
+    // rgb toward the fog tint but never touches alpha — with additive
+    // blending the rows beyond the glitter range kept adding light and
+    // minified into white ticks at chase distance (worst at dusk, whose fog
+    // is the brightest). Fade the sparkle's own alpha as fog takes the
+    // fragment, so the glitter dies out with the haze instead of through it.
+    mat.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace(
+            '#include <fog_fragment>',
+            `#include <fog_fragment>
+#ifdef USE_FOG
+	gl_FragColor.a *= 1.0 - smoothstep(0.3, 0.9, fogFactor);
+#endif`,
+        )
+    }
+    const mesh = new THREE.Mesh(sg, mat)
     mesh.userData.keepGeo = 1
     mesh.userData.layer = layer
     mesh.frustumCulled = false
@@ -2244,11 +2260,49 @@ export function sprayField(lite) {
     const n = lite ? 90 : 220
     const geo = new THREE.BufferGeometry()
     const pos = new Float32Array(n * 3)
+    const siz = new Float32Array(n)
+    const alp = new Float32Array(n)
     for (let i = 0; i < n; i++) pos[i * 3 + 1] = -9999
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({
-        size: 0.5, map: makeSprite('255,255,255'), transparent: true, depthWrite: false, color: 0xffffff,
-    }))
+    geo.setAttribute('aSize', new THREE.BufferAttribute(siz, 1))
+    geo.setAttribute('aAlpha', new THREE.BufferAttribute(alp, 1))
+    // #8935: the spray was one PointsMaterial at one uniform size — every flake
+    // the same dot, drawn at full opacity until the frame it vanished, so a
+    // landing read as discrete blobs. A small points pass carries per-particle
+    // size and alpha instead: aSize in world units (randomized per spawn),
+    // aAlpha the life curve the update loop writes. The attenuation keeps
+    // PointsMaterial's own convention (the renderer feeds it size*pixelRatio *
+    // cssHeight*0.5 == drawingBufferHeight*0.5), so aSize = 0.5 renders exactly
+    // where the old size: 0.5 did; uScale rides that half-height from the
+    // render loop. Tone-mapping/colorspace chunks keep the output pipeline
+    // identical to the built-in materials. Counts stay: 90 LITE / 220 full.
+    const mat = new THREE.ShaderMaterial({
+        uniforms: { uMap: { value: makeSprite('255,255,255') }, uScale: { value: 320 } },
+        vertexShader: `
+            attribute float aSize;
+            attribute float aAlpha;
+            uniform float uScale;
+            varying float vAlpha;
+            void main() {
+                vAlpha = aAlpha;
+                vec4 mv = modelViewMatrix * vec4(position, 1.0);
+                gl_PointSize = aSize * uScale / max(0.5, -mv.z);
+                gl_Position = projectionMatrix * mv;
+            }`,
+        fragmentShader: `
+            uniform sampler2D uMap;
+            varying float vAlpha;
+            void main() {
+                float a = texture2D(uMap, gl_PointCoord).a * vAlpha;
+                if (a < 0.004) discard;
+                gl_FragColor = vec4(1.0, 1.0, 1.0, a);
+                #include <tonemapping_fragment>
+                #include <colorspace_fragment>
+            }`,
+        transparent: true,
+        depthWrite: false,
+    })
+    const pts = new THREE.Points(geo, mat)
     pts.frustumCulled = false
-    return { pts, pos, geo, n, head: 0 }
+    return { pts, pos, siz, alp, geo, n, head: 0 }
 }

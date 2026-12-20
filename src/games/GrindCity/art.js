@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, FAR_RING, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, TERMINAL_LOOK, TERMINAL_KIT, YARDS_LOOK, YARDS_KIT } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, LIFE_HUES, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, YARDS_LOOK, YARDS_KIT, HAZE_BANK } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -557,13 +557,29 @@ export function buildPuddles(scene) {
             for (let si = 0; si < PUDDLE_SEGS; si++) {
                 const v0 = 1 + ri * PUDDLE_SEGS + si
                 const v1 = 1 + ri * PUDDLE_SEGS + (si + 1) % PUDDLE_SEGS
-                idx.push(v0, v0 + PUDDLE_SEGS, v1, v1, v0 + PUDDLE_SEGS, v1 + PUDDLE_SEGS)
+                // #9079 — wound to face the SKY: the fan below already winds up,
+                // but these quads wound DOWN (inner → outer → inner-next is
+                // clockwise seen from above), so the normals derived below would
+                // point at the ground and only the DoubleSide shader's back-face
+                // flip kept the water lit. The winding now agrees with the fan —
+                // the attribute is geometrically true, not masked.
+                idx.push(v0, v1, v0 + PUDDLE_SEGS, v1, v1 + PUDDLE_SEGS, v0 + PUDDLE_SEGS)
             }
         }
         const geo = new THREE.BufferGeometry()
         geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
         geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4))
         geo.setIndex(idx)
+        // #9079 — the water is LIT (MeshStandardMaterial picks up the sky IBL),
+        // and a lit material with no normal attribute shades DEGENERATE: the
+        // polar grid carried position/color but no normals, so the basin read
+        // a neutral-to-black smudge at every camera (pure black before the sky
+        // loaded, flat grey after) instead of wet concrete. The normals come
+        // from the grid's own triangles — same remedy as the ripple rings
+        // (slice 202) and the floor/road (slice 166's black void band) — and
+        // the grid winds skyward (see the quads above), so the attribute is
+        // true geometry, not a DoubleSide mask.
+        geo.computeVertexNormals()
         const mat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide })
         const mesh = new THREE.Mesh(geo, mat)
         mesh.renderOrder = 3   // over the ground marks (1) and polish strips (2) — water sits on the stained concrete
@@ -1708,8 +1724,9 @@ function makeCloudTexture(seed) {
         const edge = Math.min(1, Math.min(u, 1 - u) * 4)          // fade the band ends
         const a = (0.08 + rnd01(i * 11 + seed) * 0.14) * edge
         const grad = g.createRadialGradient(x, y, 0, x, y, r)
-        grad.addColorStop(0, `rgba(255,252,244,${a})`)
-        grad.addColorStop(1, 'rgba(255,252,244,0)')
+        // #8729 inc 6 — cloud undersides catch the setting sun, not noon white
+        grad.addColorStop(0, `rgba(255,226,196,${a})`)
+        grad.addColorStop(1, 'rgba(255,226,196,0)')
         g.fillStyle = grad
         g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill()
     }
@@ -1724,14 +1741,68 @@ function makeHazeTexture() {
     cv.width = 8; cv.height = 64
     const g = cv.getContext('2d')
     const grad = g.createLinearGradient(0, 64, 0, 0)
-    grad.addColorStop(0, 'rgba(223,232,239,0.50)')
-    grad.addColorStop(0.55, 'rgba(223,232,239,0.22)')
-    grad.addColorStop(1, 'rgba(223,232,239,0)')
+    // #8729 inc 6 — the mist bank is sunset mist: warm where it was noon blue.
+    // A warm NEUTRAL, not a full amber: the bank is one mesh across every
+    // grade, and the cold districts (east harbour) must still carry it.
+    grad.addColorStop(0, 'rgba(236,214,182,0.50)')
+    grad.addColorStop(0.55, 'rgba(236,214,182,0.22)')
+    grad.addColorStop(1, 'rgba(236,214,182,0)')
     g.fillStyle = grad
     g.fillRect(0, 0, 8, 64)
     const tex = new THREE.CanvasTexture(cv)
     tex.colorSpace = THREE.SRGBColorSpace
     return tex
+}
+
+// ── #8729 inc 7 — THE HORIZON BAND: silhouette paint + aerial-perspective tint ──
+// One canvas wraps the band cylinder seated inside the dome: 84 hashed profiles
+// from ambience's HORIZON_BAND, painted far-rung-first so the near rungs overlap
+// them (painter's order = aerial perspective). The tint reads the LIVE sky
+// ladder — SKY_GRAD, already mutated by the grade when this repaints: the
+// horizon stop is the air the silhouettes dissolve into, the mid stop halved is
+// the shadow mass they hold. No gradient loop here: the dome's pinned loops
+// stay at two (#7817 slice 4's law), so the tones read stops by index only.
+const HORIZON_PX = { w: 1024, h: 128 }
+const HORIZON_R = 250
+const HORIZON_H = 46
+
+function horizonTones() {
+    const px = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)]
+    const hz = px(SKY_GRAD[SKY_GRAD.length - 1][1])
+    const mid = px(SKY_GRAD[1] ? SKY_GRAD[1][1] : SKY_GRAD[SKY_GRAD.length - 1][1])
+    const dk = mid.map((v) => v * 0.5)
+    const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t))
+    return [mix(hz, dk, 0.45), mix(hz, dk, 0.68), mix(hz, dk, 0.88)]
+}
+
+function paintHorizon(cv) {
+    const g = cv.getContext('2d')
+    const { w: W, h: H } = HORIZON_PX
+    g.clearRect(0, 0, W, H)
+    const tones = horizonTones()
+    const circ = 2 * Math.PI * HORIZON_R
+    for (let step = 0; step < HORIZON_STEPS; step++) {
+        const [r, gg, b] = tones[step]
+        g.fillStyle = `rgb(${r},${gg},${b})`
+        for (const s of HORIZON_BAND) {
+            if (s.step !== step) continue
+            const x = (s.a / (Math.PI * 2)) * W
+            const wp = Math.max(2, (s.w / circ) * W)
+            const hp = (s.h / HORIZON_H) * H
+            const top = H - hp
+            // the seam wrap: a profile straddling u=0 draws on both ends so the
+            // ring never shows a missing tower
+            for (const dx of [-W, 0, W]) {
+                if (x + dx + wp / 2 < 0 || x + dx - wp / 2 > W) continue
+                g.fillRect(x + dx - wp / 2, top, wp, hp)
+                // the crown's step-back: a narrower box on the roof
+                const cw = wp * (0.45 + s.setback * 0.3)
+                const ch = hp * (0.16 + s.setback * 0.22)
+                g.fillRect(x + dx - cw / 2, top - ch, cw, ch)
+                if (s.mast) g.fillRect(x + dx - 1, top - ch - 7, 2, 7)
+            }
+        }
+    }
 }
 
 function makeGlowTexture() {
@@ -1740,9 +1811,9 @@ function makeGlowTexture() {
     cv.width = cv.height = S
     const g = cv.getContext('2d')
     const grad = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2)
-    grad.addColorStop(0, 'rgba(255,242,192,0.55)')
-    grad.addColorStop(0.4, 'rgba(255,236,178,0.22)')
-    grad.addColorStop(1, 'rgba(255,236,178,0)')
+    grad.addColorStop(0, 'rgba(255,224,168,0.55)')   // #8729 inc 6 — the halo burns gold
+    grad.addColorStop(0.4, 'rgba(255,210,150,0.22)')
+    grad.addColorStop(1, 'rgba(255,210,150,0)')
     g.fillStyle = grad
     g.fillRect(0, 0, S, S)
     const tex = new THREE.CanvasTexture(cv)
@@ -1758,15 +1829,31 @@ function makeGlowTexture() {
 // about the sky is worse than none (reflections would disagree with the
 // backdrop the player sees), so the environment is BUILT from the same stops
 // the dome draws.
+// #8729 inc 6 — GOLDEN HOUR: the city's lit windows only read as lights under
+// a sun-down sky. The plaza keeps its blue identity — zenith a shade deeper
+// than noon, mid steel over the tower ring — but the lower two rungs burn
+// amber → gold where the noon haze band sat. One ladder still feeds the dome
+// AND the IBL (slice 196's law), and the district grades still override it.
 export const SKY_GRAD = [
-    [0, '#2e6fd4'],    // zenith
-    [0.45, '#7db4e8'], // mid
-    [0.75, '#cfe3f2'], // haze band
-    [1, '#f4e9d0'],    // horizon warm
+    [0, '#28509a'],    // zenith — dusk blue, deeper than noon
+    [0.45, '#7d94c0'], // mid — steel over the tower ring
+    [0.75, '#e2a878'], // haze band — amber where the sun set
+    [1, '#ffd9a0'],    // horizon — gold
 ]
-export const SUN_SKY_COL = '#fff2c0'              // the SKY's sun disc
+export const SUN_SKY_COL = '#ffbe6e'              // the SKY's sun disc — inc 6: low and amber
 export const SUN_DIR = { x: -120, y: 60, z: 180 } // where the dome puts it
 export const SKY_ENV_INTENSITY = 0.5              // tuned by eye against the dome
+// #9105 — the dome's radius is a COVERAGE LAW, not a taste: the sixth park
+// stands at x 239.5..288.5 (PARK6 / MESH_EAST), past the old 260 — a rider at
+// THE TERMINAL stood OUTSIDE the sky, so the hall's open side wore the clear
+// colour as a black slab (the band between the beam line and the floor, named
+// by rayAt at the repro camera: VOID — no geometry within 300 m, while every
+// other district's open face wore pale sky because it sits inside 260). R must
+// stand east of the shelf's farthest ride point plus the chase rig's margin
+// (MESH_EAST 288.5 + 8 = 296.5): every park's open faces then meet the dome —
+// a ray from inside a sphere always does — and the sky the hall wears is the
+// house's own gradient, not the void.
+export const SKY_DOME_R = 360
 // #7817 slice 4 — the grade layer's handles: buildSky holds its parts so
 // applyLookGrade can repaint the dome in place, and the scene's shipped
 // (plaza) state is captured once as the restore baseline.
@@ -1831,7 +1918,7 @@ export function buildSky(scene) {
     const rig = new THREE.Group()
     scene.add(rig)
     const dome = new THREE.Mesh(
-        new THREE.SphereGeometry(260, 24, 12),
+        new THREE.SphereGeometry(SKY_DOME_R, 24, 12),
         new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false })
     )
     dome.renderOrder = -1
@@ -1860,17 +1947,35 @@ export function buildSky(scene) {
     }
     // the haze bank: a mist wall seated just outside the ring road, in front of
     // the tower ring — the layer the skyline was missing between it and the floor
+    // #9078 — the radii/height come from ambience's HAZE_BANK: the chase rig
+    // refuses the same cylinder the paint stands (painted == dodged).
     const haze = new THREE.Mesh(
-        new THREE.CylinderGeometry(66, 68, 22, 48, 1, true),
+        new THREE.CylinderGeometry(HAZE_BANK.rTop, HAZE_BANK.rBottom, HAZE_BANK.y1 - HAZE_BANK.y0, 48, 1, true),
         new THREE.MeshBasicMaterial({ map: makeHazeTexture(), transparent: true, fog: false, depthWrite: false, side: THREE.DoubleSide })
     )
-    haze.position.y = 11
+    haze.position.y = (HAZE_BANK.y0 + HAZE_BANK.y1) / 2
     haze.renderOrder = 2
     scene.add(haze)
+    // #8729 inc 7 — the horizon band: the city's far silhouette seated inside
+    // the dome and past every fog plane (the plaza's fog ends at 200, the band
+    // lives at 250), so the horizon reads as a city that continues in every
+    // direction — the layer the fog cannot erase and the grade repaints.
+    const hcv = document.createElement('canvas')
+    hcv.width = HORIZON_PX.w
+    hcv.height = HORIZON_PX.h
+    paintHorizon(hcv)
+    const htex = new THREE.CanvasTexture(hcv)
+    htex.colorSpace = THREE.SRGBColorSpace
+    const horizon = new THREE.Mesh(
+        new THREE.CylinderGeometry(HORIZON_R, HORIZON_R, HORIZON_H, 72, 1, true),
+        new THREE.MeshBasicMaterial({ map: htex, transparent: true, fog: false, depthWrite: false, side: THREE.DoubleSide })
+    )
+    horizon.position.y = HORIZON_H / 2 - 4   // base −4 (the floor hides it), crest 42
+    scene.add(horizon)
     // #7817 slice 4 — hold the parts: the grade layer repaints THIS dome's
     // canvas and re-tints the disc + glow when the park identity changes.
     // One sky, one source of truth — the grade never builds a second sky.
-    SKY_PARTS = { dome, sun, glow, cv, tex, rig }
+    SKY_PARTS = { dome, sun, glow, cv, tex, rig, horizon: { mesh: horizon, cv: hcv, tex: htex } }
     return dome
 }
 
@@ -1953,6 +2058,13 @@ export function applyLookGrade(scene, renderer, key, lights = {}) {
         SKY_PARTS.tex.needsUpdate = true
         SKY_PARTS.sun.material.color.set(look ? look.sunSkyCol : SUN_SKY_COL)
         SKY_PARTS.glow.material.color.setHex(look ? look.glowTint : 0xffffff)
+        // #8729 inc 7 — the horizon band repaints from the SAME mutated ladder:
+        // its three aerial-perspective rungs key off the new sky's horizon and
+        // mid stops, so every park's horizon wears that park's air.
+        if (SKY_PARTS.horizon) {
+            paintHorizon(SKY_PARTS.horizon.cv)
+            SKY_PARTS.horizon.tex.needsUpdate = true
+        }
     }
     // fog + lights
     const fog = look ? look.fog : LOOK_BASELINE.fog
@@ -2612,6 +2724,13 @@ export const SLIDE_POSES = {
     Tailslide: { yaw: 0.5, lean: -0.1, tuck: 0.1 },
     Noseslide: { yaw: -0.5, lean: 0.12, tuck: 0.1 },
     Bluntslide: { yaw: 0.78, lean: -0.06, tuck: 0.2 },
+    // #8901 — the lip's own contact: Smith presents the deck toward the
+    // quarter and loads low over it (the yaw past Bluntslide's — the deck
+    // turned further across the lip, the body sunk into the hold); Crooked
+    // hangs the deck over the edge on one truck (the yaw swings the other
+    // way — the board angled off the lip, the tuck deepening over the drop).
+    Smith: { yaw: 0.95, lean: -0.14, tuck: 0.16 },
+    Crooked: { yaw: -0.95, lean: 0.16, tuck: 0.22 },
 }
 
 // #3941 slice 115 — CARVE LEAN. Steering was the only verb in the game with
@@ -3185,12 +3304,42 @@ export const STEEL_SPARK = {
     deck: 0xaec0e0,     // cold steel-blue — stone scratches, it does not glow
 }
 export const STEEL_DUST = { deck: 0xa8b4c4 }   // ledge grit: colder than landing dust (0xbfb8ac, warm)
+// #9113 — THE GROUND'S OWN MIST: one named hue for every particle the park's
+// surfaces throw (landing dust, carve mist), so a thrown puff wears the
+// concrete language of the surface it came off instead of a pool base. The
+// spray pool's old carving-white base (0xe8ecf0) is retired with it: a silent
+// caller now inherits concrete mist, never a white that the 0.8-1.2 flare
+// jitters to pure white — slice-143's discipline ("every writer paints its
+// own particles") completed at the pool itself, and the white chip row dies.
+export const CONCRETE_MIST = 0xbfb8ac
 // #8220 — the carried line: sodium-warm wake dust, the park's light language
 // (the quay's sodium line, the crown's gold family), warmer still than landing
 // dust so the Linker's wake reads as HIS tell on the plaza flats.
 export const CARRY_DUST = 0xd9a45f
 export const steelSpark = (k) => STEEL_SPARK[k] || STEEL_SPARK.rail   // unknown byte lies → amber (steelV cache mirror)
 const _sparkCol = new THREE.Color()
+
+// #9113 — the mist's own falloff: an untextured PointsMaterial draws HARD
+// SQUARES, so a near-camera trail read as a row of flat chips lying on the
+// ground (the #9113 finding). One shared 64px radial-alpha canvas turns every
+// pool's points into soft round puffs — dust, splash and spark alike — while
+// the material's white-on-vertex-colors law stands untouched.
+let _mistTex = null
+function mistTexture() {
+    if (_mistTex) return _mistTex
+    if (typeof document === 'undefined') return null   // Node legs (grindcheck's pool laws) build the pool headless — a null map is the bare pool it has always been
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = 64
+    const g = cv.getContext('2d')
+    const grad = g.createRadialGradient(32, 32, 2, 32, 32, 31)
+    grad.addColorStop(0, 'rgba(255,255,255,1)')
+    grad.addColorStop(0.5, 'rgba(255,255,255,0.62)')
+    grad.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, 64, 64)
+    _mistTex = new THREE.CanvasTexture(cv)
+    return _mistTex
+}
 
 export function buildParticles(scene, k = 1) {
     const mk = (n, color, size) => {
@@ -3204,7 +3353,7 @@ export function buildParticles(scene, k = 1) {
         const c0 = new THREE.Color(color)
         for (let i = 0; i < n; i++) cols.setXYZ(i, c0.r, c0.g, c0.b)
         geo.setAttribute('color', cols)
-        const mat = new THREE.PointsMaterial({ color: 0xffffff, size, transparent: true, opacity: 0.9, fog: false, vertexColors: true })
+        const mat = new THREE.PointsMaterial({ color: 0xffffff, size, map: mistTexture(), transparent: true, opacity: 0.9, fog: false, vertexColors: true })
         const pts = new THREE.Points(geo, mat)
         pts.frustumCulled = false
         scene.add(pts)
@@ -3214,7 +3363,7 @@ export function buildParticles(scene, k = 1) {
     // stepParticles() already read `pool.length`, so a smaller pool is honest
     // capacity, not a clipped ring): half the sparks on ?lite=1.
     const N = (n) => Math.max(24, Math.round(n * k))
-    return { sparks: mk(N(220), STEEL_SPARK.rail, 0.14), spray: mk(N(160), 0xe8ecf0, 0.16), burst: mk(N(120), 0x8dffc0, 0.16), dust: mk(N(140), 0xbfb8ac, 0.18) }
+    return { sparks: mk(N(220), STEEL_SPARK.rail, 0.14), spray: mk(N(160), CONCRETE_MIST, 0.16), burst: mk(N(120), 0x8dffc0, 0.16), dust: mk(N(140), CONCRETE_MIST, 0.18) }
 }
 
 // #3941 slice 8 (#3964 finding 1) — touchdown dust: a hard landing kicks a
@@ -3249,11 +3398,11 @@ export function dust(p, x, y, z, dirX, dirZ, power, color) {
 }
 
 // #3941 slice 198 — the water throws: a low WIDE fan off the spray pool,
-// water-tinted (the pool's base is carving white; every writer repaints its
-// own slots — slice-143 discipline). Low and fast: barely any lift, the
-// horizontal throw wide around the travel heading — water displaced by a
-// board, not dust kicked by it. power is the splash's own strength (the
-// cabinet feeds it the crossing speed).
+// water-tinted (the pool's base is concrete mist, a fallback only since
+// #9113 — every writer repaints its own slot, slice-143 discipline). Low and
+// fast: barely any lift, the horizontal throw wide around the travel heading —
+// water displaced by a board, not dust kicked by it. power is the splash's own
+// strength (the cabinet feeds it the crossing speed).
 const WATER_DROP = new THREE.Color(0x9fc4d8)   // droplets catching the dusk sky
 export function splash(p, x, y, z, dirX, dirZ, power) {
     const n = 9 + Math.min(9, Math.round(power * 4))
@@ -3350,11 +3499,16 @@ export function stepParticles(p, dt) {
 // (cool mullion stripes + slab bands, sparse lit panes), concrete (grey spandrel
 // grid with ledge lines). A tower's family is hashed from its index, so the
 // skyline is the same city every run and never repeats a neighbour.
-function makeBrickFacade() {
+// #8729 inc 6 — every family takes a `lit` flag: the same tile baked sun-down.
+// The base cools and darkens toward dusk, and the punched/mullion grids switch
+// from a sparse noon pattern to a hashed lit one (warm offices, an odd cool
+// floor, dark glass between) — because under a golden-hour sky a facade that
+// shows NO light reads as a wall, and a facade washed flat reads as a sticker.
+function makeBrickFacade(lit = false) {
     const cv = document.createElement('canvas')
     cv.width = 64; cv.height = 128
     const g = cv.getContext('2d')
-    g.fillStyle = '#8a5644'; g.fillRect(0, 0, 64, 128)
+    g.fillStyle = lit ? '#54382f' : '#8a5644'; g.fillRect(0, 0, 64, 128)
     // mortar courses + staggered head joints
     g.strokeStyle = 'rgba(58,36,28,0.5)'; g.lineWidth = 1
     for (let y = 4; y < 128; y += 6) { g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.stroke() }
@@ -3365,12 +3519,18 @@ function makeBrickFacade() {
     // silled punched windows, a few lit
     for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 3; c++) {
-            const lit = (r * 5 + c * 11 + ((r * c) % 4)) % 4 === 0
+            const on = lit
+                ? (r * 5 + c * 11 + ((r * c) % 4)) % 2 === 0          // inc 6: half the brick burns
+                : (r * 5 + c * 11 + ((r * c) % 4)) % 4 === 0          // noon: a few offices
             // #8359 — facade articulation: a recess shadow frame behind each
             // punched window so the opening reads cut-in, not painted on.
             g.fillStyle = 'rgba(34,22,17,0.55)'
             g.fillRect(7 + c * 18, 7 + r * 15, 12, 11)
-            g.fillStyle = lit ? '#ffd98a' : '#2c2320'
+            // #8729 inc 6 — the lit bake warms the burn in three shades so a
+            // grid of windows is not one flat yellow: hash picks the shade.
+            // The noon bake keeps its single shade, byte-identical.
+            const shade = (r * 3 + c * 7) % 3
+            g.fillStyle = on ? (lit ? ['#ffd98a', '#ffc46a', '#ffe3a8'][shade] : '#ffd98a') : (lit ? '#241d1a' : '#2c2320')
             g.fillRect(8 + c * 18, 8 + r * 15, 10, 9)
             g.fillStyle = 'rgba(214,190,160,0.8)'
             g.fillRect(7 + c * 18, 17 + r * 15, 12, 2)
@@ -3388,12 +3548,14 @@ function makeBrickFacade() {
     return tex
 }
 
-function makeGlassFacade() {
+function makeGlassFacade(lit = false) {
     const cv = document.createElement('canvas')
     cv.width = 64; cv.height = 128
     const g = cv.getContext('2d')
     const grad = g.createLinearGradient(0, 0, 0, 128)
-    grad.addColorStop(0, '#7d94ae'); grad.addColorStop(1, '#54687e')
+    // #8729 inc 6 — the lit glass tower darkens to dusk steel: the panes that
+    // burn carry the family's light, the rest of the face goes cool and dark.
+    grad.addColorStop(0, lit ? '#46586c' : '#7d94ae'); grad.addColorStop(1, lit ? '#2c3a4a' : '#54687e')
     g.fillStyle = grad; g.fillRect(0, 0, 64, 128)
     // vertical mullions + floor slab bands
     g.fillStyle = 'rgba(38,50,64,0.85)'
@@ -3408,8 +3570,15 @@ function makeGlassFacade() {
     // sparse lit panes read as offices still burning
     for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
-            if ((r * 7 + c * 13) % 11 !== 0) continue
-            g.fillStyle = 'rgba(234,242,255,0.9)'
+            const on = lit
+                ? (r * 7 + c * 13) % 3 === 0                          // inc 6: a third of the panes burn
+                : (r * 7 + c * 13) % 11 === 0                         // noon: a whisper
+            if (!on) continue
+            // #8729 inc 6 — most burn warm, one pane in four stays cool: a
+            // full-warm grid reads as signage, a mixed grid reads as offices.
+            g.fillStyle = lit
+                ? ((r * 3 + c * 5) % 4 === 0 ? 'rgba(214,230,255,0.9)' : 'rgba(255,206,138,0.92)')
+                : 'rgba(234,242,255,0.9)'
             g.fillRect(2 + c * 8, 2 + r * 16, 6, 10)
         }
     }
@@ -3419,11 +3588,11 @@ function makeGlassFacade() {
     return tex
 }
 
-function makeConcreteFacade() {
+function makeConcreteFacade(lit = false) {
     const cv = document.createElement('canvas')
     cv.width = 64; cv.height = 128
     const g = cv.getContext('2d')
-    g.fillStyle = '#98948a'; g.fillRect(0, 0, 64, 128)
+    g.fillStyle = lit ? '#66625a' : '#98948a'; g.fillRect(0, 0, 64, 128)
     // spandrel bands between floors + ledge shadow lines
     for (let y = 0; y < 128; y += 16) {
         g.fillStyle = 'rgba(122,118,110,0.9)'; g.fillRect(0, y + 10, 64, 6)
@@ -3434,10 +3603,14 @@ function makeConcreteFacade() {
     // punched window grid
     for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 4; c++) {
-            const lit = (r * 7 + c * 13 + ((r * c) % 5)) % 3 === 0
+            const on = lit
+                ? (r * 7 + c * 13 + ((r * c) % 5)) % 2 === 0          // inc 6: half the bays burn
+                : (r * 7 + c * 13 + ((r * c) % 5)) % 3 === 0          // noon: a third
             // #8359 — recess shadow frame so the punch reads cut-in.
             g.fillStyle = 'rgba(52,50,46,0.5)'; g.fillRect(5 + c * 14, 3 + r * 16, 11, 10)
-            g.fillStyle = lit ? '#ffe3a1' : '#39435a'
+            // #8729 inc 6 — the lit bake's bays burn in two shades; the noon
+            // bake keeps its single shade, byte-identical.
+            g.fillStyle = on ? (lit ? ((r * 3 + c * 7) % 3 === 0 ? '#ffe3a1' : '#ffc46a') : '#ffe3a1') : (lit ? '#2a3242' : '#39435a')
             g.fillRect(6 + c * 14, 4 + r * 16, 9, 8)
         }
     }
@@ -3451,6 +3624,12 @@ function makeConcreteFacade() {
 }
 
 const FACADE_MAKERS = [makeBrickFacade, makeGlassFacade, makeConcreteFacade]
+// #8729 inc 6 — the same three families baked sun-down (the facade pattern's
+// law: a whole lit skyline costs three canvases, not one per tower). Built
+// lazily — art.js is imported by Node-side checkers, and the bakes need a
+// document. Cloned per box with its own repeat like the noon tiles.
+let LIT_FACADES = null
+const litFacades = () => (LIT_FACADES ??= FACADE_MAKERS.map((make) => make(true)))
 // per-family material tint multiplied over the tile: brick warm, glass cool,
 // concrete neutral — the per-building variety the skyline lacked
 const FACADE_TINT = [
@@ -3511,7 +3690,11 @@ const STREET_PROP_IDS = ['bench_city', 'trash_a', 'trash_b', 'fire_hydrant']
 // conifer. The hash split is slice 3's idiom — deterministic, no Math.random,
 // replays stay byte-exact.
 const STREET_TREE_IDS = ['tree_oak', 'tree_pine']
-const STREET_PROP_SCALE = { bench_city: 3.75, trash_a: 4.3, trash_b: 8.1, fire_hydrant: 2.6, tree_oak: 1.7, tree_pine: 1.25 }
+// #8948 — the street-line's lamp post: the shelf's own forge-made post (the
+// park kit rides the same GLB at the same scale, #8930), pulled through the
+// street's loader so the line-side lamps swap like the ring's bins do.
+const STREET_LAMP_IDS = ['lamp_post', 'signpost']   // #9042 — the band's signs ride the shelf's signpost (scenery dir)
+const STREET_PROP_SCALE = { bench_city: 3.75, trash_a: 4.3, trash_b: 8.1, fire_hydrant: 2.6, tree_oak: 1.7, tree_pine: 1.25, lamp_post: 1.4, signpost: 1.2 }
 let streetPropsCache = null
 function loadStreetProps() {
     if (!streetPropsCache) {
@@ -3521,6 +3704,7 @@ function loadStreetProps() {
         const jobs = [
             ...STREET_PROP_IDS.map((id) => [id, 'props']),
             ...STREET_TREE_IDS.map((id) => [id, 'scenery']),
+            ...STREET_LAMP_IDS.map((id) => [id, 'scenery']),
         ]
         streetPropsCache = Promise.all([
             import('three/examples/jsm/loaders/GLTFLoader.js'),
@@ -3556,8 +3740,10 @@ function swapStreetProps(entries) {
             const id = kind === 'bench' ? 'bench_city'
                 : kind === 'bin' ? (i % 2 ? 'trash_b' : 'trash_a')
                     : kind === 'hydrant' ? 'fire_hydrant'
-                        : kind === 'tree' ? ((((i + 1) * 2654435761) >>> 0) % 100 < 60 ? 'tree_oak' : 'tree_pine')
-                            : null
+                        : kind === 'lamp' ? 'lamp_post'   // #8948 — the line-side lamps
+                            : kind === 'sign' ? 'signpost' // #9042 — the band's signs ride the shelf
+                                : kind === 'tree' ? ((((i + 1) * 2654435761) >>> 0) % 100 < 60 ? 'tree_oak' : 'tree_pine')
+                                : null
             if (!id || !props[id]) continue
             while (grp.children.length) grp.remove(grp.children[0])
             const clone = props[id].clone(true)
@@ -3572,6 +3758,240 @@ function swapStreetProps(entries) {
     })
 }
 
+// ── #8930 — the parks wear their kit: the shelf's models on the park furniture ──
+// The curb line already rides the shelf (#8351); the parks' own kit was the
+// last code-drawn residue of the environment-and-people sheet — the commons'
+// sign, lamps, benches, pines and oaks, the flower beds, the well, the statue,
+// the fence line, and the lot's dump gravel. Same law as the street: the
+// code-drawn kit stays as the fallback until — or if — the GLBs arrive, a
+// failed fetch keeps the boxes, and every swap is tagged for the probe.
+// What the shelf does not carry stays code-drawn, honestly (the README's
+// honest gaps name each): the commons' hedges (the shelf's bush is a shrub,
+// not a hedge row), the bandstand (the grandstand is a track-side stand, not
+// a bandstand), the grounds cart, and the lot's type-III barricades and
+// tripod work lights — the shelf's barrier is a racing Armco in a white/red
+// family, not the site's own orange, and no library pull carried a work
+// light at filing time (KayKit City Builder Bits enumerated 2026-12-19:
+// bench, boxes, bush, cars, dumpster, hydrant, roads, streetlights, traffic
+// lights, trash, watertower — no barricade, no work light, no cone, no
+// gravel; a pull is a later slice's job, license-checked at the source).
+// #8955 code-drew the lot's two site props to the bar in the meantime: the
+// type-III's diagonal white stripes on splayed A-frame feet, and the work
+// light's tripod feet + yoke + reflector head with its warm lens and cage.
+const PARK_KIT_IDS = ['signpost', 'lamp_post', 'bench', 'tree_pine', 'tree_pine_tall',
+    'tree_oak', 'flower_patch', 'well', 'statue', 'fence', 'rock', 'rock_angular']
+// Art calls per prop, each landing inside the code-drawn piece's own band:
+// signpost ×1.2 reads the code sign's 2.2 m post; lamp_post ×1.4 the code
+// lamp's 3.2 m; tree_oak ×1.7 / tree_pine ×1.25 ride the street's own scales
+// (#8351 slice 4); flower_patch ×1.6 the code bed's mound; well ×1.1 and
+// statue ×1.05 their code pieces; bench/fence ×1 are near-identical to the
+// code drawings; rock ×1.3 the dump's spill at the pile's low-wide read.
+const PARK_KIT_SCALE = { signpost: 1.2, lamp_post: 1.4, bench: 1, tree_pine: 1.25, tree_pine_tall: 1,
+    tree_oak: 1.7, flower_patch: 1.6, well: 1.1, statue: 1.05, fence: 1, rock: 1.3, rock_angular: 1.3 }
+// The commons kinds that swap; hedge/stand/cart (commons) and the lot's
+// barrier/lamp keep their code-drawn voices (the honest gaps above). The
+// lot's 'lamp' is a tripod work light, never the commons' lamp post — the
+// swap entries decide, the kind alone does not.
+const PARK_SWAP_KINDS = new Set(['sign', 'lamp', 'bench', 'pine', 'oak', 'flower', 'well', 'statue', 'fence'])
+let parkKitCache = null
+function loadParkKit() {
+    if (!parkKitCache) {
+        const base = (import.meta.env && import.meta.env.BASE_URL) || '/'
+        parkKitCache = Promise.all([
+            import('three/examples/jsm/loaders/GLTFLoader.js'),
+            ...PARK_KIT_IDS.map((id) =>
+                fetch(`${base}models/scenery/${id}.glb`)
+                    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`park kit ${id} ${r.status}`))))
+                    .catch((e) => { console.error(`#8930 park kit ${id} fetch failed:`, e && (e.message || e)); return null })),
+        ])
+            .then(async ([mod, ...bufs]) => {
+                const out = {}
+                // per-file parse, the street's idiom (#8351 slice 4): one bad
+                // GLB keeps its own code-drawn fallback alone, and the failure
+                // is logged instead of swallowed
+                await Promise.all(bufs.map((b, i) => {
+                    if (!b) return null
+                    return new mod.GLTFLoader().parseAsync(b, '')
+                        .then((g) => { out[PARK_KIT_IDS[i]] = g.scene })
+                        .catch((e) => { console.error(`#8930 park kit ${PARK_KIT_IDS[i]} failed to parse:`, e && (e.message || e)) })
+                }))
+                return out
+            })
+            .catch((e) => { console.error('#8930 park-kit load failed:', e && (e.message || e)); return null })
+    }
+    return parkKitCache
+}
+// kind → shelf id; the hash split is the street's idiom (#8351 slice 3):
+// deterministic, no Math.random, replays stay byte-exact.
+function parkKitIdFor(kind, i) {
+    const spin = (((i + 1) * 2654435761) >>> 0) % 100
+    if (PARK_SWAP_KINDS.has(kind)) {
+        if (kind === 'sign') return 'signpost'
+        if (kind === 'lamp') return 'lamp_post'
+        if (kind === 'bench') return 'bench'
+        if (kind === 'pine') return spin < 60 ? 'tree_pine' : 'tree_pine_tall'
+        if (kind === 'oak') return 'tree_oak'
+        if (kind === 'flower') return 'flower_patch'
+        if (kind === 'well') return 'well'
+        if (kind === 'statue') return 'statue'
+        if (kind === 'fence') return 'fence'
+    }
+    if (kind === 'gravel') return spin < 50 ? 'rock' : 'rock_angular'
+    return null
+}
+function swapParkKit(entries) {
+    loadParkKit().then((props) => {
+        if (!props) return
+        for (const { grp, kind, i } of entries) {
+            const id = parkKitIdFor(kind, i)
+            if (!id || !props[id]) continue
+            while (grp.children.length) grp.remove(grp.children[0])
+            const clone = props[id].clone(true)
+            clone.userData.library = id // the probe counts swapped kit props by this tag
+            clone.scale.setScalar(PARK_KIT_SCALE[id])
+            // #8519 — library props arrive with no shadow setup: the kit casts
+            // and catches like everything else it stands in for
+            clone.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+            grp.add(clone)
+        }
+    })
+}
+
+// ── #8729 — the baked streetscape: the city floor stops being a void ────────
+// One 1024² bake over the ground frame's square (planar UVs in buildCity):
+// sidewalk bands, ring streets and radial avenues with lane paint, seeded lot
+// tones per block, crosswalks at every avenue × ring intersection and an
+// outer-district band past the far ring. The facade
+// pattern's law: a whole streetscape costs one bake; sun and fog do the rest.
+// Canvas angles mirror world angles (flipY puts canvas row 0 at z=+F), so every
+// world angle a is drawn at −a here.
+function makeCityGroundTexture(F) {
+    const S = 1024
+    const cv = document.createElement('canvas')
+    cv.width = S; cv.height = S
+    const g = cv.getContext('2d')
+    const C = S / 2
+    const K = S / (2 * F)
+    const rad = (v) => v * K         // canvas radius / width of world v
+    const SW = GRID_SIDEWALK
+    const SIDEWALK = '#b6ad9c'
+    const ASPHALT = '#575c64'
+    const PAINT = 'rgba(216,206,172,0.45)'
+    // base: the frame's own warm concrete tone, baked in
+    g.fillStyle = '#a39a8a'
+    g.fillRect(0, 0, S, S)
+    const annulus = (r0, r1, fill) => {
+        g.beginPath()
+        g.arc(C, C, rad(r1), 0, Math.PI * 2)
+        g.arc(C, C, rad(r0), 0, Math.PI * 2, true)
+        g.fillStyle = fill
+        g.fill()
+    }
+    const sector = (r0, r1, a0, a1, fill) => {
+        g.beginPath()
+        g.arc(C, C, rad(r1), -a0, -a1, true)
+        g.arc(C, C, rad(r0), -a1, -a0, false)
+        g.closePath()
+        g.fillStyle = fill
+        g.fill()
+    }
+    // the outer district: a darker band past the far avenue, reaching the
+    // square's corners — the city keeps going past the last ring
+    annulus(GRID_RINGS[GRID_RINGS.length - 1].r + 4, F * 1.5, 'rgba(96,92,84,0.45)')
+    // the shop wall stands on sidewalk: a walk band from the park's edge out
+    annulus(52, 72, SIDEWALK)
+    // blocks: seeded lot tones between the ring streets, one sector per avenue
+    const bands = [72]
+    GRID_RINGS.forEach((s) => bands.push(s.r - s.w / 2 - SW, s.r + s.w / 2 + SW))
+    bands.push(GRID_RINGS[GRID_RINGS.length - 1].r + 4)
+    for (let k = 0; k + 1 < bands.length; k += 2) {
+        const r0 = bands[k], r1 = bands[k + 1]
+        if (r1 - r0 < 1) continue
+        for (let j = 0; j < GRID_AVENUES.length; j++) {
+            const a0 = GRID_AVENUES[j].a + GRID_AVENUES[j].w / 2 + 0.02
+            const nx = GRID_AVENUES[(j + 1) % GRID_AVENUES.length]
+            const a1 = (j + 1 === GRID_AVENUES.length ? nx.a + Math.PI * 2 : nx.a) - nx.w / 2 - 0.02
+            const t = lotTone(k, j)
+            const dr = Math.round((t - 0.5) * 16)
+            sector(r0, r1, a0, a1, `rgb(${163 + dr},${154 + dr},${138 + dr})`)
+            // one faint expansion seam per block, for scale at distance
+            const rm = (r0 + r1) / 2
+            g.beginPath()
+            g.arc(C, C, rad(rm), -a0, -a1, true)
+            g.strokeStyle = 'rgba(60,55,48,0.10)'
+            g.lineWidth = 1
+            g.stroke()
+        }
+    }
+    // ring streets: sidewalk band, asphalt, curbs, dashed centre line
+    GRID_RINGS.forEach((s) => {
+        const hw = s.w / 2
+        annulus(s.r - hw - SW, s.r + hw + SW, SIDEWALK)
+        annulus(s.r - hw, s.r + hw, ASPHALT)
+        g.beginPath(); g.arc(C, C, rad(s.r - hw), 0, Math.PI * 2)
+        g.strokeStyle = 'rgba(40,38,34,0.5)'; g.lineWidth = 1; g.stroke()
+        g.beginPath(); g.arc(C, C, rad(s.r + hw), 0, Math.PI * 2)
+        g.stroke()
+        g.beginPath(); g.arc(C, C, rad(s.r), 0, Math.PI * 2)
+        g.setLineDash([rad(2.2), rad(3.4)])
+        g.strokeStyle = PAINT
+        g.lineWidth = Math.max(1, rad(0.3))
+        g.stroke()
+        g.setLineDash([])
+    })
+    // radial avenues: same layering, run out to the square's edge so the
+    // corners get spokes too (L = the square boundary along the angle)
+    GRID_AVENUES.forEach((v) => {
+        const ca = Math.cos(v.a), sa = Math.sin(v.a)
+        const L = F / Math.max(Math.abs(ca), Math.abs(sa))
+        const x0 = C + rad(72) * ca, y0 = C - rad(72) * sa
+        const x1 = C + rad(L) * ca, y1 = C - rad(L) * sa
+        g.lineCap = 'butt'
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1)
+        g.strokeStyle = SIDEWALK; g.lineWidth = rad(v.w + 2 * SW); g.stroke()
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1)
+        g.strokeStyle = ASPHALT; g.lineWidth = rad(v.w); g.stroke()
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1)
+        g.setLineDash([rad(2.2), rad(3.4)])
+        g.strokeStyle = PAINT
+        g.lineWidth = Math.max(1, rad(0.3))
+        g.stroke()
+        g.setLineDash([])
+    })
+    // ── #8729 inc 2 — crosswalks: the intersection reads as one ─────────────
+    // Zebra bars cross every avenue just past each ring's sidewalk band, on
+    // both sides of the ring street. The bars are brighter than the lane paint
+    // (same hue family — palette law): at ledge distance they are the bake's
+    // scale tell, the detail that says "streets", not "stripes on a parking
+    // lot". One pass over the grid — the facade pattern's law holds: a whole
+    // streetscape still costs one bake. Canvas angles mirror world angles, so
+    // each avenue is drawn in its own rotated frame (+x runs along the avenue).
+    const CW = 'rgba(216,206,172,0.7)'
+    const CW_BAR = 0.5, CW_GAP = 0.5, CW_LEN = 2.4
+    GRID_RINGS.forEach((s) => {
+        const hw = s.w / 2
+        GRID_AVENUES.forEach((v) => {
+            g.save()
+            g.translate(C, C)
+            g.rotate(-v.a)
+            const n = Math.max(3, Math.floor((v.w - 0.6) / (CW_BAR + CW_GAP)))
+            const span = n * CW_BAR + (n - 1) * CW_GAP
+            g.fillStyle = CW
+            for (const sgn of [-1, 1]) {
+                const rc = s.r + sgn * (hw + SW + 1.6)
+                for (let b = 0; b < n; b++) {
+                    const y = -span / 2 + b * (CW_BAR + CW_GAP)
+                    g.fillRect(rad(rc - CW_LEN / 2), rad(y), rad(CW_LEN), rad(CW_BAR))
+                }
+            }
+            g.restore()
+        })
+    })
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = 8
+    return tex
+}
 // ── #8351 library pedestrian pass — the crowd rides real CC0 rigged bodies ──
 // Jon's asset law (#7803): surrounds come from public-domain libraries,
 // several sources, recorded per asset in the shelf. The curb furniture is
@@ -3589,6 +4009,9 @@ function swapStreetProps(entries) {
 // splits the standers: ~45% of the line rides skater-girl — the same pack's
 // second character — so the crowd reads as two kinds of people, not one kit
 // repeated thirty-five times.
+// #8891 — the people pass closes its last crowd: the commons' own five ride
+// the same rig (the green's walkers were born after the pass and rode code
+// figures ever since), and the rig law (userData.rig) lands on every clone.
 const PEDESTRIAN_ID = 'skater-boy'
 const PEDESTRIAN_GIRL_ID = 'skater-girl'
 // The shelf declares facingVerified: false; the yaw is now VERIFIED, not
@@ -3645,6 +4068,10 @@ function mountRig(fig, look, ped, clip, phase, bones) {
     clone.position.y = -box.min.y * s // origin on the ground, shelf law
     clone.rotation.y = PEDESTRIAN_YAW
     clone.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+    // #8891 — the rig law: every library body carries its rig tag (the
+    // raccoon's forearm lesson — sensors and the camera bill read the rig,
+    // never a bone guess). The clone IS the rig; the carrier stays untagged.
+    clone.userData.rig = 'pedestrian'
     const mixer = new THREE.AnimationMixer(clone)
     const action = mixer.clipAction(clip)
     action.play()
@@ -3689,24 +4116,65 @@ function swapWalkers(entries) {
 // #8351 slice 3 — the split: ~45% of the line rides skater-girl, picked by a
 // deterministic hash (no Math.random — replays stay byte-exact) so the crowd
 // reads as two kinds of people. The girl GLB carries idle but NO walk clip,
-// which is why the split is standers-only; the bone map is the same (same
-// pack, same rig: torso/head/leg-left/leg-right/arm-left/arm-right). If her
-// fetch fails the girl slots ride the boy rig instead — one missing file
-// never pops the crowd back to code figures.
-const girlStander = (si) => ((((si + 1) * 2654435761) >>> 0) % 100) < 45
+// which is why the split is standers-only. If her fetch fails the girl slots
+// ride the boy rig instead — one missing file never pops the crowd back to
+// code figures.
+// #8351 slice 5 — the split grows its SECOND SOURCE. Jon's asset law wants
+// the city to read as several packs, not one kit, and the shelf already owns
+// a second rigged character family: KayKit Adventurers (rogue_plain,
+// barbarian — CC0, humanoid, an Idle pose base; both embed their texture, so
+// no external fetch). The Kenney pack owns the only walk clip on the shelf,
+// so the walkers stay on the boy and the STANDERS split four ways across
+// both packs: ~30% girl, ~25% each KayKit civil, the rest the boy. KayKit's
+// rig has the joints Kenney's seven-bone body lacks — knees and elbows — so
+// the pose law's full set lands on it; Kenney's map is unchanged. KayKit's
+// Idle carries root translation + scale, so the bob law strips them here the
+// way swapWalkers strips the walk's root motion; both Kenney idles are
+// rotation-only (verified off the GLB channels), so the strip is a no-op
+// there. Any failed fetch slots that rider onto the boy rig.
+const PEDESTRIAN_CIVIL_IDS = ['rogue_plain', 'barbarian']
+const KENNEY_BONES = {
+    torso: 'torso', head: 'head',
+    thighL: 'leg-left', thighR: 'leg-right',
+    shL: 'arm-left', shR: 'arm-right',
+}
+// KayKit names: the chest is the torso, the upper/lower legs and arms carry
+// the thighs/knees and shoulders/elbows the pose law writes.
+const KAYKIT_BONES = {
+    torso: 'chest', head: 'head',
+    thighL: 'upperleg.l', thighR: 'upperleg.r',
+    kneeL: 'lowerleg.l', kneeR: 'lowerleg.r',
+    elL: 'lowerarm.l', elR: 'lowerarm.r',
+    shL: 'upperarm.l', shR: 'upperarm.r',
+}
+const standerSource = (si) => {
+    const h = ((((si + 1) * 2654435761) >>> 0) % 100)
+    if (h < 30) return PEDESTRIAN_GIRL_ID
+    if (h < 55) return PEDESTRIAN_CIVIL_IDS[0]
+    if (h < 75) return PEDESTRIAN_CIVIL_IDS[1]
+    return PEDESTRIAN_ID
+}
 function swapStanders(entries) {
-    Promise.all([loadPedestrian(PEDESTRIAN_ID), loadPedestrian(PEDESTRIAN_GIRL_ID)]).then(([boy, girl]) => {
+    Promise.all([
+        loadPedestrian(PEDESTRIAN_ID),
+        loadPedestrian(PEDESTRIAN_GIRL_ID),
+        ...PEDESTRIAN_CIVIL_IDS.map((id) => loadPedestrian(id)),
+    ]).then(([boy, girl, ...civil]) => {
         if (!boy) return
-        const bones = {
-            torso: 'torso', head: 'head',
-            thighL: 'leg-left', thighR: 'leg-right',
-            shL: 'arm-left', shR: 'arm-right',
-        }
+        const civ = new Map(PEDESTRIAN_CIVIL_IDS.map((id, k) => [id, civil[k]]))
         for (const { fig, i, look } of entries) {
-            const ped = girl && girlStander(i) ? girl : boy
-            const idle = ped.clips.find((c) => c.name === 'idle') || ped.clips[0]
-            if (!idle) return
-            mountRig(fig, look, ped, idle, i * 0.61, bones)
+            const id = standerSource(i)
+            const ped = (id === PEDESTRIAN_ID ? boy
+                : id === PEDESTRIAN_GIRL_ID ? girl : civ.get(id)) || boy
+            const raw = ped.clips.find((c) => c.name.toLowerCase() === 'idle') || ped.clips[0]
+            if (!raw) return
+            // The bob law owns vertical (#7800): the clip's own root
+            // translation/scale would fight the carrier's placement — limbs
+            // only, exactly as swapWalkers strips the walk's root motion.
+            const idle = new THREE.AnimationClip(raw.name, raw.duration,
+                raw.tracks.filter((tr) => !tr.name.endsWith('.position') && !tr.name.endsWith('.scale')))
+            mountRig(fig, look, ped, idle, i * 0.61,
+                PEDESTRIAN_CIVIL_IDS.includes(id) ? KAYKIT_BONES : KENNEY_BONES)
         }
     })
 }
@@ -3727,7 +4195,9 @@ export function buildCity(scene) {
     // drawn ground IS the ridden ground, the law #8161 wrote and the plate
     // silently broke. The outer ring's east edge moves out with it (the band
     // still wraps the hole); west/north/south are byte-identical.
-    const F = 180, OX = MESH_EAST + 64
+    // #8729 — the frame now reaches the dome's footprint (258, was 180): the
+    // far mass ring and the horizon glow stand on it instead of over a void.
+    const F = 258, OX = MESH_EAST + 64
     const fv = new Float32Array([
         -F, 0, -F, OX, 0, -F, OX, 0, F, -F, 0, F,   // outer ring (CCW seen from +y)
         -RANGE, 0, -RANGE, MESH_EAST, 0, -RANGE, MESH_EAST, 0, RANGE, -RANGE, 0, RANGE,   // inner ring = the park's edge
@@ -3743,7 +4213,15 @@ export function buildCity(scene) {
     // so their lit material shaded unlit: the black void band under the towers.
     // Normals make the city floor a floor again (every atmosphere fix sits on it).
     fg.computeVertexNormals()
-    const ground = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ color: 0xa39a8a, roughness: 1, side: THREE.DoubleSide }))
+    // #8729 — planar UVs over the frame's square so the baked streetscape
+    // (makeCityGroundTexture) lands on the world it describes
+    const uv = new Float32Array((fv.length / 3) * 2)
+    for (let i = 0; i < fv.length / 3; i++) {
+        uv[i * 2] = (fv[i * 3] + F) / (2 * F)
+        uv[i * 2 + 1] = (fv[i * 3 + 2] + F) / (2 * F)
+    }
+    fg.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+    const ground = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: makeCityGroundTexture(F), roughness: 1, side: THREE.DoubleSide }))
     // #8519 — the city floor is the ground the ring road's side of the street
     // stands on: without receiveShadow every prop and walker out here floated.
     ground.receiveShadow = true
@@ -3787,17 +4265,36 @@ export function buildCity(scene) {
     const facades = FACADE_MAKERS.map((make) => make())
     const roofMat = new THREE.MeshBasicMaterial({ color: 0x767d8a })
     const tankMat = new THREE.MeshBasicMaterial({ color: 0x8a6f52 })
+    // #8729 inc 4 — rooftop marquee textures + the aviation-beacon red
+    const signTex = [makeSignTexture('loud'), makeSignTexture()]
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff5040 })
     SKYLINE.forEach((b, i) => {
         const style = Math.floor(rnd01(i * 7 + 3) * 3) % 3
-        const tex = facades[style].clone()
+        // #8729 inc 6 — the skyline switches its lights on: most rises wear the
+        // sun-down bake (hashed, so the lit pattern is the city every run), the
+        // rest keep the noon tile on a cool dusk-side shade. A skyline where
+        // every tower glows reads as signage; two thirds glowing reads as dusk.
+        const litTower = rnd01(i * 31 + 7) < 0.66
+        const tex = (litTower ? litFacades() : facades)[style].clone()
         tex.needsUpdate = true
         tex.repeat.set(Math.max(1, Math.round(b.w / 5)), Math.max(2, Math.round(b.h / 5)))
         const tint = 0.62 + b.tone * 0.3
         const ft = FACADE_TINT[style]
-        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0], tint * ft[1], tint * ft[2]) })
+        // inc 6 — unlit rises take the cool shade (the sun's other side); lit
+        // rises keep their tint so the window bake carries the warmth.
+        const shade = litTower ? [1, 1, 1] : [0.8, 0.83, 0.92]
+        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0] * shade[0], tint * ft[1] * shade[1], tint * ft[2] * shade[2]) })
         const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.dp), mat)
         m.position.set(Math.cos(b.a) * b.r, b.h / 2, Math.sin(b.a) * b.r)
         m.rotation.y = -b.a
+        // #8729 inc 4 — the skyline gets a crown: tall rises step back twice
+        // (setback massing in roof gray — silhouette, not windows), the
+        // machinery moves to the corners to make room, an antenna rises off
+        // the top step with a red aviation beacon at its tip, and every third
+        // rise wears a rooftop marquee on the face that looks at the plaza.
+        // Unlit flat like the rest: fog grades the crowns, the beacon and the
+        // marquee burn through it.
+        const crown = b.h > 26
         // #5655 slice 166 — rooftop machinery: children ride the tower's own
         // transform, so the silhouette varies tower to tower (parapet on every
         // roof, AC boxes on most, a water tank on the mid-rises, a mast on the
@@ -3808,20 +4305,41 @@ export function buildCity(scene) {
         const acs = 1 + (i % 2)
         for (let k = 0; k < acs; k++) {
             const ac = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.9, 1.3), roofMat)
-            ac.position.set((k ? 1 : -1) * b.w * 0.24, b.h / 2 + 0.95, (k ? -1 : 1) * b.dp * 0.18)
+            ac.position.set((k ? 1 : -1) * b.w * (crown ? 0.4 : 0.24), b.h / 2 + 0.95, (k ? -1 : 1) * b.dp * (crown ? 0.32 : 0.18))
             m.add(ac)
         }
         if (b.h >= 12 && b.h <= 30 && style !== 1) {
             const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.9, 8), tankMat)
-            tank.position.set(-b.w * 0.16, b.h / 2 + 1.5, b.dp * 0.16)
+            tank.position.set(-b.w * (crown ? 0.4 : 0.16), b.h / 2 + 1.5, b.dp * (crown ? 0.34 : 0.16))
             const cap = new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.55, 8), tankMat)
-            cap.position.set(-b.w * 0.16, b.h / 2 + 2.7, b.dp * 0.16)
+            cap.position.set(-b.w * (crown ? 0.4 : 0.16), b.h / 2 + 2.7, b.dp * (crown ? 0.34 : 0.16))
             m.add(tank, cap)
         }
-        if (b.h > 26) {
+        if (crown) {
+            // antenna off the top step, red aviation beacon at its tip
             const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 6.5, 6), roofMat)
-            mast.position.set(b.w * 0.26, b.h / 2 + 3.5, -b.dp * 0.2)
-            m.add(mast)
+            mast.position.set(b.w * 0.18, b.h / 2 + 7.6, -b.dp * 0.14)
+            const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), beaconMat)
+            beacon.position.set(b.w * 0.18, b.h / 2 + 11.0, -b.dp * 0.14)
+            m.add(mast, beacon)
+        }
+        // the marquee: every third rise, on the plaza-facing face near the
+        // roofline — thin box, sign texture on all six (the sliver sides read
+        // as the board's edge from anywhere in the plaza)
+        if (i % 3 === 1 && b.h > 16) {
+            const mq = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.4, Math.min(b.dp * 0.8, 9)),
+                new THREE.MeshBasicMaterial({ map: signTex[i % 2] }))
+            mq.position.set(-b.w / 2 - 0.18, b.h / 2 - 2.6, 0)
+            m.add(mq)
+        }
+        // the crown steps themselves (roof gray, like the parapet): base step
+        // then top step; the machinery sits outside their footprint (above)
+        if (crown) {
+            const c1 = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.74, 2.6, b.dp * 0.74), roofMat)
+            c1.position.y = b.h / 2 + 1.3
+            const c2 = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.5, 1.8, b.dp * 0.5), roofMat)
+            c2.position.y = b.h / 2 + 3.5
+            m.add(c1, c2)
         }
         g.add(m)
     })
@@ -3834,13 +4352,77 @@ export function buildCity(scene) {
     // with the rest of the horizon.
     const hueMats = AWNING_HUES.map((h) => new THREE.MeshBasicMaterial({ color: h }))
     const glassMat = new THREE.MeshBasicMaterial({ color: 0x2b3540 })
+    // #8729 inc 3 — the dusk shift: a lit shopfront's glass strip glows warm
+    // (basic, unlit like the rest of the wall, so the fog still grades it),
+    // its facade takes a warm wash, its sign burns a shade brighter, and a
+    // soft radial pool spills on the sidewalk in front — one shared gradient
+    // canvas, the facade pattern's law. The dark shops stay dark: the wall
+    // reads lived-in, not lit-strip.
+    // #8729 inc 6 — the strips stop being flat stickers: the glass bakes as a
+    // shop INTERIOR (floor glow at the sill, shade at the transom, mullions
+    // and shelf silhouettes for structure) and the sign bakes as a LIGHTBOX
+    // (dark frame, warm core, glyph dashes). Flat saturated amber read as a
+    // color grade pasted on the wall; a gradient with mullions reads as a
+    // lit room behind glass. Two shared canvases, the facade pattern's law.
+    const glassTex = (() => {
+        const cv = document.createElement('canvas')
+        cv.width = 64; cv.height = 32
+        const g = cv.getContext('2d')
+        const grad = g.createLinearGradient(0, 0, 0, 32)
+        grad.addColorStop(0, '#7a4e2c')    // transom shade
+        grad.addColorStop(0.5, '#d99a52')
+        grad.addColorStop(1, '#ffc878')    // floor glow at the sill
+        g.fillStyle = grad; g.fillRect(0, 0, 64, 32)
+        // mullions + a shelf run + a counter block: structure, not a bar
+        g.fillStyle = 'rgba(42,26,16,0.85)'
+        for (let x = 0; x < 64; x += 16) g.fillRect(x, 0, 2, 32)
+        g.fillRect(0, 6, 64, 2)                       // transom rail
+        g.fillRect(20, 14, 14, 3)                    // shelf
+        g.fillRect(40, 18, 12, 3)
+        g.fillRect(6, 22, 10, 6)                      // counter
+        const t = new THREE.CanvasTexture(cv)
+        t.colorSpace = THREE.SRGBColorSpace
+        return t
+    })()
+    const lightboxTex = (() => {
+        const cv = document.createElement('canvas')
+        cv.width = 64; cv.height = 16
+        const g = cv.getContext('2d')
+        g.fillStyle = '#241a10'; g.fillRect(0, 0, 64, 16)   // dark frame
+        g.fillStyle = '#ffd98c'; g.fillRect(3, 3, 58, 10)   // lightbox core
+        g.fillStyle = '#c8863c'                              // glyph dashes
+        for (let x = 8; x < 56; x += 9) g.fillRect(x, 6, 5, 4)
+        const t = new THREE.CanvasTexture(cv)
+        t.colorSpace = THREE.SRGBColorSpace
+        return t
+    })()
+    const LIT_GLASS = [0xffc46a, 0xffb054, 0xffd98c].map((h) => new THREE.MeshBasicMaterial({ map: glassTex, color: h }))
+    const LIT_SIGN = [0xffe08a, 0xffcf6e].map((h) => new THREE.MeshBasicMaterial({ map: lightboxTex, color: h }))
+    const poolTex = (() => {
+        const cv = document.createElement('canvas')
+        cv.width = 64; cv.height = 64
+        const pg = cv.getContext('2d')
+        const gr = pg.createRadialGradient(32, 32, 2, 32, 32, 30)
+        gr.addColorStop(0, 'rgba(255,186,110,0.5)')
+        gr.addColorStop(1, 'rgba(255,186,110,0)')
+        pg.fillStyle = gr
+        pg.fillRect(0, 0, 64, 64)
+        return new THREE.CanvasTexture(cv)
+    })()
+    const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
+    const poolGeo = new THREE.PlaneGeometry(1, 1)
     SHOPFRONTS.forEach((s, i) => {
-        const tex = facades[s.style].clone()
+        // #8729 inc 6 — a lit shop wears the sun-down bake (lit windows above
+        // the glass strip, dark glass between); a dark shop keeps the noon
+        // tile. The warm wash softens from inc 3's flat multiply: the bake
+        // already carries the light, so the wash only leans the face gold.
+        const tex = (s.lit ? litFacades() : facades)[s.style].clone()
         tex.needsUpdate = true
         tex.repeat.set(Math.max(1, Math.round(s.w / 5)), Math.max(1, Math.round(s.h / 5)))
         const tint = 0.66 + s.tone * 0.3
         const ft = FACADE_TINT[s.style]
-        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0], tint * ft[1], tint * ft[2]) })
+        const warm = s.lit ? [1.06, 0.99, 0.88] : [1, 1, 1]
+        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0] * warm[0], tint * ft[1] * warm[1], tint * ft[2] * warm[2]) })
         const m = new THREE.Mesh(new THREE.BoxGeometry(s.dp, s.h, s.w), mat)
         m.position.set(Math.cos(s.a) * s.r, s.h / 2, Math.sin(s.a) * s.r)
         m.rotation.y = -s.a
@@ -3854,13 +4436,61 @@ export function buildCity(scene) {
             m.add(aw)
         }
         if (s.sign) {
-            const sg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.85, s.w * 0.66), hueMats[(i + 1) % hueMats.length])
+            const sg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.85, s.w * 0.66),
+                s.lit ? LIT_SIGN[(i + 1) % LIT_SIGN.length] : hueMats[(i + 1) % hueMats.length])
             sg.position.set(-s.dp / 2 - 0.08, s.h - 1.0, 0)
             m.add(sg)
         }
-        const gl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.1, s.w * 0.86), glassMat)
+        const gl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.1, s.w * 0.86),
+            s.lit ? LIT_GLASS[i % LIT_GLASS.length] : glassMat)
         gl.position.set(-s.dp / 2 - 0.04, 1.15, 0)
         m.add(gl)
+        if (s.lit) {
+            // the light pool: flat on the sidewalk, radial reach along the
+            // shopfront's own frame (local -x faces the plaza), warm and
+            // additive so it reads as spill, not as a painted decal
+            const pool = new THREE.Mesh(poolGeo, poolMat)
+            pool.rotation.x = -Math.PI / 2
+            pool.scale.set(7, s.w * 1.15, 1)
+            pool.position.set(-s.dp / 2 - 2.5, -s.h / 2 + 0.04, 0)
+            m.add(pool)
+        }
+        // #8729 inc 5 — mid-rise blocks inside the street wall: the wall was a
+        // low ribbon, so from any ledge the city behind the grind still read as
+        // a horizon edge (goal #7803 wants skyline AND streetscape). Every
+        // sixth shopfront carries an upper storey — same facade family, own
+        // repeat and tint — with a parapet, an AC box and, on the tall ones, a
+        // water tank: the street closes with blocks, and the ledge sees vertical
+        // depth instead of a ribbon. Static geometry like the wall: zero sim
+        // bytes, fog grades it with the horizon.
+        if (i % 6 === 2) {
+            const uh = 7 + rnd01(i * 7 + 11) * 9
+            // #8729 inc 6 — the mid-rise follows its shop's lights: a lit block
+            // wears the sun-down bake too, so the storey above a lit shop is
+            // not the only dark slab in an otherwise glowing wall.
+            const utex = (s.lit ? litFacades() : facades)[s.style].clone()
+            utex.needsUpdate = true
+            utex.repeat.set(Math.max(1, Math.round((s.w * 0.9) / 5)), Math.max(1, Math.round(uh / 5)))
+            const utint = 0.66 + rnd01(i * 9 + 3) * 0.3
+            const utf = FACADE_TINT[s.style]
+            const umat = new THREE.MeshBasicMaterial({ map: utex, color: new THREE.Color(utint * utf[0], utint * utf[1], utint * utf[2]) })
+            const up = new THREE.Mesh(new THREE.BoxGeometry(s.dp * 0.92, uh, s.w * 0.9), umat)
+            up.position.y = s.h / 2 + uh / 2
+            m.add(up)
+            const upara = new THREE.Mesh(new THREE.BoxGeometry(s.dp * 0.97, 0.35, s.w * 0.92), roofMat)
+            upara.position.y = s.h / 2 + uh + 0.18
+            m.add(upara)
+            const uac = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 1.2), roofMat)
+            uac.position.set(-s.dp * 0.2, s.h / 2 + uh + 0.75, s.w * 0.22)
+            m.add(uac)
+            if (uh > 12) {
+                const utank = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 1.6, 8), tankMat)
+                utank.position.set(s.dp * 0.18, s.h / 2 + uh + 1.3, -s.w * 0.2)
+                const ucap = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.5, 8), tankMat)
+                ucap.position.set(s.dp * 0.18, s.h / 2 + uh + 2.35, -s.w * 0.2)
+                m.add(utank, ucap)
+            }
+        }
         g.add(m)
     })
     // ── #8320 — the verge and the margin: trees, bins, benches, hydrants ────
@@ -3989,7 +4619,9 @@ export function buildCity(scene) {
         const crateMat = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.95 })
         const barrelHues = [0x7a4a32, 0x3f5a66, 0x6a6a3a].map((h) =>
             new THREE.MeshStandardMaterial({ color: h, roughness: 0.75 }))
-        CANAL_KIT.forEach((k) => {
+        // #8351 gap 3 — the east fill rides the same seat: single crates and
+        // barrels in the clusters' near-field gaps, the kit's own woods/hues.
+        for (const k of [...CANAL_KIT, ...QUAY_EAST_FILL]) {
             const grp = new THREE.Group()
             grp.position.set(k.x, parkHeight(k.x, k.z), k.z)
             grp.rotation.y = k.ry
@@ -4028,7 +4660,7 @@ export function buildCity(scene) {
             // and moorings cast and catch, so the dressed edge reads placed.
             grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
-        })
+        }
     }
     // ── #8351 — the quay dressing: work clusters + the light line ────────────
     // The fifth sheet's waterfront is dressed, not empty: pallet stacks, rope
@@ -4112,6 +4744,100 @@ export function buildCity(scene) {
                 new THREE.MeshBasicMaterial({ color: 0xffd98a }))
             bulb.position.set(l.x, base + l.h + 0.06, l.z)
             g.add(pole, bulb)
+        })
+        // #8351 gap 1 — the water-edge shopfront light line: low light boxes on
+        // the quay edge bands, warm sodium faces (the road lamps' own 0xffd98a)
+        // and the shopfronts' additive pool wash spilling onto the strip, with
+        // two awning-hue sign accents — the sheet's waterfront light the 1.45 m
+        // lamps alone could not carry. The kit's own language: steel plinths,
+        // the pool wash and hue materials the ring road already wears. Static
+        // furniture only; the sim never sees it (ambience.js is data, not law).
+        const shopFaceMat = new THREE.MeshBasicMaterial({ color: 0xffd98a })
+        WATERFRONT_LIGHTS.forEach((l) => {
+            const grp = new THREE.Group()
+            const base = parkHeight(l.x, l.z)
+            grp.position.set(l.x, base, l.z)
+            const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.5, 0.3), steelMat)
+            plinth.position.y = 0.25
+            grp.add(plinth)
+            const face = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.2, 0.05), shopFaceMat)
+            face.position.set(0, 0.3, l.dir * 0.17)
+            grp.add(face)
+            if (l.accent >= 0) {
+                const sign = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.24, 0.05), hueMats[l.accent])
+                sign.position.set(0, 0.62, l.dir * 0.1)
+                grp.add(sign)
+            }
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+            g.add(grp)
+            // the pool: flat, additive, spilling onto the strip the fixture
+            // faces — it reads as spill, never as a painted decal, and never
+            // casts (it is light, not furniture)
+            const pool = new THREE.Mesh(poolGeo, poolMat)
+            pool.rotation.x = -Math.PI / 2
+            pool.scale.set(3.2, 2.4, 1)
+            pool.position.set(l.x, base + 0.04, l.z + l.dir * 1.3)
+            g.add(pool)
+        })
+        // #8351 gap 2 — the north wall's base: crates and barrels seated
+        // against the roof butte's crisp south face in the quay block's own
+        // kit language (the same crate wood and barrel hues), and the gap 1
+        // light idiom at the foot — steel plinth, sodium face, additive pool
+        // spilling onto the court apron — so the bare concrete face wears
+        // clutter and light at chase distance like the sheet's waterfront.
+        // Static furniture only; the sim never sees it (ambience.js is data,
+        // not law).
+        const wallCrateMat = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.95 })
+        const wallBarrelHues = [0x7a4a32, 0x3f5a66, 0x6a6a3a].map((h) =>
+            new THREE.MeshStandardMaterial({ color: h, roughness: 0.75 }))
+        WALL_BASE_KIT.forEach((k) => {
+            const grp = new THREE.Group()
+            const base = parkHeight(k.x, k.z)
+            grp.position.set(k.x, base, k.z)
+            if (k.kind === 'light') {
+                const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.5, 0.3), steelMat)
+                plinth.position.y = 0.25
+                const face = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.2, 0.05), shopFaceMat)
+                face.position.set(0, 0.3, k.dir * 0.17)
+                grp.add(plinth, face)
+                if (k.accent >= 0) {
+                    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.24, 0.05), hueMats[k.accent])
+                    sign.position.set(0, 0.62, k.dir * 0.1)
+                    grp.add(sign)
+                }
+                grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+                g.add(grp)
+                // the pool: flat, additive, spilling onto the apron the
+                // fixture faces — light, not furniture, so it never casts
+                const pool = new THREE.Mesh(poolGeo, poolMat)
+                pool.rotation.x = -Math.PI / 2
+                pool.scale.set(3.2, 2.4, 1)
+                pool.position.set(k.x, base + 0.04, k.z + k.dir * 1.3)
+                g.add(pool)
+                return
+            }
+            grp.rotation.y = k.ry
+            grp.scale.setScalar(k.s)
+            if (k.kind === 'crate') {
+                const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), wallCrateMat)
+                c1.position.y = 0.43
+                grp.add(c1)
+                if (k.hue === 0) {
+                    const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), wallCrateMat)
+                    c2.position.set(0.12, 1.15, -0.08)
+                    c2.rotation.y = 0.4
+                    grp.add(c2)
+                }
+            } else {
+                const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.95, 10), wallBarrelHues[k.hue])
+                b.position.y = 0.48
+                const rim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 6, 12), steelMat)
+                rim.position.y = 0.7
+                rim.rotation.x = Math.PI / 2
+                grp.add(b, rim)
+            }
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+            g.add(grp)
         })
     }
     // ── #8476 item 4 — the quarry kit: excavators, trucks, the mast, the
@@ -4250,6 +4976,9 @@ export function buildCity(scene) {
     // sees it (ambience.js is data, not law), and every anchor sits off the
     // ridden ground per the COMMONS_KIT note. Seated through groundHeightAt —
     // the same seam law the mesh rides, so the kit sits ON the commons' lawn.
+    // #8930 — one swap list feeds both parks' kits: the lot's block below
+    // pushes into the same array, and swapParkKit runs after both loops.
+    const parkSwaps = []
     {
         const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6a4a32, roughness: 0.95 })
         const leafMat = new THREE.MeshStandardMaterial({ color: 0x4a7a38, roughness: 0.9 })
@@ -4265,7 +4994,13 @@ export function buildCity(scene) {
             new THREE.MeshStandardMaterial({ color: 0xe8c04a, roughness: 0.9 }),
             new THREE.MeshStandardMaterial({ color: 0xb06ad0, roughness: 0.9 }),
         ]
-        COMMONS_KIT.forEach((c) => {
+        // #9160 — the pit's own scatter idiom at the seam column: the quarry's
+        // tire and rubble hex, the same materials (no new palette law)
+        const tireMat = new THREE.MeshStandardMaterial({ color: 0x2e2a26, roughness: 1 })
+        const rockMat = new THREE.MeshStandardMaterial({ color: 0x9a8a72, roughness: 1 })
+        // #9160 — the line dressing rides the same loop: COMMONS_LINE_KIT's
+        // anchors render through the same kind branches as the park's own kit
+        ;[...COMMONS_KIT, ...COMMONS_LINE_KIT].forEach((c, ci) => {
             const grp = new THREE.Group()
             grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
             grp.rotation.y = c.ry
@@ -4374,12 +5109,37 @@ export function buildCity(scene) {
                 const hitch = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 0.08), woodMat)
                 hitch.position.set(1.4, 0.7, 0)
                 grp.add(bed, w1, w2, w3, w4, hitch)
+            } else if (c.kind === 'tires') {
+                // #9160 — the pit's tire stack at the seam column (the quarry's
+                // own idiom and hex, the scatter the green edge answers with)
+                for (let t = 0; t < c.items.length; t++) {
+                    const it = c.items[t]
+                    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.16, 8, 14), tireMat)
+                    tire.rotation.x = Math.PI / 2
+                    tire.rotation.z = it.r
+                    tire.position.set(it.dx, 0.16 + t * 0.26, it.dz)
+                    grp.add(tire)
+                }
+            } else if (c.kind === 'rubble') {
+                // #9160 — crushed rock at the seam column (the quarry's own
+                // idiom and hex — the pit's rubble pile spilling to the green)
+                for (let r = 0; r < c.items.length; r++) {
+                    const it = c.items[r]
+                    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + Math.abs(it.r % 1) * 0.3, 0), rockMat)
+                    rock.position.set(it.dx, 0.22, it.dz)
+                    rock.rotation.set(it.r, it.r * 0.7, it.r * 1.3)
+                    rock.scale.y = 0.6
+                    grp.add(rock)
+                }
             } else {
                 // hedge: one low green block — the garden's edge
                 const hb = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.8, 0.7), c.hue === 1 ? leafMat2 : mossMat)
                 hb.position.y = 0.4
                 grp.add(hb)
             }
+            // #8930 — the shelf-carried kinds ride the models; the rest
+            // (hedge, stand, cart) keep their code-drawn voices
+            if (PARK_SWAP_KINDS.has(c.kind)) parkSwaps.push({ grp, kind: c.kind, i: ci })
             grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
         })
@@ -4403,43 +5163,83 @@ export function buildCity(scene) {
         const gravelMat2 = new THREE.MeshStandardMaterial({ color: 0x6e6759, roughness: 1 })
         const washMat = new THREE.MeshStandardMaterial({ color: 0x9a927e, roughness: 1 })
         const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd98a })
-        LOT_KIT.forEach((c) => {
+        LOT_KIT.forEach((c, ci) => {
             const grp = new THREE.Group()
             grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
             grp.rotation.y = c.ry
             grp.scale.setScalar(c.s)
             if (c.kind === 'barrier') {
-                // the type-III barricade: two splayed feet, the board across
-                // them, two stripe blocks — the site's own voice
-                const f1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.62, 0.5), ironMat)
-                f1.position.set(-0.72, 0.31, 0)
-                f1.rotation.x = 0.18
-                const f2 = f1.clone(); f2.position.x = 0.72; f2.rotation.x = -0.18
+                // #8955 — the type-III barricade, the site's own voice: two
+                // splayed A-frame feet on ground pads, the board across them
+                // wearing the type-III's own diagonal white stripes (thin
+                // boxes spun 45° in the board plane, deep enough to read on
+                // both faces), and the low kick rail under the board
+                for (const sx of [-0.72, 0.72]) {
+                    for (const sz of [0.16, -0.16]) {
+                        const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.08), ironMat)
+                        post.position.set(sx, 0.34, sz * 0.5)
+                        post.rotation.x = sz > 0 ? 0.3 : -0.3
+                        grp.add(post)
+                    }
+                    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.44), ironMat)
+                    pad.position.set(sx, 0.025, 0)
+                    grp.add(pad)
+                }
                 const board = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.42, 0.07), boardMat)
                 board.position.y = 0.62
-                const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.42, 0.09), stripeMat)
-                s1.position.set(-0.5, 0.62, 0)
-                const s2 = s1.clone(); s2.position.x = 0.5
-                grp.add(f1, f2, board, s1, s2)
+                const rail = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 0.05), boardMat)
+                rail.position.y = 0.2
+                grp.add(board, rail)
+                for (let k = 0; k < 4; k++) {
+                    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 0.09), stripeMat)
+                    stripe.position.set(-0.72 + k * 0.48, 0.62, 0)
+                    stripe.rotation.z = Math.PI / 4
+                    grp.add(stripe)
+                }
             } else if (c.kind === 'lamp') {
-                // the work light: three splayed legs, the hub, the drum head
-                // and its warm bulb — the lot's own hour
+                // #8955 — the tripod work light, the lot's own hour: three
+                // splayed legs on ground feet, the hub, the yoke crossbar, and
+                // the head as its own group — iron drum, off-white reflector
+                // dish, the warm lens behind three cage bars, the carry grip
                 for (let l = 0; l < 3; l++) {
                     const a = (l / 3) * Math.PI * 2
                     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.35, 5), ironMat)
                     leg.position.set(Math.sin(a) * 0.3, 0.62, Math.cos(a) * 0.3)
                     leg.rotation.x = -Math.cos(a) * 0.42
                     leg.rotation.z = Math.sin(a) * 0.42
-                    grp.add(leg)
+                    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.05, 6), ironMat)
+                    foot.position.set(Math.sin(a) * 0.57, 0.025, Math.cos(a) * 0.57)
+                    grp.add(leg, foot)
                 }
                 const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.16, 6), ironMat)
                 hub.position.y = 1.32
+                const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.05, 0.05), ironMat)
+                yoke.position.set(0, 1.44, 0.06)
+                const armL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.05), ironMat)
+                armL.position.set(-0.28, 1.5, 0.06)
+                const armR = armL.clone(); armR.position.x = 0.28
+                grp.add(hub, yoke, armL, armR)
+                const head = new THREE.Group()
+                head.position.set(0, 1.55, 0.06)
+                head.rotation.x = 0.35
                 const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.24, 10), ironMat)
-                drum.rotation.x = Math.PI / 2 + 0.35
-                drum.position.set(0, 1.52, 0.08)
-                const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), bulbMat)
-                bulb.position.set(0, 1.47, 0.2)
-                grp.add(hub, drum, bulb)
+                drum.rotation.x = Math.PI / 2
+                const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.2, 0.08, 10), stripeMat)
+                dish.rotation.x = Math.PI / 2
+                dish.position.z = 0.14
+                const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.02, 10), bulbMat)
+                lens.rotation.x = Math.PI / 2
+                lens.position.z = 0.19
+                head.add(drum, dish, lens)
+                for (let b = -1; b <= 1; b++) {
+                    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.42, 0.025), ironMat)
+                    bar.position.set(b * 0.11, 0, 0.21)
+                    head.add(bar)
+                }
+                const grip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, 0.035), ironMat)
+                grip.position.y = 0.32
+                head.add(grip)
+                grp.add(head)
             } else {
                 // the dump's gravel: a low cone of stone with the hash's
                 // scatter at its foot — the wash pile reads lighter
@@ -4455,9 +5255,276 @@ export function buildCity(scene) {
                     grp.add(stone)
                 })
             }
+            // #8930 — the dump's gravel swaps for the shelf's rocks; the
+            // type-III barricades and tripod work lights were the honest gaps
+            // named in loadParkKit's note — #8955 code-drew them to the bar
+            // (chevron stripes, A-frame feet; tripod feet, yoke, reflector
+            // head); the shelf pull stays a later slice's job, license-checked
+            if (c.kind === 'gravel') parkSwaps.push({ grp, kind: c.kind, i: ci })
             grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
         })
+    }
+    // #8930 — both parks' kits registered; one load, one swap pass
+    swapParkKit(parkSwaps)
+    // ── #8948 — THE STREET WEARS THE LINE: the line-side dressing ────────────
+    // The renderer's own kit language — timber/leaf/stone/iron tones inside
+    // the plaza's concrete family with the verge's green, boxes and cylinders
+    // only, no new machinery and no new palette law. The furniture walk stands
+    // north of the line's last leg (palms, lamps, bins, a planted planter,
+    // the bus stop), the planted verge separates it from the ridden lane, the
+    // stone planters frame the drop-in mouth the line enters by, and a palm +
+    // lamp stand beside the line's west leg. Static furniture only; the sim
+    // never sees it, and every anchor sits off the ridden ground per the
+    // STREETLINE_KIT note (grindcheck's law measures it). Seated through
+    // groundHeightAt — the same seam law the mesh rides, so the dressing sits
+    // ON the plaza's flat. The lamps and bins ride the shelf through the
+    // street's own loader (lamp_post, trash_a/trash_b). The palms, the bus
+    // stop, the planters and the verge are code-drawn to the bar (#8972):
+    // the index walk found no free source that honestly carries them (all
+    // ten KayKit packs enumerated at file level 2026-12-19 — City Builder
+    // Bits carries no palm, no stop, no planter; Furniture Bits carries
+    // cacti, not planters; the ten off-GitHub index sources are human-visible
+    // pulls per docs/MODELS.md), so the #8955 pattern governs: the code-draw
+    // IS the honest path, named in the README's honest gaps, never silent.
+    {
+        const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x8a7050, roughness: 0.95 })
+        const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x4a7a38, roughness: 0.9 })
+        const vergeMat = new THREE.MeshStandardMaterial({ color: 0x55663f, roughness: 1 })
+        const vergeMat2 = new THREE.MeshStandardMaterial({ color: 0x465634, roughness: 1 })
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9a968a, roughness: 0.95 })
+        const ironMat = new THREE.MeshStandardMaterial({ color: 0x4a4a48, roughness: 0.7, metalness: 0.4 })
+        const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe9b0 })
+        const bloomMats = [
+            new THREE.MeshStandardMaterial({ color: 0xd05a6a, roughness: 0.9 }),
+            new THREE.MeshStandardMaterial({ color: 0xe8c04a, roughness: 0.9 }),
+            new THREE.MeshStandardMaterial({ color: 0xb06ad0, roughness: 0.9 }),
+        ]
+        // #8972 — one earth tone for the planted insets (soil in the trough,
+        // the verge's shadow line): inside the concrete family, not a new law
+        const soilMat = new THREE.MeshStandardMaterial({ color: 0x3a322a, roughness: 1 })
+        const streetLineSwaps = []
+        // #9042 — the band the lane faces rides the same draw: one walk over
+        // the two kits, one material set, one swap list
+        const STREETLINE_DRESS = [...STREETLINE_KIT, ...PLAZA_BAND_KIT]
+        STREETLINE_DRESS.forEach((c, ci) => {
+            const grp = new THREE.Group()
+            grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
+            grp.rotation.y = c.ry
+            grp.scale.setScalar(c.s)
+            if (c.kind === 'palm') {
+                // #8972 — the sheet's palm, drawn to the bar: a trunk that
+                // leans and tapers ring by ring, a crown shaft, and a crown
+                // of seven fronds that arc up then droop — each frond a
+                // flattened tapered spike in two pitches with a roll of its
+                // own — plus two coconuts under the crown. The kit's boxes,
+                // cylinders and cones, no new machinery.
+                const lean = 0.16
+                let ty = 0
+                let tx = 0
+                const segH = [1.7, 1.5, 1.3]
+                const segR = [0.24, 0.2, 0.16]
+                for (let s = 0; s < 3; s++) {
+                    const seg = new THREE.Mesh(new THREE.CylinderGeometry(segR[s] * 0.82, segR[s], segH[s], 6), palmTrunkMat)
+                    tx += Math.sin(lean) * segH[s] * (s + 1) * 0.3
+                    seg.position.set(tx, ty + segH[s] / 2, 0)
+                    seg.rotation.z = -lean * (s + 1) * 0.45
+                    grp.add(seg)
+                    ty += segH[s]
+                }
+                const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.4, 6), palmTrunkMat)
+                shaft.position.set(tx + 0.06, ty + 0.18, 0)
+                shaft.rotation.z = -lean * 1.5
+                grp.add(shaft)
+                const crownY = ty + 0.36
+                const crownX = tx + 0.12
+                for (let f = 0; f < 7; f++) {
+                    const hub = new THREE.Group()
+                    hub.position.set(crownX, crownY, 0)
+                    hub.rotation.y = (f / 7) * Math.PI * 2 + 0.2
+                    const tilt = new THREE.Group()
+                    tilt.rotation.x = 0.5 + (f % 3) * 0.09
+                    tilt.rotation.z = ((f % 3) - 1) * 0.07
+                    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.15, 1.15, 4), palmLeafMat)
+                    inner.scale.z = 0.3
+                    inner.position.y = 0.55
+                    tilt.add(inner)
+                    const tip = new THREE.Group()
+                    tip.position.y = 1.05
+                    tip.rotation.x = 1.35
+                    const outer = new THREE.Mesh(new THREE.ConeGeometry(0.12, 1.25, 4), palmLeafMat)
+                    outer.scale.z = 0.26
+                    outer.position.y = 0.58
+                    tip.add(outer)
+                    tilt.add(tip)
+                    hub.add(tilt)
+                    grp.add(hub)
+                }
+                for (let k = 0; k < 2; k++) {
+                    const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.11, 5), palmTrunkMat)
+                    nut.position.set(crownX + (k ? 0.1 : -0.08), crownY - 0.12, k ? -0.07 : 0.08)
+                    nut.rotation.x = 1.2
+                    grp.add(nut)
+                }
+            } else if (c.kind === 'lamp') {
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 3.2, 6), ironMat)
+                post.position.y = 1.6
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.34), bulbMat)
+                head.position.y = 3.3
+                grp.add(post, head)
+            } else if (c.kind === 'bin') {
+                const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.85, 10), ironMat)
+                b.position.y = 0.43
+                const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 10), ironMat)
+                lid.position.y = 0.88
+                grp.add(b, lid)
+            } else if (c.kind === 'planter') {
+                // #8972 — the sheet's planted planter, drawn to the bar: a
+                // stone trough with its rim course wider than the body, a
+                // soil inset, and three blooms that grow — a stem, a leaf
+                // blade at each base, and a bloom pair in the kit's tones.
+                const trough = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 0.75), stoneMat)
+                trough.position.y = 0.25
+                const rim = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.09, 0.87), stoneMat)
+                rim.position.y = 0.545
+                const soil = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.06, 0.61), soilMat)
+                soil.position.y = 0.57
+                grp.add(trough, rim, soil)
+                for (let j = 0; j < 3; j++) {
+                    const bx = -0.45 + j * 0.45
+                    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.34, 5), palmLeafMat)
+                    stem.position.set(bx, 0.75, 0)
+                    stem.rotation.z = (j - 1) * 0.12
+                    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.07), palmLeafMat)
+                    leaf.position.set(bx + 0.08, 0.63, 0.05)
+                    leaf.rotation.z = 0.5
+                    const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), bloomMats[(ci + j) % 3])
+                    b1.position.set(bx + (j - 1) * 0.05, 0.95, 0)
+                    const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), bloomMats[(ci + j + 1) % 3])
+                    b2.position.set(bx + 0.09, 0.87, 0.06)
+                    grp.add(stem, leaf, b1, b2)
+                }
+            } else if (c.kind === 'stop') {
+                // #8972 — the sheet's bus stop, drawn to the bar: posts on
+                // ground pads, a roof with its fascia edge, a full back panel
+                // wearing an ad inset, a timber bench inside, and the route
+                // board on its own post with a map panel — open to the lane
+                // side (+z), as before.
+                const padGeo = new THREE.BoxGeometry(0.2, 0.05, 0.2)
+                const postGeo = new THREE.BoxGeometry(0.08, 1, 0.08)
+                for (const [px, pz] of [[-1.15, -0.45], [1.15, -0.45], [-1.15, 0.45], [1.15, 0.45]]) {
+                    const pad = new THREE.Mesh(padGeo, stoneMat)
+                    pad.position.set(px, 0.025, pz)
+                    const post = new THREE.Mesh(postGeo, ironMat)
+                    post.scale.y = 2.34
+                    post.position.set(px, 1.17, pz)
+                    grp.add(pad, post)
+                }
+                const roof = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.08, 1.35), ironMat)
+                roof.position.y = 2.38
+                const fascia = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.2, 0.05), ironMat)
+                fascia.position.set(0, 2.26, 0.65)
+                const back = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.5, 0.05), ironMat)
+                back.position.set(0, 1.3, -0.5)
+                const ad = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.03), bulbMat)
+                ad.position.set(0, 1.35, -0.46)
+                grp.add(roof, fascia, back, ad)
+                const seat = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.06, 0.4), palmTrunkMat)
+                seat.position.set(0, 0.52, -0.22)
+                const slat = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.3, 0.05), palmTrunkMat)
+                slat.position.set(0, 0.85, -0.42)
+                grp.add(seat, slat)
+                for (const lx of [-0.8, 0.8]) {
+                    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.5, 0.36), ironMat)
+                    leg.position.set(lx, 0.26, -0.22)
+                    grp.add(leg)
+                }
+                const bp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.7, 0.06), ironMat)
+                bp.position.set(1.55, 0.85, 0.35)
+                const board = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.66, 0.05), ironMat)
+                board.position.set(1.55, 1.78, 0.35)
+                const map = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.02), bulbMat)
+                map.position.set(1.55, 1.78, 0.39)
+                const strip = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.09, 0.03), bloomMats[1])
+                strip.position.set(1.55, 2.06, 0.37)
+                grp.add(bp, board, map, strip)
+            } else if (c.kind === 'bench') {
+                // #9042 — the band's bench: seat slab on two iron legs with a
+                // back slat course, open side to the lane it dresses (the kit's
+                // ry turns it); the code draw is the fallback — the shelf's
+                // bench_city rides the swap when the loader answers.
+                const seat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.07, 0.45), palmTrunkMat)
+                seat.position.y = 0.46
+                const back = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.28, 0.06), palmTrunkMat)
+                back.position.set(0, 0.78, -0.2)
+                grp.add(seat, back)
+                for (const lx of [-0.72, 0.72]) {
+                    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.46, 0.4), ironMat)
+                    leg.position.set(lx, 0.23, 0)
+                    grp.add(leg)
+                }
+            } else if (c.kind === 'bollard') {
+                // #9042 — the bollard line: a short iron post under a cast cap.
+                // The code draw is the only honest source — the street shelf
+                // carries no bollard (named in the kit's note, never silent).
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.75, 8), ironMat)
+                post.position.y = 0.375
+                const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), ironMat)
+                cap.position.y = 0.78
+                grp.add(post, cap)
+            } else if (c.kind === 'sign') {
+                // #9042 — the band's sign: a post on a ground pad with a panel
+                // and a face strip; the code draw is the fallback — the shelf's
+                // signpost rides the swap when the loader answers.
+                const pad = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.3), stoneMat)
+                pad.position.y = 0.03
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.9, 0.08), ironMat)
+                post.position.y = 0.95
+                const panel = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.06), ironMat)
+                panel.position.set(0, 1.95, 0)
+                const face = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.42, 0.03), bulbMat)
+                face.position.set(0, 1.95, 0.045)
+                grp.add(pad, post, panel, face)
+            } else {
+                // #8972 — the verge: ground language (#8840), drawn with the
+                // curb, never replacing it. The 19.6 m moss strip stays; it
+                // gains a curb-side edging course on the lane side, a soil
+                // shadow line under the walk side, the two darker hash
+                // patches, and nine deterministic grass tufts along its
+                // length — a planted verge, not a surface pour.
+                const strip = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.12, 1.1), vergeMat)
+                strip.position.y = 0.06
+                grp.add(strip)
+                const edging = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.13, 0.12), stoneMat)
+                edging.position.set(0, 0.065, 0.52)
+                const shadow = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.05, 0.16), soilMat)
+                shadow.position.set(0, 0.125, -0.44)
+                grp.add(edging, shadow)
+                const spin = (((ci + 1) * 2654435761) >>> 0) % 100
+                for (let j = 0; j < 2; j++) {
+                    const patch = new THREE.Mesh(new THREE.BoxGeometry(2.4 + j, 0.13, 0.8), vergeMat2)
+                    patch.position.set(-6 + j * 9 + (spin % 3) * 0.4, 0.065, j ? 0.12 : -0.12)
+                    grp.add(patch)
+                }
+                for (let t = 0; t < 9; t++) {
+                    const hx = (((ci + 3 + t * 7) * 2654435761) >>> 0) % 100
+                    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.055 + (hx % 4) * 0.012, 0.2 + (hx % 5) * 0.03, 5), vergeMat2)
+                    tuft.position.set(-8.8 + t * 2.2 + (hx % 7) * 0.12, 0.22, ((hx % 3) - 1) * 0.28)
+                    tuft.rotation.z = ((hx % 5) - 2) * 0.06
+                    tuft.rotation.x = ((hx % 3) - 1) * 0.08
+                    grp.add(tuft)
+                }
+            }
+            // #8948 — the lamps and bins ride the shelf; #8972 — the palms,
+            // the stop, the planters and the verge are code-drawn to the bar
+            // (the index carries none of them honestly; the README names it).
+            // #9042 — the band's benches, signs and lamp ride the shelf too;
+            // its bollards stay code-drawn (the street shelf carries none)
+            if (c.kind === 'lamp' || c.kind === 'bin' || c.kind === 'bench' || c.kind === 'sign') streetLineSwaps.push({ grp, kind: c.kind, i: ci })
+            grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+            g.add(grp)
+        })
+        swapStreetProps(streetLineSwaps)
     }
     // ── #8820 — THE TERMINAL: the first park with a roof ─────────────────────
     // The shed's own architecture, drawn once and static: the roof slab on its
@@ -4487,6 +5554,10 @@ export function buildCity(scene) {
             new THREE.MeshStandardMaterial({ color: 0x7a6248, roughness: 0.9 }),
             new THREE.MeshStandardMaterial({ color: 0x6a6e74, roughness: 0.65, metalness: 0.35 }),
         ]
+        // #9140 — the fit-out's own materials: the house's tree hues for the
+        // planters' green and the signs' dark board
+        const leafMats6 = TREE_HUES.map((h) => new THREE.MeshStandardMaterial({ color: h, roughness: 0.9 }))
+        const signMat6 = new THREE.MeshStandardMaterial({ color: 0x2e343c, roughness: 0.6, metalness: 0.4 })
         // the roof slab — the whole park under one lid, x 239.5..288.5
         const slab = new THREE.Mesh(new THREE.BoxGeometry(49, 0.28, 97), roofMat)
         slab.position.set(264, 7.55, 0)
@@ -4528,8 +5599,90 @@ export function buildCity(scene) {
             pool.position.set(sx, groundHeightAt(sx, sz) + 0.06, sz)
             g.add(pool)
         }
-        // the kit — the station furniture, one group per anchor
-        TERMINAL_KIT.forEach((c) => {
+        // #9140 — THE CANOPY LAW: the underside wears structure, not a dead
+        // slab. The scout's frame showed the top third of the view as flat
+        // dark underside — the trusses run WITH the view and read as slats at
+        // the roof's own edge only. Three moves in the same material language:
+        // a luminaire row hung under each purlin line (the x 252 row passes
+        // over the played lane) with hanger rods, a bottom flange under every
+        // truss so the beams read as steel from below, and two hung departure
+        // boards over the line facing the rider's travel.
+        for (const px of [252, 276]) {
+            const housing = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 76), trussMat)
+            housing.position.set(px, 6.98, 0)
+            const tube = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 75), bulbMat)
+            tube.position.set(px, 6.9, 0)
+            g.add(housing, tube)
+            for (let tz = -42; tz <= 42; tz += 12) {
+                const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.45, 6), poleMat)
+                rod.position.set(px, 7.2, tz)
+                g.add(rod)
+            }
+        }
+        // the trusses' bottom flanges — the I-beam read from below
+        for (let tz = -42; tz <= 42; tz += 12) {
+            const flange = new THREE.Mesh(new THREE.BoxGeometry(48, 0.16, 0.55), trussMat)
+            flange.position.set(264, 6.66, tz)
+            g.add(flange)
+        }
+        // the hung departure boards — over the played lane, their -z face the
+        // one the rider's southbound travel reads
+        for (const bz of [6, -6]) {
+            const frame6 = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.1, 0.16), trussMat)
+            frame6.position.set(250, 5.3, bz)
+            g.add(frame6)
+            for (let bi = 0; bi < 4; bi++) {
+                const bslat = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.12, 0.03), bulbMat)
+                bslat.position.set(250, 5.66 - bi * 0.22, bz - 0.1)
+                g.add(bslat)
+            }
+            for (const rx of [248.4, 251.6]) {
+                const brod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 6), poleMat)
+                brod.position.set(rx, 6.45, bz)
+                g.add(brod)
+            }
+        }
+        // faces with detail, every height: the mezzanine's crisp south edge
+        // wears its fascia and sign slats, the bearing wall's hall face wears
+        // panel seams and a board strip, the columns wear bases, capitals and
+        // a lightbox panel — the reference's own law (structure at every
+        // height), in the shed's own steel
+        const fascia6 = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.42, 0.14), colMat)
+        fascia6.position.set(258, 1.99, -13.93)
+        g.add(fascia6)
+        for (let fi = 0; fi < 4; fi++) {
+            const fslat = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.22, 0.03), bulbMat)
+            fslat.position.set(252 + fi * 3, 1.99, -13.85)
+            g.add(fslat)
+        }
+        for (let wz = -20; wz <= 20; wz += 8) {
+            const seam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.6, 0.12), poleMat)
+            seam.position.set(265.92, 1.5, wz)
+            g.add(seam)
+        }
+        const wallBoard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.6, 20), signMat6)
+        wallBoard.position.set(265.9, 2.3, 0)
+        g.add(wallBoard)
+        for (let wi = 0; wi < 4; wi++) {
+            const wslat = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 3.2), bulbMat)
+            wslat.position.set(265.8, 2.3, -9 + wi * 6)
+            g.add(wslat)
+        }
+        for (const cx of [241.5, 252, 264, 276, 287.5]) {
+            for (const cz of [-46.5, 46.5]) {
+                const base6 = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.45, 8), colMat)
+                base6.position.set(cx, 0.22, cz)
+                const cap6 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.3, 8), colMat)
+                cap6.position.set(cx, 6.9, cz)
+                const lbox = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.3, 0.05), panelMat)
+                lbox.position.set(cx, 2.3, cz + (cz < 0 ? 0.21 : -0.21))
+                g.add(base6, cap6, lbox)
+            }
+        }
+        // the kit — the station furniture, one group per anchor; #9140's
+        // fit-out law rides the same renderer: the line dressing (planters,
+        // benches, post signs, waiting figures) is kit of this district
+        for (const c of [...TERMINAL_KIT, ...TERMINAL_LINE_KIT]) {
             const grp = new THREE.Group()
             grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
             grp.rotation.y = c.ry
@@ -4554,6 +5707,44 @@ export function buildCity(scene) {
                 f1.position.set(-0.7, 0.22, 0)
                 const f2 = f1.clone(); f2.position.x = 0.7
                 grp.add(seat, f1, f2)
+            } else if (c.kind === 'planter') {
+                // #9140 — the planter: the hall's green at eye level, a
+                // concrete trough with the house's tree hues in it
+                const trough = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 1.1), colMat)
+                trough.position.y = 0.25
+                grp.add(trough)
+                for (let li = 0; li < 3; li++) {
+                    const blob = new THREE.Mesh(new THREE.SphereGeometry(0.34 + c.items[li].r * 0.06, 8, 6), leafMats6[(c.hue + li) % leafMats6.length])
+                    blob.position.set(c.items[li].dx * 0.3, 0.62 + li * 0.07, c.items[li].dz * 0.3)
+                    blob.scale.y = 0.75
+                    grp.add(blob)
+                }
+            } else if (c.kind === 'sign') {
+                // #9140 — the post sign: the wayfinding the mouth reads, a
+                // dark board on a pole with the hall's warm slats on its face
+                const post6 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.3, 6), poleMat)
+                post6.position.y = 1.15
+                const board6 = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 0.09), signMat6)
+                board6.position.y = 2.42
+                grp.add(post6, board6)
+                for (let si = 0; si < 3; si++) {
+                    // slats on BOTH faces — the board reads from either side of
+                    // the lane, never as a black slab
+                    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.15), bulbMat)
+                    slat.position.set(0, 2.62 - si * 0.2, 0)
+                    grp.add(slat)
+                }
+            } else if (c.kind === 'stand') {
+                // #9140 — the waiting figure: the house's jointed rig (#7800),
+                // baked into a waiting stance — weight on one leg, head turned
+                // down the lane — so the hall wears people, not nobody's statues
+                const fig = buildFigure(c.look)
+                fig.thighL.rotation.x = -0.1
+                fig.kneeL.rotation.x = 0.18
+                fig.torso.rotation.z = 0.045
+                fig.head.rotation.y = 0.35
+                fig.shR.rotation.x = 0.12
+                grp.add(fig.g)
             } else {
                 // the sorting crate: the staged freight, a smaller box riding
                 // the hash's scatter on top
@@ -4568,7 +5759,7 @@ export function buildCity(scene) {
             }
             grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
             g.add(grp)
-        })
+        }
     }
     // ── #8858 — THE YARDS: the freight side's own furniture ──────────────────
     // The yard's kit — sodium lamp standards striking first through the shift
@@ -4674,6 +5865,40 @@ export function buildCity(scene) {
         m.rotation.y = -b.a
         g.add(m)
     })
+    // ── #8729 — the far mass + the horizon glow: the city keeps going ───────
+    // Low boxes past the far ring (on the extended floor) and a warm band at
+    // the dome's horizon line: behind the grind the sightline ends in city
+    // light, not in a cut edge. Unlit and fogged like the far ring; the glow
+    // is light, so it takes no fog of its own.
+    const hazeFar = new THREE.Color(0xb6c0c8)
+    FAR_MASS.forEach((b) => {
+        const d = (b.r - 178) / 73
+        const col = new THREE.Color(0x93a0ab).lerp(hazeFar, Math.min(0.92, 0.45 + d * 0.5 + b.tone * 0.08))
+        const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.dp),
+            new THREE.MeshBasicMaterial({ color: col }))
+        m.position.set(Math.cos(b.a) * b.r, b.h / 2, Math.sin(b.a) * b.r)
+        m.rotation.y = -b.a
+        g.add(m)
+    })
+    {
+        const cv = document.createElement('canvas')
+        cv.width = 8; cv.height = 64
+        const cg = cv.getContext('2d')
+        const gr = cg.createLinearGradient(0, 64, 0, 0)
+        gr.addColorStop(0, 'rgba(232,168,96,0.50)')
+        gr.addColorStop(0.35, 'rgba(226,178,120,0.26)')
+        gr.addColorStop(1, 'rgba(226,178,120,0)')
+        cg.fillStyle = gr
+        cg.fillRect(0, 0, 8, 64)
+        const gtex = new THREE.CanvasTexture(cv)
+        gtex.colorSpace = THREE.SRGBColorSpace
+        const band = new THREE.Mesh(
+            new THREE.CylinderGeometry(256, 256, 26, 64, 1, true),
+            new THREE.MeshBasicMaterial({ map: gtex, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false }))
+        band.position.y = 9
+        band.renderOrder = 2
+        g.add(band)
+    }
     // lamp posts — pole, arm, warm bulb (static; the plaza keeps its own light rig)
     LAMPS.forEach((l) => {
         const base = parkHeight(l.x, l.z)
@@ -4775,120 +6000,128 @@ export function buildEdge(scene) {
 // WALKER_LOOKS — deterministic wardrobes, one per circuit. Geometry is built
 // per walker from shared dimensions; the walk cycle (stepLife) swings the
 // joints off the gait phase ambience.js owns.
+// #8320 — one figure builder for walkers and standers: same proportions,
+// same wardrobe law, same joints; only the poses differ (stepLife).
+// #9140 — exported: THE TERMINAL's waiting figures (TERMINAL_LINE_KIT's
+// 'stand' anchors) ride the same rig, so the hall's people are the plaza's
+// people — not a lower grade of character (#7800 item 2).
+export function buildFigure(look) {
+    const mat = (color, rough = 0.88) => new THREE.MeshStandardMaterial({ color, roughness: rough })
+    const grp = new THREE.Group()
+    grp.scale.set(look.build, look.height, look.build)
+    const skin = mat(look.skin, 0.72)
+    const shirt = mat(look.shirt)
+    const sleeve = look.jacket ? mat(look.jacket) : shirt
+    const pant = mat(look.pants)
+    const shoeM = mat(look.shoe, 0.7)
+    const hairM = mat(look.hair, 0.95)
+    const hatM = mat(look.hatHue, 0.9)
+    const eyeM = mat(0x241a12, 0.6)
+    const HIP = 0.88
+
+    const leg = (side) => {
+        const hipG = new THREE.Group()
+        hipG.position.set(side * 0.095, HIP, 0)
+        const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.42, 0.14), pant)
+        thigh.position.y = -0.21
+        const kneeG = new THREE.Group()
+        kneeG.position.y = -0.42
+        const shin = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.40, 0.12), pant)
+        shin.position.y = -0.20
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.26), shoeM)
+        foot.position.set(0, -0.425, 0.05)
+        kneeG.add(shin, foot)
+        hipG.add(thigh, kneeG)
+        grp.add(hipG)
+        return { hipG, kneeG }
+    }
+    const legL = leg(-1), legR = leg(1)
+
+    const torso = new THREE.Group()
+    torso.position.y = HIP
+    const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.18, 0.20), pant)
+    pelvis.position.y = 0.03
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.22), shirt)
+    chest.position.y = 0.30
+    torso.add(pelvis, chest)
+    if (look.jacket) {
+        // an open jacket: back panel + two front panels, the shirt stripe
+        // between them still reads from every angle the plaza shows
+        const jm = mat(look.jacket)
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.36, 0.035), jm)
+        back.position.set(0, 0.30, -0.125)
+        const fl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, 0.035), jm)
+        fl.position.set(-0.14, 0.30, 0.125)
+        const fr = fl.clone()
+        fr.position.x = 0.14
+        torso.add(back, fl, fr)
+    }
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.09, 8), skin)
+    neck.position.y = 0.52
+    const headG = new THREE.Group()
+    headG.position.y = 0.58
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), skin)
+    head.scale.set(0.92, 1.12, 0.98)
+    head.position.y = 0.10
+    headG.add(head)
+    if (look.hat === 'none') {
+        const hair = new THREE.Mesh(
+            new THREE.SphereGeometry(0.112, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hairM)
+        hair.position.set(0, 0.115, -0.02)
+        headG.add(hair)
+    } else if (look.hat === 'beanie') {
+        const beanie = new THREE.Mesh(
+            new THREE.SphereGeometry(0.118, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hatM)
+        beanie.position.y = 0.12
+        headG.add(beanie)
+    } else {
+        const cap = new THREE.Mesh(
+            new THREE.SphereGeometry(0.115, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hatM)
+        cap.position.y = 0.125
+        const brim = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.018, 0.13), hatM)
+        brim.position.set(0, 0.118, 0.115)
+        headG.add(cap, brim)
+    }
+    for (const sx of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.032, 0.012), eyeM)
+        eye.position.set(sx * 0.042, 0.105, 0.096)
+        headG.add(eye)
+    }
+    torso.add(neck, headG)
+
+    const arm = (side) => {
+        const shG = new THREE.Group()
+        shG.position.set(side * 0.225, 0.44, 0)
+        const upper = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.28, 0.11), sleeve)
+        upper.position.y = -0.14
+        const elG = new THREE.Group()
+        elG.position.y = -0.28
+        const fore = new THREE.Mesh(
+            new THREE.BoxGeometry(0.085, 0.26, 0.095), look.longSleeve ? sleeve : skin)
+        fore.position.y = -0.13
+        const hand = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.07), skin)
+        hand.position.y = -0.29
+        elG.add(fore, hand)
+        shG.add(upper, elG)
+        torso.add(shG)
+        return { shG, elG }
+    }
+    const armL = arm(-1), armR = arm(1)
+    grp.add(torso)
+    grp.traverse(o => { if (o.isMesh) o.castShadow = true })
+    return {
+        g: grp, torso, head: headG,
+        thighL: legL.hipG, thighR: legR.hipG, kneeL: legL.kneeG, kneeR: legR.kneeG,
+        shL: armL.shG, shR: armR.shG, elL: armL.elG, elR: armR.elG,
+    }
+}
 export function buildLife(scene) {
-    const life = { walkers: [], commonsWalkers: [], cars: [], standers: [], trams: [] }
+    const life = { walkers: [], commonsWalkers: [], cars: [], standers: [], trams: [], outCars: [], lotCrowd: [] }
     // #8320 — one figure builder for walkers and standers: same proportions,
     // same wardrobe law, same joints; only the poses differ (stepLife).
-    const makeFigure = (look) => {
-        const mat = (color, rough = 0.88) => new THREE.MeshStandardMaterial({ color, roughness: rough })
-        const grp = new THREE.Group()
-        grp.scale.set(look.build, look.height, look.build)
-        const skin = mat(look.skin, 0.72)
-        const shirt = mat(look.shirt)
-        const sleeve = look.jacket ? mat(look.jacket) : shirt
-        const pant = mat(look.pants)
-        const shoeM = mat(look.shoe, 0.7)
-        const hairM = mat(look.hair, 0.95)
-        const hatM = mat(look.hatHue, 0.9)
-        const eyeM = mat(0x241a12, 0.6)
-        const HIP = 0.88
-
-        const leg = (side) => {
-            const hipG = new THREE.Group()
-            hipG.position.set(side * 0.095, HIP, 0)
-            const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.42, 0.14), pant)
-            thigh.position.y = -0.21
-            const kneeG = new THREE.Group()
-            kneeG.position.y = -0.42
-            const shin = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.40, 0.12), pant)
-            shin.position.y = -0.20
-            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.26), shoeM)
-            foot.position.set(0, -0.425, 0.05)
-            kneeG.add(shin, foot)
-            hipG.add(thigh, kneeG)
-            grp.add(hipG)
-            return { hipG, kneeG }
-        }
-        const legL = leg(-1), legR = leg(1)
-
-        const torso = new THREE.Group()
-        torso.position.y = HIP
-        const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.18, 0.20), pant)
-        pelvis.position.y = 0.03
-        const chest = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.22), shirt)
-        chest.position.y = 0.30
-        torso.add(pelvis, chest)
-        if (look.jacket) {
-            // an open jacket: back panel + two front panels, the shirt stripe
-            // between them still reads from every angle the plaza shows
-            const jm = mat(look.jacket)
-            const back = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.36, 0.035), jm)
-            back.position.set(0, 0.30, -0.125)
-            const fl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, 0.035), jm)
-            fl.position.set(-0.14, 0.30, 0.125)
-            const fr = fl.clone()
-            fr.position.x = 0.14
-            torso.add(back, fl, fr)
-        }
-        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.09, 8), skin)
-        neck.position.y = 0.52
-        const headG = new THREE.Group()
-        headG.position.y = 0.58
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), skin)
-        head.scale.set(0.92, 1.12, 0.98)
-        head.position.y = 0.10
-        headG.add(head)
-        if (look.hat === 'none') {
-            const hair = new THREE.Mesh(
-                new THREE.SphereGeometry(0.112, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hairM)
-            hair.position.set(0, 0.115, -0.02)
-            headG.add(hair)
-        } else if (look.hat === 'beanie') {
-            const beanie = new THREE.Mesh(
-                new THREE.SphereGeometry(0.118, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hatM)
-            beanie.position.y = 0.12
-            headG.add(beanie)
-        } else {
-            const cap = new THREE.Mesh(
-                new THREE.SphereGeometry(0.115, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hatM)
-            cap.position.y = 0.125
-            const brim = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.018, 0.13), hatM)
-            brim.position.set(0, 0.118, 0.115)
-            headG.add(cap, brim)
-        }
-        for (const sx of [-1, 1]) {
-            const eye = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.032, 0.012), eyeM)
-            eye.position.set(sx * 0.042, 0.105, 0.096)
-            headG.add(eye)
-        }
-        torso.add(neck, headG)
-
-        const arm = (side) => {
-            const shG = new THREE.Group()
-            shG.position.set(side * 0.225, 0.44, 0)
-            const upper = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.28, 0.11), sleeve)
-            upper.position.y = -0.14
-            const elG = new THREE.Group()
-            elG.position.y = -0.28
-            const fore = new THREE.Mesh(
-                new THREE.BoxGeometry(0.085, 0.26, 0.095), look.longSleeve ? sleeve : skin)
-            fore.position.y = -0.13
-            const hand = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.07), skin)
-            hand.position.y = -0.29
-            elG.add(fore, hand)
-            shG.add(upper, elG)
-            torso.add(shG)
-            return { shG, elG }
-        }
-        const armL = arm(-1), armR = arm(1)
-        grp.add(torso)
-        grp.traverse(o => { if (o.isMesh) o.castShadow = true })
-        return {
-            g: grp, torso, head: headG,
-            thighL: legL.hipG, thighR: legR.hipG, kneeL: legL.kneeG, kneeR: legR.kneeG,
-            shL: armL.shG, shR: armR.shG, elL: armL.elG, elR: armR.elG,
-        }
-    }
+    // #9140 — the builder lives at module scope (exported buildFigure); the
+    // walkers and standers ride it here, posed every frame by stepLife.
+    const makeFigure = buildFigure
     const pedSwaps = []
     const standerSwaps = []
     WALKERS.forEach((w, wi) => {
@@ -4901,9 +6134,15 @@ export function buildLife(scene) {
     // #8727 — the commons' own people on their own rounds: the same figures,
     // the same wardrobe law, the green's crowd on the green's circuits.
     COMMONS_WALKERS.forEach((w, wi) => {
-        const fig = makeFigure(COMMONS_WALKER_LOOKS[wi % COMMONS_WALKER_LOOKS.length])
+        const look = COMMONS_WALKER_LOOKS[wi % COMMONS_WALKER_LOOKS.length]
+        const fig = makeFigure(look)
         scene.add(fig.g)
         life.commonsWalkers.push(fig)
+        // #8891 — the green's crowd joins the library pass: the same rig, the
+        // same gait law, their own circuits. Before this the commons were the
+        // city's last code-figure crowd — the environment-and-people sheet
+        // read one district back at chase distance.
+        pedSwaps.push({ fig, i: wi, look })
     })
     // #8320 — standers at the line: the same people, standing
     STANDERS.forEach((s, si) => {
@@ -4913,14 +6152,35 @@ export function buildLife(scene) {
         life.standers.push(fig)
         standerSwaps.push({ fig, i: si, look })
     })
+    // #9061 — the lot's own people on the lot's own site: the work yard's
+    // crowd — spectators at the seam line's fence, workers by the staged
+    // kit, kids on the court's flat. The same figure builder and the same
+    // wardrobe law as every district's crowd; the yard's own idle law lives
+    // in stepLife (lotCrowdPose), and the rig pass below puts them on the
+    // library bodies like every other district (#8891's law).
+    const lotCrowdSwaps = []
+    LOT_CROWD.forEach((c, ci) => {
+        const look = LOT_CROWD_LOOKS[ci % LOT_CROWD_LOOKS.length]
+        const fig = makeFigure(look)
+        scene.add(fig.g)
+        life.lotCrowd.push(fig)
+        lotCrowdSwaps.push({ fig, i: ci, look })
+    })
     // #8351 — the library pedestrian pass: the walkers AND the standers ride
     // the shelf's Kenney rig once the GLB lands; the code wardrobes above are
     // the fallback until — or if — it does.
     swapWalkers(pedSwaps)
     swapStanders(standerSwaps)
-    CARS.forEach((c) => {
+    // #9061 — the yard's crowd joins the same pass: idle figures ride the
+    // idle clip on the library bodies (userData.rig = 'pedestrian', #8891's
+    // law), the kid/adult height law measured off the code figure itself;
+    // a failed fetch keeps the code wardrobe, so the yard never pops empty.
+    swapStanders(lotCrowdSwaps)
+    // One car, two boxes: body + cab, sun-faded hue. #8519 — traffic sits on
+    // ground that receives, so the cars throw their shadows with it. The ring
+    // road's six and #8729 inc 3's outer shuttles ride the same mesh.
+    const makeCarMesh = (hue) => {
         const grp = new THREE.Group()
-        const hue = CAR_HUES[c.hue % CAR_HUES.length]
         const body = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 3.6),
             new THREE.MeshStandardMaterial({ color: hue, roughness: 0.45, metalness: 0.35 }))
         body.position.y = 0.42
@@ -4928,11 +6188,21 @@ export function buildLife(scene) {
             new THREE.MeshStandardMaterial({ color: 0x2b3140, roughness: 0.3, metalness: 0.2 }))
         cab.position.set(0, 0.92, -0.2)
         grp.add(body, cab)
-        // #8519 — traffic sits on the road band, which now receives: let the
-        // cars throw their shadows with it.
         grp.traverse((o) => { if (o.isMesh) o.castShadow = true })
+        return grp
+    }
+    CARS.forEach((c) => {
+        const grp = makeCarMesh(CAR_HUES[c.hue % CAR_HUES.length])
         scene.add(grp)
         life.cars.push({ g: grp })
+    })
+    // #8729 inc 3 — traffic beyond the ring road: the outer shuttles on the
+    // grid's own avenues (ambience.js computed the clean spans; the poses are
+    // the tram's law — run it, flip, run it back).
+    OUT_LANES.forEach((c) => {
+        const grp = makeCarMesh(CAR_HUES[c.hue % CAR_HUES.length])
+        scene.add(grp)
+        life.outCars.push({ g: grp })
     })
     // #8320 slice 2 — the tram cars: boxy bodies on the east corridor, window
     // band, skirt, roof, a pantograph Z reaching the trolley wire, dark
@@ -5058,18 +6328,29 @@ export function stepLife(life, t, react) {
         const p = commonsWalkerPose(i, t)
         w.g.position.set(p.x, p.y + p.bob, p.z)
         w.g.rotation.y = p.heading
-        const s = Math.sin(p.phase)
-        w.thighL.rotation.x = -s * 0.55
-        w.thighR.rotation.x = s * 0.55
-        w.kneeL.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9)) * 0.8
-        w.kneeR.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9 + Math.PI)) * 0.8
-        w.shL.rotation.x = s * 0.42
-        w.shR.rotation.x = -s * 0.42
-        w.elL.rotation.x = -0.3 - Math.max(0, s) * 0.2
-        w.elR.rotation.x = -0.3 - Math.max(0, -s) * 0.2
-        w.torso.rotation.y = s * 0.09
-        w.torso.rotation.x = -0.05
-        w.head.rotation.x = 0.05
+        // #8891 — the library body's gait, the plaza's own law: the clip plays
+        // from world time (pause freezes it, like the pose law), each walker
+        // phase-offset so the green does not march in lockstep. The pose law
+        // owns the carrier's seat and heading; the rig's legs answer to the
+        // mixer and no one else.
+        if (w.mixer) {
+            const dt = w._lifeT === undefined ? 0 : Math.max(0, t - w._lifeT)
+            w._lifeT = t
+            if (dt > 0) w.mixer.update(dt)
+        } else {
+            const s = Math.sin(p.phase)
+            w.thighL.rotation.x = -s * 0.55
+            w.thighR.rotation.x = s * 0.55
+            w.kneeL.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9)) * 0.8
+            w.kneeR.rotation.x = 0.14 + Math.max(0, Math.sin(p.phase + 1.9 + Math.PI)) * 0.8
+            w.shL.rotation.x = s * 0.42
+            w.shR.rotation.x = -s * 0.42
+            w.elL.rotation.x = -0.3 - Math.max(0, s) * 0.2
+            w.elR.rotation.x = -0.3 - Math.max(0, -s) * 0.2
+            w.torso.rotation.y = s * 0.09
+            w.torso.rotation.x = -0.05
+            w.head.rotation.x = 0.05
+        }
     })
     // #8320 — standers idle at the line: breathing, a slow weight shift, a
     // head turn that widens for the watchers; the lean kind settles back on
@@ -5104,8 +6385,50 @@ export function stepLife(life, t, react) {
             w.elR.rotation.x = -0.12
         }
     })
+    // #9061 — the yard's crowd idles on the yard's own site: the standers'
+    // idle law (breathing, a slow weight shift, the watchers' head turn, the
+    // lean kind settling back) seated on park5Height through lotCrowdPose —
+    // every anchor flat asphalt, none of them on the line. The rig's mixer
+    // runs FIRST and the pose law writes onto the bones on top of the idle
+    // frame, exactly as the standers' (#8351 slice 2); pause freezes it with
+    // everything else because dt comes off the world clock.
+    life.lotCrowd.forEach((w, i) => {
+        if (w.mixer) {
+            const dt = w._lifeT === undefined ? 0 : Math.max(0, t - w._lifeT)
+            w._lifeT = t
+            if (dt > 0) w.mixer.update(dt)
+        }
+        const p = lotCrowdPose(i, t)
+        w.g.position.set(p.x, p.y + p.breathe, p.z)
+        w.g.rotation.y = p.ry
+        w.torso.rotation.x = p.lean - 0.03
+        w.torso.rotation.z = (p.shift - 0.5) * 0.07
+        w.head.rotation.y = p.headTurn
+        w.head.rotation.x = 0.04
+        w.thighL.rotation.x = p.lean * 0.3
+        w.thighR.rotation.x = -p.lean * 0.15
+        w.kneeL.rotation.x = 0.06
+        w.kneeR.rotation.x = 0.06
+        w.elL.rotation.x = -0.12
+        w.shL.rotation.x = 0.05 + p.breathe * 2
+        if (p.kind === 'phone') {
+            w.shR.rotation.x = -1.15
+            w.elR.rotation.x = -1.15
+        } else {
+            w.shR.rotation.x = 0.05 - p.breathe * 2
+            w.elR.rotation.x = -0.12
+        }
+    })
     life.cars.forEach((c, j) => {
         const p = carPose(j, t)
+        c.g.position.set(p.x, p.y, p.z)
+        c.g.rotation.y = p.heading
+    })
+    // #8729 inc 3 — the outer shuttles ride the same world clock: the city
+    // moves past the park on the avenues, flips at the ends of its clean
+    // span, and freezes with the rest when the pause freezes the sky.
+    life.outCars.forEach((c, j) => {
+        const p = outCarPose(j, t)
         c.g.position.set(p.x, p.y, p.z)
         c.g.rotation.y = p.heading
     })

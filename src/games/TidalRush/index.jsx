@@ -929,6 +929,14 @@ const TidalRushGame = () => {
                 }
                 if (e.type === 'lap') sfx.lap()
                 if (e.type === 'finish') {
+                    // #9165: the line IS the clock — book the event's own hull's
+                    // finishT (the sim booked it at the crossing tick), never
+                    // drain-time gs.t: on a catch-up frame the drain lands ticks
+                    // late and the header time / saved TT best would read a time
+                    // the FIELD RESULT row (which prints finishT) does not agree
+                    // with — one race, two times. Splits already ride e.t * DT.
+                    const her = gs.crafts.find((c) => c.id === e.id)
+                    const finishT = her && her.finished ? her.finishT : gs.t
                     sfx.finish(gs.rank === 1)
                     audioController.stopLoopVoice()
                     // #6846 TIME TRIALS: the line is the clock — WR64 records
@@ -942,9 +950,12 @@ const TidalRushGame = () => {
                     if (modeRef.current === 'time' && !net.active && !seriesRef.current) {
                         const course = ttCourseRef.current
                         const prev = loadTTBest(course.key)
-                        const record = prev == null || gs.t < prev
-                        if (record) { saveTTBest(course.key, gs.t); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true) }
-                        tt = { record, prev, name: course.name }
+                        const record = prev == null || finishT < prev
+                        if (record) { saveTTBest(course.key, finishT); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = finishT; sfx.record(true) }
+                        // #9165: tt carries the booked time — the record pill's
+                        // ▼margin (prev − t) reads it; without t that row printed
+                        // ▼NaN on every machine with a prior best.
+                        tt = { record, prev, name: course.name, t: finishT }
                     }
                     // #7342: the solo RACE books the WHOLE field at the hero's
                     // line — fieldRows(gs) rides the sim's own state (finished
@@ -953,12 +964,14 @@ const TidalRushGame = () => {
                     // rooms book their own field (seriesView / the TT block /
                     // ROOM PODIUM) — this capture is RACE-mode only.
                     const soloRace = modeRef.current === 'race' && !net.active && !seriesRef.current
-                    setResult({ place: gs.rank, t: gs.t, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage, ...(tt ? { tt } : {}), ...(soloRace ? { field: fieldRows(gs) } : {}) })
+                    setResult({ place: gs.rank, t: finishT, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage, ...(tt ? { tt } : {}), ...(soloRace ? { field: fieldRows(gs) } : {}) })
                     if (seriesRef.current && !net.active) {
                         // #6168: in a BAY SERIES race the hero's line is not the
                         // end — WR64 pays on the final sheet, so the field keeps
                         // racing and the season settles when every hull crosses.
-                        heroFinishTRef.current = gs.t
+                        // #9165: the cap anchors at the CROSSING (finishT), the
+                        // same booked time the sheet prints.
+                        heroFinishTRef.current = finishT
                         if (hud.pop) { hud.pop.textContent = `FINISHED P${gs.rank} — THE FIELD RACES ON`; hud.pop.style.opacity = 1 }
                     } else {
                         setMode('over')
@@ -1614,6 +1627,15 @@ const TidalRushGame = () => {
                 b.quaternion.setFromUnitVectors(_up, _v3a)
                 b.position.set(g0.x + w.dx, w.y, g0.z + w.dz)
                 b.userData.flag.rotation.y = Math.sin(t * 6 + i) * 0.35
+                // #8903 gap #1: at the pass moment the 1.1×0.55 flag plane and
+                // the ball own a screen corner/bottom. Inside ~4 m the whole
+                // marker scales down toward the waterline (floor 0.30, full by
+                // 4 m) — WR64 gates never bloom over the camera — so the player
+                // reads the pass, not the buoy. Visual only: the sim judges the
+                // arc, never the mesh.
+                const camD = Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z)
+                const kNear = Math.min(1, Math.max(0, (camD - 0.9) / 3.1))
+                b.scale.setScalar(0.30 + 0.70 * kNear)
             })
 
             // moorings (#3159): ride the same sea Kai rides, swing at their
@@ -2929,16 +2951,31 @@ const TidalRushGame = () => {
             // true 8px gap in every orientation and after any bar-height change.
             const padEl = document.querySelector('[data-vc="1"]')
             const r = padEl && padEl.getBoundingClientRect()
-            const h = r ? Math.max(0, Math.round(innerHeight - r.top) + 8) : 0
+            // #8898 scout round 2: the pad's type chip ("PAD · STICK ▸", the
+            // VirtualControls cycle button) bottom-docks in the SAME band the
+            // stack rides — #8775 item 4b lifted the stack to the bar top and
+            // left the chip's own ~22px inside the gap, so on a portrait phone
+            // the legend line rendered under the chip and the AIR/SPRINT hints
+            // garbled mid-race. The stack now lifts over whichever chrome edge
+            // is HIGHER: the bar top, or the chip's top while the chip is
+            // bottom-docked (a top-docked chip lives in the top band, #8775's
+            // own case, and never collides down here).
+            const chipEl = chipDocked ? null : document.querySelector('[data-vc="typecycle"]')
+            const cr = chipEl && chipEl.getBoundingClientRect()
+            const topEdge = Math.min(r ? r.top : Infinity, cr ? cr.top : Infinity)
+            const h = Number.isFinite(topEdge) ? Math.max(0, Math.round(innerHeight - topEdge) + 8) : 0
             setPadLift((prev) => (prev === h ? prev : h))
         }
         measure()
         const padEl = document.querySelector('[data-vc="1"]')
         const ro = padEl && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
         ro?.observe(padEl)
+        const chipEl = document.querySelector('[data-vc="typecycle"]')
+        const cro = chipEl && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+        cro?.observe(chipEl)
         window.addEventListener('resize', measure)
-        return () => { ro?.disconnect(); window.removeEventListener('resize', measure) }
-    }, [play, paused])
+        return () => { ro?.disconnect(); cro?.disconnect(); window.removeEventListener('resize', measure) }
+    }, [play, paused, chipDocked])
 
     return (
         <div
@@ -2998,13 +3035,25 @@ const TidalRushGame = () => {
                     </div>
                     <div ref={setHud('coach')} className="mt-2 text-[11px] font-mono tracking-widest text-amber-200 border border-amber-300/40 bg-black/70 rounded px-3 py-1 transition-opacity duration-300" style={{ opacity: 0 }} />
                 </div>
-                <div ref={setHud('count')} className="absolute top-[24%] left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 transition-opacity duration-150" style={{ opacity: 0 }}>
+                {/* #8978 scout round: on a SHORT viewport (landscape phone,
+                    390 px tall) the column — dots row over a text-8xl GO —
+                    started at top-[24%] and painted the gate-rule chip and
+                    the boost-bar/legend stack: measured rects put the chip
+                    at 79–109 px, the boost bar at 146 and the legend at
+                    162–194, leaving ONE free band (109–146) and the lit
+                    dots sat on the chip's words through it. Short viewports
+                    now lay the stack out as one horizontal row (dots beside
+                    a text-3xl GO, 30 px tall) at top-[29%] = 113–143 px:
+                    4 px clear of the chip, 3 px of the boost bar. Render-
+                    only: the sim, the laws and the hash never see a
+                    className. Tall viewports keep the column untouched. */}
+                <div ref={setHud('count')} className="absolute top-[24%] left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 transition-opacity duration-150 [@media(max-height:500px)]:top-[29%] [@media(max-height:500px)]:flex-row" style={{ opacity: 0 }}>
                     <div className="flex gap-3">
                         <span ref={setHud('countDot0')} style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
                         <span ref={setHud('countDot1')} style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
                         <span ref={setHud('countDot2')} style={{ width: 22, height: 22, borderRadius: '50%', border: '2px solid #ff8d80', background: 'transparent', transition: 'background 120ms, box-shadow 120ms' }} />
                     </div>
-                    <div ref={setHud('countText')} className="text-8xl font-black italic text-yellow-300" style={{ textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #0a6' }} />
+                    <div ref={setHud('countText')} className="text-8xl font-black italic text-yellow-300 [@media(max-height:500px)]:text-3xl" style={{ textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #0a6' }} />
                 </div>
                 <div className="absolute text-right text-cyan-50" style={{ top: 'calc(5.25rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <div className="bg-black/45 border border-cyan-300/30 rounded px-3 py-1.5">
@@ -3034,8 +3083,17 @@ const TidalRushGame = () => {
                         sunny bay's blue, washed out to nothing over STORM
                         BAY's white foam. It now rides the same plate as the
                         boost bar above it (bg-black/50, the chip idiom), so
-                        the control hints read in both bays. */}
-                    <div className="mx-auto w-fit text-center text-[8px] tracking-normal text-cyan-200/80 mt-1 leading-snug bg-black/50 border border-cyan-300/30 rounded px-2 py-1">
+                        the control hints read in both bays.
+                        #9141: on a short viewport (landscape phone, 390 px
+                        tall) the pad bar plus padLift eat the lower half of
+                        the frame and this plate lands ON the hero hull and
+                        the waterline right ahead of it — exactly the seconds
+                        a player is reading the gate line. The registry
+                        controls list rides the PAUSE card on every device,
+                        so short viewports yield the teachware to the
+                        playfield; tall viewports keep the band untouched.
+                        Render-only — the sim never sees a className. */}
+                    <div className="mx-auto w-fit text-center text-[8px] tracking-normal text-cyan-200/80 mt-1 leading-snug bg-black/50 border border-cyan-300/30 rounded px-2 py-1 [@media(max-height:500px)]:hidden">
                         <div>SPRINT — HOLD BOOST</div>
                         <div>AIR — BRAKE FLIP · BRAKE+GAS HANDSTAND</div>
                     </div>

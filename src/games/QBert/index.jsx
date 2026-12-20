@@ -182,6 +182,9 @@ const QBertGame = () => {
             if (s.phase === 'bonus') { paintBonus(s); return }
             ctx.drawImage(PA.tunnelSprite(-1), TUNNEL.left.x0, TUNNEL.left.y0)
             ctx.drawImage(PA.tunnelSprite(1), TUNNEL.right.x0, TUNNEL.right.y0)
+            // the pyramid's grounded base (#9075 gap 3): plinth + contact
+            // shadow under the bottom row, so the cubes seat INTO it below
+            PA.pyramidBase(ctx, W, H)
             // discs
             for (const d of s.discs) ctx.drawImage(PA.discSprite(Math.floor(t / 4) % DISC_FRAMES), Math.round(d.x - DISC_R), Math.round(d.y - (DISC_RY + 1)))
             // cubes back row to front
@@ -318,7 +321,13 @@ const QBertGame = () => {
             popups = popups.filter((p) => p.ttl > 0)
             for (const p of popups) {
                 p.y -= 0.3; p.ttl--
-                PA.text5(ctx, p.msg, p.x - textWidth(p.msg, 1) / 2, p.y, p.ttl > 20 ? PA.chrome.popBright : PA.chrome.popFade, 1)
+                const tw = textWidth(p.msg, 1)
+                const tx = p.x - tw / 2
+                // #9075 gap 4: a 1px sky-dark shadow under the glyphs (the
+                // arcade's outlined-text trick) so the score float keeps its
+                // edge against the sky AND the cube field behind it
+                if (PA.chrome.popShadow) PA.text5(ctx, p.msg, tx + 1, p.y + 1, PA.chrome.popShadow, 1)
+                PA.text5(ctx, p.msg, tx, p.y, p.ttl > 20 ? PA.chrome.popBright : PA.chrome.popFade, 1)
             }
             if (flash > 0) {
                 ctx.fillStyle = `rgba(${PA.chrome.flash},${flash / 20})`

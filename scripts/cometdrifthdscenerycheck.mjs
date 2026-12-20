@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url'
 import { TRACK, COURSES, selectCourse } from '../src/games/CometDrift/track.js'
 import { makeGame, step, decide, LAPS } from '../src/games/CometDrift/sim.js'
 import { tracksidePlan, tracksideAudit, resolvePlan, ROOF_Y, STAND_SCALE_START, STAND_SCALE_STRAIGHT, SHADOW_IDS, specSeat, SPEC_SEATS, SPEC_ROWS, SPEC_FILL, primitiveProp, barrierSkin, SPONSOR_PAIRS, signSpec, SIGN_BRANDS, SIGN_NUMS, bakeSignTexture, buntingY, pennantColor, BUNT_TOP, BUNT_SAG, BUNT_N, BUNT_COLORS, bunting, yawFor } from '../src/games/CometDriftHD/scenery.js'
-import { elevAt, wallTopSideAt, hillDefs, mesaDefs } from '../src/games/CometDriftHD/scene.js'
+import { elevAt, wallTopSideAt, hillDefs, mesaDefs, buildGantry } from '../src/games/CometDriftHD/scene.js'
 import { crowdSwellGain, CROWD_R_MIN, CROWD_R_MAX, CROWD_BURST, CROWD_PERIOD } from '../src/games/CometDriftHD/audio.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -49,6 +49,9 @@ const PAIRS = [
     ['export const BUNT_SAG = 0.32', 'export const BUNT_SAG = 0.5'],
     // #808 mutant: side-blind 'across' yaw — stands on one side face away.
     ["orient === 'across' ? (side > 0 ? Math.PI - a : -a)", "orient === 'across' ? -a"],
+    // #8986 mutant: the random flip returns — a barrier's whole body can take
+    // the pair's dark half again (the dusk slab). Must die at the luma law.
+    ['const base = luma(a) >= luma(b) ? a : b', 'const base = shash(seed * 2.11 + 0.7) < 0.5 ? b : a'],
 ]
 if (MUTATE) {
     let src = readFileSync(SCENERY_SRC, 'utf8')
@@ -118,6 +121,15 @@ ok(ROOF_TOP_LOCAL * STAND_SCALE_STRAIGHT <= 4.6, `stand roof: straight stands to
     ok(skins.every((sk) => sk.stripes === 3 || sk.stripes === 4), 'barriers: stripe count is 3 or 4')
     const pairs = new Set(skins.map((sk) => `${sk.base}-${sk.stripe}`))
     ok(pairs.size >= 4, `barriers: ${pairs.size} distinct sponsor skins across the straight (≥ 4)`)
+    // #8986: the dark half of a pair is a stripe, never the wall — the random
+    // flip once let a barrier's whole body take #2a2320, a pure-black slab on
+    // the run-off ridge at dusk (broken geometry to the player). barrierSkin
+    // now orders each pair by luma: the lighter member always carries base.
+    const luma = (c) => 0.2126 * ((c >> 16) & 255) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255)
+    const law = Array.from({ length: 240 }, (_, s) => barrierSkin(s + 1))
+    ok(law.every((sk) => luma(sk.base) >= luma(sk.stripe)), 'barriers: base is always the luma-lighter half of the pair (#8986)')
+    const darkSkins = law.filter((sk) => sk.base === 0x2a2320 || sk.stripe === 0x2a2320)
+    ok(darkSkins.length > 0 && darkSkins.every((sk) => sk.stripe === 0x2a2320), `barriers: ${darkSkins.length} dark-half skins across 240 seeds, every one stripe-side (#8986 — never the wall)`)
     const hexes = (b) => b.children.filter((o) => Math.abs(o.position.y - 0.45) < 1e-6).map((o) => o.material.color.getHex())
     const b1 = hexes(primitiveProp('barrier', 3))
     const b2 = hexes(primitiveProp('barrier', 8))
@@ -134,6 +146,29 @@ ok(ROOF_TOP_LOCAL * STAND_SCALE_STRAIGHT <= 4.6, `stand roof: straight stands to
     ok(bakeSignTexture(spec) === null, 'signage: canvas bake is browser-only (null under Node)')
     const faces = (p) => { const d = []; p.traverse((o) => { if (o.userData.signFace) d.push(o) }); return d }
     ok(faces(primitiveProp('billboard', 5)).length === 1 && faces(primitiveProp('sign', 5)).length === 1, 'signage: billboard and sign boards carry a branded face')
+}
+
+// GANTRY LAW (#9057, CometDriftHD#1): the Sandbank landmark was the scene's
+// only IBL-less metal — steel/beam at metalness 0.35/0.3 with no env map on
+// scenery materials rendered the deck and sign board near-black at noon
+// (browser pixel-read luma 25-51 at the repro point): a pure-black beam with
+// legs on the ridge, broken geometry to the player. The scenery law is
+// metalness <= 0.05 (arch strata, windmill wood, dunes all obey it); the
+// board lifts to a lit sign-grey and both carry a faint emissive rim (a
+// non-black emissive colour — intensity alone proves nothing, THREE defaults
+// it to 1 over black) so the shadow-side face reads as steel at every hour.
+{
+    const g = buildGantry(null)
+    const mats = new Set()
+    g.traverse((o) => { if (o.isMesh && o.material) for (const m of (Array.isArray(o.material) ? o.material : [o.material])) mats.add(m) })
+    const metal = [...mats].filter((m) => m.metalness > 0.05)
+    ok(metal.length === 0, `gantry: every material obeys the scenery metal law (<= 0.05 across ${mats.size} materials)`)
+    const luma = (c) => 0.2126 * ((c >> 16) & 255) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255)
+    const steel = [...mats].find((m) => m.color.getHex() === 0x9aa0a8)
+    const beam = [...mats].find((m) => m.color.getHex() === 0x767e8a)
+    const rimmed = (m) => !!m && m.emissive.getHex() !== 0 && m.emissiveIntensity >= 0.2
+    ok(rimmed(steel) && rimmed(beam), `gantry: deck and board carry a lit emissive rim (steel ${steel && steel.emissive.getHexString()}, beam ${beam && beam.emissive.getHexString()})`)
+    ok(!!beam && luma(beam.color.getHex()) >= 100, `gantry: the sign board is a lit grey, not a void (luma ${beam ? Math.round(luma(beam.color.getHex())) : '-'})`)
 }
 
 // BUNTING LAW (#675, once): catenary over the decks — endpoints at the posts,

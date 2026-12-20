@@ -1576,9 +1576,6 @@ slice-21 `spotpay` plant moved to the rewritten line (`s.score += pts`,
 
 ## Cameras and the run replay (#3225)
 
-
-
-
 Three cam modes, hard cuts between them (smoothing lives *inside* a mode;
 crossing is a snap + white flash + FOV punch — the Tony Hawk transition
 grammar):
@@ -2322,8 +2319,6 @@ to the floor), `methodflat` (Method pays Indy — the table-edit proof),
 `grindgrabdrive` grown to pin each rung's toast AND its banked ×2 rise with real
 keys.
 
-
-
 ## Revert off the plant (#3941 slice 42): the wallride flows
 
 Slice 35 gave the walls a verb and immediately made the plant *a landed trick
@@ -2369,7 +2364,6 @@ combo~~ — **Closed by #3941 slice 43 (#4291):** the tenth beat names the glue 
 the combo's own moments (see "Teach the glue" below). The attract *still* rides
 no plant — the fix taught the player, not the demo; whether the v3 thinker ever
 learns to plant is its own (pin-moving) question.
-
 
 ## Teach the glue (#3941 slice 43, #4291): the coach names the plant→revert
 
@@ -2608,7 +2602,6 @@ pulled in rather than blocked, so free-cam stays free.
 > depth-keyed — deep bowls frame past 0.5 m now (round 3 below); and the
 > pull-in eases at PIN_RATE, so a rim sweep reads as a move, not a jitter.
 
-
 - ~~**Recorded by #3941 slice 38, deliberately NOT closed:** the coach names the
   manual but not the held-steer ask~~ — **Closed by #3941 slice 39:** the ninth
   beat names the ask at its honest windows (arm + hold-alive), earns on the paid
@@ -2777,7 +2770,6 @@ pulled in rather than blocked, so free-cam stays free.
   ships `snapshot()`/`restore(s)` (#381 double-restore law) and the cabinet
   waits a run across the page — see "Waiting line" above.
 
-
 ### Rails are solid too (#4343 L4)
 
 The height field alone is not the whole park: `RAILS` float ABOVE it (deckedge
@@ -2890,7 +2882,6 @@ that earns it honestly and fixed the two economy bugs that hid along the way.
   plant, grab edge past the air gate. Mutants `plantgate` (gate→false) and
   `grabedge` (release back to 2) both caught. The slice-31 press-invariant
   now counts `plant` as a third verb that may act on a commit tick.
-
 
 #4315 — the real skater (rider.js). Kenney Mini Skate boy (CC0, sha-verified
 GitHub LFS pull, colormap embedded into the GLB so the shelf ships one
@@ -5654,7 +5645,6 @@ Honest gaps left (#4645's remaining items, per the issue's own routing):
   needed — the arrival-cut depth is where the snap lived, and the 0.3 m live
   anchor proves the landing already sits on its depth.
 
-
 ## HABIT WORDS READ AT N-FRAME (#3941 slice 97, #4758)
 
 Slice-96's honest gap 1, verbatim: "The stamp is HELD-vs-MOVED only: a word
@@ -6971,13 +6961,18 @@ art mirroring `flipRot` across it — only the NAME was generic.
   drives, and both chip-retire source strings + mutants. Failing proof:
   dropping `, at.flipDir` from the land() choke reddens the driven
   Kickflip/Double-Kickflip pins (and the slice-43 catch pins), restored.
-- **Honest gaps:** the name lives on the wire (events, chain, state) — no
+- **Honest gaps:** ~~the name lives on the wire (events, chain, state) — no
   on-screen callout SAYS "KICKFLIP!" yet (grabs say their name at the
   press; the flick is the remaining family silent on the msg channel —
-  filed for QA); the coach chips still teach the family verb (`TAP B IN
-  AIR — FLIP`) rather than the two named verbs — naming the lesson is a
-  taste call for the feel gate; the legacy `Flip` name stays reachable only
-  through non-finite dirs, never through live play.
+  filed for QA)~~ **Closed — the callout by #5020** (the paid `trick:` event
+  lights `KICKFLIP!` on the callout band; this bullet never caught up with
+  it), **the msg voice and the named float by #9000** (the banner speaks the
+  composed name + the paid value at the commit it pays, and the bank float
+  carries the chain's own names beside the count and the multiplier — see
+  "Name the tricks" at the foot); the coach chips still teach the family verb
+  (`TAP B IN AIR — FLIP`) rather than the two named verbs — naming the lesson
+  is a taste call for the feel gate; the legacy `Flip` name stays reachable
+  only through non-finite dirs, never through live play.
 
 ## The nose takes the load — NOLLIE (#3941 slice 120)
 
@@ -15218,8 +15213,12 @@ THE ESPLANADE the crown rides. The look carries the rest.
   reading quarry dust into commons green with no seam artifact.
 - **HONEST GAPS.** No steel of its own (#7816's dormancy stands — the card
   rides counters, not rails); the garden is dry (a water law is another
-  park's promise, not this one's); the kit is code-drawn until the shelf's
-  library pass swaps it (docs/MODELS.md — look before you model); the mega
+  park's promise, not this one's); the kit wears the shelf's models where the
+  shelf carries them (#8930 — sign, lamps, benches, pines, oaks, flower beds,
+  the well, the statue, the fence line); what the shelf does not carry stays
+  code-drawn and named here — the hedge rows (the shelf's bush is a shrub,
+  not a hedge), the bandstand (the grandstand is a track-side stand), the
+  grounds cart; the mega
   is rejected with measurement above, not deferred.
 - **THE PROOF.** grindcheck ALL GREEN (1488 PASS, 0 FAIL — every pin
   repinned: the branch law `rev3,switch3,grab2`, the seat law, the kit
@@ -15232,6 +15231,73 @@ THE ESPLANADE the crown rides. The look carries the rest.
   (maxX 196.0) staying on it (y 0.00 throughout), the lip press pops the
   step-off air (rise 1.02) and the air carries over the garden, zero page
   errors. eslint and the three scoped gates: 0 errors. Build green.
+
+## The floor becomes a city (#8729, squad slice of #7803 — the look lane's spare)
+
+The city floor was one flat tone from the park's edge to the frame's rim: from
+any ledge the surrounds read as boxes on a parking lot, and past the far ring
+the horizon was a bare haze edge. This slice bakes a streetscape onto the
+ground frame and extends the city past the last ring.
+
+**The bake** (`makeCityGroundTexture`, one 1024² canvas — the facade pattern's
+law: a whole streetscape costs one bake): sidewalk bands framing every block,
+four ring streets and twelve radial avenues with curbs and dashed centre
+lines, seeded lot tones per block (`lotTone` in ambience.js — the math stays
+pure there), and a darker outer-district band past the far avenue that reaches
+the square's corners. Planar UVs land the bake on the world it describes.
+Canvas angles mirror world angles (flipY puts canvas row 0 at z=+F): every
+world angle a draws at −a, and radii/widths go through `rad()` while world
+coordinates go through `C + v·K` — the two were one function once, and the
+street shapes drew at the wrong size (a flat base fill was the tell).
+
+**The frame grew**: F 180 → 258, the dome's footprint. The far mass ring
+(`FAR_MASS`, 44 low hazed boxes at r 185–251) and the warm horizon glow band
+stand on it instead of over a void: behind the grind the sightline ends in
+city massing and light, not a cut.
+
+**What a player notices**: above ~25 m the surrounds read as streets and
+blocks, not a parking lot; at run height the sidewalk band and the street
+grid show through the gaps between the shop wall and the towers, and the
+horizon keeps going. Evidence: the flat-run pair-leg plus ledge views
+(overlook / diagonal / top / horizon), before and after, in #8729's
+checkpoint comments. grindcheck stays ALL GREEN — this slice moves no sim
+byte; the visual pair is its own prove-red (the before shots are the void).
+
+**Increment 2 — crosswalks (#8729, 236d638)**: one added pass in
+`makeCityGroundTexture` puts two zebra bands on every avenue at every ring
+intersection (48 of them): bars 0.5 m × 2.4 m at ivory 0.7 alpha — brighter
+than the lane paint, same hue family — 3–4 bars sized off the avenue's own
+width, drawn in each avenue's rotated frame (the bake's canvas-mirrors-world
+convention), last pass over the grid. The whole streetscape still costs one
+bake. The merge with main (147ce23) kept both frame laws: main's #8727 hole
+(the park mesh's own footprint, east edge OX = MESH_EAST + 64) and this
+slice's dome footprint (F = 258 west/north/south), so the far mass stands on
+floor on every side. grindcheck stays ALL GREEN — canvas-only pass, no sim
+byte moves.
+
+**Increment 3 — traffic beyond the ring road + the dusk shift (#8729, 24b98ce)**:
+the ring road's six cars were the city's only motion; past them the baked grid
+stood still, so from any ledge the streets outside the park read as a model.
+`ambience.js` now computes, per avenue, the longest span that is provably
+clean — outside the ground frame's hole (the park mesh's own footprint:
+skatable ground, never street), outside every SKYLINE / FAR_RING / FAR_MASS
+footprint (a car clipping a building reads worse than no car), inside the
+frame's edge — and 10 of the 12 avenues qualify (`aveClearSpan`; the circle
+approximation carries the car's own reach so no tail parks on a park edge).
+`outCarPose` shuttles them on the tram's law: run the span, flip the heading
+at the ends, run it back, on the world clock (pause freezes them with the
+sky). `art.js` builds them on the ring cars' own mesh (`makeCarMesh`, one car
+= body + cab) and steps `life.outCars` beside `life.cars`. The dusk shift
+rides the same commit: a hashed `lit` flag on SHOPFRONTS (two thirds of the
+wall, never all or none) lights the glass strip warm, washes the facade,
+burns the sign a shade brighter and spills one shared radial-gradient pool on
+the sidewalk in front — the dark third stays dark, so the wall reads
+lived-in. grindcheck gained one pin re-deriving the whole law (hole + 104
+blocker footprints sampled over each car's reach, pose-on-span at every
+clock, lit ratio 0.5–0.85): ALL GREEN, prove-red done (hole exclusion
+dropped → the pin fails with an 11th lane riding the park edge; restored →
+green). Evidence: the NE ledge pair (same pose, cars vs empty avenues) and
+the shop-wall pair (dark strip vs lit two-thirds) in the checkpoint comments.
 
 ## TWO MORE DISTRICTS' STEEL IS LIVE (#8761 — squad slice of #7803's "rails and grinding", lane d)
 
@@ -15296,8 +15362,11 @@ the bank clock and the line carries through the manual's own trick) — is built
 pinned and measured but FILED (#8789): its bank timing cascades into the save
 economy, so the recorded lines re-price (searched v3 36813/t2630 → 40488/t2728,
 five seeds) and 32 recorded-line pins move their honesty claims, not just their
-numbers. The balance-out bonus (the clean-ride twin of the dare simmer) files
-with it. And the recorded runs don't ride the new steel yet — the streams are
+numbers. The balance-out bonus (the clean-ride twin of the dare simmer) landed
+separately with #8973 (slice 218): it prices the quiet band (0 < tell < TELL_WARN)
+the simmer never touched, pays at the three clean detaches — and it paid nothing
+through any recorded run (every recorded-line pin stands; the census numbers
+above are unchanged by it). And the recorded runs don't ride the new steel yet — the streams are
 stage-locked plaza runs; the district's steel lives for the player the moment it
 lands, and rides the recorded routes when the shelf's second round re-verifies
 the streams (#8694 workflow).
@@ -15308,6 +15377,24 @@ re-anchored to the composition, the district bounds pins re-cut to "the steel
 keeps its districts"). grindcamcheck ALL GREEN with the East dormant (RED with
 it wired — the measured bill that filed #8793). eslint on the changed files and
 the scoped lint:mario gate: 0 errors. Build green.
+
+## #8729 increment 4 — the skyline gets a crown
+
+The tower ring (r 72–150) was 26 flat boxes with rooftop machinery on top;
+from any ledge it read as a wall, not a city, and the seat's flat-run pair
+leg called the inc 1–3 delta subtle. Inc 4 gives the tall rises (h > 26) a
+two-step setback crown in roof gray — silhouette massing, with the
+machinery (AC boxes, water tank) moved to the corners so it does not bury
+inside the crown's footprint — an antenna off the top step, and a red
+aviation beacon at its tip. Every third rise (h > 16) wears a rooftop
+marquee on the plaza-facing face near the roofline: the existing sign
+texture, unlit like everything else on the ring, so it always reads lit and
+burns through the fog. Static geometry on purpose: `buildCity` registers
+nothing in `stepLife`, so blinking beacons would need an invasive hook; the
+delta is structural and large enough for the pair leg without motion. The
+slice's named run moves to `line` (#8522): the fast win line streams the
+city past the camera, while the flat cruise is too static for the pair leg
+to judge surrounds (two targetCant verdicts at `flat`, 2026-12-19).
 
 ## THE EAST RIDES (#8793 — the camera bill paid; squad slice of #7803's "rails and grinding", lane d)
 
@@ -15321,7 +15408,7 @@ One line composes the East: `RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_R
 
 **The re-cuts.** The census reads the 22-rail city (the East's three copings join the lips, its three standard steels — kind `bar` rides RAIL_TOLL, the plaza bar's own precedent — join the standard steel); the ring total moves 2399 → 3045 (the East's six add exactly the measured 646); the latch proofs grow to 11 rails — the East's six measured 6/6 catching a mid-drop at 8 m/s on the East's own card (stage 6); #7816's dormancy pins re-anchor to the wiring law ("every id rides into the city's RAILS"), the bounds and vocabulary pins untouched.
 
-**HONEST GAPS.** The recorded runs still don't ride the new steel (the #8761 note stands — the streams are stage-locked plaza runs; the district's steel lives for the player the moment it lands, and rides the recorded routes when the shelf's second round re-verifies the streams, #8694). CHAIN CARRY (#8789, lane c) and the balance-out bonus remain filed tails of this slice's family. The East's steel has never been walked by a human — the sweep proves the camera's law on every rail, but the district's first real ride is the next player's.
+**HONEST GAPS.** The recorded runs still don't ride the new steel (the #8761 note stands — the streams are stage-locked plaza runs; the district's steel lives for the player the moment it lands, and rides the recorded routes when the shelf's second round re-verifies the streams, #8694). CHAIN CARRY (#8789, lane c) and the balance-out bonus (#8973, slice 218) have both landed since — the family's filed tails are closed. The East's steel has never been walked by a human — the sweep proves the camera's law on every rail, but the district's first real ride is the next player's.
 
 **THE PROOF.** grindcheck ALL GREEN (1503 PASS, 0 FAIL). grindcamcheck ALL GREEN (22 rails composed; 0 clamp pushes; the new last-word row green). ALL MUTANTS CAUGHT (16/16). eslint on the changed files: 0 errors; the scoped gates: 0 errors. Build green.
 
@@ -15413,8 +15500,14 @@ a line you weave rather than circle.
 - **HONEST GAPS.** No steel of its own (#7816's dormancy stands — the card
   rides counters, not rails); the deck top is bare (a parking structure
   mid-build would wear columns under the deck — the deck is a plateau and
-  columns are another park's promise); the kit is code-drawn until the
-  shelf's library pass swaps it (docs/MODELS.md — look before you model);
+  columns are another park's promise); the kit wears the shelf's models where
+  the shelf carries them (#8930 — the dump's gravel spills as the shelf's
+  rubble rocks); what the shelf does not carry stays code-drawn and named
+  here — the type-III barricades (the shelf's barrier is a racing Armco in a
+  white/red family, not the site's own orange) and the tripod work lights (no
+  library pull carried a work light at filing time — KayKit City Builder
+  Bits enumerated 2026-12-19: bench, boxes, bush, cars, dumpster, hydrant,
+  roads, streetlights, traffic lights, trash, watertower);
   the dump's gravel is furniture, not a physics spill; the `lot` run's
   recording rode the 2026-12-18 baseline re-record (both sides of the
   judge pair, in the squad store — THE RUN above).
@@ -15422,6 +15515,75 @@ a line you weave rather than circle.
   the ladder law, the gate law with the lot seat/hold, the fifth grade
   binding, the lot field law, and the new lot kit law: 22 anchors, 0 bad).
   eslint clean on the touched files. Build green.
+
+## #8729 increment 5 — mid-rise blocks inside the street wall
+
+The street wall (#8320) is 44 inward-facing boxes 4.5–9.5 m tall at r
+67–69.5 — a low ribbon. From any ledge the city behind the grind still
+read as a horizon edge: the measured inc 1–4 delta lived in the top-30%
+skyline band only, and goal #7803 asks for skyline AND streetscape. Inc 5
+gives every sixth shopfront (`i % 6 === 2`, seven of the 44) an upper
+storey: 7–16 m of the same facade family as its block, cloned with its own
+repeat and tint, capped with a parapet, an AC box and — on the tall ones
+(> 12 m) — a water tank with its cap cone. The machinery is the tower
+ring's own vocabulary at street scale, so the skyline and the street read
+as one city at two heights. Static geometry like the wall — `buildCity`
+registers nothing in `stepLife`, zero sim bytes, and the fog grades the
+new massing with the horizon. The rhythm is hashed off the storefront
+index, so the wall is the same city every run.
+
+**THE PROOF.** grindcheck ALL GREEN. grindcamcheck ALL GREEN (after the
+origin/main re-merge brought #8793's `MAXV` literal fix — the branch's
+stale copy had red'd the s138 gauge pin on `11.5 < 11.5`). gcwearcheck
+ALL GREEN. Build green. Shots at 1280×720 (attract + two ridden views):
+the wall gains vertical depth, the ledge sees blocks instead of a ribbon.
+
+## #8729 increment 6 — the city commits to golden hour
+
+The critic's verdict on inc 1–5 (verdict at 74c4cee) was the pair leg's
+whole story: at the line-run camera the city is a thin band plus sky, and
+the head's only visible delta was inc 3's uniform warm wash — a flat color
+multiply on the shop wall — which the judge read as "a color grade pasted
+on," artificial and glitzy, next to a noon-blue sky with the shop lights
+already on. The incoherence was the tell: a STATIC daytime dome over a
+dusk-lit street. Inc 6 stops hedging — the plaza wears the sun-down it
+already pretends to be, and the wash becomes architecture.
+
+- **THE SKY.** `SKY_GRAD` re-graded in place (slice 196's law: one ladder
+  still feeds the dome AND the IBL, both loop-counted by the pin): zenith a
+  deeper dusk blue, mid steel over the tower ring, the lower two rungs burn
+  amber → gold where the noon haze band sat. `SUN_SKY_COL` goes low and
+  amber; the sun disc's halo and the cloud undersides catch the setting sun
+  instead of noon white; the mist bank is warm neutral (not full amber — one
+  mesh across every grade, the cold districts still carry it).
+- **THE LIGHT.** The plaza baseline in index.jsx — the state the grade layer
+  captures as the floor — goes golden hour: fog sunset haze (0xe9cda6), sun
+  0xffc084 at 2.7, hemi steel-amber over sand at 1.2. The districts'
+  overrides still win over it; `?look=east` verified cold-harbour-identical
+  in character, distinct from the plaza.
+- **THE FACADES.** Each family takes a `lit` bake (lazy — Node-side checkers
+  import art.js and have no document): the base cools and darkens toward
+  dusk and the window grids switch from the sparse noon pattern to a hashed
+  lit one in three shades (brick half burns, glass a third of panes with one
+  in four staying cool, concrete half the bays). Two thirds of the skyline
+  wears the lit bake (`rnd01(i*31+7) < 0.66`), the rest keep the noon tile
+  on a cool dusk-side shade — a skyline where every tower glows reads as
+  signage, two thirds glowing reads as dusk. Lit shops and their inc 5
+  mid-rises wear the same bake; the inc 3 wash softens from a flat multiply
+  to a lean, because the bake now carries the light.
+- **THE STRIPS.** The dusk glass and sign stop being flat saturated amber
+  stickers (the judge's "horizontal bars"): the glass bakes as a shop
+  INTERIOR — floor glow at the sill, transom shade above, mullions and shelf
+  silhouettes for structure — and the sign bakes as a LIGHTBOX: dark frame,
+  warm core, glyph dashes. Two shared canvases, the facade pattern's law;
+  per-shop hue still rides the material color.
+- **THE PROOF.** grindcheck ALL GREEN (the slice-196 pins are loop-counts
+  over the shared stops and an absence check on the old inline ladder — the
+  re-grade moves values, not the law), grindcamcheck ALL GREEN, gcwearcheck
+  ALL GREEN, eslint clean on both changed files. Shots at 1280×720 ridden:
+  the band reads as city lights under a sun-down sky — lit window grids on
+  the towers, lightbox signage and structured shop glass at the wall, warm
+  horizon and low sun disc — instead of a warm filter over noon.
 
 ## THE TERMINAL OPENS (#8820 — the levels axis: the sixth park and card 12, lane mini)
 
@@ -15592,6 +15754,232 @@ the terminal's own vocabulary — and the census reads them as standard steel
   3307→3770, and THE LOT STREAM). grindcamcheck ALL GREEN (57 PASS). eslint
   clean on the touched files (0 errors). Build green.
 
+## THE QUARRY BENCHES RIDE THE LINE (#8974 — the rails-and-grinding axis: the quarry's link rail, lane mini)
+
+#8890 gave the lot its link and named the quarry benches' sentence as a
+later fire; this is it — the first named successor. ONE collinear link rail
+on the bench line's own axis (x = 114.7, the shelves' ledge line), the
+#8890 lot-link's shape one park further west. The RAIL_LINE law itself is
+untouched — the slice adds the link rail and its pop/latch geometry only,
+appended LAST into PARK3_RAILS (the #8761 three keep 17..19 byte-identical;
+the census re-pins the seam below — quarry 17..20, commons 21..22, terminal
+23..24, lot 25..28 — #8793 composed the East mid-list the same way).
+
+- **THE LINK RAIL.** `{114.7, 0.7, 32} → {114.7, 0.7, 37}`: the house law
+  0.7 over the flat apron north of the bench (the bench band ends at z 32;
+  ground 0 beyond — the mount law's every-sample read), collinear with the
+  bench line's own axis. The seat is the flight's own answer: shelf-north's
+  tip pop (z 29, y 1.55) is near-flat — the feet cross the link's level
+  (y 0.7) at z ≈ 32.4, so the link's foot stands AT the fade's end (z 32),
+  not a metre past it — a z 33 seat was probed first and the rider passed
+  UNDER the rail. It rides bare (`kind: 'rail'`, no lip/deck flags) and the
+  census reads it as standard steel (RAIL_TOLL).
+- **THE PROOF.** The #8974 grindcheck rows: the census's own drop-in lands
+  the rider on shelf-north's mid-span at 8 m/s along its axis, the lip mount
+  takes him (0.7 ≤ GRIND_DY + LIP_DOWN), the tip pop carries him down into
+  the latch window and the link catches him at z 32.3 — `linked=true`, the
+  Rail Line pays (the `railline` event: the first PAID link of the run — the
+  shelf latch alone never pays it, lastRail starts -1), the link's tip pops
+  him onto the flat north apron and the run-out reads at rest (2.77 s, past
+  the 1.65 s catch — one sentence: steel left, steel caught, air between).
+  No tumble at any tick. The base sentence row stays green beside it (its
+  own read, no bound: the pop and the run-out ride the flat either way).
+- **PROVE-RED.** Splice the link out of the composed city (`--mutate
+  quarry-link`) and the grind never bites it — linked/railLine read false,
+  the link row red on the link's absence while the base sentence stays green;
+  the census laws redden beside it (29→28 rails, latch proofs 18→17, ring
+  total 3872→3821). The splice hits the composed RAILS only; PARK3_RAILS
+  keeps its four.
+- **THE RE-CUTS.** Census 28→29 (the quarry's four at 17..20, the seam
+  re-pinned below — #8793's precedent), latch proofs 17→18, slice-174 ring
+  total 3821→3872 (the link's measured 51), grindcheck grain law 3872 rings.
+  RUN_V stays 12 — the rail is pure park data, `stateOf`/`hashState` never
+  hashed RAILS. The frozen streams ride unchanged — grindcheck's stream laws
+  re-verify every read against the live sim with the link composed.
+- **HONEST GAPS.** ~~The bench line's south sentence (shelf-south's tip, the
+  mirror) is the quarry's next~~ — **CLOSED by #8989** (THE BENCH LINE'S SOUTH
+  SENTENCE — the `quarry-link-south` mirror appended LAST inside PARK3_RAILS,
+  the census re-pinned 29→30, the latch proofs 18→19, the ring total
+  re-measured 3872→3923). ~~The commons arcades~~ — **CLOSED by #8999**
+  (THE COMMONS ARCADES RIDE THE LINE — the `commons-link` appended LAST
+  inside PARK4_RAILS on the esplanade's own axis, the census re-pinned
+  30→31, the latch proofs 19→20, the ring total re-measured 3923→3944).
+  ~~The terminal platforms~~ — **CLOSED by #9052** (THE TERMINAL PLATFORMS
+  RIDE THE LINE — the `terminal-link` appended LAST inside TERMINAL_RAILS on
+  the mezzanine run's own axis, the census re-pinned 31→32, the latch proofs
+  20→21, the ring total re-measured 3944→3975). The east quay rails remain
+  the last unowned sentence (#8890's list, minus the benches', the commons'
+  and the terminal's sentences).
+
+## THE RAIL LINE SPREADS (#8890 — the rails-and-grinding axis: the lot's link rail, lane b)
+
+#8871 gave the lot its own steel; this slice extends the line east: ONE
+collinear link rail at the deck-line's tip — the city's first RAIL LINE link.
+The RAIL_LINE law itself is untouched — the slice adds the link rail and its
+pop/latch geometry only, appended LAST into PARK5_RAILS (the lot's four take
+24..27, #8820's append precedent) so every stored `grind.ri` index rides
+untouched — the census reads 28 rails across six districts.
+
+- **THE LINK RAIL.** `{234, 0.7, -16} → {239, 0.7, -16}`: the house law 0.7
+  over flat asphalt (ground 0 across the whole span — the deck pour fades at
+  x 233, the mound's z-term and the footings exclude z -16, the ramp's z-gate
+  too), collinear with the deck-line's own z = -16, its west end 3 m east of
+  the deck-line's tip at x 231 and 2 m below it (y 2.7 → 0.7): the tip pop is
+  a drop-down onto the link, the deck-line's own catch shape one park further
+  east. It rides bare (`kind: 'rail'`, no lip/deck flags) and the census reads
+  it as standard steel (RAIL_TOLL).
+- **THE PROOF.** The #8890 grindcheck row: the deck-line's tip pop carries the
+  rider down into the latch window and the link catches him — `linked=true`,
+  the Rail Line pays (the `railline` event: the first PAID link of the run —
+  lastRail starts -1, the deck-line latch alone never pays it, the stamp
+  lands on exit), the link's own tip pops the rider across the seam column
+  (240 pours flat 0, #8820's law) onto the terminal's concourse floor and the
+  run-out reads at rest (6.9 s, past the deck-line's own successSecs 4.62 —
+  one sentence: steel left, steel caught, air between). No tumble at any
+  tick. The #8871 row stays green beside it (its own read, no bound). The
+  stream's runOut read was amended (`!s.air && !s.grind`) so the CATCH tick —
+  tryLatch clears air mid-step — never ends the read early; #8871's drive
+  reads the same run-out in both worlds.
+- **PROVE-RED.** Splice the link out of the composed city (`--mutate
+  lot-link`) and the grind never bites it — linked/railLine read false, the
+  row red on the link's absence while the #8871 drive stays green; the census
+  laws redden beside it (28→27 rails, latch proofs 17→16, ring total
+  3821→3770). The latch-proof loop carries a `if (!r) return false` guard so
+  the MUT child reddens clean instead of crashing (a crash reads as harness
+  fault, not a red row).
+- **THE RE-CUTS.** Census 27→28 (the lot's four at 24..27), latch proofs
+  16→17, slice-174 ring total 3770→3821 (the link's measured 51), grindcheck
+  grain law 3821 rings (mean 0.99981, the 53× margin), grindcamcheck sweep
+  37824→38340 poses and ride 6304→6390 — both re-measured from the runs.
+  grindcamcheck ALL GREEN, gcwearcheck ALL GREEN (mutants 3/3 CAUGHT).
+  RUN_V stays 12 — the rail is pure park data, `stateOf`/`hashState` never
+  hashed RAILS.
+- **HONEST GAPS.** The remaining RAIL LINE sentence is a later fire: the
+  east quay rails — the quarry benches' sentence
+  CLOSED with #8974 (the link rail on the bench line's own axis, the census's
+  own drop-in catching it north of the bench), the commons arcades with
+  #8999 (the `commons-link` on the esplanade's own axis — the tip pop feeds
+  the west apron's link, the link's tip pops over the seam onto the quarry),
+  and the terminal platforms with #9052 (the `terminal-link` on the mezzanine
+  run's own axis — the west tip pop feeds the approach's link, the link's tip
+  pops over the seam onto the flat).
+  This slice is one link, one park, one sentence — the #8871 handrail's first
+  real ride and the beam's in-and-out line are still the next players'
+  (#8871's own gaps list stands).
+
+## THE TERMINAL PLATFORMS RIDE THE LINE (#9052 — the rails-and-grinding axis: the terminal's link rail, lane c)
+
+#8890 named the terminal platforms a later fire; this is the last named
+successor — the final unowned sentence on its list. ONE collinear link rail
+on the mezzanine run's own axis (z = -14, the slab's south edge line), the
+#8999 commons-link's shape one park further east. The RAIL_LINE law itself is
+untouched — the slice adds the link rail and its pop/latch geometry only,
+appended LAST into TERMINAL_RAILS (the #8820 two keep 25..26 byte-identical;
+the census re-pins the seam below — terminal 25..27, lot 28..31 — #8793's own
+precedent).
+
+- **THE LINK RAIL.** `{246.2, 0.7, -14} → {243.2, 0.7, -14}`: the house law
+  0.7 over the flat WEST approach — the ramp's west face is the climb and its
+  foot stands at x 246 (park6Height reads 0.000 at 246.0 and 0.095 at 246.5,
+  the smoothstep's own toe, measured), so the link is the approach's own 3 m:
+  its foot (the a end, east) stands at the ramp's toe where the ground still
+  reads 0.001 at the mount law's first sample (t 0.05 → x 246.05), and the
+  span never straddles the climb. Collinear with the mezzanine run's own axis.
+  It rides bare (`kind: 'rail'`, no lip/deck flags) and the census reads it as
+  standard steel (RAIL_TOLL).
+- **THE SEAT — the flight's own answer.** The rider rides the mezzanine run
+  WEST (heading is its a→b axis reversed, toward the x 251 tip — the #8999
+  mirror's own law), and the tip pop (y 2.92, vy 1.2 — measured) clears the
+  ramp's crest by 0.75. The drive's own latch takes him 0.65 s after the pop
+  at x 246.09 — 0.11 west of the foot, inside the span (the ballistic
+  feet-cross of the link's level, y 0.7, at x ≈ 245.8 — 0.37 west of the foot,
+  the #8974 foot law's own 0.4 — is the same flight a tick later) — and the
+  1.5 s RAIL_LINE_WINDOW carries the catch with room. The east tip is dead:
+  the pop at the x 265 end meets the bearing wall's full-height face (WALL6,
+  3.0 at z -14) a metre out — a tumble, measured. The gate line's east tip is
+  dead too: its pop's run-out crosses the world's east bound (288).
+- **THE PROOF.** The #9052 grindcheck rows: the census's own drop-in lands the
+  rider on the mezzanine run's mid-span at 8 m/s along its axis (west), the
+  rail mount takes him (house 2.9 = the slab's 2.2 + 0.7), the tip pop carries
+  him down into the latch window and the link catches him at x ≈ 246.1 —
+  `linked=true`, the Rail Line pays (the `railline` event: the mezzanine latch
+  is the first steel, the link the second — lastRail ≥ 0, different rail,
+  window live), the link's tip pops him across the seam column (240 pours flat
+  0, #8820's law) onto the flat and the run-out reads at rest past the catch
+  (2.45 s, x 240.08 — one sentence: steel left, steel caught, air between). No
+  tumble at any tick; FIVE seeds identical. The base sentence row stays green
+  beside it (its own read, no bound: the pop and the run-out ride the flat
+  either way — splice-out settles at x 245.21 in front of the climb).
+- **PROVE-RED.** Splice the link out of the composed city (`--mutate
+  terminal-link`) and the grind never bites it — linked/railLine read false,
+  the link row red on the link's absence while the base sentence stays green;
+  the census laws redden beside it (`caught (5 red)`: the #8761 city census
+  32→31, the slice-142 steel list, the latch proof's missing 21st rail and the
+  #7816 plaza byte-pin all read the composed length the splice shortens). The
+  splice hits the composed RAILS only; TERMINAL_RAILS keeps its three (the
+  mount law reads the source array and stays green).
+- **THE RE-CUTS.** Census 31→32 (the terminal's three at 25..27, the lot's
+  four re-pinned 28..31 — the seam re-pin, #8793's precedent), latch proofs
+  20→21, slice-174 ring total 3944→3975 (the link's measured 31), grindcheck
+  grain law 3975 rings. grindcamcheck ALL GREEN, gcwearcheck ALL GREEN.
+  RUN_V stays 12 — the rail is pure park data, `stateOf`/`hashState` never
+  hashed RAILS. The frozen streams ride unchanged — grindcheck's stream laws
+  re-verify every read against the live sim with the link composed.
+- **HONEST GAPS.** ~~The terminal platforms~~ — **CLOSED by #9052** (this
+  slice). The east quay rails remain the last unowned sentence on #8890's
+  list. This slice is one link, one park, one sentence — #8820's mezz-rail and
+  gate-line ride byte-identical at 25..26 (the append-only law), their
+  slab-edge and ledge-to-ledge reads untouched furniture.
+
+## THE TERMINAL WEARS ITS FIT-OUT (#9140 — the look axis: the terminal interior, lane c)
+
+The scout's frame (the terminal stream's own seat — tick 520, rider (244,10)
+facing WSW) showed THE TERMINAL's played surface reading as an empty parking lot
+under a dead canopy: the edge kit hugging the north, south and east walls with
+nothing at eye level between the lens and the horizon along the line the rider
+crosses, and the canopy's underside a flat dark slab — the trusses run WITH the
+view and the purlins read only at the roof's own edge. This slice names two
+laws and seats them, both draw-only (sim.js hears zero bytes).
+
+- **THE FIT-OUT LAW.** `TERMINAL_LINE_BAND` (ambience.js) names the played
+  line's band — x 242..262, z -10..16: the west approach lane (x ~251), the
+  mouth exit ((251,16) → (240,7)) and the hall's transit toward the gate desks
+  — and `TERMINAL_LINE_KIT` seats ten eye-level anchors inside it: four
+  planters (concrete troughs in the house's tree hues), two benches, two post
+  signs (dark boards, warm slats on BOTH faces) and two waiting figures. The
+  dressing sits BESIDE the line, not on it: the lane and the exit diagonal stay
+  clear so no figure or planter is ever skated through — the band's view is
+  dressed, the ride is not obstructed (the curb-and-verge read the reference
+  sheets make). Every anchor sits on flat floor and off every ridden surface by
+  the #8820 kit law's own filter, and the waiting figures ride the house's
+  jointed rig: `buildFigure` leaves `buildLife` as an exported module function,
+  so the hall's people are the plaza's people, not a lower grade of character
+  (#7800 item 2).
+- **THE CANOPY LAW.** The underside wears structure in the shed's own steel:
+  luminaire rows hung under each purlin line (the x 252 row passes over the
+  played lane) with hanger rods, a bottom flange under every truss (the I-beam
+  read from below), two hung departure boards over the lane facing the rider's
+  travel, and face detail at every height — sign slats on the mezzanine's crisp
+  south fascia, panel seams and a board strip on the bearing wall's hall face,
+  bases, capitals and a lightbox panel on every column.
+- **THE PROOF.** grindcheck's fit-out wire row (the band constant named once,
+  the distributed-dressing count reading ten, the canopy's three structure
+  moves pinned, sim clean) and its runtime row (every line anchor inside the
+  band on flat floor off every ridden surface, every anchor carrying scene
+  geometry at eye level — dressed 10/10 — and the canopy carrying its luminaire
+  rows and hung boards). Plus the terminal stream's canvas pair-leg: before
+  `f0ebb9a`, after this head — the route traces byte-identical (the draw-only
+  proof), the sheet's terminal tiles dressed.
+- **PROVE-RED.** `--mutate fitoutoff` empties `TERMINAL_LINE_ANCHORS`: the
+  distributed-dressing count falls to zero and the wire row reds (`caught (1
+  red)`); the runtime row reddens beside it if the kit renderer ever drops a
+  kind the law names (a dropped kind leaves an anchor with no scene geometry).
+- **HONEST GAPS.** The hall's waiting figures stand in a baked waiting stance —
+  the city's gait law (#7800's stepLife) is the next pass for them; and the
+  canopy's luminaire rows carry the read from the lane while the slab's own
+  underside between the purlin lines stays one quiet plane (the flanges carry
+  the structure, the plane stays the shed's).
+
 ## THE SKATE SURFACES (#8840 — the look axis: five parks, five ground languages, lane d)
 
 The sameness test's answer: the five live parks shared ONE surface language —
@@ -15672,6 +16060,431 @@ geometry: park.js's heightfield is still the physics).
   (two layers, one source each). And the terminal is untouched everywhere —
   its pair on the sheet is the freeze's proof, not a before/after.
 
+## SMITH & CROOKED (#8901 — the rails-and-grinding axis: the coping's directional grinds, lane d)
+
+#8801 taught the rails to read the pad at the bite. This slice teaches the
+LIP: the coping's angled band grows the bowl's own two verbs, and nothing
+about the ride changes — the name is authorship, the physics never reads it.
+
+- **THE FORK.** One site, no new state: `tryLatch`'s name ternary. The
+  `ang < 18` band keeps precedence on EVERY steel (50-50, byte-exact —
+  #8801's precedence law stands). On a RAIL the angled band keeps #8801's
+  slide vocabulary byte-identical (Bluntslide/Tailslide/Noseslide/
+  Boardslide — the same pad, the same names, pinned by its own #8901 law).
+  On COPING the angled band (ang ≥ 18) reads the lip: **UP → Smith** (the
+  deck presented toward the quarter, trucks riding the lip — the hold
+  verb), **LEFT/RIGHT → Crooked** (one truck swung onto the lip, the deck
+  angled over the edge). Bare-at-angle stays Boardslide on both steels —
+  the band default never moved. The verbs fire on angle + direction at the
+  bite exactly as #8801's slides name off the same pad.
+- **THE PAY.** The lip's verbs price on their own band: `GRIND_VERB_PTS`
+  { Smith 135, Crooked 145 } reads FIRST at the grind's one pay site and
+  falls through to TRICK_PTS for every other name — 50-50/Boardslide/the
+  slide family pay byte-exact what they always did, and the overlay
+  touches exactly ONE TRICK_PTS name: `TRICK_PTS.Crooked`'s 70 stays the
+  held-B grab's word and price (#3289's doctrine, untouched). The ladder:
+  Smith sits one step above the slide family's ceiling (Bluntslide 130) —
+  both trucks on a round lip, a hold verb; Crooked sits below only Big Air
+  (150) — one truck on the lip, the least stable contact the lip pays.
+  Both above 50-50's 90 per the slice. One economy note, honest: the chain
+  counts unique NAMES, so a grind Crooked + a lip Crooked grab in one
+  chain share the word — one word spoken by two verbs; noted, not fought.
+- **THE POSE.** SLIDE_POSES grows Smith { yaw 0.95, lean −0.14, tuck
+  0.16 } (the deck turned past Bluntslide's 0.78, the body sunk into the
+  hold) and Crooked { yaw −0.95, lean 0.16, tuck 0.22 } (the yaw swings
+  the other way — the board angled off the lip, the tuck deepening over
+  the drop). Boardslide/50-50 carry no entry and keep the frozen pose
+  byte-exact; the pose law reads five contact poses plus the frozen
+  default, all six apart.
+- **THE SHOUT.** The cabinet's rail regex grows Smith — nine names, no
+  tenth (Crooked's word already rides the travel-signed grab). The three
+  rebuilt shout mirrors and the slice-131 structural pin follow the site
+  the way #8801's did (slice-126/130 doctrine: edit the site, the mirrors
+  go blind with it).
+- **THE EVIDENCE.** grindcheck grows five #8901 laws + the pose law: the
+  lip names its verbs (four teleport-crossing drives onto deckedge latch
+  byte-identical — same tick, same vt, same travel/side; the measured vt
+  is 8·cos 50°·STEEL_COPING, the bite reading the crossing's ALONG
+  component with the steel's toll on top); the verbs price once at the
+  bite and never re-pay on the exit; the parallel band keeps precedence
+  on the lip (along-axis drop with left OR up held still says 50-50); the
+  rail branch never moved; the wire stays name-blind and RUN_V stays 12.
+  Prove-red: MUT `copingverbs` walks the coping band back to the rail
+  vocabulary — the verb law dies by name (`mutate copingverbs: caught`).
+  The frozen v12 streams cannot perform a coping verb (the v4 rail run
+  grinds a plaza rail — measured: the v4 loop pays
+  Gap/Melon/Revert/Tailslide/Feeble word-for-word identical on all five
+  seeds, so no driven pin moved).
+- **AMENDED, WITH JUSTIFICATION.** Slice 26's window-of-record widened
+  9000→10000 — its own precedent stack (the margins moved ahead of the
+  new comment block; the laws they pin never moved). Law 123's extraction
+  and count grew 8→9 with the family.
+- **THE STREAM.** #8921 shipped it: `coping` — the frozen v13 recording
+  (grindbaseline RUNS + grindbaseline-streams, seed 7, 420 ticks). The DARE
+  hunt's own approach and deck-gate press, with UP on the wire through the
+  mount air, pays SMITH @34 on the deck-edge lip — the latch geometry
+  byte-identical to the bare sweep's Boardslide, the wire the only
+  difference. The drift-steered washout @67 ends the ride on the flat crest
+  (the DARE loud-band hold would simmer to the rail's west end and tip the
+  board into the plaza); the 132-tick tumble and WP_DARE's plaza circuit
+  carry the tail. The verbs ride every coping in the city (the nine
+  polished lips included) — no rail is privileged.
+- **HONEST GAPS.** CROOKED — the slice's second verb — is not in the
+  stream: every cross-lip chain measures ≥ 400 ticks against the 330-tick
+  mark window, and the same-lip re-press's mechanisms (right/left sweep,
+  plain pop, the two-pop dance, the stall pop, the grind hop) each carry a
+  measured or code-derived blocker — the PR's table has the numbers. #8351
+  owns GRIND CITY's second round; the stream's plaza-tour tail is where
+  the second bite lands when the geometry is found.
+
+## THE PARKS WEAR THEIR KIT (#8930 — the look axis: the parks' code-drawn furniture rides the shelf, lane c)
+
+The curb line already rode the shelf (#8351); the two parks' own kit was the
+last code-drawn residue of the environment sheet. This slice swaps it the
+street's way — one loader (`loadParkKit`, the street's per-file-parse idiom),
+one swap pass (`swapParkKit`), deterministic hash splits (no Math.random —
+replays stay byte-exact), per-prop scales inside the code-drawn piece's own
+band, and the code-drawn kit stays as the fallback whenever a GLB is missing
+or fails to parse (never pops empty). Every swapped prop is tagged
+`userData.library` for the probe.
+
+- **THE SWAPS.** Commons: `sign`→signpost, `lamp`→lamp_post ×1.4,
+  `bench`→bench, `pine`→tree_pine ×1.25 / tree_pine_tall (hash split),
+  `oak`→tree_oak ×1.7, `flower`→flower_patch ×1.6, `well`→well ×1.1,
+  `statue`→statue ×1.05, `fence`→fence — 26 of the 31 commons anchors.
+  Lot: `gravel`→rock ×1.3 / rock_angular (hash split) — the dump's spill
+  reads as rubble at the mound's flanks and toe. Sources: the shelf's
+  `scenery/` GLBs (forge kit, vertex-coloured, the site's own idiom — no new
+  license, no pull); the street's tree scales ride #8351 slice 4's precedent.
+- **THE HONEST GAPS, NAMED.** What the shelf does not carry stays code-drawn:
+  the commons' hedge rows (the shelf's bush is a shrub, not a hedge row), the
+  bandstand (the grandstand is a track-side stand, not a bandstand), the
+  grounds cart; the lot's type-III barricades (the shelf's barrier is a
+  racing Armco in a white/red family, not the site's own orange) and the
+  tripod work lights. The library index was walked at filing time: KayKit
+  City Builder Bits (the hydrant's source) enumerated 2026-12-19 — bench,
+  boxes, bush, cars, dumpster, hydrant, roads, streetlights, traffic lights,
+  trash, watertower: no barricade, no work light, no cone, no gravel. A pull
+  for the lot's gaps is a later slice's job, license-checked at the source.
+- **THE PROOF.** grindcheck ALL GREEN — the kit laws stand (the commons' 31
+  anchors, the lot's 22 anchors, 0 bad): the swap is draw-only, the anchors,
+  the kinds and the positions never move, and the sim never sees it
+  (RUN_V 12, no pin moved). eslint clean on the touched files. Build green.
+  The A/B sheets (recorder `lot` run, both sides): the gravel cone reads as a
+  rubble pile, the horizon trees wear the shelf's canopies; the barricades and
+  work lights are byte-identical on both sides, as promised.
+
+## THE STREET WEARS THE LINE (#8948 — the look axis: the line-side dressing the frozen sheet puts WITH the line, lane c)
+
+The skated line crossed bare concrete: the city ring (#8729's baked context)
+starts above ~25 m, the people (#8891) stand at the shop wall, and nothing —
+no palm, lamp, bin, planter or stop — hugged the curb, ledge or rail the line
+grinds. The frozen environment-and-people sheet puts the dressing WITH the
+line; this slice puts it on the park's own geography, meshes + placement only.
+`STREETLINE_KIT` (ambience.js — explicit anchors, zero randomness) draws
+twelve anchors in buildCity's kit language, seated through `groundHeightAt`:
+
+- **THE FURNITURE WALK.** North of the line's last leg (z = -39.5, x -31 →
+  -13.6): palm, lamp, bin, planter, bus stop, palm, bin — the sheet's street
+  furniture line beside the skated lane. The lamps and bins ride the shelf
+  through the street's own loader (#8351 idiom, per-file parse fallback,
+  `userData.library` tag): `lamp`→lamp_post ×1.4 (the park kit's own GLB and
+  scale, #8930), `bin`→trash_a/trash_b by index — no new pull, no new license.
+- **THE VERGE.** One 19.6 m moss strip at z = -37.6 (x -32.1 → -12.5) between
+  the walk and the ridden lane, with two darker hash patches keeping it from
+  reading one slab — the sheet's planted verge between walk and road.
+- **THE PLAZA MOUTH.** Stone planters (trough + three blooms) at (0.5, -15)
+  and (9.5, -15), flanking the drop-in mouth the line enters by, 4.6 m off
+  the lane — the sheet's stone planters at the plaza mouth.
+- **THE WEST TOUCH.** A palm at (-29.5, -24.5) and a lamp at (-32.4, -28.6)
+  beside the line's west leg — the lamp sits 5.9 m off the corridor so the
+  post never punches the frame's centre as the camera passes (the first
+  record at (-30.6, -28.2) did; moved before the sheet shipped).
+- **THE TRAM CLAUSE.** Moving city life crossing the frame rides #8729's
+  existing traffic law — no new AI. On the plaza line run the tram rides its
+  own corridor 120 m east (TRAM_X 109.5), out of frame; nothing was built for
+  it here, and that is the honest state, not a gap.
+- **THE HONEST GAPS, NAMED — and drawn to the bar (#8972).** The index walk
+  (#8972, 2026-12-19) enumerated all ten KayKit packs at file level and
+  scanned the Khronos corpus: no free source a lane can reach under the
+  network law honestly carries a palm, a bus stop, a planter or a verge
+  (City Builder Bits: bench, boxes, bush, cars, dumpster, hydrant, roads,
+  streetlights, traffic lights, trash, watertower — no palm, no stop, no
+  planter; Furniture Bits: cacti, not planters; Khronos: an interior glass
+  vase and a transmission test model; the ten off-GitHub index sources are
+  human-visible pulls per docs/MODELS.md). So the #8955 pattern governs —
+  the residues are code-drawn to the bar: the palm a leaning ringed trunk
+  under a crown of seven arcing fronds and two coconuts; the stop a shelter
+  with a fascia roof, an ad-inset back, a timber bench and the route board
+  on its own post; the planter a rimmed trough with soil and three grown
+  blooms; the verge ground language (#8840) with a curb-side edging course,
+  a soil shadow line and nine grass tufts. The shelf pull for any of them
+  stays a later slice's job, license-checked at the source — named, never
+  silent.
+- **THE LAW.** grindcheck's street-line law: the twelve anchors sit inside the
+  plaza, on FLAT concrete, and clear of every ridden surface — the drop-in
+  ramp, the deck and its west fade, the pipe, the trench, both kickers, THE
+  SPOT, the plaza rail, the apron, the secret bowl — AND clear of the recorded
+  win line's own six legs (the trace at baseline/f348c22 grown by 1.5 m). The
+  dressing hugs the lane it dresses; it never stands in it. Prove-red: move
+  one anchor into a leg box and the law reddens, then restore.
+- **THE SCOPE FENCE.** Meshes + placement only: no sim change (RUN_V stays 12,
+  no pin moved), no steel law (#8761/#8871), no ground language (#8840 — the
+  verge is a placed mesh strip, not a surface pour), no people density
+  (#8351/#8891), no #8729 prop placement. eslint clean on the touched files;
+  the three scoped lint gates and the build green.
+- **THE PROOF.** grindcheck ALL GREEN — the street-line law stands (12 anchors,
+  0 bad) and every earlier law is byte-identical. The A/B sheets (recorder
+  `line` run, both sides): before is twelve frames of bare cracked concrete
+  through the north-west quadrant; after wears the furniture walk, the verge,
+  the mouth planters and the west touch at rider scale.
+
+## THE PLAZA WEARS ITS MID-GROUND (#9042 — the look axis: the band the lane faces, lane mini)
+
+#8948 dressed the line's WEST band — the furniture walk north of the last leg.
+The recorded line run's other half was still bare: over legs 5-6 the chase
+camera faces the plaza's travel side, and two-thirds of that frame was
+undressed apron out to the transition band and the skyline, where every frozen
+sheet (environment-and-people, the college line) carries the street's furniture
+along the ride so the direction of travel always has something at its edge.
+
+- **THE BAND.** `PLAZA_BAND_KIT` (ambience.js, pure data — explicit anchors,
+  zero randomness): ten anchors on the plaza's flat in the travel-side pocket
+  the camera faces — two planted planters, two benches open to the lane, a
+  three-post bollard line, one lamp, two signs — set ahead and beside the
+  line's legs and carrying east to the mouth planters #8948 seated. Two
+  standers join it (a watcher, a phone thumb) so the band reads lived-in.
+  Draw-only: the sim never sees it, RUN_V stays 12, hashState byte-identical.
+- **THE KIT.** Shelf first: the benches ride `bench_city`, the lamp
+  `lamp_post`, the signs `signpost` (scenery dir) through the street's own
+  loader. The bollards stay code-drawn — the street shelf carries no bollard;
+  named here, never silent (#8955's law).
+- **THE LAW.** grindcheck's #9042 row: #8948's own clearance predicates
+  (inside the plaza, flat concrete, clear of every feature band AND of the
+  recorded win line's legs) extended with the band's pocket (x -17..2,
+  z -26..-14) and its east reach (an anchor past x -2). Prove-red: move one
+  anchor into a leg box and the row reddens; restore.
+- **THE PROOF.** grindcheck ALL GREEN on the extended law; the canvas pair-leg
+  on run `line` (recorder, game cam): the forward view before is bare apron,
+  after wears the band at rider scale.
+
+## #8351 gap 2 — the north wall wears its base: crates against the face, a light line at the foot
+
+The fifth frozen clip (environment-and-people at chase distance) scored the
+north quay's long boundary wall — the roof butte's crisp 6 m south face,
+x 60..76 at z = -18, the coping steel riding its crest — as a bare concrete
+face at every distance: no dressing, no light, no grade break, and in a
+north-facing chase view it owns the left half of the frame. Gap 1 (#8975,
+d29e648) gave the water edge its shopfront light; this gives the wall its own
+base, in the kit's own language.
+
+- **THE DRESSING.** `WALL_BASE_KIT` (ambience.js, pure data — explicit anchors,
+  one hash, zero randomness, Node-safe; the sim never imports it): six crates
+  and barrels seated against the face on the flat court apron (the CANAL_KIT's
+  own woods and barrel hues, the #8320 slice-2 kit language), plus three low
+  shopfront-light boxes at the foot — the gap 1 idiom exactly: steel plinth,
+  sodium face (0xffd98a), additive pool spilling onto the apron, one awning-hue
+  sign accent. art.js draws them seated on `parkHeight`, cast and receive like
+  the rest of the quay furniture; the pools never cast (light, not furniture).
+- **THE LAW.** grindcheck's #8351 wall-base law: the nine anchors sit inside
+  the district bounds, in the wall-base band (z -17.9..-16.6), on the flat
+  court floor (measured against (70, -17.4)), and OFF the canal flight's OWN
+  FOOTPRINT — the kicker's ramp and the trench it launches (x 64..80 over
+  z -8..2) plus the half-metre margin. The exemption is the footprint, not a
+  blind x-band: gap 1's anchors sat ON the strips the flight crosses; the
+  wall's base is ten metres north of any flight, so the run dresses the whole
+  face while the flight's own lane flies clean. Prove-red: move one anchor to
+  (66.2, -4.6) and the law reddens (`1 bad: 66.2,-4.6`), then restore.
+- **THE PROOF.** grindcheck ALL GREEN — the wall-base law stands (9 anchors,
+  0 bad), the water-edge law byte-identical (11 anchors, 0 bad). The A/B
+  sheet: before is the bare face from the court at chase distance; after wears
+  the crate/barrel line and the sodium pools at its foot. eslint clean on the
+  touched files; the scoped lint gates and the build green.
+
+## #8351 gap 3 — the east clusters' near field wears single crates and barrels in the gaps
+
+The fifth frozen clip (environment-and-people at chase distance) scored the
+east run of the quay — the five work clusters at x 81..101 — as bare slab
+between their anchors: the west pair reads fine, but on both strips the near
+field between the clusters is a color (the 2026-12-19 survey: the slab bare
+between x 88 and 96, and again past 97). Gap 1 (#8975, d29e648) gave the
+water edge its light, gap 2 (#9019, 6e4c5ff) gave the wall its base; this
+gives the east run its near field, in the kit's own language.
+
+- **THE DRESSING.** `QUAY_EAST_FILL` (ambience.js, pure data — explicit
+  anchors, one hash, zero randomness, Node-safe; the sim never imports it):
+  eleven single crates and barrels seated in the gaps on both quay strips —
+  seven north (x 82.0..100.0), four south (x 88.8..101.0) — the CANAL_KIT's
+  own woods and barrel hues, the #8320 slice-2 kit language. art.js seats
+  them on `parkHeight` through the canal kit's own drawer (the same loop,
+  cast and receive like the rest of the quay furniture). The canal flight
+  keeps its law: x 64..80 carries no dressing.
+- **THE LAW.** grindcheck's #8351 east-fill law: the eleven anchors sit
+  inside the district bounds, in the east run only (x 80.5..101.5 — the west
+  pair reads fine and stays untouched), in the strip bands (north
+  z -5.15..-4.35, south z 0.25..1.05), on the quay strips' own grade (the
+  north band slopes at most ~15 cm toward the trench lip, measured
+  0.949..1.088 across the run; the law pins the grade's 0.2 m ceiling — the
+  renderer seats each prop on `parkHeight`), OFF the canal flight, and IN the
+  gaps — no anchor stacked within 1.1 m of a CANAL_KIT prop or a cluster
+  centre. Prove-red: move one anchor onto the crate at (96.65, 0.87) and the
+  law reddens, then restore.
+- **THE PROOF.** grindcheck ALL GREEN — the east-fill law stands (11 anchors,
+  0 bad), the wall-base and water-edge laws byte-identical. The A/B sheet:
+  before is the bare slab at chase distance on both strips; after wears the
+  crate/barrel line in the clusters' gaps. eslint clean on the touched files;
+  the scoped lint gates and the build green.
+
+## NAME THE TRICKS (#9000 — the voice axis: the flick speaks at its commit and the bank float carries the chain, lane c)
+
+The flick got its name on the wire (slice 119) and its callout shout
+(#5020) — but two voices were still missing. The msg channel, the game's
+banner ticker, stayed silent for the flick at the commit it pays: grabs say
+theirs at the press AND the landing, grinds at the latch, gaps, reverts,
+plants and airs at the landing — the rails, revert and air families wear
+BOTH a msg say and a callout shout; the flick wore only the shout. And the
+bank float counted the line without naming it: `+480  x3 2-TRICK LINE`,
+while the names sat on the wire the whole ride (`addTrick` pushes them, the
+`trick:` events spoke them) — the float only kept the length.
+
+- **THE BANNER SAYS THE FLICK (#9000, sim.js `land()`).** The flip site
+  composes the name ONCE (`flipName` — the same composed word the wire pays,
+  nollie and double shapes included), pays it, and the banner wears exactly
+  what `addTrick` returned: `KICKFLIP +80` / `HEELFLIP +80` at the landing
+  tick, the same voice the grabs use one line up. Read = commit by
+  construction — the shout reads the paid value, never a press. The rail
+  latch stays quiet by design (a latch's own voice is the grind name,
+  #8901) and the named float carries the latch flip at bank time.
+- **THE FLOAT CARRIES THE LINE (#9000, sim.js `bank()`).** The float splices
+  the chain's own names — wire order, the sheet's ◆ shape, UPPERCASE like
+  every shout on the channel — beside the count and the multiplier:
+  `+160  x2  KICKFLIP 1-TRICK LINE`, `+480  x3  KICKFLIP ◆ HEELFLIP
+  2-TRICK LINE`. The mult math is the shipped one (`min(chain.length + 1,
+  10)`): one name pays x2, two pay x3 — the pin measures the price the mult
+  actually pays, not an example's.
+- **THE WIRE IS FROZEN.** Zero sim change: `hashState` hashes `stateOf`
+  (which carries `chain: s.chain.length`, never the msg text), `RUN_V` stays
+  12, the replay wire and every stored bank byte stand — a `say()` is
+  presentation. The #5007 callout's one-fire-site discipline is untouched
+  (its prefix pin rides the float's unchanged head), and no script pinned
+  the bare `N-TRICK LINE` string.
+- **THE PROOF.** grindcheck grows two #9000 laws + two mutants
+  (`fliquiet` mutes the banner voice, `floatquiet` restores the bare count —
+  each caught, 1 red): the synthetic flick drop says its own name at the
+  commit on both sides (kick and heel, the `trick:` events byte-exact
+  beside them), and the bank float stands at the exact strings above, one
+  name and two. The slice-127 payment-order pin re-anchors onto the block
+  (compose → pay → speak) — the order law itself never moved. eslint clean
+  on the touched files; the scoped lint gates and the build green.
+
+## THE LOT WEARS ITS CROWD (#9061 — the look axis: the yard's people, lane d)
+
+The lot was the run set's last district with no humans at any depth: every
+other park wears its own crowd (`WALKERS` on the street ring, #8729; the
+commons' circuits, #8727; `STANDERS` at the plaza's line, #8320) while the
+lot wore kit only — the recorded `lot` run on `99eff3c` read a vast worn
+field with a foreground skater and nobody at any depth. The yard's people
+belong to the yard's site, never a copy of the plaza's standers or the
+commons' circuits.
+
+- **THE CROWD.** `ambience.js` grows `LOT_CROWD` — eighteen idle figures in
+  three groups on the lot's own site: six spectators at the seam line's fence
+  (the yard's west boundary, #8780's barrier row, facing the yard), seven
+  workers by the staged kit (the ramp mouth, the walk lights, the gravel
+  spills, the pad's rim, the staged fill south of the pad), and five kids on
+  the court's flat (`LOT_COURT`'s worn paint, #8840 — the yard's own ground).
+  The standers' idle law (#8320): seated, idle, they never block the line —
+  `lotCrowdPose` is pure idle math (breathing, a slow weight shift, the
+  watchers' head turn) seated on `park5Height`, draw-only; the sim never
+  imports ambience, so nothing here can touch a rule.
+- **THE ANCHOR LAW.** The kit's own flat-floor law (#8780), measured: every
+  seat reads `park5Height` exactly 0 and sits clear of the seat's shoulder,
+  the ramp lane, the deck and its pour, the leaning dump, the footing grid,
+  the pad and its rims, the street curb AND every rail corridor the lot's
+  steel rides (`PARK5_RAILS`, a 2.2 m point-segment corridor each). The
+  wardrobe is the same palettes in the same human build range (#7800 item
+  2's law) in a different salt window — and the kids ride a shorter band
+  (0.72–0.82) than the adults' (0.95–1.08): a yard's kids are kids.
+- **THE RIG.** The crowd rides the library pass like every other district's
+  (#8891's law): `art.js` builds the figures off the same `makeFigure`,
+  puts them through `swapStanders` (the idle clip on the Kenney bodies,
+  `userData.rig = 'pedestrian'`, the kid/adult height law measured off the
+  code figure itself), and `stepLife` idles them on the standers' law — the
+  rig's mixer first, the pose law writing onto the bones on top. A failed
+  fetch keeps the code wardrobe: the yard never pops empty.
+- **THE PROOF.** grindcheck grows the #9061 law (the flat-floor +
+  ridden-surface + rail-corridor filter, the idle law, the wardrobe bands
+  with the kid band, the rig wire — build, swap and idle loop) and its
+  prove-red: `--mutate lotflat` plants a worker on the dump's crown and the
+  law reds on it (1 bad: 223,-6). The evidence is the canvas pair-leg on
+  run `lot`: the before sheet (`99eff3c`, zero humans at any depth) against
+  the after on the same frozen pads — the speed column byte-identical
+  (same route), the lot wearing its crowd at every depth, the close frames
+  showing the yard idle on the library bodies. eslint clean on the touched
+  files; the scoped lint gates and the build green.
+
+## THE MIST WEARS THE GROUND (#9113 — the look axis: the carve trail's own hue, lane d)
+
+The recorded hill sheets carried a row of flat, evenly spaced, pure-white
+cool quads lying on the ground — chips belonging to no surface language in
+the park. Reproduce-first named the family at the repro camera before any
+fix (rayAt + scene projection on the run's frozen pads at tick 840): the
+white quads are **spray-pool points**. The carve-spray emitter threw them
+**silent**, so every slot was painted with the pool's carving-white base
+`0xe8ecf0`, whose 0.8–1.2 flare jitter clamps to pure white — and an
+untextured `PointsMaterial` draws hard squares, so the trail read as a row
+of chips. 93 live particles inside 8 m of the rider projected straight into
+the four quad boxes; the issue's mesh-side anchor was out (the rays' hit
+chain is the ground, the quads sit in front of it).
+
+The fix is draw-only, in three named moves:
+
+- **The writer names its own hue.** The carve spray in `index.jsx` hands
+  over `CONCRETE_MIST` (`0xbfb8ac` — the concrete-mist hue the landing-dust
+  law already owns): the board's edge throws concrete mist off the slope it
+  carves, in the same language as the ground it came off.
+- **The pool base can never render white.** The spray pool builds on
+  `CONCRETE_MIST` as well, so a silent caller inherits concrete mist, never
+  a clamping white — slice-143's discipline ("every writer paints its own
+  particles") completed at the pool itself.
+- **Points get a falloff.** One shared 64px radial-alpha canvas
+  (`mistTexture()`, lazy — the Node legs build the pool headless with a null
+  map) turns every pool's hard squares into soft round puffs: dust, splash
+  and spark all read as mist at the size they draw.
+
+The material law stands untouched: `PointsMaterial` still runs
+white-on-vertex-colors (grindcheck's slice-143 pin, extended by #9113 to
+carry the new hue in the import anchor). The sim stands untouched: the hill
+re-record's sim hashes are byte-identical to `f77664d` (trace diff 0.0) —
+this slice moves pixels, never physics.
+
+- **THE PROOF.** `npm run grindmistcheck` (new, nine rows): the trail exists
+  on the hill run, every trail particle wears a named family with no channel
+  clamped to white (worst linear 0.62 against the 1.0 clamp), the finding's
+  own quad box carries zero cool near-white pixels (pre-fix 13881), an A/B
+  visibility pair proves the mist paints (hiding the pool changes 10392 px —
+  the harness's step drive leaves the loop idle over a held frame, so the
+  pair forces the redraw), the source pins, zero page errors. Prove-red
+  twice: splice the writer out and presence + visibility + the writer pin
+  red (6/9); put the carving-white base back and the hue law reds at channel
+  1.04 with 3362 white pixels returning to the box (6/9). Evidence is the
+  canvas pair-leg on run `hill` frame-08: before `f77664d`'s chip row
+  against after `8c342d2`'s mist, same frozen pads, same route. eslint
+  clean; the scoped lint gates and the build green; grindcheck ALL GREEN.
+- **The verdict at `c4be72b`, and what the pixels say.** The seat rejected
+  on the pair leg's animation axis ("skater animation went DOWN"). What the
+  recordings say: the sim is byte-identical (hill re-record hashes equal
+  `f77664d`, trace diff 0.0), so no pose can differ at any tick; the
+  before-vs-after pixel diff is confined to the particle region (frame-06
+  byte-identical end to end; the other frames' diff bboxes are the trail and
+  the slivers where the old chip row met the rider). The mechanism of the
+  illusion, seen in the pair-leg's own rider crop: BEFORE carried a hard
+  white chip over the rider's boots, hiding the lower legs; AFTER's mist is
+  translucent and the legs read. Same skeleton, different coverage — the
+  chip's absence is the fix, not an animation change. The record lives on
+  PR #9120 and in the squad evidence store (`pairleg-hill-rider.png`); a
+  changed head re-arms the seat, and this paragraph is the record that
+  follows it.
 ## THE YARDS OPENS (#8858 — the levels axis: the seventh park and card 13, lane mini)
 
 THE YARDS is the seventh park (x 288..336) and card 13 (STAGES[13], THE

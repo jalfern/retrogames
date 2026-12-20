@@ -37,7 +37,9 @@ takeoff throws OVER.
   glade and the crash-obstacle trees/rocks are plan entries, their primitives
   derive from the plan, and the swap removes exactly the primitives whose GLB
   landed), neon rails and city pylons, rigs
-   that crouch/grab/spin/flip/tumble, spray sprites. `index.jsx` is paint,
+   that crouch/grab/spin/flip/tumble, spray sprites (#8935: the spray is a
+  per-particle size/alpha points shader — mixed grain, sine-decayed alpha over
+  life, landing rooster tails — not one uniform `PointsMaterial`). `index.jsx` is paint,
    sound, HUD and input only. #731: trees span all four shelf species
    (`tree_pine`, `tree_pine_snow`, `tree_pine_tall`, `tree_oak`) picked per
    instance, with continuous scale/rotation spread and a per-instance material
@@ -642,10 +644,11 @@ goes red; restore → 257 green.
 
 The original opened on a character select: riders across classes, each with its
 own statistics. Here the six seats were only CPU pace caps. Now `ROSTER`
-(sim.js) carries six original riders in three classes of two — ALLAROUND,
-FREESTYLER, DOWNHILLER — each with three modest multipliers the sim actually
-applies: `top` (the speed ceiling, riding the existing pace law), `spin` (spin
-+ flip rate) and `tuck` (the aero push). The character select screen opens on
+(sim.js) carries the eight original riders (#9024 — the cabinet wore eight)
+in three classes — ALLAROUND, FREESTYLER, DOWNHILLER — each with three
+modest multipliers the sim actually applies: `top` (the speed ceiling,
+riding the existing pace law), `spin` (spin + flip rate) and `tuck` (the aero
+push). The character select screen opens on
 every start of the session (attract keys/taps first); desktop browses with
 ← → and rides with Space/Enter (Esc backs out), a phone taps a card once —
 tap IS browse + ride. The pick rides the player seat through every heat
@@ -671,7 +674,251 @@ takes a rider back). The result sheet names the earned rider(s). `ssxcheck`'s
 unlock section proves the table's shape, every law, and the persistence
 round-trip (prove-red: the podium law's `<= 3` broken → one red, named).
 
+**Stage 3 — the career book (#9002 scout, slot d).** The unlock ladder earns
+riders; the career book is what the mountain keeps between runs. The original's
+World Circuit paid a medal per set, XP that grew the rider, and a NEWBIE→MASTER
+rank ladder; the reward loop is the same on our books: `medalFor` (race: the
+final standing's place pays gold P1 / silver P2 / bronze P3, P4+ nothing;
+showoff: the house bank pays x1/x5/x10 bronze/silver/gold — a cleared house
+always pays at least bronze), `xpFor` (race place points x10, showoff
+score/100), `rankFor` over ten names at the `RANK_XP` marks, `bankCareer`
+(monotone — a repeat never takes a medal back). Warmup and freeride bank
+nothing, so they win nothing — the unlock ladder's own law. The book persists
+per device (`ssx.career.v1`, guarded — corrupted is a fresh career yet); the
+result sheet speaks the pay (medal · +XP · RANK · tally) and the select wears
+the standing (`data-career-line`). `ssxcheck` proves every law pure, the bank
+monotone, the round-trip, and the two render pins.
+
+**Stage 4 — the last two seats (#9024, slot e).** The cabinet wore eight; the
+select wore six. The ladder grew to the full roster with the two seats the
+house's own medal tiers open: `SILVER IN THE HOUSE` (a showoff ride banking
+5x the target — the silver the house already pays) opens NOVA (FREESTYLER,
+the spin king at 1.07), `GOLD IN THE HOUSE` (10x — gold) opens VEX
+(ALLAROUND, the balanced ace). The laws are still pure, now functions of
+`{mode, end, place, score}` exactly as the sim ends it; seats are
+APPEND-ONLY — the saved book (`ssx.riders.v1`) holds rider INDICES, so the
+first six never move and a reordering would hand a player the wrong riders.
+`RIDER_COLORS` grew with the roster (the select swatch indexes it — a hole
+would crash the screen); the select is a 4+4 desktop ladder and a 3+3+2
+phone grid. `ssxcheck` +5 gates (511/511): the eight-seat table, one color
+per seat, the last two seats riding, both tier laws at the boundary (one
+point below silver opens nothing new), and the medal-tier alignment
+(#9002 ↔ #9024 — the gates are the medals the house pays).
+
+## Secret venues (#9023)
+
+The original hid two special courses behind play — Pipe Dream (Showoff-only)
+and Untracked (freeride-only). This rebuild hides two too, earned the way the
+rider ladder earns. `course.js` carries the spines in a separate
+`SECRET_SPINES` shelf at the slots PAST the six rotation mountains (indices
+6/7, exported as `ALL_COURSES`); `COURSE_COUNT` stays 6, so `tournament()`
+never deals a venue to the race and the rotation audit stays a six-mountain
+rotation. `buildCourse` takes the secret slots explicitly and keeps the RAW
+idx on the course — the scenery seed and `rollPhase` derive from it, so a
+venue's dressing never collides with a rotation mountain's.
+
+**PIPE DREAM** (night, Showoff) is the halfpipe mountain: four pipe sections
+(`{f, power, w}` — the lift keys on |x| against the wall factor, strongest at
+the walls, fading past the lip) carry the rider up the transitions, five
+kickers and a crevasse gap supply the air, and four crystals sit on MEASURED
+flight corridors. The corridors are not eyeballed: the apexes were read off
+the seed-stable player flight line (seeds 0–4 agree to the metre; only CPU
+misses vary), so every ride brushes all four — the provisional placements
+that sat past the landings and brushed nothing were rewritten against the
+measurement. **UNTRACKED** (dusk, freeride) is the absence of a course: tree
+density 0.62 (denser than TIMBER LINE), nothing built — no pipes, no rails,
+no crystals; two gullies, two chutes, three small kickers, and a freeride
+line that never brushes a hazard it does not have.
+
+The laws are pure and live beside the rider ladder in `progress.js`:
+`qualifiesVenues({mode, end})` — one Showoff WIN opens PIPE DREAM (`BEAT THE
+HOUSE`), one FINISHED freeride opens UNTRACKED (`FINISH A FREERIDE`). A
+showoff timeout, a race, a warmup, an empty book open nothing. The book
+persists per device (`ssx.venues.v1`, guarded; a stale id drops against the
+known venue ids, a corrupted book falls back to locked — all venues start
+locked).
+
+The select wears a venue row for the pending mode: locked it teasers
+`??? SECRET VENUE · EARN: <gate>` (the locked cards' own tease), earned it
+toggles the ride ON/OFF with ↑↓ on a keyboard or a tap on a phone (the 2P
+chip's path); a locked venue refuses with the card's blip. The row hides on
+race — no venue exists there — and a mode switch drops the toggle. `opts.venue`
+rides into `makeGame` and the sim enforces ONLY the mode law: an unknown id
+or a mode mismatch is ignored and the game is byte-identical to the
+pre-venue build (the warmup chain and DebugKit passes no venue). `g.venue`
+records the ride; the HUD names the venue's own mountain on it (`rotationName`
+would lie about the spine under the rider's feet). `stateHash` carries the
+venue conditionally, so every solo rotation hash stays byte-identical. The
+result sheet names what opened (a banner beside the earned-rider one) and the
+venue the ride wore. Showoff's finish loop teleports the rider back to s=60
+without rebuilding, so a venue showoff loops in place like the rotation's.
+`ssxcheck` +30 gates (571/571): the shelf, the mode law, hash determinism,
+all five law cases, the persistence round-trip, and the two proof rides —
+the autopilot beats the house on PIPE DREAM (4/4 crystals) and banks the
+freeride on UNTRACKED. `ssxmountaincheck` audits all eight courses now:
+both spines are mountains by every rule the audit imposes.
+
 ## Honest gaps (filed as the polish pass)
+
+### Scout (forge slot a, 2026-12-19, #9156) — played: attract (live scene,
+the 1 RACE / 2 SHOWOFF / 3 FREERIDE chips, the WATCH button), the character
+select (eight cards, stat bars, the locked EARN lines, the career row, the
+COUCH 2P chip; ←/→ rider · ↑/↓ venue · T 2P · Space confirm · Esc back), the
+warmup slope on real keys (one mistimed jump, then a landed trick 189 ×2 with
+the trick-name pop live), the watch path through the attract WATCH button, and
+the 390×844 phone legs (tap-to-select rides; the full pad in run) — zero page
+errors on every leg. Two player-visible bullets; the top one closed and
+shipped the same session:
+
+- **CLOSED (#9156, forge slot a 2026-12-19): the trick name painted through
+  the instructor.** The pop row lives IN the top band (the band holds the
+  chips, the pop and the AIR row), but the instructor card carried a painted
+  slot — 15% on desktop and portrait, 11rem only in compact+roomy. Measured
+  pre-fix: band bottom 126.5px at 1280×720 vs the card's 108px; 143px vs
+  126.6px at 390×844 — the card sat ON the pop row on both, so the trick name
+  painted through the INSTRUCTOR card exactly during the warmup the game
+  teaches tricks with (shot-verified: "…AIR +189" through the card). The fix
+  is measured, not painted: a ResizeObserver on the band carries its live
+  bottom edge and the card rides 8px under it on every geometry (render-only,
+  sim untouched; the #8543 compact law and the tallPhone cap stand).
+  Post-fix measured: card top 134.5px @720p and 151px @844 — band bottom + 8
+  on both, and the pop/`land`-coach pair fires on the same sim tick, so with
+  the card under the band the two can never share pixels. ssxcheck's #8543
+  pin rewritten to the measured law (571/571).
+- **OPEN (#9170, filed for a build lane): the watch-exit path leaves the
+  attract chips over the live HUD.** After the attract WATCH run the frame
+  shows the attract chips (1 RACE / 2 SHOWOFF / 3 FREERIDE / WATCH) over the
+  play HUD's pop and hint line — the screen-mode gate and the HUD's opacity
+  gate are out of sync on that path (shot-verified frame; the mechanism is
+  the suspected owner, not a proven one). A build lane's next rung: one owner
+  for the gate.
+
+### Scout (forge slot d, 2026-12-19) — played: attract (live scene, the
+1 RACE / 2 SHOWOFF / 3 FREERIDE chips), the character select (six cards, the
+locked EARN lines, Esc-back to attract), the warmup slope on real keys (92
+tricks · 120,542 pts · 2 hazard crashes, meter pegged 100, chain cap 3, P1 —
+then the WARMUP COMPLETE sheet and the instructor card), tournament heat 1
+against the field (place P3→P6 as the pack passed; hazard crashes named rock /
+tree / crevasse; the bail law proven — a mid-rotation landing is a bail), the
+trick naming live ("OVER!! INDY AIR +1488"), the 390×844 phone leg (tap-to-
+start, the card tap rides — mode=race phase=run — and the select's career
+line), and the ONLINE lobby probe (?net=host: HOST A RACE, a room code to
+copy, cap 4, the CPU seats and the share-code line — no title chip by design)
+— zero page errors on every leg. Four player-visible
+bullets; the top one closed and shipped the same session:
+
+- **CLOSED (#9002, forge slot d 2026-12-19): the career had no reward loop.**
+  The original's World Circuit was the mode players spent most of their time
+  in (SSX (2000), EA Canada): a three-heat set paid a MEDAL (gold P1 / silver
+  P2 / bronze P3), medals paid EXPERIENCE that grew the rider's stats, and the
+  experience walked a rank ladder from NEWBIE to MASTER — Showoff medals scaled
+  off the course targets. Here every run ended at zero but the three earned
+  riders: no medal language on any sheet, nothing that grew between runs, no
+  standing to read. The fix is the same loop on our books, pure and guarded
+  like the rest of progress.js: `medalFor` (race: the tournament place pays
+  gold/silver/bronze, P4+ pays nothing; showoff: the house bank pays x1 bronze
+  / x5 silver / x10 gold — a cleared house always pays at least bronze),
+  `xpFor` (race place points x10 — the 10/7/5/3/2/1 table rule 6 already pays;
+  showoff score/100), `rankFor` over the original's ten names (NEWBIE→MASTER
+  at the RANK_XP marks), `bankCareer` (a repeat never takes a medal back). The
+  result sheet speaks the pay — "GOLD MEDAL · +100 XP · RANK SENSEI" plus the
+  gold/silver/bronze tally and runs banked — and the select wears the standing
+  (`data-career-line`). Warmup and freeride bank nothing, so they win nothing —
+  the same law the unlock ladder lives by. The book persists per device
+  (`ssx.career.v1`, guarded — a corrupted book is a fresh career yet). Proven
+  in the browser the same session: a SHOWOFF ride banked 39,772 pts and the
+  sheet paid BRONZE MEDAL · +398 XP · RANK SENSEI over the tally line; a seeded
+  book reloaded as RANK VETERAN · GOLD 1 · SILVER 2 · BRONZE 3 on the select,
+  and a corrupted book fell back to a fresh career.
+  `ssxcheck` +18 gates (506/506): every law pure, the bank monotone, the
+  persistence round-trip, and the two render pins (the sheet speaks the pay,
+  the select wears the standing).
+- **CLOSED (#9022, forge slot a 2026-12-19): the couch seat shipped.** SSX
+  (2000) ran two players split-screen on one couch; this rebuild now does too —
+  a COUCH 2P chip on the select (fine-pointer screens only; the select is
+  offline by construction, so it never meets a lobby) plus the T hotkey. P1
+  keeps the right keyboard half, P2 rides the left; the screen splits into two
+  vertical halves with independent chase cameras. Per the lane's multiplayer
+  law the chip is hidden on coarse pointers — a phone has no second driver —
+  and the online lobby is untouched (2P never engages when `net.active`).
+  ssxcheck +30 gates (541/541): seat 2 rides `inp2` and books in parallel
+  columns while every solo pin stays byte-identical. See "Couch 2P" below.
+- **CLOSED (#9023, forge slot a 2026-12-19): the secret venues shipped.** The
+  original hid Pipe Dream (Showoff-only) and Untracked (freeride-only) behind
+  play; this rebuild hides two earned spines past the rotation — PIPE DREAM
+  (night; four halfpipe sections; crystals on measured flight corridors) opens
+  on one Showoff win, UNTRACKED (dusk; dense trees, nothing built) on one
+  finished freeride. The race never sees them (`tournament()` still wraps at
+  six), the select wears a venue row (↑↓ on a keyboard, a tap on a phone, a
+  `???` teaser while locked), and the book persists (`ssx.venues.v1`,
+  guarded). Both spines pass the full mountain audit — `ssxmountaincheck` now
+  covers all eight courses — and both laws are proven by autopilot rides (the
+  house beaten on PIPE DREAM with 4/4 crystals brushed; the UNTRACKED freeride
+  banked). `ssxcheck` +30 gates (571/571). See "Secret Venues" above.
+- **CLOSED (#9024, forge slot e 2026-12-19): the roster was six where the
+  cabinet wore eight.** The original's select offered eight riders (four at
+  the start, four earned with World Circuit gold); this select earned six
+  (JEFF/RIFF/TYRONE ride, MAC/SIG/KAELI by the books). The light build
+  shipped exactly as the bullet scoped it — ROSTER +2 (NOVA, VEX),
+  RIDER_COLORS +2, the unlock LAWS +2 — with the last two seats gated on the
+  house's own medal tiers: a silver house (5x the target) opens NOVA, a gold
+  house (10x) opens VEX, so the medals #9002 taught the house to pay now open
+  riders too. Seats are append-only: the saved unlock book holds indices, so
+  the first six never move. The select is a 4+4 desktop ladder / 3+3+2 phone
+  grid. ssxcheck +5 gates (511/511). See "The rider select" Stage 4 above.
+
+Ruled out by play, not filed: the heat-1 crash loop (12 crashes by s=184) was
+the scout driver's own key-release bug — the flip key was never released, so
+the bot bailed every airtime; a Node repro of the intended policy shows five
+incidental hazard crashes in 100 sim-seconds (rock/tree/gap/bail) — the sim is
+healthy. The wall-bail leg (an edge held 12 s at v=23.5) never bit — one leg
+proves the wall law neither way, and the bail law is proven at the rotation
+landing above. The phone leg's mid-run return to select was the session's own
+HMR remount (the same remount reset the desktop heats to attract) — a
+driver-side artifact; tap-to-start and the card tap rode clean before it. The
+trick book's promise is kept in substance: pause shows the controls list that
+names every trick the sim scores (inspected, not played — no gap written).
+
+### Scout (forge slot e, 2026-12-19) — played: attract, the character select
+(including a locked-card refusal), the warmup line and its WARMUP COMPLETE
+sheet, a FULL three-heat tournament on real keys + WATCH to MOUNTAIN CHAMPION
+(30 standings points · 15 tricks · 0 bails), SHOWOFF cleared (51445 against
+the house 8000), a FREERIDE leg, the night and dusk themes mid-run, and the
+390×844 + 844×390 phone legs on the real touch path (tap-to-start, the card
+tap rides, pad + d-pad + stick live) — zero page errors on every leg. The
+written list was spent and the picker answered SCOUT SSX; one player-visible
+bullet, closed and shipped the same session:
+
+- **CLOSED (#8922, forge slot e 2026-12-19): the play HUD's chrome read in
+  one theme and vanished in the other.** The right-column chips (SPEED,
+  place, clock) carried no text colour at all — they inherited the page
+  default (black) over `bg-black/45` glass, which only read by accident:
+  /45 composites to a mid-grey over day snow, but over the NIGHT mountain
+  (PIPE WORKS is night; odd-seed tournaments ride it as heat 3) the same
+  glass composites to near-black — a pinned crop of the chip column reads
+  mean luma 13.9 with no pixel above ~60 but the dim border, so the racer
+  rides night blind to speed, place and clock. The trick-meter caption was
+  the mirror image: light cyan text with no glass over white day snow,
+  ~2:1 (day crop min 157 / max 218 — no separation). The fix brings the
+  play HUD into the house chrome language the select cards and result
+  sheets already speak — `bg-black/60` glass with explicit light text on
+  every chip and the caption. Proof: pinned night chip crops before/after
+  (`docs/shots/ssx/hud-night-before/after.png`: bright text pixels 0 → 296,
+  max luma 65 → 250) and day caption crops (`hud-day-caption-before/after.png`:
+  separation 61 → 164 luma), plus three `ssxcheck` source gates (chip glass
+  /60-or-darker, every chip sets its own light text colour, the caption
+  rides glass) — prove-red by hand: one reverted text class → 487/488.
+
+Ruled out by play, not filed: the phone pad showing no #894 stick is the
+pad-type default (#3129 chrome audit — `full` hides the stick, the canvas
+drag carries the analog steer and the PAD chip cycles types); the locked-card
+refusal is the tease (#8002); the dusk sparkle aliasing stays the noted art
+wrinkle of the 2026-12-18 slot e round; two FLIP pad buttons sharing one
+label is a wording wrinkle, not a mechanic. Prior scouts stand:
+2026-12-18T22:10Z (slot a) found 3 (2 shipped, 1 closed #8815);
+2026-12-18T22:02Z (slot e) found 1 (#8785 shipped); 2026-12-18T11:54Z
+(slot b) found 2 (#8650 shipped, #8647 gpu3090); 2026-12-18T10:47Z (slot a)
+found 1 (#8639 shipped).
 
 ### Scout (forge slot a, 2026-12-18, second session) — played: a full desktop
 FREERIDE run on real keys (24 tricks · 2 bails · 23975 pts to the line), the
@@ -1194,3 +1441,79 @@ over the fanfare. All synthesis goes through `audioController.playFilteredNoise`
 and the whole scoring ladder are unaffected. Everything is gated out until
 `attachShelf` records `standS` (and while `standS` is undefined the hype reads
 zero anyway).
+
+## Couch 2P (#9022) — two seats on one keyboard
+
+The original's split-screen couch seat, rebuilt inside the existing solo sim
+rather than as a second engine. Every 2P branch is gated on `g.twoP` (sim) or
+the `twoP` state (shell), so the solo path stays byte-identical — ssxcheck's
+solo pins are the proof, and they never moved.
+
+**The sim.** `step(g, inp, inp2)` — seat 2 steps through `inp2`, the same
+input-field shape as seat 1, only when `g.twoP && g.riders[1] && !finished`;
+the CPU loop skips every `isP` seat, so P2 is never double-stepped by the
+planner. `makeGame(mode, seed, riderId, { twoP, p2RiderId })` sets
+`twoP = !!opts.twoP && mode !== 'warmup'` (2P practices via freeride — the
+shell skips warmup in 2P, the sim refuses it anyway). P2's stats auto-pick the
+next roster seat: `ROSTER[(riderId + 1) % ROSTER.length].stats` — the second
+driver gets a different rider without a second select screen. The seat law
+moved with the rider count: the name is `isP ? (i === 1 ? 'P2' : 'YOU') :
+NAMES[i]`; a race heat ends only when ALL `isP` riders have finished (P1 can
+cross the line while P2 is still riding — a finished seat coasts); freeride
+banks by seat index; showoff wins if EITHER seat reaches the house target;
+`stateHash` appends `|2P` and nothing else; `rankLabel(g, seat = 0)` reads any
+seat's place. Crash/finish FX route by seat: `seat0 = e.who === 0 || e.who ===
+undefined` (solo events keep their voice), `mine = seat0 || (g.twoP && e.who
+=== 1)` gates sound + world FX, popups stay seat 0.
+
+**The screen.** Vertical split (P1 left, P2 right): a second
+`THREE.PerspectiveCamera` + `camera2` state, rendered through
+`setScissorTest(true)` with per-half `setViewport`/`setScissor` (THREE's
+viewport takes CSS pixels — the resize handler stores `viewW`/`viewH` and
+keeps `camera2.aspect` at `(width/2)/height`). Each seat gets its own chase
+cam (`camPos2`/`camFresh2`, reset on world rebuild); the sky dome centers on
+the midpoint of both cam positions so the horizon is continuous across the
+seam, and the sun meshes look at that midpoint. The HUD splits with it: the
+shared top band (heat/pop/air), the trick meter and P1's speed column move
+into P1's half (`left-1/4`/`left-3`), the countdown banner duplicates per half
+(`count` + `count2`, the writer mirrors text + opacity), and seat 2 gets a
+compact strip — score · rank · speed chips in the same black/60 glass, P2
+labelled in fuchsia so the seat is named at a glance — written from
+`g.riders[1]` only while `g.twoP`. The over-sheet speaks both seats per mode
+(race: final place + each heat; freeride: tricks/bails/points; showoff: score
+vs the house).
+
+**Simplification, stated honestly:** seat 2 skips the decorative FX — no trail
+ribbon, no speed streaks, no trick-name popups, no coach card. The sim books
+every one of those for seat 2 (the over-sheet reads them); only the render
+layer drops them, so the second driver's book is complete and the first
+driver's frame keeps its full flourish.
+
+**The toggle.** A COUCH 2P chip on the select screen (`data-toggle-2p`, fine
+pointer only) and the T hotkey in the select branch. The chip owns Space/Enter
+while focused — the game's key handler returns early for keys aimed at it, so
+Tab-to-chip + Space toggles WITHOUT also firing the ride hotkey; scoped to the
+chip alone, because on play the shell's chrome pills must never steal a jump
+and the cards keep the screen's standing law (Space rides, focused or not).
+Online is untouched by construction: select is unreachable when `net.active`,
+`makeGame` passes `twoP: twoPRef.current && !net.active`, and the `exposeGame`
+DEV hooks stay solo-shaped — ssxcheck (Node) is the 2P proof surface.
+
+**Gates.** ssxcheck +30 (541/541): `inp2` actually moves seat 2 and nothing
+in seat 0, the parallel books (score/rank/place per seat), the all-isP-finished
+heat law, the per-seat bank/win laws, `rankLabel(g, 1)`, and the solo pins
+byte-identical before and after.
+
+**Art pass — result-sheet ceremony (#9034 fix #2).** The sheet was a text
+block over a bare valley and the earned-rider card landed on the 3D rider's
+head; the original's result moment was a podium presentation. Now the sheet
+wears a ceremony stage: the crowned rider's bust (fix #1's portrait) on a
+code-drawn plinth reading name + mode, the earned medal on its own stand
+beside the plinth, the dimmed+blurred valley as backdrop. The sheet mounts
+OUTSIDE the route root at `z-50`: the root is `fixed` (a stacking context),
+so anything inside it painted under the shell's fixed JALFERN.COM footer at
+any inner z — as a sibling it beats the footer, PauseOverlay's modal law.
+`min-h-full` centers when it fits and scrolls on a short phone. DEV lever
+`window.__ssxTest.resultPreview()` fabricates the sheet so the browser leg
+can photograph the podium; shots: `career-sheet-showoff.png` (before) →
+`career-sheet-ceremony-after.png` (after).

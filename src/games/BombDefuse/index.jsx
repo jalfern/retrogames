@@ -232,27 +232,65 @@ function caseTex() {
     const grad = g.createLinearGradient(0, 0, 0, BOMB_BODY.h)
     grad.addColorStop(0, C.steelHi); grad.addColorStop(0.5, C.steel); grad.addColorStop(1, C.steelLo)
     g.fillStyle = grad; g.fillRect(0, 0, BOMB_BODY.w, BOMB_BODY.h)
-    // brush streaks — long horizontal hairlines, mixed light/dark
+    // brush streaks — long horizontal hairlines, mixed light/dark. #9159 pass:
+    // the grain was at whisper alpha (0.03-0.09) and the face read as flat
+    // olive paint at play scale; now the grain is visible but still era-appropriate.
     for (let i = 0; i < 150; i++) {
         const y = Math.floor(rnd() * BOMB_BODY.h)
         const x = Math.floor(rnd() * BOMB_BODY.w * 0.7)
         const w = 30 + rnd() * 170
         g.fillStyle = rnd() > 0.5
-            ? `rgba(255,255,255,${(0.03 + rnd() * 0.05).toFixed(3)})`
-            : `rgba(0,0,0,${(0.04 + rnd() * 0.06).toFixed(3)})`
+            ? `rgba(255,255,255,${(0.05 + rnd() * 0.07).toFixed(3)})`
+            : `rgba(0,0,0,${(0.06 + rnd() * 0.09).toFixed(3)})`
         g.fillRect(x, y, w, 1)
+    }
+    // directional brush bands — a few wider 2px runs so the grain reads as
+    // brushed metal direction, not noise (#9159)
+    for (let i = 0; i < 8; i++) {
+        const y = Math.floor(rnd() * (BOMB_BODY.h - 2))
+        g.fillStyle = rnd() > 0.5
+            ? `rgba(255,255,255,${(0.04 + rnd() * 0.03).toFixed(3)})`
+            : `rgba(0,0,0,${(0.05 + rnd() * 0.04).toFixed(3)})`
+        g.fillRect(0, y, BOMB_BODY.w, 2)
     }
     // grain specks
     for (let i = 0; i < 900; i++) {
-        g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.05)'
+        g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.07)'
         g.fillRect(Math.floor(rnd() * BOMB_BODY.w), Math.floor(rnd() * BOMB_BODY.h), 1, 1)
     }
     // panel seams — one horizontal above the seat row, one vertical at center;
-    // both pass behind the opaque gauge/fuse plate where they cross them
-    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(0, 120, BOMB_BODY.w, 1)
-    g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(0, 121, BOMB_BODY.w, 1)
-    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(220, 0, 1, BOMB_BODY.h)
-    g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(221, 0, 1, BOMB_BODY.h)
+    // both pass behind the opaque gauge/fuse plate where they cross them.
+    // #9159: seams strengthened a touch so the panel division reads at 1x.
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(0, 120, BOMB_BODY.w, 1)
+    g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(0, 121, BOMB_BODY.w, 1)
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(220, 0, 1, BOMB_BODY.h)
+    g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(221, 0, 1, BOMB_BODY.h)
+    // rivet lines along both seams (#9159) — dark socket, bright rim, the
+    // corner-screw vocabulary at seam scale; rivets under instruments hide naturally
+    const rivet = (rx, ry) => {
+        g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.arc(rx, ry, 2, 0, 7); g.fill()
+        g.fillStyle = 'rgba(255,255,255,0.2)'; g.beginPath(); g.arc(rx - 0.5, ry - 0.5, 1, 0, 7); g.fill()
+    }
+    for (let rx = 16; rx < BOMB_BODY.w; rx += 32) rivet(rx, 120)
+    for (let ry = 16; ry < BOMB_BODY.h; ry += 32) rivet(220, ry)
+    // stencilled technical marks (#9159) — what a real field unit's face carries:
+    // a serial plate, a warning stencil, a calibration tick row. Painted-on ink:
+    // dark body + 1px light emboss below, alpha kept faint so instruments read over them.
+    g.font = '6px "Press Start 2P", monospace'
+    g.textAlign = 'left'
+    const stencil = (txt, sx, sy) => {
+        g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillText(txt, sx, sy)
+        g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillText(txt, sx, sy + 1)
+    }
+    stencil('S/N 0048-117', 330, 78)
+    g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 1
+    g.beginPath(); g.moveTo(104, 186); g.lineTo(110, 197); g.lineTo(98, 197); g.closePath(); g.stroke()
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(103.5, 190, 1, 4); g.fillRect(103.5, 195, 1, 1)
+    for (let i = 0; i < 6; i++) {
+        g.fillStyle = 'rgba(0,0,0,0.26)'; g.fillRect(340 + i * 12, 236, 1, 5)
+        g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(341 + i * 12, 236, 1, 5)
+    }
+    g.textAlign = 'center'
     // edge wear — short bright scratches near the rim
     for (let i = 0; i < 10; i++) {
         const edge = i % 4

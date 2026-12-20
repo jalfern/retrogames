@@ -7,8 +7,10 @@
 //  - side-scroll, right-only camera; the left edge grinds you flat
 //  - one hit kills; three lives; respawn mercy-flicker; death reverts the arm
 //  - armament: VULCAN stream — and the cabinet's default shot charges too
-//    (#7372: the hold drinks while the stream keeps firing, the release
-//    looses a gold round) — + LASER (hold-charge lance, pierces) + WAVE
+//    (#7372; #9087 gave the charge its price: the press answers with one
+//    volley, the hold drinks IN SILENCE — the stream is suppressed while
+//    the charge climbs — and the release looses the gold round) — + LASER
+//    (hold-charge lance, pierces) + WAVE
 //    CANNON (hold-charge crescent, pierces a lane); capsules cycle
 //    VULCAN -> LASER -> WAVE -> VULCAN
 //  - THE FORCE (S2): a blue force capsule seeds the S.E.E.D. pod — attach it
@@ -76,6 +78,16 @@ export const DOBK_ALT = {
     hp: 30,           // four more hits of appetite — the gamble ends hotter
     fan: [-0.32, -0.16, 0, 0.16, 0.32],
     fanSpeed: 1.5,
+    // #9191: the road's gate paces — the straight gate plants and batteries
+    // (#2911's law), but a bridgehead on the taken road is a place under
+    // threat, so its guardian walks a beat instead: between the station and a
+    // hand's width left of it. The retreat half of the beat carries the snap —
+    // two aimed rounds, faster than the fan, no ricochet. The maw's fan keeps
+    // its own telegraphed clock; the pace is a new verb, not a stat delta.
+    paceSpeed: 0.55,
+    paceLo: 64,       // pixels left of the station the patrol reaches
+    snapSpeed: 2.1,
+    snapEvery: 150,   // ticks between snaps, counted only while retreating
 }
 
 // #8024 item 2 — THE COLONY (leg 1's identity): the cabinet's first area is
@@ -133,6 +145,15 @@ export const CFG = {
     missileWarn: 30,   // pre-launch chirp ticks (the shell sounds it)
     speedStep: 0.65,   // #2915 Speed Up: px/tick added per speed level
     speedMax: 2,       // arcade: two speeds up, spares after that pay points
+    // #8957 the cabinet's fourth item — the MISSILE upgrade. A homing pair
+    // rides every main shot: they hunt the nearest threat for mslHome ticks
+    // (the hunter's own budget, mirrored for the pilot) and then straighten
+    // and sail past. Six in flight is the cap, so the stream never floods
+    // the lane; a spare M pod pays points like every spare in the house.
+    mslSpeed: 3.4,     // a hair under the vulcan stream — its own voice
+    mslHome: 240,      // ticks of hunt before the straighten (4 s)
+    mslTurn: 0.02,     // rad/tick — a gentle arc (radius ~170 px), not a loop
+    mslCap: 6,         // live missiles in flight
     // #8854 the cabinet's second button — the BOMB. A limited purse of
     // expanding blasts: they erase enemy fire inside the ring, one-shot soft
     // bodies, and chip armour and the first dreads a flat bite. The panic
@@ -380,6 +401,9 @@ export const WAVES = [
     { at: 620, hcap: { y: 44 } },
     { at: 640, pod: { y: 168, missiles: 4 } },
     { at: 660, scap: { y: 152 } },
+    // #8957 the M pod rides the mid lane after the S pod — the arcade's fourth
+    // item, fixed spot and authored y like its siblings (zero rng).
+    { at: 940, mcap: { y: 120 } },
     { at: 700, seg: { y0: FIELD_TOP, y1: 82, len: 170, turret: 82 } },
     // #2934 the second duel rides low under the last slab — the pilot has the
     // high ground, the duelist takes the low lane and hunts anyway.
@@ -539,6 +563,7 @@ function makeShip() {
         weapon: 'vulcan',   // vulcan | laser | wave | double (#2915 D pod)
         spd: 0,             // #2915 Speed Up level 0..speedMax; resets with the hull
         opts: null,         // #2919 options orbs [{id,side,px,py,docked}]; power armour
+        missiles: false,    // #8957 the M pod's arm; the wreck strips it (power armour)
         charge: 0,
         cd: 0,
         anim: 0,
@@ -562,6 +587,7 @@ function makeWing(gs) {
         bHeld: false,
         lHeld: false, // #2925 edge-detector for the throw verb
         wearHeld: false, // #8148 edge-detector for seat two's WEAR verb (mount flip)
+        aHeld: false, // #9087 edge-detector for seat two's FIRE verb (S4 symmetry)
     }
 }
 
@@ -585,6 +611,7 @@ export function makeGame(seed = 1) {
         bHeld: false,                  // edge-detector for the POD button
         lHeld: false,                  // #2925 edge-detector for the throw verb (Options-launch)
         wearHeld: false,               // #8117 edge-detector for the WEAR verb (mount flip)
+        aHeld: false,                  // #9087 edge-detector for the FIRE verb (the stream arms answer the press)
         bombs: CFG.bombs,              // #8854 the cabinet's second button: the purse (CONTINUE refills, death does not)
         bombHeld: false,               // #8854 edge-detector for the BOMB verb
         blasts: [],                    // #8854 live bursts: {x,y,age,r,hit:[],p1,dk}
@@ -656,6 +683,30 @@ function spawnBitCap(gs) {
 function spawnSpecialCap(gs, y, type) {
     gs.caps.push({ id: gs.nextId++, x: gs.camX + W + 14, y, baseY: y,
         bob: ((gs.nextId * 37) % 100) / 25, type })
+}
+
+// #8957 the M pod's answer: a homing pair leaves the hull with every main
+// shot. They launch in a V, hunt the nearest threat for CFG.mslHome ticks
+// (the hunter's budget, mirrored — #2934's law that a missile never loops the
+// screen), then straighten and sail past. The cap keeps the lane readable.
+function nearestEnemy(gs, x, y) {
+    let best = null, bd = Infinity
+    for (const e of gs.enemies) {
+        if (e.hp <= 0) continue
+        const ey = e.y ?? ((e.y0 ?? y) + (e.y1 ?? y)) / 2
+        const d = (e.x - x) ** 2 + (ey - y) ** 2
+        if (d < bd) { bd = d; best = e }
+    }
+    return best
+}
+function launchMissiles(gs, s) {
+    let live = 0
+    for (const q of gs.shots) if (q.kind === 'm') live += 1
+    if (live >= CFG.mslCap) return
+    for (const side of [-1, 1]) {
+        gs.shots.push({ id: gs.nextId++, x: s.x + 10, y: s.y + side * 5, kind: 'm', size: 0, pierce: false, hit: [], a: side * 0.45, t: CFG.mslHome })
+    }
+    gs.events.push('msl')
 }
 
 // #2919 the O pod summons the options: two orbs sweep in from off-screen
@@ -730,6 +781,13 @@ function takeSpecial(gs, ent, c) {
             if (ent === gs.ship) gs.weaponName = down
             addScore(gs, 500); gs.events.push('hcap')
         } else { addScore(gs, 1000); gs.events.push('capsule') }
+        return true
+    }
+    // #8957 the M pod: the pair arms once per hull and rides every main shot
+    // after; a spare M pays points like every other spare in the house.
+    if (c.type === 'missile') {
+        if (!ent.missiles) { ent.missiles = true; addScore(gs, 500); gs.events.push('mcap') }
+        else { addScore(gs, 1000); gs.events.push('capsule') }
         return true
     }
     return false
@@ -1232,6 +1290,10 @@ function startDobk(gs) {
         max: Math.round((gs.route === 1 ? DOBK_ALT.hp : DOBK.hp) * gs.hpMul),
         mouth: 'closed', mouthT: DOBK.firstVolley + 30, // +30 = the opening window before volley one
         walkT: 0,          // stomp clock: runs always; footfalls mark it
+        // #9191: the road's gate paces its bridgehead instead of planting —
+        // it opens on the advance (dir -1) so the first beat never overlaps
+        // the maw's opening window; the snap clock only runs on the retreat.
+        pacing: gs.route === 1, dir: -1, snapT: DOBK_ALT.snapEvery,
         dyingT: 0, at: gs.tick, flashT: 0,
     }
     gs.events.push('dobkarrive')
@@ -1265,6 +1327,22 @@ function fireDobkAlt(gs) {
     const base = Math.atan2(tp.y - py, tp.x - px)
     for (const off of DOBK_ALT.fan) {
         gs.bullets.push({ id: gs.nextId++, x: px, y: py, vx: Math.cos(base + off) * DOBK_ALT.fanSpeed, vy: Math.sin(base + off) * DOBK_ALT.fanSpeed })
+    }
+    dk.flashT = 7
+    gs.events.push('dobkfire')
+}
+
+// #9191 the retreat snap: two aimed rounds — faster than the fan (2.1), no
+// ricochet, no tag the lane field skips — fired only while the gate walks back
+// onto its station. The maw still telegraphs the fan on its own clock; the
+// snap is the pace's own answer, a second verb on the retreat half of the beat.
+function fireDobkSnap(gs) {
+    const dk = gs.dobk
+    const px = dk.x + 6, py = DOBK.mouthY
+    const tp = nearestPilot(gs, px, py)
+    const base = Math.atan2(tp.y - py, tp.x - px)
+    for (const off of [-0.06, 0.06]) {
+        gs.bullets.push({ id: gs.nextId++, x: px, y: py, vx: Math.cos(base + off) * DOBK_ALT.snapSpeed, vy: Math.sin(base + off) * DOBK_ALT.snapSpeed })
     }
     dk.flashT = 7
     gs.events.push('dobkfire')
@@ -1309,6 +1387,7 @@ function respawnWing(gs) {
     fresh.y = clamp((s.dead || s.out ? 120 : s.y) < 120 ? 164 : 76, FIELD_TOP + 8, FIELD_BOT - 8)
     Object.assign(w, fresh) // lives / human / out stay on the seat object
     w.wearHeld = false // #8148 the edge-detector comes home with the hull — a stale press must not eat the first WEAR
+    w.aHeld = false // #9087 the FIRE detector comes home too — a stale hold must not eat seat two's first press
     gs.events.push('wingin')
 }
 
@@ -1396,6 +1475,7 @@ function loopStage(gs) {
         fresh.y = 76
         Object.assign(gs.wing, fresh)
         gs.wing.wearHeld = false // #8148 the loop re-seats the detector too
+        gs.wing.aHeld = false // #9087 …and the FIRE detector with it
         if (gs.wing.pod) { gs.wing.pod.state = 'attached'; gs.wing.pod.x = podHomeX(fresh, gs.wing.pod); gs.wing.pod.y = fresh.y } // #8148: it comes home to the worn end
     }
     // the loop re-runs Walnuts-style: score and lives carry, the arm stays
@@ -1548,6 +1628,10 @@ function runWorld(gs, pad, frozen, pad2) {
     gs.bHeld = !!pad.b
     const wearPress = !!pad.wear && !gs.wearHeld // #8117 WEAR is a press-verb like POD
     gs.wearHeld = !!pad.wear
+    // #9087 FIRE answers the press on the stream arms: the hold that drinks
+    // charge suppresses the stream — the original's trade-off, restored
+    const aPress = !!pad.a && !gs.aHeld
+    gs.aHeld = !!pad.a
     // #8854 BOMB is a press-verb like POD too — the cabinet's second button.
     // One press spends one bomb and opens the burst at the hull's position;
     // an empty purse is silent (the click has no blast behind it).
@@ -1669,35 +1753,40 @@ function runWorld(gs, pad, frozen, pad2) {
         // fire / charge
         if (s.cd > 0) s.cd -= 1
         if (s.weapon === 'vulcan') {
-            if (pad.a) {
-                if (s.cd <= 0) {
-                    gs.shots.push({ id: gs.nextId++, x: s.x + 12, y: s.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
-                    // a chained hull outguns the convoy: every bit draws its own
-                    // stream from where it rides. #2831 bit×arm matrix: the streams
-                    // FAN — a bit off the hull line shoots outward in proportion to
-                    // its offset, so the chain buys lanes, not just volume (the
-                    // original's spread). Orbiting bits sweep their fan as they spin.
-                    for (const bt of gs.bits) {
-                        const by = bt.py ?? s.y
-                        gs.shots.push({ id: gs.nextId++, x: (bt.px ?? s.x) + 10, y: by - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: clamp((by - s.y) * 0.045, -0.5, 0.5) })
-                    }
-                    // #2919 the docked options answer every press — one mirrored
-                    // round per orb, straight from where it rides
-                    for (const o of (s.opts || [])) {
-                        if (o.docked) gs.shots.push({ id: gs.nextId++, x: o.px + 12, y: o.py - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
-                    }
-                    s.cd = CFG.vulcanCd
-                    gs.events.push('shot')
+            if (aPress && s.cd <= 0) {
+                gs.shots.push({ id: gs.nextId++, x: s.x + 12, y: s.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                // a chained hull outguns the convoy: every bit draws its own
+                // stream from where it rides. #2831 bit×arm matrix: the streams
+                // FAN — a bit off the hull line shoots outward in proportion to
+                // its offset, so the chain buys lanes, not just volume (the
+                // original's spread). Orbiting bits sweep their fan as they spin.
+                for (const bt of gs.bits) {
+                    const by = bt.py ?? s.y
+                    gs.shots.push({ id: gs.nextId++, x: (bt.px ?? s.x) + 10, y: by - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: clamp((by - s.y) * 0.045, -0.5, 0.5) })
                 }
-                // #7372 the cabinet's default shot charges from the first second:
-                // the stream keeps drinking lead while the hold drinks charge,
-                // and the release looses a gold round that bites for two
-                if (s.charge < CFG.waveMax) s.charge += 1
-            } else if (s.charge > 0) {
+                // #2919 the docked options answer every press — one mirrored
+                // round per orb, straight from where it rides
+                for (const o of (s.opts || [])) {
+                    if (o.docked) gs.shots.push({ id: gs.nextId++, x: o.px + 12, y: o.py - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
+                }
+                s.cd = CFG.vulcanCd
+                gs.events.push('shot')
+                if (s.missiles) launchMissiles(gs, s) // #8957 the pair rides the press
+            }
+            // #9087 the charge has a price — the original's central trade-off:
+            // the press answers with ONE stream volley and the sustained hold
+            // drinks in SILENCE, the stream suppressed while the charge climbs.
+            // A pilot buying a charged round pays for it in suppressed volume.
+            // This overturns #7372's parallel drink ("the stream keeps flowing
+            // while the hold drinks"): the release below was always the
+            // original's — the hold was the interpretation, and it is gone.
+            if (pad.a) { if (s.charge < CFG.waveMax) s.charge += 1 }
+            else if (s.charge > 0) {
                 if (s.charge >= CFG.vulcanMin) {
                     const tier = s.charge >= 50 ? 2 : s.charge >= 25 ? 1 : 0
                     gs.shots.push({ id: gs.nextId++, x: s.x + 12, y: s.y - 1, kind: 'v', size: tier, charged: true, pierce: false, hit: [], vy: 0 })
                     gs.events.push('vcharge')
+                    if (s.missiles) launchMissiles(gs, s) // #8957 the release rides too
                 }
                 s.charge = 0
             }
@@ -1720,6 +1809,7 @@ function runWorld(gs, pad, frozen, pad2) {
                 }
                 s.cd = CFG.vulcanCd
                 gs.events.push('shot')
+                if (s.missiles) launchMissiles(gs, s) // #8957
             }
         } else if (s.weapon === 'laser') {
             // charge-and-release per the issue: the lance scales with the hold
@@ -1730,6 +1820,7 @@ function runWorld(gs, pad, frozen, pad2) {
                     // #2831 matrix: every bit riding the chain widens the lance
                     gs.shots.push({ id: gs.nextId++, x: s.x + 12, y: s.y - 1, kind: 'l', size: tier, pierce: true, hit: [], wy: gs.bits.length })
                     gs.events.push('laser')
+                    if (s.missiles) launchMissiles(gs, s) // #8957
                 }
                 s.charge = 0
             }
@@ -1741,6 +1832,7 @@ function runWorld(gs, pad, frozen, pad2) {
                     // #2831 matrix: every bit broadens the crescent's sweep
                     gs.shots.push({ id: gs.nextId++, x: s.x + 10, y: s.y, kind: 'w', size: tier, pierce: true, hit: [], hx: gs.bits.length })
                     gs.events.push('wave')
+                    if (s.missiles) launchMissiles(gs, s) // #8957
                 }
                 s.charge = 0
             }
@@ -1763,6 +1855,7 @@ function runWorld(gs, pad, frozen, pad2) {
             if (wv.scap) spawnSpecialCap(gs, wv.scap.y, 'speed')
             if (wv.ocap) spawnSpecialCap(gs, wv.ocap.y, 'options')
             if (wv.hcap) spawnSpecialCap(gs, wv.hcap.y, 'half')
+            if (wv.mcap) spawnSpecialCap(gs, wv.mcap.y, 'missile') // #8957
             if (wv.seg) spawnSeg(gs, wv.seg)
             if (wv.pod) spawnPod(gs, wv.pod.y, wv.pod.missiles)
             if (wv.bpod) spawnBitPod(gs, wv.bpod.y, wv.bpod.n)
@@ -1947,6 +2040,22 @@ function runWorld(gs, pad, frozen, pad2) {
     const dk = gs.dobk
     if (dk && dk.dyingT === 0) {
         if (dk.x > dk.targetX) dk.x += dk.vx
+        else if (dk.pacing) {
+            // #9191: the road's gate does not plant — it paces its bridgehead.
+            // The beat runs between the station and the alley a hand's width
+            // left of it: advancing (dir -1) toward the pilots' lanes,
+            // retreating (dir +1) back onto the station. The retreat half of
+            // the beat carries the snap volley; the maw keeps its own clock.
+            const lo = gs.camX + DOBK.station - DOBK_ALT.paceLo
+            const hi = gs.camX + DOBK.station
+            dk.x += dk.dir * DOBK_ALT.paceSpeed
+            if (dk.x <= lo) { dk.x = lo; dk.dir = 1 }
+            else if (dk.x >= hi) { dk.x = hi; dk.dir = -1 }
+            if (dk.dir > 0) {
+                dk.snapT -= 1
+                if (dk.snapT <= 0) { fireDobkSnap(gs); dk.snapT = DOBK_ALT.snapEvery }
+            }
+        }
         dk.walkT += 1
         if (dk.walkT % 26 === 0) gs.events.push('dobkstep') // the ground takes note
         if (dk.flashT > 0) dk.flashT -= 1
@@ -2012,7 +2121,17 @@ function runWorld(gs, pad, frozen, pad2) {
             pd.x += POD.launch
             if (pd.x >= gs.camX + W - POD.parkPad) { pd.x = gs.camX + W - POD.parkPad; pd.state = 'park' }
         }
-        if (!frozen && sAlive && (pd.state === 'fly' || pd.state === 'park') && !(pd.grace > 0) &&
+        // #7294 scout round 2: the proximity vacuum is a PARK law, never a FLY
+        // law — the deployed shell streams forward, and a ship chasing it
+        // downrange never vacuums its own launch back. The tail mount made
+        // this bite: launch (3.6) outruns the ship (≤3.4), so a stern-launched
+        // shell was overtaken by its own stream and sat inside the dock radius
+        // the moment its grace expired — deploy was a no-op whenever the ship
+        // flew right, against the #8117 law above ("deploy is untouched: the
+        // shell streams forward from wherever it wore"). The edge touch-recall
+        // stands (#2823): the ship flies into the shell waiting at the screen
+        // edge and takes it home.
+        if (!frozen && sAlive && pd.state === 'park' && !(pd.grace > 0) &&
             Math.hypot(pd.x - s.x, pd.y - s.y) <= POD.dock) { pd.state = 'attached'; gs.events.push('poddock') }
         if (pd.state === 'return') {
             const dx = podHomeX(s, pd) - pd.x, dy = s.y - pd.y
@@ -2319,10 +2438,32 @@ function runWorld(gs, pad, frozen, pad2) {
     const lance = (q) => (q.kind === 'l' ? POD.laserTiers[q.size] : 0)
     for (let i = gs.shots.length - 1; i >= 0; i--) {
         const q = gs.shots[i]
-        q.x += q.kind === 'v' ? CFG.vulcanSpeed : q.kind === 'l' ? POD.laserSpeed : CFG.waveSpeed
-        if (q.vy) {
-            q.y += q.vy // fanned bit-streams drift outward; gone when they leave the field
-            if (q.y < FIELD_TOP || q.y > FIELD_BOT) { gs.shots.splice(i, 1); continue }
+        if (q.kind === 'm') {
+            // #8957 the pilot's missiles: a V-launch, then the hunter's own
+            // budget mirrored for the seat — hunt the nearest threat for
+            // mslHome ticks, straighten, and sail past. The field and the
+            // left edge take them; the right-edge cull below still answers.
+            if (q.t > 0) {
+                q.t -= 1
+                const th = nearestEnemy(gs, q.x, q.y)
+                if (th) {
+                    const ey = th.y ?? ((th.y0 ?? q.y) + (th.y1 ?? q.y)) / 2
+                    const want = Math.atan2(ey - q.y, th.x - q.x)
+                    let da = want - q.a
+                    while (da > Math.PI) da -= Math.PI * 2
+                    while (da < -Math.PI) da += Math.PI * 2
+                    q.a += clamp(da, -CFG.mslTurn, CFG.mslTurn)
+                }
+            }
+            q.x += Math.cos(q.a) * CFG.mslSpeed
+            q.y += Math.sin(q.a) * CFG.mslSpeed
+            if (q.y < FIELD_TOP - 4 || q.y > FIELD_BOT + 4 || q.x < gs.camX - 14) { gs.shots.splice(i, 1); continue }
+        } else {
+            q.x += q.kind === 'v' ? CFG.vulcanSpeed : q.kind === 'l' ? POD.laserSpeed : CFG.waveSpeed
+            if (q.vy) {
+                q.y += q.vy // fanned bit-streams drift outward; gone when they leave the field
+                if (q.y < FIELD_TOP || q.y > FIELD_BOT) { gs.shots.splice(i, 1); continue }
+            }
         }
         if (q.x > gs.camX + W + 20) { gs.shots.splice(i, 1); continue }
         let dead = false
@@ -2814,6 +2955,8 @@ function runWing(gs, pad2, frozen) {
     w.lHeld = !!pad.l
     const wWear = !!pad.wear && !w.wearHeld // #8148 WEAR is a press-verb here too — seat two turns its own shell
     w.wearHeld = !!pad.wear
+    const wPress = !!pad.a && !w.aHeld // #9087 FIRE answers the press here too — the hold drinks in silence, S4 symmetry
+    w.aHeld = !!pad.a
     if (w.inv > 0) w.inv -= 1
     w.anim += 1
     if (w.cd > 0) w.cd -= 1
@@ -2828,7 +2971,7 @@ function runWing(gs, pad2, frozen) {
         w.x = clamp(w.x, gs.camX + 2, gs.camX + W - 10)
 
         if (w.weapon === 'vulcan') {
-            if (pad.a && w.cd <= 0) {
+            if (wPress && w.cd <= 0) {
                 gs.shots.push({ id: gs.nextId++, x: w.x + 12, y: w.y - 1, kind: 'v', size: 0, pierce: false, hit: [], vy: 0 })
                 // the #2831 bit×arm matrix generalizes to seat two: the wing's
                 // chain fans and widens its own streams
@@ -2842,6 +2985,19 @@ function runWing(gs, pad2, frozen) {
                 }
                 w.cd = CFG.vulcanCd
                 gs.events.push('shot')
+                if (w.missiles) launchMissiles(gs, w) // #8957 S4 symmetry
+            }
+            // #9087 S4 symmetry: seat two's hold drinks in silence too — the
+            // press answers, the hold suppresses the stream, the release bites
+            if (pad.a) { if (w.charge < CFG.waveMax) w.charge += 1 }
+            else if (w.charge > 0) {
+                if (w.charge >= CFG.vulcanMin) {
+                    const tier = w.charge >= 50 ? 2 : w.charge >= 25 ? 1 : 0
+                    gs.shots.push({ id: gs.nextId++, x: w.x + 12, y: w.y - 1, kind: 'v', size: tier, charged: true, pierce: false, hit: [], vy: 0 })
+                    gs.events.push('vcharge')
+                    if (w.missiles) launchMissiles(gs, w) // #8957 the release rides too
+                }
+                w.charge = 0
             }
         } else if (w.weapon === 'double') {
             // #2915 twin vulcan, per hull — seat two fires twins too
@@ -2860,6 +3016,7 @@ function runWing(gs, pad2, frozen) {
                 }
                 w.cd = CFG.vulcanCd
                 gs.events.push('shot')
+                if (w.missiles) launchMissiles(gs, w) // #8957
             }
         } else if (w.weapon === 'laser') {
             if (pad.a) { if (w.charge < CFG.waveMax) w.charge += 1 }
@@ -2868,6 +3025,7 @@ function runWing(gs, pad2, frozen) {
                     const tier = w.charge >= 50 ? 2 : w.charge >= 25 ? 1 : 0
                     gs.shots.push({ id: gs.nextId++, x: w.x + 12, y: w.y - 1, kind: 'l', size: tier, pierce: true, hit: [], wy: w.bits.length })
                     gs.events.push('laser')
+                    if (w.missiles) launchMissiles(gs, w) // #8957
                 }
                 w.charge = 0
             }
@@ -2878,6 +3036,7 @@ function runWing(gs, pad2, frozen) {
                     const tier = w.charge >= 50 ? 2 : w.charge >= 25 ? 1 : 0
                     gs.shots.push({ id: gs.nextId++, x: w.x + 10, y: w.y, kind: 'w', size: tier, pierce: true, hit: [], hx: w.bits.length })
                     gs.events.push('wave')
+                    if (w.missiles) launchMissiles(gs, w) // #8957
                 }
                 w.charge = 0
             }
@@ -2920,7 +3079,10 @@ function runWing(gs, pad2, frozen) {
             pd.x += POD.launch
             if (pd.x >= gs.camX + W - POD.parkPad) { pd.x = gs.camX + W - POD.parkPad; pd.state = 'park' }
         }
-        if (!frozen && (pd.state === 'fly' || pd.state === 'park') && !(pd.grace > 0) &&
+        // #7294: the same law as seat one — the proximity vacuum is a PARK
+        // law, never a FLY law; the wing's chase never vacuums its own launch
+        // back (and the CPU wing WEARs the tail, #8148, so this is live gear).
+        if (!frozen && pd.state === 'park' && !(pd.grace > 0) &&
             Math.hypot(pd.x - w.x, pd.y - w.y) <= POD.dock) { pd.state = 'attached'; gs.events.push('poddock') }
         if (pd.state === 'return') {
             // #2841: an asked-for shell flies to the CALLER — seat one pressed POD
@@ -3234,9 +3396,16 @@ export function wingBrain(gs) {
     if (pdW && !pdW.hand && pdW.state === 'attached' && incomingAt(w.y) >= 12 && softAhead(150, 10)) pad.b = true // launch: the line has a target
     else if (pdW && (pdW.state === 'fly' || pdW.state === 'park') && !softAhead(170, 14)) pad.b = true // recall: the source line has cleared (a hand-off speeds the same rail home)
 
-    // trigger discipline: vulcan streams; charge arms loose when its lane breathes
-    pad.a = w.weapon === 'vulcan' ? true : riskAt(w.y) > 18
-    if (cover) pad.a = true // #2952 cover-fire: the wing answers a commitment at its partner, lane or no lane
+    // trigger discipline: #9087 the vulcan hold drinks in silence, and the
+    // CPU wing pays the trade-off the way the cabinet's second pilot does —
+    // its job is cover-fire, so it taps at the stream's flat rate and leaves
+    // the bite to the human at seat two. (A/B over the 12 co-op seeds: the
+    // drink cadence left suppression gaps the formation could not cover —
+    // 5/12 cleared vs 6/12. The human seat keeps the full charge law.)
+    if (w.weapon === 'vulcan') {
+        pad.a = w.cd <= 0 && !w.aHeld
+    } else pad.a = riskAt(w.y) > 18
+    if (cover && w.weapon !== 'vulcan') pad.a = true // #2952 cover-fire: the wing answers a commitment at its partner, lane or no lane
 
     // #8148 the lesson the cabinet teaches, seat two's copy: the mob from
     // behind is answered from behind. While a crawler holds the field, WEAR
@@ -3531,9 +3700,19 @@ export function autopilot(gs) {
     if (p2 && p2.dyingT === 0 && p2.x - px < 80) pad.right = false
     if (dk && dk.dyingT === 0 && dk.x - px < 80) pad.right = false // #2911
 
-    // trigger discipline: vulcan streams; the charge arms fire when the lane breathes
+    // trigger discipline: #9087 the vulcan hold drinks in silence, so the brain
+    // pays the trade-off the way the cabinet's pilot does — a closing threat
+    // gets the stream's flat rate (tap: two hits finish a fighter), an open
+    // lane banks the drink to the bite. A bank of seven or more finishes
+    // before the switch; the bite lands into whatever closed the lane.
+    // The charge arms fire when the lane breathes.
     if (s.weapon === 'wave' || s.weapon === 'laser') pad.a = lane.risk > 18
-    else pad.a = true
+    else if (s.weapon === 'vulcan') {
+        pad.a = s.charge >= CFG.vulcanMin - 3 && s.charge < CFG.vulcanMin
+            ? true
+            : lane.risk > 18 ? s.charge < CFG.vulcanMin : s.cd <= 0 && !gs.aHeld
+    }
+    else pad.a = true // the twin has no charge to price — the hold streams
 
     // #8117 the lesson the cabinet teaches: the mob from behind is answered from
     // behind. While a crawler holds the field, WEAR the shell at the tail — its
@@ -3562,6 +3741,7 @@ export function stateHash(gs) {
     mix(s.x); mix(s.y); mix(gs.lives)
     mix({ vulcan: 0, laser: 1, wave: 2, double: 3 }[s.weapon] ?? 4); mix(s.charge); mix(s.inv); mix(s.dead ? 1 : 0)
     mix(s.spd || 0) // #2915 Speed Up is sim truth — the panic hash covered hot the same way
+    mix(s.missiles ? 1 : 0) // #8957 the M pod's arm is sim truth — the hash hears the purse
     mix(s.opts ? s.opts.length : 0) // #2919 the shield-guns are sim truth too…
     if (s.opts) for (const o of s.opts) { mix(o.px); mix(o.py); mix(o.docked ? 1 : 0); mix(o.fly ? 1 : 0) } // #2925 the thrown state is sim truth too
     const pd = gs.pod
@@ -3605,6 +3785,7 @@ export function stateHash(gs) {
         mix(wg.x); mix(wg.y); mix(wg.lives); mix(wg.dead ? 1 : 0); mix(wg.out ? 1 : 0); mix(wg.human ? 1 : 0)
         mix({ vulcan: 0, laser: 1, wave: 2, double: 3 }[wg.weapon] ?? 4); mix(wg.inv)
         mix(wg.spd || 0) // #2915 per-hull speed rides the hash too
+        mix(wg.missiles ? 1 : 0) // #8957 per-hull M pod as well
         mix(wg.opts ? wg.opts.length : 0) // #2919 per-hull options as well
         if (wg.opts) for (const o of wg.opts) { mix(o.px); mix(o.py); mix(o.docked ? 1 : 0); mix(o.fly ? 1 : 0) } // #2925 thrown state rides the hash, both hulls
         mix(wg.bits.length)

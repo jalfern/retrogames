@@ -3889,10 +3889,18 @@ remain the work list.
    ride it). Pinned by 4 tidalcheck laws (near-lens droplet burns out; rim and
    beyond age by dt only; no-cam is the old step; a far cam is byte-identical)
    and one mutant (`nearspray`, the dissolve dead) proven red.
-4. **The phone legs carry layout wrinkles.** Portrait: the stick ring sits hard
+4. ~~**The phone legs carry layout wrinkles.** Portrait: the stick ring sits hard
    against the left edge at 390 px. Landscape: the bottom hint band floats
    mid-frame and the pad pill overlaps the bay label. The touch path itself
-   works (stick + BOOST drive the hull). Layout, not mechanics.
+   works (stick + BOOST drive the hull). Layout, not mechanics.~~
+   **CLOSED in pieces (2026-12-19 slot-b scout, #9141).** Portrait ring:
+   measured on a trusted-touch leg (CDP `Input.dispatchTouchEvent` — synthetic
+   `TouchEvent`s are untrusted and never start the race; the #9141 driver note) —
+   the fixed stick ring occupies x 12..152, y 696..836 on a 390×844 frame,
+   the whole circle on screen with the knob inside: not hugging the edge.
+   Pad pill: ruled out earlier as #8775's top-docked cycle button. The
+   landscape hint band is real and sharper than this wording — it became
+   bullet 1 of the #9141 section below, built the same session.
 
 Ruled out by play, not filed: the BAY SERIES / TIME TRIAL fast-forward legs
 never entered the race this session — the driver clicked through to the intro
@@ -3900,3 +3908,157 @@ screen, driver-side; the sheet flow is proven by the 2026-12-18 slot-c scout
 and tidalcheck's laws. A "14 km/h" read on one leg was the probe's m/s field
 against the HUD's km/h, not the hull. The storm-bay hint plate (#8564 b1) and
 the ridge-lined headland skyline (#8564 b3) both read on this scout's shots.
+
+## Honest gaps
+
+Scouted 2026-12-19 by FORGE slot e (SCOUT TIDAL RUSH, #8898, #7294 rotation —
+the picker only arrived here after the COMET DRIFT HD phantom bullet retired,
+#8897): the bay was played as a player would — a desktop SUNNY race taken on
+real keys and driven to the flag (organic side-aware lap first, then the
+game's own autopilot; the results card and FIELD RESULT table read), the
+STORM BAY leg with the squall live on the probe (rain 1.0, front 54%,
+swell 2.06), the BAY SERIES leg settled to its standings sheet (RECORD
+column, carried points), a TIME TRIAL run (splits on the hook, the book empty
+on first sight), the pause card, and the 390×844 portrait phone legs on the
+real touch path (tap seats, the keys-path throttle drives at 52 km/h with the
+pad rendered). The drivers' own API slips (no touchStart/viewport helper on
+the harness page) ended the legs before an error tally — the post-fix boot
+probe in this PR's evidence carries the pageerror count. Player-visible only.
+Bullet 1 is the top gap: built and shipped this session. Bullet 2 joins the
+2026-12-18 round's work list (its bullets 2 and 4: the curtain-sheet alpha,
+the phone-leg wrinkles — stick ring at the portrait edge, the landscape hint
+band and pill over the bay label — this round re-confirms the phone band
+still wrangles, bullet 1 being its sharpest portrait form).
+
+1. ~~**The pad's type chip rides inside the bottom stack's band — on a
+   portrait phone the legend renders under the chip.**~~ The VirtualControls
+   cycle button ("PAD · STICK ▸") bottom-docks ~10px above the pad bar's top
+   edge, centre-screen; #8775 item 4b had lifted this game's bottom stack
+   (misjudge toast / sprint bar / legend) 8px above the same edge, so the
+   chip's ~22px landed INSIDE the stack: on a 390×844 portrait the legend's
+   second line rendered under the chip and the AIR/SPRINT hints garbled
+   mid-race ("AIR — [PAD · STICK ▸] …NDSTAND"). ~~**CLOSED by this PR (slot
+   e, #8898 build track)** — the stack's `padLift` now measures whichever
+   chrome edge is HIGHER, the bar top or a bottom-docked chip's top
+   (`[data-vc="typecycle"]`, ignored when the chip top-docks per #8775), and
+   the chip joins the ResizeObserver; the portrait leg re-shot after the fix
+   reads the legend clear of the chip.~~
+2. ~~**OPEN — the gate flag and buoy own the screen at the pass moment.**~~
+   **CLOSED — measured, then shipped, then re-measured.** #8903 filed it and
+   #8907 (4010d1b) shipped the camD scale-down; this round's scout (2026-12-19,
+   #8978) re-shot the judgement moment five ways — an organic pass at hull
+   2.17 m and a controlled series at hull 8 / 4 / 2.5 m — and the marker reads
+   clean every time: buoy ≈90 px on a 2560 px frame, flag legible, no corner
+   wedge, no sphere owning the bottom. The chase cam rides 8–11 m behind the
+   hull, so at judgment camD ≈ 8–11 m and #8907's shrink (kNear needs camD
+   < 4 m) clamps to full size: the fix is dead code in normal play — and the
+   symptom it targets cannot occur at judgment either, because the camera
+   never gets close enough to bloom the flag. Nothing player-visible remains
+   here; the OPEN wording was stale the moment #8907 merged.
+
+## Honest gaps
+
+Scouted 2026-12-19 by FORGE slot e (SCOUT TIDAL RUSH, #8978, #7294 rotation):
+the bay played as a player would, then the one sharp gap measured and built in
+the same session. Legs: a desktop SUNNY race taken on the keys path (the
+sim's own line math, real press/release), the judgement moment shot five ways
+(organic pass at hull 2.17 m; controlled hull 8 / 4 / 2.5 m — the #8907
+surface), a STORM BAY leg (rain 1.0 on the probe; the squall front never
+crossed inside a 100 s world budget, so the bay label takes its SWELL path —
+by design, the label has both arms), the finish card + FIELD RESULT table, the
+attract screen, and both phone legs on the real touch path (390×844 portrait,
+844×390 landscape). Player-visible only; 0 pageerrors across every leg.
+
+Ruled out by measurement, recorded so no round re-hunts them:
+- **The GO callout "sticks" through the race.** Harness artifact. The flash
+  decays per rAF frame (`goFlash` 1.1 → 0 in ~1.1 s of real time; the wrapper's
+  computed opacity measures 1 at t=2.0 and 0 at t=5.0 and t=10.0 on a live
+  clock). A synchronous DEV `T.step` chunk freezes rAF, so chunk-driven frames
+  keep GO on screen; a player never blocks the thread. An earlier probe of
+  this round also measured the wrong element (`closest('div[style]')` matched
+  the GO text's own textShadow, not the faded wrapper) — both slips fixed in
+  the probe before the verdict.
+- **The portrait gate chip shows one side ("▶ YELLOW LEFT").** By design:
+  `narrowUI` (viewport width < 480) blanks the second-gate preview so the rule
+  chip fits the narrow band. Not clipping, not a gap.
+- **The gate flag blooming at the pass moment.** Cannot occur: measured clean
+  five ways (above). See the closed bullet in the previous round.
+- **A >14 m/s straight.** Driver's gate, not a game fault: sustained speed
+  without BOOST tops out ~12–13 m/s; sprint is the boost mechanic by law.
+- **The landscape "PAD · STICK ▸" pill top-docked over the bay label.**
+  #8775's designed case: the pill is the VirtualControls type-cycle BUTTON
+  (interactive), and a top-docked chip lives in the top band by that fix's own
+  law. It reads as chrome, not as a label collision. Not a gap.
+
+1. ~~**OPEN — on a landscape phone the race-start countdown stack paints over
+   the gate chip and the hint band.** The countdown wrapper (dots row + a
+   text-8xl GO, `top-[24%]`) and the gate-rule chip share the top band on a
+   390 px-tall viewport: in a clean real-time landscape frame at t=0.7 the two
+   lit dots sit ON the chip's words ("RED RIGHT ●● ELLOW LEFT"), and through
+   the 1.4–2.5 s GO window the glyphs land on the split bar and the
+   SPRINT/AIR legend band — exactly the two seconds the player is reading
+   which side to pass. Portrait (844 px tall) has the room the column needs;
+   landscape does not. Fix: on short-height viewports lay the wrapper out as
+   one horizontal row (dots beside a text-5xl GO) so the whole stack fits the
+   free band between the chip (~20% down) and the bar (~37.6% down).
+   Render-only — the sim, the laws and the hash never see a className.
+   Readability, not mechanics.~~
+   **CLOSED by #8987 (8ac30e2)** — the short-viewport row layout is in
+   `index.jsx` (`[@media(max-height:500px)]:top-[29%] flex-row`, dots beside
+   a text-3xl GO). Re-verified on this session's trusted-touch landscape leg
+   (844×390, #9141): the GO frame shows the row in the free band, chips clean,
+   nothing painted over.
+
+## Honest gaps
+
+Scouted 2026-12-19 by FORGE slot b (SCOUT TIDAL RUSH, #9141, #7294
+rotation): the bay was played as a player would — attract, a full desktop
+SUNNY race on the keys path (rank 1, 1:16.7, 8697 pts), a desktop STORM BAY
+race with the squall live (rain 1.0, rank 1, 1:21.7), and both phone legs on
+TRUSTED touch input (CDP `Input.dispatchTouchEvent` + `page.touchscreen.tap`):
+390×844 portrait (rank 3, 1:33.5) and 844×390 landscape (rank 3, 1:32.8),
+fixed stick gripping and steering the hull to the flag, pad hidden on the
+finish card. 0 pageerrors across every leg; finish card + FIELD RESULT read
+on all four.
+
+Driver note for the next scout, so no round re-learns it: synthetic
+TouchEvents dispatched via `dispatchEvent` are UNTRUSTED and produce no
+pointer events — tap-to-start never fires, and such a leg silently watches
+the ATTRACT demo while its telemetry looks alive. Two phone legs this
+session were that before the fix. Phone legs must use trusted input; start
+detection = the "PRESS ANY KEY" paragraph gone AND `gs.lightPhase >= 1`
+(`snapshot()` is raw `gs` JSON — there is no `screen` field; `lightPhase`
+cycles during attract too).
+
+1. ~~**On a landscape phone the teachware legend plate lands on the hero
+   hull.**~~ **BUILT (#9141, same session).** Worse than the old phone-legs
+   bullet recorded: on an 844×390 frame the pad bar + lift eat the lower
+   half, and the SPRINT/AIR legend plate (bottom of the HUD stack) sits at
+   y≈163–190 — ON the craft (hull ≈190–230) and the waterline right ahead
+   of it, exactly the seconds a player is reading the gate line. The
+   registry `controls` list rides the PAUSE card on every device, so short
+   viewports (max-height 500 px, the same media query the countdown row
+   already uses) hide the in-race plate and yield the teachware to the
+   playfield; tall viewports keep the band untouched. Render-only — the sim,
+   the laws and the hash never see a className. gates: eslint/lint×3 clean,
+   tidalcheck 686/686, build ✓.
+
+2. ~~**OPEN — the finish card can show two times for the same race.**~~
+   **BUILT (#9165, same evening).** The header time (and the saved TIME TRIAL
+   best, which booked from the same read) was taken from `gs.t` at the moment
+   the finish event was DRAINED, while the FIELD RESULT rows correctly printed
+   the booked `finishT` from the crossing tick. On catch-up frames the drain
+   landed ticks late and one race showed two times: measured 1:14.8 header vs
+   1:14.7 row on a desktop leg; intermittent (a later portrait leg straddled
+   clean), but real and player-visible — the finish card is the one screen the
+   player re-reads. The drain now reads the event's own hull's `finishT`
+   (`her.finishT`, the sim's single source of truth) once, and the header,
+   `saveTTBest`, `ttBestRef`, the settle-cap anchor and `setResult` all book
+   from it — one source, every reader, so the straddle cannot recur on any
+   frame rate. Same block carried a latent NaN: the record pill's ▼margin read
+   `result.tt.t`, which the tt object never carried — every TT record on a
+   machine with a prior best printed "▼NaN UNDER YOUR BEST"; the tt now carries
+   the booked `t`. Render/booking only — the sim, the laws and the hash never
+   see it. gates: eslint/lint×3 clean, tidalcheck 687/687 (new #9165 pin:
+   header/TT-best/margin read finishT, never drain-time gs.t; the ttdnf and
+   DNF-guard anchors moved with the booked time), build ✓.

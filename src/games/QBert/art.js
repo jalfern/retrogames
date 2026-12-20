@@ -130,6 +130,19 @@ export function cubeSprite(topCol, darkCol) {
                     }
                 }
             }
+            // #9075 gap 5: stipple grain — sparse single pixels of a darker
+            // tone per band on a fixed lattice. The 1982 faces carried a
+            // per-face texture; ours carried none past the ramp, so the volumes
+            // read as decals. Deterministic on purpose: the sprite is cached
+            // per look, so Math.random would not even be per-cube, and the
+            // era's texture language is a dither, not noise.
+            for (let x = xa; x < xa + HW; x++) {
+                const yTop = edgeY(x, dir)
+                for (let y = Math.ceil(yTop) + 1; y < yTop + CUBE_SIDE - 1; y++) {
+                    const b = Math.min(2, Math.floor(((y - yTop) / CUBE_SIDE) * 3))
+                    if ((x * 7 + y * 5 + (dir < 0 ? 0 : 3)) % 13 === 0) px(g, x, y, 1, 1, shade(base, SIDE_BANDS[b] * 0.8))
+                }
+            }
         }
         px(g, HW - 1, HH * 2, 1, CUBE_SIDE, shade(darkCol, 0.7))
         // top diamond: flat base + a two-step dithered sheen on the back half
@@ -142,6 +155,26 @@ export function cubeSprite(topCol, darkCol) {
             const xl = Math.ceil(HW - (y / HH) * HW) + (y % 2)
             const xr = HW + (y / HH) * HW
             for (let x = xl; x < xr; x += 2) px(g, x, y, 1, 1, sheen)
+        }
+        // #9075 gap 5: the front half was a flat fill with one dash as its only
+        // texture. Now it carries sparse stipple grain on a fixed lattice plus
+        // 1px edge wear just inside the two front edges, so the top reads as a
+        // solid face catching light instead of a decal on a crate.
+        const grainTop = shade(topCol, 1.16)
+        for (let y = HH + 1; y < HH * 2 - 1; y++) {
+            const inset = Math.ceil(((y - HH) / HH) * HW) + 1
+            for (let x = inset; x <= HW * 2 - inset; x++) {
+                if ((x * 5 + y * 3) % 11 === 0) px(g, x, y, 1, 1, grainTop)
+            }
+        }
+        // wear follows the edge row by row (per-x rounding pushed dots onto the
+        // side faces near the bottom vertex); ceil of the row's left boundary
+        // is the first interior column, its mirror the last.
+        const wearTop = shade(topCol, 0.84)
+        for (let y = HH + 1; y < HH * 2; y++) {
+            const xl = Math.ceil(((y - HH) / HH) * HW)
+            px(g, xl, y, 1, 1, wearTop)
+            px(g, HW * 2 - xl - 1, y, 1, 1, wearTop)
         }
         px(g, HW - 6, HH - 2, 8, 1, shade(topCol, 1.35))
         // rim: a hue-matched highlight on the top edge, not a fixed pale yellow
@@ -288,35 +321,48 @@ export function ballSprite(frame) {
 
 // The flying disc is a flat disc spinning about its vertical axis. Seen at the
 // cabinet's shallow angle its projected width oscillates as it turns (broadside
-// -> a thin edge-on sliver -> broadside); that oscillation is the "it is
-// spinning" cue the old 26x8 bar of shifting dashes never had. discHalfW is a
-// PURE model (no DOM, no Math.random) so qbertcheck pins it in Node exactly
-// like the Coily coil model; discSprite below is only the painter.
+// -> edge-on -> broadside); that oscillation is the "it is
+// spinning" cue the old 26x8 bar of shifting dashes never had. discHalfW and
+// discRy are PURE models (no DOM, no Math.random) so qbertcheck pins them in
+// Node exactly like the Coily coil model; discSprite below is only the painter.
 export const DISC_FRAMES = 8
 export const DISC_R = 14          // broadside half-width -> 28px across, larger than the old 26px bar
-export const DISC_RY = 4          // the ellipse's vertical half (the shallow camera angle)
-export const DISC_MINW = 2        // the edge-on floor, so the disc never fully vanishes
+export const DISC_RY = 4          // the body ellipse's vertical half (the shallow camera angle)
+export const DISC_MINW = 3        // the edge-on floor: the disc's own thickness, 6px across —
+                                  // never a bare sliver, so the spin never loses the object
 export function discHalfW(i) {
     return Math.max(DISC_MINW, DISC_R * Math.abs(Math.cos((i / DISC_FRAMES) * Math.PI * 2)))
 }
 
+// The rim's vertical half per spin frame: full at broadside, squeezing with the
+// width near edge-on so the silhouette is NEVER taller than wide. The old
+// painter kept the full 10px height at every frame, so the edge-on frames
+// collapsed to a ~4x10px vertical bar mid-cycle — an artefact, not the disc
+// (#9063 gap 2). qbertcheck pins the rule; discSprite is only the painter.
+export function discRy(i) {
+    return Math.min(DISC_RY + 1, discHalfW(i))
+}
+
 // one spin frame of the disc: a rimmed, hubbed ellipse whose width is
-// discHalfW(f) — full and lit when broadside, a thin spindle sliver edge-on.
+// discHalfW(f) and whose height squeezes with it (discRy) — full and lit when
+// broadside, a small rimmed hubbed pill edge-on. Every frame of the cycle
+// reads as the same spinning disc.
 export function discSprite(phase) {
     const f = ((phase % DISC_FRAMES) + DISC_FRAMES) % DISC_FRAMES
     return sprite(`disc-${f}`, DISC_R * 2, DISC_RY * 2 + 2, (g) => {
         const cx = DISC_R, cy = DISC_RY + 1
-        const rx = Math.max(1, discHalfW(f))
+        const rx = discHalfW(f)
+        const ry = discRy(f)
         // rim: the disc's edge, a touch darker and one px proud
         g.fillStyle = shade(PAL.discA, 0.62)
-        g.beginPath(); g.ellipse(cx, cy, rx, DISC_RY + 1, 0, 0, Math.PI * 2); g.fill()
+        g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.fill()
         // body
         g.fillStyle = PAL.discA
-        g.beginPath(); g.ellipse(cx, cy, rx, DISC_RY, 0, 0, Math.PI * 2); g.fill()
+        g.beginPath(); g.ellipse(cx, cy, rx, Math.max(1, ry - 1), 0, 0, Math.PI * 2); g.fill()
         // lit top face: a paler, slightly raised ellipse reads as the 3D top
         if (rx > 2) {
             g.fillStyle = shade(PAL.discA, 1.5)
-            g.beginPath(); g.ellipse(cx, cy - 1, Math.max(1, rx - 1.5), Math.max(1, DISC_RY - 1.5), 0, 0, Math.PI * 2); g.fill()
+            g.beginPath(); g.ellipse(cx, cy - 1, Math.max(1, rx - 1.5), Math.max(1, ry - 2.5), 0, 0, Math.PI * 2); g.fill()
         }
         // the spindle hub: stays visible even when the disc is edge-on
         px(g, cx - 1, cy - 2, 2, 4, PAL.discB)
@@ -475,6 +521,43 @@ export function bonusStage(ctx, w, h) {
     px(ctx, 0, gy + BONUS_PLINTH, w, 1, PAL.turfLit)
 }
 
+// The pyramid's own ground (#9075 gap 3): the stack used to float — the
+// bottom row's V bottoms hung over empty sky and the cabinet's floor glow
+// (paintBg's warm horizon) touched nothing. The cube-bottom silhouette is a
+// zigzag (valley y+24, side vertices y+16), so the plinth is seated INTO it
+// rather than placed under it: violet stone in the tunnel frames' own family,
+// a lit crown following the cube bottoms px for px, seam grooves marking the
+// cube columns, and a dithered contact-shadow pool dissolving the sill into
+// the glow. Paint-only: the sim owns ROWS/cubeXY, the play field never moves.
+export const BASE_CX = [98, 128, 158] // the bottom row's three cube centres
+export const BASE_X0 = 83, BASE_X1 = 173 // that row's outer side vertices
+export const BASE_VALLEY = 185, BASE_VERTEX = 177, BASE_SILL = 196
+// The cube-bottom silhouette at column x: 8px rise over 15 columns from the
+// valley to the side vertex. Pure like tunnelArch, so qbertcheck pins it.
+export function baseSeatY(x) {
+    for (const cx of BASE_CX) {
+        const d = Math.abs(x - cx)
+        if (d <= 15) return BASE_VALLEY - Math.round((8 * d) / 15)
+    }
+    return -1
+}
+export function pyramidBase(ctx, _w, _h) {
+    const stone = '#54487a', dither = '#463c66', crown = '#a898d4', sill = '#262040'
+    // plinth body, seated into the zigzag
+    for (let x = BASE_X0; x <= BASE_X1; x++) px(ctx, x, baseSeatY(x), 1, BASE_SILL - baseSeatY(x), stone)
+    // two-step checker dither, like the cube band seams and the tunnel frame
+    for (let y = BASE_VERTEX; y < BASE_SILL; y++)
+        for (let x = BASE_X0 + (y & 1); x <= BASE_X1; x += 2) px(ctx, x, y, 1, 1, dither)
+    // lit crown along the zigzag, then the cube-column seam grooves + sill
+    for (let x = BASE_X0; x <= BASE_X1; x++) px(ctx, x, baseSeatY(x), 1, 1, crown)
+    for (const gx of [113, 143]) px(ctx, gx, baseSeatY(gx) + 1, 1, BASE_SILL - baseSeatY(gx) - 1, sill)
+    px(ctx, BASE_X0, BASE_SILL, BASE_X1 - BASE_X0 + 1, 1, sill)
+    // contact shadow: three dithered bands tapering into the floor glow
+    for (const [y0, y1, x0, x1, a] of [[197, 202, 75, 181, 0.3], [203, 209, 79, 177, 0.18], [210, 214, 87, 169, 0.1]])
+        for (let y = y0; y <= y1; y++)
+            for (let x = x0 + (y & 1); x <= x1; x += 2) px(ctx, x, y, 1, 1, `rgba(16,10,32,${a})`)
+}
+
 // The tunnel mouths (#220 item 2): the cabinet's bottom-corner portals — a
 // dark arch with a rim highlight, not a placeholder black square. The spans
 // are the sim's TUNNEL rects (flush with the widest row's edges, pinned in
@@ -495,34 +578,43 @@ export function tunnelArch(w, h) {
 
 // #6599: the shaft's depth ramp. #5638's two steps sat within a few values of
 // black, so at play scale the mouth was one flat black arch — the frame's only
-// flat fill. Four readable steps now (throat darkest, floor lighter where the
-// cabinet's horizon glow reaches), each boundary biting the next band with a
-// dither row like the cube band seams. Paint-only data: qbertcheck pins the
-// step count and the luminance delta so a flat-black ramp goes red.
-export const TUNNEL_RAMP = ['#06060f', '#101026', '#1a1a36', '#242446']
+// flat fill. #9058 re-valued the ramp off the scene's own violet: the top
+// steps still read as absence at play distance, so the throat keeps the
+// darkest slot but every step below it climbs into the sky's light family
+// (throat -> wall wash -> floor wash -> lit floor). Paint-only data:
+// qbertcheck pins the step count and the luminance delta so a flat-black ramp
+// goes red.
+export const TUNNEL_RAMP = ['#0a0a1a', '#282450', '#443c78', '#6658a4']
 
 // #5638: the slab was the flattest thing in frame — one grey fill, one black
 // fill. Now it speaks the cube's vocabulary (ART.md bar 3): a checker dither
 // on the frame body, a bevel lit from above, and an opening with a dithered
-// depth ramp and a lit back wall so the mouth reads as a recessed shaft. The
+// depth ramp and a lit back wall so the mouth reads as a recessed shaft.
+// #9058 (gap 1): the frame wore the one neutral grey in a saturated scene, and
+// the shaft's interior read as a void. The frame is now violet stone drawn
+// from the sky's light family, and the shaft's end is a two-part composition —
+// a lit back wall standing on a floor plane that brightens toward the viewer —
+// so the mouth reads as a recessed shaft with a floor at play distance. The
 // pure arch profile and the sim's spans stay as pinned; paint only.
 export function tunnelSprite(side) {
     const t = side < 0 ? TUNNEL.left : TUNNEL.right
     const w = t.x1 - t.x0, h = t.y1 - t.y0
     return sprite(`tun-${side}`, w, h, (g) => {
-        // frame body: grey with a 2px checker dither, like the cube band seams
-        px(g, 0, 0, w, h, '#404058')
-        for (let y = 0; y < h; y++) for (let x = y & 1; x < w; x += 2) px(g, x, y, 1, 1, '#363650')
+        // frame body: violet stone with a 2px checker dither, like the cube
+        // band seams — the frame belongs to the scene's light family, not to
+        // a neutral grey
+        px(g, 0, 0, w, h, '#54487a')
+        for (let y = 0; y < h; y++) for (let x = y & 1; x < w; x += 2) px(g, x, y, 1, 1, '#463c66')
         // bevel: bright crown + outer jamb catch the light, dark sill grounds
         // the frame; a 1px recess shadow follows the arch on every row so the
         // opening sits INTO the frame instead of on top of it
         const outer = side < 0 ? 0 : w - 2
-        px(g, 0, 0, w, 1, '#8888b0')
-        px(g, outer, 0, 2, h - 1, '#8888b0')
-        px(g, 0, h - 1, w, 1, '#26263a')
-        // the dark opening, row by row, per the pure arch profile: two-step
-        // depth ramp (throat darkest, floor a step lighter where the cabinet's
-        // horizon glow reaches) with the seam dithered, per the cube bands
+        px(g, 0, 0, w, 1, '#a898d4')
+        px(g, outer, 0, 2, h - 1, '#a898d4')
+        px(g, 0, h - 1, w, 1, '#262040')
+        // the dark opening, row by row, per the pure arch profile: depth ramp
+        // (throat darkest, floor bands lighter where the horizon glow reaches)
+        // with the seam dithered, per the cube bands
         const arch = tunnelArch(w, h)
         const step = Math.max(1, Math.floor((h - 1) / TUNNEL_RAMP.length))
         for (let y = 1; y < h; y++) {
@@ -535,15 +627,31 @@ export function tunnelSprite(side) {
                 for (let x = a; x < b; x += 2) px(g, x, y, 1, 1, TUNNEL_RAMP[band - 1])
             }
             // jambs: recess shadow with a rim catch so the arch edge reads
-            px(g, a - 1, y, 1, 1, '#343452')
-            px(g, b, y, 1, 1, '#343452')
+            px(g, a - 1, y, 1, 1, '#302a50')
+            px(g, b, y, 1, 1, '#302a50')
         }
         // the mouth's keystone catches the cabinet light
         const [ka, kb] = arch[1]
-        px(g, ka, 1, kb - ka, 1, '#2e2e50')
-        // the far end of the shaft: a small lit back wall with a crown rim
-        px(g, (w - 10) / 2, h - 6, 10, 4, '#2c2c56')
-        px(g, (w - 10) / 2, h - 6, 10, 1, '#44447c')
+        px(g, ka, 1, kb - ka, 1, TUNNEL_RAMP[2])
+        // the shaft's end: a lit back wall standing on a floor plane. The wall
+        // is the glow at the end of the shaft (lit crown + wash body); the
+        // floor brightens toward the viewer in three bands with a lit leading
+        // edge, so the opening has a floor to walk on instead of reading as
+        // a void
+        const fw = 12, fx = (w - fw) / 2
+        const floorTop = h - 8
+        px(g, fx, floorTop - 8, fw, 9, '#6e5ca8')
+        px(g, fx, floorTop - 8, fw, 1, '#9c8cd0')
+        const floor = ['#5a4c92', '#6e5ca8', '#8272bc']
+        for (let i = 0; i < 3; i++) {
+            const y0 = floorTop + i * 2 + 1
+            for (let y = y0; y < Math.min(h, y0 + 2); y++) {
+                const [a, b] = arch[y]
+                px(g, a, y, b - a, 1, floor[i])
+            }
+        }
+        const [fa, fb] = arch[h - 1]
+        px(g, fa, h - 1, fb - fa, 1, '#a898d8')
     })
 }
 

@@ -414,8 +414,8 @@ const cloudTex = (seed) => texFrom(256, 128, (x, w, h) => {
     }
     x.globalCompositeOperation = 'source-atop'
     let g = x.createLinearGradient(0, base - h * 0.34, 0, base)
-    g.addColorStop(0, 'rgba(104,84,104,0)')
-    g.addColorStop(1, 'rgba(104,84,104,0.5)')
+    g.addColorStop(0, 'rgba(112,86,110,0)')
+    g.addColorStop(1, 'rgba(112,86,110,0.68)')
     x.fillStyle = g; x.fillRect(0, 0, w, base)
     g = x.createLinearGradient(0, 0, 0, base - h * 0.3)
     g.addColorStop(0, 'rgba(255,214,150,0.65)')
@@ -445,10 +445,14 @@ const sparkTex = () => texFrom(32, 32, (x, w) => {
 // Canvas top = zenith, mid ≈ horizon band, bottom = haze below the deck.
 const skyTex = () => texFrom(4, 256, (x, w, h) => {
     const g = x.createLinearGradient(0, 0, 0, h)
-    g.addColorStop(0.00, '#20386b')
-    g.addColorStop(0.25, '#4a6b9b')
-    g.addColorStop(0.38, '#7d8ba6')
-    g.addColorStop(0.46, '#d9a878')
+    // The visible sky band (0–45° elevation) maps to v≈[0.25,0.5] on the dome,
+    // so the dawn has to live there: rich blue at the top of frame, gold hugging
+    // the horizon. The old spread put the deep zenith above 45° — never seen —
+    // and the pale #7d8ba6 mid-stop filled the frame (read overcast, not dawn).
+    g.addColorStop(0.00, '#16305e')
+    g.addColorStop(0.28, '#2a477c')
+    g.addColorStop(0.36, '#4a6390')
+    g.addColorStop(0.45, '#b98a70')
     g.addColorStop(0.50, '#f5c88f')
     g.addColorStop(0.56, '#dfa874')
     g.addColorStop(1.00, '#6b654e')
@@ -459,8 +463,8 @@ const skyTex = () => texFrom(4, 256, (x, w, h) => {
 const sunHaloTex = () => texFrom(128, 128, (x, w) => {
     const g = x.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2)
     g.addColorStop(0.00, 'rgba(255,246,220,1)')
-    g.addColorStop(0.18, 'rgba(255,214,150,0.85)')
-    g.addColorStop(0.55, 'rgba(255,170,90,0.32)')
+    g.addColorStop(0.18, 'rgba(255,214,150,0.95)')
+    g.addColorStop(0.55, 'rgba(255,170,90,0.45)')
     g.addColorStop(1.00, 'rgba(255,140,60,0)')
     x.fillStyle = g; x.fillRect(0, 0, w, w)
 })
@@ -742,6 +746,10 @@ const DogfightGame = () => {
         // Dawn patrol: a 15° amber key from the left horizon (the look page's
         // light), against a cool sky-ambient so shadows stay blue, not mud.
         const sun = new THREE.DirectionalLight(0xffb46a, 2.9)
+        // -x keeps the low amber sun off the LEFT horizon in the signature
+        // attract view (the look page's light); the camera faces -z, so -x is
+        // screen-left. It read invisible before because the halo was faint,
+        // not misplaced — the halo tex/scale is the fix.
         sun.position.set(-240, 70, 100)
         scene.add(sun, new THREE.HemisphereLight(0x9db4d4, 0x514634, 0.5))
 
@@ -761,7 +769,7 @@ const DogfightGame = () => {
             blending: THREE.AdditiveBlending, opacity: 0.9, fog: false,
         }))
         const sunDir = sun.position.clone().normalize().multiplyScalar(2300)
-        halo.position.copy(sunDir); halo.scale.set(420, 420, 1)
+        halo.position.copy(sunDir); halo.scale.set(620, 620, 1)
         scene.add(halo)
 
         const gTex = keep(groundTex())
@@ -777,7 +785,9 @@ const DogfightGame = () => {
         // is ambient-only, and it crushed the painted patchwork into a dark
         // olive carpet (#7994). The fields are painted BY the dawn palette
         // instead of lit by it; fog still bands the horizon, sky still keys.
-        const ground = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600), new THREE.MeshBasicMaterial({ map: gTex }))
+        // The warm tint is that dawn in the material: the low amber key's
+        // multiplier on the albedo, so fields read gold-warm, not cool olive.
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600), new THREE.MeshBasicMaterial({ map: gTex, color: 0xffc890 }))
         ground.rotation.x = -Math.PI / 2
         scene.add(ground)
 

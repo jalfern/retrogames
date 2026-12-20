@@ -79,6 +79,11 @@ export const CFG = {
     },
     getupTime: 22,        // then this many ticks of enemy i-frames
     respawnIFrames: 100,
+    // #9084: the breath after a surviving gauge hit — the flicker window that
+    // keeps a surround from eating the meter on consecutive ticks. Shorter
+    // than the respawn mercy (100), longer than a grip escape (24): one unit
+    // per beat, the cabinet's one-at-a-time cadence (#8969's five chances).
+    hitIFrames: 36,
     // #2874 first-timer readability: a life costs a VISIBLE beat — the seat
     // is knocked flat where it fell, then remounts at the usual spawn with
     // the old flicker. The HUD answers a loss with a blinking LIVES tag.
@@ -114,6 +119,28 @@ export const CFG = {
     },
     attackersMax: 2,      // crowd law: never three at once
     lives: 3,
+    // #8994 gap 2: the cabinet paid lives by points — the first extra at
+    // 30,000, then every 60,000 (manual and StrategyWiki agree). Our board
+    // is a shared co-op score, so the award lands on every seat still in
+    // the run; `nextExtra` is the next threshold — sim truth, rides the hash.
+    firstExtra: 30000,
+    extraEvery: 60000,
+    // #8969 scout: the cabinet's life gauge — five units of health per dragon
+    // (the strength graph at the bottom of the screen, per the Taito manual).
+    // A melee blow takes one unit, thrown steel two, a grab's beating two;
+    // only the cabinet's instant-death attacks (Willy's magazine) skip the
+    // meter and take the bank outright. An empty gauge costs a life, and the
+    // gauge refills with it.
+    gaugeUnits: 5,
+    seatMelee: 1,
+    seatBlade: 2,
+    seatGrab: 2,
+    // #8994: the cabinet's stage clock — every mission ran on a time limit
+    // and the clock reaching zero cost a life (the gameplay law every source
+    // repeats; the manual's screen map carries the counter). 99 = the era's
+    // two-digit counter; the measured autopilot clears every stage inside
+    // 78s, so the limit is a real law that never taxes honest play.
+    timeLimit: 99 * 60,   // ticks at 60Hz — the seconds the cabinet gives a stage
     clearHold: 150,       // STAGE CLEAR banner ticks before the loop re-runs
     // #8399 scout: the continuation law — the cabinet's loop made each lap
     // after the rescue meaner. One multiplier per lap, capped; lap 0 is
@@ -182,8 +209,10 @@ export const CFG = {
     // answer — a swing, not a throw (the beat-em-up's own law; the stick's
     // heavier cousin). The DYNAMITE is thrown and owns its blast radius —
     // contact with man or wood, the stage edge, or the fuse's end: it blows
-    // (men only — the dragons know where their own powder lands). The ROCK
-    // rolls flat and fast ("barrels and rocks roll"), single-hit, spent at
+    // (men AND seats — the dragons know where their own powder lands; #8994
+    // gap 3: the blast takes health from any seat caught in it, the thrower
+    // included). The ROCK rolls flat and fast ("barrels and rocks roll"),
+    // single-hit, spent at
     // its first man. The CARTON arcs and hops ("crates bounce" — the crate's
     // light cousin), spent at the second contact. Spent table items are
     // nobody's pickup (#7745's casing law, extended: powder is not steel).
@@ -558,6 +587,7 @@ function makeFighter(tag) {
         presses: 0, pressCooldown: 0,
         lash: 0,          // #2819: white crack-flash ticks left on the whip
         lives: CFG.lives,
+        hp: CFG.gaugeUnits,   // #8969: the cabinet's meter, full on spawn day
         human: false,
         idle: 0,      // #3005: silent ticks a human-held seat has counted toward hand-back
         out: false,
@@ -637,6 +667,7 @@ export function makeGame(seed = 1, opts = {}) {
         // the tick it landed; Jeff copies what is in it. null = nothing read.
         lastStrike: null,
         score: 0, hi: 0,
+        nextExtra: CFG.firstExtra,   // #8994 gap 2: the points that buy the next life
         cleared: false,
         loop: 0,              // #8399: the laps walked — the feet and the waves read it
         stage: 1,               // 1 Walnuts Street · 2 the building site (#7365) · 3 the factory floor (#7526) · 4 the hideout (#2807 S3)
@@ -649,10 +680,12 @@ export function makeGame(seed = 1, opts = {}) {
         barrels: makeBarrels(1),   // stage props: barrels out front, steel on the site, presses on the factory floor, crates in the yard
         projectiles: [],
         waveIdx: 0, waveActive: false, banner: 0,
+        timeLeft: CFG.timeLimit,   // #8994: the cabinet's clock — zero costs a life
         duelIntro: 0,       // #2825: the lieutenant announces himself (banner + held pose)
         marian: null,           // set when stage 2 opens — tied at the yard's end
         rescueT: 0,             // cheer ticks after the ropes part
         scoreFlash: null, // { v, t } — HUD score delta on a KO/pickup (juice, not scored state)
+        eatFlash: null,   // #9168 item 1: { t } — the eat beat's blink (juice, never scored state)
         livesFx: null,  // #2874 { tag, t } — a seat just lost a life; the HUD blinks its LIVES
         tipT: CFG.tipHold, // #2874 ticks left showing the key strip at play's start
         tipText: opts.tip || TIP,   // #2874 the strip itself (a sim constant so checks can pin its words); #7365 item 4: `tip` lets a pad device wear TIP_TOUCH
@@ -848,7 +881,21 @@ function payTakedown(gs, base) {
     gs.chain = mult
     gs.chainT = CFG.chainWindow
     if (mult > 1) gs.events.push('chain')
+    awardExtra(gs)   // #8994 gap 2: a take can cross the life threshold
     return base * mult
+}
+
+// #8994 gap 2: the points buy the life — the arcade's 30,000/60,000 ladder.
+// The board is a shared co-op score, so the award lands on every seat still
+// in the run (a spent seat is out; the second wind and the continue refill
+// its bank anyway). The while loop keeps one huge chain payout from skipping
+// a threshold, and the tracker rides stateHash — the award is sim truth.
+function awardExtra(gs) {
+    while (gs.score >= gs.nextExtra) {
+        for (const p of fighters(gs)) if (!p.out) p.lives += 1
+        gs.events.push('life')
+        gs.nextExtra += CFG.extraEvery
+    }
 }
 
 // a swing/blade met a barrel — hp down, splinter when empty
@@ -911,11 +958,23 @@ function throwCarton(gs, p) {
 // the same law a cast's lane rides). Kills ride hurtEnemy's own law (KO,
 // chain, the twins' fury). The stick itself is spent: powder is not steel,
 // and the spent powder is nobody's pickup (#7745's casing law, extended).
+//
+// #8994 gap 3: the dragons know where their own powder lands — the blast
+// takes health from ANY seat caught in it, the thrower included, on the
+// same radius and the same dmg it pays men. Seats ride hitSeat's own meter
+// law (inv/dying/down gates, gauge first, empty gauge costs the bank), so
+// a graze is a slice and a direct stand is lethal — the cabinet's rule,
+// not a mercy.
 function dynamiteBlast(gs, pr) {
     for (const e of gs.enemies) {
         if (e.state === 'dying' || e.state === 'down' || e.inv > 0) continue
         if (Math.abs(pr.x - e.x) <= CFG.dynamite.blast && Math.abs(pr.y - e.y) <= CFG.dynamite.blastDepth) {
             hurtEnemy(gs, e, CFG.dynamite.dmg, true, undefined, pr.side, 'dynamite')
+        }
+    }
+    for (const f of activeFighters(gs)) {
+        if (Math.abs(pr.x - f.x) <= CFG.dynamite.blast && Math.abs(pr.y - f.y) <= CFG.dynamite.blastDepth) {
+            hitSeat(gs, f, CFG.dynamite.dmg)
         }
     }
     gs.events.push('dynamite_blast')
@@ -1032,8 +1091,36 @@ function releaseProp(gs, p, mode) {
     gs.events.push(blue(p.tag, mode === 'kick' ? 'prop_roll' : 'prop_heave'))
 }
 
-// A seat takes a hit that costs a life. Arcade lethal stands for BOTH dragons;
-// game over only when every pool is empty (S4: the partner carries on).
+// #8969 scout: the cabinet's meter law — a blow takes units of health, not the
+// life; only an empty gauge (or the cabinet's instant-death attacks, which skip
+// this door entirely) costs the bank. The i-frame and the down/dying states
+// stay the gate: a flickering or fallen seat eats nothing.
+function hitSeat(gs, p, dmg) {
+    if (gs.mode !== 'play' || p.inv > 0 || p.state === 'dying' || p.state === 'down') return false
+    p.hp -= dmg
+    // #2882 rides the meter: a slice is still a blow eaten — the shared board
+    // cools its chain and the seat's own punch chain cools with it, exactly
+    // as the full stop did before the gauge.
+    gs.chain = 0; gs.chainT = 0
+    p.chain = 0; p.chainT = 0
+    if (p.hp > 0) {
+        // #9084: the breath — a surviving blow buys a flicker, the cabinet's
+        // one-at-a-time cadence made flesh. Without it a surround ate the
+        // meter on consecutive ticks (two goons, two units, inv never leaving
+        // zero — the scout's head-on probe); with it the pair's second swing
+        // flies past and the seat gets a beat to answer. The respawn flicker
+        // (#2874) is the same language, a shorter sentence.
+        p.inv = Math.max(p.inv, CFG.hitIFrames)
+        return true
+    }
+    p.hp = 0
+    playerDies(gs, p)
+    return true
+}
+
+// A seat takes a hit that costs a life — the empty gauge or the cabinet's
+// instant-death attacks. Both dragons wear the law; game over only when every
+// pool is empty (S4: the partner carries on).
 function playerDies(gs, p) {
     p.lives -= 1
     p.weapon = null
@@ -1071,9 +1158,26 @@ function playerDies(gs, p) {
     p.state = 'down'; p.stateT = 0; p.z = 0; p.zv = 0
     p.knock = CFG.respawnKnock
     p.inv = CFG.respawnIFrames
+    p.hp = CFG.gaugeUnits   // #8969: the cabinet refilled the meter with the life
     p.grabFrom = null
     gs.livesFx = { tag: p.tag, t: CFG.livesFlash }
     gs.enemies.forEach((e) => { if (e.state === 'grab' && e.tgt === p.tag) { e.state = 'stagger'; e.stateT = CFG.hitstun } })
+}
+
+// #8994: the clock's law — the counter reaching zero costs a life, as every
+// source of the cabinet's rules repeats. It rides the death law itself (the
+// knockdown, the remount at the spawn point, the i-frames, the refilled
+// gauge; an empty bank still ends in seat_down/gameover) and deliberately
+// does NOT clear the field — the street stays as it was; only the clock
+// resets for the next try. Seats already paying for a fall (hitSeat's own
+// guard: dying and down seats take no hits) pay no second time.
+function timeUp(gs) {
+    gs.events.push('time_up')
+    for (const p of activeFighters(gs)) {
+        if (p.state === 'down') continue
+        playerDies(gs, p)
+    }
+    if (gs.mode !== 'gameover') gs.timeLeft = CFG.timeLimit
 }
 
 // hit an enemy; returns true if it died
@@ -1564,7 +1668,7 @@ export function updateFighter(gs, p, pad) {
             gs.events.push(blue(p.tag, 'escape'))
         } else if (p.stateT >= CFG.grabTimeout) {
             p.state = 'idle'; p.presses = 0; p.grabFrom = null
-            playerDies(gs, p)
+            hitSeat(gs, p, CFG.seatGrab)   // #8969: the beating costs units, not the bank
         }
         return
     }
@@ -1793,11 +1897,25 @@ export function updateFighter(gs, p, pad) {
         q.bob += 1
         if (q.clatter > 0) q.clatter -= 1
         if (q.stick > 0) { q.stick -= 1; continue }   // still standing in the asphalt
-        if (Math.abs(q.x - p.x) <= 10 && Math.abs(q.y - p.y) <= 8 && !p.weapon) {
+        if (Math.abs(q.x - p.x) > 10 || Math.abs(q.y - p.y) > 8) continue
+        if (q.kind === 'chicken') {
+            // #9168 item 1: the walk-over eat — a wounded seat buys the unit
+            // back (capped at the cabinet's five, #8969); a full gauge leaves
+            // the bird standing for later. No score: the unit IS the reward.
+            if (p.hp < CFG.gaugeUnits) {
+                gs.pickups.splice(i, 1)
+                p.hp += 1
+                gs.eatFlash = { t: 48 }
+                gs.events.push(blue(p.tag, 'eat'))
+            }
+            continue
+        }
+        if (!p.weapon) {
             gs.pickups.splice(i, 1)
             p.weapon = q.kind
             gs.score += 100
             gs.scoreFlash = { v: 100, t: 48 }
+            awardExtra(gs)   // #8994 gap 2: the steel's 100 can buy the ladder's next life
             gs.events.push(blue(p.tag, 'pickup'))
         }
     }
@@ -2172,7 +2290,7 @@ function updateEnemy(gs, e) {
         if (e.stateT > 2) {
             const hit = b.z <= 6 && Math.abs(e.x - b.x) <= 16 && Math.abs(e.y - b.y) <= 8 && b.state !== 'grabbed'
             if (hit && b.inv <= 0 && b.state !== 'dying' && gs.mode === 'play') {
-                playerDies(gs, b)
+                hitSeat(gs, b, CFG.seatMelee)   // #8969: the giant's charge is melee — one unit
                 e.state = 'back'; e.stateT = 0; e.attackCooldown = e.fury > 0 ? 45 : 90
                 break
             }
@@ -2260,7 +2378,7 @@ function updateEnemy(gs, e) {
             const hit = b.z <= 8 && Math.abs(e.x - b.x) <= def.reach + 4 && Math.abs(e.y - b.y) <= 8 && b.state !== 'grabbed'
             if ((hit || extra) && b.inv <= 0 && b.state !== 'dying' && gs.mode === 'play') {
                 if (!hit && kind === 'whip') e.lash = CFG.whipFlash   // the crack lands WITH the bite
-                playerDies(gs, b)
+                hitSeat(gs, b, CFG.seatMelee)   // #8969: every melee wear takes one unit of the meter
             }
         }
         if (e.stateT >= 14) { e.state = 'back'; e.stateT = 0; e.attackCooldown = 50 + Math.floor(rng(gs) * 50) }
@@ -2364,6 +2482,7 @@ function clearField(gs) {
     gs.pickups = makeTable(gs.stage)   // #7775 gap 3: every fresh field re-stocks the table for its chapter
     gs.projectiles = []
     gs.camX = 0
+    gs.timeLeft = CFG.timeLimit   // #8994: every fresh field re-arms the cabinet's clock
     // S4 second wind: when the road opens a fresh stage, a drained seat
     // returns with one life — the dragons enter the next street together.
     // #2833: the return stamps `backAt` so the cabinet can blink the seat
@@ -2372,6 +2491,7 @@ function clearField(gs) {
         if (p.out) p.backAt = gs.tick
         p.out = false
         p.lives = Math.max(p.lives, 1)
+        p.hp = CFG.gaugeUnits   // #8969: every fresh field refills the meter with the seat
         p.state = 'idle'; p.stateT = 0; p.z = 0; p.zv = 0
         p.knock = 0 // #2874: the second wind walks on immediately — no stale beat
         p.inv = CFG.respawnIFrames
@@ -2443,6 +2563,7 @@ export function continueRun(gs) {
     }
     gs.duelIntro = 0
     gs.scoreFlash = null; gs.livesFx = null; gs.fx = null; gs.gripFx = null; gs.hitFx = null
+    gs.eatFlash = null // #9168 item 1: a fresh field clears the eat beat with everything else
     gs.barrels = makeBarrels(gs.stage)
     gs.marian = gs.stage === 4 ? { x: 912, y: 170, freed: false, cuts: 0, cutT: 0, cheer: 0 } : null
     gs.rescueT = 0
@@ -2485,6 +2606,11 @@ export function bedFor(gs) {
     if (gs.intro) return null
     if (gs.enemies.some((e) => CLOSERS.includes(e.kind))) return 'ddBoss'
     if (gs.stage === 4 && gs.marian && (gs.marian.freed || rescueReady(gs))) return 'ddEnd'
+    // #9177: the fight changes rooms — the factory floor (3) gets the press
+    // room, the hideout (4) its cold room, until the ropes lift the ending.
+    // The building site (2) is still the street's fight.
+    if (gs.stage === 3) return 'ddFactory'
+    if (gs.stage === 4) return 'ddHideout'
     return 'ddStreet'
 }
 
@@ -2493,6 +2619,7 @@ export function step(gs, pad = {}, pad2 = {}) {
     if (gs.mode === 'play' && gs.banner > 0) gs.banner -= 1
     if (gs.duelIntro > 0) gs.duelIntro -= 1
     if (gs.scoreFlash && --gs.scoreFlash.t <= 0) gs.scoreFlash = null
+    if (gs.eatFlash && --gs.eatFlash.t <= 0) gs.eatFlash = null // #9168 item 1
     if (gs.livesFx && --gs.livesFx.t <= 0) gs.livesFx = null // #2874
     if (gs.tipT > 0 && !gs.intro && gs.mode === 'play') gs.tipT -= 1 // #2874
     if (gs.chainT > 0 && --gs.chainT <= 0) gs.chain = 0   // #2882: the window lapses, the chain cools
@@ -2519,6 +2646,13 @@ export function step(gs, pad = {}, pad2 = {}) {
         gs.enemies.forEach((e) => updateEnemy(gs, e))
         return gs
     }
+
+    // #8994: the cabinet's clock — everything above returned, so this rides
+    // the play path alone: the intro gate, STAGE CLEAR and the game over all
+    // pause it, as the cabinet's did. Zero costs every standing seat a life
+    // and re-arms the counter (timeUp's own law).
+    gs.timeLeft = (gs.timeLeft ?? CFG.timeLimit) - 1
+    if (gs.timeLeft <= 0) timeUp(gs)
 
     updateFighter(gs, gs.billy, pad)
     // #3005 the walked-away friend law (Jon's #2908/#2930): the blue seat
@@ -2604,7 +2738,11 @@ export function step(gs, pad = {}, pad2 = {}) {
             if (!done && gs.mode === 'play') {
                 for (const p of activeFighters(gs)) {
                     if (p.inv <= 0 && p.z <= 6 && Math.abs(pr.x - p.x) <= 10 && Math.abs(pr.y - p.y) <= 7) {
-                        playerDies(gs, p)
+                        // #8969: the magazine skips the meter — the cabinet's
+                        // instant death, gun or blade alike for the bank; thrown
+                        // steel and hurled heavy take units of health instead.
+                        if (pr.bullet) playerDies(gs, p)
+                        else hitSeat(gs, p, pr.heavy ? CFG.seatMelee : CFG.seatBlade)
                         gs.events.push('blade_hit')
                         done = true
                         break
@@ -2725,9 +2863,26 @@ export function step(gs, pad = {}, pad2 = {}) {
                 gs.bannerKind = gs.stage === 1 ? 'stage1' : gs.stage === 2 ? 'stage2' : 'stage3'
                 gs.score += 500
                 gs.hi = Math.max(gs.hi, gs.score)
+                awardExtra(gs)   // #8994 gap 2: the clear bonus can buy the ladder's next life
                 gs.events.push('clear')
             }
             // stage 4: the duel is won — the ropes are next (see rescue below)
+        } else {
+            // #9168 item 1: the breath between fights — the cabinet dropped food
+            // in the wave gaps so a run arrived at the next fight with what it
+            // kept, not with whatever the gauge happened to spare. One roast
+            // bird per gap: ahead of the lead dragon, short of the next trigger
+            // (a fight never opens on top of it), and only while the street
+            // holds one — a skipped bird is not doubled. Original in-code prop
+            // (docs/ART.md); the walk-over eat rides the steel loop in
+            // updateFighter, capped at the cabinet's five (#8969), and never
+            // scores — the unit bought back IS the reward.
+            const nextWave = wavesFor(gs)[gs.waveIdx]
+            if (nextWave && nextWave.triggerX - leadX >= 56 && !gs.pickups.some((q) => q.kind === 'chicken')) {
+                const fx = clamp(leadX + 24 + Math.floor(rng(gs) * 41), gs.camX + 16, nextWave.triggerX - 24)
+                const fy = DEEP_TOP + 10 + Math.floor(rng(gs) * (DEEP_BOT - DEEP_TOP - 18))
+                gs.pickups.push({ x: clamp(fx, 8, STAGE_W - 8), y: fy, kind: 'chicken', bob: 0 })
+            }
         }
     }
 
@@ -2752,6 +2907,7 @@ export function step(gs, pad = {}, pad2 = {}) {
                     gs.score += CFG.rescueBonus
                     gs.hi = Math.max(gs.hi, gs.score)
                     gs.scoreFlash = { v: CFG.rescueBonus, t: 48 }
+                    awardExtra(gs)   // #8994 gap 2: the rescue's 1000 can buy the ladder's next life
                     gs.events.push('rescue')
                 }
             }
@@ -3048,15 +3204,17 @@ export function stateHash(gs) {
     mix(gs.tick)
     mix(gs.score)
     mix(gs.chain); mix(gs.chainT)   // #2882: the chain is sim truth
+    mix(gs.nextExtra)   // #8994 gap 2: the life ladder's next rung is sim truth — two boards at one score differ in what comes next
     mix(gs.mode === 'play' ? 1 : gs.mode === 'clear' ? 2 : 3)
     mix(gs.camX)
     mix(gs.waveIdx)
     mix(gs.stage)
+    mix(gs.timeLeft ?? CFG.timeLimit)   // #8994: the clock is sim truth — a run that diverges on the counter diverges here
     mix(gs.loop || 0)   // #8399: the lap is the future — lap two's street is not lap one's
     mix(gs.marian ? (gs.marian.freed ? 2 : 1) : 0)
     mix(gs.coop ? 1 : 0)
     const mixFighter = (p) => {
-        mix(p.x); mix(p.y); mix(p.z); mix(p.lives)
+        mix(p.x); mix(p.y); mix(p.z); mix(p.lives); mix(p.hp)   // #8969: the meter is the future
         mix(p.state.length); mix(p.face); mix(p.out ? 1 : 0)
         // #7775 gap 3: the table in the hand is the future — the bat and the
         // knife and the empty hand at the same pixel differ in what comes

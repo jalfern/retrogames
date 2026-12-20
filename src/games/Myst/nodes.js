@@ -60,7 +60,11 @@ export const NODES = {
     ],
   },
   stairTop: {
-    pos: [0, 10.5, -10], yaw: 0, sky: 'dusk', amb: 'birds',
+    // #8920 — standing eye on the bed: #838 raised the plateau to 10.3 but
+    // the camera kept the old disc height, so the pose crawled 0.2 over the
+    // stone and the dead-flat bed filled the lower frame. The dock law is
+    // eye ~1.7 above the bed; the plateau wears the same.
+    pos: [0, 12.0, -10], yaw: 0, sky: 'dusk', amb: 'birds',
     caption: 'At the top of the stairway, Myst\'s library stands open',
     expect: ['library'],
     spots: [
@@ -259,6 +263,11 @@ export const NODES = {
   },
   mechCar: {
     pos: [0, 1.7, -6.4], yaw: 0, sky: 'mechanical', amb: 'gears',
+    // #9028 — the caption promises the deck grate over the drop, but the grate
+    // is a 1.5-radius disk directly underfoot: at the flat euler aim it projects
+    // entirely below the frame. -0.55 rad (~31.5deg) puts its near edge in the
+    // lower third while the cage controls stay framed (viewcheck proves both).
+    pitch: -0.55,
     caption: 'Inside the bronze cage — the deck grates over the drop',
     expect: ['mechCageGrate'],
     spots: [

@@ -5,7 +5,8 @@
 // because lanes merge their own PRs (#7781 item 7): a verdict that only a
 // lane chooses to read is not a gate.
 //
-//   1. not a squad slice (no `squad:<game>` label on the PR)  -> SKIP, exit 0
+//   1. not a squad slice (no `squad:<game>` label on the PR, and none on any
+//      closing issue either — #9149)  -> SKIP, exit 0
 //   2. squad slice, nothing a player can see                   -> SKIP, exit 0
 //      (how that is decided: a PR is player-visible when ANY changed file is
 //      under src/ or public/ — everything that ships to the browser. Tests,
@@ -112,9 +113,39 @@ try {
   }
 }
 
+// #9149: the squad signal can live on the CLOSING ISSUE's own labels, not
+// just the PR's — the claim/director labels the issue `squad:<game>`, and a
+// lane that runs forge-merge before kicking its seat leaves the PR unlabeled
+// (the #9147 shape: a player-visible slice merged on SKIP — the gate was
+// fail-open exactly when the lane forgot the step the gate exists to enforce).
+// The closing issues are resolved ONCE here (with their labels); the
+// slice-meta read below reuses the same nodes. An unreadable answer falls
+// back to the PR's own labels (today's logic): the gate fails closed on the
+// VERDICT side, and a transport hiccup must not block every label-less PR in
+// the fleet.
+let closingIssues = []
+try {
+  const [owner, name] = repo.split('/')
+  const q = 'query($owner:String!,$name:String!,$num:Int!){repository(owner:$owner,name:$name){pullRequest(number:$num){closingIssuesReferences(first:10){nodes{number labels(first:10){nodes{name}}}}}}}'
+  const res = JSON.parse(gh(['api', 'graphql', '-f', `query=${q}`, '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `num=${view.number}`]))
+  closingIssues = res?.data?.repository?.pullRequest?.closingIssuesReferences?.nodes || []
+} catch { closingIssues = [] }
+
 const labels = (view.labels || []).map((l) => l.name || l)
-const squad = labels.find((l) => l.startsWith('squad:'))
-if (!squad) skip(`not a squad slice (no squad:<game> label) — the critic does not gate it`)
+const prSquad = labels.find((l) => l.startsWith('squad:')) || null
+const issueSquad = (() => {
+  for (const i of closingIssues) {
+    const l = ((i.labels && i.labels.nodes) || []).map((x) => x.name || x).find((x) => x.startsWith('squad:'))
+    if (l) return { label: l, issue: i.number }
+  }
+  return null
+})()
+const squad = prSquad || (issueSquad && issueSquad.label) || null
+if (!squad) skip(`not a squad slice (no squad:<game> label on the PR${closingIssues.length ? ' or its closing issue(s)' : ''}) — the critic does not gate it`)
+// Where the signal came from, said in the refusal a forgetting lane reads.
+const squadVia = !prSquad && issueSquad
+  ? ` — the squad signal came from closing issue #${issueSquad.issue}'s label, not the PR's (#9149)`
+  : ''
 
 const files = (view.files || []).map((f) => f.path || f)
 const visible = files.some((p) => /^(src|public)\//.test(p))
@@ -185,15 +216,13 @@ const evidenceMarkers = comments
   .sort((a, b) => String(b.at).localeCompare(String(a.at)))
 
 let sliceMeta = null
-try {
-  const [owner, name] = repo.split('/')
-  const q = 'query($owner:String!,$name:String!,$num:Int!){repository(owner:$owner,name:$name){pullRequest(number:$num){closingIssuesReferences(first:10){nodes{number}}}}}'
-  const res = JSON.parse(gh(['api', 'graphql', '-f', `query=${q}`, '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `num=${view.number}`]))
-  const issues = res?.data?.repository?.pullRequest?.closingIssuesReferences?.nodes || []
-  if (issues.length) {
-    sliceMeta = parseSliceMeta(gh(['api', `repos/${repo}/issues/${issues[0].number}`, '--jq', '.body']))
-  }
-} catch { sliceMeta = null }
+if (closingIssues.length) {
+  // #9149: the closing issues were resolved at the top (with their labels);
+  // the meta still reads the FIRST closing issue's body, as before.
+  try {
+    sliceMeta = parseSliceMeta(gh(['api', `repos/${repo}/issues/${closingIssues[0].number}`, '--jq', '.body']))
+  } catch { sliceMeta = null }
+}
 
 const autoEvidence = !!sliceMeta
   && ['automated', 'measured'].includes(String(sliceMeta.evidence || '').trim().toLowerCase())
@@ -232,7 +261,7 @@ if (!trusted.length) {
   if (artifacts.length) {
     block(2, `the CRITIC marker(s) on this PR are artifacts — their store records prove ZERO successful judge calls (#8462): no judgment was rendered, and silence never gates. Re-run the critic at the current head: scripts/critic.mjs judge --pr ${view.number} --post --store <slug>`)
   }
-  block(2, `squad slice "${squad}" is player-visible and carries no CRITIC verdict — run scripts/critic.mjs judge --pr ${view.number} --post first; the critic runs on every squad merge (#7781 item 7)`)
+  block(2, `squad slice "${squad}" is player-visible and carries no CRITIC verdict${squadVia} — run scripts/critic.mjs judge --pr ${view.number} --post first; the critic runs on every squad merge (#7781 item 7)`)
 }
 
 const newest = trusted[0]

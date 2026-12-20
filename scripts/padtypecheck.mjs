@@ -26,7 +26,7 @@ import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { validPad } from '../src/components/gamepadMap.js'
 import { dirsFrom, STICK_TRAVEL } from '../src/components/virtualDir.js'
-import { chipDocked, CHIP_DOCK_BAND, CHIP_DOCK_TOP_PX, footerYields } from '../src/components/padFit.js'
+import { chipDocked, CHIP_DOCK_BAND, CHIP_DOCK_TOP_PX, chipHome, CHIP_TOP_BAND_MIN_PX, CHIP_SIDE_MIN_PX, CHIP_SIDE_TOP_MIN_PX, CHIP_SIDE_CHIP_H, footerYields } from '../src/components/padFit.js'
 import {
     STICK_RING, KNOB, IDLE_GHOST_MS, STICK_FADE, RING_GHOST, KNOB_GHOST,
     stickRingCls, stickKnobCls,
@@ -328,8 +328,31 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
     ok(chipDocked(238, 667) === false, '375x667 portrait stack (~238px bar) keeps the chip above the bar — the top-centre footer band is never competed with (#7019)')
     ok(chipDocked(200, 720) === false, 'a roomy viewport keeps the #4323 look (#7019)')
     ok(CHIP_DOCK_BAND > 0 && CHIP_DOCK_BAND < 0.5 && CHIP_DOCK_TOP_PX > 0, 'the dock law constants are sane (band inside the bottom half, a real top padding)')
-    ok(vc.includes('chipDocked(barH, vp.h)'), 'VirtualControls derives the chip home from the pure law (#7019)')
-    ok(/data-vc="typecycle"[\s\S]{0,900}?top: 'calc\(0\.75rem \+ env\(safe-area-inset-top\)\)'[\s\S]{0,200}?bottom: `calc\(0\.5rem/.test(vc), 'the chip branches: docked = top chrome band, at home = above the bar (#7019)')
+    ok(vc.includes('chipHomeOf(barH, vp.h, vp.w'), 'VirtualControls derives the chip home from the pure law (#7019, extended by #8880)')
+    ok(/data-vc="typecycle"[\s\S]{0,1400}?chipHome === 'top'[\s\S]{0,400}?top: 'calc\(0\.75rem \+ env\(safe-area-inset-top\)\)'[\s\S]{0,900}?bottom: `calc\(0\.5rem/.test(vc), 'the chip branches: top chrome band / side letterbox / above the bar (#8880 extends #7019)')
+    // #8880 — the docked home must be CHROME, never the game surface. #7019's
+    // law cannot see the canvas: on a full-height canvas (the landscape phone)
+    // the top band IS the playfield — DD's 1UP/HI score row lives at canvas
+    // y=6 and the docked chip parked on it for the whole landscape session.
+    // The law: a docked chip whose top band is playfield rides the side
+    // letterbox (compact label — the widest, 'FULL PAD ▸', measures 105px) in
+    // the free band between the corner pills and the bar; where no chrome home
+    // exists the #7019 dock stands, never worse. Pinned as arithmetic on the
+    // measured DD landscape geometry, then the wiring (stage scan, compact
+    // label, footer-yield semantics) in the source.
+    ok(chipHome(199, 390, 844, { x: 144, y: 0, w: 557, h: 390 }, 202) === 'left', 'DD landscape 844x390: full-height canvas side-docks the chip in the left letterbox, off the HI score row (#8880)')
+    ok(chipHome(199, 390, 844, { x: 144, y: 0, w: 557, h: 390 }, 202, 47, 0) === 'right', 'a landscape notch eats the left inset: the chip docks the roomier right letterbox (#8880)')
+    ok(chipHome(199, 426, 640, { x: 16, y: 0, w: 608, h: 426 }, 246) === 'top', 'narrow side bars (16px): no chrome home — the #7019 top dock stands, never worse (#8880)')
+    ok(chipHome(199, 426, 640, { x: 0, y: 100, w: 640, h: 300 }, 246) === 'top', 'width-bound canvas: the top band IS chrome — the #7019 dock is the right home (#8880)')
+    ok(chipHome(140, 426, 640, { x: 16, y: 0, w: 608, h: 426 }, 286) === 'bar', 'an undocked chip keeps the above-bar anchor — the side law never reaches it (#8880)')
+    ok(chipHome(199, 426, 640, null, 0) === 'top', 'nothing measured yet: the law keeps the #7019 dock — it never makes a home out of nothing (#8880)')
+    ok(chipHome(199, 390, 844, { x: 144, y: 0, w: 557, h: 390 }, 100) === 'top', 'no free side band (bar crowds the pills): the #7019 dock stands (#8880)')
+    ok(CHIP_SIDE_MIN_PX > 105, 'the side letterbox must clear the widest compact label (FULL PAD ▸ measures 105px) by a thumb margin (#8880)')
+    ok(CHIP_TOP_BAND_MIN_PX >= 34 && CHIP_SIDE_TOP_MIN_PX > 73 && CHIP_SIDE_CHIP_H >= 22, 'the chrome thresholds are sane: past the chip box, past the corner-pill stack, a real chip height (#8880)')
+    ok(/data-vc="typecycle"[\s\S]{0,1600}?chipSide \? `\$\{PAD_TYPE_LABELS/.test(vc), 'the side-docked chip wears the compact label — the full PAD · form (154px) cannot fit a 144px letterbox (#8880)')
+    ok(/data-vc="typecycle"[\s\S]{0,1600}?translate: 'none'/.test(vc), "the side home clears Tailwind v4's native-translate centering explicitly — transform:none alone leaves the chip half off-screen (#8880)")
+    ok(vc.includes("querySelector('canvas')") && vc.includes('env(safe-area-inset-left'), 'the chip-home law measures its stage: the canvas rect + the safe-area insets (#8880)')
+    ok(vc.includes("setChipDocked(chipHome === 'top' && chipShown)"), 'only the top home competes for the footer band — a side-letterbox chip never touches it (#8880 refines #7040)')
     // #7040 — the footer-yield law: the JALFERN.COM footer owns the TOP band
     // on padBand phones; the #7019-docked chip competes there on short
     // landscape (480×320-class). Decoration yields to function — and only
@@ -339,7 +362,8 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
     ok(footerYields(false, true) === false, 'desktop (footer owns the BOTTOM band): the docked chip never competes — no yield (#7040)')
     ok(footerYields(true, false) === false, 'padBand phone + chip above the bar: the footer keeps the band (#7040)')
     ok(footerYields(false, false) === false, 'nothing docked, desktop footer: no yield (#7040)')
-    ok(vc.includes('setChipDocked(chipDock && chipShown)'), 'VirtualControls publishes the chip home — only while a chip is actually drawn (#7040)')
+    // (the publish expression itself is pinned in the #8880 block below: the
+    // store now carries chipHome === 'top', not the old bare chipDock)
     ok(vc.includes('useEffect(() => () => setChipDocked(false), [])'), 'unmounting the pad frees the top band for the next route (#7040)')
     ok(app.includes('useSyncExternalStore(subscribeChipDocked, getChipDocked)'), 'Layout subscribes through the external-store contract — the snapshot re-read catches the pad-fires-first race, no setState-in-effect (#7040)')
     ok(/footerYields\(padBand, chipDock\)/.test(app), 'the footer yield is the pure law gated on padBand — not a raw boolean (#7040)')

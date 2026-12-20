@@ -35,8 +35,24 @@ are all shipped). A run now opens the way the arcade did: the kidnapping movie (
 - **Depth is the dodge.** The street is a band (`DEEP_TOP..DEEP_BOT`); a swing
   only connects when `|dy| <= 8`. That single line IS the genre — `--mutant`
   plants a depth-blind hit and the check names the harm.
-- **Arcade lethal.** One clean enemy hit costs a life; 3 lives; 100-tick
-  respawn flicker.
+- **The cabinet's meter (#8969).** Five units of health per seat — the
+  strength graph at the BOTTOM of the screen, the Taito manual's own
+  placement. Melee takes one unit, thrown steel and a grab's beating take
+  two; an empty meter costs a life and refills with it; 3 lives; 100-tick
+  respawn flicker. The cabinet's instant-death attacks skip the meter:
+  Willy's magazine takes the bank outright, as the arcade did. A surviving
+  blow buys a breath (#9084): `hitSeat` grants `CFG.hitIFrames` (36 ticks)
+  of flicker when the seat lives through the slice, so a surround cannot eat
+  the meter on consecutive ticks — one unit per beat, the cabinet's cadence.
+- **The breath between fights (#9168 item 1).** Clearing a wave with road left
+  drops ONE roast bird in the gap — ahead of the lead dragon, short of the
+  next trigger (a fight never opens on top of it), and never doubled while one
+  stands. Walk-over eats it: +1 gauge unit, capped at the cabinet's five; a
+  full gauge leaves the bird standing for the next wound. The eat never
+  scores — the unit IS the reward — and the bird's name takes the hand's
+  column for the beat (#9091's label law, food edition: `FOOD_LABEL`/
+  `FOOD_INK`, painted after the band). Original in-code prop per docs/ART.md;
+  `food-blind` plants the never-eat and the pin names it.
 - **Telegraphs.** `windup` (12 ticks) precedes every `attack`; hitting a goon
   in the windup staggers their turn away.
 - **Crowd law.** At most two goons may windup/attack at once (`attackersMax`).
@@ -140,9 +156,10 @@ S4 (the second dragon, #2807):
 - **The crowd splits by nearest** — a thug commits to the dragon closest and only
   switches when the other gets 24px meaningfully closer; windups, charges, casts
   and grabs finish on the dragon they started with (`ally-blind` mutant guards it).
-- **Arcade lethal wears on both seats** — a clean hit costs the seat it finds,
-  not Billy by name; lanes, blades and knees all resolve against whoever owns
-  the lane.
+- **The meter wears on both seats** — a blow takes the meter of the seat it
+  finds, not Billy by name; lanes, blades and knees all resolve against
+  whoever owns the lane, and only an empty meter (or the magazine) costs the
+  bank.
 - **Game over only when both banks run dry** — a drained seat goes dark, the
   partner carries the street, and the fallen dragon rides the **second wind**:
   one life back when the next stage opens (`seat-blind` mutant guards it).
@@ -409,6 +426,15 @@ S4 (the second dragon, #2807):
   the bed (#2336's law).
   Attract stays quiet; the opening movie runs on its own voices and the theme
   drops when the street opens.
+- **The place beds (#9177)**: the fight changes rooms, so the room changes the
+  music — two more ORIGINAL beds join the table: "THE PRESS ROOM" (`ddFactory`,
+  stage 3: a low D-minor hook with the Bb machine-hall bite over a pumping D2
+  bass, the kick as the press heartbeat) and "THE HIDEOUT" (`ddHideout`,
+  stage 4 before the ropes: a colder, sparser A-minor descent with long air
+  between the notes). The building site (stage 2) is still the street's fight.
+  Precedence is unchanged: a named closer still outranks the place, and the
+  ropes still lift the hideout to "THE RESCUE". Same header law, same purity —
+  `bedFor` grew two stage branches, the bed stays shell state (#8324).
 
 #8399 the continuation law (scout) — the loop walks meaner each lap:
 
@@ -772,11 +798,33 @@ themselves:
   `makeTable` plus the street drop trio and demands a label and an ink
   for every one, so a new signature weapon cannot ship unnamed.
 
+#9091 the hand rides with the heart (scout round 2) — the weapon's name
+leaves the score row:
+
+- **The misread** — the hand law stamped the name at (78, 11), two rows under
+  the `1UP` tag at (78, 6): the glyphs run seven rows, so the letters
+  interleaved — picking up a rock painted "ROCK" through the red "1UP"
+  (reproduced in Node against main: 16 rock-ink pixels landing on 1UP ink
+  coordinates, both unreadable) and DYNAMITE reached x 124, through the score
+  column. No seven-row glyph fits between the score row's bleed (row 12) and
+  the wave-tick row (row 19, x 78 on the seven-wave yard), so the label had
+  no home in the top area at all.
+- **The fix** — the name rides the gauge band's own 10px pitch column:
+  `(66, H - 8)`, right of the strength graph — the Taito manual's vitals band
+  (#8969), the read the eye already visits on every hit — drawn after the band
+  so the dark strip never dims it. Co-op safe by geometry: Jimmy's gauge rides
+  the right edge (x>=264) and the label ends at x=113 at the latest.
+- **The pin** — `ddragoncheck`'s #9091 trio: every kind's ink inside the
+  band's column and never above row 200; no foreign ink shares the column (the
+  gauges end ten pixels short, the strip's own paint excluded); the source
+  order puts the strip before the name. Prove-red: the old (78, 11) stamp
+  reddens the first law (ink at rows 11..17).
+
 ## Verify
 
 ```bash
 npm run dev -- --port 5173 --strictPort   # one terminal
-npm run ddragoncheck                    # 515 checks: boots, laws, casters, duel, rescue, co-op seats, personality (guardian/release/cadence), p2 pad seat, stage pill (#7755: table names all four chapters + pixel-exact decode + unknown-stage fallback), yard art (cast/swarf/drip), partner read (glint/relief/flair/jab/wobble/ropes-phase), the opening movie (gates/story-order/curtain-hash/skip/grace + #2897 flash/hold/straggler pins and settle/flash/box/jitter/stride pixel legs), weight-true knockback (ladder/mass/depth/outward/wood/bounds/shove/hash), #2889 tells (chevron geometry/reach/shimmer, strut drift curve, KO squash gate/ease, relief clock + 2P-tag ink, phone-mix source-law, + browser legs for every tell), #2942 phone-scale QA (strut cut-continuity + edge clamp, chevron non-fuse at dock zoom, tag-blink duty, squash beat width, offline-rendered mix dB), #2944 carrier rotation (escalation order, whip/stick reach + depth, airborne + point-blank folds, telegraph beat, KO payout, hash truth, brain reads the loop, heard telegraphs), #3005 idle seat hand-back (threshold 299→300, nudge-holds-at-4s, stream re-seat + steering after resume, never-held seats, fallen-seat edge, hash purity, + a real-key browser leg seat→silence→CPU→grey ink→re-seat), #3007 hand-back phone pass (arm geometry/plates/ink-lum pins, 4.5-s thinking nudge, seat-join grammar, + browser legs: frozen-scene grey contrast native & binned, offline seatBack-vs-burst dB, P2-BACK banner on a live re-seat), #7775 roster (Linda/Roper/Mibobo/Jeff/Zack&Jack: wave tables, the whip law verbatim, the fetch-hoist-heave chain, the giant-family charge + grab, the rival's mirror law — react/window/cool gates, the buffer spent on the answer, the clean fight — the twins' pair law: the volley (one charge live at a time, the partner holds his run-up), the fury (the growl under the ko, the survivor's clock, the snapped read, the faster legs, the fury rides the hash), the pincer entrance and the seven-wave yard — plus the brain's laws and cabinet legs on a ?solo=1 street where the CPU seat can't steal the wave), #8399 the continuation law (lap table, spawned feet lap-0-equals-table, the fuller wave under the boss-wave exception, the hash bit, a live second lap the autopilot walks), #8511 the props paint (render smoke draws all 19 fighter states through a stub ctx + the source-level shadow-read pin), #8513 the HUD reads the hand (the kind list derived from the sim's makeTable + the drop trio, every holdable weapon named and inked), winnable, browser legs
+npm run ddragoncheck                    # 515 checks: boots, laws, casters, duel, rescue, co-op seats, personality (guardian/release/cadence), p2 pad seat, stage pill (#7755: table names all four chapters + pixel-exact decode + unknown-stage fallback), yard art (cast/swarf/drip), partner read (glint/relief/flair/jab/wobble/ropes-phase), the opening movie (gates/story-order/curtain-hash/skip/grace + #2897 flash/hold/straggler pins and settle/flash/box/jitter/stride pixel legs), weight-true knockback (ladder/mass/depth/outward/wood/bounds/shove/hash), #2889 tells (chevron geometry/reach/shimmer, strut drift curve, KO squash gate/ease, relief clock + 2P-tag ink, phone-mix source-law, + browser legs for every tell), #2942 phone-scale QA (strut cut-continuity + edge clamp, chevron non-fuse at dock zoom, tag-blink duty, squash beat width, offline-rendered mix dB), #2944 carrier rotation (escalation order, whip/stick reach + depth, airborne + point-blank folds, telegraph beat, KO payout, hash truth, brain reads the loop, heard telegraphs), #3005 idle seat hand-back (threshold 299→300, nudge-holds-at-4s, stream re-seat + steering after resume, never-held seats, fallen-seat edge, hash purity, + a real-key browser leg seat→silence→CPU→grey ink→re-seat), #3007 hand-back phone pass (arm geometry/plates/ink-lum pins, 4.5-s thinking nudge, seat-join grammar, + browser legs: frozen-scene grey contrast native & binned, offline seatBack-vs-burst dB, P2-BACK banner on a live re-seat), #7775 roster (Linda/Roper/Mibobo/Jeff/Zack&Jack: wave tables, the whip law verbatim, the fetch-hoist-heave chain, the giant-family charge + grab, the rival's mirror law — react/window/cool gates, the buffer spent on the answer, the clean fight — the twins' pair law: the volley (one charge live at a time, the partner holds his run-up), the fury (the growl under the ko, the survivor's clock, the snapped read, the faster legs, the fury rides the hash), the pincer entrance and the seven-wave yard — plus the brain's laws and cabinet legs on a ?solo=1 street where the CPU seat can't steal the wave), #8399 the continuation law (lap table, spawned feet lap-0-equals-table, the fuller wave under the boss-wave exception, the hash bit, a live second lap the autopilot walks), #8511 the props paint (render smoke draws all 19 fighter states through a stub ctx + the source-level shadow-read pin), #8513 the HUD reads the hand (the kind list derived from the sim's makeTable + the drop trio, every holdable weapon named and inked), #9091 the hand rides with the heart (every kind's name inked in the gauge band's column and never above it, no foreign ink in the column, the strip painted before the name), winnable, browser legs
 npm run ddragoncheck -- --mutant     # depth/charge/blade-blind, barrel-ghost, rescue-blind, ally-blind, seat-blind, guardian-deaf, grip-permanent, cadence-mirror, seat-swap, same-phase, street-on, shimmer, chain-frozen, glint-deaf, flair-dead, movie-frozen, skip-deaf, crime-unnamed, curtain-stuck, straggle-gone, knock-flat, bounds-off, glint-flat, strut-frozen, strut-pop, squash-missing, tag-deaf, mix-clash, leather-short, carrier-thrift, escalation-flat, loop-cheap, idle-deaf, no-resume, grey-thin, reseat-blind, seat-deaf, pill-blind, linda-plain, roper-coward, mibobo-flat, twin-volley-blind, twin-fury-dead, roper-dead, whip-dead, table-blind, dynamite-dud, bat-soft, carton-stone, casing-blind, hash-blind, loop-flat, shadow-cfg, label-drop must go RED (named)
 CONTRACT_ONLY=double-dragon npm run contractcheck   # window.__game contract leg
 ```
@@ -787,6 +835,129 @@ of nightly 44762398189).
 
 ## Honest gaps (the whole commission shipped; what's still short)
 
+- **CLOSED by #9153 — the co-op seat tag sat beside the wrong life bank**
+  (scout #7294 round 3, slot d, played as a player: the attract demo, an
+  organic desktop run on real keys, both phone legs): the HUD's only seat
+  label — the blue `2P` tag — printed at (202, 6), the gap between the HI
+  score and the head banks, which put it immediately LEFT of the RED 1UP bank
+  at (214, 8) while the blue 2P bank rode 40 px right at (254, 8) unlabelled.
+  A glance at the top row read `2P ■■■` as the second seat's lives; the
+  headband/gauge colour law was the only disambiguator, and the tag
+  contradicted it. **STRUCK — shipped this session (#9153, branch
+  `forge/dd-scout`)**: the tag rides (254, 19) — row two's free slot, directly
+  under the blue bank it labels, the seat's own pitch column — and the wake
+  READY blink rides (254, 14) above it, the out-seat READY keeping the same
+  slot behind the exclusive state; row one keeps its clearance laws (#4837's
+  HI gap, #2899's corner cap) with the tag gone from the row entirely. Pinned
+  by ddragoncheck: the tag ink paints under the blue bank's column on row two,
+  the old corner cell stays clear, the relief/wind blink paints the tag white
+  in its new cell, and `tag-home-blind` puts the old (202, 6) stamp back and
+  names the harm.
+- **CLOSED by #8969 — the life gauge the cabinet wore is absent: one hit cost
+  a life where the arcade gave five** (scout #7294, slot d): the Taito
+  operating manual puts the strength graph at the bottom of the screen and the
+  cabinet's meter held five units of health per dragon — a thug's punch took a
+  slice, and only an empty meter cost a life (two to start, an extra at
+  30,000). Ours had replaced the meter with instant death — "one hit from an
+  enemy costs a life — arcade lethal" — so one graze ended a run the cabinet
+  would let you walk out of five times over. A player who knows the original
+  feels it in the first wave: the street is survivable there; here it was not.
+  The instant-death attacks only carry meaning on top of a meter (Willy's
+  magazine, a dynamite stick in the face) — with lethal-on-one-hit they were
+  the only hits that existed. **STRUCK — shipped this session (#8969, branch
+  `forge/dd-scout-1219`)**: `p.hp` rides the seat and `stateHash`; `hitSeat`
+  is the door every blow takes — melee one unit, thrown steel and a grab's
+  beating two, an empty meter costs the life and refills with it (the
+  respawn, the second wind, the continue and the loop all refill it through
+  `clearField`); Willy's magazine still skips the meter and takes the bank
+  outright, the cabinet's own instant death. `drawHud` wears the strength
+  graph at the bottom of the screen in each seat's headband ink — dark cells
+  for what the meter lost — so the arcade's read returns to the screen it
+  always lived on. Pinned by ddragoncheck: the meter law on both seats (a
+  melee slice leaves the bank alone; the fifth hit costs the life and
+  refills), steel at two units, the magazine at full meter, the refills, the
+  hash bit, the graph's pixels, and `gauge-blind` puts the lethal rule back
+  and names the harm.
+- **CLOSED by #8994 — the cabinet's stage clock was absent**: every mission ran
+  on a time limit and the clock reaching zero cost a life (the gameplay law
+  every source repeats; the manual's screen map carries the counter). It
+  ships: `gs.timeLeft` counts down from 99 seconds on the play path alone (the
+  intro gate, STAGE CLEAR and the game over all pause it, as the cabinet's
+  did), and zero costs every standing seat a life — `timeUp` rides the death
+  law itself (the knockdown, the remount at the spawn point, the i-frames, the
+  refilled gauge; an empty bank still ends in seat_down/gameover) and
+  deliberately does NOT clear the field: the street stays as it was, only the
+  clock resets for the next try. `clearField` re-arms the counter, so fresh
+  stages, the continue and the loop all open on a full 99. Seats already
+  paying for a fall (dying/down — `hitSeat`'s own guard) pay no second time.
+  The HUD wears the counter on row two and goes red and blinking under ten
+  seconds; the clock is sim truth and rides `stateHash`. The measured
+  autopilot clears every stage inside 78s, so the limit never taxes honest
+  play. Pinned by ddragoncheck: the tick rides play alone, zero costs a life
+  per standing seat and re-arms the clock, the last life still ends the run,
+  the field survives the toll, and a fresh stage opens on a full 99.
+- **CLOSED by #8994 — the points buy the life back**: 30,000 points bought an
+  extra life and every 60,000 after (manual and StrategyWiki agree). It ships:
+  the board carries a `nextExtra` tracker — first rung 30,000, then every
+  60,000 — and every score path checks it (a take with its chain multiplier,
+  the pickup's 100, the stage clear's 500, the rescue's 1000), so a payout
+  across two rungs buys both lives; the while loop means no chain can skip a
+  rung. Our board is a shared co-op score, so the award lands on every seat
+  still in the run — a spent seat is out and the second wind / continue refill
+  its bank anyway. The ladder rings its own voice (`life` sfx, a rising chirp
+  above the pickup chime) and the rung rides `stateHash` — the award is sim
+  truth, and the DEV strip reads the next 1UP threshold. Pinned by
+  ddragoncheck: the first rung, the crossing take buying the life and the
+  voice, the rung paying once, the two-rung catch-up, the hash bit, and the
+  out seat's spent bank staying spent.
+- **CLOSED by #8994 — the dragons are no longer immune to their own powder**:
+  the cabinet's dynamite blast took health from anyone caught in it, the
+  thrower included. It ships: the blast rides the same radius law for seats as
+  for men (34×16, the depth law holding), pays the same `CFG.dynamite.dmg`,
+  and every seat inside goes through `hitSeat`'s own meter law — the i-frame
+  and down/dying gates stay the gate, a slice is a slice, and an empty meter
+  (or the blast's full 6 against a full 5) costs the bank exactly as any other
+  empty gauge does. The thrower is not exempt: heaving powder at your own feet
+  is costly there and costly here now — the missing rule is back, not a mercy.
+  Pinned by ddragoncheck: the slice (meter primed above the dmg — hp down, no
+  life lost), the men still falling with them, the life toll on a full meter,
+  the down/flickering gates, and the radius the seat can stand outside of.
+- **CLOSED by #9084 — a gauge hit buys no breathing room** (scout #7294 round 2,
+  slot a, played the shipped #8969 cabinet on real keys): `hitSeat` spent a unit
+  and returned — no knockdown, no mercy ticks, the seat was still standing and
+  hittable on the next frame. A head-on probe with two goons attacking in
+  adjacent lanes took two units in consecutive ticks with `inv` never leaving
+  zero; the real-key legs reproduced it standing in a wave-1 brawl (the gauge
+  sat at two of five with the sheet boxed and nothing to answer with). The
+  cabinet's five-unit meter only reads as five chances if blows land one at a
+  time with a beat to recover between them — here a surround ate the meter
+  faster than the player can react.
+  **STRUCK — shipped this session (#9084, branch `forge/dd-breathing-room`)**:
+  a surviving blow now buys the breath — `hitSeat` sets `p.inv` to
+  `CFG.hitIFrames` (36 ticks) when the seat lives through the slice, the
+  respawn flicker's own language (#2874), a shorter sentence. The pair's
+  second swing flies past while the flicker holds, the beat ends, and the
+  fight resumes: one unit per breath, the cabinet's cadence. The kill path is
+  untouched — an empty meter still costs the life with its own 100-tick
+  mercy. Pinned by ddragoncheck's #9084 trio: the flicker on the landing
+  tick, the refused swing inside the window, and the blow that lands again
+  once the flicker ends (mercy-blind puts the chain back and the pin names
+  it).
+- **CLOSED by #9091 — the pickup label lands on the 1UP tag** (same round,
+  caught on a screenshot leg): `drawHud` stamped the carried weapon's name at
+  (78, 11), two rows under "1UP" at (78, 6) — but the glyphs run seven rows,
+  so the letters interleaved: picking up a rock painted "ROCK" through the red
+  "1UP" and both became unreadable (reproduced in Node against main: 16
+  rock-ink pixels landing on 1UP ink coordinates; DYNAMITE reached x 124,
+  through the score column). **The hand rides with the heart:** the name now
+  rides the gauge band's own 10px pitch column — `(66, H - 8)`, right of the
+  strength graph, the Taito manual's vitals band (#8969) — drawn after the
+  band so the strip never dims it. No seven-row glyph fits between the score
+  row's bleed (row 12) and the tick row (row 19), so the label left the top
+  area entirely. The #9091 trio in `ddragoncheck` pins it: every kind's ink
+  inside the band's column and never above, no foreign ink in the column, the
+  strip painted before the name. Prove-red: the old (78, 11) stamp reddens
+  the first law. The scout rotation this round filed with stays open on #9091.
 - **CLOSED by #8862 — the touch strip taught a stick the glass never draws**
   (scout #7294, slot e phone legs): the first-timer strip on a touch device read
   `STICK WALKS  JUMP  KICK  PUNCH` while the pad on the glass was the D-PAD
@@ -800,18 +971,22 @@ of nightly 44762398189).
   draw a d-pad as the walk surface (read straight off `src/config/games.js`, so
   a future 'stick' entry reddens the pin), and the strip's verb must name that
   surface; `tip-blind` puts the old wording back and the pin names the harm.
-- **OPEN — the landscape phone parks the pad-type chip on the HUD's score row**:
-  on a landscape viewport the canvas fills the full height, and the #7019 dock
-  law homes the type-switch chip (always present while the game offers more
-  than one pad type) in the top-centre chrome band — which on a full-height
-  canvas is where the game draws its 1UP / HI score row. The scout's landscape
-  shot shows the `PAD · D-PAD` pill sitting over `1UP 000… HI …` for the whole
-  landscape session: a control hiding information. The fix belongs to the
-  shared chrome — `padFit`'s `chipDocked` law picks the docked home, and the
-  top band is only chrome where the canvas is letterboxed — so this is a
-  cross-game pass, not a DD one-liner; recorded here so the next lane owns it
-  with a shot (the portrait phone is clean: the chip rides the letterbox
-  under the canvas).
+- **CLOSED by #8893 — the landscape phone parks the pad-type chip on the HUD's
+  score row no more** (scout #7294, slot e phone legs): on a landscape viewport
+  the canvas fills the full height, and the #7019 dock law homed the
+  type-switch chip (always present while the game offers more than one pad
+  type) in the top-centre chrome band — which on a full-height canvas is
+  where the game draws its 1UP / HI score row. The scout's landscape shot
+  showed the `PAD · D-PAD` pill sitting over `1UP 000… HI …` for the whole
+  landscape session: a control hiding information. The fix landed in the
+  shared chrome exactly as predicted: `padFit.chipHome` now picks the docked
+  home from the measured stage — the top band is chrome only where the canvas
+  is letterboxed, and a full-height canvas side-docks the chip (compact
+  label, inset-aware) in the roomier side letterbox, between the corner pills
+  and the bar; where no chrome side home exists the #7019 dock stands, never
+  worse. `padtypecheck` pins the law on the measured DD geometry and the
+  landscape shot shows the score row clear (the portrait phone was clean
+  all along: the chip rides the letterbox under the canvas).
 - **CLOSED by #7745 — the hideout ended on the lieutenant; the arcade ended on the
   leader's machine gun** (scout #7294, 2026-12-15): the cabinet's run ended in the
   gang's main hall "where Willy awaits" — Willy Mackey, the Black Warriors' leader,
@@ -876,8 +1051,9 @@ of nightly 44762398189).
   beat-em-up's own law, the stick's heavier cousin), and the swing splinters
   wood like any swing. The **DYNAMITE** is thrown on the knife's delivery beat
   and walks the lane on a 90-tick fuse — contact with man or wood, the stage
-  edge, or the fuse's end: it blows, and the blast owns its radius (34×16, men
-  only — the dragons know where their own powder lands). The **ROCK** rolls
+  edge, or the fuse's end: it blows, and the blast owns its radius (34×16 —
+  men AND seats: the dragons know where their own powder lands, #8994 gap 3;
+  the thrower included, on `hitSeat`'s own meter law). The **ROCK** rolls
   flat and fast (the roll law, single-hit, spent at its first man — "barrels
   and rocks roll"). The **CARTON** arcs and hops (the bounce law, two hops
   where a crate takes three, bite 2 — "crates bounce", the crate's light
@@ -938,7 +1114,7 @@ of nightly 44762398189).
   answer. **STRUCK — shipped this session (#7354)**: wave four is the champion
   (KANE, THE CHAMPION): solo, announced on the banner with the held pose, stick in
   hand, twelve points; the depth law still decides his lane.
-- **OPEN — two places loop where the arcade walked four** (scout #7294): street →
+- **CLOSED by #7526 — two places loop where the arcade walked four** (scout #7294): street →
   hideout → loop, forever. The cabinet's run was street, construction site, factory
   and hideout to a rescue ending. A third set — the construction site — is the next
   lane's routed work; it is the biggest player-visible difference left on the shelf.

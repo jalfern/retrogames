@@ -19,6 +19,15 @@ The 1972 machine (Atari Pong, "Table Tennis"): two paddles, one square ball,
 big faint numerals, dashed net. First version. Ours is the same table.
 
 ## Rules that are load-bearing
+- **The band-skip law (#9014).** `tickPong` re-tests the ONE tick shape the
+  discrete contact test cannot see: prev right of the paddle's 10px band, new
+  left of it — at the exact crossing point (within-tick motion is linear and
+  the wall flip changes velocity only after the move, so the interpolated
+  crossing y is exact, not an estimate). For |dx| ≤ band the shape is
+  unreachable (prevX > 30 forces newX > 20), the fallback never fires, and
+  every pinned trace replays bit-identical; only the wound changed. Both seats
+  carry the mirror fallback; the push-out, the 1.05×, the tier ceiling and the
+  strike law are the discrete path's, verbatim.
 - Ball speeds up 1.05× per paddle return (`dx *= -1.05` in `sim.js`);
   wall bounces flip `dy` only (position keeps its penetration — the Feb-port
   arithmetic, and the seat's predictor replays the SAME rule or it would lie).
@@ -243,6 +252,30 @@ untouched; the chip is chrome, not a rule. A fat-finger costs one re-tap,
 because the terminal it reaches is honest, not fatal.
 
 ## Honest gaps
+- **CLOSED by #9036 — the pad bar's FIRE face button was a dead verb in play;
+  the face now hides** (scout #9014, slot c, 2026-12-19). The shell's default
+  A face rides every pad
+  without a declared verb set (#906: no `reads` keeps the legacy layout — A
+  always shows, aLabel defaults FIRE), but PONG never hears Space mid-rally:
+  it starts/restarts on the attract and over cards and takes over a watched
+  rally, and during normal play a thumb taps a promise the table does not
+  keep. The 1972 cabinet had no buttons at all — the honest pad for this game
+  is the stick plus the QUIT chip. Fix path: declare the pad's verb set
+  (`reads`) so the face buttons match what the game hears, or relabel A to
+  what it actually does. Shipped in #9036: the pad declares `reads:
+  ['up', 'down']`, so `faceLayout` hides the FIRE face (showA false) and the
+  attract became a self-playing rally — the thumb no longer taps a promise
+  the table does not keep.
+- **CLOSED by #9018 — the ball could phase through an aligned paddle; the
+  swept-paddle law now catches the jump** (scout round #9014, slot c,
+  2026-12-19). The 1.05× return acceleration is uncapped
+  on NORMAL/HARD/TWO, so after ~19 returns |dx| exceeds the 10px collision
+  band and the ball could jump the WHOLE band in one tick — the discrete
+  contact test never saw the paddle, and an aligned paddle conceded the point
+  to a ball that went through it (measured at the pre-fix head: 12 of 220
+  organic driver points across 24 seeds, 9 seeds, at both seats). The fix is
+  the band-skip law below; pongcheck §tunnel pins it and two mutants gut each
+  fallback.
 - **CLOSED by #3565:** the selectable max-score knob shipped as a FEATURE, not a
   restoration — the 1972 table's own RANGE switch was the Easy/Difficult *speed*
   control (that one is the #3502 tiers). A second attract dial (`RANGE`) offers the
