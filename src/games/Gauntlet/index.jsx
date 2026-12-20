@@ -603,6 +603,14 @@ const GauntletGame = () => {
             const gx = h.x, gy = h.y // the torch anchor (walls and floor share it)
             const ft = floorTones(mat) // #4293: the ground wears the world's material
             const g = floorGrain(gs.levelData.material) // #5187: and its world's grain
+            // #9273 art pass: the masonry LATTICE keeps a light floor. Past the
+            // torch's reach the cap, the bevel shelf and the floor seam all
+            // multiplied into one dark-maroon band and the maze read only inside
+            // the pool; carrying the lattice at this light is the value separation
+            // that makes raised courses and laid slabs read screen-wide. The wall
+            // BODIES and the torch pool stay torch-driven — this is not a second
+            // light, it is the cabinet's uniformly-lit stone under the pool.
+            const LATTICE_L = 0.35
             // floor first, then wall blocks on top (raised by 2px face + shadow)
             for (let r = r0; r <= r1; r++) {
                 for (let c = c0; c <= c1; c++) {
@@ -615,8 +623,9 @@ const GauntletGame = () => {
                     ctx.fillStyle = css(ember(litColor((c + r) % 2 === 0 ? ft.a : ft.b, L, FLOOR_AMBIENT), w))
                     ctx.fillRect(x, y, PX, PX)
                     // #4293 — a lit mortar seam along each slab so corridors read
-                    // as laid stone; the grain speckle stays above it
-                    ctx.fillStyle = css(ember(litColor(ft.seam, L, FLOOR_AMBIENT), w))
+                    // as laid stone; the grain speckle stays above it. #9273: the
+                    // seam rides the lattice light so it reads past the pool too.
+                    ctx.fillStyle = css(ember(litColor(ft.seam, Math.max(L, LATTICE_L), FLOOR_AMBIENT), w))
                     ctx.fillRect(x, y + PX - 1, PX, 1)
                     ctx.fillStyle = 'rgba(255,255,255,0.035)'
                     ctx.fillRect(x + 2, y + 2, PX - 4, 1)
@@ -767,9 +776,12 @@ const GauntletGame = () => {
                     const x = Math.round(c * PX - camX), y = Math.round(r * PX - camY)
                     const L = torch(c + 0.5 - gx, r + 0.5 - gy, poolReach(gs))
                     const w = poolWarm(L, gs)
-                    const rec = css(ember(litColor(recess, L), w)), bev = css(ember(litColor(bevel, L), w))
+                    const rec = css(ember(litColor(recess, L), w))
+                    // #9273: cap + bevel shelf ride the lattice light — the raised
+                    // course and its laid joint read screen-wide, not only in the pool
+                    const bev = css(ember(litColor(bevel, Math.max(L, LATTICE_L)), w))
                     const body = css(ember(litColor((c + r) % 2 === 0 ? mat.dark : mat.base, L), w))
-                    const cap = css(ember(litColor(mat.lite, L), w))
+                    const cap = css(ember(litColor(mat.lite, Math.max(L, LATTICE_L)), w))
                     // drop shadow (unlit stone)
                     ctx.fillStyle = 'rgba(0,0,0,0.55)'
                     ctx.fillRect(x + 2, y + 3, PX, PX)
