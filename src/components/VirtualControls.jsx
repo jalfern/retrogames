@@ -1096,7 +1096,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
             onMouseDown: (e) => { e.preventDefault(); setP2Code(c, true) },
             onMouseUp: (e) => { e.preventDefault(); setP2Code(c, false) },
             onMouseLeave: () => setP2Code(c, false),
-            onTouchStart: (e) => { setP2Code(c, true) },
+            onTouchStart: () => { setP2Code(c, true) },
             onTouchEnd: (e) => { e.preventDefault(); setP2Code(c, false) },
         }
     }
@@ -1106,7 +1106,7 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
         onMouseDown: (e) => { e.preventDefault(); setDiagKey(key, true) },
         onMouseUp: (e) => { e.preventDefault(); setDiagKey(key, false) },
         onMouseLeave: () => setDiagKey(key, false),
-        onTouchStart: (e) => { setDiagKey(key, true) },
+        onTouchStart: () => { setDiagKey(key, true) },
         onTouchEnd: (e) => { e.preventDefault(); setDiagKey(key, false) },
     })
 
