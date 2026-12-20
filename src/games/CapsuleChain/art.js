@@ -37,11 +37,37 @@ function makeRidge(seed, base, amp) {
     }
     return h
 }
+// Each layer wears its own rock: strata bands parallel to the silhouette,
+// speckle grain, vertical cracks and (near only) boulders on the ridge line,
+// plus a dithered under-edge. Depths get less detail — the far layer keeps a
+// single bedding plane, the near one is fully cinder. Colours stay inside the
+// layer's own value range so the dusk palette never shifts.
 const RIDGES = [
-    { h: makeRidge(11, 148, 7), speed: 0.2, col: '#1a1030', edge: '#241638' },
-    { h: makeRidge(29, 170, 9), speed: 0.45, col: '#251639', edge: '#33204a' },
-    { h: makeRidge(47, 192, 11), speed: 0.7, col: '#301c3e', edge: '#43285a' },
+    {
+        h: makeRidge(11, 148, 7), speed: 0.2, col: '#1a1030', edge: '#241638',
+        strata: [[22, '#140b24']], grain: 0, dither: false, cracks: false, bumps: false,
+    },
+    {
+        h: makeRidge(29, 170, 9), speed: 0.45, col: '#251639', edge: '#33204a',
+        strata: [[16, '#1e1130'], [40, '#1e1130']], grain: 1, dither: false, cracks: false, bumps: false,
+        grainDark: '#1f1231', grainLight: '#2e1c42',
+    },
+    {
+        h: makeRidge(47, 192, 11), speed: 0.7, col: '#301c3e', edge: '#43285a',
+        strata: [[12, '#271534'], [30, '#271534'], [52, '#271534']], grain: 3, dither: true, cracks: true, bumps: true,
+        grainDark: '#241230', grainLight: '#3d2752', crack: '#1d0f2a', ditherCol: '#3a234c',
+    },
 ]
+// per-column decor, seeded once: bedding jitter, crack pick, grain speckles
+function makeDecor(seed) {
+    const rnd = mulberry32(seed)
+    const out = []
+    for (let i = 0; i < COLS; i++) out.push({
+        jit: rnd(), crack: rnd(), gx: rnd(), gy: rnd(), gx2: rnd(), gy2: rnd(), bump: rnd(),
+    })
+    return out
+}
+const DECOR = [makeDecor(101), makeDecor(137), makeDecor(163)]
 // the stars: fixed sky, a twinkle phase each
 const STARS = (() => {
     const rnd = mulberry32(73)
@@ -81,15 +107,50 @@ export function paintWorld(ctx, gs) {
     ctx.fillRect(0, 126, W, 36)
 
     // the three mesa layers
-    for (const r of RIDGES) {
+    for (let ri = 0; ri < RIDGES.length; ri++) {
+        const r = RIDGES[ri]
+        const dec = DECOR[ri]
         const off = camX * r.speed
         const first = Math.floor(off / COL)
         for (let sx = 0, i = first; sx < W; sx += COL, i++) {
-            const hy = r.h[i % COLS]
+            const ci = i % COLS
+            const hy = r.h[ci]
+            const d = dec[ci]
             ctx.fillStyle = r.col
             ctx.fillRect(sx, hy, COL, H - hy)
             ctx.fillStyle = r.edge
             ctx.fillRect(sx, hy, COL, 1)
+            // the dithered under-edge — the hard 1px line softens into the rock
+            if (r.dither) {
+                ctx.fillStyle = r.ditherCol
+                for (let px = 0; px < COL; px++) if ((px + ci) % 2 === 0) ctx.fillRect(sx + px, hy + 1, 1, 1)
+            }
+            // the strata — bedding planes riding the silhouette, jittering with it
+            const jit = (d.jit * 3) | 0
+            for (const [soff, scol] of r.strata) {
+                const y = hy + soff + jit
+                if (y < H) { ctx.fillStyle = scol; ctx.fillRect(sx, y, COL, 1) }
+            }
+            // the grain — speckles inside the fill, two shades
+            const span = H - hy - 8
+            for (let g = 0; g < r.grain; g++) {
+                const gy = hy + 5 + (((g === 0 ? d.gy : g === 1 ? d.gy2 : d.jit) * span) | 0)
+                const gx = sx + ((g === 0 ? d.gx : g === 1 ? d.gx2 : d.crack) * COL) | 0
+                ctx.fillStyle = g % 2 === 0 ? r.grainDark : r.grainLight
+                ctx.fillRect(gx, gy, 1, 1)
+            }
+            // the cracks — occasional vertical splits running down from the edge
+            if (r.cracks && d.crack > 0.86) {
+                ctx.fillStyle = r.crack
+                ctx.fillRect(sx + 2 + ((d.jit * 4) | 0), hy + 3, 1, 7 + ((d.bump * 5) | 0))
+            }
+            // the boulders — small rocks sitting on the ridge line
+            if (r.bumps && d.bump > 0.9) {
+                ctx.fillStyle = r.col
+                ctx.fillRect(sx + 1, hy - 2, 4, 2)
+                ctx.fillStyle = r.edge
+                ctx.fillRect(sx + 1, hy - 2, 4, 1)
+            }
         }
     }
 
