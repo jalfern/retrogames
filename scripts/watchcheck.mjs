@@ -1003,6 +1003,22 @@ const PILOTS = [
             // watcher never presses left/right; bag stacking can clear a row by
             // luck over a long window, but luck never slides a piece.
             const adv = (x, y) => y.slides > x.slides + 1
+            // #9362 — the resume window can legitimately end in a top-out: the
+            // level-9 bag ends the watch planner's run at a fixed lock count,
+            // and a loaded runner (#2036 tick debt; nightly 50622374622 lost
+            // this check at throttle-8 speed, locally reproducible) spends its
+            // whole 18 s ceiling inside that death. On 'over' the slide counter
+            // goes blind (probe reports 0 outside 'play'), so a slides-only
+            // predicate fails a run that DID resume — the note itself shows the
+            // well continuing from c (score 400->800, lines 1->2, locks 6->14:
+            // grown, never reset). Accept terminal continuation: the run ended
+            // but kept growing from where the player left it. A restart — the
+            // regression this check guards — resets every counter and still
+            // fails; a stalled prover (well alive, no slides) still fails at
+            // the ceiling. Window 1 stays strict: there, slides is the only
+            // proof the watcher drives at all (idle pieces lock too).
+            const advResume = (x, y) => adv(x, y) ||
+                (y.screen === 'over' && y.locks > x.locks && y.score >= x.score && y.lines >= x.lines)
             const b = await pollAdvance(page, probe, adv, a, 6000)
             rep.check('tetris: the planner drives the pieces untouched (an idle watcher never slides one)',
                 adv(a, b), `slides ${a.slides} -> ${b.slides}, lines ${a.lines} -> ${b.lines}, score ${a.score} -> ${b.score}, locks ${a.locks} -> ${b.locks}`)
@@ -1013,9 +1029,9 @@ const PILOTS = [
             await key(page, 'KeyY')
             rep.check('tetris: Y re-seats the planner mid-run', await watching())
             const c = await probe()
-            const d = await pollAdvance(page, probe, adv, c, 6000)
-            rep.check('tetris: resumes from where the player left it', adv(c, d),
-                `slides ${c.slides} -> ${d.slides}, lines ${c.lines} -> ${d.lines}, score ${c.score} -> ${d.score}, locks ${c.locks} -> ${d.locks}`)
+            const d = await pollAdvance(page, probe, advResume, c, 6000)
+            rep.check('tetris: resumes from where the player left it', advResume(c, d),
+                `slides ${c.slides} -> ${d.slides}, lines ${c.lines} -> ${d.lines}, score ${c.score} -> ${d.score}, locks ${c.locks} -> ${d.locks}, screen ${d.screen}`)
             await key(page, 'KeyY')
             rep.check('tetris: Y again releases the planner', !(await watching()))
         },
