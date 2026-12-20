@@ -3241,8 +3241,18 @@ function mistTexture() {
     return _mistTex
 }
 
+// #9182 — THE GROUND'S WEIGHT: the ground's own mist pools draw at 0.45, not
+// the shared 0.9. A puff at 0.9 renders at near its full vertex value, and
+// over the played band's shadow/mid concrete that reads as a row of pale
+// chips EVEN in CONCRETE_MIST — the #9182 scout read at the fix head measured
+// dot centers (195,187,175) over (123,100,89) ground, +72..87 a channel: the
+// hue was named in #9113 but the VALUE still sat above the ground's band. At
+// 0.45 the same slots draw (176,164,152) — inside the plaza's own warm
+// concrete language — so the trail reads as thrown dust, not chips. Sparks and
+// burst keep 0.9: steel heat and gem ceremony are not ground residue.
+export const GROUND_WEIGHT = 0.45
 export function buildParticles(scene, k = 1) {
-    const mk = (n, color, size) => {
+    const mk = (n, color, size, opacity = 0.9) => {
         const geo = new THREE.BufferGeometry()
         geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
         // #3941 slice 143 — per-particle hue: the material carries white and the
@@ -3253,7 +3263,7 @@ export function buildParticles(scene, k = 1) {
         const c0 = new THREE.Color(color)
         for (let i = 0; i < n; i++) cols.setXYZ(i, c0.r, c0.g, c0.b)
         geo.setAttribute('color', cols)
-        const mat = new THREE.PointsMaterial({ color: 0xffffff, size, map: mistTexture(), transparent: true, opacity: 0.9, fog: false, vertexColors: true })
+        const mat = new THREE.PointsMaterial({ color: 0xffffff, size, map: mistTexture(), transparent: true, opacity, fog: false, vertexColors: true })
         const pts = new THREE.Points(geo, mat)
         pts.frustumCulled = false
         scene.add(pts)
@@ -3263,7 +3273,7 @@ export function buildParticles(scene, k = 1) {
     // stepParticles() already read `pool.length`, so a smaller pool is honest
     // capacity, not a clipped ring): half the sparks on ?lite=1.
     const N = (n) => Math.max(24, Math.round(n * k))
-    return { sparks: mk(N(220), STEEL_SPARK.rail, 0.14), spray: mk(N(160), CONCRETE_MIST, 0.16), burst: mk(N(120), 0x8dffc0, 0.16), dust: mk(N(140), CONCRETE_MIST, 0.18) }
+    return { sparks: mk(N(220), STEEL_SPARK.rail, 0.14), spray: mk(N(160), CONCRETE_MIST, 0.16, GROUND_WEIGHT), burst: mk(N(120), 0x8dffc0, 0.16), dust: mk(N(140), CONCRETE_MIST, 0.18, GROUND_WEIGHT) }
 }
 
 // #3941 slice 8 (#3964 finding 1) — touchdown dust: a hard landing kicks a

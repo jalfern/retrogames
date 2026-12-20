@@ -16458,3 +16458,48 @@ this slice moves pixels, never physics.
   PR #9120 and in the squad evidence store (`pairleg-hill-rider.png`); a
   changed head re-arms the seat, and this paragraph is the record that
   follows it.
+
+- **THE SECOND LEG (#9182): the hue was named, the VALUE still rode above the
+  ground.** Pass-179's scout read the post-fix sheet at `262aa94` and the hill
+  run's played band STILL wore a pale dotted trail: row 3's tiles 1 and 4 a
+  line of pale dots across the plaza concrete, row 2 tile 6 a dot cluster at
+  the skater's feet on the landing. #9120 had named the hue and softened the
+  shape; the scout's hypothesis was a second emitter or an unfixed slot range
+  of the first. Reproduce-first at the repro camera (seed 7, STREAMS.v0h,
+  game camera) ruled both out before any fix: the tick-840 frame CARRIES the
+  row (six chips on the left band plus a dash mid-frame); the pool census at
+  the same tick finds 93 live spray particles within 8 m and EVERY slot in the
+  warm CONCRETE_MIST family (#b3ada1..#cdc6b9, worst linear 0.624 against the
+  1.0 clamp) — no white slot range survives; a per-pool A/B at the sheet's
+  ticks (834/876/1008/1176) puts the whole row on the spray pool (hiding it
+  changes 19463 px across the trail bbox at 834; 12557 px in the finding's own
+  quad box at 840; dust, sparks and burst zero). The surviving defect is the
+  draw WEIGHT: a mist puff at the shared 0.9 opacity renders at near its full
+  vertex value, and over the band's shadow/mid concrete that reads as a pale
+  chip even in the right hue — dot centers measured (195,187,175) over
+  (123,100,89) ground, +72..87 a channel, 2289 pale chip pixels in the box.
+- **The fix is draw-only, one named move:** the ground's own mist pools (spray,
+  dust) draw at `GROUND_WEIGHT` (0.45) instead of the shared 0.9 —
+  `buildParticles`' `mk` takes an opacity and the two ground pools pass it;
+  sparks and burst keep 0.9 because steel heat and gem ceremony are not ground
+  residue. The same slots at 0.45 draw (176,164,152) — inside the plaza's own
+  warm concrete language — so the trail reads as thrown dust, not chips; the
+  opacity curve was measured on the live material before the pick (0.9: 2289
+  chip px; 0.6: 135; 0.45: 0; 0.3: 0, presence 9556 px all the way down). The
+  splash leg is untouched: the cool WATER_DROP fan is water's own language over
+  the basins (slice 198), and the check's hue law has always carried it.
+- **The companion read, logged not ridden:** the sheet's magenta smear on the
+  rail approach (row 2 tile 8) is NOT the residue family — no pool slot carries
+  it at any swept tick (the magenta scan finds 18-45 px, moving with the view,
+  at t 13.90-16.80 s), and the only magenta the park names is the rival's
+  identity pink (#ff9de2, the rival law above). Per the slice's own rule it is
+  logged for the next pass, not built here.
+- **THE PROOF.** `npm run grindmistcheck` grows two rows: the played band's
+  chip count is zero on the page (pre-fix 2289 in the finding's own box), and
+  the source pins GROUND_WEIGHT on the two ground pools with sparks pinned at
+  the bare 0.9 `mk` call. The existing laws stand byte-for-byte: presence (93
+  live), hue (worst 0.624), the white-chip box (0), the A/B pair (9556 px
+  changed by the pool), the writer and base pins, zero page errors. Prove-red:
+  put 0.9 back and the weight law reds at 2289. Evidence is the canvas
+  pair-leg on run `hill`: the scout's `262aa94` sheet against the after frame
+  at the same frozen pads.

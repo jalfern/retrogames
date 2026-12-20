@@ -18,6 +18,12 @@
 //      pixels: the white chip row is dead on the page, not just in the source.
 //   4. ON THE PAGE — an A/B pair (spray pool visible vs hidden) must change
 //      the box: the mist paints, it does not merely exist in the pool.
+//   5. WEIGHT — #9182: the ground's own mist draws at GROUND_WEIGHT (0.45),
+//      not the shared 0.9. A pale chip is a pixel the spray pool brightens by
+//      >= 54 (sum of channels) INTO a pale, near-desaturated value; zero may
+//      ride the box (2289 at the fix head — dot centers (195,187,175) over
+//      (123,100,89) ground: the #9113 hue was named, the VALUE still sat
+//      above the ground's band and the row still read as chips).
 // Plus the source pins (the writer names CONCRETE_MIST; the carving-white base
 // literal is gone; the particle material's white-on-vertex-colors law stands)
 // and zero page errors.
@@ -105,12 +111,25 @@ const probe = await page.evaluate(() => new Promise((res) => {
             const dl = Math.abs((dOn[i] + dOn[i + 1] + dOn[i + 2]) - (dOff[i] + dOff[i + 1] + dOff[i + 2]))
             if (dl > 36) changed++
         }
+        // #9182 — the ground's weight: a pale chip is a pixel the spray pool
+        // brightens by >= 54 (sum of channels) INTO a pale, near-desaturated
+        // value (mn > 170, spread < 34) — the #9182 scout's own chip read on
+        // the page (2289 of them at the fix head, dot centers (195,187,175)
+        // over (123,100,89) ground). At GROUND_WEIGHT the same pool draws the
+        // band inside the plaza's warm concrete language: zero chips.
+        let chip = 0
+        for (let i = 0; i < dOn.length; i += 4) {
+            const ds = (dOn[i] + dOn[i + 1] + dOn[i + 2]) - (dOff[i] + dOff[i + 1] + dOff[i + 2])
+            const mn = Math.min(dOn[i], dOn[i + 1], dOn[i + 2])
+            const mx = Math.max(dOn[i], dOn[i + 1], dOn[i + 2])
+            if (ds >= 54 && mn > 170 && mx - mn < 34) chip++
+        }
         res({ trail: trail.length, hues: trail.every((t) => {
             const mx = Math.max(t.r, t.g, t.b)
             const warm = t.r > t.g && t.g > t.b
             const cool = t.b > t.g && t.g > t.r
             return mx <= 0.9 && (warm || cool)                       // a named family, never a clamped white
-        }), worst: trail.reduce((m, t) => Math.max(m, Math.max(t.r, t.g, t.b)), 0), white: count(dOn, white), changed, cw: cv.width, ch: cv.height })
+        }), worst: trail.reduce((m, t) => Math.max(m, Math.max(t.r, t.g, t.b)), 0), white: count(dOn, white), changed, chip, cw: cv.width, ch: cv.height })
     }))
 }))
 
@@ -118,12 +137,14 @@ r.check('the carve mist trail exists on the hill run (live spray particles withi
 r.check('every trail particle wears a named family (warm mist or cool drop) and never clamps to white', probe.hues, `worst linear channel ${probe.worst.toFixed(2)} (clamp = 1.0)`)
 r.check('the repro frame\'s quad box carries zero cool near-white pixels (the white chip row is dead)', probe.white === 0, `${probe.white} cool near-white px in x[0,320] y[740,880] of ${probe.cw}x${probe.ch}`)
 r.check('the mist PAINTS the page (A/B: hiding the spray pool changes the box)', probe.changed >= 200, `${probe.changed} px changed by the pool`)
+r.check('the played band mist draws at the ground weight (no pale chip the pool brightens past the plaza lit-concrete language)', probe.chip === 0, `${probe.chip} pale chip px in x[0,320] y[740,880] (2289 at the fix head)`)
 
 const artSrc = readFileSync(resolve(HERE, '../src/games/GrindCity/art.js'), 'utf8')
 const cabSrc = readFileSync(resolve(HERE, '../src/games/GrindCity/index.jsx'), 'utf8')
 r.check('the carve-spray writer names CONCRETE_MIST (no silent caller into the spray pool)', /emit\(fx\.spray,[\s\S]{0,200}?CONCRETE_MIST\)/.test(cabSrc))
 r.check('the pools build off named hues (the carving-white base literal is gone from every mk call)', !/(sparks|spray|burst|dust): mk\(N\(\d+\), 0xe8ecf0/.test(artSrc) && /spray: mk\(N\(160\), CONCRETE_MIST, 0\.16\)/.test(artSrc))
 r.check('art.js exports the named mist hue', /export const CONCRETE_MIST = 0xbfb8ac/.test(artSrc))
+r.check('the ground mist pools draw at GROUND_WEIGHT; steel heat and gem ceremony keep 0.9', /export const GROUND_WEIGHT = 0\.45/.test(artSrc) && /spray: mk\(N\(160\), CONCRETE_MIST, 0\.16, GROUND_WEIGHT\)/.test(artSrc) && /dust: mk\(N\(140\), CONCRETE_MIST, 0\.18, GROUND_WEIGHT\)/.test(artSrc) && /sparks: mk\(N\(220\), STEEL_SPARK\.rail, 0\.14\)/.test(artSrc))
 r.check('the particle material still runs white-on-vertex-colors (grindcheck\'s slice-143 pin)', /PointsMaterial\(\{ color: 0xffffff,[^}]*vertexColors: true/.test(artSrc))
 r.check('zero page errors on the ride', errors.length === 0, errors.slice(0, 2).join(' | '))
 
