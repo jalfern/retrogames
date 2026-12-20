@@ -6613,6 +6613,67 @@ const defuseConsent = async (page) => {
     await page.close()
 }
 
+// ------------------------- #9218 browser leg: the band law on the phone ----
+// The thumb row owns the bottom band (--vcpad-h, published by VirtualControls
+// #8920) and the wrapper reserves it, so the street the dragons walk on never
+// sits under the thumbs. Measured pre-fix: landscape's 188 px band covered the
+// whole street (DEEP_TOP 132..DEEP_BOT 206 = screen 230..359 under pad tops
+// 202) and portrait stranded the field 286 px down-glass with 73 px of dead
+// gap to the thumbs. Post-fix the field rides the band: portrait pins its
+// bottom onto the band's top edge, landscape's overflow strip (the field's own
+// height minus the band's slack) rides beside the d-pad above the face row —
+// the street clears the pad top by more than that strip, never less.
+{
+    const readBand = (page) => page.evaluate(() => {
+        const cv = document.querySelector('canvas')
+        const r = cv.getBoundingClientRect()
+        const root = getComputedStyle(document.documentElement)
+        const vcpad = parseFloat(root.getPropertyValue('--vcpad-h')) || 0
+        return {
+            vw: window.innerWidth, vh: window.innerHeight,
+            top: r.top, bottom: r.bottom, h: r.height,
+            vcpad, wrapPad: parseFloat(getComputedStyle(cv.parentElement).paddingBottom) || 0,
+        }
+    })
+    const tap = async (page, x, y) => {
+        const cdp = await page.context().newCDPSession(page)
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 9 }] })
+        await page.waitForTimeout(80)
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    for (const [tag, vp] of [['portrait', { width: 390, height: 844 }], ['landscape', { width: 844, height: 390 }]]) {
+        const page = await openGame(browser, { url: `${BASE}/double-dragon`, hook: '__ddTest', viewport: vp, touch: true, wait: 600 })
+        const errs = []
+        page.on('pageerror', (e) => errs.push(e.stack || e.message))
+        await tap(page, vp.width / 2, vp.height / 2) // trusted tap seats AND raises the pad
+        await page.waitForFunction(() => window.__ddTest.probe().screen === 'play', { timeout: 8000 })
+        await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--vcpad-h') !== '', { timeout: 5000 })
+        await page.waitForTimeout(400) // the pad's rAF publish + the ResizeObserver re-fit
+        const m = await readBand(page)
+        const sc = m.h / H
+        const streetBottom = m.top + DEEP_BOT * sc
+        const padTop = m.vh - m.vcpad
+        const strip = Math.max(0, m.h - (m.vh - m.wrapPad)) // the field's own overflow past the band
+        r.check(`#9218 ${tag}: the wrapper reserves the pad band`, m.vcpad > 0 && Math.abs(m.wrapPad - m.vcpad) < 1,
+            `--vcpad-h ${m.vcpad}px, wrapper padding ${m.wrapPad}px`)
+        r.check(`#9218 ${tag}: the street clears the thumb row`, streetBottom <= padTop + strip + 1,
+            `street bottom ${Math.round(streetBottom)} vs pad top ${Math.round(padTop)} + ${Math.round(strip)}px strip`)
+        r.check(`#9218 ${tag} leg clean: zero page errors`, errs.length === 0, errs.join(' | ') || 'clean')
+        await page.close()
+    }
+    // desktop keeps its byte-identical fit: no band published, nothing reserved
+    {
+        const page = await openGame(browser, { url: `${BASE}/double-dragon`, hook: '__ddTest', wait: 600 })
+        await page.keyboard.press('Space')
+        await page.waitForFunction(() => window.__ddTest.probe().screen === 'play', { timeout: 8000 })
+        await page.waitForTimeout(300)
+        const m = await readBand(page)
+        r.check('#9218 desktop: the band stays unreserved — desktop fit byte-identical',
+            m.vcpad === 0 && m.wrapPad === 0, `--vcpad-h "${m.vcpad}", wrapper padding ${m.wrapPad}px`)
+        await page.close()
+    }
+}
+
 await browser.close()
 
 r.exit()

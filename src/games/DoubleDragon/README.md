@@ -1259,3 +1259,31 @@ of nightly 44762398189).
   rides `stateHash`. Pinned: the lap table, the spawned feet (lap 0 = table
   exact), the fuller wave under the boss exception, the hash bit, and a live
   second lap the autopilot opens and walks; `loop-flat` names the flat lap.
+
+- **FOUND by #9218 — the field never reserved the thumb band; on a phone the
+  thumbs rode the street** (scout round 4, slot a, played as a player: the
+  attract demo, the opening movie and a 175 s organic desktop run on real keys
+  that cleared four chapters to the twins, both phone legs 390x844 + 844x390
+  on the CDP touch path). Measured on the live cabinet: the wrapper centered
+  the field across the WHOLE glass and never read `--vcpad-h`, so on a
+  844x390 landscape the 188 px pad band sat on top of the field — the street
+  band (DEEP_TOP 132..DEEP_BOT 206 = screen 230..359) lay entirely UNDER the
+  d-pad and the PUNCH/KICK/JUMP discs, and the gauge band at the field's
+  bottom edge (the cabinet's strength graph, the Taito manual's own placement)
+  hid half behind the chips; on 390x844 portrait the field floated 286 px
+  down-glass with only 73 px of dead gap between it and the thumbs. Round 3
+  (#9153) ruled the portrait letterbox out as "shell dock law" — but that
+  ruling predated R-Type's band law (#9139/#9183) and never measured the
+  landscape overlap; the gap is not the letterbox (the width caps the canvas,
+  faithfully) but the UNRESERVED band. **FIXED — the band law, R-Type's own:**
+  the wrapper reserves `paddingBottom: var(--vcpad-h, 0px)` (unset on desktop,
+  so its fit is byte-identical) and the fit scales against the CONTENT box —
+  touch takes the fractional fit when >= 1, never below cabinet size; an
+  overflow strip pins the field to the band's top (landscape: the bottom strip
+  rides beside the d-pad above the face row), slack pins the field's bottom
+  onto the band's edge (portrait: the gauge band rides beside the d-pad and
+  the dead gap dies); a ResizeObserver re-fits when the pad's late publish
+  moves the band. Pinned: a #9218 browser leg on both phone viewports — the
+  wrapper reserves the published band, the street clears the pad top by more
+  than the field's own overflow strip, zero page errors per leg — plus the
+  desktop byte-identity pin.
