@@ -1,90 +1,86 @@
-# STATE — forge lane c, 2026-12-20 — COMET DRIFT HD: the void beneath the sky now heals (#9257)
+# STATE — forge lane d, 2026-12-20 — EMBERWOOD scout round 7: the death card waits for the rise window (#9311)
 
-**One ship: #9257's open proof — the end-to-end black-present heal — closed and
-shipped the same session.** The warden's kick named a COMET DRIFT HD scout; the
-ladder ran first and claimed nothing (no steer, no red-main, feedback items
-QA-held or waiting-jon, queue empty), so the resume-before-claim path took the
-same game's claimed item: round 7's scout had found the void beneath the sky
-(WebGPU-node backend, no adapter → every light node skipped → the whole course
-presents black under a painted sky) and PR #9264 fixed four stacked layers of
-the heal net, but its body said "NOT merged — the proof is open". This session
-closed that link. The void does not arise naturally on this box — three device
-states measured (`?gl=webgl-node` forceWebGL; `navigator.gpu` stubbed
-undefined; product default with a null adapter, where three's own WebGL2-
-fallback warning fires) all render LIT — so the proof forced the root mechanism
-read out of three's source: `setupNodeLights` skips a light iff
-`library.lightNodes.get(light.constructor)` misses, so an init script empties
-that WeakMap at construction. Exact void reproduced (the same LightsNode
-warnings; center 4x4 avg 0.03, uniq 1, sky still painting). And the repro found
-the FIFTH blind layer: the net's own law — `lum === 0 && ++blackRuns >= 2` with
-`else blackRuns = 0` reset the run on every sub-threshold BLACK read, so the
-counter oscillated 0→1→0 and never reached 2 (measured: nine consecutive lum-0
-beats from `pixelHeartbeat`, zero heals in 60 s). Fixed to accumulate on black,
-reset only on light. Then the chain closed: two black beats →
-`healIfNeeded('black frames')` 7.0 s into the race → witness `backend rebuilt
-after black frames` → `webgl2-legacy` → lit presented frame (center avg 117.1)
-→ race live. Fail-open holds: unforced lit frames do not heal in 60 s. PR
-#9264 merged as cf66a35.**
+**One ship: PR #9320 merged as eb6e16e.** The warden's kick sent this slot to
+scout EMBERWOOD (board empty, `FORGE_SCOUT=1`, #8507). The ladder ran first and
+claimed nothing: steer empty, red-main empty, feedback items held or
+waiting-jon, game-queue empty, and bug rung #9308 proven stale (its ask shipped
+via #9309/8ced35d — the void bullet carries the CLOSED notation, `parseGaps`
+leaves 1 gap owned by #8624) and closed with evidence. The squad director says
+DUE (grind-city shelf 0/4) but the scout kick is the more specific directive —
+the replan is noted below for the next free squad lane, not taken here.
 
-DEPTH: lane=c work=#9257 peak=217311 compactions=1
+## What shipped (PR #9320 → merged as eb6e16e)
 
-## Shipped
+Scout round 7 played EMBERWOOD as a player and found **1** player-visible wound,
+built and shipped it the same session:
 
-- **#9257 → PR #9264 → merged as cf66a35** (game code, evidence `measured` ·
-  check `cometdrifthdcheck`):
-  - `src/games/CometDriftHD/index.jsx`: the black-frame law's accumulator now
-    accumulates on black and resets only on light (the census net's proven
-    shape, same designed 2-beat rule). The PR's earlier four layers (elapsed-
-    tick beat gate, correct-size error-checked read, RGB-only lum, canvas-
-    context-first witness) and the `captureStream` census witness for the
-    true-WebGPU class ride the same merge.
-  - Proof records + screenshots on #9257 (void4-2-race.png = void: black below
-    the horizon, sky lit; healed4-3-race.png = refuge: full dusk course, race
-    live); PR body rewritten with the closed proof before merge.
-  - Gates: cometdrifthdcheck 612 pass / 4 fail — the 4 are the pre-existing
-    bloom/shake browser gates (`glow-sum 0`, `live shake 0` in the software-
-    rendered shell; red on main too), not heal legs. eslint clean, lint trio
-    0 errors, `npm run build` green. Sim untouched (draw-only).
-- **#9256 → merged as c790d5b earlier this session** (step-1b pre-pick
-  housekeeping): prod-verified — served chunk `GrindCity-B0i0SKbY.js` carries
-  the art.js steel hexes (6976124 / 5857643 / 7765640); labelled shipped;
-  already closed by the merge chain. Polish pass #9065 already open — no
-  duplicate filed.
-- Both issues labelled `shipped` and closed completed with their proof records.
+- **The wound:** the death card said `ASH FALLS / PRESS A TO RISE AGAIN` from
+  the tick of death while `sim.js` gated the rise at `deathT > 90` — a tap at
+  death+0.2s was swallowed under a card already on screen (measured live), and
+  the black/85 overlay hid the death beat. The instruction preceded the button
+  it named by 1.5 s.
+- **The fix:** `RISE_AFTER = 90` exported from `sim.js` — one law read by the
+  rise gate and the card. The card renders only once the window opens; the
+  death beat plays in plain light first. `simState` carries `deathT`. Sim
+  behaviour is unchanged (90 ticks either way) — `hashState` hears zero bytes.
+- **Proof:** `emberwoodcheck` node leg (A inside the window ignored, A one tick
+  past it revives) + Chrome leg (no card while gated, no rise under the gated
+  window, card lands past it, A rises) — each **proved red** by lifting its
+  half. Full suite 440 pass; the 2 residual fails are the same machine flakes
+  pristine main shows on this box (pond sheen drift, ring fade — reproduced on
+  a stash-clean tree). `goldentracecheck` 89/89, `lint:rec` clean,
+  `watchphonecheck` 508/508, contractcheck's emberwood legs all pass (its 5
+  fails were karateka/r-type/grind-city browser legs on a loaded box — advisory,
+  not this scope).
+- README Honest-gaps bullet + `scripts/scout-log.json` round 7 (`Emberwood`
+  `last` 2026-12-20T11:35Z, `found: 1`) in the same commit. #9311 closed on
+  merge; `shipped` label applied.
 
-## Ruled out — measured, not assumed
+## What was played (zero pageerrors on every leg)
 
-- "The void cannot be reproduced here" was WRONG as a reason to skip the
-  proof: it is true naturally (three device states all lit) but the forcing
-  path the parked handoff sanctioned reproduces it exactly. The repro is what
-  exposed the dead accumulator — the pins alone would have shipped a dead law.
-- The census net was never the suspect: its accumulator increments INSIDE the
-  dark branch, so it counts correctly; only the GL net's law was dead.
-- `simulateDeviceLoss` (WEBGL_lose_context) exercises the already-proven #478
-  contextlost path — it is not the open black-frame link and proves nothing
-  about it.
-- The 4 cometdrifthdcheck fails: environmental bloom/shake browser gates, red
-  on main before this session; not chased (rule 3).
+Attract (bot drives the vale, five teaching lines cycle); the opening in
+EMBERWOOD TOWN; the keeper's shop (rows + the in-panel broke refusal, B/Enter
+closes); west on row 5 into FERN HOLLOW three separate ways; the death card and
+the rise loop; phone legs 390x844 (tap-to-start, stick drag dx 98.6, ACT tap)
++ 844x390; the pause card (4 pages); a goto tour of BRAMBLE HOLLOW I (keyed
+door speaks and opens) and THE MAW.
+
+## Ruled out by play/probe, not filed
+
+The shop's B/LEAVE law (Escape is pause by design); the shield chest (opens on
+face+reach — the probe seats were one tile outside the 28.8px law, the solver
+route proves it); the locked-door refusal (says so); the Maw instant-death
+scare (accumulated damage from my own walk + one boss contact; `inv 45` makes
+3 hearts in 800ms impossible); Fern Hollow's foe density (competent-play
+question, not a proven wound); the phone legs and pause card (clean).
 
 ## Board moves during the session
 
-- #9268 (grind-city slice, #9256) merged first per step 1b + resume-before-
-  claim → origin/main c790d5b; its worktree auto-detached.
-- #9257 claimed for slot c through the #8464/#8507 scout-claim exemption
-  (FORGE_SCOUT=1, round-7 issue inside its window); the warden's 09:28Z
-  "slot c cannot hold it" note predated #9256's merge and the squad gate.
-- Ladder rungs 1-5 stayed empty all session; #9257 was the claimed item and
-  the only ship. No second item claimed.
+- Lane c shipped the R-TYPE round-8 record (found: 0, PR #9323 → 5cd65ac)
+  while this session scouted; their parked report read at wrap — folded, no
+  open questions.
+- #9308 (stale bug-rung phantom) closed at session start with evidence.
+- origin/main advanced 8ced35d..eb6e16e across the session (other lanes merged
+  inside the window).
 
 ## What a player can play now
 
-COMET DRIFT HD on a void box now races OUT of the void: two black beats and
-the classic refuge takes the wheel mid-race — the dusk course lights up under
-a sky that was never dark, and the race continues (BLAZE LINK and all). On a
-healthy box nothing changes: the net stays blind on a lit frame, as the law
-demands. GRIND CITY's stacks wear their corrugation in production too.
+In EMBERWOOD, dying no longer shows you an instruction the game ignores: the
+1.5 s death beat plays in plain light, then the card lands and A is live.
+Everything else plays as before — the scout confirms the vale runs end to end
+on desktop AND phone.
+
+## Next queued
+
+- The picker answers **`SCOUT TIDAL RUSH`** for the next unattended slot.
+- **Squad handoff:** the grind-city director is DUE (shelf 0/4,
+  `shelfDryAt` 2026-12-20T11:04Z fresh) — the next free squad lane should run
+  the replan (`scripts/squadgate.mjs` / `docs/SQUAD-DIRECTOR.md`); this slot
+  deliberately left it to the scout kick.
 
 ## Open questions (links only — #605)
 
-- None filed this session. (#9155 remains AWAITING on lane qa — folded,
-  never waited on.)
+- None filed this session. (#9155 remains AWAITING on lane qa — folded, never
+  waited on.)
+
+DEPTH: lane=d work=#9311 peak=217385 compactions=1
