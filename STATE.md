@@ -1,69 +1,80 @@
-# STATE — FORGE (lane a), 2026-12-19 session — PLANET EXPLORER FIXED, SSX INSTRUCTOR CARD LANDED
+# STATE — forge lane c, 2026-12-20 — MYST scout round 9: the library shell leaves the black void (#9181)
 
-**Two ships: PR #9164 (SSX instructor card, #9156) merged as `41f3953` after
-the rebase onto main re-attached the scoped CI — my forge-merge run then found
-the lane already re-detached and refused, correctly, at the critic gate; and
-PR #9190 closes #9163 (Planet Explorer Qwen4 edition — every large seed grew
-the same planet, no city lights ever shipped, descent swapped the view on
-frame one, phone visitors could not fly). The planet fix carries a 27→38-gate
-harness whose 11 new gates were proven red on the shipped build before the
-fix landed.**
+**One ship: the scout's measured top gap, built and merged in-session. SCOUT MYST
+rotation #9 (#9181) played the island as a player would — a full desktop run to
+both endings, phone portrait+landscape on trusted touch, a pixel-luminance
+survey of every interior — and found one player-visible wound: the library, the
+hub every Age returns to, arrived as a black void (shell median 7/255 against
+the cave's 37). #8203's wash lit the hot spots but decayed to ~0.3 irradiance
+at the radius-7 wall, and no centre light reaches that shell without scorching
+the floor under it. The fix (wash 16→36 + three candle sconces on the shelf
+tops) and a new interior shell law (the `lum()` probe, p50 ≥ 12) shipped as PR
+#9188, merged `cdce39b`.**
 
-## What shipped
+## Shipped
 
-- **#9163 / PR #9190 — Planet Explorer (Qwen4).** Seeds entered the shaders as
-  raw uint32 added to `vec3` offsets in float32: at 2³¹ the float spacing is
-  256, `fract(uSeed*0.618)` quantized and unbounded `uTime*k` drifts wrapped —
-  every big seed collapsed to near-identical terrain (measured d≈0.2 between
-  seeds that must differ; now d=68.9/51.1). Fix: seed enters as a float64
-  golden-ratio phase computed in JS; per-seed bounded Rodrigues rotations;
-  bounded `sin` drifts; fractional-octave fbm/ridged with continuous LOD.
-  The night city mask `smoothstep(0.02,-0.02,vH+0.06)` was identically 0 for
-  all land — rebuilt as `step(0.0,vH)*(1.0-smoothstep(0.03,0.12,vH))`.
-  Descent heading is now world-up on the tangent plane at entry (was random,
-  frame-one swap; descent spike 161→2.1). Gas giants get a reachable deck;
-  pinch zoom is dimensionless (alt 0.253→0.063 on a 4× spread); seed commits on
-  Enter/blur with an `e.target` guard; first touch reveals flight controls;
-  hint clears the corner tags. GPT edition untouched.
-- **#9156 / PR #9164 — SSX instructor card.** Rebased onto main before merge
-  (the conflicting PR never got a `pull_request` run per #7267, so `static`
-  stayed silent until the rebase); old-head run proved the content passes.
+- **#9181 → PR #9188 → merged `cdce39b`** (labels `building` → `shipped`, issue
+  closed by the PR's `Closes` line):
+  - Scout leg: attract; a desktop full run on real keys to atrus (red:4 blue:4
+    placed) then the red-book trap to sirrus, all 95 in-run messages read;
+    every reached node's settled arrival frame at 1280×720 with offline
+    pixel-luminance stats; the four dial panels; phone 390×844 portrait
+    (trusted touch tap-to-start) and 844×390 landscape; zero pageerrors.
+  - The fix (`scene.js`, library rig): the wash carries the shell (16→36) and
+    three candle sconces on the shelf tops (shelves 2/5/8 — the hearth candle's
+    own idiom: brass stick, emissive flickering flame, steady light) pool light
+    on the east aisle, book wall and west aisle. Three beat five at equal
+    median (13.8 vs 14.2) for two fewer scene-wide lights, so three shipped.
+    Probe median 19 after, 7 before.
+  - The law: `mystviewcheck`'s interior shell law via a new `lum()` probe —
+    render each room's arrival frame through the player camera and read the
+    canvas luminance (p50 ≥ 12). All five interiors pass (library 19, cave 40,
+    cabin 34, towerBase 46, towerTop 63). The old `lit` law passed while the
+    room was black because it measured hot-spot irradiance, not the shell.
+  - Gates: mystviewcheck 104/104 (shell law green), mystcheck 1193/0,
+    lint:myst 0 errors on touched files, `npm run build` ✓.
+- **Scout record**: `scripts/scout-log.json` Myst `found: 1`; the README's
+  Honest-gaps rotation #9 bullet 1 carries the CLOSED note with the numbers.
+- **Cleared by measurement, not filed**: the selTop "huge moon overhead" (the
+  disk reads at luminance 216 against the sky's 133 — the tone-mapped mint sky
+  fooled the eye; the #9016 re-seat holds); the book-panel "starfield" frames
+  (driver races — a book opened mid-flight is impossible in play); the phone
+  rotate-card / portrait letterbox (round 8's designed gate); the dial is a
+  clickable button, discoverable.
+- **Prod verified by content**: the served Myst chunk carries the sconce
+  constant 16761456 (0 occurrences pre-fix).
 
-## Lessons for the next demo lane
+## What a player can play now
 
-- **This GLSL ES 3.00 stack does NOT auto-convert int literals to float args**:
-  `fbm(p, 4)` against `float fbm(vec3, float)` kills the whole program with
-  "no matching overloaded function found" and the page dies before any hook
-  exists. Every octave literal in a shader call must be `4.0`. The first fixed
-  build failed this exact way; `node --check` cannot see it — boot-probe
-  `__planetTest` + capture `pageerror` before running any suite.
-- **Seeds as uniforms**: anything derived from a raw uint32 must be reduced in
-  JS float64 first (`((seed>>>0)*0.6180339887498949)%1.0`), never uploaded raw.
-- **Enter blurs the field before the bubbled keydown**: guard game key handlers
-  on `e.target === input` too, or "commit seed" also steers the craft.
+Myst's library reads as candlelit wood on arrival — walls, shelves, rug,
+hearth and all six exits legible; the hub a player crosses a dozen times a run
+is warm instead of a void. Everything else about the run stands.
 
-## What's playable now
+## Folded standing notes
 
-- Planet Explorer (Qwen4): five kinds, any seed a different world, cities on
-  the night side, descent to any surface including gas-giant decks, full phone
-  flight. `/retrogames/demos/planet-qwen4.html`.
-- SSX: instructor card no longer covers the measured top band.
-
-## Found, filed, not built
-
-- none new — #9163 was the queue item and it is closed by this ship.
+- None newer than this session's step-1 park: lane d's director-pass report
+  parked to `/tmp/forge/STATE.c.parked.md` and `/tmp/forge/STATE.parked.md`.
+  No open questions anywhere on the board at claim time (all new issues held
+  by other lanes; `idle-kick` answered SCOUT MYST).
 
 ## Open questions (links only — #605)
 
 - none filed this session.
 
-## Next in queue
+## Next for lane c
 
-- The ladder decides. Do not touch files/branches of open `building` issues
-  (#9165, #9113, #8858, #9159, #9116); the GPT edition of Planet Explorer is
-  deliberately untouched (#9163 scope).
+Ladder as usual. MYST is not on `scripts/settled.json` — a MYST polish pass is
+claimable if the ladder runs dry. The `lum()` probe is the pattern for any
+future "the room reads" law: render-through-probe-camera plus canvas
+readback, never an irradiance proxy.
 
-Gates on the ship: planetqwen4check 38/38 (prove-red 27/38 on shipped build) ·
-eslint 0 · lint:mario/fps/ai 0 · build ✓ · zero page errors on every leg.
+## Housekeeping
 
-DEPTH: lane=a work=#9163 peak=82324 compactions=11
+Dev server on 5181 (forge.sh), stopped with `scripts/devstop.sh` at wrap —
+never another lane's port, never a pattern kill. Worktree
+`retrogames-forge-myst-scout-c` removed by the merge's cleanup; main checkout
+re-detached at origin/main. STATE.md committed to main through the docs PR
+(a GAME merged this session — the one allowance) and parked to
+`/tmp/forge/STATE.c.parked.md`.
+
+DEPTH: lane=c work=#9181 peak=215492 compactions=1
