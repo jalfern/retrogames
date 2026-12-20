@@ -580,16 +580,29 @@ void main(){
     // Draw-side only.
     float sFade = exp(-vDist * 0.0016);
     float strata = 1.0 - abs(fbm2(vWorld.xz * 0.55 + vec2(vH * 1.35, 4.2)) * 2.0 - 1.0);
+    // ART pass (#9316 gap #1): the erosion streak was a pure fall-line stretch
+    // at amplitude 0.26 on every slope past ~40u (gate 0.16), so the 60-250u
+    // hills a flight actually looks at combed into parallel smears and the
+    // world read as a smeared screenshot instead of designed terrain. Three
+    // moves, all draw-side: the streak now bites steep faces only (gate up),
+    // at less than half the amplitude, and the 5.4 det octave breaks its
+    // parallelism so it reads as gully speckle rather than a comb. The flight
+    // band keeps its crispness from a mid-frequency clump octave (1.7) on a
+    // flight-distance fade — designed grass clumping where the streak used
+    // to drown the band out.
     float streak = vnoise(vec2((vWorld.x - vWorld.z) * 1.6, vH * 0.35) + 8.4);
-    float slopeM = smoothstep(0.16, 0.42, slope);
+    float slopeM = smoothstep(0.26, 0.52, slope);
+    float detA = vnoise(vWorld.xz * 5.4 + 33.7);
+    streak *= 0.55 + 0.45 * detA;
     float tex = 0.80 + 0.32 * grain + (blotch - 0.5) * 0.10 + fine * 0.13 * exp(-vDist * 0.008);
-    tex *= (0.84 + 0.36 * strata * sFade) * (1.0 - 0.26 * streak * slopeM * sFade);
+    tex *= (0.84 + 0.36 * strata * sFade) * (1.0 - 0.12 * streak * slopeM * sFade);
+    float detM = vnoise(vWorld.xz * 1.7 + 17.3);
+    tex *= 1.0 + (detM - 0.5) * 0.18 * exp(-vDist * 0.0028);
     // ART pass (#8184 gap #1): high-frequency albedo detail. The existing
     // fine term (2.3, fade 0.008) is gone past ~120u, leaving the 60-250u
     // band smooth. Two crisper octaves on a slower fade keep surface speckle
     // at flight distance; the detB octave gets a steeper fade so the 11.3/u
     // term never shimmers where fog hasn't taken over yet.
-    float detA = vnoise(vWorld.xz * 5.4 + 33.7);
     float detB = vnoise(vWorld.xz * 11.3 + 5.2);
     tex *= 1.0 + ((detA - 0.5) * 0.6 + (detB - 0.5) * 0.4) * 0.22 * exp(-vDist * 0.0032);
     // ART pass (#8213 gap 3): close-range crispness in the albedo. detA/detB
