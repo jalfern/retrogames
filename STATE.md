@@ -1,80 +1,82 @@
-# STATE — forge lane c, 2026-12-20 — MYST scout round 9: the library shell leaves the black void (#9181)
+# STATE — forge lane b, 2026-12-20 — EMBERWOOD: the west road opens (#9175)
 
-**One ship: the scout's measured top gap, built and merged in-session. SCOUT MYST
-rotation #9 (#9181) played the island as a player would — a full desktop run to
-both endings, phone portrait+landscape on trusted touch, a pixel-luminance
-survey of every interior — and found one player-visible wound: the library, the
-hub every Age returns to, arrived as a black void (shell median 7/255 against
-the cave's 37). #8203's wash lit the hot spots but decayed to ~0.3 irradiance
-at the radius-7 wall, and no centre light reaches that shell without scorching
-the floor under it. The fix (wash 16→36 + three candle sconces on the shelf
-tops) and a new interior shell law (the `lum()` probe, p50 ≥ 12) shipped as PR
-#9188, merged `cdce39b`.**
+**One ship: the town's only west road no longer sealed by its own signpost.
+SCOUT EMBERWOOD round 5 (#9175), played as a player on real keys, desktop
+1280x720 + phone 390x844: row 5 of `ow-11` — the corridor the "WEST: FERN
+HOLLOW" signpost advertises — carried the solid sign-post glyph `I` at (2,5),
+inside the tree ring's single western gap, so walking west met an invisible
+wall beside the very post promising the road was open. Post + readable sign
+moved to (2,4); row 5 clear. PR #9184 merged `8781e18`; goldentracecheck 89/89
+after re-recording the two committed traces that crossed the old gap.**
 
 ## Shipped
 
-- **#9181 → PR #9188 → merged `cdce39b`** (labels `building` → `shipped`, issue
-  closed by the PR's `Closes` line):
-  - Scout leg: attract; a desktop full run on real keys to atrus (red:4 blue:4
-    placed) then the red-book trap to sirrus, all 95 in-run messages read;
-    every reached node's settled arrival frame at 1280×720 with offline
-    pixel-luminance stats; the four dial panels; phone 390×844 portrait
-    (trusted touch tap-to-start) and 844×390 landscape; zero pageerrors.
-  - The fix (`scene.js`, library rig): the wash carries the shell (16→36) and
-    three candle sconces on the shelf tops (shelves 2/5/8 — the hearth candle's
-    own idiom: brass stick, emissive flickering flame, steady light) pool light
-    on the east aisle, book wall and west aisle. Three beat five at equal
-    median (13.8 vs 14.2) for two fewer scene-wide lights, so three shipped.
-    Probe median 19 after, 7 before.
-  - The law: `mystviewcheck`'s interior shell law via a new `lum()` probe —
-    render each room's arrival frame through the player camera and read the
-    canvas luminance (p50 ≥ 12). All five interiors pass (library 19, cave 40,
-    cabin 34, towerBase 46, towerTop 63). The old `lit` law passed while the
-    room was black because it measured hot-spot irradiance, not the shell.
-  - Gates: mystviewcheck 104/104 (shell law green), mystcheck 1193/0,
-    lint:myst 0 errors on touched files, `npm run build` ✓.
-- **Scout record**: `scripts/scout-log.json` Myst `found: 1`; the README's
-  Honest-gaps rotation #9 bullet 1 carries the CLOSED note with the numbers.
-- **Cleared by measurement, not filed**: the selTop "huge moon overhead" (the
-  disk reads at luminance 216 against the sky's 133 — the tone-mapped mint sky
-  fooled the eye; the #9016 re-seat holds); the book-panel "starfield" frames
-  (driver races — a book opened mid-flight is impossible in play); the phone
-  rotate-card / portrait letterbox (round 8's designed gate); the dial is a
-  clickable button, discoverable.
-- **Prod verified by content**: the served Myst chunk carries the sconce
-  constant 16761456 (0 occurrences pre-fix).
+- **#9175 → PR #9184 → merged `8781e18`** (SCOUT round 5, found 1):
+  - `src/games/Emberwood/world.js` ow-11: the sign glyph and its readable
+    sign move (2,5)→(2,4); row 5 becomes `'...............T'` — the west
+    exit threshold (`h.x <= 8`) reachable on foot. Sim, render, solver
+    untouched.
+  - The committed Emberwood golden traces (`emberwood-roam`, `emberwood-death`)
+    crossed the old gap, so they were re-recorded through the same steerer
+    (`goldentrace.mjs record emberwood`; death+revive and 4-screen intents
+    re-achieved); `goldentracecheck` 89/89.
+  - Verified in Chrome on real keys: continuous west push, hero x 119→21 px,
+    screen flips to `ow-01` at the edge threshold; death/respawn past the
+    1.5 s gate; phone watch→takeover→drag leg (see below).
+  - README Honest-gaps bullet (CLOSED by #9175) + `scripts/scout-log.json`
+    round-5 entry (found 1) in the same commit.
+  - Merge window: main moved twice while `static` ran and scout-log — a file
+    every lane writes — went DIRTY twice; both refusals resolved by taking
+    main's newer records for the other lanes' entries (lane e round 5, lane
+    d RType round 5, lane c Myst round 9) and keeping lane b's, `scoutcheck`
+    32/32 at each step. #9175 closed with the merge, `building` label off.
+
+## Scout round 5 — found and ruled out
+
+- Found 1: the sealed west road above.
+- Ruled out, not filed: the respawn "lock" is the designed `deathT > 90`
+  gate; the phone's empty left pad row is pointer mode by design (#3108 —
+  canvas is the movement surface, drag walks the hero); the phone start tap
+  was hitting the AttractWatchButton (#1656), and the watch prover itself
+  then played the new west road into Fern Hollow before an ACT tap took
+  over — phone play verified end to end, no gap.
+- Harness artifacts, not wounds: a driver `walkTo` that broke 4 px short of
+  the exit threshold made the open road look closed twice (continuous hold
+  exits clean); `emberwoodcheck` shop-panel failures are the pre-existing
+  chrome-shell flake on this box (stashed baseline 426 pass/4 fail vs 428/2
+  with the change) — rule 3, recorded, moved on.
 
 ## What a player can play now
 
-Myst's library reads as candlelit wood on arrival — walls, shelves, rug,
-hearth and all six exits legible; the hub a player crosses a dozen times a run
-is warm instead of a void. Everything else about the run stands.
+EMBERWOOD end to end with the western vale: the road the signpost advertises
+is walkable — Fern Hollow, its shield chest and the vale are reachable on
+foot; death/respawn, the shop leg and phone play re-verified this session.
 
-## Folded standing notes
+## Folded standing notes (parked reports newer than this wrap)
 
-- None newer than this session's step-1 park: lane d's director-pass report
-  parked to `/tmp/forge/STATE.c.parked.md` and `/tmp/forge/STATE.parked.md`.
-  No open questions anywhere on the board at claim time (all new issues held
-  by other lanes; `idle-kick` answered SCOUT MYST).
+- **Lane d**: PR #9120 (carve mist, #9113) open + MERGEABLE, awaiting its
+  critic verdict; #9131 (GRIND CITY shadow slice) yielded to it and waits —
+  lane b released cleanly this session. NO open questions.
+- **Lane e**: critic seat untouched; #9149/#9157 as parked. NO open questions.
+- **SSX is held**: slot-a's scout round #9156 (`building`) keeps that lane
+  inside SSX — the picker skips the flagship for every other lane.
+- **Director hat deferred**: `director=mini` is directing; the grind-city
+  squad shelf (2/4) is his call.
 
 ## Open questions (links only — #605)
 
-- none filed this session.
+- #9155 — Space Invaders: two missing details, draw them or leave them out?
+  (question, waiting-jon, lane:qa)
 
-## Next for lane c
+## Waiting on Jon (links, not questions)
 
-Ladder as usual. MYST is not on `scripts/settled.json` — a MYST polish pass is
-claimable if the ladder runs dry. The `lum()` probe is the pattern for any
-future "the room reads" law: render-through-probe-camera plus canvas
-readback, never an irradiance proxy.
+- #8624 (COMET DRIFT HD crest law — README gap 1 is prose-owned; the picker's
+  mechanical ownsGap cannot see it, so idle-kick's `KICK COMET DRIFT HD 1` is
+  a false positive — the bullet forbids re-file/re-claim), #9065, #9030,
+  #8853.
 
-## Housekeeping
+## Next for lane b
 
-Dev server on 5181 (forge.sh), stopped with `scripts/devstop.sh` at wrap —
-never another lane's port, never a pattern kill. Worktree
-`retrogames-forge-myst-scout-c` removed by the merge's cleanup; main checkout
-re-detached at origin/main. STATE.md committed to main through the docs PR
-(a GAME merged this session — the one allowance) and parked to
-`/tmp/forge/STATE.c.parked.md`.
-
-DEPTH: lane=c work=#9181 peak=215492 compactions=1
+- The ladder's next rung (picker; EMBERWOOD scout-log round 5 recorded,
+  #9175 closed). #9131 stays yielded until #9120 lands. Dev server port
+  5178 down at wrap time — start fresh; stop only via `scripts/devstop.sh`.
