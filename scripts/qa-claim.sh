@@ -14,6 +14,18 @@ n=${1:-}; node=${2:-}; plan=${3:-}
 repo=jalfern/retrogames
 [ -n "$n" ] && [ -n "$node" ] || { echo "usage: qa-claim.sh <issue> <node> \"<plan>\""; exit 2; }
 
+# #9312: a claim on a CLOSED issue is a corpse claim (the #9308 race hit the
+# forge side; the QA side had the same hole). Read the issue state before any
+# fence or resume path: CLOSED refuses here — the gap-dedup refusal's shape.
+# FAIL-OPEN on a gh error (same posture as squadgate and gapdedup). GitHub
+# answers the state LOWERCASE ("closed"); the comparison is case-insensitive.
+ISSUE_STATE=$(${GH:-gh} api "repos/$repo/issues/$n" --jq .state 2>/dev/null) || ISSUE_STATE=""
+case "$(printf '%s' "$ISSUE_STATE" | tr '[:upper:]' '[:lower:]')" in
+  closed)
+    echo "qa-claim: refusing #$n — already closed. Pick another item." >&2
+    exit 1 ;;
+esac
+
 # #7557: the claim-time squad fence (same gate as forge-claim.sh — lane id
 # matches by name in either namespace). Squad issues go to the squad only;
 # squad lanes go to squad issues only (item-6 fallback excepted). The gate

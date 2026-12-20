@@ -28,9 +28,24 @@
 // for the rest of the 90-min window. A release now cancels the claim of the
 // lane that posted it (A9-A12, C6-C7 pin the semantics; the B pins require
 // the branch in all three readers).
+//
+// The #9312 bug (2026-12-20, #9308): a claim landed on an issue already
+// CLOSED — slot a's forge-claim succeeded 10 s after lane d closed #9308,
+// labeled the corpse `building` and burned a session on done work. Neither
+// script read the issue state at all. Both now read it FIRST (before the
+// squad fence, the holder fence and the resume path) and refuse CLOSED —
+// fail-open on a gh error, the squadgate/gapdedup posture. D1-D6 pin the
+// refusal, the nothing-posted proof, the ordering and the fail-open; B pins
+// the block in both scripts, ahead of the label POST. The stub answers the
+// state LOWERCASE, as GitHub does. Mutant proof: drop the state block from
+// either script -> D1/D2 go red; reorder it after the resume path -> D3 goes
+// red; make it fail-closed on a gh error -> D5 goes red; drop the case
+// normalization -> D6 goes red. The mirror mistake (comparing against
+// "CLOSED" literally while GitHub answers lowercase) turned D1-D4 red on the
+// first cut of this fix — the live dry-run on #850 caught it before ship.
 
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -55,11 +70,13 @@ while [ $# -gt 0 ]; do
     -X) method="$2"; shift 2;;
     -f) case "$2" in body=*) body="\${2#body=}";; esac; method=POST; shift 2;;
     --paginate) shift;;
+    --jq) shift 2;;
+    --silent) shift;;
     *) endpoint="$1"; shift;;
   esac
 done
 case "$endpoint" in
-  */labels*) ;;
+  */labels*) echo "$method $endpoint" >> "$QA_STUB_LABELS";;
   *comments*)
     if [ "$method" = POST ]; then
       jq -nc --arg b "$body" --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{body:$b,created_at:$t}' >> "$QA_STUB_STATE"
@@ -67,23 +84,34 @@ case "$endpoint" in
       jq -s '.' "$QA_STUB_STATE"
     fi
     ;;
+  *issues/[0-9]*)
+    # #9312: the issue-state read the claim scripts do before anything else.
+    # QA_STUB_STATE_FAIL=1 makes the read error out (the fail-open probe).
+    if [ "\${QA_STUB_STATE_FAIL:-}" = "1" ]; then exit 1; fi
+    echo "\${QA_STUB_ISSUE_STATE:-open}"
+    ;;
 esac
 exit 0
 `
 
-function runScript(scriptPath, comments, lane) {
+function runScript(scriptPath, comments, lane, issueState = 'OPEN', stateFail = false) {
   const dir = mkdtempSync(join(tmpdir(), 'claimcheck-'))
   const state = join(dir, 'state.jsonl')
+  const labels = join(dir, 'labels.log')
   writeFileSync(state, comments.map((c) => JSON.stringify(c)).join('\n') + (comments.length ? '\n' : ''))
   const stub = join(dir, 'gh')
   writeFileSync(stub, STUB, { mode: 0o755 })
   const done = (code, out) => ({
     code, out,
     posted: readFileSync(state, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).body),
+    labels: existsSync(labels) ? readFileSync(labels, 'utf8').split('\n').filter(Boolean) : [],
   })
   try {
     const out = execFileSync('bash', [scriptPath, '900', lane, 'test plan'], {
-      env: { ...process.env, GH: stub, QA_STUB_STATE: state },
+      env: {
+        ...process.env, GH: stub, QA_STUB_STATE: state, QA_STUB_LABELS: labels,
+        QA_STUB_ISSUE_STATE: issueState, QA_STUB_STATE_FAIL: stateFail ? '1' : '',
+      },
       encoding: 'utf8',
       timeout: 60000,
     })
@@ -92,7 +120,7 @@ function runScript(scriptPath, comments, lane) {
     return done(e.status ?? -1, `${e.stdout || ''}${e.stderr || ''}`)
   }
 }
-const runClaim = (comments, node) => runScript(script, comments, node)
+const runClaim = (comments, node, issueState, stateFail) => runScript(script, comments, node, issueState, stateFail)
 
 section('A. live behaviour via stubbed gh')
 
@@ -206,7 +234,7 @@ section('A. live behaviour via stubbed gh')
 
 section('C. forge-claim.sh — the same rule, builder side (#3072)')
 const fscript = join(here, 'forge-claim.sh')
-const runForge = (comments, slot) => runScript(fscript, comments, slot)
+const runForge = (comments, slot, issueState, stateFail) => runScript(fscript, comments, slot, issueState, stateFail)
 
 // C1 — #3053 verbatim (slot b on #3067, 2026-11-23): a sha-form checkpoint
 // from the holder must hold the item; the other slot's claim is REFUSED.
@@ -277,6 +305,67 @@ const runForge = (comments, slot) => runScript(fscript, comments, slot)
   ok(code === 1 && out.includes('REFUSED') && out.includes('held by b'), `C7 builder race yield keeps the winner: code=${code}`)
 }
 
+section('D. closed-issue refusal (#9312 — the #9308 corpse claim)')
+
+// D1 — qa-claim.sh refuses a CLOSED issue: exit 1, the refusal message, and
+// NO label, NO comment. The #9308 race labeled a closed issue `building` 10 s
+// after its close and left the claim comment on the corpse. The state rides
+// lowercase, as GitHub's API answers it.
+{
+  const { code, out, posted, labels } = runClaim([], 'studio', 'closed')
+  ok(code === 1 && out.includes('refusing #900 — already closed'),
+    `D1 qa refuses closed: code=${code} out=${out.trim()}`)
+  ok(posted.length === 0 && labels.length === 0,
+    `D1 qa posts nothing on a closed issue: posted=${posted.length} labels=${labels.length}`)
+}
+
+// D2 — forge-claim.sh, the same rule (#1258: one namespace, one answer).
+{
+  const { code, out, posted, labels } = runForge([], 'a', 'closed')
+  ok(code === 1 && out.includes('refusing #900 — already closed'),
+    `D2 forge refuses closed: code=${code} out=${out.trim()}`)
+  ok(posted.length === 0 && labels.length === 0,
+    `D2 forge posts nothing on a closed issue: posted=${posted.length} labels=${labels.length}`)
+}
+
+// D3 — the state check precedes the resume path: YOUR fresh claim on a CLOSED
+// issue still refuses — "already yours" is never true on a corpse.
+{
+  const { code, out, posted } = runClaim([cmt('QA (studio): claimed recently — plan: x', 5)], 'studio', 'closed')
+  const newClaims = posted.filter((b) => b.includes('test plan'))
+  ok(code === 1 && out.includes('already closed') && newClaims.length === 0,
+    `D3 closed beats resume: code=${code} out=${out.trim()}`)
+}
+
+// D4 — the state check precedes the holder fence: CLOSED + a foreign fresh
+// claim refuses as closed, not as held — a closed issue has no holder to
+// yield to, and the message must name the state.
+{
+  const { code, out } = runForge([cmt('FORGE (b): claimed recently — plan: x', 5)], 'a', 'closed')
+  ok(code === 1 && out.includes('already closed') && !out.includes('REFUSED'),
+    `D4 closed beats the holder fence: code=${code} out=${out.trim()}`)
+}
+
+// D5 — fail-open on a gh error reading the state (squadgate/gapdedup
+// posture: a lookup blip must not brick every claim). The claim proceeds
+// exactly as on an OPEN issue.
+{
+  const { code, out } = runClaim([], 'studio', 'open', true)
+  ok(code === 0 && out.includes('CLAIMED #900 for studio'),
+    `D5 state-read error fails open: code=${code} out=${out.trim()}`)
+}
+
+// D6 — the comparison is case-insensitive: an UPPERCASE "CLOSED" answer must
+// refuse too. The first cut of this fix compared against "CLOSED" literally
+// while GitHub answers lowercase — every real closed answer waved through;
+// the live dry-run on #850 caught it before ship.
+{
+  const a = runClaim([], 'studio', 'CLOSED')
+  const b = runForge([], 'a', 'CLOSED')
+  ok(a.code === 1 && a.out.includes('already closed') && b.code === 1 && b.out.includes('already closed'),
+    `D6 uppercase CLOSED also refuses: qa=${a.code} forge=${b.code}`)
+}
+
 section('B. wiring tripwires')
 const claim = readFileSync(script, 'utf8')
 const LIVE = '): (?!yielding|claim dead|waiting on Jon)'
@@ -292,6 +381,16 @@ ok(fclaim.includes('^(QA|FORGE)') && fclaim.includes('labels[]=building'),
   'forge-claim.sh exists and shares the unified liveness namespace (#1258)')
 ok(fclaim.includes(LIVE), 'forge-claim.sh measures the same liveness as qa-claim.sh (#3072)')
 ok(!fclaim.includes('(claimed|checkpoint)'), 'no word-only liveness regex in forge-claim.sh (#3072)')
+// #9312: both scripts read the issue state and refuse CLOSED — ahead of the
+// label POST, or the corpse claim returns.
+ok(claim.includes('ISSUE_STATE') && claim.includes('already closed'),
+  'qa-claim.sh reads the issue state and refuses CLOSED (#9312)')
+ok(fclaim.includes('ISSUE_STATE') && fclaim.includes('already closed'),
+  'forge-claim.sh reads the issue state and refuses CLOSED (#9312)')
+ok(claim.indexOf('already closed') < claim.indexOf('labels[]=building'),
+  'qa-claim state check precedes the label POST (#9312)')
+ok(fclaim.indexOf('already closed') < fclaim.indexOf('labels[]=building'),
+  'forge-claim state check precedes the label POST (#9312)')
 const wardenSrc = readFileSync(join(here, 'warden.sh'), 'utf8')
 // #8724 defect 2: warden's holder program moved to scripts/lib/holder.jq —
 // ONE fragment shared by the kick path and the plan-time holder_live
