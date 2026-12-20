@@ -620,7 +620,8 @@ const LodeRunnerLiteGame = () => {
             if (h.lives) h.lives.textContent = `LIVES ${gs.lives}`
             if (h.score) h.score.textContent = `SCORE ${gs.score}`
             if (h.exit) h.exit.textContent = gs.unlocked ? 'LADDER UP' : 'HIDDEN LADDER'
-            if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
+            if (h.toastMsg) h.toastMsg.textContent = toastMsg
+            if (h.toast) h.toast.style.opacity = toast > 0 ? '1' : '0'
             if (toast > 0 && !pausedRef.current) toast--
         }
 
@@ -879,7 +880,13 @@ const LodeRunnerLiteGame = () => {
                 {/* #5435: top-1/4 drops under the 80-118px HUD band on short
                     viewports (landscape phones: 25% of 375-471px < 118). The
                     max() floor clears it everywhere; tall viewports keep 25%. */}
-                <div ref={setHud('toast')} className="absolute inset-x-0 top-[max(25%,8rem)] text-center text-amber-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #f60' }} />
+                {/* #9331 art pass — the toast was the one glow in a room whose
+                    Look bar says "no scanlines, no glow, no gradients". It joins
+                    the vault plate: flat amber on black, the plate's 1px warm
+                    border, same stroke language as the HUD, no halo. */}
+                <div ref={setHud('toast')} className="absolute inset-x-0 top-[max(25%,8rem)] flex justify-center transition-opacity duration-500" style={{ opacity: 0 }}>
+                    <span ref={setHud('toastMsg')} className="border border-orange-300/60 bg-black text-amber-100 font-mono font-bold text-xl px-3 py-1 rounded" />
+                </div>
             </div>
 
             {screen === 'attract' && (
