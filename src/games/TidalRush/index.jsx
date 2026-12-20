@@ -490,7 +490,7 @@ const TidalRushGame = () => {
         let camInit = false
         let engineTick = 0
         let flashPop = 0
-        let goFlash = 0
+        let goUntil = 0 // sim-time stamp: the GO banner lives until gs.t passes it
         // #6861 item 2: per-gate split readout — countdown on the split chip
         let splitFlash = 0
         // #6301 item 6: countdown tick tracking — dots lit this frame vs last,
@@ -1212,7 +1212,7 @@ const TidalRushGame = () => {
                 if (playing) { drainEvents(); checkSeriesSettle() }
             }
             if (!prevGo && gs.lightPhase >= 1 && playing) {
-                sfx.go(); goFlash = 1.1
+                sfx.go(); goUntil = gs.t + 1.1
                 // the start-line swell sting — the bay answering the light (#3135 gap)
                 audioController.playSweep(55, 150, 0.7, 'sine', 0.13)
                 const h = hudRef.current
@@ -1923,7 +1923,12 @@ const TidalRushGame = () => {
                 // the nose-up pitch reads as the hull grinding up the face.
                 : Math.max(waveY + 2.6, p.y + 2.4) - Math.min(0.35, Math.max(0, p.slope || 0) * 1.2)
             if (!camInit) { camPos.set(tx, ty, tz); camInit = true }
-            const k = 1 - Math.exp(-4.2 * DT)
+            // Ease in SIM time — the ticks this frame ran (frameTicks × DT), not
+            // one DT per render frame. Identical feel at 60 fps (k ≈ 0.067); a
+            // slow phone now converges at the same sim rate instead of lagging
+            // tens of metres behind the hull (hero-as-dot; scout 2026-12-19).
+            const camDt = Math.min(0.25, frameTicks * DT)
+            const k = 1 - Math.exp(-4.2 * camDt)
             camPos.x += (tx - camPos.x) * k
             camPos.y += (ty - camPos.y) * k
             camPos.z += (tz - camPos.z) * k
@@ -1936,7 +1941,9 @@ const TidalRushGame = () => {
             // #6301 item 2: the downhill cam pull — a one-sided FOV widen (cap
             // +5) as the hull drops down a face; climbs keep the composed frame.
             const wantFov = 60 + Math.min(14, p.speed * 0.85) + Math.min(5, Math.max(0, -(p.slope || 0)) * 10)
-            camera.fov += (wantFov - camera.fov) * 0.06
+            // same sim-time law as the position ease (the old 0.06/frame was
+            // rate 3.7/s at 60 fps — and doubled on 120 Hz screens)
+            camera.fov += (wantFov - camera.fov) * (1 - Math.exp(-3.7 * camDt))
             camera.updateProjectionMatrix()
 
             // HUD (DOM refs — no per-frame React)
@@ -2026,11 +2033,14 @@ const TidalRushGame = () => {
                     if (hud.countText) hud.countText.textContent = ''
                     hud.count.style.opacity = 1
                 } else {
-                    goFlash -= DT
-                    // hide the GO once its flash is done — driven by the sim's
-                    // lightPhase, not the display chain, so DEV/contract-driven
-                    // races clear it too (it hung on screen through a squall before)
-                    if (goFlash <= 0) hud.count.style.opacity = 0
+                    // GO visibility is SIM time, not a per-render-frame countdown:
+                    // goUntil is stamped on the GO tick, so the banner clears 1.1
+                    // sim-seconds later at ANY frame rate — and a frame after a
+                    // fast-forward it is already gone. The frame-locked decay this
+                    // replaced ran the banner for ~9 s on a slow phone and never
+                    // cleared at all when ticks ran without frames (scout
+                    // 2026-12-19: GO hung over the race and the squall shots).
+                    hud.count.style.opacity = gs.t < goUntil ? 1 : 0
                 }
             }
             if (hud.bay) {
@@ -2074,13 +2084,19 @@ const TidalRushGame = () => {
         let raf = 0
         let last = performance.now()
         let acc = 0
+        // sim ticks the LAST render frame actually ran. The display chain eases
+        // by this (sim seconds), never by one DT per render frame — a
+        // frame-locked rate made the look depend on the device's frame rate
+        // (scout 2026-12-19: chase cam lagged ~30 m at phone frame rates).
+        let frameTicks = 0
         function loop(now) {
             raf = requestAnimationFrame(loop)
             acc += Math.min(now - last, 250)
             last = now
             const locked = import.meta.env.DEV && contractHoldsLoop()
+            frameTicks = 0
             while (acc >= SIM_MS) {
-                if (!pausedRef.current && !locked) simTick()
+                if (!pausedRef.current && !locked) { simTick(); frameTicks++ }
                 acc -= SIM_MS
             }
             // #8016 item 1: one original synthesized bed over race AND attract —
@@ -2170,7 +2186,7 @@ const TidalRushGame = () => {
             buoys.forEach((b, i) => b.position.set(gs.course.gates[i].x, 0, gs.course.gates[i].z))
             camInit = false
             prevGo = false
-            goFlash = 0
+            goUntil = 0
             waveAmbT = 2.0
             skiJolt = gs.crafts.map(() => 0)
             airT = gs.crafts.map(() => 0)
