@@ -1022,7 +1022,9 @@ const DashGame = () => {
                         // #9433 the hunting boulder, live: how many rocks wear
                         // the man's cell, which of them are awake and where,
                         // and the rumble receipts.
-                        men, menAwake: [...gs.bmAwoke].map((i) => [i % W, (i - (i % W)) / W]), bmRumbles: bmHeard,
+                        men, menAwake: [...gs.bmAwoke].map((i) => [i % W, (i - (i % W)) / W]),
+                        menAt: (() => { for (let i = 0; i < gs.grid.length; i++) if (gs.grid[i] === BOULDERMAN) return [i % W, (i - (i % W)) / W]; return null })(),
+                        bmExt: gs.bmExt, bmRumbles: bmHeard,
                     }
                 },
                 // the next arrow the PROVEN planner would press from here — the
