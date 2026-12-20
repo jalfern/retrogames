@@ -30,6 +30,18 @@ for (const id of ROOMS) {
   const lit = s && s.lit
   r.check(`${id}: every hot spot reads (interior light law)`, !!lit && lit.min >= 0.25 && lit.n >= 2, `min ${lit ? lit.min : '-'} over ${lit ? lit.n : 0} lights`)
 }
+// #9181 — the shell law: interiors are navigated by sight, and the hub was the
+// island's blackest frame — the library's shell rendered at median 7/255
+// against the cave's 37. #8203 lit the hot spots, but its wash decayed to
+// nothing at the radius-7 wall, so the room read as a void around its own
+// puzzles. The lum() probe renders each room's arrival frame through the
+// player camera and reads the frame's luminance off the canvas; every
+// interior's shell must stay out of the toe — candlelit, not black.
+const lum = await page.evaluate((ids) => window.__mystTest.lum(ids), ROOMS)
+for (const id of ROOMS) {
+  const l = (lum || {})[id]
+  r.check(`${id}: the shell reads (interior shell law)`, !!l && l.p50 >= 12, `p50 ${l ? l.p50 : '-'} — gate 12`)
+}
 // #8478 — the cave's clue law: the dome's four true stars ARE the star code's
 // only in-world clue, so all four must land inside the arrival frame (they used
 // to ride at 61-65 deg elevation, above every pose the node could produce), and
