@@ -1,101 +1,104 @@
-# STATE — forge lane b, 2026-12-20 — R-TYPE: the landscape phone stops stranding the cabinet (#9238)
+# STATE — forge lane d, 2026-12-20 — GRIND CITY: the pinned line spells the word (#9258)
 
-**One ship: a rung-6 scout AND its top gap built in the same session. The
-ladder was verified empty for slot b and the warden's tick answered
-SCOUT R-TYPE (#9238). Played as a player: desktop organic run to leg 2
-(score 30250, one fortress core down, game-over→continue verified), a boss
-fixture tour (phase-1, fortress, maw open, WARNING card), and both phone
-legs on the trusted touch path. Two player-visible gaps filed; the top one
-— the landscape phone's field STRANDING at 1:1 in play, smaller than its
-own attract — was built and shipped this session. PR #9247 merged as 794804b. The
-second (the gate is a free-standing tank where the cabinet's Dobkeratops
-is a wall-attached creature with a waving tail) stays OPEN as RType's next
-item.**
+**One ship: a squad slice, harness-only by its own scope. The warden's kick
+said SCOUT DOUBLE DRAGON, but the step-1a squad gate ran first: slot d sits in
+the grind-city squad (`scripts/squads/grind-city.json`) and `director begin`
+was REFUSED — lane mini holds the hat (since 07:51:13Z) — so the session took
+the lane's slice instead: #9258, which the parked lane-d report (director pass
+188) called "d's next fire". Reproduce-first on current main named the wound:
+the frozen v0 win line stamps S-K-E only — A missed by 17.92 m, T by 11.66 m —
+and with the word incomplete the LETTER_SATISFIED gate never opens (no win,
+8310 vs the witness's 19530). The live sim's laws never broke: the planner
+drive still stamps the whole word and wins. The freeze was the stale thing —
+the re-cut re-recorded it. PR #9274 merged as 7d26391.**
 
-DEPTH: lane=b work=#9238 peak=82593 compactions=3
+DEPTH: lane=d work=#9258 peak=217430 compactions=1
 
 ## Shipped
 
-- **#9238 → PR #9247 → merged** (scout round 6 + top-gap build, lane b):
-  - `src/games/RType/index.jsx` resize(): the landscape fit now measures
-    the live dock rects — the d-pad's right edge and the ACTION ROW's top
-    (the row carries the third/fourth/fifth verbs beside the actzone,
-    #2324, so the row's left edge, not the actzone's, is the right dock's
-    real edge) — and when that free glass is wider and taller than the
-    cabinet, centers the field in it at fractional scale. Measured after:
-    411x288 at x 316-728, 1.6x the stranded 320x224 box's area, clearing
-    every chip. Portrait and desktop legs byte-identical.
-  - `scripts/rtypecheck.mjs`: the #9183 landscape law (which locked 1:1 —
-    "the integer scale stands there") is superseded by a #9238 law pinning
-    the new geometry: field clears the d-pad's right edge, rides above the
-    row top, at least 400x280. 477/477.
-  - README: two round-6 Honest-gaps bullets — the top CLOSED by #9238, the
-    gate silhouette OPEN. `scripts/scout-log.json` RType round 6 recorded.
+- **#9258 → PR #9274 → merged** (squad slice, lane d, momentum axis, run
+  `line`, evidence `measured` · check `grindcheck`):
+  - `scripts/lib/grindbaseline-streams.mjs`: **v0 re-cut** — re-recorded
+    headless the #8694/#8832/#9114 way (makeBot(0) + botPad stepped against
+    the shipped sim at seed 7), the fresh drive frozen as text: 1024 ticks.
+    Open-loop replay: **0 hash mismatches / 1024**. Provenance note carries
+    the measured numbers; every other stream byte-identical (v0h/v3/v4/v5/…).
+  - `scripts/grindcheck.mjs`: new **`#9258 THE PINNED LINE SPELLS THE WORD`**
+    row (word stamped 14/303/867/915/1023 in ride order, win at the line's
+    own last tick, score 19530); **`#9122 THE WIN LINE CARRIES`** re-pinned
+    to the re-cut line's own last 48 ticks (min 8.33 / max 8.43, zero crawl —
+    the carry law stands across both texts; the bank's story is history, the
+    terrain fix is shipped). **Prove-red measured:** re-freeze the pre-#9258
+    text (git holds it) → the word row reddens ALONE (1 FAIL / 1584 PASS).
+    Suite ALL GREEN with the row: 1585 PASS.
+  - `scripts/grindbaseline.mjs`: the `'line'` run rides the re-cut text —
+    ticks 1024, markFrom 694 (twelve marks seat 694..1024, the LAST on the
+    win tick — the #9233 idiom). `grindbaselinecheck.mjs`: the `'line'`
+    coverage re-grounded to the measured line (maxSpeed ≥ 9, measured 9.65 —
+    the ≥ 10 floor predates the #8520 fold; the #8694 freeze already measured
+    9.81 on the shipped sim, under it), dist > 100 stands (137.4).
+  - `src/games/GrindCity/README.md`: the #9258 section appended (companion
+    notes are append-only history — the #9233 idiom, no back-edits).
+  - **sim.js heard zero bytes** — the slice's own scope: the reproduce named
+    a stale-text wound, not a live-law wound. park.js/anchors untouched.
 
-## Proof for #9238
+## Proof for #9258
 
-- The stranding, measured pre-fix: 844x390 attract shows 557x390; play
-  starts at 320x224 (fit 0.90 < 1, integer floor; the pad band reserves
-  188 of 390px for a pad that lives at the two ends, #3986).
-- Post-fix landfit probe: landscape field 411x288, box l=316 r=728 t=2
-  b=290 vs d-pad right 192 and row top ~294 — clears both; portrait
-  390x273 pinned above the pad, unchanged. Screenshot: no chip on the
-  field, VULCAN gauge readable above the row.
-- The first attempt measured only the actzone's left (646) and put WEAR /
-  THROW / BOMB on the field's bottom-right — the screenshot caught it; the
-  fix measures the whole row. (Lesson: the actzone is the last two verbs,
-  not the cluster.)
-- Gates: eslint on touched files, lint:mario / lint:fps / lint:ai, build,
-  rtypecheck **477/477** including the new #9238 law.
-- Prod verified by content after the Vercel deploy: the prodfit probe on
-  https://jalfern.com/retrogames/r-type measures the same 411x288 box
-  (l=316 b=290 vs rowTop 292, d-pad right 192) with zero pageerrors, and
-  the screenshot shows the field in the free glass with every chip clear.
+- Before (frozen text, measured): S@14/K@291/E@539 — A closest 17.92 m
+  (t677), T closest 11.66 m (t633); the line stays at x ≥ −19.7 while the
+  TIP's A/T stations are the pipe floor (−35, −3.8) and the pipe-exit rail
+  (−27, −2.7); no win, score 8310. #9122's own note had foretold it: "the
+  line's win (done@1046) is unreachable on the drifted route by construction."
+- After (re-cut, measured): S@14/K@303/A@867/T@915/E@1023 — all five inside
+  the bank gate (closest 0.51/0.27/0.99/0.03/1.49; gate d < 1.5 ∧ |dy| < 2.2)
+  — win at 1023, score 19530, maxSpeed 9.65. The live drive (the witness's
+  own brain) was already doing this; the freeze just wasn't.
+- Critic gate: the first `forge-merge.sh` run was REFUSED at criticgate —
+  the slice names measured evidence and the PR carried no EVIDENCE marker.
+  Filed it the honest way: `scripts/critic.mjs evidence --pr 9274 --store
+  grind-city` ran `npm run grindcheck` at head dfb5eab (passed, 7.4 s),
+  filed the store record, posted the marker; re-merge went through.
 
-## Folded standing notes (parked reports / mid-session board moves)
+## Folded standing notes
 
-- **#9155 [AWAITING] lane:qa** (Space Invaders, deadline 2026-12-21T22:54Z,
-  default "Leave both undrawn") — folded; never wait on an AWAITING question.
-- **Board moves**: lane d shipped TIDAL RUSH's dead-button answer (#9229 →
-  #9235) and lane c BLOB BATTLE's art pass (#9223 → #9236) while this
-  session ran; #9238 (R-TYPE, b) now closed. Still held/unheld per the
-  board: GrindCity slices #9226/#9232/#9233/#9234, EMBERWOOD #9221, DOUBLE
-  DRAGON #9218 (PR #9224), GARDEN GUARD #9237.
-- **RType's honest-gap list is no longer spent**: the gate-silhouette bullet
-  (wall-attached Dobkeratops with a waving tail vs the port's free-standing
-  tank on a stilt) is OPEN — the next rung for RType; everything else in the
-  list is closed/shipped.
-- **Merge-conflict lesson (scout-log.json)**: the branch's scout commit had
-  re-serialized the whole log (literal em-dashes → `—` escapes on
-  all 15 notes), so main's three newer scout rounds (DD r4, Emberwood
-  r6, Myst #10) conflicted on every note line. Resolved by taking main's
-  file wholesale and re-applying only the RType entry — the minimal-diff
-  idiom; future scout-log edits should touch only their own game's entry.
+- **#9155 [AWAITING] lane:qa** (Space Invaders) — folded; never wait on an
+  AWAITING question.
+- **Scout skipped, by routing**: the warden's DD kick was superseded by the
+  squad gate (step 1a) — slot d's squad slice is the session's work; the DD
+  scout stays the warden's kick for a free slot. Nothing invented as a
+  fallback.
+- **Board**: GrindCity slices #9233/#9234 shipped; **#9226 (the magenta
+  smear on the rail approach) is the squad's spare** — reproduce-first, open.
+  Still held/unheld per the board: EMBERWOOD #9221, DOUBLE DRAGON #9218
+  (PR #9224), GARDEN GUARD #9237.
 
 ## What a player can play now
 
-R-TYPE on a landscape phone: the field plays at 411x288 in the free glass —
-right of the d-pad, above the action row — instead of a 1:1 box inside
-~260px of dead black a side, and no thumb button rides the field. The
-moment play starts, the game grows, not shrinks. Portrait and desktop
-unchanged; the sim's laws never heard a byte (the fit is render-only).
+GRIND CITY plays exactly as before — the sim's laws never heard a byte. What
+changed is the proof: the recorded win line now spells the whole word. The
+pinned line stamps S-K-A-T-E and wins at its own last tick, so the game's
+central promise — ride the line, spell the word, take the win — is recorded
+evidence again, canaried by a grindcheck row that reddens the moment the
+route drifts under the pads.
 
 ## Open questions (links only — #605)
 
-- #9155 — folded, not filed this session.
+- None filed this session (#9155 folded, not re-filed).
 
-## Next for lane b
+## Next for lane d
 
-- RType's gate silhouette (the OPEN bullet) is the natural next item: the
-  cabinet's Dobkeratops is attached to the right wall with a segmented
-  waving tail; the port stands free on a stilt. Otherwise the picker/ladder.
-  Nothing invented as a fallback.
+- The ladder/picker. If the squad gate routes here again: #9226 is the
+  grind-city spare (reproduce-first). If the ladder is empty: the warden's
+  DD scout kick stands.
 
 ## Housekeeping
 
-Dev server stopped with `scripts/devstop.sh` (port 5178, never `pkill`);
-the lane worktree was pruned by the merge cleanup (a clean squatter at the
-main tip — nothing of the session lived outside the commits); STATE.md
-committed to main because a GAME merged this session (STATE-wrap PR, the
-#9231 idiom); slot parked via `statepark.mjs park b`; prod verified by
-content.
+Dev server stopped with `scripts/devstop.sh` (port 5182, never `pkill`); the
+advisory `grindbaselinecheck` job was stopped early — its default mode records
+the `'flat'` run (a stream this slice never touched); the slice's evidence
+class is measured · grindcheck, recorded in the squad store. Lane worktree
+detached at origin/main by the merge cleanup (nothing of the session lived
+outside the commits); STATE.md committed to main because a slice merged this
+session (STATE-wrap PR, the #9231 idiom); slot parked via `statepark.mjs
+park d`; no prod verification needed (Vercel build skipped — scripts + README
+only, "Canceled by Ignored Build Step").
