@@ -427,6 +427,20 @@ export function makeTextures() {
         g.fillStyle = '#8b94a2'; g.fillRect(7, 2, 1, 1); g.fillRect(13, 8, 1, 1)
         return c
     })()
+    // #9221 scout round 6: the summit's own floor — pale wind-scoured crag,
+    // grain and hairline cracks; the clifftop must not wear the vale's grass.
+    T.summitRock = (() => {
+        const [c, g] = mk(16, 16)
+        g.fillStyle = '#8d8274'; g.fillRect(0, 0, 16, 16)
+        for (let i = 0; i < 34; i++) {
+            const x = Math.floor(rnd() * 16), y = Math.floor(rnd() * 16)
+            g.fillStyle = rnd() < 0.5 ? '#9a8f80' : '#7c7264'
+            g.fillRect(x, y, 1, 2)
+        }
+        g.fillStyle = '#6b6154'; g.fillRect(2, 4, 4, 1); g.fillRect(9, 10, 5, 1); g.fillRect(5, 13, 3, 1)
+        g.fillStyle = '#a89c8b'; g.fillRect(12, 3, 2, 1); g.fillRect(4, 8, 1, 1)
+        return c
+    })()
     T.snowCrag = (() => {
         const [c, g] = mk(16, 16)
         g.fillStyle = '#5a6270'; g.fillRect(0, 0, 16, 16)

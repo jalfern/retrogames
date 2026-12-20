@@ -1855,6 +1855,16 @@ if (!SKIP_BROWSER) {
             })
             cok(vale.tree > 0 && vale.dead === 0 && vale.spire === 0,
                 `the vale keeps its treeline (tree=${vale.tree}, dead=${vale.dead}, spire=${vale.spire})`)
+            // #9221 scout round 6: the clifftop is a summit, not more vale — its
+            // margin stands wind-scoured crags and dead wood far below the eye
+            // line, never the vale's round canopy (#7752/#7985's law, one country up).
+            const summit = await page.evaluate(async () => {
+                window.__emberwoodTest.goto('ow-41', 8, 6)
+                await new Promise(r => setTimeout(r, 200))
+                return window.__emberwoodTest.skirt()
+            })
+            cok(summit.tree === 0 && summit.boulder === 0 && summit.spire > 0,
+                `the summit stands crags, not the vale's treeline (spire=${summit.spire}, tree=${summit.tree}, boulder=${summit.boulder})`)
         }
 
         // #7844 pond life: the town pond must READ as moving water from play

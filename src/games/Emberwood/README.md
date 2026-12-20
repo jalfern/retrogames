@@ -507,6 +507,29 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   committed Emberwood golden traces crossed the old gap and were re-recorded
   (`goldentracecheck` 89/89).
 
+- **(scout 2026-12-20, #9221 round 6) THE CLIFFTOP wore the vale's meadow — the
+  summit had no country of its own.** The screen the mesa arc ends on, the one
+  whose own signpost promises "THE WIND KEEPS THE VIEW. BELOW, THE VALE BURNS
+  SOFT AND GOLD", rendered as ordinary lowland: vale grass underfoot, the vale's
+  round-canopy treeline ringing the island, the vale's dusk light — the heart
+  chest at the top of the world looked like the grocery run two screens east
+  (#7752's snowline and #8704's stray tiles were the same wound one country up:
+  a screen whose margin and floor wear another region's face). A player who
+  climbed the burned face for the reward got no elevation, no rock, no view —
+  nothing in the frame said *summit*. — **CLOSED by #9221** (the summit is its
+  own country, render-only — `summit: true` on `ow-41`'s meta, the sim, solver
+  and bot hear zero bytes: floor and ring tiles wear a new `T.summitRock`
+  (pale wind-scoured crag, grain and hairline cracks) instead of vale grass;
+  the `T` ring grows no canopy and the bush derivation grows no brush on the
+  summit; `buildSkirt` gains a `summit` kind — ten crag spires and dead wood
+  standing farthest of any region (rr 190, below the eye line: the crags the
+  sign keeps); `skirtTone` and the light rig wear pale summit rock and a thin
+  bright sun (`#584a3e` void, `0xe4d0b2` fill, 2.8 sun) instead of the vale's
+  dusk plum. `emberwoodcheck` gates the margin mix (the summit stands crags,
+  never the vale's treeline: spire>0, tree=0, boulder=0) and proved red by
+  lifting the summit kind — the vale ring grew back (tree=9, boulder=5) and the
+  row reddened alone.)
+
 ## Hero poses: gait + stop/turn accents (#8054)
 
 The hero's walk is a **two-beat gait** (`w1`/`w2`, `anim = floor(t*7) % 2`) —

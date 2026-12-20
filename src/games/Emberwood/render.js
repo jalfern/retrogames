@@ -427,6 +427,7 @@ void main(){
     // vale green outside, snow for the snowline ascent (#7752), cave brown
     // underground. Deterministic from world.js, never from rng state.
     function skirtTone(s, dark) {
+        if (s.summit) return { ground: '#6e675c', prop: '#3a352c' } // #9221: pale summit rock
         if (!dark) return { ground: '#4a6b3c', prop: '#263c22' }
         if (isSnow(s)) return { ground: '#7e8798', prop: '#39414f' }
         return { ground: '#5d4a3a', prop: '#2e261e' }
@@ -468,22 +469,24 @@ void main(){
         // screen, 72% of the time, plus an opaque rock slab that read as a
         // floating dark rectangle.
         const snow = dark && isSnow(s)
-        const kind = snow ? 'snow' : dark ? 'cave' : 'vale'
-        const ring = kind === 'vale' ? 14 : kind === 'cave' ? 12 : 9
+        const kind = snow ? 'snow' : dark ? 'cave' : s.summit ? 'summit' : 'vale'
+        const ring = kind === 'vale' ? 14 : kind === 'cave' ? 12 : kind === 'summit' ? 10 : 9
         const rndS = lcg(seedOf(id))
         skirtCounts = { tree: 0, boulder: 0, spire: 0, dead: 0 }
         for (let i = 0; i < ring; i++) {
             const a = (i / ring) * Math.PI * 2 + rndS() * 0.5
             // the snowline's ring stands closer: its silhouettes are thin, and
             // at the vale's far radius the seed put them all outside the frame
-            // band — sparse means sparse, not invisible (#7985).
-            const rr = kind === 'snow' ? 70 : 150
+            // band — sparse means sparse, not invisible (#7985). The summit's
+            // stands farthest: crags below the eye line, the view the sign keeps.
+            const rr = kind === 'snow' ? 70 : kind === 'summit' ? 190 : 150
             const px = cx + Math.cos(a) * (SW * TS / 2 + 26 + rndS() * rr)
             const py = cy + Math.sin(a) * (SH * TS / 2 + 22 + rndS() * rr)
             const h = 16 + rndS() * 22
             const pick = kind === 'vale' ? (rndS() < 0.72 ? 'tree' : 'boulder')
                 : kind === 'cave' ? (rndS() < 0.7 ? 'spire' : 'boulder')
-                    : (rndS() < 0.5 ? 'dead' : 'spire')
+                    : kind === 'summit' ? (rndS() < 0.7 ? 'spire' : 'dead')
+                        : (rndS() < 0.5 ? 'dead' : 'spire')
             skirtCounts[pick]++
             const t = T(pick)
             if (!t) continue
@@ -504,6 +507,9 @@ void main(){
         lastScreenArgs = [id, flags, cut]
         const s = SCREENS[id]
         const dark = !!s.dark
+        // #9221 scout round 6: the clifftop is a summit, not more vale — its own
+        // floor rock, no canopy on the ring, no brush, crag margins, thin pale sun.
+        const summit = !!s.summit
         // #7752 snowline: the ashfall screen reads cold — cool void, blue-white
         // fill, dimmed lantern and torches so the snow itself carries the light.
         const snow = dark && isSnow(s)
@@ -511,12 +517,12 @@ void main(){
         // #5716 art pass: the daytime void behind the island was slate blue
         // (#22305a) — the "navy" half of the frame that fought the declared
         // dusk-amber vale. Warm dusk plum so the lit island reads against it.
-        scene.background = new THREE.Color(snow ? '#8b98ad' : dark ? '#0d0b14' : '#352631')
-        hemi.color.set(snow ? 0xcfd9e6 : 0xd8b49a)
-        hemi.groundColor.set(snow ? 0x59616e : 0x463422)
-        hemi.intensity = snow ? 0.95 : dark ? 0.62 : 1.15
-        sun.color.set(snow ? 0xdde6f2 : 0xffc987)
-        sun.intensity = snow ? 0.7 : dark ? 0.12 : 2.4
+        scene.background = new THREE.Color(summit ? '#584a3e' : snow ? '#8b98ad' : dark ? '#0d0b14' : '#352631')
+        hemi.color.set(summit ? 0xe4d0b2 : snow ? 0xcfd9e6 : 0xd8b49a)
+        hemi.groundColor.set(summit ? 0x4e4438 : snow ? 0x59616e : 0x463422)
+        hemi.intensity = summit ? 1.3 : snow ? 0.95 : dark ? 0.62 : 1.15
+        sun.color.set(summit ? 0xffd9a0 : snow ? 0xdde6f2 : 0xffc987)
+        sun.intensity = summit ? 2.8 : snow ? 0.7 : dark ? 0.12 : 2.4
         lantern.intensity = snow ? 1.6 : dark ? 4 : 0
         const spots = []
         if (dark) {
@@ -554,7 +560,7 @@ void main(){
                 const ch = tileAt(s, x, y)
                 // #7392: dark rooms read as caves — moss-over-stone floor, not lawn.
                 // #7752: on the snowline the ash floor drifts over in pale snow.
-                const tex = T(snow && ch === 'a' ? 'snowAsh' : dark && ch === '.' ? 'dungeonFloor' : tileTexKey(ch))
+                const tex = T(snow && ch === 'a' ? 'snowAsh' : dark && ch === '.' ? 'dungeonFloor' : summit && (ch === '.' || ch === 'T') ? 'summitRock' : tileTexKey(ch))
                 const z0 = ch === '~' ? -0.6 : 0
                 const m = new THREE.Mesh(floorGeo, new THREE.MeshLambertMaterial({ map: tex }))
                 m.position.set(FX(x * TS + 8), y * TS + 8, z0)
@@ -657,7 +663,7 @@ void main(){
                     }
                 }
                 screenGroup.add(m); staticMeshes.push(m)
-                if (ch === '.') {
+                if (ch === '.' && !summit) {
                     const nearTree = tileAt(s, x - 1, y) === 'T' || tileAt(s, x + 1, y) === 'T' || tileAt(s, x, y - 1) === 'T' || tileAt(s, x, y + 1) === 'T'
                     if (nearTree && x > 0 && y > 0 && x < SW - 1 && y < SH - 1 && !reserved.has(`${x},${y}`) && (x * 7 + y * 13) % 3 === 0 && T('bush')) {
                         const px = x * TS + 8, py = y * TS + 8
@@ -673,7 +679,7 @@ void main(){
                         }
                     }
                 }
-                if (ch === 'T') {
+                if (ch === 'T' && !summit) {
                     const px = x * TS + 8, py = y * TS + 8
                     const hv = (((x * 7 + y * 13) % 12) + 12) % 12 / 12
                     const treeH = 20 + hv * 20 // 20..40u, no two twins
