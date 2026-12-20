@@ -4,7 +4,7 @@
 // palette at a glance: sodium-lamp blue-black night, Billy's red headband and
 // white gi, Williams' green cap, Amon's brown vest, Abobo's slab of charcoal.
 
-import { W, H, DEEP_TOP, DEEP_BOT, rescueReady, ENEMY_DEF, TIP, INTRO, wavesFor, CFG as SIMCFG } from './sim.js'
+import { W, H, DEEP_TOP, DEEP_BOT, rescueReady, ENEMY_DEF, TIP, INTRO, wavesFor, endingPages, ENDING, CFG as SIMCFG } from './sim.js'
 
 // ------------------------------------------------------------- pixel font ---
 // 5x7, one string per glyph, '#' = ink. Original to this repo (arcade-cabinet
@@ -2718,6 +2718,17 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     // through to '1-1' past stage 3)
     const st = stageTag(gs.stage)
     label(ctx, st.tag, 124, 19, st.color, 1)
+    // #9299: the loop tell — the pill's own sub-line. The lap counts under the
+    // chapter tag once the street has looped (#8399's speed-up used to arrive
+    // unannounced — gs.loop was sim truth the screen never showed). It rides
+    // row 27, right-aligned inside the pill zone (#8994's wall: the tag ends
+    // x=141) — clear of the tag's own rows (19..25), the score popup's centre
+    // column (x>=145 at W=320), the lives flash (x<=79) and the boss bar
+    // (row 34) by geometry, and only ever once a lap has actually run.
+    if (gs.loop > 0) {
+        const lt = 'LOOP ' + (gs.loop + 1)
+        label(ctx, lt, 142 - textWidth(lt, 1), 27, '#ffd98a', 1)
+    }
     // #8994: the cabinet's clock — the counter the manual's screen map
     // carries, riding row two between the stage pill (ends x=141) and the
     // chain tag (x>=305), clear of the READY blinks (y=14, x>=202). Under
@@ -2807,6 +2818,25 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     else if (gs.billy.weapon) label(ctx, WEAPON_LABEL[gs.billy.weapon] || 'STICK', 66, H - 8, WEAPON_INK[gs.billy.weapon] || '#e8c87a', 1)
 }
 
+// #9299: the ending sequence's cards — the arcade closed the run with a card
+// between the cheer and the loop: the message the two players remember, then
+// the closing card. The twist is the two HUMAN seats' (the sim's endingPages
+// decides who reads it — a CPU seat never reads it, the message is for the
+// players); the closing card names the run's end for everyone and the street
+// the pill now counts. Rows ride the banner's own idiom (title ~76-84, lines
+// 108-132); every line fits the 320px street with room to centre.
+export const ENDING_INK = {
+    twist: [
+        { s: 'FOR MARIAN', c: '#ff9ec0', scale: 2, y: 84 },
+        { s: 'THE BROTHERS TURN ON EACH OTHER', c: '#fff', scale: 1, y: 116 },
+        { s: 'THE WINNER TAKES HER', c: '#ffd98a', scale: 1, y: 132 },
+    ],
+    closing: [
+        { s: 'THE END', c: '#ffd98a', scale: 2, y: 84 },
+        { s: 'BUT WALNUTS STREET RUNS ON', c: '#fff', scale: 1, y: 116 },
+    ],
+}
+
 // wave / banner one-message-at-a-time overlays (never over the HUD)
 export function drawBanner(ctx, gs) {
     if (gs.intro) {
@@ -2830,7 +2860,26 @@ export function drawBanner(ctx, gs) {
         return
     }
     if (gs.mode === 'clear') {
-        if (gs.bannerKind === 'rescue') {
+        if (gs.ending) {
+            // #9299: the ending sequence — the card between the cheer and the
+            // loop. The veil keeps the HUD band and the gauge band readable
+            // (the banner's own law: never over the HUD); the pages come from
+            // the sim's table and the ink lives here (#7755's law: one source
+            // for the read and the pin). Past the grace beat the card names
+            // its own skip — the movie taught that a hand lifts the curtain,
+            // the card teaches the same.
+            ctx.fillStyle = 'rgba(4,6,14,0.86)'
+            ctx.fillRect(0, 17, W, H - 26)
+            const pages = endingPages(gs)
+            const page = ENDING_INK[pages[gs.ending.page] || 'closing'] || ENDING_INK.closing
+            for (const ln of page) {
+                labelOut(ctx, ln.s, Math.round((W - textWidth(ln.s, ln.scale)) / 2), ln.y, ln.c, ln.scale)
+            }
+            if (gs.ending.t > ENDING.grace) {
+                const hint = 'ANY KEY OR TAP SKIPS'
+                labelOut(ctx, hint, Math.round((W - textWidth(hint, 1)) / 2), 200, '#8a7333', 1)
+            }
+        } else if (gs.bannerKind === 'rescue') {
             labelOut(ctx, 'MARIAN SAVED!', 84, 76, '#ff9ec0', 2)
             labelOut(ctx, 'THANKS, BILLY!', 108, 108, '#fff', 1)
             labelOut(ctx, 'BONUS 1000', 118, 124, '#ffd98a', 1)
