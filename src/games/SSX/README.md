@@ -786,8 +786,8 @@ ladder, a desktop race on real keys (warmup into heat 1: organic carve,
 ollies, grabs, flips, boost on a full meter), and both phone legs on trusted
 CDP touch (390x844 + 844x390: tap-to-start, stick drag through the analog
 law, JUMP tap; the #290 touch re-shows the pad); zero pageerrors on every
-leg, 22 shots. Two player-visible bullets; the top one built and shipped the
-same session, the second left open for the picker.
+leg, 22 shots. Two player-visible bullets; both built and shipped the
+same session.
 
 - **CLOSED (#9364, forge slot b 2026-12-20): the instructor spoke the
   keyboard's keys to a phone player.** The warmup coach (#8002 item 5) names
@@ -810,17 +810,25 @@ same session, the second left open for the picker.
   leg still heard "← → CARVE … ↑ TUCK FOR SPEED" word for word. Gates:
   588/588 `ssxcheck`, lint trio 0 errors, build green.
 
-- **OPEN (#9364, forge slot b 2026-12-20): the trick-state chip — the one
+- **CLOSED (#9364, forge slot b 2026-12-20): the trick-state chip — the one
   voice that tells a player they are in the air and which trick is
-  previewing — is pale cyan with no scrim on the palest surfaces in the
+  previewing — was pale cyan with no scrim on the palest surfaces in the
   game.** At 1280x720 device scale 1 (scout shot 13) the "A I R" label at
-  chase distance reads barely against the horizon band, and the named
-  previews (`trickPreview`, e.g. INDY AIR) share the same ink on the same
+  chase distance read barely against the horizon band, and the named
+  previews (`trickPreview`, e.g. INDY AIR) shared the same ink on the same
   element (`text-cyan-200`, no plate — index.jsx's `h.air` line). Every
-  other HUD voice carries a dark plate (SCORE, SPEED, the meter label);
-  this one floats over sky and snow alike. Fix direction for whoever owns
-  it: a scrim or a darker ink that keeps the dusk law (the slope brightest,
-  #6911/#8928) intact.
+  other HUD voice carried a dark plate (SCORE, SPEED, the meter label);
+  this one floated over sky and snow alike. Fix = the chip wears the same
+  plate language as the rest of the band (`bg-black/60` + `border-cyan-300/30`
+  + `rounded`, `inline-block` so the plate hugs the variable-length trick
+  name); the ink stays `text-cyan-200` — the high-contrast pairing the other
+  plates use. The plate darkens chrome only, so the dusk law (the slope
+  brightest, #6911/#8928) is untouched. Proof: the same deterministic drive
+  before and after — attract → select → run → charged ollie → mid-air grab —
+  logged `INDY AIR` named at `air:true` on both passes; before, the label
+  washed into the sky; after, it reads as crisply as the HEAT strip above
+  it. Gates: 588/588 `ssxcheck`, lint trio 0 errors, `lint:ssx` 0 errors,
+  build green.
 
 Ruled out by play, not filed (prose, not a bullet): the portrait leg's tap
 landing on SHOWOFF is the mode picker working as law (one tap, three modes,
