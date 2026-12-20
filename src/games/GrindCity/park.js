@@ -103,6 +103,47 @@ const CONTOUR_FROZEN = [
     [[7.13, 12.78], [6.2, 12.17], [5.49, 13.01], [6.29, 13.72], [6.99, 12.95], [6.25, 12.25], [5.56, 12.96], [6.24, 13.66], [6.93, 13], [6.29, 12.31], [5.08, 12.66], [3.74, 12.63], [2.45, 12.27], [1.17, 11.9], [-0.1, 11.54], [-1.38, 11.17], [-2.65, 10.81], [-3.92, 10.45], [-5.18, 10.09], [-6.43, 9.73], [-7.69, 9.37], [-8.94, 9.02], [-10.2, 8.66], [-11.45, 8.3], [-12.71, 7.94], [-13.96, 7.59], [-15.2, 7.23], [-16.45, 6.88], [-17.68, 6.48], [-18.9, 6.08], [-20.12, 5.68], [-21.34, 5.28], [-22.56, 4.92], [-23.8, 4.62], [-25.03, 4.32], [-26.32, 4.01], [-27.69, 3.67]],
     [[2.9, 7.3, -25.5, -3.3], [2.0, 5.9, -6.3, 14.1], [-1.8, 5.0, 11.1, 17.8], [-9.0, 1.2, 4.7, 17.8], [-20.1, -6.0, -12.8, 7.7], [-28.0, -17.1, -30.3, -9.8], [-28.0, -9.2, -36.8, -27.3]],
 ]
+// the frozen streams' own footprints where they wandered past the corridor
+// gates — #9342's measured drift: replaying every frozen stream headless
+// against the shipped sim (seed 7) and differencing the contour under the
+// rider, NINE of the eleven streams never touch the contour at all (the
+// corridors and pads above hold them) — only v3 (ticks 528-690, max drift
+// 0.20 m), v12 (14 runs, ticks 164-2173, max drift 1.11 m) and coping (ticks
+// 252-354, 0.02 m) wander onto poured ground. The boxes below are the raw
+// recorded (x,z) of those ticks grown +2 m on every side: the zero zone must
+// cover the FLAT route whole (it sits within 1.12 m of the contoured one), so
+// the replay's ground reads never catch the contour's fade — measured: every
+// frozen replay rides gated-flat ground and stays byte-identical. Slice 139's
+// verified-flat 27 m stretch (#8322's re-sited south-apron run: x 14..41 at
+// z -25, heading 0 — the check grades |grad| < 0.02 every 0.5 m along it) is
+// gated here too.
+const CONTOUR_TRACKS = [
+    [13.7, 33.3, 0.6, 12.3],       // v3 528-690 — the spot's north face
+    [8.0, 13.0, -16.2, -7.2],      // v12 164-205
+    [8.1, 13.9, -6.7, -1.1],       // v12 685-703
+    [19.6, 30.6, 4.0, 11.4],       // v12 803-1059 — the dare's east deck
+    [22.4, 32.5, 0.6, 9.2],        // v12 1296-1414 (merged runs)
+    [20.7, 24.9, 0.9, 6.1],        // v12 1682-1699
+    [20.1, 24.4, -4.3, 2.2],       // v12 1729-1752
+    [18.7, 23.0, -15.3, -8.4],     // v12 1827-1854
+    [13.6, 22.5, -24.6, -14.1],    // v12 1880-1964
+    [-0.8, 14.9, -24.4, -12.5],    // v12 1989-2200 — the drop-in run-out AND its north exit (the flat tail climbs to z -13.5; the box covers it + the physics window)
+    [-7.4, -1.6, -29.1, -19.9],    // coping 252-313
+    [-2.9, 2.5, -22.7, -18.1],     // coping 340-354
+    [12.5, 42.5, -26.5, -23.5],    // slice 139's flat stretch (+1 m sampling room)
+]
+// the dressing law's anchors — #8948/#9042 seat the street-line and mid-ground
+// kits on FLAT plaza concrete (|parkHeight| <= 1e-9 at every anchor); the
+// contour yields there. Mirrors ambience.js's STREETLINE_KIT + PLAZA_BAND_KIT
+// — the kits move only with a law change, and grindcheck's own rows
+// re-measure every anchor against parkHeight each run.
+const CONTOUR_DRESS = [
+    [-31.0, -39.5], [-28.1, -39.5], [-25.2, -39.5], [-22.3, -39.5], [-19.4, -39.5],
+    [-16.5, -39.5], [-13.6, -39.5], [-22.3, -37.6], [0.5, -15.0], [9.5, -15.0],
+    [-29.5, -24.5], [-32.4, -28.6],
+    [-16.0, -25.0], [-13.0, -24.2], [-10.6, -23.2], [-8.6, -22.4], [-7.8, -22.0],
+    [-7.0, -21.6], [-5.0, -20.8], [-4.2, -17.6], [-2.6, -19.9], [0.8, -14.8],
+]
 // the collectibles' pads — the letter/gem anchors the frozen lines close on
 // (the letters ride the wear corridors; the gems' pads are named here so the
 // contour can never move a gem's ground under it)
@@ -151,8 +192,14 @@ function contourAt(x, z) {
         g *= ss(2.5, 5.0, Math.hypot(x - (ax + dx * t), z - (az + dz * t)))
     }
     for (const b of CONTOUR_FROZEN[1]) g *= ss(2.5, 5.0, distToBox(x, z, b))
+    // the frozen streams' own footprints (the measured wander past the
+    // corridors) and slice 139's flat stretch — the lines replay byte-identical
+    // on the flat ground inside
+    for (const b of CONTOUR_TRACKS) g *= ss(0, 2.5, distToBox(x, z, b))
     // the collectibles' pads
     for (const [px, pz] of CONTOUR_PADS) g *= ss(1.6, 4.0, Math.hypot(x - px, z - pz))
+    // the dressing anchors — #8948/#9042's flat-concrete law
+    for (const [px, pz] of CONTOUR_DRESS) g *= ss(1.6, 4.0, Math.hypot(x - px, z - pz))
     if (g <= 0) return 0
     // the pour itself — two octaves of the park's own grain
     return g * (0.55 * contourNoise(x, z, 11) + 0.25 * contourNoise(x, z, 23))
