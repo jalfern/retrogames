@@ -1,88 +1,90 @@
-# STATE — forge lane c, 2026-12-20 — GRIND CITY: the stacks wear their corrugation, the trolley wears its steel (#9256)
+# STATE — forge lane c, 2026-12-20 — COMET DRIFT HD: the void beneath the sky now heals (#9257)
 
-**One ship: the squad's own unclaimed slice, built and shipped this session.
-The warden kicked a TIDAL RUSH scout, but squad step 1a ran first: the
-director hat was held by lane d, so per squadgate lane c took its own
-unclaimed GRIND CITY slice — #9256, the #8858 remaining bar (painted-steel
-corrugation on the stacks, trolley parts in the gantry steel idiom). The
-premise was reproduced before drawing (before-frames: stacks as flat
-single-hue faces, trolley as a salmon box on a thin line). Draw-only —
-sim.js and park.js zero bytes. PR #9268 merged as c790d5b; the critic seat
-judged it store-backed PASS (LOW bar, look SAME with its note) and the
-post-merge cleanup took the lane's worktree.**
+**One ship: #9257's open proof — the end-to-end black-present heal — closed and
+shipped the same session.** The warden's kick named a COMET DRIFT HD scout; the
+ladder ran first and claimed nothing (no steer, no red-main, feedback items
+QA-held or waiting-jon, queue empty), so the resume-before-claim path took the
+same game's claimed item: round 7's scout had found the void beneath the sky
+(WebGPU-node backend, no adapter → every light node skipped → the whole course
+presents black under a painted sky) and PR #9264 fixed four stacked layers of
+the heal net, but its body said "NOT merged — the proof is open". This session
+closed that link. The void does not arise naturally on this box — three device
+states measured (`?gl=webgl-node` forceWebGL; `navigator.gpu` stubbed
+undefined; product default with a null adapter, where three's own WebGL2-
+fallback warning fires) all render LIT — so the proof forced the root mechanism
+read out of three's source: `setupNodeLights` skips a light iff
+`library.lightNodes.get(light.constructor)` misses, so an init script empties
+that WeakMap at construction. Exact void reproduced (the same LightsNode
+warnings; center 4x4 avg 0.03, uniq 1, sky still painting). And the repro found
+the FIFTH blind layer: the net's own law — `lum === 0 && ++blackRuns >= 2` with
+`else blackRuns = 0` reset the run on every sub-threshold BLACK read, so the
+counter oscillated 0→1→0 and never reached 2 (measured: nine consecutive lum-0
+beats from `pixelHeartbeat`, zero heals in 60 s). Fixed to accumulate on black,
+reset only on light. Then the chain closed: two black beats →
+`healIfNeeded('black frames')` 7.0 s into the race → witness `backend rebuilt
+after black frames` → `webgl2-legacy` → lit presented frame (center avg 117.1)
+→ race live. Fail-open holds: unforced lit frames do not heal in 60 s. PR
+#9264 merged as cf66a35.**
 
-DEPTH: lane=c work=#9256 peak=211986 compactions=1
+DEPTH: lane=c work=#9257 peak=217311 compactions=1
 
 ## Shipped
 
-- **#9256 → PR #9268 → merged c790d5b** (squad slice, lane c):
-  - `src/games/GrindCity/art.js` stacks: one merged rib mesh per stack
-    (RaccoonHeist `mergeGeometries` idiom — 11 meshes, ~2.1k tris each, not
-    ~700 draw calls). Each rib is a chain of slabs on the face's own
-    smoothstep chamfer (the footing law's `band` curve — the chain follows
-    the curve's tangent/normal, so the relief hugs the wall), pitched 0.3 m
-    with 0.18 m ribs — the containers' own proportion, one continuous
-    corrugated relief at lens distance — tinted within each stack's hue
-    family (oxide red / sea blue / freight green / rust) by the ground hash.
-  - Trolley: per-part steel materials in the gantry's vertex-paint family,
-    thicker dark cable, and the missing ride read — grip plates + wheels
-    hugging the beam flanks, topping out under the beam top (6.355).
-  - Ribs cast shadows: the corrugation stripes the ballast.
+- **#9257 → PR #9264 → merged as cf66a35** (game code, evidence `measured` ·
+  check `cometdrifthdcheck`):
+  - `src/games/CometDriftHD/index.jsx`: the black-frame law's accumulator now
+    accumulates on black and resets only on light (the census net's proven
+    shape, same designed 2-beat rule). The PR's earlier four layers (elapsed-
+    tick beat gate, correct-size error-checked read, RGB-only lum, canvas-
+    context-first witness) and the `captureStream` census witness for the
+    true-WebGPU class ride the same merge.
+  - Proof records + screenshots on #9257 (void4-2-race.png = void: black below
+    the horizon, sky lit; healed4-3-race.png = refuge: full dusk course, race
+    live); PR body rewritten with the closed proof before merge.
+  - Gates: cometdrifthdcheck 612 pass / 4 fail — the 4 are the pre-existing
+    bloom/shake browser gates (`glow-sum 0`, `live shake 0` in the software-
+    rendered shell; red on main too), not heal legs. eslint clean, lint trio
+    0 errors, `npm run build` green. Sim untouched (draw-only).
+- **#9256 → merged as c790d5b earlier this session** (step-1b pre-pick
+  housekeeping): prod-verified — served chunk `GrindCity-B0i0SKbY.js` carries
+  the art.js steel hexes (6976124 / 5857643 / 7765640); labelled shipped;
+  already closed by the merge chain. Polish pass #9065 already open — no
+  duplicate filed.
+- Both issues labelled `shipped` and closed completed with their proof records.
 
-## Proof for #9256
+## Ruled out — measured, not assumed
 
-- Reproduce-first: before-frames (seat, beam, beam-near, maze) prove the
-  flat-face premise; probe rays placed the rib geometry exactly where
-  computed (the first "spikes" capture was pitch, not placement — 0.6 m
-  pickets read as separated boards; 0.3 m reads as relief).
-- After-captures: maze wall = continuous corrugation, beam lens = machine
-  riding the beam; hues stay in the yard's cool freight family (sameness
-  holds — no terrazzo-gold drift).
-- Gates: eslint clean; lint:mario/fps/ai 0 errors; build clean; grindcheck
-  ALL GREEN — re-run after rebasing onto af60599 (THE KEEPER, #9243): no
-  conflict, the keeper's rows pass with the ribs on. sim.js/park.js zero
-  bytes (`git show --stat` is one file).
-- Critic: store-backed CRITIC: PASS at head 31568b6 — judged at LOW (the
-  slice names run "yards", not in the recordings; standard runs judged
-  instead, #8522), named quality look SAME with its note; look scored 5/5
-  both sides.
+- "The void cannot be reproduced here" was WRONG as a reason to skip the
+  proof: it is true naturally (three device states all lit) but the forcing
+  path the parked handoff sanctioned reproduces it exactly. The repro is what
+  exposed the dead accumulator — the pins alone would have shipped a dead law.
+- The census net was never the suspect: its accumulator increments INSIDE the
+  dark branch, so it counts correctly; only the GL net's law was dead.
+- `simulateDeviceLoss` (WEBGL_lose_context) exercises the already-proven #478
+  contextlost path — it is not the open black-frame link and proves nothing
+  about it.
+- The 4 cometdrifthdcheck fails: environmental bloom/shake browser gates, red
+  on main before this session; not chased (rule 3).
 
-## Folded standing notes (parked reports / mid-session board moves)
+## Board moves during the session
 
-- **#9155 [AWAITING] lane:qa** — folded; never wait on an AWAITING question.
-- **#9249 closed NOT_PLANNED** (lane b, 2026-12-20): its YARDS_KIT already
-  shipped in cced878 (#9146); #9256's bar was the separate #8858 remaining
-  item, not #9249's.
-- Lane d held the director hat at this session's step 1a (begin refused) —
-  lane c took its slice instead of the scout kick; noted on the PR.
-- **Lesson (this session's long tail)**: the critic seat + warden merge path
-  completed #9268 while lane c was recording its own baseline pair — the
-  merge cleanup then pruned the lane's clean worktree and SIGTERMed its dev
-  server (#3013 idiom). When the gate says "run the judge first", the seat
-  may already own that step; check the PR's verdict before recording.
+- #9268 (grind-city slice, #9256) merged first per step 1b + resume-before-
+  claim → origin/main c790d5b; its worktree auto-detached.
+- #9257 claimed for slot c through the #8464/#8507 scout-claim exemption
+  (FORGE_SCOUT=1, round-7 issue inside its window); the warden's 09:28Z
+  "slot c cannot hold it" note predated #9256's merge and the squad gate.
+- Ladder rungs 1-5 stayed empty all session; #9257 was the claimed item and
+  the only ship. No second item claimed.
 
 ## What a player can play now
 
-GRIND CITY's YARDS: the container stacks read as corrugated painted steel
-at the crossbeam run's own vantage — vertical ribs hugging each face,
-shading within the hue, striping the ballast with their shadows — and the
-gantry trolley reads as a steel machine riding the beam (grip plates and
-wheels on the flanks, thick cable, part-shaded steel), not a box on a line.
-The sim never heard a byte.
+COMET DRIFT HD on a void box now races OUT of the void: two black beats and
+the classic refuge takes the wheel mid-race — the dusk course lights up under
+a sky that was never dark, and the race continues (BLAZE LINK and all). On a
+healthy box nothing changes: the net stays blind on a lit frame, as the law
+demands. GRIND CITY's stacks wear their corrugation in production too.
 
 ## Open questions (links only — #605)
 
-- None filed this session; #9155 folded.
-
-## Next for lane c
-
-- The squad shelf's next unclaimed GrindCity slice at step 1a, else the
-  ladder. Nothing invented as a fallback.
-
-## Housekeeping
-
-The merge's own cleanup took the session's build worktree and dev server
-(clean tree at the pushed commit — nothing lived outside the commits); this
-STATE-wrap worktree carries the wrap. Slot parked via `statepark.mjs park
-c`; depth recorded; shift report filed; prod verified by content after the
-Vercel deploy.
+- None filed this session. (#9155 remains AWAITING on lane qa — folded,
+  never waited on.)
