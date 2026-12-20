@@ -43,6 +43,18 @@ const ball = (r, mtl) => {
 }
 
 // -- procedural textures -------------------------------------------------------------
+// #9250: soft radial blob for contact shadows (see fighter rig below)
+function blobTex() {
+    const c = document.createElement('canvas'); c.width = c.height = 128
+    const g = c.getContext('2d')
+    const grd = g.createRadialGradient(64, 64, 4, 64, 64, 62)
+    grd.addColorStop(0, 'rgba(255,255,255,0.9)')
+    grd.addColorStop(0.55, 'rgba(255,255,255,0.5)')
+    grd.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = grd; g.fillRect(0, 0, 128, 128)
+    return new THREE.CanvasTexture(c)
+}
+
 function asphaltTex(base, line, seed) {
     const c = document.createElement('canvas'); c.width = c.height = 256
     const g = c.getContext('2d')
@@ -195,8 +207,11 @@ export function buildFighter(def) {
     const armR = armRig(1), armL = armRig(-1)
     const legR = legRig(1), legL = legRig(-1)
 
-    const shadow = new THREE.Mesh(PLANE, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false }))
-    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; shadow.scale.set(0.8 * B, 1.3, 1)
+    // #9250 art pass: the fighters' contact shadows were hard-edged black quads
+    // that read as floor decals. A radial-gradient blob gives them a real
+    // soft contact shadow (quad is oversized so the falloff completes inside it).
+    const shadow = new THREE.Mesh(PLANE, new THREE.MeshBasicMaterial({ color: 0x000000, map: blobTex(), transparent: true, opacity: 0.42, depthWrite: false }))
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; shadow.scale.set(1.15 * B, 1.85, 1)
 
     body.scale.setScalar(1.62)
 
@@ -721,6 +736,29 @@ export function buildStage(scene, stage) {
     const particles = new THREE.Points(pGeo, pMat)
     grp.add(particles)
 
+    // #9250 art pass: every lit layer of the pit lives behind the fighters —
+    // lamps, melt pool, drifting embers, props — so the camera-side floor band
+    // read as dead space and the frame had no foreground plane. A sparse field
+    // of slow motes drifting through the near light gives the pit its third
+    // depth layer. Draw-side only.
+    const FN = stage.props === 'girders' ? 30 : 22
+    const fGeo = new THREE.BufferGeometry()
+    const fPos = new Float32Array(FN * 3)
+    const fVel = []
+    const fPhase = []
+    for (let i = 0; i < FN; i++) {
+        fPos[i * 3] = (r() - 0.5) * 18
+        fPos[i * 3 + 1] = 0.25 + r() * 3.2
+        fPos[i * 3 + 2] = 1.5 + r() * 4.5
+        fVel.push(0.002 + r() * 0.005)
+        fPhase.push(r() * 6.28)
+    }
+    fGeo.setAttribute('position', new THREE.BufferAttribute(fPos, 3))
+    const fMat = new THREE.PointsMaterial({ color: stage.props === 'girders' ? 0xffa050 : 0xaab0c0, size: 0.05, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false })
+    const fgPoints = new THREE.Points(fGeo, fMat)
+    grp.add(fgPoints)
+    const fgFx = { points: fgPoints, vel: fVel, phase: fPhase, n: FN }
+
     // Per-stage key/rim/fog: the stage data always carried these but the pit
     // scene never read them — every pit lit the fighters as silhouettes. These
     // lights ride the stage group, so a stage rebuild retires them whole.
@@ -733,7 +771,7 @@ export function buildStage(scene, stage) {
     scene.fog = new THREE.FogExp2(stage.fog, stage.fogD)
 
     scene.add(grp)
-    return { grp, crowd, lamps, particles, vel, stage, molten: moltenFx, rain: rainFx, sweep: sweepFx, mid: midFx }
+    return { grp, crowd, lamps, particles, vel, stage, molten: moltenFx, rain: rainFx, sweep: sweepFx, mid: midFx, fg: fgFx }
 }
 
 // -- scene -------------------------------------------------------------------------
@@ -886,7 +924,7 @@ export function createScene(canvas) {
                 else poseFighter(rig, f, tSec)
                 rig.shadow.position.x = f.x
                 const air = clamp(1 - f.y * 0.25, 0.4, 1)
-                rig.shadow.scale.set(0.8 * f.def.build.bulk * air, 1.3 * air, 1)
+                rig.shadow.scale.set(1.15 * f.def.build.bulk * air, 1.85 * air, 1)
                 rig.shadow.material.opacity = 0.42 * air
             }
             // #2334 — props follow the sim: rebuild views on layout change
@@ -954,6 +992,17 @@ export function createScene(canvas) {
                     if (pos.array[i * 3 + 1] > 9) { pos.array[i * 3 + 1] = 0.2; pos.array[i * 3] = (Math.random() - 0.5) * 26 }
                 }
                 pos.needsUpdate = true
+                if (stageFx.fg) {
+                    // foreground motes: slow rise with a lazy lateral sway so the
+                    // near band breathes instead of sitting flat (#9250)
+                    const fp = stageFx.fg.points.geometry.attributes.position
+                    for (let i = 0; i < stageFx.fg.n; i++) {
+                        fp.array[i * 3 + 1] += stageFx.fg.vel[i]
+                        fp.array[i * 3] += Math.sin(tSec * 0.6 + stageFx.fg.phase[i]) * 0.0015
+                        if (fp.array[i * 3 + 1] > 4.2) { fp.array[i * 3 + 1] = 0.25; fp.array[i * 3] = (Math.random() - 0.5) * 18 }
+                    }
+                    fp.needsUpdate = true
+                }
                 if (stageFx.molten) {
                     // the melt breathes: a slow pulse under a fast shimmer, and
                     // the pool's light falls on the floor and the fighters
