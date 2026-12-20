@@ -1375,9 +1375,14 @@ const LemGame = () => {
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
         }
         const retryLevel = () => {                    // #3949: replay the ledge that just beat you
-            loadLevel(levelIdx, true)                 // (the arcade question: continue?)
+            loadLevel(levelIdx, true)                 // (the arcade question: continue? — #9424 answers it: NEXT LEDGE)
             setMode('play')
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
+        }
+        const nextLevel = () => {                     // #9424 the 1991 rule: a cleared ledge ADVANCES
+            loadLevel((levelIdx + 1) % LEVELS.length, true)
+            setMode('play')
+            audioController.playSweep(392, 784, 0.2, 'square', 0.07)   // a step up from the retry sweep
         }
         const selectSkill = (s) => {
             if (screenRef.current !== 'play' || pausedRef.current) return
@@ -1425,8 +1430,12 @@ const LemGame = () => {
             if (sc === 'over') {
                 // #3949: R retries the ledge that just beat you; any other key
                 // still returns to the title (the arcade attract contract).
+                // #9424: on a cleared board that is not the last, ENTER takes
+                // the 1991 rule instead — the next ledge opens.
                 if (performance.now() - overAtRef.current > 900) {
-                    if (code === 'KeyR') retryLevel(); else setMode('attract')
+                    if (code === 'KeyR') retryLevel()
+                    else if ((code === 'Enter' || code === 'NumpadEnter') && gs && gs.win && levelIdx < LEVELS.length - 1) nextLevel()
+                    else setMode('attract')
                 }
                 return
             }
@@ -1492,8 +1501,10 @@ const LemGame = () => {
             if (sc === 'over') {
                 // #3949: RETRY on the card restarts the ledge; a tap off it
                 // still goes to the title, after the same 900 ms settle.
+                // #9424: NEXT LEDGE on a cleared board advances (the 1991 rule).
                 if (performance.now() - overAtRef.current > 900) {
-                    if (e.target.closest && e.target.closest('[data-lem-retry]')) retryLevel()
+                    if (e.target.closest && e.target.closest('[data-lem-next]')) nextLevel()
+                    else if (e.target.closest && e.target.closest('[data-lem-retry]')) retryLevel()
                     else setMode('attract')
                 }
                 return
@@ -1555,7 +1566,7 @@ const LemGame = () => {
                     cursor: { ...cursor }, selected,
                     aim: gest.aim ? { id: gest.aim.id, skill: selected } : null,
                     skills: { ...gs.skills },
-                    spawned: gs.spawned, exited: gs.exited, dead: gs.dead, drowned: gs.drowned, need: meta.need,
+                    spawned: gs.spawned, exited: gs.exited, dead: gs.dead, drowned: gs.drowned, need: meta.need, spawnCount: meta.spawnCount,
                     dial: gs.dial, dialEvery: dialEvery(gs),   // #3992 SPEED DIAL: needle + live cadence
                     nukes: gs.nukes,                            // #4001 times the panic button was pulled
                     armed: gs.lemmings.some((L) => L.live && L.nukeAt >= 0),   // #4001 a nuke fuse is burning
@@ -1845,15 +1856,31 @@ const LemGame = () => {
                             </div>
                         ))}
                     </div>
+                    {/* #9424: the 1991 rule — a cleared ledge ADVANCES. The card
+                        used to promise a series ("LEVEL CLEARED", the numbered
+                        HUD) and then offer only the same ledge again: boards
+                        2–8 were unreachable in normal play. NEXT is primary on
+                        a win; RETRY stays for the practice run (#3949). */}
+                    {end.won && !end.last && (
+                        <button
+                            data-lem-next="1"
+                            className="mt-5 px-8 py-2 bg-[#0d260d]/90 border-2 border-green-300/70 rounded-lg font-black tracking-widest text-green-100 select-none"
+                            style={{ textShadow: '0 2px 0 #000' }}
+                        >
+                            NEXT LEDGE ▸
+                        </button>
+                    )}
                     {/* #3949: the run should end at the ledge, not at the title. */}
                     <button
                         data-lem-retry="1"
-                        className="mt-5 px-8 py-2 bg-[#1a1207]/90 border-2 border-amber-300/60 rounded-lg font-black tracking-widest text-amber-100 select-none"
+                        className={`${end.won && !end.last ? 'mt-2' : 'mt-5'} px-8 py-2 bg-[#1a1207]/90 border-2 border-amber-300/60 rounded-lg font-black tracking-widest text-amber-100 select-none`}
                         style={{ textShadow: '0 2px 0 #000' }}
                     >
                         RETRY
                     </button>
-                    <p className="mt-3 animate-pulse font-bold text-xs tracking-wider opacity-80">RETRY = TAP / R — ANY OTHER KEY: TITLE</p>
+                    <p className="mt-3 animate-pulse font-bold text-xs tracking-wider opacity-80">
+                        {end.won && !end.last ? 'NEXT = TAP / ENTER — RETRY = R — ANY OTHER KEY: TITLE' : 'RETRY = TAP / R — ANY OTHER KEY: TITLE'}
+                    </p>
                 </div>
             )}
 

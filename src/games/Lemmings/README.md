@@ -207,6 +207,25 @@ mutation.
 
 ## Closed
 
+- #9424 (scout round 2) — **NEXT LEDGE: a cleared ledge advances — the 1991
+  rule**. The win card promised a series ("LEVEL CLEARED", the numbered HUD,
+  "ALL LEDGES CROSSED" on the last board) and then offered only RETRY (the
+  SAME ledge) or TITLE → attract → THE SPIRE again: boards 2–8 were
+  unreachable in normal play. `retryLevel`'s own comment carried the
+  question — "(the arcade question: continue?)" — and the card now answers
+  it: on a win that is not the last board, NEXT LEDGE ▸ rides above RETRY
+  (Enter or tap; its sweep steps up a third from the retry's), RETRY stays
+  for the practice run (#3949's contract untouched — both cards keep it),
+  and a LOST run offers no NEXT: advance is earned. The last board still
+  ends at EVERY LEDGE CROSSED with RETRY, as before. Round 1 of the same
+  scout fixed the panel stealing the WATCH oracle's seat: the
+  `[data-lem-panel]` early-return now sits ABOVE #1637's release, so
+  holding FF, the dial, PAUSE, a skill chip or NUKE no longer unseats the
+  watcher (probe: the FF'd board wins again — exited 4 / dead 0, hash
+  79e8d574, byte-identical to the 1x win; the stage-tap takeover still
+  unseats). lemplay pins round 2 end-to-end: the win card's NEXT button,
+  ENTER loading THE MASSIF live, and the next board played to its own end
+  (dial-cranked spawn, NUKE's carpet, a loss card with no NEXT).
 - #3932 (board ladder 4/4) — **THE VAULT, the teleported shortcut inside a
   trap**: the ladder's last board turns the trap's verdict inside out. The
   vault (cols 12–17) is entered by a one-row lip step then a survivable
