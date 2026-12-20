@@ -115,6 +115,7 @@ import * as SHOP from '../src/games/GrindCity/shop.js'
 import * as RIDERS_MOD from '../src/games/GrindCity/riders.js'   // #7970 — the rider-select half: stance multipliers over the gear rig
 import { CHARS, STREAMS } from './lib/grindbaseline-streams.mjs'   // #8764 — the frozen v12 geometry the seventh rider's refusal rides (#8520 re-ground: v4 no longer latches under momentum)
 import { loadHabit, habitEff, habitBank, HABIT_HALF_MS, HABIT_MAX, loadDwell, dwellCredit, dwellSee, DWELL_CAP_MS, storeLost } from '../src/games/GrindCity/habit.js'
+import { judgeCamDist, propClearance, bandClearance, CAM_MIN_D } from '../src/games/GrindCity/camrig.js' // #9341 rework — the judging lens's keep-off: the law module under test
 import { readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 
@@ -7042,6 +7043,39 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             sfBad.length === 0 && sfClose4 >= 6 && sfClose25 >= 2 && sfKinds('wallface') >= 6 && sfKinds('gantry') >= 2 && sfKinds('ledge') >= 2 && sfKinds('pillar') >= 5 && STREETFACE_KIT.length >= 28
                 && sfWire9341 === STREETFACE_KIT.length && sfWireKinds9341 === 8 && sfArt9341,
             `${STREETFACE_KIT.length} anchors, ${sfBad.length} bad${sfBad.length ? ': ' + sfBad.join(' ') : ''}, hug4=${sfClose4} hug2.5=${sfClose25}, wire=${sfWire9341}/${STREETFACE_KIT.length} kinds=${sfWireKinds9341}/8 art=${sfArt9341}`)
+    }
+
+    // #9341 rework — THE JUDGING LENS KEEPS OFF (#7780's rig under #9001's
+    // law): the side-on recording lens stands 3.6 m off the skater, but the
+    // kit's 1.9–3 m anchors sit inside that radius, and the REJECT's sheet
+    // showed a pillar on the lens side blanking the frame while the player's
+    // own camera — camrig's sight-line walk — never stands behind the same
+    // column. judgeCamDist walks the lens→rider line at the recorded step and
+    // stops the lens in front of the first body on it. Synthetic state: a
+    // skater 3.0 m north of the run-out's shoulder pillar (kit anchor
+    // -6.5,-14.5, flat plaza floor), heading 0 — the lens ray runs straight
+    // into the column and only into it (measured: first block t=2.5, prop
+    // clearance -0.15, band clear; the opposite heading stays at 3.6). The
+    // lens must stand off (jd in [2.0, 2.5]), its point and the whole segment
+    // clear, the column still standing behind it at 3.6. Prove-red:
+    // MUT=streetfaceoff empties STREETFACE_KIT — the pillar's collider leaves
+    // with it, the lens returns to 3.6 and this row reddens.
+    {
+        const jc9341 = STREETFACE_KIT.find((c) => c.kind === 'pillar' && c.x === -6.5 && c.z === -14.5)
+        const jy9341 = jc9341 ? parkHeight(jc9341.x, jc9341.z) : 0
+        const jd9341 = judgeCamDist(-6.5, jy9341, -11.5, 0)
+        const seg9341 = (() => {
+            for (let t = 0.25; t <= jd9341; t += 0.25) {
+                const py = jy9341 + 0.75 + 0.55 * (t / 3.6)
+                if (propClearance(-6.5, py, -11.5 - t) < 0 || bandClearance(-6.5, py, -11.5 - t) < 0) return false
+            }
+            return true
+        })()
+        const lens9341 = propClearance(-6.5, jy9341 + 0.75 + 0.55 * (jd9341 / 3.6), -11.5 - jd9341) >= 0
+        const behind9341 = propClearance(-6.5, jy9341 + 1.3, -15.1) < 0
+        ok('#9341 rework — the judging lens keeps off the street like the player rig: a pillar on its line stops the lens in front of it (off-distance in the measured band, segment and lens point clear, the column still standing behind at 3.6); prove-red: MUT=streetfaceoff empties STREETFACE_KIT and the lens returns to 3.6',
+            !!jc9341 && jd9341 >= 2.0 && jd9341 <= 2.5 && seg9341 && lens9341 && behind9341,
+            `jd=${jd9341.toFixed(2)} seg=${seg9341} lens=${lens9341} behind=${behind9341}`)
     }
 
     // #8351 gap 1 — THE WATER-EDGE LIGHT LINE LAW: the shopfront light line

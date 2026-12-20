@@ -136,7 +136,7 @@ const census = (raw) => {
 // crane holds the names after its last station (presentation clock, like every
 // timer here — the 2 s stare promise measures separately and is untouched).
 const WHISPER_T = 1.4
-import { makeCamRig, camClearance, camPose, camPinch, camBank, FOV_PIN, FOV_RIDE, rideJuice } from './camrig.js'
+import { makeCamRig, camClearance, camPose, camPinch, camBank, FOV_PIN, FOV_RIDE, rideJuice, judgeCamDist, JUDGE_CAM_D } from './camrig.js'
 import { attachRider } from './rider.js'
 
 const FIXED_DT = 1000 / 60
@@ -4498,8 +4498,14 @@ const GrindCityGame = () => {
                 // of the skater's state — it overrides everything above (shake,
                 // bank, solid-body solve, speed FOV included), so the view is a
                 // deterministic function of the route alone.
+                // #9341 rework — the lens keeps off the street the way the
+                // player rig does (#9001): judgeCamDist walks the lens→rider
+                // line and stops the lens in front of any prop column or band
+                // slab on it, so a recorded frame never hides the rider behind
+                // geometry the player's own camera never stands behind.
                 const jh = vst.heading || 0
-                camera.position.set(vst.x + Math.sin(jh) * 3.6, vst.y + 1.3, vst.z - Math.cos(jh) * 3.6)
+                const jd = judgeCamDist(vst.x, vst.y, vst.z, jh)
+                camera.position.set(vst.x + Math.sin(jh) * jd, vst.y + 0.75 + 0.55 * (jd / JUDGE_CAM_D), vst.z - Math.cos(jh) * jd)
                 camera.up.copy(UPV)
                 camera.lookAt(vst.x, vst.y + 0.75, vst.z)
                 if (Math.abs(camera.fov - 35) > 0.05) { camera.fov = 35; camera.updateProjectionMatrix() }

@@ -234,6 +234,33 @@ export function bandClearance(x, y, z) {
     return best
 }
 
+/** #9341 rework — the judging lens's keep-off (#7780's rig under #9001's law).
+ *  The side-on recording lens stands 3.6 m off the skater, but never behind
+ *  street geometry: sample the lens→rider line outward from the rider at a
+ *  quarter-metre step (the thinnest padded column is 0.49 m, so no column is
+ *  skipped between samples); the first sample inside a prop column or a band
+ *  slab stops the lens in front of it, clamped by CAM_MIN_D — the rig's own
+ *  volume. The kit's 1.9–3 m anchors sit inside this lens's 3.6 m radius, and
+ *  without the walk a pillar on the lens side blanks the recorded frame while
+ *  the player's own camera — which runs the same keep-off — never stands
+ *  behind one. Pure: (state, the static world) — the recording stays a
+ *  function of the route (#7780's law), and the sim never sees the camera. */
+export const JUDGE_CAM_D = 3.6
+export const JUDGE_CAM_STEP = 0.25
+export function judgeCamDist(x, y, z, heading) {
+    const jx = Math.sin(heading || 0), jz = -Math.cos(heading || 0)
+    let jd = JUDGE_CAM_D
+    for (let t = JUDGE_CAM_STEP; t <= JUDGE_CAM_D; t += JUDGE_CAM_STEP) {
+        const py = y + 0.75 + 0.55 * (t / JUDGE_CAM_D)
+        const px = x + jx * t, pz = z + jz * t
+        if (propClearance(px, py, pz) < 0 || bandClearance(px, py, pz) < 0) {
+            jd = Math.max(CAM_MIN_D, t - JUDGE_CAM_STEP)
+            break
+        }
+    }
+    return jd
+}
+
 /** L9 (#9078): signed clearance of a camera position from every map-edge
  *  surround — ≥0 ⇔ the body is out of ALL of them. The haze bank is the
  *  cylindrical mist wall the paint stands (HAZE_BANK, ambience): a cone shell
