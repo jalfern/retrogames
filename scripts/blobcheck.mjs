@@ -488,7 +488,7 @@ console.log('first-timer readability (#4965) — NEXT inside the play area, a ro
     // 1. the NEXT preview is inside the play area — the side gutter is covered chrome
     ok(!/const px = seat === 0 \? x - 20 : x \+ COLS \* CELL \+ 4/.test(src),
         'NEXT no longer rides the side gutter the cabinet panels cover')
-    ok(/const px = i === 0 \? 124 : 244 - 17/.test(src),
+    ok(/const px = i === 0 \? SPINE_X - 3 : SPINE_X \+ SPINE_W - 14/.test(src),
         "each seat's NEXT rides its own edge of the centre column, above VS")
     ok(/orbsSmall\[w\.next\[0\]\], px, WELL_Y \+ 11/.test(src),
         'the 8px pair under each label is that wells own next pair')
@@ -509,6 +509,29 @@ console.log('first-timer readability (#4965) — NEXT inside the play area, a ro
         && /ORB_COLORS\[col\]\.mid/.test(src)
         && !/strokeRect\(x \+ c \* CELL/.test(src),
         "the landing ghost is tinted with the falling pair's own colours, not garbage grey")
+}
+
+console.log('#9223 — the centre spine owns a surface: one riveted cabinet face between the wells')
+{
+    const src = readFileSync(fileURLToPath(new URL('../src/games/BlobBattle/index.jsx', import.meta.url)), 'utf8')
+    const art = readFileSync(fileURLToPath(new URL('../src/games/BlobBattle/art.js', import.meta.url)), 'utf8')
+    // the panel shares the wells' chrome language — one extracted slab recipe
+    ok(/function chromeSlab\(ctx, x, y, w, h\)/.test(art)
+        && /export function centerPanel/.test(art)
+        && !/ctx\.strokeRect/.test(art),
+        'the spine panel is built from the same riveted slab as the well frames')
+    // the slab goes down before any glyph: HUD rides enamel, not bare stage
+    ok(/const paintCenter = \(s\) => \{\n\s+const cx = W \/ 2\n[\s\S]{0,400}?centerPanel\(ctx, SPINE_X, WELL_Y, SPINE_W, ROWS \* CELL\)\n\s+text\(ctx, 'BLOB BATTLE'/.test(src),
+        'the spine panel is the first thing paintCenter draws, under every glyph')
+    // the panel fills the void exactly: interior = void inset by the 5px chrome
+    ok(/const SPINE_X = WELL_X0 \+ COLS \* CELL \+ 10/.test(src)
+        && /const SPINE_W = WELL_X1 - WELL_X0 - COLS \* CELL - 20/.test(src),
+        'the panel inset is derived from the well layout, so the seam never drifts')
+    // the pending counters ride their own wells — the left one used to hang in
+    // the spine column the panel now owns
+    ok(/const lbl = '<' \+ w\.pending\n\s+text\(ctx, lbl, x \+ COLS \* CELL - 3 - textWidth\(lbl, 2\)/.test(src)
+        && !/x \+ COLS \* CELL \+ 3, WELL_Y/.test(src),
+        "each pending counter right-aligns inside its own well, out of the spine")
 }
 
 console.log(`\nblobcheck: ${pass} pass, ${fail} fail`)

@@ -24,7 +24,7 @@ import { newGame, step, pairCells, fits, ROWS, COLS, GARBAGE, FIXED_DT, POP_FRAM
 import { makeCpu, choosePlacement, cycleTier, TIER_ORDER } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
-import { CANVAS, PALETTE, ORB_COLORS, orbSprite, championOrb, text, textWidth, stage, wellFrame } from './art.js'
+import { CANVAS, PALETTE, ORB_COLORS, orbSprite, championOrb, text, textWidth, stage, wellFrame, centerPanel } from './art.js'
 import { SEATS, PAD_DELAY, HASH_EVERY, toWire, assemblePads, hostSeed } from './net.js'
 
 const W = CANVAS.W, H = CANVAS.H
@@ -33,6 +33,12 @@ const CELL = 16
 const WELL_Y = 26
 const WELL_X0 = 24
 const WELL_X1 = W - 24 - COLS * CELL
+// #9223 — the centre spine panel: the void column between the well frames,
+// inset by the shared chrome slab's 5px reach so its outline lands flush with
+// the wells' own outlines (cols 125..242, rows 21..222). Same y and height as
+// the well interiors — the three enamel plates read as one cabinet face.
+const SPINE_X = WELL_X0 + COLS * CELL + 10
+const SPINE_W = WELL_X1 - WELL_X0 - COLS * CELL - 20
 const MESSAGES = [
     'CHAIN POPS SEND GARBAGE',
     'CLEAR WHILE INCOMING TO COUNTER',
@@ -410,7 +416,12 @@ const BlobBattleGame = () => {
                 ctx.globalAlpha = 1
             }
             if (w.pending > 0 && Math.floor(s.tick / 8) % 2 === 0 && w.phase !== 'land') {
-                text(ctx, '<' + w.pending, x + COLS * CELL + 3, WELL_Y + ROWS * CELL - 16, PALETTE.bad, 2)
+                // #9223 — the counter used to hang off the well's right edge,
+                // into the centre spine's chrome (the left one would have been
+                // covered by the new panel). Right-aligned inside the well's own
+                // interior instead: the counter rides its well, like its score.
+                const lbl = '<' + w.pending
+                text(ctx, lbl, x + COLS * CELL - 3 - textWidth(lbl, 2), WELL_Y + ROWS * CELL - 16, PALETTE.bad, 2)
             }
             if (w.cur && !w.over) {
                 // landing ghost for the hard-drop feel. #4965: plain white at
@@ -466,6 +477,11 @@ const BlobBattleGame = () => {
 
         const paintCenter = (s) => {
             const cx = W / 2
+            // #9223 — the spine slab goes down before any glyph: it fills the
+            // void column flush with both well frames, and the HUD (NEXT, VS,
+            // pips, ROUND/tier) rides its enamel like the scores ride their
+            // wells. The round banner still owns this slot while it plays.
+            centerPanel(ctx, SPINE_X, WELL_Y, SPINE_W, ROWS * CELL)
             text(ctx, 'BLOB BATTLE', (W - textWidth('BLOB BATTLE', 3)) / 2, 6, PALETTE.ink, 3)
             // #4965 — NEXT previews live INSIDE the play area. The old side
             // gutter (well x-20 / well edge+4) sat ~4px from the canvas edge and
@@ -477,7 +493,10 @@ const BlobBattleGame = () => {
             for (let i = 0; i < 2; i++) {
                 const w = s.wells[i]
                 if (!w.next || w.over) continue
-                const px = i === 0 ? 124 : 244 - 17 // block = 'NEXT' (15px) + the 17px orb pair
+                // #9223 — block = 'NEXT' (15px) + the 17px orb pair, now kept
+                // 2px inside the spine panel's chrome instead of biting 1px into
+                // the wells' outlines (old px 124 / 227).
+                const px = i === 0 ? SPINE_X - 3 : SPINE_X + SPINE_W - 14
                 text(ctx, 'NEXT', px, WELL_Y + 4, PALETTE.wall, 1)
                 ctx.globalAlpha = 0.9
                 ctx.drawImage(orbsSmall[w.next[0]], px, WELL_Y + 11, 8, 8)
