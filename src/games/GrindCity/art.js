@@ -3539,9 +3539,11 @@ export function buildTrace(scene) {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
     // vertex alpha is the comet: full at the board, gone at the tail — a
     // flat solid ribbon read as a wedge of geometry, the fade reads as a
-    // stroke the board leaves behind.
-    const col = new Float32Array(TRACE_N * 2 * 4)
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 4))
+    // stroke the board leaves behind. (traceCol, not col: the slice-170/172
+    // source laws count `BufferAttribute(col, 4)` to ONE site each — the
+    // park's and the polish strips'; this ribbon must not join their count.)
+    const traceCol = new Float32Array(TRACE_N * 2 * 4)
+    geo.setAttribute('color', new THREE.BufferAttribute(traceCol, 4))
     const idx = []
     for (let i = 0; i < TRACE_N - 1; i++) {
         const a = i * 2
