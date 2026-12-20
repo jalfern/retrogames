@@ -585,12 +585,17 @@ npm run dev -- --port 5173 --strictPort      # then /retrogames/pinball
   (results card + a gold line under the selected attract card) and pays the
   score-milestone REPLAY as one free ball with a hot shout and a fanfare. See
   "The backglass" above.
-- **OPEN:** the results card sits ON the DMD glass — at game over the strip's
-  last announce (the ball's BONUS total, or GAME OVER) paints behind the card's
-  title and lines (measured at 1280×720: "BONUS +200" under "GAME OVER", both
-  on the strip's row). The card should reserve the strip, or the strip should
-  park while the card is open.
-- **OPEN:** TILT still pays the ball's bonus — a tilted ball drains and the
-  drop-target ladder pays as if nothing happened; the real cabinet forfeits the
-  collected bonus on tilt (the flippers-dying penalty is here, the forfeit is
-  not).
+- **CLOSED by #9442:** the results card sat ON the DMD glass — at game over the
+  strip's last announce (the ball's BONUS total, or GAME OVER) painted behind
+  the card's title and lines (measured at 1280×720: "BONUS +200" under
+  "GAME OVER", both on the strip's row). The strip now PARKS while the card is
+  open: at `phase === 'over'` the glass rests — bezel and unlit dot grid, no
+  announce, no crawl — so the backglass card's lines own the row. The final
+  score is the card's to tell (FINAL + HIGH); the playfield display is done.
+- **CLOSED by #9442:** TILT paid the ball's bonus — a tilted ball drained and
+  the drop-target ladder paid as if nothing happened. The real cabinet forfeits
+  the collected bonus on tilt, and now so does this one: a tilted drain pays
+  zero, zeroes the ladder (`lastBonus`/`bankHits`), and shouts `BONUS LOST`
+  with a falling-square call under the tilt drone. An empty ladder on tilt is
+  silent — the call is for a real loss, not a ritual. The flippers-dying
+  penalty was already here; the forfeit is the other half of the rule.

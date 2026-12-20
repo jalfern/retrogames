@@ -225,6 +225,10 @@ const sfxFor = (ev) => {
         case 'bonus':
             a.playTone(523, 0.05, 'square', 0.08); a.playTone(659, 0.05, 'square', 0.08, 0.06)
             a.playTone(784, 0.09, 'square', 0.09, 0.12); break
+        // #9442: the tilt forfeit — a falling square under a dying low tone,
+        // the ladder collapsing; the opposite direction to the bonus chime.
+        case 'bonuslost':
+            a.playSweep(392, 98, 0.28, 'square', 0.11); a.playTone(196, 0.14, 'triangle', 0.09, 0.08); break
         case 'tiltwarn': a.playTone(220, 0.08, 'square', 0.09); break
         case 'tilt': a.playTone(180, 0.28, 'square', 0.13); break
         case 'nudge': a.playNoise(0.05, 0.07); break
@@ -1186,9 +1190,13 @@ const PinballGame = () => {
 
             // rung 3: the DMD insert — text is SIM state (gs.msg); when idle
             // it crawls live status. Balls roll over it like glass over LEDs.
+            // #9442 scout: the results card reserves the strip — at game over
+            // the glass rests (no announce, no crawl) so the backglass card's
+            // lines never paint over a live strip.
+            const stripOver = gs.phase === 'over';
             drawDMD(ctx, {
-                text: gs.msg.t > 0 ? gs.msg.text : '', t: gs.msg.t, T: gs.msg.T || 0, tick: gs.tick,
-                idle: dmdIdle(gs.score, gs.mult, gs.balls, gs.locks, gs.orbitBank, gs.orbitLit, gs.magCharge)[Math.floor(gs.tick / 96) % 4],
+                text: !stripOver && gs.msg.t > 0 ? gs.msg.text : '', t: gs.msg.t, T: gs.msg.T || 0, tick: gs.tick,
+                idle: stripOver ? '' : dmdIdle(gs.score, gs.mult, gs.balls, gs.locks, gs.orbitBank, gs.orbitLit, gs.magCharge)[Math.floor(gs.tick / 96) % 4],
                 // #3313 item 2 heat tell: the bed swells 0.16→0.30 with the run
                 // and nothing on the table said so — the DMD now warms with the
                 // SAME law value the bus rides, so the swell is taught, not felt.

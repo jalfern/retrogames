@@ -1182,8 +1182,16 @@ function drain(gs) {
     const T = gs.table;
     // bonus pays the drop-target ladder this ball collected, × mult
     const bonus = gs.bankHits * T.rules.bonusPerTarget * gs.mult;
-    gs.lastBonus = bonus; gs.score += bonus; gs.bankHits = 0;
-    if (bonus > 0) { say(gs, `BONUS +${bonus}`); gs.events.push({ type: 'bonus', value: bonus }); }
+    if (gs.tilt) {
+        // #9442 scout: the real cabinet forfeits the collected bonus on tilt —
+        // the tilted ball drains and the ladder pays nothing. The flippers
+        // dying was already the penalty; the forfeit is the other half.
+        gs.lastBonus = 0; gs.bankHits = 0;
+        if (bonus > 0) { say(gs, 'BONUS LOST'); gs.events.push({ type: 'bonuslost', value: bonus }); }
+    } else {
+        gs.lastBonus = bonus; gs.score += bonus; gs.bankHits = 0;
+        if (bonus > 0) { say(gs, `BONUS +${bonus}`); gs.events.push({ type: 'bonus', value: bonus }); }
+    }
     gs.events.push({ type: 'drain' });
     gs.balls -= 1; gs.drainFx = 30;
     if (gs.balls <= 0) {

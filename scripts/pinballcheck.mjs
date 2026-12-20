@@ -575,6 +575,47 @@ const setBall = (gs, x, y, vx, vy) => { gs.bx = x; gs.by = y; gs.vx = vx; gs.vy 
     r.check('nudges spaced over the decay window do NOT accumulate into a tilt', !gsd.tilt && gsd.nudgeMeter === 1)
 }
 
+// #9442 scout: TILT forfeits the ladder — the real cabinet pays nothing on a
+// tilted drain; the flippers-dying penalty was already here, the forfeit is
+// the other half of the rule.
+{
+    const gs = makeGame(73); gs.launched = true
+    gs.bankHits = 3; gs.mult = 2                       // a ladder worth 3 x 50 x 2 = 300
+    gs.tilt = true                                     // the machine is tilted
+    const before = gs.score
+    gs.by = 999; clear(gs); drive(gs, {}, 4)           // the tilted ball drains
+    r.check('TILT forfeits the ladder — a tilted drain pays zero', gs.score === before, `+${gs.score - before}`)
+    r.check('the dead ladder is zeroed (lastBonus 0, bankHits 0)', gs.lastBonus === 0 && gs.bankHits === 0)
+    const lost = clear(gs).filter((e) => e.type === 'bonuslost')
+    r.check('the forfeit is announced once, carrying the dead ladder value',
+        lost.length === 1 && lost[0].value === 300, `lost=${lost.length}`)
+    r.check('the forfeit rides the event bus — the strip moves on to the next ball',
+        stateOf(gs).dmd.text === 'BALL 2', stateOf(gs).dmd.text)
+    r.check('the tilted drain still costs the ball and the next ball is live', gs.balls === 2 && !gs.tilt)
+}
+{
+    // an empty ladder on tilt: nothing to forfeit, nothing said — the call is
+    // for a real loss, not a ritual.
+    const gs = makeGame(74); gs.launched = true; gs.tilt = true
+    const before = gs.score
+    gs.by = 999; clear(gs); drive(gs, {}, 4)
+    r.check('a tilted drain with an empty ladder pays nothing and says nothing',
+        gs.score === before && clear(gs).filter((e) => e.type === 'bonuslost').length === 0)
+}
+{
+    // the last ball: the forfeit is the strip's last word — the sim keeps it
+    // through the over phase; the shell parks the glass over it (#9442 item 2).
+    const gs = makeGame(75); gs.launched = true
+    gs.bankHits = 2; gs.mult = 3; gs.tilt = true      // 2 x 50 x 3 = 300
+    gs.balls = 1
+    const before = gs.score
+    gs.by = 999; clear(gs); drive(gs, {}, 4)
+    r.check('the last tilted ball forfeits and the game ends',
+        gs.done && gs.phase === 'over' && gs.score === before, `+${gs.score - before}`)
+    r.check('BONUS LOST is the last word on the strip at game over (sim truth — the shell parks the glass over it)',
+        stateOf(gs).dmd.text === 'BONUS LOST', stateOf(gs).dmd.text)
+}
+
 // --------------------------------------------- tilt-to-nudge (#3237) ----
 {
     // the shell maps a screen-rotated lean through this law (padTypes.tiltVec
@@ -2197,6 +2238,19 @@ const wrap = (gs) => {
         sh2.includes('const dd = Math.abs(px - (r.x + CARD_W / 2))') && sh2.includes('if (dd < bd) { bd = dd; best = i }'))
     r.check('#3290 the selected mini-card carries its own legible message strip',
         sh2.includes('textFit(mt, CARD_W - 10') && sh2.includes('mf.size'))
+}
+
+// #9442 scout: the results card reserves the strip — at game over the DMD
+// glass rests (no announce, no crawl) so the backglass card's lines never
+// paint over live strip text. The park is a pure draw-time law over gs.phase.
+{
+    const sh = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src/games/Pinball/index.jsx'), 'utf8')
+    r.check('#9442 the strip parks at game over — the card owns the glass',
+        /const stripOver = gs\.phase === 'over';/.test(sh) &&
+        /text: !stripOver && gs\.msg\.t > 0 \? gs\.msg\.text : ''/.test(sh) &&
+        /idle: stripOver \? '' : dmdIdle\(/.test(sh))
+    r.check('#9442 the bonuslost call rides the shell sound map (falling, opposite the chime)',
+        sh.includes("case 'bonuslost':") && /playSweep\(392, 98, 0\.28/.test(sh))
 }
 
 // --- 8c. the save chase (#3766, #3446 item 2 completed) ----------------------
