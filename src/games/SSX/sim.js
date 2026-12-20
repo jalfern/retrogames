@@ -324,6 +324,18 @@ function evalTrick(g, r, impact = 0) {
     const revert = r.takeSpin !== 0 && r.spin * r.takeSpin < 0 && Math.abs(r.spin) >= CFG.revertSpin
     let base = spinPts + flipPts + grabPts + invertPts + airPts + pipeB
     if (base < 60) return { crash: false, pts: 0 }
+    // #9260: the house pays for SHOW. In Showoff a pure-air landing — no
+    // spin, flip, grab or invert behind it — banks nothing: the basin's own
+    // kickers, brushed by an untouched rider, measured 18,626 pts against the
+    // 8,000 house across a full 90 s (zero input, two runs; the default
+    // showoff course is the pipes-only BIG AIR BASIN), so the mode's
+    // challenge was decorative. A real trick pays exactly as before, and air
+    // keeps its full pay in race/freeride/warmup, where it is the economy.
+    // The gate sits before the chain climbs, so an idle rider also never
+    // builds the x4 chain the paid line feeds.
+    if (g.mode === 'showoff' && !spinPts && !flipPts && !grabPts && !invertPts && !revert) {
+        return { crash: false, pts: 0 }
+    }
     const mult = Math.min(CFG.comboCap, r.chain + 1)
     if (r.over && CFG.overDouble) base *= 2
     const pts = base * mult

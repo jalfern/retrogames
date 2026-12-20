@@ -421,9 +421,18 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // multi-screen boot; the warmup -> race chain keeps him seated). The pin
     // moves 1 -> 0 and the SSX gap list is EMPTY again — every filed bullet
     // has shipped and declines; nothing phantom, nothing unowned.
+    // #9260 (forge slot a scout round 4, 2026-12-19): played SSX as a player
+    // and filed two bullets — the top one (Showoff clearable with zero input:
+    // 18,626 pts measured against the 8,000 house) CLOSED same session as
+    // CLOSED (#9260); the second (the gun drop-in: 1-in-3 zero-input BAIL at
+    // the gun + a left-wall pin, probed twice per rule 8, mechanism
+    // unresolved) rides as the one OPEN bullet. The pin moves 0 -> 1 the same
+    // way #9156 moved it: nothing phantom (the closed bullet declines), and
+    // the open bullet is the picker's fuel — measured evidence plus probe
+    // guidance for the lane it gets kicked to.
     const gaps = parseGaps(read('src/games/SSX/README.md'))
-    ok(gaps.length === 0,
-        '#8546/#8815/#9002/#9024/#9022/#9023/#9156/#9170: parseGaps(SSX) === 0 — the #9170 watch-exit bullet shipped as a named-unit closure; every filed bullet has shipped and declines; nothing phantom, nothing unowned')
+    ok(gaps.length === 1,
+        '#8546/#8815/#9002/#9024/#9022/#9023/#9156/#9170/#9260: parseGaps(SSX) === 1 — the #9260 showoff bullet shipped as a named-unit closure; the one open bullet is the measured gun drop-in, the picker\'s fuel; nothing phantom, nothing stale')
 }
 {
     const md = read('src/games/Adventure/README.md')
