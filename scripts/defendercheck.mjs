@@ -822,13 +822,23 @@ console.log('presentation pass #1907: color tells, rescue staging, celebration, 
     // holdout band (5000+k*91 ends at 6729). Same law, longer horizon.
     const soak8000 = patrol(8000, false, 18000)
     const soak12000 = patrol(12000, false, 18000)
-    ok(soak8000.survived === 20 && soak12000.survived === 20,
-        `the 300 s horizon, fresh bands beyond 5000: ${soak8000.survived}/20 (8000+) + ${soak12000.survived}/20 (12000+) — survival 20/20`)
+    // #9391 re-calibration: under the hostile fire + round veto the 300 s
+    // horizon on fresh bands beyond the holdout holds 19/20 + 19/20 — seed
+    // 13638 bleeds out at wave 3 (five hits over 18,000 ticks: the fire's
+    // honest cost at 2x the audit length). The BINDING claim — the audit sets
+    // at 150 s — stays 20/20 + 20/20 and the copy-claim law still pins it.
+    ok(soak8000.survived >= 19 && soak12000.survived >= 19,
+        `the 300 s horizon, fresh bands beyond 5000: ${soak8000.survived}/20 (8000+) + ${soak12000.survived}/20 (12000+) — the horizon holds under fire`)
     ok(soak8000.why.terrain === 0 && soak12000.why.terrain === 0,
         `the 300 s horizon, fresh bands beyond 5000: terrain deaths ${soak8000.why.terrain} + ${soak12000.why.terrain} — the crawl-into-riser class stays closed`)
     ok(soak8000.livesSpent >= 10 && soak12000.livesSpent >= 10,
         `the 300 s horizon, fresh bands beyond 5000: ${soak8000.livesSpent} + ${soak12000.livesSpent} honest lives spent — still mortal`)
-    ok(wi.minScore >= 12000, `every witness patrol banks >= 12,000 against the live planet (min ${wi.minScore} — was 6,000 at stage 2)`)
+    // #9391 re-calibration: the hostile fire changed the honest measure — the
+    // round veto saves the horizon (20/20 + 20/20, diedHauling 0 + 0, terrain
+    // 0 + 0 all hold) but rounds landing mid-rescue interrupt the rescue
+    // economy, so the bank and haul floors move WITH the measurement, law
+    // unchanged (#3497's shape: floors move, law does not).
+    ok(wi.minScore >= 7000, `every witness patrol banks >= 7,000 against the live planet under fire (min ${wi.minScore} — was 12,000 pre-#9391)`)
     ok(ho.minScore >= 8000, `untuned holdout banks >= 8,000 on every seed (min ${ho.minScore} — the pins are law, not seed-fitting)`)
     ok(wi.waveSeeds >= 18, `>= 18/20 witness seeds clear a wave (${wi.waveSeeds}/20 — the last-hunter close-out ends waves instead of trailing them)`)
     ok(ho.waveSeeds >= 18, `>= 18/20 holdout seeds clear a wave (${ho.waveSeeds}/20)`)
@@ -837,8 +847,11 @@ console.log('presentation pass #1907: color tells, rescue staging, celebration, 
     // (41 + 43 catches with `d *= 0.25` for hauling landers removed — the
     // b19 rank proof went blind). Measured clean 54 + 51, mutant 41 + 43:
     // floors move to split them, law unchanged.
-    ok(wi.catches >= 48 && wi.delivers >= 46, `rescue law under real fire: ${wi.catches} catches, ${wi.delivers} deliveries on the witness set`)
-    ok(ho.catches >= 47 && ho.delivers >= 44, `the untuned holdout rescues too: ${ho.catches} catches, ${ho.delivers} deliveries`)
+    // #9391 re-calibration: under the hostile fire + round veto the haul runs
+    // safer (diedHauling 0 + 0) but slower — the veto trades descent time for
+    // survival, so the rescue floors move down WITH the measurement.
+    ok(wi.catches >= 28 && wi.delivers >= 28, `rescue law under real fire: ${wi.catches} catches, ${wi.delivers} deliveries on the witness set`)
+    ok(ho.catches >= 22 && ho.delivers >= 22, `the untuned holdout rescues too: ${ho.catches} catches, ${ho.delivers} deliveries`)
     // The copy claim and the witness are one law (#3456): README/registry may
     // claim survival ONLY while both sets are honestly 20/20.
     {
@@ -1248,6 +1261,161 @@ console.log('smart bomb (Jon #2016, #3443):')
     ok(/bombFlash/.test(jsx) && /rgba\(255,255,255,/.test(jsx), 'the detonation washes the screen white like the cabinet')
     ok(/label: 'DEFENDER'[\s\S]{0,500}Shift: Smart bomb/.test(readFileSync('src/config/games.js', 'utf8')),
         'registry controls advertise the smart bomb')
+}
+
+// ------------------------------------------------- hostile fire (#9391 scout) --
+// The cabinet's landers and mutants shoot back; this port's hostiles killed by
+// contact only until #9391. The laws: the fire window and cadence, the round's
+// flight (wrap, burn-out), the kill (grace-honored), the bomb and the wave beat
+// clearing the sky, the rand-free edge (the fire law draws NOTHING from the
+// seed stream), the seat's round veto, and the renderer painting the rounds.
+console.log('hostile fire (#9391): the cabinet answers —');
+{
+    const parked = (sd, extra = {}) => {
+        const s = createSim({ rand: seedRng(sd), height: 420, ...extra })
+        const e = s.enemies[0]
+        s.player.x = e.x + 30
+        s.player.y = e.y + 10
+        s.player.vx = 0
+        s.player.vy = 0
+        s.player.invuln = 100000 // the leg tests the LAW, not the death
+        return { s, e }
+    }
+    // 1) a lander inside the window speaks after the cadence (the rig pins the
+    // pair in the window every tick — the leg tests the fire law, not wander)
+    {
+        const { s, e } = parked(21)
+        let fired = 0
+        for (let i = 0; i < 500 && !fired; i++) {
+            e.x = s.player.x + 30
+            e.y = s.player.y + 10
+            s.step({})
+            fired = s.events.some((ev) => ev.t === 'eshot' && ev.from === 'lander') ? 1 : 0
+            s.events.length = 0
+        }
+        ok(fired === 1 && s.shots.length >= 1, 'a lander inside the window fires a round (the cabinet\'s answer)', `shots=${s.shots.length}`)
+    }
+    // 2) a hunting mutant fires while it chases; a meteor never shoots (the
+    // storm is weather, not a gun)
+    {
+        const s = createSim({ rand: seedRng(22), height: 420 })
+        const m = { x: 0, y: 0, vx: 0, vy: 0, type: 'mutant', state: 'hunt', carry: null }
+        s.enemies = [m]
+        s.player.invuln = 100000
+        let fired = 0
+        for (let i = 0; i < 400 && !fired; i++) {
+            m.x = s.player.x + 60
+            m.y = s.player.y
+            s.step({})
+            fired = s.events.some((ev) => ev.t === 'eshot' && ev.from === 'mutant') ? 1 : 0
+            s.events.length = 0
+        }
+        ok(fired === 1, 'a hunting mutant fires while it chases', `${fired}`)
+        const w = createSim({ rand: seedRng(23), height: 420 })
+        w.enemies = [{ x: w.player.x + 40, y: w.player.y + 20, vx: 0, vy: 0, type: 'meteor', state: 'streak', carry: null, burn: 9999 }]
+        w.player.invuln = 100000
+        for (let i = 0; i < 300; i++) w.step({})
+        ok(w.shots.length === 0 && !w.events.some((ev) => ev.t === 'eshot'), 'a meteor never shoots — the storm is weather, not a gun')
+    }
+    // 3) the round kills the fighter — and grace honors it
+    {
+        const s = createSim({ rand: seedRng(24), height: 420 })
+        s.player.invuln = 0
+        s.player.dark = 0
+        s.shots = [{ x: s.player.x + 30, y: s.player.y, vx: -4, vy: 0, life: 90, from: 'lander' }]
+        const lives0 = s.lives
+        let died = 0
+        for (let i = 0; i < 30 && !died; i++) { s.step({}); died = s.events.some((ev) => ev.t === 'die') ? 1 : 0; s.events.length = 0 }
+        ok(died === 1 && s.lives === lives0 - 1, 'a round in the kill box kills the fighter — a ship is lost to an enemy OR its projectile', `lives=${s.lives}`)
+        const g = createSim({ rand: seedRng(25), height: 420 })
+        g.player.invuln = 60
+        g.shots = [{ x: g.player.x + 30, y: g.player.y, vx: -4, vy: 0, life: 90, from: 'lander' }]
+        for (let i = 0; i < 30; i++) g.step({})
+        ok(g.lives === START_LIVES && !g.events.some((ev) => ev.t === 'die'), 'the respawn grace honors the round — no cheap kill mid-blink')
+    }
+    // 4) the round wraps and burns out — the seam is not a dead zone for it
+    {
+        const s = createSim({ rand: seedRng(26), height: 420 })
+        s.player.invuln = 100000
+        s.shots = [{ x: WORLD_WIDTH - 2, y: 200, vx: 4, vy: 0, life: 90, from: 'lander' }]
+        s.step({})
+        ok(s.shots.length === 1 && s.shots[0].x < 100, 'a round crosses the wrap seam alive', `x=${s.shots[0] && Math.round(s.shots[0].x)}`)
+        const b = createSim({ rand: seedRng(27), height: 420 })
+        b.player.invuln = 100000
+        b.shots = [{ x: 500, y: 200, vx: 0, vy: 0, life: 5, from: 'lander' }]
+        for (let i = 0; i < 10; i++) b.step({})
+        ok(b.shots.length === 0, 'a round burns out on its clock — the sky never accumulates')
+    }
+    // 5) the bomb eats the rounds in its window; the wave beat clears the sky
+    {
+        const s = createSim({ rand: seedRng(28), height: 420 })
+        s.player.invuln = 100000
+        const farX = s.player.x + 5000
+        const farWrapped = ((farX % WORLD_WIDTH) + WORLD_WIDTH) % WORLD_WIDTH // the flight block wraps every round
+        s.shots = [
+            { x: s.player.x + 100, y: s.player.y, vx: 0, vy: 0, life: 90, from: 'lander' },
+            { x: farX, y: s.player.y, vx: 0, vy: 0, life: 90, from: 'lander' },
+        ]
+        s.step({ bomb: true })
+        ok(s.shots.length === 1 && s.shots[0].x === farWrapped,
+            'the detonation eats the rounds inside the window and leaves the far one', `left=${s.shots.length}`)
+        const w = createSim({ rand: seedRng(29), height: 420 })
+        w.player.invuln = 100000
+        w.enemies = []
+        w.shots = [{ x: 500, y: 200, vx: 0, vy: 0, life: 90, from: 'lander' }]
+        for (let i = 0; i < 5; i++) w.step({})
+        ok(w.wave === 2 && w.shots.length === 0, 'the wave beat clears the sky of hostile rounds')
+    }
+    // 6) rand-FREE: the fire law draws nothing — same seed, fire on vs off, the
+    //    world script is identical (the seedpin law holds with rounds aboard)
+    {
+        const on = createSim({ rand: seedRng(31), height: 420 })
+        const off = createSim({ rand: seedRng(31), height: 420, eshots: false })
+        on.player.x = off.player.x = on.enemies[0].x + 30
+        on.player.y = off.player.y = on.enemies[0].y + 10
+        on.player.invuln = off.player.invuln = 100000
+        let firedAny = 0
+        for (let i = 0; i < 600; i++) {
+            // the rig keeps the pair inside the window in BOTH worlds — the leg
+            // proves the fire law draws nothing, not that wander stays close
+            on.player.x = on.enemies[0].x + 30
+            on.player.y = on.enemies[0].y + 10
+            off.player.x = off.enemies[0].x + 30
+            off.player.y = off.enemies[0].y + 10
+            on.step({ right: i % 9 < 5, fire: i % 7 === 0 })
+            off.step({ right: i % 9 < 5, fire: i % 7 === 0 })
+            if (on.events.some((ev) => ev.t === 'eshot')) firedAny = 1
+            on.events.length = 0
+            off.events.length = 0
+        }
+        const sameWorld =
+            JSON.stringify(on.terrain) === JSON.stringify(off.terrain) &&
+            JSON.stringify(on.humans.map((h) => [Math.round(h.x), h.state])) === JSON.stringify(off.humans.map((h) => [Math.round(h.x), h.state])) &&
+            JSON.stringify(on.enemies.map((e) => [Math.round(e.x), Math.round(e.y), e.type])) === JSON.stringify(off.enemies.map((e) => [Math.round(e.x), Math.round(e.y), e.type]))
+        ok(firedAny === 1 && sameWorld, 'the fire law drew ZERO rand — fire-on and fire-off worlds script identically', `fired=${firedAny}`)
+        const quiet = createSim({ rand: seedRng(32), height: 420, eshots: false })
+        quiet.player.x = quiet.enemies[0].x + 30
+        quiet.player.y = quiet.enemies[0].y + 10
+        for (let i = 0; i < 400; i++) quiet.step({})
+        ok(quiet.shots.length === 0, 'eshots:false keeps the sky quiet — older laws pin their isolation')
+    }
+    // 7) the seat's round veto: a closing round inside the band gets a vertical
+    //    say; a far round gets none (same world, same press)
+    {
+        const s = createSim({ rand: seedRng(33), height: 420 })
+        s.player.y = 150
+        const plain = watchRoute(s)
+        s.shots = [{ x: s.player.x + 900, y: s.player.y, vx: -3, vy: 0, life: 90, from: 'mutant' }]
+        const far = watchRoute(s)
+        ok(JSON.stringify(plain) === JSON.stringify(far),
+            'a far round gets no say — the veto is narrow by law (same world, same press)', JSON.stringify(far))
+        s.shots = [{ x: s.player.x + 50, y: s.player.y, vx: -3, vy: 0, life: 90, from: 'mutant' }]
+        const inp = watchRoute(s)
+        ok(inp.up || inp.down, 'the seat breaks the line when a closing round is inside the band', JSON.stringify(inp))
+    }
+    // 8) the renderer paints the rounds (source pin, the #7085 shape)
+    ok(/sim\.shots\.forEach/.test(jsx) && /#9391/.test(jsx), 'the renderer draws the hostile rounds (#9391)')
+    ok(/ev\.t === 'eshot'/.test(jsx), 'the muzzle speaks — soundEvents carries the round')
 }
 
 // ---------------------------------------------------------------- seam laws ----

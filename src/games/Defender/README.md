@@ -137,22 +137,36 @@ driving key or a tap hands the wheel back (shared blips). Since #3445 the seat
 is **mortal**, and since #3456 the planet is honest too (hunt mutants actually
 move and the landerless wave runs its speeders — see Honest gaps). **The claim
 is re-earned: the patrol survives 20/20 on both audit sets** (witness +
-untuned holdout) at the 150 s horizon, banks min 43,500 + 15,550, clears
-waves on every seed and hauls 54 + 48 deliveries — all still mortal (80 honest
-lives spent across 40 runs, worst seed bleeds 5; WITNESS pins the claim to
-the witness so copy and measurement cannot drift apart).
+untuned holdout) at the 150 s horizon under #9391's hostile fire, banks min
+7,300 + 28,100, clears waves on every seed and hauls 32 + 26 deliveries —
+all still mortal (145 honest lives spent across 40 runs, worst seed bleeds
+9 + 8; the pre-fire banks were 43,500 + 15,550 with 54 + 48 hauls — the floors
+moved WITH the measurement, law unchanged; WITNESS pins the claim to the
+witness so copy and measurement cannot drift apart).
 
 ## Honest gaps
 
-- **OPEN (#9391 scout round, 2026-12-20) — the hostiles never shoot.** The
-  cabinet's landers fire projectiles at the fighter and its mutants fire while
-  they hunt ("Mutants track the player's ship, firing projectiles at it";
-  "a ship is lost if it is hit by an enemy or its projectiles" — Williams
-  source/README and every gameplay reference). This port's hostiles kill by
-  CONTACT only: the sim has no enemy projectile at all, so every engagement is
-  a collision race instead of the gun duel the original is built on. A player
-  who knows Defender notices in the first ten seconds that nothing ever flies
-  back at them. THE TOP GAP — built this round.
+- **CLOSED by #9391 (2026-12-20) — the hostiles shoot back.** The scout round
+  found the cabinet's biggest missing rule: landers and hunting mutants fire
+  projectiles at the fighter ("a ship is lost if it is hit by an enemy or its
+  projectiles"), while this port's hostiles killed by CONTACT only. Now they
+  answer: one round per cadence (lander ~5 s, hunting mutant ~3.5 s) whenever
+  the pair sits inside the engagement window (|wrap dx| ≤ 180, |dy| ≤ 80),
+  aimed at the fire-tick's vector — loose like the cabinet's aim, 2.6 px/tick,
+  a 160-tick burn-out clock, wrap-aware at the seam. The kill honors the grace
+  law (dark/invuln), the smart bomb eats the rounds inside its window, the wave
+  beat clears the sky, and a meteor never shoots (the storm is weather).
+  rand-FREE by law — the cooldown seeds off the enemy's own geometry and the
+  aim off the fire-tick's vector, so the seed stream cannot shift (fire-on and
+  fire-off worlds script identically, pinned in the §eshot section). The seat
+  answers with the **round veto**: a closing round inside 70 px gets a vertical
+  say ONLY (the wide-band veto measured 5/20 + 9/20 — it panicked the route out
+  of its own evasions and muzzled it). The audit sets re-earn 20/20 + 20/20 at
+  150 s with diedHauling 0 + 0 and terrain 0 + 0; the bank and haul floors
+  moved WITH the measurement (witness min 7,300, hauls 32 + 26 deliveries) and
+  the 300 s fresh bands hold 19/20 + 19/20 — seed 13638 bleeds out at wave 3,
+  the fire's honest cost at 2x the audit length. Red-proved: deleting the kill
+  box reddens the kill law.
 - **OPEN (#9391) — five humanoids where the cabinet carries ten.** The original
   planet opens with ten humanoids per wave (MobyGames, Gamia, Ninerpedia:
   "protect ten humanoids scattered across the surface"); this port seeds five
