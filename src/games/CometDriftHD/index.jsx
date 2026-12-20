@@ -2129,15 +2129,88 @@ export default function CometDriftHD() {
         // classic renderer once — the race must not die with the backend.
         let renderFails = 0
         let blackRuns = 0
+        // #9257: beat cadence by elapsed tick, NOT `g.tick % 120 === 0` — the
+        // edge trigger is evaluated after the catch-up loop, and a stable
+        // frame rate jumps 6-12 ticks per frame (headless software rendering):
+        // the post-catch-up tick can lock onto a phase that NEVER hits a
+        // multiple of 120, so the net sampled forever and a black world never
+        // healed. Elapsed-since-last-beat keeps the same 2 s cadence at any
+        // frame rate.
+        let hbLast = -120
+        let prLast = -120
         const healIfNeeded = (why) => {
-            renderFails = 0; blackRuns = 0
-            if (disposed || backendName !== 'webgl2') return
+            renderFails = 0; blackRuns = 0; presentRuns = 0
+            if (disposed || (backendName !== 'webgl2' && backendName !== 'webgpu')) return
+            disarmPresentWitness()
             nodeGL = null
             try { renderer.dispose() } catch { /* already gone */ }
             buildLegacy()
             if (import.meta.env.DEV) console.warn('CometDriftHD: backend rebuilt after ' + why)
         }
         const onRenderFail = () => { if (++renderFails >= 3) healIfNeeded('render failures') }
+
+        // #9257: the WebGPU backend has no readback law — readPixels on its
+        // canvas answers null/black by spec, so pixelHeartbeat's GL net is
+        // structurally blind to it, and a black-but-alive present (no lost
+        // context, no render throw) healed nothing: the player raced a void
+        // under the painted sky for the whole session. This net sees what
+        // the player sees — the canvas's own captureStream, decoded to a 2D
+        // census of the presented frame's lower band (the void lives below
+        // the horizon; the sky keeps presenting). The GL net's own black-run
+        // law, widened: 3 consecutive samples ≥97% near-black (a lit dusk
+        // course census reads ~2%) rebuild the classic refuge. Fail-open:
+        // no captureStream, no frames, or a lit census keeps today's net —
+        // never a false heal on a lit frame.
+        const PRESENT_BLACK_FRAC = 0.97
+        const PRESENT_BLACK_RUNS = 3
+        let presentVid = null
+        let presentC2d = null
+        let presentRuns = 0
+        let presentLast = null
+        let healedFromPresent = false
+        const disarmPresentWitness = () => {
+            if (presentVid) {
+                try { for (const t of (presentVid.srcObject ? presentVid.srcObject.getTracks() : [])) t.stop() } catch { /* gone */ }
+                if (presentVid.pause) presentVid.pause()
+                presentVid.srcObject = null
+                presentVid.remove()
+            }
+            presentVid = null
+            presentC2d = null
+            presentRuns = 0
+        }
+        const presentHeartbeat = () => {
+            if (backendName !== 'webgpu' || g.tick - prLast < 120) return
+            prLast = g.tick
+            try {
+                if (!presentVid) {
+                    const stream = glCanvas.captureStream ? glCanvas.captureStream(5) : null
+                    if (!stream || !stream.getTracks().length) { presentLast = { armed: false, why: 'no-stream' }; return }
+                    const vid = document.createElement('video')
+                    vid.muted = true
+                    vid.playsInline = true
+                    vid.style.cssText = 'position:fixed;left:-10px;top:0;width:2px;height:2px;opacity:0;pointer-events:none'
+                    vid.srcObject = stream
+                    document.body.appendChild(vid)
+                    vid.play().catch(() => { /* frames still decode if play is refused */ })
+                    presentVid = vid
+                }
+                const vid = presentVid
+                if (!vid.videoWidth || vid.readyState < 2) return // no presented frame yet — fail open
+                if (!presentC2d) { presentC2d = document.createElement('canvas'); presentC2d.width = 64; presentC2d.height = 36 }
+                const g2 = presentC2d.getContext('2d')
+                g2.drawImage(vid, 0, 0, 64, 36)
+                const d = g2.getImageData(0, 20, 64, 16).data
+                let dark = 0
+                let n = 0
+                for (let i = 0; i < d.length; i += 4) { n++; if (d[i] + d[i + 1] + d[i + 2] < 24) dark++ }
+                const darkFrac = dark / n
+                presentLast = { armed: true, darkFrac: Math.round(darkFrac * 1000) / 1000, tick: g.tick }
+                if (darkFrac >= PRESENT_BLACK_FRAC) {
+                    if (++presentRuns >= PRESENT_BLACK_RUNS) { healedFromPresent = true; healIfNeeded('presented black frames') }
+                } else presentRuns = 0
+            } catch { presentLast = { armed: false, why: 'throw' } }
+        }
         // #1016: paint the 2D bloom discs while the refuge is active. The
         // bright-head luma gate lives in scene.js (bloomDiscs); here we only
         // project-and-splat additively, so the gold tier keeps its payoff on
@@ -2205,18 +2278,58 @@ export default function CometDriftHD() {
             }
         }
         const pixelHeartbeat = () => {
-            if (backendName !== 'webgl2' || g.tick % 120 !== 0) return
+            if (backendName !== 'webgl2' || g.tick - hbLast < 120) return
+            hbLast = g.tick
             try {
-                if (!nodeGL) nodeGL = (renderer && ((renderer.getContext && renderer.getContext()) || (renderer.backend && renderer.backend.gl))) || glCanvas.getContext('webgl2') || glCanvas.getContext('webgl')
-                const glc = nodeGL
+                if (!nodeGL) nodeGL = (renderer && ((renderer.getContext && renderer.getContext()) || (renderer.backend && renderer.backend.gl))) || null
+                // #9257: the net's read was structurally blind — the 16-byte
+                // buffer made every 4x4 RGBA read INVALID_OPERATION, and the
+                // stashed node context could throw or answer NaN coords while
+                // the canvas's own context read the true buffer. Try each
+                // candidate at the CORRECT size and believe only a read that
+                // answers error-free; a black buffer then heals through the
+                // one refuge path. No working readback stays blind — never
+                // guess, never false-heal.
+                // #9257: the CANVAS context goes first — it is the surface the
+                // compositor presents, and the layer the void lives in. The
+                // stashed node context can answer a DIFFERENT buffer (measured:
+                // lit gray where the canvas read exact black on the void
+                // machine), so a node-first read sees a lit frame and never
+                // heals the present the player actually gets.
+                const cands = [glCanvas.getContext('webgl2'), glCanvas.getContext('webgl'), nodeGL]
+                let glc = null
+                let buf = null
+                for (const c of cands) {
+                    if (!c || !c.readPixels || !c.drawingBufferWidth || (c.isContextLost && c.isContextLost())) continue
+                    const b = new Uint8Array(4 * 4 * 4)
+                    try {
+                        // clear any error three's own calls left pending — the
+                        // post-read check must answer for THIS read alone
+                        if (c.getError) c.getError()
+                        c.readPixels(Math.floor(c.drawingBufferWidth / 2) - 2, Math.floor(c.drawingBufferHeight / 2) - 2, 4, 4, c.RGBA, c.UNSIGNED_BYTE, b)
+                        if (c.getError && c.getError() !== 0) continue
+                        glc = c; buf = b; break
+                    } catch { /* next candidate */ }
+                }
                 if (!glc) return
                 if (glc.isContextLost && glc.isContextLost()) { healIfNeeded('lost GL context') ; return }
-                const buf = new Uint8Array(4 * 4)
-                glc.readPixels(Math.floor(glc.drawingBufferWidth / 2) - 2, Math.floor(glc.drawingBufferHeight / 2) - 2, 4, 4, glc.RGBA, glc.UNSIGNED_BYTE, buf)
+                // #9257: RGB only — the old sum included alpha, so a frame of
+                // opaque black ((0,0,0,255) per pixel — exactly what a dead
+                // light rig presents) summed to 16x255 and never read as a
+                // black frame. Alpha is not light.
                 let lum = 0
-                for (let i = 0; i < 16; i++) lum += buf[i]
-                if (lum === 0 && ++blackRuns >= 2) healIfNeeded('black frames')
-                else blackRuns = 0
+                for (let i = 0; i < buf.length; i += 4) lum += buf[i] + buf[i + 1] + buf[i + 2]
+                // #9257 round 8: the accumulator WAS the fifth blind layer.
+                // `lum === 0 && ++blackRuns >= 2` with `else blackRuns = 0`
+                // reset the run on every sub-threshold BLACK read, so the
+                // counter oscillated 0->1->0 and could never reach 2 — the
+                // law never fired on any machine (measured end-to-end: forced
+                // void, nine consecutive lum-0 beats from pixelHeartbeat,
+                // zero heals). Accumulate on black, reset only on light —
+                // the census net's proven shape, same designed 2-beat rule.
+                if (lum === 0) {
+                    if (++blackRuns >= 2) healIfNeeded('black frames')
+                } else blackRuns = 0
             } catch { /* no readback available */ }
         }
 
@@ -2248,6 +2361,7 @@ export default function CometDriftHD() {
                     else renderer.render(scene, camera)
                 } catch { onRenderFail() }
                 pixelHeartbeat()
+                presentHeartbeat()
                 if (probeWant.on) frameProbeTick()
             }
             paintBloom()
@@ -2627,6 +2741,11 @@ export default function CometDriftHD() {
             },
             ready: () => ready,
             backend: () => backendName,
+            // #9257: the presented-frame census — what the void net sees.
+            // armed: the captureStream witness has decoded frames; last: the
+            // latest lower-band census; runs: consecutive near-black samples;
+            // healed: the census ever triggered a rebuild.
+            presentCensus: () => ({ backend: backendName, armed: !!(presentVid && presentVid.videoWidth), last: presentLast, runs: presentRuns, healed: healedFromPresent }),
             view: () => ({ w: cssW, h: cssH, dpr }),
             hud: () => ({ ...hudRects, safeTop }),
             attract: () => attractLayout(hs(), cssW, cssH, st.top.length, COURSE.name.length, hudTop(safeTop)),
@@ -2933,6 +3052,7 @@ export default function CometDriftHD() {
             window.removeEventListener('keydown', kd)
             window.removeEventListener('keyup', ku)
             if (post) { try { post.dispose() } catch { /* gone */ } post = null }
+            disarmPresentWitness()
             if (renderer && renderer.dispose) renderer.dispose()
             envMap.dispose()
             scene.traverse((o) => {
