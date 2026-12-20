@@ -155,6 +155,10 @@ const OutpostGame = () => {
         let demoAt = 0, demoSeed = 0
         let toast = 0, toastMsg = ''
         let denyFlash = null
+        // Consequence pass (#9327): the field must show what the sim declares —
+        // a fresh cut glows and sheds dust, a fallen dwarve leaves a grave.
+        // Transient like denyFlash; warm/neutral ink only so the hue pins hold.
+        let digs = [], dust = [], graves = []
         let toolIdx = 0
         let cursor = { x: 12, y: 10 }
         let designTap = null
@@ -172,14 +176,27 @@ const OutpostGame = () => {
             for (const e of evts) evLog.push({ ...e, tick: gs.tick })
             if (evLog.length > 300) evLog.splice(0, evLog.length - 300)
             for (const e of evts) {
-                if (e.type === 'dig') { bgDirty = true; audioController.playNoise(0.05, 0.035) }
+                if (e.type === 'dig') {
+                    bgDirty = true; audioController.playNoise(0.05, 0.035)
+                    digs.push({ x: e.x, y: e.y, ttl: 45 })
+                    if (digs.length > 8) digs.splice(0, digs.length - 8)
+                    // Two dust motes, offsets pure functions of the tile (no RNG:
+                    // same cave, same paint) rising off the fresh cut.
+                    dust.push({ x: e.x, y: e.y, dx: 3 + ((e.x * 7 + e.y * 13) % 3) * 4, ttl: 28 })
+                    dust.push({ x: e.x, y: e.y, dx: 5 + ((e.x * 11 + e.y * 5) % 3) * 4, ttl: 24 })
+                    if (dust.length > 16) dust.splice(0, dust.length - 16)
+                }
                 else if (e.type === 'farm') { bgDirty = true; audioController.playTone(320, 0.05, 'triangle', 0.04) }
                 else if (e.type === 'pick') audioController.playTone(520, 0.04, 'square', 0.035)
                 else if (e.type === 'ore') { say('ORE HAULED'); audioController.playTone(880, 0.07, 'square', 0.05) }
                 else if (e.type === 'eat') audioController.playTone(240, 0.04, 'triangle', 0.03)
                 else if (e.type === 'rally') { say('ALL TO THE BEACON'); audioController.playSweep(300, 700, 0.4, 'square', 0.06) }
                 else if (e.type === 'descend') { bgDirty = true; demoSeed = gs.baseSeed; audioController.playSweep(600, 120, 0.8, 'sawtooth', 0.08) }
-                else if (e.type === 'die') { say('A DWARVE FELL'); audioController.playSweep(200, 60, 0.7, 'sawtooth', 0.09) }
+                else if (e.type === 'die') {
+                    say('A DWARVE FELL'); audioController.playSweep(200, 60, 0.7, 'sawtooth', 0.09)
+                    const d = gs.dwarves.find((q) => q.id === e.id)
+                    if (d) { graves.push({ x: d.x, y: d.y, ttl: 150 }); if (graves.length > 4) graves.splice(0, graves.length - 4) }
+                }
                 else if (e.type === 'deny') {
                     denyFlash = { x: e.x, y: e.y, why: e.why, ttl: 50 }
                     say(DENY_MSG[e.why] || 'THE OUTPOST SAYS NO')
@@ -210,7 +227,7 @@ const OutpostGame = () => {
 
         const tickDemo = () => {
             const run = demoRun(demoSeed)
-            if (gs.end || demoAt >= run.length) { demoSeed = (demoSeed + 1) % 4; gs = newRun(demoSeed); demoAt = 0; bgDirty = true }
+            if (gs.end || demoAt >= run.length) { demoSeed = (demoSeed + 1) % 4; gs = newRun(demoSeed); demoAt = 0; bgDirty = true; digs = []; dust = []; graves = [] }
             doSim(run[demoAt++])
         }
 
@@ -324,6 +341,42 @@ const OutpostGame = () => {
                     ctx.font = `bold ${CH - 6}px monospace`
                 }
             }
+            // Consequence pass (#9327): fresh-cut glow + dust, and the graves of
+            // the fallen. Warm and neutral ink only — the dug cell must stay
+            // cool<=1/warm>=1 for the pixel pins, and rock is untouched until dug.
+            for (let i = digs.length - 1; i >= 0; i--) {
+                const g = digs[i]
+                const bx = g.x * CW, by = g.y * CH
+                const a = g.ttl / 45
+                ctx.fillStyle = `rgba(255,166,77,${(0.5 * a).toFixed(3)})`
+                ctx.fillRect(bx + 1, by + 1, CW - 2, CH - 2)
+                ctx.fillStyle = `rgba(255,214,130,${(0.42 * a).toFixed(3)})`
+                ctx.fillRect(bx + 3, by + 3, CW - 6, CH - 6)
+                if (g.ttl > 36) { // the hot spark at the moment of the cut
+                    ctx.fillStyle = `rgba(255,240,200,${(0.95 * a).toFixed(3)})`
+                    ctx.fillRect(bx + 5, by + 8, 4, 4)
+                }
+                if (--g.ttl <= 0) digs.splice(i, 1)
+            }
+            for (let i = dust.length - 1; i >= 0; i--) {
+                const m = dust[i]
+                // rise factor keeps motes inside the dug cell: rock pins demand
+                // warm === 0 on undug neighbours (outpostplay:177)
+                ctx.fillStyle = `rgba(201,160,106,${(0.85 * m.ttl / 28).toFixed(3)})`
+                ctx.fillRect(m.x * CW + m.dx, m.y * CH + 8 - (28 - m.ttl) * 0.25, 2, 2)
+                if (--m.ttl <= 0) dust.splice(i, 1)
+            }
+            for (let i = graves.length - 1; i >= 0; i--) {
+                const gr = graves[i]
+                const a = gr.ttl > 40 ? 1 : gr.ttl / 40
+                const gx = gr.x * CW + CW / 2, gy = gr.y * CH + CH - 4
+                ctx.globalAlpha = 0.85 * a
+                ctx.fillStyle = '#9a9a90' // neutral: neither warm nor cool ink
+                ctx.fillRect(gx - 1, gy - 10, 2, 8) // upright
+                ctx.fillRect(gx - 3, gy - 8, 6, 2) // arms
+                ctx.globalAlpha = 1
+                if (--gr.ttl <= 0) graves.splice(i, 1)
+            }
             if (denyFlash) {
                 if (screenRef.current !== 'play' || pausedRef.current) denyFlash = null
                 else {
@@ -393,6 +446,7 @@ const OutpostGame = () => {
             gs = newRun(seed)
             evLog.length = 0
             toolIdx = 0; designTap = null; denyFlash = null
+            digs = []; dust = []; graves = []
             watchingRef.current = false; setWatching(false) // #1637 a new outpost starts in your hands
             cursor = { x: gs.cave.spawn[0], y: gs.cave.spawn[1] + 1 < H - 1 ? gs.cave.spawn[1] + 1 : gs.cave.spawn[1] }
             demoSeed = seed
