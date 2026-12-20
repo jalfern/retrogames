@@ -763,16 +763,24 @@ function palaceWall(ctx, c0, decos, tick) {
         ctx.fillStyle = wallGrad
         ctx.fillRect(base, 24, RW * T, VH - 24)
         for (let ry = 24; ry < VH - 12; ry += 16) {
-            ctx.fillStyle = 'rgba(0,0,0,0.16)'
+            ctx.fillStyle = 'rgba(0,0,0,0.20)'
             ctx.fillRect(base, ry, RW * T, 1)
             ctx.fillStyle = 'rgba(255,255,255,0.10)'
             ctx.fillRect(base, ry + 1, RW * T, 1)
             const jog = (((ry - 24) / 16) | 0) & 1
             for (let bx = (jog ? 16 : 0); bx < RW * T; bx += 32) {
+                // cut stone, not a slab: left joint in shade, right edge in shadow,
+                // and a hash-pinned tone per block — some catch the key and read
+                // pale-warm, others sink cool — so the ashlar courses have relief
                 ctx.fillStyle = 'rgba(0,0,0,0.14)'
                 ctx.fillRect(base + bx, ry, 1, 16)
-                ctx.fillStyle = `rgba(0,0,0,${(0.05 + hash(rm * 9 + bx + ry) * 0.08).toFixed(2)})`
+                const tone = hash(rm * 9 + bx + ry) * 2 - 1
+                ctx.fillStyle = tone >= 0
+                    ? `rgba(255,240,205,${(tone * 0.10).toFixed(3)})`
+                    : `rgba(16,20,38,${(-tone * 0.13).toFixed(3)})`
                 ctx.fillRect(base + bx + 1, ry + 1, 30, 15)
+                ctx.fillStyle = 'rgba(0,0,0,0.16)'
+                ctx.fillRect(base + bx + 30, ry + 1, 1, 15)
             }
         }
         // a single directional key wash across the wall: lit toward the upper-left,
