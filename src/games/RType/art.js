@@ -1710,6 +1710,46 @@ export function drawDobk(ctx, dk, camX, tick, alt = 0) {
     for (let py = top + 12; py < bot - 6; py += 16) ctx.fillRect(x + 8, py, 124, 2) // plate seams
     ctx.fillStyle = P.rivet
     for (let px = 10; px < 130; px += 22) ctx.fillRect(x + px, top + 4, 2, 2) // rivets
+    // #9262 the tail: segmented, rooted in the carapace's right shoulder and
+    // draped over the back, tip waving over the field on its own clock —
+    // draw-only, the sim never hears it. Drawn over the dome (root plate sits
+    // on the shoulder ridge, so the chain reads attached) and under the head,
+    // so the tip dips behind the snout for depth. Eight plates shrink to a
+    // claw; the wave rides tick + walkT so the march and the sway share one
+    // clock, and the wreck's list drags it down. Every plate carries a seam
+    // halo and a lit band on its back so the chain reads as separate segments,
+    // not one dark slab (scout round 6's first pass blended into the carapace).
+    const sway = dying ? Math.max(0, 1 - k / 200) : 1
+    const droop = dying ? k * 0.22 : 0
+    for (let ti = 0; ti < 8; ti++) {
+        const t = (ti + 1) / 8
+        const wave = Math.sin(tick * 0.05 + ti * 0.7 + dk.walkT * 0.02) * (1 + ti * 1.1) * sway
+        const px = x + 126 - ti * 13
+        const py = Math.max(FIELD_TOP + 2, top - 12 - Math.sin(t * Math.PI) * 6 + t * t * 6 + wave + droop * t * 10)
+        const tw = 14 - ti // plate length shrinks to the claw
+        const th = 12 - ti * 0.8 // taller than the dome's band tabs, so the
+        // chain's silhouette breaks the ridge line instead of hiding between
+        // the tabs (scout round 7: tab-height plates read as gaps)
+        // Dark horn chain over the green dome: silhouette contrast does the
+        // reading (the dome face is P.inner and the ridge carries bright band
+        // tabs, so a same-family chain reads as more tabs, not a tail —
+        // scout round 7). Near-black halo separates plates from each other,
+        // a lit ridge line on each back keeps the segmentation, bone talons
+        // close the tip.
+        ctx.fillStyle = '#0c1107'
+        ctx.fillRect(px - tw / 2 - 1, py - th / 2 - 1, tw + 2, th + 2) // seam halo
+        ctx.fillStyle = P.claw
+        ctx.fillRect(px - tw / 2, py - th / 2, tw, th) // horn plate
+        ctx.fillStyle = P.ridge
+        ctx.fillRect(px - tw / 2, py - th / 2, tw, 2) // lit crest on the back
+        if (ti === 7) { // the claw: two bone talons closing at the tip
+            ctx.fillStyle = '#0c1107'
+            ctx.fillRect(px - tw / 2 - 6, py - 4, 6, 8) // socket shadow
+            ctx.fillStyle = P.band
+            ctx.fillRect(px - tw / 2 - 5, py - 3, 5, 3)
+            ctx.fillRect(px - tw / 2 - 4, py + 1, 4, 3)
+        }
+    }
     // head: a snout on the face of it, eye low and mean
     ctx.fillStyle = P.head
     ctx.fillRect(x, 60, 26, bot - 60)
@@ -1779,6 +1819,17 @@ export function drawDobk(ctx, dk, camX, tick, alt = 0) {
         }
     }
     ctx.restore()
+    // #9262 the wall mass: the gate's home is the cabinet's right wall — a
+    // rooted membrane column at the field edge. Drawn last and outside the
+    // list transform, so it never moves: the hull's right flank disappears
+    // into it on the walk-in, and the wreck lists behind it when it falls.
+    ctx.fillStyle = P.shell
+    ctx.fillRect(W - 7, FIELD_TOP, 7, FIELD_BOT - FIELD_TOP)
+    ctx.fillStyle = P.seam
+    ctx.fillRect(W - 7, FIELD_TOP, 1, FIELD_BOT - FIELD_TOP) // shaded inner lip
+    for (let wy = FIELD_TOP + 6; wy < FIELD_BOT - 4; wy += 18) ctx.fillRect(W - 5, wy, 4, 2) // seam ticks
+    ctx.fillStyle = P.ridge
+    for (let wy = FIELD_TOP + 14; wy < FIELD_BOT - 8; wy += 36) ctx.fillRect(W - 9, wy, 3, 6) // grip ridges
 }
 
 // ---------------------------------------------------------------- HUD ----
