@@ -37,7 +37,7 @@ a human seat on the keyboard (Jon's multiplayer rule, no second touchpad).
 ## Verified
 ```bash
 npm run dev -- --port 5178 &      # or any free port + RTYPE_URL / DEV_PORT
-node scripts/rtypecheck.mjs       # sim + browser: 430 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks, #8508 the road's bridgehead, #8854 the cabinet's second button, #9087 the charge has a price)
+node scripts/rtypecheck.mjs       # sim + browser: 477 laws (S1, #2818/#2823 polish, S2, S3, #2831/#2835 polish, S4, #2841 polish, #2901 desperation, #2906 desperation polish, #2911 Dobkeratops, #2915 special pods, #2919 options, #2925 options-launch, #2931 pad THROW, #2934 duelist, #2938 duel-on-steel, #2951 volley pre-dodge, #2952 dodge pay & cover-fire, #2972 wing shell initiative, #2980 dark-seat fare, #4060 attract card + HUD row + sprite shading, #7360 the loop escalates, #7372 the starting arm charges + the force pod fires + the campaign ends, #7717 the continue window, #7981 the Stage-1 ring, #7982 the teach curve, #8117 the Force turns around, #8148 the wing's shell turns around, #8024 the colony interior, #8493 the road forks, #8508 the road's bridgehead, #8854 the cabinet's second button, #9087 the charge has a price, #9199 the wound beyond the gate)
 node scripts/rtypecheck.mjs --mutant   # red as `armour-blind` + `pod-blind` + `shield-blind` + `pool-blind` + `cargo-blind` + `salvo-blind` + `vent-blind` + `panic-deaf` + `tempo-deaf` + `hot-leaks` + `cold-guns` + `spasm-deaf` + `ember-mute` + `dobk-blind` + `twin-collapse` + `speed-deaf` + `mirror-deaf` + `opts-leak` + `launch-deaf` + `rearm-deaf` + `pursuit-deaf` + `commit-deaf` + `duel-ghost` + `coast-through` + `dart-plain` + `flash-deaf` + `pre-dodge-deaf` + `cross-blind` + `graze-blind` + `cover-deaf` + `shell-deaf` + `dark-deaf` + `fare-blind` + `larva-flat` + `pod-flat` + `band-open` + `hud-drop` + `loop-deaf` + `cont-poor` + `cont-leak` + `core-soft` + `ring-still` + `answer-deaf` + `cycle-deaf` + `half-blind` + `wear-deaf` + `route-deaf` + `bridge-deaf`
 ```
 `rtypecheck` covers the S1 laws — camera right-only + the grinding left edge,
@@ -452,6 +452,37 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   line; the probe grew `wingPodMount` so the browser laws read the worn end.
   Measured: 359/359, prove-red 8 reds on a broken flip guard.
 
+- **The wound beyond the gate (#9199) is the same entity, a different body.**
+  The taken road's gate death train hands over: at `dyingT <= 0`, route 1 calls
+  `startBeyond(gs)` instead of `stageClear` — the `gs.dobk` slot is reused with
+  `beyond: 1`, so every damage path (shots, bombs), the HUD-free banner
+  machinery, the hash mix and the death cascade keep working untouched. The
+  mass is rooted (`dk.x` never moves — the stagger `dk.x += 0.4` is gated on
+  `!dk.beyond`), pinned at `DOBK_BEYOND.station` (226, deeper than the gate's
+  188), and its band (`bodyTop`/`bodyBot`, sky to floor) replaces the gate's
+  slab band in the shot branch and the wall check — there is no alley and no
+  sliver over its head; the ship clamp (310) cannot pass a face at 226. The
+  fight is authored, not rolled: a heart-beat clock (sleep → telegraph → gape →
+  seal) fires one of three verbs per beat on the fixed rotation
+  `ring, wave, lance` (`BEYOND_ROT`, `beats % 3` — the rotation's turn rides
+  the hash), the wave's gap centre drifts on `sin(tick/80)` arithmetic, and
+  the lances re-aim at `nearestPilot` every beat. The gap is 6 px apart
+  against a ±5×±4 hull hitbox, so between the dots there is no through — the
+  wave is a wall you must be inside the gap for. Sealed armour: the hide eats
+  fire (`clank`, the shot dies) unless `mouth === 'open'` — #2835's fortress
+  grammar, borrowed; bombs chip through as always. Past half pool the heart
+  races (`raged`, flagged once on the crossing): shorter sleep, shorter gape,
+  hotter lances, a hotter palette. The autopilot needed no changes — its boss
+  target (y 120) sits inside the band and the fissure, and it reads the new
+  bullets as ordinary inbound lanes; it never dives the portal, so the
+  winnable-seed floor on route 0 is untouched by construction. Route 0 is
+  byte-unchanged: every new path is gated on `dk.beyond` or `gs.route === 1`,
+  and the straight road's gate still ends the stage through the same hook.
+  Measured: 477/477 — the 13 new #9199 laws pin the wake, the pin+band, the
+  root, the gape door, the authored `ring, wave, lance` rotation, determinism,
+  rage-once, the death voice, the clear, the no-alley wall, route-0 untouched,
+  the hash mix and the sealed hide (fire clanks whole, bombs chip through).
+
 ## Honest gaps (S5+)
 
 - **CLOSED by #9183 — the phone glass stranded the cabinet at 1:1 (scout,
@@ -485,12 +516,25 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
   plant-and-battery law (#2911) are untouched; rtypecheck's #9191 laws own the
   beat, the snap and the fork.
 
-- **OPEN — the cabinet's alternate areas were whole areas (scout round 5,
-  #9183, slot d; named-not-owed in #8508):** Irem's fork forked into whole
-  places: a second road (the fork forks again) or a boss beyond the gate's
-  variant is the missing content. #9191 gave the road's gate its own verbs,
-  but the gamble still ends at the same walker's beat — the fork buys a
-  pacing place, not a different fight. Recorded in #8508 as a later round.
+- **CLOSED by #9199 — the cabinet's alternate areas were whole areas (scout
+  round 5, #9183, slot d; named-not-owed in #8508; gap `RType#0`):** Irem's
+  fork forked into whole places: a second road (the fork forks again) or a
+  boss beyond the gate's variant is the missing content. #9191 gave the road's
+  gate its own verbs, but the gamble still ended at the same walker's beat —
+  the fork bought a pacing place, not a different fight. Now the taken road's
+  gate fall wakes **the Wound**: a pinned mass of the wound's own flesh beyond
+  the gate's station, sealing the field sky to floor (no alley, no sliver over
+  its head), breathing on a heart-beat clock — sleep, telegraph (the fissure
+  opens, rim glints), gape, seal — and answering in an authored rotation, zero
+  rng: a spore ring (12 radial), a gap wave (a column striding left with one
+  authored gap, six-pixel spacing so between the dots there is no through),
+  and aimed lances at the nearer hull. Sealed armour: the hide eats the fire
+  whole (`clank`, the shot dies) until the gape — bombs still chip through.
+  Past half its pool the heart RACES: shorter sleep, shorter gape, hotter
+  lances, flagged once. Its death is the road's clear through the same death
+  train. The straight road is untouched — its gate still ends the stage, byte
+  for byte (#2911's law stands). The second fork (road forks again) stays
+  open; this is the cabinet's other half of the missing content.
 
 - **CLOSED by #9087 — the charge has a price: the Vulcan stream keeps flowing
   while the hold drinks charge (scout, SCOUT R-TYPE round 3, #9012, slot b):**

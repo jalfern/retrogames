@@ -25,7 +25,7 @@
 // so a district's palette tints the texture's own speckle and joints with
 // it: brick reads brick, not red concrete.
 
-import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, LOT_LOOK, TERMINAL_LOOK, COMMONS_WALKERS } from './ambience.js'
+import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, LOT_LOOK, TERMINAL_LOOK, YARDS_LOOK, COMMONS_WALKERS } from './ambience.js'
 import { RAILS, railClosest } from './park.js'
 
 // The ground hash — art.js's n2, single-sourced here so the law module and
@@ -47,11 +47,14 @@ const ss = (a, b, x) => {
 // so the key and the base pour can never disagree about which ground a
 // vertex stands on (#8161's seam law): east's branch is strict at BOTH
 // bounds (the seam vertex at x = 56 takes the plaza's pour), while the
-// quarry/commons/lot/terminal seams take their OWN pour (x >= x0). West of
-// the East District, beyond the footprints' z bounds, or past the terminal's
-// east edge is the plaza's own ground — the default language, byte-identical
-// to what it was before.
+// quarry/commons/lot/terminal seams take their OWN pour (x >= x0), and the
+// yards seam (#8858) takes the yards' pour the same way — the seam vertex at
+// x = 288 stands on ballast, never on the terminal's terrazzo. West of the
+// East District, beyond the footprints' z bounds, or past the yards' east
+// edge is the plaza's own ground — the default language, byte-identical to
+// what it was before.
 export function districtAt(x, z) {
+    if (x >= YARDS_LOOK.footprint.x0 && x < YARDS_LOOK.footprint.x1 && z > YARDS_LOOK.footprint.z0 && z < YARDS_LOOK.footprint.z1) return 'yards'
     if (x >= TERMINAL_LOOK.footprint.x0 && x < TERMINAL_LOOK.footprint.x1 && z > TERMINAL_LOOK.footprint.z0 && z < TERMINAL_LOOK.footprint.z1) return 'terminal'
     if (x >= LOT_LOOK.footprint.x0 && x < LOT_LOOK.footprint.x1 && z > LOT_LOOK.footprint.z0 && z < LOT_LOOK.footprint.z1) return 'lot'
     if (x >= COMMONS_LOOK.footprint.x0 && x < COMMONS_LOOK.footprint.x1 && z > COMMONS_LOOK.footprint.z0 && z < COMMONS_LOOK.footprint.z1) return 'commons'
@@ -240,10 +243,14 @@ function transitionStain(x, z, y, slope, rgb) {
 // one object through the fill loop — no allocation per vertex). Applied
 // AFTER the district's base pour and BEFORE the depth/slope/mottle laws:
 // the identity sets the language, the laws still age it. THE TERMINAL IS
-// IDENTITY (#8820 — its key stays untouched, ground and steel alike).
+// IDENTITY (#8820 — its key stays untouched, ground and steel alike), and
+// so is THE YARDS' pour (#8858): ballast is not concrete — no joints to
+// double, no patches to pour; the base pour's wheel-work and gravel-spill
+// mottle ARE the district's language, and the law module leaves it
+// untouched the way it leaves the terminal's (#8858 composes with #8840).
 export function surfaceLaw(x, z, y, slope, rgb) {
     const key = districtAt(x, z)
-    if (key === 'terminal') return rgb
+    if (key === 'terminal' || key === 'yards') return rgb
     if (key === 'plaza') plazaLaw(x, z, rgb)
     else if (key === 'east') eastLaw(x, z, rgb)
     else if (key === 'quarry') quarryLaw(x, z, rgb)
@@ -260,6 +267,9 @@ export function surfaceLaw(x, z, y, slope, rgb) {
 // look, QUARRY's bone, COMMONS's garden green), and the coping paint per
 // district (the ridden lips wear their paint and chip to bare steel at the
 // hash's spots). THE TERMINAL keeps its current steel and caps untouched.
+// THE YARDS (#8858) is painted freight steel: oxidized red-oxide primer
+// over the gantry beam and the worn yard-track — paint over metal, not
+// bare (high roughness, low metalness), the cap a shift-hour sodium amber.
 // Distinct from wear.js's run scuffs: this is the park's traffic remembered
 // at build time, never this run's paint.
 export const STEEL_FINISH = {
@@ -269,6 +279,7 @@ export const STEEL_FINISH = {
     commons:  { bar: { color: 0x6a7a5e, roughness: 0.62, metalness: 0.25 }, coping: { color: 0x74845f, roughness: 0.62, metalness: 0.20 }, cap: 0x8aa06a },
     lot:      { bar: { color: 0x8e959c, roughness: 0.38, metalness: 0.72 }, coping: { color: 0x767d84, roughness: 0.45, metalness: 0.58 }, cap: 0xf2d13c },
     terminal: { bar: { color: 0x6e767f, roughness: 0.50, metalness: 0.60 }, coping: { color: 0x6e767f, roughness: 0.50, metalness: 0.60 }, cap: 0xf2b13c },
+    yards:    { bar: { color: 0x7d4a38, roughness: 0.62, metalness: 0.22 }, coping: { color: 0x6e4232, roughness: 0.66, metalness: 0.18 }, cap: 0xe89a3c },
 }
 
 // steelFor — the finish table's entry for a rail: its district's bar/coping

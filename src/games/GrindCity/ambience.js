@@ -1219,6 +1219,96 @@ export const TERMINAL_KIT = TERMINAL_ANCHORS.map((a, i) => ({
     })),
 }))
 
+// #8858 — THE YARDS: the seventh park's grade — the freight hour. The yards
+// is OUTdoors where the terminal was indoor: the sky keeps its whole dome
+// but an hour LATER than every park before it — the shift light, sun low and
+// orange behind the freight side of the city while the yard's sodium lamps
+// strike first. The ballast answers cool and neutral (coal-grey gravel, not
+// the lot's warm asphalt nor the terminal's terrazzo gold), the fog is the
+// open yard's own dust haze (longer view than the shed's interior), and the
+// hemispheric pair splits cool-evening-above / ballast-below. Never two parks
+// wearing one sky (#7851): the terminal wore late afternoon; the yards wear
+// the hour after it. All original, all in code.
+export const YARDS_LOOK = {
+    key: 'yards',
+    parkKey: 'the-yards',           // the stage field #8858 sets to bind
+    sky: [
+        [0, '#46617e'],                 // early-evening zenith, deepening blue
+        [0.45, '#7e8b99'],              // the steel band, the sun already behind the city
+        [0.75, '#cf9a6e'],              // orange band, low over the freight side
+        [1, '#e0b884'],                 // horizon, the shift light's last warm
+    ],
+    sunSkyCol: '#ffc98e',               // the disc, low and orange through dust
+    glowTint: 0xdfa878,
+    fog: { color: 0xb5aea2, near: 30, far: 130 },   // the open yard's dust haze —
+                                                    // longer view than the shed's
+                                                    // interior (the terminal's 105)
+    envIntensity: 0.6,                  // evening: the strike of the yard lamps, dampened
+    // #8858 — the light-side cast fix (item 2's remainder): the freight hour's
+    // ORANGE lived in this tint, and every up-facing plane takes sun + hemiSky,
+    // so the 1.9 hour tanned the mid-ground ballast warm beige even with the
+    // cool coal pour under it. The tint now rides near-neutral warm-white: the
+    // ballast reads coal-cool (hemiSky's cool evening wins the up-faces), and
+    // the hour lands where the look page puts it — the sky's own orange band
+    // and disc (sunSkyCol/glowTint, untouched), the painted steel's own hues
+    // (oxide / rust / the shift-hour sodium-amber cap), and the sodium lamps'
+    // pools. The steel keeps its hour read from its paint, not from a tan.
+    sunTint: 0xf2e3d2, sunIntensity: 1.9,
+    hemiSky: 0x8fa3b8, hemiGround: 0x5c564e, hemiIntensity: 1.1,   // cool evening above,
+                                                 // ballast grey below: the yards' own signature
+    // the yards footprint (x 288–336, z −48..48 — east of the terminal, the
+    // world's east edge; mirrors PARK7)
+    footprint: { x0: 288, x1: 336, z0: -48, z1: 48 },
+    // ballast: the gravel bed under the track — cool neutral coal-grey,
+    // darker and colder than the lot's asphalt, no warm cast. The
+    // depth/slope/mottle laws still ride on top, so the maze and the run-out
+    // darken cool through the y law like every pour.
+    // #8858 — the pour read warm-leaning AND too light (r 0.44 > b 0.425 at
+    // ~0.43), so the 1.9 freight hour tanned the gravel into a warm beige the
+    // look page forbids ("cool coal-grey, no warm cast", "darker than the
+    // lot's asphalt"). Coal-grey is DARK: dropped the pour to a coal bed
+    // (≈0.31, darker than the lot's 0.34-0.37 asphalt) and leaned it cool
+    // WITHIN the #8858 neutrality law (every channel pair < 0.02 — the yards
+    // stays the one cast-free pour): b 0.325 > r 0.30. A dark cool bed
+    // reflects the hour as grey, not tan — the cast lands on the STEEL.
+    // Draw-only — zero sim bytes.
+    concrete: { r: 0.30, g: 0.31, b: 0.325 },
+}
+
+// #8858 — THE YARDS KIT: the freight yard's furniture on the flat ballast.
+// The yards is a working freight side — the kit is yard light and staged
+// freight, not park furniture: lamp standards hold the maze's south exit and
+// the run-out through the shift hour, and the crates stack against the west
+// wall where the hall's freight waits. Same laws as TERMINAL_KIT: anchors sit
+// on flat ballast (park7Height 0) clear of every ridden surface — the seat
+// stack, the maze walls, the climb, the platform, the legs and the dump, the
+// beam and the track; one hash, zero randomness; the sim never imports it, so
+// nothing here can touch a rule.
+const YARDS_ANCHORS = [
+    // the lamp standards — maze south exit, run-out, west approach
+    { kind: 'lamp', x: 300, z: 30 },
+    { kind: 'lamp', x: 307, z: 34 },
+    { kind: 'lamp', x: 326, z: -18 },
+    { kind: 'lamp', x: 332, z: -28 },
+    { kind: 'lamp', x: 292, z: -44 },
+    { kind: 'lamp', x: 306, z: -42 },
+    // the staged crates — against the west edge and off the run-out's line
+    { kind: 'crate', x: 307, z: 4 },
+    { kind: 'crate', x: 330, z: 20 },
+    { kind: 'crate', x: 320, z: -40 },
+    { kind: 'crate', x: 289.5, z: 10 },
+]
+export const YARDS_KIT = YARDS_ANCHORS.map((a, i) => ({
+    ...a,
+    ry: fr(i, 231) * Math.PI * 2,
+    s: 0.9 + fr(i, 232) * 0.25,
+    hue: Math.floor(fr(i, 233) * 3) % 3,
+    items: Array.from({ length: 3 }, (_, j) => ({
+        dx: (fr(i * 7 + j, 235) - 0.5) * 1.6,
+        dz: (fr(i * 7 + j, 236) - 0.5) * 1.6,
+        r: fr(i * 7 + j, 237) * Math.PI,
+    })),
+}))
 // #9140 — THE FIT-OUT LAW: the terminal's dressing is DISTRIBUTED ALONG THE
 // PLAYED LINE, not clustered at the edges. The scout's frame (the terminal
 // stream's own seat — tick 520, rider (244,10) facing WSW) showed the hall's
@@ -1269,6 +1359,54 @@ export const TERMINAL_LINE_KIT = TERMINAL_LINE_ANCHORS.map((a, i) => ({
         r: fr(i * 7 + j, 243) * Math.PI,
     })),
     look: STANDER_LOOKS[Math.min(STANDER_LOOKS.length - 1, Math.floor(fr(i, 234) * STANDER_LOOKS.length))],
+}))
+// #9169 — THE APRON LAW: the fit-out's own band ended at the transit lane, and
+// the hall's OPEN side — the ground band the run exits across, the mouth exit
+// ((251,16) -> (240,7)) — stayed the thinnest band in the terminal: pass 175's
+// read at the post-fit-out frames (`f2fa0e0`), named again at the repro camera
+// (tick 520, rider (244,10) on the exit diagonal): ONE anchor beside the line
+// (the post sign at (244.5,14)), ONE at the band's north edge (the lamp at
+// (244,4)) and the bench at (243,10) sitting 0.42 m from the traced line — no
+// green, no people, no light line, no mid-ground over a band the rider crosses
+// every run, against the environment-and-people bar (curb, verge, ledge, bin,
+// person in every meter of the skated path; structure at every height). The
+// band is the exit's own: x 240..253, z 4..18 — the open (west) side of the
+// hall, clear of the mezzanine + climb, both rail runs, the bearing wall, the
+// kicker, the crown, the desks and the seat by the #8820 kit law's own margins.
+// The dressing is #9140's family at the exit: planters for the green, the
+// waiting figures for the people, one bench, one post sign, one lamp standard
+// and one sorting crate — nine anchors BESIDE the exit line, both sides, the
+// line itself never dressed (measured: every anchor 2.1..4.8 m off the traced
+// diagonal, flat park6Height, 1.6 m off every other anchor). The height ladder
+// the bar names: 0.46 bench, 0.62 planter trough, 0.85 crate, 1.7 figure,
+// 2.4 sign board, 3.4 lamp head — structure at every height over the apron.
+// Same laws as TERMINAL_LINE_KIT: one hash, zero randomness; the sim never
+// imports it, so nothing here can touch a rule.
+export const TERMINAL_APRON_BAND = { x0: 240, x1: 253, z0: 4, z1: 18 }
+const TERMINAL_APRON_ANCHORS = [
+    // the OPEN side — the strip the exit crosses, the frame's foreground:
+    { kind: 'planter', x: 242, z: 13.5 },
+    { kind: 'lamp', x: 240.8, z: 12.2 },
+    { kind: 'bench', x: 246.5, z: 16.5 },
+    { kind: 'stand', x: 244.8, z: 16.8 },
+    { kind: 'planter', x: 243.2, z: 15.8 },
+    // the HALL side — between the exit and the transit band:
+    { kind: 'sign', x: 247.5, z: 8.2 },
+    { kind: 'stand', x: 244.6, z: 6.6 },
+    { kind: 'crate', x: 242.6, z: 5.6 },
+    { kind: 'planter', x: 250.2, z: 12.6 },
+]
+export const TERMINAL_APRON_KIT = TERMINAL_APRON_ANCHORS.map((a, i) => ({
+    ...a,
+    ry: fr(i, 251) * Math.PI * 2,
+    s: 0.9 + fr(i, 252) * 0.25,
+    hue: Math.floor(fr(i, 253) * 3) % 3,
+    items: Array.from({ length: 3 }, (_, j) => ({
+        dx: (fr(i * 7 + j, 261) - 0.5) * 1.6,
+        dz: (fr(i * 7 + j, 262) - 0.5) * 1.6,
+        r: fr(i * 7 + j, 263) * Math.PI,
+    })),
+    look: STANDER_LOOKS[Math.min(STANDER_LOOKS.length - 1, Math.floor(fr(i, 254) * STANDER_LOOKS.length))],
 }))
 // flat lawn — the north esplanade walk, the garden's south path, the east
 // walk, the west cross and the northeast stroll. Every path sits on ground

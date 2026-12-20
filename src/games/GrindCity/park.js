@@ -4,7 +4,9 @@
 //
 // Layout (metres, y up, park bounded to ±48):
 //   Plaza            flat y=0 everywhere the features don't reach
-//   Upper deck       y=3.2 north strip; front edge = long grindable coping
+//   Upper deck       y=3.2 north strip; front edge = long grindable coping;
+//                    west end = a 10 m rideable bank (#9122 — the win line
+//                    rides over it at speed instead of dying on the slab edge)
 //   Drop-in          ramp deck -> plaza (the speed-maker)
 //   Halfpipe         west, parabolic, 2.8 m deep, open both ends
 //   Bowl             east, rounded, 5 m deep
@@ -60,8 +62,20 @@ export const APRON_H = 1.1
 /** Park surface height at (x, z). Every feature blends to its neighbours. */
 export function parkHeight(x, z) {
     let h = 0
-    // Upper deck (north strip, solid slab to its z=-31 wall)
-    if (z <= -31) h += DECK_Y * band(x, -12, -10, 30, 32)
+    // Upper deck (north strip, solid slab to its z=-31 wall). THE WEST BANK
+    // (#9122): the slab's west end is a 10 m rideable shoulder, not a 2 m
+    // sheer fade — the recorded win line (frozen v0) rides into this end under
+    // the #8520 momentum floor, and the old face (peak grade 2.4, full G above
+    // the 0.55 hill band) ate it at 7.2 m/s: the 3.2 m climb demands 9.2 m/s
+    // at full G, so the line dead-stopped at (-10.7, -35.2) and #9077's escape
+    // rolled it back down — a crawl where it used to fly. The foot stays at
+    // -12 (the street-line kit's bin at -13.6 keeps its flat, #8948); the rise
+    // runs to -2, so the smoothstep's peak grade is 0.48 across the field and
+    // 0.42 along the line's own heading — in-band both directions, and the same
+    // 3.2 m climb costs g·0.55·3.2: a 7.2 m/s arrival crests at ~2 and the deck
+    // top's cruise floor carries it on at 6.5. The drop-in ramp (x -1..13)
+    // stays the designed way down; the bank is the west end's own answer.
+    if (z <= -31) h += DECK_Y * band(x, -12, -2, 30, 32)
     // Drop-in ramp: the deck's rideable way down (continuous with the slab edge)
     if (z < -17 && z > -31) h += DECK_Y * ss(0, 1, (-z - 17) / 14) * band(x, -1, 0.5, 11.5, 13)
     // Halfpipe (west): parabola u=(x+35)/10, floor -2.8
@@ -1101,9 +1115,101 @@ export const TERMINAL_RAILS = [
     { id: 'terminal-link', ax: 246.2, ay: 0.7, az: -14, bx: 243.2, by: 0.7, bz: -14, kind: 'rail' },
 ]
 
-// The composed array: plaza + East + quarry + commons + terminal — the East
-// composes with #8793's camera bill paid (#8793), and the terminal's two are
-// appended LAST (#8820: every stored grind.ri index into the earlier steel
+// #8858 — THE YARDS: the seventh park, east of the terminal. The terminal's
+// edge (288) is the seam; its desks and shaft crown end by 284, so the seam
+// column pours flat 0 and the parks are continuous by construction — the
+// same law #7770, #8727, #8780 and #8820 rode. The yards is where the city's
+// freight LEAVES the transit hall: ballast, container stacks and one gantry
+// the line climbs. Unlike every prior park its line is a CLIMB, not a
+// corridor: the container-maze floor (stacks as walls the line weaves) →
+// the gantry's climb → the crossbeam ride (the high steel that looks down on
+// the whole yard — the new vantage no park has) → the ballast run-out down
+// the worn rail-head. One continuous line, rideable start to finish without
+// dismounting (the college sheet's combo-climbing signature, built as an
+// original). The steel is the yards' own (YARDS_RAILS, appended LAST so
+// every stored grind.ri index rides untouched): the gantry beam and the worn
+// yard-track — furniture that exists nowhere else.
+export const PARK7 = {
+    key: 'the-yards',
+    name: 'THE YARDS',
+    x0: 288, x1: 336, z0: -48, z1: 48,
+}
+
+// THE STACKS: the container maze — freight boxes as walls. Row A (x 290..295)
+// and row B (x 299..304) stagger down the park's west half; the 4 m corridor
+// between the rows (x 295..299, banded to ~2.8 m of flat floor) is the line's
+// weaving lane, the z gaps its cross lanes. The tops are the ledges the line
+// pops onto (the lot's footing law: banded boxes, crisp edges); A1 is the
+// seat stack — the card's hot drop-in lands on its top and pops its crisp
+// south edge into the maze.
+export const STACKS7 = [
+    { x0: 290, x1: 295, z0: -40, z1: -34, h: 5.2 },   // A1 — the seat stack
+    { x0: 290, x1: 295, z0: -30, z1: -24, h: 2.6 },   // A2
+    { x0: 299, x1: 304, z0: -32, z1: -26, h: 5.2 },   // B2
+    { x0: 290, x1: 295, z0: -20, z1: -14, h: 5.2 },   // A3
+    { x0: 299, x1: 304, z0: -22, z1: -16, h: 2.6 },   // B3
+    { x0: 290, x1: 295, z0: -10, z1: -4, h: 2.6 },    // A4
+    { x0: 299, x1: 304, z0: -12, z1: -6, h: 5.2 },    // B4
+    { x0: 290, x1: 295, z0: 0, z1: 6, h: 5.2 },       // A5
+    { x0: 299, x1: 304, z0: 2, z1: 8, h: 2.6 },       // B5
+    { x0: 290, x1: 295, z0: 10, z1: 16, h: 2.6 },     // A6
+    { x0: 299, x1: 304, z0: 12, z1: 18, h: 5.2 },     // B6
+]
+
+// THE CLIMB + THE PLATFORM: the gantry's south leg. RAMP7 is RAMP6's
+// smoothstep law facing +x off the maze floor (the foot's zero grade the
+// roll-on, the crest's zero grade the hand-off) — 5.6 m over an 8 m run,
+// the dump's own proportion, so the climb rides like a grade and not a wall;
+// PLAT7 is the leg's base — the beam's mount deck at gantry height, its flat
+// top the ledge the beam rail rides 0.7 over (the house law, the gate-line's
+// own read).
+export const RAMP7 = { x0: 300, x1: 308, z0: 20, z1: 26, h: 5.6 }
+export const PLAT7 = { x0: 308, x1: 316, z0: 18, z1: 26, h: 5.6 }
+
+// THE NORTH LEG + THE DUMP: the beam's far bearing, and the way down. The
+// leg's top (5.6) is the pop-off deck at the beam's north end; RAMP7N is the
+// leg's east face poured down to the ballast — the crest's zero grade the
+// roll-off, the foot's zero grade the run-out's roll-on (the smoothstep
+// inverted, the dump law's own read). The leg and the dump's north band runs
+// to z -31, not -26: the tip exit (vy 1.2, sim.js) lands the rider ~3.6 m
+// north of the beam's end at cruise, and the pop-off's east turn reads TURN
+// 2.35 rad/s — ~0.65 s of deck at 7.1 m/s. A -26 edge gave the landing 0.3 m
+// (0.04 s): the rider rolled off the cliff before the turn. The -31 band is
+// the measured runway (probe: the pour rides, 7.9 -> 11.8 m/s down the face).
+// The foot re-cut 322 → 326 (#8858 re-measure, 2026-12-20): main's post-base
+// sim.js (the #9011-era wall-body/landing law among five commits) launched the
+// rider off the old 8 m face at (319.3, y 1.97) — airborne over the roll-on's
+// foot band, the press could never fire and the STREAM row went red on
+// trajectory drift, not on the steel. The 11 m run keeps the grounded follow
+// attached through the band: the rider rolls out at (320.97, -25.63) heading
+// 0.23 and the #8932 roll-on stands exactly as Jon answered it — five seeds
+// (7/13/29/44/61, byte-identical): press t 21.10 v 10.77 → catch x 332.8 at
+// t 22.23, tip pop, run-out at 22.7, no tumble (grindcheck ALL GREEN 1574/0).
+export const LEG7N = { x0: 310, x1: 314, z0: -31, z1: -20, h: 5.6 }
+export const RAMP7N = { x0: 314, x1: 326, z0: -31, z1: -20, h: 5.6 }
+
+// THE YARDS' STEEL: freight furniture that exists nowhere else. The gantry
+// beam (6.3 = the platform's 5.6 + the house 0.7, x 312 across z 22..-22 —
+// the crossbeam ride, the high steel that looks down on the whole yard) and
+// the worn yard-track (0.35 over the ballast at z -23 — the run-out's last
+// beat, the ledge-to-ledge read the gate-line proved). Appended LAST: every
+// stored grind.ri index rides untouched (the deck-bar precedent, #8096).
+export const YARDS_RAILS = [
+    { id: 'gantry-beam', ax: 312, ay: 6.3, az: 22, bx: 312, by: 6.3, bz: -22, kind: 'rail' },
+    // West end re-cut 324 → 321 (#8932, Jon: "Roll onto the worn rail, not a
+    // wall-plant. Preserve the roll-on intent.") — the rail head reaches west
+    // under the run-out's press window so the roll-on's descending pass latches
+    // instead of tipping out past the old 324 head. Verified five seeds
+    // (7/13/29/44/61, byte-identical): the foot press (320.83, -25.51) heading
+    // 0.23 at v 13.2 → catch x 332.7 at t 0.90 — lateral ~0.2 of the 0.6
+    // window, converged from the thin 0.55 hand-check — then the tip pop and
+    // the run-out; the grindcheck #8858 row rides the line end to end.
+    { id: 'yard-track', ax: 321, ay: 0.35, az: -23, bx: 334, by: 0.35, bz: -23, kind: 'rail' },
+]
+
+// The composed array: plaza + East + quarry + commons + terminal + lot — the
+// East composes with #8793's camera bill paid (#8793), and the yards' two are
+// appended LAST (#8858: every stored grind.ri index into the earlier steel
 // rides untouched, the deck-bar precedent #8096).
 // #8871 — the array's sixth source: PARK5_RAILS, the lot's own steel,
 // appended LAST (the TERMINAL_RAILS precedent, #8820) so every stored
@@ -1119,7 +1225,10 @@ export const TERMINAL_RAILS = [
 // own precedent). #9052 appended the terminal's link rail LAST inside
 // TERMINAL_RAILS — the seam re-pins once more: the terminal's three take
 // 25..27 and the lot's four 28..31 (#8793's own precedent).
-export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS]
+// #8858 appended the yards' two LAST after the lot (gantry-beam, yard-track
+// take 32..33) — the append-only law holds: every stored grind.ri index in
+// the six districts rides untouched.
+export const RAILS = [...PLAZA_RAILS, ...PARK2_RAILS, ...PARK3_RAILS, ...PARK4_RAILS, ...TERMINAL_RAILS, ...PARK5_RAILS, ...YARDS_RAILS]
 
 /** The terminal's surface height at (x, z). The same helper laws (ss/band),
  *  a different park: the mezzanine's climb and slab, the bearing wall and
@@ -1197,6 +1306,71 @@ export function park6ShadeAt(x, z) {
         s += park6Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
     }
     const conc = (s - 8 * park6Height(x, z)) / 8
+    return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
+}
+
+/** The yards' surface height at (x, z). The same helper laws (ss/band),
+ *  a different park: the container maze's stacks, the gantry's climb and
+ *  platform, the north leg and its dump — everything else flat ballast.
+ *  Pure and deterministic like all seven fields; flat 0 at the seam column
+ *  (288). */
+export function park7Height(x, z) {
+    let h = 0
+    // The stacks — the maze's container walls: banded boxes with crisp edges
+    // (the lot's footing law), the tops the ledges, the corridors the lanes.
+    for (const s of STACKS7) {
+        if (x > s.x0 - 0.6 && x < s.x1 + 0.6 && z > s.z0 - 0.6 && z < s.z1 + 0.6) {
+            h = Math.max(h, s.h * band(x, s.x0 - 0.6, s.x0, s.x1, s.x1 + 0.6) *
+                band(z, s.z0 - 0.6, s.z0, s.z1, s.z1 + 0.6))
+        }
+    }
+    // The climb — RAMP6's smoothstep law facing +x off the maze floor: the
+    // foot's zero grade is the roll-on, the crest hands the rider to the
+    // platform at gantry height.
+    if (x > RAMP7.x0 - 1 && x < RAMP7.x1 + 1 && z > RAMP7.z0 - 1 && z < RAMP7.z1 + 1) {
+        h = Math.max(h, RAMP7.h * ss(RAMP7.x0, RAMP7.x1, x) *
+            band(z, RAMP7.z0 - 1, RAMP7.z0, RAMP7.z1, RAMP7.z1 + 1))
+    }
+    // The platform — the south leg's base, the beam's mount deck.
+    if (x > PLAT7.x0 - 0.6 && x < PLAT7.x1 + 0.6 && z > PLAT7.z0 - 0.6 && z < PLAT7.z1 + 0.6) {
+        h = Math.max(h, PLAT7.h * band(x, PLAT7.x0 - 0.6, PLAT7.x0, PLAT7.x1, PLAT7.x1 + 0.6) *
+            band(z, PLAT7.z0 - 0.6, PLAT7.z0, PLAT7.z1, PLAT7.z1 + 0.6))
+    }
+    // The north leg — the beam's far bearing, its top the pop-off deck.
+    if (x > LEG7N.x0 - 0.6 && x < LEG7N.x1 + 0.6 && z > LEG7N.z0 - 0.6 && z < LEG7N.z1 + 0.6) {
+        h = Math.max(h, LEG7N.h * band(x, LEG7N.x0 - 0.6, LEG7N.x0, LEG7N.x1, LEG7N.x1 + 0.6) *
+            band(z, LEG7N.z0 - 0.6, LEG7N.z0, LEG7N.z1, LEG7N.z1 + 0.6))
+    }
+    // The dump — the north leg's east face poured down to the ballast: the
+    // crest's zero grade is the roll-off, the foot's zero grade the run-out's
+    // roll-on (the smoothstep inverted, the dump law's own read).
+    if (x > RAMP7N.x0 && x < RAMP7N.x1 + 1 && z > RAMP7N.z0 - 1 && z < RAMP7N.z1 + 1) {
+        h = Math.max(h, RAMP7N.h * (1 - ss(RAMP7N.x0, RAMP7N.x1, x)) *
+            band(z, RAMP7N.z0 - 1, RAMP7N.z0, RAMP7N.z1, RAMP7N.z1 + 1))
+    }
+    return h
+}
+
+/** The yards' gradient — park6GradAt's central-difference law on
+ *  park7Height. */
+export function park7GradAt(x, z) {
+    const e = 0.22
+    return {
+        gx: (park7Height(x + e, z) - park7Height(x - e, z)) / (2 * e),
+        gz: (park7Height(x, z + e) - park7Height(x, z - e)) / (2 * e),
+    }
+}
+
+/** The yards' baked shading — park6ShadeAt's ring-curvature law on
+ *  park7Height (VISUAL ONLY, the sim never sees it). */
+export function park7ShadeAt(x, z) {
+    const R = 1.7
+    let s = 0
+    for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4
+        s += park7Height(x + Math.cos(a) * R, z + Math.sin(a) * R)
+    }
+    const conc = (s - 8 * park7Height(x, z)) / 8
     return 1 - Math.min(0.26, Math.max(0, conc * 0.7)) + Math.min(0.08, Math.max(0, -conc * 0.7))
 }
 
@@ -2307,27 +2481,34 @@ export const MESH_STEP = 0.8
 // its node heights byte-identical: columns are added only at the far east,
 // and the seam column at PARK5.x1 still reads park5Height (its curb ends at
 // 236, flat 0 — the same height the terminal's floor pours).
-export const MESH_EAST = PARK6.x1
+// #8858 — THE YARDS extends the same law once more: MESH_EAST is the WORLD's
+// east edge (PARK7.x1), and the seam law gains its seventh field east of
+// PARK6.x1. Every column west keeps its node heights byte-identical: columns
+// are added only at the far east, and the seam column at PARK6.x1 still reads
+// park6Height (the terminal's desks and crown end by 284, flat 0 — the same
+// height the yards' ballast pours).
+export const MESH_EAST = PARK7.x1
 /** The ground the sim rides and the mesh draws — ONE law, one source (the
  *  slice-69 standing): the plaza's field west of the seam, the district's
  *  east of it, the quarry's east of the district's edge, the commons' east
  *  of the quarry's, the lot's east of the commons', the terminal's east of
- *  the lot's. Pure and deterministic like all six fields. */
+ *  the lot's, the yards' east of the terminal's. Pure and deterministic like
+ *  all seven fields. */
 export function groundHeightAt(x, z) {
-    return x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
+    return x > PARK6.x1 ? park7Height(x, z) : x > PARK5.x1 ? park6Height(x, z) : x > PARK4.x1 ? park5Height(x, z) : x > PARK3.x1 ? park4Height(x, z) : x > PARK2.x1 ? park3Height(x, z) : x > MESH_RANGE ? park2Height(x, z) : parkHeight(x, z)
 }
 /** The gradient half of the same seam law — gradAt west, park2GradAt
  *  second, park3GradAt third, park4GradAt fourth, park5GradAt fifth,
- *  park6GradAt east. */
+ *  park6GradAt sixth, park7GradAt east. */
 export function groundGradAt(x, z) {
-    return x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
+    return x > PARK6.x1 ? park7GradAt(x, z) : x > PARK5.x1 ? park6GradAt(x, z) : x > PARK4.x1 ? park5GradAt(x, z) : x > PARK3.x1 ? park4GradAt(x, z) : x > PARK2.x1 ? park3GradAt(x, z) : x > MESH_RANGE ? park2GradAt(x, z) : gradAt(x, z)
 }
 /** The baked-shading half of the same seam law (VISUAL ONLY, like shadeAt):
  *  shadeAt west, park2ShadeAt second, park3ShadeAt third, park4ShadeAt
- *  fourth, park5ShadeAt fifth, park6ShadeAt east — the terminal ages by its
- *  own curvature. */
+ *  fourth, park5ShadeAt fifth, park6ShadeAt sixth, park7ShadeAt east — the
+ *  yards ages by its own curvature. */
 export function groundShadeAt(x, z) {
-    return x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
+    return x > PARK6.x1 ? park7ShadeAt(x, z) : x > PARK5.x1 ? park6ShadeAt(x, z) : x > PARK4.x1 ? park5ShadeAt(x, z) : x > PARK3.x1 ? park4ShadeAt(x, z) : x > PARK2.x1 ? park3ShadeAt(x, z) : x > MESH_RANGE ? park2ShadeAt(x, z) : shadeAt(x, z)
 }
 // #8161 — THE GATE opens: the district's own east edge is the east branch's
 // bound. The plaza's clamp (±BOUND = 48) sits inside the seam (52) — the
@@ -2377,6 +2558,14 @@ export const LOT_SEAT = { x: 220, z: -42 }
 // their own ground.
 export const TERMINAL_BOUND = PARK6.x1
 export const TERMINAL_SEAT = { x: 252, z: -19 }
+// #8858 — THE YARDS's gate: its own east edge is its bound, and its seat is
+// the top of the seat stack (A1, 5.2 m over the ballast) — the card's hot
+// drop-in lands on the container's top and pops its crisp south edge into the
+// maze, the climb through the architecture starts at the top of it. The other
+// six seats never move: byte-identical by construction, each park's cards
+// dropping on their own ground.
+export const YARDS_BOUND = PARK7.x1
+export const YARDS_SEAT = { x: 292.5, z: -37 }
 export function meshHeightAt(x, z) {
     // #8161 — the district grid: the same MESH_STEP lattice running east from
     // the seam column to MESH_EAST. Node heights come from groundHeightAt —

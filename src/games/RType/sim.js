@@ -90,6 +90,33 @@ export const DOBK_ALT = {
     snapEvery: 150,   // ticks between snaps, counted only while retreating
 }
 
+// #9199 THE WOUND BEYOND THE ROAD'S GATE: the hidden road's fork used to end
+// at the same walker's beat (#8508's gate, #9191's pace) — a pacing place,
+// not a different fight. The cabinet's fork forked into WHOLE places; now the
+// road's gate fall wakes what grows behind it: a pinned mass of the wound's
+// own flesh, sealed from sky to floor until its fissure gapes, answering in
+// an authored rotation — spore ring, gap wave, aimed lance. Zero rng: the
+// rotation is authored, the wave's gap drifts on tick arithmetic, the lances
+// aim at live positions. The straight road is untouched — its gate still ends
+// the stage, byte for byte (#2911's law stands).
+export const DOBK_BEYOND = {
+    hp: 36,           // a deeper appetite than the gate's — the gamble ends hotter
+    top: FIELD_TOP + 2,   // the mass seals the road from sky to floor: no alley
+    bot: FIELD_BOT - 2,   // under it, no sliver over its head — the wound IS the place
+    station: 226,      // screen-x of the mass's face — deeper than the gate's station
+    firstRest: 120,    // ticks the mass sleeps before the first heart-beat
+    openT: 46,         // the gape window, phase one — the only door the fire knows
+    openTFast: 34,     // …and phase two holds it open a breath less
+    restT: 132,        // the sleep between beats
+    restTFast: 92,     // …and phase two's sleep is shorter
+    ringSpeed: 1.05,
+    waveSpeed: 1.15,
+    gapHalf: 26,       // the wave's authored gap — a hand's width each side
+    lanceSpeed: 2.5,
+    lanceSpeedFast: 2.9,
+}
+const BEYOND_ROT = ['ring', 'wave', 'lance'] // the heart-beat's authored rotation
+
 // #8024 item 2 — THE COLONY (leg 1's identity): the cabinet's first area is
 // the inside of a Bydo colony — walls above and below, turrets mounted on
 // them, the flight threading a breathing corridor. "Inside the wound", not
@@ -1299,6 +1326,30 @@ function startDobk(gs) {
     gs.events.push('dobkarrive')
 }
 
+// #9199 the wound beyond the road's gate: the gate's fall does not end the
+// taken road — the mass behind it wakes. Pinned deeper than the gate's
+// station, it seals the field from sky to floor and breathes on a heart-beat
+// clock. The field clears and the camera stays locked: the fight IS the stage
+// now. Its death is the road's clear (the shared death train hands over).
+export function startBeyond(gs) {
+    gs.enemies.length = 0
+    gs.bullets.length = 0
+    gs.missiles.length = 0
+    gs.dobk = {
+        beyond: 1,
+        x: gs.camX + DOBK_BEYOND.station,
+        bodyTop: DOBK_BEYOND.top, bodyBot: DOBK_BEYOND.bot,
+        hp: Math.round(DOBK_BEYOND.hp * gs.hpMul),
+        max: Math.round(DOBK_BEYOND.hp * gs.hpMul),
+        mouth: 'closed', mouthT: DOBK_BEYOND.firstRest,
+        walkT: 0,       // the breath clock: runs always; the mass pulses on it
+        flashT: 0, dyingT: 0,
+        verb: BEYOND_ROT[0], beats: 1, raged: 0, at: gs.tick,
+    }
+    gs.banner = 0
+    gs.events.push('beyondrise')
+}
+
 // the maw's answer: a telegraphed fan of three fireballs aimed at the nearer
 // hull, loose at 1.35 — and unlike every other round in the convoy these
 // BOUNCE off the ceiling and floor, so the safe lane keeps moving (marked
@@ -1346,6 +1397,64 @@ function fireDobkSnap(gs) {
     }
     dk.flashT = 7
     gs.events.push('dobkfire')
+}
+
+// #9199 the mass's own language — three verbs on the heart-beat:
+//  ring:  the heart exhales a full circle of spores; the left half is the
+//         dodge, the right half the horizon eating it.
+//  wave:  a wall of spore striding left with ONE authored gap in it — be in
+//         the gap when it passes. The hull is four pixels tall and the wall's
+//         dots are six apart, so between the dots there is no through.
+//  lance: three fast lines at the nearer hull — read them or outrun them.
+// The mass does not miss twice on purpose: the lances re-aim every beat.
+function fireBeyond(gs, verb, hot) {
+    const dk = gs.dobk
+    const px = dk.x + 12, py = DOBK.mouthY
+    if (verb === 'ring') {
+        for (let i = 0; i < 12; i++) {
+            const a = (Math.PI * 2 * i) / 12
+            gs.bullets.push({ id: gs.nextId++, x: px, y: py, vx: Math.cos(a) * DOBK_BEYOND.ringSpeed, vy: Math.sin(a) * DOBK_BEYOND.ringSpeed, ring: 1 })
+        }
+    } else if (verb === 'wave') {
+        // the gap's centre drifts on tick arithmetic — authored, not rolled
+        const span = FIELD_BOT - FIELD_TOP
+        const gapC = FIELD_TOP + 34 + ((Math.sin(gs.tick / 80) + 1) / 2) * (span - 68)
+        for (let y = FIELD_TOP + 4; y <= FIELD_BOT - 4; y += 6) {
+            if (Math.abs(y - gapC) < DOBK_BEYOND.gapHalf) continue
+            gs.bullets.push({ id: gs.nextId++, x: dk.x - 4, y, vx: -DOBK_BEYOND.waveSpeed, vy: 0, wave: 1 })
+        }
+    } else {
+        const tp = nearestPilot(gs, px, py)
+        const base = Math.atan2(tp.y - py, tp.x - px)
+        const sp = hot ? DOBK_BEYOND.lanceSpeedFast : DOBK_BEYOND.lanceSpeed
+        for (const off of [-0.07, 0, 0.07]) {
+            gs.bullets.push({ id: gs.nextId++, x: px, y: py, vx: Math.cos(base + off) * sp, vy: Math.sin(base + off) * sp, lance: 1 })
+        }
+    }
+    dk.flashT = 7
+    gs.events.push('dobkfire')
+}
+
+// #9199 the heart-beat: the mass sleeps (sealed hide), telegraphs (the
+// fissure opens — the rim glints like every maw in the wound), gapes (its
+// verb answers) and seals again. The rotation turns on the authored list —
+// ring, wave, lance — and past half its pool the heart RACES: shorter sleep,
+// shorter gape, hotter lances. The rage flag fires once, on the crossing.
+function beyondBeat(gs, dk) {
+    dk.walkT += 1
+    if (dk.flashT > 0) dk.flashT -= 1
+    const hot = dk.hp <= dk.max / 2
+    if (hot && !dk.raged) { dk.raged = 1; gs.events.push('beyondrage') }
+    dk.mouthT -= 1
+    if (dk.mouthT <= 0) {
+        if (dk.mouth === 'closed') { dk.mouth = 'opening'; dk.mouthT = 26; gs.events.push('dobkopen') }
+        else if (dk.mouth === 'opening') { dk.mouth = 'open'; dk.mouthT = hot ? DOBK_BEYOND.openTFast : DOBK_BEYOND.openT; fireBeyond(gs, dk.verb, hot) }
+        else if (dk.mouth === 'open') { dk.mouth = 'closing'; dk.mouthT = 18; gs.events.push('dobkshut') }
+        else {
+            dk.mouth = 'closed'; dk.mouthT = hot ? DOBK_BEYOND.restTFast : DOBK_BEYOND.restT
+            dk.verb = BEYOND_ROT[dk.beats % 3]; dk.beats += 1 // the rotation turns; no rng
+        }
+    }
 }
 
 // ---- death / clear ---------------------------------------------------------
@@ -1705,7 +1814,7 @@ function runWorld(gs, pad, frozen, pad2) {
                 dk.hp = 0
                 dk.dyingT = 240
                 addScore(gs, 2500)
-                gs.events.push('dobkdie', 'bigboom')
+                gs.events.push(dk.beyond ? 'beyonddie' : 'dobkdie', 'bigboom') // #9199: the mass dies in its own voice
                 gs.bullets.length = 0
                 gs.missiles.length = 0
             }
@@ -2039,36 +2148,39 @@ function runWorld(gs, pad, frozen, pad2) {
     // there is no vent to hunt, only 26 hits of appetite to spend.
     const dk = gs.dobk
     if (dk && dk.dyingT === 0) {
-        if (dk.x > dk.targetX) dk.x += dk.vx
-        else if (dk.pacing) {
-            // #9191: the road's gate does not plant — it paces its bridgehead.
-            // The beat runs between the station and the alley a hand's width
-            // left of it: advancing (dir -1) toward the pilots' lanes,
-            // retreating (dir +1) back onto the station. The retreat half of
-            // the beat carries the snap volley; the maw keeps its own clock.
-            const lo = gs.camX + DOBK.station - DOBK_ALT.paceLo
-            const hi = gs.camX + DOBK.station
-            dk.x += dk.dir * DOBK_ALT.paceSpeed
-            if (dk.x <= lo) { dk.x = lo; dk.dir = 1 }
-            else if (dk.x >= hi) { dk.x = hi; dk.dir = -1 }
-            if (dk.dir > 0) {
-                dk.snapT -= 1
-                if (dk.snapT <= 0) { fireDobkSnap(gs); dk.snapT = DOBK_ALT.snapEvery }
+        if (dk.beyond) beyondBeat(gs, dk) // #9199: the mass beyond the gate breathes on its own clock
+        else {
+            if (dk.x > dk.targetX) dk.x += dk.vx
+            else if (dk.pacing) {
+                // #9191: the road's gate does not plant — it paces its bridgehead.
+                // The beat runs between the station and the alley a hand's width
+                // left of it: advancing (dir -1) toward the pilots' lanes,
+                // retreating (dir +1) back onto the station. The retreat half of
+                // the beat carries the snap volley; the maw keeps its own clock.
+                const lo = gs.camX + DOBK.station - DOBK_ALT.paceLo
+                const hi = gs.camX + DOBK.station
+                dk.x += dk.dir * DOBK_ALT.paceSpeed
+                if (dk.x <= lo) { dk.x = lo; dk.dir = 1 }
+                else if (dk.x >= hi) { dk.x = hi; dk.dir = -1 }
+                if (dk.dir > 0) {
+                    dk.snapT -= 1
+                    if (dk.snapT <= 0) { fireDobkSnap(gs); dk.snapT = DOBK_ALT.snapEvery }
+                }
             }
-        }
-        dk.walkT += 1
-        if (dk.walkT % 26 === 0) gs.events.push('dobkstep') // the ground takes note
-        if (dk.flashT > 0) dk.flashT -= 1
-        dk.mouthT -= 1
-        if (dk.mouthT <= 0) {
-            if (dk.mouth === 'closed') { dk.mouth = 'opening'; dk.mouthT = 30; gs.events.push('dobkopen') }
-            else if (dk.mouth === 'opening') { dk.mouth = 'open'; dk.mouthT = 70; if (gs.route === 1) fireDobkAlt(gs); else fireDobk(gs) } // #8508: the road's gate answers with its own fan
-            else if (dk.mouth === 'open') { dk.mouth = 'closing'; dk.mouthT = 30 }
-            else { dk.mouth = 'closed'; dk.mouthT = 150 + ((gs.tick * 7) % 60); gs.events.push('dobkshut') }
+            dk.walkT += 1
+            if (dk.walkT % 26 === 0) gs.events.push('dobkstep') // the ground takes note
+            if (dk.flashT > 0) dk.flashT -= 1
+            dk.mouthT -= 1
+            if (dk.mouthT <= 0) {
+                if (dk.mouth === 'closed') { dk.mouth = 'opening'; dk.mouthT = 30; gs.events.push('dobkopen') }
+                else if (dk.mouth === 'opening') { dk.mouth = 'open'; dk.mouthT = 70; if (gs.route === 1) fireDobkAlt(gs); else fireDobk(gs) } // #8508: the road's gate answers with its own fan
+                else if (dk.mouth === 'open') { dk.mouth = 'closing'; dk.mouthT = 30 }
+                else { dk.mouth = 'closed'; dk.mouthT = 150 + ((gs.tick * 7) % 60); gs.events.push('dobkshut') }
+            }
         }
     } else if (dk && dk.dyingT > 0) {
         dk.dyingT -= 1
-        dk.x += 0.4
+        if (!dk.beyond) dk.x += 0.4 // #9199: the wreck staggers right; the rooted mass does not
         // the wreck staggers right under its own weight: a boom train walks
         // the legs (buckling first, front to back) and then the hull seams.
         const k = 240 - dk.dyingT
@@ -2083,7 +2195,14 @@ function runWorld(gs, pad, frozen, pad2) {
             gs.lastHitY = 52 + ((k * 53) % 94)
             gs.events.push('boom')
         }
-        if (dk.dyingT <= 0) { gs.dobk = null; stageClear(gs) }
+        if (dk.dyingT <= 0) {
+            gs.dobk = null
+            // #9199: the road's gate fall wakes the wound beyond it — the fork
+            // buys a DIFFERENT fight, the cabinet's whole second place. The
+            // straight road's gate still ends the stage, byte for byte.
+            if (gs.route === 1 && !dk.beyond) startBeyond(gs)
+            else stageClear(gs)
+        }
     }
 
     // #2925 Options-launch (L): press while orbs ride the mounts and the pair
@@ -2640,14 +2759,23 @@ function runWorld(gs, pad, frozen, pad2) {
         // pool. The slab takes fire from body-top to body-bottom; below it the
         // leg alley is open sky, but each strut is still the tank's own leg.
         if (!dead && dk && dk.dyingT === 0 && q.x + lance(q) >= dk.x) {
-            let struck = q.y >= DOBK.bodyTop && q.y <= DOBK.bodyBot
-            if (!struck && q.y > DOBK.bodyBot) {
+            // #9199: the mass beyond the gate is its own body — its band seals
+            // the field, and until the fissure gapes the hide eats the fire
+            // the way the fortress's plating did (#2835's clank law).
+            const bTop = dk.beyond ? dk.bodyTop : DOBK.bodyTop
+            const bBot = dk.beyond ? dk.bodyBot : DOBK.bodyBot
+            let struck = q.y >= bTop && q.y <= bBot
+            if (!struck && !dk.beyond && q.y > bBot) {
                 for (let li = 0; li < 4; li++) {
                     const lx = dk.x + 12 + li * 34 + Math.sin(dk.walkT * 0.12 + li * Math.PI) * 6
                     if (Math.abs(q.x + lance(q) - lx) < 6) { struck = true; break }
                 }
             }
-            if (struck) {
+            // #9199: the sealed hide eats the fire WHOLE — the shot rings and
+            // dies, and it bites nothing (the gape window is the only door)
+            const sealed = struck && dk.beyond && dk.mouth !== 'open'
+            if (sealed) { gs.events.push('clank'); dead = true }
+            if (struck && !sealed) {
                 dk.hp -= q.kind === 'w' ? 2 : q.kind === 'l' ? q.size + 1 : q.charged ? q.size + 2 : 1
                 gs.lastHitX = dk.x + 14; gs.lastHitY = q.y
                 dk.flashT = 4
@@ -2656,7 +2784,7 @@ function runWorld(gs, pad, frozen, pad2) {
                     dk.hp = 0
                     dk.dyingT = 240
                     addScore(gs, 2500)
-                    gs.events.push('dobkdie', 'bigboom')
+                    gs.events.push(dk.beyond ? 'beyonddie' : 'dobkdie', 'bigboom') // #9199: the mass dies in its own voice
                     gs.bullets.length = 0
                     gs.missiles.length = 0
                 }
@@ -2796,9 +2924,11 @@ function runWorld(gs, pad, frozen, pad2) {
             if (killShip(gs, s, gs, 'fortress')) return
         }
         if (dk && dk.dyingT === 0 && dk.x < gs.camX + W - 4 && s.x + 5 > dk.x + 4 &&
-            s.y + 4 > DOBK.bodyTop && s.y - 4 < DOBK.bodyBot) {
+            s.y + 4 > (dk.beyond ? dk.bodyTop : DOBK.bodyTop) && s.y - 4 < (dk.beyond ? dk.bodyBot : DOBK.bodyBot)) {
             // #2911: the hull slab is a wall — but the leg alley under the belly
             // is open sky. The tank's face grinds what stands in front of it.
+            // #9199: the mass beyond the gate has no alley — its face is the
+            // whole field's wall, sky to floor.
             if (killShip(gs, s, gs, 'dobk')) return
         }
     }
@@ -3778,7 +3908,7 @@ export function stateHash(gs) {
         for (const c of gs.p2.cores) { mix(c.hp); mix(c.mouth.length); mix(c.enraged ? 1 : 0) }
     }
     mix(gs.dobk ? 1 : 0) // #2911: the gate is sim truth
-    if (gs.dobk) { mix(gs.dobk.x); mix(gs.dobk.hp); mix(gs.dobk.mouth.length); mix(gs.dobk.walkT) }
+    if (gs.dobk) { mix(gs.dobk.x); mix(gs.dobk.hp); mix(gs.dobk.mouth.length); mix(gs.dobk.walkT); if (gs.dobk.beyond) mix(gs.dobk.beats) } // #9199: the rotation's turn rides the hash
     const wg = gs.wing // S4 seat two (null => solo: one mix, old-era shape)
     mix(wg ? 1 : 0)
     if (wg) {

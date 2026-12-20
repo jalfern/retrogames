@@ -353,34 +353,52 @@ function buildBackground() {
     return cv
 }
 
-// The Vigil Hall's own stone (#8127 stage 12, the sameness pass): tall narrow
-// gothic panels — the watch-hall's wall was cut for HEIGHT, not for width.
-// Vertical joints run the full course and every fourth column is a lighter
-// quoin strip, so the wall reads as standing stone beside the Gate Hall's
-// warm small brick, the throne's drafted ashlar and the corridor's grid
-// (docs/ART.md Rule 3). The two halls the keeper walks back-to-back through
-// the descent must not read as one room with the lights lowered.
+// The Vigil Hall's own stone (#8127 stage 12, the sameness pass; re-bonded
+// #9208): courses of 18x10 cut stone, each course shifted half a pitch so no
+// vertical joint runs the field — the unbonded grid of the first cut read as
+// wallpaper on the contact sheet, which is the failure the sameness pass
+// exists to catch. Tone moves in slow four-step bands (a coarse course/bay
+// hash) and per-block weathering shifts one step at most, so the field reads
+// as cut stone lit from one side instead of salt-and-pepper. The quoin bays —
+// the long-and-short rhythm — survive, shifting with the bond. Two mouldings
+// give the field its architecture: a string course under the windows, a
+// cap-lit dado at the play line (docs/ART.md Rule 3).
+const VSTONE = ['#242b3a', '#293040', '#2e3648', '#343d52']   // cold hue-220 family
 function paintVigilStone(g) {
     g.fillStyle = '#171c26'                     // the joint — cold, deep
     g.fillRect(0, 0, W, GROUND_Y)
-    for (let c = -1; c * 12 < W; c++) {
-        const x = c * 12
-        const quoin = ((c % 4) + 4) % 4 === 0   // the long-and-short rhythm
-        for (let r = -1; r * 22 < GROUND_Y; r++) {
-            const y = r * 22
-            const hsh = brickHash(r, c)
-            g.fillStyle = quoin
-                ? (hsh > 0.5 ? '#3d475c' : '#384154')
-                : hsh > 0.66 ? '#2c3444' : hsh > 0.33 ? '#272e3d' : '#222937'
-            g.fillRect(x + 2, y + 2, 8, 18)
-            g.fillStyle = quoin ? '#465166' : '#313949'   // the cold top light
-            g.fillRect(x + 2, y + 2, 8, 1)
-            g.fillStyle = '#12161f'                     // the joint under-shadow
-            g.fillRect(x + 2, y + 19, 8, 1)
-            if (hsh > 0.94) { g.fillStyle = '#414c62'; g.fillRect(x + 3, y + 9, 3, 1) }  // a chisel mark
-            if (hsh < 0.07) { g.fillStyle = '#161b25'; g.fillRect(x + 4, y + 13, 4, 3) } // a pit in the cut
+    for (let r = 0; r * 10 < GROUND_Y; r++) {
+        const off = r % 2 ? 9 : 0               // half-pitch bond per course
+        for (let c = -1; c * 18 + off < W; c++) {
+            const x = c * 18 + off, y = r * 10
+            const band = brickHash(r >> 1, (c >> 2) + (r >> 1) * 7)
+            const grain = brickHash(r, c)
+            let step = band > 0.72 ? 3 : band > 0.45 ? 2 : band > 0.2 ? 1 : 0
+            if (((c >> 2) + 64) % 4 === 0) step = Math.min(3, step + 1)  // a quoin bay
+            if (grain > 0.9) step = Math.min(3, step + 1)                // one step of weather
+            else if (grain < 0.08) step = Math.max(0, step - 1)
+            g.fillStyle = VSTONE[step]
+            g.fillRect(x + 1, y + 1, 16, 8)
+            g.fillStyle = '#3a445c'                   // the cold top light
+            g.fillRect(x + 1, y + 1, 16, 1)
+            if (grain < 0.05) {                      // a pit in the cut, sparse by course
+                g.fillStyle = '#161b25'
+                g.fillRect(x + 3 + (Math.floor(grain * 400) % 9), y + 4, 4, 2)
+            }
         }
     }
+    // the string course under the windows: lit nose, face, shadow under
+    g.fillStyle = '#465166'
+    g.fillRect(0, 86, W, 1)
+    g.fillStyle = '#313949'
+    g.fillRect(0, 87, W, 2)
+    g.fillStyle = '#12161f'
+    g.fillRect(0, 89, W, 1)
+    // the dado at the play line: a cap course, then a recessed dark base
+    g.fillStyle = '#465166'
+    g.fillRect(0, 186, W, 2)
+    g.fillStyle = '#1d2330'
+    g.fillRect(0, 188, W, GROUND_Y - 188)
 }
 
 // ── the Vigil Hall (room 1): the gallery, the stair strip, no ledge ────────
@@ -391,6 +409,13 @@ function buildBackground1() {
     paintVigilStone(g)
     g.fillStyle = 'rgba(70,100,180,0.08)'   // cold wash — the keep's heart
     g.fillRect(0, 0, W, GROUND_Y)
+    // a soft base shadow deepens the wall/floor seam so the floor reads as
+    // its own stone and not the wall's feet (#9208, value separation)
+    const bs = g.createLinearGradient(0, GROUND_Y - 40, 0, GROUND_Y)
+    bs.addColorStop(0, 'rgba(8,10,16,0)')
+    bs.addColorStop(1, 'rgba(8,10,16,0.32)')
+    g.fillStyle = bs
+    g.fillRect(0, GROUND_Y - 40, W, 40)
 
     // windows higher and closer together — this hall is narrower in feel
     archWindow(g, 104, 40, 36, 44, false)

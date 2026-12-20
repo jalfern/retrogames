@@ -285,6 +285,28 @@ not from its siblings:
 - **Draw-only.** No rule, control, difficulty or hash moves; the gallery,
   stair strip, door and candles draw exactly as before.
 
+### Stage-13 addendum — the Vigil stone bonds (#9208, revises the page, reason: the sameness pass)
+
+- **The unbonded grid failed the contact sheet.** Stage 12 cut the Vigil's
+  stone as tall narrow panels with vertical joints running the full course;
+  on a seven-cell sheet the hall read as ~80% grey-blue grid — every joint
+  unbroken, every slab its own three-tone lottery, the field salting-and-
+  peppering into noise where every neighbour cell had depth layers. The wall
+  now cuts in 18x10 courses, each course shifted half a pitch so no joint
+  runs the field; tone moves in slow four-step bands with at most one step
+  of weathering per block, so the field reads as cut stone lit from one side.
+- **The quoin bays survive, shifted with the bond.** The long-and-short
+  rhythm stays — every fourth bay a step lighter — but its edges stagger
+  with the courses instead of ruling the field.
+- **Two mouldings give the field its architecture:** a string course under
+  the windows (lit nose, face, shadowed soffit) and a cap-lit dado at the
+  play line over a recessed dark base; a soft base shadow deepens the
+  wall/floor seam so the floor reads as its own stone, not the wall's feet.
+- **Draw-only.** No rule, control, difficulty or hash moves; the gallery,
+  stair strip, door, moon shafts and candles draw exactly as before. The
+  cold hue-220 family, the deep joints and the moon-not-fire light law are
+  untouched.
+
 ### The demon addendum — the demon beneath the crown (#8629, revises the page, reason: the king was a vessel)
 
 - **The wash is interrupted.** The stage's one cared-for moment: when the
