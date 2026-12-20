@@ -17,7 +17,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { makeGame, step, loadHeat, CFG, fmtTime, RIDER_COLORS, cloneGame, stateHash, CARVE_FADE, GRAB_NAMES, flipDirFromTilt, bodyFromTilt, trickPreview, PLACE_PTS, push, rankLabel, ROSTER } from './sim.js'
-import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, loadVenues, saveVenues, qualifiesVenues, VENUE_LAWS } from './progress.js'
+import { loadUnlocks, saveUnlocks, qualifies, STARTERS, beatBest, loadFreerideBest, saveFreerideBest, loadCareer, saveCareer, bankCareer, medalFor, xpFor, rankFor, payCues, loadVenues, saveVenues, qualifiesVenues, VENUE_LAWS } from './progress.js'
 import { decide } from './planner.js'
 import { RiderPortrait } from './portraits.jsx'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
@@ -1063,10 +1063,15 @@ const SSXGame = () => {
                 const medal = medalFor({ mode: g.mode, end: g.end, place: g.place, score: p.score })
                 const xp = xpFor({ mode: g.mode, end: g.end, place: g.place, score: p.score })
                 let careerNext = null
+                let rankUp = false
                 if (medal || xp > 0) {
-                    careerNext = bankCareer(loadCareer(), { medal, xp })
+                    // #9283 item 2: the ceremony needs the book BEFORE the pay —
+                    // the rank walk is the pair of ranks this bank straddles.
+                    const careerPrev = loadCareer()
+                    careerNext = bankCareer(careerPrev, { medal, xp })
                     saveCareer(careerNext)
                     setCareer(careerNext)
+                    rankUp = rankFor(careerPrev.xp) !== rankFor(careerNext.xp)
                 }
                 setResult({
                     mode: g.mode,
@@ -1097,6 +1102,10 @@ const SSXGame = () => {
                     // #9002 scout: the career's pay — medal, XP and the book
                     // the run grew (null for a ride that banks nothing).
                     medal, xp, career: careerNext,
+                    // #9283 item 2: the run walked a rank mark — the sheet's
+                    // ceremony swells after the sting (the audio effect reads
+                    // this; undefined on fabricated sheets = no swell).
+                    rankUp,
                     // #9022: couch 2P — seat 2's own book rides the sheet.
                     // Race books a place (final + per heat), freeride books
                     // tricks/bails by seat, showoff books the seat's score.
@@ -1935,15 +1944,16 @@ const SSXGame = () => {
                 // podium without grinding the house (the earn laws stay proven
                 // in ssxcheck). DEV-only: fabricates the sheet's own book shape;
                 // exit rides the sheet's normal any-key path back to attract.
-                resultPreview: () => {
+                resultPreview: (opts = {}) => {
                     setResult({
                         mode: 'showoff', end: 'win', why: 'SHOWOFF CLEARED — 39772 pts beats the house 8000',
                         riderSeat: 1, tricks: 12, crashes: 1, place: 1, score: 39772, online: false,
                         earned: ['SIG'], earnedVenues: [], venue: null,
                         rideT: 0, best: null, newBest: false,
                         standings: null, heats: [], heatTimes: [],
-                        medal: 'BRONZE', xp: 398, career: { medals: { GOLD: 0, SILVER: 0, BRONZE: 1 }, runs: 1, xp: 398 },
+                        medal: opts.medal || 'BRONZE', xp: 398, career: { medals: { GOLD: 0, SILVER: 0, BRONZE: 1 }, runs: 1, xp: 398 },
                         twoP: false, tricks2: 0, crashes2: 0, place2: null, end2: null, heats2: [], score2: 0,
+                        rankUp: !!opts.rankUp, // #9283 item 2: the swell rides the same sheet shape
                     })
                     setMode('over')
                     return 'DEV lever: ceremony sheet previewed'
@@ -2353,6 +2363,20 @@ const SSXGame = () => {
         ro.observe(el)
         return () => ro.disconnect()
     }, [])
+    // #9283 item 2: the pay ceremony speaks. The sheet opens with the run's
+    // medal and rank walk — a tier-aware sting, then the rank-up swell after
+    // it (payCues, pure in progress.js) — scheduled once per sheet through
+    // the house controller. The ref guard keeps StrictMode's double effect
+    // (and any re-render holding the same sheet) from paying twice.
+    const paidRef = useRef(null)
+    useEffect(() => {
+        if (!result || paidRef.current === result) return
+        paidRef.current = result
+        for (const c of payCues({ medal: result.medal, rankUp: result.rankUp })) {
+            if (c.kind === 'sweep') audioController.playSweep(c.freq, c.to, c.dur, c.type, c.vol, null, c.delay)
+            else audioController.playTone(c.freq, c.dur, c.type, c.vol, c.delay)
+        }
+    }, [result])
     // #8002 item 3 — short landscape: the bottom band belongs to the pad, the
     // stick ring and the rider's corridor (the chase cam puts the rider
     // low-centre, exactly where a bottom-centre meter measured over the

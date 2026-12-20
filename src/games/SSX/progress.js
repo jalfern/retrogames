@@ -231,6 +231,41 @@ export function bankCareer(book, { medal = null, xp = 0 } = {}) {
     return next
 }
 
+// #9283 item 2: the pay ceremony's voice, pure. A medal pays a tier-aware
+// sting — gold rings the widest arpeggio, bronze the humblest two notes —
+// and a run that walked a rank mark adds one ascending swell that lands
+// after the sting has finished. A ride that banks nothing says nothing.
+// Cue shape { kind, freq, to?, dur, type, vol, delay }: the component
+// schedules these through the house controller (AudioController) and
+// nothing more — the law stays pin-able without a browser.
+export function payCues({ medal = null, rankUp = false } = {}) {
+    const cues = []
+    if (medal === 'GOLD') {
+        // C5-E5-G5-C6: the full triad plus the octave, held on the top.
+        cues.push({ kind: 'tone', freq: 523.25, dur: 0.09, type: 'square', vol: 0.09, delay: 0.05 })
+        cues.push({ kind: 'tone', freq: 659.25, dur: 0.09, type: 'square', vol: 0.09, delay: 0.14 })
+        cues.push({ kind: 'tone', freq: 783.99, dur: 0.09, type: 'square', vol: 0.09, delay: 0.23 })
+        cues.push({ kind: 'tone', freq: 1046.5, dur: 0.28, type: 'square', vol: 0.1, delay: 0.32 })
+    } else if (medal === 'SILVER') {
+        // G4-B4-D5: a triad without the octave crown.
+        cues.push({ kind: 'tone', freq: 392, dur: 0.09, type: 'square', vol: 0.08, delay: 0.05 })
+        cues.push({ kind: 'tone', freq: 493.88, dur: 0.09, type: 'square', vol: 0.08, delay: 0.14 })
+        cues.push({ kind: 'tone', freq: 587.33, dur: 0.2, type: 'square', vol: 0.08, delay: 0.23 })
+    } else if (medal === 'BRONZE') {
+        // E4-G4: two notes, and it knows it.
+        cues.push({ kind: 'tone', freq: 329.63, dur: 0.09, type: 'triangle', vol: 0.07, delay: 0.05 })
+        cues.push({ kind: 'tone', freq: 392, dur: 0.16, type: 'triangle', vol: 0.07, delay: 0.14 })
+    }
+    if (rankUp) {
+        // The swell: one ascending glide C4→C6, delayed clear of the last
+        // sting note's tail (a swell alone starts almost at once).
+        const last = cues[cues.length - 1]
+        const after = last ? last.delay + last.dur + 0.05 : 0.1
+        cues.push({ kind: 'sweep', freq: 261.63, to: 1046.5, dur: 0.7, type: 'triangle', vol: 0.06, delay: after })
+    }
+    return cues
+}
+
 export function loadCareer() {
     try {
         if (typeof localStorage !== 'undefined') {
