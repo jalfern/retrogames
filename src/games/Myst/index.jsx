@@ -1124,6 +1124,38 @@ const MystGame = () => {
           })
           return out
         },
+        // #9181 — the shell law's eyes: render each interior's arrival frame
+        // through the probe camera (the player camera's own fov and aspect) and
+        // read the frame's luminance percentiles off the canvas —
+        // preserveDrawingBuffer is on, so the readback is real pixels with fog
+        // and tone mapping included. The fade is a CSS filter on the canvas,
+        // never a scene quad, so the frame read here is the clean frame.
+        lum: (ids) => {
+          const c2 = document.createElement('canvas')
+          c2.width = 160; c2.height = 90
+          const g2 = c2.getContext('2d')
+          const cam = new THREE.PerspectiveCamera(72, VW / VH, 0.1, 2000)
+          const fogC = scene.fog.color.clone(), fogN = scene.fog.near, fogF = scene.fog.far
+          const out = {}
+          for (const id of ids) {
+            const n = NODES[id]
+            cam.position.set(NODE_IX[id] * GAP + n.pos[0], n.pos[1], n.pos[2])
+            cam.rotation.set(0.02, Math.PI + THREE.MathUtils.degToRad(n.yaw), 0)
+            if (n.pitch) cam.rotateX(n.pitch)
+            cam.updateMatrixWorld(true)
+            const at = atmosphere(id)
+            scene.fog.color.set(at.fog.color); scene.fog.near = at.fog.near; scene.fog.far = at.fog.far
+            renderer.render(scene, cam)
+            g2.drawImage(renderer.domElement, 0, 0, 160, 90)
+            const d = g2.getImageData(0, 0, 160, 90).data
+            const lum = []
+            for (let p = 0; p < d.length; p += 4) lum.push(0.2126 * d[p] + 0.7152 * d[p + 1] + 0.0722 * d[p + 2])
+            lum.sort((a, b) => a - b)
+            out[id] = { p10: Math.round(lum[(lum.length * 0.1) | 0]), p50: Math.round(lum[(lum.length * 0.5) | 0]) }
+          }
+          scene.fog.color.copy(fogC); scene.fog.near = fogN; scene.fog.far = fogF
+          return out
+        },
       }
       mountDbg({
         title: 'MYST',

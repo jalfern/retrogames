@@ -1169,11 +1169,32 @@ const BUILDERS = {
     // the ladder mouth and the pedestal, and a stand light over each book so
     // the two books read at a glance. The hearth's 8/14 alone decayed to
     // nothing at their distance under inverse-square falloff.
-    const wash = new THREE.PointLight(0xffb870, 16, 30)
+    // #9181 — the wash also carried the SHELL: 16 decayed to ~0.3 at the
+    // radius-7 wall, so the hub rendered as a black void around its own
+    // puzzles (median 7/255 against the cave's 37). 30 lifts the shell into
+    // the cabin's band without blowing the pedestal pool.
+    const wash = new THREE.PointLight(0xffb870, 36, 30)
     wash.position.set(0, 3.6, 0); g.add(wash)
     for (const sx of [-3.4, 3.4]) {
       const standLit = new THREE.PointLight(0xffd9a0, 2.4, 8)
       standLit.position.set(sx, 2.3, -5.6); g.add(standLit)
+    }
+    // #9181 — the shell law's other half: no single centre light can reach a
+    // radius-7 shell without scorching the floor under it, so the walls get
+    // their own pools — three candle sconces on the shelf tops (the hearth
+    // candle's own idiom: brass stick, emissive flame, flicker on the mesh,
+    // the light steady because the flicker law rewrites a tagged light's
+    // intensity). Seated at shelves 2/5/8: east aisle, book wall, west aisle
+    // — the azimuths the wash and the hearth leave dark. Three beat five at
+    // equal median (13.8 vs 14.2) for two fewer scene-wide lights.
+    for (const k of [2, 5, 8]) {
+      const a = k * 0.628
+      const sx = Math.sin(a) * 6.3, sz = Math.cos(a) * 6.3
+      mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.34), mat(TX.brass, { metalness: 0.5 }), sx, 3.77, sz, g).userData.noPick = true
+      const flame = mesh(new THREE.SphereGeometry(0.05, 6, 6), new THREE.MeshStandardMaterial({ color: 0xffe9a0, emissive: 0xffb040, emissiveIntensity: 1.6 }), sx, 3.99, sz, g)
+      flame.userData.flicker = true; flame.userData.noPick = true
+      const sconce = new THREE.PointLight(0xffc270, 8, 13)
+      sconce.position.set(Math.sin(a) * 5.6, 4.7, Math.cos(a) * 5.6); g.add(sconce)
     }
     const ped = mesh(new THREE.CylinderGeometry(0.5, 0.7, 1, 8), mat(TX.stoneD), 0, 0.5, -1, g)
     ped.userData.spot = 'pedestal'
