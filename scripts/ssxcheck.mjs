@@ -2550,5 +2550,51 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         /sc === 'over' && performance\.now\(\) - overAt > 900/.test(src))
 }
 
+{ // #9288: the gun drop-in — two wounds, two laws. (1) The BAIL! at the gun
+    // was the warmup's rock-crash callout riding across the warmup→race
+    // hand-off: startPlay must clear the strip, and the hold must count SIM
+    // TICKS (in doSim), not frames — a slow frame pace stretched 90 ticks
+    // into seconds and spilled the pop past the count into the run (the
+    // scout's 1-in-3: the crash was deterministic, its visibility was not).
+    // (2) The "pin at x = -0.50 (the left wall edge)" was never a pin:
+    // WALL_X is ±1.75, the wall is a release valve (clamp, then crash —
+    // never sticky), and the freeze windows that do exist are the lateral
+    // law under zero steer — curve≈0 segments freeze x, bounded and
+    // self-recovering. The gates: source pins on both fix sites, plus the
+    // sim-side proofs that the gun never crashes on zero input and the wall
+    // is never occupied by a live rider.
+    const jsx = readFileSync(join(SRC_DIR, 'games', 'SSX', 'index.jsx'), 'utf8')
+    const startPlay = jsx.match(/const startPlay = \(mode, venue\) => \{([\s\S]*?)\n        \}/)
+    ok('#9288 startPlay clears the callout strip — a warmup BAIL! can never ride into the race count and gun',
+        !!startPlay && /pop = ''; popT = 0; popCol = ''/.test(startPlay[1]))
+    const doSim = jsx.match(/const doSim = \(\) => \{([\s\S]*?)\n            const p = g\.riders\[0\]/)
+    ok('#9288 the callout hold ticks with the sim (doSim), exactly once — 90 ticks at any frame pacing',
+        !!doSim && /if \(popT > 0\) popT--/.test(doSim[1]) && (jsx.match(/popT--/g) || []).length === 1)
+    let gunClean = true, nearWallZero = false
+    for (const seed of [0, 1, 2, 3]) {
+        const g = makeGame('race', seed, 0)
+        for (let t = 0; t < 1400 && !g.end; t++) {
+            step(g, {}, {})
+            const p = g.riders[0]
+            if (g.runT <= 600 && (p.crashes > 0 || p.tumble > 0)) gunClean = false
+            if (Math.abs(p.x) >= WALL_X - 0.13) nearWallZero = true
+        }
+    }
+    ok('#9288 the gun never BAILs on zero input — seeds 0-3 ride clean through the launch window', gunClean)
+    ok('#9288 zero-input drift never reaches the wall edge — the freeze windows are mid-course straight law', !nearWallZero)
+    const gw = makeGame('race', 0, 0)
+    let wallEvents = 0, occupied = false, maxAbsX = 0
+    for (let t = 0; t < 2500 && !gw.end; t++) {
+        step(gw, { steer: 1 }, {})
+        for (const e of gw.events) if (e.type === 'crash' && e.what === 'wall') wallEvents++
+        gw.events.length = 0
+        const p = gw.riders[0]
+        maxAbsX = Math.max(maxAbsX, Math.abs(p.x))
+        if (p.tumble === 0 && Math.abs(p.x) >= WALL_X) occupied = true
+    }
+    ok('#9288 the wall always crashes, never pins — steer-in fires wall crashes and no live rider occupies the edge',
+        wallEvents >= 1 && !occupied && maxAbsX <= WALL_X)
+}
+
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)
 process.exit(fail ? 1 : 0)

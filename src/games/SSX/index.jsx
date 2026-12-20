@@ -896,6 +896,11 @@ const SSXGame = () => {
         }
 
         const doSim = () => {
+            // #9288: the callout strip's hold is sim ticks — it ticks with the
+            // world here, not with the frame, so a 90-tick BAIL! is 90 ticks
+            // at any frame pacing. The old per-frame count let a slow box
+            // stretch one pop across the warmup→race handoff.
+            if (popT > 0) popT--
             const p = g.riders[0]
             let inp
             if (screenRef.current === 'attract') inp = decide(g, p, true)
@@ -1562,7 +1567,9 @@ const SSXGame = () => {
                 }
             } else if (musicTrack) { audioController.stopMusic(); musicTrack = null }
 
-            if (popT > 0) popT--
+            // #9288: the callout hold ticks inside doSim (sim ticks, not
+            // frames); the per-frame count here is what stretched a warmup
+            // BAIL! across the mode handoff on slow frame pacing.
             if (gapFlash > 0) gapFlash = Math.max(0, gapFlash - ft / 450)
             if (crysFlash > 0) crysFlash = Math.max(0, crysFlash - ft / 380)   // #8544: the tier flash snaps back faster than the crevasse white
             // #911: the express boost kicks the moment you drop into the
@@ -1731,6 +1738,11 @@ const SSXGame = () => {
             setResult(null)
             setWarmUi(null); warmUiRef.current = false // #8002 item 5: the WARMUP COMPLETE card re-arms per ride
             coachText = ''; coachAt = 0
+            // #9288: the callout strip is per-ride state — a BAIL! painted by
+            // the warmup's last rock can never ride across the handoff into
+            // the race's count and gun (the strip outlived the handoff once:
+            // popT counted frames, so a slow box stretched 90 ticks to seconds).
+            pop = ''; popT = 0; popCol = ''
             // #9170: a watch armed on the select grid rides into the run (the
             // card's WATCH tap); every other entry starts cold — the arm is
             // consumed once, never inherited across sessions.
