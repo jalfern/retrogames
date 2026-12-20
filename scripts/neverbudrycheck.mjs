@@ -409,15 +409,21 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // #9156 (forge slot a scout round, 2026-12-19): the round played SSX as a
     // player and filed two bullets — the top one (the trick-name pop painting
     // through the instructor card) CLOSED same session as CLOSED (#9156); the
-    // second (the watch-exit gate mismatch) filed as POLISH #9170 and rides as
-    // the one OPEN bullet. The pin moves 0 -> 1 the same way #9024, #9022 and
+    // second (the watch-exit gate mismatch) filed as POLISH #9170 and rode as
+    // the one OPEN bullet. The pin moved 0 -> 1 the same way #9024, #9022 and
     // #9023 moved it: nothing phantom (the closed bullet declines), nothing
     // unowned (the open bullet names its issue).
+    // #9170 (forge slot a, 2026-12-19): CLOSED same issue — the owner named
+    // (React `screen` owns both gates; over -> attract is held 900 ms on both
+    // paths, so the crossfade can never meet the chips), the shot-verified
+    // frame re-read as the card's designed aPop echo, and the real defect on
+    // the path fixed (the labeled WATCH tap now seats the prover on the
+    // multi-screen boot; the warmup -> race chain keeps him seated). The pin
+    // moves 1 -> 0 and the SSX gap list is EMPTY again — every filed bullet
+    // has shipped and declines; nothing phantom, nothing unowned.
     const gaps = parseGaps(read('src/games/SSX/README.md'))
-    const plain = gaps.map((g) => g.replace(/^\*\*/, ''))
-    ok(gaps.length === 1
-        && plain[0].startsWith('OPEN (#9170'),
-        '#8546/#8815/#9002/#9024/#9022/#9023/#9156/#9170: parseGaps(SSX) === 1 — the #9170 watch-exit bullet is the one OPEN filed bullet, owned by its issue; every other filed bullet has shipped as a named-unit closure; nothing phantom, nothing unowned')
+    ok(gaps.length === 0,
+        '#8546/#8815/#9002/#9024/#9022/#9023/#9156/#9170: parseGaps(SSX) === 0 — the #9170 watch-exit bullet shipped as a named-unit closure; every filed bullet has shipped and declines; nothing phantom, nothing unowned')
 }
 {
     const md = read('src/games/Adventure/README.md')

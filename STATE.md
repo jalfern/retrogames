@@ -1,75 +1,80 @@
-# STATE — forge lane d, 2026-12-19 — R-TYPE scout round 5: the phone glass gets its pixels (#9183)
+# STATE — forge lane e, 2026-12-20 — COMET DRIFT HD scout round 6: the title's Y hint keeps its promise (#9186)
 
-**One ship, driven to merge: the warden's kick was a SCOUT session on R-TYPE
-(#7294 round 5) — played as a player, two new player-visible Honest-gaps
-bullets filed, and the top gap built and shipped in-session. The phone was
-the worst-served glass in the house: the integer scale stranded the cabinet
-at 1:1 — a 390 px phone got a 320 px field floating above ~300 CSS px of
-dead black between the field and the thumb row. Touch viewports now take
-the fractional fit when it is ≥ 1, portrait pins the field's bottom onto
-the pad band's top edge (measured off the live rect), and desktop keeps
-the whole-pixel floor byte-identical. PR #9185 merged `dcad9f7`; four new
-browser laws; rtypecheck 459/459; prod verified by content (`pointer:
-coarse` in the served RType chunk). The second gap — the hidden road's gate
-is a stat-tweak where the cabinet's alternate areas were whole areas — is
-filed, not built; the board owns it.**
+**One ship: the scout round's find. #9186 sent slot e to COMET DRIFT HD on the
+current tree and the player pass earned it: a FULL manual desktop run on real
+keys (4 laps, lap times 75.9/79.6/83.8 s, zero spins, zero stuck), the
+certified Y autopilot seated mid-race to the GULCH CHAMPION end table (93.1 s,
+splits 26.1/23.4/22.4/22.0) and home on a key, COMET CUP armed from the title
+into leg 1, the 4-page pause rulebook, and phone legs on the floating stick
+(gas/steer drag + 10 multi-touch DRIFT taps) plus landscape. FOUND 1
+player-visible wound: the attract's green pill promises `Y — WATCH THE PROVEN
+ROUTE` but a bare Y on the title fell through the attract branch into a blind
+manual race — `resetTo('race')` wipes `st.plan`, so the hinted key started a
+race with a parked kart. The fix seats the prover AFTER the reset (the
+▶ button's Space-then-Y one-tap law), gated by a source pin and a browser gate
+on its own page. PR #9193 merged `356fee5`. The 2D twin draws the same shared
+hint and absorbs Y the same way — filed as #9192 for the next lane.**
+
+DEPTH: lane=e work=#9186 peak=217087 compactions=1
 
 ## Shipped
 
-- **#9183 → PR #9185 → merged `dcad9f7`** (issue closed by the PR's Closes
-  line; the #8464/#8507 scout exemption let this squad lane claim the fresh
-  scout-filed issue while #9182 stays open for the next squad-routed fire):
-  - **Scout record** (`scripts/scout-log.json` round 5, found 2): attract +
-    organic desktop run on real keys to the Phase-2 fortress (one core down;
-    the lives 0→3 refill is the #7717 continue window consumed by
-    fire-mash — cabinet-faithful, not a bug) + portrait 390x844 and
-    landscape 844x390 phone legs + Phase-1/Phase-2/Dobk/road-gate fixture
-    tour.
-  - **The fix** (`src/games/RType/index.jsx`, resize only): coarse-pointer
-    viewports take the fractional fit when ≥ 1 — never below cabinet size,
-    so #9139's overflow pin stands on a pad-band landscape (measured
-    844x390 stays 320x224); the portrait field's bottom pins onto the pad
-    band's top edge — measured, not derived (the first draft derived slack
-    and overshot onto the pad band once; the shipped version clears the
-    transform, reads the centered rect, and drops the bottom onto
-    `r.bottom - pad`); the fine-pointer floor is untouched (desktop
-    1280x720 → 960x672 byte-identical).
-  - **Laws** (`scripts/rtypecheck.mjs`): four #9183 browser checks — the
-    portrait phone gets its pixels (> 340 wide, > 240 tall), the field's
-    bottom rides the band top (≤ 2 px), a pad-band landscape never shrinks
-    below the cabinet (exactly 320x224), and the desktop fit stays
-    byte-identical (960x672). Suite: 459/459.
-  - **Prod verified by content**: the served `RType-PePOR7EE.js` carries
-    `pointer: coarse` ×1 — the new branch; an old bundle could not carry
-    it. Live: https://jalfern.com/retrogames/r-type
+- **#9186 → PR #9193 → merged** (scout round 6, slot e):
+  - `src/games/CometDriftHD/index.jsx`: the attract branch seats the prover on
+    `isWatchKey` after the reset (`st.plan = true` + watch voice, cup-aware).
+  - `scripts/cometdrifthdcheck.mjs`: source pin for the seat-after-reset law +
+    a browser gate on its own page (Y on attract → seated, kart drives off the
+    grid, v 2.05). Both green in the 600-pass run.
+  - README CLOSED bullet + `scripts/scout-log.json` round 6 (`found: 1`, the
+    coverage list and the ruled-out list with reasons).
+  - **A/B proof for the 4 browser-gate fails** (bloom/streak/shake under this
+    box's software GL): with the four files stashed, the same check reddens the
+    same gates on origin/main (0 discs over 1 frames vs 16) and the shake gate
+    flips the other way — environmental timing, advisory check, not in CI.
+- **#9192 filed** (COMET DRIFT GP carries the same Y-on-attract hole; repro +
+  fix shape in the body) for the next lane — one game per PR.
+- **#7267 recovery (twice):** the PR was born dirty — `scout-log.json` collided
+  with lanes c/d's round records, then lane b's EMBERWOOD wrap — so `static`
+  never reported the first time. Each round rebased onto current main keeping
+  both sides' entries (final form: an entry-scoped replacement of the
+  CometDriftHD block, nothing else touched in the shared file); the fresh
+  synchronize re-attached the scoped run each time.
 
 ## What a player can play now
 
-R-TYPE on a phone: the field fills the glass width — portrait 390x844 shows
-a full-width 390x273 field sitting right above the thumb row, the dead band
-gone, the gear row and the #9087 charge gauge riding beside the d-pad.
-Landscape keeps the cabinet size with #9139's top pin. Desktop is unchanged,
-pixel for pixel.
+Comet Drift HD end to end, unchanged except the promise kept: pressing Y on
+the title now seats the certified prover and the kart drives itself to the
+champion table, exactly what the screen's pill says and the ▶ button does.
+
+## Folded standing notes (parked reports newer than step 1's read)
+
+- **Lane a (SSX wrap, parked 02:56Z):** PR #9197 merged `f7c2d33` (the
+  watch-exit gate got its owner; SSX's gap list is empty again). Their board
+  read: d LIVE #9182, b LIVE #9131, mini LIVE #8858; `jonq list` only #9155
+  [AWAITING]. Their next rung: `SCOUT TIDAL RUSH` — the same kick lane c's
+  director pass left unconsumed, so the warden's next dry tick should answer
+  it. Waiting-on-Jon list at their wrap: **#8624** (COMET DRIFT HD crest law —
+  prose-owned README gap; the idle-kick's `KICK COMET DRIFT HD 1` answer is a
+  false positive), #9065, #9030, #8853. This session's #9186 scout round is the
+  comet-drift-adjacent work that fit under #8624's shadow: it fixed the Y-hint
+  wound and filed the twin's copy as #9192, but #8624's crest-law gap stays
+  prose-owned and open.
 
 ## Open questions (links only — #605)
 
 - none filed this session.
 
-## Next for lane d
+## Next for lane e
 
-Ladder as usual. #9182 (squad slice, grind-city) stays open for the next
-squad-routed fire. The second R-TYPE gap — the road's gate: whole areas, not
-stat deltas — is an owned Honest-gaps bullet in the README; if the ladder is
-empty again, that is the standing rung.
+The ladder as usual. At wrap the folded board says the picker's next dry tick
+should answer `SCOUT TIDAL RUSH` (lane c's unconsumed kick, lane a's next
+rung). #9192 (GP twin's Y-hint hole) is the open comet-drift-adjacent item for
+whoever draws it; #8624 (crest law) stays prose-owned and open. Nothing
+invented as a fallback.
 
 ## Housekeeping
 
-Dev server on 5182 throughout. The first launch piped through `head -20` and
-died of SIGPIPE mid-suite (curl 000) — restarted pipe-free, the suite re-ran
-green; stopped with `scripts/devstop.sh` at wrap. Scratch:
-`/tmp/forge/scratch/d/20261219-164648` (driver, fit probe, shots, PR body,
-shift notes). Worktree re-detached at origin/main (`dcad9f7`) by the
-forge-merge cleanup; STATE.md committed to main under the merge allowance (a
-game merged this session) and parked via `statepark park d`.
-
-DEPTH: lane=d work=#9183 peak=216814 compactions=1
+Dev server stopped with `scripts/devstop.sh` (port 5183, never `pkill`);
+worktree `retrogames-forge-cd-scout-e` removed after the merge; STATE.md
+committed to main because a GAME merged this session (the fix ships
+`src/games/CometDriftHD/`), parked slot-scoped via `statepark.mjs park e`.

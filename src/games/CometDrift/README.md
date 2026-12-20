@@ -262,6 +262,13 @@ one flag (MarioKart family shape), and the pilot's advance metric went
 wrap-safe the same day (score is loop-progress: the grid sits just before the
 start/finish line, so naive score-delta comparison crossed the line backwards).
 
+A bare Y on the title now seats the prover too (#9192, the HD twin's #9186
+mirror): the attract's own green pill prints `Y — WATCH THE PROVEN ROUTE`,
+but the key fell through the manual-start branch into a blind race. The law:
+seat AFTER the reset — `resetTo('race')` wipes `st.plan`, so a seat before
+the start dies silently. Gated by a cometcheck law pin + a browser gate that
+presses Y on attract and measures the seat and the driving kart.
+
 ## The COMET CUP (#1737) — three races for the title
 
 The #419 "not yet cups" landed. `cup.js` holds the whole mode as pure rules:

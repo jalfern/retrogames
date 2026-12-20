@@ -121,6 +121,9 @@ const SSXGame = () => {
     const [trickHeld, setTrickHeld] = useState(() => new Set())
     const [watching, setWatching] = useState(false) // #1624 WATCH: the prover rides
     const watchingRef = useRef(false)
+    // #9170: the watch armed on the select grid (the card's WATCH tap on a
+    // multi-screen boot) rides into the run; consumed once by startPlay.
+    const armWatchRef = useRef(false)
     const trickApi = useRef(null)
     const stickApi = useRef(null)
     const screenRef = useRef('attract')
@@ -989,7 +992,12 @@ const SSXGame = () => {
             // (null) and stays out of the way.
             if (g.end === 'warm' && g.mode === 'warmup' && screenRef.current === 'play') {
                 warmupDoneRef.current = true
+                // #9170: the watched route is ONE ride — the warmup chain is this
+                // session's hand-off, so the prover stays seated across it (the
+                // startPlay reset owns sessions, not this beat).
+                const w = watchingRef.current
                 startPlay('race')
+                if (w) { watchingRef.current = true; setWatching(true) }
             }
             if (g.end && screenRef.current === 'play') {
                 // #7989: the summary line reads tournament totals — loadHeat
@@ -1703,8 +1711,14 @@ const SSXGame = () => {
             setResult(null)
             setWarmUi(null); warmUiRef.current = false // #8002 item 5: the WARMUP COMPLETE card re-arms per ride
             coachText = ''; coachAt = 0
-            watchingRef.current = false
-            setWatching(false)
+            // #9170: a watch armed on the select grid rides into the run (the
+            // card's WATCH tap); every other entry starts cold — the arm is
+            // consumed once, never inherited across sessions.
+            const armed = armWatchRef.current
+            armWatchRef.current = false
+            watchingRef.current = armed
+            setWatching(armed)
+            if (armed) playWatchStart()
             heatEndSigRef.current = ''
             setHeatEndUi(null)
             dragId = null
@@ -1814,6 +1828,13 @@ const SSXGame = () => {
                 // #9022: T flips the couch 2P toggle — the keyboard path to the
                 // same chip the mouse clicks (fine-pointer screens only).
                 if (e.code === 'KeyT') { toggle2PRef.current?.(); return }
+                // #9170: the card promises "Y — WATCH THE PROVEN ROUTE", and on a
+                // multi-screen boot (attract → select → play) the attract watch
+                // key lands HERE, where the old branch dropped it. Arm the prover
+                // and confirm in the same beat: the #1656 WATCH tap (Space then Y
+                // ~180 ms) seats the watcher on the first line instead of leaving
+                // the player on the rider grid with a button that never watched.
+                if (isWatchKey(e)) { armWatchRef.current = true; confirmSelRef.current?.(); return }
                 if (e.code === 'Space' || e.code === 'Enter') { confirmSelRef.current?.(); return }
                 return
             }
@@ -2337,6 +2358,12 @@ const SSXGame = () => {
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={stageRef} className="absolute inset-0" />
 
+            {/* #9170 gate law: React `screen` (setMode) is the ONE owner of both
+                this wrapper's opacity and the attract card's mount gate below —
+                they cannot disagree inside a render, and the 300 ms crossfade can
+                never meet those chips: over → attract is held 900 ms on BOTH the
+                key and pointer paths, so this wrapper is fully faded before the
+                chips ever mount. One owner, two followers. */}
             <div className={`absolute inset-0 pointer-events-none font-mono transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
                 {/* #911: the crevasse flash — the hole hits like an event */}
                 <div ref={setHud('flash')} className="absolute inset-0 bg-cyan-100" style={{ opacity: 0, mixBlendMode: 'screen' }} />
@@ -2500,6 +2527,13 @@ const SSXGame = () => {
             {screen === 'attract' && !(netUi && netUi.role) && (
                 <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
                     <h1 className="text-6xl font-black italic mb-6" style={{ color: '#fff', textShadow: '4px 0 0 #b0147a, -4px 0 0 #1490b0, 0 12px 30px #000' }}>SSX</h1>
+                    {/* #9170: the OVER!! line is this card's DESIGNED echo — aPop's
+                        gate is OVER!!-specific on purpose: the attract card carries
+                        the ride's headline trick in the pop row's own type. It is
+                        not play-HUD bleed (that frame shows no HUD tiles, and the
+                        play HUD carries no hint line — the hint lives only in
+                        MESSAGES above). Shot-verified frame ssx-08 read as bleed
+                        because the echo borrows the pop row's paint. */}
                     <span ref={setHud('aPop')} data-apop="1" className="block mb-4 text-2xl font-black italic text-yellow-300 transition-opacity duration-200" style={{ opacity: 0, textShadow: '0 0 18px #f0f, 3px 3px 0 #000' }} />
                     <AttractMessage className="mb-6 text-cyan-100/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-yellow-300">{PRESS}</p>
@@ -2804,7 +2838,10 @@ const SSXGame = () => {
                     WATCHING — THIS IS THE PROVEN LINE · ANY INPUT TAKES OVER
                 </div>
             )}
-            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
+            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button.
+                #9170: SSX is a multi-screen boot — its Space lands on select, not
+                in a run — so the button's Y beat arms the prover on the select
+                grid and the run seats watched; the select branch owns that hop. */}
             {screen === 'attract' && !netUi && (
                 <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
                     <AttractWatchButton />

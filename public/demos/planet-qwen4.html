@@ -34,7 +34,7 @@
   input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;
     border-radius:50%;background:#dfe7f2;border:none;box-shadow:0 0 8px rgba(180,200,240,.5)}
   input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#dfe7f2;border:none}
-  #hint{position:fixed;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:2;
+  #hint{position:fixed;right:14px;bottom:calc(100px + env(safe-area-inset-bottom));z-index:2;
     font:500 9px/1.7 system-ui,sans-serif;letter-spacing:.14em;color:#6d7f96;text-align:right;
     pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.8);white-space:pre-line}
   #flightctl{position:fixed;left:14px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:3;display:none;
@@ -101,6 +101,7 @@ const KINDS = [
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
   t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const norm32 = s => (Number.isFinite(+s) ? (+s>>>0) : 7319);
+const smooth01 = x => { const t=Math.max(0,Math.min(1,x)); return t*t*(3-2*t); };
 
 // ---- URL state (?seed=&kind=) -------------------------------------------
 const urlq = new URLSearchParams(location.search);
@@ -112,11 +113,14 @@ let kind = KINDS[kindIx];
 const R = 1.0;                       // planet radius in world units
 const cam = {
   mode:'orbit',                     // orbit | diving | surface | climbing
+  w:0,                              // surface-camera blend: 0=orbit, 1=surface
   yaw:0.6, pitch:0.32,             // orbit look angles
   dist:3.1,                        // orbit distance (units of R)
   lat:0.32, lon:0.9,               // surface anchor (radians)
   alt:0.055,                       // surface altitude above mean radius
   heading:0.0,                     // surface flight heading (radians)
+  deckDist:1.06, deckAlt:0.06,     // descent targets (gas giants: cloud deck)
+  climbW0:1,                       // blend weight when a climb began
   spin:0,                          // attract spin rate
 };
 const sun = { az:135*Math.PI/180, el:12*Math.PI/180 };
@@ -162,14 +166,39 @@ float vnoise(vec3 p){
   float k=dot(hash3(i+vec3(1,1,1)),f-vec3(1,1,1));
   return mix(mix(mix(a,b,u.x),mix(c,d,u.x),u.y),mix(mix(e,g,u.x),mix(h,k,u.x),u.y),u.z)*0.5+0.5;
 }
-float fbm(vec3 p,int oct){
+// pure seed helpers (#9163): bounded per-seed domain rotation. The phase must
+// be computed in JS float64 before upload -- a raw uint32 seed quantizes in a
+// float32 uniform (spacing 256 at 2^31) and every fract() collapses alike.
+float hash11(float p){ return fract(sin(p*127.1)*43758.5453); }
+vec3 seedAxis(float s){
+  vec3 h=vec3(hash11(s+1.7),hash11(s+4.3),hash11(s+9.1))-0.5;
+  h+=vec3(0.013,0.029,0.017);            // never degenerate
+  return normalize(h);
+}
+vec3 seedRot(vec3 v,float phase,float off){
+  float a=fract(phase+off)*6.28318530718;
+  vec3 ax=seedAxis(phase*3.1+off*7.77);
+  float c=cos(a),s=sin(a);
+  return v*c + cross(ax,v)*s + ax*dot(ax,v)*(1.0-c);
+}
+// fractional octaves (#9163): the last octave blends by weight, so an LOD
+// change ramps terrain complexity instead of stepping it mid-flight.
+float fbm(vec3 p,float oct){
   float s=0.0,a=0.5; vec3 n=normalize(p+vec3(0.0001));
-  for(int i=0;i<8;i++){ if(i>=oct)break; s+=a*vnoise(n); n=n*2.03+vec3(17.1,9.2,4.7); a*=0.5; }
+  for(int i=0;i<8;i++){
+    float w=clamp(oct-float(i),0.0,1.0);
+    if(w<=0.0)break;
+    s+=a*w*vnoise(n); n=n*2.03+vec3(17.1,9.2,4.7); a*=0.5;
+  }
   return s;
 }
-float ridged(vec3 p,int oct){
+float ridged(vec3 p,float oct){
   float s=0.0,a=0.5; vec3 n=normalize(p+vec3(0.0001));
-  for(int i=0;i<8;i++){ if(i>=oct)break; float v=1.0-abs(vnoise(n)*2.0-1.0); s+=a*v*v; n=n*2.11+vec3(5.3,11.7,2.9); a*=0.52; }
+  for(int i=0;i<8;i++){
+    float w=clamp(oct-float(i),0.0,1.0);
+    if(w<=0.0)break;
+    float v=1.0-abs(vnoise(n)*2.0-1.0); s+=a*w*v*v; n=n*2.11+vec3(5.3,11.7,2.9); a*=0.52;
+  }
   return s;
 }`;
 
@@ -193,7 +222,7 @@ void main(){
   vec3 d=normalize(vec3(uv*0.9,1.4));
   float s=stars(d,26.0,0.16)+0.6*stars(d+31.7,44.0,0.12);
   float band=exp(-pow((d.y*0.8+d.x*0.35)*3.2,2.0));
-  float neb=fbm(vec3(d.xy*3.0,d.z*2.0+7.0),4);
+  float neb=fbm(vec3(d.xy*3.0,d.z*2.0+7.0),4.0);
   vec3 col=vec3(0.012,0.016,0.030)+vec3(0.9,0.95,1.0)*s
     +band*vec3(0.05,0.06,0.10)*(0.4+0.6*neb);
   o=vec4(col,1.0);
@@ -202,14 +231,14 @@ void main(){
 // ---- planet -----------------------------------------------------------------
 const PLANET_VS = `#version 300 es
 layout(location=0) in vec3 aDir;
-uniform mat4 uVP; uniform float uSeedOff; uniform int uOct; uniform float uAmp;
+uniform mat4 uVP; uniform float uSeed; uniform float uOct; uniform float uAmp;
 uniform float uSea; uniform float uKind;
 out vec3 vDir; out vec3 vWpos; out float vH;
 ${NOISE_GLSL}
 float terrain(vec3 d){
   if(uKind>3.5) return 0.0;
-  float base=fbm(d*2.3+uSeedOff,uOct);
-  float rg=ridged(d*4.1+uSeedOff*1.7+13.0,max(uOct-1,2));
+  float base=fbm(seedRot(d*2.3,uSeed,0.0),uOct);
+  float rg=ridged(seedRot(d*4.1,uSeed,0.31)+13.0,max(uOct-1.0,2.0));
   float cont=smoothstep(uSea-0.10,uSea+0.02,base);
   return (base-uSea)*0.9 + rg*cont*0.55;
 }
@@ -226,7 +255,7 @@ void main(){
 const PLANET_FS = `#version 300 es
 precision highp float;
 in vec3 vDir; in vec3 vWpos; in float vH;
-uniform vec3 uSunDir; uniform vec3 uCam; uniform vec3 uAtmo; uniform float uSeedOff;
+uniform vec3 uSunDir; uniform vec3 uCam; uniform vec3 uAtmo; uniform float uSeed;
 uniform float uKind; uniform float uTime; uniform float uSea; uniform float uDetail;
 out vec4 o;
 ${NOISE_GLSL}
@@ -240,7 +269,7 @@ vec3 palette(vec3 d,float h){
     c=mix(c,vec3(0.92,0.94,0.96),smoothstep(0.20,0.30,h)*smoothstep(0.55,0.8,abs(d.y)+h*0.5));
     return c;
   } else if(k<1.5){
-    float band=0.5+0.5*sin(d.y*14.0+fbm(d*3.0+uSeedOff,3)*4.0);
+    float band=0.5+0.5*sin(d.y*14.0+fbm(seedRot(d*3.0,uSeed,0.62),3.0)*4.0);
     vec3 c=mix(vec3(0.72,0.48,0.26),vec3(0.86,0.68,0.42),band);
     c=mix(vec3(0.45,0.25,0.14),c,smoothstep(-0.05,0.08,h));
     c=mix(c,vec3(0.93,0.85,0.66),smoothstep(0.18,0.30,h));
@@ -253,7 +282,7 @@ vec3 palette(vec3 d,float h){
   } else {
     vec3 c=mix(vec3(0.10,0.08,0.09),vec3(0.24,0.18,0.16),smoothstep(-0.05,0.12,h));
     c=mix(c,vec3(0.38,0.32,0.28),smoothstep(0.14,0.28,h));
-    float vein=ridged(d*9.0+uSeedOff*3.1,4);
+    float vein=ridged(seedRot(d*9.0,uSeed,0.19),4.0);
     c=mix(c,vec3(0.9,0.25,0.05),smoothstep(0.62,0.85,vein)*smoothstep(0.30,0.05,h)*0.8);
     return c;
   }
@@ -266,16 +295,16 @@ void main(){
   vec3 base;
   if(uKind>3.5){
     vec3 q=d*vec3(1.0,2.6,1.0);
-    float warp=fbm(q*2.2+vec3(uTime*0.02,0.0,uTime*0.013),5);
+    float warp=fbm(q*2.2+vec3(sin(uTime*0.02)*0.8,0.0,sin(uTime*0.013)*0.8),5.0);
     float band=0.5+0.5*sin(q.y*9.0+warp*5.5);
-    float fine=fbm(q*7.0+vec3(0.0,uTime*0.05,0.0),4);
+    float fine=fbm(q*7.0+vec3(0.0,sin(uTime*0.05)*0.5,0.0),4.0);
     base=mix(vec3(0.72,0.52,0.34),vec3(0.92,0.82,0.66),band);
     base=mix(base,vec3(0.55,0.30,0.20),smoothstep(0.55,0.85,fine)*0.5);
     float spot=smoothstep(0.16,0.0,length(d.xz-vec2(0.35,-0.2)));
     base=mix(base,vec3(0.75,0.28,0.18),spot*0.85);
   } else {
     base=palette(d,vH);
-    float g=fbm(d*24.0+uSeedOff*5.0,3);
+    float g=fbm(seedRot(d*24.0,uSeed,0.53),3.0);
     base*=0.86+0.28*g*uDetail;
     float slope=1.0-abs(dot(N,d));
     base*=1.0-slope*0.35*uDetail;
@@ -289,21 +318,21 @@ void main(){
   if(night>0.02){
     vec3 glow=vec3(0.0);
     if(uKind<0.5){
-      float land=step(0.0,vH)*smoothstep(0.02,-0.02,vH+0.06);
-      float cl=fbm(d*14.0+uSeedOff*2.0,3);
+      float land=step(0.0,vH)*(1.0-smoothstep(0.03,0.12,vH));  // coastal lowlands only
+      float cl=fbm(seedRot(d*14.0,uSeed,0.83),3.0);
       float city=smoothstep(0.62,0.75,cl)*land;
       float tw=0.8+0.2*sin(uTime*3.0+cl*60.0);
       glow+=vec3(1.0,0.75,0.35)*city*0.9*tw;
     } else if(uKind<2.5){
       float band=smoothstep(0.55,0.85,abs(d.y));
-      float w=fbm(d*5.0+vec3(0.0,uTime*0.10,0.0),4);
+      float w=fbm(d*5.0+vec3(0.0,sin(uTime*0.10)*0.6,0.0),4.0);
       glow+=vec3(0.2,0.9,0.5)*band*smoothstep(0.45,0.75,w)*0.55;
       glow+=vec3(0.4,0.3,0.9)*band*smoothstep(0.6,0.9,w)*0.3;
     } else if(uKind<3.5){
-      float vein=ridged(d*9.0+uSeedOff*3.1,4);
+      float vein=ridged(seedRot(d*9.0,uSeed,0.71),4.0);
       glow+=vec3(1.0,0.30,0.05)*smoothstep(0.58,0.85,vein)*0.8;
     } else {
-      float st=smoothstep(0.72,0.9,fbm(d*6.0+vec3(uTime*0.03,0.0,0.0),4));
+      float st=smoothstep(0.72,0.9,fbm(d*6.0+vec3(sin(uTime*0.03)*0.8,0.0,0.0),4.0));
       glow+=vec3(0.9,0.6,0.3)*st*0.25;
     }
     lit+=glow*night;
@@ -319,15 +348,15 @@ void main(){ vDir=aDir; vH=0.0; vec3 wp=aDir*uScale; vWpos=wp; gl_Position=uVP*v
 const CLOUD_FS = `#version 300 es
 precision highp float;
 in vec3 vDir; in vec3 vWpos; in float vH;
-uniform vec3 uSunDir; uniform vec3 uCam; uniform float uSeedOff; uniform float uTime;
+uniform vec3 uSunDir; uniform vec3 uCam; uniform float uSeed; uniform float uTime;
 uniform float uCover; uniform vec3 uTint;
 out vec4 o;
 ${NOISE_GLSL}
 void main(){
   if(uCover<=0.001){ discard; }
   vec3 d=normalize(vDir);
-  vec3 q=d*3.4+vec3(uSeedOff*1.3, uTime*0.008, uSeedOff*0.7);
-  float w=fbm(q+vec3(fbm(q*1.9,3)*0.8),6);
+  vec3 q=seedRot(d*3.4,uSeed,0.44)+vec3(0.0,sin(uTime*0.008)*0.3,0.0);
+  float w=fbm(q+vec3(fbm(q*1.9,3.0)*0.8),6.0);
   float cov=smoothstep(0.66-uCover*0.28,0.86-uCover*0.18,w);
   if(cov<0.01) discard;
   float ndl=dot(normalize(vWpos),uSunDir);
@@ -471,40 +500,43 @@ function resize(){
 function render(){
   resize();
   const asp=cv.width/cv.height;
-  // camera position + target
-  let eye, target, up=[0,1,0];
-  if(cam.mode==='orbit'||cam.mode==='climbing'){
-    const cp=Math.cos(cam.pitch);
-    eye=[cam.dist*cp*Math.cos(cam.yaw), cam.dist*Math.sin(cam.pitch), cam.dist*cp*Math.sin(cam.yaw)];
-    target=[0,0,0];
-  } else {
-    const u=latLonToVec(cam.lat,cam.lon);
-    const r=1+cam.alt;
-    eye=[u[0]*r,u[1]*r,u[2]*r];
-    const east=norm3v([-u[2],0.0001,u[0]]);
-    const north=norm3v(cross3(u,east));
-    const hx=Math.cos(cam.heading), hz=Math.sin(cam.heading);
-    const fwd=[east[0]*hx+north[0]*hz, east[1]*hx+north[1]*hz, east[2]*hx+north[2]*hz];
-    // look point: ahead along great circle at same radius
-    const ax=u[0]+fwd[0]*0.18, ay=u[1]+fwd[1]*0.18, az=u[2]+fwd[2]*0.18;
-    const al=Math.hypot(ax,ay,az);
-    target=[ax/al*r, ay/al*r, az/al*r];
-    // look slightly down when high, up when very low
-    target[1]+= (cam.alt>0.12? -0.02 : 0.01);
-    up=u;
-  }
+  // #9163: compute BOTH cameras every frame and blend by cam.w (0=orbit,
+  // 1=surface). The old branch switch swapped the whole view in one frame --
+  // a cut. Dive/climb now ease one continuous camera.
+  const w=cam.w;
+  const oc=Math.cos(cam.pitch);
+  const oEye=[cam.dist*oc*Math.cos(cam.yaw), cam.dist*Math.sin(cam.pitch), cam.dist*oc*Math.sin(cam.yaw)];
+  const u=latLonToVec(cam.lat,cam.lon);
+  const r=1+cam.alt;
+  const sEye=[u[0]*r,u[1]*r,u[2]*r];
+  const east=norm3v([-u[2],0.0001,u[0]]);
+  const north=norm3v(cross3(u,east));
+  const hx=Math.cos(cam.heading), hz=Math.sin(cam.heading);
+  const fwd=[east[0]*hx+north[0]*hz, east[1]*hx+north[1]*hz, east[2]*hx+north[2]*hz];
+  // look point: ahead along great circle at same radius
+  const ax=u[0]+fwd[0]*0.18, ay=u[1]+fwd[1]*0.18, az=u[2]+fwd[2]*0.18;
+  const al=Math.hypot(ax,ay,az);
+  const sT=[ax/al*r, ay/al*r, az/al*r];
+  // look slightly down when high, up when very low
+  sT[1]+= (cam.alt>0.12? -0.02 : 0.01);
+  const eye=[oEye[0]+(sEye[0]-oEye[0])*w, oEye[1]+(sEye[1]-oEye[1])*w, oEye[2]+(sEye[2]-oEye[2])*w];
+  const target=[sT[0]*w, sT[1]*w, sT[2]*w];
+  const up=norm3v([u[0]*w, 1+(u[1]-1)*w, u[2]*w]);
   camPos=eye;
-  const fov=(cam.mode==='surface'||cam.mode==='diving')?1.15:0.85;
+  const fov=0.85+0.30*w;
   const proj=mat4Perspective(fov,asp,0.01,100);
   const view=mat4LookAt(eye,target,up);
   vpMat=mul4(proj,view);
 
   const sv=sunVec();
-  const seedOff=(seed%1000)*0.0173+seed*1e-7;
-  // LOD: octaves by camera distance to surface
+  // #9163: bounded golden-ratio phase, computed in float64 -- a raw uint32
+  // seed quantizes in the float32 uniform and every seed samples one lattice.
+  const seedPhase=((seed>>>0)*0.6180339887498949)%1.0;
+  // LOD (#9163): continuous ramps -- stepped thresholds made terrain
+  // complexity jump in a single frame mid-flight.
   const camDistToSurf=Math.max(0,Math.hypot(eye[0],eye[1],eye[2])-1);
-  const oct=camDistToSurf<0.15?7:camDistToSurf<0.5?6:camDistToSurf<1.2?5:4;
-  const detail=camDistToSurf<0.4?1.0:camDistToSurf<1.0?0.6:0.3;
+  const oct=4+smooth01((1.2-camDistToSurf)/0.7)+2*smooth01((0.5-camDistToSurf)/0.35);
+  const detail=0.3+0.3*smooth01((1.0-camDistToSurf)/0.6)+0.4*smooth01((0.4-camDistToSurf)/0.4);
 
   gl.viewport(0,0,cv.width,cv.height);
   gl.clearColor(0.012,0.016,0.03,1);
@@ -522,8 +554,8 @@ function render(){
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
   gl.useProgram(progPlanet.p);
   gl.uniformMatrix4fv(progPlanet.u.uVP,false,vpMat);
-  gl.uniform1f(progPlanet.u.uSeedOff,seedOff);
-  gl.uniform1i(progPlanet.u.uOct,oct);
+  gl.uniform1f(progPlanet.u.uSeed,seedPhase);
+  gl.uniform1f(progPlanet.u.uOct,oct);
   gl.uniform1f(progPlanet.u.uAmp,kind.amp);
   gl.uniform1f(progPlanet.u.uSea,kind.sea);
   gl.uniform1f(progPlanet.u.uKind,kindIx);
@@ -541,7 +573,7 @@ function render(){
     gl.depthMask(false); gl.disable(gl.CULL_FACE);
     gl.useProgram(progCloud.p);
     gl.uniformMatrix4fv(progCloud.u.uVP,false,vpMat);
-    gl.uniform1f(progCloud.u.uSeedOff,seedOff);
+    gl.uniform1f(progCloud.u.uSeed,seedPhase);
     gl.uniform1f(progCloud.u.uTime,simT);
     gl.uniform1f(progCloud.u.uCover,kind.cloud);
     gl.uniform3fv(progCloud.u.uSunDir,sv);
@@ -573,7 +605,7 @@ function render(){
 function setKind(i){
   kindIx=i; kind=KINDS[i];
   [...chipsEl.children].forEach((c,j)=>c.classList.toggle('on',j===i));
-  if(cam.mode==='surface'||cam.mode==='diving'){ cam.mode='climbing'; cam.climbT=0; cam.climbFrom=cam.alt; }
+  if(cam.mode==='surface'||cam.mode==='diving'){ cam.mode='climbing'; cam.climbT=0; cam.climbFrom=cam.alt; cam.climbW0=cam.w; cam.climbDist0=cam.dist; }
   syncURL(); hint(); toast(kind.label+' WORLD');
   if(audio.on) audio.setKind(kindIx);
 }
@@ -585,37 +617,55 @@ function syncURL(){
   try{ history.replaceState(null,'','?seed='+seed+'&kind='+kindIx); }catch(e){}
 }
 function startDescent(){
-  if(kindIx===4){ toast('GAS GIANTS END AT THE CLOUD DECK'); return; }
   if(cam.mode!=='orbit') return;
   const e=camPos, l=Math.hypot(e[0],e[1],e[2])||1;
-  cam.lat=Math.asin(Math.max(-1,Math.min(1,e[1]/l)));
-  cam.lon=Math.atan2(e[2],e[0]);
-  cam.heading=Math.random()*Math.PI*2;
+  const u0=[e[0]/l,e[1]/l,e[2]/l];
+  cam.lat=Math.asin(Math.max(-1,Math.min(1,u0[1])));
+  cam.lon=Math.atan2(u0[2],u0[0]);
+  // #9163: heading = world-up projected onto the tangent plane at the entry
+  // point (the old random heading swapped the view direction on frame one).
+  const du=u0[1];
+  const tp=[-u0[0]*du, 1-du*du, -u0[2]*du];
+  const tl=Math.hypot(tp[0],tp[1],tp[2]);
+  if(tl<1e-4) cam.heading=0;                     // at a pole: fall back to east
+  else{
+    const east=norm3v([-u0[2],0.0001,u0[0]]);
+    const north=norm3v(cross3(u0,east));
+    cam.heading=Math.atan2(tp[0]*north[0]+tp[1]*north[1]+tp[2]*north[2],
+                           tp[0]*east[0]+tp[1]*east[1]+tp[2]*east[2]);
+  }
+  cam.deckDist=kindIx===4?1.35:1.06;             // gas giants: the cloud deck
+  cam.deckAlt=kindIx===4?0.35:0.06;
   cam.mode='diving'; cam.diveT=0; cam.diveFrom=cam.dist;
   btnDescend.style.display='none'; btnAscend.style.display='none';
 }
 function startClimb(){
   if(cam.mode!=='surface') return;
   cam.mode='climbing'; cam.climbT=0; cam.climbFrom=cam.alt;
+  cam.climbW0=cam.w; cam.climbDist0=cam.dist;
+  // pin the orbit camera at the current surface anchor so the two cameras
+  // converge as the climb blends w -> 0 (the old per-frame yaw=lon snapped it)
+  cam.yaw=cam.lon; cam.pitch=cam.lat;
   btnAscend.style.display='none';
 }
 function updateModes(dt){
   if(cam.mode==='diving'){
     cam.diveT=Math.min(1,cam.diveT+dt/2.6);
     const e=cam.diveT*cam.diveT*(3-2*cam.diveT);
-    cam.dist=cam.diveFrom+(1.06-cam.diveFrom)*e;
-    cam.pitch*=(1-e);
-    cam.alt=0.06*e;
-    if(cam.diveT>=1){ cam.mode='surface'; cam.alt=0.06;
+    cam.dist=cam.diveFrom+(cam.deckDist-cam.diveFrom)*e;
+    cam.w=e;                                     // orbit camera eases into the surface one
+    cam.alt=cam.deckAlt*e;
+    if(cam.diveT>=1){ cam.mode='surface'; cam.w=1; cam.alt=cam.deckAlt;
       btnAscend.style.display=''; hint(); if(audio.on) audio.setKind(kindIx,true); }
   } else if(cam.mode==='climbing'){
     cam.climbT=Math.min(1,cam.climbT+dt/2.2);
     const e=cam.climbT*cam.climbT*(3-2*cam.climbT);
-    const from=cam.climbFrom!==undefined?cam.climbFrom:0.06;
-    cam.alt=from+(3.1-from)*e;
-    cam.yaw=cam.lon;
-    cam.dist=1+cam.alt;
-    if(cam.climbT>=1){ cam.mode='orbit'; cam.dist=3.1; cam.alt=0;
+    const from=cam.climbFrom!==undefined?cam.climbFrom:cam.deckAlt;
+    cam.alt=from*(1-e);                          // eases to 0: the end reset is a no-op
+    cam.w=(cam.climbW0!==undefined?cam.climbW0:1)*(1-e);
+    const d0=cam.climbDist0!==undefined?cam.climbDist0:cam.deckDist;
+    cam.dist=d0+(3.1-d0)*e;
+    if(cam.climbT>=1){ cam.mode='orbit'; cam.dist=3.1; cam.alt=0; cam.w=0;
       btnDescend.style.display=''; hint(); if(audio.on) audio.setKind(kindIx); }
   }
 }
@@ -626,6 +676,7 @@ let pinchDist0=0, pinchZoom0=0;
 function firstTouch(){
   if(!interacted){ interacted=true; attract=false;
     attractEl.style.opacity=0; setTimeout(()=>{ if(attractEl.parentNode) attractEl.remove(); },700);
+    flightctl.style.display='flex';     // #9163: touch-only visitors could not fly
     initAudio(); }
 }
 cv.addEventListener('pointerdown',e=>{
@@ -633,7 +684,10 @@ cv.addEventListener('pointerdown',e=>{
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.size===2){
     const [a,b]=[...pointers.values()];
-    pinchDist0=Math.hypot(a.x-b.x,a.y-b.y); pinchZoom0=cam.dist;
+    // #9163: baseline is dimensionless in the ACTIVE channel -- the old code
+    // stored cam.dist and multiplied cam.alt by it (world units over pixels).
+    pinchDist0=Math.hypot(a.x-b.x,a.y-b.y);
+    pinchZoom0=(cam.mode==='orbit'||cam.mode==='climbing')?cam.dist:cam.alt;
   }
 });
 cv.addEventListener('pointermove',e=>{
@@ -645,9 +699,9 @@ cv.addEventListener('pointermove',e=>{
     const [a,b]=[...pointers.values()];
     const d=Math.hypot(a.x-b.x,a.y-b.y);
     if(pinchDist0>0){
-      const f=pinchZoom0*pinchDist0/Math.max(d,20);
-      if(cam.mode==='orbit'||cam.mode==='climbing') cam.dist=Math.max(1.25,Math.min(8,f));
-      else cam.alt=Math.max(0.025,Math.min(0.5,cam.alt*(pinchZoom0/Math.max(d,20))));
+      const f=pinchDist0/Math.max(d,20);
+      if(cam.mode==='orbit'||cam.mode==='climbing') cam.dist=Math.max(1.25,Math.min(8,pinchZoom0*f));
+      else cam.alt=Math.max(0.025,Math.min(0.5,pinchZoom0*f));
     }
     return;
   }
@@ -670,7 +724,9 @@ cv.addEventListener('wheel',e=>{
 const keys=new Set();
 window.addEventListener('keydown',e=>{
   firstTouch();
-  if(document.activeElement===seedIn)return;
+  // #9163: guard on e.target too -- Enter blurs the field in the target phase,
+  // so by bubble time activeElement is gone and the keystroke reached the game.
+  if(document.activeElement===seedIn||e.target===seedIn)return;
   keys.add(e.code);
   if(e.code==='Space'||e.code==='Enter'){
     if(cam.mode==='orbit') startDescent();
@@ -700,6 +756,13 @@ function applyKeys(dt){
 // ---- UI wiring -------------------------------------------------------------------
 buildChips(); hint();
 seedIn.value=String(seed);
+// #9163: the seed field only ever displayed -- commit it on Enter or blur
+seedIn.addEventListener('keydown',e=>{ if(e.key==='Enter') seedIn.blur(); });
+seedIn.addEventListener('blur',()=>{
+  const raw=seedIn.value.trim();
+  if(!raw){ seedIn.value=String(seed); return; }
+  const v=norm32(raw); if(v!==seed) setSeed(v);
+});
 $('newseed').onclick=()=>{ firstTouch(); setSeed((Math.random()*4294967296)>>>0); };
 $('copylink').onclick=async()=>{
   firstTouch(); syncURL();
