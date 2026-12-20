@@ -454,6 +454,38 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+- **CLOSED by #9183 — the phone glass stranded the cabinet at 1:1 (scout,
+  SCOUT R-TYPE round 5, #9183, slot d):** played at phone size as a player would —
+  portrait 390x844 with the pad live, landscape 844x390 — the field renders
+  at integer scale, so a 390 px-wide phone gets a 320 px field (82% of the
+  width) floating above ~300 CSS px of dead black between the field and the
+  thumb row, and an 844 px landscape gets the same 320 px box inside ~260 px
+  of margin a side. ~40 pixel titles in the repo (ArenaArchery, BardsTale,
+  …) and GAME-SHELL's own "CSS-scaled to fit" give the viewport its pixels
+  with `image-rendering: pixelated` — already on this canvas. The integer
+  reason recorded below (fractional fit "shimmers") is a desktop-coefficient
+  argument, 3.214x resampling every edge, not a phone one (fit ≤ 2.6x) — and
+  the phone is where this house's field is smallest and farthest from the
+  eyes. The player on the phone — the surface Jon's rules put first — sees a
+  stranded field and, in portrait, a dead band the width of the pad between
+  field and thumbs. Shipped: touch viewports take the fractional fit when
+  the fit is ≥ 1 (never below cabinet size — #9139's overflow pin stands on a
+  pad-band landscape, measured 844x390 stays 320x224); the portrait field's
+  bottom is pinned — measured off the live rect, not derived slack — onto the
+  pad band's top edge (field 390x273, bottom 633 = band top, dead band gone);
+  the fine-pointer floor is untouched (desktop 960x672 byte-identical). Four
+  #9183 browser laws in rtypecheck own the geometry.
+
+- **OPEN — the hidden road's gate is a stat-tweak of the straight gate; the
+  cabinet's alternate areas were whole areas (scout round 5, #9183, slot d;
+  named-not-owed in #8508):** a player who takes the disc walks legs 2–3 on
+  the road's own tables and ends at the road's gate — the same walker
+  grammar, thirty hits instead of twenty-six, a five-round fan instead of
+  three ricochets. Irem's fork forked into whole places: a second road (the
+  fork forks again) or a boss beyond the gate's variant is the missing
+  content; today the gamble buys atmosphere and stat deltas, not a different
+  fight. Recorded in #8508 as a later round; filed here so the board owns it.
+
 - **CLOSED by #9087 — the charge has a price: the Vulcan stream keeps flowing
   while the hold drinks charge (scout, SCOUT R-TYPE round 3, #9012, slot b):**
   the original R-Type (Irem, arcade, 1987) charges on the held fire button

@@ -1730,17 +1730,21 @@ for (let c = 0; c < COURSE_COUNT; c++) {
         /import \{ padState \}/.test(src) && /padState\.engaged \? padState\.x/.test(src))
 }
 
-// #8543 (phone landscape): the warmup lesson card is HUD furniture too — at
-// 844x390 the compact top band is a three-chip row plus the pop/air rows and
-// the card's old 15% slot painted the banner and the SCORE/mode chips over.
-// The pin keeps the compact+roomy anchor (11rem, under the stack) and the 15%
-// fallback (toolbar-short arms where the WATCH pill rides into the band,
-// portrait, desktop) in one place, so neither leg can drift back alone.
+// #8543 (phone landscape) then #9156 (scout slot a): the warmup lesson card
+// is HUD furniture too — at 844x390 a painted slot put it over the banner and
+// the SCORE/mode chips, and the 15% desktop slot sat ON the pop row at 720p
+// and on the portrait phone (band bottom ~158px vs 108px / 127px), so the
+// trick name painted through the instructor while the game teaches tricks.
+// The law is now measured, not painted: a ResizeObserver on the top band
+// carries its live bottom edge and the card rides 8px under it on every
+// geometry; the pin keeps that path and the pre-measurement fallback (old
+// compact anchor, then 15%) in one place, so neither leg can drift back alone.
 {
     const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/SSX/index.jsx'), 'utf8')
-    ok('#8543 the compact coach card anchors under the top band (11rem) with the 15% fallback and the 340px roomy floor intact',
-        /top: compact && roomy \? 'calc\(11rem \+ var\(--sat, 0px\)\)' : '15%'/.test(src) &&
-        /window\.matchMedia\('\(min-height: 340px\)'\)/.test(src))
+    ok('#9156 the coach card anchors under the measured top-band bottom (ResizeObserver + 8px gap) with the pre-measurement compact anchor then 15% as fallback',
+        /const ro = new ResizeObserver\(\(\) => setBandBottom\(el\.getBoundingClientRect\(\)\.bottom\)\)/.test(src) &&
+        /top: bandBottom \? `\$\{bandBottom \+ 8\}px` : compact \? 'calc\(11rem \+ var\(--sat, 0px\)\)' : '15%'/.test(src) &&
+        /ref=\{bandRef\}/.test(src))
 }
 
 // ---- #904 (Jon, phone): flips somersault front/back, inverts/carves roll ----

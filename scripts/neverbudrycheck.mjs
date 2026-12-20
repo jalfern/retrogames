@@ -406,9 +406,18 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     // has shipped and declines, and no picker kicks a free lane at SSX for
     // phantom work. The pin moves with the state exactly as #8815, #9024 and
     // #9022 moved it: nothing phantom, nothing unowned.
+    // #9156 (forge slot a scout round, 2026-12-19): the round played SSX as a
+    // player and filed two bullets — the top one (the trick-name pop painting
+    // through the instructor card) CLOSED same session as CLOSED (#9156); the
+    // second (the watch-exit gate mismatch) filed as POLISH #9170 and rides as
+    // the one OPEN bullet. The pin moves 0 -> 1 the same way #9024, #9022 and
+    // #9023 moved it: nothing phantom (the closed bullet declines), nothing
+    // unowned (the open bullet names its issue).
     const gaps = parseGaps(read('src/games/SSX/README.md'))
-    ok(gaps.length === 0,
-        '#8546/#8815/#9002/#9024/#9022/#9023: parseGaps(SSX) === 0 — every filed bullet has shipped as a named-unit closure, the secret venues (#9023) the last; nothing phantom, nothing unowned')
+    const plain = gaps.map((g) => g.replace(/^\*\*/, ''))
+    ok(gaps.length === 1
+        && plain[0].startsWith('OPEN (#9170'),
+        '#8546/#8815/#9002/#9024/#9022/#9023/#9156/#9170: parseGaps(SSX) === 1 — the #9170 watch-exit bullet is the one OPEN filed bullet, owned by its issue; every other filed bullet has shipped as a named-unit closure; nothing phantom, nothing unowned')
 }
 {
     const md = read('src/games/Adventure/README.md')
