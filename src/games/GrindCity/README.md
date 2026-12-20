@@ -16878,3 +16878,69 @@ under it. grindcheck pins the law (the #9234 section: junk-safe factor, one-key-
 one-rider, bail-site source pins, the frozen-stream leg); the recorder carries
 the `keep` run (markFrom 106 — the bail on frame 6, the pill on frames 7-9, the
 resume on frame 11).
+
+## THE PINNED LINE SPELLS THE WORD (#9258 — the momentum axis: the frozen win line re-cut — the route drift's third landing closed, squad slice, lane d)
+
+#9122's companion note named three landings of one root drift: the win line's
+death (#9122 — the bank re-cut, shipped), the flip run's bail (#9233 — the
+frozen flip pad re-cut, shipped), and **the word's missing A/T**. This slice
+claims the third. Reproduce-first on current main named the word in numbers:
+the frozen v0 line (the grindcheck row's own frozen stream, seed 7 — the
+'line' baseline run) stamps **S@14, K@291, E@539** only — A missed by
+**17.92 m** at t677, T by **11.66 m** at t633 (the line stays at x ≥ −19.7
+while the TIP's A/T stations are the pipe floor (−35, −3.8) and the
+pipe-exit rail (−27, −2.7)) — and with the word incomplete the
+`LETTER_SATISFIED` gate never opens: **no win, score 8310 against the
+witness's 19530**. #9122's own note had foretold exactly this: "the line's
+win (done@1046) is unreachable on the drifted route by construction."
+
+**The verdict: the wound is the freeze, not the sim.** The live planner drive
+(makeBot(0), seed 7 — the witness's own brain) still stamps the whole word on
+the carried line: **S@14 / K@303 / A@867 / T@915 / E@1023**, all five inside
+the bank gate (closest 0.51 / 0.27 / 0.99 / 0.03 / 1.49 — the gate is
+d < 1.5 and |dy| < 2.2), **win at 1023, score 19530, maxSpeed 9.65**. The
+#8694 freeze had drifted under the #9122 bank re-cut and the #9233 flip
+re-cut — the same pads trace a different route now (the recorder's documented
+caveat, the #9114/#9233 shape exactly). The fix is the re-cut: **v0
+re-recorded headless** (makeBot(0) + botPad stepped against the shipped sim
+at seed 7, the #8694/#8832/#9114 way), frozen as text — 1024 ticks. The
+open-loop replay of the new text reproduces the recorded drive tick-for-tick
+(**0 hash mismatches / 1024**); the sweep leaves every other stream
+byte-identical. **sim.js hears zero bytes** — the word's law, the anchors and
+the win gate are untouched.
+
+**The rows.** grindcheck's `#9258 THE PINNED LINE SPELLS THE WORD` drives the
+frozen v0 line and pins the word it now spells (before: S-K-E, A/T missing by
+17.92/11.66 m, no win, 8310 — after: the whole word stamped
+14/303/867/915/1023 in ride order, win at the line's own last tick, score
+19530). The `#9122 THE WIN LINE CARRIES` row re-pins to the re-cut line's own
+last leg: the row drives the text's own length and the window is the line's
+last 48 ticks — measured min 8.33 / max 8.43, zero crawl (the carry law holds
+across both texts: the pre-cut text's own window 976–1046 measured
+4.61–7.22; the bank's story is history — the terrain fix is shipped, the line
+that needed it is gone). **Prove-red:** re-freeze the pre-#9258 text (git
+holds it) and the #9258 row reddens ALONE (1 FAIL / 1584 PASS — S-K-E, no
+win, 8310) while #9122 and the rest of the suite stand. grindcheck ALL GREEN
+with the row (1585 PASS).
+
+**The 'line' baseline run rides the re-cut text.** ticks 1024 (the text's own
+length), markFrom 694 — the twelve marks seat 694..1024 with the LAST mark on
+the win tick (the #9233 idiom: that slice re-seated the flip run's marks for
+its re-cut). The frames ride the re-cut line's own last leg — the pipe floor
+(A@867), the pipe-exit rail (T@915), the door (E@1023), the win.
+grindbaselinecheck's 'line' coverage re-grounds to the measured line:
+maxSpeed ≥ 9 (measured 9.65 — the ≥ 10 floor predates the #8520 fold; the
+#8694 freeze already measured 9.81 on the shipped sim, under it), dist > 100
+stands (measured 137.4).
+
+**The companions' family stands: two shipped, one spare.** The flip bail was
+#9233's claim (shipped); the word's landing is this slice's (shipped); the
+magenta smear on the rail approach is #9226's (the spare — reproduce-first,
+open). The route drift's third landing is closed.
+
+**Honest gaps left:** the freeze's staleness is a standing caveat — any
+future sim change can move the route under the pads again (the recorder's
+documented caveat; the --flags route-changed mark is the honest report, and
+the #9258 row is the canary that catches it); TIP and FOOT still share the
+K/A/T stations (slice 62's gap, unchanged); the word's stations are painted
+on no deck yet (slice 63's gap, unchanged).

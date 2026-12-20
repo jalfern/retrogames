@@ -29573,24 +29573,34 @@ const WORDS62 = {
 // Prove-red: splice the band back to (-12, -10) and this row reddens on the
 // crawl — the window's min drops to 0.75 and a 10-tick run under 1.0 returns
 // (measured pre-fix at 0457df1).
+// Re-pinned by #9258's re-cut: the frozen text is the re-recorded win line
+// now (1024 ticks — the #8694 freeze's route drifted under the #9122 bank +
+// the #9233 flip re-cuts), and it rides its OWN last leg — the pipe-exit rail
+// to the door — not the bank band (the bank's story above is history: the
+// terrain fix is shipped, the line that needed it is gone). The row's window
+// is the line's own last 48 ticks; the carry law stands across both texts:
+// the re-cut measures min 8.33 / max 8.43, the pre-cut text's own window
+// (976-1046) measured 4.61-7.22.
 {
     const dtC9122 = 1 / 60
     const lineC9122 = (() => {
         const s = makeGame(7, 'run'); s.phase = 'play'
         const sp = []
-        for (let i = 0; i < 1047; i++) {
+        for (let i = 0; i < STREAMS.v0.length; i++) {
             const b = CHARS.indexOf(STREAMS.v0[i]); const m = b < 0 ? 0 : b
             step(s, { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }, dtC9122)
             sp.push(s.speed)
         }
         return sp
     })()
-    const winMinC9122 = Math.min(...lineC9122.slice(976, 1047))
+    const win0C9122 = lineC9122.length - 48
+    const winMinC9122 = Math.min(...lineC9122.slice(win0C9122))
+    const winMaxC9122 = Math.max(...lineC9122.slice(win0C9122))
     let runC9122 = 0, worstC9122 = 0
-    for (let t = 976; t <= 1046; t++) { if (lineC9122[t] < 1.0) { runC9122++; if (runC9122 > worstC9122) worstC9122 = runC9122 } else runC9122 = 0 }
-    ok('#9122 THE WIN LINE CARRIES — the frozen v0 line rides over the deck\'s west bank, not into a dead stop: inside the bank window 976–1046 no tick drops under 1.0 (measured run 0 — the pre-fix crawl ran 10 under 1.0 and the line died at 0.75 at (-10.7, -35.2)), and the window never drops under 4.0 (measured min 4.61, max 7.22 — the line meets the foot at 7.22 and climbs the in-band grade at speed, the carry the issue asked for)',
+    for (let t = win0C9122; t < lineC9122.length; t++) { if (lineC9122[t] < 1.0) { runC9122++; if (runC9122 > worstC9122) worstC9122 = runC9122 } else runC9122 = 0 }
+    ok('#9122 THE WIN LINE CARRIES — the frozen v0 line carries at speed into its win, never into a dead stop: inside the line\'s own last 48 ticks no tick drops under 1.0 (measured run 0 — the #8694 freeze\'s bank window 976–1046 measured 4.61–7.22 and the pre-fix crawl ran 10 ticks under 1.0 at (-10.7, -35.2)), and the window never drops under 4.0 (measured min 8.33, max 8.43 — the #9258 re-cut rides the pipe-exit rail to the door at 8.3+; the carry law stands across both texts, re-pinned to the re-cut line\'s own last leg)',
         worstC9122 === 0 && winMinC9122 >= 4.0,
-        `winMin=${winMinC9122.toFixed(2)} run<1.0=${worstC9122}`)
+        `winMin=${winMinC9122.toFixed(2)} winMax=${winMaxC9122.toFixed(2)} run<1.0=${worstC9122} len=${lineC9122.length}`)
 }
 
 // ── #9233 — THE FLIP RUN CARRIES: the frozen v3 line lands its committed
@@ -29632,6 +29642,43 @@ const WORDS62 = {
         tumbleC9233 === 0 && bailC9233 === 0 && landC9233 !== null && landC9233.z >= 10 &&
         tricksC9233.some(e => e.startsWith('trick:Kickflip')) && tricksC9233.some(e => e.startsWith('trick:Gap')),
         `tumble=${tumbleC9233} bail=${bailC9233} land=${landC9233 ? `t${landC9233.t} (${landC9233.x.toFixed(2)},${landC9233.z.toFixed(2)}) y=${landC9233.y.toFixed(2)}` : '—'} tricks=${JSON.stringify(tricksC9233)}`)
+}
+
+// ── #9258 — THE PINNED LINE SPELLS THE WORD: the frozen v0 line stamps
+// S-K-A-T-E and wins. Measured at the re-cut's tip: the #8694 freeze had
+// drifted under the #9122 bank re-cut and the #9233 flip re-cut — the same
+// pads traced a different route (S@14/K@291/E@539: A missed by 17.92 m at
+// t677, T by 11.66 m at t633 — the line stayed at x >= -19.7 while the TIP's
+// A/T stations are the pipe floor (-35,-3.8) and the pipe-exit rail
+// (-27,-2.7)), and with the word incomplete the LETTER_SATISFIED gate never
+// opened: no win, score 8310 against the witness's 19530. The live sim's
+// laws never broke — the planner drive (makeBot(0), seed 7) stamps the whole
+// word on the carried line (S@14/K@303/A@867/T@915/E@1023, closest
+// 0.51/0.27/0.99/0.03/1.49 — all five inside the bank gate), so only the
+// recorded RUN was stale (#9233 pattern). The re-cut freezes that drive; this
+// row pins the word the frozen line now spells. Prove-red: re-freeze the
+// pre-#9258 text (git holds it) and this row reddens alone — S-K-E, no win,
+// score 8310 — while the suite stands (#9122's carry law is green on both
+// texts; the witness row drives the live bot, untouched by the freeze).
+{
+    const dtC9258 = 1 / 60
+    const sC9258 = makeGame(7, 'run'); sC9258.phase = 'play'
+    const stampsC9258 = {}
+    const orderC9258 = []
+    let doneC9258 = -1
+    for (let i = 0; i < STREAMS.v0.length; i++) {
+        const b = CHARS.indexOf(STREAMS.v0[i]); const m = b < 0 ? 0 : b
+        step(sC9258, { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }, dtC9258)
+        for (const e of sC9258.events) {
+            if (e.startsWith('letter:')) { stampsC9258[e.slice(7)] = i; orderC9258.push(e.slice(7)) }
+        }
+        sC9258.events.length = 0
+        if (sC9258.done && doneC9258 < 0) doneC9258 = i
+    }
+    ok('#9258 THE PINNED LINE SPELLS THE WORD — the frozen v0 line stamps S-K-A-T-E and wins: the whole word rides the carried line, stamped 14/303/867/915/1023 in ride order (the #8694 freeze spelled S-K-E only — A missed by 17.92 m, T by 11.66 m — and the incomplete word left the LETTER_SATISFIED gate shut: no win, score 8310), the win lands at the line\'s own last tick (done@1023 — the line\'s win was unreachable by construction on the drifted route, #9122\'s own note), and the price stands at the witness\'s 19530',
+        orderC9258.join('') === 'SKATE' && doneC9258 === STREAMS.v0.length - 1 &&
+        sC9258.score === 19530 && sC9258.goalsDone.letters === true,
+        `stamps=${JSON.stringify(stampsC9258)} order=${orderC9258.join('-')} done@${doneC9258} score=${sC9258.score} letters=${sC9258.goalsDone.letters}`)
 }
 
 // ── #9079 — THE PLAZA'S WATER READS AS WATER, NOT A VOID ─────────────────
