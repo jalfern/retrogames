@@ -6,7 +6,7 @@
 //   npm run dev   (in another shell)   then   npm run emberwoodcheck
 //   EMBERWOOD_NO_BROWSER=1 npm run emberwoodcheck   # skip the Chrome leg
 import { SCREENS, TS, SW, SH, tileAt, isSolidTile } from '../src/games/Emberwood/world.js'
-import { createSim, stepSim, simState, hashState, spawnRoom, saveState, loadState } from '../src/games/Emberwood/sim.js'
+import { createSim, stepSim, simState, hashState, spawnRoom, saveState, loadState, RISE_AFTER } from '../src/games/Emberwood/sim.js'
 import { proveGame, tilePath } from '../src/games/Emberwood/solver.js'
 import { attractBot, watchSnapshot, watchRestore } from '../src/games/Emberwood/bot.js'
 import { WIND, SHELF_DECOR, POST } from '../src/games/Emberwood/render.js'
@@ -378,6 +378,24 @@ function arcScript(seed) {
     ok(s.death === true, 'mortal damage kills the hero')
     for (let i = 0; i < 120; i++) stepSim(s, inp({ ap: i === 100 }))
     ok(s.death === false && s.screen === 'd1-e0' && s.flags.cracked['ck-e1'] === true, 'death respawns at the dungeon mouth with progress kept')
+}
+// #9311 scout round 7: the rise window is law — A is ignored inside RISE_AFTER
+// ticks of death and live one tick past it. The death card renders only once
+// the window is open, so the instruction never precedes the button it names.
+{
+    const s = createSim(7)
+    spawnRoom(s, 'd1-e2', [7, 8])
+    s.hero.hp = 1
+    for (let i = 0; i < 400 && !s.death; i++) { s.hero.inv = 0; stepSim(s, inp({})) }
+    if (!s.death) { s.hero.hp = 0; stepSim(s, inp({})) }
+    ok(s.death === true, 'the rise-window leg has a body (the hero is dead)')
+    ok(s.deathT <= 2, `deathT starts at the kill tick (${s.deathT})`)
+    stepSim(s, inp({ ap: true }))
+    ok(s.death === true, 'A inside the rise window does not revive (the gate holds)')
+    while (s.deathT < RISE_AFTER) stepSim(s, inp({}))
+    ok(s.deathT === RISE_AFTER, `stepped to the window's last tick (deathT=${s.deathT})`)
+    stepSim(s, inp({ ap: true }))
+    ok(s.death === false, 'A one tick past the window revives')
 }
 // spitter projectiles damage the hero
 {
@@ -1548,6 +1566,42 @@ if (!SKIP_BROWSER) {
             return lit > 40
         })
         cok(notBlank, 'the canvas drew a lit diorama (frame() shows light, not black)')
+
+        // #9311 scout round 7: the death card's instruction must never reach the
+        // screen before the button it names. The rise is gated at RISE_AFTER ticks
+        // (sim.js); the card waits for the same window — inside it the vale's
+        // death beat plays in plain light, past it the card lands and A is live.
+        // Measured pre-fix: a tap at death+0.2 s was ignored under a card that
+        // already read PRESS A TO RISE AGAIN.
+        {
+            await page.evaluate(() => window.__emberwoodTest.goto('ow-01', 14, 5))
+            let died = false
+            for (let i = 0; i < 400 && !died; i++) {
+                await page.waitForTimeout(100)
+                died = (await page.evaluate(() => window.__emberwoodTest.state())).death
+            }
+            cok(died, 'standing in the fern hollow foe field kills the hero (the card leg needs a body)')
+            if (died) {
+                const s0 = await page.evaluate(() => window.__emberwoodTest.state())
+                cok(s0.deathT < RISE_AFTER, `death observed inside the rise window (deathT=${s0.deathT})`)
+                const cardEarly = await page.evaluate(() => document.body.innerText.includes('ASH FALLS'))
+                cok(!cardEarly, 'the death card is NOT on screen while the rise is still gated')
+                await page.keyboard.press('KeyZ')
+                await page.waitForTimeout(250)
+                const s1 = await page.evaluate(() => window.__emberwoodTest.state())
+                cok(s1.death === true, 'A inside the gate does not rise (the missing card was not lying)')
+                for (let i = 0; i < 40; i++) {
+                    await page.waitForTimeout(100)
+                    if ((await page.evaluate(() => window.__emberwoodTest.state())).deathT >= RISE_AFTER) break
+                }
+                const cardLate = await page.evaluate(() => document.body.innerText.includes('ASH FALLS'))
+                cok(cardLate, 'the death card lands once the window opens')
+                await page.keyboard.press('KeyZ')
+                await page.waitForTimeout(300)
+                const s2 = await page.evaluate(() => window.__emberwoodTest.state())
+                cok(s2.death === false, 'A once the window is open rises Ash again')
+            }
+        }
 
         // #7752 snowline: ow-20 ASHFELL ASCENT must read as the cold region —
         // the far-bottom margin band (0.86-0.96, pure skirt over the #8b98ad

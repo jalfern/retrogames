@@ -531,6 +531,20 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   never the vale's treeline: spire>0, tree=0, boulder=0) and proved red by
   lifting the summit kind — the vale ring grew back (tree=9, boulder=5) and the
   row reddened alone.)
+- **(scout 2026-12-20, #9311 round 7) The death card named a button the sim was
+  ignoring.** "ASH FALLS / PRESS A TO RISE AGAIN" rendered on the tick of death,
+  but `sim.js` gates the rise at `deathT > 90` — a tap at death+0.2s was
+  swallowed (measured live: tapped, waited, state still death/hp 0), and the
+  card's black/85 overlay hid the death beat, so the player stared at an
+  instruction the game refused for 1.5 s. — **CLOSED by #9311** (the card now
+  waits for the window the input already used: `RISE_AFTER = 90` exported from
+  `sim.js`, one law read by the gate and the shell; inside the window the vale's
+  death beat plays in plain light, past it the card lands and A is live.
+  `simState` carries `deathT` so the shell can gate on it. `emberwoodcheck`
+  gates both halves: a node leg (A inside the window does not revive, A one
+  tick past it does) and a Chrome leg (the card is NOT on screen while the
+  rise is gated, A under the gated window does nothing, the card lands once
+  the window opens, A rises). Proved red by reading the old dead window.)
 
 ## Hero poses: gait + stop/turn accents (#8054)
 
