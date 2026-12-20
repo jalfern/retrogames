@@ -25,7 +25,7 @@ import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepB
 import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resume echo's honest life — its own line so the slice-185 import law keeps its exact braces
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA, chipText, padVerbsFor } from './coach.js'
-import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, CARRY_DUST, CONCRETE_MIST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed, updateSkyRig } from './art.js'
+import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildTrace, pushTrace, clearTrace, stepTrace, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, CARRY_DUST, CONCRETE_MIST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed, updateSkyRig } from './art.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V2, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { RIDERS, RIDER_KEY, isRider, loadRider, packRider, applyRider, defaultRider } from './riders.js'   // #7970 — the rider-select half: a stance on the rig, never a new body
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -677,6 +677,10 @@ const GrindCityGame = () => {
         attachRider(rig)
         attachRider(ghostRig, { ghost: true })
         const fx = buildParticles(scene, LITE ? 0.5 : 1)
+        // #9419 (squad slice — the line trace): the rotation arc — the board's
+        // own world path ribboned while an airborne trick lives. One gold
+        // ribbon in the scene's space; the sim never hears about it.
+        const trace = buildTrace(scene)
         // #3941 slice 11 (#3964 finding 7): the plaza sits inside a city —
         // skyline towers, lamps and signs against the walls, walkers on circuits
         // and traffic on a ring road. Backdrop only: no physics, no scoring.
@@ -1808,6 +1812,7 @@ const GrindCityGame = () => {
         let proxArmed159 = true    // the quiet-rise latch — groan-style: armed until it speaks
         let linePulse = 0          // #9419 — the readout's growth pulse (s left, armed on a chainPts rise, decayed on pdt84)
         let lastLinePts = 0        // #9419 — last frame's chainPts: the pulse's rising edge
+        let traceWas = false       // #9419 — last frame's airTrickOn: the arc's rising edge (one arc per air)
         const sound = (e) => {
             // #3379: attract ducks its bed to 0.6 so the banked line sits under the title.
             // The trick/land/bail/win voices used to play at street gain over that ducked
@@ -3584,6 +3589,19 @@ const GrindCityGame = () => {
             }
             const ta84 = PERF ? performance.now() : 0
             stepParticles(fx.sparks, worldDt84); stepParticles(fx.spray, worldDt84); stepParticles(fx.burst, worldDt84); stepParticles(fx.dust, worldDt84)
+            // #9419 (squad slice — the line trace): the rotation arc rides the
+            // same world clock — it freezes on pause, like the particles. Fed
+            // vst (the board's rendered world spot), gated by stateOf's
+            // airTrickOn: a plain ollie draws nothing, a trick air draws. One
+            // arc per air: the buffer clears on the rising edge; after
+            // touchdown the ribbon keeps its samples and fades over
+            // TRACE_FADE seconds — presentation by construction, the sim
+            // never hears about any of it.
+            const traceOn = !!(st.air && st.airTrickOn)
+            if (traceOn && !traceWas) clearTrace(trace)
+            traceWas = traceOn
+            if (traceOn) { pushTrace(trace, vst.x, vst.y, vst.z); trace.fade = 1 }
+            stepTrace(trace, camera, worldDt84)
             // #3941 slice 198 — the water's own clocks ride the world's tempo:
             // cooldowns and ripples freeze exactly like the particles on pause.
             // Slice 202 — the same tick hands the live rings' field to the

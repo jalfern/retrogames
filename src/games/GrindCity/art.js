@@ -3518,6 +3518,91 @@ export function stepParticles(p, dt) {
     p.geo.attributes.position.needsUpdate = true
 }
 
+// ── #9419 — the line's own trace: a rotation arc per airborne trick ────────
+// The board's world path, ribboned while an airborne trick is alive: a
+// spin's path orbits, a flip's runs straighter under the turning deck —
+// the path trace is the rotation made visible, the way the feel reference
+// traces its arc. Ours alone: gold (the line's colour, the score's voice),
+// additive, tapering tail-to-head, fading TRACE_FADE seconds after
+// touchdown. One arc per air: the cabinet clears the buffer on the rising
+// edge, so a chained line carries one short curve per trick, not one long
+// smear. Presentation by construction: the sim never hears about it — the
+// cabinet feeds it stateOf's own airTrickOn gate and the board's rendered
+// world spot — so RUN_V, pins and the replay wire stay frozen.
+export const TRACE_N = 22        // samples ≈ 0.37 s at 60 fps — a short curve
+export const TRACE_FADE = 0.6    // s after the air ends before the trace is gone
+
+export function buildTrace(scene) {
+    const geo = new THREE.BufferGeometry()
+    const pos = new Float32Array(TRACE_N * 2 * 3)
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    const idx = []
+    for (let i = 0; i < TRACE_N - 1; i++) {
+        const a = i * 2
+        idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3)
+    }
+    geo.setIndex(idx)
+    const mat = new THREE.MeshBasicMaterial({
+        color: 0xffd35e, transparent: true, opacity: 0, side: THREE.DoubleSide,
+        fog: false, blending: THREE.AdditiveBlending, depthWrite: false,
+    })
+    const mesh = new THREE.Mesh(geo, mat)
+    mesh.frustumCulled = false
+    mesh.visible = false
+    scene.add(mesh)
+    return { mesh, geo, pos, mat, samples: [], fade: 0 }
+}
+
+export function pushTrace(trace, x, y, z) {
+    trace.samples.push(x, y, z)
+    while (trace.samples.length > TRACE_N * 3) trace.samples.splice(0, 3)
+}
+
+export function clearTrace(trace) {
+    trace.samples.length = 0
+    trace.mat.opacity = 0
+    trace.mesh.visible = false
+}
+
+export function stepTrace(trace, camera, dt) {
+    if (trace.fade > 0) trace.fade = Math.max(0, trace.fade - dt / TRACE_FADE)
+    const n = trace.samples.length / 3
+    if (trace.fade <= 0 || n < 2) {
+        if (trace.fade <= 0) trace.samples.length = 0
+        trace.mat.opacity = 0
+        trace.mesh.visible = false
+        return
+    }
+    const p = trace.pos
+    const cam = camera.position
+    for (let i = 0; i < n; i++) {
+        const x = trace.samples[i * 3], y = trace.samples[i * 3 + 1], z = trace.samples[i * 3 + 2]
+        let dx, dy, dz
+        if (i < n - 1) {
+            dx = trace.samples[(i + 1) * 3] - x
+            dy = trace.samples[(i + 1) * 3 + 1] - y
+            dz = trace.samples[(i + 1) * 3 + 2] - z
+        } else {
+            dx = x - trace.samples[(n - 2) * 3]
+            dy = y - trace.samples[(n - 2) * 3 + 1]
+            dz = z - trace.samples[(n - 2) * 3 + 2]
+        }
+        // camera-facing width: cross(segment, view), normalised
+        const vx = cam.x - x, vy = cam.y - y, vz = cam.z - z
+        let wx = dy * vz - dz * vy, wy = dz * vx - dx * vz, wz = dx * vy - dy * vx
+        const wl = Math.hypot(wx, wy, wz) || 1
+        wx /= wl; wy /= wl; wz /= wl
+        const t = i / (n - 1)                    // 0 = tail (oldest), 1 = head (newest)
+        const w = 0.035 + 0.095 * t              // tail thin → head wide
+        p[i * 6] = x - wx * w; p[i * 6 + 1] = y - wy * w; p[i * 6 + 2] = z - wz * w
+        p[i * 6 + 3] = x + wx * w; p[i * 6 + 4] = y + wy * w; p[i * 6 + 5] = z + wz * w
+    }
+    trace.geo.attributes.position.needsUpdate = true
+    trace.geo.setDrawRange(0, (n - 1) * 6)
+    trace.mat.opacity = 0.85 * trace.fade
+    trace.mesh.visible = true
+}
+
 // ── #3941 slice 11 — the city around the plaza (#3964 finding 7) ──────────
 // Flat dusk towers at r 72–150 (all data + math in ambience.js, pure): beyond
 // every ride line, well inside the sky dome, deep in the fog band so distance
