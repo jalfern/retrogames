@@ -19,7 +19,7 @@ import { containMap } from '../../utils/fitCanvas'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { NODES, AGE_LIST } from './nodes.js'
 import { gearRows } from './gears.js'
-import { freshState, dispatch, runSolver, solveScript, watchResume, RIDE, WHEEL_POINTS, WHEEL_RINGS, WHEEL_NOTCH, spectatorViews, portraitViews } from './state.js'
+import { freshState, dispatch, runSolver, solveScript, watchResume, RIDE, WHEEL_POINTS, WHEEL_RINGS, WHEEL_NOTCH, spectatorViews, portraitViews, carriedItems } from './state.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, NO_GUIDE, playWatchStart, playWatchStop, watchSfxLog } from '../../utils/watch'
 import { notebookSeed, storeSeed, loadSeed } from './codes.js'
@@ -46,6 +46,13 @@ const SILO_FOG = new THREE.Color(0x241a28)
 const SPACE_FOG = new THREE.Color(0x05050f)
 const ATTRACT_WALK = ['dockBeach', 'toLanding', 'toStairs', 'libraryDoor', 'outLibrary', 'backLanding', 'backCliff', 'backDock']
 const attractSpots = () => ATTRACT_WALK
+
+// #9251 item 2 — the carried-items readout: the flags already exist, this only
+// names them. Brass rides as ⚙ + the age it was stamped for; the rest are the
+// hand's spent-when-used things. No new chrome — the band already spoke for
+// held pages (#7967); it now speaks for the rest of the hand too.
+const CARRY_LABEL = { matchbook: 'MATCHBOOK', obsNote: 'CHART', whitePage: 'WHITE PAGE' }
+const CARRY_TONE = { matchbook: 'text-orange-300/90', obsNote: 'text-sky-300/90', whitePage: 'text-zinc-100' }
 
 const MystGame = () => {
   const stageRef = useRef(null)
@@ -80,7 +87,7 @@ const MystGame = () => {
   // attract -> any key, ending -> Space/Enter.
   const tapToStart = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true }))
   const ctl = useRef(null)
-  const syncHud = (s) => setHud({ message: s.message, caption: NODES[s.node].caption, pages: { ...s.pages }, placed: { ...s.placed }, panel: s.panelOpen, book: s.bookOpen, ending: s.ending, links: Object.fromEntries(AGE_LIST.map((a) => [a, !!s.flags[`link_${a}`]])), visions: spectatorViews(s), sphere: [...s.sphereDial], star: [...s.starDial], wheel: [...s.wheelDial], switches: [...s.switches], gears: gearRows(s), dial: s.safeDial, markerDial: s.markerDial, link: s.link, portraits: portraitViews(s) })
+  const syncHud = (s) => setHud({ message: s.message, caption: NODES[s.node].caption, pages: { ...s.pages }, placed: { ...s.placed }, panel: s.panelOpen, book: s.bookOpen, ending: s.ending, links: Object.fromEntries(AGE_LIST.map((a) => [a, !!s.flags[`link_${a}`]])), visions: spectatorViews(s), sphere: [...s.sphereDial], star: [...s.starDial], wheel: [...s.wheelDial], switches: [...s.switches], gears: gearRows(s), carry: carriedItems(s), dial: s.safeDial, markerDial: s.markerDial, link: s.link, portraits: portraitViews(s) })
 
   useEffect(() => {
     const wrap = stageRef.current
@@ -905,7 +912,7 @@ const MystGame = () => {
           return { sum, lit, t: wt }
         },
         clueStars: () => { const out = []; root.traverse((o) => { if (o.userData && o.userData.clueStar != null) out[o.userData.clueStar] = o.geometry.attributes.position.count }); return out },
-        probe: () => ({ node: gs.node, nodeCount: NODE_IDS.length, flags: Object.keys(gs.flags), pages: Object.keys(gs.pages), placed: gs.placed, ending: gs.ending, ride: gs.ride, link: gs.link }),
+        probe: () => ({ node: gs.node, nodeCount: NODE_IDS.length, flags: Object.keys(gs.flags), pages: Object.keys(gs.pages), placed: gs.placed, carry: carriedItems(gs), ending: gs.ending, ride: gs.ride, link: gs.link }),
         rocket: () => ({ ride: gs.ride, rideT: gs.rideT, h: rocketH(gs.ride, gs.rideT), dark: darkAt(gs.ride, gs.rideT) }),
         // Audit every node's framing against its caption: the camera must sit
         // OUTSIDE all solids, no single surface may fill >=80% of the view, and
@@ -1230,6 +1237,13 @@ const MystGame = () => {
             <div className="text-right">
               {heldBy('red').length > 0 && <span className="text-red-400 mr-2">holding R:{heldBy('red').length}</span>}
               {heldBy('blue').length > 0 && <span className="text-blue-300 mr-2">holding B:{heldBy('blue').length}</span>}
+              {/* #9251 item 2 — the carried-items readout: what the hand holds
+                  beyond pages. Render-only; the flags do the talking. */}
+              {(hud.carry || []).map((c) => (
+                <span key={c.key} data-carry={c.key} className={`mr-2 ${c.kind === 'gear' ? 'text-amber-300/90' : CARRY_TONE[c.key] || 'text-amber-100/80'}`}>
+                  {c.kind === 'gear' ? `⚙${c.age}` : CARRY_LABEL[c.key] || c.key}
+                </span>
+              ))}
               {AGE_LIST.filter((a) => hud.links?.[a]).map((a) => <span key={a} className="text-emerald-300/70 mr-2 uppercase">{a}</span>)}
             </div>
           </div>

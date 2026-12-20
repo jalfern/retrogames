@@ -3,7 +3,7 @@
 // trap you, and the white page brings Atrus home. Node-only, no browser.
 
 import { NODES, AGE_LIST } from '../src/games/Myst/nodes.js'
-import { freshState, dispatch, solveScript, runSolver, watchResume, isWin, STONE_SIZES, SUN_MOON, RIDE, STAR_SHAPES, WHEEL_SPOKES, WHEEL_BITE, WHEEL_RINGS, WHEEL_NOTCH, WHEEL_POINTS, spectatorViews, portraitViews } from '../src/games/Myst/state.js'
+import { freshState, dispatch, solveScript, runSolver, watchResume, isWin, STONE_SIZES, SUN_MOON, RIDE, STAR_SHAPES, WHEEL_SPOKES, WHEEL_BITE, WHEEL_RINGS, WHEEL_NOTCH, WHEEL_POINTS, spectatorViews, portraitViews, carriedItems } from '../src/games/Myst/state.js'
 import { drawVision, drawPortrait, PORTRAIT_TEAR0 } from '../src/games/Myst/visions.js'
 import { LINK_TICKS, linkingBook, linkEnvelope, linkTint, linkStars, drawLink, linkAccel, linkSeam, LINK_PALETTE, TRAP_LINK } from '../src/games/Myst/link.js'
 import { deriveCodes, safeWords, seedFromSearch, notebookSeed, storeSeed, loadSeed, NUMBER_WORDS } from '../src/games/Myst/codes.js'
@@ -1905,6 +1905,50 @@ console.log('MYST — the gear gallery (#838 item 9: five slots, four carried, o
   ok(rd.events.includes('nicheRead') && rd.state.flags.nicheRead && /does not fold/.test(rd.state.message), 'the sealed book of MYST opens — and the island does not fold: you cannot link to where you stand')
   ok(plan('nicheOpen').length >= 3 && plan('nicheOpen').some((c) => c.type === 'sweep'), 'the seal grinds with a voice of its own')
   ok(JSON.stringify(plan('gearLift')) !== JSON.stringify(plan('gearSeat:selenitic')), 'a gear lifted out is not a gear dropping in')
+}
+
+console.log('MYST — the CARRIED-ITEMS readout reads the flags back out (#9251 item 2)')
+{
+  // — the hand starts empty, and the readout says so: no chrome guessing.
+  let s = freshState(7)
+  ok(carriedItems(s).length === 0, 'a fresh explorer carries nothing — the readout is empty, not a guess')
+
+  // — the matchbook rides once taken, through the real pickup path.
+  s = { ...s, node: 'mechanical' }
+  s = dispatch(s, { t: 'click', id: 'matchbook' }).state
+  ok(carriedItems(s).some((c) => c.kind === 'item' && c.key === 'matchbook'), 'the matchbook rides with the hand once taken')
+
+  // — the brass rides until it is seated, and rides again when lifted: the
+  // readout follows the hand, not the wall.
+  s = { ...s, node: 'selTop' }
+  s = dispatch(s, { t: 'click', id: 'takeGear' }).state
+  ok(carriedItems(s).some((c) => c.kind === 'gear' && c.key === 'selenitic'), 'the summit gear rides with the hand')
+  s = dispatch(s, { t: 'seat', key: 'selenitic' }).state
+  ok(!carriedItems(s).some((c) => c.key === 'selenitic'), 'a seated gear leaves the readout — it rides the wall now')
+  s = dispatch(s, { t: 'seat', key: 'selenitic' }).state
+  ok(carriedItems(s).some((c) => c.kind === 'gear' && c.key === 'selenitic'), 'lifted back out, it rides the hand again')
+
+  // — the chart rides once the dome gives it up.
+  s = { ...s, node: 'stoneObservatory' }
+  s = dispatch(s, { t: 'click', id: 'observatory' }).state
+  ok(carriedItems(s).some((c) => c.key === 'obsNote'), "Atrus's chart rides with the hand")
+
+  // — the white page rides once all eight rest. The readout is pure: it reads,
+  // never writes — same state in, same answer out, twice.
+  s = { ...s, flags: { ...s.flags, whitePage: true } }
+  const before = JSON.stringify(s)
+  const carry = carriedItems(s)
+  ok(carry.some((c) => c.key === 'whitePage'), 'the white page rides with the hand')
+  ok(JSON.stringify(s) === before && JSON.stringify(carriedItems(s)) === JSON.stringify(carry),
+    'the readout is pure — it reads the save, never moves a rule')
+
+  // — the win walk ends still carrying its brass: the canonical route never
+  // seats a gear, so the hand holds two gears, the matchbook, the chart and
+  // the white page — exactly five things, and the readout names every one.
+  const won = runSolver()
+  const wonCarry = carriedItems(won).map((c) => c.key).sort().join(',')
+  ok(wonCarry === 'channelwood,matchbook,obsNote,selenitic,whitePage',
+    `the canonical win walk ends carrying exactly what it never seated (got ${wonCarry})`)
 }
 
 console.log('MYST — the ambience wears the Age (#838 item 10: a voice per view, distinct across the Ages)')

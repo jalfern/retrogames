@@ -5,7 +5,7 @@
 import { NODES, AGE_LIST } from './nodes.js'
 import { deriveCodes, freshSeed, safeWords, NUMBER_WORDS } from './codes.js'
 import { linkingBook, LINK_TICKS, TRAP_LINK } from './link.js'
-import { GEARS, gearFlag, gearHeld, seatedCount, galleryOpen } from './gears.js'
+import { GEARS, gearFlag, gearHeld, gearSeated, seatedCount, galleryOpen } from './gears.js'
 
 export const SAFE_LEN = 3
 export const SWITCH_LINKS = [
@@ -90,6 +90,23 @@ export function freshState(seed) {
 const AGE_OF = { selenitic: 'selenitic', stoneship: 'stoneship', mechanical: 'mechanical', channelwood: 'channelwood' }
 
 function has(s, f) { return !!s.flags[f] }
+
+// #9251 item 2 — the carried-items readout: the flags already exist, this only
+// reads them back out. Pure — it never writes, and the sim never asks for it;
+// the browser's band renders around it. A gear rides with the hand while it is
+// taken and unseated — the take flag persists once the gear drops into the
+// wall, so "in hand" is gearHeld AND NOT gearSeated — and leaves the readout
+// once seated, riding again when lifted. The matchbook, the observatory chart
+// and the white page stay with the hand until spent. Pages are NOT here: the
+// band's own holding counts already speak for them (#7967's one-page rule).
+export function carriedItems(s) {
+  const out = []
+  for (const g of GEARS) if (gearHeld(s, g.key) && !gearSeated(s, g.key)) out.push({ kind: 'gear', key: g.key, age: g.age })
+  if (has(s, 'matchbook')) out.push({ kind: 'item', key: 'matchbook' })
+  if (has(s, 'obsNote')) out.push({ kind: 'item', key: 'obsNote' })
+  if (has(s, 'whitePage')) out.push({ kind: 'item', key: 'whitePage' })
+  return out
+}
 
 export function dispatch(st, a) {
   const s = { ...st, flags: { ...st.flags }, pages: { ...st.pages }, placed: { ...st.placed }, gearsSeated: { ...st.gearsSeated } }
