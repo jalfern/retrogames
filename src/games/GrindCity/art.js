@@ -4619,14 +4619,18 @@ export function buildCity(scene) {
                 pool.position.set(0, 0.05, 0.62)
                 grp.add(pool)
             } else {
-                // the staged freight: a container box with a smaller one riding
-                // the hash's scatter on top — the hall's freight, waiting
-                const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.3, 1.5), freightMats[c.hue])
-                box.position.y = 0.65
+                // the staged freight: a container-module box with a smaller one
+                // riding the hash's scatter on top — the hall's freight, waiting.
+                // #8858 item 5 (crate scale): the boxes were pallet-sized (1.5 m)
+                // and read as luggage beside the 5.2 m stacks and the lamp
+                // standards; staged freight waits at freight scale — a container
+                // module (~2.4 m cube) so the west wall's cargo reads as cargo.
+                const box = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.2, 2.4), freightMats[c.hue])
+                box.position.y = 1.1
                 grp.add(box)
                 const it = c.items[0]
-                const top = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.9), freightMats[(c.hue + 1) % 3])
-                top.position.set(it.dx * 0.3, 1.65, it.dz * 0.3)
+                const top = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.0, 1.3), freightMats[(c.hue + 1) % 3])
+                top.position.set(it.dx * 0.3, 2.7, it.dz * 0.3)
                 top.rotation.y = it.r
                 grp.add(top)
             }

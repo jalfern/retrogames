@@ -843,7 +843,16 @@ export const YARDS_LOOK = {
                                                     // longer view than the shed's
                                                     // interior (the terminal's 105)
     envIntensity: 0.6,                  // evening: the strike of the yard lamps, dampened
-    sunTint: 0xffc890, sunIntensity: 1.9,
+    // #8858 — the light-side cast fix (item 2's remainder): the freight hour's
+    // ORANGE lived in this tint, and every up-facing plane takes sun + hemiSky,
+    // so the 1.9 hour tanned the mid-ground ballast warm beige even with the
+    // cool coal pour under it. The tint now rides near-neutral warm-white: the
+    // ballast reads coal-cool (hemiSky's cool evening wins the up-faces), and
+    // the hour lands where the look page puts it — the sky's own orange band
+    // and disc (sunSkyCol/glowTint, untouched), the painted steel's own hues
+    // (oxide / rust / the shift-hour sodium-amber cap), and the sodium lamps'
+    // pools. The steel keeps its hour read from its paint, not from a tan.
+    sunTint: 0xf2e3d2, sunIntensity: 1.9,
     hemiSky: 0x8fa3b8, hemiGround: 0x5c564e, hemiIntensity: 1.1,   // cool evening above,
                                                  // ballast grey below: the yards' own signature
     // the yards footprint (x 288–336, z −48..48 — east of the terminal, the
