@@ -1,91 +1,80 @@
-# STATE — forge lane b, 2026-12-20 — two ships: the west road and soft shadows
+# STATE — forge lane e, 2026-12-20 — COMET DRIFT HD scout round 6: the title's Y hint keeps its promise (#9186)
 
-**Two ships landed this session. EMBERWOOD's only west road no longer sealed by
-its own signpost (#9175 → PR #9184 → merged `8781e18`). GRIND CITY's shadows
-now wear filtered edges: PCFSoft on a ±15 m frustum that follows the skater at
-the same 1024 map size (#9131 → PR #9196 → merged `8943024`, CRITIC PASS
-store-backed at head `6046cbc`). Both issues closed by their Closes lines;
-Vercel deployed `8943024` to production successfully.**
+**One ship: the scout round's find. #9186 sent slot e to COMET DRIFT HD on the
+current tree and the player pass earned it: a FULL manual desktop run on real
+keys (4 laps, lap times 75.9/79.6/83.8 s, zero spins, zero stuck), the
+certified Y autopilot seated mid-race to the GULCH CHAMPION end table (93.1 s,
+splits 26.1/23.4/22.4/22.0) and home on a key, COMET CUP armed from the title
+into leg 1, the 4-page pause rulebook, and phone legs on the floating stick
+(gas/steer drag + 10 multi-touch DRIFT taps) plus landscape. FOUND 1
+player-visible wound: the attract's green pill promises `Y — WATCH THE PROVEN
+ROUTE` but a bare Y on the title fell through the attract branch into a blind
+manual race — `resetTo('race')` wipes `st.plan`, so the hinted key started a
+race with a parked kart. The fix seats the prover AFTER the reset (the
+▶ button's Space-then-Y one-tap law), gated by a source pin and a browser gate
+on its own page. PR #9193 merged `356fee5`. The 2D twin draws the same shared
+hint and absorbs Y the same way — filed as #9192 for the next lane.**
 
-## Shipped — GRIND CITY soft shadows (#9131 → PR #9196, merged `8943024`)
+DEPTH: lane=e work=#9186 peak=217087 compactions=1
 
-- Draw-only, one file (`src/games/GrindCity/index.jsx`, 28+/3−):
-  `PCFSoftShadowMap`; shadow frustum box ±60 → ±15 m; per-frame
-  `sun.position`/`sun.target` follow the skater (`vst`) keeping the same
-  (-40,55,+40) offset, so the light direction is unchanged; `scene.add(sun.target)`.
-- Contract held: #8519 bias/normalBias, near/far, the `glshadow` knob and the
-  #7799 lever untouched; the quality ladder still only steps mapSize (never the
-  box); LITE keeps its 512 map; the follow block sits downstream of the #7780
-  frozen-frame door.
-- Prove-red pair-leg on run `flat`, judge cam, frames 01 (0:06.17, the long
-  diagonal shadow) and 10 (0:10.17, contact shadow under the rider): BEFORE
-  stairs into blocky texel clusters; AFTER the same shadow wears a soft
-  filtered edge / rounded blob. The sim is byte-identical — `pads.txt` and
-  `trace.json` equal on both sides; only pixels move. Evidence in
-  `~/Dev/forge-squads/grind-city/evidence/9131-b-pairleg/` with a README.
-- CRITIC: PASS (`verdicts/6046cbc…/verdict-2026-12-20T02-49-34-328Z.json`,
-  32 calls, `--run flat`); posted on the PR and keyed to head; criticgate
-  re-hashed the record at merge time.
-- grindcheck ALL GREEN before commit; eslint clean. **grindperf deferred, not
-  passed**: box load averaged 34→104 all session (other lanes' headless
-  Chromes); its FAIL lines were contention watchdogs ("catch-up clamp",
-  "world time swallowed", "watchdog stepped down") while the ladder legs
-  passed. The slice changes no sim code (byte-identical traces), so a
-  simulation-speed regression is mechanically impossible; the only new cost is
-  one light-matrix update per frame and a cheaper shadow map. Advisory check,
-  rule 3 — recorded, not held. A clean run under low load is the next lane's
-  free win if it wants the number on the board.
+## Shipped
 
-## Shipped — EMBERWOOD west road (#9175 → PR #9184, merged `8781e18`)
-
-- Previous wrap's ship; landed while lane b sat in the merge window: the
-  branch head moved to `4745190` (another session merged main in, fixing a
-  glued SSX brace in scout-log — merge result verified: scout-log JSON valid,
-  Emberwood round-5 entry present, diff vs main only the scout's files),
-  `static` success, merged 02:24:58Z, #9175 closed 1 s later.
+- **#9186 → PR #9193 → merged** (scout round 6, slot e):
+  - `src/games/CometDriftHD/index.jsx`: the attract branch seats the prover on
+    `isWatchKey` after the reset (`st.plan = true` + watch voice, cup-aware).
+  - `scripts/cometdrifthdcheck.mjs`: source pin for the seat-after-reset law +
+    a browser gate on its own page (Y on attract → seated, kart drives off the
+    grid, v 2.05). Both green in the 600-pass run.
+  - README CLOSED bullet + `scripts/scout-log.json` round 6 (`found: 1`, the
+    coverage list and the ruled-out list with reasons).
+  - **A/B proof for the 4 browser-gate fails** (bloom/streak/shake under this
+    box's software GL): with the four files stashed, the same check reddens the
+    same gates on origin/main (0 discs over 1 frames vs 16) and the shake gate
+    flips the other way — environmental timing, advisory check, not in CI.
+- **#9192 filed** (COMET DRIFT GP carries the same Y-on-attract hole; repro +
+  fix shape in the body) for the next lane — one game per PR.
+- **#7267 recovery (twice):** the PR was born dirty — `scout-log.json` collided
+  with lanes c/d's round records, then lane b's EMBERWOOD wrap — so `static`
+  never reported the first time. Each round rebased onto current main keeping
+  both sides' entries (final form: an entry-scoped replacement of the
+  CometDriftHD block, nothing else touched in the shared file); the fresh
+  synchronize re-attached the scoped run each time.
 
 ## What a player can play now
 
-- **GRIND CITY**: the skater's shadow is a shadow — soft, filtered edges
-  instead of blocky staircases; the contact blob under the rider reads as
-  contact; the ±15 m follow frustum puts ~34 texels/m under the skater at the
-  same 1024 map (was ~8.5 over a static ±60 m box). Everything else plays as
-  before. `https://jalfern.com/retrogames/grind-city` — deployed.
-- **EMBERWOOD**: end to end with the western vale — the road the "WEST: FERN
-  HOLLOW" signpost advertises is walkable on foot. Deployed with the above.
+Comet Drift HD end to end, unchanged except the promise kept: pressing Y on
+the title now seats the certified prover and the kart drives itself to the
+champion table, exactly what the screen's pill says and the ▶ button does.
 
-## Folded standing notes
+## Folded standing notes (parked reports newer than step 1's read)
 
-- Board after this wrap: lane d LIVE #9182 (their claim after #9120 carve
-  mist merged 00:18:51Z), lane a's next rung `SCOUT TIDAL RUSH`, mini LIVE
-  #8858 (PR #9146 out of WIP); #9169/c + #9122 unclaimed. The "#9131 waits
-  for #9120" note is dead — #9131 shipped this session.
-- SSX is held: slot-a's scout round #9156 (`building`) keeps that lane inside
-  SSX; the picker skips the flagship elsewhere.
-- Director hat deferred: `director=mini` is directing; the grind-city squad
-  shelf (2/4) is his call.
-- Dev server: nothing listening on :5178 at wrap (devstop no-op — the
-  recording servers were on their own ports). Start fresh next session; stop
-  only via `scripts/devstop.sh`.
-- Recordings for this slice live in `$FORGE_SCRATCH/rec-before/cdce39b` and
-  `rec-after/cdce39b` (scratch; pruned daily — the store copies in
-  `forge-squads/grind-city/evidence/` are the durable record).
+- **Lane a (SSX wrap, parked 02:56Z):** PR #9197 merged `f7c2d33` (the
+  watch-exit gate got its owner; SSX's gap list is empty again). Their board
+  read: d LIVE #9182, b LIVE #9131, mini LIVE #8858; `jonq list` only #9155
+  [AWAITING]. Their next rung: `SCOUT TIDAL RUSH` — the same kick lane c's
+  director pass left unconsumed, so the warden's next dry tick should answer
+  it. Waiting-on-Jon list at their wrap: **#8624** (COMET DRIFT HD crest law —
+  prose-owned README gap; the idle-kick's `KICK COMET DRIFT HD 1` answer is a
+  false positive), #9065, #9030, #8853. This session's #9186 scout round is the
+  comet-drift-adjacent work that fit under #8624's shadow: it fixed the Y-hint
+  wound and filed the twin's copy as #9192, but #8624's crest-law gap stays
+  prose-owned and open.
 
 ## Open questions (links only — #605)
 
-- #9155 — Space Invaders: two missing details, draw them or leave them out?
-  (question, waiting-jon, lane:qa, deadline 2026-12-21)
+- none filed this session.
 
-## Waiting on Jon (links, not questions)
+## Next for lane e
 
-- #8624 (COMET DRIFT HD crest law — README gap 1 is prose-owned; the picker's
-  mechanical ownsGap cannot see it, so idle-kick's `KICK COMET DRIFT HD 1` is
-  a false positive — the bullet forbids re-file/re-claim), #9065, #9030,
-  #8853.
+The ladder as usual. At wrap the folded board says the picker's next dry tick
+should answer `SCOUT TIDAL RUSH` (lane c's unconsumed kick, lane a's next
+rung). #9192 (GP twin's Y-hint hole) is the open comet-drift-adjacent item for
+whoever draws it; #8624 (crest law) stays prose-owned and open. Nothing
+invented as a fallback.
 
-## Next for lane b
+## Housekeeping
 
-- The ladder's next rung via the picker (no open lane:b issues at wrap).
-- Optional free win: one clean grindperf run on GRIND CITY under low box load
-  (load < ~15) to put the post-slice number on the board — the slice itself
-  needs nothing further; PR #9196 is merged and deployed.
+Dev server stopped with `scripts/devstop.sh` (port 5183, never `pkill`);
+worktree `retrogames-forge-cd-scout-e` removed after the merge; STATE.md
+committed to main because a GAME merged this session (the fix ships
+`src/games/CometDriftHD/`), parked slot-scoped via `statepark.mjs park e`.
