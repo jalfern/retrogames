@@ -3,8 +3,6 @@
   "checks": [
     {"label": "bobcheck -- --mutate", "issue": 8420, "reason": "three #7607 mutants survive (fall-landing / convergence / pop-dodge) — the probes never reach the planted paths; probe scenarios or harm-named retirements owed (#8420)"},
     {"label": "attractcheck -- --mutate", "issue": 8234, "reason": "Defender attract reflow (#7969) broke 2 of 5 shared anchors; no syntax-safe shared re-pin — per-file anchors owed (#8234)"},
-    {"label": "grindcheck -- --mutate", "issue": 8234, "reason": "tourskip anchor missing after #8115 + shelfcols plant no-ops; the 65-min leg is unverifiable in the 2 h window — re-pin owed (#8234)"},
-    {"label": "watchcheck", "issue": 9398, "reason": "MYST island-watch red on b8e4024 (route 156->154 but probe node still 'dock'); regression window #9339/#9326 or timing flake — local repro + fix owed (#9398)"},
-    {"label": "polarplay", "issue": 9398, "reason": "fleet facet check red (shade=10 < 16) with no Polarity code change since the green b2af009/d20bf88 nightlies — state-dependent sampling flake, calibration owed (#9398)"}
+    {"label": "grindcheck -- --mutate", "issue": 8234, "reason": "tourskip anchor missing after #8115 + shelfcols plant no-ops; the 65-min leg is unverifiable in the 2 h window — re-pin owed (#8234)"}
   ]
 }
