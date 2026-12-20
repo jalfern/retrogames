@@ -1666,6 +1666,8 @@ console.log('the off-road stall lesson (#8751, Node half):')
     // that wanted it — the cup check reads it for a non-vacuous proof.
     const jsx = readFileSync(SHARD, 'utf8')
     ok(jsx.includes("goDrawn = goWanted && st.screen === 'race'"), 'the GO! callout belongs to the race screen (scout 2026-12-18 leak)')
+    ok(jsx.includes("if (isWatchKey(e)) {\n                    if (cupOn) startCupRace(); else resetTo('race')\n                    st.plan = true"),
+        'Y on the attract seats the prover AFTER the reset (#9186 — resetTo wipes st.plan, so a seat before the start dies silently)')
     ok(jsx.includes("if (goWanted && !goDrawn && st.screen !== 'attract') goOff = true"), 'an off-race want latches — the window-opened proof cannot pass vacuously')
     ok(jsx.includes('go: () => ({ drawn: goDrawn, off: goOff })'), 'HD publishes the GO! contract (probe)')
 }
@@ -2543,6 +2545,24 @@ if (!SKIP_BROWSER) {
         await page.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
         const backend = await page.evaluate(() => window.__cometHDTest.backend())
         ok(backend === 'webgl2' || backend === 'webgl2-legacy', `WebGL2 fallback backend active for pixel checks (${backend})`)
+
+        // #9186 scout gate: the attract's green pill promises
+        // `Y — WATCH THE PROVEN ROUTE` — a bare Y on the title must start the
+        // run AND seat the certified prover (the ▶ button's one-tap law).
+        // Pre-fix the key fell through the attract branch into a blind manual
+        // race. Isolated on its own page so the gates below keep page one's
+        // untouched flow.
+        const yPage = await openGame(browser, { url: URL, viewport: { width: 840, height: 420 }, hook: '__cometHDTest', wait: 500 })
+        await yPage.waitForFunction(() => window.__cometHDTest.ready(), null, { timeout: 20000 })
+        await yPage.waitForTimeout(300)
+        await yPage.keyboard.press('KeyY')
+        await yPage.waitForTimeout(500)
+        const ySeat = await yPage.evaluate(() => ({ screen: window.__cometHDTest.screen(), watching: window.__cometHDTest.watching() }))
+        ok(ySeat.screen === 'race' && ySeat.watching === true, `Y on the attract seats the proven route instead of a blind race (screen ${ySeat.screen}, watching ${ySeat.watching})`)
+        await yPage.waitForFunction(() => window.__cometHDTest.fx().v > 2, null, { timeout: 8000 }).catch(() => {})
+        const yV = await yPage.evaluate(() => window.__cometHDTest.fx().v)
+        ok(yV > 2, `the seated prover drives itself off the grid (v ${yV.toFixed(2)})`)
+        await yPage.close()
 
         // #478 item 1: the legacy refuge must run WITHOUT the post chain, but
         // #1016: it must carry the 2D additive bloom fallback in its place.
