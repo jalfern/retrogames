@@ -16478,16 +16478,24 @@ this slice moves pixels, never physics.
   vertex value, and over the band's shadow/mid concrete that reads as a pale
   chip even in the right hue — dot centers measured (195,187,175) over
   (123,100,89) ground, +72..87 a channel, 2289 pale chip pixels in the box.
-- **The fix is draw-only, one named move:** the ground's own mist pools (spray,
-  dust) draw at `GROUND_WEIGHT` (0.45) instead of the shared 0.9 —
-  `buildParticles`' `mk` takes an opacity and the two ground pools pass it;
-  sparks and burst keep 0.9 because steel heat and gem ceremony are not ground
-  residue. The same slots at 0.45 draw (176,164,152) — inside the plaza's own
-  warm concrete language — so the trail reads as thrown dust, not chips; the
-  opacity curve was measured on the live material before the pick (0.9: 2289
-  chip px; 0.6: 135; 0.45: 0; 0.3: 0, presence 9556 px all the way down). The
-  splash leg is untouched: the cool WATER_DROP fan is water's own language over
-  the basins (slice 198), and the check's hue law has always carried it.
+- **The fix is draw-only, two named moves in one sentence:** the ground's own
+  mist pools (spray, dust) draw as a VEIL — `GROUND_WEIGHT` (0.22) at 1.5× size
+  (spray 0.24, dust 0.26) instead of the shared 0.9 at 1× — `buildParticles`'
+  `mk` takes an opacity and the two ground pools pass it; sparks and burst keep
+  0.9 at 1× because steel heat and gem ceremony are not ground residue. Weight
+  alone darkened the dots but left them discrete: at 0.45 the trail drew
+  (176,164,152) — still a row of circles over the shadow band. Size is the
+  second half of the read: the emit cadence spaces puffs ~0.15 m apart, so at
+  0.16 world units they never merge, and at 0.24 the overlapping puffs fuse
+  into ONE dust band. The fused band draws (158,143,130) — inside the plaza's
+  own warm concrete language, +35 a channel over the shadow band — so the
+  played band reads as thrown dust settling, not as chips lying on it. The
+  curve was measured on the live material before the pick (0.9: 2289 chip px,
+  discrete and bright; 0.45: discrete soft dots, +53 over shadow; 0.3: +40;
+  0.22 at 1.5×: fused veil, +35, 15174 px changed by the pool — zero chips at
+  every step). The splash leg keeps its hue: the cool WATER_DROP fan is water's
+  own language over the basins (slice 198), and the check's hue law has always
+  carried it; it rides the same veil weight.
 - **The companion read, logged not ridden:** the sheet's magenta smear on the
   rail approach (row 2 tile 8) is NOT the residue family — no pool slot carries
   it at any swept tick (the magenta scan finds 18-45 px, moving with the view,
@@ -16496,10 +16504,11 @@ this slice moves pixels, never physics.
   logged for the next pass, not built here.
 - **THE PROOF.** `npm run grindmistcheck` grows two rows: the played band's
   chip count is zero on the page (pre-fix 2289 in the finding's own box), and
-  the source pins GROUND_WEIGHT on the two ground pools with sparks pinned at
-  the bare 0.9 `mk` call. The existing laws stand byte-for-byte: presence (93
-  live), hue (worst 0.624), the white-chip box (0), the A/B pair (9556 px
-  changed by the pool), the writer and base pins, zero page errors. Prove-red:
-  put 0.9 back and the weight law reds at 2289. Evidence is the canvas
-  pair-leg on run `hill`: the scout's `262aa94` sheet against the after frame
-  at the same frozen pads.
+  the source pins the veil — GROUND_WEIGHT on the two ground pools at 0.24/0.26
+  size with sparks pinned at the bare 0.9 `mk` call. The existing laws stand
+  byte-for-byte: presence (93 live), hue (worst 0.624), the white-chip box (0),
+  the A/B pair (15174 px changed by the pool at the veil, 9556 at the first
+  draft's 0.45), the writer and base pins, zero page errors. Prove-red: put 0.9
+  back and the weight law reds at 2289. Evidence is the canvas pair-leg on run
+  `hill`: the scout's `262aa94` sheet against the after frame at the same
+  frozen pads.
