@@ -251,20 +251,41 @@ const makeClassic = () => {
             ctx.fillRect(WALL, VIEW_H - WALL - 4, VIEW_W - WALL * 2, 3)
             ctx.fillRect(WALL + 1, WALL, 3, VIEW_H - WALL * 2)
             ctx.fillRect(VIEW_W - WALL - 4, WALL, 3, VIEW_H - WALL * 2)
-            // ambient light (#7235 art pass): the room had no light story — one
-            // uniform exposure made the textured floors read flat at play scale.
-            // A warm pool hangs over the work area (counter/stove side) and a
-            // cool falloff sinks into the far dining corner, so the eye gets a
-            // lit-from-within diagonal. Static gradients, two fills per frame —
-            // same cost class as the HUD vignette; CI software-render safe.
-            const lp = ctx.createRadialGradient(112, 66, 16, 112, 66, 170)
-            lp.addColorStop(0, 'rgba(255,228,164,0.16)')
-            lp.addColorStop(0.55, 'rgba(255,220,150,0.07)')
-            lp.addColorStop(1, 'rgba(255,220,150,0)')
+            // (the #7235 ambient fills lived here; the #9318 art pass moved the
+            // room's light story into paintLight — a glaze painted ABOVE the
+            // furniture, where it can actually light the counter, table and bot)
+        },
+        // the room's light story (#9318 art pass, ART.md Rule 1): the look page
+        // promises "rooms lit like interiors at evening — one warm bulb story",
+        // but #7235's ambient fills (alpha 0.16/0.17, painted UNDER the
+        // furniture) never read at play scale and could never light the
+        // counter, table or bot. This pass glazes the whole scene AFTER world +
+        // robot: a cool dusk base sinks the room into evening, one warm bulb
+        // pool with a hot core hangs over the kitchen work area, and the far
+        // dining corner falls into cool shadow — the warm/cool diagonal the
+        // look page asks for, finally visible, and the bot changes light as it
+        // travels between rooms. Static gradients, four fills per frame — same
+        // cost class as the HUD vignette; CI software-render safe.
+        // Presentation only: sim.js never sees any of this.
+        paintLight: (ctx) => {
+            // 1. dusk base — the whole room drops into evening, walls included
+            ctx.fillStyle = 'rgba(22,28,46,0.16)'
+            ctx.fillRect(0, 0, VIEW_W, VIEW_H)
+            // 2. the bulb: a hot core over the kitchen work area…
+            const core = ctx.createRadialGradient(112, 66, 4, 112, 66, 34)
+            core.addColorStop(0, 'rgba(255,238,196,0.32)')
+            core.addColorStop(1, 'rgba(255,238,196,0)')
+            ctx.fillStyle = core; ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, VIEW_H - WALL * 2)
+            // …and a wide warm pool that carries it across the floor
+            const lp = ctx.createRadialGradient(112, 66, 16, 112, 66, 158)
+            lp.addColorStop(0, 'rgba(255,226,158,0.22)')
+            lp.addColorStop(0.55, 'rgba(255,218,146,0.10)')
+            lp.addColorStop(1, 'rgba(255,218,146,0)')
             ctx.fillStyle = lp; ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, VIEW_H - WALL * 2)
-            const cd = ctx.createRadialGradient(286, 208, 26, 286, 208, 128)
-            cd.addColorStop(0, 'rgba(24,32,44,0.17)')
-            cd.addColorStop(1, 'rgba(24,32,44,0)')
+            // 3. the far corner falls out of the light — cool, not black
+            const cd = ctx.createRadialGradient(286, 208, 22, 286, 208, 132)
+            cd.addColorStop(0, 'rgba(18,24,40,0.20)')
+            cd.addColorStop(1, 'rgba(18,24,40,0)')
             ctx.fillStyle = cd; ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, VIEW_H - WALL * 2)
         },
         paintCounter: (ctx) => {
@@ -719,6 +740,10 @@ const makeReimagined = () => {
             ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, 2); ctx.fillRect(WALL, WALL, 2, VIEW_H - WALL * 2)
             ctx.fillRect(VIEW_W - WALL - 2, WALL, 2, VIEW_H - WALL * 2 - 2); ctx.fillRect(WALL, VIEW_H - WALL - 2, VIEW_W - WALL * 2, 2)
         },
+        // the papercraft diorama keeps its bright-daylight identity (#3078):
+        // no dusk glaze here — the classic skin's bulb story is the classic
+        // skin's (#9318). The glaze call in index.jsx is a no-op for this skin.
+        paintLight: () => {},
         paintCounter: (ctx) => {
             // laminate counter: sky-paper card, sink cut into it
             card(ctx, COUNTER.x, COUNTER.y, COUNTER.w, COUNTER.h, 2, '#d8ecf4', PAPER.skyEdge)

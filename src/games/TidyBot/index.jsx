@@ -491,6 +491,11 @@ const TidyBotGame = () => {
             }
             PA.paintRobot(ctx, gs, tick, pullAnim ? pullAnim.kind : null)
             paintParticles()
+            // #9318 art pass: the room's light glaze lands on top of everything
+            // in the room — furniture, cargo, bot included — so the evening/bulb
+            // story actually lights the scene instead of tinting the floor
+            // underneath it. No-op on the reimagined (daylight) skin.
+            PA.paintLight(ctx)
             ctx.restore()
             PA.paintHud(ctx, gs, tick)
             if (flash > 0) { ctx.fillStyle = `rgba(255,60,50,${flash / 40})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H); flash-- }
