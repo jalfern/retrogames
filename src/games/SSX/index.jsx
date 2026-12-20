@@ -184,6 +184,13 @@ const SSXGame = () => {
         let rimJags = null
         let crystals = null
         let riders = []
+        // #9211 scout round 3: the demo heat keeps riding behind the select
+        // cards, and a rig crossing the camera's near plane painted its hood
+        // across the roster. NEAR_RIDE_M is the clip radius; render-only —
+        // the sim and stateHash hear zero bytes of it.
+        const NEAR_RIDE_M = 7
+        const _nearV = new THREE.Vector3()
+        const nearRide = (m) => m.getWorldPosition(_nearV).distanceTo(camera.position) < NEAR_RIDE_M
         let spray = sprayField(LITE)
         scene.add(spray.pts)
         const sprayVel = new Float32Array(spray.n * 3)
@@ -1210,7 +1217,11 @@ const SSXGame = () => {
             const fov = counting ? START_VISTA.fov : 66 + Math.min(16, Math.max(0, (p.v - 12) * 0.55)) + (p.boost ? 8 : 0)
             if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * 0.12; camera.updateProjectionMatrix() }
 
-            for (const m of riders) m.visible = true
+            // #9211: on select a rig inside NEAR_RIDE_M of the camera is
+            // hidden for the frame, so no hood paints across the roster
+            // (decoration yields to function — the #7040 footer law).
+            const menuHide = screenRef.current === 'select'
+            for (const m of riders) m.visible = !(menuHide && nearRide(m))
             g.riders.forEach((r, i) => placeRider(riders[i], r))
             // #986: the shadow box rides with the leader each frame — one tight
             // ortho pass around the pack instead of the old faded blob, so the
@@ -1948,6 +1959,9 @@ const SSXGame = () => {
                         venue: g.venue, // #9023: which secret spine this ride wears (null = the rotation)
                         p: { s: p.s, x: p.x, y: p.y, v: p.v, air: p.air, spin: p.spin, flip: p.flip, tumble: p.tumble, meter: p.meter, chain: p.chain, score: p.score, tricks: p.tricksLanded, crashes: p.crashes, place: p.place, finished: p.finished, tuck: p.tuck, scrub: p.scrub, manual: p.manual, manualT: p.manualT, boost: p.boost, boostHum: p.boostHum, press: p.press, takeSpin: p.takeSpin, stomp: p.stomp, stompPow: p.stompPow, bobble: p.bobble, grabKind: p.grab, grab: p.grabKind, grabName: p.grab ? GRAB_NAMES[p.grabKind] : null, invert: p.invert, lastTrick: p.lastTrick, liveTrick: trickPreview(p), carves: p.carves.length },
                         standings: [...g.standings], hash: stateHash(g),
+                        // #9211 proof hook: how many rigs sit inside the
+                        // menu clip radius right now (DEV-only observation).
+                        nearRiders: riders.reduce((n, m) => n + (nearRide(m) ? 1 : 0), 0),
                     }
                 },
                 netProbe: () => ({

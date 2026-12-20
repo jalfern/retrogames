@@ -5,6 +5,26 @@ mountains (#889 — three originals doubled, three new), a CPU field of five, an
 a trick economy where clean landings fill the boost meter and a full meter at
 takeoff throws OVER.
 
+## Look (the #7548 page)
+
+- **Remember seeing:** a lone board dropping into a white bowl under a
+  gradient sky, the trick-name pop screaming across the top band mid-air.
+- **Technique:** full 3D at screen resolution — flat Lambert shading, code-drawn
+  vector busts on the cards, no pixels: a vector title. The snow is one painted
+  surface that is also the ridden surface (painted == ridden).
+- **Palette and light:** three themes, one law — the slope is the brightest
+  thing on screen (day snow `#f4f8ff` under a `#8fc4f2` sky; night navy; dusk
+  orange), so the rider silhouette and the pop row carry every contrast.
+- **The one thing that gets real care:** the trick poses — spin, grab and flip
+  frames read at chase-cam distance, and the landing spray is sized by impact
+  (#791 slice 11). The board compresses into the deck on touchdown.
+- **Must not look like:** GRIND CITY's grey city apron and TIDAL RUSH's water
+  glass; SSX differs by white-slope contrast, the vector HUD band and the
+  pop-row typography.
+- **Ours:** the mountains, the eight seats and the trick ledger are our own
+  builds in code; the 2000 classic is the bar for feel and depth, never a
+  model sheet.
+
 ## Shape
 
 - `course.js` — the mountains: downhill centerlines integrated segment-by-segment
@@ -759,6 +779,40 @@ freeride on UNTRACKED. `ssxmountaincheck` audits all eight courses now:
 both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
+
+### Scout (forge slot c, 2026-12-19, #9211) — played: attract (live scene, the
+mode chips, the WATCH button), select (eight seats, the locked EARN lines, the
+career row, COUCH 2P), a full ~95-world-second manual run on real keys (28
+tricks landed, two OVER, four crashes), the prover's WATCH run, and the
+390x844 phone legs (portrait run, the pad expanded through its own chip —
+stick + TILT, FLIP/INV, BST/JUMP — and landscape mid-run); zero pageerrors on
+every clean leg. One player-visible bullet, closed and shipped the same
+session; the look page above joins with it (Rule 1, #7548):
+
+- **CLOSED (#9211, forge slot c 2026-12-19): the demo riders painted across
+  the select roster.** The demo heat keeps riding behind the select cards, and
+  a rig crossing the camera's near plane painted its hood at point-blank
+  across the locked cards (shot-verified `shots/ssx`-class pair-leg: a
+  green-hooded rig spanning the KAEI/NOVA cards and a second rig's hat over
+  the help line at 1280x720). Fix = a per-frame clip: on the select screen a
+  rig within `NEAR_RIDE_M` (7 m) of the camera is hidden for that frame —
+  render-only, the sim and `stateHash` hear zero bytes; attract keeps its
+  riders by design (the scene is the showcase there). Proof: the probe's
+  `nearRiders` hook counts rigs inside the radius at the sampled tick (it
+  reads non-zero while the clip fires), and the post-fix sample at the caught
+  tick (`nearRiders: 1`) shows no point-blank sprite in frame — the mid-ground
+  riders still show through the translucent card glass by design, every EARN
+  line legible; `ssxcheck` + `ssxplay` green. Pair-leg:
+  `docs/shots/ssx/select-clip-before.png` → `select-clip-after.png`.
+
+Ruled out by measurement, not filed (prose, not a bullet — a bullet here
+scores as an open gap and phantom-kicks the never-dry stage): select's first
+"12 fps" read was shared-box CPU contention — settled re-measures put no
+screen apart (attract 32/15/25, select 22/29/24, run 28/19/17 at
++2/+6/+10 s); the phone leg's six console errors came from this scout's own
+mis-tap path (a blind tap landing on the SHOWOFF chip, then a locked card) —
+the clean tap path logs zero, and the refuse path logs zero with the refuse
+sfx banking.
 
 ### Scout (forge slot a, 2026-12-19, #9156) — played: attract (live scene,
 the 1 RACE / 2 SHOWOFF / 3 FREERIDE chips, the WATCH button), the character
