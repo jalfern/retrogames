@@ -53,7 +53,7 @@ import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
 import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, ENDING, endingPages, skipEnding, TIP, TIP_TOUCH, continueRun, makeTable, WEAPON_HASH, bedFor, CLOSERS, loopSpeedMul } from '../src/games/DoubleDragon/sim.js'
-import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT, drawBilly, WEAPON_LABEL, WEAPON_INK, FOOD_LABEL, FOOD_INK, ENDING_INK } from '../src/games/DoubleDragon/art.js'
+import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT, drawBilly, drawEnemy, WEAPON_LABEL, WEAPON_INK, FOOD_LABEL, FOOD_INK, ENDING_INK } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -121,7 +121,7 @@ const runFull = (seed, max = 120000) => {
 // heave, kickprop and bat frame: the sim kept stepping while the HUD and the
 // fighter blanked out. Only the paint died, so every sim-level check stayed
 // green — the render itself is the only witness, and now it is a check too.
-const RENDER_STATES = ['idle', 'walk', 'punch', 'kick', 'jump', 'spin', 'throw', 'whip', 'bat', 'hoist', 'carry', 'heave', 'kickprop', 'grab', 'knee', 'shoulder', 'uppercut', 'elbow', 'dying']
+const RENDER_STATES = ['idle', 'walk', 'punch', 'kick', 'jump', 'spin', 'throw', 'whip', 'bat', 'hoist', 'carry', 'heave', 'kickprop', 'grab', 'knee', 'shoulder', 'uppercut', 'elbow', 'dying', 'suplex']
 const stubCtx = () => new Proxy({}, {
     get(t, k) {
         if (k === 'measureText') return () => ({ width: 10 })
@@ -131,8 +131,8 @@ const stubCtx = () => new Proxy({}, {
     },
     set(t, k, v) { t[k] = v; return true },
 })
-const paintFighter = (state) => ({
-    tag: 'billy', x: 100, y: 168, z: 0, face: 1, state, stateT: 3, anim: 2,
+const paintFighter = (state, stateT = 3) => ({
+    tag: 'billy', x: 100, y: 168, z: 0, face: 1, state, stateT, anim: 2,
     hp: 4, lives: 2, weapon: state === 'bat' ? 'bat' : null,
     hoist: ['hoist', 'carry', 'heave', 'kickprop'].includes(state) ? { id: 1, kind: 'barrel', hp: 3, x: 100, y: 168 } : null,
     holdId: null, inv: 0, kb: 0, wob: 0,
@@ -3718,6 +3718,184 @@ console.log('p2 pad seat (#2860)')
         a === b, `${a} vs ${b}`)
 }
 
+// ------------------------------------------------- #9355 the suplex (#7775 gap 4) ---
+{ // the lift — A inside the grip is the suplex; the beats are the commitment
+    const gs = makeGame(71)
+    gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+    gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0; gs.billy.pressCooldown = 0
+    const e = mk('williams', 108, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5021 } })
+    gs.enemies.push(e)
+    e.state = 'held'; e.stateT = 0; e.kb = 0
+    gs.billy.state = 'grab'; gs.billy.stateT = 0; gs.billy.holdId = 5021; gs.billy.knees = 0; gs.billy.holdT = 0
+    const ev = []
+    step(gs, { a: true }); ev.push(...gs.events); gs.events.length = 0
+    r.check('#9355 A inside the grip IS the suplex — the lift commits, the render clock starts at zero',
+        gs.billy.state === 'suplex' && e.state === 'held' && e.suplex === 0 && gs.billy.pressCooldown === 6,
+        `billy=${gs.billy.state} e=${e.state} clock=${e.suplex} cd=${gs.billy.pressCooldown}`)
+    r.check('#9355 the suplex\'s lock rides close — the man is held OVER the crown (offset 3, not the grab\'s 9)',
+        Math.abs(e.x - (gs.billy.x + 3)) < 1.5 && e.y === gs.billy.y && e.kb === 0,
+        `dx=${(e.x - gs.billy.x).toFixed(1)} kb=${e.kb}`)
+    // the lift climbs — the render clock rides the beat (the art's poses read it)
+    for (let i = 0; i < 3; i++) { step(gs, {}); ev.push(...gs.events); gs.events.length = 0 }
+    r.check('#9355 the lift climbs — the man\'s render clock tracks the beat tick for tick',
+        gs.billy.state === 'suplex' && e.state === 'held' && e.suplex === gs.billy.stateT && e.suplex === 3,
+        `state=${gs.billy.state} clock=${e.suplex} stateT=${gs.billy.stateT}`)
+    // no jump out — the commitment owns the seat whole
+    step(gs, { jump: true }); ev.push(...gs.events); gs.events.length = 0
+    r.check('#9355 no jump out of the lift — the commitment owns the seat whole',
+        gs.billy.state === 'suplex' && e.state === 'held', `billy=${gs.billy.state} e=${e.state}`)
+    // ride the hang to the slam's tick: stateT 14 is the release (lift 6 + arch 8)
+    for (let i = 0; i < 9; i++) { step(gs, {}); ev.push(...gs.events); gs.events.length = 0 }
+    r.check('#9355 the hang holds — the man rides the clock, locked and helpless, to the slam\'s tick',
+        gs.billy.state === 'suplex' && e.state === 'held' && e.suplex === 13,
+        `state=${gs.billy.state} clock=${e.suplex}`)
+    step(gs, {}); ev.push(...gs.events); gs.events.length = 0
+    r.check('#9355 the SLAM on the hang\'s end — the man leaves the hands FLUNG, the grip empties, the clock dies',
+        e.state === 'flung' && gs.billy.holdId === null && e.flingBy === 'billy' && e.suplex === null && e.hp === 25,
+        `e=${e.state} hold=${gs.billy.holdId} clock=${e.suplex} hp=${e.hp}`)
+    r.check('#9355 the slam rides the release\'s voice — the suplex event fires on the fling',
+        ev.includes('suplex'), `events=${JSON.stringify(ev.filter((x) => typeof x === 'string'))}`)
+    // the pose holds a beat past the release — idle by 26 (the landing's read)
+    for (let i = 0; i < 12; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#9355 the pose holds past the release — the seat is free again on the landing\'s read',
+        gs.billy.state === 'idle' && gs.billy.holdId === null, `state=${gs.billy.state}`)
+}
+
+{ // the direction law — the suplex hurls BEHIND, the way the dragon's back points
+    const gs = makeGame(72)
+    gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+    gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0; gs.billy.pressCooldown = 0
+    const e = mk('williams', 108, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5022 } })
+    const marker = mk('williams', 84, 160, { hp: 30, attackCooldown: 99999, state: 'idle', rest: { id: 5023 } })
+    gs.enemies.push(e, marker)
+    e.state = 'held'; e.stateT = 0; e.kb = 0
+    gs.billy.state = 'grab'; gs.billy.stateT = 0; gs.billy.holdId = 5022; gs.billy.knees = 0; gs.billy.holdT = 0
+    step(gs, { a: true })
+    for (let i = 0; i < 13; i++) { step(gs, {}); gs.events.length = 0 }
+    step(gs, {}); gs.events.length = 0   // the slam tick (stateT 14)
+    r.check('#9355 the hurl\'s direction is BEHIND — the release points the way the dragon\'s back points',
+        e.flingDir === -1 && e.face === -1, `flingDir=${e.flingDir} face=${e.face}`)
+    for (let i = 0; i < 80 && e.state === 'flung'; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#9355 the man lands on his head BEHIND the dragon — the suplex\'s own read, the shoulder\'s mirror',
+        e.x < gs.billy.x && e.state === 'down', `x=${e.x.toFixed(1)} billyX=${gs.billy.x} state=${e.state}`)
+    r.check('#9355 the flight crosses the street behind — the standing man takes ONE knockdown blow, once each',
+        marker.hp === 29 && marker.state === 'down' && e.flightHits.length === 1 && e.flightHits[0] === 5023,
+        `hp=${marker.hp} state=${marker.state} hits=${JSON.stringify(e.flightHits)}`)
+}
+
+{ // the mass law — the weight rides the arm (the shoulder's own #2935 law)
+    const drive = (kind, idBase) => {
+        const gs = makeGame(73)
+        gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+        gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0; gs.billy.pressCooldown = 0
+        const t = mk(kind, 108, 160, { hp: 30, attackCooldown: 99999, rest: { id: idBase } })
+        gs.enemies.push(t)
+        t.state = 'held'; t.stateT = 0; t.kb = 0
+        gs.billy.state = 'grab'; gs.billy.stateT = 0; gs.billy.holdId = idBase; gs.billy.knees = 0; gs.billy.holdT = 0
+        step(gs, { a: true })
+        for (let i = 0; i < 14; i++) { step(gs, {}); gs.events.length = 0 }
+        for (let i = 0; i < 80 && t.state === 'flung'; i++) { step(gs, {}); gs.events.length = 0 }
+        return { gs, t }
+    }
+    const light = drive('williams', 5024)
+    const heavy = drive('abobo', 5025)
+    r.check('#9355 the giant flies SHORT — the mass law divides the hurl like the shoulder\'s own',
+        light.t.x < heavy.t.x && light.t.state === 'down' && heavy.t.state === 'down',
+        `lightX=${light.t.x.toFixed(1)} heavyX=${heavy.t.x.toFixed(1)}`)
+}
+
+{ // the KO law — dmg 5: the light carriers die on the slab, the heavy fly on a thread
+    const gs = makeGame(74)
+    gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+    gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0; gs.billy.pressCooldown = 0
+    const light = mk('williams', 108, 160, { attackCooldown: 99999, rest: { id: 5026 } })   // roster cloth: hp 4
+    gs.enemies.push(light)
+    light.state = 'held'; light.stateT = 0; light.kb = 0
+    gs.billy.state = 'grab'; gs.billy.stateT = 0; gs.billy.holdId = 5026; gs.billy.knees = 0; gs.billy.holdT = 0
+    const score0 = gs.score
+    const ev = []
+    step(gs, { a: true }); ev.push(...gs.events); gs.events.length = 0
+    for (let i = 0; i < 13; i++) { step(gs, {}); ev.push(...gs.events); gs.events.length = 0 }
+    step(gs, {}); ev.push(...gs.events); gs.events.length = 0   // the slam tick
+    r.check('#9355 the slam one-shots the light carrier — Williams (hp 4) dies on the slab, the kill rides the release',
+        light.state === 'dying' && gs.score > score0 && ev.includes('ko'),
+        `state=${light.state} score=+${gs.score - score0}`)
+    r.check('#9355 the own-hand KO poses — the seat that dropped him struts over the body',
+        gs.billy.flourish > 0, `flourish=${gs.billy.flourish}`)
+    // the heavy lives: Amon (hp 6) takes the five and flies at one
+    const gs2 = makeGame(75)
+    gs2.waveIdx = 99; gs2.enemies.length = 0; gs2.barrels.length = 0; gs2.pickups.length = 0; gs2.projectiles.length = 0
+    gs2.billy.x = 100; gs2.billy.y = 160; gs2.billy.face = 1; gs2.billy.inv = 0; gs2.billy.pressCooldown = 0
+    const heavy = mk('amon', 108, 160, { attackCooldown: 99999, rest: { id: 5027 } })       // roster cloth: hp 6
+    gs2.enemies.push(heavy)
+    heavy.state = 'held'; heavy.stateT = 0; heavy.kb = 0
+    gs2.billy.state = 'grab'; gs2.billy.stateT = 0; gs2.billy.holdId = 5027; gs2.billy.knees = 0; gs2.billy.holdT = 0
+    step(gs2, { a: true })
+    for (let i = 0; i < 14; i++) { step(gs2, {}); gs2.events.length = 0 }
+    r.check('#9355 the heavy flies on a thread — Amon (hp 6) takes the five and lives at one, flung',
+        heavy.state === 'flung' && heavy.hp === 1, `state=${heavy.state} hp=${heavy.hp}`)
+}
+
+{ // the drop law — a hit mid-suplex puts the man back on his feet (total damage, total exposure)
+    const gs = makeGame(76)
+    gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+    gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0; gs.billy.pressCooldown = 9999
+    const e = mk('williams', 103, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5028 } })
+    gs.enemies.push(e)
+    e.state = 'held'; e.stateT = 0; e.kb = 0
+    gs.billy.state = 'suplex'; gs.billy.stateT = 5; gs.billy.holdId = 5028; gs.billy.knees = 0; gs.billy.holdT = 5
+    gs.billy.state = 'down'   // the hit's road — a state flip mid-lift
+    step(gs, {})
+    r.check('#9355 the drop law catches the interrupted lift — the man is back on his feet, the grip empty',
+        e.state === 'stagger' && gs.billy.holdId === null && e.kb === 0,
+        `e=${e.state} hold=${gs.billy.holdId} kb=${e.kb}`)
+}
+
+{ // the thug's hands — a dragon mid-suplex is not free stock either
+    const gs = makeGame(77)
+    gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+    gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0; gs.billy.pressCooldown = 9999
+    const held = mk('williams', 103, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5029 } })
+    held.state = 'held'; held.kb = 0
+    const grabber = mk('amon', 106, 160, { hp: 30, attackCooldown: 0, rest: { id: 5030 } })
+    gs.enemies.push(held, grabber)
+    gs.billy.state = 'suplex'; gs.billy.stateT = 5; gs.billy.holdId = 5029; gs.billy.knees = 0; gs.billy.holdT = 5
+    for (let i = 0; i < 8; i++) { step(gs, {}); gs.events.length = 0 }
+    r.check('#9355 the thug\'s hands find no seat on a suplexing dragon — the lift is not free stock',
+        grabber.state !== 'grab' && gs.billy.state === 'suplex', `grabber=${grabber.state} billy=${gs.billy.state}`)
+}
+
+{ // the hash carries the suplex — same pixel, different future
+    const gs = makeGame(78)
+    gs.waveIdx = 99; gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+    gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1
+    const e = mk('williams', 103, 160, { hp: 30, attackCooldown: 99999, rest: { id: 5031 } })
+    gs.enemies.push(e)
+    e.state = 'held'; e.stateT = 0; e.kb = 0
+    gs.billy.state = 'grab'; gs.billy.holdId = 5031; gs.billy.knees = 0; gs.billy.holdT = 0
+    const h1 = stateHash(gs)
+    gs.billy.state = 'suplex'; gs.billy.stateT = 3; e.suplex = 3
+    const h2 = stateHash(gs)
+    r.check('#9355 the hash carries the suplex — a lift at the same pixel differs from the grip',
+        h2 !== h1, `${h1} -> ${h2}`)
+    const h3 = stateHash(gs)
+    e.suplex = 7   // the render clock moves; the hash must NOT
+    const h4 = stateHash(gs)
+    e.suplex = 3
+    r.check('#9355 the render clock never rides the hash — the juice law holds on the lift',
+        h3 === h4, `${h3} -> ${h4}`)
+}
+
+{ // #9355: the suplex PAINTS — the three fighter beats and the inverted man draw clean
+    const dead = []
+    for (const t of [3, 7, 15]) {   // lift, hang, slam-follow-through
+        try { drawBilly(stubCtx(), paintFighter('suplex', t), 0, []) } catch (e) { dead.push(`suplex@${t}: ${e.message}`) }
+    }
+    try { drawEnemy(stubCtx(), { ...mk('williams', 100, 160), state: 'held', suplex: 3, face: -1 }, 0) } catch (e) { dead.push(`suplexed: ${e.message}`) }
+    r.check('#9355: the suplex paints — the lift, the hang, the slam and the inverted man all draw without throwing',
+        dead.length === 0, dead.join(' | ') || 'all four beats clean')
+}
+
 { // #8314: the tail — the spin kick as a press (jump + KICK) and the head-butt (double-tap)
     // The air KICK press commits the spin: the heel's radial law in the air.
     const gs = makeGame(55)
@@ -3997,6 +4175,28 @@ if (MUTANT) {
                 mod.step(gs, {})
                 return gs.billy.state !== 'grab' && gs.enemies[0].state !== 'held'
                     ? 'HARM NAMED: the lean never lands the grip — a staggered man walked into by a grounded dragon is never grabbed, the hair-grab stays a phantom, and the arcade\u2019s signature close play never enters the fight: the grapple game is absent'
+                    : null
+            },
+        },
+        {
+            // #9355 (#7775 gap 4): A inside the grip never commits the lift —
+            // the suplex stays a phantom and the grip's third road stays shut.
+            name: 'suplex-blind',
+            anchor: '                if ((pad.a || pad.jump) && p.pressCooldown <= 0) {',
+            plant: '                if (false && (pad.a || pad.jump) && p.pressCooldown <= 0) { /* MUTANT(suplex-blind): A inside the grip never commits the lift */',
+            harm: async (mod) => {
+                const gs = mod.makeGame(81)
+                gs.waveIdx = 99
+                gs.enemies.length = 0; gs.barrels.length = 0; gs.pickups.length = 0; gs.projectiles.length = 0
+                gs.billy.x = 100; gs.billy.y = 160; gs.billy.face = 1; gs.billy.inv = 0; gs.billy.pressCooldown = 0
+                gs.billy.state = 'grab'; gs.billy.stateT = 0; gs.billy.knees = 0; gs.billy.holdT = 0
+                const e = { id: 6002, kind: 'williams', x: 103, y: 160, face: -1, hp: 30, state: 'held', stateT: 0, anim: 0, hasStick: false, stickDropped: false, hasKnife: false, hasWhip: false, atkKind: null, lash: 0, castCooldown: 0, attackCooldown: 99999, mirrorCool: 0, fury: 0, inv: 0, spinHit: false, kb: 0 }
+                gs.enemies.push(e)
+                gs.billy.holdId = 6002
+                mod.step(gs, { a: true })
+                for (let i = 0; i < 20; i++) { mod.step(gs, {}); gs.events.length = 0 }
+                return gs.billy.state !== 'suplex'
+                    ? 'HARM NAMED: A inside the grip never commits the lift — the dragon holds the man and nothing ever leaves the hands, the suplex stays a phantom, and the arcade\u2019s signature throw can never be reached: the grip has two roads where it should have three'
                     : null
             },
         },

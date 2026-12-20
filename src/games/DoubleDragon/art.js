@@ -1812,6 +1812,28 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
         F(-6, -11 - fl, 4, 3, SKIN)
         ctx.restore(); return
     }
+    if (pose === 'suplexed') {
+        // #9355 (#7775 gap 4): the suplexed man — inverted over the holder's
+        // crown: head down toward the asphalt, legs up, arms hanging loose.
+        // The flip is the layout, never a held rotation (the #2897 note: a
+        // rotation only ever fuzzes the limb seams); the caller's draw-only
+        // rise rides above sy and the shadow stays planted — the juice law.
+        // The body spans local y -35..0 about the head's crown.
+        R(-4, -35, 5, 3, shade(pal.shoes, -20)); R(1, -35, 5, 3, pal.shoes)   // shoes, at the top
+        L(-3, -32, 4, 12, shade(pal.legs, -26))                               // legs, up
+        L(1, -32, 4, 12, pal.legs)
+        R(-5, -20, 10 + 2 * bulk, 12, pal.body)                               // torso
+        ctx.fillStyle = shade(pal.body, 30)
+        ctx.fillRect(sx + u(rx(-5, 10 + 2 * bulk)), sy + u(-20), u(10 + 2 * bulk), 1)
+        if (pal.band) R(-5, -15, 10 + 2 * bulk, 2, pal.trim)                  // the band rides the hold
+        R(-7, -10, 3, 9, SKIN); R(4, -10, 3, 9, SKIN)                         // arms hang loose
+        R(-4, -8, 8 + 2 * bulk, 8, pal.head)                                  // head, down
+        ctx.fillStyle = shade(pal.head, 34)
+        ctx.fillRect(sx + u(rx(-4, 8 + 2 * bulk)), sy + u(-8), u(8 + 2 * bulk), 1)
+        if (pal.band) R(-4, -8, 8, 2, pal.band)                               // the crown's own band
+        R(2, -4, 1, 1, '#1a1208')                                             // the eye, toward the ground
+        ctx.restore(); return
+    }
     const bob = (pose === 'jump' ? -1 : breathe) + bobY
     // legs — #7365 item 3: the shade table rides every limb, the trailing leg
     // of a pair sits a shade under the lead, and the strike poses brace (punch
@@ -1825,6 +1847,12 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
         L(-6, -10, 4, 10, shade(pal.legs, -26))                  // rear leg drives
         L(2, -10, 4, 10, pal.legs)                               // lead leg braces
         R(-7, -1, 5, 2, shade(pal.shoes, -20)); R(1, -1, 5, 2, pal.shoes)
+    } else if (pose === 'suplex' || pose === 'suplexhold' || pose === 'suplexslam') {
+        // #9355: the suplex's stance — planted wide, the whole body loading
+        // (or spending) the weight overhead; the feet never leave the line.
+        L(-6, -10, 4, 10, shade(pal.legs, -26))
+        L(3, -10, 4, 10, pal.legs)
+        R(-7, -1, 5, 2, shade(pal.shoes, -20)); R(2, -1, 5, 2, pal.shoes)
     } else if (pose === 'jump') {
         L(-4, -12, 4, 7, shade(pal.legs, -20)); L(1, -12, 4, 7, pal.legs)
         R(-5, -6, 5, 3, pal.shoes); R(1, -6, 5, 3, pal.shoes)
@@ -1961,6 +1989,26 @@ function fighter(ctx, sx, sy, face, pose, t, pal, s = 1, lean = 0) {
     } else if (pose === 'grab' || pose === 'grabbed') {
         R(3, -21 + bob, 8, 3, SKIN)                  // reaching/clutched arms
         R(9, -22 + bob, 3, 4, SKIN_D)
+    } else if (pose === 'suplex') {
+        // #9355: the lift — both arms drive up overhead, fists meeting where
+        // the man's belt is; the whole body loads the weight.
+        R(2, -37 + bob, 3, 16, SKIN)
+        R(-5, -37 + bob, 3, 16, SKIN)
+        R(2, -40 + bob, 3, 3, SKIN_D)
+        R(-5, -40 + bob, 3, 3, SKIN_D)
+    } else if (pose === 'suplexhold') {
+        // #9355: the hang — the arms hold the line overhead while the torso
+        // arches back under the weight (the lean carries the arch).
+        R(2, -38 + bob, 3, 17, SKIN)
+        R(-5, -38 + bob, 3, 17, SKIN)
+        R(2, -41 + bob, 3, 3, SKIN_D)
+        R(-5, -41 + bob, 3, 3, SKIN_D)
+    } else if (pose === 'suplexslam') {
+        // #9355: the slam's follow-through — arms swept down and back the
+        // way the man flew; the body leans with the release.
+        R(-9, -19 + bob, 5, 4, SKIN)
+        R(-12, -16 + bob, 4, 3, SKIN_D)
+        R(3, -17 + bob, 3, 6, SKIN)
     } else if (pose === 'relief') {
         // #2857: freed from a grip — arms thrown up, fists clear of the crown.
         R(4, -32 + bob, 3, 11, SKIN); R(-7, -31 + bob, 3, 10, SKIN)
@@ -2122,6 +2170,11 @@ function drawFighter(ctx, b, camX, pal, props) {
     else if (b.state === 'grab') pose = 'grab'
     else if (b.state === 'knee') pose = b.stateT >= 2 ? 'punch' : 'grab'
     else if (b.state === 'shoulder') pose = b.stateT < SIMCFG.closePlay.shoulderWind ? 'windup' : 'throwb'
+    // #9355 (#7775 gap 4): the suplex's three beats — the lift (arms drive
+    // overhead), the hang (the hold, the torso arched under it), and the
+    // slam's follow-through (arms swept down-back the way the man flew).
+    else if (b.state === 'suplex') pose = b.stateT < SIMCFG.closePlay.suplex.lift ? 'suplex'
+        : b.stateT < SIMCFG.closePlay.suplex.lift + SIMCFG.closePlay.suplex.arch ? 'suplexhold' : 'suplexslam'
     else if (b.state === 'uppercut') pose = 'uppercut'
     else if (b.state === 'elbow') pose = 'attack'
     // #8314: the tail rides the existing beats — the spin kick IS the spin
@@ -2142,7 +2195,10 @@ function drawFighter(ctx, b, camX, pal, props) {
     else if (b.flourish > 0 && (pose === 'idle' || pose === 'walk')) pose = 'flourish'
     // attack poses lean into the strike — windup braces back, punch/attack
     // pitch shoulders forward — the read is the body loading the shot
-    const poseLean = { punch: 2, attack: 3, kick: 1, spin: 2, windup: -2, grabbed: 1, hurt: -2, throwwind: -2, throw: 3, throwb: 2, grab: 1, uppercut: -1 }
+    const poseLean = { punch: 2, attack: 3, kick: 1, spin: 2, windup: -2, grabbed: 1, hurt: -2, throwwind: -2, throw: 3, throwb: 2, grab: 1, uppercut: -1,
+        // #9355: the suplex's own line — the lift loads forward, the hang
+        // arches back under the weight, the slam leans with the release.
+        suplex: 1, suplexhold: -3, suplexslam: -2 }
     // #2889 item 3 / #2942 item 4: the arcade strut WALKED — the pose rode a
     // step-back. The drift is render-only (x truth untouched, juice law) and
     // rides the flourish CLOCK (strutDrift), so a swing that clips the strut
@@ -2339,7 +2395,9 @@ export function drawEnemy(ctx, e, camX) {
     else if (e.state === 'getup') pose = 'getup'
     else if (e.state === 'grab') pose = 'grab'
     // #8288: the held man struggles in the grip; the flung body flies flat
-    else if (e.state === 'held') pose = 'grabbed'
+    // #9355: the suplexed man rides inverted over the holder's crown — the
+    // render clock is the lift's own; the rise is draw-only (juice law).
+    else if (e.state === 'held') pose = e.suplex != null ? 'suplexed' : 'grabbed'
     else if (e.state === 'flung') pose = 'down'
     else if (e.state === 'chargewind') pose = 'windup'
     else if (e.state === 'charge') pose = 'charge'
@@ -2365,7 +2423,16 @@ export function drawEnemy(ctx, e, camX) {
     const sq = koSquash(e.state, e.stateT)
     if (sq) { ctx.save(); ctx.translate(sx, sy); ctx.scale(sq.w, sq.h); ctx.translate(-sx, -sy) }
     const lean = ({ windup: -2, attack: 3, spin: 2, grab: 1, hurt: -2, charge: 0, grabbed: 1 })[pose] ?? 0
-    fighter(ctx, sx + jx, sy, e.face, pose === 'getup' ? 'jump' : pose, pose === 'dying' ? e.stateT : e.anim, PAL[e.kind], def, lean)
+    // #9355: the suplexed man's rise — draw-only, riding the render clock
+    // (the lift beat raises him from chest height to over the crown; the
+    // hang holds him there). The sim's lock keeps his x/y truth at the
+    // holder's lane; the juice law says the pixel may lie, the state may not.
+    let esy = sy
+    if (pose === 'suplexed') {
+        const S = SIMCFG.closePlay.suplex
+        esy = sy - 13 - Math.round(20 * Math.min((e.suplex || 0) / S.lift, 1))
+    }
+    fighter(ctx, sx + jx, esy, e.face, pose === 'getup' ? 'jump' : pose, pose === 'dying' ? e.stateT : e.anim, PAL[e.kind], def, lean)
     if (sq) ctx.restore()
     // #7775: the hoist — Roper's aim is the prop over the crown, rising with
     // the cock and swaying on the beat. The read IS the weight: the yard's
@@ -2393,7 +2460,7 @@ export function drawEnemy(ctx, e, camX) {
     // #2874: hits SHOW — every landed blow lights the man white for a flash,
     // and a wounded goon wears a thin bank over his head, so a newcomer sees
     // the hits counting long before the KO popup pays.
-    if (e.flash > 0 && e.state !== 'dying') {
+    if (e.flash > 0 && e.state !== 'dying' && pose !== 'suplexed') {
         ctx.globalAlpha = 0.22 + e.flash * 0.05
         ctx.fillStyle = '#ffffff'
         if (pose === 'down') {
