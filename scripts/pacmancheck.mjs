@@ -13,7 +13,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN, WAVE_TABLE, makeWaveTimer, stepWave, resetWave, waveMode, SCATTER_CORNERS, GHOST_EAT_TONES, ghostEatTone, DARE_EVERY, DARE_TICKS, makeAttractDriver, resetAttractDriver, attractStep } from '../src/games/Pacman/move.js'
+import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, makeSiren, stepSiren, sirenMode, sirenEaten, sirenPulseEvery, sirenFreq, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN, WAVE_TABLE, makeWaveTimer, stepWave, resetWave, waveMode, SCATTER_CORNERS, GHOST_EAT_TONES, ghostEatTone, DARE_EVERY, DARE_TICKS, makeAttractDriver, resetAttractDriver, attractStep } from '../src/games/Pacman/move.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -639,6 +639,69 @@ console.log('tunnel-crawl rumble: rising edge, pulse cadence, house silence (#36
     const src = readFileSync('src/games/Pacman/index.jsx', 'utf8')
     ok(/stepTunnelRumble\(rumbleTr, ghosts\)/.test(src), 'the live loop drives the rumble tracker every tick')
     ok(/playFilteredNoise\(/.test(src), 'the rumble is synthesized (AudioController filtered noise)')
+}
+
+// ---------------------------------------------------------- the siren (#9377) ----
+console.log('the siren: eaten-fraction climb, fright band, eyes silence (#9377)')
+{
+    // the mode law: silence once every ghost is eyes; fright while the
+    // energizer burns; the climb warble in between
+    ok(sirenMode(TOTAL_PELLETS, 0, true) === 'normal', 'a live board with hunters warbles')
+    ok(sirenMode(TOTAL_PELLETS, 300, true) === 'fright', 'the fright band rides the energizer window')
+    ok(sirenMode(0, 0, false) === 'silent', 'an all-eyes board falls silent')
+    ok(sirenMode(0, 300, false) === 'silent', 'silence wins over fright — no hunter left to chase')
+    // the eaten fraction: 0 on a full board, 1 on an empty one, clamped
+    ok(sirenEaten(TOTAL_PELLETS, TOTAL_PELLETS) === 0, 'a full board has eaten nothing')
+    ok(sirenEaten(0, TOTAL_PELLETS) === 1, 'an empty board has eaten everything')
+    ok(sirenEaten(-5, TOTAL_PELLETS) === 1 && sirenEaten(9999, TOTAL_PELLETS) === 0, 'the fraction clamps')
+    // the tempo law: fewer dots, faster warble; the fright band is faster still
+    ok(sirenPulseEvery(TOTAL_PELLETS, TOTAL_PELLETS, 'normal') > sirenPulseEvery(0, TOTAL_PELLETS, 'normal'),
+        'the warble quickens as the dots run out')
+    ok(sirenPulseEvery(120, TOTAL_PELLETS, 'fright') < sirenPulseEvery(120, TOTAL_PELLETS, 'normal'),
+        'the fright band pulses faster than the climb warble')
+    // the pitch law: fewer dots, higher warble; the fright band sits above it
+    ok(sirenFreq(0, TOTAL_PELLETS, 'normal', 1) > sirenFreq(TOTAL_PELLETS, TOTAL_PELLETS, 'normal', 1),
+        'the warble climbs in pitch as the dots run out')
+    ok(sirenFreq(120, TOTAL_PELLETS, 'fright', 1) > sirenFreq(TOTAL_PELLETS, TOTAL_PELLETS, 'normal', 1),
+        'the fright band sits above the climb warble')
+    ok(sirenFreq(120, TOTAL_PELLETS, 'normal', 3) > sirenFreq(120, TOTAL_PELLETS, 'normal', 1),
+        'later rounds lift the base (the arcade per-level siren)')
+    // the pulse machine: fires at once, then on the cadence; `up` alternates
+    const tr = makeSiren()
+    const st = (dotsLeft, power = 0) => ({ dotsLeft, dotsTotal: TOTAL_PELLETS, power, hunting: true, round: 1 })
+    const fires = []
+    for (let t = 0; t < 120; t++) { const f = stepSiren(tr, st(TOTAL_PELLETS)); if (f) fires.push({ t, up: f.up, freq: f.freq, every: f.every }) }
+    ok(fires[0]?.t === 0, 'the warble voices the tick play begins')
+    ok(fires.length >= 3 && fires.every((f, i) => i === 0 || f.t - fires[i - 1].t === f.every),
+        'the warble holds its cadence', `fires=${fires.length}`)
+    ok(fires[0].up !== fires[1].up, 'the two tones alternate (the oh-oh)')
+    ok(fires[0].freq === sirenFreq(TOTAL_PELLETS, TOTAL_PELLETS, 'normal', 1), 'the full board sings the low band')
+    // silence: no fires, and the cadence resets so play resumes at once
+    const tr2 = makeSiren()
+    stepSiren(tr2, st(TOTAL_PELLETS))
+    ok(stepSiren(tr2, { ...st(0), hunting: false }) === null && tr2.mode === 'silent', 'all-eyes silence the bed')
+    ok(stepSiren(tr2, st(TOTAL_PELLETS)) !== null, 'the bed resumes at once when a hunter returns')
+    // purity: two trackers over one input sequence sing identically; the
+    // state object is read, never written (sim identity, seed stream safe)
+    const a = makeSiren(), b = makeSiren()
+    const seqA = [], seqB = []
+    for (let t = 0; t < 200; t++) {
+        const s = { dotsLeft: TOTAL_PELLETS - Math.floor(t / 4), dotsTotal: TOTAL_PELLETS, power: t > 150 ? 200 : 0, hunting: t < 190, round: 1 }
+        const fa = stepSiren(a, s), fb = stepSiren(b, s)
+        seqA.push(fa ? `${fa.mode}${fa.up}${fa.freq}` : '-')
+        seqB.push(fb ? `${fb.mode}${fb.up}${fb.freq}` : '-')
+    }
+    ok(seqA.join('|') === seqB.join('|'), 'the siren is deterministic — two rides sing identically')
+    const s3 = { dotsLeft: 100, dotsTotal: TOTAL_PELLETS, power: 0, hunting: true, round: 2 }
+    const snap = JSON.stringify(s3)
+    stepSiren(makeSiren(), s3)
+    ok(JSON.stringify(s3) === snap, 'stepSiren never writes its state (round-1 identity safe)')
+    ok(TOTAL_PELLETS > 200, 'the board carries a full pellet count', `TOTAL_PELLETS=${TOTAL_PELLETS}`)
+    // component wiring: the live loop rides the tracker and the bed is synthesized
+    const src = readFileSync('src/games/Pacman/index.jsx', 'utf8')
+    ok(/stepSiren\(sirenTr, \{/.test(src), 'the live loop drives the siren every tick')
+    ok(/phase === '' && !deathTr && !gameOver/.test(src), 'the bed rests through the collapse, READY! and the round-lift')
+    ok(/siren: sirenTr\.mode/.test(src) && /playSweep\(f,/.test(src), 'the fires are synthesized as warble sweeps and read by QA')
 }
 
 // ------------------------------------- clear, briefs, cues & tell (#3667) ----
