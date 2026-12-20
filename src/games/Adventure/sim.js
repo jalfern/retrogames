@@ -1007,6 +1007,34 @@ export function createSim(rand, variant = DEFAULT_VARIANT) {
         sim.breathe = Math.floor(sim.tick / 6) % 2 === 0
     }
 
+    // The manual's post-death rite (#9409 scout round): being eaten offers the
+    // player a CHOICE — rise in the SAME world (the cart keeps item positions,
+    // gates and dragons across the death; the avatar revives at the start post)
+    // or take the last resort, reincarnation, a wholly new world. The port had
+    // only the last resort: every key on the death card re-dealt the run. Rise
+    // touches nothing but the avatar and the dead flag — the world the dragon
+    // left behind is exactly the world the player walks back into.
+    sim.rise = () => {
+        if (!sim.dead || sim.deathTimer > 0 || sim.won) return false
+        sim.dead = false
+        sim.deathTimer = 0
+        // The bite drops whatever was in hand on the floor where the player
+        // fell (the drop law's flag reset) — rising empty-handed, not with a
+        // stranded `carried` flag no room can ever pick up again.
+        if (sim.carrying) {
+            const item = sim.items.find((i) => i.id === sim.carrying)
+            if (item) { item.carried = false; item.room = sim.room; item.x = sim.player.x; item.y = sim.player.y }
+        }
+        sim.carrying = null
+        sim.room = R.GOLD_CASTLE
+        sim.prevRoom = R.GOLD_CASTLE
+        sim.player.x = 80
+        sim.player.y = 150
+        sim.carrying = null
+        sim.events.push('rise')
+        return true
+    }
+
     return sim
 }
 
