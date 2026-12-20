@@ -5,7 +5,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { attractFrame, DIM } from './attract.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
-import { CELL_SIZE, START_LIVES, INVULN_TICKS, scoreForSegment, MUSHROOM_POINTS, mushroomField, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, munchCue, reviveGarden, REVIVE_POINTS, spiderDevours, scorpionStings, biteFlash, stingFlash, CHOMP_FRAMES } from './sim.js'
+import { CELL_SIZE, START_LIVES, INVULN_TICKS, scoreForSegment, MUSHROOM_POINTS, mushroomField, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, munchCue, reviveGarden, REVIVE_POINTS, spiderDevours, scorpionStings, biteFlash, stingFlash, CHOMP_FRAMES, crawlClamp } from './sim.js'
 
 // CENTIPEDE (#1473 batch 16) — the Feb port's score was dead, one touch was
 // instant hard-reset, cut bodies never grew heads, and the mushroom field
@@ -611,7 +611,7 @@ const CentipedeGame = () => {
                         c.vy = CELL_SIZE / 8 // Start drop
                         // c.vx = 0? No, usually descend then flip.
                         // Simplified: Instant drop and reverse
-                        c.y += CELL_SIZE
+                        if (!c.crawl) c.y += CELL_SIZE // #9387 — the floor row holds: a crawler flips, never sinks
                         c.vx = -c.vx
                         // Unstuck from wall
                         if (c.x < 0) c.x = 0
@@ -619,6 +619,13 @@ const CentipedeGame = () => {
                         c.vy = 0
                     }
                 }
+
+                // #9387 — the bottom law: "Once the centipede reaches the
+                // bottom of the screen, it stays within the player area"
+                // (Wikipedia). The column pins to the shootable crawl floor
+                // and crawls there — wall-bouncing, still contact-killing —
+                // until the zapper clears it. Dice-free: ?seed=N replays.
+                crawlClamp(c, state.height)
 
                 // Collision with Player (honors the respawn grace)
                 if (playerAlive() && tickN >= invulnUntil && Math.abs(c.x - state.player.x) < 12 && Math.abs(c.y - state.player.y) < 12) {

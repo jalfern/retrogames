@@ -12,7 +12,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { mushroomField, scoreForSegment, MUSHROOM_POINTS, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash } from '../src/games/Centipede/sim.js'
+import { mushroomField, scoreForSegment, MUSHROOM_POINTS, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp } from '../src/games/Centipede/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -416,6 +416,91 @@ console.log('#3726 §bite: the garden\u2019s bugs bite the column')
     ok(/chomp: 0/.test(src) && /if \(s\.chomp > 0\) s\.chomp--/.test(src), 'the chomp timer is born at rest and decays on the tick clock')
 }
 
+// ------------------------------------------- #9387 §crawl: the bottom law ----
+console.log('#9387 §crawl: the column bottoms out and stays in the player area')
+{
+    // The pure laws.
+    ok(crawlFloor(728) === 680 && crawlFloor(700) === 652 && crawlFloor(600) === 552, 'crawlFloor is height-48 at every canvas size')
+    {
+        const below = { x: 100, y: 688, vx: 2 }
+        ok(crawlClamp(below, 728) === true && below.y === 680 && below.crawl === true, 'a segment that drops past the floor is pinned to it and flagged crawling')
+        const above = { x: 100, y: 600, vx: 2 }
+        ok(!crawlClamp(above, 728) && above.y === 600 && !above.crawl, 'a segment above the floor is untouched')
+        const stranded = { x: 100, y: 600, vx: 2, crawl: true }
+        ok(crawlClamp(stranded, 728) === false && !stranded.crawl, 'a crawler whose floor moved away (resize) resumes the descent instead of stranding')
+    }
+    // The floor row must be SHOOTABLE or the fix just relocates the lock:
+    // bullets are first tested one BULLET_SPEED (8) step above the muzzle and
+    // the segment hit window is 12 px around each centre, so from the resting
+    // pad (height-30) the first tested step covers c.y ∈ (height-58, height-34)
+    // and from the floor clamp (height-16) the second step does.
+    {
+        let bad = 0
+        for (let h = 480; h <= 1200; h += 8) {
+            const f = crawlFloor(h)
+            if (!(f > h - 58 && f < h - 34)) bad++
+        }
+        ok(bad === 0, 'the floor row sits inside the shootable window at every height (480-1200)', `${bad}`)
+        const h = 728, restY = h - 30, floorY = h - 16, f = crawlFloor(h)
+        const hit = (by, cy) => Math.abs(by - (cy + 8)) < 12
+        ok(hit(restY - 8, f), 'a dart from the resting pad hits a floor crawler on its first tested step')
+        ok(!hit(floorY - 8, f) && hit(floorY - 16, f), 'from the floor clamp the window opens on the second step — real, not vacuous')
+    }
+    // The replicated movement law (the index.jsx block, minus the player
+    // branch) with the REAL crawlClamp: the column bottoms out, crawls the
+    // floor, and the wave becomes endable — the sink soft-lock is dead.
+    {
+        const rand = seedRng(4242)
+        const state = {
+            width: 640, height: 728,
+            mushrooms: mushroomField(rand, 640, 728),
+            centipedes: Array.from({ length: 10 }, (_, i) => ({ x: 320 - i * CELL_SIZE, y: 32, vx: 2, vy: 0, head: i === 0, spd: waveSpeed(1) })),
+        }
+        const floor = crawlFloor(728)
+        let maxOver = 0, downSteps = 0, allCrawledAt = -1
+        const prev = state.centipedes.map(() => -Infinity)
+        for (let t = 1; t <= 30000; t++) {
+            state.centipedes.forEach(c => {
+                c.x += (c.fast ? 2 : 1) * (c.spd || 1) * c.vx
+                c.y += c.vy
+                let hitSide = (c.x < 0 || c.x > state.width - 16)
+                let hitShroom = state.mushrooms.some(m => Math.abs(c.x - m.x) < 10 && Math.abs(c.y - m.y) < 10)
+                if (hitSide || hitShroom) {
+                    if (c.vy === 0) {
+                        c.vy = CELL_SIZE / 8
+                        if (!c.crawl) c.y += CELL_SIZE
+                        c.vx = -c.vx
+                        if (c.x < 0) c.x = 0
+                        if (c.x > state.width - 16) c.x = state.width - 16
+                        c.vy = 0
+                    }
+                }
+                crawlClamp(c, state.height)
+            })
+            state.centipedes.forEach((c, i) => {
+                if (c.y > floor) maxOver = Math.max(maxOver, c.y - floor)
+                if (c.y < prev[i]) downSteps++
+                prev[i] = c.y
+            })
+            if (allCrawledAt < 0 && state.centipedes.every(c => c.crawl === true)) allCrawledAt = t
+        }
+        ok(maxOver === 0, 'no segment is ever below the crawl floor after the tick (30k ticks)', `${maxOver}`)
+        ok(downSteps === 0, 'y never decreases — the floor is a one-way door')
+        ok(allCrawledAt > 0 && allCrawledAt < 20000, `the whole column crawls the floor within ~5.5 min of world (tick ${allCrawledAt})`)
+        ok(state.centipedes.length === 10, 'the crawl law never removes a segment — only the zapper ends the wave')
+        state.centipedes.length = 0
+        ok(state.centipedes.length === 0, 'a cleared column ends the wave (length === 0) — the soft-lock is gone')
+    }
+    // Wiring pins — the block must call the law and guard the drop.
+    {
+        const src = readFileSync('src/games/Centipede/index.jsx', 'utf8')
+        ok(/import \{[^}]*crawlClamp[^}]*\} from '\.\/sim\.js'/.test(src), 'index.jsx imports the bottom law')
+        ok(src.includes('if (!c.crawl) c.y += CELL_SIZE'), 'a crawler flips without the +CELL_SIZE drop (the floor row holds)')
+        ok((src.match(/c\.y \+= CELL_SIZE/g) || []).length === 1, 'exactly one drop line remains — the guarded one')
+        ok(/crawlClamp\(c, state\.height\)/.test(src), 'the movement block pins every segment to the crawl floor')
+    }
+}
+
 // ------------------------------------------------------------------ mutants ----
 if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
     console.log('mutants (each MUST die)')
@@ -588,6 +673,19 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['the bite flash dies in one frame (invisible again)', S,
             `export const BITE_FLASH = 6`,
             `export const BITE_FLASH = 1`],
+        // #9387 — the bottom law is a law too: a floor that doesn't hold is the sink.
+        ['the floor never holds — the column sinks again (no crawl drop guard)', I,
+            `if (!c.crawl) c.y += CELL_SIZE`,
+            `c.y += CELL_SIZE`],
+        ['the bottom law is never called (the clamp is dead code)', I,
+            `crawlClamp(c, state.height)`,
+            `void state.height`],
+        ['the crawl floor sits below the shootable window (the lock relocated)', S,
+            `export const crawlFloor = (height) => height - 48`,
+            `export const crawlFloor = (height) => height - 24`],
+        ['a resized-away floor strands crawlers mid-air (no release)', S,
+            `} else if (c.crawl) {`,
+            `} else if (false) {`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

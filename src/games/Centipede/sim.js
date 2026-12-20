@@ -176,3 +176,36 @@ export const SPLIT_BOOST = 1.25
 export const SPEED_CAP = 2
 export const waveSpeed = (wave) => Math.min(1 + (wave - 1) * WAVE_RAMP, SPEED_CAP)
 export const splitSpd = (spd) => Math.min((spd || 1) * SPLIT_BOOST, SPEED_CAP)
+
+// #9387 — THE BOTTOM LAW. Wikipedia (verbatim): "Once the centipede reaches
+// the bottom of the screen, it stays within the player area and one-segment
+// 'head' centipedes will periodically appear from the side. This continues
+// until the player has eliminated both the original centipede and all heads."
+// Before this law the movement block had no bottom handling at all: every
+// wall/cap bounce dropped the segment +CELL_SIZE with no floor, y was
+// monotone, and the whole column sank past the canvas within ~7,000-9,500
+// ticks — bullets fly upward only, the spider's band ends at height-16, the
+// wave ends only at length === 0, so an uncontested wave could end only via
+// player death (the soft-lock). The floor row must be SHOOTABLE or the fix
+// would just relocate the lock: bullets are first tested one BULLET_SPEED (8)
+// step above the muzzle, and the segment hit window is 12 px around each
+// centre, so from the resting pad (height-30, resetPlayer) the first tested
+// step covers c.y ∈ (height-58, height-34) and from the floor clamp
+// (height-16) the second step does — height-48 sits inside both.
+export const crawlFloor = (height) => height - 48
+
+// The clamp: a segment that reaches (or drops past) the floor is pinned to
+// it and flagged as crawling — from then on bounces flip it without the
+// drop (the wiring in index.jsx reads c.crawl). A crawler whose floor has
+// moved away under it (resize) resumes the descent instead of stranding.
+// Dice-free — zero rand() per tick — so ?seed=N replays stay bit-exact.
+export const crawlClamp = (c, height) => {
+    const floor = crawlFloor(height)
+    if (c.y >= floor) {
+        c.y = floor
+        c.crawl = true
+    } else if (c.crawl) {
+        c.crawl = false
+    }
+    return c.crawl
+}
