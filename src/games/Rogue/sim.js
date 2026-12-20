@@ -227,6 +227,90 @@ export function hpRoll([lo, hi]) {
 }
 
 // ============================================================
+// RINGS (#9414 — the cart's rings, verbatim)
+// ============================================================
+// The roster + weights are init.c's r_magic table verbatim (the third column
+// — 200/180/175/... — is NOT a weight; ignored). RING_STONES is verbatim from
+// init.c:191-212, the cart's "saphire" typo and all. mi_names are the cart's
+// tr_name spellings verbatim: "dexterity" for ADDHIT, "increase damage" for
+// ADDDAM, "aggravate monster" for AGGR, "slow digestion" for DIGEST.
+export const RING_TYPES = [
+  { name: 'protection',        weight: 9 },
+  { name: 'add strength',      weight: 9 },
+  { name: 'sustain strength',  weight: 5 },
+  { name: 'searching',         weight: 10 },
+  { name: 'see invisible',     weight: 10 },
+  { name: 'adornment',         weight: 1 },
+  { name: 'aggravate monster', weight: 11 },
+  { name: 'dexterity',         weight: 8 },
+  { name: 'increase damage',   weight: 8 },
+  { name: 'regeneration',      weight: 4 },
+  { name: 'slow digestion',    weight: 9 },
+  { name: 'teleportation',     weight: 9 },
+  { name: 'stealth',           weight: 7 },
+]
+
+export const RING_STONES = [
+  'agate', 'alexandrite', 'amethyst', 'carnelian', 'diamond',
+  'emerald', 'granite', 'jade', 'kryptonite', 'lapus lazuli',
+  'moonstone', 'obsidian', 'onyx', 'opal', 'pearl',
+  'ruby', 'saphire', 'tiger eye', 'topaz', 'turquoise',
+]
+
+// ring_num (rings.c:194-213) verbatim: the ISKNOW-only " -1"/" +1"/" +2"
+// ladder, and ONLY for the four stat rings (PROTECT/ADDSTR/ADDHIT/ADDDAM =
+// subtype 0,1,7,8). Every other ring names plain. (The curse law below
+// guarantees a stat ring's o_ac is never 0, so the empty-string case never
+// arises in practice — the cart's num(o_ac, 0) would print a bare space.)
+function ringNum(subtype, oAc) {
+  if (subtype !== 0 && subtype !== 1 && subtype !== 7 && subtype !== 8) return ''
+  if (oAc > 0) return ` +${oAc}`
+  if (oAc < 0) return ` ${oAc}`
+  return ''
+}
+
+// vowelstr (misc.c:357-371) verbatim: "n" before a/e/i/o/u, "" otherwise.
+// The stone names are all lowercase, so the first-char test is exact.
+function ringVowelStone(stone) {
+  return 'aeiou'.includes(stone[0]) ? 'n' : ''
+}
+
+// buildRingStoneMap — mirrors init_stones (init.c:462-481): splice 13 of the
+// 20 stones out, WITHOUT replacement, into the 13 ring slots (each ring type
+// gets one stone for the whole game). PRIVATE xorshift32 stream keyed off the
+// game seed: ZERO draws from the main rng, so the dungeon below is byte-
+// identical to the pre-ring port and every replay pin holds.
+export function buildRingStoneMap(seed) {
+  let x = (seed >>> 0) || 0x9e3779b9
+  const draw = () => {
+    x ^= (x << 13) >>> 0
+    x >>>= 0
+    x ^= x >>> 17
+    x ^= (x << 5) >>> 0
+    x >>>= 0
+    return x >>> 0
+  }
+  const pool = RING_STONES.map((_, i) => i)
+  const map = {}
+  for (let t = 0; t < RING_TYPES.length; t++) {
+    const pick = draw() % pool.length
+    map[t] = pool[pick]
+    pool.splice(pick, 1)
+  }
+  return map
+}
+
+// pickRingType — the cart's pick_one (init.c:477) as a cumulative weight walk.
+export function pickRingType(roll) {
+  let acc = 0
+  for (let i = 0; i < RING_TYPES.length; i++) {
+    acc += RING_TYPES[i].weight
+    if (roll < acc) return i
+  }
+  return RING_TYPES.length - 1
+}
+
+// ============================================================
 // DUNGEON GENERATION
 // ============================================================
 // #3592 — the Amulet of Yendor (Rogue, 1980): ONE goal object, generated on
@@ -235,7 +319,7 @@ export function hpRoll([lo, hi]) {
 // levels 1..19 is untouched and every pre-existing trace replays identical.
 const AMULET_LEVEL = 20
 
-export function generateDungeon(dungeonLevel) {
+export function generateDungeon(dungeonLevel, ringStoneMap = null) {
   const map = Array.from({ length: MAP_H }, () => Array(MAP_W).fill(' '))
   const rooms = []
   const maxRooms = rng(6, 8)
@@ -398,6 +482,43 @@ export function generateDungeon(dungeonLevel) {
     items.push({ ...item, x: ix, y: iy })
   }
 
+  // Ring pass (#9414): runs AFTER the item loop, BEFORE monsters — the cart's
+  // make_item order (things.c `when 5`) hangs a ring on an item's square at
+  // the same moment the item is placed. 5% per item (`rnd(100) < 5`), type
+  // via the pick_one weight walk, stone from the per-game ringStoneMap. The
+  // whole pass BORROWS the rng stream (getRandState/setRandState) and rewinds
+  // it, so the main stream never shifts — the trap pass below runs on the
+  // same law, and every replay pin stays byte-identical. Documented deviation:
+  // the cart's 5% REPLACES the item with a ring of the same square; the port
+  // drops an EXTRA co-located ring at 5% on every placement (gold included),
+  // keeping the host item.
+  if (ringStoneMap) {
+    const savedRand = getRandState()
+    const itemCount = items.length
+    for (let i = 0; i < itemCount; i++) {
+      if (rng(0, 99) < 5) {
+        const host = items[i]
+        const typeIdx = pickRingType(rng(0, 99))
+        // Curse law, things.c `when 5` verbatim: the four stat rings (PROTECT/
+        // ADDSTR/ADDHIT/ADDDAM = subtype 0,1,7,8) roll o_ac = rnd(3): 0 →
+        // o_ac -1 AND ISCURSED; 1 → +1; 2 → +2, never cursed. AGGR(6)/
+        // TELEPORT(11) fall through the switch → always ISCURSED, o_ac 0.
+        // Every other ring: o_ac 0, not cursed.
+        let oAc = 0
+        let cursed = false
+        if (typeIdx === 0 || typeIdx === 1 || typeIdx === 7 || typeIdx === 8) {
+          const r = rng(0, 2)
+          oAc = r === 0 ? -1 : r === 1 ? 1 : 2
+          cursed = r === 0
+        } else if (typeIdx === 6 || typeIdx === 11) {
+          cursed = true
+        }
+        items.push({ type: '=', subtype: typeIdx, o_ac: oAc, cursed, x: host.x, y: host.y })
+      }
+    }
+    setRandState(savedRand)
+  }
+
   // Monsters
   const monsters = []
   const numMonsters = rng(3, 4 + dungeonLevel)
@@ -546,7 +667,11 @@ function shuffle(arr) {
 
 export function createInitialState(seed) {
   setSeed(seed)
-  const dungeon = generateDungeon(1)
+  // #9414 — the ring stones are spliced once per game (init_stones law,
+  // init.c:462-481) on a PRIVATE stream: buildRingStoneMap draws zero from
+  // the main rng, so the dungeon below is byte-identical to the pre-ring port.
+  const ringStoneMap = buildRingStoneMap(seed)
+  const dungeon = generateDungeon(1, ringStoneMap)
   const { map, rooms, doors, hiddenDoors, items, monsters, traps, startX, startY, explored, visible } = dungeon
 
   const potionColorMap = {}
@@ -586,14 +711,26 @@ export function createInitialState(seed) {
       weapon: { name: 'mace', dmg: '2d4', bonus: 0 },
       armor: { name: 'ring mail', ac: 3, bonus: 0 },
       inventory: [],
+      // #9414 — the cart's cur_ring[LEFT]/cur_ring[RIGHT]: item references,
+      // null when bare. Worn rings leave the pack (port law: weapon/armor do
+      // the same) — a documented deviation from the cart's I-command, which
+      // lists worn gear with a "(on left hand)" suffix.
+      rings: { left: null, right: null },
       confused: 0, blind: 0, haste: 0, sleeping: 0, held: 0,
     },
     messages: ['Welcome to the Dungeons of Doom!  Press ? for help.',
       'Goal: find the stairs (%) and descend — dlvl 20 keeps the Amulet of Yendor; the deeper you go, the richer you die.'],
     potionColorMap,
     scrollTitleMap,
+    ringStoneMap,
     identifiedPotions: {},
     identifiedScrolls: {},
+    // #9414 — identification is per ring TYPE (the cart's r_know is indexed
+    // by o_which, rings.c): one identify scroll names every ring of a kind.
+    identifiedRings: {},
+    // #9414 — the inventory index of a ring awaiting a hand choice (the
+    // wear_hand menu phase); null whenever no choice is pending.
+    pendingRing: null,
     aimIndex: null, // #3491: the pack item awaiting a direction at the aim prompt
     finalScore: 0,
     // #3592: the amulet terminal — won runs end at the pickup, not at death.
@@ -635,12 +772,43 @@ export function getItemName(item, state) {
   if (item.type === '*') return `${item.amount} gold pieces`
   if (item.type === ':') return 'food ration'
   if (item.type === '/') return `staff of ${WAND_TYPES[item.subtype].name}${item.charges !== undefined ? ` (${item.charges} charges)` : ''}`
-  if (item.type === '=' ) return 'ring'
+  if (item.type === '=') {
+    // #9414 — tr_name's RING law verbatim (things.c:107-117): a KNOWN ring
+    // names as "a<ring_num> ring of <mi_name>(<stone>)" — the article is
+    // always "a" and ring_num is the ISKNOW-only +-1/+-2 ladder of the four
+    // stat rings (rings.c:194-213). An UNKNOWN ring takes the vowel law:
+    // "a"/"an" + stone + " ring". The cart's r_guess branch ("A ring called
+    // %s(%s)") is skipped — the port has no naming prompt (documented).
+    // The worn suffix rides reference identity, then the first char
+    // lowercases (the cart's drop law) — "an onyx ring (on left hand)".
+    const stone = RING_STONES[state.ringStoneMap[item.subtype]]
+    const known = state.identifiedRings[item.subtype]
+    let name
+    if (known) {
+      name = `a${ringNum(item.subtype, item.o_ac)} ring of ${RING_TYPES[item.subtype].name}(${stone})`
+    } else {
+      name = `a${ringVowelStone(stone)} ${stone} ring`
+    }
+    if (state.player.rings.left === item) name += ' (on left hand)'
+    else if (state.player.rings.right === item) name += ' (on right hand)'
+    return name
+  }
   return '?'
 }
 
 export function playerAC(player) {
   const base = player.armor ? player.armor.ac + (player.armor.bonus || 0) : 0
+  // #9414 — fight.c:407-410 verbatim: a worn PROTECT ring LOWERS the
+  // defender's armor class (def_arm -= o_ac, LEFT preferred, ONE ring —
+  // else-if, never both). playerAC is goodness (10 - armor ac), so the
+  // faithful mapping ADDS the ring's o_ac: a +1 PROTECT genuinely improves
+  // defense, a cursed -1 genuinely worsens it.
+  const rings = player.rings
+  if (rings) {
+    const protect = rings.left?.subtype === 0 ? rings.left.o_ac
+      : rings.right?.subtype === 0 ? rings.right.o_ac : 0
+    return 10 - base + protect
+  }
   return 10 - base
 }
 
@@ -793,10 +961,22 @@ export function playerAttack(state, mIdx) {
   let newPlayer = { ...player }
 
   const hitRoll = rng(1, 20)
-  const toHit = 10 - mon.ac + Math.floor((newPlayer.str - 10) / 2)
+  // #9414 — roll_em's ring law (fight.c:388-397) verbatim: per hand, an
+  // increase-damage ring adds its o_ac to damage ELSE-IF a dexterity ring
+  // adds to the hit roll; both hands stack. The cart's gate is
+  // `weap == cur_weapon`, which is TRUE unarmed (NULL == NULL) — so the rings
+  // ride every melee swing, armed or bare.
+  let ringHit = 0
+  let ringDmg = 0
+  for (const ring of [newPlayer.rings?.left, newPlayer.rings?.right]) {
+    if (!ring) continue
+    if (ring.subtype === 8) ringDmg += ring.o_ac // increase damage
+    else if (ring.subtype === 7) ringHit += ring.o_ac // dexterity
+  }
+  const toHit = 10 - mon.ac + Math.floor((newPlayer.str - 10) / 2) + ringHit
 
   if (hitRoll === 20 || hitRoll + toHit >= 10) {
-    const dmg = Math.max(1, rollDice(newPlayer.weapon?.dmg || '1d4') + (newPlayer.weapon?.bonus || 0))
+    const dmg = Math.max(1, rollDice(newPlayer.weapon?.dmg || '1d4') + (newPlayer.weapon?.bonus || 0) + ringDmg)
     const newHp = mon.hp - dmg
     msgs.push(`You hit the ${mon.name} for ${dmg} damage.`)
     if (newHp <= 0) {
@@ -898,9 +1078,15 @@ export function advanceMonsters(state, skipId = -1) {
     const dist = Math.abs(m.x - player.x) + Math.abs(m.y - player.y)
     const playerVisible = visible[m.y]?.[m.x]
 
-    // Wake up if sees player
+    // Wake up if sees player — #9414: a worn stealth ring suppresses the
+    // wake (monsters.c:161's ISWEARING(R_STEALTH) gate). Documented deviation:
+    // the cart's wake is `rnd(100) > 33 && ISMEAN && !ISHELD &&
+    // !ISWEARING(R_STEALTH)` — the port's wake has always been deterministic
+    // (no ISMEAN flag, no roll), so the stealth gate rides the deterministic
+    // check instead.
     let chasing = m.chasing
-    if (playerVisible && dist <= 8) chasing = true
+    const stealthed = player.rings?.left?.subtype === 12 || player.rings?.right?.subtype === 12
+    if (playerVisible && dist <= 8 && !stealthed) chasing = true
     // #3509, the 1980 flee law: a wounded creature that sees the hero runs
     // (hp ≤ ¼ max); the snake's bite flag is set in monsterAttack. Fleeing
     // is for good — wounded things do not get brave again.
@@ -1025,10 +1211,28 @@ export function advanceMonsters(state, skipId = -1) {
 // ============================================================
 // HUNGER
 // ============================================================
+// #9414 — ring_eat verbatim (rings.c:171-189): how much food a worn ring
+// burns per turn. REGEN +2, SUSTSTR +1, SEARCH burns 1 on a 33% roll, slow
+// digestion SAVES 1 on a 50% roll. The two rolls ride the MAIN stream and
+// only fire while the ring is worn — no existing trace wears a ring, so every
+// replay pin stays byte-identical.
+export function ringEat(ring) {
+  if (!ring) return 0
+  switch (ring.subtype) {
+    case 9:  return 2                        // regeneration
+    case 2:  return 1                        // sustain strength
+    case 3:  return rng(0, 99) < 33 ? 1 : 0 // searching
+    case 10: return rng(0, 99) < 50 ? -1 : 0 // slow digestion
+    default: return 0
+  }
+}
+
 export function tickHunger(state) {
   let { player } = state
   let s = state
-  let food = player.food - 1
+  // Cart order (fight.c food tick): 1 base, then LEFT ring, then RIGHT ring —
+  // the two ring rolls fire in that stream order, verbatim.
+  let food = player.food - 1 - ringEat(player.rings?.left) - ringEat(player.rings?.right)
   let hunger = player.hunger
 
   if (food <= 0) {
@@ -1061,9 +1265,15 @@ export function tickHunger(state) {
 // ============================================================
 // ITEM ACTIONS
 // ============================================================
-export function handlePickup(state) {
+export function handlePickup(state, preferIdx = -1) {
   const { player, items } = state
-  const idx = items.findIndex(i => i.x === player.x && i.y === player.y)
+  // #9414: preferIdx lets the auto-gold pick name the gold it stepped on —
+  // a ring co-located on the same square stays on the floor (the cart picks
+  // up what the hero stepped ON, and the MOVE loop names the gold).
+  const idx = preferIdx >= 0 && preferIdx < items.length
+    && items[preferIdx].x === player.x && items[preferIdx].y === player.y
+    ? preferIdx
+    : items.findIndex(i => i.x === player.x && i.y === player.y)
   if (idx < 0) return addMsg(state, "There is nothing here.")
   const item = items[idx]
 
@@ -1110,6 +1320,16 @@ export function handlePickup(state) {
       items: items.filter((_, i) => i !== idx),
     }, pickupMsg)
   }
+  if (item.type === '=') {
+    // #9414 — the ring's name carries its own article ("an onyx ring"), so
+    // the pickup line is "You pick up an onyx ring." (the cart's tr_name law).
+    const ringName = getItemName(item, state)
+    return addMsg({
+      ...state,
+      player: { ...player, inventory: [...player.inventory, item] },
+      items: items.filter((_, i) => i !== idx),
+    }, `You pick up ${ringName}.`)
+  }
   const name = getItemName(item, state)
   return addMsg({
     ...state,
@@ -1123,6 +1343,18 @@ export function handleDrop(state, index) {
   if (index < 0 || index >= player.inventory.length) return { ...state, phase: 'playing' }
   const item = player.inventory[index]
   const name = getItemName(item, state)
+  // #9414 — rings name with the article embedded ("You drop an onyx ring.").
+  // Worn rings never sit in the pack (they leave it when worn), so the curse
+  // check lives in the take-off path, not here — a CARRIED ring is always
+  // droppable, cursed or not (the cart's dropcheck only blocks worn rings).
+  if (item.type === '=') {
+    return addMsg({
+      ...state,
+      phase: 'playing',
+      player: { ...player, inventory: player.inventory.filter((_, i) => i !== index) },
+      items: [...state.items, { ...item, x: player.x, y: player.y }],
+    }, `You drop ${name}.`)
+  }
   return addMsg({
     ...state,
     phase: 'playing',
@@ -1140,6 +1372,9 @@ export function handleQuaff(state, invIndex) {
   let p = { ...player, inventory: player.inventory.filter((_, i) => i !== invIndex) }
   const newIdent = { ...state.identifiedPotions, [item.subtype]: true }
   const lvlMsgs = []
+  // #9414 — the poison + SUSTSTR override (potions.c): the cart prints
+  // "You feel momentarily sick" INSTEAD of the potion's own desc.
+  let descOverride = null
 
   switch (potion.effect) {
     case 'heal':    healCart(p, p.level, 4); break   // #3697 roll(lvl,4) + ++max quirk
@@ -1148,7 +1383,17 @@ export function handleQuaff(state, invIndex) {
     // negative branch NEVER touches the ceiling. The old maxStr+3 band and the
     // floor of 1 were inventions. Above 18 the cart converts gains to
     // percentile strength (st_add), which this port does not model — 18 is the cap.
-    case 'poison':  p.str = Math.max(3, p.str - rng(1, 3)); break
+    // #9414 — potions.c verbatim: a worn sustain-strength ring BLOCKS the
+    // drain entirely ("You feel momentarily sick", no period — the cart's own
+    // spelling). The roll is SKIPPED, not re-rolled, so the rng stream keeps
+    // its shape for every replay that never wears a ring.
+    case 'poison':
+      if (player.rings?.left?.subtype === 2 || player.rings?.right?.subtype === 2) {
+        descOverride = 'You feel momentarily sick'
+      } else {
+        p.str = Math.max(3, p.str - rng(1, 3))
+      }
+      break
     case 'strength':
       if (p.str < 18) p.str += 1
       if (p.str > p.maxStr) p.maxStr = p.str // chg_str: gains raise the ceiling too
@@ -1170,7 +1415,7 @@ export function handleQuaff(state, invIndex) {
   }
 
   let s = addMsg({ ...state, phase: 'playing', player: p, identifiedPotions: newIdent },
-    `You drink the ${state.potionColorMap[item.subtype]} potion. ${potion.desc}`)
+    `You drink the ${state.potionColorMap[item.subtype]} potion. ${descOverride || potion.desc}`)
   s = emitFx(s, 'quaff')
   for (const m of lvlMsgs) s = addMsg(s, m)
   return lvlMsgs.length ? emitFx(s, 'levelup', { n: p.level - player.level }) : s
@@ -1226,6 +1471,18 @@ export function handleRead(state, invIndex) {
       }
       break
     }
+    case 'identify': {
+      // #9414 — S_IDENT identifies ONE item in the cart; the port's
+      // simplification names EVERY ring kind the hero carries (pack + both
+      // hands), documented. identifiedRings is keyed by ring TYPE — the
+      // cart's r_know law (rings.c indexes by o_which).
+      const newRingIdent = { ...state.identifiedRings }
+      for (const it of [...p.inventory, p.rings?.left, p.rings?.right]) {
+        if (it && it.type === '=') newRingIdent[it.subtype] = true
+      }
+      s = { ...s, identifiedRings: newRingIdent }
+      break
+    }
     default: break
   }
 
@@ -1262,6 +1519,96 @@ export function handleTakeOff(state) {
   const armor = player.armor
   return addMsg({ ...state, player: { ...player, armor: null, inventory: [...player.inventory, armor] } },
     `You take off the ${armor.name}.`)
+}
+
+// ============================================================
+// RING WEAR / TAKE-OFF (#9414 — rings.c's ring_on/ring_off, verbatim law)
+// ============================================================
+// WEAR NEVER checks ISCURSED — the curse only blocks REMOVAL (ring_off via
+// dropcheck). Both are FREE actions: the cart's ring_on/ring_off never call
+// waste_time, so the reducer cases stay out of TURN_ACTIONS (documented
+// deviation from the port's usual one-key-one-turn law).
+
+export function handleWearRing(state, invIndex, hand) {
+  const { player } = state
+  if (invIndex == null || invIndex < 0 || invIndex >= player.inventory.length) return { ...state, phase: 'playing' }
+  const item = player.inventory[invIndex]
+  if (item.type !== '=') return { ...state, phase: 'playing' }
+  // gethand law (rings.c:48-64): BOTH hands bare → ask ("Left hand or right
+  // hand? ", handled by the wear_hand menu phase); ONE bare → auto-fill
+  // (LEFT preferred); TWO worn → refuse, verbatim message.
+  let target = hand
+  if (!target) {
+    if (!player.rings.left && !player.rings.right) {
+      return { ...state, phase: 'wear_hand', pendingRing: invIndex }
+    }
+    target = player.rings.left ? 'right' : 'left'
+  }
+  if (player.rings[target]) {
+    // Target hand occupied: the UI only passes a hand when both are bare, so
+    // this is the defensive fall-back (swap to the empty hand) and — when the
+    // other hand is worn too — ring_on's own refusal, verbatim.
+    const other = target === 'left' ? 'right' : 'left'
+    if (!player.rings[other]) target = other
+    else {
+      return addMsg({ ...state, phase: 'playing', pendingRing: null },
+        'You already have a ring on each hand')
+    }
+  }
+  // ring_on verbatim: the ring LEAVES the pack (port law — weapon/armor do
+  // the same; the cart's I-command lists worn gear, the port's footer does
+  // via the reference-identity suffix). Success is SILENT (no msg).
+  let p = {
+    ...player,
+    inventory: player.inventory.filter((_, i) => i !== invIndex),
+    rings: { ...player.rings, [target]: item },
+  }
+  switch (item.subtype) {
+    case 1: { // add strength — chg_str(o_ac) with max_stats.s_str saved/restored:
+      // sequential +1 steps capped 18, ceiling untouched; the negative branch
+      // (cursed -1) floors at 3 (misc.c chg_str).
+      if (item.o_ac > 0) p.str = Math.min(18, p.str + item.o_ac)
+      else p.str = Math.max(3, p.str + item.o_ac)
+      break
+    }
+    case 6: // aggravate monster — misc.c:340-360: EVERY monster starts chasing
+      break
+    case 4: // see invisible — no-op in the port (no invisibility to see)
+      break
+    default: break
+  }
+  let s = { ...state, phase: 'playing', pendingRing: null, player: p }
+  if (item.subtype === 6) {
+    s = { ...s, monsters: s.monsters.map(m => ({ ...m, chasing: true })) }
+  }
+  return s
+}
+
+export function handleTakeOffRing(state, hand) {
+  const { player } = state
+  const ring = hand === 'left' ? player.rings.left : hand === 'right' ? player.rings.right : null
+  if (!ring) {
+    if (player.rings.left || player.rings.right) {
+      return addMsg({ ...state, phase: 'playing' }, 'Please type L or R')
+    }
+    return addMsg({ ...state, phase: 'playing' }, "You aren't wearing any rings")
+  }
+  // dropcheck law: the curse blocks REMOVAL, verbatim, two spaces.
+  if (ring.cursed) {
+    return addMsg({ ...state, phase: 'playing' }, "You can't.  It appears to be cursed.")
+  }
+  // ring_off: the hand clears BEFORE the naming (the worn suffix rides
+  // reference identity, so getItemName now prints plain), ADDSTR walks str
+  // back down by o_ac with the cart's cap asymmetry (floor 3, cap 18,
+  // maxStr untouched), and the message is "Was wearing %s" — lowercase
+  // first char, NO period.
+  const rings = { ...player.rings, [hand]: null }
+  let p = { ...player, rings, inventory: [...player.inventory, ring] }
+  if (ring.subtype === 1) {
+    p.str = Math.min(18, Math.max(3, p.str - ring.o_ac))
+  }
+  const s = { ...state, phase: 'playing', player: p }
+  return addMsg(s, `Was wearing ${getItemName(ring, s)}`)
 }
 
 // ============================================================
@@ -1393,7 +1740,7 @@ export function handleDescend(state) {
   const { player, map } = state
   if (map[player.y][player.x] !== '%') return addMsg(state, "You see no stairs here.")
   const newLevel = state.dungeonLevel + 1
-  const d = generateDungeon(newLevel)
+  const d = generateDungeon(newLevel, state.ringStoneMap)
   revealAround(d.startX, d.startY, d.map, d.visible, d.explored, d.rooms)
   let s = emitFx({
     ...state,
@@ -1417,7 +1764,7 @@ export function handleDescend(state) {
 export function qaSeatLevel(state, n) {
   let s = state
   while (s.dungeonLevel < n) {
-    const d = generateDungeon(s.dungeonLevel + 1)
+    const d = generateDungeon(s.dungeonLevel + 1, s.ringStoneMap)
     revealAround(d.startX, d.startY, d.map, d.visible, d.explored, d.rooms)
     s = {
       ...s,
@@ -1459,6 +1806,40 @@ export function handleSearch(state) {
   return advanceMonsters(s)
 }
 
+// #9414 — ringSearch: handleSearch's discovery arm verbatim, MINUS the miss
+// message (the worn SEARCH ring never prints "You search the area." — the
+// cart's ring loop is silent on a miss) and minus the tickHunger/
+// advanceMonsters tail (MOVE already owns those). Pure, no rng draws.
+function ringSearch(state) {
+  const near = (d) => Math.abs(d.x - state.player.x) <= 1 && Math.abs(d.y - state.player.y) <= 1
+  const found = state.hiddenDoors.filter(near)
+  if (found.length === 0) return state
+  let map = state.map
+  for (const d of found) {
+    if (state.monsters.some(m => m.x === d.x && m.y === d.y)) {
+      if (map === state.map) map = map.map(r => [...r])
+      map[d.y][d.x] = "'"
+    }
+  }
+  const s = addMsg({ ...state, map, hiddenDoors: state.hiddenDoors.filter(d => !near(d)) }, 'You found a hidden door!')
+  return emitFx(s, 'door-found')
+}
+
+// #9414 — ringTeleport: handleRead's teleport body inlined (NOT refactored —
+// pins may trace handleRead), wizard.c:149 verbatim: a random room, revealed,
+// SILENT (the cart's teleport() prints nothing). The cart also clears
+// ISHELD/running here; the port skips that (held is the snare's own timer,
+// documented deviation).
+function ringTeleport(state) {
+  const room = state.rooms[rng(0, state.rooms.length - 1)]
+  const tx = rng(room.x + 1, room.x + room.w - 2)
+  const ty = rng(room.y + 1, room.y + room.h - 2)
+  const newVis = Array.from({ length: MAP_H }, () => Array(MAP_W).fill(false))
+  const newExp = state.explored.map(r => [...r])
+  revealAround(tx, ty, state.map, newVis, newExp, state.rooms)
+  return { ...state, player: { ...state.player, x: tx, y: ty }, visible: newVis, explored: newExp }
+}
+
 // ============================================================
 // TRAPS (#3579 — the 1980 minefield)
 // ============================================================
@@ -1486,7 +1867,7 @@ export function trapSpring(state, trap) {
         return { ...emitFx(s, 'die', { killer: 'trap door' }), player: { ...player, hp: 0 }, phase: 'gameover', killer: 'the trap door', finalScore: player.gold + s.dungeonLevel * 50 }
       }
       const newLevel = s.dungeonLevel + 1
-      const d = generateDungeon(newLevel)
+      const d = generateDungeon(newLevel, s.ringStoneMap)
       revealAround(d.startX, d.startY, d.map, d.visible, d.explored, d.rooms)
       s = emitFx({
         ...s,
@@ -1650,10 +2031,39 @@ export function reducer(state, action) {
         return advanceMonsters(s)
       }
 
-      // Auto-pickup gold
-      const goldItem = s.items.find(i => i.x === finalX && i.y === finalY && i.type === '*')
-      if (goldItem) {
-        s = handlePickup(s)
+      // Auto-pickup gold — #9414: preferIdx names the gold the hero stepped
+      // ON (a ring co-located on the same square stays on the floor; before
+      // rings, a bare handlePickup could steal a potion sharing the square).
+      const goldIdx = s.items.findIndex(i => i.x === finalX && i.y === finalY && i.type === '*')
+      if (goldIdx >= 0) {
+        s = handlePickup(s, goldIdx)
+      }
+
+      // #9414 — the cart's after-move ring block (command.c:293-315), in the
+      // cart's order: look, daemons, fuses, ring search/teleport. The port
+      // has no look/fuse pass here, so what remains is: the REGEN daemon
+      // (daemons.c:25-55 — +1 hp per worn REGEN ring, capped at maxHp,
+      // silent), then per hand SEARCH (silent on miss, discovery on hit)
+      // else-if TELEPORT (2% of turns, SILENT — wizard.c prints nothing).
+      // Left then right, independent. The rolls ride the MAIN stream but
+      // only fire while a ring is worn — no existing trace wears a ring, so
+      // every replay pin stays byte-identical.
+      const wornRings = s.player.rings
+      if (wornRings) {
+        for (const ring of [wornRings.left, wornRings.right]) {
+          if (ring?.subtype === 9) { // regeneration
+            const hp = Math.min(s.player.maxHp, s.player.hp + 1)
+            if (hp !== s.player.hp) s = { ...s, player: { ...s.player, hp } }
+          }
+        }
+        for (const ring of [wornRings.left, wornRings.right]) {
+          if (!ring) continue
+          if (ring.subtype === 3) { // searching
+            s = ringSearch(s)
+          } else if (ring.subtype === 11 && rng(0, 99) < 2) { // teleportation
+            s = ringTeleport(s)
+          }
+        }
       }
 
       return advanceMonsters(s)
@@ -1696,6 +2106,19 @@ export function reducer(state, action) {
     case 'WEAR_ITEM': return handleWear(state, action.index)
 
     case 'TAKE_OFF': return handleTakeOff(state)
+    // #9414 — rings are FREE actions (the cart's ring_on/ring_off never call
+    // waste_time), so these cases stay out of TURN_ACTIONS.
+    case 'SHOW_WEAR_RING':   return { ...state, phase: 'wear_ring', pendingRing: null }
+    case 'WEAR_RING':        return handleWearRing(state, action.index, action.hand)
+    case 'WEAR_HAND':        return handleWearRing(state, state.pendingRing, action.hand)
+    case 'SHOW_TAKE_OFF_RING': {
+      // ring_off's first line, verbatim: nothing worn → the message, no menu.
+      if (!state.player.rings.left && !state.player.rings.right) {
+        return addMsg({ ...state, phase: 'playing' }, "You aren't wearing any rings")
+      }
+      return { ...state, phase: 'takeoff_ring' }
+    }
+    case 'TAKE_OFF_RING':    return handleTakeOffRing(state, action.hand)
     case 'DESCEND': return handleDescend(state)
     case 'SEARCH': return handleSearch(state)
 
