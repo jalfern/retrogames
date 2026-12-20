@@ -1392,6 +1392,8 @@ export default function CometDriftHD() {
         let stuckDrawn = false // #8751: same contract for the stall band
         let goDrawn = false // scout 2026-12-18: GO!/countdown AS DRAWN this frame
         let goOff = false // scout 2026-12-18: an off-race frame that WANTED the callout (latched)
+        let prevDrawn = false // scout 2026-12-20 (#9347): the attract preview seat AS DRAWN this frame
+        let prevRect = null // scout 2026-12-20 (#9347): the drawn seat rect (the gates sample it, #7910 law)
         const round = (x, y, w, h, r) => {
             hctx.beginPath()
             hctx.moveTo(x + r, y)
@@ -1784,6 +1786,7 @@ export default function CometDriftHD() {
 
         const drawAttract = () => {
             const u = hs(); const W = cssW; const H = cssH
+            prevDrawn = false; prevRect = null // scout 2026-12-20 (#9347): per-frame contract, reset before the band draws
             // #511 item 4: stack, don't fraction — every attract line clears the
             // next by a glyph-aware gap and the long letter-spaced name is
             // squeezed to the corridor between the POS column and the minimap.
@@ -1860,10 +1863,21 @@ export default function CometDriftHD() {
             // #502 item 5: mini-map outline preview — the selected circuit's
             // shape centred under the selector line, so cycling courses shows
             // the track itself, not just its name.
+            // scout 2026-12-20 (#9347): the preview rides an opaque dark seat
+            // with a near-opaque cyan line — the 2D twin stamps its preview on
+            // its own panel, and HD's old 32%-alpha hairline over the live 3D
+            // scene vanished against the sunset. The drawn seat IS the contract
+            // rect the gates sample (#7910 law).
             const pbs = Math.round(A.prev.size)
             const pbx = Math.round(W / 2 - pbs / 2); const pby = Math.round(A.prev.top)
+            round(pbx, pby, pbs, pbs, Math.max(3, Math.round(5 * u)))
+            hctx.fillStyle = 'rgba(8,14,24,0.9)'
+            hctx.fill()
+            hctx.strokeStyle = 'rgba(80,200,230,0.45)'
+            hctx.lineWidth = 1
+            hctx.stroke()
             const m1 = mapNow()
-            hctx.strokeStyle = 'rgba(122,232,255,0.32)'; hctx.lineWidth = Math.max(1, Math.round(1.4 * u))
+            hctx.strokeStyle = 'rgba(150,240,255,0.92)'; hctx.lineWidth = Math.max(2, Math.round(1.8 * u))
             hctx.beginPath()
             for (let i = 0; i < T.N; i += 6) {
                 const [qx, qy] = m1(T.pts[i].x, T.pts[i].y)
@@ -1871,6 +1885,7 @@ export default function CometDriftHD() {
                 if (i === 0) hctx.moveTo(px1, py1); else hctx.lineTo(px1, py1)
             }
             hctx.closePath(); hctx.stroke()
+            prevDrawn = true; prevRect = { x: pbx, y: pby, w: pbs, h: pbs }
             const msgs = ['TAP ‹ › TO PICK CIRCUIT · 4 LAPS · 7 KARTS', 'X GAS · S BRAKE · ←→ STEER', 'HOLD SPACE / B THROUGH A BEND', 'BLUE VIOLET GOLD — THE LADDER PAYS', 'RE-DRIFT INSIDE A BOOST — LINK x3', 'C UP — THREE RACES FOR THE COMET CUP']
             hctx.font = fa(A.msg.fs)
             hctx.fillStyle = '#9fc8e8'
@@ -2748,6 +2763,9 @@ export default function CometDriftHD() {
             presentCensus: () => ({ backend: backendName, armed: !!(presentVid && presentVid.videoWidth), last: presentLast, runs: presentRuns, healed: healedFromPresent }),
             view: () => ({ w: cssW, h: cssH, dpr }),
             hud: () => ({ ...hudRects, safeTop }),
+            // scout 2026-12-20 (#9347): the attract preview's contract — the
+            // seat rect AS DRAWN this frame; the gates sample its pixels.
+            attractPrev: () => ({ drawn: prevDrawn, rect: prevRect }),
             attract: () => attractLayout(hs(), cssW, cssH, st.top.length, COURSE.name.length, hudTop(safeTop)),
             selector: () => {
                 const G = selGeomRef.current

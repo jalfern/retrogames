@@ -61,12 +61,9 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports — the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-20T08:30:00Z",
+    "last": "2026-12-20T14:21:52Z",
     "found": 1,
-    "note": "scout round 7 (slot c, #7294 rotation): played as a player — attract stack + course selector, a real-keys desktop run (start, GO, lap 1, 0 pageerrors), phone legs 390x844 on the trusted CDP touch path (the floating stick drives on a drag — an early 'dead stick' read was the driver holding an offset, neutral by design for the delta-based stick; ruled out via knob transform + v climb under touch). FOUND 1: the void beneath the sky — on a box whose three WebGPU renderer falls onto its WebGL2 node backend without an adapter, everything below the horizon presents black (sky + skyline still present; the classic ?gl=webgl2 path paints the scene; root: LightsNode can't find the scene's lights, console-measured) and the black-frame heal net never fires. The fix PR (#9257, OPEN — read chain measurably fixed at four stacked layers: phase-locked %120 beat gate (0 beats/22s measured), 16-byte INVALID_OPERATION read (err 1282), alpha-blind black law (opaque black read as lum 4080), node-context-first witness reading a different buffer than the presented canvas; plus a captureStream census witness for the true-WebGPU class) passes twelve source pins + 512/512 source-level check, but the end-to-end heal did not reproduce in the session time-box — the issue stays open for that proof. Ruled out with reasons: the phone stick (drives, delta-law); the passive-listener console echo under touch (the known cosmetic); driver steering skill (place 7/7 is driver, not game).",
-    "issues": [
-      "#9257"
-    ]
+    "note": "scout round 8 (slot d, #9347): played as a player — attract + course cycling, an organic desktop 4-lap run on real keys (drift, turbo, off-road, wall pins, best-lap ledger, end card, restart), WATCH seat + mid-race takeover, cup arm + leg 1, and both phone orientations on the CDP touch path (stick drives; the DRIFT chip drifts end-to-end: hold → charge 60, release → turbo; an early \"chip dead\" read was the driver querying <button> under [data-vc] — the chip is a div, ruled out by re-probe). Zero pageerrors on all five legs. FOUND 1: the attract course-shape preview was a 32%-alpha hairline over the live 3D scene — a faint smudge against the sunset while the 2D twin stamps the same preview on its own opaque panel; fixed same session (opaque dark seat + near-opaque cyan line, attractPrev() contract rect + pixel gates in cometdrifthdcheck)."
   },
   "ArmorOptional": {
     "last": "2026-12-18T05:06Z",

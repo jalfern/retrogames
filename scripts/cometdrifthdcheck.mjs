@@ -2624,6 +2624,32 @@ if (!SKIP_BROWSER) {
         ok(!!seatPx && seatPx.box.b - seatPx.strip.b >= 10,
             `the chevron box paints its cyan panel over the strip (box b ${seatPx ? seatPx.box.b : 'n/a'} vs strip b ${seatPx ? seatPx.strip.b : 'n/a'})`)
 
+        // scout 2026-12-20 (#9347): the attract course preview must READ over
+        // the live scene — an opaque dark seat under a near-opaque cyan circuit
+        // line (the 2D twin stamps its preview on its own panel; HD's old 32%
+        // hairline vanished over the sunset). Sample the drawn rect: the seat
+        // corner is near-black and opaque, and the scan finds bright cyan line
+        // pixels inside it (the old hairline composites at a≈82 and fails both).
+        const prevPx = await page.evaluate(() => {
+            const t = window.__cometHDTest
+            const P = t.attractPrev ? t.attractPrev() : null
+            if (!P || !P.drawn || !P.rect) return null
+            const R = P.rect
+            const seat = t.hudPixel(R.x + 3, R.y + 3)
+            let cyan = 0; let scanned = 0
+            for (let gx = R.x + 2; gx <= R.x + R.w - 2; gx += 2) {
+                for (let gy = R.y + 2; gy <= R.y + R.h - 2; gy += 2) {
+                    const p = t.hudPixel(gx, gy); scanned++
+                    if (p.a >= 200 && p.b >= 170 && p.g >= 140 && p.b - p.r >= 50) cyan++
+                }
+            }
+            return { R, seat, cyan, scanned }
+        })
+        ok(!!prevPx && prevPx.seat.a >= 220 && prevPx.seat.r + prevPx.seat.g + prevPx.seat.b < 150,
+            `the preview seat is opaque and near-black over the scenery (a ${prevPx ? prevPx.seat.a : 'n/a'}, rgb ${prevPx ? `${prevPx.seat.r},${prevPx.seat.g},${prevPx.seat.b}` : 'n/a'})`)
+        ok(!!prevPx && prevPx.cyan >= 6,
+            `the circuit line reads as bright cyan on the seat (${prevPx ? `${prevPx.cyan}/${prevPx.scanned}` : 'n/a'} samples)`)
+
         // #477: the authored dune buggy GLB must actually replace the primitive
         // fallback (proves the async swap + material-clone + rig wiring run in a
         // browser, not just in the Node contract).
