@@ -5,6 +5,33 @@ S-K-A-T-E, gap the trench, grinds and manuals included, before 2:00 drops.
 Original IP (no licensed names, trademarks or levels); the genre is Tony Hawk,
 the park and every trick name are ours.
 
+## THE YARDS — the look (#8858, the seventh park's look page)
+
+- **What the player should remember seeing:** freight at the shift hour —
+  container walls in shadow, one high steel beam cut against an evening sky,
+  gravel glinting under lamps that strike first.
+- **Technique:** full 3D at screen resolution (GRIND CITY's own technique).
+  The yard is one analytic height field like every park: the stacks are
+  banded boxes, the gantry a smoothstep grade — nothing is a prop the
+  physics cannot read.
+- **Palette and light:** cool coal-grey ballast — neutral, darker than the
+  lot's asphalt, no warm cast. The stacks carry painted steel: oxide red,
+  sea blue, freight green, rust — our own hues, never a real railway's. The
+  light is the hour AFTER the terminal's: sun low and orange behind the
+  city, sodium yard lamps striking first, the cool evening sky over the top.
+- **The one thing that gets real care:** the gantry — the only structure in
+  the game that stands over the rider: the legs, the crossbeam and the
+  trolley that rides it. The crossbeam run is the only place in the arcade
+  where the rider looks DOWN on a whole park.
+- **What it must not look like:** SSX (snow — white fields and wide fast
+  lines; the yards is tight, vertical, shadowed walls and one climb) and
+  TIDAL RUSH (water and sunset gloss; the yards' warmth is industrial —
+  sodium and ballast dust, not sea glare). Within GRIND CITY it never wears
+  the terminal's terrazzo gold or the lot's warm asphalt — the ballast is
+  cool and neutral (the sameness test, ART.md Rule 3).
+- **Ours:** the stacks, the gantry and the track are our own freight yard.
+  The genre named in the brief is the bar for feel, never a model sheet.
+
 ## Layout of the code
 
 | file | role |
@@ -16458,6 +16485,79 @@ this slice moves pixels, never physics.
   PR #9120 and in the squad evidence store (`pairleg-hill-rider.png`); a
   changed head re-arms the seat, and this paragraph is the record that
   follows it.
+## THE YARDS OPENS (#8858 — the levels axis: the seventh park and card 13, lane mini)
+
+THE YARDS is the seventh park (x 288..336) and card 13 (STAGES[13], THE
+YARDS LINE) — and the first whose line is a CLIMB: every park before it ran
+a corridor or a tour; the yards runs UP. The park is the city's freight side
+— where the freight LEAVES the transit hall: ballast under the wheels,
+container stacks as the maze's walls, one gantry the line climbs. The look
+page rides at the top of this file (ART.md Rule 1): cool coal-grey ballast,
+painted-steel stacks, the shift hour's sodium light — never the terminal's
+terrazzo gold, never the lot's warm asphalt.
+
+**The spine that landed (#8858, this session):**
+
+- **THE GROUND.** PARK7 (x 288..336, the seam law's seventh field — MESH_EAST
+  = PARK7.x1, the seam column at 288 still reads park6Height, flat 0: the
+  terminal's desks and crown end by 284, continuous by construction).
+  STACKS7: eleven container boxes in two staggered rows (A x 290..295,
+  B x 299..304) — the 4 m corridor between the rows is the weaving lane,
+  the tops the ledges the line pops onto; A1 (5.2 m) is the seat stack.
+  RAMP7 (the gantry's climb — 5.6 m over an 8 m run, the dump's own
+  proportion, so it rides like a grade and not a wall) → PLAT7 (the south
+  leg's base, the beam's mount deck) → LEG7N (the north leg) → RAMP7N (the
+  leg's east face poured down to the ballast) → the run-out. park7Height /
+  park7GradAt / park7ShadeAt ride the same helper laws (ss/band, the lot's
+  banded-box footing law) — pure and deterministic like all seven fields.
+- **THE STEEL.** YARDS_RAILS: gantry-beam (6.3 = the platform's 5.6 + the
+  house 0.7, x 312 across z 22..-22 — the crossbeam ride, the high steel
+  that looks down on the whole yard, the new vantage no park has) and
+  yard-track (0.35 over the ballast at z -23 — the run-out's last beat,
+  the ledge-to-ledge read the gate-line proved). Appended LAST: the plaza's
+  0..10, the East's 11..16, the quarry's 17..21, the commons' 22..24, the
+  terminal's 25..27, the lot's 28..31 ride untouched; the yards' two take
+  32..33.
+- **THE GATE.** YARDS_BOUND = PARK7.x1, YARDS_SEAT = { x: 292.5, z: -37 } —
+  the card's hot drop-in lands on the seat stack's top and pops its crisp
+  south edge into the maze. sim.js: X_HI_OF and DROPIN_OF grow the seventh
+  entry; the other six seats never move.
+- **THE CARD.** LADDER branch 6 (cards [13], capstone 13 — the first-card
+  law every prior branch rode) and STAGES[13] (THE YARDS LINE, 30 s — the
+  clock keeps descending 65/60/55/50/45/40/35/30) with established ids:
+  railGrab (the crossbeam — the park's own steel), switch3 (the established
+  geography-free counter, the terminal's own proof), roofMega (the
+  geography-free counter fed by the seat-stack pop and the beam-to-dump
+  pour). OBJ_TARGETS stays pinned — no new gate ships with a new park.
+- **THE GRADE.** YARDS_LOOK (ambience.js): the yards' own sky — the hour
+  AFTER the terminal's late afternoon (deepening zenith, steel band, orange
+  over the freight side), the open yard's dust haze (fog far 130, longer
+  view than the shed's 105), hemispheric cool-evening-above / ballast-grey
+  below. art.js: lookKeyForStage binds 'the-yards', the grade registry
+  grows its seventh key, and the ballast pour (cool neutral coal-grey,
+  wheel-worked dark at the stacks' edges, gravel spill pale) keyed off
+  YARDS_LOOK.footprint.
+
+**The line (the card's own):** drop on the seat stack's top → pop the crisp
+south edge into the maze → weave the stacks (pop the 2.6 tops, wall the 5.2)
+→ exit south → climb RAMP7 → mount the gantry-beam off the platform (the
+0.7 house law — the ollie IS the mount, the gate-line's own read) → ride the
+crossbeam north over the whole yard → pop off at the north end onto LEG7N's
+top → pour down RAMP7N → run the ballast run-out out along the worn
+yard-track to the east edge. One continuous line, no dismount required.
+
+**What rides next (the slice's remaining bar):** the grindcheck `yards`
+STREAM row + the prove-red (splice the gantry-beam out of YARDS_RAILS and
+the run never latches), YARDS_KIT's rendering (ambience.js carries the
+anchors — yard lamps and staged crates on flat ballast, clear of every
+ridden surface; art.js draws them the way it draws TERMINAL_KIT), and the
+stacks' and gantry's own art detail (painted-steel corrugation, the trolley
+on the beam). The pins GREW this session (#8858): fourteen stages, the
+yards' gate/seat/clamp law, the seventh district key with its frozen
+pour-law sample and the painted-freight-steel finish row, the census at
+34 rails across seven districts, the decimeter total re-measured to 4547
+(the gantry beam's 441 the city's longest line) — grindcheck ALL GREEN
+with the park riding from the hub.
 ## THE SHADOWS WEAR FILTERED EDGES (#9131 — the look axis: PCFSoft on a frustum that follows the skater, lane b)
 
 The scout's recorded sheet carried the wound: every shadow in the park stairs
@@ -16506,3 +16606,113 @@ the sun moves — no redraw, no shadow change, nothing a held frame can leak.
   GREEN (the sim is byte-identical — this moves pixels, never physics);
   grindperf within the 10 Hz floor with the ladder legs (RESCUE/STORM)
   stepping down as designed. eslint clean; the scoped lint gates green.
+
+## THE WIN LINE CARRIES THE WEST BANK (#9122 — the momentum axis: the deck's west end rides instead of eating the line, lane d)
+
+The recorded win line (frozen v0, seed 7) died at the plaza's north-west
+edge: ticks 976→1000 rode (−12.3, −34.2)@7.22 → (−10.8, −35.1)@**0.75**, a
+dead stop at the foot of the deck's west slab edge, then #9077's escape
+rolled it back down and the run ended in a crawl. The scout's window put the
+change between Dec 15 and Dec 19 morning; the bisect with the HEAD pad pinned
+it to **`cce1bf0` (#8520 momentum re-grounding)** — alive at its parent
+`b8bc1de` (WON, max 11.47: the line the pad was recorded against, #8694's
+done@1046), dead at `cce1bf0` with a trace byte-identical to main's today.
+#8520's comment claimed "the attract line re-pins here" but v0's pad never
+moved (md5 identical across it): the frozen win line has been riding the new
+physics since Dec 18, and the new physics walks it somewhere else.
+
+**The mechanism, named at the death site.** #8520's cruise floor (2.2 → 6.5)
+kept the rider off the slow flats that used to aim the line into the
+halfpipe — the drifted route crawls the plaza's north-west at the floor and
+never exceeds 7.24 m/s (the old line built 10–11 in the pipe). It never
+collects the word's A (5, 13) or T (−35, −3.8, the pipe-floor plate) — the
+route drift is the same change that kills the line, and it is logged here,
+not fixed: the pads are frozen and the floor is Jon's measured directive.
+What kills the RUN is the geography it drifts into: the deck's west end was a
+2 m smoothstep (peak grade 2.4) — full G above the 0.55 hill band, and the
+3.2 m climb demands **9.2 m/s** at full G (G = 9.8·1.35). The line arrives at
+7.2. It stalls; #9077's escape arms under 0.5 and rolls it back down the
+face. A crawl where it used to fly.
+
+**The fix is the west end's own answer: a 10 m rideable bank.** The slab's
+west rise now runs −12..−2 instead of −12..−10 (`band(x, -12, -2, 30, 32)`).
+The foot stays at −12 — the street-line kit's bin at −13.6 keeps its flat
+(#8948's flat-plaza law, 1e-9 exact) — and the smoothstep's peak grade is
+0.48 across the field, **0.42 along the line's own heading** (fx ≈ 0.87):
+in-band both directions, so the climb costs g·0.55·3.2 = 46.6 (v² units)
+instead of 84.7. The line meets the foot at 7.22 and climbs the bank at
+4.6–7.2 through the window 976–1046 (min 4.61 at the last tick — the frozen
+stream ends mid-bank; the crest and the deck top's 6.5 floor carry sit just
+past it, earned by the same in-band law). The drop-in ramp (x −1..13) stays
+the designed way down; the bank is the west end's shoulder, and the deck's
+south wall silhouette (the z = −31 face) is unchanged — the field only
+differs on x −12..−2, z ≤ −31.
+
+**The sweep proves the bank touches one line.** Every other frozen stream is
+byte-identical (carry/coping/man/v0h/v10/v12/v3/v4/v5 — the witness line's
+19530/win stands byte-exact): only v0 rides the changed strip. The pin that
+moved is the v0 line's own trace — the fix itself, the pair-leg below;
+nothing else re-prices.
+
+**The row.** grindcheck's `#9122 THE WIN LINE CARRIES` drives the frozen v0
+stream and pins the bank window 976–1046: no tick under 1.0 (measured run 0)
+and the window never under 4.0 (measured min 4.61, max 7.22). **Prove-red:**
+splice the band back to (−12, −10) and the row reddens on the crawl — min
+drops to 0.75 and a 10-tick run under 1.0 returns (measured at 0457df1), the
+trace dying at the same (−10.7, −35.2). grindcheck ALL GREEN with the row;
+eslint clean; the scoped lint gates green; build clean.
+
+**Companions, logged not claimed.** The flip run's bail (ticks ~280–340) and
+the word's missing A/T are the same route drift landing on other air — one
+root cause, one family; the director files them on their own if they survive
+(one spare per pass, #7558). The line's win (done@1046) is unreachable on the
+drifted route by construction — the carry is this slice's claim, and the
+faster feel wins.
+
+## THE TERMINAL'S OPEN SIDE WEARS THE FAMILY (#9169 — the look axis: the terminal apron, lane c)
+
+Pass 175's read at the post-fit-out frames (`f2fa0e0`, the head #9147's PASS
+leg judged) logged the terminal's open-side apron — the ground band the run
+exits across, the mouth exit ((251,16) → (240,7)) on the hall's open west
+side — as the thinnest band in the terminal even after #9140's fit-out. This
+slice re-named it at the repro camera (the terminal stream's own seat — tick
+520, rider (244,10) on the exit diagonal) and seated the fix in numbers
+before drawing: inside the band ONE anchor beside the exit line (the post sign
+at (244.5,14)), ONE at the band's north edge (the lamp at (244,4)) and the
+bench at (243,10) sitting 0.42 m from the traced line — no green, no people,
+no light line, no mid-ground over a band the rider crosses every run, against
+the environment-and-people bar (curb, verge, ledge, bin, person in every meter
+of the skated path; structure at every height). Draw-only; sim.js hears zero
+bytes — gameplay, controls and difficulty untouched.
+
+- **THE APRON LAW.** `TERMINAL_APRON_BAND` (ambience.js) names the band — x
+  240..253, z 4..18: the exit diagonal's corridor on the hall's open side,
+  clear of the mezzanine + climb, both rail runs, the bearing wall, the
+  kicker, the crown, the desks and the seat by the #8820 kit law's own
+  margins. `TERMINAL_APRON_KIT` seats nine anchors of #9140's shipped family
+  BESIDE the exit line, both sides — three planters (the hall's green at eye
+  level), two waiting figures (the house's jointed rig, #7800's people law),
+  a bench, a post sign, one lamp standard (the apron's light line at the
+  mouth) and one sorting crate (the staged freight, the bar's bin) — and the
+  line itself is never dressed: every anchor measures 2.1..4.8 m off the
+  traced diagonal, 1.6 m off every other anchor, flat `park6Height` (the probe
+  in the slice's PR carries the measurements). The height ladder the bar
+  names: 0.46 bench, 0.62 planter trough, 0.85 crate, 1.7 figure, 2.4 sign
+  board, 3.4 lamp head — structure at every height over the apron. Same laws
+  as TERMINAL_LINE_KIT: one hash, zero randomness; the sim never imports it.
+- **THE PROOF.** grindcheck's apron wire row (the band constant named once,
+  the family's six kinds reading nine, sim clean) and its runtime row (every
+  apron anchor inside the band on flat floor off every ridden surface AND off
+  the exit diagonal itself, every anchor carrying scene geometry at eye level
+  — dressed 9/9). Plus the terminal stream's canvas pair-leg at the repro
+  camera: before this head, after — the route traces byte-identical (the
+  draw-only proof), the sheet's open-side tiles dressed.
+- **PROVE-RED.** `--mutate apronoff` empties `TERMINAL_APRON_ANCHORS`: the
+  apron dressing count falls to zero and the wire row reds; the runtime row
+  reddens beside it if the kit renderer ever drops a kind the law names.
+- **HONEST GAPS.** The apron's dressing is the family at eye level and in the
+  mid-ground — the mouth's own edge (a lintel or beam-end over the open side,
+  shed steel at the roofline) stays the next pass for the canopy law to grow;
+  and the bench at (243,10) still sits 0.42 m off the traced exit line (the
+  #8820 edge kit's own placement, predating the line law — moving it is a
+  placement pass, not a dressing one).

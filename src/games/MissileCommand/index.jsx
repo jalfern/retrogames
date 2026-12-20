@@ -111,58 +111,72 @@ const skyGradient = (ctx) => {
 //     (#3753's language rule: construction is cyan). The sim still counts the
 //     city dead and never targets it; the revive FX (#3753) rises over it.
 const CITY_PROFILES = [
-    { lh: 8, lw: 7, mh: 12, mw: 10, rh: 6, rw: 9, mast: 5, cols: 1 },
-    { lh: 9, lw: 8, mh: 11, mw: 9, rh: 5, rw: 8, mast: 4, cols: 2 },
-    { lh: 6, lw: 6, mh: 12, mw: 11, rh: 8, rw: 7, mast: 6, cols: 1 },
-    { lh: 10, lw: 8, mh: 10, mw: 10, rh: 7, rw: 8, mast: 3, cols: 2 },
-    { lh: 7, lw: 7, mh: 12, mw: 9, rh: 9, rw: 9, mast: 5, cols: 1 },
-    { lh: 9, lw: 8, mh: 11, mw: 11, rh: 6, rw: 7, mast: 6, cols: 2 },
+    { lh: 12, lw: 10, mh: 18, mw: 14, rh: 9, rw: 12, mast: 7, cols: 1 },
+    { lh: 14, lw: 11, mh: 17, mw: 13, rh: 8, rw: 11, mast: 6, cols: 2 },
+    { lh: 10, lw: 9, mh: 19, mw: 15, rh: 12, rw: 10, mast: 8, cols: 1 },
+    { lh: 15, lw: 11, mh: 16, mw: 14, rh: 10, rw: 11, mast: 5, cols: 2 },
+    { lh: 11, lw: 10, mh: 18, mw: 13, rh: 13, rw: 12, mast: 7, cols: 1 },
+    { lh: 13, lw: 11, mh: 17, mw: 15, rh: 9, rw: 10, mast: 8, cols: 2 },
 ]
 
-// Towers sit on the base slab (bottom at G-6, as in #5749); heights/widths
-// come from the profile. Windows step up each tower from the slab line —
-// deterministic, no dice, same discipline as #5393's lit windows.
+// #9203 art pass — the band was drawn at half the original's presence: a
+// 32x26 town under the 0.7 letterbox is ~18px of pixel trim, and the six
+// cities + three bases ARE the screen's identity band. Profiles grow to a
+// 44x40 box (slab 8 tall, towers 8-19, mast to 8) so a town reads as a town
+// at phone scale too. Paint-only: the sim still hits an anchor radius and
+// never sees these pixels (#5749 law), and the row spacing (78px city to
+// city, 120px city to silo) keeps the wider footprints clear of each other.
+// Towers sit on the base slab (bottom at G-8); heights/widths come from the
+// profile. Windows step up each tower from the slab line — deterministic, no
+// dice, same discipline as #5393's lit windows.
 const drawTown = (ctx, x, i, G, beaconOn) => {
     const P = CITY_PROFILES[i % CITY_PROFILES.length]
-    const lx = x - 14
-    const mx = x - 6
-    const rx = x + 5
+    const lx = x - 20
+    const mx = x - 7
+    const rx = x + 9
     ctx.fillStyle = '#0000ff'
-    ctx.fillRect(x - 16, G - 6, 32, 6) // base slab
-    ctx.fillRect(lx, G - 6 - P.lh, P.lw, P.lh) // left tower
-    ctx.fillRect(mx, G - 6 - P.mh, P.mw, P.mh) // mid tower
-    ctx.fillRect(rx, G - 6 - P.rh, P.rw, P.rh) // right tower
+    ctx.fillRect(x - 22, G - 8, 44, 8) // base slab
+    ctx.fillRect(lx, G - 8 - P.lh, P.lw, P.lh) // left tower
+    ctx.fillRect(mx, G - 8 - P.mh, P.mw, P.mh) // mid tower
+    ctx.fillRect(rx, G - 8 - P.rh, P.rw, P.rh) // right tower
     ctx.fillStyle = '#0000a8' // shaded right faces give the masses volume
-    ctx.fillRect(lx + P.lw - 3, G - 6 - P.lh, 3, P.lh)
-    ctx.fillRect(mx + P.mw - 3, G - 6 - P.mh, 3, P.mh)
-    ctx.fillRect(rx + P.rw - 3, G - 6 - P.rh, 3, P.rh)
+    ctx.fillRect(lx + P.lw - 4, G - 8 - P.lh, 4, P.lh)
+    ctx.fillRect(mx + P.mw - 4, G - 8 - P.mh, 4, P.mh)
+    ctx.fillRect(rx + P.rw - 4, G - 8 - P.rh, 4, P.rh)
     ctx.fillStyle = '#4d4dff' // rooflight edges
-    ctx.fillRect(lx, G - 7 - P.lh, P.lw, 1)
-    ctx.fillRect(mx, G - 7 - P.mh, P.mw, 1)
-    ctx.fillRect(rx, G - 7 - P.rh, P.rw, 1)
+    ctx.fillRect(lx, G - 9 - P.lh, P.lw, 1)
+    ctx.fillRect(mx, G - 9 - P.mh, P.mw, 1)
+    ctx.fillRect(rx, G - 9 - P.rh, P.rw, 1)
     // mast + beacon on the mid tower; the profile's mast length varies the
-    // skyline's top edge town by town.
+    // skyline's top edge town by town. The crossbar is one stroke — at 40px
+    // tall the mast carries it the way a real rooftop does.
     const mcx = mx + Math.floor(P.mw / 2)
-    const mt = G - 6 - P.mh - 1
+    const mt = G - 8 - P.mh - 1
     ctx.strokeStyle = '#0000ff'
     ctx.lineWidth = 1
     ctx.beginPath()
     ctx.moveTo(mcx, mt)
     ctx.lineTo(mcx, mt - P.mast)
+    ctx.moveTo(mcx - 2, mt - P.mast + 3)
+    ctx.lineTo(mcx + 3, mt - P.mast + 3)
     ctx.stroke()
     ctx.fillStyle = beaconOn ? '#ff4040' : '#7a1010'
     ctx.fillRect(mcx - 1, mt - P.mast - 2, 2, 2)
     // lit windows: hearth rows step up each tower; `cols` adds a second
     // column to the mid tower when it is wide enough to carry one.
     ctx.fillStyle = '#ffd23d'
-    for (let wy = G - 9; wy >= G - 5 - P.lh; wy -= 4) ctx.fillRect(lx + 1, wy, 3, 2)
-    for (let wy = G - 9; wy >= G - 5 - P.mh; wy -= 4) {
-        ctx.fillRect(mx + 1, wy, 3, 2)
-        if (P.cols === 2 && P.mw >= 10) ctx.fillRect(mx + P.mw - 6, wy, 3, 2)
+    for (let wy = G - 11; wy >= G - 7 - P.lh; wy -= 4) ctx.fillRect(lx + 2, wy, 3, 2)
+    for (let wy = G - 11; wy >= G - 7 - P.mh; wy -= 4) {
+        ctx.fillRect(mx + 2, wy, 3, 2)
+        if (P.cols === 2 && P.mw >= 12) ctx.fillRect(mx + P.mw - 6, wy, 3, 2)
     }
-    for (let wy = G - 9; wy >= G - 5 - P.rh; wy -= 4) ctx.fillRect(rx + 1, wy, 3, 2)
+    for (let wy = G - 11; wy >= G - 7 - P.rh; wy -= 4) ctx.fillRect(rx + 2, wy, 3, 2)
     ctx.fillStyle = '#9fd0ff' // one cool spire window on the mid tower
-    ctx.fillRect(mx + 1, G - 5 - P.mh, 2, 2)
+    ctx.fillRect(mx + 2, G - 7 - P.mh, 3, 2)
+    // slab door light: one warm pixel pair at street level so the mass
+    // meets the ground line with a hearth, not a cut edge.
+    ctx.fillStyle = '#ffd23d'
+    ctx.fillRect(mx + Math.floor(P.mw / 2) - 1, G - 4, 3, 3)
 }
 
 // The wasteland a burned city leaves. Stump heights follow the profile that
@@ -173,40 +187,40 @@ const drawRuins = (ctx, x, i, G, tick) => {
     const P = CITY_PROFILES[i % CITY_PROFILES.length]
     const lean = [-0.18, 0.22, -0.3, 0.16, -0.24, 0.28][i % 6]
     ctx.fillStyle = '#26262e' // charred foundation slab
-    ctx.fillRect(x - 14, G - 4, 28, 4)
+    ctx.fillRect(x - 18, G - 4, 36, 4)
     ctx.save()
-    ctx.translate(x - 9, G - 4)
+    ctx.translate(x - 12, G - 4)
     ctx.rotate(lean)
     ctx.fillStyle = '#3f3f4a'
-    ctx.fillRect(0, -Math.max(4, P.lh - 4), 5, Math.max(4, P.lh - 4))
+    ctx.fillRect(0, -Math.max(6, P.lh - 6), 6, Math.max(6, P.lh - 6))
     ctx.restore()
     ctx.save()
     ctx.translate(x + 1, G - 4)
     ctx.rotate(-lean * 0.8)
     ctx.fillStyle = '#33333c'
-    ctx.fillRect(0, -Math.max(3, P.mh - 6), 6, Math.max(3, P.mh - 6))
+    ctx.fillRect(0, -Math.max(5, P.mh - 9), 7, Math.max(5, P.mh - 9))
     ctx.restore()
     ctx.save()
-    ctx.translate(x + 8, G - 4)
+    ctx.translate(x + 10, G - 4)
     ctx.rotate(lean * 0.6)
     ctx.fillStyle = '#4a4a55'
-    ctx.fillRect(0, -Math.max(3, P.rh - 3), 4, Math.max(3, P.rh - 3))
+    ctx.fillRect(0, -Math.max(4, P.rh - 5), 5, Math.max(4, P.rh - 5))
     ctx.restore()
     ctx.strokeStyle = '#55555f' // snapped mast lying across the slab
     ctx.lineWidth = 1
     ctx.beginPath()
-    ctx.moveTo(x - 12, G - 4)
-    ctx.lineTo(x - 2, G - 8)
+    ctx.moveTo(x - 16, G - 4)
+    ctx.lineTo(x - 4, G - 9)
     ctx.stroke()
     const beat = Math.floor(tick / 40) % 2 === 0
     ctx.fillStyle = beat ? '#ff4040' : '#7a1010' // slow ember, red family
-    ctx.fillRect(x - 5, G - 6, 2, 2)
+    ctx.fillRect(x - 6, G - 7, 2, 2)
     ctx.fillStyle = beat ? '#ffffff' : '#aaaaaa' // and a white-hot coal
-    ctx.fillRect(x + 5, G - 5, 2, 2)
+    ctx.fillRect(x + 6, G - 5, 2, 2)
     ctx.fillStyle = '#4a4a55' // scattered debris grain
-    ctx.fillRect(x - 13, G - 2, 2, 1)
-    ctx.fillRect(x + 11, G - 3, 2, 1)
-    ctx.fillRect(x + 2, G - 2, 1, 1)
+    ctx.fillRect(x - 17, G - 2, 2, 1)
+    ctx.fillRect(x + 14, G - 3, 2, 1)
+    ctx.fillRect(x + 3, G - 2, 1, 1)
 }
 
 const MissileCommandGame = () => {
@@ -676,18 +690,20 @@ const MissileCommandGame = () => {
                 drawTown(ctx, c.x, i, GROUND_Y, gs.tick % 60 < 30)
                 if (fx) {
                     ctx.restore()
-                    const rr = 8 + fx.t * 0.6
+                    // #9203 — the ring rides the town's new mid-height and the
+                    // label clears the taller mast + beacon.
+                    const rr = 10 + fx.t * 0.7
                     ctx.globalAlpha = Math.min(1, fx.t / 20)
                     ctx.strokeStyle = '#00e5ff'
                     ctx.lineWidth = 1.5
                     ctx.beginPath()
-                    ctx.arc(c.x, GROUND_Y - 12, rr, 0, Math.PI * 2)
+                    ctx.arc(c.x, GROUND_Y - 20, rr, 0, Math.PI * 2)
                     ctx.stroke()
                     if (fx.t % 8 < 5) {
                         ctx.font = '9px monospace'
                         ctx.textAlign = 'center'
                         ctx.fillStyle = '#00e5ff'
-                        ctx.fillText('CITY RESTORED', c.x, GROUND_Y - 34)
+                        ctx.fillText('CITY RESTORED', c.x, GROUND_Y - 48)
                     }
                     ctx.globalAlpha = 1
                 }
@@ -696,16 +712,21 @@ const MissileCommandGame = () => {
             ctx.fillStyle = '#aaaaaa'
             gs.silos.forEach((s, i) => {
                 if (s.alive) {
+                    // #9203 — the battery grew with the towns (56x40 vs the
+                    // 40x30 tent): at the 0.7 letterbox the old pyramid was a
+                    // smudge next to a city, and the base is half the screen's
+                    // identity. Same anchors, same spawn point (silo.y =
+                    // GROUND_Y - 20), paint-only per the #5749 law.
                     ctx.beginPath()
-                    ctx.moveTo(s.x - 20, GROUND_Y)
-                    ctx.lineTo(s.x, GROUND_Y - 30)
-                    ctx.lineTo(s.x + 20, GROUND_Y)
+                    ctx.moveTo(s.x - 28, GROUND_Y)
+                    ctx.lineTo(s.x, GROUND_Y - 40)
+                    ctx.lineTo(s.x + 28, GROUND_Y)
                     ctx.fill()
                     // #5393 — inner shade: the grey triangle reads as a
                     // volume (left face darker) rather than a flat silhouette.
                     ctx.beginPath()
-                    ctx.moveTo(s.x - 20, GROUND_Y)
-                    ctx.lineTo(s.x, GROUND_Y - 30)
+                    ctx.moveTo(s.x - 28, GROUND_Y)
+                    ctx.lineTo(s.x, GROUND_Y - 40)
                     ctx.lineTo(s.x, GROUND_Y)
                     ctx.closePath()
                     ctx.fillStyle = '#55565e'
@@ -720,30 +741,31 @@ const MissileCommandGame = () => {
                     ctx.strokeStyle = '#d6d8e2'
                     ctx.lineWidth = 1
                     ctx.beginPath()
-                    ctx.moveTo(s.x, GROUND_Y - 30)
-                    ctx.lineTo(s.x + 20, GROUND_Y)
+                    ctx.moveTo(s.x, GROUND_Y - 40)
+                    ctx.lineTo(s.x + 28, GROUND_Y)
                     ctx.stroke()
                     ctx.fillStyle = '#101018' // launch chute at the spawn point
-                    ctx.fillRect(s.x - 2, GROUND_Y - 22, 4, 5)
+                    ctx.fillRect(s.x - 3, GROUND_Y - 23, 6, 7)
                     ctx.fillStyle = '#e8eaf2' // the chute lip catches the sky
-                    ctx.fillRect(s.x - 3, GROUND_Y - 23, 6, 1)
+                    ctx.fillRect(s.x - 4, GROUND_Y - 24, 8, 1)
                     ctx.fillStyle = '#aaaaaa'
 
                     // #7318 — the magazine: the pips seat in a dark inset at
                     // the base of the pyramid, so ammo reads as missiles in a
                     // rack instead of snow on a slope. The bottom row centres
                     // under the two full rows; paint-only, the sim counts
-                    // s.ammo and never sees these pixels.
+                    // s.ammo and never sees these pixels. #9203: the rack grew
+                    // with the pyramid (30x16 inset, 5px pips).
                     ctx.fillStyle = '#101018'
-                    ctx.fillRect(s.x - 12, GROUND_Y - 13, 24, 13)
+                    ctx.fillRect(s.x - 15, GROUND_Y - 16, 30, 16)
                     ctx.fillStyle = '#ffffff'
                     for (let i2 = 0; i2 < s.ammo; i2++) {
                         let row = 0
                         let col = i2
                         if (i2 > 3) { row = 1; col = i2 - 4 }
                         if (i2 > 7) { row = 2; col = i2 - 8 }
-                        const px = row === 2 ? s.x - 6 + col * 8 : s.x - 12 + col * 6
-                        ctx.fillRect(px, GROUND_Y - 12 + (row * 4), 4, 4)
+                        const px = row === 2 ? s.x - 6 + col * 8 : s.x - 14 + col * 7
+                        ctx.fillRect(px, GROUND_Y - 15 + (row * 5), 5, 5)
                     }
                     ctx.fillStyle = '#aaaaaa'
 
@@ -759,10 +781,11 @@ const MissileCommandGame = () => {
                     ctx.fillStyle = '#d4d4de'
                     // #3760 — the wear follows the seat: batteries teach Z/X/C
                     // while a human holds seat 2, and 1/2/3 the rest of the time.
-                    ctx.fillText(gs.twoP && gs.turn === 2 && !gs.p2cpu ? 'ZXC'[i] : String(i + 1), s.x, GROUND_Y - 34)
+                    // #9203 — the label clears the taller apex (GROUND_Y - 40).
+                    ctx.fillText(gs.twoP && gs.turn === 2 && !gs.p2cpu ? 'ZXC'[i] : String(i + 1), s.x, GROUND_Y - 44)
                     if (i === 1 && gs.smartWave) {
                         ctx.fillStyle = '#00e5ff'
-                        ctx.fillText('FAST', s.x, GROUND_Y - 46)
+                        ctx.fillText('FAST', s.x, GROUND_Y - 56)
                     }
                     ctx.textAlign = 'left'
                 }

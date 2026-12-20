@@ -1098,6 +1098,31 @@ export function drawBullet(ctx, b, camX) {
         ctx.fillRect(Math.round(b.x - camX), Math.round(b.y) - 1, 2, 2)
         return
     }
+    if (b.wave) { // #9199 the gap wave's spore column: a violet stitch, the wall's own
+        ctx.fillStyle = '#5c3a78'
+        ctx.fillRect(Math.round(b.x - camX) - 1, Math.round(b.y) - 3, 2, 6)
+        ctx.fillStyle = '#b070d0'
+        ctx.fillRect(Math.round(b.x - camX) - 1, Math.round(b.y) - 1, 2, 2)
+        return
+    }
+    if (b.lance) { // #9199 the aimed lance: a hot violet line riding its own aim
+        ctx.save()
+        ctx.translate(Math.round(b.x - camX), Math.round(b.y))
+        ctx.rotate(Math.atan2(b.vy, b.vx))
+        ctx.fillStyle = '#8a3378'
+        ctx.fillRect(-6, -1, 6, 2)
+        ctx.fillStyle = '#ff70c0'
+        ctx.fillRect(0, -1, 4, 2)
+        ctx.restore()
+        return
+    }
+    if (b.ring) { // #9199 the heart's spore ring: a small hot bead
+        ctx.fillStyle = '#a05090'
+        ctx.fillRect(Math.round(b.x - camX) - 2, Math.round(b.y) - 2, 4, 4)
+        ctx.fillStyle = '#ff90d0'
+        ctx.fillRect(Math.round(b.x - camX) - 1, Math.round(b.y) - 1, 2, 2)
+        return
+    }
     ctx.drawImage(SPR.bullet, Math.round(b.x - camX) - 2, Math.round(b.y) - 2)
 }
 
@@ -1519,7 +1544,104 @@ export function drawP2(ctx, p2, camX, tick) {
 // stomping legs, a snouted head whose maw glows hot before every ricochet
 // fan. Blaster scars accumulate as the flesh-armour spends; the wreck
 // buckles front-to-back like the sim's boom train says it should.
+// #9199 the wound beyond the road's gate: not a walker — a pinned mass of the
+// wound's own flesh, sealed from sky to floor, breathing on its own clock.
+// The palette is the taken road's grown deeper (the same violets, nearer the
+// wound's heart); the maw's grammar is the fissure: rim glints on the open, a
+// hot throat before the verb answers. Phase two (raged) burns hotter. Every
+// pixel is a rect — the whole area speaks one language.
+export function drawBeyond(ctx, dk, camX, tick) {
+    const dying = dk.dyingT > 0
+    const k = dying ? 240 - dk.dyingT : 0
+    const x = Math.round(dk.x - camX)
+    const top = dk.bodyTop, bot = dk.bodyBot
+    const P = dk.raged ? {
+        flesh: '#3a1030', fleshIn: '#521a44', ridge: '#6d2560', band: '#8a3378',
+        seam: '#20081c', rivet: '#b05aa8', rim: '#ff30a0', hide: '#2a0c24',
+        scar: '#140510', flash: 'rgba(255,200,255,0.20)', deathSeam: 'rgba(255,170,255,0.12)',
+    } : {
+        flesh: '#2a1832', fleshIn: '#3f2648', ridge: '#553260', band: '#6d4378',
+        seam: '#20102a', rivet: '#8a5aa0', rim: '#b03080', hide: '#241430',
+        scar: '#160b1c', flash: 'rgba(240,220,255,0.18)', deathSeam: 'rgba(220,190,255,0.10)',
+    }
+    ctx.save()
+    if (dying) {
+        const cx = x + 47, cy = (top + bot) / 2
+        ctx.translate(cx, cy)
+        ctx.rotate(k * 0.0009) // the mass lists into its own fire
+        ctx.translate(-cx + (((tick * 13) % 3) - 1), -cy + (((tick * 7) % 3) - 1))
+    }
+    // the breath: the mass swells and slackens on its clock (walkT)
+    const swell = Math.round(Math.sin(dk.walkT * 0.06) * 3)
+    // back slab: the body of the wound, sky to floor
+    ctx.fillStyle = P.flesh
+    ctx.fillRect(x + 8 - swell, top, 88 + swell * 2, bot - top)
+    ctx.fillStyle = P.fleshIn
+    ctx.fillRect(x + 14 - swell, top + 6, 76 + swell * 2, bot - top - 12)
+    // vertical ridges — the mass's own ribs
+    ctx.fillStyle = P.ridge
+    for (let rx = 0; rx < 4; rx++) ctx.fillRect(x + 20 + rx * 18 - swell, top + 8, 4, bot - top - 16)
+    // horizontal bands — the seam grammar every body in the wound speaks
+    ctx.fillStyle = P.band
+    for (let by = top + 14; by < bot - 8; by += 18) ctx.fillRect(x + 12 - swell, by, 80 + swell * 2, 3)
+    ctx.fillStyle = P.seam
+    for (let by = top + 23; by < bot - 8; by += 18) ctx.fillRect(x + 12 - swell, by, 80 + swell * 2, 1)
+    ctx.fillStyle = P.rivet
+    for (let ry = top + 10; ry < bot - 6; ry += 24) { ctx.fillRect(x + 16, ry, 2, 2); ctx.fillRect(x + 88, ry, 2, 2) }
+    // the face plate: the hide the fire meets — deeper than the gate's station
+    ctx.fillStyle = P.hide
+    ctx.fillRect(x, top, 12, bot - top)
+    ctx.fillStyle = P.seam
+    ctx.fillRect(x + 10, top, 2, bot - top)
+    // the fissure — the maw's grammar, stood on end: rim glints on the open,
+    // a hot throat before the verb answers
+    const my = DOBK.mouthY
+    if (dk.mouth === 'open' || dk.mouth === 'opening' || dk.mouth === 'closing') {
+        const full = 34
+        const amt = dk.mouth === 'open' ? full : dk.mouth === 'opening'
+            ? Math.round(full * (1 - dk.mouthT / 26)) : Math.round(full * (dk.mouthT / 18))
+        ctx.fillStyle = '#12080c'
+        ctx.fillRect(x, my - amt, 12, amt * 2)
+        const pulse = ((tick >> 3) % 3) * 2
+        ctx.fillStyle = dk.raged ? '#ff5090' : '#ff8a2a'
+        ctx.fillRect(x + 3, my - 10 + pulse / 2, 7, 20 - pulse)
+        ctx.fillStyle = '#ffe080'
+        ctx.fillRect(x + 5, my - 5, 4, 10)
+        ctx.fillStyle = P.rim
+        ctx.fillRect(x, my - amt - 1, 12, 1) // the rim glints — the telegraph
+        ctx.fillRect(x, my + amt, 12, 1)
+    } else {
+        ctx.fillStyle = P.hide
+        ctx.fillRect(x + 1, my - 16, 10, 32)
+        ctx.fillStyle = P.seam
+        ctx.fillRect(x + 1, my - 1, 10, 2) // the sealed seam
+    }
+    // accumulated fire: every spent notch of the pool leaves a blackened scar
+    const spent = dk.max - dk.hp
+    for (let ki = 0; ki < spent; ki++) {
+        const sxp = x + 16 + ((ki * 53) % 72)
+        const syp = top + 10 + ((ki * 37) % (bot - top - 20))
+        ctx.fillStyle = P.scar
+        ctx.fillRect(sxp, syp, 4, 3)
+        ctx.fillStyle = '#5c3a1c'
+        ctx.fillRect(sxp + 1, syp + 1, 2, 1)
+    }
+    if (dk.flashT > 0 && !dying) { // fresh hit: the whole mass blinks
+        ctx.fillStyle = P.flash
+        ctx.fillRect(x, top, 96, bot - top)
+    }
+    if (dying) {
+        // the slackening: hot seams walk the flesh as the booms do
+        if ((tick >> 1) % 3 !== 0) {
+            ctx.fillStyle = P.deathSeam
+            ctx.fillRect(x, top, 96, bot - top)
+        }
+    }
+    ctx.restore()
+}
+
 export function drawDobk(ctx, dk, camX, tick, alt = 0) {
+    if (dk.beyond) { drawBeyond(ctx, dk, camX, tick); return } // #9199: the mass beyond the gate is no walker
     // #8508 the road's gate wears the wound's own carapace — the grammar is
     // the same walker (#2911's legs, plates and maw), the palette is the taken
     // road's: violet plates, a violet-rimmed eye. The maw's ember stays hot —
@@ -1796,6 +1918,10 @@ export function drawBanner(ctx, gs) {
         // #7360 the loop's voice: the fleet closes ranks — announced like every
         // other stage beat, one message at a time.
         center(`LOOP ${gs.loop} : THE FLEET CLOSES RANKS`, 100, '#ff9a3c')
+    } else if (gs.dobk && gs.dobk.beyond && gs.tick - gs.dobk.at < 170) {
+        // #9199 the mass beyond the gate announces itself in its own colour —
+        // the road's gate was violet; what grows behind it burns hotter
+        center('BEYOND THE GATE : THE WOUND', 100, gs.tick % 20 < 12 ? '#ff30a0' : '#701850')
     } else if (gs.dobk && gs.tick - gs.dobk.at < 170) {
         // #8508: on the taken road the warning names the road's own gate —
         // violet, not ember; the walker is the same grammar, the road is not
