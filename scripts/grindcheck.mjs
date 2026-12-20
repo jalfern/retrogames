@@ -6144,11 +6144,16 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     // the worn rail, not a wall-plant. Preserve the roll-on intent."): the press
     // lands grounded and steer-neutral in the foot's zero-grade band south of
     // the line at heading ~13°, and the ollie's flight carries the rider north
-    // onto the worn rail — the flight's drift IS the mount (latch at x 332.7,
-    // t 0.90 — the 0.35 mount's own read), the ride east to the tip pop and the
+    // onto the worn rail — the flight's drift IS the mount (latch at x 332.8,
+    // t 1.13 after the press — the 0.35 mount's own read), the ride east to the tip pop and the
     // run-out onto the ballast. No tumble at any tick, inside the stage's own
-    // 30 s clock (21.37 s measured, five seeds identical — the sim is
+    // 30 s clock (22.23 s measured, five seeds identical — the sim is
     // deterministic on this line). THIS LINE MEASURES ON THE 10.9 RULE (the
+     // RE-MEASURED 2026-12-20: main's post-base sim.js (five commits, the
+     // #9011-era wall-body/landing law among them) launched the rider off the
+     // old 8 m RAMP7N face at (319.3, y 1.97) — airborne over the foot band,
+     // the press could never fire; the foot re-cut 322 → 326 (park.js) restored
+     // the grounded roll-out and the numbers above are the five-seed re-measure.
     // dump's feed rides the hotter pedal cap; the other stream rows use
     // CRUISE_MIN+0.4 — the handoff pins the difference so a re-measure never
     // silently swaps the rule). Prove-red: splice the yard-track out of
@@ -6221,7 +6226,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
             return { tumbled: false, pressed, latched, successSecs, popped, runOut, beamRode }
         }
         const stream = streamRun8858(CRUISE_MIN)
-        ok('#8858 the yards STREAM — one continuous line on the yards\' own steel: the card rides its architecture start to finish — the maze climb onto the gantry\'s platform, the beam press at the crossbeam\'s south end, the ride north over the whole yard, the pop onto the leg, the dump pour, and the run-out\'s roll-on (the press grounded + steer-neutral in the foot\'s zero-grade band at heading ~13°, v 13.2 — the ollie\'s flight carries the rider north onto the worn rail: latch at x 332.7, t 0.90, the 0.35 mount\'s own read; Jon\'s #8932 answer stands — roll onto the worn rail, never the wall-plant), the ride east to the tip pop and the run-out onto the ballast — no tumble at any tick, inside the stage\'s own 30 s clock (21.37 s measured, five seeds identical); THIS LINE MEASURES ON THE 10.9 RULE (the dump\'s feed rides the hotter pedal cap; the stream rows use CRUISE_MIN+0.4); splice the yard-track out of YARDS_RAILS and the run never latches — the row is red on the steel\'s absence (the beam leg still rides)',
+        ok('#8858 the yards STREAM — one continuous line on the yards\' own steel: the card rides its architecture start to finish — the maze climb onto the gantry\'s platform, the beam press at the crossbeam\'s south end, the ride north over the whole yard, the pop onto the leg, the dump pour, and the run-out\'s roll-on (the press grounded + steer-neutral in the foot\'s zero-grade band at heading 0.23, v 10.77 — the ollie\'s flight carries the rider north onto the worn rail: latch at x 332.8, t 1.13, the 0.35 mount\'s own read; Jon\'s #8932 answer stands — roll onto the worn rail, never the wall-plant), the ride east to the tip pop and the run-out onto the ballast — no tumble at any tick, inside the stage\'s own 30 s clock (22.23 s measured, five seeds identical); THIS LINE MEASURES ON THE 10.9 RULE (the dump\'s feed rides the hotter pedal cap; the stream rows use CRUISE_MIN+0.4); splice the yard-track out of YARDS_RAILS and the run never latches — the row is red on the steel\'s absence (the beam leg still rides)',
             !stream.tumbled && stream.beamRode && stream.pressed && stream.latched &&
             stream.successSecs !== null && stream.successSecs < 30 &&
             stream.popped && stream.runOut !== null,

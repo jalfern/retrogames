@@ -1162,8 +1162,17 @@ export const PLAT7 = { x0: 308, x1: 316, z0: 18, z1: 26, h: 5.6 }
 // 2.35 rad/s — ~0.65 s of deck at 7.1 m/s. A -26 edge gave the landing 0.3 m
 // (0.04 s): the rider rolled off the cliff before the turn. The -31 band is
 // the measured runway (probe: the pour rides, 7.9 -> 11.8 m/s down the face).
+// The foot re-cut 322 → 326 (#8858 re-measure, 2026-12-20): main's post-base
+// sim.js (the #9011-era wall-body/landing law among five commits) launched the
+// rider off the old 8 m face at (319.3, y 1.97) — airborne over the roll-on's
+// foot band, the press could never fire and the STREAM row went red on
+// trajectory drift, not on the steel. The 11 m run keeps the grounded follow
+// attached through the band: the rider rolls out at (320.97, -25.63) heading
+// 0.23 and the #8932 roll-on stands exactly as Jon answered it — five seeds
+// (7/13/29/44/61, byte-identical): press t 21.10 v 10.77 → catch x 332.8 at
+// t 22.23, tip pop, run-out at 22.7, no tumble (grindcheck ALL GREEN 1574/0).
 export const LEG7N = { x0: 310, x1: 314, z0: -31, z1: -20, h: 5.6 }
-export const RAMP7N = { x0: 314, x1: 322, z0: -31, z1: -20, h: 5.6 }
+export const RAMP7N = { x0: 314, x1: 326, z0: -31, z1: -20, h: 5.6 }
 
 // THE YARDS' STEEL: freight furniture that exists nowhere else. The gantry
 // beam (6.3 = the platform's 5.6 + the house 0.7, x 312 across z 22..-22 —
