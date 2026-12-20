@@ -857,18 +857,37 @@ of nightly 44762398189).
   wave's trigger end to end — plus the wood's own denial re-pinned lane-held
   (boots still stop while the lane is held: props are solid, not paint).
   Prove-red: lift the slip and the trio reddens on the lean.
-- **OPEN — the run has no ending: the rescue banner is the whole curtain**
-  (same round): after the ropes part and the cheer pays, the run closes on a
-  2.5 s banner — `MARIAN SAVED! / THANKS, BILLY! / BONUS 1000` — and the same
-  Walnuts Street reopens with no loop tell: `gs.cleared` and `gs.loop` are sim
-  truth the screen never shows. The arcade closed the run with an ending
-  sequence — the rescue, then the message the two players remember (the
-  brothers turn on each other for Marian, the winner takes her), then a
-  closing card — before it looped. A player who finishes the run gets no
-  conclusion at all, and the loop's speed-up (#8399) arrives unannounced.
-  Next round owns it: an ending-sequence card between the cheer and
-  `loopRun` (draw-only, skippable), a loop tell on the stage pill, and the
-  arcade's twist message where two human seats can read it.
+- **CLOSED by #9299 — the run had no ending: the rescue banner was the whole
+  curtain** (scout #7294 round 5, slot d): after the ropes part and the cheer
+  pays, the run closed on a 2.5 s banner — `MARIAN SAVED! / THANKS, BILLY! /
+  BONUS 1000` — and the same Walnuts Street reopened with no loop tell:
+  `gs.cleared` and `gs.loop` were sim truth the screen never showed. The
+  arcade closed the run with an ending sequence — the rescue, then the message
+  the two players remember (the brothers turn on each other for Marian, the
+  winner takes her), then a closing card — before it looped. A player who
+  finished the run got no conclusion at all, and the loop's speed-up (#8399)
+  arrived unannounced. **STRUCK — shipped this session (#9299, branch
+  `forge/dd-ending`)**: the rescue's clear banner now gives way to a card run
+  in its own place — `startEnding` opens `gs.ending` while mode stays `clear`
+  (the field stays frozen, and the hash never hears the card: draw-only
+  flow, pinned), the pages come from `endingPages` — the twist card is the two
+  HUMAN seats' (`gs.jimmy.human`, the drop-in law's own flag; a CPU Jimmy or
+  a solo run reads the closing card alone) — a hand skips the whole run after
+  the 30-tick grace beat (the movie's law, #2891; `skipEnding` is the door,
+  and the shell's canvas tap lands the same skip), and the last card yields
+  to `loopRun` exactly where the banner used to. The loop tell rides the
+  stage pill's own sub-line: once `gs.loop` counts a lap, `LOOP <n+1>` paints
+  gold at row 27 inside the pill zone (the tag's wall is x=141, #8994) —
+  clear of the tag's rows, the score popup's centre column and the boss bar
+  by geometry. Pinned by ddragoncheck's #9299 section (16 node gates + 9
+  browser legs — solo and two-human on the keys, the phone tap on the trusted
+  touch path): the card opens where the banner used to loop, the cheer banner
+  still owns its beat first, solo reads the closing card alone, the twist
+  holds its beat and the closing card follows, the grace beat holds then a
+  punch skips whole, the hash is silent about the card, and the tell is
+  silence before a lap and gold inside the wall after. Prove-red: lift
+  `startEnding` back to the `loopRun` fall-through and the card gates redden
+  (`ending=null mode=play cleared=true` — the old silent reopen).
 - **CLOSED by #9153 — the co-op seat tag sat beside the wrong life bank**
   (scout #7294 round 3, slot d, played as a player: the attract demo, an
   organic desktop run on real keys, both phone legs): the HUD's only seat

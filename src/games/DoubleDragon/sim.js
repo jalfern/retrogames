@@ -260,6 +260,20 @@ export const INTRO = {
     walkY: (DEEP_TOP + DEEP_BOT) / 2 | 0,   // the line the street reopens on
 }
 
+// #9299: the ending sequence — the arcade closed the run with a card between
+// the cheer and the loop: the rescue, then the message the two players
+// remember, then a closing card, before the street reopened faster. The card
+// run opens in the clear banner's place (mode stays 'clear' — the field stays
+// frozen, as the banner always held it) and yields to loopRun like the banner
+// always did. Draw-only flow: `ending` is not a stateHash field, so the hash
+// never hears the card (#9299's law, pinned). Any input after the grace beat
+// skips the whole run — the movie's own law (#2891): the card respects the
+// player, and a hand never waits on a curtain.
+export const ENDING = {
+    grace: 30,         // ticks before an input may skip — the cheer's hand settles
+    hold: 150,         // ticks per card — the clear banner's own beat
+}
+
 // the cast: negative ids keep the game's id stream byte-clean (#2891).
 const mkIntroGoon = (id, kind, x, y) => ({
     id, kind, x, y, face: -1,
@@ -684,6 +698,7 @@ export function makeGame(seed = 1, opts = {}) {
         duelIntro: 0,       // #2825: the lieutenant announces himself (banner + held pose)
         marian: null,           // set when stage 2 opens — tied at the yard's end
         rescueT: 0,             // cheer ticks after the ropes part
+        ending: null,       // #9299: { page, t } — the ending card run between the cheer and the loop (never rides stateHash)
         scoreFlash: null, // { v, t } — HUD score delta on a KO/pickup (juice, not scored state)
         eatFlash: null,   // #9168 item 1: { t } — the eat beat's blink (juice, never scored state)
         livesFx: null,  // #2874 { tag, t } — a seat just lost a life; the HUD blinks its LIVES
@@ -2606,10 +2621,45 @@ function loopRun(gs) {
     gs.stage = 1
     gs.marian = null
     gs.rescueT = 0
+    gs.ending = null           // #9299: the card run is spent — the street reopens
     gs.chain = 0; gs.chainT = 0   // #2882: the run carries the score, not the chain
     clearField(gs)
     gs.barrels = makeBarrels(1)
     gs.bannerKind = null
+}
+
+// #9299: the run earns its ending — the rescue's clear banner gives way to the
+// card run in the banner's own place (mode stays 'clear', the field stays
+// frozen). The pages come from endingPages; the last card yields to loopRun,
+// exactly where the banner used to.
+function startEnding(gs) {
+    gs.ending = { page: 0, t: 0 }
+    gs.banner = ENDING.hold
+}
+
+// #9299: the ending's page table — the flow truth the card reads (#7755's
+// law: the read and the pin share one source; the ink lives in art.js). The
+// arcade's twist message — the brothers turn on each other for Marian, the
+// winner takes her — is for the two HUMAN seats: `human` is the drop-in
+// law's own flag (a first touch of a P2 input takes the blue seat out of the
+// CPU's hands, #2860/#3005), and Billy's seat is always the keyboard's. A CPU
+// Jimmy — or a solo run — never reads the message; the closing card names the
+// run's end for everyone.
+export function endingPages(gs) {
+    const pages = []
+    if (gs && gs.jimmy && gs.jimmy.human) pages.push('twist')
+    pages.push('closing')
+    return pages
+}
+
+// #9299: the card yields to a hand — any key or tap after the grace beat loops
+// the run at once (the movie's own law, #2891). The shell's canvas tap never
+// reaches the pad, so it lands the same skip through this door.
+export function skipEnding(gs) {
+    if (!gs || !gs.ending) return false
+    gs.ending = null
+    loopRun(gs)
+    return true
 }
 
 export function rescueReady(gs) {
@@ -2658,11 +2708,27 @@ export function step(gs, pad = {}, pad2 = {}) {
     if (gs.intro) return stepIntro(gs, pad, pad2)
 
     if (gs.mode === 'clear') {
+        // #9299: the ending's card run — it opens in the rescue banner's place,
+        // holds one beat per card, and yields to a hand (any input after the
+        // grace beat, the movie's law). The last card gives way to loopRun,
+        // exactly where the banner used to.
+        if (gs.ending) {
+            gs.ending.t += 1
+            if (gs.ending.t > ENDING.grace && anyInput(pad, pad2)) { skipEnding(gs); return gs }
+            gs.banner -= 1
+            if (gs.banner <= 0) {
+                gs.ending.page += 1
+                if (gs.ending.page >= endingPages(gs).length) skipEnding(gs)
+                else gs.banner = ENDING.hold
+            }
+            return gs
+        }
         gs.banner -= 1
         if (gs.banner <= 0) {
             if (gs.stage === 1) enterStage2(gs)          // the road runs on: the building site
             else if (gs.stage === 2) enterStage3(gs)     // the site clears: the factory floor
             else if (gs.stage === 3) enterStage4(gs)     // the factory clears: the hideout
+            else if (gs.bannerKind === 'rescue') startEnding(gs)   // #9299: the run earns its ending
             else loopRun(gs)                             // Marian freed — Walnuts again, score carried
         }
         return gs

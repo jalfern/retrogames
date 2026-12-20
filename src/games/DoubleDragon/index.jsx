@@ -14,7 +14,7 @@ import { initAutoRecord, askConsent, beginRun, endRun, startBusy, setStartBusy }
 import { slotPad, slotActive, connectedSlots } from '../../utils/onePad'
 import { rumble, rumbleSlot } from '../../components/gamepadMap'
 import { p2Merge, p2Seat, isReSeat } from './p2pad.js'
-import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, enterStage3, enterStage4, INTRO, endIntro, TIP, TIP_TOUCH, continueRun, WAVES_S3, bedFor } from './sim.js'
+import { W, H, makeGame, step, autopilot, stateHash, CFG, PROPS_DEPTH, enterStage2, enterStage3, enterStage4, INTRO, endIntro, TIP, TIP_TOUCH, continueRun, WAVES_S3, bedFor, ENDING, skipEnding, endingPages } from './sim.js'
 import { drawBackground, drawBilly, drawJimmy, drawEnemy, drawPickup, drawProp, drawBarrel, drawProjectile, drawMarian, drawIntroMarian, PROPS, PROPS_YARD, PROPS_SITE, PROPS_FACTORY, drawHud, drawBanner, drawContinue, drawAttract, setLampLight, DRIP_T, drawJoinFx, JOIN_T, drawSeatCpu, CPU_T } from './art.js'
 
 const SIM_MS = 1000 / 60
@@ -799,6 +799,9 @@ export default function DoubleDragon() {
             // the credit and the street re-opens where the dragons fell.
             if (screen === 'continue') { takeContinue(); return }
             if (screen === 'play' && gs.intro && gs.intro.t > INTRO.grace) endIntro(gs)
+            // #9299: a tap on the ending card skips it whole — the canvas tap
+            // never reaches the pad, so the hand lands here (the movie's law).
+            if (screen === 'play' && gs.ending && gs.ending.t > ENDING.grace) skipEnding(gs)
         }
         window.addEventListener('keydown', onDown)
         window.addEventListener('keyup', onUp)
@@ -879,6 +882,13 @@ export default function DoubleDragon() {
                     pickups: gs.pickups.map((p) => p.kind).join(','),
                     stage: gs.stage,
                     marian: gs.marian ? (gs.marian.freed ? 'free' : 'tied:' + gs.marian.cuts) : 'none',
+                    // #9299: the ending card run (page or -1), its own tick clock
+                    // (the grace law), the page table reading, and the lap the
+                    // pill counts — the browser legs read the truth off the cab.
+                    ending: gs.ending ? gs.ending.page : -1,
+                    endingT: gs.ending ? gs.ending.t : -1,
+                    pages: endingPages(gs).join(','),
+                    loop: gs.loop || 0,
                     // #2891: the opening movie — legs watch the curtain rise,
                     // hold and caption, then confirm the street reopened clean.
                     intro: gs.intro ? gs.intro.t : -1,

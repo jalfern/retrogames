@@ -52,8 +52,8 @@ import { readFileSync } from 'node:fs'
 import { plant, pull } from './lib/mutateguard.mjs'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
-import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, TIP, TIP_TOUCH, continueRun, makeTable, WEAPON_HASH, bedFor, CLOSERS, loopSpeedMul } from '../src/games/DoubleDragon/sim.js'
-import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT, drawBilly, WEAPON_LABEL, WEAPON_INK, FOOD_LABEL, FOOD_INK } from '../src/games/DoubleDragon/art.js'
+import { makeGame, step, autopilot, stateHash, W, H, DEEP_TOP, DEEP_BOT, CFG, ENEMY_DEF, WAVES, WAVES_S2, WAVES_S3, WAVES_FACTORY, enterStage2, enterStage3, enterStage4, rescueReady, dragonBrain, INTRO, ENDING, endingPages, skipEnding, TIP, TIP_TOUCH, continueRun, makeTable, WEAPON_HASH, bedFor, CLOSERS, loopSpeedMul } from '../src/games/DoubleDragon/sim.js'
+import { lampSwayAt, lampNAt, castAt, castPx, setLampLight, SWARF_SPOTS, DRIP_T, dripPhase, PROPS_YARD, drawHud, drawJoinFx, JOIN_T, glintMarks, flourishDrift, strutDrift, koSquash, reliefBlink, handbackMarks, throwBeat, GREY_INK, GREY_OUT, CPU_T, stageTag, FONT, drawBilly, WEAPON_LABEL, WEAPON_INK, FOOD_LABEL, FOOD_INK, ENDING_INK } from '../src/games/DoubleDragon/art.js'
 import { p2Merge, p2Seat, isReSeat } from '../src/games/DoubleDragon/p2pad.js'
 import { pressSlot, releaseSlot, slotPad, slotActive, clearAllSlots } from '../src/utils/onePad.js'
 import { openGame, launch, requireDevServer, Report } from './lib/harness.mjs'
@@ -1789,7 +1789,10 @@ const paintFighter = (state) => ({
     gs.enemies.length = 0
     for (let i = 0; i < 40 && !gs.marian.freed; i++) { step(gs, { punch: i % 3 === 0 }); gs.events.length = 0 }
     r.check('S3: two punches cut her loose (+1000 and the cabinet says so)', gs.marian.freed && gs.marian.cuts >= 2 && gs.score >= CFG.rescueBonus, `cuts=${gs.marian.cuts} score=${gs.score}`)
-    for (let i = 0; i < 400 && !(gs.mode === 'play' && gs.stage === 1); i++) { step(gs, {}); gs.events.length = 0 }
+    // #9299: the budget carries the card run — the cheer, the banner and the
+    // ending's card now sit between the ropes and the reopened street (~400
+    // ticks); the assertion is untouched.
+    for (let i = 0; i < 600 && !(gs.mode === 'play' && gs.stage === 1); i++) { step(gs, {}); gs.events.length = 0 }
     r.check('S3: the cheer carries the run home — back on Walnuts Street, cleared earned', gs.mode === 'play' && gs.stage === 1 && gs.cleared && gs.marian === null && gs.barrels.every((q) => q.hp === CFG.barrelHp), `mode=${gs.mode} stage=${gs.stage} cleared=${gs.cleared}`)
 }
 
@@ -1865,7 +1868,10 @@ const paintFighter = (state) => ({
     for (let i = 0; i < 40 && !gs.marian.freed; i++) { step(gs, { punch: i % 3 === 0 }); gs.events.length = 0 }
     r.check('#2882 the rescue bonus never rides the chain — flat 1000 on a hot board',
         gs.marian.freed && gs.score - b === CFG.rescueBonus && gs.chain === 1, `delta=${gs.score - b} chain=${gs.chain}`)
-    for (let i = 0; i < 400 && !(gs.mode === 'play' && gs.stage === 1); i++) { step(gs, {}); gs.events.length = 0 }
+    // #9299: the budget carries the card run — the cheer, the banner and the
+    // ending's card now sit between the ropes and the reopened street (~400
+    // ticks); the assertion is untouched.
+    for (let i = 0; i < 600 && !(gs.mode === 'play' && gs.stage === 1); i++) { step(gs, {}); gs.events.length = 0 }
     r.check('#2882 Marian goes home with a cool chain too — the loop runs back to ×1',
         gs.mode === 'play' && gs.stage === 1 && gs.chain === 0 && gs.chainT === 0, `stage=${gs.stage} chain=${gs.chain}`)
 }
@@ -5526,6 +5532,124 @@ if (MUTANT) {
         deadInk.length === 0, `ink=${deadInk.length}`)
 }
 
+// ------------------------------------------- #9299 the ending: the run earns its card ---
+// The arcade closed the run with a card between the cheer and the loop; ours
+// closed on the 2.5 s banner and silently reopened Walnuts Street faster
+// (#8399's speed-up arrived unannounced — gs.loop was sim truth the screen
+// never showed). The card run opens in the banner's place (mode stays
+// 'clear', the field stays frozen), the pages come from endingPages (the
+// twist is the two human seats'), a hand skips it whole after the grace beat,
+// the last card yields to loopRun, and the loop tell rides the pill once a
+// lap has run. Draw-only: the hash never hears the card.
+{
+    // The fixture: the hideout at the ropes — the yard's waves answered, the
+    // floor clean, Marian tied and waiting (the S3 pin's own setup).
+    const atRopes = (seed, coop = false) => {
+        const gs = makeGame(seed, coop ? { coop: true } : undefined)
+        enterStage4(gs)
+        gs.waveIdx = WAVES_S3.length; gs.waveActive = false; gs.camLock = false
+        gs.enemies.length = 0
+        gs.camX = 640
+        gs.billy.x = 894; gs.billy.y = gs.marian.y
+        gs.billy.inv = CFG.respawnIFrames
+        return gs
+    }
+    const toCheer = (gs) => {
+        for (let i = 0; i < 60 && !gs.marian.freed; i++) { step(gs, { punch: i % 3 === 0 }); gs.events.length = 0 }
+        return gs.marian.freed
+    }
+    const toBanner = (gs) => {
+        for (let i = 0; i < 260 && !(gs.mode === 'clear' && gs.bannerKind === 'rescue'); i++) { step(gs, {}); gs.events.length = 0 }
+        return gs.mode === 'clear' && gs.bannerKind === 'rescue'
+    }
+    const toCard = (gs) => {
+        for (let i = 0; i < 200 && !gs.ending; i++) { step(gs, {}); gs.events.length = 0 }
+        return !!gs.ending
+    }
+
+    // 1) solo: the cheer banner still owns its beat, then the card opens where
+    //    the banner used to loop — and the solo run reads the closing card alone.
+    const g1 = atRopes(45)
+    r.check('#9299 the fixture reaches the cheer — two punches cut the ropes', toCheer(g1) && g1.score >= CFG.rescueBonus, `freed=${g1.marian.freed} score=${g1.score}`)
+    r.check('#9299 the cheer banner still owns its beat first — the card waits behind it', toBanner(g1) && !g1.ending, `mode=${g1.mode} kind=${g1.bannerKind} ending=${!!g1.ending}`)
+    r.check('#9299 the card run opens where the banner used to loop — mode stays clear, the run is not cleared yet',
+        toCard(g1) && g1.ending.page === 0 && g1.mode === 'clear' && !g1.cleared && g1.stage === 4 && g1.loop === 0,
+        `ending=${JSON.stringify(g1.ending)} mode=${g1.mode} cleared=${g1.cleared} stage=${g1.stage} loop=${g1.loop}`)
+    r.check('#9299 a solo run reads the closing card alone — the twist is the two human seats',
+        endingPages(g1).join(',') === 'closing', endingPages(g1).join(','))
+    const hCard = stateHash(g1)
+    const hSilent = stateHash({ ...g1, ending: null })
+    r.check('#9299 the hash is silent about the card — draw-only, never scored state', hCard === hSilent, `${hCard} vs ${hSilent}`)
+
+    // 2) the last card yields to loopRun — the street reopens, the lap counts.
+    for (let i = 0; i < 200 && g1.ending; i++) { step(g1, {}); g1.events.length = 0 }
+    r.check('#9299 the closing card yields to the loop — Walnuts again, cleared earned, the lap counts',
+        !g1.ending && g1.mode === 'play' && g1.stage === 1 && g1.cleared && g1.loop === 1 && g1.marian === null,
+        `ending=${!!g1.ending} mode=${g1.mode} stage=${g1.stage} loop=${g1.loop} cleared=${g1.cleared} marian=${g1.marian}`)
+
+    // 3) two human seats read the twist FIRST — the message is for the players.
+    const g2 = atRopes(46, true)
+    g2.jimmy.human = true   // the drop-in law's own flag (#2860/#3005)
+    r.check('#9299 two human seats read the twist first — the message is for the players',
+        endingPages(g2).join(',') === 'twist,closing', endingPages(g2).join(','))
+    toCheer(g2); toBanner(g2); toCard(g2)
+    for (let i = 0; i < 160 && g2.ending && g2.ending.page === 0; i++) { step(g2, {}); g2.events.length = 0 }
+    const twistHeld = !!g2.ending && g2.ending.page === 1
+    for (let i = 0; i < 200 && g2.ending; i++) { step(g2, {}); g2.events.length = 0 }
+    r.check('#9299 the twist holds its beat, the closing card follows, the loop reopens',
+        twistHeld && !g2.ending && g2.mode === 'play' && g2.stage === 1 && g2.loop === 1,
+        `twistHeld=${twistHeld} ending=${!!g2.ending} loop=${g2.loop}`)
+    // a CPU seat never reads the message — the machine's own hands don't count
+    const g2b = atRopes(47, true)
+    r.check('#9299 a CPU seat never reads the twist — the message is for the players, not the machine',
+        endingPages(g2b).join(',') === 'closing', endingPages(g2b).join(','))
+
+    // 4) the grace beat holds, then a hand skips the card whole (the movie's law).
+    const g3 = atRopes(48)
+    toCheer(g3); toBanner(g3); toCard(g3)
+    for (let i = 0; i < ENDING.grace && g3.ending; i++) { step(g3, { punch: i % 2 === 0 }); g3.events.length = 0 }
+    const graceHeld = !!g3.ending
+    step(g3, { punch: true }); g3.events.length = 0
+    r.check('#9299 the grace beat holds the card, then a punch skips it whole — the street reopens at once',
+        graceHeld && !g3.ending && g3.mode === 'play' && g3.stage === 1 && g3.loop === 1,
+        `graceHeld=${graceHeld} ending=${!!g3.ending} mode=${g3.mode} loop=${g3.loop}`)
+    r.check("#9299 skipEnding is the shell's door — a second skip on a spent card is a no-op",
+        skipEnding(g3) === false && g3.mode === 'play', `mode=${g3.mode}`)
+
+    // 5) the loop tell — gold under the pill once a lap has run, nothing before.
+    //    Geometry law: the tell rides row 27 inside the pill zone (the tag's
+    //    wall is x=141, #8994), clear of the tag's rows (19..25), the score
+    //    popup's centre column (x>=145 at W=320) and the boss bar (row 34).
+    const tellInk = (loop) => {
+        const gs = makeGame(49)
+        gs.loop = loop
+        gs.waveIdx = -1   // idle slate ticks — the #7755 pin's own parking
+        const ink = []
+        const ctx = { fillStyle: '', globalAlpha: 1, fillRect: (x, y, w, h) => { if (ctx.fillStyle === '#ffd98a' && y >= 26 && y < 34) ink.push([x, y, w, h]) } }
+        drawHud(ctx, gs)
+        return ink
+    }
+    const ink0 = tellInk(0)
+    const ink1 = tellInk(1)
+    const ink9 = tellInk(9)
+    r.check('#9299 the loop tell is silence before a lap — the first street wears no tell',
+        ink0.length === 0, `ink=${ink0.length}`)
+    r.check('#9299 the loop tell paints gold under the pill once the street has looped',
+        ink1.length >= 20 && ink1.every(([x, , w]) => x >= 96 && x + w <= 142), `ink=${ink1.length} xs=${ink1.map((q) => q[0]).join(',')}`)
+    r.check('#9299 the tell stays inside the pill zone at any lap — the wall is x=141, #8994',
+        ink9.length >= 20 && ink9.every(([x, , w]) => x >= 96 && x + w <= 142), `ink=${ink9.length}`)
+    // the card's own ink: every line fits the street and rides inside the veil
+    const inkBad = []
+    for (const [kind, lines] of Object.entries(ENDING_INK)) {
+        for (const ln of lines) {
+            const w = ln.s.length * 6 * ln.scale - ln.scale
+            if (w > W - 16 || ln.y < 17 || ln.y + 7 * ln.scale > H - 9) inkBad.push(`${kind}:${ln.s}`)
+        }
+    }
+    r.check('#9299 the ending cards fit the street and ride inside the veil — HUD band and gauge band stay readable',
+        inkBad.length === 0, inkBad.join(' ') || 'fits')
+}
+
 // ------------------------------------------------------------- browser leg ---
 await requireDevServer(`${BASE}/double-dragon`)
 const browser = await launch()
@@ -6704,6 +6828,78 @@ const defuseConsent = async (page) => {
         const m = await readBand(page)
         r.check('#9218 desktop: the band stays unreserved — desktop fit byte-identical',
             m.vcpad === 0 && m.wrapPad === 0, `--vcpad-h "${m.vcpad}", wrapper padding ${m.wrapPad}px`)
+        await page.close()
+    }
+}
+
+// ------------------------- #9299 browser legs: the ending, seen on the cabinet ---
+// The card run on the real cabinet: the cheer pays, the card opens, a hand
+// skips it whole and the street reopens with the lap on the pill — solo on
+// the keys, two-human on the keys (the twist reads first), and the phone tap
+// on the trusted touch path (the canvas tap never reaches the pad — the
+// shell's own door lands the skip, the movie's law).
+{
+    const leg = async (tag, url, seatP2) => {
+        const page = await openGame(browser, { url, hook: '__ddTest', wait: 600 })
+        const errs = []
+        page.on('pageerror', (e) => errs.push(e.stack || e.message))
+        await page.keyboard.press('Space')
+        await defuseConsent(page)
+        // the #2891 idiom: start() straight to the street, no movie — the
+        // setup() warp needs the screen off the curtain.
+        await page.evaluate(() => window.__ddTest.start())
+        await page.waitForTimeout(300)
+        if (seatP2) {
+            // the drop-in law: a P2 key takes the blue seat out of the CPU's hands
+            await page.keyboard.press('KeyF')
+            await page.waitForTimeout(120)
+        }
+        await page.evaluate(() => window.__ddTest.setup({ warp: 'marian', marianFree: true }))
+        // world-tick honest: the card must be past its grace beat before the hand lands
+        await page.waitForFunction(() => { const p = window.__ddTest.probe(); return p.ending >= 0 && p.endingT > 30 }, { timeout: 20000 })
+        const p1 = await page.evaluate(() => window.__ddTest.probe())
+        const wantPages = seatP2 ? 'twist,closing' : 'closing'
+        r.check(`#9299 ${tag}: the card opens after the cheer — the run is not cleared while it reads`,
+            p1.ending === 0 && p1.loop === 0 && p1.marian === 'free' && p1.mode === 'clear' && p1.pages === wantPages,
+            `ending=${p1.ending} loop=${p1.loop} marian=${p1.marian} mode=${p1.mode} pages=${p1.pages}`)
+        await page.keyboard.press('ArrowRight')
+        await page.waitForFunction(() => window.__ddTest.probe().ending === -1, { timeout: 8000 })
+        const p2 = await page.evaluate(() => window.__ddTest.probe())
+        r.check(`#9299 ${tag}: a hand skips the card whole — Walnuts reopens, the pill counts the lap`,
+            p2.ending === -1 && p2.loop === 1 && p2.stage === 1 && p2.mode === 'play',
+            `ending=${p2.ending} loop=${p2.loop} stage=${p2.stage} mode=${p2.mode}`)
+        r.check(`#9299 ${tag} leg clean: zero page errors`, errs.length === 0, errs.join(' | ') || 'clean')
+        await page.close()
+    }
+    await leg('solo', `${BASE}/double-dragon?solo=1`, false)
+    await leg('two-human', `${BASE}/double-dragon`, true)
+    // the phone tap: 390x844, the trusted touch path, the canvas tap skips
+    {
+        const vp = { width: 390, height: 844 }
+        // the #9218 idiom: a trusted CDP touch — the pad's own door
+        const tap = async (page, x, y) => {
+            const cdp = await page.context().newCDPSession(page)
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 9 }] })
+            await page.waitForTimeout(80)
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        }
+        const page = await openGame(browser, { url: `${BASE}/double-dragon?solo=1`, hook: '__ddTest', viewport: vp, touch: true, wait: 600 })
+        const errs = []
+        page.on('pageerror', (e) => errs.push(e.stack || e.message))
+        await tap(page, vp.width / 2, vp.height / 2) // trusted tap seats AND raises the pad
+        await page.waitForFunction(() => window.__ddTest.probe().screen === 'play', { timeout: 8000 })
+        await page.evaluate(() => window.__ddTest.start())
+        await page.waitForTimeout(300)
+        await page.evaluate(() => window.__ddTest.setup({ warp: 'marian', marianFree: true }))
+        await page.waitForFunction(() => { const p = window.__ddTest.probe(); return p.ending >= 0 && p.endingT > 30 }, { timeout: 20000 })
+        const p1 = await page.evaluate(() => window.__ddTest.probe())
+        r.check('#9299 phone: the card reads on the 390x844 street', p1.ending === 0 && p1.pages === 'closing', `ending=${p1.ending} pages=${p1.pages}`)
+        await tap(page, vp.width / 2, vp.height / 2) // the canvas tap skips the card whole
+        await page.waitForFunction(() => window.__ddTest.probe().ending === -1, { timeout: 8000 })
+        const p2 = await page.evaluate(() => window.__ddTest.probe())
+        r.check('#9299 phone: a tap skips the card — the street reopens with the lap on the pill',
+            p2.ending === -1 && p2.loop === 1 && p2.stage === 1, `ending=${p2.ending} loop=${p2.loop} stage=${p2.stage}`)
+        r.check('#9299 phone leg clean: zero page errors', errs.length === 0, errs.join(' | ') || 'clean')
         await page.close()
     }
 }
