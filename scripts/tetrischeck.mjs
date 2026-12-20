@@ -689,7 +689,11 @@ const ATTRACT = {
     r.check('the well lattice is drawn inside paintField', at > 0)
     r.check('the lattice sits under the blocks (drawn before the blits)', at > 0 && blit > at)
     const tone = artSrc.match(/WELL_GRID = '#([0-9a-f]{6})'/)
-    r.check('the lattice tone is one near-black gray', !!tone && tone[1].slice(0, 2) === tone[1].slice(2, 4) && tone[1].slice(2, 4) === tone[1].slice(4, 6) && parseInt(tone[1].slice(0, 2), 16) <= 24, tone ? tone[1] : 'missing')
+    // #9487 art pass: the cap was 24, set when the tone was #101010 — a whisper
+    // at 3x and invisible at phone canvas scale. The pass steps to #1c1c1c
+    // (delta 28); the cap moves to 32 so the family stays near-black (<=12.5%
+    // gray, texture not a second palette) while the lattice reads on any panel.
+    r.check('the lattice tone is one near-black gray', !!tone && tone[1].slice(0, 2) === tone[1].slice(2, 4) && tone[1].slice(2, 4) === tone[1].slice(4, 6) && parseInt(tone[1].slice(0, 2), 16) <= 32, tone ? tone[1] : 'missing')
 }
 
 if (process.argv.includes('--mutate')) {
