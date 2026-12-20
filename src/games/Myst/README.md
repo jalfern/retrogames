@@ -166,7 +166,10 @@ and turn with the arrow keys. No inventory UI, no hints — take notes, as in 19
    dim Selenitic keeps a clear green floor (a brighter, greener at-rest sky),
    and the Selenitic lightning stays a brief 160 ms window of its 6.4 s cycle —
    its flash colour lives only in the Selenitic painter so no second lens
-    strobes in step. #838 item 7 grows the dome: a fifth pane of MYST itself at
+    strobes in step. #9251 item 4 gives phones the readable lens: below `sm`
+    `.myst-lens` fills its column (capped 320 px, 4:3) and the paint loop
+    follows the on-screen width at 2× backing, so the #1027 crispness law
+    holds at any pane size. #838 item 7 grows the dome: a fifth pane of MYST itself at
    dusk (stars, the low moon, the clock tower slim on the ridge with its one
    breathing warm dial, the jade dome-crag across the bay — the sea.js landmark
    laws painted small), live from the first opening because you stand on it;
