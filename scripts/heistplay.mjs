@@ -341,6 +341,52 @@ r.check('the camera follows', Math.hypot(walked.after.ndc[0], walked.after.ndc[1
 r.check('stamina spent and came back', walked.after.wind > 0.2, `wind=${walked.after.wind}`)
 void T
 
+console.log('\nTHE DASH ON THUMBS')
+// #9420 scout: the dash lived only in DASH_KEYS — three keyboard codes — so on a phone
+// the escape half of the stealth economy did not exist: a spotted raccoon could walk
+// (caught) or crouch (still caught, slower). This taps the REAL pad button with a
+// bubbling pointerdown, the event React's onPointerDown answers, and pins the whole
+// loop: armed = faster than a walk and wind drains; disarmed = walk speed and wind
+// back. Placement is deliberate (the walk above may have ended against a wall): the
+// check is about the button, so the actor is put on the open spawn first, and the
+// check name says so.
+const sprint = await api(async () => {
+    const t = window.__heistTest
+    const btn = [...document.querySelectorAll('button')].find(b => b.textContent.startsWith('SPRINT'))
+    if (!btn) return { found: false }
+    // where the suite stood the actor before this section: the sections after it walk
+    // from wherever the actor stands, and a dash ends five metres from the spawn
+    // against whatever wall is there — so the section restores this at its end.
+    const home = t.probe()
+    t.moveTo(-14.3, 16.5)
+    await window.__simSleep(0.15)
+    const before = t.probe()
+    btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))
+    await window.__simSleep(0.2)
+    t.stick(0, -1)
+    await window.__simSleep(0.45)
+    const dash1 = t.probe()
+    await window.__simSleep(0.45)
+    const dash2 = t.probe()
+    t.stick(0, 0)
+    btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))
+    await window.__simSleep(0.2)
+    t.stick(0, -1)
+    await window.__simSleep(0.45)
+    const walking = t.probe()
+    t.stick(0, 0)
+    t.moveTo(home.x, home.z)
+    await window.__simSleep(0.15)
+    return {
+        found: true, windBefore: before.wind, windDash: dash2.wind,
+        speedDash: Math.max(dash1.speed, dash2.speed),
+        speedWalk: walking.speed, windAfter: walking.wind,
+    }
+})
+r.check('the pad wears a SPRINT button', sprint.found, 'no SPRINT button in the pad DOM')
+r.check('a tapped sprint dashes: faster than a walk, wind drains', sprint.speedDash > 4 && sprint.windDash < sprint.windBefore - 0.15, JSON.stringify(sprint))
+r.check('tapping it again disarms: walk speed, wind coming back', sprint.speedWalk < sprint.speedDash - 1 && sprint.windAfter > sprint.windDash, JSON.stringify(sprint))
+
 console.log('\nTHE HELP SCREEN TELLS THE TRUTH')
 // The pause card promised "B / E: fling a shiny" and "F: crouch". B did nothing, E
 // grabbed, and F lured. A player who believes an arcade help screen and finds the keys
@@ -360,7 +406,14 @@ for (const arr of ['CROUCH_KEYS', 'DASH_KEYS']) {
 const alias = { A: 'KeyA', B: 'KeyB', C: 'KeyC', D: 'KeyD', E: 'KeyE', F: 'KeyF', G: 'KeyG', Q: 'KeyQ', R: 'KeyR', S: 'KeyS', W: 'KeyW', X: 'KeyX', Z: 'KeyZ', SPACE: 'Space', TAB: 'Tab', ESC: 'Escape', SHIFT: 'ShiftLeft', CTRL: 'ControlLeft' }
 const advertised = []
 const heist = registry.slice(registry.indexOf("label: 'RACCOON HEIST'"))
-for (const line of heist.slice(0, heist.indexOf(']')).matchAll(/'([^']+)'/g)) {
+// Scope to the controls ARRAY, not the whole entry: the entry's comments carry
+// apostrophes ("the game's own gradient floor"), and a naive quote-pairing over the
+// whole entry shifts every pair after the first stray apostrophe by one — the control
+// texts then sit BETWEEN matches, the loop reads zero advertised keys, and the check
+// below passes vacuously while guarding nothing (#9420 scout). Inside the array there
+// are no comments, so the pairing is exact.
+const ctl = heist.slice(heist.indexOf('controls: ['))
+for (const line of ctl.slice(0, ctl.indexOf(']')).matchAll(/'([^']+)'/g)) {
     const [left] = line[1].split(':')
     for (const tok of left.split(/[\/·,]/).map(t => t.trim().toUpperCase())) {
         if (alias[tok]) advertised.push([tok, alias[tok], line[1]])
