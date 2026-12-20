@@ -780,6 +780,59 @@ both spines are mountains by every rule the audit imposes.
 
 ## Honest gaps (filed as the polish pass)
 
+### Polish fix (forge slot a, 2026-12-20, #9337) — changed: the dusk sparkle
+mask, the pad's touch handlers, and a full scout ride of the third rotation
+mountain on all three legs. Two bullets shipped the same session, one ride
+logged.
+
+- **FIXED (#9337 item 1, forge slot a 2026-12-20): dusk sparkle aliased into
+  rows of white ticks across the piste at chase distance.** The 2026-12-18
+  slot e note (scout shot C01): the binary patch gate — `smooth01((cell -
+  0.55) / 0.3)` on the 1.7 m × 0.43 m hash cell — minifies into hard white
+  dashes, and at dusk the additive white on bright pink snow reads as glyph
+  noise against the look page's law, "the slope is the brightest thing on
+  screen". Fix = a dusk-only tightening in `sparkleMask`: a wider ramp,
+  `(cell - 0.4) / 0.55`, blends neighbouring cells into soft glitter patches
+  instead of hard dashes, and the dusk theme coeff sinks 0.8 → 0.55 so what
+  is left sits under the snow's own light. Day and night keep their gates
+  untouched (#6911 glitter floor, #8928 distance mask); `ssxterraincheck`
+  check 7 is day-only law and check 9's existence gate keeps the dusk max
+  ≈ 0.55 over the 0.1 floor. Proof: strict same-section A/B (repro breaks at
+  `s > 150`, theme swap at s ≈ 151–160; band crops of the same section
+  before/after) — the tick rows are gone, the soft glints stay; the BASIN
+  dusk venue shot (mid-slope, s ≈ 710) keeps the slope brightest. Gates:
+  85/85 `ssxterraincheck`, 588/588 `ssxcheck`.
+
+- **FIXED (#9337 item 2, forge slot a 2026-12-20): every touch on the
+  virtual pad earned a console echo — app-wide, not just SSX.** React
+  registers touchstart/touchmove as PASSIVE at the root (the #8854 law,
+  measured on the BOMB chip): the 18 `preventDefault` calls in the pad's
+  touch handlers were dead calls that each earned an "Unable to
+  preventDefault inside passive event listener invocation" echo per touch —
+  7 per leg in the 390×844 repro. Fix = drop the dead calls; gesture
+  suppression is `touch-action: none` on every surface and the compat-mouse
+  dedupe is the #8854 stamp. The `onMouseDown` / `onTouchEnd` calls stay —
+  those listeners are not passive and the calls there work. The #9321
+  scout's "known passive-listener cosmetic" is silenced everywhere now.
+  Proof: trusted CDP touch on both phone legs — 0 echoes (was 7), stick drag
+  still analog (press 0.49/0.39 with the knob moving), JUMP hold still puts
+  `Space` in keys.
+
+- **Scout ride (#9337 item 3): BIG AIR BASIN — the third rotation mountain,
+  dusk — ridden attract-to-finish on all three legs.** Desktop 1280×720
+  (Space → Space, then KeyY hands the hill to the prover, #1624), portrait
+  390×844 and landscape 844×390 (the #1656 one-tap start-and-watch). The DEV
+  heat lever (`__ssxTest.heat(2)`, the ssxplay precedent) seats BASIN
+  directly instead of grinding heats 1–2. All three legs: P1 at the line, 15
+  tricks banked (the #9260 economy lives on BASIN), 0 crashes, 0 prover
+  drops, 0 echoes, ~63 s a ride; the mid-slope dusk venue shot is the
+  item-1 evidence.
+
+Ruled out by measurement, not filed (prose, not a bullet): the soft blob in
+the first after-band crop was the rider's snow spray, not sparkle — the full
+frame showed it riding with the rig; the sky dots in both crops are ambient
+motes, present in every theme, before and after alike.
+
 ### Scout (forge slot e, 2026-12-20, #9321) — played: attract (live scene, the
 mode chips, the WATCH button), the roster select, a manual desktop race on
 real keys (warmup into heat 1, then heat 2 — organic line, ollies, grabs,
