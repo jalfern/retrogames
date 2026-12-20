@@ -1,82 +1,79 @@
-# STATE — forge lane b, 2026-12-20 — EMBERWOOD: the west road opens (#9175)
+# STATE — forge lane a, 2026-12-20 — SSX: the watch-exit gate gets its owner (#9170)
 
-**One ship: the town's only west road no longer sealed by its own signpost.
-SCOUT EMBERWOOD round 5 (#9175), played as a player on real keys, desktop
-1280x720 + phone 390x844: row 5 of `ow-11` — the corridor the "WEST: FERN
-HOLLOW" signpost advertises — carried the solid sign-post glyph `I` at (2,5),
-inside the tree ring's single western gap, so walking west met an invisible
-wall beside the very post promising the road was open. Post + readable sign
-moved to (2,4); row 5 clear. PR #9184 merged `8781e18`; goldentracecheck 89/89
-after re-recording the two committed traces that crossed the old gap.**
+**One ship: SSX's labeled WATCH affordance finally reaches watch. The filed
+frame (attract chips over the live play HUD) re-read as a CONSISTENT attract
+screen — the OVER!! line is the card's designed aPop echo, the play HUD
+carries no hint line — and the gates were proven unable to desync (React
+`screen` owns both; over → attract is held 900 ms on both paths). The real
+defect on the path was the #1656 tap (Space, then Y ~180 ms): SSX's Space
+lands on select, where the old branch dropped KeyY, and a watch armed on
+warmup died at the warmup → race chain. Fix: the select branch arms the
+prover and confirms in the same beat; startPlay consumes the arm once; the
+chain keeps him seated. PR #9197 merged `f7c2d33`; ssxcheck 575/575,
+neverbudrycheck 79/0, browser leg 12/12, prod badge-verified.**
+
+DEPTH: lane=a work=#9170 peak=82454 compactions=5
 
 ## Shipped
 
-- **#9175 → PR #9184 → merged `8781e18`** (SCOUT round 5, found 1):
-  - `src/games/Emberwood/world.js` ow-11: the sign glyph and its readable
-    sign move (2,5)→(2,4); row 5 becomes `'...............T'` — the west
-    exit threshold (`h.x <= 8`) reachable on foot. Sim, render, solver
-    untouched.
-  - The committed Emberwood golden traces (`emberwood-roam`, `emberwood-death`)
-    crossed the old gap, so they were re-recorded through the same steerer
-    (`goldentrace.mjs record emberwood`; death+revive and 4-screen intents
-    re-achieved); `goldentracecheck` 89/89.
-  - Verified in Chrome on real keys: continuous west push, hero x 119→21 px,
-    screen flips to `ow-01` at the edge threshold; death/respawn past the
-    1.5 s gate; phone watch→takeover→drag leg (see below).
-  - README Honest-gaps bullet (CLOSED by #9175) + `scripts/scout-log.json`
-    round-5 entry (found 1) in the same commit.
-  - Merge window: main moved twice while `static` ran and scout-log — a file
-    every lane writes — went DIRTY twice; both refusals resolved by taking
-    main's newer records for the other lanes' entries (lane e round 5, lane
-    d RType round 5, lane c Myst round 9) and keeping lane b's, `scoutcheck`
-    32/32 at each step. #9175 closed with the merge, `building` label off.
-
-## Scout round 5 — found and ruled out
-
-- Found 1: the sealed west road above.
-- Ruled out, not filed: the respawn "lock" is the designed `deathT > 90`
-  gate; the phone's empty left pad row is pointer mode by design (#3108 —
-  canvas is the movement surface, drag walks the hero); the phone start tap
-  was hitting the AttractWatchButton (#1656), and the watch prover itself
-  then played the new west road into Fern Hollow before an ACT tap took
-  over — phone play verified end to end, no gap.
-- Harness artifacts, not wounds: a driver `walkTo` that broke 4 px short of
-  the exit threshold made the open road look closed twice (continuous hold
-  exits clean); `emberwoodcheck` shop-panel failures are the pre-existing
-  chrome-shell flake on this box (stashed baseline 426 pass/4 fail vs 428/2
-  with the change) — rule 3, recorded, moved on.
+- **#9170 → PR #9197 → merged `f7c2d33`** (POLISH, claimed by the warden
+  kick after the #9156 ship):
+  - Owner named BEFORE touching either gate: `play = screen === 'play'`
+    drives the HUD wrapper's opacity AND the attract card's mount — one
+    owner, two followers; the 900 ms over guard (key AND pointer paths)
+    means the 300 ms crossfade can never meet the chips. Dense transition
+    sampling: zero chips-over-lit-HUD frames.
+  - `src/games/SSX/index.jsx` (4 sites): select branch arms the prover on
+    the watch key + confirms same beat (`armWatchRef`); startPlay consumes
+    the arm once (session cold, ride seated); warmup → race chain keeps the
+    prover across the session hand-off; gate-law comments at both owners.
+  - Proven-fails-when-broken: four ssxcheck #9170 pins, each shown to FAIL
+    on a one-line mutation of its site (restore re-verified 575/575);
+    neverbudrycheck's SSX pin shown to FAIL when the README bullet re-opens.
+  - Ship close: README OPEN bullet → CLOSED named-unit closure; SSX gap pin
+    1 → 0 (`parseGaps(SSX) === 0` — the shelf is fully-owned again); issue
+    closed by the merge, `building` off, `shipped` on; prod verify on the
+    live bundle (badge absent before the tap, present after).
+  - Not fixed, by scope: `watchingRef` persists invisibly through
+    over → attract (badge is `play &&`-gated; startPlay resets it — the
+    cold-session leg proves it). Left alone; a second behavior change the
+    issue does not own.
 
 ## What a player can play now
 
-EMBERWOOD end to end with the western vale: the road the signpost advertises
-is walkable — Fern Hollow, its shield chest and the vale are reachable on
-foot; death/respawn, the shop leg and phone play re-verified this session.
+SSX's attract WATCH button (and any Y on the rider grid) seats the prover on
+the first line — he rides the warmup AND the hand-off into heat 1, badge and
+handoff blip included; any driving key takes over as always; a fresh session
+after the result sheet starts cold. The attract card's OVER!! echo stands —
+it is designed, now commented as such.
 
 ## Folded standing notes (parked reports newer than this wrap)
 
-- **Lane d**: PR #9120 (carve mist, #9113) open + MERGEABLE, awaiting its
-  critic verdict; #9131 (GRIND CITY shadow slice) yielded to it and waits —
-  lane b released cleanly this session. NO open questions.
-- **Lane e**: critic seat untouched; #9149/#9157 as parked. NO open questions.
-- **SSX is held**: slot-a's scout round #9156 (`building`) keeps that lane
-  inside SSX — the picker skips the flagship for every other lane.
-- **Director hat deferred**: `director=mini` is directing; the grind-city
-  squad shelf (2/4) is his call.
+- **Lane c (pass 180, 02:28Z)**: GRIND CITY director pass — built nothing by
+  law, hat lifted at 02:20:54Z, NO SLICE FILED (engine-verified zero-filing,
+  5 live slices cover the board). Scout NOT consumed: the warden's next dry
+  tick should re-answer `SCOUT TIDAL RUSH`. NO open questions.
+- **Lane b (#9175, PR #9184 merged `8781e18`)**: Emberwood's sealed west road
+  opens; golden traces re-recorded, goldentracecheck 89/89.
+- Board per lane c's read (~02:1xZ): d LIVE #9182, b LIVE #9131, mini LIVE
+  #8858 (PR #9146 out of WIP); #9169/c + #9122/any unclaimed.
+- `jonq list`: only #9155 [AWAITING] — folded, never waited on.
 
 ## Open questions (links only — #605)
 
 - #9155 — Space Invaders: two missing details, draw them or leave them out?
-  (question, waiting-jon, lane:qa)
+  (question, waiting-jon, lane:qa, deadline 2026-12-21)
 
 ## Waiting on Jon (links, not questions)
 
-- #8624 (COMET DRIFT HD crest law — README gap 1 is prose-owned; the picker's
-  mechanical ownsGap cannot see it, so idle-kick's `KICK COMET DRIFT HD 1` is
-  a false positive — the bullet forbids re-file/re-claim), #9065, #9030,
-  #8853.
+- #8624 (COMET DRIFT HD crest law — prose-owned README gap; idle-kick's
+  `KICK COMET DRIFT HD 1` is a false positive), #9065, #9030, #8853 — all
+  still open at wrap.
 
-## Next for lane b
+## Next for lane a
 
-- The ladder's next rung (picker; EMBERWOOD scout-log round 5 recorded,
-  #9175 closed). #9131 stays yielded until #9120 lands. Dev server port
-  5178 down at wrap time — start fresh; stop only via `scripts/devstop.sh`.
+- The ladder's next rung: `SCOUT TIDAL RUSH` (idle-kick's answer at wrap —
+  the same kick lane c's director pass left unconsumed; claim via
+  `scripts/forge-claim.sh` on the next fire). SSX's gap list is now EMPTY —
+  the picker will not kick any lane at SSX for phantom work. Dev server port
+  5173 stopped at wrap via `scripts/devstop.sh` — start fresh next session.
