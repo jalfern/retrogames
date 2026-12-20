@@ -519,7 +519,9 @@ node --input-type=module -e "import('./src/games/Emberwood/solver.js').then(m=>c
   nothing in the frame said *summit*. — **CLOSED by #9221** (the summit is its
   own country, render-only — `summit: true` on `ow-41`'s meta, the sim, solver
   and bot hear zero bytes: floor and ring tiles wear a new `T.summitRock`
-  (pale wind-scoured crag, grain and hairline cracks) instead of vale grass;
+  (pale wind-scoured crag, grain and hairline cracks) instead of vale grass,
+  and the `"` tuft tiles wear dry straw (`T.summitTuft`) — both draw ZERO
+  rnd() calls so the seeded texture bank never shifts (#2440's law);
   the `T` ring grows no canopy and the bush derivation grows no brush on the
   summit; `buildSkirt` gains a `summit` kind — ten crag spires and dead wood
   standing farthest of any region (rr 190, below the eye line: the crags the

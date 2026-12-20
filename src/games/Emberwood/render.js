@@ -560,7 +560,7 @@ void main(){
                 const ch = tileAt(s, x, y)
                 // #7392: dark rooms read as caves — moss-over-stone floor, not lawn.
                 // #7752: on the snowline the ash floor drifts over in pale snow.
-                const tex = T(snow && ch === 'a' ? 'snowAsh' : dark && ch === '.' ? 'dungeonFloor' : summit && (ch === '.' || ch === 'T') ? 'summitRock' : tileTexKey(ch))
+                const tex = T(snow && ch === 'a' ? 'snowAsh' : dark && ch === '.' ? 'dungeonFloor' : summit && (ch === '.' || ch === 'T') ? 'summitRock' : summit && ch === '"' ? 'summitTuft' : tileTexKey(ch))
                 const z0 = ch === '~' ? -0.6 : 0
                 const m = new THREE.Mesh(floorGeo, new THREE.MeshLambertMaterial({ map: tex }))
                 m.position.set(FX(x * TS + 8), y * TS + 8, z0)
