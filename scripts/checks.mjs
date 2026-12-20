@@ -551,6 +551,10 @@ export const MANUAL_CHECKS = [
   "scripts/stickwalkcheck.mjs",
   "scripts/stormcheck.mjs",
   "scripts/textfitcheck.mjs",
+  // #9267: TIDAL RUSH — the bay picker's way back (finish-card BACK TO BAY
+  // button + ESC/`, pause sheet CONTINUE / QUIT TO BAY; browser-driven,
+  // needs the dev server); advisory from the lane: npm run tidalbaycheck.
+  "scripts/tidalbaycheck.mjs",
   // #6792 item 3: TIDAL RUSH trick-cue legibility at 420×800 ?lite=1 (browser-
   // driven, needs the dev server); advisory from the lane: npm run tidalcuecheck.
   "scripts/tidalcuecheck.mjs",

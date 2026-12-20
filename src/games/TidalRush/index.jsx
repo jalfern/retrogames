@@ -147,6 +147,7 @@ const TidalRushGame = () => {
     const ttCourseRef = useRef(TT_COURSES[0])                 // handlers + finish sheet read the ref; render reads the state
     const previewRef = useRef(null)                     // effect republishes: reroll attract preview sim
     const startRaceRef = useRef(null)                   // effect republishes: tap-to-start
+    const endToMenuRef = useRef(null)                    // effect republishes: back to the bay (#9267)
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const hudRef = useRef({})
@@ -2374,6 +2375,7 @@ const TidalRushGame = () => {
             boostPulseUntil = -1
             setMode('attract')
         }
+        endToMenuRef.current = endToMenu // #9267: the JSX back-out calls ride the ref
         // #6168: on a series over-screen the key is the season's voice —
         // NEXT RACE while races remain, back to the bay once the champion is
         // crowned. ◀ ▶ stay dead (the GP fixes the bays); Tab is the net
@@ -2594,23 +2596,43 @@ const TidalRushGame = () => {
             if (e.code === 'Escape' || e.code === 'Backquote' || e.code === 'Slash') {
                 // the bay pauses; a live room doesn't — stepping out mid-
                 // lockstep would starve the field of pads (pause is offline-only)
-                if (screenRef.current === 'play' && !net.racing) setPause(!pausedRef.current)
+                if (screenRef.current === 'play' && !net.racing) {
+                    const opening = !pausedRef.current
+                    setPause(!pausedRef.current)
+                    // #9267: the pause cursor starts on CONTINUE every open —
+                    // a stale seasonSel from an earlier sheet must not light
+                    // an item the plain race's two-row sheet does not have
+                    if (opening) { seasonSelRef.current = 0; setSeasonSel(0) }
+                } else if (screenRef.current === 'over' && !net.active && e.code !== 'Slash') {
+                    // #9267 scout: the finish card was a one-way door — every
+                    // key but ◀ ▶ raced again and these were dead, so a player
+                    // wanting another mode had to reload the page. Back out to
+                    // the bay instead (Slash stays dead: it is the rules' key).
+                    setPause(false)
+                    endToMenu()
+                }
                 return
             }
             if (pausedRef.current) {
                 // #6168 slice 3: with the championship menu open the WR64 pause
                 // cursor rides — ▲▼ walk it, A/ENTER picks (Slash/Escape above
                 // already toggled resume, which IS the menu's CONTINUE).
-                if (seriesRef.current && !net.active &&
+                // #9267 scout: a plain RACE/TT pause rides the same cursor over
+                // its two-row sheet (CONTINUE / QUIT TO BAY).
+                const menuLen = seriesRef.current ? 4 : (!net.active ? 2 : 0)
+                if (menuLen && !net.active &&
                     (e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyA')) {
                     e.preventDefault()
                     if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
-                        const n = (seasonSelRef.current + (e.code === 'ArrowDown' ? 1 : 3)) % 4
+                        const n = (seasonSelRef.current + (e.code === 'ArrowDown' ? 1 : menuLen - 1)) % menuLen
                         seasonSelRef.current = n
                         setSeasonSel(n)
                         sfx.menuMove() // #6277: WR64's cursor beeped on every step
-                    } else {
+                    } else if (seriesRef.current) {
                         seasonRef.current?.pick(seasonSelRef.current)
+                    } else {
+                        setPause(false)
+                        if (seasonSelRef.current === 1) endToMenu()
                     }
                 }
                 return
@@ -3465,6 +3487,15 @@ const TidalRushGame = () => {
                             <p className="animate-pulse font-bold">TAP / PRESS ANY KEY · ◀ ▶ PICK BAY</p>
                         </>
                     )}
+                    {/* #9267 scout: the one-way door — the card raced again on
+                        every key and led nowhere else; the picker is a seat
+                        away, not a reload away. */}
+                    <button type="button" onClick={() => { setPause(false); endToMenuRef.current?.() }}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        className="pointer-events-auto mt-4 px-4 py-2 border rounded text-[11px] tracking-[0.3em] font-bold border-cyan-300/40 text-cyan-200/80 hover:border-yellow-300 hover:text-yellow-200">
+                        BACK TO BAY
+                    </button>
+                    <p className="mt-2 text-[10px] tracking-[0.2em] text-cyan-200/50">OR ESC / ` — BACK TO THE BAY PICKER</p>
                 </div>
             )}
 
@@ -3572,8 +3603,15 @@ const TidalRushGame = () => {
                         { label: 'RETIRE', hint: 'quit this round — zero points', tone: 'ember', onPick: () => seasonRef.current?.pick(1) },
                         { label: 'START FROM BEGINNING', hint: 'restart the GP — same seed, same field', tone: 'gold', onPick: () => seasonRef.current?.pick(2) },
                         { label: 'QUIT THE GAME', hint: 'leave the season — back to the bay', tone: 'mist', onPick: () => seasonRef.current?.pick(3) },
-                    ] : null}
-                    actionsTitle="CHAMPIONSHIP"
+                    ] : (!netUi ? [
+                        // #9267 scout: the one-way door — a plain race paused
+                        // had only RESUME and the bay picker was unreachable
+                        // without a reload. The same pinned sheet carries the
+                        // way back (the series sheet above is WR64's order).
+                        { label: 'CONTINUE', hint: 'back to the water', tone: 'sky', onPick: () => setPause(false) },
+                        { label: 'QUIT TO BAY', hint: 'back to the picker — RACE, BAY SERIES, TIME TRIAL', tone: 'mist', onPick: () => { setPause(false); endToMenuRef.current?.() } },
+                    ] : null)}
+                    actionsTitle={seriesRef.current ? 'CHAMPIONSHIP' : mode === 'time' ? 'TIME TRIAL' : 'RACE'}
                     actionSel={seasonSel} />
             )}
             {/* #6777 — BRAKE rides the #2324 thirdAction rail: the stick's
