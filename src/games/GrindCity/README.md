@@ -16772,3 +16772,72 @@ bytes — gameplay, controls and difficulty untouched.
   and the bench at (243,10) still sits 0.42 m off the traced exit line (the
   #8820 edge kit's own placement, predating the line law — moving it is a
   placement pass, not a dressing one).
+
+## THE FLIP RUN CARRIES (#9233 — the momentum axis: the frozen flip pad re-cut — the recorded run was the stale thing, lane d)
+
+#9122's companions note logged the flip run's bail as the same route drift
+landing on another air, and the director filed it: it survived, and this
+slice names it at the death site before touching anything. The frozen v3
+stream (the search bot's committed flip, seed 7, 700 ticks) on current main:
+the pads crest-roll K1 at tick **237** — the recorded text carries no ollie
+at the lip — and the drop-away launch reads the rounded crest's south face
+(lastSlope 0.542@232 → 0.093@235 → **−1.457@237**, so `max(0, ·)` floors the
+throw at vy **0.4**). The committed flip (B@258, A+B@264 = the Indy grab)
+flies 36 ticks at 8.78 m/s and lands mid-rotation — **255°** at touchdown,
+three ticks short of the 300° law — on the trench's sheer south wall at
+**(3.62, 9.55) y=−1.32**, 2.45 m short of GAP_LAND (5, 12): "BAILED —
+landed it short", tumble **273–341** (69 ticks), resume 342. The recorded
+header's window (air 265-325, flip 306-325) predates all of it — the text's
+B@305 flip press now falls inside the tumble, dead.
+
+**The root is the freeze, not the sim.** The recorded window predates the
+current sim's law — #9122 bisected the win line's death to the #8520
+momentum fold (`cce1bf0`) and logged this bail as the same drift; the fresh
+headless drive of the same brain (`makeSearchBot` + `searchPad`, seed 7)
+carries the run on the shipped sim untouched: ollie **244**, the committed
+Kickflip **285**, touchdown **302** on the deck at (4.75, 11.09) — Indy +
+Kickflip + **Gap (500)** pay at the landing tick (306° at the law's read,
+over the 300 threshold), Manual720 pays at 433, **zero** tumble ticks and
+zero bails over 700. The mechanism was whole; only the recorded RUN was
+stale — the #9114 shape exactly (the recorder's documented caveat: a
+physics merge moves the route under the frozen open-loop pads).
+
+**The kicker's geography was measured and rejected as the fix site.** K1 is
+shared infrastructure, and the sweep says five of the six crossing lines
+*want* the bare crest roll: v0 and v10 crest-roll the same lip (vy 0.40) and
+ride the south-wall landing at phase=play — the win line's done@1046 and the
+ramp line's done@1029 pins ride on it; man/carry crest-roll at x=6 and land
+the wall the same way; v4/v5/v0h ollie the lip (vy 5.95) and clear to the
+deck. Only v3 carries a trick at the moment of the short landing — a bail
+needs a trick in the air, and the bare roll has none. A lip that throws the
+drop-away would move all six traces: the churn is the harness, not the
+surgical field claim. The re-cut is the honest fix — the #8694/#8832/#9114
+way: the fresh drive frozen as text, the sim hearing zero bytes.
+
+**The re-cut.** v3 re-derived: `makeSearchBot` + `searchPad` stepped headless
+against the shipped sim at seed 7, the fresh 700-tick drive frozen as text;
+the open-loop replay of the new text reproduces the recorded drive
+tick-for-tick (**0 hash mismatches / 700**). grindbaseline's flip-run
+markFrom re-seated 250 → 263 (frames at 263/293/323 land on air / mid-flip /
+landing+manual). The sweep leaves every other stream byte-identical — the
+change is the recording, and grindcheck's v0/v4/v5/v10 pins stand
+byte-exact.
+
+**The row.** grindcheck's `#9233 THE FLIP RUN CARRIES` drives the frozen v3
+stream and pins the carry: zero tumble ticks and zero bails over 700, the
+gap-air touchdown at 302 rides the deck (z ≥ 10 — the south wall ends at
+10), and the wire pays the carried line at the landing tick
+(trick:Kickflip + trick:Gap — the trench cleared without touching it, the
+designed beat). **Prove-red:** re-freeze the pre-recut text (git holds it)
+and the row reddens alone — tumble=69, bail=1, the flip landing 255° at
+(3.62, 9.55) on the wall, only `trick:Indy` on the wire, no Gap — while the
+other 1579 rows stay green (measured against the suite at this head).
+grindcheck ALL GREEN with the row; eslint clean; the scoped lint gates
+green; build clean.
+
+**Companions, logged not claimed.** The word's missing A/T is the same
+route drift's other landing and stays filed — one spare per pass (#7558).
+The v3 family's identity moves with the re-cut: the committed flip is now
+the Kickflip at 285 (the old text's B@258/B@305 presses are the stale
+drive's), and the recorded window is the one measured above — the streams
+file's provenance note carries the numbers forward.
