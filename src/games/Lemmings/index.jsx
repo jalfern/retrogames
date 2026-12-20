@@ -1499,8 +1499,16 @@ const LemGame = () => {
                 return
             }
             if (sc !== 'play' || pausedRef.current) return
+            // #9424 the panel owns its taps BEFORE the wheel turns: a thumb on
+            // the FF hold, the dial, a skill chip or PAUSE is UI, not a takeover.
+            // The old order killed the WATCH oracle on any pointerdown — hold FF
+            // to speed the proven demo up and the watcher died with it, walking
+            // all nine lemings to their graves (probe: dead 9 / exited 0 with
+            // FF; the same board without it: exited 4 / dead 0). #1637's rule is
+            // a thumb ON THE HILL, and the hill is the stage, not the chrome:
+            // stage taps still take the wheel below.
+            if (e.target.closest && e.target.closest('[data-lem-panel]')) return
             if (watchingRef.current) { watchingRef.current = false; setWatching(false); playWatchStop() } // #1637 a thumb on the hill takes the wheel
-            if (e.target.closest && e.target.closest('[data-lem-panel]')) return   // the panel owns its taps
             const p = stagePoint(e)
             if (!p) return
             pressId = e.pointerId

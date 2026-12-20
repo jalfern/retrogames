@@ -181,5 +181,13 @@
     "issues": [
       "#9409"
     ]
+  },
+  "Lemmings": {
+    "last": "2026-12-20T19:45:00Z",
+    "found": 1,
+    "note": "scout (SCOUT LEMMINGS-LITE round, #9424, slot b): played as a player — attract (the solver's proven line replaying on screen, a climber scaling the spire face), a desktop run on real keys (climber off the stock, walker turn-at-wall, the intro card's win-condition line), the WATCH oracle seat (SPIRE won at 1x: exited 4 / dead 0), the NUKE / dial / PAUSE chrome, and both phone legs on the CDP touch path (390x844 shows the #1748 rotate hint over a live board; 844x390 plays with the six-skill panel — BUILDER included, covering the registry pad's missing Digit6 — and a legible board); zero pageerrors on every leg. found: 1 — the WATCH oracle died to the player's own thumb on the CHROME: onStageDown released the watcher on ANY window pointerdown and the panel's early-return sat one line BELOW the release, so holding FF to speed the proven demo up (or tapping the dial, PAUSE, a skill chip, NUKE) unseated the oracle and the nine walkers died with no skills applied (probe: dead 9 / exited 0 with FF held; the same board un-FF'd: exited 4 / dead 0). Built + shipped same session (top gap): the panel owns its taps BEFORE the wheel turns — the [data-lem-panel] early-return moved above the #1637 release, so panel chrome is UI and only a thumb ON THE HILL (stage tap) takes the wheel; proof: the WATCH+FF probe re-run wins with the proven line's hash byte-identical (exited 4 / dead 0, hash 79e8d574 = the 1x win), and the stage-tap takeover probe still unseats (seated true → false). Ruled out by play, not filed: the phone landscape board (small but legible at 844x390 — viewport height + app chrome, not a game defect), the portrait rotate hint (#1748 law, by design), builder reachability (panel chip), attract replay + float certification, turn-at-wall (#3849 fall law). No earlier Lemmings scout entry — first round.",
+    "issues": [
+      "#9424"
+    ]
   }
 }
