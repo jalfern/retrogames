@@ -441,7 +441,10 @@ const OutRunGame = () => {
             // speed, so it must read at a glance on any of the five stage skies.
             text(gs.gear === 0 ? 'LOW' : 'HIGH', W - 12, 44, 11, gs.gear === 0 ? '#ffa04f' : '#8ce0ff', 3, 'right', 2)
             text(`STAGE ${gs.depth + 1}/5`, W / 2, 17, 10, '#ffd23f', 2)
-            text(`SCORE ${String(Math.round(gs.score)).padStart(6, '0')}`, 12, 42, 11, '#e9f7ff', 2, 'left')
+            // SCORE sits outside the 26px bar like the gear readout, so it gets the
+            // same #7347 dark-outline treatment (#9431 art pass): glow-only white
+            // fill washed out against the bright DESERT / COUNTRYSIDE skies.
+            text(`SCORE ${String(Math.round(gs.score)).padStart(6, '0')}`, 12, 42, 11, '#e9f7ff', 2, 'left', 2)
         }
 
         const draw = () => {
