@@ -1389,7 +1389,21 @@ const GrindCityGame = () => {
         let bedT = 0
         // #5655 slice 166 — the last bed gain the scheduler spoke (state probe).
         let bedGain = 1
-        const CAM_FOV = { chase: 72, action: 96, replay: 92, tour: 82 }
+        // #9340 — THE HUG at the lens. The slice's reference frames read the
+        // skater at 15-25% of frame height; the run-flat cruise read him at
+        // ~10%. The chase POSE cannot come closer: the camera's own law suite
+        // fences it — grindcamcheck's L8 band-hug seats prove the inward-seat
+        // ideal lands IN the street band's face keep-off (needs the ~5.6 m
+        // reach + dolly), L2b needs the bowl line to cross the rim, L4 the rail
+        // walk the fly-over height — every dolly-in vacates a non-vacuity
+        // proof. The lens is the free axis: 72° vertical put the plaza's whole
+        // width in frame around a small subject; 50° presses the world around
+        // the skater the way the sheets do (cruise read ~16%, stand ~19%,
+        // bomb ~15% — the band), and the speed tells are untouched: the dolly
+        // (RIDE_BACK/RIDE_LEAD) and the lens punch (FOV_RIDE · rideJuice,
+        // FOV_PIN · camPinch) ride on top of the same base, so the ride still
+        // looks its speed. grindcamlens' ceiling (72+12+9) only bounds above.
+        const CAM_FOV = { chase: 50, action: 96, replay: 92, tour: 82 }
 
         const pad = () => ({
             left: !!(keysRef.current.ArrowLeft || keysRef.current.KeyA),
