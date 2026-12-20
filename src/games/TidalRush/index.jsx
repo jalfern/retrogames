@@ -2075,6 +2075,10 @@ const TidalRushGame = () => {
                     if (hud.p2rank) hud.p2rank.textContent = `P${rankAt(gs, 1)}/${gs.crafts.length}`
                 }
             }
+            // #9279 couch two-player — P1's column keeps its #3389 inset idiom
+            // in the source; the couch pull-left-of-the-seam is written here,
+            // same DOM-ref law as the rest of the HUD, same var in both arms.
+            if (hud.col1) hud.col1.style.right = couchSplit ? 'calc(50% + 0.75rem + var(--sar, 0px))' : 'calc(0.75rem + var(--sar, 0px))'
             if (hud.boost) hud.boost.style.width = `${Math.round(p.boost * 100)}%`
             // #9229: the dead button answers back — while B is held on an
             // EMPTY meter the bar glows (sim-time decay, #9206 law), and the
@@ -3275,7 +3279,7 @@ const TidalRushGame = () => {
                     </div>
                     <div ref={setHud('countText')} className="text-8xl font-black italic text-yellow-300 [@media(max-height:500px)]:text-3xl" style={{ textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #0a6' }} />
                 </div>
-                <div className="absolute text-right text-cyan-50" style={{ top: 'calc(5.25rem + var(--sat, 0px))', right: couchUI && !netUi ? 'calc(50% + 0.75rem + var(--sar, 0px))' : 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute text-right text-cyan-50" ref={setHud('col1')} style={{ top: 'calc(5.25rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <div className="bg-black/45 border border-cyan-300/30 rounded px-3 py-1.5">
                         <div className="text-[9px] tracking-widest opacity-70">SPEED</div>
                         <div ref={setHud('speed')} className="text-2xl font-black leading-6">0<span className="text-[10px]"> km/h</span></div>
