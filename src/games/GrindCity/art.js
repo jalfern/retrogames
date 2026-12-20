@@ -3523,19 +3523,25 @@ export function stepParticles(p, dt) {
 // spin's path orbits, a flip's runs straighter under the turning deck —
 // the path trace is the rotation made visible, the way the feel reference
 // traces its arc. Ours alone: gold (the line's colour, the score's voice),
-// additive, tapering tail-to-head, fading TRACE_FADE seconds after
-// touchdown. One arc per air: the cabinet clears the buffer on the rising
+// normal-blended — additive blew the stroke to white over the pale
+// concrete — tapering tail-to-head like a brushstroke, fading TRACE_FADE
+// seconds after touchdown. One arc per air: the cabinet clears the buffer on the rising
 // edge, so a chained line carries one short curve per trick, not one long
 // smear. Presentation by construction: the sim never hears about it — the
 // cabinet feeds it stateOf's own airTrickOn gate and the board's rendered
 // world spot — so RUN_V, pins and the replay wire stay frozen.
-export const TRACE_N = 22        // samples ≈ 0.37 s at 60 fps — a short curve
+export const TRACE_N = 12        // samples ≈ 0.2 s at 60 fps — a short curve
 export const TRACE_FADE = 0.6    // s after the air ends before the trace is gone
 
 export function buildTrace(scene) {
     const geo = new THREE.BufferGeometry()
     const pos = new Float32Array(TRACE_N * 2 * 3)
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    // vertex alpha is the comet: full at the board, gone at the tail — a
+    // flat solid ribbon read as a wedge of geometry, the fade reads as a
+    // stroke the board leaves behind.
+    const col = new Float32Array(TRACE_N * 2 * 4)
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 4))
     const idx = []
     for (let i = 0; i < TRACE_N - 1; i++) {
         const a = i * 2
@@ -3544,7 +3550,7 @@ export function buildTrace(scene) {
     geo.setIndex(idx)
     const mat = new THREE.MeshBasicMaterial({
         color: 0xffd35e, transparent: true, opacity: 0, side: THREE.DoubleSide,
-        fog: false, blending: THREE.AdditiveBlending, depthWrite: false,
+        fog: false, depthWrite: false, vertexColors: true,
     })
     const mesh = new THREE.Mesh(geo, mat)
     mesh.frustumCulled = false
@@ -3574,6 +3580,7 @@ export function stepTrace(trace, camera, dt) {
         return
     }
     const p = trace.pos
+    const col = trace.geo.attributes.color.array
     const cam = camera.position
     for (let i = 0; i < n; i++) {
         const x = trace.samples[i * 3], y = trace.samples[i * 3 + 1], z = trace.samples[i * 3 + 2]
@@ -3593,13 +3600,17 @@ export function stepTrace(trace, camera, dt) {
         const wl = Math.hypot(wx, wy, wz) || 1
         wx /= wl; wy /= wl; wz /= wl
         const t = i / (n - 1)                    // 0 = tail (oldest), 1 = head (newest)
-        const w = 0.035 + 0.095 * t              // tail thin → head wide
+        const w = 0.015 + 0.05 * t               // a hairline: thin tail → full at the board
         p[i * 6] = x - wx * w; p[i * 6 + 1] = y - wy * w; p[i * 6 + 2] = z - wz * w
         p[i * 6 + 3] = x + wx * w; p[i * 6 + 4] = y + wy * w; p[i * 6 + 5] = z + wz * w
+        // the comet: alpha 0 at the tail, 1 at the board
+        col[i * 8] = 1; col[i * 8 + 1] = 1; col[i * 8 + 2] = 1; col[i * 8 + 3] = t * t
+        col[i * 8 + 4] = 1; col[i * 8 + 5] = 1; col[i * 8 + 6] = 1; col[i * 8 + 7] = t * t
     }
     trace.geo.attributes.position.needsUpdate = true
+    trace.geo.attributes.color.needsUpdate = true
     trace.geo.setDrawRange(0, (n - 1) * 6)
-    trace.mat.opacity = 0.85 * trace.fade
+    trace.mat.opacity = 0.7 * trace.fade
     trace.mesh.visible = true
 }
 

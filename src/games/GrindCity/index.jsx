@@ -6127,7 +6127,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             mid-run, right under the clock the eye already
                             visits. Gold = the line's own colour. MOUNT IS THE
                             GATE: it lives in the play fragment alone. */}
-                        <div ref={hud.lineReadout} data-q="line-readout" className="pointer-events-none absolute left-1/2 top-[8.5%] whitespace-nowrap text-3xl font-black italic tracking-wide text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.85)] transition-opacity duration-150 [@media(pointer:coarse)_and_(max-width:480px)]:top-[calc(6.5rem+var(--sat,0px))]" style={{ opacity: 0, transform: 'translate(-50%,0)' }} />
+                        <div ref={hud.lineReadout} data-q="line-readout" className="pointer-events-none absolute left-1/2 top-[11%] whitespace-nowrap text-3xl font-black italic tracking-wide text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.85)] transition-opacity duration-150 [@media(pointer:coarse)_and_(max-width:480px)]:top-[calc(6.5rem+var(--sat,0px))]" style={{ opacity: 0, transform: 'translate(-50%,0)' }} />
                         <div ref={hud.score} className="absolute bottom-3 left-3 text-4xl font-black italic text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.85)]" />
                         <div ref={hud.mult} className="absolute bottom-16 left-3 text-xl font-black italic text-white drop-shadow-[0_2px_0_rgba(0,0,0,.85)]" />
                         <div ref={hud.combo} data-q="pts" className="absolute bottom-[3.75rem] left-3 text-sm font-bold tracking-widest text-white/90" />
