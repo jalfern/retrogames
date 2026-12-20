@@ -7,6 +7,14 @@
       "#9456"
     ]
   },
+  "SkyhookSalvage": {
+    "last": "2026-12-20T21:20:00Z",
+    "found": 1,
+    "note": "scout (SCOUT SKYHOOK SALVAGE round, #9454, slot b): played as a player - attract, a full desktop session on real keys with a ~300 ms state probe (survey -> winch lower -> haul -> stow cycles to score 1400, storm 0.12 -> 0.62, the strike fuse warning on its ~9 s cadence nine times on leg 2), three probe iterations to learn the winch state machine (stowed/lowering/hooked/hauling/retracting), a sea leg and both phone legs at 390x844 (tap seats, stick pad + WINCH chip render, zero pageerrors); found 1 - the cabinet has no memory: no TOP/HIGH SCORE anywhere and zero localStorage in the game, while the repo ships arcade.<game>.top a dozen times (Joust, QBert, Tetris...). Ruled out by play, not filed: the deck set-down (+400) - the attract win-proof flies the carry-and-set-down cycle and the carry HUD states the band as numbers, the probe's miss was skill (hauling aboard instead of carrying low over a deck); the strike cadence (fires on schedule); the sea leg's 210 m climb (probe artifact - stale held keys from the main leg made up outrank down, not a game law); the phone legs (clean); the README's own #6957 deferred items (recorded there, not new). BUILT same session (top): arcade.skyhooksalvage.top behind try/catch (Joust's law - private mode forgets, never throws), loaded at mount and live-updated the moment the score passes the record so a closed tab keeps the run; TOP line + NEW HIGH SCORE tag on the over-card, TOP line on the attract card once a record exists, top in the harness feedback state; proof: browser leg (record -> die -> NEW HIGH SCORE -> reload -> attract TOP -> worse run shows TOP without the tag, localStorage read back), eslint/skyhookcheck/build green. First Skyhook round.",
+    "issues": [
+      "#9454"
+    ]
+  },
   "RType": {
     "last": "2026-12-20T16:40:00Z",
     "found": 0,
