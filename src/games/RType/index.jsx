@@ -611,11 +611,28 @@ export default function RType() {
             // that is exactly where the WEAR disc used to land.
             const pad = parseFloat(getComputedStyle(wrap).paddingBottom) || 0
             const availH = r.height - pad
-            // RETRO integer scale (docs/ART.md: the original machine's pixels,
-            // 5 s recognition): a fractional fit (3.214x at 1280x720) resamples
-            // every edge unevenly and the whole cabinet shimmers. Floor to whole
-            // pixels — the flex wrapper letterboxes evenly around it.
-            const sc = Math.max(1, Math.floor(Math.min(r.width / W, availH / H)))
+            const fit = Math.min(r.width / W, availH / H)
+            // RETRO integer scale on the fine-pointer glass (docs/ART.md: the
+            // original machine's pixels, 5 s recognition): a fractional fit
+            // (3.214x at 1280x720) resamples every edge unevenly and the whole
+            // cabinet shimmers. Floor to whole pixels — the flex wrapper
+            // letterboxes evenly around it.
+            //
+            // #9183 (scout round 5) — the phone glass gets its pixels. On a
+            // coarse-pointer viewport the integer floor strands the cabinet:
+            // a 390 px-wide phone floors 1.22 to 1 (a 320 px field, 82% of the
+            // width, ~300 CSS px of dead black between field and thumb row in
+            // portrait) and an 844 px landscape floors 1.74 to 1 (the same box
+            // inside ~260 px of margin a side) — the smallest, farthest field
+            // in the house on the surface Jon's rules put first. The recorded
+            // integer reason is a desktop-coefficient argument, not a phone
+            // one (fit <= 2.6x here), and this canvas already renders
+            // `pixelated`. Touch viewports therefore take the fractional fit
+            // when it is >= 1 — never below cabinet size, which keeps #9139's
+            // overflow pin the answer on a pad-band landscape — and desktop
+            // keeps the whole-pixel floor byte-identical.
+            const touch = window.matchMedia('(pointer: coarse)').matches
+            const sc = touch && fit >= 1 ? fit : Math.max(1, Math.floor(fit))
             canvas.style.width = `${W * sc}px`
             canvas.style.height = `${H * sc}px`
             // #9139 — when the reserved band leaves less than the field's own
@@ -625,8 +642,28 @@ export default function RType() {
             // and the field's bottom strip rides the letterbox gap beside the
             // d-pad, above the face row (measured: face tops 292 vs field bottom
             // 224 at 844x390) — the gauge reads with the pad up.
+            //
+            // #9183 — the other half of the band law on touch: when the band
+            // leaves SLACK (portrait, where the width binds), centering strands
+            // the field above the thumb row; pin its bottom to the band so the
+            // gear row and the #9087 gauge ride beside the d-pad and the dead
+            // band dies. Fine pointers keep the even letterbox.
             const over = H * sc - availH
-            canvas.style.transform = over > 0 ? `translateY(${Math.round(over / 2)}px)` : ''
+            if (over > 0) {
+                canvas.style.transform = `translateY(${Math.round(over / 2)}px)`
+            } else if (touch) {
+                // measured, not derived: the centered rect is the truth (the
+                // flex baseline is not the content box the fit computed
+                // against — a derived slack overshot onto the pad band once
+                // already). Clear, read, and drop the field's bottom exactly
+                // onto the band's top edge so the gear row rides the thumbs.
+                canvas.style.transform = ''
+                const cr = canvas.getBoundingClientRect()
+                const dy = r.bottom - pad - cr.bottom
+                canvas.style.transform = dy > 0 ? `translateY(${Math.round(dy)}px)` : ''
+            } else {
+                canvas.style.transform = ''
+            }
         }
         window.addEventListener('resize', resize)
         resize()

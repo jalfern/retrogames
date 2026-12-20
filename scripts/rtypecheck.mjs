@@ -5287,6 +5287,45 @@ const browser = await launch()
         await race.close()
     }
 
+    // #9183 (scout round 5) — the phone glass gets its pixels. The integer
+    // floor stranded the cabinet at 1:1 on coarse-pointer viewports: a 390 px
+    // phone got a 320 px field with ~300 CSS px of dead black between field
+    // and thumb row, an 844 px landscape the same box inside ~260 px of
+    // margin a side. Touch viewports now take the fractional fit when it is
+    // >= 1 and pin the field's bottom onto the pad band's top edge; fine
+    // pointers keep the whole-pixel floor, and a pad-band landscape never
+    // shrinks below the cabinet (its overflow pin is #9139's).
+    {
+        const fit = async (vp, touch) => {
+            const pg = await openGame(browser, { url: `${BASE}/r-type`, hook: '__rTest', touch, viewport: vp, wait: 400 })
+            if (touch) {
+                await pg.touchscreen.tap(vp.width / 2, vp.height / 2)
+                await pg.waitForTimeout(1600) // the pad mounts a rAF late; ResizeObserver re-fits
+            }
+            const m = await pg.evaluate(() => {
+                const cv = document.querySelector('canvas')
+                const cr = cv.getBoundingClientRect()
+                const wrap = cv.parentElement
+                const wr = wrap.getBoundingClientRect()
+                const pad = parseFloat(getComputedStyle(wrap).paddingBottom) || 0
+                return { w: Math.round(cr.width), h: Math.round(cr.height), bottom: Math.round(cr.bottom), contentBottom: Math.round(wr.bottom - pad), pad: Math.round(pad) }
+            })
+            await pg.close()
+            return m
+        }
+        const port = await fit({ width: 390, height: 844 }, true)
+        r.check('#9183 the portrait phone gets its pixels — the field fits the width, not the integer floor',
+            port.w > 340 && port.h > 240, `field=${port.w}x${port.h} pad=${port.pad}`)
+        r.check('#9183 the portrait field rides the thumb row — its bottom sits on the pad band\'s top edge',
+            Math.abs(port.bottom - port.contentBottom) <= 2, `bottom=${port.bottom} contentBottom=${port.contentBottom}`)
+        const land = await fit({ width: 844, height: 390 }, true)
+        r.check('#9183 a pad-band landscape never shrinks below the cabinet — the integer scale stands there',
+            land.w === 320 && land.h === 224, `field=${land.w}x${land.h} pad=${land.pad}`)
+        const desk = await fit({ width: 1280, height: 720 }, false)
+        r.check('#9183 the desktop keeps its whole-pixel scale — the fit is byte-identical',
+            desk.w === 960 && desk.h === 672, `field=${desk.w}x${desk.h}`)
+    }
+
     const frameA = await page.evaluate(() => window.__game && window.__game.frame())
     r.check('the canvas paints (contract frame is not black-static)', typeof frameA === 'string' && frameA.length > 5000, `frame ${frameA ? frameA.length : 'null'} bytes`)
 
