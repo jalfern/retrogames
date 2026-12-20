@@ -233,11 +233,16 @@ const BeeGame = () => {
         // fbm, shared with the tuft tints below, so a dry patch of ground grows
         // dry tufts. Square plane: fog ends at 86 m = the old circle's rim, so
         // the corners are 100 % fog and the silhouette never shows.
+        // #9455 gap #1: the #8499 mottle lived at 20-100 m wavelengths — one
+        // patch per visible field at flight height, so the plane still read as
+        // one flat green. Retuned so the dry-gold patches land at 5-25 m (read
+        // as meadow texture at play altitude) with a wider gain, and the dry
+        // end carries more gold so a sun-baked patch actually reads dry.
         const mottle = (x, z) => {
-            const n = Math.sin(x * 0.12 + 1.7) * Math.sin(z * 0.1 - 0.6)
-                + 0.5 * Math.sin(x * 0.3 - 3.1) * Math.sin(z * 0.26 + 2.2)
-                + Math.sin(x * 0.055 + 0.4) * Math.cos(z * 0.06 + 2.8)
-            return Math.max(0, Math.min(1, 0.5 + n * 0.26))
+            const n = Math.sin(x * 0.34 + 1.7) * Math.sin(z * 0.29 - 0.6)
+                + 0.55 * Math.sin(x * 0.13 - 3.1) * Math.sin(z * 0.11 + 2.2)
+                + 0.8 * Math.sin(x * 0.055 + 0.4) * Math.cos(z * 0.06 + 2.8)
+            return Math.max(0, Math.min(1, 0.5 + n * 0.3))
         }
         const gTex = keep(grassTex())
         gTex.wrapS = gTex.wrapT = THREE.RepeatWrapping
@@ -250,7 +255,7 @@ const BeeGame = () => {
         {
             const p = gGeo.attributes.position
             const cols = new Float32Array(p.count * 3)
-            const lush = new THREE.Color(0.8, 1.05, 0.9), dry = new THREE.Color(1.32, 1.2, 0.52), c = new THREE.Color()
+            const lush = new THREE.Color(0.62, 0.94, 0.74), dry = new THREE.Color(1.68, 1.42, 0.36), c = new THREE.Color()
             for (let i = 0; i < p.count; i++) {
                 c.lerpColors(lush, dry, mottle(p.getX(i), p.getZ(i)))
                 cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b
