@@ -271,6 +271,23 @@ brain gate). See the GP README for the full seat design and mutant history.
 
 ## Honest gaps (filed to QA as the polish pass)
 
+- **CLOSED (#9347, scout slot d 2026-12-20):** the attract selector's course
+  preview (#502 item 5) drew as a 1px hairline at 32% alpha straight over the
+  live 3D scene — against the sunset canyon it was a faint smudge, so a player
+  cycling courses with ‹ › could not SEE the track shape they were picking (the
+  2D twin stamps the same preview on its own opaque selector panel, where it
+  reads fine). Scout repro: desktop attract → crop the selector band → the
+  loop is `rgba(122,232,255,0.32)` at `lineWidth max(1, 1.4u)` over a bright
+  scene, invisible next to the kart. Fix: the preview rides an opaque dark
+  seat (`rgba(8,14,24,0.9)`, rounded, panel-family cyan hairline border) with
+  a near-opaque cyan line (`rgba(150,240,255,0.92)` at
+  `lineWidth max(2, 1.8u)`) — readable over any backdrop. The drawn seat IS
+  the contract rect (`attractPrev()` hook, #7910 one-geometry law); the
+  browser gate samples it: a 2px grid over the seat must find ≥ 25% of its
+  samples dark-opaque (a ≥ 220, rgb sum < 150 — the line may cross any
+  corner, so no single sample) and ≥ 6 bright-cyan line pixels (the old
+  hairline composites at a ≈ 82 and reads zero on both).
+
 - **CLOSED (#9186, scout slot e 2026-12-20, #7294 rotation):** the attract's
   green pill promises `Y — WATCH THE PROVEN ROUTE` and the ▶ button seats the
   prover in one tap — but a bare Y on the title fell through the attract
