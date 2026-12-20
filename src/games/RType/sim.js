@@ -78,6 +78,16 @@ export const DOBK_ALT = {
     hp: 30,           // four more hits of appetite — the gamble ends hotter
     fan: [-0.32, -0.16, 0, 0.16, 0.32],
     fanSpeed: 1.5,
+    // #9191: the road's gate paces — the straight gate plants and batteries
+    // (#2911's law), but a bridgehead on the taken road is a place under
+    // threat, so its guardian walks a beat instead: between the station and a
+    // hand's width left of it. The retreat half of the beat carries the snap —
+    // two aimed rounds, faster than the fan, no ricochet. The maw's fan keeps
+    // its own telegraphed clock; the pace is a new verb, not a stat delta.
+    paceSpeed: 0.55,
+    paceLo: 64,       // pixels left of the station the patrol reaches
+    snapSpeed: 2.1,
+    snapEvery: 150,   // ticks between snaps, counted only while retreating
 }
 
 // #8024 item 2 — THE COLONY (leg 1's identity): the cabinet's first area is
@@ -1280,6 +1290,10 @@ function startDobk(gs) {
         max: Math.round((gs.route === 1 ? DOBK_ALT.hp : DOBK.hp) * gs.hpMul),
         mouth: 'closed', mouthT: DOBK.firstVolley + 30, // +30 = the opening window before volley one
         walkT: 0,          // stomp clock: runs always; footfalls mark it
+        // #9191: the road's gate paces its bridgehead instead of planting —
+        // it opens on the advance (dir -1) so the first beat never overlaps
+        // the maw's opening window; the snap clock only runs on the retreat.
+        pacing: gs.route === 1, dir: -1, snapT: DOBK_ALT.snapEvery,
         dyingT: 0, at: gs.tick, flashT: 0,
     }
     gs.events.push('dobkarrive')
@@ -1313,6 +1327,22 @@ function fireDobkAlt(gs) {
     const base = Math.atan2(tp.y - py, tp.x - px)
     for (const off of DOBK_ALT.fan) {
         gs.bullets.push({ id: gs.nextId++, x: px, y: py, vx: Math.cos(base + off) * DOBK_ALT.fanSpeed, vy: Math.sin(base + off) * DOBK_ALT.fanSpeed })
+    }
+    dk.flashT = 7
+    gs.events.push('dobkfire')
+}
+
+// #9191 the retreat snap: two aimed rounds — faster than the fan (2.1), no
+// ricochet, no tag the lane field skips — fired only while the gate walks back
+// onto its station. The maw still telegraphs the fan on its own clock; the
+// snap is the pace's own answer, a second verb on the retreat half of the beat.
+function fireDobkSnap(gs) {
+    const dk = gs.dobk
+    const px = dk.x + 6, py = DOBK.mouthY
+    const tp = nearestPilot(gs, px, py)
+    const base = Math.atan2(tp.y - py, tp.x - px)
+    for (const off of [-0.06, 0.06]) {
+        gs.bullets.push({ id: gs.nextId++, x: px, y: py, vx: Math.cos(base + off) * DOBK_ALT.snapSpeed, vy: Math.sin(base + off) * DOBK_ALT.snapSpeed })
     }
     dk.flashT = 7
     gs.events.push('dobkfire')
@@ -2010,6 +2040,22 @@ function runWorld(gs, pad, frozen, pad2) {
     const dk = gs.dobk
     if (dk && dk.dyingT === 0) {
         if (dk.x > dk.targetX) dk.x += dk.vx
+        else if (dk.pacing) {
+            // #9191: the road's gate does not plant — it paces its bridgehead.
+            // The beat runs between the station and the alley a hand's width
+            // left of it: advancing (dir -1) toward the pilots' lanes,
+            // retreating (dir +1) back onto the station. The retreat half of
+            // the beat carries the snap volley; the maw keeps its own clock.
+            const lo = gs.camX + DOBK.station - DOBK_ALT.paceLo
+            const hi = gs.camX + DOBK.station
+            dk.x += dk.dir * DOBK_ALT.paceSpeed
+            if (dk.x <= lo) { dk.x = lo; dk.dir = 1 }
+            else if (dk.x >= hi) { dk.x = hi; dk.dir = -1 }
+            if (dk.dir > 0) {
+                dk.snapT -= 1
+                if (dk.snapT <= 0) { fireDobkSnap(gs); dk.snapT = DOBK_ALT.snapEvery }
+            }
+        }
         dk.walkT += 1
         if (dk.walkT % 26 === 0) gs.events.push('dobkstep') // the ground takes note
         if (dk.flashT > 0) dk.flashT -= 1

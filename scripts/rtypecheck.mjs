@@ -4717,6 +4717,66 @@ if (MUTANT) {
 }
 
 {
+    // #9191 the road's gate paces: the stat delta is gone. On the taken road
+    // the gate walks a beat over its bridgehead instead of planting (the
+    // straight gate keeps #2911's plant-and-battery law — the fork forks),
+    // and the retreat half of the beat carries the snap: two aimed rounds at
+    // snapSpeed, no ricochet. The fan keeps its own telegraphed clock.
+    const gs = makeGame(2)
+    gs.route = 1
+    gs.leg = 3
+    gs.camX = STAGE_END3
+    step(gs, {})
+    gs.ship.inv = 999999
+    r.check("#9191 the road's gate arrives with a pace in it — not a plant",
+        !!gs.dobk && gs.dobk.pacing === true && gs.dobk.dir === -1,
+        `pacing=${gs.dobk ? gs.dobk.pacing : 'n/a'} dir=${gs.dobk ? gs.dobk.dir : 'n/a'}`)
+    let walked = 0
+    while (walked < 500 && gs.dobk.x > gs.dobk.targetX) { step(gs, {}); gs.events.length = 0; walked++ }
+    const lo = gs.camX + DOBK.station - DOBK_ALT.paceLo
+    const hi = gs.camX + DOBK.station
+    let sawRetreat = false, stepMax = 0, minX = Infinity, maxX = -Infinity
+    let prev = gs.dobk.x
+    for (let i = 0; i < 600; i++) {
+        step(gs, {}); gs.events.length = 0
+        if (gs.dobk.dir > 0) sawRetreat = true
+        stepMax = Math.max(stepMax, Math.abs(gs.dobk.x - prev))
+        minX = Math.min(minX, gs.dobk.x); maxX = Math.max(maxX, gs.dobk.x)
+        prev = gs.dobk.x
+    }
+    r.check("#9191 the road's gate paces its bridgehead — the beat runs station-to-alley and back, and never plants",
+        sawRetreat && stepMax <= DOBK_ALT.paceSpeed + 1e-9 &&
+        maxX <= hi + 1e-9 && minX >= lo - 1e-9 && hi - minX > DOBK_ALT.paceLo - 1,
+        `sawRetreat=${sawRetreat} stepMax=${stepMax.toFixed(2)} x∈[${minX.toFixed(1)},${maxX.toFixed(1)}] lo=${lo} hi=${hi}`)
+    // the snap: forced onto the retreat beat mid-patrol with the clock at
+    // zero and the maw quiesced — the volley answers, two aimed rounds at
+    // snapSpeed, no bounce
+    gs.dobk.x = lo + DOBK_ALT.paceLo / 2
+    gs.dobk.mouth = 'closed'; gs.dobk.mouthT = 999
+    gs.dobk.dir = 1; gs.dobk.snapT = 1; gs.bullets.length = 0
+    step(gs, {})
+    const snap = gs.bullets
+    r.check("#9191 the retreat carries the snap — two aimed rounds at 2.1, no ricochet",
+        snap.length === 2 && snap.every((b) => !b.bounce) &&
+        snap.every((b) => Math.abs(Math.hypot(b.vx, b.vy) - DOBK_ALT.snapSpeed) < 1e-9),
+        `n=${snap.length} bounce=${snap.filter((b) => b.bounce).length} speeds=${snap.map((b) => Math.hypot(b.vx, b.vy).toFixed(2)).join(',')}`)
+    // and the advance carries no snap: the same clock at zero, dir -1 — the
+    // volley is the retreat's only (the fan's own rounds run at fanSpeed)
+    gs.dobk.dir = -1; gs.dobk.snapT = 0; gs.bullets.length = 0
+    step(gs, {})
+    r.check("#9191 the advance carries no snap — the volley is the retreat's only",
+        !gs.bullets.some((b) => Math.abs(Math.hypot(b.vx, b.vy) - DOBK_ALT.snapSpeed) < 1e-9),
+        `n=${gs.bullets.length}`)
+    const g0 = makeGame(2)
+    g0.leg = 3
+    g0.camX = STAGE_END3
+    step(g0, {})
+    r.check("#9191 the straight road's gate still plants — the fork forks",
+        !!g0.dobk && g0.dobk.pacing !== true,
+        `pacing=${g0.dobk ? g0.dobk.pacing : 'n/a'}`)
+}
+
+{
     // Winnable to the end: the gamble pays all the way — the same autopilot
     // that clears the straight road flies the hidden road's whole run and
     // brings the road's gate down. The honest floor is one (#8493's law).
