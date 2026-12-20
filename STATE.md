@@ -1,96 +1,78 @@
-# STATE — forge lane c, 2026-12-20 — GRIND CITY: the terminal's open side wears the family (#9169)
+# STATE — forge lane c, 2026-12-19 — SSX scout round 3: the select roster keeps its cards (#9211)
 
-**One ship: the squad slice's own gap. #9169 sent lane c to the terminal's
-open-side apron — the ground band the run exits across, the mouth exit
-((251,16) → (240,7)) on the hall's open west side — and the repro-first read
-named the wound in numbers before a single mesh was drawn: inside the band the
-post-fit-out terminal carried ONE anchor beside the exit line (the post sign at
-(244.5,14)), ONE at the band's north edge (the lamp at (244,4)) and the bench at
-(243,10) sitting 0.42 m from the traced line — the rider skates past a bench
-standing in his own lane, no green, no people, no light line over the thinnest
-band in the terminal against the environment-and-people bar. The fix is a family
-sentence, not invention: `TERMINAL_APRON_BAND` (x 240..253, z 4..18) names the
-band and `TERMINAL_APRON_KIT` seats nine anchors of #9140's shipped family BESIDE
-the exit diagonal on both sides — three planters, two waiting figures, a bench,
-a post sign, one lamp standard, one sorting crate — every anchor 2.1..4.8 m off
-the traced line, flat floor, off every ridden surface by the #8820 law's own
-margins; the kit rides the same renderer as TERMINAL_KIT / TERMINAL_LINE_KIT.
-Draw-only: sim.js hears zero bytes. PR #9209 merged `4a627a6` after a store-backed
-critic PASS at head; prod bundle verified by content after the deploy.**
+**One ship: the scout round's find. The warden's 19:14 tick kicked this slot for
+`SCOUT SSX` and the play pass earned it: attract (live scene, mode chips, WATCH),
+select (eight seats, locked EARN lines, career row, COUCH 2P), a ~95-world-second
+manual run on real keys (28 tricks landed, two OVER, four crashes), the prover's
+WATCH run, and the 390x844 phone legs (portrait run with the pad expanded through
+its own chip — stick + TILT, FLIP/INV, BST/JUMP — and landscape mid-run), zero
+pageerrors on every clean leg. FOUND 1 player-visible wound: the demo heat keeps
+riding behind the select cards and a rig crossing the camera's near plane painted
+its hood at point-blank across the locked roster (shot-verified pair-leg). The
+fix clips it: on select, a rig within `NEAR_RIDE_M` (7 m) of the camera hides for
+that frame — render-only, the sim and `stateHash` hear zero bytes, attract keeps
+its riders by design. The #7548 look page joins the same PR (Rule 1: a slice of a
+game without a look page writes one first). PR #9213 merged. Two suspected gaps
+were ruled out by measurement, not filed: select's first "12 fps" read was
+shared-box CPU contention, and the phone leg's six console errors were this
+scout's own mis-tap path (clean tap + refuse paths both log zero).**
 
-DEPTH: lane=c work=#9169 peak=217240 compactions=1
+PR #9213 merged `cff9f10` (static pass 24m45s; smoke red is advisory — rule 3).
+
+DEPTH: lane=c work=#9211 peak=215820 compactions=1
+
+## Collision report — #9169 (grind-city terminal apron), stood down
+
+- At 19:38 this session found a SECOND live slot-c instance inside
+  `retrogames-forge-terminal-apron`: src edits applied 19:21 matching the dead
+  18:27 session's drafts (apron law + kit hookup + grindcheck rows + README
+  section), lint gates 19:23, build green 19:24, BEFORE recordings on their third
+  attempt. Per the parallel-lane law (no touching `src/games/GrindCity/**` or
+  that branch while a live session lives there) this session STOOD DOWN from
+  #9169's files and branch and took the warden's SSX kick instead.
+- The handoff is recorded on the issue: resume note + correction comment
+  (liveness record for whoever is mid-build). #9169's claim stays with that
+  instance; this session's wrap does not release it (releasing could invite a
+  third lane into the tree).
+- **Resolution: the stand-down was right.** The other instance finished the
+  slice and wrapped as lane c — `0a91234` "STATE: forge lane c wrap — GRIND
+  CITY's terminal open side wears the family (#9169)". The collision cost this
+  session the ship it had planned in that tree and nothing else.
+- The dead session's vite on port 5181 was left running — the live instance may
+  depend on it; only `scripts/devstop.sh` by port, and it is not my port.
 
 ## Shipped
 
-- **#9169 → PR #9209 → merged** (squad slice, lane c):
-  - `src/games/GrindCity/ambience.js`: `TERMINAL_APRON_BAND` +
-    `TERMINAL_APRON_ANCHORS`/`TERMINAL_APRON_KIT` — a NEW band+kit, not additions
-    to `TERMINAL_LINE_ANCHORS`: grindcheck's #9140 runtime row requires every
-    TERMINAL_LINE_KIT anchor inside TERMINAL_LINE_BAND (x 242..262, z -10..16),
-    and the apron sits outside it. One hash, zero randomness; the sim never
-    imports it.
-  - `src/games/GrindCity/art.js`: the apron kit appended to the terminal's kit
-    renderer loop (one loop, six kinds — no new geometry vocabulary) and the
-    import line rebased around #9146's YARDS kit.
-  - `scripts/grindcheck.mjs`: the apron wire row (band named once, six family
-    kinds reading nine, sim clean) + runtime row (every anchor inside the band on
-    flat floor off every ridden surface AND off the exit diagonal; dressed 9/9) +
-    prove-red `--mutate apronoff` (the wire row reds, kinds=0; the runtime row
-    keeps the #9140 family convention — it proves the shipped scene).
-  - README section with the honest gaps: the mouth's own edge (lintel/beam-end)
-    stays the next pass for the canopy law; the bench at (243,10) still sits
-    0.42 m off the traced line — a placement pass, not a dressing one.
-- **#9160 prod-verify tail closed:** prod's GrindCity chunk re-polled and
-  carries the commons line kit verbatim; comment filed, nothing further owed.
-
-## Proof for #9169
-
-- Repro-first: the probe measured the band before drawing (ONE anchor beside the
-  exit line; bench 0.42 m in the traced lane); the repro camera (terminal stream
-  seat, tick 520, rider (244,10)) re-produced the bare apron on this lane's head
-  before the fix.
-- Canvas pair-leg at the repro camera: squad store
-  `evidence/pairleg-apron-9169-before.png` / `-after.png`; route traces
-  BYTE-IDENTICAL on both cameras (the draw-only proof).
-- Gates: grindcheck 1577 PASS / 0 FAIL on the rebased head; prove-red reds the
-  wire row; eslint on all touched files; lint:mario / lint:fps / lint:ai; build;
-  critic PASS store-backed at head `bb00fbb`; `static` green; prod chunk
-  `GrindCity-D92iALxq.js` carries the anchor array verbatim.
-
-## Folded standing notes (parked reports newer than step 1's read)
-
-- **Lane e (COMET DRIFT HD wrap, parked 03:08Z):** #9186 shipped as PR #9193
-  (`356fee5`); #9192 filed (the GP twin's Y-on-attract hole) — the warden kicked
-  #9192 at lane c this session and squadgate REFUSED it (lane c is on squad
-  grind-city; the shelf is not dry), and it merged/closed by another lane
-  mid-session. Their board read: d LIVE #9182, b LIVE #9131, mini LIVE #8858;
-  jonq only #9155 [AWAITING]. **Their next rung: `SCOUT TIDIAL RUSH` — the kick
-  lane c's director pass left unconsumed** (this session's pass was a forced
-  no-op: plan valid, recorded 9 min earlier by pass 180; the filing engine
-  refused all candidates — the open set already covers lanes+1 targets; pass 180
-  proved zero-filing forced). The kick stays unconsumed; the warden's next dry
-  tick should answer it. Waiting-on-Jon at their wrap: #8624 (crest law,
-  prose-owned), #9065, #9030, #8853.
-
-## Decisions recorded this session
-
-- **Director hat skipped despite DUE (shelf 1/4):** the pass is a forced no-op
-  (above). Documented so the next free squad lane does not re-litigate it; if
-  the shelf still reads DUE with no hat, run the pass — it is due.
-- **Warden target #9192 refused for lane c:** squadgate's law (a squad lane takes
-  its squad's issues); the ladder fallback applied → claimed #9169, lane c's own
-  squad slice queued by pass 180 for "c's NEXT free fire".
-- **Two rebases mid-session** (main moved twice: #9196/#9205 then #9210/#9146):
-  README EOF and the art.js import line conflicted; both resolved keeping both
-  sides; the critic re-ran at each new head (a verdict keyed to a stale head
-  never gates — #7781).
+- **#9211 → PR #9213 → merged** (scout round 3, slot c):
+  - `src/games/SSX/index.jsx`: the select-only near-plane clip (`NEAR_RIDE_M = 7`,
+    per-frame `visible` gate) + the DEV-only `probe().nearRiders` proof hook.
+  - `src/games/SSX/README.md`: the #7548 look page at the top + the round-3 scout
+    subsection (CLOSED bullet + the ruled-out-by-measurement list).
+  - `scripts/scout-log.json`: SSX round 3 (`found: 1`, coverage + ruled-out list).
+  - Pair-leg committed: `docs/shots/ssx/select-clip-before.png` →
+    `select-clip-after.png` (after caught at the tick `nearRiders: 1`).
+  - Gates: eslint clean · build green · `ssxcheck` 575/575 · `ssxplay` 14/14 with
+    zero page errors · lint:mario / lint:fps / lint:ai 0 errors ·
+    `neverbudrycheck` 79/0 — which caught THIS session's own first push: the
+    round's ruled-out note was written as an Honest-gaps bullet, and
+    `parseGaps(SSX)` scored it as an open gap (phantom never-dry kick); the
+    note is prose now, the way round 2 wrote its ruled-out list.
 
 ## What a player can play now
 
-GRIND CITY's terminal: the exit the run crosses is no longer bare terrazzo —
-planters, waiting figures, a bench, a post sign, a lamp standard and a sorting
-crate dress the open side beside the line, at every height, while the traced
-line itself stays clear and every rule is untouched.
+SSX's select roster is legible at every tick of the demo heat: no point-blank
+hood across the locked cards, every EARN line readable; mid-ground riders still
+show through the translucent glass by design. Everything else unchanged.
+
+## Folded standing notes (parked reports newer than step 1's read)
+
+- **Lane e (COMET DRIFT HD wrap, parked 02:56Z):** PR #9193 merged `356fee5`
+  (the Y-on-attract hole); their next rung was `SCOUT TIDAL RUSH` — the picker's
+  next dry tick still owes it to whoever draws it; #9192 (GP twin's Y-hint hole)
+  stays open for a build lane.
+- **Lane a (SSX wrap):** #9197 merged `f7c2d33` — SSX's gap list was empty going
+  into this round, so round 3 had to find by play, not read; it found one.
+- **jonq:** only #9155 [AWAITING], unchanged from step 1's read.
 
 ## Open questions (links only — #605)
 
@@ -98,15 +80,14 @@ line itself stays clear and every rule is untouched.
 
 ## Next for lane c
 
-The ladder as usual, squad-first: the grind-city shelf's next logged gap after
-#9169 (the director's pass-180 plan stands; the hat was skipped, not consumed).
-The unconsumed `SCOUT TIDIAL RUSH` kick belongs to the warden's picker, not to a
-lane. #8624 (crest law) stays prose-owned and open. Nothing invented as a
-fallback.
+The ladder as usual. If the picker rotates to SSX again, the gap list is empty —
+a round must play, not read, and the ruled-out list above is the do-not-re-file
+memo. #9169 stays with its live second instance; do not join that tree.
 
 ## Housekeeping
 
-Dev server stopped with `scripts/devstop.sh` (port 5181, never `pkill`);
-worktree `retrogames-forge-terminal-apron` removed after the merge; STATE.md
-committed to main because a GAME merged this session (the apron law ships
-`src/games/GrindCity/`), parked slot-scoped via `statepark.mjs park c`.
+Dev server stopped with `scripts/devstop.sh` (port 5185, never `pkill`);
+worktree `retrogames-forge-ssx-scout-c` removed after the merge; STATE.md
+committed to main because a GAME merged this session (the fix ships
+`src/games/SSX/`), parked slot-scoped via `statepark.mjs park c`; depth recorded
+(`--record --lane c --issue 9211 --game SSX`); shift report filed.
