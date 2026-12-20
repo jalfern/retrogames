@@ -16944,3 +16944,58 @@ documented caveat; the --flags route-changed mark is the honest report, and
 the #9258 row is the canary that catches it); TIP and FOOT still share the
 K/A/T stations (slice 62's gap, unchanged); the word's stations are painted
 on no deck yet (slice 63's gap, unchanged).
+
+## THE STREET PRESSES IN (#9341 — the look axis: the faces at the skater's scale, squad slice, lane d)
+
+#8948, #9042 and #9204 dressed the line's walks with LOW furniture — bins,
+planters, benches, the bus stop. The recorded line run's own frames were
+still open lot: over the pipe traverse, the exit run-out and the gap lane the
+chase camera faced bare concrete out to a horizon-level skyline, where every
+frozen sheet (environment-and-people, the college line) carries building
+faces, ledges and columns AT the rider's scale. This slice is that vertical
+layer: the street's faces pressed in along the seven bare spans the trace
+scan found.
+
+- **THE KIT.** `STREETFACE_KIT` (ambience.js, pure data — explicit anchors,
+  zero randomness): thirty anchors in seven zones — the pipe's west lip and
+  exit pocket (the traverse and run-out frames' brush distance), the run-out's
+  north shoulder (the win approach's left mid-ground), the south turn's
+  outside shoulder, the climb's north apron, the gap lane's east shoulder
+  (1.9-3 m from the ridden edge — the press-in the slice exists for), the
+  drop-in's east shoulder and the ramp head's west strip. Eight wall faces
+  (2.2 m × 4 m × 0.35 m: plinth course, body, painted accent, coping cap;
+  five lit ones carry the #8351 sodium light box on the face the ridden lane
+  sees), seven pillars, two grind-read ledges (0.62 m cap course), two sign
+  gantries (set off the lane, never over it), and the low furniture that
+  fills between. Draw-only: the sim never sees it, RUN_V stays 12, hashState
+  byte-identical.
+- **THE KIT'S SHELF.** Shelf first (docs/MODELS.md): the lamps, bins,
+  planters and signs ride the street's own loader (`lamp_post`,
+  `trash_a`/`trash_b`, `signpost`). The wall faces, ledges, pillars and
+  gantries stay code-drawn — the street shelf carries none of them, concrete
+  family only (the ground's warm tones + one painted hue per wall from three
+  the freight palette already owns). Named here, never silent (#8955's law).
+- **THE CAMERA LAW.** Wall faces ride `BAND_COLLIDERS` as oriented slabs —
+  L8/#9054's own law, the sight-line walk stops the lens before a face on it
+  the way it stops before the quay's shopfronts; no camrig.js edit. Pillars,
+  gantries, lamps and signs join `PROP_COLLIDERS` through the same ≥1.5 m
+  filter (#9001); the ledge (0.62 m) and the low furniture stand below the
+  lens→skater line and stay off the set (#9204's low-kind law).
+- **THE LAW.** grindcheck's #9341 row: #8948's clearance predicates
+  (inside the plaza, flat concrete 1e-9 exact, clear of every feature band
+  grown 1.5 m AND of every recorded win-line leg, strict) extended with the
+  kit's OWN EXTENTS — a wall face is 4.2 m long, so every extent endpoint on
+  the mesh's length axis must sit on the same legal ground — plus the
+  press-in law measured not claimed (≥6 anchors within 4 m of the frozen v0
+  win line, ≥2 within 2.5 m), plus the wire (the art join exists and the
+  renderer carries a mesh branch per kind — a dropped kind would draw moss
+  where a wall belongs). Prove-red: `--mutate streetfaceoff` empties
+  `STREETFACE_KIT`, the wire count falls to zero and the row reddens.
+- **THE PROOF.** grindcheck ALL GREEN on the extended law (30 anchors, 0
+  bad, hug4=9 hug2.5=2, wire 30/30, kinds 8/8, art join true); the canvas
+  pair-leg on run `line` (recorder, both cams): the traverse and run-out
+  frames face bare concrete before and wear the faces at rider scale after.
+  The law worked as written on its first run: the ramp head's wall landed
+  its west extent endpoint inside win-line leg 6's box — the row caught it,
+  the anchor moved 1.5 m east, and the extent law now measures what the
+  anchor law could not.

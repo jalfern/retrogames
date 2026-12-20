@@ -102,7 +102,7 @@
 
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, MAXV, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, ladderCap, manualKeepOf, biteKeepOf, chainKeepOf, MANUAL_TAX, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, RAIL_LINE_PTS, RAIL_LINE_WINDOW, TRANSFER_REACH, TRIPLE_LINE_PTS, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, STEEL_WOBBLE, STEEL_POP, steelWobble, steelPop, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, BALANCE_GAIN, BALANCE_FREE, BALANCE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP, GRIND_VERB_PTS, grindVerbPts } from '../src/games/GrindCity/sim.js'
 import { STAGES, LADDER, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
-import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_BAND, COMMONS_LINE_KIT, PROP_COLLIDERS, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, YARDS_LOOK, STREETLINE_KIT, PLAZA_BAND_KIT, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, CANAL_KIT, QUAY_CLUSTERS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
+import { EAST_LOOK, QUARRY_LOOK, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_BAND, COMMONS_LINE_KIT, PROP_COLLIDERS, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, TERMINAL_LOOK, TERMINAL_KIT, YARDS_LOOK, STREETLINE_KIT, PLAZA_BAND_KIT, STREETFACE_KIT, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, CANAL_KIT, QUAY_CLUSTERS, SKIN_TONES, PANT_HUES, SHOE_HUES, HAIR_HUES, HAT_KINDS, HAT_HUES, JACKET_HUES } from '../src/games/GrindCity/ambience.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
 import { parkHeight, park2Height, park2GradAt, park2ShadeAt, groundWear, PARK2, PARK3, PARK4, park3Height, park4Height, GARDEN4, BERM4, KICKER4, LEDGE4, BOWL3, KICKER3, SHELF3, CHUTE3, ROOF2, ROOF2_Y, BANK2, BOWL2, DOCK2, DOCK2_HI_Y, DOCK2_LO_Y, CANAL2, KICKER2, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, railLen, PARK2_RAILS, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, MESH_EAST, EAST_BOUND, DISTRICT_SEAT, QUARRY_SEAT, QUARRY_BOUND, COMMONS_SEAT, COMMONS_BOUND, PARK5, park5Height, RAMP5, DECK5, MOUND5, FOOTINGS5, FOOTING5_H, PAD5, CURB5, PARK5_RAILS, LOT_SEAT, LOT_BOUND, PARK6, park6Height, MEZZ6, RAMP6, WALL6, WINDOW6, KICKER6, MOUND6, DESKS6, DESK6_H, TERMINAL_RAILS, TERMINAL_SEAT, TERMINAL_BOUND, groundHeightAt, BOUND, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS, PARK3_RAILS, PARK4_RAILS, PARK7, park7Height, STACKS7, YARDS_SEAT, YARDS_BOUND, YARDS_RAILS } from '../src/games/GrindCity/park.js'
@@ -6951,6 +6951,97 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         ok('#9042 the plaza mid-ground band sits in the travel-side pocket on flat concrete and off the ridden ground — every feature band and the win-line legs clear, the band stays in its pocket and carries east to the drop-in mouth planters',
             pbBad.length === 0 && pbPocket && PLAZA_BAND_KIT.length >= 8 && PLAZA_BAND_KIT.filter((c) => c.x > -2).length >= 1,
             `${PLAZA_BAND_KIT.length} anchors, ${pbBad.length} bad${pbBad.length ? ': ' + pbBad.map(c => c.kind + '@' + c.x + ',' + c.z).join(' ') : ''}${pbPocket ? '' : ', pocket missed'}`)
+    }
+
+    // #9341 — THE STREET PRESSES IN: the faces at the skater's scale. #8948's
+    // clearance law extended with the kit's OWN EXTENTS: a wall face is 4.2 m
+    // long and a ledge 3.0 m, so the anchor point alone is not the law — every
+    // extent endpoint (the mesh's own length axis) must sit on flat concrete
+    // and clear of every feature band, the win-line legs and the secret bowl
+    // too. And the press-in law itself, measured not claimed: the kit must hug
+    // the frozen v0 win line — at least six anchors within 4 m of it and at
+    // least two within 2.5 m, the brush distance the slice exists for. Draw-
+    // only: the sim never sees it (RUN_V holds, hashState byte-identical).
+    // The wire carries the kit's teeth beyond the anchors: the art join must
+    // exist and the renderer must cover every kind the kit names (a dropped
+    // kind would fall to the verge branch and draw moss where a wall belongs).
+    // Prove-red: MUT=streetfaceoff empties STREETFACE_KIT — the wire count
+    // falls to zero, disagrees with the shipped kit length, and this row
+    // reddens (the #9204 plant's own contract).
+    {
+        const SF_BANDS = [
+            [-1, 13, -31, -17], [-12, 30, -48, -31], [-45, -25, -22, 10], [-3, 13, 4, 10],
+            [-1, 11, 1, 4.5], [-20, -14, -6.5, -3.5], [15.5, 21, -13.5, 1], [-16, -2, -8, 4],
+            [21.5, 31.5, -6.5, 5],
+        ]
+        const SF_LEGS = [
+            [2.9, 7.3, -25.5, -3.3], [2.0, 5.9, -6.3, 14.1], [-1.8, 5.0, 11.1, 17.8],
+            [-9.0, 1.2, 4.7, 17.8], [-20.1, -6.0, -12.8, 7.7], [-28.0, -17.1, -30.3, -9.8],
+            [-28.0, -9.2, -36.8, -27.3],
+        ]
+        // the mesh's length axis in world x-z for a kit ry (three.js Y-rotation:
+        // local X maps to (cos ry, -sin ry))
+        const SF_HALF = { wallface: 2.1, ledge: 1.5, gantry: 2.5 }
+        const sfPointBad = (x, z) => {
+            if (x <= -BOUND || x >= BOUND || z <= -BOUND || z >= BOUND) return true
+            if (Math.abs(parkHeight(x, z)) > 1e-9) return true
+            for (const [x0, x1, z0, z1] of SF_BANDS) if (x > x0 - 1.5 && x < x1 + 1.5 && z > z0 - 1.5 && z < z1 + 1.5) return true
+            for (const [x0, x1, z0, z1] of SF_LEGS) if (x > x0 && x < x1 && z > z0 && z < z1) return true
+            const r2 = ((x - SECRET.x) / SECRET.r) ** 2 + ((z - SECRET.z) / SECRET.r) ** 2
+            return r2 < 1.2
+        }
+        const sfBad = []
+        for (const c of STREETFACE_KIT) {
+            if (sfPointBad(c.x, c.z)) { sfBad.push(`${c.kind}@${c.x},${c.z}`); continue }
+            const half = SF_HALF[c.kind]
+            if (half) {
+                const ax = Math.cos(c.ry) * half, az = -Math.sin(c.ry) * half
+                if (sfPointBad(c.x + ax, c.z + az) || sfPointBad(c.x - ax, c.z - az)) sfBad.push(`${c.kind}@${c.x},${c.z}(extent)`)
+            }
+        }
+        // the press-in law: the kit hugs the frozen v0 win line
+        const sfRoute = (() => {
+            const dt = 1 / 60
+            const s = makeGame(7, 'run'); s.phase = 'play'
+            const pts = []
+            for (let i = 0; i < STREAMS.v0.length; i++) {
+                const b = CHARS.indexOf(STREAMS.v0[i]); const m = b < 0 ? 0 : b
+                step(s, { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }, dt)
+                pts.push([s.x, s.z])
+            }
+            return pts
+        })()
+        const sfNear = (c, r) => {
+            let d = 1e9
+            for (const [x, z] of sfRoute) d = Math.min(d, Math.hypot(x - c.x, z - c.z))
+            return d
+        }
+        const sfClose4 = STREETFACE_KIT.filter((c) => sfNear(c, 4) <= 4).length
+        const sfClose25 = STREETFACE_KIT.filter((c) => sfNear(c, 2.5) <= 2.5).length
+        const sfKinds = (k) => STREETFACE_KIT.filter((c) => c.kind === k).length
+        // the wire: the kit's source and the renderer's cover, read as text so
+        // the plant bites (#9204's contract) — the wire count must equal the
+        // shipped kit's length, name all eight kinds, and the art join plus a
+        // mesh branch per new kind must exist
+        const ambRaw9341 = readFileSync(new URL('../src/games/GrindCity/ambience.js', import.meta.url), 'utf8')
+        const artRaw9341 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+        const ambMut9341 = MUT === 'streetfaceoff'
+            ? ambRaw9341.replace(/export const STREETFACE_KIT = \[[\s\S]*?\n\]/, 'export const STREETFACE_KIT = []')
+            : ambRaw9341
+        const sfSlice9341 = (() => {
+            const i = ambMut9341.indexOf('export const STREETFACE_KIT = [')
+            const j = ambMut9341.indexOf('\n]', i)
+            return i >= 0 && j > i ? ambMut9341.slice(i, j) : ''
+        })()
+        const sfWire9341 = (sfSlice9341.match(/kind: '/g) || []).length
+        const sfWireKinds9341 = ['wallface', 'ledge', 'pillar', 'gantry', 'bin', 'planter', 'sign', 'lamp']
+            .filter((k) => sfSlice9341.includes(`kind: '${k}'`)).length
+        const sfArt9341 = artRaw9341.split('...STREETFACE_KIT').length - 1 === 1
+            && ['wallface', 'pillar', 'ledge', 'gantry'].every((k) => artRaw9341.includes(`c.kind === '${k}'`))
+        ok('#9341 the street presses in — every face, ledge, pillar and gantry (extents included) sits inside the plaza on flat concrete and off the ridden ground, the kit hugs the frozen win line at brush distance, and the renderer covers every kind it names; prove-red: MUT=streetfaceoff empties STREETFACE_KIT and the wire count falls to zero',
+            sfBad.length === 0 && sfClose4 >= 6 && sfClose25 >= 2 && sfKinds('wallface') >= 6 && sfKinds('gantry') >= 2 && sfKinds('ledge') >= 2 && sfKinds('pillar') >= 5 && STREETFACE_KIT.length >= 28
+                && sfWire9341 === STREETFACE_KIT.length && sfWireKinds9341 === 8 && sfArt9341,
+            `${STREETFACE_KIT.length} anchors, ${sfBad.length} bad${sfBad.length ? ': ' + sfBad.join(' ') : ''}, hug4=${sfClose4} hug2.5=${sfClose25}, wire=${sfWire9341}/${STREETFACE_KIT.length} kinds=${sfWireKinds9341}/8 art=${sfArt9341}`)
     }
 
     // #8351 gap 1 — THE WATER-EDGE LIGHT LINE LAW: the shopfront light line

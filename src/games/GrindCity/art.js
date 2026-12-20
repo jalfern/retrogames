@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js' // #9256 — the stacks' ribs merge per stack (the RaccoonHeist idiom): one mesh per hue family, not 374 draw calls
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, MESH_EAST, groundHeightAt, groundShadeAt, ARC_D, STACKS7 } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
-import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_LOOK, YARDS_KIT, HAZE_BANK } from './ambience.js'
+import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, OUT_LANES, outCarPose, CAR_HUES, WALKER_LOOKS, EAST_LOOK, QUARRY_LOOK, SHOPFRONTS, AWNING_HUES, STREET_KIT, TREE_HUES, ROAD_LAMPS, STREETLINE_KIT, PLAZA_BAND_KIT, PLAZA_LINE_KIT, STREETFACE_KIT, FAR_RING, FAR_MASS, HORIZON_BAND, HORIZON_STEPS, GRID_RINGS, GRID_AVENUES, GRID_SIDEWALK, lotTone, STANDERS, STANDER_LOOKS, standerPose, TRAMS, tramPose, TRAM_X, TRAM_Z0, TRAM_Z1, TRAM_HUES, CANAL_KIT, QUAY_CLUSTERS, QUAY_LAMPS, WATERFRONT_LIGHTS, WALL_BASE_KIT, QUAY_EAST_FILL, QUARRY_KIT, COMMONS_LOOK, COMMONS_KIT, COMMONS_LINE_KIT, COMMONS_WALKERS, commonsWalkerPose, COMMONS_WALKER_LOOKS, LOT_LOOK, LOT_KIT, LOT_CROWD, LOT_CROWD_LOOKS, lotCrowdPose, EAST_CROWD, eastCrowdPose, EAST_CROWD_LOOKS, QUARRY_CROWD, quarryCrowdPose, QUARRY_CROWD_LOOKS, TERMINAL_CROWD, terminalCrowdPose, TERMINAL_CROWD_LOOKS, TERMINAL_LOOK, TERMINAL_KIT, TERMINAL_LINE_KIT, TERMINAL_APRON_KIT, YARDS_LOOK, YARDS_KIT, HAZE_BANK } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too; #6731 — RIPPLE_INNER's home moved to the law module so the swell kernel's clamp reads the SAME band constant
 import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
@@ -5336,12 +5336,22 @@ export function buildCity(scene) {
         // #8972 — one earth tone for the planted insets (soil in the trough,
         // the verge's shadow line): inside the concrete family, not a new law
         const soilMat = new THREE.MeshStandardMaterial({ color: 0x3a322a, roughness: 1 })
+        // #9341 — the street's faces: the plaza's own concrete family (the
+        // ground's warm tones — body, plinth, cap), one painted accent hue per
+        // wall from three the freight palette already owns, and the #8351
+        // sodium light box. Code-drawn like the palms: the street shelf
+        // carries no wall, ledge, pillar or gantry — named, never silent.
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0x9a8468, roughness: 0.95 })
+        const plinthMat = new THREE.MeshStandardMaterial({ color: 0x6a6156, roughness: 1 })
+        const capMat = new THREE.MeshStandardMaterial({ color: 0xb09878, roughness: 0.9 })
+        const accentMats = [0xb0563c, 0x4a7a8c, 0x6a7a4a].map((h) => new THREE.MeshStandardMaterial({ color: h, roughness: 0.85 }))
+        const lightMat = new THREE.MeshBasicMaterial({ color: 0xffd98a })
         const streetLineSwaps = []
         // #9042 — the band the lane faces rides the same draw: one walk over
         // the kits, one material set, one swap list. #9204 — the plaza line's
         // dressing joins the same walk: the cruise band's families ride the
         // same draw as the mid-ground row's.
-        const STREETLINE_DRESS = [...STREETLINE_KIT, ...PLAZA_BAND_KIT, ...PLAZA_LINE_KIT]
+        const STREETLINE_DRESS = [...STREETLINE_KIT, ...PLAZA_BAND_KIT, ...PLAZA_LINE_KIT, ...STREETFACE_KIT]
         STREETLINE_DRESS.forEach((c, ci) => {
             const grp = new THREE.Group()
             grp.position.set(c.x, groundHeightAt(c.x, c.z), c.z)
@@ -5520,6 +5530,72 @@ export function buildCity(scene) {
                 const face = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.42, 0.03), bulbMat)
                 face.position.set(0, 1.95, 0.045)
                 grp.add(pad, post, panel, face)
+            } else if (c.kind === 'wallface') {
+                // #9341 — the street's wall face: a building-front segment at
+                // the skater's scale — plinth course, body, painted accent
+                // course and a coping cap, in the plaza's own concrete family
+                // (the ground's warm tones) with one of three painted hues.
+                // `lit` sets the #8351 sodium light box on the face the ridden
+                // lane sees. Code-drawn: the street shelf carries no wall —
+                // named in the kit's note and the README, never silent.
+                const body = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.24, 0.35), wallMat)
+                body.position.y = 1.12
+                const plinth = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.5, 0.42), plinthMat)
+                plinth.position.y = 0.25
+                const cap = new THREE.Mesh(new THREE.BoxGeometry(4.35, 0.16, 0.45), capMat)
+                cap.position.y = 2.32
+                const accent = new THREE.Mesh(new THREE.BoxGeometry(4.22, 0.22, 0.37), accentMats[ci % 3])
+                accent.position.y = 1.55
+                grp.add(body, plinth, cap, accent)
+                if (c.lit) {
+                    const lampBox = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 0.06), lightMat)
+                    lampBox.position.set(0, 1.5, 0.21)
+                    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.06, 0.3), ironMat)
+                    shelf.position.set(0, 1.86, 0.3)
+                    grp.add(lampBox, shelf)
+                }
+            } else if (c.kind === 'pillar') {
+                // #9341 — the column: base course, shaft, capital. A viaduct
+                // remnant or a gate post — the street's vertical punctuation.
+                const base = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.62), plinthMat)
+                base.position.y = 0.11
+                const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.4, 0.45), wallMat)
+                shaft.position.y = 1.42
+                const capital = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.18, 0.6), capMat)
+                capital.position.y = 2.71
+                grp.add(base, shaft, capital)
+            } else if (c.kind === 'ledge') {
+                // #9341 — the grind-read ledge: a low concrete block with a
+                // cap course wider than the body (the grind line) and a stain
+                // stripe at the foot. Draw-only like the rest — the sim never
+                // sees it; it reads as the something-to-touch the line lacks.
+                const body = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.5, 0.8), wallMat)
+                body.position.y = 0.25
+                const cap = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.12, 0.9), capMat)
+                cap.position.y = 0.56
+                const stain = new THREE.Mesh(new THREE.BoxGeometry(3.02, 0.14, 0.82), plinthMat)
+                stain.position.y = 0.07
+                grp.add(body, cap, stain)
+            } else if (c.kind === 'gantry') {
+                // #9341 — the overhead frame: two posts, a crossbeam and a
+                // hanging sign panel with a face strip — the street's one
+                // structure that stands OVER the ride's edge (set off the
+                // lane, never over it: the lens stays clear by the kit's own
+                // clearance law and the gantry's toothed posts).
+                for (const px of [-2.5, 2.5]) {
+                    const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.2, 0.3), ironMat)
+                    post.position.set(px, 2.1, 0)
+                    grp.add(post)
+                }
+                const beam = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.35, 0.3), ironMat)
+                beam.position.y = 4.225
+                const panel = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.0, 0.12), wallMat)
+                panel.position.y = 3.3
+                const border = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.12, 0.14), accentMats[(ci + 1) % 3])
+                border.position.y = 3.86
+                const face = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.7, 0.04), bulbMat)
+                face.position.set(0, 3.3, 0.08)
+                grp.add(beam, panel, border, face)
             } else {
                 // #8972 — the verge: ground language (#8840), drawn with the
                 // curb, never replacing it. The 19.6 m moss strip stays; it

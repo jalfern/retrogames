@@ -1727,6 +1727,73 @@ const PLAZA_LINE_ANCHORS = [
 ]
 export const PLAZA_LINE_KIT = PLAZA_LINE_ANCHORS.map((a) => ({ ...a }))
 
+// ── #9341 — THE STREET PRESSES IN: the faces at the skater's scale ────────────
+// #8948 dressed the line's west walk, #9042 the travel-side pocket, #9204 the
+// turn's shoulder — all low furniture. The recorded line run's own frames were
+// still open lot: over the pipe traverse and the exit run-out the chase camera
+// faced bare concrete out to a horizon-level skyline, where the frozen
+// environment sheet puts wall faces, ledges, pillars and an overhead frame AT
+// the rider's scale. This kit is that vertical layer: building-front wall
+// faces, grind-read ledges, columns and two sign gantries set along the seven
+// bare spans the trace scan found (drop-in shoulders, the gap lane's east
+// shoulder, the climb's apron and turn pocket, the pipe's west lip and exit
+// pocket, the run-out's north shoulder), plus the low furniture that fills
+// between them. Same law as its three predecessors, extended not broken:
+// draw-only (the sim never sees it — RUN_V holds, hashState byte-identical),
+// seated through groundHeightAt, every anchor AND every extent endpoint clear
+// of the feature bands, the recorded win-line legs and the secret bowl
+// (grindcheck's #9341 row measures it, extents included), and clear of both
+// frozen routes by at least 1.2 m. Shelf first (docs/MODELS.md): the lamps,
+// bins and planters ride the street's own loader (lamp_post, trash_a/trash_b);
+// the wall faces, ledges, pillars and gantries stay code-drawn — the street
+// shelf carries none of them — named here and in the README, never silent.
+// Explicit anchors, zero randomness: the street is designed, not scattered.
+// `ry` turns the mesh (length along its local X, the wall's face on local +Z);
+// `lit` puts the #8351 sodium light box on the face the ridden lane sees.
+export const STREETFACE_KIT = [
+    // the pipe's west lip — the traverse's first frames ride past it
+    { kind: 'bin', x: -47.2, z: -8.2, ry: -0.2, s: 1 },
+    { kind: 'planter', x: -47.3, z: -9.6, ry: 0.15, s: 1 },
+    { kind: 'sign', x: -47.5, z: -10.8, ry: -0.35, s: 1 },
+    { kind: 'lamp', x: -47.4, z: 1.6, ry: 0, s: 1 },
+    // the pipe's exit pocket — the run-out's first frames brush past it
+    { kind: 'ledge', x: -22.6, z: -6.0, ry: Math.PI / 2, s: 1 },
+    { kind: 'bin', x: -22.0, z: -7.6, ry: 0.25, s: 1 },
+    { kind: 'planter', x: -22.3, z: -9.0, ry: -0.1, s: 1 },
+    { kind: 'sign', x: -21.9, z: -4.4, ry: -0.5, s: 1 },
+    // the run-out's north shoulder — the win approach's left mid-ground
+    { kind: 'wallface', x: -9.0, z: -16.0, ry: 0, s: 1, lit: true },
+    { kind: 'wallface', x: -14.0, z: -17.0, ry: 0.12, s: 1, lit: true },
+    { kind: 'pillar', x: -6.5, z: -14.5, ry: 0, s: 1 },
+    { kind: 'pillar', x: -16.5, z: -18.5, ry: 0, s: 1 },
+    { kind: 'gantry', x: -11.0, z: -19.0, ry: 0.06, s: 1 },
+    // the south turn's outside shoulder, carried north of #9204's column
+    { kind: 'wallface', x: 2.5, z: 20.0, ry: -1.37, s: 1 },
+    { kind: 'pillar', x: 2.5, z: 23.0, ry: 0, s: 1 },
+    { kind: 'bin', x: 2.2, z: 18.6, ry: 0.2, s: 1 },
+    // the climb's north apron — the climb frames' right mid-ground
+    { kind: 'wallface', x: -14.0, z: 26.0, ry: 0.1, s: 1 },
+    { kind: 'pillar', x: -1.0, z: 25.0, ry: 0, s: 1 },
+    // the gap lane's east shoulder — the lane's own left edge at brush distance
+    { kind: 'wallface', x: 7.6, z: -10.5, ry: -Math.PI / 2, s: 1, lit: true },
+    { kind: 'wallface', x: 7.6, z: -6.3, ry: -Math.PI / 2, s: 1, lit: true },
+    { kind: 'ledge', x: 8.6, z: -2.0, ry: Math.PI / 2, s: 1 },
+    { kind: 'sign', x: 8.8, z: -4.2, ry: -0.45, s: 1 },
+    { kind: 'bin', x: 8.4, z: -12.6, ry: 0.2, s: 1 },
+    { kind: 'gantry', x: 9.8, z: -8.4, ry: Math.PI / 2, s: 1 },
+    // the drop-in's east shoulder — the descent's left mid-ground
+    { kind: 'wallface', x: 17.0, z: -22.0, ry: -1.42, s: 1, lit: true },
+    { kind: 'pillar', x: 15.5, z: -17.5, ry: 0, s: 1 },
+    { kind: 'pillar', x: 19.5, z: -25.5, ry: 0, s: 1 },
+    { kind: 'bin', x: 16.0, z: -27.0, ry: -0.15, s: 1 },
+    // the ramp head's west strip — the descent's right mid-ground. The wall's
+    // west extent clears win-line leg 6 (x >= -9.2) by its own length: the
+    // #9341 grindcheck row measures extents, and this anchor moved east when
+    // the first draft's extent endpoint landed inside the leg's box.
+    { kind: 'pillar', x: -3.5, z: -27.5, ry: 0, s: 1 },
+    { kind: 'wallface', x: -6.5, z: -28.0, ry: 0.08, s: 1 },
+]
+
 // ── #9001 — the camera's prop keep-off: the dressing props become solid bodies ──
 // camrig.js's sight-line walk treats them the way L4 treats the rails: a prop
 // column on the skater→ideal line stops the camera before it, so the post never
@@ -1740,11 +1807,19 @@ const PROP_FOOTPRINT = {
     palm: 0.35, tree: 0.35, oak: 0.35, pine: 0.3, lamp: 0.14, bin: 0.34,
     planter: 0.6, flower: 0.5, stop: 1.0, shelter: 1.0, verge: 0.8, barrier: 0.5,
     bench: 0.55, hydrant: 0.18, sign: 0.16, signpost: 0.16, gravel: 0.9,
+    // #9341 — the street's faces: a pillar's own column, a gantry's whole span
+    // (its two posts are the teeth it gives), a ledge's half-length. The wall
+    // face is a slab, not a column — it rides BAND_COLLIDERS, not this table's
+    // cylinder law (its footprint here is the plinth's own depth).
+    pillar: 0.3, gantry: 2.6, ledge: 1.5, wallface: 0.2,
 }
 const PROP_TOP = {
     palm: 7.0, tree: 6.0, oak: 6.5, pine: 5.5, lamp: 3.2, bin: 0.92,
     planter: 0.65, flower: 0.5, stop: 2.6, shelter: 2.6, verge: 0.4, barrier: 1.0,
     bench: 0.5, hydrant: 0.6, sign: 2.2, signpost: 2.6, gravel: 0.5,
+    // #9341 — drawn heights: the pillar's capital, the gantry's beam, the
+    // ledge's cap course, the wall's coping cap.
+    pillar: 2.8, gantry: 4.4, ledge: 0.62, wallface: 2.4,
 }
 export const CAM_PROP_SLACK = 0.35  // lens near plane 0.1 + bail-shake budget 0.25 — the same derivation CAM_RAIL_R carries
 export const PROP_COLLIDERS = [
@@ -1764,6 +1839,12 @@ export const PROP_COLLIDERS = [
     // (no PROP_TOP entry — the table speaks for them) stand below it and
     // stay off the set, #9001's own low-kind law.
     ...PLAZA_LINE_KIT.filter((k) => (PROP_TOP[k.kind] || 0) >= 1.5),
+    // #9341 — the street's faces join through the same filter: pillar 2.8,
+    // gantry 4.4, lamp 3.2 and sign 2.2 stand above the lens→skater line; the
+    // ledge (0.62) and the low furniture stand below it and stay off the set,
+    // #9341's own low-kind law. The wall FACE is not a column at all — its
+    // oriented slab rides BAND_COLLIDERS below (L8's law), never this table.
+    ...STREETFACE_KIT.filter((k) => k.kind !== 'wallface' && (PROP_TOP[k.kind] || 0) >= 1.5),
 ].map((k) => {
     const s = k.s || 1
     const y0 = parkHeight(k.x, k.z)
@@ -1820,6 +1901,16 @@ export const BAND_COLLIDERS = [
         const s = k.s || 1
         const y0 = k.r < 52 ? 0.02 : 0
         return { x, z, kind: k.kind, r: (BAND_FOOTPRINT[k.kind] || 0.5) * s + CAM_WALL_SLACK, y0, y1: y0 + (BAND_TOP[k.kind] || 1.5) * s }
+    }),
+    // #9341 — the street's own wall faces: one oriented slab per wallface, the
+    // same law the shopfronts ride — radial half-depth = the wall's half
+    // thickness, tangential half-width = its half length, its own drawn height
+    // above the ground truth. The sight-line walk stops the lens before a face
+    // on it the way L8 stops it before the quay's shopfronts; the settled body
+    // never sits inside one (grindcamcheck's band-hug witness).
+    ...STREETFACE_KIT.filter((k) => k.kind === 'wallface').map((k) => {
+        const y0 = parkHeight(k.x, k.z)
+        return { x: k.x, z: k.z, rot: Math.PI / 2 - k.ry, slab: true, hx: 0.175 + CAM_WALL_SLACK, hz: 2.1 + CAM_WALL_SLACK, y0, y1: y0 + 2.4 }
     }),
 ]
 
