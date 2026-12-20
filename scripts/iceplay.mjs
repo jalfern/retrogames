@@ -68,6 +68,11 @@ await wait(300)
 
 // ---- THE SECOND INPUT PATH: both key sets move in the SAME tick ----
 {
+    // #9465: the beasts own the floor row, so the raw walk starts OUTSIDE
+    // the band's reach (2.65–5.55) and walks AWAY from it — this check
+    // proves the second key path, not the dodge.
+    await page.evaluate(() => { window.__iceTest.setup(0, { x: 6.5, y: 32 }, { x: 12.0, y: 32 }) })
+    await wait(100)
     const a = await probe()
     await page.keyboard.down('ArrowRight')
     await page.keyboard.down('KeyD')
@@ -147,7 +152,7 @@ await wait(300)
 
 // ---- paint follows physics: the red parka is AT its reported pixel ----
 {
-    await page.evaluate(() => { window.__iceTest.setup(0, { x: 5.0, y: 32 }, { x: 12.0, y: 32 }) })
+    await page.evaluate(() => { window.__iceTest.setup(0, { x: 6.5, y: 32 }, { x: 12.0, y: 32 }) })   // outside the beast reach
     await wait(120)
     const sample = () => page.evaluate(() => {
         const q = window.__iceTest.probe()
