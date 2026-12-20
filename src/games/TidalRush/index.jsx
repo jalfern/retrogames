@@ -172,6 +172,9 @@ const TidalRushGame = () => {
     // the season lives in a ref (it outlives renders) and the over-screen
     // sheet in state (it paints). #6846 adds TIME TRIAL — the third mode.
     const [mode, setModeUI] = useState('race')         // 'race' | 'series' | 'time'
+    // #9279 couch two-player — the picker's 2P seat (P2 rides MAKO, seat 1).
+    const [couchUI, setCouchUI] = useState(false)
+    const couchRef = useRef(false)
     const modeRef = useRef('race')
     const ttBestRef = useRef(null)                    // #6846: the bay's record as this session knows it
     const ttBookSplitsRef = useRef(null)             // #6861 item 2: the book's gate splits as this session knows them
@@ -191,12 +194,22 @@ const TidalRushGame = () => {
         const next = m === 'series' ? 'series' : m === 'time' ? 'time' : 'race'
         if (modeRef.current === next) return
         modeRef.current = next; setModeUI(next)
+        // #9279: couch two-player is a RACE-mode seat — leaving RACE retires it.
+        if (next !== 'race' && couchRef.current) { couchRef.current = false; setCouchUI(false) }
         // #6861 item 5: entering TIME TRIALS lands on the first course of
         // the bay the picker was already showing — no silent course swap.
         if (next === 'time') {
             const c = TT_COURSES.find((x) => x.bay === bayRef.current) || TT_COURSES[0]
             ttCourseRef.current = c; setTtCourse(c)
         }
+    }, [])
+    // #9279 couch two-player — C on the picker (or the 2P button) seats P2 on
+    // MAKO: seat 1, the room's own canon (net.js seatHull). Desktop keyboard
+    // only, per Jon's multiplayer law; the sim hears a second live pad through
+    // the seatPads channel #3220 already built — never a new rule.
+    const toggleCouch = useCallback(() => {
+        couchRef.current = !couchRef.current
+        setCouchUI(couchRef.current)
     }, [])
     // #6861 items 3+5+8: the RECORD BOOK surface rides the picker. RESET
     // is two taps — first arms (red ink), second erases every course; the
@@ -249,6 +262,10 @@ const TidalRushGame = () => {
         scene.fog = new THREE.FogExp2(0xcfe6ef, 0.0044)
         const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1600)
         scene.add(camera)
+        // #9279 couch two-player — the SECOND viewport's chase eye (P2/MAKO).
+        // Built once, eased only while a couch RACE lives; every other screen
+        // keeps the single composed camera above.
+        const camera2 = new THREE.PerspectiveCamera(62, 1, 0.1, 1600)
         const lights = makeLights()
         const sunLight = lights[0]
         const hemiLight = lights[1]
@@ -354,6 +371,9 @@ const TidalRushGame = () => {
         let rainVis = 0                     // smoothed rain at Kai's hull (#3191)
 
         const camPos = new THREE.Vector3(0, 6, -20)
+        // #9279 couch two-player — the second eye's own eased position.
+        const camPos2 = new THREE.Vector3(0, 6, -20)
+        let camInit2 = false
         const _v3a = new THREE.Vector3()
         const _v3b = new THREE.Vector3()
         const _v3j = new THREE.Vector3() // #6790: rival-head → NDC for the jam cull
@@ -584,6 +604,27 @@ const TidalRushGame = () => {
             padRef.a = down('Space') || held.a
             padRef.b = down('ShiftLeft') || down('ShiftRight') || held.b
             return padRef
+        }
+
+        // #9279 couch two-player — THE SECOND PAD. Desktop keyboard only (Jon's
+        // multiplayer law: two players is a desktop option; no second on-screen
+        // touchpad, so the touch legs of readPad stay P1's). The IJKL cluster —
+        // WASD belongs to P1, zero collisions: I throttle, K brake, J/L steer,
+        // U trick (A), O sprint (B). The steer flip is the same input-boundary
+        // law as P1's (the sim turns heading += steer, world +X projects screen
+        // LEFT under the chase cam), and the air-steer capture reads P2's OWN
+        // hull — the sim law (#6792) untouched, mirrored seat for seat.
+        const p2PadRef = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+        function readP2Pad() {
+            const steerRaw = (down('KeyL') ? 1 : 0) - (down('KeyJ') ? 1 : 0)
+            let steer = steerRaw
+            if (gs?.crafts?.[1]?.airborne) steer = shapeAirSteer(steer, true)
+            p2PadRef.steer = Math.max(-1, Math.min(1, -steer))
+            p2PadRef.throttle = down('KeyI') ? 1 : 0
+            p2PadRef.brake = down('KeyK')
+            p2PadRef.a = down('KeyU')
+            p2PadRef.b = down('KeyO')
+            return p2PadRef
         }
 
         // ------------------------------------------------------------- online ----
@@ -1213,7 +1254,11 @@ const TidalRushGame = () => {
                 }
                 if (playing) drainEvents()
             } else {
-                step(gs, playing ? readPad() : attractPad(gs))
+                // #9279 couch two-player: P2's pad rides the same seatPads
+                // channel the wire feeds (#3220) — the sim's human-seat law,
+                // zero new bytes. Solo keeps the call exactly as it was.
+                step(gs, playing ? readPad() : attractPad(gs),
+                    couchRef.current && !net.active && playing ? { 1: readP2Pad() } : undefined)
                 // #6861 item 1: trace the hero for the ghost — memory only,
                 // written to the book at the line and never on a DNF/quit.
                 // After step() so the finish tick's pose is in the trace;
@@ -1569,6 +1614,11 @@ const TidalRushGame = () => {
                 }
             })
         }
+
+        // #9279 couch two-player — the split lives only in an offline RACE on
+        // the play screen; attract, rooms, series and TT keep one camera. Read
+        // by draw() (the second chase eye) AND the frame loop (the two passes).
+        const couchSplitNow = () => couchRef.current && !net.active && modeRef.current === 'race' && screenRef.current === 'play'
 
         function draw() {
             const t = gs.t
@@ -1959,6 +2009,34 @@ const TidalRushGame = () => {
             camera.fov += (wantFov - camera.fov) * (1 - Math.exp(-3.7 * camDt))
             camera.updateProjectionMatrix()
 
+            // #9279 couch two-player — the split lives only in an offline RACE
+            // on the play screen; attract, rooms, series and TT keep one camera.
+            const couchSplit = couchSplitNow()
+            // The SECOND chase camera eases after MAKO under the same law as
+            // the first: sim-time ease, speed FOV, climb dip, speed shake.
+            if (couchSplit) {
+                const q = gs.crafts[1]
+                const fx2 = Math.sin(q.heading), fz2 = Math.cos(q.heading)
+                const behind2 = 9.2 - Math.min(2, q.speed * 0.06)
+                const cx2 = q.x - fx2 * behind2, cz2 = q.z - fz2 * behind2
+                const waveY2 = mixHeight(cx2, cz2, t, gs.seaCur, gs.seaTarget, frontW(cx2, cz2, gs.front))
+                const ty2 = Math.max(waveY2 + 2.6, q.y + 2.4) - Math.min(0.35, Math.max(0, q.slope || 0) * 1.2)
+                if (!camInit2) { camPos2.set(cx2, ty2, cz2); camInit2 = true }
+                const k2 = 1 - Math.exp(-4.2 * camDt)
+                camPos2.x += (cx2 - camPos2.x) * k2
+                camPos2.y += (ty2 - camPos2.y) * k2
+                camPos2.z += (cz2 - camPos2.z) * k2
+                if (q.speed > 12.5) {
+                    camPos2.x += (Math.random() - 0.5) * 0.06
+                    camPos2.y += (Math.random() - 0.5) * 0.05
+                }
+                camera2.position.copy(camPos2)
+                camera2.lookAt(q.x + fx2 * 5.5, q.y + 0.2, q.z + fz2 * 5.5)
+                const wantFov2 = 60 + Math.min(14, q.speed * 0.85) + Math.min(5, Math.max(0, -(q.slope || 0)) * 10)
+                camera2.fov += (wantFov2 - camera2.fov) * (1 - Math.exp(-3.7 * camDt))
+                camera2.updateProjectionMatrix()
+            }
+
             // HUD (DOM refs — no per-frame React)
             const hud = hudRef.current
             // #3276: deep upside-down dims the world — the sky goes away mid-handstand
@@ -1986,6 +2064,21 @@ const TidalRushGame = () => {
                 }
             }
             if (hud.clock) hud.clock.textContent = fmt(gs.t)
+            // #9279 couch two-player — the P2 readout rides the same DOM-ref
+            // law as P1's: written only while the split lives, silent outside.
+            if (hud.p2wrap) {
+                hud.p2wrap.style.opacity = couchSplit ? '1' : '0'
+                if (couchSplit) {
+                    const q = gs.crafts[1]
+                    if (hud.p2speed) hud.p2speed.firstChild.nodeValue = String(Math.round(q.speed * 3.6))
+                    if (hud.p2lap) hud.p2lap.textContent = `LAP ${Math.min(q.lap, LAPS)}/${LAPS}`
+                    if (hud.p2rank) hud.p2rank.textContent = `P${rankAt(gs, 1)}/${gs.crafts.length}`
+                }
+            }
+            // #9279 couch two-player — P1's column keeps its #3389 inset idiom
+            // in the source; the couch pull-left-of-the-seam is written here,
+            // same DOM-ref law as the rest of the HUD, same var in both arms.
+            if (hud.col1) hud.col1.style.right = couchSplit ? 'calc(50% + 0.75rem + var(--sar, 0px))' : 'calc(0.75rem + var(--sar, 0px))'
             if (hud.boost) hud.boost.style.width = `${Math.round(p.boost * 100)}%`
             // #9229: the dead button answers back — while B is held on an
             // EMPTY meter the bar glows (sim-time decay, #9206 law), and the
@@ -2171,7 +2264,36 @@ const TidalRushGame = () => {
                 refl.render(scene, camera)
                 sea.mat.uniforms.uReflMat.value.copy(refl.textureMatrix)
             }
-            renderer.render(scene, camera)
+            // #9279 couch two-player — the split: two scissored half-viewport
+            // passes, the sea and sky following each eye. Pixel cost ≈ one full
+            // pass (two halves = one full), so the frame-rate floor law holds.
+            // The mirror target stays composed for the LEFT eye — a cosmetic
+            // compromise the right viewport accepts (LITE skips the pass whole).
+            const couchSplit = couchSplitNow()
+            if (couchSplit) {
+                const w = wrap.clientWidth, h = Math.max(1, wrap.clientHeight)
+                const hw = Math.floor(w / 2)
+                camera.aspect = hw / h
+                camera.updateProjectionMatrix()
+                camera2.aspect = camera.aspect
+                camera2.updateProjectionMatrix()
+                renderer.setScissorTest(true)
+                renderer.setViewport(0, 0, hw, h)
+                renderer.setScissor(0, 0, hw, h)
+                renderer.render(scene, camera)
+                sea.mat.uniforms.uCam.value.copy(camera2.position)
+                sky.position.copy(camera2.position)
+                renderer.setViewport(hw, 0, w - hw, h)
+                renderer.setScissor(hw, 0, w - hw, h)
+                renderer.render(scene, camera2)
+                renderer.setScissorTest(false)
+                renderer.setViewport(0, 0, w, h)
+                renderer.setScissor(0, 0, w, h)
+            } else {
+                camera.aspect = wrap.clientWidth / Math.max(1, wrap.clientHeight)
+                camera.updateProjectionMatrix()
+                renderer.render(scene, camera)
+            }
         }
 
         // #3365: phone widths (<480px CSS) — the shared chrome pills (ARCADE/
@@ -2223,6 +2345,7 @@ const TidalRushGame = () => {
             stalledTicks = 0
             buoys.forEach((b, i) => b.position.set(gs.course.gates[i].x, 0, gs.course.gates[i].z))
             camInit = false
+            camInit2 = false
             prevGo = false
             goUntil = 0
             waveAmbT = 2.0
@@ -2303,11 +2426,18 @@ const TidalRushGame = () => {
                 return
             }
             startRaceWith(humanSeed, bayRef.current, false)
+            // #9279 couch two-player: P2 takes seat 1 — hull 1 (MAKO), the same
+            // seat canon the room rides (net.js seatHull). The human flag is the
+            // sim's own (#3220): the autopilot skips this hull, its events feed
+            // the drain, its settle answers to a rider. No new law.
+            if (couchRef.current && !net.active) gs.crafts[1].human = true
         }
         // kickoff (host's local start AND the guest's 'go' both land here):
         // one seed, one bay, one field — the room races the same water.
         const startOnline = (m) => {
             netSay('')
+            // #9279: a room seats its own riders — the couch seat retires.
+            if (couchRef.current) { couchRef.current = false; setCouchUI(false) }
             pausedRef.current = false
             setPaused(false)
             if (net.role === 'watch') {
@@ -2683,6 +2813,13 @@ const TidalRushGame = () => {
                     if (net.role === 'host' && net.phase === 'waiting') net.lobby.start({ seed: hostSeed(), bay: bayRef.current, humans: net.room.slots.filter((s) => s < SEATS && !net.watchers.has(s)) })
                     return
                 }
+                // #9279 couch two-player — C seats P2 on MAKO. The toggle eats
+                // itself: it never starts the race (RACE mode, offline only).
+                if (e.code === 'KeyC' && !net.active && modeRef.current === 'race') {
+                    couchRef.current = !couchRef.current
+                    setCouchUI(couchRef.current)
+                    return
+                }
                 if (e.code !== 'Tab') {
                     // #7070: the seat press is transition, not input —
                     // everything held at this moment (the press itself
@@ -2942,6 +3079,7 @@ const TidalRushGame = () => {
                     // #6168 rung 34: harness reset clears the knot receipt too
                     hopViz.knotCount = 0; hopViz.knotSeries.length = 0; hopViz.knotSeriesCapped = false
                     camInit = false
+                    camInit2 = false
                     prevGo = false
                     // #6168: reset is a RACE-mode restart — a stale season must
                     // never meet the next race's settle check.
@@ -3073,6 +3211,11 @@ const TidalRushGame = () => {
             <div className={`absolute inset-0 pointer-events-none font-mono transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
                 {/* #3276 invert dim — the world goes quiet while Kai is upside down */}
                 <div ref={setHud('invert')} className="absolute inset-0 bg-indigo-950" style={{ opacity: 0, transition: 'opacity 80ms' }} />
+                {/* #9279 couch two-player — the split's seam: a hairline between
+                    the eyes, render-only, riding the play HUD's fade. */}
+                {couchUI && !netUi && (
+                    <div className="absolute top-0 bottom-0 pointer-events-none" style={{ left: '50%', width: 2, background: 'rgba(0,0,0,0.55)' }} />
+                )}
                 {/* #3389: HUD rides the shared chrome down with the safe-area insets —
                     every pill positions with calc(x + var(--sat/sal/sar)); raw offsets let
                     ARCADE/FEEDBACK/PAUSE sit on the score column on notched phones. And at
@@ -3136,7 +3279,7 @@ const TidalRushGame = () => {
                     </div>
                     <div ref={setHud('countText')} className="text-8xl font-black italic text-yellow-300 [@media(max-height:500px)]:text-3xl" style={{ textShadow: '0 0 26px rgba(0,0,0,0.9), 4px 4px 0 #0a6' }} />
                 </div>
-                <div className="absolute text-right text-cyan-50" style={{ top: 'calc(5.25rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute text-right text-cyan-50" ref={setHud('col1')} style={{ top: 'calc(5.25rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <div className="bg-black/45 border border-cyan-300/30 rounded px-3 py-1.5">
                         <div className="text-[9px] tracking-widest opacity-70">SPEED</div>
                         <div ref={setHud('speed')} className="text-2xl font-black leading-6">0<span className="text-[10px]"> km/h</span></div>
@@ -3148,6 +3291,20 @@ const TidalRushGame = () => {
                     <div ref={setHud('split')} data-hud="split" className="mt-1 bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm font-mono transition-opacity duration-300" style={{ opacity: 0 }} />
                     <div ref={setHud('clock')} className="mt-1 bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm">0:00.0</div>
                 </div>
+                {/* #9279 couch two-player — the P2 readout: MAKO's speed, lap
+                    and rank in the same chip idiom as P1's column, bottom-right
+                    (the seam keeps it inside the right eye). Written by the draw
+                    loop only while the split lives; opacity carries the fade. */}
+                {couchUI && !netUi && (
+                    <div ref={setHud('p2wrap')} className="absolute text-right text-cyan-50" style={{ bottom: 'calc(1.25rem + var(--sar, 0px))', right: 'calc(0.75rem + var(--sar, 0px))', opacity: 0, transition: 'opacity 200ms' }}>
+                        <div className="bg-black/45 border border-cyan-300/30 rounded px-3 py-1.5">
+                            <div className="text-[9px] tracking-widest opacity-70">P2 · MAKO</div>
+                            <div ref={setHud('p2speed')} className="text-xl font-black text-yellow-200 leading-6">0<span className="text-[10px]"> km/h</span></div>
+                            <div ref={setHud('p2lap')} className="text-[11px] tracking-widest">LAP 1/3</div>
+                            <div ref={setHud('p2rank')} className="text-[11px] tracking-widest">P1/3</div>
+                        </div>
+                    </div>
+                )}
                 {/* #4129 item 3: bottom band, rebuilt as a stack of clearly-
                     separated rows — the misjudge toast is its OWN alarm row
                     above the sprint bar (cf #4010's alarm-row pattern), never
@@ -3210,7 +3367,15 @@ const TidalRushGame = () => {
                         <button type="button" onClick={() => pickMode('race')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'race' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>RACE</button>
                         <button type="button" onClick={() => pickMode('series')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'series' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>{`BAY SERIES · ${GP_RACES} RACES`}</button>
                         <button type="button" onClick={() => pickMode('time')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'time' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>TIME TRIAL</button>
+                        {/* #9279 couch two-player — the seat button. RACE mode,
+                            offline only; C on the keyboard flips the same seat. */}
+                        {mode === 'race' && !netUi && (
+                            <button type="button" onClick={() => toggleCouch()} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${couchUI ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>{couchUI ? '2P · ON' : '2P · OFF'}</button>
+                        )}
                     </div>
+                    {mode === 'race' && !netUi && couchUI && (
+                        <div className="text-[9px] tracking-[0.2em] text-cyan-200/60 mb-2">P2 RIDES MAKO — I GAS · K BRAKE · J/L STEER · U TRICK · O SPRINT</div>
+                    )}
                     {/* #6861 items 3+8: the RECORD BOOK surface — WR64 kept the
                         trials' times in the cart's data; this cabinet shows the
                         book on the picker itself (every course side by side,
@@ -3479,6 +3644,8 @@ const TidalRushGame = () => {
                                                     : <span className="text-[10px] opacity-70">{`LAP ${Math.min(r.lap, LAPS)}/${LAPS}`}</span>}
                                                 <span className="tabular-nums opacity-80">{r.score}</span>
                                                 {r.you && <span className="text-[9px] px-1.5 py-0.5 rounded bg-yellow-300/25 text-yellow-100">YOU</span>}
+                                                {/* #9279 couch two-player — the book names the second rider. */}
+                                                {couchUI && r.id === 1 && <span className="text-[9px] px-1.5 py-0.5 rounded bg-cyan-300/25 text-cyan-100">P2</span>}
                                             </div>
                                         ))}
                                     </div>
