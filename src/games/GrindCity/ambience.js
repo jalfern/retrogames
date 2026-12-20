@@ -4,7 +4,7 @@
 // math for that backdrop: a skyline ring, plaza walkers and ring-road traffic.
 // Zero THREE, zero randomness (every jitter derives from the index), Node-safe —
 // grindcheck laws it directly. The sim never imports this file.
-import { parkHeight, park4Height, park5Height, PARK2, MESH_RANGE, MESH_EAST } from './park.js'
+import { parkHeight, park2Height, park3Height, park4Height, park5Height, park6Height, PARK2, MESH_RANGE, MESH_EAST } from './park.js'
 
 // deterministic hash — same tower, same world, every run
 const fr = (i, salt) => {
@@ -1131,6 +1131,113 @@ export const LOT_CROWD_LOOKS = LOT_CROWD.map((c, i) => {
         build: 0.92 + fr(i, 152) * 0.16,
     }
 })
+
+// ── #9272 — THE THREE DISTRICTS WEAR NO ONE: east, quarry and terminal ──────
+// The pass-189 director scout's read, promoted to a slice: the environment-
+// and-people sheet puts pedestrians NEAR THE LINE, at depth, in every tile,
+// but the census (#9272's reproduce-first numbers) proved EAST (PARK2), THE
+// QUARRY (PARK3) and THE TERMINAL (PARK6) anchor ZERO figure families — they
+// wear their KIT and their light and nobody. A district with ridden ledges
+// and no one in it reads as a set, not a city. This is the lot crowd's law
+// (#9061) applied to the three bare districts: ONE family per district, the
+// same figure builder and the same wardrobe law, but each district its OWN
+// kind mix and its OWN salt window so ART.md Rule 3's sameness test passes
+// against the plaza crowd beside it — never a re-hued plaza. Anchors ride
+// the kit's flat-floor law: every seat reads its park's height exactly 0 and
+// sits clear of every ridden surface (the rails' corridors, the roof/bank/
+// bowl/dock/canal/kicker, the quarry's BOWL3 + KICKER3 + SHELF3 + CHUTE3 +
+// drop-in seat, the terminal's mezzanine/ramp/wall/kicker/mound/desks + seat).
+// Pure data + pure pose: the sim never imports this, so nothing here can
+// touch a rule — draw-only, like the rest of this file.
+
+// EAST — shopfront strollers and a newsstand stander on the district's own
+// street: the south apron and the mid-block flat the sheet's storefront/verge
+// line reads against, plus one stander at the district's east newsstand.
+export const EAST_CROWD = [
+    { x: 63, z: 39, ry: Math.PI * 0.9, kind: 'watch' },
+    { x: 73, z: 43, ry: Math.PI * 1.1, kind: 'watch' },
+    { x: 83, z: 37, ry: -Math.PI * 0.4, kind: 'lean' },
+    { x: 93, z: 43, ry: Math.PI * 0.6, kind: 'watch' },
+    { x: 99, z: 37, ry: -Math.PI * 0.6, kind: 'phone' },
+    { x: 61, z: 9, ry: Math.PI * 0.2, kind: 'watch' },
+    { x: 69, z: 11, ry: -Math.PI * 0.3, kind: 'lean' },
+    { x: 101, z: 5, ry: Math.PI * 0.5, kind: 'watch' },   // the newsstand stander
+]
+
+// THE QUARRY — pit crew and haulers at the benches and the pit's own edge:
+// the rim and the apron around BOWL3 in the quarry's golden-hour light
+// (QUARRY_LOOK), off the launch lane and the drop-in seat.
+export const QUARRY_CROWD = [
+    { x: 107, z: 29, ry: Math.PI * 0.7, kind: 'lean' },
+    { x: 109, z: 31, ry: Math.PI * 0.9, kind: 'watch' },
+    { x: 113, z: 39, ry: -Math.PI * 0.5, kind: 'lean' },
+    { x: 119, z: 45, ry: Math.PI * 0.1, kind: 'watch' },
+    { x: 129, z: 45, ry: Math.PI * 1.2, kind: 'lean' },
+    { x: 137, z: -39, ry: -Math.PI * 0.4, kind: 'watch' },
+    { x: 149, z: 27, ry: Math.PI * 0.6, kind: 'phone' },
+    { x: 151, z: 41, ry: -Math.PI * 0.7, kind: 'lean' },
+]
+
+// THE TERMINAL — commuters on the platform edge and a watcher under the dead
+// canopy: the seating rows the #9140 fit-out's own floor carries, plus the
+// west concourse and the east wall where the hall's light falls.
+export const TERMINAL_CROWD = [
+    { x: 273, z: -33, ry: Math.PI * 0.8, kind: 'watch' },
+    { x: 277, z: -35, ry: -Math.PI * 0.5, kind: 'phone' },
+    { x: 255, z: 33, ry: Math.PI * 1.1, kind: 'watch' },
+    { x: 259, z: 35, ry: Math.PI * 0.4, kind: 'phone' },
+    { x: 267, z: 37, ry: -Math.PI * 0.6, kind: 'watch' },
+    { x: 245, z: 9, ry: Math.PI * 0.3, kind: 'lean' },   // the watcher under the dead canopy
+    { x: 247, z: 5, ry: -Math.PI * 0.4, kind: 'phone' },
+    { x: 285, z: -17, ry: Math.PI * 0.9, kind: 'watch' },
+]
+
+/** The idle law the lot crowd rides (#9061): breathing, a slow weight shift,
+ *  the watchers' head turn, the lean kind settling back — seated on the
+ *  district's OWN ground (the park's height at the anchor, pinned to 0 by the
+ *  clearance law above). One shared body, three parks' own floors. */
+function crowdIdlePose(c, heightAt, i, t) {
+    const ph = t * 1.7 + i * 3.7
+    return {
+        x: c.x,
+        z: c.z,
+        y: heightAt(c.x, c.z),
+        ry: c.ry,
+        kind: c.kind,
+        breathe: Math.sin(ph) * 0.012,
+        shift: Math.sin(ph * 0.43 + 1.2) * 0.5 + 0.5,
+        headTurn: Math.sin(ph * 0.31 + i) * (c.kind === 'watch' ? 0.55 : 0.22),
+        lean: c.kind === 'lean' ? 0.16 : 0,
+    }
+}
+export function eastCrowdPose(i, t) { return crowdIdlePose(EAST_CROWD[i % EAST_CROWD.length], park2Height, i, t) }
+export function quarryCrowdPose(i, t) { return crowdIdlePose(QUARRY_CROWD[i % QUARRY_CROWD.length], park3Height, i, t) }
+export function terminalCrowdPose(i, t) { return crowdIdlePose(TERMINAL_CROWD[i % TERMINAL_CROWD.length], park6Height, i, t) }
+
+/** The wardrobe law (#7800 item 2): the same palettes in the same human build
+ *  range, a DIFFERENT salt window per district so each crowd is its own — the
+ *  east, the quarry and the terminal are never the plaza's re-hued. */
+function crowdLooks(crowd, saltBase, hueShift) {
+    return crowd.map((c, i) => {
+        const pick = (salt, arr) => arr[Math.min(arr.length - 1, Math.floor(fr(i, salt) * arr.length))]
+        return {
+            skin: pick(saltBase + 1, SKIN_TONES),
+            shirt: LIFE_HUES[(i + hueShift) % LIFE_HUES.length],
+            pants: pick(saltBase + 2, PANT_HUES),
+            shoe: pick(saltBase + 3, SHOE_HUES),
+            hair: pick(saltBase + 4, HAIR_HUES),
+            hat: pick(saltBase + 12, HAT_KINDS),
+            hatHue: pick(saltBase + 13, HAT_HUES),
+            jacket: fr(i, saltBase + 14) < 0.34 ? pick(saltBase + 22, JACKET_HUES) : null,
+            longSleeve: fr(i, saltBase + 23) < 0.5,
+            height: 0.95 + fr(i, saltBase + 5) * 0.13,
+            build: 0.92 + fr(i, saltBase - 24) * 0.16,
+        }
+    })
+}
+export const EAST_CROWD_LOOKS = crowdLooks(EAST_CROWD, 300, 1)
+export const QUARRY_CROWD_LOOKS = crowdLooks(QUARRY_CROWD, 330, 2)
+export const TERMINAL_CROWD_LOOKS = crowdLooks(TERMINAL_CROWD, 360, 3)
 
 // #8820 — THE TERMINAL: the sixth park's grade — the FIRST indoors. Every
 // other park wears the sky as its ceiling; the terminal wears a roof, and
