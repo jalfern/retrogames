@@ -65,6 +65,16 @@
 //       recorded drive tick-for-tick (0 hash mismatches over 700); the
 //       sweep leaves every other stream byte-identical. grindcheck's
 //       #9233 row pins the carry.
+// #9234 (2026-12-20) — the roster recording measured STALE, the keeper's ride
+//       re-derived: the carry stream's recorded Linker carry is dead on the
+//       shipped sim (no manual words — the route moved under the frozen pads;
+//       the replay now rides a trick line that banks at 9495, measured). The
+//       slice's own clause (#8764's, via #8522 item 1) rides the re-derived
+//       stream: keep = the carry route's first 286 ticks VERBATIM (the trick
+//       build — Big Air + Revert at 245, the chain living at 2 links / 269
+//       pts) + the measured bail tail (the B hold @286 — the gap's landing
+//       reads short, "BAILED — landed it short", the chain living at the bail)
+//       + a neutral 173-tick ride-out (tumble 286-414, resume @415).
 // v0  = the planner's win line (done at tick 1046, max speed 11.47 m/s)
 // v3  = the search bot's committed flip (#9233 re-cut): the trench-gap
 //       ollie 244, the committed Kickflip 285-302 (306° at the landing
@@ -125,6 +135,27 @@ export const STREAMS = {
   //       what makes this line clean. Open-loop: the same text feeds the same sim.
   v0h: 'iAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAABAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAABhgggggwQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQAAAAAAAAAAABBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCiiiiiigggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgggggggggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAggggggggggggggggggggggwCCCCCCCCCCCCSSSSSSSyyyyyySCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAggggggggggggigggggggggggghhhhhhggggggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 1038
   carry: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSAAAAAAAAAAAAAAAAA', // len 408
+  // keep = #9234 THE KEEPER's refusal ride, re-derived the #8694/#8832/#9114
+  //       way after the roster recording measured STALE (the carry stream's
+  //       recorded Linker carry is dead on the shipped sim — no manual words,
+  //       the route moved under the frozen pads; measured: the replay rides a
+  //       trick line that banks at 9495). The slice's own clause (#8764's, via
+  //       #8522 item 1) rides the re-derived stream: keep embeds the carry
+  //       route's first 286 ticks VERBATIM (the trick build — Big Air + Revert
+  //       at 245, the chain living at 2 links / 269 pts) and appends the
+  //       measured bail tail: the B hold @286 — the rider reaches the gap's
+  //       landing in the air and reads short ("BAILED — landed it short", the
+  //       chain living at the bail), then a neutral 173-tick ride-out (the
+  //       tumble 286-414, the resume @415). The A/B pair: the same text under
+  //       the bare rig (the chain dies whole — 0 links / 0 pts) vs the
+  //       chainKeep key (the chain HOLDS — 2 links, the sparks pay the toll
+  //       269 → 135 rounded, the record stands, `chain:hold` fires; measured,
+  //       tick-for-tick, the junk and the Linker rigs reading the standard
+  //       death byte-identically). ?rider=keeper seats the rig on the harness
+  //       reset (empty card = barefoot — the stance multiplies zero, so the
+  //       sheet IS the only difference). The open-loop replay reproduces the
+  //       recorded drive tick-for-tick.
+  keep: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASSSSSSSSSSSSSSSSSSSSSSSSSSSSSSgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 460
   // coping = #8921 THE COPING STREAM (v13 = makeBot(13), seed 7, frozen
   //       headless against the shipped sim, 420 ticks): the DARE hunt's own
   //       approach (v12's byte — settle north-ish off the spawn, push to

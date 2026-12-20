@@ -29216,15 +29216,18 @@ const WORDS62 = {
 
     ok('#9234 the sig rides ONE conditional key across the roster — applyRider grows `chainKeep` only for THE KEEPER (finite AND > 0): the KEEPER\'s rig lands at 0.5 and ZERO wink units off a bare rig (the stance grants nothing of its own — save passes through as the helmet\'s 0/1, and the trade law holds: pop 1.15 above, roll 0.9 below, land at 1), the seven other personas\' rigs carry NO such key at all; applyRig copies the key under the same finite-positive gate, so the flat personas\' rigs stay byte-identical and no new top-level state field rides (RUN_V never moved)',
         (() => {
+            const bare92 = { pop: 0, roll: 0, land: 0, save: 0 }
+            const kp92 = RIDERS_MOD.applyRider(bare92, 'keeper')
             const full92 = { pop: RIG_POP * 2, roll: RIG_ROLL * 3, land: RIG_LAND * 1, save: 1 }
-            const kp92 = RIDERS_MOD.applyRider(full92, 'keeper')
+            const kpFull92 = RIDERS_MOD.applyRider(full92, 'keeper')
             const others92 = RIDERS_MOD.RIDERS.filter((r) => r.id !== 'keeper')
             const s92 = makeGame(7, 'run')
             applyRig(s92, RIDERS_MOD.applyRider(full92, 'keeper'))
             const s93 = makeGame(7, 'run')
             applyRig(s93, RIDERS_MOD.applyRider(full92, 'local'))
             return kp92.chainKeep === 0.5 && kp92.pop === 0 && kp92.roll === 0 && kp92.land === 0 && kp92.save === 0
-                && others92.every((r) => RIDERS_MOD.applyRider(full92, r.id).chainKeep === undefined)
+                && kpFull92.pop === full92.pop * 1.15 && kpFull92.roll === full92.roll * 0.9 && kpFull92.land === full92.land && kpFull92.save === 1 && kpFull92.chainKeep === 0.5
+                && others92.every((r) => RIDERS_MOD.applyRider(bare92, r.id).chainKeep === undefined)
                 && s92.rig.chainKeep === 0.5 && s93.rig.chainKeep === undefined
         })(), 'one key, one rider')
 
@@ -29238,6 +29241,57 @@ const WORDS62 = {
                 && (sim92.match(/if \(Number\.isFinite\(rig\?\.chainKeep\) && rig\.chainKeep > 0\) s\.rig\.chainKeep = rig\.chainKeep/g) || []).length === 1
                 && RIDERS_MOD.RIDERS.find((r) => r.id === 'keeper')?.sig?.chainKeep === 0.5
         })())
+
+    // #9234 — the refusal rides the frozen keep geometry. The roster recording
+    // measured STALE at this slice's merge (the carry stream's recorded Linker
+    // carry is dead on the shipped sim — no manual words, the route moved under
+    // the frozen pads; measured: the replay rides a trick line that banks at
+    // 9495), so the slice's own clause (#8764's, via #8522 item 1) rides the
+    // re-derived stream: keep = the carry route's first 286 ticks verbatim (the
+    // trick build — Big Air + Revert at 245, the chain living at 2 links / 269
+    // pts) + the measured bail tail (the B hold @286 — "BAILED — landed it
+    // short") + a neutral ride-out. The open-loop replay below reproduces the
+    // drive tick-for-tick: the bail lands at 286 on every rig (the factor reads
+    // AT the bail site only — the route never moves), the standard's chain dies
+    // whole, the KEEPER's holds and pays the toll.
+    ok('#9234 the chain refuses its own death on the frozen keep geometry — four bare rigs (the recorded route\'s own), the sig key the ONLY difference: the standard slam keeps the chain\'s death byte-exact (0 links, 0 pts, no tell), the KEEPER\'s bail HOLDS the line (the chain survives at 2 links, the sparks pay the toll 269 → 135 rounded, the record stands, `chain:hold` fires once, the pill reads "BAILED — landed it short — CHAIN HOLDS ×3"), the junk rig and the LINKER\'s rig both read the standard death BIT-IDENTICALLY (the chain\'s fate is the KEEPER\'s alone), and the bail ticks identically on all four (286 — the factor reads at the bail site only, the route never moves under it). The living chain at the bail is measured at the cut: 2 links / 269 pts (Big Air 159 + Revert 100 at 245). Prove-red: walk the factor arm to the whole death and the hold test reddens; drop the `chainF < 1` gate and every slam feeds the tell too',
+        (() => {
+            const drive92 = (rig) => {
+                const s = makeGame(7, 'run'); s.phase = 'play'
+                if (rig) applyRig(s, rig)
+                let bailAt = null, holds = 0, pre = null, post = null, msg = null
+                for (let i = 0; i < STREAMS.keep.length; i++) {
+                    const preChain = s.chain.length, prePts = s.chainPts
+                    const b = CHARS.indexOf(STREAMS.keep[i]); const m = b < 0 ? 0 : b
+                    step(s, { left: !!(m & 1), right: !!(m & 2), up: !!(m & 4), down: !!(m & 8), a: !!(m & 16), b: !!(m & 32) }, dt)
+                    if (bailAt === null && s.events.includes('bail')) {
+                        bailAt = i
+                        pre = { chain: preChain, pts: prePts }
+                        post = { chain: s.chain.length, pts: s.chainPts }
+                        msg = s.msg
+                    }
+                    for (const e of s.events) if (e === 'chain:hold') holds++
+                    s.events.length = 0
+                }
+                return { bailAt, holds, pre, post, msg }
+            }
+            const std92 = drive92(null)
+            const kp92 = drive92({ chainKeep: 0.5 })
+            const junk92 = drive92({ chainKeep: 'yes' })
+            const ln92 = drive92({ manualKeep: 0.35 })
+            return std92.bailAt === 286 && kp92.bailAt === 286 && junk92.bailAt === 286 && ln92.bailAt === 286
+                && std92.pre.chain === 2 && std92.pre.pts === 269
+                && std92.post.chain === 0 && std92.post.pts === 0 && std92.holds === 0
+                && std92.msg === 'BAILED — landed it short'
+                && kp92.post.chain === 2 && kp92.post.pts === 135 && kp92.holds === 1
+                && kp92.msg === 'BAILED — landed it short — CHAIN HOLDS ×3'
+                && junk92.post.chain === 0 && junk92.post.pts === 0 && junk92.holds === 0
+                && ln92.post.chain === 0 && ln92.post.pts === 0 && ln92.holds === 0
+                && JSON.stringify(junk92.post) === JSON.stringify(std92.post)
+                && JSON.stringify(ln92.post) === JSON.stringify(std92.post)
+                && JSON.stringify(junk92.msg) === JSON.stringify(std92.msg)
+                && JSON.stringify(ln92.msg) === JSON.stringify(std92.msg)
+        })(), 'the refusal rides the frozen stream')
 }
 
 // ── CHAIN CARRY (#8761, squad slice — rails and grinding, lane d): the
