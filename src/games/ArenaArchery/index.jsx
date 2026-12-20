@@ -765,6 +765,17 @@ const ArenaArcheryGame = () => {
             for (const s of g.stuck) {
                 const sx = (s.cell % g.W) * CW + CW / 2
                 const sy = Math.floor(s.cell / g.W) * CW + CW / 2
+                // #9411 seat: the sim sticks a shaft into the AIR cell beside
+                // what it hit (sim.js: "floors stick one above the stone"), so
+                // the contact plane is the cell edge along the flight angle —
+                // 12 px from the centre — while the head tip only reaches 8 px
+                // of shaft. A centred draw left every stuck arrow hovering
+                // above its own hole. Slide the shaft 4 px along its own angle
+                // (draw-only: cell, ledger and hash never move) so the head
+                // lands on the stone and the dimple sits in the chip it made.
+                const sa = s.ang || 0.6
+                const ox = Math.cos(sa) * 4
+                const oy = Math.sin(sa) * 4
                 if (hot) {
                     // #2377 cover is burning out: the cell breathes an ember
                     // glow (brighter the closer the shaft is to rotting), the
@@ -790,9 +801,31 @@ const ArenaArcheryGame = () => {
                         ctx.fillRect(sx - CW / 2 + 5 + hx, sy - CW / 2 + 5 + hy, 1, 2)
                     }
                     ctx.globalAlpha = 1
-                    drawArrowShape(ctx, sx + j, sy - j, s.ang || 0.6, false, true, g.tick, s.owner)
+                    drawArrowShape(ctx, sx + j + ox, sy - j + oy, sa, false, true, g.tick, s.owner)
                 } else {
-                    drawArrowShape(ctx, sx, sy, s.ang || 0.6, true, false, g.tick, s.owner)
+                    // #9411 art pass — a stuck arrow must read as TERRAIN, not a
+                    // floating cross: the look page's one thing-that-gets-real-
+                    // care is the board remembering every miss, but at play
+                    // distance the dim shaft melted into the horizon haze and
+                    // the head stopped a pixel above the stone with nothing to
+                    // say it was IN anything. Three draw-only strokes in the
+                    // shaft's own rotated frame: a dark contact dimple past the
+                    // head where the shaft enters the surface, a one-pixel
+                    // shadow under the shaft (light falls from above, #7327's
+                    // law), and a moonlit catch-light on its top edge so the
+                    // shaft separates from both night sky and haze. The ledger
+                    // and the sim never see any of it.
+                    ctx.save()
+                    ctx.translate(sx + ox, sy + oy)
+                    ctx.rotate(sa)
+                    ctx.fillStyle = 'rgba(6, 8, 18, 0.5)'
+                    ctx.fillRect(8, -2, 3, 4)
+                    ctx.fillStyle = 'rgba(6, 8, 18, 0.42)'
+                    ctx.fillRect(-8, 2, 13, 1)
+                    ctx.fillStyle = 'rgba(226, 232, 248, 0.3)'
+                    ctx.fillRect(-7, -2, 11, 1)
+                    ctx.restore()
+                    drawArrowShape(ctx, sx + ox, sy + oy, sa, true, false, g.tick, s.owner)
                 }
             }
             for (const ar of g.arrows) {
