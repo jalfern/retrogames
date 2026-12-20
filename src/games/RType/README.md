@@ -485,6 +485,41 @@ the bit's position, shell strained) — and S4: the wing joins as a CPU pilot
 
 ## Honest gaps (S5+)
 
+- **CLOSED by #9238 — the landscape phone stranded the cabinet at 1:1 in
+  play — smaller in play than in its own attract (scout, SCOUT R-TYPE round
+  6, #9238, slot b):** played the landscape phone (844x390, trusted touch
+  path) as a player: the attract screen shows the cabinet at 557x390 (the
+  pad not yet mounted, fit 1.74), and the tick play starts the field
+  SHRINKS to 320x224 — 1:1, 38% of the width, ~260px of dead black a side
+  — because the reserved pad band eats 188 of the 390px height and #9183's
+  fractional rule only fires when fit >= 1 (fit here is 0.90, so the integer
+  floor strands the cabinet; the #9183 comment itself records "measured
+  844x390 stays 320x224"). Yet the landscape pad is side-mounted (#3986):
+  the d-pad docks left (measured x=12-192), the action row docks right
+  (WEAR at x~350 through FIRE at x~830 — the actzone itself is only the
+  last two), and the band reserves its full height for a pad that lives at
+  the two ends. The player watches the game shrink the moment it starts, on
+  the surface Jon's rules put first. The fix ships in this session: the fit
+  measures the live dock rects — the d-pad's right edge and the action
+  row's top (the row carries the third/fourth/fifth verbs beside the
+  actzone, #2324) — and when they leave free glass wider and taller than
+  the cabinet, centers the field in that box (measured after the fix:
+  411x288 at x 316-728, 1.6x the stranded box's area, clearing every
+  chip); rtypecheck's #9238 law pins the geometry.
+
+- **OPEN — the gate is a free-standing tank on a stilt, not the cabinet's
+  wall-attached Dobkeratops (scout round 6, #9238, slot b):** the fixture
+  tour and the organic leg-3 lock show the gate as a green segmented tower
+  standing on the terrain on one stilt leg, framed orange maw, red eye
+  above; Irem's Dobkeratops is one biomechanical creature ATTACHED to the
+  right wall, its segmented tail waving over the field while the face in
+  its abdomen spits at the pilots. The port has the maw's verbs (fan,
+  ricochet, the road's ring/wave/lance) and the WARNING card, and the gate
+  walks its beat (#9191) — but there is no tail anywhere (zero tail code in
+  sim.js) and it stands free instead of attached. docs/ART.md designs the
+  look from the original; the silhouette and the waving tail are the owed
+  art. The fight reads as a tank duel, not the cabinet's wall creature.
+
 - **CLOSED by #9183 — the phone glass stranded the cabinet at 1:1 (scout,
   SCOUT R-TYPE round 5, #9183, slot d):** played at phone size as a player would —
   portrait 390x844 with the pad live, landscape 844x390 — the field renders

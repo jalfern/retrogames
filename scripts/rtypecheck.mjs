@@ -5470,8 +5470,15 @@ const browser = await launch()
     // and thumb row, an 844 px landscape the same box inside ~260 px of
     // margin a side. Touch viewports now take the fractional fit when it is
     // >= 1 and pin the field's bottom onto the pad band's top edge; fine
-    // pointers keep the whole-pixel floor, and a pad-band landscape never
-    // shrinks below the cabinet (its overflow pin is #9139's).
+    // pointers keep the whole-pixel floor.
+    // #9238 (scout round 6) supersedes the landscape half: the landscape
+    // pad is side-mounted (#3986), so the band reserves its full height for
+    // a pad that lives at the two ends and strands the cabinet at 1:1 —
+    // measured 844x390 stayed 320x224 in play while the pad-less attract
+    // showed 557x390. The fit now measures the live dock rects (d-pad right
+    // edge, the action row's top — the row carries third/fourth/fifth
+    // actions beside the actzone, #2324) and centers the cabinet in the
+    // free glass they leave: right of the d-pad, above the row.
     {
         const fit = async (vp, touch) => {
             const pg = await openGame(browser, { url: `${BASE}/r-type`, hook: '__rTest', touch, viewport: vp, wait: 400 })
@@ -5485,7 +5492,16 @@ const browser = await launch()
                 const wrap = cv.parentElement
                 const wr = wrap.getBoundingClientRect()
                 const pad = parseFloat(getComputedStyle(wrap).paddingBottom) || 0
-                return { w: Math.round(cr.width), h: Math.round(cr.height), bottom: Math.round(cr.bottom), contentBottom: Math.round(wr.bottom - pad), pad: Math.round(pad) }
+                const dl = document.querySelector('[data-vc="dpad"]')
+                const az = document.querySelector('[data-vc="actzone"]')
+                const dr = dl && dl.getBoundingClientRect()
+                const row = az && az.parentElement && az.parentElement.getBoundingClientRect()
+                return {
+                    w: Math.round(cr.width), h: Math.round(cr.height), bottom: Math.round(cr.bottom),
+                    contentBottom: Math.round(wr.bottom - pad), pad: Math.round(pad),
+                    left: Math.round(cr.left), right: Math.round(cr.right),
+                    dl: dr ? Math.round(dr.right) : null, rowTop: row ? Math.round(row.top) : null,
+                }
             })
             await pg.close()
             return m
@@ -5496,8 +5512,9 @@ const browser = await launch()
         r.check('#9183 the portrait field rides the thumb row — its bottom sits on the pad band\'s top edge',
             Math.abs(port.bottom - port.contentBottom) <= 2, `bottom=${port.bottom} contentBottom=${port.contentBottom}`)
         const land = await fit({ width: 844, height: 390 }, true)
-        r.check('#9183 a pad-band landscape never shrinks below the cabinet — the integer scale stands there',
-            land.w === 320 && land.h === 224, `field=${land.w}x${land.h} pad=${land.pad}`)
+        r.check('#9238 the landscape phone pad is side-mounted — the field clears the d-pad and rides above the action row, in the free glass',
+            land.w >= 400 && land.h >= 280 && land.dl !== null && land.rowTop !== null && land.left >= land.dl && land.bottom <= land.rowTop + 2,
+            `field=${land.w}x${land.h} left=${land.left} bottom=${land.bottom} dpad=${land.dl} rowTop=${land.rowTop}`)
         const desk = await fit({ width: 1280, height: 720 }, false)
         r.check('#9183 the desktop keeps its whole-pixel scale — the fit is byte-identical',
             desk.w === 960 && desk.h === 672, `field=${desk.w}x${desk.h}`)
