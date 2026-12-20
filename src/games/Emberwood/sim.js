@@ -37,6 +37,12 @@ const ENEMY_SPEC = {
 
 const HERO = { w: 10, h: 8, speed: 1.45 }
 
+// #9311 scout round 7: the rise window. A death card that names the button
+// must never reach the screen before the button is live, so the card renders
+// only once this window has opened — one law, read by the sim (the gate) and
+// by the shell (the card). 90 ticks = 1.5 s of death beat in plain light.
+export const RISE_AFTER = 90
+
 const NUDGE = 6
 
 function cornerNudge(free) {
@@ -266,7 +272,7 @@ export function stepSim(sim, inp) {
 
     if (sim.death) {
         sim.deathT++
-        if (sim.deathT > 90 && inp.aPressed) revive(sim)
+        if (sim.deathT > RISE_AFTER && inp.aPressed) revive(sim)
         drainFxKeeps(sim, ['text'])
         return sim
     }
@@ -1179,6 +1185,7 @@ export function simState(sim) {
         hp: sim.hero.hp,
         maxHp: sim.hero.max,
         death: sim.death,
+        deathT: sim.deathT,
         win: !!sim.win,
         shop: sim.shop.open,
         shopId: sim.shop.open ? sim.shop.id : null,

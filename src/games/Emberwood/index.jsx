@@ -10,7 +10,7 @@ import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { audioController } from '../../utils/AudioController'
-import { createSim, stepSim, simState, spawnRoom, saveState, loadState } from './sim.js'
+import { createSim, stepSim, simState, spawnRoom, saveState, loadState, RISE_AFTER } from './sim.js'
 import { padToInput as padToInputShared } from './input.js'
 import { createRenderer } from './render.js'
 import { makeTextures, battleHeat, musicStepFor, musicBedFor } from './art.js'
@@ -264,6 +264,7 @@ export default function Emberwood() {
                     hp: sim.hero.hp, max: sim.hero.max, embers: sim.score,
                     items: { ...sim.items }, msg: sim.msgT > 0 ? sim.msg : null,
                     shop: sim.shop.open, sel: sim.shop.sel, shopId: sim.shop.id, death: sim.death, win: sim.win,
+                    deathT: sim.deathT,
                     room: sim.roomName,
                     ventsOpen,
                     winKind: sim.flags.dawnheart ? 'dawn' : 'ember',
@@ -635,7 +636,7 @@ export default function Emberwood() {
                     </div>
                 </div>
             )}
-            {inGame && hud.death && (
+            {inGame && hud.death && hud.deathT > RISE_AFTER && (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/85 font-mono">
                     <div className="text-center">
                         <div className="text-red-500 text-3xl font-bold tracking-widest mb-2">ASH FALLS</div>
