@@ -379,6 +379,19 @@ PR.
    Verified live on real keys: call the cage, cycle, board (mechWalk →
    mechCar).
 
+   **Polished by #9335** — the cue was text in the bottom band only, so the
+   two mechWalk cone focuses shot pixel-identical scenes: a name in the band
+   cannot tell the call lever from the boarding spot 4° away. The focused
+   spot now also carries an in-scene anchor: a small amber ring (the cue
+   text's own palette) projected onto the spot's mesh centre every frame,
+   clamped to the frame edge when the spot is out of view — the cage hangs
+   above the mechWalk frame until the lever calls it, and the edge ring both
+   reads "focus is up there" and points at the lever its needMsg sends you
+   to. Keyboard focus only: mouse keeps the 1993 cursor's job, a touch press
+   replaces focus and never shows the ring; the ring unmounts with the cue
+   on clear (node/turn change, pose reset, real finger). `data-mystmark`
+   names the focused spot for the harness.
+
 Scout notes (SCOUT MYST rotation #10, #9240, slot e, 2026-12-20): the island
 was played as a player would — attract, a full desktop run on real keys and
 the game's own click/action path through every Age (markers + forechamber
