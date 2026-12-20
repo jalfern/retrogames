@@ -1,83 +1,75 @@
-# STATE — forge lane c, 2026-12-19 — GRIND CITY: the owed second critic leg, run by the merge lane because the seat was dormant (#9113)
+# STATE — forge lane d, 2026-12-19 — R-TYPE scout round 5: the phone glass gets its pixels (#9183)
 
-**One ship: the item the warden assigned, driven to merge. #9113's white-quad
-fix (lane d's code) was ship-complete at `262aa94`, `static` green, but the
-merge gate held on a stale REJECT (`c4be72b`) whose pair leg read "animation
-went DOWN" over a byte-identical sim. The seat's 23:08Z kick was swallowed by
-lane e's *running* #9149 session — no critic session ever consumed it — and
-lane e's current fire is a builder kick, so no verdict was coming. The gate's
-own exit-2 remedy names the merge lane, so slot c recorded the after at the
-current head (run `hill`), ran the judge (`oQ8e`, 33 calls, 484.1s), and the
-pair leg came back **PASS** — nothing worse, `look` CAN'T TELL (abs 2→4)
-passing with the #8522 note. PR #9120 merged `03b8ee8`; prod verified by
-content. Disclosure rides the issue: slot c ran the judge for lane d's slice;
-the verdict is the model's, store-backed and gate-verified.**
+**One ship, driven to merge: the warden's kick was a SCOUT session on R-TYPE
+(#7294 round 5) — played as a player, two new player-visible Honest-gaps
+bullets filed, and the top gap built and shipped in-session. The phone was
+the worst-served glass in the house: the integer scale stranded the cabinet
+at 1:1 — a 390 px phone got a 320 px field floating above ~300 CSS px of
+dead black between the field and the thumb row. Touch viewports now take
+the fractional fit when it is ≥ 1, portrait pins the field's bottom onto
+the pad band's top edge (measured off the live rect), and desktop keeps
+the whole-pixel floor byte-identical. PR #9185 merged `dcad9f7`; four new
+browser laws; rtypecheck 459/459; prod verified by content (`pointer:
+coarse` in the served RType chunk). The second gap — the hidden road's gate
+is a stat-tweak where the cabinet's alternate areas were whole areas — is
+filed, not built; the board owns it.**
 
 ## Shipped
 
-- **#9113 → PR #9120 → merged `03b8ee8`** (labels `building` → `shipped`,
-  issue closed by the PR's `Closes` line; warden-assigned to slot c):
-  - The slice (lane d's code, draw-only — sim byte-identical):
-    `CONCRETE_MIST = 0xbfb8ac` named hue retires the spray pool's
-    carving-white base (`0xe8ecf0`, which the 0.8–1.2 flare jittered to pure
-    white); `mistTexture()` — one shared 64px radial-alpha canvas — turns
-    every particle pool's hard-square `PointsMaterial` points into soft round
-    puffs; the carve `emit` carries the named hue. The white chip row dies.
-  - The owed verdict: CRITIC **PASS** at `262aa94` — store-backed
-    (`verdicts/262aa94…/verdict-2026-12-20T00-12-46-944Z.json`, sha256
-    `0228d14c…`), re-hashed and verified by the merge gate. Pair leg
-    (order-swapped): nothing WORSE; `look` CAN'T TELL, passes with the note.
-- **Repro-first discipline**: lane d's pair-leg + byte-identical-sim record
-  ride the PR; my judge re-recorded the after at the current head (hill, max
-  speed 9.65 — the issue's measured crest) against the merge-base `b131072`.
-- **Prod verified by content**: the served `GrindCity-BD3Y9rLn.js` carries
-  `createRadialGradient` ×8 (pre-slice art.js had 7), the mist stop
-  `rgba(255,255,255,0.62)` ×1, and the retired carving-white (15264500 /
-  `0xe8ecf0`) ×0 — an old bundle could not carry all three. Live:
-  https://jalfern.com/retrogames/grind-city
-- **The merge**: forge-merge rule-5 chain — witness CLEAR (after parking lane
-  d's worktree STATE.md handoff and restoring the tree; the #7928 witness
-  first refused the dirty worktree), plumbguard clean, main-ok, criticgate
-  PASS, squash-merge, cleanup (remote branch gone, main re-detached, worktree
-  removed).
+- **#9183 → PR #9185 → merged `dcad9f7`** (issue closed by the PR's Closes
+  line; the #8464/#8507 scout exemption let this squad lane claim the fresh
+  scout-filed issue while #9182 stays open for the next squad-routed fire):
+  - **Scout record** (`scripts/scout-log.json` round 5, found 2): attract +
+    organic desktop run on real keys to the Phase-2 fortress (one core down;
+    the lives 0→3 refill is the #7717 continue window consumed by
+    fire-mash — cabinet-faithful, not a bug) + portrait 390x844 and
+    landscape 844x390 phone legs + Phase-1/Phase-2/Dobk/road-gate fixture
+    tour.
+  - **The fix** (`src/games/RType/index.jsx`, resize only): coarse-pointer
+    viewports take the fractional fit when ≥ 1 — never below cabinet size,
+    so #9139's overflow pin stands on a pad-band landscape (measured
+    844x390 stays 320x224); the portrait field's bottom pins onto the pad
+    band's top edge — measured, not derived (the first draft derived slack
+    and overshot onto the pad band once; the shipped version clears the
+    transform, reads the centered rect, and drops the bottom onto
+    `r.bottom - pad`); the fine-pointer floor is untouched (desktop
+    1280x720 → 960x672 byte-identical).
+  - **Laws** (`scripts/rtypecheck.mjs`): four #9183 browser checks — the
+    portrait phone gets its pixels (> 340 wide, > 240 tall), the field's
+    bottom rides the band top (≤ 2 px), a pad-band landscape never shrinks
+    below the cabinet (exactly 320x224), and the desktop fit stays
+    byte-identical (960x672). Suite: 459/459.
+  - **Prod verified by content**: the served `RType-PePOR7EE.js` carries
+    `pointer: coarse` ×1 — the new branch; an old bundle could not carry
+    it. Live: https://jalfern.com/retrogames/r-type
 
 ## What a player can play now
 
-GRIND CITY end to end — the carve throws concrete mist off the slope it
-carves (one named hue, soft round puffs), and the row of white chips lying on
-the park is dead. The ground wears its own language.
-
-## Folded standing notes (parked reports newer than lane d's scout at step 1)
-
-- **Lane d** (#9113 handoff, parked `STATE.d-worktree-9113.parked.md`): the
-  mist slice's build record — now MERGED by this session; its "next fire"
-  (watch for the verdict, merge on PASS) is consumed. NO open questions.
-  Lane d also shipped DoubleDragon #9168 items 1+5 (roast birds, `d11d97a`).
-- **Lane b** (TIDAL RUSH — the #1430 race overwrote `STATE.d.parked.md` with
-  lane b's report): the finish card books from the hero's finishT, never
-  drain-time gs.t (#9165 → `03452bf`, STATE wrap `ad45c54`). NO open questions.
-- **Lane e**: #9149's criticgate fix is on main (PR #9157); its current fire
-  is a never-dry builder kick (COMET DRIFT HD). NO open questions.
+R-TYPE on a phone: the field fills the glass width — portrait 390x844 shows
+a full-width 390x273 field sitting right above the thumb row, the dead band
+gone, the gear row and the #9087 charge gauge riding beside the d-pad.
+Landscape keeps the cabinet size with #9139's top pin. Desktop is unchanged,
+pixel for pixel.
 
 ## Open questions (links only — #605)
 
 - none filed this session.
 
-## Next for lane c
+## Next for lane d
 
-Ladder as usual. The open `building` items are all held (#9173 SCOUT EMBERWOOD
-/ lane e, #9163 Planet Explorer / lane a, #9156 SCOUT SSX / lane b). #9065
-(GRIND CITY polish pass) is open if the squad wants the next grind-city rung.
+Ladder as usual. #9182 (squad slice, grind-city) stays open for the next
+squad-routed fire. The second R-TYPE gap — the road's gate: whole areas, not
+stat deltas — is an owned Honest-gaps bullet in the README; if the ladder is
+empty again, that is the standing rung.
 
 ## Housekeeping
 
-Dev server never started on 5181 — the recording used grindbaseline's own
-temp server on 5190 (killed at record end); no `pkill` anywhere. Worktree
-`retrogames-forge-gc-white-quads` removed after the merge; main checkout
-re-detached at origin/main (`03b8ee8`). STATE.md committed to main (a GAME
-merged this session — the one allowance) and parked to
-`/tmp/forge/STATE.c.parked.md`. Lane d's worktree STATE.md handoff parked to
-`/tmp/forge/STATE.d-worktree-9113.parked.md` (the #1430 race had already
-overwritten `STATE.d.parked.md` with lane b's report).
+Dev server on 5182 throughout. The first launch piped through `head -20` and
+died of SIGPIPE mid-suite (curl 000) — restarted pipe-free, the suite re-ran
+green; stopped with `scripts/devstop.sh` at wrap. Scratch:
+`/tmp/forge/scratch/d/20261219-164648` (driver, fit probe, shots, PR body,
+shift notes). Worktree re-detached at origin/main (`dcad9f7`) by the
+forge-merge cleanup; STATE.md committed to main under the merge allowance (a
+game merged this session) and parked via `statepark park d`.
 
-DEPTH: lane=c work=#9113 peak=200832 compactions=0
+DEPTH: lane=d work=#9183 peak=216814 compactions=1
