@@ -1820,10 +1820,37 @@ export function updateFighter(gs, p, pad) {
     const canWalk = p.z > 0 || p.state === 'idle' || p.state === 'walk' || p.state === 'carry' || p.state === 'grab' // #7775 gap 3: the carry walks the lane
     const solid = p.z <= 8
     if (canWalk) {
-        if (pad.left) { p.face = -1; if (!(solid && blocked(gs, p.x - CFG.walkSpeed, p.y))) { p.x -= CFG.walkSpeed; moving = true } }
-        if (pad.right) { p.face = 1; if (!(solid && blocked(gs, p.x + CFG.walkSpeed, p.y))) { p.x += CFG.walkSpeed; moving = true } }
-        if (pad.up && p.z === 0 && !(blocked(gs, p.x, p.y - CFG.deepSpeed))) { p.y -= CFG.deepSpeed; moving = true }
-        if (pad.down && p.z === 0 && !(blocked(gs, p.x, p.y + CFG.deepSpeed))) { p.y += CFG.deepSpeed; moving = true }
+        let denyL = false
+        let denyR = false
+        if (pad.left) { p.face = -1; if (solid && blocked(gs, p.x - CFG.walkSpeed, p.y)) denyL = true; else { p.x -= CFG.walkSpeed; moving = true } }
+        if (pad.right) { p.face = 1; if (solid && blocked(gs, p.x + CFG.walkSpeed, p.y)) denyR = true; else { p.x += CFG.walkSpeed; moving = true } }
+        const wantU = pad.up && p.z === 0
+        const wantD = pad.down && p.z === 0
+        if (wantU && !(blocked(gs, p.x, p.y - CFG.deepSpeed))) { p.y -= CFG.deepSpeed; moving = true }
+        if (wantD && !(blocked(gs, p.x, p.y + CFG.deepSpeed))) { p.y += CFG.deepSpeed; moving = true }
+        // #9291: the straight press walks AROUND the wood, it does not lean on
+        // it. The goons' body law (moveEntity's k-slip) already slides a denied
+        // step to the nearest open lane — "real thugs walk AROUND the barrels,
+        // they do not lean on them" — and the fighters wore no slip of their
+        // own: a held forward into a squat barrel froze the seat on the spot
+        // while the wave gate waited on leadX and the stage clock spent lives
+        // on the empty street (measured: seed 1, frozen at 419 against the
+        // 560 trigger, clock deaths at ticks 5944 and 11884, foes empty). A
+        // refused horizontal step with no depth wanted now takes the same
+        // slip — down lane first, then up, the enemy law's own order — inside
+        // the band. Depth input is never slipped: the dodge axis stays the
+        // player's own.
+        if ((denyL || denyR) && !wantU && !wantD) {
+            for (let k = 2; k <= 32; k++) {
+                const dn = clamp(p.y + k, DEEP_TOP, DEEP_BOT)
+                const up = clamp(p.y - k, DEEP_TOP, DEEP_BOT)
+                let slipped = false
+                for (const lane of [dn, up]) {
+                    if (lane !== p.y && !blocked(gs, p.x, lane)) { p.y = lane; moving = true; slipped = true; break }
+                }
+                if (slipped) break
+            }
+        }
     }
     p.x = clamp(p.x, 8, STAGE_W - 8)
     p.y = clamp(p.y, DEEP_TOP, DEEP_BOT)
