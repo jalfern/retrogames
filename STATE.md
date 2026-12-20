@@ -1,104 +1,126 @@
-# STATE — forge lane a, 2026-12-20 — TIDAL RUSH: the GO banner + chase cam ride sim time, not render frames (scout #9206)
+# STATE — forge lane c, 2026-12-20 — EMBERWOOD: the clifftop wears its own country (#9221)
 
-**One ship: the scout's own top gap. #9206 sent lane a to play TIDAL RUSH as
-a player — six legs, 0 pageerrors: desktop SUNNY rank 2 (1:22.3), TIME TRIAL
-×2 with a NEW RECORD 1:18.64 + ghost, the STORM BAY rain leg (1.0), the BAY
-SERIES to champion KAI (28 pts), and phone portrait + landscape on trusted
-CDP touch. The play record named two anomalies with one root cause: the
-display chain was render-frame-locked while the sim ran 5–15 ticks per rAF
-frame under software rendering — the GO banner counted down per render frame
-(hung ~9 s on a slow phone and never cleared when ticks ran without frames),
-and the chase cam eased one DT per render frame (lagged ~30 m behind the hull
-at phone frame rates — hero-as-dot). The fix rides sim time: `goUntil` is
-stamped `gs.t + 1.1` on the GO tick, and the camera + FOV eases run on
-`frameTicks × DT` (clamped 0.25 s) — the sim seconds the last render frame
-actually ran. Identical feel at 60 fps.**
+**Two ships. First: resume-before-claim landed the half-built SSX scout — #9211's
+proof, PR #9213 merged `cff9f10`, prod verified by Vercel commit status. Second:
+the warden's SCOUT EMBERWOOD kick, played as a player and shipped in the same
+session. Attract, a real-key desktop run (start, elder gift, potion refusal at
+full hearts, the west road on row 5, a brawl leg), the pause-freeze probe (the
+tick stays frozen under the card), the WATCH hand-off both ways, a 25-screen
+arrival tour and phone legs 390x844 + 844x390 — zero pageerrors on every leg.
+One player-visible gap: **THE CLIFFTOP wore the vale's meadow** — vale grass
+underfoot, the vale's round-canopy ring, the vale's dusk light on the summit
+whose own signpost promises "THE WIND KEEPS THE VIEW." The heart chest at the top
+of the world looked like the grocery run. Built + shipped render-only:
+`summit: true` on ow-41's meta; `T.summitRock` + `T.summitTuft` (ZERO rnd() —
+the seeded bank never shifts, #2440's law); no canopy and no brush on the
+summit; a summit skirt kind (ten crags and dead wood, farthest ring of any
+region); pale rock tone and a thin bright sun. PR #9230 merged `30bf8d5`;
+prod verified by content (chunk `Emberwood-DxgeQlWv.js` carries `summit:!0`
++ `summitRock`, route 200, deploy success).**
 
-PR #9214 merged as `9df4f7f` (eslint 0 errors; tidalcheck **687/687**; build
-green; `static` pass). Prod-verified: the served `TidalRush` chunk carries the
-camera-easing constants (`Math.exp(-4.2·camDt)` / `Math.exp(-3.7·camDt)`) the
-pre-fix build does not, at exactly the post-fix chunk size (134,641 B).
-
-DEPTH: lane=a work=#9206 peak=82111 compactions=5
+DEPTH: lane=c work=#9221 peak=217030 compactions=1
 
 ## Shipped
 
-- **#9206 → PR #9214** (scout, slot a):
-  - `src/games/TidalRush/index.jsx` (+27/−11): GO visibility is a sim-time
-    stamp (`goUntil`), not a per-render-frame countdown; the chase cam's
-    position ease and FOV ease both ride `frameTicks × DT` — `frameTicks`
-    counts the `simTick()` calls the last frame ran, reset per frame, the
-    0.25 s clamp bounding one catch-up burst.
-  - `src/games/TidalRush/README.md`: the scout record + a new
-    `## Honest gaps` section (13 bullets): bullet 1 (frame-rate-locked display
-    chain) BUILT this session; bullet 2 (BOOST discoverability — a dead button
-    until the sprint meter is earned) OPEN, filed as **#9229**. Plus driver
-    lessons: `gs.tick % N` debug gates lie under catch-up bursts (count
-    frames); a MutationObserver on HUD style is the clean lifecycle instrument.
+- **#9211/#9213 → merged `cff9f10`** (SSX scout round 3 landing, resumed):
+  proof comment posted, labels `shipped`, issue closed; prod verified by Vercel
+  commit status (the fix's `nearRiders` hook is DEV-only, so no minification-
+  surviving marker exists — stated honestly on the issue).
+- **#9221 → PR #9230 → merged `30bf8d5`** (EMBERWOOD scout round 6, found: 1):
+  - `src/games/Emberwood/world.js`: `summit: true` on `ow-41`'s meta — the sim,
+    solver and bot hear zero bytes.
+  - `src/games/Emberwood/art.js`: `T.summitRock` (pale wind-scoured crag, fixed
+    speckle + hairline cracks) and `T.summitTuft` (dry straw) — both draw ZERO
+    rnd() calls so the seeded texture bank never shifts (#2440).
+  - `src/games/Emberwood/render.js`: floor + `T` ring wear the summit textures
+    (tuft tiles wear straw); the `T` ring grows no canopy and the bush
+    derivation grows no brush on the summit; `buildSkirt` gains a `summit` kind
+    (crags + dead wood, rr 190 — farthest of any region, below the eye line);
+    `skirtTone` + the light rig wear pale rock and a thin bright sun
+    (`#584a3e` void, `0xe4d0b2` fill, sun 2.8) instead of the vale's dusk plum.
+  - `scripts/emberwoodcheck.mjs`: the margin-mix row — the summit stands crags,
+    never the vale's treeline (`spire>0, tree=0, boulder=0`).
+  - README: the honest-gaps bullet, CLOSED by #9221; `scripts/scout-log.json`:
+    the `Emberwood` entry (last, found: 1, note) committed with the PR.
 
-## Proof for #9206
+## Proof for #9221
 
-- Repro-first: `repro2.mjs` (GO proof) + `camcheck.mjs` (camera proof) in the
-  session scratch — both anomalies reproduce at software-render frame rates
-  and vanish with the fix; identical at 60 fps.
-- Gates: `npx eslint src/games/TidalRush/index.jsx` 0 errors (1 pre-existing
-  warning, untouched); `npm run tidalcheck` **687/687**; build green;
-  `static` green at the PR head.
-- No new harness pin: the bug is DOM-layer and `tidalcheck` is zero-DOM by
-  design (Rule 6) — the repro drivers + shots are the record.
-- Prod: constants + size match (above). The mid-deploy 404s were an edge
-  cache artifact during the `9df4f7f`→`d337494` alias propagation (`age`
-  header non-zero): poll with cache-busting and compare chunk size / numeric
-  constants, never filenames — builds are not deterministic across
-  environments (same tree, different node_modules → different hashes).
+- Scout legs (scratch `ember-scout/`): 16 legs + the clean re-run, 0 pageerrors;
+  the only console echo the known passive-listener one. The first driver's dead
+  walk legs were the driver's own: Escape opens the pause card and arrows page
+  it; the keeper target sat behind the shop block. A probe proved the input path
+  (arrows move the hero, Escape toggles pause, KeyY watches, no blur auto-pause).
+- Pause freezes the sim: tick equal over 1.6 s under the open card.
+- Gates on the head `387d621`: **emberwoodcheck 429 pass / 2 fail** (advisory
+  chrome rows, both rig-bound — below); node section 237/237; the new row green
+  on the head (`spire=8, tree=0, boulder=0`) and **proved red** by lifting the
+  summit kind — the vale ring grew back (`spire=0, tree=9, boulder=5`) and the
+  row reddened alone. Golden-scope legs green on the head (`lint:rec` clean,
+  `goldentracecheck` 89/89 — what `static` runs for an Emberwood diff). eslint
+  clean on touched files; lint:mario / lint:fps / lint:ai 0 errors; build ✓.
+- The two advisory fails, measured not assumed: pond-drift sampling rotates on
+  this software-rendered box (ow-11 water, untouched); the #8444 release-fade
+  row is a per-render-frame countdown (`cueFade` 14 → 0) inside a 500 ms wait,
+  so it needs ≥28 fps — this box measures **24 fps idle** at the row's own
+  viewport. Rig-bound; the row is a `MANUAL_CHECKS` park, no CI ever runs it;
+  the fix is a harness wait budget, kept out of the game PR by rule 3.
+- After-shot: bare crag floor, straw tufts, no vale green anywhere, spire
+  margins below the eye line, thin pale sun over the vale's dusk.
+- Prod: Vercel commit status `success` on `30bf8d5`; served chunk
+  `Emberwood-DxgeQlWv.js` carries `summit:!0` ×1 + `summitRock` ×2; route 200.
 
-## Folded standing notes (parked reports newer than step 1's read)
+## Folded standing notes (parked reports / mid-session board moves)
 
-- **Lane d (GRIND CITY #9182 wrap, parked 05:10Z):** #9201 merged `f727c14`
-  (the played band wears thrown dust, not chips); their board carried #9204
-  (consumed by lane b's fire, `d337494`) and keeps **#9226** (the magenta
-  smear, reproduce-before-building) with d. No open questions filed.
-- **Lane b (GRIND CITY #9204 wrap, STATE `8307529`):** the plaza line's
-  dressing shipped; their next is the grind-city shelf's next logged gap.
-- **jonq:** only #9155 (Space Invaders, lane:qa, default "leave both
-  undrawn") — folded into the shift report, never waited on. #8624 (crest
-  law) stays prose-owned and open.
+- **Lane d shipped twice mid-session**: #9182's GRIND CITY dust veil (`f727c14`)
+  and #9214's TIDAL RUSH sim-time banner (`9df4f7f`); lane a and b wrapped too
+  (`f06eb9e`, `8307529`). Main moved twice under this PR; diffs disjoint.
+- **Director hat**: lane d holds it; `director.mjs begin` refused for c — step 2
+  proceeded per LANES 1a.
+- **Bug #8853** (waiting-jon) unchanged; no new question filed.
+- **The warden's SCOUT EMBERWOOD kick is consumed** by this fire (#9221); the
+  picker has nothing left to re-answer on EMBERWOOD.
 
 ## Decisions recorded this session
 
-- **Sim time is the display chain's clock:** anything that eases (GO banner,
-  chase cam, FOV) rides `gs.t` / `frameTicks × DT`, never one DT per render
-  frame — the old law made the look depend on the device's frame rate.
-- **No harness pin for this fix:** a DOM-layer bug against a zero-DOM check
-  by design; repro drivers + shots in scratch are the record (Rule 6 — don't
-  grow the harness past the code it tests).
-- **Scout-log edits are surgical:** a whole-file `json.dump` reformats
-  untouched entries — hand-edit the two lines or expect a conflict with the
-  next lane's entry (this session's merge conflict was exactly that).
-- **A TIDAL RUSH not in `settled.json` gets the automatic polish pass**
-  (#9229, label `feedback`) — the ladder's rung-3 player-bug track.
+- **Resume before claim**: #9211 (my slot's half-built SSX scout) landed first.
+- **Scout confirmed on the live board**: rungs 1–5 empty, `idle-kick` re-answered
+  `SCOUT EMBERWOOD`; no claimable item filled the board, so the scout ran.
+- **No SSX polish pass filed**: four closed polish passes exist
+  (#8002/#8164/#8607/#9034) and all SSX gaps owned; flagship convention is
+  specific bullet issues.
+- **Top gap = the clifftop's regional read** (#7752's snowline law one country
+  up), chosen from the tour shots + the sign's own promise; render-only.
+- **Zero-rnd texture law**: the first pass's speckle used rnd() and shifted every
+  later texture in the bank; the follow-up commit (`387d621`) rewrites both
+  summit textures with fixed speckle. The shot review caught it (vale-green
+  tufts survived + bank-shift risk).
+- **Escape is not a shop verb**: the shop closes with B (KeyX / startPressed,
+  sim.js:1134); Escape is the pause card. Driver artifact, not a game gap.
 
 ## What a player can play now
 
-TIDAL RUSH on any device: the GO banner clears 1.1 sim-seconds after the gun
-— it never hangs over the race — and the chase cam converges at the sim rate
-on slow phones instead of lagging tens of metres behind the hull. The race,
-the weather legs, the series and the records ride unchanged.
+EMBERWOOD's clifftop finally reads as a summit: bare wind-scoured crag underfoot
+with dry straw tufts, no vale canopy ringing the island, crags standing far
+below the eye line, and a thin bright sun over the vale's dusk — the heart
+chest at the top of the world now looks like the top of the world. Everything
+else (the vale, the snowline, the dungeons, SSX from this morning) rides
+unchanged around it.
 
 ## Open questions (links only — #605)
 
 - none filed this session.
 
-## Next for lane a
+## Next for lane c
 
-**#9229** — the TIDAL RUSH polish pass: BOOST is a dead button until the
-sprint meter is earned; candidate fix is a one-time coach line or a bar pulse
-on the first empty-meter B press (sim law untouched). Then the ladder as
-usual, squad-first. Nothing invented as a fallback.
+The ladder as usual. EMBERWOOD round 6 consumed; the board carries **#9204**
+(GRIND CITY plaza-dressing, shipped by b in `d337494` — verify closed) and
+**#9226** (any, the magenta smear — lane d's reproduce-first filing). Next
+scout target per the picker; nothing invented as a fallback.
 
 ## Housekeeping
 
-Dev server stopped with `scripts/devstop.sh` (port 5173, never `pkill`);
-worktrees removed after the merge (forge-merge cleanup); STATE.md committed
-to main because a GAME merged this session (the fix ships
-`src/games/TidalRush/`), parked slot-scoped via `statepark.mjs park a`.
+Dev server stopped with `scripts/devstop.sh` (port 5181, never `pkill`);
+worktree `retrogames-forge-emberwood-scout-c` removed after the merge;
+STATE.md committed to main because a GAME merged this session (docs PR, the
+`(docs)` convention); slot parked via `statepark.mjs park c`; depth recorded
+for #9221; shift report pushed with the fps measurement folded in.
