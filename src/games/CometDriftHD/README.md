@@ -283,9 +283,10 @@ brain gate). See the GP README for the full seat design and mutant history.
   a near-opaque cyan line (`rgba(150,240,255,0.92)` at
   `lineWidth max(2, 1.8u)`) — readable over any backdrop. The drawn seat IS
   the contract rect (`attractPrev()` hook, #7910 one-geometry law); the
-  browser gate samples it: the seat corner near-black and opaque (a ≥ 220,
-  rgb sum < 150) and a 2px grid scan inside the seat finds ≥ 6 bright cyan
-  pixels (the old hairline composites at a ≈ 82 and fails both).
+  browser gate samples it: a 2px grid over the seat must find ≥ 25% of its
+  samples dark-opaque (a ≥ 220, rgb sum < 150 — the line may cross any
+  corner, so no single sample) and ≥ 6 bright-cyan line pixels (the old
+  hairline composites at a ≈ 82 and reads zero on both).
 
 - **CLOSED (#9186, scout slot e 2026-12-20, #7294 rotation):** the attract's
   green pill promises `Y — WATCH THE PROVEN ROUTE` and the ▶ button seats the
