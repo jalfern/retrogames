@@ -785,13 +785,29 @@ shipped the same session:
   on both, and the pop/`land`-coach pair fires on the same sim tick, so with
   the card under the band the two can never share pixels. ssxcheck's #8543
   pin rewritten to the measured law (571/571).
-- **OPEN (#9170, filed for a build lane): the watch-exit path leaves the
-  attract chips over the live HUD.** After the attract WATCH run the frame
-  shows the attract chips (1 RACE / 2 SHOWOFF / 3 FREERIDE / WATCH) over the
-  play HUD's pop and hint line — the screen-mode gate and the HUD's opacity
-  gate are out of sync on that path (shot-verified frame; the mechanism is
-  the suspected owner, not a proven one). A build lane's next rung: one owner
-  for the gate.
+- **CLOSED (#9170, forge slot a 2026-12-19): the watch-exit gate mismatch —
+  owner named, and the real defect on that path was elsewhere.** The shot-
+  verified frame read as bleed, but re-examined it is a CONSISTENT attract
+  screen: the OVER!! line is the attract card's own designed aPop echo (its
+  gate is OVER!!-specific on purpose — the card carries the ride's headline
+  trick in the pop row's type), the hint line lives only in MESSAGES (the
+  play HUD has none), and no HUD tile is in the frame. The gates never
+  desync: React `screen` owns the HUD wrapper's opacity AND the attract
+  card's mount, and over → attract is held 900 ms on BOTH the key and
+  pointer paths, so the 300 ms crossfade can never meet the chips — dense
+  transition sampling shows zero frames with chips over a lit HUD. The real
+  defect on the watch-exit path: the labeled WATCH affordance never reached
+  watch — the #1656 tap (Space, then Y ~180 ms) assumes a single-screen
+  boot, and SSX's Space lands on select, where the old branch dropped KeyY;
+  and a watch armed on warmup died silently at the warmup → race chain
+  (startPlay's unconditional reset). Fix: the select branch arms the prover
+  on the watch key and confirms in the same beat, startPlay consumes the arm
+  once (a session starts cold, a ride seats watched), and the warmup → race
+  chain — this session's hand-off — keeps the prover seated. Proven:
+  ssxcheck 575/575 with four #9170 pins each shown to FAIL when broken;
+  browser leg 12/12 (tap seats the watcher on the warmup line, the chain
+  keeps him, the fresh session after over → attract starts cold, zero
+  chips-over-HUD frames).
 
 ### Scout (forge slot d, 2026-12-19) — played: attract (live scene, the
 1 RACE / 2 SHOWOFF / 3 FREERIDE chips), the character select (six cards, the

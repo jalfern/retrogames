@@ -16515,9 +16515,9 @@ terrazzo gold, never the lot's warm asphalt.
   that looks down on the whole yard, the new vantage no park has) and
   yard-track (0.35 over the ballast at z -23 — the run-out's last beat,
   the ledge-to-ledge read the gate-line proved). Appended LAST: the plaza's
-  0..10, the East's 11..16, the quarry's 17..19, the commons' 20..21, the
-  terminal's 22..23, the lot's 24..26 ride untouched; the yards' two take
-  27..28.
+  0..10, the East's 11..16, the quarry's 17..21, the commons' 22..24, the
+  terminal's 25..27, the lot's 28..31 ride untouched; the yards' two take
+  32..33.
 - **THE GATE.** YARDS_BOUND = PARK7.x1, YARDS_SEAT = { x: 292.5, z: -37 } —
   the card's hot drop-in lands on the seat stack's top and pops its crisp
   south edge into the maze. sim.js: X_HI_OF and DROPIN_OF grow the seventh
@@ -16555,6 +16555,54 @@ stacks' and gantry's own art detail (painted-steel corrugation, the trolley
 on the beam). The pins GREW this session (#8858): fourteen stages, the
 yards' gate/seat/clamp law, the seventh district key with its frozen
 pour-law sample and the painted-freight-steel finish row, the census at
-29 rails across seven districts, the decimeter total re-measured to 4312
+34 rails across seven districts, the decimeter total re-measured to 4547
 (the gantry beam's 441 the city's longest line) — grindcheck ALL GREEN
 with the park riding from the hub.
+## THE SHADOWS WEAR FILTERED EDGES (#9131 — the look axis: PCFSoft on a frustum that follows the skater, lane b)
+
+The scout's recorded sheet carried the wound: every shadow in the park stairs
+into blocky clusters instead of reading as a shadow. Two causes, both measured
+in `index.jsx` before any fix:
+
+1. `THREE.BasicShadowMap` — one texel tap with no filtering at all. The
+   declared bar is Tony Hawk's Pro Skater, PS2 era (#7803, Jon): THPS wore
+   soft, filtered shadows, and Basic is the one shadow type that cannot draw
+   one.
+2. A STATIC ±60 m shadow box at mapSize 1024 — ~8.5 texels per metre across
+   the whole park, so even a filtered edge would have been coarse exactly
+   where the lens looks.
+
+The fix is three named moves, draw-only — the sim is untouched:
+
+- **PCFSoftShadowMap** replaces BasicShadowMap: the soft filtered edge. The
+  `glshadow` DEV knob and the #7799 pixel lever (the quality ladder steps
+  mapSize to 512 under load) stay exactly as they were — the ladder only ever
+  touched `mapSize`, never the camera box, so the follow window survives the
+  step-down. LITE keeps its 512 map.
+- **The frustum follows the skater.** `frame()` moves the sun AND its target
+  together every frame (`vst` — the state the eye already follows), so the
+  shadow camera is a ±15 m window around the rider instead of a static ±60 m
+  park box. The same 1024 map goes from ~8.5 to ~34 texels per metre where
+  shadows are actually seen. The judge lens sits 3.6 m off the skater and the
+  haze fog only starts at 60 m, so the window covers what the lens shows.
+  The light DIRECTION is the same offset the static setup had (-40, 55, +40
+  from the subject → direction (40, -55, -40)), so the shadow angle never
+  changes — only its resolution where it is seen. `sun.target` joins the scene
+  so its matrix stays live for the shadow pass.
+- **#8519's measurements stand.** bias 0, normalBias 0.05, near 1 / far 200 —
+  untouched. The skater rides ~79 m from the light, inside the [1, 200] depth
+  span with room to spare, and normalBias is world-space and
+  depth-range-independent by design, so the tighter box only sharpens them.
+
+The follow block sits downstream of the #7780 frozen-frame door: when the
+contract holds the loop and the world did not move, the door returns before
+the sun moves — no redraw, no shadow change, nothing a held frame can leak.
+
+- **THE PROOF.** Prove-red pair-leg on run `flat` (the slice's named run):
+  `npm run grindbaseline` before/after recordings of the same frozen pads —
+  the before sheet carries the texel staircase, the after sheet a filtered
+  edge at the same view; sheets and the store-backed verdict live on PR
+  #9196 and in the squad evidence store (`9131-b-pairleg`). grindcheck ALL
+  GREEN (the sim is byte-identical — this moves pixels, never physics);
+  grindperf within the 10 Hz floor with the ladder legs (RESCUE/STORM)
+  stepping down as designed. eslint clean; the scoped lint gates green.

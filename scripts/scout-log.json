@@ -52,9 +52,12 @@
     "note": "scout (#7723): square-viewport + phone shots against the cabinet; the RING ONE announcer band verified clean (dismissed), but the shell PADS pill clipped the HUD's life glyphs on short/square viewports \u2014 the top player-visible gap; fixed render-only same session (lives moved to the pill-clear center column, Zelda #4524 precedent)."
   },
   "CometDriftHD": {
-    "last": "2026-12-19T22:06:27Z",
-    "found": 0,
-    "note": "scout (SCOUT COMET DRIFT HD, #9137, #7294 rotation, slot a): full player pass \u2014 attract + ArrowRight course selector, manual desktop run (throttle/steer/off-road law), drift verified on keys (driftT 14, charge 14, sparks 48, sand kick; TIERS[0]=50 reachable in ~0.8s of a real bend), pause rulebook, Y-autopilot 4-lap race to the CHAMPION table, cup mode (KeyC, GULCH leg won, cupbreak points panel RACE 2/3), phone 390x844 + 844x390 legs (tap-sky start, floating stick v 4.7-5.1, DRIFT chip, clean HUD); found 0 player-visible gaps \u2014 the only open README bullet is #8624 (waiting-jon, owned), slab closed by #9057; the two probe oddities (course carry-over, passive-listener warnings) probed to harness artifacts, not the game. This entry supersedes slot e's 21:58Z round-2 line (#9144: the pin-escape black slab, found 1, CLOSED same session by 06f21f7 \u2014 band cull + pin-escape crane); slot a played the pre-fix tree and found nothing beyond it."
+    "last": "2026-12-20T02:37:44Z",
+    "found": 1,
+    "note": "scout round 6 (SCOUT COMET DRIFT HD #9186, #7294 rotation, slot e): played the CURRENT tree as a player — attract stack + 4-course selector cycle, a FULL manual desktop run on real keys (4 laps, lap times 75.9/79.6/83.8s, 0 spins, 0 stuck, 8% off-road ticks), the certified Y autopilot seated mid-race to the GULCH CHAMPION end table (93.1s, splits 26.1/23.4/22.4/22.0) and back to attract on a key, COMET CUP armed from the title into leg 1, pause rulebook 4 pages, phone 390x844 on the floating stick (gas/steer drag + 10 multi-touch DRIFT taps, lap done) and 844x390 landscape. FOUND 1: the attract pill promises Y — WATCH THE PROVEN ROUTE but a bare Y on the title fell through the attract branch into a blind manual race (resetTo wipes st.plan) — fixed + gated in this PR. Ruled out with reasons: the dark column beside a pinned kart = the start arch leg (track geometry; rev-1 pin was a driver throttle-cut artifact, off-road throttle recovers — 1311 off-road ticks, 0 stuck); 418 passive-listener console echoes under touch = the known cosmetic (same echo named in the #9144 bullet and the DoubleDragon round); two rival dots on the minimap at 200s = pack bunched behind a slow manual lap (the watch-race frame shows the full pack); blank billboard backs in the gutter = scenery by design; audio/juice parity with ART.md verified in code (every action voiced, shake on spin/bump). The 2D twin carries the same Y-on-attract hole — filed as its own bug note.",
+    "issues": [
+      "#9186"
+    ]
   },
   "ArmorOptional": {
     "last": "2026-12-18T05:06Z",

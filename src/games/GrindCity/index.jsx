@@ -585,7 +585,12 @@ const GrindCityGame = () => {
         const renderer = new THREE.WebGLRenderer({ canvas, antialias: AA, preserveDrawingBuffer: BUF, powerPreference: 'high-performance' })
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_CAP))
         renderer.shadowMap.enabled = SHA
-        renderer.shadowMap.type = THREE.BasicShadowMap
+        // #9131 — PCFSoft, not Basic: BasicShadowMap is one texel tap with no
+        // filtering at all, so every shadow edge stairs into blocky clusters
+        // instead of reading as a shadow. PCFSoft is the soft filtered edge the
+        // PS2-era bar (#7803, Tony Hawk's Pro Skater) declares. The glshadow
+        // knob above and the #7799 pixel lever below stay as they were.
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap
         const scene = new THREE.Scene()
         // #8729 inc 6 — GOLDEN HOUR plaza baseline: the fog is sunset haze, not
         // noon blue-grey. This is the shipped state the grade layer captures as
@@ -692,10 +697,18 @@ const GrindCityGame = () => {
         sun.shadow.normalBias = 0.05
         sun.shadow.camera.near = 1; sun.shadow.camera.far = 200
         sun.shadow.mapSize.set(LITE ? 512 : 1024, LITE ? 512 : 1024)
-        sun.shadow.camera.left = -60; sun.shadow.camera.right = 60
-        sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60
+        // #9131 — the box FOLLOWS the skater: the frame() block below moves the
+        // sun and its target together every frame, so the frustum is a ±15 m
+        // window around the rider instead of a static ±60 m park box. The same
+        // 1024 map goes from ~8.5 to ~34 texels per metre where shadows are
+        // actually seen; the judge lens sits 3.6 m off the skater and the haze
+        // fog only starts at 60 m, so the window covers what the lens shows.
+        // #8519's bias/normalBias and the near/far stay exactly as measured.
+        sun.shadow.camera.left = -15; sun.shadow.camera.right = 15
+        sun.shadow.camera.top = 15; sun.shadow.camera.bottom = -15
         sun.shadow.camera.updateProjectionMatrix()
         scene.add(sun)
+        scene.add(sun.target)   // #9131 — the follow frustum needs a live target matrix
         // #8729 inc 6 — the sky fill warms with the grade: steel-amber above,
         // sand below, a shade down from the noon blue/earth pair.
         const hemi = new THREE.HemisphereLight(0xd8c2a4, 0xa08a70, 1.2)
@@ -4477,7 +4490,19 @@ const GrindCityGame = () => {
                 camera.lookAt(vst.x, vst.y + 0.75, vst.z)
                 if (Math.abs(camera.fov - 35) > 0.05) { camera.fov = 35; camera.updateProjectionMatrix() }
             }
-            updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
+updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
+            // #9131 — the shadow frustum rides the skater: sun and target move
+            // together so the ±15 m window stays centred on the rider. The light
+            // DIRECTION is the same offset the static setup had (-40, 55, +40
+            // from the subject), so the shadow angle never changes — only its
+            // resolution where it is seen. Two vector writes per frame; the
+            // shadow map re-renders on the draw below anyway, and the frozen-
+            // frame door above skips the whole draw when the world did not move.
+            if (SHA) {
+                sun.position.set(vst.x - 40, vst.y + 55, vst.z + 40)
+                sun.target.position.set(vst.x, vst.y, vst.z)
+                sun.target.updateMatrixWorld()
+            }
             const tr84 = PERF ? performance.now() : 0
             renderer.render(scene, camera)
             if (PERF) { const d84 = performance.now() - tr84; fRender84 += d84; fView84 = tr84 - tf84 - fSim84 }
