@@ -1377,11 +1377,15 @@ export function createSim({ rand, height, twoPlayer = false, eshots = true }) {
             s.celebrate = 100 // #1907: the planet-exploses celebration beat before the new wave settles
             s.events.push({ t: 'wave', pts: SCORE_WAVE })
             // #9597: the wave beat restores the street to the cabinet's ten —
-            // a rescue in flight lands normally, the dead stay dead, and an
-            // overrun planet stays lost (gap 2's restoration owns that state).
-            // The desperation law above ran earlier this tick, so s.overrun is
-            // the post-extinction truth for this very beat.
-            if (!s.overrun) s.humans = repopulateHumans(rand, s.terrain, s.humans)
+            // a rescue in flight lands normally, the dead stay dead, and a
+            // DEAD street stays dead. The guard reads the living count, not
+            // just the flag: extinction with an empty field has no lander to
+            // convert, so #4305's flag cannot fire that tick — but the street
+            // is still dead, and the beat still pays nothing (#4305's
+            // dead-planet law owns it until gap 2's restoration). The
+            // desperation law above ran earlier this tick, so both read the
+            // post-extinction truth for this very beat.
+            if (!s.overrun && humansAlive(s.humans) > 0) s.humans = repopulateHumans(rand, s.terrain, s.humans)
         }
 
         // --- Particles ---

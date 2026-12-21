@@ -1,12 +1,12 @@
 # DEFENDER — engine notes
 
 Williams arcade, 1981. Side-scrolling wrap-around planet shooter: you fly the
-Jupiter fighter above a wireframe landscape, landers dive to abduct the five
+Jupiter fighter above a wireframe landscape, landers dive to abduct the ten
 humans standing on the surface, and you shoot them down, catch the falling
-humans and haul them back to the ground. A human is gone for the rest of the
-game once it hits the surface. #1473 seedpin batch 17 restored the dead
-terminal (the Feb port could not score, lose a life or die) and put every die
-on one seeded stream.
+humans and haul them back to the ground. A human that hits the surface is
+gone — until the wave beat restocks the street with the cabinet's ten
+(#9597). #1473 seedpin batch 17 restored the dead terminal (the Feb port
+could not score, lose a life or die) and put every die on one seeded stream.
 
 ## What's faithful
 - **Wrap-around planet** (4000 px world, camera and objects cross the seam).
@@ -74,6 +74,22 @@ on one seeded stream.
   streams are byte-stable with the law aboard). Tells: the human counter blinks
   red once the planet is lost (`sim.overrun`), and `PLANET OVERRUN` names the
   edge where it happens on a two-voice descending alarm.
+- **Ten humanoids per wave (#9597 — POLISH never-dry)**: the cabinet's planet
+  opens with ten humanoids ("protect ten humanoids scattered across the
+  surface" — MobyGames/Gamia/Ninerpedia); this port seeded five. `HUMAN_COUNT`
+  is now 10 and **the wave beat restocks the street**: when a wave clears,
+  new walkers seed until ten are living again (`repopulateHumans`) — a rescue
+  in flight is never eaten (falling/carried humans keep state and index and
+  land normally), the dead stay dead (a corpse is never resurrected; the beat
+  seeds NEW walkers), and an overrun planet stays lost (#4305's desperation
+  law owns that state; gap 2's planet restoration will carry the recovery).
+  The beat draws from the sim's own seeded stream, so the witness cannot
+  shift; the HUD counter reads alive/ten — the wave's population, not an
+  ever-growing list. DISAGREEMENT NOTED: the 1981 Operators Manual restocks
+  on EVERY FIFTH wave ("Every fifth Wave awards Extra Ball and restores ten
+  Humanoids"), not every beat; the issue says the wave beat, so the beat is
+  what ships (LANES.md: the issue wins) — a one-line move into the bonus-wave
+  branch restores the manual's stricter rule if Jon says so.
 - Attract mode flies the route on its own (chase + shoot) and is invulnerable;
   any key or tap starts (b16 pattern).
 - **Hot-seat two-player (#3533)**: press `2` in the attract shell (or `1`/`2` at
@@ -106,7 +122,10 @@ npm run defendercheck            # Node: determinism, score law, rescue chain, d
                                #   §desperation (#4305: extinction converts every lander, the
                                #   waiver counts falling/carried humans, dead-planet wave spawns
                                #   turn on arrival, 1500 payout, rand-free edge, tell by copy)
-                               #   + WITNESS: survival CLAIMED — 20/20 on both 20-seed sets,
+                               #   §ten (#9597: the beat restocks the street to ten, an
+                               #   in-flight rescue rides it untouched, dead stay dead, an
+                               #   overrun planet's beat pays nothing)
+                               #   + WITNESS: survival CLAIMED — 20/20 witness + 19/20 holdout (#9597),
                                #     banks/waves/rescues re-pinned, haul guns + speeder +
                                #     close-out + momentum laws each tested directly, and the
                                #     copy claim pinned to the witness (#3456 stage 3) —
@@ -136,13 +155,16 @@ patrol still climbs clear of the terrain and stays out of the dark. Any
 driving key or a tap hands the wheel back (shared blips). Since #3445 the seat
 is **mortal**, and since #3456 the planet is honest too (hunt mutants actually
 move and the landerless wave runs its speeders — see Honest gaps). **The claim
-is re-earned: the patrol survives 20/20 on both audit sets** (witness +
-untuned holdout) at the 150 s horizon under #9391's hostile fire, banks min
-7,300 + 28,100, clears waves on every seed and hauls 32 + 26 deliveries —
-all still mortal (145 honest lives spent across 40 runs, worst seed bleeds
-9 + 8; the pre-fire banks were 43,500 + 15,550 with 54 + 48 hauls — the floors
-moved WITH the measurement, law unchanged; WITNESS pins the claim to the
-witness so copy and measurement cannot drift apart).
+is re-earned at #9597's ten: the patrol survives its horizon on 20/20 witness
+seeds and 19/20 holdout seeds** at the 150 s horizon under the doubled rescue
+economy — holdout 5091 bleeds out at wave 1 (the busier planet's honest cost;
+it survived the five-human world); banks min 25,400 + 12,700 among survivors
+(the dead seed banks 1,900), waves 20/20 + 19/20, hauls 90 + 97 deliveries on
+98 + 110 catches — the economy doubled with the street — haul deaths 7 + 10
+and the seam's terrain cost 1 + 1, all still mortal (186 honest lives spent
+across 40 runs, worst seed bleeds 9 + 9; the floors moved WITH the
+measurement, law unchanged; WITNESS pins the claim to the witness so copy and
+measurement cannot drift apart).
 
 ## Honest gaps
 
@@ -167,11 +189,17 @@ witness so copy and measurement cannot drift apart).
   the 300 s fresh bands hold 19/20 + 19/20 — seed 13638 bleeds out at wave 3,
   the fire's honest cost at 2x the audit length. Red-proved: deleting the kill
   box reddens the kill law.
-- **OPEN (#9391) — five humanoids where the cabinet carries ten.** The original
-  planet opens with ten humanoids per wave (MobyGames, Gamia, Ninerpedia:
-  "protect ten humanoids scattered across the surface"); this port seeds five
-  (`HUMAN_COUNT`). Half the street means half the rescue economy and half the
-  wave-end bonus pool, and the surface reads emptier than the cabinet's.
+- **CLOSED by #9597 (2026-12-21) — ten humanoids where the port carried five.**
+  The scout round named it: the original planet opens with ten humanoids per
+  wave (MobyGames, Gamia, Ninerpedia: "protect ten humanoids scattered across
+  the surface"); this port seeded five (`HUMAN_COUNT`) — half the street, half
+  the rescue economy, half the wave-end bonus pool. `HUMAN_COUNT` is 10 and
+  the wave beat restocks the street (`repopulateHumans`): new walkers seed
+  until ten are living, a rescue in flight rides the beat untouched, the dead
+  stay dead, and an overrun planet's beat pays nothing. The manual's stricter
+  every-fifth-wave restock is noted in the engine notes; the issue's wave-beat
+  rule is what ships. The audit-set floors moved WITH the measurement (#9597
+  re-pin) and the repopulation laws are pinned in defendercheck's §ten.
 - **OPEN (#9391) — no wave-end bonus for the survivors.** The cabinet pays a
   bonus for every humanoid still alive when the wave is completed (~100 each,
   up to 1,000 with all ten saved — Grokipedia/MobyGames/Gamia); this port pays
@@ -182,8 +210,8 @@ witness so copy and measurement cannot drift apart).
   landers now mutants, and the fifth wave restores the planet with ten new
   humanoids (MobyGames/Ninerpedia/Gamia). This port keeps the terrain after
   the overrun (#4305's desperation law fires) and the dead street stays dead
-  for the rest of the run — humans are seeded once at sim birth and never
-  re-seeded.
+  for the rest of the run — the wave beat restocks only a LIVING planet
+  (#9597), so an overrun street is never re-seeded and no planet ever blows.
 - **OPEN (#9391) — the second wave roster is missing.** After the first stage
   the cabinet adds baiters (fast discs that shoot or ram), bombers (drop
   floating mines), pods and swarmers (Wikipedia); this port's waves are
