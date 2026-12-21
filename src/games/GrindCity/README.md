@@ -17234,8 +17234,36 @@ stage's park (the lobby previews the picked card's), PLAZA keeps the
 #3167 groove byte-identical, four grindcheck laws with prove-red
 mutant `parkbedflat`.
 
-- The lobby's card grid is anonymous: fourteen numbered cards and a
+- ~~The lobby's card grid is anonymous: fourteen numbered cards and a
   crown, and a park's name, look and light only appear once its card is
   selected — picking a stage means opening fourteen envelopes to guess
   the contents. A THPS-era picker shows each level's face (art and name)
-  up front.
+  up front.~~ shipped in #9768: every card wears its park's face —
+  `faces.js` draws seven original vignettes from each park's own grade
+  language (the LOOK sky ladders over the park's silhouette: the plaza's
+  tower ring and roof-deck gap, the district's crane over the canal, the
+  quarry's bowl under rim steel, the commons' berms and trees, the lot's
+  structure mid-build, the terminal's shed roof and skylight shaft, the
+  yards' container maze under the gantry) with the card's own name up
+  front; the one-tier lobby, the seat law and the crown are untouched.
+  grindstagesc's roster leg reads the live registry (#9607) and hashes
+  the faces: identical within a park, distinct across parks.
+
+## The card faces (#9768, squad slice): the lobby picks by look
+
+`faces.js` — seven park faces at lobby resolution, pure data + canvas 2D
+(no THREE, no randomness): each face is the park's own sky ladder (the
+ambience.js LOOK stops the renderer's grade layer paints, the plaza's
+SKY_GRAD) over that park's silhouette — PLAZA the tower ring and the roof
+deck's gap, EAST the crane over the drained canal, QUARRY the bowl under
+rim steel, COMMONS the berms and trees, LOT the structure mid-build under
+tripod lights, TERMINAL the shed roof with the skylight shaft, YARDS the
+container maze under the gantry. The shell's `StageFace` draws one per
+card at a fixed 160×48 internal resolution (identical bytes within a
+park, distinct across parks — the check hashes them), and the card's own
+short name rides under the face, the crown stays. The one-tier lobby
+(#8321), the seat law and the tap-driven grid are untouched: this is the
+card's face, not a new tier. grindstagesc's roster leg reads the live
+registry (STAGES/PARKS/LADDER — #9607's law: the check counts what the
+cabinet counts) and carries the face verdict; its ladder legs keep the
+established seed shapes.

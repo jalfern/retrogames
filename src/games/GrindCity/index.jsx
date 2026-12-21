@@ -25,6 +25,7 @@ import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepB
 import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resume echo's honest life — its own line so the slice-185 import law keeps its exact braces
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA, chipText, padVerbsFor } from './coach.js'
+import { drawStageFace, FACE_W, FACE_H } from './faces.js'
 import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildTrace, pushTrace, clearTrace, stepTrace, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, CARRY_DUST, CONCRETE_MIST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed, updateSkyRig } from './art.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V2, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { RIDERS, RIDER_KEY, isRider, loadRider, packRider, applyRider, defaultRider } from './riders.js'   // #7970 — the rider-select half: a stance on the rig, never a new body
@@ -352,6 +353,19 @@ const MESSAGES = [
 // #3941 slice 169 — the trophy: a device that has crowned the top rung rides
 // this line in the attract rotation (the lobby wears the ★ and the hint).
 const LADDER_DONE_MSG = 'THE PARK IS YOURS — EVERY RUNG CROWNED'
+
+// #9768 — the card's face: the park's vignette, drawn once per card at the
+// fixed resolution faces.js owns (the THPS-picker law — art and name up
+// front, so the player chooses by look, not by number). Pure data + canvas
+// 2D under the React shell; seven distinct faces, zero per-frame cost.
+const StageFace = ({ i }) => {
+    const ref = useRef(null)
+    useEffect(() => {
+        const cv = ref.current
+        if (cv) drawStageFace(cv.getContext('2d'), FACE_W, FACE_H, STAGES[i])
+    }, [i])
+    return <canvas ref={ref} data-q="stage-face" width={FACE_W} height={FACE_H} className="block h-7 w-full shrink-0 [@media(max-height:500px)]:h-5" />
+}
 
 const GrindCityGame = () => {
     const stageRef = useRef(null)
@@ -6460,7 +6474,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             <button type="button" data-q="mode-run" onPointerDown={(e) => { e.stopPropagation(); if (hud.dropInFn.current) hud.dropInFn.current('run') }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.dropInFn.current) hud.dropInFn.current('run') } }} className={`pointer-events-auto rounded border px-3 py-1 ${mode === 'run' ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-white/30 text-white/40'}`}>◀ RUN {stageSel + 1}</button>
                             <button type="button" data-q="mode-free" onPointerDown={(e) => { e.stopPropagation(); if (hud.dropInFn.current) hud.dropInFn.current('free') }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.dropInFn.current) hud.dropInFn.current('free') } }} className={`pointer-events-auto rounded border px-3 py-1 ${mode === 'free' ? 'border-[#ffd35e] text-[#ffd35e]' : 'border-white/30 text-white/40'}`}>FREE SKATE ▶</button>
                         </div>
-                        {/* #8321 — THE STAGE SELECT: nine cards, one tier, no
+                        {/* #8321 — THE STAGE SELECT: every card, one tier, no
                             gate. The detail line keeps slice 7's grammar (the
                             crown face, the ★ of a complete ladder, the ▲▼ of
                             the arrows); the branch read names the park the
@@ -6550,7 +6564,7 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             at the moment the bot rides it, and this tally keeps
                             score of what you've watched. */}
                         <div ref={hud.tourHide} data-q="attract-tourhide" className="flex flex-col items-center transition-opacity duration-700">
-                        {/* #8321 — THE GRID: all nine cards, one tap each, no
+                        {/* #8321 — THE GRID: every card, one tap each, no
                             gate — the answer to "I don't know if I can jump to
                             other levels". It rides the dwell-fade cluster
                             (#4555's law — the cluster fades while the crane
@@ -6558,7 +6572,10 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             phone's letter zone stays clean through the flight.
                             The capstones are read off LADDER (the branch
                             crowns — never hardcoded indices) and wear a gold
-                            edge + 👑; the seat fills gold. */}
+                            edge + 👑; the seat fills gold. #9768 — every card
+                            wears its park's FACE (faces.js) plus the card's
+                            own short name up front: the THPS-picker law — the
+                            player chooses by look, not by number. */}
                         <div data-q="stage-grid-hint" className="mt-3 max-w-[92vw] text-center text-[10px] font-black tracking-[0.16em] text-white/70 drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:mt-1">{numWord(STAGES.length)} CARDS · {numWord(PARKS.length)} PARKS — TAP A CARD TO PICK IT</div>
                         <div data-q="stage-grid" className="mt-2 grid grid-cols-3 gap-1.5 [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:grid-cols-7 [@media(max-height:500px)]:gap-1">
                             {STAGES.map((_, i) => {
@@ -6568,8 +6585,9 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                                     <button key={i} type="button" data-q="stage-row"
                                         onPointerDown={(e) => { e.stopPropagation(); if (hud.pickStageFn.current) hud.pickStageFn.current(i) }}
                                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (hud.pickStageFn.current) hud.pickStageFn.current(i) } }}
-                                        className={`pointer-events-auto h-9 w-16 rounded border text-[12px] font-black tracking-[0.08em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${sel ? 'border-[#ffd35e] bg-[#ffd35e]/20 text-[#ffd35e]' : cap ? 'border-[#ffd700]/60 text-[#ffd700]/90' : 'border-white/25 text-white/60'}`}>
-                                        {cap ? `${i + 1} 👑` : i + 1}
+                                        className={`pointer-events-auto flex h-12 w-full flex-col overflow-hidden rounded border pb-0.5 text-[9px] font-black tracking-[0.06em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] [@media(max-height:500px)]:h-10 [@media(max-height:500px)]:text-[8px] ${sel ? 'border-[#ffd35e] bg-[#ffd35e]/20 text-[#ffd35e]' : cap ? 'border-[#ffd700]/60 text-[#ffd700]/90' : 'border-white/25 text-white/60'}`}>
+                                        <StageFace i={i} />
+                                        <span data-q="stage-name" className="truncate px-0.5 text-center leading-[1.15]">{cap ? `👑 ${STAGES[i].short}` : STAGES[i].short}</span>
                                     </button>
                                 )
                             })}
