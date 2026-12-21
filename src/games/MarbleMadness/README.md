@@ -141,7 +141,14 @@ seven player-visible bullets below.*
   sfx case, no banner, no shake and no particles, and the dying phase hides
   the marble — the run simply ends with the ball vanishing into nothing.
   Every other death (shatter / void / munch / steely knock) lands with
-  sound, shake and a particle burst. Open — scout round #1.*
+  sound, shake and a particle burst. Closed by #9520: timeUp now lands with
+  a cabinet buzzer (square saw-down + noise bed, music ducked), the same
+  shake-12 death burst on the marble's own tile (the sim event carries no
+  coords — the painter reads gs.m on the tick it fired, so sim.js, the state
+  hashes and the attract replay stay bit-identical) and a TIME UP! banner
+  tied to the dying beat (t 88 < CFG.deathT 90 — it clears exactly when the
+  GAME OVER card lands). marblecheck pins the wiring source-side and proved
+  red on the branch mutant; marbleplay catches the banner + burst live.*
 - *On a phone the cabinet is a letterbox: the 4:3 canvas fills about a third
   of a 390×844 viewport between black bands, the HUD strip reads at ~8px,
   and the stick's drag zone (the canvas) sits far above the pad chrome at
@@ -153,7 +160,11 @@ seven player-visible bullets below.*
 - *The attract hint "Y — WATCH THE PROVEN ROUTE" does not do what it says on
   the attract screen: every key there — Y included — takes the attract
   branch and starts a plain run; Y only seats the autopilot once a run is
-  live. Open — scout round #1.*
+  live. Closed by #9520: Y on the attract screen now starts the run AND
+  seats the WATCH autopilot (seated after startRun, which clears the seat by
+  design — #1637), and the tick-0 seat IS the proven route (the scout's own
+  trial wins COURSE COMPLETE 731700 from it). Every other attract key still
+  starts a plain run; marbleplay proves both legs on fresh pages.*
 - *Seating WATCH away from the proven script's phase re-plans from the live
   marble, and the re-plan is not the proven route: mid-run seats died on
   ULTIMATE and ended the campaign in game over in 2 of 2 trials (pill-click
