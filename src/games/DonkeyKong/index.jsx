@@ -8,7 +8,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
 import { GW, GH, TOP_PLAT, makeRun, tickDonkeyKong, stateHash, BRACE_WIDTH, BRACE_PLATE, BRACE_PAD, barrelRideFrame, BARREL_SPEED, POPUP_LIFE, CAPTURE_TICKS, CAPTURE_GRAB_END, captureScene } from './sim.js'
-import { attractFrame, estWidth, DIM } from './attract.js'
+import { attractFrame, estWidth, DIM, PRESS } from './attract.js'
 
 // DONKEY KONG — shell only since #1637 b27: canvas, sound, chrome, seat.
 // The world, physics and dice live in sim.js (seeded, Node-provable by
@@ -276,6 +276,16 @@ const DonkeyKongGame = () => {
                 audioController.playSweep(180, 45, 0.9, 'sawtooth')
             }
             if (ev.over && !gs.attract && gs.watching) release(false) // the run ends in your hands (silent)
+            // #9519 — the over card is not a dead end: after its beat the sim
+            // stamps ev.attract and the cabinet loops itself back to the demo.
+            // The fresh world clears every book; any key or tap starts the run.
+            if (ev.attract && !gs.attract) {
+                gs = makeRun(seed, { attract: true })
+                attractTick = 0
+                gs.watching = false
+                setWatching(false)
+                setAttractUi(true) // the PRESS overlay returns, VirtualControls hide with it
+            }
         }
 
         const heldInput = () => ({
@@ -1207,6 +1217,21 @@ const DonkeyKongGame = () => {
                 ctx.font = '12px monospace'
                 ctx.textAlign = 'center'
                 ctx.fillText('GAME OVER', GW / 2, GH / 2)
+                // #9519 — the card answers itself: a blinking PRESS cue (same
+                // capsule voice as the attract overlay) says any key takes the
+                // fresh run, and after OVER_RETURN_TICKS the cabinet loops to
+                // attract on its own. The blink rides gs.tickN, which keeps
+                // advancing while the over branch returns.
+                if (Math.floor(gs.tickN / 24) % 2 === 0) {
+                    const cue = { text: PRESS, size: 7, col: '#ffff00' }
+                    const w = estWidth(cue)
+                    const cy = GH / 2 + 10
+                    ctx.fillStyle = 'rgba(0,0,0,0.82)'
+                    ctx.fillRect(Math.round(GW / 2 - w / 2) - 5, Math.round(cy - cue.size * 0.9) - 2, Math.round(w + 10), Math.round(cue.size * 1.3) + 4)
+                    ctx.font = `${cue.size}px monospace`
+                    ctx.fillStyle = cue.col
+                    ctx.fillText(PRESS, GW / 2, cy)
+                }
             }
 
             ctx.restore()
@@ -1257,6 +1282,7 @@ const DonkeyKongGame = () => {
                     x: Math.round(gs.player.x), y: Math.round(gs.player.y),
                     climbing: gs.player.climbing, barrels: gs.barrels.length,
                     attract: gs.attract, over: gs.over,
+                    overTimer: gs.overTimer, // #9519 — the over card's beat countdown
                     hammer: gs.hammer, swingSeq: gs.swingSeq,
                     passed: gs.player.passedBarrels.size, // #3754 walk-past witness
                     popups: gs.popups.length, // #3761 bonus-popup witness (FX count)

@@ -121,13 +121,30 @@ for (let k = 0; k < 40; k++) {
 }
 rep.check('death lands the run (GAME OVER)', !!st && st.done && st.lives === 0, `tick ${st?.tick} lives ${st?.lives}`)
 
-// any key on the death screen restarts. This game's restart goes straight
-// back into play (makeRun default is attract:false) — the attract screen is
-// the first-load surface, not the between-lives surface.
+// #9519 — the card is not a dead end: the terminal stamps the beat, the beat
+// counts down on the contract clock, and at zero the cabinet loops itself
+// back to the attract demo — no key required, the machine breathes.
+const beat = await p()
+await page.evaluate(() => window.__game.step({}, 10))
+const beat2 = await p()
+rep.check('the terminal stamps the card beat and it counts down (#9519)',
+    !!beat && beat.over && beat.overTimer > 0 && beat.overTimer <= 240 && beat2.overTimer < beat.overTimer,
+    `${beat?.overTimer} -> ${beat2?.overTimer}`)
+let looped = null
+for (let k = 0; k < 120 && !looped; k++) {
+    const s = await page.evaluate(() => { window.__game.step({}, 10); return window.__dkTest.probe() })
+    if (s.attract && !s.over) looped = s
+}
+rep.check('the GAME OVER card loops the cabinet back to attract (#9519)', !!looped,
+    looped ? `tick ${looped.tick}` : 'never looped')
+
+// any key on the looped attract surface starts a new run — the same keyboard
+// answer as the first load, one cabinet generation deeper (#9519: the
+// between-lives surface IS the attract screen now, not a silent curtain).
 await page.keyboard.press('KeyQ')
 await sleep(300)
 const a5 = await p()
-rep.check('death screen + any key -> new run', !a5.attract && !a5.over, `attract=${a5.attract} over=${a5.over}`)
+rep.check('looped attract + any key -> new run', !a5.attract && !a5.over, `attract=${a5.attract} over=${a5.over}`)
 
 // #3754 — the walk-past 50, live and deterministic: DEV rig mirrors the
 // Node test (barrel rolls past below a grounded runner) against the shipped

@@ -35,6 +35,10 @@ export const BONUS_START = 5000
 export const BONUS_DROP = 100
 export const BONUS_TICK = 60
 export const CAPTURE_TICKS = 90 // the grab animation before the life is spent
+// #9519 — the GAME OVER card is not a dead end: after this many over-ticks
+// (4 s at 60 fps) the cabinet loops itself back to the attract demo, so the
+// card's blinking PRESS cue is always true — any key takes the fresh run.
+export const OVER_RETURN_TICKS = 240
 // #3761 — obstacle-bonus popups (#50/+100, see §obstacle-bonus). Render-only
 // law: the popups ride the books, they never drive them.
 export const POPUP_LIFE = 48
@@ -307,6 +311,7 @@ export function makeRun(seed, opts = {}) {
         lives: START_LIVES,
         bonusLife: false, // #9384 — the cabinet's 7,000 pays once per run; a fresh run clears it
         over: false,
+        overTimer: 0, // #9519 — the GAME OVER card's countdown to the attract loop
         attract: !!opts.attract,
         watching: false, // #1637 b27 — the WATCH seat
         deathTimer: 0,
@@ -734,7 +739,7 @@ function attractPlan(gs) {
 // human input, watchStep drives instead.
 // ---------------------------------------------------------------------------
 export function tickDonkeyKong(gs, input = null) {
-    const ev = { jump: false, jumpedBarrel: 0, passedBarrel: 0, died: false, respawn: false, captured: false, won: false, over: false, barrel: false, hammerUp: false, swing: false, hammered: 0, hammerDown: false, climbed: false, hang: false, noClimb: false, reached: false, pull: false, rivet: false, collapse: false, fire: 0, fireOut: false, extraLife: false, barrelVoices: [] }
+    const ev = { jump: false, jumpedBarrel: 0, passedBarrel: 0, died: false, respawn: false, captured: false, won: false, over: false, attract: false, barrel: false, hammerUp: false, swing: false, hammered: 0, hammerDown: false, climbed: false, hang: false, noClimb: false, reached: false, pull: false, rivet: false, collapse: false, fire: 0, fireOut: false, extraLife: false, barrelVoices: [] }
     const p = gs.player
     gs.tickN++
     // #3761 — popups age at the top of the tick, so the tick that pays a
@@ -744,7 +749,20 @@ export function tickDonkeyKong(gs, input = null) {
         if (gs.popups[i].age >= POPUP_LIFE) gs.popups.splice(i, 1)
     }
     if (gs.swing > 0) gs.swing--
-    if (gs.over) { ev.over = true; return ev }
+    // #9519 — the over card counts down its beat, then the cabinet loops to
+    // attract. Past the beat the event is re-stamped EVERY tick (overTimer
+    // rests at zero): a batched-tick rig can never swallow the one-shot, and
+    // the shell swaps worlds on the first one it sees.
+    if (gs.over) {
+        ev.over = true
+        if (gs.overTimer > 0) {
+            gs.overTimer--
+            if (gs.overTimer === 0) ev.attract = true
+        } else {
+            ev.attract = true
+        }
+        return ev
+    }
 
     // Death animation
     if (gs.deathTimer > 0) {
@@ -753,6 +771,7 @@ export function tickDonkeyKong(gs, input = null) {
             gs.lives--
             if (gs.lives <= 0) {
                 gs.over = true
+                gs.overTimer = OVER_RETURN_TICKS // #9519 — the card's beat starts here
                 ev.over = true
             } else {
                 resetPlayer(gs)
@@ -772,6 +791,7 @@ export function tickDonkeyKong(gs, input = null) {
             gs.lives--
             if (gs.lives <= 0) {
                 gs.over = true
+                gs.overTimer = OVER_RETURN_TICKS // #9519 — capture at 0 lives takes the same door
                 ev.over = true
             } else {
                 resetPlayer(gs)
@@ -1313,6 +1333,7 @@ function cloneWorld(gs) {
         score: gs.score,
         lives: gs.lives,
         over: false,
+        overTimer: 0, // #9519 — rollouts never see the terminal; the clone is a fresh board
         attract: false,
         watching: false,
         deathTimer: gs.deathTimer,
@@ -1636,7 +1657,7 @@ export function watchStep(gs) {
 export function stateHash(gs) {
     const r4 = (n) => Math.round(n * 1e4)
     const p = gs.player
-    let s = `K${gs.tickN}|${gs.score}|${gs.lives}|${gs.over ? 1 : 0}|${gs.deathTimer}|${gs.winTimer}|${gs.barrelTimer}|${gs.bonus}|${gs.captured ? 1 : 0}${gs.captureTimer}|${gs.rngState}|`
+    let s = `K${gs.tickN}|${gs.score}|${gs.lives}|${gs.over ? 1 : 0}|${gs.overTimer}|${gs.deathTimer}|${gs.winTimer}|${gs.barrelTimer}|${gs.bonus}|${gs.captured ? 1 : 0}${gs.captureTimer}|${gs.rngState}|`
     s += `H${gs.hammer}|${gs.swingSeq}|${gs.hammers.map(h => (h.taken ? 1 : 0)).join('')}|`
     s += `R${gs.rivetPhase ? 1 : 0}${gs.rivets.map(r => (r.pulled ? 1 : 0)).join('')}|${gs.pullTimer}|${gs.collapse}|${Math.round(gs.dkFall * 1e4)}|`
     s += `F${gs.lap}|${gs.fireTimer}|${gs.bonusLife ? 1 : 0}|` // #3796 — the fire clock and the escalation ride the witness; #9384 — the 1UP book too
