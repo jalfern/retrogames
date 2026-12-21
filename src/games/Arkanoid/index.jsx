@@ -560,10 +560,15 @@ const ArkanoidGame = () => {
             cg.addColorStop(0, '#5a1b3b'); cg.addColorStop(1, '#1e122a')
             ctx.fillStyle = cg
             ctx.fillRect(0, 0, W, CFG.ceilY)
+            // rail plate joints (#9589 gap 1): dark seam + mid-lit offset every 16px,
+            // so the rail reads as riveted plate and not a bare band; the seams sit
+            // under the in-canvas score/round tags, which draw after and keep contrast
+            ctx.fillStyle = 'rgba(0,0,0,0.5)'
+            for (let x = 8; x < W - 4; x += 16) ctx.fillRect(x, 1, 1, 5)
+            ctx.fillStyle = 'rgba(130,55,91,0.35)'
+            for (let x = 9; x < W - 3; x += 16) ctx.fillRect(x, 1, 1, 5)
             ctx.fillStyle = '#82375b'
             ctx.fillRect(0, CFG.ceilY - 2, W, 2)
-            ctx.fillStyle = 'rgba(0,0,0,0.5)'
-            for (let x = 2; x < W - 4; x += 7) ctx.fillRect(x, 2, 1, 4)
             ctx.fillStyle = 'rgba(0,0,0,0.45)'
             ctx.fillRect(0, CFG.ceilY, W, 2)
 
@@ -571,19 +576,50 @@ const ArkanoidGame = () => {
             wg.addColorStop(0, '#5a1b3b'); wg.addColorStop(1, '#1e122a')
             ctx.fillStyle = wg
             ctx.fillRect(0, 0, CFG.wallX, H)
-            // ridged inner edge: a lit cap + notched ridges, inside edge dark seam
+            // column plate architecture (#9589 gap 1): horizontal plate seams with a
+            // mid-lit offset below, a rivet row with a lit head pixel on the inner
+            // face, dark seam before the lit cap — structure inside the toned family,
+            // not brightness (#7674's stop-down stands: bricks still out-read the frame)
+            ctx.fillStyle = 'rgba(0,0,0,0.45)'
+            for (let y = 12; y < H; y += 16) ctx.fillRect(1, y, 5, 1)
+            ctx.fillStyle = 'rgba(130,55,91,0.35)'
+            for (let y = 13; y < H; y += 16) ctx.fillRect(1, y, 5, 1)
+            ctx.fillStyle = '#71294c'
+            for (let y = 18; y < H - 2; y += 16) ctx.fillRect(2, y, 2, 2)
+            ctx.fillStyle = '#82375b'
+            for (let y = 18; y < H - 2; y += 16) ctx.fillRect(2, y, 1, 1)
+            // ridged inner edge: a lit cap + dark seam, inside edge of the column
             ctx.fillStyle = '#82375b'
             ctx.fillRect(CFG.wallX - 2, 0, 2, H)
-            ctx.fillStyle = 'rgba(0,0,0,0.5)'
-            for (let y = 2; y < H; y += 7) ctx.fillRect(2, y, 4, 1)
+            ctx.fillStyle = 'rgba(0,0,0,0.4)'
+            ctx.fillRect(CFG.wallX - 3, 0, 1, H)
             const wg2 = ctx.createLinearGradient(W - CFG.wallX, 0, W, 0)
             wg2.addColorStop(0, '#1e122a'); wg2.addColorStop(1, '#5a1b3b')
             ctx.fillStyle = wg2
             ctx.fillRect(W - CFG.wallX, 0, CFG.wallX, H)
+            ctx.fillStyle = 'rgba(0,0,0,0.45)'
+            for (let y = 12; y < H; y += 16) ctx.fillRect(W - 6, y, 5, 1)
+            ctx.fillStyle = 'rgba(130,55,91,0.35)'
+            for (let y = 13; y < H; y += 16) ctx.fillRect(W - 6, y, 5, 1)
+            ctx.fillStyle = '#71294c'
+            for (let y = 18; y < H - 2; y += 16) ctx.fillRect(W - 4, y, 2, 2)
+            ctx.fillStyle = '#82375b'
+            for (let y = 18; y < H - 2; y += 16) ctx.fillRect(W - 3, y, 1, 1)
             ctx.fillStyle = '#82375b'
             ctx.fillRect(W - CFG.wallX, 0, 2, H)
-            ctx.fillStyle = 'rgba(0,0,0,0.5)'
-            for (let y = 2; y < H; y += 7) ctx.fillRect(W - 6, y, 4, 1)
+            ctx.fillStyle = 'rgba(0,0,0,0.4)'
+            ctx.fillRect(W - CFG.wallX + 2, 0, 1, H)
+            // corner gussets: bolted brackets where the four rails meet, lit on their
+            // inner edges, so the enclosure joins as one steel frame instead of four
+            // gradients mitering into quiet corners
+            ctx.fillStyle = '#6e2848'
+            ctx.fillRect(0, 0, 5, 5); ctx.fillRect(W - 5, 0, 5, 5)
+            ctx.fillRect(0, H - 5, 5, 5); ctx.fillRect(W - 5, H - 5, 5, 5)
+            ctx.fillStyle = '#82375b'
+            ctx.fillRect(4, 0, 1, 5); ctx.fillRect(0, 4, 5, 1)
+            ctx.fillRect(W - 5, 0, 1, 5); ctx.fillRect(W - 5, 4, 5, 1)
+            ctx.fillRect(4, H - 5, 1, 5); ctx.fillRect(0, H - 5, 5, 1)
+            ctx.fillRect(W - 5, H - 5, 1, 5); ctx.fillRect(W - 5, H - 5, 5, 1)
 
             // floor — a lit teal plank under the field, echoing the ceiling's cap +
             // shadow so the bottom reads as a lit floor/void stop, not empty space
