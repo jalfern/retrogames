@@ -2547,6 +2547,15 @@ export function stateOf(s) {
         // additive like airSpin — hashState hashes the raw sim, so RUN_V,
         // pins and the replay wire stay frozen.
         airPlant: s.air && s.airTrick ? s.airTrick.plant === true : false,
+        // #9419 (squad slice — the line trace): does the air carry a priced
+        // trick element (grab/spin/flip/plant — the very elements land() and
+        // latch pay)? NOT merely the slot: every ollie opens an airTrick, so
+        // the gate reads the elements themselves — a plain ollie draws no
+        // trace, because it is not a trick and pays nothing. The cabinet's
+        // rotation arc rides this gate. Presentation-channel additive like
+        // airPlant above — hashState hashes the raw sim, so RUN_V, pins and
+        // the replay wire stay frozen.
+        airTrickOn: !!(s.air && s.airTrick && (s.airTrick.grab || s.airTrick.flip || s.airTrick.plant || s.airTrick.spin !== 0)),
         // #3941 slice 38: the manual's live committed target (mirror of airSpin)
         manualTarget: s.manual ? (s.manual.target || 0) : 0,
         // #3941 slice 39: the two windows the teach chip names the ask by,

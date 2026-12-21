@@ -2854,6 +2854,40 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             stateOf(wit).won && wBig === 0 && wBail === 0 && wRev === 1 && wSw === 0 && wSp === 0 && wChal === 0 && stateOf(wit).score === 19530,
             `score=${stateOf(wit).score} big=${wBig} rev=${wRev} sw=${wSw} sp=${wSp} chal=${wChal}`)
     }
+    // #9419 (squad slice — THE LINE WEARS ITS OWN TRACE): presentation by
+    // construction, proven at the wire. The readout and the arc ride two
+    // additive stateOf fields — the bank's own pair (chain/chainPts/mult) and
+    // airTrickOn, does the air carry a PRICED element. Three laws in one: the
+    // gate reads ELEMENTS not the slot (every ollie opens an airTrick, so the
+    // slot alone would draw an arc on an ollie that pays nothing); the pair
+    // the readout shows IS the bank product (read = commit — the bank pays
+    // round(chainPts × mult), so the live ticks show exactly what the bank
+    // will pay); and the field is a boolean on every tick of a driven run
+    // (additive wire — old readers read undefined, it never carries a
+    // half-state). prove-red: MUT=airtrickslot reads the slot, not the
+    // elements — the plain ollie draws and this row reddens.
+    {
+        const s = makeGame(7, 'run'); s.phase = 'play'
+        let boolTicks = 0, boolBad = 0
+        const tick = (p) => { step(s, p); const a = stateOf(s); boolTicks++; if (typeof a.airTrickOn !== 'boolean') boolBad++; return a }
+        for (let i = 0; i < 30; i++) tick({})
+        let st = tick({ a: true })                       // ollie: air, slot open, no element
+        const gateOllie = st.air && st.airTrickOn === false
+        for (let i = 0; i < 4; i++) tick({})
+        st = tick({ a: true, up: true })                 // the grab edge: element present
+        const gateGrab = st.air && st.airTrickOn === true && st.airGrab === 'Method'
+        let landed = null
+        for (let i = 0; i < 80 && !landed; i++) { const q = tick({}); if (!q.air && q.chain > 0) landed = q }
+        // read = commit: the last live tick's pair is exactly what the bank pays
+        const pair = landed ? Math.round(landed.chainPts * landed.mult) : -1
+        const scoreAtLand = landed ? landed.score : -1
+        for (let i = 0; i < 80; i++) { st = tick({}); if (st.chain === 0) break }
+        const bankDelta = st.score - scoreAtLand
+        const readCommit = pair > 0 && bankDelta === pair
+        ok('#9419 the line trace wires to the economy, not to a look — the arc gate reads PRICED elements, not the open slot (a plain ollie draws nothing, a Method grab air draws), the readout\'s live pair IS the bank product (read = commit: the bank pays exactly what the last live tick showed), and airTrickOn is a boolean on every tick of a driven run (additive wire, old readers read undefined)',
+            gateOllie && gateGrab && readCommit && boolBad === 0,
+            `ollie=${gateOllie} grab=${gateGrab} pair=${pair} bank=+${bankDelta} boolBad=${boolBad}/${boolTicks}`)
+    }
     {
         const sea = makeGame(7, 'run'); sea.phase = 'play'
         const sb = makeSearchBot()

@@ -25,7 +25,7 @@ import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepB
 import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resume echo's honest life — its own line so the slice-185 import law keeps its exact braces
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA, chipText, padVerbsFor } from './coach.js'
-import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, CARRY_DUST, CONCRETE_MIST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed, updateSkyRig } from './art.js'
+import { applySkyEnvironment, SKY_ENV_INTENSITY, applyLookGrade, lookKeyForStage, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildTrace, pushTrace, clearTrace, stepTrace, buildCity, buildEdge, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, CARRY_DUST, CONCRETE_MIST, TUCK_V0, TUCK_V1, TUCK_CARVE, resetParticleSeed, updateSkyRig } from './art.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V2, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { RIDERS, RIDER_KEY, isRider, loadRider, packRider, applyRider, defaultRider } from './riders.js'   // #7970 — the rider-select half: a stance on the rig, never a new body
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -481,6 +481,9 @@ const GrindCityGame = () => {
     const hud = useRef({
         score: { current: null }, time: { current: null }, combo: { current: null },
         msg: { current: null }, mult: { current: null }, flash: { current: null },
+        // #9419 (squad slice — the line trace): the live line readout — the
+        // unbanked chain's points × multiplier, top-centre under the clock.
+        lineReadout: { current: null },
         letters: { current: null }, gap: { current: null }, tgt: { current: null },
         // #3941 slice 61 — the session chip: which drop-in moment this seed
         // parked the word's first letter at (THE TIP / THE DRAIN / THE FOOT)
@@ -674,6 +677,10 @@ const GrindCityGame = () => {
         attachRider(rig)
         attachRider(ghostRig, { ghost: true })
         const fx = buildParticles(scene, LITE ? 0.5 : 1)
+        // #9419 (squad slice — the line trace): the rotation arc — the board's
+        // own world path ribboned while an airborne trick lives. One gold
+        // ribbon in the scene's space; the sim never hears about it.
+        const trace = buildTrace(scene)
         // #3941 slice 11 (#3964 finding 7): the plaza sits inside a city —
         // skyline towers, lamps and signs against the walls, walkers on circuits
         // and traffic on a ring road. Backdrop only: no physics, no scoring.
@@ -1803,6 +1810,9 @@ const GrindCityGame = () => {
         let proxTicks159 = 0       // proximity ticks since the last kissVoices() read (QA telemetry)
         let flashT159 = 0          // glow clock for the kissed flash third (1.2 = the sim's dareFlashT window)
         let proxArmed159 = true    // the quiet-rise latch — groan-style: armed until it speaks
+        let linePulse = 0          // #9419 — the readout's growth pulse (s left, armed on a chainPts rise, decayed on pdt84)
+        let lastLinePts = 0        // #9419 — last frame's chainPts: the pulse's rising edge
+        let traceWas = false       // #9419 — last frame's airTrickOn: the arc's rising edge (one arc per air)
         const sound = (e) => {
             // #3379: attract ducks its bed to 0.6 so the banked line sits under the title.
             // The trick/land/bail/win voices used to play at street gain over that ducked
@@ -3579,6 +3589,19 @@ const GrindCityGame = () => {
             }
             const ta84 = PERF ? performance.now() : 0
             stepParticles(fx.sparks, worldDt84); stepParticles(fx.spray, worldDt84); stepParticles(fx.burst, worldDt84); stepParticles(fx.dust, worldDt84)
+            // #9419 (squad slice — the line trace): the rotation arc rides the
+            // same world clock — it freezes on pause, like the particles. Fed
+            // vst (the board's rendered world spot), gated by stateOf's
+            // airTrickOn: a plain ollie draws nothing, a trick air draws. One
+            // arc per air: the buffer clears on the rising edge; after
+            // touchdown the ribbon keeps its samples and fades over
+            // TRACE_FADE seconds — presentation by construction, the sim
+            // never hears about any of it.
+            const traceOn = !!(st.air && st.airTrickOn)
+            if (traceOn && !traceWas) clearTrace(trace)
+            traceWas = traceOn
+            if (traceOn) { pushTrace(trace, vst.x, vst.y, vst.z); trace.fade = 1 }
+            stepTrace(trace, camera, worldDt84)
             // #3941 slice 198 — the water's own clocks ride the world's tempo:
             // cooldowns and ripples freeze exactly like the particles on pause.
             // Slice 202 — the same tick hands the live rings' field to the
@@ -4585,6 +4608,23 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
             if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}${frac163 ? ` \u00b7 ${frac163}` : ''}` : frac163 ? `RISK ${frac163}` : ''
             if (lineTxt && hud.combo.current) hud.combo.current.textContent = hud.combo.current.textContent ? `${hud.combo.current.textContent} \u00b7 ${lineTxt}` : lineTxt
             if (hud.mult.current) hud.mult.current.textContent = st.chain > 0 ? `x${Math.min(st.chain + 1, 10)}` : ''
+            // #9419 (squad slice — the line trace): the live line readout — the
+            // unbanked line's points × multiplier, the eye's home mid-run. It
+            // reads the very pair the bank pays (chainPts × mult IS the bank's
+            // own product — #3233 read=commit), lives exactly as long as the
+            // chain (the tick it banks or bails, chain → 0, it clears), and
+            // pulses on every growth. Cabinet-side pulse on the pdt84 clock —
+            // the slice-8 presentation law: no sim field, no RUN_V.
+            if (st.chainPts > lastLinePts) linePulse = 0.18
+            lastLinePts = st.chainPts
+            if (linePulse > 0) linePulse = Math.max(0, linePulse - pdt84)
+            if (hud.lineReadout.current) {
+                const live = st.chain > 0
+                hud.lineReadout.current.textContent = live ? `${st.chainPts}\u00d7${st.mult}` : ''
+                const k = linePulse / 0.18
+                hud.lineReadout.current.style.opacity = live ? '1' : '0'
+                hud.lineReadout.current.style.transform = `translate(-50%,0) scale(${(1 + 0.22 * k).toFixed(3)})`
+            }
             // #3941 slice 156 — the kick timer decrements with the cabinet's own
             // pdt84 and retires on expiry; the msg tail and the flash suffix
             // below both read it, so ONE clock governs both voices.
@@ -6082,6 +6122,12 @@ updateSkyRig(camera)   // #8858 — the sky rig rides the lens (draw-only)
                             where the run clock lives: the clock yields it the
                             band (mark bottom ≈ 52px + sat) and sits below. */}
                         <div ref={hud.time} className="absolute left-1/2 top-2 -translate-x-1/2 text-3xl font-bold text-white drop-shadow-[0_2px_0_rgba(0,0,0,.8)] [@media(pointer:coarse)_and_(max-width:480px)]:top-[calc(3.5rem+var(--sat,0px))]" />
+                        {/* #9419 (squad slice — the line trace): the live line
+                            readout — points × multiplier, the eye's home
+                            mid-run, right under the clock the eye already
+                            visits. Gold = the line's own colour. MOUNT IS THE
+                            GATE: it lives in the play fragment alone. */}
+                        <div ref={hud.lineReadout} data-q="line-readout" className="pointer-events-none absolute left-1/2 top-[11%] whitespace-nowrap text-3xl font-black italic tracking-wide text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.85)] transition-opacity duration-150 [@media(pointer:coarse)_and_(max-width:480px)]:top-[calc(6.5rem+var(--sat,0px))]" style={{ opacity: 0, transform: 'translate(-50%,0)' }} />
                         <div ref={hud.score} className="absolute bottom-3 left-3 text-4xl font-black italic text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.85)]" />
                         <div ref={hud.mult} className="absolute bottom-16 left-3 text-xl font-black italic text-white drop-shadow-[0_2px_0_rgba(0,0,0,.85)]" />
                         <div ref={hud.combo} data-q="pts" className="absolute bottom-[3.75rem] left-3 text-sm font-bold tracking-widest text-white/90" />
