@@ -1255,9 +1255,18 @@ const PILOTS = [
             rep.check('MYST: the route resumed from the dock at full length', armed && len1 >= full - 8 && len1 <= full,
                 `suffix ${len1} of ${full} (2-3 moves already run at read time)`)
             // The island moves on ITS clock (world pace, not wall ms): wait for
-            // the route to actually shorten, capped so a stalled watch is red.
+            // the route to actually shorten AND the node to leave the dock,
+            // capped so a stalled watch is red. watchLen drops the moment the
+            // watcher TAKES an entry (i++ runs before doAction), and the route's
+            // opening entries are the dock-side marker clicks (#7937) — the node
+            // only changes at the third take (move dockBeach -> cliffPath).
+            // Waiting only for the shortening read `node dock` at i=1-2 while
+            // the claim needed i>=3 (nightly 50655199601: route 156 -> 154,
+            // node still dock; the green runs passed on poll-alignment luck).
+            // Wait for the claim itself, not its proxy.
             const moved = await page.waitForFunction(
-                (l1) => window.__mystTest.watchLen() < l1, len1, { timeout: 10000 }).then(() => true, () => false)
+                (l1) => window.__mystTest.watchLen() < l1 && window.__mystTest.probe().node !== 'dock',
+                len1, { timeout: 15000 }).then(() => true, () => false)
             const p = await page.evaluate(() => window.__mystTest.probe())
             const len2 = await page.evaluate(() => window.__mystTest.watchLen())
             rep.check('MYST: the island moves on its own', moved && p.node !== 'dock' && len2 < len1,

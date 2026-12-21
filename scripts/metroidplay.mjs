@@ -81,6 +81,33 @@ await wait(1200)
     r.check('the attract route resets to hunt again (looped demo)', relicSeen, 'the demo never reached the relic')
 }
 
+// ---- #9461: the demo's toast must not ride into the fresh run ----
+// The scout opened a run seconds after a demo pickup and got "POWER BEAM
+// ACQUIRED" over a hunter with a dim BEAM chip — startPlay() reset gs/evLog/
+// shake/flash but not the toast. Gate the leak with real keys, then prove the
+// fix did not just mute the toast: the run's own first beacon still speaks.
+{
+    await page.reload({ waitUntil: 'load' })
+    await page.waitForFunction(() => !!window.__metroidTest, null, { timeout: 30000 })
+    await wait(800)
+    let sawToast = false
+    for (let i = 0; i < 400 && !sawToast; i++) {
+        sawToast = !!(await probe()).toast // the demo's first save/pickup toast
+        if (!sawToast) await wait(25)
+    }
+    r.check('the attract demo raises a toast', sawToast, 'no toast seen in the demo window')
+    await tap('KeyZ') // start INSIDE the toast window — the leak's exact shape
+    await wait(250)
+    const t = await probe()
+    r.check('a fresh run opens silent (#9461)', t.screen === 'play' && t.toast === null, `screen=${t.screen} toast=${JSON.stringify(t.toast)}`)
+    await hold('ArrowRight', 1200) // beacon A is two tiles east of spawn
+    const s2 = await probe()
+    r.check('the fresh run\'s own toast still works', s2.toast === 'BEACON SYNCED', `toast=${JSON.stringify(s2.toast)} x=${s2.player.x}`)
+    await page.reload({ waitUntil: 'load' }) // restore attract for the blocks below
+    await page.waitForFunction(() => !!window.__metroidTest, null, { timeout: 30000 })
+    await wait(800)
+}
+
 // ---- real keys start a fresh run and drive the body ----
 await tap('KeyZ')
 await wait(500)

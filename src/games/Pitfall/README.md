@@ -504,3 +504,17 @@ And the cave (#7163), re-audited after the network retirement: a 255-screen
   Costs and clocks untouched: the drain economy (#4964), fuse burn-through
   (#4995) and the pace ramp (#5035) ride on; six pitfallcheck laws pin it,
   and the landing-restore mutant dies red.
+
+- **The cave's hunter was a smudge until it was on top of you (#9395 scout
+  round).** CLOSED in the same session: the scorpion drew under the crocs'
+  cave shade (#4936 — "the pool's shadow, not the jungle's sun"): at 0.35
+  the dark-end palette (#5865) alpha-blends to luma ~62 over the ~40 rock
+  strata — a player sweeping the cave for the tracker sees nothing until the
+  kill line is on them. The shade is the crocs' law, not the hunter's: the
+  scorpion now draws UNDIMMED and the dark-end palette carries the cave mood
+  on its own — olive-brown chitin against the black depth, the way the
+  cabinet's own cave enemies read against black. The #9395 gate samples the
+  live canvas through draw's own letterbox math and pins the read: sprite
+  luma ≥ 75 and ≥ 30 above the bare strata beside it (the old 0.35 dim
+  measures 62 / +22 — prove-red by hand, the suite went 190/191 and died on
+  exactly this gate).

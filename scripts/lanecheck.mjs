@@ -1267,6 +1267,20 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
                 `F11e a dead gh fails CLOSED after the retry — early return, named reason, cleared target — got ${dead.slice(0, 140)}`)
         }
     }
+    // #9471: pagination. The REST list carries PRs as issues, newest-first,
+    // so ONE per_page=100 fetch sees only the newest 100 raw items — the
+    // interleaved PRs push the oldest open issues to page 2, where
+    // heldGames() never sees them (observed 2026-12-20: 37 open issues on
+    // page 2; a phantom SCOUT DOUBLE DRAGON landed on a completed round's
+    // game). The pin follows the loop: a page parameter, a short-page break
+    // that reads the RAW length (a PR-bearing page yields <100 after the
+    // filter — breaking on the filtered length would re-truncate at page 1),
+    // and the un-paginated single fetch is gone.
+    ok(/for \(let page = 1; page <= 20; page\+\+\)/.test(kick)
+        && /page=\$\{page\}/.test(kick)
+        && /rows\.length < 100/.test(kick)
+        && !/state=open&per_page=100'/.test(kick),
+        'F12 idle-kick paginates the board fetch until a short page, break on the RAW length — page-2 holds become visible, the single fetch is gone (#9471)')
 }
 
 // ---- G. SLOT LIVENESS BEYOND PGREP/PORT (#3419) --------------------------

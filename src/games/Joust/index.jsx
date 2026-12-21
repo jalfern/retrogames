@@ -175,15 +175,18 @@ const JoustGame = () => {
                 cursor = Math.max(cursor, g.x1)
             }
             if (cursor < W) pits.push([cursor, W])
-            // bedrock stratum under the whole arena first, then the wells punch
-            // through it (#6516) — no dead black band below the ground row
-            paintBedrock(ctx, W, LAVA_TOP, H, pits, t)
-            for (const [x0, x1] of pits) paintLava(ctx, x0, x1, LAVA_TOP, H, t)
-            // hands rising from the wells
+            // hands first, so the bedrock and the lava wells paint OVER their
+            // submerged rows: a rising or sinking hand now vanishes behind the
+            // surface it climbs through instead of leaving grey stubs floating
+            // in the rock below the floor line. Paint-only; sim untouched.
             const hand = handSprite()
             for (const h of s.hands) {
                 if (h.y < LAVA_TOP + 6) ctx.drawImage(hand, Math.round(h.x - hand.width / 2), Math.round(h.y - 4))
             }
+            // bedrock stratum under the whole arena, then the wells punch
+            // through it (#6516) — no dead black band below the ground row
+            paintBedrock(ctx, W, LAVA_TOP, H, pits, t)
+            for (const [x0, x1] of pits) paintLava(ctx, x0, x1, LAVA_TOP, H, t)
             // slabs
             for (const g of s.segs) {
                 if (g.gone) continue

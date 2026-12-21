@@ -495,14 +495,32 @@ export function tickAsteroids(gs, input = null) {
     gs.saucers = gs.saucers.filter(s => !s.dead && s.life > 0)
 
     // Ship vs rocks (1979 law — the pre-batch ship could not die).
+    // #9383 scout round — the machine's collision ALSO broke the rock: hull
+    // and rock meet, the rock takes the hit exactly like a shot (split chain,
+    // the 20/50/100 table, the bloom) and the ship pays the life. Ramming was
+    // never a pure loss on the cabinet; the port had half the law.
     if (shipAlive(gs) && gs.tickN >= gs.invulnUntil && !gs.attract) {
+        let rammed = null
         for (const a of gs.asteroids) {
             const dx = a.x - gs.ship.x
             const dy = a.y - gs.ship.y
             if (Math.sqrt(dx * dx + dy * dy) < a.size + SHIP_SIZE * 0.4) {
-                killShip(gs, ev)
+                rammed = a
                 break
             }
+        }
+        if (rammed) {
+            killShip(gs, ev)
+            rammed.hit = true
+            addScore(gs, scoreForSize(rammed.size))
+            if (rammed.size > 15) {
+                gs.asteroids.push(makeAsteroid(() => rnd(gs), rammed.x, rammed.y, rammed.size / 2, gs.width, gs.height))
+                gs.asteroids.push(makeAsteroid(() => rnd(gs), rammed.x, rammed.y, rammed.size / 2, gs.width, gs.height))
+            }
+            spawnParticles(gs, rammed.x, rammed.y)
+            ev.flash.push({ x: rammed.x, y: rammed.y, r: rammed.size * 1.5 })
+            ev.smashed++
+            gs.asteroids = gs.asteroids.filter(a => !a.hit)
         }
     }
 

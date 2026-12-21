@@ -1212,6 +1212,27 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 2.1, 0.35), 0, 1, 0, undefined); return Math.abs(t['arm-left'].q[2]) > 0.6 && t['arm-left'].q[2] > 0 && Math.abs(t['arm-right'].q[2]) < 0.25 })()
         && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 0.35, 2.1), 0, 2, 0, undefined); return Math.abs(t['arm-right'].q[2]) > 0.6 && t['arm-right'].q[2] < 0 })()
         && (() => { const t = POSEMOD.composeHeroTargets(base7(), Cc(0.3, 0, 0.35, 2.1), 0, 1, 1, undefined); return Math.abs(t['arm-right'].q[2]) > 0.6 && Math.abs(t['arm-left'].q[2]) < 0.25 })())
+    // #9474 — the roll breathes: the stride cycle is the grounded cruise's
+    // only motion. stride 0 must stay the byte-exact eight-arg pose (every
+    // law above keeps reading it), and a clocked stride swings the balance
+    // arms opposed and bobs the root on the deck's beat — the cycle the
+    // welded skate clip never had.
+    ok('#9474 the roll cycle: stride 0 is the byte-exact old pose; a clocked stride swings the arms opposed, flips across the phase and bobs the root',
+        (() => {
+            const eight = POSEMOD.composeHeroTargets(base7(), Cc(0.3), 0, 0, 0, 0.7, 0, 0)
+            const zero = POSEMOD.composeHeroTargets(base7(), Cc(0.3), 0, 0, 0, 0.7, 0, 0, 0)
+            const R = POSEMOD.ROLL_CYCLE
+            const cad = R.cad + R.quicken
+            const at = (t) => POSEMOD.composeHeroTargets(base7(), Cc(0.3), 0, 0, 0, t, 0, 0, 1)
+            const a = at(1 / cad)                 // ph = 1.0 rad: sin +0.84
+            const b = at((1 + Math.PI) / cad)     // ph = 1+π: sin -0.84 — opposed swing
+            const rHi = at((Math.PI / 4) / cad)   // bob = sin(π/2) = +1
+            const rLo = at(((3 * Math.PI) / 4) / cad)   // bob = sin(3π/2) = -1
+            return JSON.stringify(zero) === JSON.stringify(eight)
+                && a['arm-left'].q[0] > 0.05 && a['arm-right'].q[0] < -0.05
+                && b['arm-left'].q[0] < -0.05 && b['arm-right'].q[0] > 0.05
+                && rHi.root.p[1] > rLo.root.p[1] + 1e-6
+        })())
     // real board on real THREE: four wheels, the poseSkater spin contract, trucks.
     const mkMats = () => ({ deck: new T.MeshStandardMaterial(), grip: new T.MeshStandardMaterial(), wheel: new T.MeshStandardMaterial(), pad: new T.MeshStandardMaterial(), foot: new T.MeshStandardMaterial(), sole: new T.MeshStandardMaterial(), helm: new T.MeshStandardMaterial() })
     const bRig = () => ({ deck: new T.Group(), mats: mkMats(), wheels: [] })
@@ -2853,6 +2874,40 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         ok('#3941 honesty: the witness line is frozen — same win, same score, ONE paid air, one revert, ONE challenge, zero stance flips, zero specials (score re-grounded by slice 41\'s grab economy: the named Melon pays 110 raw, +150 banked — ticks identical, physics unmoved. #7800 momentum re-ground, banner governs: 20896/t1044, and the faster pipe pass pays one Big Air and reaches one challenge the old economy left unpaid. #8520 fold: ROLL 0.012 + the relief band — the pipe pass pays NO Big Air and reaches NO challenge at the folded arrival speeds (big=0, chal=0 measured; the rise reads below the band), rev stands at 1, score 19530 at tick 1024)',
             stateOf(wit).won && wBig === 0 && wBail === 0 && wRev === 1 && wSw === 0 && wSp === 0 && wChal === 0 && stateOf(wit).score === 19530,
             `score=${stateOf(wit).score} big=${wBig} rev=${wRev} sw=${wSw} sp=${wSp} chal=${wChal}`)
+    }
+    // #9419 (squad slice — THE LINE WEARS ITS OWN TRACE): presentation by
+    // construction, proven at the wire. The readout and the arc ride two
+    // additive stateOf fields — the bank's own pair (chain/chainPts/mult) and
+    // airTrickOn, does the air carry a PRICED element. Three laws in one: the
+    // gate reads ELEMENTS not the slot (every ollie opens an airTrick, so the
+    // slot alone would draw an arc on an ollie that pays nothing); the pair
+    // the readout shows IS the bank product (read = commit — the bank pays
+    // round(chainPts × mult), so the live ticks show exactly what the bank
+    // will pay); and the field is a boolean on every tick of a driven run
+    // (additive wire — old readers read undefined, it never carries a
+    // half-state). prove-red: MUT=airtrickslot reads the slot, not the
+    // elements — the plain ollie draws and this row reddens.
+    {
+        const s = makeGame(7, 'run'); s.phase = 'play'
+        let boolTicks = 0, boolBad = 0
+        const tick = (p) => { step(s, p); const a = stateOf(s); boolTicks++; if (typeof a.airTrickOn !== 'boolean') boolBad++; return a }
+        for (let i = 0; i < 30; i++) tick({})
+        let st = tick({ a: true })                       // ollie: air, slot open, no element
+        const gateOllie = st.air && st.airTrickOn === false
+        for (let i = 0; i < 4; i++) tick({})
+        st = tick({ a: true, up: true })                 // the grab edge: element present
+        const gateGrab = st.air && st.airTrickOn === true && st.airGrab === 'Method'
+        let landed = null
+        for (let i = 0; i < 80 && !landed; i++) { const q = tick({}); if (!q.air && q.chain > 0) landed = q }
+        // read = commit: the last live tick's pair is exactly what the bank pays
+        const pair = landed ? Math.round(landed.chainPts * landed.mult) : -1
+        const scoreAtLand = landed ? landed.score : -1
+        for (let i = 0; i < 80; i++) { st = tick({}); if (st.chain === 0) break }
+        const bankDelta = st.score - scoreAtLand
+        const readCommit = pair > 0 && bankDelta === pair
+        ok('#9419 the line trace wires to the economy, not to a look — the arc gate reads PRICED elements, not the open slot (a plain ollie draws nothing, a Method grab air draws), the readout\'s live pair IS the bank product (read = commit: the bank pays exactly what the last live tick showed), and airTrickOn is a boolean on every tick of a driven run (additive wire, old readers read undefined)',
+            gateOllie && gateGrab && readCommit && boolBad === 0,
+            `ollie=${gateOllie} grab=${gateGrab} pair=${pair} bank=+${bankDelta} boolBad=${boolBad}/${boolTicks}`)
     }
     {
         const sea = makeGame(7, 'run'); sea.phase = 'play'

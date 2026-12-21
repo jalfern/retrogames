@@ -283,8 +283,10 @@ function DPad({ onAction }) {
       <div style={{ display: 'flex', gap: 5, justifyContent: 'center', flexWrap: 'wrap' }}>
         {ab('w wield',  { type: 'SHOW_WIELD' },  '#446')}
         {ab('W wear',   { type: 'SHOW_WEAR' },   '#446')}
+        {ab('P ring',   { type: 'SHOW_WEAR_RING' },   '#446')}
         {ab('f fire',   { type: 'SHOW_THROW' },  '#464')}
         {ab('T takeoff',{ type: 'TAKE_OFF' },    '#446')}
+        {ab('R ringoff',{ type: 'SHOW_TAKE_OFF_RING' }, '#446')}
         {ab('s srch',   { type: 'SEARCH' },      '#664')}
         {ab('. rest',   { type: 'MOVE', dx:0, dy:0 }, '#444')}
         {ab('> down',   { type: 'DESCEND' },     '#644')}
@@ -544,6 +546,29 @@ export default function RogueGame() {
         return
       }
 
+      // Ring menus (#9414): the letter maps to the nth RING in the pack, so
+      // the dispatched index is the inventory index of that ring — the same
+      // filtered list the render letters. (The generic menuPhases block below
+      // indexes the RAW pack — a pre-existing mismatch, left untouched here.)
+      if (phase === 'wear_ring') {
+        if (e.key === 'Escape') { dispatch({ type: 'CLOSE_MENU' }); return }
+        const rings = state.player.inventory.map((item, i) => ({ item, i })).filter(({ item }) => item.type === '=')
+        const idx = e.key.charCodeAt(0) - 97 // 'a' = 97
+        if (idx >= 0 && idx < rings.length) dispatch({ type: 'WEAR_RING', index: rings[idx].i })
+        return
+      }
+      if (phase === 'wear_hand' || phase === 'takeoff_ring') {
+        const k = e.key.toLowerCase()
+        if (k === 'l' || k === 'r') {
+          dispatch(phase === 'wear_hand'
+            ? { type: 'WEAR_HAND', hand: k === 'l' ? 'left' : 'right' }
+            : { type: 'TAKE_OFF_RING', hand: k === 'l' ? 'left' : 'right' })
+        } else if (e.key === 'Escape') {
+          dispatch({ type: 'CLOSE_MENU' })
+        }
+        return
+      }
+
       // Menu phases: select by letter
       const menuPhases = { drop: 'DROP_ITEM', quaff: 'QUAFF_ITEM', read: 'READ_ITEM', wield: 'WIELD_ITEM', wear: 'WEAR_ITEM', eat: 'EAT_ITEM', throw: 'AIM_THROW' }
       if (menuPhases[phase]) {
@@ -571,6 +596,10 @@ export default function RogueGame() {
         case 'w': dispatch({ type: 'SHOW_WIELD' }); break
         case 'W': dispatch({ type: 'SHOW_WEAR' }); break
         case 'T': dispatch({ type: 'TAKE_OFF' }); break
+        // #9414 — the cart's P/R (command.c:166-167). Uppercase only: the
+        // lowercase r is the 1980 read key, and no ring key clashes with it.
+        case 'P': dispatch({ type: 'SHOW_WEAR_RING' }); break
+        case 'R': dispatch({ type: 'SHOW_TAKE_OFF_RING' }); break
         case 'f': dispatch({ type: 'SHOW_THROW' }); break
         case '>': dispatch({ type: 'DESCEND' }); break
         case 'e': dispatch({ type: 'SHOW_EAT' }); break
@@ -604,8 +633,19 @@ export default function RogueGame() {
 
   const handleMobileAction = useCallback((action) => {
     releaseWatch(false) // #1637: the pad takes over before it acts
+    // #9475: the aim prompt is the one menu that lives on the play screen —
+    // the pad stays mounted, so make it mobile-native there: the direction
+    // keys fire the missile (desktop's arrows), the centre · cancels
+    // (desktop's `.`), mirroring the keydown arm at the aim branch.
+    if (state.phase === 'aim') {
+      if (action.type === 'MOVE') {
+        dispatch({ type: 'THROW', index: state.aimIndex ?? -1, dx: action.dx, dy: action.dy })
+        return
+      }
+      if (action.type === 'SEARCH') { dispatch({ type: 'CLOSE_MENU' }); return }
+    }
     dispatch(action)
-  }, [releaseWatch])
+  }, [releaseWatch, state])
 
   const { player, phase, messages, dungeonLevel, finalScore, killer, won } = state
   // #1637: the dungeon only drives while phase is playing — every menu/help/
@@ -632,6 +672,11 @@ export default function RogueGame() {
     // give every screen a band clear of it (buttons top out ~40px + safe area).
     paddingTop: 'calc(4.75rem + var(--sat, 0px))',
   }
+
+  // #9475 — the phone soft-lock: every menu screen is an early return, so the
+  // d-pad unmounts with it and the only cancel was Escape (a phone has none).
+  // A tap anywhere on a menu now cancels it — the same action as Escape.
+  const closeMenu = () => dispatch({ type: 'CLOSE_MENU' })
 
   // ── GAME OVER ──────────────────────────────────────────────
   if (phase === 'gameover') {
@@ -684,12 +729,60 @@ export default function RogueGame() {
     wear:   'Wear which armor?',
     eat:    'Eat which food?',
     throw:  'Fire which missile? (arrows or a staff)',
+    wear_ring:    'Put on which ring? (press letter, ESC to cancel)',
+    takeoff_ring: 'Take off which ring? (L/R, ESC to cancel)',
   }
 
   const menuTypeFilter = {
     drop: null, inventory: null,
     quaff: '!', read: '?', wield: ')', wear: '[', eat: ':',
+    wear_ring: '=', // #9414
     throw: isThrowable, // #3491: a predicate, not one glyph — missiles live on `/` and `)`
+  }
+
+  // #9414 — the ring hand menus. wear_hand asks L/R for the ring chosen in
+  // wear_ring; takeoff_ring lists the WORN rings (they left the pack when
+  // worn, so the inventory filter below would show nothing).
+  if (phase === 'wear_hand') {
+    return (
+      <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt"
+           onPointerDown={closeMenu}>
+        <div style={{ padding: '16px', overflowY: 'auto', flex: 1 }}>
+          <div style={{ color: '#ffff55', fontSize: '16px', marginBottom: '12px', borderBottom: '1px solid #333', paddingBottom: '6px' }}>
+            Left hand or right hand?
+          </div>
+          <div style={{ color: '#444', fontSize: '12px' }}>Press L or R, ESC to cancel</div>
+        </div>
+      <div className="rogue-crt-overlay" aria-hidden="true" />
+      <style>{CRT_CSS}</style>
+      </div>
+    )
+  }
+
+  if (phase === 'takeoff_ring') {
+    const worn = []
+    if (player.rings.left) worn.push({ hand: 'left', ring: player.rings.left })
+    if (player.rings.right) worn.push({ hand: 'right', ring: player.rings.right })
+    return (
+      <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt"
+           onPointerDown={closeMenu}>
+        <div style={{ padding: '16px', overflowY: 'auto', flex: 1 }}>
+          <div style={{ color: '#ffff55', fontSize: '16px', marginBottom: '12px', borderBottom: '1px solid #333', paddingBottom: '6px' }}>
+            {menuPhaseTitle.takeoff_ring}
+          </div>
+          {worn.map(({ hand, ring }) => (
+            <div key={hand} style={{ marginBottom: '3px', display: 'flex', gap: '8px' }}>
+              <span style={{ color: '#888', minWidth: '24px' }}>{hand === 'left' ? 'l)' : 'r)'}</span>
+              <span style={{ color: COLORS['='] }}>{'='}</span>
+              <span style={{ color: '#ddd' }}>{getItemName(ring, state)}</span>
+            </div>
+          ))}
+          <div style={{ marginTop: '12px', color: '#444', fontSize: '12px' }}>Press L or R, ESC to cancel</div>
+        </div>
+      <div className="rogue-crt-overlay" aria-hidden="true" />
+      <style>{CRT_CSS}</style>
+      </div>
+    )
   }
 
   if (menuPhaseTitle[phase]) {
@@ -701,7 +794,8 @@ export default function RogueGame() {
         : player.inventory.map((item, i) => ({ item, i }))
 
     return (
-      <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt">
+      <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt"
+           onPointerDown={closeMenu}>
         <div style={{ padding: '16px', overflowY: 'auto', flex: 1 }}>
           <div style={{ color: '#ffff55', fontSize: '16px', marginBottom: '12px', borderBottom: '1px solid #333', paddingBottom: '6px' }}>
             {menuPhaseTitle[phase]}
@@ -726,6 +820,9 @@ export default function RogueGame() {
               <div style={{ marginTop: '16px', borderTop: '1px solid #222', paddingTop: '8px' }}>
                 <div style={{ color: '#888', fontSize: '13px' }}>Wielding: <span style={{ color: '#aaa' }}>{player.weapon?.name || 'nothing'}</span></div>
                 <div style={{ color: '#888', fontSize: '13px' }}>Wearing:  <span style={{ color: '#aaa' }}>{player.armor?.name || 'nothing'}</span></div>
+                {/* #9414 — worn rings live outside the pack; the footer names
+                    them (the reference-identity suffix prints the hand). */}
+                <div style={{ color: '#888', fontSize: '13px' }}>Rings:     <span style={{ color: '#aaa' }}>{[player.rings.left, player.rings.right].filter(Boolean).map(r => getItemName(r, state)).join(', ') || 'nothing'}</span></div>
               </div>
               <div style={{ marginTop: '12px', color: '#444', fontSize: '12px' }}>Press i, SPACE, or ESC to close</div>
             </>
@@ -755,6 +852,8 @@ export default function RogueGame() {
       ['w', 'Wield a weapon'],
       ['W', 'Wear armor'],
       ['T', 'Take off armor'],
+      ['P', 'Put on a ring'],
+      ['R', 'Take off a ring'],
       ['f', 'Fire: throw arrows / zap a staff (then a direction)'],
       ['>', 'Go down stairs (%)'],
       ['s', 'Search for hidden doors'],
@@ -793,7 +892,8 @@ export default function RogueGame() {
       ['S', 'The snake recoils and flees for good after it bites you'],
     ]
     return (
-      <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt">
+      <div ref={containerRef} style={base} tabIndex={0} className="rogue-crt"
+           onPointerDown={closeMenu}>
         <div style={{ padding: '16px', overflowY: 'auto', flex: 1, display: 'flex', gap: '40px', flexWrap: 'wrap' }}>
           <div>
             <div style={{ color: '#ffff55', fontSize: '16px', marginBottom: '12px' }}>Commands</div>

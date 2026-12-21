@@ -57,6 +57,10 @@ const SIM_MS = 1000 / 60
 const ATTRACT_SEED = 0x5EA7E1
 
 // slice 4: three ways to die — the over-card names the killer
+// The cabinet's memory (scout #9454): the best run ever flown, kept the way
+// Joust keeps `arcade.joust.top` — private mode just forgets, never throws.
+const TOP_KEY = 'arcade.skyhooksalvage.top'
+const loadTop = () => { try { return Number(localStorage.getItem(TOP_KEY) || 0) || 0 } catch { return 0 } }
 const OVER_TITLE = { crash: 'SPLASHDOWN', struck: 'STRUCK', ground: 'GROUNDED' }
 const OVER_COLOR = { crash: '#ff8d80', struck: '#d8ecff', ground: '#ffd9a0' }
 const OVER_LINE = {
@@ -117,6 +121,8 @@ export default function SkyhookSalvageGame() {
     const [screen, setScreen] = useState('attract')   // attract | play | over
     const [paused, setPaused] = useState(false)
     const [result, setResult] = useState(null)
+    const [top, setTop] = useState(loadTop)   // the record, for the cards
+    const topRef = useRef(top)                // the loop writes this, not state
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
     const [narrowUI, setNarrowUI] = useState(false)
@@ -724,7 +730,7 @@ export default function SkyhookSalvageGame() {
                 } else if (ev.type === 'crash') {
                     screenRef.current = 'over'
                     setScreen('over')
-                    setResult({ score: gs.score, area: gs.area, seed: gs.seed, over: gs.over })
+                    setResult({ score: gs.score, area: gs.area, seed: gs.seed, over: gs.over, top: topRef.current })
                     audioController.stopLoopEngine()
                     audioController.stopLoopNoise()
                     audioController.stopLoopWind()
@@ -1252,6 +1258,13 @@ export default function SkyhookSalvageGame() {
             }
             if (hud.storm) hud.storm.style.width = `${Math.min(100, gs.storm * 100)}%`
             if (hud.score) hud.score.textContent = `SCORE ${gs.score}`
+            // the record lives the moment it is passed (Joust's law): a tab
+            // closed mid-run still keeps the best run flown
+            if (gs.score > topRef.current) {
+                topRef.current = gs.score
+                setTop(gs.score)
+                try { localStorage.setItem(TOP_KEY, String(gs.score)) } catch { /* private mode */ }
+            }
             if (hud.alt) hud.alt.textContent = `ALT ${Math.max(0, Math.round(s.y - seaHeight(gs.sea, s.x, s.z, t, gs.storm)))}m`
             if (hud.hdg) {
                 const deg = ((s.heading * 180 / Math.PI) % 360 + 360) % 360
@@ -1477,7 +1490,7 @@ export default function SkyhookSalvageGame() {
             draw: () => draw(SIM_MS / 1000),
         })
         exposeFeedbackState(() => ({
-            seed: gs.seed, tick: gs.tick, score: gs.score, done: gs.done, area: gs.area,
+            seed: gs.seed, tick: gs.tick, score: gs.score, done: gs.done, area: gs.area, top: topRef.current,
         }))
 
         if (import.meta.env.DEV) {
@@ -1980,6 +1993,11 @@ export default function SkyhookSalvageGame() {
                         CLEAR THE AREA — BUT THE WEATHER TURNS.<br />
                         <span style={{ color: '#ffc857' }}>AN AMBER RING IS WHERE THE BOLT FALLS — CLIMB ABOVE IT.</span>
                     </div>
+                    {top > 0 && (
+                        <div style={{ color: '#9fb4c2', fontSize: 13, letterSpacing: 2 }}>
+                            TOP {top}
+                        </div>
+                    )}
                     <div style={{ color: '#ffd9a0', fontSize: 13, letterSpacing: 2, marginTop: 8 }}>
                         TAP OR PRESS ANY KEY TO TAKE THE STICK
                     </div>
@@ -1997,7 +2015,8 @@ export default function SkyhookSalvageGame() {
                     </div>
                     <div style={{ color: '#9fb4c2', fontSize: 13, letterSpacing: 1.5, lineHeight: 1.9 }}>
                         {OVER_LINE[result.over] || OVER_LINE.crash}<br />
-                        SCORE {result.score} · AREA {result.area} · SEED {result.seed}
+                        SCORE {result.score} · AREA {result.area} · SEED {result.seed}<br />
+                        TOP {result.top}{result.score >= result.top && result.score > 0 ? ' — NEW HIGH SCORE' : ''}
                     </div>
                     <div style={{ color: '#ffd9a0', fontSize: 13, letterSpacing: 2, marginTop: 8 }}>
                         TAP OR PRESS ANY KEY TO FLY AGAIN

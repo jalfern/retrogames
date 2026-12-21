@@ -882,6 +882,7 @@ const MetroidGame = () => {
             gs = makeGame()
             evLog.length = 0
             shake = 0; flash = 0; deathFx = null
+            toast = 0; toastMsg = '' // #9461: the demo's last toast must not ride into the fresh run
             watchingRef.current = false; setWatching(false) // #1637 a new road starts under your own feet
             droveRef.current = false; canSeatRef.current = true; setCanSeat(true) // fresh road, script matches from tick 0
             setMode('play')
@@ -987,6 +988,7 @@ const MetroidGame = () => {
                     hist: hist.slice(-60), dbg: { ...dbg },
                     crawlers: gs.world.crawlers.map(cr => ({ x: Math.round(cr.x), alive: cr.alive })),
                     onGround: gs.p.onGround,
+                    toast: toast > 0 ? toastMsg : null, // #9461: the live toast text, or null when silent
                     board: board(),
                 }),
                 camX: () => cam().x, camY: () => cam().y,

@@ -97,7 +97,7 @@ const P = {
     // #4497 item 4: the mown-stripe green — a visible-but-calm notch below the base
     grassStripe: '#5f9938',
     path: '#c9b48a', path2: '#bda87e',
-    floor: '#c89a62', floor2: '#bd8d55', floorSeam: '#9a6f3f',
+    floor: '#c89a62', floor2: '#bd8d55', floor3: '#d2a76e', floorSeam: '#9a6f3f',
     wall: '#7c5030', wallTop: '#96653f', wallLine: '#5f3c22',
     paper: '#e8d9ae', paperStripe: '#d9c18c',
     ink: '#3c2a17', ink2: '#5d4426',
@@ -111,29 +111,37 @@ let _s = 0x5eed80d1
 const rnd = () => { _s = (Math.imul(_s, 1664525) + 1013904223) >>> 0; return _s / 4294967296 }
 
 // #4035 art pass — plank grain for every floor bake (house and wings alike).
-// The walls' 1px darker-stroke language and the lawn's speckle already set the
-// idiom; the plank floor was the one big surface without it. Tile-local hash,
-// NOT the shared rnd — existing bakes shift zero. Three moves, all within the
-// era and the palette: tonal drift (~30% of tiles ride floor2), two horizontal
-// grain streaks, a rare knot with a lit edge under it. Draw-only: sim untouched.
+// #9370 art pass — the #4035 version read as a flat brown mass at a glance:
+// per-tile tonal drift plus two faint streaks never formed boards, and the
+// seams the callers drew were sparse ticks. Real courses now: 8px boards run
+// east-west, one tone per board from the tile-local hash (floor / floor2 /
+// floor3), a 32px butt joint staggered per course, 1px seams between courses.
+// The joints are global per course ((gy*13)%32), so boards line up tile to
+// tile across the room. Tile-local hash, NOT the shared rnd — draw-only: sim
+// untouched, and the callers no longer draw seams of their own.
 const plankGrain = (g, x, y, r, c) => {
-    let h = (Math.imul(r + 1, 374761393) + Math.imul(c + 1, 668265263)) >>> 0
-    const spin = () => { h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return h / 4294967296 }
-    if (spin() < 0.3) { g.fillStyle = P.floor2; g.fillRect(x + 1, y + 1, TILE - 2, TILE - 2) }   // seams redraw after and keep their lines
-    g.fillStyle = P.floorSeam
-    g.globalAlpha = 0.35
-    for (let i = 0; i < 2; i++) {
-        g.fillRect(x + 2 + Math.floor(spin() * 8), y + 6 + Math.floor(spin() * 22), 5 + Math.floor(spin() * 7), 1)
+    for (let b = 0; b < 4; b++) {
+        const gy = r * 4 + b
+        let h = (Math.imul(gy + 1, 374761393) + Math.imul(c + 1, 668265263)) >>> 0
+        const spin = () => { h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return h / 4294967296 }
+        const t = spin()
+        g.fillStyle = t < 0.34 ? P.floor2 : t < 0.72 ? P.floor : P.floor3
+        g.fillRect(x, y + b * 8, TILE, 8)
+        g.fillStyle = P.floorSeam
+        g.globalAlpha = 0.38
+        g.fillRect(x, y + b * 8 + 7, TILE, 1)   // course seam
+        g.globalAlpha = 0.55
+        g.fillRect(x + (gy * 13) % TILE, y + b * 8, 1, 7)   // butt joint, staggered per course
+        if (spin() < 0.16) {                    // rare knot with a lit edge under it
+            const kx = x + 4 + Math.floor(spin() * 24), ky = y + b * 8 + 2 + Math.floor(spin() * 4)
+            g.globalAlpha = 0.5
+            g.fillRect(kx, ky, 2, 2)
+            g.globalAlpha = 0.3
+            g.fillStyle = P.floor
+            g.fillRect(kx, ky + 2, 2, 1)
+        }
+        g.globalAlpha = 1
     }
-    if (spin() < 0.18) {
-        const kx = x + 4 + Math.floor(spin() * 22), ky = y + 5 + Math.floor(spin() * 20)
-        g.globalAlpha = 0.5
-        g.fillRect(kx, ky, 2, 2)
-        g.globalAlpha = 0.3
-        g.fillStyle = P.floor
-        g.fillRect(kx, ky + 2, 2, 1)
-    }
-    g.globalAlpha = 1
 }
 
 // #8252 gap 4 art pass — the lawn grain did not register at 1×: seven 2×1
@@ -212,11 +220,7 @@ export function groundCanvas() {
                 for (let i = 0; i < 4; i++) g.fillRect(x + 2 + (i % 2) * 14, y + 4 + Math.floor(i / 2) * 14, 12, 10)
             } else if (ch === 'F' || ch === 'D') {
                 g.fillStyle = P.floor; g.fillRect(x, y, TILE, TILE)
-                plankGrain(g, x, y, r, c)
-                g.fillStyle = P.floorSeam
-                g.fillRect(x, y, TILE, 1)
-                g.fillRect(x + (r % 2 ? 10 : 22), y, 1, TILE)
-                for (let i = 0; i < 3; i++) if (rnd() < 0.5) g.fillRect(x + Math.floor(rnd() * TILE), y + 8 + Math.floor(rnd() * 20), 3, 1)
+                plankGrain(g, x, y, r, c)   // #9370: the courses carry the seams now
             } else {
                 // wall: papered face between trim and baseboard (#8252 pass)
                 bakeWallTile(g, x, y)
@@ -249,10 +253,7 @@ function wingCanvas(geom) {
     const g = cv.getContext('2d')
     const bakeFloor = (x, y, r, c) => {
         g.fillStyle = P.floor; g.fillRect(x, y, TILE, TILE)
-        plankGrain(g, x, y, r, c)   // #4035: same grain language as the house floor — a new room reads native
-        g.fillStyle = P.floorSeam
-        g.fillRect(x, y, TILE, 1)
-        g.fillRect(x + (r % 2 ? 10 : 22), y, 1, TILE)
+        plankGrain(g, x, y, r, c)   // #4035/#9370: same course language as the house floor — a new room reads native
     }
     for (const [r, c] of geom.walls) bakeWallTile(g, tileX(c), tileY(r))
     for (const [r, c] of geom.floor) bakeFloor(tileX(c), tileY(r), r, c)

@@ -16944,3 +16944,24 @@ documented caveat; the --flags route-changed mark is the honest report, and
 the #9258 row is the canary that catches it); TIP and FOOT still share the
 K/A/T stations (slice 62's gap, unchanged); the word's stations are painted
 on no deck yet (slice 63's gap, unchanged).
+
+#9474 — THE ROLL BREATHES: the stride cycle the welded stance never had
+
+The scout round against the five frozen reference sheets (THPS4 PS2 bar) named
+it: the pack's skate clip is a welded stance — two sessions' screenshots,
+seconds apart, read the SAME wide-armed frame, and skate and skate-stand read
+alike — so the grounded roll, most of every run, was one frozen pose while the
+air, grind, manual, stall and tumble poses all moved. `composeHeroTargets`
+now takes a ninth argument, `stride` (rider.js): the amplitude scale the
+cabinet gates on grounded + speed (dead at rest — the stand clip owns that —
+fuller at line speed), and a phase clock on the world clock (cadence quickens
+with the stride) swings the balance arms opposed, bobs the torso and knees on
+the deck's beat, rides the root half of the bob and rolls the weight into the
+carve the lean already pitches. The cycle is a post-multiply onto the composed
+stance (qb/pb compose onto the clip base, so a second call there would replace,
+not add); stride 0 skips it whole — every stand/air/grind pose, every old
+caller and every pinned law byte-exact. `hero.diag` carries the stride so any
+harness leg can read it. grindcheck adds the cycle law (stride 0 = the
+byte-exact eight-arg pose; a clocked stride swings the arms opposed, flips
+across the phase and bobs the root) — proved red by un-opposing the trail
+arm's swing (the law died), restored. Sim untouched: render-only, no trace.

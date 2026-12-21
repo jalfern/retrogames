@@ -36,8 +36,9 @@ eases one notch and re-climbs (#3854, §Gameplay).
 
 ## Verify
 ```
-npm run froggercheck             # 103 checks: attract rule 6 + seed replay +
-                               #   death distinctness + the 40-seed driver sweep +
+npm run froggercheck             # 130 checks: attract rule 6 + seed replay +
+                               #   death distinctness + the alligator row
+                               #   (#9402) + the 40-seed driver sweep +
                                #   the #3676 duel & tell block +
                                #   the #3703 duel-seat identity pins (three) +
                                #   the 1981 tune block & carry-off splat pin
@@ -46,8 +47,9 @@ npm run watchcheck -- --only frogger   # seat/handoff pilot (dev server)
 npm run feedbackcheck            # pin law + rollout floor (48)
 ```
 Driver sweep floors (seeded 40 × 120 s, watching): 40/40 seeds replay
-byte-equal, every seed banks ≥1 level, 36/40 zero-death, ≥20 homes per seed,
-≥1800 homes across the sweep.
+byte-equal, every seed banks ≥1 level, 38/40 zero-death, ≥20 homes per seed,
+≥1800 homes across the sweep; the #2869 gapsweep (49 seeds) holds zero
+deaths and ≥2850 homes with the alligator lane in the river.
 
 ## Honest gaps
 - ~~No 2-player alternating turns; no arcade bonus timer per row-entry sound~~
@@ -100,3 +102,33 @@ byte-equal, every seed banks ≥1 level, 36/40 zero-death, ≥20 homes per seed,
   the shipped curve, the cap lands at level 10. Pure level math — no dice,
   seed replays unchanged. Pinned by the #3854 block (constant + tick proof)
   and a `--mutate` mutant (ease removed must die).
+- ~~The river carried no alligators: §Gameplay's "a river with logs,
+  alligators, and turtles" shipped as logs and turtles only~~ **CLOSED by
+  #9402** (scout): row 3 is now an alligator lane. Wide green backs ride like
+  logs (§Gameplay: "the backs of alligators … carry the frog"), and the mouth
+  at the head end kills while the jaws are open ("the player must avoid … the
+  open mouths of alligators"). The jaws cycle on the lane's seeded phase —
+  open for the last 48 ticks of every 4 s — and landing in an open mouth, or
+  riding a back the jaws catch, is its own death: a green snap that closes
+  around the frog, its own bite sound, distinct from squash/splash/splat
+  (#1508's distinct-death law). The seat never lands in the mouth zone, jaws
+  open or closed — the same-tick riding drift moves the frog into the mouth
+  check after the hop lands, so the planner judges the post-drift position
+  (a landing 1 px clear drifts into the jaws inside one tick) — and the
+  49-seed gapsweep holds at zero deaths / ≥2850 homes. Pinned by the #9402
+  block: jaw cycle, open-mouth death, closed-mouth ride, rider catch, snap
+  distinctness, shell wiring (19 checks; proved red by disabling the jaws).
+- **Submerged turtles are nearly invisible**: when a turtle lane dives, the
+  shell draws only a faint shell hint and two bubble arcs — the row that
+  drowns a riding frog is the faintest read on the board (scout screenshot
+  evidence). Open — a readability pass would tell the dive BEFORE it happens
+  (the water darkening and bubbles rising as the phase turns), not just mark
+  the absence after.
+- **A home-row gap death rings a water ripple over grass**: missing every home
+  column uses the default water death style, so the mark reads as water on a
+  green band the board never marks as water. Open — the home-row gap needs its
+  own death mark (a stumble off the lily pad), not the river's ripple.
+- **The WATCH toast covers the board on short viewports**: at 720p the fixed
+  toast sits over the HUD/home rows and hides the frog in watch mode. Open —
+  shell-shared (`WatchButton.jsx`), so the fix belongs to the toast's
+  positioning law, not to this game.

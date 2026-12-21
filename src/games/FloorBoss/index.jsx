@@ -652,17 +652,29 @@ const FloorBossGame = () => {
             // dock's diagonal hazard hatch where the truck loads
             // (#8043: paint alphas doubled — a walkway at 0.24 over slate reads
             // as nothing; the floor's zone paint is what gives the void structure)
+            // #9392 art pass: measured at play exposure the zone carriers still
+            // painted WEAKER than the decorative perimeter — dash cores at
+            // ~(119,98,43) and hatch strokes at ~(74,67,41) against pure
+            // #c9971f stripes — so the look page's named care focus (painted
+            // walkway + dock hatch, the zone structure that keeps the floor from
+            // reading as a grid void) was the weakest paint on the floor. Lifted
+            // into a readable band: a faint painted lane under the dashes so the
+            // lane reads as a zone and not two floating lines, dashes and hatch
+            // alphas raised. Still faded paint under the light, same seed, same
+            // wear pattern; draw-only.
+            c.fillStyle = 'rgba(201,151,31,0.10)'
+            c.fillRect(0, 254, fw, 22)
             c.setLineDash([14, 10])
-            c.strokeStyle = 'rgba(201,151,31,0.50)'; c.lineWidth = 2
+            c.strokeStyle = 'rgba(201,151,31,0.72)'; c.lineWidth = 2
             c.beginPath(); c.moveTo(0, 262); c.lineTo(fw, 262); c.stroke()
-            c.strokeStyle = 'rgba(201,151,31,0.28)'; c.lineWidth = 1.5
+            c.strokeStyle = 'rgba(201,151,31,0.45)'; c.lineWidth = 1.5
             c.beginPath(); c.moveTo(0, 270); c.lineTo(fw, 270); c.stroke()
             c.setLineDash([])
             c.save(); c.beginPath(); c.rect(fw - 122, fh - 86, 114, 78); c.clip()
-            c.strokeStyle = 'rgba(201,151,31,0.32)'; c.lineWidth = 3
+            c.strokeStyle = 'rgba(201,151,31,0.50)'; c.lineWidth = 3
             for (let i = -78; i < 192; i += 9) { c.beginPath(); c.moveTo(fw - 122 + i, fh - 8); c.lineTo(fw - 122 + i + 78, fh - 86); c.stroke() }
             c.restore()
-            c.strokeStyle = 'rgba(201,151,31,0.45)'; c.lineWidth = 1.5
+            c.strokeStyle = 'rgba(201,151,31,0.62)'; c.lineWidth = 1.5
             c.strokeRect(fw - 122, fh - 86, 114, 78)
             // light pool: a cool lift at the shift's centre falling away to the
             // perimeter, then the edge vignette the old painter had

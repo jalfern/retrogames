@@ -58,11 +58,25 @@ try { scoutLog = JSON.parse(readFileSync(join(ROOT, 'scripts/scout-log.json'), '
 
 let issues = []
 try {
-    const raw = execFileSync('gh', [
-        'api', 'repos/jalfern/retrogames/issues?state=open&per_page=100',
-        '--jq', '[.[] | select(.pull_request | not) | {title, body, labels: [.labels[].name]}]',
-    ], { encoding: 'utf8' })
-    issues = JSON.parse(raw)
+    // #9471: paginate. The REST list carries PRs as issues, newest-first, so
+    // ONE per_page=100 fetch sees only the newest 100 raw items — interleaved
+    // PRs push the oldest open issues to page 2, where heldGames() never sees
+    // them and idle-kick aims a free slot at held work (observed 2026-12-20:
+    // 37 open issues sat on page 2; a phantom SCOUT DOUBLE DRAGON landed on a
+    // completed round's game). Loop pages until a SHORT one; the break reads
+    // the RAW length — a page with PRs yields fewer than 100 after the filter,
+    // so breaking on the filtered length would re-truncate at page 1. The cap
+    // (20 pages = 2000 raw items, board scale is ~145) only bounds a runaway
+    // API; a dead page still falls into the fail-closed catch below.
+    for (let page = 1; page <= 20; page++) {
+        const raw = execFileSync('gh', [
+            'api', `repos/jalfern/retrogames/issues?state=open&per_page=100&page=${page}`,
+            '--jq', '[.[] | {pull_request, title, body, labels: [.labels[].name]}]',
+        ], { encoding: 'utf8' })
+        const rows = JSON.parse(raw)
+        for (const i of rows) if (!i.pull_request) issues.push(i)
+        if (rows.length < 100) break
+    }
 } catch {
     // #2797: a failed fetch must not read as "no issues open". issues = []
     // downstream means nothing is held and no gap is owned — a fabricated

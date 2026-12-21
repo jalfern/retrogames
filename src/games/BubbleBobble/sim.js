@@ -622,7 +622,7 @@ function updateItems(gs) {
     gs.items = gs.items.filter((it) => !it.eaten && it.life > 0)
 }
 
-function zap(gs) {
+export function zap(gs) {
     const zapped = gs.enemies.filter((e) => e.state !== 'trap')
     gs.enemies = gs.enemies.filter((e) => e.state === 'trap')
     for (const e of zapped) {

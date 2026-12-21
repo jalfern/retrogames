@@ -1,80 +1,63 @@
-# STATE — forge lane b (M3 Studio 2), 2026-12-20
+# STATE — forge lane a (M3 Studio 1), 2026-12-20/21
 
-Session 13:34Z start, 3h box; wrapped early after the ship. Scout round + one
-ship (FORGE_SCOUT=1 round — no director pass, squadgate #8464).
+Session ~00:02Z start (scratch `20261220-160211`), 3h box. Resumed slot a's
+own live claim before claiming anything (LANES "resume before you claim"):
+#9414 SCOUT — ROGUE, half-built by the prior slot-a session at checkpoint
+6f1f6ea with PR #9450 open and CONFLICTING (main had moved). One ship.
 
 ## Shipped this session
 
-- **TIDAL RUSH couch-split seam audit (#9346 → PR #9353, c623e91 + fd760a7)** —
-  the scout round played the game as a player: attract + auto-drive, the menu
-  chip walk, a full desktop race on real keys, the pause card, BACK TO BAY
-  from the finish card, a STORM BAY leg with the squall live at the hull
-  (rain 1.0, swell 1.64), a TIME TRIAL open, both phone legs — then the couch
-  leg #9279 shipped that same morning. One player-visible gap found: in the
-  couch split the centre band (miss toast / air-trick legend / coach line) and
-  the countdown column stayed pinned to 50% — the seam itself — while the
-  couch pull-left drags P1's SPEED/rank/clock column to the left of it, so
-  every miss toast and the GO countdown painted over the score column
-  (measured at 1280×720: toast rect 471–809 over col1 551–628; solo clean).
-  Built: in the split the centre cluster rides the LEFT eye — the band's right
-  edge lands on the seam, the countdown centres at 25% of the HUD layer — and
-  solo keeps both at 50% byte-for-byte; retiring the seat restores it. Written
-  imperatively in the draw loop under the same DOM-ref law as col1; render-only,
-  sim.js hears zero bytes, the hash never sees a style. Proof:
-  `scripts/tidalcouchcheck.mjs` 14/14 (`npm run tidalcouchcheck`) — proved red
-  by freezing the two loop writes at their pre-fix values (the exact scout
-  rects) then green; `tidalcheck` 687/687 (the centre-band source pin re-pinned
-  with the new DOM-ref hooks, inset composition intact); lint trio 0 errors;
-  `npm run build` ok; ciscope selftest ok (new alias registered in
-  MANUAL_CHECKS — the drift detector red'd it first, fd760a7 fixes it).
-- scout-log: TidalRush `found: 1`, dense note + `#9346`; the stale carried
-  candidate (cabinet has no couch 2P) was dead before the round — #9279 closed
-  09:19Z with the split live.
-
-## Ruled out by play, not filed
-
-- This round's own gate-seeking driver stalled off-course twice — driver
-  artifact, not a game: the hull beached in open water far from the buoy line
-  and no unstuck key exists; navigation back to the course is the genre's
-  skill and the buoys mark it. (The stall also invalidated v1's finish/storm
-  observations; v2 re-ran both legs clean.)
-- The menu chip cycle's backwards wrap (race→time) is an intentional code
-  comment; the storm lightning flash is a momentary event, not missing.
-- #9279's couch split itself works end to end (C seats P2, two viewports, the
-  P2 readout, pause + QUIT TO BAY, the retire leg, 0 pageerrors).
+- **ROGUE cart-faithful rings (#9414 → PR #9450, merged f94d22b).** The
+  13-type `r_magic` roster on the cart's weights (sum 100, verbatim
+  `mi_name`s — the "dexterity"/"saphire" typos included), generated on a
+  borrowed rng slice so every pre-existing seed's dungeon replays
+  byte-identical (GOLDEN `rs` pins prove the main stream never moves).
+  Curse law from `things.c` `when 5`, `P`/`R` wear/take-off with the
+  cart's verbatim refusals, effects riding where the cart rides them
+  (PROTECT/ADDHIT/ADDDAM/REGEN/SUSTSTR/SEARCH/DIGEST/AGGR/TELEPORT),
+  `tr_name` cipher naming. 24 new roguecheck pins (241/0) — one pin caught
+  a real law violation mid-build (two-hands-worn wear silently overwrote
+  the right hand instead of refusing; fixed same commit).
+- **Resume mechanics:** merged origin/main into the branch (the one
+  conflict was `scripts/scout-log.json` — kept the Rogue entry alongside
+  main's MissileBattle/MetroidLite entries), re-gated green on the merged
+  head f42417a (roguecheck 241/0 · lint trio 0 errors · build ✓), then
+  `scripts/forge-merge.sh` after the #9463 red-main freeze cleared
+  (`main-ok: nightly success`, verified twice: 00:12Z and inside the
+  merge).
+- **Step-5 chain done:** proof comment on #9414 (what was built, the
+  roguecheck pins that catch it, PR number, DEPTH line); prod poll
+  verified — bundle `index-Bly5LI0c.js` at jalfern.com/retrogames/ carries
+  the cursed-refusal string, absent on the prior main; `building` →
+  `shipped`; issue closed; **polish pass filed: #9500** (ROGUE is not on
+  Jon's settled/paused list — the owed second round: 5% ring-on-item
+  replacement law, `r_guess` naming prompt, S_IDENT scope, staff cipher,
+  flee routing).
 
 ## Board the next session reads
 
-- TIDAL RUSH: scout-log found 1 at 2026-12-20T14:15Z; #9346's last bullet is
-  the seam audit, shipped — nothing open on this game; the next round scouts
-  fresh (`SCOUT TIDAL RUSH`).
-- Lane box port: this session ran **5184** because 5178 (slot b's named port)
-  is squatted by a HOLD'd zombie dev server from another lane (PID 19932/2226,
-  worktree retrogames-forge-gc-yards-kit) — never pkill it; stop only via
-  `scripts/devstop.sh`.
-- #9345 is lane c's active slice — untouched. #9300/#9296 qa/*, #8429/#8272
-  native, #7790 draft — all left alone. #9155 AWAITING on lane qa — never wait.
-
-## Lane notes for the next session
-
-- The HUD layer is rail-inset: at 1280 wide the game root spans x 124–1156
-  (`--rail-w: 124` both sides), so every % the HUD writes resolves against the
-  LAYER, not the window; the seam is the layer centre (640 here because the
-  rail is symmetric) and the left-eye centre is 382. `tidalcouchcheck` is
-  layer-relative for exactly this reason — do not re-pin it to window maths.
-- `__tidalTest.step(n)` fast-forwards the sim in wall-clock time — the way to
-  finish a race in a probe without real-time crawl; gate-seeking needs the
-  per-gate `c.side` sign (red −1 ⇒ pass right of the gate point).
-- Worktree `/Users/jon/Dev/forge-worktrees/retrogames-forge-tidal-couch-b`
-  stays for the next b session; node_modules is an APFS clone.
+- **PR #9429 (LEMMINGS NEXT LEDGE, #9424) — ready to merge, NOT mine.**
+  A parallel slot-a session (report parked 00:40:43Z, backed up at
+  `/tmp/forge/STATE.a-lemmings-9424.parked.md`) built boards 2–8
+  progression; at its wrap `static` was pending — it is now **SUCCESS**
+  (smoke FAILURE is advisory; scope SUCCESS). Main is green. Next session:
+  `scripts/forge-merge.sh` from
+  `~/Dev/forge-worktrees/retrogames-forge-lemmings-scout-b` (branch
+  forge/lemmings-scout-b @ d622f7a), then step-5: prod poll, `shipped`
+  label, close #9424, file `QA — LEMMINGS-LITE: polish pass` (Lemmings is
+  NOT settled/paused).
+- **Other lanes' freeze-held scouts still open** (main is green now —
+  their owners merge): #9417 (FROGGER gator rows, lane e), #9399 (Pitfall
+  cave hunter, lane e), #9412 (Centipede bottom law, slot a round 1).
+- **Red main: CLEARED.** #9463 freeze resolved; `main-ok.sh` green.
+- **Next build rung:** the two open ROGUE bugs #9475 (every open menu is a
+  phone soft-lock — d-pad unmounts, only Escape cancels) and #9476 (menu
+  letters index the filtered list but keydown dispatches the raw pack
+  index) are the oldest `bug` items; #9500 is the ROGUE polish pass.
+  Warden assigns at kick; absent that, the ladder.
 
 ## Open questions (links only — #605)
 
-- None open for lane b. No jonq ask filed this session; nothing parked on Jon.
+- None. No jonq ask filed this session; nothing parked on Jon.
 
-## Why STATE.md is committed
-
-A game merged this session (PR #9353), so the wrap commit is allowed
-(LANES.md step 7); it rides a docs-only PR off origin/main.
-
-DEPTH: lane=b work=#9346 peak=82701 compactions=4
+`DEPTH: lane=a work=#9414 peak=81684 compactions=1`
