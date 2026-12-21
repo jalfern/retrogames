@@ -1771,7 +1771,24 @@ export function decide(gs, idx = 0) {
         // B) the hard pop — the bubble rises and sine-drifts while the pilot
         //    routes across tiers, so hand-drawn intercepts lose to the box
         const deadline = CFG.escapeTicks - (trappedOf(b)?.trapT ?? 0)
-        const horizon = clamp(deadline + 6, 12, 70)
+        // THE RISE-INTO-ROW HORIZON (#9484). The pop is CONTACT (sim: |dx| <
+        // r+popR-4, |dy| < 13) — a trapped bubble rises (floatV) up through
+        // the pilot's band while the pilot routes into its column, so the
+        // meeting can land 100t+ after the trap. The flat 70 cap was blind
+        // to it: L1 seed 0 trapped z39 61px BELOW the pilot (lt=5290,
+        // (101,152) vs (177,91)); the bubble needed ~114t to reach the
+        // contact band, every candidate ran out the horizon before the
+        // meeting, and the bubble escaped angry at 5590 — the measured L1
+        // wall (8 deaths, cleared=1). The rise price lifts the horizon ONLY
+        // for a grounded pilot with the bubble clearly below (>40px — a
+        // rise-into-row geometry, not a same-band or jump case): an
+        // airborne pilot's rising band would flicker riseTicks every jump
+        // tick and diverge L0's census line (measured: escapes at 1472/
+        // 1886). Base = the old min(deadline+6, 70) law; the deadline still
+        // caps. Everything else stays byte-identical.
+        const rise = p.onGround && b.y - p.y > 40 ? Math.ceil((b.y - p.y - 13) / -CFG.floatV) : 0
+        const base = clamp(deadline + 6, 12, 70)
+        const horizon = clamp(Math.min(deadline + 6, Math.max(base, rise + 60)), 12, 220)
         const bossPop = gs.enemies.find((e) => e.kind === 'boss')
         const candidates = []
         for (const cx2 of [-1, 0, 1]) {
