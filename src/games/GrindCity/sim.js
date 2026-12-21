@@ -2124,7 +2124,15 @@ export function step(s, input, dt = 1 / 60) {
         }
     }
 
-    // manual management first
+    // manual management first — #9575 re-ground: the crouch gate below reads
+    // the manual's liveness AT DECISION TIME (manualLive), not after this
+    // block's in-step update. On a manual's exit tick the block nulls
+    // s.manual before the gate runs, and a ↓ held from the manual's last
+    // decision tick would commit the posture on the manual's own exit —
+    // measured on the v11 rung demo (t433, the rung kick's tick): the drag
+    // differed 0.0002 m/s and the run ended a tick off the plain drive. The
+    // posture cannot join a manual; the exit tick belongs to the manual.
+    const manualLive = !!s.manual
     if (s.manual) {
         if (!a || s.manual.t > 5) {
             // pay COMPLETED half-turns (#3941 slice 38) — the trick is named by
@@ -2223,15 +2231,17 @@ export function step(s, input, dt = 1 / 60) {
     s.lastSlope = slope
     const gm = Math.hypot(g.gx, g.gz)
     // THE LONG CROUCH (#3941 slice 139): ↓ commits the posture on the fast
-    // flats. Grounded (grind and stall returned above), not mid-manual (the
-    // manual block falls through to here), flat by the sim's own bound (0.18,
+    // flats. Grounded (grind and stall returned above), not mid-manual —
+    // at the tick's decision point, not after the in-step update (#9575
+    // re-ground), flat by the sim's own bound (0.18,
     // the same literal the pump/push gates spell), and above CROUCH_MIN. No
     // state, no edge flag — a pure function of this tick, like the push it
     // shares the crouch key with.
-    const crouch = input.down && !s.manual && gm < 0.18 && s.speed >= CROUCH_MIN
+    const crouch = input.down && !manualLive && gm < 0.18 && s.speed >= CROUCH_MIN
     // #8220 (Jon's #8248-C answer) — slice 139's law spoken at the manual: the
     // committed posture refuses the losses it would otherwise pay. Crouch and
-    // manual are disjoint by construction (the crouch gate reads !s.manual), so
+    // manual are disjoint by construction (the crouch gate reads the manual's
+    // decision-time liveness — #9575 re-ground), so
     // the two refusals never stack; a rig without the key reads 1 and the hold
     // bleeds exactly as it always did.
     const keep = crouch ? CROUCH_KEEP : s.manual ? manualKeepOf(s.rig) : 1
