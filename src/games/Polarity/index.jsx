@@ -408,7 +408,10 @@ const PolarityGame = () => {
             // D #d878ff (216,120,255) — nothing new enters the palette.
             const fogR = Math.round(207 + (216 - 207) * fieldMix)
             const fogG = Math.round(234 + (120 - 234) * fieldMix)
-            const fogA = 0.11 + 0.02 * Math.sin(tk * 0.06)
+            // #9443 rung-7 gap-1: 0.11 was a wash nobody sees — the declared
+            // differentiator has to READ at a glance, so the peak lifts to 0.20
+            // (still under the vignette's 0.42 edge, still a wash, not a tint).
+            const fogA = 0.2 + 0.03 * Math.sin(tk * 0.06)
             // Squashed ellipse anchored in the flight band (y 196–274): the
             // pool stays under the fighter's ground, the upper void keeps its
             // navy — a tinted half-screen would flatten the stage again.
@@ -421,6 +424,14 @@ const PolarityGame = () => {
             fog.addColorStop(1, `rgba(${fogR},${fogG},255,0)`)
             ctx.fillStyle = fog
             ctx.fillRect(-110, -110, 220, 220)
+            // #9443 gap-1: a brighter core pool rides directly under the
+            // fighter — same families, same fieldMix lerp, renderer-only — so
+            // the pole state reads on the STAGE, not only in the HUD chip.
+            const core = ctx.createRadialGradient(0, 0, 2, 0, 0, 34)
+            core.addColorStop(0, `rgba(${fogR},${fogG},255,${(fogA * 1.6).toFixed(3)})`)
+            core.addColorStop(1, `rgba(${fogR},${fogG},255,0)`)
+            ctx.fillStyle = core
+            ctx.fillRect(-40, -40, 80, 80)
             ctx.restore()
             for (const st of stars) {
                 const y = (st.y0 + tk * st.sp * 0.35) % H

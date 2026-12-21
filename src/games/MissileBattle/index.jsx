@@ -261,7 +261,10 @@ const MissileBattleGame = () => {
             // held, the higher ledger does (the arcade's separate score columns)
             const winner = gs.twoP ? (gs.out[0] ? 2 : gs.out[1] ? 1 : (gs.pscore[0] >= gs.pscore[1] ? 1 : 2)) : 0
             setEnd({ win, score: sc, twoP: gs.twoP, pscore: gs.pscore.slice(), winner })
-            if (win) localStorage.setItem('missilebattle.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
+            // #9467 scout: the arcade entered EVERY game's score — a dark map
+            // is its normal ending, and a table that only remembers completed
+            // defenses stays empty on the runs a new player actually has.
+            localStorage.setItem('missilebattle.board', JSON.stringify([...board(), { score: sc, date: new Date().toISOString().slice(2, 10) }].sort((a, b) => b.score - a.score).slice(0, 8)))
             overAtRef.current = performance.now()
             setMode('over')
         }

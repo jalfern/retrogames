@@ -358,6 +358,34 @@ const SpyHunterGame = () => {
             ctx.fillRect(x - 8 - wide, y - 11, 2, 6); ctx.fillRect(x + 6 + wide, y - 11, 2, 6)
             ctx.fillRect(x - 8 - wide, y + 6, 2, 6); ctx.fillRect(x + 6 + wide, y + 6, 2, 6)
         }
+        // Traffic silhouettes (#9479 gap 1): the road's civilian cars are
+        // three shapes in the same paint language — sedan (drawCar), wagon
+        // (longer greenhouse + roof rack), van (taller box, flat bulkhead).
+        // Purely visual: one collision box for all, so the dodge rules never
+        // move. Chosen from the entity id (state-serialized → replays and the
+        // autopilot see the same shape forever).
+        const drawWagon = (x, y, col, dark) => {
+            ctx.fillStyle = col
+            ctx.fillRect(x - 7, y - 14, 14, 28)
+            ctx.fillStyle = dark
+            ctx.fillRect(x - 5, y - 11, 10, 12)     // long greenhouse
+            ctx.fillRect(x - 5, y + 6, 10, 4)       // rear window
+            ctx.fillStyle = '#c9c9c9'
+            ctx.fillRect(x - 4, y - 14, 8, 2)       // roof rack
+            ctx.fillStyle = '#111'
+            ctx.fillRect(x - 8, y - 12, 2, 6); ctx.fillRect(x + 6, y - 12, 2, 6)
+            ctx.fillRect(x - 8, y + 7, 2, 6); ctx.fillRect(x + 6, y + 7, 2, 6)
+        }
+        const drawVan = (x, y, col, dark) => {
+            ctx.fillStyle = col
+            ctx.fillRect(x - 7, y - 16, 14, 30)     // taller box, flat bulkhead
+            ctx.fillStyle = dark
+            ctx.fillRect(x - 5, y - 14, 10, 6)      // bulkhead glass
+            ctx.fillRect(x - 5, y - 4, 10, 10)      // cargo-side window band
+            ctx.fillStyle = '#111'
+            ctx.fillRect(x - 8, y - 13, 2, 6); ctx.fillRect(x + 6, y - 13, 2, 6)
+            ctx.fillRect(x - 8, y + 8, 2, 6); ctx.fillRect(x + 6, y + 8, 2, 6)
+        }
         // Player car: assembled like the traffic cars — wheels on the sills,
         // glass bands, lights ON the body. The old version floated the
         // headlight/blink row one px above the roof and left the middle a
@@ -425,27 +453,29 @@ const SpyHunterGame = () => {
             // values only, so the surface reads as one poured road divided by
             // wear, not three mismatched patches. Shoulders get a darker apron
             // and rumble curbs on BOTH banks, so the road edge reads on the
-            // grass side too.
-            ctx.fillStyle = '#6b6b74'
+            // grass side too. Charcoal family (#9404 gap #1): the arcade road
+            // is dark asphalt with white markings — the old #6b family read
+            // sun-bleached and the pale dashes vanished at play scale.
+            ctx.fillStyle = '#45454e'
             ctx.fillRect(ROAD_L, 0, ROAD_R - ROAD_L, H)
-            ctx.fillStyle = '#5e5e68'
+            ctx.fillStyle = '#383840'
             ctx.fillRect(ROAD_L, 0, 3, H)
             ctx.fillRect(ROAD_R - 3, 0, 3, H)
-            ctx.fillStyle = '#6e6e78'
+            ctx.fillStyle = '#484851'
             ctx.fillRect(ROAD_L + 3, 0, 54, H)
-            ctx.fillStyle = '#6a6a74'
+            ctx.fillStyle = '#44444d'
             ctx.fillRect(ROAD_L + 58, 0, 56, H)
-            ctx.fillStyle = '#676771'
+            ctx.fillStyle = '#41414a'
             ctx.fillRect(ROAD_L + 115, 0, 54, H)
             // dithered grain: light + dark hash passes at 2px pitch give the
             // asphalt tooth instead of flat fill (scrolls with the world)
-            ctx.fillStyle = '#76767f'
+            ctx.fillStyle = '#505059'
             for (let y = 0; y < H; y += 2) {
                 for (let x = ROAD_L + 3; x < ROAD_R - 3; x += 2) {
                     if (texHash(x, y + 31) < 0.13) ctx.fillRect(x, (y + scr) % H, 1, 1)
                 }
             }
-            ctx.fillStyle = '#60606a'
+            ctx.fillStyle = '#3a3a43'
             for (let y = 1; y < H; y += 2) {
                 for (let x = ROAD_L + 4; x < ROAD_R - 3; x += 2) {
                     if (texHash(x + 13, y + 55) < 0.11) ctx.fillRect(x, (y + scr) % H, 1, 1)
@@ -460,7 +490,7 @@ const SpyHunterGame = () => {
                 ctx.fillRect(ROAD_L - 6, ly, 3, 8)
                 ctx.fillRect(ROAD_R + 3, ly, 3, 8)
             }
-            ctx.fillStyle = '#d8d8b0'
+            ctx.fillStyle = '#e8e8e8'
             for (let y = -20; y < H + 20; y += 24) {
                 const ly = (y + scr % 24)
                 ctx.fillRect(ROAD_L + 57, ly, 2, 10); ctx.fillRect(ROAD_L + 114, ly, 2, 10)
@@ -483,7 +513,7 @@ const SpyHunterGame = () => {
             // slab joints: horizontal seams that stop short of the lane dashes
             // (staggered by hash) with a vertical joint tick each — poured
             // slabs, not scanlines
-            ctx.fillStyle = '#5a5a64'
+            ctx.fillStyle = '#34343d'
             for (let y = -20; y < H + 20; y += 44) {
                 const ly = (y + scr) % (H + 20) - 10
                 const a = ROAD_L + 6 + Math.floor(texHash(5, Math.floor(y)) * 24)
@@ -503,9 +533,9 @@ const SpyHunterGame = () => {
                     const tx = lc + off
                     for (let y = -24; y < H + 24; y += 24) {
                         const ly = (y + scr) % (H + 24) - 12
-                        ctx.fillStyle = '#61616b'
+                        ctx.fillStyle = '#3b3b44'
                         ctx.fillRect(tx, ly, 2, 12)
-                        ctx.fillStyle = '#71717b'
+                        ctx.fillStyle = '#4b4b54'
                         ctx.fillRect(tx - 1, ly, 1, 12)
                         ctx.fillRect(tx + 2, ly, 1, 12)
                     }
@@ -518,9 +548,9 @@ const SpyHunterGame = () => {
                 const ph = 6 + Math.floor(texHash(i + 29, 13) * 7)
                 const px = ROAD_L + 8 + Math.floor(texHash(i + 41, 7) * (ROAD_R - ROAD_L - 16 - pw))
                 const wy = (Math.floor(texHash(i + 17, 91) * H) + scr) % (H + 16) - 8
-                ctx.fillStyle = '#63636d'
+                ctx.fillStyle = '#3d3d46'
                 ctx.fillRect(px, wy, pw, ph)
-                ctx.fillStyle = '#575761'
+                ctx.fillStyle = '#31313a'
                 ctx.fillRect(px, wy, pw, 1)
                 ctx.fillRect(px, wy + ph - 1, pw, 1)
                 ctx.fillRect(px, wy, 1, ph)
@@ -1271,7 +1301,12 @@ const SpyHunterGame = () => {
                     ctx.fillStyle = '#c9c9c9'
                     ctx.fillRect(e.x - 13, e.y - 17, 26, 4)
                 } else if (e.type === 'killer') drawCar(e.x, e.y, '#2a2a2e', '#000')
-                else if (e.type === 'traffic') drawCar(e.x, e.y, '#4ac0d8', '#164a58')
+                else if (e.type === 'traffic') {
+                    const v = Number(e.id.slice(e.id.lastIndexOf('-') + 1)) % 3
+                    if (v === 1) drawWagon(e.x, e.y, '#4ac0d8', '#164a58')
+                    else if (v === 2) drawVan(e.x, e.y, '#4ac0d8', '#164a58')
+                    else drawCar(e.x, e.y, '#4ac0d8', '#164a58')
+                }
                 else if (e.type === 'supporter') {
                     if (inRiver(gs)) drawRaft(e)          // the raft carries the same contract
                     else {

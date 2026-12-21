@@ -75,6 +75,13 @@ nor surface, so replays hash exactly as before. Proven headless: FLUSH
 section (floor ±15 of 75°, wall ±15 of 0°, double-thickness ceiling −75°,
 mid-air arrival-kept) + a per-tick `floppy === 0` receipt across all three
 won matches + the `floppy shafts` mutant dies.
+Draw-side completion (#9411): a flush ANGLE still left the shaft drawn at the
+cell centre, so the head tip (8 px of shaft) hovered 4 px short of the contact
+plane (the cell edge, 12 px out). The draw now seats every stuck shaft — slid
+4 px along its own flush angle, head on the stone, a dark contact dimple
+chipping the surface it entered, one-pixel shadow and catch-light on the shaft
+so it separates from sky and haze. Draw-only: cell, ledger and `stateHash`
+never see the offset.
 
 **Kill juice, fletching, seat pitch (#2565).** A hit now pays:
 (1) **kill juice** — ~3 frames of hit-stop (the fixed-step accumulator

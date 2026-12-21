@@ -93,7 +93,13 @@ const EraHopGame = () => {
             }
         }
 
-        const say = (m, c = '#f8d030') => { popups.push({ x: W / 2, y: 60, msg: m, ttl: 80, col: c }) }
+        // ART.md rule 6: banners never draw over one another — a wave-clear and
+        // a ring-open land on the same tick, so stack each new banner below the
+        // ones still fully on screen (#9451).
+        const say = (m, c = '#f8d030') => {
+            const lane = popups.reduce((n, p) => n + (p.banner && p.ttl > 40 ? 1 : 0), 0)
+            popups.push({ x: W / 2, y: 60 + lane * 12, msg: m, ttl: 80, col: c, banner: true })
+        }
 
         const burst = (x, y, col, n = 10, spd = 1) => {
             for (let i = 0; i < n; i++) {

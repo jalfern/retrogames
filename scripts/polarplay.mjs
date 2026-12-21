@@ -169,23 +169,39 @@ await wait(300)
     // sits off the top of the canvas and would sample sky): the lit and shadow
     // facet tones exist in no other painter, so this fails on a flat hull and
     // passes on a faceted one. Both polarity families count.
-    const facets = await page.evaluate(() => {
-        const g = document.querySelector('canvas[data-polar-stage]').getContext('2d')
-        const d = g.getImageData(0, 20, 224, 160).data
-        const T = [
-            [230, 247, 255], [127, 176, 214], // L lit / L shade
-            [238, 174, 255], [160, 79, 201], // D lit / D shade
-        ]
-        let lit = 0, shade = 0
-        for (let i = 0; i < d.length; i += 4) {
-            for (let k = 0; k < 4; k++) {
-                if (d[i] === T[k][0] && d[i + 1] === T[k][1] && d[i + 2] === T[k][2]) { if (k === 0 || k === 2) lit++; else shade++ }
+    // #6631 gradient-shaded the facets, so an exact tone survives only on the
+    // gradient's first row and on the flat accents (canopy pulse, cockpit rim)
+    // — a single exact-match sample swung with the pulse phase and the fleet's
+    // position (nightly 50655199601: lit=40 shade=10 against a 16 floor, with
+    // no Polarity code changed since the green nightlies). Grade by nearest
+    // tone within a small tolerance (20 — every facet tone sits >50 from the
+    // next-nearest palette entry, so no pixel double-counts and no base/canopy/
+    // glow tone leaks in), best single frame of six: the frame where both
+    // facet families are strongest. A one-colour hull still fails — neither
+    // family is present at any tolerance that spans the gap between them.
+    let facets = null
+    for (let fi = 0; fi < 6; fi++) {
+        const f = await page.evaluate(() => {
+            const g = document.querySelector('canvas[data-polar-stage]').getContext('2d')
+            const d = g.getImageData(0, 20, 224, 160).data
+            const T = [
+                [230, 247, 255], [127, 176, 214], // L lit / L shade
+                [238, 174, 255], [160, 79, 201], // D lit / D shade
+            ]
+            let lit = 0, shade = 0
+            for (let i = 0; i < d.length; i += 4) {
+                for (let k = 0; k < 4; k++) {
+                    const dr = d[i] - T[k][0], dg = d[i + 1] - T[k][1], db = d[i + 2] - T[k][2]
+                    if (dr * dr + dg * dg + db * db <= 400) { if (k === 0 || k === 2) lit++; else shade++ }
+                }
             }
-        }
-        return { lit, shade }
-    })
+            return { lit, shade }
+        })
+        if (!facets || Math.min(f.lit, f.shade) > Math.min(facets.lit, facets.shade)) facets = f
+        await wait(90)
+    }
     r.check('the fleet is PAINTED faceted — lit and shadow facet tones on the board (#5544)',
-        facets.lit >= 16 && facets.shade >= 16, `lit=${facets.lit} shade=${facets.shade}`)
+        facets.lit >= 16 && facets.shade >= 16, `lit=${facets.lit} shade=${facets.shade} (best of 6)`)
 }
 
 // ---- absorb / death chain in the browser ----

@@ -1509,6 +1509,23 @@ console.log('win path (testbed)')
     ok(gs.end === 'win' && cleared === LEVEL_COUNT, `the door-chain carries the game through all ${LEVEL_COUNT} levels to WIN`, `cleared=${cleared}`)
 }
 
+// ---------------------------------------------------------- event cover ----
+// #9456: every event type the sim emits must be answered by the UI, or sit on
+// a declared internal-only list. The silent-lightning gap was a `zapKill`
+// nobody handled: the sim paid the volley and the screen never showed it.
+{
+    const SIM_SRC = readFileSync('src/games/BubbleBobble/sim.js', 'utf8')
+    const UI_SRC = readFileSync('src/games/BubbleBobble/index.jsx', 'utf8')
+    const emitted = new Set([...SIM_SRC.matchAll(/type: '(\w+)'/g)].map((m) => m[1]))
+    const handled = new Set([...UI_SRC.matchAll(/e\.type === '(\w+)'/g)].map((m) => m[1]))
+    // internal-only: `score` rides inside the kill events (pop/fruit/zapKill
+    // each say their own points), `screenReset` is a sim phase marker the UI
+    // never draws. Everything else is a player-facing beat.
+    const INTERNAL = ['score', 'screenReset']
+    const missing = [...emitted].filter((t) => !handled.has(t) && !INTERNAL.includes(t))
+    ok(missing.length === 0, 'every sim event has a UI answer (#9456)', `unhandled: ${missing.join(',')}`)
+}
+
 // ------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     console.log('mutants (must die)')
