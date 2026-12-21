@@ -2149,7 +2149,20 @@ export function decide(gs, idx = 0) {
                     let sp = w.baby ? CFG.babySpd : w.kind === 'tongling' ? 1.0 : w.kind === 'monsta' && w.hot ? CFG.monstaSpd : 0.55
                     if (w.snail) sp = 0.3
                     sp *= w.angry ? CFG.angryMul : 1
-                    clear = Math.min(clear, Math.abs(w.x + w.dir * sp * 48 - cx))
+                    // SWEEP, not a snapshot (#9484's death family): the old
+                    // tick+48 read was blind to a walker that CROSSES the cell
+                    // mid-window — the L1 retry loop died every time on a
+                    // tongling that passed the landing at tick+12 while the
+                    // snapshot put it 36px beyond. The swept interval (span-edge
+                    // turn included) prices the whole window; the ≥20 threshold
+                    // and the max-clearance pick keep their old meanings.
+                    const wlo6 = w.span.c0 * CELL + HALF, whi6 = w.span.c1 * CELL + HALF
+                    const d6 = sp * 48
+                    const leg6 = w.dir > 0 ? whi6 - w.x : w.x - wlo6
+                    let slo, shi
+                    if (d6 <= leg6) { const x1 = w.x + w.dir * d6; slo = Math.min(w.x, x1); shi = Math.max(w.x, x1) }
+                    else { const E = w.dir > 0 ? whi6 : wlo6; const x2 = E - w.dir * (d6 - leg6); slo = Math.min(w.x, x2); shi = Math.max(w.x, x2) }
+                    clear = Math.min(clear, Math.max(slo - cx, cx - shi, 0))
                 }
                 // safest valid cell wins (best projected clearance) — the
                 // fire-range gate above already guarantees it is shootable, so
@@ -2441,9 +2454,25 @@ export function decide(gs, idx = 0) {
                             // while hot, so a cell it can reach IS the
                             // landing — a straight-line read calls it clear
                             // (#7607 stage 4).
-                            const px = w.kind === 'monsta' && w.hot && !w.snail
-                                ? clamp(nearX, wlo, whi)
-                                : clamp(w.x + w.dir * wsp * (rt + 48), wlo, whi)
+                            let px
+                            if (w.kind === 'monsta' && w.hot && !w.snail) {
+                                px = clamp(nearX, wlo, whi)
+                            } else {
+                                // SWEEP the fall window, not a snapshot (#9484):
+                                // the old (rt+48) single read let a walker CROSS
+                                // the landing mid-fall — the measured L1 loop
+                                // landed on a tongling that passed the cell at
+                                // tick+12 while tick+rt+48 read it beyond. The
+                                // closest point of the swept path (span-edge turn
+                                // included) prices the whole fall; the ≥20 gate
+                                // keeps its meaning.
+                                const d8 = wsp * (rt + 48)
+                                const leg8 = w.dir > 0 ? whi - w.x : w.x - wlo
+                                let lo8, hi8
+                                if (d8 <= leg8) { const x1 = w.x + w.dir * d8; lo8 = Math.min(w.x, x1); hi8 = Math.max(w.x, x1) }
+                                else { const E = w.dir > 0 ? whi : wlo; const x2 = E - w.dir * (d8 - leg8); lo8 = Math.min(w.x, x2); hi8 = Math.max(w.x, x2) }
+                                px = clamp(nearX, lo8, hi8)
+                            }
                             clear = Math.min(clear, Math.abs(px - nearX))
                         }
                         if (clear < 20) continue // a landing cell a walker owns is a death
