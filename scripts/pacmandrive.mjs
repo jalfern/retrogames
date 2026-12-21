@@ -4,9 +4,11 @@
 // attract autopilot — until now nothing drove the HUMAN loop in a browser.
 // The ride, per FORGE.md step 6: attract observes → a real key starts the run →
 // dots pay → the lower-left energizer frightens the ghosts → a ghost is chased
-// while powered → Pac-Man dies → the run restarts (game-over pressed away with
-// a real key) — and at checkpoints the DRAWN wedge is compared with the
-// LOGICAL head position on the canvas (the mcsaucerdrive pixel-vs-probe habit).
+// while powered → Pac-Man dies → the 1UP pays (the 7,000-point line, #9628) →
+// the run restarts (game-over pressed away with a real key; the fresh run
+// re-arms the 1UP and its first dot crosses the line) — and at checkpoints the
+// DRAWN wedge is compared with the LOGICAL head position on the canvas (the
+// mcsaucerdrive pixel-vs-probe habit).
 //
 // Route (seed-fixed, classic 28×31 map): start (14,23) Left along row 23, UP
 // col 6 to the open tunnel row 14, then the arcade wrap (x=0↔x=27) carries
@@ -234,6 +236,19 @@ const res = await until(p => p.tick > (died?.tick ?? p.tick) + 30 && !p.done, 40
 rep.check('respawn keeps the sim driving', !!res && !res.done && res.tick > (died?.tick ?? 0),
     res ? `tick=${res.tick} lives=${res.lives}` : 'no')
 
+// 5b — the 1UP (#9628): the DebugKit cheat parks the score past the cabinet's
+// 7,000 line (the same cheat precedent as leg 6's game-over); the live door
+// pays the extra wedge on the next tick — the restart leg below re-arms it.
+const preUp = await probe()
+const up1 = await page.evaluate(() => {
+    if (!window.__dbg) return 'no-dbg'
+    window.__dbg.act('Score → 7500')
+    return 'ok'
+})
+const paid = await until(p => p.extraLife === 1, 3000)
+rep.check('the 7,000-point 1UP pays the extra wedge', up1 === 'ok' && !!paid && paid.lives === (preUp?.lives ?? 3) + 1,
+    paid ? `lives ${preUp?.lives} → ${paid.lives}` : `act=${up1}`)
+
 // 6 — game over → restart with a real key. The DebugKit cheat ends the run
 // deterministically (three natural deaths would triple the drive time); the
 // restart leg itself is all real keys.
@@ -246,14 +261,30 @@ const doneP = await until(p => p.done, 1500)
 rep.check("game over shows `done`", over === 'ok' && !!doneP && doneP.done, `act=${over}`)
 await release()
 await page.keyboard.press('ArrowLeft')
-const fresh = await until(p => !p.done && !p.attract && p.score === 0 && p.lives === 3, 4000)
-rep.check('a real key restarts the run (score 0, lives 3)', !!fresh && !fresh.done && !fresh.attract &&
-    fresh.score === 0 && fresh.lives === 3,
-    fresh ? `score=${fresh.score} lives=${fresh.lives} attract=${fresh.attract}` : 'no')
+const fresh = await until(p => !p.done && !p.attract && p.score === 0 && p.lives === 3 && p.extraLife === 0, 4000)
+rep.check('a real key restarts the run (score 0, lives 3, 1UP re-armed)', !!fresh && !fresh.done && !fresh.attract &&
+    fresh.score === 0 && fresh.lives === 3 && fresh.extraLife === 0,
+    fresh ? `score=${fresh.score} lives=${fresh.lives} extraLife=${fresh.extraLife} attract=${fresh.attract}` : 'no')
 const t1 = await probe()
 await sleep(500)
 const t2 = await probe()
 rep.check('the restarted run drives on', t2.tick > t1.tick, `tick ${t1.tick} → ${t2.tick}`)
+
+// 6b — the 1UP's real crossing (#9628): the fresh run's row 23 pays dots
+// again (resetLevel restored them; leg 2 proved this exact path) — park the
+// score one dot below the cabinet's line and the next pellet crosses it: the
+// extra wedge lands, and the award never repeats this game (the law in
+// pacmancheck; here the DOOR is proven end to end in a real browser).
+const preUp2 = await probe()
+const up2 = await page.evaluate(() => {
+    if (!window.__dbg) return 'no-dbg'
+    window.__dbg.act('Score → 6990')
+    return 'ok'
+})
+const paid2 = await until(p => p.extraLife === 1, 6000)
+rep.check('the next dot crosses the 1UP line (fresh run)', up2 === 'ok' && !!paid2 &&
+    paid2.lives === (preUp2?.lives ?? 3) + 1 && paid2.score >= 7000,
+    paid2 ? `lives ${preUp2?.lives} → ${paid2.lives} score=${paid2.score}` : `act=${up2}`)
 
 // pixel proof #2 after the restart: the wedge is drawn at its logical cell
 const px2 = await pacPixels()

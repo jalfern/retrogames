@@ -1179,6 +1179,8 @@ const PacmanGame = () => {
                 { label: 'Score → 5000', run: () => { gs.score = 5000 } },
                 // #9628: one dot from the 1UP — the next pellet crosses 7,000
                 { label: 'Score → 6990', run: () => { gs.score = 6990 } },
+                // #9628: past the line — the door pays the wedge next tick
+                { label: 'Score → 7500', run: () => { gs.score = 7500 } },
                 // #3667: ride the clear → freeze → brief → round++ machine without eating 240 dots
                 { label: 'Clear maze', run: () => { for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (map[r][c] === 2 || map[r][c] === 3) map[r][c] = 0 } },
             ],

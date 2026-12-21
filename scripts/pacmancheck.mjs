@@ -13,7 +13,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, makeSiren, stepSiren, sirenMode, sirenEaten, sirenPulseEvery, sirenFreq, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN, WAVE_TABLE, makeWaveTimer, stepWave, resetWave, waveMode, SCATTER_CORNERS, GHOST_EAT_TONES, ghostEatTone, DARE_EVERY, DARE_TICKS, makeAttractDriver, resetAttractDriver, attractStep } from '../src/games/Pacman/move.js'
+import { MAP, COLS, ROWS, CORNER_PX, makePacman, stepPlayer, tileOpen, validMoves, bfsDir, safeMove, stepGhost, cloneMap, scaredSkin, SCARED_FLASH_AT, SCARED_BLINK, POWER_TICKS, makeFruitTracker, stepFruit, FRUIT_TICKS, FRUIT_AT, FRUIT_POS, FRUIT_BLINK, SPEED_STAGES, speedStage, watchHorizon, pacSpeedForScore, ghostSlowsAt, FRUIT_TABLE, fruitForRound, energizerTicks, TUNNEL_ROW, mazeCleared, briefForRound, CLEAR_FREEZE, BRIEF_TICKS, intermissionFrame, fruitEatTones, makeTunnelRumble, stepTunnelRumble, RUMBLE_PULSE, makeSiren, stepSiren, sirenMode, sirenEaten, sirenPulseEvery, sirenFreq, TOTAL_PELLETS, frighten, makeGhostChain, ghostChainEat, ghostChainReset, GHOST_CHAIN, WAVE_TABLE, makeWaveTimer, stepWave, resetWave, waveMode, SCATTER_CORNERS, GHOST_EAT_TONES, ghostEatTone, DARE_EVERY, DARE_TICKS, makeAttractDriver, resetAttractDriver, attractStep, EXTRA_LIFE_SCORE, EXTRA_LIFE_TONES, makeExtraLife, stepExtraLife, resetExtraLife } from '../src/games/Pacman/move.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -1065,6 +1065,35 @@ console.log('the attract demo still gets caught: the dare-window handicap (#5095
     ok(/resetAttractDriver\(attractTr\)/.test(ixd), 'a capture re-arms the driver (resetPositions)')
 }
 
+// ------------------------------------------------------------- the 1UP (#9628) ----
+console.log('the 1UP: one extra life at 7,000 points, once per game (#9628)')
+{
+    ok(EXTRA_LIFE_SCORE === 7000, 'the threshold is the arcade default dip-switch (7,000)')
+    const tr = makeExtraLife()
+    ok(tr.awarded === false, 'a fresh tracker has paid nothing')
+    ok(stepExtraLife(tr, 0) === false, 'an empty score pays nothing')
+    ok(stepExtraLife(tr, 6990) === false && tr.awarded === false, 'one point short pays nothing')
+    ok(stepExtraLife(tr, 7000) === true && tr.awarded === true, 'the threshold itself pays the wedge')
+    ok(stepExtraLife(tr, 7001) === false && stepExtraLife(tr, 99999) === false,
+        'the award never repeats for the rest of the game')
+    // the crossing carries any jump over the line (a big chain, a debug jump)
+    ok(stepExtraLife(makeExtraLife(), 8000) === true, 'a jump over the line still pays')
+    // the human-start door re-arms: a fresh run pays again
+    resetExtraLife(tr)
+    ok(stepExtraLife(tr, 7500) === true, 'the re-armed tracker pays the fresh run')
+    // the chime: a crisp rising two-tone chirp (pinned spec; the exact arcade
+    // pitches stay UNVERIFIED in-repo, the same stance as GHOST_EAT_TONES)
+    ok(EXTRA_LIFE_TONES.length === 2 && EXTRA_LIFE_TONES[1] > EXTRA_LIFE_TONES[0],
+        'the chime is a rising two-tone chirp')
+    // component wiring: the door pays lives + chime in one block, attract
+    // never pays (#4190), the human-start door re-arms, QA can see the flag
+    const ixl = readFileSync('src/games/Pacman/index.jsx', 'utf8')
+    ok(/if \(!isAttractMode && stepExtraLife\(extraLifeTr, gs\.score\)\) \{\s*lives\+\+\s*EXTRA_LIFE_TONES\.forEach/.test(ixl),
+        'the live door pays the wedge and the chime — never the demo ride')
+    ok(/resetExtraLife\(extraLifeTr\)/.test(ixl), 'the human-start door re-arms the 1UP')
+    ok(/extraLife: extraLifeTr\.awarded \? 1 : 0/.test(ixl), 'the probe shows the paid flag to QA')
+}
+
 console.log(`\n${passes} passed, ${fails} failed`)
 
 // ----------------------------------------------------------------------- mutants ----
@@ -1241,6 +1270,12 @@ if (process.argv.includes('--mutate')) {
         ['the attract driver never dares again (#5095)', F,
             `if (armedAt > driver.armed) { driver.armed = armedAt; driver.dare = DARE_TICKS }`,
             ``],
+        ['the 1UP pays at 6,000 (#9628)', F,
+            `export const EXTRA_LIFE_SCORE = 7000`,
+            `export const EXTRA_LIFE_SCORE = 6000`],
+        ['the 1UP pays twice (#9628)', F,
+            `if (tr.awarded || (score || 0) < EXTRA_LIFE_SCORE) return false`,
+            `if ((score || 0) < EXTRA_LIFE_SCORE) return false`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
