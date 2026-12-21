@@ -307,6 +307,34 @@ console.log('dragons: bite kills, sword slays, gold key repels Yorgle')
     ok(y.x < x0, 'Yorgle flees the carried gold key')
 }
 
+console.log("dragons: the sword is feared by all three (#9665 — the cart's flee setting)")
+{
+    // Every dragon flees the carried sword at hunting range (dist 40 > 14:
+    // the slay law stays out of it) and lives to flee again. Yorgle's own
+    // item fear (gold key) is untouched — the sword clause is additive.
+    for (const id of ['yorgle', 'grundle', 'rhindle']) {
+        const s = createSim(seedRng(11))
+        const d = s.dragons.find((x) => x.id === id)
+        s.room = d.room
+        s.player.x = d.x + 40; s.player.y = d.y
+        s.bat.room = R.SECRET; s.bat.x = 5; s.bat.y = 5   // keep the bat out of the test room
+        const x0 = d.x
+        s.carrying = 'sword'
+        step(s, {})
+        ok(d.x < x0 && d.alive, `${id} flees the sword at hunting range and lives`)
+    }
+    // The fear law is additive: sword-less, the same dragon still closes on
+    // the dot — the hunt is unchanged.
+    const hunt = createSim(seedRng(11))
+    const g = hunt.dragons.find((x) => x.id === 'grundle')
+    hunt.room = g.room
+    hunt.player.x = g.x + 40; hunt.player.y = g.y
+    hunt.bat.room = R.SECRET; hunt.bat.x = 5; hunt.bat.y = 5
+    const gx0 = g.x
+    step(hunt, {})
+    ok(g.x > gx0 && g.alive, 'sword-less, the dragon still hunts the dot')
+}
+
 console.log('magnet: pulls nearby loose items toward the player (original attract)')
 {
     const s = createSim(seedRng(13))

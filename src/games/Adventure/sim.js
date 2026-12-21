@@ -822,9 +822,22 @@ export function createSim(rand, variant = DEFAULT_VARIANT) {
                     continue
                 }
 
-                // Flee from certain items
+                // Flee from feared items — #9665: the sword is feared by
+                // ALL dragons. The cart's difficulty switch had a setting
+                // under which the dragons fled a sword-bearing player; this
+                // port folded the switch axis away (VARIANTS carry pace,
+                // layout and shuffle only — #1572), so the fear law ships
+                // as default dragon behavior. The slay law above fires
+                // first (blade range 14; PLAYER_SPEED 1.8 outruns every
+                // dragon — 0.6/0.8/1.0, ×1.5 on V2 FAST), so a cornered
+                // dragon still dies and the sword keeps its purpose. The
+                // item-specific fear (Yorgle ← the gold key) is untouched,
+                // and the flee branch consumes no dice: the seeded stream
+                // is intact and every ?seed=N world still replays.
                 const hox = dragon.x, hoy = dragon.y
-                if (dragon.fleesFrom && sim.carrying === dragon.fleesFrom) {
+                const feared = sim.carrying === 'sword'
+                    || (dragon.fleesFrom && sim.carrying === dragon.fleesFrom)
+                if (feared) {
                     dragon.x -= (ddx / (dist || 1)) * dragon.speed
                     dragon.y -= (ddy / (dist || 1)) * dragon.speed
                 } else if (dist > 8) {
