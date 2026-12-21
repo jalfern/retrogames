@@ -1241,7 +1241,7 @@ const MissileCommandGame = () => {
                 // #3630 slice 2: the hot-seat verdict — winner plus both books.
                 // Zero-padded like the corners (#3689) — the final tally keeps
                 // its fixed width too.
-                let hintY = SCREEN_HEIGHT / 2 + 85 // solo: BEST under THE END, hint under that
+                let hintY = SCREEN_HEIGHT / 2 + 105 // solo: SCORE, then BEST, then hint (#9664 steps both down)
                 if (gs.twoP) {
                     const w = winner(gs)
                     ctx.font = '30px monospace'
@@ -1251,13 +1251,24 @@ const MissileCommandGame = () => {
                     ctx.fillStyle = '#ffffff'
                     ctx.fillText(`P1 ${String(gs.score).padStart(6, '0')}   P2 ${String(gs.score2).padStart(6, '0')}`, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 85)
                     hintY = SCREEN_HEIGHT / 2 + 145
+                } else {
+                    // #9664: the run's own number joins the ceremony — solo was
+                    // the seat that went quiet: the score lived only in the 24 px
+                    // top HUD row, which the death's own bursts can cover, and
+                    // the card said only BEST. House law runs the other way —
+                    // the over card carries run + record + NEW tag (the #9454
+                    // family). White, in the HUD row's own voice; 2P untouched
+                    // (its card already prints both books, #3630 slice 2).
+                    ctx.font = '20px monospace'
+                    ctx.fillStyle = '#ffffff'
+                    ctx.fillText(`SCORE: ${gs.score}`, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 38)
                 }
                 // #9540 item 6 — the card remembers too: the run's best ledger,
                 // blinking yellow when THIS raid set it. The best is banked the
                 // moment the sky goes quiet, so the number on the card is always
                 // this raid's when the callout rides.
                 ctx.font = '20px monospace'
-                const bestY = SCREEN_HEIGHT / 2 + (gs.twoP ? 115 : 38)
+                const bestY = SCREEN_HEIGHT / 2 + (gs.twoP ? 115 : 70) // #9664: BEST steps down for SCORE
                 if (newBestRef.current) {
                     ctx.fillStyle = Math.floor(gs.tick / 20) % 2 === 0 ? '#ffff00' : '#ffffff'
                     ctx.fillText(`NEW BEST: ${bestRef.current}`, SCREEN_WIDTH / 2, bestY)

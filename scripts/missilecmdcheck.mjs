@@ -1087,6 +1087,15 @@ console.log('component wiring: pin, report, restart, seat')
     ok(/gs\.reviveFx\.find\(\(f\) => f\.x === c\.x\)/.test(src), '#3753: the rise-in tell renders on the living city')
     ok(/PLAYER \$\{w\} WINS/.test(src) && /A DRAW/.test(src),
         'THE END names the hot-seat winner over both books')
+    // #9664 — the solo over card carries the run's score: the card was the
+    // seat that went quiet (the number lived only in the 24 px top HUD row,
+    // which the death's own bursts can cover) and the ceremony said only BEST.
+    ok(/fillText\(`SCORE: \$\{gs\.score\}`, SCREEN_WIDTH \/ 2, SCREEN_HEIGHT \/ 2 \+ 38\)/.test(src),
+        "#9664: the solo over card carries the run's score under THE END")
+    ok(/gs\.twoP \? 115 : 70/.test(src),
+        '#9664: the BEST/NEW BEST line steps down to make room for the score')
+    ok(/let hintY = SCREEN_HEIGHT \/ 2 \+ 105/.test(src),
+        '#9664: the rematch hint steps down with the BEST line')
     // #3760 — seat 2's three-button triangle at the shell: keys, join, latch, teach
     ok(/const P2_BATT = \{ KeyZ: 0, KeyX: 1, KeyC: 2 \}/.test(src),
         '#3760: seat 2\'s three-button table wired — Z/X/C name LEFT/CENTER/RIGHT')
