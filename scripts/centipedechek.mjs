@@ -12,7 +12,7 @@
 
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { mushroomField, scoreForSegment, MUSHROOM_POINTS, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, LADDER_BASE, LADDER_RUNG, DETACHED_SPEED_UP, waveColumnLength, waveDetachedHeads, detachedSpd, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp, SIDE_HEAD_CAP, SIDE_HEAD_ROWS, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from '../src/games/Centipede/sim.js'
+import { mushroomField, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, extraLifeAward, CELL_SIZE, START_LIVES, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, SPEED_CAP, LADDER_BASE, LADDER_RUNG, DETACHED_SPEED_UP, waveColumnLength, waveDetachedHeads, detachedSpd, munchCue, MUNCH_FLOOR, MUNCH_CEIL, MUNCH_MIN_EVERY, MUNCH_MAX_EVERY, reviveGarden, REVIVE_POINTS, SPIDER_BITE, STING_REACH, spiderDevours, scorpionStings, BITE_FLASH, STING_FLASH, CHOMP_FRAMES, biteFlash, stingFlash, crawlFloor, crawlClamp, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_ROWS, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from '../src/games/Centipede/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -37,7 +37,7 @@ console.log('seeded field: the mushroom garden replays')
             if (!(m.x >= 0 && m.x < 480)) bad++
             if (m.y < 50) bad++ // top band (the centipede's spawn lane) stays clear
             if (m.y + CELL_SIZE > playerTop) bad++ // the zapper's strip stays clear
-            if (m.health !== 3) bad++
+            if (m.health !== MUSHROOM_HEALTH) bad++
         }
     }
     ok(bad === 0, 'field sits on the grid, above the zapper strip, below the spawn band (12 seeds)', `${bad}`)
@@ -91,8 +91,8 @@ console.log('#3620 kill-pop juice: debris and digits at the kill site')
         'a destroyed mushroom throws cap-coloured debris (+1)')
     ok(/plantPop\(seg\.x, seg\.y, Math\.floor\(seg\.x \/ CELL_SIZE\) \* CELL_SIZE, Math\.floor\(seg\.y \/ CELL_SIZE\) \* CELL_SIZE, seg\.head, scoreForSegment\(seg\.head\)\)/.test(src),
         'a killed segment pops its arcade price (#3736 plantPop)')
-    ok(/isHead \? '#ffffff' : MUSHROOM_SKIN\[3\]\.cap, isHead \? 10 : 6/.test(src),
-        'body chips wear the cap they become; the head reads bigger than body 10 (#3736)')
+    ok(/isHead \? '#ffffff' : MUSHROOM_SKIN\[4\]\.cap, isHead \? 10 : 6/.test(src),
+        'body chips wear the cap they become — the new full cap (#9554); the head reads bigger than body 10 (#3736)')
     ok(/state\.fx\.push\(\{ ring: 1, x: cellX \+ 8, y: cellY \+ 8/.test(src),
         'a sprout ring marks the cell that receives the new cap (#3736)')
     ok(/spiderPop\(s\.x, s\.y, SPIDER_POINTS\(dist\)\)/.test(src), 'the spider pops purple with its band')
@@ -113,7 +113,7 @@ console.log('#3749 authored kill-pop: every bug dies in its own body language')
         'the husk halves are mirrors — the body splits along the strike axis')
     ok(/huskBreak = \(x, y, color\) => \{[\s\S]{0,120}'huskL', -1\.3[\s\S]{0,120}'huskR', 1\.3/.test(src),
         'the halves drift apart symmetrically on fixed offsets — no dice')
-    ok(/plantPop[\s\S]{0,320}?huskBreak\(x, y, isHead \? '#ffffff' : MUSHROOM_SKIN\[3\]\.cap\)/.test(src),
+    ok(/plantPop[\s\S]{0,320}?huskBreak\(x, y, isHead \? '#ffffff' : MUSHROOM_SKIN\[4\]\.cap\)/.test(src),
         'the most frequent kill breaks its own husk under the cap chips')
     ok(/for \(let i = 0; i < 4; i\+\+\) \{[\s\S]{0,120}'leg',/.test(src),
         'four of the spider\'s eight legs scatter as shards when it dies')
@@ -144,8 +144,8 @@ console.log('#3631 wave speed ladder: waves race, cuts accelerate')
     const rearLoop = src.match(/for \(let j = hitSeg; j < state\.centipedes\.length; j\+\+\) \{\s*state\.centipedes\[j\]\.spd = splitSpd\(state\.centipedes\[j\]\.spd\);?\s*\}/)
     ok(!!rearLoop,
         'the rear sub-chain behind every cut takes the boost')
-    ok(/c\.x \+= \(c\.fast \? 2 : 1\) \* \(c\.spd \|\| 1\) \* c\.vx/.test(src),
-        'movement carries the chain speed under the venom double')
+    ok(/c\.x \+= \(c\.spd \|\| 1\) \* c\.vx/.test(src),
+        'movement carries the chain speed — the venom double is gone (#9554)')
     ok(/wave \+= 1/.test(src), 'a cleared field rebuilds one rung faster')
     ok(/wave = 1 \/\/ #3631/.test(src), 'a fresh run restarts the ladder at wave 1')
     ok(/wave, \/\/ #3631/.test(src) && /rearSpd:/.test(src), 'QA contract exposes the ladder rung and the fastest live chain')
@@ -210,8 +210,8 @@ console.log('component wiring: pin, lives, head rule, terminal')
         'production report carries seed + terminal + lives')
     ok(/state: \(\) => \(\{[\s\S]{0,160}?done: over, seed: seed, lives/.test(src),
         'QA contract state carries seed + terminal + lives too')
-    ok(/state\.score \+= scoreForSegment\(seg\.head\)/.test(src), 'segment kills score through the arcade table')
-    ok(/state\.score \+= MUSHROOM_POINTS/.test(src), 'mushroom destroys score 1')
+    ok(/addScore\(scoreForSegment\(seg\.head\)\)/.test(src), 'segment kills score through the arcade table')
+    ok(/addScore\(MUSHROOM_POINTS\)/.test(src), 'mushroom destroys score 1')
     ok(/state\.centipedes\[hitSeg\]\.head = true/.test(src),
         'the segment behind a cut becomes a new head (arcade chain rule)')
     ok(/lives--/.test(src) && /lives <= 0[\s\S]*?over = true/.test(src), 'touch takes a life; zero ends the run')
@@ -241,10 +241,12 @@ console.log('#3604 menagerie: spider, scorpion, flea')
     ok(FLEA_POINTS === 200, 'flea pays 200')
     ok(SPIDER_EVERY > 120 && SCORPION_EVERY > 120 && FLEA_COOLDOWN > 120,
         'cadences give the player breathing room (>2 s each)', `${SPIDER_EVERY}/${SCORPION_EVERY}/${FLEA_COOLDOWN}`)
-    const m = { x: 0, y: 0, health: 3 }
+    const m = { x: 0, y: 0, health: MUSHROOM_HEALTH }
     ok(poisonMushroom(m) === true && m.poison === true, 'a full cap takes the venom')
     ok(poisonMushroom(m) === false, 'poison never double-dips')
     ok(poisonMushroom({ x: 0, y: 0, health: 2 }) === false, 'a chewed cap refuses poison (it is already dying)')
+    ok(poisonMushroom({ x: 0, y: 0, health: MUSHROOM_HEALTH - 1 }) === false,
+        'three is no longer full — the four-shot law (#9554) leaves one chew of slack')
     ok(bulletEscapes(-1) === true && bulletEscapes(0) === false && bulletEscapes(64) === false,
         'only a shot past the top of the field counts as a sky shot')
 }
@@ -265,15 +267,15 @@ console.log('#3604 wiring: the garden walks, stings and rains')
         'the spider re-aims at the nearest mushroom every 90 ticks (the eater seeks)')
     ok(/state\.mushrooms = state\.mushrooms\.filter\(\(m\) => !\(Math\.abs\(m\.x - s\.x\) < 12 && Math\.abs\(m\.y - s\.y\) < 12\)\)/.test(src),
         'the spider eats every mushroom it touches')
-    ok(/state\.score \+= SPIDER_POINTS\(dist\)/.test(src),
+    ok(/addScore\(SPIDER_POINTS\(dist\)\)/.test(src),
         'the spider kill pays through the proximity band')
     ok(/poisonMushroom\(m\)/.test(src), 'the scorpion poisons mushrooms on its path')
-    ok(/if \(hitPoison\) c\.fast = true/.test(src), 'a centipede crossing venom turns red')
-    ok(/c\.x \+= \(c\.fast \? 2 : 1\) \* \(c\.spd \|\| 1\) \* c\.vx/.test(src), 'the redened segment races at double pace (atop its chain speed)')
+    ok(/if \(hitPoison\) poisonSegment\(c, state\.height\)/.test(src), 'a centipede crossing venom takes the dive law (#9554)')
+    ok(/c\.x \+= \(c\.spd \|\| 1\) \* c\.vx/.test(src), 'segments crawl at the chain pace — the venom double-speed rule is gone (#9554)')
     ok(/if \(s\.x < -20 \|\| s\.x > state\.width \+ 4\)[\s\S]{0,120}?scorpionAt = tickN \+ SCORPION_EVERY/.test(src),
         'the streak exits the far side and the cadence restarts')
     ok(/rainMushrooms\(2\)/.test(src), 'every flea hit rains two bonus mushrooms')
-    ok(/state\.score \+= FLEA_POINTS/.test(src), 'the flea dies paying 200')
+    ok(/addScore\(FLEA_POINTS\)/.test(src), 'the flea dies paying 200')
     ok(/if \(f\.y >= state\.height\) state\.flea = null/.test(src),
         'the flea disappears at the bottom of the screen — the arcade\'s exit (#9554)')
     const fleaSpawn = src.match(/const spawnFlea = \(x\) => \{[\s\S]*?\n        \}/)
@@ -283,9 +285,9 @@ console.log('#3604 wiring: the garden walks, stings and rains')
         'the flea trails caps instead of eating them (#9554)')
     ok(/state\.mushrooms\.length <= TRAIL_FEW/.test(src) && /rand\(\) < TRAIL_DICE/.test(src) &&
         /row >= top && row < bottom/.test(src) &&
-        /state\.mushrooms\.push\(\{ x: f\.x, y: row \* CELL_SIZE, health: 3 \}\)/.test(src),
+        /state\.mushrooms\.push\(\{ x: f\.x, y: row \* CELL_SIZE, health: MUSHROOM_HEALTH \}\)/.test(src),
         'a low garden earns the flea a trail: fresh caps at row crossings, band-checked, dice on the run stream (#9554)')
-    ok(/state\.score \+= SCORPION_POINTS/.test(src), 'the scorpion dies in one shot paying 1000')
+    ok(/addScore\(SCORPION_POINTS\)/.test(src), 'the scorpion dies in one shot paying 1000')
     ok(/Math\.abs\(s\.x - state\.player\.x\) < 12 && Math\.abs\(s\.y - state\.player\.y\) < 12\) killPlayer\(\)/.test(src),
         'the spider and scorpion kill the zapper on touch')
     ok(/Math\.abs\(f\.x - state\.player\.x\) < 12 && Math\.abs\(f\.y - state\.player\.y\) < 12\) killPlayer\(\)/.test(src),
@@ -369,16 +371,16 @@ console.log('#3664 §revive: the garden heals with the zapper')
 {
     ok(REVIVE_POINTS === 5, 'each regenerated mushroom pays 5 (verbatim scoring)')
     const f = [
-        { x: 0, y: 64, health: 3 },              // intact — untouched
-        { x: 32, y: 64, health: 3, poison: true }, // poison — reverts
+        { x: 0, y: 64, health: MUSHROOM_HEALTH },              // intact — untouched
+        { x: 32, y: 64, health: MUSHROOM_HEALTH, poison: true }, // poison — reverts
         { x: 64, y: 96, health: 1 },            // chewed — heals
         { x: 96, y: 96, health: 2 },           // chipped — heals
-        { x: 128, y: 128, health: 3, poison: true },
+        { x: 128, y: 128, health: MUSHROOM_HEALTH, poison: true },
     ]
     const n = reviveGarden(f)
     ok(n === 4, 'poison + partial damage all count as regenerations', `${n}`)
-    ok(f.every((m) => !m.poison && m.health === 3), 'every survivor reverts to normal')
-    ok(f[0] && f[0].health === 3, 'an intact cap is untouched by the heal')
+    ok(f.every((m) => !m.poison && m.health === MUSHROOM_HEALTH), 'every survivor reverts to normal')
+    ok(f[0] && f[0].health === MUSHROOM_HEALTH, 'an intact cap is untouched by the heal')
     ok(f.length === 5, 'destroyed caps stay destroyed — the field only heals, it never regrows (§names two states)')
     ok(reviveGarden(f) === 0, 'a calm garden reports zero regenerations (idempotent)')
     // Dice-free: revive must not consult the stream — twin streams, field from
@@ -393,14 +395,14 @@ console.log('#3664 §revive: the garden heals with the zapper')
     const respawn = src.match(/if \(!playerAlive\(\) && tickN >= respawnAt\) \{[\s\S]*?\n            \}/)
     ok(!!respawn && /reviveGarden\(state\.mushrooms\)/.test(respawn[0]),
         'the respawn branch runs the garden heal')
-    ok(!!respawn && /state\.score \+= healed \* REVIVE_POINTS/.test(respawn[0]),
+    ok(!!respawn && /addScore\(healed \* REVIVE_POINTS\)/.test(respawn[0]),
         'the heal pays 5 per regenerated mushroom')
     ok(!!respawn && !/init\(\)/.test(respawn[0]),
         'the heal is a revive, not a rebuild — no init on the death path')
     ok(/revivedTotal \+= healed/.test(src), 'the run counts its regenerations for the probe')
     const sr = src.match(/const startRun = \(\) => \{[\s\S]*?\n        \}/)
     ok(!!sr && /revivedTotal = 0/.test(sr[0]), 'startRun zeroes the revival counter')
-    ok(/damaged: state\.mushrooms\.filter\(m => m\.health < 3\)\.length/.test(src) &&
+    ok(/damaged: state\.mushrooms\.filter\(m => m\.health < MUSHROOM_HEALTH\)\.length/.test(src) &&
         /revived: revivedTotal/.test(src), 'the QA probe watches damaged + revived')
     ok(/if \(import\.meta\.env\.DEV\) \{\s*\n\s*window\.__cTest/.test(src), '__cTest is DEV-only')
 }
@@ -438,7 +440,7 @@ console.log('#3726 §bite: the garden\u2019s bugs bite the column')
         ok(/bitesTotal\+\+/.test(bite[0]), 'the run witnesses its bites')
     }
     ok(/if \(!c\.fast && scorpionStings\(s, c\)\) \{/.test(src), 'the live scorpion stings the column via the sim law')
-    ok(/c\.fast = true\n\s+stingsTotal\+\+/.test(src), 'stung segments race and are counted')
+    ok(/poisonSegment\(c, state\.height\)\n\s+stingsTotal\+\+/.test(src), 'stung segments take the dive law and are counted (#9554)')
     ok(/bites: bitesTotal/.test(src) && /stings: stingsTotal/.test(src), 'the QA probe watches bites and stings')
     ok(/fast: state\.centipedes\.filter\(\(c\) => c\.fast\)\.length/.test(src), 'the probe counts red segments live')
     ok((src.match(/bitesTotal = 0 \/\/ #3726/g) || []).length === 2 &&
@@ -458,6 +460,97 @@ console.log('#3726 §bite: the garden\u2019s bugs bite the column')
     ok(/state\.fx\.push\(stingFlash\(c\.x, c\.y\)\)/.test(src), 'the sting stamps its spark on the struck segment')
     ok(/if \(f\.flash\) \{/.test(src), 'the renderer draws cell-flashes')
     ok(/chomp: 0/.test(src) && /if \(s\.chomp > 0\) s\.chomp--/.test(src), 'the chomp timer is born at rest and decays on the tick clock')
+}
+
+// ------------------------------------------------ #9554 — the last three gaps ----
+// Wikipedia (arcade article, Gameplay, verbatim): mushrooms "each takes four
+// shots to destroy"; "A centipede touching a poison mushroom will attack
+// straight down toward the bottom, then return to normal behavior upon
+// reaching it"; "An extra life is awarded every 12,000 points."
+console.log('#9554: four-shot caps, the venom dive, the extra life')
+{
+    const src = readFileSync('src/games/Centipede/index.jsx', 'utf8')
+    const simSrc = readFileSync('src/games/Centipede/sim.js', 'utf8')
+
+    // -- the four-shot mushroom ------------------------------------------------
+    ok(MUSHROOM_HEALTH === 4, 'the cap law is the arcade\u2019s four shots (verbatim)')
+    ok((src.match(/health: MUSHROOM_HEALTH/g) || []).length === 3,
+        'every mid-run spawn plants a full four-shot cap (rain, segment-kill, flea trail)')
+    ok((simSrc.match(/health: MUSHROOM_HEALTH/g) || []).length === 2,
+        'the seeded field spawns full caps in both shapes')
+    ok(simSrc.includes('m.health < MUSHROOM_HEALTH') && simSrc.includes('m.health = MUSHROOM_HEALTH'),
+        'poison and revival read the full-cap law, not a bare 3')
+    ok(/4: \{ cap: '#a86cf5'/.test(src), 'the full cap wears the violet fourth-shot skin (#9554)')
+    ok(/m\.health === 4 \? 14 : m\.health === 3 \? 12 : m\.health === 2 \? 10 : 8/.test(src),
+        'the cap ladder shrinks 14/12/10/8 across four healths')
+    ok(/if \(m\.health === 4\) \{/.test(src), 'toadstool spots ride the full cap')
+
+    // -- the venom dive ---------------------------------------------------------
+    ok(POISON_DIVE_SPEED === CELL_SIZE / 4 && POISON_DIVE_SPEED === 4,
+        'the dive is a committed 4 px/tick lunge — straight down')
+    {
+        const H = 728, floor = crawlFloor(H)
+        const a = { x: 320, y: 300, vx: 2, vy: 0, crawl: false }
+        ok(poisonSegment(a, H) === true && a.fast === true && a.dive === true,
+            'venom above the floor arms the dive and keeps the red mark')
+        const near = { x: 100, y: floor - POISON_DIVE_SPEED, vx: 0, vy: 0, crawl: false }
+        ok(poisonSegment(near, H) === true, 'a segment one lunge above the floor still dives')
+        const crawler = { x: 100, y: floor, vx: 2, vy: 0, crawl: true }
+        ok(poisonSegment(crawler, H) === false && crawler.fast === true && crawler.dive !== true,
+            'a segment already crawling the floor takes the mark — no "straight down" is left')
+    }
+    // The dive end-to-end (the source block's shape, real laws): the lunge is
+    // a straight line that lands exactly on the floor and releases there.
+    {
+        const H = 728, floor = crawlFloor(H)
+        const c = { x: 320, y: 300, vx: 2, vy: 0, spd: waveSpeed(1), crawl: false }
+        poisonSegment(c, H)
+        let ticks = 0
+        while (c.dive && ticks < 500) {
+            if (c.dive) {
+                c.y += POISON_DIVE_SPEED
+            } else {
+                c.x += (c.spd || 1) * c.vx // unreachable while diving
+                c.y += c.vy
+            }
+            const pinned = crawlClamp(c, H)
+            if (pinned && c.dive) { c.dive = false; c.vy = 0 }
+            ticks++
+        }
+        ok(!c.dive && c.crawl === true, 'the dive ends the moment the floor pins it — normal behavior resumes (verbatim)')
+        ok(c.y === floor, 'the diver lands exactly on the crawl floor')
+        ok(c.x === 320, 'the dive never moves sideways — straight down, verbatim')
+        ok(ticks === (floor - 300) / POISON_DIVE_SPEED,
+            `the lunge is a committed straight line (${ticks} ticks at ${POISON_DIVE_SPEED} px)`)
+    }
+    ok(/if \(c\.dive\) \{\n\s+c\.y \+= POISON_DIVE_SPEED/.test(src),
+        'the movement block gives the dive its own straight-down branch — turns and cap-bounces cannot redirect it')
+    ok(/if \(pinned && c\.dive\) \{ c\.dive = false; c\.vy = 0 \}/.test(src),
+        'the floor release ends the dive and zeroes the fall')
+    ok(/import \{[^}]*poisonSegment[^}]*\} from '\.\/sim\.js'/.test(src), 'index.jsx imports the dive law')
+    ok(/diving: state\.centipedes\.filter\(\(c\) => c\.dive\)\.length/.test(src),
+        'the QA contract counts live dives beside the red segments')
+
+    // -- the extra life -----------------------------------------------------------
+    ok(EXTRA_LIFE_EVERY === 12000, 'the extra life is the arcade\u2019s every-12,000 (verbatim)')
+    const w1 = extraLifeAward(12000, EXTRA_LIFE_EVERY)
+    ok(w1.lives === 1 && w1.nextExtraAt === 24000, 'the first crossing banks one life and rolls the threshold')
+    ok(extraLifeAward(11999, EXTRA_LIFE_EVERY).lives === 0, 'one point short pays nothing')
+    const w3 = extraLifeAward(30000, EXTRA_LIFE_EVERY)
+    ok(w3.lives === 2 && w3.nextExtraAt === 36000, 'a fat payment can cross two thresholds at once')
+    ok(extraLifeAward(0, EXTRA_LIFE_EVERY).lives === 0 && extraLifeAward(24000, 12000).lives === 2,
+        'the award is a pure function of score and threshold — no dice, no state')
+    ok(/const addScore = \(pts\) => \{/.test(src) && /extraLifeAward\(state\.score, nextExtraAt\)/.test(src),
+        'every score site pays through the threshold law')
+    ok(/lives \+= award\.lives/.test(src) && /nextExtraAt = award\.nextExtraAt/.test(src),
+        'the award banks lives and rolls the threshold in run state')
+    ok(/if \(award\.lives > 0\) \{/.test(src) && /audioController\.playTone\(1046/.test(src) &&
+        /audioController\.playTone\(1568/.test(src),
+        'the extra life chimes a rising triad the wave jingle (660/990/1320) never plays')
+    ok((src.match(/state\.score \+=/g) || []).length === 1, 'one raw score write remains — inside addScore')
+    ok((src.match(/addScore\(/g) || []).length === 6, 'six payment sites ride addScore (mushroom, segment, spider, scorpion, flea, revive)')
+    ok((src.match(/nextExtraAt = EXTRA_LIFE_EVERY/g) || []).length === 3,
+        'the threshold law declares once and restarts on both run-reset paths')
 }
 
 // ------------------------------------------- #9387 §crawl: the bottom law ----
@@ -493,6 +586,8 @@ console.log('#9387 §crawl: the column bottoms out and stays in the player area'
     // The replicated movement law (the index.jsx block, minus the player
     // branch) with the REAL crawlClamp: the column bottoms out, crawls the
     // floor, and the wave becomes endable — the sink soft-lock is dead.
+    // #9554: the replica carries the dive branch too — inert here (the seeded
+    // field holds no poison caps), but the shape stays honest to the source.
     {
         const rand = seedRng(4242)
         const state = {
@@ -505,21 +600,32 @@ console.log('#9387 §crawl: the column bottoms out and stays in the player area'
         const prev = state.centipedes.map(() => -Infinity)
         for (let t = 1; t <= 30000; t++) {
             state.centipedes.forEach(c => {
-                c.x += (c.fast ? 2 : 1) * (c.spd || 1) * c.vx
-                c.y += c.vy
-                let hitSide = (c.x < 0 || c.x > state.width - 16)
-                let hitShroom = state.mushrooms.some(m => Math.abs(c.x - m.x) < 10 && Math.abs(c.y - m.y) < 10)
-                if (hitSide || hitShroom) {
-                    if (c.vy === 0) {
-                        c.vy = CELL_SIZE / 8
-                        if (!c.crawl) c.y += CELL_SIZE
-                        c.vx = -c.vx
-                        if (c.x < 0) c.x = 0
-                        if (c.x > state.width - 16) c.x = state.width - 16
-                        c.vy = 0
+                if (c.dive) {
+                    c.y += POISON_DIVE_SPEED
+                } else {
+                    c.x += (c.spd || 1) * c.vx
+                    c.y += c.vy
+                    let hitSide = (c.x < 0 || c.x > state.width - 16)
+                    let hitPoison = false
+                    let hitShroom = state.mushrooms.some(m => {
+                        if (!(Math.abs(c.x - m.x) < 10 && Math.abs(c.y - m.y) < 10)) return false
+                        if (m.poison) hitPoison = true
+                        return true
+                    })
+                    if (hitPoison) poisonSegment(c, state.height)
+                    if (hitSide || hitShroom) {
+                        if (c.vy === 0) {
+                            c.vy = CELL_SIZE / 8
+                            if (!c.crawl) c.y += CELL_SIZE
+                            c.vx = -c.vx
+                            if (c.x < 0) c.x = 0
+                            if (c.x > state.width - 16) c.x = state.width - 16
+                            c.vy = 0
+                        }
                     }
                 }
-                crawlClamp(c, state.height)
+                const pinned = crawlClamp(c, state.height)
+                if (pinned && c.dive) { c.dive = false; c.vy = 0 }
             })
             state.centipedes.forEach((c, i) => {
                 if (c.y > floor) maxOver = Math.max(maxOver, c.y - floor)
@@ -686,11 +792,11 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
             lives = START_LIVES`,
             `            lives = START_LIVES`],
         // #3604 menagerie — every new law must be mortal.
-        ['venom never races (poison is cosmetic)', I,
-            `if (hitPoison) c.fast = true`,
+        ['#9554: venom never arms the dive (poison is cosmetic again)', I,
+            `if (hitPoison) poisonSegment(c, state.height)`,
             `void hitPoison`],
-        ['the redened never actually speeds up', I,
-            `c.x += (c.fast ? 2 : 1) * (c.spd || 1) * c.vx`,
+        ['the chain pace is ignored (every segment crawls at 1 px)', I,
+            `c.x += (c.spd || 1) * c.vx`,
             `c.x += c.vx`],
         ['flea hits never rain mushrooms', I,
             `rainMushrooms(2) // every hit rains the bonus mushrooms`,
@@ -711,7 +817,7 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
             `state.mushrooms = state.mushrooms.filter((m) => !(Math.abs(m.x - s.x) < 12 && Math.abs(m.y - s.y) < 12))`,
             `state.mushrooms = state.mushrooms.filter(() => true)`],
         ['spider kills pay nothing', I,
-            `state.score += SPIDER_POINTS(dist)`,
+            `addScore(SPIDER_POINTS(dist))`,
             `void dist`],
         ['the scorpion crosses harmless (no venom)', I,
             `Math.abs(m.y - s.y) < 10 && poisonMushroom(m)`,
@@ -791,11 +897,11 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
             `audioController.playSweep(1500, 420, 0.22, 'square', 0.08)`,
             `void 0`],
         ['#3664: revival never heals (the §revert-to-normal rule is gone)', S,
-            `if (m.poison || m.health < 3) {`,
+            `if (m.poison || m.health < MUSHROOM_HEALTH) {`,
             `if (false) {`],
         ['#3664: the garden heal pays nothing (the §5-per-mushroom line deleted)', I,
-            `state.score += healed * REVIVE_POINTS`,
-            `state.score += healed * 0`],
+            `addScore(healed * REVIVE_POINTS)`,
+            `addScore(healed * 0)`],
         ['#3664: poison outlives the zapper (only chips heal)', S,
             `m.poison = false`,
             `if (0) m.poison = false`],
@@ -805,7 +911,7 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
             `if (true) continue`],
         ['bug lunch plants a mushroom (eaten vs shot blurred)', I,
             `const seg = state.centipedes.splice(i, 1)[0]`,
-            `const seg = state.centipedes.splice(i, 1)[0]; state.mushrooms.push({ x: seg.x, y: seg.y, health: 3 })`],
+            `const seg = state.centipedes.splice(i, 1)[0]; state.mushrooms.push({ x: seg.x, y: seg.y, health: MUSHROOM_HEALTH })`],
         ['bug-kills pay the shooter\u2019s table', I,
             `bitesTotal++`,
             `state.score += MUSHROOM_POINTS; bitesTotal++`],
@@ -873,6 +979,31 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['emergence rolls off the house stream (unseeded dice)', S,
             `const fromLeft = rand() < 0.5`,
             `const fromLeft = Math.random() < 0.5`],
+        // #9554 — the last three gaps are laws too.
+        ['#9554: the cap is still three-shot (the four-shot law reverted)', S,
+            `export const MUSHROOM_HEALTH = 4`,
+            `export const MUSHROOM_HEALTH = 3`],
+        ['#9554: the venom drops the red mark (the QA contract goes blind)', S,
+            `c.fast = true // the red mark`,
+            `void 0 // the red mark`],
+        ['#9554: the dive never arms (venom cosmetic on the column)', S,
+            `if (!c.crawl && c.y < crawlFloor(height)) c.dive = true`,
+            `if (!c.crawl && false) c.dive = true`],
+        ['#9554: the dive never ends (the diver rides the floor forever)', I,
+            `if (pinned && c.dive) { c.dive = false; c.vy = 0 }`,
+            `void pinned`],
+        ['#9554: the dive crawls instead of lunging', I,
+            `c.y += POISON_DIVE_SPEED`,
+            `c.y += 1`],
+        ['#9554: the extra life never fires', I,
+            `lives += award.lives`,
+            `void award`],
+        ['#9554: the threshold never rolls (one crossing banks forever)', S,
+            `while (score >= nextExtraAt) { lives++; nextExtraAt += EXTRA_LIFE_EVERY }`,
+            `if (score >= nextExtraAt) { lives++; nextExtraAt += EXTRA_LIFE_EVERY }`],
+        ['#9554: the full cap keeps the teal skin (the violet ladder is gone)', I,
+            `4: { cap: '#a86cf5', dark: '#6f3fc0', lite: '#d9c2ff' }`,
+            `4: { cap: '#2fd6c3', dark: '#17988a', lite: '#a6f5ec' }`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

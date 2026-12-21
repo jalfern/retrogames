@@ -5,7 +5,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { attractFrame, DIM } from './attract.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
-import { CELL_SIZE, START_LIVES, INVULN_TICKS, scoreForSegment, MUSHROOM_POINTS, mushroomField, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, waveColumnLength, waveDetachedHeads, detachedSpd, munchCue, reviveGarden, REVIVE_POINTS, spiderDevours, scorpionStings, biteFlash, stingFlash, CHOMP_FRAMES, crawlClamp, crawlFloor, SIDE_HEAD_CAP, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from './sim.js'
+import { CELL_SIZE, START_LIVES, INVULN_TICKS, scoreForSegment, MUSHROOM_POINTS, MUSHROOM_HEALTH, EXTRA_LIFE_EVERY, extraLifeAward, mushroomField, SPIDER_POINTS, SCORPION_POINTS, FLEA_POINTS, SPIDER_EVERY, SCORPION_EVERY, FLEA_COOLDOWN, poisonMushroom, bulletEscapes, waveSpeed, splitSpd, waveColumnLength, waveDetachedHeads, detachedSpd, munchCue, reviveGarden, REVIVE_POINTS, spiderDevours, scorpionStings, biteFlash, stingFlash, CHOMP_FRAMES, crawlClamp, crawlFloor, poisonSegment, POISON_DIVE_SPEED, SIDE_HEAD_CAP, SIDE_HEAD_JITTER, sideHeadEvery, sideHeadSpec } from './sim.js'
 
 // CENTIPEDE (#1473 batch 16) — the Feb port's score was dead, one touch was
 // instant hard-reset, cut bodies never grew heads, and the mushroom field
@@ -68,6 +68,7 @@ const CentipedeGame = () => {
         let rand = seedRng(seed)
         let tickN = 0
         let lives = START_LIVES
+        let nextExtraAt = EXTRA_LIFE_EVERY // #9554 — the 12,000-point threshold law
         let over = false
         let wave = 1              // #3631 — the speed ladder; cleared fields climb it
         let respawnAt = -1       // tick the zapper returns, -1 = alive
@@ -141,7 +142,7 @@ const CentipedeGame = () => {
                     const x = Math.floor(rand() * cols) * CELL_SIZE
                     const y = (top + Math.floor(rand() * Math.max(1, bottom - top))) * CELL_SIZE
                     if (state.mushrooms.some((m) => m.x === x && m.y === y)) continue
-                    state.mushrooms.push({ x, y, health: 3 })
+                    state.mushrooms.push({ x, y, health: MUSHROOM_HEALTH })
                     break
                 }
             }
@@ -205,9 +206,9 @@ const CentipedeGame = () => {
         // pays like the machine's table. Dice-free like every burst here: fixed
         // angles only, so `?seed=N` replays every pop byte-identical.
         const plantPop = (x, y, cellX, cellY, isHead, points) => {
-            burst(x, y, isHead ? '#ffffff' : MUSHROOM_SKIN[3].cap, isHead ? 10 : 6, points)
-            huskBreak(x, y, isHead ? '#ffffff' : MUSHROOM_SKIN[3].cap) // #3749 — the body halves under the chips
-            state.fx.push({ ring: 1, x: cellX + 8, y: cellY + 8, life: 10, max: 10, color: MUSHROOM_SKIN[3].lite })
+            burst(x, y, isHead ? '#ffffff' : MUSHROOM_SKIN[4].cap, isHead ? 10 : 6, points)
+            huskBreak(x, y, isHead ? '#ffffff' : MUSHROOM_SKIN[4].cap) // #3749 — the body halves under the chips
+            state.fx.push({ ring: 1, x: cellX + 8, y: cellY + 8, life: 10, max: 10, color: MUSHROOM_SKIN[4].lite })
         }
 
         const spawnCentipede = () => {
@@ -285,6 +286,7 @@ const CentipedeGame = () => {
             rand = seedRng(seed)
             state.score = 0
             lives = START_LIVES
+            nextExtraAt = EXTRA_LIFE_EVERY // #9554 — the threshold law restarts with the run
             revivedTotal = 0 // #3664
             bitesTotal = 0 // #3726
             stingsTotal = 0 // #3726
@@ -378,6 +380,24 @@ const CentipedeGame = () => {
             }
         }
 
+        // #9554 — THE EXTRA LIFE (Wikipedia, verbatim): "An extra life is
+        // awarded every 12,000 points." Every score site pays through here, so
+        // the threshold is checked once — a crossing banks a life (the pure
+        // sim law does the arithmetic) and rolls the next threshold
+        // (12,000 / 24,000 / …). The chime is a short rising triad, distinct
+        // from the wave jingle (660/990/1320) and the revive bell (880/1175).
+        const addScore = (pts) => {
+            state.score += pts
+            const award = extraLifeAward(state.score, nextExtraAt)
+            lives += award.lives
+            nextExtraAt = award.nextExtraAt
+            if (award.lives > 0) {
+                audioController.playTone(1046, 0.07, 'square', 0.06)
+                audioController.playTone(1318, 0.07, 'square', 0.06, 0.07)
+                audioController.playTone(1568, 0.12, 'square', 0.07, 0.14)
+            }
+        }
+
         const update = () => {
             state.frame++
             tickN++
@@ -397,10 +417,10 @@ const CentipedeGame = () => {
                 // poisoned and partially damaged mushrooms revert to normal,
                 // 5 points each; caps shot away stay gone. Soft green sparkles
                 // carry which caps came back; the two-note bell is ours.
-                const hurt = state.mushrooms.filter((m) => m.poison || m.health < 3)
+                const hurt = state.mushrooms.filter((m) => m.poison || m.health < MUSHROOM_HEALTH)
                 const healed = reviveGarden(state.mushrooms)
                 if (healed > 0) {
-                    state.score += healed * REVIVE_POINTS
+                    addScore(healed * REVIVE_POINTS)
                     revivedTotal += healed
                     for (const m of hurt) {
                         state.fx.push({ x: m.x + 8, y: m.y + 8, vx: 0, vy: -0.4, life: 18, max: 18, color: '#8fe388' })
@@ -485,7 +505,7 @@ const CentipedeGame = () => {
                     state.mushrooms[hitMushroom].health--
                     if (state.mushrooms[hitMushroom].health <= 0) {
                         const dead = state.mushrooms.splice(hitMushroom, 1)[0]
-                        state.score += MUSHROOM_POINTS // arcade: 1 pt per mushroom
+                        addScore(MUSHROOM_POINTS) // arcade: 1 pt per mushroom
                         burst(dead.x, dead.y, dead.poison ? '#ff2d2d' : MUSHROOM_SKIN[1].cap, 6, MUSHROOM_POINTS)
                         audioController.playFilteredNoise(0.09, 0.12, 1400)
                         audioController.playTone(150, 0.06, 'triangle', 0.07)
@@ -511,8 +531,8 @@ const CentipedeGame = () => {
                     // Kill the segment: it turns into a mushroom where it fell,
                     // and the arcade table pays 100 for the head, 10 for body.
                     const seg = state.centipedes[hitSeg]
-                    state.score += scoreForSegment(seg.head)
-                    state.mushrooms.push({ x: Math.floor(seg.x / CELL_SIZE) * CELL_SIZE, y: Math.floor(seg.y / CELL_SIZE) * CELL_SIZE, health: 3 })
+                    addScore(scoreForSegment(seg.head))
+                    state.mushrooms.push({ x: Math.floor(seg.x / CELL_SIZE) * CELL_SIZE, y: Math.floor(seg.y / CELL_SIZE) * CELL_SIZE, health: MUSHROOM_HEALTH })
 
                     // The segment behind the gap becomes a new head — the
                     // arcade's chain rule (the pre-batch code punted on it).
@@ -552,7 +572,7 @@ const CentipedeGame = () => {
                         state.bullets.splice(i, 1)
                         if (s.health <= 0) {
                             const dist = Math.abs(s.x - state.player.x) + Math.abs(s.y - state.player.y)
-                            state.score += SPIDER_POINTS(dist)
+                            addScore(SPIDER_POINTS(dist))
                             spiderPop(s.x, s.y, SPIDER_POINTS(dist)) // #3749 — husk + leg shards, in its band's purple
                             state.spider = null
                             spiderAt = tickN + SPIDER_EVERY
@@ -571,7 +591,7 @@ const CentipedeGame = () => {
                 if (state.scorpion) {
                     const s = state.scorpion
                     if (Math.abs(b.x - (s.x + 8)) < 12 && Math.abs(b.y - (s.y + 8)) < 10) {
-                        state.score += SCORPION_POINTS
+                        addScore(SCORPION_POINTS)
                         scorpionPop(s.x, s.y, SCORPION_POINTS) // #3749 — chips + snapping shed pincers
                         state.scorpion = null
                         scorpionAt = tickN + SCORPION_EVERY
@@ -591,7 +611,7 @@ const CentipedeGame = () => {
                         rainMushrooms(2) // every hit rains the bonus mushrooms
                         state.bullets.splice(i, 1)
                         if (f.health <= 0) {
-                            state.score += FLEA_POINTS
+                            addScore(FLEA_POINTS)
                             burst(f.x, f.y, '#5ea8ff', 6, FLEA_POINTS)
                             state.flea = null
                             // #3632 — the hop pops off with a sparkle over the pop.
@@ -626,34 +646,43 @@ const CentipedeGame = () => {
             // Centipede Logic
             // We need to look ahead for mushrooms
             state.centipedes.forEach(c => {
-                // Move — a redened (poison-touched) segment races at double
-                // the pace until the wave rebuilds; #3631 stacks the chain's
-                // own speed (wave pace × split boosts) underneath it.
-                c.x += (c.fast ? 2 : 1) * (c.spd || 1) * c.vx
-                c.y += c.vy
+                // #9554 — the poison dive (Wikipedia, verbatim): "A centipede
+                // touching a poison mushroom will attack straight down toward
+                // the bottom, then return to normal behavior upon reaching it."
+                // A diving segment ignores turns, drops and cap-bounces —
+                // straight down at POISON_DIVE_SPEED — until the floor pins it.
+                if (c.dive) {
+                    c.y += POISON_DIVE_SPEED
+                } else {
+                    // Move — #3631 stacks the chain's own speed (wave pace ×
+                    // split boosts) under everything. The venom double-speed
+                    // rule is gone: poison now dives (#9554).
+                    c.x += (c.spd || 1) * c.vx
+                    c.y += c.vy
 
-                // Turn/Drop Logic
-                let hitSide = (c.x < 0 || c.x > state.width - 16)
-                let hitPoison = false
-                let hitShroom = state.mushrooms.some(m => {
-                    if (!(Math.abs(c.x - m.x) < 10 && Math.abs(c.y - m.y) < 10)) return false
-                    if (m.poison) hitPoison = true
-                    return true
-                })
-                if (hitPoison) c.fast = true // scorpion venom: red and racing
+                    // Turn/Drop Logic
+                    let hitSide = (c.x < 0 || c.x > state.width - 16)
+                    let hitPoison = false
+                    let hitShroom = state.mushrooms.some(m => {
+                        if (!(Math.abs(c.x - m.x) < 10 && Math.abs(c.y - m.y) < 10)) return false
+                        if (m.poison) hitPoison = true
+                        return true
+                    })
+                    if (hitPoison) poisonSegment(c, state.height) // #9554 — venom arms the dive
 
-                if (hitSide || hitShroom) {
-                    // If just hit, drop down
-                    if (c.vy === 0) { // Only if moving horizontally
-                        c.vy = CELL_SIZE / 8 // Start drop
-                        // c.vx = 0? No, usually descend then flip.
-                        // Simplified: Instant drop and reverse
-                        if (!c.crawl) c.y += CELL_SIZE // #9387 — the floor row holds: a crawler flips, never sinks
-                        c.vx = -c.vx
-                        // Unstuck from wall
-                        if (c.x < 0) c.x = 0
-                        if (c.x > state.width - 16) c.x = state.width - 16
-                        c.vy = 0
+                    if (hitSide || hitShroom) {
+                        // If just hit, drop down
+                        if (c.vy === 0) { // Only if moving horizontally
+                            c.vy = CELL_SIZE / 8 // Start drop
+                            // c.vx = 0? No, usually descend then flip.
+                            // Simplified: Instant drop and reverse
+                            if (!c.crawl) c.y += CELL_SIZE // #9387 — the floor row holds: a crawler flips, never sinks
+                            c.vx = -c.vx
+                            // Unstuck from wall
+                            if (c.x < 0) c.x = 0
+                            if (c.x > state.width - 16) c.x = state.width - 16
+                            c.vy = 0
+                        }
                     }
                 }
 
@@ -662,7 +691,10 @@ const CentipedeGame = () => {
                 // (Wikipedia). The column pins to the shootable crawl floor
                 // and crawls there — wall-bouncing, still contact-killing —
                 // until the zapper clears it. Dice-free: ?seed=N replays.
-                crawlClamp(c, state.height)
+                // #9554 — "…then return to normal behavior upon reaching it":
+                // the dive ends the moment the floor pins the segment.
+                const pinned = crawlClamp(c, state.height)
+                if (pinned && c.dive) { c.dive = false; c.vy = 0 }
 
                 // Collision with Player (honors the respawn grace)
                 if (playerAlive() && tickN >= invulnUntil && Math.abs(c.x - state.player.x) < 12 && Math.abs(c.y - state.player.y) < 12) {
@@ -812,11 +844,11 @@ const CentipedeGame = () => {
                     }
                 })
                 // #3726 — the quicksilver stings the column too: a segment its
-                // body touches turns red and races, obeying the same venom law
-                // the caps already do (the poisoned-segment speed rule).
+                // body touches takes the same venom law the caps already do —
+                // the red mark, and the armed dive (#9554).
                 state.centipedes.forEach((c) => {
                     if (!c.fast && scorpionStings(s, c)) {
-                        c.fast = true
+                        poisonSegment(c, state.height)
                         stingsTotal++
                         state.fx.push(stingFlash(c.x, c.y)) // #3733 — warm venom spark: a column sting reads distinct from cap-venom
                         audioController.playTone(980, 0.03, 'sawtooth', 0.045) // the sting hiss
@@ -836,9 +868,9 @@ const CentipedeGame = () => {
                 // mushrooms in their path when only a few mushrooms are in the
                 // player movement area". At each row crossing, when the garden
                 // runs low (<= TRAIL_FEW caps), the drop seeds a fresh cap —
-                // health 3, on the grid, in the field bands only (#3620),
-                // never stacked, dice on the run's stream so ?seed=N replays
-                // stay bit-exact.
+                // health 4 (MUSHROOM_HEALTH), on the grid, in the field bands
+                // only (#3620), never stacked, dice on the run's stream so
+                // ?seed=N replays stay bit-exact.
                 const prevRow = Math.floor(f.y / CELL_SIZE)
                 f.y += f.vy
                 const row = Math.floor(f.y / CELL_SIZE)
@@ -847,7 +879,7 @@ const CentipedeGame = () => {
                     const bottom = Math.floor((state.height - 150) / CELL_SIZE)
                     if (row >= top && row < bottom &&
                         !state.mushrooms.some((m) => m.x === f.x && m.y === row * CELL_SIZE)) {
-                        state.mushrooms.push({ x: f.x, y: row * CELL_SIZE, health: 3 })
+                        state.mushrooms.push({ x: f.x, y: row * CELL_SIZE, health: MUSHROOM_HEALTH })
                     }
                 }
                 // The arcade's exit: the flea disappears upon touching the
@@ -858,13 +890,14 @@ const CentipedeGame = () => {
         }
 
         // art(#3413): original Centipede mushrooms — a toadstool silhouette (cap +
-        // stem) with a coherent per-health palette (teal→amber→pink, the arcade's
-        // "mushroom changes colour as you chew it"), a stepped dome, a lighter cap
-        // highlight, a dark underside and cream stem shading. All generated in code;
-        // nothing traced. Render-only: the field, hitboxes and health→shrink law are
-        // untouched, and the sprite stays inside the same 16px cell the collision
-        // code tests (m.x+8 ±8).
+        // stem) with a coherent per-health palette (violet→teal→amber→pink, the
+        // arcade's "mushroom changes colour as you chew it"), a stepped dome, a
+        // lighter cap highlight, a dark underside and cream stem shading. All
+        // generated in code; nothing traced. Render-only: the field, hitboxes
+        // and health→shrink law are untouched, and the sprite stays inside the
+        // same 16px cell the collision code tests (m.x+8 ±8).
         const MUSHROOM_SKIN = {
+            4: { cap: '#a86cf5', dark: '#6f3fc0', lite: '#d9c2ff' }, // full — the fourth shot (#9554)
             3: { cap: '#2fd6c3', dark: '#17988a', lite: '#a6f5ec' },
             2: { cap: '#f0a02e', dark: '#b56d10', lite: '#ffd98f' },
             1: { cap: '#ff5c8a', dark: '#c22f5b', lite: '#ffb6c8' },
@@ -873,7 +906,7 @@ const CentipedeGame = () => {
             const c = m.poison
                 ? { cap: '#ff2d2d', dark: '#a3111a', lite: '#ffb3b3' } // scorpion venom (arcade red)
                 : (MUSHROOM_SKIN[m.health] || MUSHROOM_SKIN[1])
-            const capW = m.health === 3 ? 12 : m.health === 2 ? 10 : 8
+            const capW = m.health === 4 ? 14 : m.health === 3 ? 12 : m.health === 2 ? 10 : 8
             const capX = m.x + Math.round((16 - capW) / 2)
             const capY = m.y + 2
             const capH = 6
@@ -905,7 +938,7 @@ const CentipedeGame = () => {
             ctx.fillStyle = c.lite
             ctx.fillRect(capX + 2, capY + 1, 2, 2)
             // toadstool spots on a full mushroom
-            if (m.health === 3) {
+            if (m.health === 4) {
                 ctx.fillStyle = '#ffffff'
                 ctx.fillRect(capX + capW - 5, capY + 2, 2, 2)
                 ctx.fillRect(capX + 4, capY + 3, 2, 1)
@@ -1415,6 +1448,7 @@ const CentipedeGame = () => {
                 rand = seedRng(seed)
                 state.score = 0
                 lives = START_LIVES
+                nextExtraAt = EXTRA_LIFE_EVERY // #9554 — the threshold law restarts with the run
                 revivedTotal = 0 // #3664
                 bitesTotal = 0 // #3726
                 stingsTotal = 0 // #3726
@@ -1442,7 +1476,7 @@ const CentipedeGame = () => {
                 scorpion: state.scorpion ? 1 : 0,
                 flea: state.flea ? 1 : 0,
                 poisoned: state.mushrooms.filter(m => m.poison).length,
-                damaged: state.mushrooms.filter(m => m.health < 3).length, // #3664 revival watch
+                damaged: state.mushrooms.filter(m => m.health < MUSHROOM_HEALTH).length, // #3664 revival watch
                 revived: revivedTotal, // #3664 — healed since run start
                 pops: state.fx.length, // #3620 — QA can catch a kill-pop mid-flight
                 rings: state.fx.filter((f) => f.ring).length, // #3736 — sprout witness: the plant-pop speaks
@@ -1454,6 +1488,7 @@ const CentipedeGame = () => {
                 sideBorn: sideHeadsBorn, // #9567 — heads emerged this run
                 detached: state.centipedes.filter((c) => c.detached).length, // #9554 — wave-ladder fast heads alive
                 fast: state.centipedes.filter((c) => c.fast).length, // #3726 — red segments live
+                diving: state.centipedes.filter((c) => c.dive).length, // #9554 — venom dives live
                 playerX: Math.round(state.player.x),
                 playerY: Math.round(state.player.y),
             }),
@@ -1473,7 +1508,7 @@ const CentipedeGame = () => {
                 probe: () => ({
                     tick: tickN, score: state.score, done: over, lives,
                     poisoned: state.mushrooms.filter((m) => m.poison).length,
-                    damaged: state.mushrooms.filter((m) => m.health < 3).length,
+                    damaged: state.mushrooms.filter((m) => m.health < MUSHROOM_HEALTH).length,
                     mushrooms: state.mushrooms.length,
                     revived: revivedTotal,
                     bites: bitesTotal, // #3726 — devoured segments this run
@@ -1482,11 +1517,11 @@ const CentipedeGame = () => {
                 }),
                 hurt: () => { if (!over && playerAlive()) killPlayer() },
                 sting: () => {
-                    const cap = state.mushrooms.find((x) => !x.poison && x.health === 3)
+                    const cap = state.mushrooms.find((x) => !x.poison && x.health === MUSHROOM_HEALTH)
                     return cap ? poisonMushroom(cap) : false
                 },
                 chip: () => {
-                    const m = state.mushrooms.find((x) => !x.poison && x.health === 3)
+                    const m = state.mushrooms.find((x) => !x.poison && x.health === MUSHROOM_HEALTH)
                     if (!m) return false
                     m.health = 1
                     return true
