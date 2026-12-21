@@ -1,5 +1,26 @@
 # DONKEY KONG — engine notes
 
+## Look (the rule-1 page, written at the #9507 art pass)
+
+- **What the player should remember seeing:** a red steel tower zig-zagging up
+  a night construction site while barrels roll down its girders and she calls
+  HELP! from the top.
+- **Technique:** chunky pixel sprites on the fixed 224×256 world, nearest-
+  neighbour upscale; every texture generated in code, no assets.
+- **Palette and light:** night site — a graded sky within a step of black so
+  the red girders and cyan ladders keep every bit of contrast, a sodium glow
+  at the site floor. Light reads from ABOVE on the steel (lit flange edge over
+  shadowed web over deep bottom flange) and from the LEFT on the ladders.
+- **The one thing that gets real care:** the girder stack — every 8 px segment
+  is lit edge / flange body / shadowed web / shadow line / deep bottom flange
+  with a bolted joint and a rivet head, so the steel reads as structure at
+  play scale, not as a red band.
+- **What it must not look like:** SUPER MARIO's bright daylight blocks (no sky
+  blue, no green pipes here) and IRONKEEP's extruded 3D masonry (this is flat
+  pixel steel, drawn in bands, never modelled).
+- **Ours:** the ape, the damsel and the site are this shelf's own cast — the
+  1981 cabinet is the feel bar, never a model sheet.
+
 Williams-style tower climb (1981 lineage): five sloped girders plus the ape's
 floor, ladders (four broken ones flicker as bait), barrels that roll down-hill
 and randomly dive ladders, jump them for 100, reach her girder, pull her four
