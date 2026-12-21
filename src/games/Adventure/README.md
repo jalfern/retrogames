@@ -129,9 +129,22 @@ batch). The scripted route lives in `adventurecheck.mjs` and wins at tick
   a cornered dragon still dies; the flee branch consumes no dice, so the
   seeded stream is intact. Gated in `adventurecheck`: three fear gates + the
   sword-less hunt gate + prove-fail (disabling the clause reddens three).
-- **OPEN — the bat is one-directional.** The cart's bat could be caught and
-  carried (with whatever it held, sometimes breaking free), and could carry
-  dragons off; this port's bat only steals and swaps items.
+- **CLOSED by #9527 — the two-way bat law.** The cart's bat could be caught
+  and carried (with whatever it held, sometimes breaking free), and could
+  carry dragons off; the port's bat only stole and swapped items. The law now
+  runs: contact takes the bat (the cart's one button left collision as the
+  only hold) — the held bat rides over the player's head through room seams,
+  keeps its cargo, and squirms free on a seeded countdown rolled once at the
+  catch (~4 s, one die per catch so the stream stays still); Space releases
+  it on the spot. An unladen bat takes a live dragon on contact: the carried
+  dragon is inert (no AI, no chew signal) and rides the bat, dropping in the
+  next room it crosses into on its own wings with a grab immunity so the
+  landing is never instantly re-snatched. Death freezes the catch on the bite
+  tick itself. Gated in `adventurecheck`: fourteen law gates + eleven mutants
+  (catch, follow, release, squirm, cooldown, inertness, drop-immunity, chew,
+  hash, death-guard, laden). The route bows to the catch — it rides out a
+  forced hold without spending its credit pool, and wins every V3 shuffle
+  seed with the law live.
 
 - **CLOSED by #3441, box tightened by #3552:** collisions ignored exact
   room-warp edges — dragons never followed between rooms. The seam law now runs:

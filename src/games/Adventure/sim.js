@@ -72,6 +72,16 @@ export const MAGNET_RANGE = 40          // attract radius (world units)
 export const MAGNET_PULL = 1.5          // pull distance per tick
 export const DRAGON_RESPAWN_TICKS = 300 // slain → back in play (~5 s at 60 fps)
 
+// The two-way bat (#9527): the cart's bat could be CAUGHT — contact with the
+// player takes it (the single button left collision as the only way), it keeps
+// whatever it holds, and seeded dice let it break free (the squirm deadline is
+// one roll at the catch, uniform in [0, 1/BAT_BREAK_FREE_P) — mean ~250 ticks,
+// ~4 s of riding). Space releases it on the spot.
+// And the bat could carry DRAGONS off: an unladen bat takes a live dragon on
+// contact and drops it in the next room it crosses into on its own wings.
+export const BAT_BREAK_FREE_P = 0.004
+export const BAT_GRAB_COOLDOWN = 120 // a dropped dragon is immune for ~2 s (no instant re-grab)
+
 // Gate-rite drop zone (#1572): the threshold in front of every portcullis
 // where dropping the matching key opens the gate (key y < 60, x 40..120).
 // Single source of truth for the rule, the affordance hint and the mat draw.
@@ -428,6 +438,7 @@ export function createSim(rand, variant = DEFAULT_VARIANT) {
         items,
         dragons: DRAGON_TEMPLATES.map((t, i) => ({
             ...t, speed: t.speed * spec.dragonScale, alive: true, mouthOpen: false,
+            carried: false, grabCd: 0,
             homeRoom: t.room, homeX: t.x, homeY: t.y, respawnAt: Infinity,
             // #3489: the first wander course — golden-angle spread, deterministic,
             // zero dice (the course dice below own the randomness).
@@ -436,7 +447,7 @@ export function createSim(rand, variant = DEFAULT_VARIANT) {
             // Pure bookkeeping: no rule reads it, it consumes no dice.
             hx: 0, hy: 0,
         })),
-        bat: { room: R.OVERWORLD_3, x: 90, y: 50, vx: 1.5, vy: 0.8, carrying: null, swapTimer: 0 },
+        bat: { room: R.OVERWORLD_3, x: 90, y: 50, vx: 1.5, vy: 0.8, carrying: null, swapTimer: 0, held: false, dragon: null, breakAt: 0 },
         pickedUp: {},
         events: [],            // one-tick sound events, drained by the shell
         // Placed-bridge crossings ("roomId:side"), permanent for the run:
@@ -796,6 +807,10 @@ export function createSim(rand, variant = DEFAULT_VARIANT) {
 
         // ---- DRAGON AI ----
         for (const dragon of sim.dragons) {
+            if (dragon.grabCd > 0) dragon.grabCd--
+            // In the bat's claws (#9527): inert — no chase, no bite, no flee,
+            // it simply rides the bat to wherever the bat is going.
+            if (dragon.carried) continue
             if (!dragon.alive) {
                 // Original: a slain dragon returns to its lair after a delay.
                 if (sim.tick >= dragon.respawnAt) {
@@ -916,64 +931,140 @@ export function createSim(rand, variant = DEFAULT_VARIANT) {
 
         // ---- BAT AI ----
         const { bat } = sim
-        bat.x += bat.vx
-        bat.y += bat.vy
+        const batRoomBefore = bat.room
 
-        // Bat randomly changes direction (seeded dice, #1473)
-        if (rand() < 0.02) {
-            bat.vx = (rand() - 0.5) * 3
-            bat.vy = (rand() - 0.5) * 3
-        }
-
-        // The bat roams between rooms (#1560): the edge blocks own the walls
-        // (flip when the wall has no opening — the inner bounce used to fire
-        // first and made the room-change thresholds unreachable, trapping the
-        // bat in one room for the whole run). The bat obeys the same barriers
-        // as the player: the sealed secret door AND the closed portcullis
-        // (the gate sits at the courtyard's top gap; the foyer is only ever
-        // reached through an open gate, so the foyer side passes freely).
-        const doorSealed = (from, to) => !sim.secretOpen
-            && ((from === R.DRAGON_LAIR && to === R.SECRET) || (from === R.SECRET && to === R.DRAGON_LAIR))
-        const batPass = (dir) => {
-            if (dir === 'up' && ROOMS[bat.room].gate && CASTLE_INSIDES[bat.room] !== undefined) {
-                return sim.gateOpen[ROOMS[bat.room].gateKey] ? CASTLE_INSIDES[bat.room] : -1
+        if (bat.held) {
+            // The caught bat rides over the player's head (#9527): it follows
+            // the player through room seams, Space releases it on the spot,
+            // and seeded dice let it break free — the cart's "sometimes it
+            // gets away". Its cargo (item or dragon) rides with it either way.
+            // The squirm deadline is rolled ONCE at the catch (uniform over
+            // ~500 ticks ≈ the geometric mean of BAT_BREAK_FREE_P): one die
+            // per catch, not one per tick — the world's stream stays as still
+            // as the law allows.
+            if (input && input.drop) {
+                bat.held = false
+                bat.breakAt = 0
+                bat.vx = (rand() - 0.5) * 3
+                bat.vy = (rand() - 0.5) * 3
+                sim.events.push('batfree')
+            } else {
+                bat.x = player.x
+                bat.y = player.y - 14
+                bat.room = sim.room
+                if (sim.tick >= bat.breakAt) {
+                    bat.held = false
+                    bat.breakAt = 0
+                    bat.vx = (rand() - 0.5) * 3
+                    bat.vy = (rand() - 0.5) * 3
+                    sim.events.push('batfree')
+                }
             }
-            const ex = EXITS[bat.room]
-            if (!ex) return -1
-            const to = ex[dir]
-            if (to === undefined || to < 0) return -1
-            if (doorSealed(bat.room, to)) return -1
-            return to
-        }
-        if (bat.x < 2) { const to = batPass('left'); if (to >= 0) { bat.room = to; bat.x = GW - 20 } else bat.vx *= -1 }
-        if (bat.x > GW - 8) { const to = batPass('right'); if (to >= 0) { bat.room = to; bat.x = 10 } else bat.vx *= -1 }
-        if (bat.y < 2) { const to = batPass('up'); if (to >= 0) { bat.room = to; bat.y = GH - 20 } else bat.vy *= -1 }
-        if (bat.y > GH - 8) { const to = batPass('down'); if (to >= 0) { bat.room = to; bat.y = 10 } else bat.vy *= -1 }
+        } else {
+            bat.x += bat.vx
+            bat.y += bat.vy
 
-        bat.swapTimer--
+            // Bat randomly changes direction (seeded dice, #1473)
+            if (rand() < 0.02) {
+                bat.vx = (rand() - 0.5) * 3
+                bat.vy = (rand() - 0.5) * 3
+            }
 
-        // Bat steals/swaps items
-        if (bat.room === sim.room && bat.swapTimer <= 0) {
-            for (const item of sim.items) {
-                if (item.room === sim.room && !item.carried && item.id !== bat.carrying) {
-                    if (rectsOverlap(bat.x, bat.y, 10, 10, item.x, item.y, item.w, item.h)) {
-                        // Drop what bat is carrying
-                        if (bat.carrying) {
-                            const dropped = sim.items.find((i) => i.id === bat.carrying)
-                            if (dropped) {
-                                dropped.room = sim.room
-                                dropped.x = item.x
-                                dropped.y = item.y
-                                dropped.carried = false
+            // The bat roams between rooms (#1560): the edge blocks own the walls
+            // (flip when the wall has no opening — the inner bounce used to fire
+            // first and made the room-change thresholds unreachable, trapping the
+            // bat in one room for the whole run). The bat obeys the same barriers
+            // as the player: the sealed secret door AND the closed portcullis
+            // (the gate sits at the courtyard's top gap; the foyer is only ever
+            // reached through an open gate, so the foyer side passes freely).
+            const doorSealed = (from, to) => !sim.secretOpen
+                && ((from === R.DRAGON_LAIR && to === R.SECRET) || (from === R.SECRET && to === R.DRAGON_LAIR))
+            const batPass = (dir) => {
+                if (dir === 'up' && ROOMS[bat.room].gate && CASTLE_INSIDES[bat.room] !== undefined) {
+                    return sim.gateOpen[ROOMS[bat.room].gateKey] ? CASTLE_INSIDES[bat.room] : -1
+                }
+                const ex = EXITS[bat.room]
+                if (!ex) return -1
+                const to = ex[dir]
+                if (to === undefined || to < 0) return -1
+                if (doorSealed(bat.room, to)) return -1
+                return to
+            }
+            if (bat.x < 2) { const to = batPass('left'); if (to >= 0) { bat.room = to; bat.x = GW - 20 } else bat.vx *= -1 }
+            if (bat.x > GW - 8) { const to = batPass('right'); if (to >= 0) { bat.room = to; bat.x = 10 } else bat.vx *= -1 }
+            if (bat.y < 2) { const to = batPass('up'); if (to >= 0) { bat.room = to; bat.y = GH - 20 } else bat.vy *= -1 }
+            if (bat.y > GH - 8) { const to = batPass('down'); if (to >= 0) { bat.room = to; bat.y = 10 } else bat.vy *= -1 }
+
+            // The bat drops its dragon in the next room it crosses into on its own
+            // wings (#9527) — a HELD bat's cargo rides with the player instead;
+            // the drop lands the dragon clear and immune for BAT_GRAB_COOLDOWN.
+            if (bat.room !== batRoomBefore && bat.dragon) {
+                const cargo = sim.dragons.find((d) => d.id === bat.dragon)
+                if (cargo) {
+                    cargo.room = bat.room
+                    cargo.carried = false
+                    cargo.grabCd = BAT_GRAB_COOLDOWN
+                    cargo.x = bat.x
+                    cargo.y = bat.y
+                    bat.dragon = null
+                    sim.events.push('batdrop')
+                }
+            }
+
+            bat.swapTimer--
+
+            // Bat steals/swaps items
+            if (bat.room === sim.room && bat.swapTimer <= 0) {
+                for (const item of sim.items) {
+                    if (item.room === sim.room && !item.carried && item.id !== bat.carrying) {
+                        if (rectsOverlap(bat.x, bat.y, 10, 10, item.x, item.y, item.w, item.h)) {
+                            // Drop what bat is carrying
+                            if (bat.carrying) {
+                                const dropped = sim.items.find((i) => i.id === bat.carrying)
+                                if (dropped) {
+                                    dropped.room = sim.room
+                                    dropped.x = item.x
+                                    dropped.y = item.y
+                                    dropped.carried = false
+                                }
                             }
+                            bat.carrying = item.id
+                            item.carried = true
+                            bat.swapTimer = 180
+                            sim.events.push('steal')
+                            break
                         }
-                        bat.carrying = item.id
-                        item.carried = true
-                        bat.swapTimer = 180
-                        sim.events.push('steal')
+                    }
+                }
+            }
+
+            // The cart's two-way bat (#9527): an unladen bat takes a live dragon
+            // on contact and carries it off. One thing at a time — a laden bat
+            // ignores dragons, and a just-dropped one is immune (grabCd).
+            if (!bat.carrying && !bat.dragon && bat.room === sim.room) {
+                for (const dragon of sim.dragons) {
+                    if (!dragon.alive || dragon.carried || dragon.room !== bat.room || dragon.grabCd > 0) continue
+                    if (rectsOverlap(bat.x, bat.y, 10, 10, dragon.x, dragon.y, DRAGON_BOX, DRAGON_BOX)) {
+                        bat.dragon = dragon.id
+                        dragon.carried = true
+                        dragon.mouthOpen = false
+                        sim.events.push('batgrab')
                         break
                     }
                 }
+            }
+
+            // Catch: contact takes the bat, cargo and all — the cart's single
+            // button left collision as the only way to hold it (#9527). A dead or
+            // won run never catches; the held branch takes over next tick.
+            if (bat.room === sim.room && !sim.dead && !sim.won
+                && rectsOverlap(player.x, player.y, player.w, player.h, bat.x, bat.y, 10, 10)) {
+                bat.held = true
+                // The squirm deadline: one seeded roll at the catch — a uniform
+                // tick count in [0, 1/BAT_BREAK_FREE_P) whose mean matches the
+                // per-tick geometric escape (~250 ticks ≈ 4 s of riding).
+                bat.breakAt = sim.tick + Math.floor(rand() / BAT_BREAK_FREE_P)
+                sim.events.push('batcatch')
             }
         }
 
@@ -985,6 +1076,17 @@ export function createSim(rand, variant = DEFAULT_VARIANT) {
                 item.x = bat.x
                 item.y = bat.y + 10
             }
+        }
+
+        // The carried dragon rides the bat (#9527) — drawn in its claws by
+        // the shell; inert (the dragon AI skips carried dragons entirely).
+        if (bat.dragon) {
+            const dragon = sim.dragons.find((d) => d.id === bat.dragon)
+            if (dragon) {
+                dragon.room = bat.room
+                dragon.x = bat.x
+                dragon.y = bat.y + 10
+            } else bat.dragon = null
         }
 
         // ---- WIN CONDITION ----
@@ -1005,7 +1107,7 @@ export function createSim(rand, variant = DEFAULT_VARIANT) {
         //         (i.e. is hunting close), and the frame parity says "jaws apart"
         //         — that alternation IS the chew. A calm/deep/distant dragon and
         //         a slain one never chew.
-        const hunting = sim.dragons.some((d) => d.alive && d.room === sim.room && d.mouthOpen)
+        const hunting = sim.dragons.some((d) => d.alive && !d.carried && d.room === sim.room && d.mouthOpen)
         sim.chew = hunting && (sim.tick % CHEW_TICKS < CHEW_TICKS / 2)
         //   sparkle: the chalice is literally in hand (the goal item glints)
         //   — #3482: either cup is the goal item.
@@ -1070,9 +1172,9 @@ export function stateHash(sim) {
     h = fnv(h, `p${Math.round(sim.player.x)},${Math.round(sim.player.y)}`)
     h = fnv(h, `g${sim.gateOpen.goldKey ? 1 : 0}${sim.gateOpen.blackKey ? 1 : 0}${sim.gateOpen.whiteKey ? 1 : 0}`)
     for (const it of sim.items) h = fnv(h, `${it.id}:${it.room},${Math.round(it.x)},${Math.round(it.y)},${it.carried ? 1 : 0}`)
-    for (const d of sim.dragons) h = fnv(h, `${d.id}:${d.room},${Math.round(d.x)},${Math.round(d.y)},${d.alive ? 1 : 0},${d.mouthOpen ? 1 : 0},${d.respawnAt === Infinity ? 'I' : Math.round(d.respawnAt)}`)
+    for (const d of sim.dragons) h = fnv(h, `${d.id}:${d.room},${Math.round(d.x)},${Math.round(d.y)},${d.alive ? 1 : 0},${d.mouthOpen ? 1 : 0},${d.respawnAt === Infinity ? 'I' : Math.round(d.respawnAt)},${d.carried ? 1 : 0},${d.grabCd}`)
     const b = sim.bat
-    h = fnv(h, `b:${b.room},${Math.round(b.x)},${Math.round(b.y)},${b.carrying ?? ''},${b.swapTimer}`)
+    h = fnv(h, `b:${b.room},${Math.round(b.x)},${Math.round(b.y)},${b.carrying ?? ''},${b.swapTimer},${b.held ? 1 : 0}${b.breakAt},${b.dragon ?? ''}`)
     h = fnv(h, `br:${[...sim.bridged].sort().join(',')}`)
     h = fnv(h, `pk:${Object.keys(sim.pickedUp).sort().join(',')}`)
     return h >>> 0
