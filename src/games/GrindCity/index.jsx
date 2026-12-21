@@ -19,7 +19,7 @@ import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLA
 import { STAGES, LADDER, PARKS, clampStage } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
-import { makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict } from './ghost.js'
+import { armRival, makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop, rollVoice, rollRuns, ROLL_MAX, rollSlip, ROLL_SLIP_T, flowVoice, flowBed, giftLand } from './music.js'
 import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepBonus, flowGiftKept, FLOW_TIERS } from './flow.js'
 import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resume echo's honest life — its own line so the slice-185 import law keeps its exact braces
@@ -1214,6 +1214,7 @@ const GrindCityGame = () => {
         let bestSeed = 0         // #3374: the seed + pad log of that run — attract re-rides them
         let bestStage = 0        // #3941 slice 7: the rung that best line rode — the ghost re-lives it there
         let bestLog = []
+        let bestRig = null       // #9561: the rig the best line wore — the rig rides the wire, so the ghost re-lives the stance it recorded in (#7970)
         let attractIdx = 0
         // ── rival ghost (#3941 slice 6) ─────────────────────────────────────
         // A second sim instance re-riding the target line (all-time record ›
@@ -1514,13 +1515,18 @@ const GrindCityGame = () => {
         // chase to the tick a resumed run left from, so pace stays honest.
         const startGhost = (skip = 0) => {
             const rv = storedBank
-                ? { seed: storedBank.seed, log: storedBank.log, src: 'ALL-TIME', stage: storedBank.stage ?? 0 }
+                ? { seed: storedBank.seed, log: storedBank.log, src: 'ALL-TIME', stage: storedBank.stage ?? 0, rig: storedBank.rig }
                 : bestLog.length
-                    ? { seed: bestSeed, log: bestLog, src: 'YOUR BEST', stage: bestStage }
+                    ? { seed: bestSeed, log: bestLog, src: 'YOUR BEST', stage: bestStage, rig: bestRig }
                     : (ghostMemo || (ghostMemo = (() => { const b = makeBotLine(); return { seed: b.seed, log: b.log, src: 'THE PRO', stage: 0 } })()))
             // #3941 slice 7: re-live the record on ITS rung — stage money was
             // earned under stage rules, so the ghost skates the same ones.
-            ghostSim = makeGame(rv.seed, 'run', rv.stage); ghostSim.phase = 'play'
+            // #9561: the rig rides the wire too — armRival applies the record's
+            // rig at arm time, so the ghost re-lives the stance it recorded in
+            // (#7970: the stance multiplies the rig; a barefoot ghost races
+            // physics the record never rode). No rig (v1 banks, the witness
+            // recital) arms barefoot — slice 6's shape, byte-identical.
+            ghostSim = armRival(rv.seed, rv.stage, rv.rig)
             ghostLog = rv.log; ghostIdx = 0; ghostSrc = rv.src
             ghostAllTick = null; playerAllTick = null
             prevGhostProx = false; ghostPingCd = 0
@@ -2420,6 +2426,7 @@ const GrindCityGame = () => {
                     bestSeed = sim.seed
                     bestLog = inputLog.slice()
                     bestStage = sim.stage   // #3941 slice 7: the ghost re-lives the record on its own rung
+                    bestRig = { ...sim.rig }   // #9561: the rig rides the wire — sim.rig is the truth the run wore (a resumed run's rig restored from its pack), copied so neither the bank nor the session best can be mutated after the fact
                     attractIdx = 0
                     // #3381: this visit just skated the best line, so the
                     // ALL-TIME marker waits for a later load. If the line also
@@ -2429,7 +2436,7 @@ const GrindCityGame = () => {
                     setAllTime(false)
                     const storedRec = storedBank && { score: storedBank.score, letters: storedBank.letters, won: storedBank.won }
                     if (beatsLine(storedRec, cand)) {
-                        storedBank = { v: 1, seed: bestSeed, log: bestLog, score: cand.score, letters: cand.letters, won: cand.won, stage: bestStage }
+                        storedBank = { v: 1, seed: bestSeed, log: bestLog, score: cand.score, letters: cand.letters, won: cand.won, stage: bestStage, rig: bestRig }   // #9561: the rig rides the bank — the rival re-lives the record on the body it recorded on
                         try { window.localStorage.setItem(STORE_KEY, JSON.stringify(storedBank)) } catch { /* no storage — the session remembers anyway */ }
                         if (pendingResult) pendingResult.allTime = true
                     }

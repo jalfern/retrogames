@@ -14745,8 +14745,11 @@ touching anyone else's bytes.
   lexicographic would call 1080 less than 720) and the check asserts
   `deepManual >= 1080`. The slice names its run (#7995): `ladder` is the run
   that shows this change.
-- **Honest gaps left**: the rival ghost
-  takes no rig (the #7970 law), so it never rides a stance. The second
+- **Honest gaps left**: ~~the rival ghost
+  takes no rig (the #7970 law), so it never rides a stance~~ — **CLOSED by
+  #9561** (the rig rides the wire: the bank carries the run's rig and
+  `armRival` applies it at arm time, so the ghost re-lives the stance it
+  recorded in). The second
   on-screen touch surface stays out (Jon's multiplayer call: the pad's one
   steer axis is the verb).
 - **The follow-up (#8162)** — the residual above shipped: the cabinet's coach
@@ -15014,10 +15017,11 @@ land 0.85 }` (the trade law holds across six), `sig: { manualKeep: 0.35 }`.
   and `deepManual >= 720` and `grind === 0` — the run shows the verb, not
   the spot line the dead sig rode (that run read manualTicks 0, deepManual
   0: the stance, never the ability — replaced, not extended; git holds it).
-- **Honest gaps left**: the rival ghost takes no rig (the #7970 law), so it
-  never rides the carry. The geometry path Jon closed stays closed — the
-  link-chain slice is #8284 (CLOSED); a later lane may reopen it on its own
-  merits, and the carry works with or without it.
+- **Honest gaps left**: ~~the rival ghost takes no rig (the #7970 law), so it
+  never rides the carry~~ — **CLOSED by #9561** (the rig rides the wire — sig
+  keys included, so the carry rides the ghost too). The geometry path Jon
+  closed stays closed — the link-chain slice is #8284 (CLOSED); a later
+  lane may reopen it on its own merits, and the carry works with or without it.
 
 ## Slice 222 — the line never dies: the carry becomes visible (#8220, the re-cut after the critic's verdict)
 
@@ -16965,3 +16969,36 @@ harness leg can read it. grindcheck adds the cycle law (stride 0 = the
 byte-exact eight-arg pose; a clocked stride swings the arms opposed, flips
 across the phase and bobs the root) — proved red by un-opposing the trail
 arm's swing (the law died), restored. Sim untouched: render-only, no trace.
+
+## THE RIVAL RIDES THE RIG (#9561 — the skater-animation axis: the rig rides the wire and the ghost re-lives the stance it recorded in, squad slice, lane d)
+
+#7970's law is that the rider's stance MULTIPLIES the gear rig (pop/roll/
+land) — but the rival ghost (#3941 slice 6) took no rig: `attachRider(ghostRig,
+{ ghost: true })` dressed the glass, and the replay wire carried no rig bytes,
+so the ghost sim ran barefoot ("zeros = barefoot"). A record banked on a paid
+kit was skated on that body; a ghost re-living it on a default body raced
+physics the record never rode — the chase partner on screen for the whole
+chase read as a mannequin beside a stance-ridden player.
+
+The fix is one wire and one door. The bank now carries the run's rig
+(`validBank`'s rig clause — `validRig` refuses junk that `applyRig`'s floor
+would silently flatten, and honest absence re-lives barefoot, byte-identical
+to slice 6); the cabinet captures `sim.rig` at the bank fold (the truth the
+run wore — a resumed run's rig restored from its pack) and rides it on both
+record sources (ALL-TIME, YOUR BEST). `armRival` (ghost.js) is the whole
+door: makeGame + play phase + `applyRig` at arm time, so the ghost's first
+stepped tick already reads the record's stance — the pose grammar's rig-shaped
+physics and the stance fields match the record on every tick of the chase.
+THE PRO (the witness recital) carries no rig and arms barefoot — the pinned
+witness is byte-identical. grindcheck gains the wire law (an honest rig rides
+the bank, junk refuses it, the rival arms on the record's rig, a no-rig record
+arms barefoot, the rigged record re-lives EXACTLY, the saved record's stance
+rides every tick of the chase, a barefoot re-live of the same pads pays
+differently, and the cabinet wiring pins) — proved red by
+MUT=ghostrig dropping the rig at the arm (the three rig laws — arm, honesty,
+per-tick witness — die ALONE while the bank laws, THE PRO's witness pins, the
+wiring pins and the rest of the suite stand).
+
+Honest gaps left: the attract re-ride and the shared-line re-live still step
+their banked pads barefoot — the wire now carries the rig for them (a future
+slice's one-line door), but the rival ghost was this slice's area.
