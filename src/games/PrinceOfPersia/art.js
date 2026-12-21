@@ -1009,14 +1009,17 @@ function dungeonWall(ctx, c0, torchPx = []) {
     // six tiles with capital and base gives the field vertical rhythm.
     const corniceY = 2 * T
     const pierTop = corniceY + 19
-    // the cornice: lit lip, dentil course, shadowed underside — a projecting band
-    ctx.fillStyle = 'rgba(150,150,185,0.14)'
+    // the cornice: lit lip, dentil course, shadowed underside — a projecting band.
+    // #9434: at 0.14–0.16 alpha the band read as a tonal shift, not stone; the
+    // lip, dentils and underside now carry the pier value range so the wall's
+    // top edge projects at play exposure. Same cool family, wider spread.
+    ctx.fillStyle = 'rgba(158,158,196,0.30)'
     ctx.fillRect(c0 * T - 1, corniceY, RW * T + 2, 5)
-    ctx.fillStyle = 'rgba(190,190,220,0.16)'
+    ctx.fillStyle = 'rgba(206,208,238,0.42)'
     ctx.fillRect(c0 * T - 1, corniceY, RW * T + 2, 1)
-    ctx.fillStyle = 'rgba(120,120,155,0.16)'
+    ctx.fillStyle = 'rgba(150,152,190,0.34)'
     for (let dx = Math.floor(c0 * T / 10) * 10; dx < (c0 + RW) * T; dx += 10) ctx.fillRect(dx + 2, corniceY + 5, 5, 3)
-    ctx.fillStyle = 'rgba(5,5,12,0.45)'
+    ctx.fillStyle = 'rgba(5,5,12,0.60)'
     ctx.fillRect(c0 * T - 1, corniceY + 8, RW * T + 2, 3)
     // blind arches in every bay between piers — a recessed field under a
     // voussoired ring, the arcade rhythm the carved rooms carry. World-anchored
@@ -1062,24 +1065,36 @@ function dungeonWall(ctx, c0, torchPx = []) {
     for (let c = Math.max(0, Math.ceil(c0 / 6) * 6); c < c0 + RW; c += 6) {
         const x = c * T
         const j = hash(c * 7.7)
-        ctx.fillStyle = `rgba(132,132,168,${(0.13 + j * 0.07).toFixed(3)})`
-        ctx.fillRect(x, pierTop, T, baseY - pierTop - 10)
-        ctx.fillStyle = 'rgba(5,5,12,0.35)'
-        ctx.fillRect(x - 1, pierTop, 1, baseY - pierTop - 10)
-        ctx.fillRect(x + T, pierTop, 1, baseY - pierTop - 10)
-        ctx.fillStyle = 'rgba(190,190,220,0.18)'
-        ctx.fillRect(x + 1, pierTop, 1, baseY - pierTop - 10)
-        ctx.fillStyle = 'rgba(5,5,12,0.30)'
-        for (let y = pierTop + BH; y < baseY - 12; y += BH) ctx.fillRect(x + 1, y, T - 2, 1)
-        ctx.fillStyle = 'rgba(150,150,185,0.26)'
-        ctx.fillRect(x - 4, corniceY + 11, T + 8, 6)
-        ctx.fillStyle = 'rgba(190,190,220,0.30)'
-        ctx.fillRect(x - 4, corniceY + 11, T + 8, 1)
+        const ph = baseY - pierTop - 10
+        // #9434: the pier was a 0.13-alpha wash and read as paint; it is now a
+        // cut-stone plane — lit face toward the key (up-left), a shadowed return
+        // on its right, and a cast shadow falling on the field beside it — so
+        // the vertical rhythm stands off the brick field at play exposure.
+        const cast = ctx.createLinearGradient(x + T + 1, 0, x + T + 9, 0)
+        cast.addColorStop(0, 'rgba(5,5,12,0.30)')
+        cast.addColorStop(1, 'rgba(5,5,12,0)')
+        ctx.fillStyle = cast
+        ctx.fillRect(x + T + 1, pierTop, 8, ph)
+        ctx.fillStyle = `rgba(150,152,192,${(0.26 + j * 0.08).toFixed(3)})`
+        ctx.fillRect(x, pierTop, T, ph)
+        ctx.fillStyle = 'rgba(214,216,244,0.34)'
+        ctx.fillRect(x, pierTop, 2, ph)
+        ctx.fillStyle = 'rgba(5,5,12,0.34)'
+        ctx.fillRect(x + T - 7, pierTop, 6, ph)
         ctx.fillStyle = 'rgba(5,5,12,0.40)'
+        ctx.fillRect(x - 1, pierTop, 1, ph)
+        ctx.fillRect(x + T, pierTop, 1, ph)
+        ctx.fillStyle = 'rgba(5,5,12,0.36)'
+        for (let y = pierTop + BH; y < baseY - 12; y += BH) ctx.fillRect(x + 1, y, T - 2, 1)
+        ctx.fillStyle = 'rgba(158,158,196,0.38)'
+        ctx.fillRect(x - 4, corniceY + 11, T + 8, 6)
+        ctx.fillStyle = 'rgba(206,208,238,0.46)'
+        ctx.fillRect(x - 4, corniceY + 11, T + 8, 1)
+        ctx.fillStyle = 'rgba(5,5,12,0.55)'
         ctx.fillRect(x - 4, corniceY + 17, T + 8, 2)
-        ctx.fillStyle = 'rgba(140,140,175,0.22)'
+        ctx.fillStyle = 'rgba(148,148,182,0.32)'
         ctx.fillRect(x - 3, baseY - 10, T + 6, 8)
-        ctx.fillStyle = 'rgba(190,190,220,0.20)'
+        ctx.fillStyle = 'rgba(206,208,238,0.34)'
         ctx.fillRect(x - 3, baseY - 10, T + 6, 1)
     }
     // mid-scale weathering: seeded damp blooms and mineral patches span several
@@ -1125,9 +1140,9 @@ function dungeonWall(ctx, c0, torchPx = []) {
     // rhythm at play scale, so the field is not one undifferentiated plane
     for (let r = 8; r * BH < baseY - 10; r += 8) {
         const y = r * BH
-        ctx.fillStyle = 'rgba(5,5,12,0.52)'
+        ctx.fillStyle = 'rgba(5,5,12,0.58)'
         ctx.fillRect(c0 * T - 1, y, RW * T + 2, 1)
-        ctx.fillStyle = 'rgba(190,190,220,0.13)'
+        ctx.fillStyle = 'rgba(198,200,232,0.24)'
         ctx.fillRect(c0 * T - 1, y - 1, RW * T + 2, 1)
     }
 }
