@@ -38,6 +38,17 @@ const menuEntries = (inventory, phase) => {
   return entries
 }
 
+// #9500 — the letter/tap → reducer-action table for every menu that picks
+// from a filtered pack list. The keydown arm and the render's TAP arm read
+// the SAME table, so letter and tap can never disagree about what an entry
+// does (#9476's law, extended to touch). wear_ring joins here (#9414's
+// letter-maps-to-nth-ring branch folds into the generic one).
+const MENU_SELECT_ACTION = {
+  drop: 'DROP_ITEM', quaff: 'QUAFF_ITEM', read: 'READ_ITEM',
+  wield: 'WIELD_ITEM', wear: 'WEAR_ITEM', eat: 'EAT_ITEM',
+  throw: 'AIM_THROW', wear_ring: 'WEAR_RING',
+}
+
 // Roll the seed for the next world: the pin wins, else fresh entropy.
 function freshSeed() {
   return seedFromQuery(window.location.search) ?? Math.floor(Math.random() * 1000000)
@@ -567,14 +578,16 @@ export default function RogueGame() {
         return
       }
 
-      // Ring menus (#9414): the letter maps to the nth RING in the pack, so
-      // the dispatched index is the inventory index of that ring — via the
-      // shared menuEntries filter, the same list the render letters (#9476).
-      if (phase === 'wear_ring') {
+      // Ring menus (#9414) + every select menu (#9500): the letter maps to
+      // the nth entry of the SAME filtered list the render draws (menuEntries,
+      // #9476), and dispatches that entry's pack index. wear_ring folds into
+      // the generic arm via MENU_SELECT_ACTION — its letter-maps-to-nth-RING
+      // law is just the filter at work (MENU_TYPE_FILTER.wear_ring = '=').
+      if (MENU_SELECT_ACTION[phase]) {
         if (e.key === 'Escape') { dispatch({ type: 'CLOSE_MENU' }); return }
-        const rings = menuEntries(state.player.inventory, 'wear_ring')
+        const shown = menuEntries(state.player.inventory, phase)
         const idx = e.key.charCodeAt(0) - 97 // 'a' = 97
-        if (idx >= 0 && idx < rings.length) dispatch({ type: 'WEAR_RING', index: rings[idx].i })
+        if (idx >= 0 && idx < shown.length) dispatch({ type: MENU_SELECT_ACTION[phase], index: shown[idx].i })
         return
       }
       if (phase === 'wear_hand' || phase === 'takeoff_ring') {
@@ -586,18 +599,6 @@ export default function RogueGame() {
         } else if (e.key === 'Escape') {
           dispatch({ type: 'CLOSE_MENU' })
         }
-        return
-      }
-
-      // Menu phases: select by letter
-      const menuPhases = { drop: 'DROP_ITEM', quaff: 'QUAFF_ITEM', read: 'READ_ITEM', wield: 'WIELD_ITEM', wear: 'WEAR_ITEM', eat: 'EAT_ITEM', throw: 'AIM_THROW' }
-      if (menuPhases[phase]) {
-        if (e.key === 'Escape') { dispatch({ type: 'CLOSE_MENU' }); return }
-        // #9476 — the letter indexes the SAME filtered list the render draws
-        // (menuEntries), and dispatches that entry's pack index.
-        const shown = menuEntries(state.player.inventory, phase)
-        const idx = e.key.charCodeAt(0) - 97 // 'a' = 97
-        if (idx >= 0 && idx < shown.length) dispatch({ type: menuPhases[phase], index: shown[idx].i })
         return
       }
 
@@ -745,15 +746,15 @@ export default function RogueGame() {
   // ── INVENTORY / MENU SCREENS ───────────────────────────────
   const menuPhaseTitle = {
     inventory: 'Inventory',
-    drop:   'Drop which item? (press letter, ESC to cancel)',
+    drop:   'Drop which item? (letter or tap, ESC to cancel)',
     quaff:  'Quaff which potion?',
     read:   'Read which scroll?',
     wield:  'Wield which weapon?',
     wear:   'Wear which armor?',
     eat:    'Eat which food?',
     throw:  'Fire which missile? (arrows or a staff)',
-    wear_ring:    'Put on which ring? (press letter, ESC to cancel)',
-    takeoff_ring: 'Take off which ring? (L/R, ESC to cancel)',
+    wear_ring:    'Put on which ring? (letter or tap, ESC to cancel)',
+    takeoff_ring: 'Take off which ring? (L/R or tap, ESC to cancel)',
   }
 
   // #9476 — the filter table lives at module scope (MENU_TYPE_FILTER) so the
@@ -769,7 +770,23 @@ export default function RogueGame() {
           <div style={{ color: '#ffff55', fontSize: '16px', marginBottom: '12px', borderBottom: '1px solid #333', paddingBottom: '6px' }}>
             Left hand or right hand?
           </div>
-          <div style={{ color: '#444', fontSize: '12px' }}>Press L or R, ESC to cancel</div>
+          {/* #9500 — the phone arm of the hand choice: the L/R keys have no
+              touch twin today, so the buttons carry the same dispatch. */}
+          <div style={{ display: 'flex', gap: '10px', margin: '14px 0' }}>
+            {[['L', 'left'], ['R', 'right']].map(([label, hand]) => (
+              <button key={hand}
+                      onPointerDown={(e) => { e.stopPropagation(); dispatch({ type: 'WEAR_HAND', hand }) }}
+                      style={{
+                        background: '#0a0a14', border: '1px solid #446', color: '#446',
+                        fontFamily: 'monospace', fontSize: 16, padding: '10px 26px',
+                        cursor: 'pointer', userSelect: 'none', borderRadius: 6,
+                        touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent',
+                      }}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <div style={{ color: '#444', fontSize: '12px' }}>Press L or R, or tap — ESC to cancel</div>
         </div>
       <div className="rogue-crt-overlay" aria-hidden="true" />
       <style>{CRT_CSS}</style>
@@ -788,14 +805,17 @@ export default function RogueGame() {
           <div style={{ color: '#ffff55', fontSize: '16px', marginBottom: '12px', borderBottom: '1px solid #333', paddingBottom: '6px' }}>
             {menuPhaseTitle.takeoff_ring}
           </div>
+          {/* #9500 — the phone arm: tapping a worn ring's row IS its L/R key. */}
           {worn.map(({ hand, ring }) => (
-            <div key={hand} style={{ marginBottom: '3px', display: 'flex', gap: '8px' }}>
+            <div key={hand}
+                 onPointerDown={(e) => { e.stopPropagation(); dispatch({ type: 'TAKE_OFF_RING', hand }) }}
+                 style={{ marginBottom: '3px', display: 'flex', gap: '8px', cursor: 'pointer' }}>
               <span style={{ color: '#888', minWidth: '24px' }}>{hand === 'left' ? 'l)' : 'r)'}</span>
               <span style={{ color: COLORS['='] }}>{'='}</span>
               <span style={{ color: '#ddd' }}>{getItemName(ring, state)}</span>
             </div>
           ))}
-          <div style={{ marginTop: '12px', color: '#444', fontSize: '12px' }}>Press L or R, ESC to cancel</div>
+          <div style={{ marginTop: '12px', color: '#444', fontSize: '12px' }}>Press L or R, or tap — ESC to cancel</div>
         </div>
       <div className="rogue-crt-overlay" aria-hidden="true" />
       <style>{CRT_CSS}</style>
@@ -818,8 +838,17 @@ export default function RogueGame() {
           {shown.length === 0 ? (
             <div style={{ color: '#666' }}>Nothing here.</div>
           ) : (
+            // #9500 — the phone arm: tapping an entry IS the letter.
+            // stopPropagation keeps the container's tap-anywhere-cancels
+            // (#9475) for taps OUTSIDE the list; inventory rows stay inert.
             shown.map(({ item, i }, listIdx) => (
-              <div key={i} style={{ marginBottom: '3px', display: 'flex', gap: '8px' }}>
+              <div key={i}
+                   onPointerDown={MENU_SELECT_ACTION[phase] ? (e) => {
+                     e.stopPropagation()
+                     dispatch({ type: MENU_SELECT_ACTION[phase], index: i })
+                   } : undefined}
+                   style={{ marginBottom: '3px', display: 'flex', gap: '8px',
+                            cursor: MENU_SELECT_ACTION[phase] ? 'pointer' : 'default' }}>
                 <span style={{ color: '#888', minWidth: '24px' }}>{String.fromCharCode(97 + listIdx)})</span>
                 <span style={{ color: item.amulet
                   ? (Math.floor(state.turn / 2) % 2 ? '#fff2a0' : '#ffd700')
@@ -843,7 +872,7 @@ export default function RogueGame() {
             </>
           )}
           {phase !== 'inventory' && (
-            <div style={{ marginTop: '12px', color: '#444', fontSize: '12px' }}>Press letter to select, ESC to cancel</div>
+            <div style={{ marginTop: '12px', color: '#444', fontSize: '12px' }}>Press letter or tap an entry to select, ESC or tap outside to cancel</div>
           )}
         </div>
       <div className="rogue-crt-overlay" aria-hidden="true" />
