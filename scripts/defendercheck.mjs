@@ -21,7 +21,7 @@ import {
     thrustHum, BOMBS_PER_WAVE, BOMB_SCREEN, MUTANT_SPEED, SPEEDER_SPEED,
     LANDER_SPEED, WAVE_TIME, URGENT_LANDER_SPEED,
     SCORE_METEOR, METEOR_BONUS, METEOR_COUNT, METEOR_SPEED, METEOR_BONUS_TICKS, spawnBonusWave,
-    terrainBandBounds, TERRAIN_BAND_PTS,
+    terrainBandBounds, TERRAIN_BAND_PTS, VOID_DEPTH,
 } from '../src/games/Defender/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
 import { placePopup, POPUP_EDGE } from '../src/games/Defender/popups.js'
@@ -350,8 +350,12 @@ console.log('wave-end survivor bonus (#9612): the beat pays for the street that 
     const simSrc = readFileSync('src/games/Defender/sim.js', 'utf8')
     const block = simSrc.slice(simSrc.indexOf('// --- Wave clear ---'), simSrc.indexOf('// --- Particles ---'))
     const drawBudget = (block.match(/rand[,)]/g) || []).length
-    ok(!/wavePts[^\n]*\brand\b/.test(block) && drawBudget === 2,
-        'the survivor payment draws ZERO rand — the beat keeps its two existing draws', `budget=${drawBudget}`)
+    // #9626: the beat's budget grew by the dead planet's restoration pair —
+    // makeTerrain + makeHumans, reachable ONLY while planetDead. A living
+    // world never enters the branch, so its stream keeps exactly the two
+    // original draws; the payment expression still adds none of its own.
+    ok(!/wavePts[^\n]*\brand\b/.test(block) && drawBudget === 4,
+        'the survivor payment draws ZERO rand — the beat keeps its two living draws (spawnWave, repopulateHumans) plus the dead planet\'s restoration pair (#9626)', `budget=${drawBudget}`)
     const runBeat = () => {
         const s = newSim(76)
         s.score = 0
@@ -1991,7 +1995,142 @@ console.log('desperation law (#4305): all humans dead — all landers go mutants
     }
     // 8) copy + draw: the tell exists, named
     ok(jsx.includes("text: 'PLANET OVERRUN'"), 'the overrun names itself on the sheet (the player learns the rule by its name)')
-    ok(jsx.includes('sim.overrun ?'), 'and the human counter blinks red while the planet is lost')
+    ok(jsx.includes('sim.overrun || sim.planetDead'), 'and the human counter blinks red while the planet is lost — or blown (#9626)')
+}
+
+// ------------------------------------------------- planet-destruction law (#9626) ----
+// The cabinet's own beat, from its manuals: the Atari 2600 manual — "When all
+// live Humanoids have been destroyed ... the city blows up and disappears, and
+// Mutant populations take over the Earth" — and the Williams arcade manual —
+// "With every fifth wave, a destroyed planet reappears and all ten humanoids
+// are replaced" (ClassicReload: "until the next multiple of five wave arrives,
+// when the planet will be restored"). The blow is the desperation law's own
+// trigger turned outward: the terrain leaves the world, the fighter flies open
+// space, and the fifth wave rebuilds it. Pinned here: the blow fires once on
+// the extinction tick, the floorless sky retires every ground law, the planet
+// stays dead through waves 2-4, the fifth-wave beat restores a NEW planet with
+// ten NEW walkers and clears the lost-planet flags, a living world never
+// reaches the restoration branch, and the whole arc replays byte-for-byte.
+// The blow itself draws no dice — the branch has no rand call, and the audit
+// set below re-proves it empirically (a world that never lost its planet keeps
+// the pre-#9626 stream to the last tick).
+console.log('planet-destruction law (#9626): the blow, the void, the fifth wave')
+{
+    // 1) the blow fires once, on the extinction tick itself — and never again
+    {
+        const s = newSim(9626)
+        const oldTerrain = s.terrain
+        s.humans.forEach((h) => { h.state = 'dead' })
+        s.events.length = 0
+        s.step({ right: true })
+        ok(s.planetDead === true && s.terrain === null,
+            'the last human dies and the planet blows — the terrain leaves the world')
+        const blows = s.events.filter((e) => e.t === 'planetDead')
+        ok(blows.length === 1,
+            `the blow is announced exactly once on the extinction tick (events=${blows.length})`)
+        s.step({ right: true })
+        ok(s.events.filter((e) => e.t === 'planetDead').length === 0 && s.planetDead === true,
+            'and never again — the blow is an edge, not a state hum')
+    }
+    // 2) the floorless sky: groundAt's dead-planet answer is deep and finite
+    {
+        const deep = groundAt(null, 1234)
+        ok(deep === VOID_DEPTH && Number.isFinite(deep),
+            `groundAt's void answer is the deep finite floor — no law can reach it (VOID_DEPTH=${VOID_DEPTH}, got ${deep})`)
+        ok(groundAt(null, -500) === deep && groundAt(null, 99999) === deep,
+            'the void floor answers every x — the sky is the same sky all the way around the wrap')
+    }
+    // 3) open space: the dive reaches the screen's bottom bound and lives —
+    //    no wireframe, no floor hazard (invuln holds the mutants out of the
+    //    measure; the floor is the subject)
+    {
+        const s = newSim(9627)
+        s.humans.forEach((h) => { h.state = 'dead' })
+        s.step({ right: true }) // the blow
+        ok(s.planetDead === true, 'the planet is dead before the dive measure')
+        s.player.invuln = 100000
+        s.player.y = 200
+        const lives = s.lives
+        for (let i = 0; i < 200; i++) s.step({ down: true })
+        ok(s.lives === lives && Math.abs(s.player.y - (800 - 16)) < 0.5,
+            `the fighter dives through open space to the bottom bound and does NOT die (y=${s.player.y.toFixed(1)}, bound=${800 - 16})`)
+    }
+    // 4) the planet stays dead through waves 2-4 — restoration is the fifth
+    //    wave's alone (the Atari manual counts the takeover in waves)
+    {
+        const s = newSim(9628)
+        s.humans.forEach((h) => { h.state = 'dead' })
+        s.step({ right: true }) // the blow
+        let earlyRestore = false
+        for (let w = 2; w <= 4; w++) {
+            s.enemies = [] // force the beat
+            s.step({ right: true })
+            if (s.events.some((e) => e.t === 'planetRestored') || !s.planetDead) earlyRestore = true
+        }
+        ok(!earlyRestore && s.planetDead && s.terrain === null && s.wave === 4,
+            `waves 2-4 leave the planet dead — no early rebirth (wave=${s.wave}, planetDead=${s.planetDead})`)
+    }
+    // 5) the fifth-wave beat: a NEW planet, ten NEW walkers, flags cleared —
+    //    and the storm arrives on the same beat (this port's fifth wave IS
+    //    the Meteor Storm; the Atari manual: "the rebirth of the Earth
+    //    attracts more Aliens")
+    {
+        const s = newSim(9629)
+        const oldTerrain = s.terrain
+        s.humans.forEach((h) => { h.state = 'dead' })
+        s.step({ right: true }) // the blow
+        for (let w = 2; w <= 5; w++) { s.enemies = []; s.step({ right: true }) }
+        ok(s.wave === 5 && s.planetDead === false && s.overrun === false,
+            `wave 5 rebuilds the world — planetDead and overrun both clear (wave=${s.wave})`)
+        ok(s.terrain !== null && s.terrain !== oldTerrain && s.terrain.length === oldTerrain.length,
+            'the terrain that returns is a NEW planet — fresh samples, the same world width')
+        ok(humansAlive(s.humans) === HUMAN_COUNT && s.humans.every((h) => h.state === 'walk'),
+            `all ten humanoids are replaced — ${humansAlive(s.humans)} walkers on the new surface`)
+        ok(s.humans.every((h) => Math.abs(h.y - (groundAt(s.terrain, h.x) - 4)) < 0.01),
+            'the new walkers stand on the new terrain, like any native')
+        ok(s.events.some((e) => e.t === 'planetRestored') && s.events.some((e) => e.t === 'bonusWave'),
+            'the rebirth is announced — and the storm arrives on the same beat')
+    }
+    // 6) a living world never reaches the branch — its wave-5 beat is the old
+    //    beat: no restoration, the terrain reference untouched
+    {
+        const s = newSim(9630)
+        const t0 = s.terrain
+        let restored = false
+        for (let i = 0; i < 6000 && s.wave < 5; i++) {
+            if (i % 15 === 0) s.enemies = [] // force the beats — the street lives on
+            s.step({ right: i % 9 < 5 })
+            if (s.events.some((e) => e.t === 'planetRestored')) restored = true
+        }
+        ok(!restored && !s.planetDead && s.terrain === t0 && s.wave >= 5,
+            `a living planet is never "restored" — wave ${s.wave}, terrain untouched (${s.terrain === t0})`)
+    }
+    // 7) the whole arc replays byte-for-byte — determinism through the draws
+    {
+        const script = (sd) => {
+            const s = newSim(sd)
+            const out = []
+            s.humans.forEach((h) => { h.state = 'dead' })
+            for (let i = 0; i < 90; i++) {
+                if (i % 12 === 0) s.enemies = []
+                s.step({ right: i % 9 < 5, fire: i % 7 === 0 })
+                out.push(`${s.tick}|${s.wave}|${s.planetDead ? 1 : 0}|${s.overrun ? 1 : 0}|${s.terrain === null ? 'void' : s.terrain.slice(0, 4).map((v) => v.toFixed(2)).join(',')}|${humansAlive(s.humans)}|${s.humans.slice(0, 3).map((h) => h.x.toFixed(2)).join(',')}|${s.player.y.toFixed(3)}`)
+            }
+            return out.join(';')
+        }
+        ok(script(9631) === script(9631),
+            'extinction-then-restoration replays byte-for-byte — the draws are the sim\'s own stream')
+        ok(script(9631) !== script(9632),
+            'and the arc is still seed-honest (different seed, different planet)')
+    }
+    // 8) copy + draw: the tells exist, named
+    {
+        ok(jsx.includes("text: 'PLANET RESTORED'"), 'the rebirth names itself on the sheet')
+        ok(jsx.includes("ev.t === 'planetDead'") && jsx.includes("ev.t === 'planetRestored'"),
+            'the renderer hears both edges — the boom and the rebirth')
+        ok(/if \(sim\.terrain\) \{/.test(jsx),
+            'the wireframe block stands down on a dead planet — open space draws no terrain (#9626)')
+    }
 }
 
 // ------------------------------------------------- ten per wave (#9597) -------
@@ -2002,7 +2141,8 @@ console.log('desperation law (#4305): all humans dead — all landers go mutants
 // count to ten by seeding NEW walkers, a rescue in flight rides the beat
 // untouched (state AND index — s.carrying/e.carry point by index), the dead
 // stay dead (a corpse is never resurrected), an overrun planet's beat pays
-// nothing (#4305 owns that state until gap 2's restoration), and the restock
+// nothing (#4305 owns that state; #9626's fifth wave is the restoration), and
+// the restock
 // draws from the seeded stream — the witness cannot shift. The manual's
 // stricter every-fifth-wave restock is a Jon call; the issue's beat is built.
 console.log('ten per wave (#9597): the beat restocks the street to ten')
@@ -2293,6 +2433,24 @@ if (process.argv.includes('--mutant') || process.argv.includes('--mutate')) {
         ['#4714 radar cuts nominal slices (edges ignore the valley snap — mountains straddle on the mini-map)', I,
             `const r = bandRuns[k]\n                ctx.strokeStyle = RADAR_BANDS[k % RADAR_BANDS.length]`,
             `const r = { s: k * 25, e: (k + 1) * 25 }\n                ctx.strokeStyle = RADAR_BANDS[k % RADAR_BANDS.length]`],
+        ['#9626 the blow never lands (the planet survives its own extinction)', S,
+            `if (!s.planetDead && humansAlive(s.humans) === 0) {`,
+            `if (false) { // mutant: the cabinet's blow is silence`],
+        ['#9626 the blow repeats every tick (the edge becomes a hum)', S,
+            `if (!s.planetDead && humansAlive(s.humans) === 0) {`,
+            `if (humansAlive(s.humans) === 0) { // mutant: no once-guard, the boom every tick`],
+        ['#9626 the void floor is reachable (groundAt answers a low sky again — terrain death outlives the planet)', S,
+            `if (!pts) return VOID_DEPTH`,
+            `if (!pts) return 0 // mutant: the dead planet keeps a floor`],
+        ['#9626 restoration comes early (every beat rebirths — the fifth wave means nothing)', S,
+            `if (s.planetDead && s.wave % BONUS_WAVE_EVERY === 0) {`,
+            `if (s.planetDead) { // mutant: the wave count is ignored`],
+        ['#9626 open space keeps the wireframe rules (the floor-branch lives on a dead planet)', S,
+            `if (s.planetDead) {`,
+            `if (false) { // mutant: the planet-dead player re-enters the terrain laws`],
+        ['#9626 the rebirth is unnamed (planetRestored never reaches the sheet)', I,
+            `else if (ev.t === 'planetRestored') {`,
+            `else if (ev.t === 'planetRestoredX') { // mutant: the rebirth is silent`],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

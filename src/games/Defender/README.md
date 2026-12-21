@@ -75,6 +75,28 @@ could not score, lose a life or die) and put every die on one seeded stream.
   streams are byte-stable with the law aboard). Tells: the human counter blinks
   red once the planet is lost (`sim.overrun`), and `PLANET OVERRUN` names the
   edge where it happens on a two-voice descending alarm.
+- **Planet-destruction law (#9626 — POLISH never-dry)**: the cabinet's own
+  beat — the Atari 2600 manual: *"When all live Humanoids have been destroyed
+  … the city blows up and disappears, and Mutant populations take over the
+  Earth"*; the Williams arcade manual: *"With every fifth wave, a destroyed
+  planet reappears and all ten humanoids are replaced."* The instant the last
+  humanoid dies (#4305's desperation trigger), the terrain leaves the world:
+  the fighter flies open space among the stars and every ground law (seat,
+  wall veto, terrain kill) retires on `groundAt`'s `VOID_DEPTH` floor — the
+  screen's bottom edge is the only limit. The blow draws NO dice (a world
+  that merely lost its planet cannot shift the seed stream) and announces
+  itself with a deep boom under the overrun voices (`planetDead` event, no
+  popup — the vanished terrain is the tell). The wave beat that opens wave
+  5, 10, 15 … rebuilds the world: fresh terrain and ten NEW walkers roll off
+  the seeded stream, `planetDead`/`overrun` clear, and a rising three-note
+  rebirth with a `PLANET RESTORED` popup names it — in this port the fifth
+  wave is also the Meteor Storm (#3453), so the planet is reborn AS the
+  storm arrives (the Atari manual's own beat: "the rebirth of the Earth
+  attracts more Aliens"). Only a dead planet pays the restoration draws;
+  living worlds never reach the branch, so every stream that did not lose its
+  planet is untouched by construction. The HUD counter blinks red on
+  `overrun` OR `planetDead` — an empty-field extinction (no lander to
+  convert) keeps its tell.
 - **Ten humanoids per wave (#9597 — POLISH never-dry)**: the cabinet's planet
   opens with ten humanoids ("protect ten humanoids scattered across the
   surface" — MobyGames/Gamia/Ninerpedia); this port seeded five. `HUMAN_COUNT`
@@ -83,7 +105,7 @@ could not score, lose a life or die) and put every die on one seeded stream.
   in flight is never eaten (falling/carried humans keep state and index and
   land normally), the dead stay dead (a corpse is never resurrected; the beat
   seeds NEW walkers), and an overrun planet stays lost (#4305's desperation
-  law owns that state; gap 2's planet restoration will carry the recovery).
+  law owns that state; #9626's fifth-wave restoration is the way back).
   The beat draws from the sim's own seeded stream, so the witness cannot
   shift; the HUD counter reads alive/ten — the wave's population, not an
   ever-growing list. DISAGREEMENT NOTED: the 1981 Operators Manual restocks
@@ -123,6 +145,10 @@ npm run defendercheck            # Node: determinism, score law, rescue chain, d
                                #   §desperation (#4305: extinction converts every lander, the
                                #   waiver counts falling/carried humans, dead-planet wave spawns
                                #   turn on arrival, 1500 payout, rand-free edge, tell by copy)
+                               #   §planet-destruction (#9626: the blow fires once on the
+                               #   extinction tick, groundAt's void floor, open-space flight,
+                               #   waves 2-4 stay dead, the fifth-wave rebirth with ten new
+                               #   walkers, living worlds untouched, replay + seed honesty)
                                #   §ten (#9597: the beat restocks the street to ten, an
                                #   in-flight rescue rides it untouched, dead stay dead, an
                                #   overrun planet's beat pays nothing)
@@ -221,13 +247,36 @@ witness so copy and measurement cannot drift apart).
   dead-street-pays-nothing, carried/falling count ALIVE, the event carries the
   pts, the payment draws zero rand and replays identically — and two mutants
   own it (flat-again, silent-beat).
-- **OPEN (#9391) — the planet never explodes and never comes back.** Lose
-  every humanoid and the cabinet's planet blows: you fly open space with all
-  landers now mutants, and the fifth wave restores the planet with ten new
-  humanoids (MobyGames/Ninerpedia/Gamia). This port keeps the terrain after
-  the overrun (#4305's desperation law fires) and the dead street stays dead
-  for the rest of the run — the wave beat restocks only a LIVING planet
-  (#9597), so an overrun street is never re-seeded and no planet ever blows.
+- **CLOSED by #9626 (2026-12-21) — the planet never exploded and never came
+  back.** Lose every humanoid and the cabinet's planet blows: you fly open
+  space with all landers now mutants, and the fifth wave restores the planet
+  with ten new humanoids (Atari 2600 manual: "the city blows up and
+  disappears … revert to Humanoids in Wave 5 or a multiple of Wave 5";
+  Williams arcade manual: "With every fifth wave, a destroyed planet
+  reappears and all ten humanoids are replaced"; MobyGames/Ninerpedia/Gamia
+  agree). This port kept the terrain after the overrun (#4305's desperation
+  law fired) and the dead street stayed dead for the rest of the run. Now the
+  blow is real: on the extinction tick the terrain leaves the world
+  (`planetDead`, `terrain = null`) and the fighter flies open space — no
+  wireframe, no floor hazard, the screen's bottom edge the only limit; every
+  ground law retires on `groundAt`'s `VOID_DEPTH` floor (a deep FINITE
+  answer — the lookaheads subtract groundAt from groundAt, so Infinity would
+  be NaN). The blow draws ZERO dice (the seed stream cannot shift on a world
+  that merely lost its planet) and the restoration's draws belong to the dead
+  planet alone — a living world never reaches the branch, so every witness /
+  holdout stream is untouched BY CONSTRUCTION: the audit floors did not move
+  (no audit seed went extinct; 20/20 + 19/20 survival, banks, hauls and death
+  rates all stand at their #9612 measurements). The fifth wave rebuilds:
+  fresh terrain + ten NEW walkers off the seeded stream, `planetDead`/
+  `overrun` clear, reborn AS the Meteor Storm arrives (#3453's fifth wave —
+  the Atari manual's own beat). Pins in defendercheck's §planet-destruction
+  (19 ok): blow-once-on-the-extinction-tick, the void floor, open-space
+  flight to the bound without death, waves 2–4 stay dead, wave-5 rebirth
+  (new terrain, ten walkers standing on it like natives, flags cleared, storm
+  on the same beat), the living planet never "restored", byte-for-byte replay
+  through the draws + seed honesty, and the tells by copy. Six mutants own
+  it: blow-never, blow-hum, void-floor-reachable, restore-early,
+  floor-branch-lives, rebirth-unnamed — each red-proved.
 - **OPEN (#9391) — the second wave roster is missing.** After the first stage
   the cabinet adds baiters (fast discs that shoot or ram), bombers (drop
   floating mines), pods and swarmers (Wikipedia); this port's waves are

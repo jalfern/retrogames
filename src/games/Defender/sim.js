@@ -199,7 +199,7 @@ export function makeHumans(rand, pts) {
 // never resurrected — its slot stays 'dead', invisible to the renderer and
 // to every hunter); the seed stream is the sim's own rand, so the witness
 // cannot shift. The caller skips an overrun planet (#4305's desperation law
-// fired; gap 2's planet restoration owns that state).
+// fired; #9626's planet restoration owns that state until the fifth wave).
 export function repopulateHumans(rand, pts, humans) {
     const out = humans.slice() // indices hold: s.carrying and e.carry point here
     let alive = 0
