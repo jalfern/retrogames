@@ -181,5 +181,13 @@
     "issues": [
       "#9409"
     ]
+  },
+  "Lemmings": {
+    "last": "2026-12-20T22:31:24Z",
+    "found": 1,
+    "note": "scout (SCOUT LEMMINGS-LITE round 2, #9424, slot a): independent pass after round 1 — verified the panel-tap fix on the live dev server (lemwatch probe 13/13: WATCH re-seats by KeyY and holds seated through a held FF pointerdown, the WATCH+FF run wins exited 4 / dead 0 with hash 79e8d574 byte-identical to the 1x win, stage tap still unseats per #1637, zero pageerrors; lemcheck 573/573, lemplay 98/98), then played the win flow as a player. found: 1 — progression did not exist: the win card says LEVEL CLEARED (ALL LEDGES CROSSED on the last board) and the HUD numbers the boards, but the only actions are RETRY (the SAME ledge) or any key → TITLE → attract → startPlay → THE SPIRE; boards 2–8 were unreachable in normal play, and retryLevel's own comment carried the question ('the arcade question: continue?'). Built + shipped same session (top gap): NEXT LEDGE — on a win that is not the last board the card offers NEXT LEDGE ▸ (Enter or tap; nextLevel loads levelIdx+1 with a sweep stepped up from the retry's), RETRY stays (#3949 contract), a lost run offers no NEXT, the last board is unchanged. Pinned in lemplay end-to-end: the win card's NEXT button, ENTER loading THE MASSIF live, and the next board played to its own end (dial-cranked spawn to all ten bodies, NUKE's carpet, a loss card with no NEXT). Ruled out by play: ?seed=N is the QA repro pin (gameContract law), not a player path; the attract demo's level cycling is attract-only, never a progression. Round-1 WATCH/panel fix re-verified green this pass.",
+    "issues": [
+      "#9424"
+    ]
   }
 }
