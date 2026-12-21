@@ -131,6 +131,18 @@
 //       sweep leaves every other stream byte-identical. grindcheck's #9258 row
 //       pins the word + the win; the #9122 row's last-48 window re-measures
 //       8.68-8.71 (its min ≥ 4.0 bound stands, never re-pinned).
+// #9575 (2026-12-21) — coping RE-RECORDED: the v13 lip-verb stream went
+//       stale with the feed (the replay's vt left the 5.251 band; the #7780
+//       route-changed caveat). The bite never broke: makeBot(13) seed 7's
+//       state-gated approach still presses @11, injects UP @13-34, pays
+//       SMITH @34 (vt 5.257 now — the approach rides a hair faster), bails
+//       the washout @67 (crest x 1.64), tumbles 132 ticks and resumes @199
+//       (1.64, 3.10, -29.50) — only 3/420 pads moved. The fix re-derives
+//       coping the #8694 way: makeBot(13) + botPad stepped headless against
+//       the shipped sim at seed 7, the fresh drive frozen as text; the
+//       open-loop replay reproduces the recorded drive tick-for-tick (0 hash
+//       mismatches over 420). grindcheck's #8921 rows re-pin the vt band
+//       (5.251 → 5.257) and #9077's resume pop re-measures 6.75 @212.
 // v0  = the planner's win line (#9575 re-cut): the whole word on the
 //       carried line — S@14/K@302/A@872/T@918/E@1023, win at 1023, score
 //       20890, max speed 9.81 m/s (the #9258 freeze's 14/303/867/915/1023
@@ -216,13 +228,13 @@ export const STREAMS = {
   //       sheet IS the only difference). The open-loop replay reproduces the
   //       recorded drive tick-for-tick.
   keep: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASSSSSSSSSSSSSSSSSSSSSSSSSSSSSSgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 460
-  // coping = #8921 THE COPING STREAM (v13 = makeBot(13), seed 7, frozen
+  // coping = #8921 THE COPING STREAM (v13 = makeBot(13), seed 7, #9575 re-record, frozen
   //       headless against the shipped sim, 420 ticks): the DARE hunt's own
   //       approach (v12's byte — settle north-ish off the spawn, push to
   //       speed), the deck-gate press @11 (a + right ONE tick — the sweep's
   //       arc carries the board back onto the coping's line), UP injected
   //       @13-34 through the mount air so the bite fork reads angle + UP and
-  //       pays SMITH @34 (trick:Smith:135, vt 5.251, travel -1 — the latch
+  //       pays SMITH @34 (trick:Smith:135, vt 5.257, travel -1 — the latch
   //       geometry is byte-identical to the bare sweep's Boardslide @34, the
   //       wire is the only difference), then the ride leg steers WITH the
   //       seeded drift: the washout @67 (bail — the DARE loud-band hold would
@@ -230,12 +242,12 @@ export const STREAMS = {
   //       drift-assisted washout lands the flat crest, x 1.64), the 132-tick
   //       tumble, the resume @199 at (1.64, 3.10, -29.50), and WP_DARE's
   //       closed plaza circuit rides the board out from 240 (the same tour
-  //       v12's ride-out proved never freezes — 6.5 m/s moving through the
+  //       v12's ride-out proved never freezes — 6.7 m/s moving through the
   //       last tick). The mark window (markFrom 34) seats the latch on frame
   //       0 and the ride on frame 1 (64 — still on the steel; the washout is
   //       67). The slice's second verb — CROOKED — is the honest gap: every
   //       cross-lip chain measures >= 400 ticks against the 330-tick window
   //       and the same-lip re-press's mechanisms each carry a measured or
   //       code-derived blocker (PR #8921's table; #8351 owns the second round).
-  coping: 'hBBBBAAAAAASAEEEEEEEEEEEEEEEEEEEEEEABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 420
+  coping: 'hBBBBAAAAAASAEEEEEEEEEEEEEEEEEEEEEEABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAgggggggggggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', // len 420
 }

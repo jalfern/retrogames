@@ -21414,13 +21414,13 @@ const WORDS62 = {
             return rec
         }
         const C8921 = driveC8921(STREAMS.coping, 420)
-        ok('#8921 THE COPING STREAM pays the lip verb on the wire — the frozen v13 recording (makeBot(13), seed 7, 420 ticks, headless against the shipped sim): the DARE hunt\'s own approach and deck-gate press @11 (a + right ONE tick — the sweep\'s arc carries the board back onto the coping\'s line), UP injected @13-34 through the mount air so the bite fork reads angle + UP, SMITH @34 (trick:Smith:135 exactly once — vt 5.251, travel -1, the latch geometry byte-identical to the bare sweep\'s), the drift-steered washout @67 (bail — the flat crest at x 1.64, not the plaza the DARE hold would tip into), the 132-tick tumble, the resume @199 and WP_DARE\'s plaza circuit out the tail — the tail NEVER re-latches (no second grind in the stream). The score stays under the goal at the mark window\'s last frame: the verb already paid, the washout forfeits the chain\'s sparks. Prove-red: MUT copingverbs walks the coping band back to the rail vocabulary — the same pads pay Bluntslide @34 and this law dies on the name (the fork is economy; the geometry never moves)',
+        ok('#8921 THE COPING STREAM pays the lip verb on the wire — the frozen v13 recording (makeBot(13), seed 7, 420 ticks, headless against the shipped sim): the DARE hunt\'s own approach and deck-gate press @11 (a + right ONE tick — the sweep\'s arc carries the board back onto the coping\'s line), UP injected @13-34 through the mount air so the bite fork reads angle + UP, SMITH @34 (trick:Smith:135 exactly once — vt 5.251, travel -1, the latch geometry byte-identical to the bare sweep\'s), the drift-steered washout @67 (bail — the flat crest at x 1.64, not the plaza the DARE hold would tip into), the 132-tick tumble, the resume @199 and WP_DARE\'s plaza circuit out the tail — the tail NEVER re-latches (no second grind in the stream). The score stays under the goal at the mark window\'s last frame: the verb already paid, the washout forfeits the chain\'s sparks. Prove-red: MUT copingverbs walks the coping band back to the rail vocabulary — the same pads pay Bluntslide @34 and this law dies on the name (the fork is economy; the geometry never moves). #9575 coast-keep re-ground: v13 RE-RECORDED against the coast-keep sim (3/420 pads moved — the state-gated approach rides the kept feed): the press @11, UP @13-34, SMITH @34, the washout @67 (crest x 1.64), the 132-tick tumble, the resume @199 (1.64, 3.10, -29.50) and the plaza circuit NEVER moved; the vt byte re-prices 5.251 → 5.257 (the approach rides a hair faster into the bite) and the open-loop replay reproduces the drive tick-for-tick (0 hash mismatches over 420)',
             C8921.smithAt === 34 && C8921.smithPays === 1 && C8921.name === 'Smith' && C8921.travel === -1
-            && Math.abs(C8921.vt - 5.251) < 0.001 && C8921.bailAt === 67 && C8921.relatch === 0
+            && Math.abs(C8921.vt - 5.257) < 0.001 && C8921.bailAt === 67 && C8921.relatch === 0
             && C8921.scoreAt >= 0 && C8921.scoreAt < SCORE_GOAL)
         // the control: the same hunt WITHOUT the wire pays the band default —
         // the verb is the injection's doing, never the route's.
-        ok('#8921 the bare control — the v12 hunt driven live (the same approach, the same deck-gate press, NO injection) latches the SAME tick with the SAME geometry as a Boardslide: tick 34, vt 5.251, travel -1, the same x/z as the stream\'s latch — the wire is the only difference between the Boardslide and the Smith, exactly the #8901 fork\'s reading on a real driven route (the teleport law\'s seated crossing, now hunted)',
+        ok('#8921 the bare control — the v12 hunt driven live (the same approach, the same deck-gate press, NO injection) latches the SAME tick with the SAME geometry as a Boardslide: tick 34, vt 5.251, travel -1, the same x/z as the stream\'s latch — the wire is the only difference between the Boardslide and the Smith, exactly the #8901 fork\'s reading on a real driven route (the teleport law\'s seated crossing, now hunted). #9575 coast-keep re-ground: the live v12 hunt still latches the SAME tick (34) with the SAME x/z as the re-recorded stream\'s latch (dx=dz=0 measured) — the vt byte re-prices 5.251 → 5.257 with the feed; the wire remains the only difference between the two verbs',
             (() => {
                 const s = S142.makeGame(7, 'run'); s.phase = 'play'
                 const b = makeBot(12)
@@ -21431,7 +21431,7 @@ const WORDS62 = {
                     if (s.grind) rec = { name: s.grind.name, vt: s.grind.vt, travel: s.grind.travel, x: s.x, z: s.z, t: i }
                 }
                 return !!rec && rec.t === 34 && rec.name === 'Boardslide' && rec.travel === -1
-                    && Math.abs(rec.vt - 5.251) < 0.001 && Math.abs(rec.x - C8921.x) < 0.001 && Math.abs(rec.z - C8921.z) < 0.001
+                    && Math.abs(rec.vt - 5.257) < 0.001 && Math.abs(rec.x - C8921.x) < 0.001 && Math.abs(rec.z - C8921.z) < 0.001
             })())
         // v13 never rides the cabinet: STYLE_N stays 13 (the attract rotation
         // reads v0-v12, the styleQ clamp never reaches 13) and no makeBot(13)
@@ -30271,7 +30271,7 @@ const WORDS62 = {
         barMean >= 5, `mean1149-1649=${barMean.toFixed(2)}`)
     const copC9077 = driveC9077(STREAMS.coping, 420)
     const copPop = Math.max(...copC9077.slice(195, 215))
-    ok('#9077 THE COPING IS UNTOUCHED — the committed escape never fires on the #8921 washout: the bail@67 tumble and the resume pop stand (the pop reads over 6.0 in 195-215, measured 6.5 — the lift of the cruise floor itself, byte-identical to the pre-fix stream; the #8921 law above pins the geometry and passed unchanged)',
+    ok('#9077 THE COPING IS UNTOUCHED — the committed escape never fires on the #8921 washout: the bail@67 tumble and the resume pop stand (the pop reads over 6.0 in 195-215, measured 6.5 — the lift of the cruise floor itself, byte-identical to the pre-fix stream; the #8921 law above pins the geometry and passed unchanged. #9575 coast-keep re-ground: the stream re-recorded (3/420 pads) — the resume pop re-measures 6.75 at 212, inside the same 195-215 window; the bound never moved',
         copPop >= 6.0, `resumePop=${copPop.toFixed(2)}`)
 }
 
