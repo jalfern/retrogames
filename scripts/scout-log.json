@@ -70,9 +70,9 @@
     ]
   },
   "Myst": {
-    "last": "2026-12-20T15:11:43Z",
-    "found": 1,
-    "note": "scout (SCOUT MYST rotation #12, #9361, slot c): played as a player - attract, a desktop tour of all 28 settled arrival frames at 1280x720 (the goto pose is the canonical arrival pose, #9028), and a phone leg at 390x844 on trusted touch; zero pageerrors. found: 1 - the Selenitic terraces (selGate) arrived as a flat green sheet: the floor the player stands on was a thin moss slab of TX.selen (the sky own hue, #7885 law) tiled flat at eye level, the bottom ~45% of the arrival frame one untextured green gradient, and the caption switchback steps read as two anonymous grey boxes against it; #9016 gave the summit ledge (selTop) the plateau treatment and the terrace below it never got it. Built + shipped same session (top): the terrace now wears the #9016 treatment - a selenG gravel bed tiled at gravel scale + a dressed-stone curb at the lip + flagstones and grit boulders set in, bed top held at 4.44 so tufts/boulders keep their seats; the ground leaves its sky hue family and the frame reads as cut stone terraces; proven by the before/after arrival pair (desktop + phone) with mystviewcheck 104/104 + mystcheck 1207/0 holding. Prior round stands: 2026-12-20T12:21Z (#9314, slot a) found 1 (the view-cone soft-lock, built there)."
+    "last": "2026-12-21T18:55:00Z",
+    "found": 2,
+    "note": "scout (SCOUT MYST rotation #13, #9734, slot a): played as a player - attract tours on real keys, desktop tour of all 28 settled arrival frames at 1280x720 (124 spot clicks, panels, solve-to-ending), phone leg (rotate hint, tap-to-start, stick pad, message band) plus pick/touch diagnosis and a 124-click message corpus; zero pageerrors; the touch arm works (earlier 'taps dead' was a probe artifact). Gaps: selTop's moon never reads - caption promises 'the moon huge overhead' but a pick sweep proved lookMoon clickable only at the canvas corner, the disk body hidden behind the screen-left rock shoulder and pushed out by the #9028/#9314 camera commits - BUILT this round (re-seat bearing 36 left / elev 23 / dist 50, sightline around the wall and over the rock, disk huge upper-left on desktop+phone); the mechanical cage deck renders as an unlit black blob so the caption's grate-over-the-drop never reads. Logged in the game README."
   },
   "BigLoop": {
     "last": "2026-12-15T14:05:00Z",

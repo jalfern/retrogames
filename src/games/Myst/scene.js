@@ -1553,12 +1553,17 @@ const BUILDERS = {
     rocks(g, TX.selen, [[-7.5, 9, 2, 4, 7, 5, 0.2], [7.6, 8.5, 2.5, 4, 7, 5, -0.2]])
     for (let k = 0; k < 7; k++) mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.1), mat(TX.brass, { metalness: 0.7 }), -6 + k * 2, 9.85, -11.4, g).userData.noPick = true
     mesh(new THREE.TorusGeometry(6.4, 0.07, 6, 20, Math.PI), mat(TX.brass, { metalness: 0.7 }), 0, 10.4, -11.4, g).userData.noPick = true
-    // #9016 — the caption's moon, seated where the arrival frame can see it:
-    // bearing 44 deg, elevation 19 deg — inside the half-FOV at heading 0 and
-    // at the lookMoon turn, and the sightline clears both rock shoulders (the
-    // old seat (30, 17, 26) projected in-frame but the right rock hid it at
-    // every heading). Huge on purpose: the top limb clips the frame edge.
-    moon(g, 29.6, 24.1, 24.6, 8, null, 'lookMoon')
+    // #9016 — the caption's moon, seated where the arrival frame can see it.
+    // #9734 re-seated it: the old seat (29.6, 24.1, 24.6 — bearing 44, elev
+    // 19) put the disk OFF-frame at the #9028/#9314 camera commits; a pick
+    // sweep proved lookMoon clickable only at the canvas corner, the disk
+    // body hiding behind the screen-left rock shoulder (its center ray
+    // cleared the rock top by ~0.36 units). New seat: bearing 36 deg left,
+    // elevation 23 deg, distance 50 — the sightline passes around the wall
+    // (crosses its plane at x≈6.9; wall spans x∈[−6,6]) and over the rock
+    // (above y=12 across its z-range). Huge on purpose: the top limb clips
+    // the frame edge, craters read.
+    moon(g, 27.0, 29.1, 31.2, 8, null, 'lookMoon')
     const glow2 = new THREE.PointLight(0xbfe8cc, 12, 60); glow2.position.set(4, 12, -2); g.add(glow2)
     // #9016 — the ledge leaves the flat green sheet: the bed wears the
     // Selenitic ground (selenG — #7885's law: ground leaves its sky's hue
